@@ -229,6 +229,15 @@ pub fn random_position_candidate_allowed(
             || !trace_list_has_child_with_word_08(records, word0_head, TRACE_BLOCKER_MARKER_ID))
 }
 
+pub fn empty_random_position_candidate_allowed(
+    position: TracePoint,
+    tile: TileCell,
+    records: &[TraceListRecord],
+    word0_head: Option<usize>,
+) -> bool {
+    random_position_candidate_allowed(position, tile, records, word0_head) && tile.word2 == 0
+}
+
 fn abs_delta(a: i16, b: i16) -> i32 {
     (a as i32 - b as i32).abs()
 }
@@ -619,6 +628,72 @@ mod tests {
             Some(0)
         ));
         assert!(random_position_candidate_allowed(
+            position,
+            TileCell {
+                word0: 1,
+                ..open_tile
+            },
+            &records,
+            Some(2)
+        ));
+    }
+
+    #[test]
+    fn empty_random_position_candidate_matches_function_0cec3_loop_predicate() {
+        let records = [
+            TraceListRecord {
+                next: None,
+                word_08: 0x1000,
+                child_head_14: Some(1),
+            },
+            TraceListRecord {
+                next: None,
+                word_08: TRACE_BLOCKER_MARKER_ID,
+                child_head_14: None,
+            },
+            TraceListRecord {
+                next: None,
+                word_08: 0x2000,
+                child_head_14: None,
+            },
+        ];
+        let position = TracePoint::new(7, 9);
+        let open_tile = TileCell {
+            word6: RANDOM_POSITION_TILE_WORD6,
+            ..TileCell::default()
+        };
+
+        assert!(empty_random_position_candidate_allowed(
+            position, open_tile, &records, None
+        ));
+        assert!(!empty_random_position_candidate_allowed(
+            position,
+            TileCell {
+                word2: 1,
+                ..open_tile
+            },
+            &records,
+            None
+        ));
+        assert!(!empty_random_position_candidate_allowed(
+            position,
+            TileCell {
+                word6: 0,
+                ..TileCell::default()
+            },
+            &records,
+            None
+        ));
+        assert!(!empty_random_position_candidate_allowed(
+            position,
+            TileCell {
+                word0: 1,
+                ..open_tile
+            },
+            &records,
+            Some(0)
+        ));
+        assert!(empty_random_position_candidate_allowed(
             position,
             TileCell {
                 word0: 1,
