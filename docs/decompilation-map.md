@@ -91,7 +91,9 @@ translation.
   storing, but the proven state change is `cell.word6 = value`.
 - `0d01d`: random valid tile/entity placement or terrain mutation. Proven
   entry behavior: position must pass `09854`; tile field `+06 == 8` aborts;
-  tile field `+06 == 3` is rewritten to `6` before later random/object logic.
+  tile field `+06 == 3` is rewritten to `6`; then the tile `+00` object list
+  is scanned and a record with byte `+13 == 9` and byte `+12 == 4` aborts
+  before later random/object logic.
 - `0e7c6`: object/item spawn from definition tables.
 - `0f4df`: interaction/message side effects around current entity/tile flags.
 
@@ -153,3 +155,6 @@ translation.
 - `qmajik::game::trace::prepare_tile_for_random_mutation`: translated entry
   tile gate/state change from `0d01d`; later random and object-spawn behavior
   is pending.
+- `qmajik::game::trace::{object_kind_list_contains,
+  random_mutation_object_list_allowed}`: byte-pair object-list rejection from
+  `0d01d`, matching record byte `+12 == 4` and byte `+13 == 9`.

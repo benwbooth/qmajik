@@ -44,6 +44,13 @@ pub struct TraceListRecord {
     pub child_head_14: Option<usize>,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct ObjectKindRecord {
+    pub next: Option<usize>,
+    pub byte_12: u8,
+    pub byte_13: u8,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct TraceObjectTables {
     pub tile_word4_heads: [Option<usize>; TILE_WORD4_TABLE_LEN],
@@ -249,6 +256,35 @@ pub fn prepare_tile_for_random_mutation(position: TracePoint, tile: &mut TileCel
     }
 
     true
+}
+
+pub fn object_kind_list_contains(
+    records: &[ObjectKindRecord],
+    head: Option<usize>,
+    byte_12: u8,
+    byte_13: u8,
+) -> bool {
+    let mut cursor = head;
+    while let Some(index) = cursor {
+        let Some(record) = records.get(index) else {
+            return false;
+        };
+
+        if record.byte_12 == byte_12 && record.byte_13 == byte_13 {
+            return true;
+        }
+
+        cursor = record.next;
+    }
+
+    false
+}
+
+pub fn random_mutation_object_list_allowed(
+    records: &[ObjectKindRecord],
+    word0_head: Option<usize>,
+) -> bool {
+    !object_kind_list_contains(records, word0_head, 4, 9)
 }
 
 fn abs_delta(a: i16, b: i16) -> i32 {
@@ -751,5 +787,37 @@ mod tests {
             &mut out_of_bounds
         ));
         assert_eq!(out_of_bounds.word6, TILE_WORD6_BLOCKED_3);
+    }
+
+    #[test]
+    fn random_mutation_object_list_matches_function_0d01d_reject_pair() {
+        let records = [
+            ObjectKindRecord {
+                next: Some(1),
+                byte_12: 4,
+                byte_13: 8,
+            },
+            ObjectKindRecord {
+                next: None,
+                byte_12: 4,
+                byte_13: 9,
+            },
+            ObjectKindRecord {
+                next: None,
+                byte_12: 5,
+                byte_13: 9,
+            },
+            ObjectKindRecord {
+                next: None,
+                byte_12: 4,
+                byte_13: 9,
+            },
+        ];
+
+        assert!(!random_mutation_object_list_allowed(&records, Some(0)));
+        assert!(random_mutation_object_list_allowed(&records, Some(2)));
+        assert!(random_mutation_object_list_allowed(&records, None));
+        assert!(random_mutation_object_list_allowed(&records, Some(99)));
+        assert!(object_kind_list_contains(&records, Some(3), 4, 9));
     }
 }
