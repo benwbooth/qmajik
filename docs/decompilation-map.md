@@ -51,6 +51,9 @@ translation.
   `[013b]`, writes glyph byte `0x20`, and ORs the flag byte with `0x01`.
 - `056b0`: clamps a signed value into `0..0x22`.
 - `056dd`: clamps a signed value into `0..0x4c`.
+- `0ca45`: object/list table clear. Clears far-pointer tables at
+  `[40ac:0012]` length `0x03e8`, `[40ac:000a]` length `0x012c`, and
+  `[40ac:000e]` length `0x0041`.
 - `06818`: linked-list search helper. Starts from a far pointer argument,
   follows the next pointer at record offset `+00`, and returns the first record
   whose word at offset `+08` matches the key argument.
@@ -125,3 +128,5 @@ translation.
   already translated linked-list search behavior of helper `06818`.
 - `qmajik::game::trace::tile_allows_strict_intermediate_trace`: translation of
   the proven checks in stricter helper `0caba`.
+- `qmajik::game::trace::TraceObjectTables`: fixed-size pointer tables and clear
+  behavior translated from `0ca45`.

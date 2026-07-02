@@ -8,6 +8,9 @@ pub const INTERMEDIATE_TRACE_Y_MAX: i16 = 0x31;
 pub const TILE_WORD6_BLOCKED_3: u16 = 3;
 pub const TILE_WORD6_BLOCKED_8: u16 = 8;
 pub const TRACE_BLOCKER_MARKER_ID: u16 = 0x045c;
+pub const TILE_WORD4_TABLE_LEN: usize = 0x03e8;
+pub const TILE_WORD0_TABLE_LEN: usize = 0x012c;
+pub const TILE_WORD2_TABLE_LEN: usize = 0x0041;
 pub const RECORD_FLAG_BYPASS_PASSABILITY: u8 = 0x08;
 pub const RECORD_FLAG_RESTRICTED_DESTINATION: u8 = 0x20;
 pub const RECORD_FLAG_CAN_ENTER_RESTRICTED_DESTINATION: u8 = 0x40;
@@ -37,6 +40,35 @@ pub struct TraceListRecord {
     pub next: Option<usize>,
     pub word_08: u16,
     pub child_head_14: Option<usize>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct TraceObjectTables {
+    pub tile_word4_heads: [Option<usize>; TILE_WORD4_TABLE_LEN],
+    pub tile_word0_heads: [Option<usize>; TILE_WORD0_TABLE_LEN],
+    pub tile_word2_heads: [Option<usize>; TILE_WORD2_TABLE_LEN],
+}
+
+impl TraceObjectTables {
+    pub const fn new() -> Self {
+        Self {
+            tile_word4_heads: [None; TILE_WORD4_TABLE_LEN],
+            tile_word0_heads: [None; TILE_WORD0_TABLE_LEN],
+            tile_word2_heads: [None; TILE_WORD2_TABLE_LEN],
+        }
+    }
+
+    pub fn clear(&mut self) {
+        self.tile_word4_heads.fill(None);
+        self.tile_word0_heads.fill(None);
+        self.tile_word2_heads.fill(None);
+    }
+}
+
+impl Default for TraceObjectTables {
+    fn default() -> Self {
+        Self::new()
+    }
 }
 
 impl TracePoint {
@@ -493,5 +525,31 @@ mod tests {
             &records,
             Some(2)
         ));
+    }
+
+    #[test]
+    fn trace_object_tables_match_function_0ca45_clear_sizes() {
+        let tables = TraceObjectTables::new();
+
+        assert_eq!(tables.tile_word4_heads.len(), 0x03e8);
+        assert_eq!(tables.tile_word0_heads.len(), 0x012c);
+        assert_eq!(tables.tile_word2_heads.len(), 0x0041);
+        assert!(tables.tile_word4_heads.iter().all(Option::is_none));
+        assert!(tables.tile_word0_heads.iter().all(Option::is_none));
+        assert!(tables.tile_word2_heads.iter().all(Option::is_none));
+    }
+
+    #[test]
+    fn trace_object_tables_clear_matches_function_0ca45() {
+        let mut tables = TraceObjectTables::new();
+        tables.tile_word4_heads[999] = Some(1);
+        tables.tile_word0_heads[299] = Some(2);
+        tables.tile_word2_heads[64] = Some(3);
+
+        tables.clear();
+
+        assert!(tables.tile_word4_heads.iter().all(Option::is_none));
+        assert!(tables.tile_word0_heads.iter().all(Option::is_none));
+        assert!(tables.tile_word2_heads.iter().all(Option::is_none));
     }
 }
