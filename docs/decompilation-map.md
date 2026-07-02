@@ -59,11 +59,13 @@ translation.
   whose word at offset `+0e` matches the key argument.
 - `07a53`: random `1..n` helper.
 - `09854`: map bounds check: x `1..0x62`, y `1..0x30`.
-- `0cc06`: intermediate trace passability helper. Proven base checks:
-  coordinates must be `x=1..0x63`, `y=1..0x31`, and tile cell field `+06`
-  must not be `3` or `8`. The helper also checks object-list tables
-  `[40ac:000a]` and `[40ac:0012]` for marker `0x45c`; those list checks are
-  not fully translated yet.
+- `0cc06`: intermediate trace passability helper. Coordinates must be
+  `x=1..0x63`, `y=1..0x31`; tile cell field `+06` must not be `3` or `8`.
+  If tile field `+00` is nonzero, the helper resolves a list through table
+  `[40ac:000a]`, walks top-level records through `+00`, and rejects when any
+  record's child list at `+14` contains marker `0x045c` via helper `06818`.
+  If tile field `+04` is nonzero, it resolves a list through table
+  `[40ac:0012]` and rejects if helper `06818` finds marker `0x045c` there.
 - `0ba4e`: tile/grid setter, writes cell field `+06` through grid base
   `[0108]`. Arguments are x, y, value. Addressing is column-major:
   `x * 0x190 + y * 8`. It conditionally calls a renderer/service before
@@ -112,4 +114,8 @@ translation.
 - `qmajik::game::trace::{TracePoint::is_in_intermediate_trace_bounds,
   tile_word6_allows_intermediate_trace, tile_allows_basic_intermediate_trace}`:
   base bounds and tile-field checks from intermediate passability helper
-  `0cc06`. Object-list blocking from the same helper is pending.
+  `0cc06`.
+- `qmajik::game::trace::{trace_list_contains_word_08,
+  trace_list_has_child_with_word_08, object_lists_allow_intermediate_trace}`:
+  object-list marker checks from `0cc06`, using marker id `0x045c` and the
+  already translated linked-list search behavior of helper `06818`.

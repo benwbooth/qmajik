@@ -7,6 +7,7 @@ pub const INTERMEDIATE_TRACE_Y_MIN: i16 = 1;
 pub const INTERMEDIATE_TRACE_Y_MAX: i16 = 0x31;
 pub const TILE_WORD6_BLOCKED_3: u16 = 3;
 pub const TILE_WORD6_BLOCKED_8: u16 = 8;
+pub const TRACE_BLOCKER_MARKER_ID: u16 = 0x045c;
 pub const RECORD_FLAG_BYPASS_PASSABILITY: u8 = 0x08;
 pub const RECORD_FLAG_RESTRICTED_DESTINATION: u8 = 0x20;
 pub const RECORD_FLAG_CAN_ENTER_RESTRICTED_DESTINATION: u8 = 0x40;
@@ -29,6 +30,13 @@ pub struct ActorTraceRecord {
     pub position: TracePoint,
     pub flags_2d: u8,
     pub flags_30: u8,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct TraceListRecord {
+    pub next: Option<usize>,
+    pub word_08: u16,
+    pub child_head_14: Option<usize>,
 }
 
 impl TracePoint {
@@ -111,6 +119,57 @@ pub const fn tile_word6_allows_intermediate_trace(word6: u16) -> bool {
 
 pub fn tile_allows_basic_intermediate_trace(position: TracePoint, tile: TileCell) -> bool {
     position.is_in_intermediate_trace_bounds() && tile_word6_allows_intermediate_trace(tile.word6)
+}
+
+pub fn trace_list_contains_word_08(
+    records: &[TraceListRecord],
+    head: Option<usize>,
+    value: u16,
+) -> bool {
+    let mut cursor = head;
+    while let Some(index) = cursor {
+        let Some(record) = records.get(index) else {
+            return false;
+        };
+
+        if record.word_08 == value {
+            return true;
+        }
+
+        cursor = record.next;
+    }
+
+    false
+}
+
+pub fn trace_list_has_child_with_word_08(
+    records: &[TraceListRecord],
+    head: Option<usize>,
+    value: u16,
+) -> bool {
+    let mut cursor = head;
+    while let Some(index) = cursor {
+        let Some(record) = records.get(index) else {
+            return false;
+        };
+
+        if trace_list_contains_word_08(records, record.child_head_14, value) {
+            return true;
+        }
+
+        cursor = record.next;
+    }
+
+    false
+}
+
+pub fn object_lists_allow_intermediate_trace(
+    records: &[TraceListRecord],
+    word0_head: Option<usize>,
+    word4_head: Option<usize>,
+) -> bool {
+    !trace_list_has_child_with_word_08(records, word0_head, TRACE_BLOCKER_MARKER_ID)
+        && !trace_list_contains_word_08(records, word4_head, TRACE_BLOCKER_MARKER_ID)
 }
 
 fn abs_delta(a: i16, b: i16) -> i32 {
@@ -271,5 +330,91 @@ mod tests {
                 ..TileCell::default()
             },
         ));
+    }
+
+    #[test]
+    fn trace_list_contains_word_08_matches_helper_06818_usage() {
+        let records = [
+            TraceListRecord {
+                next: Some(2),
+                word_08: 0x1111,
+                child_head_14: None,
+            },
+            TraceListRecord {
+                next: None,
+                word_08: TRACE_BLOCKER_MARKER_ID,
+                child_head_14: None,
+            },
+            TraceListRecord {
+                next: Some(1),
+                word_08: 0x2222,
+                child_head_14: None,
+            },
+        ];
+
+        assert!(trace_list_contains_word_08(
+            &records,
+            Some(0),
+            TRACE_BLOCKER_MARKER_ID
+        ));
+        assert!(!trace_list_contains_word_08(&records, Some(0), 0x3333));
+        assert!(!trace_list_contains_word_08(
+            &records,
+            None,
+            TRACE_BLOCKER_MARKER_ID
+        ));
+    }
+
+    #[test]
+    fn object_lists_allow_intermediate_trace_matches_0cc06_marker_checks() {
+        let records = [
+            TraceListRecord {
+                next: Some(1),
+                word_08: 0x1000,
+                child_head_14: None,
+            },
+            TraceListRecord {
+                next: None,
+                word_08: 0x1001,
+                child_head_14: Some(2),
+            },
+            TraceListRecord {
+                next: None,
+                word_08: TRACE_BLOCKER_MARKER_ID,
+                child_head_14: None,
+            },
+            TraceListRecord {
+                next: Some(4),
+                word_08: 0x2000,
+                child_head_14: None,
+            },
+            TraceListRecord {
+                next: None,
+                word_08: TRACE_BLOCKER_MARKER_ID,
+                child_head_14: None,
+            },
+            TraceListRecord {
+                next: None,
+                word_08: 0x3000,
+                child_head_14: None,
+            },
+        ];
+
+        assert!(!object_lists_allow_intermediate_trace(
+            &records,
+            Some(0),
+            None
+        ));
+        assert!(!object_lists_allow_intermediate_trace(
+            &records,
+            None,
+            Some(3)
+        ));
+        assert!(object_lists_allow_intermediate_trace(
+            &records,
+            Some(5),
+            Some(5)
+        ));
+        assert!(object_lists_allow_intermediate_trace(&records, None, None));
     }
 }
