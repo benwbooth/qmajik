@@ -77,8 +77,20 @@ Early format read:
   tracing.
 - `RUMORS.H` is not compressed binary data. Its byte transform is pinned down
   and tested against the original file.
-- The `.PIC` and `.TERR` files can be split into packed records by their
-  repeated dimension signatures. Pixel decoding is still pending.
+- The `.PIC` files are now parsed as concatenated mask records with exact
+  byte-for-byte roundtrip preservation:
+  - `CGAPIC`: 155 records, `18x16`, stride `9`, body `18` bytes; zero padding
+    distribution `+0`: 111, `+2`: 33, `+4`: 11.
+  - `CGAHPIC`: 70 records, `36x26`, stride `9`, fixed body `36` bytes, no
+    padding. This is the first low-risk mask decoder target.
+  - `EGAPIC`: 165 records, `64x24`, stride `16`, body `64` bytes; zero padding
+    distribution `+0`: 129, `+2`: 28, `+4`: 7, `+6`: 1.
+  - `VGAPIC`: 167 records, `92x24`, stride `23`, body `92` bytes; zero padding
+    distribution `+0`: 133, `+2`: 25, `+4`: 9. The final record preserves a
+    96-byte nonzero special tail beginning with `u16 24, u16 23`.
+- The `.TERR` files can be split into packed records by their repeated
+  dimension signatures. Pixel orientation and palette mapping are still
+  pending for both `.PIC` and `.TERR`.
 
 ## Next Reverse-Engineering Targets
 

@@ -1,8 +1,11 @@
-use std::{fs, path::Path};
+use std::{collections::BTreeMap, fs, path::Path};
 
 use qmajik::original::{
     mz::MzInfo,
-    packed::{split_pic_records, split_terr_records},
+    packed::{
+        parse_pic_mask_records, rebuild_pic_mask_records, split_pic_records, split_terr_records,
+        PicMaskFormat, PicMaskRecord,
+    },
     rumors::RumorTable,
 };
 
@@ -66,6 +69,80 @@ fn splits_original_picture_records_by_known_signatures() {
 }
 
 #[test]
+fn parses_original_picture_mask_records_and_roundtrips() {
+    let cga_pic = fs::read(fixture("original/game/qmajik/CGAPIC")).unwrap();
+    let cga_hpic = fs::read(fixture("original/game/qmajik/CGAHPIC")).unwrap();
+    let ega_pic = fs::read(fixture("original/game/qmajik/EGAPIC")).unwrap();
+    let vga_pic = fs::read(fixture("original/game/qmajik/VGAPIC")).unwrap();
+
+    let cga_records = parse_pic_mask_records(&cga_pic, PicMaskFormat::CGAPIC).unwrap();
+    let cga_hrecords = parse_pic_mask_records(&cga_hpic, PicMaskFormat::CGAHPIC).unwrap();
+    let ega_records = parse_pic_mask_records(&ega_pic, PicMaskFormat::EGAPIC).unwrap();
+    let vga_records = parse_pic_mask_records(&vga_pic, PicMaskFormat::VGAPIC).unwrap();
+
+    assert_eq!(cga_records.len(), 155);
+    assert_eq!(cga_hrecords.len(), 70);
+    assert_eq!(ega_records.len(), 165);
+    assert_eq!(vga_records.len(), 167);
+
+    assert_eq!(rebuild_pic_mask_records(&cga_records), cga_pic);
+    assert_eq!(rebuild_pic_mask_records(&cga_hrecords), cga_hpic);
+    assert_eq!(rebuild_pic_mask_records(&ega_records), ega_pic);
+    assert_eq!(rebuild_pic_mask_records(&vga_records), vga_pic);
+
+    assert!(cga_records
+        .iter()
+        .all(|record| record.body.len() == PicMaskFormat::CGAPIC.body_len()));
+    assert!(cga_hrecords
+        .iter()
+        .all(|record| record.body.len() == PicMaskFormat::CGAHPIC.body_len()));
+    assert!(ega_records
+        .iter()
+        .all(|record| record.body.len() == PicMaskFormat::EGAPIC.body_len()));
+    assert!(vga_records
+        .iter()
+        .all(|record| record.body.len() == PicMaskFormat::VGAPIC.body_len()));
+
+    assert_eq!(
+        padding_distribution(&cga_records),
+        [(0, 111), (2, 33), (4, 11)]
+    );
+    assert_eq!(padding_distribution(&cga_hrecords), [(0, 70)]);
+    assert_eq!(
+        padding_distribution(&ega_records),
+        [(0, 129), (2, 28), (4, 7), (6, 1)]
+    );
+    assert_eq!(
+        padding_distribution(&vga_records),
+        [(0, 133), (2, 25), (4, 9)]
+    );
+
+    assert_eq!(special_tail_distribution(&cga_records), [(0, 155)]);
+    assert_eq!(special_tail_distribution(&cga_hrecords), [(0, 70)]);
+    assert_eq!(special_tail_distribution(&ega_records), [(0, 165)]);
+    assert_eq!(special_tail_distribution(&vga_records), [(0, 166), (96, 1)]);
+    assert_eq!(
+        &vga_records.last().unwrap().special_tail[..4],
+        &[24, 0, 23, 0]
+    );
+
+    assert_eq!(
+        cga_hrecords[0].masks().unwrap(),
+        [
+            0x0030_60c0,
+            0x00b0_99d9,
+            0x0030_03cc,
+            0x00b0_9bdd,
+            0x00b0_97de,
+            0x00b0_f1cc,
+            0x0070_60e0,
+            0x0030_60c0,
+            0x0010_6080,
+        ]
+    );
+}
+
+#[test]
 fn splits_original_terrain_records_by_known_signatures() {
     let cga_terr = fs::read(fixture("original/game/qmajik/CGATERR")).unwrap();
     let cga_hterr = fs::read(fixture("original/game/qmajik/CGAHTERR")).unwrap();
@@ -96,4 +173,21 @@ fn splits_original_terrain_records_by_known_signatures() {
             .collect::<Vec<_>>(),
         [0x0000, 0x0126, 0x024c, 0x0372, 0x0498, 0x05be]
     );
+}
+
+fn padding_distribution(records: &[PicMaskRecord<'_>]) -> Vec<(usize, usize)> {
+    distribution(records.iter().map(|record| record.padding.len()))
+}
+
+fn special_tail_distribution(records: &[PicMaskRecord<'_>]) -> Vec<(usize, usize)> {
+    distribution(records.iter().map(|record| record.special_tail.len()))
+}
+
+fn distribution(lengths: impl IntoIterator<Item = usize>) -> Vec<(usize, usize)> {
+    let mut distribution = BTreeMap::new();
+    for length in lengths {
+        *distribution.entry(length).or_insert(0) += 1;
+    }
+
+    distribution.into_iter().collect()
 }
