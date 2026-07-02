@@ -1,4 +1,5 @@
 pub mod direction;
+pub mod linked_record;
 pub mod map;
 pub mod rng;
 pub mod viewport;

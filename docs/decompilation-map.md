@@ -39,7 +39,12 @@ translation.
   `[013b]`, writes glyph byte `0x20`, and ORs the flag byte with `0x01`.
 - `056b0`: clamps a signed value into `0..0x22`.
 - `056dd`: clamps a signed value into `0..0x4c`.
-- `06818`, `06863`: linked-list search helpers by record fields.
+- `06818`: linked-list search helper. Starts from a far pointer argument,
+  follows the next pointer at record offset `+00`, and returns the first record
+  whose word at offset `+08` matches the key argument.
+- `06863`: linked-list search helper. Starts from a far pointer argument,
+  follows the next pointer at record offset `+00`, and returns the first record
+  whose word at offset `+0e` matches the key argument.
 - `07a53`: random `1..n` helper.
 - `09854`: map bounds check: x `1..0x62`, y `1..0x30`.
 - `0ba4e`: tile/grid setter, writes cell field `+06` through grid base
@@ -80,3 +85,7 @@ translation.
   `04b4d`.
 - `qmajik::game::viewport::{clamp_viewport_top, clamp_viewport_left}`:
   translations of clamp helpers `056b0` and `056dd`.
+- `qmajik::game::linked_record::{find_first_by_word_08,
+  find_first_by_word_0e}`: translations of linked-list search helpers `06818`
+  and `06863` using offset-named fields until the owning record type is fully
+  identified.
