@@ -59,6 +59,11 @@ translation.
   whose word at offset `+0e` matches the key argument.
 - `07a53`: random `1..n` helper.
 - `09854`: map bounds check: x `1..0x62`, y `1..0x30`.
+- `0cc06`: intermediate trace passability helper. Proven base checks:
+  coordinates must be `x=1..0x63`, `y=1..0x31`, and tile cell field `+06`
+  must not be `3` or `8`. The helper also checks object-list tables
+  `[40ac:000a]` and `[40ac:0012]` for marker `0x45c`; those list checks are
+  not fully translated yet.
 - `0ba4e`: tile/grid setter, writes cell field `+06` through grid base
   `[0108]`. Arguments are x, y, value. Addressing is column-major:
   `x * 0x190 + y * 8`. It conditionally calls a renderer/service before
@@ -104,3 +109,7 @@ translation.
 - `qmajik::game::trace`: proven precondition and flag-gate translations for
   trace/visibility helpers `05071` and `052f8`, plus a signed version of the
   playable bounds used by `09854`.
+- `qmajik::game::trace::{TracePoint::is_in_intermediate_trace_bounds,
+  tile_word6_allows_intermediate_trace, tile_allows_basic_intermediate_trace}`:
+  base bounds and tile-field checks from intermediate passability helper
+  `0cc06`. Object-list blocking from the same helper is pending.

@@ -1,6 +1,12 @@
-use crate::game::map::{PLAYABLE_X_MAX, PLAYABLE_X_MIN, PLAYABLE_Y_MAX, PLAYABLE_Y_MIN};
+use crate::game::map::{TileCell, PLAYABLE_X_MAX, PLAYABLE_X_MIN, PLAYABLE_Y_MAX, PLAYABLE_Y_MIN};
 
 pub const MAX_TRACE_DELTA: i16 = 0x0c;
+pub const INTERMEDIATE_TRACE_X_MIN: i16 = 1;
+pub const INTERMEDIATE_TRACE_X_MAX: i16 = 0x63;
+pub const INTERMEDIATE_TRACE_Y_MIN: i16 = 1;
+pub const INTERMEDIATE_TRACE_Y_MAX: i16 = 0x31;
+pub const TILE_WORD6_BLOCKED_3: u16 = 3;
+pub const TILE_WORD6_BLOCKED_8: u16 = 8;
 pub const RECORD_FLAG_BYPASS_PASSABILITY: u8 = 0x08;
 pub const RECORD_FLAG_RESTRICTED_DESTINATION: u8 = 0x20;
 pub const RECORD_FLAG_CAN_ENTER_RESTRICTED_DESTINATION: u8 = 0x40;
@@ -35,6 +41,13 @@ impl TracePoint {
             && self.x <= PLAYABLE_X_MAX as i16
             && self.y >= PLAYABLE_Y_MIN as i16
             && self.y <= PLAYABLE_Y_MAX as i16
+    }
+
+    pub const fn is_in_intermediate_trace_bounds(self) -> bool {
+        self.x >= INTERMEDIATE_TRACE_X_MIN
+            && self.x <= INTERMEDIATE_TRACE_X_MAX
+            && self.y >= INTERMEDIATE_TRACE_Y_MIN
+            && self.y <= INTERMEDIATE_TRACE_Y_MAX
     }
 }
 
@@ -90,6 +103,14 @@ pub fn actor_trace_precheck(actor: ActorTraceRecord, target: TracePoint) -> bool
 
 pub fn destination_record_allowed(source: TraceRecord, destination: TraceRecord) -> bool {
     !destination.is_restricted_destination() || source.can_enter_restricted_destination()
+}
+
+pub const fn tile_word6_allows_intermediate_trace(word6: u16) -> bool {
+    word6 != TILE_WORD6_BLOCKED_3 && word6 != TILE_WORD6_BLOCKED_8
+}
+
+pub fn tile_allows_basic_intermediate_trace(position: TracePoint, tile: TileCell) -> bool {
+    position.is_in_intermediate_trace_bounds() && tile_word6_allows_intermediate_trace(tile.word6)
 }
 
 fn abs_delta(a: i16, b: i16) -> i32 {
@@ -209,5 +230,46 @@ mod tests {
             flags_30: 0,
         }
         .bypasses_intermediate_passability());
+    }
+
+    #[test]
+    fn intermediate_trace_bounds_match_function_0cc06() {
+        assert!(TracePoint::new(1, 1).is_in_intermediate_trace_bounds());
+        assert!(TracePoint::new(0x63, 0x31).is_in_intermediate_trace_bounds());
+
+        assert!(!TracePoint::new(0, 1).is_in_intermediate_trace_bounds());
+        assert!(!TracePoint::new(0x64, 1).is_in_intermediate_trace_bounds());
+        assert!(!TracePoint::new(1, 0).is_in_intermediate_trace_bounds());
+        assert!(!TracePoint::new(1, 0x32).is_in_intermediate_trace_bounds());
+    }
+
+    #[test]
+    fn basic_intermediate_trace_tile_matches_0cc06_word6_blockers() {
+        assert!(tile_word6_allows_intermediate_trace(0));
+        assert!(tile_word6_allows_intermediate_trace(2));
+        assert!(!tile_word6_allows_intermediate_trace(TILE_WORD6_BLOCKED_3));
+        assert!(!tile_word6_allows_intermediate_trace(TILE_WORD6_BLOCKED_8));
+
+        assert!(tile_allows_basic_intermediate_trace(
+            TracePoint::new(7, 9),
+            TileCell {
+                word6: 0,
+                ..TileCell::default()
+            },
+        ));
+        assert!(!tile_allows_basic_intermediate_trace(
+            TracePoint::new(7, 9),
+            TileCell {
+                word6: TILE_WORD6_BLOCKED_3,
+                ..TileCell::default()
+            },
+        ));
+        assert!(!tile_allows_basic_intermediate_trace(
+            TracePoint::new(0, 9),
+            TileCell {
+                word6: 0,
+                ..TileCell::default()
+            },
+        ));
     }
 }
