@@ -8,6 +8,7 @@ pub const INTERMEDIATE_TRACE_Y_MAX: i16 = 0x31;
 pub const TILE_WORD6_BLOCKED_3: u16 = 3;
 pub const TILE_WORD6_BLOCKED_8: u16 = 8;
 pub const RANDOM_POSITION_TILE_WORD6: u16 = 2;
+pub const RANDOM_MUTATION_REPLACED_WORD6: u16 = 6;
 pub const TRACE_BLOCKER_MARKER_ID: u16 = 0x045c;
 pub const TILE_WORD4_TABLE_LEN: usize = 0x03e8;
 pub const TILE_WORD0_TABLE_LEN: usize = 0x012c;
@@ -236,6 +237,18 @@ pub fn empty_random_position_candidate_allowed(
     word0_head: Option<usize>,
 ) -> bool {
     random_position_candidate_allowed(position, tile, records, word0_head) && tile.word2 == 0
+}
+
+pub fn prepare_tile_for_random_mutation(position: TracePoint, tile: &mut TileCell) -> bool {
+    if !position.is_playable() || tile.word6 == TILE_WORD6_BLOCKED_8 {
+        return false;
+    }
+
+    if tile.word6 == TILE_WORD6_BLOCKED_3 {
+        tile.word6 = RANDOM_MUTATION_REPLACED_WORD6;
+    }
+
+    true
 }
 
 fn abs_delta(a: i16, b: i16) -> i32 {
@@ -702,5 +715,41 @@ mod tests {
             &records,
             Some(2)
         ));
+    }
+
+    #[test]
+    fn prepare_tile_for_random_mutation_matches_function_0d01d_entry_gate() {
+        let position = TracePoint::new(7, 9);
+
+        let mut normal = TileCell {
+            word6: 2,
+            ..TileCell::default()
+        };
+        assert!(prepare_tile_for_random_mutation(position, &mut normal));
+        assert_eq!(normal.word6, 2);
+
+        let mut converted = TileCell {
+            word6: TILE_WORD6_BLOCKED_3,
+            ..TileCell::default()
+        };
+        assert!(prepare_tile_for_random_mutation(position, &mut converted));
+        assert_eq!(converted.word6, RANDOM_MUTATION_REPLACED_WORD6);
+
+        let mut blocked = TileCell {
+            word6: TILE_WORD6_BLOCKED_8,
+            ..TileCell::default()
+        };
+        assert!(!prepare_tile_for_random_mutation(position, &mut blocked));
+        assert_eq!(blocked.word6, TILE_WORD6_BLOCKED_8);
+
+        let mut out_of_bounds = TileCell {
+            word6: TILE_WORD6_BLOCKED_3,
+            ..TileCell::default()
+        };
+        assert!(!prepare_tile_for_random_mutation(
+            TracePoint::new(0, 9),
+            &mut out_of_bounds
+        ));
+        assert_eq!(out_of_bounds.word6, TILE_WORD6_BLOCKED_3);
     }
 }

@@ -89,7 +89,9 @@ translation.
   `[0108]`. Arguments are x, y, value. Addressing is column-major:
   `x * 0x190 + y * 8`. It conditionally calls a renderer/service before
   storing, but the proven state change is `cell.word6 = value`.
-- `0d01d`: random valid tile/entity placement or terrain mutation.
+- `0d01d`: random valid tile/entity placement or terrain mutation. Proven
+  entry behavior: position must pass `09854`; tile field `+06 == 8` aborts;
+  tile field `+06 == 3` is rewritten to `6` before later random/object logic.
 - `0e7c6`: object/item spawn from definition tables.
 - `0f4df`: interaction/message side effects around current entity/tile flags.
 
@@ -148,3 +150,6 @@ translation.
 - `qmajik::game::trace::empty_random_position_candidate_allowed`: random
   candidate acceptance predicate from `0cec3`; explicit-position and placement
   side effects are not fully translated yet.
+- `qmajik::game::trace::prepare_tile_for_random_mutation`: translated entry
+  tile gate/state change from `0d01d`; later random and object-spawn behavior
+  is pending.
