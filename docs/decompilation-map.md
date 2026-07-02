@@ -73,6 +73,13 @@ translation.
   record's child list at `+14` contains marker `0x045c` via helper `06818`.
   If tile field `+04` is nonzero, it resolves a list through table
   `[40ac:0012]` and rejects if helper `06818` finds marker `0x045c` there.
+- `0cd9d`: position assignment helper. If the target record far pointer is
+  null it returns immediately. If explicit x/y arguments are both nonzero, it
+  writes them directly as bytes to record offsets `+0d/+0e` before calling the
+  placement side-effect helper. If either coordinate is zero, it repeatedly
+  samples x in `1..0x63` and y in `1..0x31`, accepts only positions passing
+  bounds helper `09854`, requiring tile field `+06 == 2`, and rejecting the
+  same `[40ac:000a]` child-list marker `0x045c` condition used by `0caba`.
 - `0ba4e`: tile/grid setter, writes cell field `+06` through grid base
   `[0108]`. Arguments are x, y, value. Addressing is column-major:
   `x * 0x190 + y * 8`. It conditionally calls a renderer/service before
@@ -130,3 +137,6 @@ translation.
   the proven checks in stricter helper `0caba`.
 - `qmajik::game::trace::TraceObjectTables`: fixed-size pointer tables and clear
   behavior translated from `0ca45`.
+- `qmajik::game::trace::random_position_candidate_allowed`: random candidate
+  acceptance predicate from `0cd9d`; the later record-position write and
+  placement side-effect call are not fully translated yet.

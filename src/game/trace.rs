@@ -7,6 +7,7 @@ pub const INTERMEDIATE_TRACE_Y_MIN: i16 = 1;
 pub const INTERMEDIATE_TRACE_Y_MAX: i16 = 0x31;
 pub const TILE_WORD6_BLOCKED_3: u16 = 3;
 pub const TILE_WORD6_BLOCKED_8: u16 = 8;
+pub const RANDOM_POSITION_TILE_WORD6: u16 = 2;
 pub const TRACE_BLOCKER_MARKER_ID: u16 = 0x045c;
 pub const TILE_WORD4_TABLE_LEN: usize = 0x03e8;
 pub const TILE_WORD0_TABLE_LEN: usize = 0x012c;
@@ -214,6 +215,18 @@ pub fn object_lists_allow_intermediate_trace(
 ) -> bool {
     !trace_list_has_child_with_word_08(records, word0_head, TRACE_BLOCKER_MARKER_ID)
         && !trace_list_contains_word_08(records, word4_head, TRACE_BLOCKER_MARKER_ID)
+}
+
+pub fn random_position_candidate_allowed(
+    position: TracePoint,
+    tile: TileCell,
+    records: &[TraceListRecord],
+    word0_head: Option<usize>,
+) -> bool {
+    position.is_playable()
+        && tile.word6 == RANDOM_POSITION_TILE_WORD6
+        && (tile.word0 == 0
+            || !trace_list_has_child_with_word_08(records, word0_head, TRACE_BLOCKER_MARKER_ID))
 }
 
 fn abs_delta(a: i16, b: i16) -> i32 {
@@ -551,5 +564,68 @@ mod tests {
         assert!(tables.tile_word4_heads.iter().all(Option::is_none));
         assert!(tables.tile_word0_heads.iter().all(Option::is_none));
         assert!(tables.tile_word2_heads.iter().all(Option::is_none));
+    }
+
+    #[test]
+    fn random_position_candidate_matches_function_0cd9d_loop_predicate() {
+        let records = [
+            TraceListRecord {
+                next: None,
+                word_08: 0x1000,
+                child_head_14: Some(1),
+            },
+            TraceListRecord {
+                next: None,
+                word_08: TRACE_BLOCKER_MARKER_ID,
+                child_head_14: None,
+            },
+            TraceListRecord {
+                next: None,
+                word_08: 0x2000,
+                child_head_14: None,
+            },
+        ];
+        let position = TracePoint::new(7, 9);
+        let open_tile = TileCell {
+            word6: RANDOM_POSITION_TILE_WORD6,
+            ..TileCell::default()
+        };
+
+        assert!(random_position_candidate_allowed(
+            position, open_tile, &records, None
+        ));
+        assert!(!random_position_candidate_allowed(
+            TracePoint::new(0, 9),
+            open_tile,
+            &records,
+            None
+        ));
+        assert!(!random_position_candidate_allowed(
+            position,
+            TileCell {
+                word6: 0,
+                ..TileCell::default()
+            },
+            &records,
+            None
+        ));
+        assert!(!random_position_candidate_allowed(
+            position,
+            TileCell {
+                word0: 1,
+                ..open_tile
+            },
+            &records,
+            Some(0)
+        ));
+        assert!(random_position_candidate_allowed(
+            position,
+            TileCell {
+                word0: 1,
+                ..open_tile
+            },
+            &records,
+            Some(2)
+        ));
     }
 }
