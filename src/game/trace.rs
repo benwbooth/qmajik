@@ -1,0 +1,213 @@
+use crate::game::map::{PLAYABLE_X_MAX, PLAYABLE_X_MIN, PLAYABLE_Y_MAX, PLAYABLE_Y_MIN};
+
+pub const MAX_TRACE_DELTA: i16 = 0x0c;
+pub const RECORD_FLAG_BYPASS_PASSABILITY: u8 = 0x08;
+pub const RECORD_FLAG_RESTRICTED_DESTINATION: u8 = 0x20;
+pub const RECORD_FLAG_CAN_ENTER_RESTRICTED_DESTINATION: u8 = 0x40;
+pub const RECORD_FLAG_DISABLED: u8 = 0x80;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct TracePoint {
+    pub x: i16,
+    pub y: i16,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct TraceRecord {
+    pub flags_2d: u8,
+    pub flags_30: u8,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ActorTraceRecord {
+    pub position: TracePoint,
+    pub flags_2d: u8,
+    pub flags_30: u8,
+}
+
+impl TracePoint {
+    pub const fn new(x: i16, y: i16) -> Self {
+        Self { x, y }
+    }
+
+    pub const fn is_playable(self) -> bool {
+        self.x >= PLAYABLE_X_MIN as i16
+            && self.x <= PLAYABLE_X_MAX as i16
+            && self.y >= PLAYABLE_Y_MIN as i16
+            && self.y <= PLAYABLE_Y_MAX as i16
+    }
+}
+
+impl TraceRecord {
+    pub const fn is_disabled(self) -> bool {
+        self.flags_30 & RECORD_FLAG_DISABLED != 0
+    }
+
+    pub const fn bypasses_intermediate_passability(self) -> bool {
+        self.flags_2d & RECORD_FLAG_BYPASS_PASSABILITY != 0
+    }
+
+    pub const fn can_enter_restricted_destination(self) -> bool {
+        self.flags_2d & RECORD_FLAG_CAN_ENTER_RESTRICTED_DESTINATION != 0
+    }
+
+    pub const fn is_restricted_destination(self) -> bool {
+        self.flags_2d & RECORD_FLAG_RESTRICTED_DESTINATION != 0
+    }
+}
+
+impl ActorTraceRecord {
+    pub const fn as_trace_record(self) -> TraceRecord {
+        TraceRecord {
+            flags_2d: self.flags_2d,
+            flags_30: self.flags_30,
+        }
+    }
+}
+
+pub fn within_trace_delta(start: TracePoint, target: TracePoint) -> bool {
+    abs_delta(start.x, target.x) <= MAX_TRACE_DELTA as i32
+        && abs_delta(start.y, target.y) <= MAX_TRACE_DELTA as i32
+}
+
+pub fn entity_trace_precheck(
+    source: Option<TraceRecord>,
+    start: TracePoint,
+    target: TracePoint,
+) -> bool {
+    let Some(source) = source else {
+        return false;
+    };
+
+    within_trace_delta(start, target) && !source.is_disabled()
+}
+
+pub fn actor_trace_precheck(actor: ActorTraceRecord, target: TracePoint) -> bool {
+    actor.position.is_playable()
+        && within_trace_delta(actor.position, target)
+        && !actor.as_trace_record().is_disabled()
+}
+
+pub fn destination_record_allowed(source: TraceRecord, destination: TraceRecord) -> bool {
+    !destination.is_restricted_destination() || source.can_enter_restricted_destination()
+}
+
+fn abs_delta(a: i16, b: i16) -> i32 {
+    (a as i32 - b as i32).abs()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn trace_point_playable_matches_signed_function_09854_bounds() {
+        assert!(TracePoint::new(1, 1).is_playable());
+        assert!(TracePoint::new(0x62, 0x30).is_playable());
+
+        assert!(!TracePoint::new(0, 1).is_playable());
+        assert!(!TracePoint::new(-1, 1).is_playable());
+        assert!(!TracePoint::new(0x63, 1).is_playable());
+        assert!(!TracePoint::new(1, 0).is_playable());
+        assert!(!TracePoint::new(1, -1).is_playable());
+        assert!(!TracePoint::new(1, 0x31).is_playable());
+    }
+
+    #[test]
+    fn within_trace_delta_matches_05071_and_052f8_prechecks() {
+        let start = TracePoint::new(10, 20);
+
+        assert!(within_trace_delta(start, TracePoint::new(22, 32)));
+        assert!(within_trace_delta(start, TracePoint::new(-2, 8)));
+
+        assert!(!within_trace_delta(start, TracePoint::new(23, 20)));
+        assert!(!within_trace_delta(start, TracePoint::new(10, 33)));
+    }
+
+    #[test]
+    fn entity_trace_precheck_matches_05071_early_rejects() {
+        let source = TraceRecord::default();
+        let disabled = TraceRecord {
+            flags_30: RECORD_FLAG_DISABLED,
+            ..TraceRecord::default()
+        };
+
+        assert!(entity_trace_precheck(
+            Some(source),
+            TracePoint::new(5, 5),
+            TracePoint::new(17, 17)
+        ));
+        assert!(!entity_trace_precheck(
+            None,
+            TracePoint::new(5, 5),
+            TracePoint::new(6, 6)
+        ));
+        assert!(!entity_trace_precheck(
+            Some(source),
+            TracePoint::new(5, 5),
+            TracePoint::new(18, 5)
+        ));
+        assert!(!entity_trace_precheck(
+            Some(disabled),
+            TracePoint::new(5, 5),
+            TracePoint::new(6, 6)
+        ));
+    }
+
+    #[test]
+    fn actor_trace_precheck_matches_052f8_early_rejects() {
+        let actor = ActorTraceRecord {
+            position: TracePoint::new(5, 5),
+            flags_2d: 0,
+            flags_30: 0,
+        };
+
+        assert!(actor_trace_precheck(actor, TracePoint::new(17, 17)));
+        assert!(!actor_trace_precheck(
+            ActorTraceRecord {
+                position: TracePoint::new(0, 5),
+                ..actor
+            },
+            TracePoint::new(5, 5)
+        ));
+        assert!(!actor_trace_precheck(actor, TracePoint::new(18, 5)));
+        assert!(!actor_trace_precheck(
+            ActorTraceRecord {
+                flags_30: RECORD_FLAG_DISABLED,
+                ..actor
+            },
+            TracePoint::new(6, 6)
+        ));
+    }
+
+    #[test]
+    fn destination_record_allowed_matches_05071_flag_gate() {
+        let source = TraceRecord::default();
+        let privileged_source = TraceRecord {
+            flags_2d: RECORD_FLAG_CAN_ENTER_RESTRICTED_DESTINATION,
+            flags_30: 0,
+        };
+        let destination = TraceRecord::default();
+        let restricted_destination = TraceRecord {
+            flags_2d: RECORD_FLAG_RESTRICTED_DESTINATION,
+            flags_30: 0,
+        };
+
+        assert!(destination_record_allowed(source, destination));
+        assert!(!destination_record_allowed(source, restricted_destination));
+        assert!(destination_record_allowed(
+            privileged_source,
+            restricted_destination
+        ));
+    }
+
+    #[test]
+    fn passability_bypass_flag_matches_05071_and_052f8_flag_test() {
+        assert!(!TraceRecord::default().bypasses_intermediate_passability());
+        assert!(TraceRecord {
+            flags_2d: RECORD_FLAG_BYPASS_PASSABILITY,
+            flags_30: 0,
+        }
+        .bypasses_intermediate_passability());
+    }
+}
