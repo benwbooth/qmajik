@@ -3,8 +3,9 @@ use std::{collections::BTreeMap, fs, path::Path};
 use qmajik::original::{
     mz::MzInfo,
     packed::{
-        parse_pic_mask_records, rebuild_pic_mask_records, split_pic_records, split_terr_records,
-        PicMaskFormat, PicMaskRecord,
+        parse_pic_mask_records, parse_terr_records, rebuild_pic_mask_records, rebuild_terr_records,
+        split_pic_records, split_terr_records, PicMaskFormat, PicMaskRecord, TerrFormat,
+        TerrRecord,
     },
     rumors::RumorTable,
 };
@@ -175,11 +176,76 @@ fn splits_original_terrain_records_by_known_signatures() {
     );
 }
 
+#[test]
+fn parses_original_terrain_records_and_roundtrips() {
+    let cga_terr = fs::read(fixture("original/game/qmajik/CGATERR")).unwrap();
+    let cga_hterr = fs::read(fixture("original/game/qmajik/CGAHTERR")).unwrap();
+    let ega_terr = fs::read(fixture("original/game/qmajik/EGATERR")).unwrap();
+    let vga_terr = fs::read(fixture("original/game/qmajik/VGATERR")).unwrap();
+
+    let cga_records = parse_terr_records(&cga_terr, TerrFormat::CGATERR).unwrap();
+    let cga_hrecords = parse_terr_records(&cga_hterr, TerrFormat::CGAHTERR).unwrap();
+    let ega_records = parse_terr_records(&ega_terr, TerrFormat::EGATERR).unwrap();
+    let vga_records = parse_terr_records(&vga_terr, TerrFormat::VGATERR).unwrap();
+
+    assert_eq!(cga_records.len(), 6);
+    assert_eq!(cga_hrecords.len(), 6);
+    assert_eq!(ega_records.len(), 6);
+    assert_eq!(vga_records.len(), 6);
+
+    assert_eq!(rebuild_terr_records(&cga_records), cga_terr);
+    assert_eq!(rebuild_terr_records(&cga_hrecords), cga_hterr);
+    assert_eq!(rebuild_terr_records(&ega_records), ega_terr);
+    assert_eq!(rebuild_terr_records(&vga_records), vga_terr);
+
+    assert!(cga_records
+        .iter()
+        .all(|record| record.body.len() == TerrFormat::CGATERR.body_len));
+    assert!(cga_hrecords
+        .iter()
+        .all(|record| record.body.len() == TerrFormat::CGAHTERR.body_len));
+    assert!(ega_records
+        .iter()
+        .all(|record| record.body.len() == TerrFormat::EGATERR.body_len));
+    assert!(vga_records
+        .iter()
+        .all(|record| record.body.len() == TerrFormat::VGATERR.body_len));
+
+    assert_eq!(terr_trailer_distribution(&cga_records), [(2, 6)]);
+    assert_eq!(terr_trailer_distribution(&cga_hrecords), [(0, 6)]);
+    assert_eq!(terr_trailer_distribution(&ega_records), [(2, 6)]);
+    assert_eq!(terr_trailer_distribution(&vga_records), [(2, 6)]);
+
+    assert_eq!(terr_special_tail_distribution(&cga_records), [(0, 6)]);
+    assert_eq!(terr_special_tail_distribution(&cga_hrecords), [(0, 6)]);
+    assert_eq!(terr_special_tail_distribution(&ega_records), [(0, 6)]);
+    assert_eq!(
+        terr_special_tail_distribution(&vga_records),
+        [(0, 5), (72, 1)]
+    );
+
+    assert_eq!(cga_records[0].trailer, &[0, 0]);
+    assert_eq!(ega_records[0].trailer, &[0x9a, 0x45]);
+    assert_eq!(vga_records.last().unwrap().trailer, &[0xb9, 0x08]);
+    assert_eq!(
+        &vga_records.last().unwrap().special_tail[..4],
+        &[0x60, 0xff, 0xff, 0xf0]
+    );
+}
+
 fn padding_distribution(records: &[PicMaskRecord<'_>]) -> Vec<(usize, usize)> {
     distribution(records.iter().map(|record| record.padding.len()))
 }
 
 fn special_tail_distribution(records: &[PicMaskRecord<'_>]) -> Vec<(usize, usize)> {
+    distribution(records.iter().map(|record| record.special_tail.len()))
+}
+
+fn terr_trailer_distribution(records: &[TerrRecord<'_>]) -> Vec<(usize, usize)> {
+    distribution(records.iter().map(|record| record.trailer.len()))
+}
+
+fn terr_special_tail_distribution(records: &[TerrRecord<'_>]) -> Vec<(usize, usize)> {
     distribution(records.iter().map(|record| record.special_tail.len()))
 }
 

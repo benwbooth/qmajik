@@ -88,9 +88,15 @@ Early format read:
   - `VGAPIC`: 167 records, `92x24`, stride `23`, body `92` bytes; zero padding
     distribution `+0`: 133, `+2`: 25, `+4`: 9. The final record preserves a
     96-byte nonzero special tail beginning with `u16 24, u16 23`.
-- The `.TERR` files can be split into packed records by their repeated
-  dimension signatures. Pixel orientation and palette mapping are still
-  pending for both `.PIC` and `.TERR`.
+- The `.TERR` files are now parsed with exact byte-for-byte roundtrip
+  preservation:
+  - `CGATERR`: 6 records, `8x8`, body `40` bytes plus a 2-byte trailer.
+  - `CGAHTERR`: 6 records, `20x8`, fixed body `32` bytes, no trailer.
+  - `EGATERR`: 6 records, `19x15`, body `204` bytes plus a 2-byte trailer.
+  - `VGATERR`: 6 records, `19x22`, body `288` bytes plus a 2-byte trailer.
+    The final record preserves a 72-byte nonzero special tail.
+- Pixel orientation and palette mapping are still pending for both `.PIC` and
+  `.TERR`.
 
 ## Next Reverse-Engineering Targets
 
