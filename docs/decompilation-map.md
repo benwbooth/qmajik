@@ -59,6 +59,10 @@ translation.
   whose word at offset `+0e` matches the key argument.
 - `07a53`: random `1..n` helper.
 - `09854`: map bounds check: x `1..0x62`, y `1..0x30`.
+- `0caba`: stricter intermediate trace/tile availability helper. It uses the
+  same coordinate bounds and `+06 != 3/8` tile checks as `0cc06`, additionally
+  requires tile field `+02 == 0`, and if tile field `+00` is nonzero rejects
+  when the `[40ac:000a]` child-list marker check finds `0x045c`.
 - `0cc06`: intermediate trace passability helper. Coordinates must be
   `x=1..0x63`, `y=1..0x31`; tile cell field `+06` must not be `3` or `8`.
   If tile field `+00` is nonzero, the helper resolves a list through table
@@ -119,3 +123,5 @@ translation.
   trace_list_has_child_with_word_08, object_lists_allow_intermediate_trace}`:
   object-list marker checks from `0cc06`, using marker id `0x045c` and the
   already translated linked-list search behavior of helper `06818`.
+- `qmajik::game::trace::tile_allows_strict_intermediate_trace`: translation of
+  the proven checks in stricter helper `0caba`.

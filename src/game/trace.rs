@@ -121,6 +121,18 @@ pub fn tile_allows_basic_intermediate_trace(position: TracePoint, tile: TileCell
     position.is_in_intermediate_trace_bounds() && tile_word6_allows_intermediate_trace(tile.word6)
 }
 
+pub fn tile_allows_strict_intermediate_trace(
+    position: TracePoint,
+    tile: TileCell,
+    records: &[TraceListRecord],
+    word0_head: Option<usize>,
+) -> bool {
+    tile_allows_basic_intermediate_trace(position, tile)
+        && tile.word2 == 0
+        && (tile.word0 == 0
+            || !trace_list_has_child_with_word_08(records, word0_head, TRACE_BLOCKER_MARKER_ID))
+}
+
 pub fn trace_list_contains_word_08(
     records: &[TraceListRecord],
     head: Option<usize>,
@@ -416,5 +428,70 @@ mod tests {
             Some(5)
         ));
         assert!(object_lists_allow_intermediate_trace(&records, None, None));
+    }
+
+    #[test]
+    fn strict_intermediate_trace_matches_function_0caba_extra_checks() {
+        let records = [
+            TraceListRecord {
+                next: None,
+                word_08: 0x1000,
+                child_head_14: Some(1),
+            },
+            TraceListRecord {
+                next: None,
+                word_08: TRACE_BLOCKER_MARKER_ID,
+                child_head_14: None,
+            },
+            TraceListRecord {
+                next: None,
+                word_08: 0x2000,
+                child_head_14: None,
+            },
+        ];
+        let position = TracePoint::new(9, 11);
+
+        assert!(tile_allows_strict_intermediate_trace(
+            position,
+            TileCell::default(),
+            &records,
+            None
+        ));
+        assert!(!tile_allows_strict_intermediate_trace(
+            position,
+            TileCell {
+                word2: 1,
+                ..TileCell::default()
+            },
+            &records,
+            None
+        ));
+        assert!(!tile_allows_strict_intermediate_trace(
+            position,
+            TileCell {
+                word6: TILE_WORD6_BLOCKED_8,
+                ..TileCell::default()
+            },
+            &records,
+            None
+        ));
+        assert!(!tile_allows_strict_intermediate_trace(
+            position,
+            TileCell {
+                word0: 1,
+                ..TileCell::default()
+            },
+            &records,
+            Some(0)
+        ));
+        assert!(tile_allows_strict_intermediate_trace(
+            position,
+            TileCell {
+                word0: 1,
+                ..TileCell::default()
+            },
+            &records,
+            Some(2)
+        ));
     }
 }
