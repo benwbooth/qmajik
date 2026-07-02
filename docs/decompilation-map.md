@@ -35,6 +35,10 @@ translation.
   compares against DS `4057` tables at offsets `0x24` and `0x10`, returning
   keypad directions `1,2,3,4,6,7,8,9` or `0`.
 - `05071`, `052f8`: line/path/visibility logic over the `100x50` grid.
+- `0565b`: aux overlay reset. Loops over the full `100x50` aux grid at
+  `[013b]`, writes glyph byte `0x20`, and ORs the flag byte with `0x01`.
+- `056b0`: clamps a signed value into `0..0x22`.
+- `056dd`: clamps a signed value into `0..0x4c`.
 - `06818`, `06863`: linked-list search helpers by record fields.
 - `07a53`: random `1..n` helper.
 - `09854`: map bounds check: x `1..0x62`, y `1..0x30`.
@@ -68,7 +72,11 @@ translation.
   by `041d3` and `0ba4e`.
 - `qmajik::game::map::GameMap::set_tile_word6`: state-changing part of
   tile setter `0ba4e`.
+- `qmajik::game::map::GameMap::clear_aux_glyphs_and_set_flag1`: translation
+  of aux overlay reset `0565b`.
 - `qmajik::game::rng::one_to_inclusive`: translation of helper `07a53`,
   expressed as `raw_random % limit + 1` with the original zero-limit behavior.
 - `qmajik::game::direction::Direction::from_delta`: translation of helper
   `04b4d`.
+- `qmajik::game::viewport::{clamp_viewport_top, clamp_viewport_left}`:
+  translations of clamp helpers `056b0` and `056dd`.

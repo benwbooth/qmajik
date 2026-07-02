@@ -18,6 +18,7 @@ pub const PLAYABLE_X_MIN: u16 = 1;
 pub const PLAYABLE_X_MAX: u16 = 0x62;
 pub const PLAYABLE_Y_MIN: u16 = 1;
 pub const PLAYABLE_Y_MAX: u16 = 0x30;
+pub const AUX_FLAG_01: u8 = 0x01;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub struct TileCell {
@@ -80,6 +81,17 @@ impl GameMap {
 
     pub fn aux_cells(&self) -> &[AuxCell] {
         &self.aux_cells
+    }
+
+    pub fn aux_cells_mut(&mut self) -> &mut [AuxCell] {
+        &mut self.aux_cells
+    }
+
+    pub fn clear_aux_glyphs_and_set_flag1(&mut self) {
+        for cell in &mut self.aux_cells {
+            cell.glyph = b' ';
+            cell.flags |= AUX_FLAG_01;
+        }
     }
 
     pub fn tile_index(position: Position) -> Option<usize> {
@@ -174,5 +186,35 @@ mod tests {
         assert_eq!(map.tile_cell(position).unwrap().word4, 0);
 
         assert!(!map.set_tile_word6(Position::new(MAP_WIDTH, 0), 1));
+    }
+
+    #[test]
+    fn clear_aux_glyphs_and_set_flag1_matches_function_0565b() {
+        let mut map = GameMap::new();
+        let first = Position::new(0, 0);
+        let last = Position::new(99, 49);
+
+        let first_index = GameMap::tile_index(first).unwrap();
+        let last_index = GameMap::tile_index(last).unwrap();
+
+        map.aux_cells_mut()[first_index] = AuxCell {
+            glyph: b'@',
+            flags: 0,
+        };
+        map.aux_cells_mut()[last_index] = AuxCell {
+            glyph: b'X',
+            flags: 0x80,
+        };
+
+        map.clear_aux_glyphs_and_set_flag1();
+
+        assert_eq!(map.aux_cells()[first_index].glyph, b' ');
+        assert_eq!(map.aux_cells()[first_index].flags, 0x01);
+        assert_eq!(map.aux_cells()[last_index].glyph, b' ');
+        assert_eq!(map.aux_cells()[last_index].flags, 0x81);
+        assert!(map
+            .aux_cells()
+            .iter()
+            .all(|cell| cell.glyph == b' ' && cell.flags & AUX_FLAG_01 != 0));
     }
 }
