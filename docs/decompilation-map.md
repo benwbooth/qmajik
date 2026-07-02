@@ -1,0 +1,74 @@
+# Decompilation Map
+
+This file tracks recovered executable behavior that is ready to guide Rust
+translation.
+
+## Confirmed Boundaries
+
+- `00000-041d2`: exclude from gameplay port. This range is Turbo C startup,
+  DOS support, Borland BGI/video support, and compiler helper code.
+- `041d3`: first high-confidence game entry. `entry0` far-calls `041d:0003`
+  at `000f8`, which maps to flat image address `041d3`.
+
+## Runtime Ranges To Replace With Platform Services
+
+- `00000-001a9`: Turbo C DOS startup/exit. Evidence includes DOS version
+  query `int 21h`, memory resize `AH=4a`, interrupt vector save/restore, and
+  final DOS exit `AH=4c`.
+- `001a2-0074e`: C/DOS support. Evidence includes stderr write `AH=40`,
+  `$` string print `AH=09`, and file open/seek/read/close calls.
+- `0074f-03d52`: Borland graphics/resource/runtime support. Evidence includes
+  graphics driver callbacks through far pointer `[0070]` and `int 10h`.
+- `03d53-041d2`: compiler helpers and video wrappers. Evidence includes
+  32-bit math helpers and an `int 10h` wrapper at `04003`.
+
+## High-Confidence Game Targets
+
+- `041d3`: main/game init. Allocates grid-like buffers:
+  `0x9c40 = 100 * 50 * 8`, `0x2710 = 100 * 50 * 2`, plus pointer arrays
+  sized `300`, `65`, and `1000`. The first grid is initialized as four zero
+  words per cell; the second grid is initialized as byte `0x20` followed by
+  byte `0`.
+- `04747`: entity/update loop. Walks linked lists and uses current entity
+  globals.
+- `04b4d`: direction/delta helper. It normalizes `(dx, dy)` to signs and
+  compares against DS `4057` tables at offsets `0x24` and `0x10`, returning
+  keypad directions `1,2,3,4,6,7,8,9` or `0`.
+- `05071`, `052f8`: line/path/visibility logic over the `100x50` grid.
+- `06818`, `06863`: linked-list search helpers by record fields.
+- `07a53`: random `1..n` helper.
+- `09854`: map bounds check: x `1..0x62`, y `1..0x30`.
+- `0ba4e`: tile/grid setter, writes cell field `+06` through grid base
+  `[0108]`. Arguments are x, y, value. Addressing is column-major:
+  `x * 0x190 + y * 8`. It conditionally calls a renderer/service before
+  storing, but the proven state change is `cell.word6 = value`.
+- `0d01d`: random valid tile/entity placement or terrain mutation.
+- `0e7c6`: object/item spawn from definition tables.
+- `0f4df`: interaction/message side effects around current entity/tile flags.
+
+## Rust Translation Policy
+
+- Replace DOS, BGI, text output, and file wrappers with Rust platform services.
+- Port gameplay state changes from `041d3+`.
+- Treat r2 function sizes as seeds only; several overlap. Prefer direct call
+  target evidence, raw disassembly, relocations, and oracle behavior.
+
+## Rust Items Translated So Far
+
+- `qmajik::original::mz`: MZ header and relocation parsing for
+  `MAJIK.EXE`.
+- `qmajik::original::rumors`: exact `RUMORS.H` transform and table parser.
+- `qmajik::original::packed`: verified record splitting for `.PIC` and
+  `.TERR` resources. This is not yet a pixel decoder.
+- `qmajik::game::map::Position::is_playable`: translation of bounds check
+  `09854`.
+- `qmajik::game::map::GameMap::new`: translation of the proven `041d3`
+  100x50 grid initialization loops.
+- `qmajik::game::map::GameMap::tile_index`: column-major tile indexing used
+  by `041d3` and `0ba4e`.
+- `qmajik::game::map::GameMap::set_tile_word6`: state-changing part of
+  tile setter `0ba4e`.
+- `qmajik::game::rng::one_to_inclusive`: translation of helper `07a53`,
+  expressed as `raw_random % limit + 1` with the original zero-limit behavior.
+- `qmajik::game::direction::Direction::from_delta`: translation of helper
+  `04b4d`.

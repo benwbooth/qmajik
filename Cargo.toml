@@ -1,0 +1,12 @@
+[package]
+name = "qmajik"
+version = "0.1.0"
+edition = "2021"
+
+[lib]
+name = "qmajik"
+path = "src/lib.rs"
+
+[[bin]]
+name = "qmajik"
+path = "src/main.rs"

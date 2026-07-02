@@ -1,0 +1,3 @@
+/target/
+/analysis/oracle/*.conf
+/analysis/oracle/run/

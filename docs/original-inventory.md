@@ -1,0 +1,91 @@
+# Original Game Inventory
+
+## Source
+
+- Title in eXoDOS metadata: `Quik Majik Adventure`
+- eXoDOS ID/root: `qmajik`
+- Source archive copied from:
+  `/mnt/stuff/eXoDOS/eXo/eXoDOS/Quik Majik Adventure (1991).zip`
+- eXoDOS wrapper/config copied from:
+  `/mnt/stuff/eXoDOS/eXo/eXoDOS/!dos/qmajik`
+- Archive SHA-256:
+  `95720e7c9221c4b24f0cbe593bc97baaa82e6f4a9617b04836719eadef78a625`
+
+The eXoDOS downloader index also references a small 2.7 KiB wrapper package and
+the 197 KiB game payload. The 201,819-byte payload archive is the one imported
+here.
+
+## Local Layout
+
+- `original/archive/Quik Majik Adventure (1991).zip`: untouched source archive
+- `original/exodos/qmajik/`: eXoDOS launch wrapper and `dosbox.conf`
+- `original/game/qmajik/`: extracted DOS game payload
+- `analysis/images/`: PNG previews generated from bundled TIFF art
+
+## Metadata
+
+The LaunchBox/eXoDOS record identifies this as a 1991 MS-DOS game by
+Neurosport, published by Neurosport, genre `Role-Playing`, source `Freeware`.
+The eXoDOS notes describe it as the shareware version of `Majik Adventure` and
+as a top-down graphical roguelike.
+
+## Launch Behavior
+
+The copied `dosbox.conf` mounts `eXo/eXoDOS`, changes into `qmajik`, and runs
+`MAJIK.EXE` directly:
+
+```dosini
+mount c .\eXoDOS\
+c:
+cd qmajik
+@majik
+```
+
+No `dosbox`, `dosbox-staging`, or `dosbox-x` command was present in `PATH`
+during this first pass.
+
+## Payload Notes
+
+The zip contains 26 files, 576,163 bytes uncompressed.
+
+Main files:
+
+- `MAJIK.EXE`: 383,563-byte DOS MZ executable. Embedded strings identify
+  Turbo C / Borland BGI usage and include many gameplay messages, commands,
+  monsters, spells, and item prompts.
+- `CNVRTG.EXE`: 30,953-byte DOS MZ helper. Strings indicate Borland BGI usage
+  and references to `mlogocga`, `majlogo`, `drag1cga`, and TIFF conversion.
+- `CGA.BGI`, `EGAVGA.BGI`: Borland graphics drivers.
+- `CGAPIC`, `CGAHPIC`, `EGAPIC`, `VGAPIC`: custom picture/tile resources.
+- `CGATERR`, `CGAHTERR`, `EGATERR`, `VGATERR`: custom terrain tile resources.
+- `DRAG1.TIF`, `DRAG1CGA.TIF`, `DRAG2.TIF`, `MAJLOGO.TIF`, `MLOGOCGA.TIF`:
+  monochrome TIFF art; converted previews are in `analysis/images/`.
+- `DRAG1.EGA`, `DRAG2.EGA`, `MAJLOGO.EGA`: likely converted/raw EGA art blobs.
+- `RUMORS.H`: text resource with 135 obfuscated rumor strings. The Rust
+  decoder in `qmajik::original::rumors` recovers intended text.
+- `README.DOC`, `FPIECE.TXT`, `FPIECE2.TXT`: plain text shareware docs.
+- `UNPACK.BAT`: displays the text pieces and runs `CNVRTG.EXE`.
+
+Early format read:
+
+- The `.PIC` and `.TERR` files look like concatenated Borland/BGI-style image
+  buffers or a close custom variant. Records appear to begin with little-endian
+  width/height words.
+- The game state, monster/spell/item definitions, and command handling are at
+  least partly embedded in `MAJIK.EXE`; strings expose useful names, but the
+  actual tables and random dungeon generation will need disassembly or runtime
+  tracing.
+- `RUMORS.H` is not compressed binary data. Its byte transform is pinned down
+  and tested against the original file.
+- The `.PIC` and `.TERR` files can be split into packed records by their
+  repeated dimension signatures. Pixel decoding is still pending.
+
+## Next Reverse-Engineering Targets
+
+1. Run the game under DOSBox or a DOS debugger and capture screenshots for
+   command UI, tile layout, and startup flow.
+2. Decode the `.PIC` and `.TERR` image buffers into PNG tile sheets.
+3. Decode `RUMORS.H` and extract clean text resources.
+4. Build a strings/table map for `MAJIK.EXE`, then identify the dungeon
+   generation, visibility, turn loop, commands, item tables, monster tables,
+   and spell effects.
