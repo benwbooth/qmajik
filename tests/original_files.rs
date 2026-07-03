@@ -4,8 +4,8 @@ use qmajik::original::{
     mz::MzInfo,
     packed::{
         parse_pic_mask_records, parse_terr_records, rebuild_pic_mask_records, rebuild_terr_records,
-        split_pic_records, split_terr_records, PicMaskFormat, PicMaskRecord, TerrFormat,
-        TerrRecord,
+        split_pic_records, split_terr_records, PicMaskBitOrder, PicMaskFormat, PicMaskRecord,
+        TerrFormat, TerrRecord,
     },
     rumors::RumorTable,
 };
@@ -144,6 +144,32 @@ fn parses_original_picture_mask_records_and_roundtrips() {
 }
 
 #[test]
+fn decodes_original_picture_mask_bitmaps() {
+    let cga_pic = fs::read(fixture("original/game/qmajik/CGAPIC")).unwrap();
+    let cga_hpic = fs::read(fixture("original/game/qmajik/CGAHPIC")).unwrap();
+    let ega_pic = fs::read(fixture("original/game/qmajik/EGAPIC")).unwrap();
+    let vga_pic = fs::read(fixture("original/game/qmajik/VGAPIC")).unwrap();
+
+    let cga_records = parse_pic_mask_records(&cga_pic, PicMaskFormat::CGAPIC).unwrap();
+    let cga_hrecords = parse_pic_mask_records(&cga_hpic, PicMaskFormat::CGAHPIC).unwrap();
+    let ega_records = parse_pic_mask_records(&ega_pic, PicMaskFormat::EGAPIC).unwrap();
+    let vga_records = parse_pic_mask_records(&vga_pic, PicMaskFormat::VGAPIC).unwrap();
+
+    assert_pic_bitmap_summary(&cga_records, 18, 16, 82, 6096);
+    assert_pic_bitmap_summary(&cga_hrecords, 36, 26, 336, 19540);
+    assert_pic_bitmap_summary(&ega_records, 64, 24, 448, 43912);
+    assert_pic_bitmap_summary(&vga_records, 92, 24, 632, 62908);
+
+    let ega_first = ega_records[0]
+        .decode_mask_bitmap(PicMaskBitOrder::LowBitTop)
+        .unwrap();
+    assert_eq!(ega_first.pixel(16, 0), Some(true));
+    assert_eq!(ega_first.pixel(15, 0), Some(false));
+    assert_eq!(ega_first.pixel(20, 0), Some(false));
+    assert_eq!(ega_first.pixel(0, 7), Some(true));
+}
+
+#[test]
 fn splits_original_terrain_records_by_known_signatures() {
     let cga_terr = fs::read(fixture("original/game/qmajik/CGATERR")).unwrap();
     let cga_hterr = fs::read(fixture("original/game/qmajik/CGAHTERR")).unwrap();
@@ -239,6 +265,33 @@ fn padding_distribution(records: &[PicMaskRecord<'_>]) -> Vec<(usize, usize)> {
 
 fn special_tail_distribution(records: &[PicMaskRecord<'_>]) -> Vec<(usize, usize)> {
     distribution(records.iter().map(|record| record.special_tail.len()))
+}
+
+fn assert_pic_bitmap_summary(
+    records: &[PicMaskRecord<'_>],
+    width: u16,
+    height: u16,
+    first_set_pixels: usize,
+    total_set_pixels: usize,
+) {
+    let bitmaps = records
+        .iter()
+        .map(|record| record.decode_mask_bitmap(PicMaskBitOrder::LowBitTop))
+        .collect::<Result<Vec<_>, _>>()
+        .unwrap();
+
+    assert!(bitmaps
+        .iter()
+        .all(|bitmap| bitmap.width == width && bitmap.height == height));
+    assert!(bitmaps.iter().all(|bitmap| bitmap.count_set_pixels() > 0));
+    assert_eq!(bitmaps[0].count_set_pixels(), first_set_pixels);
+    assert_eq!(
+        bitmaps
+            .iter()
+            .map(|bitmap| bitmap.count_set_pixels())
+            .sum::<usize>(),
+        total_set_pixels
+    );
 }
 
 fn terr_trailer_distribution(records: &[TerrRecord<'_>]) -> Vec<(usize, usize)> {

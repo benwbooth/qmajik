@@ -549,7 +549,9 @@ translation.
   `MAJIK.EXE`.
 - `qmajik::original::rumors`: exact `RUMORS.H` transform and table parser.
 - `qmajik::original::packed`: verified record splitting for `.PIC` and
-  `.TERR` resources. This is not yet a pixel decoder.
+  `.TERR` resources, plus mode-specific `.PIC` mask bitmap decoding for
+  EGA/VGA/CGA/CGA-hires sprite masks. Terrain color/pixel decoding remains
+  pending.
 - `qmajik::game::map::Position::is_playable`: translation of bounds check
   `09854`.
 - `qmajik::game::map::GameMap::new`: translation of the proven `041d3`

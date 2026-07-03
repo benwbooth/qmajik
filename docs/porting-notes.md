@@ -10,6 +10,10 @@
   asset decoders/palettes rather than forcing them through an EGA-shaped API.
 - Preserve graphics-mode choice in renderer-facing types, but keep gameplay
   logic mode-neutral unless oracle comparison shows a real gameplay dependency.
+- `.PIC` resources now decode to boolean sprite masks with mode-specific
+  horizontal mask widths. Use `EGAPIC` masks as the first renderer feed, and
+  keep final vertical orientation/palette choices behind oracle screenshot
+  comparison.
 
 ## Audio
 

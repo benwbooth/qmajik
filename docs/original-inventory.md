@@ -78,16 +78,21 @@ Early format read:
 - `RUMORS.H` is not compressed binary data. Its byte transform is pinned down
   and tested against the original file.
 - The `.PIC` files are now parsed as concatenated mask records with exact
-  byte-for-byte roundtrip preservation:
+  byte-for-byte roundtrip preservation and decoded into mode-specific boolean
+  sprite-mask bitmaps. The mask decoder treats each record as vertical bit
+  columns stretched by the mode's horizontal mask width:
   - `CGAPIC`: 155 records, `18x16`, stride `9`, body `18` bytes; zero padding
-    distribution `+0`: 111, `+2`: 33, `+4`: 11.
+    distribution `+0`: 111, `+2`: 33, `+4`: 11; decoded low-bit-top masks
+    have 6,096 set pixels total.
   - `CGAHPIC`: 70 records, `36x26`, stride `9`, fixed body `36` bytes, no
-    padding. This is the first low-risk mask decoder target.
+    padding; decoded low-bit-top masks have 19,540 set pixels total.
   - `EGAPIC`: 165 records, `64x24`, stride `16`, body `64` bytes; zero padding
-    distribution `+0`: 129, `+2`: 28, `+4`: 7, `+6`: 1.
+    distribution `+0`: 129, `+2`: 28, `+4`: 7, `+6`: 1; decoded low-bit-top
+    masks have 43,912 set pixels total.
   - `VGAPIC`: 167 records, `92x24`, stride `23`, body `92` bytes; zero padding
     distribution `+0`: 133, `+2`: 25, `+4`: 9. The final record preserves a
-    96-byte nonzero special tail beginning with `u16 24, u16 23`.
+    96-byte nonzero special tail beginning with `u16 24, u16 23`; decoded
+    low-bit-top masks have 62,908 set pixels total.
 - The `.TERR` files are now parsed with exact byte-for-byte roundtrip
   preservation:
   - `CGATERR`: 6 records, `8x8`, body `40` bytes plus a 2-byte trailer.
@@ -95,8 +100,8 @@ Early format read:
   - `EGATERR`: 6 records, `19x15`, body `204` bytes plus a 2-byte trailer.
   - `VGATERR`: 6 records, `19x22`, body `288` bytes plus a 2-byte trailer.
     The final record preserves a 72-byte nonzero special tail.
-- Pixel orientation and palette mapping are still pending for both `.PIC` and
-  `.TERR`.
+- Oracle-confirmed final orientation, palette/color mapping, and `.TERR` pixel
+  decoding are still pending.
 
 ## Next Reverse-Engineering Targets
 
