@@ -128,9 +128,9 @@ translation.
   and calls actor control-flag helper `2f51:41f9` with mode `1`, which sets
   source byte `+2d |= 0x01` and clears bits `0x04` and `0x02`. It then rolls
   `07a53(9)` until the result is not keypad `5`, calls direction setup helper
-  `127b:0c00` with the selected keypad direction, calls movement helper
-  `2844:0008` with the source actor, ignores both helper return values, and
-  returns `1`.
+  `127b:0c00` with the selected keypad direction, calls actor turn-upkeep
+  helper `2844:0008` with the source actor, ignores both helper return values,
+  and returns `1`.
 - `21b3:1719` (`23249` flat): adventure-effect callback selector `66`,
   regenerate hit points. It uses the global source actor `[4057:0135/0137]`
   and current actor `[4057:0143/0145]` rather than reading the callback source
@@ -156,6 +156,21 @@ translation.
   and alternating tone pairs (`3625:1cde`). The Rust port translates selectors
   `0..=20` into named host-neutral sound-effect plans while keeping helper
   addresses in this map rather than Rust symbol names.
+- `2844:0008` (`28448` flat): actor turn-upkeep helper used after movement or
+  no-movement turns. If actor flag byte `+2d & 0x80` is set, it skips all
+  side effects and returns `1`. For the current actor only, it rolls
+  `07a53(20)`; rolls `1..=10` restore descriptor hit points by byte
+  `+08 / 6 + 1` into word `+10`, clamped by signed comparison to max word
+  `+0e`, then refresh the hit-point display through `3874:0143`. The same
+  recovery roll also restores magic energy by byte `+09 / 6 + 1` into byte
+  `+13`, clamped by unsigned comparison to max byte `+12`, then refreshes the
+  magic display through `3874:03e8`. Every non-disabled actor checks for child
+  tiredness effect code `0x0097` through `041d:2648`; when found, it removes
+  that record through `041d:2a22`, and the current-actor path additionally
+  emits `you are less tired` and refreshes hit points again. Finally it charges
+  movement-cost helper `2bd6:2237` into actor word `+24`, refreshes the current
+  actor display through `1de8:2d71` only for the current actor, and returns
+  `1`.
 - `2844:06c1` (`28b01` flat): adventure-effect callback selector `61`,
   random move. It rolls `07a53(10)` and returns `0` without movement when the
   result is below `6`. Otherwise it rolls `07a53(9)` until the result is not
@@ -169,8 +184,8 @@ translation.
   counterclockwise. The exact attempt order is requested, clockwise one step,
   counterclockwise one step, clockwise two steps, counterclockwise two steps,
   clockwise three steps, counterclockwise three steps. Only after all seven
-  directional attempts fail does it call random-step helper `2844:0008`; it
-  returns `1` in every path.
+  directional attempts fail does it call actor turn-upkeep helper `2844:0008`;
+  it returns `1` in every path.
 - `2844:0e55` (`29295` flat): actor-to-actor direction helper. It reads target
   actor map y/x bytes `+2c/+2b`, subtracts source actor map y/x bytes
   `+2c/+2b`, then calls direction/delta helper `041d:097d`. A zero source to
@@ -319,8 +334,8 @@ translation.
   in `+10/+12`, it copies `+0c/+0e` into `+10/+12` and returns `0` before any
   message or movement. Otherwise it emits `WHA' HUH?` only when the source is
   the current actor, rerolls `07a53(9)` until the keypad result is not `5`,
-  calls direction helper `127b:0c00`, calls movement helper `2844:0008`, and
-  returns `1`.
+  calls direction helper `127b:0c00`, calls actor turn-upkeep helper
+  `2844:0008`, and returns `1`.
 - `21b3:16b8` (`231e8` flat): adventure-effect callback selector `81`,
   dispel spirit cloud. It calls lookup/helper `041d:2648` with code `0x008b`
   and source record key words `+08` and `+0a`. When a record is found it calls
@@ -755,10 +770,10 @@ translation.
 - `qmajik::game::movement`: translated the `2844:0cde` directional actor
   movement retry order into a host-neutral planner. It records the attempted
   directions, candidate destination tiles, first successful step, and whether
-  the original would fall back to random-step helper `2844:0008`. Candidate
-  destinations model the coordinate math recovered from `127b:0c00`; mutating
-  direct-movement tail behavior is modeled by the dedicated direct-movement
-  functions below.
+  the original would fall back to actor turn-upkeep helper `2844:0008`.
+  Candidate destinations model the coordinate math recovered from
+  `127b:0c00`; mutating direct-movement tail behavior is modeled by the
+  dedicated direct-movement functions below.
 - `qmajik::game::movement::{ActorMovementFlags,
   route_direct_actor_movement}`: translates the opening route of direct actor
   movement at `127b:0c00`, including the special-terrain movement flag that
@@ -775,6 +790,13 @@ translation.
   terrain blocking for tile word `+06` values `3` and `8`, actor occupancy at
   tile word `+02`, and destination object-chain scans for entry-blocking effect
   code `0x045c`.
+- `qmajik::game::movement::finish_actor_turn_upkeep`: translation of helper
+  `2844:0008`. It models the actor flag `+2d & 0x80` skip, current-actor
+  natural hit-point and magic-energy recovery on `07a53(20) < 11`, descriptor
+  clamp behavior for hit points and magic energy, tiredness effect code
+  `0x0097` removal, the current-actor `you are less tired` notice, display
+  refresh requests, movement-cost helper charging into actor word `+24`, and
+  DOS success return.
 - `qmajik::game::movement::plan_standing_tile_trap_movement_gate`: translation
   of the `127b:0c00` standing tile-trap branch at `136c0..136d6` and helper
   `2f51:168c`. When actor flag byte `+30 & 0x40` is clear, direct movement
@@ -943,8 +965,8 @@ translation.
   adventure-effect callback selector `37` as the charmed forced-step effect,
   including the 1-in-20 trigger roll, current-actor `you are still charmed`
   message, `2f51:41f9` control-flag call plan, rejected keypad `5` rerolls,
-  `127b:0c00` direction setup, `2844:0008` movement call, and DOS return value
-  `1` only for the triggered movement path.
+  `127b:0c00` direction setup, `2844:0008` turn-upkeep call, and DOS return
+  value `1` only for the triggered movement path.
 - `qmajik::game::trace::regenerate_actor_hit_points_effect`:
   translated adventure-effect callback selector `66` as actor hit-point
   regeneration, including current-actor vs visible-monster message gates, the
@@ -965,8 +987,8 @@ translation.
   adventure-effect callback selector `80` as the confusion status random-step
   effect, including the 1-in-20 trigger gate, source target-link refresh from
   `+0c/+0e` to `+10/+12`, current-actor `WHA' HUH?` message, rejected keypad
-  `5` rerolls, `127b:0c00` direction setup, `2844:0008` movement call, and DOS
-  return value split between target refresh/no-trigger `0` and moved `1`.
+  `5` rerolls, `127b:0c00` direction setup, `2844:0008` turn-upkeep call, and
+  DOS return value split between target refresh/no-trigger `0` and moved `1`.
 - `qmajik::game::trace::dispel_spirit_cloud_effect`: translated
   adventure-effect callback selector `81` as a spirit-cloud dispel call plan,
   including the `0x008b` source-keyed lookup, found-record apply call
@@ -1040,7 +1062,7 @@ translation.
   retarget prompting with the `the %s yells that he needs a target!` and
   `can't see 'em boss!` messages, selected-target rejection for self/current
   actor, standoff movement toward or away from the master through
-  `041d:097d`/`2844:0cde`, random fallback through `2844:0008`, and DOS
+  `041d:097d`/`2844:0cde`, fallback turn upkeep through `2844:0008`, and DOS
   return value `1`.
 - `qmajik::game::trace::{TracePoint::is_in_intermediate_trace_bounds,
   tile_word6_allows_intermediate_trace, tile_allows_basic_intermediate_trace}`:

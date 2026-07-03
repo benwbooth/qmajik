@@ -318,7 +318,7 @@ pub enum CharmedRandomStepDirectionCall {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum CharmedRandomStepMovementCall {
-    MoveActorRandomStep { source_record_index: usize },
+    FinishActorTurnUpkeep { source_record_index: usize },
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -361,7 +361,7 @@ pub enum ConfusedRandomStepDirectionCall {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ConfusedRandomStepMovementCall {
-    MoveActorRandomStep { source_record_index: usize },
+    FinishActorTurnUpkeep { source_record_index: usize },
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -827,7 +827,7 @@ pub enum TamedMonsterFollowCall {
         follow_effect_record_index: usize,
     },
     /// DOS helper `2844:0008`.
-    MoveTamedMonsterRandom { tamed_actor_record_index: usize },
+    FinishTamedMonsterTurnUpkeep { tamed_actor_record_index: usize },
     /// DOS helper `0f48:23af`.
     ReviewActiveCombatTarget {
         tamed_actor_record_index: usize,
@@ -1646,7 +1646,7 @@ where
                 source_record_index,
                 direction,
             }),
-            movement_call: Some(CharmedRandomStepMovementCall::MoveActorRandomStep {
+            movement_call: Some(CharmedRandomStepMovementCall::FinishActorTurnUpkeep {
                 source_record_index,
             }),
             dos_return: 1,
@@ -1715,7 +1715,7 @@ where
                 source_record_index,
                 direction,
             }),
-            movement_call: Some(ConfusedRandomStepMovementCall::MoveActorRandomStep {
+            movement_call: Some(ConfusedRandomStepMovementCall::FinishActorTurnUpkeep {
                 source_record_index,
             }),
             dos_return: 1,
@@ -2369,7 +2369,7 @@ fn tamed_monster_follow_random_step_outcome(
     source_record_index: usize,
     action: TamedMonsterFollowAction,
 ) -> TamedMonsterFollowOutcome {
-    calls.push(TamedMonsterFollowCall::MoveTamedMonsterRandom {
+    calls.push(TamedMonsterFollowCall::FinishTamedMonsterTurnUpkeep {
         tamed_actor_record_index: source_record_index,
     });
     TamedMonsterFollowOutcome {
@@ -5026,7 +5026,7 @@ mod tests {
                     source_record_index: 4,
                     direction: Direction::DownRight,
                 }),
-                movement_call: Some(CharmedRandomStepMovementCall::MoveActorRandomStep {
+                movement_call: Some(CharmedRandomStepMovementCall::FinishActorTurnUpkeep {
                     source_record_index: 4,
                 }),
                 dos_return: 1,
@@ -5051,7 +5051,7 @@ mod tests {
                     source_record_index: 8,
                     direction: Direction::Up,
                 }),
-                movement_call: Some(CharmedRandomStepMovementCall::MoveActorRandomStep {
+                movement_call: Some(CharmedRandomStepMovementCall::FinishActorTurnUpkeep {
                     source_record_index: 8,
                 }),
                 dos_return: 1,
@@ -5150,7 +5150,7 @@ mod tests {
                     source_record_index: 4,
                     direction: Direction::Right,
                 }),
-                movement_call: Some(ConfusedRandomStepMovementCall::MoveActorRandomStep {
+                movement_call: Some(ConfusedRandomStepMovementCall::FinishActorTurnUpkeep {
                     source_record_index: 4,
                 }),
                 dos_return: 1,
@@ -5185,7 +5185,7 @@ mod tests {
                     source_record_index: 4,
                     direction: Direction::DownRight,
                 }),
-                movement_call: Some(ConfusedRandomStepMovementCall::MoveActorRandomStep {
+                movement_call: Some(ConfusedRandomStepMovementCall::FinishActorTurnUpkeep {
                     source_record_index: 4,
                 }),
                 dos_return: 1,
@@ -5223,7 +5223,7 @@ mod tests {
                     source_record_index: 8,
                     direction: Direction::UpLeft,
                 }),
-                movement_call: Some(ConfusedRandomStepMovementCall::MoveActorRandomStep {
+                movement_call: Some(ConfusedRandomStepMovementCall::FinishActorTurnUpkeep {
                     source_record_index: 8,
                 }),
                 dos_return: 1,
@@ -6600,7 +6600,7 @@ mod tests {
                         tamed_actor_record_index: 17,
                         follow_effect_record_index: 41,
                     },
-                    TamedMonsterFollowCall::MoveTamedMonsterRandom {
+                    TamedMonsterFollowCall::FinishTamedMonsterTurnUpkeep {
                         tamed_actor_record_index: 17,
                     },
                 ],
@@ -6641,7 +6641,7 @@ mod tests {
                     TamedMonsterFollowCall::CheckSilencedTamedMonsterCanAct {
                         tamed_actor_record_index: 17,
                     },
-                    TamedMonsterFollowCall::MoveTamedMonsterRandom {
+                    TamedMonsterFollowCall::FinishTamedMonsterTurnUpkeep {
                         tamed_actor_record_index: 17,
                     },
                 ],

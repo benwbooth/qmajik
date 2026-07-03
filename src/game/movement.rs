@@ -46,6 +46,11 @@ pub const SPECIAL_TERRAIN_SLIDE_RANDOM_EVENT_ROLL_LIMIT: u16 = 20;
 pub const SPECIAL_TERRAIN_SLIDE_LOW_ROLL_MAX_EXCLUSIVE: u16 = 11;
 pub const SPECIAL_TERRAIN_SLIDE_OBJECT_INTERACTION_MODE: u16 =
     SUCCESSFUL_MOVEMENT_DESTINATION_OBJECT_MODE;
+pub const ACTOR_TURN_UPKEEP_DISABLED_FLAG_2D: u8 = 0x80;
+pub const ACTOR_TURN_UPKEEP_RECOVERY_ROLL_LIMIT: u16 = 20;
+pub const ACTOR_TURN_UPKEEP_RECOVERY_MAX_EXCLUSIVE: u16 = 11;
+pub const ACTOR_TURN_UPKEEP_RECOVERY_DIVISOR: i16 = 6;
+pub const ACTOR_TURN_UPKEEP_TIREDNESS_EFFECT_CODE: u16 = 0x0097;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct ActorMapPosition {
@@ -555,6 +560,44 @@ impl ActorTurnDelay {
     pub const fn new(accumulated_delay: u16) -> Self {
         Self { accumulated_delay }
     }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ActorNaturalRecoveryState {
+    pub hit_point_recovery_rate: u8,
+    pub max_hit_points: u16,
+    pub current_hit_points: u16,
+    pub max_magic_energy: u8,
+    pub current_magic_energy: u8,
+    pub magic_energy_recovery_rate: u8,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ActorTurnUpkeepNaturalRecovery {
+    pub hit_point_recovery_amount: i16,
+    pub magic_energy_recovery_amount: u8,
+    pub refresh_hit_point_display: bool,
+    pub refresh_magic_energy_display: bool,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ActorTurnUpkeepEffectRemoval {
+    pub effect_record: usize,
+    pub effect_code: u16,
+    pub show_less_tired_message: bool,
+    pub refresh_hit_point_display_after_notice: bool,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ActorTurnUpkeepOutcome {
+    pub skipped_disabled_actor: bool,
+    pub current_actor_recovery_roll_1_to_20: Option<u16>,
+    pub natural_recovery: Option<ActorTurnUpkeepNaturalRecovery>,
+    pub removed_effect: Option<ActorTurnUpkeepEffectRemoval>,
+    pub applied_turn_delay: Option<u16>,
+    pub accumulated_turn_delay: u16,
+    pub refresh_current_actor_display: bool,
+    pub dos_return: i16,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -1711,6 +1754,104 @@ where
         accumulated_turn_delay: actor_turn_delay.accumulated_delay,
         dos_return: DIRECT_ACTOR_MOVEMENT_BLOCKED_DOS_RETURN,
     }
+}
+
+pub fn finish_actor_turn_upkeep<R, C>(
+    actor_turn_delay: &mut ActorTurnDelay,
+    actor_flags_2d: u8,
+    is_current_actor: bool,
+    natural_recovery_state: &mut ActorNaturalRecoveryState,
+    removable_effect_record: Option<usize>,
+    mut recovery_roll_1_to_20: R,
+    mut actor_movement_cost: C,
+) -> ActorTurnUpkeepOutcome
+where
+    R: FnMut() -> u16,
+    C: FnMut() -> u16,
+{
+    if actor_flags_2d & ACTOR_TURN_UPKEEP_DISABLED_FLAG_2D != 0 {
+        return ActorTurnUpkeepOutcome {
+            skipped_disabled_actor: true,
+            current_actor_recovery_roll_1_to_20: None,
+            natural_recovery: None,
+            removed_effect: None,
+            applied_turn_delay: None,
+            accumulated_turn_delay: actor_turn_delay.accumulated_delay,
+            refresh_current_actor_display: false,
+            dos_return: DIRECT_ACTOR_MOVEMENT_SUCCESS_DOS_RETURN,
+        };
+    }
+
+    let mut current_actor_recovery_roll_1_to_20 = None;
+    let mut natural_recovery = None;
+    if is_current_actor {
+        let recovery_roll = recovery_roll_1_to_20();
+        current_actor_recovery_roll_1_to_20 = Some(recovery_roll);
+        if recovery_roll < ACTOR_TURN_UPKEEP_RECOVERY_MAX_EXCLUSIVE {
+            natural_recovery = Some(apply_actor_turn_natural_recovery(natural_recovery_state));
+        }
+    }
+
+    let removed_effect =
+        removable_effect_record.map(|effect_record| ActorTurnUpkeepEffectRemoval {
+            effect_record,
+            effect_code: ACTOR_TURN_UPKEEP_TIREDNESS_EFFECT_CODE,
+            show_less_tired_message: is_current_actor,
+            refresh_hit_point_display_after_notice: is_current_actor,
+        });
+
+    let applied_turn_delay = actor_movement_cost();
+    actor_turn_delay.accumulated_delay = actor_turn_delay
+        .accumulated_delay
+        .wrapping_add(applied_turn_delay);
+
+    ActorTurnUpkeepOutcome {
+        skipped_disabled_actor: false,
+        current_actor_recovery_roll_1_to_20,
+        natural_recovery,
+        removed_effect,
+        applied_turn_delay: Some(applied_turn_delay),
+        accumulated_turn_delay: actor_turn_delay.accumulated_delay,
+        refresh_current_actor_display: is_current_actor,
+        dos_return: DIRECT_ACTOR_MOVEMENT_SUCCESS_DOS_RETURN,
+    }
+}
+
+fn apply_actor_turn_natural_recovery(
+    state: &mut ActorNaturalRecoveryState,
+) -> ActorTurnUpkeepNaturalRecovery {
+    let hit_point_recovery_amount =
+        actor_turn_upkeep_recovery_amount(state.hit_point_recovery_rate);
+    let updated_hit_points = state
+        .current_hit_points
+        .wrapping_add(hit_point_recovery_amount as u16);
+    state.current_hit_points = if (updated_hit_points as i16) > (state.max_hit_points as i16) {
+        state.max_hit_points
+    } else {
+        updated_hit_points
+    };
+
+    let magic_energy_recovery_amount =
+        actor_turn_upkeep_recovery_amount(state.magic_energy_recovery_rate) as u8;
+    let updated_magic_energy = state
+        .current_magic_energy
+        .wrapping_add(magic_energy_recovery_amount);
+    state.current_magic_energy = if updated_magic_energy > state.max_magic_energy {
+        state.max_magic_energy
+    } else {
+        updated_magic_energy
+    };
+
+    ActorTurnUpkeepNaturalRecovery {
+        hit_point_recovery_amount,
+        magic_energy_recovery_amount,
+        refresh_hit_point_display: true,
+        refresh_magic_energy_display: true,
+    }
+}
+
+pub const fn actor_turn_upkeep_recovery_amount(recovery_rate: u8) -> i16 {
+    recovery_rate as i16 / ACTOR_TURN_UPKEEP_RECOVERY_DIVISOR + 1
 }
 
 pub fn plan_directional_actor_movement<F>(
@@ -3815,6 +3956,226 @@ mod tests {
 
         assert_eq!(outcome.accumulated_turn_delay, 3);
         assert_eq!(turn_delay.accumulated_delay, 3);
+    }
+
+    const fn actor_natural_recovery_state() -> ActorNaturalRecoveryState {
+        ActorNaturalRecoveryState {
+            hit_point_recovery_rate: 12,
+            max_hit_points: 100,
+            current_hit_points: 50,
+            max_magic_energy: 40,
+            current_magic_energy: 10,
+            magic_energy_recovery_rate: 6,
+        }
+    }
+
+    #[test]
+    fn actor_turn_upkeep_disabled_actor_returns_success_without_side_effects() {
+        let mut turn_delay = ActorTurnDelay::new(77);
+        let mut recovery_state = actor_natural_recovery_state();
+        let mut roll_calls = 0;
+        let mut cost_calls = 0;
+
+        let outcome = finish_actor_turn_upkeep(
+            &mut turn_delay,
+            ACTOR_TURN_UPKEEP_DISABLED_FLAG_2D,
+            true,
+            &mut recovery_state,
+            Some(4),
+            || {
+                roll_calls += 1;
+                1
+            },
+            || {
+                cost_calls += 1;
+                9
+            },
+        );
+
+        assert_eq!(
+            outcome,
+            ActorTurnUpkeepOutcome {
+                skipped_disabled_actor: true,
+                current_actor_recovery_roll_1_to_20: None,
+                natural_recovery: None,
+                removed_effect: None,
+                applied_turn_delay: None,
+                accumulated_turn_delay: 77,
+                refresh_current_actor_display: false,
+                dos_return: DIRECT_ACTOR_MOVEMENT_SUCCESS_DOS_RETURN,
+            }
+        );
+        assert_eq!(turn_delay.accumulated_delay, 77);
+        assert_eq!(recovery_state, actor_natural_recovery_state());
+        assert_eq!(roll_calls, 0);
+        assert_eq!(cost_calls, 0);
+    }
+
+    #[test]
+    fn actor_turn_upkeep_current_actor_recovers_vitals_and_refreshes_display() {
+        let mut turn_delay = ActorTurnDelay::new(20);
+        let mut recovery_state = actor_natural_recovery_state();
+
+        let outcome = finish_actor_turn_upkeep(
+            &mut turn_delay,
+            0,
+            true,
+            &mut recovery_state,
+            None,
+            || ACTOR_TURN_UPKEEP_RECOVERY_MAX_EXCLUSIVE - 1,
+            || 8,
+        );
+
+        assert_eq!(
+            outcome.natural_recovery,
+            Some(ActorTurnUpkeepNaturalRecovery {
+                hit_point_recovery_amount: 3,
+                magic_energy_recovery_amount: 2,
+                refresh_hit_point_display: true,
+                refresh_magic_energy_display: true,
+            })
+        );
+        assert_eq!(
+            recovery_state,
+            ActorNaturalRecoveryState {
+                current_hit_points: 53,
+                current_magic_energy: 12,
+                ..actor_natural_recovery_state()
+            }
+        );
+        assert_eq!(
+            outcome.current_actor_recovery_roll_1_to_20,
+            Some(ACTOR_TURN_UPKEEP_RECOVERY_MAX_EXCLUSIVE - 1)
+        );
+        assert_eq!(outcome.applied_turn_delay, Some(8));
+        assert_eq!(outcome.accumulated_turn_delay, 28);
+        assert!(outcome.refresh_current_actor_display);
+    }
+
+    #[test]
+    fn actor_turn_upkeep_high_recovery_roll_skips_natural_recovery() {
+        let mut turn_delay = ActorTurnDelay::new(20);
+        let mut recovery_state = actor_natural_recovery_state();
+
+        let outcome = finish_actor_turn_upkeep(
+            &mut turn_delay,
+            0,
+            true,
+            &mut recovery_state,
+            None,
+            || ACTOR_TURN_UPKEEP_RECOVERY_MAX_EXCLUSIVE,
+            || 8,
+        );
+
+        assert_eq!(
+            outcome.current_actor_recovery_roll_1_to_20,
+            Some(ACTOR_TURN_UPKEEP_RECOVERY_MAX_EXCLUSIVE)
+        );
+        assert_eq!(outcome.natural_recovery, None);
+        assert_eq!(recovery_state, actor_natural_recovery_state());
+        assert_eq!(outcome.applied_turn_delay, Some(8));
+        assert!(outcome.refresh_current_actor_display);
+    }
+
+    #[test]
+    fn actor_turn_upkeep_removes_tiredness_effect_and_reports_less_tired_message() {
+        let mut turn_delay = ActorTurnDelay::new(0xfffe);
+        let mut recovery_state = actor_natural_recovery_state();
+
+        let outcome = finish_actor_turn_upkeep(
+            &mut turn_delay,
+            0,
+            true,
+            &mut recovery_state,
+            Some(91),
+            || ACTOR_TURN_UPKEEP_RECOVERY_ROLL_LIMIT,
+            || 5,
+        );
+
+        assert_eq!(
+            outcome.removed_effect,
+            Some(ActorTurnUpkeepEffectRemoval {
+                effect_record: 91,
+                effect_code: ACTOR_TURN_UPKEEP_TIREDNESS_EFFECT_CODE,
+                show_less_tired_message: true,
+                refresh_hit_point_display_after_notice: true,
+            })
+        );
+        assert_eq!(outcome.accumulated_turn_delay, 3);
+        assert_eq!(turn_delay.accumulated_delay, 3);
+        assert!(outcome.refresh_current_actor_display);
+    }
+
+    #[test]
+    fn actor_turn_upkeep_non_current_actor_skips_recovery_roll_but_charges_turn() {
+        let mut turn_delay = ActorTurnDelay::new(12);
+        let mut recovery_state = actor_natural_recovery_state();
+        let mut roll_calls = 0;
+
+        let outcome = finish_actor_turn_upkeep(
+            &mut turn_delay,
+            0,
+            false,
+            &mut recovery_state,
+            Some(91),
+            || {
+                roll_calls += 1;
+                1
+            },
+            || 4,
+        );
+
+        assert_eq!(roll_calls, 0);
+        assert_eq!(recovery_state, actor_natural_recovery_state());
+        assert_eq!(
+            outcome.removed_effect,
+            Some(ActorTurnUpkeepEffectRemoval {
+                effect_record: 91,
+                effect_code: ACTOR_TURN_UPKEEP_TIREDNESS_EFFECT_CODE,
+                show_less_tired_message: false,
+                refresh_hit_point_display_after_notice: false,
+            })
+        );
+        assert_eq!(outcome.current_actor_recovery_roll_1_to_20, None);
+        assert_eq!(outcome.natural_recovery, None);
+        assert_eq!(outcome.applied_turn_delay, Some(4));
+        assert_eq!(outcome.accumulated_turn_delay, 16);
+        assert!(!outcome.refresh_current_actor_display);
+    }
+
+    #[test]
+    fn actor_turn_upkeep_recovery_preserves_original_wrapping_and_signed_hp_clamp() {
+        let mut turn_delay = ActorTurnDelay::new(0);
+        let mut recovery_state = ActorNaturalRecoveryState {
+            hit_point_recovery_rate: 20,
+            max_hit_points: 0xfff0,
+            current_hit_points: 0xfffe,
+            max_magic_energy: 100,
+            current_magic_energy: 250,
+            magic_energy_recovery_rate: 60,
+        };
+
+        let outcome = finish_actor_turn_upkeep(
+            &mut turn_delay,
+            0,
+            true,
+            &mut recovery_state,
+            None,
+            || 1,
+            || 0,
+        );
+
+        assert_eq!(
+            outcome.natural_recovery,
+            Some(ActorTurnUpkeepNaturalRecovery {
+                hit_point_recovery_amount: 4,
+                magic_energy_recovery_amount: 11,
+                refresh_hit_point_display: true,
+                refresh_magic_energy_display: true,
+            })
+        );
+        assert_eq!(recovery_state.current_hit_points, 0xfff0);
+        assert_eq!(recovery_state.current_magic_energy, 5);
     }
 
     #[test]
