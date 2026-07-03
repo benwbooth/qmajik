@@ -28,8 +28,15 @@
   APIs unless oracle comparison proves that hardware-level state changes affect
   gameplay. Keep any recovered speaker helper addresses in the decompilation
   map and comments, not in Rust symbol names.
+- The recovered sound service dispatches selectors `0..=20`; all selector slots
+  now have named `OriginalSoundEffect` variants and host-neutral
+  `PcSpeakerEvent` plans in `qmajik::game::sound`. The event stream preserves
+  fixed PIT-divisor tones, centered random-noise bursts, direct random tone
+  runs, silence gaps, delay calls, and input-abort checks without exposing
+  segmented-memory or port-I/O mechanics to gameplay code.
 - Current known gameplay hook: `TrapDoorNearMissOutcome::sound_selector` records
-  the trap-door near-miss sound selector. Selector `6` now expands to a
-  host-neutral PC speaker event stream in `qmajik::game::sound`, with PIT
-  divisor tones and a final silence event. Host-duration calibration for the
-  original DOS delay units remains pending.
+  the trap-door near-miss sound selector. Selector `6` maps to
+  `OriginalSoundEffect::TrapDoorNearMiss`, a rising PC speaker sweep. Mapping
+  the other selector names to concrete roguelike events remains pending as more
+  callers are decompiled. Host-duration calibration for the original DOS delay
+  units also remains pending.

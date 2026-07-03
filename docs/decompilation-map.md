@@ -149,6 +149,13 @@ translation.
   which runs a rising PC speaker sweep by calling alternating-tone helper
   `3625:1cde` from divisor pair `1000/2000` through `13000/14000`, ten
   alternations per pair, delay argument `2`, then turns the speaker off.
+- `3625:1249` (`37499` flat): PC speaker sound service. It exits immediately
+  when the global sound-enabled word is clear, rejects selectors above `20`,
+  then dispatches the selector jump table. Recovered helper shapes are:
+  centered random-noise bursts (`3625:1c66`), divisor sweeps (`3625:1ca8`),
+  and alternating tone pairs (`3625:1cde`). The Rust port translates selectors
+  `0..=20` into named host-neutral sound-effect plans while keeping helper
+  addresses in this map rather than Rust symbol names.
 - `2844:06c1` (`28b01` flat): adventure-effect callback selector `61`,
   random move. It rolls `07a53(10)` and returns `0` without movement when the
   result is below `6`. Otherwise it rolls `07a53(9)` until the result is not
@@ -560,9 +567,13 @@ translation.
 - `qmajik::original::sheets`: renderer-facing PNG sheet export for decoded
   original resources. It writes EGA terrain and sprite-mask sheets first, then
   CGA, CGA-hires, and VGA companion sheets for mode comparison.
-- `qmajik::game::sound`: translated the recovered PC speaker sound selector
-  `6` used by the trap-door near-miss effect into a host-neutral event stream
-  of PIT-divisor tones and final silence.
+- `qmajik::game::sound`: translated the recovered PC speaker sound service
+  selectors `0..=20` into named `OriginalSoundEffect` variants and
+  host-neutral `PcSpeakerEvent` plans. The plans cover PIT-divisor tones,
+  centered random-noise bursts, direct random tone runs, delay calls, silence
+  events, and input-abort checks. Selector `6` remains tied to the known
+  trap-door near-miss adventure callback; other selector-to-gameplay mappings
+  will be named more specifically as their callers are recovered.
 - `qmajik::game::map::Position::is_playable`: translation of bounds check
   `09854`.
 - `qmajik::game::map::GameMap::new`: translation of the proven `041d3`
@@ -669,8 +680,8 @@ translation.
 - `qmajik::game::trace::trap_door_near_miss_effect`: translated
   adventure-effect callback selector `55` as a call plan containing sound
   selector `6`, the trap-door near-miss message, and DOS return value `1`.
-  `qmajik::game::sound::trap_door_near_miss_sound_events` expands that selector
-  into the recovered PC speaker sweep.
+  `qmajik::game::sound::OriginalSoundEffect::TrapDoorNearMiss` expands that
+  selector into the recovered PC speaker sweep.
 - `qmajik::game::trace::random_move_effect`: translated
   adventure-effect callback selector `61` as a movement call plan, including
   the `07a53(10) >= 6` activation gate, rejected keypad `5` rerolls from
