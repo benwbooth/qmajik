@@ -17,6 +17,11 @@ pub struct SpawnVariantRecord {
     pub byte_14: u8,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct SpawnChildDefinition {
+    pub minimum_depth_word_06: i16,
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct SpawnTableRequest {
     pub category_index_arg_08: i16,
@@ -181,6 +186,75 @@ pub fn insert_spawned_record_after_head(
 
     records.push(record);
     new_index
+}
+
+pub fn spawn_group_item_count(words: &[u16]) -> usize {
+    let mut index = 0;
+    let mut count = 0;
+
+    while words.get(index).copied().unwrap_or(0) != 0 {
+        while words.get(index).copied().unwrap_or(0) != 0 {
+            count += 1;
+            index += 1;
+        }
+
+        index += 1;
+    }
+
+    count
+}
+
+pub fn spawn_child_group_count_for_depth(
+    words: &[u16],
+    definitions: &[SpawnChildDefinition],
+    depth: i16,
+) -> usize {
+    let mut index = 0;
+    let mut count = 0;
+
+    while let Some(first_word) = words.get(index).copied().filter(|word| *word != 0) {
+        let Some(definition) = definitions.get(first_word as usize) else {
+            break;
+        };
+
+        if definition.minimum_depth_word_06 > depth {
+            break;
+        }
+
+        count += 1;
+
+        while words.get(index).copied().unwrap_or(0) != 0 {
+            index += 1;
+        }
+
+        index += 1;
+    }
+
+    count
+}
+
+pub fn spawn_child_group_word_index(words: &[u16], one_based_group: u16) -> usize {
+    if one_based_group == 0 {
+        return 0;
+    }
+
+    let mut index = 0;
+    let mut group = 1;
+
+    while words.get(index).copied().unwrap_or(0) != 0 {
+        if group == one_based_group {
+            return index;
+        }
+
+        while words.get(index).copied().unwrap_or(0) != 0 {
+            index += 1;
+        }
+
+        group += 1;
+        index += 1;
+    }
+
+    0
 }
 
 fn nonnegative_index(value: i16) -> Option<usize> {
@@ -390,6 +464,60 @@ mod tests {
         assert_eq!(records[1].next, None);
         assert_eq!(records[1].previous, Some(2));
         assert_eq!(records[1].flags_10, 0);
+    }
+
+    #[test]
+    fn spawn_group_item_count_matches_function_0e259_zero_delimited_scan() {
+        assert_eq!(spawn_group_item_count(&[]), 0);
+        assert_eq!(spawn_group_item_count(&[0]), 0);
+        assert_eq!(spawn_group_item_count(&[7, 8, 0, 9, 0, 0, 10]), 3);
+        assert_eq!(spawn_group_item_count(&[7, 8]), 2);
+    }
+
+    #[test]
+    fn spawn_child_group_count_for_depth_matches_function_0e2e3_depth_scan() {
+        let definitions = [
+            SpawnChildDefinition {
+                minimum_depth_word_06: 0,
+            },
+            SpawnChildDefinition {
+                minimum_depth_word_06: 1,
+            },
+            SpawnChildDefinition {
+                minimum_depth_word_06: 3,
+            },
+            SpawnChildDefinition {
+                minimum_depth_word_06: 10,
+            },
+        ];
+        let words = [1, 2, 0, 3, 0, 0];
+
+        assert_eq!(spawn_child_group_count_for_depth(&[], &definitions, 10), 0);
+        assert_eq!(spawn_child_group_count_for_depth(&[0], &definitions, 10), 0);
+        assert_eq!(
+            spawn_child_group_count_for_depth(&words, &definitions, 0),
+            0
+        );
+        assert_eq!(
+            spawn_child_group_count_for_depth(&words, &definitions, 5),
+            1
+        );
+        assert_eq!(
+            spawn_child_group_count_for_depth(&words, &definitions, 10),
+            2
+        );
+    }
+
+    #[test]
+    fn spawn_child_group_word_index_matches_function_0e35d_group_scan() {
+        let words = [11, 12, 0, 13, 0, 14, 15, 16, 0, 0];
+
+        assert_eq!(spawn_child_group_word_index(&words, 0), 0);
+        assert_eq!(spawn_child_group_word_index(&words, 1), 0);
+        assert_eq!(spawn_child_group_word_index(&words, 2), 3);
+        assert_eq!(spawn_child_group_word_index(&words, 3), 5);
+        assert_eq!(spawn_child_group_word_index(&words, 4), 0);
+        assert_eq!(spawn_child_group_word_index(&[], 1), 0);
     }
 
     #[test]

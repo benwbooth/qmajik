@@ -106,9 +106,22 @@ translation.
   33-byte variant record array, it counts records while record byte `+12` is
   less than or equal to the supplied signed depth and while the count is below
   the supplied limit.
+- `0e259`: zero-delimited spawn word-list count helper. If variant pointer
+  `+15` is null it returns zero. Otherwise it counts nonzero words across
+  groups, skipping one zero separator after each group, and stops at the first
+  zero word that begins a group.
 - `0e2ab`: spawn category count helper. It resolves a table pointer from
   `[40ae:4187 + selector * 4]`, then counts 11-byte category records until
   byte `+00` is zero.
+- `0e2e3`: depth-gated spawn child-group count helper. If variant pointer
+  `+19` is null or begins with zero it returns zero. Otherwise each group is
+  represented by one or more nonzero words followed by a zero separator; the
+  first word selects a 10-byte definition record at `[40ae:0676]`, whose word
+  `+06` must be less than or equal to the supplied signed depth. The helper
+  counts eligible groups until the first depth failure or the terminal zero.
+- `0e35d`: spawn child-group index helper. For the zero-delimited word-list at
+  variant pointer `+19`, it maps a one-based group number to the zero-based
+  word index where that group starts; missing groups return zero.
 - `0e7c6`: object/item spawn from definition tables. Proven entry/setup
   behavior: argument `+0c` is clamped to signed range `1..0x1e`; if argument
   `+08 == 0xffff`, helper `0e2ab` supplies a category count, helper `07a53`
@@ -197,5 +210,6 @@ translation.
   and auto-index setup, plus helper behavior for `0e2ab` category counting and
   `0e22d` depth/limit-bounded variant counting. It also models the proven
   spawned-record field initialization and after-head list insertion from
-  `0e896..0e94a`. This does not yet translate allocation, child effect, or
-  placement side effects later in `0e7c6`.
+  `0e896..0e94a`, and helper behavior for `0e259`, `0e2e3`, and `0e35d`.
+  This does not yet translate allocation, child effect, or placement side
+  effects later in `0e7c6`.
