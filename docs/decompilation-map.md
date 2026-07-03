@@ -462,10 +462,13 @@ translation.
   `0e896..0e94a`, helper behavior for `0e259`, `0e2e3`, and `0e35d`, and
   concrete initial child/effect application from `0e94a..0ea9e`, concrete
   random-effect application from `0eab2..0ebda`, plus child-group argument resolution
-  from `0ebda..0ec11`. `spawn_adventure_object_effects_0e896_to_0ee0e`
-  wires those translated pieces into the selected adventure-object effect
-  pipeline, including selector and random-finalization descriptor skips and
-  marker-gated sign finalization. `allocate_spawn_descriptor_children_0ec48`
+  from `0ebda..0ec11`. `spawn_adventure_object_0e7c6` exposes the top-level
+  adventure-object record/effect spawn translation over caller-supplied table
+  slices, including automatic category and variant selection.
+  `spawn_adventure_object_effects_0e896_to_0ee0e` wires those translated pieces
+  into the selected adventure-object effect pipeline, including selector and
+  random-finalization descriptor skips and marker-gated sign finalization.
+  `allocate_spawn_descriptor_children_0ec48`
   translates the descriptor allocation loop from `0ec48..0ed25`, including
   zero-terminated group scanning, descriptor continuation chains, high-bit
   word `+10` lookup callback, generic child allocation, and append flags.
@@ -476,5 +479,4 @@ translation.
   helper `append_spawn_child_0ee1b` model descriptor child record allocation,
   child `+0c` append flags, tail insertion, and empty-list head updates. The
   module also models the marker-gated random-effect sign finalization from
-  `0ed3d..0ee0e`. This does not yet expose the full concrete `0e7c6` top-level
-  routine or translate placement side effects.
+  `0ed3d..0ee0e`. Placement side effects in callers remain pending.

@@ -152,6 +152,16 @@ pub struct AdventureObjectSpawnArgs {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct AdventureObjectSpawnRequest {
+    pub family_selector_arg_06: i16,
+    pub category_index_arg_08: i16,
+    pub variant_index_arg_0a: i16,
+    pub depth_arg_0c: i16,
+    pub effect_word_arg_0e: i16,
+    pub child_group_arg_10: i16,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum AdventureObjectDescriptorOutcome {
     SkippedBySelector,
     SkippedByRandomFinalizationJump,
@@ -165,6 +175,12 @@ pub struct AdventureObjectSpawnEffectsOutcome {
     pub initial_effects: InitialSpawnEffectsResult,
     pub random_effects: RandomSpawnEffectsResult,
     pub descriptor_effects: AdventureObjectDescriptorOutcome,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct AdventureObjectSpawnOutcome {
+    pub selection: SpawnTableSelection,
+    pub effects: AdventureObjectSpawnEffectsOutcome,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -1036,6 +1052,87 @@ where
         random_effects,
         descriptor_effects,
     })
+}
+
+pub fn spawn_adventure_object_0e7c6<F, H>(
+    records: &mut Vec<SpawnedRecord>,
+    record_head: &mut Option<usize>,
+    children: &mut Vec<SpawnChildRecord>,
+    categories: &[SpawnCategoryRecord<'_>],
+    request: AdventureObjectSpawnRequest,
+    tables: AdventureObjectSpawnTables<'_>,
+    mut one_to_limit: F,
+    mut high_bit_extra_word_10: H,
+) -> Option<AdventureObjectSpawnOutcome>
+where
+    F: FnMut(u16) -> u16,
+    H: FnMut(usize) -> Option<u16>,
+{
+    let effective_depth = clamp_spawn_depth(request.depth_arg_0c);
+
+    let category_index = if request.category_index_arg_08 == SPAWN_AUTO_INDEX {
+        let category_count = spawn_category_count(categories);
+        if category_count == 0 {
+            return None;
+        }
+
+        let index = usize::from(one_to_limit(category_count as u16).saturating_sub(1));
+        if index >= category_count {
+            return None;
+        }
+        index
+    } else {
+        nonnegative_index(request.category_index_arg_08)?
+    };
+
+    let category = categories.get(category_index)?;
+    if category.sentinel_byte_00 == 0 {
+        return None;
+    }
+
+    let variant_index = if request.variant_index_arg_0a < 0 {
+        let variant_count = spawn_variant_count_for_depth(
+            category.variants_05,
+            category.variant_limit_word_09,
+            effective_depth,
+        );
+        if variant_count < 1 {
+            return None;
+        }
+
+        let index = usize::from(one_to_limit(variant_count as u16).saturating_sub(1));
+        if index >= variant_count {
+            return None;
+        }
+        index
+    } else {
+        nonnegative_index(request.variant_index_arg_0a)?
+    };
+
+    let variant = *category.variants_05.get(variant_index)?;
+    let selection = SpawnTableSelection {
+        effective_depth,
+        category_index,
+        variant_index,
+    };
+
+    let effects = spawn_adventure_object_effects_0e896_to_0ee0e(
+        records,
+        record_head,
+        children,
+        selection,
+        variant,
+        AdventureObjectSpawnArgs {
+            family_selector_arg_06: request.family_selector_arg_06,
+            effect_word_arg_0e: request.effect_word_arg_0e,
+            child_group_arg_10: request.child_group_arg_10,
+        },
+        tables,
+        &mut one_to_limit,
+        &mut high_bit_extra_word_10,
+    )?;
+
+    Some(AdventureObjectSpawnOutcome { selection, effects })
 }
 
 pub fn next_spawn_descriptor_group_word_index(
@@ -2756,6 +2853,208 @@ mod tests {
             AdventureObjectDescriptorOutcome::NoEligibleGroup
         );
         assert_eq!(records[0].flags_10, 0x0008);
+        assert!(children.is_empty());
+    }
+
+    #[test]
+    fn spawn_adventure_object_matches_function_0e7c6_explicit_table_indices() {
+        let mut records = Vec::new();
+        let mut record_head = None;
+        let mut children = Vec::new();
+        let variants = [SpawnVariantRecord {
+            byte_13: 10,
+            byte_14: 4,
+            ..SpawnVariantRecord::default()
+        }];
+        let categories = [
+            SpawnCategoryRecord {
+                sentinel_byte_00: 1,
+                variants_05: &variants,
+                variant_limit_word_09: 1,
+            },
+            SpawnCategoryRecord {
+                sentinel_byte_00: 0,
+                variants_05: &[],
+                variant_limit_word_09: 0,
+            },
+        ];
+
+        let outcome = spawn_adventure_object_0e7c6(
+            &mut records,
+            &mut record_head,
+            &mut children,
+            &categories,
+            AdventureObjectSpawnRequest {
+                family_selector_arg_06: 5,
+                category_index_arg_08: 0,
+                variant_index_arg_0a: 0,
+                depth_arg_0c: 9,
+                effect_word_arg_0e: 0,
+                child_group_arg_10: 0,
+            },
+            empty_adventure_object_spawn_tables(),
+            |limit| {
+                assert_eq!(limit, 9);
+                3
+            },
+            |_| panic!("selector skip should not allocate descriptor children"),
+        )
+        .expect("explicit adventure object spawn should succeed");
+
+        assert_eq!(
+            outcome.selection,
+            SpawnTableSelection {
+                effective_depth: 9,
+                category_index: 0,
+                variant_index: 0,
+            }
+        );
+        assert_eq!(
+            outcome.effects.descriptor_effects,
+            AdventureObjectDescriptorOutcome::SkippedBySelector
+        );
+        assert_eq!(record_head, Some(0));
+        assert_eq!(records[0].depth_word_08, 9);
+        assert_eq!(records[0].byte_0a, 6);
+        assert_eq!(records[0].byte_0b, 4);
+        assert_eq!(records[0].byte_0c, 10);
+        assert_eq!(records[0].category_index_byte_12, 0);
+        assert_eq!(records[0].variant_index_byte_0f, 0);
+        assert!(children.is_empty());
+    }
+
+    #[test]
+    fn spawn_adventure_object_matches_function_0e7c6_auto_category_and_variant_rolls() {
+        let mut records = Vec::new();
+        let mut record_head = None;
+        let mut children = Vec::new();
+        let category_0_variants = [SpawnVariantRecord {
+            minimum_depth_byte_12: 1,
+            byte_14: 3,
+            ..SpawnVariantRecord::default()
+        }];
+        let category_1_variants = [
+            SpawnVariantRecord {
+                minimum_depth_byte_12: 1,
+                byte_14: 7,
+                ..SpawnVariantRecord::default()
+            },
+            SpawnVariantRecord {
+                minimum_depth_byte_12: 5,
+                byte_14: 9,
+                ..SpawnVariantRecord::default()
+            },
+            SpawnVariantRecord {
+                minimum_depth_byte_12: 9,
+                byte_14: 11,
+                ..SpawnVariantRecord::default()
+            },
+        ];
+        let categories = [
+            SpawnCategoryRecord {
+                sentinel_byte_00: 1,
+                variants_05: &category_0_variants,
+                variant_limit_word_09: 1,
+            },
+            SpawnCategoryRecord {
+                sentinel_byte_00: 2,
+                variants_05: &category_1_variants,
+                variant_limit_word_09: 3,
+            },
+            SpawnCategoryRecord {
+                sentinel_byte_00: 0,
+                variants_05: &[],
+                variant_limit_word_09: 0,
+            },
+        ];
+        let expected_limits = [2, 2, 5];
+        let rolls = [2, 2, 4];
+        let mut roll_index = 0;
+
+        let outcome = spawn_adventure_object_0e7c6(
+            &mut records,
+            &mut record_head,
+            &mut children,
+            &categories,
+            AdventureObjectSpawnRequest {
+                family_selector_arg_06: 5,
+                category_index_arg_08: SPAWN_AUTO_INDEX,
+                variant_index_arg_0a: SPAWN_AUTO_INDEX,
+                depth_arg_0c: 5,
+                effect_word_arg_0e: 0,
+                child_group_arg_10: 0,
+            },
+            empty_adventure_object_spawn_tables(),
+            |limit| {
+                assert_eq!(limit, expected_limits[roll_index]);
+                let roll = rolls[roll_index];
+                roll_index += 1;
+                roll
+            },
+            |_| panic!("selector skip should not allocate descriptor children"),
+        )
+        .expect("automatic adventure object spawn should succeed");
+
+        assert_eq!(roll_index, rolls.len());
+        assert_eq!(
+            outcome.selection,
+            SpawnTableSelection {
+                effective_depth: 5,
+                category_index: 1,
+                variant_index: 1,
+            }
+        );
+        assert_eq!(records[0].byte_0a, 0x0e);
+        assert_eq!(records[0].byte_0b, 9);
+        assert_eq!(records[0].category_index_byte_12, 1);
+        assert_eq!(records[0].variant_index_byte_0f, 1);
+        assert!(children.is_empty());
+    }
+
+    #[test]
+    fn spawn_adventure_object_matches_function_0e7c6_aborts_when_no_variant_is_eligible() {
+        let mut records = Vec::new();
+        let mut record_head = None;
+        let mut children = Vec::new();
+        let variants = [SpawnVariantRecord {
+            minimum_depth_byte_12: 10,
+            ..SpawnVariantRecord::default()
+        }];
+        let categories = [SpawnCategoryRecord {
+            sentinel_byte_00: 1,
+            variants_05: &variants,
+            variant_limit_word_09: 1,
+        }];
+        let mut roll_count = 0;
+
+        assert_eq!(
+            spawn_adventure_object_0e7c6(
+                &mut records,
+                &mut record_head,
+                &mut children,
+                &categories,
+                AdventureObjectSpawnRequest {
+                    family_selector_arg_06: 5,
+                    category_index_arg_08: SPAWN_AUTO_INDEX,
+                    variant_index_arg_0a: SPAWN_AUTO_INDEX,
+                    depth_arg_0c: 5,
+                    effect_word_arg_0e: 0,
+                    child_group_arg_10: 0,
+                },
+                empty_adventure_object_spawn_tables(),
+                |limit| {
+                    assert_eq!(limit, 1);
+                    roll_count += 1;
+                    1
+                },
+                |_| panic!("aborted adventure object spawn should not allocate descriptors"),
+            ),
+            None
+        );
+
+        assert_eq!(roll_count, 1);
+        assert!(records.is_empty());
+        assert_eq!(record_head, None);
         assert!(children.is_empty());
     }
 
