@@ -57,8 +57,10 @@ pub const ADVENTURE_EFFECT_SKIP_FIRST_TWO_RELATED_SLOTS_CODE: u16 = 0x040a;
 pub const ADVENTURE_EFFECT_DUPLICATE_FIRST_RELATED_SLOT_CODE_408: u16 = 0x0408;
 pub const ADVENTURE_EFFECT_DUPLICATE_FIRST_RELATED_SLOT_CODE_409: u16 = 0x0409;
 pub const ADVENTURE_EFFECT_NO_SCORE_FLOOR_CODE_418: u16 = 0x0418;
+pub const ADVENTURE_EFFECT_CALLBACK_TRAP_DOOR_NEAR_MISS_SELECTOR: u16 = 55;
 pub const ADVENTURE_EFFECT_CALLBACK_CLEAR_BLINDNESS_SELECTOR: u16 = 78;
 pub const ADVENTURE_RECORD_FLAG_BLINDNESS: u8 = 0x80;
+pub const TRAP_DOOR_NEAR_MISS_SOUND_SELECTOR: u16 = 6;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct TracePoint {
@@ -233,6 +235,18 @@ pub enum ClearBlindnessStatusMessage {
 pub struct ClearBlindnessStatusOutcome {
     pub message: ClearBlindnessStatusMessage,
     pub cleared_blindness: bool,
+    pub dos_return: i16,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum TrapDoorNearMissMessage {
+    YouAlmostFallThroughTrapDoor,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct TrapDoorNearMissOutcome {
+    pub sound_selector: u16,
+    pub message: TrapDoorNearMissMessage,
     pub dos_return: i16,
 }
 
@@ -897,6 +911,14 @@ pub fn clear_blindness_status_effect_254c2725(
             cleared_blindness: false,
             dos_return: 0,
         }
+    }
+}
+
+pub const fn trap_door_near_miss_effect_254c1713() -> TrapDoorNearMissOutcome {
+    TrapDoorNearMissOutcome {
+        sound_selector: TRAP_DOOR_NEAR_MISS_SOUND_SELECTOR,
+        message: TrapDoorNearMissMessage::YouAlmostFallThroughTrapDoor,
+        dos_return: 1,
     }
 }
 
@@ -3074,6 +3096,18 @@ mod tests {
             }
         );
         assert_eq!(flags_30, 0x20);
+    }
+
+    #[test]
+    fn trap_door_near_miss_effect_matches_selector_55_call_plan() {
+        assert_eq!(
+            trap_door_near_miss_effect_254c1713(),
+            TrapDoorNearMissOutcome {
+                sound_selector: TRAP_DOOR_NEAR_MISS_SOUND_SELECTOR,
+                message: TrapDoorNearMissMessage::YouAlmostFallThroughTrapDoor,
+                dos_return: 1,
+            }
+        );
     }
 
     #[test]

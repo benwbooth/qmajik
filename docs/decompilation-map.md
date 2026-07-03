@@ -103,6 +103,9 @@ translation.
   `0x0408`, `0x0409`, and `0x040a`. The final score is floored to `3` except
   for effect codes `0x0409` and `0x0418`. Most individual callback handlers
   remain later service-boundary targets.
+- `254c:1713` (`26bd3` flat): adventure-effect callback selector `55`, trap
+  door near miss. It calls service `3625:1249` with selector `6`, emits
+  `you almost fall through a trap door!`, and returns `1`.
 - `254c:2725` (`27be5` flat): adventure-effect callback selector `78`, cure
   blindness. It tests source byte `+30 & 0x80`; when set, it emits either
   `you can see again!` for the global current actor pointer
@@ -480,6 +483,9 @@ translation.
   blindness bit clear, current-actor vs monster message selection, and DOS
   return value `1` for an actually cleared status or `0` for the not-blind
   paths.
+- `qmajik::game::trace::trap_door_near_miss_effect_254c1713`: translated
+  adventure-effect callback selector `55` as a call plan containing sound
+  selector `6`, the trap-door near-miss message, and DOS return value `1`.
 - `qmajik::game::trace::{TracePoint::is_in_intermediate_trace_bounds,
   tile_word6_allows_intermediate_trace, tile_allows_basic_intermediate_trace}`:
   base bounds and tile-field checks from intermediate passability helper
