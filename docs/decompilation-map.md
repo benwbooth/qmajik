@@ -151,6 +151,14 @@ translation.
   `[40ac:000a]` and calls word0 cleanup service `0af5:1432` with x/y when
   that table head is non-null. The final state change is
   `cell.word6 = value`.
+- `0bac8`: tile word4 list detach helper. Arguments are a record far pointer,
+  x, and y. Starting at the supplied record it follows `+00/+02` next pointers
+  while record word `+0c & 0x0001` is set, making the first unflagged record
+  the detached segment tail. It splices the segment out by wiring
+  `start.previous.next` and `tail.next.previous`, updates
+  `[40ac:0012][tile.word4]` from the start pointer to `tail.next` when the
+  tile word4 table head matches the start, clears tile word `+04` when that
+  new table head is null, then clears `tail.next` and `start.previous`.
 - `0af5:1432` (`0c382` flat): tile word0 cleanup service. It returns
   immediately when tile word `+00` is zero. Otherwise it passes the
   `[40ac:000a][tile.word0]` far pointer to helper `337f:06be`, clears that
@@ -363,6 +371,9 @@ translation.
   mark_tile_word6_after_word0_service_0b9b3}`: translated direct terrain-word
   updates from `0b980` and `0b9b3`; `0b9b3` applies the `0af5:1432` word0
   cleanup service when the tile word `+00` table head is non-null.
+- `qmajik::game::trace::detach_tile_word4_segment_0bac8`: translated tile
+  word4 list segment detach from `0bac8`, including flagged segment walk,
+  previous/next splicing, tile word4 table head update, and final edge clears.
 - `qmajik::game::trace::prepare_tile_for_random_mutation`: translated entry
   tile gate/state change from `0d01d`; later random and object-spawn behavior
   is pending.
