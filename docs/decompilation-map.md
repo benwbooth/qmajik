@@ -166,6 +166,12 @@ translation.
 - `0c4e2`: tile word4 cleanup service. It returns immediately when tile word
   `+04` is zero. Otherwise it passes `[40ac:0012][tile.word4]` to helper
   `337f:0767`, clears that word4 table slot, and then clears tile word `+04`.
+- `0c44f`: tile word2 service/free wrapper. Arguments are x and y. If tile
+  word `+02` is zero it returns without calls. Otherwise it resolves
+  `[40ac:000e][tile.word2]` and calls local helper `0bfcb`, external helper
+  `127b:318a`, and external helper `337f:0555`, in that order, with the
+  resolved far pointer. The wrapper does not directly clear tile word `+02`
+  or the word2 table entry.
 - `0d01d`: random valid tile/entity placement or terrain mutation. Proven
   entry behavior: position must pass `09854`; tile field `+06 == 8` aborts;
   tile field `+06 == 3` is rewritten to `6`; then the tile `+00` object list
@@ -374,6 +380,10 @@ translation.
 - `qmajik::game::trace::detach_tile_word4_segment_0bac8`: translated tile
   word4 list segment detach from `0bac8`, including flagged segment walk,
   previous/next splicing, tile word4 table head update, and final edge clears.
+- `qmajik::game::trace::tile_word2_service_request_0c44f`: translated
+  tile-word2 service/free call profile from `0c44f`, including the no-op
+  `tile.word2 == 0` gate and the `0bfcb`, `127b:318a`, `337f:0555` call
+  order.
 - `qmajik::game::trace::prepare_tile_for_random_mutation`: translated entry
   tile gate/state change from `0d01d`; later random and object-spawn behavior
   is pending.

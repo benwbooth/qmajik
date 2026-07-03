@@ -160,6 +160,20 @@ pub struct TileWord4SegmentDetachResult {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum TileWord2ServiceCall {
+    Local0bfcb,
+    External127b318a,
+    External337f0555,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct TileWord2ServiceRequest {
+    pub slot: usize,
+    pub target: Option<usize>,
+    pub calls: [TileWord2ServiceCall; 3],
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct TileWord0ServiceCall {
     pub position: TracePoint,
     pub update: Option<TileWord0ServiceUpdate>,
@@ -717,6 +731,27 @@ pub fn detach_tile_word4_segment_0bac8(
         after_detached,
         tile_word4_table_updated,
         tile_word4_cleared,
+    })
+}
+
+pub fn tile_word2_service_request_0c44f(
+    tile: TileCell,
+    word2_table: &[Option<usize>],
+) -> Option<TileWord2ServiceRequest> {
+    if tile.word2 == 0 {
+        return None;
+    }
+
+    let slot = tile.word2 as usize;
+    let target = word2_table.get(slot).copied()?;
+    Some(TileWord2ServiceRequest {
+        slot,
+        target,
+        calls: [
+            TileWord2ServiceCall::Local0bfcb,
+            TileWord2ServiceCall::External127b318a,
+            TileWord2ServiceCall::External337f0555,
+        ],
     })
 }
 
@@ -2264,6 +2299,65 @@ mod tests {
         assert_eq!(word4_table[5], Some(9));
         assert_eq!(records[0].next, None);
         assert_eq!(records[0].previous, None);
+    }
+
+    #[test]
+    fn tile_word2_service_request_matches_function_0c44f_noop_when_tile_word2_zero() {
+        let word2_table = vec![Some(9); TILE_WORD2_TABLE_LEN];
+
+        assert_eq!(
+            tile_word2_service_request_0c44f(TileCell::default(), &word2_table),
+            None
+        );
+    }
+
+    #[test]
+    fn tile_word2_service_request_matches_function_0c44f_call_order() {
+        let mut word2_table = vec![None; TILE_WORD2_TABLE_LEN];
+        word2_table[4] = Some(99);
+
+        assert_eq!(
+            tile_word2_service_request_0c44f(
+                TileCell {
+                    word2: 4,
+                    ..TileCell::default()
+                },
+                &word2_table,
+            ),
+            Some(TileWord2ServiceRequest {
+                slot: 4,
+                target: Some(99),
+                calls: [
+                    TileWord2ServiceCall::Local0bfcb,
+                    TileWord2ServiceCall::External127b318a,
+                    TileWord2ServiceCall::External337f0555,
+                ],
+            })
+        );
+    }
+
+    #[test]
+    fn tile_word2_service_request_matches_function_0c44f_calls_with_null_table_target() {
+        let word2_table = vec![None; TILE_WORD2_TABLE_LEN];
+
+        assert_eq!(
+            tile_word2_service_request_0c44f(
+                TileCell {
+                    word2: 4,
+                    ..TileCell::default()
+                },
+                &word2_table,
+            ),
+            Some(TileWord2ServiceRequest {
+                slot: 4,
+                target: None,
+                calls: [
+                    TileWord2ServiceCall::Local0bfcb,
+                    TileWord2ServiceCall::External127b318a,
+                    TileWord2ServiceCall::External337f0555,
+                ],
+            })
+        );
     }
 
     #[test]
