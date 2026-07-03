@@ -352,12 +352,14 @@ translation.
   random search when a coordinate is zero or tile word `+02` is occupied. The
   unbounded random retry loop and deeper `0b478` render/related-record side
   effects are not fully translated yet.
-- `qmajik::game::trace::{place_record_0b27c, place_empty_record_0b478}`:
-  translated immediate placement-helper state writes from `0b27c` and `0b478`:
-  aux dirty flag marking, tile word `+00/+02` occupancy slot assignment,
-  occupancy table head updates, target chain x/y byte writes for `0b27c`,
-  target object `+2b/+2c` writes for `0b478`, and the `0b27c` existing-head
-  splice.
+- `qmajik::game::trace::{place_record_0b27c, place_word4_record_0b0ee,
+  place_empty_record_0b478}`: translated immediate placement-helper state
+  writes from `0b27c`, `0b0ee`, and `0b478`: aux dirty flag marking, tile word
+  `+00/+04/+02` occupancy slot assignment, occupancy table head updates,
+  target chain x/y byte writes for `0b27c`, target object `+2b/+2c` writes for
+  `0b478`, and existing-head splices for `0b27c`/`0b0ee`. Function `0b0ee`
+  uses the word4 table but rejects slot `0x03e6` and above, and does not write
+  record position bytes.
 - `qmajik::game::trace::propagate_empty_record_related_positions_0b478`:
   translated `0b478` relation-block position propagation at `0b57c..0b643`,
   writing x/y bytes to relation pointers `+00/+02` and distinct `+04/+06`.
