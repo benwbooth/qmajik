@@ -162,6 +162,15 @@ translation.
   keypad `5`, then calls movement helper `2844:0cde` with the source pointer
   and selected keypad direction. The movement helper return value is passed
   through unchanged.
+- `2844:0cde` (`2911e` flat): directional actor movement wrapper. It first
+  calls direction/movement helper `127b:0c00` with the requested keypad
+  direction. If that returns zero, it retries nearby directions from side-step
+  tables in segment `4057`: table `+3a` turns clockwise and table `+38` turns
+  counterclockwise. The exact attempt order is requested, clockwise one step,
+  counterclockwise one step, clockwise two steps, counterclockwise two steps,
+  clockwise three steps, counterclockwise three steps. Only after all seven
+  directional attempts fail does it call random-step helper `2844:0008`; it
+  returns `1` in every path.
 - `254c:2725` (`27be5` flat): adventure-effect callback selector `78`, cure
   blindness. It tests source byte `+30 & 0x80`; when set, it emits either
   `you can see again!` for the global current actor pointer
@@ -594,6 +603,15 @@ translation.
   base-plus-summed-rolls helper used by spawn effect generation.
 - `qmajik::game::direction::Direction::from_delta`: translation of helper
   `04b4d`.
+- `qmajik::game::direction::{
+  screen_clockwise_neighbor, screen_counterclockwise_neighbor}`: translated the
+  movement side-step tables at `4057:+3a` and `4057:+38`. The names use the
+  original DOS screen-grid convention where y increases downward.
+- `qmajik::game::movement`: translated the `2844:0cde` directional actor
+  movement retry order into a host-neutral planner. It records the attempted
+  directions, first successful direction, and whether the original would fall
+  back to random-step helper `2844:0008`. The actual mutating actor placement
+  body remains a later movement slice.
 - `qmajik::game::viewport::{clamp_viewport_top, clamp_viewport_left}`:
   translations of clamp helpers `056b0` and `056dd`.
 - `qmajik::game::viewport::{ViewportWindow,
@@ -686,7 +704,7 @@ translation.
   adventure-effect callback selector `61` as a movement call plan, including
   the `07a53(10) >= 6` activation gate, rejected keypad `5` rerolls from
   `07a53(9)`, selected keypad direction, and the boundary that returns either
-  immediate zero or the still-pending `2844:0cde` movement helper result.
+  immediate zero or the `2844:0cde` directional actor movement wrapper result.
 - `qmajik::game::trace::confused_random_step_effect`: translated
   adventure-effect callback selector `80` as the confusion status random-step
   effect, including the 1-in-20 trigger gate, source target-link refresh from

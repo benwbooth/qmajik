@@ -29,6 +29,32 @@ impl Direction {
     pub const fn keypad(self) -> u8 {
         self as u8
     }
+
+    pub const fn screen_clockwise_neighbor(self) -> Self {
+        match self {
+            Self::DownLeft => Self::Left,
+            Self::Down => Self::DownLeft,
+            Self::DownRight => Self::Down,
+            Self::Left => Self::UpLeft,
+            Self::Right => Self::DownRight,
+            Self::UpLeft => Self::Up,
+            Self::Up => Self::UpRight,
+            Self::UpRight => Self::Right,
+        }
+    }
+
+    pub const fn screen_counterclockwise_neighbor(self) -> Self {
+        match self {
+            Self::DownLeft => Self::Down,
+            Self::Down => Self::DownRight,
+            Self::DownRight => Self::Right,
+            Self::Left => Self::DownLeft,
+            Self::Right => Self::UpRight,
+            Self::UpLeft => Self::Left,
+            Self::Up => Self::UpLeft,
+            Self::UpRight => Self::Up,
+        }
+    }
 }
 
 fn sign(value: i16) -> i16 {
@@ -68,5 +94,41 @@ mod tests {
     #[test]
     fn zero_delta_matches_original_no_direction_return() {
         assert_eq!(Direction::from_delta(0, 0), None);
+    }
+
+    #[test]
+    fn screen_clockwise_neighbors_match_original_side_step_table() {
+        let cases = [
+            (Direction::DownLeft, Direction::Left),
+            (Direction::Down, Direction::DownLeft),
+            (Direction::DownRight, Direction::Down),
+            (Direction::Left, Direction::UpLeft),
+            (Direction::Right, Direction::DownRight),
+            (Direction::UpLeft, Direction::Up),
+            (Direction::Up, Direction::UpRight),
+            (Direction::UpRight, Direction::Right),
+        ];
+
+        for (direction, expected) in cases {
+            assert_eq!(direction.screen_clockwise_neighbor(), expected);
+        }
+    }
+
+    #[test]
+    fn screen_counterclockwise_neighbors_match_original_side_step_table() {
+        let cases = [
+            (Direction::DownLeft, Direction::Down),
+            (Direction::Down, Direction::DownRight),
+            (Direction::DownRight, Direction::Right),
+            (Direction::Left, Direction::DownLeft),
+            (Direction::Right, Direction::UpRight),
+            (Direction::UpLeft, Direction::Left),
+            (Direction::Up, Direction::UpLeft),
+            (Direction::UpRight, Direction::Up),
+        ];
+
+        for (direction, expected) in cases {
+            assert_eq!(direction.screen_counterclockwise_neighbor(), expected);
+        }
     }
 }
