@@ -11,6 +11,12 @@ pub enum Direction {
     UpRight = 9,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct MapStepDelta {
+    pub dx: i16,
+    pub dy: i16,
+}
+
 impl Direction {
     pub fn from_delta(dx: i16, dy: i16) -> Option<Self> {
         match (sign(dx), sign(dy)) {
@@ -28,6 +34,19 @@ impl Direction {
 
     pub const fn keypad(self) -> u8 {
         self as u8
+    }
+
+    pub const fn map_delta(self) -> MapStepDelta {
+        match self {
+            Self::DownLeft => MapStepDelta { dx: -1, dy: 1 },
+            Self::Down => MapStepDelta { dx: 0, dy: 1 },
+            Self::DownRight => MapStepDelta { dx: 1, dy: 1 },
+            Self::Left => MapStepDelta { dx: -1, dy: 0 },
+            Self::Right => MapStepDelta { dx: 1, dy: 0 },
+            Self::UpLeft => MapStepDelta { dx: -1, dy: -1 },
+            Self::Up => MapStepDelta { dx: 0, dy: -1 },
+            Self::UpRight => MapStepDelta { dx: 1, dy: -1 },
+        }
     }
 
     pub const fn screen_clockwise_neighbor(self) -> Self {
@@ -94,6 +113,24 @@ mod tests {
     #[test]
     fn zero_delta_matches_original_no_direction_return() {
         assert_eq!(Direction::from_delta(0, 0), None);
+    }
+
+    #[test]
+    fn map_deltas_match_original_direction_tables() {
+        let cases = [
+            (Direction::DownLeft, MapStepDelta { dx: -1, dy: 1 }),
+            (Direction::Down, MapStepDelta { dx: 0, dy: 1 }),
+            (Direction::DownRight, MapStepDelta { dx: 1, dy: 1 }),
+            (Direction::Left, MapStepDelta { dx: -1, dy: 0 }),
+            (Direction::Right, MapStepDelta { dx: 1, dy: 0 }),
+            (Direction::UpLeft, MapStepDelta { dx: -1, dy: -1 }),
+            (Direction::Up, MapStepDelta { dx: 0, dy: -1 }),
+            (Direction::UpRight, MapStepDelta { dx: 1, dy: -1 }),
+        ];
+
+        for (direction, expected) in cases {
+            assert_eq!(direction.map_delta(), expected);
+        }
     }
 
     #[test]

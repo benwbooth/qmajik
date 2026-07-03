@@ -171,6 +171,12 @@ translation.
   clockwise three steps, counterclockwise three steps. Only after all seven
   directional attempts fail does it call random-step helper `2844:0008`; it
   returns `1` in every path.
+- `127b:0c00` (`133b0` flat): direct actor movement attempt helper. The
+  recovered coordinate calculation reads actor map bytes `+2b/+2c`, indexes
+  the direction delta tables in segment `4057` at `+24` for x and `+10` for y,
+  and computes the candidate destination with 16-bit word arithmetic. The
+  remaining helper body mixes collision, combat/attack, sound, message,
+  visual, and placement side effects and is still split across later slices.
 - `254c:2725` (`27be5` flat): adventure-effect callback selector `78`, cure
   blindness. It tests source byte `+30 & 0x80`; when set, it emits either
   `you can see again!` for the global current actor pointer
@@ -603,15 +609,18 @@ translation.
   base-plus-summed-rolls helper used by spawn effect generation.
 - `qmajik::game::direction::Direction::from_delta`: translation of helper
   `04b4d`.
+- `qmajik::game::direction::Direction::map_delta`: recovered movement deltas
+  from the original `4057:+24` x table and `4057:+10` y table.
 - `qmajik::game::direction::{
   screen_clockwise_neighbor, screen_counterclockwise_neighbor}`: translated the
   movement side-step tables at `4057:+3a` and `4057:+38`. The names use the
   original DOS screen-grid convention where y increases downward.
 - `qmajik::game::movement`: translated the `2844:0cde` directional actor
   movement retry order into a host-neutral planner. It records the attempted
-  directions, first successful direction, and whether the original would fall
-  back to random-step helper `2844:0008`. The actual mutating actor placement
-  body remains a later movement slice.
+  directions, candidate destination tiles, first successful step, and whether
+  the original would fall back to random-step helper `2844:0008`. Candidate
+  destinations model the coordinate math recovered from `127b:0c00`; the
+  actual mutating actor placement body remains a later movement slice.
 - `qmajik::game::viewport::{clamp_viewport_top, clamp_viewport_left}`:
   translations of clamp helpers `056b0` and `056dd`.
 - `qmajik::game::viewport::{ViewportWindow,

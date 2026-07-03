@@ -2792,16 +2792,8 @@ pub fn tile_allows_strict_intermediate_trace(
 }
 
 pub const fn direction_delta(direction: Direction) -> TracePoint {
-    match direction {
-        Direction::DownLeft => TracePoint::new(-1, 1),
-        Direction::Down => TracePoint::new(0, 1),
-        Direction::DownRight => TracePoint::new(1, 1),
-        Direction::Left => TracePoint::new(-1, 0),
-        Direction::Right => TracePoint::new(1, 0),
-        Direction::UpLeft => TracePoint::new(-1, -1),
-        Direction::Up => TracePoint::new(0, -1),
-        Direction::UpRight => TracePoint::new(1, -1),
-    }
+    let delta = direction.map_delta();
+    TracePoint::new(delta.dx, delta.dy)
 }
 
 pub fn directional_neighbor_word6_matches<F>(
