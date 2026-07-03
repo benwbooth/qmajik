@@ -279,7 +279,8 @@ translation.
   creates a child with word `+08 = 0x000a` and word `+12` from `05923` using
   base zero, count `variant.word_1f & 0x00ff`, and limit `4`. If variant word
   `+1f & 0x0400` is clear, the spawned record flag word `+10` ORs `0x0008`.
-  The random effect setup at `0eab2..0ebda` first skips directly to current
+  The random effect setup at `0eab2..0ebda` mutates the spawned record and
+  prepends children through `0e18a`. It first skips directly to current
   variant completion when selector argument `+06` is in signed range `4..=6`.
   Otherwise, when variant word `+1f & 0x0200` and `07a53(0x14) < 0x0e`,
   spawned record flag word `+10` ORs `0x0200`, and child word `+08 = 0x009b`,
@@ -454,8 +455,8 @@ translation.
   `0e22d` depth/limit-bounded variant counting. It also models the proven
   spawned-record field initialization and after-head list insertion from
   `0e896..0e94a`, helper behavior for `0e259`, `0e2e3`, and `0e35d`, and
-  concrete initial child/effect application from `0e94a..0ea9e`, random-effect
-  specifications from `0eab2..0ebda`, plus child-group argument resolution
+  concrete initial child/effect application from `0e94a..0ea9e`, concrete
+  random-effect application from `0eab2..0ebda`, plus child-group argument resolution
   from `0ebda..0ec11`. `allocate_spawn_descriptor_children_0ec48`
   translates the descriptor allocation loop from `0ec48..0ed25`, including
   zero-terminated group scanning, descriptor continuation chains, high-bit

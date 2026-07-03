@@ -129,6 +129,13 @@ pub struct InitialSpawnEffectsResult {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct RandomSpawnEffectsResult {
+    pub allocated_children: usize,
+    pub jump_to_finalization: bool,
+    pub skipped_by_selector: bool,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct SpawnDescriptorChildSpec {
     pub word_08: u16,
     pub word_0a: u16,
@@ -602,6 +609,111 @@ pub fn paired_random_spawn_effect(
         ],
         jump_to_finalization: finalize_roll_1_to_20 < SPAWN_EFFECT_FINALIZE_MAX_EXCLUSIVE,
     })
+}
+
+pub fn apply_random_spawn_effects_0eab2<F>(
+    record: &mut SpawnedRecord,
+    children: &mut Vec<SpawnChildRecord>,
+    variant: SpawnVariantRecord,
+    selector_arg_06: i16,
+    depth: i16,
+    mut one_to_limit: F,
+) -> RandomSpawnEffectsResult
+where
+    F: FnMut(u16) -> u16,
+{
+    if selector_skips_remaining_spawn_effects(selector_arg_06) {
+        return RandomSpawnEffectsResult {
+            allocated_children: 0,
+            jump_to_finalization: false,
+            skipped_by_selector: true,
+        };
+    }
+
+    let mut allocated_children = 0;
+
+    if variant.word_1f_flags & SPAWN_VARIANT_FLAG_PRIMARY_EFFECT != 0
+        && one_to_limit(SPAWN_EFFECT_GATE_ROLL_LIMIT) < SPAWN_EFFECT_GATE_ACCEPT_MAX_EXCLUSIVE
+    {
+        record.flags_10 |= SPAWN_RECORD_FLAG_PRIMARY_RANDOM_EFFECT;
+        let magnitude = if depth < SPAWN_EFFECT_DEPTH_ROLL_THRESHOLD {
+            0
+        } else {
+            one_to_limit((depth / 4) as u16)
+        };
+        allocate_spawn_child_0e18a(
+            record,
+            children,
+            SpawnEffectSpec {
+                word_08: SPAWN_EFFECT_CODE_PRIMARY_RANDOM,
+                word_0a: 0,
+                word_0e: SPAWN_EFFECT_LINK_PRIMARY_RANDOM,
+                word_10: 0,
+                word_12: magnitude,
+            },
+        );
+        allocated_children += 1;
+
+        if one_to_limit(SPAWN_EFFECT_GATE_ROLL_LIMIT) < SPAWN_EFFECT_FINALIZE_MAX_EXCLUSIVE {
+            return RandomSpawnEffectsResult {
+                allocated_children,
+                jump_to_finalization: true,
+                skipped_by_selector: false,
+            };
+        }
+    }
+
+    if variant.word_1d_flags & SPAWN_VARIANT_WORD_1D_FLAG_PAIRED_RANDOM_EFFECT != 0
+        && one_to_limit(SPAWN_EFFECT_GATE_ROLL_LIMIT) < SPAWN_EFFECT_GATE_ACCEPT_MAX_EXCLUSIVE
+    {
+        record.flags_10 |= SPAWN_RECORD_FLAG_PAIRED_RANDOM_EFFECT;
+        let (first_magnitude, second_magnitude) = if depth < SPAWN_EFFECT_DEPTH_ROLL_THRESHOLD {
+            (0, 0)
+        } else {
+            (
+                one_to_limit(3).wrapping_add((depth / 3) as u16),
+                one_to_limit((depth / 3) as u16),
+            )
+        };
+
+        allocate_spawn_child_0e18a(
+            record,
+            children,
+            SpawnEffectSpec {
+                word_08: SPAWN_EFFECT_CODE_PAIR_RANDOM_A,
+                word_0a: 0,
+                word_0e: SPAWN_EFFECT_LINK_PAIR_RANDOM_A,
+                word_10: 0,
+                word_12: first_magnitude,
+            },
+        );
+        allocate_spawn_child_0e18a(
+            record,
+            children,
+            SpawnEffectSpec {
+                word_08: SPAWN_EFFECT_CODE_PAIR_RANDOM_B,
+                word_0a: 0,
+                word_0e: SPAWN_EFFECT_LINK_PAIR_RANDOM_B,
+                word_10: 0,
+                word_12: second_magnitude,
+            },
+        );
+        allocated_children += 2;
+
+        if one_to_limit(SPAWN_EFFECT_GATE_ROLL_LIMIT) < SPAWN_EFFECT_FINALIZE_MAX_EXCLUSIVE {
+            return RandomSpawnEffectsResult {
+                allocated_children,
+                jump_to_finalization: true,
+                skipped_by_selector: false,
+            };
+        }
+    }
+
+    RandomSpawnEffectsResult {
+        allocated_children,
+        jump_to_finalization: false,
+        skipped_by_selector: false,
+    }
 }
 
 pub fn spawn_group_item_count(words: &[u16]) -> usize {
@@ -1603,6 +1715,231 @@ mod tests {
         assert!(selector_skips_remaining_spawn_effects(5));
         assert!(selector_skips_remaining_spawn_effects(6));
         assert!(!selector_skips_remaining_spawn_effects(7));
+    }
+
+    #[test]
+    fn apply_random_spawn_effects_matches_function_0eab2_selector_skip() {
+        let mut record = SpawnedRecord {
+            flags_10: 0x0040,
+            ..SpawnedRecord::default()
+        };
+        let mut children = Vec::new();
+
+        assert_eq!(
+            apply_random_spawn_effects_0eab2(
+                &mut record,
+                &mut children,
+                SpawnVariantRecord {
+                    word_1f_flags: SPAWN_VARIANT_FLAG_PRIMARY_EFFECT,
+                    word_1d_flags: SPAWN_VARIANT_WORD_1D_FLAG_PAIRED_RANDOM_EFFECT,
+                    ..SpawnVariantRecord::default()
+                },
+                5,
+                9,
+                |_| panic!("selector skip should not roll"),
+            ),
+            RandomSpawnEffectsResult {
+                allocated_children: 0,
+                jump_to_finalization: false,
+                skipped_by_selector: true,
+            }
+        );
+
+        assert_eq!(record.flags_10, 0x0040);
+        assert!(children.is_empty());
+    }
+
+    #[test]
+    fn apply_random_spawn_effects_matches_function_0eab2_primary_jump() {
+        let mut record = SpawnedRecord::default();
+        let mut children = Vec::new();
+        let expected_limits = [
+            SPAWN_EFFECT_GATE_ROLL_LIMIT,
+            2,
+            SPAWN_EFFECT_GATE_ROLL_LIMIT,
+        ];
+        let rolls = [13, 2, 10];
+        let mut roll_index = 0;
+
+        assert_eq!(
+            apply_random_spawn_effects_0eab2(
+                &mut record,
+                &mut children,
+                SpawnVariantRecord {
+                    word_1f_flags: SPAWN_VARIANT_FLAG_PRIMARY_EFFECT,
+                    word_1d_flags: SPAWN_VARIANT_WORD_1D_FLAG_PAIRED_RANDOM_EFFECT,
+                    ..SpawnVariantRecord::default()
+                },
+                3,
+                8,
+                |limit| {
+                    assert_eq!(limit, expected_limits[roll_index]);
+                    let roll = rolls[roll_index];
+                    roll_index += 1;
+                    roll
+                },
+            ),
+            RandomSpawnEffectsResult {
+                allocated_children: 1,
+                jump_to_finalization: true,
+                skipped_by_selector: false,
+            }
+        );
+
+        assert_eq!(roll_index, rolls.len());
+        assert_eq!(record.flags_10, SPAWN_RECORD_FLAG_PRIMARY_RANDOM_EFFECT);
+        assert_eq!(record.child_head, Some(0));
+        assert_eq!(children[0].word_08, SPAWN_EFFECT_CODE_PRIMARY_RANDOM);
+        assert_eq!(children[0].word_0e, SPAWN_EFFECT_LINK_PRIMARY_RANDOM);
+        assert_eq!(children[0].word_12, 2);
+    }
+
+    #[test]
+    fn apply_random_spawn_effects_matches_function_0eab2_paired_after_primary_gate_failure() {
+        let mut record = SpawnedRecord::default();
+        let mut children = Vec::new();
+        let expected_limits = [
+            SPAWN_EFFECT_GATE_ROLL_LIMIT,
+            SPAWN_EFFECT_GATE_ROLL_LIMIT,
+            3,
+            3,
+            SPAWN_EFFECT_GATE_ROLL_LIMIT,
+        ];
+        let rolls = [14, 13, 2, 1, 11];
+        let mut roll_index = 0;
+
+        assert_eq!(
+            apply_random_spawn_effects_0eab2(
+                &mut record,
+                &mut children,
+                SpawnVariantRecord {
+                    word_1f_flags: SPAWN_VARIANT_FLAG_PRIMARY_EFFECT,
+                    word_1d_flags: SPAWN_VARIANT_WORD_1D_FLAG_PAIRED_RANDOM_EFFECT,
+                    ..SpawnVariantRecord::default()
+                },
+                3,
+                9,
+                |limit| {
+                    assert_eq!(limit, expected_limits[roll_index]);
+                    let roll = rolls[roll_index];
+                    roll_index += 1;
+                    roll
+                },
+            ),
+            RandomSpawnEffectsResult {
+                allocated_children: 2,
+                jump_to_finalization: false,
+                skipped_by_selector: false,
+            }
+        );
+
+        assert_eq!(roll_index, rolls.len());
+        assert_eq!(record.flags_10, SPAWN_RECORD_FLAG_PAIRED_RANDOM_EFFECT);
+        assert_eq!(record.child_head, Some(1));
+        assert_eq!(children[1].next, Some(0));
+        assert_eq!(children[1].word_08, SPAWN_EFFECT_CODE_PAIR_RANDOM_B);
+        assert_eq!(children[1].word_0e, SPAWN_EFFECT_LINK_PAIR_RANDOM_B);
+        assert_eq!(children[1].word_12, 1);
+        assert_eq!(children[0].previous, Some(1));
+        assert_eq!(children[0].word_08, SPAWN_EFFECT_CODE_PAIR_RANDOM_A);
+        assert_eq!(children[0].word_0e, SPAWN_EFFECT_LINK_PAIR_RANDOM_A);
+        assert_eq!(children[0].word_12, 5);
+    }
+
+    #[test]
+    fn apply_random_spawn_effects_matches_function_0eab2_primary_then_paired() {
+        let mut record = SpawnedRecord::default();
+        let mut children = Vec::new();
+        let expected_limits = [
+            SPAWN_EFFECT_GATE_ROLL_LIMIT,
+            3,
+            SPAWN_EFFECT_GATE_ROLL_LIMIT,
+            SPAWN_EFFECT_GATE_ROLL_LIMIT,
+            3,
+            4,
+            SPAWN_EFFECT_GATE_ROLL_LIMIT,
+        ];
+        let rolls = [13, 3, 11, 13, 2, 3, 10];
+        let mut roll_index = 0;
+
+        assert_eq!(
+            apply_random_spawn_effects_0eab2(
+                &mut record,
+                &mut children,
+                SpawnVariantRecord {
+                    word_1f_flags: SPAWN_VARIANT_FLAG_PRIMARY_EFFECT,
+                    word_1d_flags: SPAWN_VARIANT_WORD_1D_FLAG_PAIRED_RANDOM_EFFECT,
+                    ..SpawnVariantRecord::default()
+                },
+                3,
+                12,
+                |limit| {
+                    assert_eq!(limit, expected_limits[roll_index]);
+                    let roll = rolls[roll_index];
+                    roll_index += 1;
+                    roll
+                },
+            ),
+            RandomSpawnEffectsResult {
+                allocated_children: 3,
+                jump_to_finalization: true,
+                skipped_by_selector: false,
+            }
+        );
+
+        assert_eq!(roll_index, rolls.len());
+        assert_eq!(
+            record.flags_10,
+            SPAWN_RECORD_FLAG_PRIMARY_RANDOM_EFFECT | SPAWN_RECORD_FLAG_PAIRED_RANDOM_EFFECT
+        );
+        assert_eq!(record.child_head, Some(2));
+        assert_eq!(children[2].word_08, SPAWN_EFFECT_CODE_PAIR_RANDOM_B);
+        assert_eq!(children[2].word_12, 3);
+        assert_eq!(children[2].next, Some(1));
+        assert_eq!(children[1].word_08, SPAWN_EFFECT_CODE_PAIR_RANDOM_A);
+        assert_eq!(children[1].word_12, 6);
+        assert_eq!(children[1].next, Some(0));
+        assert_eq!(children[0].word_08, SPAWN_EFFECT_CODE_PRIMARY_RANDOM);
+        assert_eq!(children[0].word_12, 3);
+        assert_eq!(children[0].next, None);
+    }
+
+    #[test]
+    fn apply_random_spawn_effects_matches_function_0eab2_low_depth_paired_magnitudes() {
+        let mut record = SpawnedRecord::default();
+        let mut children = Vec::new();
+        let expected_limits = [SPAWN_EFFECT_GATE_ROLL_LIMIT, SPAWN_EFFECT_GATE_ROLL_LIMIT];
+        let rolls = [13, 10];
+        let mut roll_index = 0;
+
+        assert_eq!(
+            apply_random_spawn_effects_0eab2(
+                &mut record,
+                &mut children,
+                SpawnVariantRecord {
+                    word_1d_flags: SPAWN_VARIANT_WORD_1D_FLAG_PAIRED_RANDOM_EFFECT,
+                    ..SpawnVariantRecord::default()
+                },
+                3,
+                2,
+                |limit| {
+                    assert_eq!(limit, expected_limits[roll_index]);
+                    let roll = rolls[roll_index];
+                    roll_index += 1;
+                    roll
+                },
+            ),
+            RandomSpawnEffectsResult {
+                allocated_children: 2,
+                jump_to_finalization: true,
+                skipped_by_selector: false,
+            }
+        );
+
+        assert_eq!(roll_index, rolls.len());
+        assert_eq!(record.flags_10, SPAWN_RECORD_FLAG_PAIRED_RANDOM_EFFECT);
+        assert_eq!(children[0].word_12, 0);
+        assert_eq!(children[1].word_12, 0);
     }
 
     #[test]
