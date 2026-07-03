@@ -195,7 +195,15 @@ translation.
   `4ca5:((descriptor.word_00 & 0x7fff) * 0x21 + 0x0b)`, otherwise child word
   `+12 = descriptor.word_06` and `+10 = 0`. Descriptor word `+08 != 0`
   appends the child with flag `1` and follows descriptor index `word_08`;
-  zero appends with flag `0` and ends the descriptor chain.
+  zero appends with flag `0` and ends the descriptor chain. After a descriptor
+  chain ends, `0ed18..0ed25` advances to the next word in the selected
+  zero-terminated child group and processes another descriptor when that next
+  word is nonzero. If the current record has flag `0x0200`, finalization at
+  `0ed3d..0ee0e` first requires a child with word `+08 == 0x0080`, then
+  negates the first child with word `+08 == 0x009b` by multiplying word `+12`
+  by `0xffff`. Otherwise, if the current record has flag `0x0100`, it also
+  requires the `0x0080` marker and negates the first `0x0099` child and first
+  `0x009a` child. The `0x0200` branch has priority when both flags are set.
 - `0f4df`: interaction/message side effects around current entity/tile flags.
 
 ## Rust Translation Policy
@@ -271,5 +279,6 @@ translation.
   `0e896..0e94a`, helper behavior for `0e259`, `0e2e3`, and `0e35d`, and
   child/effect specifications from `0e94a..0ebda`, plus child-group argument
   resolution from `0ebda..0ec11` and descriptor child allocation specs from
-  `0ec48..0ed0d`. This does not yet translate concrete allocation/list
-  storage or placement side effects later in `0e7c6`.
+  `0ec48..0ed25`. It also models the marker-gated random-effect sign
+  finalization from `0ed3d..0ee0e`. This does not yet translate concrete
+  allocation/list storage or placement side effects later in `0e7c6`.

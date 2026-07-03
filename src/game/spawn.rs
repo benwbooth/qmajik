@@ -16,6 +16,7 @@ pub const SPAWN_EFFECT_CODE_BYTE_FLAG: u16 = 0x000a;
 pub const SPAWN_EFFECT_CODE_PRIMARY_RANDOM: u16 = 0x009b;
 pub const SPAWN_EFFECT_CODE_PAIR_RANDOM_A: u16 = 0x0099;
 pub const SPAWN_EFFECT_CODE_PAIR_RANDOM_B: u16 = 0x009a;
+pub const SPAWN_EFFECT_CODE_RANDOM_SIGN_MARKER: u16 = 0x0080;
 pub const SPAWN_EFFECT_LINK_PRIMARY_RANDOM: u16 = 0x040a;
 pub const SPAWN_EFFECT_LINK_PAIR_RANDOM_A: u16 = 0x0408;
 pub const SPAWN_EFFECT_LINK_PAIR_RANDOM_B: u16 = 0x0409;
@@ -129,6 +130,14 @@ pub struct SpawnDescriptorChildSpec {
     pub word_12: u16,
     pub append_flag: u16,
     pub next_descriptor_index: Option<usize>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct SpawnChildRecord {
+    pub next: Option<usize>,
+    pub previous: Option<usize>,
+    pub word_08: u16,
+    pub word_12: u16,
 }
 
 pub const fn clamp_spawn_depth(depth: i16) -> i16 {
@@ -577,8 +586,62 @@ pub fn spawn_descriptor_child_spec(
     }
 }
 
+pub fn next_spawn_descriptor_group_word_index(
+    words: &[u16],
+    current_index: usize,
+) -> Option<usize> {
+    let next_index = current_index.checked_add(1)?;
+    (words.get(next_index).copied().unwrap_or(0) != 0).then_some(next_index)
+}
+
+pub fn finalize_spawn_random_effect_signs(
+    record_flags: u16,
+    child_head: Option<usize>,
+    children: &mut [SpawnChildRecord],
+) {
+    if find_first_spawn_child_by_word_08(children, child_head, SPAWN_EFFECT_CODE_RANDOM_SIGN_MARKER)
+        .is_none()
+    {
+        return;
+    }
+
+    if record_flags & SPAWN_RECORD_FLAG_PRIMARY_RANDOM_EFFECT != 0 {
+        negate_first_spawn_child_word_12(children, child_head, SPAWN_EFFECT_CODE_PRIMARY_RANDOM);
+    } else if record_flags & SPAWN_RECORD_FLAG_PAIRED_RANDOM_EFFECT != 0 {
+        negate_first_spawn_child_word_12(children, child_head, SPAWN_EFFECT_CODE_PAIR_RANDOM_A);
+        negate_first_spawn_child_word_12(children, child_head, SPAWN_EFFECT_CODE_PAIR_RANDOM_B);
+    }
+}
+
 fn nonnegative_index(value: i16) -> Option<usize> {
     usize::try_from(value).ok()
+}
+
+fn find_first_spawn_child_by_word_08(
+    children: &[SpawnChildRecord],
+    mut cursor: Option<usize>,
+    word_08: u16,
+) -> Option<usize> {
+    while let Some(index) = cursor {
+        let child = children.get(index)?;
+        if child.word_08 == word_08 {
+            return Some(index);
+        }
+
+        cursor = child.next;
+    }
+
+    None
+}
+
+fn negate_first_spawn_child_word_12(
+    children: &mut [SpawnChildRecord],
+    child_head: Option<usize>,
+    word_08: u16,
+) {
+    if let Some(index) = find_first_spawn_child_by_word_08(children, child_head, word_08) {
+        children[index].word_12 = 0u16.wrapping_sub(children[index].word_12);
+    }
 }
 
 #[cfg(test)]
@@ -1228,6 +1291,139 @@ mod tests {
             (SPAWN_DESCRIPTOR_HIGH_BIT | 0x0002) & SPAWN_DESCRIPTOR_INDEX_MASK,
             2
         );
+    }
+
+    #[test]
+    fn next_spawn_descriptor_group_word_index_matches_function_0e7c6_group_loop() {
+        let words = [5, 6, 0, 7, 0];
+
+        assert_eq!(next_spawn_descriptor_group_word_index(&words, 0), Some(1));
+        assert_eq!(next_spawn_descriptor_group_word_index(&words, 1), None);
+        assert_eq!(next_spawn_descriptor_group_word_index(&words, 2), Some(3));
+        assert_eq!(next_spawn_descriptor_group_word_index(&words, 4), None);
+        assert_eq!(next_spawn_descriptor_group_word_index(&[], 0), None);
+    }
+
+    #[test]
+    fn finalize_spawn_random_effect_signs_matches_function_0e7c6_primary_branch() {
+        let mut children = [
+            SpawnChildRecord {
+                next: Some(2),
+                word_08: SPAWN_EFFECT_CODE_RANDOM_SIGN_MARKER,
+                word_12: 0,
+                ..SpawnChildRecord::default()
+            },
+            SpawnChildRecord {
+                word_08: SPAWN_EFFECT_CODE_PRIMARY_RANDOM,
+                word_12: 7,
+                ..SpawnChildRecord::default()
+            },
+            SpawnChildRecord {
+                next: Some(1),
+                previous: Some(0),
+                word_08: SPAWN_EFFECT_CODE_PRIMARY_RANDOM,
+                word_12: 5,
+            },
+        ];
+
+        finalize_spawn_random_effect_signs(
+            SPAWN_RECORD_FLAG_PRIMARY_RANDOM_EFFECT,
+            Some(0),
+            &mut children,
+        );
+
+        assert_eq!(children[2].word_12, 0xfffb);
+        assert_eq!(children[1].word_12, 7);
+    }
+
+    #[test]
+    fn finalize_spawn_random_effect_signs_requires_marker_0080() {
+        let mut children = [SpawnChildRecord {
+            word_08: SPAWN_EFFECT_CODE_PRIMARY_RANDOM,
+            word_12: 5,
+            ..SpawnChildRecord::default()
+        }];
+
+        finalize_spawn_random_effect_signs(
+            SPAWN_RECORD_FLAG_PRIMARY_RANDOM_EFFECT,
+            Some(0),
+            &mut children,
+        );
+
+        assert_eq!(children[0].word_12, 5);
+    }
+
+    #[test]
+    fn finalize_spawn_random_effect_signs_matches_function_0e7c6_paired_branch() {
+        let mut children = [
+            SpawnChildRecord {
+                next: Some(1),
+                word_08: SPAWN_EFFECT_CODE_RANDOM_SIGN_MARKER,
+                word_12: 0,
+                ..SpawnChildRecord::default()
+            },
+            SpawnChildRecord {
+                next: Some(2),
+                previous: Some(0),
+                word_08: SPAWN_EFFECT_CODE_PAIR_RANDOM_A,
+                word_12: 5,
+            },
+            SpawnChildRecord {
+                next: Some(3),
+                previous: Some(1),
+                word_08: SPAWN_EFFECT_CODE_PAIR_RANDOM_B,
+                word_12: 7,
+            },
+            SpawnChildRecord {
+                previous: Some(2),
+                word_08: SPAWN_EFFECT_CODE_PAIR_RANDOM_A,
+                word_12: 9,
+                ..SpawnChildRecord::default()
+            },
+        ];
+
+        finalize_spawn_random_effect_signs(
+            SPAWN_RECORD_FLAG_PAIRED_RANDOM_EFFECT,
+            Some(0),
+            &mut children,
+        );
+
+        assert_eq!(children[1].word_12, 0xfffb);
+        assert_eq!(children[2].word_12, 0xfff9);
+        assert_eq!(children[3].word_12, 9);
+    }
+
+    #[test]
+    fn finalize_spawn_random_effect_signs_prioritizes_primary_flag() {
+        let mut children = [
+            SpawnChildRecord {
+                next: Some(1),
+                word_08: SPAWN_EFFECT_CODE_RANDOM_SIGN_MARKER,
+                word_12: 0,
+                ..SpawnChildRecord::default()
+            },
+            SpawnChildRecord {
+                next: Some(2),
+                previous: Some(0),
+                word_08: SPAWN_EFFECT_CODE_PAIR_RANDOM_A,
+                word_12: 5,
+            },
+            SpawnChildRecord {
+                previous: Some(1),
+                word_08: SPAWN_EFFECT_CODE_PRIMARY_RANDOM,
+                word_12: 7,
+                ..SpawnChildRecord::default()
+            },
+        ];
+
+        finalize_spawn_random_effect_signs(
+            SPAWN_RECORD_FLAG_PRIMARY_RANDOM_EFFECT | SPAWN_RECORD_FLAG_PAIRED_RANDOM_EFFECT,
+            Some(0),
+            &mut children,
+        );
+
+        assert_eq!(children[1].word_12, 5);
+        assert_eq!(children[2].word_12, 0xfff9);
     }
 
     #[test]
