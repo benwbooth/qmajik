@@ -11,6 +11,7 @@ pub const MELEE_HIT_THRESHOLD_MIN: i16 = 6;
 pub const MELEE_HIT_THRESHOLD_MAX: i16 = 95;
 pub const MELEE_HIT_ROLL_LIMIT: u16 = 100;
 pub const MELEE_UNSEEN_TARGET_HIT_BONUS: i16 = 20;
+pub const MELEE_HIT_TEXT_APPENDS_EXCLAMATION: bool = true;
 pub const MELEE_DEFENDER_FLAG_30_PENALTY_BIT: u8 = 0x10;
 pub const MELEE_DEFENDER_FLAG_30_HIT_PENALTY: i16 = 10;
 pub const MELEE_DEFENDER_CONTROL_RESET_FLAG_2D: u8 = 0x02;
@@ -150,12 +151,33 @@ pub struct MeleeDefenderControlReset {
     pub accumulated_turn_delay: u16,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum MeleeHitAttemptTextAction {
+    Hit,
+    TryToHit,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum MeleeHitAttemptTextTarget {
+    VisibleMonsterName,
+    GenericMonster,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct MeleeHitAttemptTextPlan {
+    pub action: MeleeHitAttemptTextAction,
+    pub target: MeleeHitAttemptTextTarget,
+    pub appends_exclamation: bool,
+    pub flushes_to_display: bool,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct MeleeHitAttemptOutcome {
     pub attack_sound_selector: u16,
     pub hit_chance: MeleeHitChanceBreakdown,
     pub roll_1_to_100: u16,
     pub hit: bool,
+    pub current_actor_text: Option<MeleeHitAttemptTextPlan>,
     pub defender_target_update: MeleeDefenderTargetUpdate,
     pub defender_control_reset: Option<MeleeDefenderControlReset>,
     pub dos_return: i16,
@@ -164,6 +186,7 @@ pub struct MeleeHitAttemptOutcome {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct MeleeHitAttemptContext {
     pub attacker_record_index: usize,
+    pub attacker_is_current_actor: bool,
     pub defender_flags_2d: u8,
     pub defender_flags_30: u8,
     pub defender_turn_delay: u16,
@@ -174,6 +197,7 @@ pub struct MeleeHitAttemptContext {
     pub defender_combat_power_score: i16,
     pub defender_status_hit_modifier_score: i16,
     pub combatants_visible_to_each_other: bool,
+    pub defender_visible_to_current_actor: bool,
     pub defender_avoidance_effect_magnitude: Option<i16>,
 }
 
@@ -291,6 +315,11 @@ where
     let hit_chance = melee_hit_chance_breakdown(&context);
     let roll_1_to_100 = roll_1_to_100();
     let hit = (roll_1_to_100 as i16) < hit_chance.clamped_hit_threshold;
+    let current_actor_text = plan_melee_hit_attempt_text(
+        context.attacker_is_current_actor,
+        hit,
+        context.defender_visible_to_current_actor,
+    );
     let defender_target_update = MeleeDefenderTargetUpdate {
         active_target_record_index: context.attacker_record_index,
     };
@@ -317,6 +346,7 @@ where
         hit_chance,
         roll_1_to_100,
         hit,
+        current_actor_text,
         defender_target_update,
         defender_control_reset,
         dos_return: if hit { 1 } else { 0 },
@@ -705,6 +735,31 @@ pub fn equipped_attack_item_contributions(
     contributions
 }
 
+pub const fn plan_melee_hit_attempt_text(
+    attacker_is_current_actor: bool,
+    hit: bool,
+    defender_visible_to_current_actor: bool,
+) -> Option<MeleeHitAttemptTextPlan> {
+    if !attacker_is_current_actor {
+        return None;
+    }
+
+    Some(MeleeHitAttemptTextPlan {
+        action: if hit {
+            MeleeHitAttemptTextAction::Hit
+        } else {
+            MeleeHitAttemptTextAction::TryToHit
+        },
+        target: if defender_visible_to_current_actor {
+            MeleeHitAttemptTextTarget::VisibleMonsterName
+        } else {
+            MeleeHitAttemptTextTarget::GenericMonster
+        },
+        appends_exclamation: MELEE_HIT_TEXT_APPENDS_EXCLAMATION,
+        flushes_to_display: true,
+    })
+}
+
 fn push_equipped_attack_item_contribution(
     contributions: &mut Vec<EquippedAttackItemContribution>,
     slot: EquippedAttackItemSlot,
@@ -736,6 +791,7 @@ mod tests {
     fn melee_context() -> MeleeHitAttemptContext {
         MeleeHitAttemptContext {
             attacker_record_index: 12,
+            attacker_is_current_actor: false,
             defender_flags_2d: 0,
             defender_flags_30: 0,
             defender_turn_delay: 20,
@@ -746,6 +802,7 @@ mod tests {
             defender_combat_power_score: 0,
             defender_status_hit_modifier_score: 0,
             combatants_visible_to_each_other: true,
+            defender_visible_to_current_actor: true,
             defender_avoidance_effect_magnitude: None,
         }
     }
@@ -816,6 +873,59 @@ mod tests {
             MELEE_VULNERABLE_DEFENDER_HIT_THRESHOLD
         );
         assert!(outcome.hit);
+    }
+
+    #[test]
+    fn melee_hit_attempt_current_actor_text_reports_hit_against_visible_monster() {
+        let mut context = melee_context();
+        context.attacker_is_current_actor = true;
+        context.defender_visible_to_current_actor = true;
+
+        let outcome = resolve_melee_hit_attempt(context, || 5, || unreachable!());
+
+        assert!(outcome.hit);
+        assert_eq!(
+            outcome.current_actor_text,
+            Some(MeleeHitAttemptTextPlan {
+                action: MeleeHitAttemptTextAction::Hit,
+                target: MeleeHitAttemptTextTarget::VisibleMonsterName,
+                appends_exclamation: true,
+                flushes_to_display: true,
+            })
+        );
+    }
+
+    #[test]
+    fn melee_hit_attempt_current_actor_text_reports_miss_against_hidden_monster() {
+        let mut context = melee_context();
+        context.attacker_is_current_actor = true;
+        context.attacker_to_hit_score = MELEE_HIT_THRESHOLD_MIN;
+        context.defender_visible_to_current_actor = false;
+
+        let outcome = resolve_melee_hit_attempt(
+            context,
+            || MELEE_HIT_THRESHOLD_MIN as u16,
+            || unreachable!(),
+        );
+
+        assert!(!outcome.hit);
+        assert_eq!(
+            outcome.current_actor_text,
+            Some(MeleeHitAttemptTextPlan {
+                action: MeleeHitAttemptTextAction::TryToHit,
+                target: MeleeHitAttemptTextTarget::GenericMonster,
+                appends_exclamation: true,
+                flushes_to_display: true,
+            })
+        );
+    }
+
+    #[test]
+    fn melee_hit_attempt_non_current_attacker_does_not_emit_player_text() {
+        let outcome = resolve_melee_hit_attempt(melee_context(), || 5, || unreachable!());
+
+        assert!(outcome.hit);
+        assert_eq!(outcome.current_actor_text, None);
     }
 
     #[test]

@@ -106,7 +106,11 @@ translation.
   defender child effect `0x008f` word `+12`, and subtracts `10` for defender
   flag byte `+30 & 0x10`. The final hit threshold is clamped to `6..=95`;
   `07a53(100)` hits only when the roll is strictly less than that threshold.
-  The helper writes the defender's active target words `+10/+12` to the
+  The display tail at `3506d:02bd..03b7` runs only when the attacker is the
+  current actor. It emits `you ` plus `hit the ` or `try to hit the ` based on
+  the hit result, chooses a visible defender name through `0f48:005f` or the
+  generic `monster` string, appends `!`, and flushes the line. The helper writes
+  the defender's active target words `+10/+12` to the
   attacker pointer. If defender flag byte `+2d & 0x02` is set, it resets
   defender control with mode `1`, charges `2bd6:2237 / 2 + 1` into defender
   word `+24`, and still returns the hit result.
@@ -944,9 +948,8 @@ translation.
   control-reset timing parts of combat helper `34f9:00dd`. It uses contextual
   combat names for vulnerability, equipped attack item bonuses, combat-power
   scores, visibility, avoidance, defender flag penalties, the strict
-  `roll < threshold` hit boundary, and the defender retarget/turn-delay side
-  effects. Current-actor text assembly around the hit attempt remains a later
-  platform-service boundary.
+  `roll < threshold` hit boundary, current-player hit/miss text planning, and
+  the defender retarget/turn-delay side effects.
 - `qmajik::game::combat::resolve_attack_turn_delay_divisor`: translation of
   combat helper `34f9:04ea`, the attack-speed divisor used by occupied-actor
   attacks. It preserves combat-power score tiers, primary/distinct-secondary
