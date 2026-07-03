@@ -14,6 +14,9 @@
   horizontal mask widths. Use `EGAPIC` masks as the first renderer feed, and
   keep final vertical orientation/palette choices behind oracle screenshot
   comparison.
+- `.TERR` resources now decode to mode-specific terrain tile bitmaps. Use
+  `EGATERR` row-major 4-plane tiles as the first gameplay renderer feed, while
+  keeping `CGATERR` and `CGAHTERR` available through explicit CGA pixel formats.
 
 ## Audio
 

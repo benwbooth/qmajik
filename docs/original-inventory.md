@@ -94,20 +94,25 @@ Early format read:
     96-byte nonzero special tail beginning with `u16 24, u16 23`; decoded
     low-bit-top masks have 62,908 set pixels total.
 - The `.TERR` files are now parsed with exact byte-for-byte roundtrip
-  preservation:
-  - `CGATERR`: 6 records, `8x8`, body `40` bytes plus a 2-byte trailer.
-  - `CGAHTERR`: 6 records, `20x8`, fixed body `32` bytes, no trailer.
-  - `EGATERR`: 6 records, `19x15`, body `204` bytes plus a 2-byte trailer.
-  - `VGATERR`: 6 records, `19x22`, body `288` bytes plus a 2-byte trailer.
-    The final record preserves a 72-byte nonzero special tail.
-- Oracle-confirmed final orientation, palette/color mapping, and `.TERR` pixel
-  decoding are still pending.
+  preservation and decoded into terrain tile bitmaps from the leading pixel
+  data:
+  - `CGATERR`: 6 records, `8x8`, 2-bit CGA color pixels plus 26 preserved tail
+    bytes per record.
+  - `CGAHTERR`: 6 records, `20x8`, 1-bit CGA high-resolution pixels plus 8
+    preserved tail bytes per record.
+  - `EGATERR`: 6 records, `19x15`, row-major EGA 4-plane pixels plus 26
+    preserved tail bytes per record.
+  - `VGATERR`: 6 records, `19x22`, row-major VGA 4-plane pixels plus 26
+    preserved tail bytes for the first five records. The final record preserves
+    a 72-byte nonzero special tail, for 98 preserved tail bytes total.
+- Oracle-confirmed final screen orientation and palette/color mapping are still
+  pending.
 
 ## Next Reverse-Engineering Targets
 
 1. Run the game under DOSBox or a DOS debugger and capture screenshots for
    command UI, tile layout, and startup flow.
-2. Decode the `.PIC` and `.TERR` image buffers into PNG tile sheets.
+2. Export the decoded `.PIC` and `.TERR` image buffers into PNG tile sheets.
 3. Decode `RUMORS.H` and extract clean text resources.
 4. Build a strings/table map for `MAJIK.EXE`, then identify the dungeon
    generation, visibility, turn loop, commands, item tables, monster tables,

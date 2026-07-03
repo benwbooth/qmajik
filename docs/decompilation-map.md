@@ -554,8 +554,9 @@ translation.
 - `qmajik::original::rumors`: exact `RUMORS.H` transform and table parser.
 - `qmajik::original::packed`: verified record splitting for `.PIC` and
   `.TERR` resources, plus mode-specific `.PIC` mask bitmap decoding for
-  EGA/VGA/CGA/CGA-hires sprite masks. Terrain color/pixel decoding remains
-  pending.
+  EGA/VGA/CGA/CGA-hires sprite masks and mode-specific terrain tile bitmap
+  decoding. EGA/VGA terrain uses row-major 4-plane pixels; CGA terrain keeps
+  separate 2-bit color and high-resolution 1-bit paths.
 - `qmajik::game::sound`: translated the recovered PC speaker sound selector
   `6` used by the trap-door near-miss effect into a host-neutral event stream
   of PIT-divisor tones and final silence.

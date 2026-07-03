@@ -5,7 +5,7 @@ use qmajik::original::{
     packed::{
         parse_pic_mask_records, parse_terr_records, rebuild_pic_mask_records, rebuild_terr_records,
         split_pic_records, split_terr_records, PicMaskBitOrder, PicMaskFormat, PicMaskRecord,
-        TerrFormat, TerrRecord,
+        TerrFormat, TerrRecord, TerrainPixelFormat, TerrainTileBitmap,
     },
     rumors::RumorTable,
 };
@@ -259,6 +259,64 @@ fn parses_original_terrain_records_and_roundtrips() {
     );
 }
 
+#[test]
+fn decodes_original_terrain_bitmaps_by_graphics_mode() {
+    let cga_terr = fs::read(fixture("original/game/qmajik/CGATERR")).unwrap();
+    let cga_hterr = fs::read(fixture("original/game/qmajik/CGAHTERR")).unwrap();
+    let ega_terr = fs::read(fixture("original/game/qmajik/EGATERR")).unwrap();
+    let vga_terr = fs::read(fixture("original/game/qmajik/VGATERR")).unwrap();
+
+    let cga_records = parse_terr_records(&cga_terr, TerrFormat::CGATERR).unwrap();
+    let cga_hrecords = parse_terr_records(&cga_hterr, TerrFormat::CGAHTERR).unwrap();
+    let ega_records = parse_terr_records(&ega_terr, TerrFormat::EGATERR).unwrap();
+    let vga_records = parse_terr_records(&vga_terr, TerrFormat::VGATERR).unwrap();
+
+    let cga_bitmaps = decode_terrain_bitmaps(&cga_records, TerrainPixelFormat::CgaColor2Bit);
+    let cga_hbitmaps =
+        decode_terrain_bitmaps(&cga_hrecords, TerrainPixelFormat::CgaHighResolution1Bit);
+    let ega_bitmaps = decode_terrain_bitmaps(&ega_records, TerrainPixelFormat::EgaVgaPlanar4Bit);
+    let vga_bitmaps = decode_terrain_bitmaps(&vga_records, TerrainPixelFormat::EgaVgaPlanar4Bit);
+
+    assert_terrain_bitmap_summary(&cga_bitmaps, 8, 8, &[(0, 276), (1, 4), (2, 56), (3, 48)]);
+    assert_terrain_bitmap_summary(&cga_hbitmaps, 20, 8, &[(0, 846), (1, 114)]);
+    assert_terrain_bitmap_summary(
+        &ega_bitmaps,
+        19,
+        15,
+        &[(0, 1187), (2, 120), (8, 86), (15, 317)],
+    );
+    assert_terrain_bitmap_summary(
+        &vga_bitmaps,
+        19,
+        22,
+        &[(0, 1664), (2, 141), (8, 199), (15, 504)],
+    );
+
+    let ega_first = &ega_bitmaps[0];
+    assert_eq!(ega_first.pixel(0, 0), Some(15));
+    assert_eq!(ega_first.pixel(1, 0), Some(0));
+    assert_eq!(ega_first.pixel(8, 0), Some(15));
+    assert_eq!(ega_first.pixel(17, 0), Some(15));
+    assert_eq!(ega_first.pixel(18, 0), Some(0));
+
+    assert!(cga_records
+        .iter()
+        .all(|record| record.preserved_terrain_tail_len(TerrainPixelFormat::CgaColor2Bit) == 26));
+    assert!(cga_hrecords.iter().all(|record| record
+        .preserved_terrain_tail_len(TerrainPixelFormat::CgaHighResolution1Bit)
+        == 8));
+    assert!(ega_records.iter().all(|record| record
+        .preserved_terrain_tail_len(TerrainPixelFormat::EgaVgaPlanar4Bit)
+        == 26));
+    assert_eq!(
+        vga_records
+            .iter()
+            .map(|record| record.preserved_terrain_tail_len(TerrainPixelFormat::EgaVgaPlanar4Bit))
+            .collect::<Vec<_>>(),
+        [26, 26, 26, 26, 26, 98]
+    );
+}
+
 fn padding_distribution(records: &[PicMaskRecord<'_>]) -> Vec<(usize, usize)> {
     distribution(records.iter().map(|record| record.padding.len()))
 }
@@ -300,6 +358,43 @@ fn terr_trailer_distribution(records: &[TerrRecord<'_>]) -> Vec<(usize, usize)> 
 
 fn terr_special_tail_distribution(records: &[TerrRecord<'_>]) -> Vec<(usize, usize)> {
     distribution(records.iter().map(|record| record.special_tail.len()))
+}
+
+fn decode_terrain_bitmaps(
+    records: &[TerrRecord<'_>],
+    pixel_format: TerrainPixelFormat,
+) -> Vec<TerrainTileBitmap> {
+    records
+        .iter()
+        .map(|record| record.decode_terrain_bitmap(pixel_format))
+        .collect::<Result<Vec<_>, _>>()
+        .unwrap()
+}
+
+fn assert_terrain_bitmap_summary(
+    bitmaps: &[TerrainTileBitmap],
+    width: u16,
+    height: u16,
+    expected_colors: &[(u8, usize)],
+) {
+    assert!(bitmaps
+        .iter()
+        .all(|bitmap| bitmap.width == width && bitmap.height == height));
+    assert!(bitmaps
+        .iter()
+        .any(|bitmap| bitmap.count_nonzero_pixels() > 0));
+    assert_eq!(terrain_color_distribution(bitmaps), expected_colors);
+}
+
+fn terrain_color_distribution(bitmaps: &[TerrainTileBitmap]) -> Vec<(u8, usize)> {
+    let mut distribution = BTreeMap::new();
+    for bitmap in bitmaps {
+        for color in bitmap.pixels() {
+            *distribution.entry(*color).or_insert(0) += 1;
+        }
+    }
+
+    distribution.into_iter().collect()
 }
 
 fn distribution(lengths: impl IntoIterator<Item = usize>) -> Vec<(usize, usize)> {
