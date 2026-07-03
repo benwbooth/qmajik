@@ -66,6 +66,7 @@ pub const ADVENTURE_EFFECT_CALLBACK_REGENERATE_HIT_POINTS_SELECTOR: u16 = 66;
 pub const ADVENTURE_EFFECT_CALLBACK_CLEAR_BLINDNESS_SELECTOR: u16 = 78;
 pub const ADVENTURE_EFFECT_CALLBACK_CONFUSED_RANDOM_STEP_SELECTOR: u16 = 80;
 pub const ADVENTURE_EFFECT_CALLBACK_DISPEL_SPIRIT_CLOUD_SELECTOR: u16 = 81;
+pub const ADVENTURE_EFFECT_CALLBACK_FEAR_TURN_AWAY_SELECTOR: u16 = 93;
 pub const ADVENTURE_EFFECT_CALLBACK_RESTORE_MAGIC_ENERGY_SELECTOR: u16 = 97;
 pub const ADVENTURE_EFFECT_CALLBACK_FADE_MAGIC_AURA_SELECTOR: u16 = 102;
 pub const ADVENTURE_EFFECT_CALLBACK_DECAY_TIMED_STATUS_SELECTOR: u16 = 143;
@@ -86,6 +87,14 @@ pub const RANDOM_MOVE_ACTIVATION_MINIMUM: u16 = 0x06;
 pub const RANDOM_MOVE_DIRECTION_ROLL_LIMIT: u16 = 0x09;
 pub const RANDOM_MOVE_CENTER_KEYPAD_ROLL: u16 = 0x05;
 pub const SPIRIT_CLOUD_EFFECT_LOOKUP_CODE: u16 = 0x008b;
+pub const FEAR_TURN_AWAY_RESIST_KIND_3: u8 = 3;
+pub const FEAR_TURN_AWAY_RESIST_KIND_5: u8 = 5;
+pub const FEAR_TURN_AWAY_RESIST_KIND_6: u8 = 6;
+pub const FEAR_TURN_AWAY_RESIST_KIND_9: u8 = 9;
+pub const RUNNING_AWAY_FEAR_CONTROL_MODE: u16 = 0x0001;
+pub const RUNNING_AWAY_FEAR_CHILD_WORD_08: u16 = 0x00a9;
+pub const RUNNING_AWAY_FEAR_CHILD_CALLBACK_SELECTOR: u16 = 0x008c;
+pub const RUNNING_AWAY_FEAR_CHILD_EFFECT_CODE: u16 = 0x0414;
 pub const MAGIC_ENERGY_RESTORE_DIVISOR: i16 = 0x1e;
 pub const MAGIC_AURA_EFFECT_WORD_08_FLAG: u16 = 0x8000;
 pub const TIMED_STATUS_DECAY_DIVISOR: i16 = 0x0a;
@@ -407,6 +416,81 @@ pub struct SpiritCloudDispelOutcome {
     pub lookup_request: SpiritCloudLookupRequest,
     pub dispel_call: Option<SpiritCloudDispelCall>,
     pub message: SpiritCloudDispelMessage,
+    pub dos_return: i16,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct FearTurnAwayAffectedActor {
+    pub actor_kind_byte_27: u8,
+    pub power_level_byte_28: u8,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum FearTurnAwayMessage {
+    ItHasNoEffect,
+    ItTurnsAndRuns,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum FearTurnAwayCall {
+    ApplyRunningAwayFear21b31399 {
+        affected_actor_record_index: usize,
+        triggering_effect_record_index: usize,
+    },
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct FearTurnAwayOutcome {
+    pub checked_power_resistance: bool,
+    pub resisted_by_power: bool,
+    pub message: Option<FearTurnAwayMessage>,
+    pub running_away_call: Option<FearTurnAwayCall>,
+    pub dos_return: i16,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum RunningAwayFearDirectionSource {
+    AwayFromCaster28440e55,
+    RandomFallback07a53,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum RunningAwayFearControlCall {
+    ApplyControlFlags2f5141f9 {
+        affected_actor_record_index: usize,
+        control_mode: u16,
+    },
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum RunningAwayFearChildEffectCall {
+    AttachRunningAwayChild041d2521 {
+        affected_actor_record_index: usize,
+        triggering_effect_record_index: usize,
+        child_effect: SpawnEffectSpec,
+    },
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum RunningAwayFearMessage {
+    YouAreRunningAway,
+    MonsterRunsAway,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum RunningAwayFearMonsterNameCall {
+    ResolveMonsterName0f48005f { affected_actor_record_index: usize },
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct RunningAwayFearOutcome {
+    pub direction_source: RunningAwayFearDirectionSource,
+    pub rejected_center_direction_rolls: usize,
+    pub selected_direction: Direction,
+    pub control_call: RunningAwayFearControlCall,
+    pub child_effect_call: RunningAwayFearChildEffectCall,
+    pub monster_name_call: Option<RunningAwayFearMonsterNameCall>,
+    pub message: Option<RunningAwayFearMessage>,
     pub dos_return: i16,
 }
 
@@ -1397,6 +1481,126 @@ pub const fn dispel_spirit_cloud_effect_21b316b8(
             message: SpiritCloudDispelMessage::NoSpiritFound,
             dos_return: 1,
         },
+    }
+}
+
+pub const fn fear_turn_away_checks_power_resistance_21b314cc(actor_kind_byte_27: u8) -> bool {
+    match actor_kind_byte_27 {
+        FEAR_TURN_AWAY_RESIST_KIND_3
+        | FEAR_TURN_AWAY_RESIST_KIND_5
+        | FEAR_TURN_AWAY_RESIST_KIND_6
+        | FEAR_TURN_AWAY_RESIST_KIND_9 => true,
+        _ => false,
+    }
+}
+
+pub fn fear_turn_away_effect_21b314cc(
+    affected_actor_record_index: usize,
+    triggering_effect_record_index: usize,
+    affected_actor: FearTurnAwayAffectedActor,
+    caster_power_level_byte_28: u8,
+    caster_is_current_actor: bool,
+) -> FearTurnAwayOutcome {
+    let checked_power_resistance =
+        fear_turn_away_checks_power_resistance_21b314cc(affected_actor.actor_kind_byte_27);
+    let resisted_by_power =
+        checked_power_resistance && affected_actor.power_level_byte_28 > caster_power_level_byte_28;
+
+    if resisted_by_power {
+        return FearTurnAwayOutcome {
+            checked_power_resistance,
+            resisted_by_power,
+            message: caster_is_current_actor.then_some(FearTurnAwayMessage::ItHasNoEffect),
+            running_away_call: None,
+            dos_return: 0,
+        };
+    }
+
+    FearTurnAwayOutcome {
+        checked_power_resistance,
+        resisted_by_power,
+        message: caster_is_current_actor.then_some(FearTurnAwayMessage::ItTurnsAndRuns),
+        running_away_call: Some(FearTurnAwayCall::ApplyRunningAwayFear21b31399 {
+            affected_actor_record_index,
+            triggering_effect_record_index,
+        }),
+        dos_return: 0,
+    }
+}
+
+pub fn running_away_fear_effect_21b31399<F>(
+    affected_actor_record_index: usize,
+    triggering_effect_record_index: usize,
+    triggering_effect_word_12: u16,
+    affected_actor_is_current_actor: bool,
+    affected_actor_visible_to_current_actor: bool,
+    direction_away_from_caster: Option<Direction>,
+    mut fallback_direction_roll_1_to_9: F,
+) -> RunningAwayFearOutcome
+where
+    F: FnMut() -> u16,
+{
+    let (direction_source, rejected_center_direction_rolls, selected_direction) =
+        match direction_away_from_caster {
+            Some(direction) => (
+                RunningAwayFearDirectionSource::AwayFromCaster28440e55,
+                0,
+                direction,
+            ),
+            None => {
+                let mut rejected_center_direction_rolls = 0;
+                loop {
+                    let direction_roll = fallback_direction_roll_1_to_9();
+                    if direction_roll == RANDOM_MOVE_CENTER_KEYPAD_ROLL {
+                        rejected_center_direction_rolls += 1;
+                        continue;
+                    }
+
+                    let direction = keypad_direction_roll_284406c1(direction_roll)
+                        .expect("DOS running-away fallback roll must be in 1..=9 and not 5");
+                    break (
+                        RunningAwayFearDirectionSource::RandomFallback07a53,
+                        rejected_center_direction_rolls,
+                        direction,
+                    );
+                }
+            }
+        };
+
+    let child_effect = SpawnEffectSpec {
+        word_08: RUNNING_AWAY_FEAR_CHILD_WORD_08,
+        word_0a: RUNNING_AWAY_FEAR_CHILD_CALLBACK_SELECTOR,
+        word_0e: RUNNING_AWAY_FEAR_CHILD_EFFECT_CODE,
+        word_10: triggering_effect_word_12,
+        word_12: selected_direction.keypad() as u16,
+    };
+    let visible_monster_message =
+        !affected_actor_is_current_actor && affected_actor_visible_to_current_actor;
+
+    RunningAwayFearOutcome {
+        direction_source,
+        rejected_center_direction_rolls,
+        selected_direction,
+        control_call: RunningAwayFearControlCall::ApplyControlFlags2f5141f9 {
+            affected_actor_record_index,
+            control_mode: RUNNING_AWAY_FEAR_CONTROL_MODE,
+        },
+        child_effect_call: RunningAwayFearChildEffectCall::AttachRunningAwayChild041d2521 {
+            affected_actor_record_index,
+            triggering_effect_record_index,
+            child_effect,
+        },
+        monster_name_call: visible_monster_message.then_some(
+            RunningAwayFearMonsterNameCall::ResolveMonsterName0f48005f {
+                affected_actor_record_index,
+            },
+        ),
+        message: if affected_actor_is_current_actor {
+            Some(RunningAwayFearMessage::YouAreRunningAway)
+        } else {
+            visible_monster_message.then_some(RunningAwayFearMessage::MonsterRunsAway)
+        },
+        dos_return: 1,
     }
 }
 
@@ -4247,6 +4451,194 @@ mod tests {
                 dos_return: 1,
             }
         );
+    }
+
+    #[test]
+    fn fear_turn_away_effect_matches_selector_93_stronger_gated_actor_resists() {
+        assert_eq!(
+            fear_turn_away_effect_21b314cc(
+                7,
+                3,
+                FearTurnAwayAffectedActor {
+                    actor_kind_byte_27: FEAR_TURN_AWAY_RESIST_KIND_3,
+                    power_level_byte_28: 12,
+                },
+                11,
+                true,
+            ),
+            FearTurnAwayOutcome {
+                checked_power_resistance: true,
+                resisted_by_power: true,
+                message: Some(FearTurnAwayMessage::ItHasNoEffect),
+                running_away_call: None,
+                dos_return: 0,
+            }
+        );
+    }
+
+    #[test]
+    fn fear_turn_away_effect_matches_selector_93_silent_resistance_for_non_current_caster() {
+        assert_eq!(
+            fear_turn_away_effect_21b314cc(
+                7,
+                3,
+                FearTurnAwayAffectedActor {
+                    actor_kind_byte_27: FEAR_TURN_AWAY_RESIST_KIND_9,
+                    power_level_byte_28: 20,
+                },
+                4,
+                false,
+            ),
+            FearTurnAwayOutcome {
+                checked_power_resistance: true,
+                resisted_by_power: true,
+                message: None,
+                running_away_call: None,
+                dos_return: 0,
+            }
+        );
+    }
+
+    #[test]
+    fn fear_turn_away_effect_matches_selector_93_equal_power_succeeds() {
+        assert_eq!(
+            fear_turn_away_effect_21b314cc(
+                7,
+                3,
+                FearTurnAwayAffectedActor {
+                    actor_kind_byte_27: FEAR_TURN_AWAY_RESIST_KIND_5,
+                    power_level_byte_28: 12,
+                },
+                12,
+                true,
+            ),
+            FearTurnAwayOutcome {
+                checked_power_resistance: true,
+                resisted_by_power: false,
+                message: Some(FearTurnAwayMessage::ItTurnsAndRuns),
+                running_away_call: Some(FearTurnAwayCall::ApplyRunningAwayFear21b31399 {
+                    affected_actor_record_index: 7,
+                    triggering_effect_record_index: 3,
+                }),
+                dos_return: 0,
+            }
+        );
+    }
+
+    #[test]
+    fn fear_turn_away_effect_matches_selector_93_non_gated_actor_kind_always_turns() {
+        assert_eq!(
+            fear_turn_away_effect_21b314cc(
+                7,
+                3,
+                FearTurnAwayAffectedActor {
+                    actor_kind_byte_27: 4,
+                    power_level_byte_28: 200,
+                },
+                1,
+                false,
+            ),
+            FearTurnAwayOutcome {
+                checked_power_resistance: false,
+                resisted_by_power: false,
+                message: None,
+                running_away_call: Some(FearTurnAwayCall::ApplyRunningAwayFear21b31399 {
+                    affected_actor_record_index: 7,
+                    triggering_effect_record_index: 3,
+                }),
+                dos_return: 0,
+            }
+        );
+    }
+
+    #[test]
+    fn running_away_fear_effect_matches_function_21b31399_direction_from_caster() {
+        let mut fallback_roll_calls = 0;
+
+        assert_eq!(
+            running_away_fear_effect_21b31399(
+                7,
+                3,
+                0x1234,
+                true,
+                false,
+                Some(Direction::UpRight),
+                || {
+                    fallback_roll_calls += 1;
+                    Direction::Down.keypad() as u16
+                },
+            ),
+            RunningAwayFearOutcome {
+                direction_source: RunningAwayFearDirectionSource::AwayFromCaster28440e55,
+                rejected_center_direction_rolls: 0,
+                selected_direction: Direction::UpRight,
+                control_call: RunningAwayFearControlCall::ApplyControlFlags2f5141f9 {
+                    affected_actor_record_index: 7,
+                    control_mode: RUNNING_AWAY_FEAR_CONTROL_MODE,
+                },
+                child_effect_call: RunningAwayFearChildEffectCall::AttachRunningAwayChild041d2521 {
+                    affected_actor_record_index: 7,
+                    triggering_effect_record_index: 3,
+                    child_effect: SpawnEffectSpec {
+                        word_08: RUNNING_AWAY_FEAR_CHILD_WORD_08,
+                        word_0a: RUNNING_AWAY_FEAR_CHILD_CALLBACK_SELECTOR,
+                        word_0e: RUNNING_AWAY_FEAR_CHILD_EFFECT_CODE,
+                        word_10: 0x1234,
+                        word_12: Direction::UpRight.keypad() as u16,
+                    },
+                },
+                monster_name_call: None,
+                message: Some(RunningAwayFearMessage::YouAreRunningAway),
+                dos_return: 1,
+            }
+        );
+        assert_eq!(fallback_roll_calls, 0);
+    }
+
+    #[test]
+    fn running_away_fear_effect_matches_function_21b31399_random_visible_monster_path() {
+        let fallback_rolls = [
+            RANDOM_MOVE_CENTER_KEYPAD_ROLL,
+            RANDOM_MOVE_CENTER_KEYPAD_ROLL,
+            Direction::DownLeft.keypad() as u16,
+        ];
+        let mut fallback_rolls = fallback_rolls.into_iter();
+
+        let outcome = running_away_fear_effect_21b31399(7, 3, 0x0008, false, true, None, || {
+            fallback_rolls.next().unwrap()
+        });
+
+        assert_eq!(
+            outcome,
+            RunningAwayFearOutcome {
+                direction_source: RunningAwayFearDirectionSource::RandomFallback07a53,
+                rejected_center_direction_rolls: 2,
+                selected_direction: Direction::DownLeft,
+                control_call: RunningAwayFearControlCall::ApplyControlFlags2f5141f9 {
+                    affected_actor_record_index: 7,
+                    control_mode: RUNNING_AWAY_FEAR_CONTROL_MODE,
+                },
+                child_effect_call: RunningAwayFearChildEffectCall::AttachRunningAwayChild041d2521 {
+                    affected_actor_record_index: 7,
+                    triggering_effect_record_index: 3,
+                    child_effect: SpawnEffectSpec {
+                        word_08: RUNNING_AWAY_FEAR_CHILD_WORD_08,
+                        word_0a: RUNNING_AWAY_FEAR_CHILD_CALLBACK_SELECTOR,
+                        word_0e: RUNNING_AWAY_FEAR_CHILD_EFFECT_CODE,
+                        word_10: 0x0008,
+                        word_12: Direction::DownLeft.keypad() as u16,
+                    },
+                },
+                monster_name_call: Some(
+                    RunningAwayFearMonsterNameCall::ResolveMonsterName0f48005f {
+                        affected_actor_record_index: 7,
+                    },
+                ),
+                message: Some(RunningAwayFearMessage::MonsterRunsAway),
+                dos_return: 1,
+            }
+        );
+        assert_eq!(fallback_rolls.next(), None);
     }
 
     #[test]

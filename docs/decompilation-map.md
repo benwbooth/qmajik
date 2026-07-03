@@ -158,6 +158,26 @@ translation.
   `041d:2a22` with the found record and source, emits
   `you see a dark cloud dissipate`, and returns `1`; otherwise it emits `no
   spirit is found` and still returns `1`.
+- `21b3:14cc` (`22ffc` flat): adventure-effect callback selector `93`, fear
+  turn-away. It checks the affected actor's byte `+27` against kind values
+  `3`, `5`, `6`, and `9`; only those kinds compare affected byte `+28`
+  against the global source/caster actor's byte `+28`. A strictly stronger
+  affected actor resists, emits `it has no effect` only when the caster is the
+  current actor, and returns `0`. All other paths emit `it turns and runs!`
+  only when the caster is current, call helper `21b3:1399` with the affected
+  actor and triggering effect, ignore that helper's return value, and still
+  return `0`.
+- `21b3:1399` (`22ec9` flat): running-away fear helper used by selector `93`.
+  It asks helper `2844:0e55` for a direction from the global source/caster to
+  the affected actor, falling back to `07a53(9)` rerolls until the result is
+  not keypad `5`. It calls control-flag helper `2f51:41f9` with mode `1`,
+  then calls `041d:2521` to attach a running-away child effect with word
+  `+08 = 0x00a9`, callback selector `+0a = 0x008c`, effect code
+  `+0e = 0x0414`, word `+10` copied from the triggering effect's word `+12`,
+  and word `+12` set to the selected direction. It emits
+  `you are running away` for the current actor, or visible-monster text
+  `the <name> runs away` when the affected actor is visible to the current
+  actor, and returns `1`.
 - `2f51:2cb3` (`321c3` flat): adventure-effect callback selector `97`,
   restore magic energy. It follows source record pointer `+14`, uses byte
   `+12` as max magic energy and byte `+13` as current magic energy, computes
@@ -590,6 +610,16 @@ translation.
   including the `0x008b` source-keyed lookup, found-record apply call
   `041d:2a22`, success/failure messages, and DOS return value `1` on both
   branches.
+- `qmajik::game::trace::fear_turn_away_effect_21b314cc`: translated
+  adventure-effect callback selector `93` as the fear turn-away resistance and
+  message wrapper, including the gated actor-kind values `3`, `5`, `6`, and
+  `9`, strict affected-power-greater-than-caster resistance, current-caster
+  message gating, ignored helper return value, and DOS return value `0`.
+  `qmajik::game::trace::running_away_fear_effect_21b31399` models the helper's
+  running-away status child call profile, including the caster-vector direction
+  or random non-center fallback, control-flag mode `1`, child effect
+  `0x00a9/0x008c/0x0414`, selected direction, current-actor and visible-monster
+  messages, monster-name lookup call, and helper return value `1`.
 - `qmajik::game::trace::restore_magic_energy_from_effect_magnitude_2f512cb3`:
   translated adventure-effect callback selector `97` as the roguelike magic
   energy restoration effect, including source pointer `+14` energy bytes
