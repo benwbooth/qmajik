@@ -130,14 +130,18 @@ translation.
   aux cell flag byte `+01 |= 0x01` at x/y. If tile word `+02` is zero, it scans
   `[40ac:000e]` slots `1..0x41`; valid free slots are `1..0x40`. A free slot
   is written to tile `+02` and table slot receives the object pointer. If the
-  tile is already occupied or the table is full, no tile/table update happens.
-  In every occupancy branch, target bytes `+2b = x` and `+2c = y` are written
-  before deeper helper/render logic. If target far pointer `+1c/+1e` is
+  table is full, it calls the text/message service with the far pointer stored
+  at `[409f:002a]`. If the tile is already occupied, it calls the same message
+  service with the local string pointer `40ac:0016`. In both failure branches,
+  no tile/table update happens. In every occupancy branch, target bytes
+  `+2b = x` and `+2c = y` are written and the target is passed to
+  `041d:32ee` with render code `0x03f0`. If target far pointer `+1c/+1e` is
   non-null, `0b57c..0b643` treats it as a two-pointer relation block:
   relation `+00/+02` receives bytes `+0d = x`, `+0e = y` when non-null, and
   relation `+04/+06` receives the same bytes when non-null and not equal to
   the first pointer. Each written related record is passed to render helper
-  `041d:3223`. When the global visual-enable word `[4057:006c]` is nonzero
+  `041d:3223` with render code `0x03f0`. When the global visual-enable word
+  `[4057:006c]` is nonzero
   and visibility helpers `041d:0ea1` and `041d:1a33` both accept the target,
   `0b78e..0b83c` chooses a display glyph: if the current record flag byte
   `+2d & 0x10` is set, it stores `07a53(0x3a) + 0x40`; otherwise it stores
@@ -405,8 +409,7 @@ translation.
   profiles for placement helper `0b478` and the explicit-position fallback to
   random search when a coordinate is zero or tile word `+02` is occupied.
   `empty_random_position_placement_search_0cec3` models the random retry loop
-  over a caller-supplied candidate stream. Deeper `0b478` render/related-record
-  side effects are not fully translated yet.
+  over a caller-supplied candidate stream.
 - `qmajik::game::trace::{place_record_0b27c, place_word4_record_0b0ee,
   place_empty_record_0b478}`: translated immediate placement-helper state
   writes from `0b27c`, `0b0ee`, and `0b478`: aux dirty flag marking, tile word
@@ -415,11 +418,15 @@ translation.
   `0b478`, and existing-head splices for `0b27c`/`0b0ee`. Function `0b0ee`
   uses the word4 table but rejects slot `0x03e6` and above, and does not write
   record position bytes.
+- `qmajik::game::trace::place_map_tile_word2_empty_object_0b478`: composes the
+  translated `0b478` word2 placement writes with the table-full and
+  occupied-tile message identities, target render call `041d:32ee(0x03f0)`,
+  and related-record render calls `041d:3223(0x03f0)`.
 - `qmajik::game::trace::propagate_empty_record_related_positions_0b478`:
   translated `0b478` relation-block position propagation at `0b57c..0b643`,
   writing x/y bytes to relation pointers `+00/+02` and distinct `+04/+06`.
   It reports which related records would be passed to render helper
-  `041d:3223`; render/message/proximity side effects remain pending.
+  `041d:3223`; visual/proximity service internals remain pending.
 - `qmajik::game::trace::{apply_empty_placement_visual_cell_0b478,
   empty_placement_notification_calls_0b478}`: translated stateful and
   call-planning parts of the `0b478` visual tail. The visual-cell helper

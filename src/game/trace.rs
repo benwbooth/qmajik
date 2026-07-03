@@ -42,6 +42,7 @@ pub const RECORD_FLAG_SKIP_EMPTY_PLACEMENT_NOTIFICATIONS_20: u8 = 0x20;
 pub const RECORD_FLAG_DETACH_SEGMENT_CONTINUES_0C: u8 = 0x01;
 pub const RECORD_FLAG_SKIP_POSITIONED_WORD4_DETACH_0C: u8 = 0x80;
 pub const MAP_TILE_WORD0_OBJECT_CHAIN_RENDER_CODE: u16 = 0x03f0;
+pub const MAP_TILE_WORD2_EMPTY_OBJECT_RENDER_CODE: u16 = 0x03f0;
 pub const EMPTY_RECORD_REMOVAL_RENDER_CODE: u16 = 0x03ee;
 pub const EMPTY_PLACEMENT_NOTIFY_CURRENT_CODE: u16 = 0x045e;
 pub const EMPTY_PLACEMENT_NOTIFY_PLACED_CODE: u16 = 0x03f1;
@@ -138,6 +139,33 @@ pub struct MapTileWord0ObjectChainPlacementOutcome {
     pub table_result: PlacementTableResult,
     pub message: Option<MapTileWord0ObjectChainPlacementMessage>,
     pub render_call: Option<MapTileWord0ObjectChainRenderCall>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum MapTileWord2EmptyObjectPlacementMessage {
+    OccupancyTableFull,
+    TileAlreadyOccupied,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum MapTileWord2EmptyObjectPlacementRenderRoutine {
+    Target041d32ee,
+    Related041d3223,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct MapTileWord2EmptyObjectPlacementRenderCall {
+    pub routine: MapTileWord2EmptyObjectPlacementRenderRoutine,
+    pub target: usize,
+    pub code: u16,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct MapTileWord2EmptyObjectPlacementOutcome {
+    pub table_result: PlacementTableResult,
+    pub message: Option<MapTileWord2EmptyObjectPlacementMessage>,
+    pub target_render_call: Option<MapTileWord2EmptyObjectPlacementRenderCall>,
+    pub related_render_calls: [Option<MapTileWord2EmptyObjectPlacementRenderCall>; 2],
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -849,6 +877,57 @@ pub fn place_empty_record_0b478(
     records[target].byte_2b_x = position.x as u8;
     records[target].byte_2c_y = position.y as u8;
     result
+}
+
+pub fn place_map_tile_word2_empty_object_0b478(
+    tile: &mut TileCell,
+    aux: &mut AuxCell,
+    word2_table: &mut [Option<usize>],
+    records: &mut [PositionTargetRecord],
+    target: usize,
+    related: Option<EmptyPlacementRelatedRecords>,
+    position: TracePoint,
+) -> MapTileWord2EmptyObjectPlacementOutcome {
+    let table_result = place_empty_record_0b478(tile, aux, word2_table, records, target, position);
+    if table_result == PlacementTableResult::NoTarget {
+        return MapTileWord2EmptyObjectPlacementOutcome {
+            table_result,
+            message: None,
+            target_render_call: None,
+            related_render_calls: [None, None],
+        };
+    }
+
+    let related_render_targets =
+        propagate_empty_record_related_positions_0b478(records, related, position);
+    let related_render_calls = related_render_targets.map(|target| {
+        target.map(|target| MapTileWord2EmptyObjectPlacementRenderCall {
+            routine: MapTileWord2EmptyObjectPlacementRenderRoutine::Related041d3223,
+            target,
+            code: MAP_TILE_WORD2_EMPTY_OBJECT_RENDER_CODE,
+        })
+    });
+
+    let message = match table_result {
+        PlacementTableResult::SlotFull => {
+            Some(MapTileWord2EmptyObjectPlacementMessage::OccupancyTableFull)
+        }
+        PlacementTableResult::PositionOnlyOnOccupiedTile { .. } => {
+            Some(MapTileWord2EmptyObjectPlacementMessage::TileAlreadyOccupied)
+        }
+        _ => None,
+    };
+
+    MapTileWord2EmptyObjectPlacementOutcome {
+        table_result,
+        message,
+        target_render_call: Some(MapTileWord2EmptyObjectPlacementRenderCall {
+            routine: MapTileWord2EmptyObjectPlacementRenderRoutine::Target041d32ee,
+            target,
+            code: MAP_TILE_WORD2_EMPTY_OBJECT_RENDER_CODE,
+        }),
+        related_render_calls,
+    }
 }
 
 pub fn propagate_empty_record_related_positions_0b478(
@@ -2962,6 +3041,182 @@ mod tests {
         assert_eq!(tile.word2, 0);
         assert_eq!(records[0].byte_2b_x, 7);
         assert_eq!(records[0].byte_2c_y, 9);
+    }
+
+    #[test]
+    fn place_map_tile_word2_empty_object_matches_function_0b478_target_and_related_render_calls() {
+        let mut tile = TileCell::default();
+        let mut aux = AuxCell::default();
+        let mut word2_table = vec![None; TILE_WORD2_TABLE_LEN];
+        let mut records = [
+            PositionTargetRecord::default(),
+            PositionTargetRecord::default(),
+            PositionTargetRecord::default(),
+        ];
+
+        let outcome = place_map_tile_word2_empty_object_0b478(
+            &mut tile,
+            &mut aux,
+            &mut word2_table,
+            &mut records,
+            0,
+            Some(EmptyPlacementRelatedRecords {
+                first: Some(1),
+                second: Some(2),
+            }),
+            TracePoint::new(7, 9),
+        );
+
+        assert_eq!(
+            outcome,
+            MapTileWord2EmptyObjectPlacementOutcome {
+                table_result: PlacementTableResult::PlacedInNewSlot { slot: 1 },
+                message: None,
+                target_render_call: Some(MapTileWord2EmptyObjectPlacementRenderCall {
+                    routine: MapTileWord2EmptyObjectPlacementRenderRoutine::Target041d32ee,
+                    target: 0,
+                    code: MAP_TILE_WORD2_EMPTY_OBJECT_RENDER_CODE,
+                }),
+                related_render_calls: [
+                    Some(MapTileWord2EmptyObjectPlacementRenderCall {
+                        routine: MapTileWord2EmptyObjectPlacementRenderRoutine::Related041d3223,
+                        target: 1,
+                        code: MAP_TILE_WORD2_EMPTY_OBJECT_RENDER_CODE,
+                    }),
+                    Some(MapTileWord2EmptyObjectPlacementRenderCall {
+                        routine: MapTileWord2EmptyObjectPlacementRenderRoutine::Related041d3223,
+                        target: 2,
+                        code: MAP_TILE_WORD2_EMPTY_OBJECT_RENDER_CODE,
+                    }),
+                ],
+            }
+        );
+        assert_eq!(aux.flags & AUX_FLAG_01, AUX_FLAG_01);
+        assert_eq!(tile.word2, 1);
+        assert_eq!(word2_table[1], Some(0));
+        assert_eq!(records[0].byte_2b_x, 7);
+        assert_eq!(records[0].byte_2c_y, 9);
+        assert_eq!(records[1].byte_0d_x, 7);
+        assert_eq!(records[1].byte_0e_y, 9);
+        assert_eq!(records[2].byte_0d_x, 7);
+        assert_eq!(records[2].byte_0e_y, 9);
+    }
+
+    #[test]
+    fn place_map_tile_word2_empty_object_matches_function_0b478_full_table_message_then_render() {
+        let mut tile = TileCell::default();
+        let mut aux = AuxCell::default();
+        let mut word2_table = vec![None; TILE_WORD2_TABLE_LEN];
+        word2_table
+            .iter_mut()
+            .take(TILE_WORD2_OCCUPANCY_SLOT_LIMIT_EXCLUSIVE)
+            .skip(1)
+            .for_each(|slot| *slot = Some(99));
+        let mut records = [PositionTargetRecord::default()];
+
+        let outcome = place_map_tile_word2_empty_object_0b478(
+            &mut tile,
+            &mut aux,
+            &mut word2_table,
+            &mut records,
+            0,
+            None,
+            TracePoint::new(7, 9),
+        );
+
+        assert_eq!(
+            outcome,
+            MapTileWord2EmptyObjectPlacementOutcome {
+                table_result: PlacementTableResult::SlotFull,
+                message: Some(MapTileWord2EmptyObjectPlacementMessage::OccupancyTableFull),
+                target_render_call: Some(MapTileWord2EmptyObjectPlacementRenderCall {
+                    routine: MapTileWord2EmptyObjectPlacementRenderRoutine::Target041d32ee,
+                    target: 0,
+                    code: MAP_TILE_WORD2_EMPTY_OBJECT_RENDER_CODE,
+                }),
+                related_render_calls: [None, None],
+            }
+        );
+        assert_eq!(aux.flags & AUX_FLAG_01, AUX_FLAG_01);
+        assert_eq!(tile.word2, 0);
+        assert_eq!(records[0].byte_2b_x, 7);
+        assert_eq!(records[0].byte_2c_y, 9);
+    }
+
+    #[test]
+    fn place_map_tile_word2_empty_object_matches_function_0b478_occupied_tile_message_then_render()
+    {
+        let mut tile = TileCell {
+            word2: 7,
+            ..TileCell::default()
+        };
+        let mut aux = AuxCell::default();
+        let mut word2_table = vec![None; TILE_WORD2_TABLE_LEN];
+        word2_table[7] = Some(99);
+        let mut records = [PositionTargetRecord::default()];
+
+        let outcome = place_map_tile_word2_empty_object_0b478(
+            &mut tile,
+            &mut aux,
+            &mut word2_table,
+            &mut records,
+            0,
+            None,
+            TracePoint::new(7, 9),
+        );
+
+        assert_eq!(
+            outcome,
+            MapTileWord2EmptyObjectPlacementOutcome {
+                table_result: PlacementTableResult::PositionOnlyOnOccupiedTile { slot: 7 },
+                message: Some(MapTileWord2EmptyObjectPlacementMessage::TileAlreadyOccupied),
+                target_render_call: Some(MapTileWord2EmptyObjectPlacementRenderCall {
+                    routine: MapTileWord2EmptyObjectPlacementRenderRoutine::Target041d32ee,
+                    target: 0,
+                    code: MAP_TILE_WORD2_EMPTY_OBJECT_RENDER_CODE,
+                }),
+                related_render_calls: [None, None],
+            }
+        );
+        assert_eq!(tile.word2, 7);
+        assert_eq!(word2_table[7], Some(99));
+        assert_eq!(records[0].byte_2b_x, 7);
+        assert_eq!(records[0].byte_2c_y, 9);
+    }
+
+    #[test]
+    fn place_map_tile_word2_empty_object_ignores_invalid_safe_rust_target() {
+        let mut tile = TileCell::default();
+        let mut aux = AuxCell::default();
+        let mut word2_table = vec![None; TILE_WORD2_TABLE_LEN];
+        let mut records = [PositionTargetRecord::default()];
+
+        let outcome = place_map_tile_word2_empty_object_0b478(
+            &mut tile,
+            &mut aux,
+            &mut word2_table,
+            &mut records,
+            7,
+            Some(EmptyPlacementRelatedRecords {
+                first: Some(0),
+                second: None,
+            }),
+            TracePoint::new(7, 9),
+        );
+
+        assert_eq!(
+            outcome,
+            MapTileWord2EmptyObjectPlacementOutcome {
+                table_result: PlacementTableResult::NoTarget,
+                message: None,
+                target_render_call: None,
+                related_render_calls: [None, None],
+            }
+        );
+        assert_eq!(aux, AuxCell::default());
+        assert_eq!(tile, TileCell::default());
+        assert!(word2_table.iter().all(Option::is_none));
+        assert_eq!(records[0], PositionTargetRecord::default());
     }
 
     #[test]
