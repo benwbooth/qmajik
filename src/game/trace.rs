@@ -60,10 +60,15 @@ pub const ADVENTURE_EFFECT_DUPLICATE_FIRST_RELATED_SLOT_CODE_409: u16 = 0x0409;
 pub const ADVENTURE_EFFECT_NO_SCORE_FLOOR_CODE_418: u16 = 0x0418;
 pub const ADVENTURE_EFFECT_CALLBACK_ATTACH_STATUS_CHILD_SELECTOR: u16 = 32;
 pub const ADVENTURE_EFFECT_CALLBACK_TRAP_DOOR_NEAR_MISS_SELECTOR: u16 = 55;
+pub const ADVENTURE_EFFECT_CALLBACK_RANDOM_MOVE_SELECTOR: u16 = 61;
 pub const ADVENTURE_EFFECT_CALLBACK_CLEAR_BLINDNESS_SELECTOR: u16 = 78;
 pub const ADVENTURE_STATUS_CHILD_KIND_003C: u16 = 0x003c;
 pub const ADVENTURE_STATUS_CHILD_CALLBACK_SELECTOR_0080: u16 = 0x0080;
 pub const ADVENTURE_STATUS_CHILD_EFFECT_CODE_03FF: u16 = 0x03ff;
+pub const RANDOM_MOVE_ACTIVATION_ROLL_LIMIT: u16 = 0x0a;
+pub const RANDOM_MOVE_ACTIVATION_MINIMUM: u16 = 0x06;
+pub const RANDOM_MOVE_DIRECTION_ROLL_LIMIT: u16 = 0x09;
+pub const RANDOM_MOVE_CENTER_KEYPAD_ROLL: u16 = 0x05;
 pub const ADVENTURE_RECORD_FLAG_BLINDNESS: u8 = 0x80;
 pub const TRAP_DOOR_NEAR_MISS_SOUND_SELECTOR: u16 = 6;
 
@@ -233,6 +238,20 @@ pub struct AdventureStatusChildAttachmentOutcome {
     pub child_index: usize,
     pub child_effect: SpawnEffectSpec,
     pub dos_return: i16,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum RandomMoveEffectDosReturn {
+    ImmediateZero,
+    FromMovementHelper28440cde,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct RandomMoveEffectOutcome {
+    pub activation_roll_1_to_10: u16,
+    pub rejected_center_direction_rolls: usize,
+    pub movement_direction: Option<Direction>,
+    pub dos_return: RandomMoveEffectDosReturn,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -916,6 +935,41 @@ pub fn attach_source_status_effect_child_21b3283b(
         child_index,
         child_effect,
         dos_return: 0,
+    }
+}
+
+pub fn random_move_effect_284406c1<F>(
+    activation_roll_1_to_10: u16,
+    mut direction_roll_1_to_9: F,
+) -> RandomMoveEffectOutcome
+where
+    F: FnMut() -> u16,
+{
+    if activation_roll_1_to_10 < RANDOM_MOVE_ACTIVATION_MINIMUM {
+        return RandomMoveEffectOutcome {
+            activation_roll_1_to_10,
+            rejected_center_direction_rolls: 0,
+            movement_direction: None,
+            dos_return: RandomMoveEffectDosReturn::ImmediateZero,
+        };
+    }
+
+    let mut rejected_center_direction_rolls = 0;
+    loop {
+        let direction_roll = direction_roll_1_to_9();
+        if direction_roll == RANDOM_MOVE_CENTER_KEYPAD_ROLL {
+            rejected_center_direction_rolls += 1;
+            continue;
+        }
+
+        let movement_direction = keypad_direction_roll_284406c1(direction_roll)
+            .expect("DOS random move direction roll must be in 1..=9 and not 5");
+        return RandomMoveEffectOutcome {
+            activation_roll_1_to_10,
+            rejected_center_direction_rolls,
+            movement_direction: Some(movement_direction),
+            dos_return: RandomMoveEffectDosReturn::FromMovementHelper28440cde,
+        };
     }
 }
 
@@ -2141,6 +2195,20 @@ fn push_empty_placement_notification_pair(
     });
 }
 
+fn keypad_direction_roll_284406c1(roll: u16) -> Option<Direction> {
+    match roll {
+        1 => Some(Direction::DownLeft),
+        2 => Some(Direction::Down),
+        3 => Some(Direction::DownRight),
+        4 => Some(Direction::Left),
+        6 => Some(Direction::Right),
+        7 => Some(Direction::UpLeft),
+        8 => Some(Direction::Up),
+        9 => Some(Direction::UpRight),
+        _ => None,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use crate::game::spawn::SpawnVariantRecord;
@@ -3143,6 +3211,65 @@ mod tests {
                 word_0e: ADVENTURE_STATUS_CHILD_EFFECT_CODE_03FF,
                 word_10: 0,
                 word_12: 0xfffe,
+            }
+        );
+    }
+
+    #[test]
+    fn random_move_effect_matches_selector_61_activation_reject() {
+        let mut direction_roll_calls = 0;
+
+        let outcome = random_move_effect_284406c1(RANDOM_MOVE_ACTIVATION_MINIMUM - 1, || {
+            direction_roll_calls += 1;
+            1
+        });
+
+        assert_eq!(
+            outcome,
+            RandomMoveEffectOutcome {
+                activation_roll_1_to_10: RANDOM_MOVE_ACTIVATION_MINIMUM - 1,
+                rejected_center_direction_rolls: 0,
+                movement_direction: None,
+                dos_return: RandomMoveEffectDosReturn::ImmediateZero,
+            }
+        );
+        assert_eq!(direction_roll_calls, 0);
+    }
+
+    #[test]
+    fn random_move_effect_matches_selector_61_rejects_center_keypad_rolls() {
+        let direction_rolls = [
+            RANDOM_MOVE_CENTER_KEYPAD_ROLL,
+            RANDOM_MOVE_CENTER_KEYPAD_ROLL,
+            Direction::UpLeft.keypad() as u16,
+        ];
+        let mut direction_rolls = direction_rolls.into_iter();
+
+        assert_eq!(
+            random_move_effect_284406c1(RANDOM_MOVE_ACTIVATION_MINIMUM, || {
+                direction_rolls.next().unwrap()
+            }),
+            RandomMoveEffectOutcome {
+                activation_roll_1_to_10: RANDOM_MOVE_ACTIVATION_MINIMUM,
+                rejected_center_direction_rolls: 2,
+                movement_direction: Some(Direction::UpLeft),
+                dos_return: RandomMoveEffectDosReturn::FromMovementHelper28440cde,
+            }
+        );
+        assert_eq!(direction_rolls.next(), None);
+    }
+
+    #[test]
+    fn random_move_effect_matches_selector_61_allows_high_activation_roll() {
+        assert_eq!(
+            random_move_effect_284406c1(RANDOM_MOVE_ACTIVATION_ROLL_LIMIT, || {
+                Direction::UpRight.keypad() as u16
+            }),
+            RandomMoveEffectOutcome {
+                activation_roll_1_to_10: RANDOM_MOVE_ACTIVATION_ROLL_LIMIT,
+                rejected_center_direction_rolls: 0,
+                movement_direction: Some(Direction::UpRight),
+                dos_return: RandomMoveEffectDosReturn::FromMovementHelper28440cde,
             }
         );
     }

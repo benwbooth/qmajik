@@ -112,6 +112,12 @@ translation.
 - `254c:1713` (`26bd3` flat): adventure-effect callback selector `55`, trap
   door near miss. It calls service `3625:1249` with selector `6`, emits
   `you almost fall through a trap door!`, and returns `1`.
+- `2844:06c1` (`28b01` flat): adventure-effect callback selector `61`,
+  random move. It rolls `07a53(10)` and returns `0` without movement when the
+  result is below `6`. Otherwise it rolls `07a53(9)` until the result is not
+  keypad `5`, then calls movement helper `2844:0cde` with the source pointer
+  and selected keypad direction. The movement helper return value is passed
+  through unchanged.
 - `254c:2725` (`27be5` flat): adventure-effect callback selector `78`, cure
   blindness. It tests source byte `+30 & 0x80`; when set, it emits either
   `you can see again!` for the global current actor pointer
@@ -498,6 +504,11 @@ translation.
 - `qmajik::game::trace::trap_door_near_miss_effect_254c1713`: translated
   adventure-effect callback selector `55` as a call plan containing sound
   selector `6`, the trap-door near-miss message, and DOS return value `1`.
+- `qmajik::game::trace::random_move_effect_284406c1`: translated
+  adventure-effect callback selector `61` as a movement call plan, including
+  the `07a53(10) >= 6` activation gate, rejected keypad `5` rerolls from
+  `07a53(9)`, selected keypad direction, and the boundary that returns either
+  immediate zero or the still-pending `2844:0cde` movement helper result.
 - `qmajik::game::trace::{TracePoint::is_in_intermediate_trace_bounds,
   tile_word6_allows_intermediate_trace, tile_allows_basic_intermediate_trace}`:
   base bounds and tile-field checks from intermediate passability helper
