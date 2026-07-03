@@ -448,6 +448,9 @@ translation.
   `0e896..0e94a`, helper behavior for `0e259`, `0e2e3`, and `0e35d`, and
   child/effect specifications from `0e94a..0ebda`, plus child-group argument
   resolution from `0ebda..0ec11` and descriptor child allocation specs from
-  `0ec48..0ed25`. It also models the marker-gated random-effect sign
-  finalization from `0ed3d..0ee0e`. This does not yet translate concrete
-  allocation/list storage or placement side effects later in `0e7c6`.
+  `0ec48..0ed25`. `allocate_spawn_child_0e18a` translates the standalone
+  child/effect allocation helper, including child field copies, new-child
+  prepend, parent child-head update, and old-child previous-link fixup. The
+  module also models the marker-gated random-effect sign finalization from
+  `0ed3d..0ee0e`. This does not yet translate the full concrete `0e7c6`
+  orchestration or placement side effects.

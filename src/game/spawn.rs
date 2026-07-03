@@ -97,6 +97,7 @@ pub struct SpawnedRecord {
     pub flags_10: u16,
     pub category_index_byte_12: u8,
     pub family_selector_byte_13: u8,
+    pub child_head: Option<usize>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -137,6 +138,10 @@ pub struct SpawnChildRecord {
     pub next: Option<usize>,
     pub previous: Option<usize>,
     pub word_08: u16,
+    pub word_0a: u16,
+    pub word_0c: u16,
+    pub word_0e: u16,
+    pub word_10: u16,
     pub word_12: u16,
 }
 
@@ -276,6 +281,34 @@ pub fn insert_spawned_record_after_head(
     }
 
     records.push(record);
+    new_index
+}
+
+pub fn allocate_spawn_child_0e18a(
+    parent: &mut SpawnedRecord,
+    children: &mut Vec<SpawnChildRecord>,
+    effect: SpawnEffectSpec,
+) -> usize {
+    let new_index = children.len();
+    let old_head = parent.child_head;
+    children.push(SpawnChildRecord {
+        next: old_head,
+        previous: None,
+        word_08: effect.word_08,
+        word_0a: effect.word_0a,
+        word_0c: 0,
+        word_0e: effect.word_0e,
+        word_10: effect.word_10,
+        word_12: effect.word_12,
+    });
+
+    if let Some(old_head_index) = old_head {
+        if let Some(old_head_child) = children.get_mut(old_head_index) {
+            old_head_child.previous = Some(new_index);
+        }
+    }
+
+    parent.child_head = Some(new_index);
     new_index
 }
 
@@ -837,6 +870,7 @@ mod tests {
                 flags_10: 0,
                 category_index_byte_12: 2,
                 family_selector_byte_13: 9,
+                child_head: None,
             }
         );
     }
@@ -878,6 +912,123 @@ mod tests {
         assert_eq!(records[1].next, None);
         assert_eq!(records[1].previous, Some(2));
         assert_eq!(records[1].flags_10, 0);
+    }
+
+    #[test]
+    fn allocate_spawn_child_matches_function_0e18a_empty_parent_child_list() {
+        let mut parent = SpawnedRecord::default();
+        let mut children = Vec::new();
+
+        assert_eq!(
+            allocate_spawn_child_0e18a(
+                &mut parent,
+                &mut children,
+                SpawnEffectSpec {
+                    word_08: 0x1111,
+                    word_0a: 0x2222,
+                    word_0e: 0x3333,
+                    word_10: 0x4444,
+                    word_12: 0x5555,
+                },
+            ),
+            0
+        );
+
+        assert_eq!(parent.child_head, Some(0));
+        assert_eq!(
+            children[0],
+            SpawnChildRecord {
+                next: None,
+                previous: None,
+                word_08: 0x1111,
+                word_0a: 0x2222,
+                word_0c: 0,
+                word_0e: 0x3333,
+                word_10: 0x4444,
+                word_12: 0x5555,
+            }
+        );
+    }
+
+    #[test]
+    fn allocate_spawn_child_matches_function_0e18a_prepends_and_fixes_old_previous() {
+        let mut parent = SpawnedRecord {
+            child_head: Some(0),
+            ..SpawnedRecord::default()
+        };
+        let mut children = vec![SpawnChildRecord {
+            next: None,
+            previous: None,
+            word_08: 0xaaaa,
+            word_0a: 0xbbbb,
+            word_0c: 0xcccc,
+            word_0e: 0xdddd,
+            word_10: 0xeeee,
+            word_12: 0xffff,
+        }];
+
+        assert_eq!(
+            allocate_spawn_child_0e18a(
+                &mut parent,
+                &mut children,
+                SpawnEffectSpec {
+                    word_08: 0x0004,
+                    word_0a: 0x0005,
+                    word_0e: 0x0006,
+                    word_10: 0x0007,
+                    word_12: 0x0008,
+                },
+            ),
+            1
+        );
+
+        assert_eq!(parent.child_head, Some(1));
+        assert_eq!(children[1].next, Some(0));
+        assert_eq!(children[1].previous, None);
+        assert_eq!(children[0].previous, Some(1));
+        assert_eq!(children[0].next, None);
+    }
+
+    #[test]
+    fn allocate_spawn_child_matches_function_0e18a_preserves_existing_child_chain() {
+        let mut parent = SpawnedRecord {
+            child_head: Some(0),
+            ..SpawnedRecord::default()
+        };
+        let mut children = vec![
+            SpawnChildRecord {
+                next: Some(1),
+                previous: None,
+                word_08: 0x1000,
+                ..SpawnChildRecord::default()
+            },
+            SpawnChildRecord {
+                next: None,
+                previous: Some(0),
+                word_08: 0x2000,
+                ..SpawnChildRecord::default()
+            },
+        ];
+
+        let new_index = allocate_spawn_child_0e18a(
+            &mut parent,
+            &mut children,
+            SpawnEffectSpec {
+                word_08: 0x3000,
+                word_0a: 0,
+                word_0e: 0,
+                word_10: 0,
+                word_12: 0,
+            },
+        );
+
+        assert_eq!(new_index, 2);
+        assert_eq!(parent.child_head, Some(2));
+        assert_eq!(children[2].next, Some(0));
+        assert_eq!(children[0].previous, Some(2));
+        assert_eq!(children[0].next, Some(1));
+        assert_eq!(children[1].previous, Some(0));
+        assert_eq!(children[1].next, None);
     }
 
     #[test]
@@ -1323,6 +1474,7 @@ mod tests {
                 previous: Some(0),
                 word_08: SPAWN_EFFECT_CODE_PRIMARY_RANDOM,
                 word_12: 5,
+                ..SpawnChildRecord::default()
             },
         ];
 
@@ -1367,12 +1519,14 @@ mod tests {
                 previous: Some(0),
                 word_08: SPAWN_EFFECT_CODE_PAIR_RANDOM_A,
                 word_12: 5,
+                ..SpawnChildRecord::default()
             },
             SpawnChildRecord {
                 next: Some(3),
                 previous: Some(1),
                 word_08: SPAWN_EFFECT_CODE_PAIR_RANDOM_B,
                 word_12: 7,
+                ..SpawnChildRecord::default()
             },
             SpawnChildRecord {
                 previous: Some(2),
@@ -1407,6 +1561,7 @@ mod tests {
                 previous: Some(0),
                 word_08: SPAWN_EFFECT_CODE_PAIR_RANDOM_A,
                 word_12: 5,
+                ..SpawnChildRecord::default()
             },
             SpawnChildRecord {
                 previous: Some(1),
