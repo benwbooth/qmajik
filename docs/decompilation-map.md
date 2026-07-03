@@ -201,7 +201,15 @@ translation.
   support tile is found, the current actor gets
   `you can't walk with your feet dangling in the air`, pays the failed-turn
   cost through the `13b26` tail, and the helper returns `0`; non-current
-  actors block silently. The occupied-destination actor gate at
+  actors block silently. After destination coordinates are recomputed, flag
+  byte `+30 & 0x40` calls helper `2f51:168c` before any destination actor or
+  object lookup. That helper scans the actor's current tile object chain,
+  checks pit-trap effect code `0x0082` before web-trap effect code `0x0093` on
+  each object, and invokes at most one matching trap helper. A matching trap
+  returns `0`, so direct movement jumps to the bare success return at `13be7`
+  without movement placement or turn-delay cost. If no matching pit/web trap
+  object remains, helper `2f51:168c` clears actor flag bit `0x40`, returns
+  `1`, and normal movement continues. The occupied-destination actor gate at
   `1371e..13820` routes current-actor movement into the interaction/attack
   path, blocks non-current actors that bump the current actor, and blocks when
   both mover and destination actor already have active targets. Otherwise it
@@ -720,6 +728,16 @@ translation.
   route_direct_actor_movement}`: translates the opening route of direct actor
   movement at `127b:0c00`, including the special-terrain movement flag that
   delegates to helper `127b:1441` before the normal movement body.
+- `qmajik::game::movement::plan_standing_tile_trap_movement_gate`: translation
+  of the `127b:0c00` standing tile-trap branch at `136c0..136d6` and helper
+  `2f51:168c`. When actor flag byte `+30 & 0x40` is clear, direct movement
+  proceeds normally. When set, helper `2f51:168c` walks the current tile's
+  object chain and checks each object for pit-trap effect code `0x0082` before
+  web-trap effect code `0x0093`. The first matching object invokes the
+  corresponding trap helper and returns `0`, causing direct movement to jump
+  straight to the success return at `13be7` without placement and without the
+  normal turn-delay tail. If no matching object remains, the helper clears
+  actor flag bit `0x40`, returns `1`, and direct movement continues normally.
 - `qmajik::game::movement::calculate_carried_load_score`: translation of the
   carried-load helper `127b:4018` used by movement encumbrance. It starts from
   the supplied `0x0407` carried-load effect score, walks loadout/equipment slot

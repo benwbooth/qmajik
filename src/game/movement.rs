@@ -10,10 +10,13 @@ pub const DIRECT_ACTOR_MOVEMENT_BLOCKED_DOS_RETURN: i16 = 0;
 pub const DIRECT_ACTOR_MOVEMENT_SUCCESS_DOS_RETURN: i16 = 1;
 pub const ACTOR_FLAG_SPECIAL_TERRAIN_MOVEMENT: u8 = 0x10;
 pub const ACTOR_FLAG_AIRBORNE_NEEDS_PUSH_OFF: u8 = 0x20;
+pub const ACTOR_FLAG_STUCK_IN_TILE_TRAP: u8 = 0x40;
 pub const ACTOR_FLAG_SPELLCAST_INTERRUPTIBLE_WHEN_BUMPED: u8 = 0x04;
 pub const WALL_TERRAIN_WORD6: u16 = 3;
 pub const HARD_WALL_TERRAIN_WORD6: u16 = 8;
 pub const WALL_ENTRY_EFFECT_CODE: u16 = 0x87;
+pub const PIT_TRAP_EFFECT_CODE: u16 = 0x0082;
+pub const WEB_TRAP_EFFECT_CODE: u16 = 0x0093;
 pub const PHYSICAL_CAPACITY_EFFECT_SCORE_CODE: u16 = 0x0406;
 pub const WALL_DIGGING_EFFECT_SCORE_CODE: u16 = PHYSICAL_CAPACITY_EFFECT_SCORE_CODE;
 pub const CARRIED_LOAD_EFFECT_SCORE_CODE: u16 = 0x0407;
@@ -56,6 +59,10 @@ impl ActorMovementFlags {
 
     pub const fn needs_airborne_push_off(self) -> bool {
         self.bits & ACTOR_FLAG_AIRBORNE_NEEDS_PUSH_OFF != 0
+    }
+
+    pub const fn is_stuck_in_tile_trap(self) -> bool {
+        self.bits & ACTOR_FLAG_STUCK_IN_TILE_TRAP != 0
     }
 }
 
@@ -155,6 +162,51 @@ pub struct AirbornePushOffOutcome {
     pub message: Option<AirbornePushOffMessage>,
     pub decision: AirbornePushOffDecision,
     pub current_actor_failed_turn_cost: bool,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct StandingTileTrapObjectRecord {
+    pub object_record: usize,
+    pub has_pit_trap_effect: bool,
+    pub has_web_trap_effect: bool,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum StandingTileTrapEffectKind {
+    PitTrap,
+    WebTrap,
+}
+
+impl StandingTileTrapEffectKind {
+    pub const fn effect_code(self) -> u16 {
+        match self {
+            Self::PitTrap => PIT_TRAP_EFFECT_CODE,
+            Self::WebTrap => WEB_TRAP_EFFECT_CODE,
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct StandingTileTrapEffectCall {
+    pub object_record: usize,
+    pub effect_kind: StandingTileTrapEffectKind,
+    pub effect_code: u16,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum StandingTileTrapMovementDecision {
+    ContinueNormalMovement,
+    ResolveTrapEffectAndReturnSuccess,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct StandingTileTrapMovementOutcome {
+    pub checked_objects: Vec<StandingTileTrapObjectRecord>,
+    pub trap_effect_call: Option<StandingTileTrapEffectCall>,
+    pub clears_stuck_flag: bool,
+    pub continues_to_normal_movement: bool,
+    pub returns_success_without_turn_delay: bool,
+    pub decision: StandingTileTrapMovementDecision,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -584,6 +636,59 @@ where
         message: is_current_actor.then_some(AirbornePushOffMessage::PlayerFeetDangling),
         decision: AirbornePushOffDecision::Blocked,
         current_actor_failed_turn_cost: is_current_actor,
+    }
+}
+
+pub fn plan_standing_tile_trap_movement_gate(
+    actor_flags: ActorMovementFlags,
+    current_tile_objects: &[StandingTileTrapObjectRecord],
+) -> StandingTileTrapMovementOutcome {
+    if !actor_flags.is_stuck_in_tile_trap() {
+        return StandingTileTrapMovementOutcome {
+            checked_objects: Vec::new(),
+            trap_effect_call: None,
+            clears_stuck_flag: false,
+            continues_to_normal_movement: true,
+            returns_success_without_turn_delay: false,
+            decision: StandingTileTrapMovementDecision::ContinueNormalMovement,
+        };
+    }
+
+    let mut checked_objects = Vec::new();
+    for object in current_tile_objects.iter().copied() {
+        checked_objects.push(object);
+
+        let effect_kind = if object.has_pit_trap_effect {
+            Some(StandingTileTrapEffectKind::PitTrap)
+        } else if object.has_web_trap_effect {
+            Some(StandingTileTrapEffectKind::WebTrap)
+        } else {
+            None
+        };
+
+        if let Some(effect_kind) = effect_kind {
+            return StandingTileTrapMovementOutcome {
+                checked_objects,
+                trap_effect_call: Some(StandingTileTrapEffectCall {
+                    object_record: object.object_record,
+                    effect_kind,
+                    effect_code: effect_kind.effect_code(),
+                }),
+                clears_stuck_flag: false,
+                continues_to_normal_movement: false,
+                returns_success_without_turn_delay: true,
+                decision: StandingTileTrapMovementDecision::ResolveTrapEffectAndReturnSuccess,
+            };
+        }
+    }
+
+    StandingTileTrapMovementOutcome {
+        checked_objects,
+        trap_effect_call: None,
+        clears_stuck_flag: true,
+        continues_to_normal_movement: true,
+        returns_success_without_turn_delay: false,
+        decision: StandingTileTrapMovementDecision::ContinueNormalMovement,
     }
 }
 
@@ -1093,6 +1198,15 @@ mod tests {
     }
 
     #[test]
+    fn actor_movement_flags_decode_stuck_in_tile_trap_bit() {
+        assert!(!ActorMovementFlags::new(0).is_stuck_in_tile_trap());
+        assert!(ActorMovementFlags::new(ACTOR_FLAG_STUCK_IN_TILE_TRAP).is_stuck_in_tile_trap());
+        assert!(
+            ActorMovementFlags::new(ACTOR_FLAG_STUCK_IN_TILE_TRAP | 0x80).is_stuck_in_tile_trap()
+        );
+    }
+
+    #[test]
     fn direct_actor_movement_routes_special_terrain_actor_to_delegate() {
         assert_eq!(
             route_direct_actor_movement(
@@ -1435,6 +1549,128 @@ mod tests {
             AirbornePushOffDecision::Blocked
         );
         assert!(!blocked_monster_outcome.current_actor_failed_turn_cost);
+    }
+
+    #[test]
+    fn standing_tile_trap_gate_skips_scan_without_stuck_flag() {
+        let objects = [StandingTileTrapObjectRecord {
+            object_record: 7,
+            has_pit_trap_effect: true,
+            has_web_trap_effect: true,
+        }];
+
+        let outcome = plan_standing_tile_trap_movement_gate(ActorMovementFlags::new(0), &objects);
+
+        assert_eq!(
+            outcome,
+            StandingTileTrapMovementOutcome {
+                checked_objects: vec![],
+                trap_effect_call: None,
+                clears_stuck_flag: false,
+                continues_to_normal_movement: true,
+                returns_success_without_turn_delay: false,
+                decision: StandingTileTrapMovementDecision::ContinueNormalMovement,
+            }
+        );
+    }
+
+    #[test]
+    fn standing_tile_trap_gate_resolves_first_pit_trap_and_suppresses_movement() {
+        let objects = [
+            StandingTileTrapObjectRecord {
+                object_record: 3,
+                has_pit_trap_effect: false,
+                has_web_trap_effect: false,
+            },
+            StandingTileTrapObjectRecord {
+                object_record: 5,
+                has_pit_trap_effect: true,
+                has_web_trap_effect: true,
+            },
+            StandingTileTrapObjectRecord {
+                object_record: 8,
+                has_pit_trap_effect: false,
+                has_web_trap_effect: true,
+            },
+        ];
+
+        let outcome = plan_standing_tile_trap_movement_gate(
+            ActorMovementFlags::new(ACTOR_FLAG_STUCK_IN_TILE_TRAP),
+            &objects,
+        );
+
+        assert_eq!(outcome.checked_objects, objects[..2]);
+        assert_eq!(
+            outcome.trap_effect_call,
+            Some(StandingTileTrapEffectCall {
+                object_record: 5,
+                effect_kind: StandingTileTrapEffectKind::PitTrap,
+                effect_code: PIT_TRAP_EFFECT_CODE,
+            })
+        );
+        assert!(!outcome.clears_stuck_flag);
+        assert!(!outcome.continues_to_normal_movement);
+        assert!(outcome.returns_success_without_turn_delay);
+        assert_eq!(
+            outcome.decision,
+            StandingTileTrapMovementDecision::ResolveTrapEffectAndReturnSuccess
+        );
+    }
+
+    #[test]
+    fn standing_tile_trap_gate_resolves_web_trap_when_pit_effect_absent() {
+        let objects = [StandingTileTrapObjectRecord {
+            object_record: 11,
+            has_pit_trap_effect: false,
+            has_web_trap_effect: true,
+        }];
+
+        let outcome = plan_standing_tile_trap_movement_gate(
+            ActorMovementFlags::new(ACTOR_FLAG_STUCK_IN_TILE_TRAP),
+            &objects,
+        );
+
+        assert_eq!(
+            outcome.trap_effect_call,
+            Some(StandingTileTrapEffectCall {
+                object_record: 11,
+                effect_kind: StandingTileTrapEffectKind::WebTrap,
+                effect_code: WEB_TRAP_EFFECT_CODE,
+            })
+        );
+        assert!(!outcome.continues_to_normal_movement);
+        assert!(outcome.returns_success_without_turn_delay);
+    }
+
+    #[test]
+    fn standing_tile_trap_gate_clears_stuck_flag_when_no_trap_effect_remains() {
+        let objects = [
+            StandingTileTrapObjectRecord {
+                object_record: 1,
+                has_pit_trap_effect: false,
+                has_web_trap_effect: false,
+            },
+            StandingTileTrapObjectRecord {
+                object_record: 2,
+                has_pit_trap_effect: false,
+                has_web_trap_effect: false,
+            },
+        ];
+
+        let outcome = plan_standing_tile_trap_movement_gate(
+            ActorMovementFlags::new(ACTOR_FLAG_STUCK_IN_TILE_TRAP),
+            &objects,
+        );
+
+        assert_eq!(outcome.checked_objects, objects);
+        assert_eq!(outcome.trap_effect_call, None);
+        assert!(outcome.clears_stuck_flag);
+        assert!(outcome.continues_to_normal_movement);
+        assert!(!outcome.returns_success_without_turn_delay);
+        assert_eq!(
+            outcome.decision,
+            StandingTileTrapMovementDecision::ContinueNormalMovement
+        );
     }
 
     #[test]
