@@ -230,6 +230,13 @@ translation.
   blocked-movement tail at `13b0e..13b3c` compares the mover to the current
   actor globals `[4057:0143]/[4057:0145]`; only the current actor calls helper
   `2bd6:2237` and adds its AX result to actor word `+24` before returning `0`.
+  The successful movement tail at `13b3f..13be7` removes the actor from its
+  previous tile with `0af5:107b`, places it at the candidate destination with
+  `0af5:0528`, and then only for the current actor plays PC speaker selector
+  `0`. The current-actor path also resolves the destination tile word `+00`
+  through `[40ac:000a]`; when a head object exists, it calls helper
+  `0d01:01b6` with mode `1` and that object. All success paths call movement
+  cost helper `2bd6:2237`, add AX to actor word `+24`, and return `1`.
   The remaining helper body mixes collision, combat/attack, sound, visual, and
   placement side effects and is still split across later slices.
 - `254c:2725` (`27be5` flat): adventure-effect callback selector `78`, cure
@@ -642,7 +649,8 @@ translation.
   host-neutral `PcSpeakerEvent` plans. The plans cover PIT-divisor tones,
   centered random-noise bursts, direct random tone runs, delay calls, silence
   events, and input-abort checks. Selector `6` remains tied to the known
-  trap-door near-miss adventure callback; selector `1` is now tied to the
+  trap-door near-miss adventure callback; selector `0` is tied to the
+  current-player successful-step path; selector `1` is now tied to the
   current-player occupied-actor attack-hit path; selector `4` is tied to the
   current-player wall-digging path. Other selector-to-gameplay mappings will be
   named more specifically as their callers are recovered.
@@ -717,6 +725,12 @@ translation.
   `13ab0..13b0b`. It reports whether helper `041d:3151` would be called with
   the destination object's child/effect head and effect code `0x03ed`, then
   records that control continues into the shared blocked-movement tail.
+- `qmajik::game::movement::finish_successful_direct_actor_movement`:
+  translation of the `127b:0c00` successful direct-movement tail at
+  `13b3f..13be7`. It reports the previous-tile removal and destination
+  placement calls, selector-`0` current-player step sound, current-player
+  destination-object interaction call with mode `1`, wrapping turn-delay update
+  from movement-cost helper output, and success return.
 - `qmajik::game::movement::finish_blocked_direct_actor_movement`: translation
   of the `127b:0c00` blocked movement tail at `13b0e..13b3c`. It adds the
   supplied current-actor movement cost to the actor turn-delay accumulator only

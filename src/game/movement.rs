@@ -1,7 +1,7 @@
 use crate::game::direction::Direction;
 use crate::game::sound::{
     OriginalSoundEffect, CURRENT_ACTOR_OCCUPIED_ACTOR_HIT_SOUND_SELECTOR,
-    CURRENT_ACTOR_WALL_DIGGING_SOUND_SELECTOR,
+    CURRENT_ACTOR_SUCCESSFUL_STEP_SOUND_SELECTOR, CURRENT_ACTOR_WALL_DIGGING_SOUND_SELECTOR,
 };
 
 pub const DIRECTIONAL_ACTOR_MOVEMENT_DOS_RETURN: i16 = 1;
@@ -18,6 +18,7 @@ pub const WALL_DIGGING_EFFECT_SCORE_CODE: u16 = 0x0406;
 pub const WALL_DIGGING_CHANCE_ROLL_LIMIT: u16 = 100;
 pub const WALL_DIGGING_TOOL_READY_STATE: u8 = 3;
 pub const BLOCKED_DESTINATION_OBJECT_EFFECT_CODE: u16 = 0x03ed;
+pub const SUCCESSFUL_MOVEMENT_DESTINATION_OBJECT_MODE: u16 = 1;
 pub const OCCUPIED_ACTOR_REACTION_ROLL_LIMIT: u16 = 10;
 pub const OCCUPIED_ACTOR_CONTROL_RESET_ROLL_MAX_EXCLUSIVE: u16 = 7;
 
@@ -213,6 +214,29 @@ pub struct BlockedDestinationObjectEffectCall {
 pub struct BlockedDestinationObjectInteractionOutcome {
     pub effect_call: Option<BlockedDestinationObjectEffectCall>,
     pub continues_to_blocked_tail: bool,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct SuccessfulMovementPlacement {
+    pub destination: ActorMapPosition,
+    pub clears_previous_actor_tile: bool,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct SuccessfulMovementObjectInteractionCall {
+    pub object_record: usize,
+    pub mode: u16,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct SuccessfulDirectActorMovementOutcome {
+    pub placement: SuccessfulMovementPlacement,
+    pub current_actor_step_sound_effect: Option<OriginalSoundEffect>,
+    pub destination_object_checked: bool,
+    pub destination_object_interaction: Option<SuccessfulMovementObjectInteractionCall>,
+    pub applied_turn_delay: u16,
+    pub accumulated_turn_delay: u16,
+    pub dos_return: i16,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -601,6 +625,48 @@ pub const fn plan_blocked_destination_object_interaction(
     BlockedDestinationObjectInteractionOutcome {
         effect_call,
         continues_to_blocked_tail: true,
+    }
+}
+
+pub fn finish_successful_direct_actor_movement<F>(
+    actor_turn_delay: &mut ActorTurnDelay,
+    destination: ActorMapPosition,
+    is_current_actor: bool,
+    destination_object: Option<usize>,
+    mut actor_movement_cost: F,
+) -> SuccessfulDirectActorMovementOutcome
+where
+    F: FnMut() -> u16,
+{
+    let current_actor_step_sound_effect = is_current_actor.then(|| {
+        OriginalSoundEffect::from_selector(CURRENT_ACTOR_SUCCESSFUL_STEP_SOUND_SELECTOR)
+            .expect("selector 0 is a recovered PC speaker effect")
+    });
+    let destination_object_checked = is_current_actor;
+    let destination_object_interaction = if is_current_actor {
+        destination_object.map(|object_record| SuccessfulMovementObjectInteractionCall {
+            object_record,
+            mode: SUCCESSFUL_MOVEMENT_DESTINATION_OBJECT_MODE,
+        })
+    } else {
+        None
+    };
+    let applied_turn_delay = actor_movement_cost();
+    actor_turn_delay.accumulated_delay = actor_turn_delay
+        .accumulated_delay
+        .wrapping_add(applied_turn_delay);
+
+    SuccessfulDirectActorMovementOutcome {
+        placement: SuccessfulMovementPlacement {
+            destination,
+            clears_previous_actor_tile: true,
+        },
+        current_actor_step_sound_effect,
+        destination_object_checked,
+        destination_object_interaction,
+        applied_turn_delay,
+        accumulated_turn_delay: actor_turn_delay.accumulated_delay,
+        dos_return: DIRECT_ACTOR_MOVEMENT_SUCCESS_DOS_RETURN,
     }
 }
 
@@ -1479,6 +1545,103 @@ mod tests {
                 continues_to_blocked_tail: true,
             }
         );
+    }
+
+    #[test]
+    fn successful_direct_actor_movement_places_actor_and_charges_turn_delay() {
+        let mut turn_delay = ActorTurnDelay::new(30);
+        let destination = ActorMapPosition::new(12, 18);
+
+        let outcome = finish_successful_direct_actor_movement(
+            &mut turn_delay,
+            destination,
+            false,
+            Some(17),
+            || 9,
+        );
+
+        assert_eq!(
+            outcome,
+            SuccessfulDirectActorMovementOutcome {
+                placement: SuccessfulMovementPlacement {
+                    destination,
+                    clears_previous_actor_tile: true,
+                },
+                current_actor_step_sound_effect: None,
+                destination_object_checked: false,
+                destination_object_interaction: None,
+                applied_turn_delay: 9,
+                accumulated_turn_delay: 39,
+                dos_return: DIRECT_ACTOR_MOVEMENT_SUCCESS_DOS_RETURN,
+            }
+        );
+        assert_eq!(turn_delay.accumulated_delay, 39);
+    }
+
+    #[test]
+    fn successful_direct_actor_movement_current_actor_plays_step_sound_and_checks_destination_object(
+    ) {
+        let mut turn_delay = ActorTurnDelay::new(30);
+        let destination = ActorMapPosition::new(12, 18);
+
+        let outcome = finish_successful_direct_actor_movement(
+            &mut turn_delay,
+            destination,
+            true,
+            Some(17),
+            || 9,
+        );
+
+        assert_eq!(
+            outcome,
+            SuccessfulDirectActorMovementOutcome {
+                placement: SuccessfulMovementPlacement {
+                    destination,
+                    clears_previous_actor_tile: true,
+                },
+                current_actor_step_sound_effect: Some(OriginalSoundEffect::RollingCaveRumble),
+                destination_object_checked: true,
+                destination_object_interaction: Some(SuccessfulMovementObjectInteractionCall {
+                    object_record: 17,
+                    mode: SUCCESSFUL_MOVEMENT_DESTINATION_OBJECT_MODE,
+                }),
+                applied_turn_delay: 9,
+                accumulated_turn_delay: 39,
+                dos_return: DIRECT_ACTOR_MOVEMENT_SUCCESS_DOS_RETURN,
+            }
+        );
+    }
+
+    #[test]
+    fn successful_direct_actor_movement_current_actor_skips_missing_destination_object() {
+        let mut turn_delay = ActorTurnDelay::new(30);
+
+        let outcome = finish_successful_direct_actor_movement(
+            &mut turn_delay,
+            ActorMapPosition::new(12, 18),
+            true,
+            None,
+            || 9,
+        );
+
+        assert_eq!(outcome.destination_object_checked, true);
+        assert_eq!(outcome.destination_object_interaction, None);
+    }
+
+    #[test]
+    fn successful_direct_actor_movement_preserves_original_turn_delay_wrapping() {
+        let mut turn_delay = ActorTurnDelay::new(0xfffe);
+
+        let outcome = finish_successful_direct_actor_movement(
+            &mut turn_delay,
+            ActorMapPosition::new(12, 18),
+            false,
+            None,
+            || 5,
+        );
+
+        assert_eq!(outcome.accumulated_turn_delay, 3);
+        assert_eq!(turn_delay.accumulated_delay, 3);
     }
 
     #[test]
