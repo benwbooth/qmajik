@@ -1,3 +1,4 @@
+use crate::game::direction::Direction;
 use crate::game::map::{
     apply_tile_word0_service_0c382, tile_word0_table_head, AuxCell, TileCell,
     TileWord0ServiceUpdate, AUX_FLAG_01, PLAYABLE_X_MAX, PLAYABLE_X_MIN, PLAYABLE_Y_MAX,
@@ -363,6 +364,58 @@ pub fn tile_allows_strict_intermediate_trace(
         && tile.word2 == 0
         && (tile.word0 == 0
             || !trace_list_has_child_with_word_08(records, word0_head, TRACE_BLOCKER_MARKER_ID))
+}
+
+pub const fn direction_delta_0c5b3(direction: Direction) -> TracePoint {
+    match direction {
+        Direction::DownLeft => TracePoint::new(-1, 1),
+        Direction::Down => TracePoint::new(0, 1),
+        Direction::DownRight => TracePoint::new(1, 1),
+        Direction::Left => TracePoint::new(-1, 0),
+        Direction::Right => TracePoint::new(1, 0),
+        Direction::UpLeft => TracePoint::new(-1, -1),
+        Direction::Up => TracePoint::new(0, -1),
+        Direction::UpRight => TracePoint::new(1, -1),
+    }
+}
+
+pub fn directional_neighbor_word6_matches_0c5b3<F>(
+    origin: TracePoint,
+    direction: Direction,
+    supplied_word6: u16,
+    mut tile_at: F,
+) -> bool
+where
+    F: FnMut(TracePoint) -> Option<TileCell>,
+{
+    let delta = direction_delta_0c5b3(direction);
+    let forward_strip = [
+        offset_trace_point(origin, -1, delta.y),
+        offset_trace_point(origin, 0, delta.y),
+        offset_trace_point(origin, 1, delta.y),
+    ];
+    let side_strip = [
+        offset_trace_point(origin, delta.x, -1),
+        offset_trace_point(origin, delta.x, 0),
+        offset_trace_point(origin, delta.x, 1),
+    ];
+
+    match direction {
+        Direction::DownLeft | Direction::DownRight | Direction::UpLeft | Direction::UpRight => {
+            strip_has_word6(&forward_strip, supplied_word6, &mut tile_at)
+                || strip_has_word6(&forward_strip, TILE_WORD6_BLOCKED_8, &mut tile_at)
+                || strip_has_word6(&side_strip, supplied_word6, &mut tile_at)
+                || strip_has_word6(&side_strip, TILE_WORD6_BLOCKED_8, &mut tile_at)
+        }
+        Direction::Down | Direction::Up => {
+            strip_has_word6(&forward_strip, supplied_word6, &mut tile_at)
+                || strip_has_word6(&forward_strip, TILE_WORD6_BLOCKED_8, &mut tile_at)
+        }
+        Direction::Left | Direction::Right => {
+            strip_has_word6(&side_strip, supplied_word6, &mut tile_at)
+                || strip_has_word6(&side_strip, TILE_WORD6_BLOCKED_8, &mut tile_at)
+        }
+    }
 }
 
 pub fn trace_list_contains_word_08(
@@ -1085,6 +1138,19 @@ fn abs_delta(a: i16, b: i16) -> i32 {
     (a as i32 - b as i32).abs()
 }
 
+fn offset_trace_point(origin: TracePoint, dx: i16, dy: i16) -> TracePoint {
+    TracePoint::new(origin.x.wrapping_add(dx), origin.y.wrapping_add(dy))
+}
+
+fn strip_has_word6<F>(strip: &[TracePoint; 3], word6: u16, tile_at: &mut F) -> bool
+where
+    F: FnMut(TracePoint) -> Option<TileCell>,
+{
+    strip
+        .iter()
+        .any(|position| tile_at(*position).is_some_and(|tile| tile.word6 == word6))
+}
+
 fn mark_placement_aux_cell(aux: &mut AuxCell) {
     aux.flags |= AUX_FLAG_01;
 }
@@ -1164,6 +1230,13 @@ fn push_empty_placement_notification_pair(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn tile_with_word6(word6: u16) -> TileCell {
+        TileCell {
+            word6,
+            ..TileCell::default()
+        }
+    }
 
     #[test]
     fn trace_point_playable_matches_signed_function_09854_bounds() {
@@ -1314,6 +1387,178 @@ mod tests {
                 word6: 0,
                 ..TileCell::default()
             },
+        ));
+    }
+
+    #[test]
+    fn direction_delta_matches_function_0c5b3_tables() {
+        let cases = [
+            (Direction::DownLeft, TracePoint::new(-1, 1)),
+            (Direction::Down, TracePoint::new(0, 1)),
+            (Direction::DownRight, TracePoint::new(1, 1)),
+            (Direction::Left, TracePoint::new(-1, 0)),
+            (Direction::Right, TracePoint::new(1, 0)),
+            (Direction::UpLeft, TracePoint::new(-1, -1)),
+            (Direction::Up, TracePoint::new(0, -1)),
+            (Direction::UpRight, TracePoint::new(1, -1)),
+        ];
+
+        for (direction, expected) in cases {
+            assert_eq!(direction_delta_0c5b3(direction), expected);
+        }
+    }
+
+    #[test]
+    fn directional_neighbor_word6_matches_0c5b3_vertical_literal_8_scan() {
+        let origin = TracePoint::new(10, 20);
+        let mut calls = Vec::new();
+
+        let blocked =
+            directional_neighbor_word6_matches_0c5b3(origin, Direction::Up, 5, |position| {
+                calls.push(position);
+                Some(tile_with_word6(if position == TracePoint::new(11, 19) {
+                    TILE_WORD6_BLOCKED_8
+                } else {
+                    0
+                }))
+            });
+
+        assert!(blocked);
+        assert_eq!(
+            calls,
+            [
+                TracePoint::new(9, 19),
+                TracePoint::new(10, 19),
+                TracePoint::new(11, 19),
+                TracePoint::new(9, 19),
+                TracePoint::new(10, 19),
+                TracePoint::new(11, 19),
+            ]
+        );
+    }
+
+    #[test]
+    fn directional_neighbor_word6_matches_0c5b3_horizontal_supplied_scan() {
+        let origin = TracePoint::new(10, 20);
+        let mut calls = Vec::new();
+
+        let blocked =
+            directional_neighbor_word6_matches_0c5b3(origin, Direction::Left, 5, |position| {
+                calls.push(position);
+                Some(tile_with_word6(if position == TracePoint::new(9, 21) {
+                    5
+                } else {
+                    0
+                }))
+            });
+
+        assert!(blocked);
+        assert_eq!(
+            calls,
+            [
+                TracePoint::new(9, 19),
+                TracePoint::new(9, 20),
+                TracePoint::new(9, 21),
+            ]
+        );
+    }
+
+    #[test]
+    fn directional_neighbor_word6_matches_0c5b3_diagonal_order_and_duplicate() {
+        let origin = TracePoint::new(10, 20);
+        let mut calls = Vec::new();
+
+        let blocked =
+            directional_neighbor_word6_matches_0c5b3(origin, Direction::UpRight, 5, |position| {
+                calls.push(position);
+                Some(tile_with_word6(0))
+            });
+
+        assert!(!blocked);
+        assert_eq!(
+            calls,
+            [
+                TracePoint::new(9, 19),
+                TracePoint::new(10, 19),
+                TracePoint::new(11, 19),
+                TracePoint::new(9, 19),
+                TracePoint::new(10, 19),
+                TracePoint::new(11, 19),
+                TracePoint::new(11, 19),
+                TracePoint::new(11, 20),
+                TracePoint::new(11, 21),
+                TracePoint::new(11, 19),
+                TracePoint::new(11, 20),
+                TracePoint::new(11, 21),
+            ]
+        );
+    }
+
+    #[test]
+    fn directional_neighbor_word6_matches_0c5b3_diagonal_side_strip_supplied_match() {
+        let origin = TracePoint::new(10, 20);
+        let mut calls = Vec::new();
+
+        let blocked =
+            directional_neighbor_word6_matches_0c5b3(origin, Direction::DownLeft, 7, |position| {
+                calls.push(position);
+                Some(tile_with_word6(if position == TracePoint::new(9, 20) {
+                    7
+                } else {
+                    0
+                }))
+            });
+
+        assert!(blocked);
+        assert_eq!(
+            calls,
+            [
+                TracePoint::new(9, 21),
+                TracePoint::new(10, 21),
+                TracePoint::new(11, 21),
+                TracePoint::new(9, 21),
+                TracePoint::new(10, 21),
+                TracePoint::new(11, 21),
+                TracePoint::new(9, 19),
+                TracePoint::new(9, 20),
+            ]
+        );
+    }
+
+    #[test]
+    fn directional_neighbor_word6_matches_0c5b3_word6_three_only_matches_when_supplied() {
+        let origin = TracePoint::new(10, 20);
+        let tile_at = |position| {
+            Some(tile_with_word6(if position == TracePoint::new(11, 19) {
+                TILE_WORD6_BLOCKED_3
+            } else {
+                0
+            }))
+        };
+
+        assert!(!directional_neighbor_word6_matches_0c5b3(
+            origin,
+            Direction::Right,
+            5,
+            tile_at,
+        ));
+        assert!(directional_neighbor_word6_matches_0c5b3(
+            origin,
+            Direction::Right,
+            TILE_WORD6_BLOCKED_3,
+            tile_at,
+        ));
+    }
+
+    #[test]
+    fn directional_neighbor_word6_matches_0c5b3_missing_tiles_do_not_match() {
+        let origin = TracePoint::new(10, 20);
+
+        assert!(!directional_neighbor_word6_matches_0c5b3(
+            origin,
+            Direction::Down,
+            5,
+            |_| None,
         ));
     }
 

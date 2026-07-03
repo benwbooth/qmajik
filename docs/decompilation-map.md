@@ -62,6 +62,14 @@ translation.
 - `0ca45`: object/list table clear. Clears far-pointer tables at
   `[40ac:0012]` length `0x03e8`, `[40ac:000a]` length `0x012c`, and
   `[40ac:000e]` length `0x0041`.
+- `0c5b3`: directional neighbor tile-word6 blocker predicate. Arguments are
+  x, y, keypad direction, and a supplied word6 value. It uses the 4057
+  direction tables at offsets `0x24` for dx and `0x10` for dy. Diagonal
+  directions `1/3/7/9` scan the forward row triplet and side column triplet,
+  vertical directions `2/8` scan only the forward row, and horizontal
+  directions `4/6` scan only the side column. A checked tile blocks when
+  `word6 == supplied` or `word6 == 8`; `word6 == 3` is not special unless it
+  is the supplied value.
 - `06818`: linked-list search helper. Starts from a far pointer argument,
   follows the next pointer at record offset `+00`, and returns the first record
   whose word at offset `+08` matches the key argument.
@@ -347,6 +355,10 @@ translation.
   tile_word6_allows_intermediate_trace, tile_allows_basic_intermediate_trace}`:
   base bounds and tile-field checks from intermediate passability helper
   `0cc06`.
+- `qmajik::game::trace::{direction_delta_0c5b3,
+  directional_neighbor_word6_matches_0c5b3}`: directional neighbor strip
+  blocker predicate from `0c5b3`, preserving the DOS direction-table deltas,
+  row/column groupings, and supplied-or-8 word6 comparison rule.
 - `qmajik::game::trace::{trace_list_contains_word_08,
   trace_list_has_child_with_word_08, object_lists_allow_intermediate_trace}`:
   object-list marker checks from `0cc06`, using marker id `0x045c` and the
