@@ -1,5 +1,8 @@
 use crate::game::direction::Direction;
-use crate::game::sound::{OriginalSoundEffect, CURRENT_ACTOR_OCCUPIED_ACTOR_HIT_SOUND_SELECTOR};
+use crate::game::sound::{
+    OriginalSoundEffect, CURRENT_ACTOR_OCCUPIED_ACTOR_HIT_SOUND_SELECTOR,
+    CURRENT_ACTOR_WALL_DIGGING_SOUND_SELECTOR,
+};
 
 pub const DIRECTIONAL_ACTOR_MOVEMENT_DOS_RETURN: i16 = 1;
 pub const DIRECTIONAL_ACTOR_MOVEMENT_ATTEMPT_COUNT: usize = 7;
@@ -11,6 +14,9 @@ pub const ACTOR_FLAG_SPELLCAST_INTERRUPTIBLE_WHEN_BUMPED: u8 = 0x04;
 pub const WALL_TERRAIN_WORD6: u16 = 3;
 pub const HARD_WALL_TERRAIN_WORD6: u16 = 8;
 pub const WALL_ENTRY_EFFECT_CODE: u16 = 0x87;
+pub const WALL_DIGGING_EFFECT_SCORE_CODE: u16 = 0x0406;
+pub const WALL_DIGGING_CHANCE_ROLL_LIMIT: u16 = 100;
+pub const WALL_DIGGING_TOOL_READY_STATE: u8 = 3;
 pub const OCCUPIED_ACTOR_REACTION_ROLL_LIMIT: u16 = 10;
 pub const OCCUPIED_ACTOR_CONTROL_RESET_ROLL_MAX_EXCLUSIVE: u16 = 7;
 
@@ -142,6 +148,51 @@ pub struct EmptyDestinationMovementOutcome {
     pub checked_wall_entry_effect: bool,
     pub wall_entry_effect_allowed: Option<bool>,
     pub decision: EmptyDestinationMovementDecision,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum HeldWallDiggingToolSlot {
+    FirstHeldItem,
+    SecondHeldItem,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct HeldWallDiggingToolCandidate {
+    pub slot: HeldWallDiggingToolSlot,
+    pub matches_wall_digging_tool_kind: bool,
+    pub ready_state: u8,
+}
+
+impl HeldWallDiggingToolCandidate {
+    pub const fn is_usable_wall_digging_tool(self) -> bool {
+        self.matches_wall_digging_tool_kind && self.ready_state == WALL_DIGGING_TOOL_READY_STATE
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum WallDiggingMessage {
+    PlayerStartsDigging,
+    PlayerDigsThroughWall,
+    PlayerDiggingIsTiring,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum CurrentActorWallDiggingDecision {
+    BlockedWithoutTool,
+    WallDugThrough,
+    DiggingFatiguesPlayer,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct CurrentActorWallDiggingOutcome {
+    pub selected_tool: Option<HeldWallDiggingToolCandidate>,
+    pub hit_wall_sound_effect: Option<OriginalSoundEffect>,
+    pub messages: Vec<WallDiggingMessage>,
+    pub chance_roll_1_to_100: Option<i16>,
+    pub digging_effect_score: Option<i16>,
+    pub wall_terrain_replaced: bool,
+    pub call_blocked_wall_handler: bool,
+    pub decision: CurrentActorWallDiggingDecision,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -438,6 +489,78 @@ where
         destination_tile_word6,
         checked_wall_entry_effect: destination_tile_word6 == WALL_TERRAIN_WORD6,
         wall_entry_effect_allowed: (destination_tile_word6 == WALL_TERRAIN_WORD6).then_some(false),
+        decision,
+    }
+}
+
+pub const fn select_held_wall_digging_tool(
+    first_held_item: Option<HeldWallDiggingToolCandidate>,
+    second_held_item: Option<HeldWallDiggingToolCandidate>,
+) -> Option<HeldWallDiggingToolCandidate> {
+    if let Some(candidate) = first_held_item {
+        if candidate.is_usable_wall_digging_tool() {
+            return Some(candidate);
+        }
+    }
+
+    if let Some(candidate) = second_held_item {
+        if candidate.is_usable_wall_digging_tool() {
+            return Some(candidate);
+        }
+    }
+
+    None
+}
+
+pub fn plan_current_actor_wall_digging<F, G>(
+    first_held_item: Option<HeldWallDiggingToolCandidate>,
+    second_held_item: Option<HeldWallDiggingToolCandidate>,
+    mut chance_roll_1_to_100: F,
+    mut digging_effect_score: G,
+) -> CurrentActorWallDiggingOutcome
+where
+    F: FnMut() -> i16,
+    G: FnMut() -> i16,
+{
+    let Some(selected_tool) = select_held_wall_digging_tool(first_held_item, second_held_item)
+    else {
+        return CurrentActorWallDiggingOutcome {
+            selected_tool: None,
+            hit_wall_sound_effect: None,
+            messages: Vec::new(),
+            chance_roll_1_to_100: None,
+            digging_effect_score: None,
+            wall_terrain_replaced: false,
+            call_blocked_wall_handler: true,
+            decision: CurrentActorWallDiggingDecision::BlockedWithoutTool,
+        };
+    };
+
+    let hit_wall_sound_effect = Some(
+        OriginalSoundEffect::from_selector(CURRENT_ACTOR_WALL_DIGGING_SOUND_SELECTOR)
+            .expect("selector 4 is a recovered PC speaker effect"),
+    );
+    let chance_roll = chance_roll_1_to_100();
+    let effect_score = digging_effect_score();
+    let wall_terrain_replaced = chance_roll <= effect_score;
+    let mut messages = vec![WallDiggingMessage::PlayerStartsDigging];
+
+    let decision = if wall_terrain_replaced {
+        messages.push(WallDiggingMessage::PlayerDigsThroughWall);
+        CurrentActorWallDiggingDecision::WallDugThrough
+    } else {
+        messages.push(WallDiggingMessage::PlayerDiggingIsTiring);
+        CurrentActorWallDiggingDecision::DiggingFatiguesPlayer
+    };
+
+    CurrentActorWallDiggingOutcome {
+        selected_tool: Some(selected_tool),
+        hit_wall_sound_effect,
+        messages,
+        chance_roll_1_to_100: Some(chance_roll),
+        digging_effect_score: Some(effect_score),
+        wall_terrain_replaced,
+        call_blocked_wall_handler: false,
         decision,
     }
 }
@@ -1137,6 +1260,157 @@ mod tests {
             }
         );
         assert_eq!(wall_effect_calls, 0);
+    }
+
+    #[test]
+    fn held_wall_digging_tool_selection_prefers_first_usable_held_item() {
+        let first = HeldWallDiggingToolCandidate {
+            slot: HeldWallDiggingToolSlot::FirstHeldItem,
+            matches_wall_digging_tool_kind: true,
+            ready_state: WALL_DIGGING_TOOL_READY_STATE,
+        };
+        let second = HeldWallDiggingToolCandidate {
+            slot: HeldWallDiggingToolSlot::SecondHeldItem,
+            matches_wall_digging_tool_kind: true,
+            ready_state: WALL_DIGGING_TOOL_READY_STATE,
+        };
+
+        assert_eq!(
+            select_held_wall_digging_tool(Some(first), Some(second)),
+            Some(first)
+        );
+    }
+
+    #[test]
+    fn held_wall_digging_tool_selection_falls_back_to_second_usable_held_item() {
+        let first = HeldWallDiggingToolCandidate {
+            slot: HeldWallDiggingToolSlot::FirstHeldItem,
+            matches_wall_digging_tool_kind: true,
+            ready_state: 2,
+        };
+        let second = HeldWallDiggingToolCandidate {
+            slot: HeldWallDiggingToolSlot::SecondHeldItem,
+            matches_wall_digging_tool_kind: true,
+            ready_state: WALL_DIGGING_TOOL_READY_STATE,
+        };
+
+        assert_eq!(
+            select_held_wall_digging_tool(Some(first), Some(second)),
+            Some(second)
+        );
+    }
+
+    #[test]
+    fn wall_digging_without_usable_tool_calls_blocked_wall_handler() {
+        let mut roll_calls = 0;
+        let mut score_calls = 0;
+        let held_item = HeldWallDiggingToolCandidate {
+            slot: HeldWallDiggingToolSlot::FirstHeldItem,
+            matches_wall_digging_tool_kind: false,
+            ready_state: WALL_DIGGING_TOOL_READY_STATE,
+        };
+
+        let outcome = plan_current_actor_wall_digging(
+            Some(held_item),
+            None,
+            || {
+                roll_calls += 1;
+                1
+            },
+            || {
+                score_calls += 1;
+                100
+            },
+        );
+
+        assert_eq!(
+            outcome,
+            CurrentActorWallDiggingOutcome {
+                selected_tool: None,
+                hit_wall_sound_effect: None,
+                messages: vec![],
+                chance_roll_1_to_100: None,
+                digging_effect_score: None,
+                wall_terrain_replaced: false,
+                call_blocked_wall_handler: true,
+                decision: CurrentActorWallDiggingDecision::BlockedWithoutTool,
+            }
+        );
+        assert_eq!(roll_calls, 0);
+        assert_eq!(score_calls, 0);
+    }
+
+    #[test]
+    fn wall_digging_success_replaces_wall_after_start_message_and_sound() {
+        let tool = HeldWallDiggingToolCandidate {
+            slot: HeldWallDiggingToolSlot::FirstHeldItem,
+            matches_wall_digging_tool_kind: true,
+            ready_state: WALL_DIGGING_TOOL_READY_STATE,
+        };
+
+        let outcome = plan_current_actor_wall_digging(Some(tool), None, || 40, || 40);
+
+        assert_eq!(
+            outcome,
+            CurrentActorWallDiggingOutcome {
+                selected_tool: Some(tool),
+                hit_wall_sound_effect: Some(OriginalSoundEffect::ChaoticSparkle),
+                messages: vec![
+                    WallDiggingMessage::PlayerStartsDigging,
+                    WallDiggingMessage::PlayerDigsThroughWall,
+                ],
+                chance_roll_1_to_100: Some(40),
+                digging_effect_score: Some(40),
+                wall_terrain_replaced: true,
+                call_blocked_wall_handler: false,
+                decision: CurrentActorWallDiggingDecision::WallDugThrough,
+            }
+        );
+    }
+
+    #[test]
+    fn wall_digging_failed_roll_reports_tiring_message() {
+        let tool = HeldWallDiggingToolCandidate {
+            slot: HeldWallDiggingToolSlot::FirstHeldItem,
+            matches_wall_digging_tool_kind: true,
+            ready_state: WALL_DIGGING_TOOL_READY_STATE,
+        };
+
+        let outcome = plan_current_actor_wall_digging(Some(tool), None, || 41, || 40);
+
+        assert_eq!(
+            outcome,
+            CurrentActorWallDiggingOutcome {
+                selected_tool: Some(tool),
+                hit_wall_sound_effect: Some(OriginalSoundEffect::ChaoticSparkle),
+                messages: vec![
+                    WallDiggingMessage::PlayerStartsDigging,
+                    WallDiggingMessage::PlayerDiggingIsTiring,
+                ],
+                chance_roll_1_to_100: Some(41),
+                digging_effect_score: Some(40),
+                wall_terrain_replaced: false,
+                call_blocked_wall_handler: false,
+                decision: CurrentActorWallDiggingDecision::DiggingFatiguesPlayer,
+            }
+        );
+    }
+
+    #[test]
+    fn wall_digging_uses_original_signed_score_compare() {
+        let tool = HeldWallDiggingToolCandidate {
+            slot: HeldWallDiggingToolSlot::FirstHeldItem,
+            matches_wall_digging_tool_kind: true,
+            ready_state: WALL_DIGGING_TOOL_READY_STATE,
+        };
+
+        let outcome = plan_current_actor_wall_digging(Some(tool), None, || 1, || -1);
+
+        assert_eq!(
+            outcome.decision,
+            CurrentActorWallDiggingDecision::DiggingFatiguesPlayer
+        );
+        assert!(!outcome.wall_terrain_replaced);
     }
 
     #[test]

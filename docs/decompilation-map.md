@@ -211,10 +211,21 @@ translation.
   also enters the destination. Otherwise non-current actors go to the blocked
   tail. Current actors continue into wall-digging handling for tile word `+06`
   values `3` or `8`, or into the blocked-destination object/effect path for
-  other terrain. The shared blocked-movement tail at `13b0e..13b3c` compares
-  the mover to the current actor globals `[4057:0143]/[4057:0145]`; only the
-  current actor calls helper `2bd6:2237` and adds its AX result to actor word
-  `+24` before returning `0`.
+  other terrain. The current-actor wall-digging slice at `13940..13a99` checks
+  two held-item references from the actor equipment record at offsets `+04` and
+  `+00`. Each candidate must resolve through the category table to descriptor
+  `40ae:3f6c` and have byte `+0f == 3`. The first usable candidate triggers
+  PC speaker sound selector `4`, emits `you start digging through the wall`,
+  rolls `07a53(100)`, and compares the roll against adventure-effect score
+  helper `2bd6:2296` with code `0x0406` and the actor effect byte `+14->+06`.
+  Rolls less than or equal to that score emit `you dig through the wall` and
+  call terrain mutation helper `2f51:2adf` for the destination; higher rolls
+  emit `digging is a tiring task, don't you think?`. If neither held item
+  qualifies, it calls generic blocked-wall helper `074e:04e7` before the
+  blocked tail. The shared blocked-movement tail at `13b0e..13b3c` compares the
+  mover to the current actor globals `[4057:0143]/[4057:0145]`; only the current
+  actor calls helper `2bd6:2237` and adds its AX result to actor word `+24`
+  before returning `0`.
   The remaining helper body mixes collision, combat/attack, sound, visual, and
   placement side effects and is still split across later slices.
 - `254c:2725` (`27be5` flat): adventure-effect callback selector `78`, cure
@@ -628,8 +639,9 @@ translation.
   centered random-noise bursts, direct random tone runs, delay calls, silence
   events, and input-abort checks. Selector `6` remains tied to the known
   trap-door near-miss adventure callback; selector `1` is now tied to the
-  current-player occupied-actor attack-hit path. Other selector-to-gameplay
-  mappings will be named more specifically as their callers are recovered.
+  current-player occupied-actor attack-hit path; selector `4` is tied to the
+  current-player wall-digging path. Other selector-to-gameplay mappings will be
+  named more specifically as their callers are recovered.
 - `qmajik::game::map::Position::is_playable`: translation of bounds check
   `09854`.
 - `qmajik::game::map::GameMap::new`: translation of the proven `041d3`
@@ -689,6 +701,13 @@ translation.
   effect check for terrain word `3` and effect code `0x0087`, the non-current
   actor blocked route, and the current-player split between wall-digging and
   blocked-destination object handling.
+- `qmajik::game::movement::{select_held_wall_digging_tool,
+  plan_current_actor_wall_digging}`: translation of the `127b:0c00`
+  current-player wall-digging slice at `13940..13a99`. It preserves the held
+  item priority, the wall-digging tool qualification, selector-`4` sound hook,
+  start/success/fatigue messages, `07a53(100)` roll, signed score compare
+  against effect score code `0x0406`, terrain replacement event, and generic
+  blocked-wall fallback when no usable tool is held.
 - `qmajik::game::movement::finish_blocked_direct_actor_movement`: translation
   of the `127b:0c00` blocked movement tail at `13b0e..13b3c`. It adds the
   supplied current-actor movement cost to the actor turn-delay accumulator only

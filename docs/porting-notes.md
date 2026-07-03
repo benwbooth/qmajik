@@ -39,10 +39,12 @@
   segmented-memory or port-I/O mechanics to gameplay code.
 - Current known gameplay hooks: `TrapDoorNearMissOutcome::sound_selector`
   records trap-door near-miss selector `6`, and current-player occupied-actor
-  interaction records attack-hit selector `1`. Selector `6` maps to
-  `OriginalSoundEffect::TrapDoorNearMiss`, a rising PC speaker sweep. Selector
-  `1` maps to `OriginalSoundEffect::LongRumbleRoll`, a recovered waveform name
-  that now has a concrete gameplay caller. Mapping the remaining selector names
-  to roguelike events remains pending as more callers are decompiled.
-  Host-duration calibration for the original DOS delay units also remains
-  pending.
+  interaction records attack-hit selector `1`. Current-player wall-digging
+  records selector `4` when a held digging tool is used against wall terrain.
+  Selector `6` maps to `OriginalSoundEffect::TrapDoorNearMiss`, a rising PC
+  speaker sweep. Selector `1` maps to `OriginalSoundEffect::LongRumbleRoll`;
+  selector `4` maps to `OriginalSoundEffect::ChaoticSparkle`. Both names are
+  recovered waveform names that now have concrete gameplay callers. Mapping the
+  remaining selector names to roguelike events remains pending as more callers
+  are decompiled. Host-duration calibration for the original DOS delay units
+  also remains pending.
