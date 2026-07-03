@@ -1,6 +1,7 @@
 pub const SPAWN_DEPTH_MIN: i16 = 1;
 pub const SPAWN_DEPTH_MAX: i16 = 0x1e;
 pub const SPAWN_AUTO_INDEX: i16 = -1;
+pub const SPAWN_RECORD_LINK_CHANGED_FLAG: u16 = 0x0001;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct SpawnCategoryRecord<'a> {
@@ -12,6 +13,8 @@ pub struct SpawnCategoryRecord<'a> {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub struct SpawnVariantRecord {
     pub minimum_depth_byte_12: u8,
+    pub byte_13: u8,
+    pub byte_14: u8,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -26,6 +29,19 @@ pub struct SpawnTableSelection {
     pub effective_depth: i16,
     pub category_index: usize,
     pub variant_index: usize,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct SpawnedRecord {
+    pub next: Option<usize>,
+    pub previous: Option<usize>,
+    pub depth_word_08: i16,
+    pub byte_0b: u8,
+    pub byte_0c: u8,
+    pub variant_index_byte_0f: u8,
+    pub flags_10: u16,
+    pub category_index_byte_12: u8,
+    pub family_selector_byte_13: u8,
 }
 
 pub const fn clamp_spawn_depth(depth: i16) -> i16 {
@@ -118,6 +134,55 @@ pub fn resolve_spawn_table_selection(
     })
 }
 
+pub fn initialize_spawned_record(
+    family_selector_arg_06: i16,
+    selection: SpawnTableSelection,
+    variant: SpawnVariantRecord,
+) -> SpawnedRecord {
+    SpawnedRecord {
+        depth_word_08: selection.effective_depth,
+        byte_0b: variant.byte_14,
+        byte_0c: variant.byte_13,
+        variant_index_byte_0f: selection.variant_index as u8,
+        category_index_byte_12: selection.category_index as u8,
+        family_selector_byte_13: family_selector_arg_06 as u8,
+        ..SpawnedRecord::default()
+    }
+}
+
+pub fn insert_spawned_record_after_head(
+    records: &mut Vec<SpawnedRecord>,
+    head: &mut Option<usize>,
+    mut record: SpawnedRecord,
+) -> usize {
+    let new_index = records.len();
+
+    if let Some(head_index) = *head {
+        if let Some(head_record) = records.get_mut(head_index) {
+            head_record.flags_10 |= SPAWN_RECORD_LINK_CHANGED_FLAG;
+            let old_next = head_record.next;
+            head_record.next = Some(new_index);
+
+            record.previous = Some(head_index);
+            record.next = old_next;
+
+            if let Some(next_index) = old_next {
+                record.flags_10 |= SPAWN_RECORD_LINK_CHANGED_FLAG;
+                if let Some(next_record) = records.get_mut(next_index) {
+                    next_record.previous = Some(new_index);
+                }
+            }
+        } else {
+            *head = Some(new_index);
+        }
+    } else {
+        *head = Some(new_index);
+    }
+
+    records.push(record);
+    new_index
+}
+
 fn nonnegative_index(value: i16) -> Option<usize> {
     usize::try_from(value).ok()
 }
@@ -129,15 +194,23 @@ mod tests {
     const VARIANTS: [SpawnVariantRecord; 4] = [
         SpawnVariantRecord {
             minimum_depth_byte_12: 1,
+            byte_13: 0,
+            byte_14: 0,
         },
         SpawnVariantRecord {
             minimum_depth_byte_12: 5,
+            byte_13: 0,
+            byte_14: 0,
         },
         SpawnVariantRecord {
             minimum_depth_byte_12: 10,
+            byte_13: 0,
+            byte_14: 0,
         },
         SpawnVariantRecord {
             minimum_depth_byte_12: 2,
+            byte_13: 0,
+            byte_14: 0,
         },
     ];
 
@@ -226,6 +299,8 @@ mod tests {
     fn resolve_spawn_table_selection_aborts_when_auto_variant_count_is_empty() {
         const LATE_VARIANTS: [SpawnVariantRecord; 1] = [SpawnVariantRecord {
             minimum_depth_byte_12: 5,
+            byte_13: 0,
+            byte_14: 0,
         }];
         let categories = [SpawnCategoryRecord {
             sentinel_byte_00: 1,
@@ -246,6 +321,75 @@ mod tests {
             ),
             None
         );
+    }
+
+    #[test]
+    fn initialize_spawned_record_matches_function_0e7c6_field_copies() {
+        assert_eq!(
+            initialize_spawned_record(
+                9,
+                SpawnTableSelection {
+                    effective_depth: 12,
+                    category_index: 2,
+                    variant_index: 3,
+                },
+                SpawnVariantRecord {
+                    minimum_depth_byte_12: 1,
+                    byte_13: 0x34,
+                    byte_14: 0x56,
+                },
+            ),
+            SpawnedRecord {
+                next: None,
+                previous: None,
+                depth_word_08: 12,
+                byte_0b: 0x56,
+                byte_0c: 0x34,
+                variant_index_byte_0f: 3,
+                flags_10: 0,
+                category_index_byte_12: 2,
+                family_selector_byte_13: 9,
+            }
+        );
+    }
+
+    #[test]
+    fn insert_spawned_record_after_head_matches_function_0e7c6_first_record() {
+        let mut records = Vec::new();
+        let mut head = None;
+
+        assert_eq!(
+            insert_spawned_record_after_head(&mut records, &mut head, SpawnedRecord::default()),
+            0
+        );
+
+        assert_eq!(head, Some(0));
+        assert_eq!(records[0].next, None);
+        assert_eq!(records[0].previous, None);
+        assert_eq!(records[0].flags_10, 0);
+    }
+
+    #[test]
+    fn insert_spawned_record_after_head_matches_function_0e7c6_head_insertion() {
+        let mut records = Vec::new();
+        let mut head = None;
+
+        insert_spawned_record_after_head(&mut records, &mut head, SpawnedRecord::default());
+        insert_spawned_record_after_head(&mut records, &mut head, SpawnedRecord::default());
+        insert_spawned_record_after_head(&mut records, &mut head, SpawnedRecord::default());
+
+        assert_eq!(head, Some(0));
+        assert_eq!(records[0].next, Some(2));
+        assert_eq!(records[0].previous, None);
+        assert_eq!(records[0].flags_10, SPAWN_RECORD_LINK_CHANGED_FLAG);
+
+        assert_eq!(records[2].next, Some(1));
+        assert_eq!(records[2].previous, Some(0));
+        assert_eq!(records[2].flags_10, SPAWN_RECORD_LINK_CHANGED_FLAG);
+
+        assert_eq!(records[1].next, None);
+        assert_eq!(records[1].previous, Some(2));
+        assert_eq!(records[1].flags_10, 0);
     }
 
     #[test]

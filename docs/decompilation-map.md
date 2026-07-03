@@ -118,7 +118,15 @@ translation.
   as a limit and the clamped depth as the threshold; counts below one abort,
   otherwise helper `07a53` selects and decrements a zero-based variant index.
   The selected variant record address is `category.variant_base + index *
-  0x21`.
+  0x21`. The allocation/list setup at `0e896..0e94a` calls allocator
+  `337f:0342`, keeps the first allocated record as the returned head, and
+  inserts later records immediately after that head. During insertion it ORs
+  record flag word `+10` with `0x0001` on the head, sets the new record's
+  previous pointer at `+04`, copies the old head-next pointer into new record
+  `+00`, updates that old next record's previous pointer when non-null, and
+  writes head `+00` to the new record. Initial copied fields are record
+  `+08 = clamped depth`, `+0b = variant byte +14`, `+0c = variant byte +13`,
+  `+0f = variant index`, `+12 = category index`, and `+13 = selector arg +06`.
 - `0f4df`: interaction/message side effects around current entity/tile flags.
 
 ## Rust Translation Policy
@@ -187,6 +195,7 @@ translation.
   rejection checks. This does not yet translate the `0e7c6` spawn-table walk.
 - `qmajik::game::spawn`: translated `0e7c6` spawn-table entry normalization
   and auto-index setup, plus helper behavior for `0e2ab` category counting and
-  `0e22d` depth/limit-bounded variant counting. This does not yet translate
-  the allocation, linked-list insertion, child effect, or placement side
-  effects later in `0e7c6`.
+  `0e22d` depth/limit-bounded variant counting. It also models the proven
+  spawned-record field initialization and after-head list insertion from
+  `0e896..0e94a`. This does not yet translate allocation, child effect, or
+  placement side effects later in `0e7c6`.
