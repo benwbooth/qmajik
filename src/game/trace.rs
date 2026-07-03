@@ -5,8 +5,9 @@ use crate::game::map::{
     PLAYABLE_Y_MIN,
 };
 use crate::game::spawn::{
-    spawn_adventure_object_0e7c6, AdventureObjectSpawnOutcome, AdventureObjectSpawnRequest,
-    AdventureObjectSpawnTables, SpawnCategoryRecord, SpawnChildRecord, SpawnedRecord,
+    allocate_spawn_child_0e18a, spawn_adventure_object_0e7c6, AdventureObjectSpawnOutcome,
+    AdventureObjectSpawnRequest, AdventureObjectSpawnTables, SpawnCategoryRecord, SpawnChildRecord,
+    SpawnEffectSpec, SpawnedRecord,
 };
 
 pub const MAX_TRACE_DELTA: i16 = 0x0c;
@@ -57,8 +58,12 @@ pub const ADVENTURE_EFFECT_SKIP_FIRST_TWO_RELATED_SLOTS_CODE: u16 = 0x040a;
 pub const ADVENTURE_EFFECT_DUPLICATE_FIRST_RELATED_SLOT_CODE_408: u16 = 0x0408;
 pub const ADVENTURE_EFFECT_DUPLICATE_FIRST_RELATED_SLOT_CODE_409: u16 = 0x0409;
 pub const ADVENTURE_EFFECT_NO_SCORE_FLOOR_CODE_418: u16 = 0x0418;
+pub const ADVENTURE_EFFECT_CALLBACK_ATTACH_STATUS_CHILD_SELECTOR: u16 = 32;
 pub const ADVENTURE_EFFECT_CALLBACK_TRAP_DOOR_NEAR_MISS_SELECTOR: u16 = 55;
 pub const ADVENTURE_EFFECT_CALLBACK_CLEAR_BLINDNESS_SELECTOR: u16 = 78;
+pub const ADVENTURE_STATUS_CHILD_KIND_003C: u16 = 0x003c;
+pub const ADVENTURE_STATUS_CHILD_CALLBACK_SELECTOR_0080: u16 = 0x0080;
+pub const ADVENTURE_STATUS_CHILD_EFFECT_CODE_03FF: u16 = 0x03ff;
 pub const ADVENTURE_RECORD_FLAG_BLINDNESS: u8 = 0x80;
 pub const TRAP_DOOR_NEAR_MISS_SOUND_SELECTOR: u16 = 6;
 
@@ -221,6 +226,13 @@ pub struct AdventureEffectCallbackRequest {
     pub effect_code_word_0e: u16,
     pub effect_callback_selector_word_0a: u16,
     pub current_adventure_effect_score: i16,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct AdventureStatusChildAttachmentOutcome {
+    pub child_index: usize,
+    pub child_effect: SpawnEffectSpec,
+    pub dos_return: i16,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -884,6 +896,27 @@ where
     }
 
     score
+}
+
+pub fn attach_source_status_effect_child_21b3283b(
+    source: &mut SpawnedRecord,
+    spawn_children: &mut Vec<SpawnChildRecord>,
+    triggering_effect_word_12: u16,
+) -> AdventureStatusChildAttachmentOutcome {
+    let child_effect = SpawnEffectSpec {
+        word_08: ADVENTURE_STATUS_CHILD_KIND_003C,
+        word_0a: ADVENTURE_STATUS_CHILD_CALLBACK_SELECTOR_0080,
+        word_0e: ADVENTURE_STATUS_CHILD_EFFECT_CODE_03FF,
+        word_10: 0,
+        word_12: triggering_effect_word_12,
+    };
+    let child_index = allocate_spawn_child_0e18a(source, spawn_children, child_effect);
+
+    AdventureStatusChildAttachmentOutcome {
+        child_index,
+        child_effect,
+        dos_return: 0,
+    }
 }
 
 pub fn clear_blindness_status_effect_254c2725(
@@ -3035,6 +3068,82 @@ mod tests {
                 unused_adventure_effect_callback
             ),
             1
+        );
+    }
+
+    #[test]
+    fn attach_source_status_effect_child_matches_selector_32_empty_child_list() {
+        let mut source = SpawnedRecord::default();
+        let mut spawn_children = Vec::new();
+
+        let outcome =
+            attach_source_status_effect_child_21b3283b(&mut source, &mut spawn_children, 0x1234);
+
+        assert_eq!(
+            outcome,
+            AdventureStatusChildAttachmentOutcome {
+                child_index: 0,
+                child_effect: SpawnEffectSpec {
+                    word_08: ADVENTURE_STATUS_CHILD_KIND_003C,
+                    word_0a: ADVENTURE_STATUS_CHILD_CALLBACK_SELECTOR_0080,
+                    word_0e: ADVENTURE_STATUS_CHILD_EFFECT_CODE_03FF,
+                    word_10: 0,
+                    word_12: 0x1234,
+                },
+                dos_return: 0,
+            }
+        );
+        assert_eq!(source.child_head, Some(0));
+        assert_eq!(
+            spawn_children,
+            [SpawnChildRecord {
+                next: None,
+                previous: None,
+                word_08: ADVENTURE_STATUS_CHILD_KIND_003C,
+                word_0a: ADVENTURE_STATUS_CHILD_CALLBACK_SELECTOR_0080,
+                word_0c: 0,
+                word_0e: ADVENTURE_STATUS_CHILD_EFFECT_CODE_03FF,
+                word_10: 0,
+                word_12: 0x1234,
+            }]
+        );
+    }
+
+    #[test]
+    fn attach_source_status_effect_child_matches_selector_32_prepend_path() {
+        let mut source = SpawnedRecord {
+            child_head: Some(0),
+            ..SpawnedRecord::default()
+        };
+        let mut spawn_children = vec![SpawnChildRecord {
+            word_08: 0x040a,
+            word_0e: 0x040a,
+            word_12: 7,
+            ..SpawnChildRecord::default()
+        }];
+
+        let outcome =
+            attach_source_status_effect_child_21b3283b(&mut source, &mut spawn_children, 0xfffe);
+
+        assert_eq!(outcome.child_index, 1);
+        assert_eq!(outcome.dos_return, 0);
+        assert_eq!(source.child_head, Some(1));
+        assert_eq!(spawn_children[1].next, Some(0));
+        assert_eq!(spawn_children[1].previous, None);
+        assert_eq!(spawn_children[0].previous, Some(1));
+        assert_eq!(spawn_children[0].next, None);
+        assert_eq!(
+            spawn_children[1],
+            SpawnChildRecord {
+                next: Some(0),
+                previous: None,
+                word_08: ADVENTURE_STATUS_CHILD_KIND_003C,
+                word_0a: ADVENTURE_STATUS_CHILD_CALLBACK_SELECTOR_0080,
+                word_0c: 0,
+                word_0e: ADVENTURE_STATUS_CHILD_EFFECT_CODE_03FF,
+                word_10: 0,
+                word_12: 0xfffe,
+            }
         );
     }
 

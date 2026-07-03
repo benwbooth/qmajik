@@ -103,6 +103,12 @@ translation.
   `0x0408`, `0x0409`, and `0x040a`. The final score is floored to `3` except
   for effect codes `0x0409` and `0x0418`. Most individual callback handlers
   remain later service-boundary targets.
+- `21b3:283b` (`2436b` flat): adventure-effect callback selector `32`. It
+  uses helper `0d01:117a`/`0e18a` to prepend a source child/effect record with
+  word `+08 = 0x003c`, word `+0a = 0x0080`, word `+0e = 0x03ff`, word
+  `+10 = 0`, and word `+12` copied from the triggering effect's word `+12`.
+  It returns `0`, so the generic scoring service replaces the current callback
+  score with zero for this path.
 - `254c:1713` (`26bd3` flat): adventure-effect callback selector `55`, trap
   door near miss. It calls service `3625:1249` with selector `6`, emits
   `you almost fall through a trap door!`, and returns `1`.
@@ -478,6 +484,12 @@ translation.
   request modeling, signed word `+12` score adjustments, skip rules for effect
   codes `0x0408`, `0x0409`, and `0x040a`, and the default score floor with
   `0x0409`/`0x0418` exceptions.
+- `qmajik::game::trace::attach_source_status_effect_child_21b3283b`:
+  translated adventure-effect callback selector `32` as a source child/effect
+  mutation, including the `0x03ff` status/effect child field values, magnitude
+  copy from the triggering effect's word `+12`, child-list prepend via the
+  already translated `0e18a` allocator, old-head previous-link update, and
+  DOS return value `0`.
 - `qmajik::game::trace::clear_blindness_status_effect_254c2725`: translated
   adventure-effect callback selector `78`, including the source flag `+30`
   blindness bit clear, current-actor vs monster message selection, and DOS
