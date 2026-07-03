@@ -57,6 +57,8 @@ pub const ADVENTURE_EFFECT_SKIP_FIRST_TWO_RELATED_SLOTS_CODE: u16 = 0x040a;
 pub const ADVENTURE_EFFECT_DUPLICATE_FIRST_RELATED_SLOT_CODE_408: u16 = 0x0408;
 pub const ADVENTURE_EFFECT_DUPLICATE_FIRST_RELATED_SLOT_CODE_409: u16 = 0x0409;
 pub const ADVENTURE_EFFECT_NO_SCORE_FLOOR_CODE_418: u16 = 0x0418;
+pub const ADVENTURE_EFFECT_CALLBACK_CLEAR_BLINDNESS_SELECTOR: u16 = 78;
+pub const ADVENTURE_RECORD_FLAG_BLINDNESS: u8 = 0x80;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct TracePoint {
@@ -217,6 +219,21 @@ pub struct AdventureEffectCallbackRequest {
     pub effect_code_word_0e: u16,
     pub effect_callback_selector_word_0a: u16,
     pub current_adventure_effect_score: i16,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ClearBlindnessStatusMessage {
+    PlayerCanSeeAgain,
+    MonsterCanSeeAgain,
+    PlayerWasNotBlind,
+    MonsterWasNotBlind,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ClearBlindnessStatusOutcome {
+    pub message: ClearBlindnessStatusMessage,
+    pub cleared_blindness: bool,
+    pub dos_return: i16,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -853,6 +870,34 @@ where
     }
 
     score
+}
+
+pub fn clear_blindness_status_effect_254c2725(
+    source_flags_30: &mut u8,
+    source_is_current_actor: bool,
+) -> ClearBlindnessStatusOutcome {
+    if *source_flags_30 & ADVENTURE_RECORD_FLAG_BLINDNESS != 0 {
+        *source_flags_30 &= !ADVENTURE_RECORD_FLAG_BLINDNESS;
+        ClearBlindnessStatusOutcome {
+            message: if source_is_current_actor {
+                ClearBlindnessStatusMessage::PlayerCanSeeAgain
+            } else {
+                ClearBlindnessStatusMessage::MonsterCanSeeAgain
+            },
+            cleared_blindness: true,
+            dos_return: 1,
+        }
+    } else {
+        ClearBlindnessStatusOutcome {
+            message: if source_is_current_actor {
+                ClearBlindnessStatusMessage::PlayerWasNotBlind
+            } else {
+                ClearBlindnessStatusMessage::MonsterWasNotBlind
+            },
+            cleared_blindness: false,
+            dos_return: 0,
+        }
+    }
 }
 
 pub const fn dungeon_depth_line_of_sight_base_score_23760(dungeon_depth: i16) -> i16 {
@@ -2969,6 +3014,66 @@ mod tests {
             ),
             1
         );
+    }
+
+    #[test]
+    fn clear_blindness_status_effect_matches_selector_78_player_cleared_path() {
+        let mut flags_30 = ADVENTURE_RECORD_FLAG_BLINDNESS | 0x04;
+
+        assert_eq!(
+            clear_blindness_status_effect_254c2725(&mut flags_30, true),
+            ClearBlindnessStatusOutcome {
+                message: ClearBlindnessStatusMessage::PlayerCanSeeAgain,
+                cleared_blindness: true,
+                dos_return: 1,
+            }
+        );
+        assert_eq!(flags_30, 0x04);
+    }
+
+    #[test]
+    fn clear_blindness_status_effect_matches_selector_78_monster_cleared_path() {
+        let mut flags_30 = ADVENTURE_RECORD_FLAG_BLINDNESS | 0x20;
+
+        assert_eq!(
+            clear_blindness_status_effect_254c2725(&mut flags_30, false),
+            ClearBlindnessStatusOutcome {
+                message: ClearBlindnessStatusMessage::MonsterCanSeeAgain,
+                cleared_blindness: true,
+                dos_return: 1,
+            }
+        );
+        assert_eq!(flags_30, 0x20);
+    }
+
+    #[test]
+    fn clear_blindness_status_effect_matches_selector_78_player_not_blind_path() {
+        let mut flags_30 = 0x04;
+
+        assert_eq!(
+            clear_blindness_status_effect_254c2725(&mut flags_30, true),
+            ClearBlindnessStatusOutcome {
+                message: ClearBlindnessStatusMessage::PlayerWasNotBlind,
+                cleared_blindness: false,
+                dos_return: 0,
+            }
+        );
+        assert_eq!(flags_30, 0x04);
+    }
+
+    #[test]
+    fn clear_blindness_status_effect_matches_selector_78_monster_not_blind_path() {
+        let mut flags_30 = 0x20;
+
+        assert_eq!(
+            clear_blindness_status_effect_254c2725(&mut flags_30, false),
+            ClearBlindnessStatusOutcome {
+                message: ClearBlindnessStatusMessage::MonsterWasNotBlind,
+                cleared_blindness: false,
+                dos_return: 0,
+            }
+        );
+        assert_eq!(flags_30, 0x20);
     }
 
     #[test]

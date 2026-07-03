@@ -97,12 +97,18 @@ translation.
   score, scans the source record's direct child/effect list at `+08` for
   child records whose word `+0e` matches the requested effect code, and either
   adds child word `+12` as a signed adjustment or dispatches through the
-  callback table selected by child word `+0a`. If the source related block at
+  callback table `4ca5:16d1 + word_0a * 4`. If the source related block at
   `+1c/+1e` is present, it scans 16 related far-pointer slots and each related
   record's child list at `+14`, with special slot skip rules for effect codes
   `0x0408`, `0x0409`, and `0x040a`. The final score is floored to `3` except
-  for effect codes `0x0409` and `0x0418`. The individual callback handlers
-  remain a later service-boundary target.
+  for effect codes `0x0409` and `0x0418`. Most individual callback handlers
+  remain later service-boundary targets.
+- `254c:2725` (`27be5` flat): adventure-effect callback selector `78`, cure
+  blindness. It tests source byte `+30 & 0x80`; when set, it emits either
+  `you can see again!` for the global current actor pointer
+  `[4057:0143]/[4057:0145]` or `the monster can see again` for other sources,
+  clears that bit with `&= 0x7f`, and returns `1`. When the bit is not set, it
+  emits `you were not blind!` or `it was not blind!` and returns `0`.
 - `0ee1b`: child-list append helper. Arguments are a far pointer to a child
   head field, a child far pointer, and an append flag. It ORs child word
   `+0c` with the flag, appends the child after the current tail when the head
@@ -469,6 +475,11 @@ translation.
   request modeling, signed word `+12` score adjustments, skip rules for effect
   codes `0x0408`, `0x0409`, and `0x040a`, and the default score floor with
   `0x0409`/`0x0418` exceptions.
+- `qmajik::game::trace::clear_blindness_status_effect_254c2725`: translated
+  adventure-effect callback selector `78`, including the source flag `+30`
+  blindness bit clear, current-actor vs monster message selection, and DOS
+  return value `1` for an actually cleared status or `0` for the not-blind
+  paths.
 - `qmajik::game::trace::{TracePoint::is_in_intermediate_trace_bounds,
   tile_word6_allows_intermediate_trace, tile_allows_basic_intermediate_trace}`:
   base bounds and tile-field checks from intermediate passability helper
