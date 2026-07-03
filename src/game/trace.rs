@@ -62,6 +62,7 @@ pub const ADVENTURE_EFFECT_CALLBACK_ATTACH_STATUS_CHILD_SELECTOR: u16 = 32;
 pub const ADVENTURE_EFFECT_CALLBACK_CHARMED_RANDOM_STEP_SELECTOR: u16 = 37;
 pub const ADVENTURE_EFFECT_CALLBACK_TRAP_DOOR_NEAR_MISS_SELECTOR: u16 = 55;
 pub const ADVENTURE_EFFECT_CALLBACK_RANDOM_MOVE_SELECTOR: u16 = 61;
+pub const ADVENTURE_EFFECT_CALLBACK_REGENERATE_HIT_POINTS_SELECTOR: u16 = 66;
 pub const ADVENTURE_EFFECT_CALLBACK_CLEAR_BLINDNESS_SELECTOR: u16 = 78;
 pub const ADVENTURE_EFFECT_CALLBACK_DISPEL_SPIRIT_CLOUD_SELECTOR: u16 = 81;
 pub const ADVENTURE_EFFECT_CALLBACK_RESTORE_MAGIC_ENERGY_SELECTOR: u16 = 97;
@@ -74,6 +75,9 @@ pub const CHARMED_RANDOM_STEP_ROLL_LIMIT: u16 = 0x14;
 pub const CHARMED_RANDOM_STEP_TRIGGER_ROLL: u16 = 0x01;
 pub const CHARMED_RANDOM_STEP_TRIGGER_MAX_EXCLUSIVE: u16 = 0x02;
 pub const CHARMED_CONTROL_FLAGS_MODE_STILL_CHARMED: u16 = 0x0001;
+pub const HIT_POINT_REGENERATION_DIVISOR: i16 = 0x0a;
+pub const HIT_POINT_REGENERATION_MESSAGE_ROLL_LIMIT: u16 = 0x0a;
+pub const HIT_POINT_REGENERATION_MESSAGE_ACCEPT_MAX_EXCLUSIVE: u16 = 0x06;
 pub const RANDOM_MOVE_ACTIVATION_ROLL_LIMIT: u16 = 0x0a;
 pub const RANDOM_MOVE_ACTIVATION_MINIMUM: u16 = 0x06;
 pub const RANDOM_MOVE_DIRECTION_ROLL_LIMIT: u16 = 0x09;
@@ -288,6 +292,34 @@ pub struct CharmedRandomStepOutcome {
     pub movement_direction: Option<Direction>,
     pub direction_call: Option<CharmedRandomStepDirectionCall>,
     pub movement_call: Option<CharmedRandomStepMovementCall>,
+    pub dos_return: i16,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct RegeneratingActorHitPoints {
+    pub max_hit_points_word_0e: u16,
+    pub current_hit_points_word_10: u16,
+    pub regeneration_rate_byte_28: u8,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum HitPointRegenerationMessage {
+    PlayerRegenerates,
+    MonsterRegenerates,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum HitPointRegenerationCall {
+    ResolveMonsterName0f48005f { source_record_index: usize },
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct HitPointRegenerationOutcome {
+    pub message_roll_1_to_10: Option<u16>,
+    pub message: Option<HitPointRegenerationMessage>,
+    pub monster_name_call: Option<HitPointRegenerationCall>,
+    pub regeneration_amount: i16,
+    pub unclamped_current_hit_points_word_10: u16,
     pub dos_return: i16,
 }
 
@@ -1124,6 +1156,68 @@ where
             }),
             dos_return: 1,
         };
+    }
+}
+
+pub const fn actor_hit_point_regeneration_amount_21b31719(regeneration_rate_byte_28: u8) -> i16 {
+    (regeneration_rate_byte_28 as i16) / HIT_POINT_REGENERATION_DIVISOR + 1
+}
+
+pub fn regenerate_actor_hit_points_effect_21b31719<F>(
+    source_record_index: usize,
+    source_is_current_actor: bool,
+    source_visible_to_current_actor: bool,
+    hit_points: &mut RegeneratingActorHitPoints,
+    mut message_roll_1_to_10: F,
+) -> HitPointRegenerationOutcome
+where
+    F: FnMut() -> u16,
+{
+    let mut message_roll = None;
+    let mut message = None;
+    let mut monster_name_call = None;
+    let wounded_before_regeneration =
+        (hit_points.current_hit_points_word_10 as i16) < (hit_points.max_hit_points_word_0e as i16);
+
+    if wounded_before_regeneration {
+        if source_is_current_actor {
+            let roll = message_roll_1_to_10();
+            message_roll = Some(roll);
+            if roll < HIT_POINT_REGENERATION_MESSAGE_ACCEPT_MAX_EXCLUSIVE {
+                message = Some(HitPointRegenerationMessage::PlayerRegenerates);
+            }
+        } else if source_visible_to_current_actor {
+            let roll = message_roll_1_to_10();
+            message_roll = Some(roll);
+            if roll < HIT_POINT_REGENERATION_MESSAGE_ACCEPT_MAX_EXCLUSIVE {
+                monster_name_call = Some(HitPointRegenerationCall::ResolveMonsterName0f48005f {
+                    source_record_index,
+                });
+                message = Some(HitPointRegenerationMessage::MonsterRegenerates);
+            }
+        }
+    }
+
+    let regeneration_amount =
+        actor_hit_point_regeneration_amount_21b31719(hit_points.regeneration_rate_byte_28);
+    let unclamped_current_hit_points_word_10 = hit_points
+        .current_hit_points_word_10
+        .wrapping_add(regeneration_amount as u16);
+    hit_points.current_hit_points_word_10 = if (unclamped_current_hit_points_word_10 as i16)
+        < (hit_points.max_hit_points_word_0e as i16)
+    {
+        unclamped_current_hit_points_word_10
+    } else {
+        hit_points.max_hit_points_word_0e
+    };
+
+    HitPointRegenerationOutcome {
+        message_roll_1_to_10: message_roll,
+        message,
+        monster_name_call,
+        regeneration_amount,
+        unclamped_current_hit_points_word_10,
+        dos_return: 0,
     }
 }
 
@@ -3616,6 +3710,160 @@ mod tests {
                 dos_return: 1,
             }
         );
+    }
+
+    #[test]
+    fn regenerate_actor_hit_points_effect_matches_selector_66_player_message_path() {
+        let mut hit_points = RegeneratingActorHitPoints {
+            max_hit_points_word_0e: 50,
+            current_hit_points_word_10: 40,
+            regeneration_rate_byte_28: 25,
+        };
+        let mut roll_calls = 0;
+
+        assert_eq!(
+            regenerate_actor_hit_points_effect_21b31719(4, true, false, &mut hit_points, || {
+                roll_calls += 1;
+                5
+            }),
+            HitPointRegenerationOutcome {
+                message_roll_1_to_10: Some(5),
+                message: Some(HitPointRegenerationMessage::PlayerRegenerates),
+                monster_name_call: None,
+                regeneration_amount: 3,
+                unclamped_current_hit_points_word_10: 43,
+                dos_return: 0,
+            }
+        );
+        assert_eq!(roll_calls, 1);
+        assert_eq!(hit_points.current_hit_points_word_10, 43);
+    }
+
+    #[test]
+    fn regenerate_actor_hit_points_effect_matches_selector_66_visible_monster_message_path() {
+        let mut hit_points = RegeneratingActorHitPoints {
+            max_hit_points_word_0e: 50,
+            current_hit_points_word_10: 20,
+            regeneration_rate_byte_28: 19,
+        };
+
+        assert_eq!(
+            regenerate_actor_hit_points_effect_21b31719(8, false, true, &mut hit_points, || 5),
+            HitPointRegenerationOutcome {
+                message_roll_1_to_10: Some(5),
+                message: Some(HitPointRegenerationMessage::MonsterRegenerates),
+                monster_name_call: Some(HitPointRegenerationCall::ResolveMonsterName0f48005f {
+                    source_record_index: 8,
+                }),
+                regeneration_amount: 2,
+                unclamped_current_hit_points_word_10: 22,
+                dos_return: 0,
+            }
+        );
+        assert_eq!(hit_points.current_hit_points_word_10, 22);
+    }
+
+    #[test]
+    fn regenerate_actor_hit_points_effect_matches_selector_66_hidden_monster_heals_silently() {
+        let mut hit_points = RegeneratingActorHitPoints {
+            max_hit_points_word_0e: 50,
+            current_hit_points_word_10: 20,
+            regeneration_rate_byte_28: 19,
+        };
+        let mut roll_calls = 0;
+
+        assert_eq!(
+            regenerate_actor_hit_points_effect_21b31719(8, false, false, &mut hit_points, || {
+                roll_calls += 1;
+                5
+            }),
+            HitPointRegenerationOutcome {
+                message_roll_1_to_10: None,
+                message: None,
+                monster_name_call: None,
+                regeneration_amount: 2,
+                unclamped_current_hit_points_word_10: 22,
+                dos_return: 0,
+            }
+        );
+        assert_eq!(roll_calls, 0);
+        assert_eq!(hit_points.current_hit_points_word_10, 22);
+    }
+
+    #[test]
+    fn regenerate_actor_hit_points_effect_matches_selector_66_signed_clamp_after_add() {
+        let mut hit_points = RegeneratingActorHitPoints {
+            max_hit_points_word_0e: 50,
+            current_hit_points_word_10: 48,
+            regeneration_rate_byte_28: 25,
+        };
+
+        assert_eq!(
+            regenerate_actor_hit_points_effect_21b31719(4, true, false, &mut hit_points, || 6),
+            HitPointRegenerationOutcome {
+                message_roll_1_to_10: Some(6),
+                message: None,
+                monster_name_call: None,
+                regeneration_amount: 3,
+                unclamped_current_hit_points_word_10: 51,
+                dos_return: 0,
+            }
+        );
+        assert_eq!(hit_points.current_hit_points_word_10, 50);
+    }
+
+    #[test]
+    fn regenerate_actor_hit_points_effect_matches_selector_66_full_actor_skips_message_roll() {
+        let mut hit_points = RegeneratingActorHitPoints {
+            max_hit_points_word_0e: 50,
+            current_hit_points_word_10: 50,
+            regeneration_rate_byte_28: 25,
+        };
+        let mut roll_calls = 0;
+
+        assert_eq!(
+            regenerate_actor_hit_points_effect_21b31719(4, true, false, &mut hit_points, || {
+                roll_calls += 1;
+                5
+            }),
+            HitPointRegenerationOutcome {
+                message_roll_1_to_10: None,
+                message: None,
+                monster_name_call: None,
+                regeneration_amount: 3,
+                unclamped_current_hit_points_word_10: 53,
+                dos_return: 0,
+            }
+        );
+        assert_eq!(roll_calls, 0);
+        assert_eq!(hit_points.current_hit_points_word_10, 50);
+    }
+
+    #[test]
+    fn regenerate_actor_hit_points_effect_matches_selector_66_wrapped_negative_hp_avoids_clamp() {
+        let mut hit_points = RegeneratingActorHitPoints {
+            max_hit_points_word_0e: 0x7fff,
+            current_hit_points_word_10: 0x7fff,
+            regeneration_rate_byte_28: 0,
+        };
+        let mut roll_calls = 0;
+
+        assert_eq!(
+            regenerate_actor_hit_points_effect_21b31719(4, true, false, &mut hit_points, || {
+                roll_calls += 1;
+                5
+            }),
+            HitPointRegenerationOutcome {
+                message_roll_1_to_10: None,
+                message: None,
+                monster_name_call: None,
+                regeneration_amount: 1,
+                unclamped_current_hit_points_word_10: 0x8000,
+                dos_return: 0,
+            }
+        );
+        assert_eq!(roll_calls, 0);
+        assert_eq!(hit_points.current_hit_points_word_10, 0x8000);
     }
 
     #[test]

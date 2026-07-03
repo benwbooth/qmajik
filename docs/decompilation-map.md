@@ -118,6 +118,17 @@ translation.
   `127b:0c00` with the selected keypad direction, calls movement helper
   `2844:0008` with the source actor, ignores both helper return values, and
   returns `1`.
+- `21b3:1719` (`23249` flat): adventure-effect callback selector `66`,
+  regenerate hit points. It uses the global source actor `[4057:0135/0137]`
+  and current actor `[4057:0143/0145]` rather than reading the callback source
+  arguments for the core HP mutation. For non-current actors, it first checks
+  map/path visibility helper `041d:0ea1`; if visible, wounded, and
+  `07a53(10) < 6`, it resolves the monster name with `0f48:005f` and emits
+  `the %s regenerates!`. For the current actor, the same wounded and roll gate
+  emits `you regenerate`. Message gates do not control healing. The heal amount
+  is `byte +28 / 10 + 1`; it adds that to descriptor word `+10`, then clamps
+  by signed comparison to descriptor max HP word `+0e`, allowing a wrapped
+  signed-negative HP word to avoid the clamp. It returns `0`.
 - `254c:1713` (`26bd3` flat): adventure-effect callback selector `55`, trap
   door near miss. It calls service `3625:1249` with selector `6`, emits
   `you almost fall through a trap door!`, and returns `1`.
@@ -546,6 +557,12 @@ translation.
   message, `2f51:41f9` control-flag call plan, rejected keypad `5` rerolls,
   `127b:0c00` direction setup, `2844:0008` movement call, and DOS return value
   `1` only for the triggered movement path.
+- `qmajik::game::trace::regenerate_actor_hit_points_effect_21b31719`:
+  translated adventure-effect callback selector `66` as actor hit-point
+  regeneration, including current-actor vs visible-monster message gates, the
+  `0f48:005f` monster-name call plan, `byte +28 / 10 + 1` heal amount, signed
+  HP clamp after the raw word add including wrapped-negative behavior, and DOS
+  return value `0`.
 - `qmajik::game::trace::trap_door_near_miss_effect_254c1713`: translated
   adventure-effect callback selector `55` as a call plan containing sound
   selector `6`, the trap-door near-miss message, and DOS return value `1`.
