@@ -123,6 +123,12 @@ pub struct SpawnRandomEffectPlan {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct InitialSpawnEffectsResult {
+    pub effect_word_index: usize,
+    pub allocated_children: usize,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct SpawnDescriptorChildSpec {
     pub word_08: u16,
     pub word_0a: u16,
@@ -446,6 +452,68 @@ pub fn byte_flag_spawn_effect(
         word_10: 0,
         word_12: rolled,
     })
+}
+
+pub fn apply_initial_spawn_effects_0e94a<F>(
+    record: &mut SpawnedRecord,
+    children: &mut Vec<SpawnChildRecord>,
+    variant: SpawnVariantRecord,
+    effect_words: &[u16],
+    effect_table: &[SpawnEffectTableRecord],
+    arg_0e: i16,
+    mut one_to_limit: F,
+) -> InitialSpawnEffectsResult
+where
+    F: FnMut(u16) -> u16,
+{
+    let mut allocated_children = 0;
+
+    if let Some(effect) = primary_spawn_effect(variant, &mut one_to_limit) {
+        allocate_spawn_child_0e18a(record, children, effect);
+        allocated_children += 1;
+    }
+
+    let effect_word_index = if arg_0e >= 0 {
+        arg_0e as usize
+    } else {
+        let count = spawn_group_item_count(effect_words);
+        if count == 0 {
+            0
+        } else {
+            usize::from(one_to_limit(count as u16).saturating_sub(1))
+        }
+    };
+
+    update_spawned_record_byte_0a(
+        record,
+        variant,
+        one_to_limit(record.depth_word_08.max(0) as u16),
+    );
+
+    if let Some(word_list_effect) = spawn_word_list_effect(
+        effect_words,
+        effect_word_index,
+        effect_table,
+        &mut one_to_limit,
+    ) {
+        record.byte_0a = record.byte_0a.wrapping_add(word_list_effect.byte_0a_add);
+        allocate_spawn_child_0e18a(record, children, word_list_effect.effect);
+        allocated_children += 1;
+    }
+
+    if let Some(effect) = byte_flag_spawn_effect(variant, &mut one_to_limit) {
+        allocate_spawn_child_0e18a(record, children, effect);
+        allocated_children += 1;
+    }
+
+    if variant_sets_record_flag_0008(variant) {
+        record.flags_10 |= 0x0008;
+    }
+
+    InitialSpawnEffectsResult {
+        effect_word_index,
+        allocated_children,
+    }
 }
 
 pub const fn variant_sets_record_flag_0008(variant: SpawnVariantRecord) -> bool {
@@ -1413,6 +1481,119 @@ mod tests {
             word_1f_flags: SPAWN_VARIANT_FLAG_DISABLES_RECORD_FLAG_0008,
             ..SpawnVariantRecord::default()
         }));
+    }
+
+    #[test]
+    fn apply_initial_spawn_effects_matches_function_0e94a_full_effect_path() {
+        let mut record = SpawnedRecord {
+            depth_word_08: 6,
+            ..SpawnedRecord::default()
+        };
+        let mut children = Vec::new();
+        let variant = SpawnVariantRecord {
+            word_04_count: 1,
+            word_06_limit: 10,
+            word_08_base: 5,
+            byte_13: 20,
+            word_1f_flags: SPAWN_VARIANT_FLAG_PRIMARY_EFFECT
+                | SPAWN_VARIANT_FLAG_BYTE_EFFECT
+                | 0x0002,
+            ..SpawnVariantRecord::default()
+        };
+        let effect_table = [
+            SpawnEffectTableRecord::default(),
+            SpawnEffectTableRecord {
+                word_00: 0x1234,
+                word_08_count: 1,
+                word_0a_limit: 5,
+                word_0c_base: 7,
+            },
+        ];
+        let expected_limits = [10, 1, 6, 5, 4, 4];
+        let rolls = [3, 1, 2, 4, 1, 2];
+        let mut roll_index = 0;
+
+        assert_eq!(
+            apply_initial_spawn_effects_0e94a(
+                &mut record,
+                &mut children,
+                variant,
+                &[1, 0],
+                &effect_table,
+                -1,
+                |limit| {
+                    assert_eq!(limit, expected_limits[roll_index]);
+                    let roll = rolls[roll_index];
+                    roll_index += 1;
+                    roll
+                },
+            ),
+            InitialSpawnEffectsResult {
+                effect_word_index: 0,
+                allocated_children: 3,
+            }
+        );
+
+        assert_eq!(roll_index, rolls.len());
+        assert_eq!(record.byte_0a, 17);
+        assert_eq!(record.flags_10, 0x0008);
+        assert_eq!(record.child_head, Some(2));
+
+        assert_eq!(children[2].next, Some(1));
+        assert_eq!(children[2].previous, None);
+        assert_eq!(children[2].word_08, SPAWN_EFFECT_CODE_BYTE_FLAG);
+        assert_eq!(children[2].word_12, 3);
+
+        assert_eq!(children[1].next, Some(0));
+        assert_eq!(children[1].previous, Some(2));
+        assert_eq!(children[1].word_08, SPAWN_EFFECT_CODE_WORD_LIST);
+        assert_eq!(children[1].word_12, 0x1234);
+
+        assert_eq!(children[0].next, None);
+        assert_eq!(children[0].previous, Some(1));
+        assert_eq!(children[0].word_08, SPAWN_EFFECT_CODE_PRIMARY);
+        assert_eq!(children[0].word_0e, SPAWN_EFFECT_CODE_PRIMARY);
+        assert_eq!(children[0].word_12, 8);
+    }
+
+    #[test]
+    fn apply_initial_spawn_effects_matches_function_0e94a_empty_word_list_and_flag_skip() {
+        let mut record = SpawnedRecord {
+            depth_word_08: 5,
+            flags_10: 0x0100,
+            ..SpawnedRecord::default()
+        };
+        let mut children = Vec::new();
+        let mut roll_count = 0;
+
+        assert_eq!(
+            apply_initial_spawn_effects_0e94a(
+                &mut record,
+                &mut children,
+                SpawnVariantRecord {
+                    word_1f_flags: SPAWN_VARIANT_FLAG_DISABLES_RECORD_FLAG_0008,
+                    ..SpawnVariantRecord::default()
+                },
+                &[],
+                &[],
+                -1,
+                |limit| {
+                    roll_count += 1;
+                    assert_eq!(limit, 5);
+                    3
+                },
+            ),
+            InitialSpawnEffectsResult {
+                effect_word_index: 0,
+                allocated_children: 0,
+            }
+        );
+
+        assert_eq!(roll_count, 1);
+        assert_eq!(record.byte_0a, 13);
+        assert_eq!(record.flags_10, 0x0100);
+        assert_eq!(record.child_head, None);
+        assert!(children.is_empty());
     }
 
     #[test]

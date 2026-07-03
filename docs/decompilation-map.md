@@ -263,7 +263,8 @@ translation.
   writes head `+00` to the new record. Initial copied fields are record
   `+08 = clamped depth`, `+0b = variant byte +14`, `+0c = variant byte +13`,
   `+0f = variant index`, `+12 = category index`, and `+13 = selector arg +06`.
-  Early child/effect setup at `0e94a..0ea9e`: variant word `+1f & 0x0200`
+  Early child/effect setup at `0e94a..0ea9e` mutates the spawned record and
+  prepends effect children through `0e18a`: variant word `+1f & 0x0200`
   creates a child with word `+08/+0e = 0x040a` and word `+12` from `05923`
   using variant words `+08` base, `+04` count, and `+06` limit. If argument
   `+0e` is negative, helper `0e259` supplies a count over variant list
@@ -453,8 +454,9 @@ translation.
   `0e22d` depth/limit-bounded variant counting. It also models the proven
   spawned-record field initialization and after-head list insertion from
   `0e896..0e94a`, helper behavior for `0e259`, `0e2e3`, and `0e35d`, and
-  child/effect specifications from `0e94a..0ebda`, plus child-group argument
-  resolution from `0ebda..0ec11`. `allocate_spawn_descriptor_children_0ec48`
+  concrete initial child/effect application from `0e94a..0ea9e`, random-effect
+  specifications from `0eab2..0ebda`, plus child-group argument resolution
+  from `0ebda..0ec11`. `allocate_spawn_descriptor_children_0ec48`
   translates the descriptor allocation loop from `0ec48..0ed25`, including
   zero-terminated group scanning, descriptor continuation chains, high-bit
   word `+10` lookup callback, generic child allocation, and append flags.
