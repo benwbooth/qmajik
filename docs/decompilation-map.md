@@ -155,6 +155,14 @@ translation.
   `041d:2ce5` with the source record, then the callback emits `the magical
   aura fades away` and returns `1`. If no matching aura is found, it performs no
   helper call, emits no message, and still returns `1`.
+- `21b3:1904` (`23434` flat): adventure-effect callback selector `143`,
+  decay a timed status effect. It reads the triggering effect's signed word
+  `+12`, divides it by `10` using `cwd`/`idiv`, subtracts that signed quotient
+  from the raw word `+12`, then checks the updated word as signed. When the
+  result is less than or equal to zero it calls source-record removal helper
+  `127b:000b` with the source record pointer. It returns `1` on every path.
+  Positive values `1..=9` decay by zero and therefore stall unless another
+  effect changes the word.
 - `0ee1b`: child-list append helper. Arguments are a far pointer to a child
   head field, a child far pointer, and an append flag. It ORs child word
   `+0c` with the flag, appends the child after the current tail when the head
@@ -562,6 +570,11 @@ translation.
   including the source `+14` effect-list scan, high-bit aura marker on word
   `+08`, signed strength comparison against the triggering effect magnitude,
   `041d:2ce5` removal call plan, fade message, and DOS return value `1`.
+- `qmajik::game::trace::decay_timed_status_effect_21b31904`: translated
+  adventure-effect callback selector `143` as a timed-status decay effect,
+  including signed `word +12 / 10` quotient arithmetic, wrapping raw-word
+  subtraction, signed expiration check, source-record removal call plan
+  `127b:000b`, and DOS return value `1`.
 - `qmajik::game::trace::{TracePoint::is_in_intermediate_trace_bounds,
   tile_word6_allows_intermediate_trace, tile_allows_basic_intermediate_trace}`:
   base bounds and tile-field checks from intermediate passability helper

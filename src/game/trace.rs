@@ -66,6 +66,7 @@ pub const ADVENTURE_EFFECT_CALLBACK_CLEAR_BLINDNESS_SELECTOR: u16 = 78;
 pub const ADVENTURE_EFFECT_CALLBACK_DISPEL_SPIRIT_CLOUD_SELECTOR: u16 = 81;
 pub const ADVENTURE_EFFECT_CALLBACK_RESTORE_MAGIC_ENERGY_SELECTOR: u16 = 97;
 pub const ADVENTURE_EFFECT_CALLBACK_FADE_MAGIC_AURA_SELECTOR: u16 = 102;
+pub const ADVENTURE_EFFECT_CALLBACK_DECAY_TIMED_STATUS_SELECTOR: u16 = 143;
 pub const ADVENTURE_STATUS_CHILD_KIND_003C: u16 = 0x003c;
 pub const ADVENTURE_STATUS_CHILD_CALLBACK_SELECTOR_0080: u16 = 0x0080;
 pub const ADVENTURE_STATUS_CHILD_EFFECT_CODE_03FF: u16 = 0x03ff;
@@ -80,6 +81,7 @@ pub const RANDOM_MOVE_CENTER_KEYPAD_ROLL: u16 = 0x05;
 pub const SPIRIT_CLOUD_EFFECT_LOOKUP_CODE: u16 = 0x008b;
 pub const MAGIC_ENERGY_RESTORE_DIVISOR: i16 = 0x1e;
 pub const MAGIC_AURA_EFFECT_WORD_08_FLAG: u16 = 0x8000;
+pub const TIMED_STATUS_DECAY_DIVISOR: i16 = 0x0a;
 pub const ADVENTURE_RECORD_FLAG_BLINDNESS: u8 = 0x80;
 pub const TRAP_DOOR_NEAR_MISS_SOUND_SELECTOR: u16 = 6;
 
@@ -369,6 +371,19 @@ pub struct MagicAuraFadeOutcome {
     pub matched_aura_effect_record_index: Option<usize>,
     pub fade_call: Option<MagicAuraFadeCall>,
     pub message: Option<MagicAuraFadeMessage>,
+    pub dos_return: i16,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum TimedStatusDecayCall {
+    RemoveSourceRecord127b000b { source_record_index: usize },
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct TimedStatusDecayOutcome {
+    pub signed_decay_amount: i16,
+    pub remaining_effect_word_12: u16,
+    pub expiration_call: Option<TimedStatusDecayCall>,
     pub dos_return: i16,
 }
 
@@ -1249,6 +1264,30 @@ pub fn fade_matching_magic_aura_effect_2f513869(
         matched_aura_effect_record_index: None,
         fade_call: None,
         message: None,
+        dos_return: 1,
+    }
+}
+
+pub const fn timed_status_decay_amount_21b31904(effect_word_12: u16) -> i16 {
+    (effect_word_12 as i16) / TIMED_STATUS_DECAY_DIVISOR
+}
+
+pub fn decay_timed_status_effect_21b31904(
+    source_record_index: usize,
+    effect_word_12: &mut u16,
+) -> TimedStatusDecayOutcome {
+    let signed_decay_amount = timed_status_decay_amount_21b31904(*effect_word_12);
+    *effect_word_12 = effect_word_12.wrapping_sub(signed_decay_amount as u16);
+    let expiration_call = ((*effect_word_12 as i16) <= 0).then_some(
+        TimedStatusDecayCall::RemoveSourceRecord127b000b {
+            source_record_index,
+        },
+    );
+
+    TimedStatusDecayOutcome {
+        signed_decay_amount,
+        remaining_effect_word_12: *effect_word_12,
+        expiration_call,
         dos_return: 1,
     }
 }
@@ -3861,6 +3900,74 @@ mod tests {
                 dos_return: 1,
             }
         );
+    }
+
+    #[test]
+    fn decay_timed_status_effect_matches_selector_143_positive_decay() {
+        let mut effect_word_12 = 100;
+
+        assert_eq!(
+            decay_timed_status_effect_21b31904(4, &mut effect_word_12),
+            TimedStatusDecayOutcome {
+                signed_decay_amount: 10,
+                remaining_effect_word_12: 90,
+                expiration_call: None,
+                dos_return: 1,
+            }
+        );
+        assert_eq!(effect_word_12, 90);
+    }
+
+    #[test]
+    fn decay_timed_status_effect_matches_selector_143_low_positive_stalls() {
+        let mut effect_word_12 = 9;
+
+        assert_eq!(
+            decay_timed_status_effect_21b31904(4, &mut effect_word_12),
+            TimedStatusDecayOutcome {
+                signed_decay_amount: 0,
+                remaining_effect_word_12: 9,
+                expiration_call: None,
+                dos_return: 1,
+            }
+        );
+        assert_eq!(effect_word_12, 9);
+    }
+
+    #[test]
+    fn decay_timed_status_effect_matches_selector_143_zero_expires_source_record() {
+        let mut effect_word_12 = 0;
+
+        assert_eq!(
+            decay_timed_status_effect_21b31904(4, &mut effect_word_12),
+            TimedStatusDecayOutcome {
+                signed_decay_amount: 0,
+                remaining_effect_word_12: 0,
+                expiration_call: Some(TimedStatusDecayCall::RemoveSourceRecord127b000b {
+                    source_record_index: 4,
+                }),
+                dos_return: 1,
+            }
+        );
+        assert_eq!(effect_word_12, 0);
+    }
+
+    #[test]
+    fn decay_timed_status_effect_matches_selector_143_signed_negative_word() {
+        let mut effect_word_12 = (-20i16) as u16;
+
+        assert_eq!(
+            decay_timed_status_effect_21b31904(4, &mut effect_word_12),
+            TimedStatusDecayOutcome {
+                signed_decay_amount: -2,
+                remaining_effect_word_12: (-18i16) as u16,
+                expiration_call: Some(TimedStatusDecayCall::RemoveSourceRecord127b000b {
+                    source_record_index: 4,
+                }),
+                dos_return: 1,
+            }
+        );
+        assert_eq!(effect_word_12, (-18i16) as u16);
     }
 
     #[test]
