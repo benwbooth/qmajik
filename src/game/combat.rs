@@ -27,6 +27,8 @@ pub const MELEE_DAMAGE_NON_CURRENT_DEFENDER_PROTECTION_MULTIPLIER: i16 = 3;
 pub const MELEE_DAMAGE_DEFENDER_ABSORPTION_EFFECT_CODE: u16 = 0x040a;
 pub const MELEE_DAMAGE_PROTECTION_PERCENT_MAX: i16 = 90;
 pub const MELEE_DAMAGE_PROTECTION_PERCENT_DIVISOR: i16 = 100;
+pub const CONNECTED_MELEE_WEAPON_POISON_CORROSION_EFFECT_CODE: u16 = 0x004c;
+pub const CONNECTED_MELEE_WEAPON_CORROSION_SOUND_SELECTOR: u16 = 19;
 pub const CONNECTED_MELEE_WOUND_NO_REPORT_RATIO: i16 = 1;
 pub const CONNECTED_MELEE_WOUND_BADLY_DAMAGED_RATIO: i16 = 2;
 pub const CONNECTED_MELEE_WOUND_WOUNDED_RATIO: i16 = 3;
@@ -229,6 +231,29 @@ pub struct ConnectedMeleeHitDamageBreakdown {
     pub applied_damage: i16,
     pub defender_hit_points_before: i16,
     pub defender_hit_points_after: i16,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ConnectedMeleeWeaponCorrosionContext {
+    pub attacker_is_current_actor: bool,
+    pub weapon_slot: EquippedAttackItemSlot,
+    pub weapon_has_poison_corrosion_effect: bool,
+    pub weapon_durability: u8,
+    pub secondary_hand_references_same_weapon: bool,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ConnectedMeleeWeaponCorrosionPlan {
+    pub checked_effect_code: u16,
+    pub sound_selector: Option<u16>,
+    pub emits_poison_corrosion_message: bool,
+    pub weapon_durability_after: u8,
+    pub weapon_crumbles: bool,
+    pub clears_primary_hand: bool,
+    pub clears_secondary_hand: bool,
+    pub clears_weapon_state_bytes: bool,
+    pub runs_destroyed_weapon_cleanup: bool,
+    pub emits_weapon_crumbles_message: bool,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -507,6 +532,46 @@ pub fn resolve_connected_melee_hit_damage(
         applied_damage,
         defender_hit_points_before: context.defender_hit_points_before,
         defender_hit_points_after,
+    }
+}
+
+pub const fn plan_connected_melee_weapon_corrosion(
+    context: ConnectedMeleeWeaponCorrosionContext,
+) -> ConnectedMeleeWeaponCorrosionPlan {
+    if !context.weapon_has_poison_corrosion_effect {
+        return ConnectedMeleeWeaponCorrosionPlan {
+            checked_effect_code: CONNECTED_MELEE_WEAPON_POISON_CORROSION_EFFECT_CODE,
+            sound_selector: None,
+            emits_poison_corrosion_message: false,
+            weapon_durability_after: context.weapon_durability,
+            weapon_crumbles: false,
+            clears_primary_hand: false,
+            clears_secondary_hand: false,
+            clears_weapon_state_bytes: false,
+            runs_destroyed_weapon_cleanup: false,
+            emits_weapon_crumbles_message: false,
+        };
+    }
+
+    let weapon_durability_after = context.weapon_durability.wrapping_sub(1);
+    let weapon_crumbles = weapon_durability_after == 0;
+    let clears_primary_hand =
+        weapon_crumbles && matches!(context.weapon_slot, EquippedAttackItemSlot::PrimaryHand);
+    let clears_secondary_hand = weapon_crumbles
+        && (matches!(context.weapon_slot, EquippedAttackItemSlot::SecondaryHand)
+            || context.secondary_hand_references_same_weapon);
+
+    ConnectedMeleeWeaponCorrosionPlan {
+        checked_effect_code: CONNECTED_MELEE_WEAPON_POISON_CORROSION_EFFECT_CODE,
+        sound_selector: Some(CONNECTED_MELEE_WEAPON_CORROSION_SOUND_SELECTOR),
+        emits_poison_corrosion_message: context.attacker_is_current_actor,
+        weapon_durability_after,
+        weapon_crumbles,
+        clears_primary_hand,
+        clears_secondary_hand,
+        clears_weapon_state_bytes: weapon_crumbles,
+        runs_destroyed_weapon_cleanup: weapon_crumbles,
+        emits_weapon_crumbles_message: context.attacker_is_current_actor && weapon_crumbles,
     }
 }
 
@@ -819,6 +884,16 @@ mod tests {
         }
     }
 
+    fn weapon_corrosion_context() -> ConnectedMeleeWeaponCorrosionContext {
+        ConnectedMeleeWeaponCorrosionContext {
+            attacker_is_current_actor: true,
+            weapon_slot: EquippedAttackItemSlot::PrimaryHand,
+            weapon_has_poison_corrosion_effect: true,
+            weapon_durability: 2,
+            secondary_hand_references_same_weapon: false,
+        }
+    }
+
     #[test]
     fn melee_hit_threshold_clamps_and_roll_must_be_strictly_below_threshold() {
         let mut low = melee_context();
@@ -1113,6 +1188,101 @@ mod tests {
         assert_eq!(outcome.damage_reduction, 0);
         assert_eq!(outcome.applied_damage, 0x4000);
         assert_eq!(outcome.defender_hit_points_after, 17152);
+    }
+
+    #[test]
+    fn connected_melee_weapon_corrosion_skips_weapon_without_poison_effect() {
+        let mut context = weapon_corrosion_context();
+        context.weapon_has_poison_corrosion_effect = false;
+        context.weapon_durability = 7;
+
+        let plan = plan_connected_melee_weapon_corrosion(context);
+
+        assert_eq!(
+            plan,
+            ConnectedMeleeWeaponCorrosionPlan {
+                checked_effect_code: CONNECTED_MELEE_WEAPON_POISON_CORROSION_EFFECT_CODE,
+                sound_selector: None,
+                emits_poison_corrosion_message: false,
+                weapon_durability_after: 7,
+                weapon_crumbles: false,
+                clears_primary_hand: false,
+                clears_secondary_hand: false,
+                clears_weapon_state_bytes: false,
+                runs_destroyed_weapon_cleanup: false,
+                emits_weapon_crumbles_message: false,
+            }
+        );
+    }
+
+    #[test]
+    fn connected_melee_weapon_corrosion_decrements_and_reports_current_actor_weapon() {
+        let plan = plan_connected_melee_weapon_corrosion(weapon_corrosion_context());
+
+        assert_eq!(
+            plan,
+            ConnectedMeleeWeaponCorrosionPlan {
+                checked_effect_code: CONNECTED_MELEE_WEAPON_POISON_CORROSION_EFFECT_CODE,
+                sound_selector: Some(CONNECTED_MELEE_WEAPON_CORROSION_SOUND_SELECTOR),
+                emits_poison_corrosion_message: true,
+                weapon_durability_after: 1,
+                weapon_crumbles: false,
+                clears_primary_hand: false,
+                clears_secondary_hand: false,
+                clears_weapon_state_bytes: false,
+                runs_destroyed_weapon_cleanup: false,
+                emits_weapon_crumbles_message: false,
+            }
+        );
+    }
+
+    #[test]
+    fn connected_melee_weapon_corrosion_crumbles_primary_and_paired_secondary_weapon() {
+        let mut context = weapon_corrosion_context();
+        context.weapon_durability = 1;
+        context.secondary_hand_references_same_weapon = true;
+
+        let plan = plan_connected_melee_weapon_corrosion(context);
+
+        assert!(plan.weapon_crumbles);
+        assert_eq!(plan.weapon_durability_after, 0);
+        assert!(plan.clears_primary_hand);
+        assert!(plan.clears_secondary_hand);
+        assert!(plan.clears_weapon_state_bytes);
+        assert!(plan.runs_destroyed_weapon_cleanup);
+        assert!(plan.emits_weapon_crumbles_message);
+    }
+
+    #[test]
+    fn connected_melee_weapon_corrosion_secondary_weapon_crumbles_silently_for_non_current_actor() {
+        let mut context = weapon_corrosion_context();
+        context.attacker_is_current_actor = false;
+        context.weapon_slot = EquippedAttackItemSlot::SecondaryHand;
+        context.weapon_durability = 1;
+
+        let plan = plan_connected_melee_weapon_corrosion(context);
+
+        assert_eq!(
+            plan.sound_selector,
+            Some(CONNECTED_MELEE_WEAPON_CORROSION_SOUND_SELECTOR)
+        );
+        assert!(!plan.emits_poison_corrosion_message);
+        assert!(!plan.clears_primary_hand);
+        assert!(plan.clears_secondary_hand);
+        assert!(!plan.emits_weapon_crumbles_message);
+    }
+
+    #[test]
+    fn connected_melee_weapon_corrosion_zero_durability_wraps_without_crumbling() {
+        let mut context = weapon_corrosion_context();
+        context.weapon_durability = 0;
+
+        let plan = plan_connected_melee_weapon_corrosion(context);
+
+        assert_eq!(plan.weapon_durability_after, u8::MAX);
+        assert!(!plan.weapon_crumbles);
+        assert!(!plan.clears_primary_hand);
+        assert!(!plan.runs_destroyed_weapon_cleanup);
     }
 
     #[test]

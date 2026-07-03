@@ -131,9 +131,14 @@ translation.
   arithmetic slice starts with attacker physical-capacity effect score `0x0406`
   descriptor byte `+06`, computes signed `(score - 18) / 2`, floors that
   strength bonus at zero, and adds attacker damage effect score `0x0409`
-  descriptor byte `+0d`. Held item descriptors with flag `0x0100` can add more
-  damage and trigger item/effect callbacks; that side-effect-heavy item path is
-  still a later slice. The defender protection slice starts from effect score
+  descriptor byte `+0d`. The held-weapon corrosion slice checks item child
+  effect code `0x004c`, plays sound selector `19`, reports `the poison
+  corrodes the weapon` only for the current attacker, decrements weapon byte
+  `+0a`, and when that byte reaches zero unlinks the held weapon, reports
+  `the weapon crumbles!` for the current attacker, clears item bytes `+0d/+0e`,
+  and runs destroyed-item cleanup. Descriptor damage, item hit effect `0x0402`,
+  secondary-item follow-up gating, and defender hit callback `0x0405` remain
+  later side-effect slices. The defender protection slice starts from effect score
   `0x001d` with base `0`, multiplies it by `3` when the defender is not the
   current actor, caps at `90`, later adds defender absorption effect score
   `0x040a` descriptor byte `+1b`, and caps again at `90`. Damage reduction uses
@@ -962,8 +967,15 @@ translation.
   damage contribution input, non-current-defender protection multiplier, `90`
   percent protection caps, low-word percentage multiply, signed division by
   `100`, final damage floor, and wrapping hit-point subtraction. Item
-  corrosion, dynamic effect callbacks, visible combat text, death cleanup, and
-  target/control side effects remain later slices of the same helper.
+  descriptor damage, dynamic effect callbacks, visible combat text, death
+  cleanup, and target/control side effects remain later slices of the same
+  helper.
+- `qmajik::game::combat::plan_connected_melee_weapon_corrosion`: held-weapon
+  corrosion planning slice from connected-hit helper `337f:0ea3`. It preserves
+  poison-corrosion effect code `0x004c`, sound selector `19`, current-attacker
+  corrosion/crumble message gates, byte-`+0a` wrapping decrement, the crumble
+  test after that decrement, primary/secondary held-slot clearing, item
+  state-byte clearing, and destroyed-weapon cleanup request.
 - `qmajik::game::combat::plan_connected_melee_wound_report`: wound text
   planning slice from connected-hit helper `337f:0ea3`. It preserves the
   current-attacker damage report, positive-HP wound ratio division, non-positive
