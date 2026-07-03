@@ -147,6 +147,11 @@ pub struct EmptyPlacementNotificationCall {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct TileWord0RenderRequest {
+    pub position: TracePoint,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct RandomMutationSpawnRequest {
     pub arg_06_byte_13: i16,
     pub arg_08_byte_12: i16,
@@ -622,6 +627,24 @@ pub fn empty_placement_notification_calls_0b478(
     }
 
     calls
+}
+
+pub fn reset_tile_word6_to_random_position_0b980(tile: &mut TileCell) {
+    tile.word6 = RANDOM_POSITION_TILE_WORD6;
+}
+
+pub fn mark_tile_word6_after_word0_render_0b9b3(
+    tile: &mut TileCell,
+    word0_head: Option<usize>,
+    position: TracePoint,
+) -> Option<TileWord0RenderRequest> {
+    let render_request = word0_head.map(|_| TileWord0RenderRequest { position });
+
+    if tile.word6 != RANDOM_POSITION_TILE_WORD6 {
+        tile.word6 = RANDOM_MUTATION_REPLACED_WORD6;
+    }
+
+    render_request
 }
 
 pub fn prepare_tile_for_random_mutation(position: TracePoint, tile: &mut TileCell) -> bool {
@@ -1916,6 +1939,74 @@ mod tests {
                 },
             ]
         );
+    }
+
+    #[test]
+    fn reset_tile_word6_to_random_position_matches_function_0b980() {
+        let mut tile = TileCell {
+            word0: 1,
+            word2: 2,
+            word4: 3,
+            word6: 8,
+        };
+
+        reset_tile_word6_to_random_position_0b980(&mut tile);
+
+        assert_eq!(
+            tile,
+            TileCell {
+                word0: 1,
+                word2: 2,
+                word4: 3,
+                word6: RANDOM_POSITION_TILE_WORD6,
+            }
+        );
+    }
+
+    #[test]
+    fn mark_tile_word6_after_word0_render_matches_function_0b9b3_render_and_replace() {
+        let mut tile = TileCell {
+            word6: 3,
+            ..TileCell::default()
+        };
+
+        assert_eq!(
+            mark_tile_word6_after_word0_render_0b9b3(&mut tile, Some(4), TracePoint::new(7, 9),),
+            Some(TileWord0RenderRequest {
+                position: TracePoint::new(7, 9),
+            })
+        );
+        assert_eq!(tile.word6, RANDOM_MUTATION_REPLACED_WORD6);
+    }
+
+    #[test]
+    fn mark_tile_word6_after_word0_render_matches_function_0b9b3_no_render_when_word0_list_empty() {
+        let mut tile = TileCell {
+            word6: 0,
+            ..TileCell::default()
+        };
+
+        assert_eq!(
+            mark_tile_word6_after_word0_render_0b9b3(&mut tile, None, TracePoint::new(7, 9)),
+            None
+        );
+        assert_eq!(tile.word6, RANDOM_MUTATION_REPLACED_WORD6);
+    }
+
+    #[test]
+    fn mark_tile_word6_after_word0_render_matches_function_0b9b3_preserves_word6_two() {
+        let mut tile = TileCell {
+            word6: RANDOM_POSITION_TILE_WORD6,
+            ..TileCell::default()
+        };
+
+        assert_eq!(
+            mark_tile_word6_after_word0_render_0b9b3(&mut tile, Some(4), TracePoint::new(7, 9),),
+            Some(TileWord0RenderRequest {
+                position: TracePoint::new(7, 9),
+            })
+        );
+        assert_eq!(tile.word6, RANDOM_POSITION_TILE_WORD6);
     }
 
     #[test]

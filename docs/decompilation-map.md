@@ -139,6 +139,12 @@ translation.
   list head when non-null. The BGI draw calls, text/display helper side
   effects, visibility helper internals, and notification helper internals are
   still platform-service boundaries.
+- `0b980`: direct tile terrain reset helper. It writes tile word `+06 = 2` at
+  the supplied x/y position and returns.
+- `0b9b3`: tile replacement/render helper. It resolves tile word `+00` through
+  `[40ac:000a]`; when that table head is non-null it calls render helper
+  `0af5:1432` with the supplied x/y. It then writes tile word `+06 = 6`
+  unless the tile word is already `2`.
 - `0ba4e`: tile/grid setter, writes cell field `+06` through grid base
   `[0108]`. Arguments are x, y, value. Addressing is column-major:
   `x * 0x190 + y * 8`. It conditionally calls a renderer/service before
@@ -340,6 +346,10 @@ translation.
   word `+00` children and tile word `+04` head. The actual renderer,
   text/display, visibility, and notification helper bodies are not translated
   yet.
+- `qmajik::game::trace::{reset_tile_word6_to_random_position_0b980,
+  mark_tile_word6_after_word0_render_0b9b3}`: translated direct terrain-word
+  updates from `0b980` and `0b9b3`; `0b9b3` reports the `0af5:1432` render
+  call profile when the tile word `+00` table head is non-null.
 - `qmajik::game::trace::prepare_tile_for_random_mutation`: translated entry
   tile gate/state change from `0d01d`; later random and object-spawn behavior
   is pending.
