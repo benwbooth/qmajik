@@ -51,6 +51,10 @@ translation.
   `[013b]`, writes glyph byte `0x20`, and ORs the flag byte with `0x01`.
 - `056b0`: clamps a signed value into `0..0x22`.
 - `056dd`: clamps a signed value into `0..0x4c`.
+- `05923`: dice/sum helper. Arguments are `base`, `count`, and `limit`. If
+  `limit == 0`, it returns `base` without rolling. Otherwise it calls helper
+  `07a53(limit)` `count` times using a signed loop comparison and returns
+  `base + sum(rolls)` as a 16-bit value.
 - `0ca45`: object/list table clear. Clears far-pointer tables at
   `[40ac:0012]` length `0x03e8`, `[40ac:000a]` length `0x012c`, and
   `[40ac:000e]` length `0x0041`.
@@ -168,6 +172,8 @@ translation.
   of aux overlay reset `0565b`.
 - `qmajik::game::rng::one_to_inclusive`: translation of helper `07a53`,
   expressed as `raw_random % limit + 1` with the original zero-limit behavior.
+- `qmajik::game::rng::roll_sum_with`: translation of helper `05923`, the
+  base-plus-summed-rolls helper used by spawn effect generation.
 - `qmajik::game::direction::Direction::from_delta`: translation of helper
   `04b4d`.
 - `qmajik::game::viewport::{clamp_viewport_top, clamp_viewport_left}`:
