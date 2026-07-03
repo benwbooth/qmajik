@@ -41,8 +41,19 @@ cd qmajik
 @majik
 ```
 
-No `dosbox`, `dosbox-staging`, or `dosbox-x` command was present in `PATH`
-during this first pass.
+The repo dev shell provides DOSBox Staging 0.82.2. The repeatable oracle
+launcher writes a clean DOSBox config and run directory:
+
+```sh
+nix develop path:/home/ben/src/qmajik -c ./tools/oracle_run_original.sh --dry-run
+```
+
+Screenshots are directed to `analysis/oracle/capture` by default. Optional
+X11/Xwayland automation can send DOSBox screenshot hotkeys:
+
+```sh
+nix develop path:/home/ben/src/qmajik -c ./tools/oracle_run_original.sh --x11-capture --capture-delay 18
+```
 
 ## Payload Notes
 

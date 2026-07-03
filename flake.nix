@@ -35,10 +35,11 @@
               cargo
               clippy
               rustfmt
+              xdotool
             ];
 
             shellHook = ''
-              echo "qmajik dev shell: run ./tools/mz_extract.py, ndisasm, r2, ghidra, or dosbox"
+              echo "qmajik dev shell: run ./tools/mz_extract.py, ndisasm, r2, ghidra, dosbox, or xdotool"
             '';
           };
         }

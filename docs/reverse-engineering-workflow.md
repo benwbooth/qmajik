@@ -59,15 +59,27 @@ Run the original game through DOSBox:
 ./tools/oracle_run_original.sh
 ```
 
-The launch path has been smoke-tested with DOSBox Staging 0.82.2. A timed run
-reached VGA 640x480 graphics mode 12h before the test process was terminated.
-The oracle config pins `cpu_cycles=3000` for repeatable timing.
+The launch path has been smoke-tested with DOSBox Staging 0.82.2 from the Nix
+dev shell. The oracle config pins `cpu_cycles=3000` for repeatable timing and
+writes captures under `analysis/oracle/capture` by default.
 
 Write the oracle DOSBox config without launching the game:
 
 ```sh
 ./tools/oracle_run_original.sh --dry-run
 ```
+
+Capture screenshots through DOSBox's screenshot hotkeys on an X11/Xwayland
+display:
+
+```sh
+./tools/oracle_run_original.sh --x11-capture --capture-delay 18
+```
+
+The capture automation uses `xdotool` to send `Alt+F5` and `Ctrl+F5`. It is
+display-manager dependent; if focus/hotkeys are blocked, launch the script
+without `--x11-capture` and press those hotkeys manually after the game reaches
+graphics mode. DOSBox writes screenshots to the configured capture directory.
 
 ## Agent Workstreams
 
