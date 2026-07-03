@@ -15,6 +15,11 @@ pub const ACTOR_FLAG_SPELLCAST_INTERRUPTIBLE_WHEN_BUMPED: u8 = 0x04;
 pub const WALL_TERRAIN_WORD6: u16 = 3;
 pub const HARD_WALL_TERRAIN_WORD6: u16 = 8;
 pub const WALL_ENTRY_EFFECT_CODE: u16 = 0x87;
+pub const ACTOR_TILE_ENTRY_BLOCKING_OBJECT_EFFECT_CODE: u16 = 0x045c;
+pub const ACTOR_TILE_ENTRY_X_MIN: i16 = 1;
+pub const ACTOR_TILE_ENTRY_X_MAX: i16 = 0x63;
+pub const ACTOR_TILE_ENTRY_Y_MIN: i16 = 1;
+pub const ACTOR_TILE_ENTRY_Y_MAX: i16 = 0x31;
 pub const PIT_TRAP_EFFECT_CODE: u16 = 0x0082;
 pub const WEB_TRAP_EFFECT_CODE: u16 = 0x0093;
 pub const WEB_TRAP_ESCAPE_STRENGTH_DIVISOR: i16 = 6;
@@ -167,6 +172,35 @@ pub struct AirbornePushOffOutcome {
     pub message: Option<AirbornePushOffMessage>,
     pub decision: AirbornePushOffDecision,
     pub current_actor_failed_turn_cost: bool,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ActorTileEntryObjectRecord {
+    pub object_record: usize,
+    pub has_entry_blocking_effect: bool,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ActorTileEntryObjectCheck {
+    pub object_record: usize,
+    pub has_entry_blocking_effect: bool,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ActorTileEntryDecision {
+    EnterTile,
+    BlockedOutOfBounds,
+    BlockedByTerrain,
+    BlockedByActor,
+    BlockedByObjectEffect,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ActorTileEntryOutcome {
+    pub position: ActorMapPosition,
+    pub checked_objects: Vec<ActorTileEntryObjectCheck>,
+    pub decision: ActorTileEntryDecision,
+    pub dos_return: i16,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -702,6 +736,71 @@ where
         message: is_current_actor.then_some(AirbornePushOffMessage::PlayerFeetDangling),
         decision: AirbornePushOffDecision::Blocked,
         current_actor_failed_turn_cost: is_current_actor,
+    }
+}
+
+pub const fn actor_tile_entry_position_is_in_bounds(position: ActorMapPosition) -> bool {
+    position.x >= ACTOR_TILE_ENTRY_X_MIN
+        && position.x <= ACTOR_TILE_ENTRY_X_MAX
+        && position.y >= ACTOR_TILE_ENTRY_Y_MIN
+        && position.y <= ACTOR_TILE_ENTRY_Y_MAX
+}
+
+pub fn plan_actor_tile_entry(
+    position: ActorMapPosition,
+    terrain_word6: u16,
+    has_actor_occupant: bool,
+    tile_objects: &[ActorTileEntryObjectRecord],
+) -> ActorTileEntryOutcome {
+    if !actor_tile_entry_position_is_in_bounds(position) {
+        return ActorTileEntryOutcome {
+            position,
+            checked_objects: Vec::new(),
+            decision: ActorTileEntryDecision::BlockedOutOfBounds,
+            dos_return: DIRECT_ACTOR_MOVEMENT_BLOCKED_DOS_RETURN,
+        };
+    }
+
+    if matches!(terrain_word6, WALL_TERRAIN_WORD6 | HARD_WALL_TERRAIN_WORD6) {
+        return ActorTileEntryOutcome {
+            position,
+            checked_objects: Vec::new(),
+            decision: ActorTileEntryDecision::BlockedByTerrain,
+            dos_return: DIRECT_ACTOR_MOVEMENT_BLOCKED_DOS_RETURN,
+        };
+    }
+
+    if has_actor_occupant {
+        return ActorTileEntryOutcome {
+            position,
+            checked_objects: Vec::new(),
+            decision: ActorTileEntryDecision::BlockedByActor,
+            dos_return: DIRECT_ACTOR_MOVEMENT_BLOCKED_DOS_RETURN,
+        };
+    }
+
+    let mut checked_objects = Vec::new();
+    for object in tile_objects.iter().copied() {
+        checked_objects.push(ActorTileEntryObjectCheck {
+            object_record: object.object_record,
+            has_entry_blocking_effect: object.has_entry_blocking_effect,
+        });
+
+        if object.has_entry_blocking_effect {
+            return ActorTileEntryOutcome {
+                position,
+                checked_objects,
+                decision: ActorTileEntryDecision::BlockedByObjectEffect,
+                dos_return: DIRECT_ACTOR_MOVEMENT_BLOCKED_DOS_RETURN,
+            };
+        }
+    }
+
+    ActorTileEntryOutcome {
+        position,
+        checked_objects,
+        decision: ActorTileEntryDecision::EnterTile,
+        dos_return: DIRECT_ACTOR_MOVEMENT_SUCCESS_DOS_RETURN,
     }
 }
 
@@ -1710,6 +1809,166 @@ mod tests {
             AirbornePushOffDecision::Blocked
         );
         assert!(!blocked_monster_outcome.current_actor_failed_turn_cost);
+    }
+
+    #[test]
+    fn actor_tile_entry_bounds_match_original_map_window() {
+        assert!(actor_tile_entry_position_is_in_bounds(
+            ActorMapPosition::new(ACTOR_TILE_ENTRY_X_MIN, ACTOR_TILE_ENTRY_Y_MIN)
+        ));
+        assert!(actor_tile_entry_position_is_in_bounds(
+            ActorMapPosition::new(ACTOR_TILE_ENTRY_X_MAX, ACTOR_TILE_ENTRY_Y_MAX)
+        ));
+
+        for position in [
+            ActorMapPosition::new(ACTOR_TILE_ENTRY_X_MIN - 1, ACTOR_TILE_ENTRY_Y_MIN),
+            ActorMapPosition::new(ACTOR_TILE_ENTRY_X_MAX + 1, ACTOR_TILE_ENTRY_Y_MIN),
+            ActorMapPosition::new(ACTOR_TILE_ENTRY_X_MIN, ACTOR_TILE_ENTRY_Y_MIN - 1),
+            ActorMapPosition::new(ACTOR_TILE_ENTRY_X_MIN, ACTOR_TILE_ENTRY_Y_MAX + 1),
+        ] {
+            let outcome = plan_actor_tile_entry(
+                position,
+                2,
+                false,
+                &[ActorTileEntryObjectRecord {
+                    object_record: 12,
+                    has_entry_blocking_effect: true,
+                }],
+            );
+
+            assert_eq!(outcome.checked_objects, vec![]);
+            assert_eq!(outcome.decision, ActorTileEntryDecision::BlockedOutOfBounds);
+            assert_eq!(outcome.dos_return, DIRECT_ACTOR_MOVEMENT_BLOCKED_DOS_RETURN);
+        }
+    }
+
+    #[test]
+    fn actor_tile_entry_blocks_wall_terrain_before_object_scan() {
+        for terrain_word6 in [WALL_TERRAIN_WORD6, HARD_WALL_TERRAIN_WORD6] {
+            let outcome = plan_actor_tile_entry(
+                ActorMapPosition::new(10, 20),
+                terrain_word6,
+                false,
+                &[ActorTileEntryObjectRecord {
+                    object_record: 12,
+                    has_entry_blocking_effect: true,
+                }],
+            );
+
+            assert_eq!(outcome.checked_objects, vec![]);
+            assert_eq!(outcome.decision, ActorTileEntryDecision::BlockedByTerrain);
+            assert_eq!(outcome.dos_return, DIRECT_ACTOR_MOVEMENT_BLOCKED_DOS_RETURN);
+        }
+    }
+
+    #[test]
+    fn actor_tile_entry_blocks_actor_occupant_before_object_scan() {
+        let outcome = plan_actor_tile_entry(
+            ActorMapPosition::new(10, 20),
+            2,
+            true,
+            &[ActorTileEntryObjectRecord {
+                object_record: 12,
+                has_entry_blocking_effect: true,
+            }],
+        );
+
+        assert_eq!(outcome.checked_objects, vec![]);
+        assert_eq!(outcome.decision, ActorTileEntryDecision::BlockedByActor);
+        assert_eq!(outcome.dos_return, DIRECT_ACTOR_MOVEMENT_BLOCKED_DOS_RETURN);
+    }
+
+    #[test]
+    fn actor_tile_entry_enters_empty_passable_destination() {
+        let position = ActorMapPosition::new(10, 20);
+        let outcome = plan_actor_tile_entry(position, 2, false, &[]);
+
+        assert_eq!(
+            outcome,
+            ActorTileEntryOutcome {
+                position,
+                checked_objects: vec![],
+                decision: ActorTileEntryDecision::EnterTile,
+                dos_return: DIRECT_ACTOR_MOVEMENT_SUCCESS_DOS_RETURN,
+            }
+        );
+    }
+
+    #[test]
+    fn actor_tile_entry_scans_objects_until_entry_blocking_effect() {
+        let outcome = plan_actor_tile_entry(
+            ActorMapPosition::new(10, 20),
+            2,
+            false,
+            &[
+                ActorTileEntryObjectRecord {
+                    object_record: 7,
+                    has_entry_blocking_effect: false,
+                },
+                ActorTileEntryObjectRecord {
+                    object_record: 8,
+                    has_entry_blocking_effect: true,
+                },
+                ActorTileEntryObjectRecord {
+                    object_record: 9,
+                    has_entry_blocking_effect: true,
+                },
+            ],
+        );
+
+        assert_eq!(
+            outcome.checked_objects,
+            vec![
+                ActorTileEntryObjectCheck {
+                    object_record: 7,
+                    has_entry_blocking_effect: false,
+                },
+                ActorTileEntryObjectCheck {
+                    object_record: 8,
+                    has_entry_blocking_effect: true,
+                },
+            ]
+        );
+        assert_eq!(
+            outcome.decision,
+            ActorTileEntryDecision::BlockedByObjectEffect
+        );
+        assert_eq!(outcome.dos_return, DIRECT_ACTOR_MOVEMENT_BLOCKED_DOS_RETURN);
+    }
+
+    #[test]
+    fn actor_tile_entry_enters_when_object_chain_has_no_blocking_effect() {
+        let outcome = plan_actor_tile_entry(
+            ActorMapPosition::new(10, 20),
+            2,
+            false,
+            &[
+                ActorTileEntryObjectRecord {
+                    object_record: 7,
+                    has_entry_blocking_effect: false,
+                },
+                ActorTileEntryObjectRecord {
+                    object_record: 8,
+                    has_entry_blocking_effect: false,
+                },
+            ],
+        );
+
+        assert_eq!(
+            outcome.checked_objects,
+            vec![
+                ActorTileEntryObjectCheck {
+                    object_record: 7,
+                    has_entry_blocking_effect: false,
+                },
+                ActorTileEntryObjectCheck {
+                    object_record: 8,
+                    has_entry_blocking_effect: false,
+                },
+            ]
+        );
+        assert_eq!(outcome.decision, ActorTileEntryDecision::EnterTile);
+        assert_eq!(outcome.dos_return, DIRECT_ACTOR_MOVEMENT_SUCCESS_DOS_RETURN);
     }
 
     #[test]

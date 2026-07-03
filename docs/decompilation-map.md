@@ -242,12 +242,17 @@ translation.
   with signed `idiv`, increments the quotient, adds it to actor word `+24`, and
   returns `1`. The empty-destination entry gate at `13885..138f2` first calls
   map-entry helper `0af5:1b6a`; a nonzero result enters the destination through
-  the placement/success path. If that fails and tile word `+06` is `3`, it
-  checks wall-entry effect code `0x0087` through `041d:2648`; a nonzero result
-  also enters the destination. Otherwise non-current actors go to the blocked
-  tail. Current actors continue into wall-digging handling for tile word `+06`
-  values `3` or `8`, or into the blocked-destination object/effect path for
-  other terrain. The current-actor wall-digging slice at `13940..13a99` checks
+  the placement/success path. That helper accepts only the original map window
+  x `1..=0x63` and y `1..=0x31`, rejects destination terrain word `+06` values
+  `3` and `8`, rejects an occupied destination actor chain at tile word `+02`,
+  then walks the destination object chain from tile word `+00` and blocks on
+  entry-blocking object effect code `0x045c`. If that helper fails and tile
+  word `+06` is `3`, the direct-movement gate checks wall-entry effect code
+  `0x0087` through `041d:2648`; a nonzero result also enters the destination.
+  Otherwise non-current actors go to the blocked tail. Current actors continue
+  into wall-digging handling for tile word `+06` values `3` or `8`, or into the
+  blocked-destination object/effect path for other terrain. The current-actor
+  wall-digging slice at `13940..13a99` checks
   two held-item references from the actor equipment record at offsets `+04` and
   `+00`. Each candidate must resolve through the category table to descriptor
   `40ae:3f6c` and have byte `+0f == 3`. The first usable candidate triggers
@@ -745,6 +750,11 @@ translation.
   route_direct_actor_movement}`: translates the opening route of direct actor
   movement at `127b:0c00`, including the special-terrain movement flag that
   delegates to helper `127b:1441` before the normal movement body.
+- `qmajik::game::movement::plan_actor_tile_entry`: translation of shared
+  destination-tile entry helper `0af5:1b6a`. It models the original map bounds,
+  terrain blocking for tile word `+06` values `3` and `8`, actor occupancy at
+  tile word `+02`, and destination object-chain scans for entry-blocking effect
+  code `0x045c`.
 - `qmajik::game::movement::plan_standing_tile_trap_movement_gate`: translation
   of the `127b:0c00` standing tile-trap branch at `136c0..136d6` and helper
   `2f51:168c`. When actor flag byte `+30 & 0x40` is clear, direct movement
