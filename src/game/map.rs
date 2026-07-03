@@ -41,6 +41,12 @@ pub struct TileWord0ServiceUpdate {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct TileWord4ServiceUpdate {
+    pub slot: usize,
+    pub detached_head: Option<usize>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct TileWord6SetResult {
     pub word0_service_update: Option<TileWord0ServiceUpdate>,
 }
@@ -159,6 +165,10 @@ pub fn tile_word0_table_head(tile: &TileCell, word0_table: &[Option<usize>]) -> 
     word0_table.get(tile.word0 as usize).copied().flatten()
 }
 
+pub fn tile_word4_table_head(tile: &TileCell, word4_table: &[Option<usize>]) -> Option<usize> {
+    word4_table.get(tile.word4 as usize).copied().flatten()
+}
+
 pub fn apply_tile_word0_service_0c382(
     tile: &mut TileCell,
     word0_table: &mut [Option<usize>],
@@ -173,6 +183,25 @@ pub fn apply_tile_word0_service_0c382(
     tile.word0 = 0;
 
     Some(TileWord0ServiceUpdate {
+        slot,
+        detached_head,
+    })
+}
+
+pub fn apply_tile_word4_service_0c4e2(
+    tile: &mut TileCell,
+    word4_table: &mut [Option<usize>],
+) -> Option<TileWord4ServiceUpdate> {
+    if tile.word4 == 0 {
+        return None;
+    }
+
+    let slot = tile.word4 as usize;
+    let table_slot = word4_table.get_mut(slot)?;
+    let detached_head = table_slot.take();
+    tile.word4 = 0;
+
+    Some(TileWord4ServiceUpdate {
         slot,
         detached_head,
     })
@@ -378,6 +407,89 @@ mod tests {
         );
         assert_eq!(tile, TileCell::default());
         assert_eq!(word0_table[0], Some(99));
+    }
+
+    #[test]
+    fn apply_tile_word4_service_0c4e2_clears_tile_and_table_slot() {
+        let mut tile = TileCell {
+            word0: 1,
+            word2: 2,
+            word4: 4,
+            word6: 8,
+        };
+        let mut word4_table = vec![None; 0x03e8];
+        word4_table[4] = Some(99);
+
+        assert_eq!(
+            apply_tile_word4_service_0c4e2(&mut tile, &mut word4_table),
+            Some(TileWord4ServiceUpdate {
+                slot: 4,
+                detached_head: Some(99),
+            })
+        );
+        assert_eq!(
+            tile,
+            TileCell {
+                word0: 1,
+                word2: 2,
+                word4: 0,
+                word6: 8,
+            }
+        );
+        assert_eq!(word4_table[4], None);
+    }
+
+    #[test]
+    fn apply_tile_word4_service_0c4e2_returns_when_tile_word4_is_zero() {
+        let mut tile = TileCell::default();
+        let mut word4_table = vec![None; 0x03e8];
+        word4_table[0] = Some(99);
+
+        assert_eq!(
+            apply_tile_word4_service_0c4e2(&mut tile, &mut word4_table),
+            None
+        );
+        assert_eq!(tile, TileCell::default());
+        assert_eq!(word4_table[0], Some(99));
+    }
+
+    #[test]
+    fn apply_tile_word4_service_0c4e2_clears_tile_when_table_slot_is_null() {
+        let mut tile = TileCell {
+            word4: 4,
+            ..TileCell::default()
+        };
+        let mut word4_table = vec![None; 0x03e8];
+
+        assert_eq!(
+            apply_tile_word4_service_0c4e2(&mut tile, &mut word4_table),
+            Some(TileWord4ServiceUpdate {
+                slot: 4,
+                detached_head: None,
+            })
+        );
+        assert_eq!(tile.word4, 0);
+        assert_eq!(word4_table[4], None);
+    }
+
+    #[test]
+    fn apply_tile_word4_service_0c4e2_accepts_last_table_slot() {
+        let mut tile = TileCell {
+            word4: 0x03e7,
+            ..TileCell::default()
+        };
+        let mut word4_table = vec![None; 0x03e8];
+        word4_table[0x03e7] = Some(99);
+
+        assert_eq!(
+            apply_tile_word4_service_0c4e2(&mut tile, &mut word4_table),
+            Some(TileWord4ServiceUpdate {
+                slot: 0x03e7,
+                detached_head: Some(99),
+            })
+        );
+        assert_eq!(tile.word4, 0);
+        assert_eq!(word4_table[0x03e7], None);
     }
 
     #[test]

@@ -155,6 +155,9 @@ translation.
   immediately when tile word `+00` is zero. Otherwise it passes the
   `[40ac:000a][tile.word0]` far pointer to helper `337f:06be`, clears that
   word0 table slot, and then clears tile word `+00`.
+- `0c4e2`: tile word4 cleanup service. It returns immediately when tile word
+  `+04` is zero. Otherwise it passes `[40ac:0012][tile.word4]` to helper
+  `337f:0767`, clears that word4 table slot, and then clears tile word `+04`.
 - `0d01d`: random valid tile/entity placement or terrain mutation. Proven
   entry behavior: position must pass `09854`; tile field `+06 == 8` aborts;
   tile field `+06 == 3` is rewritten to `6`; then the tile `+00` object list
@@ -288,6 +291,8 @@ translation.
   GameMap::set_tile_word6_0ba4e}`: translated tile word0 cleanup service
   `0af5:1432` plus the tile setter state change and cleanup call profile from
   `0ba4e`.
+- `qmajik::game::map::apply_tile_word4_service_0c4e2`: translated tile word4
+  cleanup service from `0c4e2`.
 - `qmajik::game::map::GameMap::clear_aux_glyphs_and_set_flag1`: translation
   of aux overlay reset `0565b`.
 - `qmajik::game::rng::one_to_inclusive`: translation of helper `07a53`,
