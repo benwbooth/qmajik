@@ -70,6 +70,7 @@ pub const ADVENTURE_EFFECT_CALLBACK_DISPEL_SPIRIT_CLOUD_SELECTOR: u16 = 81;
 pub const ADVENTURE_EFFECT_CALLBACK_FEAR_TURN_AWAY_SELECTOR: u16 = 93;
 pub const ADVENTURE_EFFECT_CALLBACK_RESTORE_MAGIC_ENERGY_SELECTOR: u16 = 97;
 pub const ADVENTURE_EFFECT_CALLBACK_FADE_MAGIC_AURA_SELECTOR: u16 = 102;
+pub const ADVENTURE_EFFECT_CALLBACK_RUNNING_AWAY_STATUS_SELECTOR: u16 = 140;
 pub const ADVENTURE_EFFECT_CALLBACK_DECAY_TIMED_STATUS_SELECTOR: u16 = 143;
 pub const ADVENTURE_STATUS_CHILD_KIND_003C: u16 = 0x003c;
 pub const ADVENTURE_STATUS_CHILD_CALLBACK_SELECTOR_0080: u16 = 0x0080;
@@ -97,6 +98,9 @@ pub const RUNNING_AWAY_FEAR_CONTROL_MODE: u16 = 0x0001;
 pub const RUNNING_AWAY_FEAR_CHILD_WORD_08: u16 = 0x00a9;
 pub const RUNNING_AWAY_FEAR_CHILD_CALLBACK_SELECTOR: u16 = 0x008c;
 pub const RUNNING_AWAY_FEAR_CHILD_EFFECT_CODE: u16 = 0x0414;
+pub const RUNNING_AWAY_STATUS_RECOVERY_ROLL_LIMIT: u16 = 0x0a;
+pub const RUNNING_AWAY_STATUS_RECOVERY_MAX_EXCLUSIVE: u16 = 0x04;
+pub const RUNNING_AWAY_STATUS_TRAIL_RENDER_MODE: u16 = 0x0004;
 pub const MAGIC_ENERGY_RESTORE_DIVISOR: i16 = 0x1e;
 pub const MAGIC_AURA_EFFECT_WORD_08_FLAG: u16 = 0x8000;
 pub const TIMED_STATUS_DECAY_DIVISOR: i16 = 0x0a;
@@ -518,6 +522,63 @@ pub struct RunningAwayFearOutcome {
     pub child_effect_call: RunningAwayFearChildEffectCall,
     pub monster_name_call: Option<RunningAwayFearMonsterNameCall>,
     pub message: Option<RunningAwayFearMessage>,
+    pub dos_return: i16,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum RunningAwayStatusMessage {
+    YouAreMoreInControlOfYourFeet,
+    MonsterRegainedControlOfFeet,
+    YouAreStillRunningAway,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum RunningAwayStatusMovementCall {
+    MoveActor28440cde {
+        affected_actor_record_index: usize,
+        direction: Direction,
+    },
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum RunningAwayStatusRemovalCall {
+    RemoveRunningAwayStatus041d2a22 {
+        affected_actor_record_index: usize,
+        running_away_effect_record_index: usize,
+    },
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum RunningAwayStatusMonsterNameCall {
+    ResolveMonsterName0f48005f { affected_actor_record_index: usize },
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum RunningAwayStatusCurrentActorCall {
+    CheckCurrentActorScreenState041d19e1 {
+        affected_actor_record_index: usize,
+    },
+    RenderRunningAwayTrail041d153a {
+        position: TracePoint,
+        direction: Direction,
+        render_mode: u16,
+        display_glyph_byte_2e: u8,
+    },
+    RefreshCurrentActorDisplay1de82d71 {
+        affected_actor_record_index: usize,
+    },
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct RunningAwayStatusOutcome {
+    pub movement_call: RunningAwayStatusMovementCall,
+    pub recovery_roll_1_to_10: u16,
+    pub removal_call: Option<RunningAwayStatusRemovalCall>,
+    pub monster_name_call: Option<RunningAwayStatusMonsterNameCall>,
+    pub current_actor_screen_check_call: Option<RunningAwayStatusCurrentActorCall>,
+    pub current_actor_trail_render_call: Option<RunningAwayStatusCurrentActorCall>,
+    pub current_actor_display_refresh_call: Option<RunningAwayStatusCurrentActorCall>,
+    pub message: Option<RunningAwayStatusMessage>,
     pub dos_return: i16,
 }
 
@@ -1694,6 +1755,86 @@ where
         } else {
             visible_monster_message.then_some(RunningAwayFearMessage::MonsterRunsAway)
         },
+        dos_return: 1,
+    }
+}
+
+pub fn running_away_status_effect_21b31223(
+    affected_actor_record_index: usize,
+    running_away_effect_record_index: usize,
+    running_direction: Direction,
+    recovery_roll_1_to_10: u16,
+    affected_actor_is_current_actor: bool,
+    affected_actor_visible_to_current_actor: bool,
+    current_actor_screen_check_nonzero: bool,
+    affected_actor_position: TracePoint,
+    affected_actor_display_glyph_byte_2e: u8,
+) -> RunningAwayStatusOutcome {
+    let movement_call = RunningAwayStatusMovementCall::MoveActor28440cde {
+        affected_actor_record_index,
+        direction: running_direction,
+    };
+
+    if recovery_roll_1_to_10 < RUNNING_AWAY_STATUS_RECOVERY_MAX_EXCLUSIVE {
+        return RunningAwayStatusOutcome {
+            movement_call,
+            recovery_roll_1_to_10,
+            removal_call: Some(
+                RunningAwayStatusRemovalCall::RemoveRunningAwayStatus041d2a22 {
+                    affected_actor_record_index,
+                    running_away_effect_record_index,
+                },
+            ),
+            monster_name_call: (!affected_actor_is_current_actor
+                && affected_actor_visible_to_current_actor)
+                .then_some(
+                    RunningAwayStatusMonsterNameCall::ResolveMonsterName0f48005f {
+                        affected_actor_record_index,
+                    },
+                ),
+            current_actor_screen_check_call: None,
+            current_actor_trail_render_call: None,
+            current_actor_display_refresh_call: None,
+            message: if affected_actor_is_current_actor {
+                Some(RunningAwayStatusMessage::YouAreMoreInControlOfYourFeet)
+            } else {
+                affected_actor_visible_to_current_actor
+                    .then_some(RunningAwayStatusMessage::MonsterRegainedControlOfFeet)
+            },
+            dos_return: 1,
+        };
+    }
+
+    let current_actor_screen_check_call = affected_actor_is_current_actor.then_some(
+        RunningAwayStatusCurrentActorCall::CheckCurrentActorScreenState041d19e1 {
+            affected_actor_record_index,
+        },
+    );
+    let current_actor_trail_render_call =
+        (affected_actor_is_current_actor && !current_actor_screen_check_nonzero).then_some(
+            RunningAwayStatusCurrentActorCall::RenderRunningAwayTrail041d153a {
+                position: affected_actor_position,
+                direction: running_direction,
+                render_mode: RUNNING_AWAY_STATUS_TRAIL_RENDER_MODE,
+                display_glyph_byte_2e: affected_actor_display_glyph_byte_2e,
+            },
+        );
+    let current_actor_display_refresh_call = affected_actor_is_current_actor.then_some(
+        RunningAwayStatusCurrentActorCall::RefreshCurrentActorDisplay1de82d71 {
+            affected_actor_record_index,
+        },
+    );
+
+    RunningAwayStatusOutcome {
+        movement_call,
+        recovery_roll_1_to_10,
+        removal_call: None,
+        monster_name_call: None,
+        current_actor_screen_check_call,
+        current_actor_trail_render_call,
+        current_actor_display_refresh_call,
+        message: affected_actor_is_current_actor
+            .then_some(RunningAwayStatusMessage::YouAreStillRunningAway),
         dos_return: 1,
     }
 }
@@ -4971,6 +5112,236 @@ mod tests {
             }
         );
         assert_eq!(fallback_rolls.next(), None);
+    }
+
+    #[test]
+    fn running_away_status_effect_matches_selector_140_current_actor_recovers() {
+        assert_eq!(
+            running_away_status_effect_21b31223(
+                7,
+                3,
+                Direction::UpRight,
+                RUNNING_AWAY_STATUS_RECOVERY_MAX_EXCLUSIVE - 1,
+                true,
+                false,
+                false,
+                TracePoint { x: 12, y: 9 },
+                0x40,
+            ),
+            RunningAwayStatusOutcome {
+                movement_call: RunningAwayStatusMovementCall::MoveActor28440cde {
+                    affected_actor_record_index: 7,
+                    direction: Direction::UpRight,
+                },
+                recovery_roll_1_to_10: RUNNING_AWAY_STATUS_RECOVERY_MAX_EXCLUSIVE - 1,
+                removal_call: Some(
+                    RunningAwayStatusRemovalCall::RemoveRunningAwayStatus041d2a22 {
+                        affected_actor_record_index: 7,
+                        running_away_effect_record_index: 3,
+                    },
+                ),
+                monster_name_call: None,
+                current_actor_screen_check_call: None,
+                current_actor_trail_render_call: None,
+                current_actor_display_refresh_call: None,
+                message: Some(RunningAwayStatusMessage::YouAreMoreInControlOfYourFeet),
+                dos_return: 1,
+            }
+        );
+    }
+
+    #[test]
+    fn running_away_status_effect_matches_selector_140_visible_monster_recovers() {
+        assert_eq!(
+            running_away_status_effect_21b31223(
+                7,
+                3,
+                Direction::Down,
+                1,
+                false,
+                true,
+                false,
+                TracePoint { x: 12, y: 9 },
+                0x40,
+            ),
+            RunningAwayStatusOutcome {
+                movement_call: RunningAwayStatusMovementCall::MoveActor28440cde {
+                    affected_actor_record_index: 7,
+                    direction: Direction::Down,
+                },
+                recovery_roll_1_to_10: 1,
+                removal_call: Some(
+                    RunningAwayStatusRemovalCall::RemoveRunningAwayStatus041d2a22 {
+                        affected_actor_record_index: 7,
+                        running_away_effect_record_index: 3,
+                    },
+                ),
+                monster_name_call: Some(
+                    RunningAwayStatusMonsterNameCall::ResolveMonsterName0f48005f {
+                        affected_actor_record_index: 7,
+                    },
+                ),
+                current_actor_screen_check_call: None,
+                current_actor_trail_render_call: None,
+                current_actor_display_refresh_call: None,
+                message: Some(RunningAwayStatusMessage::MonsterRegainedControlOfFeet),
+                dos_return: 1,
+            }
+        );
+    }
+
+    #[test]
+    fn running_away_status_effect_matches_selector_140_hidden_monster_recovers_silently() {
+        assert_eq!(
+            running_away_status_effect_21b31223(
+                7,
+                3,
+                Direction::Left,
+                1,
+                false,
+                false,
+                false,
+                TracePoint { x: 12, y: 9 },
+                0x40,
+            ),
+            RunningAwayStatusOutcome {
+                movement_call: RunningAwayStatusMovementCall::MoveActor28440cde {
+                    affected_actor_record_index: 7,
+                    direction: Direction::Left,
+                },
+                recovery_roll_1_to_10: 1,
+                removal_call: Some(
+                    RunningAwayStatusRemovalCall::RemoveRunningAwayStatus041d2a22 {
+                        affected_actor_record_index: 7,
+                        running_away_effect_record_index: 3,
+                    },
+                ),
+                monster_name_call: None,
+                current_actor_screen_check_call: None,
+                current_actor_trail_render_call: None,
+                current_actor_display_refresh_call: None,
+                message: None,
+                dos_return: 1,
+            }
+        );
+    }
+
+    #[test]
+    fn running_away_status_effect_matches_selector_140_current_actor_keeps_running_with_trail_render(
+    ) {
+        assert_eq!(
+            running_away_status_effect_21b31223(
+                7,
+                3,
+                Direction::DownLeft,
+                RUNNING_AWAY_STATUS_RECOVERY_MAX_EXCLUSIVE,
+                true,
+                false,
+                false,
+                TracePoint { x: 12, y: 9 },
+                0x40,
+            ),
+            RunningAwayStatusOutcome {
+                movement_call: RunningAwayStatusMovementCall::MoveActor28440cde {
+                    affected_actor_record_index: 7,
+                    direction: Direction::DownLeft,
+                },
+                recovery_roll_1_to_10: RUNNING_AWAY_STATUS_RECOVERY_MAX_EXCLUSIVE,
+                removal_call: None,
+                monster_name_call: None,
+                current_actor_screen_check_call: Some(
+                    RunningAwayStatusCurrentActorCall::CheckCurrentActorScreenState041d19e1 {
+                        affected_actor_record_index: 7,
+                    },
+                ),
+                current_actor_trail_render_call: Some(
+                    RunningAwayStatusCurrentActorCall::RenderRunningAwayTrail041d153a {
+                        position: TracePoint { x: 12, y: 9 },
+                        direction: Direction::DownLeft,
+                        render_mode: RUNNING_AWAY_STATUS_TRAIL_RENDER_MODE,
+                        display_glyph_byte_2e: 0x40,
+                    },
+                ),
+                current_actor_display_refresh_call: Some(
+                    RunningAwayStatusCurrentActorCall::RefreshCurrentActorDisplay1de82d71 {
+                        affected_actor_record_index: 7,
+                    },
+                ),
+                message: Some(RunningAwayStatusMessage::YouAreStillRunningAway),
+                dos_return: 1,
+            }
+        );
+    }
+
+    #[test]
+    fn running_away_status_effect_matches_selector_140_current_actor_screen_check_skips_trail_render(
+    ) {
+        assert_eq!(
+            running_away_status_effect_21b31223(
+                7,
+                3,
+                Direction::DownLeft,
+                RUNNING_AWAY_STATUS_RECOVERY_ROLL_LIMIT,
+                true,
+                false,
+                true,
+                TracePoint { x: 12, y: 9 },
+                0x40,
+            ),
+            RunningAwayStatusOutcome {
+                movement_call: RunningAwayStatusMovementCall::MoveActor28440cde {
+                    affected_actor_record_index: 7,
+                    direction: Direction::DownLeft,
+                },
+                recovery_roll_1_to_10: RUNNING_AWAY_STATUS_RECOVERY_ROLL_LIMIT,
+                removal_call: None,
+                monster_name_call: None,
+                current_actor_screen_check_call: Some(
+                    RunningAwayStatusCurrentActorCall::CheckCurrentActorScreenState041d19e1 {
+                        affected_actor_record_index: 7,
+                    },
+                ),
+                current_actor_trail_render_call: None,
+                current_actor_display_refresh_call: Some(
+                    RunningAwayStatusCurrentActorCall::RefreshCurrentActorDisplay1de82d71 {
+                        affected_actor_record_index: 7,
+                    },
+                ),
+                message: Some(RunningAwayStatusMessage::YouAreStillRunningAway),
+                dos_return: 1,
+            }
+        );
+    }
+
+    #[test]
+    fn running_away_status_effect_matches_selector_140_non_current_actor_keeps_running_silently() {
+        assert_eq!(
+            running_away_status_effect_21b31223(
+                7,
+                3,
+                Direction::Right,
+                RUNNING_AWAY_STATUS_RECOVERY_MAX_EXCLUSIVE,
+                false,
+                true,
+                false,
+                TracePoint { x: 12, y: 9 },
+                0x40,
+            ),
+            RunningAwayStatusOutcome {
+                movement_call: RunningAwayStatusMovementCall::MoveActor28440cde {
+                    affected_actor_record_index: 7,
+                    direction: Direction::Right,
+                },
+                recovery_roll_1_to_10: RUNNING_AWAY_STATUS_RECOVERY_MAX_EXCLUSIVE,
+                removal_call: None,
+                monster_name_call: None,
+                current_actor_screen_check_call: None,
+                current_actor_trail_render_call: None,
+                current_actor_display_refresh_call: None,
+                message: None,
+                dos_return: 1,
+            }
+        );
     }
 
     #[test]

@@ -206,6 +206,19 @@ translation.
   `041d:2ce5` with the source record, then the callback emits `the magical
   aura fades away` and returns `1`. If no matching aura is found, it performs no
   helper call, emits no message, and still returns `1`.
+- `21b3:1223` (`22d53` flat): adventure-effect callback selector `140`,
+  running-away/fleeing status. This is the callback selector `0x008c` installed
+  by the selector `93` running-away fear helper. It first calls movement helper
+  `2844:0cde` with the affected actor and the status record's word `+12` as the
+  direction. It then rolls `07a53(10)`; rolls below `4` recover from running
+  away, emitting `you are more in control of your feet` for the current actor,
+  or visible-monster text `the <name> has regained control over it's feet`, then
+  removing the running-away status record through `041d:2a22`. Rolls `4` and
+  above leave the status attached. On that still-running path, only the current
+  actor gets follow-up screen/display calls: `041d:19e1`, optional
+  `041d:153a` when that check returns zero using render mode `4`, then
+  `1de8:2d71`, and the message `you are still running away`. It returns `1` on
+  every path.
 - `21b3:1904` (`23434` flat): adventure-effect callback selector `143`,
   decay a timed status effect. It reads the triggering effect's signed word
   `+12`, divides it by `10` using `cwd`/`idiv`, subtracts that signed quotient
@@ -651,6 +664,15 @@ translation.
   including the source `+14` effect-list scan, high-bit aura marker on word
   `+08`, signed strength comparison against the triggering effect magnitude,
   `041d:2ce5` removal call plan, fade message, and DOS return value `1`.
+- `qmajik::game::trace::running_away_status_effect_21b31223`: translated
+  adventure-effect callback selector `140` as the running-away/fleeing status
+  callback installed by selector `93`, including the forced `2844:0cde`
+  movement call, `07a53(10) < 4` recovery gate, current-actor and
+  visible-monster recovery messages, `041d:2a22` status removal call, the
+  still-running current-actor screen/display call profile through
+  `041d:19e1`, optional `041d:153a`, and `1de8:2d71`, the
+  `you are still running away` message, and DOS return value `1` on every
+  path.
 - `qmajik::game::trace::decay_timed_status_effect_21b31904`: translated
   adventure-effect callback selector `143` as a timed-status decay effect,
   including signed `word +12 / 10` quotient arithmetic, wrapping raw-word
