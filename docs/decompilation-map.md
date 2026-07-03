@@ -144,6 +144,14 @@ translation.
   `[4057:0143]/[4057:0145]` or `the monster can see again` for other sources,
   clears that bit with `&= 0x7f`, and returns `1`. When the bit is not set, it
   emits `you were not blind!` or `it was not blind!` and returns `0`.
+- `21b3:1608` (`23138` flat): adventure-effect callback selector `80`,
+  confused random step. It rolls `07a53(20)` and returns `0` unless the roll is
+  `1`. On a trigger, if the source record has a non-null target far pointer in
+  `+0c/+0e` that differs from the active target far pointer in `+10/+12`, it
+  copies `+0c/+0e` into `+10/+12` and returns `0` before any message or
+  movement. Otherwise it emits `WHA' HUH?` only when the source is the current
+  actor, rerolls `07a53(9)` until the keypad result is not `5`, calls direction
+  helper `127b:0c00`, calls movement helper `2844:0008`, and returns `1`.
 - `21b3:16b8` (`231e8` flat): adventure-effect callback selector `81`,
   dispel spirit cloud. It calls lookup/helper `041d:2648` with code `0x008b`
   and source record key words `+08` and `+0a`. When a record is found it calls
@@ -571,6 +579,12 @@ translation.
   the `07a53(10) >= 6` activation gate, rejected keypad `5` rerolls from
   `07a53(9)`, selected keypad direction, and the boundary that returns either
   immediate zero or the still-pending `2844:0cde` movement helper result.
+- `qmajik::game::trace::confused_random_step_effect_21b31608`: translated
+  adventure-effect callback selector `80` as the confusion status random-step
+  effect, including the 1-in-20 trigger gate, source target-link refresh from
+  `+0c/+0e` to `+10/+12`, current-actor `WHA' HUH?` message, rejected keypad
+  `5` rerolls, `127b:0c00` direction setup, `2844:0008` movement call, and DOS
+  return value split between target refresh/no-trigger `0` and moved `1`.
 - `qmajik::game::trace::dispel_spirit_cloud_effect_21b316b8`: translated
   adventure-effect callback selector `81` as a spirit-cloud dispel call plan,
   including the `0x008b` source-keyed lookup, found-record apply call

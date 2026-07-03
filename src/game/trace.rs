@@ -64,6 +64,7 @@ pub const ADVENTURE_EFFECT_CALLBACK_TRAP_DOOR_NEAR_MISS_SELECTOR: u16 = 55;
 pub const ADVENTURE_EFFECT_CALLBACK_RANDOM_MOVE_SELECTOR: u16 = 61;
 pub const ADVENTURE_EFFECT_CALLBACK_REGENERATE_HIT_POINTS_SELECTOR: u16 = 66;
 pub const ADVENTURE_EFFECT_CALLBACK_CLEAR_BLINDNESS_SELECTOR: u16 = 78;
+pub const ADVENTURE_EFFECT_CALLBACK_CONFUSED_RANDOM_STEP_SELECTOR: u16 = 80;
 pub const ADVENTURE_EFFECT_CALLBACK_DISPEL_SPIRIT_CLOUD_SELECTOR: u16 = 81;
 pub const ADVENTURE_EFFECT_CALLBACK_RESTORE_MAGIC_ENERGY_SELECTOR: u16 = 97;
 pub const ADVENTURE_EFFECT_CALLBACK_FADE_MAGIC_AURA_SELECTOR: u16 = 102;
@@ -75,6 +76,8 @@ pub const CHARMED_RANDOM_STEP_ROLL_LIMIT: u16 = 0x14;
 pub const CHARMED_RANDOM_STEP_TRIGGER_ROLL: u16 = 0x01;
 pub const CHARMED_RANDOM_STEP_TRIGGER_MAX_EXCLUSIVE: u16 = 0x02;
 pub const CHARMED_CONTROL_FLAGS_MODE_STILL_CHARMED: u16 = 0x0001;
+pub const CONFUSED_RANDOM_STEP_ROLL_LIMIT: u16 = 0x14;
+pub const CONFUSED_RANDOM_STEP_TRIGGER_MAX_EXCLUSIVE: u16 = 0x02;
 pub const HIT_POINT_REGENERATION_DIVISOR: i16 = 0x0a;
 pub const HIT_POINT_REGENERATION_MESSAGE_ROLL_LIMIT: u16 = 0x0a;
 pub const HIT_POINT_REGENERATION_MESSAGE_ACCEPT_MAX_EXCLUSIVE: u16 = 0x06;
@@ -292,6 +295,47 @@ pub struct CharmedRandomStepOutcome {
     pub movement_direction: Option<Direction>,
     pub direction_call: Option<CharmedRandomStepDirectionCall>,
     pub movement_call: Option<CharmedRandomStepMovementCall>,
+    pub dos_return: i16,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct ConfusedActorTargetLinks {
+    pub pending_target_far_pointer_0c_0e: Option<usize>,
+    pub active_target_far_pointer_10_12: Option<usize>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ConfusedRandomStepMessage {
+    WhaHuh,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ConfusedRandomStepTargetRefresh {
+    pub copied_target_far_pointer: usize,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ConfusedRandomStepDirectionCall {
+    SetActorDirection127b0c00 {
+        source_record_index: usize,
+        direction: Direction,
+    },
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ConfusedRandomStepMovementCall {
+    MoveActor28440008 { source_record_index: usize },
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ConfusedRandomStepOutcome {
+    pub activation_roll_1_to_20: u16,
+    pub target_refresh: Option<ConfusedRandomStepTargetRefresh>,
+    pub rejected_center_direction_rolls: usize,
+    pub message: Option<ConfusedRandomStepMessage>,
+    pub movement_direction: Option<Direction>,
+    pub direction_call: Option<ConfusedRandomStepDirectionCall>,
+    pub movement_call: Option<ConfusedRandomStepMovementCall>,
     pub dos_return: i16,
 }
 
@@ -1152,6 +1196,75 @@ where
                 direction,
             }),
             movement_call: Some(CharmedRandomStepMovementCall::MoveActor28440008 {
+                source_record_index,
+            }),
+            dos_return: 1,
+        };
+    }
+}
+
+pub fn confused_random_step_effect_21b31608<F>(
+    source_record_index: usize,
+    source_is_current_actor: bool,
+    activation_roll_1_to_20: u16,
+    target_links: &mut ConfusedActorTargetLinks,
+    mut direction_roll_1_to_9: F,
+) -> ConfusedRandomStepOutcome
+where
+    F: FnMut() -> u16,
+{
+    if activation_roll_1_to_20 >= CONFUSED_RANDOM_STEP_TRIGGER_MAX_EXCLUSIVE {
+        return ConfusedRandomStepOutcome {
+            activation_roll_1_to_20,
+            target_refresh: None,
+            rejected_center_direction_rolls: 0,
+            message: None,
+            movement_direction: None,
+            direction_call: None,
+            movement_call: None,
+            dos_return: 0,
+        };
+    }
+
+    if let Some(pending_target) = target_links.pending_target_far_pointer_0c_0e {
+        if target_links.active_target_far_pointer_10_12 != Some(pending_target) {
+            target_links.active_target_far_pointer_10_12 = Some(pending_target);
+            return ConfusedRandomStepOutcome {
+                activation_roll_1_to_20,
+                target_refresh: Some(ConfusedRandomStepTargetRefresh {
+                    copied_target_far_pointer: pending_target,
+                }),
+                rejected_center_direction_rolls: 0,
+                message: None,
+                movement_direction: None,
+                direction_call: None,
+                movement_call: None,
+                dos_return: 0,
+            };
+        }
+    }
+
+    let mut rejected_center_direction_rolls = 0;
+    loop {
+        let direction_roll = direction_roll_1_to_9();
+        if direction_roll == RANDOM_MOVE_CENTER_KEYPAD_ROLL {
+            rejected_center_direction_rolls += 1;
+            continue;
+        }
+
+        let direction = keypad_direction_roll_284406c1(direction_roll)
+            .expect("DOS confused random-step roll must be in 1..=9 and not 5");
+        return ConfusedRandomStepOutcome {
+            activation_roll_1_to_20,
+            target_refresh: None,
+            rejected_center_direction_rolls,
+            message: source_is_current_actor.then_some(ConfusedRandomStepMessage::WhaHuh),
+            movement_direction: Some(direction),
+            direction_call: Some(ConfusedRandomStepDirectionCall::SetActorDirection127b0c00 {
+                source_record_index,
+                direction,
+            }),
+            movement_call: Some(ConfusedRandomStepMovementCall::MoveActor28440008 {
                 source_record_index,
             }),
             dos_return: 1,
@@ -3710,6 +3823,180 @@ mod tests {
                 dos_return: 1,
             }
         );
+    }
+
+    #[test]
+    fn confused_random_step_effect_matches_selector_80_activation_miss() {
+        let mut target_links = ConfusedActorTargetLinks {
+            pending_target_far_pointer_0c_0e: Some(12),
+            active_target_far_pointer_10_12: Some(8),
+        };
+        let mut direction_roll_calls = 0;
+
+        assert_eq!(
+            confused_random_step_effect_21b31608(4, true, 2, &mut target_links, || {
+                direction_roll_calls += 1;
+                Direction::Right.keypad() as u16
+            }),
+            ConfusedRandomStepOutcome {
+                activation_roll_1_to_20: 2,
+                target_refresh: None,
+                rejected_center_direction_rolls: 0,
+                message: None,
+                movement_direction: None,
+                direction_call: None,
+                movement_call: None,
+                dos_return: 0,
+            }
+        );
+        assert_eq!(direction_roll_calls, 0);
+        assert_eq!(
+            target_links,
+            ConfusedActorTargetLinks {
+                pending_target_far_pointer_0c_0e: Some(12),
+                active_target_far_pointer_10_12: Some(8),
+            }
+        );
+    }
+
+    #[test]
+    fn confused_random_step_effect_matches_selector_80_target_refresh_short_circuit() {
+        let mut target_links = ConfusedActorTargetLinks {
+            pending_target_far_pointer_0c_0e: Some(12),
+            active_target_far_pointer_10_12: Some(8),
+        };
+        let mut direction_roll_calls = 0;
+
+        assert_eq!(
+            confused_random_step_effect_21b31608(4, true, 1, &mut target_links, || {
+                direction_roll_calls += 1;
+                Direction::Right.keypad() as u16
+            }),
+            ConfusedRandomStepOutcome {
+                activation_roll_1_to_20: 1,
+                target_refresh: Some(ConfusedRandomStepTargetRefresh {
+                    copied_target_far_pointer: 12,
+                }),
+                rejected_center_direction_rolls: 0,
+                message: None,
+                movement_direction: None,
+                direction_call: None,
+                movement_call: None,
+                dos_return: 0,
+            }
+        );
+        assert_eq!(direction_roll_calls, 0);
+        assert_eq!(
+            target_links,
+            ConfusedActorTargetLinks {
+                pending_target_far_pointer_0c_0e: Some(12),
+                active_target_far_pointer_10_12: Some(12),
+            }
+        );
+    }
+
+    #[test]
+    fn confused_random_step_effect_matches_selector_80_null_pending_target_keeps_active_target() {
+        let mut target_links = ConfusedActorTargetLinks {
+            pending_target_far_pointer_0c_0e: None,
+            active_target_far_pointer_10_12: Some(12),
+        };
+
+        assert_eq!(
+            confused_random_step_effect_21b31608(4, false, 1, &mut target_links, || {
+                Direction::Right.keypad() as u16
+            }),
+            ConfusedRandomStepOutcome {
+                activation_roll_1_to_20: 1,
+                target_refresh: None,
+                rejected_center_direction_rolls: 0,
+                message: None,
+                movement_direction: Some(Direction::Right),
+                direction_call: Some(ConfusedRandomStepDirectionCall::SetActorDirection127b0c00 {
+                    source_record_index: 4,
+                    direction: Direction::Right,
+                }),
+                movement_call: Some(ConfusedRandomStepMovementCall::MoveActor28440008 {
+                    source_record_index: 4,
+                }),
+                dos_return: 1,
+            }
+        );
+        assert_eq!(
+            target_links,
+            ConfusedActorTargetLinks {
+                pending_target_far_pointer_0c_0e: None,
+                active_target_far_pointer_10_12: Some(12),
+            }
+        );
+    }
+
+    #[test]
+    fn confused_random_step_effect_matches_selector_80_current_actor_message_path() {
+        let mut target_links = ConfusedActorTargetLinks {
+            pending_target_far_pointer_0c_0e: Some(12),
+            active_target_far_pointer_10_12: Some(12),
+        };
+        let direction_roll = Direction::DownRight.keypad() as u16;
+
+        assert_eq!(
+            confused_random_step_effect_21b31608(4, true, 1, &mut target_links, || direction_roll),
+            ConfusedRandomStepOutcome {
+                activation_roll_1_to_20: 1,
+                target_refresh: None,
+                rejected_center_direction_rolls: 0,
+                message: Some(ConfusedRandomStepMessage::WhaHuh),
+                movement_direction: Some(Direction::DownRight),
+                direction_call: Some(ConfusedRandomStepDirectionCall::SetActorDirection127b0c00 {
+                    source_record_index: 4,
+                    direction: Direction::DownRight,
+                }),
+                movement_call: Some(ConfusedRandomStepMovementCall::MoveActor28440008 {
+                    source_record_index: 4,
+                }),
+                dos_return: 1,
+            }
+        );
+        assert_eq!(
+            target_links,
+            ConfusedActorTargetLinks {
+                pending_target_far_pointer_0c_0e: Some(12),
+                active_target_far_pointer_10_12: Some(12),
+            }
+        );
+    }
+
+    #[test]
+    fn confused_random_step_effect_matches_selector_80_monster_path_rejects_center_keypad() {
+        let mut target_links = ConfusedActorTargetLinks::default();
+        let direction_rolls = [
+            RANDOM_MOVE_CENTER_KEYPAD_ROLL,
+            Direction::UpLeft.keypad() as u16,
+        ];
+        let mut direction_rolls = direction_rolls.into_iter();
+
+        assert_eq!(
+            confused_random_step_effect_21b31608(8, false, 1, &mut target_links, || {
+                direction_rolls.next().unwrap()
+            }),
+            ConfusedRandomStepOutcome {
+                activation_roll_1_to_20: 1,
+                target_refresh: None,
+                rejected_center_direction_rolls: 1,
+                message: None,
+                movement_direction: Some(Direction::UpLeft),
+                direction_call: Some(ConfusedRandomStepDirectionCall::SetActorDirection127b0c00 {
+                    source_record_index: 8,
+                    direction: Direction::UpLeft,
+                }),
+                movement_call: Some(ConfusedRandomStepMovementCall::MoveActor28440008 {
+                    source_record_index: 8,
+                }),
+                dos_return: 1,
+            }
+        );
+        assert_eq!(direction_rolls.next(), None);
+        assert_eq!(target_links, ConfusedActorTargetLinks::default());
     }
 
     #[test]
