@@ -102,7 +102,23 @@ translation.
   `< 6` and second roll `>= 0x0f`, otherwise `0xffff`. If `0e7c6` returns a
   null far pointer the helper aborts; otherwise it passes x/y plus that pointer
   to placement helper `0cd9d`.
-- `0e7c6`: object/item spawn from definition tables.
+- `0e22d`: spawn variant count helper. Starting from a far pointer to a
+  33-byte variant record array, it counts records while record byte `+12` is
+  less than or equal to the supplied signed depth and while the count is below
+  the supplied limit.
+- `0e2ab`: spawn category count helper. It resolves a table pointer from
+  `[40ae:4187 + selector * 4]`, then counts 11-byte category records until
+  byte `+00` is zero.
+- `0e7c6`: object/item spawn from definition tables. Proven entry/setup
+  behavior: argument `+0c` is clamped to signed range `1..0x1e`; if argument
+  `+08 == 0xffff`, helper `0e2ab` supplies a category count, helper `07a53`
+  selects a one-based random category, and the result is decremented to a
+  zero-based 11-byte category index. If argument `+0a` is negative, helper
+  `0e22d` counts eligible 33-byte variants using the category's word `+09`
+  as a limit and the clamped depth as the threshold; counts below one abort,
+  otherwise helper `07a53` selects and decrements a zero-based variant index.
+  The selected variant record address is `category.variant_base + index *
+  0x21`.
 - `0f4df`: interaction/message side effects around current entity/tile flags.
 
 ## Rust Translation Policy
@@ -169,3 +185,8 @@ translation.
 - `qmajik::game::trace::random_mutation_spawn_request`: RNG-gated `0e7c6`
   call-profile selection from `0d01d`, after the entry tile and object-list
   rejection checks. This does not yet translate the `0e7c6` spawn-table walk.
+- `qmajik::game::spawn`: translated `0e7c6` spawn-table entry normalization
+  and auto-index setup, plus helper behavior for `0e2ab` category counting and
+  `0e22d` depth/limit-bounded variant counting. This does not yet translate
+  the allocation, linked-list insertion, child effect, or placement side
+  effects later in `0e7c6`.
