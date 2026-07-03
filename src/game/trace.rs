@@ -76,6 +76,7 @@ pub const ADVENTURE_EFFECT_CALLBACK_PROTECT_FROM_EVIL_SELECTOR: u16 = 144;
 pub const ADVENTURE_EFFECT_CALLBACK_PROTECT_FROM_GOOD_SELECTOR: u16 = 145;
 pub const ADVENTURE_EFFECT_CALLBACK_EXTINGUISH_LIGHT_DARKNESS_SELECTOR: u16 = 146;
 pub const ADVENTURE_EFFECT_CALLBACK_FREE_TAMED_MONSTER_SELECTOR: u16 = 147;
+pub const ADVENTURE_EFFECT_CALLBACK_TAMED_MONSTER_FOLLOW_SELECTOR: u16 = 148;
 pub const ADVENTURE_STATUS_CHILD_KIND_003C: u16 = 0x003c;
 pub const ADVENTURE_STATUS_CHILD_CALLBACK_SELECTOR_0080: u16 = 0x0080;
 pub const ADVENTURE_STATUS_CHILD_EFFECT_CODE_03FF: u16 = 0x03ff;
@@ -116,6 +117,10 @@ pub const FREE_TAMED_MONSTER_TRIGGERING_EFFECT_STATE_WORD_0C_SENTINEL: u16 = 0x0
 pub const TAMED_MONSTER_FOLLOW_CHILD_EFFECT_WORD_08: u16 = 0x0058;
 pub const TAMED_MONSTER_STANDOFF_CHILD_EFFECT_WORD_08: u16 = 0x0059;
 pub const TAMED_MONSTER_TARGETING_CHILD_EFFECT_WORD_08: u16 = 0x0081;
+pub const TAMED_MONSTER_SILENCE_CHILD_EFFECT_WORD_08: u16 = 0x0089;
+pub const TAMED_MONSTER_FOLLOW_FLAG_2D: u8 = 0x01;
+pub const TAMED_MONSTER_TOO_FAR_DISTANCE_SQUARED_LIMIT: i32 = 0x00e1;
+pub const TAMED_MONSTER_NEEDS_TARGET_SPEECH_MIN_BYTE_09: u8 = 0x0a;
 pub const MAGIC_ENERGY_RESTORE_DIVISOR: i16 = 0x1e;
 pub const MAGIC_AURA_EFFECT_WORD_08_FLAG: u16 = 0x8000;
 pub const TIMED_STATUS_DECAY_DIVISOR: i16 = 0x0a;
@@ -297,7 +302,7 @@ pub enum CharmedRandomStepMessage {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum CharmedRandomStepPlayerControlCall {
-    ApplyControlFlags2f5141f9 {
+    ResetMonsterControlFlags {
         source_record_index: usize,
         control_mode: u16,
     },
@@ -330,8 +335,10 @@ pub struct CharmedRandomStepOutcome {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub struct ConfusedActorTargetLinks {
-    pub pending_target_far_pointer_0c_0e: Option<usize>,
-    pub active_target_far_pointer_10_12: Option<usize>,
+    /// DOS source actor target pair at record words `+0c/+0e`.
+    pub pending_target_record_index: Option<usize>,
+    /// DOS source actor target pair at record words `+10/+12`.
+    pub active_target_record_index: Option<usize>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -341,7 +348,7 @@ pub enum ConfusedRandomStepMessage {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct ConfusedRandomStepTargetRefresh {
-    pub copied_target_far_pointer: usize,
+    pub copied_target_record_index: usize,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -502,7 +509,7 @@ pub enum RunningAwayFearDirectionSource {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum RunningAwayFearControlCall {
-    ApplyControlFlags2f5141f9 {
+    ResetMonsterControlFlags {
         affected_actor_record_index: usize,
         control_mode: u16,
     },
@@ -579,7 +586,7 @@ pub enum RunningAwayStatusCurrentActorCall {
         render_mode: u16,
         display_glyph_byte_2e: u8,
     },
-    RefreshCurrentActorDisplay1de82d71 {
+    RefreshCurrentActorDisplay {
         affected_actor_record_index: usize,
     },
 }
@@ -679,8 +686,10 @@ pub struct FreeTamedMonsterSourceActorState {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub struct TamedMonsterTargetLinks {
-    pub pending_target_far_pointer_0c_0e: Option<usize>,
-    pub active_target_far_pointer_10_12: Option<usize>,
+    /// DOS source actor target pair at record words `+0c/+0e`.
+    pub pending_target_record_index: Option<usize>,
+    /// DOS source actor target pair at record words `+10/+12`.
+    pub active_target_record_index: Option<usize>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -690,9 +699,9 @@ pub struct FreeTamedMonsterTriggeringEffectState {
 
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct FreeTamedMonsterChildEffectMatches {
-    pub follow_effect_record_index_0058: Option<usize>,
-    pub standoff_effect_record_index_0059: Option<usize>,
-    pub targeting_effect_record_indices_0081: Vec<usize>,
+    pub follow_effect_record_index: Option<usize>,
+    pub standoff_effect_record_index: Option<usize>,
+    pub targeting_effect_record_indices: Vec<usize>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -709,14 +718,15 @@ pub enum FreeTamedMonsterMessage {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum FreeTamedMonsterCall {
-    ApplyControlFlags2f5141f9 {
+    /// DOS helper `2f51:41f9`.
+    ResetMonsterControlFlags {
         tamed_actor_record_index: usize,
         control_mode: u16,
     },
-    FindTamedChildEffect041d2648 {
-        child_effect_word_08: u16,
-    },
-    RemoveTamedChildEffect041d2a22 {
+    /// DOS helper `041d:2648`.
+    FindTamedChildEffect { child_effect_word_08: u16 },
+    /// DOS helper `041d:2a22`.
+    RemoveTamedChildEffect {
         tamed_actor_record_index: usize,
         child_effect_record_index: usize,
         child_effect_word_08: u16,
@@ -736,6 +746,118 @@ pub struct FreeTamedMonsterOutcome {
     pub child_effect_lookup_calls: Vec<FreeTamedMonsterCall>,
     pub child_effect_removal_calls: Vec<FreeTamedMonsterCall>,
     pub aux_dirty_call: Option<FreeTamedMonsterCall>,
+    pub dos_return: i16,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct TamedMonsterFollowSourceActorState {
+    pub record_index: usize,
+    pub flags_2d: u8,
+    pub map_position_byte_2b_2c: TracePoint,
+    pub master_map_position_byte_2b_2c: TracePoint,
+    pub speech_score_byte_09: u8,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct TamedMonsterFollowEffectState {
+    pub record_index: usize,
+    pub standoff_distance_word_12: i16,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct TamedMonsterFollowCurrentActorState {
+    pub record_index: usize,
+    pub map_position_byte_2b_2c: TracePoint,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum TamedMonsterTargetSelectionResult {
+    Cancelled,
+    EmptyTile,
+    Actor { record_index: usize },
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct TamedMonsterFollowContext {
+    pub silence_child_effect_found: bool,
+    pub silence_gate_allows_action: bool,
+    pub active_target_is_disabled: bool,
+    pub current_actor: TamedMonsterFollowCurrentActorState,
+    pub current_actor_can_see_tamed_monster: bool,
+    pub target_selection_result: TamedMonsterTargetSelectionResult,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum TamedMonsterStandoffRelation {
+    TowardMaster,
+    AwayFromMaster,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum TamedMonsterFollowAction {
+    ReleasedTooFar,
+    RandomStep,
+    KeepsActiveCombatTarget,
+    NoMovement,
+    SelectedNewCombatTarget {
+        target_record_index: usize,
+    },
+    ClearedRejectedTargetSelection,
+    DirectionalStep {
+        relation: TamedMonsterStandoffRelation,
+        direction: Direction,
+    },
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum TamedMonsterFollowMessage {
+    TamedMonsterYellsNeedsTarget,
+    CantSeeEmBoss,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum TamedMonsterFollowCall {
+    /// DOS helper `041d:2648`.
+    FindSilenceChildEffect { child_effect_word_08: u16 },
+    /// DOS helper `2844:06c1`.
+    CheckSilencedTamedMonsterCanAct { tamed_actor_record_index: usize },
+    /// Selector 147 at `254c:0624`.
+    ReleaseTamedMonster {
+        tamed_actor_record_index: usize,
+        follow_effect_record_index: usize,
+    },
+    /// DOS helper `2844:0008`.
+    MoveTamedMonsterRandom { tamed_actor_record_index: usize },
+    /// DOS helper `0f48:23af`.
+    ReviewActiveCombatTarget {
+        tamed_actor_record_index: usize,
+        active_target_record_index: usize,
+    },
+    /// DOS helper `041d:0ea1`.
+    CheckCurrentActorCanSeeTamedMonster {
+        current_actor_position: TracePoint,
+        tamed_actor_position: TracePoint,
+    },
+    /// DOS helper `0f48:005f`.
+    ResolveTamedMonsterName { tamed_actor_record_index: usize },
+    /// DOS helper `1de8:2d71`.
+    RefreshCurrentActorDisplay { current_actor_record_index: usize },
+    /// DOS helper `1bbc:048e`.
+    PromptForTamedMonsterTarget { current_actor_record_index: usize },
+    /// DOS helper `041d:097d`.
+    ComputeStandoffDirection { delta: TracePoint },
+    /// DOS helper `2844:0cde`.
+    MoveTamedMonsterDirection {
+        tamed_actor_record_index: usize,
+        direction: Direction,
+    },
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct TamedMonsterFollowOutcome {
+    pub action: TamedMonsterFollowAction,
+    pub calls: Vec<TamedMonsterFollowCall>,
+    pub messages: Vec<TamedMonsterFollowMessage>,
     pub dos_return: i16,
 }
 
@@ -1514,7 +1636,7 @@ where
             message: source_is_current_actor
                 .then_some(CharmedRandomStepMessage::YouAreStillCharmed),
             player_control_call: source_is_current_actor.then_some(
-                CharmedRandomStepPlayerControlCall::ApplyControlFlags2f5141f9 {
+                CharmedRandomStepPlayerControlCall::ResetMonsterControlFlags {
                     source_record_index,
                     control_mode: CHARMED_CONTROL_FLAGS_MODE_STILL_CHARMED,
                 },
@@ -1555,13 +1677,13 @@ where
         };
     }
 
-    if let Some(pending_target) = target_links.pending_target_far_pointer_0c_0e {
-        if target_links.active_target_far_pointer_10_12 != Some(pending_target) {
-            target_links.active_target_far_pointer_10_12 = Some(pending_target);
+    if let Some(pending_target) = target_links.pending_target_record_index {
+        if target_links.active_target_record_index != Some(pending_target) {
+            target_links.active_target_record_index = Some(pending_target);
             return ConfusedRandomStepOutcome {
                 activation_roll_1_to_20,
                 target_refresh: Some(ConfusedRandomStepTargetRefresh {
-                    copied_target_far_pointer: pending_target,
+                    copied_target_record_index: pending_target,
                 }),
                 rejected_center_direction_rolls: 0,
                 message: None,
@@ -1893,7 +2015,7 @@ where
         direction_source,
         rejected_center_direction_rolls,
         selected_direction,
-        control_call: RunningAwayFearControlCall::ApplyControlFlags2f5141f9 {
+        control_call: RunningAwayFearControlCall::ResetMonsterControlFlags {
             affected_actor_record_index,
             control_mode: RUNNING_AWAY_FEAR_CONTROL_MODE,
         },
@@ -1977,7 +2099,7 @@ pub fn running_away_status_effect_21b31223(
             },
         );
     let current_actor_display_refresh_call = affected_actor_is_current_actor.then_some(
-        RunningAwayStatusCurrentActorCall::RefreshCurrentActorDisplay1de82d71 {
+        RunningAwayStatusCurrentActorCall::RefreshCurrentActorDisplay {
             affected_actor_record_index,
         },
     );
@@ -2167,7 +2289,8 @@ const fn free_tamed_monster_skip_outcome(
     }
 }
 
-pub fn free_tamed_monster_effect_254c0624(
+/// Adventure-effect callback selector 147 at `254c:0624`.
+pub fn release_tamed_monster_effect(
     source: FreeTamedMonsterSourceActorState,
     target_links: &mut TamedMonsterTargetLinks,
     triggering_effect: Option<FreeTamedMonsterTriggeringEffectState>,
@@ -2177,7 +2300,7 @@ pub fn free_tamed_monster_effect_254c0624(
         return free_tamed_monster_skip_outcome(FreeTamedMonsterSkipReason::SourceActorDisabled);
     }
 
-    if target_links.pending_target_far_pointer_0c_0e.is_none() {
+    if target_links.pending_target_record_index.is_none() {
         return free_tamed_monster_skip_outcome(FreeTamedMonsterSkipReason::NoTamedTargetPointer);
     }
 
@@ -2189,51 +2312,50 @@ pub fn free_tamed_monster_effect_254c0624(
         );
     }
 
-    let control_call = FreeTamedMonsterCall::ApplyControlFlags2f5141f9 {
+    let control_call = FreeTamedMonsterCall::ResetMonsterControlFlags {
         tamed_actor_record_index: source.record_index,
         control_mode: FREE_TAMED_MONSTER_CONTROL_FLAGS_MODE,
     };
 
-    target_links.pending_target_far_pointer_0c_0e = None;
-    target_links.active_target_far_pointer_10_12 = None;
+    target_links.pending_target_record_index = None;
+    target_links.active_target_record_index = None;
 
     let mut child_effect_lookup_calls = Vec::new();
     let mut child_effect_removal_calls = Vec::new();
 
-    child_effect_lookup_calls.push(FreeTamedMonsterCall::FindTamedChildEffect041d2648 {
+    child_effect_lookup_calls.push(FreeTamedMonsterCall::FindTamedChildEffect {
         child_effect_word_08: TAMED_MONSTER_FOLLOW_CHILD_EFFECT_WORD_08,
     });
-    if let Some(child_effect_record_index) = child_effect_matches.follow_effect_record_index_0058 {
-        child_effect_removal_calls.push(FreeTamedMonsterCall::RemoveTamedChildEffect041d2a22 {
+    if let Some(child_effect_record_index) = child_effect_matches.follow_effect_record_index {
+        child_effect_removal_calls.push(FreeTamedMonsterCall::RemoveTamedChildEffect {
             tamed_actor_record_index: source.record_index,
             child_effect_record_index,
             child_effect_word_08: TAMED_MONSTER_FOLLOW_CHILD_EFFECT_WORD_08,
         });
     }
 
-    child_effect_lookup_calls.push(FreeTamedMonsterCall::FindTamedChildEffect041d2648 {
+    child_effect_lookup_calls.push(FreeTamedMonsterCall::FindTamedChildEffect {
         child_effect_word_08: TAMED_MONSTER_STANDOFF_CHILD_EFFECT_WORD_08,
     });
-    if let Some(child_effect_record_index) = child_effect_matches.standoff_effect_record_index_0059
-    {
-        child_effect_removal_calls.push(FreeTamedMonsterCall::RemoveTamedChildEffect041d2a22 {
+    if let Some(child_effect_record_index) = child_effect_matches.standoff_effect_record_index {
+        child_effect_removal_calls.push(FreeTamedMonsterCall::RemoveTamedChildEffect {
             tamed_actor_record_index: source.record_index,
             child_effect_record_index,
             child_effect_word_08: TAMED_MONSTER_STANDOFF_CHILD_EFFECT_WORD_08,
         });
     }
 
-    for child_effect_record_index in &child_effect_matches.targeting_effect_record_indices_0081 {
-        child_effect_lookup_calls.push(FreeTamedMonsterCall::FindTamedChildEffect041d2648 {
+    for child_effect_record_index in &child_effect_matches.targeting_effect_record_indices {
+        child_effect_lookup_calls.push(FreeTamedMonsterCall::FindTamedChildEffect {
             child_effect_word_08: TAMED_MONSTER_TARGETING_CHILD_EFFECT_WORD_08,
         });
-        child_effect_removal_calls.push(FreeTamedMonsterCall::RemoveTamedChildEffect041d2a22 {
+        child_effect_removal_calls.push(FreeTamedMonsterCall::RemoveTamedChildEffect {
             tamed_actor_record_index: source.record_index,
             child_effect_record_index: *child_effect_record_index,
             child_effect_word_08: TAMED_MONSTER_TARGETING_CHILD_EFFECT_WORD_08,
         });
     }
-    child_effect_lookup_calls.push(FreeTamedMonsterCall::FindTamedChildEffect041d2648 {
+    child_effect_lookup_calls.push(FreeTamedMonsterCall::FindTamedChildEffect {
         child_effect_word_08: TAMED_MONSTER_TARGETING_CHILD_EFFECT_WORD_08,
     });
 
@@ -2249,6 +2371,243 @@ pub fn free_tamed_monster_effect_254c0624(
             aux_flag_mask: AUX_FLAG_01,
         }),
         dos_return: 1,
+    }
+}
+
+fn tamed_monster_follow_random_step_outcome(
+    calls: &mut Vec<TamedMonsterFollowCall>,
+    source_record_index: usize,
+    action: TamedMonsterFollowAction,
+) -> TamedMonsterFollowOutcome {
+    calls.push(TamedMonsterFollowCall::MoveTamedMonsterRandom {
+        tamed_actor_record_index: source_record_index,
+    });
+    TamedMonsterFollowOutcome {
+        action,
+        calls: std::mem::take(calls),
+        messages: Vec::new(),
+        dos_return: 1,
+    }
+}
+
+fn tamed_monster_follow_directional_step_outcome(
+    calls: &mut Vec<TamedMonsterFollowCall>,
+    source_record_index: usize,
+    relation: TamedMonsterStandoffRelation,
+    delta: TracePoint,
+) -> TamedMonsterFollowOutcome {
+    calls.push(TamedMonsterFollowCall::ComputeStandoffDirection { delta });
+    if let Some(direction) = Direction::from_delta(delta.x, delta.y) {
+        calls.push(TamedMonsterFollowCall::MoveTamedMonsterDirection {
+            tamed_actor_record_index: source_record_index,
+            direction,
+        });
+        TamedMonsterFollowOutcome {
+            action: TamedMonsterFollowAction::DirectionalStep {
+                relation,
+                direction,
+            },
+            calls: std::mem::take(calls),
+            messages: Vec::new(),
+            dos_return: 1,
+        }
+    } else {
+        tamed_monster_follow_random_step_outcome(
+            calls,
+            source_record_index,
+            TamedMonsterFollowAction::RandomStep,
+        )
+    }
+}
+
+fn tamed_monster_follow_standoff_outcome(
+    calls: &mut Vec<TamedMonsterFollowCall>,
+    source: TamedMonsterFollowSourceActorState,
+    effect: TamedMonsterFollowEffectState,
+) -> TamedMonsterFollowOutcome {
+    let toward_master_delta = TracePoint::new(
+        source
+            .master_map_position_byte_2b_2c
+            .x
+            .wrapping_sub(source.map_position_byte_2b_2c.x),
+        source
+            .master_map_position_byte_2b_2c
+            .y
+            .wrapping_sub(source.map_position_byte_2b_2c.y),
+    );
+    let abs_delta_x = toward_master_delta.x.wrapping_abs();
+    let abs_delta_y = toward_master_delta.y.wrapping_abs();
+    let standoff_distance = effect.standoff_distance_word_12;
+
+    if abs_delta_x > standoff_distance || abs_delta_y > standoff_distance {
+        return tamed_monster_follow_directional_step_outcome(
+            calls,
+            source.record_index,
+            TamedMonsterStandoffRelation::TowardMaster,
+            toward_master_delta,
+        );
+    }
+
+    if abs_delta_x < standoff_distance || abs_delta_y < standoff_distance {
+        return tamed_monster_follow_directional_step_outcome(
+            calls,
+            source.record_index,
+            TamedMonsterStandoffRelation::AwayFromMaster,
+            TracePoint::new(
+                toward_master_delta.x.wrapping_neg(),
+                toward_master_delta.y.wrapping_neg(),
+            ),
+        );
+    }
+
+    tamed_monster_follow_random_step_outcome(
+        calls,
+        source.record_index,
+        TamedMonsterFollowAction::RandomStep,
+    )
+}
+
+/// Adventure-effect callback selector 148 at `254c:0755`.
+pub fn tamed_monster_follow_standoff_effect(
+    source: TamedMonsterFollowSourceActorState,
+    target_links: &mut TamedMonsterTargetLinks,
+    effect: TamedMonsterFollowEffectState,
+    context: TamedMonsterFollowContext,
+) -> TamedMonsterFollowOutcome {
+    let mut calls = vec![TamedMonsterFollowCall::FindSilenceChildEffect {
+        child_effect_word_08: TAMED_MONSTER_SILENCE_CHILD_EFFECT_WORD_08,
+    }];
+
+    if context.silence_child_effect_found {
+        calls.push(TamedMonsterFollowCall::CheckSilencedTamedMonsterCanAct {
+            tamed_actor_record_index: source.record_index,
+        });
+        if !context.silence_gate_allows_action {
+            return tamed_monster_follow_random_step_outcome(
+                &mut calls,
+                source.record_index,
+                TamedMonsterFollowAction::RandomStep,
+            );
+        }
+    }
+
+    let distance_x = abs_delta(
+        source.map_position_byte_2b_2c.x,
+        source.master_map_position_byte_2b_2c.x,
+    );
+    let distance_y = abs_delta(
+        source.map_position_byte_2b_2c.y,
+        source.master_map_position_byte_2b_2c.y,
+    );
+    if distance_x * distance_x + distance_y * distance_y
+        > TAMED_MONSTER_TOO_FAR_DISTANCE_SQUARED_LIMIT
+    {
+        calls.push(TamedMonsterFollowCall::ReleaseTamedMonster {
+            tamed_actor_record_index: source.record_index,
+            follow_effect_record_index: effect.record_index,
+        });
+        return tamed_monster_follow_random_step_outcome(
+            &mut calls,
+            source.record_index,
+            TamedMonsterFollowAction::ReleasedTooFar,
+        );
+    }
+
+    if source.flags_2d & TAMED_MONSTER_FOLLOW_FLAG_2D == 0 {
+        return tamed_monster_follow_random_step_outcome(
+            &mut calls,
+            source.record_index,
+            TamedMonsterFollowAction::RandomStep,
+        );
+    }
+
+    if let Some(active_target_record_index) = target_links.active_target_record_index {
+        calls.push(TamedMonsterFollowCall::ReviewActiveCombatTarget {
+            tamed_actor_record_index: source.record_index,
+            active_target_record_index,
+        });
+        if context.active_target_is_disabled {
+            target_links.active_target_record_index = None;
+        }
+
+        if target_links.active_target_record_index.is_some() {
+            return TamedMonsterFollowOutcome {
+                action: TamedMonsterFollowAction::KeepsActiveCombatTarget,
+                calls,
+                messages: Vec::new(),
+                dos_return: 1,
+            };
+        }
+
+        calls.push(
+            TamedMonsterFollowCall::CheckCurrentActorCanSeeTamedMonster {
+                current_actor_position: context.current_actor.map_position_byte_2b_2c,
+                tamed_actor_position: source.map_position_byte_2b_2c,
+            },
+        );
+        if !context.current_actor_can_see_tamed_monster
+            || source.speech_score_byte_09 < TAMED_MONSTER_NEEDS_TARGET_SPEECH_MIN_BYTE_09
+        {
+            return TamedMonsterFollowOutcome {
+                action: TamedMonsterFollowAction::NoMovement,
+                calls,
+                messages: Vec::new(),
+                dos_return: 1,
+            };
+        }
+
+        calls.push(TamedMonsterFollowCall::ResolveTamedMonsterName {
+            tamed_actor_record_index: source.record_index,
+        });
+        calls.push(TamedMonsterFollowCall::RefreshCurrentActorDisplay {
+            current_actor_record_index: context.current_actor.record_index,
+        });
+        calls.push(TamedMonsterFollowCall::PromptForTamedMonsterTarget {
+            current_actor_record_index: context.current_actor.record_index,
+        });
+
+        let mut messages = vec![TamedMonsterFollowMessage::TamedMonsterYellsNeedsTarget];
+        match context.target_selection_result {
+            TamedMonsterTargetSelectionResult::Cancelled => TamedMonsterFollowOutcome {
+                action: TamedMonsterFollowAction::ClearedRejectedTargetSelection,
+                calls,
+                messages,
+                dos_return: 1,
+            },
+            TamedMonsterTargetSelectionResult::EmptyTile => {
+                messages.push(TamedMonsterFollowMessage::CantSeeEmBoss);
+                TamedMonsterFollowOutcome {
+                    action: TamedMonsterFollowAction::NoMovement,
+                    calls,
+                    messages,
+                    dos_return: 1,
+                }
+            }
+            TamedMonsterTargetSelectionResult::Actor { record_index }
+                if record_index == context.current_actor.record_index
+                    || record_index == source.record_index =>
+            {
+                TamedMonsterFollowOutcome {
+                    action: TamedMonsterFollowAction::ClearedRejectedTargetSelection,
+                    calls,
+                    messages,
+                    dos_return: 1,
+                }
+            }
+            TamedMonsterTargetSelectionResult::Actor { record_index } => {
+                target_links.active_target_record_index = Some(record_index);
+                TamedMonsterFollowOutcome {
+                    action: TamedMonsterFollowAction::SelectedNewCombatTarget {
+                        target_record_index: record_index,
+                    },
+                    calls,
+                    messages,
+                    dos_return: 1,
+                }
+            }
+        }
+    } else {
+        tamed_monster_follow_standoff_outcome(&mut calls, source, effect)
     }
 }
 
@@ -4687,7 +5046,7 @@ mod tests {
                 rejected_center_direction_rolls: 2,
                 message: Some(CharmedRandomStepMessage::YouAreStillCharmed),
                 player_control_call: Some(
-                    CharmedRandomStepPlayerControlCall::ApplyControlFlags2f5141f9 {
+                    CharmedRandomStepPlayerControlCall::ResetMonsterControlFlags {
                         source_record_index: 4,
                         control_mode: CHARMED_CONTROL_FLAGS_MODE_STILL_CHARMED,
                     },
@@ -4733,8 +5092,8 @@ mod tests {
     #[test]
     fn confused_random_step_effect_matches_selector_80_activation_miss() {
         let mut target_links = ConfusedActorTargetLinks {
-            pending_target_far_pointer_0c_0e: Some(12),
-            active_target_far_pointer_10_12: Some(8),
+            pending_target_record_index: Some(12),
+            active_target_record_index: Some(8),
         };
         let mut direction_roll_calls = 0;
 
@@ -4758,8 +5117,8 @@ mod tests {
         assert_eq!(
             target_links,
             ConfusedActorTargetLinks {
-                pending_target_far_pointer_0c_0e: Some(12),
-                active_target_far_pointer_10_12: Some(8),
+                pending_target_record_index: Some(12),
+                active_target_record_index: Some(8),
             }
         );
     }
@@ -4767,8 +5126,8 @@ mod tests {
     #[test]
     fn confused_random_step_effect_matches_selector_80_target_refresh_short_circuit() {
         let mut target_links = ConfusedActorTargetLinks {
-            pending_target_far_pointer_0c_0e: Some(12),
-            active_target_far_pointer_10_12: Some(8),
+            pending_target_record_index: Some(12),
+            active_target_record_index: Some(8),
         };
         let mut direction_roll_calls = 0;
 
@@ -4780,7 +5139,7 @@ mod tests {
             ConfusedRandomStepOutcome {
                 activation_roll_1_to_20: 1,
                 target_refresh: Some(ConfusedRandomStepTargetRefresh {
-                    copied_target_far_pointer: 12,
+                    copied_target_record_index: 12,
                 }),
                 rejected_center_direction_rolls: 0,
                 message: None,
@@ -4794,8 +5153,8 @@ mod tests {
         assert_eq!(
             target_links,
             ConfusedActorTargetLinks {
-                pending_target_far_pointer_0c_0e: Some(12),
-                active_target_far_pointer_10_12: Some(12),
+                pending_target_record_index: Some(12),
+                active_target_record_index: Some(12),
             }
         );
     }
@@ -4803,8 +5162,8 @@ mod tests {
     #[test]
     fn confused_random_step_effect_matches_selector_80_null_pending_target_keeps_active_target() {
         let mut target_links = ConfusedActorTargetLinks {
-            pending_target_far_pointer_0c_0e: None,
-            active_target_far_pointer_10_12: Some(12),
+            pending_target_record_index: None,
+            active_target_record_index: Some(12),
         };
 
         assert_eq!(
@@ -4830,8 +5189,8 @@ mod tests {
         assert_eq!(
             target_links,
             ConfusedActorTargetLinks {
-                pending_target_far_pointer_0c_0e: None,
-                active_target_far_pointer_10_12: Some(12),
+                pending_target_record_index: None,
+                active_target_record_index: Some(12),
             }
         );
     }
@@ -4839,8 +5198,8 @@ mod tests {
     #[test]
     fn confused_random_step_effect_matches_selector_80_current_actor_message_path() {
         let mut target_links = ConfusedActorTargetLinks {
-            pending_target_far_pointer_0c_0e: Some(12),
-            active_target_far_pointer_10_12: Some(12),
+            pending_target_record_index: Some(12),
+            active_target_record_index: Some(12),
         };
         let direction_roll = Direction::DownRight.keypad() as u16;
 
@@ -4865,8 +5224,8 @@ mod tests {
         assert_eq!(
             target_links,
             ConfusedActorTargetLinks {
-                pending_target_far_pointer_0c_0e: Some(12),
-                active_target_far_pointer_10_12: Some(12),
+                pending_target_record_index: Some(12),
+                active_target_record_index: Some(12),
             }
         );
     }
@@ -5458,7 +5817,7 @@ mod tests {
                 direction_source: RunningAwayFearDirectionSource::AwayFromCaster28440e55,
                 rejected_center_direction_rolls: 0,
                 selected_direction: Direction::UpRight,
-                control_call: RunningAwayFearControlCall::ApplyControlFlags2f5141f9 {
+                control_call: RunningAwayFearControlCall::ResetMonsterControlFlags {
                     affected_actor_record_index: 7,
                     control_mode: RUNNING_AWAY_FEAR_CONTROL_MODE,
                 },
@@ -5500,7 +5859,7 @@ mod tests {
                 direction_source: RunningAwayFearDirectionSource::RandomFallback07a53,
                 rejected_center_direction_rolls: 2,
                 selected_direction: Direction::DownLeft,
-                control_call: RunningAwayFearControlCall::ApplyControlFlags2f5141f9 {
+                control_call: RunningAwayFearControlCall::ResetMonsterControlFlags {
                     affected_actor_record_index: 7,
                     control_mode: RUNNING_AWAY_FEAR_CONTROL_MODE,
                 },
@@ -5676,7 +6035,7 @@ mod tests {
                     },
                 ),
                 current_actor_display_refresh_call: Some(
-                    RunningAwayStatusCurrentActorCall::RefreshCurrentActorDisplay1de82d71 {
+                    RunningAwayStatusCurrentActorCall::RefreshCurrentActorDisplay {
                         affected_actor_record_index: 7,
                     },
                 ),
@@ -5716,7 +6075,7 @@ mod tests {
                 ),
                 current_actor_trail_render_call: None,
                 current_actor_display_refresh_call: Some(
-                    RunningAwayStatusCurrentActorCall::RefreshCurrentActorDisplay1de82d71 {
+                    RunningAwayStatusCurrentActorCall::RefreshCurrentActorDisplay {
                         affected_actor_record_index: 7,
                     },
                 ),
@@ -6029,8 +6388,8 @@ mod tests {
 
     fn tamed_monster_target_links() -> TamedMonsterTargetLinks {
         TamedMonsterTargetLinks {
-            pending_target_far_pointer_0c_0e: Some(29),
-            active_target_far_pointer_10_12: Some(31),
+            pending_target_record_index: Some(29),
+            active_target_record_index: Some(31),
         }
     }
 
@@ -6038,7 +6397,7 @@ mod tests {
     fn free_tamed_monster_effect_matches_selector_147_early_exits() {
         let mut disabled_links = tamed_monster_target_links();
         assert_eq!(
-            free_tamed_monster_effect_254c0624(
+            release_tamed_monster_effect(
                 FreeTamedMonsterSourceActorState {
                     flags_2d: RECORD_FLAG_DISABLED,
                     ..free_tamed_monster_source_actor_state()
@@ -6061,11 +6420,11 @@ mod tests {
         assert_eq!(disabled_links, tamed_monster_target_links());
 
         let mut untargeted_links = TamedMonsterTargetLinks {
-            pending_target_far_pointer_0c_0e: None,
-            active_target_far_pointer_10_12: Some(31),
+            pending_target_record_index: None,
+            active_target_record_index: Some(31),
         };
         assert_eq!(
-            free_tamed_monster_effect_254c0624(
+            release_tamed_monster_effect(
                 free_tamed_monster_source_actor_state(),
                 &mut untargeted_links,
                 None,
@@ -6085,14 +6444,14 @@ mod tests {
         assert_eq!(
             untargeted_links,
             TamedMonsterTargetLinks {
-                pending_target_far_pointer_0c_0e: None,
-                active_target_far_pointer_10_12: Some(31),
+                pending_target_record_index: None,
+                active_target_record_index: Some(31),
             }
         );
 
         let mut sentinel_links = tamed_monster_target_links();
         assert_eq!(
-            free_tamed_monster_effect_254c0624(
+            release_tamed_monster_effect(
                 free_tamed_monster_source_actor_state(),
                 &mut sentinel_links,
                 Some(FreeTamedMonsterTriggeringEffectState {
@@ -6120,7 +6479,7 @@ mod tests {
         let mut target_links = tamed_monster_target_links();
 
         assert_eq!(
-            free_tamed_monster_effect_254c0624(
+            release_tamed_monster_effect(
                 free_tamed_monster_source_actor_state(),
                 &mut target_links,
                 None,
@@ -6128,20 +6487,20 @@ mod tests {
             ),
             FreeTamedMonsterOutcome {
                 skip_reason: None,
-                control_call: Some(FreeTamedMonsterCall::ApplyControlFlags2f5141f9 {
+                control_call: Some(FreeTamedMonsterCall::ResetMonsterControlFlags {
                     tamed_actor_record_index: 17,
                     control_mode: FREE_TAMED_MONSTER_CONTROL_FLAGS_MODE,
                 }),
                 cleared_tamed_target_links: true,
                 message: Some(FreeTamedMonsterMessage::ItIsFreed),
                 child_effect_lookup_calls: vec![
-                    FreeTamedMonsterCall::FindTamedChildEffect041d2648 {
+                    FreeTamedMonsterCall::FindTamedChildEffect {
                         child_effect_word_08: TAMED_MONSTER_FOLLOW_CHILD_EFFECT_WORD_08,
                     },
-                    FreeTamedMonsterCall::FindTamedChildEffect041d2648 {
+                    FreeTamedMonsterCall::FindTamedChildEffect {
                         child_effect_word_08: TAMED_MONSTER_STANDOFF_CHILD_EFFECT_WORD_08,
                     },
-                    FreeTamedMonsterCall::FindTamedChildEffect041d2648 {
+                    FreeTamedMonsterCall::FindTamedChildEffect {
                         child_effect_word_08: TAMED_MONSTER_TARGETING_CHILD_EFFECT_WORD_08,
                     },
                 ],
@@ -6161,60 +6520,60 @@ mod tests {
         let mut target_links = tamed_monster_target_links();
 
         assert_eq!(
-            free_tamed_monster_effect_254c0624(
+            release_tamed_monster_effect(
                 free_tamed_monster_source_actor_state(),
                 &mut target_links,
                 Some(FreeTamedMonsterTriggeringEffectState {
                     state_flags_word_0c: 0,
                 }),
                 &FreeTamedMonsterChildEffectMatches {
-                    follow_effect_record_index_0058: Some(41),
-                    standoff_effect_record_index_0059: Some(43),
-                    targeting_effect_record_indices_0081: vec![47, 53],
+                    follow_effect_record_index: Some(41),
+                    standoff_effect_record_index: Some(43),
+                    targeting_effect_record_indices: vec![47, 53],
                 },
             ),
             FreeTamedMonsterOutcome {
                 skip_reason: None,
-                control_call: Some(FreeTamedMonsterCall::ApplyControlFlags2f5141f9 {
+                control_call: Some(FreeTamedMonsterCall::ResetMonsterControlFlags {
                     tamed_actor_record_index: 17,
                     control_mode: FREE_TAMED_MONSTER_CONTROL_FLAGS_MODE,
                 }),
                 cleared_tamed_target_links: true,
                 message: Some(FreeTamedMonsterMessage::ItIsFreed),
                 child_effect_lookup_calls: vec![
-                    FreeTamedMonsterCall::FindTamedChildEffect041d2648 {
+                    FreeTamedMonsterCall::FindTamedChildEffect {
                         child_effect_word_08: TAMED_MONSTER_FOLLOW_CHILD_EFFECT_WORD_08,
                     },
-                    FreeTamedMonsterCall::FindTamedChildEffect041d2648 {
+                    FreeTamedMonsterCall::FindTamedChildEffect {
                         child_effect_word_08: TAMED_MONSTER_STANDOFF_CHILD_EFFECT_WORD_08,
                     },
-                    FreeTamedMonsterCall::FindTamedChildEffect041d2648 {
+                    FreeTamedMonsterCall::FindTamedChildEffect {
                         child_effect_word_08: TAMED_MONSTER_TARGETING_CHILD_EFFECT_WORD_08,
                     },
-                    FreeTamedMonsterCall::FindTamedChildEffect041d2648 {
+                    FreeTamedMonsterCall::FindTamedChildEffect {
                         child_effect_word_08: TAMED_MONSTER_TARGETING_CHILD_EFFECT_WORD_08,
                     },
-                    FreeTamedMonsterCall::FindTamedChildEffect041d2648 {
+                    FreeTamedMonsterCall::FindTamedChildEffect {
                         child_effect_word_08: TAMED_MONSTER_TARGETING_CHILD_EFFECT_WORD_08,
                     },
                 ],
                 child_effect_removal_calls: vec![
-                    FreeTamedMonsterCall::RemoveTamedChildEffect041d2a22 {
+                    FreeTamedMonsterCall::RemoveTamedChildEffect {
                         tamed_actor_record_index: 17,
                         child_effect_record_index: 41,
                         child_effect_word_08: TAMED_MONSTER_FOLLOW_CHILD_EFFECT_WORD_08,
                     },
-                    FreeTamedMonsterCall::RemoveTamedChildEffect041d2a22 {
+                    FreeTamedMonsterCall::RemoveTamedChildEffect {
                         tamed_actor_record_index: 17,
                         child_effect_record_index: 43,
                         child_effect_word_08: TAMED_MONSTER_STANDOFF_CHILD_EFFECT_WORD_08,
                     },
-                    FreeTamedMonsterCall::RemoveTamedChildEffect041d2a22 {
+                    FreeTamedMonsterCall::RemoveTamedChildEffect {
                         tamed_actor_record_index: 17,
                         child_effect_record_index: 47,
                         child_effect_word_08: TAMED_MONSTER_TARGETING_CHILD_EFFECT_WORD_08,
                     },
-                    FreeTamedMonsterCall::RemoveTamedChildEffect041d2a22 {
+                    FreeTamedMonsterCall::RemoveTamedChildEffect {
                         tamed_actor_record_index: 17,
                         child_effect_record_index: 53,
                         child_effect_word_08: TAMED_MONSTER_TARGETING_CHILD_EFFECT_WORD_08,
@@ -6228,6 +6587,331 @@ mod tests {
             }
         );
         assert_eq!(target_links, TamedMonsterTargetLinks::default());
+    }
+
+    fn tamed_monster_follow_source_actor_state(
+        map_position_byte_2b_2c: TracePoint,
+        master_map_position_byte_2b_2c: TracePoint,
+    ) -> TamedMonsterFollowSourceActorState {
+        TamedMonsterFollowSourceActorState {
+            record_index: 17,
+            flags_2d: TAMED_MONSTER_FOLLOW_FLAG_2D,
+            map_position_byte_2b_2c,
+            master_map_position_byte_2b_2c,
+            speech_score_byte_09: TAMED_MONSTER_NEEDS_TARGET_SPEECH_MIN_BYTE_09,
+        }
+    }
+
+    fn tamed_monster_follow_effect(
+        standoff_distance_word_12: i16,
+    ) -> TamedMonsterFollowEffectState {
+        TamedMonsterFollowEffectState {
+            record_index: 41,
+            standoff_distance_word_12,
+        }
+    }
+
+    fn tamed_monster_follow_context(
+        target_selection_result: TamedMonsterTargetSelectionResult,
+    ) -> TamedMonsterFollowContext {
+        TamedMonsterFollowContext {
+            silence_child_effect_found: false,
+            silence_gate_allows_action: true,
+            active_target_is_disabled: false,
+            current_actor: TamedMonsterFollowCurrentActorState {
+                record_index: 3,
+                map_position_byte_2b_2c: TracePoint { x: 12, y: 9 },
+            },
+            current_actor_can_see_tamed_monster: true,
+            target_selection_result,
+        }
+    }
+
+    #[test]
+    fn tamed_monster_follow_effect_matches_selector_148_too_far_release() {
+        let mut target_links = TamedMonsterTargetLinks {
+            pending_target_record_index: Some(3),
+            active_target_record_index: None,
+        };
+
+        assert_eq!(
+            tamed_monster_follow_standoff_effect(
+                tamed_monster_follow_source_actor_state(
+                    TracePoint { x: 1, y: 1 },
+                    TracePoint { x: 20, y: 1 },
+                ),
+                &mut target_links,
+                tamed_monster_follow_effect(3),
+                tamed_monster_follow_context(TamedMonsterTargetSelectionResult::Cancelled),
+            ),
+            TamedMonsterFollowOutcome {
+                action: TamedMonsterFollowAction::ReleasedTooFar,
+                calls: vec![
+                    TamedMonsterFollowCall::FindSilenceChildEffect {
+                        child_effect_word_08: TAMED_MONSTER_SILENCE_CHILD_EFFECT_WORD_08,
+                    },
+                    TamedMonsterFollowCall::ReleaseTamedMonster {
+                        tamed_actor_record_index: 17,
+                        follow_effect_record_index: 41,
+                    },
+                    TamedMonsterFollowCall::MoveTamedMonsterRandom {
+                        tamed_actor_record_index: 17,
+                    },
+                ],
+                messages: Vec::new(),
+                dos_return: 1,
+            }
+        );
+        assert_eq!(target_links.active_target_record_index, None);
+    }
+
+    #[test]
+    fn tamed_monster_follow_effect_matches_selector_148_silence_gate_random_step() {
+        let mut target_links = TamedMonsterTargetLinks {
+            pending_target_record_index: Some(3),
+            active_target_record_index: None,
+        };
+
+        assert_eq!(
+            tamed_monster_follow_standoff_effect(
+                tamed_monster_follow_source_actor_state(
+                    TracePoint { x: 10, y: 10 },
+                    TracePoint { x: 12, y: 10 },
+                ),
+                &mut target_links,
+                tamed_monster_follow_effect(3),
+                TamedMonsterFollowContext {
+                    silence_child_effect_found: true,
+                    silence_gate_allows_action: false,
+                    ..tamed_monster_follow_context(TamedMonsterTargetSelectionResult::Cancelled)
+                },
+            ),
+            TamedMonsterFollowOutcome {
+                action: TamedMonsterFollowAction::RandomStep,
+                calls: vec![
+                    TamedMonsterFollowCall::FindSilenceChildEffect {
+                        child_effect_word_08: TAMED_MONSTER_SILENCE_CHILD_EFFECT_WORD_08,
+                    },
+                    TamedMonsterFollowCall::CheckSilencedTamedMonsterCanAct {
+                        tamed_actor_record_index: 17,
+                    },
+                    TamedMonsterFollowCall::MoveTamedMonsterRandom {
+                        tamed_actor_record_index: 17,
+                    },
+                ],
+                messages: Vec::new(),
+                dos_return: 1,
+            }
+        );
+    }
+
+    #[test]
+    fn tamed_monster_follow_effect_matches_selector_148_requires_follow_flag() {
+        let mut target_links = TamedMonsterTargetLinks {
+            pending_target_record_index: Some(3),
+            active_target_record_index: None,
+        };
+
+        assert_eq!(
+            tamed_monster_follow_standoff_effect(
+                TamedMonsterFollowSourceActorState {
+                    flags_2d: 0,
+                    ..tamed_monster_follow_source_actor_state(
+                        TracePoint { x: 10, y: 10 },
+                        TracePoint { x: 12, y: 10 },
+                    )
+                },
+                &mut target_links,
+                tamed_monster_follow_effect(3),
+                tamed_monster_follow_context(TamedMonsterTargetSelectionResult::Cancelled),
+            )
+            .action,
+            TamedMonsterFollowAction::RandomStep
+        );
+    }
+
+    #[test]
+    fn tamed_monster_follow_effect_matches_selector_148_keeps_living_active_target() {
+        let mut target_links = TamedMonsterTargetLinks {
+            pending_target_record_index: Some(3),
+            active_target_record_index: Some(44),
+        };
+
+        assert_eq!(
+            tamed_monster_follow_standoff_effect(
+                tamed_monster_follow_source_actor_state(
+                    TracePoint { x: 10, y: 10 },
+                    TracePoint { x: 12, y: 10 },
+                ),
+                &mut target_links,
+                tamed_monster_follow_effect(3),
+                tamed_monster_follow_context(TamedMonsterTargetSelectionResult::Cancelled),
+            ),
+            TamedMonsterFollowOutcome {
+                action: TamedMonsterFollowAction::KeepsActiveCombatTarget,
+                calls: vec![
+                    TamedMonsterFollowCall::FindSilenceChildEffect {
+                        child_effect_word_08: TAMED_MONSTER_SILENCE_CHILD_EFFECT_WORD_08,
+                    },
+                    TamedMonsterFollowCall::ReviewActiveCombatTarget {
+                        tamed_actor_record_index: 17,
+                        active_target_record_index: 44,
+                    },
+                ],
+                messages: Vec::new(),
+                dos_return: 1,
+            }
+        );
+        assert_eq!(target_links.active_target_record_index, Some(44));
+    }
+
+    #[test]
+    fn tamed_monster_follow_effect_matches_selector_148_retargets_after_dead_target() {
+        let mut target_links = TamedMonsterTargetLinks {
+            pending_target_record_index: Some(3),
+            active_target_record_index: Some(44),
+        };
+
+        assert_eq!(
+            tamed_monster_follow_standoff_effect(
+                tamed_monster_follow_source_actor_state(
+                    TracePoint { x: 10, y: 10 },
+                    TracePoint { x: 12, y: 10 },
+                ),
+                &mut target_links,
+                tamed_monster_follow_effect(3),
+                TamedMonsterFollowContext {
+                    active_target_is_disabled: true,
+                    target_selection_result: TamedMonsterTargetSelectionResult::Actor {
+                        record_index: 55,
+                    },
+                    ..tamed_monster_follow_context(TamedMonsterTargetSelectionResult::Cancelled)
+                },
+            ),
+            TamedMonsterFollowOutcome {
+                action: TamedMonsterFollowAction::SelectedNewCombatTarget {
+                    target_record_index: 55,
+                },
+                calls: vec![
+                    TamedMonsterFollowCall::FindSilenceChildEffect {
+                        child_effect_word_08: TAMED_MONSTER_SILENCE_CHILD_EFFECT_WORD_08,
+                    },
+                    TamedMonsterFollowCall::ReviewActiveCombatTarget {
+                        tamed_actor_record_index: 17,
+                        active_target_record_index: 44,
+                    },
+                    TamedMonsterFollowCall::CheckCurrentActorCanSeeTamedMonster {
+                        current_actor_position: TracePoint { x: 12, y: 9 },
+                        tamed_actor_position: TracePoint { x: 10, y: 10 },
+                    },
+                    TamedMonsterFollowCall::ResolveTamedMonsterName {
+                        tamed_actor_record_index: 17,
+                    },
+                    TamedMonsterFollowCall::RefreshCurrentActorDisplay {
+                        current_actor_record_index: 3,
+                    },
+                    TamedMonsterFollowCall::PromptForTamedMonsterTarget {
+                        current_actor_record_index: 3,
+                    },
+                ],
+                messages: vec![TamedMonsterFollowMessage::TamedMonsterYellsNeedsTarget],
+                dos_return: 1,
+            }
+        );
+        assert_eq!(target_links.active_target_record_index, Some(55));
+    }
+
+    #[test]
+    fn tamed_monster_follow_effect_matches_selector_148_empty_target_selection_message() {
+        let mut target_links = TamedMonsterTargetLinks {
+            pending_target_record_index: Some(3),
+            active_target_record_index: Some(44),
+        };
+
+        assert_eq!(
+            tamed_monster_follow_standoff_effect(
+                tamed_monster_follow_source_actor_state(
+                    TracePoint { x: 10, y: 10 },
+                    TracePoint { x: 12, y: 10 },
+                ),
+                &mut target_links,
+                tamed_monster_follow_effect(3),
+                TamedMonsterFollowContext {
+                    active_target_is_disabled: true,
+                    target_selection_result: TamedMonsterTargetSelectionResult::EmptyTile,
+                    ..tamed_monster_follow_context(TamedMonsterTargetSelectionResult::Cancelled)
+                },
+            )
+            .messages,
+            vec![
+                TamedMonsterFollowMessage::TamedMonsterYellsNeedsTarget,
+                TamedMonsterFollowMessage::CantSeeEmBoss,
+            ]
+        );
+        assert_eq!(target_links.active_target_record_index, None);
+    }
+
+    #[test]
+    fn tamed_monster_follow_effect_matches_selector_148_standoff_movement() {
+        let mut toward_links = TamedMonsterTargetLinks {
+            pending_target_record_index: Some(3),
+            active_target_record_index: None,
+        };
+        assert_eq!(
+            tamed_monster_follow_standoff_effect(
+                tamed_monster_follow_source_actor_state(
+                    TracePoint { x: 10, y: 10 },
+                    TracePoint { x: 14, y: 10 },
+                ),
+                &mut toward_links,
+                tamed_monster_follow_effect(3),
+                tamed_monster_follow_context(TamedMonsterTargetSelectionResult::Cancelled),
+            )
+            .action,
+            TamedMonsterFollowAction::DirectionalStep {
+                relation: TamedMonsterStandoffRelation::TowardMaster,
+                direction: Direction::Right,
+            }
+        );
+
+        let mut away_links = TamedMonsterTargetLinks {
+            pending_target_record_index: Some(3),
+            active_target_record_index: None,
+        };
+        assert_eq!(
+            tamed_monster_follow_standoff_effect(
+                tamed_monster_follow_source_actor_state(
+                    TracePoint { x: 10, y: 10 },
+                    TracePoint { x: 11, y: 10 },
+                ),
+                &mut away_links,
+                tamed_monster_follow_effect(3),
+                tamed_monster_follow_context(TamedMonsterTargetSelectionResult::Cancelled),
+            )
+            .action,
+            TamedMonsterFollowAction::DirectionalStep {
+                relation: TamedMonsterStandoffRelation::AwayFromMaster,
+                direction: Direction::Left,
+            }
+        );
+
+        let mut boundary_links = TamedMonsterTargetLinks {
+            pending_target_record_index: Some(3),
+            active_target_record_index: None,
+        };
+        assert_eq!(
+            tamed_monster_follow_standoff_effect(
+                tamed_monster_follow_source_actor_state(
+                    TracePoint { x: 10, y: 10 },
+                    TracePoint { x: 13, y: 13 },
+                ),
+                &mut boundary_links,
+                tamed_monster_follow_effect(3),
+                tamed_monster_follow_context(TamedMonsterTargetSelectionResult::Cancelled),
+            )
+            .action,
+            TamedMonsterFollowAction::RandomStep
+        );
     }
 
     #[test]

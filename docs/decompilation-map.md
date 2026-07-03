@@ -716,7 +716,7 @@ translation.
   assembly for `0x8010` light and `0x8011` darkness effects, silent invisible
   expiration, `041d:2dea` actor-effect expiration call plan, and DOS return
   value `1`.
-- `qmajik::game::trace::free_tamed_monster_effect_254c0624`: translated
+- `qmajik::game::trace::release_tamed_monster_effect`: translated
   adventure-effect callback selector `147` as the tamed-monster release
   callback, including disabled-source and missing-target exits, the
   triggering-effect `word +0c == 0x0080` sentinel exit, control-mode reset
@@ -725,6 +725,18 @@ translation.
   tamed child effects `0x0058`, `0x0059`, and repeated `0x0081` through
   `041d:2648`/`041d:2a22`, aux-tile dirty marking from source actor
   bytes `+2b/+2c`, and DOS return value `1`.
+- `qmajik::game::trace::tamed_monster_follow_standoff_effect`:
+  translated adventure-effect callback selector `148` as the tamed-monster
+  follow/standoff callback installed by child effect `0x0058`, including the
+  silence child lookup for `0x0089`, the `2844:06c1` silence gate, release via
+  selector `147` when the monster is more than squared distance `0x00e1`
+  from its master, the source `flags +2d` follow bit, active combat-target
+  review through `0f48:23af`, disabled target clearing, visible current-actor
+  retarget prompting with the `the %s yells that he needs a target!` and
+  `can't see 'em boss!` messages, selected-target rejection for self/current
+  actor, standoff movement toward or away from the master through
+  `041d:097d`/`2844:0cde`, random fallback through `2844:0008`, and DOS
+  return value `1`.
 - `qmajik::game::trace::{TracePoint::is_in_intermediate_trace_bounds,
   tile_word6_allows_intermediate_trace, tile_allows_basic_intermediate_trace}`:
   base bounds and tile-field checks from intermediate passability helper
