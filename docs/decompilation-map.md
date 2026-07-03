@@ -126,6 +126,14 @@ translation.
 - `0e35d`: spawn child-group index helper. For the zero-delimited word-list at
   variant pointer `+19`, it maps a one-based group number to the zero-based
   word index where that group starts; missing groups return zero.
+- `0e18a`: spawn child/effect allocation helper. It allocates a child record,
+  stores callee argument `+0a` into child word `+08`, argument `+0c` into word
+  `+10`, argument `+0e` into word `+12`, argument `+10` into word `+0e`, and
+  argument `+12` into word `+0a`; it zeroes word `+0c`, copies the parent's
+  current child head from parent `+14/+16` into the new child `+00/+02`,
+  zeroes the new child previous pointer `+04/+06`, fixes the old child's
+  previous pointer when non-null, then writes the new child as parent
+  `+14/+16`.
 - `0e7c6`: object/item spawn from definition tables. Proven entry/setup
   behavior: argument `+0c` is clamped to signed range `1..0x1e`; if argument
   `+08 == 0xffff`, helper `0e2ab` supplies a category count, helper `07a53`
@@ -144,6 +152,21 @@ translation.
   writes head `+00` to the new record. Initial copied fields are record
   `+08 = clamped depth`, `+0b = variant byte +14`, `+0c = variant byte +13`,
   `+0f = variant index`, `+12 = category index`, and `+13 = selector arg +06`.
+  Early child/effect setup at `0e94a..0ea9e`: variant word `+1f & 0x0200`
+  creates a child with word `+08/+0e = 0x040a` and word `+12` from `05923`
+  using variant words `+08` base, `+04` count, and `+06` limit. If argument
+  `+0e` is negative, helper `0e259` supplies a count over variant list
+  `+15/+17`, and `07a53(count) - 1` selects a word index; zero count selects
+  index zero. Spawned record byte `+0a` is set to `variant.byte_13 / 10 + 2`
+  when variant byte `+13` is nonzero, otherwise `0x0a`, then adds a
+  `07a53(record.word_08)` roll. When variant list `+15/+17` is non-null,
+  selected word `n` resolves table `[40ae:000a + n * 0x10]`; `05923` using
+  table word `+0c` base, `+08` count, and `+0a` limit is added to record byte
+  `+0a`, and a child is created with word `+08 = 0x0004`, word `+12 = table
+  word +00`, and other effect arguments zero. Variant word `+1f & 0x0800`
+  creates a child with word `+08 = 0x000a` and word `+12` from `05923` using
+  base zero, count `variant.word_1f & 0x00ff`, and limit `4`. If variant word
+  `+1f & 0x0400` is clear, the spawned record flag word `+10` ORs `0x0008`.
 - `0f4df`: interaction/message side effects around current entity/tile flags.
 
 ## Rust Translation Policy
@@ -216,6 +239,7 @@ translation.
   and auto-index setup, plus helper behavior for `0e2ab` category counting and
   `0e22d` depth/limit-bounded variant counting. It also models the proven
   spawned-record field initialization and after-head list insertion from
-  `0e896..0e94a`, and helper behavior for `0e259`, `0e2e3`, and `0e35d`.
-  This does not yet translate allocation, child effect, or placement side
-  effects later in `0e7c6`.
+  `0e896..0e94a`, helper behavior for `0e259`, `0e2e3`, and `0e35d`, and
+  child/effect specifications from `0e94a..0ea9e`. This does not yet translate
+  allocation, descriptor child chains, or placement side effects later in
+  `0e7c6`.

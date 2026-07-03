@@ -1,7 +1,15 @@
+use crate::game::rng::roll_sum_with;
+
 pub const SPAWN_DEPTH_MIN: i16 = 1;
 pub const SPAWN_DEPTH_MAX: i16 = 0x1e;
 pub const SPAWN_AUTO_INDEX: i16 = -1;
 pub const SPAWN_RECORD_LINK_CHANGED_FLAG: u16 = 0x0001;
+pub const SPAWN_VARIANT_FLAG_PRIMARY_EFFECT: u16 = 0x0200;
+pub const SPAWN_VARIANT_FLAG_DISABLES_RECORD_FLAG_0008: u16 = 0x0400;
+pub const SPAWN_VARIANT_FLAG_BYTE_EFFECT: u16 = 0x0800;
+pub const SPAWN_EFFECT_CODE_PRIMARY: u16 = 0x040a;
+pub const SPAWN_EFFECT_CODE_WORD_LIST: u16 = 0x0004;
+pub const SPAWN_EFFECT_CODE_BYTE_FLAG: u16 = 0x000a;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct SpawnCategoryRecord<'a> {
@@ -12,14 +20,26 @@ pub struct SpawnCategoryRecord<'a> {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub struct SpawnVariantRecord {
+    pub word_04_count: i16,
+    pub word_06_limit: u16,
+    pub word_08_base: u16,
     pub minimum_depth_byte_12: u8,
     pub byte_13: u8,
     pub byte_14: u8,
+    pub word_1f_flags: u16,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub struct SpawnChildDefinition {
     pub minimum_depth_word_06: i16,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct SpawnEffectTableRecord {
+    pub word_00: u16,
+    pub word_08_count: i16,
+    pub word_0a_limit: u16,
+    pub word_0c_base: u16,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -41,12 +61,28 @@ pub struct SpawnedRecord {
     pub next: Option<usize>,
     pub previous: Option<usize>,
     pub depth_word_08: i16,
+    pub byte_0a: u8,
     pub byte_0b: u8,
     pub byte_0c: u8,
     pub variant_index_byte_0f: u8,
     pub flags_10: u16,
     pub category_index_byte_12: u8,
     pub family_selector_byte_13: u8,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct SpawnEffectSpec {
+    pub word_08: u16,
+    pub word_0a: u16,
+    pub word_0e: u16,
+    pub word_10: u16,
+    pub word_12: u16,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct SpawnWordListEffect {
+    pub byte_0a_add: u8,
+    pub effect: SpawnEffectSpec,
 }
 
 pub const fn clamp_spawn_depth(depth: i16) -> i16 {
@@ -188,6 +224,107 @@ pub fn insert_spawned_record_after_head(
     new_index
 }
 
+pub fn primary_spawn_effect(
+    variant: SpawnVariantRecord,
+    one_to_limit: impl FnMut(u16) -> u16,
+) -> Option<SpawnEffectSpec> {
+    if variant.word_1f_flags & SPAWN_VARIANT_FLAG_PRIMARY_EFFECT == 0 {
+        return None;
+    }
+
+    let rolled = roll_sum_with(
+        variant.word_08_base,
+        variant.word_04_count,
+        variant.word_06_limit,
+        one_to_limit,
+    );
+
+    Some(SpawnEffectSpec {
+        word_08: SPAWN_EFFECT_CODE_PRIMARY,
+        word_0a: 0,
+        word_0e: SPAWN_EFFECT_CODE_PRIMARY,
+        word_10: 0,
+        word_12: rolled,
+    })
+}
+
+pub fn resolve_spawn_effect_word_index(arg_0e: i16, words: &[u16], roll_1_to_count: u16) -> usize {
+    if arg_0e >= 0 {
+        return arg_0e as usize;
+    }
+
+    let count = spawn_group_item_count(words);
+    if count == 0 {
+        0
+    } else {
+        usize::from(roll_1_to_count.saturating_sub(1))
+    }
+}
+
+pub fn update_spawned_record_byte_0a(
+    record: &mut SpawnedRecord,
+    variant: SpawnVariantRecord,
+    roll_1_to_record_depth: u16,
+) {
+    let base = if variant.byte_13 == 0 {
+        0x0a
+    } else {
+        variant.byte_13 / 10 + 2
+    };
+
+    record.byte_0a = base.wrapping_add(roll_1_to_record_depth as u8);
+}
+
+pub fn spawn_word_list_effect(
+    words: &[u16],
+    word_index: usize,
+    table_records: &[SpawnEffectTableRecord],
+    one_to_limit: impl FnMut(u16) -> u16,
+) -> Option<SpawnWordListEffect> {
+    let table_index = usize::from(*words.get(word_index)?);
+    let table_record = *table_records.get(table_index)?;
+    let rolled = roll_sum_with(
+        table_record.word_0c_base,
+        table_record.word_08_count,
+        table_record.word_0a_limit,
+        one_to_limit,
+    );
+
+    Some(SpawnWordListEffect {
+        byte_0a_add: rolled as u8,
+        effect: SpawnEffectSpec {
+            word_08: SPAWN_EFFECT_CODE_WORD_LIST,
+            word_0a: 0,
+            word_0e: 0,
+            word_10: 0,
+            word_12: table_record.word_00,
+        },
+    })
+}
+
+pub fn byte_flag_spawn_effect(
+    variant: SpawnVariantRecord,
+    one_to_limit: impl FnMut(u16) -> u16,
+) -> Option<SpawnEffectSpec> {
+    if variant.word_1f_flags & SPAWN_VARIANT_FLAG_BYTE_EFFECT == 0 {
+        return None;
+    }
+
+    let rolled = roll_sum_with(0, (variant.word_1f_flags & 0x00ff) as i16, 4, one_to_limit);
+
+    Some(SpawnEffectSpec {
+        word_08: SPAWN_EFFECT_CODE_BYTE_FLAG,
+        word_0a: 0,
+        word_0e: 0,
+        word_10: 0,
+        word_12: rolled,
+    })
+}
+
+pub const fn variant_sets_record_flag_0008(variant: SpawnVariantRecord) -> bool {
+    variant.word_1f_flags & SPAWN_VARIANT_FLAG_DISABLES_RECORD_FLAG_0008 == 0
+}
+
 pub fn spawn_group_item_count(words: &[u16]) -> usize {
     let mut index = 0;
     let mut count = 0;
@@ -267,24 +404,40 @@ mod tests {
 
     const VARIANTS: [SpawnVariantRecord; 4] = [
         SpawnVariantRecord {
+            word_04_count: 0,
+            word_06_limit: 0,
+            word_08_base: 0,
             minimum_depth_byte_12: 1,
             byte_13: 0,
             byte_14: 0,
+            word_1f_flags: 0,
         },
         SpawnVariantRecord {
+            word_04_count: 0,
+            word_06_limit: 0,
+            word_08_base: 0,
             minimum_depth_byte_12: 5,
             byte_13: 0,
             byte_14: 0,
+            word_1f_flags: 0,
         },
         SpawnVariantRecord {
+            word_04_count: 0,
+            word_06_limit: 0,
+            word_08_base: 0,
             minimum_depth_byte_12: 10,
             byte_13: 0,
             byte_14: 0,
+            word_1f_flags: 0,
         },
         SpawnVariantRecord {
+            word_04_count: 0,
+            word_06_limit: 0,
+            word_08_base: 0,
             minimum_depth_byte_12: 2,
             byte_13: 0,
             byte_14: 0,
+            word_1f_flags: 0,
         },
     ];
 
@@ -372,9 +525,13 @@ mod tests {
     #[test]
     fn resolve_spawn_table_selection_aborts_when_auto_variant_count_is_empty() {
         const LATE_VARIANTS: [SpawnVariantRecord; 1] = [SpawnVariantRecord {
+            word_04_count: 0,
+            word_06_limit: 0,
+            word_08_base: 0,
             minimum_depth_byte_12: 5,
             byte_13: 0,
             byte_14: 0,
+            word_1f_flags: 0,
         }];
         let categories = [SpawnCategoryRecord {
             sentinel_byte_00: 1,
@@ -408,15 +565,20 @@ mod tests {
                     variant_index: 3,
                 },
                 SpawnVariantRecord {
+                    word_04_count: 0,
+                    word_06_limit: 0,
+                    word_08_base: 0,
                     minimum_depth_byte_12: 1,
                     byte_13: 0x34,
                     byte_14: 0x56,
+                    word_1f_flags: 0,
                 },
             ),
             SpawnedRecord {
                 next: None,
                 previous: None,
                 depth_word_08: 12,
+                byte_0a: 0,
                 byte_0b: 0x56,
                 byte_0c: 0x34,
                 variant_index_byte_0f: 3,
@@ -464,6 +626,159 @@ mod tests {
         assert_eq!(records[1].next, None);
         assert_eq!(records[1].previous, Some(2));
         assert_eq!(records[1].flags_10, 0);
+    }
+
+    #[test]
+    fn primary_spawn_effect_matches_function_0e7c6_flag_0200_child() {
+        assert_eq!(
+            primary_spawn_effect(SpawnVariantRecord::default(), |_| 99),
+            None
+        );
+
+        let rolls = [3, 4];
+        let mut index = 0;
+        let effect = primary_spawn_effect(
+            SpawnVariantRecord {
+                word_04_count: 2,
+                word_06_limit: 6,
+                word_08_base: 10,
+                word_1f_flags: SPAWN_VARIANT_FLAG_PRIMARY_EFFECT,
+                ..SpawnVariantRecord::default()
+            },
+            |limit| {
+                assert_eq!(limit, 6);
+                let roll = rolls[index];
+                index += 1;
+                roll
+            },
+        );
+
+        assert_eq!(
+            effect,
+            Some(SpawnEffectSpec {
+                word_08: SPAWN_EFFECT_CODE_PRIMARY,
+                word_0a: 0,
+                word_0e: SPAWN_EFFECT_CODE_PRIMARY,
+                word_10: 0,
+                word_12: 17,
+            })
+        );
+        assert_eq!(index, 2);
+    }
+
+    #[test]
+    fn resolve_spawn_effect_word_index_matches_function_0e7c6_arg_0e_resolution() {
+        let words = [7, 8, 0, 9, 0, 0];
+
+        assert_eq!(resolve_spawn_effect_word_index(3, &words, 1), 3);
+        assert_eq!(resolve_spawn_effect_word_index(-1, &words, 2), 1);
+        assert_eq!(resolve_spawn_effect_word_index(-1, &[0], 1), 0);
+        assert_eq!(resolve_spawn_effect_word_index(-1, &[], 1), 0);
+    }
+
+    #[test]
+    fn update_spawned_record_byte_0a_matches_function_0e7c6_base_plus_roll() {
+        let mut record = SpawnedRecord {
+            depth_word_08: 12,
+            ..SpawnedRecord::default()
+        };
+
+        update_spawned_record_byte_0a(&mut record, SpawnVariantRecord::default(), 5);
+        assert_eq!(record.byte_0a, 0x0f);
+
+        update_spawned_record_byte_0a(
+            &mut record,
+            SpawnVariantRecord {
+                byte_13: 34,
+                ..SpawnVariantRecord::default()
+            },
+            7,
+        );
+        assert_eq!(record.byte_0a, 12);
+    }
+
+    #[test]
+    fn spawn_word_list_effect_matches_function_0e7c6_variant_list_child() {
+        let words = [4, 2, 0];
+        let table = [
+            SpawnEffectTableRecord::default(),
+            SpawnEffectTableRecord::default(),
+            SpawnEffectTableRecord {
+                word_00: 0x1234,
+                word_08_count: 2,
+                word_0a_limit: 4,
+                word_0c_base: 5,
+            },
+        ];
+        let rolls = [3, 2];
+        let mut index = 0;
+
+        let effect = spawn_word_list_effect(&words, 1, &table, |limit| {
+            assert_eq!(limit, 4);
+            let roll = rolls[index];
+            index += 1;
+            roll
+        });
+
+        assert_eq!(
+            effect,
+            Some(SpawnWordListEffect {
+                byte_0a_add: 10,
+                effect: SpawnEffectSpec {
+                    word_08: SPAWN_EFFECT_CODE_WORD_LIST,
+                    word_0a: 0,
+                    word_0e: 0,
+                    word_10: 0,
+                    word_12: 0x1234,
+                },
+            })
+        );
+        assert_eq!(index, 2);
+        assert_eq!(spawn_word_list_effect(&words, 99, &table, |_| 1), None);
+    }
+
+    #[test]
+    fn byte_flag_spawn_effect_matches_function_0e7c6_flag_0800_child() {
+        assert_eq!(
+            byte_flag_spawn_effect(SpawnVariantRecord::default(), |_| 99),
+            None
+        );
+
+        let rolls = [1, 2, 3];
+        let mut index = 0;
+        let effect = byte_flag_spawn_effect(
+            SpawnVariantRecord {
+                word_1f_flags: SPAWN_VARIANT_FLAG_BYTE_EFFECT | 3,
+                ..SpawnVariantRecord::default()
+            },
+            |limit| {
+                assert_eq!(limit, 4);
+                let roll = rolls[index];
+                index += 1;
+                roll
+            },
+        );
+
+        assert_eq!(
+            effect,
+            Some(SpawnEffectSpec {
+                word_08: SPAWN_EFFECT_CODE_BYTE_FLAG,
+                word_0a: 0,
+                word_0e: 0,
+                word_10: 0,
+                word_12: 6,
+            })
+        );
+        assert_eq!(index, 3);
+    }
+
+    #[test]
+    fn variant_sets_record_flag_0008_matches_function_0e7c6_flag_0400_gate() {
+        assert!(variant_sets_record_flag_0008(SpawnVariantRecord::default()));
+        assert!(!variant_sets_record_flag_0008(SpawnVariantRecord {
+            word_1f_flags: SPAWN_VARIANT_FLAG_DISABLES_RECORD_FLAG_0008,
+            ..SpawnVariantRecord::default()
+        }));
     }
 
     #[test]
