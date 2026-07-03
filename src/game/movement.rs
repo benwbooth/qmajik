@@ -72,6 +72,15 @@ pub const fn actor_step_destination(
     }
 }
 
+pub fn actor_direction_toward_target(
+    source_position: ActorMapPosition,
+    target_position: ActorMapPosition,
+) -> Option<Direction> {
+    let dx = target_position.x.wrapping_sub(source_position.x);
+    let dy = target_position.y.wrapping_sub(source_position.y);
+    Direction::from_delta(dx, dy)
+}
+
 pub fn plan_directional_actor_movement<F>(
     requested_direction: Direction,
     mut try_direction: F,
@@ -194,6 +203,31 @@ mod tests {
         assert_eq!(
             actor_step_destination(ActorMapPosition::new(0, 0), Direction::UpLeft),
             ActorMapPosition::new(-1, -1)
+        );
+    }
+
+    #[test]
+    fn actor_direction_toward_target_matches_original_delta_helper() {
+        assert_eq!(
+            actor_direction_toward_target(
+                ActorMapPosition::new(10, 20),
+                ActorMapPosition::new(12, 18)
+            ),
+            Some(Direction::UpRight)
+        );
+        assert_eq!(
+            actor_direction_toward_target(
+                ActorMapPosition::new(20, 10),
+                ActorMapPosition::new(18, 14)
+            ),
+            Some(Direction::DownLeft)
+        );
+        assert_eq!(
+            actor_direction_toward_target(
+                ActorMapPosition::new(10, 20),
+                ActorMapPosition::new(10, 20)
+            ),
+            None
         );
     }
 

@@ -171,6 +171,11 @@ translation.
   clockwise three steps, counterclockwise three steps. Only after all seven
   directional attempts fail does it call random-step helper `2844:0008`; it
   returns `1` in every path.
+- `2844:0e55` (`29295` flat): actor-to-actor direction helper. It reads target
+  actor map y/x bytes `+2c/+2b`, subtracts source actor map y/x bytes
+  `+2c/+2b`, then calls direction/delta helper `041d:097d`. A zero source to
+  target delta returns no direction; otherwise the helper returns the keypad
+  direction from the source actor toward the target actor.
 - `127b:0c00` (`133b0` flat): direct actor movement attempt helper. The
   recovered coordinate calculation reads actor map bytes `+2b/+2c`, indexes
   the direction delta tables in segment `4057` at `+24` for x and `+10` for y,
@@ -621,6 +626,10 @@ translation.
   the original would fall back to random-step helper `2844:0008`. Candidate
   destinations model the coordinate math recovered from `127b:0c00`; the
   actual mutating actor placement body remains a later movement slice.
+- `qmajik::game::movement::actor_direction_toward_target`: translation of the
+  actor-to-actor direction helper `2844:0e55`. It compares source and target
+  actor map positions, then returns the original keypad direction toward the
+  target or `None` when both actors occupy the same map tile.
 - `qmajik::game::viewport::{clamp_viewport_top, clamp_viewport_left}`:
   translations of clamp helpers `056b0` and `056dd`.
 - `qmajik::game::viewport::{ViewportWindow,
