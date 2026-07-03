@@ -45,8 +45,10 @@ translation.
   bypass flag is set, each walked map tile calls passability helper `0cc06`;
   a failed passability check rejects only before the destination tile, while a
   failed destination-tile check continues into final destination handling. A
-  destination record with `+2d & 0x20` requires source flag `+2d & 0x40`. The
-  destination score helper and final blocking decisions are not fully
+  destination score check compares helper `21b3:1c30` against `100 -` helper
+  `34f9:0005` using a signed comparison. A destination record with
+  `+2d & 0x20` requires source flag `+2d & 0x40`. The source `34f9:0005`
+  generic effect-score helper and full final-result composition are not fully
   translated yet.
 - `052f8`: actor-to-tile trace/visibility helper. Proven preconditions: actor
   start coordinates are bytes `+2b/+2c`; the start must pass signed playable
@@ -59,8 +61,10 @@ translation.
   `0x0055`, again unless the actor bypass flag is set. Tile field `+06 == 3`
   blocks only without the bypass flag, while `+06 == 8` blocks regardless of
   that flag. Any of these blockers rejects only before the destination tile;
-  a blocker on the destination tile returns success. The source/destination
-  score helpers are not fully translated yet.
+  a blocker on the destination tile returns success. Before the path walk, a
+  destination score check compares helper `21b3:1c30` against `100 -` helper
+  `34f9:0005` using a signed comparison. The source `34f9:0005` generic
+  effect-score helper is not fully translated yet.
 - `0565b`: aux overlay reset. Loops over the full `100x50` aux grid at
   `[013b]`, writes glyph byte `0x20`, and ORs the flag byte with `0x01`.
 - `056b0`: clamps a signed value into `0..0x22`.
@@ -73,6 +77,13 @@ translation.
   record and stores argument `+06` into child word `+08`, `+08` into `+10`,
   `+0a` into `+12`, `+0c` into `+0e`, and `+0e` into `+0a`; it zeroes child
   links at `+00/+02/+04/+06`.
+- `21b3:1c30` (`23760` flat): map-tile line-of-sight score helper. Arguments
+  are x and y. It resolves tile word `+04` through `[40ac:0012]`, walks that
+  word4 feature list, and if the first record with word `+08 == 0x0025` is
+  found, adds that record's word `+12` as a signed LOS score bonus and stops
+  scanning. It then adds a dungeon-depth base score from global
+  `[4057:0120]`: `100` below depth `7`, `75` below `12`, `50` below `17`,
+  otherwise `25`.
 - `0ee1b`: child-list append helper. Arguments are a far pointer to a child
   head field, a child far pointer, and an append flag. It ORs child word
   `+0c` with the flag, appends the child after the current tail when the head
@@ -404,6 +415,14 @@ translation.
   marker `0x0055`, bypass-selected blockers, word6 terrain blockers `3` and
   `8`, and the DOS branch that treats destination-tile blockers as a success
   path.
+- `qmajik::game::trace::{dungeon_depth_line_of_sight_base_score_23760,
+  map_tile_line_of_sight_score_23760,
+  line_of_sight_destination_score_threshold,
+  line_of_sight_destination_score_allows}`: translated the destination
+  map-tile LOS score helper `21b3:1c30`/`23760`, including depth bands,
+  word4 feature bonus marker `0x0025`, first-marker scan behavior, and the
+  signed `destination_score >= 100 - source_score` comparison used by `05071`
+  and `052f8`.
 - `qmajik::game::trace::{TracePoint::is_in_intermediate_trace_bounds,
   tile_word6_allows_intermediate_trace, tile_allows_basic_intermediate_trace}`:
   base bounds and tile-field checks from intermediate passability helper

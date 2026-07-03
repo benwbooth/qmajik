@@ -48,6 +48,8 @@ pub const EMPTY_PLACEMENT_NOTIFY_CURRENT_CODE: u16 = 0x045e;
 pub const EMPTY_PLACEMENT_NOTIFY_PLACED_CODE: u16 = 0x03f1;
 pub const EMPTY_PLACEMENT_RANDOM_GLYPH_BASE: u8 = 0x40;
 pub const TRACE_BLOCKER_EXCEPTION_MARKER_ID: u16 = 0x0055;
+pub const LINE_OF_SIGHT_SCORE_MAX: i16 = 0x64;
+pub const MAP_TILE_LINE_OF_SIGHT_BONUS_FEATURE_ID: u16 = 0x0025;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct TracePoint {
@@ -73,6 +75,13 @@ pub struct TraceListRecord {
     pub next: Option<usize>,
     pub word_08: u16,
     pub child_head_14: Option<usize>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct MapTileWord4FeatureRecord {
+    pub next: Option<usize>,
+    pub feature_id_word_08: u16,
+    pub line_of_sight_score_bonus_word_12: i16,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -631,6 +640,50 @@ pub fn actor_trace_precheck(actor: ActorTraceRecord, target: TracePoint) -> bool
 
 pub fn destination_record_allowed(source: TraceRecord, destination: TraceRecord) -> bool {
     !destination.is_restricted_destination() || source.can_enter_restricted_destination()
+}
+
+pub fn line_of_sight_destination_score_threshold(source_score: i16) -> i16 {
+    LINE_OF_SIGHT_SCORE_MAX.wrapping_sub(source_score)
+}
+
+pub fn line_of_sight_destination_score_allows(source_score: i16, destination_score: i16) -> bool {
+    destination_score >= line_of_sight_destination_score_threshold(source_score)
+}
+
+pub const fn dungeon_depth_line_of_sight_base_score_23760(dungeon_depth: i16) -> i16 {
+    if dungeon_depth < 7 {
+        0x64
+    } else if dungeon_depth < 0x0c {
+        0x4b
+    } else if dungeon_depth < 0x11 {
+        0x32
+    } else {
+        0x19
+    }
+}
+
+pub fn map_tile_line_of_sight_score_23760(
+    dungeon_depth: i16,
+    word4_records: &[MapTileWord4FeatureRecord],
+    word4_head: Option<usize>,
+) -> i16 {
+    let mut score = 0i16;
+    let mut cursor = word4_head;
+
+    while let Some(index) = cursor {
+        let Some(record) = word4_records.get(index) else {
+            break;
+        };
+
+        if record.feature_id_word_08 == MAP_TILE_LINE_OF_SIGHT_BONUS_FEATURE_ID {
+            score = score.wrapping_add(record.line_of_sight_score_bonus_word_12);
+            break;
+        }
+
+        cursor = record.next;
+    }
+
+    score.wrapping_add(dungeon_depth_line_of_sight_base_score_23760(dungeon_depth))
 }
 
 pub const fn tile_word6_allows_intermediate_trace(word6: u16) -> bool {
@@ -2361,6 +2414,73 @@ mod tests {
             privileged_source,
             restricted_destination
         ));
+    }
+
+    #[test]
+    fn line_of_sight_destination_score_threshold_matches_05071_and_052f8_compare() {
+        assert_eq!(line_of_sight_destination_score_threshold(0), 100);
+        assert_eq!(line_of_sight_destination_score_threshold(30), 70);
+        assert_eq!(line_of_sight_destination_score_threshold(125), -25);
+
+        assert!(!line_of_sight_destination_score_allows(30, 69));
+        assert!(line_of_sight_destination_score_allows(30, 70));
+        assert!(line_of_sight_destination_score_allows(125, -25));
+    }
+
+    #[test]
+    fn dungeon_depth_line_of_sight_base_score_matches_function_23760_thresholds() {
+        assert_eq!(dungeon_depth_line_of_sight_base_score_23760(-1), 100);
+        assert_eq!(dungeon_depth_line_of_sight_base_score_23760(6), 100);
+        assert_eq!(dungeon_depth_line_of_sight_base_score_23760(7), 75);
+        assert_eq!(dungeon_depth_line_of_sight_base_score_23760(11), 75);
+        assert_eq!(dungeon_depth_line_of_sight_base_score_23760(12), 50);
+        assert_eq!(dungeon_depth_line_of_sight_base_score_23760(16), 50);
+        assert_eq!(dungeon_depth_line_of_sight_base_score_23760(17), 25);
+    }
+
+    #[test]
+    fn map_tile_line_of_sight_score_matches_function_23760_word4_feature_bonus() {
+        let records = [
+            MapTileWord4FeatureRecord {
+                next: Some(1),
+                feature_id_word_08: 0x1000,
+                line_of_sight_score_bonus_word_12: 7,
+            },
+            MapTileWord4FeatureRecord {
+                next: Some(2),
+                feature_id_word_08: MAP_TILE_LINE_OF_SIGHT_BONUS_FEATURE_ID,
+                line_of_sight_score_bonus_word_12: 30,
+            },
+            MapTileWord4FeatureRecord {
+                next: None,
+                feature_id_word_08: MAP_TILE_LINE_OF_SIGHT_BONUS_FEATURE_ID,
+                line_of_sight_score_bonus_word_12: 90,
+            },
+        ];
+
+        assert_eq!(
+            map_tile_line_of_sight_score_23760(9, &records, Some(0)),
+            105
+        );
+    }
+
+    #[test]
+    fn map_tile_line_of_sight_score_matches_function_23760_no_bonus_and_missing_record() {
+        let records = [MapTileWord4FeatureRecord {
+            next: Some(3),
+            feature_id_word_08: 0x1000,
+            line_of_sight_score_bonus_word_12: 99,
+        }];
+
+        assert_eq!(
+            map_tile_line_of_sight_score_23760(13, &records, Some(0)),
+            50
+        );
+        assert_eq!(
+            map_tile_line_of_sight_score_23760(18, &records, Some(9)),
+            25
+        );
+        assert_eq!(map_tile_line_of_sight_score_23760(5, &records, None), 100);
     }
 
     #[test]
