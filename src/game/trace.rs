@@ -124,6 +124,21 @@ pub enum PlacementTableResult {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum LineOfSightMapPathMode {
+    Diagonal,
+    Vertical,
+    Horizontal,
+    YMajor,
+    XMajor,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct LineOfSightMapPath {
+    pub mode: LineOfSightMapPathMode,
+    pub points: Vec<TracePoint>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum MapTileWord0ObjectChainPlacementMessage {
     OccupancyTableFull,
 }
@@ -392,6 +407,57 @@ impl ActorTraceRecord {
 pub fn within_trace_delta(start: TracePoint, target: TracePoint) -> bool {
     abs_delta(start.x, target.x) <= MAX_TRACE_DELTA as i32
         && abs_delta(start.y, target.y) <= MAX_TRACE_DELTA as i32
+}
+
+pub fn line_of_sight_map_path_05071(start: TracePoint, target: TracePoint) -> LineOfSightMapPath {
+    let delta_x = target.x.wrapping_sub(start.x);
+    let delta_y = target.y.wrapping_sub(start.y);
+    let abs_delta_x = delta_x.wrapping_abs();
+    let abs_delta_y = delta_y.wrapping_abs();
+    let step_x = if delta_x > 0 { 1 } else { -1 };
+    let step_y = if delta_y > 0 { 1 } else { -1 };
+    let mode = line_of_sight_map_path_mode_05071(abs_delta_x, abs_delta_y);
+    let line_constant = dos_i16_add(
+        dos_i16_neg(dos_i16_mul_low(delta_y, start.x)),
+        dos_i16_mul_low(delta_x, start.y),
+    );
+    let mut cursor = start;
+    let mut remaining = TracePoint::new(delta_x, delta_y);
+    let mut points = Vec::new();
+
+    while remaining.x != 0 || remaining.y != 0 {
+        cursor = match mode {
+            LineOfSightMapPathMode::Diagonal => {
+                TracePoint::new(cursor.x.wrapping_add(step_x), cursor.y.wrapping_add(step_y))
+            }
+            LineOfSightMapPathMode::Vertical => {
+                TracePoint::new(cursor.x, cursor.y.wrapping_add(step_y))
+            }
+            LineOfSightMapPathMode::Horizontal => {
+                TracePoint::new(cursor.x.wrapping_add(step_x), cursor.y)
+            }
+            LineOfSightMapPathMode::YMajor => {
+                let y = cursor.y.wrapping_add(step_y);
+                let numerator = dos_i16_sub(line_constant, dos_i16_mul_low(delta_x, y));
+                let x = numerator / dos_i16_neg(delta_y);
+                TracePoint::new(x, y)
+            }
+            LineOfSightMapPathMode::XMajor => {
+                let x = cursor.x.wrapping_add(step_x);
+                let numerator = dos_i16_add(dos_i16_mul_low(delta_y, x), line_constant);
+                let y = numerator / delta_x;
+                TracePoint::new(x, y)
+            }
+        };
+
+        points.push(cursor);
+        remaining = TracePoint::new(
+            target.x.wrapping_sub(cursor.x),
+            target.y.wrapping_sub(cursor.y),
+        );
+    }
+
+    LineOfSightMapPath { mode, points }
 }
 
 pub fn entity_trace_precheck(
@@ -1418,6 +1484,42 @@ fn abs_delta(a: i16, b: i16) -> i32 {
     (a as i32 - b as i32).abs()
 }
 
+fn line_of_sight_map_path_mode_05071(abs_delta_x: i16, abs_delta_y: i16) -> LineOfSightMapPathMode {
+    let mut mode = LineOfSightMapPathMode::Diagonal;
+    if abs_delta_x == abs_delta_y {
+        mode = LineOfSightMapPathMode::Diagonal;
+    }
+    if abs_delta_y > abs_delta_x {
+        mode = LineOfSightMapPathMode::YMajor;
+    }
+    if abs_delta_x > abs_delta_y {
+        mode = LineOfSightMapPathMode::XMajor;
+    }
+    if abs_delta_x == 0 {
+        mode = LineOfSightMapPathMode::Vertical;
+    }
+    if abs_delta_y == 0 {
+        mode = LineOfSightMapPathMode::Horizontal;
+    }
+    mode
+}
+
+fn dos_i16_mul_low(left: i16, right: i16) -> i16 {
+    left.wrapping_mul(right)
+}
+
+fn dos_i16_add(left: i16, right: i16) -> i16 {
+    left.wrapping_add(right)
+}
+
+fn dos_i16_sub(left: i16, right: i16) -> i16 {
+    left.wrapping_sub(right)
+}
+
+fn dos_i16_neg(value: i16) -> i16 {
+    value.wrapping_neg()
+}
+
 fn offset_trace_point(origin: TracePoint, dx: i16, dy: i16) -> TracePoint {
     TracePoint::new(origin.x.wrapping_add(dx), origin.y.wrapping_add(dy))
 }
@@ -1552,6 +1654,94 @@ mod tests {
 
         assert!(!within_trace_delta(start, TracePoint::new(23, 20)));
         assert!(!within_trace_delta(start, TracePoint::new(10, 33)));
+    }
+
+    #[test]
+    fn line_of_sight_map_path_matches_function_05071_straight_and_diagonal_modes() {
+        assert_eq!(
+            line_of_sight_map_path_05071(TracePoint::new(2, 2), TracePoint::new(5, 5)),
+            LineOfSightMapPath {
+                mode: LineOfSightMapPathMode::Diagonal,
+                points: vec![
+                    TracePoint::new(3, 3),
+                    TracePoint::new(4, 4),
+                    TracePoint::new(5, 5),
+                ],
+            }
+        );
+        assert_eq!(
+            line_of_sight_map_path_05071(TracePoint::new(4, 2), TracePoint::new(4, 5)),
+            LineOfSightMapPath {
+                mode: LineOfSightMapPathMode::Vertical,
+                points: vec![
+                    TracePoint::new(4, 3),
+                    TracePoint::new(4, 4),
+                    TracePoint::new(4, 5),
+                ],
+            }
+        );
+        assert_eq!(
+            line_of_sight_map_path_05071(TracePoint::new(2, 4), TracePoint::new(5, 4)),
+            LineOfSightMapPath {
+                mode: LineOfSightMapPathMode::Horizontal,
+                points: vec![
+                    TracePoint::new(3, 4),
+                    TracePoint::new(4, 4),
+                    TracePoint::new(5, 4),
+                ],
+            }
+        );
+    }
+
+    #[test]
+    fn line_of_sight_map_path_matches_function_05071_interpolated_modes() {
+        assert_eq!(
+            line_of_sight_map_path_05071(TracePoint::new(2, 2), TracePoint::new(4, 6)),
+            LineOfSightMapPath {
+                mode: LineOfSightMapPathMode::YMajor,
+                points: vec![
+                    TracePoint::new(2, 3),
+                    TracePoint::new(3, 4),
+                    TracePoint::new(3, 5),
+                    TracePoint::new(4, 6),
+                ],
+            }
+        );
+        assert_eq!(
+            line_of_sight_map_path_05071(TracePoint::new(2, 2), TracePoint::new(6, 4)),
+            LineOfSightMapPath {
+                mode: LineOfSightMapPathMode::XMajor,
+                points: vec![
+                    TracePoint::new(3, 2),
+                    TracePoint::new(4, 3),
+                    TracePoint::new(5, 3),
+                    TracePoint::new(6, 4),
+                ],
+            }
+        );
+    }
+
+    #[test]
+    fn line_of_sight_map_path_matches_function_05071_reverse_and_zero_length_paths() {
+        assert_eq!(
+            line_of_sight_map_path_05071(TracePoint::new(6, 4), TracePoint::new(2, 2)),
+            LineOfSightMapPath {
+                mode: LineOfSightMapPathMode::XMajor,
+                points: vec![
+                    TracePoint::new(5, 3),
+                    TracePoint::new(4, 3),
+                    TracePoint::new(3, 2),
+                    TracePoint::new(2, 2),
+                ],
+            }
+        );
+        assert_eq!(
+            line_of_sight_map_path_05071(TracePoint::new(7, 9), TracePoint::new(7, 9)),
+            LineOfSightMapPath {
+                mode: LineOfSightMapPathMode::Horizontal,
+                points: Vec::new(),
+            }
+        );
     }
 
     #[test]

@@ -38,15 +38,18 @@ translation.
   cell field `+02` resolves through table `[40ac:000e]` to a source record;
   null source fails; `abs(tx - sx) <= 0x0c` and `abs(ty - sy) <= 0x0c` are
   required; source record flag `+30 & 0x80` fails; source record flag
-  `+2d & 0x08` bypasses intermediate passability checks; a destination record
-  with `+2d & 0x20` requires source flag `+2d & 0x40`. The full Bresenham-like
-  line walk and scoring helpers are not fully translated yet.
+  `+2d & 0x08` bypasses intermediate passability checks. The shared
+  Bresenham-like map path walk uses a five-way jump-table mode: diagonal,
+  vertical, horizontal, y-major interpolation, or x-major interpolation, with
+  16-bit low-word multiply and signed division behavior. A destination record
+  with `+2d & 0x20` requires source flag `+2d & 0x40`. The destination score
+  helper and final blocking decisions are not fully translated yet.
 - `052f8`: actor-to-tile trace/visibility helper. Proven preconditions: actor
   start coordinates are bytes `+2b/+2c`; the start must pass signed playable
   bounds `09854`; target delta must be within `0x0c` on both axes; actor flag
   `+30 & 0x80` fails; actor flag `+2d & 0x08` bypasses selected intermediate
-  blocking checks. The full object/tile blocking walk is not fully translated
-  yet.
+  blocking checks. It uses the same jump-table map path walk as `05071`. The
+  full object/tile blocking decisions are not fully translated yet.
 - `0565b`: aux overlay reset. Loops over the full `100x50` aux grid at
   `[013b]`, writes glyph byte `0x20`, and ORs the flag byte with `0x01`.
 - `056b0`: clamps a signed value into `0..0x22`.
@@ -371,6 +374,11 @@ translation.
 - `qmajik::game::trace`: proven precondition and flag-gate translations for
   trace/visibility helpers `05071` and `052f8`, plus a signed version of the
   playable bounds used by `09854`.
+- `qmajik::game::trace::line_of_sight_map_path_05071`: translated the shared
+  tile-by-tile map path walk from `05071`/`052f8`, including diagonal,
+  vertical, horizontal, y-major, x-major, reverse, and zero-length cases. The
+  helper preserves the DOS 16-bit low-word multiply and signed divide behavior
+  used by the interpolation modes.
 - `qmajik::game::trace::{TracePoint::is_in_intermediate_trace_bounds,
   tile_word6_allows_intermediate_trace, tile_allows_basic_intermediate_trace}`:
   base bounds and tile-field checks from intermediate passability helper
