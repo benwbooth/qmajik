@@ -17,6 +17,11 @@ pub const HARD_WALL_TERRAIN_WORD6: u16 = 8;
 pub const WALL_ENTRY_EFFECT_CODE: u16 = 0x87;
 pub const PIT_TRAP_EFFECT_CODE: u16 = 0x0082;
 pub const WEB_TRAP_EFFECT_CODE: u16 = 0x0093;
+pub const WEB_TRAP_ESCAPE_STRENGTH_DIVISOR: i16 = 6;
+pub const WEB_TRAP_ESCAPE_MARGIN_THRESHOLD: i16 = 17;
+pub const WEB_TRAP_STUCK_TURN_CALLBACK_SELECTOR: u16 = 0x0096;
+pub const WEB_TRAP_STUCK_TURN_MODE: u16 = 0x0040;
+pub const WEB_TRAP_STUCK_TURN_DELAY_MULTIPLIER: u16 = 0x0032;
 pub const PHYSICAL_CAPACITY_EFFECT_SCORE_CODE: u16 = 0x0406;
 pub const WALL_DIGGING_EFFECT_SCORE_CODE: u16 = PHYSICAL_CAPACITY_EFFECT_SCORE_CODE;
 pub const CARRIED_LOAD_EFFECT_SCORE_CODE: u16 = 0x0407;
@@ -232,6 +237,41 @@ pub struct StandingWebTrapStuckTurnOutcome {
     pub message: Option<StandingWebTrapStuckMessage>,
     pub applied_turn_delay: u16,
     pub accumulated_turn_delay: u16,
+    pub dos_return: i16,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum WebTrapEntryMessage {
+    PlayerRipsThroughWeb,
+    VisibleMonsterRipsThroughWeb,
+    PlayerSticksToWeb,
+    VisibleMonsterSticksToWeb,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum WebTrapEntryDecision {
+    RipsFree,
+    SticksToWeb,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct WebTrapStuckTurnSchedule {
+    pub callback_selector: u16,
+    pub mode: u16,
+    pub duration_seed: u16,
+    pub delay: u16,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct WebTrapEntryEffectOutcome {
+    pub physical_capacity_score: i16,
+    pub web_strength_word_12: i16,
+    pub web_strength_reduction: i16,
+    pub escape_margin_score: i16,
+    pub message: Option<WebTrapEntryMessage>,
+    pub sets_stuck_in_tile_trap_flag: bool,
+    pub stuck_turn_schedule: Option<WebTrapStuckTurnSchedule>,
+    pub decision: WebTrapEntryDecision,
     pub dos_return: i16,
 }
 
@@ -756,6 +796,60 @@ where
         applied_turn_delay,
         accumulated_turn_delay: actor_turn_delay.accumulated_delay,
         dos_return: DIRECT_ACTOR_MOVEMENT_SUCCESS_DOS_RETURN,
+    }
+}
+
+pub const fn plan_web_trap_entry_effect(
+    is_current_actor: bool,
+    visible_to_current_actor: bool,
+    physical_capacity_score: i16,
+    web_strength_word_12: i16,
+    duration_seed: u16,
+) -> WebTrapEntryEffectOutcome {
+    let web_strength_reduction = web_strength_word_12 / WEB_TRAP_ESCAPE_STRENGTH_DIVISOR;
+    let escape_margin_score = physical_capacity_score.wrapping_sub(web_strength_reduction);
+
+    if escape_margin_score > WEB_TRAP_ESCAPE_MARGIN_THRESHOLD {
+        return WebTrapEntryEffectOutcome {
+            physical_capacity_score,
+            web_strength_word_12,
+            web_strength_reduction,
+            escape_margin_score,
+            message: if is_current_actor {
+                Some(WebTrapEntryMessage::PlayerRipsThroughWeb)
+            } else if visible_to_current_actor {
+                Some(WebTrapEntryMessage::VisibleMonsterRipsThroughWeb)
+            } else {
+                None
+            },
+            sets_stuck_in_tile_trap_flag: false,
+            stuck_turn_schedule: None,
+            decision: WebTrapEntryDecision::RipsFree,
+            dos_return: DIRECT_ACTOR_MOVEMENT_BLOCKED_DOS_RETURN,
+        };
+    }
+
+    WebTrapEntryEffectOutcome {
+        physical_capacity_score,
+        web_strength_word_12,
+        web_strength_reduction,
+        escape_margin_score,
+        message: if is_current_actor {
+            Some(WebTrapEntryMessage::PlayerSticksToWeb)
+        } else if visible_to_current_actor {
+            Some(WebTrapEntryMessage::VisibleMonsterSticksToWeb)
+        } else {
+            None
+        },
+        sets_stuck_in_tile_trap_flag: true,
+        stuck_turn_schedule: Some(WebTrapStuckTurnSchedule {
+            callback_selector: WEB_TRAP_STUCK_TURN_CALLBACK_SELECTOR,
+            mode: WEB_TRAP_STUCK_TURN_MODE,
+            duration_seed,
+            delay: duration_seed.wrapping_mul(WEB_TRAP_STUCK_TURN_DELAY_MULTIPLIER),
+        }),
+        decision: WebTrapEntryDecision::SticksToWeb,
+        dos_return: DIRECT_ACTOR_MOVEMENT_BLOCKED_DOS_RETURN,
     }
 }
 
@@ -1823,6 +1917,103 @@ mod tests {
 
         assert_eq!(outcome.accumulated_turn_delay, 1);
         assert_eq!(turn_delay.accumulated_delay, 1);
+    }
+
+    #[test]
+    fn web_trap_entry_margin_above_threshold_rips_current_actor_free() {
+        let outcome = plan_web_trap_entry_effect(true, true, 20, 12, 4);
+
+        assert_eq!(
+            outcome,
+            WebTrapEntryEffectOutcome {
+                physical_capacity_score: 20,
+                web_strength_word_12: 12,
+                web_strength_reduction: 2,
+                escape_margin_score: WEB_TRAP_ESCAPE_MARGIN_THRESHOLD + 1,
+                message: Some(WebTrapEntryMessage::PlayerRipsThroughWeb),
+                sets_stuck_in_tile_trap_flag: false,
+                stuck_turn_schedule: None,
+                decision: WebTrapEntryDecision::RipsFree,
+                dos_return: DIRECT_ACTOR_MOVEMENT_BLOCKED_DOS_RETURN,
+            }
+        );
+    }
+
+    #[test]
+    fn web_trap_entry_margin_at_threshold_sticks_and_schedules_stuck_turn() {
+        let outcome = plan_web_trap_entry_effect(true, true, 19, 12, 4);
+
+        assert_eq!(
+            outcome,
+            WebTrapEntryEffectOutcome {
+                physical_capacity_score: 19,
+                web_strength_word_12: 12,
+                web_strength_reduction: 2,
+                escape_margin_score: WEB_TRAP_ESCAPE_MARGIN_THRESHOLD,
+                message: Some(WebTrapEntryMessage::PlayerSticksToWeb),
+                sets_stuck_in_tile_trap_flag: true,
+                stuck_turn_schedule: Some(WebTrapStuckTurnSchedule {
+                    callback_selector: WEB_TRAP_STUCK_TURN_CALLBACK_SELECTOR,
+                    mode: WEB_TRAP_STUCK_TURN_MODE,
+                    duration_seed: 4,
+                    delay: 200,
+                }),
+                decision: WebTrapEntryDecision::SticksToWeb,
+                dos_return: DIRECT_ACTOR_MOVEMENT_BLOCKED_DOS_RETURN,
+            }
+        );
+    }
+
+    #[test]
+    fn web_trap_entry_non_current_messages_are_visibility_gated() {
+        let visible_rips = plan_web_trap_entry_effect(false, true, 20, 12, 1);
+        let hidden_rips = plan_web_trap_entry_effect(false, false, 20, 12, 1);
+        let visible_sticks = plan_web_trap_entry_effect(false, true, 19, 12, 1);
+        let hidden_sticks = plan_web_trap_entry_effect(false, false, 19, 12, 1);
+
+        assert_eq!(
+            visible_rips.message,
+            Some(WebTrapEntryMessage::VisibleMonsterRipsThroughWeb)
+        );
+        assert_eq!(hidden_rips.message, None);
+        assert_eq!(
+            visible_sticks.message,
+            Some(WebTrapEntryMessage::VisibleMonsterSticksToWeb)
+        );
+        assert_eq!(hidden_sticks.message, None);
+        assert!(hidden_sticks.sets_stuck_in_tile_trap_flag);
+        assert!(hidden_sticks.stuck_turn_schedule.is_some());
+    }
+
+    #[test]
+    fn web_trap_entry_uses_signed_division_and_wrapping_subtract() {
+        let negative_strength = plan_web_trap_entry_effect(true, true, 1, -7, 0);
+        let wrapped_margin = plan_web_trap_entry_effect(true, true, i16::MIN, 6, 0);
+
+        assert_eq!(negative_strength.web_strength_reduction, -1);
+        assert_eq!(negative_strength.escape_margin_score, 2);
+        assert_eq!(
+            negative_strength.decision,
+            WebTrapEntryDecision::SticksToWeb
+        );
+        assert_eq!(wrapped_margin.web_strength_reduction, 1);
+        assert_eq!(wrapped_margin.escape_margin_score, i16::MAX);
+        assert_eq!(wrapped_margin.decision, WebTrapEntryDecision::RipsFree);
+    }
+
+    #[test]
+    fn web_trap_entry_schedule_delay_preserves_original_low_word_multiply() {
+        let outcome = plan_web_trap_entry_effect(true, true, 0, 0, 0x8000);
+
+        assert_eq!(
+            outcome.stuck_turn_schedule,
+            Some(WebTrapStuckTurnSchedule {
+                callback_selector: WEB_TRAP_STUCK_TURN_CALLBACK_SELECTOR,
+                mode: WEB_TRAP_STUCK_TURN_MODE,
+                duration_seed: 0x8000,
+                delay: 0,
+            })
+        );
     }
 
     #[test]

@@ -218,9 +218,15 @@ translation.
   `2f51:1add` (`30fed` flat) emits `you are still stuck in the web` only for
   the current actor, calls movement-cost helper `2bd6:2237`, adds that cost to
   actor word `+24` with 16-bit wrapping, and returns `1`. The adjacent helper
-  at `2f51:1b44` (`31034` flat) handles initial web entry/rip-free/stick
-  behavior and is a separate decompilation slice. The occupied-destination
-  actor gate at
+  at `2f51:1b44` (`31034` flat) handles initial web entry: it computes
+  `physical-capacity score 0x0406 - web effect word +12 / 6` with signed DOS
+  division and 16-bit wrapping subtraction, rips free when that signed margin
+  is greater than `17`, otherwise sets actor flag `+30 |= 0x40` and schedules
+  callback selector `0x0096` with mode `0x40` after current tile object word
+  `+08 * 0x32` low-word delay. Current actors get `you rip through the web!`
+  or `you stick to the web!`; visible non-current actors get the visible
+  monster web messages; hidden non-current actors are silent. The
+  occupied-destination actor gate at
   `1371e..13820` routes current-actor movement into the interaction/attack
   path, blocks non-current actors that bump the current actor, and blocks when
   both mover and destination actor already have active targets. Otherwise it
@@ -761,6 +767,13 @@ translation.
   non-current actors, wraps the actor turn-delay accumulator like the original,
   and returns DOS success value `1`. The standing tile-trap gate still maps the
   helper call to a suppressed normal movement attempt afterward.
+- `qmajik::game::movement::plan_web_trap_entry_effect`: translation of helper
+  `2f51:1b44`, the initial web-trap entry effect. It preserves signed
+  `word +12 / 6`, wrapping signed subtraction from the physical-capacity score,
+  the strict `> 17` rip-free threshold, current/visible-monster web messages,
+  actor stuck flag `0x40`, callback selector `0x0096`, mode `0x40`, low-word
+  `duration_seed * 0x32` delay scheduling, and DOS return value `0` on every
+  path.
 - `qmajik::game::movement::calculate_carried_load_score`: translation of the
   carried-load helper `127b:4018` used by movement encumbrance. It starts from
   the supplied `0x0407` carried-load effect score, walks loadout/equipment slot
