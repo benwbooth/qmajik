@@ -138,6 +138,14 @@ translation.
   energy with byte wrapping, clamps only when the wrapped byte is above max,
   emits `your magical energies swell` only when the source is the global
   current actor, and returns `0`.
+- `2f51:3869` (`32d79` flat): adventure-effect callback selector `102`,
+  fade a matching magic aura. It scans the source effect list at record pointer
+  `+14`, following each effect record's next pointer at `+00`. The first record
+  whose word `+08 & 0x8000` is set and whose signed word `+12` is less than or
+  equal to the triggering effect's signed word `+12` is passed to helper
+  `041d:2ce5` with the source record, then the callback emits `the magical
+  aura fades away` and returns `1`. If no matching aura is found, it performs no
+  helper call, emits no message, and still returns `1`.
 - `0ee1b`: child-list append helper. Arguments are a far pointer to a child
   head field, a child far pointer, and an append flag. It ORs child word
   `+0c` with the flag, appends the child after the current tail when the head
@@ -534,6 +542,11 @@ translation.
   `+12/+13`, sign-extended low-word quotient arithmetic, DOS low-byte quotient
   addition, wrap-before-clamp behavior, current-actor message gating, and DOS
   return value `0`.
+- `qmajik::game::trace::fade_matching_magic_aura_effect_2f513869`: translated
+  adventure-effect callback selector `102` as the magic-aura fade effect,
+  including the source `+14` effect-list scan, high-bit aura marker on word
+  `+08`, signed strength comparison against the triggering effect magnitude,
+  `041d:2ce5` removal call plan, fade message, and DOS return value `1`.
 - `qmajik::game::trace::{TracePoint::is_in_intermediate_trace_bounds,
   tile_word6_allows_intermediate_trace, tile_allows_basic_intermediate_trace}`:
   base bounds and tile-field checks from intermediate passability helper

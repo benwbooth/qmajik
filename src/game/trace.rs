@@ -64,6 +64,7 @@ pub const ADVENTURE_EFFECT_CALLBACK_RANDOM_MOVE_SELECTOR: u16 = 61;
 pub const ADVENTURE_EFFECT_CALLBACK_CLEAR_BLINDNESS_SELECTOR: u16 = 78;
 pub const ADVENTURE_EFFECT_CALLBACK_DISPEL_SPIRIT_CLOUD_SELECTOR: u16 = 81;
 pub const ADVENTURE_EFFECT_CALLBACK_RESTORE_MAGIC_ENERGY_SELECTOR: u16 = 97;
+pub const ADVENTURE_EFFECT_CALLBACK_FADE_MAGIC_AURA_SELECTOR: u16 = 102;
 pub const ADVENTURE_STATUS_CHILD_KIND_003C: u16 = 0x003c;
 pub const ADVENTURE_STATUS_CHILD_CALLBACK_SELECTOR_0080: u16 = 0x0080;
 pub const ADVENTURE_STATUS_CHILD_EFFECT_CODE_03FF: u16 = 0x03ff;
@@ -73,6 +74,7 @@ pub const RANDOM_MOVE_DIRECTION_ROLL_LIMIT: u16 = 0x09;
 pub const RANDOM_MOVE_CENTER_KEYPAD_ROLL: u16 = 0x05;
 pub const SPIRIT_CLOUD_EFFECT_LOOKUP_CODE: u16 = 0x008b;
 pub const MAGIC_ENERGY_RESTORE_DIVISOR: i16 = 0x1e;
+pub const MAGIC_AURA_EFFECT_WORD_08_FLAG: u16 = 0x8000;
 pub const ADVENTURE_RECORD_FLAG_BLINDNESS: u8 = 0x80;
 pub const TRAP_DOOR_NEAR_MISS_SOUND_SELECTOR: u16 = 6;
 
@@ -303,6 +305,27 @@ pub struct MagicEnergyRestoreOutcome {
     pub scaled_restore_signed_quotient: i16,
     pub applied_restore_byte: u8,
     pub message: Option<MagicEnergyRestoreMessage>,
+    pub dos_return: i16,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum MagicAuraFadeMessage {
+    MagicalAuraFadesAway,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum MagicAuraFadeCall {
+    Remove041d2ce5 {
+        source_record_index: usize,
+        aura_effect_record_index: usize,
+    },
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct MagicAuraFadeOutcome {
+    pub matched_aura_effect_record_index: Option<usize>,
+    pub fade_call: Option<MagicAuraFadeCall>,
+    pub message: Option<MagicAuraFadeMessage>,
     pub dos_return: i16,
 }
 
@@ -1090,6 +1113,44 @@ pub fn restore_magic_energy_from_effect_magnitude_2f512cb3(
         message: source_is_current_actor
             .then_some(MagicEnergyRestoreMessage::PlayerMagicalEnergiesSwell),
         dos_return: 0,
+    }
+}
+
+pub fn fade_matching_magic_aura_effect_2f513869(
+    source_record_index: usize,
+    source_effect_head_14: Option<usize>,
+    effect_records: &[SpawnChildRecord],
+    triggering_effect_word_12: u16,
+) -> MagicAuraFadeOutcome {
+    let mut cursor = source_effect_head_14;
+
+    while let Some(effect_index) = cursor {
+        let Some(effect) = effect_records.get(effect_index) else {
+            break;
+        };
+
+        if effect.word_08 & MAGIC_AURA_EFFECT_WORD_08_FLAG != 0
+            && (effect.word_12 as i16) <= (triggering_effect_word_12 as i16)
+        {
+            return MagicAuraFadeOutcome {
+                matched_aura_effect_record_index: Some(effect_index),
+                fade_call: Some(MagicAuraFadeCall::Remove041d2ce5 {
+                    source_record_index,
+                    aura_effect_record_index: effect_index,
+                }),
+                message: Some(MagicAuraFadeMessage::MagicalAuraFadesAway),
+                dos_return: 1,
+            };
+        }
+
+        cursor = effect.next;
+    }
+
+    MagicAuraFadeOutcome {
+        matched_aura_effect_record_index: None,
+        fade_call: None,
+        message: None,
+        dos_return: 1,
     }
 }
 
@@ -3530,6 +3591,93 @@ mod tests {
             }
         );
         assert_eq!(magic_energy_pool.current_magic_energy_byte_13, 24);
+    }
+
+    #[test]
+    fn fade_matching_magic_aura_effect_matches_selector_102_first_eligible_aura() {
+        let effect_records = [
+            SpawnChildRecord {
+                next: Some(1),
+                word_08: 0x0004,
+                word_12: 1,
+                ..SpawnChildRecord::default()
+            },
+            SpawnChildRecord {
+                next: Some(2),
+                word_08: MAGIC_AURA_EFFECT_WORD_08_FLAG | 0x0005,
+                word_12: 8,
+                ..SpawnChildRecord::default()
+            },
+            SpawnChildRecord {
+                next: None,
+                word_08: MAGIC_AURA_EFFECT_WORD_08_FLAG | 0x0006,
+                word_12: 7,
+                ..SpawnChildRecord::default()
+            },
+        ];
+
+        assert_eq!(
+            fade_matching_magic_aura_effect_2f513869(4, Some(0), &effect_records, 7),
+            MagicAuraFadeOutcome {
+                matched_aura_effect_record_index: Some(2),
+                fade_call: Some(MagicAuraFadeCall::Remove041d2ce5 {
+                    source_record_index: 4,
+                    aura_effect_record_index: 2,
+                }),
+                message: Some(MagicAuraFadeMessage::MagicalAuraFadesAway),
+                dos_return: 1,
+            }
+        );
+    }
+
+    #[test]
+    fn fade_matching_magic_aura_effect_matches_selector_102_signed_magnitude_compare() {
+        let effect_records = [SpawnChildRecord {
+            word_08: MAGIC_AURA_EFFECT_WORD_08_FLAG,
+            word_12: (-2i16) as u16,
+            ..SpawnChildRecord::default()
+        }];
+
+        assert_eq!(
+            fade_matching_magic_aura_effect_2f513869(4, Some(0), &effect_records, 1),
+            MagicAuraFadeOutcome {
+                matched_aura_effect_record_index: Some(0),
+                fade_call: Some(MagicAuraFadeCall::Remove041d2ce5 {
+                    source_record_index: 4,
+                    aura_effect_record_index: 0,
+                }),
+                message: Some(MagicAuraFadeMessage::MagicalAuraFadesAway),
+                dos_return: 1,
+            }
+        );
+    }
+
+    #[test]
+    fn fade_matching_magic_aura_effect_matches_selector_102_no_match_returns_one() {
+        let effect_records = [SpawnChildRecord {
+            word_08: MAGIC_AURA_EFFECT_WORD_08_FLAG,
+            word_12: 5,
+            ..SpawnChildRecord::default()
+        }];
+
+        assert_eq!(
+            fade_matching_magic_aura_effect_2f513869(4, Some(0), &effect_records, 4),
+            MagicAuraFadeOutcome {
+                matched_aura_effect_record_index: None,
+                fade_call: None,
+                message: None,
+                dos_return: 1,
+            }
+        );
+        assert_eq!(
+            fade_matching_magic_aura_effect_2f513869(4, None, &effect_records, 4),
+            MagicAuraFadeOutcome {
+                matched_aura_effect_record_index: None,
+                fade_call: None,
+                message: None,
+                dos_return: 1,
+            }
+        );
     }
 
     #[test]
