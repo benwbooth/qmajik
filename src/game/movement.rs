@@ -17,6 +17,8 @@ pub const WALL_ENTRY_EFFECT_CODE: u16 = 0x87;
 pub const PHYSICAL_CAPACITY_EFFECT_SCORE_CODE: u16 = 0x0406;
 pub const WALL_DIGGING_EFFECT_SCORE_CODE: u16 = PHYSICAL_CAPACITY_EFFECT_SCORE_CODE;
 pub const CARRIED_LOAD_EFFECT_SCORE_CODE: u16 = 0x0407;
+pub const ITEM_WEIGHT_EFFECT_CODE: u16 = 0x000a;
+pub const EQUIPMENT_LOAD_SLOT_COUNT: usize = 16;
 pub const ENCUMBRANCE_CAPACITY_MULTIPLIER: u16 = 10;
 pub const ENCUMBRANCE_CAPACITY_BASE: u16 = 50;
 pub const WALL_DIGGING_CHANCE_ROLL_LIMIT: u16 = 100;
@@ -78,6 +80,40 @@ pub struct EncumbranceCollapseOutcome {
     pub message: Option<EncumbranceCollapseMessage>,
     pub decision: EncumbranceMovementDecision,
     pub continues_to_success_turn_delay_tail: bool,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct CarriedLoadItemRecord {
+    pub next: Option<usize>,
+    pub quantity: u8,
+    pub weight_effect_word_12: Option<u16>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ActorEquipmentLoadout {
+    pub slots: [Option<usize>; EQUIPMENT_LOAD_SLOT_COUNT],
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum CarriedLoadSource {
+    EquipmentSlot(usize),
+    CarriedInventory,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct CarriedLoadContribution {
+    pub source: CarriedLoadSource,
+    pub item_record: usize,
+    pub quantity: u8,
+    pub weight_effect_word_12: Option<u16>,
+    pub contribution: u16,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct CarriedLoadScoreOutcome {
+    pub base_effect_score: u16,
+    pub contributions: Vec<CarriedLoadContribution>,
+    pub total_score: u16,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -363,6 +399,50 @@ pub const fn encumbrance_load_capacity_threshold(physical_capacity_score: u16) -
         .wrapping_add(ENCUMBRANCE_CAPACITY_BASE)
 }
 
+pub fn calculate_carried_load_score(
+    base_effect_score: u16,
+    equipment_loadout: Option<&ActorEquipmentLoadout>,
+    carried_inventory_head: Option<usize>,
+    item_records: &[CarriedLoadItemRecord],
+) -> CarriedLoadScoreOutcome {
+    let mut contributions = Vec::new();
+    let mut total_score = base_effect_score;
+
+    if let Some(loadout) = equipment_loadout {
+        for slot_index in 0..EQUIPMENT_LOAD_SLOT_COUNT {
+            let cursor = loadout.slots[slot_index];
+            if slot_index == 1 && cursor.is_some() && cursor == loadout.slots[0] {
+                continue;
+            }
+            if slot_index == 2 && cursor.is_some() && cursor == loadout.slots[1] {
+                continue;
+            }
+
+            add_carried_load_chain_contributions(
+                CarriedLoadSource::EquipmentSlot(slot_index),
+                cursor,
+                item_records,
+                &mut total_score,
+                &mut contributions,
+            );
+        }
+    }
+
+    add_carried_load_chain_contributions(
+        CarriedLoadSource::CarriedInventory,
+        carried_inventory_head,
+        item_records,
+        &mut total_score,
+        &mut contributions,
+    );
+
+    CarriedLoadScoreOutcome {
+        base_effect_score,
+        contributions,
+        total_score,
+    }
+}
+
 pub fn plan_encumbrance_collapse_gate<L, S>(
     is_current_actor: bool,
     actor_has_active_target: bool,
@@ -416,6 +496,39 @@ where
         },
         decision: EncumbranceMovementDecision::CollapseConsumesTurn,
         continues_to_success_turn_delay_tail: true,
+    }
+}
+
+fn add_carried_load_chain_contributions(
+    source: CarriedLoadSource,
+    mut cursor: Option<usize>,
+    item_records: &[CarriedLoadItemRecord],
+    total_score: &mut u16,
+    contributions: &mut Vec<CarriedLoadContribution>,
+) {
+    while let Some(item_record) = cursor {
+        let Some(item) = item_records.get(item_record) else {
+            break;
+        };
+        let contribution = carried_load_item_contribution(*item);
+        *total_score = total_score.wrapping_add(contribution);
+        contributions.push(CarriedLoadContribution {
+            source,
+            item_record,
+            quantity: item.quantity,
+            weight_effect_word_12: item.weight_effect_word_12,
+            contribution,
+        });
+        cursor = item.next;
+    }
+}
+
+const fn carried_load_item_contribution(item: CarriedLoadItemRecord) -> u16 {
+    let quantity = item.quantity as u16;
+    if let Some(weight) = item.weight_effect_word_12 {
+        weight.wrapping_mul(quantity)
+    } else {
+        quantity
     }
 }
 
@@ -865,6 +978,18 @@ mod tests {
         }
     }
 
+    const fn carried_load_item(
+        next: Option<usize>,
+        quantity: u8,
+        weight_effect_word_12: Option<u16>,
+    ) -> CarriedLoadItemRecord {
+        CarriedLoadItemRecord {
+            next,
+            quantity,
+            weight_effect_word_12,
+        }
+    }
+
     #[test]
     fn movement_attempt_order_matches_original_up_direction_side_steps() {
         assert_eq!(
@@ -986,6 +1111,118 @@ mod tests {
             route_direct_actor_movement(ActorMovementFlags::new(0x80), Direction::Down),
             DirectActorMovementRoute::NormalMovement
         );
+    }
+
+    #[test]
+    fn carried_load_score_starts_from_recovered_effect_score() {
+        let outcome =
+            calculate_carried_load_score(14, None, None, &[carried_load_item(None, 1, Some(5))]);
+
+        assert_eq!(
+            outcome,
+            CarriedLoadScoreOutcome {
+                base_effect_score: 14,
+                contributions: vec![],
+                total_score: 14,
+            }
+        );
+    }
+
+    #[test]
+    fn carried_load_score_walks_equipment_chains_and_skips_duplicate_first_slots() {
+        let mut slots = [None; EQUIPMENT_LOAD_SLOT_COUNT];
+        slots[0] = Some(0);
+        slots[1] = Some(0);
+        slots[2] = Some(0);
+        slots[3] = Some(2);
+        let loadout = ActorEquipmentLoadout { slots };
+        let items = [
+            carried_load_item(Some(1), 2, Some(10)),
+            carried_load_item(None, 3, None),
+            carried_load_item(None, 4, Some(5)),
+        ];
+
+        let outcome = calculate_carried_load_score(7, Some(&loadout), None, &items);
+
+        assert_eq!(
+            outcome.contributions,
+            vec![
+                CarriedLoadContribution {
+                    source: CarriedLoadSource::EquipmentSlot(0),
+                    item_record: 0,
+                    quantity: 2,
+                    weight_effect_word_12: Some(10),
+                    contribution: 20,
+                },
+                CarriedLoadContribution {
+                    source: CarriedLoadSource::EquipmentSlot(0),
+                    item_record: 1,
+                    quantity: 3,
+                    weight_effect_word_12: None,
+                    contribution: 3,
+                },
+                CarriedLoadContribution {
+                    source: CarriedLoadSource::EquipmentSlot(3),
+                    item_record: 2,
+                    quantity: 4,
+                    weight_effect_word_12: Some(5),
+                    contribution: 20,
+                },
+            ]
+        );
+        assert_eq!(outcome.total_score, 50);
+    }
+
+    #[test]
+    fn carried_load_score_walks_carried_inventory_after_equipment() {
+        let mut slots = [None; EQUIPMENT_LOAD_SLOT_COUNT];
+        slots[0] = Some(0);
+        let loadout = ActorEquipmentLoadout { slots };
+        let items = [
+            carried_load_item(None, 2, Some(10)),
+            carried_load_item(Some(2), 3, None),
+            carried_load_item(None, 4, Some(5)),
+        ];
+
+        let outcome = calculate_carried_load_score(1, Some(&loadout), Some(1), &items);
+
+        assert_eq!(
+            outcome
+                .contributions
+                .iter()
+                .map(|contribution| (contribution.source, contribution.item_record))
+                .collect::<Vec<_>>(),
+            [
+                (CarriedLoadSource::EquipmentSlot(0), 0),
+                (CarriedLoadSource::CarriedInventory, 1),
+                (CarriedLoadSource::CarriedInventory, 2),
+            ]
+        );
+        assert_eq!(outcome.total_score, 44);
+    }
+
+    #[test]
+    fn carried_load_score_preserves_original_low_word_wrapping() {
+        let items = [
+            carried_load_item(Some(1), 200, Some(400)),
+            carried_load_item(None, 10, None),
+        ];
+
+        let outcome = calculate_carried_load_score(0xfff0, None, Some(0), &items);
+
+        assert_eq!(outcome.contributions[0].contribution, 14_464);
+        assert_eq!(outcome.contributions[1].contribution, 10);
+        assert_eq!(outcome.total_score, 14_458);
+    }
+
+    #[test]
+    fn carried_load_score_stops_invalid_chains_safely() {
+        let items = [carried_load_item(Some(99), 2, Some(10))];
+
+        let outcome = calculate_carried_load_score(0, None, Some(0), &items);
+
+        assert_eq!(outcome.contributions.len(), 1);
+        assert_eq!(outcome.total_score, 20);
     }
 
     #[test]

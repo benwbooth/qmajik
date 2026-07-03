@@ -189,11 +189,11 @@ translation.
   `it collapses under the load!`; hidden non-current actors collapse silently.
   Collapse jumps to the success turn-delay tail at `13bd3` without moving the
   actor. The carried-load helper starts from effect score code `0x0407`, then
-  adds wrapping low-word equipment and inventory item contributions; its full
-  inventory-list walk remains a later slice. The normal-path coordinate
-  calculation then reads actor map bytes `+2b/+2c`, indexes the direction delta
-  tables in segment `4057` at `+24` for x and `+10` for y, and computes the
-  candidate destination with 16-bit word arithmetic. For actors with flag byte
+  adds wrapping low-word equipment and inventory item contributions. The
+  normal-path coordinate calculation then reads actor map bytes `+2b/+2c`,
+  indexes the direction delta tables in segment `4057` at `+24` for x and
+  `+10` for y, and computes the candidate destination with 16-bit word
+  arithmetic. For actors with flag byte
   `+30 & 0x20`, range `1355b..1367b` scans neighboring keypad directions
   `1,2,3,4,6,7,8,9` for a tile word `+06` value of `3` or `8`; when found,
   current actors get `you push yourself off the wall`, visible non-current
@@ -251,6 +251,18 @@ translation.
   cost helper `2bd6:2237`, add AX to actor word `+24`, and return `1`.
   The remaining helper body mixes collision, combat/attack, sound, visual, and
   placement side effects and is still split across later slices.
+- `127b:4018` (`167c8` flat): carried-load score helper used by direct
+  movement encumbrance. It starts with adventure-effect score helper
+  `2bd6:2296` using effect code `0x0407` and base score `0`. When the actor's
+  loadout/equipment block at `+1c/+1e` exists, it walks 16 four-byte item
+  pointer slots. Slot `1` is skipped when it duplicates slot `0`; slot `2` is
+  skipped when it duplicates slot `1`, preventing the first hand-like slots
+  from double-counting the same item chain. For each item in a slot chain and
+  each item in the carried-inventory chain at `+18/+1a`, byte `+0c` is the
+  zero-extended quantity. The helper looks up item child/effect code `0x000a`
+  through `041d:2648`; when present, effect word `+12` is multiplied by the
+  quantity using unsigned low-word `mul`, otherwise the quantity itself is the
+  contribution. All additions wrap in a 16-bit accumulator returned in AX.
 - `254c:2725` (`27be5` flat): adventure-effect callback selector `78`, cure
   blindness. It tests source byte `+30 & 0x80`; when set, it emits either
   `you can see again!` for the global current actor pointer
@@ -701,12 +713,20 @@ translation.
   movement retry order into a host-neutral planner. It records the attempted
   directions, candidate destination tiles, first successful step, and whether
   the original would fall back to random-step helper `2844:0008`. Candidate
-  destinations model the coordinate math recovered from `127b:0c00`; the
-  actual mutating actor placement body remains a later movement slice.
+  destinations model the coordinate math recovered from `127b:0c00`; mutating
+  direct-movement tail behavior is modeled by the dedicated direct-movement
+  functions below.
 - `qmajik::game::movement::{ActorMovementFlags,
   route_direct_actor_movement}`: translates the opening route of direct actor
   movement at `127b:0c00`, including the special-terrain movement flag that
   delegates to helper `127b:1441` before the normal movement body.
+- `qmajik::game::movement::calculate_carried_load_score`: translation of the
+  carried-load helper `127b:4018` used by movement encumbrance. It starts from
+  the supplied `0x0407` carried-load effect score, walks loadout/equipment slot
+  item chains with the original duplicate suppression for slots `1` and `2`,
+  walks the carried-inventory item chain, applies item weight effect code
+  `0x000a` when present, and preserves unsigned low-word multiplication and
+  wrapping 16-bit accumulation.
 - `qmajik::game::movement::plan_encumbrance_collapse_gate`: translation of the
   `127b:0c00` encumbrance collapse gate at `133dd..134b5`. It checks only the
   current actor or a targeted non-current actor, reports carried-load and actor
