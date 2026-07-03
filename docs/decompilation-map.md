@@ -141,14 +141,20 @@ translation.
   still platform-service boundaries.
 - `0b980`: direct tile terrain reset helper. It writes tile word `+06 = 2` at
   the supplied x/y position and returns.
-- `0b9b3`: tile replacement/render helper. It resolves tile word `+00` through
-  `[40ac:000a]`; when that table head is non-null it calls render helper
-  `0af5:1432` with the supplied x/y. It then writes tile word `+06 = 6`
-  unless the tile word is already `2`.
+- `0b9b3`: tile replacement helper. It resolves tile word `+00` through
+  `[40ac:000a]`; when that table head is non-null it calls word0 cleanup
+  service `0af5:1432` with the supplied x/y. It then writes tile word
+  `+06 = 6` unless the tile word is already `2`.
 - `0ba4e`: tile/grid setter, writes cell field `+06` through grid base
   `[0108]`. Arguments are x, y, value. Addressing is column-major:
-  `x * 0x190 + y * 8`. It conditionally calls a renderer/service before
-  storing, but the proven state change is `cell.word6 = value`.
+  `x * 0x190 + y * 8`. Before storing, it resolves tile word `+00` through
+  `[40ac:000a]` and calls word0 cleanup service `0af5:1432` with x/y when
+  that table head is non-null. The final state change is
+  `cell.word6 = value`.
+- `0af5:1432` (`0c382` flat): tile word0 cleanup service. It returns
+  immediately when tile word `+00` is zero. Otherwise it passes the
+  `[40ac:000a][tile.word0]` far pointer to helper `337f:06be`, clears that
+  word0 table slot, and then clears tile word `+00`.
 - `0d01d`: random valid tile/entity placement or terrain mutation. Proven
   entry behavior: position must pass `09854`; tile field `+06 == 8` aborts;
   tile field `+06 == 3` is rewritten to `6`; then the tile `+00` object list
@@ -278,8 +284,10 @@ translation.
   100x50 grid initialization loops.
 - `qmajik::game::map::GameMap::tile_index`: column-major tile indexing used
   by `041d3` and `0ba4e`.
-- `qmajik::game::map::GameMap::set_tile_word6`: state-changing part of
-  tile setter `0ba4e`.
+- `qmajik::game::map::{apply_tile_word0_service_0c382,
+  GameMap::set_tile_word6_0ba4e}`: translated tile word0 cleanup service
+  `0af5:1432` plus the tile setter state change and cleanup call profile from
+  `0ba4e`.
 - `qmajik::game::map::GameMap::clear_aux_glyphs_and_set_flag1`: translation
   of aux overlay reset `0565b`.
 - `qmajik::game::rng::one_to_inclusive`: translation of helper `07a53`,
@@ -347,9 +355,9 @@ translation.
   text/display, visibility, and notification helper bodies are not translated
   yet.
 - `qmajik::game::trace::{reset_tile_word6_to_random_position_0b980,
-  mark_tile_word6_after_word0_render_0b9b3}`: translated direct terrain-word
-  updates from `0b980` and `0b9b3`; `0b9b3` reports the `0af5:1432` render
-  call profile when the tile word `+00` table head is non-null.
+  mark_tile_word6_after_word0_service_0b9b3}`: translated direct terrain-word
+  updates from `0b980` and `0b9b3`; `0b9b3` applies the `0af5:1432` word0
+  cleanup service when the tile word `+00` table head is non-null.
 - `qmajik::game::trace::prepare_tile_for_random_mutation`: translated entry
   tile gate/state change from `0d01d`; later random and object-spawn behavior
   is pending.

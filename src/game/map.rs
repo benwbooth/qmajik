@@ -34,6 +34,17 @@ pub struct AuxCell {
     pub flags: u8,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct TileWord0ServiceUpdate {
+    pub slot: usize,
+    pub detached_head: Option<usize>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct TileWord6SetResult {
+    pub word0_service_update: Option<TileWord0ServiceUpdate>,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct GameMap {
     tile_cells: Vec<TileCell>,
@@ -114,12 +125,57 @@ impl GameMap {
         self.tile_cells[index].word6 = value;
         true
     }
+
+    pub fn set_tile_word6_0ba4e(
+        &mut self,
+        position: Position,
+        value: u16,
+        word0_table: &mut [Option<usize>],
+    ) -> Option<TileWord6SetResult> {
+        let Some(index) = Self::tile_index(position) else {
+            return None;
+        };
+
+        let word0_service_update =
+            if tile_word0_table_head(&self.tile_cells[index], word0_table).is_some() {
+                apply_tile_word0_service_0c382(&mut self.tile_cells[index], word0_table)
+            } else {
+                None
+            };
+        self.tile_cells[index].word6 = value;
+        Some(TileWord6SetResult {
+            word0_service_update,
+        })
+    }
 }
 
 impl Default for GameMap {
     fn default() -> Self {
         Self::new()
     }
+}
+
+pub fn tile_word0_table_head(tile: &TileCell, word0_table: &[Option<usize>]) -> Option<usize> {
+    word0_table.get(tile.word0 as usize).copied().flatten()
+}
+
+pub fn apply_tile_word0_service_0c382(
+    tile: &mut TileCell,
+    word0_table: &mut [Option<usize>],
+) -> Option<TileWord0ServiceUpdate> {
+    if tile.word0 == 0 {
+        return None;
+    }
+
+    let slot = tile.word0 as usize;
+    let table_slot = word0_table.get_mut(slot)?;
+    let detached_head = table_slot.take();
+    tile.word0 = 0;
+
+    Some(TileWord0ServiceUpdate {
+        slot,
+        detached_head,
+    })
 }
 
 #[cfg(test)]
@@ -186,6 +242,142 @@ mod tests {
         assert_eq!(map.tile_cell(position).unwrap().word4, 0);
 
         assert!(!map.set_tile_word6(Position::new(MAP_WIDTH, 0), 1));
+    }
+
+    #[test]
+    fn set_tile_word6_0ba4e_applies_word0_service_before_state_change() {
+        let mut map = GameMap::new();
+        let position = Position::new(7, 9);
+        let tile_index = GameMap::tile_index(position).unwrap();
+        let mut word0_table = vec![None; 0x012c];
+        word0_table[4] = Some(99);
+        map.tile_cells_mut()[tile_index] = TileCell {
+            word0: 4,
+            word2: 2,
+            word4: 3,
+            word6: 8,
+        };
+
+        assert_eq!(
+            map.set_tile_word6_0ba4e(position, 0x1234, &mut word0_table),
+            Some(TileWord6SetResult {
+                word0_service_update: Some(TileWord0ServiceUpdate {
+                    slot: 4,
+                    detached_head: Some(99),
+                }),
+            })
+        );
+        assert_eq!(
+            map.tile_cell(position).unwrap(),
+            &TileCell {
+                word0: 0,
+                word2: 2,
+                word4: 3,
+                word6: 0x1234,
+            }
+        );
+        assert_eq!(word0_table[4], None);
+    }
+
+    #[test]
+    fn set_tile_word6_0ba4e_skips_word0_service_when_table_head_is_null() {
+        let mut map = GameMap::new();
+        let position = Position::new(7, 9);
+        let tile_index = GameMap::tile_index(position).unwrap();
+        let mut word0_table = vec![None; 0x012c];
+        map.tile_cells_mut()[tile_index] = TileCell {
+            word0: 4,
+            ..TileCell::default()
+        };
+
+        assert_eq!(
+            map.set_tile_word6_0ba4e(position, 6, &mut word0_table),
+            Some(TileWord6SetResult {
+                word0_service_update: None,
+            })
+        );
+        assert_eq!(map.tile_cell(position).unwrap().word0, 4);
+        assert_eq!(map.tile_cell(position).unwrap().word6, 6);
+    }
+
+    #[test]
+    fn set_tile_word6_0ba4e_rejects_out_of_bounds_position() {
+        let mut map = GameMap::new();
+        let mut word0_table = vec![Some(1); 0x012c];
+
+        assert_eq!(
+            map.set_tile_word6_0ba4e(Position::new(MAP_WIDTH, 0), 6, &mut word0_table),
+            None
+        );
+        assert!(map
+            .tile_cells()
+            .iter()
+            .all(|cell| *cell == TileCell::default()));
+        assert!(word0_table.iter().all(|head| *head == Some(1)));
+    }
+
+    #[test]
+    fn set_tile_word6_0ba4e_overwrites_word6_two() {
+        let mut map = GameMap::new();
+        let position = Position::new(7, 9);
+        let tile_index = GameMap::tile_index(position).unwrap();
+        let mut word0_table = vec![None; 0x012c];
+        map.tile_cells_mut()[tile_index] = TileCell {
+            word6: 2,
+            ..TileCell::default()
+        };
+
+        assert_eq!(
+            map.set_tile_word6_0ba4e(position, 6, &mut word0_table),
+            Some(TileWord6SetResult {
+                word0_service_update: None,
+            })
+        );
+        assert_eq!(map.tile_cell(position).unwrap().word6, 6);
+    }
+
+    #[test]
+    fn apply_tile_word0_service_0c382_clears_tile_and_table_slot() {
+        let mut tile = TileCell {
+            word0: 4,
+            word2: 2,
+            word4: 3,
+            word6: 8,
+        };
+        let mut word0_table = vec![None; 0x012c];
+        word0_table[4] = Some(99);
+
+        assert_eq!(
+            apply_tile_word0_service_0c382(&mut tile, &mut word0_table),
+            Some(TileWord0ServiceUpdate {
+                slot: 4,
+                detached_head: Some(99),
+            })
+        );
+        assert_eq!(
+            tile,
+            TileCell {
+                word0: 0,
+                word2: 2,
+                word4: 3,
+                word6: 8,
+            }
+        );
+        assert_eq!(word0_table[4], None);
+    }
+
+    #[test]
+    fn apply_tile_word0_service_0c382_returns_when_tile_word0_is_zero() {
+        let mut tile = TileCell::default();
+        let mut word0_table = vec![None; 0x012c];
+        word0_table[0] = Some(99);
+
+        assert_eq!(
+            apply_tile_word0_service_0c382(&mut tile, &mut word0_table),
+            None
+        );
+        assert_eq!(tile, TileCell::default());
+        assert_eq!(word0_table[0], Some(99));
     }
 
     #[test]

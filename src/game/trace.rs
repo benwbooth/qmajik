@@ -1,5 +1,7 @@
 use crate::game::map::{
-    AuxCell, TileCell, AUX_FLAG_01, PLAYABLE_X_MAX, PLAYABLE_X_MIN, PLAYABLE_Y_MAX, PLAYABLE_Y_MIN,
+    apply_tile_word0_service_0c382, tile_word0_table_head, AuxCell, TileCell,
+    TileWord0ServiceUpdate, AUX_FLAG_01, PLAYABLE_X_MAX, PLAYABLE_X_MIN, PLAYABLE_Y_MAX,
+    PLAYABLE_Y_MIN,
 };
 
 pub const MAX_TRACE_DELTA: i16 = 0x0c;
@@ -147,8 +149,9 @@ pub struct EmptyPlacementNotificationCall {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct TileWord0RenderRequest {
+pub struct TileWord0ServiceCall {
     pub position: TracePoint,
+    pub update: Option<TileWord0ServiceUpdate>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -633,18 +636,25 @@ pub fn reset_tile_word6_to_random_position_0b980(tile: &mut TileCell) {
     tile.word6 = RANDOM_POSITION_TILE_WORD6;
 }
 
-pub fn mark_tile_word6_after_word0_render_0b9b3(
+pub fn mark_tile_word6_after_word0_service_0b9b3(
     tile: &mut TileCell,
-    word0_head: Option<usize>,
+    word0_table: &mut [Option<usize>],
     position: TracePoint,
-) -> Option<TileWord0RenderRequest> {
-    let render_request = word0_head.map(|_| TileWord0RenderRequest { position });
+) -> Option<TileWord0ServiceCall> {
+    let service_call = if tile_word0_table_head(tile, word0_table).is_some() {
+        Some(TileWord0ServiceCall {
+            position,
+            update: apply_tile_word0_service_0c382(tile, word0_table),
+        })
+    } else {
+        None
+    };
 
     if tile.word6 != RANDOM_POSITION_TILE_WORD6 {
         tile.word6 = RANDOM_MUTATION_REPLACED_WORD6;
     }
 
-    render_request
+    service_call
 }
 
 pub fn prepare_tile_for_random_mutation(position: TracePoint, tile: &mut TileCell) -> bool {
@@ -1964,49 +1974,83 @@ mod tests {
     }
 
     #[test]
-    fn mark_tile_word6_after_word0_render_matches_function_0b9b3_render_and_replace() {
+    fn mark_tile_word6_after_word0_service_matches_function_0b9b3_service_and_replace() {
         let mut tile = TileCell {
+            word0: 4,
             word6: 3,
             ..TileCell::default()
         };
+        let mut word0_table = vec![None; TILE_WORD0_TABLE_LEN];
+        word0_table[4] = Some(99);
 
         assert_eq!(
-            mark_tile_word6_after_word0_render_0b9b3(&mut tile, Some(4), TracePoint::new(7, 9),),
-            Some(TileWord0RenderRequest {
+            mark_tile_word6_after_word0_service_0b9b3(
+                &mut tile,
+                &mut word0_table,
+                TracePoint::new(7, 9),
+            ),
+            Some(TileWord0ServiceCall {
                 position: TracePoint::new(7, 9),
+                update: Some(TileWord0ServiceUpdate {
+                    slot: 4,
+                    detached_head: Some(99),
+                }),
             })
         );
+        assert_eq!(tile.word0, 0);
         assert_eq!(tile.word6, RANDOM_MUTATION_REPLACED_WORD6);
+        assert_eq!(word0_table[4], None);
     }
 
     #[test]
-    fn mark_tile_word6_after_word0_render_matches_function_0b9b3_no_render_when_word0_list_empty() {
+    fn mark_tile_word6_after_word0_service_matches_function_0b9b3_no_service_when_word0_list_empty()
+    {
         let mut tile = TileCell {
+            word0: 4,
             word6: 0,
             ..TileCell::default()
         };
+        let mut word0_table = vec![None; TILE_WORD0_TABLE_LEN];
 
         assert_eq!(
-            mark_tile_word6_after_word0_render_0b9b3(&mut tile, None, TracePoint::new(7, 9)),
+            mark_tile_word6_after_word0_service_0b9b3(
+                &mut tile,
+                &mut word0_table,
+                TracePoint::new(7, 9)
+            ),
             None
         );
+        assert_eq!(tile.word0, 4);
         assert_eq!(tile.word6, RANDOM_MUTATION_REPLACED_WORD6);
     }
 
     #[test]
-    fn mark_tile_word6_after_word0_render_matches_function_0b9b3_preserves_word6_two() {
+    fn mark_tile_word6_after_word0_service_matches_function_0b9b3_preserves_word6_two() {
         let mut tile = TileCell {
+            word0: 4,
             word6: RANDOM_POSITION_TILE_WORD6,
             ..TileCell::default()
         };
+        let mut word0_table = vec![None; TILE_WORD0_TABLE_LEN];
+        word0_table[4] = Some(99);
 
         assert_eq!(
-            mark_tile_word6_after_word0_render_0b9b3(&mut tile, Some(4), TracePoint::new(7, 9),),
-            Some(TileWord0RenderRequest {
+            mark_tile_word6_after_word0_service_0b9b3(
+                &mut tile,
+                &mut word0_table,
+                TracePoint::new(7, 9),
+            ),
+            Some(TileWord0ServiceCall {
                 position: TracePoint::new(7, 9),
+                update: Some(TileWord0ServiceUpdate {
+                    slot: 4,
+                    detached_head: Some(99),
+                }),
             })
         );
+        assert_eq!(tile.word0, 0);
         assert_eq!(tile.word6, RANDOM_POSITION_TILE_WORD6);
+        assert_eq!(word0_table[4], None);
     }
 
     #[test]
