@@ -122,8 +122,23 @@ translation.
   relation `+00/+02` receives bytes `+0d = x`, `+0e = y` when non-null, and
   relation `+04/+06` receives the same bytes when non-null and not equal to
   the first pointer. Each written related record is passed to render helper
-  `041d:3223`. The message calls, render call `041d:32ee`, render side
-  effects, and viewport or proximity logic after `0b646` are still pending.
+  `041d:3223`. When the global visual-enable word `[4057:006c]` is nonzero
+  and visibility helpers `041d:0ea1` and `041d:1a33` both accept the target,
+  `0b78e..0b83c` chooses a display glyph: if the current record flag byte
+  `+2d & 0x10` is set, it stores `07a53(0x3a) + 0x40`; otherwise it stores
+  target byte `+2e`. That chosen value is the scratch display byte
+  `[4057:0060]` passed to a text/display helper. The subsequent aux-grid
+  state write clears aux flag byte `+01 &~= 0x01` at target bytes `+2b/+2c`
+  and writes target byte `+2e` into aux glyph byte `+00` at that position.
+  If target flag byte `+30` has bit `0x10` or `0x20`, the later notification
+  scan is skipped.
+  Otherwise `0b856..0b978` walks the tile word `+00` list and emits helper
+  `041d:3151` calls for each record's child head using code `0x03f1`, with an
+  extra `0x045e` call before it when the global current record pointer equals
+  the placed target. It repeats the same code pattern for the tile word `+04`
+  list head when non-null. The BGI draw calls, text/display helper side
+  effects, visibility helper internals, and notification helper internals are
+  still platform-service boundaries.
 - `0ba4e`: tile/grid setter, writes cell field `+06` through grid base
   `[0108]`. Arguments are x, y, value. Addressing is column-major:
   `x * 0x190 + y * 8`. It conditionally calls a renderer/service before
@@ -315,6 +330,16 @@ translation.
   writing x/y bytes to relation pointers `+00/+02` and distinct `+04/+06`.
   It reports which related records would be passed to render helper
   `041d:3223`; render/message/proximity side effects remain pending.
+- `qmajik::game::trace::{apply_empty_placement_visual_cell_0b478,
+  empty_placement_notification_calls_0b478}`: translated stateful and
+  call-planning parts of the `0b478` visual tail. The visual-cell helper
+  selects scratch display byte `[4057:0060]` from target byte `+2e` or random
+  `07a53(0x3a) + 0x40`, while the aux-grid write always clears aux flag
+  `0x01` and writes target byte `+2e` as the aux glyph. The notification
+  helper models flag `+30` gates and the `0x045e`/`0x03f1` calls over tile
+  word `+00` children and tile word `+04` head. The actual renderer,
+  text/display, visibility, and notification helper bodies are not translated
+  yet.
 - `qmajik::game::trace::prepare_tile_for_random_mutation`: translated entry
   tile gate/state change from `0d01d`; later random and object-spawn behavior
   is pending.

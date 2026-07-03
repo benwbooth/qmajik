@@ -25,9 +25,15 @@ pub const TILE_WORD2_TABLE_LEN: usize = 0x0041;
 pub const TILE_WORD0_OCCUPANCY_SLOT_LIMIT_EXCLUSIVE: usize = 0x012b;
 pub const TILE_WORD2_OCCUPANCY_SLOT_LIMIT_EXCLUSIVE: usize = 0x0041;
 pub const RECORD_FLAG_BYPASS_PASSABILITY: u8 = 0x08;
+pub const RECORD_FLAG_RANDOM_DISPLAY_GLYPH: u8 = 0x10;
 pub const RECORD_FLAG_RESTRICTED_DESTINATION: u8 = 0x20;
 pub const RECORD_FLAG_CAN_ENTER_RESTRICTED_DESTINATION: u8 = 0x40;
 pub const RECORD_FLAG_DISABLED: u8 = 0x80;
+pub const RECORD_FLAG_SKIP_EMPTY_PLACEMENT_NOTIFICATIONS_10: u8 = 0x10;
+pub const RECORD_FLAG_SKIP_EMPTY_PLACEMENT_NOTIFICATIONS_20: u8 = 0x20;
+pub const EMPTY_PLACEMENT_NOTIFY_CURRENT_CODE: u16 = 0x045e;
+pub const EMPTY_PLACEMENT_NOTIFY_PLACED_CODE: u16 = 0x03f1;
+pub const EMPTY_PLACEMENT_RANDOM_GLYPH_BASE: u8 = 0x40;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct TracePoint {
@@ -70,6 +76,9 @@ pub struct PositionTargetRecord {
     pub byte_0e_y: u8,
     pub byte_2b_x: u8,
     pub byte_2c_y: u8,
+    pub byte_2e_glyph: u8,
+    pub flags_2d: u8,
+    pub flags_30: u8,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -104,6 +113,37 @@ pub enum PlacementTableResult {
 pub struct EmptyPlacementRelatedRecords {
     pub first: Option<usize>,
     pub second: Option<usize>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum EmptyPlacementGlyphSource {
+    TargetByte2e,
+    RandomRoll,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct EmptyPlacementVisualUpdate {
+    pub position: TracePoint,
+    pub display_char: u8,
+    pub aux_glyph: u8,
+    pub source: EmptyPlacementGlyphSource,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum EmptyPlacementNotificationTarget {
+    Word0ChildHead {
+        record_index: usize,
+        child_head: Option<usize>,
+    },
+    Word4Head {
+        head: usize,
+    },
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct EmptyPlacementNotificationCall {
+    pub code: u16,
+    pub target: EmptyPlacementNotificationTarget,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -515,6 +555,75 @@ pub fn propagate_empty_record_related_positions_0b478(
     [first, second]
 }
 
+pub fn apply_empty_placement_visual_cell_0b478(
+    aux: &mut AuxCell,
+    target: PositionTargetRecord,
+    current_record_flags_2d: u8,
+    random_roll_1_to_3a: u8,
+) -> EmptyPlacementVisualUpdate {
+    let (display_char, source) = if current_record_flags_2d & RECORD_FLAG_RANDOM_DISPLAY_GLYPH != 0
+    {
+        (
+            random_roll_1_to_3a.wrapping_add(EMPTY_PLACEMENT_RANDOM_GLYPH_BASE),
+            EmptyPlacementGlyphSource::RandomRoll,
+        )
+    } else {
+        (
+            target.byte_2e_glyph,
+            EmptyPlacementGlyphSource::TargetByte2e,
+        )
+    };
+
+    aux.flags &= !AUX_FLAG_01;
+    aux.glyph = target.byte_2e_glyph;
+
+    EmptyPlacementVisualUpdate {
+        position: TracePoint::new(target.byte_2b_x as i16, target.byte_2c_y as i16),
+        display_char,
+        aux_glyph: target.byte_2e_glyph,
+        source,
+    }
+}
+
+pub fn empty_placement_notification_calls_0b478(
+    target_flags_30: u8,
+    current_record_is_target: bool,
+    records: &[TraceListRecord],
+    word0_head: Option<usize>,
+    word4_head: Option<usize>,
+) -> Vec<EmptyPlacementNotificationCall> {
+    if target_flags_30 & RECORD_FLAG_SKIP_EMPTY_PLACEMENT_NOTIFICATIONS_10 != 0
+        || target_flags_30 & RECORD_FLAG_SKIP_EMPTY_PLACEMENT_NOTIFICATIONS_20 != 0
+    {
+        return Vec::new();
+    }
+
+    let mut calls = Vec::new();
+    let mut cursor = word0_head;
+    while let Some(index) = cursor {
+        let Some(record) = records.get(index) else {
+            break;
+        };
+
+        let target = EmptyPlacementNotificationTarget::Word0ChildHead {
+            record_index: index,
+            child_head: record.child_head_14,
+        };
+        push_empty_placement_notification_pair(&mut calls, current_record_is_target, target);
+        cursor = record.next;
+    }
+
+    if let Some(head) = word4_head {
+        push_empty_placement_notification_pair(
+            &mut calls,
+            current_record_is_target,
+            EmptyPlacementNotificationTarget::Word4Head { head },
+        );
+    }
+
+    calls
+}
+
 pub fn prepare_tile_for_random_mutation(position: TracePoint, tile: &mut TileCell) -> bool {
     if !position.is_playable() || tile.word6 == TILE_WORD6_BLOCKED_8 {
         return false;
@@ -634,6 +743,24 @@ fn write_record_position_0d_0e(
     record.byte_0d_x = position.x as u8;
     record.byte_0e_y = position.y as u8;
     true
+}
+
+fn push_empty_placement_notification_pair(
+    calls: &mut Vec<EmptyPlacementNotificationCall>,
+    current_record_is_target: bool,
+    target: EmptyPlacementNotificationTarget,
+) {
+    if current_record_is_target {
+        calls.push(EmptyPlacementNotificationCall {
+            code: EMPTY_PLACEMENT_NOTIFY_CURRENT_CODE,
+            target,
+        });
+    }
+
+    calls.push(EmptyPlacementNotificationCall {
+        code: EMPTY_PLACEMENT_NOTIFY_PLACED_CODE,
+        target,
+    });
 }
 
 #[cfg(test)]
@@ -1621,6 +1748,174 @@ mod tests {
         assert_eq!(records[0], PositionTargetRecord::default());
         assert_eq!(records[2].byte_0d_x, 7);
         assert_eq!(records[2].byte_0e_y, 9);
+    }
+
+    #[test]
+    fn apply_empty_placement_visual_cell_matches_function_0b478_target_glyph_branch() {
+        let mut aux = AuxCell {
+            glyph: b' ',
+            flags: AUX_FLAG_01,
+        };
+
+        assert_eq!(
+            apply_empty_placement_visual_cell_0b478(
+                &mut aux,
+                PositionTargetRecord {
+                    byte_2b_x: 7,
+                    byte_2c_y: 9,
+                    byte_2e_glyph: b'Z',
+                    ..PositionTargetRecord::default()
+                },
+                0,
+                3,
+            ),
+            EmptyPlacementVisualUpdate {
+                position: TracePoint::new(7, 9),
+                display_char: b'Z',
+                aux_glyph: b'Z',
+                source: EmptyPlacementGlyphSource::TargetByte2e,
+            }
+        );
+        assert_eq!(aux.glyph, b'Z');
+        assert_eq!(aux.flags & AUX_FLAG_01, 0);
+    }
+
+    #[test]
+    fn apply_empty_placement_visual_cell_matches_function_0b478_random_glyph_branch() {
+        let mut aux = AuxCell {
+            glyph: b' ',
+            flags: AUX_FLAG_01,
+        };
+
+        assert_eq!(
+            apply_empty_placement_visual_cell_0b478(
+                &mut aux,
+                PositionTargetRecord {
+                    byte_2b_x: 7,
+                    byte_2c_y: 9,
+                    byte_2e_glyph: b'Z',
+                    ..PositionTargetRecord::default()
+                },
+                RECORD_FLAG_RANDOM_DISPLAY_GLYPH,
+                0x3a,
+            ),
+            EmptyPlacementVisualUpdate {
+                position: TracePoint::new(7, 9),
+                display_char: 0x7a,
+                aux_glyph: b'Z',
+                source: EmptyPlacementGlyphSource::RandomRoll,
+            }
+        );
+        assert_eq!(aux.glyph, b'Z');
+        assert_eq!(aux.flags & AUX_FLAG_01, 0);
+    }
+
+    #[test]
+    fn empty_placement_notification_calls_match_function_0b478_flag_gates() {
+        let records = [TraceListRecord {
+            next: None,
+            word_08: 0,
+            child_head_14: Some(2),
+        }];
+
+        assert!(empty_placement_notification_calls_0b478(
+            RECORD_FLAG_SKIP_EMPTY_PLACEMENT_NOTIFICATIONS_10,
+            true,
+            &records,
+            Some(0),
+            Some(9),
+        )
+        .is_empty());
+        assert!(empty_placement_notification_calls_0b478(
+            RECORD_FLAG_SKIP_EMPTY_PLACEMENT_NOTIFICATIONS_20,
+            true,
+            &records,
+            Some(0),
+            Some(9),
+        )
+        .is_empty());
+    }
+
+    #[test]
+    fn empty_placement_notification_calls_match_function_0b478_word0_and_word4_lists() {
+        let records = [
+            TraceListRecord {
+                next: Some(2),
+                word_08: 0,
+                child_head_14: Some(10),
+            },
+            TraceListRecord {
+                next: None,
+                word_08: 0,
+                child_head_14: Some(99),
+            },
+            TraceListRecord {
+                next: None,
+                word_08: 0,
+                child_head_14: None,
+            },
+        ];
+
+        assert_eq!(
+            empty_placement_notification_calls_0b478(0, false, &records, Some(0), Some(5)),
+            vec![
+                EmptyPlacementNotificationCall {
+                    code: EMPTY_PLACEMENT_NOTIFY_PLACED_CODE,
+                    target: EmptyPlacementNotificationTarget::Word0ChildHead {
+                        record_index: 0,
+                        child_head: Some(10),
+                    },
+                },
+                EmptyPlacementNotificationCall {
+                    code: EMPTY_PLACEMENT_NOTIFY_PLACED_CODE,
+                    target: EmptyPlacementNotificationTarget::Word0ChildHead {
+                        record_index: 2,
+                        child_head: None,
+                    },
+                },
+                EmptyPlacementNotificationCall {
+                    code: EMPTY_PLACEMENT_NOTIFY_PLACED_CODE,
+                    target: EmptyPlacementNotificationTarget::Word4Head { head: 5 },
+                },
+            ]
+        );
+    }
+
+    #[test]
+    fn empty_placement_notification_calls_match_function_0b478_current_record_extra_code() {
+        let records = [TraceListRecord {
+            next: None,
+            word_08: 0,
+            child_head_14: Some(10),
+        }];
+
+        assert_eq!(
+            empty_placement_notification_calls_0b478(0, true, &records, Some(0), Some(5)),
+            vec![
+                EmptyPlacementNotificationCall {
+                    code: EMPTY_PLACEMENT_NOTIFY_CURRENT_CODE,
+                    target: EmptyPlacementNotificationTarget::Word0ChildHead {
+                        record_index: 0,
+                        child_head: Some(10),
+                    },
+                },
+                EmptyPlacementNotificationCall {
+                    code: EMPTY_PLACEMENT_NOTIFY_PLACED_CODE,
+                    target: EmptyPlacementNotificationTarget::Word0ChildHead {
+                        record_index: 0,
+                        child_head: Some(10),
+                    },
+                },
+                EmptyPlacementNotificationCall {
+                    code: EMPTY_PLACEMENT_NOTIFY_CURRENT_CODE,
+                    target: EmptyPlacementNotificationTarget::Word4Head { head: 5 },
+                },
+                EmptyPlacementNotificationCall {
+                    code: EMPTY_PLACEMENT_NOTIFY_PLACED_CODE,
+                    target: EmptyPlacementNotificationTarget::Word4Head { head: 5 },
+                },
+            ]
+        );
     }
 
     #[test]
