@@ -294,9 +294,11 @@ translation.
   word index into variant list `+19/+1b`; otherwise helper `0e2e3` counts
   eligible groups, zero count jumps to finalization, and nonzero count rolls
   `07a53(count)` before helper `0e35d` maps the one-based group to the word
-  index stored back into argument `+10`. Descriptor child setup at
-  `0ec48..0ed0d` uses descriptor words `+00/+02/+04/+06/+08`. The allocated
-  child gets word `+08 = descriptor.word_00`, `+0a = descriptor.word_02`,
+  index stored back into argument `+10`. Descriptor child allocation at
+  `0ec48..0ed25` walks the selected zero-terminated child group, follows
+  descriptor continuation word `+08`, and allocates/appends a child for each
+  descriptor using descriptor words `+00/+02/+04/+06/+08`. The allocated child
+  gets word `+08 = descriptor.word_00`, `+0a = descriptor.word_02`, and
   `+0e = descriptor.word_04`; if descriptor word `+00 & 0x8000` is set, child
   word `+12 = depth` and child word `+10` is loaded from table
   `4ca5:((descriptor.word_00 & 0x7fff) * 0x21 + 0x0b)`, otherwise child word
@@ -452,8 +454,11 @@ translation.
   spawned-record field initialization and after-head list insertion from
   `0e896..0e94a`, helper behavior for `0e259`, `0e2e3`, and `0e35d`, and
   child/effect specifications from `0e94a..0ebda`, plus child-group argument
-  resolution from `0ebda..0ec11` and descriptor child allocation specs from
-  `0ec48..0ed25`. `allocate_spawn_child_0e18a` translates the standalone
+  resolution from `0ebda..0ec11`. `allocate_spawn_descriptor_children_0ec48`
+  translates the descriptor allocation loop from `0ec48..0ed25`, including
+  zero-terminated group scanning, descriptor continuation chains, high-bit
+  word `+10` lookup callback, generic child allocation, and append flags.
+  `allocate_spawn_child_0e18a` translates the standalone
   child/effect allocation helper, including child field copies, new-child
   prepend, parent child-head update, and old-child previous-link fixup. The
   generic child allocator `allocate_generic_spawn_child_21c29` and append

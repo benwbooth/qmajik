@@ -133,6 +133,12 @@ pub struct SpawnDescriptorChildSpec {
     pub next_descriptor_index: Option<usize>,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct SpawnDescriptorChildrenAllocationResult {
+    pub allocated_children: usize,
+    pub terminal_group_word_index: usize,
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub struct SpawnChildRecord {
     pub next: Option<usize>,
@@ -650,6 +656,76 @@ pub fn spawn_descriptor_child_spec(
         },
         next_descriptor_index,
     }
+}
+
+impl SpawnDescriptorChildSpec {
+    pub const fn effect(self) -> SpawnEffectSpec {
+        SpawnEffectSpec {
+            word_08: self.word_08,
+            word_0a: self.word_0a,
+            word_0e: self.word_0e,
+            word_10: self.word_10,
+            word_12: self.word_12,
+        }
+    }
+}
+
+pub fn allocate_spawn_descriptor_children_0ec48<F>(
+    parent: &mut SpawnedRecord,
+    children: &mut Vec<SpawnChildRecord>,
+    group_words: &[u16],
+    start_word_index: usize,
+    descriptors: &[SpawnDescriptorRecord],
+    depth: i16,
+    mut high_bit_extra_word_10: F,
+) -> Option<SpawnDescriptorChildrenAllocationResult>
+where
+    F: FnMut(usize) -> Option<u16>,
+{
+    let mut group_word_index = start_word_index;
+    let mut allocated_children = 0;
+
+    while let Some(descriptor_word) = group_words
+        .get(group_word_index)
+        .copied()
+        .filter(|word| *word != 0)
+    {
+        let mut descriptor_index = descriptor_word as usize;
+
+        loop {
+            let descriptor = *descriptors.get(descriptor_index)?;
+            let high_bit_extra = if descriptor.word_00 & SPAWN_DESCRIPTOR_HIGH_BIT != 0 {
+                high_bit_extra_word_10(usize::from(
+                    descriptor.word_00 & SPAWN_DESCRIPTOR_INDEX_MASK,
+                ))?
+            } else {
+                0
+            };
+            let spec = spawn_descriptor_child_spec(descriptor, depth, high_bit_extra);
+            let child_index = allocate_generic_spawn_child_21c29(children, spec.effect());
+            if !append_spawn_child_0ee1b(
+                &mut parent.child_head,
+                children.as_mut_slice(),
+                child_index,
+                spec.append_flag,
+            ) {
+                return None;
+            }
+            allocated_children += 1;
+
+            let Some(next_descriptor_index) = spec.next_descriptor_index else {
+                break;
+            };
+            descriptor_index = next_descriptor_index;
+        }
+
+        group_word_index += 1;
+    }
+
+    Some(SpawnDescriptorChildrenAllocationResult {
+        allocated_children,
+        terminal_group_word_index: group_word_index,
+    })
 }
 
 pub fn next_spawn_descriptor_group_word_index(
@@ -1597,6 +1673,186 @@ mod tests {
             (SPAWN_DESCRIPTOR_HIGH_BIT | 0x0002) & SPAWN_DESCRIPTOR_INDEX_MASK,
             2
         );
+    }
+
+    #[test]
+    fn spawn_descriptor_child_spec_effect_matches_allocated_child_payload() {
+        assert_eq!(
+            spawn_descriptor_child_spec(
+                SpawnDescriptorRecord {
+                    word_00: 0x1234,
+                    word_02: 0x0022,
+                    word_04: 0x0044,
+                    word_06: 0x0066,
+                    word_08_next: 0,
+                },
+                7,
+                0x9999,
+            )
+            .effect(),
+            SpawnEffectSpec {
+                word_08: 0x1234,
+                word_0a: 0x0022,
+                word_0e: 0x0044,
+                word_10: 0,
+                word_12: 0x0066,
+            }
+        );
+    }
+
+    #[test]
+    fn allocate_spawn_descriptor_children_matches_function_0ec48_single_descriptor() {
+        let mut parent = SpawnedRecord::default();
+        let mut children = Vec::new();
+        let descriptors = [
+            SpawnDescriptorRecord::default(),
+            SpawnDescriptorRecord::default(),
+            SpawnDescriptorRecord {
+                word_00: 0x1234,
+                word_02: 0x0022,
+                word_04: 0x0044,
+                word_06: 0x0066,
+                word_08_next: 0,
+            },
+        ];
+
+        assert_eq!(
+            allocate_spawn_descriptor_children_0ec48(
+                &mut parent,
+                &mut children,
+                &[2, 0],
+                0,
+                &descriptors,
+                7,
+                |_| panic!("non-high-bit descriptors should not consult extra table"),
+            ),
+            Some(SpawnDescriptorChildrenAllocationResult {
+                allocated_children: 1,
+                terminal_group_word_index: 1,
+            })
+        );
+
+        assert_eq!(parent.child_head, Some(0));
+        assert_eq!(
+            children[0],
+            SpawnChildRecord {
+                next: None,
+                previous: None,
+                word_08: 0x1234,
+                word_0a: 0x0022,
+                word_0c: 0,
+                word_0e: 0x0044,
+                word_10: 0,
+                word_12: 0x0066,
+            }
+        );
+    }
+
+    #[test]
+    fn allocate_spawn_descriptor_children_matches_function_0ec48_descriptor_chain_and_high_bit() {
+        let mut parent = SpawnedRecord::default();
+        let mut children = Vec::new();
+        let descriptors = [
+            SpawnDescriptorRecord::default(),
+            SpawnDescriptorRecord {
+                word_00: SPAWN_DESCRIPTOR_HIGH_BIT | 0x0002,
+                word_02: 0x00aa,
+                word_04: 0x00bb,
+                word_06: 0x00cc,
+                word_08_next: 3,
+            },
+            SpawnDescriptorRecord::default(),
+            SpawnDescriptorRecord {
+                word_00: 0x2222,
+                word_02: 0x0033,
+                word_04: 0x0044,
+                word_06: 0x0055,
+                word_08_next: 0,
+            },
+        ];
+
+        assert_eq!(
+            allocate_spawn_descriptor_children_0ec48(
+                &mut parent,
+                &mut children,
+                &[1, 0],
+                0,
+                &descriptors,
+                9,
+                |index| (index == 2).then_some(0x5555),
+            ),
+            Some(SpawnDescriptorChildrenAllocationResult {
+                allocated_children: 2,
+                terminal_group_word_index: 1,
+            })
+        );
+
+        assert_eq!(parent.child_head, Some(0));
+        assert_eq!(children[0].next, Some(1));
+        assert_eq!(children[0].previous, None);
+        assert_eq!(children[0].word_08, SPAWN_DESCRIPTOR_HIGH_BIT | 0x0002);
+        assert_eq!(children[0].word_0a, 0x00aa);
+        assert_eq!(children[0].word_0c, SPAWN_DESCRIPTOR_APPEND_CONTINUES_FLAG);
+        assert_eq!(children[0].word_0e, 0x00bb);
+        assert_eq!(children[0].word_10, 0x5555);
+        assert_eq!(children[0].word_12, 9);
+
+        assert_eq!(children[1].next, None);
+        assert_eq!(children[1].previous, Some(0));
+        assert_eq!(children[1].word_08, 0x2222);
+        assert_eq!(children[1].word_0c, 0);
+        assert_eq!(children[1].word_10, 0);
+        assert_eq!(children[1].word_12, 0x0055);
+    }
+
+    #[test]
+    fn allocate_spawn_descriptor_children_matches_function_0ec48_group_word_loop() {
+        let mut parent = SpawnedRecord {
+            child_head: Some(0),
+            ..SpawnedRecord::default()
+        };
+        let mut children = vec![SpawnChildRecord {
+            word_08: 0x1000,
+            ..SpawnChildRecord::default()
+        }];
+        let descriptors = [
+            SpawnDescriptorRecord::default(),
+            SpawnDescriptorRecord {
+                word_00: 0x2000,
+                word_06: 0x2006,
+                ..SpawnDescriptorRecord::default()
+            },
+            SpawnDescriptorRecord {
+                word_00: 0x3000,
+                word_06: 0x3006,
+                ..SpawnDescriptorRecord::default()
+            },
+        ];
+
+        assert_eq!(
+            allocate_spawn_descriptor_children_0ec48(
+                &mut parent,
+                &mut children,
+                &[1, 2, 0],
+                0,
+                &descriptors,
+                7,
+                |_| None,
+            ),
+            Some(SpawnDescriptorChildrenAllocationResult {
+                allocated_children: 2,
+                terminal_group_word_index: 2,
+            })
+        );
+
+        assert_eq!(parent.child_head, Some(0));
+        assert_eq!(children[0].next, Some(1));
+        assert_eq!(children[1].previous, Some(0));
+        assert_eq!(children[1].next, Some(2));
+        assert_eq!(children[1].word_08, 0x2000);
+        assert_eq!(children[2].previous, Some(1));
+        assert_eq!(children[2].next, None);
+        assert_eq!(children[2].word_08, 0x3000);
     }
 
     #[test]
