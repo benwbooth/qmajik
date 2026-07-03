@@ -1,4 +1,9 @@
-use std::{collections::BTreeMap, fs, path::Path};
+use std::{
+    collections::BTreeMap,
+    fs,
+    path::{Path, PathBuf},
+    time::{SystemTime, UNIX_EPOCH},
+};
 
 use qmajik::original::{
     mz::MzInfo,
@@ -8,6 +13,7 @@ use qmajik::original::{
         TerrFormat, TerrRecord, TerrainPixelFormat, TerrainTileBitmap,
     },
     rumors::RumorTable,
+    sheets::{export_original_sheets, ExportedSheet},
 };
 
 fn fixture(path: &str) -> String {
@@ -317,6 +323,32 @@ fn decodes_original_terrain_bitmaps_by_graphics_mode() {
     );
 }
 
+#[test]
+fn exports_original_resource_sheets_to_pngs() {
+    let output_dir = unique_temp_dir("qmajik-resource-sheets");
+
+    let sheets = export_original_sheets(fixture("original/game/qmajik"), &output_dir).unwrap();
+
+    assert_eq!(
+        sheets.iter().map(sheet_summary).collect::<Vec<_>>(),
+        [
+            ("ega-terrain.png".to_owned(), 119, 15, 6),
+            ("ega-pic-masks.png".to_owned(), 1039, 274, 165),
+            ("cga-terrain.png".to_owned(), 53, 8, 6),
+            ("cga-pic-masks.png".to_owned(), 303, 169, 155),
+            ("cga-hires-terrain.png".to_owned(), 125, 8, 6),
+            ("cga-hires-pic-masks.png".to_owned(), 591, 134, 70),
+            ("vga-terrain.png".to_owned(), 119, 22, 6),
+            ("vga-pic-masks.png".to_owned(), 1487, 274, 167),
+        ]
+    );
+    for sheet in &sheets {
+        assert_png_ihdr(sheet);
+    }
+
+    fs::remove_dir_all(output_dir).unwrap();
+}
+
 fn padding_distribution(records: &[PicMaskRecord<'_>]) -> Vec<(usize, usize)> {
     distribution(records.iter().map(|record| record.padding.len()))
 }
@@ -395,6 +427,46 @@ fn terrain_color_distribution(bitmaps: &[TerrainTileBitmap]) -> Vec<(u8, usize)>
     }
 
     distribution.into_iter().collect()
+}
+
+fn unique_temp_dir(prefix: &str) -> PathBuf {
+    let suffix = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .unwrap()
+        .as_nanos();
+    let path = std::env::temp_dir().join(format!("{prefix}-{}-{suffix}", std::process::id()));
+    fs::create_dir_all(&path).unwrap();
+    path
+}
+
+fn sheet_summary(sheet: &ExportedSheet) -> (String, u32, u32, usize) {
+    (
+        sheet
+            .path
+            .file_name()
+            .unwrap()
+            .to_string_lossy()
+            .into_owned(),
+        sheet.width,
+        sheet.height,
+        sheet.tiles,
+    )
+}
+
+fn assert_png_ihdr(sheet: &ExportedSheet) {
+    let png = fs::read(&sheet.path).unwrap();
+
+    assert_eq!(&png[..8], b"\x89PNG\r\n\x1a\n");
+    assert_eq!(&png[12..16], b"IHDR");
+    assert_eq!(
+        u32::from_be_bytes(png[16..20].try_into().unwrap()),
+        sheet.width
+    );
+    assert_eq!(
+        u32::from_be_bytes(png[20..24].try_into().unwrap()),
+        sheet.height
+    );
+    assert_eq!(&png[png.len() - 8..png.len() - 4], b"IEND");
 }
 
 fn distribution(lengths: impl IntoIterator<Item = usize>) -> Vec<(usize, usize)> {

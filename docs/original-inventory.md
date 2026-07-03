@@ -107,12 +107,17 @@ Early format read:
     a 72-byte nonzero special tail, for 98 preserved tail bytes total.
 - Oracle-confirmed final screen orientation and palette/color mapping are still
   pending.
+- Decoded resource sheets can be regenerated with:
+  `cargo run -- export-sheets original/game/qmajik analysis/images/resource-sheets`.
+  The exporter writes EGA sheets first, then CGA, CGA-hires, and VGA companion
+  sheets for side-by-side inspection.
 
 ## Next Reverse-Engineering Targets
 
 1. Run the game under DOSBox or a DOS debugger and capture screenshots for
    command UI, tile layout, and startup flow.
-2. Export the decoded `.PIC` and `.TERR` image buffers into PNG tile sheets.
+2. Capture oracle screenshots and compare them against exported EGA `.PIC` and
+   `.TERR` sheets to pin final screen orientation and palette choices.
 3. Decode `RUMORS.H` and extract clean text resources.
 4. Build a strings/table map for `MAJIK.EXE`, then identify the dungeon
    generation, visibility, turn loop, commands, item tables, monster tables,

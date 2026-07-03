@@ -82,7 +82,7 @@ Write the oracle DOSBox config without launching the game:
    - Inputs: `.PIC`, `.TERR`, `.EGA`, `.TIF`, `RUMORS.H`.
    - Output: decoders, PNG sheets, decoded text, and format notes.
    - Current Rust seed: `qmajik::original::rumors` and
-     `qmajik::original::packed`.
+     `qmajik::original::{packed,sheets}`.
 
 3. Oracle agent
    - Inputs: DOSBox config and original game payload.
@@ -102,6 +102,12 @@ The oracle should start simple:
    state traces.
 4. Expand coverage one subsystem at a time: visibility, movement, item pickup,
    combat, monsters, spells, and dungeon generation.
+
+Decoded resource sheets can be regenerated before image comparison with:
+
+```sh
+cargo run -- export-sheets original/game/qmajik analysis/images/resource-sheets
+```
 
 The original game appears to use random generation, so deterministic comparison
 will likely require either controlling DOS timer/random inputs or selecting

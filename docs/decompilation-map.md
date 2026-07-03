@@ -557,6 +557,9 @@ translation.
   EGA/VGA/CGA/CGA-hires sprite masks and mode-specific terrain tile bitmap
   decoding. EGA/VGA terrain uses row-major 4-plane pixels; CGA terrain keeps
   separate 2-bit color and high-resolution 1-bit paths.
+- `qmajik::original::sheets`: renderer-facing PNG sheet export for decoded
+  original resources. It writes EGA terrain and sprite-mask sheets first, then
+  CGA, CGA-hires, and VGA companion sheets for mode comparison.
 - `qmajik::game::sound`: translated the recovered PC speaker sound selector
   `6` used by the trap-door near-miss effect into a host-neutral event stream
   of PIT-divisor tones and final silence.

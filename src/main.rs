@@ -1,6 +1,6 @@
 use std::{env, error::Error, fs, process};
 
-use qmajik::original::{mz::MzInfo, rumors::RumorTable};
+use qmajik::original::{mz::MzInfo, rumors::RumorTable, sheets::export_original_sheets};
 
 fn main() {
     if let Err(err) = run() {
@@ -41,6 +41,23 @@ fn run() -> Result<(), Box<dyn Error>> {
             println!("entry={:04x}:{:04x}", info.header.e_cs, info.header.e_ip);
             println!("stack={:04x}:{:04x}", info.header.e_ss, info.header.e_sp);
         }
+        "export-sheets" => {
+            let source_dir = args
+                .next()
+                .unwrap_or_else(|| "original/game/qmajik".to_owned());
+            let output_dir = args
+                .next()
+                .unwrap_or_else(|| "analysis/images/resource-sheets".to_owned());
+            for sheet in export_original_sheets(source_dir, output_dir)? {
+                println!(
+                    "{} {}x{} tiles={}",
+                    sheet.path.display(),
+                    sheet.width,
+                    sheet.height,
+                    sheet.tiles
+                );
+            }
+        }
         _ => {
             print_usage();
         }
@@ -53,4 +70,5 @@ fn print_usage() {
     println!("usage:");
     println!("  qmajik decode-rumors [path/to/RUMORS.H]");
     println!("  qmajik mz-info [path/to/MAJIK.EXE]");
+    println!("  qmajik export-sheets [path/to/original-dir] [path/to/output-dir]");
 }
