@@ -641,9 +641,14 @@ translation.
   EGA/VGA/CGA/CGA-hires sprite masks and mode-specific terrain tile bitmap
   decoding. EGA/VGA terrain uses row-major 4-plane pixels; CGA terrain keeps
   separate 2-bit color and high-resolution 1-bit paths.
+- `qmajik::original::packed::QuickMajikGraphicsMode`: named original graphics
+  modes and resource sets. `PRIMARY_RENDERER_GRAPHICS_MODE` is EGA, and
+  `EGA_FIRST_GRAPHICS_MODE_ORDER` keeps EGA first while preserving CGA color,
+  CGA high-resolution, and VGA resource paths as explicit modes.
 - `qmajik::original::sheets`: renderer-facing PNG sheet export for decoded
-  original resources. It writes EGA terrain and sprite-mask sheets first, then
-  CGA, CGA-hires, and VGA companion sheets for mode comparison.
+  original resources. It follows `EGA_FIRST_GRAPHICS_MODE_ORDER`, writing EGA
+  terrain and sprite-mask sheets first, then CGA, CGA-hires, and VGA companion
+  sheets for mode comparison.
 - `qmajik::game::sound`: translated the recovered PC speaker sound service
   selectors `0..=20` into named `OriginalSoundEffect` variants and
   host-neutral `PcSpeakerEvent` plans. The plans cover PIT-divisor tones,

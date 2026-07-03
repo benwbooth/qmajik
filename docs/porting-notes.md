@@ -13,6 +13,10 @@
 - Default new renderer and oracle-image work to the EGA path first. Add CGA or
   CGA high-resolution coverage when the code touches mode-specific resource
   decoding, palette selection, or original graphics-driver behavior.
+- Code that selects original graphics resources should go through
+  `QuickMajikGraphicsMode`: `PRIMARY_RENDERER_GRAPHICS_MODE` is EGA, while
+  `EGA_FIRST_GRAPHICS_MODE_ORDER` keeps CGA color and CGA high-resolution as
+  explicit compatibility modes.
 - `.PIC` resources now decode to boolean sprite masks with mode-specific
   horizontal mask widths. Use `EGAPIC` masks as the first renderer feed, and
   keep final vertical orientation/palette choices behind oracle screenshot
