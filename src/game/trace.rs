@@ -47,6 +47,7 @@ pub const EMPTY_RECORD_REMOVAL_RENDER_CODE: u16 = 0x03ee;
 pub const EMPTY_PLACEMENT_NOTIFY_CURRENT_CODE: u16 = 0x045e;
 pub const EMPTY_PLACEMENT_NOTIFY_PLACED_CODE: u16 = 0x03f1;
 pub const EMPTY_PLACEMENT_RANDOM_GLYPH_BASE: u8 = 0x40;
+pub const TRACE_BLOCKER_EXCEPTION_MARKER_ID: u16 = 0x0055;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct TracePoint {
@@ -143,6 +144,35 @@ pub struct EntityLineOfSightIntermediatePassabilityWalk {
     pub map_path: LineOfSightMapPath,
     pub passability_checked_tiles: Vec<TracePoint>,
     pub blocked_map_tile_before_destination: Option<TracePoint>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ActorLineOfSightBlockingFeature {
+    Word4TraceBlockerMarker,
+    Word0TraceBlockerMarkerWithoutException,
+    TileWord6Blocked3,
+    TileWord6Blocked8,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ActorLineOfSightTileBlocker {
+    pub position: TracePoint,
+    pub feature: ActorLineOfSightBlockingFeature,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ActorLineOfSightMapTileState {
+    pub tile: TileCell,
+    pub word0_head: Option<usize>,
+    pub word4_head: Option<usize>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ActorLineOfSightBlockingWalk {
+    pub map_path: LineOfSightMapPath,
+    pub checked_tiles: Vec<TracePoint>,
+    pub blocked_before_destination: Option<ActorLineOfSightTileBlocker>,
+    pub destination_blocker: Option<ActorLineOfSightTileBlocker>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -497,6 +527,90 @@ where
     }
 }
 
+pub fn actor_line_of_sight_blocking_walk_052f8<F>(
+    actor: ActorTraceRecord,
+    target: TracePoint,
+    records: &[TraceListRecord],
+    mut map_tile_state_at: F,
+) -> ActorLineOfSightBlockingWalk
+where
+    F: FnMut(TracePoint) -> ActorLineOfSightMapTileState,
+{
+    let map_path = line_of_sight_map_path_05071(actor.position, target);
+    let mut checked_tiles = Vec::new();
+    let mut blocked_before_destination = None;
+    let mut destination_blocker = None;
+
+    for position in &map_path.points {
+        checked_tiles.push(*position);
+        let tile_state = map_tile_state_at(*position);
+        let blocker = actor_line_of_sight_tile_blocker_052f8(
+            *position,
+            actor.as_trace_record(),
+            tile_state,
+            records,
+        );
+        if let Some(blocker) = blocker {
+            if *position == target {
+                destination_blocker = Some(blocker);
+            } else {
+                blocked_before_destination = Some(blocker);
+            }
+            break;
+        }
+    }
+
+    ActorLineOfSightBlockingWalk {
+        map_path,
+        checked_tiles,
+        blocked_before_destination,
+        destination_blocker,
+    }
+}
+
+pub fn actor_line_of_sight_tile_blocker_052f8(
+    position: TracePoint,
+    actor_record: TraceRecord,
+    tile_state: ActorLineOfSightMapTileState,
+    records: &[TraceListRecord],
+) -> Option<ActorLineOfSightTileBlocker> {
+    let bypasses_intermediate_blockers = actor_record.bypasses_intermediate_passability();
+
+    if !bypasses_intermediate_blockers
+        && trace_list_contains_word_08(records, tile_state.word4_head, TRACE_BLOCKER_MARKER_ID)
+    {
+        return Some(ActorLineOfSightTileBlocker {
+            position,
+            feature: ActorLineOfSightBlockingFeature::Word4TraceBlockerMarker,
+        });
+    }
+
+    if !bypasses_intermediate_blockers
+        && word0_child_trace_blocker_without_exception_052f8(records, tile_state.word0_head)
+    {
+        return Some(ActorLineOfSightTileBlocker {
+            position,
+            feature: ActorLineOfSightBlockingFeature::Word0TraceBlockerMarkerWithoutException,
+        });
+    }
+
+    if tile_state.tile.word6 == TILE_WORD6_BLOCKED_3 && !bypasses_intermediate_blockers {
+        return Some(ActorLineOfSightTileBlocker {
+            position,
+            feature: ActorLineOfSightBlockingFeature::TileWord6Blocked3,
+        });
+    }
+
+    if tile_state.tile.word6 == TILE_WORD6_BLOCKED_8 {
+        return Some(ActorLineOfSightTileBlocker {
+            position,
+            feature: ActorLineOfSightBlockingFeature::TileWord6Blocked8,
+        });
+    }
+
+    None
+}
+
 pub fn entity_trace_precheck(
     source: Option<TraceRecord>,
     start: TracePoint,
@@ -640,6 +754,29 @@ pub fn object_lists_allow_intermediate_trace(
 ) -> bool {
     !trace_list_has_child_with_word_08(records, word0_head, TRACE_BLOCKER_MARKER_ID)
         && !trace_list_contains_word_08(records, word4_head, TRACE_BLOCKER_MARKER_ID)
+}
+
+pub fn word0_child_trace_blocker_without_exception_052f8(
+    records: &[TraceListRecord],
+    word0_head: Option<usize>,
+) -> bool {
+    let mut cursor = word0_head;
+    while let Some(index) = cursor {
+        let Some(record) = records.get(index) else {
+            return false;
+        };
+
+        let child_head = record.child_head_14;
+        if trace_list_contains_word_08(records, child_head, TRACE_BLOCKER_MARKER_ID)
+            && !trace_list_contains_word_08(records, child_head, TRACE_BLOCKER_EXCEPTION_MARKER_ID)
+        {
+            return true;
+        }
+
+        cursor = record.next;
+    }
+
+    false
 }
 
 pub fn random_position_candidate_allowed(
@@ -1871,6 +2008,282 @@ mod tests {
         assert!(walk.passability_checked_tiles.is_empty());
         assert_eq!(walk.blocked_map_tile_before_destination, None);
         assert_eq!(calls, 0);
+    }
+
+    #[test]
+    fn actor_line_of_sight_blocking_walk_checks_each_map_tile() {
+        let actor = ActorTraceRecord {
+            position: TracePoint::new(2, 2),
+            flags_2d: 0,
+            flags_30: 0,
+        };
+        let mut calls = Vec::new();
+        let walk = actor_line_of_sight_blocking_walk_052f8(
+            actor,
+            TracePoint::new(5, 5),
+            &[],
+            |position| {
+                calls.push(position);
+                ActorLineOfSightMapTileState {
+                    tile: tile_with_word6(0),
+                    word0_head: None,
+                    word4_head: None,
+                }
+            },
+        );
+
+        assert_eq!(
+            walk.map_path,
+            LineOfSightMapPath {
+                mode: LineOfSightMapPathMode::Diagonal,
+                points: vec![
+                    TracePoint::new(3, 3),
+                    TracePoint::new(4, 4),
+                    TracePoint::new(5, 5),
+                ],
+            }
+        );
+        assert_eq!(walk.checked_tiles, calls);
+        assert_eq!(
+            walk.checked_tiles,
+            [
+                TracePoint::new(3, 3),
+                TracePoint::new(4, 4),
+                TracePoint::new(5, 5),
+            ]
+        );
+        assert_eq!(walk.blocked_before_destination, None);
+        assert_eq!(walk.destination_blocker, None);
+    }
+
+    #[test]
+    fn actor_line_of_sight_blocking_walk_blocks_word4_marker_before_destination() {
+        let actor = ActorTraceRecord {
+            position: TracePoint::new(2, 2),
+            flags_2d: 0,
+            flags_30: 0,
+        };
+        let records = [TraceListRecord {
+            next: None,
+            word_08: TRACE_BLOCKER_MARKER_ID,
+            child_head_14: None,
+        }];
+        let blocked_tile = TracePoint::new(4, 4);
+        let walk = actor_line_of_sight_blocking_walk_052f8(
+            actor,
+            TracePoint::new(5, 5),
+            &records,
+            |position| ActorLineOfSightMapTileState {
+                tile: tile_with_word6(0),
+                word0_head: None,
+                word4_head: (position == blocked_tile).then_some(0),
+            },
+        );
+
+        assert_eq!(walk.checked_tiles, [TracePoint::new(3, 3), blocked_tile]);
+        assert_eq!(
+            walk.blocked_before_destination,
+            Some(ActorLineOfSightTileBlocker {
+                position: blocked_tile,
+                feature: ActorLineOfSightBlockingFeature::Word4TraceBlockerMarker,
+            })
+        );
+        assert_eq!(walk.destination_blocker, None);
+    }
+
+    #[test]
+    fn actor_line_of_sight_blocking_walk_honors_word0_marker_exception() {
+        let actor = ActorTraceRecord {
+            position: TracePoint::new(2, 2),
+            flags_2d: 0,
+            flags_30: 0,
+        };
+        let records = [
+            TraceListRecord {
+                next: None,
+                word_08: 0x1000,
+                child_head_14: Some(1),
+            },
+            TraceListRecord {
+                next: Some(2),
+                word_08: TRACE_BLOCKER_MARKER_ID,
+                child_head_14: None,
+            },
+            TraceListRecord {
+                next: None,
+                word_08: TRACE_BLOCKER_EXCEPTION_MARKER_ID,
+                child_head_14: None,
+            },
+        ];
+        let walk =
+            actor_line_of_sight_blocking_walk_052f8(actor, TracePoint::new(5, 5), &records, |_| {
+                ActorLineOfSightMapTileState {
+                    tile: tile_with_word6(0),
+                    word0_head: Some(0),
+                    word4_head: None,
+                }
+            });
+
+        assert_eq!(
+            walk.checked_tiles,
+            [
+                TracePoint::new(3, 3),
+                TracePoint::new(4, 4),
+                TracePoint::new(5, 5),
+            ]
+        );
+        assert_eq!(walk.blocked_before_destination, None);
+        assert_eq!(walk.destination_blocker, None);
+    }
+
+    #[test]
+    fn actor_line_of_sight_blocking_walk_blocks_word0_marker_without_exception() {
+        let actor = ActorTraceRecord {
+            position: TracePoint::new(2, 2),
+            flags_2d: 0,
+            flags_30: 0,
+        };
+        let records = [
+            TraceListRecord {
+                next: None,
+                word_08: 0x1000,
+                child_head_14: Some(1),
+            },
+            TraceListRecord {
+                next: None,
+                word_08: TRACE_BLOCKER_MARKER_ID,
+                child_head_14: None,
+            },
+        ];
+        let blocked_tile = TracePoint::new(3, 3);
+        let walk =
+            actor_line_of_sight_blocking_walk_052f8(actor, TracePoint::new(5, 5), &records, |_| {
+                ActorLineOfSightMapTileState {
+                    tile: tile_with_word6(0),
+                    word0_head: Some(0),
+                    word4_head: None,
+                }
+            });
+
+        assert_eq!(walk.checked_tiles, [blocked_tile]);
+        assert_eq!(
+            walk.blocked_before_destination,
+            Some(ActorLineOfSightTileBlocker {
+                position: blocked_tile,
+                feature: ActorLineOfSightBlockingFeature::Word0TraceBlockerMarkerWithoutException,
+            })
+        );
+    }
+
+    #[test]
+    fn actor_line_of_sight_blocking_walk_bypass_skips_selected_blockers() {
+        let actor = ActorTraceRecord {
+            position: TracePoint::new(2, 2),
+            flags_2d: RECORD_FLAG_BYPASS_PASSABILITY,
+            flags_30: 0,
+        };
+        let records = [
+            TraceListRecord {
+                next: None,
+                word_08: TRACE_BLOCKER_MARKER_ID,
+                child_head_14: None,
+            },
+            TraceListRecord {
+                next: None,
+                word_08: 0x1000,
+                child_head_14: Some(2),
+            },
+            TraceListRecord {
+                next: None,
+                word_08: TRACE_BLOCKER_MARKER_ID,
+                child_head_14: None,
+            },
+        ];
+        let walk =
+            actor_line_of_sight_blocking_walk_052f8(actor, TracePoint::new(5, 5), &records, |_| {
+                ActorLineOfSightMapTileState {
+                    tile: tile_with_word6(TILE_WORD6_BLOCKED_3),
+                    word0_head: Some(1),
+                    word4_head: Some(0),
+                }
+            });
+
+        assert_eq!(
+            walk.checked_tiles,
+            [
+                TracePoint::new(3, 3),
+                TracePoint::new(4, 4),
+                TracePoint::new(5, 5),
+            ]
+        );
+        assert_eq!(walk.blocked_before_destination, None);
+        assert_eq!(walk.destination_blocker, None);
+    }
+
+    #[test]
+    fn actor_line_of_sight_blocking_walk_word6_8_ignores_bypass() {
+        let actor = ActorTraceRecord {
+            position: TracePoint::new(2, 2),
+            flags_2d: RECORD_FLAG_BYPASS_PASSABILITY,
+            flags_30: 0,
+        };
+        let blocked_tile = TracePoint::new(4, 4);
+        let walk = actor_line_of_sight_blocking_walk_052f8(
+            actor,
+            TracePoint::new(5, 5),
+            &[],
+            |position| ActorLineOfSightMapTileState {
+                tile: tile_with_word6(if position == blocked_tile {
+                    TILE_WORD6_BLOCKED_8
+                } else {
+                    0
+                }),
+                word0_head: None,
+                word4_head: None,
+            },
+        );
+
+        assert_eq!(
+            walk.blocked_before_destination,
+            Some(ActorLineOfSightTileBlocker {
+                position: blocked_tile,
+                feature: ActorLineOfSightBlockingFeature::TileWord6Blocked8,
+            })
+        );
+    }
+
+    #[test]
+    fn actor_line_of_sight_blocking_walk_records_destination_blocker_as_success_path() {
+        let actor = ActorTraceRecord {
+            position: TracePoint::new(2, 2),
+            flags_2d: 0,
+            flags_30: 0,
+        };
+        let destination = TracePoint::new(5, 5);
+        let walk = actor_line_of_sight_blocking_walk_052f8(actor, destination, &[], |position| {
+            ActorLineOfSightMapTileState {
+                tile: tile_with_word6(if position == destination {
+                    TILE_WORD6_BLOCKED_8
+                } else {
+                    0
+                }),
+                word0_head: None,
+                word4_head: None,
+            }
+        });
+
+        assert_eq!(
+            walk.checked_tiles,
+            [TracePoint::new(3, 3), TracePoint::new(4, 4), destination,]
+        );
+        assert_eq!(walk.blocked_before_destination, None);
+        assert_eq!(
+            walk.destination_blocker,
+            Some(ActorLineOfSightTileBlocker {
+                position: destination,
+                feature: ActorLineOfSightBlockingFeature::TileWord6Blocked8,
+            })
+        );
     }
 
     #[test]

@@ -52,8 +52,15 @@ translation.
   start coordinates are bytes `+2b/+2c`; the start must pass signed playable
   bounds `09854`; target delta must be within `0x0c` on both axes; actor flag
   `+30 & 0x80` fails; actor flag `+2d & 0x08` bypasses selected intermediate
-  blocking checks. It uses the same jump-table map path walk as `05071`. The
-  full object/tile blocking decisions are not fully translated yet.
+  blocking checks. It uses the same jump-table map path walk as `05071`.
+  During the walk, a tile word `+04` list containing marker `0x045c` blocks
+  unless the actor bypass flag is set. A tile word `+00` chain blocks when a
+  record child list contains marker `0x045c` without exception marker
+  `0x0055`, again unless the actor bypass flag is set. Tile field `+06 == 3`
+  blocks only without the bypass flag, while `+06 == 8` blocks regardless of
+  that flag. Any of these blockers rejects only before the destination tile;
+  a blocker on the destination tile returns success. The source/destination
+  score helpers are not fully translated yet.
 - `0565b`: aux overlay reset. Loops over the full `100x50` aux grid at
   `[013b]`, writes glyph byte `0x20`, and ORs the flag byte with `0x01`.
 - `056b0`: clamps a signed value into `0..0x22`.
@@ -389,6 +396,14 @@ translation.
   order, early rejection on blocked non-destination tiles, and the DOS branch
   that lets a blocked destination tile continue into final destination
   handling.
+- `qmajik::game::trace::{actor_line_of_sight_blocking_walk_052f8,
+  actor_line_of_sight_tile_blocker_052f8,
+  word0_child_trace_blocker_without_exception_052f8}`: translated the
+  actor-to-tile `052f8` object/terrain blocking pass over walked map tiles,
+  including word4 marker `0x045c`, word0 child marker `0x045c` with exception
+  marker `0x0055`, bypass-selected blockers, word6 terrain blockers `3` and
+  `8`, and the DOS branch that treats destination-tile blockers as a success
+  path.
 - `qmajik::game::trace::{TracePoint::is_in_intermediate_trace_bounds,
   tile_word6_allows_intermediate_trace, tile_allows_basic_intermediate_trace}`:
   base bounds and tile-field checks from intermediate passability helper
