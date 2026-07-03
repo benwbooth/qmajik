@@ -47,8 +47,7 @@ translation.
   failed destination-tile check continues into final destination handling. A
   destination score check compares helper `21b3:1c30` against `100 -` helper
   `34f9:0005` using a signed comparison. A destination record with
-  `+2d & 0x20` requires source flag `+2d & 0x40`. The source `34f9:0005`
-  generic effect-score helper internals are not fully translated yet.
+  `+2d & 0x20` requires source flag `+2d & 0x40`.
 - `052f8`: actor-to-tile trace/visibility helper. Proven preconditions: actor
   start coordinates are bytes `+2b/+2c`; the start must pass signed playable
   bounds `09854`; target delta must be within `0x0c` on both axes; actor flag
@@ -62,8 +61,7 @@ translation.
   that flag. Any of these blockers rejects only before the destination tile;
   a blocker on the destination tile returns success. Before the path walk, a
   destination score check compares helper `21b3:1c30` against `100 -` helper
-  `34f9:0005` using a signed comparison. The source `34f9:0005` generic
-  effect-score helper is not fully translated yet.
+  `34f9:0005` using a signed comparison.
 - `0565b`: aux overlay reset. Loops over the full `100x50` aux grid at
   `[013b]`, writes glyph byte `0x20`, and ORs the flag byte with `0x01`.
 - `056b0`: clamps a signed value into `0..0x22`.
@@ -83,6 +81,21 @@ translation.
   scanning. It then adds a dungeon-depth base score from global
   `[4057:0120]`: `100` below depth `7`, `75` below `12`, `50` below `17`,
   otherwise `25`.
+- `34f9:0005` (`34f95` flat): source/actor line-of-sight effect-score wrapper.
+  It reads the source descriptor pointer at record offset `+14`, takes that
+  descriptor's byte `+1a` as the base score, and calls the generic adventure
+  effect score service `2bd6:2296` with effect code `0x0410`.
+- `2bd6:2296` (`2dff6` flat): generic adventure effect score service used by
+  line-of-sight and related effect code paths. It starts from the supplied
+  score, scans the source record's direct child/effect list at `+08` for
+  child records whose word `+0e` matches the requested effect code, and either
+  adds child word `+12` as a signed adjustment or dispatches through the
+  callback table selected by child word `+0a`. If the source related block at
+  `+1c/+1e` is present, it scans 16 related far-pointer slots and each related
+  record's child list at `+14`, with special slot skip rules for effect codes
+  `0x0408`, `0x0409`, and `0x040a`. The final score is floored to `3` except
+  for effect codes `0x0409` and `0x0418`. The individual callback handlers
+  remain a later service-boundary target.
 - `0ee1b`: child-list append helper. Arguments are a far pointer to a child
   head field, a child far pointer, and an append flag. It ORs child word
   `+0c` with the flag, appends the child after the current tail when the head
@@ -425,6 +438,13 @@ translation.
   `destination_score >= 100 - source_score` comparison used by `05071` and
   `052f8`, and the final entity-to-tile `05071` destination gates for missing
   target record, low destination score, and restricted destinations.
+- `qmajik::game::trace::{source_line_of_sight_effect_score_34f90005,
+  adventure_effect_score_2dff6}`: translated the source/actor LOS effect-score
+  wrapper and the generic adventure-effect scoring service, including direct
+  child-effect scans, related record slot scans, callback-score replacement
+  request modeling, signed word `+12` score adjustments, skip rules for effect
+  codes `0x0408`, `0x0409`, and `0x040a`, and the default score floor with
+  `0x0409`/`0x0418` exceptions.
 - `qmajik::game::trace::{TracePoint::is_in_intermediate_trace_bounds,
   tile_word6_allows_intermediate_trace, tile_allows_basic_intermediate_trace}`:
   base bounds and tile-field checks from intermediate passability helper

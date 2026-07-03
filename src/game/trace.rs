@@ -50,6 +50,13 @@ pub const EMPTY_PLACEMENT_RANDOM_GLYPH_BASE: u8 = 0x40;
 pub const TRACE_BLOCKER_EXCEPTION_MARKER_ID: u16 = 0x0055;
 pub const LINE_OF_SIGHT_SCORE_MAX: i16 = 0x64;
 pub const MAP_TILE_LINE_OF_SIGHT_BONUS_FEATURE_ID: u16 = 0x0025;
+pub const SOURCE_LINE_OF_SIGHT_EFFECT_CODE: u16 = 0x0410;
+pub const ADVENTURE_EFFECT_SCORE_FLOOR_DEFAULT: i16 = 3;
+pub const ADVENTURE_EFFECT_RELATED_SLOT_COUNT: usize = 0x10;
+pub const ADVENTURE_EFFECT_SKIP_FIRST_TWO_RELATED_SLOTS_CODE: u16 = 0x040a;
+pub const ADVENTURE_EFFECT_DUPLICATE_FIRST_RELATED_SLOT_CODE_408: u16 = 0x0408;
+pub const ADVENTURE_EFFECT_DUPLICATE_FIRST_RELATED_SLOT_CODE_409: u16 = 0x0409;
+pub const ADVENTURE_EFFECT_NO_SCORE_FLOOR_CODE_418: u16 = 0x0418;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct TracePoint {
@@ -202,6 +209,14 @@ pub enum EntityLineOfSightDestinationGate {
         destination_score: i16,
     },
     RestrictedDestination,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct AdventureEffectCallbackRequest {
+    pub adventure_effect_record_index: usize,
+    pub effect_code_word_0e: u16,
+    pub effect_callback_selector_word_0a: u16,
+    pub current_adventure_effect_score: i16,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -713,6 +728,131 @@ pub fn entity_line_of_sight_destination_gate_05071(
     }
 
     EntityLineOfSightDestinationGate::Allowed
+}
+
+pub fn source_line_of_sight_effect_score_34f90005<F>(
+    descriptor_line_of_sight_base_byte_1a: u8,
+    direct_effect_head_08: Option<usize>,
+    related_slots_1c: Option<&[Option<usize>; ADVENTURE_EFFECT_RELATED_SLOT_COUNT]>,
+    effect_records: &[SpawnChildRecord],
+    related_records: &[TraceListRecord],
+    callback: F,
+) -> i16
+where
+    F: FnMut(AdventureEffectCallbackRequest) -> i16,
+{
+    adventure_effect_score_2dff6(
+        i16::from(descriptor_line_of_sight_base_byte_1a),
+        SOURCE_LINE_OF_SIGHT_EFFECT_CODE,
+        direct_effect_head_08,
+        related_slots_1c,
+        effect_records,
+        related_records,
+        callback,
+    )
+}
+
+pub fn adventure_effect_score_2dff6<F>(
+    initial_score: i16,
+    effect_code_word_0e: u16,
+    direct_effect_head_08: Option<usize>,
+    related_slots_1c: Option<&[Option<usize>; ADVENTURE_EFFECT_RELATED_SLOT_COUNT]>,
+    effect_records: &[SpawnChildRecord],
+    related_records: &[TraceListRecord],
+    mut callback: F,
+) -> i16
+where
+    F: FnMut(AdventureEffectCallbackRequest) -> i16,
+{
+    let mut score = scan_adventure_effect_score_list_2dff6(
+        initial_score,
+        effect_code_word_0e,
+        direct_effect_head_08,
+        effect_records,
+        &mut callback,
+    );
+
+    if let Some(related_slots) = related_slots_1c {
+        let duplicate_first_related_slot = matches!(
+            (related_slots[0], related_slots[1]),
+            (Some(first), Some(second)) if first == second
+        ) && matches!(
+            effect_code_word_0e,
+            ADVENTURE_EFFECT_DUPLICATE_FIRST_RELATED_SLOT_CODE_408
+                | ADVENTURE_EFFECT_DUPLICATE_FIRST_RELATED_SLOT_CODE_409
+        );
+
+        for (slot_index, slot_head) in related_slots.iter().copied().enumerate() {
+            if effect_code_word_0e == ADVENTURE_EFFECT_SKIP_FIRST_TWO_RELATED_SLOTS_CODE
+                && slot_index < 2
+            {
+                continue;
+            }
+            if duplicate_first_related_slot && slot_index == 1 {
+                continue;
+            }
+
+            let mut related_cursor = slot_head;
+            while let Some(related_index) = related_cursor {
+                let Some(related_record) = related_records.get(related_index) else {
+                    break;
+                };
+                score = scan_adventure_effect_score_list_2dff6(
+                    score,
+                    effect_code_word_0e,
+                    related_record.child_head_14,
+                    effect_records,
+                    &mut callback,
+                );
+                related_cursor = related_record.next;
+            }
+        }
+    }
+
+    if score < ADVENTURE_EFFECT_SCORE_FLOOR_DEFAULT
+        && effect_code_word_0e != ADVENTURE_EFFECT_NO_SCORE_FLOOR_CODE_418
+        && effect_code_word_0e != ADVENTURE_EFFECT_DUPLICATE_FIRST_RELATED_SLOT_CODE_409
+    {
+        ADVENTURE_EFFECT_SCORE_FLOOR_DEFAULT
+    } else {
+        score
+    }
+}
+
+fn scan_adventure_effect_score_list_2dff6<F>(
+    mut score: i16,
+    effect_code_word_0e: u16,
+    effect_head: Option<usize>,
+    effect_records: &[SpawnChildRecord],
+    callback: &mut F,
+) -> i16
+where
+    F: FnMut(AdventureEffectCallbackRequest) -> i16,
+{
+    let mut cursor = effect_head;
+
+    while let Some(effect_index) = cursor {
+        let Some(effect) = effect_records.get(effect_index) else {
+            break;
+        };
+
+        if effect.word_0e == effect_code_word_0e {
+            if effect.word_0a != 0 {
+                score = callback(AdventureEffectCallbackRequest {
+                    adventure_effect_record_index: effect_index,
+                    effect_code_word_0e,
+                    effect_callback_selector_word_0a: effect.word_0a,
+                    current_adventure_effect_score: score,
+                });
+            } else {
+                score = score.wrapping_add(effect.word_12 as i16);
+            }
+        }
+
+        cursor = effect.next;
+    }
+
+    score
 }
 
 pub const fn dungeon_depth_line_of_sight_base_score_23760(dungeon_depth: i16) -> i16 {
@@ -1924,6 +2064,15 @@ mod tests {
         }
     }
 
+    fn empty_adventure_effect_related_slots() -> [Option<usize>; ADVENTURE_EFFECT_RELATED_SLOT_COUNT]
+    {
+        [None; ADVENTURE_EFFECT_RELATED_SLOT_COUNT]
+    }
+
+    fn unused_adventure_effect_callback(_: AdventureEffectCallbackRequest) -> i16 {
+        panic!("callback effect should not run")
+    }
+
     #[test]
     fn trace_point_playable_matches_signed_function_09854_bounds() {
         assert!(TracePoint::new(1, 1).is_playable());
@@ -2544,6 +2693,281 @@ mod tests {
                 70,
             ),
             EntityLineOfSightDestinationGate::Allowed
+        );
+    }
+
+    #[test]
+    fn source_line_of_sight_effect_score_uses_descriptor_base_and_direct_effects() {
+        let effects = [
+            SpawnChildRecord {
+                next: Some(1),
+                word_0e: 0x1234,
+                word_12: 70,
+                ..SpawnChildRecord::default()
+            },
+            SpawnChildRecord {
+                next: Some(2),
+                word_0e: SOURCE_LINE_OF_SIGHT_EFFECT_CODE,
+                word_12: 5,
+                ..SpawnChildRecord::default()
+            },
+            SpawnChildRecord {
+                next: None,
+                word_0e: SOURCE_LINE_OF_SIGHT_EFFECT_CODE,
+                word_12: 2,
+                ..SpawnChildRecord::default()
+            },
+        ];
+
+        assert_eq!(
+            source_line_of_sight_effect_score_34f90005(
+                4,
+                Some(0),
+                None,
+                &effects,
+                &[],
+                unused_adventure_effect_callback
+            ),
+            11
+        );
+    }
+
+    #[test]
+    fn source_line_of_sight_effect_score_applies_default_score_floor() {
+        assert_eq!(
+            source_line_of_sight_effect_score_34f90005(
+                1,
+                None,
+                None,
+                &[],
+                &[],
+                unused_adventure_effect_callback
+            ),
+            ADVENTURE_EFFECT_SCORE_FLOOR_DEFAULT
+        );
+    }
+
+    #[test]
+    fn adventure_effect_score_callback_replaces_current_effect_score() {
+        let effects = [SpawnChildRecord {
+            word_0a: 7,
+            word_0e: SOURCE_LINE_OF_SIGHT_EFFECT_CODE,
+            word_12: 99,
+            ..SpawnChildRecord::default()
+        }];
+        let mut callback_requests = Vec::new();
+
+        let score = adventure_effect_score_2dff6(
+            10,
+            SOURCE_LINE_OF_SIGHT_EFFECT_CODE,
+            Some(0),
+            None,
+            &effects,
+            &[],
+            |request| {
+                callback_requests.push(request);
+                request.current_adventure_effect_score + 20
+            },
+        );
+
+        assert_eq!(score, 30);
+        assert_eq!(
+            callback_requests,
+            [AdventureEffectCallbackRequest {
+                adventure_effect_record_index: 0,
+                effect_code_word_0e: SOURCE_LINE_OF_SIGHT_EFFECT_CODE,
+                effect_callback_selector_word_0a: 7,
+                current_adventure_effect_score: 10,
+            }]
+        );
+    }
+
+    #[test]
+    fn adventure_effect_score_scans_related_roguelike_effect_lists() {
+        let effects = [
+            SpawnChildRecord {
+                next: Some(1),
+                word_0e: SOURCE_LINE_OF_SIGHT_EFFECT_CODE,
+                word_12: 4,
+                ..SpawnChildRecord::default()
+            },
+            SpawnChildRecord {
+                next: None,
+                word_0e: 0x1234,
+                word_12: 100,
+                ..SpawnChildRecord::default()
+            },
+            SpawnChildRecord {
+                next: None,
+                word_0e: SOURCE_LINE_OF_SIGHT_EFFECT_CODE,
+                word_12: 6,
+                ..SpawnChildRecord::default()
+            },
+        ];
+        let related_records = [
+            TraceListRecord {
+                next: Some(1),
+                word_08: 0,
+                child_head_14: Some(0),
+            },
+            TraceListRecord {
+                next: None,
+                word_08: 0,
+                child_head_14: Some(2),
+            },
+        ];
+        let mut related_slots = empty_adventure_effect_related_slots();
+        related_slots[5] = Some(0);
+
+        assert_eq!(
+            adventure_effect_score_2dff6(
+                3,
+                SOURCE_LINE_OF_SIGHT_EFFECT_CODE,
+                None,
+                Some(&related_slots),
+                &effects,
+                &related_records,
+                unused_adventure_effect_callback
+            ),
+            13
+        );
+    }
+
+    #[test]
+    fn adventure_effect_score_skips_first_two_related_slots_for_primary_effect_code_040a() {
+        let effects = [
+            SpawnChildRecord {
+                word_0e: ADVENTURE_EFFECT_SKIP_FIRST_TWO_RELATED_SLOTS_CODE,
+                word_12: 20,
+                ..SpawnChildRecord::default()
+            },
+            SpawnChildRecord {
+                word_0e: ADVENTURE_EFFECT_SKIP_FIRST_TWO_RELATED_SLOTS_CODE,
+                word_12: 7,
+                ..SpawnChildRecord::default()
+            },
+        ];
+        let related_records = [
+            TraceListRecord {
+                next: None,
+                word_08: 0,
+                child_head_14: Some(0),
+            },
+            TraceListRecord {
+                next: None,
+                word_08: 0,
+                child_head_14: Some(0),
+            },
+            TraceListRecord {
+                next: None,
+                word_08: 0,
+                child_head_14: Some(1),
+            },
+        ];
+        let mut related_slots = empty_adventure_effect_related_slots();
+        related_slots[0] = Some(0);
+        related_slots[1] = Some(1);
+        related_slots[2] = Some(2);
+
+        assert_eq!(
+            adventure_effect_score_2dff6(
+                3,
+                ADVENTURE_EFFECT_SKIP_FIRST_TWO_RELATED_SLOTS_CODE,
+                None,
+                Some(&related_slots),
+                &effects,
+                &related_records,
+                unused_adventure_effect_callback
+            ),
+            10
+        );
+    }
+
+    #[test]
+    fn adventure_effect_score_skips_duplicate_first_related_slot_for_pair_effect_codes() {
+        let related_records = [TraceListRecord {
+            next: None,
+            word_08: 0,
+            child_head_14: Some(0),
+        }];
+        let mut related_slots = empty_adventure_effect_related_slots();
+        related_slots[0] = Some(0);
+        related_slots[1] = Some(0);
+
+        let code_409_effects = [SpawnChildRecord {
+            word_0e: ADVENTURE_EFFECT_DUPLICATE_FIRST_RELATED_SLOT_CODE_409,
+            word_12: (-2i16) as u16,
+            ..SpawnChildRecord::default()
+        }];
+        assert_eq!(
+            adventure_effect_score_2dff6(
+                0,
+                ADVENTURE_EFFECT_DUPLICATE_FIRST_RELATED_SLOT_CODE_409,
+                None,
+                Some(&related_slots),
+                &code_409_effects,
+                &related_records,
+                unused_adventure_effect_callback
+            ),
+            -2
+        );
+
+        let code_408_effects = [SpawnChildRecord {
+            word_0e: ADVENTURE_EFFECT_DUPLICATE_FIRST_RELATED_SLOT_CODE_408,
+            word_12: 4,
+            ..SpawnChildRecord::default()
+        }];
+        assert_eq!(
+            adventure_effect_score_2dff6(
+                3,
+                ADVENTURE_EFFECT_DUPLICATE_FIRST_RELATED_SLOT_CODE_408,
+                None,
+                Some(&related_slots),
+                &code_408_effects,
+                &related_records,
+                unused_adventure_effect_callback
+            ),
+            7
+        );
+    }
+
+    #[test]
+    fn adventure_effect_score_floor_has_dos_effect_code_exceptions() {
+        assert_eq!(
+            adventure_effect_score_2dff6(
+                1,
+                0x1234,
+                None,
+                None,
+                &[],
+                &[],
+                unused_adventure_effect_callback
+            ),
+            ADVENTURE_EFFECT_SCORE_FLOOR_DEFAULT
+        );
+        assert_eq!(
+            adventure_effect_score_2dff6(
+                1,
+                ADVENTURE_EFFECT_NO_SCORE_FLOOR_CODE_418,
+                None,
+                None,
+                &[],
+                &[],
+                unused_adventure_effect_callback
+            ),
+            1
+        );
+        assert_eq!(
+            adventure_effect_score_2dff6(
+                1,
+                ADVENTURE_EFFECT_DUPLICATE_FIRST_RELATED_SLOT_CODE_409,
+                None,
+                None,
+                &[],
+                &[],
+                unused_adventure_effect_callback
+            ),
+            1
         );
     }
 
