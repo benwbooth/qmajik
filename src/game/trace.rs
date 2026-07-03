@@ -4,6 +4,7 @@ use crate::game::map::{
     TileWord0ServiceUpdate, AUX_FLAG_01, PLAYABLE_X_MAX, PLAYABLE_X_MIN, PLAYABLE_Y_MAX,
     PLAYABLE_Y_MIN,
 };
+use crate::game::spawn::AdventureObjectSpawnRequest;
 
 pub const MAX_TRACE_DELTA: i16 = 0x0c;
 pub const INTERMEDIATE_TRACE_X_MIN: i16 = 1;
@@ -241,6 +242,19 @@ pub struct RandomMutationSpawnRequest {
     pub arg_0c_depth: i16,
     pub arg_0e: i16,
     pub arg_10_selector: i16,
+}
+
+impl RandomMutationSpawnRequest {
+    pub const fn adventure_object_spawn_request(self) -> AdventureObjectSpawnRequest {
+        AdventureObjectSpawnRequest {
+            family_selector_arg_06: self.arg_06_byte_13,
+            category_index_arg_08: self.arg_08_byte_12,
+            variant_index_arg_0a: self.arg_0a,
+            depth_arg_0c: self.arg_0c_depth,
+            effect_word_arg_0e: self.arg_0e,
+            child_group_arg_10: self.arg_10_selector,
+        }
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -1132,6 +1146,17 @@ pub const fn random_mutation_spawn_request(
         arg_0e: RANDOM_MUTATION_SPAWN_WILDCARD,
         arg_10_selector: selector,
     })
+}
+
+pub const fn random_mutation_adventure_object_spawn_request(
+    depth: i16,
+    deep_depth_roll_1_to_20: u16,
+    low_depth_roll_1_to_20: u16,
+) -> Option<AdventureObjectSpawnRequest> {
+    match random_mutation_spawn_request(depth, deep_depth_roll_1_to_20, low_depth_roll_1_to_20) {
+        Some(request) => Some(request.adventure_object_spawn_request()),
+        None => None,
+    }
 }
 
 fn abs_delta(a: i16, b: i16) -> i32 {
@@ -3754,6 +3779,42 @@ mod tests {
                 arg_0c_depth: 6,
                 arg_0e: -1,
                 arg_10_selector: -1,
+            })
+        );
+    }
+
+    #[test]
+    fn random_mutation_spawn_request_maps_to_adventure_object_spawn_args() {
+        assert_eq!(
+            random_mutation_spawn_request(5, 1, 15)
+                .expect("mutation should request an adventure object spawn")
+                .adventure_object_spawn_request(),
+            AdventureObjectSpawnRequest {
+                family_selector_arg_06: 9,
+                category_index_arg_08: 4,
+                variant_index_arg_0a: -1,
+                depth_arg_0c: 5,
+                effect_word_arg_0e: -1,
+                child_group_arg_10: 2,
+            }
+        );
+    }
+
+    #[test]
+    fn random_mutation_adventure_object_spawn_request_matches_function_0d01d_call_profile() {
+        assert_eq!(
+            random_mutation_adventure_object_spawn_request(41, 15, 14),
+            None
+        );
+        assert_eq!(
+            random_mutation_adventure_object_spawn_request(41, 16, 14),
+            Some(AdventureObjectSpawnRequest {
+                family_selector_arg_06: 9,
+                category_index_arg_08: 4,
+                variant_index_arg_0a: -1,
+                depth_arg_0c: 41,
+                effect_word_arg_0e: -1,
+                child_group_arg_10: -1,
             })
         );
     }

@@ -454,7 +454,10 @@ translation.
   `0d01d`, matching record byte `+12 == 4` and byte `+13 == 9`.
 - `qmajik::game::trace::random_mutation_spawn_request`: RNG-gated `0e7c6`
   call-profile selection from `0d01d`, after the entry tile and object-list
-  rejection checks. This does not yet translate the `0e7c6` spawn-table walk.
+  rejection checks. `random_mutation_adventure_object_spawn_request` maps that
+  proven profile into the typed `AdventureObjectSpawnRequest` used by
+  `spawn_adventure_object_0e7c6`; invoking it and passing the result to
+  placement helper `0cd9d` remains pending.
 - `qmajik::game::spawn`: translated `0e7c6` spawn-table entry normalization
   and auto-index setup, plus helper behavior for `0e2ab` category counting and
   `0e22d` depth/limit-bounded variant counting. It also models the proven
