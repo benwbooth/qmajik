@@ -151,6 +151,12 @@ translation.
   `[40ac:000a]` and calls word0 cleanup service `0af5:1432` with x/y when
   that table head is non-null. The final state change is
   `cell.word6 = value`.
+- `0af54`: positioned tile word4 list detach helper. Arguments are x, y, and
+  a record far pointer. A null target pointer or exact target word
+  `+0c/+0d == 0x0080` returns `1` without state writes. Otherwise it performs
+  the same segment splice/table-head update as `0bac8`, calls external cleanup
+  helper `337f:0767` with the target pointer, marks aux flag byte
+  `+01 |= 0x01` at x/y, and returns `1`.
 - `0bac8`: tile word4 list detach helper. Arguments are a record far pointer,
   x, and y. Starting at the supplied record it follows `+00/+02` next pointers
   while record word `+0c & 0x0001` is set, making the first unflagged record
@@ -379,9 +385,12 @@ translation.
   mark_tile_word6_after_word0_service_0b9b3}`: translated direct terrain-word
   updates from `0b980` and `0b9b3`; `0b9b3` applies the `0af5:1432` word0
   cleanup service when the tile word `+00` table head is non-null.
-- `qmajik::game::trace::detach_tile_word4_segment_0bac8`: translated tile
-  word4 list segment detach from `0bac8`, including flagged segment walk,
-  previous/next splicing, tile word4 table head update, and final edge clears.
+- `qmajik::game::trace::{detach_positioned_tile_word4_segment_0af54,
+  detach_tile_word4_segment_0bac8}`: translated tile word4 list segment detach
+  from `0af54`/`0bac8`, including flagged segment walk, previous/next
+  splicing, tile word4 table head update, final edge clears, and the `0af54`
+  null/flag skip gates plus aux dirty marking, DOS return value, and external
+  cleanup call target.
 - `qmajik::game::trace::tile_word2_service_request_0c44f`: translated
   tile-word2 service/free call profile from `0c44f`, including the no-op
   `tile.word2 == 0` gate and the `0bfcb`, `127b:318a`, `337f:0555` call

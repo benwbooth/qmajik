@@ -35,6 +35,7 @@ pub const RECORD_FLAG_DISABLED: u8 = 0x80;
 pub const RECORD_FLAG_SKIP_EMPTY_PLACEMENT_NOTIFICATIONS_10: u8 = 0x10;
 pub const RECORD_FLAG_SKIP_EMPTY_PLACEMENT_NOTIFICATIONS_20: u8 = 0x20;
 pub const RECORD_FLAG_DETACH_SEGMENT_CONTINUES_0C: u8 = 0x01;
+pub const RECORD_FLAG_SKIP_POSITIONED_WORD4_DETACH_0C: u8 = 0x80;
 pub const EMPTY_PLACEMENT_NOTIFY_CURRENT_CODE: u16 = 0x045e;
 pub const EMPTY_PLACEMENT_NOTIFY_PLACED_CODE: u16 = 0x03f1;
 pub const EMPTY_PLACEMENT_RANDOM_GLYPH_BASE: u8 = 0x40;
@@ -158,6 +159,13 @@ pub struct TileWord4SegmentDetachResult {
     pub after_detached: Option<usize>,
     pub tile_word4_table_updated: bool,
     pub tile_word4_cleared: bool,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct PositionedTileWord4SegmentDetachResult {
+    pub dos_return: u16,
+    pub update: Option<TileWord4SegmentDetachResult>,
+    pub external_cleanup_target: Option<usize>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -774,6 +782,45 @@ pub fn detach_tile_word4_segment_0bac8(
         tile_word4_table_updated,
         tile_word4_cleared,
     })
+}
+
+pub fn detach_positioned_tile_word4_segment_0af54(
+    tile: &mut TileCell,
+    aux: &mut AuxCell,
+    word4_table: &mut [Option<usize>],
+    records: &mut [PositionTargetRecord],
+    target: Option<usize>,
+) -> PositionedTileWord4SegmentDetachResult {
+    let Some(target) = target.filter(|index| *index < records.len()) else {
+        return PositionedTileWord4SegmentDetachResult {
+            dos_return: 1,
+            update: None,
+            external_cleanup_target: None,
+        };
+    };
+
+    let target_record = records[target];
+    if target_record.flags_0c == RECORD_FLAG_SKIP_POSITIONED_WORD4_DETACH_0C
+        && target_record.byte_0d_x == 0
+    {
+        return PositionedTileWord4SegmentDetachResult {
+            dos_return: 1,
+            update: None,
+            external_cleanup_target: None,
+        };
+    }
+
+    let update = detach_tile_word4_segment_0bac8(tile, word4_table, records, target);
+    let external_cleanup_target = update.map(|_| target);
+    if update.is_some() {
+        mark_placement_aux_cell(aux);
+    }
+
+    PositionedTileWord4SegmentDetachResult {
+        dos_return: 1,
+        update,
+        external_cleanup_target,
+    }
 }
 
 pub fn tile_word2_service_request_0c44f(
@@ -2368,6 +2415,256 @@ mod tests {
         assert_eq!(tile.word0, 0);
         assert_eq!(tile.word6, RANDOM_POSITION_TILE_WORD6);
         assert_eq!(word0_table[4], None);
+    }
+
+    #[test]
+    fn detach_positioned_tile_word4_segment_matches_function_0af54_null_target_skip() {
+        let mut tile = TileCell {
+            word4: 5,
+            ..TileCell::default()
+        };
+        let mut aux = AuxCell::default();
+        let mut word4_table = vec![None; TILE_WORD4_TABLE_LEN];
+        word4_table[5] = Some(0);
+        let mut records = [PositionTargetRecord::default()];
+
+        assert_eq!(
+            detach_positioned_tile_word4_segment_0af54(
+                &mut tile,
+                &mut aux,
+                &mut word4_table,
+                &mut records,
+                None,
+            ),
+            PositionedTileWord4SegmentDetachResult {
+                dos_return: 1,
+                update: None,
+                external_cleanup_target: None,
+            }
+        );
+
+        assert_eq!(aux, AuxCell::default());
+        assert_eq!(tile.word4, 5);
+        assert_eq!(word4_table[5], Some(0));
+        assert_eq!(records[0], PositionTargetRecord::default());
+    }
+
+    #[test]
+    fn detach_positioned_tile_word4_segment_matches_function_0af54_flag_80_skip() {
+        let mut tile = TileCell {
+            word4: 5,
+            ..TileCell::default()
+        };
+        let mut aux = AuxCell::default();
+        let mut word4_table = vec![None; TILE_WORD4_TABLE_LEN];
+        word4_table[5] = Some(0);
+        let mut records = [PositionTargetRecord {
+            flags_0c: RECORD_FLAG_SKIP_POSITIONED_WORD4_DETACH_0C,
+            ..PositionTargetRecord::default()
+        }];
+
+        assert_eq!(
+            detach_positioned_tile_word4_segment_0af54(
+                &mut tile,
+                &mut aux,
+                &mut word4_table,
+                &mut records,
+                Some(0),
+            ),
+            PositionedTileWord4SegmentDetachResult {
+                dos_return: 1,
+                update: None,
+                external_cleanup_target: None,
+            }
+        );
+
+        assert_eq!(aux, AuxCell::default());
+        assert_eq!(tile.word4, 5);
+        assert_eq!(word4_table[5], Some(0));
+        assert_eq!(
+            records[0].flags_0c,
+            RECORD_FLAG_SKIP_POSITIONED_WORD4_DETACH_0C
+        );
+    }
+
+    #[test]
+    fn detach_positioned_tile_word4_segment_matches_function_0af54_flag_80_nonzero_x_continues() {
+        let mut tile = TileCell {
+            word4: 5,
+            ..TileCell::default()
+        };
+        let mut aux = AuxCell::default();
+        let mut word4_table = vec![None; TILE_WORD4_TABLE_LEN];
+        word4_table[5] = Some(0);
+        let mut records = [PositionTargetRecord {
+            flags_0c: RECORD_FLAG_SKIP_POSITIONED_WORD4_DETACH_0C,
+            byte_0d_x: 1,
+            ..PositionTargetRecord::default()
+        }];
+
+        assert_eq!(
+            detach_positioned_tile_word4_segment_0af54(
+                &mut tile,
+                &mut aux,
+                &mut word4_table,
+                &mut records,
+                Some(0),
+            ),
+            PositionedTileWord4SegmentDetachResult {
+                dos_return: 1,
+                update: Some(TileWord4SegmentDetachResult {
+                    detached_tail: 0,
+                    previous_before_start: None,
+                    after_detached: None,
+                    tile_word4_table_updated: true,
+                    tile_word4_cleared: true,
+                }),
+                external_cleanup_target: Some(0),
+            }
+        );
+
+        assert_eq!(aux.flags & AUX_FLAG_01, AUX_FLAG_01);
+        assert_eq!(tile.word4, 0);
+        assert_eq!(word4_table[5], None);
+        assert_eq!(
+            records[0].flags_0c,
+            RECORD_FLAG_SKIP_POSITIONED_WORD4_DETACH_0C
+        );
+        assert_eq!(records[0].byte_0d_x, 1);
+    }
+
+    #[test]
+    fn detach_positioned_tile_word4_segment_matches_function_0af54_single_tile_head() {
+        let mut tile = TileCell {
+            word4: 5,
+            ..TileCell::default()
+        };
+        let mut aux = AuxCell::default();
+        let mut word4_table = vec![None; TILE_WORD4_TABLE_LEN];
+        word4_table[5] = Some(0);
+        let mut records = [PositionTargetRecord::default()];
+
+        assert_eq!(
+            detach_positioned_tile_word4_segment_0af54(
+                &mut tile,
+                &mut aux,
+                &mut word4_table,
+                &mut records,
+                Some(0),
+            ),
+            PositionedTileWord4SegmentDetachResult {
+                dos_return: 1,
+                update: Some(TileWord4SegmentDetachResult {
+                    detached_tail: 0,
+                    previous_before_start: None,
+                    after_detached: None,
+                    tile_word4_table_updated: true,
+                    tile_word4_cleared: true,
+                }),
+                external_cleanup_target: Some(0),
+            }
+        );
+
+        assert_eq!(aux.flags & AUX_FLAG_01, AUX_FLAG_01);
+        assert_eq!(tile.word4, 0);
+        assert_eq!(word4_table[5], None);
+        assert_eq!(records[0].next, None);
+        assert_eq!(records[0].previous, None);
+    }
+
+    #[test]
+    fn detach_positioned_tile_word4_segment_matches_function_0af54_updates_tile_head_to_after() {
+        let mut tile = TileCell {
+            word4: 5,
+            ..TileCell::default()
+        };
+        let mut aux = AuxCell::default();
+        let mut word4_table = vec![None; TILE_WORD4_TABLE_LEN];
+        word4_table[5] = Some(0);
+        let mut records = [
+            PositionTargetRecord {
+                next: Some(1),
+                flags_0c: RECORD_FLAG_DETACH_SEGMENT_CONTINUES_0C,
+                ..PositionTargetRecord::default()
+            },
+            PositionTargetRecord {
+                next: Some(2),
+                previous: Some(0),
+                ..PositionTargetRecord::default()
+            },
+            PositionTargetRecord {
+                previous: Some(1),
+                ..PositionTargetRecord::default()
+            },
+        ];
+
+        assert_eq!(
+            detach_positioned_tile_word4_segment_0af54(
+                &mut tile,
+                &mut aux,
+                &mut word4_table,
+                &mut records,
+                Some(0),
+            ),
+            PositionedTileWord4SegmentDetachResult {
+                dos_return: 1,
+                update: Some(TileWord4SegmentDetachResult {
+                    detached_tail: 1,
+                    previous_before_start: None,
+                    after_detached: Some(2),
+                    tile_word4_table_updated: true,
+                    tile_word4_cleared: false,
+                }),
+                external_cleanup_target: Some(0),
+            }
+        );
+
+        assert_eq!(aux.flags & AUX_FLAG_01, AUX_FLAG_01);
+        assert_eq!(tile.word4, 5);
+        assert_eq!(word4_table[5], Some(2));
+        assert_eq!(records[0].previous, None);
+        assert_eq!(records[1].next, None);
+        assert_eq!(records[2].previous, None);
+    }
+
+    #[test]
+    fn detach_positioned_tile_word4_segment_matches_function_0af54_table_mismatch_keeps_tile_word4()
+    {
+        let mut tile = TileCell {
+            word4: 5,
+            ..TileCell::default()
+        };
+        let mut aux = AuxCell::default();
+        let mut word4_table = vec![None; TILE_WORD4_TABLE_LEN];
+        word4_table[5] = Some(9);
+        let mut records = [PositionTargetRecord::default()];
+
+        assert_eq!(
+            detach_positioned_tile_word4_segment_0af54(
+                &mut tile,
+                &mut aux,
+                &mut word4_table,
+                &mut records,
+                Some(0),
+            ),
+            PositionedTileWord4SegmentDetachResult {
+                dos_return: 1,
+                update: Some(TileWord4SegmentDetachResult {
+                    detached_tail: 0,
+                    previous_before_start: None,
+                    after_detached: None,
+                    tile_word4_table_updated: false,
+                    tile_word4_cleared: false,
+                }),
+                external_cleanup_target: Some(0),
+            }
+        );
+
+        assert_eq!(aux.flags & AUX_FLAG_01, AUX_FLAG_01);
+        assert_eq!(tile.word4, 5);
+        assert_eq!(word4_table[5], Some(9));
+        assert_eq!(records[0].next, None);
+        assert_eq!(records[0].previous, None);
     }
 
     #[test]
