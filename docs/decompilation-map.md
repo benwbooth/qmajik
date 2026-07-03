@@ -59,6 +59,11 @@ translation.
   record and stores argument `+06` into child word `+08`, `+08` into `+10`,
   `+0a` into `+12`, `+0c` into `+0e`, and `+0e` into `+0a`; it zeroes child
   links at `+00/+02/+04/+06`.
+- `0ee1b`: child-list append helper. Arguments are a far pointer to a child
+  head field, a child far pointer, and an append flag. It ORs child word
+  `+0c` with the flag, appends the child after the current tail when the head
+  is non-null by updating child `+04/+06` and tail `+00/+02`, or stores the
+  child pointer into the head field when the list is empty.
 - `0ca45`: object/list table clear. Clears far-pointer tables at
   `[40ac:0012]` length `0x03e8`, `[40ac:000a]` length `0x012c`, and
   `[40ac:000e]` length `0x0041`.
@@ -451,6 +456,9 @@ translation.
   `0ec48..0ed25`. `allocate_spawn_child_0e18a` translates the standalone
   child/effect allocation helper, including child field copies, new-child
   prepend, parent child-head update, and old-child previous-link fixup. The
+  generic child allocator `allocate_generic_spawn_child_21c29` and append
+  helper `append_spawn_child_0ee1b` model descriptor child record allocation,
+  child `+0c` append flags, tail insertion, and empty-list head updates. The
   module also models the marker-gated random-effect sign finalization from
   `0ed3d..0ee0e`. This does not yet translate the full concrete `0e7c6`
   orchestration or placement side effects.

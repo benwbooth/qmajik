@@ -284,6 +284,15 @@ pub fn insert_spawned_record_after_head(
     new_index
 }
 
+pub fn allocate_generic_spawn_child_21c29(
+    children: &mut Vec<SpawnChildRecord>,
+    effect: SpawnEffectSpec,
+) -> usize {
+    let new_index = children.len();
+    children.push(spawn_child_from_effect(effect));
+    new_index
+}
+
 pub fn allocate_spawn_child_0e18a(
     parent: &mut SpawnedRecord,
     children: &mut Vec<SpawnChildRecord>,
@@ -291,16 +300,9 @@ pub fn allocate_spawn_child_0e18a(
 ) -> usize {
     let new_index = children.len();
     let old_head = parent.child_head;
-    children.push(SpawnChildRecord {
-        next: old_head,
-        previous: None,
-        word_08: effect.word_08,
-        word_0a: effect.word_0a,
-        word_0c: 0,
-        word_0e: effect.word_0e,
-        word_10: effect.word_10,
-        word_12: effect.word_12,
-    });
+    let mut child = spawn_child_from_effect(effect);
+    child.next = old_head;
+    children.push(child);
 
     if let Some(old_head_index) = old_head {
         if let Some(old_head_child) = children.get_mut(old_head_index) {
@@ -310,6 +312,37 @@ pub fn allocate_spawn_child_0e18a(
 
     parent.child_head = Some(new_index);
     new_index
+}
+
+pub fn append_spawn_child_0ee1b(
+    child_head: &mut Option<usize>,
+    children: &mut [SpawnChildRecord],
+    child_index: usize,
+    append_flag: u16,
+) -> bool {
+    let Some(child) = children.get_mut(child_index) else {
+        return false;
+    };
+    child.word_0c |= append_flag;
+
+    let Some(mut tail_index) = *child_head else {
+        *child_head = Some(child_index);
+        return true;
+    };
+
+    loop {
+        let Some(tail) = children.get(tail_index) else {
+            return false;
+        };
+        let Some(next_index) = tail.next else {
+            break;
+        };
+        tail_index = next_index;
+    }
+
+    children[child_index].previous = Some(tail_index);
+    children[tail_index].next = Some(child_index);
+    true
 }
 
 pub fn primary_spawn_effect(
@@ -650,6 +683,19 @@ fn nonnegative_index(value: i16) -> Option<usize> {
     usize::try_from(value).ok()
 }
 
+fn spawn_child_from_effect(effect: SpawnEffectSpec) -> SpawnChildRecord {
+    SpawnChildRecord {
+        next: None,
+        previous: None,
+        word_08: effect.word_08,
+        word_0a: effect.word_0a,
+        word_0c: 0,
+        word_0e: effect.word_0e,
+        word_10: effect.word_10,
+        word_12: effect.word_12,
+    }
+}
+
 fn find_first_spawn_child_by_word_08(
     children: &[SpawnChildRecord],
     mut cursor: Option<usize>,
@@ -912,6 +958,115 @@ mod tests {
         assert_eq!(records[1].next, None);
         assert_eq!(records[1].previous, Some(2));
         assert_eq!(records[1].flags_10, 0);
+    }
+
+    #[test]
+    fn allocate_generic_spawn_child_matches_function_21c29_field_mapping() {
+        let mut children = Vec::new();
+
+        assert_eq!(
+            allocate_generic_spawn_child_21c29(
+                &mut children,
+                SpawnEffectSpec {
+                    word_08: 0x1111,
+                    word_0a: 0x2222,
+                    word_0e: 0x3333,
+                    word_10: 0x4444,
+                    word_12: 0x5555,
+                },
+            ),
+            0
+        );
+
+        assert_eq!(
+            children[0],
+            SpawnChildRecord {
+                next: None,
+                previous: None,
+                word_08: 0x1111,
+                word_0a: 0x2222,
+                word_0c: 0,
+                word_0e: 0x3333,
+                word_10: 0x4444,
+                word_12: 0x5555,
+            }
+        );
+    }
+
+    #[test]
+    fn append_spawn_child_matches_function_0ee1b_empty_head() {
+        let mut children = vec![SpawnChildRecord {
+            word_0c: 0x0040,
+            word_08: 0x1111,
+            ..SpawnChildRecord::default()
+        }];
+        let mut child_head = None;
+
+        assert!(append_spawn_child_0ee1b(
+            &mut child_head,
+            &mut children,
+            0,
+            0x0001,
+        ));
+
+        assert_eq!(child_head, Some(0));
+        assert_eq!(children[0].word_0c, 0x0041);
+        assert_eq!(children[0].next, None);
+        assert_eq!(children[0].previous, None);
+    }
+
+    #[test]
+    fn append_spawn_child_matches_function_0ee1b_nonempty_tail_append() {
+        let mut children = vec![
+            SpawnChildRecord {
+                next: Some(1),
+                previous: None,
+                word_08: 0x1000,
+                ..SpawnChildRecord::default()
+            },
+            SpawnChildRecord {
+                next: None,
+                previous: Some(0),
+                word_08: 0x2000,
+                ..SpawnChildRecord::default()
+            },
+            SpawnChildRecord {
+                next: None,
+                previous: None,
+                word_08: 0x3000,
+                word_0c: 0x0004,
+                ..SpawnChildRecord::default()
+            },
+        ];
+        let mut child_head = Some(0);
+
+        assert!(append_spawn_child_0ee1b(
+            &mut child_head,
+            &mut children,
+            2,
+            0x0001,
+        ));
+
+        assert_eq!(child_head, Some(0));
+        assert_eq!(children[0].next, Some(1));
+        assert_eq!(children[1].next, Some(2));
+        assert_eq!(children[2].next, None);
+        assert_eq!(children[2].previous, Some(1));
+        assert_eq!(children[2].word_0c, 0x0005);
+    }
+
+    #[test]
+    fn append_spawn_child_matches_function_0ee1b_rejects_invalid_child_index() {
+        let mut children = Vec::new();
+        let mut child_head = None;
+
+        assert!(!append_spawn_child_0ee1b(
+            &mut child_head,
+            &mut children,
+            0,
+            1,
+        ));
+        assert_eq!(child_head, None);
     }
 
     #[test]
