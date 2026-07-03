@@ -8,8 +8,9 @@ pub const DIRECT_ACTOR_MOVEMENT_SUCCESS_DOS_RETURN: i16 = 1;
 pub const ACTOR_FLAG_SPECIAL_TERRAIN_MOVEMENT: u8 = 0x10;
 pub const ACTOR_FLAG_AIRBORNE_NEEDS_PUSH_OFF: u8 = 0x20;
 pub const ACTOR_FLAG_SPELLCAST_INTERRUPTIBLE_WHEN_BUMPED: u8 = 0x04;
-pub const AIRBORNE_PUSH_OFF_SUPPORT_TILE_WORD6_A: u16 = 3;
-pub const AIRBORNE_PUSH_OFF_SUPPORT_TILE_WORD6_B: u16 = 8;
+pub const WALL_TERRAIN_WORD6: u16 = 3;
+pub const HARD_WALL_TERRAIN_WORD6: u16 = 8;
+pub const WALL_ENTRY_EFFECT_CODE: u16 = 0x87;
 pub const OCCUPIED_ACTOR_REACTION_ROLL_LIMIT: u16 = 10;
 pub const OCCUPIED_ACTOR_CONTROL_RESET_ROLL_MAX_EXCLUSIVE: u16 = 7;
 
@@ -125,6 +126,22 @@ pub struct CurrentActorOccupiedActorInteractionOutcome {
     pub applied_turn_delay: i16,
     pub accumulated_turn_delay: u16,
     pub dos_return: i16,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum EmptyDestinationMovementDecision {
+    EnterDestination,
+    BlockMovement,
+    CurrentActorWallDigging,
+    CurrentActorBlockedDestinationObject,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct EmptyDestinationMovementOutcome {
+    pub destination_tile_word6: u16,
+    pub checked_wall_entry_effect: bool,
+    pub wall_entry_effect_allowed: Option<bool>,
+    pub decision: EmptyDestinationMovementDecision,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -248,7 +265,7 @@ where
 
         if matches!(
             check.tile_word6,
-            Some(AIRBORNE_PUSH_OFF_SUPPORT_TILE_WORD6_A | AIRBORNE_PUSH_OFF_SUPPORT_TILE_WORD6_B)
+            Some(WALL_TERRAIN_WORD6 | HARD_WALL_TERRAIN_WORD6)
         ) {
             return AirbornePushOffOutcome {
                 checked_tiles,
@@ -359,6 +376,69 @@ where
         applied_turn_delay,
         accumulated_turn_delay: actor_turn_delay.accumulated_delay,
         dos_return: DIRECT_ACTOR_MOVEMENT_SUCCESS_DOS_RETURN,
+    }
+}
+
+pub fn plan_empty_destination_movement_entry<F>(
+    is_current_actor: bool,
+    destination_allows_entry: bool,
+    destination_tile_word6: u16,
+    mut wall_entry_effect_allows_movement: F,
+) -> EmptyDestinationMovementOutcome
+where
+    F: FnMut() -> bool,
+{
+    if destination_allows_entry {
+        return EmptyDestinationMovementOutcome {
+            destination_tile_word6,
+            checked_wall_entry_effect: false,
+            wall_entry_effect_allowed: None,
+            decision: EmptyDestinationMovementDecision::EnterDestination,
+        };
+    }
+
+    if destination_tile_word6 == WALL_TERRAIN_WORD6 {
+        let wall_entry_effect_allowed = wall_entry_effect_allows_movement();
+        if wall_entry_effect_allowed {
+            return EmptyDestinationMovementOutcome {
+                destination_tile_word6,
+                checked_wall_entry_effect: true,
+                wall_entry_effect_allowed: Some(true),
+                decision: EmptyDestinationMovementDecision::EnterDestination,
+            };
+        }
+
+        if !is_current_actor {
+            return EmptyDestinationMovementOutcome {
+                destination_tile_word6,
+                checked_wall_entry_effect: true,
+                wall_entry_effect_allowed: Some(false),
+                decision: EmptyDestinationMovementDecision::BlockMovement,
+            };
+        }
+    } else if !is_current_actor {
+        return EmptyDestinationMovementOutcome {
+            destination_tile_word6,
+            checked_wall_entry_effect: false,
+            wall_entry_effect_allowed: None,
+            decision: EmptyDestinationMovementDecision::BlockMovement,
+        };
+    }
+
+    let decision = if matches!(
+        destination_tile_word6,
+        WALL_TERRAIN_WORD6 | HARD_WALL_TERRAIN_WORD6
+    ) {
+        EmptyDestinationMovementDecision::CurrentActorWallDigging
+    } else {
+        EmptyDestinationMovementDecision::CurrentActorBlockedDestinationObject
+    };
+
+    EmptyDestinationMovementOutcome {
+        destination_tile_word6,
+        checked_wall_entry_effect: destination_tile_word6 == WALL_TERRAIN_WORD6,
+        wall_entry_effect_allowed: (destination_tile_word6 == WALL_TERRAIN_WORD6).then_some(false),
+        decision,
     }
 }
 
@@ -595,8 +675,7 @@ mod tests {
     fn airborne_push_off_gate_scans_keypad_neighbors_and_skips_center() {
         let origin = ActorMapPosition::new(10, 20);
         let outcome = plan_airborne_actor_push_off_gate(origin, true, true, |position| {
-            (position == ActorMapPosition::new(11, 20))
-                .then_some(AIRBORNE_PUSH_OFF_SUPPORT_TILE_WORD6_A)
+            (position == ActorMapPosition::new(11, 20)).then_some(WALL_TERRAIN_WORD6)
         });
 
         assert_eq!(
@@ -625,7 +704,7 @@ mod tests {
                 AirbornePushOffTileCheck {
                     direction: Direction::Right,
                     position: ActorMapPosition::new(11, 20),
-                    tile_word6: Some(AIRBORNE_PUSH_OFF_SUPPORT_TILE_WORD6_A),
+                    tile_word6: Some(WALL_TERRAIN_WORD6),
                 },
             ]
         );
@@ -642,8 +721,7 @@ mod tests {
     fn airborne_push_off_gate_accepts_second_original_support_tile_value() {
         let origin = ActorMapPosition::new(10, 20);
         let outcome = plan_airborne_actor_push_off_gate(origin, false, true, |position| {
-            (position == ActorMapPosition::new(10, 19))
-                .then_some(AIRBORNE_PUSH_OFF_SUPPORT_TILE_WORD6_B)
+            (position == ActorMapPosition::new(10, 19)).then_some(HARD_WALL_TERRAIN_WORD6)
         });
 
         assert_eq!(
@@ -651,7 +729,7 @@ mod tests {
             Some(AirbornePushOffTileCheck {
                 direction: Direction::Up,
                 position: ActorMapPosition::new(10, 19),
-                tile_word6: Some(AIRBORNE_PUSH_OFF_SUPPORT_TILE_WORD6_B),
+                tile_word6: Some(HARD_WALL_TERRAIN_WORD6),
             })
         );
         assert_eq!(
@@ -680,8 +758,7 @@ mod tests {
     fn airborne_push_off_gate_visible_monster_message_is_visibility_gated() {
         let origin = ActorMapPosition::new(10, 20);
         let hidden_outcome = plan_airborne_actor_push_off_gate(origin, false, false, |position| {
-            (position == ActorMapPosition::new(9, 21))
-                .then_some(AIRBORNE_PUSH_OFF_SUPPORT_TILE_WORD6_A)
+            (position == ActorMapPosition::new(9, 21)).then_some(WALL_TERRAIN_WORD6)
         });
         let blocked_monster_outcome =
             plan_airborne_actor_push_off_gate(origin, false, true, |_| None);
@@ -942,6 +1019,124 @@ mod tests {
         assert_eq!(outcome.applied_turn_delay, -1);
         assert_eq!(outcome.accumulated_turn_delay, 0xffff);
         assert_eq!(turn_delay.accumulated_delay, 0xffff);
+    }
+
+    #[test]
+    fn empty_destination_entry_accepts_passable_tile_without_wall_effect_check() {
+        let mut wall_effect_calls = 0;
+
+        let outcome = plan_empty_destination_movement_entry(true, true, WALL_TERRAIN_WORD6, || {
+            wall_effect_calls += 1;
+            false
+        });
+
+        assert_eq!(
+            outcome,
+            EmptyDestinationMovementOutcome {
+                destination_tile_word6: WALL_TERRAIN_WORD6,
+                checked_wall_entry_effect: false,
+                wall_entry_effect_allowed: None,
+                decision: EmptyDestinationMovementDecision::EnterDestination,
+            }
+        );
+        assert_eq!(wall_effect_calls, 0);
+    }
+
+    #[test]
+    fn empty_destination_entry_accepts_wall_when_wall_entry_effect_allows_movement() {
+        let mut wall_effect_calls = 0;
+
+        let outcome =
+            plan_empty_destination_movement_entry(false, false, WALL_TERRAIN_WORD6, || {
+                wall_effect_calls += 1;
+                true
+            });
+
+        assert_eq!(
+            outcome,
+            EmptyDestinationMovementOutcome {
+                destination_tile_word6: WALL_TERRAIN_WORD6,
+                checked_wall_entry_effect: true,
+                wall_entry_effect_allowed: Some(true),
+                decision: EmptyDestinationMovementDecision::EnterDestination,
+            }
+        );
+        assert_eq!(wall_effect_calls, 1);
+    }
+
+    #[test]
+    fn empty_destination_entry_blocks_non_current_actor_after_failed_wall_effect() {
+        let outcome =
+            plan_empty_destination_movement_entry(false, false, WALL_TERRAIN_WORD6, || false);
+
+        assert_eq!(
+            outcome,
+            EmptyDestinationMovementOutcome {
+                destination_tile_word6: WALL_TERRAIN_WORD6,
+                checked_wall_entry_effect: true,
+                wall_entry_effect_allowed: Some(false),
+                decision: EmptyDestinationMovementDecision::BlockMovement,
+            }
+        );
+    }
+
+    #[test]
+    fn empty_destination_entry_routes_current_actor_wall_into_digging_path() {
+        let outcome =
+            plan_empty_destination_movement_entry(true, false, WALL_TERRAIN_WORD6, || false);
+
+        assert_eq!(
+            outcome,
+            EmptyDestinationMovementOutcome {
+                destination_tile_word6: WALL_TERRAIN_WORD6,
+                checked_wall_entry_effect: true,
+                wall_entry_effect_allowed: Some(false),
+                decision: EmptyDestinationMovementDecision::CurrentActorWallDigging,
+            }
+        );
+    }
+
+    #[test]
+    fn empty_destination_entry_routes_hard_wall_without_wall_entry_effect_check() {
+        let mut wall_effect_calls = 0;
+
+        let outcome =
+            plan_empty_destination_movement_entry(true, false, HARD_WALL_TERRAIN_WORD6, || {
+                wall_effect_calls += 1;
+                true
+            });
+
+        assert_eq!(
+            outcome,
+            EmptyDestinationMovementOutcome {
+                destination_tile_word6: HARD_WALL_TERRAIN_WORD6,
+                checked_wall_entry_effect: false,
+                wall_entry_effect_allowed: None,
+                decision: EmptyDestinationMovementDecision::CurrentActorWallDigging,
+            }
+        );
+        assert_eq!(wall_effect_calls, 0);
+    }
+
+    #[test]
+    fn empty_destination_entry_routes_current_actor_non_wall_to_blocked_object_path() {
+        let mut wall_effect_calls = 0;
+
+        let outcome = plan_empty_destination_movement_entry(true, false, 6, || {
+            wall_effect_calls += 1;
+            true
+        });
+
+        assert_eq!(
+            outcome,
+            EmptyDestinationMovementOutcome {
+                destination_tile_word6: 6,
+                checked_wall_entry_effect: false,
+                wall_entry_effect_allowed: None,
+                decision: EmptyDestinationMovementDecision::CurrentActorBlockedDestinationObject,
+            }
+        );
+        assert_eq!(wall_effect_calls, 0);
     }
 
     #[test]

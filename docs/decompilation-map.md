@@ -204,8 +204,15 @@ translation.
   selector `1` and applies helper `337f:0ea3`. It then calls turn-cost divisor
   helper `34f9:04ea`, divides movement cost helper `2bd6:2237` by that divisor
   with signed `idiv`, increments the quotient, adds it to actor word `+24`, and
-  returns `1`. The shared blocked-movement tail at `13b0e..13b3c` compares the
-  mover to the current actor globals `[4057:0143]/[4057:0145]`; only the
+  returns `1`. The empty-destination entry gate at `13885..138f2` first calls
+  map-entry helper `0af5:1b6a`; a nonzero result enters the destination through
+  the placement/success path. If that fails and tile word `+06` is `3`, it
+  checks wall-entry effect code `0x0087` through `041d:2648`; a nonzero result
+  also enters the destination. Otherwise non-current actors go to the blocked
+  tail. Current actors continue into wall-digging handling for tile word `+06`
+  values `3` or `8`, or into the blocked-destination object/effect path for
+  other terrain. The shared blocked-movement tail at `13b0e..13b3c` compares
+  the mover to the current actor globals `[4057:0143]/[4057:0145]`; only the
   current actor calls helper `2bd6:2237` and adds its AX result to actor word
   `+24` before returning `0`.
   The remaining helper body mixes collision, combat/attack, sound, visual, and
@@ -676,6 +683,12 @@ translation.
   sound hook, the follow-up hit-effect call, signed movement-cost division by
   the attack turn-delay divisor, wrapping update of the actor turn-delay word,
   and success return.
+- `qmajik::game::movement::plan_empty_destination_movement_entry`:
+  translation of the `127b:0c00` empty-destination entry gate at
+  `13885..138f2`. It preserves the map-entry helper result, the wall-entry
+  effect check for terrain word `3` and effect code `0x0087`, the non-current
+  actor blocked route, and the current-player split between wall-digging and
+  blocked-destination object handling.
 - `qmajik::game::movement::finish_blocked_direct_actor_movement`: translation
   of the `127b:0c00` blocked movement tail at `13b0e..13b3c`. It adds the
   supplied current-actor movement cost to the actor turn-delay accumulator only
