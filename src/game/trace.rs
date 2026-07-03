@@ -4,7 +4,7 @@ use crate::game::map::{
     TileWord0ServiceUpdate, AUX_FLAG_01, PLAYABLE_X_MAX, PLAYABLE_X_MIN, PLAYABLE_Y_MAX,
     PLAYABLE_Y_MIN,
 };
-use crate::game::spawn::AdventureObjectSpawnRequest;
+use crate::game::spawn::{AdventureObjectSpawnRequest, SpawnedRecord};
 
 pub const MAX_TRACE_DELTA: i16 = 0x0c;
 pub const INTERMEDIATE_TRACE_X_MIN: i16 = 1;
@@ -527,6 +527,24 @@ pub fn explicit_position_assignment(
     }
 
     assign_position_record(record, position)
+}
+
+pub fn explicit_spawned_adventure_object_position_assignment_0cd9d(
+    record: Option<&mut SpawnedRecord>,
+    position: TracePoint,
+) -> Option<PlacementSideEffect> {
+    if position.x == 0 || position.y == 0 {
+        return None;
+    }
+
+    let record = record?;
+    record.map_x_byte_0d = position.x as u8;
+    record.map_y_byte_0e = position.y as u8;
+
+    Some(PlacementSideEffect {
+        helper: PlacementHelper::AssignRecord0b27c,
+        position,
+    })
 }
 
 pub fn position_assignment_entry(
@@ -1919,6 +1937,42 @@ mod tests {
         );
         assert_eq!(
             explicit_position_assignment(None, TracePoint::new(7, 9)),
+            None
+        );
+    }
+
+    #[test]
+    fn explicit_spawned_adventure_object_position_assignment_matches_function_0cd9d_direct_branch()
+    {
+        let mut record = SpawnedRecord::default();
+
+        assert_eq!(
+            explicit_spawned_adventure_object_position_assignment_0cd9d(
+                Some(&mut record),
+                TracePoint::new(7, 9),
+            ),
+            Some(PlacementSideEffect {
+                helper: PlacementHelper::AssignRecord0b27c,
+                position: TracePoint::new(7, 9),
+            })
+        );
+        assert_eq!(record.map_x_byte_0d, 7);
+        assert_eq!(record.map_y_byte_0e, 9);
+
+        assert_eq!(
+            explicit_spawned_adventure_object_position_assignment_0cd9d(
+                Some(&mut record),
+                TracePoint::new(0, 9),
+            ),
+            None
+        );
+        assert_eq!(record.map_x_byte_0d, 7);
+        assert_eq!(record.map_y_byte_0e, 9);
+        assert_eq!(
+            explicit_spawned_adventure_object_position_assignment_0cd9d(
+                None,
+                TracePoint::new(7, 9),
+            ),
             None
         );
     }

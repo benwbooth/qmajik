@@ -387,8 +387,12 @@ translation.
   `explicit_position_assignment`, and `random_position_assignment_candidate`
   model the null-target/direct/random-search branch choice, the
   accepted-coordinate write to target bytes `+0d/+0e`, and the call profile
-  for placement helper `0b27c`. The unbounded random retry loop and deeper
-  `0b27c` render/message side effects are not fully translated yet.
+  for placement helper `0b27c`.
+  `explicit_spawned_adventure_object_position_assignment_0cd9d` models the same
+  direct-position write for records returned by `spawn_adventure_object_0e7c6`,
+  naming the spawned object map-position bytes `+0d/+0e`. The unbounded random
+  retry loop and deeper `0b27c` render/message side effects are not fully
+  translated yet.
 - `qmajik::game::trace::empty_random_position_candidate_allowed`: random
   candidate acceptance predicate from `0cec3`;
   `empty_position_assignment_entry`, `explicit_empty_position_placement`, and
@@ -456,8 +460,8 @@ translation.
   call-profile selection from `0d01d`, after the entry tile and object-list
   rejection checks. `random_mutation_adventure_object_spawn_request` maps that
   proven profile into the typed `AdventureObjectSpawnRequest` used by
-  `spawn_adventure_object_0e7c6`; invoking it and passing the result to
-  placement helper `0cd9d` remains pending.
+  `spawn_adventure_object_0e7c6`; composing the actual spawn invocation with
+  the translated `0cd9d` placement helper remains pending.
 - `qmajik::game::spawn`: translated `0e7c6` spawn-table entry normalization
   and auto-index setup, plus helper behavior for `0e2ab` category counting and
   `0e22d` depth/limit-bounded variant counting. It also models the proven
