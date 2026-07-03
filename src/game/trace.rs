@@ -138,6 +138,13 @@ pub struct LineOfSightMapPath {
     pub points: Vec<TracePoint>,
 }
 
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct EntityLineOfSightIntermediatePassabilityWalk {
+    pub map_path: LineOfSightMapPath,
+    pub passability_checked_tiles: Vec<TracePoint>,
+    pub blocked_map_tile_before_destination: Option<TracePoint>,
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum MapTileWord0ObjectChainPlacementMessage {
     OccupancyTableFull,
@@ -458,6 +465,36 @@ pub fn line_of_sight_map_path_05071(start: TracePoint, target: TracePoint) -> Li
     }
 
     LineOfSightMapPath { mode, points }
+}
+
+pub fn entity_line_of_sight_intermediate_passability_walk_05071<F>(
+    start: TracePoint,
+    target: TracePoint,
+    source_record: TraceRecord,
+    mut tile_passability_allows: F,
+) -> EntityLineOfSightIntermediatePassabilityWalk
+where
+    F: FnMut(TracePoint) -> bool,
+{
+    let map_path = line_of_sight_map_path_05071(start, target);
+    let mut passability_checked_tiles = Vec::new();
+    let mut blocked_map_tile_before_destination = None;
+
+    if !source_record.bypasses_intermediate_passability() {
+        for tile in &map_path.points {
+            passability_checked_tiles.push(*tile);
+            if !tile_passability_allows(*tile) && *tile != target {
+                blocked_map_tile_before_destination = Some(*tile);
+                break;
+            }
+        }
+    }
+
+    EntityLineOfSightIntermediatePassabilityWalk {
+        map_path,
+        passability_checked_tiles,
+        blocked_map_tile_before_destination,
+    }
 }
 
 pub fn entity_trace_precheck(
@@ -1742,6 +1779,98 @@ mod tests {
                 points: Vec::new(),
             }
         );
+    }
+
+    #[test]
+    fn entity_line_of_sight_intermediate_passability_checks_each_map_tile() {
+        let mut calls = Vec::new();
+        let walk = entity_line_of_sight_intermediate_passability_walk_05071(
+            TracePoint::new(2, 2),
+            TracePoint::new(5, 5),
+            TraceRecord::default(),
+            |tile| {
+                calls.push(tile);
+                true
+            },
+        );
+
+        assert_eq!(
+            walk.map_path,
+            LineOfSightMapPath {
+                mode: LineOfSightMapPathMode::Diagonal,
+                points: vec![
+                    TracePoint::new(3, 3),
+                    TracePoint::new(4, 4),
+                    TracePoint::new(5, 5),
+                ],
+            }
+        );
+        assert_eq!(walk.passability_checked_tiles, calls);
+        assert_eq!(
+            walk.passability_checked_tiles,
+            [
+                TracePoint::new(3, 3),
+                TracePoint::new(4, 4),
+                TracePoint::new(5, 5),
+            ]
+        );
+        assert_eq!(walk.blocked_map_tile_before_destination, None);
+    }
+
+    #[test]
+    fn entity_line_of_sight_intermediate_passability_stops_on_blocked_map_tile() {
+        let blocked_tile = TracePoint::new(4, 4);
+        let walk = entity_line_of_sight_intermediate_passability_walk_05071(
+            TracePoint::new(2, 2),
+            TracePoint::new(5, 5),
+            TraceRecord::default(),
+            |tile| tile != blocked_tile,
+        );
+
+        assert_eq!(
+            walk.passability_checked_tiles,
+            [TracePoint::new(3, 3), blocked_tile]
+        );
+        assert_eq!(walk.blocked_map_tile_before_destination, Some(blocked_tile));
+    }
+
+    #[test]
+    fn entity_line_of_sight_intermediate_passability_allows_blocked_destination_tile() {
+        let destination = TracePoint::new(5, 5);
+        let walk = entity_line_of_sight_intermediate_passability_walk_05071(
+            TracePoint::new(2, 2),
+            destination,
+            TraceRecord::default(),
+            |tile| tile != destination,
+        );
+
+        assert_eq!(
+            walk.passability_checked_tiles,
+            [TracePoint::new(3, 3), TracePoint::new(4, 4), destination,]
+        );
+        assert_eq!(walk.blocked_map_tile_before_destination, None);
+    }
+
+    #[test]
+    fn entity_line_of_sight_intermediate_passability_bypass_skips_tile_checks() {
+        let mut calls = 0;
+        let source_record = TraceRecord {
+            flags_2d: RECORD_FLAG_BYPASS_PASSABILITY,
+            flags_30: 0,
+        };
+        let walk = entity_line_of_sight_intermediate_passability_walk_05071(
+            TracePoint::new(2, 2),
+            TracePoint::new(5, 5),
+            source_record,
+            |_| {
+                calls += 1;
+                false
+            },
+        );
+
+        assert!(walk.passability_checked_tiles.is_empty());
+        assert_eq!(walk.blocked_map_tile_before_destination, None);
+        assert_eq!(calls, 0);
     }
 
     #[test]

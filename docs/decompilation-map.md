@@ -41,9 +41,13 @@ translation.
   `+2d & 0x08` bypasses intermediate passability checks. The shared
   Bresenham-like map path walk uses a five-way jump-table mode: diagonal,
   vertical, horizontal, y-major interpolation, or x-major interpolation, with
-  16-bit low-word multiply and signed division behavior. A destination record
-  with `+2d & 0x20` requires source flag `+2d & 0x40`. The destination score
-  helper and final blocking decisions are not fully translated yet.
+  16-bit low-word multiply and signed division behavior. Unless the source
+  bypass flag is set, each walked map tile calls passability helper `0cc06`;
+  a failed passability check rejects only before the destination tile, while a
+  failed destination-tile check continues into final destination handling. A
+  destination record with `+2d & 0x20` requires source flag `+2d & 0x40`. The
+  destination score helper and final blocking decisions are not fully
+  translated yet.
 - `052f8`: actor-to-tile trace/visibility helper. Proven preconditions: actor
   start coordinates are bytes `+2b/+2c`; the start must pass signed playable
   bounds `09854`; target delta must be within `0x0c` on both axes; actor flag
@@ -379,6 +383,12 @@ translation.
   vertical, horizontal, y-major, x-major, reverse, and zero-length cases. The
   helper preserves the DOS 16-bit low-word multiply and signed divide behavior
   used by the interpolation modes.
+- `qmajik::game::trace::entity_line_of_sight_intermediate_passability_walk_05071`:
+  translated the entity-to-tile `05071` intermediate passability pass over the
+  walked map tiles, including source-record bypass behavior, passability call
+  order, early rejection on blocked non-destination tiles, and the DOS branch
+  that lets a blocked destination tile continue into final destination
+  handling.
 - `qmajik::game::trace::{TracePoint::is_in_intermediate_trace_bounds,
   tile_word6_allows_intermediate_trace, tile_allows_basic_intermediate_trace}`:
   base bounds and tile-field checks from intermediate passability helper
