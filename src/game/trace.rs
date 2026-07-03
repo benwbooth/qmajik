@@ -59,6 +59,7 @@ pub const ADVENTURE_EFFECT_DUPLICATE_FIRST_RELATED_SLOT_CODE_408: u16 = 0x0408;
 pub const ADVENTURE_EFFECT_DUPLICATE_FIRST_RELATED_SLOT_CODE_409: u16 = 0x0409;
 pub const ADVENTURE_EFFECT_NO_SCORE_FLOOR_CODE_418: u16 = 0x0418;
 pub const ADVENTURE_EFFECT_CALLBACK_ATTACH_STATUS_CHILD_SELECTOR: u16 = 32;
+pub const ADVENTURE_EFFECT_CALLBACK_CHARMED_RANDOM_STEP_SELECTOR: u16 = 37;
 pub const ADVENTURE_EFFECT_CALLBACK_TRAP_DOOR_NEAR_MISS_SELECTOR: u16 = 55;
 pub const ADVENTURE_EFFECT_CALLBACK_RANDOM_MOVE_SELECTOR: u16 = 61;
 pub const ADVENTURE_EFFECT_CALLBACK_CLEAR_BLINDNESS_SELECTOR: u16 = 78;
@@ -68,6 +69,10 @@ pub const ADVENTURE_EFFECT_CALLBACK_FADE_MAGIC_AURA_SELECTOR: u16 = 102;
 pub const ADVENTURE_STATUS_CHILD_KIND_003C: u16 = 0x003c;
 pub const ADVENTURE_STATUS_CHILD_CALLBACK_SELECTOR_0080: u16 = 0x0080;
 pub const ADVENTURE_STATUS_CHILD_EFFECT_CODE_03FF: u16 = 0x03ff;
+pub const CHARMED_RANDOM_STEP_ROLL_LIMIT: u16 = 0x14;
+pub const CHARMED_RANDOM_STEP_TRIGGER_ROLL: u16 = 0x01;
+pub const CHARMED_RANDOM_STEP_TRIGGER_MAX_EXCLUSIVE: u16 = 0x02;
+pub const CHARMED_CONTROL_FLAGS_MODE_STILL_CHARMED: u16 = 0x0001;
 pub const RANDOM_MOVE_ACTIVATION_ROLL_LIMIT: u16 = 0x0a;
 pub const RANDOM_MOVE_ACTIVATION_MINIMUM: u16 = 0x06;
 pub const RANDOM_MOVE_DIRECTION_ROLL_LIMIT: u16 = 0x09;
@@ -243,6 +248,44 @@ pub struct AdventureEffectCallbackRequest {
 pub struct AdventureStatusChildAttachmentOutcome {
     pub child_index: usize,
     pub child_effect: SpawnEffectSpec,
+    pub dos_return: i16,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum CharmedRandomStepMessage {
+    YouAreStillCharmed,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum CharmedRandomStepPlayerControlCall {
+    ApplyControlFlags2f5141f9 {
+        source_record_index: usize,
+        control_mode: u16,
+    },
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum CharmedRandomStepDirectionCall {
+    SetActorDirection127b0c00 {
+        source_record_index: usize,
+        direction: Direction,
+    },
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum CharmedRandomStepMovementCall {
+    MoveActor28440008 { source_record_index: usize },
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct CharmedRandomStepOutcome {
+    pub activation_roll_1_to_20: u16,
+    pub rejected_center_direction_rolls: usize,
+    pub message: Option<CharmedRandomStepMessage>,
+    pub player_control_call: Option<CharmedRandomStepPlayerControlCall>,
+    pub movement_direction: Option<Direction>,
+    pub direction_call: Option<CharmedRandomStepDirectionCall>,
+    pub movement_call: Option<CharmedRandomStepMovementCall>,
     pub dos_return: i16,
 }
 
@@ -1010,6 +1053,62 @@ pub fn attach_source_status_effect_child_21b3283b(
         child_index,
         child_effect,
         dos_return: 0,
+    }
+}
+
+pub fn charmed_random_step_effect_21b3157f<F>(
+    source_record_index: usize,
+    source_is_current_actor: bool,
+    activation_roll_1_to_20: u16,
+    mut direction_roll_1_to_9: F,
+) -> CharmedRandomStepOutcome
+where
+    F: FnMut() -> u16,
+{
+    if activation_roll_1_to_20 >= CHARMED_RANDOM_STEP_TRIGGER_MAX_EXCLUSIVE {
+        return CharmedRandomStepOutcome {
+            activation_roll_1_to_20,
+            rejected_center_direction_rolls: 0,
+            message: None,
+            player_control_call: None,
+            movement_direction: None,
+            direction_call: None,
+            movement_call: None,
+            dos_return: 0,
+        };
+    }
+
+    let mut rejected_center_direction_rolls = 0;
+    loop {
+        let direction_roll = direction_roll_1_to_9();
+        if direction_roll == RANDOM_MOVE_CENTER_KEYPAD_ROLL {
+            rejected_center_direction_rolls += 1;
+            continue;
+        }
+
+        let direction = keypad_direction_roll_284406c1(direction_roll)
+            .expect("DOS charmed random-step roll must be in 1..=9 and not 5");
+        return CharmedRandomStepOutcome {
+            activation_roll_1_to_20,
+            rejected_center_direction_rolls,
+            message: source_is_current_actor
+                .then_some(CharmedRandomStepMessage::YouAreStillCharmed),
+            player_control_call: source_is_current_actor.then_some(
+                CharmedRandomStepPlayerControlCall::ApplyControlFlags2f5141f9 {
+                    source_record_index,
+                    control_mode: CHARMED_CONTROL_FLAGS_MODE_STILL_CHARMED,
+                },
+            ),
+            movement_direction: Some(direction),
+            direction_call: Some(CharmedRandomStepDirectionCall::SetActorDirection127b0c00 {
+                source_record_index,
+                direction,
+            }),
+            movement_call: Some(CharmedRandomStepMovementCall::MoveActor28440008 {
+                source_record_index,
+            }),
+            dos_return: 1,
+        };
     }
 }
 
@@ -3392,6 +3491,90 @@ mod tests {
                 word_0e: ADVENTURE_STATUS_CHILD_EFFECT_CODE_03FF,
                 word_10: 0,
                 word_12: 0xfffe,
+            }
+        );
+    }
+
+    #[test]
+    fn charmed_random_step_effect_matches_selector_37_activation_miss() {
+        let mut direction_roll_calls = 0;
+
+        assert_eq!(
+            charmed_random_step_effect_21b3157f(4, true, 2, || {
+                direction_roll_calls += 1;
+                Direction::Right.keypad() as u16
+            }),
+            CharmedRandomStepOutcome {
+                activation_roll_1_to_20: 2,
+                rejected_center_direction_rolls: 0,
+                message: None,
+                player_control_call: None,
+                movement_direction: None,
+                direction_call: None,
+                movement_call: None,
+                dos_return: 0,
+            }
+        );
+        assert_eq!(direction_roll_calls, 0);
+    }
+
+    #[test]
+    fn charmed_random_step_effect_matches_selector_37_current_actor_path() {
+        let direction_rolls = [
+            RANDOM_MOVE_CENTER_KEYPAD_ROLL,
+            RANDOM_MOVE_CENTER_KEYPAD_ROLL,
+            Direction::DownRight.keypad() as u16,
+        ];
+        let mut direction_rolls = direction_rolls.into_iter();
+
+        assert_eq!(
+            charmed_random_step_effect_21b3157f(4, true, CHARMED_RANDOM_STEP_TRIGGER_ROLL, || {
+                direction_rolls.next().unwrap()
+            }),
+            CharmedRandomStepOutcome {
+                activation_roll_1_to_20: CHARMED_RANDOM_STEP_TRIGGER_ROLL,
+                rejected_center_direction_rolls: 2,
+                message: Some(CharmedRandomStepMessage::YouAreStillCharmed),
+                player_control_call: Some(
+                    CharmedRandomStepPlayerControlCall::ApplyControlFlags2f5141f9 {
+                        source_record_index: 4,
+                        control_mode: CHARMED_CONTROL_FLAGS_MODE_STILL_CHARMED,
+                    },
+                ),
+                movement_direction: Some(Direction::DownRight),
+                direction_call: Some(CharmedRandomStepDirectionCall::SetActorDirection127b0c00 {
+                    source_record_index: 4,
+                    direction: Direction::DownRight,
+                }),
+                movement_call: Some(CharmedRandomStepMovementCall::MoveActor28440008 {
+                    source_record_index: 4,
+                }),
+                dos_return: 1,
+            }
+        );
+        assert_eq!(direction_rolls.next(), None);
+    }
+
+    #[test]
+    fn charmed_random_step_effect_matches_selector_37_monster_path() {
+        assert_eq!(
+            charmed_random_step_effect_21b3157f(8, false, CHARMED_RANDOM_STEP_TRIGGER_ROLL, || {
+                Direction::Up.keypad() as u16
+            }),
+            CharmedRandomStepOutcome {
+                activation_roll_1_to_20: CHARMED_RANDOM_STEP_TRIGGER_ROLL,
+                rejected_center_direction_rolls: 0,
+                message: None,
+                player_control_call: None,
+                movement_direction: Some(Direction::Up),
+                direction_call: Some(CharmedRandomStepDirectionCall::SetActorDirection127b0c00 {
+                    source_record_index: 8,
+                    direction: Direction::Up,
+                }),
+                movement_call: Some(CharmedRandomStepMovementCall::MoveActor28440008 {
+                    source_record_index: 8,
+                }),
+                dos_return: 1,
             }
         );
     }

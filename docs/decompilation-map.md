@@ -109,6 +109,15 @@ translation.
   `+10 = 0`, and word `+12` copied from the triggering effect's word `+12`.
   It returns `0`, so the generic scoring service replaces the current callback
   score with zero for this path.
+- `21b3:157f` (`230af` flat): adventure-effect callback selector `37`,
+  charmed random step. It rolls `07a53(20)` and returns `0` unless the roll is
+  `1`. When it triggers for the current actor, it emits `you are still charmed`
+  and calls actor control-flag helper `2f51:41f9` with mode `1`, which sets
+  source byte `+2d |= 0x01` and clears bits `0x04` and `0x02`. It then rolls
+  `07a53(9)` until the result is not keypad `5`, calls direction setup helper
+  `127b:0c00` with the selected keypad direction, calls movement helper
+  `2844:0008` with the source actor, ignores both helper return values, and
+  returns `1`.
 - `254c:1713` (`26bd3` flat): adventure-effect callback selector `55`, trap
   door near miss. It calls service `3625:1249` with selector `6`, emits
   `you almost fall through a trap door!`, and returns `1`.
@@ -523,6 +532,12 @@ translation.
   blindness bit clear, current-actor vs monster message selection, and DOS
   return value `1` for an actually cleared status or `0` for the not-blind
   paths.
+- `qmajik::game::trace::charmed_random_step_effect_21b3157f`: translated
+  adventure-effect callback selector `37` as the charmed forced-step effect,
+  including the 1-in-20 trigger roll, current-actor `you are still charmed`
+  message, `2f51:41f9` control-flag call plan, rejected keypad `5` rerolls,
+  `127b:0c00` direction setup, `2844:0008` movement call, and DOS return value
+  `1` only for the triggered movement path.
 - `qmajik::game::trace::trap_door_near_miss_effect_254c1713`: translated
   adventure-effect callback selector `55` as a call plan containing sound
   selector `6`, the trap-door near-miss message, and DOS return value `1`.
