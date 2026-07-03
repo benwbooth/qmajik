@@ -26,5 +26,7 @@
   gameplay. Keep any recovered speaker helper addresses in the decompilation
   map and comments, not in Rust symbol names.
 - Current known gameplay hook: `TrapDoorNearMissOutcome::sound_selector` records
-  the trap-door near-miss sound selector. The next audio slice should identify
-  the sound selector table/helper and translate selectors into speaker events.
+  the trap-door near-miss sound selector. Selector `6` now expands to a
+  host-neutral PC speaker event stream in `qmajik::game::sound`, with PIT
+  divisor tones and a final silence event. Host-duration calibration for the
+  original DOS delay units remains pending.

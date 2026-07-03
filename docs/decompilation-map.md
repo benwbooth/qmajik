@@ -144,7 +144,11 @@ translation.
   signed-negative HP word to avoid the clamp. It returns `0`.
 - `254c:1713` (`26bd3` flat): adventure-effect callback selector `55`, trap
   door near miss. It calls service `3625:1249` with selector `6`, emits
-  `you almost fall through a trap door!`, and returns `1`.
+  `you almost fall through a trap door!`, and returns `1`. Sound selector `6`
+  dispatches through the service jump table to `3625:1476` (`376c6` flat),
+  which runs a rising PC speaker sweep by calling alternating-tone helper
+  `3625:1cde` from divisor pair `1000/2000` through `13000/14000`, ten
+  alternations per pair, delay argument `2`, then turns the speaker off.
 - `2844:06c1` (`28b01` flat): adventure-effect callback selector `61`,
   random move. It rolls `07a53(10)` and returns `0` without movement when the
   result is below `6`. Otherwise it rolls `07a53(9)` until the result is not
@@ -552,17 +556,20 @@ translation.
   `.TERR` resources, plus mode-specific `.PIC` mask bitmap decoding for
   EGA/VGA/CGA/CGA-hires sprite masks. Terrain color/pixel decoding remains
   pending.
+- `qmajik::game::sound`: translated the recovered PC speaker sound selector
+  `6` used by the trap-door near-miss effect into a host-neutral event stream
+  of PIT-divisor tones and final silence.
 - `qmajik::game::map::Position::is_playable`: translation of bounds check
   `09854`.
 - `qmajik::game::map::GameMap::new`: translation of the proven `041d3`
   100x50 grid initialization loops.
 - `qmajik::game::map::GameMap::tile_index`: column-major tile indexing used
   by `041d3` and `0ba4e`.
-- `qmajik::game::map::{clear_tile_word0_chain,
+- `qmajik::game::map::{clear_map_tile_object_chain,
   GameMap::set_tile_word6_after_cleanup}`: translated tile word0 cleanup service
   `0af5:1432` plus the tile setter state change and cleanup call profile from
   `0ba4e`.
-- `qmajik::game::map::clear_tile_word4_chain`: translated tile word4
+- `qmajik::game::map::clear_map_tile_feature_chain`: translated tile word4
   cleanup service from `0c4e2`.
 - `qmajik::game::map::GameMap::clear_aux_glyphs_and_set_flag1`: translation
   of aux overlay reset `0565b`.
@@ -658,6 +665,8 @@ translation.
 - `qmajik::game::trace::trap_door_near_miss_effect`: translated
   adventure-effect callback selector `55` as a call plan containing sound
   selector `6`, the trap-door near-miss message, and DOS return value `1`.
+  `qmajik::game::sound::trap_door_near_miss_sound_events` expands that selector
+  into the recovered PC speaker sweep.
 - `qmajik::game::trace::random_move_effect`: translated
   adventure-effect callback selector `61` as a movement call plan, including
   the `07a53(10) >= 6` activation gate, rejected keypad `5` rerolls from
@@ -772,7 +781,7 @@ translation.
   naming the spawned object map-position bytes `+0d/+0e`.
   `random_position_assignment_search` models the random retry loop over a
   caller-supplied candidate stream, including accepted-coordinate writes and
-  the `0b27c` call profile. `place_map_tile_word0_object_chain` composes
+  the `0b27c` call profile. `place_map_tile_object_chain` composes
   the translated word0 object-chain placement writes with the table-full
   message and common render-call profile from `0b27c`.
 - `qmajik::game::trace::empty_random_position_candidate_allowed`: random
@@ -823,7 +832,7 @@ translation.
   glyph write from the low display byte, and aux dirty-flag clear. Renderer,
   text, and BGI service calls are still reported only as platform boundaries.
 - `qmajik::game::trace::{reset_tile_word6_to_random_position,
-  mark_tile_word6_after_word0_service}`: translated direct terrain-word
+  mark_tile_word6_after_tile_object_service}`: translated direct terrain-word
   updates from `0b980` and `0b9b3`; `0b9b3` applies the `0af5:1432` word0
   cleanup service when the tile word `+00` table head is non-null.
 - `qmajik::game::trace::{detach_positioned_tile_feature_chain_slice,

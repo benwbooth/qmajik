@@ -4,6 +4,7 @@ use crate::game::map::{
     TileWord0ServiceUpdate, AUX_FLAG_01, PLAYABLE_X_MAX, PLAYABLE_X_MIN, PLAYABLE_Y_MAX,
     PLAYABLE_Y_MIN,
 };
+use crate::game::sound::TRAP_DOOR_NEAR_MISS_SOUND_SELECTOR;
 use crate::game::spawn::{
     prepend_spawn_child, spawn_adventure_object, AdventureObjectSpawnOutcome,
     AdventureObjectSpawnRequest, AdventureObjectSpawnTables, SpawnCategoryRecord, SpawnChildRecord,
@@ -125,7 +126,6 @@ pub const MAGIC_ENERGY_RESTORE_DIVISOR: i16 = 0x1e;
 pub const MAGIC_AURA_EFFECT_WORD_08_FLAG: u16 = 0x8000;
 pub const TIMED_STATUS_DECAY_DIVISOR: i16 = 0x0a;
 pub const ADVENTURE_RECORD_FLAG_BLINDNESS: u8 = 0x80;
-pub const TRAP_DOOR_NEAR_MISS_SOUND_SELECTOR: u16 = 6;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct TracePoint {
