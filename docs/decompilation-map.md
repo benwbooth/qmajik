@@ -169,6 +169,17 @@ translation.
   pointer stored at `[409f:0026]`. Every non-null target branch then calls
   render helper `041d:3223` with code `0x03f0` and the original target far
   pointer. The internals of those external text/render services remain pending.
+- `0b0ee`: map-tile feature-chain placement helper for tile field `+04`. It
+  marks aux cell flag byte `+01 |= 0x01` at the supplied x/y. If tile word
+  `+04` is zero, it scans `[40ac:0012]` slots starting at `1`; slot `0x03e6`
+  and above are treated as full even though the scan probes through `0x03e7`.
+  A free slot is written to tile `+04` and the word4 table slot receives the
+  target chain head. If the word4 occupancy table is full, it calls the
+  text/message service with the far pointer stored at `[409f:0022]`. If tile
+  word `+04` is already nonzero, `[40ac:0012][tile.word4]` is replaced with
+  the target head, the target tail's `+00/+02` next pointer is set to the old
+  head, and the old head's `+04/+06` previous pointer is set to that target
+  tail. Unlike `0b27c`, this helper does not write target position bytes.
 - `0b478`: empty/object placement helper for tile field `+02`. Unlike
   `0b27c`, it has no local null-target guard in the DOS code. It first marks
   aux cell flag byte `+01 |= 0x01` at x/y. If tile word `+02` is zero, it scans
@@ -497,14 +508,14 @@ translation.
   random search when a coordinate is zero or tile word `+02` is occupied.
   `empty_random_position_placement_search_0cec3` models the random retry loop
   over a caller-supplied candidate stream.
-- `qmajik::game::trace::{place_record_0b27c, place_word4_record_0b0ee,
-  place_empty_record_0b478}`: translated immediate placement-helper state
-  writes from `0b27c`, `0b0ee`, and `0b478`: aux dirty flag marking, tile word
-  `+00/+04/+02` occupancy slot assignment, occupancy table head updates,
-  target chain x/y byte writes for `0b27c`, target object `+2b/+2c` writes for
-  `0b478`, and existing-head splices for `0b27c`/`0b0ee`. Function `0b0ee`
-  uses the word4 table but rejects slot `0x03e6` and above, and does not write
-  record position bytes.
+- `qmajik::game::trace::{place_record_0b27c,
+  place_map_tile_feature_chain_0b0ee, place_empty_record_0b478}`: translated
+  immediate placement-helper state writes from `0b27c`, `0b0ee`, and `0b478`:
+  aux dirty flag marking, tile word `+00/+04/+02` occupancy slot assignment,
+  occupancy table head updates, target chain x/y byte writes for `0b27c`,
+  target object `+2b/+2c` writes for `0b478`, and existing-head splices for
+  `0b27c`/`0b0ee`. Function `0b0ee` uses the map-tile feature/word4 table but
+  rejects slot `0x03e6` and above, and does not write record position bytes.
 - `qmajik::game::trace::place_map_tile_word2_empty_object_0b478`: composes the
   translated `0b478` word2 placement writes with the table-full and
   occupied-tile message identities, target render call `041d:32ee(0x03f0)`,
@@ -551,8 +562,7 @@ translation.
   `tile.word2 == 0` gate and the `0bfcb`, `127b:318a`, `337f:0555` call
   order.
 - `qmajik::game::trace::prepare_tile_for_random_mutation`: translated entry
-  tile gate/state change from `0d01d`; later random and object-spawn behavior
-  is pending.
+  tile gate/state change from `0d01d`.
 - `qmajik::game::trace::{object_kind_list_contains,
   random_mutation_object_list_allowed}`: byte-pair object-list rejection from
   `0d01d`, matching record byte `+12 == 4` and byte `+13 == 9`.
@@ -589,4 +599,5 @@ translation.
   helper `append_spawn_child_0ee1b` model descriptor child record allocation,
   child `+0c` append flags, tail insertion, and empty-list head updates. The
   module also models the marker-gated random-effect sign finalization from
-  `0ed3d..0ee0e`. Placement side effects in callers remain pending.
+  `0ed3d..0ee0e`. Placement side effects outside the explicit
+  `0d01d -> 0e7c6 -> 0cd9d` path remain pending.

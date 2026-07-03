@@ -1301,7 +1301,7 @@ pub fn place_map_tile_word0_object_chain_0b27c(
     }
 }
 
-pub fn place_word4_record_0b0ee(
+pub fn place_map_tile_feature_chain_0b0ee(
     tile: &mut TileCell,
     aux: &mut AuxCell,
     word4_table: &mut [Option<usize>],
@@ -4191,7 +4191,7 @@ mod tests {
     }
 
     #[test]
-    fn place_word4_record_0b0ee_matches_function_0b0ee_new_word4_slot() {
+    fn place_map_tile_feature_chain_matches_function_0b0ee_new_word4_slot() {
         let mut tile = TileCell::default();
         let mut aux = AuxCell::default();
         let mut word4_table = vec![None; TILE_WORD4_TABLE_LEN];
@@ -4214,7 +4214,13 @@ mod tests {
         ];
 
         assert_eq!(
-            place_word4_record_0b0ee(&mut tile, &mut aux, &mut word4_table, &mut records, 0),
+            place_map_tile_feature_chain_0b0ee(
+                &mut tile,
+                &mut aux,
+                &mut word4_table,
+                &mut records,
+                0,
+            ),
             PlacementTableResult::PlacedInNewSlot { slot: 1 }
         );
 
@@ -4233,7 +4239,7 @@ mod tests {
     }
 
     #[test]
-    fn place_word4_record_0b0ee_matches_function_0b0ee_existing_word4_slot() {
+    fn place_map_tile_feature_chain_matches_function_0b0ee_existing_word4_slot() {
         let mut tile = TileCell {
             word4: 5,
             ..TileCell::default()
@@ -4266,7 +4272,13 @@ mod tests {
         ];
 
         assert_eq!(
-            place_word4_record_0b0ee(&mut tile, &mut aux, &mut word4_table, &mut records, 0),
+            place_map_tile_feature_chain_0b0ee(
+                &mut tile,
+                &mut aux,
+                &mut word4_table,
+                &mut records,
+                0,
+            ),
             PlacementTableResult::InsertedIntoExistingSlot { slot: 5 }
         );
 
@@ -4286,7 +4298,7 @@ mod tests {
     }
 
     #[test]
-    fn place_word4_record_0b0ee_matches_function_0b0ee_last_allowed_slot() {
+    fn place_map_tile_feature_chain_matches_function_0b0ee_last_allowed_slot() {
         let mut tile = TileCell::default();
         let mut aux = AuxCell::default();
         let mut word4_table = vec![None; TILE_WORD4_TABLE_LEN];
@@ -4298,7 +4310,13 @@ mod tests {
         let mut records = [PositionTargetRecord::default()];
 
         assert_eq!(
-            place_word4_record_0b0ee(&mut tile, &mut aux, &mut word4_table, &mut records, 0),
+            place_map_tile_feature_chain_0b0ee(
+                &mut tile,
+                &mut aux,
+                &mut word4_table,
+                &mut records,
+                0,
+            ),
             PlacementTableResult::PlacedInNewSlot {
                 slot: TILE_WORD4_OCCUPANCY_SLOT_LIMIT_EXCLUSIVE - 1
             }
@@ -4315,7 +4333,7 @@ mod tests {
     }
 
     #[test]
-    fn place_word4_record_0b0ee_matches_function_0b0ee_rejects_slot_03e6() {
+    fn place_map_tile_feature_chain_matches_function_0b0ee_rejects_slot_03e6() {
         let mut tile = TileCell::default();
         let mut aux = AuxCell::default();
         let mut word4_table = vec![None; TILE_WORD4_TABLE_LEN];
@@ -4327,7 +4345,13 @@ mod tests {
         let mut records = [PositionTargetRecord::default()];
 
         assert_eq!(
-            place_word4_record_0b0ee(&mut tile, &mut aux, &mut word4_table, &mut records, 0),
+            place_map_tile_feature_chain_0b0ee(
+                &mut tile,
+                &mut aux,
+                &mut word4_table,
+                &mut records,
+                0,
+            ),
             PlacementTableResult::SlotFull
         );
 
@@ -4338,14 +4362,20 @@ mod tests {
     }
 
     #[test]
-    fn place_word4_record_0b0ee_ignores_invalid_safe_rust_target() {
+    fn place_map_tile_feature_chain_0b0ee_ignores_invalid_safe_rust_target() {
         let mut tile = TileCell::default();
         let mut aux = AuxCell::default();
         let mut word4_table = vec![None; TILE_WORD4_TABLE_LEN];
         let mut records = [PositionTargetRecord::default()];
 
         assert_eq!(
-            place_word4_record_0b0ee(&mut tile, &mut aux, &mut word4_table, &mut records, 7),
+            place_map_tile_feature_chain_0b0ee(
+                &mut tile,
+                &mut aux,
+                &mut word4_table,
+                &mut records,
+                7,
+            ),
             PlacementTableResult::NoTarget
         );
 
