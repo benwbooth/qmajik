@@ -227,6 +227,18 @@ translation.
   `127b:000b` with the source record pointer. It returns `1` on every path.
   Positive values `1..=9` decay by zero and therefore stall unless another
   effect changes the word.
+- `21b3:249a` (`23fca` flat): adventure-effect callback selector `144`,
+  `protect from evil` deity-band protection score. It gates on the global
+  source/caster actor pointer `[4057:0135]/[4057:0137]`, accepting only actor
+  deity index byte `+2f >= 6`. Accepted effects emit `you feel protected` only
+  when the callback source actor is also the global current actor
+  `[4057:0143]/[4057:0145]`, then return the current adventure-effect score
+  plus the triggering effect's raw word `+12`. Rejected effects return the
+  current score unchanged.
+- `21b3:24ea` (`2401a` flat): adventure-effect callback selector `145`,
+  `protect from good` deity-band protection score. It mirrors selector `144`,
+  but accepts only global source/caster actor deity index byte `+2f <= 3`; the
+  current-actor message and score-adjustment behavior are otherwise identical.
 - `0ee1b`: child-list append helper. Arguments are a far pointer to a child
   head field, a child far pointer, and an append flag. It ORs child word
   `+0c` with the flag, appends the child after the current tail when the head
@@ -678,6 +690,13 @@ translation.
   including signed `word +12 / 10` quotient arithmetic, wrapping raw-word
   subtraction, signed expiration check, source-record removal call plan
   `127b:000b`, and DOS return value `1`.
+- `qmajik::game::trace::{protect_from_evil_deity_band_score_effect_21b3249a,
+  protect_from_good_deity_band_score_effect_21b324ea}`: translated
+  adventure-effect callback selectors `144` and `145` as roguelike
+  deity-band protection score effects, including the `protect from evil` and
+  `protect from good` caster deity index byte `+2f` gates, the
+  `you feel protected` current-actor message gate, raw triggering-effect
+  `word +12` score adjustment, and DOS word-wrapping behavior.
 - `qmajik::game::trace::{TracePoint::is_in_intermediate_trace_bounds,
   tile_word6_allows_intermediate_trace, tile_allows_basic_intermediate_trace}`:
   base bounds and tile-field checks from intermediate passability helper

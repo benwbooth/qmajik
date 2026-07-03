@@ -72,6 +72,8 @@ pub const ADVENTURE_EFFECT_CALLBACK_RESTORE_MAGIC_ENERGY_SELECTOR: u16 = 97;
 pub const ADVENTURE_EFFECT_CALLBACK_FADE_MAGIC_AURA_SELECTOR: u16 = 102;
 pub const ADVENTURE_EFFECT_CALLBACK_RUNNING_AWAY_STATUS_SELECTOR: u16 = 140;
 pub const ADVENTURE_EFFECT_CALLBACK_DECAY_TIMED_STATUS_SELECTOR: u16 = 143;
+pub const ADVENTURE_EFFECT_CALLBACK_PROTECT_FROM_EVIL_SELECTOR: u16 = 144;
+pub const ADVENTURE_EFFECT_CALLBACK_PROTECT_FROM_GOOD_SELECTOR: u16 = 145;
 pub const ADVENTURE_STATUS_CHILD_KIND_003C: u16 = 0x003c;
 pub const ADVENTURE_STATUS_CHILD_CALLBACK_SELECTOR_0080: u16 = 0x0080;
 pub const ADVENTURE_STATUS_CHILD_EFFECT_CODE_03FF: u16 = 0x03ff;
@@ -101,6 +103,8 @@ pub const RUNNING_AWAY_FEAR_CHILD_EFFECT_CODE: u16 = 0x0414;
 pub const RUNNING_AWAY_STATUS_RECOVERY_ROLL_LIMIT: u16 = 0x0a;
 pub const RUNNING_AWAY_STATUS_RECOVERY_MAX_EXCLUSIVE: u16 = 0x04;
 pub const RUNNING_AWAY_STATUS_TRAIL_RENDER_MODE: u16 = 0x0004;
+pub const PROTECT_FROM_EVIL_MIN_DEITY_INDEX_BYTE_2F: u8 = 0x06;
+pub const PROTECT_FROM_GOOD_MAX_DEITY_INDEX_BYTE_2F: u8 = 0x03;
 pub const MAGIC_ENERGY_RESTORE_DIVISOR: i16 = 0x1e;
 pub const MAGIC_AURA_EFFECT_WORD_08_FLAG: u16 = 0x8000;
 pub const TIMED_STATUS_DECAY_DIVISOR: i16 = 0x0a;
@@ -580,6 +584,25 @@ pub struct RunningAwayStatusOutcome {
     pub current_actor_display_refresh_call: Option<RunningAwayStatusCurrentActorCall>,
     pub message: Option<RunningAwayStatusMessage>,
     pub dos_return: i16,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum DeityProtectionBand {
+    ProtectFromEvil,
+    ProtectFromGood,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum DeityProtectionMessage {
+    PlayerFeelsProtected,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct DeityProtectionScoreOutcome {
+    pub protection_band: DeityProtectionBand,
+    pub deity_gate_matched: bool,
+    pub message: Option<DeityProtectionMessage>,
+    pub adjusted_effect_score: i16,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -1837,6 +1860,74 @@ pub fn running_away_status_effect_21b31223(
             .then_some(RunningAwayStatusMessage::YouAreStillRunningAway),
         dos_return: 1,
     }
+}
+
+pub const fn deity_protection_gate_matches(
+    protection_band: DeityProtectionBand,
+    checked_actor_deity_index_byte_2f: u8,
+) -> bool {
+    match protection_band {
+        DeityProtectionBand::ProtectFromEvil => {
+            checked_actor_deity_index_byte_2f >= PROTECT_FROM_EVIL_MIN_DEITY_INDEX_BYTE_2F
+        }
+        DeityProtectionBand::ProtectFromGood => {
+            checked_actor_deity_index_byte_2f <= PROTECT_FROM_GOOD_MAX_DEITY_INDEX_BYTE_2F
+        }
+    }
+}
+
+pub fn deity_protection_score_effect(
+    protection_band: DeityProtectionBand,
+    checked_actor_deity_index_byte_2f: u8,
+    affected_actor_is_current_actor: bool,
+    protection_score_bonus_word_12: u16,
+    current_effect_score: i16,
+) -> DeityProtectionScoreOutcome {
+    let deity_gate_matched =
+        deity_protection_gate_matches(protection_band, checked_actor_deity_index_byte_2f);
+    let adjusted_effect_score = if deity_gate_matched {
+        current_effect_score.wrapping_add(protection_score_bonus_word_12 as i16)
+    } else {
+        current_effect_score
+    };
+
+    DeityProtectionScoreOutcome {
+        protection_band,
+        deity_gate_matched,
+        message: (deity_gate_matched && affected_actor_is_current_actor)
+            .then_some(DeityProtectionMessage::PlayerFeelsProtected),
+        adjusted_effect_score,
+    }
+}
+
+pub fn protect_from_evil_deity_band_score_effect_21b3249a(
+    checked_actor_deity_index_byte_2f: u8,
+    affected_actor_is_current_actor: bool,
+    protection_score_bonus_word_12: u16,
+    current_effect_score: i16,
+) -> DeityProtectionScoreOutcome {
+    deity_protection_score_effect(
+        DeityProtectionBand::ProtectFromEvil,
+        checked_actor_deity_index_byte_2f,
+        affected_actor_is_current_actor,
+        protection_score_bonus_word_12,
+        current_effect_score,
+    )
+}
+
+pub fn protect_from_good_deity_band_score_effect_21b324ea(
+    checked_actor_deity_index_byte_2f: u8,
+    affected_actor_is_current_actor: bool,
+    protection_score_bonus_word_12: u16,
+    current_effect_score: i16,
+) -> DeityProtectionScoreOutcome {
+    deity_protection_score_effect(
+        DeityProtectionBand::ProtectFromGood,
+        checked_actor_deity_index_byte_2f,
+        affected_actor_is_current_actor,
+        protection_score_bonus_word_12,
+        current_effect_score,
+    )
 }
 
 pub const fn magic_energy_restore_quotient_2f512cb3(
@@ -5340,6 +5431,78 @@ mod tests {
                 current_actor_display_refresh_call: None,
                 message: None,
                 dos_return: 1,
+            }
+        );
+    }
+
+    #[test]
+    fn protect_from_evil_deity_band_score_matches_selector_144_gate_and_player_message() {
+        assert_eq!(
+            protect_from_evil_deity_band_score_effect_21b3249a(5, true, 25, 40),
+            DeityProtectionScoreOutcome {
+                protection_band: DeityProtectionBand::ProtectFromEvil,
+                deity_gate_matched: false,
+                message: None,
+                adjusted_effect_score: 40,
+            }
+        );
+
+        assert_eq!(
+            protect_from_evil_deity_band_score_effect_21b3249a(6, true, 25, 40),
+            DeityProtectionScoreOutcome {
+                protection_band: DeityProtectionBand::ProtectFromEvil,
+                deity_gate_matched: true,
+                message: Some(DeityProtectionMessage::PlayerFeelsProtected),
+                adjusted_effect_score: 65,
+            }
+        );
+    }
+
+    #[test]
+    fn protect_from_evil_deity_band_score_matches_selector_144_silent_non_player_bonus() {
+        assert_eq!(
+            protect_from_evil_deity_band_score_effect_21b3249a(7, false, 25, 40),
+            DeityProtectionScoreOutcome {
+                protection_band: DeityProtectionBand::ProtectFromEvil,
+                deity_gate_matched: true,
+                message: None,
+                adjusted_effect_score: 65,
+            }
+        );
+    }
+
+    #[test]
+    fn protect_from_good_deity_band_score_matches_selector_145_gate_and_player_message() {
+        assert_eq!(
+            protect_from_good_deity_band_score_effect_21b324ea(4, true, 25, 40),
+            DeityProtectionScoreOutcome {
+                protection_band: DeityProtectionBand::ProtectFromGood,
+                deity_gate_matched: false,
+                message: None,
+                adjusted_effect_score: 40,
+            }
+        );
+
+        assert_eq!(
+            protect_from_good_deity_band_score_effect_21b324ea(3, true, 25, 40),
+            DeityProtectionScoreOutcome {
+                protection_band: DeityProtectionBand::ProtectFromGood,
+                deity_gate_matched: true,
+                message: Some(DeityProtectionMessage::PlayerFeelsProtected),
+                adjusted_effect_score: 65,
+            }
+        );
+    }
+
+    #[test]
+    fn deity_protection_score_preserves_dos_word_wrapping() {
+        assert_eq!(
+            protect_from_good_deity_band_score_effect_21b324ea(0, false, 1, i16::MAX),
+            DeityProtectionScoreOutcome {
+                protection_band: DeityProtectionBand::ProtectFromGood,
+                deity_gate_matched: true,
+                message: None,
+                adjusted_effect_score: i16::MIN,
             }
         );
     }
