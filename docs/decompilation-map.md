@@ -390,17 +390,20 @@ translation.
   for placement helper `0b27c`.
   `explicit_spawned_adventure_object_position_assignment_0cd9d` models the same
   direct-position write for records returned by `spawn_adventure_object_0e7c6`,
-  naming the spawned object map-position bytes `+0d/+0e`. The unbounded random
-  retry loop and deeper `0b27c` render/message side effects are not fully
-  translated yet.
+  naming the spawned object map-position bytes `+0d/+0e`.
+  `random_position_assignment_search_0cd9d` models the random retry loop over a
+  caller-supplied candidate stream, including accepted-coordinate writes and
+  the `0b27c` call profile. Deeper `0b27c` render/message side effects are not
+  fully translated yet.
 - `qmajik::game::trace::empty_random_position_candidate_allowed`: random
   candidate acceptance predicate from `0cec3`;
   `empty_position_assignment_entry`, `explicit_empty_position_placement`, and
   `empty_random_position_placement_candidate` model accepted-coordinate call
   profiles for placement helper `0b478` and the explicit-position fallback to
-  random search when a coordinate is zero or tile word `+02` is occupied. The
-  unbounded random retry loop and deeper `0b478` render/related-record side
-  effects are not fully translated yet.
+  random search when a coordinate is zero or tile word `+02` is occupied.
+  `empty_random_position_placement_search_0cec3` models the random retry loop
+  over a caller-supplied candidate stream. Deeper `0b478` render/related-record
+  side effects are not fully translated yet.
 - `qmajik::game::trace::{place_record_0b27c, place_word4_record_0b0ee,
   place_empty_record_0b478}`: translated immediate placement-helper state
   writes from `0b27c`, `0b0ee`, and `0b478`: aux dirty flag marking, tile word

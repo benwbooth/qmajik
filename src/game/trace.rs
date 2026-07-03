@@ -591,6 +591,30 @@ pub fn random_position_assignment_candidate(
     assign_position_record(record, position)
 }
 
+pub fn random_position_assignment_search_0cd9d<I, F>(
+    record: Option<&mut PositionTargetRecord>,
+    candidates: I,
+    records: &[TraceListRecord],
+    mut tile_at: F,
+) -> Option<PlacementSideEffect>
+where
+    I: IntoIterator<Item = TracePoint>,
+    F: FnMut(TracePoint) -> Option<(TileCell, Option<usize>)>,
+{
+    let record = record?;
+
+    for position in candidates {
+        let Some((tile, word0_head)) = tile_at(position) else {
+            continue;
+        };
+        if random_position_candidate_allowed(position, tile, records, word0_head) {
+            return assign_position_record(Some(record), position);
+        }
+    }
+
+    None
+}
+
 pub fn explicit_empty_position_placement(
     position: TracePoint,
     tile: TileCell,
@@ -630,6 +654,30 @@ pub fn empty_random_position_placement_candidate(
         helper: PlacementHelper::EmptyPosition0b478,
         position,
     })
+}
+
+pub fn empty_random_position_placement_search_0cec3<I, F>(
+    candidates: I,
+    records: &[TraceListRecord],
+    mut tile_at: F,
+) -> Option<PlacementSideEffect>
+where
+    I: IntoIterator<Item = TracePoint>,
+    F: FnMut(TracePoint) -> Option<(TileCell, Option<usize>)>,
+{
+    for position in candidates {
+        let Some((tile, word0_head)) = tile_at(position) else {
+            continue;
+        };
+        if empty_random_position_candidate_allowed(position, tile, records, word0_head) {
+            return Some(PlacementSideEffect {
+                helper: PlacementHelper::EmptyPosition0b478,
+                position,
+            });
+        }
+    }
+
+    None
 }
 
 pub fn place_record_0b27c(
@@ -2144,6 +2192,82 @@ mod tests {
     }
 
     #[test]
+    fn random_position_assignment_search_matches_function_0cd9d_retry_loop() {
+        let records = [
+            TraceListRecord {
+                next: None,
+                word_08: 0x1000,
+                child_head_14: Some(1),
+            },
+            TraceListRecord {
+                next: None,
+                word_08: TRACE_BLOCKER_MARKER_ID,
+                child_head_14: None,
+            },
+        ];
+        let mut record = PositionTargetRecord::default();
+        let open_tile = TileCell {
+            word6: RANDOM_POSITION_TILE_WORD6,
+            ..TileCell::default()
+        };
+        let candidates = [
+            TracePoint::new(0x63, 9),
+            TracePoint::new(7, 9),
+            TracePoint::new(8, 10),
+            TracePoint::new(9, 11),
+        ];
+        let mut queried = Vec::new();
+
+        assert_eq!(
+            random_position_assignment_search_0cd9d(
+                Some(&mut record),
+                candidates,
+                &records,
+                |position| {
+                    queried.push(position);
+                    match (position.x, position.y) {
+                        (0x63, 9) => Some((open_tile, None)),
+                        (7, 9) => Some((
+                            TileCell {
+                                word6: 8,
+                                ..TileCell::default()
+                            },
+                            None,
+                        )),
+                        (8, 10) => Some((
+                            TileCell {
+                                word0: 1,
+                                ..open_tile
+                            },
+                            Some(0),
+                        )),
+                        (9, 11) => Some((open_tile, None)),
+                        _ => None,
+                    }
+                },
+            ),
+            Some(PlacementSideEffect {
+                helper: PlacementHelper::AssignRecord0b27c,
+                position: TracePoint::new(9, 11),
+            })
+        );
+
+        assert_eq!(queried, candidates);
+        assert_eq!(record.byte_0d_x, 9);
+        assert_eq!(record.byte_0e_y, 11);
+
+        assert_eq!(
+            random_position_assignment_search_0cd9d(
+                None,
+                [TracePoint::new(9, 11)],
+                &records,
+                |_| panic!("null target should return before candidate lookup"),
+            ),
+            None
+        );
+    }
+
+    #[test]
     fn explicit_empty_position_placement_matches_function_0cec3_direct_branch() {
         assert_eq!(
             explicit_empty_position_placement(
@@ -2176,6 +2300,68 @@ mod tests {
                     ..TileCell::default()
                 },
             ),
+            None
+        );
+    }
+
+    #[test]
+    fn empty_random_position_placement_search_matches_function_0cec3_retry_loop() {
+        let records = [
+            TraceListRecord {
+                next: None,
+                word_08: 0x1000,
+                child_head_14: Some(1),
+            },
+            TraceListRecord {
+                next: None,
+                word_08: TRACE_BLOCKER_MARKER_ID,
+                child_head_14: None,
+            },
+        ];
+        let open_tile = TileCell {
+            word6: RANDOM_POSITION_TILE_WORD6,
+            ..TileCell::default()
+        };
+        let candidates = [
+            TracePoint::new(7, 9),
+            TracePoint::new(8, 10),
+            TracePoint::new(9, 11),
+        ];
+        let mut queried = Vec::new();
+
+        assert_eq!(
+            empty_random_position_placement_search_0cec3(candidates, &records, |position| {
+                queried.push(position);
+                match (position.x, position.y) {
+                    (7, 9) => Some((
+                        TileCell {
+                            word2: 1,
+                            ..open_tile
+                        },
+                        None,
+                    )),
+                    (8, 10) => Some((
+                        TileCell {
+                            word0: 1,
+                            ..open_tile
+                        },
+                        Some(0),
+                    )),
+                    (9, 11) => Some((open_tile, None)),
+                    _ => None,
+                }
+            }),
+            Some(PlacementSideEffect {
+                helper: PlacementHelper::EmptyPosition0b478,
+                position: TracePoint::new(9, 11),
+            })
+        );
+
+        assert_eq!(queried, candidates);
+        assert_eq!(
+            empty_random_position_placement_search_0cec3([TracePoint::new(7, 9)], &records, |_| {
+                None
+            },),
             None
         );
     }
