@@ -33,6 +33,12 @@ pub const CONNECTED_MELEE_WEAPON_DESCRIPTOR_DAMAGE_FLAG: u16 =
     MELEE_EQUIPPED_ATTACK_ITEM_DESCRIPTOR_FLAG;
 pub const CONNECTED_MELEE_WEAPON_HIT_EFFECT_CODE: u16 = 0x0402;
 pub const CONNECTED_MELEE_DEFENDER_HIT_EFFECT_CODE: u16 = 0x0405;
+pub const CONNECTED_MELEE_PROTECTIVE_ITEM_BLOCK_EFFECT_CODE: u16 = 0x008e;
+pub const CONNECTED_MELEE_PROTECTIVE_ITEM_COMBAT_POWER_EFFECT_CODE: u16 =
+    MELEE_COMBAT_POWER_EFFECT_CODE;
+pub const CONNECTED_MELEE_PROTECTIVE_ITEM_DEFLECTION_ROLL_LIMIT: u16 = 100;
+pub const CONNECTED_MELEE_PROTECTIVE_ITEM_DAMAGE_FLOOR: i16 = 1;
+pub const CONNECTED_MELEE_PROTECTIVE_ITEM_DURABILITY_DIVISOR: i16 = 4;
 pub const CONNECTED_MELEE_SECONDARY_WEAPON_FOLLOWUP_CAPACITY_MIN_EXCLUSIVE: i16 = 18;
 pub const CONNECTED_MELEE_SECONDARY_WEAPON_ALLOWED_ATTACKER_KINDS: [u8; 8] =
     [1, 21, 4, 5, 3, 13, 15, 6];
@@ -329,6 +335,55 @@ pub struct ConnectedMeleeDefenderHitEffectPlan {
     pub dispatches_callback: bool,
     pub damage_before_adjustment: i16,
     pub calls_damage_adjustment: bool,
+    pub damage_after_adjustment: i16,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ConnectedMeleeProtectiveItemDamageAdjustmentDecision {
+    UnchangedMissingEquipmentLoadout,
+    UnchangedMissingProtectiveItem,
+    UnchangedBlockedByProtectiveItemEffect,
+    UnchangedFailedDeflectionRoll,
+    ReducedToOneByStrongDeflection,
+    ReducedByPartialDeflection,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ConnectedMeleeProtectiveItemDamageAdjustmentContext {
+    pub running_damage_before: i16,
+    pub defender_has_equipment_loadout: bool,
+    pub defender_protective_item_present: bool,
+    pub protective_item_has_blocking_effect: bool,
+    pub defender_combat_power_score: i16,
+    pub deflection_roll_1_to_100: u16,
+    pub defender_is_current_actor: bool,
+    pub strong_deflection_roll_1_to_100: u16,
+    pub partial_deflection_damage_roll: i16,
+    pub protective_item_durability_before: u8,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ConnectedMeleeProtectiveItemDamageAdjustmentPlan {
+    pub decision: ConnectedMeleeProtectiveItemDamageAdjustmentDecision,
+    pub checked_blocking_effect_code: Option<u16>,
+    pub checked_combat_power_effect_code: Option<u16>,
+    pub defender_combat_power_score: Option<i16>,
+    pub deflection_roll_1_to_100: Option<u16>,
+    pub emits_current_defender_start_message: bool,
+    pub emits_non_current_defender_start_message: bool,
+    pub strong_deflection_roll_1_to_100: Option<u16>,
+    pub emits_strong_deflection_message: bool,
+    pub partial_deflection_damage_roll: Option<i16>,
+    pub emits_partial_deflection_message: bool,
+    pub durability_reduction: Option<i16>,
+    pub protective_item_durability_after_reduction: Option<u8>,
+    pub emits_deflection_end_message: bool,
+    pub flushes_display_after_deflection: bool,
+    pub protective_item_breaks: bool,
+    pub emits_current_defender_break_message: bool,
+    pub creates_blocking_effect_child: bool,
+    pub attached_blocking_effect_code: Option<u16>,
+    pub protective_item_durability_after_break_reset: Option<u8>,
     pub damage_after_adjustment: i16,
 }
 
@@ -698,6 +753,113 @@ pub fn plan_connected_melee_defender_hit_effects(
     }
 }
 
+pub fn plan_connected_melee_protective_item_damage_adjustment(
+    context: ConnectedMeleeProtectiveItemDamageAdjustmentContext,
+) -> ConnectedMeleeProtectiveItemDamageAdjustmentPlan {
+    if !context.defender_has_equipment_loadout {
+        return unchanged_connected_melee_protective_item_damage_adjustment(
+            context.running_damage_before,
+            ConnectedMeleeProtectiveItemDamageAdjustmentDecision::UnchangedMissingEquipmentLoadout,
+            None,
+            None,
+            None,
+        );
+    }
+
+    if !context.defender_protective_item_present {
+        return unchanged_connected_melee_protective_item_damage_adjustment(
+            context.running_damage_before,
+            ConnectedMeleeProtectiveItemDamageAdjustmentDecision::UnchangedMissingProtectiveItem,
+            None,
+            None,
+            None,
+        );
+    }
+
+    if context.protective_item_has_blocking_effect {
+        return unchanged_connected_melee_protective_item_damage_adjustment(
+            context.running_damage_before,
+            ConnectedMeleeProtectiveItemDamageAdjustmentDecision::UnchangedBlockedByProtectiveItemEffect,
+            Some(CONNECTED_MELEE_PROTECTIVE_ITEM_BLOCK_EFFECT_CODE),
+            None,
+            None,
+        );
+    }
+
+    if (context.deflection_roll_1_to_100 as i16) >= context.defender_combat_power_score {
+        return unchanged_connected_melee_protective_item_damage_adjustment(
+            context.running_damage_before,
+            ConnectedMeleeProtectiveItemDamageAdjustmentDecision::UnchangedFailedDeflectionRoll,
+            Some(CONNECTED_MELEE_PROTECTIVE_ITEM_BLOCK_EFFECT_CODE),
+            Some(context.defender_combat_power_score),
+            Some(context.deflection_roll_1_to_100),
+        );
+    }
+
+    let strong_deflection =
+        (context.strong_deflection_roll_1_to_100 as i16) < context.defender_combat_power_score;
+    let (decision, damage_after_adjustment, durability_reduction, partial_deflection_damage_roll) =
+        if strong_deflection {
+            (
+                ConnectedMeleeProtectiveItemDamageAdjustmentDecision::ReducedToOneByStrongDeflection,
+                CONNECTED_MELEE_PROTECTIVE_ITEM_DAMAGE_FLOOR,
+                context.running_damage_before
+                    / CONNECTED_MELEE_PROTECTIVE_ITEM_DURABILITY_DIVISOR,
+                None,
+            )
+        } else {
+            let absorbed_damage = context
+                .running_damage_before
+                .wrapping_sub(context.partial_deflection_damage_roll);
+            let candidate_damage = context.running_damage_before.wrapping_sub(absorbed_damage);
+            (
+                ConnectedMeleeProtectiveItemDamageAdjustmentDecision::ReducedByPartialDeflection,
+                if candidate_damage <= 0 {
+                    CONNECTED_MELEE_PROTECTIVE_ITEM_DAMAGE_FLOOR
+                } else {
+                    candidate_damage
+                },
+                absorbed_damage / CONNECTED_MELEE_PROTECTIVE_ITEM_DURABILITY_DIVISOR,
+                Some(context.partial_deflection_damage_roll),
+            )
+        };
+    let protective_item_durability_after_reduction = subtract_protective_item_durability_byte(
+        context.protective_item_durability_before,
+        durability_reduction,
+    );
+    let protective_item_breaks = protective_item_durability_after_reduction == 0;
+
+    ConnectedMeleeProtectiveItemDamageAdjustmentPlan {
+        decision,
+        checked_blocking_effect_code: Some(CONNECTED_MELEE_PROTECTIVE_ITEM_BLOCK_EFFECT_CODE),
+        checked_combat_power_effect_code: Some(
+            CONNECTED_MELEE_PROTECTIVE_ITEM_COMBAT_POWER_EFFECT_CODE,
+        ),
+        defender_combat_power_score: Some(context.defender_combat_power_score),
+        deflection_roll_1_to_100: Some(context.deflection_roll_1_to_100),
+        emits_current_defender_start_message: context.defender_is_current_actor,
+        emits_non_current_defender_start_message: !context.defender_is_current_actor,
+        strong_deflection_roll_1_to_100: Some(context.strong_deflection_roll_1_to_100),
+        emits_strong_deflection_message: strong_deflection,
+        partial_deflection_damage_roll,
+        emits_partial_deflection_message: !strong_deflection,
+        durability_reduction: Some(durability_reduction),
+        protective_item_durability_after_reduction: Some(
+            protective_item_durability_after_reduction,
+        ),
+        emits_deflection_end_message: true,
+        flushes_display_after_deflection: true,
+        protective_item_breaks,
+        emits_current_defender_break_message: protective_item_breaks
+            && context.defender_is_current_actor,
+        creates_blocking_effect_child: protective_item_breaks,
+        attached_blocking_effect_code: protective_item_breaks
+            .then_some(CONNECTED_MELEE_PROTECTIVE_ITEM_BLOCK_EFFECT_CODE),
+        protective_item_durability_after_break_reset: protective_item_breaks.then_some(1),
+        damage_after_adjustment,
+    }
+}
+
 pub fn plan_connected_melee_primary_weapon_hit_effects(
     context: ConnectedMeleePrimaryWeaponHitEffectContext,
 ) -> ConnectedMeleeWeaponHitEffectPlan {
@@ -912,6 +1074,43 @@ fn skipped_connected_melee_secondary_weapon_hit_effects(
         damage_after_hit_effects: running_damage_before,
         exits_after_hit_effect_resolver_disabled_defender: false,
     }
+}
+
+fn unchanged_connected_melee_protective_item_damage_adjustment(
+    running_damage_before: i16,
+    decision: ConnectedMeleeProtectiveItemDamageAdjustmentDecision,
+    checked_blocking_effect_code: Option<u16>,
+    defender_combat_power_score: Option<i16>,
+    deflection_roll_1_to_100: Option<u16>,
+) -> ConnectedMeleeProtectiveItemDamageAdjustmentPlan {
+    ConnectedMeleeProtectiveItemDamageAdjustmentPlan {
+        decision,
+        checked_blocking_effect_code,
+        checked_combat_power_effect_code: defender_combat_power_score
+            .map(|_| CONNECTED_MELEE_PROTECTIVE_ITEM_COMBAT_POWER_EFFECT_CODE),
+        defender_combat_power_score,
+        deflection_roll_1_to_100,
+        emits_current_defender_start_message: false,
+        emits_non_current_defender_start_message: false,
+        strong_deflection_roll_1_to_100: None,
+        emits_strong_deflection_message: false,
+        partial_deflection_damage_roll: None,
+        emits_partial_deflection_message: false,
+        durability_reduction: None,
+        protective_item_durability_after_reduction: None,
+        emits_deflection_end_message: false,
+        flushes_display_after_deflection: false,
+        protective_item_breaks: false,
+        emits_current_defender_break_message: false,
+        creates_blocking_effect_child: false,
+        attached_blocking_effect_code: None,
+        protective_item_durability_after_break_reset: None,
+        damage_after_adjustment: running_damage_before,
+    }
+}
+
+fn subtract_protective_item_durability_byte(durability: u8, reduction: i16) -> u8 {
+    durability.wrapping_sub(reduction as u8)
 }
 
 pub const fn connected_melee_wound_ratio(
@@ -1262,6 +1461,21 @@ mod tests {
             running_damage_before: 12,
             defender_hit_effect_callback_selector: Some(7),
             damage_adjustment_result: 9,
+        }
+    }
+
+    fn protection_context() -> ConnectedMeleeProtectiveItemDamageAdjustmentContext {
+        ConnectedMeleeProtectiveItemDamageAdjustmentContext {
+            running_damage_before: 20,
+            defender_has_equipment_loadout: true,
+            defender_protective_item_present: true,
+            protective_item_has_blocking_effect: false,
+            defender_combat_power_score: 50,
+            deflection_roll_1_to_100: 49,
+            defender_is_current_actor: true,
+            strong_deflection_roll_1_to_100: 49,
+            partial_deflection_damage_roll: 7,
+            protective_item_durability_before: 10,
         }
     }
 
@@ -1888,6 +2102,188 @@ mod tests {
         assert!(plan.dispatches_callback);
         assert_eq!(plan.damage_before_adjustment, 40);
         assert_eq!(plan.damage_after_adjustment, -3);
+    }
+
+    #[test]
+    fn connected_melee_protective_item_adjustment_skips_missing_equipment_loadout() {
+        let mut context = protection_context();
+        context.defender_has_equipment_loadout = false;
+
+        let plan = plan_connected_melee_protective_item_damage_adjustment(context);
+
+        assert_eq!(
+            plan.decision,
+            ConnectedMeleeProtectiveItemDamageAdjustmentDecision::UnchangedMissingEquipmentLoadout
+        );
+        assert_eq!(plan.checked_blocking_effect_code, None);
+        assert_eq!(plan.checked_combat_power_effect_code, None);
+        assert_eq!(plan.deflection_roll_1_to_100, None);
+        assert_eq!(plan.damage_after_adjustment, context.running_damage_before);
+    }
+
+    #[test]
+    fn connected_melee_protective_item_adjustment_skips_missing_protective_item() {
+        let mut context = protection_context();
+        context.defender_protective_item_present = false;
+
+        let plan = plan_connected_melee_protective_item_damage_adjustment(context);
+
+        assert_eq!(
+            plan.decision,
+            ConnectedMeleeProtectiveItemDamageAdjustmentDecision::UnchangedMissingProtectiveItem
+        );
+        assert_eq!(plan.checked_blocking_effect_code, None);
+        assert_eq!(plan.defender_combat_power_score, None);
+        assert_eq!(plan.damage_after_adjustment, context.running_damage_before);
+    }
+
+    #[test]
+    fn connected_melee_protective_item_adjustment_skips_blocking_effect() {
+        let mut context = protection_context();
+        context.protective_item_has_blocking_effect = true;
+
+        let plan = plan_connected_melee_protective_item_damage_adjustment(context);
+
+        assert_eq!(
+            plan.decision,
+            ConnectedMeleeProtectiveItemDamageAdjustmentDecision::UnchangedBlockedByProtectiveItemEffect
+        );
+        assert_eq!(
+            plan.checked_blocking_effect_code,
+            Some(CONNECTED_MELEE_PROTECTIVE_ITEM_BLOCK_EFFECT_CODE)
+        );
+        assert_eq!(plan.checked_combat_power_effect_code, None);
+        assert_eq!(plan.deflection_roll_1_to_100, None);
+        assert_eq!(plan.damage_after_adjustment, context.running_damage_before);
+    }
+
+    #[test]
+    fn connected_melee_protective_item_adjustment_requires_strict_deflection_roll() {
+        let mut context = protection_context();
+        context.deflection_roll_1_to_100 = context.defender_combat_power_score as u16;
+
+        let miss = plan_connected_melee_protective_item_damage_adjustment(context);
+
+        assert_eq!(
+            miss.decision,
+            ConnectedMeleeProtectiveItemDamageAdjustmentDecision::UnchangedFailedDeflectionRoll
+        );
+        assert_eq!(
+            miss.checked_combat_power_effect_code,
+            Some(CONNECTED_MELEE_PROTECTIVE_ITEM_COMBAT_POWER_EFFECT_CODE)
+        );
+        assert_eq!(miss.defender_combat_power_score, Some(50));
+        assert_eq!(miss.deflection_roll_1_to_100, Some(50));
+        assert_eq!(miss.damage_after_adjustment, context.running_damage_before);
+
+        context.deflection_roll_1_to_100 = 49;
+        let hit = plan_connected_melee_protective_item_damage_adjustment(context);
+
+        assert_ne!(
+            hit.decision,
+            ConnectedMeleeProtectiveItemDamageAdjustmentDecision::UnchangedFailedDeflectionRoll
+        );
+        assert_eq!(hit.deflection_roll_1_to_100, Some(49));
+    }
+
+    #[test]
+    fn connected_melee_protective_item_adjustment_strong_deflection_reduces_to_one() {
+        let plan = plan_connected_melee_protective_item_damage_adjustment(protection_context());
+
+        assert_eq!(
+            plan.decision,
+            ConnectedMeleeProtectiveItemDamageAdjustmentDecision::ReducedToOneByStrongDeflection
+        );
+        assert!(plan.emits_current_defender_start_message);
+        assert!(!plan.emits_non_current_defender_start_message);
+        assert_eq!(plan.strong_deflection_roll_1_to_100, Some(49));
+        assert!(plan.emits_strong_deflection_message);
+        assert_eq!(plan.partial_deflection_damage_roll, None);
+        assert_eq!(plan.durability_reduction, Some(5));
+        assert_eq!(plan.protective_item_durability_after_reduction, Some(5));
+        assert!(plan.emits_deflection_end_message);
+        assert!(plan.flushes_display_after_deflection);
+        assert!(!plan.protective_item_breaks);
+        assert_eq!(
+            plan.damage_after_adjustment,
+            CONNECTED_MELEE_PROTECTIVE_ITEM_DAMAGE_FLOOR
+        );
+    }
+
+    #[test]
+    fn connected_melee_protective_item_adjustment_partial_deflection_uses_damage_roll() {
+        let mut context = protection_context();
+        context.defender_is_current_actor = false;
+        context.strong_deflection_roll_1_to_100 = context.defender_combat_power_score as u16;
+
+        let plan = plan_connected_melee_protective_item_damage_adjustment(context);
+
+        assert_eq!(
+            plan.decision,
+            ConnectedMeleeProtectiveItemDamageAdjustmentDecision::ReducedByPartialDeflection
+        );
+        assert!(!plan.emits_current_defender_start_message);
+        assert!(plan.emits_non_current_defender_start_message);
+        assert_eq!(plan.strong_deflection_roll_1_to_100, Some(50));
+        assert!(!plan.emits_strong_deflection_message);
+        assert_eq!(plan.partial_deflection_damage_roll, Some(7));
+        assert!(plan.emits_partial_deflection_message);
+        assert_eq!(plan.durability_reduction, Some(3));
+        assert_eq!(plan.protective_item_durability_after_reduction, Some(7));
+        assert_eq!(plan.damage_after_adjustment, 7);
+    }
+
+    #[test]
+    fn connected_melee_protective_item_adjustment_floors_partial_damage_to_one() {
+        let mut context = protection_context();
+        context.strong_deflection_roll_1_to_100 = context.defender_combat_power_score as u16;
+        context.partial_deflection_damage_roll = 0;
+
+        let plan = plan_connected_melee_protective_item_damage_adjustment(context);
+
+        assert_eq!(
+            plan.decision,
+            ConnectedMeleeProtectiveItemDamageAdjustmentDecision::ReducedByPartialDeflection
+        );
+        assert_eq!(plan.partial_deflection_damage_roll, Some(0));
+        assert_eq!(
+            plan.damage_after_adjustment,
+            CONNECTED_MELEE_PROTECTIVE_ITEM_DAMAGE_FLOOR
+        );
+    }
+
+    #[test]
+    fn connected_melee_protective_item_adjustment_exact_zero_durability_breaks_item() {
+        let mut context = protection_context();
+        context.protective_item_durability_before = 5;
+
+        let plan = plan_connected_melee_protective_item_damage_adjustment(context);
+
+        assert_eq!(plan.protective_item_durability_after_reduction, Some(0));
+        assert!(plan.protective_item_breaks);
+        assert!(plan.emits_current_defender_break_message);
+        assert!(plan.creates_blocking_effect_child);
+        assert_eq!(
+            plan.attached_blocking_effect_code,
+            Some(CONNECTED_MELEE_PROTECTIVE_ITEM_BLOCK_EFFECT_CODE)
+        );
+        assert_eq!(plan.protective_item_durability_after_break_reset, Some(1));
+    }
+
+    #[test]
+    fn connected_melee_protective_item_adjustment_wrapped_durability_does_not_break() {
+        let mut context = protection_context();
+        context.protective_item_durability_before = 2;
+
+        let plan = plan_connected_melee_protective_item_damage_adjustment(context);
+
+        assert_eq!(
+            plan.protective_item_durability_after_reduction,
+            Some(u8::MAX - 2)
+        );
+        assert!(!plan.protective_item_breaks);
+        assert!(!plan.creates_blocking_effect_child);
+        assert_eq!(plan.protective_item_durability_after_break_reset, None);
     }
 
     #[test]

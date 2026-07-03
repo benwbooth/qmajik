@@ -155,8 +155,20 @@ translation.
   The defender pre-protection bridge looks up defender hit effect code `0x0405`,
   dispatches the found callback selector when that effect record exists, then
   calls damage-adjustment helper `1721:419a` and replaces the running damage
-  with its return value. The `0d01:2316`, `0x0405` callback selector, and
-  `1721:419a` internals remain later side-effect slices. The defender
+  with its return value. The `1721:419a` helper checks the defender equipment
+  loadout and worn protective item, skips when that item already has blocking
+  child effect `0x008e`, uses defender combat-power effect score `0x041e` to
+  gate a first `07a53(100)` deflection roll, then emits current-defender or
+  non-current defender protection text. A second `07a53(100)` roll chooses
+  strong deflection, reducing damage to `1` and subtracting `damage / 4` from
+  the protective item durability byte, or partial deflection, rolling
+  `07a53(damage)`, reducing damage to that roll floored at `1`, and subtracting
+  absorbed damage divided by `4` from the same durability byte. Durability
+  subtraction wraps as a byte; only an exact zero after the subtraction triggers
+  item breakage, current-defender break text, creation/attachment of blocking
+  child effect `0x008e`, and a durability reset to `1`. The `0d01:2316`,
+  `0x0405` callback selector, and blocking-effect child attachment internals
+  remain later side-effect slices. The defender
   protection slice starts from effect score `0x001d` with base `0`, multiplies
   it by `3` when the defender is not the current actor, caps at `90`, later
   adds defender absorption effect score `0x040a` descriptor byte `+1b`, and
@@ -1016,6 +1028,15 @@ translation.
   effect record exists, selector-zero dispatch behavior, the unconditional
   damage-adjustment helper call, and replacement of running damage with that
   helper's return value.
+- `qmajik::game::combat::plan_connected_melee_protective_item_damage_adjustment`:
+  protective-item damage adjustment helper `1721:419a`. It preserves the
+  equipment/loadout and protective-item presence gates, blocking child effect
+  code `0x008e`, defender combat-power effect `0x041e`, strict first
+  `07a53(100)` deflection roll, current vs non-current defender start-message
+  paths, second `07a53(100)` strong-deflection roll, strong damage reduction to
+  `1`, partial deflection through `07a53(damage)`, durability loss by signed
+  quarter-damage, byte-wrapping durability subtraction, exact-zero item
+  breakage, blocking-effect child creation, and durability reset to `1`.
 - `qmajik::game::combat::plan_connected_melee_wound_report`: wound text
   planning slice from connected-hit helper `337f:0ea3`. It preserves the
   current-attacker damage report, positive-HP wound ratio division, non-positive
