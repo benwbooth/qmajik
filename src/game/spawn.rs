@@ -136,6 +136,38 @@ pub struct RandomSpawnEffectsResult {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct AdventureObjectSpawnTables<'a> {
+    pub effect_words: &'a [u16],
+    pub effect_table: &'a [SpawnEffectTableRecord],
+    pub child_group_words: &'a [u16],
+    pub child_definitions: &'a [SpawnChildDefinition],
+    pub descriptors: &'a [SpawnDescriptorRecord],
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct AdventureObjectSpawnArgs {
+    pub family_selector_arg_06: i16,
+    pub effect_word_arg_0e: i16,
+    pub child_group_arg_10: i16,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum AdventureObjectDescriptorOutcome {
+    SkippedBySelector,
+    SkippedByRandomFinalizationJump,
+    NoEligibleGroup,
+    Allocated(SpawnDescriptorChildrenAllocationResult),
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct AdventureObjectSpawnEffectsOutcome {
+    pub record_index: usize,
+    pub initial_effects: InitialSpawnEffectsResult,
+    pub random_effects: RandomSpawnEffectsResult,
+    pub descriptor_effects: AdventureObjectDescriptorOutcome,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct SpawnDescriptorChildSpec {
     pub word_08: u16,
     pub word_0a: u16,
@@ -908,6 +940,104 @@ where
     })
 }
 
+pub fn spawn_adventure_object_effects_0e896_to_0ee0e<F, H>(
+    records: &mut Vec<SpawnedRecord>,
+    record_head: &mut Option<usize>,
+    children: &mut Vec<SpawnChildRecord>,
+    selection: SpawnTableSelection,
+    variant: SpawnVariantRecord,
+    args: AdventureObjectSpawnArgs,
+    tables: AdventureObjectSpawnTables<'_>,
+    mut one_to_limit: F,
+    mut high_bit_extra_word_10: H,
+) -> Option<AdventureObjectSpawnEffectsOutcome>
+where
+    F: FnMut(u16) -> u16,
+    H: FnMut(usize) -> Option<u16>,
+{
+    let record = initialize_spawned_record(args.family_selector_arg_06, selection, variant);
+    let record_index = insert_spawned_record_after_head(records, record_head, record);
+
+    let initial_effects = {
+        let record = records.get_mut(record_index)?;
+        apply_initial_spawn_effects_0e94a(
+            record,
+            children,
+            variant,
+            tables.effect_words,
+            tables.effect_table,
+            args.effect_word_arg_0e,
+            &mut one_to_limit,
+        )
+    };
+
+    let random_effects = {
+        let record = records.get_mut(record_index)?;
+        apply_random_spawn_effects_0eab2(
+            record,
+            children,
+            variant,
+            args.family_selector_arg_06,
+            selection.effective_depth,
+            &mut one_to_limit,
+        )
+    };
+
+    let descriptor_effects = if random_effects.skipped_by_selector {
+        AdventureObjectDescriptorOutcome::SkippedBySelector
+    } else if random_effects.jump_to_finalization {
+        AdventureObjectDescriptorOutcome::SkippedByRandomFinalizationJump
+    } else {
+        let child_group_word_index = if args.child_group_arg_10 >= 0 {
+            Some(args.child_group_arg_10 as usize)
+        } else {
+            let count = spawn_child_group_count_for_depth(
+                tables.child_group_words,
+                tables.child_definitions,
+                selection.effective_depth,
+            );
+            if count == 0 {
+                None
+            } else {
+                Some(spawn_child_group_word_index(
+                    tables.child_group_words,
+                    one_to_limit(count as u16),
+                ))
+            }
+        };
+
+        match child_group_word_index {
+            Some(word_index) => {
+                let record = records.get_mut(record_index)?;
+                let allocation = allocate_spawn_descriptor_children_0ec48(
+                    record,
+                    children,
+                    tables.child_group_words,
+                    word_index,
+                    tables.descriptors,
+                    selection.effective_depth,
+                    &mut high_bit_extra_word_10,
+                )?;
+                AdventureObjectDescriptorOutcome::Allocated(allocation)
+            }
+            None => AdventureObjectDescriptorOutcome::NoEligibleGroup,
+        }
+    };
+
+    let (record_flags, child_head) = {
+        let record = records.get(record_index)?;
+        (record.flags_10, record.child_head)
+    };
+    finalize_spawn_random_effect_signs(record_flags, child_head, children);
+
+    Some(AdventureObjectSpawnEffectsOutcome {
+        record_index,
+        initial_effects,
+        random_effects,
+        descriptor_effects,
+    })
+}
+
 pub fn next_spawn_descriptor_group_word_index(
     words: &[u16],
     current_index: usize,
@@ -1025,6 +1155,16 @@ mod tests {
             word_1f_flags: 0,
         },
     ];
+
+    fn empty_adventure_object_spawn_tables<'a>() -> AdventureObjectSpawnTables<'a> {
+        AdventureObjectSpawnTables {
+            effect_words: &[],
+            effect_table: &[],
+            child_group_words: &[],
+            child_definitions: &[],
+            descriptors: &[],
+        }
+    }
 
     #[test]
     fn clamp_spawn_depth_matches_function_0e7c6_entry() {
@@ -2371,6 +2511,252 @@ mod tests {
         assert_eq!(children[2].previous, Some(1));
         assert_eq!(children[2].next, None);
         assert_eq!(children[2].word_08, 0x3000);
+    }
+
+    #[test]
+    fn spawn_adventure_object_effects_matches_function_0e896_selector_skip_path() {
+        let mut records = Vec::new();
+        let mut record_head = None;
+        let mut children = Vec::new();
+
+        let outcome = spawn_adventure_object_effects_0e896_to_0ee0e(
+            &mut records,
+            &mut record_head,
+            &mut children,
+            SpawnTableSelection {
+                effective_depth: 5,
+                category_index: 1,
+                variant_index: 2,
+            },
+            SpawnVariantRecord {
+                byte_13: 20,
+                byte_14: 7,
+                ..SpawnVariantRecord::default()
+            },
+            AdventureObjectSpawnArgs {
+                family_selector_arg_06: 5,
+                effect_word_arg_0e: 0,
+                child_group_arg_10: 0,
+            },
+            empty_adventure_object_spawn_tables(),
+            |limit| {
+                assert_eq!(limit, 5);
+                2
+            },
+            |_| panic!("selector skip should not allocate descriptor children"),
+        )
+        .expect("selected adventure object should spawn");
+
+        assert_eq!(
+            outcome,
+            AdventureObjectSpawnEffectsOutcome {
+                record_index: 0,
+                initial_effects: InitialSpawnEffectsResult {
+                    effect_word_index: 0,
+                    allocated_children: 0,
+                },
+                random_effects: RandomSpawnEffectsResult {
+                    allocated_children: 0,
+                    jump_to_finalization: false,
+                    skipped_by_selector: true,
+                },
+                descriptor_effects: AdventureObjectDescriptorOutcome::SkippedBySelector,
+            }
+        );
+        assert_eq!(record_head, Some(0));
+        assert_eq!(records[0].byte_0a, 6);
+        assert_eq!(records[0].byte_0b, 7);
+        assert_eq!(records[0].byte_0c, 20);
+        assert_eq!(records[0].flags_10, 0x0008);
+        assert!(children.is_empty());
+    }
+
+    #[test]
+    fn spawn_adventure_object_effects_matches_function_0e896_random_finalization_jump_path() {
+        let mut records = Vec::new();
+        let mut record_head = None;
+        let mut children = Vec::new();
+        let expected_limits = [
+            8,
+            SPAWN_EFFECT_GATE_ROLL_LIMIT,
+            2,
+            SPAWN_EFFECT_GATE_ROLL_LIMIT,
+        ];
+        let rolls = [4, 13, 2, 10];
+        let mut roll_index = 0;
+
+        let outcome = spawn_adventure_object_effects_0e896_to_0ee0e(
+            &mut records,
+            &mut record_head,
+            &mut children,
+            SpawnTableSelection {
+                effective_depth: 8,
+                category_index: 0,
+                variant_index: 0,
+            },
+            SpawnVariantRecord {
+                word_1f_flags: SPAWN_VARIANT_FLAG_PRIMARY_EFFECT,
+                ..SpawnVariantRecord::default()
+            },
+            AdventureObjectSpawnArgs {
+                family_selector_arg_06: 3,
+                effect_word_arg_0e: 0,
+                child_group_arg_10: 0,
+            },
+            empty_adventure_object_spawn_tables(),
+            |limit| {
+                assert_eq!(limit, expected_limits[roll_index]);
+                let roll = rolls[roll_index];
+                roll_index += 1;
+                roll
+            },
+            |_| panic!("random finalization jump should skip descriptor children"),
+        )
+        .expect("selected adventure object should spawn");
+
+        assert_eq!(roll_index, rolls.len());
+        assert_eq!(
+            outcome.descriptor_effects,
+            AdventureObjectDescriptorOutcome::SkippedByRandomFinalizationJump
+        );
+        assert_eq!(
+            outcome.random_effects,
+            RandomSpawnEffectsResult {
+                allocated_children: 1,
+                jump_to_finalization: true,
+                skipped_by_selector: false,
+            }
+        );
+        assert_eq!(
+            records[0].flags_10,
+            SPAWN_RECORD_FLAG_PRIMARY_RANDOM_EFFECT | 0x0008
+        );
+        assert_eq!(records[0].child_head, Some(1));
+        assert_eq!(children[1].word_08, SPAWN_EFFECT_CODE_PRIMARY_RANDOM);
+        assert_eq!(children[1].word_12, 2);
+        assert_eq!(children[1].next, Some(0));
+        assert_eq!(children[0].word_08, SPAWN_EFFECT_CODE_PRIMARY);
+    }
+
+    #[test]
+    fn spawn_adventure_object_effects_matches_function_0e896_descriptor_then_sign_finalization() {
+        let mut records = Vec::new();
+        let mut record_head = None;
+        let mut children = Vec::new();
+        let child_group_words = [1, 0];
+        let descriptors = [
+            SpawnDescriptorRecord::default(),
+            SpawnDescriptorRecord {
+                word_00: SPAWN_EFFECT_CODE_RANDOM_SIGN_MARKER,
+                ..SpawnDescriptorRecord::default()
+            },
+        ];
+        let expected_limits = [
+            8,
+            SPAWN_EFFECT_GATE_ROLL_LIMIT,
+            2,
+            SPAWN_EFFECT_GATE_ROLL_LIMIT,
+        ];
+        let rolls = [5, 13, 2, 11];
+        let mut roll_index = 0;
+
+        let outcome = spawn_adventure_object_effects_0e896_to_0ee0e(
+            &mut records,
+            &mut record_head,
+            &mut children,
+            SpawnTableSelection {
+                effective_depth: 8,
+                category_index: 0,
+                variant_index: 0,
+            },
+            SpawnVariantRecord {
+                word_1f_flags: SPAWN_VARIANT_FLAG_PRIMARY_EFFECT,
+                ..SpawnVariantRecord::default()
+            },
+            AdventureObjectSpawnArgs {
+                family_selector_arg_06: 3,
+                effect_word_arg_0e: 0,
+                child_group_arg_10: 0,
+            },
+            AdventureObjectSpawnTables {
+                child_group_words: &child_group_words,
+                descriptors: &descriptors,
+                ..empty_adventure_object_spawn_tables()
+            },
+            |limit| {
+                assert_eq!(limit, expected_limits[roll_index]);
+                let roll = rolls[roll_index];
+                roll_index += 1;
+                roll
+            },
+            |_| None,
+        )
+        .expect("selected adventure object should spawn");
+
+        assert_eq!(roll_index, rolls.len());
+        assert_eq!(
+            outcome.descriptor_effects,
+            AdventureObjectDescriptorOutcome::Allocated(SpawnDescriptorChildrenAllocationResult {
+                allocated_children: 1,
+                terminal_group_word_index: 1,
+            })
+        );
+        assert_eq!(records[0].child_head, Some(1));
+        assert_eq!(children[1].word_08, SPAWN_EFFECT_CODE_PRIMARY_RANDOM);
+        assert_eq!(children[1].word_12, 0xfffe);
+        assert_eq!(children[1].next, Some(0));
+        assert_eq!(children[0].next, Some(2));
+        assert_eq!(children[2].previous, Some(0));
+        assert_eq!(children[2].word_08, SPAWN_EFFECT_CODE_RANDOM_SIGN_MARKER);
+    }
+
+    #[test]
+    fn spawn_adventure_object_effects_matches_function_0e896_no_eligible_child_group() {
+        let mut records = Vec::new();
+        let mut record_head = None;
+        let mut children = Vec::new();
+        let child_group_words = [1, 0, 0];
+        let definitions = [
+            SpawnChildDefinition::default(),
+            SpawnChildDefinition {
+                minimum_depth_word_06: 10,
+            },
+        ];
+
+        let outcome = spawn_adventure_object_effects_0e896_to_0ee0e(
+            &mut records,
+            &mut record_head,
+            &mut children,
+            SpawnTableSelection {
+                effective_depth: 5,
+                category_index: 0,
+                variant_index: 0,
+            },
+            SpawnVariantRecord::default(),
+            AdventureObjectSpawnArgs {
+                family_selector_arg_06: 3,
+                effect_word_arg_0e: 0,
+                child_group_arg_10: -1,
+            },
+            AdventureObjectSpawnTables {
+                child_group_words: &child_group_words,
+                child_definitions: &definitions,
+                ..empty_adventure_object_spawn_tables()
+            },
+            |limit| {
+                assert_eq!(limit, 5);
+                1
+            },
+            |_| panic!("ineligible child group should not allocate descriptor children"),
+        )
+        .expect("selected adventure object should spawn");
+
+        assert_eq!(
+            outcome.descriptor_effects,
+            AdventureObjectDescriptorOutcome::NoEligibleGroup
+        );
+        assert_eq!(records[0].flags_10, 0x0008);
+        assert!(children.is_empty());
     }
 
     #[test]
