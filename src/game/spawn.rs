@@ -25,6 +25,9 @@ pub const SPAWN_EFFECT_FINALIZE_MAX_EXCLUSIVE: u16 = 0x0b;
 pub const SPAWN_EFFECT_DEPTH_ROLL_THRESHOLD: i16 = 0x03;
 pub const SPAWN_SELECTOR_SKIP_MIN: i16 = 0x04;
 pub const SPAWN_SELECTOR_SKIP_MAX: i16 = 0x06;
+pub const SPAWN_DESCRIPTOR_HIGH_BIT: u16 = 0x8000;
+pub const SPAWN_DESCRIPTOR_INDEX_MASK: u16 = 0x7fff;
+pub const SPAWN_DESCRIPTOR_APPEND_CONTINUES_FLAG: u16 = 0x0001;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct SpawnCategoryRecord<'a> {
@@ -48,6 +51,15 @@ pub struct SpawnVariantRecord {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub struct SpawnChildDefinition {
     pub minimum_depth_word_06: i16,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct SpawnDescriptorRecord {
+    pub word_00: u16,
+    pub word_02: u16,
+    pub word_04: u16,
+    pub word_06: u16,
+    pub word_08_next: u16,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -106,6 +118,17 @@ pub struct SpawnRandomEffectPlan {
     pub record_flag: u16,
     pub effects: [Option<SpawnEffectSpec>; 2],
     pub jump_to_finalization: bool,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct SpawnDescriptorChildSpec {
+    pub word_08: u16,
+    pub word_0a: u16,
+    pub word_0e: u16,
+    pub word_10: u16,
+    pub word_12: u16,
+    pub append_flag: u16,
+    pub next_descriptor_index: Option<usize>,
 }
 
 pub const fn clamp_spawn_depth(depth: i16) -> i16 {
@@ -517,6 +540,40 @@ pub fn resolve_spawn_child_group_word_index(
         None
     } else {
         Some(spawn_child_group_word_index(words, roll_1_to_count))
+    }
+}
+
+pub fn spawn_descriptor_child_spec(
+    descriptor: SpawnDescriptorRecord,
+    depth: i16,
+    high_bit_extra_word_10: u16,
+) -> SpawnDescriptorChildSpec {
+    let high_bit_set = descriptor.word_00 & SPAWN_DESCRIPTOR_HIGH_BIT != 0;
+    let word_12 = if high_bit_set {
+        depth as u16
+    } else {
+        descriptor.word_06
+    };
+    let word_10 = if high_bit_set {
+        high_bit_extra_word_10
+    } else {
+        0
+    };
+    let next_descriptor_index =
+        (descriptor.word_08_next != 0).then_some(descriptor.word_08_next as usize);
+
+    SpawnDescriptorChildSpec {
+        word_08: descriptor.word_00,
+        word_0a: descriptor.word_02,
+        word_0e: descriptor.word_04,
+        word_10,
+        word_12,
+        append_flag: if next_descriptor_index.is_some() {
+            SPAWN_DESCRIPTOR_APPEND_CONTINUES_FLAG
+        } else {
+            0
+        },
+        next_descriptor_index,
     }
 }
 
@@ -1114,6 +1171,62 @@ mod tests {
         assert_eq!(
             resolve_spawn_child_group_word_index(-1, &[0], &definitions, 10, 1),
             None
+        );
+    }
+
+    #[test]
+    fn spawn_descriptor_child_spec_matches_function_0e7c6_descriptor_allocation_args() {
+        assert_eq!(
+            spawn_descriptor_child_spec(
+                SpawnDescriptorRecord {
+                    word_00: 0x1234,
+                    word_02: 0x0022,
+                    word_04: 0x0044,
+                    word_06: 0x0066,
+                    word_08_next: 0,
+                },
+                7,
+                0x9999,
+            ),
+            SpawnDescriptorChildSpec {
+                word_08: 0x1234,
+                word_0a: 0x0022,
+                word_0e: 0x0044,
+                word_10: 0,
+                word_12: 0x0066,
+                append_flag: 0,
+                next_descriptor_index: None,
+            }
+        );
+    }
+
+    #[test]
+    fn spawn_descriptor_child_spec_matches_function_0e7c6_high_bit_descriptor_args() {
+        assert_eq!(
+            spawn_descriptor_child_spec(
+                SpawnDescriptorRecord {
+                    word_00: SPAWN_DESCRIPTOR_HIGH_BIT | 0x0002,
+                    word_02: 0x0022,
+                    word_04: 0x0044,
+                    word_06: 0x0066,
+                    word_08_next: 4,
+                },
+                7,
+                0x5555,
+            ),
+            SpawnDescriptorChildSpec {
+                word_08: SPAWN_DESCRIPTOR_HIGH_BIT | 0x0002,
+                word_0a: 0x0022,
+                word_0e: 0x0044,
+                word_10: 0x5555,
+                word_12: 7,
+                append_flag: SPAWN_DESCRIPTOR_APPEND_CONTINUES_FLAG,
+                next_descriptor_index: Some(4),
+            }
+        );
+        assert_eq!(
+            (SPAWN_DESCRIPTOR_HIGH_BIT | 0x0002) & SPAWN_DESCRIPTOR_INDEX_MASK,
+            2
         );
     }
 

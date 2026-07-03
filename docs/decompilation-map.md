@@ -55,6 +55,10 @@ translation.
   `limit == 0`, it returns `base` without rolling. Otherwise it calls helper
   `07a53(limit)` `count` times using a signed loop comparison and returns
   `base + sum(rolls)` as a 16-bit value.
+- `21b3:00f9` (`21c29` flat): generic child allocation helper. It allocates a
+  record and stores argument `+06` into child word `+08`, `+08` into `+10`,
+  `+0a` into `+12`, `+0c` into `+0e`, and `+0e` into `+0a`; it zeroes child
+  links at `+00/+02/+04/+06`.
 - `0ca45`: object/list table clear. Clears far-pointer tables at
   `[40ac:0012]` length `0x03e8`, `[40ac:000a]` length `0x012c`, and
   `[40ac:000e]` length `0x0041`.
@@ -183,7 +187,15 @@ translation.
   word index into variant list `+19/+1b`; otherwise helper `0e2e3` counts
   eligible groups, zero count jumps to finalization, and nonzero count rolls
   `07a53(count)` before helper `0e35d` maps the one-based group to the word
-  index stored back into argument `+10`.
+  index stored back into argument `+10`. Descriptor child setup at
+  `0ec48..0ed0d` uses descriptor words `+00/+02/+04/+06/+08`. The allocated
+  child gets word `+08 = descriptor.word_00`, `+0a = descriptor.word_02`,
+  `+0e = descriptor.word_04`; if descriptor word `+00 & 0x8000` is set, child
+  word `+12 = depth` and child word `+10` is loaded from table
+  `4ca5:((descriptor.word_00 & 0x7fff) * 0x21 + 0x0b)`, otherwise child word
+  `+12 = descriptor.word_06` and `+10 = 0`. Descriptor word `+08 != 0`
+  appends the child with flag `1` and follows descriptor index `word_08`;
+  zero appends with flag `0` and ends the descriptor chain.
 - `0f4df`: interaction/message side effects around current entity/tile flags.
 
 ## Rust Translation Policy
@@ -258,5 +270,6 @@ translation.
   spawned-record field initialization and after-head list insertion from
   `0e896..0e94a`, helper behavior for `0e259`, `0e2e3`, and `0e35d`, and
   child/effect specifications from `0e94a..0ebda`, plus child-group argument
-  resolution from `0ebda..0ec11`. This does not yet translate allocation,
-  descriptor child chains, or placement side effects later in `0e7c6`.
+  resolution from `0ebda..0ec11` and descriptor child allocation specs from
+  `0ec48..0ed0d`. This does not yet translate concrete allocation/list
+  storage or placement side effects later in `0e7c6`.
