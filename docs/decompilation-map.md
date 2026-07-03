@@ -903,9 +903,10 @@ translation.
 - `qmajik::game::movement::finish_current_actor_occupied_actor_interaction`:
   translation of the `127b:0c00` current-actor occupied-destination interaction
   path at `13823..13882`. It reports the recovered selector-`1` attack-hit
-  sound hook, the follow-up hit-effect call, signed movement turn-delay cost
-  division by the attack turn-delay divisor, wrapping update of the actor
-  turn-delay word, and success return.
+  sound hook, the follow-up hit-effect call, the embedded
+  `resolve_attack_turn_delay_divisor` timing breakdown, signed movement
+  turn-delay cost division by the resolved attack divisor, wrapping update of
+  the actor turn-delay word, and success return.
 - `qmajik::game::combat::resolve_melee_hit_attempt`: translation of the
   deterministic melee hit-threshold, roll, defender target update, and defender
   control-reset timing parts of combat helper `34f9:00dd`. It uses contextual

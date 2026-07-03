@@ -1,3 +1,6 @@
+use crate::game::combat::{
+    resolve_attack_turn_delay_divisor, AttackTurnDelayDivisorOutcome, AttackTurnDelayLoadout,
+};
 use crate::game::direction::Direction;
 use crate::game::sound::{
     OriginalSoundEffect, CURRENT_ACTOR_OCCUPIED_ACTOR_HIT_SOUND_SELECTOR,
@@ -440,10 +443,19 @@ pub struct OccupiedActorMovementOutcome {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct CurrentActorOccupiedActorInteractionContext {
+    pub attack_connected: bool,
+    pub current_actor_combat_power_score: i16,
+    pub current_actor_physical_capacity_effect_score: i16,
+    pub current_actor_attack_turn_delay_loadout: AttackTurnDelayLoadout,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct CurrentActorOccupiedActorInteractionOutcome {
     pub attack_connected: bool,
     pub hit_sound_effect: Option<OriginalSoundEffect>,
     pub apply_hit_effect: bool,
+    pub attack_timing: AttackTurnDelayDivisorOutcome,
     pub attack_turn_delay_divisor: i16,
     pub base_movement_turn_delay_cost: i16,
     pub applied_turn_delay: i16,
@@ -1511,22 +1523,25 @@ where
     }
 }
 
-pub fn finish_current_actor_occupied_actor_interaction<D, C>(
+pub fn finish_current_actor_occupied_actor_interaction<C>(
     actor_turn_delay: &mut ActorTurnDelay,
-    attack_connected: bool,
-    mut attack_turn_delay_divisor: D,
+    context: CurrentActorOccupiedActorInteractionContext,
     mut current_actor_movement_turn_delay_cost: C,
 ) -> CurrentActorOccupiedActorInteractionOutcome
 where
-    D: FnMut() -> i16,
     C: FnMut() -> i16,
 {
-    let hit_sound_effect = attack_connected.then(|| {
+    let hit_sound_effect = context.attack_connected.then(|| {
         OriginalSoundEffect::from_selector(CURRENT_ACTOR_OCCUPIED_ACTOR_HIT_SOUND_SELECTOR)
             .expect("selector 1 is a recovered PC speaker effect")
     });
-    let apply_hit_effect = attack_connected;
-    let attack_turn_delay_divisor = attack_turn_delay_divisor();
+    let apply_hit_effect = context.attack_connected;
+    let attack_timing = resolve_attack_turn_delay_divisor(
+        context.current_actor_combat_power_score,
+        context.current_actor_physical_capacity_effect_score,
+        context.current_actor_attack_turn_delay_loadout,
+    );
+    let attack_turn_delay_divisor = attack_timing.final_divisor;
     assert_ne!(
         attack_turn_delay_divisor, 0,
         "original occupied-actor interaction divisor must not be zero"
@@ -1539,9 +1554,10 @@ where
         .wrapping_add(applied_turn_delay as u16);
 
     CurrentActorOccupiedActorInteractionOutcome {
-        attack_connected,
+        attack_connected: context.attack_connected,
         hit_sound_effect,
         apply_hit_effect,
+        attack_timing,
         attack_turn_delay_divisor,
         base_movement_turn_delay_cost,
         applied_turn_delay,
@@ -1977,6 +1993,23 @@ mod tests {
             destination_actor_flags_2d: 0,
             destination_actor_has_active_target_after_control_reset: false,
             destination_visible_to_current_actor: false,
+        }
+    }
+
+    fn current_actor_occupied_actor_interaction_context(
+        attack_connected: bool,
+    ) -> CurrentActorOccupiedActorInteractionContext {
+        CurrentActorOccupiedActorInteractionContext {
+            attack_connected,
+            current_actor_combat_power_score: 18,
+            current_actor_physical_capacity_effect_score: 10,
+            current_actor_attack_turn_delay_loadout: AttackTurnDelayLoadout {
+                primary_hand: Some(crate::game::combat::AttackTurnDelayItem {
+                    record_index: 3,
+                    delay_weight: 10,
+                }),
+                secondary_hand: None,
+            },
         }
     }
 
@@ -3486,11 +3519,7 @@ mod tests {
 
         let outcome = finish_current_actor_occupied_actor_interaction(
             &mut turn_delay,
-            true,
-            || {
-                calls.borrow_mut().push("attack_turn_delay_divisor");
-                3
-            },
+            current_actor_occupied_actor_interaction_context(true),
             || {
                 calls
                     .borrow_mut()
@@ -3505,6 +3534,21 @@ mod tests {
                 attack_connected: true,
                 hit_sound_effect: Some(OriginalSoundEffect::LongRumbleRoll),
                 apply_hit_effect: true,
+                attack_timing: crate::game::combat::AttackTurnDelayDivisorOutcome {
+                    combat_power_score: 18,
+                    base_divisor: 3,
+                    selected_item: Some(crate::game::combat::AttackTurnDelaySelectedItem {
+                        slot: crate::game::combat::EquippedAttackItemSlot::PrimaryHand,
+                        record_index: 3,
+                        raw_delay_weight: 10,
+                        normalized_delay_weight: 10,
+                    }),
+                    item_delay_weight_for_ratio: 10,
+                    physical_capacity_score: 10,
+                    item_to_capacity_ratio: 1,
+                    adjusted_divisor: 3,
+                    final_divisor: 3,
+                },
                 attack_turn_delay_divisor: 3,
                 base_movement_turn_delay_cost: 10,
                 applied_turn_delay: 4,
@@ -3515,10 +3559,7 @@ mod tests {
         assert_eq!(turn_delay.accumulated_delay, 24);
         assert_eq!(
             calls.into_inner(),
-            [
-                "attack_turn_delay_divisor",
-                "current_actor_movement_turn_delay_cost"
-            ]
+            ["current_actor_movement_turn_delay_cost"]
         );
     }
 
@@ -3526,8 +3567,16 @@ mod tests {
     fn current_actor_occupied_actor_interaction_unconnected_attack_skips_hit_effects() {
         let mut turn_delay = ActorTurnDelay::new(20);
 
-        let outcome =
-            finish_current_actor_occupied_actor_interaction(&mut turn_delay, false, || 4, || 9);
+        let outcome = finish_current_actor_occupied_actor_interaction(
+            &mut turn_delay,
+            CurrentActorOccupiedActorInteractionContext {
+                current_actor_combat_power_score: 18,
+                current_actor_physical_capacity_effect_score: 10,
+                current_actor_attack_turn_delay_loadout: AttackTurnDelayLoadout::default(),
+                ..current_actor_occupied_actor_interaction_context(false)
+            },
+            || 9,
+        );
 
         assert_eq!(
             outcome,
@@ -3535,6 +3584,16 @@ mod tests {
                 attack_connected: false,
                 hit_sound_effect: None,
                 apply_hit_effect: false,
+                attack_timing: crate::game::combat::AttackTurnDelayDivisorOutcome {
+                    combat_power_score: 18,
+                    base_divisor: 3,
+                    selected_item: None,
+                    item_delay_weight_for_ratio: 0,
+                    physical_capacity_score: 10,
+                    item_to_capacity_ratio: 0,
+                    adjusted_divisor: 4,
+                    final_divisor: 4,
+                },
                 attack_turn_delay_divisor: 4,
                 base_movement_turn_delay_cost: 9,
                 applied_turn_delay: 3,
@@ -3549,9 +3608,16 @@ mod tests {
     fn current_actor_occupied_actor_interaction_preserves_signed_division_and_word_wrapping() {
         let mut turn_delay = ActorTurnDelay::new(0);
 
-        let outcome =
-            finish_current_actor_occupied_actor_interaction(&mut turn_delay, false, || 2, || -5);
+        let outcome = finish_current_actor_occupied_actor_interaction(
+            &mut turn_delay,
+            CurrentActorOccupiedActorInteractionContext {
+                current_actor_combat_power_score: 11,
+                ..current_actor_occupied_actor_interaction_context(false)
+            },
+            || -5,
+        );
 
+        assert_eq!(outcome.attack_turn_delay_divisor, 2);
         assert_eq!(outcome.applied_turn_delay, -1);
         assert_eq!(outcome.accumulated_turn_delay, 0xffff);
         assert_eq!(turn_delay.accumulated_delay, 0xffff);
