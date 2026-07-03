@@ -7,9 +7,24 @@ pub const SPAWN_RECORD_LINK_CHANGED_FLAG: u16 = 0x0001;
 pub const SPAWN_VARIANT_FLAG_PRIMARY_EFFECT: u16 = 0x0200;
 pub const SPAWN_VARIANT_FLAG_DISABLES_RECORD_FLAG_0008: u16 = 0x0400;
 pub const SPAWN_VARIANT_FLAG_BYTE_EFFECT: u16 = 0x0800;
+pub const SPAWN_VARIANT_WORD_1D_FLAG_PAIRED_RANDOM_EFFECT: u16 = 0x0400;
+pub const SPAWN_RECORD_FLAG_PRIMARY_RANDOM_EFFECT: u16 = 0x0200;
+pub const SPAWN_RECORD_FLAG_PAIRED_RANDOM_EFFECT: u16 = 0x0100;
 pub const SPAWN_EFFECT_CODE_PRIMARY: u16 = 0x040a;
 pub const SPAWN_EFFECT_CODE_WORD_LIST: u16 = 0x0004;
 pub const SPAWN_EFFECT_CODE_BYTE_FLAG: u16 = 0x000a;
+pub const SPAWN_EFFECT_CODE_PRIMARY_RANDOM: u16 = 0x009b;
+pub const SPAWN_EFFECT_CODE_PAIR_RANDOM_A: u16 = 0x0099;
+pub const SPAWN_EFFECT_CODE_PAIR_RANDOM_B: u16 = 0x009a;
+pub const SPAWN_EFFECT_LINK_PRIMARY_RANDOM: u16 = 0x040a;
+pub const SPAWN_EFFECT_LINK_PAIR_RANDOM_A: u16 = 0x0408;
+pub const SPAWN_EFFECT_LINK_PAIR_RANDOM_B: u16 = 0x0409;
+pub const SPAWN_EFFECT_GATE_ROLL_LIMIT: u16 = 0x14;
+pub const SPAWN_EFFECT_GATE_ACCEPT_MAX_EXCLUSIVE: u16 = 0x0e;
+pub const SPAWN_EFFECT_FINALIZE_MAX_EXCLUSIVE: u16 = 0x0b;
+pub const SPAWN_EFFECT_DEPTH_ROLL_THRESHOLD: i16 = 0x03;
+pub const SPAWN_SELECTOR_SKIP_MIN: i16 = 0x04;
+pub const SPAWN_SELECTOR_SKIP_MAX: i16 = 0x06;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct SpawnCategoryRecord<'a> {
@@ -26,6 +41,7 @@ pub struct SpawnVariantRecord {
     pub minimum_depth_byte_12: u8,
     pub byte_13: u8,
     pub byte_14: u8,
+    pub word_1d_flags: u16,
     pub word_1f_flags: u16,
 }
 
@@ -83,6 +99,13 @@ pub struct SpawnEffectSpec {
 pub struct SpawnWordListEffect {
     pub byte_0a_add: u8,
     pub effect: SpawnEffectSpec,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct SpawnRandomEffectPlan {
+    pub record_flag: u16,
+    pub effects: [Option<SpawnEffectSpec>; 2],
+    pub jump_to_finalization: bool,
 }
 
 pub const fn clamp_spawn_depth(depth: i16) -> i16 {
@@ -325,6 +348,90 @@ pub const fn variant_sets_record_flag_0008(variant: SpawnVariantRecord) -> bool 
     variant.word_1f_flags & SPAWN_VARIANT_FLAG_DISABLES_RECORD_FLAG_0008 == 0
 }
 
+pub const fn selector_skips_remaining_spawn_effects(selector_arg_06: i16) -> bool {
+    selector_arg_06 >= SPAWN_SELECTOR_SKIP_MIN && selector_arg_06 <= SPAWN_SELECTOR_SKIP_MAX
+}
+
+pub fn primary_random_spawn_effect(
+    variant: SpawnVariantRecord,
+    depth: i16,
+    gate_roll_1_to_20: u16,
+    magnitude_roll: u16,
+    finalize_roll_1_to_20: u16,
+) -> Option<SpawnRandomEffectPlan> {
+    if variant.word_1f_flags & SPAWN_VARIANT_FLAG_PRIMARY_EFFECT == 0
+        || gate_roll_1_to_20 >= SPAWN_EFFECT_GATE_ACCEPT_MAX_EXCLUSIVE
+    {
+        return None;
+    }
+
+    let magnitude = if depth < SPAWN_EFFECT_DEPTH_ROLL_THRESHOLD {
+        0
+    } else {
+        magnitude_roll
+    };
+
+    Some(SpawnRandomEffectPlan {
+        record_flag: SPAWN_RECORD_FLAG_PRIMARY_RANDOM_EFFECT,
+        effects: [
+            Some(SpawnEffectSpec {
+                word_08: SPAWN_EFFECT_CODE_PRIMARY_RANDOM,
+                word_0a: 0,
+                word_0e: SPAWN_EFFECT_LINK_PRIMARY_RANDOM,
+                word_10: 0,
+                word_12: magnitude,
+            }),
+            None,
+        ],
+        jump_to_finalization: finalize_roll_1_to_20 < SPAWN_EFFECT_FINALIZE_MAX_EXCLUSIVE,
+    })
+}
+
+pub fn paired_random_spawn_effect(
+    variant: SpawnVariantRecord,
+    depth: i16,
+    gate_roll_1_to_20: u16,
+    first_roll_1_to_3: u16,
+    second_roll: u16,
+    finalize_roll_1_to_20: u16,
+) -> Option<SpawnRandomEffectPlan> {
+    if variant.word_1d_flags & SPAWN_VARIANT_WORD_1D_FLAG_PAIRED_RANDOM_EFFECT == 0
+        || gate_roll_1_to_20 >= SPAWN_EFFECT_GATE_ACCEPT_MAX_EXCLUSIVE
+    {
+        return None;
+    }
+
+    let (first_magnitude, second_magnitude) = if depth < SPAWN_EFFECT_DEPTH_ROLL_THRESHOLD {
+        (0, 0)
+    } else {
+        (
+            first_roll_1_to_3.wrapping_add((depth / 3) as u16),
+            second_roll,
+        )
+    };
+
+    Some(SpawnRandomEffectPlan {
+        record_flag: SPAWN_RECORD_FLAG_PAIRED_RANDOM_EFFECT,
+        effects: [
+            Some(SpawnEffectSpec {
+                word_08: SPAWN_EFFECT_CODE_PAIR_RANDOM_A,
+                word_0a: 0,
+                word_0e: SPAWN_EFFECT_LINK_PAIR_RANDOM_A,
+                word_10: 0,
+                word_12: first_magnitude,
+            }),
+            Some(SpawnEffectSpec {
+                word_08: SPAWN_EFFECT_CODE_PAIR_RANDOM_B,
+                word_0a: 0,
+                word_0e: SPAWN_EFFECT_LINK_PAIR_RANDOM_B,
+                word_10: 0,
+                word_12: second_magnitude,
+            }),
+        ],
+        jump_to_finalization: finalize_roll_1_to_20 < SPAWN_EFFECT_FINALIZE_MAX_EXCLUSIVE,
+    })
+}
+
 pub fn spawn_group_item_count(words: &[u16]) -> usize {
     let mut index = 0;
     let mut count = 0;
@@ -410,6 +517,7 @@ mod tests {
             minimum_depth_byte_12: 1,
             byte_13: 0,
             byte_14: 0,
+            word_1d_flags: 0,
             word_1f_flags: 0,
         },
         SpawnVariantRecord {
@@ -419,6 +527,7 @@ mod tests {
             minimum_depth_byte_12: 5,
             byte_13: 0,
             byte_14: 0,
+            word_1d_flags: 0,
             word_1f_flags: 0,
         },
         SpawnVariantRecord {
@@ -428,6 +537,7 @@ mod tests {
             minimum_depth_byte_12: 10,
             byte_13: 0,
             byte_14: 0,
+            word_1d_flags: 0,
             word_1f_flags: 0,
         },
         SpawnVariantRecord {
@@ -437,6 +547,7 @@ mod tests {
             minimum_depth_byte_12: 2,
             byte_13: 0,
             byte_14: 0,
+            word_1d_flags: 0,
             word_1f_flags: 0,
         },
     ];
@@ -531,6 +642,7 @@ mod tests {
             minimum_depth_byte_12: 5,
             byte_13: 0,
             byte_14: 0,
+            word_1d_flags: 0,
             word_1f_flags: 0,
         }];
         let categories = [SpawnCategoryRecord {
@@ -571,6 +683,7 @@ mod tests {
                     minimum_depth_byte_12: 1,
                     byte_13: 0x34,
                     byte_14: 0x56,
+                    word_1d_flags: 0,
                     word_1f_flags: 0,
                 },
             ),
@@ -779,6 +892,123 @@ mod tests {
             word_1f_flags: SPAWN_VARIANT_FLAG_DISABLES_RECORD_FLAG_0008,
             ..SpawnVariantRecord::default()
         }));
+    }
+
+    #[test]
+    fn selector_skips_remaining_spawn_effects_matches_function_0e7c6_selector_gate() {
+        assert!(!selector_skips_remaining_spawn_effects(3));
+        assert!(selector_skips_remaining_spawn_effects(4));
+        assert!(selector_skips_remaining_spawn_effects(5));
+        assert!(selector_skips_remaining_spawn_effects(6));
+        assert!(!selector_skips_remaining_spawn_effects(7));
+    }
+
+    #[test]
+    fn primary_random_spawn_effect_matches_function_0e7c6_random_009b_branch() {
+        let variant = SpawnVariantRecord {
+            word_1f_flags: SPAWN_VARIANT_FLAG_PRIMARY_EFFECT,
+            ..SpawnVariantRecord::default()
+        };
+
+        assert_eq!(
+            primary_random_spawn_effect(SpawnVariantRecord::default(), 6, 1, 2, 1),
+            None
+        );
+        assert_eq!(primary_random_spawn_effect(variant, 6, 14, 2, 1), None);
+        assert_eq!(
+            primary_random_spawn_effect(variant, 2, 13, 99, 11),
+            Some(SpawnRandomEffectPlan {
+                record_flag: SPAWN_RECORD_FLAG_PRIMARY_RANDOM_EFFECT,
+                effects: [
+                    Some(SpawnEffectSpec {
+                        word_08: SPAWN_EFFECT_CODE_PRIMARY_RANDOM,
+                        word_0a: 0,
+                        word_0e: SPAWN_EFFECT_LINK_PRIMARY_RANDOM,
+                        word_10: 0,
+                        word_12: 0,
+                    }),
+                    None,
+                ],
+                jump_to_finalization: false,
+            })
+        );
+        assert_eq!(
+            primary_random_spawn_effect(variant, 8, 13, 2, 10),
+            Some(SpawnRandomEffectPlan {
+                record_flag: SPAWN_RECORD_FLAG_PRIMARY_RANDOM_EFFECT,
+                effects: [
+                    Some(SpawnEffectSpec {
+                        word_08: SPAWN_EFFECT_CODE_PRIMARY_RANDOM,
+                        word_0a: 0,
+                        word_0e: SPAWN_EFFECT_LINK_PRIMARY_RANDOM,
+                        word_10: 0,
+                        word_12: 2,
+                    }),
+                    None,
+                ],
+                jump_to_finalization: true,
+            })
+        );
+    }
+
+    #[test]
+    fn paired_random_spawn_effect_matches_function_0e7c6_random_0099_009a_branch() {
+        let variant = SpawnVariantRecord {
+            word_1d_flags: SPAWN_VARIANT_WORD_1D_FLAG_PAIRED_RANDOM_EFFECT,
+            ..SpawnVariantRecord::default()
+        };
+
+        assert_eq!(
+            paired_random_spawn_effect(SpawnVariantRecord::default(), 9, 1, 1, 1, 1),
+            None
+        );
+        assert_eq!(paired_random_spawn_effect(variant, 9, 14, 1, 1, 1), None);
+        assert_eq!(
+            paired_random_spawn_effect(variant, 2, 13, 99, 88, 11),
+            Some(SpawnRandomEffectPlan {
+                record_flag: SPAWN_RECORD_FLAG_PAIRED_RANDOM_EFFECT,
+                effects: [
+                    Some(SpawnEffectSpec {
+                        word_08: SPAWN_EFFECT_CODE_PAIR_RANDOM_A,
+                        word_0a: 0,
+                        word_0e: SPAWN_EFFECT_LINK_PAIR_RANDOM_A,
+                        word_10: 0,
+                        word_12: 0,
+                    }),
+                    Some(SpawnEffectSpec {
+                        word_08: SPAWN_EFFECT_CODE_PAIR_RANDOM_B,
+                        word_0a: 0,
+                        word_0e: SPAWN_EFFECT_LINK_PAIR_RANDOM_B,
+                        word_10: 0,
+                        word_12: 0,
+                    }),
+                ],
+                jump_to_finalization: false,
+            })
+        );
+        assert_eq!(
+            paired_random_spawn_effect(variant, 9, 13, 2, 3, 10),
+            Some(SpawnRandomEffectPlan {
+                record_flag: SPAWN_RECORD_FLAG_PAIRED_RANDOM_EFFECT,
+                effects: [
+                    Some(SpawnEffectSpec {
+                        word_08: SPAWN_EFFECT_CODE_PAIR_RANDOM_A,
+                        word_0a: 0,
+                        word_0e: SPAWN_EFFECT_LINK_PAIR_RANDOM_A,
+                        word_10: 0,
+                        word_12: 5,
+                    }),
+                    Some(SpawnEffectSpec {
+                        word_08: SPAWN_EFFECT_CODE_PAIR_RANDOM_B,
+                        word_0a: 0,
+                        word_0e: SPAWN_EFFECT_LINK_PAIR_RANDOM_B,
+                        word_10: 0,
+                        word_12: 3,
+                    }),
+                ],
+                jump_to_finalization: true,
+            })
+        );
     }
 
     #[test]
