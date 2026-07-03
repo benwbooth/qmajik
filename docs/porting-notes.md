@@ -1,0 +1,26 @@
+# Porting Notes
+
+## Graphics
+
+- Prioritize the EGA graphics path for the Rust port. The original distribution
+  includes EGA-specific picture and terrain resources (`EGAPIC`, `EGATERR`,
+  `.EGA` art blobs) and the recovered strings mention EGA high-resolution mode.
+- Keep CGA mode as a secondary compatibility target when practical. Treat
+  `CGAPIC`, `CGAHPIC`, `CGATERR`, and `CGAHTERR` as separate mode-specific
+  asset decoders/palettes rather than forcing them through an EGA-shaped API.
+- Preserve graphics-mode choice in renderer-facing types, but keep gameplay
+  logic mode-neutral unless oracle comparison shows a real gameplay dependency.
+
+## Audio
+
+- Quick Majik uses DOS PC speaker sound. The Rust port should expose recovered
+  sound effects as a small game-audio event stream such as tone frequency,
+  duration, and silence gaps, then render that stream through the host audio
+  backend.
+- Do not model DOS PIT, port I/O, or segmented-memory side effects as gameplay
+  APIs unless oracle comparison proves that hardware-level state changes affect
+  gameplay. Keep any recovered speaker helper addresses in the decompilation
+  map and comments, not in Rust symbol names.
+- Current known gameplay hook: `TrapDoorNearMissOutcome::sound_selector` records
+  the trap-door near-miss sound selector. The next audio slice should identify
+  the sound selector table/helper and translate selectors into speaker events.

@@ -18,7 +18,8 @@ translation.
 - `001a2-0074e`: C/DOS support. Evidence includes stderr write `AH=40`,
   `$` string print `AH=09`, and file open/seek/read/close calls.
 - `0074f-03d52`: Borland graphics/resource/runtime support. Evidence includes
-  graphics driver callbacks through far pointer `[0070]` and `int 10h`.
+  graphics driver callbacks through the callback address at `[0070]` and
+  `int 10h`.
 - `03d53-041d2`: compiler helpers and video wrappers. Evidence includes
   32-bit math helpers and an `int 10h` wrapper at `04003`.
 
@@ -158,12 +159,13 @@ translation.
   emits `you were not blind!` or `it was not blind!` and returns `0`.
 - `21b3:1608` (`23138` flat): adventure-effect callback selector `80`,
   confused random step. It rolls `07a53(20)` and returns `0` unless the roll is
-  `1`. On a trigger, if the source record has a non-null target far pointer in
-  `+0c/+0e` that differs from the active target far pointer in `+10/+12`, it
-  copies `+0c/+0e` into `+10/+12` and returns `0` before any message or
-  movement. Otherwise it emits `WHA' HUH?` only when the source is the current
-  actor, rerolls `07a53(9)` until the keypad result is not `5`, calls direction
-  helper `127b:0c00`, calls movement helper `2844:0008`, and returns `1`.
+  `1`. On a trigger, if the source record has a non-null target record
+  reference in `+0c/+0e` that differs from the active target record reference
+  in `+10/+12`, it copies `+0c/+0e` into `+10/+12` and returns `0` before any
+  message or movement. Otherwise it emits `WHA' HUH?` only when the source is
+  the current actor, rerolls `07a53(9)` until the keypad result is not `5`,
+  calls direction helper `127b:0c00`, calls movement helper `2844:0008`, and
+  returns `1`.
 - `21b3:16b8` (`231e8` flat): adventure-effect callback selector `81`,
   dispel spirit cloud. It calls lookup/helper `041d:2648` with code `0x008b`
   and source record key words `+08` and `+0a`. When a record is found it calls
@@ -251,12 +253,12 @@ translation.
   `+08 == 0x8011`; other visible effect ids still append the actor name and
   `goes out!` suffix. Finally it calls `041d:2dea` to expire the triggering
   effect from the source actor.
-- `0ee1b`: child-list append helper. Arguments are a far pointer to a child
-  head field, a child far pointer, and an append flag. It ORs child word
+- `0ee1b`: child-list append helper. Arguments are a child-head field
+  reference, a child record reference, and an append flag. It ORs child word
   `+0c` with the flag, appends the child after the current tail when the head
   is non-null by updating child `+04/+06` and tail `+00/+02`, or stores the
-  child pointer into the head field when the list is empty.
-- `0ca45`: object/list table clear. Clears far-pointer tables at
+  child reference into the head field when the list is empty.
+- `0ca45`: object/list table clear. Clears record-reference tables at
   `[40ac:0012]` length `0x03e8`, `[40ac:000a]` length `0x012c`, and
   `[40ac:000e]` length `0x0041`.
 - `0c5b3`: directional neighbor tile-word6 blocker predicate. Arguments are
@@ -267,10 +269,10 @@ translation.
   directions `4/6` scan only the side column. A checked tile blocks when
   `word6 == supplied` or `word6 == 8`; `word6 == 3` is not special unless it
   is the supplied value.
-- `06818`: linked-list search helper. Starts from a far pointer argument,
+- `06818`: linked-list search helper. Starts from a record reference argument,
   follows the next pointer at record offset `+00`, and returns the first record
   whose word at offset `+08` matches the key argument.
-- `06863`: linked-list search helper. Starts from a far pointer argument,
+- `06863`: linked-list search helper. Starts from a record reference argument,
   follows the next pointer at record offset `+00`, and returns the first record
   whose word at offset `+0e` matches the key argument.
 - `07a53`: random `1..n` helper.
@@ -286,7 +288,7 @@ translation.
   record's child list at `+14` contains marker `0x045c` via helper `06818`.
   If tile field `+04` is nonzero, it resolves a list through table
   `[40ac:0012]` and rejects if helper `06818` finds marker `0x045c` there.
-- `0cd9d`: position assignment helper. If the target record far pointer is
+- `0cd9d`: position assignment helper. If the target record reference is
   null it returns immediately. If explicit x/y arguments are both nonzero, it
   writes them directly as bytes to record offsets `+0d/+0e` before calling the
   placement side-effect helper. If either coordinate is zero, it repeatedly
@@ -294,18 +296,18 @@ translation.
   bounds helper `09854`, requiring tile field `+06 == 2`, and rejecting the
   same `[40ac:000a]` child-list marker `0x045c` condition used by `0caba`.
   Once a coordinate is accepted, it writes x/y bytes to target offsets
-  `+0d/+0e` and calls placement helper `0b27c` with x, y, and the target far
-  pointer.
+  `+0d/+0e` and calls placement helper `0b27c` with x, y, and the target
+  record reference.
 - `0cec3`: empty-position assignment helper. Explicit nonzero x/y arguments
   are accepted only when tile field `+02 == 0`; otherwise it repeatedly samples
   x/y like `0cd9d`, requires bounds helper `09854`, tile field `+06 == 2`,
   tile field `+02 == 0`, and rejects the same `[40ac:000a]` child-list marker
   `0x045c` before calling placement helper `0b478` with x, y, and the target
-  far pointer.
-- `0b27c`: record placement helper for tile field `+00`. A null target far
-  pointer returns before any state writes. Otherwise it marks aux cell flag
+  record reference.
+- `0b27c`: record placement helper for tile field `+00`. A null target record
+  reference returns before any state writes. Otherwise it marks aux cell flag
   byte `+01 |= 0x01` at the supplied x/y. If tile word `+00` is zero, it scans
-  `[40ac:000a]` slots `1..0x12b` for a null far pointer; slot `0x12b` is
+  `[40ac:000a]` slots `1..0x12b` for a null record reference; slot `0x12b` is
   treated as full even though the table has `0x12c` entries. A free slot is
   written to tile `+00`, the table slot receives the target head, and each
   record in the target `+00/+02` next chain gets bytes `+0d = x`, `+0e = y`.
@@ -313,18 +315,20 @@ translation.
   position bytes, `[40ac:000a][tile.word0]` is replaced with the target head,
   the target tail's `+00/+02` next pointer is set to the old head, and the old
   head's `+04/+06` previous pointer is set to that target tail. If the word0
-  occupancy table is full, it calls the text/message service with the far
-  pointer stored at `[409f:0026]`. Every non-null target branch then calls
-  render helper `041d:3223` with code `0x03f0` and the original target far
-  pointer. The internals of those external text/render services remain pending.
+  occupancy table is full, it calls the text/message service with the original
+  string address stored at `[409f:0026]`. Every non-null target branch then
+  calls render helper `041d:3223` with code `0x03f0` and the original target
+  record reference. The internals of those external text/render services
+  remain pending.
 - `0b0ee`: map-tile feature-chain placement helper for tile field `+04`. It
   marks aux cell flag byte `+01 |= 0x01` at the supplied x/y. If tile word
   `+04` is zero, it scans `[40ac:0012]` slots starting at `1`; slot `0x03e6`
   and above are treated as full even though the scan probes through `0x03e7`.
   A free slot is written to tile `+04` and the word4 table slot receives the
   target chain head. If the word4 occupancy table is full, it calls the
-  text/message service with the far pointer stored at `[409f:0022]`. If tile
-  word `+04` is already nonzero, `[40ac:0012][tile.word4]` is replaced with
+  text/message service with the original string address stored at
+  `[409f:0022]`. If tile word `+04` is already nonzero,
+  `[40ac:0012][tile.word4]` is replaced with
   the target head, the target tail's `+00/+02` next pointer is set to the old
   head, and the old head's `+04/+06` previous pointer is set to that target
   tail. Unlike `0b27c`, this helper does not write target position bytes.
@@ -333,13 +337,14 @@ translation.
   aux cell flag byte `+01 |= 0x01` at x/y. If tile word `+02` is zero, it scans
   `[40ac:000e]` slots `1..0x41`; valid free slots are `1..0x40`. A free slot
   is written to tile `+02` and table slot receives the object pointer. If the
-  table is full, it calls the text/message service with the far pointer stored
-  at `[409f:002a]`. If the tile is already occupied, it calls the same message
-  service with the local string pointer `40ac:0016`. In both failure branches,
-  no tile/table update happens. In every occupancy branch, target bytes
-  `+2b = x` and `+2c = y` are written and the target is passed to
-  `041d:32ee` with render code `0x03f0`. If target far pointer `+1c/+1e` is
-  non-null, `0b57c..0b643` treats it as a two-pointer relation block:
+  table is full, it calls the text/message service with the original string
+  address stored at `[409f:002a]`. If the tile is already occupied, it calls
+  the same message service with the local string pointer `40ac:0016`. In both
+  failure branches, no tile/table update happens. In every occupancy branch,
+  target bytes `+2b = x` and `+2c = y` are written and the target is passed to
+  `041d:32ee` with render code `0x03f0`. If target relation reference
+  `+1c/+1e` is non-null, `0b57c..0b643` treats it as a two-reference relation
+  block:
   relation `+00/+02` receives bytes `+0d = x`, `+0e = y` when non-null, and
   relation `+04/+06` receives the same bytes when non-null and not equal to
   the first pointer. Each written related record is passed to render helper
@@ -387,22 +392,22 @@ translation.
   that table head is non-null. The final state change is
   `cell.word6 = value`.
 - `0af54`: positioned tile word4 list detach helper. Arguments are x, y, and
-  a record far pointer. A null target pointer or exact target word
+  a record reference. A null target reference or exact target word
   `+0c/+0d == 0x0080` returns `1` without state writes. Otherwise it performs
-  the same segment splice/table-head update as `0bac8`, calls external cleanup
+  the same chain-slice splice/table-head update as `0bac8`, calls external cleanup
   helper `337f:0767` with the target pointer, marks aux flag byte
   `+01 |= 0x01` at x/y, and returns `1`.
-- `0bac8`: tile word4 list detach helper. Arguments are a record far pointer,
+- `0bac8`: tile word4 list detach helper. Arguments are a record reference,
   x, and y. Starting at the supplied record it follows `+00/+02` next pointers
   while record word `+0c & 0x0001` is set, making the first unflagged record
-  the detached segment tail. It splices the segment out by wiring
+  the detached chain-slice tail. It splices the chain slice out by wiring
   `start.previous.next` and `tail.next.previous`, updates
   `[40ac:0012][tile.word4]` from the start pointer to `tail.next` when the
   tile word4 table head matches the start, clears tile word `+04` when that
   new table head is null, then clears `tail.next` and `start.previous`.
 - `0af5:1432` (`0c382` flat): tile word0 cleanup service. It returns
   immediately when tile word `+00` is zero. Otherwise it passes the
-  `[40ac:000a][tile.word0]` far pointer to helper `337f:06be`, clears that
+  `[40ac:000a][tile.word0]` record reference to helper `337f:06be`, clears that
   word0 table slot, and then clears tile word `+00`.
 - `0c4e2`: tile word4 cleanup service. It returns immediately when tile word
   `+04` is zero. Otherwise it passes `[40ac:0012][tile.word4]` to helper
@@ -411,7 +416,7 @@ translation.
   word `+02` is zero it returns without calls. Otherwise it resolves
   `[40ac:000e][tile.word2]` and calls local helper `0bfcb`, external helper
   `127b:318a`, and external helper `337f:0555`, in that order, with the
-  resolved far pointer. The wrapper does not directly clear tile word `+02`
+  resolved record reference. The wrapper does not directly clear tile word `+02`
   or the word2 table entry.
 - `0d01d`: random valid tile/entity placement or terrain mutation. Proven
   entry behavior: position must pass `09854`; tile field `+06 == 8` aborts;
@@ -424,9 +429,9 @@ translation.
   `[bp+0a]=0xffff`, `[bp+0c]=depth`, `[bp+0e]=0xffff`, and selector
   `[bp+10]`: `0` for depth `< 6` and second roll `< 0x0f`, `2` for depth
   `< 6` and second roll `>= 0x0f`, otherwise `0xffff`. If `0e7c6` returns a
-  null far pointer the helper aborts; otherwise it passes x/y plus that pointer
-  to placement helper `0cd9d`.
-- `0e22d`: spawn variant count helper. Starting from a far pointer to a
+  null record reference the helper aborts; otherwise it passes x/y plus that
+  reference to placement helper `0cd9d`.
+- `0e22d`: spawn variant count helper. Starting from a reference to a
   33-byte variant record array, it counts records while record byte `+12` is
   less than or equal to the supplied signed depth and while the count is below
   the supplied limit.
@@ -551,11 +556,11 @@ translation.
   100x50 grid initialization loops.
 - `qmajik::game::map::GameMap::tile_index`: column-major tile indexing used
   by `041d3` and `0ba4e`.
-- `qmajik::game::map::{apply_tile_word0_service_0c382,
-  GameMap::set_tile_word6_0ba4e}`: translated tile word0 cleanup service
+- `qmajik::game::map::{clear_tile_word0_chain,
+  GameMap::set_tile_word6_after_cleanup}`: translated tile word0 cleanup service
   `0af5:1432` plus the tile setter state change and cleanup call profile from
   `0ba4e`.
-- `qmajik::game::map::apply_tile_word4_service_0c4e2`: translated tile word4
+- `qmajik::game::map::clear_tile_word4_chain`: translated tile word4
   cleanup service from `0c4e2`.
 - `qmajik::game::map::GameMap::clear_aux_glyphs_and_set_flag1`: translation
   of aux overlay reset `0565b`.
@@ -568,56 +573,56 @@ translation.
 - `qmajik::game::viewport::{clamp_viewport_top, clamp_viewport_left}`:
   translations of clamp helpers `056b0` and `056dd`.
 - `qmajik::game::viewport::{ViewportWindow,
-  viewport_contains_map_tile_05c03,
-  viewport_contains_adventure_object_05bb1}`: translations of the current
+  viewport_contains_map_tile,
+  viewport_contains_adventure_object}`: translations of the current
   viewport-window predicates for explicit map tiles and positioned adventure
   object bytes `+2b/+2c`, preserving the lower-inclusive/upper-exclusive
   comparisons used by `05c03` and `05bb1`.
-- `qmajik::game::linked_record::{find_first_by_word_08,
-  find_first_by_word_0e}`: translations of linked-list search helpers `06818`
+- `qmajik::game::linked_record::{find_first_by_primary_word,
+  find_first_by_effect_word}`: translations of linked-list search helpers `06818`
   and `06863` using offset-named fields until the owning record type is fully
   identified.
 - `qmajik::game::trace`: proven precondition and flag-gate translations for
   trace/visibility helpers `05071` and `052f8`, plus a signed version of the
   playable bounds used by `09854`.
-- `qmajik::game::trace::line_of_sight_map_path_05071`: translated the shared
+- `qmajik::game::trace::line_of_sight_map_path`: translated the shared
   tile-by-tile map path walk from `05071`/`052f8`, including diagonal,
   vertical, horizontal, y-major, x-major, reverse, and zero-length cases. The
   helper preserves the DOS 16-bit low-word multiply and signed divide behavior
   used by the interpolation modes.
-- `qmajik::game::trace::entity_line_of_sight_intermediate_passability_walk_05071`:
+- `qmajik::game::trace::entity_line_of_sight_intermediate_passability_walk`:
   translated the entity-to-tile `05071` intermediate passability pass over the
   walked map tiles, including source-record bypass behavior, passability call
   order, early rejection on blocked non-destination tiles, and the DOS branch
   that lets a blocked destination tile continue into final destination
   handling.
-- `qmajik::game::trace::{actor_line_of_sight_blocking_walk_052f8,
-  actor_line_of_sight_tile_blocker_052f8,
-  word0_child_trace_blocker_without_exception_052f8}`: translated the
+- `qmajik::game::trace::{actor_line_of_sight_blocking_walk,
+  actor_line_of_sight_tile_blocker,
+  word0_child_trace_blocker_without_exception}`: translated the
   actor-to-tile `052f8` object/terrain blocking pass over walked map tiles,
   including word4 marker `0x045c`, word0 child marker `0x045c` with exception
   marker `0x0055`, bypass-selected blockers, word6 terrain blockers `3` and
   `8`, and the DOS branch that treats destination-tile blockers as a success
   path.
-- `qmajik::game::trace::{dungeon_depth_line_of_sight_base_score_23760,
-  map_tile_line_of_sight_score_23760,
+- `qmajik::game::trace::{dungeon_depth_line_of_sight_base_score,
+  map_tile_line_of_sight_score,
   line_of_sight_destination_score_threshold,
   line_of_sight_destination_score_allows,
   line_of_sight_destination_score_gate,
-  entity_line_of_sight_destination_gate_05071}`: translated the destination
+  entity_line_of_sight_destination_gate}`: translated the destination
   map-tile LOS score helper `21b3:1c30`/`23760`, including depth bands,
   word4 feature bonus marker `0x0025`, first-marker scan behavior, the signed
   `destination_score >= 100 - source_score` comparison used by `05071` and
   `052f8`, and the final entity-to-tile `05071` destination gates for missing
   target record, low destination score, and restricted destinations.
-- `qmajik::game::trace::{source_line_of_sight_effect_score_34f90005,
-  adventure_effect_score_2dff6}`: translated the source/actor LOS effect-score
+- `qmajik::game::trace::{source_line_of_sight_effect_score,
+  adventure_effect_score}`: translated the source/actor LOS effect-score
   wrapper and the generic adventure-effect scoring service, including direct
   child-effect scans, related record slot scans, callback-score replacement
   request modeling, signed word `+12` score adjustments, skip rules for effect
   codes `0x0408`, `0x0409`, and `0x040a`, and the default score floor with
   `0x0409`/`0x0418` exceptions.
-- `qmajik::game::trace::reduce_fear_status_effect_21b32f91`: translated
+- `qmajik::game::trace::reduce_fear_status_effect`: translated
   adventure-effect callback selector `28` as the remove-fear/fear-reduction
   effect, including source child/effect lookup for word `+08 == 0x0038`, full
   fear-record removal call plans through `041d:2a22`, linked-list detachment,
@@ -625,70 +630,70 @@ translation.
   non-positive starting reduction behavior, exact-zero behavior when another
   fear record remains, player messages `you are not afraid` /
   `you are less afraid`, and DOS return value `0`.
-- `qmajik::game::trace::attach_source_status_effect_child_21b3283b`:
+- `qmajik::game::trace::attach_source_status_effect_child`:
   translated adventure-effect callback selector `32` as a source child/effect
   mutation, including the `0x03ff` status/effect child field values, magnitude
   copy from the triggering effect's word `+12`, child-list prepend via the
   already translated `0e18a` allocator, old-head previous-link update, and
   DOS return value `0`.
-- `qmajik::game::trace::clear_blindness_status_effect_254c2725`: translated
+- `qmajik::game::trace::clear_blindness_status_effect`: translated
   adventure-effect callback selector `78`, including the source flag `+30`
   blindness bit clear, current-actor vs monster message selection, and DOS
   return value `1` for an actually cleared status or `0` for the not-blind
   paths.
-- `qmajik::game::trace::charmed_random_step_effect_21b3157f`: translated
+- `qmajik::game::trace::charmed_random_step_effect`: translated
   adventure-effect callback selector `37` as the charmed forced-step effect,
   including the 1-in-20 trigger roll, current-actor `you are still charmed`
   message, `2f51:41f9` control-flag call plan, rejected keypad `5` rerolls,
   `127b:0c00` direction setup, `2844:0008` movement call, and DOS return value
   `1` only for the triggered movement path.
-- `qmajik::game::trace::regenerate_actor_hit_points_effect_21b31719`:
+- `qmajik::game::trace::regenerate_actor_hit_points_effect`:
   translated adventure-effect callback selector `66` as actor hit-point
   regeneration, including current-actor vs visible-monster message gates, the
   `0f48:005f` monster-name call plan, `byte +28 / 10 + 1` heal amount, signed
   HP clamp after the raw word add including wrapped-negative behavior, and DOS
   return value `0`.
-- `qmajik::game::trace::trap_door_near_miss_effect_254c1713`: translated
+- `qmajik::game::trace::trap_door_near_miss_effect`: translated
   adventure-effect callback selector `55` as a call plan containing sound
   selector `6`, the trap-door near-miss message, and DOS return value `1`.
-- `qmajik::game::trace::random_move_effect_284406c1`: translated
+- `qmajik::game::trace::random_move_effect`: translated
   adventure-effect callback selector `61` as a movement call plan, including
   the `07a53(10) >= 6` activation gate, rejected keypad `5` rerolls from
   `07a53(9)`, selected keypad direction, and the boundary that returns either
   immediate zero or the still-pending `2844:0cde` movement helper result.
-- `qmajik::game::trace::confused_random_step_effect_21b31608`: translated
+- `qmajik::game::trace::confused_random_step_effect`: translated
   adventure-effect callback selector `80` as the confusion status random-step
   effect, including the 1-in-20 trigger gate, source target-link refresh from
   `+0c/+0e` to `+10/+12`, current-actor `WHA' HUH?` message, rejected keypad
   `5` rerolls, `127b:0c00` direction setup, `2844:0008` movement call, and DOS
   return value split between target refresh/no-trigger `0` and moved `1`.
-- `qmajik::game::trace::dispel_spirit_cloud_effect_21b316b8`: translated
+- `qmajik::game::trace::dispel_spirit_cloud_effect`: translated
   adventure-effect callback selector `81` as a spirit-cloud dispel call plan,
   including the `0x008b` source-keyed lookup, found-record apply call
   `041d:2a22`, success/failure messages, and DOS return value `1` on both
   branches.
-- `qmajik::game::trace::fear_turn_away_effect_21b314cc`: translated
+- `qmajik::game::trace::fear_turn_away_effect`: translated
   adventure-effect callback selector `93` as the fear turn-away resistance and
   message wrapper, including the gated actor-kind values `3`, `5`, `6`, and
   `9`, strict affected-power-greater-than-caster resistance, current-caster
   message gating, ignored helper return value, and DOS return value `0`.
-  `qmajik::game::trace::running_away_fear_effect_21b31399` models the helper's
+  `qmajik::game::trace::running_away_fear_effect` models the helper's
   running-away status child call profile, including the caster-vector direction
   or random non-center fallback, control-flag mode `1`, child effect
   `0x00a9/0x008c/0x0414`, selected direction, current-actor and visible-monster
   messages, monster-name lookup call, and helper return value `1`.
-- `qmajik::game::trace::restore_magic_energy_from_effect_magnitude_2f512cb3`:
+- `qmajik::game::trace::restore_magic_energy_from_effect_magnitude`:
   translated adventure-effect callback selector `97` as the roguelike magic
   energy restoration effect, including source pointer `+14` energy bytes
   `+12/+13`, sign-extended low-word quotient arithmetic, DOS low-byte quotient
   addition, wrap-before-clamp behavior, current-actor message gating, and DOS
   return value `0`.
-- `qmajik::game::trace::fade_matching_magic_aura_effect_2f513869`: translated
+- `qmajik::game::trace::fade_matching_magic_aura_effect`: translated
   adventure-effect callback selector `102` as the magic-aura fade effect,
   including the source `+14` effect-list scan, high-bit aura marker on word
   `+08`, signed strength comparison against the triggering effect magnitude,
   `041d:2ce5` removal call plan, fade message, and DOS return value `1`.
-- `qmajik::game::trace::running_away_status_effect_21b31223`: translated
+- `qmajik::game::trace::running_away_status_effect`: translated
   adventure-effect callback selector `140` as the running-away/fleeing status
   callback installed by selector `93`, including the forced `2844:0cde`
   movement call, `07a53(10) < 4` recovery gate, current-actor and
@@ -697,19 +702,19 @@ translation.
   `041d:19e1`, optional `041d:153a`, and `1de8:2d71`, the
   `you are still running away` message, and DOS return value `1` on every
   path.
-- `qmajik::game::trace::decay_timed_status_effect_21b31904`: translated
+- `qmajik::game::trace::decay_timed_status_effect`: translated
   adventure-effect callback selector `143` as a timed-status decay effect,
   including signed `word +12 / 10` quotient arithmetic, wrapping raw-word
   subtraction, signed expiration check, source-record removal call plan
   `127b:000b`, and DOS return value `1`.
-- `qmajik::game::trace::{protect_from_evil_deity_band_score_effect_21b3249a,
-  protect_from_good_deity_band_score_effect_21b324ea}`: translated
+- `qmajik::game::trace::{protect_from_evil_deity_band_score_effect,
+  protect_from_good_deity_band_score_effect}`: translated
   adventure-effect callback selectors `144` and `145` as roguelike
   deity-band protection score effects, including the `protect from evil` and
   `protect from good` caster deity index byte `+2f` gates, the
   `you feel protected` current-actor message gate, raw triggering-effect
   `word +12` score adjustment, and DOS word-wrapping behavior.
-- `qmajik::game::trace::expire_light_or_darkness_source_effect_21b320b3`:
+- `qmajik::game::trace::expire_light_or_darkness_source_effect`:
   translated adventure-effect callback selector `146` as the light/darkness
   source expiration callback, including source/effect sentinel exits,
   actor-to-tile visibility through `041d:1128`, visible actor-name message
@@ -741,12 +746,12 @@ translation.
   tile_word6_allows_intermediate_trace, tile_allows_basic_intermediate_trace}`:
   base bounds and tile-field checks from intermediate passability helper
   `0cc06`.
-- `qmajik::game::trace::{direction_delta_0c5b3,
-  directional_neighbor_word6_matches_0c5b3}`: directional neighbor strip
+- `qmajik::game::trace::{direction_delta,
+  directional_neighbor_word6_matches}`: directional neighbor strip
   blocker predicate from `0c5b3`, preserving the DOS direction-table deltas,
   row/column groupings, and supplied-or-8 word6 comparison rule.
-- `qmajik::game::trace::{trace_list_contains_word_08,
-  trace_list_has_child_with_word_08, object_lists_allow_intermediate_trace}`:
+- `qmajik::game::trace::{trace_list_contains_record_kind,
+  trace_list_has_child_record_kind, object_lists_allow_intermediate_trace}`:
   object-list marker checks from `0cc06`, using marker id `0x045c` and the
   already translated linked-list search behavior of helper `06818`.
 - `qmajik::game::trace::tile_allows_strict_intermediate_trace`: translation of
@@ -760,12 +765,12 @@ translation.
   model the null-target/direct/random-search branch choice, the
   accepted-coordinate write to target bytes `+0d/+0e`, and the call profile
   for placement helper `0b27c`.
-  `explicit_spawned_adventure_object_position_assignment_0cd9d` models the same
-  direct-position write for records returned by `spawn_adventure_object_0e7c6`,
+  `explicit_spawned_adventure_object_position_assignment` models the same
+  direct-position write for records returned by `spawn_adventure_object`,
   naming the spawned object map-position bytes `+0d/+0e`.
-  `random_position_assignment_search_0cd9d` models the random retry loop over a
+  `random_position_assignment_search` models the random retry loop over a
   caller-supplied candidate stream, including accepted-coordinate writes and
-  the `0b27c` call profile. `place_map_tile_word0_object_chain_0b27c` composes
+  the `0b27c` call profile. `place_map_tile_word0_object_chain` composes
   the translated word0 object-chain placement writes with the table-full
   message and common render-call profile from `0b27c`.
 - `qmajik::game::trace::empty_random_position_candidate_allowed`: random
@@ -774,27 +779,27 @@ translation.
   `empty_random_position_placement_candidate` model accepted-coordinate call
   profiles for placement helper `0b478` and the explicit-position fallback to
   random search when a coordinate is zero or tile word `+02` is occupied.
-  `empty_random_position_placement_search_0cec3` models the random retry loop
+  `empty_random_position_placement_search` models the random retry loop
   over a caller-supplied candidate stream.
-- `qmajik::game::trace::{place_record_0b27c,
-  place_map_tile_feature_chain_0b0ee, place_empty_record_0b478}`: translated
+- `qmajik::game::trace::{place_record,
+  place_map_tile_feature_chain, place_empty_record}`: translated
   immediate placement-helper state writes from `0b27c`, `0b0ee`, and `0b478`:
   aux dirty flag marking, tile word `+00/+04/+02` occupancy slot assignment,
   occupancy table head updates, target chain x/y byte writes for `0b27c`,
   target object `+2b/+2c` writes for `0b478`, and existing-head splices for
   `0b27c`/`0b0ee`. Function `0b0ee` uses the map-tile feature/word4 table but
   rejects slot `0x03e6` and above, and does not write record position bytes.
-- `qmajik::game::trace::place_map_tile_word2_empty_object_0b478`: composes the
+- `qmajik::game::trace::place_map_tile_word2_empty_object`: composes the
   translated `0b478` word2 placement writes with the table-full and
   occupied-tile message identities, target render call `041d:32ee(0x03f0)`,
   and related-record render calls `041d:3223(0x03f0)`.
-- `qmajik::game::trace::propagate_empty_record_related_positions_0b478`:
+- `qmajik::game::trace::propagate_empty_record_related_positions`:
   translated `0b478` relation-block position propagation at `0b57c..0b643`,
   writing x/y bytes to relation pointers `+00/+02` and distinct `+04/+06`.
   It reports which related records would be passed to render helper
   `041d:3223`; visual/proximity service internals remain pending.
-- `qmajik::game::trace::{apply_empty_placement_visual_cell_0b478,
-  empty_placement_notification_calls_0b478}`: translated stateful and
+- `qmajik::game::trace::{apply_empty_placement_visual_cell,
+  empty_placement_notification_calls}`: translated stateful and
   call-planning parts of the `0b478` visual tail. The visual-cell helper
   selects scratch display byte `[4057:0060]` from target byte `+2e` or random
   `07a53(0x3a) + 0x40`, while the aux-grid write always clears aux flag
@@ -803,29 +808,29 @@ translation.
   word `+00` children and tile word `+04` head. The actual renderer,
   text/display, visibility, and notification helper bodies are not translated
   yet.
-- `qmajik::game::trace::remove_empty_record_0bfcb`: translated deterministic
+- `qmajik::game::trace::remove_empty_record`: translated deterministic
   pre-visual removal state from local helper `0bfcb`: old x/y capture from
   target bytes `+2b/+2c`, aux dirty marking, target and relation render-call
   reporting, relation-block position propagation, word2 table/tile clearing
   when the table head matches the target, target coordinate clearing, and
   mismatch message reporting. Renderer/text/BGI service calls are still
   pending.
-- `qmajik::game::trace::apply_empty_record_removal_visual_tail_0bfcb`:
+- `qmajik::game::trace::apply_empty_record_removal_visual_tail`:
   translated the stateful visual tail planner from matched `0bfcb` removals:
   visual/visibility gates, current-record coordinate restore/final clear, aux
   glyph write from the low display byte, and aux dirty-flag clear. Renderer,
   text, and BGI service calls are still reported only as platform boundaries.
-- `qmajik::game::trace::{reset_tile_word6_to_random_position_0b980,
-  mark_tile_word6_after_word0_service_0b9b3}`: translated direct terrain-word
+- `qmajik::game::trace::{reset_tile_word6_to_random_position,
+  mark_tile_word6_after_word0_service}`: translated direct terrain-word
   updates from `0b980` and `0b9b3`; `0b9b3` applies the `0af5:1432` word0
   cleanup service when the tile word `+00` table head is non-null.
-- `qmajik::game::trace::{detach_positioned_tile_word4_segment_0af54,
-  detach_tile_word4_segment_0bac8}`: translated tile word4 list segment detach
-  from `0af54`/`0bac8`, including flagged segment walk, previous/next
+- `qmajik::game::trace::{detach_positioned_tile_feature_chain_slice,
+  detach_tile_feature_chain_slice}`: translated tile word4 list chain-slice detach
+  from `0af54`/`0bac8`, including flagged chain-slice walk, previous/next
   splicing, tile word4 table head update, final edge clears, and the `0af54`
   null/flag skip gates plus aux dirty marking, DOS return value, and external
   cleanup call target.
-- `qmajik::game::trace::tile_word2_service_request_0c44f`: translated
+- `qmajik::game::trace::tile_word2_service_request`: translated
   tile-word2 service/free call profile from `0c44f`, including the no-op
   `tile.word2 == 0` gate and the `0bfcb`, `127b:318a`, `337f:0555` call
   order.
@@ -838,8 +843,8 @@ translation.
   call-profile selection from `0d01d`, after the entry tile and object-list
   rejection checks. `random_mutation_adventure_object_spawn_request` maps that
   proven profile into the typed `AdventureObjectSpawnRequest` used by
-  `spawn_adventure_object_0e7c6`.
-  `place_random_mutation_adventure_object_0d01d` composes the deterministic
+  `spawn_adventure_object`.
+  `place_random_mutation_adventure_object` composes the deterministic
   entry tile gate, object-list rejection, adventure-object spawn, and explicit
   `0cd9d` position assignment path. Random-search placement and deeper
   placement/render side effects remain pending.
@@ -850,21 +855,21 @@ translation.
   `0e896..0e94a`, helper behavior for `0e259`, `0e2e3`, and `0e35d`, and
   concrete initial child/effect application from `0e94a..0ea9e`, concrete
   random-effect application from `0eab2..0ebda`, plus child-group argument resolution
-  from `0ebda..0ec11`. `spawn_adventure_object_0e7c6` exposes the top-level
+  from `0ebda..0ec11`. `spawn_adventure_object` exposes the top-level
   adventure-object record/effect spawn translation over caller-supplied table
   slices, including automatic category and variant selection.
-  `spawn_adventure_object_effects_0e896_to_0ee0e` wires those translated pieces
+  `spawn_adventure_object_effects` wires those translated pieces
   into the selected adventure-object effect pipeline, including selector and
   random-finalization descriptor skips and marker-gated sign finalization.
-  `allocate_spawn_descriptor_children_0ec48`
+  `allocate_spawn_descriptor_children`
   translates the descriptor allocation loop from `0ec48..0ed25`, including
   zero-terminated group scanning, descriptor continuation chains, high-bit
   word `+10` lookup callback, generic child allocation, and append flags.
-  `allocate_spawn_child_0e18a` translates the standalone
+  `prepend_spawn_child` translates the standalone
   child/effect allocation helper, including child field copies, new-child
   prepend, parent child-head update, and old-child previous-link fixup. The
-  generic child allocator `allocate_generic_spawn_child_21c29` and append
-  helper `append_spawn_child_0ee1b` model descriptor child record allocation,
+  generic child allocator `allocate_detached_spawn_child` and append
+  helper `append_spawn_child` model descriptor child record allocation,
   child `+0c` append flags, tail insertion, and empty-list head updates. The
   module also models the marker-gated random-effect sign finalization from
   `0ed3d..0ee0e`. Placement side effects outside the explicit

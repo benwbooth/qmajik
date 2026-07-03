@@ -44,7 +44,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn direction_numbers_match_function_04b4d_tables() {
+    fn direction_numbers_match_original_tables() {
         let cases = [
             ((-5, 7), Direction::DownLeft),
             ((0, 7), Direction::Down),

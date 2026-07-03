@@ -5,7 +5,7 @@ pub const SPAWN_DEPTH_MAX: i16 = 0x1e;
 pub const SPAWN_AUTO_INDEX: i16 = -1;
 pub const SPAWN_RECORD_LINK_CHANGED_FLAG: u16 = 0x0001;
 pub const SPAWN_VARIANT_FLAG_PRIMARY_EFFECT: u16 = 0x0200;
-pub const SPAWN_VARIANT_FLAG_DISABLES_RECORD_FLAG_0008: u16 = 0x0400;
+pub const SPAWN_VARIANT_FLAG_SUPPRESSES_DEFAULT_RECORD_FLAG: u16 = 0x0400;
 pub const SPAWN_VARIANT_FLAG_BYTE_EFFECT: u16 = 0x0800;
 pub const SPAWN_VARIANT_WORD_1D_FLAG_PAIRED_RANDOM_EFFECT: u16 = 0x0400;
 pub const SPAWN_RECORD_FLAG_PRIMARY_RANDOM_EFFECT: u16 = 0x0200;
@@ -353,7 +353,7 @@ pub fn insert_spawned_record_after_head(
     new_index
 }
 
-pub fn allocate_generic_spawn_child_21c29(
+pub fn allocate_detached_spawn_child(
     children: &mut Vec<SpawnChildRecord>,
     effect: SpawnEffectSpec,
 ) -> usize {
@@ -362,7 +362,7 @@ pub fn allocate_generic_spawn_child_21c29(
     new_index
 }
 
-pub fn allocate_spawn_child_0e18a(
+pub fn prepend_spawn_child(
     parent: &mut SpawnedRecord,
     children: &mut Vec<SpawnChildRecord>,
     effect: SpawnEffectSpec,
@@ -383,7 +383,7 @@ pub fn allocate_spawn_child_0e18a(
     new_index
 }
 
-pub fn append_spawn_child_0ee1b(
+pub fn append_spawn_child(
     child_head: &mut Option<usize>,
     children: &mut [SpawnChildRecord],
     child_index: usize,
@@ -451,7 +451,7 @@ pub fn resolve_spawn_effect_word_index(arg_0e: i16, words: &[u16], roll_1_to_cou
     }
 }
 
-pub fn update_spawned_record_byte_0a(
+pub fn update_spawned_record_roll_byte(
     record: &mut SpawnedRecord,
     variant: SpawnVariantRecord,
     roll_1_to_record_depth: u16,
@@ -511,7 +511,7 @@ pub fn byte_flag_spawn_effect(
     })
 }
 
-pub fn apply_initial_spawn_effects_0e94a<F>(
+pub fn apply_initial_spawn_effects<F>(
     record: &mut SpawnedRecord,
     children: &mut Vec<SpawnChildRecord>,
     variant: SpawnVariantRecord,
@@ -526,7 +526,7 @@ where
     let mut allocated_children = 0;
 
     if let Some(effect) = primary_spawn_effect(variant, &mut one_to_limit) {
-        allocate_spawn_child_0e18a(record, children, effect);
+        prepend_spawn_child(record, children, effect);
         allocated_children += 1;
     }
 
@@ -541,7 +541,7 @@ where
         }
     };
 
-    update_spawned_record_byte_0a(
+    update_spawned_record_roll_byte(
         record,
         variant,
         one_to_limit(record.depth_word_08.max(0) as u16),
@@ -554,16 +554,16 @@ where
         &mut one_to_limit,
     ) {
         record.byte_0a = record.byte_0a.wrapping_add(word_list_effect.byte_0a_add);
-        allocate_spawn_child_0e18a(record, children, word_list_effect.effect);
+        prepend_spawn_child(record, children, word_list_effect.effect);
         allocated_children += 1;
     }
 
     if let Some(effect) = byte_flag_spawn_effect(variant, &mut one_to_limit) {
-        allocate_spawn_child_0e18a(record, children, effect);
+        prepend_spawn_child(record, children, effect);
         allocated_children += 1;
     }
 
-    if variant_sets_record_flag_0008(variant) {
+    if variant_preserves_default_record_flag(variant) {
         record.flags_10 |= 0x0008;
     }
 
@@ -573,8 +573,8 @@ where
     }
 }
 
-pub const fn variant_sets_record_flag_0008(variant: SpawnVariantRecord) -> bool {
-    variant.word_1f_flags & SPAWN_VARIANT_FLAG_DISABLES_RECORD_FLAG_0008 == 0
+pub const fn variant_preserves_default_record_flag(variant: SpawnVariantRecord) -> bool {
+    variant.word_1f_flags & SPAWN_VARIANT_FLAG_SUPPRESSES_DEFAULT_RECORD_FLAG == 0
 }
 
 pub const fn selector_skips_remaining_spawn_effects(selector_arg_06: i16) -> bool {
@@ -661,7 +661,7 @@ pub fn paired_random_spawn_effect(
     })
 }
 
-pub fn apply_random_spawn_effects_0eab2<F>(
+pub fn apply_random_spawn_effects<F>(
     record: &mut SpawnedRecord,
     children: &mut Vec<SpawnChildRecord>,
     variant: SpawnVariantRecord,
@@ -691,7 +691,7 @@ where
         } else {
             one_to_limit((depth / 4) as u16)
         };
-        allocate_spawn_child_0e18a(
+        prepend_spawn_child(
             record,
             children,
             SpawnEffectSpec {
@@ -726,7 +726,7 @@ where
             )
         };
 
-        allocate_spawn_child_0e18a(
+        prepend_spawn_child(
             record,
             children,
             SpawnEffectSpec {
@@ -737,7 +737,7 @@ where
                 word_12: first_magnitude,
             },
         );
-        allocate_spawn_child_0e18a(
+        prepend_spawn_child(
             record,
             children,
             SpawnEffectSpec {
@@ -900,7 +900,7 @@ impl SpawnDescriptorChildSpec {
     }
 }
 
-pub fn allocate_spawn_descriptor_children_0ec48<F>(
+pub fn allocate_spawn_descriptor_children<F>(
     parent: &mut SpawnedRecord,
     children: &mut Vec<SpawnChildRecord>,
     group_words: &[u16],
@@ -932,8 +932,8 @@ where
                 0
             };
             let spec = spawn_descriptor_child_spec(descriptor, depth, high_bit_extra);
-            let child_index = allocate_generic_spawn_child_21c29(children, spec.effect());
-            if !append_spawn_child_0ee1b(
+            let child_index = allocate_detached_spawn_child(children, spec.effect());
+            if !append_spawn_child(
                 &mut parent.child_head,
                 children.as_mut_slice(),
                 child_index,
@@ -958,7 +958,7 @@ where
     })
 }
 
-pub fn spawn_adventure_object_effects_0e896_to_0ee0e<F, H>(
+pub fn spawn_adventure_object_effects<F, H>(
     records: &mut Vec<SpawnedRecord>,
     record_head: &mut Option<usize>,
     children: &mut Vec<SpawnChildRecord>,
@@ -978,7 +978,7 @@ where
 
     let initial_effects = {
         let record = records.get_mut(record_index)?;
-        apply_initial_spawn_effects_0e94a(
+        apply_initial_spawn_effects(
             record,
             children,
             variant,
@@ -991,7 +991,7 @@ where
 
     let random_effects = {
         let record = records.get_mut(record_index)?;
-        apply_random_spawn_effects_0eab2(
+        apply_random_spawn_effects(
             record,
             children,
             variant,
@@ -1027,7 +1027,7 @@ where
         match child_group_word_index {
             Some(word_index) => {
                 let record = records.get_mut(record_index)?;
-                let allocation = allocate_spawn_descriptor_children_0ec48(
+                let allocation = allocate_spawn_descriptor_children(
                     record,
                     children,
                     tables.child_group_words,
@@ -1056,7 +1056,7 @@ where
     })
 }
 
-pub fn spawn_adventure_object_0e7c6<F, H>(
+pub fn spawn_adventure_object<F, H>(
     records: &mut Vec<SpawnedRecord>,
     record_head: &mut Option<usize>,
     children: &mut Vec<SpawnChildRecord>,
@@ -1118,7 +1118,7 @@ where
         variant_index,
     };
 
-    let effects = spawn_adventure_object_effects_0e896_to_0ee0e(
+    let effects = spawn_adventure_object_effects(
         records,
         record_head,
         children,
@@ -1150,17 +1150,21 @@ pub fn finalize_spawn_random_effect_signs(
     child_head: Option<usize>,
     children: &mut [SpawnChildRecord],
 ) {
-    if find_first_spawn_child_by_word_08(children, child_head, SPAWN_EFFECT_CODE_RANDOM_SIGN_MARKER)
-        .is_none()
+    if find_first_spawn_child_by_effect_kind(
+        children,
+        child_head,
+        SPAWN_EFFECT_CODE_RANDOM_SIGN_MARKER,
+    )
+    .is_none()
     {
         return;
     }
 
     if record_flags & SPAWN_RECORD_FLAG_PRIMARY_RANDOM_EFFECT != 0 {
-        negate_first_spawn_child_word_12(children, child_head, SPAWN_EFFECT_CODE_PRIMARY_RANDOM);
+        negate_first_spawn_child_magnitude(children, child_head, SPAWN_EFFECT_CODE_PRIMARY_RANDOM);
     } else if record_flags & SPAWN_RECORD_FLAG_PAIRED_RANDOM_EFFECT != 0 {
-        negate_first_spawn_child_word_12(children, child_head, SPAWN_EFFECT_CODE_PAIR_RANDOM_A);
-        negate_first_spawn_child_word_12(children, child_head, SPAWN_EFFECT_CODE_PAIR_RANDOM_B);
+        negate_first_spawn_child_magnitude(children, child_head, SPAWN_EFFECT_CODE_PAIR_RANDOM_A);
+        negate_first_spawn_child_magnitude(children, child_head, SPAWN_EFFECT_CODE_PAIR_RANDOM_B);
     }
 }
 
@@ -1181,7 +1185,7 @@ fn spawn_child_from_effect(effect: SpawnEffectSpec) -> SpawnChildRecord {
     }
 }
 
-fn find_first_spawn_child_by_word_08(
+fn find_first_spawn_child_by_effect_kind(
     children: &[SpawnChildRecord],
     mut cursor: Option<usize>,
     word_08: u16,
@@ -1198,12 +1202,12 @@ fn find_first_spawn_child_by_word_08(
     None
 }
 
-fn negate_first_spawn_child_word_12(
+fn negate_first_spawn_child_magnitude(
     children: &mut [SpawnChildRecord],
     child_head: Option<usize>,
     word_08: u16,
 ) {
-    if let Some(index) = find_first_spawn_child_by_word_08(children, child_head, word_08) {
+    if let Some(index) = find_first_spawn_child_by_effect_kind(children, child_head, word_08) {
         children[index].word_12 = 0u16.wrapping_sub(children[index].word_12);
     }
 }
@@ -1266,7 +1270,7 @@ mod tests {
     }
 
     #[test]
-    fn clamp_spawn_depth_matches_function_0e7c6_entry() {
+    fn clamp_spawn_depth_matches_original_entry() {
         assert_eq!(clamp_spawn_depth(-5), 1);
         assert_eq!(clamp_spawn_depth(0), 1);
         assert_eq!(clamp_spawn_depth(1), 1);
@@ -1275,7 +1279,7 @@ mod tests {
     }
 
     #[test]
-    fn spawn_category_count_matches_function_0e2ab_sentinel_scan() {
+    fn spawn_category_count_matches_original_sentinel_scan() {
         let categories = [
             SpawnCategoryRecord {
                 sentinel_byte_00: 1,
@@ -1304,7 +1308,7 @@ mod tests {
     }
 
     #[test]
-    fn spawn_variant_count_for_depth_matches_function_0e22d_limit_and_threshold() {
+    fn spawn_variant_count_for_depth_matches_original_limit_and_threshold() {
         assert_eq!(spawn_variant_count_for_depth(&VARIANTS, 4, 0), 0);
         assert_eq!(spawn_variant_count_for_depth(&VARIANTS, 4, 1), 1);
         assert_eq!(spawn_variant_count_for_depth(&VARIANTS, 4, 5), 2);
@@ -1313,7 +1317,7 @@ mod tests {
     }
 
     #[test]
-    fn resolve_spawn_table_selection_matches_function_0e7c6_auto_indices() {
+    fn resolve_spawn_table_selection_matches_original_auto_indices() {
         let categories = [
             SpawnCategoryRecord {
                 sentinel_byte_00: 1,
@@ -1380,7 +1384,7 @@ mod tests {
     }
 
     #[test]
-    fn initialize_spawned_record_matches_function_0e7c6_field_copies() {
+    fn initialize_spawned_record_matches_original_field_copies() {
         assert_eq!(
             initialize_spawned_record(
                 9,
@@ -1419,7 +1423,7 @@ mod tests {
     }
 
     #[test]
-    fn insert_spawned_record_after_head_matches_function_0e7c6_first_record() {
+    fn insert_spawned_record_after_head_matches_original_first_record() {
         let mut records = Vec::new();
         let mut head = None;
 
@@ -1435,7 +1439,7 @@ mod tests {
     }
 
     #[test]
-    fn insert_spawned_record_after_head_matches_function_0e7c6_head_insertion() {
+    fn insert_spawned_record_after_head_matches_original_head_insertion() {
         let mut records = Vec::new();
         let mut head = None;
 
@@ -1458,11 +1462,11 @@ mod tests {
     }
 
     #[test]
-    fn allocate_generic_spawn_child_matches_function_21c29_field_mapping() {
+    fn allocate_generic_spawn_child_matches_original_field_mapping() {
         let mut children = Vec::new();
 
         assert_eq!(
-            allocate_generic_spawn_child_21c29(
+            allocate_detached_spawn_child(
                 &mut children,
                 SpawnEffectSpec {
                     word_08: 0x1111,
@@ -1491,7 +1495,7 @@ mod tests {
     }
 
     #[test]
-    fn append_spawn_child_matches_function_0ee1b_empty_head() {
+    fn append_spawn_child_matches_original_empty_head() {
         let mut children = vec![SpawnChildRecord {
             word_0c: 0x0040,
             word_08: 0x1111,
@@ -1499,7 +1503,7 @@ mod tests {
         }];
         let mut child_head = None;
 
-        assert!(append_spawn_child_0ee1b(
+        assert!(append_spawn_child(
             &mut child_head,
             &mut children,
             0,
@@ -1513,7 +1517,7 @@ mod tests {
     }
 
     #[test]
-    fn append_spawn_child_matches_function_0ee1b_nonempty_tail_append() {
+    fn append_spawn_child_matches_original_nonempty_tail_append() {
         let mut children = vec![
             SpawnChildRecord {
                 next: Some(1),
@@ -1537,7 +1541,7 @@ mod tests {
         ];
         let mut child_head = Some(0);
 
-        assert!(append_spawn_child_0ee1b(
+        assert!(append_spawn_child(
             &mut child_head,
             &mut children,
             2,
@@ -1553,26 +1557,21 @@ mod tests {
     }
 
     #[test]
-    fn append_spawn_child_matches_function_0ee1b_rejects_invalid_child_index() {
+    fn append_spawn_child_matches_original_rejects_invalid_child_index() {
         let mut children = Vec::new();
         let mut child_head = None;
 
-        assert!(!append_spawn_child_0ee1b(
-            &mut child_head,
-            &mut children,
-            0,
-            1,
-        ));
+        assert!(!append_spawn_child(&mut child_head, &mut children, 0, 1,));
         assert_eq!(child_head, None);
     }
 
     #[test]
-    fn allocate_spawn_child_matches_function_0e18a_empty_parent_child_list() {
+    fn allocate_spawn_child_matches_original_empty_parent_child_list() {
         let mut parent = SpawnedRecord::default();
         let mut children = Vec::new();
 
         assert_eq!(
-            allocate_spawn_child_0e18a(
+            prepend_spawn_child(
                 &mut parent,
                 &mut children,
                 SpawnEffectSpec {
@@ -1603,7 +1602,7 @@ mod tests {
     }
 
     #[test]
-    fn allocate_spawn_child_matches_function_0e18a_prepends_and_fixes_old_previous() {
+    fn allocate_spawn_child_matches_original_prepends_and_fixes_old_previous() {
         let mut parent = SpawnedRecord {
             child_head: Some(0),
             ..SpawnedRecord::default()
@@ -1620,7 +1619,7 @@ mod tests {
         }];
 
         assert_eq!(
-            allocate_spawn_child_0e18a(
+            prepend_spawn_child(
                 &mut parent,
                 &mut children,
                 SpawnEffectSpec {
@@ -1642,7 +1641,7 @@ mod tests {
     }
 
     #[test]
-    fn allocate_spawn_child_matches_function_0e18a_preserves_existing_child_chain() {
+    fn allocate_spawn_child_matches_original_preserves_existing_child_chain() {
         let mut parent = SpawnedRecord {
             child_head: Some(0),
             ..SpawnedRecord::default()
@@ -1662,7 +1661,7 @@ mod tests {
             },
         ];
 
-        let new_index = allocate_spawn_child_0e18a(
+        let new_index = prepend_spawn_child(
             &mut parent,
             &mut children,
             SpawnEffectSpec {
@@ -1684,7 +1683,7 @@ mod tests {
     }
 
     #[test]
-    fn primary_spawn_effect_matches_function_0e7c6_flag_0200_child() {
+    fn primary_spawn_effect_matches_original_primary_effect_child() {
         assert_eq!(
             primary_spawn_effect(SpawnVariantRecord::default(), |_| 99),
             None
@@ -1722,7 +1721,7 @@ mod tests {
     }
 
     #[test]
-    fn resolve_spawn_effect_word_index_matches_function_0e7c6_arg_0e_resolution() {
+    fn resolve_spawn_effect_word_index_matches_original_effect_argument_resolution() {
         let words = [7, 8, 0, 9, 0, 0];
 
         assert_eq!(resolve_spawn_effect_word_index(3, &words, 1), 3);
@@ -1732,16 +1731,16 @@ mod tests {
     }
 
     #[test]
-    fn update_spawned_record_byte_0a_matches_function_0e7c6_base_plus_roll() {
+    fn update_spawned_record_roll_byte_matches_original_base_plus_roll() {
         let mut record = SpawnedRecord {
             depth_word_08: 12,
             ..SpawnedRecord::default()
         };
 
-        update_spawned_record_byte_0a(&mut record, SpawnVariantRecord::default(), 5);
+        update_spawned_record_roll_byte(&mut record, SpawnVariantRecord::default(), 5);
         assert_eq!(record.byte_0a, 0x0f);
 
-        update_spawned_record_byte_0a(
+        update_spawned_record_roll_byte(
             &mut record,
             SpawnVariantRecord {
                 byte_13: 34,
@@ -1753,7 +1752,7 @@ mod tests {
     }
 
     #[test]
-    fn spawn_word_list_effect_matches_function_0e7c6_variant_list_child() {
+    fn spawn_word_list_effect_matches_original_variant_list_child() {
         let words = [4, 2, 0];
         let table = [
             SpawnEffectTableRecord::default(),
@@ -1793,7 +1792,7 @@ mod tests {
     }
 
     #[test]
-    fn byte_flag_spawn_effect_matches_function_0e7c6_flag_0800_child() {
+    fn byte_flag_spawn_effect_matches_original_byte_effect_child() {
         assert_eq!(
             byte_flag_spawn_effect(SpawnVariantRecord::default(), |_| 99),
             None
@@ -1828,16 +1827,18 @@ mod tests {
     }
 
     #[test]
-    fn variant_sets_record_flag_0008_matches_function_0e7c6_flag_0400_gate() {
-        assert!(variant_sets_record_flag_0008(SpawnVariantRecord::default()));
-        assert!(!variant_sets_record_flag_0008(SpawnVariantRecord {
-            word_1f_flags: SPAWN_VARIANT_FLAG_DISABLES_RECORD_FLAG_0008,
+    fn variant_preserves_default_record_flag_matches_original_default_record_flag_gate() {
+        assert!(variant_preserves_default_record_flag(
+            SpawnVariantRecord::default()
+        ));
+        assert!(!variant_preserves_default_record_flag(SpawnVariantRecord {
+            word_1f_flags: SPAWN_VARIANT_FLAG_SUPPRESSES_DEFAULT_RECORD_FLAG,
             ..SpawnVariantRecord::default()
         }));
     }
 
     #[test]
-    fn apply_initial_spawn_effects_matches_function_0e94a_full_effect_path() {
+    fn apply_initial_spawn_effects_matches_original_full_effect_path() {
         let mut record = SpawnedRecord {
             depth_word_08: 6,
             ..SpawnedRecord::default()
@@ -1867,7 +1868,7 @@ mod tests {
         let mut roll_index = 0;
 
         assert_eq!(
-            apply_initial_spawn_effects_0e94a(
+            apply_initial_spawn_effects(
                 &mut record,
                 &mut children,
                 variant,
@@ -1910,7 +1911,7 @@ mod tests {
     }
 
     #[test]
-    fn apply_initial_spawn_effects_matches_function_0e94a_empty_word_list_and_flag_skip() {
+    fn apply_initial_spawn_effects_matches_original_empty_word_list_and_flag_skip() {
         let mut record = SpawnedRecord {
             depth_word_08: 5,
             flags_10: 0x0100,
@@ -1920,11 +1921,11 @@ mod tests {
         let mut roll_count = 0;
 
         assert_eq!(
-            apply_initial_spawn_effects_0e94a(
+            apply_initial_spawn_effects(
                 &mut record,
                 &mut children,
                 SpawnVariantRecord {
-                    word_1f_flags: SPAWN_VARIANT_FLAG_DISABLES_RECORD_FLAG_0008,
+                    word_1f_flags: SPAWN_VARIANT_FLAG_SUPPRESSES_DEFAULT_RECORD_FLAG,
                     ..SpawnVariantRecord::default()
                 },
                 &[],
@@ -1950,7 +1951,7 @@ mod tests {
     }
 
     #[test]
-    fn selector_skips_remaining_spawn_effects_matches_function_0e7c6_selector_gate() {
+    fn selector_skips_remaining_spawn_effects_matches_original_selector_gate() {
         assert!(!selector_skips_remaining_spawn_effects(3));
         assert!(selector_skips_remaining_spawn_effects(4));
         assert!(selector_skips_remaining_spawn_effects(5));
@@ -1959,7 +1960,7 @@ mod tests {
     }
 
     #[test]
-    fn apply_random_spawn_effects_matches_function_0eab2_selector_skip() {
+    fn apply_random_spawn_effects_matches_original_selector_skip() {
         let mut record = SpawnedRecord {
             flags_10: 0x0040,
             ..SpawnedRecord::default()
@@ -1967,7 +1968,7 @@ mod tests {
         let mut children = Vec::new();
 
         assert_eq!(
-            apply_random_spawn_effects_0eab2(
+            apply_random_spawn_effects(
                 &mut record,
                 &mut children,
                 SpawnVariantRecord {
@@ -1991,7 +1992,7 @@ mod tests {
     }
 
     #[test]
-    fn apply_random_spawn_effects_matches_function_0eab2_primary_jump() {
+    fn apply_random_spawn_effects_matches_original_primary_jump() {
         let mut record = SpawnedRecord::default();
         let mut children = Vec::new();
         let expected_limits = [
@@ -2003,7 +2004,7 @@ mod tests {
         let mut roll_index = 0;
 
         assert_eq!(
-            apply_random_spawn_effects_0eab2(
+            apply_random_spawn_effects(
                 &mut record,
                 &mut children,
                 SpawnVariantRecord {
@@ -2036,7 +2037,7 @@ mod tests {
     }
 
     #[test]
-    fn apply_random_spawn_effects_matches_function_0eab2_paired_after_primary_gate_failure() {
+    fn apply_random_spawn_effects_matches_original_paired_after_primary_gate_failure() {
         let mut record = SpawnedRecord::default();
         let mut children = Vec::new();
         let expected_limits = [
@@ -2050,7 +2051,7 @@ mod tests {
         let mut roll_index = 0;
 
         assert_eq!(
-            apply_random_spawn_effects_0eab2(
+            apply_random_spawn_effects(
                 &mut record,
                 &mut children,
                 SpawnVariantRecord {
@@ -2088,7 +2089,7 @@ mod tests {
     }
 
     #[test]
-    fn apply_random_spawn_effects_matches_function_0eab2_primary_then_paired() {
+    fn apply_random_spawn_effects_matches_original_primary_then_paired() {
         let mut record = SpawnedRecord::default();
         let mut children = Vec::new();
         let expected_limits = [
@@ -2104,7 +2105,7 @@ mod tests {
         let mut roll_index = 0;
 
         assert_eq!(
-            apply_random_spawn_effects_0eab2(
+            apply_random_spawn_effects(
                 &mut record,
                 &mut children,
                 SpawnVariantRecord {
@@ -2146,7 +2147,7 @@ mod tests {
     }
 
     #[test]
-    fn apply_random_spawn_effects_matches_function_0eab2_low_depth_paired_magnitudes() {
+    fn apply_random_spawn_effects_matches_original_low_depth_paired_magnitudes() {
         let mut record = SpawnedRecord::default();
         let mut children = Vec::new();
         let expected_limits = [SPAWN_EFFECT_GATE_ROLL_LIMIT, SPAWN_EFFECT_GATE_ROLL_LIMIT];
@@ -2154,7 +2155,7 @@ mod tests {
         let mut roll_index = 0;
 
         assert_eq!(
-            apply_random_spawn_effects_0eab2(
+            apply_random_spawn_effects(
                 &mut record,
                 &mut children,
                 SpawnVariantRecord {
@@ -2184,7 +2185,7 @@ mod tests {
     }
 
     #[test]
-    fn primary_random_spawn_effect_matches_function_0e7c6_random_009b_branch() {
+    fn primary_random_spawn_effect_matches_original_primary_random_branch() {
         let variant = SpawnVariantRecord {
             word_1f_flags: SPAWN_VARIANT_FLAG_PRIMARY_EFFECT,
             ..SpawnVariantRecord::default()
@@ -2232,7 +2233,7 @@ mod tests {
     }
 
     #[test]
-    fn paired_random_spawn_effect_matches_function_0e7c6_random_0099_009a_branch() {
+    fn paired_random_spawn_effect_matches_original_paired_random_branch() {
         let variant = SpawnVariantRecord {
             word_1d_flags: SPAWN_VARIANT_WORD_1D_FLAG_PAIRED_RANDOM_EFFECT,
             ..SpawnVariantRecord::default()
@@ -2292,7 +2293,7 @@ mod tests {
     }
 
     #[test]
-    fn spawn_group_item_count_matches_function_0e259_zero_delimited_scan() {
+    fn spawn_group_item_count_matches_original_zero_delimited_scan() {
         assert_eq!(spawn_group_item_count(&[]), 0);
         assert_eq!(spawn_group_item_count(&[0]), 0);
         assert_eq!(spawn_group_item_count(&[7, 8, 0, 9, 0, 0, 10]), 3);
@@ -2300,7 +2301,7 @@ mod tests {
     }
 
     #[test]
-    fn spawn_child_group_count_for_depth_matches_function_0e2e3_depth_scan() {
+    fn spawn_child_group_count_for_depth_matches_original_depth_scan() {
         let definitions = [
             SpawnChildDefinition {
                 minimum_depth_word_06: 0,
@@ -2334,7 +2335,7 @@ mod tests {
     }
 
     #[test]
-    fn spawn_child_group_word_index_matches_function_0e35d_group_scan() {
+    fn spawn_child_group_word_index_matches_original_group_scan() {
         let words = [11, 12, 0, 13, 0, 14, 15, 16, 0, 0];
 
         assert_eq!(spawn_child_group_word_index(&words, 0), 0);
@@ -2346,7 +2347,7 @@ mod tests {
     }
 
     #[test]
-    fn resolve_spawn_child_group_word_index_matches_function_0e7c6_arg_10_resolution() {
+    fn resolve_spawn_child_group_word_index_matches_original_child_group_argument_resolution() {
         let definitions = [
             SpawnChildDefinition {
                 minimum_depth_word_06: 0,
@@ -2379,7 +2380,7 @@ mod tests {
     }
 
     #[test]
-    fn spawn_descriptor_child_spec_matches_function_0e7c6_descriptor_allocation_args() {
+    fn spawn_descriptor_child_spec_matches_original_descriptor_allocation_args() {
         assert_eq!(
             spawn_descriptor_child_spec(
                 SpawnDescriptorRecord {
@@ -2405,7 +2406,7 @@ mod tests {
     }
 
     #[test]
-    fn spawn_descriptor_child_spec_matches_function_0e7c6_high_bit_descriptor_args() {
+    fn spawn_descriptor_child_spec_matches_original_high_bit_descriptor_args() {
         assert_eq!(
             spawn_descriptor_child_spec(
                 SpawnDescriptorRecord {
@@ -2460,7 +2461,7 @@ mod tests {
     }
 
     #[test]
-    fn allocate_spawn_descriptor_children_matches_function_0ec48_single_descriptor() {
+    fn allocate_spawn_descriptor_children_matches_original_single_descriptor() {
         let mut parent = SpawnedRecord::default();
         let mut children = Vec::new();
         let descriptors = [
@@ -2476,7 +2477,7 @@ mod tests {
         ];
 
         assert_eq!(
-            allocate_spawn_descriptor_children_0ec48(
+            allocate_spawn_descriptor_children(
                 &mut parent,
                 &mut children,
                 &[2, 0],
@@ -2508,7 +2509,7 @@ mod tests {
     }
 
     #[test]
-    fn allocate_spawn_descriptor_children_matches_function_0ec48_descriptor_chain_and_high_bit() {
+    fn allocate_spawn_descriptor_children_matches_original_descriptor_chain_and_high_bit() {
         let mut parent = SpawnedRecord::default();
         let mut children = Vec::new();
         let descriptors = [
@@ -2531,7 +2532,7 @@ mod tests {
         ];
 
         assert_eq!(
-            allocate_spawn_descriptor_children_0ec48(
+            allocate_spawn_descriptor_children(
                 &mut parent,
                 &mut children,
                 &[1, 0],
@@ -2565,7 +2566,7 @@ mod tests {
     }
 
     #[test]
-    fn allocate_spawn_descriptor_children_matches_function_0ec48_group_word_loop() {
+    fn allocate_spawn_descriptor_children_matches_original_group_word_loop() {
         let mut parent = SpawnedRecord {
             child_head: Some(0),
             ..SpawnedRecord::default()
@@ -2589,7 +2590,7 @@ mod tests {
         ];
 
         assert_eq!(
-            allocate_spawn_descriptor_children_0ec48(
+            allocate_spawn_descriptor_children(
                 &mut parent,
                 &mut children,
                 &[1, 2, 0],
@@ -2615,12 +2616,12 @@ mod tests {
     }
 
     #[test]
-    fn spawn_adventure_object_effects_matches_function_0e896_selector_skip_path() {
+    fn spawn_adventure_object_effects_matches_original_selector_skip_path() {
         let mut records = Vec::new();
         let mut record_head = None;
         let mut children = Vec::new();
 
-        let outcome = spawn_adventure_object_effects_0e896_to_0ee0e(
+        let outcome = spawn_adventure_object_effects(
             &mut records,
             &mut record_head,
             &mut children,
@@ -2673,7 +2674,7 @@ mod tests {
     }
 
     #[test]
-    fn spawn_adventure_object_effects_matches_function_0e896_random_finalization_jump_path() {
+    fn spawn_adventure_object_effects_matches_original_random_finalization_jump_path() {
         let mut records = Vec::new();
         let mut record_head = None;
         let mut children = Vec::new();
@@ -2686,7 +2687,7 @@ mod tests {
         let rolls = [4, 13, 2, 10];
         let mut roll_index = 0;
 
-        let outcome = spawn_adventure_object_effects_0e896_to_0ee0e(
+        let outcome = spawn_adventure_object_effects(
             &mut records,
             &mut record_head,
             &mut children,
@@ -2740,7 +2741,7 @@ mod tests {
     }
 
     #[test]
-    fn spawn_adventure_object_effects_matches_function_0e896_descriptor_then_sign_finalization() {
+    fn spawn_adventure_object_effects_matches_original_descriptor_then_sign_finalization() {
         let mut records = Vec::new();
         let mut record_head = None;
         let mut children = Vec::new();
@@ -2761,7 +2762,7 @@ mod tests {
         let rolls = [5, 13, 2, 11];
         let mut roll_index = 0;
 
-        let outcome = spawn_adventure_object_effects_0e896_to_0ee0e(
+        let outcome = spawn_adventure_object_effects(
             &mut records,
             &mut record_head,
             &mut children,
@@ -2812,7 +2813,7 @@ mod tests {
     }
 
     #[test]
-    fn spawn_adventure_object_effects_matches_function_0e896_no_eligible_child_group() {
+    fn spawn_adventure_object_effects_matches_original_no_eligible_child_group() {
         let mut records = Vec::new();
         let mut record_head = None;
         let mut children = Vec::new();
@@ -2824,7 +2825,7 @@ mod tests {
             },
         ];
 
-        let outcome = spawn_adventure_object_effects_0e896_to_0ee0e(
+        let outcome = spawn_adventure_object_effects(
             &mut records,
             &mut record_head,
             &mut children,
@@ -2861,7 +2862,7 @@ mod tests {
     }
 
     #[test]
-    fn spawn_adventure_object_matches_function_0e7c6_explicit_table_indices() {
+    fn spawn_adventure_object_matches_original_explicit_table_indices() {
         let mut records = Vec::new();
         let mut record_head = None;
         let mut children = Vec::new();
@@ -2883,7 +2884,7 @@ mod tests {
             },
         ];
 
-        let outcome = spawn_adventure_object_0e7c6(
+        let outcome = spawn_adventure_object(
             &mut records,
             &mut record_head,
             &mut children,
@@ -2928,7 +2929,7 @@ mod tests {
     }
 
     #[test]
-    fn spawn_adventure_object_matches_function_0e7c6_auto_category_and_variant_rolls() {
+    fn spawn_adventure_object_matches_original_auto_category_and_variant_rolls() {
         let mut records = Vec::new();
         let mut record_head = None;
         let mut children = Vec::new();
@@ -2975,7 +2976,7 @@ mod tests {
         let rolls = [2, 2, 4];
         let mut roll_index = 0;
 
-        let outcome = spawn_adventure_object_0e7c6(
+        let outcome = spawn_adventure_object(
             &mut records,
             &mut record_head,
             &mut children,
@@ -3016,7 +3017,7 @@ mod tests {
     }
 
     #[test]
-    fn spawn_adventure_object_matches_function_0e7c6_aborts_when_no_variant_is_eligible() {
+    fn spawn_adventure_object_matches_original_aborts_when_no_variant_is_eligible() {
         let mut records = Vec::new();
         let mut record_head = None;
         let mut children = Vec::new();
@@ -3032,7 +3033,7 @@ mod tests {
         let mut roll_count = 0;
 
         assert_eq!(
-            spawn_adventure_object_0e7c6(
+            spawn_adventure_object(
                 &mut records,
                 &mut record_head,
                 &mut children,
@@ -3063,7 +3064,7 @@ mod tests {
     }
 
     #[test]
-    fn next_spawn_descriptor_group_word_index_matches_function_0e7c6_group_loop() {
+    fn next_spawn_descriptor_group_word_index_matches_original_group_loop() {
         let words = [5, 6, 0, 7, 0];
 
         assert_eq!(next_spawn_descriptor_group_word_index(&words, 0), Some(1));
@@ -3074,7 +3075,7 @@ mod tests {
     }
 
     #[test]
-    fn finalize_spawn_random_effect_signs_matches_function_0e7c6_primary_branch() {
+    fn finalize_spawn_random_effect_signs_matches_original_primary_branch() {
         let mut children = [
             SpawnChildRecord {
                 next: Some(2),
@@ -3107,7 +3108,7 @@ mod tests {
     }
 
     #[test]
-    fn finalize_spawn_random_effect_signs_requires_marker_0080() {
+    fn finalize_spawn_random_effect_signs_requires_marker_child() {
         let mut children = [SpawnChildRecord {
             word_08: SPAWN_EFFECT_CODE_PRIMARY_RANDOM,
             word_12: 5,
@@ -3124,7 +3125,7 @@ mod tests {
     }
 
     #[test]
-    fn finalize_spawn_random_effect_signs_matches_function_0e7c6_paired_branch() {
+    fn finalize_spawn_random_effect_signs_matches_original_paired_branch() {
         let mut children = [
             SpawnChildRecord {
                 next: Some(1),

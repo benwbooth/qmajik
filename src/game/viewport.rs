@@ -28,23 +28,19 @@ pub fn clamp_viewport_left(value: i16) -> i16 {
     value.clamp(0, VIEWPORT_LEFT_MAX)
 }
 
-pub const fn viewport_contains_map_tile_05c03(
-    viewport: ViewportWindow,
-    map_x: i16,
-    map_y: i16,
-) -> bool {
+pub const fn viewport_contains_map_tile(viewport: ViewportWindow, map_x: i16, map_y: i16) -> bool {
     map_x >= viewport.left_x
         && map_x < viewport.left_x + viewport.width_tiles
         && map_y >= viewport.top_y
         && map_y < viewport.top_y + viewport.height_tiles
 }
 
-pub const fn viewport_contains_adventure_object_05bb1(
+pub const fn viewport_contains_adventure_object(
     viewport: ViewportWindow,
     object_map_x_byte_2b: u8,
     object_map_y_byte_2c: u8,
 ) -> bool {
-    viewport_contains_map_tile_05c03(
+    viewport_contains_map_tile(
         viewport,
         object_map_x_byte_2b as i16,
         object_map_y_byte_2c as i16,
@@ -56,7 +52,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn clamp_viewport_top_matches_function_056b0() {
+    fn clamp_viewport_top_matches_original() {
         assert_eq!(clamp_viewport_top(-1), 0);
         assert_eq!(clamp_viewport_top(0), 0);
         assert_eq!(clamp_viewport_top(17), 17);
@@ -65,7 +61,7 @@ mod tests {
     }
 
     #[test]
-    fn clamp_viewport_left_matches_function_056dd() {
+    fn clamp_viewport_left_matches_original() {
         assert_eq!(clamp_viewport_left(-1), 0);
         assert_eq!(clamp_viewport_left(0), 0);
         assert_eq!(clamp_viewport_left(38), 38);
@@ -74,28 +70,28 @@ mod tests {
     }
 
     #[test]
-    fn viewport_contains_map_tile_matches_function_05c03_edges() {
+    fn viewport_contains_map_tile_matches_original_edges() {
         let viewport = ViewportWindow::new(10, 20, 24, 16);
 
-        assert!(viewport_contains_map_tile_05c03(viewport, 10, 20));
-        assert!(viewport_contains_map_tile_05c03(viewport, 33, 35));
+        assert!(viewport_contains_map_tile(viewport, 10, 20));
+        assert!(viewport_contains_map_tile(viewport, 33, 35));
 
-        assert!(!viewport_contains_map_tile_05c03(viewport, 9, 20));
-        assert!(!viewport_contains_map_tile_05c03(viewport, 34, 20));
-        assert!(!viewport_contains_map_tile_05c03(viewport, 10, 19));
-        assert!(!viewport_contains_map_tile_05c03(viewport, 10, 36));
+        assert!(!viewport_contains_map_tile(viewport, 9, 20));
+        assert!(!viewport_contains_map_tile(viewport, 34, 20));
+        assert!(!viewport_contains_map_tile(viewport, 10, 19));
+        assert!(!viewport_contains_map_tile(viewport, 10, 36));
     }
 
     #[test]
-    fn viewport_contains_adventure_object_matches_function_05bb1_bytes_2b_2c() {
+    fn viewport_contains_adventure_object_matches_original_object_position_bytes() {
         let viewport = ViewportWindow::new(10, 20, 24, 16);
 
-        assert!(viewport_contains_adventure_object_05bb1(viewport, 10, 20));
-        assert!(viewport_contains_adventure_object_05bb1(viewport, 33, 35));
+        assert!(viewport_contains_adventure_object(viewport, 10, 20));
+        assert!(viewport_contains_adventure_object(viewport, 33, 35));
 
-        assert!(!viewport_contains_adventure_object_05bb1(viewport, 9, 20));
-        assert!(!viewport_contains_adventure_object_05bb1(viewport, 34, 20));
-        assert!(!viewport_contains_adventure_object_05bb1(viewport, 10, 19));
-        assert!(!viewport_contains_adventure_object_05bb1(viewport, 10, 36));
+        assert!(!viewport_contains_adventure_object(viewport, 9, 20));
+        assert!(!viewport_contains_adventure_object(viewport, 34, 20));
+        assert!(!viewport_contains_adventure_object(viewport, 10, 19));
+        assert!(!viewport_contains_adventure_object(viewport, 10, 36));
     }
 }

@@ -1,11 +1,11 @@
 use crate::game::direction::Direction;
 use crate::game::map::{
-    apply_tile_word0_service_0c382, tile_word0_table_head, AuxCell, TileCell,
+    clear_map_tile_object_chain, map_tile_object_chain_head, AuxCell, TileCell,
     TileWord0ServiceUpdate, AUX_FLAG_01, PLAYABLE_X_MAX, PLAYABLE_X_MIN, PLAYABLE_Y_MAX,
     PLAYABLE_Y_MIN,
 };
 use crate::game::spawn::{
-    allocate_spawn_child_0e18a, spawn_adventure_object_0e7c6, AdventureObjectSpawnOutcome,
+    prepend_spawn_child, spawn_adventure_object, AdventureObjectSpawnOutcome,
     AdventureObjectSpawnRequest, AdventureObjectSpawnTables, SpawnCategoryRecord, SpawnChildRecord,
     SpawnEffectSpec, SpawnedRecord,
 };
@@ -40,7 +40,7 @@ pub const RECORD_FLAG_CAN_ENTER_RESTRICTED_DESTINATION: u8 = 0x40;
 pub const RECORD_FLAG_DISABLED: u8 = 0x80;
 pub const RECORD_FLAG_SKIP_EMPTY_PLACEMENT_NOTIFICATIONS_10: u8 = 0x10;
 pub const RECORD_FLAG_SKIP_EMPTY_PLACEMENT_NOTIFICATIONS_20: u8 = 0x20;
-pub const RECORD_FLAG_DETACH_SEGMENT_CONTINUES_0C: u8 = 0x01;
+pub const RECORD_FLAG_CONTINUES_FEATURE_CHAIN_SLICE: u8 = 0x01;
 pub const RECORD_FLAG_SKIP_POSITIONED_WORD4_DETACH_0C: u8 = 0x80;
 pub const MAP_TILE_WORD0_OBJECT_CHAIN_RENDER_CODE: u16 = 0x03f0;
 pub const MAP_TILE_WORD2_EMPTY_OBJECT_RENDER_CODE: u16 = 0x03f0;
@@ -55,9 +55,9 @@ pub const SOURCE_LINE_OF_SIGHT_EFFECT_CODE: u16 = 0x0410;
 pub const ADVENTURE_EFFECT_SCORE_FLOOR_DEFAULT: i16 = 3;
 pub const ADVENTURE_EFFECT_RELATED_SLOT_COUNT: usize = 0x10;
 pub const ADVENTURE_EFFECT_SKIP_FIRST_TWO_RELATED_SLOTS_CODE: u16 = 0x040a;
-pub const ADVENTURE_EFFECT_DUPLICATE_FIRST_RELATED_SLOT_CODE_408: u16 = 0x0408;
-pub const ADVENTURE_EFFECT_DUPLICATE_FIRST_RELATED_SLOT_CODE_409: u16 = 0x0409;
-pub const ADVENTURE_EFFECT_NO_SCORE_FLOOR_CODE_418: u16 = 0x0418;
+pub const ADVENTURE_EFFECT_DUPLICATE_FIRST_RELATED_SLOT_CODE_A: u16 = 0x0408;
+pub const ADVENTURE_EFFECT_DUPLICATE_FIRST_RELATED_SLOT_CODE_B: u16 = 0x0409;
+pub const ADVENTURE_EFFECT_NO_SCORE_FLOOR_CODE: u16 = 0x0418;
 pub const ADVENTURE_EFFECT_CALLBACK_REMOVE_FEAR_SELECTOR: u16 = 28;
 pub const ADVENTURE_EFFECT_CALLBACK_ATTACH_STATUS_CHILD_SELECTOR: u16 = 32;
 pub const ADVENTURE_EFFECT_CALLBACK_CHARMED_RANDOM_STEP_SELECTOR: u16 = 37;
@@ -77,9 +77,9 @@ pub const ADVENTURE_EFFECT_CALLBACK_PROTECT_FROM_GOOD_SELECTOR: u16 = 145;
 pub const ADVENTURE_EFFECT_CALLBACK_EXTINGUISH_LIGHT_DARKNESS_SELECTOR: u16 = 146;
 pub const ADVENTURE_EFFECT_CALLBACK_FREE_TAMED_MONSTER_SELECTOR: u16 = 147;
 pub const ADVENTURE_EFFECT_CALLBACK_TAMED_MONSTER_FOLLOW_SELECTOR: u16 = 148;
-pub const ADVENTURE_STATUS_CHILD_KIND_003C: u16 = 0x003c;
-pub const ADVENTURE_STATUS_CHILD_CALLBACK_SELECTOR_0080: u16 = 0x0080;
-pub const ADVENTURE_STATUS_CHILD_EFFECT_CODE_03FF: u16 = 0x03ff;
+pub const ADVENTURE_STATUS_CHILD_KIND: u16 = 0x003c;
+pub const ADVENTURE_STATUS_CHILD_CALLBACK_SELECTOR: u16 = 0x0080;
+pub const ADVENTURE_STATUS_CHILD_EFFECT_CODE: u16 = 0x03ff;
 pub const CHARMED_RANDOM_STEP_ROLL_LIMIT: u16 = 0x14;
 pub const CHARMED_RANDOM_STEP_TRIGGER_ROLL: u16 = 0x01;
 pub const CHARMED_RANDOM_STEP_TRIGGER_MAX_EXCLUSIVE: u16 = 0x02;
@@ -183,8 +183,8 @@ pub struct PositionTargetRecord {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum PlacementHelper {
-    AssignRecord0b27c,
-    EmptyPosition0b478,
+    AssignRecordToTileObjectChain,
+    AssignEmptyPositionRecord,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -310,7 +310,7 @@ pub enum CharmedRandomStepPlayerControlCall {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum CharmedRandomStepDirectionCall {
-    SetActorDirection127b0c00 {
+    SetActorDirection {
         source_record_index: usize,
         direction: Direction,
     },
@@ -318,7 +318,7 @@ pub enum CharmedRandomStepDirectionCall {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum CharmedRandomStepMovementCall {
-    MoveActor28440008 { source_record_index: usize },
+    MoveActorRandomStep { source_record_index: usize },
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -353,7 +353,7 @@ pub struct ConfusedRandomStepTargetRefresh {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ConfusedRandomStepDirectionCall {
-    SetActorDirection127b0c00 {
+    SetActorDirection {
         source_record_index: usize,
         direction: Direction,
     },
@@ -361,7 +361,7 @@ pub enum ConfusedRandomStepDirectionCall {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ConfusedRandomStepMovementCall {
-    MoveActor28440008 { source_record_index: usize },
+    MoveActorRandomStep { source_record_index: usize },
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -391,7 +391,7 @@ pub enum HitPointRegenerationMessage {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum HitPointRegenerationCall {
-    ResolveMonsterName0f48005f { source_record_index: usize },
+    ResolveMonsterName { source_record_index: usize },
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -407,7 +407,7 @@ pub struct HitPointRegenerationOutcome {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum RandomMoveEffectDosReturn {
     ImmediateZero,
-    FromMovementHelper28440cde,
+    FromDirectionalMovement,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -433,7 +433,7 @@ pub enum SpiritCloudDispelMessage {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum SpiritCloudDispelCall {
-    Apply041d2a22 {
+    ApplySpiritCloudRemoval {
         source_record_index: usize,
         spirit_cloud_record_index: usize,
     },
@@ -455,7 +455,7 @@ pub enum FearStatusReductionMessage {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum FearStatusReductionCall {
-    RemoveFearStatus041d2a22 {
+    RemoveFearStatus {
         source_record_index: usize,
         fear_status_record_index: usize,
     },
@@ -486,7 +486,7 @@ pub enum FearTurnAwayMessage {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum FearTurnAwayCall {
-    ApplyRunningAwayFear21b31399 {
+    ApplyRunningAwayFear {
         affected_actor_record_index: usize,
         triggering_effect_record_index: usize,
     },
@@ -503,8 +503,8 @@ pub struct FearTurnAwayOutcome {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum RunningAwayFearDirectionSource {
-    AwayFromCaster28440e55,
-    RandomFallback07a53,
+    AwayFromCaster,
+    RandomFallback,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -517,7 +517,7 @@ pub enum RunningAwayFearControlCall {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum RunningAwayFearChildEffectCall {
-    AttachRunningAwayChild041d2521 {
+    AttachRunningAwayChild {
         affected_actor_record_index: usize,
         triggering_effect_record_index: usize,
         child_effect: SpawnEffectSpec,
@@ -532,7 +532,7 @@ pub enum RunningAwayFearMessage {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum RunningAwayFearMonsterNameCall {
-    ResolveMonsterName0f48005f { affected_actor_record_index: usize },
+    ResolveMonsterName { affected_actor_record_index: usize },
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -556,7 +556,7 @@ pub enum RunningAwayStatusMessage {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum RunningAwayStatusMovementCall {
-    MoveActor28440cde {
+    MoveActorInDirection {
         affected_actor_record_index: usize,
         direction: Direction,
     },
@@ -564,7 +564,7 @@ pub enum RunningAwayStatusMovementCall {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum RunningAwayStatusRemovalCall {
-    RemoveRunningAwayStatus041d2a22 {
+    RemoveRunningAwayStatus {
         affected_actor_record_index: usize,
         running_away_effect_record_index: usize,
     },
@@ -572,15 +572,15 @@ pub enum RunningAwayStatusRemovalCall {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum RunningAwayStatusMonsterNameCall {
-    ResolveMonsterName0f48005f { affected_actor_record_index: usize },
+    ResolveMonsterName { affected_actor_record_index: usize },
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum RunningAwayStatusCurrentActorCall {
-    CheckCurrentActorScreenState041d19e1 {
+    CheckCurrentActorScreenState {
         affected_actor_record_index: usize,
     },
-    RenderRunningAwayTrail041d153a {
+    RenderRunningAwayTrail {
         position: TracePoint,
         direction: Direction,
         render_mode: u16,
@@ -655,13 +655,13 @@ pub enum LightDarknessExpireMessage {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum LightDarknessExpireCall {
-    CheckCurrentActorCanSeeSourceTile041d1128 {
+    CheckCurrentActorCanSeeSourceTile {
         source_effect_tile: TracePoint,
     },
-    ResolveSourceActorName0d0105e5 {
+    ResolveSourceActorName {
         source_record_index: usize,
     },
-    ExpireActorEffect041d2dea {
+    ExpireActorEffect {
         source_record_index: usize,
         effect_record_index: usize,
     },
@@ -887,7 +887,7 @@ pub enum MagicAuraFadeMessage {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum MagicAuraFadeCall {
-    Remove041d2ce5 {
+    RemoveMagicAura {
         source_record_index: usize,
         aura_effect_record_index: usize,
     },
@@ -903,7 +903,7 @@ pub struct MagicAuraFadeOutcome {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum TimedStatusDecayCall {
-    RemoveSourceRecord127b000b { source_record_index: usize },
+    RemoveSourceRecord { source_record_index: usize },
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -967,8 +967,8 @@ pub enum MapTileWord2EmptyObjectPlacementMessage {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum MapTileWord2EmptyObjectPlacementRenderRoutine {
-    Target041d32ee,
-    Related041d3223,
+    TargetRender,
+    RelatedRender,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -999,8 +999,8 @@ pub enum EmptyRecordRemovalMessage {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum EmptyRecordRemovalRenderRoutine {
-    Target041d32ee,
-    Related041d3223,
+    TargetRender,
+    RelatedRender,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -1067,26 +1067,26 @@ pub struct EmptyPlacementNotificationCall {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct TileWord4SegmentDetachResult {
-    pub detached_tail: usize,
-    pub previous_before_start: Option<usize>,
-    pub after_detached: Option<usize>,
-    pub tile_word4_table_updated: bool,
-    pub tile_word4_cleared: bool,
+pub struct MapTileFeatureChainDetachResult {
+    pub slice_tail: usize,
+    pub previous_before_slice: Option<usize>,
+    pub next_after_slice: Option<usize>,
+    pub map_tile_feature_table_updated: bool,
+    pub map_tile_feature_chain_cleared: bool,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct PositionedTileWord4SegmentDetachResult {
+pub struct PositionedMapTileFeatureChainDetachResult {
     pub dos_return: u16,
-    pub update: Option<TileWord4SegmentDetachResult>,
+    pub update: Option<MapTileFeatureChainDetachResult>,
     pub external_cleanup_target: Option<usize>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum TileWord2ServiceCall {
-    Local0bfcb,
-    External127b318a,
-    External337f0555,
+    LocalRemoval,
+    ExternalPositionCleanup,
+    ExternalVisualCleanup,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -1133,24 +1133,24 @@ pub struct RandomMutationAdventureObjectPlacementOutcome {
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct TraceObjectTables {
-    pub tile_word4_heads: [Option<usize>; TILE_WORD4_TABLE_LEN],
-    pub tile_word0_heads: [Option<usize>; TILE_WORD0_TABLE_LEN],
-    pub tile_word2_heads: [Option<usize>; TILE_WORD2_TABLE_LEN],
+    pub map_tile_feature_heads: [Option<usize>; TILE_WORD4_TABLE_LEN],
+    pub map_tile_object_heads: [Option<usize>; TILE_WORD0_TABLE_LEN],
+    pub map_tile_empty_object_heads: [Option<usize>; TILE_WORD2_TABLE_LEN],
 }
 
 impl TraceObjectTables {
     pub const fn new() -> Self {
         Self {
-            tile_word4_heads: [None; TILE_WORD4_TABLE_LEN],
-            tile_word0_heads: [None; TILE_WORD0_TABLE_LEN],
-            tile_word2_heads: [None; TILE_WORD2_TABLE_LEN],
+            map_tile_feature_heads: [None; TILE_WORD4_TABLE_LEN],
+            map_tile_object_heads: [None; TILE_WORD0_TABLE_LEN],
+            map_tile_empty_object_heads: [None; TILE_WORD2_TABLE_LEN],
         }
     }
 
     pub fn clear(&mut self) {
-        self.tile_word4_heads.fill(None);
-        self.tile_word0_heads.fill(None);
-        self.tile_word2_heads.fill(None);
+        self.map_tile_feature_heads.fill(None);
+        self.map_tile_object_heads.fill(None);
+        self.map_tile_empty_object_heads.fill(None);
     }
 }
 
@@ -1212,14 +1212,14 @@ pub fn within_trace_delta(start: TracePoint, target: TracePoint) -> bool {
         && abs_delta(start.y, target.y) <= MAX_TRACE_DELTA as i32
 }
 
-pub fn line_of_sight_map_path_05071(start: TracePoint, target: TracePoint) -> LineOfSightMapPath {
+pub fn line_of_sight_map_path(start: TracePoint, target: TracePoint) -> LineOfSightMapPath {
     let delta_x = target.x.wrapping_sub(start.x);
     let delta_y = target.y.wrapping_sub(start.y);
     let abs_delta_x = delta_x.wrapping_abs();
     let abs_delta_y = delta_y.wrapping_abs();
     let step_x = if delta_x > 0 { 1 } else { -1 };
     let step_y = if delta_y > 0 { 1 } else { -1 };
-    let mode = line_of_sight_map_path_mode_05071(abs_delta_x, abs_delta_y);
+    let mode = line_of_sight_map_path_mode(abs_delta_x, abs_delta_y);
     let line_constant = dos_i16_add(
         dos_i16_neg(dos_i16_mul_low(delta_y, start.x)),
         dos_i16_mul_low(delta_x, start.y),
@@ -1263,7 +1263,7 @@ pub fn line_of_sight_map_path_05071(start: TracePoint, target: TracePoint) -> Li
     LineOfSightMapPath { mode, points }
 }
 
-pub fn entity_line_of_sight_intermediate_passability_walk_05071<F>(
+pub fn entity_line_of_sight_intermediate_passability_walk<F>(
     start: TracePoint,
     target: TracePoint,
     source_record: TraceRecord,
@@ -1272,7 +1272,7 @@ pub fn entity_line_of_sight_intermediate_passability_walk_05071<F>(
 where
     F: FnMut(TracePoint) -> bool,
 {
-    let map_path = line_of_sight_map_path_05071(start, target);
+    let map_path = line_of_sight_map_path(start, target);
     let mut passability_checked_tiles = Vec::new();
     let mut blocked_map_tile_before_destination = None;
 
@@ -1293,7 +1293,7 @@ where
     }
 }
 
-pub fn actor_line_of_sight_blocking_walk_052f8<F>(
+pub fn actor_line_of_sight_blocking_walk<F>(
     actor: ActorTraceRecord,
     target: TracePoint,
     records: &[TraceListRecord],
@@ -1302,7 +1302,7 @@ pub fn actor_line_of_sight_blocking_walk_052f8<F>(
 where
     F: FnMut(TracePoint) -> ActorLineOfSightMapTileState,
 {
-    let map_path = line_of_sight_map_path_05071(actor.position, target);
+    let map_path = line_of_sight_map_path(actor.position, target);
     let mut checked_tiles = Vec::new();
     let mut blocked_before_destination = None;
     let mut destination_blocker = None;
@@ -1310,7 +1310,7 @@ where
     for position in &map_path.points {
         checked_tiles.push(*position);
         let tile_state = map_tile_state_at(*position);
-        let blocker = actor_line_of_sight_tile_blocker_052f8(
+        let blocker = actor_line_of_sight_tile_blocker(
             *position,
             actor.as_trace_record(),
             tile_state,
@@ -1334,7 +1334,7 @@ where
     }
 }
 
-pub fn actor_line_of_sight_tile_blocker_052f8(
+pub fn actor_line_of_sight_tile_blocker(
     position: TracePoint,
     actor_record: TraceRecord,
     tile_state: ActorLineOfSightMapTileState,
@@ -1343,7 +1343,7 @@ pub fn actor_line_of_sight_tile_blocker_052f8(
     let bypasses_intermediate_blockers = actor_record.bypasses_intermediate_passability();
 
     if !bypasses_intermediate_blockers
-        && trace_list_contains_word_08(records, tile_state.word4_head, TRACE_BLOCKER_MARKER_ID)
+        && trace_list_contains_record_kind(records, tile_state.word4_head, TRACE_BLOCKER_MARKER_ID)
     {
         return Some(ActorLineOfSightTileBlocker {
             position,
@@ -1352,7 +1352,7 @@ pub fn actor_line_of_sight_tile_blocker_052f8(
     }
 
     if !bypasses_intermediate_blockers
-        && word0_child_trace_blocker_without_exception_052f8(records, tile_state.word0_head)
+        && word0_child_trace_blocker_without_exception(records, tile_state.word0_head)
     {
         return Some(ActorLineOfSightTileBlocker {
             position,
@@ -1422,7 +1422,7 @@ pub fn line_of_sight_destination_score_gate(
     }
 }
 
-pub fn entity_line_of_sight_destination_gate_05071(
+pub fn entity_line_of_sight_destination_gate(
     source_record: TraceRecord,
     destination_record: Option<TraceRecord>,
     source_effect_score: i16,
@@ -1452,7 +1452,7 @@ pub fn entity_line_of_sight_destination_gate_05071(
     EntityLineOfSightDestinationGate::Allowed
 }
 
-pub fn source_line_of_sight_effect_score_34f90005<F>(
+pub fn source_line_of_sight_effect_score<F>(
     descriptor_line_of_sight_base_byte_1a: u8,
     direct_effect_head_08: Option<usize>,
     related_slots_1c: Option<&[Option<usize>; ADVENTURE_EFFECT_RELATED_SLOT_COUNT]>,
@@ -1463,7 +1463,7 @@ pub fn source_line_of_sight_effect_score_34f90005<F>(
 where
     F: FnMut(AdventureEffectCallbackRequest) -> i16,
 {
-    adventure_effect_score_2dff6(
+    adventure_effect_score(
         i16::from(descriptor_line_of_sight_base_byte_1a),
         SOURCE_LINE_OF_SIGHT_EFFECT_CODE,
         direct_effect_head_08,
@@ -1474,7 +1474,7 @@ where
     )
 }
 
-pub fn adventure_effect_score_2dff6<F>(
+pub fn adventure_effect_score<F>(
     initial_score: i16,
     effect_code_word_0e: u16,
     direct_effect_head_08: Option<usize>,
@@ -1486,7 +1486,7 @@ pub fn adventure_effect_score_2dff6<F>(
 where
     F: FnMut(AdventureEffectCallbackRequest) -> i16,
 {
-    let mut score = scan_adventure_effect_score_list_2dff6(
+    let mut score = scan_adventure_effect_score_list(
         initial_score,
         effect_code_word_0e,
         direct_effect_head_08,
@@ -1500,8 +1500,8 @@ where
             (Some(first), Some(second)) if first == second
         ) && matches!(
             effect_code_word_0e,
-            ADVENTURE_EFFECT_DUPLICATE_FIRST_RELATED_SLOT_CODE_408
-                | ADVENTURE_EFFECT_DUPLICATE_FIRST_RELATED_SLOT_CODE_409
+            ADVENTURE_EFFECT_DUPLICATE_FIRST_RELATED_SLOT_CODE_A
+                | ADVENTURE_EFFECT_DUPLICATE_FIRST_RELATED_SLOT_CODE_B
         );
 
         for (slot_index, slot_head) in related_slots.iter().copied().enumerate() {
@@ -1519,7 +1519,7 @@ where
                 let Some(related_record) = related_records.get(related_index) else {
                     break;
                 };
-                score = scan_adventure_effect_score_list_2dff6(
+                score = scan_adventure_effect_score_list(
                     score,
                     effect_code_word_0e,
                     related_record.child_head_14,
@@ -1532,8 +1532,8 @@ where
     }
 
     if score < ADVENTURE_EFFECT_SCORE_FLOOR_DEFAULT
-        && effect_code_word_0e != ADVENTURE_EFFECT_NO_SCORE_FLOOR_CODE_418
-        && effect_code_word_0e != ADVENTURE_EFFECT_DUPLICATE_FIRST_RELATED_SLOT_CODE_409
+        && effect_code_word_0e != ADVENTURE_EFFECT_NO_SCORE_FLOOR_CODE
+        && effect_code_word_0e != ADVENTURE_EFFECT_DUPLICATE_FIRST_RELATED_SLOT_CODE_B
     {
         ADVENTURE_EFFECT_SCORE_FLOOR_DEFAULT
     } else {
@@ -1541,7 +1541,7 @@ where
     }
 }
 
-fn scan_adventure_effect_score_list_2dff6<F>(
+fn scan_adventure_effect_score_list<F>(
     mut score: i16,
     effect_code_word_0e: u16,
     effect_head: Option<usize>,
@@ -1577,19 +1577,19 @@ where
     score
 }
 
-pub fn attach_source_status_effect_child_21b3283b(
+pub fn attach_source_status_effect_child(
     source: &mut SpawnedRecord,
     spawn_children: &mut Vec<SpawnChildRecord>,
     triggering_effect_word_12: u16,
 ) -> AdventureStatusChildAttachmentOutcome {
     let child_effect = SpawnEffectSpec {
-        word_08: ADVENTURE_STATUS_CHILD_KIND_003C,
-        word_0a: ADVENTURE_STATUS_CHILD_CALLBACK_SELECTOR_0080,
-        word_0e: ADVENTURE_STATUS_CHILD_EFFECT_CODE_03FF,
+        word_08: ADVENTURE_STATUS_CHILD_KIND,
+        word_0a: ADVENTURE_STATUS_CHILD_CALLBACK_SELECTOR,
+        word_0e: ADVENTURE_STATUS_CHILD_EFFECT_CODE,
         word_10: 0,
         word_12: triggering_effect_word_12,
     };
-    let child_index = allocate_spawn_child_0e18a(source, spawn_children, child_effect);
+    let child_index = prepend_spawn_child(source, spawn_children, child_effect);
 
     AdventureStatusChildAttachmentOutcome {
         child_index,
@@ -1598,7 +1598,7 @@ pub fn attach_source_status_effect_child_21b3283b(
     }
 }
 
-pub fn charmed_random_step_effect_21b3157f<F>(
+pub fn charmed_random_step_effect<F>(
     source_record_index: usize,
     source_is_current_actor: bool,
     activation_roll_1_to_20: u16,
@@ -1628,7 +1628,7 @@ where
             continue;
         }
 
-        let direction = keypad_direction_roll_284406c1(direction_roll)
+        let direction = keypad_direction_roll(direction_roll)
             .expect("DOS charmed random-step roll must be in 1..=9 and not 5");
         return CharmedRandomStepOutcome {
             activation_roll_1_to_20,
@@ -1642,11 +1642,11 @@ where
                 },
             ),
             movement_direction: Some(direction),
-            direction_call: Some(CharmedRandomStepDirectionCall::SetActorDirection127b0c00 {
+            direction_call: Some(CharmedRandomStepDirectionCall::SetActorDirection {
                 source_record_index,
                 direction,
             }),
-            movement_call: Some(CharmedRandomStepMovementCall::MoveActor28440008 {
+            movement_call: Some(CharmedRandomStepMovementCall::MoveActorRandomStep {
                 source_record_index,
             }),
             dos_return: 1,
@@ -1654,7 +1654,7 @@ where
     }
 }
 
-pub fn confused_random_step_effect_21b31608<F>(
+pub fn confused_random_step_effect<F>(
     source_record_index: usize,
     source_is_current_actor: bool,
     activation_roll_1_to_20: u16,
@@ -1703,7 +1703,7 @@ where
             continue;
         }
 
-        let direction = keypad_direction_roll_284406c1(direction_roll)
+        let direction = keypad_direction_roll(direction_roll)
             .expect("DOS confused random-step roll must be in 1..=9 and not 5");
         return ConfusedRandomStepOutcome {
             activation_roll_1_to_20,
@@ -1711,11 +1711,11 @@ where
             rejected_center_direction_rolls,
             message: source_is_current_actor.then_some(ConfusedRandomStepMessage::WhaHuh),
             movement_direction: Some(direction),
-            direction_call: Some(ConfusedRandomStepDirectionCall::SetActorDirection127b0c00 {
+            direction_call: Some(ConfusedRandomStepDirectionCall::SetActorDirection {
                 source_record_index,
                 direction,
             }),
-            movement_call: Some(ConfusedRandomStepMovementCall::MoveActor28440008 {
+            movement_call: Some(ConfusedRandomStepMovementCall::MoveActorRandomStep {
                 source_record_index,
             }),
             dos_return: 1,
@@ -1723,11 +1723,11 @@ where
     }
 }
 
-pub const fn actor_hit_point_regeneration_amount_21b31719(regeneration_rate_byte_28: u8) -> i16 {
+pub const fn actor_hit_point_regeneration_amount(regeneration_rate_byte_28: u8) -> i16 {
     (regeneration_rate_byte_28 as i16) / HIT_POINT_REGENERATION_DIVISOR + 1
 }
 
-pub fn regenerate_actor_hit_points_effect_21b31719<F>(
+pub fn regenerate_actor_hit_points_effect<F>(
     source_record_index: usize,
     source_is_current_actor: bool,
     source_visible_to_current_actor: bool,
@@ -1754,7 +1754,7 @@ where
             let roll = message_roll_1_to_10();
             message_roll = Some(roll);
             if roll < HIT_POINT_REGENERATION_MESSAGE_ACCEPT_MAX_EXCLUSIVE {
-                monster_name_call = Some(HitPointRegenerationCall::ResolveMonsterName0f48005f {
+                monster_name_call = Some(HitPointRegenerationCall::ResolveMonsterName {
                     source_record_index,
                 });
                 message = Some(HitPointRegenerationMessage::MonsterRegenerates);
@@ -1763,7 +1763,7 @@ where
     }
 
     let regeneration_amount =
-        actor_hit_point_regeneration_amount_21b31719(hit_points.regeneration_rate_byte_28);
+        actor_hit_point_regeneration_amount(hit_points.regeneration_rate_byte_28);
     let unclamped_current_hit_points_word_10 = hit_points
         .current_hit_points_word_10
         .wrapping_add(regeneration_amount as u16);
@@ -1785,7 +1785,7 @@ where
     }
 }
 
-pub fn random_move_effect_284406c1<F>(
+pub fn random_move_effect<F>(
     activation_roll_1_to_10: u16,
     mut direction_roll_1_to_9: F,
 ) -> RandomMoveEffectOutcome
@@ -1809,18 +1809,18 @@ where
             continue;
         }
 
-        let movement_direction = keypad_direction_roll_284406c1(direction_roll)
+        let movement_direction = keypad_direction_roll(direction_roll)
             .expect("DOS random move direction roll must be in 1..=9 and not 5");
         return RandomMoveEffectOutcome {
             activation_roll_1_to_10,
             rejected_center_direction_rolls,
             movement_direction: Some(movement_direction),
-            dos_return: RandomMoveEffectDosReturn::FromMovementHelper28440cde,
+            dos_return: RandomMoveEffectDosReturn::FromDirectionalMovement,
         };
     }
 }
 
-pub const fn dispel_spirit_cloud_effect_21b316b8(
+pub const fn dispel_spirit_cloud_effect(
     source_record_index: usize,
     source_word_08: u16,
     source_word_0a: u16,
@@ -1835,7 +1835,7 @@ pub const fn dispel_spirit_cloud_effect_21b316b8(
     match found_spirit_cloud_record_index {
         Some(spirit_cloud_record_index) => SpiritCloudDispelOutcome {
             lookup_request,
-            dispel_call: Some(SpiritCloudDispelCall::Apply041d2a22 {
+            dispel_call: Some(SpiritCloudDispelCall::ApplySpiritCloudRemoval {
                 source_record_index,
                 spirit_cloud_record_index,
             }),
@@ -1851,14 +1851,14 @@ pub const fn dispel_spirit_cloud_effect_21b316b8(
     }
 }
 
-pub fn reduce_fear_status_effect_21b32f91(
+pub fn reduce_fear_status_effect(
     source_record_index: usize,
     source_effect_head_08: &mut Option<usize>,
     effect_records: &mut [SpawnChildRecord],
     triggering_effect_word_12: u16,
 ) -> FearStatusReductionOutcome {
     let mut remaining_reduction_word_12 = triggering_effect_word_12;
-    let mut matched_fear_status = find_spawn_child_by_word_08(
+    let mut matched_fear_status = find_spawn_child_by_effect_kind(
         *source_effect_head_08,
         effect_records,
         FEAR_STATUS_EFFECT_WORD_08,
@@ -1890,11 +1890,11 @@ pub fn reduce_fear_status_effect_21b32f91(
             fear_status_record_index,
         );
         removed_status_records.push(fear_status_record_index);
-        removal_calls.push(FearStatusReductionCall::RemoveFearStatus041d2a22 {
+        removal_calls.push(FearStatusReductionCall::RemoveFearStatus {
             source_record_index,
             fear_status_record_index,
         });
-        matched_fear_status = find_spawn_child_by_word_08(
+        matched_fear_status = find_spawn_child_by_effect_kind(
             *source_effect_head_08,
             effect_records,
             FEAR_STATUS_EFFECT_WORD_08,
@@ -1918,7 +1918,7 @@ pub fn reduce_fear_status_effect_21b32f91(
     }
 }
 
-pub const fn fear_turn_away_checks_power_resistance_21b314cc(actor_kind_byte_27: u8) -> bool {
+pub const fn fear_turn_away_checks_power_resistance(actor_kind_byte_27: u8) -> bool {
     match actor_kind_byte_27 {
         FEAR_TURN_AWAY_RESIST_KIND_3
         | FEAR_TURN_AWAY_RESIST_KIND_5
@@ -1928,7 +1928,7 @@ pub const fn fear_turn_away_checks_power_resistance_21b314cc(actor_kind_byte_27:
     }
 }
 
-pub fn fear_turn_away_effect_21b314cc(
+pub fn fear_turn_away_effect(
     affected_actor_record_index: usize,
     triggering_effect_record_index: usize,
     affected_actor: FearTurnAwayAffectedActor,
@@ -1936,7 +1936,7 @@ pub fn fear_turn_away_effect_21b314cc(
     caster_is_current_actor: bool,
 ) -> FearTurnAwayOutcome {
     let checked_power_resistance =
-        fear_turn_away_checks_power_resistance_21b314cc(affected_actor.actor_kind_byte_27);
+        fear_turn_away_checks_power_resistance(affected_actor.actor_kind_byte_27);
     let resisted_by_power =
         checked_power_resistance && affected_actor.power_level_byte_28 > caster_power_level_byte_28;
 
@@ -1954,7 +1954,7 @@ pub fn fear_turn_away_effect_21b314cc(
         checked_power_resistance,
         resisted_by_power,
         message: caster_is_current_actor.then_some(FearTurnAwayMessage::ItTurnsAndRuns),
-        running_away_call: Some(FearTurnAwayCall::ApplyRunningAwayFear21b31399 {
+        running_away_call: Some(FearTurnAwayCall::ApplyRunningAwayFear {
             affected_actor_record_index,
             triggering_effect_record_index,
         }),
@@ -1962,7 +1962,7 @@ pub fn fear_turn_away_effect_21b314cc(
     }
 }
 
-pub fn running_away_fear_effect_21b31399<F>(
+pub fn running_away_fear_effect<F>(
     affected_actor_record_index: usize,
     triggering_effect_record_index: usize,
     triggering_effect_word_12: u16,
@@ -1976,11 +1976,7 @@ where
 {
     let (direction_source, rejected_center_direction_rolls, selected_direction) =
         match direction_away_from_caster {
-            Some(direction) => (
-                RunningAwayFearDirectionSource::AwayFromCaster28440e55,
-                0,
-                direction,
-            ),
+            Some(direction) => (RunningAwayFearDirectionSource::AwayFromCaster, 0, direction),
             None => {
                 let mut rejected_center_direction_rolls = 0;
                 loop {
@@ -1990,10 +1986,10 @@ where
                         continue;
                     }
 
-                    let direction = keypad_direction_roll_284406c1(direction_roll)
+                    let direction = keypad_direction_roll(direction_roll)
                         .expect("DOS running-away fallback roll must be in 1..=9 and not 5");
                     break (
-                        RunningAwayFearDirectionSource::RandomFallback07a53,
+                        RunningAwayFearDirectionSource::RandomFallback,
                         rejected_center_direction_rolls,
                         direction,
                     );
@@ -2019,13 +2015,13 @@ where
             affected_actor_record_index,
             control_mode: RUNNING_AWAY_FEAR_CONTROL_MODE,
         },
-        child_effect_call: RunningAwayFearChildEffectCall::AttachRunningAwayChild041d2521 {
+        child_effect_call: RunningAwayFearChildEffectCall::AttachRunningAwayChild {
             affected_actor_record_index,
             triggering_effect_record_index,
             child_effect,
         },
         monster_name_call: visible_monster_message.then_some(
-            RunningAwayFearMonsterNameCall::ResolveMonsterName0f48005f {
+            RunningAwayFearMonsterNameCall::ResolveMonsterName {
                 affected_actor_record_index,
             },
         ),
@@ -2038,7 +2034,7 @@ where
     }
 }
 
-pub fn running_away_status_effect_21b31223(
+pub fn running_away_status_effect(
     affected_actor_record_index: usize,
     running_away_effect_record_index: usize,
     running_direction: Direction,
@@ -2049,7 +2045,7 @@ pub fn running_away_status_effect_21b31223(
     affected_actor_position: TracePoint,
     affected_actor_display_glyph_byte_2e: u8,
 ) -> RunningAwayStatusOutcome {
-    let movement_call = RunningAwayStatusMovementCall::MoveActor28440cde {
+    let movement_call = RunningAwayStatusMovementCall::MoveActorInDirection {
         affected_actor_record_index,
         direction: running_direction,
     };
@@ -2058,19 +2054,15 @@ pub fn running_away_status_effect_21b31223(
         return RunningAwayStatusOutcome {
             movement_call,
             recovery_roll_1_to_10,
-            removal_call: Some(
-                RunningAwayStatusRemovalCall::RemoveRunningAwayStatus041d2a22 {
-                    affected_actor_record_index,
-                    running_away_effect_record_index,
-                },
-            ),
+            removal_call: Some(RunningAwayStatusRemovalCall::RemoveRunningAwayStatus {
+                affected_actor_record_index,
+                running_away_effect_record_index,
+            }),
             monster_name_call: (!affected_actor_is_current_actor
                 && affected_actor_visible_to_current_actor)
-                .then_some(
-                    RunningAwayStatusMonsterNameCall::ResolveMonsterName0f48005f {
-                        affected_actor_record_index,
-                    },
-                ),
+                .then_some(RunningAwayStatusMonsterNameCall::ResolveMonsterName {
+                    affected_actor_record_index,
+                }),
             current_actor_screen_check_call: None,
             current_actor_trail_render_call: None,
             current_actor_display_refresh_call: None,
@@ -2085,19 +2077,18 @@ pub fn running_away_status_effect_21b31223(
     }
 
     let current_actor_screen_check_call = affected_actor_is_current_actor.then_some(
-        RunningAwayStatusCurrentActorCall::CheckCurrentActorScreenState041d19e1 {
+        RunningAwayStatusCurrentActorCall::CheckCurrentActorScreenState {
             affected_actor_record_index,
         },
     );
-    let current_actor_trail_render_call =
-        (affected_actor_is_current_actor && !current_actor_screen_check_nonzero).then_some(
-            RunningAwayStatusCurrentActorCall::RenderRunningAwayTrail041d153a {
-                position: affected_actor_position,
-                direction: running_direction,
-                render_mode: RUNNING_AWAY_STATUS_TRAIL_RENDER_MODE,
-                display_glyph_byte_2e: affected_actor_display_glyph_byte_2e,
-            },
-        );
+    let current_actor_trail_render_call = (affected_actor_is_current_actor
+        && !current_actor_screen_check_nonzero)
+        .then_some(RunningAwayStatusCurrentActorCall::RenderRunningAwayTrail {
+            position: affected_actor_position,
+            direction: running_direction,
+            render_mode: RUNNING_AWAY_STATUS_TRAIL_RENDER_MODE,
+            display_glyph_byte_2e: affected_actor_display_glyph_byte_2e,
+        });
     let current_actor_display_refresh_call = affected_actor_is_current_actor.then_some(
         RunningAwayStatusCurrentActorCall::RefreshCurrentActorDisplay {
             affected_actor_record_index,
@@ -2156,7 +2147,7 @@ pub fn deity_protection_score_effect(
     }
 }
 
-pub fn protect_from_evil_deity_band_score_effect_21b3249a(
+pub fn protect_from_evil_deity_band_score_effect(
     checked_actor_deity_index_byte_2f: u8,
     affected_actor_is_current_actor: bool,
     protection_score_bonus_word_12: u16,
@@ -2171,7 +2162,7 @@ pub fn protect_from_evil_deity_band_score_effect_21b3249a(
     )
 }
 
-pub fn protect_from_good_deity_band_score_effect_21b324ea(
+pub fn protect_from_good_deity_band_score_effect(
     checked_actor_deity_index_byte_2f: u8,
     affected_actor_is_current_actor: bool,
     protection_score_bonus_word_12: u16,
@@ -2186,7 +2177,7 @@ pub fn protect_from_good_deity_band_score_effect_21b324ea(
     )
 }
 
-pub const fn light_darkness_expire_message_for_effect_word_08(
+pub const fn light_darkness_expire_message_for_effect_kind(
     effect_word_08: u16,
 ) -> LightDarknessExpireMessage {
     match effect_word_08 {
@@ -2196,7 +2187,7 @@ pub const fn light_darkness_expire_message_for_effect_word_08(
     }
 }
 
-pub fn expire_light_or_darkness_source_effect_21b320b3(
+pub fn expire_light_or_darkness_source_effect(
     source: Option<LightDarknessSourceActorState>,
     effect: LightDarknessTriggeringEffectState,
     source_tile_visible_to_current_actor: bool,
@@ -2249,16 +2240,15 @@ pub fn expire_light_or_darkness_source_effect_21b320b3(
         x: i16::from(source.effect_tile_x_byte_0d),
         y: i16::from(source.effect_tile_y_byte_0e),
     };
-    let visibility_call = Some(
-        LightDarknessExpireCall::CheckCurrentActorCanSeeSourceTile041d1128 { source_effect_tile },
-    );
+    let visibility_call =
+        Some(LightDarknessExpireCall::CheckCurrentActorCanSeeSourceTile { source_effect_tile });
     let source_name_call = source_tile_visible_to_current_actor.then_some(
-        LightDarknessExpireCall::ResolveSourceActorName0d0105e5 {
+        LightDarknessExpireCall::ResolveSourceActorName {
             source_record_index: source.record_index,
         },
     );
     let message = source_tile_visible_to_current_actor.then_some(
-        light_darkness_expire_message_for_effect_word_08(effect.effect_id_word_08),
+        light_darkness_expire_message_for_effect_kind(effect.effect_id_word_08),
     );
 
     LightDarknessExpireOutcome {
@@ -2266,7 +2256,7 @@ pub fn expire_light_or_darkness_source_effect_21b320b3(
         visibility_call,
         source_name_call,
         message,
-        expire_call: Some(LightDarknessExpireCall::ExpireActorEffect041d2dea {
+        expire_call: Some(LightDarknessExpireCall::ExpireActorEffect {
             source_record_index: source.record_index,
             effect_record_index: effect.record_index,
         }),
@@ -2611,7 +2601,7 @@ pub fn tamed_monster_follow_standoff_effect(
     }
 }
 
-pub const fn magic_energy_restore_quotient_2f512cb3(
+pub const fn magic_energy_restore_quotient(
     max_magic_energy_byte_12: u8,
     effect_magnitude_word_12: u16,
 ) -> i16 {
@@ -2619,12 +2609,12 @@ pub const fn magic_energy_restore_quotient_2f512cb3(
     (product_low_word as i16) / MAGIC_ENERGY_RESTORE_DIVISOR
 }
 
-pub fn restore_magic_energy_from_effect_magnitude_2f512cb3(
+pub fn restore_magic_energy_from_effect_magnitude(
     magic_energy_pool: &mut MagicEnergyPool,
     effect_magnitude_word_12: u16,
     source_is_current_actor: bool,
 ) -> MagicEnergyRestoreOutcome {
-    let scaled_restore_signed_quotient = magic_energy_restore_quotient_2f512cb3(
+    let scaled_restore_signed_quotient = magic_energy_restore_quotient(
         magic_energy_pool.max_magic_energy_byte_12,
         effect_magnitude_word_12,
     );
@@ -2648,7 +2638,7 @@ pub fn restore_magic_energy_from_effect_magnitude_2f512cb3(
     }
 }
 
-pub fn fade_matching_magic_aura_effect_2f513869(
+pub fn fade_matching_magic_aura_effect(
     source_record_index: usize,
     source_effect_head_14: Option<usize>,
     effect_records: &[SpawnChildRecord],
@@ -2666,7 +2656,7 @@ pub fn fade_matching_magic_aura_effect_2f513869(
         {
             return MagicAuraFadeOutcome {
                 matched_aura_effect_record_index: Some(effect_index),
-                fade_call: Some(MagicAuraFadeCall::Remove041d2ce5 {
+                fade_call: Some(MagicAuraFadeCall::RemoveMagicAura {
                     source_record_index,
                     aura_effect_record_index: effect_index,
                 }),
@@ -2686,21 +2676,20 @@ pub fn fade_matching_magic_aura_effect_2f513869(
     }
 }
 
-pub const fn timed_status_decay_amount_21b31904(effect_word_12: u16) -> i16 {
+pub const fn timed_status_decay_amount(effect_word_12: u16) -> i16 {
     (effect_word_12 as i16) / TIMED_STATUS_DECAY_DIVISOR
 }
 
-pub fn decay_timed_status_effect_21b31904(
+pub fn decay_timed_status_effect(
     source_record_index: usize,
     effect_word_12: &mut u16,
 ) -> TimedStatusDecayOutcome {
-    let signed_decay_amount = timed_status_decay_amount_21b31904(*effect_word_12);
+    let signed_decay_amount = timed_status_decay_amount(*effect_word_12);
     *effect_word_12 = effect_word_12.wrapping_sub(signed_decay_amount as u16);
-    let expiration_call = ((*effect_word_12 as i16) <= 0).then_some(
-        TimedStatusDecayCall::RemoveSourceRecord127b000b {
+    let expiration_call =
+        ((*effect_word_12 as i16) <= 0).then_some(TimedStatusDecayCall::RemoveSourceRecord {
             source_record_index,
-        },
-    );
+        });
 
     TimedStatusDecayOutcome {
         signed_decay_amount,
@@ -2710,7 +2699,7 @@ pub fn decay_timed_status_effect_21b31904(
     }
 }
 
-pub fn clear_blindness_status_effect_254c2725(
+pub fn clear_blindness_status_effect(
     source_flags_30: &mut u8,
     source_is_current_actor: bool,
 ) -> ClearBlindnessStatusOutcome {
@@ -2738,7 +2727,7 @@ pub fn clear_blindness_status_effect_254c2725(
     }
 }
 
-pub const fn trap_door_near_miss_effect_254c1713() -> TrapDoorNearMissOutcome {
+pub const fn trap_door_near_miss_effect() -> TrapDoorNearMissOutcome {
     TrapDoorNearMissOutcome {
         sound_selector: TRAP_DOOR_NEAR_MISS_SOUND_SELECTOR,
         message: TrapDoorNearMissMessage::YouAlmostFallThroughTrapDoor,
@@ -2746,7 +2735,7 @@ pub const fn trap_door_near_miss_effect_254c1713() -> TrapDoorNearMissOutcome {
     }
 }
 
-pub const fn dungeon_depth_line_of_sight_base_score_23760(dungeon_depth: i16) -> i16 {
+pub const fn dungeon_depth_line_of_sight_base_score(dungeon_depth: i16) -> i16 {
     if dungeon_depth < 7 {
         0x64
     } else if dungeon_depth < 0x0c {
@@ -2758,7 +2747,7 @@ pub const fn dungeon_depth_line_of_sight_base_score_23760(dungeon_depth: i16) ->
     }
 }
 
-pub fn map_tile_line_of_sight_score_23760(
+pub fn map_tile_line_of_sight_score(
     dungeon_depth: i16,
     word4_records: &[MapTileWord4FeatureRecord],
     word4_head: Option<usize>,
@@ -2779,7 +2768,7 @@ pub fn map_tile_line_of_sight_score_23760(
         cursor = record.next;
     }
 
-    score.wrapping_add(dungeon_depth_line_of_sight_base_score_23760(dungeon_depth))
+    score.wrapping_add(dungeon_depth_line_of_sight_base_score(dungeon_depth))
 }
 
 pub const fn tile_word6_allows_intermediate_trace(word6: u16) -> bool {
@@ -2799,10 +2788,10 @@ pub fn tile_allows_strict_intermediate_trace(
     tile_allows_basic_intermediate_trace(position, tile)
         && tile.word2 == 0
         && (tile.word0 == 0
-            || !trace_list_has_child_with_word_08(records, word0_head, TRACE_BLOCKER_MARKER_ID))
+            || !trace_list_has_child_record_kind(records, word0_head, TRACE_BLOCKER_MARKER_ID))
 }
 
-pub const fn direction_delta_0c5b3(direction: Direction) -> TracePoint {
+pub const fn direction_delta(direction: Direction) -> TracePoint {
     match direction {
         Direction::DownLeft => TracePoint::new(-1, 1),
         Direction::Down => TracePoint::new(0, 1),
@@ -2815,7 +2804,7 @@ pub const fn direction_delta_0c5b3(direction: Direction) -> TracePoint {
     }
 }
 
-pub fn directional_neighbor_word6_matches_0c5b3<F>(
+pub fn directional_neighbor_word6_matches<F>(
     origin: TracePoint,
     direction: Direction,
     supplied_word6: u16,
@@ -2824,7 +2813,7 @@ pub fn directional_neighbor_word6_matches_0c5b3<F>(
 where
     F: FnMut(TracePoint) -> Option<TileCell>,
 {
-    let delta = direction_delta_0c5b3(direction);
+    let delta = direction_delta(direction);
     let forward_strip = [
         offset_trace_point(origin, -1, delta.y),
         offset_trace_point(origin, 0, delta.y),
@@ -2854,7 +2843,7 @@ where
     }
 }
 
-pub fn trace_list_contains_word_08(
+pub fn trace_list_contains_record_kind(
     records: &[TraceListRecord],
     head: Option<usize>,
     value: u16,
@@ -2875,7 +2864,7 @@ pub fn trace_list_contains_word_08(
     false
 }
 
-pub fn trace_list_has_child_with_word_08(
+pub fn trace_list_has_child_record_kind(
     records: &[TraceListRecord],
     head: Option<usize>,
     value: u16,
@@ -2886,7 +2875,7 @@ pub fn trace_list_has_child_with_word_08(
             return false;
         };
 
-        if trace_list_contains_word_08(records, record.child_head_14, value) {
+        if trace_list_contains_record_kind(records, record.child_head_14, value) {
             return true;
         }
 
@@ -2901,11 +2890,11 @@ pub fn object_lists_allow_intermediate_trace(
     word0_head: Option<usize>,
     word4_head: Option<usize>,
 ) -> bool {
-    !trace_list_has_child_with_word_08(records, word0_head, TRACE_BLOCKER_MARKER_ID)
-        && !trace_list_contains_word_08(records, word4_head, TRACE_BLOCKER_MARKER_ID)
+    !trace_list_has_child_record_kind(records, word0_head, TRACE_BLOCKER_MARKER_ID)
+        && !trace_list_contains_record_kind(records, word4_head, TRACE_BLOCKER_MARKER_ID)
 }
 
-pub fn word0_child_trace_blocker_without_exception_052f8(
+pub fn word0_child_trace_blocker_without_exception(
     records: &[TraceListRecord],
     word0_head: Option<usize>,
 ) -> bool {
@@ -2916,8 +2905,12 @@ pub fn word0_child_trace_blocker_without_exception_052f8(
         };
 
         let child_head = record.child_head_14;
-        if trace_list_contains_word_08(records, child_head, TRACE_BLOCKER_MARKER_ID)
-            && !trace_list_contains_word_08(records, child_head, TRACE_BLOCKER_EXCEPTION_MARKER_ID)
+        if trace_list_contains_record_kind(records, child_head, TRACE_BLOCKER_MARKER_ID)
+            && !trace_list_contains_record_kind(
+                records,
+                child_head,
+                TRACE_BLOCKER_EXCEPTION_MARKER_ID,
+            )
         {
             return true;
         }
@@ -2937,7 +2930,7 @@ pub fn random_position_candidate_allowed(
     position.is_playable()
         && tile.word6 == RANDOM_POSITION_TILE_WORD6
         && (tile.word0 == 0
-            || !trace_list_has_child_with_word_08(records, word0_head, TRACE_BLOCKER_MARKER_ID))
+            || !trace_list_has_child_record_kind(records, word0_head, TRACE_BLOCKER_MARKER_ID))
 }
 
 pub fn empty_random_position_candidate_allowed(
@@ -2958,7 +2951,7 @@ pub fn assign_position_record(
     record.byte_0e_y = position.y as u8;
 
     Some(PlacementSideEffect {
-        helper: PlacementHelper::AssignRecord0b27c,
+        helper: PlacementHelper::AssignRecordToTileObjectChain,
         position,
     })
 }
@@ -2974,7 +2967,7 @@ pub fn explicit_position_assignment(
     assign_position_record(record, position)
 }
 
-pub fn explicit_spawned_adventure_object_position_assignment_0cd9d(
+pub fn explicit_spawned_adventure_object_position_assignment(
     record: Option<&mut SpawnedRecord>,
     position: TracePoint,
 ) -> Option<PlacementSideEffect> {
@@ -2987,7 +2980,7 @@ pub fn explicit_spawned_adventure_object_position_assignment_0cd9d(
     record.map_y_byte_0e = position.y as u8;
 
     Some(PlacementSideEffect {
-        helper: PlacementHelper::AssignRecord0b27c,
+        helper: PlacementHelper::AssignRecordToTileObjectChain,
         position,
     })
 }
@@ -3008,7 +3001,7 @@ pub fn position_assignment_entry(
     record.byte_0e_y = position.y as u8;
 
     PlacementDecision::Place(PlacementSideEffect {
-        helper: PlacementHelper::AssignRecord0b27c,
+        helper: PlacementHelper::AssignRecordToTileObjectChain,
         position,
     })
 }
@@ -3027,7 +3020,7 @@ pub fn random_position_assignment_candidate(
     assign_position_record(record, position)
 }
 
-pub fn random_position_assignment_search_0cd9d<I, F>(
+pub fn random_position_assignment_search<I, F>(
     record: Option<&mut PositionTargetRecord>,
     candidates: I,
     records: &[TraceListRecord],
@@ -3060,7 +3053,7 @@ pub fn explicit_empty_position_placement(
     }
 
     Some(PlacementSideEffect {
-        helper: PlacementHelper::EmptyPosition0b478,
+        helper: PlacementHelper::AssignEmptyPositionRecord,
         position,
     })
 }
@@ -3071,7 +3064,7 @@ pub fn empty_position_assignment_entry(position: TracePoint, tile: TileCell) -> 
     }
 
     PlacementDecision::Place(PlacementSideEffect {
-        helper: PlacementHelper::EmptyPosition0b478,
+        helper: PlacementHelper::AssignEmptyPositionRecord,
         position,
     })
 }
@@ -3087,12 +3080,12 @@ pub fn empty_random_position_placement_candidate(
     }
 
     Some(PlacementSideEffect {
-        helper: PlacementHelper::EmptyPosition0b478,
+        helper: PlacementHelper::AssignEmptyPositionRecord,
         position,
     })
 }
 
-pub fn empty_random_position_placement_search_0cec3<I, F>(
+pub fn empty_random_position_placement_search<I, F>(
     candidates: I,
     records: &[TraceListRecord],
     mut tile_at: F,
@@ -3107,7 +3100,7 @@ where
         };
         if empty_random_position_candidate_allowed(position, tile, records, word0_head) {
             return Some(PlacementSideEffect {
-                helper: PlacementHelper::EmptyPosition0b478,
+                helper: PlacementHelper::AssignEmptyPositionRecord,
                 position,
             });
         }
@@ -3116,7 +3109,7 @@ where
     None
 }
 
-pub fn place_record_0b27c(
+pub fn place_record(
     tile: &mut TileCell,
     aux: &mut AuxCell,
     word0_table: &mut [Option<usize>],
@@ -3139,12 +3132,12 @@ pub fn place_record_0b27c(
 
         tile.word0 = slot as u16;
         word0_table[slot] = Some(target);
-        write_record_chain_position_0d_0e(records, target, position);
+        write_record_chain_position(records, target, position);
         PlacementTableResult::PlacedInNewSlot { slot }
     } else {
         let slot = tile.word0 as usize;
         let old_head = word0_table.get(slot).copied().flatten();
-        let last_new = write_record_chain_position_0d_0e(records, target, position);
+        let last_new = write_record_chain_position(records, target, position);
 
         if let Some(table_slot) = word0_table.get_mut(slot) {
             *table_slot = Some(target);
@@ -3161,7 +3154,7 @@ pub fn place_record_0b27c(
     }
 }
 
-pub fn place_map_tile_word0_object_chain_0b27c(
+pub fn place_map_tile_object_chain(
     tile: &mut TileCell,
     aux: &mut AuxCell,
     word0_table: &mut [Option<usize>],
@@ -3169,7 +3162,7 @@ pub fn place_map_tile_word0_object_chain_0b27c(
     target: Option<usize>,
     position: TracePoint,
 ) -> MapTileWord0ObjectChainPlacementOutcome {
-    let table_result = place_record_0b27c(tile, aux, word0_table, records, target, position);
+    let table_result = place_record(tile, aux, word0_table, records, target, position);
     let message = match table_result {
         PlacementTableResult::SlotFull => {
             Some(MapTileWord0ObjectChainPlacementMessage::OccupancyTableFull)
@@ -3192,7 +3185,7 @@ pub fn place_map_tile_word0_object_chain_0b27c(
     }
 }
 
-pub fn place_map_tile_feature_chain_0b0ee(
+pub fn place_map_tile_feature_chain(
     tile: &mut TileCell,
     aux: &mut AuxCell,
     word4_table: &mut [Option<usize>],
@@ -3233,7 +3226,7 @@ pub fn place_map_tile_feature_chain_0b0ee(
     }
 }
 
-pub fn place_empty_record_0b478(
+pub fn place_empty_record(
     tile: &mut TileCell,
     aux: &mut AuxCell,
     word2_table: &mut [Option<usize>],
@@ -3268,7 +3261,7 @@ pub fn place_empty_record_0b478(
     result
 }
 
-pub fn place_map_tile_word2_empty_object_0b478(
+pub fn place_map_tile_empty_object(
     tile: &mut TileCell,
     aux: &mut AuxCell,
     word2_table: &mut [Option<usize>],
@@ -3277,7 +3270,7 @@ pub fn place_map_tile_word2_empty_object_0b478(
     related: Option<EmptyPlacementRelatedRecords>,
     position: TracePoint,
 ) -> MapTileWord2EmptyObjectPlacementOutcome {
-    let table_result = place_empty_record_0b478(tile, aux, word2_table, records, target, position);
+    let table_result = place_empty_record(tile, aux, word2_table, records, target, position);
     if table_result == PlacementTableResult::NoTarget {
         return MapTileWord2EmptyObjectPlacementOutcome {
             table_result,
@@ -3288,10 +3281,10 @@ pub fn place_map_tile_word2_empty_object_0b478(
     }
 
     let related_render_targets =
-        propagate_empty_record_related_positions_0b478(records, related, position);
+        propagate_empty_record_related_positions(records, related, position);
     let related_render_calls = related_render_targets.map(|target| {
         target.map(|target| MapTileWord2EmptyObjectPlacementRenderCall {
-            routine: MapTileWord2EmptyObjectPlacementRenderRoutine::Related041d3223,
+            routine: MapTileWord2EmptyObjectPlacementRenderRoutine::RelatedRender,
             target,
             code: MAP_TILE_WORD2_EMPTY_OBJECT_RENDER_CODE,
         })
@@ -3311,7 +3304,7 @@ pub fn place_map_tile_word2_empty_object_0b478(
         table_result,
         message,
         target_render_call: Some(MapTileWord2EmptyObjectPlacementRenderCall {
-            routine: MapTileWord2EmptyObjectPlacementRenderRoutine::Target041d32ee,
+            routine: MapTileWord2EmptyObjectPlacementRenderRoutine::TargetRender,
             target,
             code: MAP_TILE_WORD2_EMPTY_OBJECT_RENDER_CODE,
         }),
@@ -3319,7 +3312,7 @@ pub fn place_map_tile_word2_empty_object_0b478(
     }
 }
 
-pub fn propagate_empty_record_related_positions_0b478(
+pub fn propagate_empty_record_related_positions(
     records: &mut [PositionTargetRecord],
     related: Option<EmptyPlacementRelatedRecords>,
     position: TracePoint,
@@ -3330,11 +3323,11 @@ pub fn propagate_empty_record_related_positions_0b478(
 
     let first = related
         .first
-        .filter(|index| write_record_position_0d_0e(records, *index, position));
+        .filter(|index| write_record_position(records, *index, position));
     let second = if related.second != related.first {
         related
             .second
-            .filter(|index| write_record_position_0d_0e(records, *index, position))
+            .filter(|index| write_record_position(records, *index, position))
     } else {
         None
     };
@@ -3342,7 +3335,7 @@ pub fn propagate_empty_record_related_positions_0b478(
     [first, second]
 }
 
-pub fn remove_empty_record_0bfcb(
+pub fn remove_empty_record(
     tile: &mut TileCell,
     aux: &mut AuxCell,
     word2_table: &mut [Option<usize>],
@@ -3359,7 +3352,7 @@ pub fn remove_empty_record_0bfcb(
 
     mark_placement_aux_cell(aux);
     let related_render_targets =
-        propagate_empty_record_related_positions_0b478(records, related, position);
+        propagate_empty_record_related_positions(records, related, position);
 
     let word2_head_matched_target = word2_table.get(word2_slot).copied().flatten() == Some(target);
     let mut target_coordinates_cleared = false;
@@ -3379,9 +3372,9 @@ pub fn remove_empty_record_0bfcb(
 
     Some(EmptyRecordRemovalResult {
         position,
-        target_render_routine: EmptyRecordRemovalRenderRoutine::Target041d32ee,
+        target_render_routine: EmptyRecordRemovalRenderRoutine::TargetRender,
         target_render_code: EMPTY_RECORD_REMOVAL_RENDER_CODE,
-        related_render_routine: EmptyRecordRemovalRenderRoutine::Related041d3223,
+        related_render_routine: EmptyRecordRemovalRenderRoutine::RelatedRender,
         related_render_targets,
         word2_slot,
         word2_head_matched_target,
@@ -3390,7 +3383,7 @@ pub fn remove_empty_record_0bfcb(
     })
 }
 
-pub fn apply_empty_record_removal_visual_tail_0bfcb(
+pub fn apply_empty_record_removal_visual_tail(
     aux: &mut AuxCell,
     target: &mut PositionTargetRecord,
     position: TracePoint,
@@ -3463,7 +3456,7 @@ pub fn apply_empty_record_removal_visual_tail_0bfcb(
     }
 }
 
-pub fn apply_empty_placement_visual_cell_0b478(
+pub fn apply_empty_placement_visual_cell(
     aux: &mut AuxCell,
     target: PositionTargetRecord,
     current_record_flags_2d: u8,
@@ -3493,7 +3486,7 @@ pub fn apply_empty_placement_visual_cell_0b478(
     }
 }
 
-pub fn empty_placement_notification_calls_0b478(
+pub fn empty_placement_notification_calls(
     target_flags_30: u8,
     current_record_is_target: bool,
     records: &[TraceListRecord],
@@ -3532,19 +3525,19 @@ pub fn empty_placement_notification_calls_0b478(
     calls
 }
 
-pub fn reset_tile_word6_to_random_position_0b980(tile: &mut TileCell) {
+pub fn reset_tile_word6_to_random_position(tile: &mut TileCell) {
     tile.word6 = RANDOM_POSITION_TILE_WORD6;
 }
 
-pub fn mark_tile_word6_after_word0_service_0b9b3(
+pub fn mark_tile_word6_after_tile_object_service(
     tile: &mut TileCell,
     word0_table: &mut [Option<usize>],
     position: TracePoint,
 ) -> Option<TileWord0ServiceCall> {
-    let service_call = if tile_word0_table_head(tile, word0_table).is_some() {
+    let service_call = if map_tile_object_chain_head(tile, word0_table).is_some() {
         Some(TileWord0ServiceCall {
             position,
-            update: apply_tile_word0_service_0c382(tile, word0_table),
+            update: clear_map_tile_object_chain(tile, word0_table),
         })
     } else {
         None
@@ -3557,67 +3550,67 @@ pub fn mark_tile_word6_after_word0_service_0b9b3(
     service_call
 }
 
-pub fn detach_tile_word4_segment_0bac8(
+pub fn detach_tile_feature_chain_slice(
     tile: &mut TileCell,
     word4_table: &mut [Option<usize>],
     records: &mut [PositionTargetRecord],
     start: usize,
-) -> Option<TileWord4SegmentDetachResult> {
+) -> Option<MapTileFeatureChainDetachResult> {
     let mut tail = start;
     loop {
         let record = records.get(tail)?;
-        if record.flags_0c & RECORD_FLAG_DETACH_SEGMENT_CONTINUES_0C == 0 {
+        if record.flags_0c & RECORD_FLAG_CONTINUES_FEATURE_CHAIN_SLICE == 0 {
             break;
         }
         tail = record.next?;
     }
 
-    let previous_before_start = records.get(start)?.previous;
-    let after_detached = records.get(tail)?.next;
+    let previous_before_slice = records.get(start)?.previous;
+    let next_after_slice = records.get(tail)?.next;
 
-    if let Some(previous) = previous_before_start {
-        records.get_mut(previous)?.next = after_detached;
+    if let Some(previous) = previous_before_slice {
+        records.get_mut(previous)?.next = next_after_slice;
     }
 
-    if let Some(after) = after_detached {
-        records.get_mut(after)?.previous = previous_before_start;
+    if let Some(after) = next_after_slice {
+        records.get_mut(after)?.previous = previous_before_slice;
     }
 
-    let mut tile_word4_table_updated = false;
-    let mut tile_word4_cleared = false;
+    let mut map_tile_feature_table_updated = false;
+    let mut map_tile_feature_chain_cleared = false;
     let word4_slot = tile.word4 as usize;
     if word4_table.get(word4_slot).copied().flatten() == Some(start) {
         let table_slot = word4_table.get_mut(word4_slot)?;
-        *table_slot = after_detached;
-        tile_word4_table_updated = true;
+        *table_slot = next_after_slice;
+        map_tile_feature_table_updated = true;
 
-        if after_detached.is_none() {
+        if next_after_slice.is_none() {
             tile.word4 = 0;
-            tile_word4_cleared = true;
+            map_tile_feature_chain_cleared = true;
         }
     }
 
     records.get_mut(tail)?.next = None;
     records.get_mut(start)?.previous = None;
 
-    Some(TileWord4SegmentDetachResult {
-        detached_tail: tail,
-        previous_before_start,
-        after_detached,
-        tile_word4_table_updated,
-        tile_word4_cleared,
+    Some(MapTileFeatureChainDetachResult {
+        slice_tail: tail,
+        previous_before_slice,
+        next_after_slice,
+        map_tile_feature_table_updated,
+        map_tile_feature_chain_cleared,
     })
 }
 
-pub fn detach_positioned_tile_word4_segment_0af54(
+pub fn detach_positioned_tile_feature_chain_slice(
     tile: &mut TileCell,
     aux: &mut AuxCell,
     word4_table: &mut [Option<usize>],
     records: &mut [PositionTargetRecord],
     target: Option<usize>,
-) -> PositionedTileWord4SegmentDetachResult {
+) -> PositionedMapTileFeatureChainDetachResult {
     let Some(target) = target.filter(|index| *index < records.len()) else {
-        return PositionedTileWord4SegmentDetachResult {
+        return PositionedMapTileFeatureChainDetachResult {
             dos_return: 1,
             update: None,
             external_cleanup_target: None,
@@ -3628,27 +3621,27 @@ pub fn detach_positioned_tile_word4_segment_0af54(
     if target_record.flags_0c == RECORD_FLAG_SKIP_POSITIONED_WORD4_DETACH_0C
         && target_record.byte_0d_x == 0
     {
-        return PositionedTileWord4SegmentDetachResult {
+        return PositionedMapTileFeatureChainDetachResult {
             dos_return: 1,
             update: None,
             external_cleanup_target: None,
         };
     }
 
-    let update = detach_tile_word4_segment_0bac8(tile, word4_table, records, target);
+    let update = detach_tile_feature_chain_slice(tile, word4_table, records, target);
     let external_cleanup_target = update.map(|_| target);
     if update.is_some() {
         mark_placement_aux_cell(aux);
     }
 
-    PositionedTileWord4SegmentDetachResult {
+    PositionedMapTileFeatureChainDetachResult {
         dos_return: 1,
         update,
         external_cleanup_target,
     }
 }
 
-pub fn tile_word2_service_request_0c44f(
+pub fn map_tile_empty_object_service_request(
     tile: TileCell,
     word2_table: &[Option<usize>],
 ) -> Option<TileWord2ServiceRequest> {
@@ -3662,9 +3655,9 @@ pub fn tile_word2_service_request_0c44f(
         slot,
         target,
         calls: [
-            TileWord2ServiceCall::Local0bfcb,
-            TileWord2ServiceCall::External127b318a,
-            TileWord2ServiceCall::External337f0555,
+            TileWord2ServiceCall::LocalRemoval,
+            TileWord2ServiceCall::ExternalPositionCleanup,
+            TileWord2ServiceCall::ExternalVisualCleanup,
         ],
     })
 }
@@ -3752,7 +3745,7 @@ pub const fn random_mutation_adventure_object_spawn_request(
     }
 }
 
-pub fn place_random_mutation_adventure_object_0d01d<F, H>(
+pub fn place_random_mutation_adventure_object<F, H>(
     position: TracePoint,
     tile: &mut TileCell,
     object_records: &[ObjectKindRecord],
@@ -3785,7 +3778,7 @@ where
         deep_depth_roll_1_to_20,
         low_depth_roll_1_to_20,
     )?;
-    let spawn = spawn_adventure_object_0e7c6(
+    let spawn = spawn_adventure_object(
         spawned_records,
         spawned_record_head,
         spawn_children,
@@ -3795,7 +3788,7 @@ where
         one_to_limit,
         high_bit_extra_word_10,
     )?;
-    let placement = explicit_spawned_adventure_object_position_assignment_0cd9d(
+    let placement = explicit_spawned_adventure_object_position_assignment(
         spawned_records.get_mut(spawn.effects.record_index),
         position,
     )?;
@@ -3807,7 +3800,7 @@ fn abs_delta(a: i16, b: i16) -> i32 {
     (a as i32 - b as i32).abs()
 }
 
-fn line_of_sight_map_path_mode_05071(abs_delta_x: i16, abs_delta_y: i16) -> LineOfSightMapPathMode {
+fn line_of_sight_map_path_mode(abs_delta_x: i16, abs_delta_y: i16) -> LineOfSightMapPathMode {
     let mut mode = LineOfSightMapPathMode::Diagonal;
     if abs_delta_x == abs_delta_y {
         mode = LineOfSightMapPathMode::Diagonal;
@@ -3865,7 +3858,7 @@ fn find_free_occupancy_slot(table: &[Option<usize>], limit_exclusive: usize) -> 
     (1..limit).find(|index| table[*index].is_none())
 }
 
-fn write_record_chain_position_0d_0e(
+fn write_record_chain_position(
     records: &mut [PositionTargetRecord],
     start: usize,
     position: TracePoint,
@@ -3900,7 +3893,7 @@ fn find_record_chain_tail(records: &[PositionTargetRecord], start: usize) -> usi
     tail
 }
 
-fn write_record_position_0d_0e(
+fn write_record_position(
     records: &mut [PositionTargetRecord],
     index: usize,
     position: TracePoint,
@@ -3932,7 +3925,7 @@ fn push_empty_placement_notification_pair(
     });
 }
 
-fn find_spawn_child_by_word_08(
+fn find_spawn_child_by_effect_kind(
     head: Option<usize>,
     records: &[SpawnChildRecord],
     word_08: u16,
@@ -3985,7 +3978,7 @@ fn detach_spawn_child_from_source_effects(
     true
 }
 
-fn keypad_direction_roll_284406c1(roll: u16) -> Option<Direction> {
+fn keypad_direction_roll(roll: u16) -> Option<Direction> {
     match roll {
         1 => Some(Direction::DownLeft),
         2 => Some(Direction::Down),
@@ -4032,7 +4025,7 @@ mod tests {
     }
 
     #[test]
-    fn trace_point_playable_matches_signed_function_09854_bounds() {
+    fn trace_point_playable_matches_signed_original_bounds() {
         assert!(TracePoint::new(1, 1).is_playable());
         assert!(TracePoint::new(0x62, 0x30).is_playable());
 
@@ -4045,7 +4038,7 @@ mod tests {
     }
 
     #[test]
-    fn within_trace_delta_matches_05071_and_052f8_prechecks() {
+    fn within_trace_delta_matches_original_prechecks() {
         let start = TracePoint::new(10, 20);
 
         assert!(within_trace_delta(start, TracePoint::new(22, 32)));
@@ -4056,9 +4049,9 @@ mod tests {
     }
 
     #[test]
-    fn line_of_sight_map_path_matches_function_05071_straight_and_diagonal_modes() {
+    fn line_of_sight_map_path_matches_original_straight_and_diagonal_modes() {
         assert_eq!(
-            line_of_sight_map_path_05071(TracePoint::new(2, 2), TracePoint::new(5, 5)),
+            line_of_sight_map_path(TracePoint::new(2, 2), TracePoint::new(5, 5)),
             LineOfSightMapPath {
                 mode: LineOfSightMapPathMode::Diagonal,
                 points: vec![
@@ -4069,7 +4062,7 @@ mod tests {
             }
         );
         assert_eq!(
-            line_of_sight_map_path_05071(TracePoint::new(4, 2), TracePoint::new(4, 5)),
+            line_of_sight_map_path(TracePoint::new(4, 2), TracePoint::new(4, 5)),
             LineOfSightMapPath {
                 mode: LineOfSightMapPathMode::Vertical,
                 points: vec![
@@ -4080,7 +4073,7 @@ mod tests {
             }
         );
         assert_eq!(
-            line_of_sight_map_path_05071(TracePoint::new(2, 4), TracePoint::new(5, 4)),
+            line_of_sight_map_path(TracePoint::new(2, 4), TracePoint::new(5, 4)),
             LineOfSightMapPath {
                 mode: LineOfSightMapPathMode::Horizontal,
                 points: vec![
@@ -4093,9 +4086,9 @@ mod tests {
     }
 
     #[test]
-    fn line_of_sight_map_path_matches_function_05071_interpolated_modes() {
+    fn line_of_sight_map_path_matches_original_interpolated_modes() {
         assert_eq!(
-            line_of_sight_map_path_05071(TracePoint::new(2, 2), TracePoint::new(4, 6)),
+            line_of_sight_map_path(TracePoint::new(2, 2), TracePoint::new(4, 6)),
             LineOfSightMapPath {
                 mode: LineOfSightMapPathMode::YMajor,
                 points: vec![
@@ -4107,7 +4100,7 @@ mod tests {
             }
         );
         assert_eq!(
-            line_of_sight_map_path_05071(TracePoint::new(2, 2), TracePoint::new(6, 4)),
+            line_of_sight_map_path(TracePoint::new(2, 2), TracePoint::new(6, 4)),
             LineOfSightMapPath {
                 mode: LineOfSightMapPathMode::XMajor,
                 points: vec![
@@ -4121,9 +4114,9 @@ mod tests {
     }
 
     #[test]
-    fn line_of_sight_map_path_matches_function_05071_reverse_and_zero_length_paths() {
+    fn line_of_sight_map_path_matches_original_reverse_and_zero_length_paths() {
         assert_eq!(
-            line_of_sight_map_path_05071(TracePoint::new(6, 4), TracePoint::new(2, 2)),
+            line_of_sight_map_path(TracePoint::new(6, 4), TracePoint::new(2, 2)),
             LineOfSightMapPath {
                 mode: LineOfSightMapPathMode::XMajor,
                 points: vec![
@@ -4135,7 +4128,7 @@ mod tests {
             }
         );
         assert_eq!(
-            line_of_sight_map_path_05071(TracePoint::new(7, 9), TracePoint::new(7, 9)),
+            line_of_sight_map_path(TracePoint::new(7, 9), TracePoint::new(7, 9)),
             LineOfSightMapPath {
                 mode: LineOfSightMapPathMode::Horizontal,
                 points: Vec::new(),
@@ -4146,7 +4139,7 @@ mod tests {
     #[test]
     fn entity_line_of_sight_intermediate_passability_checks_each_map_tile() {
         let mut calls = Vec::new();
-        let walk = entity_line_of_sight_intermediate_passability_walk_05071(
+        let walk = entity_line_of_sight_intermediate_passability_walk(
             TracePoint::new(2, 2),
             TracePoint::new(5, 5),
             TraceRecord::default(),
@@ -4182,7 +4175,7 @@ mod tests {
     #[test]
     fn entity_line_of_sight_intermediate_passability_stops_on_blocked_map_tile() {
         let blocked_tile = TracePoint::new(4, 4);
-        let walk = entity_line_of_sight_intermediate_passability_walk_05071(
+        let walk = entity_line_of_sight_intermediate_passability_walk(
             TracePoint::new(2, 2),
             TracePoint::new(5, 5),
             TraceRecord::default(),
@@ -4199,7 +4192,7 @@ mod tests {
     #[test]
     fn entity_line_of_sight_intermediate_passability_allows_blocked_destination_tile() {
         let destination = TracePoint::new(5, 5);
-        let walk = entity_line_of_sight_intermediate_passability_walk_05071(
+        let walk = entity_line_of_sight_intermediate_passability_walk(
             TracePoint::new(2, 2),
             destination,
             TraceRecord::default(),
@@ -4220,7 +4213,7 @@ mod tests {
             flags_2d: RECORD_FLAG_BYPASS_PASSABILITY,
             flags_30: 0,
         };
-        let walk = entity_line_of_sight_intermediate_passability_walk_05071(
+        let walk = entity_line_of_sight_intermediate_passability_walk(
             TracePoint::new(2, 2),
             TracePoint::new(5, 5),
             source_record,
@@ -4243,19 +4236,15 @@ mod tests {
             flags_30: 0,
         };
         let mut calls = Vec::new();
-        let walk = actor_line_of_sight_blocking_walk_052f8(
-            actor,
-            TracePoint::new(5, 5),
-            &[],
-            |position| {
+        let walk =
+            actor_line_of_sight_blocking_walk(actor, TracePoint::new(5, 5), &[], |position| {
                 calls.push(position);
                 ActorLineOfSightMapTileState {
                     tile: tile_with_word6(0),
                     word0_head: None,
                     word4_head: None,
                 }
-            },
-        );
+            });
 
         assert_eq!(
             walk.map_path,
@@ -4282,7 +4271,7 @@ mod tests {
     }
 
     #[test]
-    fn actor_line_of_sight_blocking_walk_blocks_word4_marker_before_destination() {
+    fn actor_line_of_sight_blocking_walk_blocks_tile_feature_marker_before_destination() {
         let actor = ActorTraceRecord {
             position: TracePoint::new(2, 2),
             flags_2d: 0,
@@ -4294,16 +4283,14 @@ mod tests {
             child_head_14: None,
         }];
         let blocked_tile = TracePoint::new(4, 4);
-        let walk = actor_line_of_sight_blocking_walk_052f8(
-            actor,
-            TracePoint::new(5, 5),
-            &records,
-            |position| ActorLineOfSightMapTileState {
-                tile: tile_with_word6(0),
-                word0_head: None,
-                word4_head: (position == blocked_tile).then_some(0),
-            },
-        );
+        let walk =
+            actor_line_of_sight_blocking_walk(actor, TracePoint::new(5, 5), &records, |position| {
+                ActorLineOfSightMapTileState {
+                    tile: tile_with_word6(0),
+                    word0_head: None,
+                    word4_head: (position == blocked_tile).then_some(0),
+                }
+            });
 
         assert_eq!(walk.checked_tiles, [TracePoint::new(3, 3), blocked_tile]);
         assert_eq!(
@@ -4317,7 +4304,7 @@ mod tests {
     }
 
     #[test]
-    fn actor_line_of_sight_blocking_walk_honors_word0_marker_exception() {
+    fn actor_line_of_sight_blocking_walk_honors_tile_object_marker_exception() {
         let actor = ActorTraceRecord {
             position: TracePoint::new(2, 2),
             flags_2d: 0,
@@ -4341,7 +4328,7 @@ mod tests {
             },
         ];
         let walk =
-            actor_line_of_sight_blocking_walk_052f8(actor, TracePoint::new(5, 5), &records, |_| {
+            actor_line_of_sight_blocking_walk(actor, TracePoint::new(5, 5), &records, |_| {
                 ActorLineOfSightMapTileState {
                     tile: tile_with_word6(0),
                     word0_head: Some(0),
@@ -4362,7 +4349,7 @@ mod tests {
     }
 
     #[test]
-    fn actor_line_of_sight_blocking_walk_blocks_word0_marker_without_exception() {
+    fn actor_line_of_sight_blocking_walk_blocks_tile_object_marker_without_exception() {
         let actor = ActorTraceRecord {
             position: TracePoint::new(2, 2),
             flags_2d: 0,
@@ -4382,7 +4369,7 @@ mod tests {
         ];
         let blocked_tile = TracePoint::new(3, 3);
         let walk =
-            actor_line_of_sight_blocking_walk_052f8(actor, TracePoint::new(5, 5), &records, |_| {
+            actor_line_of_sight_blocking_walk(actor, TracePoint::new(5, 5), &records, |_| {
                 ActorLineOfSightMapTileState {
                     tile: tile_with_word6(0),
                     word0_head: Some(0),
@@ -4425,7 +4412,7 @@ mod tests {
             },
         ];
         let walk =
-            actor_line_of_sight_blocking_walk_052f8(actor, TracePoint::new(5, 5), &records, |_| {
+            actor_line_of_sight_blocking_walk(actor, TracePoint::new(5, 5), &records, |_| {
                 ActorLineOfSightMapTileState {
                     tile: tile_with_word6(TILE_WORD6_BLOCKED_3),
                     word0_head: Some(1),
@@ -4453,20 +4440,18 @@ mod tests {
             flags_30: 0,
         };
         let blocked_tile = TracePoint::new(4, 4);
-        let walk = actor_line_of_sight_blocking_walk_052f8(
-            actor,
-            TracePoint::new(5, 5),
-            &[],
-            |position| ActorLineOfSightMapTileState {
-                tile: tile_with_word6(if position == blocked_tile {
-                    TILE_WORD6_BLOCKED_8
-                } else {
-                    0
-                }),
-                word0_head: None,
-                word4_head: None,
-            },
-        );
+        let walk =
+            actor_line_of_sight_blocking_walk(actor, TracePoint::new(5, 5), &[], |position| {
+                ActorLineOfSightMapTileState {
+                    tile: tile_with_word6(if position == blocked_tile {
+                        TILE_WORD6_BLOCKED_8
+                    } else {
+                        0
+                    }),
+                    word0_head: None,
+                    word4_head: None,
+                }
+            });
 
         assert_eq!(
             walk.blocked_before_destination,
@@ -4485,7 +4470,7 @@ mod tests {
             flags_30: 0,
         };
         let destination = TracePoint::new(5, 5);
-        let walk = actor_line_of_sight_blocking_walk_052f8(actor, destination, &[], |position| {
+        let walk = actor_line_of_sight_blocking_walk(actor, destination, &[], |position| {
             ActorLineOfSightMapTileState {
                 tile: tile_with_word6(if position == destination {
                     TILE_WORD6_BLOCKED_8
@@ -4512,7 +4497,7 @@ mod tests {
     }
 
     #[test]
-    fn entity_trace_precheck_matches_05071_early_rejects() {
+    fn entity_trace_precheck_matches_original_early_rejects() {
         let source = TraceRecord::default();
         let disabled = TraceRecord {
             flags_30: RECORD_FLAG_DISABLED,
@@ -4542,7 +4527,7 @@ mod tests {
     }
 
     #[test]
-    fn actor_trace_precheck_matches_052f8_early_rejects() {
+    fn actor_trace_precheck_matches_original_early_rejects() {
         let actor = ActorTraceRecord {
             position: TracePoint::new(5, 5),
             flags_2d: 0,
@@ -4568,7 +4553,7 @@ mod tests {
     }
 
     #[test]
-    fn destination_record_allowed_matches_05071_flag_gate() {
+    fn destination_record_allowed_matches_original_flag_gate() {
         let source = TraceRecord::default();
         let privileged_source = TraceRecord {
             flags_2d: RECORD_FLAG_CAN_ENTER_RESTRICTED_DESTINATION,
@@ -4589,7 +4574,7 @@ mod tests {
     }
 
     #[test]
-    fn line_of_sight_destination_score_threshold_matches_05071_and_052f8_compare() {
+    fn line_of_sight_destination_score_threshold_matches_original_compare() {
         assert_eq!(line_of_sight_destination_score_threshold(0), 100);
         assert_eq!(line_of_sight_destination_score_threshold(30), 70);
         assert_eq!(line_of_sight_destination_score_threshold(125), -25);
@@ -4611,7 +4596,7 @@ mod tests {
     }
 
     #[test]
-    fn entity_line_of_sight_destination_gate_matches_05071_final_checks() {
+    fn entity_line_of_sight_destination_gate_matches_original_final_checks() {
         let source = TraceRecord::default();
         let destination = TraceRecord::default();
         let restricted_destination = TraceRecord {
@@ -4624,27 +4609,22 @@ mod tests {
         };
 
         assert_eq!(
-            entity_line_of_sight_destination_gate_05071(source, None, 30, 80),
+            entity_line_of_sight_destination_gate(source, None, 30, 80),
             EntityLineOfSightDestinationGate::MissingDestinationRecord
         );
         assert_eq!(
-            entity_line_of_sight_destination_gate_05071(source, Some(destination), 30, 69),
+            entity_line_of_sight_destination_gate(source, Some(destination), 30, 69),
             EntityLineOfSightDestinationGate::DestinationScoreTooLow {
                 threshold: 70,
                 destination_score: 69,
             }
         );
         assert_eq!(
-            entity_line_of_sight_destination_gate_05071(
-                source,
-                Some(restricted_destination),
-                30,
-                70,
-            ),
+            entity_line_of_sight_destination_gate(source, Some(restricted_destination), 30, 70,),
             EntityLineOfSightDestinationGate::RestrictedDestination
         );
         assert_eq!(
-            entity_line_of_sight_destination_gate_05071(
+            entity_line_of_sight_destination_gate(
                 privileged_source,
                 Some(restricted_destination),
                 30,
@@ -4678,7 +4658,7 @@ mod tests {
         ];
 
         assert_eq!(
-            source_line_of_sight_effect_score_34f90005(
+            source_line_of_sight_effect_score(
                 4,
                 Some(0),
                 None,
@@ -4693,7 +4673,7 @@ mod tests {
     #[test]
     fn source_line_of_sight_effect_score_applies_default_score_floor() {
         assert_eq!(
-            source_line_of_sight_effect_score_34f90005(
+            source_line_of_sight_effect_score(
                 1,
                 None,
                 None,
@@ -4715,7 +4695,7 @@ mod tests {
         }];
         let mut callback_requests = Vec::new();
 
-        let score = adventure_effect_score_2dff6(
+        let score = adventure_effect_score(
             10,
             SOURCE_LINE_OF_SIGHT_EFFECT_CODE,
             Some(0),
@@ -4778,7 +4758,7 @@ mod tests {
         related_slots[5] = Some(0);
 
         assert_eq!(
-            adventure_effect_score_2dff6(
+            adventure_effect_score(
                 3,
                 SOURCE_LINE_OF_SIGHT_EFFECT_CODE,
                 None,
@@ -4792,7 +4772,7 @@ mod tests {
     }
 
     #[test]
-    fn adventure_effect_score_skips_first_two_related_slots_for_primary_effect_code_040a() {
+    fn adventure_effect_score_skips_first_two_related_slots_for_primary_effect() {
         let effects = [
             SpawnChildRecord {
                 word_0e: ADVENTURE_EFFECT_SKIP_FIRST_TWO_RELATED_SLOTS_CODE,
@@ -4828,7 +4808,7 @@ mod tests {
         related_slots[2] = Some(2);
 
         assert_eq!(
-            adventure_effect_score_2dff6(
+            adventure_effect_score(
                 3,
                 ADVENTURE_EFFECT_SKIP_FIRST_TWO_RELATED_SLOTS_CODE,
                 None,
@@ -4853,14 +4833,14 @@ mod tests {
         related_slots[1] = Some(0);
 
         let code_409_effects = [SpawnChildRecord {
-            word_0e: ADVENTURE_EFFECT_DUPLICATE_FIRST_RELATED_SLOT_CODE_409,
+            word_0e: ADVENTURE_EFFECT_DUPLICATE_FIRST_RELATED_SLOT_CODE_B,
             word_12: (-2i16) as u16,
             ..SpawnChildRecord::default()
         }];
         assert_eq!(
-            adventure_effect_score_2dff6(
+            adventure_effect_score(
                 0,
-                ADVENTURE_EFFECT_DUPLICATE_FIRST_RELATED_SLOT_CODE_409,
+                ADVENTURE_EFFECT_DUPLICATE_FIRST_RELATED_SLOT_CODE_B,
                 None,
                 Some(&related_slots),
                 &code_409_effects,
@@ -4871,14 +4851,14 @@ mod tests {
         );
 
         let code_408_effects = [SpawnChildRecord {
-            word_0e: ADVENTURE_EFFECT_DUPLICATE_FIRST_RELATED_SLOT_CODE_408,
+            word_0e: ADVENTURE_EFFECT_DUPLICATE_FIRST_RELATED_SLOT_CODE_A,
             word_12: 4,
             ..SpawnChildRecord::default()
         }];
         assert_eq!(
-            adventure_effect_score_2dff6(
+            adventure_effect_score(
                 3,
-                ADVENTURE_EFFECT_DUPLICATE_FIRST_RELATED_SLOT_CODE_408,
+                ADVENTURE_EFFECT_DUPLICATE_FIRST_RELATED_SLOT_CODE_A,
                 None,
                 Some(&related_slots),
                 &code_408_effects,
@@ -4892,7 +4872,7 @@ mod tests {
     #[test]
     fn adventure_effect_score_floor_has_dos_effect_code_exceptions() {
         assert_eq!(
-            adventure_effect_score_2dff6(
+            adventure_effect_score(
                 1,
                 0x1234,
                 None,
@@ -4904,9 +4884,9 @@ mod tests {
             ADVENTURE_EFFECT_SCORE_FLOOR_DEFAULT
         );
         assert_eq!(
-            adventure_effect_score_2dff6(
+            adventure_effect_score(
                 1,
-                ADVENTURE_EFFECT_NO_SCORE_FLOOR_CODE_418,
+                ADVENTURE_EFFECT_NO_SCORE_FLOOR_CODE,
                 None,
                 None,
                 &[],
@@ -4916,9 +4896,9 @@ mod tests {
             1
         );
         assert_eq!(
-            adventure_effect_score_2dff6(
+            adventure_effect_score(
                 1,
-                ADVENTURE_EFFECT_DUPLICATE_FIRST_RELATED_SLOT_CODE_409,
+                ADVENTURE_EFFECT_DUPLICATE_FIRST_RELATED_SLOT_CODE_B,
                 None,
                 None,
                 &[],
@@ -4934,17 +4914,16 @@ mod tests {
         let mut source = SpawnedRecord::default();
         let mut spawn_children = Vec::new();
 
-        let outcome =
-            attach_source_status_effect_child_21b3283b(&mut source, &mut spawn_children, 0x1234);
+        let outcome = attach_source_status_effect_child(&mut source, &mut spawn_children, 0x1234);
 
         assert_eq!(
             outcome,
             AdventureStatusChildAttachmentOutcome {
                 child_index: 0,
                 child_effect: SpawnEffectSpec {
-                    word_08: ADVENTURE_STATUS_CHILD_KIND_003C,
-                    word_0a: ADVENTURE_STATUS_CHILD_CALLBACK_SELECTOR_0080,
-                    word_0e: ADVENTURE_STATUS_CHILD_EFFECT_CODE_03FF,
+                    word_08: ADVENTURE_STATUS_CHILD_KIND,
+                    word_0a: ADVENTURE_STATUS_CHILD_CALLBACK_SELECTOR,
+                    word_0e: ADVENTURE_STATUS_CHILD_EFFECT_CODE,
                     word_10: 0,
                     word_12: 0x1234,
                 },
@@ -4957,10 +4936,10 @@ mod tests {
             [SpawnChildRecord {
                 next: None,
                 previous: None,
-                word_08: ADVENTURE_STATUS_CHILD_KIND_003C,
-                word_0a: ADVENTURE_STATUS_CHILD_CALLBACK_SELECTOR_0080,
+                word_08: ADVENTURE_STATUS_CHILD_KIND,
+                word_0a: ADVENTURE_STATUS_CHILD_CALLBACK_SELECTOR,
                 word_0c: 0,
-                word_0e: ADVENTURE_STATUS_CHILD_EFFECT_CODE_03FF,
+                word_0e: ADVENTURE_STATUS_CHILD_EFFECT_CODE,
                 word_10: 0,
                 word_12: 0x1234,
             }]
@@ -4980,8 +4959,7 @@ mod tests {
             ..SpawnChildRecord::default()
         }];
 
-        let outcome =
-            attach_source_status_effect_child_21b3283b(&mut source, &mut spawn_children, 0xfffe);
+        let outcome = attach_source_status_effect_child(&mut source, &mut spawn_children, 0xfffe);
 
         assert_eq!(outcome.child_index, 1);
         assert_eq!(outcome.dos_return, 0);
@@ -4995,10 +4973,10 @@ mod tests {
             SpawnChildRecord {
                 next: Some(0),
                 previous: None,
-                word_08: ADVENTURE_STATUS_CHILD_KIND_003C,
-                word_0a: ADVENTURE_STATUS_CHILD_CALLBACK_SELECTOR_0080,
+                word_08: ADVENTURE_STATUS_CHILD_KIND,
+                word_0a: ADVENTURE_STATUS_CHILD_CALLBACK_SELECTOR,
                 word_0c: 0,
-                word_0e: ADVENTURE_STATUS_CHILD_EFFECT_CODE_03FF,
+                word_0e: ADVENTURE_STATUS_CHILD_EFFECT_CODE,
                 word_10: 0,
                 word_12: 0xfffe,
             }
@@ -5010,7 +4988,7 @@ mod tests {
         let mut direction_roll_calls = 0;
 
         assert_eq!(
-            charmed_random_step_effect_21b3157f(4, true, 2, || {
+            charmed_random_step_effect(4, true, 2, || {
                 direction_roll_calls += 1;
                 Direction::Right.keypad() as u16
             }),
@@ -5038,7 +5016,7 @@ mod tests {
         let mut direction_rolls = direction_rolls.into_iter();
 
         assert_eq!(
-            charmed_random_step_effect_21b3157f(4, true, CHARMED_RANDOM_STEP_TRIGGER_ROLL, || {
+            charmed_random_step_effect(4, true, CHARMED_RANDOM_STEP_TRIGGER_ROLL, || {
                 direction_rolls.next().unwrap()
             }),
             CharmedRandomStepOutcome {
@@ -5052,11 +5030,11 @@ mod tests {
                     },
                 ),
                 movement_direction: Some(Direction::DownRight),
-                direction_call: Some(CharmedRandomStepDirectionCall::SetActorDirection127b0c00 {
+                direction_call: Some(CharmedRandomStepDirectionCall::SetActorDirection {
                     source_record_index: 4,
                     direction: Direction::DownRight,
                 }),
-                movement_call: Some(CharmedRandomStepMovementCall::MoveActor28440008 {
+                movement_call: Some(CharmedRandomStepMovementCall::MoveActorRandomStep {
                     source_record_index: 4,
                 }),
                 dos_return: 1,
@@ -5068,7 +5046,7 @@ mod tests {
     #[test]
     fn charmed_random_step_effect_matches_selector_37_monster_path() {
         assert_eq!(
-            charmed_random_step_effect_21b3157f(8, false, CHARMED_RANDOM_STEP_TRIGGER_ROLL, || {
+            charmed_random_step_effect(8, false, CHARMED_RANDOM_STEP_TRIGGER_ROLL, || {
                 Direction::Up.keypad() as u16
             }),
             CharmedRandomStepOutcome {
@@ -5077,11 +5055,11 @@ mod tests {
                 message: None,
                 player_control_call: None,
                 movement_direction: Some(Direction::Up),
-                direction_call: Some(CharmedRandomStepDirectionCall::SetActorDirection127b0c00 {
+                direction_call: Some(CharmedRandomStepDirectionCall::SetActorDirection {
                     source_record_index: 8,
                     direction: Direction::Up,
                 }),
-                movement_call: Some(CharmedRandomStepMovementCall::MoveActor28440008 {
+                movement_call: Some(CharmedRandomStepMovementCall::MoveActorRandomStep {
                     source_record_index: 8,
                 }),
                 dos_return: 1,
@@ -5098,7 +5076,7 @@ mod tests {
         let mut direction_roll_calls = 0;
 
         assert_eq!(
-            confused_random_step_effect_21b31608(4, true, 2, &mut target_links, || {
+            confused_random_step_effect(4, true, 2, &mut target_links, || {
                 direction_roll_calls += 1;
                 Direction::Right.keypad() as u16
             }),
@@ -5132,7 +5110,7 @@ mod tests {
         let mut direction_roll_calls = 0;
 
         assert_eq!(
-            confused_random_step_effect_21b31608(4, true, 1, &mut target_links, || {
+            confused_random_step_effect(4, true, 1, &mut target_links, || {
                 direction_roll_calls += 1;
                 Direction::Right.keypad() as u16
             }),
@@ -5167,7 +5145,7 @@ mod tests {
         };
 
         assert_eq!(
-            confused_random_step_effect_21b31608(4, false, 1, &mut target_links, || {
+            confused_random_step_effect(4, false, 1, &mut target_links, || {
                 Direction::Right.keypad() as u16
             }),
             ConfusedRandomStepOutcome {
@@ -5176,11 +5154,11 @@ mod tests {
                 rejected_center_direction_rolls: 0,
                 message: None,
                 movement_direction: Some(Direction::Right),
-                direction_call: Some(ConfusedRandomStepDirectionCall::SetActorDirection127b0c00 {
+                direction_call: Some(ConfusedRandomStepDirectionCall::SetActorDirection {
                     source_record_index: 4,
                     direction: Direction::Right,
                 }),
-                movement_call: Some(ConfusedRandomStepMovementCall::MoveActor28440008 {
+                movement_call: Some(ConfusedRandomStepMovementCall::MoveActorRandomStep {
                     source_record_index: 4,
                 }),
                 dos_return: 1,
@@ -5204,18 +5182,18 @@ mod tests {
         let direction_roll = Direction::DownRight.keypad() as u16;
 
         assert_eq!(
-            confused_random_step_effect_21b31608(4, true, 1, &mut target_links, || direction_roll),
+            confused_random_step_effect(4, true, 1, &mut target_links, || direction_roll),
             ConfusedRandomStepOutcome {
                 activation_roll_1_to_20: 1,
                 target_refresh: None,
                 rejected_center_direction_rolls: 0,
                 message: Some(ConfusedRandomStepMessage::WhaHuh),
                 movement_direction: Some(Direction::DownRight),
-                direction_call: Some(ConfusedRandomStepDirectionCall::SetActorDirection127b0c00 {
+                direction_call: Some(ConfusedRandomStepDirectionCall::SetActorDirection {
                     source_record_index: 4,
                     direction: Direction::DownRight,
                 }),
-                movement_call: Some(ConfusedRandomStepMovementCall::MoveActor28440008 {
+                movement_call: Some(ConfusedRandomStepMovementCall::MoveActorRandomStep {
                     source_record_index: 4,
                 }),
                 dos_return: 1,
@@ -5240,7 +5218,7 @@ mod tests {
         let mut direction_rolls = direction_rolls.into_iter();
 
         assert_eq!(
-            confused_random_step_effect_21b31608(8, false, 1, &mut target_links, || {
+            confused_random_step_effect(8, false, 1, &mut target_links, || {
                 direction_rolls.next().unwrap()
             }),
             ConfusedRandomStepOutcome {
@@ -5249,11 +5227,11 @@ mod tests {
                 rejected_center_direction_rolls: 1,
                 message: None,
                 movement_direction: Some(Direction::UpLeft),
-                direction_call: Some(ConfusedRandomStepDirectionCall::SetActorDirection127b0c00 {
+                direction_call: Some(ConfusedRandomStepDirectionCall::SetActorDirection {
                     source_record_index: 8,
                     direction: Direction::UpLeft,
                 }),
-                movement_call: Some(ConfusedRandomStepMovementCall::MoveActor28440008 {
+                movement_call: Some(ConfusedRandomStepMovementCall::MoveActorRandomStep {
                     source_record_index: 8,
                 }),
                 dos_return: 1,
@@ -5273,7 +5251,7 @@ mod tests {
         let mut roll_calls = 0;
 
         assert_eq!(
-            regenerate_actor_hit_points_effect_21b31719(4, true, false, &mut hit_points, || {
+            regenerate_actor_hit_points_effect(4, true, false, &mut hit_points, || {
                 roll_calls += 1;
                 5
             }),
@@ -5299,11 +5277,11 @@ mod tests {
         };
 
         assert_eq!(
-            regenerate_actor_hit_points_effect_21b31719(8, false, true, &mut hit_points, || 5),
+            regenerate_actor_hit_points_effect(8, false, true, &mut hit_points, || 5),
             HitPointRegenerationOutcome {
                 message_roll_1_to_10: Some(5),
                 message: Some(HitPointRegenerationMessage::MonsterRegenerates),
-                monster_name_call: Some(HitPointRegenerationCall::ResolveMonsterName0f48005f {
+                monster_name_call: Some(HitPointRegenerationCall::ResolveMonsterName {
                     source_record_index: 8,
                 }),
                 regeneration_amount: 2,
@@ -5324,7 +5302,7 @@ mod tests {
         let mut roll_calls = 0;
 
         assert_eq!(
-            regenerate_actor_hit_points_effect_21b31719(8, false, false, &mut hit_points, || {
+            regenerate_actor_hit_points_effect(8, false, false, &mut hit_points, || {
                 roll_calls += 1;
                 5
             }),
@@ -5350,7 +5328,7 @@ mod tests {
         };
 
         assert_eq!(
-            regenerate_actor_hit_points_effect_21b31719(4, true, false, &mut hit_points, || 6),
+            regenerate_actor_hit_points_effect(4, true, false, &mut hit_points, || 6),
             HitPointRegenerationOutcome {
                 message_roll_1_to_10: Some(6),
                 message: None,
@@ -5373,7 +5351,7 @@ mod tests {
         let mut roll_calls = 0;
 
         assert_eq!(
-            regenerate_actor_hit_points_effect_21b31719(4, true, false, &mut hit_points, || {
+            regenerate_actor_hit_points_effect(4, true, false, &mut hit_points, || {
                 roll_calls += 1;
                 5
             }),
@@ -5400,7 +5378,7 @@ mod tests {
         let mut roll_calls = 0;
 
         assert_eq!(
-            regenerate_actor_hit_points_effect_21b31719(4, true, false, &mut hit_points, || {
+            regenerate_actor_hit_points_effect(4, true, false, &mut hit_points, || {
                 roll_calls += 1;
                 5
             }),
@@ -5421,7 +5399,7 @@ mod tests {
     fn random_move_effect_matches_selector_61_activation_reject() {
         let mut direction_roll_calls = 0;
 
-        let outcome = random_move_effect_284406c1(RANDOM_MOVE_ACTIVATION_MINIMUM - 1, || {
+        let outcome = random_move_effect(RANDOM_MOVE_ACTIVATION_MINIMUM - 1, || {
             direction_roll_calls += 1;
             1
         });
@@ -5448,14 +5426,14 @@ mod tests {
         let mut direction_rolls = direction_rolls.into_iter();
 
         assert_eq!(
-            random_move_effect_284406c1(RANDOM_MOVE_ACTIVATION_MINIMUM, || {
+            random_move_effect(RANDOM_MOVE_ACTIVATION_MINIMUM, || {
                 direction_rolls.next().unwrap()
             }),
             RandomMoveEffectOutcome {
                 activation_roll_1_to_10: RANDOM_MOVE_ACTIVATION_MINIMUM,
                 rejected_center_direction_rolls: 2,
                 movement_direction: Some(Direction::UpLeft),
-                dos_return: RandomMoveEffectDosReturn::FromMovementHelper28440cde,
+                dos_return: RandomMoveEffectDosReturn::FromDirectionalMovement,
             }
         );
         assert_eq!(direction_rolls.next(), None);
@@ -5464,14 +5442,14 @@ mod tests {
     #[test]
     fn random_move_effect_matches_selector_61_allows_high_activation_roll() {
         assert_eq!(
-            random_move_effect_284406c1(RANDOM_MOVE_ACTIVATION_ROLL_LIMIT, || {
+            random_move_effect(RANDOM_MOVE_ACTIVATION_ROLL_LIMIT, || {
                 Direction::UpRight.keypad() as u16
             }),
             RandomMoveEffectOutcome {
                 activation_roll_1_to_10: RANDOM_MOVE_ACTIVATION_ROLL_LIMIT,
                 rejected_center_direction_rolls: 0,
                 movement_direction: Some(Direction::UpRight),
-                dos_return: RandomMoveEffectDosReturn::FromMovementHelper28440cde,
+                dos_return: RandomMoveEffectDosReturn::FromDirectionalMovement,
             }
         );
     }
@@ -5479,14 +5457,14 @@ mod tests {
     #[test]
     fn dispel_spirit_cloud_effect_matches_selector_81_found_branch() {
         assert_eq!(
-            dispel_spirit_cloud_effect_21b316b8(4, 0x1200, 0x3400, Some(9)),
+            dispel_spirit_cloud_effect(4, 0x1200, 0x3400, Some(9)),
             SpiritCloudDispelOutcome {
                 lookup_request: SpiritCloudLookupRequest {
                     code: SPIRIT_CLOUD_EFFECT_LOOKUP_CODE,
                     source_word_08: 0x1200,
                     source_word_0a: 0x3400,
                 },
-                dispel_call: Some(SpiritCloudDispelCall::Apply041d2a22 {
+                dispel_call: Some(SpiritCloudDispelCall::ApplySpiritCloudRemoval {
                     source_record_index: 4,
                     spirit_cloud_record_index: 9,
                 }),
@@ -5499,7 +5477,7 @@ mod tests {
     #[test]
     fn dispel_spirit_cloud_effect_matches_selector_81_missing_branch() {
         assert_eq!(
-            dispel_spirit_cloud_effect_21b316b8(4, 0x1200, 0x3400, None),
+            dispel_spirit_cloud_effect(4, 0x1200, 0x3400, None),
             SpiritCloudDispelOutcome {
                 lookup_request: SpiritCloudLookupRequest {
                     code: SPIRIT_CLOUD_EFFECT_LOOKUP_CODE,
@@ -5523,7 +5501,7 @@ mod tests {
         }];
 
         assert_eq!(
-            reduce_fear_status_effect_21b32f91(4, &mut source_effect_head, &mut effect_records, 10),
+            reduce_fear_status_effect(4, &mut source_effect_head, &mut effect_records, 10),
             FearStatusReductionOutcome {
                 lookup_word_08: FEAR_STATUS_EFFECT_WORD_08,
                 removed_status_records: vec![],
@@ -5548,11 +5526,11 @@ mod tests {
         }];
 
         assert_eq!(
-            reduce_fear_status_effect_21b32f91(4, &mut source_effect_head, &mut effect_records, 10),
+            reduce_fear_status_effect(4, &mut source_effect_head, &mut effect_records, 10),
             FearStatusReductionOutcome {
                 lookup_word_08: FEAR_STATUS_EFFECT_WORD_08,
                 removed_status_records: vec![0],
-                removal_calls: vec![FearStatusReductionCall::RemoveFearStatus041d2a22 {
+                removal_calls: vec![FearStatusReductionCall::RemoveFearStatus {
                     source_record_index: 4,
                     fear_status_record_index: 0,
                 }],
@@ -5577,7 +5555,7 @@ mod tests {
         }];
 
         assert_eq!(
-            reduce_fear_status_effect_21b32f91(4, &mut source_effect_head, &mut effect_records, 5),
+            reduce_fear_status_effect(4, &mut source_effect_head, &mut effect_records, 5),
             FearStatusReductionOutcome {
                 lookup_word_08: FEAR_STATUS_EFFECT_WORD_08,
                 removed_status_records: vec![],
@@ -5602,7 +5580,7 @@ mod tests {
         }];
 
         assert_eq!(
-            reduce_fear_status_effect_21b32f91(4, &mut source_effect_head, &mut effect_records, 0),
+            reduce_fear_status_effect(4, &mut source_effect_head, &mut effect_records, 0),
             FearStatusReductionOutcome {
                 lookup_word_08: FEAR_STATUS_EFFECT_WORD_08,
                 removed_status_records: vec![],
@@ -5639,11 +5617,11 @@ mod tests {
         ];
 
         assert_eq!(
-            reduce_fear_status_effect_21b32f91(4, &mut source_effect_head, &mut effect_records, 5),
+            reduce_fear_status_effect(4, &mut source_effect_head, &mut effect_records, 5),
             FearStatusReductionOutcome {
                 lookup_word_08: FEAR_STATUS_EFFECT_WORD_08,
                 removed_status_records: vec![0],
-                removal_calls: vec![FearStatusReductionCall::RemoveFearStatus041d2a22 {
+                removal_calls: vec![FearStatusReductionCall::RemoveFearStatus {
                     source_record_index: 4,
                     fear_status_record_index: 0,
                 }],
@@ -5680,11 +5658,11 @@ mod tests {
         ];
 
         assert_eq!(
-            reduce_fear_status_effect_21b32f91(4, &mut source_effect_head, &mut effect_records, 5),
+            reduce_fear_status_effect(4, &mut source_effect_head, &mut effect_records, 5),
             FearStatusReductionOutcome {
                 lookup_word_08: FEAR_STATUS_EFFECT_WORD_08,
                 removed_status_records: vec![0],
-                removal_calls: vec![FearStatusReductionCall::RemoveFearStatus041d2a22 {
+                removal_calls: vec![FearStatusReductionCall::RemoveFearStatus {
                     source_record_index: 4,
                     fear_status_record_index: 0,
                 }],
@@ -5701,7 +5679,7 @@ mod tests {
     #[test]
     fn fear_turn_away_effect_matches_selector_93_stronger_gated_actor_resists() {
         assert_eq!(
-            fear_turn_away_effect_21b314cc(
+            fear_turn_away_effect(
                 7,
                 3,
                 FearTurnAwayAffectedActor {
@@ -5724,7 +5702,7 @@ mod tests {
     #[test]
     fn fear_turn_away_effect_matches_selector_93_silent_resistance_for_non_current_caster() {
         assert_eq!(
-            fear_turn_away_effect_21b314cc(
+            fear_turn_away_effect(
                 7,
                 3,
                 FearTurnAwayAffectedActor {
@@ -5747,7 +5725,7 @@ mod tests {
     #[test]
     fn fear_turn_away_effect_matches_selector_93_equal_power_succeeds() {
         assert_eq!(
-            fear_turn_away_effect_21b314cc(
+            fear_turn_away_effect(
                 7,
                 3,
                 FearTurnAwayAffectedActor {
@@ -5761,7 +5739,7 @@ mod tests {
                 checked_power_resistance: true,
                 resisted_by_power: false,
                 message: Some(FearTurnAwayMessage::ItTurnsAndRuns),
-                running_away_call: Some(FearTurnAwayCall::ApplyRunningAwayFear21b31399 {
+                running_away_call: Some(FearTurnAwayCall::ApplyRunningAwayFear {
                     affected_actor_record_index: 7,
                     triggering_effect_record_index: 3,
                 }),
@@ -5773,7 +5751,7 @@ mod tests {
     #[test]
     fn fear_turn_away_effect_matches_selector_93_non_gated_actor_kind_always_turns() {
         assert_eq!(
-            fear_turn_away_effect_21b314cc(
+            fear_turn_away_effect(
                 7,
                 3,
                 FearTurnAwayAffectedActor {
@@ -5787,7 +5765,7 @@ mod tests {
                 checked_power_resistance: false,
                 resisted_by_power: false,
                 message: None,
-                running_away_call: Some(FearTurnAwayCall::ApplyRunningAwayFear21b31399 {
+                running_away_call: Some(FearTurnAwayCall::ApplyRunningAwayFear {
                     affected_actor_record_index: 7,
                     triggering_effect_record_index: 3,
                 }),
@@ -5797,31 +5775,23 @@ mod tests {
     }
 
     #[test]
-    fn running_away_fear_effect_matches_function_21b31399_direction_from_caster() {
+    fn running_away_fear_effect_matches_original_direction_from_caster() {
         let mut fallback_roll_calls = 0;
 
         assert_eq!(
-            running_away_fear_effect_21b31399(
-                7,
-                3,
-                0x1234,
-                true,
-                false,
-                Some(Direction::UpRight),
-                || {
-                    fallback_roll_calls += 1;
-                    Direction::Down.keypad() as u16
-                },
-            ),
+            running_away_fear_effect(7, 3, 0x1234, true, false, Some(Direction::UpRight), || {
+                fallback_roll_calls += 1;
+                Direction::Down.keypad() as u16
+            },),
             RunningAwayFearOutcome {
-                direction_source: RunningAwayFearDirectionSource::AwayFromCaster28440e55,
+                direction_source: RunningAwayFearDirectionSource::AwayFromCaster,
                 rejected_center_direction_rolls: 0,
                 selected_direction: Direction::UpRight,
                 control_call: RunningAwayFearControlCall::ResetMonsterControlFlags {
                     affected_actor_record_index: 7,
                     control_mode: RUNNING_AWAY_FEAR_CONTROL_MODE,
                 },
-                child_effect_call: RunningAwayFearChildEffectCall::AttachRunningAwayChild041d2521 {
+                child_effect_call: RunningAwayFearChildEffectCall::AttachRunningAwayChild {
                     affected_actor_record_index: 7,
                     triggering_effect_record_index: 3,
                     child_effect: SpawnEffectSpec {
@@ -5841,7 +5811,7 @@ mod tests {
     }
 
     #[test]
-    fn running_away_fear_effect_matches_function_21b31399_random_visible_monster_path() {
+    fn running_away_fear_effect_matches_original_random_visible_monster_path() {
         let fallback_rolls = [
             RANDOM_MOVE_CENTER_KEYPAD_ROLL,
             RANDOM_MOVE_CENTER_KEYPAD_ROLL,
@@ -5849,21 +5819,21 @@ mod tests {
         ];
         let mut fallback_rolls = fallback_rolls.into_iter();
 
-        let outcome = running_away_fear_effect_21b31399(7, 3, 0x0008, false, true, None, || {
+        let outcome = running_away_fear_effect(7, 3, 0x0008, false, true, None, || {
             fallback_rolls.next().unwrap()
         });
 
         assert_eq!(
             outcome,
             RunningAwayFearOutcome {
-                direction_source: RunningAwayFearDirectionSource::RandomFallback07a53,
+                direction_source: RunningAwayFearDirectionSource::RandomFallback,
                 rejected_center_direction_rolls: 2,
                 selected_direction: Direction::DownLeft,
                 control_call: RunningAwayFearControlCall::ResetMonsterControlFlags {
                     affected_actor_record_index: 7,
                     control_mode: RUNNING_AWAY_FEAR_CONTROL_MODE,
                 },
-                child_effect_call: RunningAwayFearChildEffectCall::AttachRunningAwayChild041d2521 {
+                child_effect_call: RunningAwayFearChildEffectCall::AttachRunningAwayChild {
                     affected_actor_record_index: 7,
                     triggering_effect_record_index: 3,
                     child_effect: SpawnEffectSpec {
@@ -5874,11 +5844,9 @@ mod tests {
                         word_12: Direction::DownLeft.keypad() as u16,
                     },
                 },
-                monster_name_call: Some(
-                    RunningAwayFearMonsterNameCall::ResolveMonsterName0f48005f {
-                        affected_actor_record_index: 7,
-                    },
-                ),
+                monster_name_call: Some(RunningAwayFearMonsterNameCall::ResolveMonsterName {
+                    affected_actor_record_index: 7,
+                },),
                 message: Some(RunningAwayFearMessage::MonsterRunsAway),
                 dos_return: 1,
             }
@@ -5889,7 +5857,7 @@ mod tests {
     #[test]
     fn running_away_status_effect_matches_selector_140_current_actor_recovers() {
         assert_eq!(
-            running_away_status_effect_21b31223(
+            running_away_status_effect(
                 7,
                 3,
                 Direction::UpRight,
@@ -5901,17 +5869,15 @@ mod tests {
                 0x40,
             ),
             RunningAwayStatusOutcome {
-                movement_call: RunningAwayStatusMovementCall::MoveActor28440cde {
+                movement_call: RunningAwayStatusMovementCall::MoveActorInDirection {
                     affected_actor_record_index: 7,
                     direction: Direction::UpRight,
                 },
                 recovery_roll_1_to_10: RUNNING_AWAY_STATUS_RECOVERY_MAX_EXCLUSIVE - 1,
-                removal_call: Some(
-                    RunningAwayStatusRemovalCall::RemoveRunningAwayStatus041d2a22 {
-                        affected_actor_record_index: 7,
-                        running_away_effect_record_index: 3,
-                    },
-                ),
+                removal_call: Some(RunningAwayStatusRemovalCall::RemoveRunningAwayStatus {
+                    affected_actor_record_index: 7,
+                    running_away_effect_record_index: 3,
+                },),
                 monster_name_call: None,
                 current_actor_screen_check_call: None,
                 current_actor_trail_render_call: None,
@@ -5925,7 +5891,7 @@ mod tests {
     #[test]
     fn running_away_status_effect_matches_selector_140_visible_monster_recovers() {
         assert_eq!(
-            running_away_status_effect_21b31223(
+            running_away_status_effect(
                 7,
                 3,
                 Direction::Down,
@@ -5937,22 +5903,18 @@ mod tests {
                 0x40,
             ),
             RunningAwayStatusOutcome {
-                movement_call: RunningAwayStatusMovementCall::MoveActor28440cde {
+                movement_call: RunningAwayStatusMovementCall::MoveActorInDirection {
                     affected_actor_record_index: 7,
                     direction: Direction::Down,
                 },
                 recovery_roll_1_to_10: 1,
-                removal_call: Some(
-                    RunningAwayStatusRemovalCall::RemoveRunningAwayStatus041d2a22 {
-                        affected_actor_record_index: 7,
-                        running_away_effect_record_index: 3,
-                    },
-                ),
-                monster_name_call: Some(
-                    RunningAwayStatusMonsterNameCall::ResolveMonsterName0f48005f {
-                        affected_actor_record_index: 7,
-                    },
-                ),
+                removal_call: Some(RunningAwayStatusRemovalCall::RemoveRunningAwayStatus {
+                    affected_actor_record_index: 7,
+                    running_away_effect_record_index: 3,
+                },),
+                monster_name_call: Some(RunningAwayStatusMonsterNameCall::ResolveMonsterName {
+                    affected_actor_record_index: 7,
+                },),
                 current_actor_screen_check_call: None,
                 current_actor_trail_render_call: None,
                 current_actor_display_refresh_call: None,
@@ -5965,7 +5927,7 @@ mod tests {
     #[test]
     fn running_away_status_effect_matches_selector_140_hidden_monster_recovers_silently() {
         assert_eq!(
-            running_away_status_effect_21b31223(
+            running_away_status_effect(
                 7,
                 3,
                 Direction::Left,
@@ -5977,17 +5939,15 @@ mod tests {
                 0x40,
             ),
             RunningAwayStatusOutcome {
-                movement_call: RunningAwayStatusMovementCall::MoveActor28440cde {
+                movement_call: RunningAwayStatusMovementCall::MoveActorInDirection {
                     affected_actor_record_index: 7,
                     direction: Direction::Left,
                 },
                 recovery_roll_1_to_10: 1,
-                removal_call: Some(
-                    RunningAwayStatusRemovalCall::RemoveRunningAwayStatus041d2a22 {
-                        affected_actor_record_index: 7,
-                        running_away_effect_record_index: 3,
-                    },
-                ),
+                removal_call: Some(RunningAwayStatusRemovalCall::RemoveRunningAwayStatus {
+                    affected_actor_record_index: 7,
+                    running_away_effect_record_index: 3,
+                },),
                 monster_name_call: None,
                 current_actor_screen_check_call: None,
                 current_actor_trail_render_call: None,
@@ -6002,7 +5962,7 @@ mod tests {
     fn running_away_status_effect_matches_selector_140_current_actor_keeps_running_with_trail_render(
     ) {
         assert_eq!(
-            running_away_status_effect_21b31223(
+            running_away_status_effect(
                 7,
                 3,
                 Direction::DownLeft,
@@ -6014,7 +5974,7 @@ mod tests {
                 0x40,
             ),
             RunningAwayStatusOutcome {
-                movement_call: RunningAwayStatusMovementCall::MoveActor28440cde {
+                movement_call: RunningAwayStatusMovementCall::MoveActorInDirection {
                     affected_actor_record_index: 7,
                     direction: Direction::DownLeft,
                 },
@@ -6022,12 +5982,12 @@ mod tests {
                 removal_call: None,
                 monster_name_call: None,
                 current_actor_screen_check_call: Some(
-                    RunningAwayStatusCurrentActorCall::CheckCurrentActorScreenState041d19e1 {
+                    RunningAwayStatusCurrentActorCall::CheckCurrentActorScreenState {
                         affected_actor_record_index: 7,
                     },
                 ),
                 current_actor_trail_render_call: Some(
-                    RunningAwayStatusCurrentActorCall::RenderRunningAwayTrail041d153a {
+                    RunningAwayStatusCurrentActorCall::RenderRunningAwayTrail {
                         position: TracePoint { x: 12, y: 9 },
                         direction: Direction::DownLeft,
                         render_mode: RUNNING_AWAY_STATUS_TRAIL_RENDER_MODE,
@@ -6049,7 +6009,7 @@ mod tests {
     fn running_away_status_effect_matches_selector_140_current_actor_screen_check_skips_trail_render(
     ) {
         assert_eq!(
-            running_away_status_effect_21b31223(
+            running_away_status_effect(
                 7,
                 3,
                 Direction::DownLeft,
@@ -6061,7 +6021,7 @@ mod tests {
                 0x40,
             ),
             RunningAwayStatusOutcome {
-                movement_call: RunningAwayStatusMovementCall::MoveActor28440cde {
+                movement_call: RunningAwayStatusMovementCall::MoveActorInDirection {
                     affected_actor_record_index: 7,
                     direction: Direction::DownLeft,
                 },
@@ -6069,7 +6029,7 @@ mod tests {
                 removal_call: None,
                 monster_name_call: None,
                 current_actor_screen_check_call: Some(
-                    RunningAwayStatusCurrentActorCall::CheckCurrentActorScreenState041d19e1 {
+                    RunningAwayStatusCurrentActorCall::CheckCurrentActorScreenState {
                         affected_actor_record_index: 7,
                     },
                 ),
@@ -6088,7 +6048,7 @@ mod tests {
     #[test]
     fn running_away_status_effect_matches_selector_140_non_current_actor_keeps_running_silently() {
         assert_eq!(
-            running_away_status_effect_21b31223(
+            running_away_status_effect(
                 7,
                 3,
                 Direction::Right,
@@ -6100,7 +6060,7 @@ mod tests {
                 0x40,
             ),
             RunningAwayStatusOutcome {
-                movement_call: RunningAwayStatusMovementCall::MoveActor28440cde {
+                movement_call: RunningAwayStatusMovementCall::MoveActorInDirection {
                     affected_actor_record_index: 7,
                     direction: Direction::Right,
                 },
@@ -6119,7 +6079,7 @@ mod tests {
     #[test]
     fn protect_from_evil_deity_band_score_matches_selector_144_gate_and_player_message() {
         assert_eq!(
-            protect_from_evil_deity_band_score_effect_21b3249a(5, true, 25, 40),
+            protect_from_evil_deity_band_score_effect(5, true, 25, 40),
             DeityProtectionScoreOutcome {
                 protection_band: DeityProtectionBand::ProtectFromEvil,
                 deity_gate_matched: false,
@@ -6129,7 +6089,7 @@ mod tests {
         );
 
         assert_eq!(
-            protect_from_evil_deity_band_score_effect_21b3249a(6, true, 25, 40),
+            protect_from_evil_deity_band_score_effect(6, true, 25, 40),
             DeityProtectionScoreOutcome {
                 protection_band: DeityProtectionBand::ProtectFromEvil,
                 deity_gate_matched: true,
@@ -6142,7 +6102,7 @@ mod tests {
     #[test]
     fn protect_from_evil_deity_band_score_matches_selector_144_silent_non_player_bonus() {
         assert_eq!(
-            protect_from_evil_deity_band_score_effect_21b3249a(7, false, 25, 40),
+            protect_from_evil_deity_band_score_effect(7, false, 25, 40),
             DeityProtectionScoreOutcome {
                 protection_band: DeityProtectionBand::ProtectFromEvil,
                 deity_gate_matched: true,
@@ -6155,7 +6115,7 @@ mod tests {
     #[test]
     fn protect_from_good_deity_band_score_matches_selector_145_gate_and_player_message() {
         assert_eq!(
-            protect_from_good_deity_band_score_effect_21b324ea(4, true, 25, 40),
+            protect_from_good_deity_band_score_effect(4, true, 25, 40),
             DeityProtectionScoreOutcome {
                 protection_band: DeityProtectionBand::ProtectFromGood,
                 deity_gate_matched: false,
@@ -6165,7 +6125,7 @@ mod tests {
         );
 
         assert_eq!(
-            protect_from_good_deity_band_score_effect_21b324ea(3, true, 25, 40),
+            protect_from_good_deity_band_score_effect(3, true, 25, 40),
             DeityProtectionScoreOutcome {
                 protection_band: DeityProtectionBand::ProtectFromGood,
                 deity_gate_matched: true,
@@ -6178,7 +6138,7 @@ mod tests {
     #[test]
     fn deity_protection_score_preserves_dos_word_wrapping() {
         assert_eq!(
-            protect_from_good_deity_band_score_effect_21b324ea(0, false, 1, i16::MAX),
+            protect_from_good_deity_band_score_effect(0, false, 1, i16::MAX),
             DeityProtectionScoreOutcome {
                 protection_band: DeityProtectionBand::ProtectFromGood,
                 deity_gate_matched: true,
@@ -6212,7 +6172,7 @@ mod tests {
         let effect = light_darkness_triggering_effect_state(LIGHT_SOURCE_EFFECT_WORD_08);
 
         assert_eq!(
-            expire_light_or_darkness_source_effect_21b320b3(None, effect, true),
+            expire_light_or_darkness_source_effect(None, effect, true),
             LightDarknessExpireOutcome {
                 skip_reason: Some(LightDarknessExpireSkipReason::NullSourceRecord),
                 visibility_call: None,
@@ -6224,7 +6184,7 @@ mod tests {
         );
 
         assert_eq!(
-            expire_light_or_darkness_source_effect_21b320b3(
+            expire_light_or_darkness_source_effect(
                 Some(LightDarknessSourceActorState {
                     status_word_10: LIGHT_DARKNESS_SOURCE_ACTOR_STATUS_WORD_10_SENTINEL,
                     ..light_darkness_source_actor_state()
@@ -6243,7 +6203,7 @@ mod tests {
         );
 
         assert_eq!(
-            expire_light_or_darkness_source_effect_21b320b3(
+            expire_light_or_darkness_source_effect(
                 Some(light_darkness_source_actor_state()),
                 LightDarknessTriggeringEffectState {
                     state_flags_word_0c: LIGHT_DARKNESS_TRIGGERING_EFFECT_STATE_WORD_0C_SENTINEL,
@@ -6264,7 +6224,7 @@ mod tests {
         );
 
         assert_eq!(
-            expire_light_or_darkness_source_effect_21b320b3(
+            expire_light_or_darkness_source_effect(
                 Some(LightDarknessSourceActorState {
                     effect_tile_x_byte_0d: 0,
                     ..light_darkness_source_actor_state()
@@ -6286,23 +6246,21 @@ mod tests {
     #[test]
     fn expire_light_darkness_effect_matches_selector_146_visible_light_message() {
         assert_eq!(
-            expire_light_or_darkness_source_effect_21b320b3(
+            expire_light_or_darkness_source_effect(
                 Some(light_darkness_source_actor_state()),
                 light_darkness_triggering_effect_state(LIGHT_SOURCE_EFFECT_WORD_08),
                 true,
             ),
             LightDarknessExpireOutcome {
                 skip_reason: None,
-                visibility_call: Some(
-                    LightDarknessExpireCall::CheckCurrentActorCanSeeSourceTile041d1128 {
-                        source_effect_tile: TracePoint { x: 12, y: 9 },
-                    },
-                ),
-                source_name_call: Some(LightDarknessExpireCall::ResolveSourceActorName0d0105e5 {
+                visibility_call: Some(LightDarknessExpireCall::CheckCurrentActorCanSeeSourceTile {
+                    source_effect_tile: TracePoint { x: 12, y: 9 },
+                },),
+                source_name_call: Some(LightDarknessExpireCall::ResolveSourceActorName {
                     source_record_index: 7,
                 }),
                 message: Some(LightDarknessExpireMessage::LightFromActorGoesOut),
-                expire_call: Some(LightDarknessExpireCall::ExpireActorEffect041d2dea {
+                expire_call: Some(LightDarknessExpireCall::ExpireActorEffect {
                     source_record_index: 7,
                     effect_record_index: 3,
                 },),
@@ -6314,23 +6272,21 @@ mod tests {
     #[test]
     fn expire_light_darkness_effect_matches_selector_146_visible_darkness_message() {
         assert_eq!(
-            expire_light_or_darkness_source_effect_21b320b3(
+            expire_light_or_darkness_source_effect(
                 Some(light_darkness_source_actor_state()),
                 light_darkness_triggering_effect_state(DARKNESS_SOURCE_EFFECT_WORD_08),
                 true,
             ),
             LightDarknessExpireOutcome {
                 skip_reason: None,
-                visibility_call: Some(
-                    LightDarknessExpireCall::CheckCurrentActorCanSeeSourceTile041d1128 {
-                        source_effect_tile: TracePoint { x: 12, y: 9 },
-                    },
-                ),
-                source_name_call: Some(LightDarknessExpireCall::ResolveSourceActorName0d0105e5 {
+                visibility_call: Some(LightDarknessExpireCall::CheckCurrentActorCanSeeSourceTile {
+                    source_effect_tile: TracePoint { x: 12, y: 9 },
+                },),
+                source_name_call: Some(LightDarknessExpireCall::ResolveSourceActorName {
                     source_record_index: 7,
                 }),
                 message: Some(LightDarknessExpireMessage::DarknessFromActorGoesOut),
-                expire_call: Some(LightDarknessExpireCall::ExpireActorEffect041d2dea {
+                expire_call: Some(LightDarknessExpireCall::ExpireActorEffect {
                     source_record_index: 7,
                     effect_record_index: 3,
                 },),
@@ -6342,21 +6298,19 @@ mod tests {
     #[test]
     fn expire_light_darkness_effect_matches_selector_146_invisible_source_expires_silently() {
         assert_eq!(
-            expire_light_or_darkness_source_effect_21b320b3(
+            expire_light_or_darkness_source_effect(
                 Some(light_darkness_source_actor_state()),
                 light_darkness_triggering_effect_state(LIGHT_SOURCE_EFFECT_WORD_08),
                 false,
             ),
             LightDarknessExpireOutcome {
                 skip_reason: None,
-                visibility_call: Some(
-                    LightDarknessExpireCall::CheckCurrentActorCanSeeSourceTile041d1128 {
-                        source_effect_tile: TracePoint { x: 12, y: 9 },
-                    },
-                ),
+                visibility_call: Some(LightDarknessExpireCall::CheckCurrentActorCanSeeSourceTile {
+                    source_effect_tile: TracePoint { x: 12, y: 9 },
+                },),
                 source_name_call: None,
                 message: None,
-                expire_call: Some(LightDarknessExpireCall::ExpireActorEffect041d2dea {
+                expire_call: Some(LightDarknessExpireCall::ExpireActorEffect {
                     source_record_index: 7,
                     effect_record_index: 3,
                 },),
@@ -6368,7 +6322,7 @@ mod tests {
     #[test]
     fn expire_light_darkness_effect_matches_selector_146_unrecognized_effect_still_goes_out() {
         assert_eq!(
-            expire_light_or_darkness_source_effect_21b320b3(
+            expire_light_or_darkness_source_effect(
                 Some(light_darkness_source_actor_state()),
                 light_darkness_triggering_effect_state(0x9999),
                 true,
@@ -6922,7 +6876,7 @@ mod tests {
         };
 
         assert_eq!(
-            restore_magic_energy_from_effect_magnitude_2f512cb3(&mut magic_energy_pool, 10, true),
+            restore_magic_energy_from_effect_magnitude(&mut magic_energy_pool, 10, true),
             MagicEnergyRestoreOutcome {
                 scaled_restore_signed_quotient: 30,
                 applied_restore_byte: 30,
@@ -6947,7 +6901,7 @@ mod tests {
         };
 
         assert_eq!(
-            restore_magic_energy_from_effect_magnitude_2f512cb3(&mut magic_energy_pool, 30, false),
+            restore_magic_energy_from_effect_magnitude(&mut magic_energy_pool, 30, false),
             MagicEnergyRestoreOutcome {
                 scaled_restore_signed_quotient: 50,
                 applied_restore_byte: 50,
@@ -6966,7 +6920,7 @@ mod tests {
         };
 
         assert_eq!(
-            restore_magic_energy_from_effect_magnitude_2f512cb3(&mut magic_energy_pool, 60, false),
+            restore_magic_energy_from_effect_magnitude(&mut magic_energy_pool, 60, false),
             MagicEnergyRestoreOutcome {
                 scaled_restore_signed_quotient: 400,
                 applied_restore_byte: 144,
@@ -6985,7 +6939,7 @@ mod tests {
         };
 
         assert_eq!(
-            restore_magic_energy_from_effect_magnitude_2f512cb3(&mut magic_energy_pool, 200, false),
+            restore_magic_energy_from_effect_magnitude(&mut magic_energy_pool, 200, false),
             MagicEnergyRestoreOutcome {
                 scaled_restore_signed_quotient: -851,
                 applied_restore_byte: 173,
@@ -7004,7 +6958,7 @@ mod tests {
         };
 
         assert_eq!(
-            restore_magic_energy_from_effect_magnitude_2f512cb3(&mut magic_energy_pool, 15, false,),
+            restore_magic_energy_from_effect_magnitude(&mut magic_energy_pool, 15, false,),
             MagicEnergyRestoreOutcome {
                 scaled_restore_signed_quotient: 100,
                 applied_restore_byte: 100,
@@ -7039,10 +6993,10 @@ mod tests {
         ];
 
         assert_eq!(
-            fade_matching_magic_aura_effect_2f513869(4, Some(0), &effect_records, 7),
+            fade_matching_magic_aura_effect(4, Some(0), &effect_records, 7),
             MagicAuraFadeOutcome {
                 matched_aura_effect_record_index: Some(2),
-                fade_call: Some(MagicAuraFadeCall::Remove041d2ce5 {
+                fade_call: Some(MagicAuraFadeCall::RemoveMagicAura {
                     source_record_index: 4,
                     aura_effect_record_index: 2,
                 }),
@@ -7061,10 +7015,10 @@ mod tests {
         }];
 
         assert_eq!(
-            fade_matching_magic_aura_effect_2f513869(4, Some(0), &effect_records, 1),
+            fade_matching_magic_aura_effect(4, Some(0), &effect_records, 1),
             MagicAuraFadeOutcome {
                 matched_aura_effect_record_index: Some(0),
-                fade_call: Some(MagicAuraFadeCall::Remove041d2ce5 {
+                fade_call: Some(MagicAuraFadeCall::RemoveMagicAura {
                     source_record_index: 4,
                     aura_effect_record_index: 0,
                 }),
@@ -7083,7 +7037,7 @@ mod tests {
         }];
 
         assert_eq!(
-            fade_matching_magic_aura_effect_2f513869(4, Some(0), &effect_records, 4),
+            fade_matching_magic_aura_effect(4, Some(0), &effect_records, 4),
             MagicAuraFadeOutcome {
                 matched_aura_effect_record_index: None,
                 fade_call: None,
@@ -7092,7 +7046,7 @@ mod tests {
             }
         );
         assert_eq!(
-            fade_matching_magic_aura_effect_2f513869(4, None, &effect_records, 4),
+            fade_matching_magic_aura_effect(4, None, &effect_records, 4),
             MagicAuraFadeOutcome {
                 matched_aura_effect_record_index: None,
                 fade_call: None,
@@ -7107,7 +7061,7 @@ mod tests {
         let mut effect_word_12 = 100;
 
         assert_eq!(
-            decay_timed_status_effect_21b31904(4, &mut effect_word_12),
+            decay_timed_status_effect(4, &mut effect_word_12),
             TimedStatusDecayOutcome {
                 signed_decay_amount: 10,
                 remaining_effect_word_12: 90,
@@ -7123,7 +7077,7 @@ mod tests {
         let mut effect_word_12 = 9;
 
         assert_eq!(
-            decay_timed_status_effect_21b31904(4, &mut effect_word_12),
+            decay_timed_status_effect(4, &mut effect_word_12),
             TimedStatusDecayOutcome {
                 signed_decay_amount: 0,
                 remaining_effect_word_12: 9,
@@ -7139,11 +7093,11 @@ mod tests {
         let mut effect_word_12 = 0;
 
         assert_eq!(
-            decay_timed_status_effect_21b31904(4, &mut effect_word_12),
+            decay_timed_status_effect(4, &mut effect_word_12),
             TimedStatusDecayOutcome {
                 signed_decay_amount: 0,
                 remaining_effect_word_12: 0,
-                expiration_call: Some(TimedStatusDecayCall::RemoveSourceRecord127b000b {
+                expiration_call: Some(TimedStatusDecayCall::RemoveSourceRecord {
                     source_record_index: 4,
                 }),
                 dos_return: 1,
@@ -7157,11 +7111,11 @@ mod tests {
         let mut effect_word_12 = (-20i16) as u16;
 
         assert_eq!(
-            decay_timed_status_effect_21b31904(4, &mut effect_word_12),
+            decay_timed_status_effect(4, &mut effect_word_12),
             TimedStatusDecayOutcome {
                 signed_decay_amount: -2,
                 remaining_effect_word_12: (-18i16) as u16,
-                expiration_call: Some(TimedStatusDecayCall::RemoveSourceRecord127b000b {
+                expiration_call: Some(TimedStatusDecayCall::RemoveSourceRecord {
                     source_record_index: 4,
                 }),
                 dos_return: 1,
@@ -7175,7 +7129,7 @@ mod tests {
         let mut flags_30 = ADVENTURE_RECORD_FLAG_BLINDNESS | 0x04;
 
         assert_eq!(
-            clear_blindness_status_effect_254c2725(&mut flags_30, true),
+            clear_blindness_status_effect(&mut flags_30, true),
             ClearBlindnessStatusOutcome {
                 message: ClearBlindnessStatusMessage::PlayerCanSeeAgain,
                 cleared_blindness: true,
@@ -7190,7 +7144,7 @@ mod tests {
         let mut flags_30 = ADVENTURE_RECORD_FLAG_BLINDNESS | 0x20;
 
         assert_eq!(
-            clear_blindness_status_effect_254c2725(&mut flags_30, false),
+            clear_blindness_status_effect(&mut flags_30, false),
             ClearBlindnessStatusOutcome {
                 message: ClearBlindnessStatusMessage::MonsterCanSeeAgain,
                 cleared_blindness: true,
@@ -7205,7 +7159,7 @@ mod tests {
         let mut flags_30 = 0x04;
 
         assert_eq!(
-            clear_blindness_status_effect_254c2725(&mut flags_30, true),
+            clear_blindness_status_effect(&mut flags_30, true),
             ClearBlindnessStatusOutcome {
                 message: ClearBlindnessStatusMessage::PlayerWasNotBlind,
                 cleared_blindness: false,
@@ -7220,7 +7174,7 @@ mod tests {
         let mut flags_30 = 0x20;
 
         assert_eq!(
-            clear_blindness_status_effect_254c2725(&mut flags_30, false),
+            clear_blindness_status_effect(&mut flags_30, false),
             ClearBlindnessStatusOutcome {
                 message: ClearBlindnessStatusMessage::MonsterWasNotBlind,
                 cleared_blindness: false,
@@ -7233,7 +7187,7 @@ mod tests {
     #[test]
     fn trap_door_near_miss_effect_matches_selector_55_call_plan() {
         assert_eq!(
-            trap_door_near_miss_effect_254c1713(),
+            trap_door_near_miss_effect(),
             TrapDoorNearMissOutcome {
                 sound_selector: TRAP_DOOR_NEAR_MISS_SOUND_SELECTOR,
                 message: TrapDoorNearMissMessage::YouAlmostFallThroughTrapDoor,
@@ -7243,18 +7197,18 @@ mod tests {
     }
 
     #[test]
-    fn dungeon_depth_line_of_sight_base_score_matches_function_23760_thresholds() {
-        assert_eq!(dungeon_depth_line_of_sight_base_score_23760(-1), 100);
-        assert_eq!(dungeon_depth_line_of_sight_base_score_23760(6), 100);
-        assert_eq!(dungeon_depth_line_of_sight_base_score_23760(7), 75);
-        assert_eq!(dungeon_depth_line_of_sight_base_score_23760(11), 75);
-        assert_eq!(dungeon_depth_line_of_sight_base_score_23760(12), 50);
-        assert_eq!(dungeon_depth_line_of_sight_base_score_23760(16), 50);
-        assert_eq!(dungeon_depth_line_of_sight_base_score_23760(17), 25);
+    fn dungeon_depth_line_of_sight_base_score_matches_original_thresholds() {
+        assert_eq!(dungeon_depth_line_of_sight_base_score(-1), 100);
+        assert_eq!(dungeon_depth_line_of_sight_base_score(6), 100);
+        assert_eq!(dungeon_depth_line_of_sight_base_score(7), 75);
+        assert_eq!(dungeon_depth_line_of_sight_base_score(11), 75);
+        assert_eq!(dungeon_depth_line_of_sight_base_score(12), 50);
+        assert_eq!(dungeon_depth_line_of_sight_base_score(16), 50);
+        assert_eq!(dungeon_depth_line_of_sight_base_score(17), 25);
     }
 
     #[test]
-    fn map_tile_line_of_sight_score_matches_function_23760_word4_feature_bonus() {
+    fn map_tile_line_of_sight_score_matches_original_feature_bonus() {
         let records = [
             MapTileWord4FeatureRecord {
                 next: Some(1),
@@ -7273,33 +7227,24 @@ mod tests {
             },
         ];
 
-        assert_eq!(
-            map_tile_line_of_sight_score_23760(9, &records, Some(0)),
-            105
-        );
+        assert_eq!(map_tile_line_of_sight_score(9, &records, Some(0)), 105);
     }
 
     #[test]
-    fn map_tile_line_of_sight_score_matches_function_23760_no_bonus_and_missing_record() {
+    fn map_tile_line_of_sight_score_matches_original_no_bonus_and_missing_record() {
         let records = [MapTileWord4FeatureRecord {
             next: Some(3),
             feature_id_word_08: 0x1000,
             line_of_sight_score_bonus_word_12: 99,
         }];
 
-        assert_eq!(
-            map_tile_line_of_sight_score_23760(13, &records, Some(0)),
-            50
-        );
-        assert_eq!(
-            map_tile_line_of_sight_score_23760(18, &records, Some(9)),
-            25
-        );
-        assert_eq!(map_tile_line_of_sight_score_23760(5, &records, None), 100);
+        assert_eq!(map_tile_line_of_sight_score(13, &records, Some(0)), 50);
+        assert_eq!(map_tile_line_of_sight_score(18, &records, Some(9)), 25);
+        assert_eq!(map_tile_line_of_sight_score(5, &records, None), 100);
     }
 
     #[test]
-    fn passability_bypass_flag_matches_05071_and_052f8_flag_test() {
+    fn passability_bypass_flag_matches_original_flag_test() {
         assert!(!TraceRecord::default().bypasses_intermediate_passability());
         assert!(TraceRecord {
             flags_2d: RECORD_FLAG_BYPASS_PASSABILITY,
@@ -7309,7 +7254,7 @@ mod tests {
     }
 
     #[test]
-    fn intermediate_trace_bounds_match_function_0cc06() {
+    fn intermediate_trace_bounds_match_original() {
         assert!(TracePoint::new(1, 1).is_in_intermediate_trace_bounds());
         assert!(TracePoint::new(0x63, 0x31).is_in_intermediate_trace_bounds());
 
@@ -7320,7 +7265,7 @@ mod tests {
     }
 
     #[test]
-    fn basic_intermediate_trace_tile_matches_0cc06_word6_blockers() {
+    fn basic_intermediate_trace_tile_matches_original_word6_blockers() {
         assert!(tile_word6_allows_intermediate_trace(0));
         assert!(tile_word6_allows_intermediate_trace(2));
         assert!(!tile_word6_allows_intermediate_trace(TILE_WORD6_BLOCKED_3));
@@ -7350,7 +7295,7 @@ mod tests {
     }
 
     #[test]
-    fn direction_delta_matches_function_0c5b3_tables() {
+    fn direction_delta_matches_original_tables() {
         let cases = [
             (Direction::DownLeft, TracePoint::new(-1, 1)),
             (Direction::Down, TracePoint::new(0, 1)),
@@ -7363,24 +7308,23 @@ mod tests {
         ];
 
         for (direction, expected) in cases {
-            assert_eq!(direction_delta_0c5b3(direction), expected);
+            assert_eq!(direction_delta(direction), expected);
         }
     }
 
     #[test]
-    fn directional_neighbor_word6_matches_0c5b3_vertical_literal_8_scan() {
+    fn directional_neighbor_word6_matches_vertical_literal_8_scan() {
         let origin = TracePoint::new(10, 20);
         let mut calls = Vec::new();
 
-        let blocked =
-            directional_neighbor_word6_matches_0c5b3(origin, Direction::Up, 5, |position| {
-                calls.push(position);
-                Some(tile_with_word6(if position == TracePoint::new(11, 19) {
-                    TILE_WORD6_BLOCKED_8
-                } else {
-                    0
-                }))
-            });
+        let blocked = directional_neighbor_word6_matches(origin, Direction::Up, 5, |position| {
+            calls.push(position);
+            Some(tile_with_word6(if position == TracePoint::new(11, 19) {
+                TILE_WORD6_BLOCKED_8
+            } else {
+                0
+            }))
+        });
 
         assert!(blocked);
         assert_eq!(
@@ -7397,19 +7341,18 @@ mod tests {
     }
 
     #[test]
-    fn directional_neighbor_word6_matches_0c5b3_horizontal_supplied_scan() {
+    fn directional_neighbor_word6_matches_horizontal_supplied_scan() {
         let origin = TracePoint::new(10, 20);
         let mut calls = Vec::new();
 
-        let blocked =
-            directional_neighbor_word6_matches_0c5b3(origin, Direction::Left, 5, |position| {
-                calls.push(position);
-                Some(tile_with_word6(if position == TracePoint::new(9, 21) {
-                    5
-                } else {
-                    0
-                }))
-            });
+        let blocked = directional_neighbor_word6_matches(origin, Direction::Left, 5, |position| {
+            calls.push(position);
+            Some(tile_with_word6(if position == TracePoint::new(9, 21) {
+                5
+            } else {
+                0
+            }))
+        });
 
         assert!(blocked);
         assert_eq!(
@@ -7423,12 +7366,12 @@ mod tests {
     }
 
     #[test]
-    fn directional_neighbor_word6_matches_0c5b3_diagonal_order_and_duplicate() {
+    fn directional_neighbor_word6_matches_diagonal_order_and_duplicate() {
         let origin = TracePoint::new(10, 20);
         let mut calls = Vec::new();
 
         let blocked =
-            directional_neighbor_word6_matches_0c5b3(origin, Direction::UpRight, 5, |position| {
+            directional_neighbor_word6_matches(origin, Direction::UpRight, 5, |position| {
                 calls.push(position);
                 Some(tile_with_word6(0))
             });
@@ -7454,12 +7397,12 @@ mod tests {
     }
 
     #[test]
-    fn directional_neighbor_word6_matches_0c5b3_diagonal_side_strip_supplied_match() {
+    fn directional_neighbor_word6_matches_diagonal_side_strip_supplied_match() {
         let origin = TracePoint::new(10, 20);
         let mut calls = Vec::new();
 
         let blocked =
-            directional_neighbor_word6_matches_0c5b3(origin, Direction::DownLeft, 7, |position| {
+            directional_neighbor_word6_matches(origin, Direction::DownLeft, 7, |position| {
                 calls.push(position);
                 Some(tile_with_word6(if position == TracePoint::new(9, 20) {
                     7
@@ -7485,7 +7428,7 @@ mod tests {
     }
 
     #[test]
-    fn directional_neighbor_word6_matches_0c5b3_word6_three_only_matches_when_supplied() {
+    fn directional_neighbor_word6_matches_word6_three_only_matches_when_supplied() {
         let origin = TracePoint::new(10, 20);
         let tile_at = |position| {
             Some(tile_with_word6(if position == TracePoint::new(11, 19) {
@@ -7495,13 +7438,13 @@ mod tests {
             }))
         };
 
-        assert!(!directional_neighbor_word6_matches_0c5b3(
+        assert!(!directional_neighbor_word6_matches(
             origin,
             Direction::Right,
             5,
             tile_at,
         ));
-        assert!(directional_neighbor_word6_matches_0c5b3(
+        assert!(directional_neighbor_word6_matches(
             origin,
             Direction::Right,
             TILE_WORD6_BLOCKED_3,
@@ -7510,10 +7453,10 @@ mod tests {
     }
 
     #[test]
-    fn directional_neighbor_word6_matches_0c5b3_missing_tiles_do_not_match() {
+    fn directional_neighbor_word6_matches_missing_tiles_do_not_match() {
         let origin = TracePoint::new(10, 20);
 
-        assert!(!directional_neighbor_word6_matches_0c5b3(
+        assert!(!directional_neighbor_word6_matches(
             origin,
             Direction::Down,
             5,
@@ -7522,7 +7465,7 @@ mod tests {
     }
 
     #[test]
-    fn trace_list_contains_word_08_matches_helper_06818_usage() {
+    fn trace_list_contains_record_kind_matches_helper_usage() {
         let records = [
             TraceListRecord {
                 next: Some(2),
@@ -7541,13 +7484,13 @@ mod tests {
             },
         ];
 
-        assert!(trace_list_contains_word_08(
+        assert!(trace_list_contains_record_kind(
             &records,
             Some(0),
             TRACE_BLOCKER_MARKER_ID
         ));
-        assert!(!trace_list_contains_word_08(&records, Some(0), 0x3333));
-        assert!(!trace_list_contains_word_08(
+        assert!(!trace_list_contains_record_kind(&records, Some(0), 0x3333));
+        assert!(!trace_list_contains_record_kind(
             &records,
             None,
             TRACE_BLOCKER_MARKER_ID
@@ -7555,7 +7498,7 @@ mod tests {
     }
 
     #[test]
-    fn object_lists_allow_intermediate_trace_matches_0cc06_marker_checks() {
+    fn object_lists_allow_intermediate_trace_matches_original_marker_checks() {
         let records = [
             TraceListRecord {
                 next: Some(1),
@@ -7608,7 +7551,7 @@ mod tests {
     }
 
     #[test]
-    fn strict_intermediate_trace_matches_function_0caba_extra_checks() {
+    fn strict_intermediate_trace_matches_original_extra_checks() {
         let records = [
             TraceListRecord {
                 next: None,
@@ -7673,33 +7616,39 @@ mod tests {
     }
 
     #[test]
-    fn trace_object_tables_match_function_0ca45_clear_sizes() {
+    fn trace_object_tables_match_original_clear_sizes() {
         let tables = TraceObjectTables::new();
 
-        assert_eq!(tables.tile_word4_heads.len(), 0x03e8);
-        assert_eq!(tables.tile_word0_heads.len(), 0x012c);
-        assert_eq!(tables.tile_word2_heads.len(), 0x0041);
-        assert!(tables.tile_word4_heads.iter().all(Option::is_none));
-        assert!(tables.tile_word0_heads.iter().all(Option::is_none));
-        assert!(tables.tile_word2_heads.iter().all(Option::is_none));
+        assert_eq!(tables.map_tile_feature_heads.len(), 0x03e8);
+        assert_eq!(tables.map_tile_object_heads.len(), 0x012c);
+        assert_eq!(tables.map_tile_empty_object_heads.len(), 0x0041);
+        assert!(tables.map_tile_feature_heads.iter().all(Option::is_none));
+        assert!(tables.map_tile_object_heads.iter().all(Option::is_none));
+        assert!(tables
+            .map_tile_empty_object_heads
+            .iter()
+            .all(Option::is_none));
     }
 
     #[test]
-    fn trace_object_tables_clear_matches_function_0ca45() {
+    fn trace_object_tables_clear_matches_original() {
         let mut tables = TraceObjectTables::new();
-        tables.tile_word4_heads[999] = Some(1);
-        tables.tile_word0_heads[299] = Some(2);
-        tables.tile_word2_heads[64] = Some(3);
+        tables.map_tile_feature_heads[999] = Some(1);
+        tables.map_tile_object_heads[299] = Some(2);
+        tables.map_tile_empty_object_heads[64] = Some(3);
 
         tables.clear();
 
-        assert!(tables.tile_word4_heads.iter().all(Option::is_none));
-        assert!(tables.tile_word0_heads.iter().all(Option::is_none));
-        assert!(tables.tile_word2_heads.iter().all(Option::is_none));
+        assert!(tables.map_tile_feature_heads.iter().all(Option::is_none));
+        assert!(tables.map_tile_object_heads.iter().all(Option::is_none));
+        assert!(tables
+            .map_tile_empty_object_heads
+            .iter()
+            .all(Option::is_none));
     }
 
     #[test]
-    fn random_position_candidate_matches_function_0cd9d_loop_predicate() {
+    fn random_position_candidate_matches_original_loop_predicate() {
         let records = [
             TraceListRecord {
                 next: None,
@@ -7762,7 +7711,7 @@ mod tests {
     }
 
     #[test]
-    fn empty_random_position_candidate_matches_function_0cec3_loop_predicate() {
+    fn empty_random_position_candidate_matches_original_loop_predicate() {
         let records = [
             TraceListRecord {
                 next: None,
@@ -7828,13 +7777,13 @@ mod tests {
     }
 
     #[test]
-    fn explicit_position_assignment_matches_function_0cd9d_direct_branch() {
+    fn explicit_position_assignment_matches_original_direct_branch() {
         let mut record = PositionTargetRecord::default();
 
         assert_eq!(
             explicit_position_assignment(Some(&mut record), TracePoint::new(7, 9)),
             Some(PlacementSideEffect {
-                helper: PlacementHelper::AssignRecord0b27c,
+                helper: PlacementHelper::AssignRecordToTileObjectChain,
                 position: TracePoint::new(7, 9),
             })
         );
@@ -7858,17 +7807,16 @@ mod tests {
     }
 
     #[test]
-    fn explicit_spawned_adventure_object_position_assignment_matches_function_0cd9d_direct_branch()
-    {
+    fn explicit_spawned_adventure_object_position_assignment_matches_original_direct_branch() {
         let mut record = SpawnedRecord::default();
 
         assert_eq!(
-            explicit_spawned_adventure_object_position_assignment_0cd9d(
+            explicit_spawned_adventure_object_position_assignment(
                 Some(&mut record),
                 TracePoint::new(7, 9),
             ),
             Some(PlacementSideEffect {
-                helper: PlacementHelper::AssignRecord0b27c,
+                helper: PlacementHelper::AssignRecordToTileObjectChain,
                 position: TracePoint::new(7, 9),
             })
         );
@@ -7876,7 +7824,7 @@ mod tests {
         assert_eq!(record.map_y_byte_0e, 9);
 
         assert_eq!(
-            explicit_spawned_adventure_object_position_assignment_0cd9d(
+            explicit_spawned_adventure_object_position_assignment(
                 Some(&mut record),
                 TracePoint::new(0, 9),
             ),
@@ -7885,22 +7833,19 @@ mod tests {
         assert_eq!(record.map_x_byte_0d, 7);
         assert_eq!(record.map_y_byte_0e, 9);
         assert_eq!(
-            explicit_spawned_adventure_object_position_assignment_0cd9d(
-                None,
-                TracePoint::new(7, 9),
-            ),
+            explicit_spawned_adventure_object_position_assignment(None, TracePoint::new(7, 9),),
             None
         );
     }
 
     #[test]
-    fn position_assignment_entry_matches_function_0cd9d_branch_selection() {
+    fn position_assignment_entry_matches_original_branch_selection() {
         let mut record = PositionTargetRecord::default();
 
         assert_eq!(
             position_assignment_entry(Some(&mut record), TracePoint::new(0x107, 0x109)),
             PlacementDecision::Place(PlacementSideEffect {
-                helper: PlacementHelper::AssignRecord0b27c,
+                helper: PlacementHelper::AssignRecordToTileObjectChain,
                 position: TracePoint::new(0x107, 0x109),
             })
         );
@@ -7924,7 +7869,7 @@ mod tests {
     }
 
     #[test]
-    fn random_position_assignment_candidate_matches_function_0cd9d_accepted_branch() {
+    fn random_position_assignment_candidate_matches_original_accepted_branch() {
         let records = [
             TraceListRecord {
                 next: None,
@@ -7957,7 +7902,7 @@ mod tests {
                 None,
             ),
             Some(PlacementSideEffect {
-                helper: PlacementHelper::AssignRecord0b27c,
+                helper: PlacementHelper::AssignRecordToTileObjectChain,
                 position: TracePoint::new(7, 9),
             })
         );
@@ -7988,7 +7933,7 @@ mod tests {
     }
 
     #[test]
-    fn random_position_assignment_search_matches_function_0cd9d_retry_loop() {
+    fn random_position_assignment_search_matches_original_retry_loop() {
         let records = [
             TraceListRecord {
                 next: None,
@@ -8015,7 +7960,7 @@ mod tests {
         let mut queried = Vec::new();
 
         assert_eq!(
-            random_position_assignment_search_0cd9d(
+            random_position_assignment_search(
                 Some(&mut record),
                 candidates,
                 &records,
@@ -8043,7 +7988,7 @@ mod tests {
                 },
             ),
             Some(PlacementSideEffect {
-                helper: PlacementHelper::AssignRecord0b27c,
+                helper: PlacementHelper::AssignRecordToTileObjectChain,
                 position: TracePoint::new(9, 11),
             })
         );
@@ -8053,7 +7998,7 @@ mod tests {
         assert_eq!(record.byte_0e_y, 11);
 
         assert_eq!(
-            random_position_assignment_search_0cd9d(
+            random_position_assignment_search(
                 None,
                 [TracePoint::new(9, 11)],
                 &records,
@@ -8064,7 +8009,7 @@ mod tests {
     }
 
     #[test]
-    fn explicit_empty_position_placement_matches_function_0cec3_direct_branch() {
+    fn explicit_empty_position_placement_matches_original_direct_branch() {
         assert_eq!(
             explicit_empty_position_placement(
                 TracePoint::new(7, 9),
@@ -8074,7 +8019,7 @@ mod tests {
                 },
             ),
             Some(PlacementSideEffect {
-                helper: PlacementHelper::EmptyPosition0b478,
+                helper: PlacementHelper::AssignEmptyPositionRecord,
                 position: TracePoint::new(7, 9),
             })
         );
@@ -8101,7 +8046,7 @@ mod tests {
     }
 
     #[test]
-    fn empty_random_position_placement_search_matches_function_0cec3_retry_loop() {
+    fn empty_random_position_placement_search_matches_original_retry_loop() {
         let records = [
             TraceListRecord {
                 next: None,
@@ -8126,7 +8071,7 @@ mod tests {
         let mut queried = Vec::new();
 
         assert_eq!(
-            empty_random_position_placement_search_0cec3(candidates, &records, |position| {
+            empty_random_position_placement_search(candidates, &records, |position| {
                 queried.push(position);
                 match (position.x, position.y) {
                     (7, 9) => Some((
@@ -8148,22 +8093,20 @@ mod tests {
                 }
             }),
             Some(PlacementSideEffect {
-                helper: PlacementHelper::EmptyPosition0b478,
+                helper: PlacementHelper::AssignEmptyPositionRecord,
                 position: TracePoint::new(9, 11),
             })
         );
 
         assert_eq!(queried, candidates);
         assert_eq!(
-            empty_random_position_placement_search_0cec3([TracePoint::new(7, 9)], &records, |_| {
-                None
-            },),
+            empty_random_position_placement_search([TracePoint::new(7, 9)], &records, |_| { None },),
             None
         );
     }
 
     #[test]
-    fn empty_position_assignment_entry_matches_function_0cec3_branch_selection() {
+    fn empty_position_assignment_entry_matches_original_branch_selection() {
         assert_eq!(
             empty_position_assignment_entry(
                 TracePoint::new(7, 9),
@@ -8174,7 +8117,7 @@ mod tests {
                 },
             ),
             PlacementDecision::Place(PlacementSideEffect {
-                helper: PlacementHelper::EmptyPosition0b478,
+                helper: PlacementHelper::AssignEmptyPositionRecord,
                 position: TracePoint::new(7, 9),
             })
         );
@@ -8201,7 +8144,7 @@ mod tests {
     }
 
     #[test]
-    fn empty_random_position_placement_candidate_matches_function_0cec3_accepted_branch() {
+    fn empty_random_position_placement_candidate_matches_original_accepted_branch() {
         let records = [
             TraceListRecord {
                 next: None,
@@ -8232,7 +8175,7 @@ mod tests {
                 None,
             ),
             Some(PlacementSideEffect {
-                helper: PlacementHelper::EmptyPosition0b478,
+                helper: PlacementHelper::AssignEmptyPositionRecord,
                 position: TracePoint::new(7, 9),
             })
         );
@@ -8251,7 +8194,7 @@ mod tests {
     }
 
     #[test]
-    fn place_record_0b27c_matches_function_0b27c_new_word0_slot() {
+    fn place_record_matches_original_new_tile_object_slot() {
         let mut tile = TileCell::default();
         let mut aux = AuxCell::default();
         let mut word0_table = vec![None; TILE_WORD0_TABLE_LEN];
@@ -8264,7 +8207,7 @@ mod tests {
         ];
 
         assert_eq!(
-            place_record_0b27c(
+            place_record(
                 &mut tile,
                 &mut aux,
                 &mut word0_table,
@@ -8286,7 +8229,7 @@ mod tests {
     }
 
     #[test]
-    fn place_record_0b27c_matches_function_0b27c_existing_word0_slot() {
+    fn place_record_matches_original_existing_tile_object_slot() {
         let mut tile = TileCell {
             word0: 5,
             ..TileCell::default()
@@ -8305,7 +8248,7 @@ mod tests {
         ];
 
         assert_eq!(
-            place_record_0b27c(
+            place_record(
                 &mut tile,
                 &mut aux,
                 &mut word0_table,
@@ -8326,7 +8269,7 @@ mod tests {
     }
 
     #[test]
-    fn place_record_0b27c_matches_function_0b27c_full_word0_table() {
+    fn place_record_matches_original_full_tile_object_table() {
         let mut tile = TileCell::default();
         let mut aux = AuxCell::default();
         let mut word0_table = vec![None; TILE_WORD0_TABLE_LEN];
@@ -8338,7 +8281,7 @@ mod tests {
         let mut records = [PositionTargetRecord::default()];
 
         assert_eq!(
-            place_record_0b27c(
+            place_record(
                 &mut tile,
                 &mut aux,
                 &mut word0_table,
@@ -8355,7 +8298,7 @@ mod tests {
     }
 
     #[test]
-    fn place_map_tile_word0_object_chain_matches_function_0b27c_common_render_tail() {
+    fn place_map_tile_object_chain_matches_original_common_render_tail() {
         let mut tile = TileCell::default();
         let mut aux = AuxCell::default();
         let mut word0_table = vec![None; TILE_WORD0_TABLE_LEN];
@@ -8367,7 +8310,7 @@ mod tests {
             PositionTargetRecord::default(),
         ];
 
-        let outcome = place_map_tile_word0_object_chain_0b27c(
+        let outcome = place_map_tile_object_chain(
             &mut tile,
             &mut aux,
             &mut word0_table,
@@ -8395,13 +8338,13 @@ mod tests {
     }
 
     #[test]
-    fn place_map_tile_word0_object_chain_matches_function_0b27c_null_target_return() {
+    fn place_map_tile_object_chain_matches_original_null_target_return() {
         let mut tile = TileCell::default();
         let mut aux = AuxCell::default();
         let mut word0_table = vec![None; TILE_WORD0_TABLE_LEN];
         let mut records = [PositionTargetRecord::default()];
 
-        let outcome = place_map_tile_word0_object_chain_0b27c(
+        let outcome = place_map_tile_object_chain(
             &mut tile,
             &mut aux,
             &mut word0_table,
@@ -8425,7 +8368,7 @@ mod tests {
     }
 
     #[test]
-    fn place_map_tile_word0_object_chain_matches_function_0b27c_full_table_message_then_render() {
+    fn place_map_tile_object_chain_matches_original_full_table_message_then_render() {
         let mut tile = TileCell::default();
         let mut aux = AuxCell::default();
         let mut word0_table = vec![None; TILE_WORD0_TABLE_LEN];
@@ -8436,7 +8379,7 @@ mod tests {
             .for_each(|slot| *slot = Some(99));
         let mut records = [PositionTargetRecord::default()];
 
-        let outcome = place_map_tile_word0_object_chain_0b27c(
+        let outcome = place_map_tile_object_chain(
             &mut tile,
             &mut aux,
             &mut word0_table,
@@ -8462,7 +8405,7 @@ mod tests {
     }
 
     #[test]
-    fn place_map_tile_feature_chain_matches_function_0b0ee_new_word4_slot() {
+    fn place_map_tile_feature_chain_matches_original_new_tile_feature_slot() {
         let mut tile = TileCell::default();
         let mut aux = AuxCell::default();
         let mut word4_table = vec![None; TILE_WORD4_TABLE_LEN];
@@ -8485,13 +8428,7 @@ mod tests {
         ];
 
         assert_eq!(
-            place_map_tile_feature_chain_0b0ee(
-                &mut tile,
-                &mut aux,
-                &mut word4_table,
-                &mut records,
-                0,
-            ),
+            place_map_tile_feature_chain(&mut tile, &mut aux, &mut word4_table, &mut records, 0,),
             PlacementTableResult::PlacedInNewSlot { slot: 1 }
         );
 
@@ -8510,7 +8447,7 @@ mod tests {
     }
 
     #[test]
-    fn place_map_tile_feature_chain_matches_function_0b0ee_existing_word4_slot() {
+    fn place_map_tile_feature_chain_matches_original_existing_tile_feature_slot() {
         let mut tile = TileCell {
             word4: 5,
             ..TileCell::default()
@@ -8543,13 +8480,7 @@ mod tests {
         ];
 
         assert_eq!(
-            place_map_tile_feature_chain_0b0ee(
-                &mut tile,
-                &mut aux,
-                &mut word4_table,
-                &mut records,
-                0,
-            ),
+            place_map_tile_feature_chain(&mut tile, &mut aux, &mut word4_table, &mut records, 0,),
             PlacementTableResult::InsertedIntoExistingSlot { slot: 5 }
         );
 
@@ -8569,7 +8500,7 @@ mod tests {
     }
 
     #[test]
-    fn place_map_tile_feature_chain_matches_function_0b0ee_last_allowed_slot() {
+    fn place_map_tile_feature_chain_matches_original_last_allowed_slot() {
         let mut tile = TileCell::default();
         let mut aux = AuxCell::default();
         let mut word4_table = vec![None; TILE_WORD4_TABLE_LEN];
@@ -8581,13 +8512,7 @@ mod tests {
         let mut records = [PositionTargetRecord::default()];
 
         assert_eq!(
-            place_map_tile_feature_chain_0b0ee(
-                &mut tile,
-                &mut aux,
-                &mut word4_table,
-                &mut records,
-                0,
-            ),
+            place_map_tile_feature_chain(&mut tile, &mut aux, &mut word4_table, &mut records, 0,),
             PlacementTableResult::PlacedInNewSlot {
                 slot: TILE_WORD4_OCCUPANCY_SLOT_LIMIT_EXCLUSIVE - 1
             }
@@ -8604,7 +8529,7 @@ mod tests {
     }
 
     #[test]
-    fn place_map_tile_feature_chain_matches_function_0b0ee_rejects_slot_03e6() {
+    fn place_map_tile_feature_chain_matches_original_rejects_slot_limit() {
         let mut tile = TileCell::default();
         let mut aux = AuxCell::default();
         let mut word4_table = vec![None; TILE_WORD4_TABLE_LEN];
@@ -8616,13 +8541,7 @@ mod tests {
         let mut records = [PositionTargetRecord::default()];
 
         assert_eq!(
-            place_map_tile_feature_chain_0b0ee(
-                &mut tile,
-                &mut aux,
-                &mut word4_table,
-                &mut records,
-                0,
-            ),
+            place_map_tile_feature_chain(&mut tile, &mut aux, &mut word4_table, &mut records, 0,),
             PlacementTableResult::SlotFull
         );
 
@@ -8633,20 +8552,14 @@ mod tests {
     }
 
     #[test]
-    fn place_map_tile_feature_chain_0b0ee_ignores_invalid_safe_rust_target() {
+    fn place_map_tile_feature_chain_ignores_invalid_safe_rust_target() {
         let mut tile = TileCell::default();
         let mut aux = AuxCell::default();
         let mut word4_table = vec![None; TILE_WORD4_TABLE_LEN];
         let mut records = [PositionTargetRecord::default()];
 
         assert_eq!(
-            place_map_tile_feature_chain_0b0ee(
-                &mut tile,
-                &mut aux,
-                &mut word4_table,
-                &mut records,
-                7,
-            ),
+            place_map_tile_feature_chain(&mut tile, &mut aux, &mut word4_table, &mut records, 7,),
             PlacementTableResult::NoTarget
         );
 
@@ -8656,14 +8569,14 @@ mod tests {
     }
 
     #[test]
-    fn place_empty_record_0b478_matches_function_0b478_new_word2_slot() {
+    fn place_empty_record_matches_original_new_tile_empty_object_slot() {
         let mut tile = TileCell::default();
         let mut aux = AuxCell::default();
         let mut word2_table = vec![None; TILE_WORD2_TABLE_LEN];
         let mut records = [PositionTargetRecord::default()];
 
         assert_eq!(
-            place_empty_record_0b478(
+            place_empty_record(
                 &mut tile,
                 &mut aux,
                 &mut word2_table,
@@ -8682,7 +8595,7 @@ mod tests {
     }
 
     #[test]
-    fn place_empty_record_0b478_matches_function_0b478_occupied_word2_tile() {
+    fn place_empty_record_matches_original_occupied_tile_empty_object_tile() {
         let mut tile = TileCell {
             word2: 7,
             ..TileCell::default()
@@ -8693,7 +8606,7 @@ mod tests {
         let mut records = [PositionTargetRecord::default()];
 
         assert_eq!(
-            place_empty_record_0b478(
+            place_empty_record(
                 &mut tile,
                 &mut aux,
                 &mut word2_table,
@@ -8711,7 +8624,7 @@ mod tests {
     }
 
     #[test]
-    fn place_empty_record_0b478_matches_function_0b478_full_word2_table() {
+    fn place_empty_record_matches_original_full_tile_empty_object_table() {
         let mut tile = TileCell::default();
         let mut aux = AuxCell::default();
         let mut word2_table = vec![None; TILE_WORD2_TABLE_LEN];
@@ -8723,7 +8636,7 @@ mod tests {
         let mut records = [PositionTargetRecord::default()];
 
         assert_eq!(
-            place_empty_record_0b478(
+            place_empty_record(
                 &mut tile,
                 &mut aux,
                 &mut word2_table,
@@ -8741,7 +8654,7 @@ mod tests {
     }
 
     #[test]
-    fn place_map_tile_word2_empty_object_matches_function_0b478_target_and_related_render_calls() {
+    fn place_map_tile_empty_object_matches_original_target_and_related_render_calls() {
         let mut tile = TileCell::default();
         let mut aux = AuxCell::default();
         let mut word2_table = vec![None; TILE_WORD2_TABLE_LEN];
@@ -8751,7 +8664,7 @@ mod tests {
             PositionTargetRecord::default(),
         ];
 
-        let outcome = place_map_tile_word2_empty_object_0b478(
+        let outcome = place_map_tile_empty_object(
             &mut tile,
             &mut aux,
             &mut word2_table,
@@ -8770,18 +8683,18 @@ mod tests {
                 table_result: PlacementTableResult::PlacedInNewSlot { slot: 1 },
                 message: None,
                 target_render_call: Some(MapTileWord2EmptyObjectPlacementRenderCall {
-                    routine: MapTileWord2EmptyObjectPlacementRenderRoutine::Target041d32ee,
+                    routine: MapTileWord2EmptyObjectPlacementRenderRoutine::TargetRender,
                     target: 0,
                     code: MAP_TILE_WORD2_EMPTY_OBJECT_RENDER_CODE,
                 }),
                 related_render_calls: [
                     Some(MapTileWord2EmptyObjectPlacementRenderCall {
-                        routine: MapTileWord2EmptyObjectPlacementRenderRoutine::Related041d3223,
+                        routine: MapTileWord2EmptyObjectPlacementRenderRoutine::RelatedRender,
                         target: 1,
                         code: MAP_TILE_WORD2_EMPTY_OBJECT_RENDER_CODE,
                     }),
                     Some(MapTileWord2EmptyObjectPlacementRenderCall {
-                        routine: MapTileWord2EmptyObjectPlacementRenderRoutine::Related041d3223,
+                        routine: MapTileWord2EmptyObjectPlacementRenderRoutine::RelatedRender,
                         target: 2,
                         code: MAP_TILE_WORD2_EMPTY_OBJECT_RENDER_CODE,
                     }),
@@ -8800,7 +8713,7 @@ mod tests {
     }
 
     #[test]
-    fn place_map_tile_word2_empty_object_matches_function_0b478_full_table_message_then_render() {
+    fn place_map_tile_empty_object_matches_original_full_table_message_then_render() {
         let mut tile = TileCell::default();
         let mut aux = AuxCell::default();
         let mut word2_table = vec![None; TILE_WORD2_TABLE_LEN];
@@ -8811,7 +8724,7 @@ mod tests {
             .for_each(|slot| *slot = Some(99));
         let mut records = [PositionTargetRecord::default()];
 
-        let outcome = place_map_tile_word2_empty_object_0b478(
+        let outcome = place_map_tile_empty_object(
             &mut tile,
             &mut aux,
             &mut word2_table,
@@ -8827,7 +8740,7 @@ mod tests {
                 table_result: PlacementTableResult::SlotFull,
                 message: Some(MapTileWord2EmptyObjectPlacementMessage::OccupancyTableFull),
                 target_render_call: Some(MapTileWord2EmptyObjectPlacementRenderCall {
-                    routine: MapTileWord2EmptyObjectPlacementRenderRoutine::Target041d32ee,
+                    routine: MapTileWord2EmptyObjectPlacementRenderRoutine::TargetRender,
                     target: 0,
                     code: MAP_TILE_WORD2_EMPTY_OBJECT_RENDER_CODE,
                 }),
@@ -8841,8 +8754,7 @@ mod tests {
     }
 
     #[test]
-    fn place_map_tile_word2_empty_object_matches_function_0b478_occupied_tile_message_then_render()
-    {
+    fn place_map_tile_empty_object_matches_original_occupied_tile_message_then_render() {
         let mut tile = TileCell {
             word2: 7,
             ..TileCell::default()
@@ -8852,7 +8764,7 @@ mod tests {
         word2_table[7] = Some(99);
         let mut records = [PositionTargetRecord::default()];
 
-        let outcome = place_map_tile_word2_empty_object_0b478(
+        let outcome = place_map_tile_empty_object(
             &mut tile,
             &mut aux,
             &mut word2_table,
@@ -8868,7 +8780,7 @@ mod tests {
                 table_result: PlacementTableResult::PositionOnlyOnOccupiedTile { slot: 7 },
                 message: Some(MapTileWord2EmptyObjectPlacementMessage::TileAlreadyOccupied),
                 target_render_call: Some(MapTileWord2EmptyObjectPlacementRenderCall {
-                    routine: MapTileWord2EmptyObjectPlacementRenderRoutine::Target041d32ee,
+                    routine: MapTileWord2EmptyObjectPlacementRenderRoutine::TargetRender,
                     target: 0,
                     code: MAP_TILE_WORD2_EMPTY_OBJECT_RENDER_CODE,
                 }),
@@ -8882,13 +8794,13 @@ mod tests {
     }
 
     #[test]
-    fn place_map_tile_word2_empty_object_ignores_invalid_safe_rust_target() {
+    fn place_map_tile_empty_object_ignores_invalid_safe_rust_target() {
         let mut tile = TileCell::default();
         let mut aux = AuxCell::default();
         let mut word2_table = vec![None; TILE_WORD2_TABLE_LEN];
         let mut records = [PositionTargetRecord::default()];
 
-        let outcome = place_map_tile_word2_empty_object_0b478(
+        let outcome = place_map_tile_empty_object(
             &mut tile,
             &mut aux,
             &mut word2_table,
@@ -8917,22 +8829,18 @@ mod tests {
     }
 
     #[test]
-    fn propagate_empty_record_related_positions_matches_function_0b478_no_related_pointer() {
+    fn propagate_empty_record_related_positions_matches_original_no_related_pointer() {
         let mut records = [PositionTargetRecord::default()];
 
         assert_eq!(
-            propagate_empty_record_related_positions_0b478(
-                &mut records,
-                None,
-                TracePoint::new(7, 9),
-            ),
+            propagate_empty_record_related_positions(&mut records, None, TracePoint::new(7, 9),),
             [None, None]
         );
         assert_eq!(records[0], PositionTargetRecord::default());
     }
 
     #[test]
-    fn propagate_empty_record_related_positions_matches_function_0b478_first_and_second() {
+    fn propagate_empty_record_related_positions_matches_original_first_and_second() {
         let mut records = [
             PositionTargetRecord::default(),
             PositionTargetRecord::default(),
@@ -8940,7 +8848,7 @@ mod tests {
         ];
 
         assert_eq!(
-            propagate_empty_record_related_positions_0b478(
+            propagate_empty_record_related_positions(
                 &mut records,
                 Some(EmptyPlacementRelatedRecords {
                     first: Some(0),
@@ -8959,11 +8867,11 @@ mod tests {
     }
 
     #[test]
-    fn propagate_empty_record_related_positions_matches_function_0b478_skips_aliased_second() {
+    fn propagate_empty_record_related_positions_matches_original_skips_aliased_second() {
         let mut records = [PositionTargetRecord::default()];
 
         assert_eq!(
-            propagate_empty_record_related_positions_0b478(
+            propagate_empty_record_related_positions(
                 &mut records,
                 Some(EmptyPlacementRelatedRecords {
                     first: Some(0),
@@ -8979,7 +8887,7 @@ mod tests {
     }
 
     #[test]
-    fn propagate_empty_record_related_positions_matches_function_0b478_second_only() {
+    fn propagate_empty_record_related_positions_matches_original_second_only() {
         let mut records = [
             PositionTargetRecord::default(),
             PositionTargetRecord::default(),
@@ -8987,7 +8895,7 @@ mod tests {
         ];
 
         assert_eq!(
-            propagate_empty_record_related_positions_0b478(
+            propagate_empty_record_related_positions(
                 &mut records,
                 Some(EmptyPlacementRelatedRecords {
                     first: None,
@@ -9004,7 +8912,7 @@ mod tests {
     }
 
     #[test]
-    fn remove_empty_record_0bfcb_matches_function_0bfcb_clears_matching_word2_head() {
+    fn remove_empty_record_matches_original_clears_matching_tile_empty_object_head() {
         let mut tile = TileCell {
             word2: 7,
             ..TileCell::default()
@@ -9019,12 +8927,12 @@ mod tests {
         }];
 
         assert_eq!(
-            remove_empty_record_0bfcb(&mut tile, &mut aux, &mut word2_table, &mut records, 0, None,),
+            remove_empty_record(&mut tile, &mut aux, &mut word2_table, &mut records, 0, None,),
             Some(EmptyRecordRemovalResult {
                 position: TracePoint::new(12, 14),
-                target_render_routine: EmptyRecordRemovalRenderRoutine::Target041d32ee,
+                target_render_routine: EmptyRecordRemovalRenderRoutine::TargetRender,
                 target_render_code: EMPTY_RECORD_REMOVAL_RENDER_CODE,
-                related_render_routine: EmptyRecordRemovalRenderRoutine::Related041d3223,
+                related_render_routine: EmptyRecordRemovalRenderRoutine::RelatedRender,
                 related_render_targets: [None, None],
                 word2_slot: 7,
                 word2_head_matched_target: true,
@@ -9041,7 +8949,7 @@ mod tests {
     }
 
     #[test]
-    fn remove_empty_record_0bfcb_matches_function_0bfcb_related_position_updates() {
+    fn remove_empty_record_matches_original_related_position_updates() {
         let mut tile = TileCell {
             word2: 7,
             ..TileCell::default()
@@ -9060,7 +8968,7 @@ mod tests {
         ];
 
         assert_eq!(
-            remove_empty_record_0bfcb(
+            remove_empty_record(
                 &mut tile,
                 &mut aux,
                 &mut word2_table,
@@ -9073,9 +8981,9 @@ mod tests {
             ),
             Some(EmptyRecordRemovalResult {
                 position: TracePoint::new(12, 14),
-                target_render_routine: EmptyRecordRemovalRenderRoutine::Target041d32ee,
+                target_render_routine: EmptyRecordRemovalRenderRoutine::TargetRender,
                 target_render_code: EMPTY_RECORD_REMOVAL_RENDER_CODE,
-                related_render_routine: EmptyRecordRemovalRenderRoutine::Related041d3223,
+                related_render_routine: EmptyRecordRemovalRenderRoutine::RelatedRender,
                 related_render_targets: [Some(1), Some(2)],
                 word2_slot: 7,
                 word2_head_matched_target: true,
@@ -9093,7 +9001,7 @@ mod tests {
     }
 
     #[test]
-    fn remove_empty_record_0bfcb_matches_function_0bfcb_word2_head_mismatch_message() {
+    fn remove_empty_record_matches_original_tile_empty_object_head_mismatch_message() {
         let mut tile = TileCell {
             word2: 7,
             ..TileCell::default()
@@ -9111,7 +9019,7 @@ mod tests {
         ];
 
         assert_eq!(
-            remove_empty_record_0bfcb(
+            remove_empty_record(
                 &mut tile,
                 &mut aux,
                 &mut word2_table,
@@ -9124,9 +9032,9 @@ mod tests {
             ),
             Some(EmptyRecordRemovalResult {
                 position: TracePoint::new(12, 14),
-                target_render_routine: EmptyRecordRemovalRenderRoutine::Target041d32ee,
+                target_render_routine: EmptyRecordRemovalRenderRoutine::TargetRender,
                 target_render_code: EMPTY_RECORD_REMOVAL_RENDER_CODE,
-                related_render_routine: EmptyRecordRemovalRenderRoutine::Related041d3223,
+                related_render_routine: EmptyRecordRemovalRenderRoutine::RelatedRender,
                 related_render_targets: [Some(1), None],
                 word2_slot: 7,
                 word2_head_matched_target: false,
@@ -9145,7 +9053,7 @@ mod tests {
     }
 
     #[test]
-    fn remove_empty_record_0bfcb_ignores_invalid_safe_rust_target() {
+    fn remove_empty_record_ignores_invalid_safe_rust_target() {
         let mut tile = TileCell {
             word2: 7,
             ..TileCell::default()
@@ -9156,7 +9064,7 @@ mod tests {
         let mut records = [PositionTargetRecord::default()];
 
         assert_eq!(
-            remove_empty_record_0bfcb(&mut tile, &mut aux, &mut word2_table, &mut records, 9, None,),
+            remove_empty_record(&mut tile, &mut aux, &mut word2_table, &mut records, 9, None,),
             None
         );
 
@@ -9167,7 +9075,7 @@ mod tests {
     }
 
     #[test]
-    fn empty_record_removal_visual_tail_matches_function_0bfcb_disabled_gate() {
+    fn empty_record_removal_visual_tail_matches_original_disabled_gate() {
         let mut aux = AuxCell {
             glyph: b' ',
             flags: AUX_FLAG_01,
@@ -9175,7 +9083,7 @@ mod tests {
         let mut target = PositionTargetRecord::default();
 
         assert_eq!(
-            apply_empty_record_removal_visual_tail_0bfcb(
+            apply_empty_record_removal_visual_tail(
                 &mut aux,
                 &mut target,
                 TracePoint::new(12, 14),
@@ -9203,7 +9111,7 @@ mod tests {
     }
 
     #[test]
-    fn empty_record_removal_visual_tail_matches_function_0bfcb_current_visibility_reject() {
+    fn empty_record_removal_visual_tail_matches_original_current_visibility_reject() {
         let mut aux = AuxCell {
             glyph: b' ',
             flags: AUX_FLAG_01,
@@ -9211,7 +9119,7 @@ mod tests {
         let mut target = PositionTargetRecord::default();
 
         assert_eq!(
-            apply_empty_record_removal_visual_tail_0bfcb(
+            apply_empty_record_removal_visual_tail(
                 &mut aux,
                 &mut target,
                 TracePoint::new(12, 14),
@@ -9239,7 +9147,7 @@ mod tests {
     }
 
     #[test]
-    fn empty_record_removal_visual_tail_matches_function_0bfcb_position_visibility_reject() {
+    fn empty_record_removal_visual_tail_matches_original_position_visibility_reject() {
         let mut aux = AuxCell {
             glyph: b' ',
             flags: AUX_FLAG_01,
@@ -9247,7 +9155,7 @@ mod tests {
         let mut target = PositionTargetRecord::default();
 
         assert_eq!(
-            apply_empty_record_removal_visual_tail_0bfcb(
+            apply_empty_record_removal_visual_tail(
                 &mut aux,
                 &mut target,
                 TracePoint::new(12, 14),
@@ -9275,7 +9183,7 @@ mod tests {
     }
 
     #[test]
-    fn empty_record_removal_visual_tail_matches_function_0bfcb_displayed_current_target() {
+    fn empty_record_removal_visual_tail_matches_original_displayed_current_target() {
         let mut aux = AuxCell {
             glyph: b' ',
             flags: AUX_FLAG_01,
@@ -9283,7 +9191,7 @@ mod tests {
         let mut target = PositionTargetRecord::default();
 
         assert_eq!(
-            apply_empty_record_removal_visual_tail_0bfcb(
+            apply_empty_record_removal_visual_tail(
                 &mut aux,
                 &mut target,
                 TracePoint::new(12, 14),
@@ -9311,7 +9219,7 @@ mod tests {
     }
 
     #[test]
-    fn empty_record_removal_visual_tail_matches_function_0bfcb_displayed_non_current_target() {
+    fn empty_record_removal_visual_tail_matches_original_displayed_non_current_target() {
         let mut aux = AuxCell {
             glyph: b' ',
             flags: AUX_FLAG_01,
@@ -9323,7 +9231,7 @@ mod tests {
         };
 
         assert_eq!(
-            apply_empty_record_removal_visual_tail_0bfcb(
+            apply_empty_record_removal_visual_tail(
                 &mut aux,
                 &mut target,
                 TracePoint::new(12, 14),
@@ -9351,14 +9259,14 @@ mod tests {
     }
 
     #[test]
-    fn apply_empty_placement_visual_cell_matches_function_0b478_target_glyph_branch() {
+    fn apply_empty_placement_visual_cell_matches_original_target_glyph_branch() {
         let mut aux = AuxCell {
             glyph: b' ',
             flags: AUX_FLAG_01,
         };
 
         assert_eq!(
-            apply_empty_placement_visual_cell_0b478(
+            apply_empty_placement_visual_cell(
                 &mut aux,
                 PositionTargetRecord {
                     byte_2b_x: 7,
@@ -9381,14 +9289,14 @@ mod tests {
     }
 
     #[test]
-    fn apply_empty_placement_visual_cell_matches_function_0b478_random_glyph_branch() {
+    fn apply_empty_placement_visual_cell_matches_original_random_glyph_branch() {
         let mut aux = AuxCell {
             glyph: b' ',
             flags: AUX_FLAG_01,
         };
 
         assert_eq!(
-            apply_empty_placement_visual_cell_0b478(
+            apply_empty_placement_visual_cell(
                 &mut aux,
                 PositionTargetRecord {
                     byte_2b_x: 7,
@@ -9411,14 +9319,14 @@ mod tests {
     }
 
     #[test]
-    fn empty_placement_notification_calls_match_function_0b478_flag_gates() {
+    fn empty_placement_notification_calls_match_original_flag_gates() {
         let records = [TraceListRecord {
             next: None,
             word_08: 0,
             child_head_14: Some(2),
         }];
 
-        assert!(empty_placement_notification_calls_0b478(
+        assert!(empty_placement_notification_calls(
             RECORD_FLAG_SKIP_EMPTY_PLACEMENT_NOTIFICATIONS_10,
             true,
             &records,
@@ -9426,7 +9334,7 @@ mod tests {
             Some(9),
         )
         .is_empty());
-        assert!(empty_placement_notification_calls_0b478(
+        assert!(empty_placement_notification_calls(
             RECORD_FLAG_SKIP_EMPTY_PLACEMENT_NOTIFICATIONS_20,
             true,
             &records,
@@ -9437,7 +9345,7 @@ mod tests {
     }
 
     #[test]
-    fn empty_placement_notification_calls_match_function_0b478_word0_and_word4_lists() {
+    fn empty_placement_notification_calls_match_original_tile_object_and_tile_feature_lists() {
         let records = [
             TraceListRecord {
                 next: Some(2),
@@ -9457,7 +9365,7 @@ mod tests {
         ];
 
         assert_eq!(
-            empty_placement_notification_calls_0b478(0, false, &records, Some(0), Some(5)),
+            empty_placement_notification_calls(0, false, &records, Some(0), Some(5)),
             vec![
                 EmptyPlacementNotificationCall {
                     code: EMPTY_PLACEMENT_NOTIFY_PLACED_CODE,
@@ -9482,7 +9390,7 @@ mod tests {
     }
 
     #[test]
-    fn empty_placement_notification_calls_match_function_0b478_current_record_extra_code() {
+    fn empty_placement_notification_calls_match_original_current_record_extra_code() {
         let records = [TraceListRecord {
             next: None,
             word_08: 0,
@@ -9490,7 +9398,7 @@ mod tests {
         }];
 
         assert_eq!(
-            empty_placement_notification_calls_0b478(0, true, &records, Some(0), Some(5)),
+            empty_placement_notification_calls(0, true, &records, Some(0), Some(5)),
             vec![
                 EmptyPlacementNotificationCall {
                     code: EMPTY_PLACEMENT_NOTIFY_CURRENT_CODE,
@@ -9519,7 +9427,7 @@ mod tests {
     }
 
     #[test]
-    fn reset_tile_word6_to_random_position_matches_function_0b980() {
+    fn reset_tile_word6_to_random_position_matches_original() {
         let mut tile = TileCell {
             word0: 1,
             word2: 2,
@@ -9527,7 +9435,7 @@ mod tests {
             word6: 8,
         };
 
-        reset_tile_word6_to_random_position_0b980(&mut tile);
+        reset_tile_word6_to_random_position(&mut tile);
 
         assert_eq!(
             tile,
@@ -9541,7 +9449,7 @@ mod tests {
     }
 
     #[test]
-    fn mark_tile_word6_after_word0_service_matches_function_0b9b3_service_and_replace() {
+    fn mark_tile_word6_after_tile_object_service_matches_original_service_and_replace() {
         let mut tile = TileCell {
             word0: 4,
             word6: 3,
@@ -9551,7 +9459,7 @@ mod tests {
         word0_table[4] = Some(99);
 
         assert_eq!(
-            mark_tile_word6_after_word0_service_0b9b3(
+            mark_tile_word6_after_tile_object_service(
                 &mut tile,
                 &mut word0_table,
                 TracePoint::new(7, 9),
@@ -9570,8 +9478,8 @@ mod tests {
     }
 
     #[test]
-    fn mark_tile_word6_after_word0_service_matches_function_0b9b3_no_service_when_word0_list_empty()
-    {
+    fn mark_tile_word6_after_tile_object_service_matches_original_no_service_when_tile_object_list_empty(
+    ) {
         let mut tile = TileCell {
             word0: 4,
             word6: 0,
@@ -9580,7 +9488,7 @@ mod tests {
         let mut word0_table = vec![None; TILE_WORD0_TABLE_LEN];
 
         assert_eq!(
-            mark_tile_word6_after_word0_service_0b9b3(
+            mark_tile_word6_after_tile_object_service(
                 &mut tile,
                 &mut word0_table,
                 TracePoint::new(7, 9)
@@ -9592,7 +9500,7 @@ mod tests {
     }
 
     #[test]
-    fn mark_tile_word6_after_word0_service_matches_function_0b9b3_preserves_word6_two() {
+    fn mark_tile_word6_after_tile_object_service_matches_original_preserves_floor_terrain() {
         let mut tile = TileCell {
             word0: 4,
             word6: RANDOM_POSITION_TILE_WORD6,
@@ -9602,7 +9510,7 @@ mod tests {
         word0_table[4] = Some(99);
 
         assert_eq!(
-            mark_tile_word6_after_word0_service_0b9b3(
+            mark_tile_word6_after_tile_object_service(
                 &mut tile,
                 &mut word0_table,
                 TracePoint::new(7, 9),
@@ -9621,7 +9529,7 @@ mod tests {
     }
 
     #[test]
-    fn detach_positioned_tile_word4_segment_matches_function_0af54_null_target_skip() {
+    fn detach_positioned_tile_feature_chain_slice_matches_original_null_target_skip() {
         let mut tile = TileCell {
             word4: 5,
             ..TileCell::default()
@@ -9632,14 +9540,14 @@ mod tests {
         let mut records = [PositionTargetRecord::default()];
 
         assert_eq!(
-            detach_positioned_tile_word4_segment_0af54(
+            detach_positioned_tile_feature_chain_slice(
                 &mut tile,
                 &mut aux,
                 &mut word4_table,
                 &mut records,
                 None,
             ),
-            PositionedTileWord4SegmentDetachResult {
+            PositionedMapTileFeatureChainDetachResult {
                 dos_return: 1,
                 update: None,
                 external_cleanup_target: None,
@@ -9653,7 +9561,7 @@ mod tests {
     }
 
     #[test]
-    fn detach_positioned_tile_word4_segment_matches_function_0af54_flag_80_skip() {
+    fn detach_positioned_tile_feature_chain_slice_matches_original_skip_flag_skip() {
         let mut tile = TileCell {
             word4: 5,
             ..TileCell::default()
@@ -9667,14 +9575,14 @@ mod tests {
         }];
 
         assert_eq!(
-            detach_positioned_tile_word4_segment_0af54(
+            detach_positioned_tile_feature_chain_slice(
                 &mut tile,
                 &mut aux,
                 &mut word4_table,
                 &mut records,
                 Some(0),
             ),
-            PositionedTileWord4SegmentDetachResult {
+            PositionedMapTileFeatureChainDetachResult {
                 dos_return: 1,
                 update: None,
                 external_cleanup_target: None,
@@ -9691,7 +9599,7 @@ mod tests {
     }
 
     #[test]
-    fn detach_positioned_tile_word4_segment_matches_function_0af54_flag_80_nonzero_x_continues() {
+    fn detach_positioned_tile_feature_chain_slice_matches_original_skip_flag_nonzero_x_continues() {
         let mut tile = TileCell {
             word4: 5,
             ..TileCell::default()
@@ -9706,21 +9614,21 @@ mod tests {
         }];
 
         assert_eq!(
-            detach_positioned_tile_word4_segment_0af54(
+            detach_positioned_tile_feature_chain_slice(
                 &mut tile,
                 &mut aux,
                 &mut word4_table,
                 &mut records,
                 Some(0),
             ),
-            PositionedTileWord4SegmentDetachResult {
+            PositionedMapTileFeatureChainDetachResult {
                 dos_return: 1,
-                update: Some(TileWord4SegmentDetachResult {
-                    detached_tail: 0,
-                    previous_before_start: None,
-                    after_detached: None,
-                    tile_word4_table_updated: true,
-                    tile_word4_cleared: true,
+                update: Some(MapTileFeatureChainDetachResult {
+                    slice_tail: 0,
+                    previous_before_slice: None,
+                    next_after_slice: None,
+                    map_tile_feature_table_updated: true,
+                    map_tile_feature_chain_cleared: true,
                 }),
                 external_cleanup_target: Some(0),
             }
@@ -9737,7 +9645,7 @@ mod tests {
     }
 
     #[test]
-    fn detach_positioned_tile_word4_segment_matches_function_0af54_single_tile_head() {
+    fn detach_positioned_tile_feature_chain_slice_matches_original_single_tile_head() {
         let mut tile = TileCell {
             word4: 5,
             ..TileCell::default()
@@ -9748,21 +9656,21 @@ mod tests {
         let mut records = [PositionTargetRecord::default()];
 
         assert_eq!(
-            detach_positioned_tile_word4_segment_0af54(
+            detach_positioned_tile_feature_chain_slice(
                 &mut tile,
                 &mut aux,
                 &mut word4_table,
                 &mut records,
                 Some(0),
             ),
-            PositionedTileWord4SegmentDetachResult {
+            PositionedMapTileFeatureChainDetachResult {
                 dos_return: 1,
-                update: Some(TileWord4SegmentDetachResult {
-                    detached_tail: 0,
-                    previous_before_start: None,
-                    after_detached: None,
-                    tile_word4_table_updated: true,
-                    tile_word4_cleared: true,
+                update: Some(MapTileFeatureChainDetachResult {
+                    slice_tail: 0,
+                    previous_before_slice: None,
+                    next_after_slice: None,
+                    map_tile_feature_table_updated: true,
+                    map_tile_feature_chain_cleared: true,
                 }),
                 external_cleanup_target: Some(0),
             }
@@ -9776,7 +9684,7 @@ mod tests {
     }
 
     #[test]
-    fn detach_positioned_tile_word4_segment_matches_function_0af54_updates_tile_head_to_after() {
+    fn detach_positioned_tile_feature_chain_slice_matches_original_updates_tile_head_to_after() {
         let mut tile = TileCell {
             word4: 5,
             ..TileCell::default()
@@ -9787,7 +9695,7 @@ mod tests {
         let mut records = [
             PositionTargetRecord {
                 next: Some(1),
-                flags_0c: RECORD_FLAG_DETACH_SEGMENT_CONTINUES_0C,
+                flags_0c: RECORD_FLAG_CONTINUES_FEATURE_CHAIN_SLICE,
                 ..PositionTargetRecord::default()
             },
             PositionTargetRecord {
@@ -9802,21 +9710,21 @@ mod tests {
         ];
 
         assert_eq!(
-            detach_positioned_tile_word4_segment_0af54(
+            detach_positioned_tile_feature_chain_slice(
                 &mut tile,
                 &mut aux,
                 &mut word4_table,
                 &mut records,
                 Some(0),
             ),
-            PositionedTileWord4SegmentDetachResult {
+            PositionedMapTileFeatureChainDetachResult {
                 dos_return: 1,
-                update: Some(TileWord4SegmentDetachResult {
-                    detached_tail: 1,
-                    previous_before_start: None,
-                    after_detached: Some(2),
-                    tile_word4_table_updated: true,
-                    tile_word4_cleared: false,
+                update: Some(MapTileFeatureChainDetachResult {
+                    slice_tail: 1,
+                    previous_before_slice: None,
+                    next_after_slice: Some(2),
+                    map_tile_feature_table_updated: true,
+                    map_tile_feature_chain_cleared: false,
                 }),
                 external_cleanup_target: Some(0),
             }
@@ -9831,7 +9739,7 @@ mod tests {
     }
 
     #[test]
-    fn detach_positioned_tile_word4_segment_matches_function_0af54_table_mismatch_keeps_tile_word4()
+    fn detach_positioned_tile_feature_chain_slice_matches_original_table_mismatch_keeps_tile_word4()
     {
         let mut tile = TileCell {
             word4: 5,
@@ -9843,21 +9751,21 @@ mod tests {
         let mut records = [PositionTargetRecord::default()];
 
         assert_eq!(
-            detach_positioned_tile_word4_segment_0af54(
+            detach_positioned_tile_feature_chain_slice(
                 &mut tile,
                 &mut aux,
                 &mut word4_table,
                 &mut records,
                 Some(0),
             ),
-            PositionedTileWord4SegmentDetachResult {
+            PositionedMapTileFeatureChainDetachResult {
                 dos_return: 1,
-                update: Some(TileWord4SegmentDetachResult {
-                    detached_tail: 0,
-                    previous_before_start: None,
-                    after_detached: None,
-                    tile_word4_table_updated: false,
-                    tile_word4_cleared: false,
+                update: Some(MapTileFeatureChainDetachResult {
+                    slice_tail: 0,
+                    previous_before_slice: None,
+                    next_after_slice: None,
+                    map_tile_feature_table_updated: false,
+                    map_tile_feature_chain_cleared: false,
                 }),
                 external_cleanup_target: Some(0),
             }
@@ -9871,7 +9779,7 @@ mod tests {
     }
 
     #[test]
-    fn detach_tile_word4_segment_matches_function_0bac8_single_tile_head() {
+    fn detach_tile_feature_chain_slice_matches_original_single_tile_head() {
         let mut tile = TileCell {
             word4: 5,
             ..TileCell::default()
@@ -9881,13 +9789,13 @@ mod tests {
         let mut records = [PositionTargetRecord::default()];
 
         assert_eq!(
-            detach_tile_word4_segment_0bac8(&mut tile, &mut word4_table, &mut records, 0),
-            Some(TileWord4SegmentDetachResult {
-                detached_tail: 0,
-                previous_before_start: None,
-                after_detached: None,
-                tile_word4_table_updated: true,
-                tile_word4_cleared: true,
+            detach_tile_feature_chain_slice(&mut tile, &mut word4_table, &mut records, 0),
+            Some(MapTileFeatureChainDetachResult {
+                slice_tail: 0,
+                previous_before_slice: None,
+                next_after_slice: None,
+                map_tile_feature_table_updated: true,
+                map_tile_feature_chain_cleared: true,
             })
         );
         assert_eq!(tile.word4, 0);
@@ -9897,7 +9805,7 @@ mod tests {
     }
 
     #[test]
-    fn detach_tile_word4_segment_matches_function_0bac8_flagged_segment_middle() {
+    fn detach_tile_feature_chain_slice_matches_original_flagged_chain_slice_middle() {
         let mut tile = TileCell {
             word4: 5,
             ..TileCell::default()
@@ -9908,13 +9816,13 @@ mod tests {
             PositionTargetRecord {
                 next: Some(1),
                 previous: Some(3),
-                flags_0c: RECORD_FLAG_DETACH_SEGMENT_CONTINUES_0C,
+                flags_0c: RECORD_FLAG_CONTINUES_FEATURE_CHAIN_SLICE,
                 ..PositionTargetRecord::default()
             },
             PositionTargetRecord {
                 next: Some(2),
                 previous: Some(0),
-                flags_0c: RECORD_FLAG_DETACH_SEGMENT_CONTINUES_0C,
+                flags_0c: RECORD_FLAG_CONTINUES_FEATURE_CHAIN_SLICE,
                 ..PositionTargetRecord::default()
             },
             PositionTargetRecord {
@@ -9933,13 +9841,13 @@ mod tests {
         ];
 
         assert_eq!(
-            detach_tile_word4_segment_0bac8(&mut tile, &mut word4_table, &mut records, 0),
-            Some(TileWord4SegmentDetachResult {
-                detached_tail: 2,
-                previous_before_start: Some(3),
-                after_detached: Some(4),
-                tile_word4_table_updated: false,
-                tile_word4_cleared: false,
+            detach_tile_feature_chain_slice(&mut tile, &mut word4_table, &mut records, 0),
+            Some(MapTileFeatureChainDetachResult {
+                slice_tail: 2,
+                previous_before_slice: Some(3),
+                next_after_slice: Some(4),
+                map_tile_feature_table_updated: false,
+                map_tile_feature_chain_cleared: false,
             })
         );
         assert_eq!(tile.word4, 5);
@@ -9953,7 +9861,7 @@ mod tests {
     }
 
     #[test]
-    fn detach_tile_word4_segment_matches_function_0bac8_tile_head_updates_to_after() {
+    fn detach_tile_feature_chain_slice_matches_original_tile_head_updates_to_after() {
         let mut tile = TileCell {
             word4: 5,
             ..TileCell::default()
@@ -9963,7 +9871,7 @@ mod tests {
         let mut records = [
             PositionTargetRecord {
                 next: Some(1),
-                flags_0c: RECORD_FLAG_DETACH_SEGMENT_CONTINUES_0C,
+                flags_0c: RECORD_FLAG_CONTINUES_FEATURE_CHAIN_SLICE,
                 ..PositionTargetRecord::default()
             },
             PositionTargetRecord {
@@ -9978,13 +9886,13 @@ mod tests {
         ];
 
         assert_eq!(
-            detach_tile_word4_segment_0bac8(&mut tile, &mut word4_table, &mut records, 0),
-            Some(TileWord4SegmentDetachResult {
-                detached_tail: 1,
-                previous_before_start: None,
-                after_detached: Some(2),
-                tile_word4_table_updated: true,
-                tile_word4_cleared: false,
+            detach_tile_feature_chain_slice(&mut tile, &mut word4_table, &mut records, 0),
+            Some(MapTileFeatureChainDetachResult {
+                slice_tail: 1,
+                previous_before_slice: None,
+                next_after_slice: Some(2),
+                map_tile_feature_table_updated: true,
+                map_tile_feature_chain_cleared: false,
             })
         );
         assert_eq!(tile.word4, 5);
@@ -9995,7 +9903,7 @@ mod tests {
     }
 
     #[test]
-    fn detach_tile_word4_segment_matches_function_0bac8_table_mismatch_keeps_tile_word4() {
+    fn detach_tile_feature_chain_slice_matches_original_table_mismatch_keeps_tile_word4() {
         let mut tile = TileCell {
             word4: 5,
             ..TileCell::default()
@@ -10005,13 +9913,13 @@ mod tests {
         let mut records = [PositionTargetRecord::default()];
 
         assert_eq!(
-            detach_tile_word4_segment_0bac8(&mut tile, &mut word4_table, &mut records, 0),
-            Some(TileWord4SegmentDetachResult {
-                detached_tail: 0,
-                previous_before_start: None,
-                after_detached: None,
-                tile_word4_table_updated: false,
-                tile_word4_cleared: false,
+            detach_tile_feature_chain_slice(&mut tile, &mut word4_table, &mut records, 0),
+            Some(MapTileFeatureChainDetachResult {
+                slice_tail: 0,
+                previous_before_slice: None,
+                next_after_slice: None,
+                map_tile_feature_table_updated: false,
+                map_tile_feature_chain_cleared: false,
             })
         );
         assert_eq!(tile.word4, 5);
@@ -10021,22 +9929,22 @@ mod tests {
     }
 
     #[test]
-    fn tile_word2_service_request_matches_function_0c44f_noop_when_tile_word2_zero() {
+    fn map_tile_empty_object_service_request_matches_original_noop_when_tile_empty_tile_list() {
         let word2_table = vec![Some(9); TILE_WORD2_TABLE_LEN];
 
         assert_eq!(
-            tile_word2_service_request_0c44f(TileCell::default(), &word2_table),
+            map_tile_empty_object_service_request(TileCell::default(), &word2_table),
             None
         );
     }
 
     #[test]
-    fn tile_word2_service_request_matches_function_0c44f_call_order() {
+    fn map_tile_empty_object_service_request_matches_original_call_order() {
         let mut word2_table = vec![None; TILE_WORD2_TABLE_LEN];
         word2_table[4] = Some(99);
 
         assert_eq!(
-            tile_word2_service_request_0c44f(
+            map_tile_empty_object_service_request(
                 TileCell {
                     word2: 4,
                     ..TileCell::default()
@@ -10047,20 +9955,20 @@ mod tests {
                 slot: 4,
                 target: Some(99),
                 calls: [
-                    TileWord2ServiceCall::Local0bfcb,
-                    TileWord2ServiceCall::External127b318a,
-                    TileWord2ServiceCall::External337f0555,
+                    TileWord2ServiceCall::LocalRemoval,
+                    TileWord2ServiceCall::ExternalPositionCleanup,
+                    TileWord2ServiceCall::ExternalVisualCleanup,
                 ],
             })
         );
     }
 
     #[test]
-    fn tile_word2_service_request_matches_function_0c44f_calls_with_null_table_target() {
+    fn map_tile_empty_object_service_request_matches_original_calls_with_null_table_target() {
         let word2_table = vec![None; TILE_WORD2_TABLE_LEN];
 
         assert_eq!(
-            tile_word2_service_request_0c44f(
+            map_tile_empty_object_service_request(
                 TileCell {
                     word2: 4,
                     ..TileCell::default()
@@ -10071,16 +9979,16 @@ mod tests {
                 slot: 4,
                 target: None,
                 calls: [
-                    TileWord2ServiceCall::Local0bfcb,
-                    TileWord2ServiceCall::External127b318a,
-                    TileWord2ServiceCall::External337f0555,
+                    TileWord2ServiceCall::LocalRemoval,
+                    TileWord2ServiceCall::ExternalPositionCleanup,
+                    TileWord2ServiceCall::ExternalVisualCleanup,
                 ],
             })
         );
     }
 
     #[test]
-    fn prepare_tile_for_random_mutation_matches_function_0d01d_entry_gate() {
+    fn prepare_tile_for_random_mutation_matches_original_entry_gate() {
         let position = TracePoint::new(7, 9);
 
         let mut normal = TileCell {
@@ -10116,7 +10024,7 @@ mod tests {
     }
 
     #[test]
-    fn random_mutation_object_list_matches_function_0d01d_reject_pair() {
+    fn random_mutation_object_list_matches_original_reject_pair() {
         let records = [
             ObjectKindRecord {
                 next: Some(1),
@@ -10148,7 +10056,7 @@ mod tests {
     }
 
     #[test]
-    fn random_mutation_spawn_request_matches_function_0d01d_deep_depth_gate() {
+    fn random_mutation_spawn_request_matches_original_deep_depth_gate() {
         assert_eq!(random_mutation_spawn_request(41, 15, 14), None);
         assert_eq!(
             random_mutation_spawn_request(41, 16, 14),
@@ -10164,7 +10072,7 @@ mod tests {
     }
 
     #[test]
-    fn random_mutation_spawn_request_matches_function_0d01d_low_depth_roll_split() {
+    fn random_mutation_spawn_request_matches_original_low_depth_roll_split() {
         assert_eq!(
             random_mutation_spawn_request(5, 1, 14),
             Some(RandomMutationSpawnRequest {
@@ -10190,7 +10098,7 @@ mod tests {
     }
 
     #[test]
-    fn random_mutation_spawn_request_matches_function_0d01d_default_selector() {
+    fn random_mutation_spawn_request_matches_original_default_selector() {
         assert_eq!(
             random_mutation_spawn_request(6, 1, 1),
             Some(RandomMutationSpawnRequest {
@@ -10222,7 +10130,7 @@ mod tests {
     }
 
     #[test]
-    fn random_mutation_adventure_object_spawn_request_matches_function_0d01d_call_profile() {
+    fn random_mutation_adventure_object_spawn_request_matches_original_call_profile() {
         assert_eq!(
             random_mutation_adventure_object_spawn_request(41, 15, 14),
             None
@@ -10241,7 +10149,7 @@ mod tests {
     }
 
     #[test]
-    fn place_random_mutation_adventure_object_matches_function_0d01d_spawn_then_0cd9d() {
+    fn place_random_mutation_adventure_object_matches_original_spawn_then_positioning() {
         let variants = [SpawnVariantRecord {
             minimum_depth_byte_12: 1,
             byte_14: 7,
@@ -10264,7 +10172,7 @@ mod tests {
         let rolls = [1, 4];
         let mut roll_index = 0;
 
-        let outcome = place_random_mutation_adventure_object_0d01d(
+        let outcome = place_random_mutation_adventure_object(
             TracePoint::new(7, 9),
             &mut tile,
             &[],
@@ -10297,7 +10205,7 @@ mod tests {
         assert_eq!(
             outcome.placement,
             PlacementSideEffect {
-                helper: PlacementHelper::AssignRecord0b27c,
+                helper: PlacementHelper::AssignRecordToTileObjectChain,
                 position: TracePoint::new(7, 9),
             }
         );
@@ -10311,7 +10219,7 @@ mod tests {
     }
 
     #[test]
-    fn place_random_mutation_adventure_object_matches_function_0d01d_object_list_reject() {
+    fn place_random_mutation_adventure_object_matches_original_object_list_reject() {
         let mut tile = TileCell {
             word6: TILE_WORD6_BLOCKED_3,
             ..TileCell::default()
@@ -10326,7 +10234,7 @@ mod tests {
         let mut spawn_children = Vec::new();
 
         assert_eq!(
-            place_random_mutation_adventure_object_0d01d(
+            place_random_mutation_adventure_object(
                 TracePoint::new(7, 9),
                 &mut tile,
                 &object_records,
@@ -10352,7 +10260,7 @@ mod tests {
     }
 
     #[test]
-    fn place_random_mutation_adventure_object_matches_function_0d01d_spawn_abort() {
+    fn place_random_mutation_adventure_object_matches_original_spawn_abort() {
         let variants = [SpawnVariantRecord {
             minimum_depth_byte_12: 10,
             ..SpawnVariantRecord::default()
@@ -10372,7 +10280,7 @@ mod tests {
         let mut spawn_children = Vec::new();
 
         assert_eq!(
-            place_random_mutation_adventure_object_0d01d(
+            place_random_mutation_adventure_object(
                 TracePoint::new(7, 9),
                 &mut tile,
                 &[],

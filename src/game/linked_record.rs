@@ -6,7 +6,7 @@ pub struct LinkedRecord {
     pub word_0e: u16,
 }
 
-pub fn find_first_by_word_08(
+pub fn find_first_by_primary_word(
     records: &[LinkedRecord],
     head: Option<usize>,
     value: u16,
@@ -14,7 +14,7 @@ pub fn find_first_by_word_08(
     find_first_by(records, head, |record| record.word_08 == value)
 }
 
-pub fn find_first_by_word_0e(
+pub fn find_first_by_effect_word(
     records: &[LinkedRecord],
     head: Option<usize>,
     value: u16,
@@ -73,25 +73,25 @@ mod tests {
     }
 
     #[test]
-    fn find_first_by_word_08_matches_function_06818() {
+    fn find_first_by_primary_word_matches_original() {
         let records = records();
 
-        assert_eq!(find_first_by_word_08(&records, Some(0), 7), Some(0));
-        assert_eq!(find_first_by_word_08(&records, Some(0), 9), Some(2));
-        assert_eq!(find_first_by_word_08(&records, Some(2), 7), Some(1));
-        assert_eq!(find_first_by_word_08(&records, Some(0), 99), None);
-        assert_eq!(find_first_by_word_08(&records, None, 7), None);
+        assert_eq!(find_first_by_primary_word(&records, Some(0), 7), Some(0));
+        assert_eq!(find_first_by_primary_word(&records, Some(0), 9), Some(2));
+        assert_eq!(find_first_by_primary_word(&records, Some(2), 7), Some(1));
+        assert_eq!(find_first_by_primary_word(&records, Some(0), 99), None);
+        assert_eq!(find_first_by_primary_word(&records, None, 7), None);
     }
 
     #[test]
-    fn find_first_by_word_0e_matches_function_06863() {
+    fn find_first_by_effect_word_matches_original() {
         let records = records();
 
-        assert_eq!(find_first_by_word_0e(&records, Some(0), 40), Some(0));
-        assert_eq!(find_first_by_word_0e(&records, Some(0), 30), Some(2));
-        assert_eq!(find_first_by_word_0e(&records, Some(2), 20), Some(1));
-        assert_eq!(find_first_by_word_0e(&records, Some(0), 99), None);
-        assert_eq!(find_first_by_word_0e(&records, None, 30), None);
+        assert_eq!(find_first_by_effect_word(&records, Some(0), 40), Some(0));
+        assert_eq!(find_first_by_effect_word(&records, Some(0), 30), Some(2));
+        assert_eq!(find_first_by_effect_word(&records, Some(2), 20), Some(1));
+        assert_eq!(find_first_by_effect_word(&records, Some(0), 99), None);
+        assert_eq!(find_first_by_effect_word(&records, None, 30), None);
     }
 
     #[test]
@@ -103,6 +103,6 @@ mod tests {
             word_0e: 2,
         }];
 
-        assert_eq!(find_first_by_word_08(&records, Some(0), 3), None);
+        assert_eq!(find_first_by_primary_word(&records, Some(0), 3), None);
     }
 }

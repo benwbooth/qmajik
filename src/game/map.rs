@@ -132,7 +132,7 @@ impl GameMap {
         true
     }
 
-    pub fn set_tile_word6_0ba4e(
+    pub fn set_tile_word6_after_cleanup(
         &mut self,
         position: Position,
         value: u16,
@@ -143,8 +143,8 @@ impl GameMap {
         };
 
         let word0_service_update =
-            if tile_word0_table_head(&self.tile_cells[index], word0_table).is_some() {
-                apply_tile_word0_service_0c382(&mut self.tile_cells[index], word0_table)
+            if map_tile_object_chain_head(&self.tile_cells[index], word0_table).is_some() {
+                clear_map_tile_object_chain(&mut self.tile_cells[index], word0_table)
             } else {
                 None
             };
@@ -161,15 +161,18 @@ impl Default for GameMap {
     }
 }
 
-pub fn tile_word0_table_head(tile: &TileCell, word0_table: &[Option<usize>]) -> Option<usize> {
+pub fn map_tile_object_chain_head(tile: &TileCell, word0_table: &[Option<usize>]) -> Option<usize> {
     word0_table.get(tile.word0 as usize).copied().flatten()
 }
 
-pub fn tile_word4_table_head(tile: &TileCell, word4_table: &[Option<usize>]) -> Option<usize> {
+pub fn map_tile_feature_chain_head(
+    tile: &TileCell,
+    word4_table: &[Option<usize>],
+) -> Option<usize> {
     word4_table.get(tile.word4 as usize).copied().flatten()
 }
 
-pub fn apply_tile_word0_service_0c382(
+pub fn clear_map_tile_object_chain(
     tile: &mut TileCell,
     word0_table: &mut [Option<usize>],
 ) -> Option<TileWord0ServiceUpdate> {
@@ -188,7 +191,7 @@ pub fn apply_tile_word0_service_0c382(
     })
 }
 
-pub fn apply_tile_word4_service_0c4e2(
+pub fn clear_map_tile_feature_chain(
     tile: &mut TileCell,
     word4_table: &mut [Option<usize>],
 ) -> Option<TileWord4ServiceUpdate> {
@@ -220,7 +223,7 @@ mod tests {
     }
 
     #[test]
-    fn playable_bounds_match_function_09854() {
+    fn playable_bounds_match_original() {
         assert!(Position::new(1, 1).is_playable());
         assert!(Position::new(0x62, 0x30).is_playable());
 
@@ -231,7 +234,7 @@ mod tests {
     }
 
     #[test]
-    fn game_map_initialization_matches_function_041d3() {
+    fn game_map_initialization_matches_original() {
         let map = GameMap::new();
         let cell_count = MAP_WIDTH as usize * MAP_HEIGHT as usize;
 
@@ -260,7 +263,7 @@ mod tests {
     }
 
     #[test]
-    fn set_tile_word6_matches_function_0ba4e_state_change() {
+    fn set_tile_word6_matches_original_state_change() {
         let mut map = GameMap::new();
         let position = Position::new(7, 9);
 
@@ -274,7 +277,7 @@ mod tests {
     }
 
     #[test]
-    fn set_tile_word6_0ba4e_applies_word0_service_before_state_change() {
+    fn set_tile_word6_after_cleanup_applies_tile_object_service_before_state_change() {
         let mut map = GameMap::new();
         let position = Position::new(7, 9);
         let tile_index = GameMap::tile_index(position).unwrap();
@@ -288,7 +291,7 @@ mod tests {
         };
 
         assert_eq!(
-            map.set_tile_word6_0ba4e(position, 0x1234, &mut word0_table),
+            map.set_tile_word6_after_cleanup(position, 0x1234, &mut word0_table),
             Some(TileWord6SetResult {
                 word0_service_update: Some(TileWord0ServiceUpdate {
                     slot: 4,
@@ -309,7 +312,7 @@ mod tests {
     }
 
     #[test]
-    fn set_tile_word6_0ba4e_skips_word0_service_when_table_head_is_null() {
+    fn set_tile_word6_after_cleanup_skips_tile_object_service_when_table_head_is_null() {
         let mut map = GameMap::new();
         let position = Position::new(7, 9);
         let tile_index = GameMap::tile_index(position).unwrap();
@@ -320,7 +323,7 @@ mod tests {
         };
 
         assert_eq!(
-            map.set_tile_word6_0ba4e(position, 6, &mut word0_table),
+            map.set_tile_word6_after_cleanup(position, 6, &mut word0_table),
             Some(TileWord6SetResult {
                 word0_service_update: None,
             })
@@ -330,12 +333,12 @@ mod tests {
     }
 
     #[test]
-    fn set_tile_word6_0ba4e_rejects_out_of_bounds_position() {
+    fn set_tile_word6_after_cleanup_rejects_out_of_bounds_position() {
         let mut map = GameMap::new();
         let mut word0_table = vec![Some(1); 0x012c];
 
         assert_eq!(
-            map.set_tile_word6_0ba4e(Position::new(MAP_WIDTH, 0), 6, &mut word0_table),
+            map.set_tile_word6_after_cleanup(Position::new(MAP_WIDTH, 0), 6, &mut word0_table),
             None
         );
         assert!(map
@@ -346,7 +349,7 @@ mod tests {
     }
 
     #[test]
-    fn set_tile_word6_0ba4e_overwrites_word6_two() {
+    fn set_tile_word6_after_cleanup_overwrites_floor_terrain() {
         let mut map = GameMap::new();
         let position = Position::new(7, 9);
         let tile_index = GameMap::tile_index(position).unwrap();
@@ -357,7 +360,7 @@ mod tests {
         };
 
         assert_eq!(
-            map.set_tile_word6_0ba4e(position, 6, &mut word0_table),
+            map.set_tile_word6_after_cleanup(position, 6, &mut word0_table),
             Some(TileWord6SetResult {
                 word0_service_update: None,
             })
@@ -366,7 +369,7 @@ mod tests {
     }
 
     #[test]
-    fn apply_tile_word0_service_0c382_clears_tile_and_table_slot() {
+    fn clear_map_tile_object_chain_clears_tile_and_table_slot() {
         let mut tile = TileCell {
             word0: 4,
             word2: 2,
@@ -377,7 +380,7 @@ mod tests {
         word0_table[4] = Some(99);
 
         assert_eq!(
-            apply_tile_word0_service_0c382(&mut tile, &mut word0_table),
+            clear_map_tile_object_chain(&mut tile, &mut word0_table),
             Some(TileWord0ServiceUpdate {
                 slot: 4,
                 detached_head: Some(99),
@@ -396,13 +399,13 @@ mod tests {
     }
 
     #[test]
-    fn apply_tile_word0_service_0c382_returns_when_tile_word0_is_zero() {
+    fn clear_map_tile_object_chain_returns_when_object_chain_is_zero() {
         let mut tile = TileCell::default();
         let mut word0_table = vec![None; 0x012c];
         word0_table[0] = Some(99);
 
         assert_eq!(
-            apply_tile_word0_service_0c382(&mut tile, &mut word0_table),
+            clear_map_tile_object_chain(&mut tile, &mut word0_table),
             None
         );
         assert_eq!(tile, TileCell::default());
@@ -410,7 +413,7 @@ mod tests {
     }
 
     #[test]
-    fn apply_tile_word4_service_0c4e2_clears_tile_and_table_slot() {
+    fn clear_map_tile_feature_chain_clears_tile_and_table_slot() {
         let mut tile = TileCell {
             word0: 1,
             word2: 2,
@@ -421,7 +424,7 @@ mod tests {
         word4_table[4] = Some(99);
 
         assert_eq!(
-            apply_tile_word4_service_0c4e2(&mut tile, &mut word4_table),
+            clear_map_tile_feature_chain(&mut tile, &mut word4_table),
             Some(TileWord4ServiceUpdate {
                 slot: 4,
                 detached_head: Some(99),
@@ -440,13 +443,13 @@ mod tests {
     }
 
     #[test]
-    fn apply_tile_word4_service_0c4e2_returns_when_tile_word4_is_zero() {
+    fn clear_map_tile_feature_chain_returns_when_feature_chain_is_zero() {
         let mut tile = TileCell::default();
         let mut word4_table = vec![None; 0x03e8];
         word4_table[0] = Some(99);
 
         assert_eq!(
-            apply_tile_word4_service_0c4e2(&mut tile, &mut word4_table),
+            clear_map_tile_feature_chain(&mut tile, &mut word4_table),
             None
         );
         assert_eq!(tile, TileCell::default());
@@ -454,7 +457,7 @@ mod tests {
     }
 
     #[test]
-    fn apply_tile_word4_service_0c4e2_clears_tile_when_table_slot_is_null() {
+    fn clear_map_tile_feature_chain_clears_tile_when_table_slot_is_null() {
         let mut tile = TileCell {
             word4: 4,
             ..TileCell::default()
@@ -462,7 +465,7 @@ mod tests {
         let mut word4_table = vec![None; 0x03e8];
 
         assert_eq!(
-            apply_tile_word4_service_0c4e2(&mut tile, &mut word4_table),
+            clear_map_tile_feature_chain(&mut tile, &mut word4_table),
             Some(TileWord4ServiceUpdate {
                 slot: 4,
                 detached_head: None,
@@ -473,7 +476,7 @@ mod tests {
     }
 
     #[test]
-    fn apply_tile_word4_service_0c4e2_accepts_last_table_slot() {
+    fn clear_map_tile_feature_chain_accepts_last_table_slot() {
         let mut tile = TileCell {
             word4: 0x03e7,
             ..TileCell::default()
@@ -482,7 +485,7 @@ mod tests {
         word4_table[0x03e7] = Some(99);
 
         assert_eq!(
-            apply_tile_word4_service_0c4e2(&mut tile, &mut word4_table),
+            clear_map_tile_feature_chain(&mut tile, &mut word4_table),
             Some(TileWord4ServiceUpdate {
                 slot: 0x03e7,
                 detached_head: Some(99),
@@ -493,7 +496,7 @@ mod tests {
     }
 
     #[test]
-    fn clear_aux_glyphs_and_set_flag1_matches_function_0565b() {
+    fn clear_aux_glyphs_and_set_flag1_matches_original() {
         let mut map = GameMap::new();
         let first = Position::new(0, 0);
         let last = Position::new(99, 49);

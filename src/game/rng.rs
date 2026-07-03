@@ -29,7 +29,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn zero_limit_returns_one_like_function_07a53() {
+    fn zero_limit_returns_one_like_original() {
         assert_eq!(one_to_inclusive(0, 0), 1);
         assert_eq!(one_to_inclusive(0, 1234), 1);
     }
@@ -43,7 +43,7 @@ mod tests {
     }
 
     #[test]
-    fn roll_sum_with_matches_function_05923_zero_limit_return() {
+    fn roll_sum_with_matches_original_zero_limit_return() {
         let mut calls = 0;
         let result = roll_sum_with(17, 3, 0, |_| {
             calls += 1;
@@ -55,7 +55,7 @@ mod tests {
     }
 
     #[test]
-    fn roll_sum_with_matches_function_05923_nonpositive_count() {
+    fn roll_sum_with_matches_original_nonpositive_count() {
         let mut calls = 0;
         let result = roll_sum_with(17, -1, 6, |_| {
             calls += 1;
@@ -67,7 +67,7 @@ mod tests {
     }
 
     #[test]
-    fn roll_sum_with_matches_function_05923_adds_one_based_rolls() {
+    fn roll_sum_with_matches_original_adds_one_based_rolls() {
         let rolls = [2, 5, 1];
         let mut index = 0;
         let result = roll_sum_with(10, 3, 6, |limit| {
@@ -82,7 +82,7 @@ mod tests {
     }
 
     #[test]
-    fn roll_sum_with_matches_function_05923_wrapping_addition() {
+    fn roll_sum_with_matches_original_wrapping_addition() {
         let mut calls = 0;
         let result = roll_sum_with(0xfffe, 2, 6, |_| {
             calls += 1;
