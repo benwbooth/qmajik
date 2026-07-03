@@ -32,6 +32,7 @@ pub const CONNECTED_MELEE_WEAPON_CORROSION_SOUND_SELECTOR: u16 = 19;
 pub const CONNECTED_MELEE_WEAPON_DESCRIPTOR_DAMAGE_FLAG: u16 =
     MELEE_EQUIPPED_ATTACK_ITEM_DESCRIPTOR_FLAG;
 pub const CONNECTED_MELEE_WEAPON_HIT_EFFECT_CODE: u16 = 0x0402;
+pub const CONNECTED_MELEE_DEFENDER_HIT_EFFECT_CODE: u16 = 0x0405;
 pub const CONNECTED_MELEE_SECONDARY_WEAPON_FOLLOWUP_CAPACITY_MIN_EXCLUSIVE: i16 = 18;
 pub const CONNECTED_MELEE_SECONDARY_WEAPON_ALLOWED_ATTACKER_KINDS: [u8; 8] =
     [1, 21, 4, 5, 3, 13, 15, 6];
@@ -312,6 +313,23 @@ pub struct ConnectedMeleeWeaponHitEffectPlan {
     pub hit_effect_resolver_damage: Option<i16>,
     pub damage_after_hit_effects: i16,
     pub exits_after_hit_effect_resolver_disabled_defender: bool,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ConnectedMeleeDefenderHitEffectContext {
+    pub running_damage_before: i16,
+    pub defender_hit_effect_callback_selector: Option<u16>,
+    pub damage_adjustment_result: i16,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ConnectedMeleeDefenderHitEffectPlan {
+    pub checked_effect_code: u16,
+    pub callback_selector: Option<u16>,
+    pub dispatches_callback: bool,
+    pub damage_before_adjustment: i16,
+    pub calls_damage_adjustment: bool,
+    pub damage_after_adjustment: i16,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -664,6 +682,19 @@ pub const fn plan_connected_melee_weapon_corrosion(
         clears_weapon_state_bytes: weapon_crumbles,
         runs_destroyed_weapon_cleanup: weapon_crumbles,
         emits_weapon_crumbles_message: context.attacker_is_current_actor && weapon_crumbles,
+    }
+}
+
+pub fn plan_connected_melee_defender_hit_effects(
+    context: ConnectedMeleeDefenderHitEffectContext,
+) -> ConnectedMeleeDefenderHitEffectPlan {
+    ConnectedMeleeDefenderHitEffectPlan {
+        checked_effect_code: CONNECTED_MELEE_DEFENDER_HIT_EFFECT_CODE,
+        callback_selector: context.defender_hit_effect_callback_selector,
+        dispatches_callback: context.defender_hit_effect_callback_selector.is_some(),
+        damage_before_adjustment: context.running_damage_before,
+        calls_damage_adjustment: true,
+        damage_after_adjustment: context.damage_adjustment_result,
     }
 }
 
@@ -1223,6 +1254,14 @@ mod tests {
             defender_disabled_after_weapon_hit_effect: false,
             hit_effect_resolver_damage: 17,
             defender_disabled_after_hit_effect_resolver: false,
+        }
+    }
+
+    fn defender_hit_effect_context() -> ConnectedMeleeDefenderHitEffectContext {
+        ConnectedMeleeDefenderHitEffectContext {
+            running_damage_before: 12,
+            defender_hit_effect_callback_selector: Some(7),
+            damage_adjustment_result: 9,
         }
     }
 
@@ -1803,6 +1842,52 @@ mod tests {
             plan.damage_after_hit_effects,
             context.hit_effect_resolver_damage
         );
+    }
+
+    #[test]
+    fn connected_melee_defender_hit_effects_skip_callback_when_effect_is_missing() {
+        let mut context = defender_hit_effect_context();
+        context.defender_hit_effect_callback_selector = None;
+
+        let plan = plan_connected_melee_defender_hit_effects(context);
+
+        assert_eq!(
+            plan,
+            ConnectedMeleeDefenderHitEffectPlan {
+                checked_effect_code: CONNECTED_MELEE_DEFENDER_HIT_EFFECT_CODE,
+                callback_selector: None,
+                dispatches_callback: false,
+                damage_before_adjustment: context.running_damage_before,
+                calls_damage_adjustment: true,
+                damage_after_adjustment: context.damage_adjustment_result,
+            }
+        );
+    }
+
+    #[test]
+    fn connected_melee_defender_hit_effects_dispatch_even_zero_callback_selector() {
+        let mut context = defender_hit_effect_context();
+        context.defender_hit_effect_callback_selector = Some(0);
+
+        let plan = plan_connected_melee_defender_hit_effects(context);
+
+        assert_eq!(plan.callback_selector, Some(0));
+        assert!(plan.dispatches_callback);
+        assert!(plan.calls_damage_adjustment);
+    }
+
+    #[test]
+    fn connected_melee_defender_hit_effects_replace_damage_with_adjustment_result() {
+        let mut context = defender_hit_effect_context();
+        context.running_damage_before = 40;
+        context.damage_adjustment_result = -3;
+
+        let plan = plan_connected_melee_defender_hit_effects(context);
+
+        assert_eq!(plan.callback_selector, Some(7));
+        assert!(plan.dispatches_callback);
+        assert_eq!(plan.damage_before_adjustment, 40);
+        assert_eq!(plan.damage_after_adjustment, -3);
     }
 
     #[test]

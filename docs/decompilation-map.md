@@ -152,11 +152,15 @@ translation.
   hit helper `34f9:00dd`, skips secondary effects on a miss, and plays sound
   selector `1` on that reroll hit. The hit-effect resolver `0d01:2316` replaces
   the running damage and is followed by another disabled-defender early exit.
-  The resolver internals and defender hit callback `0x0405` remain later
-  side-effect slices. The defender protection slice starts from effect score
-  `0x001d` with base `0`, multiplies it by `3` when the defender is not the
-  current actor, caps at `90`, later adds defender absorption effect score
-  `0x040a` descriptor byte `+1b`, and caps again at `90`. Damage reduction uses
+  The defender pre-protection bridge looks up defender hit effect code `0x0405`,
+  dispatches the found callback selector when that effect record exists, then
+  calls damage-adjustment helper `1721:419a` and replaces the running damage
+  with its return value. The `0d01:2316`, `0x0405` callback selector, and
+  `1721:419a` internals remain later side-effect slices. The defender
+  protection slice starts from effect score `0x001d` with base `0`, multiplies
+  it by `3` when the defender is not the current actor, caps at `90`, later
+  adds defender absorption effect score `0x040a` descriptor byte `+1b`, and
+  caps again at `90`. Damage reduction uses
   the low word of an unsigned `damage * protection_percent` multiply, signed
   divides that low word by `100`, subtracts the reduction from incoming damage,
   floors final damage at zero, and subtracts it from defender hit points word
@@ -1006,6 +1010,12 @@ translation.
   the secondary path's descriptor-flag requirement, optional secondary melee
   hit reroll, reroll-hit sound selector `1`, and replacement running damage
   returned by the hit-effect resolver.
+- `qmajik::game::combat::plan_connected_melee_defender_hit_effects`: defender
+  pre-protection hit-effect bridge from connected-hit helper `337f:0ea3`. It
+  preserves defender hit effect code `0x0405`, callback dispatch when a matching
+  effect record exists, selector-zero dispatch behavior, the unconditional
+  damage-adjustment helper call, and replacement of running damage with that
+  helper's return value.
 - `qmajik::game::combat::plan_connected_melee_wound_report`: wound text
   planning slice from connected-hit helper `337f:0ea3`. It preserves the
   current-attacker damage report, positive-HP wound ratio division, non-positive
