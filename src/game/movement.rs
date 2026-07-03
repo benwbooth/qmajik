@@ -210,6 +210,19 @@ pub struct StandingTileTrapMovementOutcome {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum StandingPitTrapMessage {
+    StillStuckInPit,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct StandingPitTrapEffectOutcome {
+    pub message: StandingPitTrapMessage,
+    pub applied_turn_delay: u16,
+    pub accumulated_turn_delay: u16,
+    pub dos_return: i16,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct OccupiedActorMovementContext {
     pub mover_is_current_actor: bool,
     pub destination_actor_is_current_actor: bool,
@@ -689,6 +702,26 @@ pub fn plan_standing_tile_trap_movement_gate(
         continues_to_normal_movement: true,
         returns_success_without_turn_delay: false,
         decision: StandingTileTrapMovementDecision::ContinueNormalMovement,
+    }
+}
+
+pub fn resolve_standing_pit_trap_effect<F>(
+    actor_turn_delay: &mut ActorTurnDelay,
+    mut actor_movement_cost: F,
+) -> StandingPitTrapEffectOutcome
+where
+    F: FnMut() -> u16,
+{
+    let applied_turn_delay = actor_movement_cost();
+    actor_turn_delay.accumulated_delay = actor_turn_delay
+        .accumulated_delay
+        .wrapping_add(applied_turn_delay);
+
+    StandingPitTrapEffectOutcome {
+        message: StandingPitTrapMessage::StillStuckInPit,
+        applied_turn_delay,
+        accumulated_turn_delay: actor_turn_delay.accumulated_delay,
+        dos_return: DIRECT_ACTOR_MOVEMENT_SUCCESS_DOS_RETURN,
     }
 }
 
@@ -1671,6 +1704,40 @@ mod tests {
             outcome.decision,
             StandingTileTrapMovementDecision::ContinueNormalMovement
         );
+    }
+
+    #[test]
+    fn standing_pit_trap_effect_reports_stuck_message_and_charges_turn_delay() {
+        let mut movement_cost_calls = 0;
+        let mut turn_delay = ActorTurnDelay::new(12);
+
+        let outcome = resolve_standing_pit_trap_effect(&mut turn_delay, || {
+            movement_cost_calls += 1;
+            7
+        });
+
+        assert_eq!(
+            outcome,
+            StandingPitTrapEffectOutcome {
+                message: StandingPitTrapMessage::StillStuckInPit,
+                applied_turn_delay: 7,
+                accumulated_turn_delay: 19,
+                dos_return: DIRECT_ACTOR_MOVEMENT_SUCCESS_DOS_RETURN,
+            }
+        );
+        assert_eq!(movement_cost_calls, 1);
+        assert_eq!(turn_delay.accumulated_delay, 19);
+    }
+
+    #[test]
+    fn standing_pit_trap_effect_preserves_original_turn_delay_wrapping() {
+        let mut turn_delay = ActorTurnDelay::new(0xfffe);
+
+        let outcome = resolve_standing_pit_trap_effect(&mut turn_delay, || 5);
+
+        assert_eq!(outcome.applied_turn_delay, 5);
+        assert_eq!(outcome.accumulated_turn_delay, 3);
+        assert_eq!(turn_delay.accumulated_delay, 3);
     }
 
     #[test]
