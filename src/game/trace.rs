@@ -75,6 +75,7 @@ pub const ADVENTURE_EFFECT_CALLBACK_DECAY_TIMED_STATUS_SELECTOR: u16 = 143;
 pub const ADVENTURE_EFFECT_CALLBACK_PROTECT_FROM_EVIL_SELECTOR: u16 = 144;
 pub const ADVENTURE_EFFECT_CALLBACK_PROTECT_FROM_GOOD_SELECTOR: u16 = 145;
 pub const ADVENTURE_EFFECT_CALLBACK_EXTINGUISH_LIGHT_DARKNESS_SELECTOR: u16 = 146;
+pub const ADVENTURE_EFFECT_CALLBACK_FREE_TAMED_MONSTER_SELECTOR: u16 = 147;
 pub const ADVENTURE_STATUS_CHILD_KIND_003C: u16 = 0x003c;
 pub const ADVENTURE_STATUS_CHILD_CALLBACK_SELECTOR_0080: u16 = 0x0080;
 pub const ADVENTURE_STATUS_CHILD_EFFECT_CODE_03FF: u16 = 0x03ff;
@@ -110,6 +111,11 @@ pub const LIGHT_SOURCE_EFFECT_WORD_08: u16 = 0x8010;
 pub const DARKNESS_SOURCE_EFFECT_WORD_08: u16 = 0x8011;
 pub const LIGHT_DARKNESS_SOURCE_ACTOR_STATUS_WORD_10_SENTINEL: u16 = 0x0080;
 pub const LIGHT_DARKNESS_TRIGGERING_EFFECT_STATE_WORD_0C_SENTINEL: u16 = 0x0080;
+pub const FREE_TAMED_MONSTER_CONTROL_FLAGS_MODE: u16 = 0x0001;
+pub const FREE_TAMED_MONSTER_TRIGGERING_EFFECT_STATE_WORD_0C_SENTINEL: u16 = 0x0080;
+pub const TAMED_MONSTER_FOLLOW_CHILD_EFFECT_WORD_08: u16 = 0x0058;
+pub const TAMED_MONSTER_STANDOFF_CHILD_EFFECT_WORD_08: u16 = 0x0059;
+pub const TAMED_MONSTER_TARGETING_CHILD_EFFECT_WORD_08: u16 = 0x0081;
 pub const MAGIC_ENERGY_RESTORE_DIVISOR: i16 = 0x1e;
 pub const MAGIC_AURA_EFFECT_WORD_08_FLAG: u16 = 0x8000;
 pub const TIMED_STATUS_DECAY_DIVISOR: i16 = 0x0a;
@@ -661,6 +667,75 @@ pub struct LightDarknessExpireOutcome {
     pub source_name_call: Option<LightDarknessExpireCall>,
     pub message: Option<LightDarknessExpireMessage>,
     pub expire_call: Option<LightDarknessExpireCall>,
+    pub dos_return: i16,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct FreeTamedMonsterSourceActorState {
+    pub record_index: usize,
+    pub flags_2d: u8,
+    pub map_position_byte_2b_2c: TracePoint,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct TamedMonsterTargetLinks {
+    pub pending_target_far_pointer_0c_0e: Option<usize>,
+    pub active_target_far_pointer_10_12: Option<usize>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct FreeTamedMonsterTriggeringEffectState {
+    pub state_flags_word_0c: u16,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct FreeTamedMonsterChildEffectMatches {
+    pub follow_effect_record_index_0058: Option<usize>,
+    pub standoff_effect_record_index_0059: Option<usize>,
+    pub targeting_effect_record_indices_0081: Vec<usize>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum FreeTamedMonsterSkipReason {
+    SourceActorDisabled,
+    NoTamedTargetPointer,
+    TriggeringEffectStateWord0cSentinel,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum FreeTamedMonsterMessage {
+    ItIsFreed,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum FreeTamedMonsterCall {
+    ApplyControlFlags2f5141f9 {
+        tamed_actor_record_index: usize,
+        control_mode: u16,
+    },
+    FindTamedChildEffect041d2648 {
+        child_effect_word_08: u16,
+    },
+    RemoveTamedChildEffect041d2a22 {
+        tamed_actor_record_index: usize,
+        child_effect_record_index: usize,
+        child_effect_word_08: u16,
+    },
+    MarkTamedActorAuxTileDirty {
+        position: TracePoint,
+        aux_flag_mask: u8,
+    },
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct FreeTamedMonsterOutcome {
+    pub skip_reason: Option<FreeTamedMonsterSkipReason>,
+    pub control_call: Option<FreeTamedMonsterCall>,
+    pub cleared_tamed_target_links: bool,
+    pub message: Option<FreeTamedMonsterMessage>,
+    pub child_effect_lookup_calls: Vec<FreeTamedMonsterCall>,
+    pub child_effect_removal_calls: Vec<FreeTamedMonsterCall>,
+    pub aux_dirty_call: Option<FreeTamedMonsterCall>,
     pub dos_return: i16,
 }
 
@@ -2072,6 +2147,106 @@ pub fn expire_light_or_darkness_source_effect_21b320b3(
         expire_call: Some(LightDarknessExpireCall::ExpireActorEffect041d2dea {
             source_record_index: source.record_index,
             effect_record_index: effect.record_index,
+        }),
+        dos_return: 1,
+    }
+}
+
+const fn free_tamed_monster_skip_outcome(
+    skip_reason: FreeTamedMonsterSkipReason,
+) -> FreeTamedMonsterOutcome {
+    FreeTamedMonsterOutcome {
+        skip_reason: Some(skip_reason),
+        control_call: None,
+        cleared_tamed_target_links: false,
+        message: None,
+        child_effect_lookup_calls: Vec::new(),
+        child_effect_removal_calls: Vec::new(),
+        aux_dirty_call: None,
+        dos_return: 1,
+    }
+}
+
+pub fn free_tamed_monster_effect_254c0624(
+    source: FreeTamedMonsterSourceActorState,
+    target_links: &mut TamedMonsterTargetLinks,
+    triggering_effect: Option<FreeTamedMonsterTriggeringEffectState>,
+    child_effect_matches: &FreeTamedMonsterChildEffectMatches,
+) -> FreeTamedMonsterOutcome {
+    if source.flags_2d & RECORD_FLAG_DISABLED != 0 {
+        return free_tamed_monster_skip_outcome(FreeTamedMonsterSkipReason::SourceActorDisabled);
+    }
+
+    if target_links.pending_target_far_pointer_0c_0e.is_none() {
+        return free_tamed_monster_skip_outcome(FreeTamedMonsterSkipReason::NoTamedTargetPointer);
+    }
+
+    if triggering_effect.is_some_and(|effect| {
+        effect.state_flags_word_0c == FREE_TAMED_MONSTER_TRIGGERING_EFFECT_STATE_WORD_0C_SENTINEL
+    }) {
+        return free_tamed_monster_skip_outcome(
+            FreeTamedMonsterSkipReason::TriggeringEffectStateWord0cSentinel,
+        );
+    }
+
+    let control_call = FreeTamedMonsterCall::ApplyControlFlags2f5141f9 {
+        tamed_actor_record_index: source.record_index,
+        control_mode: FREE_TAMED_MONSTER_CONTROL_FLAGS_MODE,
+    };
+
+    target_links.pending_target_far_pointer_0c_0e = None;
+    target_links.active_target_far_pointer_10_12 = None;
+
+    let mut child_effect_lookup_calls = Vec::new();
+    let mut child_effect_removal_calls = Vec::new();
+
+    child_effect_lookup_calls.push(FreeTamedMonsterCall::FindTamedChildEffect041d2648 {
+        child_effect_word_08: TAMED_MONSTER_FOLLOW_CHILD_EFFECT_WORD_08,
+    });
+    if let Some(child_effect_record_index) = child_effect_matches.follow_effect_record_index_0058 {
+        child_effect_removal_calls.push(FreeTamedMonsterCall::RemoveTamedChildEffect041d2a22 {
+            tamed_actor_record_index: source.record_index,
+            child_effect_record_index,
+            child_effect_word_08: TAMED_MONSTER_FOLLOW_CHILD_EFFECT_WORD_08,
+        });
+    }
+
+    child_effect_lookup_calls.push(FreeTamedMonsterCall::FindTamedChildEffect041d2648 {
+        child_effect_word_08: TAMED_MONSTER_STANDOFF_CHILD_EFFECT_WORD_08,
+    });
+    if let Some(child_effect_record_index) = child_effect_matches.standoff_effect_record_index_0059
+    {
+        child_effect_removal_calls.push(FreeTamedMonsterCall::RemoveTamedChildEffect041d2a22 {
+            tamed_actor_record_index: source.record_index,
+            child_effect_record_index,
+            child_effect_word_08: TAMED_MONSTER_STANDOFF_CHILD_EFFECT_WORD_08,
+        });
+    }
+
+    for child_effect_record_index in &child_effect_matches.targeting_effect_record_indices_0081 {
+        child_effect_lookup_calls.push(FreeTamedMonsterCall::FindTamedChildEffect041d2648 {
+            child_effect_word_08: TAMED_MONSTER_TARGETING_CHILD_EFFECT_WORD_08,
+        });
+        child_effect_removal_calls.push(FreeTamedMonsterCall::RemoveTamedChildEffect041d2a22 {
+            tamed_actor_record_index: source.record_index,
+            child_effect_record_index: *child_effect_record_index,
+            child_effect_word_08: TAMED_MONSTER_TARGETING_CHILD_EFFECT_WORD_08,
+        });
+    }
+    child_effect_lookup_calls.push(FreeTamedMonsterCall::FindTamedChildEffect041d2648 {
+        child_effect_word_08: TAMED_MONSTER_TARGETING_CHILD_EFFECT_WORD_08,
+    });
+
+    FreeTamedMonsterOutcome {
+        skip_reason: None,
+        control_call: Some(control_call),
+        cleared_tamed_target_links: true,
+        message: Some(FreeTamedMonsterMessage::ItIsFreed),
+        child_effect_lookup_calls,
+        child_effect_removal_calls,
+        aux_dirty_call: Some(FreeTamedMonsterCall::MarkTamedActorAuxTileDirty {
+            position: source.map_position_byte_2b_2c,
+            aux_flag_mask: AUX_FLAG_01,
         }),
         dos_return: 1,
     }
@@ -5842,6 +6017,217 @@ mod tests {
             .message,
             Some(LightDarknessExpireMessage::ActorSourceGoesOut)
         );
+    }
+
+    fn free_tamed_monster_source_actor_state() -> FreeTamedMonsterSourceActorState {
+        FreeTamedMonsterSourceActorState {
+            record_index: 17,
+            flags_2d: 0,
+            map_position_byte_2b_2c: TracePoint { x: 22, y: 14 },
+        }
+    }
+
+    fn tamed_monster_target_links() -> TamedMonsterTargetLinks {
+        TamedMonsterTargetLinks {
+            pending_target_far_pointer_0c_0e: Some(29),
+            active_target_far_pointer_10_12: Some(31),
+        }
+    }
+
+    #[test]
+    fn free_tamed_monster_effect_matches_selector_147_early_exits() {
+        let mut disabled_links = tamed_monster_target_links();
+        assert_eq!(
+            free_tamed_monster_effect_254c0624(
+                FreeTamedMonsterSourceActorState {
+                    flags_2d: RECORD_FLAG_DISABLED,
+                    ..free_tamed_monster_source_actor_state()
+                },
+                &mut disabled_links,
+                None,
+                &FreeTamedMonsterChildEffectMatches::default(),
+            ),
+            FreeTamedMonsterOutcome {
+                skip_reason: Some(FreeTamedMonsterSkipReason::SourceActorDisabled),
+                control_call: None,
+                cleared_tamed_target_links: false,
+                message: None,
+                child_effect_lookup_calls: Vec::new(),
+                child_effect_removal_calls: Vec::new(),
+                aux_dirty_call: None,
+                dos_return: 1,
+            }
+        );
+        assert_eq!(disabled_links, tamed_monster_target_links());
+
+        let mut untargeted_links = TamedMonsterTargetLinks {
+            pending_target_far_pointer_0c_0e: None,
+            active_target_far_pointer_10_12: Some(31),
+        };
+        assert_eq!(
+            free_tamed_monster_effect_254c0624(
+                free_tamed_monster_source_actor_state(),
+                &mut untargeted_links,
+                None,
+                &FreeTamedMonsterChildEffectMatches::default(),
+            ),
+            FreeTamedMonsterOutcome {
+                skip_reason: Some(FreeTamedMonsterSkipReason::NoTamedTargetPointer),
+                control_call: None,
+                cleared_tamed_target_links: false,
+                message: None,
+                child_effect_lookup_calls: Vec::new(),
+                child_effect_removal_calls: Vec::new(),
+                aux_dirty_call: None,
+                dos_return: 1,
+            }
+        );
+        assert_eq!(
+            untargeted_links,
+            TamedMonsterTargetLinks {
+                pending_target_far_pointer_0c_0e: None,
+                active_target_far_pointer_10_12: Some(31),
+            }
+        );
+
+        let mut sentinel_links = tamed_monster_target_links();
+        assert_eq!(
+            free_tamed_monster_effect_254c0624(
+                free_tamed_monster_source_actor_state(),
+                &mut sentinel_links,
+                Some(FreeTamedMonsterTriggeringEffectState {
+                    state_flags_word_0c:
+                        FREE_TAMED_MONSTER_TRIGGERING_EFFECT_STATE_WORD_0C_SENTINEL,
+                }),
+                &FreeTamedMonsterChildEffectMatches::default(),
+            ),
+            FreeTamedMonsterOutcome {
+                skip_reason: Some(FreeTamedMonsterSkipReason::TriggeringEffectStateWord0cSentinel),
+                control_call: None,
+                cleared_tamed_target_links: false,
+                message: None,
+                child_effect_lookup_calls: Vec::new(),
+                child_effect_removal_calls: Vec::new(),
+                aux_dirty_call: None,
+                dos_return: 1,
+            }
+        );
+        assert_eq!(sentinel_links, tamed_monster_target_links());
+    }
+
+    #[test]
+    fn free_tamed_monster_effect_matches_selector_147_no_child_effects() {
+        let mut target_links = tamed_monster_target_links();
+
+        assert_eq!(
+            free_tamed_monster_effect_254c0624(
+                free_tamed_monster_source_actor_state(),
+                &mut target_links,
+                None,
+                &FreeTamedMonsterChildEffectMatches::default(),
+            ),
+            FreeTamedMonsterOutcome {
+                skip_reason: None,
+                control_call: Some(FreeTamedMonsterCall::ApplyControlFlags2f5141f9 {
+                    tamed_actor_record_index: 17,
+                    control_mode: FREE_TAMED_MONSTER_CONTROL_FLAGS_MODE,
+                }),
+                cleared_tamed_target_links: true,
+                message: Some(FreeTamedMonsterMessage::ItIsFreed),
+                child_effect_lookup_calls: vec![
+                    FreeTamedMonsterCall::FindTamedChildEffect041d2648 {
+                        child_effect_word_08: TAMED_MONSTER_FOLLOW_CHILD_EFFECT_WORD_08,
+                    },
+                    FreeTamedMonsterCall::FindTamedChildEffect041d2648 {
+                        child_effect_word_08: TAMED_MONSTER_STANDOFF_CHILD_EFFECT_WORD_08,
+                    },
+                    FreeTamedMonsterCall::FindTamedChildEffect041d2648 {
+                        child_effect_word_08: TAMED_MONSTER_TARGETING_CHILD_EFFECT_WORD_08,
+                    },
+                ],
+                child_effect_removal_calls: Vec::new(),
+                aux_dirty_call: Some(FreeTamedMonsterCall::MarkTamedActorAuxTileDirty {
+                    position: TracePoint { x: 22, y: 14 },
+                    aux_flag_mask: AUX_FLAG_01,
+                }),
+                dos_return: 1,
+            }
+        );
+        assert_eq!(target_links, TamedMonsterTargetLinks::default());
+    }
+
+    #[test]
+    fn free_tamed_monster_effect_matches_selector_147_removes_tamed_child_effects() {
+        let mut target_links = tamed_monster_target_links();
+
+        assert_eq!(
+            free_tamed_monster_effect_254c0624(
+                free_tamed_monster_source_actor_state(),
+                &mut target_links,
+                Some(FreeTamedMonsterTriggeringEffectState {
+                    state_flags_word_0c: 0,
+                }),
+                &FreeTamedMonsterChildEffectMatches {
+                    follow_effect_record_index_0058: Some(41),
+                    standoff_effect_record_index_0059: Some(43),
+                    targeting_effect_record_indices_0081: vec![47, 53],
+                },
+            ),
+            FreeTamedMonsterOutcome {
+                skip_reason: None,
+                control_call: Some(FreeTamedMonsterCall::ApplyControlFlags2f5141f9 {
+                    tamed_actor_record_index: 17,
+                    control_mode: FREE_TAMED_MONSTER_CONTROL_FLAGS_MODE,
+                }),
+                cleared_tamed_target_links: true,
+                message: Some(FreeTamedMonsterMessage::ItIsFreed),
+                child_effect_lookup_calls: vec![
+                    FreeTamedMonsterCall::FindTamedChildEffect041d2648 {
+                        child_effect_word_08: TAMED_MONSTER_FOLLOW_CHILD_EFFECT_WORD_08,
+                    },
+                    FreeTamedMonsterCall::FindTamedChildEffect041d2648 {
+                        child_effect_word_08: TAMED_MONSTER_STANDOFF_CHILD_EFFECT_WORD_08,
+                    },
+                    FreeTamedMonsterCall::FindTamedChildEffect041d2648 {
+                        child_effect_word_08: TAMED_MONSTER_TARGETING_CHILD_EFFECT_WORD_08,
+                    },
+                    FreeTamedMonsterCall::FindTamedChildEffect041d2648 {
+                        child_effect_word_08: TAMED_MONSTER_TARGETING_CHILD_EFFECT_WORD_08,
+                    },
+                    FreeTamedMonsterCall::FindTamedChildEffect041d2648 {
+                        child_effect_word_08: TAMED_MONSTER_TARGETING_CHILD_EFFECT_WORD_08,
+                    },
+                ],
+                child_effect_removal_calls: vec![
+                    FreeTamedMonsterCall::RemoveTamedChildEffect041d2a22 {
+                        tamed_actor_record_index: 17,
+                        child_effect_record_index: 41,
+                        child_effect_word_08: TAMED_MONSTER_FOLLOW_CHILD_EFFECT_WORD_08,
+                    },
+                    FreeTamedMonsterCall::RemoveTamedChildEffect041d2a22 {
+                        tamed_actor_record_index: 17,
+                        child_effect_record_index: 43,
+                        child_effect_word_08: TAMED_MONSTER_STANDOFF_CHILD_EFFECT_WORD_08,
+                    },
+                    FreeTamedMonsterCall::RemoveTamedChildEffect041d2a22 {
+                        tamed_actor_record_index: 17,
+                        child_effect_record_index: 47,
+                        child_effect_word_08: TAMED_MONSTER_TARGETING_CHILD_EFFECT_WORD_08,
+                    },
+                    FreeTamedMonsterCall::RemoveTamedChildEffect041d2a22 {
+                        tamed_actor_record_index: 17,
+                        child_effect_record_index: 53,
+                        child_effect_word_08: TAMED_MONSTER_TARGETING_CHILD_EFFECT_WORD_08,
+                    },
+                ],
+                aux_dirty_call: Some(FreeTamedMonsterCall::MarkTamedActorAuxTileDirty {
+                    position: TracePoint { x: 22, y: 14 },
+                    aux_flag_mask: AUX_FLAG_01,
+                }),
+                dos_return: 1,
+            }
+        );
+        assert_eq!(target_links, TamedMonsterTargetLinks::default());
     }
 
     #[test]

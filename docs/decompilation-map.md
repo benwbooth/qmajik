@@ -716,6 +716,15 @@ translation.
   assembly for `0x8010` light and `0x8011` darkness effects, silent invisible
   expiration, `041d:2dea` actor-effect expiration call plan, and DOS return
   value `1`.
+- `qmajik::game::trace::free_tamed_monster_effect_254c0624`: translated
+  adventure-effect callback selector `147` as the tamed-monster release
+  callback, including disabled-source and missing-target exits, the
+  triggering-effect `word +0c == 0x0080` sentinel exit, control-mode reset
+  through `2f51:41f9`, clearing the source actor target links at
+  `+0c/+0e` and `+10/+12`, the `it is freed` message, lookup/removal of
+  tamed child effects `0x0058`, `0x0059`, and repeated `0x0081` through
+  `041d:2648`/`041d:2a22`, aux-tile dirty marking from source actor
+  bytes `+2b/+2c`, and DOS return value `1`.
 - `qmajik::game::trace::{TracePoint::is_in_intermediate_trace_bounds,
   tile_word6_allows_intermediate_trace, tile_allows_basic_intermediate_trace}`:
   base bounds and tile-field checks from intermediate passability helper
