@@ -74,6 +74,7 @@ pub const ADVENTURE_EFFECT_CALLBACK_RUNNING_AWAY_STATUS_SELECTOR: u16 = 140;
 pub const ADVENTURE_EFFECT_CALLBACK_DECAY_TIMED_STATUS_SELECTOR: u16 = 143;
 pub const ADVENTURE_EFFECT_CALLBACK_PROTECT_FROM_EVIL_SELECTOR: u16 = 144;
 pub const ADVENTURE_EFFECT_CALLBACK_PROTECT_FROM_GOOD_SELECTOR: u16 = 145;
+pub const ADVENTURE_EFFECT_CALLBACK_EXTINGUISH_LIGHT_DARKNESS_SELECTOR: u16 = 146;
 pub const ADVENTURE_STATUS_CHILD_KIND_003C: u16 = 0x003c;
 pub const ADVENTURE_STATUS_CHILD_CALLBACK_SELECTOR_0080: u16 = 0x0080;
 pub const ADVENTURE_STATUS_CHILD_EFFECT_CODE_03FF: u16 = 0x03ff;
@@ -105,6 +106,10 @@ pub const RUNNING_AWAY_STATUS_RECOVERY_MAX_EXCLUSIVE: u16 = 0x04;
 pub const RUNNING_AWAY_STATUS_TRAIL_RENDER_MODE: u16 = 0x0004;
 pub const PROTECT_FROM_EVIL_MIN_DEITY_INDEX_BYTE_2F: u8 = 0x06;
 pub const PROTECT_FROM_GOOD_MAX_DEITY_INDEX_BYTE_2F: u8 = 0x03;
+pub const LIGHT_SOURCE_EFFECT_WORD_08: u16 = 0x8010;
+pub const DARKNESS_SOURCE_EFFECT_WORD_08: u16 = 0x8011;
+pub const LIGHT_DARKNESS_SOURCE_ACTOR_STATUS_WORD_10_SENTINEL: u16 = 0x0080;
+pub const LIGHT_DARKNESS_TRIGGERING_EFFECT_STATE_WORD_0C_SENTINEL: u16 = 0x0080;
 pub const MAGIC_ENERGY_RESTORE_DIVISOR: i16 = 0x1e;
 pub const MAGIC_AURA_EFFECT_WORD_08_FLAG: u16 = 0x8000;
 pub const TIMED_STATUS_DECAY_DIVISOR: i16 = 0x0a;
@@ -603,6 +608,60 @@ pub struct DeityProtectionScoreOutcome {
     pub deity_gate_matched: bool,
     pub message: Option<DeityProtectionMessage>,
     pub adjusted_effect_score: i16,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct LightDarknessSourceActorState {
+    pub record_index: usize,
+    pub status_word_10: u16,
+    pub effect_tile_x_byte_0d: u8,
+    pub effect_tile_y_byte_0e: u8,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct LightDarknessTriggeringEffectState {
+    pub record_index: usize,
+    pub effect_id_word_08: u16,
+    pub state_flags_word_0c: u16,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum LightDarknessExpireSkipReason {
+    NullSourceRecord,
+    SourceActorStatusWord10Sentinel,
+    TriggeringEffectStateWord0cSentinel,
+    MissingSourceActorEffectTile,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum LightDarknessExpireMessage {
+    LightFromActorGoesOut,
+    DarknessFromActorGoesOut,
+    ActorSourceGoesOut,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum LightDarknessExpireCall {
+    CheckCurrentActorCanSeeSourceTile041d1128 {
+        source_effect_tile: TracePoint,
+    },
+    ResolveSourceActorName0d0105e5 {
+        source_record_index: usize,
+    },
+    ExpireActorEffect041d2dea {
+        source_record_index: usize,
+        effect_record_index: usize,
+    },
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct LightDarknessExpireOutcome {
+    pub skip_reason: Option<LightDarknessExpireSkipReason>,
+    pub visibility_call: Option<LightDarknessExpireCall>,
+    pub source_name_call: Option<LightDarknessExpireCall>,
+    pub message: Option<LightDarknessExpireMessage>,
+    pub expire_call: Option<LightDarknessExpireCall>,
+    pub dos_return: i16,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -1928,6 +1987,94 @@ pub fn protect_from_good_deity_band_score_effect_21b324ea(
         protection_score_bonus_word_12,
         current_effect_score,
     )
+}
+
+pub const fn light_darkness_expire_message_for_effect_word_08(
+    effect_word_08: u16,
+) -> LightDarknessExpireMessage {
+    match effect_word_08 {
+        LIGHT_SOURCE_EFFECT_WORD_08 => LightDarknessExpireMessage::LightFromActorGoesOut,
+        DARKNESS_SOURCE_EFFECT_WORD_08 => LightDarknessExpireMessage::DarknessFromActorGoesOut,
+        _ => LightDarknessExpireMessage::ActorSourceGoesOut,
+    }
+}
+
+pub fn expire_light_or_darkness_source_effect_21b320b3(
+    source: Option<LightDarknessSourceActorState>,
+    effect: LightDarknessTriggeringEffectState,
+    source_tile_visible_to_current_actor: bool,
+) -> LightDarknessExpireOutcome {
+    let Some(source) = source else {
+        return LightDarknessExpireOutcome {
+            skip_reason: Some(LightDarknessExpireSkipReason::NullSourceRecord),
+            visibility_call: None,
+            source_name_call: None,
+            message: None,
+            expire_call: None,
+            dos_return: 1,
+        };
+    };
+
+    if source.status_word_10 == LIGHT_DARKNESS_SOURCE_ACTOR_STATUS_WORD_10_SENTINEL {
+        return LightDarknessExpireOutcome {
+            skip_reason: Some(LightDarknessExpireSkipReason::SourceActorStatusWord10Sentinel),
+            visibility_call: None,
+            source_name_call: None,
+            message: None,
+            expire_call: None,
+            dos_return: 1,
+        };
+    }
+
+    if effect.state_flags_word_0c == LIGHT_DARKNESS_TRIGGERING_EFFECT_STATE_WORD_0C_SENTINEL {
+        return LightDarknessExpireOutcome {
+            skip_reason: Some(LightDarknessExpireSkipReason::TriggeringEffectStateWord0cSentinel),
+            visibility_call: None,
+            source_name_call: None,
+            message: None,
+            expire_call: None,
+            dos_return: 1,
+        };
+    }
+
+    if source.effect_tile_x_byte_0d == 0 || source.effect_tile_y_byte_0e == 0 {
+        return LightDarknessExpireOutcome {
+            skip_reason: Some(LightDarknessExpireSkipReason::MissingSourceActorEffectTile),
+            visibility_call: None,
+            source_name_call: None,
+            message: None,
+            expire_call: None,
+            dos_return: 1,
+        };
+    }
+
+    let source_effect_tile = TracePoint {
+        x: i16::from(source.effect_tile_x_byte_0d),
+        y: i16::from(source.effect_tile_y_byte_0e),
+    };
+    let visibility_call = Some(
+        LightDarknessExpireCall::CheckCurrentActorCanSeeSourceTile041d1128 { source_effect_tile },
+    );
+    let source_name_call = source_tile_visible_to_current_actor.then_some(
+        LightDarknessExpireCall::ResolveSourceActorName0d0105e5 {
+            source_record_index: source.record_index,
+        },
+    );
+    let message = source_tile_visible_to_current_actor.then_some(
+        light_darkness_expire_message_for_effect_word_08(effect.effect_id_word_08),
+    );
+
+    LightDarknessExpireOutcome {
+        skip_reason: None,
+        visibility_call,
+        source_name_call,
+        message,
+        expire_call: Some(LightDarknessExpireCall::ExpireActorEffect041d2dea {
+            source_record_index: source.record_index,
+            effect_record_index: effect.record_index,
+        }),
+        dos_return: 1,
+    }
 }
 
 pub const fn magic_energy_restore_quotient_2f512cb3(
@@ -5504,6 +5651,196 @@ mod tests {
                 message: None,
                 adjusted_effect_score: i16::MIN,
             }
+        );
+    }
+
+    fn light_darkness_source_actor_state() -> LightDarknessSourceActorState {
+        LightDarknessSourceActorState {
+            record_index: 7,
+            status_word_10: 0,
+            effect_tile_x_byte_0d: 12,
+            effect_tile_y_byte_0e: 9,
+        }
+    }
+
+    fn light_darkness_triggering_effect_state(
+        effect_id_word_08: u16,
+    ) -> LightDarknessTriggeringEffectState {
+        LightDarknessTriggeringEffectState {
+            record_index: 3,
+            effect_id_word_08,
+            state_flags_word_0c: 0,
+        }
+    }
+
+    #[test]
+    fn expire_light_darkness_effect_matches_selector_146_early_exits() {
+        let effect = light_darkness_triggering_effect_state(LIGHT_SOURCE_EFFECT_WORD_08);
+
+        assert_eq!(
+            expire_light_or_darkness_source_effect_21b320b3(None, effect, true),
+            LightDarknessExpireOutcome {
+                skip_reason: Some(LightDarknessExpireSkipReason::NullSourceRecord),
+                visibility_call: None,
+                source_name_call: None,
+                message: None,
+                expire_call: None,
+                dos_return: 1,
+            }
+        );
+
+        assert_eq!(
+            expire_light_or_darkness_source_effect_21b320b3(
+                Some(LightDarknessSourceActorState {
+                    status_word_10: LIGHT_DARKNESS_SOURCE_ACTOR_STATUS_WORD_10_SENTINEL,
+                    ..light_darkness_source_actor_state()
+                }),
+                effect,
+                true,
+            ),
+            LightDarknessExpireOutcome {
+                skip_reason: Some(LightDarknessExpireSkipReason::SourceActorStatusWord10Sentinel),
+                visibility_call: None,
+                source_name_call: None,
+                message: None,
+                expire_call: None,
+                dos_return: 1,
+            }
+        );
+
+        assert_eq!(
+            expire_light_or_darkness_source_effect_21b320b3(
+                Some(light_darkness_source_actor_state()),
+                LightDarknessTriggeringEffectState {
+                    state_flags_word_0c: LIGHT_DARKNESS_TRIGGERING_EFFECT_STATE_WORD_0C_SENTINEL,
+                    ..effect
+                },
+                true,
+            ),
+            LightDarknessExpireOutcome {
+                skip_reason: Some(
+                    LightDarknessExpireSkipReason::TriggeringEffectStateWord0cSentinel
+                ),
+                visibility_call: None,
+                source_name_call: None,
+                message: None,
+                expire_call: None,
+                dos_return: 1,
+            }
+        );
+
+        assert_eq!(
+            expire_light_or_darkness_source_effect_21b320b3(
+                Some(LightDarknessSourceActorState {
+                    effect_tile_x_byte_0d: 0,
+                    ..light_darkness_source_actor_state()
+                }),
+                effect,
+                true,
+            ),
+            LightDarknessExpireOutcome {
+                skip_reason: Some(LightDarknessExpireSkipReason::MissingSourceActorEffectTile),
+                visibility_call: None,
+                source_name_call: None,
+                message: None,
+                expire_call: None,
+                dos_return: 1,
+            }
+        );
+    }
+
+    #[test]
+    fn expire_light_darkness_effect_matches_selector_146_visible_light_message() {
+        assert_eq!(
+            expire_light_or_darkness_source_effect_21b320b3(
+                Some(light_darkness_source_actor_state()),
+                light_darkness_triggering_effect_state(LIGHT_SOURCE_EFFECT_WORD_08),
+                true,
+            ),
+            LightDarknessExpireOutcome {
+                skip_reason: None,
+                visibility_call: Some(
+                    LightDarknessExpireCall::CheckCurrentActorCanSeeSourceTile041d1128 {
+                        source_effect_tile: TracePoint { x: 12, y: 9 },
+                    },
+                ),
+                source_name_call: Some(LightDarknessExpireCall::ResolveSourceActorName0d0105e5 {
+                    source_record_index: 7,
+                }),
+                message: Some(LightDarknessExpireMessage::LightFromActorGoesOut),
+                expire_call: Some(LightDarknessExpireCall::ExpireActorEffect041d2dea {
+                    source_record_index: 7,
+                    effect_record_index: 3,
+                },),
+                dos_return: 1,
+            }
+        );
+    }
+
+    #[test]
+    fn expire_light_darkness_effect_matches_selector_146_visible_darkness_message() {
+        assert_eq!(
+            expire_light_or_darkness_source_effect_21b320b3(
+                Some(light_darkness_source_actor_state()),
+                light_darkness_triggering_effect_state(DARKNESS_SOURCE_EFFECT_WORD_08),
+                true,
+            ),
+            LightDarknessExpireOutcome {
+                skip_reason: None,
+                visibility_call: Some(
+                    LightDarknessExpireCall::CheckCurrentActorCanSeeSourceTile041d1128 {
+                        source_effect_tile: TracePoint { x: 12, y: 9 },
+                    },
+                ),
+                source_name_call: Some(LightDarknessExpireCall::ResolveSourceActorName0d0105e5 {
+                    source_record_index: 7,
+                }),
+                message: Some(LightDarknessExpireMessage::DarknessFromActorGoesOut),
+                expire_call: Some(LightDarknessExpireCall::ExpireActorEffect041d2dea {
+                    source_record_index: 7,
+                    effect_record_index: 3,
+                },),
+                dos_return: 1,
+            }
+        );
+    }
+
+    #[test]
+    fn expire_light_darkness_effect_matches_selector_146_invisible_source_expires_silently() {
+        assert_eq!(
+            expire_light_or_darkness_source_effect_21b320b3(
+                Some(light_darkness_source_actor_state()),
+                light_darkness_triggering_effect_state(LIGHT_SOURCE_EFFECT_WORD_08),
+                false,
+            ),
+            LightDarknessExpireOutcome {
+                skip_reason: None,
+                visibility_call: Some(
+                    LightDarknessExpireCall::CheckCurrentActorCanSeeSourceTile041d1128 {
+                        source_effect_tile: TracePoint { x: 12, y: 9 },
+                    },
+                ),
+                source_name_call: None,
+                message: None,
+                expire_call: Some(LightDarknessExpireCall::ExpireActorEffect041d2dea {
+                    source_record_index: 7,
+                    effect_record_index: 3,
+                },),
+                dos_return: 1,
+            }
+        );
+    }
+
+    #[test]
+    fn expire_light_darkness_effect_matches_selector_146_unrecognized_effect_still_goes_out() {
+        assert_eq!(
+            expire_light_or_darkness_source_effect_21b320b3(
+                Some(light_darkness_source_actor_state()),
+                light_darkness_triggering_effect_state(0x9999),
+                true,
+            )
+            .message,
+            Some(LightDarknessExpireMessage::ActorSourceGoesOut)
         );
     }
 

@@ -239,6 +239,18 @@ translation.
   `protect from good` deity-band protection score. It mirrors selector `144`,
   but accepts only global source/caster actor deity index byte `+2f <= 3`; the
   current-actor message and score-adjustment behavior are otherwise identical.
+- `21b3:20b3` (`23be3` flat): adventure-effect callback selector `146`,
+  light/darkness source expiration. It returns `1` on every path. It exits
+  without helper calls when the source actor pointer is null, source actor word
+  `+10 == 0x0080`, triggering effect word `+0c == 0x0080`, or source actor
+  coordinate byte `+0d` or `+0e` is zero. Otherwise it calls actor-to-tile
+  visibility helper `041d:1128`/`052f8` from the global current actor
+  `[4057:0143]/[4057:0145]` to source actor tile bytes `+0d/+0e`. Visible
+  sources build `the light from the <actor-name> goes out!` for effect word
+  `+08 == 0x8010`, or `the darkness from the <actor-name> goes out!` for
+  `+08 == 0x8011`; other visible effect ids still append the actor name and
+  `goes out!` suffix. Finally it calls `041d:2dea` to expire the triggering
+  effect from the source actor.
 - `0ee1b`: child-list append helper. Arguments are a far pointer to a child
   head field, a child far pointer, and an append flag. It ORs child word
   `+0c` with the flag, appends the child after the current tail when the head
@@ -697,6 +709,13 @@ translation.
   `protect from good` caster deity index byte `+2f` gates, the
   `you feel protected` current-actor message gate, raw triggering-effect
   `word +12` score adjustment, and DOS word-wrapping behavior.
+- `qmajik::game::trace::expire_light_or_darkness_source_effect_21b320b3`:
+  translated adventure-effect callback selector `146` as the light/darkness
+  source expiration callback, including source/effect sentinel exits,
+  actor-to-tile visibility through `041d:1128`, visible actor-name message
+  assembly for `0x8010` light and `0x8011` darkness effects, silent invisible
+  expiration, `041d:2dea` actor-effect expiration call plan, and DOS return
+  value `1`.
 - `qmajik::game::trace::{TracePoint::is_in_intermediate_trace_bounds,
   tile_word6_allows_intermediate_trace, tile_allows_basic_intermediate_trace}`:
   base bounds and tile-field checks from intermediate passability helper
