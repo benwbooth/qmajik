@@ -223,6 +223,19 @@ pub struct StandingPitTrapEffectOutcome {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum StandingWebTrapStuckMessage {
+    PlayerStillStuckInWeb,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct StandingWebTrapStuckTurnOutcome {
+    pub message: Option<StandingWebTrapStuckMessage>,
+    pub applied_turn_delay: u16,
+    pub accumulated_turn_delay: u16,
+    pub dos_return: i16,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct OccupiedActorMovementContext {
     pub mover_is_current_actor: bool,
     pub destination_actor_is_current_actor: bool,
@@ -719,6 +732,27 @@ where
 
     StandingPitTrapEffectOutcome {
         message: StandingPitTrapMessage::StillStuckInPit,
+        applied_turn_delay,
+        accumulated_turn_delay: actor_turn_delay.accumulated_delay,
+        dos_return: DIRECT_ACTOR_MOVEMENT_SUCCESS_DOS_RETURN,
+    }
+}
+
+pub fn resolve_standing_web_trap_stuck_turn<F>(
+    actor_turn_delay: &mut ActorTurnDelay,
+    is_current_actor: bool,
+    mut actor_movement_cost: F,
+) -> StandingWebTrapStuckTurnOutcome
+where
+    F: FnMut() -> u16,
+{
+    let applied_turn_delay = actor_movement_cost();
+    actor_turn_delay.accumulated_delay = actor_turn_delay
+        .accumulated_delay
+        .wrapping_add(applied_turn_delay);
+
+    StandingWebTrapStuckTurnOutcome {
+        message: is_current_actor.then_some(StandingWebTrapStuckMessage::PlayerStillStuckInWeb),
         applied_turn_delay,
         accumulated_turn_delay: actor_turn_delay.accumulated_delay,
         dos_return: DIRECT_ACTOR_MOVEMENT_SUCCESS_DOS_RETURN,
@@ -1738,6 +1772,57 @@ mod tests {
         assert_eq!(outcome.applied_turn_delay, 5);
         assert_eq!(outcome.accumulated_turn_delay, 3);
         assert_eq!(turn_delay.accumulated_delay, 3);
+    }
+
+    #[test]
+    fn standing_web_trap_stuck_turn_reports_player_message_and_charges_turn_delay() {
+        let mut movement_cost_calls = 0;
+        let mut turn_delay = ActorTurnDelay::new(4);
+
+        let outcome = resolve_standing_web_trap_stuck_turn(&mut turn_delay, true, || {
+            movement_cost_calls += 1;
+            9
+        });
+
+        assert_eq!(
+            outcome,
+            StandingWebTrapStuckTurnOutcome {
+                message: Some(StandingWebTrapStuckMessage::PlayerStillStuckInWeb),
+                applied_turn_delay: 9,
+                accumulated_turn_delay: 13,
+                dos_return: DIRECT_ACTOR_MOVEMENT_SUCCESS_DOS_RETURN,
+            }
+        );
+        assert_eq!(movement_cost_calls, 1);
+        assert_eq!(turn_delay.accumulated_delay, 13);
+    }
+
+    #[test]
+    fn standing_web_trap_stuck_turn_non_current_actor_is_silent_but_still_charged() {
+        let mut turn_delay = ActorTurnDelay::new(20);
+
+        let outcome = resolve_standing_web_trap_stuck_turn(&mut turn_delay, false, || 3);
+
+        assert_eq!(
+            outcome,
+            StandingWebTrapStuckTurnOutcome {
+                message: None,
+                applied_turn_delay: 3,
+                accumulated_turn_delay: 23,
+                dos_return: DIRECT_ACTOR_MOVEMENT_SUCCESS_DOS_RETURN,
+            }
+        );
+        assert_eq!(turn_delay.accumulated_delay, 23);
+    }
+
+    #[test]
+    fn standing_web_trap_stuck_turn_preserves_original_turn_delay_wrapping() {
+        let mut turn_delay = ActorTurnDelay::new(0xffff);
+
+        let outcome = resolve_standing_web_trap_stuck_turn(&mut turn_delay, true, || 2);
+
+        assert_eq!(outcome.accumulated_turn_delay, 1);
+        assert_eq!(turn_delay.accumulated_delay, 1);
     }
 
     #[test]

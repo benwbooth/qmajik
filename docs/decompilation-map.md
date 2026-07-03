@@ -214,7 +214,13 @@ translation.
   helper `2bd6:2237`, adds that cost to actor word `+24` with 16-bit wrapping,
   and returns `1`. The nearby pit messages `you avoid a pit trap` and
   `you fall into a pit!` belong to the adjacent initial pit-trigger helper, not
-  this stuck-in-pit continuation path. The occupied-destination actor gate at
+  this stuck-in-pit continuation path. The web continuation helper
+  `2f51:1add` (`30fed` flat) emits `you are still stuck in the web` only for
+  the current actor, calls movement-cost helper `2bd6:2237`, adds that cost to
+  actor word `+24` with 16-bit wrapping, and returns `1`. The adjacent helper
+  at `2f51:1b44` (`31034` flat) handles initial web entry/rip-free/stick
+  behavior and is a separate decompilation slice. The occupied-destination
+  actor gate at
   `1371e..13820` routes current-actor movement into the interaction/attack
   path, blocks non-current actors that bump the current actor, and blocks when
   both mover and destination actor already have active targets. Otherwise it
@@ -748,6 +754,13 @@ translation.
   code `0x0082`. It reports `you are still stuck in the pit`, charges the
   actor movement-cost helper result into the actor turn-delay accumulator with
   the original 16-bit wrapping, and returns DOS success value `1`.
+- `qmajik::game::movement::resolve_standing_web_trap_stuck_turn`: translation
+  of helper `2f51:1add`, called by the standing tile-trap gate for web-trap
+  effect code `0x0093`. It reports `you are still stuck in the web` only for
+  the current actor, silently charges the same movement-cost helper result for
+  non-current actors, wraps the actor turn-delay accumulator like the original,
+  and returns DOS success value `1`. The standing tile-trap gate still maps the
+  helper call to a suppressed normal movement attempt afterward.
 - `qmajik::game::movement::calculate_carried_load_score`: translation of the
   carried-load helper `127b:4018` used by movement encumbrance. It starts from
   the supplied `0x0407` carried-load effect score, walks loadout/equipment slot
