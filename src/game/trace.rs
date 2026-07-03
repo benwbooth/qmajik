@@ -62,6 +62,7 @@ pub const ADVENTURE_EFFECT_CALLBACK_ATTACH_STATUS_CHILD_SELECTOR: u16 = 32;
 pub const ADVENTURE_EFFECT_CALLBACK_TRAP_DOOR_NEAR_MISS_SELECTOR: u16 = 55;
 pub const ADVENTURE_EFFECT_CALLBACK_RANDOM_MOVE_SELECTOR: u16 = 61;
 pub const ADVENTURE_EFFECT_CALLBACK_CLEAR_BLINDNESS_SELECTOR: u16 = 78;
+pub const ADVENTURE_EFFECT_CALLBACK_DISPEL_SPIRIT_CLOUD_SELECTOR: u16 = 81;
 pub const ADVENTURE_STATUS_CHILD_KIND_003C: u16 = 0x003c;
 pub const ADVENTURE_STATUS_CHILD_CALLBACK_SELECTOR_0080: u16 = 0x0080;
 pub const ADVENTURE_STATUS_CHILD_EFFECT_CODE_03FF: u16 = 0x03ff;
@@ -69,6 +70,7 @@ pub const RANDOM_MOVE_ACTIVATION_ROLL_LIMIT: u16 = 0x0a;
 pub const RANDOM_MOVE_ACTIVATION_MINIMUM: u16 = 0x06;
 pub const RANDOM_MOVE_DIRECTION_ROLL_LIMIT: u16 = 0x09;
 pub const RANDOM_MOVE_CENTER_KEYPAD_ROLL: u16 = 0x05;
+pub const SPIRIT_CLOUD_EFFECT_LOOKUP_CODE: u16 = 0x008b;
 pub const ADVENTURE_RECORD_FLAG_BLINDNESS: u8 = 0x80;
 pub const TRAP_DOOR_NEAR_MISS_SOUND_SELECTOR: u16 = 6;
 
@@ -252,6 +254,35 @@ pub struct RandomMoveEffectOutcome {
     pub rejected_center_direction_rolls: usize,
     pub movement_direction: Option<Direction>,
     pub dos_return: RandomMoveEffectDosReturn,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct SpiritCloudLookupRequest {
+    pub code: u16,
+    pub source_word_08: u16,
+    pub source_word_0a: u16,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum SpiritCloudDispelMessage {
+    DarkCloudDissipates,
+    NoSpiritFound,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum SpiritCloudDispelCall {
+    Apply041d2a22 {
+        source_record_index: usize,
+        spirit_cloud_record_index: usize,
+    },
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct SpiritCloudDispelOutcome {
+    pub lookup_request: SpiritCloudLookupRequest,
+    pub dispel_call: Option<SpiritCloudDispelCall>,
+    pub message: SpiritCloudDispelMessage,
+    pub dos_return: i16,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -970,6 +1001,37 @@ where
             movement_direction: Some(movement_direction),
             dos_return: RandomMoveEffectDosReturn::FromMovementHelper28440cde,
         };
+    }
+}
+
+pub const fn dispel_spirit_cloud_effect_21b316b8(
+    source_record_index: usize,
+    source_word_08: u16,
+    source_word_0a: u16,
+    found_spirit_cloud_record_index: Option<usize>,
+) -> SpiritCloudDispelOutcome {
+    let lookup_request = SpiritCloudLookupRequest {
+        code: SPIRIT_CLOUD_EFFECT_LOOKUP_CODE,
+        source_word_08,
+        source_word_0a,
+    };
+
+    match found_spirit_cloud_record_index {
+        Some(spirit_cloud_record_index) => SpiritCloudDispelOutcome {
+            lookup_request,
+            dispel_call: Some(SpiritCloudDispelCall::Apply041d2a22 {
+                source_record_index,
+                spirit_cloud_record_index,
+            }),
+            message: SpiritCloudDispelMessage::DarkCloudDissipates,
+            dos_return: 1,
+        },
+        None => SpiritCloudDispelOutcome {
+            lookup_request,
+            dispel_call: None,
+            message: SpiritCloudDispelMessage::NoSpiritFound,
+            dos_return: 1,
+        },
     }
 }
 
@@ -3270,6 +3332,43 @@ mod tests {
                 rejected_center_direction_rolls: 0,
                 movement_direction: Some(Direction::UpRight),
                 dos_return: RandomMoveEffectDosReturn::FromMovementHelper28440cde,
+            }
+        );
+    }
+
+    #[test]
+    fn dispel_spirit_cloud_effect_matches_selector_81_found_branch() {
+        assert_eq!(
+            dispel_spirit_cloud_effect_21b316b8(4, 0x1200, 0x3400, Some(9)),
+            SpiritCloudDispelOutcome {
+                lookup_request: SpiritCloudLookupRequest {
+                    code: SPIRIT_CLOUD_EFFECT_LOOKUP_CODE,
+                    source_word_08: 0x1200,
+                    source_word_0a: 0x3400,
+                },
+                dispel_call: Some(SpiritCloudDispelCall::Apply041d2a22 {
+                    source_record_index: 4,
+                    spirit_cloud_record_index: 9,
+                }),
+                message: SpiritCloudDispelMessage::DarkCloudDissipates,
+                dos_return: 1,
+            }
+        );
+    }
+
+    #[test]
+    fn dispel_spirit_cloud_effect_matches_selector_81_missing_branch() {
+        assert_eq!(
+            dispel_spirit_cloud_effect_21b316b8(4, 0x1200, 0x3400, None),
+            SpiritCloudDispelOutcome {
+                lookup_request: SpiritCloudLookupRequest {
+                    code: SPIRIT_CLOUD_EFFECT_LOOKUP_CODE,
+                    source_word_08: 0x1200,
+                    source_word_0a: 0x3400,
+                },
+                dispel_call: None,
+                message: SpiritCloudDispelMessage::NoSpiritFound,
+                dos_return: 1,
             }
         );
     }

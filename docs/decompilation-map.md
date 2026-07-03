@@ -124,6 +124,12 @@ translation.
   `[4057:0143]/[4057:0145]` or `the monster can see again` for other sources,
   clears that bit with `&= 0x7f`, and returns `1`. When the bit is not set, it
   emits `you were not blind!` or `it was not blind!` and returns `0`.
+- `21b3:16b8` (`231e8` flat): adventure-effect callback selector `81`,
+  dispel spirit cloud. It calls lookup/helper `041d:2648` with code `0x008b`
+  and source record key words `+08` and `+0a`. When a record is found it calls `041d:2a22`
+  with the found record and source, emits `you see a dark cloud dissipate`,
+  and returns `1`; otherwise it emits `no spirit is found` and still returns
+  `1`.
 - `0ee1b`: child-list append helper. Arguments are a far pointer to a child
   head field, a child far pointer, and an append flag. It ORs child word
   `+0c` with the flag, appends the child after the current tail when the head
@@ -509,6 +515,11 @@ translation.
   the `07a53(10) >= 6` activation gate, rejected keypad `5` rerolls from
   `07a53(9)`, selected keypad direction, and the boundary that returns either
   immediate zero or the still-pending `2844:0cde` movement helper result.
+- `qmajik::game::trace::dispel_spirit_cloud_effect_21b316b8`: translated
+  adventure-effect callback selector `81` as a spirit-cloud dispel call plan,
+  including the `0x008b` source-keyed lookup, found-record apply call
+  `041d:2a22`, success/failure messages, and DOS return value `1` on both
+  branches.
 - `qmajik::game::trace::{TracePoint::is_in_intermediate_trace_bounds,
   tile_word6_allows_intermediate_trace, tile_allows_basic_intermediate_trace}`:
   base bounds and tile-field checks from intermediate passability helper
