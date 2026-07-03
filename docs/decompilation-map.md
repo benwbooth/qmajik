@@ -66,6 +66,13 @@ translation.
   `[013b]`, writes glyph byte `0x20`, and ORs the flag byte with `0x01`.
 - `056b0`: clamps a signed value into `0..0x22`.
 - `056dd`: clamps a signed value into `0..0x4c`.
+- `05bb1`: positioned adventure-object viewport predicate. It reads object
+  map bytes `+2b/+2c` and returns true only when the point is inside the
+  current viewport window: x in `[4057:0114, 4057:0114 + 4057:000e)` and y in
+  `[4057:0116, 4057:0116 + 4057:000c)`.
+- `05c03`: map-tile viewport predicate. It applies the same signed,
+  lower-inclusive and upper-exclusive viewport-window check to explicit x/y
+  arguments.
 - `05923`: dice/sum helper. Arguments are `base`, `count`, and `limit`. If
   `limit == 0`, it returns `base` without rolling. Otherwise it calls helper
   `07a53(limit)` `count` times using a signed loop comparison and returns
@@ -401,6 +408,12 @@ translation.
   `04b4d`.
 - `qmajik::game::viewport::{clamp_viewport_top, clamp_viewport_left}`:
   translations of clamp helpers `056b0` and `056dd`.
+- `qmajik::game::viewport::{ViewportWindow,
+  viewport_contains_map_tile_05c03,
+  viewport_contains_adventure_object_05bb1}`: translations of the current
+  viewport-window predicates for explicit map tiles and positioned adventure
+  object bytes `+2b/+2c`, preserving the lower-inclusive/upper-exclusive
+  comparisons used by `05c03` and `05bb1`.
 - `qmajik::game::linked_record::{find_first_by_word_08,
   find_first_by_word_0e}`: translations of linked-list search helpers `06818`
   and `06863` using offset-named fields until the owning record type is fully
