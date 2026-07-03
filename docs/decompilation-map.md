@@ -120,9 +120,11 @@ translation.
   If tile word `+00` is already nonzero, the target chain receives the same
   position bytes, `[40ac:000a][tile.word0]` is replaced with the target head,
   the target tail's `+00/+02` next pointer is set to the old head, and the old
-  head's `+04/+06` previous pointer is set to that target tail. Slot-full,
-  message, render call `041d:3223`, and later display side effects are not yet
-  fully translated.
+  head's `+04/+06` previous pointer is set to that target tail. If the word0
+  occupancy table is full, it calls the text/message service with the far
+  pointer stored at `[409f:0026]`. Every non-null target branch then calls
+  render helper `041d:3223` with code `0x03f0` and the original target far
+  pointer. The internals of those external text/render services remain pending.
 - `0b478`: empty/object placement helper for tile field `+02`. Unlike
   `0b27c`, it has no local null-target guard in the DOS code. It first marks
   aux cell flag byte `+01 |= 0x01` at x/y. If tile word `+02` is zero, it scans
@@ -393,8 +395,9 @@ translation.
   naming the spawned object map-position bytes `+0d/+0e`.
   `random_position_assignment_search_0cd9d` models the random retry loop over a
   caller-supplied candidate stream, including accepted-coordinate writes and
-  the `0b27c` call profile. Deeper `0b27c` render/message side effects are not
-  fully translated yet.
+  the `0b27c` call profile. `place_map_tile_word0_object_chain_0b27c` composes
+  the translated word0 object-chain placement writes with the table-full
+  message and common render-call profile from `0b27c`.
 - `qmajik::game::trace::empty_random_position_candidate_allowed`: random
   candidate acceptance predicate from `0cec3`;
   `empty_position_assignment_entry`, `explicit_empty_position_placement`, and
