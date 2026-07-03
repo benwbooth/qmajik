@@ -117,9 +117,13 @@ translation.
   is written to tile `+02` and table slot receives the object pointer. If the
   tile is already occupied or the table is full, no tile/table update happens.
   In every occupancy branch, target bytes `+2b = x` and `+2c = y` are written
-  before deeper helper/render logic. The message calls, render call
-  `041d:32ee`, related-record propagation from target `+1c`, and viewport or
-  proximity logic after `0b646` are still pending.
+  before deeper helper/render logic. If target far pointer `+1c/+1e` is
+  non-null, `0b57c..0b643` treats it as a two-pointer relation block:
+  relation `+00/+02` receives bytes `+0d = x`, `+0e = y` when non-null, and
+  relation `+04/+06` receives the same bytes when non-null and not equal to
+  the first pointer. Each written related record is passed to render helper
+  `041d:3223`. The message calls, render call `041d:32ee`, render side
+  effects, and viewport or proximity logic after `0b646` are still pending.
 - `0ba4e`: tile/grid setter, writes cell field `+06` through grid base
   `[0108]`. Arguments are x, y, value. Addressing is column-major:
   `x * 0x190 + y * 8`. It conditionally calls a renderer/service before
@@ -305,8 +309,12 @@ translation.
   aux dirty flag marking, tile word `+00/+02` occupancy slot assignment,
   occupancy table head updates, target chain x/y byte writes for `0b27c`,
   target object `+2b/+2c` writes for `0b478`, and the `0b27c` existing-head
-  splice. Message/render/proximity side effects and `0b478` related-record
-  propagation are still pending.
+  splice.
+- `qmajik::game::trace::propagate_empty_record_related_positions_0b478`:
+  translated `0b478` relation-block position propagation at `0b57c..0b643`,
+  writing x/y bytes to relation pointers `+00/+02` and distinct `+04/+06`.
+  It reports which related records would be passed to render helper
+  `041d:3223`; render/message/proximity side effects remain pending.
 - `qmajik::game::trace::prepare_tile_for_random_mutation`: translated entry
   tile gate/state change from `0d01d`; later random and object-spawn behavior
   is pending.

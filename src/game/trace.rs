@@ -100,6 +100,12 @@ pub enum PlacementTableResult {
     PositionOnlyOnOccupiedTile { slot: usize },
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct EmptyPlacementRelatedRecords {
+    pub first: Option<usize>,
+    pub second: Option<usize>,
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct RandomMutationSpawnRequest {
     pub arg_06_byte_13: i16,
@@ -486,6 +492,29 @@ pub fn place_empty_record_0b478(
     result
 }
 
+pub fn propagate_empty_record_related_positions_0b478(
+    records: &mut [PositionTargetRecord],
+    related: Option<EmptyPlacementRelatedRecords>,
+    position: TracePoint,
+) -> [Option<usize>; 2] {
+    let Some(related) = related else {
+        return [None, None];
+    };
+
+    let first = related
+        .first
+        .filter(|index| write_record_position_0d_0e(records, *index, position));
+    let second = if related.second != related.first {
+        related
+            .second
+            .filter(|index| write_record_position_0d_0e(records, *index, position))
+    } else {
+        None
+    };
+
+    [first, second]
+}
+
 pub fn prepare_tile_for_random_mutation(position: TracePoint, tile: &mut TileCell) -> bool {
     if !position.is_playable() || tile.word6 == TILE_WORD6_BLOCKED_8 {
         return false;
@@ -591,6 +620,20 @@ fn write_record_chain_position_0d_0e(
     }
 
     last
+}
+
+fn write_record_position_0d_0e(
+    records: &mut [PositionTargetRecord],
+    index: usize,
+    position: TracePoint,
+) -> bool {
+    let Some(record) = records.get_mut(index) else {
+        return false;
+    };
+
+    record.byte_0d_x = position.x as u8;
+    record.byte_0e_y = position.y as u8;
+    true
 }
 
 #[cfg(test)]
@@ -1491,6 +1534,93 @@ mod tests {
         assert_eq!(tile.word2, 0);
         assert_eq!(records[0].byte_2b_x, 7);
         assert_eq!(records[0].byte_2c_y, 9);
+    }
+
+    #[test]
+    fn propagate_empty_record_related_positions_matches_function_0b478_no_related_pointer() {
+        let mut records = [PositionTargetRecord::default()];
+
+        assert_eq!(
+            propagate_empty_record_related_positions_0b478(
+                &mut records,
+                None,
+                TracePoint::new(7, 9),
+            ),
+            [None, None]
+        );
+        assert_eq!(records[0], PositionTargetRecord::default());
+    }
+
+    #[test]
+    fn propagate_empty_record_related_positions_matches_function_0b478_first_and_second() {
+        let mut records = [
+            PositionTargetRecord::default(),
+            PositionTargetRecord::default(),
+            PositionTargetRecord::default(),
+        ];
+
+        assert_eq!(
+            propagate_empty_record_related_positions_0b478(
+                &mut records,
+                Some(EmptyPlacementRelatedRecords {
+                    first: Some(0),
+                    second: Some(2),
+                }),
+                TracePoint::new(0x107, 0x109),
+            ),
+            [Some(0), Some(2)]
+        );
+
+        assert_eq!(records[0].byte_0d_x, 7);
+        assert_eq!(records[0].byte_0e_y, 9);
+        assert_eq!(records[1], PositionTargetRecord::default());
+        assert_eq!(records[2].byte_0d_x, 7);
+        assert_eq!(records[2].byte_0e_y, 9);
+    }
+
+    #[test]
+    fn propagate_empty_record_related_positions_matches_function_0b478_skips_aliased_second() {
+        let mut records = [PositionTargetRecord::default()];
+
+        assert_eq!(
+            propagate_empty_record_related_positions_0b478(
+                &mut records,
+                Some(EmptyPlacementRelatedRecords {
+                    first: Some(0),
+                    second: Some(0),
+                }),
+                TracePoint::new(7, 9),
+            ),
+            [Some(0), None]
+        );
+
+        assert_eq!(records[0].byte_0d_x, 7);
+        assert_eq!(records[0].byte_0e_y, 9);
+    }
+
+    #[test]
+    fn propagate_empty_record_related_positions_matches_function_0b478_second_only() {
+        let mut records = [
+            PositionTargetRecord::default(),
+            PositionTargetRecord::default(),
+            PositionTargetRecord::default(),
+        ];
+
+        assert_eq!(
+            propagate_empty_record_related_positions_0b478(
+                &mut records,
+                Some(EmptyPlacementRelatedRecords {
+                    first: None,
+                    second: Some(2),
+                }),
+                TracePoint::new(7, 9),
+            ),
+            [None, Some(2)]
+        );
+
+        assert_eq!(records[0], PositionTargetRecord::default());
+        assert_eq!(records[2].byte_0d_x, 7);
+        assert_eq!(records[2].byte_0e_y, 9);
     }
 
     #[test]
