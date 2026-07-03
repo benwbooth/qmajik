@@ -51,6 +51,9 @@ pub const ACTOR_TURN_UPKEEP_RECOVERY_ROLL_LIMIT: u16 = 20;
 pub const ACTOR_TURN_UPKEEP_RECOVERY_MAX_EXCLUSIVE: u16 = 11;
 pub const ACTOR_TURN_UPKEEP_RECOVERY_DIVISOR: i16 = 6;
 pub const ACTOR_TURN_UPKEEP_TIREDNESS_EFFECT_CODE: u16 = 0x0097;
+pub const ACTOR_MOVEMENT_TURN_DELAY_EFFECT_CODE: u16 = 0x0418;
+pub const ACTOR_MOVEMENT_TURN_DELAY_MINIMUM: u16 = 1;
+pub const CURRENT_ACTOR_MOVEMENT_TURN_DELAY_MINIMUM: u16 = 2;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct ActorMapPosition {
@@ -442,7 +445,7 @@ pub struct CurrentActorOccupiedActorInteractionOutcome {
     pub hit_sound_effect: Option<OriginalSoundEffect>,
     pub apply_hit_effect: bool,
     pub attack_turn_delay_divisor: i16,
-    pub base_movement_cost: i16,
+    pub base_movement_turn_delay_cost: i16,
     pub applied_turn_delay: i16,
     pub accumulated_turn_delay: u16,
     pub dos_return: i16,
@@ -560,6 +563,15 @@ impl ActorTurnDelay {
     pub const fn new(accumulated_delay: u16) -> Self {
         Self { accumulated_delay }
     }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ActorMovementTurnDelayCost {
+    pub descriptor_base_turn_delay_cost: u8,
+    pub effect_code: u16,
+    pub effect_adjusted_turn_delay_cost: i16,
+    pub minimum_turn_delay_cost: u16,
+    pub resolved_turn_delay_cost: u16,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -947,7 +959,7 @@ pub fn resolve_special_terrain_slide_movement<S, T, W, R, V, C, O>(
     mut wall_entry_effect_allows_slide: W,
     mut roll_1_to_20: R,
     mut visible_to_current_actor: V,
-    mut actor_movement_cost: C,
+    mut actor_movement_turn_delay_cost: C,
     mut destination_object_at: O,
 ) -> SpecialTerrainSlideOutcome
 where
@@ -1012,7 +1024,7 @@ where
                             SpecialTerrainSlideDecision::LandNearActiveTarget,
                             &mut roll_1_to_20,
                             &mut visible_to_current_actor,
-                            &mut actor_movement_cost,
+                            &mut actor_movement_turn_delay_cost,
                             &mut destination_object_at,
                         );
                     }
@@ -1074,7 +1086,7 @@ where
             next_candidate,
             &mut roll_1_to_20,
             &mut visible_to_current_actor,
-            &mut actor_movement_cost,
+            &mut actor_movement_turn_delay_cost,
             &mut destination_object_at,
         );
     }
@@ -1096,7 +1108,7 @@ where
         SpecialTerrainSlideDecision::LandAfterTraceLimit,
         &mut roll_1_to_20,
         &mut visible_to_current_actor,
-        &mut actor_movement_cost,
+        &mut actor_movement_turn_delay_cost,
         &mut destination_object_at,
     )
 }
@@ -1136,7 +1148,7 @@ fn finish_special_terrain_slide_landing<R, V, C, O>(
     decision: SpecialTerrainSlideDecision,
     roll_1_to_20: &mut R,
     visible_to_current_actor: &mut V,
-    actor_movement_cost: &mut C,
+    actor_movement_turn_delay_cost: &mut C,
     destination_object_at: &mut O,
 ) -> SpecialTerrainSlideOutcome
 where
@@ -1153,7 +1165,7 @@ where
         final_landing,
         destination_object_at,
     );
-    let applied_turn_delay = actor_movement_cost();
+    let applied_turn_delay = actor_movement_turn_delay_cost();
     actor_turn_delay.accumulated_delay = actor_turn_delay
         .accumulated_delay
         .wrapping_add(applied_turn_delay);
@@ -1185,7 +1197,7 @@ fn finish_special_terrain_slide_after_blocked_trace<R, V, C, O>(
     blocked_trace_position: ActorMapPosition,
     roll_1_to_20: &mut R,
     visible_to_current_actor: &mut V,
-    actor_movement_cost: &mut C,
+    actor_movement_turn_delay_cost: &mut C,
     destination_object_at: &mut O,
 ) -> SpecialTerrainSlideOutcome
 where
@@ -1197,7 +1209,7 @@ where
     let sound_check =
         special_terrain_slide_sound_check(context.origin, roll_1_to_20, visible_to_current_actor);
     let placement = special_terrain_slide_placement(final_landing);
-    let applied_turn_delay = actor_movement_cost();
+    let applied_turn_delay = actor_movement_turn_delay_cost();
     actor_turn_delay.accumulated_delay = actor_turn_delay
         .accumulated_delay
         .wrapping_add(applied_turn_delay);
@@ -1355,12 +1367,12 @@ pub fn plan_standing_tile_trap_movement_gate(
 
 pub fn resolve_standing_pit_trap_effect<F>(
     actor_turn_delay: &mut ActorTurnDelay,
-    mut actor_movement_cost: F,
+    mut actor_movement_turn_delay_cost: F,
 ) -> StandingPitTrapEffectOutcome
 where
     F: FnMut() -> u16,
 {
-    let applied_turn_delay = actor_movement_cost();
+    let applied_turn_delay = actor_movement_turn_delay_cost();
     actor_turn_delay.accumulated_delay = actor_turn_delay
         .accumulated_delay
         .wrapping_add(applied_turn_delay);
@@ -1376,12 +1388,12 @@ where
 pub fn resolve_standing_web_trap_stuck_turn<F>(
     actor_turn_delay: &mut ActorTurnDelay,
     is_current_actor: bool,
-    mut actor_movement_cost: F,
+    mut actor_movement_turn_delay_cost: F,
 ) -> StandingWebTrapStuckTurnOutcome
 where
     F: FnMut() -> u16,
 {
-    let applied_turn_delay = actor_movement_cost();
+    let applied_turn_delay = actor_movement_turn_delay_cost();
     actor_turn_delay.accumulated_delay = actor_turn_delay
         .accumulated_delay
         .wrapping_add(applied_turn_delay);
@@ -1503,7 +1515,7 @@ pub fn finish_current_actor_occupied_actor_interaction<D, C>(
     actor_turn_delay: &mut ActorTurnDelay,
     attack_connected: bool,
     mut attack_turn_delay_divisor: D,
-    mut current_actor_movement_cost: C,
+    mut current_actor_movement_turn_delay_cost: C,
 ) -> CurrentActorOccupiedActorInteractionOutcome
 where
     D: FnMut() -> i16,
@@ -1519,8 +1531,9 @@ where
         attack_turn_delay_divisor, 0,
         "original occupied-actor interaction divisor must not be zero"
     );
-    let base_movement_cost = current_actor_movement_cost();
-    let applied_turn_delay = (base_movement_cost / attack_turn_delay_divisor).wrapping_add(1);
+    let base_movement_turn_delay_cost = current_actor_movement_turn_delay_cost();
+    let applied_turn_delay =
+        (base_movement_turn_delay_cost / attack_turn_delay_divisor).wrapping_add(1);
     actor_turn_delay.accumulated_delay = actor_turn_delay
         .accumulated_delay
         .wrapping_add(applied_turn_delay as u16);
@@ -1530,7 +1543,7 @@ where
         hit_sound_effect,
         apply_hit_effect,
         attack_turn_delay_divisor,
-        base_movement_cost,
+        base_movement_turn_delay_cost,
         applied_turn_delay,
         accumulated_turn_delay: actor_turn_delay.accumulated_delay,
         dos_return: DIRECT_ACTOR_MOVEMENT_SUCCESS_DOS_RETURN,
@@ -1696,7 +1709,7 @@ pub fn finish_successful_direct_actor_movement<F>(
     destination: ActorMapPosition,
     is_current_actor: bool,
     destination_object: Option<usize>,
-    mut actor_movement_cost: F,
+    mut actor_movement_turn_delay_cost: F,
 ) -> SuccessfulDirectActorMovementOutcome
 where
     F: FnMut() -> u16,
@@ -1714,7 +1727,7 @@ where
     } else {
         None
     };
-    let applied_turn_delay = actor_movement_cost();
+    let applied_turn_delay = actor_movement_turn_delay_cost();
     actor_turn_delay.accumulated_delay = actor_turn_delay
         .accumulated_delay
         .wrapping_add(applied_turn_delay);
@@ -1736,13 +1749,13 @@ where
 pub fn finish_blocked_direct_actor_movement<F>(
     actor_turn_delay: &mut ActorTurnDelay,
     is_current_actor: bool,
-    mut current_actor_movement_cost: F,
+    mut current_actor_movement_turn_delay_cost: F,
 ) -> BlockedDirectActorMovementOutcome
 where
     F: FnMut() -> u16,
 {
     let applied_current_actor_cost = if is_current_actor {
-        let cost = current_actor_movement_cost();
+        let cost = current_actor_movement_turn_delay_cost();
         actor_turn_delay.accumulated_delay = actor_turn_delay.accumulated_delay.wrapping_add(cost);
         Some(cost)
     } else {
@@ -1756,6 +1769,36 @@ where
     }
 }
 
+pub const fn resolve_actor_movement_turn_delay_cost(
+    descriptor_base_turn_delay_cost: u8,
+    effect_adjusted_turn_delay_cost: i16,
+    is_current_actor: bool,
+) -> ActorMovementTurnDelayCost {
+    let minimum_turn_delay_cost = if is_current_actor {
+        CURRENT_ACTOR_MOVEMENT_TURN_DELAY_MINIMUM
+    } else {
+        ACTOR_MOVEMENT_TURN_DELAY_MINIMUM
+    };
+
+    let resolved_turn_delay_cost = if is_current_actor
+        && effect_adjusted_turn_delay_cost < CURRENT_ACTOR_MOVEMENT_TURN_DELAY_MINIMUM as i16
+    {
+        CURRENT_ACTOR_MOVEMENT_TURN_DELAY_MINIMUM
+    } else if effect_adjusted_turn_delay_cost <= 0 {
+        ACTOR_MOVEMENT_TURN_DELAY_MINIMUM
+    } else {
+        effect_adjusted_turn_delay_cost as u16
+    };
+
+    ActorMovementTurnDelayCost {
+        descriptor_base_turn_delay_cost,
+        effect_code: ACTOR_MOVEMENT_TURN_DELAY_EFFECT_CODE,
+        effect_adjusted_turn_delay_cost,
+        minimum_turn_delay_cost,
+        resolved_turn_delay_cost,
+    }
+}
+
 pub fn finish_actor_turn_upkeep<R, C>(
     actor_turn_delay: &mut ActorTurnDelay,
     actor_flags_2d: u8,
@@ -1763,7 +1806,7 @@ pub fn finish_actor_turn_upkeep<R, C>(
     natural_recovery_state: &mut ActorNaturalRecoveryState,
     removable_effect_record: Option<usize>,
     mut recovery_roll_1_to_20: R,
-    mut actor_movement_cost: C,
+    mut actor_movement_turn_delay_cost: C,
 ) -> ActorTurnUpkeepOutcome
 where
     R: FnMut() -> u16,
@@ -1800,7 +1843,7 @@ where
             refresh_hit_point_display_after_notice: is_current_actor,
         });
 
-    let applied_turn_delay = actor_movement_cost();
+    let applied_turn_delay = actor_movement_turn_delay_cost();
     actor_turn_delay.accumulated_delay = actor_turn_delay
         .accumulated_delay
         .wrapping_add(applied_turn_delay);
@@ -3449,7 +3492,9 @@ mod tests {
                 3
             },
             || {
-                calls.borrow_mut().push("current_actor_movement_cost");
+                calls
+                    .borrow_mut()
+                    .push("current_actor_movement_turn_delay_cost");
                 10
             },
         );
@@ -3461,7 +3506,7 @@ mod tests {
                 hit_sound_effect: Some(OriginalSoundEffect::LongRumbleRoll),
                 apply_hit_effect: true,
                 attack_turn_delay_divisor: 3,
-                base_movement_cost: 10,
+                base_movement_turn_delay_cost: 10,
                 applied_turn_delay: 4,
                 accumulated_turn_delay: 24,
                 dos_return: DIRECT_ACTOR_MOVEMENT_SUCCESS_DOS_RETURN,
@@ -3470,7 +3515,10 @@ mod tests {
         assert_eq!(turn_delay.accumulated_delay, 24);
         assert_eq!(
             calls.into_inner(),
-            ["attack_turn_delay_divisor", "current_actor_movement_cost"]
+            [
+                "attack_turn_delay_divisor",
+                "current_actor_movement_turn_delay_cost"
+            ]
         );
     }
 
@@ -3488,7 +3536,7 @@ mod tests {
                 hit_sound_effect: None,
                 apply_hit_effect: false,
                 attack_turn_delay_divisor: 4,
-                base_movement_cost: 9,
+                base_movement_turn_delay_cost: 9,
                 applied_turn_delay: 3,
                 accumulated_turn_delay: 23,
                 dos_return: DIRECT_ACTOR_MOVEMENT_SUCCESS_DOS_RETURN,
@@ -3956,6 +4004,54 @@ mod tests {
 
         assert_eq!(outcome.accumulated_turn_delay, 3);
         assert_eq!(turn_delay.accumulated_delay, 3);
+    }
+
+    #[test]
+    fn actor_movement_turn_delay_cost_uses_effect_adjusted_positive_score() {
+        let cost = resolve_actor_movement_turn_delay_cost(12, 7, false);
+
+        assert_eq!(
+            cost,
+            ActorMovementTurnDelayCost {
+                descriptor_base_turn_delay_cost: 12,
+                effect_code: ACTOR_MOVEMENT_TURN_DELAY_EFFECT_CODE,
+                effect_adjusted_turn_delay_cost: 7,
+                minimum_turn_delay_cost: ACTOR_MOVEMENT_TURN_DELAY_MINIMUM,
+                resolved_turn_delay_cost: 7,
+            }
+        );
+    }
+
+    #[test]
+    fn actor_movement_turn_delay_cost_floors_non_current_actor_at_one() {
+        assert_eq!(
+            resolve_actor_movement_turn_delay_cost(4, 0, false).resolved_turn_delay_cost,
+            ACTOR_MOVEMENT_TURN_DELAY_MINIMUM
+        );
+        assert_eq!(
+            resolve_actor_movement_turn_delay_cost(4, -5, false).resolved_turn_delay_cost,
+            ACTOR_MOVEMENT_TURN_DELAY_MINIMUM
+        );
+    }
+
+    #[test]
+    fn actor_movement_turn_delay_cost_floors_current_actor_at_two() {
+        assert_eq!(
+            resolve_actor_movement_turn_delay_cost(4, 1, true).resolved_turn_delay_cost,
+            CURRENT_ACTOR_MOVEMENT_TURN_DELAY_MINIMUM
+        );
+        assert_eq!(
+            resolve_actor_movement_turn_delay_cost(4, -1, true).resolved_turn_delay_cost,
+            CURRENT_ACTOR_MOVEMENT_TURN_DELAY_MINIMUM
+        );
+        assert_eq!(
+            resolve_actor_movement_turn_delay_cost(4, 2, true).resolved_turn_delay_cost,
+            CURRENT_ACTOR_MOVEMENT_TURN_DELAY_MINIMUM
+        );
+        assert_eq!(
+            resolve_actor_movement_turn_delay_cost(4, 3, true).resolved_turn_delay_cost,
+            3
+        );
     }
 
     const fn actor_natural_recovery_state() -> ActorNaturalRecoveryState {

@@ -104,6 +104,13 @@ translation.
   `0x0408`, `0x0409`, and `0x040a`. The final score is floored to `3` except
   for effect codes `0x0409` and `0x0418`. Most individual callback handlers
   remain later service-boundary targets.
+- `2bd6:2237` (`2df97` flat): actor movement turn-delay cost helper used by
+  movement, trap, and turn-upkeep paths. It reads descriptor byte `+19` from
+  the actor descriptor pointer at record offset `+14`, then calls the generic
+  adventure effect score service `2bd6:2296` with effect code `0x0418`. The
+  returned signed score is clamped into a turn-delay cost: the current actor
+  returns at least `2`, all other actors return at least `1`, and positive
+  scores above the applicable floor pass through unchanged.
 - `21b3:2f91` (`24ac1` flat): adventure-effect callback selector `28`, reduce
   fear/remove fear. It initializes a remaining reduction from the triggering
   effect's word `+12`, repeatedly finds the first source child/effect record
@@ -168,9 +175,9 @@ translation.
   tiredness effect code `0x0097` through `041d:2648`; when found, it removes
   that record through `041d:2a22`, and the current-actor path additionally
   emits `you are less tired` and refreshes hit points again. Finally it charges
-  movement-cost helper `2bd6:2237` into actor word `+24`, refreshes the current
-  actor display through `1de8:2d71` only for the current actor, and returns
-  `1`.
+  actor movement turn-delay cost helper `2bd6:2237` into actor word `+24`,
+  refreshes the current actor display through `1de8:2d71` only for the current
+  actor, and returns `1`.
 - `2844:06c1` (`28b01` flat): adventure-effect callback selector `61`,
   random move. It rolls `07a53(10)` and returns `0` without movement when the
   result is below `6`. Otherwise it rolls `07a53(9)` until the result is not
@@ -201,12 +208,13 @@ translation.
   terrain word `+06 == 3` can still continue when wall-entry effect code
   `0x0087` is present on the actor. Non-current actors that are blocked on the
   first attempted trace return `0`; otherwise the helper removes and places the
-  actor through the map actor-occupancy helpers, charges movement cost helper
-  `2bd6:2237`, and returns `1`. A non-current actor near its active target can
-  stop early on `07a53(20) < 11`. Successful slide paths roll the same
-  `07a53(20) < 11` gate and, when the actor is visible from the current actor,
-  play PC speaker selector `10`. Current actors also call the destination or
-  blocking tile object's mode-`1` interaction helper when a tile object exists.
+  actor through the map actor-occupancy helpers, charges movement turn-delay
+  cost helper `2bd6:2237`, and returns `1`. A non-current actor near its
+  active target can stop early on `07a53(20) < 11`. Successful slide paths roll
+  the same `07a53(20) < 11` gate and, when the actor is visible from the
+  current actor, play PC speaker selector `10`. Current actors also call the
+  destination or blocking tile object's mode-`1` interaction helper when a tile
+  object exists.
   The recovered normal-path coordinate calculation begins with an encumbrance
   collapse gate at `133dd..134b5`. It only checks the current actor or a
   non-current actor with an active target, calls carried load helper
@@ -238,15 +246,16 @@ translation.
   without movement placement or turn-delay cost. If no matching pit/web trap
   object remains, helper `2f51:168c` clears actor flag bit `0x40`, returns
   `1`, and normal movement continues. The pit continuation helper
-  `2f51:1769` emits `you are still stuck in the pit`, calls movement-cost
-  helper `2bd6:2237`, adds that cost to actor word `+24` with 16-bit wrapping,
-  and returns `1`. The nearby pit messages `you avoid a pit trap` and
-  `you fall into a pit!` belong to the adjacent initial pit-trigger helper, not
-  this stuck-in-pit continuation path. The web continuation helper
+  `2f51:1769` emits `you are still stuck in the pit`, calls movement
+  turn-delay cost helper `2bd6:2237`, adds that cost to actor word `+24` with
+  16-bit wrapping, and returns `1`. The nearby pit messages
+  `you avoid a pit trap` and `you fall into a pit!` belong to the adjacent
+  initial pit-trigger helper, not this stuck-in-pit continuation path. The web
+  continuation helper
   `2f51:1add` (`30fed` flat) emits `you are still stuck in the web` only for
-  the current actor, calls movement-cost helper `2bd6:2237`, adds that cost to
-  actor word `+24` with 16-bit wrapping, and returns `1`. The adjacent helper
-  at `2f51:1b44` (`31034` flat) handles initial web entry: it computes
+  the current actor, calls movement turn-delay cost helper `2bd6:2237`, adds
+  that cost to actor word `+24` with 16-bit wrapping, and returns `1`. The
+  adjacent helper at `2f51:1b44` (`31034` flat) handles initial web entry: it computes
   `physical-capacity score 0x0406 - web effect word +12 / 6` with signed DOS
   division and 16-bit wrapping subtraction, rips free when that signed margin
   is greater than `17`, otherwise sets actor flag `+30 |= 0x40` and schedules
@@ -266,10 +275,11 @@ translation.
   occupied-actor interaction path at `13823..13882` calls attack helper
   `34f9:00dd`; when it returns nonzero the original plays PC speaker sound
   selector `1` and applies helper `337f:0ea3`. It then calls turn-cost divisor
-  helper `34f9:04ea`, divides movement cost helper `2bd6:2237` by that divisor
-  with signed `idiv`, increments the quotient, adds it to actor word `+24`, and
-  returns `1`. The empty-destination entry gate at `13885..138f2` first calls
-  map-entry helper `0af5:1b6a`; a nonzero result enters the destination through
+  helper `34f9:04ea`, divides movement turn-delay cost helper `2bd6:2237` by
+  that divisor with signed `idiv`, increments the quotient, adds it to actor
+  word `+24`, and returns `1`. The empty-destination entry gate at
+  `13885..138f2` first calls map-entry helper `0af5:1b6a`; a nonzero result
+  enters the destination through
   the placement/success path. That helper accepts only the original map window
   x `1..=0x63` and y `1..=0x31`, rejects destination terrain word `+06` values
   `3` and `8`, rejects an occupied destination actor chain at tile word `+02`,
@@ -298,15 +308,17 @@ translation.
   the current actor, effect code `0x03ed`, and that record's child/effect head
   at `+14/+16`, then continues into the blocked tail. The shared
   blocked-movement tail at `13b0e..13b3c` compares the mover to the current
-  actor globals `[4057:0143]/[4057:0145]`; only the current actor calls helper
-  `2bd6:2237` and adds its AX result to actor word `+24` before returning `0`.
+  actor globals `[4057:0143]/[4057:0145]`; only the current actor calls
+  movement turn-delay cost helper `2bd6:2237` and adds its AX result to actor
+  word `+24` before returning `0`.
   The successful movement tail at `13b3f..13be7` removes the actor from its
   previous tile with `0af5:107b`, places it at the candidate destination with
   `0af5:0528`, and then only for the current actor plays PC speaker selector
   `0`. The current-actor path also resolves the destination tile word `+00`
   through `[40ac:000a]`; when a head object exists, it calls helper
   `0d01:01b6` with mode `1` and that object. All success paths call movement
-  cost helper `2bd6:2237`, add AX to actor word `+24`, and return `1`.
+  turn-delay cost helper `2bd6:2237`, add AX to actor word `+24`, and return
+  `1`.
   The remaining helper body mixes collision, combat/attack, sound, visual, and
   placement side effects and is still split across later slices.
 - `127b:4018` (`167c8` flat): carried-load score helper used by direct
@@ -795,8 +807,14 @@ translation.
   natural hit-point and magic-energy recovery on `07a53(20) < 11`, descriptor
   clamp behavior for hit points and magic energy, tiredness effect code
   `0x0097` removal, the current-actor `you are less tired` notice, display
-  refresh requests, movement-cost helper charging into actor word `+24`, and
-  DOS success return.
+  refresh requests, actor movement turn-delay charging into actor word `+24`,
+  and DOS success return.
+- `qmajik::game::movement::resolve_actor_movement_turn_delay_cost`:
+  translation of movement timing helper `2bd6:2237`. It documents that actor
+  descriptor byte `+19` is the base movement turn-delay score, records effect
+  code `0x0418` as the speed/timing adjustment boundary, preserves the signed
+  score clamps, and exposes the current-actor minimum cost `2` versus the
+  general minimum cost `1`.
 - `qmajik::game::movement::plan_standing_tile_trap_movement_gate`: translation
   of the `127b:0c00` standing tile-trap branch at `136c0..136d6` and helper
   `2f51:168c`. When actor flag byte `+30 & 0x40` is clear, direct movement
@@ -810,15 +828,16 @@ translation.
 - `qmajik::game::movement::resolve_standing_pit_trap_effect`: translation of
   helper `2f51:1769`, called by the standing tile-trap gate for pit-trap effect
   code `0x0082`. It reports `you are still stuck in the pit`, charges the
-  actor movement-cost helper result into the actor turn-delay accumulator with
-  the original 16-bit wrapping, and returns DOS success value `1`.
+  actor movement turn-delay cost helper result into the actor turn-delay
+  accumulator with the original 16-bit wrapping, and returns DOS success value
+  `1`.
 - `qmajik::game::movement::resolve_standing_web_trap_stuck_turn`: translation
   of helper `2f51:1add`, called by the standing tile-trap gate for web-trap
   effect code `0x0093`. It reports `you are still stuck in the web` only for
-  the current actor, silently charges the same movement-cost helper result for
-  non-current actors, wraps the actor turn-delay accumulator like the original,
-  and returns DOS success value `1`. The standing tile-trap gate still maps the
-  helper call to a suppressed normal movement attempt afterward.
+  the current actor, silently charges the same movement turn-delay cost helper
+  result for non-current actors, wraps the actor turn-delay accumulator like
+  the original, and returns DOS success value `1`. The standing tile-trap gate
+  still maps the helper call to a suppressed normal movement attempt afterward.
 - `qmajik::game::movement::plan_web_trap_entry_effect`: translation of helper
   `2f51:1b44`, the initial web-trap entry effect. It preserves signed
   `word +12 / 6`, wrapping signed subtraction from the physical-capacity score,
@@ -854,9 +873,9 @@ translation.
 - `qmajik::game::movement::finish_current_actor_occupied_actor_interaction`:
   translation of the `127b:0c00` current-actor occupied-destination interaction
   path at `13823..13882`. It reports the recovered selector-`1` attack-hit
-  sound hook, the follow-up hit-effect call, signed movement-cost division by
-  the attack turn-delay divisor, wrapping update of the actor turn-delay word,
-  and success return.
+  sound hook, the follow-up hit-effect call, signed movement turn-delay cost
+  division by the attack turn-delay divisor, wrapping update of the actor
+  turn-delay word, and success return.
 - `qmajik::game::movement::plan_empty_destination_movement_entry`:
   translation of the `127b:0c00` empty-destination entry gate at
   `13885..138f2`. It preserves the map-entry helper result, the wall-entry
@@ -880,12 +899,12 @@ translation.
   `13b3f..13be7`. It reports the previous-tile removal and destination
   placement calls, selector-`0` current-player step sound, current-player
   destination-object interaction call with mode `1`, wrapping turn-delay update
-  from movement-cost helper output, and success return.
+  from movement turn-delay cost helper output, and success return.
 - `qmajik::game::movement::finish_blocked_direct_actor_movement`: translation
   of the `127b:0c00` blocked movement tail at `13b0e..13b3c`. It adds the
-  supplied current-actor movement cost to the actor turn-delay accumulator only
-  when the mover is the current actor, preserving the original wrapping word
-  addition and zero DOS return.
+  supplied current-actor movement turn-delay cost to the actor turn-delay
+  accumulator only when the mover is the current actor, preserving the original
+  wrapping word addition and zero DOS return.
 - `qmajik::game::movement::actor_direction_toward_target`: translation of the
   actor-to-actor direction helper `2844:0e55`. It compares source and target
   actor map positions, then returns the original keypad direction toward the
