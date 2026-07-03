@@ -29,6 +29,9 @@ pub const MELEE_DAMAGE_PROTECTION_PERCENT_MAX: i16 = 90;
 pub const MELEE_DAMAGE_PROTECTION_PERCENT_DIVISOR: i16 = 100;
 pub const CONNECTED_MELEE_WEAPON_POISON_CORROSION_EFFECT_CODE: u16 = 0x004c;
 pub const CONNECTED_MELEE_WEAPON_CORROSION_SOUND_SELECTOR: u16 = 19;
+pub const CONNECTED_MELEE_SECONDARY_WEAPON_FOLLOWUP_CAPACITY_MIN_EXCLUSIVE: i16 = 18;
+pub const CONNECTED_MELEE_SECONDARY_WEAPON_ALLOWED_ATTACKER_KINDS: [u8; 8] =
+    [1, 21, 4, 5, 3, 13, 15, 6];
 pub const CONNECTED_MELEE_WOUND_NO_REPORT_RATIO: i16 = 1;
 pub const CONNECTED_MELEE_WOUND_BADLY_DAMAGED_RATIO: i16 = 2;
 pub const CONNECTED_MELEE_WOUND_WOUNDED_RATIO: i16 = 3;
@@ -254,6 +257,40 @@ pub struct ConnectedMeleeWeaponCorrosionPlan {
     pub clears_weapon_state_bytes: bool,
     pub runs_destroyed_weapon_cleanup: bool,
     pub emits_weapon_crumbles_message: bool,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ConnectedMeleeSecondaryWeaponFollowupDecision {
+    Allowed,
+    NoSecondaryWeapon,
+    SecondaryWeaponMatchesPrimary,
+    SecondaryWeaponBlockedForAttacker,
+    AttackerCapacityTooLow,
+    AttackerKindCannotUseSecondWeapon,
+}
+
+impl ConnectedMeleeSecondaryWeaponFollowupDecision {
+    pub const fn allowed(self) -> bool {
+        matches!(self, Self::Allowed)
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ConnectedMeleeSecondaryWeaponFollowupContext {
+    pub primary_weapon_descriptor_damage_contributed: bool,
+    /// Original attacker record byte +27 is nonzero.
+    pub attacker_secondary_weapon_blocked: bool,
+    pub attacker_physical_capacity_score: i16,
+    /// Original attacker record byte +26; exact actor taxonomy is still pending.
+    pub attacker_kind: u8,
+    pub secondary_weapon_present: bool,
+    pub secondary_weapon_matches_primary: bool,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ConnectedMeleeSecondaryWeaponFollowupGate {
+    pub decision: ConnectedMeleeSecondaryWeaponFollowupDecision,
+    pub primary_weapon_restrictions_applied: bool,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -575,6 +612,64 @@ pub const fn plan_connected_melee_weapon_corrosion(
     }
 }
 
+pub const fn plan_connected_melee_secondary_weapon_followup_gate(
+    context: ConnectedMeleeSecondaryWeaponFollowupContext,
+) -> ConnectedMeleeSecondaryWeaponFollowupGate {
+    let primary_weapon_restrictions_applied = context.primary_weapon_descriptor_damage_contributed;
+
+    if primary_weapon_restrictions_applied {
+        if context.attacker_secondary_weapon_blocked {
+            return ConnectedMeleeSecondaryWeaponFollowupGate {
+                decision:
+                    ConnectedMeleeSecondaryWeaponFollowupDecision::SecondaryWeaponBlockedForAttacker,
+                primary_weapon_restrictions_applied,
+            };
+        }
+
+        if context.attacker_physical_capacity_score
+            <= CONNECTED_MELEE_SECONDARY_WEAPON_FOLLOWUP_CAPACITY_MIN_EXCLUSIVE
+        {
+            return ConnectedMeleeSecondaryWeaponFollowupGate {
+                decision: ConnectedMeleeSecondaryWeaponFollowupDecision::AttackerCapacityTooLow,
+                primary_weapon_restrictions_applied,
+            };
+        }
+
+        if !connected_melee_attacker_kind_allows_secondary_weapon_followup(context.attacker_kind) {
+            return ConnectedMeleeSecondaryWeaponFollowupGate {
+                decision:
+                    ConnectedMeleeSecondaryWeaponFollowupDecision::AttackerKindCannotUseSecondWeapon,
+                primary_weapon_restrictions_applied,
+            };
+        }
+    }
+
+    if !context.secondary_weapon_present {
+        return ConnectedMeleeSecondaryWeaponFollowupGate {
+            decision: ConnectedMeleeSecondaryWeaponFollowupDecision::NoSecondaryWeapon,
+            primary_weapon_restrictions_applied,
+        };
+    }
+
+    if context.secondary_weapon_matches_primary {
+        return ConnectedMeleeSecondaryWeaponFollowupGate {
+            decision: ConnectedMeleeSecondaryWeaponFollowupDecision::SecondaryWeaponMatchesPrimary,
+            primary_weapon_restrictions_applied,
+        };
+    }
+
+    ConnectedMeleeSecondaryWeaponFollowupGate {
+        decision: ConnectedMeleeSecondaryWeaponFollowupDecision::Allowed,
+        primary_weapon_restrictions_applied,
+    }
+}
+
+pub const fn connected_melee_attacker_kind_allows_secondary_weapon_followup(
+    attacker_kind: u8,
+) -> bool {
+    matches!(attacker_kind, 1 | 21 | 4 | 5 | 3 | 13 | 15 | 6)
+}
+
 pub const fn connected_melee_wound_ratio(
     defender_max_hit_points: i16,
     defender_hit_points_after: i16,
@@ -891,6 +986,17 @@ mod tests {
             weapon_has_poison_corrosion_effect: true,
             weapon_durability: 2,
             secondary_hand_references_same_weapon: false,
+        }
+    }
+
+    fn secondary_weapon_followup_context() -> ConnectedMeleeSecondaryWeaponFollowupContext {
+        ConnectedMeleeSecondaryWeaponFollowupContext {
+            primary_weapon_descriptor_damage_contributed: true,
+            attacker_secondary_weapon_blocked: false,
+            attacker_physical_capacity_score: 19,
+            attacker_kind: 1,
+            secondary_weapon_present: true,
+            secondary_weapon_matches_primary: false,
         }
     }
 
@@ -1283,6 +1389,125 @@ mod tests {
         assert!(!plan.weapon_crumbles);
         assert!(!plan.clears_primary_hand);
         assert!(!plan.runs_destroyed_weapon_cleanup);
+    }
+
+    #[test]
+    fn connected_melee_secondary_weapon_followup_allows_distinct_secondary_weapon() {
+        let gate = plan_connected_melee_secondary_weapon_followup_gate(
+            secondary_weapon_followup_context(),
+        );
+
+        assert_eq!(
+            gate,
+            ConnectedMeleeSecondaryWeaponFollowupGate {
+                decision: ConnectedMeleeSecondaryWeaponFollowupDecision::Allowed,
+                primary_weapon_restrictions_applied: true,
+            }
+        );
+        assert!(gate.decision.allowed());
+    }
+
+    #[test]
+    fn secondary_weapon_followup_skips_restrictions_when_primary_did_not_contribute() {
+        let mut context = secondary_weapon_followup_context();
+        context.primary_weapon_descriptor_damage_contributed = false;
+        context.attacker_secondary_weapon_blocked = true;
+        context.attacker_physical_capacity_score = 1;
+        context.attacker_kind = 0xff;
+
+        let gate = plan_connected_melee_secondary_weapon_followup_gate(context);
+
+        assert_eq!(
+            gate,
+            ConnectedMeleeSecondaryWeaponFollowupGate {
+                decision: ConnectedMeleeSecondaryWeaponFollowupDecision::Allowed,
+                primary_weapon_restrictions_applied: false,
+            }
+        );
+    }
+
+    #[test]
+    fn secondary_weapon_followup_requires_weapon_after_skipped_restrictions() {
+        let mut context = secondary_weapon_followup_context();
+        context.primary_weapon_descriptor_damage_contributed = false;
+        context.secondary_weapon_present = false;
+
+        let gate = plan_connected_melee_secondary_weapon_followup_gate(context);
+
+        assert_eq!(
+            gate.decision,
+            ConnectedMeleeSecondaryWeaponFollowupDecision::NoSecondaryWeapon
+        );
+        assert!(!gate.primary_weapon_restrictions_applied);
+    }
+
+    #[test]
+    fn connected_melee_secondary_weapon_followup_rejects_blocked_attacker_before_weapon_presence() {
+        let mut context = secondary_weapon_followup_context();
+        context.attacker_secondary_weapon_blocked = true;
+        context.secondary_weapon_present = false;
+
+        let gate = plan_connected_melee_secondary_weapon_followup_gate(context);
+
+        assert_eq!(
+            gate.decision,
+            ConnectedMeleeSecondaryWeaponFollowupDecision::SecondaryWeaponBlockedForAttacker
+        );
+        assert!(gate.primary_weapon_restrictions_applied);
+    }
+
+    #[test]
+    fn connected_melee_secondary_weapon_followup_requires_capacity_above_original_threshold() {
+        let mut context = secondary_weapon_followup_context();
+        context.attacker_physical_capacity_score =
+            CONNECTED_MELEE_SECONDARY_WEAPON_FOLLOWUP_CAPACITY_MIN_EXCLUSIVE;
+
+        let gate = plan_connected_melee_secondary_weapon_followup_gate(context);
+
+        assert_eq!(
+            gate.decision,
+            ConnectedMeleeSecondaryWeaponFollowupDecision::AttackerCapacityTooLow
+        );
+
+        context.attacker_physical_capacity_score =
+            CONNECTED_MELEE_SECONDARY_WEAPON_FOLLOWUP_CAPACITY_MIN_EXCLUSIVE + 1;
+        let gate = plan_connected_melee_secondary_weapon_followup_gate(context);
+
+        assert_eq!(
+            gate.decision,
+            ConnectedMeleeSecondaryWeaponFollowupDecision::Allowed
+        );
+    }
+
+    #[test]
+    fn connected_melee_secondary_weapon_followup_uses_recovered_attacker_kinds() {
+        for attacker_kind in CONNECTED_MELEE_SECONDARY_WEAPON_ALLOWED_ATTACKER_KINDS {
+            assert!(connected_melee_attacker_kind_allows_secondary_weapon_followup(attacker_kind));
+        }
+
+        let mut context = secondary_weapon_followup_context();
+        context.attacker_kind = 0xff;
+
+        let gate = plan_connected_melee_secondary_weapon_followup_gate(context);
+
+        assert_eq!(
+            gate.decision,
+            ConnectedMeleeSecondaryWeaponFollowupDecision::AttackerKindCannotUseSecondWeapon
+        );
+    }
+
+    #[test]
+    fn connected_melee_secondary_weapon_followup_rejects_duplicate_secondary_weapon() {
+        let mut context = secondary_weapon_followup_context();
+        context.secondary_weapon_matches_primary = true;
+
+        let gate = plan_connected_melee_secondary_weapon_followup_gate(context);
+
+        assert_eq!(
+            gate.decision,
+            ConnectedMeleeSecondaryWeaponFollowupDecision::SecondaryWeaponMatchesPrimary
+        );
+        assert!(!gate.decision.allowed());
     }
 
     #[test]

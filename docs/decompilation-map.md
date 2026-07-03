@@ -136,12 +136,18 @@ translation.
   corrodes the weapon` only for the current attacker, decrements weapon byte
   `+0a`, and when that byte reaches zero unlinks the held weapon, reports
   `the weapon crumbles!` for the current attacker, clears item bytes `+0d/+0e`,
-  and runs destroyed-item cleanup. Descriptor damage, item hit effect `0x0402`,
-  secondary-item follow-up gating, and defender hit callback `0x0405` remain
-  later side-effect slices. The defender protection slice starts from effect score
-  `0x001d` with base `0`, multiplies it by `3` when the defender is not the
-  current actor, caps at `90`, later adds defender absorption effect score
-  `0x040a` descriptor byte `+1b`, and caps again at `90`. Damage reduction uses
+  and runs destroyed-item cleanup. The secondary weapon follow-up gate at
+  `34693:0290..0318` only applies its attacker restrictions after the primary
+  weapon descriptor already contributed damage: attacker byte `+27` must be
+  zero, physical-capacity score must be greater than `18`, and attacker byte
+  `+26` must be one of `1`, `21`, `4`, `5`, `3`, `13`, `15`, or `6`; the
+  secondary held weapon must then be present and distinct from the primary
+  weapon. Descriptor damage, item hit effect `0x0402`, and defender hit callback
+  `0x0405` remain later side-effect slices. The defender protection slice starts
+  from effect score `0x001d` with base `0`, multiplies it by `3` when the
+  defender is not the current actor, caps at `90`, later adds defender
+  absorption effect score `0x040a` descriptor byte `+1b`, and caps again at
+  `90`. Damage reduction uses
   the low word of an unsigned `damage * protection_percent` multiply, signed
   divides that low word by `100`, subtracts the reduction from incoming damage,
   floors final damage at zero, and subtracts it from defender hit points word
@@ -976,6 +982,12 @@ translation.
   corrosion/crumble message gates, byte-`+0a` wrapping decrement, the crumble
   test after that decrement, primary/secondary held-slot clearing, item
   state-byte clearing, and destroyed-weapon cleanup request.
+- `qmajik::game::combat::plan_connected_melee_secondary_weapon_followup_gate`:
+  secondary weapon candidate gate from connected-hit helper `337f:0ea3`. It
+  preserves the original ordering where attacker restrictions only run after
+  primary weapon descriptor damage has contributed, including the byte-`+27`
+  zero requirement, strict physical-capacity score `> 18`, recovered attacker
+  byte-`+26` kinds, and the later present/distinct secondary weapon checks.
 - `qmajik::game::combat::plan_connected_melee_wound_report`: wound text
   planning slice from connected-hit helper `337f:0ea3`. It preserves the
   current-attacker damage report, positive-HP wound ratio division, non-positive
