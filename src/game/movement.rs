@@ -2,6 +2,10 @@ use crate::game::direction::Direction;
 
 pub const DIRECTIONAL_ACTOR_MOVEMENT_DOS_RETURN: i16 = 1;
 pub const DIRECTIONAL_ACTOR_MOVEMENT_ATTEMPT_COUNT: usize = 7;
+pub const ACTOR_FLAG_SPECIAL_TERRAIN_MOVEMENT: u8 = 0x10;
+pub const ACTOR_FLAG_AIRBORNE_NEEDS_PUSH_OFF: u8 = 0x20;
+pub const AIRBORNE_PUSH_OFF_SUPPORT_TILE_WORD6_A: u16 = 3;
+pub const AIRBORNE_PUSH_OFF_SUPPORT_TILE_WORD6_B: u16 = 8;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct ActorMapPosition {
@@ -16,9 +20,63 @@ impl ActorMapPosition {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ActorMovementFlags {
+    bits: u8,
+}
+
+impl ActorMovementFlags {
+    pub const fn new(bits: u8) -> Self {
+        Self { bits }
+    }
+
+    pub const fn uses_special_terrain_movement(self) -> bool {
+        self.bits & ACTOR_FLAG_SPECIAL_TERRAIN_MOVEMENT != 0
+    }
+
+    pub const fn needs_airborne_push_off(self) -> bool {
+        self.bits & ACTOR_FLAG_AIRBORNE_NEEDS_PUSH_OFF != 0
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct DirectionalActorStepAttempt {
     pub direction: Direction,
     pub destination: ActorMapPosition,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum DirectActorMovementRoute {
+    SpecialTerrainMovement { direction: Direction },
+    NormalMovement,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct AirbornePushOffTileCheck {
+    pub direction: Direction,
+    pub position: ActorMapPosition,
+    pub tile_word6: Option<u16>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum AirbornePushOffMessage {
+    PlayerPushesOffWall,
+    MonsterPushesOffWall,
+    PlayerFeetDangling,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum AirbornePushOffDecision {
+    ContinueMovement,
+    Blocked,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct AirbornePushOffOutcome {
+    pub checked_tiles: Vec<AirbornePushOffTileCheck>,
+    pub support_tile: Option<AirbornePushOffTileCheck>,
+    pub message: Option<AirbornePushOffMessage>,
+    pub decision: AirbornePushOffDecision,
+    pub current_actor_failed_turn_cost: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -79,6 +137,74 @@ pub fn actor_direction_toward_target(
     let dx = target_position.x.wrapping_sub(source_position.x);
     let dy = target_position.y.wrapping_sub(source_position.y);
     Direction::from_delta(dx, dy)
+}
+
+pub const fn route_direct_actor_movement(
+    actor_flags: ActorMovementFlags,
+    requested_direction: Direction,
+) -> DirectActorMovementRoute {
+    if actor_flags.uses_special_terrain_movement() {
+        DirectActorMovementRoute::SpecialTerrainMovement {
+            direction: requested_direction,
+        }
+    } else {
+        DirectActorMovementRoute::NormalMovement
+    }
+}
+
+pub fn plan_airborne_actor_push_off_gate<F>(
+    origin: ActorMapPosition,
+    is_current_actor: bool,
+    visible_to_current_actor: bool,
+    mut tile_word6_at: F,
+) -> AirbornePushOffOutcome
+where
+    F: FnMut(ActorMapPosition) -> Option<u16>,
+{
+    let mut checked_tiles = Vec::new();
+    for direction in [
+        Direction::DownLeft,
+        Direction::Down,
+        Direction::DownRight,
+        Direction::Left,
+        Direction::Right,
+        Direction::UpLeft,
+        Direction::Up,
+        Direction::UpRight,
+    ] {
+        let position = actor_step_destination(origin, direction);
+        let check = AirbornePushOffTileCheck {
+            direction,
+            position,
+            tile_word6: tile_word6_at(position),
+        };
+        checked_tiles.push(check);
+
+        if matches!(
+            check.tile_word6,
+            Some(AIRBORNE_PUSH_OFF_SUPPORT_TILE_WORD6_A | AIRBORNE_PUSH_OFF_SUPPORT_TILE_WORD6_B)
+        ) {
+            return AirbornePushOffOutcome {
+                checked_tiles,
+                support_tile: Some(check),
+                message: if is_current_actor {
+                    Some(AirbornePushOffMessage::PlayerPushesOffWall)
+                } else {
+                    visible_to_current_actor.then_some(AirbornePushOffMessage::MonsterPushesOffWall)
+                },
+                decision: AirbornePushOffDecision::ContinueMovement,
+                current_actor_failed_turn_cost: false,
+            };
+        }
+    }
+
+    AirbornePushOffOutcome {
+        checked_tiles,
+        support_tile: None,
+        message: is_current_actor.then_some(AirbornePushOffMessage::PlayerFeetDangling),
+        decision: AirbornePushOffDecision::Blocked,
+        current_actor_failed_turn_cost: is_current_actor,
+    }
 }
 
 pub fn plan_directional_actor_movement<F>(
@@ -229,6 +355,158 @@ mod tests {
             ),
             None
         );
+    }
+
+    #[test]
+    fn actor_movement_flags_decode_special_terrain_movement_bit() {
+        assert!(!ActorMovementFlags::new(0).uses_special_terrain_movement());
+        assert!(ActorMovementFlags::new(ACTOR_FLAG_SPECIAL_TERRAIN_MOVEMENT)
+            .uses_special_terrain_movement());
+        assert!(
+            ActorMovementFlags::new(ACTOR_FLAG_SPECIAL_TERRAIN_MOVEMENT | 0x80)
+                .uses_special_terrain_movement()
+        );
+    }
+
+    #[test]
+    fn actor_movement_flags_decode_airborne_push_off_bit() {
+        assert!(!ActorMovementFlags::new(0).needs_airborne_push_off());
+        assert!(
+            ActorMovementFlags::new(ACTOR_FLAG_AIRBORNE_NEEDS_PUSH_OFF).needs_airborne_push_off()
+        );
+        assert!(
+            ActorMovementFlags::new(ACTOR_FLAG_AIRBORNE_NEEDS_PUSH_OFF | 0x80)
+                .needs_airborne_push_off()
+        );
+    }
+
+    #[test]
+    fn direct_actor_movement_routes_special_terrain_actor_to_delegate() {
+        assert_eq!(
+            route_direct_actor_movement(
+                ActorMovementFlags::new(ACTOR_FLAG_SPECIAL_TERRAIN_MOVEMENT),
+                Direction::UpLeft,
+            ),
+            DirectActorMovementRoute::SpecialTerrainMovement {
+                direction: Direction::UpLeft,
+            }
+        );
+    }
+
+    #[test]
+    fn direct_actor_movement_without_special_terrain_flag_continues_normal_body() {
+        assert_eq!(
+            route_direct_actor_movement(ActorMovementFlags::new(0x80), Direction::Down),
+            DirectActorMovementRoute::NormalMovement
+        );
+    }
+
+    #[test]
+    fn airborne_push_off_gate_scans_keypad_neighbors_and_skips_center() {
+        let origin = ActorMapPosition::new(10, 20);
+        let outcome = plan_airborne_actor_push_off_gate(origin, true, true, |position| {
+            (position == ActorMapPosition::new(11, 20))
+                .then_some(AIRBORNE_PUSH_OFF_SUPPORT_TILE_WORD6_A)
+        });
+
+        assert_eq!(
+            outcome.checked_tiles,
+            vec![
+                AirbornePushOffTileCheck {
+                    direction: Direction::DownLeft,
+                    position: ActorMapPosition::new(9, 21),
+                    tile_word6: None,
+                },
+                AirbornePushOffTileCheck {
+                    direction: Direction::Down,
+                    position: ActorMapPosition::new(10, 21),
+                    tile_word6: None,
+                },
+                AirbornePushOffTileCheck {
+                    direction: Direction::DownRight,
+                    position: ActorMapPosition::new(11, 21),
+                    tile_word6: None,
+                },
+                AirbornePushOffTileCheck {
+                    direction: Direction::Left,
+                    position: ActorMapPosition::new(9, 20),
+                    tile_word6: None,
+                },
+                AirbornePushOffTileCheck {
+                    direction: Direction::Right,
+                    position: ActorMapPosition::new(11, 20),
+                    tile_word6: Some(AIRBORNE_PUSH_OFF_SUPPORT_TILE_WORD6_A),
+                },
+            ]
+        );
+        assert_eq!(outcome.support_tile, outcome.checked_tiles.last().copied());
+        assert_eq!(
+            outcome.message,
+            Some(AirbornePushOffMessage::PlayerPushesOffWall)
+        );
+        assert_eq!(outcome.decision, AirbornePushOffDecision::ContinueMovement);
+        assert!(!outcome.current_actor_failed_turn_cost);
+    }
+
+    #[test]
+    fn airborne_push_off_gate_accepts_second_original_support_tile_value() {
+        let origin = ActorMapPosition::new(10, 20);
+        let outcome = plan_airborne_actor_push_off_gate(origin, false, true, |position| {
+            (position == ActorMapPosition::new(10, 19))
+                .then_some(AIRBORNE_PUSH_OFF_SUPPORT_TILE_WORD6_B)
+        });
+
+        assert_eq!(
+            outcome.support_tile,
+            Some(AirbornePushOffTileCheck {
+                direction: Direction::Up,
+                position: ActorMapPosition::new(10, 19),
+                tile_word6: Some(AIRBORNE_PUSH_OFF_SUPPORT_TILE_WORD6_B),
+            })
+        );
+        assert_eq!(
+            outcome.message,
+            Some(AirbornePushOffMessage::MonsterPushesOffWall)
+        );
+        assert_eq!(outcome.decision, AirbornePushOffDecision::ContinueMovement);
+    }
+
+    #[test]
+    fn airborne_push_off_gate_blocks_without_support_tiles() {
+        let origin = ActorMapPosition::new(10, 20);
+        let outcome = plan_airborne_actor_push_off_gate(origin, true, true, |_| Some(7));
+
+        assert_eq!(outcome.checked_tiles.len(), 8);
+        assert_eq!(outcome.support_tile, None);
+        assert_eq!(
+            outcome.message,
+            Some(AirbornePushOffMessage::PlayerFeetDangling)
+        );
+        assert_eq!(outcome.decision, AirbornePushOffDecision::Blocked);
+        assert!(outcome.current_actor_failed_turn_cost);
+    }
+
+    #[test]
+    fn airborne_push_off_gate_visible_monster_message_is_visibility_gated() {
+        let origin = ActorMapPosition::new(10, 20);
+        let hidden_outcome = plan_airborne_actor_push_off_gate(origin, false, false, |position| {
+            (position == ActorMapPosition::new(9, 21))
+                .then_some(AIRBORNE_PUSH_OFF_SUPPORT_TILE_WORD6_A)
+        });
+        let blocked_monster_outcome =
+            plan_airborne_actor_push_off_gate(origin, false, true, |_| None);
+
+        assert_eq!(hidden_outcome.message, None);
+        assert_eq!(
+            hidden_outcome.decision,
+            AirbornePushOffDecision::ContinueMovement
+        );
+        assert_eq!(blocked_monster_outcome.message, None);
+        assert_eq!(
+            blocked_monster_outcome.decision,
+            AirbornePushOffDecision::Blocked
+        );
+        assert!(!blocked_monster_outcome.current_actor_failed_turn_cost);
     }
 
     #[test]

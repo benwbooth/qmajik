@@ -177,11 +177,22 @@ translation.
   target delta returns no direction; otherwise the helper returns the keypad
   direction from the source actor toward the target actor.
 - `127b:0c00` (`133b0` flat): direct actor movement attempt helper. The
-  recovered coordinate calculation reads actor map bytes `+2b/+2c`, indexes
-  the direction delta tables in segment `4057` at `+24` for x and `+10` for y,
-  and computes the candidate destination with 16-bit word arithmetic. The
-  remaining helper body mixes collision, combat/attack, sound, message,
-  visual, and placement side effects and is still split across later slices.
+  opening branch tests actor flag byte `+30 & 0x10`; set actors delegate to
+  helper `127b:1441` with the requested keypad direction and immediately
+  return that helper's result. The recovered normal-path coordinate calculation
+  reads actor map bytes `+2b/+2c`, indexes the direction delta tables in
+  segment `4057` at `+24` for x and `+10` for y, and computes the candidate
+  destination with 16-bit word arithmetic. For actors with flag byte
+  `+30 & 0x20`, range `1355b..1367b` scans neighboring keypad directions
+  `1,2,3,4,6,7,8,9` for a tile word `+06` value of `3` or `8`; when found,
+  current actors get `you push yourself off the wall`, visible non-current
+  actors get `it pushes itself off the wall`, and movement continues. When no
+  support tile is found, the current actor gets
+  `you can't walk with your feet dangling in the air`, pays the failed-turn
+  cost through the `13b26` tail, and the helper returns `0`; non-current
+  actors block silently. The remaining helper body mixes collision,
+  combat/attack, sound, visual, and placement side effects and is still split
+  across later slices.
 - `254c:2725` (`27be5` flat): adventure-effect callback selector `78`, cure
   blindness. It tests source byte `+30 & 0x80`; when set, it emits either
   `you can see again!` for the global current actor pointer
@@ -626,6 +637,15 @@ translation.
   the original would fall back to random-step helper `2844:0008`. Candidate
   destinations model the coordinate math recovered from `127b:0c00`; the
   actual mutating actor placement body remains a later movement slice.
+- `qmajik::game::movement::{ActorMovementFlags,
+  route_direct_actor_movement}`: translates the opening route of direct actor
+  movement at `127b:0c00`, including the special-terrain movement flag that
+  delegates to helper `127b:1441` before the normal movement body.
+- `qmajik::game::movement::plan_airborne_actor_push_off_gate`: translation of
+  the `127b:0c00` airborne push-off gate at `1355b..1367b`. It checks the
+  eight neighboring keypad tiles for original support tile values `3` or `8`,
+  reports the player/visible-monster push-off messages, and reports the
+  current-actor failed-turn-cost path when no support tile is available.
 - `qmajik::game::movement::actor_direction_toward_target`: translation of the
   actor-to-actor direction helper `2844:0e55`. It compares source and target
   actor map positions, then returns the original keypad direction toward the
