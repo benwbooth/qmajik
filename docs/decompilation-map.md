@@ -48,8 +48,7 @@ translation.
   destination score check compares helper `21b3:1c30` against `100 -` helper
   `34f9:0005` using a signed comparison. A destination record with
   `+2d & 0x20` requires source flag `+2d & 0x40`. The source `34f9:0005`
-  generic effect-score helper and full final-result composition are not fully
-  translated yet.
+  generic effect-score helper internals are not fully translated yet.
 - `052f8`: actor-to-tile trace/visibility helper. Proven preconditions: actor
   start coordinates are bytes `+2b/+2c`; the start must pass signed playable
   bounds `09854`; target delta must be within `0x0c` on both axes; actor flag
@@ -418,11 +417,14 @@ translation.
 - `qmajik::game::trace::{dungeon_depth_line_of_sight_base_score_23760,
   map_tile_line_of_sight_score_23760,
   line_of_sight_destination_score_threshold,
-  line_of_sight_destination_score_allows}`: translated the destination
+  line_of_sight_destination_score_allows,
+  line_of_sight_destination_score_gate,
+  entity_line_of_sight_destination_gate_05071}`: translated the destination
   map-tile LOS score helper `21b3:1c30`/`23760`, including depth bands,
-  word4 feature bonus marker `0x0025`, first-marker scan behavior, and the
-  signed `destination_score >= 100 - source_score` comparison used by `05071`
-  and `052f8`.
+  word4 feature bonus marker `0x0025`, first-marker scan behavior, the signed
+  `destination_score >= 100 - source_score` comparison used by `05071` and
+  `052f8`, and the final entity-to-tile `05071` destination gates for missing
+  target record, low destination score, and restricted destinations.
 - `qmajik::game::trace::{TracePoint::is_in_intermediate_trace_bounds,
   tile_word6_allows_intermediate_trace, tile_allows_basic_intermediate_trace}`:
   base bounds and tile-field checks from intermediate passability helper

@@ -185,6 +185,26 @@ pub struct ActorLineOfSightBlockingWalk {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum LineOfSightDestinationScoreGate {
+    Allowed,
+    DestinationScoreTooLow {
+        threshold: i16,
+        destination_score: i16,
+    },
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum EntityLineOfSightDestinationGate {
+    Allowed,
+    MissingDestinationRecord,
+    DestinationScoreTooLow {
+        threshold: i16,
+        destination_score: i16,
+    },
+    RestrictedDestination,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum MapTileWord0ObjectChainPlacementMessage {
     OccupancyTableFull,
 }
@@ -648,6 +668,51 @@ pub fn line_of_sight_destination_score_threshold(source_score: i16) -> i16 {
 
 pub fn line_of_sight_destination_score_allows(source_score: i16, destination_score: i16) -> bool {
     destination_score >= line_of_sight_destination_score_threshold(source_score)
+}
+
+pub fn line_of_sight_destination_score_gate(
+    source_score: i16,
+    destination_score: i16,
+) -> LineOfSightDestinationScoreGate {
+    let threshold = line_of_sight_destination_score_threshold(source_score);
+    if destination_score < threshold {
+        LineOfSightDestinationScoreGate::DestinationScoreTooLow {
+            threshold,
+            destination_score,
+        }
+    } else {
+        LineOfSightDestinationScoreGate::Allowed
+    }
+}
+
+pub fn entity_line_of_sight_destination_gate_05071(
+    source_record: TraceRecord,
+    destination_record: Option<TraceRecord>,
+    source_effect_score: i16,
+    destination_map_score: i16,
+) -> EntityLineOfSightDestinationGate {
+    let Some(destination_record) = destination_record else {
+        return EntityLineOfSightDestinationGate::MissingDestinationRecord;
+    };
+
+    match line_of_sight_destination_score_gate(source_effect_score, destination_map_score) {
+        LineOfSightDestinationScoreGate::Allowed => {}
+        LineOfSightDestinationScoreGate::DestinationScoreTooLow {
+            threshold,
+            destination_score,
+        } => {
+            return EntityLineOfSightDestinationGate::DestinationScoreTooLow {
+                threshold,
+                destination_score,
+            };
+        }
+    }
+
+    if !destination_record_allowed(source_record, destination_record) {
+        return EntityLineOfSightDestinationGate::RestrictedDestination;
+    }
+
+    EntityLineOfSightDestinationGate::Allowed
 }
 
 pub const fn dungeon_depth_line_of_sight_base_score_23760(dungeon_depth: i16) -> i16 {
@@ -2425,6 +2490,61 @@ mod tests {
         assert!(!line_of_sight_destination_score_allows(30, 69));
         assert!(line_of_sight_destination_score_allows(30, 70));
         assert!(line_of_sight_destination_score_allows(125, -25));
+        assert_eq!(
+            line_of_sight_destination_score_gate(30, 69),
+            LineOfSightDestinationScoreGate::DestinationScoreTooLow {
+                threshold: 70,
+                destination_score: 69,
+            }
+        );
+        assert_eq!(
+            line_of_sight_destination_score_gate(30, 70),
+            LineOfSightDestinationScoreGate::Allowed
+        );
+    }
+
+    #[test]
+    fn entity_line_of_sight_destination_gate_matches_05071_final_checks() {
+        let source = TraceRecord::default();
+        let destination = TraceRecord::default();
+        let restricted_destination = TraceRecord {
+            flags_2d: RECORD_FLAG_RESTRICTED_DESTINATION,
+            flags_30: 0,
+        };
+        let privileged_source = TraceRecord {
+            flags_2d: RECORD_FLAG_CAN_ENTER_RESTRICTED_DESTINATION,
+            flags_30: 0,
+        };
+
+        assert_eq!(
+            entity_line_of_sight_destination_gate_05071(source, None, 30, 80),
+            EntityLineOfSightDestinationGate::MissingDestinationRecord
+        );
+        assert_eq!(
+            entity_line_of_sight_destination_gate_05071(source, Some(destination), 30, 69),
+            EntityLineOfSightDestinationGate::DestinationScoreTooLow {
+                threshold: 70,
+                destination_score: 69,
+            }
+        );
+        assert_eq!(
+            entity_line_of_sight_destination_gate_05071(
+                source,
+                Some(restricted_destination),
+                30,
+                70,
+            ),
+            EntityLineOfSightDestinationGate::RestrictedDestination
+        );
+        assert_eq!(
+            entity_line_of_sight_destination_gate_05071(
+                privileged_source,
+                Some(restricted_destination),
+                30,
+                70,
+            ),
+            EntityLineOfSightDestinationGate::Allowed
+        );
     }
 
     #[test]
