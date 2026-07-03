@@ -5,8 +5,11 @@ pub const DIRECTIONAL_ACTOR_MOVEMENT_ATTEMPT_COUNT: usize = 7;
 pub const DIRECT_ACTOR_MOVEMENT_BLOCKED_DOS_RETURN: i16 = 0;
 pub const ACTOR_FLAG_SPECIAL_TERRAIN_MOVEMENT: u8 = 0x10;
 pub const ACTOR_FLAG_AIRBORNE_NEEDS_PUSH_OFF: u8 = 0x20;
+pub const ACTOR_FLAG_SPELLCAST_INTERRUPTIBLE_WHEN_BUMPED: u8 = 0x04;
 pub const AIRBORNE_PUSH_OFF_SUPPORT_TILE_WORD6_A: u16 = 3;
 pub const AIRBORNE_PUSH_OFF_SUPPORT_TILE_WORD6_B: u16 = 8;
+pub const OCCUPIED_ACTOR_REACTION_ROLL_LIMIT: u16 = 10;
+pub const OCCUPIED_ACTOR_CONTROL_RESET_ROLL_MAX_EXCLUSIVE: u16 = 7;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct ActorMapPosition {
@@ -78,6 +81,36 @@ pub struct AirbornePushOffOutcome {
     pub message: Option<AirbornePushOffMessage>,
     pub decision: AirbornePushOffDecision,
     pub current_actor_failed_turn_cost: bool,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct OccupiedActorMovementContext {
+    pub mover_is_current_actor: bool,
+    pub destination_actor_is_current_actor: bool,
+    pub mover_has_active_target: bool,
+    pub destination_actor_has_active_target: bool,
+    pub destination_actor_flags_2d: u8,
+    pub destination_actor_has_active_target_after_control_reset: bool,
+    pub destination_visible_to_current_actor: bool,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum OccupiedActorMovementMessage {
+    SpellcastInterrupted,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum OccupiedActorMovementDecision {
+    CurrentActorInteraction,
+    BlockMovement,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct OccupiedActorMovementOutcome {
+    pub decision: OccupiedActorMovementDecision,
+    pub reaction_roll_1_to_10: Option<u16>,
+    pub reset_destination_control: bool,
+    pub message: Option<OccupiedActorMovementMessage>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -226,6 +259,57 @@ where
     }
 }
 
+pub fn plan_occupied_actor_movement_gate<F>(
+    context: OccupiedActorMovementContext,
+    mut reaction_roll_1_to_10: F,
+) -> OccupiedActorMovementOutcome
+where
+    F: FnMut() -> u16,
+{
+    if context.mover_is_current_actor {
+        return OccupiedActorMovementOutcome {
+            decision: OccupiedActorMovementDecision::CurrentActorInteraction,
+            reaction_roll_1_to_10: None,
+            reset_destination_control: false,
+            message: None,
+        };
+    }
+
+    if context.destination_actor_is_current_actor
+        || (context.mover_has_active_target && context.destination_actor_has_active_target)
+    {
+        return OccupiedActorMovementOutcome {
+            decision: OccupiedActorMovementDecision::BlockMovement,
+            reaction_roll_1_to_10: None,
+            reset_destination_control: false,
+            message: None,
+        };
+    }
+
+    let reaction_roll = reaction_roll_1_to_10();
+    if reaction_roll >= OCCUPIED_ACTOR_CONTROL_RESET_ROLL_MAX_EXCLUSIVE {
+        return OccupiedActorMovementOutcome {
+            decision: OccupiedActorMovementDecision::BlockMovement,
+            reaction_roll_1_to_10: Some(reaction_roll),
+            reset_destination_control: false,
+            message: None,
+        };
+    }
+
+    let message = (context.destination_actor_has_active_target_after_control_reset
+        && context.destination_actor_flags_2d & ACTOR_FLAG_SPELLCAST_INTERRUPTIBLE_WHEN_BUMPED
+            != 0
+        && context.destination_visible_to_current_actor)
+        .then_some(OccupiedActorMovementMessage::SpellcastInterrupted);
+
+    OccupiedActorMovementOutcome {
+        decision: OccupiedActorMovementDecision::BlockMovement,
+        reaction_roll_1_to_10: Some(reaction_roll),
+        reset_destination_control: true,
+        message,
+    }
+}
+
 pub fn finish_blocked_direct_actor_movement<F>(
     actor_turn_delay: &mut ActorTurnDelay,
     is_current_actor: bool,
@@ -319,6 +403,18 @@ where
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn occupied_actor_context() -> OccupiedActorMovementContext {
+        OccupiedActorMovementContext {
+            mover_is_current_actor: false,
+            destination_actor_is_current_actor: false,
+            mover_has_active_target: false,
+            destination_actor_has_active_target: false,
+            destination_actor_flags_2d: 0,
+            destination_actor_has_active_target_after_control_reset: false,
+            destination_visible_to_current_actor: false,
+        }
+    }
 
     #[test]
     fn movement_attempt_order_matches_original_up_direction_side_steps() {
@@ -549,6 +645,176 @@ mod tests {
             AirbornePushOffDecision::Blocked
         );
         assert!(!blocked_monster_outcome.current_actor_failed_turn_cost);
+    }
+
+    #[test]
+    fn occupied_actor_gate_routes_current_actor_to_interaction_without_reaction_roll() {
+        let mut roll_calls = 0;
+        let outcome = plan_occupied_actor_movement_gate(
+            OccupiedActorMovementContext {
+                mover_is_current_actor: true,
+                ..occupied_actor_context()
+            },
+            || {
+                roll_calls += 1;
+                1
+            },
+        );
+
+        assert_eq!(
+            outcome,
+            OccupiedActorMovementOutcome {
+                decision: OccupiedActorMovementDecision::CurrentActorInteraction,
+                reaction_roll_1_to_10: None,
+                reset_destination_control: false,
+                message: None,
+            }
+        );
+        assert_eq!(roll_calls, 0);
+    }
+
+    #[test]
+    fn occupied_actor_gate_blocks_destination_current_actor_without_reaction_roll() {
+        let mut roll_calls = 0;
+        let outcome = plan_occupied_actor_movement_gate(
+            OccupiedActorMovementContext {
+                destination_actor_is_current_actor: true,
+                ..occupied_actor_context()
+            },
+            || {
+                roll_calls += 1;
+                1
+            },
+        );
+
+        assert_eq!(
+            outcome,
+            OccupiedActorMovementOutcome {
+                decision: OccupiedActorMovementDecision::BlockMovement,
+                reaction_roll_1_to_10: None,
+                reset_destination_control: false,
+                message: None,
+            }
+        );
+        assert_eq!(roll_calls, 0);
+    }
+
+    #[test]
+    fn occupied_actor_gate_blocks_two_targeted_actors_without_reaction_roll() {
+        let mut roll_calls = 0;
+        let outcome = plan_occupied_actor_movement_gate(
+            OccupiedActorMovementContext {
+                mover_has_active_target: true,
+                destination_actor_has_active_target: true,
+                ..occupied_actor_context()
+            },
+            || {
+                roll_calls += 1;
+                1
+            },
+        );
+
+        assert_eq!(
+            outcome,
+            OccupiedActorMovementOutcome {
+                decision: OccupiedActorMovementDecision::BlockMovement,
+                reaction_roll_1_to_10: None,
+                reset_destination_control: false,
+                message: None,
+            }
+        );
+        assert_eq!(roll_calls, 0);
+    }
+
+    #[test]
+    fn occupied_actor_gate_high_reaction_roll_blocks_without_control_reset() {
+        let outcome = plan_occupied_actor_movement_gate(
+            OccupiedActorMovementContext {
+                mover_has_active_target: true,
+                destination_actor_flags_2d: ACTOR_FLAG_SPELLCAST_INTERRUPTIBLE_WHEN_BUMPED,
+                destination_actor_has_active_target_after_control_reset: true,
+                destination_visible_to_current_actor: true,
+                ..occupied_actor_context()
+            },
+            || OCCUPIED_ACTOR_CONTROL_RESET_ROLL_MAX_EXCLUSIVE,
+        );
+
+        assert_eq!(
+            outcome,
+            OccupiedActorMovementOutcome {
+                decision: OccupiedActorMovementDecision::BlockMovement,
+                reaction_roll_1_to_10: Some(OCCUPIED_ACTOR_CONTROL_RESET_ROLL_MAX_EXCLUSIVE),
+                reset_destination_control: false,
+                message: None,
+            }
+        );
+    }
+
+    #[test]
+    fn occupied_actor_gate_low_reaction_roll_resets_control_and_reports_spellcast_interrupt() {
+        let outcome = plan_occupied_actor_movement_gate(
+            OccupiedActorMovementContext {
+                destination_actor_has_active_target: true,
+                destination_actor_flags_2d: ACTOR_FLAG_SPELLCAST_INTERRUPTIBLE_WHEN_BUMPED,
+                destination_actor_has_active_target_after_control_reset: true,
+                destination_visible_to_current_actor: true,
+                ..occupied_actor_context()
+            },
+            || OCCUPIED_ACTOR_CONTROL_RESET_ROLL_MAX_EXCLUSIVE - 1,
+        );
+
+        assert_eq!(
+            outcome,
+            OccupiedActorMovementOutcome {
+                decision: OccupiedActorMovementDecision::BlockMovement,
+                reaction_roll_1_to_10: Some(OCCUPIED_ACTOR_CONTROL_RESET_ROLL_MAX_EXCLUSIVE - 1),
+                reset_destination_control: true,
+                message: Some(OccupiedActorMovementMessage::SpellcastInterrupted),
+            }
+        );
+    }
+
+    #[test]
+    fn occupied_actor_gate_spellcast_interrupt_message_needs_target_flag_and_visibility() {
+        for context in [
+            OccupiedActorMovementContext {
+                destination_actor_has_active_target: true,
+                destination_actor_flags_2d: 0,
+                destination_actor_has_active_target_after_control_reset: true,
+                destination_visible_to_current_actor: true,
+                ..occupied_actor_context()
+            },
+            OccupiedActorMovementContext {
+                destination_actor_has_active_target: true,
+                destination_actor_flags_2d: ACTOR_FLAG_SPELLCAST_INTERRUPTIBLE_WHEN_BUMPED,
+                destination_actor_has_active_target_after_control_reset: false,
+                destination_visible_to_current_actor: true,
+                ..occupied_actor_context()
+            },
+            OccupiedActorMovementContext {
+                destination_actor_has_active_target: true,
+                destination_actor_flags_2d: ACTOR_FLAG_SPELLCAST_INTERRUPTIBLE_WHEN_BUMPED,
+                destination_actor_has_active_target_after_control_reset: true,
+                destination_visible_to_current_actor: false,
+                ..occupied_actor_context()
+            },
+        ] {
+            let outcome = plan_occupied_actor_movement_gate(context, || {
+                OCCUPIED_ACTOR_CONTROL_RESET_ROLL_MAX_EXCLUSIVE - 1
+            });
+
+            assert_eq!(
+                outcome,
+                OccupiedActorMovementOutcome {
+                    decision: OccupiedActorMovementDecision::BlockMovement,
+                    reaction_roll_1_to_10: Some(
+                        OCCUPIED_ACTOR_CONTROL_RESET_ROLL_MAX_EXCLUSIVE - 1
+                    ),
+                    reset_destination_control: true,
+                    message: None,
+                }
+            );
+        }
     }
 
     #[test]

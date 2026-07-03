@@ -190,12 +190,20 @@ translation.
   support tile is found, the current actor gets
   `you can't walk with your feet dangling in the air`, pays the failed-turn
   cost through the `13b26` tail, and the helper returns `0`; non-current
-  actors block silently. The shared blocked-movement tail at `13b0e..13b3c`
-  compares the mover to the current actor globals `[4057:0143]/[4057:0145]`;
-  only the current actor calls helper `2bd6:2237` and adds its AX result to
-  actor word `+24` before returning `0`. The remaining helper body mixes
-  collision, combat/attack, sound, visual, and placement side effects and is
-  still split across later slices.
+  actors block silently. The occupied-destination actor gate at
+  `1371e..13820` routes current-actor movement into the interaction/attack
+  path, blocks non-current actors that bump the current actor, and blocks when
+  both mover and destination actor already have active targets. Otherwise it
+  rolls `07a53(10)`; rolls `7..=10` block immediately, while rolls `1..=6`
+  call the destination actor control reset helper with mode `1`. If the
+  destination actor still has an active target, its saved flag byte `+2d & 0x04`
+  is set, and it is visible from the current actor, the message
+  `the spellcast was interrupted` is emitted before blocking. The shared
+  blocked-movement tail at `13b0e..13b3c` compares the mover to the current
+  actor globals `[4057:0143]/[4057:0145]`; only the current actor calls helper
+  `2bd6:2237` and adds its AX result to actor word `+24` before returning `0`.
+  The remaining helper body mixes collision, combat/attack, sound, visual, and
+  placement side effects and is still split across later slices.
 - `254c:2725` (`27be5` flat): adventure-effect callback selector `78`, cure
   blindness. It tests source byte `+30 & 0x80`; when set, it emits either
   `you can see again!` for the global current actor pointer
@@ -649,6 +657,12 @@ translation.
   eight neighboring keypad tiles for original support tile values `3` or `8`,
   reports the player/visible-monster push-off messages, and reports the
   current-actor failed-turn-cost path when no support tile is available.
+- `qmajik::game::movement::plan_occupied_actor_movement_gate`: translation of
+  the `127b:0c00` occupied-destination actor gate at `1371e..13820`. It
+  distinguishes current-player interaction from blocked non-current movement,
+  preserves the `07a53(10)` reaction roll threshold, reports when destination
+  control would be reset, and exposes the visible spellcast-interruption
+  message as a movement-domain event.
 - `qmajik::game::movement::finish_blocked_direct_actor_movement`: translation
   of the `127b:0c00` blocked movement tail at `13b0e..13b3c`. It adds the
   supplied current-actor movement cost to the actor turn-delay accumulator only
