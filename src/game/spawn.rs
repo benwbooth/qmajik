@@ -501,6 +501,25 @@ pub fn spawn_child_group_word_index(words: &[u16], one_based_group: u16) -> usiz
     0
 }
 
+pub fn resolve_spawn_child_group_word_index(
+    arg_10: i16,
+    words: &[u16],
+    definitions: &[SpawnChildDefinition],
+    depth: i16,
+    roll_1_to_count: u16,
+) -> Option<usize> {
+    if arg_10 >= 0 {
+        return Some(arg_10 as usize);
+    }
+
+    let count = spawn_child_group_count_for_depth(words, definitions, depth);
+    if count == 0 {
+        None
+    } else {
+        Some(spawn_child_group_word_index(words, roll_1_to_count))
+    }
+}
+
 fn nonnegative_index(value: i16) -> Option<usize> {
     usize::try_from(value).ok()
 }
@@ -1063,6 +1082,39 @@ mod tests {
         assert_eq!(spawn_child_group_word_index(&words, 3), 5);
         assert_eq!(spawn_child_group_word_index(&words, 4), 0);
         assert_eq!(spawn_child_group_word_index(&[], 1), 0);
+    }
+
+    #[test]
+    fn resolve_spawn_child_group_word_index_matches_function_0e7c6_arg_10_resolution() {
+        let definitions = [
+            SpawnChildDefinition {
+                minimum_depth_word_06: 0,
+            },
+            SpawnChildDefinition {
+                minimum_depth_word_06: 1,
+            },
+            SpawnChildDefinition {
+                minimum_depth_word_06: 3,
+            },
+        ];
+        let words = [1, 0, 2, 0, 0];
+
+        assert_eq!(
+            resolve_spawn_child_group_word_index(4, &words, &definitions, 1, 1),
+            Some(4)
+        );
+        assert_eq!(
+            resolve_spawn_child_group_word_index(-1, &words, &definitions, 2, 2),
+            Some(2)
+        );
+        assert_eq!(
+            resolve_spawn_child_group_word_index(-1, &words, &definitions, 0, 1),
+            None
+        );
+        assert_eq!(
+            resolve_spawn_child_group_word_index(-1, &[0], &definitions, 10, 1),
+            None
+        );
     }
 
     #[test]

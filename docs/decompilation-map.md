@@ -178,7 +178,12 @@ translation.
   `+08 = 0x0099`, `+0e = 0x0408`, `+12 = 0` for depth `< 3` else
   `07a53(3) + depth / 3`; and `+08 = 0x009a`, `+0e = 0x0409`,
   `+12 = 0` for depth `< 3` else `07a53(depth / 3)`. A final
-  `07a53(0x14) < 0x0b` jumps to finalization.
+  `07a53(0x14) < 0x0b` jumps to finalization. Child-group selection at
+  `0ebda..0ec11`: if argument `+10` is nonnegative, it is used directly as a
+  word index into variant list `+19/+1b`; otherwise helper `0e2e3` counts
+  eligible groups, zero count jumps to finalization, and nonzero count rolls
+  `07a53(count)` before helper `0e35d` maps the one-based group to the word
+  index stored back into argument `+10`.
 - `0f4df`: interaction/message side effects around current entity/tile flags.
 
 ## Rust Translation Policy
@@ -252,6 +257,6 @@ translation.
   `0e22d` depth/limit-bounded variant counting. It also models the proven
   spawned-record field initialization and after-head list insertion from
   `0e896..0e94a`, helper behavior for `0e259`, `0e2e3`, and `0e35d`, and
-  child/effect specifications from `0e94a..0ebda`. This does not yet translate
-  allocation, descriptor child chains, or placement side effects later in
-  `0e7c6`.
+  child/effect specifications from `0e94a..0ebda`, plus child-group argument
+  resolution from `0ebda..0ec11`. This does not yet translate allocation,
+  descriptor child chains, or placement side effects later in `0e7c6`.
