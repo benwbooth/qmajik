@@ -147,7 +147,13 @@ translation.
   `severely injured`. Current defenders use the `you are` subject and flush
   output. Non-current defenders build `the <name-or-monster> is ...`, using the
   visibility helper `041d:0ea1` to choose a named visible monster or generic
-  monster text; only current or visible defenders flush the buffered line.
+  monster text; only current or visible defenders flush the buffered line. The
+  aftermath slice `34693:0755..0907` refreshes the current defender display,
+  rolls `07a53(20)` for untargeted non-current defenders and emits
+  `it screams out in pain!` when the one-based roll is below `3`, calls death
+  cleanup only for negative hit points, removes after-hit status effect code
+  `0x001a`, then handles `the spellcast is interrupted!` or `it wakes up!`
+  visibility text before calling final defender control reset mode `1`.
 - `2bd6:2296` (`2dff6` flat): generic adventure effect score service used by
   line-of-sight and related effect code paths. It starts from the supplied
   score, scans the source record's direct child/effect list at `+08` for
@@ -961,6 +967,12 @@ translation.
   HP ratio zero, the original skipped ratio-`1` injury text, severity buckets,
   current/visible/hidden defender subjects, and the current-or-visible display
   flush gate.
+- `qmajik::game::combat::plan_connected_melee_aftermath`: post-wound side
+  effect planning slice from connected-hit helper `337f:0ea3`. It preserves the
+  current-defender display refresh, untargeted defender pain-scream roll, strict
+  negative-HP death cleanup gate, disabled-actor early exit, after-hit status
+  effect removal, spellcast interruption text, wake text, untargeted reaction
+  flag clearing, and final defender control reset mode.
 - `qmajik::game::movement::plan_empty_destination_movement_entry`:
   translation of the `127b:0c00` empty-destination entry gate at
   `13885..138f2`. It preserves the map-entry helper result, the wall-entry

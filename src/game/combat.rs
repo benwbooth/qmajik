@@ -31,6 +31,14 @@ pub const CONNECTED_MELEE_WOUND_BADLY_DAMAGED_RATIO: i16 = 2;
 pub const CONNECTED_MELEE_WOUND_WOUNDED_RATIO: i16 = 3;
 pub const CONNECTED_MELEE_WOUND_SERIOUSLY_WOUNDED_RATIO: i16 = 4;
 pub const CONNECTED_MELEE_WOUND_SEVERELY_INJURED_MIN_RATIO: i16 = 5;
+pub const CONNECTED_MELEE_PAIN_SCREAM_ROLL_LIMIT: u16 = 20;
+pub const CONNECTED_MELEE_PAIN_SCREAM_ROLL_MAX_EXCLUSIVE: u16 = 3;
+pub const CONNECTED_MELEE_AFTER_HIT_STATUS_EFFECT_CODE: u16 = 0x001a;
+pub const CONNECTED_MELEE_DISABLED_ACTOR_FLAG: u8 = 0x80;
+pub const CONNECTED_MELEE_SKIP_WAKE_AND_CONTROL_FLAG: u8 = 0x01;
+pub const CONNECTED_MELEE_WAKE_MESSAGE_FLAG: u8 = 0x02;
+pub const CONNECTED_MELEE_SPELLCAST_INTERRUPT_MESSAGE_FLAG: u8 = 0x04;
+pub const CONNECTED_MELEE_NO_TARGET_REACTION_CLEAR_FLAG: u8 = 0x01;
 pub const ATTACK_TURN_DELAY_COMBAT_POWER_EFFECT_CODE: u16 = MELEE_COMBAT_POWER_EFFECT_CODE;
 pub const ATTACK_TURN_DELAY_PHYSICAL_CAPACITY_EFFECT_CODE: u16 = 0x0406;
 pub const ATTACK_TURN_DELAY_TIER_TWO_MIN_SCORE: i16 = 11;
@@ -239,6 +247,38 @@ pub struct ConnectedMeleeWoundReportPlan {
     pub defender_wound_report: Option<ConnectedMeleeWoundReport>,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ConnectedMeleeAftermathContext {
+    pub defender_is_current_actor: bool,
+    pub defender_has_active_target: bool,
+    pub defender_visible_to_current_actor: bool,
+    pub defender_hit_points_after: i16,
+    /// Original actor record byte +2d.
+    pub defender_state_flags: u8,
+    /// Original actor record byte +30.
+    pub defender_reaction_flags: u8,
+    pub defender_has_after_hit_status_effect: bool,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ConnectedMeleeAftermathPlan {
+    pub refreshes_current_defender_display: bool,
+    pub pain_scream_roll_1_to_20: Option<u16>,
+    pub emits_pain_scream: bool,
+    pub refreshes_pain_scream_display: bool,
+    pub calls_death_cleanup: bool,
+    pub exits_after_disabled_actor_flag: bool,
+    pub removes_after_hit_status_effect: bool,
+    pub exits_after_skip_wake_control_flag: bool,
+    pub clears_no_target_reaction_flag: bool,
+    pub defender_reaction_flags_after: u8,
+    pub emits_spellcast_interrupted: bool,
+    pub emits_wake_message: bool,
+    pub resets_defender_control: bool,
+    pub defender_control_mode: Option<u16>,
+    pub dos_return: i16,
+}
+
 pub fn resolve_melee_hit_attempt<R, C>(
     context: MeleeHitAttemptContext,
     mut roll_1_to_100: R,
@@ -312,6 +352,79 @@ pub fn plan_connected_melee_wound_report(
         wound_ratio,
         defender_wound_report,
     }
+}
+
+pub fn plan_connected_melee_aftermath<R>(
+    context: ConnectedMeleeAftermathContext,
+    mut roll_1_to_20: R,
+) -> ConnectedMeleeAftermathPlan
+where
+    R: FnMut() -> u16,
+{
+    let mut plan = ConnectedMeleeAftermathPlan {
+        refreshes_current_defender_display: false,
+        pain_scream_roll_1_to_20: None,
+        emits_pain_scream: false,
+        refreshes_pain_scream_display: false,
+        calls_death_cleanup: context.defender_hit_points_after < 0,
+        exits_after_disabled_actor_flag: false,
+        removes_after_hit_status_effect: false,
+        exits_after_skip_wake_control_flag: false,
+        clears_no_target_reaction_flag: false,
+        defender_reaction_flags_after: context.defender_reaction_flags,
+        emits_spellcast_interrupted: false,
+        emits_wake_message: false,
+        resets_defender_control: false,
+        defender_control_mode: None,
+        dos_return: 1,
+    };
+
+    if context.defender_is_current_actor {
+        plan.refreshes_current_defender_display = true;
+    } else if !context.defender_has_active_target {
+        let pain_scream_roll = roll_1_to_20();
+        plan.pain_scream_roll_1_to_20 = Some(pain_scream_roll);
+        if pain_scream_roll < CONNECTED_MELEE_PAIN_SCREAM_ROLL_MAX_EXCLUSIVE {
+            plan.emits_pain_scream = true;
+            plan.refreshes_pain_scream_display = true;
+        }
+    }
+
+    if context.defender_state_flags & CONNECTED_MELEE_DISABLED_ACTOR_FLAG != 0 {
+        plan.exits_after_disabled_actor_flag = true;
+        return plan;
+    }
+
+    plan.removes_after_hit_status_effect = context.defender_has_after_hit_status_effect;
+
+    if context.defender_is_current_actor || context.defender_has_active_target {
+        if context.defender_state_flags & CONNECTED_MELEE_SKIP_WAKE_AND_CONTROL_FLAG != 0 {
+            plan.exits_after_skip_wake_control_flag = true;
+            return plan;
+        }
+
+        if context.defender_visible_to_current_actor {
+            if context.defender_state_flags & CONNECTED_MELEE_SPELLCAST_INTERRUPT_MESSAGE_FLAG != 0
+            {
+                plan.emits_spellcast_interrupted = true;
+            } else {
+                plan.emits_wake_message = true;
+            }
+        }
+    } else {
+        plan.clears_no_target_reaction_flag = true;
+        plan.defender_reaction_flags_after &= !CONNECTED_MELEE_NO_TARGET_REACTION_CLEAR_FLAG;
+
+        if context.defender_state_flags & CONNECTED_MELEE_WAKE_MESSAGE_FLAG != 0
+            && context.defender_visible_to_current_actor
+        {
+            plan.emits_wake_message = true;
+        }
+    }
+
+    plan.resets_defender_control = true;
+    plan.defender_control_mode = Some(MELEE_DEFENDER_CONTROL_RESET_MODE);
+    plan
 }
 
 pub fn resolve_connected_melee_hit_damage(
@@ -634,6 +747,18 @@ mod tests {
             defender_status_hit_modifier_score: 0,
             combatants_visible_to_each_other: true,
             defender_avoidance_effect_magnitude: None,
+        }
+    }
+
+    fn aftermath_context() -> ConnectedMeleeAftermathContext {
+        ConnectedMeleeAftermathContext {
+            defender_is_current_actor: false,
+            defender_has_active_target: false,
+            defender_visible_to_current_actor: true,
+            defender_hit_points_after: 12,
+            defender_state_flags: 0,
+            defender_reaction_flags: CONNECTED_MELEE_NO_TARGET_REACTION_CLEAR_FLAG | 0x10,
+            defender_has_after_hit_status_effect: false,
         }
     }
 
@@ -996,6 +1121,121 @@ mod tests {
                 flushes_to_display: false,
             })
         );
+    }
+
+    #[test]
+    fn connected_melee_aftermath_refreshes_current_defender_and_can_skip_wake_control() {
+        let mut context = aftermath_context();
+        context.defender_is_current_actor = true;
+        context.defender_has_active_target = false;
+        context.defender_state_flags = CONNECTED_MELEE_SKIP_WAKE_AND_CONTROL_FLAG;
+        context.defender_has_after_hit_status_effect = true;
+        let mut roll_calls = 0;
+
+        let plan = plan_connected_melee_aftermath(context, || {
+            roll_calls += 1;
+            1
+        });
+
+        assert_eq!(roll_calls, 0);
+        assert!(plan.refreshes_current_defender_display);
+        assert_eq!(plan.pain_scream_roll_1_to_20, None);
+        assert!(plan.removes_after_hit_status_effect);
+        assert!(plan.exits_after_skip_wake_control_flag);
+        assert!(!plan.emits_wake_message);
+        assert!(!plan.resets_defender_control);
+        assert_eq!(plan.dos_return, 1);
+    }
+
+    #[test]
+    fn connected_melee_aftermath_low_pain_roll_screams_and_wakes_visible_untargeted_defender() {
+        let mut context = aftermath_context();
+        context.defender_state_flags = CONNECTED_MELEE_WAKE_MESSAGE_FLAG;
+        context.defender_reaction_flags = CONNECTED_MELEE_NO_TARGET_REACTION_CLEAR_FLAG | 0x10;
+        let mut roll_calls = 0;
+
+        let plan = plan_connected_melee_aftermath(context, || {
+            roll_calls += 1;
+            CONNECTED_MELEE_PAIN_SCREAM_ROLL_MAX_EXCLUSIVE - 1
+        });
+
+        assert_eq!(roll_calls, 1);
+        assert_eq!(
+            plan.pain_scream_roll_1_to_20,
+            Some(CONNECTED_MELEE_PAIN_SCREAM_ROLL_MAX_EXCLUSIVE - 1)
+        );
+        assert!(plan.emits_pain_scream);
+        assert!(plan.refreshes_pain_scream_display);
+        assert!(plan.clears_no_target_reaction_flag);
+        assert_eq!(plan.defender_reaction_flags_after, 0x10);
+        assert!(plan.emits_wake_message);
+        assert!(!plan.emits_spellcast_interrupted);
+        assert!(plan.resets_defender_control);
+        assert_eq!(
+            plan.defender_control_mode,
+            Some(MELEE_DEFENDER_CONTROL_RESET_MODE)
+        );
+    }
+
+    #[test]
+    fn connected_melee_aftermath_targeted_spellcast_interrupts_without_pain_roll() {
+        let mut context = aftermath_context();
+        context.defender_has_active_target = true;
+        context.defender_state_flags = CONNECTED_MELEE_SPELLCAST_INTERRUPT_MESSAGE_FLAG;
+        let mut roll_calls = 0;
+
+        let plan = plan_connected_melee_aftermath(context, || {
+            roll_calls += 1;
+            1
+        });
+
+        assert_eq!(roll_calls, 0);
+        assert_eq!(plan.pain_scream_roll_1_to_20, None);
+        assert!(!plan.clears_no_target_reaction_flag);
+        assert!(plan.emits_spellcast_interrupted);
+        assert!(!plan.emits_wake_message);
+        assert!(plan.resets_defender_control);
+    }
+
+    #[test]
+    fn connected_melee_aftermath_disabled_actor_exits_after_death_check() {
+        let mut context = aftermath_context();
+        context.defender_hit_points_after = -1;
+        context.defender_state_flags =
+            CONNECTED_MELEE_DISABLED_ACTOR_FLAG | CONNECTED_MELEE_WAKE_MESSAGE_FLAG;
+        context.defender_has_after_hit_status_effect = true;
+
+        let plan = plan_connected_melee_aftermath(context, || {
+            CONNECTED_MELEE_PAIN_SCREAM_ROLL_MAX_EXCLUSIVE
+        });
+
+        assert!(plan.calls_death_cleanup);
+        assert!(plan.exits_after_disabled_actor_flag);
+        assert!(!plan.removes_after_hit_status_effect);
+        assert!(!plan.clears_no_target_reaction_flag);
+        assert!(!plan.emits_wake_message);
+        assert!(!plan.resets_defender_control);
+    }
+
+    #[test]
+    fn connected_melee_aftermath_high_pain_roll_still_removes_status_and_resets_control() {
+        let mut context = aftermath_context();
+        context.defender_has_after_hit_status_effect = true;
+        context.defender_visible_to_current_actor = false;
+
+        let plan = plan_connected_melee_aftermath(context, || {
+            CONNECTED_MELEE_PAIN_SCREAM_ROLL_MAX_EXCLUSIVE
+        });
+
+        assert_eq!(
+            plan.pain_scream_roll_1_to_20,
+            Some(CONNECTED_MELEE_PAIN_SCREAM_ROLL_MAX_EXCLUSIVE)
+        );
+        assert!(!plan.emits_pain_scream);
+        assert!(plan.removes_after_hit_status_effect);
+        assert!(plan.clears_no_target_reaction_flag);
+        assert!(!plan.emits_wake_message);
+        assert!(plan.resets_defender_control);
     }
 
     #[test]
