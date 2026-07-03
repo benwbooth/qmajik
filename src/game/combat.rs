@@ -32,6 +32,15 @@ pub const CONNECTED_MELEE_WEAPON_CORROSION_SOUND_SELECTOR: u16 = 19;
 pub const CONNECTED_MELEE_WEAPON_DESCRIPTOR_DAMAGE_FLAG: u16 =
     MELEE_EQUIPPED_ATTACK_ITEM_DESCRIPTOR_FLAG;
 pub const CONNECTED_MELEE_WEAPON_HIT_EFFECT_CODE: u16 = 0x0402;
+pub const CONNECTED_MELEE_HIT_EFFECT_RESOLVER_WEAPON_MARKER_EFFECT_CODE: u16 = 0x0004;
+pub const CONNECTED_MELEE_HIT_EFFECT_RESOLVER_MAJOR_DEFENDER_EFFECT_CODE: u16 = 0x009c;
+pub const CONNECTED_MELEE_HIT_EFFECT_RESOLVER_MODERATE_DEFENDER_EFFECT_CODE: u16 = 0x009f;
+pub const CONNECTED_MELEE_HIT_EFFECT_RESOLVER_MINOR_DEFENDER_EFFECT_CODE: u16 = 0x00a0;
+pub const CONNECTED_MELEE_HIT_EFFECT_RESOLVER_MAJOR_WEAPON_MARKER_WORD: u16 = 0x0036;
+pub const CONNECTED_MELEE_HIT_EFFECT_RESOLVER_MODERATE_WEAPON_MARKER_WORD: u16 = 0x002e;
+pub const CONNECTED_MELEE_HIT_EFFECT_RESOLVER_MINOR_WEAPON_MARKER_WORD: u16 = 0x0024;
+pub const CONNECTED_MELEE_HIT_EFFECT_RESOLVER_FOLLOWUP_ROLL_LIMIT: u16 = 20;
+pub const CONNECTED_MELEE_HIT_EFFECT_RESOLVER_FOLLOWUP_ROLL_MAX_EXCLUSIVE: u16 = 3;
 pub const CONNECTED_MELEE_DEFENDER_HIT_EFFECT_CODE: u16 = 0x0405;
 pub const CONNECTED_MELEE_PROTECTIVE_ITEM_BLOCK_EFFECT_CODE: u16 = 0x008e;
 pub const CONNECTED_MELEE_PROTECTIVE_ITEM_COMBAT_POWER_EFFECT_CODE: u16 =
@@ -319,6 +328,73 @@ pub struct ConnectedMeleeWeaponHitEffectPlan {
     pub hit_effect_resolver_damage: Option<i16>,
     pub damage_after_hit_effects: i16,
     pub exits_after_hit_effect_resolver_disabled_defender: bool,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ConnectedMeleeWeaponInjuryTier {
+    Major,
+    Moderate,
+    Minor,
+}
+
+impl ConnectedMeleeWeaponInjuryTier {
+    pub const fn defender_reaction_effect_code(self) -> u16 {
+        match self {
+            Self::Major => CONNECTED_MELEE_HIT_EFFECT_RESOLVER_MAJOR_DEFENDER_EFFECT_CODE,
+            Self::Moderate => CONNECTED_MELEE_HIT_EFFECT_RESOLVER_MODERATE_DEFENDER_EFFECT_CODE,
+            Self::Minor => CONNECTED_MELEE_HIT_EFFECT_RESOLVER_MINOR_DEFENDER_EFFECT_CODE,
+        }
+    }
+
+    pub const fn expected_weapon_marker_word(self) -> u16 {
+        match self {
+            Self::Major => CONNECTED_MELEE_HIT_EFFECT_RESOLVER_MAJOR_WEAPON_MARKER_WORD,
+            Self::Moderate => CONNECTED_MELEE_HIT_EFFECT_RESOLVER_MODERATE_WEAPON_MARKER_WORD,
+            Self::Minor => CONNECTED_MELEE_HIT_EFFECT_RESOLVER_MINOR_WEAPON_MARKER_WORD,
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ConnectedMeleeWeaponInjuryTierEvidence {
+    pub defender_has_reaction_effect: bool,
+    pub weapon_has_marker_effect: bool,
+    pub weapon_marker_word_12: Option<u16>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ConnectedMeleeHitEffectResolverContext {
+    pub running_damage_before: i16,
+    pub major_injury: ConnectedMeleeWeaponInjuryTierEvidence,
+    pub moderate_injury: ConnectedMeleeWeaponInjuryTierEvidence,
+    pub minor_injury: ConnectedMeleeWeaponInjuryTierEvidence,
+    pub followup_roll_1_to_20: u16,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ConnectedMeleeWeaponInjuryTierCheck {
+    pub tier: ConnectedMeleeWeaponInjuryTier,
+    pub defender_reaction_effect_code: u16,
+    pub defender_reaction_effect_present: bool,
+    pub checked_weapon_marker_effect_code: Option<u16>,
+    pub weapon_marker_effect_present: Option<bool>,
+    pub weapon_marker_word_12: Option<u16>,
+    pub expected_weapon_marker_word_12: Option<u16>,
+    pub matched: bool,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ConnectedMeleeHitEffectResolverPlan {
+    pub checked_tiers: Vec<ConnectedMeleeWeaponInjuryTierCheck>,
+    pub selected_tier: Option<ConnectedMeleeWeaponInjuryTier>,
+    pub emits_defender_name_message: bool,
+    pub emits_selected_tier_message: Option<ConnectedMeleeWeaponInjuryTier>,
+    pub flushes_display: bool,
+    pub followup_roll_1_to_20: Option<u16>,
+    pub creates_followup_effect_child: bool,
+    pub calls_followup_effect_attachment: bool,
+    pub calls_followup_effect_service: bool,
+    pub damage_after_resolver: i16,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -753,6 +829,64 @@ pub fn plan_connected_melee_defender_hit_effects(
     }
 }
 
+pub fn plan_connected_melee_hit_effect_resolver(
+    context: ConnectedMeleeHitEffectResolverContext,
+) -> ConnectedMeleeHitEffectResolverPlan {
+    let mut checked_tiers = Vec::new();
+    let mut selected_tier = None;
+
+    for tier in [
+        ConnectedMeleeWeaponInjuryTier::Major,
+        ConnectedMeleeWeaponInjuryTier::Moderate,
+        ConnectedMeleeWeaponInjuryTier::Minor,
+    ] {
+        let evidence = context.injury_tier_evidence(tier);
+        let checks_weapon_marker = evidence.defender_has_reaction_effect;
+        let weapon_marker_word_matches = evidence.weapon_has_marker_effect
+            && evidence.weapon_marker_word_12 == Some(tier.expected_weapon_marker_word());
+        let matched = checks_weapon_marker && weapon_marker_word_matches;
+
+        checked_tiers.push(ConnectedMeleeWeaponInjuryTierCheck {
+            tier,
+            defender_reaction_effect_code: tier.defender_reaction_effect_code(),
+            defender_reaction_effect_present: evidence.defender_has_reaction_effect,
+            checked_weapon_marker_effect_code: checks_weapon_marker
+                .then_some(CONNECTED_MELEE_HIT_EFFECT_RESOLVER_WEAPON_MARKER_EFFECT_CODE),
+            weapon_marker_effect_present: checks_weapon_marker
+                .then_some(evidence.weapon_has_marker_effect),
+            weapon_marker_word_12: checks_weapon_marker
+                .then_some(evidence.weapon_marker_word_12)
+                .flatten(),
+            expected_weapon_marker_word_12: checks_weapon_marker
+                .then_some(tier.expected_weapon_marker_word()),
+            matched,
+        });
+
+        if matched {
+            selected_tier = Some(tier);
+            break;
+        }
+    }
+
+    let followup_roll_1_to_20 = selected_tier.map(|_| context.followup_roll_1_to_20);
+    let creates_followup_effect_child = followup_roll_1_to_20
+        .map(|roll| roll < CONNECTED_MELEE_HIT_EFFECT_RESOLVER_FOLLOWUP_ROLL_MAX_EXCLUSIVE)
+        .unwrap_or(false);
+
+    ConnectedMeleeHitEffectResolverPlan {
+        checked_tiers,
+        selected_tier,
+        emits_defender_name_message: selected_tier.is_some(),
+        emits_selected_tier_message: selected_tier,
+        flushes_display: selected_tier.is_some(),
+        followup_roll_1_to_20,
+        creates_followup_effect_child,
+        calls_followup_effect_attachment: creates_followup_effect_child,
+        calls_followup_effect_service: creates_followup_effect_child,
+        damage_after_resolver: context.running_damage_before,
+    }
+}
+
 pub fn plan_connected_melee_protective_item_damage_adjustment(
     context: ConnectedMeleeProtectiveItemDamageAdjustmentContext,
 ) -> ConnectedMeleeProtectiveItemDamageAdjustmentPlan {
@@ -1113,6 +1247,19 @@ fn subtract_protective_item_durability_byte(durability: u8, reduction: i16) -> u
     durability.wrapping_sub(reduction as u8)
 }
 
+impl ConnectedMeleeHitEffectResolverContext {
+    const fn injury_tier_evidence(
+        &self,
+        tier: ConnectedMeleeWeaponInjuryTier,
+    ) -> ConnectedMeleeWeaponInjuryTierEvidence {
+        match tier {
+            ConnectedMeleeWeaponInjuryTier::Major => self.major_injury,
+            ConnectedMeleeWeaponInjuryTier::Moderate => self.moderate_injury,
+            ConnectedMeleeWeaponInjuryTier::Minor => self.minor_injury,
+        }
+    }
+}
+
 pub const fn connected_melee_wound_ratio(
     defender_max_hit_points: i16,
     defender_hit_points_after: i16,
@@ -1453,6 +1600,28 @@ mod tests {
             defender_disabled_after_weapon_hit_effect: false,
             hit_effect_resolver_damage: 17,
             defender_disabled_after_hit_effect_resolver: false,
+        }
+    }
+
+    fn injury_tier_evidence(
+        defender_has_reaction_effect: bool,
+        weapon_has_marker_effect: bool,
+        weapon_marker_word_12: Option<u16>,
+    ) -> ConnectedMeleeWeaponInjuryTierEvidence {
+        ConnectedMeleeWeaponInjuryTierEvidence {
+            defender_has_reaction_effect,
+            weapon_has_marker_effect,
+            weapon_marker_word_12,
+        }
+    }
+
+    fn hit_effect_resolver_context() -> ConnectedMeleeHitEffectResolverContext {
+        ConnectedMeleeHitEffectResolverContext {
+            running_damage_before: 13,
+            major_injury: injury_tier_evidence(false, false, None),
+            moderate_injury: injury_tier_evidence(false, false, None),
+            minor_injury: injury_tier_evidence(false, false, None),
+            followup_roll_1_to_20: 3,
         }
     }
 
@@ -2056,6 +2225,183 @@ mod tests {
             plan.damage_after_hit_effects,
             context.hit_effect_resolver_damage
         );
+    }
+
+    #[test]
+    fn connected_melee_hit_effect_resolver_tier_codes_match_recovered_table() {
+        assert_eq!(
+            ConnectedMeleeWeaponInjuryTier::Major.defender_reaction_effect_code(),
+            CONNECTED_MELEE_HIT_EFFECT_RESOLVER_MAJOR_DEFENDER_EFFECT_CODE
+        );
+        assert_eq!(
+            ConnectedMeleeWeaponInjuryTier::Major.expected_weapon_marker_word(),
+            CONNECTED_MELEE_HIT_EFFECT_RESOLVER_MAJOR_WEAPON_MARKER_WORD
+        );
+        assert_eq!(
+            ConnectedMeleeWeaponInjuryTier::Moderate.defender_reaction_effect_code(),
+            CONNECTED_MELEE_HIT_EFFECT_RESOLVER_MODERATE_DEFENDER_EFFECT_CODE
+        );
+        assert_eq!(
+            ConnectedMeleeWeaponInjuryTier::Moderate.expected_weapon_marker_word(),
+            CONNECTED_MELEE_HIT_EFFECT_RESOLVER_MODERATE_WEAPON_MARKER_WORD
+        );
+        assert_eq!(
+            ConnectedMeleeWeaponInjuryTier::Minor.defender_reaction_effect_code(),
+            CONNECTED_MELEE_HIT_EFFECT_RESOLVER_MINOR_DEFENDER_EFFECT_CODE
+        );
+        assert_eq!(
+            ConnectedMeleeWeaponInjuryTier::Minor.expected_weapon_marker_word(),
+            CONNECTED_MELEE_HIT_EFFECT_RESOLVER_MINOR_WEAPON_MARKER_WORD
+        );
+    }
+
+    #[test]
+    fn connected_melee_hit_effect_resolver_returns_damage_when_no_tier_matches() {
+        let context = hit_effect_resolver_context();
+
+        let plan = plan_connected_melee_hit_effect_resolver(context);
+
+        assert_eq!(plan.selected_tier, None);
+        assert_eq!(plan.checked_tiers.len(), 3);
+        assert!(plan
+            .checked_tiers
+            .iter()
+            .all(|tier_check| !tier_check.defender_reaction_effect_present));
+        assert!(plan.checked_tiers.iter().all(|tier_check| {
+            tier_check.checked_weapon_marker_effect_code.is_none()
+                && tier_check.weapon_marker_effect_present.is_none()
+        }));
+        assert!(!plan.emits_defender_name_message);
+        assert_eq!(plan.emits_selected_tier_message, None);
+        assert!(!plan.flushes_display);
+        assert_eq!(plan.followup_roll_1_to_20, None);
+        assert_eq!(plan.damage_after_resolver, context.running_damage_before);
+    }
+
+    #[test]
+    fn connected_melee_hit_effect_resolver_checks_weapon_marker_only_after_defender_effect() {
+        let mut context = hit_effect_resolver_context();
+        context.major_injury = injury_tier_evidence(true, false, None);
+
+        let plan = plan_connected_melee_hit_effect_resolver(context);
+        let major_check = plan.checked_tiers[0];
+        let moderate_check = plan.checked_tiers[1];
+
+        assert_eq!(major_check.tier, ConnectedMeleeWeaponInjuryTier::Major);
+        assert_eq!(
+            major_check.checked_weapon_marker_effect_code,
+            Some(CONNECTED_MELEE_HIT_EFFECT_RESOLVER_WEAPON_MARKER_EFFECT_CODE)
+        );
+        assert_eq!(major_check.weapon_marker_effect_present, Some(false));
+        assert_eq!(major_check.expected_weapon_marker_word_12, Some(0x0036));
+        assert!(!major_check.matched);
+
+        assert_eq!(
+            moderate_check.tier,
+            ConnectedMeleeWeaponInjuryTier::Moderate
+        );
+        assert_eq!(moderate_check.checked_weapon_marker_effect_code, None);
+        assert_eq!(moderate_check.weapon_marker_effect_present, None);
+        assert_eq!(moderate_check.expected_weapon_marker_word_12, None);
+    }
+
+    #[test]
+    fn connected_melee_hit_effect_resolver_rejects_wrong_weapon_marker_word() {
+        let mut context = hit_effect_resolver_context();
+        context.major_injury = injury_tier_evidence(true, true, Some(0xffff));
+
+        let plan = plan_connected_melee_hit_effect_resolver(context);
+        let major_check = plan.checked_tiers[0];
+
+        assert_eq!(plan.selected_tier, None);
+        assert_eq!(major_check.weapon_marker_word_12, Some(0xffff));
+        assert_eq!(
+            major_check.expected_weapon_marker_word_12,
+            Some(CONNECTED_MELEE_HIT_EFFECT_RESOLVER_MAJOR_WEAPON_MARKER_WORD)
+        );
+        assert!(!major_check.matched);
+    }
+
+    #[test]
+    fn connected_melee_hit_effect_resolver_preserves_original_tier_priority() {
+        let mut context = hit_effect_resolver_context();
+        context.major_injury = injury_tier_evidence(
+            true,
+            true,
+            Some(CONNECTED_MELEE_HIT_EFFECT_RESOLVER_MAJOR_WEAPON_MARKER_WORD),
+        );
+        context.moderate_injury = injury_tier_evidence(
+            true,
+            true,
+            Some(CONNECTED_MELEE_HIT_EFFECT_RESOLVER_MODERATE_WEAPON_MARKER_WORD),
+        );
+
+        let plan = plan_connected_melee_hit_effect_resolver(context);
+
+        assert_eq!(
+            plan.selected_tier,
+            Some(ConnectedMeleeWeaponInjuryTier::Major)
+        );
+        assert_eq!(plan.checked_tiers.len(), 1);
+        assert!(plan.checked_tiers[0].matched);
+        assert!(plan.emits_defender_name_message);
+        assert_eq!(
+            plan.emits_selected_tier_message,
+            Some(ConnectedMeleeWeaponInjuryTier::Major)
+        );
+        assert!(plan.flushes_display);
+        assert_eq!(plan.followup_roll_1_to_20, Some(3));
+        assert_eq!(plan.damage_after_resolver, context.running_damage_before);
+    }
+
+    #[test]
+    fn connected_melee_hit_effect_resolver_selects_later_tier_after_earlier_miss() {
+        let mut context = hit_effect_resolver_context();
+        context.major_injury = injury_tier_evidence(true, true, Some(0xffff));
+        context.moderate_injury = injury_tier_evidence(
+            true,
+            true,
+            Some(CONNECTED_MELEE_HIT_EFFECT_RESOLVER_MODERATE_WEAPON_MARKER_WORD),
+        );
+
+        let plan = plan_connected_melee_hit_effect_resolver(context);
+
+        assert_eq!(
+            plan.selected_tier,
+            Some(ConnectedMeleeWeaponInjuryTier::Moderate)
+        );
+        assert_eq!(plan.checked_tiers.len(), 2);
+        assert!(!plan.checked_tiers[0].matched);
+        assert!(plan.checked_tiers[1].matched);
+    }
+
+    #[test]
+    fn connected_melee_hit_effect_resolver_followup_roll_must_be_below_three() {
+        let mut context = hit_effect_resolver_context();
+        context.minor_injury = injury_tier_evidence(
+            true,
+            true,
+            Some(CONNECTED_MELEE_HIT_EFFECT_RESOLVER_MINOR_WEAPON_MARKER_WORD),
+        );
+
+        let miss = plan_connected_melee_hit_effect_resolver(context);
+
+        assert_eq!(
+            miss.selected_tier,
+            Some(ConnectedMeleeWeaponInjuryTier::Minor)
+        );
+        assert_eq!(miss.followup_roll_1_to_20, Some(3));
+        assert!(!miss.creates_followup_effect_child);
+        assert!(!miss.calls_followup_effect_attachment);
+        assert!(!miss.calls_followup_effect_service);
+
+        context.followup_roll_1_to_20 = 2;
+        let hit = plan_connected_melee_hit_effect_resolver(context);
+
+        assert_eq!(hit.followup_roll_1_to_20, Some(2));
+        assert!(hit.creates_followup_effect_child);
+        assert!(hit.calls_followup_effect_attachment);
+        assert!(hit.calls_followup_effect_service);
     }
 
     #[test]

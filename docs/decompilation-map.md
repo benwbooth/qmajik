@@ -151,7 +151,10 @@ translation.
   weapon already contributed descriptor damage, the secondary path reruns melee
   hit helper `34f9:00dd`, skips secondary effects on a miss, and plays sound
   selector `1` on that reroll hit. The hit-effect resolver `0d01:2316` replaces
-  the running damage and is followed by another disabled-defender early exit.
+  the running damage at the call sites, but its recovered body keeps the input
+  damage unchanged while resolving defender-reaction / weapon-marker text and a
+  low-roll follow-up effect. It is followed by another disabled-defender early
+  exit.
   The defender pre-protection bridge looks up defender hit effect code `0x0405`,
   dispatches the found callback selector when that effect record exists, then
   calls damage-adjustment helper `1721:419a` and replaces the running damage
@@ -166,9 +169,9 @@ translation.
   absorbed damage divided by `4` from the same durability byte. Durability
   subtraction wraps as a byte; only an exact zero after the subtraction triggers
   item breakage, current-defender break text, creation/attachment of blocking
-  child effect `0x008e`, and a durability reset to `1`. The `0d01:2316`,
-  `0x0405` callback selector, and blocking-effect child attachment internals
-  remain later side-effect slices. The defender
+  child effect `0x008e`, and a durability reset to `1`. The `0x0405` callback
+  selector and blocking-effect child attachment internals remain later
+  side-effect slices. The defender
   protection slice starts from effect score `0x001d` with base `0`, multiplies
   it by `3` when the defender is not the current actor, caps at `90`, later
   adds defender absorption effect score `0x040a` descriptor byte `+1b`, and
@@ -1022,6 +1025,17 @@ translation.
   the secondary path's descriptor-flag requirement, optional secondary melee
   hit reroll, reroll-hit sound selector `1`, and replacement running damage
   returned by the hit-effect resolver.
+- `0d01:2316` (`0x0f326` flat): connected melee hit-effect resolver called after
+  held-weapon hit effect `0x0402`. It scans three fixed defender-reaction /
+  weapon-marker rows in order: defender effect `0x009c` with weapon marker
+  word `0x0036`, defender effect `0x009f` with weapon marker word `0x002e`,
+  and defender effect `0x00a0` with weapon marker word `0x0024`. A row only
+  checks the weapon marker effect `0x0004` after the matching defender reaction
+  effect exists. The first matching row emits defender-name text, emits a
+  tier-specific text line, flushes the display, rolls `07a53(20)`, and on rolls
+  strictly below `3` creates/attaches a follow-up child effect and calls the
+  follow-up effect service. The recovered resolver returns the incoming damage
+  unchanged; callers still replace their running damage with that return value.
 - `qmajik::game::combat::plan_connected_melee_defender_hit_effects`: defender
   pre-protection hit-effect bridge from connected-hit helper `337f:0ea3`. It
   preserves defender hit effect code `0x0405`, callback dispatch when a matching
