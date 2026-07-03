@@ -198,10 +198,16 @@ translation.
   call the destination actor control reset helper with mode `1`. If the
   destination actor still has an active target, its saved flag byte `+2d & 0x04`
   is set, and it is visible from the current actor, the message
-  `the spellcast was interrupted` is emitted before blocking. The shared
-  blocked-movement tail at `13b0e..13b3c` compares the mover to the current
-  actor globals `[4057:0143]/[4057:0145]`; only the current actor calls helper
-  `2bd6:2237` and adds its AX result to actor word `+24` before returning `0`.
+  `the spellcast was interrupted` is emitted before blocking. The current-actor
+  occupied-actor interaction path at `13823..13882` calls attack helper
+  `34f9:00dd`; when it returns nonzero the original plays PC speaker sound
+  selector `1` and applies helper `337f:0ea3`. It then calls turn-cost divisor
+  helper `34f9:04ea`, divides movement cost helper `2bd6:2237` by that divisor
+  with signed `idiv`, increments the quotient, adds it to actor word `+24`, and
+  returns `1`. The shared blocked-movement tail at `13b0e..13b3c` compares the
+  mover to the current actor globals `[4057:0143]/[4057:0145]`; only the
+  current actor calls helper `2bd6:2237` and adds its AX result to actor word
+  `+24` before returning `0`.
   The remaining helper body mixes collision, combat/attack, sound, visual, and
   placement side effects and is still split across later slices.
 - `254c:2725` (`27be5` flat): adventure-effect callback selector `78`, cure
@@ -614,8 +620,9 @@ translation.
   host-neutral `PcSpeakerEvent` plans. The plans cover PIT-divisor tones,
   centered random-noise bursts, direct random tone runs, delay calls, silence
   events, and input-abort checks. Selector `6` remains tied to the known
-  trap-door near-miss adventure callback; other selector-to-gameplay mappings
-  will be named more specifically as their callers are recovered.
+  trap-door near-miss adventure callback; selector `1` is now tied to the
+  current-player occupied-actor attack-hit path. Other selector-to-gameplay
+  mappings will be named more specifically as their callers are recovered.
 - `qmajik::game::map::Position::is_playable`: translation of bounds check
   `09854`.
 - `qmajik::game::map::GameMap::new`: translation of the proven `041d3`
@@ -663,6 +670,12 @@ translation.
   preserves the `07a53(10)` reaction roll threshold, reports when destination
   control would be reset, and exposes the visible spellcast-interruption
   message as a movement-domain event.
+- `qmajik::game::movement::finish_current_actor_occupied_actor_interaction`:
+  translation of the `127b:0c00` current-actor occupied-destination interaction
+  path at `13823..13882`. It reports the recovered selector-`1` attack-hit
+  sound hook, the follow-up hit-effect call, signed movement-cost division by
+  the attack turn-delay divisor, wrapping update of the actor turn-delay word,
+  and success return.
 - `qmajik::game::movement::finish_blocked_direct_actor_movement`: translation
   of the `127b:0c00` blocked movement tail at `13b0e..13b3c`. It adds the
   supplied current-actor movement cost to the actor turn-delay accumulator only

@@ -1,4 +1,5 @@
 pub const PC_SPEAKER_PIT_CLOCK_HZ: u32 = 1_193_182;
+pub const CURRENT_ACTOR_OCCUPIED_ACTOR_HIT_SOUND_SELECTOR: u16 = 1;
 pub const TRAP_DOOR_NEAR_MISS_SOUND_SELECTOR: u16 = 6;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -30,7 +31,7 @@ impl OriginalSoundEffect {
     pub fn from_selector(selector: u16) -> Option<Self> {
         match selector {
             0 => Some(Self::RollingCaveRumble),
-            1 => Some(Self::LongRumbleRoll),
+            CURRENT_ACTOR_OCCUPIED_ACTOR_HIT_SOUND_SELECTOR => Some(Self::LongRumbleRoll),
             2 => Some(Self::LowHighPulse),
             3 => Some(Self::ShortRumbleRoll),
             4 => Some(Self::ChaoticSparkle),
@@ -57,7 +58,7 @@ impl OriginalSoundEffect {
     pub fn selector(self) -> u16 {
         match self {
             Self::RollingCaveRumble => 0,
-            Self::LongRumbleRoll => 1,
+            Self::LongRumbleRoll => CURRENT_ACTOR_OCCUPIED_ACTOR_HIT_SOUND_SELECTOR,
             Self::LowHighPulse => 2,
             Self::ShortRumbleRoll => 3,
             Self::ChaoticSparkle => 4,
@@ -555,6 +556,14 @@ mod tests {
         }
 
         assert_eq!(sound_selector_events(0x15), None);
+    }
+
+    #[test]
+    fn current_actor_occupied_actor_hit_sound_selector_maps_to_recovered_rumble() {
+        assert_eq!(
+            OriginalSoundEffect::from_selector(CURRENT_ACTOR_OCCUPIED_ACTOR_HIT_SOUND_SELECTOR),
+            Some(OriginalSoundEffect::LongRumbleRoll)
+        );
     }
 
     #[test]

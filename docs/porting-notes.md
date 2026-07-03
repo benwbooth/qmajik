@@ -37,9 +37,12 @@
   fixed PIT-divisor tones, centered random-noise bursts, direct random tone
   runs, silence gaps, delay calls, and input-abort checks without exposing
   segmented-memory or port-I/O mechanics to gameplay code.
-- Current known gameplay hook: `TrapDoorNearMissOutcome::sound_selector` records
-  the trap-door near-miss sound selector. Selector `6` maps to
-  `OriginalSoundEffect::TrapDoorNearMiss`, a rising PC speaker sweep. Mapping
-  the other selector names to concrete roguelike events remains pending as more
-  callers are decompiled. Host-duration calibration for the original DOS delay
-  units also remains pending.
+- Current known gameplay hooks: `TrapDoorNearMissOutcome::sound_selector`
+  records trap-door near-miss selector `6`, and current-player occupied-actor
+  interaction records attack-hit selector `1`. Selector `6` maps to
+  `OriginalSoundEffect::TrapDoorNearMiss`, a rising PC speaker sweep. Selector
+  `1` maps to `OriginalSoundEffect::LongRumbleRoll`, a recovered waveform name
+  that now has a concrete gameplay caller. Mapping the remaining selector names
+  to roguelike events remains pending as more callers are decompiled.
+  Host-duration calibration for the original DOS delay units also remains
+  pending.

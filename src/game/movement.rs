@@ -1,8 +1,10 @@
 use crate::game::direction::Direction;
+use crate::game::sound::{OriginalSoundEffect, CURRENT_ACTOR_OCCUPIED_ACTOR_HIT_SOUND_SELECTOR};
 
 pub const DIRECTIONAL_ACTOR_MOVEMENT_DOS_RETURN: i16 = 1;
 pub const DIRECTIONAL_ACTOR_MOVEMENT_ATTEMPT_COUNT: usize = 7;
 pub const DIRECT_ACTOR_MOVEMENT_BLOCKED_DOS_RETURN: i16 = 0;
+pub const DIRECT_ACTOR_MOVEMENT_SUCCESS_DOS_RETURN: i16 = 1;
 pub const ACTOR_FLAG_SPECIAL_TERRAIN_MOVEMENT: u8 = 0x10;
 pub const ACTOR_FLAG_AIRBORNE_NEEDS_PUSH_OFF: u8 = 0x20;
 pub const ACTOR_FLAG_SPELLCAST_INTERRUPTIBLE_WHEN_BUMPED: u8 = 0x04;
@@ -111,6 +113,18 @@ pub struct OccupiedActorMovementOutcome {
     pub reaction_roll_1_to_10: Option<u16>,
     pub reset_destination_control: bool,
     pub message: Option<OccupiedActorMovementMessage>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct CurrentActorOccupiedActorInteractionOutcome {
+    pub attack_connected: bool,
+    pub hit_sound_effect: Option<OriginalSoundEffect>,
+    pub apply_hit_effect: bool,
+    pub attack_turn_delay_divisor: i16,
+    pub base_movement_cost: i16,
+    pub applied_turn_delay: i16,
+    pub accumulated_turn_delay: u16,
+    pub dos_return: i16,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -307,6 +321,44 @@ where
         reaction_roll_1_to_10: Some(reaction_roll),
         reset_destination_control: true,
         message,
+    }
+}
+
+pub fn finish_current_actor_occupied_actor_interaction<D, C>(
+    actor_turn_delay: &mut ActorTurnDelay,
+    attack_connected: bool,
+    mut attack_turn_delay_divisor: D,
+    mut current_actor_movement_cost: C,
+) -> CurrentActorOccupiedActorInteractionOutcome
+where
+    D: FnMut() -> i16,
+    C: FnMut() -> i16,
+{
+    let hit_sound_effect = attack_connected.then(|| {
+        OriginalSoundEffect::from_selector(CURRENT_ACTOR_OCCUPIED_ACTOR_HIT_SOUND_SELECTOR)
+            .expect("selector 1 is a recovered PC speaker effect")
+    });
+    let apply_hit_effect = attack_connected;
+    let attack_turn_delay_divisor = attack_turn_delay_divisor();
+    assert_ne!(
+        attack_turn_delay_divisor, 0,
+        "original occupied-actor interaction divisor must not be zero"
+    );
+    let base_movement_cost = current_actor_movement_cost();
+    let applied_turn_delay = (base_movement_cost / attack_turn_delay_divisor).wrapping_add(1);
+    actor_turn_delay.accumulated_delay = actor_turn_delay
+        .accumulated_delay
+        .wrapping_add(applied_turn_delay as u16);
+
+    CurrentActorOccupiedActorInteractionOutcome {
+        attack_connected,
+        hit_sound_effect,
+        apply_hit_effect,
+        attack_turn_delay_divisor,
+        base_movement_cost,
+        applied_turn_delay,
+        accumulated_turn_delay: actor_turn_delay.accumulated_delay,
+        dos_return: DIRECT_ACTOR_MOVEMENT_SUCCESS_DOS_RETURN,
     }
 }
 
@@ -815,6 +867,81 @@ mod tests {
                 }
             );
         }
+    }
+
+    #[test]
+    fn current_actor_occupied_actor_interaction_connected_attack_plays_hit_sound() {
+        use std::cell::RefCell;
+
+        let mut turn_delay = ActorTurnDelay::new(20);
+        let calls = RefCell::new(Vec::new());
+
+        let outcome = finish_current_actor_occupied_actor_interaction(
+            &mut turn_delay,
+            true,
+            || {
+                calls.borrow_mut().push("attack_turn_delay_divisor");
+                3
+            },
+            || {
+                calls.borrow_mut().push("current_actor_movement_cost");
+                10
+            },
+        );
+
+        assert_eq!(
+            outcome,
+            CurrentActorOccupiedActorInteractionOutcome {
+                attack_connected: true,
+                hit_sound_effect: Some(OriginalSoundEffect::LongRumbleRoll),
+                apply_hit_effect: true,
+                attack_turn_delay_divisor: 3,
+                base_movement_cost: 10,
+                applied_turn_delay: 4,
+                accumulated_turn_delay: 24,
+                dos_return: DIRECT_ACTOR_MOVEMENT_SUCCESS_DOS_RETURN,
+            }
+        );
+        assert_eq!(turn_delay.accumulated_delay, 24);
+        assert_eq!(
+            calls.into_inner(),
+            ["attack_turn_delay_divisor", "current_actor_movement_cost"]
+        );
+    }
+
+    #[test]
+    fn current_actor_occupied_actor_interaction_unconnected_attack_skips_hit_effects() {
+        let mut turn_delay = ActorTurnDelay::new(20);
+
+        let outcome =
+            finish_current_actor_occupied_actor_interaction(&mut turn_delay, false, || 4, || 9);
+
+        assert_eq!(
+            outcome,
+            CurrentActorOccupiedActorInteractionOutcome {
+                attack_connected: false,
+                hit_sound_effect: None,
+                apply_hit_effect: false,
+                attack_turn_delay_divisor: 4,
+                base_movement_cost: 9,
+                applied_turn_delay: 3,
+                accumulated_turn_delay: 23,
+                dos_return: DIRECT_ACTOR_MOVEMENT_SUCCESS_DOS_RETURN,
+            }
+        );
+        assert_eq!(turn_delay.accumulated_delay, 23);
+    }
+
+    #[test]
+    fn current_actor_occupied_actor_interaction_preserves_signed_division_and_word_wrapping() {
+        let mut turn_delay = ActorTurnDelay::new(0);
+
+        let outcome =
+            finish_current_actor_occupied_actor_interaction(&mut turn_delay, false, || 2, || -5);
+
+        assert_eq!(outcome.applied_turn_delay, -1);
+        assert_eq!(outcome.accumulated_turn_delay, 0xffff);
+        assert_eq!(turn_delay.accumulated_delay, 0xffff);
     }
 
     #[test]
