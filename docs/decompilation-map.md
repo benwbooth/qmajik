@@ -126,10 +126,18 @@ translation.
   emits `you were not blind!` or `it was not blind!` and returns `0`.
 - `21b3:16b8` (`231e8` flat): adventure-effect callback selector `81`,
   dispel spirit cloud. It calls lookup/helper `041d:2648` with code `0x008b`
-  and source record key words `+08` and `+0a`. When a record is found it calls `041d:2a22`
-  with the found record and source, emits `you see a dark cloud dissipate`,
-  and returns `1`; otherwise it emits `no spirit is found` and still returns
-  `1`.
+  and source record key words `+08` and `+0a`. When a record is found it calls
+  `041d:2a22` with the found record and source, emits
+  `you see a dark cloud dissipate`, and returns `1`; otherwise it emits `no
+  spirit is found` and still returns `1`.
+- `2f51:2cb3` (`321c3` flat): adventure-effect callback selector `97`,
+  restore magic energy. It follows source record pointer `+14`, uses byte
+  `+12` as max magic energy and byte `+13` as current magic energy, computes
+  `(max * effect.word_12) / 0x1e` through DOS `mul`/`cwd`/`idiv` using the
+  product's sign-extended low word, adds the quotient low byte to current
+  energy with byte wrapping, clamps only when the wrapped byte is above max,
+  emits `your magical energies swell` only when the source is the global
+  current actor, and returns `0`.
 - `0ee1b`: child-list append helper. Arguments are a far pointer to a child
   head field, a child far pointer, and an append flag. It ORs child word
   `+0c` with the flag, appends the child after the current tail when the head
@@ -520,6 +528,12 @@ translation.
   including the `0x008b` source-keyed lookup, found-record apply call
   `041d:2a22`, success/failure messages, and DOS return value `1` on both
   branches.
+- `qmajik::game::trace::restore_magic_energy_from_effect_magnitude_2f512cb3`:
+  translated adventure-effect callback selector `97` as the roguelike magic
+  energy restoration effect, including source pointer `+14` energy bytes
+  `+12/+13`, sign-extended low-word quotient arithmetic, DOS low-byte quotient
+  addition, wrap-before-clamp behavior, current-actor message gating, and DOS
+  return value `0`.
 - `qmajik::game::trace::{TracePoint::is_in_intermediate_trace_bounds,
   tile_word6_allows_intermediate_trace, tile_allows_basic_intermediate_trace}`:
   base bounds and tile-field checks from intermediate passability helper

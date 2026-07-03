@@ -63,6 +63,7 @@ pub const ADVENTURE_EFFECT_CALLBACK_TRAP_DOOR_NEAR_MISS_SELECTOR: u16 = 55;
 pub const ADVENTURE_EFFECT_CALLBACK_RANDOM_MOVE_SELECTOR: u16 = 61;
 pub const ADVENTURE_EFFECT_CALLBACK_CLEAR_BLINDNESS_SELECTOR: u16 = 78;
 pub const ADVENTURE_EFFECT_CALLBACK_DISPEL_SPIRIT_CLOUD_SELECTOR: u16 = 81;
+pub const ADVENTURE_EFFECT_CALLBACK_RESTORE_MAGIC_ENERGY_SELECTOR: u16 = 97;
 pub const ADVENTURE_STATUS_CHILD_KIND_003C: u16 = 0x003c;
 pub const ADVENTURE_STATUS_CHILD_CALLBACK_SELECTOR_0080: u16 = 0x0080;
 pub const ADVENTURE_STATUS_CHILD_EFFECT_CODE_03FF: u16 = 0x03ff;
@@ -71,6 +72,7 @@ pub const RANDOM_MOVE_ACTIVATION_MINIMUM: u16 = 0x06;
 pub const RANDOM_MOVE_DIRECTION_ROLL_LIMIT: u16 = 0x09;
 pub const RANDOM_MOVE_CENTER_KEYPAD_ROLL: u16 = 0x05;
 pub const SPIRIT_CLOUD_EFFECT_LOOKUP_CODE: u16 = 0x008b;
+pub const MAGIC_ENERGY_RESTORE_DIVISOR: i16 = 0x1e;
 pub const ADVENTURE_RECORD_FLAG_BLINDNESS: u8 = 0x80;
 pub const TRAP_DOOR_NEAR_MISS_SOUND_SELECTOR: u16 = 6;
 
@@ -282,6 +284,25 @@ pub struct SpiritCloudDispelOutcome {
     pub lookup_request: SpiritCloudLookupRequest,
     pub dispel_call: Option<SpiritCloudDispelCall>,
     pub message: SpiritCloudDispelMessage,
+    pub dos_return: i16,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct MagicEnergyPool {
+    pub max_magic_energy_byte_12: u8,
+    pub current_magic_energy_byte_13: u8,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum MagicEnergyRestoreMessage {
+    PlayerMagicalEnergiesSwell,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct MagicEnergyRestoreOutcome {
+    pub scaled_restore_signed_quotient: i16,
+    pub applied_restore_byte: u8,
+    pub message: Option<MagicEnergyRestoreMessage>,
     pub dos_return: i16,
 }
 
@@ -1032,6 +1053,43 @@ pub const fn dispel_spirit_cloud_effect_21b316b8(
             message: SpiritCloudDispelMessage::NoSpiritFound,
             dos_return: 1,
         },
+    }
+}
+
+pub const fn magic_energy_restore_quotient_2f512cb3(
+    max_magic_energy_byte_12: u8,
+    effect_magnitude_word_12: u16,
+) -> i16 {
+    let product_low_word = (max_magic_energy_byte_12 as u16).wrapping_mul(effect_magnitude_word_12);
+    (product_low_word as i16) / MAGIC_ENERGY_RESTORE_DIVISOR
+}
+
+pub fn restore_magic_energy_from_effect_magnitude_2f512cb3(
+    magic_energy_pool: &mut MagicEnergyPool,
+    effect_magnitude_word_12: u16,
+    source_is_current_actor: bool,
+) -> MagicEnergyRestoreOutcome {
+    let scaled_restore_signed_quotient = magic_energy_restore_quotient_2f512cb3(
+        magic_energy_pool.max_magic_energy_byte_12,
+        effect_magnitude_word_12,
+    );
+    let applied_restore_byte = scaled_restore_signed_quotient as u8;
+    let restored_current = magic_energy_pool
+        .current_magic_energy_byte_13
+        .wrapping_add(applied_restore_byte);
+    magic_energy_pool.current_magic_energy_byte_13 =
+        if restored_current > magic_energy_pool.max_magic_energy_byte_12 {
+            magic_energy_pool.max_magic_energy_byte_12
+        } else {
+            restored_current
+        };
+
+    MagicEnergyRestoreOutcome {
+        scaled_restore_signed_quotient,
+        applied_restore_byte,
+        message: source_is_current_actor
+            .then_some(MagicEnergyRestoreMessage::PlayerMagicalEnergiesSwell),
+        dos_return: 0,
     }
 }
 
@@ -3371,6 +3429,107 @@ mod tests {
                 dos_return: 1,
             }
         );
+    }
+
+    #[test]
+    fn restore_magic_energy_effect_matches_selector_97_player_message_path() {
+        let mut magic_energy_pool = MagicEnergyPool {
+            max_magic_energy_byte_12: 90,
+            current_magic_energy_byte_13: 20,
+        };
+
+        assert_eq!(
+            restore_magic_energy_from_effect_magnitude_2f512cb3(&mut magic_energy_pool, 10, true),
+            MagicEnergyRestoreOutcome {
+                scaled_restore_signed_quotient: 30,
+                applied_restore_byte: 30,
+                message: Some(MagicEnergyRestoreMessage::PlayerMagicalEnergiesSwell),
+                dos_return: 0,
+            }
+        );
+        assert_eq!(
+            magic_energy_pool,
+            MagicEnergyPool {
+                max_magic_energy_byte_12: 90,
+                current_magic_energy_byte_13: 50,
+            }
+        );
+    }
+
+    #[test]
+    fn restore_magic_energy_effect_matches_selector_97_clamp_without_monster_message() {
+        let mut magic_energy_pool = MagicEnergyPool {
+            max_magic_energy_byte_12: 50,
+            current_magic_energy_byte_13: 25,
+        };
+
+        assert_eq!(
+            restore_magic_energy_from_effect_magnitude_2f512cb3(&mut magic_energy_pool, 30, false),
+            MagicEnergyRestoreOutcome {
+                scaled_restore_signed_quotient: 50,
+                applied_restore_byte: 50,
+                message: None,
+                dos_return: 0,
+            }
+        );
+        assert_eq!(magic_energy_pool.current_magic_energy_byte_13, 50);
+    }
+
+    #[test]
+    fn restore_magic_energy_effect_matches_selector_97_low_byte_addition() {
+        let mut magic_energy_pool = MagicEnergyPool {
+            max_magic_energy_byte_12: 200,
+            current_magic_energy_byte_13: 10,
+        };
+
+        assert_eq!(
+            restore_magic_energy_from_effect_magnitude_2f512cb3(&mut magic_energy_pool, 60, false),
+            MagicEnergyRestoreOutcome {
+                scaled_restore_signed_quotient: 400,
+                applied_restore_byte: 144,
+                message: None,
+                dos_return: 0,
+            }
+        );
+        assert_eq!(magic_energy_pool.current_magic_energy_byte_13, 154);
+    }
+
+    #[test]
+    fn restore_magic_energy_effect_matches_selector_97_signed_product_low_word() {
+        let mut magic_energy_pool = MagicEnergyPool {
+            max_magic_energy_byte_12: 200,
+            current_magic_energy_byte_13: 10,
+        };
+
+        assert_eq!(
+            restore_magic_energy_from_effect_magnitude_2f512cb3(&mut magic_energy_pool, 200, false),
+            MagicEnergyRestoreOutcome {
+                scaled_restore_signed_quotient: -851,
+                applied_restore_byte: 173,
+                message: None,
+                dos_return: 0,
+            }
+        );
+        assert_eq!(magic_energy_pool.current_magic_energy_byte_13, 183);
+    }
+
+    #[test]
+    fn restore_magic_energy_effect_matches_selector_97_wrap_before_clamp() {
+        let mut magic_energy_pool = MagicEnergyPool {
+            max_magic_energy_byte_12: 200,
+            current_magic_energy_byte_13: 180,
+        };
+
+        assert_eq!(
+            restore_magic_energy_from_effect_magnitude_2f512cb3(&mut magic_energy_pool, 15, false,),
+            MagicEnergyRestoreOutcome {
+                scaled_restore_signed_quotient: 100,
+                applied_restore_byte: 100,
+                message: None,
+                dos_return: 0,
+            }
+        );
+        assert_eq!(magic_energy_pool.current_magic_energy_byte_13, 24);
     }
 
     #[test]
