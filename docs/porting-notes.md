@@ -44,8 +44,9 @@
 - Current known gameplay hooks: `TrapDoorNearMissOutcome::sound_selector`
   records trap-door near-miss selector `6`; successful current-player movement
   records selector `0`; and current-player occupied-actor interaction records
-  attack-hit selector `1`. Current-player wall-digging records selector `4`
-  when a held digging tool is used against wall terrain.
+  attack-hit selector `1`. Melee hit attempts and current-player wall-digging
+  both record selector `4`; wall-digging reaches it when a held digging tool is
+  used against wall terrain.
   Selector `6` maps to `OriginalSoundEffect::TrapDoorNearMiss`, a rising PC
   speaker sweep. Selector `0` maps to `OriginalSoundEffect::RollingCaveRumble`;
   selector `1` maps to `OriginalSoundEffect::LongRumbleRoll`; selector `4`

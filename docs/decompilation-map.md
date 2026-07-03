@@ -93,6 +93,23 @@ translation.
   It reads the source descriptor pointer at record offset `+14`, takes that
   descriptor's byte `+1a` as the base score, and calls the generic adventure
   effect score service `2bd6:2296` with effect code `0x0410`.
+- `34f9:00dd` (`3506d` flat): melee hit-attempt resolver used by the
+  current-actor occupied-destination interaction path. It starts with PC
+  speaker selector `4`, checks defender vulnerability child effects `0x004b`
+  and `0x004a`, and when either is present jumps to a high hit threshold
+  `0x5b`. Otherwise it starts from the attacker's effect-score result for
+  code `0x0408` and descriptor byte `+0c`, adds attack bonuses from the first
+  held item and a distinct second held item when their item descriptors carry
+  flag `0x0100`, adds attacker combat-power effect score `0x041e`, subtracts
+  defender combat-power effect score `0x041e`, adds defender effect score
+  `0x0411`, adds `20` when the combatants fail the visibility check, subtracts
+  defender child effect `0x008f` word `+12`, and subtracts `10` for defender
+  flag byte `+30 & 0x10`. The final hit threshold is clamped to `6..=95`;
+  `07a53(100)` hits only when the roll is strictly less than that threshold.
+  The helper writes the defender's active target words `+10/+12` to the
+  attacker pointer. If defender flag byte `+2d & 0x02` is set, it resets
+  defender control with mode `1`, charges `2bd6:2237 / 2 + 1` into defender
+  word `+24`, and still returns the hit result.
 - `2bd6:2296` (`2dff6` flat): generic adventure effect score service used by
   line-of-sight and related effect code paths. It starts from the supplied
   score, scans the source record's direct child/effect list at `+08` for
@@ -750,9 +767,10 @@ translation.
   events, and input-abort checks. Selector `6` remains tied to the known
   trap-door near-miss adventure callback; selector `0` is tied to the
   current-player successful-step path; selector `1` is now tied to the
-  current-player occupied-actor attack-hit path; selector `4` is tied to the
-  current-player wall-digging path. Other selector-to-gameplay mappings will be
-  named more specifically as their callers are recovered.
+  current-player occupied-actor attack-hit path; selector `4` is now tied to
+  both the melee hit-attempt opening and the current-player wall-digging path.
+  Other selector-to-gameplay mappings will be named more specifically as their
+  callers are recovered.
 - `qmajik::game::map::Position::is_playable`: translation of bounds check
   `09854`.
 - `qmajik::game::map::GameMap::new`: translation of the proven `041d3`
@@ -876,6 +894,14 @@ translation.
   sound hook, the follow-up hit-effect call, signed movement turn-delay cost
   division by the attack turn-delay divisor, wrapping update of the actor
   turn-delay word, and success return.
+- `qmajik::game::combat::resolve_melee_hit_attempt`: translation of the
+  deterministic melee hit-threshold, roll, defender target update, and defender
+  control-reset timing parts of combat helper `34f9:00dd`. It uses contextual
+  combat names for vulnerability, equipped attack item bonuses, combat-power
+  scores, visibility, avoidance, defender flag penalties, the strict
+  `roll < threshold` hit boundary, and the defender retarget/turn-delay side
+  effects. Current-actor text assembly around the hit attempt remains a later
+  platform-service boundary.
 - `qmajik::game::movement::plan_empty_destination_movement_entry`:
   translation of the `127b:0c00` empty-destination entry gate at
   `13885..138f2`. It preserves the map-entry helper result, the wall-entry
