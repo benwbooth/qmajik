@@ -110,6 +110,18 @@ translation.
   attacker pointer. If defender flag byte `+2d & 0x02` is set, it resets
   defender control with mode `1`, charges `2bd6:2237 / 2 + 1` into defender
   word `+24`, and still returns the hit result.
+- `34f9:04ea` (`3547a` flat): attack turn-delay divisor helper used after
+  current-actor occupied-destination attacks. It starts from the actor's
+  combat-power effect score `0x041e` with descriptor byte `+07` as the base.
+  Signed score tiers produce base divisors: below `11` -> `1`, below `18` ->
+  `2`, below `25` -> `3`, below `32` -> `4`, otherwise `5`. If the actor has
+  a loadout block, the first held item byte `+0c` is selected, defaulting zero
+  to `10`; a distinct second held item replaces that selected value using the
+  same zero-to-`10` default. The selected item delay weight, or zero when no
+  held item is selected, is signed-divided by physical-capacity effect score
+  `0x0406` using descriptor byte `+06` as the base. Quotient `0` increments
+  the divisor, quotient `2` decrements it, quotient above `2` forces divisor
+  `1`, and the final return value is floored to `1`.
 - `2bd6:2296` (`2dff6` flat): generic adventure effect score service used by
   line-of-sight and related effect code paths. It starts from the supplied
   score, scans the source record's direct child/effect list at `+08` for
@@ -902,6 +914,12 @@ translation.
   `roll < threshold` hit boundary, and the defender retarget/turn-delay side
   effects. Current-actor text assembly around the hit attempt remains a later
   platform-service boundary.
+- `qmajik::game::combat::resolve_attack_turn_delay_divisor`: translation of
+  combat helper `34f9:04ea`, the attack-speed divisor used by occupied-actor
+  attacks. It preserves combat-power score tiers, primary/distinct-secondary
+  held item delay-weight selection, zero delay-weight defaulting, the signed
+  item-weight-to-capacity quotient branches, and the original final divisor
+  floor.
 - `qmajik::game::movement::plan_empty_destination_movement_entry`:
   translation of the `127b:0c00` empty-destination entry gate at
   `13885..138f2`. It preserves the map-entry helper result, the wall-entry

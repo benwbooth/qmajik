@@ -17,6 +17,14 @@ pub const MELEE_DEFENDER_CONTROL_RESET_FLAG_2D: u8 = 0x02;
 pub const MELEE_DEFENDER_CONTROL_RESET_MODE: u16 = 1;
 pub const MELEE_DEFENDER_CONTROL_RESET_DELAY_DIVISOR: i16 = 2;
 pub const MELEE_DEFENDER_CONTROL_RESET_DELAY_BONUS: i16 = 1;
+pub const ATTACK_TURN_DELAY_COMBAT_POWER_EFFECT_CODE: u16 = MELEE_COMBAT_POWER_EFFECT_CODE;
+pub const ATTACK_TURN_DELAY_PHYSICAL_CAPACITY_EFFECT_CODE: u16 = 0x0406;
+pub const ATTACK_TURN_DELAY_TIER_TWO_MIN_SCORE: i16 = 11;
+pub const ATTACK_TURN_DELAY_TIER_THREE_MIN_SCORE: i16 = 18;
+pub const ATTACK_TURN_DELAY_TIER_FOUR_MIN_SCORE: i16 = 25;
+pub const ATTACK_TURN_DELAY_TIER_FIVE_MIN_SCORE: i16 = 32;
+pub const ATTACK_TURN_DELAY_DEFAULT_ITEM_WEIGHT: u8 = 10;
+pub const ATTACK_TURN_DELAY_MIN_DIVISOR: i16 = 1;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum MeleeDefenderVulnerability {
@@ -50,6 +58,38 @@ pub struct EquippedAttackItem {
 pub struct MeleeAttackLoadout {
     pub primary_hand: Option<EquippedAttackItem>,
     pub secondary_hand: Option<EquippedAttackItem>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct AttackTurnDelayItem {
+    pub record_index: usize,
+    pub delay_weight: u8,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct AttackTurnDelayLoadout {
+    pub primary_hand: Option<AttackTurnDelayItem>,
+    pub secondary_hand: Option<AttackTurnDelayItem>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct AttackTurnDelaySelectedItem {
+    pub slot: EquippedAttackItemSlot,
+    pub record_index: usize,
+    pub raw_delay_weight: u8,
+    pub normalized_delay_weight: u8,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct AttackTurnDelayDivisorOutcome {
+    pub combat_power_score: i16,
+    pub base_divisor: i16,
+    pub selected_item: Option<AttackTurnDelaySelectedItem>,
+    pub item_delay_weight_for_ratio: i16,
+    pub physical_capacity_score: i16,
+    pub item_to_capacity_ratio: i16,
+    pub adjusted_divisor: i16,
+    pub final_divisor: i16,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -156,6 +196,105 @@ where
         defender_target_update,
         defender_control_reset,
         dos_return: if hit { 1 } else { 0 },
+    }
+}
+
+pub fn resolve_attack_turn_delay_divisor(
+    combat_power_score: i16,
+    physical_capacity_score: i16,
+    loadout: AttackTurnDelayLoadout,
+) -> AttackTurnDelayDivisorOutcome {
+    assert_ne!(
+        physical_capacity_score, 0,
+        "original attack turn-delay divisor capacity score must not be zero"
+    );
+
+    let base_divisor = attack_turn_delay_base_divisor(combat_power_score);
+    let selected_item = selected_attack_turn_delay_item(loadout);
+    let item_delay_weight_for_ratio = selected_item
+        .map(|item| i16::from(item.normalized_delay_weight))
+        .unwrap_or(0);
+    let item_to_capacity_ratio = item_delay_weight_for_ratio / physical_capacity_score;
+    let mut adjusted_divisor = base_divisor;
+
+    if item_to_capacity_ratio == 0 {
+        adjusted_divisor = adjusted_divisor.wrapping_add(1);
+    }
+    if item_to_capacity_ratio == 2 {
+        adjusted_divisor = adjusted_divisor.wrapping_sub(1);
+    }
+    if item_to_capacity_ratio > 2 {
+        adjusted_divisor = ATTACK_TURN_DELAY_MIN_DIVISOR;
+    }
+
+    let final_divisor = if adjusted_divisor <= 0 {
+        ATTACK_TURN_DELAY_MIN_DIVISOR
+    } else {
+        adjusted_divisor
+    };
+
+    AttackTurnDelayDivisorOutcome {
+        combat_power_score,
+        base_divisor,
+        selected_item,
+        item_delay_weight_for_ratio,
+        physical_capacity_score,
+        item_to_capacity_ratio,
+        adjusted_divisor,
+        final_divisor,
+    }
+}
+
+pub const fn attack_turn_delay_base_divisor(combat_power_score: i16) -> i16 {
+    if combat_power_score < ATTACK_TURN_DELAY_TIER_TWO_MIN_SCORE {
+        1
+    } else if combat_power_score < ATTACK_TURN_DELAY_TIER_THREE_MIN_SCORE {
+        2
+    } else if combat_power_score < ATTACK_TURN_DELAY_TIER_FOUR_MIN_SCORE {
+        3
+    } else if combat_power_score < ATTACK_TURN_DELAY_TIER_FIVE_MIN_SCORE {
+        4
+    } else {
+        5
+    }
+}
+
+pub const fn selected_attack_turn_delay_item(
+    loadout: AttackTurnDelayLoadout,
+) -> Option<AttackTurnDelaySelectedItem> {
+    let mut selected = match loadout.primary_hand {
+        Some(item) => Some(AttackTurnDelaySelectedItem {
+            slot: EquippedAttackItemSlot::PrimaryHand,
+            record_index: item.record_index,
+            raw_delay_weight: item.delay_weight,
+            normalized_delay_weight: normalize_attack_item_delay_weight(item.delay_weight),
+        }),
+        None => None,
+    };
+
+    if let Some(item) = loadout.secondary_hand {
+        let duplicates_primary = match loadout.primary_hand {
+            Some(primary) => primary.record_index == item.record_index,
+            None => false,
+        };
+        if !duplicates_primary {
+            selected = Some(AttackTurnDelaySelectedItem {
+                slot: EquippedAttackItemSlot::SecondaryHand,
+                record_index: item.record_index,
+                raw_delay_weight: item.delay_weight,
+                normalized_delay_weight: normalize_attack_item_delay_weight(item.delay_weight),
+            });
+        }
+    }
+
+    selected
+}
+
+pub const fn normalize_attack_item_delay_weight(delay_weight: u8) -> u8 {
+    if delay_weight == 0 {
+        ATTACK_TURN_DELAY_DEFAULT_ITEM_WEIGHT
+    } else {
+        delay_weight
     }
 }
 
@@ -439,6 +578,153 @@ mod tests {
         );
         assert_eq!(breakdown.unclamped_hit_threshold, 63);
         assert_eq!(breakdown.clamped_hit_threshold, 63);
+    }
+
+    #[test]
+    fn attack_turn_delay_base_divisor_matches_combat_power_tiers() {
+        assert_eq!(attack_turn_delay_base_divisor(10), 1);
+        assert_eq!(attack_turn_delay_base_divisor(11), 2);
+        assert_eq!(attack_turn_delay_base_divisor(17), 2);
+        assert_eq!(attack_turn_delay_base_divisor(18), 3);
+        assert_eq!(attack_turn_delay_base_divisor(24), 3);
+        assert_eq!(attack_turn_delay_base_divisor(25), 4);
+        assert_eq!(attack_turn_delay_base_divisor(31), 4);
+        assert_eq!(attack_turn_delay_base_divisor(32), 5);
+    }
+
+    #[test]
+    fn attack_turn_delay_selects_secondary_hand_only_when_distinct() {
+        let primary = AttackTurnDelayItem {
+            record_index: 3,
+            delay_weight: 4,
+        };
+
+        assert_eq!(
+            selected_attack_turn_delay_item(AttackTurnDelayLoadout {
+                primary_hand: Some(primary),
+                secondary_hand: Some(AttackTurnDelayItem {
+                    record_index: 3,
+                    delay_weight: 8,
+                }),
+            }),
+            Some(AttackTurnDelaySelectedItem {
+                slot: EquippedAttackItemSlot::PrimaryHand,
+                record_index: 3,
+                raw_delay_weight: 4,
+                normalized_delay_weight: 4,
+            })
+        );
+
+        assert_eq!(
+            selected_attack_turn_delay_item(AttackTurnDelayLoadout {
+                primary_hand: Some(primary),
+                secondary_hand: Some(AttackTurnDelayItem {
+                    record_index: 4,
+                    delay_weight: 0,
+                }),
+            }),
+            Some(AttackTurnDelaySelectedItem {
+                slot: EquippedAttackItemSlot::SecondaryHand,
+                record_index: 4,
+                raw_delay_weight: 0,
+                normalized_delay_weight: ATTACK_TURN_DELAY_DEFAULT_ITEM_WEIGHT,
+            })
+        );
+
+        assert_eq!(
+            selected_attack_turn_delay_item(AttackTurnDelayLoadout {
+                primary_hand: None,
+                secondary_hand: Some(AttackTurnDelayItem {
+                    record_index: 5,
+                    delay_weight: 6,
+                }),
+            }),
+            Some(AttackTurnDelaySelectedItem {
+                slot: EquippedAttackItemSlot::SecondaryHand,
+                record_index: 5,
+                raw_delay_weight: 6,
+                normalized_delay_weight: 6,
+            })
+        );
+    }
+
+    #[test]
+    fn attack_turn_delay_divisor_adjusts_for_item_weight_to_capacity_ratio() {
+        assert_eq!(
+            resolve_attack_turn_delay_divisor(18, 10, AttackTurnDelayLoadout::default()),
+            AttackTurnDelayDivisorOutcome {
+                combat_power_score: 18,
+                base_divisor: 3,
+                selected_item: None,
+                item_delay_weight_for_ratio: 0,
+                physical_capacity_score: 10,
+                item_to_capacity_ratio: 0,
+                adjusted_divisor: 4,
+                final_divisor: 4,
+            }
+        );
+
+        let ratio_one = resolve_attack_turn_delay_divisor(
+            18,
+            10,
+            AttackTurnDelayLoadout {
+                primary_hand: Some(AttackTurnDelayItem {
+                    record_index: 3,
+                    delay_weight: 10,
+                }),
+                secondary_hand: None,
+            },
+        );
+        assert_eq!(ratio_one.item_to_capacity_ratio, 1);
+        assert_eq!(ratio_one.final_divisor, 3);
+
+        let ratio_two = resolve_attack_turn_delay_divisor(
+            18,
+            5,
+            AttackTurnDelayLoadout {
+                primary_hand: Some(AttackTurnDelayItem {
+                    record_index: 3,
+                    delay_weight: 10,
+                }),
+                secondary_hand: None,
+            },
+        );
+        assert_eq!(ratio_two.item_to_capacity_ratio, 2);
+        assert_eq!(ratio_two.final_divisor, 2);
+
+        let heavy_item = resolve_attack_turn_delay_divisor(
+            32,
+            3,
+            AttackTurnDelayLoadout {
+                primary_hand: Some(AttackTurnDelayItem {
+                    record_index: 3,
+                    delay_weight: 10,
+                }),
+                secondary_hand: None,
+            },
+        );
+        assert_eq!(heavy_item.item_to_capacity_ratio, 3);
+        assert_eq!(heavy_item.final_divisor, ATTACK_TURN_DELAY_MIN_DIVISOR);
+    }
+
+    #[test]
+    fn attack_turn_delay_divisor_preserves_original_final_floor() {
+        let outcome = resolve_attack_turn_delay_divisor(
+            0,
+            5,
+            AttackTurnDelayLoadout {
+                primary_hand: Some(AttackTurnDelayItem {
+                    record_index: 3,
+                    delay_weight: 10,
+                }),
+                secondary_hand: None,
+            },
+        );
+
+        assert_eq!(outcome.base_divisor, 1);
+        assert_eq!(outcome.item_to_capacity_ratio, 2);
+        assert_eq!(outcome.adjusted_divisor, 0);
+        assert_eq!(outcome.final_divisor, ATTACK_TURN_DELAY_MIN_DIVISOR);
     }
 
     #[test]
