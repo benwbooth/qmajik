@@ -4,7 +4,10 @@ use crate::game::map::{
     TileWord0ServiceUpdate, AUX_FLAG_01, PLAYABLE_X_MAX, PLAYABLE_X_MIN, PLAYABLE_Y_MAX,
     PLAYABLE_Y_MIN,
 };
-use crate::game::spawn::{AdventureObjectSpawnRequest, SpawnedRecord};
+use crate::game::spawn::{
+    spawn_adventure_object_0e7c6, AdventureObjectSpawnOutcome, AdventureObjectSpawnRequest,
+    AdventureObjectSpawnTables, SpawnCategoryRecord, SpawnChildRecord, SpawnedRecord,
+};
 
 pub const MAX_TRACE_DELTA: i16 = 0x0c;
 pub const INTERMEDIATE_TRACE_X_MIN: i16 = 1;
@@ -255,6 +258,12 @@ impl RandomMutationSpawnRequest {
             child_group_arg_10: self.arg_10_selector,
         }
     }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct RandomMutationAdventureObjectPlacementOutcome {
+    pub spawn: AdventureObjectSpawnOutcome,
+    pub placement: PlacementSideEffect,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -1177,6 +1186,57 @@ pub const fn random_mutation_adventure_object_spawn_request(
     }
 }
 
+pub fn place_random_mutation_adventure_object_0d01d<F, H>(
+    position: TracePoint,
+    tile: &mut TileCell,
+    object_records: &[ObjectKindRecord],
+    word0_head: Option<usize>,
+    spawned_records: &mut Vec<SpawnedRecord>,
+    spawned_record_head: &mut Option<usize>,
+    spawn_children: &mut Vec<SpawnChildRecord>,
+    spawn_categories: &[SpawnCategoryRecord<'_>],
+    spawn_tables: AdventureObjectSpawnTables<'_>,
+    depth: i16,
+    deep_depth_roll_1_to_20: u16,
+    low_depth_roll_1_to_20: u16,
+    one_to_limit: F,
+    high_bit_extra_word_10: H,
+) -> Option<RandomMutationAdventureObjectPlacementOutcome>
+where
+    F: FnMut(u16) -> u16,
+    H: FnMut(usize) -> Option<u16>,
+{
+    if !prepare_tile_for_random_mutation(position, tile) {
+        return None;
+    }
+
+    if !random_mutation_object_list_allowed(object_records, word0_head) {
+        return None;
+    }
+
+    let request = random_mutation_adventure_object_spawn_request(
+        depth,
+        deep_depth_roll_1_to_20,
+        low_depth_roll_1_to_20,
+    )?;
+    let spawn = spawn_adventure_object_0e7c6(
+        spawned_records,
+        spawned_record_head,
+        spawn_children,
+        spawn_categories,
+        request,
+        spawn_tables,
+        one_to_limit,
+        high_bit_extra_word_10,
+    )?;
+    let placement = explicit_spawned_adventure_object_position_assignment_0cd9d(
+        spawned_records.get_mut(spawn.effects.record_index),
+        position,
+    )?;
+
+    Some(RandomMutationAdventureObjectPlacementOutcome { spawn, placement })
+}
+
 fn abs_delta(a: i16, b: i16) -> i32 {
     (a as i32 - b as i32).abs()
 }
@@ -1272,12 +1332,24 @@ fn push_empty_placement_notification_pair(
 
 #[cfg(test)]
 mod tests {
+    use crate::game::spawn::SpawnVariantRecord;
+
     use super::*;
 
     fn tile_with_word6(word6: u16) -> TileCell {
         TileCell {
             word6,
             ..TileCell::default()
+        }
+    }
+
+    fn empty_adventure_object_spawn_tables<'a>() -> AdventureObjectSpawnTables<'a> {
+        AdventureObjectSpawnTables {
+            effect_words: &[],
+            effect_table: &[],
+            child_group_words: &[],
+            child_definitions: &[],
+            descriptors: &[],
         }
     }
 
@@ -3871,5 +3943,162 @@ mod tests {
                 child_group_arg_10: -1,
             })
         );
+    }
+
+    #[test]
+    fn place_random_mutation_adventure_object_matches_function_0d01d_spawn_then_0cd9d() {
+        let variants = [SpawnVariantRecord {
+            minimum_depth_byte_12: 1,
+            byte_14: 7,
+            ..SpawnVariantRecord::default()
+        }];
+        let category = SpawnCategoryRecord {
+            sentinel_byte_00: 1,
+            variants_05: &variants,
+            variant_limit_word_09: 1,
+        };
+        let categories = [category; 5];
+        let mut tile = TileCell {
+            word6: TILE_WORD6_BLOCKED_3,
+            ..TileCell::default()
+        };
+        let mut spawned_records = Vec::new();
+        let mut spawned_head = None;
+        let mut spawn_children = Vec::new();
+        let expected_limits = [1, 5];
+        let rolls = [1, 4];
+        let mut roll_index = 0;
+
+        let outcome = place_random_mutation_adventure_object_0d01d(
+            TracePoint::new(7, 9),
+            &mut tile,
+            &[],
+            None,
+            &mut spawned_records,
+            &mut spawned_head,
+            &mut spawn_children,
+            &categories,
+            empty_adventure_object_spawn_tables(),
+            5,
+            1,
+            15,
+            |limit| {
+                assert_eq!(limit, expected_limits[roll_index]);
+                let roll = rolls[roll_index];
+                roll_index += 1;
+                roll
+            },
+            |_| None,
+        )
+        .expect("random mutation should spawn and place an adventure object");
+
+        assert_eq!(roll_index, rolls.len());
+        assert_eq!(tile.word6, RANDOM_MUTATION_REPLACED_WORD6);
+        assert_eq!(spawned_head, Some(0));
+        assert!(spawn_children.is_empty());
+        assert_eq!(outcome.spawn.selection.category_index, 4);
+        assert_eq!(outcome.spawn.selection.variant_index, 0);
+        assert_eq!(outcome.spawn.effects.record_index, 0);
+        assert_eq!(
+            outcome.placement,
+            PlacementSideEffect {
+                helper: PlacementHelper::AssignRecord0b27c,
+                position: TracePoint::new(7, 9),
+            }
+        );
+        assert_eq!(spawned_records[0].depth_word_08, 5);
+        assert_eq!(spawned_records[0].byte_0a, 0x0e);
+        assert_eq!(spawned_records[0].byte_0b, 7);
+        assert_eq!(spawned_records[0].category_index_byte_12, 4);
+        assert_eq!(spawned_records[0].family_selector_byte_13, 9);
+        assert_eq!(spawned_records[0].map_x_byte_0d, 7);
+        assert_eq!(spawned_records[0].map_y_byte_0e, 9);
+    }
+
+    #[test]
+    fn place_random_mutation_adventure_object_matches_function_0d01d_object_list_reject() {
+        let mut tile = TileCell {
+            word6: TILE_WORD6_BLOCKED_3,
+            ..TileCell::default()
+        };
+        let object_records = [ObjectKindRecord {
+            next: None,
+            byte_12: RANDOM_MUTATION_SPAWN_BYTE_12 as u8,
+            byte_13: RANDOM_MUTATION_SPAWN_BYTE_13 as u8,
+        }];
+        let mut spawned_records = Vec::new();
+        let mut spawned_head = None;
+        let mut spawn_children = Vec::new();
+
+        assert_eq!(
+            place_random_mutation_adventure_object_0d01d(
+                TracePoint::new(7, 9),
+                &mut tile,
+                &object_records,
+                Some(0),
+                &mut spawned_records,
+                &mut spawned_head,
+                &mut spawn_children,
+                &[],
+                empty_adventure_object_spawn_tables(),
+                5,
+                1,
+                15,
+                |_| panic!("object-list rejection should not roll"),
+                |_| panic!("object-list rejection should not allocate descriptors"),
+            ),
+            None
+        );
+
+        assert_eq!(tile.word6, RANDOM_MUTATION_REPLACED_WORD6);
+        assert!(spawned_records.is_empty());
+        assert_eq!(spawned_head, None);
+        assert!(spawn_children.is_empty());
+    }
+
+    #[test]
+    fn place_random_mutation_adventure_object_matches_function_0d01d_spawn_abort() {
+        let variants = [SpawnVariantRecord {
+            minimum_depth_byte_12: 10,
+            ..SpawnVariantRecord::default()
+        }];
+        let category = SpawnCategoryRecord {
+            sentinel_byte_00: 1,
+            variants_05: &variants,
+            variant_limit_word_09: 1,
+        };
+        let categories = [category; 5];
+        let mut tile = TileCell {
+            word6: RANDOM_POSITION_TILE_WORD6,
+            ..TileCell::default()
+        };
+        let mut spawned_records = Vec::new();
+        let mut spawned_head = None;
+        let mut spawn_children = Vec::new();
+
+        assert_eq!(
+            place_random_mutation_adventure_object_0d01d(
+                TracePoint::new(7, 9),
+                &mut tile,
+                &[],
+                None,
+                &mut spawned_records,
+                &mut spawned_head,
+                &mut spawn_children,
+                &categories,
+                empty_adventure_object_spawn_tables(),
+                5,
+                1,
+                15,
+                |_| panic!("no eligible spawn variant should not roll"),
+                |_| panic!("aborted spawn should not allocate descriptors"),
+            ),
+            None
+        );
+
+        assert_eq!(tile.word6, RANDOM_POSITION_TILE_WORD6);
+        assert!(spawned_records.is_empty());
+        assert_eq!(spawned_head, None);
+        assert!(spawn_children.is_empty());
     }
 }

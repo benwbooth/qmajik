@@ -460,8 +460,11 @@ translation.
   call-profile selection from `0d01d`, after the entry tile and object-list
   rejection checks. `random_mutation_adventure_object_spawn_request` maps that
   proven profile into the typed `AdventureObjectSpawnRequest` used by
-  `spawn_adventure_object_0e7c6`; composing the actual spawn invocation with
-  the translated `0cd9d` placement helper remains pending.
+  `spawn_adventure_object_0e7c6`.
+  `place_random_mutation_adventure_object_0d01d` composes the deterministic
+  entry tile gate, object-list rejection, adventure-object spawn, and explicit
+  `0cd9d` position assignment path. Random-search placement and deeper
+  placement/render side effects remain pending.
 - `qmajik::game::spawn`: translated `0e7c6` spawn-table entry normalization
   and auto-index setup, plus helper behavior for `0e2ab` category counting and
   `0e22d` depth/limit-bounded variant counting. It also models the proven
