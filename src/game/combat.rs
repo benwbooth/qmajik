@@ -29,9 +29,13 @@ pub const MELEE_DAMAGE_PROTECTION_PERCENT_MAX: i16 = 90;
 pub const MELEE_DAMAGE_PROTECTION_PERCENT_DIVISOR: i16 = 100;
 pub const CONNECTED_MELEE_WEAPON_POISON_CORROSION_EFFECT_CODE: u16 = 0x004c;
 pub const CONNECTED_MELEE_WEAPON_CORROSION_SOUND_SELECTOR: u16 = 19;
+pub const CONNECTED_MELEE_WEAPON_DESCRIPTOR_DAMAGE_FLAG: u16 =
+    MELEE_EQUIPPED_ATTACK_ITEM_DESCRIPTOR_FLAG;
+pub const CONNECTED_MELEE_WEAPON_HIT_EFFECT_CODE: u16 = 0x0402;
 pub const CONNECTED_MELEE_SECONDARY_WEAPON_FOLLOWUP_CAPACITY_MIN_EXCLUSIVE: i16 = 18;
 pub const CONNECTED_MELEE_SECONDARY_WEAPON_ALLOWED_ATTACKER_KINDS: [u8; 8] =
     [1, 21, 4, 5, 3, 13, 15, 6];
+pub const CONNECTED_MELEE_SECONDARY_WEAPON_HIT_SOUND_SELECTOR: u16 = 1;
 pub const CONNECTED_MELEE_WOUND_NO_REPORT_RATIO: i16 = 1;
 pub const CONNECTED_MELEE_WOUND_BADLY_DAMAGED_RATIO: i16 = 2;
 pub const CONNECTED_MELEE_WOUND_WOUNDED_RATIO: i16 = 3;
@@ -257,6 +261,57 @@ pub struct ConnectedMeleeWeaponCorrosionPlan {
     pub clears_weapon_state_bytes: bool,
     pub runs_destroyed_weapon_cleanup: bool,
     pub emits_weapon_crumbles_message: bool,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ConnectedMeleeWeaponHitEffectDecision {
+    Applied,
+    SkippedMissingSecondaryDescriptorDamage,
+    SkippedMissedSecondaryHitAttempt,
+    ExitedAfterWeaponHitEffectDisabledDefender,
+    ExitedAfterHitEffectResolverDisabledDefender,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ConnectedMeleePrimaryWeaponHitEffectContext {
+    pub running_damage_before: i16,
+    pub weapon_descriptor_has_damage_flag: bool,
+    pub descriptor_damage_roll: i16,
+    pub defender_disabled_after_weapon_hit_effect: bool,
+    pub hit_effect_resolver_damage: i16,
+    pub defender_disabled_after_hit_effect_resolver: bool,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ConnectedMeleeSecondaryWeaponHitEffectContext {
+    pub running_damage_before: i16,
+    pub primary_weapon_descriptor_damage_contributed: bool,
+    pub weapon_descriptor_has_damage_flag: bool,
+    pub descriptor_damage_roll: i16,
+    pub secondary_hit_attempt_hits: bool,
+    pub defender_disabled_after_weapon_hit_effect: bool,
+    pub hit_effect_resolver_damage: i16,
+    pub defender_disabled_after_hit_effect_resolver: bool,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ConnectedMeleeWeaponHitEffectPlan {
+    pub weapon_slot: EquippedAttackItemSlot,
+    pub decision: ConnectedMeleeWeaponHitEffectDecision,
+    pub checked_descriptor_damage_flag: u16,
+    pub descriptor_damage_roll: Option<i16>,
+    pub damage_after_descriptor: i16,
+    pub marks_primary_descriptor_damage_contributed: bool,
+    pub rechecks_secondary_hit_attempt: bool,
+    pub secondary_hit_attempt_hit: Option<bool>,
+    pub sound_selector: Option<u16>,
+    pub applies_weapon_hit_effect: bool,
+    pub weapon_hit_effect_code: Option<u16>,
+    pub exits_after_weapon_hit_effect_disabled_defender: bool,
+    pub calls_hit_effect_resolver: bool,
+    pub hit_effect_resolver_damage: Option<i16>,
+    pub damage_after_hit_effects: i16,
+    pub exits_after_hit_effect_resolver_disabled_defender: bool,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -612,6 +667,78 @@ pub const fn plan_connected_melee_weapon_corrosion(
     }
 }
 
+pub fn plan_connected_melee_primary_weapon_hit_effects(
+    context: ConnectedMeleePrimaryWeaponHitEffectContext,
+) -> ConnectedMeleeWeaponHitEffectPlan {
+    let descriptor_damage_roll = context
+        .weapon_descriptor_has_damage_flag
+        .then_some(context.descriptor_damage_roll);
+    let damage_after_descriptor = descriptor_damage_roll
+        .map(|damage_roll| context.running_damage_before.wrapping_add(damage_roll))
+        .unwrap_or(context.running_damage_before);
+
+    plan_connected_melee_weapon_hit_effects_after_descriptor(
+        EquippedAttackItemSlot::PrimaryHand,
+        damage_after_descriptor,
+        descriptor_damage_roll,
+        context.weapon_descriptor_has_damage_flag,
+        false,
+        None,
+        None,
+        context.defender_disabled_after_weapon_hit_effect,
+        context.hit_effect_resolver_damage,
+        context.defender_disabled_after_hit_effect_resolver,
+    )
+}
+
+pub fn plan_connected_melee_secondary_weapon_hit_effects(
+    context: ConnectedMeleeSecondaryWeaponHitEffectContext,
+) -> ConnectedMeleeWeaponHitEffectPlan {
+    if !context.weapon_descriptor_has_damage_flag {
+        return skipped_connected_melee_secondary_weapon_hit_effects(
+            context.running_damage_before,
+            ConnectedMeleeWeaponHitEffectDecision::SkippedMissingSecondaryDescriptorDamage,
+            false,
+            None,
+            None,
+        );
+    }
+
+    let rechecks_secondary_hit_attempt = context.primary_weapon_descriptor_damage_contributed;
+    let secondary_hit_attempt_hit =
+        rechecks_secondary_hit_attempt.then_some(context.secondary_hit_attempt_hits);
+
+    if secondary_hit_attempt_hit == Some(false) {
+        return skipped_connected_melee_secondary_weapon_hit_effects(
+            context.running_damage_before,
+            ConnectedMeleeWeaponHitEffectDecision::SkippedMissedSecondaryHitAttempt,
+            rechecks_secondary_hit_attempt,
+            secondary_hit_attempt_hit,
+            None,
+        );
+    }
+
+    let sound_selector = secondary_hit_attempt_hit
+        .is_some()
+        .then_some(CONNECTED_MELEE_SECONDARY_WEAPON_HIT_SOUND_SELECTOR);
+    let damage_after_descriptor = context
+        .running_damage_before
+        .wrapping_add(context.descriptor_damage_roll);
+
+    plan_connected_melee_weapon_hit_effects_after_descriptor(
+        EquippedAttackItemSlot::SecondaryHand,
+        damage_after_descriptor,
+        Some(context.descriptor_damage_roll),
+        false,
+        rechecks_secondary_hit_attempt,
+        secondary_hit_attempt_hit,
+        sound_selector,
+        context.defender_disabled_after_weapon_hit_effect,
+        context.hit_effect_resolver_damage,
+        context.defender_disabled_after_hit_effect_resolver,
+    )
+}
+
 pub const fn plan_connected_melee_secondary_weapon_followup_gate(
     context: ConnectedMeleeSecondaryWeaponFollowupContext,
 ) -> ConnectedMeleeSecondaryWeaponFollowupGate {
@@ -668,6 +795,92 @@ pub const fn connected_melee_attacker_kind_allows_secondary_weapon_followup(
     attacker_kind: u8,
 ) -> bool {
     matches!(attacker_kind, 1 | 21 | 4 | 5 | 3 | 13 | 15 | 6)
+}
+
+fn plan_connected_melee_weapon_hit_effects_after_descriptor(
+    weapon_slot: EquippedAttackItemSlot,
+    damage_after_descriptor: i16,
+    descriptor_damage_roll: Option<i16>,
+    marks_primary_descriptor_damage_contributed: bool,
+    rechecks_secondary_hit_attempt: bool,
+    secondary_hit_attempt_hit: Option<bool>,
+    sound_selector: Option<u16>,
+    defender_disabled_after_weapon_hit_effect: bool,
+    hit_effect_resolver_damage: i16,
+    defender_disabled_after_hit_effect_resolver: bool,
+) -> ConnectedMeleeWeaponHitEffectPlan {
+    if defender_disabled_after_weapon_hit_effect {
+        return ConnectedMeleeWeaponHitEffectPlan {
+            weapon_slot,
+            decision:
+                ConnectedMeleeWeaponHitEffectDecision::ExitedAfterWeaponHitEffectDisabledDefender,
+            checked_descriptor_damage_flag: CONNECTED_MELEE_WEAPON_DESCRIPTOR_DAMAGE_FLAG,
+            descriptor_damage_roll,
+            damage_after_descriptor,
+            marks_primary_descriptor_damage_contributed,
+            rechecks_secondary_hit_attempt,
+            secondary_hit_attempt_hit,
+            sound_selector,
+            applies_weapon_hit_effect: true,
+            weapon_hit_effect_code: Some(CONNECTED_MELEE_WEAPON_HIT_EFFECT_CODE),
+            exits_after_weapon_hit_effect_disabled_defender: true,
+            calls_hit_effect_resolver: false,
+            hit_effect_resolver_damage: None,
+            damage_after_hit_effects: damage_after_descriptor,
+            exits_after_hit_effect_resolver_disabled_defender: false,
+        };
+    }
+
+    ConnectedMeleeWeaponHitEffectPlan {
+        weapon_slot,
+        decision: if defender_disabled_after_hit_effect_resolver {
+            ConnectedMeleeWeaponHitEffectDecision::ExitedAfterHitEffectResolverDisabledDefender
+        } else {
+            ConnectedMeleeWeaponHitEffectDecision::Applied
+        },
+        checked_descriptor_damage_flag: CONNECTED_MELEE_WEAPON_DESCRIPTOR_DAMAGE_FLAG,
+        descriptor_damage_roll,
+        damage_after_descriptor,
+        marks_primary_descriptor_damage_contributed,
+        rechecks_secondary_hit_attempt,
+        secondary_hit_attempt_hit,
+        sound_selector,
+        applies_weapon_hit_effect: true,
+        weapon_hit_effect_code: Some(CONNECTED_MELEE_WEAPON_HIT_EFFECT_CODE),
+        exits_after_weapon_hit_effect_disabled_defender: false,
+        calls_hit_effect_resolver: true,
+        hit_effect_resolver_damage: Some(hit_effect_resolver_damage),
+        damage_after_hit_effects: hit_effect_resolver_damage,
+        exits_after_hit_effect_resolver_disabled_defender:
+            defender_disabled_after_hit_effect_resolver,
+    }
+}
+
+fn skipped_connected_melee_secondary_weapon_hit_effects(
+    running_damage_before: i16,
+    decision: ConnectedMeleeWeaponHitEffectDecision,
+    rechecks_secondary_hit_attempt: bool,
+    secondary_hit_attempt_hit: Option<bool>,
+    sound_selector: Option<u16>,
+) -> ConnectedMeleeWeaponHitEffectPlan {
+    ConnectedMeleeWeaponHitEffectPlan {
+        weapon_slot: EquippedAttackItemSlot::SecondaryHand,
+        decision,
+        checked_descriptor_damage_flag: CONNECTED_MELEE_WEAPON_DESCRIPTOR_DAMAGE_FLAG,
+        descriptor_damage_roll: None,
+        damage_after_descriptor: running_damage_before,
+        marks_primary_descriptor_damage_contributed: false,
+        rechecks_secondary_hit_attempt,
+        secondary_hit_attempt_hit,
+        sound_selector,
+        applies_weapon_hit_effect: false,
+        weapon_hit_effect_code: None,
+        exits_after_weapon_hit_effect_disabled_defender: false,
+        calls_hit_effect_resolver: false,
+        hit_effect_resolver_damage: None,
+        damage_after_hit_effects: running_damage_before,
+        exits_after_hit_effect_resolver_disabled_defender: false,
+    }
 }
 
 pub const fn connected_melee_wound_ratio(
@@ -986,6 +1199,30 @@ mod tests {
             weapon_has_poison_corrosion_effect: true,
             weapon_durability: 2,
             secondary_hand_references_same_weapon: false,
+        }
+    }
+
+    fn primary_weapon_hit_effect_context() -> ConnectedMeleePrimaryWeaponHitEffectContext {
+        ConnectedMeleePrimaryWeaponHitEffectContext {
+            running_damage_before: 10,
+            weapon_descriptor_has_damage_flag: true,
+            descriptor_damage_roll: 4,
+            defender_disabled_after_weapon_hit_effect: false,
+            hit_effect_resolver_damage: 17,
+            defender_disabled_after_hit_effect_resolver: false,
+        }
+    }
+
+    fn secondary_weapon_hit_effect_context() -> ConnectedMeleeSecondaryWeaponHitEffectContext {
+        ConnectedMeleeSecondaryWeaponHitEffectContext {
+            running_damage_before: 10,
+            primary_weapon_descriptor_damage_contributed: true,
+            weapon_descriptor_has_damage_flag: true,
+            descriptor_damage_roll: 4,
+            secondary_hit_attempt_hits: true,
+            defender_disabled_after_weapon_hit_effect: false,
+            hit_effect_resolver_damage: 17,
+            defender_disabled_after_hit_effect_resolver: false,
         }
     }
 
@@ -1389,6 +1626,183 @@ mod tests {
         assert!(!plan.weapon_crumbles);
         assert!(!plan.clears_primary_hand);
         assert!(!plan.runs_destroyed_weapon_cleanup);
+    }
+
+    #[test]
+    fn connected_melee_primary_weapon_hit_effects_apply_without_descriptor_damage() {
+        let mut context = primary_weapon_hit_effect_context();
+        context.weapon_descriptor_has_damage_flag = false;
+        context.descriptor_damage_roll = 99;
+
+        let plan = plan_connected_melee_primary_weapon_hit_effects(context);
+
+        assert_eq!(plan.weapon_slot, EquippedAttackItemSlot::PrimaryHand);
+        assert_eq!(
+            plan.decision,
+            ConnectedMeleeWeaponHitEffectDecision::Applied
+        );
+        assert_eq!(
+            plan.checked_descriptor_damage_flag,
+            CONNECTED_MELEE_WEAPON_DESCRIPTOR_DAMAGE_FLAG
+        );
+        assert_eq!(plan.descriptor_damage_roll, None);
+        assert_eq!(plan.damage_after_descriptor, context.running_damage_before);
+        assert!(!plan.marks_primary_descriptor_damage_contributed);
+        assert!(plan.applies_weapon_hit_effect);
+        assert_eq!(
+            plan.weapon_hit_effect_code,
+            Some(CONNECTED_MELEE_WEAPON_HIT_EFFECT_CODE)
+        );
+        assert!(plan.calls_hit_effect_resolver);
+        assert_eq!(
+            plan.hit_effect_resolver_damage,
+            Some(context.hit_effect_resolver_damage)
+        );
+        assert_eq!(
+            plan.damage_after_hit_effects,
+            context.hit_effect_resolver_damage
+        );
+    }
+
+    #[test]
+    fn connected_melee_primary_weapon_hit_effects_mark_descriptor_damage_and_wrap_add() {
+        let mut context = primary_weapon_hit_effect_context();
+        context.running_damage_before = i16::MAX;
+        context.descriptor_damage_roll = 2;
+        context.hit_effect_resolver_damage = -12;
+
+        let plan = plan_connected_melee_primary_weapon_hit_effects(context);
+
+        assert_eq!(plan.descriptor_damage_roll, Some(2));
+        assert_eq!(plan.damage_after_descriptor, i16::MIN + 1);
+        assert!(plan.marks_primary_descriptor_damage_contributed);
+        assert_eq!(plan.damage_after_hit_effects, -12);
+    }
+
+    #[test]
+    fn connected_melee_primary_weapon_hit_effects_exit_when_item_effect_disables_defender() {
+        let mut context = primary_weapon_hit_effect_context();
+        context.defender_disabled_after_weapon_hit_effect = true;
+        context.hit_effect_resolver_damage = 99;
+
+        let plan = plan_connected_melee_primary_weapon_hit_effects(context);
+
+        assert_eq!(
+            plan.decision,
+            ConnectedMeleeWeaponHitEffectDecision::ExitedAfterWeaponHitEffectDisabledDefender
+        );
+        assert!(plan.applies_weapon_hit_effect);
+        assert!(plan.exits_after_weapon_hit_effect_disabled_defender);
+        assert!(!plan.calls_hit_effect_resolver);
+        assert_eq!(plan.hit_effect_resolver_damage, None);
+        assert_eq!(plan.damage_after_hit_effects, 14);
+    }
+
+    #[test]
+    fn connected_melee_secondary_weapon_hit_effects_skip_when_descriptor_damage_missing() {
+        let mut context = secondary_weapon_hit_effect_context();
+        context.weapon_descriptor_has_damage_flag = false;
+
+        let plan = plan_connected_melee_secondary_weapon_hit_effects(context);
+
+        assert_eq!(plan.weapon_slot, EquippedAttackItemSlot::SecondaryHand);
+        assert_eq!(
+            plan.decision,
+            ConnectedMeleeWeaponHitEffectDecision::SkippedMissingSecondaryDescriptorDamage
+        );
+        assert_eq!(plan.descriptor_damage_roll, None);
+        assert_eq!(plan.damage_after_descriptor, context.running_damage_before);
+        assert!(!plan.applies_weapon_hit_effect);
+        assert!(!plan.calls_hit_effect_resolver);
+        assert_eq!(plan.damage_after_hit_effects, context.running_damage_before);
+    }
+
+    #[test]
+    fn connected_melee_secondary_weapon_hit_effects_skip_when_required_reroll_misses() {
+        let mut context = secondary_weapon_hit_effect_context();
+        context.secondary_hit_attempt_hits = false;
+
+        let plan = plan_connected_melee_secondary_weapon_hit_effects(context);
+
+        assert_eq!(
+            plan.decision,
+            ConnectedMeleeWeaponHitEffectDecision::SkippedMissedSecondaryHitAttempt
+        );
+        assert!(plan.rechecks_secondary_hit_attempt);
+        assert_eq!(plan.secondary_hit_attempt_hit, Some(false));
+        assert_eq!(plan.sound_selector, None);
+        assert!(!plan.applies_weapon_hit_effect);
+        assert_eq!(plan.damage_after_hit_effects, context.running_damage_before);
+    }
+
+    #[test]
+    fn connected_melee_secondary_weapon_hit_effects_play_sound_after_required_reroll_hits() {
+        let context = secondary_weapon_hit_effect_context();
+
+        let plan = plan_connected_melee_secondary_weapon_hit_effects(context);
+
+        assert_eq!(
+            plan.decision,
+            ConnectedMeleeWeaponHitEffectDecision::Applied
+        );
+        assert!(plan.rechecks_secondary_hit_attempt);
+        assert_eq!(plan.secondary_hit_attempt_hit, Some(true));
+        assert_eq!(
+            plan.sound_selector,
+            Some(CONNECTED_MELEE_SECONDARY_WEAPON_HIT_SOUND_SELECTOR)
+        );
+        assert_eq!(
+            plan.descriptor_damage_roll,
+            Some(context.descriptor_damage_roll)
+        );
+        assert_eq!(plan.damage_after_descriptor, 14);
+        assert_eq!(
+            plan.weapon_hit_effect_code,
+            Some(CONNECTED_MELEE_WEAPON_HIT_EFFECT_CODE)
+        );
+        assert!(plan.calls_hit_effect_resolver);
+        assert_eq!(
+            plan.damage_after_hit_effects,
+            context.hit_effect_resolver_damage
+        );
+    }
+
+    #[test]
+    fn connected_melee_secondary_weapon_hit_effects_skip_reroll_when_primary_did_not_contribute() {
+        let mut context = secondary_weapon_hit_effect_context();
+        context.primary_weapon_descriptor_damage_contributed = false;
+        context.secondary_hit_attempt_hits = false;
+
+        let plan = plan_connected_melee_secondary_weapon_hit_effects(context);
+
+        assert_eq!(
+            plan.decision,
+            ConnectedMeleeWeaponHitEffectDecision::Applied
+        );
+        assert!(!plan.rechecks_secondary_hit_attempt);
+        assert_eq!(plan.secondary_hit_attempt_hit, None);
+        assert_eq!(plan.sound_selector, None);
+        assert!(plan.applies_weapon_hit_effect);
+        assert!(plan.calls_hit_effect_resolver);
+    }
+
+    #[test]
+    fn connected_melee_secondary_weapon_hit_effects_exit_when_resolver_disables_defender() {
+        let mut context = secondary_weapon_hit_effect_context();
+        context.defender_disabled_after_hit_effect_resolver = true;
+
+        let plan = plan_connected_melee_secondary_weapon_hit_effects(context);
+
+        assert_eq!(
+            plan.decision,
+            ConnectedMeleeWeaponHitEffectDecision::ExitedAfterHitEffectResolverDisabledDefender
+        );
+        assert!(plan.calls_hit_effect_resolver);
+        assert!(plan.exits_after_hit_effect_resolver_disabled_defender);
+        assert_eq!(
+            plan.damage_after_hit_effects,
+            context.hit_effect_resolver_damage
+        );
     }
 
     #[test]

@@ -142,12 +142,21 @@ translation.
   zero, physical-capacity score must be greater than `18`, and attacker byte
   `+26` must be one of `1`, `21`, `4`, `5`, `3`, `13`, `15`, or `6`; the
   secondary held weapon must then be present and distinct from the primary
-  weapon. Descriptor damage, item hit effect `0x0402`, and defender hit callback
-  `0x0405` remain later side-effect slices. The defender protection slice starts
-  from effect score `0x001d` with base `0`, multiplies it by `3` when the
-  defender is not the current actor, caps at `90`, later adds defender
-  absorption effect score `0x040a` descriptor byte `+1b`, and caps again at
-  `90`. Damage reduction uses
+  weapon. The held-weapon descriptor/effect slices resolve descriptor flag
+  `0x0100`, add the descriptor damage roll with 16-bit wrapping, apply item hit
+  effect code `0x0402`, then stop before the hit-effect resolver if defender
+  flag byte `+2d & 0x80` was set. Primary weapons apply item effect `0x0402`
+  even without descriptor damage; secondary weapons skip the whole descriptor
+  and effect path unless descriptor flag `0x0100` is present. When the primary
+  weapon already contributed descriptor damage, the secondary path reruns melee
+  hit helper `34f9:00dd`, skips secondary effects on a miss, and plays sound
+  selector `1` on that reroll hit. The hit-effect resolver `0d01:2316` replaces
+  the running damage and is followed by another disabled-defender early exit.
+  The resolver internals and defender hit callback `0x0405` remain later
+  side-effect slices. The defender protection slice starts from effect score
+  `0x001d` with base `0`, multiplies it by `3` when the defender is not the
+  current actor, caps at `90`, later adds defender absorption effect score
+  `0x040a` descriptor byte `+1b`, and caps again at `90`. Damage reduction uses
   the low word of an unsigned `damage * protection_percent` multiply, signed
   divides that low word by `100`, subtracts the reduction from incoming damage,
   floors final damage at zero, and subtracts it from defender hit points word
@@ -988,6 +997,15 @@ translation.
   primary weapon descriptor damage has contributed, including the byte-`+27`
   zero requirement, strict physical-capacity score `> 18`, recovered attacker
   byte-`+26` kinds, and the later present/distinct secondary weapon checks.
+- `qmajik::game::combat::{plan_connected_melee_primary_weapon_hit_effects,
+  plan_connected_melee_secondary_weapon_hit_effects}`: held-weapon
+  descriptor/effect call planning from connected-hit helper `337f:0ea3`. These
+  preserve descriptor flag `0x0100`, wrapping descriptor damage addition, item
+  hit effect code `0x0402`, disabled-defender early exits before and after the
+  hit-effect resolver, the primary path's unconditional item-effect application,
+  the secondary path's descriptor-flag requirement, optional secondary melee
+  hit reroll, reroll-hit sound selector `1`, and replacement running damage
+  returned by the hit-effect resolver.
 - `qmajik::game::combat::plan_connected_melee_wound_report`: wound text
   planning slice from connected-hit helper `337f:0ea3`. It preserves the
   current-attacker damage report, positive-HP wound ratio division, non-positive
