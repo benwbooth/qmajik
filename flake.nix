@@ -1,5 +1,5 @@
 {
-  description = "Quik Majik Adventure reverse-engineering and Rust port workspace";
+  description = "qmajik reverse-engineering and Rust port workspace";
 
   inputs = {
     nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
