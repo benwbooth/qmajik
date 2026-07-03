@@ -97,6 +97,29 @@ translation.
   tile field `+02 == 0`, and rejects the same `[40ac:000a]` child-list marker
   `0x045c` before calling placement helper `0b478` with x, y, and the target
   far pointer.
+- `0b27c`: record placement helper for tile field `+00`. A null target far
+  pointer returns before any state writes. Otherwise it marks aux cell flag
+  byte `+01 |= 0x01` at the supplied x/y. If tile word `+00` is zero, it scans
+  `[40ac:000a]` slots `1..0x12b` for a null far pointer; slot `0x12b` is
+  treated as full even though the table has `0x12c` entries. A free slot is
+  written to tile `+00`, the table slot receives the target head, and each
+  record in the target `+00/+02` next chain gets bytes `+0d = x`, `+0e = y`.
+  If tile word `+00` is already nonzero, the target chain receives the same
+  position bytes, `[40ac:000a][tile.word0]` is replaced with the target head,
+  the target tail's `+00/+02` next pointer is set to the old head, and the old
+  head's `+04/+06` previous pointer is set to that target tail. Slot-full,
+  message, render call `041d:3223`, and later display side effects are not yet
+  fully translated.
+- `0b478`: empty/object placement helper for tile field `+02`. Unlike
+  `0b27c`, it has no local null-target guard in the DOS code. It first marks
+  aux cell flag byte `+01 |= 0x01` at x/y. If tile word `+02` is zero, it scans
+  `[40ac:000e]` slots `1..0x41`; valid free slots are `1..0x40`. A free slot
+  is written to tile `+02` and table slot receives the object pointer. If the
+  tile is already occupied or the table is full, no tile/table update happens.
+  In every occupancy branch, target bytes `+2b = x` and `+2c = y` are written
+  before deeper helper/render logic. The message calls, render call
+  `041d:32ee`, related-record propagation from target `+1c`, and viewport or
+  proximity logic after `0b646` are still pending.
 - `0ba4e`: tile/grid setter, writes cell field `+06` through grid base
   `[0108]`. Arguments are x, y, value. Addressing is column-major:
   `x * 0x190 + y * 8`. It conditionally calls a renderer/service before
@@ -267,16 +290,23 @@ translation.
   `explicit_position_assignment`, and `random_position_assignment_candidate`
   model the null-target/direct/random-search branch choice, the
   accepted-coordinate write to target bytes `+0d/+0e`, and the call profile
-  for placement helper `0b27c`. The unbounded random retry loop and `0b27c`
-  internals are not fully translated yet.
+  for placement helper `0b27c`. The unbounded random retry loop and deeper
+  `0b27c` render/message side effects are not fully translated yet.
 - `qmajik::game::trace::empty_random_position_candidate_allowed`: random
   candidate acceptance predicate from `0cec3`;
   `empty_position_assignment_entry`, `explicit_empty_position_placement`, and
   `empty_random_position_placement_candidate` model accepted-coordinate call
   profiles for placement helper `0b478` and the explicit-position fallback to
   random search when a coordinate is zero or tile word `+02` is occupied. The
-  unbounded random retry loop and `0b478` internals are not fully translated
-  yet.
+  unbounded random retry loop and deeper `0b478` render/related-record side
+  effects are not fully translated yet.
+- `qmajik::game::trace::{place_record_0b27c, place_empty_record_0b478}`:
+  translated immediate placement-helper state writes from `0b27c` and `0b478`:
+  aux dirty flag marking, tile word `+00/+02` occupancy slot assignment,
+  occupancy table head updates, target chain x/y byte writes for `0b27c`,
+  target object `+2b/+2c` writes for `0b478`, and the `0b27c` existing-head
+  splice. Message/render/proximity side effects and `0b478` related-record
+  propagation are still pending.
 - `qmajik::game::trace::prepare_tile_for_random_mutation`: translated entry
   tile gate/state change from `0d01d`; later random and object-spawn behavior
   is pending.

@@ -1,4 +1,6 @@
-use crate::game::map::{TileCell, PLAYABLE_X_MAX, PLAYABLE_X_MIN, PLAYABLE_Y_MAX, PLAYABLE_Y_MIN};
+use crate::game::map::{
+    AuxCell, TileCell, AUX_FLAG_01, PLAYABLE_X_MAX, PLAYABLE_X_MIN, PLAYABLE_Y_MAX, PLAYABLE_Y_MIN,
+};
 
 pub const MAX_TRACE_DELTA: i16 = 0x0c;
 pub const INTERMEDIATE_TRACE_X_MIN: i16 = 1;
@@ -20,6 +22,8 @@ pub const TRACE_BLOCKER_MARKER_ID: u16 = 0x045c;
 pub const TILE_WORD4_TABLE_LEN: usize = 0x03e8;
 pub const TILE_WORD0_TABLE_LEN: usize = 0x012c;
 pub const TILE_WORD2_TABLE_LEN: usize = 0x0041;
+pub const TILE_WORD0_OCCUPANCY_SLOT_LIMIT_EXCLUSIVE: usize = 0x012b;
+pub const TILE_WORD2_OCCUPANCY_SLOT_LIMIT_EXCLUSIVE: usize = 0x0041;
 pub const RECORD_FLAG_BYPASS_PASSABILITY: u8 = 0x08;
 pub const RECORD_FLAG_RESTRICTED_DESTINATION: u8 = 0x20;
 pub const RECORD_FLAG_CAN_ENTER_RESTRICTED_DESTINATION: u8 = 0x40;
@@ -60,8 +64,12 @@ pub struct ObjectKindRecord {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub struct PositionTargetRecord {
+    pub next: Option<usize>,
+    pub previous: Option<usize>,
     pub byte_0d_x: u8,
     pub byte_0e_y: u8,
+    pub byte_2b_x: u8,
+    pub byte_2c_y: u8,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -81,6 +89,15 @@ pub enum PlacementDecision {
     Noop,
     SearchRandom,
     Place(PlacementSideEffect),
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum PlacementTableResult {
+    NoTarget,
+    SlotFull,
+    PlacedInNewSlot { slot: usize },
+    InsertedIntoExistingSlot { slot: usize },
+    PositionOnlyOnOccupiedTile { slot: usize },
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -389,6 +406,86 @@ pub fn empty_random_position_placement_candidate(
     })
 }
 
+pub fn place_record_0b27c(
+    tile: &mut TileCell,
+    aux: &mut AuxCell,
+    word0_table: &mut [Option<usize>],
+    records: &mut [PositionTargetRecord],
+    target: Option<usize>,
+    position: TracePoint,
+) -> PlacementTableResult {
+    let Some(target) = target.filter(|index| *index < records.len()) else {
+        return PlacementTableResult::NoTarget;
+    };
+
+    mark_placement_aux_cell(aux);
+
+    if tile.word0 == 0 {
+        let Some(slot) =
+            find_free_occupancy_slot(word0_table, TILE_WORD0_OCCUPANCY_SLOT_LIMIT_EXCLUSIVE)
+        else {
+            return PlacementTableResult::SlotFull;
+        };
+
+        tile.word0 = slot as u16;
+        word0_table[slot] = Some(target);
+        write_record_chain_position_0d_0e(records, target, position);
+        PlacementTableResult::PlacedInNewSlot { slot }
+    } else {
+        let slot = tile.word0 as usize;
+        let old_head = word0_table.get(slot).copied().flatten();
+        let last_new = write_record_chain_position_0d_0e(records, target, position);
+
+        if let Some(table_slot) = word0_table.get_mut(slot) {
+            *table_slot = Some(target);
+        }
+
+        if let Some(last_new) = last_new {
+            records[last_new].next = old_head;
+            if let Some(old_head) = old_head.and_then(|index| records.get_mut(index)) {
+                old_head.previous = Some(last_new);
+            }
+        }
+
+        PlacementTableResult::InsertedIntoExistingSlot { slot }
+    }
+}
+
+pub fn place_empty_record_0b478(
+    tile: &mut TileCell,
+    aux: &mut AuxCell,
+    word2_table: &mut [Option<usize>],
+    records: &mut [PositionTargetRecord],
+    target: usize,
+    position: TracePoint,
+) -> PlacementTableResult {
+    if target >= records.len() {
+        return PlacementTableResult::NoTarget;
+    }
+
+    mark_placement_aux_cell(aux);
+
+    let result = if tile.word2 == 0 {
+        if let Some(slot) =
+            find_free_occupancy_slot(word2_table, TILE_WORD2_OCCUPANCY_SLOT_LIMIT_EXCLUSIVE)
+        {
+            tile.word2 = slot as u16;
+            word2_table[slot] = Some(target);
+            PlacementTableResult::PlacedInNewSlot { slot }
+        } else {
+            PlacementTableResult::SlotFull
+        }
+    } else {
+        PlacementTableResult::PositionOnlyOnOccupiedTile {
+            slot: tile.word2 as usize,
+        }
+    };
+
+    records[target].byte_2b_x = position.x as u8;
+    records[target].byte_2c_y = position.y as u8;
+    result
+}
+
 pub fn prepare_tile_for_random_mutation(position: TracePoint, tile: &mut TileCell) -> bool {
     if !position.is_playable() || tile.word6 == TILE_WORD6_BLOCKED_8 {
         return false;
@@ -463,6 +560,37 @@ pub const fn random_mutation_spawn_request(
 
 fn abs_delta(a: i16, b: i16) -> i32 {
     (a as i32 - b as i32).abs()
+}
+
+fn mark_placement_aux_cell(aux: &mut AuxCell) {
+    aux.flags |= AUX_FLAG_01;
+}
+
+fn find_free_occupancy_slot(table: &[Option<usize>], limit_exclusive: usize) -> Option<usize> {
+    let limit = table.len().min(limit_exclusive);
+    (1..limit).find(|index| table[*index].is_none())
+}
+
+fn write_record_chain_position_0d_0e(
+    records: &mut [PositionTargetRecord],
+    start: usize,
+    position: TracePoint,
+) -> Option<usize> {
+    let mut cursor = Some(start);
+    let mut last = None;
+
+    while let Some(index) = cursor {
+        let Some(record) = records.get_mut(index) else {
+            break;
+        };
+
+        record.byte_0d_x = position.x as u8;
+        record.byte_0e_y = position.y as u8;
+        cursor = record.next;
+        last = Some(index);
+    }
+
+    last
 }
 
 #[cfg(test)]
@@ -943,6 +1071,7 @@ mod tests {
             PositionTargetRecord {
                 byte_0d_x: 7,
                 byte_0e_y: 9,
+                ..PositionTargetRecord::default()
             }
         );
 
@@ -972,6 +1101,7 @@ mod tests {
             PositionTargetRecord {
                 byte_0d_x: 7,
                 byte_0e_y: 9,
+                ..PositionTargetRecord::default()
             }
         );
 
@@ -1028,6 +1158,7 @@ mod tests {
             PositionTargetRecord {
                 byte_0d_x: 7,
                 byte_0e_y: 9,
+                ..PositionTargetRecord::default()
             }
         );
 
@@ -1171,6 +1302,195 @@ mod tests {
             ),
             None
         );
+    }
+
+    #[test]
+    fn place_record_0b27c_matches_function_0b27c_new_word0_slot() {
+        let mut tile = TileCell::default();
+        let mut aux = AuxCell::default();
+        let mut word0_table = vec![None; TILE_WORD0_TABLE_LEN];
+        let mut records = [
+            PositionTargetRecord {
+                next: Some(1),
+                ..PositionTargetRecord::default()
+            },
+            PositionTargetRecord::default(),
+        ];
+
+        assert_eq!(
+            place_record_0b27c(
+                &mut tile,
+                &mut aux,
+                &mut word0_table,
+                &mut records,
+                Some(0),
+                TracePoint::new(7, 9),
+            ),
+            PlacementTableResult::PlacedInNewSlot { slot: 1 }
+        );
+
+        assert_eq!(aux.flags & AUX_FLAG_01, AUX_FLAG_01);
+        assert_eq!(tile.word0, 1);
+        assert_eq!(word0_table[1], Some(0));
+        assert_eq!(records[0].byte_0d_x, 7);
+        assert_eq!(records[0].byte_0e_y, 9);
+        assert_eq!(records[1].byte_0d_x, 7);
+        assert_eq!(records[1].byte_0e_y, 9);
+        assert_eq!(records[1].next, None);
+    }
+
+    #[test]
+    fn place_record_0b27c_matches_function_0b27c_existing_word0_slot() {
+        let mut tile = TileCell {
+            word0: 5,
+            ..TileCell::default()
+        };
+        let mut aux = AuxCell::default();
+        let mut word0_table = vec![None; TILE_WORD0_TABLE_LEN];
+        word0_table[5] = Some(3);
+        let mut records = [
+            PositionTargetRecord {
+                next: Some(1),
+                ..PositionTargetRecord::default()
+            },
+            PositionTargetRecord::default(),
+            PositionTargetRecord::default(),
+            PositionTargetRecord::default(),
+        ];
+
+        assert_eq!(
+            place_record_0b27c(
+                &mut tile,
+                &mut aux,
+                &mut word0_table,
+                &mut records,
+                Some(0),
+                TracePoint::new(7, 9),
+            ),
+            PlacementTableResult::InsertedIntoExistingSlot { slot: 5 }
+        );
+
+        assert_eq!(tile.word0, 5);
+        assert_eq!(word0_table[5], Some(0));
+        assert_eq!(records[0].byte_0d_x, 7);
+        assert_eq!(records[1].byte_0e_y, 9);
+        assert_eq!(records[1].next, Some(3));
+        assert_eq!(records[3].previous, Some(1));
+        assert_eq!(records[3].byte_0d_x, 0);
+    }
+
+    #[test]
+    fn place_record_0b27c_matches_function_0b27c_full_word0_table() {
+        let mut tile = TileCell::default();
+        let mut aux = AuxCell::default();
+        let mut word0_table = vec![None; TILE_WORD0_TABLE_LEN];
+        word0_table
+            .iter_mut()
+            .take(TILE_WORD0_OCCUPANCY_SLOT_LIMIT_EXCLUSIVE)
+            .skip(1)
+            .for_each(|slot| *slot = Some(99));
+        let mut records = [PositionTargetRecord::default()];
+
+        assert_eq!(
+            place_record_0b27c(
+                &mut tile,
+                &mut aux,
+                &mut word0_table,
+                &mut records,
+                Some(0),
+                TracePoint::new(7, 9),
+            ),
+            PlacementTableResult::SlotFull
+        );
+
+        assert_eq!(aux.flags & AUX_FLAG_01, AUX_FLAG_01);
+        assert_eq!(tile.word0, 0);
+        assert_eq!(records[0], PositionTargetRecord::default());
+    }
+
+    #[test]
+    fn place_empty_record_0b478_matches_function_0b478_new_word2_slot() {
+        let mut tile = TileCell::default();
+        let mut aux = AuxCell::default();
+        let mut word2_table = vec![None; TILE_WORD2_TABLE_LEN];
+        let mut records = [PositionTargetRecord::default()];
+
+        assert_eq!(
+            place_empty_record_0b478(
+                &mut tile,
+                &mut aux,
+                &mut word2_table,
+                &mut records,
+                0,
+                TracePoint::new(7, 9),
+            ),
+            PlacementTableResult::PlacedInNewSlot { slot: 1 }
+        );
+
+        assert_eq!(aux.flags & AUX_FLAG_01, AUX_FLAG_01);
+        assert_eq!(tile.word2, 1);
+        assert_eq!(word2_table[1], Some(0));
+        assert_eq!(records[0].byte_2b_x, 7);
+        assert_eq!(records[0].byte_2c_y, 9);
+    }
+
+    #[test]
+    fn place_empty_record_0b478_matches_function_0b478_occupied_word2_tile() {
+        let mut tile = TileCell {
+            word2: 7,
+            ..TileCell::default()
+        };
+        let mut aux = AuxCell::default();
+        let mut word2_table = vec![None; TILE_WORD2_TABLE_LEN];
+        word2_table[7] = Some(99);
+        let mut records = [PositionTargetRecord::default()];
+
+        assert_eq!(
+            place_empty_record_0b478(
+                &mut tile,
+                &mut aux,
+                &mut word2_table,
+                &mut records,
+                0,
+                TracePoint::new(7, 9),
+            ),
+            PlacementTableResult::PositionOnlyOnOccupiedTile { slot: 7 }
+        );
+
+        assert_eq!(tile.word2, 7);
+        assert_eq!(word2_table[7], Some(99));
+        assert_eq!(records[0].byte_2b_x, 7);
+        assert_eq!(records[0].byte_2c_y, 9);
+    }
+
+    #[test]
+    fn place_empty_record_0b478_matches_function_0b478_full_word2_table() {
+        let mut tile = TileCell::default();
+        let mut aux = AuxCell::default();
+        let mut word2_table = vec![None; TILE_WORD2_TABLE_LEN];
+        word2_table
+            .iter_mut()
+            .take(TILE_WORD2_OCCUPANCY_SLOT_LIMIT_EXCLUSIVE)
+            .skip(1)
+            .for_each(|slot| *slot = Some(99));
+        let mut records = [PositionTargetRecord::default()];
+
+        assert_eq!(
+            place_empty_record_0b478(
+                &mut tile,
+                &mut aux,
+                &mut word2_table,
+                &mut records,
+                0,
+                TracePoint::new(7, 9),
+            ),
+            PlacementTableResult::SlotFull
+        );
+
+        assert_eq!(aux.flags & AUX_FLAG_01, AUX_FLAG_01);
+        assert_eq!(tile.word2, 0);
+        assert_eq!(records[0].byte_2b_x, 7);
+        assert_eq!(records[0].byte_2c_y, 9);
     }
 
     #[test]
