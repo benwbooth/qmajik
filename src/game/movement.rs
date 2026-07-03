@@ -17,6 +17,7 @@ pub const WALL_ENTRY_EFFECT_CODE: u16 = 0x87;
 pub const WALL_DIGGING_EFFECT_SCORE_CODE: u16 = 0x0406;
 pub const WALL_DIGGING_CHANCE_ROLL_LIMIT: u16 = 100;
 pub const WALL_DIGGING_TOOL_READY_STATE: u8 = 3;
+pub const BLOCKED_DESTINATION_OBJECT_EFFECT_CODE: u16 = 0x03ed;
 pub const OCCUPIED_ACTOR_REACTION_ROLL_LIMIT: u16 = 10;
 pub const OCCUPIED_ACTOR_CONTROL_RESET_ROLL_MAX_EXCLUSIVE: u16 = 7;
 
@@ -193,6 +194,25 @@ pub struct CurrentActorWallDiggingOutcome {
     pub wall_terrain_replaced: bool,
     pub call_blocked_wall_handler: bool,
     pub decision: CurrentActorWallDiggingDecision,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct BlockedDestinationObjectRecord {
+    pub object_record: usize,
+    pub child_effect_head: Option<usize>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct BlockedDestinationObjectEffectCall {
+    pub object_record: usize,
+    pub child_effect_head: Option<usize>,
+    pub effect_code: u16,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct BlockedDestinationObjectInteractionOutcome {
+    pub effect_call: Option<BlockedDestinationObjectEffectCall>,
+    pub continues_to_blocked_tail: bool,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -562,6 +582,25 @@ where
         wall_terrain_replaced,
         call_blocked_wall_handler: false,
         decision,
+    }
+}
+
+pub const fn plan_blocked_destination_object_interaction(
+    destination_object: Option<BlockedDestinationObjectRecord>,
+) -> BlockedDestinationObjectInteractionOutcome {
+    let effect_call = if let Some(object) = destination_object {
+        Some(BlockedDestinationObjectEffectCall {
+            object_record: object.object_record,
+            child_effect_head: object.child_effect_head,
+            effect_code: BLOCKED_DESTINATION_OBJECT_EFFECT_CODE,
+        })
+    } else {
+        None
+    };
+
+    BlockedDestinationObjectInteractionOutcome {
+        effect_call,
+        continues_to_blocked_tail: true,
     }
 }
 
@@ -1411,6 +1450,35 @@ mod tests {
             CurrentActorWallDiggingDecision::DiggingFatiguesPlayer
         );
         assert!(!outcome.wall_terrain_replaced);
+    }
+
+    #[test]
+    fn blocked_destination_object_interaction_without_object_skips_effect_call() {
+        assert_eq!(
+            plan_blocked_destination_object_interaction(None),
+            BlockedDestinationObjectInteractionOutcome {
+                effect_call: None,
+                continues_to_blocked_tail: true,
+            }
+        );
+    }
+
+    #[test]
+    fn blocked_destination_object_interaction_calls_object_effect_head() {
+        assert_eq!(
+            plan_blocked_destination_object_interaction(Some(BlockedDestinationObjectRecord {
+                object_record: 17,
+                child_effect_head: Some(29),
+            })),
+            BlockedDestinationObjectInteractionOutcome {
+                effect_call: Some(BlockedDestinationObjectEffectCall {
+                    object_record: 17,
+                    child_effect_head: Some(29),
+                    effect_code: BLOCKED_DESTINATION_OBJECT_EFFECT_CODE,
+                }),
+                continues_to_blocked_tail: true,
+            }
+        );
     }
 
     #[test]

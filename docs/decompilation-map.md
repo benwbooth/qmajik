@@ -222,10 +222,14 @@ translation.
   call terrain mutation helper `2f51:2adf` for the destination; higher rolls
   emit `digging is a tiring task, don't you think?`. If neither held item
   qualifies, it calls generic blocked-wall helper `074e:04e7` before the
-  blocked tail. The shared blocked-movement tail at `13b0e..13b3c` compares the
-  mover to the current actor globals `[4057:0143]/[4057:0145]`; only the current
-  actor calls helper `2bd6:2237` and adds its AX result to actor word `+24`
-  before returning `0`.
+  blocked tail. The blocked-destination object interaction path at
+  `13ab0..13b0b` resolves destination tile word `+00` through
+  `[40ac:000a]`; when a head record exists, it calls helper `041d:3151` with
+  the current actor, effect code `0x03ed`, and that record's child/effect head
+  at `+14/+16`, then continues into the blocked tail. The shared
+  blocked-movement tail at `13b0e..13b3c` compares the mover to the current
+  actor globals `[4057:0143]/[4057:0145]`; only the current actor calls helper
+  `2bd6:2237` and adds its AX result to actor word `+24` before returning `0`.
   The remaining helper body mixes collision, combat/attack, sound, visual, and
   placement side effects and is still split across later slices.
 - `254c:2725` (`27be5` flat): adventure-effect callback selector `78`, cure
@@ -708,6 +712,11 @@ translation.
   start/success/fatigue messages, `07a53(100)` roll, signed score compare
   against effect score code `0x0406`, terrain replacement event, and generic
   blocked-wall fallback when no usable tool is held.
+- `qmajik::game::movement::plan_blocked_destination_object_interaction`:
+  translation of the `127b:0c00` blocked-destination object interaction at
+  `13ab0..13b0b`. It reports whether helper `041d:3151` would be called with
+  the destination object's child/effect head and effect code `0x03ed`, then
+  records that control continues into the shared blocked-movement tail.
 - `qmajik::game::movement::finish_blocked_direct_actor_movement`: translation
   of the `127b:0c00` blocked movement tail at `13b0e..13b3c`. It adds the
   supplied current-actor movement cost to the actor turn-delay accumulator only
