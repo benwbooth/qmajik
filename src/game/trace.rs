@@ -58,6 +58,7 @@ pub const ADVENTURE_EFFECT_SKIP_FIRST_TWO_RELATED_SLOTS_CODE: u16 = 0x040a;
 pub const ADVENTURE_EFFECT_DUPLICATE_FIRST_RELATED_SLOT_CODE_408: u16 = 0x0408;
 pub const ADVENTURE_EFFECT_DUPLICATE_FIRST_RELATED_SLOT_CODE_409: u16 = 0x0409;
 pub const ADVENTURE_EFFECT_NO_SCORE_FLOOR_CODE_418: u16 = 0x0418;
+pub const ADVENTURE_EFFECT_CALLBACK_REMOVE_FEAR_SELECTOR: u16 = 28;
 pub const ADVENTURE_EFFECT_CALLBACK_ATTACH_STATUS_CHILD_SELECTOR: u16 = 32;
 pub const ADVENTURE_EFFECT_CALLBACK_CHARMED_RANDOM_STEP_SELECTOR: u16 = 37;
 pub const ADVENTURE_EFFECT_CALLBACK_TRAP_DOOR_NEAR_MISS_SELECTOR: u16 = 55;
@@ -87,6 +88,7 @@ pub const RANDOM_MOVE_ACTIVATION_MINIMUM: u16 = 0x06;
 pub const RANDOM_MOVE_DIRECTION_ROLL_LIMIT: u16 = 0x09;
 pub const RANDOM_MOVE_CENTER_KEYPAD_ROLL: u16 = 0x05;
 pub const SPIRIT_CLOUD_EFFECT_LOOKUP_CODE: u16 = 0x008b;
+pub const FEAR_STATUS_EFFECT_WORD_08: u16 = 0x0038;
 pub const FEAR_TURN_AWAY_RESIST_KIND_3: u8 = 3;
 pub const FEAR_TURN_AWAY_RESIST_KIND_5: u8 = 5;
 pub const FEAR_TURN_AWAY_RESIST_KIND_6: u8 = 6;
@@ -416,6 +418,31 @@ pub struct SpiritCloudDispelOutcome {
     pub lookup_request: SpiritCloudLookupRequest,
     pub dispel_call: Option<SpiritCloudDispelCall>,
     pub message: SpiritCloudDispelMessage,
+    pub dos_return: i16,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum FearStatusReductionMessage {
+    YouAreNotAfraid,
+    YouAreLessAfraid,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum FearStatusReductionCall {
+    RemoveFearStatus041d2a22 {
+        source_record_index: usize,
+        fear_status_record_index: usize,
+    },
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct FearStatusReductionOutcome {
+    pub lookup_word_08: u16,
+    pub removed_status_records: Vec<usize>,
+    pub removal_calls: Vec<FearStatusReductionCall>,
+    pub partially_reduced_status_record: Option<usize>,
+    pub remaining_reduction_word_12: u16,
+    pub message: FearStatusReductionMessage,
     pub dos_return: i16,
 }
 
@@ -1481,6 +1508,73 @@ pub const fn dispel_spirit_cloud_effect_21b316b8(
             message: SpiritCloudDispelMessage::NoSpiritFound,
             dos_return: 1,
         },
+    }
+}
+
+pub fn reduce_fear_status_effect_21b32f91(
+    source_record_index: usize,
+    source_effect_head_08: &mut Option<usize>,
+    effect_records: &mut [SpawnChildRecord],
+    triggering_effect_word_12: u16,
+) -> FearStatusReductionOutcome {
+    let mut remaining_reduction_word_12 = triggering_effect_word_12;
+    let mut matched_fear_status = find_spawn_child_by_word_08(
+        *source_effect_head_08,
+        effect_records,
+        FEAR_STATUS_EFFECT_WORD_08,
+    );
+    let mut removed_status_records = Vec::new();
+    let mut removal_calls = Vec::new();
+    let mut partially_reduced_status_record = None;
+
+    while let Some(fear_status_record_index) = matched_fear_status {
+        if (remaining_reduction_word_12 as i16) <= 0 {
+            break;
+        }
+
+        let fear_status_word_12 = effect_records[fear_status_record_index].word_12;
+        remaining_reduction_word_12 = remaining_reduction_word_12.wrapping_sub(fear_status_word_12);
+
+        if (remaining_reduction_word_12 as i16) < 0 {
+            let reduced_status_word_12 = effect_records[fear_status_record_index]
+                .word_12
+                .wrapping_sub(triggering_effect_word_12);
+            effect_records[fear_status_record_index].word_12 = reduced_status_word_12;
+            partially_reduced_status_record = Some(fear_status_record_index);
+            break;
+        }
+
+        detach_spawn_child_from_source_effects(
+            source_effect_head_08,
+            effect_records,
+            fear_status_record_index,
+        );
+        removed_status_records.push(fear_status_record_index);
+        removal_calls.push(FearStatusReductionCall::RemoveFearStatus041d2a22 {
+            source_record_index,
+            fear_status_record_index,
+        });
+        matched_fear_status = find_spawn_child_by_word_08(
+            *source_effect_head_08,
+            effect_records,
+            FEAR_STATUS_EFFECT_WORD_08,
+        );
+    }
+
+    let message = if matched_fear_status.is_some() {
+        FearStatusReductionMessage::YouAreLessAfraid
+    } else {
+        FearStatusReductionMessage::YouAreNotAfraid
+    };
+
+    FearStatusReductionOutcome {
+        lookup_word_08: FEAR_STATUS_EFFECT_WORD_08,
+        removed_status_records,
+        removal_calls,
+        partially_reduced_status_record,
+        remaining_reduction_word_12,
+        message,
+        dos_return: 0,
     }
 }
 
@@ -2923,6 +3017,59 @@ fn push_empty_placement_notification_pair(
         code: EMPTY_PLACEMENT_NOTIFY_PLACED_CODE,
         target,
     });
+}
+
+fn find_spawn_child_by_word_08(
+    head: Option<usize>,
+    records: &[SpawnChildRecord],
+    word_08: u16,
+) -> Option<usize> {
+    let mut cursor = head;
+
+    while let Some(index) = cursor {
+        let record = records.get(index)?;
+        if record.word_08 == word_08 {
+            return Some(index);
+        }
+        cursor = record.next;
+    }
+
+    None
+}
+
+fn detach_spawn_child_from_source_effects(
+    source_effect_head: &mut Option<usize>,
+    records: &mut [SpawnChildRecord],
+    index: usize,
+) -> bool {
+    let Some(record) = records.get(index) else {
+        return false;
+    };
+    let previous = record.previous;
+    let next = record.next;
+
+    if let Some(previous) = previous {
+        let Some(previous_record) = records.get_mut(previous) else {
+            return false;
+        };
+        previous_record.next = next;
+    } else if *source_effect_head == Some(index) {
+        *source_effect_head = next;
+    }
+
+    if let Some(next) = next {
+        let Some(next_record) = records.get_mut(next) else {
+            return false;
+        };
+        next_record.previous = previous;
+    }
+
+    let Some(record) = records.get_mut(index) else {
+        return false;
+    };
+    record.next = None;
+    record.previous = None;
+    true
 }
 
 fn keypad_direction_roll_284406c1(roll: u16) -> Option<Direction> {
@@ -4451,6 +4598,191 @@ mod tests {
                 dos_return: 1,
             }
         );
+    }
+
+    #[test]
+    fn reduce_fear_status_effect_matches_selector_28_no_fear_records() {
+        let mut source_effect_head = Some(0);
+        let mut effect_records = [SpawnChildRecord {
+            word_08: 0x1234,
+            word_12: 7,
+            ..SpawnChildRecord::default()
+        }];
+
+        assert_eq!(
+            reduce_fear_status_effect_21b32f91(4, &mut source_effect_head, &mut effect_records, 10),
+            FearStatusReductionOutcome {
+                lookup_word_08: FEAR_STATUS_EFFECT_WORD_08,
+                removed_status_records: vec![],
+                removal_calls: vec![],
+                partially_reduced_status_record: None,
+                remaining_reduction_word_12: 10,
+                message: FearStatusReductionMessage::YouAreNotAfraid,
+                dos_return: 0,
+            }
+        );
+        assert_eq!(source_effect_head, Some(0));
+        assert_eq!(effect_records[0].word_12, 7);
+    }
+
+    #[test]
+    fn reduce_fear_status_effect_matches_selector_28_consumes_single_fear_record() {
+        let mut source_effect_head = Some(0);
+        let mut effect_records = [SpawnChildRecord {
+            word_08: FEAR_STATUS_EFFECT_WORD_08,
+            word_12: 4,
+            ..SpawnChildRecord::default()
+        }];
+
+        assert_eq!(
+            reduce_fear_status_effect_21b32f91(4, &mut source_effect_head, &mut effect_records, 10),
+            FearStatusReductionOutcome {
+                lookup_word_08: FEAR_STATUS_EFFECT_WORD_08,
+                removed_status_records: vec![0],
+                removal_calls: vec![FearStatusReductionCall::RemoveFearStatus041d2a22 {
+                    source_record_index: 4,
+                    fear_status_record_index: 0,
+                }],
+                partially_reduced_status_record: None,
+                remaining_reduction_word_12: 6,
+                message: FearStatusReductionMessage::YouAreNotAfraid,
+                dos_return: 0,
+            }
+        );
+        assert_eq!(source_effect_head, None);
+        assert_eq!(effect_records[0].next, None);
+        assert_eq!(effect_records[0].previous, None);
+    }
+
+    #[test]
+    fn reduce_fear_status_effect_matches_selector_28_partially_reduces_stronger_fear_record() {
+        let mut source_effect_head = Some(0);
+        let mut effect_records = [SpawnChildRecord {
+            word_08: FEAR_STATUS_EFFECT_WORD_08,
+            word_12: 8,
+            ..SpawnChildRecord::default()
+        }];
+
+        assert_eq!(
+            reduce_fear_status_effect_21b32f91(4, &mut source_effect_head, &mut effect_records, 5),
+            FearStatusReductionOutcome {
+                lookup_word_08: FEAR_STATUS_EFFECT_WORD_08,
+                removed_status_records: vec![],
+                removal_calls: vec![],
+                partially_reduced_status_record: Some(0),
+                remaining_reduction_word_12: 5u16.wrapping_sub(8),
+                message: FearStatusReductionMessage::YouAreLessAfraid,
+                dos_return: 0,
+            }
+        );
+        assert_eq!(source_effect_head, Some(0));
+        assert_eq!(effect_records[0].word_12, 3);
+    }
+
+    #[test]
+    fn reduce_fear_status_effect_matches_selector_28_zero_reduction_leaves_fear_record() {
+        let mut source_effect_head = Some(0);
+        let mut effect_records = [SpawnChildRecord {
+            word_08: FEAR_STATUS_EFFECT_WORD_08,
+            word_12: 8,
+            ..SpawnChildRecord::default()
+        }];
+
+        assert_eq!(
+            reduce_fear_status_effect_21b32f91(4, &mut source_effect_head, &mut effect_records, 0),
+            FearStatusReductionOutcome {
+                lookup_word_08: FEAR_STATUS_EFFECT_WORD_08,
+                removed_status_records: vec![],
+                removal_calls: vec![],
+                partially_reduced_status_record: None,
+                remaining_reduction_word_12: 0,
+                message: FearStatusReductionMessage::YouAreLessAfraid,
+                dos_return: 0,
+            }
+        );
+        assert_eq!(source_effect_head, Some(0));
+        assert_eq!(effect_records[0].word_12, 8);
+    }
+
+    #[test]
+    fn reduce_fear_status_effect_matches_selector_28_partial_after_removal_uses_original_magnitude()
+    {
+        let mut source_effect_head = Some(0);
+        let mut effect_records = [
+            SpawnChildRecord {
+                next: Some(1),
+                previous: None,
+                word_08: FEAR_STATUS_EFFECT_WORD_08,
+                word_12: 3,
+                ..SpawnChildRecord::default()
+            },
+            SpawnChildRecord {
+                next: None,
+                previous: Some(0),
+                word_08: FEAR_STATUS_EFFECT_WORD_08,
+                word_12: 10,
+                ..SpawnChildRecord::default()
+            },
+        ];
+
+        assert_eq!(
+            reduce_fear_status_effect_21b32f91(4, &mut source_effect_head, &mut effect_records, 5),
+            FearStatusReductionOutcome {
+                lookup_word_08: FEAR_STATUS_EFFECT_WORD_08,
+                removed_status_records: vec![0],
+                removal_calls: vec![FearStatusReductionCall::RemoveFearStatus041d2a22 {
+                    source_record_index: 4,
+                    fear_status_record_index: 0,
+                }],
+                partially_reduced_status_record: Some(1),
+                remaining_reduction_word_12: 2u16.wrapping_sub(10),
+                message: FearStatusReductionMessage::YouAreLessAfraid,
+                dos_return: 0,
+            }
+        );
+        assert_eq!(source_effect_head, Some(1));
+        assert_eq!(effect_records[0].next, None);
+        assert_eq!(effect_records[1].previous, None);
+        assert_eq!(effect_records[1].word_12, 5);
+    }
+
+    #[test]
+    fn reduce_fear_status_effect_matches_selector_28_exact_reduction_with_more_fear_left() {
+        let mut source_effect_head = Some(0);
+        let mut effect_records = [
+            SpawnChildRecord {
+                next: Some(1),
+                previous: None,
+                word_08: FEAR_STATUS_EFFECT_WORD_08,
+                word_12: 5,
+                ..SpawnChildRecord::default()
+            },
+            SpawnChildRecord {
+                next: None,
+                previous: Some(0),
+                word_08: FEAR_STATUS_EFFECT_WORD_08,
+                word_12: 9,
+                ..SpawnChildRecord::default()
+            },
+        ];
+
+        assert_eq!(
+            reduce_fear_status_effect_21b32f91(4, &mut source_effect_head, &mut effect_records, 5),
+            FearStatusReductionOutcome {
+                lookup_word_08: FEAR_STATUS_EFFECT_WORD_08,
+                removed_status_records: vec![0],
+                removal_calls: vec![FearStatusReductionCall::RemoveFearStatus041d2a22 {
+                    source_record_index: 4,
+                    fear_status_record_index: 0,
+                }],
+                partially_reduced_status_record: None,
+                remaining_reduction_word_12: 0,
+                message: FearStatusReductionMessage::YouAreLessAfraid,
+                dos_return: 0,
+            }
+        );
+        assert_eq!(source_effect_head, Some(1));
+        assert_eq!(effect_records[1].word_12, 9);
     }
 
     #[test]

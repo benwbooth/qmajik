@@ -103,6 +103,18 @@ translation.
   `0x0408`, `0x0409`, and `0x040a`. The final score is floored to `3` except
   for effect codes `0x0409` and `0x0418`. Most individual callback handlers
   remain later service-boundary targets.
+- `21b3:2f91` (`24ac1` flat): adventure-effect callback selector `28`, reduce
+  fear/remove fear. It initializes a remaining reduction from the triggering
+  effect's word `+12`, repeatedly finds the first source child/effect record
+  with word `+08 == 0x0038` via helper `041d:2648`, and subtracts that record's
+  word `+12` from the remaining reduction. When the result is non-negative it
+  calls `041d:2a22` to remove the matched fear record and looks up the next
+  one. When the result is negative it subtracts the original triggering
+  effect's word `+12`, not the remaining amount, from the matched fear record's
+  word `+12` and leaves that record attached. It emits `you are not afraid`
+  when no matching fear record remains, otherwise `you are less afraid`;
+  non-positive starting reductions skip removal and therefore report
+  `you are less afraid` when a fear record exists. It returns `0`.
 - `21b3:283b` (`2436b` flat): adventure-effect callback selector `32`. It
   uses helper `0d01:117a`/`0e18a` to prepend a source child/effect record with
   word `+08 = 0x003c`, word `+0a = 0x0080`, word `+0e = 0x03ff`, word
@@ -568,6 +580,14 @@ translation.
   request modeling, signed word `+12` score adjustments, skip rules for effect
   codes `0x0408`, `0x0409`, and `0x040a`, and the default score floor with
   `0x0409`/`0x0418` exceptions.
+- `qmajik::game::trace::reduce_fear_status_effect_21b32f91`: translated
+  adventure-effect callback selector `28` as the remove-fear/fear-reduction
+  effect, including source child/effect lookup for word `+08 == 0x0038`, full
+  fear-record removal call plans through `041d:2a22`, linked-list detachment,
+  partial surviving-record reduction by the original triggering magnitude,
+  non-positive starting reduction behavior, exact-zero behavior when another
+  fear record remains, player messages `you are not afraid` /
+  `you are less afraid`, and DOS return value `0`.
 - `qmajik::game::trace::attach_source_status_effect_child_21b3283b`:
   translated adventure-effect callback selector `32` as a source child/effect
   mutation, including the `0x03ff` status/effect child field values, magnitude
