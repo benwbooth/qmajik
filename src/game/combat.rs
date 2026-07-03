@@ -17,6 +17,15 @@ pub const MELEE_DEFENDER_CONTROL_RESET_FLAG_2D: u8 = 0x02;
 pub const MELEE_DEFENDER_CONTROL_RESET_MODE: u16 = 1;
 pub const MELEE_DEFENDER_CONTROL_RESET_DELAY_DIVISOR: i16 = 2;
 pub const MELEE_DEFENDER_CONTROL_RESET_DELAY_BONUS: i16 = 1;
+pub const MELEE_DAMAGE_PHYSICAL_CAPACITY_EFFECT_CODE: u16 = 0x0406;
+pub const MELEE_DAMAGE_ATTACK_DAMAGE_EFFECT_CODE: u16 = 0x0409;
+pub const MELEE_DAMAGE_BASE_STRENGTH_OFFSET: i16 = 18;
+pub const MELEE_DAMAGE_BASE_STRENGTH_DIVISOR: i16 = 2;
+pub const MELEE_DAMAGE_DEFENDER_BASE_PROTECTION_EFFECT_CODE: u16 = 0x001d;
+pub const MELEE_DAMAGE_NON_CURRENT_DEFENDER_PROTECTION_MULTIPLIER: i16 = 3;
+pub const MELEE_DAMAGE_DEFENDER_ABSORPTION_EFFECT_CODE: u16 = 0x040a;
+pub const MELEE_DAMAGE_PROTECTION_PERCENT_MAX: i16 = 90;
+pub const MELEE_DAMAGE_PROTECTION_PERCENT_DIVISOR: i16 = 100;
 pub const ATTACK_TURN_DELAY_COMBAT_POWER_EFFECT_CODE: u16 = MELEE_COMBAT_POWER_EFFECT_CODE;
 pub const ATTACK_TURN_DELAY_PHYSICAL_CAPACITY_EFFECT_CODE: u16 = 0x0406;
 pub const ATTACK_TURN_DELAY_TIER_TWO_MIN_SCORE: i16 = 11;
@@ -155,6 +164,36 @@ pub struct MeleeHitAttemptContext {
     pub defender_avoidance_effect_magnitude: Option<i16>,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ConnectedMeleeHitDamageContext {
+    pub attacker_physical_capacity_score: i16,
+    pub attacker_damage_score: i16,
+    pub equipped_item_damage_bonus: i16,
+    pub defender_base_protection_score: i16,
+    pub defender_is_current_actor: bool,
+    pub defender_absorption_score: i16,
+    pub defender_hit_points_before: i16,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ConnectedMeleeHitDamageBreakdown {
+    pub attacker_physical_capacity_score: i16,
+    pub strength_damage_bonus: i16,
+    pub attacker_damage_score: i16,
+    pub equipped_item_damage_bonus: i16,
+    pub incoming_damage_score: i16,
+    pub defender_base_protection_score: i16,
+    pub non_current_defender_protection_bonus_applied: bool,
+    pub capped_base_protection_percent: i16,
+    pub defender_absorption_score: i16,
+    pub final_protection_percent: i16,
+    pub protection_low_word_product: u16,
+    pub damage_reduction: i16,
+    pub applied_damage: i16,
+    pub defender_hit_points_before: i16,
+    pub defender_hit_points_after: i16,
+}
+
 pub fn resolve_melee_hit_attempt<R, C>(
     context: MeleeHitAttemptContext,
     mut roll_1_to_100: R,
@@ -196,6 +235,77 @@ where
         defender_target_update,
         defender_control_reset,
         dos_return: if hit { 1 } else { 0 },
+    }
+}
+
+pub fn resolve_connected_melee_hit_damage(
+    context: ConnectedMeleeHitDamageContext,
+) -> ConnectedMeleeHitDamageBreakdown {
+    let strength_damage_bonus =
+        melee_strength_damage_bonus(context.attacker_physical_capacity_score);
+    let incoming_damage_score = strength_damage_bonus
+        .wrapping_add(context.attacker_damage_score)
+        .wrapping_add(context.equipped_item_damage_bonus);
+    let non_current_defender_protection_bonus_applied = !context.defender_is_current_actor;
+    let base_protection_percent = if non_current_defender_protection_bonus_applied {
+        context
+            .defender_base_protection_score
+            .wrapping_mul(MELEE_DAMAGE_NON_CURRENT_DEFENDER_PROTECTION_MULTIPLIER)
+    } else {
+        context.defender_base_protection_score
+    };
+    let capped_base_protection_percent = cap_melee_damage_protection(base_protection_percent);
+    let final_protection_percent = cap_melee_damage_protection(
+        capped_base_protection_percent.wrapping_add(context.defender_absorption_score),
+    );
+    let protection_low_word_product =
+        (incoming_damage_score as u16).wrapping_mul(final_protection_percent as u16);
+    let damage_reduction =
+        (protection_low_word_product as i16) / MELEE_DAMAGE_PROTECTION_PERCENT_DIVISOR;
+    let reduced_damage = incoming_damage_score.wrapping_sub(damage_reduction);
+    let applied_damage = if reduced_damage < 0 {
+        0
+    } else {
+        reduced_damage
+    };
+    let defender_hit_points_after = context
+        .defender_hit_points_before
+        .wrapping_sub(applied_damage);
+
+    ConnectedMeleeHitDamageBreakdown {
+        attacker_physical_capacity_score: context.attacker_physical_capacity_score,
+        strength_damage_bonus,
+        attacker_damage_score: context.attacker_damage_score,
+        equipped_item_damage_bonus: context.equipped_item_damage_bonus,
+        incoming_damage_score,
+        defender_base_protection_score: context.defender_base_protection_score,
+        non_current_defender_protection_bonus_applied,
+        capped_base_protection_percent,
+        defender_absorption_score: context.defender_absorption_score,
+        final_protection_percent,
+        protection_low_word_product,
+        damage_reduction,
+        applied_damage,
+        defender_hit_points_before: context.defender_hit_points_before,
+        defender_hit_points_after,
+    }
+}
+
+pub const fn melee_strength_damage_bonus(physical_capacity_score: i16) -> i16 {
+    let bonus = physical_capacity_score.wrapping_sub(MELEE_DAMAGE_BASE_STRENGTH_OFFSET)
+        / MELEE_DAMAGE_BASE_STRENGTH_DIVISOR;
+    if bonus < 0 {
+        0
+    } else {
+        bonus
+    }
+}
+
+pub const fn cap_melee_damage_protection(protection_percent: i16) -> i16 {
+    if protection_percent > MELEE_DAMAGE_PROTECTION_PERCENT_MAX {
+        MELEE_DAMAGE_PROTECTION_PERCENT_MAX
+    } else {
+        protection_percent
     }
 }
 
@@ -578,6 +688,91 @@ mod tests {
         );
         assert_eq!(breakdown.unclamped_hit_threshold, 63);
         assert_eq!(breakdown.clamped_hit_threshold, 63);
+    }
+
+    #[test]
+    fn melee_strength_damage_bonus_matches_original_signed_offset_floor() {
+        assert_eq!(melee_strength_damage_bonus(15), 0);
+        assert_eq!(melee_strength_damage_bonus(17), 0);
+        assert_eq!(melee_strength_damage_bonus(18), 0);
+        assert_eq!(melee_strength_damage_bonus(19), 0);
+        assert_eq!(melee_strength_damage_bonus(20), 1);
+        assert_eq!(melee_strength_damage_bonus(25), 3);
+    }
+
+    #[test]
+    fn connected_melee_hit_damage_applies_non_current_defender_protection_cap() {
+        let outcome = resolve_connected_melee_hit_damage(ConnectedMeleeHitDamageContext {
+            attacker_physical_capacity_score: 28,
+            attacker_damage_score: 10,
+            equipped_item_damage_bonus: 5,
+            defender_base_protection_score: 40,
+            defender_is_current_actor: false,
+            defender_absorption_score: 5,
+            defender_hit_points_before: 30,
+        });
+
+        assert_eq!(
+            outcome,
+            ConnectedMeleeHitDamageBreakdown {
+                attacker_physical_capacity_score: 28,
+                strength_damage_bonus: 5,
+                attacker_damage_score: 10,
+                equipped_item_damage_bonus: 5,
+                incoming_damage_score: 20,
+                defender_base_protection_score: 40,
+                non_current_defender_protection_bonus_applied: true,
+                capped_base_protection_percent: MELEE_DAMAGE_PROTECTION_PERCENT_MAX,
+                defender_absorption_score: 5,
+                final_protection_percent: MELEE_DAMAGE_PROTECTION_PERCENT_MAX,
+                protection_low_word_product: 1800,
+                damage_reduction: 18,
+                applied_damage: 2,
+                defender_hit_points_before: 30,
+                defender_hit_points_after: 28,
+            }
+        );
+    }
+
+    #[test]
+    fn connected_melee_hit_damage_uses_current_defender_absorption_without_multiplier() {
+        let outcome = resolve_connected_melee_hit_damage(ConnectedMeleeHitDamageContext {
+            attacker_physical_capacity_score: 28,
+            attacker_damage_score: 8,
+            equipped_item_damage_bonus: 12,
+            defender_base_protection_score: 10,
+            defender_is_current_actor: true,
+            defender_absorption_score: 20,
+            defender_hit_points_before: 25,
+        });
+
+        assert_eq!(outcome.incoming_damage_score, 25);
+        assert!(!outcome.non_current_defender_protection_bonus_applied);
+        assert_eq!(outcome.capped_base_protection_percent, 10);
+        assert_eq!(outcome.final_protection_percent, 30);
+        assert_eq!(outcome.protection_low_word_product, 750);
+        assert_eq!(outcome.damage_reduction, 7);
+        assert_eq!(outcome.applied_damage, 18);
+        assert_eq!(outcome.defender_hit_points_after, 7);
+    }
+
+    #[test]
+    fn connected_melee_hit_damage_preserves_low_word_percentage_and_hp_wrapping() {
+        let outcome = resolve_connected_melee_hit_damage(ConnectedMeleeHitDamageContext {
+            attacker_physical_capacity_score: 18,
+            attacker_damage_score: 0x4000,
+            equipped_item_damage_bonus: 0,
+            defender_base_protection_score: 4,
+            defender_is_current_actor: true,
+            defender_absorption_score: 0,
+            defender_hit_points_before: -32000,
+        });
+
+        assert_eq!(outcome.incoming_damage_score, 0x4000);
+        assert_eq!(outcome.protection_low_word_product, 0);
+        assert_eq!(outcome.damage_reduction, 0);
+        assert_eq!(outcome.applied_damage, 0x4000);
+        assert_eq!(outcome.defender_hit_points_after, 17152);
     }
 
     #[test]

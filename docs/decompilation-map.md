@@ -122,6 +122,21 @@ translation.
   `0x0406` using descriptor byte `+06` as the base. Quotient `0` increments
   the divisor, quotient `2` decrements it, quotient above `2` forces divisor
   `1`, and the final return value is floored to `1`.
+- `337f:0ea3` (`34693` flat): connected-hit damage/effects helper used after
+  the current actor's occupied-destination attack hits. The recovered
+  arithmetic slice starts with attacker physical-capacity effect score `0x0406`
+  descriptor byte `+06`, computes signed `(score - 18) / 2`, floors that
+  strength bonus at zero, and adds attacker damage effect score `0x0409`
+  descriptor byte `+0d`. Held item descriptors with flag `0x0100` can add more
+  damage and trigger item/effect callbacks; that side-effect-heavy item path is
+  still a later slice. The defender protection slice starts from effect score
+  `0x001d` with base `0`, multiplies it by `3` when the defender is not the
+  current actor, caps at `90`, later adds defender absorption effect score
+  `0x040a` descriptor byte `+1b`, and caps again at `90`. Damage reduction uses
+  the low word of an unsigned `damage * protection_percent` multiply, signed
+  divides that low word by `100`, subtracts the reduction from incoming damage,
+  floors final damage at zero, and subtracts it from defender hit points word
+  `+10` with 16-bit wrapping.
 - `2bd6:2296` (`2dff6` flat): generic adventure effect score service used by
   line-of-sight and related effect code paths. It starts from the supplied
   score, scans the source record's direct child/effect list at `+08` for
@@ -921,6 +936,14 @@ translation.
   held item delay-weight selection, zero delay-weight defaulting, the signed
   item-weight-to-capacity quotient branches, and the original final divisor
   floor.
+- `qmajik::game::combat::resolve_connected_melee_hit_damage`: deterministic
+  arithmetic slice from connected-hit helper `337f:0ea3`. It preserves the
+  physical capacity damage bonus floor, attacker damage score and equipped-item
+  damage contribution input, non-current-defender protection multiplier, `90`
+  percent protection caps, low-word percentage multiply, signed division by
+  `100`, final damage floor, and wrapping hit-point subtraction. Item
+  corrosion, dynamic effect callbacks, visible combat text, death cleanup, and
+  target/control side effects remain later slices of the same helper.
 - `qmajik::game::movement::plan_empty_destination_movement_entry`:
   translation of the `127b:0c00` empty-destination entry gate at
   `13885..138f2`. It preserves the map-entry helper result, the wall-entry
