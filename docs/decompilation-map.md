@@ -190,9 +190,12 @@ translation.
   support tile is found, the current actor gets
   `you can't walk with your feet dangling in the air`, pays the failed-turn
   cost through the `13b26` tail, and the helper returns `0`; non-current
-  actors block silently. The remaining helper body mixes collision,
-  combat/attack, sound, visual, and placement side effects and is still split
-  across later slices.
+  actors block silently. The shared blocked-movement tail at `13b0e..13b3c`
+  compares the mover to the current actor globals `[4057:0143]/[4057:0145]`;
+  only the current actor calls helper `2bd6:2237` and adds its AX result to
+  actor word `+24` before returning `0`. The remaining helper body mixes
+  collision, combat/attack, sound, visual, and placement side effects and is
+  still split across later slices.
 - `254c:2725` (`27be5` flat): adventure-effect callback selector `78`, cure
   blindness. It tests source byte `+30 & 0x80`; when set, it emits either
   `you can see again!` for the global current actor pointer
@@ -646,6 +649,11 @@ translation.
   eight neighboring keypad tiles for original support tile values `3` or `8`,
   reports the player/visible-monster push-off messages, and reports the
   current-actor failed-turn-cost path when no support tile is available.
+- `qmajik::game::movement::finish_blocked_direct_actor_movement`: translation
+  of the `127b:0c00` blocked movement tail at `13b0e..13b3c`. It adds the
+  supplied current-actor movement cost to the actor turn-delay accumulator only
+  when the mover is the current actor, preserving the original wrapping word
+  addition and zero DOS return.
 - `qmajik::game::movement::actor_direction_toward_target`: translation of the
   actor-to-actor direction helper `2844:0e55`. It compares source and target
   actor map positions, then returns the original keypad direction toward the

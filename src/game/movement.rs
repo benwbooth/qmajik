@@ -2,6 +2,7 @@ use crate::game::direction::Direction;
 
 pub const DIRECTIONAL_ACTOR_MOVEMENT_DOS_RETURN: i16 = 1;
 pub const DIRECTIONAL_ACTOR_MOVEMENT_ATTEMPT_COUNT: usize = 7;
+pub const DIRECT_ACTOR_MOVEMENT_BLOCKED_DOS_RETURN: i16 = 0;
 pub const ACTOR_FLAG_SPECIAL_TERRAIN_MOVEMENT: u8 = 0x10;
 pub const ACTOR_FLAG_AIRBORNE_NEEDS_PUSH_OFF: u8 = 0x20;
 pub const AIRBORNE_PUSH_OFF_SUPPORT_TILE_WORD6_A: u16 = 3;
@@ -77,6 +78,24 @@ pub struct AirbornePushOffOutcome {
     pub message: Option<AirbornePushOffMessage>,
     pub decision: AirbornePushOffDecision,
     pub current_actor_failed_turn_cost: bool,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ActorTurnDelay {
+    pub accumulated_delay: u16,
+}
+
+impl ActorTurnDelay {
+    pub const fn new(accumulated_delay: u16) -> Self {
+        Self { accumulated_delay }
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct BlockedDirectActorMovementOutcome {
+    pub applied_current_actor_cost: Option<u16>,
+    pub accumulated_turn_delay: u16,
+    pub dos_return: i16,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -204,6 +223,29 @@ where
         message: is_current_actor.then_some(AirbornePushOffMessage::PlayerFeetDangling),
         decision: AirbornePushOffDecision::Blocked,
         current_actor_failed_turn_cost: is_current_actor,
+    }
+}
+
+pub fn finish_blocked_direct_actor_movement<F>(
+    actor_turn_delay: &mut ActorTurnDelay,
+    is_current_actor: bool,
+    mut current_actor_movement_cost: F,
+) -> BlockedDirectActorMovementOutcome
+where
+    F: FnMut() -> u16,
+{
+    let applied_current_actor_cost = if is_current_actor {
+        let cost = current_actor_movement_cost();
+        actor_turn_delay.accumulated_delay = actor_turn_delay.accumulated_delay.wrapping_add(cost);
+        Some(cost)
+    } else {
+        None
+    };
+
+    BlockedDirectActorMovementOutcome {
+        applied_current_actor_cost,
+        accumulated_turn_delay: actor_turn_delay.accumulated_delay,
+        dos_return: DIRECT_ACTOR_MOVEMENT_BLOCKED_DOS_RETURN,
     }
 }
 
@@ -507,6 +549,60 @@ mod tests {
             AirbornePushOffDecision::Blocked
         );
         assert!(!blocked_monster_outcome.current_actor_failed_turn_cost);
+    }
+
+    #[test]
+    fn blocked_direct_actor_movement_charges_current_actor_turn_delay() {
+        let mut turn_delay = ActorTurnDelay::new(30);
+        let mut cost_calls = 0;
+
+        let outcome = finish_blocked_direct_actor_movement(&mut turn_delay, true, || {
+            cost_calls += 1;
+            7
+        });
+
+        assert_eq!(
+            outcome,
+            BlockedDirectActorMovementOutcome {
+                applied_current_actor_cost: Some(7),
+                accumulated_turn_delay: 37,
+                dos_return: DIRECT_ACTOR_MOVEMENT_BLOCKED_DOS_RETURN,
+            }
+        );
+        assert_eq!(turn_delay.accumulated_delay, 37);
+        assert_eq!(cost_calls, 1);
+    }
+
+    #[test]
+    fn blocked_direct_actor_movement_skips_turn_delay_for_non_current_actor() {
+        let mut turn_delay = ActorTurnDelay::new(30);
+        let mut cost_calls = 0;
+
+        let outcome = finish_blocked_direct_actor_movement(&mut turn_delay, false, || {
+            cost_calls += 1;
+            7
+        });
+
+        assert_eq!(
+            outcome,
+            BlockedDirectActorMovementOutcome {
+                applied_current_actor_cost: None,
+                accumulated_turn_delay: 30,
+                dos_return: DIRECT_ACTOR_MOVEMENT_BLOCKED_DOS_RETURN,
+            }
+        );
+        assert_eq!(turn_delay.accumulated_delay, 30);
+        assert_eq!(cost_calls, 0);
+    }
+
+    #[test]
+    fn blocked_direct_actor_movement_preserves_original_word_wrapping() {
+        let mut turn_delay = ActorTurnDelay::new(0xfffe);
+
+        let outcome = finish_blocked_direct_actor_movement(&mut turn_delay, true, || 5);
+
+        assert_eq!(outcome.accumulated_turn_delay, 3);
+        assert_eq!(turn_delay.accumulated_delay, 3);
     }
 
     #[test]
