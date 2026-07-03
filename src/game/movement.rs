@@ -2,6 +2,7 @@ use crate::game::direction::Direction;
 use crate::game::sound::{
     OriginalSoundEffect, CURRENT_ACTOR_OCCUPIED_ACTOR_HIT_SOUND_SELECTOR,
     CURRENT_ACTOR_SUCCESSFUL_STEP_SOUND_SELECTOR, CURRENT_ACTOR_WALL_DIGGING_SOUND_SELECTOR,
+    SPECIAL_TERRAIN_SLIDE_SOUND_SELECTOR,
 };
 
 pub const DIRECTIONAL_ACTOR_MOVEMENT_DOS_RETURN: i16 = 1;
@@ -40,6 +41,11 @@ pub const BLOCKED_DESTINATION_OBJECT_EFFECT_CODE: u16 = 0x03ed;
 pub const SUCCESSFUL_MOVEMENT_DESTINATION_OBJECT_MODE: u16 = 1;
 pub const OCCUPIED_ACTOR_REACTION_ROLL_LIMIT: u16 = 10;
 pub const OCCUPIED_ACTOR_CONTROL_RESET_ROLL_MAX_EXCLUSIVE: u16 = 7;
+pub const SPECIAL_TERRAIN_SLIDE_MAX_TRACE_ADVANCES: usize = 4;
+pub const SPECIAL_TERRAIN_SLIDE_RANDOM_EVENT_ROLL_LIMIT: u16 = 20;
+pub const SPECIAL_TERRAIN_SLIDE_LOW_ROLL_MAX_EXCLUSIVE: u16 = 11;
+pub const SPECIAL_TERRAIN_SLIDE_OBJECT_INTERACTION_MODE: u16 =
+    SUCCESSFUL_MOVEMENT_DESTINATION_OBJECT_MODE;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct ActorMapPosition {
@@ -200,6 +206,92 @@ pub struct ActorTileEntryOutcome {
     pub position: ActorMapPosition,
     pub checked_objects: Vec<ActorTileEntryObjectCheck>,
     pub decision: ActorTileEntryDecision,
+    pub dos_return: i16,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct SpecialTerrainSlideContext {
+    pub origin: ActorMapPosition,
+    pub direction: Direction,
+    pub is_current_actor: bool,
+    pub active_target_position: Option<ActorMapPosition>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct SpecialTerrainSlideTraceTile {
+    pub trace_passable: bool,
+    pub terrain_word6: u16,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum SpecialTerrainSlideLandingProbeStage {
+    LoopCandidate,
+    FinalLandingCandidate,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct SpecialTerrainSlideLandingProbe {
+    pub attempt_index: usize,
+    pub stage: SpecialTerrainSlideLandingProbeStage,
+    pub position: ActorMapPosition,
+    pub allows_landing: bool,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct SpecialTerrainSlideTraceProbe {
+    pub attempt_index: usize,
+    pub position: ActorMapPosition,
+    pub trace_passable: bool,
+    pub terrain_word6: u16,
+    pub wall_entry_effect_allowed: Option<bool>,
+    pub continues_slide: bool,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct SpecialTerrainSlideTargetStopCheck {
+    pub landing_position: ActorMapPosition,
+    pub active_target_position: ActorMapPosition,
+    pub roll_1_to_20: u16,
+    pub stops_slide: bool,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct SpecialTerrainSlideSoundCheck {
+    pub visibility_position: ActorMapPosition,
+    pub roll_1_to_20: u16,
+    pub visible_to_current_actor: Option<bool>,
+    pub sound_effect: Option<OriginalSoundEffect>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct SpecialTerrainSlidePlacement {
+    pub removes_origin_actor_occupancy: bool,
+    pub places_destination_actor_occupancy: bool,
+    pub destination: ActorMapPosition,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum SpecialTerrainSlideDecision {
+    LandAfterTraceLimit,
+    LandNearActiveTarget,
+    LandAfterBlockedTrace,
+    BlockedOnFirstTraceForNonCurrentActor,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SpecialTerrainSlideOutcome {
+    pub origin: ActorMapPosition,
+    pub direction: Direction,
+    pub landing_probes: Vec<SpecialTerrainSlideLandingProbe>,
+    pub trace_probes: Vec<SpecialTerrainSlideTraceProbe>,
+    pub target_stop_checks: Vec<SpecialTerrainSlideTargetStopCheck>,
+    pub final_landing: Option<ActorMapPosition>,
+    pub placement: Option<SpecialTerrainSlidePlacement>,
+    pub sound_check: Option<SpecialTerrainSlideSoundCheck>,
+    pub object_interaction: Option<SuccessfulMovementObjectInteractionCall>,
+    pub applied_turn_delay: Option<u16>,
+    pub accumulated_turn_delay: u16,
+    pub decision: SpecialTerrainSlideDecision,
     pub dos_return: i16,
 }
 
@@ -801,6 +893,367 @@ pub fn plan_actor_tile_entry(
         checked_objects,
         decision: ActorTileEntryDecision::EnterTile,
         dos_return: DIRECT_ACTOR_MOVEMENT_SUCCESS_DOS_RETURN,
+    }
+}
+
+pub fn resolve_special_terrain_slide_movement<S, T, W, R, V, C, O>(
+    actor_turn_delay: &mut ActorTurnDelay,
+    context: SpecialTerrainSlideContext,
+    mut strict_landing_at: S,
+    mut trace_tile_at: T,
+    mut wall_entry_effect_allows_slide: W,
+    mut roll_1_to_20: R,
+    mut visible_to_current_actor: V,
+    mut actor_movement_cost: C,
+    mut destination_object_at: O,
+) -> SpecialTerrainSlideOutcome
+where
+    S: FnMut(ActorMapPosition) -> bool,
+    T: FnMut(ActorMapPosition) -> SpecialTerrainSlideTraceTile,
+    W: FnMut() -> bool,
+    R: FnMut() -> u16,
+    V: FnMut(ActorMapPosition) -> bool,
+    C: FnMut() -> u16,
+    O: FnMut(ActorMapPosition) -> Option<usize>,
+{
+    let mut landing_probes = Vec::new();
+    let mut trace_probes = Vec::new();
+    let mut target_stop_checks = Vec::new();
+    let mut candidate = context.origin;
+    let mut last_strict_landing = context.origin;
+    let mut attempt_index = 0;
+
+    while attempt_index < SPECIAL_TERRAIN_SLIDE_MAX_TRACE_ADVANCES {
+        let allows_landing = strict_landing_at(candidate);
+        landing_probes.push(SpecialTerrainSlideLandingProbe {
+            attempt_index,
+            stage: SpecialTerrainSlideLandingProbeStage::LoopCandidate,
+            position: candidate,
+            allows_landing,
+        });
+
+        if allows_landing {
+            last_strict_landing = candidate;
+
+            if let Some(active_target_position) = context.active_target_position {
+                if !context.is_current_actor
+                    && special_terrain_slide_target_is_near_landing(
+                        candidate,
+                        active_target_position,
+                    )
+                {
+                    let roll = roll_1_to_20();
+                    let stops_slide = roll < SPECIAL_TERRAIN_SLIDE_LOW_ROLL_MAX_EXCLUSIVE;
+                    target_stop_checks.push(SpecialTerrainSlideTargetStopCheck {
+                        landing_position: candidate,
+                        active_target_position,
+                        roll_1_to_20: roll,
+                        stops_slide,
+                    });
+
+                    if stops_slide {
+                        let final_landing = special_terrain_slide_final_landing(
+                            &mut landing_probes,
+                            attempt_index,
+                            candidate,
+                            last_strict_landing,
+                            &mut strict_landing_at,
+                        );
+                        return finish_special_terrain_slide_landing(
+                            actor_turn_delay,
+                            context,
+                            landing_probes,
+                            trace_probes,
+                            target_stop_checks,
+                            final_landing,
+                            SpecialTerrainSlideDecision::LandNearActiveTarget,
+                            &mut roll_1_to_20,
+                            &mut visible_to_current_actor,
+                            &mut actor_movement_cost,
+                            &mut destination_object_at,
+                        );
+                    }
+                }
+            }
+        }
+
+        let next_candidate = actor_step_destination(candidate, context.direction);
+        let trace_tile = trace_tile_at(next_candidate);
+        let mut wall_entry_effect_allowed = None;
+        let mut continues_slide = trace_tile.trace_passable;
+
+        if !continues_slide && trace_tile.terrain_word6 == WALL_TERRAIN_WORD6 {
+            let allowed = wall_entry_effect_allows_slide();
+            wall_entry_effect_allowed = Some(allowed);
+            continues_slide = allowed;
+        }
+
+        trace_probes.push(SpecialTerrainSlideTraceProbe {
+            attempt_index,
+            position: next_candidate,
+            trace_passable: trace_tile.trace_passable,
+            terrain_word6: trace_tile.terrain_word6,
+            wall_entry_effect_allowed,
+            continues_slide,
+        });
+
+        if continues_slide {
+            candidate = next_candidate;
+            attempt_index += 1;
+            continue;
+        }
+
+        if attempt_index == 0 && !context.is_current_actor {
+            return SpecialTerrainSlideOutcome {
+                origin: context.origin,
+                direction: context.direction,
+                landing_probes,
+                trace_probes,
+                target_stop_checks,
+                final_landing: None,
+                placement: None,
+                sound_check: None,
+                object_interaction: None,
+                applied_turn_delay: None,
+                accumulated_turn_delay: actor_turn_delay.accumulated_delay,
+                decision: SpecialTerrainSlideDecision::BlockedOnFirstTraceForNonCurrentActor,
+                dos_return: DIRECT_ACTOR_MOVEMENT_BLOCKED_DOS_RETURN,
+            };
+        }
+
+        return finish_special_terrain_slide_after_blocked_trace(
+            actor_turn_delay,
+            context,
+            landing_probes,
+            trace_probes,
+            target_stop_checks,
+            last_strict_landing,
+            next_candidate,
+            &mut roll_1_to_20,
+            &mut visible_to_current_actor,
+            &mut actor_movement_cost,
+            &mut destination_object_at,
+        );
+    }
+
+    let final_landing = special_terrain_slide_final_landing(
+        &mut landing_probes,
+        attempt_index,
+        candidate,
+        last_strict_landing,
+        &mut strict_landing_at,
+    );
+    finish_special_terrain_slide_landing(
+        actor_turn_delay,
+        context,
+        landing_probes,
+        trace_probes,
+        target_stop_checks,
+        final_landing,
+        SpecialTerrainSlideDecision::LandAfterTraceLimit,
+        &mut roll_1_to_20,
+        &mut visible_to_current_actor,
+        &mut actor_movement_cost,
+        &mut destination_object_at,
+    )
+}
+
+fn special_terrain_slide_final_landing<S>(
+    landing_probes: &mut Vec<SpecialTerrainSlideLandingProbe>,
+    attempt_index: usize,
+    candidate: ActorMapPosition,
+    last_strict_landing: ActorMapPosition,
+    strict_landing_at: &mut S,
+) -> ActorMapPosition
+where
+    S: FnMut(ActorMapPosition) -> bool,
+{
+    let allows_landing = strict_landing_at(candidate);
+    landing_probes.push(SpecialTerrainSlideLandingProbe {
+        attempt_index,
+        stage: SpecialTerrainSlideLandingProbeStage::FinalLandingCandidate,
+        position: candidate,
+        allows_landing,
+    });
+
+    if allows_landing {
+        candidate
+    } else {
+        last_strict_landing
+    }
+}
+
+fn finish_special_terrain_slide_landing<R, V, C, O>(
+    actor_turn_delay: &mut ActorTurnDelay,
+    context: SpecialTerrainSlideContext,
+    landing_probes: Vec<SpecialTerrainSlideLandingProbe>,
+    trace_probes: Vec<SpecialTerrainSlideTraceProbe>,
+    target_stop_checks: Vec<SpecialTerrainSlideTargetStopCheck>,
+    final_landing: ActorMapPosition,
+    decision: SpecialTerrainSlideDecision,
+    roll_1_to_20: &mut R,
+    visible_to_current_actor: &mut V,
+    actor_movement_cost: &mut C,
+    destination_object_at: &mut O,
+) -> SpecialTerrainSlideOutcome
+where
+    R: FnMut() -> u16,
+    V: FnMut(ActorMapPosition) -> bool,
+    C: FnMut() -> u16,
+    O: FnMut(ActorMapPosition) -> Option<usize>,
+{
+    let placement = special_terrain_slide_placement(final_landing);
+    let sound_check =
+        special_terrain_slide_sound_check(final_landing, roll_1_to_20, visible_to_current_actor);
+    let object_interaction = special_terrain_slide_object_interaction(
+        context.is_current_actor,
+        final_landing,
+        destination_object_at,
+    );
+    let applied_turn_delay = actor_movement_cost();
+    actor_turn_delay.accumulated_delay = actor_turn_delay
+        .accumulated_delay
+        .wrapping_add(applied_turn_delay);
+
+    SpecialTerrainSlideOutcome {
+        origin: context.origin,
+        direction: context.direction,
+        landing_probes,
+        trace_probes,
+        target_stop_checks,
+        final_landing: Some(final_landing),
+        placement: Some(placement),
+        sound_check: Some(sound_check),
+        object_interaction,
+        applied_turn_delay: Some(applied_turn_delay),
+        accumulated_turn_delay: actor_turn_delay.accumulated_delay,
+        decision,
+        dos_return: DIRECT_ACTOR_MOVEMENT_SUCCESS_DOS_RETURN,
+    }
+}
+
+fn finish_special_terrain_slide_after_blocked_trace<R, V, C, O>(
+    actor_turn_delay: &mut ActorTurnDelay,
+    context: SpecialTerrainSlideContext,
+    landing_probes: Vec<SpecialTerrainSlideLandingProbe>,
+    trace_probes: Vec<SpecialTerrainSlideTraceProbe>,
+    target_stop_checks: Vec<SpecialTerrainSlideTargetStopCheck>,
+    final_landing: ActorMapPosition,
+    blocked_trace_position: ActorMapPosition,
+    roll_1_to_20: &mut R,
+    visible_to_current_actor: &mut V,
+    actor_movement_cost: &mut C,
+    destination_object_at: &mut O,
+) -> SpecialTerrainSlideOutcome
+where
+    R: FnMut() -> u16,
+    V: FnMut(ActorMapPosition) -> bool,
+    C: FnMut() -> u16,
+    O: FnMut(ActorMapPosition) -> Option<usize>,
+{
+    let sound_check =
+        special_terrain_slide_sound_check(context.origin, roll_1_to_20, visible_to_current_actor);
+    let placement = special_terrain_slide_placement(final_landing);
+    let applied_turn_delay = actor_movement_cost();
+    actor_turn_delay.accumulated_delay = actor_turn_delay
+        .accumulated_delay
+        .wrapping_add(applied_turn_delay);
+    let object_interaction = special_terrain_slide_object_interaction(
+        context.is_current_actor,
+        blocked_trace_position,
+        destination_object_at,
+    );
+
+    SpecialTerrainSlideOutcome {
+        origin: context.origin,
+        direction: context.direction,
+        landing_probes,
+        trace_probes,
+        target_stop_checks,
+        final_landing: Some(final_landing),
+        placement: Some(placement),
+        sound_check: Some(sound_check),
+        object_interaction,
+        applied_turn_delay: Some(applied_turn_delay),
+        accumulated_turn_delay: actor_turn_delay.accumulated_delay,
+        decision: SpecialTerrainSlideDecision::LandAfterBlockedTrace,
+        dos_return: DIRECT_ACTOR_MOVEMENT_SUCCESS_DOS_RETURN,
+    }
+}
+
+const fn special_terrain_slide_placement(
+    destination: ActorMapPosition,
+) -> SpecialTerrainSlidePlacement {
+    SpecialTerrainSlidePlacement {
+        removes_origin_actor_occupancy: true,
+        places_destination_actor_occupancy: true,
+        destination,
+    }
+}
+
+fn special_terrain_slide_sound_check<R, V>(
+    visibility_position: ActorMapPosition,
+    roll_1_to_20: &mut R,
+    visible_to_current_actor: &mut V,
+) -> SpecialTerrainSlideSoundCheck
+where
+    R: FnMut() -> u16,
+    V: FnMut(ActorMapPosition) -> bool,
+{
+    let roll = roll_1_to_20();
+    if roll >= SPECIAL_TERRAIN_SLIDE_LOW_ROLL_MAX_EXCLUSIVE {
+        return SpecialTerrainSlideSoundCheck {
+            visibility_position,
+            roll_1_to_20: roll,
+            visible_to_current_actor: None,
+            sound_effect: None,
+        };
+    }
+
+    let visible = visible_to_current_actor(visibility_position);
+    SpecialTerrainSlideSoundCheck {
+        visibility_position,
+        roll_1_to_20: roll,
+        visible_to_current_actor: Some(visible),
+        sound_effect: visible.then(|| {
+            OriginalSoundEffect::from_selector(SPECIAL_TERRAIN_SLIDE_SOUND_SELECTOR)
+                .expect("selector 10 is a recovered PC speaker effect")
+        }),
+    }
+}
+
+fn special_terrain_slide_object_interaction<O>(
+    is_current_actor: bool,
+    position: ActorMapPosition,
+    destination_object_at: &mut O,
+) -> Option<SuccessfulMovementObjectInteractionCall>
+where
+    O: FnMut(ActorMapPosition) -> Option<usize>,
+{
+    if !is_current_actor {
+        return None;
+    }
+
+    destination_object_at(position).map(|object_record| SuccessfulMovementObjectInteractionCall {
+        object_record,
+        mode: SPECIAL_TERRAIN_SLIDE_OBJECT_INTERACTION_MODE,
+    })
+}
+
+fn special_terrain_slide_target_is_near_landing(
+    landing_position: ActorMapPosition,
+    active_target_position: ActorMapPosition,
+) -> bool {
+    special_terrain_slide_abs_i16(landing_position.x.wrapping_sub(active_target_position.x)) <= 1
+        && special_terrain_slide_abs_i16(landing_position.y.wrapping_sub(active_target_position.y))
+            <= 1
+}
+
+const fn special_terrain_slide_abs_i16(value: i16) -> i16 {
+    if value < 0 {
+        value.wrapping_neg()
+    } else {
+        value
     }
 }
 
@@ -1969,6 +2422,401 @@ mod tests {
         );
         assert_eq!(outcome.decision, ActorTileEntryDecision::EnterTile);
         assert_eq!(outcome.dos_return, DIRECT_ACTOR_MOVEMENT_SUCCESS_DOS_RETURN);
+    }
+
+    #[test]
+    fn special_terrain_slide_advances_through_four_trace_passable_tiles() {
+        let origin = ActorMapPosition::new(10, 10);
+        let mut actor_turn_delay = ActorTurnDelay::new(100);
+
+        let outcome = resolve_special_terrain_slide_movement(
+            &mut actor_turn_delay,
+            SpecialTerrainSlideContext {
+                origin,
+                direction: Direction::Right,
+                is_current_actor: false,
+                active_target_position: None,
+            },
+            |position| position != origin,
+            |_| SpecialTerrainSlideTraceTile {
+                trace_passable: true,
+                terrain_word6: 2,
+            },
+            || false,
+            || SPECIAL_TERRAIN_SLIDE_RANDOM_EVENT_ROLL_LIMIT,
+            |_| true,
+            || 5,
+            |_| None,
+        );
+
+        assert_eq!(outcome.final_landing, Some(ActorMapPosition::new(14, 10)));
+        assert_eq!(
+            outcome
+                .trace_probes
+                .iter()
+                .map(|probe| probe.position)
+                .collect::<Vec<_>>(),
+            vec![
+                ActorMapPosition::new(11, 10),
+                ActorMapPosition::new(12, 10),
+                ActorMapPosition::new(13, 10),
+                ActorMapPosition::new(14, 10),
+            ]
+        );
+        assert_eq!(
+            outcome.landing_probes,
+            vec![
+                SpecialTerrainSlideLandingProbe {
+                    attempt_index: 0,
+                    stage: SpecialTerrainSlideLandingProbeStage::LoopCandidate,
+                    position: ActorMapPosition::new(10, 10),
+                    allows_landing: false,
+                },
+                SpecialTerrainSlideLandingProbe {
+                    attempt_index: 1,
+                    stage: SpecialTerrainSlideLandingProbeStage::LoopCandidate,
+                    position: ActorMapPosition::new(11, 10),
+                    allows_landing: true,
+                },
+                SpecialTerrainSlideLandingProbe {
+                    attempt_index: 2,
+                    stage: SpecialTerrainSlideLandingProbeStage::LoopCandidate,
+                    position: ActorMapPosition::new(12, 10),
+                    allows_landing: true,
+                },
+                SpecialTerrainSlideLandingProbe {
+                    attempt_index: 3,
+                    stage: SpecialTerrainSlideLandingProbeStage::LoopCandidate,
+                    position: ActorMapPosition::new(13, 10),
+                    allows_landing: true,
+                },
+                SpecialTerrainSlideLandingProbe {
+                    attempt_index: 4,
+                    stage: SpecialTerrainSlideLandingProbeStage::FinalLandingCandidate,
+                    position: ActorMapPosition::new(14, 10),
+                    allows_landing: true,
+                },
+            ]
+        );
+        assert_eq!(
+            outcome.placement,
+            Some(SpecialTerrainSlidePlacement {
+                removes_origin_actor_occupancy: true,
+                places_destination_actor_occupancy: true,
+                destination: ActorMapPosition::new(14, 10),
+            })
+        );
+        assert_eq!(outcome.sound_check.unwrap().sound_effect, None);
+        assert_eq!(outcome.applied_turn_delay, Some(5));
+        assert_eq!(outcome.accumulated_turn_delay, 105);
+        assert_eq!(outcome.dos_return, DIRECT_ACTOR_MOVEMENT_SUCCESS_DOS_RETURN);
+    }
+
+    #[test]
+    fn special_terrain_slide_remembers_last_strict_landing() {
+        let origin = ActorMapPosition::new(10, 10);
+        let mut actor_turn_delay = ActorTurnDelay::new(0);
+
+        let outcome = resolve_special_terrain_slide_movement(
+            &mut actor_turn_delay,
+            SpecialTerrainSlideContext {
+                origin,
+                direction: Direction::Right,
+                is_current_actor: false,
+                active_target_position: None,
+            },
+            |position| position.x > origin.x && position.x <= 12,
+            |_| SpecialTerrainSlideTraceTile {
+                trace_passable: true,
+                terrain_word6: 2,
+            },
+            || false,
+            || SPECIAL_TERRAIN_SLIDE_RANDOM_EVENT_ROLL_LIMIT,
+            |_| true,
+            || 3,
+            |_| None,
+        );
+
+        assert_eq!(outcome.final_landing, Some(ActorMapPosition::new(12, 10)));
+        assert_eq!(
+            outcome
+                .landing_probes
+                .last()
+                .map(|probe| (probe.position, probe.allows_landing)),
+            Some((ActorMapPosition::new(14, 10), false))
+        );
+        assert_eq!(
+            outcome.placement.unwrap().destination,
+            ActorMapPosition::new(12, 10)
+        );
+    }
+
+    #[test]
+    fn special_terrain_slide_non_current_actor_blocked_on_first_trace_returns_zero() {
+        let origin = ActorMapPosition::new(10, 10);
+        let mut actor_turn_delay = ActorTurnDelay::new(33);
+        let mut wall_effect_checks = 0;
+        let mut movement_cost_calls = 0;
+
+        let outcome = resolve_special_terrain_slide_movement(
+            &mut actor_turn_delay,
+            SpecialTerrainSlideContext {
+                origin,
+                direction: Direction::Right,
+                is_current_actor: false,
+                active_target_position: None,
+            },
+            |_| false,
+            |_| SpecialTerrainSlideTraceTile {
+                trace_passable: false,
+                terrain_word6: 2,
+            },
+            || {
+                wall_effect_checks += 1;
+                true
+            },
+            || SPECIAL_TERRAIN_SLIDE_RANDOM_EVENT_ROLL_LIMIT,
+            |_| true,
+            || {
+                movement_cost_calls += 1;
+                5
+            },
+            |_| None,
+        );
+
+        assert_eq!(
+            outcome.decision,
+            SpecialTerrainSlideDecision::BlockedOnFirstTraceForNonCurrentActor
+        );
+        assert_eq!(outcome.final_landing, None);
+        assert_eq!(outcome.placement, None);
+        assert_eq!(outcome.sound_check, None);
+        assert_eq!(outcome.applied_turn_delay, None);
+        assert_eq!(outcome.accumulated_turn_delay, 33);
+        assert_eq!(outcome.dos_return, DIRECT_ACTOR_MOVEMENT_BLOCKED_DOS_RETURN);
+        assert_eq!(wall_effect_checks, 0);
+        assert_eq!(movement_cost_calls, 0);
+    }
+
+    #[test]
+    fn special_terrain_slide_current_actor_blocked_first_trace_lands_and_interacts() {
+        let origin = ActorMapPosition::new(10, 10);
+        let blocked_position = ActorMapPosition::new(11, 10);
+        let mut actor_turn_delay = ActorTurnDelay::new(0);
+        let mut visible_positions = Vec::new();
+
+        let outcome = resolve_special_terrain_slide_movement(
+            &mut actor_turn_delay,
+            SpecialTerrainSlideContext {
+                origin,
+                direction: Direction::Right,
+                is_current_actor: true,
+                active_target_position: None,
+            },
+            |_| false,
+            |_| SpecialTerrainSlideTraceTile {
+                trace_passable: false,
+                terrain_word6: 2,
+            },
+            || false,
+            || SPECIAL_TERRAIN_SLIDE_LOW_ROLL_MAX_EXCLUSIVE - 1,
+            |position| {
+                visible_positions.push(position);
+                true
+            },
+            || 7,
+            |position| (position == blocked_position).then_some(42),
+        );
+
+        assert_eq!(
+            outcome.decision,
+            SpecialTerrainSlideDecision::LandAfterBlockedTrace
+        );
+        assert_eq!(outcome.final_landing, Some(origin));
+        assert_eq!(
+            outcome.placement.unwrap().destination,
+            ActorMapPosition::new(10, 10)
+        );
+        assert_eq!(
+            outcome.sound_check,
+            Some(SpecialTerrainSlideSoundCheck {
+                visibility_position: origin,
+                roll_1_to_20: SPECIAL_TERRAIN_SLIDE_LOW_ROLL_MAX_EXCLUSIVE - 1,
+                visible_to_current_actor: Some(true),
+                sound_effect: Some(OriginalSoundEffect::SustainedHighNoise),
+            })
+        );
+        assert_eq!(visible_positions, vec![origin]);
+        assert_eq!(
+            outcome.object_interaction,
+            Some(SuccessfulMovementObjectInteractionCall {
+                object_record: 42,
+                mode: SPECIAL_TERRAIN_SLIDE_OBJECT_INTERACTION_MODE,
+            })
+        );
+        assert_eq!(outcome.applied_turn_delay, Some(7));
+        assert_eq!(outcome.accumulated_turn_delay, 7);
+        assert_eq!(outcome.dos_return, DIRECT_ACTOR_MOVEMENT_SUCCESS_DOS_RETURN);
+    }
+
+    #[test]
+    fn special_terrain_slide_wall_entry_effect_allows_continuation_through_wall3() {
+        let origin = ActorMapPosition::new(10, 10);
+        let wall_position = ActorMapPosition::new(11, 10);
+        let blocked_position = ActorMapPosition::new(12, 10);
+        let mut denied_turn_delay = ActorTurnDelay::new(0);
+        let mut denied_wall_checks = 0;
+
+        let denied = resolve_special_terrain_slide_movement(
+            &mut denied_turn_delay,
+            SpecialTerrainSlideContext {
+                origin,
+                direction: Direction::Right,
+                is_current_actor: false,
+                active_target_position: None,
+            },
+            |_| false,
+            |_| SpecialTerrainSlideTraceTile {
+                trace_passable: false,
+                terrain_word6: WALL_TERRAIN_WORD6,
+            },
+            || {
+                denied_wall_checks += 1;
+                false
+            },
+            || SPECIAL_TERRAIN_SLIDE_RANDOM_EVENT_ROLL_LIMIT,
+            |_| true,
+            || -> u16 { panic!("blocked non-current actor should not be charged") },
+            |_| None,
+        );
+
+        assert_eq!(denied_wall_checks, 1);
+        assert_eq!(
+            denied.trace_probes[0],
+            SpecialTerrainSlideTraceProbe {
+                attempt_index: 0,
+                position: wall_position,
+                trace_passable: false,
+                terrain_word6: WALL_TERRAIN_WORD6,
+                wall_entry_effect_allowed: Some(false),
+                continues_slide: false,
+            }
+        );
+        assert_eq!(
+            denied.decision,
+            SpecialTerrainSlideDecision::BlockedOnFirstTraceForNonCurrentActor
+        );
+
+        let mut allowed_turn_delay = ActorTurnDelay::new(0);
+        let allowed = resolve_special_terrain_slide_movement(
+            &mut allowed_turn_delay,
+            SpecialTerrainSlideContext {
+                origin,
+                direction: Direction::Right,
+                is_current_actor: false,
+                active_target_position: None,
+            },
+            |position| position == wall_position,
+            |position| SpecialTerrainSlideTraceTile {
+                trace_passable: false,
+                terrain_word6: if position == wall_position {
+                    WALL_TERRAIN_WORD6
+                } else {
+                    2
+                },
+            },
+            || true,
+            || SPECIAL_TERRAIN_SLIDE_RANDOM_EVENT_ROLL_LIMIT,
+            |_| true,
+            || 4,
+            |_| None,
+        );
+
+        assert_eq!(
+            allowed.trace_probes,
+            vec![
+                SpecialTerrainSlideTraceProbe {
+                    attempt_index: 0,
+                    position: wall_position,
+                    trace_passable: false,
+                    terrain_word6: WALL_TERRAIN_WORD6,
+                    wall_entry_effect_allowed: Some(true),
+                    continues_slide: true,
+                },
+                SpecialTerrainSlideTraceProbe {
+                    attempt_index: 1,
+                    position: blocked_position,
+                    trace_passable: false,
+                    terrain_word6: 2,
+                    wall_entry_effect_allowed: None,
+                    continues_slide: false,
+                },
+            ]
+        );
+        assert_eq!(allowed.final_landing, Some(wall_position));
+        assert_eq!(
+            allowed.decision,
+            SpecialTerrainSlideDecision::LandAfterBlockedTrace
+        );
+        assert_eq!(allowed.applied_turn_delay, Some(4));
+    }
+
+    #[test]
+    fn special_terrain_slide_near_active_target_can_stop_non_current_actor_early() {
+        let origin = ActorMapPosition::new(10, 10);
+        let first_step = ActorMapPosition::new(11, 10);
+        let active_target = ActorMapPosition::new(12, 10);
+        let mut actor_turn_delay = ActorTurnDelay::new(0);
+        let rolls = [
+            SPECIAL_TERRAIN_SLIDE_LOW_ROLL_MAX_EXCLUSIVE - 1,
+            SPECIAL_TERRAIN_SLIDE_RANDOM_EVENT_ROLL_LIMIT,
+        ];
+        let mut roll_index = 0;
+
+        let outcome = resolve_special_terrain_slide_movement(
+            &mut actor_turn_delay,
+            SpecialTerrainSlideContext {
+                origin,
+                direction: Direction::Right,
+                is_current_actor: false,
+                active_target_position: Some(active_target),
+            },
+            |position| position == first_step,
+            |_| SpecialTerrainSlideTraceTile {
+                trace_passable: true,
+                terrain_word6: 2,
+            },
+            || false,
+            || {
+                let roll = rolls[roll_index];
+                roll_index += 1;
+                roll
+            },
+            |_| true,
+            || 6,
+            |_| None,
+        );
+
+        assert_eq!(
+            outcome.decision,
+            SpecialTerrainSlideDecision::LandNearActiveTarget
+        );
+        assert_eq!(outcome.final_landing, Some(first_step));
+        assert_eq!(outcome.trace_probes.len(), 1);
+        assert_eq!(
+            outcome.target_stop_checks,
+            vec![SpecialTerrainSlideTargetStopCheck {
+                landing_position: first_step,
+                active_target_position: active_target,
+                roll_1_to_20: SPECIAL_TERRAIN_SLIDE_LOW_ROLL_MAX_EXCLUSIVE - 1,
+                stops_slide: true,
+            }]
+        );
+        assert_eq!(
+            outcome.sound_check.unwrap().roll_1_to_20,
+            SPECIAL_TERRAIN_SLIDE_RANDOM_EVENT_ROLL_LIMIT
+        );
+        assert_eq!(roll_index, 2);
     }
 
     #[test]

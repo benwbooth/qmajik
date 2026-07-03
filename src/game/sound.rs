@@ -3,6 +3,7 @@ pub const CURRENT_ACTOR_SUCCESSFUL_STEP_SOUND_SELECTOR: u16 = 0;
 pub const CURRENT_ACTOR_OCCUPIED_ACTOR_HIT_SOUND_SELECTOR: u16 = 1;
 pub const CURRENT_ACTOR_WALL_DIGGING_SOUND_SELECTOR: u16 = 4;
 pub const TRAP_DOOR_NEAR_MISS_SOUND_SELECTOR: u16 = 6;
+pub const SPECIAL_TERRAIN_SLIDE_SOUND_SELECTOR: u16 = 10;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum OriginalSoundEffect {
@@ -42,7 +43,7 @@ impl OriginalSoundEffect {
             7 => Some(Self::AlarmSweepWithRumble),
             8 => Some(Self::ShortRisingSweep),
             9 => Some(Self::CrashWithScatterTones),
-            10 => Some(Self::SustainedHighNoise),
+            SPECIAL_TERRAIN_SLIDE_SOUND_SELECTOR => Some(Self::SustainedHighNoise),
             11 => Some(Self::WidebandStatic),
             12 => Some(Self::SustainedWidebandStatic),
             13 => Some(Self::HighWarble),
@@ -69,7 +70,7 @@ impl OriginalSoundEffect {
             Self::AlarmSweepWithRumble => 7,
             Self::ShortRisingSweep => 8,
             Self::CrashWithScatterTones => 9,
-            Self::SustainedHighNoise => 10,
+            Self::SustainedHighNoise => SPECIAL_TERRAIN_SLIDE_SOUND_SELECTOR,
             Self::WidebandStatic => 11,
             Self::SustainedWidebandStatic => 12,
             Self::HighWarble => 13,

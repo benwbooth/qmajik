@@ -179,10 +179,23 @@ translation.
 - `127b:0c00` (`133b0` flat): direct actor movement attempt helper. The
   opening branch tests actor flag byte `+30 & 0x10`; set actors delegate to
   helper `127b:1441` with the requested keypad direction and immediately
-  return that helper's result. The recovered normal-path coordinate calculation
-  begins with an encumbrance collapse gate at `133dd..134b5`. It only checks
-  the current actor or a non-current actor with an active target, calls carried
-  load helper `127b:4018`, compares that load as a signed word against
+  return that helper's result. Helper `127b:1441` is special-terrain slide
+  movement: it starts from the actor's current map bytes `+2b/+2c`, keeps the
+  last strict landing accepted by helper `0af5:1b6a`, and advances through at
+  most four trace-passable cells using helper `0af5:1cb6`. A blocked trace on
+  terrain word `+06 == 3` can still continue when wall-entry effect code
+  `0x0087` is present on the actor. Non-current actors that are blocked on the
+  first attempted trace return `0`; otherwise the helper removes and places the
+  actor through the map actor-occupancy helpers, charges movement cost helper
+  `2bd6:2237`, and returns `1`. A non-current actor near its active target can
+  stop early on `07a53(20) < 11`. Successful slide paths roll the same
+  `07a53(20) < 11` gate and, when the actor is visible from the current actor,
+  play PC speaker selector `10`. Current actors also call the destination or
+  blocking tile object's mode-`1` interaction helper when a tile object exists.
+  The recovered normal-path coordinate calculation begins with an encumbrance
+  collapse gate at `133dd..134b5`. It only checks the current actor or a
+  non-current actor with an active target, calls carried load helper
+  `127b:4018`, compares that load as a signed word against
   `physical-capacity effect score 0x0406 * 10 + 50` after 16-bit wrapping, and
   collapses on signed greater-than. Current actors emit
   `you collapse under the load!`; visible non-current actors emit
@@ -750,6 +763,13 @@ translation.
   route_direct_actor_movement}`: translates the opening route of direct actor
   movement at `127b:0c00`, including the special-terrain movement flag that
   delegates to helper `127b:1441` before the normal movement body.
+- `qmajik::game::movement::resolve_special_terrain_slide_movement`:
+  translation of special-terrain movement helper `127b:1441`. It models the
+  four-cell slide loop, strict landing probes through `0af5:1b6a`,
+  trace-continuation probes through `0af5:1cb6`, wall-entry effect code
+  `0x0087`, active-target early stopping, actor-occupancy remove/place
+  requests, PC speaker selector `10`, destination/blocking object interaction
+  mode `1`, and the original DOS return values.
 - `qmajik::game::movement::plan_actor_tile_entry`: translation of shared
   destination-tile entry helper `0af5:1b6a`. It models the original map bounds,
   terrain blocking for tile word `+06` values `3` and `8`, actor occupancy at
