@@ -88,11 +88,15 @@ translation.
   samples x in `1..0x63` and y in `1..0x31`, accepts only positions passing
   bounds helper `09854`, requiring tile field `+06 == 2`, and rejecting the
   same `[40ac:000a]` child-list marker `0x045c` condition used by `0caba`.
+  Once a coordinate is accepted, it writes x/y bytes to target offsets
+  `+0d/+0e` and calls placement helper `0b27c` with x, y, and the target far
+  pointer.
 - `0cec3`: empty-position assignment helper. Explicit nonzero x/y arguments
   are accepted only when tile field `+02 == 0`; otherwise it repeatedly samples
   x/y like `0cd9d`, requires bounds helper `09854`, tile field `+06 == 2`,
   tile field `+02 == 0`, and rejects the same `[40ac:000a]` child-list marker
-  `0x045c` before calling placement helper `0b478`.
+  `0x045c` before calling placement helper `0b478` with x, y, and the target
+  far pointer.
 - `0ba4e`: tile/grid setter, writes cell field `+06` through grid base
   `[0108]`. Arguments are x, y, value. Addressing is column-major:
   `x * 0x190 + y * 8`. It conditionally calls a renderer/service before
@@ -258,11 +262,21 @@ translation.
 - `qmajik::game::trace::TraceObjectTables`: fixed-size pointer tables and clear
   behavior translated from `0ca45`.
 - `qmajik::game::trace::random_position_candidate_allowed`: random candidate
-  acceptance predicate from `0cd9d`; the later record-position write and
-  placement side-effect call are not fully translated yet.
+  acceptance predicate from `0cd9d`;
+  `position_assignment_entry`, `assign_position_record`,
+  `explicit_position_assignment`, and `random_position_assignment_candidate`
+  model the null-target/direct/random-search branch choice, the
+  accepted-coordinate write to target bytes `+0d/+0e`, and the call profile
+  for placement helper `0b27c`. The unbounded random retry loop and `0b27c`
+  internals are not fully translated yet.
 - `qmajik::game::trace::empty_random_position_candidate_allowed`: random
-  candidate acceptance predicate from `0cec3`; explicit-position and placement
-  side effects are not fully translated yet.
+  candidate acceptance predicate from `0cec3`;
+  `empty_position_assignment_entry`, `explicit_empty_position_placement`, and
+  `empty_random_position_placement_candidate` model accepted-coordinate call
+  profiles for placement helper `0b478` and the explicit-position fallback to
+  random search when a coordinate is zero or tile word `+02` is occupied. The
+  unbounded random retry loop and `0b478` internals are not fully translated
+  yet.
 - `qmajik::game::trace::prepare_tile_for_random_mutation`: translated entry
   tile gate/state change from `0d01d`; later random and object-spawn behavior
   is pending.

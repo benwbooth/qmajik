@@ -58,6 +58,31 @@ pub struct ObjectKindRecord {
     pub byte_13: u8,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct PositionTargetRecord {
+    pub byte_0d_x: u8,
+    pub byte_0e_y: u8,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum PlacementHelper {
+    AssignRecord0b27c,
+    EmptyPosition0b478,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct PlacementSideEffect {
+    pub helper: PlacementHelper,
+    pub position: TracePoint,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum PlacementDecision {
+    Noop,
+    SearchRandom,
+    Place(PlacementSideEffect),
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct RandomMutationSpawnRequest {
     pub arg_06_byte_13: i16,
@@ -261,6 +286,107 @@ pub fn empty_random_position_candidate_allowed(
     word0_head: Option<usize>,
 ) -> bool {
     random_position_candidate_allowed(position, tile, records, word0_head) && tile.word2 == 0
+}
+
+pub fn assign_position_record(
+    record: Option<&mut PositionTargetRecord>,
+    position: TracePoint,
+) -> Option<PlacementSideEffect> {
+    let record = record?;
+    record.byte_0d_x = position.x as u8;
+    record.byte_0e_y = position.y as u8;
+
+    Some(PlacementSideEffect {
+        helper: PlacementHelper::AssignRecord0b27c,
+        position,
+    })
+}
+
+pub fn explicit_position_assignment(
+    record: Option<&mut PositionTargetRecord>,
+    position: TracePoint,
+) -> Option<PlacementSideEffect> {
+    if position.x == 0 || position.y == 0 {
+        return None;
+    }
+
+    assign_position_record(record, position)
+}
+
+pub fn position_assignment_entry(
+    record: Option<&mut PositionTargetRecord>,
+    position: TracePoint,
+) -> PlacementDecision {
+    let Some(record) = record else {
+        return PlacementDecision::Noop;
+    };
+
+    if position.x == 0 || position.y == 0 {
+        return PlacementDecision::SearchRandom;
+    }
+
+    record.byte_0d_x = position.x as u8;
+    record.byte_0e_y = position.y as u8;
+
+    PlacementDecision::Place(PlacementSideEffect {
+        helper: PlacementHelper::AssignRecord0b27c,
+        position,
+    })
+}
+
+pub fn random_position_assignment_candidate(
+    record: Option<&mut PositionTargetRecord>,
+    position: TracePoint,
+    tile: TileCell,
+    records: &[TraceListRecord],
+    word0_head: Option<usize>,
+) -> Option<PlacementSideEffect> {
+    if !random_position_candidate_allowed(position, tile, records, word0_head) {
+        return None;
+    }
+
+    assign_position_record(record, position)
+}
+
+pub fn explicit_empty_position_placement(
+    position: TracePoint,
+    tile: TileCell,
+) -> Option<PlacementSideEffect> {
+    if position.x == 0 || position.y == 0 || tile.word2 != 0 {
+        return None;
+    }
+
+    Some(PlacementSideEffect {
+        helper: PlacementHelper::EmptyPosition0b478,
+        position,
+    })
+}
+
+pub fn empty_position_assignment_entry(position: TracePoint, tile: TileCell) -> PlacementDecision {
+    if position.x == 0 || position.y == 0 || tile.word2 != 0 {
+        return PlacementDecision::SearchRandom;
+    }
+
+    PlacementDecision::Place(PlacementSideEffect {
+        helper: PlacementHelper::EmptyPosition0b478,
+        position,
+    })
+}
+
+pub fn empty_random_position_placement_candidate(
+    position: TracePoint,
+    tile: TileCell,
+    records: &[TraceListRecord],
+    word0_head: Option<usize>,
+) -> Option<PlacementSideEffect> {
+    if !empty_random_position_candidate_allowed(position, tile, records, word0_head) {
+        return None;
+    }
+
+    Some(PlacementSideEffect {
+        helper: PlacementHelper::EmptyPosition0b478,
+        position,
+    })
 }
 
 pub fn prepare_tile_for_random_mutation(position: TracePoint, tile: &mut TileCell) -> bool {
@@ -799,6 +925,252 @@ mod tests {
             &records,
             Some(2)
         ));
+    }
+
+    #[test]
+    fn explicit_position_assignment_matches_function_0cd9d_direct_branch() {
+        let mut record = PositionTargetRecord::default();
+
+        assert_eq!(
+            explicit_position_assignment(Some(&mut record), TracePoint::new(7, 9)),
+            Some(PlacementSideEffect {
+                helper: PlacementHelper::AssignRecord0b27c,
+                position: TracePoint::new(7, 9),
+            })
+        );
+        assert_eq!(
+            record,
+            PositionTargetRecord {
+                byte_0d_x: 7,
+                byte_0e_y: 9,
+            }
+        );
+
+        assert_eq!(
+            explicit_position_assignment(Some(&mut record), TracePoint::new(0, 9)),
+            None
+        );
+        assert_eq!(
+            explicit_position_assignment(None, TracePoint::new(7, 9)),
+            None
+        );
+    }
+
+    #[test]
+    fn position_assignment_entry_matches_function_0cd9d_branch_selection() {
+        let mut record = PositionTargetRecord::default();
+
+        assert_eq!(
+            position_assignment_entry(Some(&mut record), TracePoint::new(0x107, 0x109)),
+            PlacementDecision::Place(PlacementSideEffect {
+                helper: PlacementHelper::AssignRecord0b27c,
+                position: TracePoint::new(0x107, 0x109),
+            })
+        );
+        assert_eq!(
+            record,
+            PositionTargetRecord {
+                byte_0d_x: 7,
+                byte_0e_y: 9,
+            }
+        );
+
+        assert_eq!(
+            position_assignment_entry(Some(&mut record), TracePoint::new(0, 9)),
+            PlacementDecision::SearchRandom
+        );
+        assert_eq!(
+            position_assignment_entry(None, TracePoint::new(7, 9)),
+            PlacementDecision::Noop
+        );
+    }
+
+    #[test]
+    fn random_position_assignment_candidate_matches_function_0cd9d_accepted_branch() {
+        let records = [
+            TraceListRecord {
+                next: None,
+                word_08: 0x1000,
+                child_head_14: Some(1),
+            },
+            TraceListRecord {
+                next: None,
+                word_08: TRACE_BLOCKER_MARKER_ID,
+                child_head_14: None,
+            },
+            TraceListRecord {
+                next: None,
+                word_08: 0x2000,
+                child_head_14: None,
+            },
+        ];
+        let mut record = PositionTargetRecord::default();
+        let open_tile = TileCell {
+            word6: RANDOM_POSITION_TILE_WORD6,
+            ..TileCell::default()
+        };
+
+        assert_eq!(
+            random_position_assignment_candidate(
+                Some(&mut record),
+                TracePoint::new(7, 9),
+                open_tile,
+                &records,
+                None,
+            ),
+            Some(PlacementSideEffect {
+                helper: PlacementHelper::AssignRecord0b27c,
+                position: TracePoint::new(7, 9),
+            })
+        );
+        assert_eq!(
+            record,
+            PositionTargetRecord {
+                byte_0d_x: 7,
+                byte_0e_y: 9,
+            }
+        );
+
+        record = PositionTargetRecord::default();
+        assert_eq!(
+            random_position_assignment_candidate(
+                Some(&mut record),
+                TracePoint::new(7, 9),
+                TileCell {
+                    word0: 1,
+                    ..open_tile
+                },
+                &records,
+                Some(0),
+            ),
+            None
+        );
+        assert_eq!(record, PositionTargetRecord::default());
+    }
+
+    #[test]
+    fn explicit_empty_position_placement_matches_function_0cec3_direct_branch() {
+        assert_eq!(
+            explicit_empty_position_placement(
+                TracePoint::new(7, 9),
+                TileCell {
+                    word2: 0,
+                    ..TileCell::default()
+                },
+            ),
+            Some(PlacementSideEffect {
+                helper: PlacementHelper::EmptyPosition0b478,
+                position: TracePoint::new(7, 9),
+            })
+        );
+        assert_eq!(
+            explicit_empty_position_placement(
+                TracePoint::new(7, 9),
+                TileCell {
+                    word2: 1,
+                    ..TileCell::default()
+                },
+            ),
+            None
+        );
+        assert_eq!(
+            explicit_empty_position_placement(
+                TracePoint::new(0, 9),
+                TileCell {
+                    word2: 0,
+                    ..TileCell::default()
+                },
+            ),
+            None
+        );
+    }
+
+    #[test]
+    fn empty_position_assignment_entry_matches_function_0cec3_branch_selection() {
+        assert_eq!(
+            empty_position_assignment_entry(
+                TracePoint::new(7, 9),
+                TileCell {
+                    word2: 0,
+                    word6: 0,
+                    ..TileCell::default()
+                },
+            ),
+            PlacementDecision::Place(PlacementSideEffect {
+                helper: PlacementHelper::EmptyPosition0b478,
+                position: TracePoint::new(7, 9),
+            })
+        );
+        assert_eq!(
+            empty_position_assignment_entry(
+                TracePoint::new(7, 9),
+                TileCell {
+                    word2: 1,
+                    ..TileCell::default()
+                },
+            ),
+            PlacementDecision::SearchRandom
+        );
+        assert_eq!(
+            empty_position_assignment_entry(
+                TracePoint::new(0, 9),
+                TileCell {
+                    word2: 0,
+                    ..TileCell::default()
+                },
+            ),
+            PlacementDecision::SearchRandom
+        );
+    }
+
+    #[test]
+    fn empty_random_position_placement_candidate_matches_function_0cec3_accepted_branch() {
+        let records = [
+            TraceListRecord {
+                next: None,
+                word_08: 0x1000,
+                child_head_14: Some(1),
+            },
+            TraceListRecord {
+                next: None,
+                word_08: TRACE_BLOCKER_MARKER_ID,
+                child_head_14: None,
+            },
+            TraceListRecord {
+                next: None,
+                word_08: 0x2000,
+                child_head_14: None,
+            },
+        ];
+        let open_tile = TileCell {
+            word6: RANDOM_POSITION_TILE_WORD6,
+            ..TileCell::default()
+        };
+
+        assert_eq!(
+            empty_random_position_placement_candidate(
+                TracePoint::new(7, 9),
+                open_tile,
+                &records,
+                None,
+            ),
+            Some(PlacementSideEffect {
+                helper: PlacementHelper::EmptyPosition0b478,
+                position: TracePoint::new(7, 9),
+            })
+        );
+        assert_eq!(
+            empty_random_position_placement_candidate(
+                TracePoint::new(7, 9),
+                TileCell {
+                    word2: 1,
+                    ..open_tile
+                },
+                &records,
+                None,
+            ),
+            None
+        );
     }
 
     #[test]
