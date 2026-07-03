@@ -36,6 +36,7 @@ pub const RECORD_FLAG_SKIP_EMPTY_PLACEMENT_NOTIFICATIONS_10: u8 = 0x10;
 pub const RECORD_FLAG_SKIP_EMPTY_PLACEMENT_NOTIFICATIONS_20: u8 = 0x20;
 pub const RECORD_FLAG_DETACH_SEGMENT_CONTINUES_0C: u8 = 0x01;
 pub const RECORD_FLAG_SKIP_POSITIONED_WORD4_DETACH_0C: u8 = 0x80;
+pub const EMPTY_RECORD_REMOVAL_RENDER_CODE: u16 = 0x03ee;
 pub const EMPTY_PLACEMENT_NOTIFY_CURRENT_CODE: u16 = 0x045e;
 pub const EMPTY_PLACEMENT_NOTIFY_PLACED_CODE: u16 = 0x03f1;
 pub const EMPTY_PLACEMENT_RANDOM_GLYPH_BASE: u8 = 0x40;
@@ -119,6 +120,30 @@ pub enum PlacementTableResult {
 pub struct EmptyPlacementRelatedRecords {
     pub first: Option<usize>,
     pub second: Option<usize>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum EmptyRecordRemovalMessage {
+    Word2HeadMismatch,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum EmptyRecordRemovalRenderRoutine {
+    Target041d32ee,
+    Related041d3223,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct EmptyRecordRemovalResult {
+    pub position: TracePoint,
+    pub target_render_routine: EmptyRecordRemovalRenderRoutine,
+    pub target_render_code: u16,
+    pub related_render_routine: EmptyRecordRemovalRenderRoutine,
+    pub related_render_targets: [Option<usize>; 2],
+    pub word2_slot: usize,
+    pub word2_head_matched_target: bool,
+    pub target_coordinates_cleared: bool,
+    pub message: Option<EmptyRecordRemovalMessage>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -636,6 +661,54 @@ pub fn propagate_empty_record_related_positions_0b478(
     };
 
     [first, second]
+}
+
+pub fn remove_empty_record_0bfcb(
+    tile: &mut TileCell,
+    aux: &mut AuxCell,
+    word2_table: &mut [Option<usize>],
+    records: &mut [PositionTargetRecord],
+    target: usize,
+    related: Option<EmptyPlacementRelatedRecords>,
+) -> Option<EmptyRecordRemovalResult> {
+    let target_record = records.get(target)?;
+    let position = TracePoint::new(
+        target_record.byte_2b_x as i16,
+        target_record.byte_2c_y as i16,
+    );
+    let word2_slot = tile.word2 as usize;
+
+    mark_placement_aux_cell(aux);
+    let related_render_targets =
+        propagate_empty_record_related_positions_0b478(records, related, position);
+
+    let word2_head_matched_target = word2_table.get(word2_slot).copied().flatten() == Some(target);
+    let mut target_coordinates_cleared = false;
+    let message = if word2_head_matched_target {
+        if let Some(table_slot) = word2_table.get_mut(word2_slot) {
+            *table_slot = None;
+        }
+        tile.word2 = 0;
+        let target_record = records.get_mut(target)?;
+        target_record.byte_2b_x = 0;
+        target_record.byte_2c_y = 0;
+        target_coordinates_cleared = true;
+        None
+    } else {
+        Some(EmptyRecordRemovalMessage::Word2HeadMismatch)
+    };
+
+    Some(EmptyRecordRemovalResult {
+        position,
+        target_render_routine: EmptyRecordRemovalRenderRoutine::Target041d32ee,
+        target_render_code: EMPTY_RECORD_REMOVAL_RENDER_CODE,
+        related_render_routine: EmptyRecordRemovalRenderRoutine::Related041d3223,
+        related_render_targets,
+        word2_slot,
+        word2_head_matched_target,
+        target_coordinates_cleared,
+        message,
+    })
 }
 
 pub fn apply_empty_placement_visual_cell_0b478(
@@ -2145,6 +2218,169 @@ mod tests {
         assert_eq!(records[0], PositionTargetRecord::default());
         assert_eq!(records[2].byte_0d_x, 7);
         assert_eq!(records[2].byte_0e_y, 9);
+    }
+
+    #[test]
+    fn remove_empty_record_0bfcb_matches_function_0bfcb_clears_matching_word2_head() {
+        let mut tile = TileCell {
+            word2: 7,
+            ..TileCell::default()
+        };
+        let mut aux = AuxCell::default();
+        let mut word2_table = vec![None; TILE_WORD2_TABLE_LEN];
+        word2_table[7] = Some(0);
+        let mut records = [PositionTargetRecord {
+            byte_2b_x: 12,
+            byte_2c_y: 14,
+            ..PositionTargetRecord::default()
+        }];
+
+        assert_eq!(
+            remove_empty_record_0bfcb(&mut tile, &mut aux, &mut word2_table, &mut records, 0, None,),
+            Some(EmptyRecordRemovalResult {
+                position: TracePoint::new(12, 14),
+                target_render_routine: EmptyRecordRemovalRenderRoutine::Target041d32ee,
+                target_render_code: EMPTY_RECORD_REMOVAL_RENDER_CODE,
+                related_render_routine: EmptyRecordRemovalRenderRoutine::Related041d3223,
+                related_render_targets: [None, None],
+                word2_slot: 7,
+                word2_head_matched_target: true,
+                target_coordinates_cleared: true,
+                message: None,
+            })
+        );
+
+        assert_eq!(aux.flags & AUX_FLAG_01, AUX_FLAG_01);
+        assert_eq!(tile.word2, 0);
+        assert_eq!(word2_table[7], None);
+        assert_eq!(records[0].byte_2b_x, 0);
+        assert_eq!(records[0].byte_2c_y, 0);
+    }
+
+    #[test]
+    fn remove_empty_record_0bfcb_matches_function_0bfcb_related_position_updates() {
+        let mut tile = TileCell {
+            word2: 7,
+            ..TileCell::default()
+        };
+        let mut aux = AuxCell::default();
+        let mut word2_table = vec![None; TILE_WORD2_TABLE_LEN];
+        word2_table[7] = Some(0);
+        let mut records = [
+            PositionTargetRecord {
+                byte_2b_x: 12,
+                byte_2c_y: 14,
+                ..PositionTargetRecord::default()
+            },
+            PositionTargetRecord::default(),
+            PositionTargetRecord::default(),
+        ];
+
+        assert_eq!(
+            remove_empty_record_0bfcb(
+                &mut tile,
+                &mut aux,
+                &mut word2_table,
+                &mut records,
+                0,
+                Some(EmptyPlacementRelatedRecords {
+                    first: Some(1),
+                    second: Some(2),
+                }),
+            ),
+            Some(EmptyRecordRemovalResult {
+                position: TracePoint::new(12, 14),
+                target_render_routine: EmptyRecordRemovalRenderRoutine::Target041d32ee,
+                target_render_code: EMPTY_RECORD_REMOVAL_RENDER_CODE,
+                related_render_routine: EmptyRecordRemovalRenderRoutine::Related041d3223,
+                related_render_targets: [Some(1), Some(2)],
+                word2_slot: 7,
+                word2_head_matched_target: true,
+                target_coordinates_cleared: true,
+                message: None,
+            })
+        );
+
+        assert_eq!(records[1].byte_0d_x, 12);
+        assert_eq!(records[1].byte_0e_y, 14);
+        assert_eq!(records[2].byte_0d_x, 12);
+        assert_eq!(records[2].byte_0e_y, 14);
+        assert_eq!(records[0].byte_2b_x, 0);
+        assert_eq!(records[0].byte_2c_y, 0);
+    }
+
+    #[test]
+    fn remove_empty_record_0bfcb_matches_function_0bfcb_word2_head_mismatch_message() {
+        let mut tile = TileCell {
+            word2: 7,
+            ..TileCell::default()
+        };
+        let mut aux = AuxCell::default();
+        let mut word2_table = vec![None; TILE_WORD2_TABLE_LEN];
+        word2_table[7] = Some(2);
+        let mut records = [
+            PositionTargetRecord {
+                byte_2b_x: 12,
+                byte_2c_y: 14,
+                ..PositionTargetRecord::default()
+            },
+            PositionTargetRecord::default(),
+        ];
+
+        assert_eq!(
+            remove_empty_record_0bfcb(
+                &mut tile,
+                &mut aux,
+                &mut word2_table,
+                &mut records,
+                0,
+                Some(EmptyPlacementRelatedRecords {
+                    first: Some(1),
+                    second: None,
+                }),
+            ),
+            Some(EmptyRecordRemovalResult {
+                position: TracePoint::new(12, 14),
+                target_render_routine: EmptyRecordRemovalRenderRoutine::Target041d32ee,
+                target_render_code: EMPTY_RECORD_REMOVAL_RENDER_CODE,
+                related_render_routine: EmptyRecordRemovalRenderRoutine::Related041d3223,
+                related_render_targets: [Some(1), None],
+                word2_slot: 7,
+                word2_head_matched_target: false,
+                target_coordinates_cleared: false,
+                message: Some(EmptyRecordRemovalMessage::Word2HeadMismatch),
+            })
+        );
+
+        assert_eq!(aux.flags & AUX_FLAG_01, AUX_FLAG_01);
+        assert_eq!(tile.word2, 7);
+        assert_eq!(word2_table[7], Some(2));
+        assert_eq!(records[0].byte_2b_x, 12);
+        assert_eq!(records[0].byte_2c_y, 14);
+        assert_eq!(records[1].byte_0d_x, 12);
+        assert_eq!(records[1].byte_0e_y, 14);
+    }
+
+    #[test]
+    fn remove_empty_record_0bfcb_ignores_invalid_safe_rust_target() {
+        let mut tile = TileCell {
+            word2: 7,
+            ..TileCell::default()
+        };
+        let mut aux = AuxCell::default();
+        let mut word2_table = vec![None; TILE_WORD2_TABLE_LEN];
+        word2_table[7] = Some(0);
+        let mut records = [PositionTargetRecord::default()];
+
+        assert_eq!(
+            remove_empty_record_0bfcb(&mut tile, &mut aux, &mut word2_table, &mut records, 9, None,),
+            None
+        );
+
+        assert_eq!(aux, AuxCell::default());
+        assert_eq!(tile.word2, 7);
+        assert_eq!(word2_table[7], Some(0));
+        assert_eq!(records[0], PositionTargetRecord::default());
     }
 
     #[test]

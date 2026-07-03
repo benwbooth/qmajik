@@ -139,6 +139,16 @@ translation.
   list head when non-null. The BGI draw calls, text/display helper side
   effects, visibility helper internals, and notification helper internals are
   still platform-service boundaries.
+- `0bfcb`: local empty/object removal helper used by `0c44f`. It reads the
+  target's bytes `+2b/+2c` as the old x/y, marks aux flag byte `+01 |= 0x01`
+  at that position, emits `041d:32ee(target, 0x03ee)`, applies the same
+  `+1c/+1e` relation-block position propagation used by `0b478`, and emits
+  `041d:3223(related, 0x03ee)` for each related record. It then resolves tile
+  word `+02` through `[40ac:000e]`. If the table head matches the target, it
+  clears the table slot, clears tile word `+02`, and clears target bytes
+  `+2b/+2c`; otherwise it emits message `0x24`. Later visual
+  restoration/display, current-record handling, and BGI calls remain pending
+  platform-service work.
 - `0b980`: direct tile terrain reset helper. It writes tile word `+06 = 2` at
   the supplied x/y position and returns.
 - `0b9b3`: tile replacement helper. It resolves tile word `+00` through
@@ -381,6 +391,13 @@ translation.
   word `+00` children and tile word `+04` head. The actual renderer,
   text/display, visibility, and notification helper bodies are not translated
   yet.
+- `qmajik::game::trace::remove_empty_record_0bfcb`: translated deterministic
+  pre-visual removal state from local helper `0bfcb`: old x/y capture from
+  target bytes `+2b/+2c`, aux dirty marking, target and relation render-call
+  reporting, relation-block position propagation, word2 table/tile clearing
+  when the table head matches the target, target coordinate clearing, and
+  mismatch message reporting. Later visibility/display/current-record side
+  effects are pending.
 - `qmajik::game::trace::{reset_tile_word6_to_random_position_0b980,
   mark_tile_word6_after_word0_service_0b9b3}`: translated direct terrain-word
   updates from `0b980` and `0b9b3`; `0b9b3` applies the `0af5:1432` word0
