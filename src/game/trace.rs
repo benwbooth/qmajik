@@ -9,6 +9,13 @@ pub const TILE_WORD6_BLOCKED_3: u16 = 3;
 pub const TILE_WORD6_BLOCKED_8: u16 = 8;
 pub const RANDOM_POSITION_TILE_WORD6: u16 = 2;
 pub const RANDOM_MUTATION_REPLACED_WORD6: u16 = 6;
+pub const RANDOM_MUTATION_DEEP_DEPTH_THRESHOLD: i16 = 0x28;
+pub const RANDOM_MUTATION_DEEP_ROLL_ACCEPT_MIN: u16 = 0x10;
+pub const RANDOM_MUTATION_LOW_DEPTH_THRESHOLD: i16 = 0x06;
+pub const RANDOM_MUTATION_LOW_DEPTH_ALT_ROLL_MIN: u16 = 0x0f;
+pub const RANDOM_MUTATION_SPAWN_BYTE_12: i16 = 4;
+pub const RANDOM_MUTATION_SPAWN_BYTE_13: i16 = 9;
+pub const RANDOM_MUTATION_SPAWN_WILDCARD: i16 = -1;
 pub const TRACE_BLOCKER_MARKER_ID: u16 = 0x045c;
 pub const TILE_WORD4_TABLE_LEN: usize = 0x03e8;
 pub const TILE_WORD0_TABLE_LEN: usize = 0x012c;
@@ -49,6 +56,16 @@ pub struct ObjectKindRecord {
     pub next: Option<usize>,
     pub byte_12: u8,
     pub byte_13: u8,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct RandomMutationSpawnRequest {
+    pub arg_06_byte_13: i16,
+    pub arg_08_byte_12: i16,
+    pub arg_0a: i16,
+    pub arg_0c_depth: i16,
+    pub arg_0e: i16,
+    pub arg_10_selector: i16,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -285,6 +302,37 @@ pub fn random_mutation_object_list_allowed(
     word0_head: Option<usize>,
 ) -> bool {
     !object_kind_list_contains(records, word0_head, 4, 9)
+}
+
+pub const fn random_mutation_spawn_request(
+    depth: i16,
+    deep_depth_roll_1_to_20: u16,
+    low_depth_roll_1_to_20: u16,
+) -> Option<RandomMutationSpawnRequest> {
+    if depth > RANDOM_MUTATION_DEEP_DEPTH_THRESHOLD
+        && deep_depth_roll_1_to_20 < RANDOM_MUTATION_DEEP_ROLL_ACCEPT_MIN
+    {
+        return None;
+    }
+
+    let selector = if depth < RANDOM_MUTATION_LOW_DEPTH_THRESHOLD {
+        if low_depth_roll_1_to_20 < RANDOM_MUTATION_LOW_DEPTH_ALT_ROLL_MIN {
+            0
+        } else {
+            2
+        }
+    } else {
+        RANDOM_MUTATION_SPAWN_WILDCARD
+    };
+
+    Some(RandomMutationSpawnRequest {
+        arg_06_byte_13: RANDOM_MUTATION_SPAWN_BYTE_13,
+        arg_08_byte_12: RANDOM_MUTATION_SPAWN_BYTE_12,
+        arg_0a: RANDOM_MUTATION_SPAWN_WILDCARD,
+        arg_0c_depth: depth,
+        arg_0e: RANDOM_MUTATION_SPAWN_WILDCARD,
+        arg_10_selector: selector,
+    })
 }
 
 fn abs_delta(a: i16, b: i16) -> i32 {
@@ -819,5 +867,62 @@ mod tests {
         assert!(random_mutation_object_list_allowed(&records, None));
         assert!(random_mutation_object_list_allowed(&records, Some(99)));
         assert!(object_kind_list_contains(&records, Some(3), 4, 9));
+    }
+
+    #[test]
+    fn random_mutation_spawn_request_matches_function_0d01d_deep_depth_gate() {
+        assert_eq!(random_mutation_spawn_request(41, 15, 14), None);
+        assert_eq!(
+            random_mutation_spawn_request(41, 16, 14),
+            Some(RandomMutationSpawnRequest {
+                arg_06_byte_13: 9,
+                arg_08_byte_12: 4,
+                arg_0a: -1,
+                arg_0c_depth: 41,
+                arg_0e: -1,
+                arg_10_selector: -1,
+            })
+        );
+    }
+
+    #[test]
+    fn random_mutation_spawn_request_matches_function_0d01d_low_depth_roll_split() {
+        assert_eq!(
+            random_mutation_spawn_request(5, 1, 14),
+            Some(RandomMutationSpawnRequest {
+                arg_06_byte_13: 9,
+                arg_08_byte_12: 4,
+                arg_0a: -1,
+                arg_0c_depth: 5,
+                arg_0e: -1,
+                arg_10_selector: 0,
+            })
+        );
+        assert_eq!(
+            random_mutation_spawn_request(5, 1, 15),
+            Some(RandomMutationSpawnRequest {
+                arg_06_byte_13: 9,
+                arg_08_byte_12: 4,
+                arg_0a: -1,
+                arg_0c_depth: 5,
+                arg_0e: -1,
+                arg_10_selector: 2,
+            })
+        );
+    }
+
+    #[test]
+    fn random_mutation_spawn_request_matches_function_0d01d_default_selector() {
+        assert_eq!(
+            random_mutation_spawn_request(6, 1, 1),
+            Some(RandomMutationSpawnRequest {
+                arg_06_byte_13: 9,
+                arg_08_byte_12: 4,
+                arg_0a: -1,
+                arg_0c_depth: 6,
+                arg_0e: -1,
+                arg_10_selector: -1,
+            })
+        );
     }
 }

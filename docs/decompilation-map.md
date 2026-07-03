@@ -93,7 +93,15 @@ translation.
   entry behavior: position must pass `09854`; tile field `+06 == 8` aborts;
   tile field `+06 == 3` is rewritten to `6`; then the tile `+00` object list
   is scanned and a record with byte `+13 == 9` and byte `+12 == 4` aborts
-  before later random/object logic.
+  before later random/object logic. After that scan, argument `+0a` is treated
+  as a signed depth/kind value: if it is greater than `0x28`, helper `07a53`
+  is called with limit `0x14` and rolls below `0x10` abort. A surviving branch
+  calls `0e7c6` with callee arguments `[bp+06]=9`, `[bp+08]=4`,
+  `[bp+0a]=0xffff`, `[bp+0c]=depth`, `[bp+0e]=0xffff`, and selector
+  `[bp+10]`: `0` for depth `< 6` and second roll `< 0x0f`, `2` for depth
+  `< 6` and second roll `>= 0x0f`, otherwise `0xffff`. If `0e7c6` returns a
+  null far pointer the helper aborts; otherwise it passes x/y plus that pointer
+  to placement helper `0cd9d`.
 - `0e7c6`: object/item spawn from definition tables.
 - `0f4df`: interaction/message side effects around current entity/tile flags.
 
@@ -158,3 +166,6 @@ translation.
 - `qmajik::game::trace::{object_kind_list_contains,
   random_mutation_object_list_allowed}`: byte-pair object-list rejection from
   `0d01d`, matching record byte `+12 == 4` and byte `+13 == 9`.
+- `qmajik::game::trace::random_mutation_spawn_request`: RNG-gated `0e7c6`
+  call-profile selection from `0d01d`, after the entry tile and object-list
+  rejection checks. This does not yet translate the `0e7c6` spawn-table walk.
