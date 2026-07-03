@@ -14,7 +14,11 @@ pub const ACTOR_FLAG_SPELLCAST_INTERRUPTIBLE_WHEN_BUMPED: u8 = 0x04;
 pub const WALL_TERRAIN_WORD6: u16 = 3;
 pub const HARD_WALL_TERRAIN_WORD6: u16 = 8;
 pub const WALL_ENTRY_EFFECT_CODE: u16 = 0x87;
-pub const WALL_DIGGING_EFFECT_SCORE_CODE: u16 = 0x0406;
+pub const PHYSICAL_CAPACITY_EFFECT_SCORE_CODE: u16 = 0x0406;
+pub const WALL_DIGGING_EFFECT_SCORE_CODE: u16 = PHYSICAL_CAPACITY_EFFECT_SCORE_CODE;
+pub const CARRIED_LOAD_EFFECT_SCORE_CODE: u16 = 0x0407;
+pub const ENCUMBRANCE_CAPACITY_MULTIPLIER: u16 = 10;
+pub const ENCUMBRANCE_CAPACITY_BASE: u16 = 50;
 pub const WALL_DIGGING_CHANCE_ROLL_LIMIT: u16 = 100;
 pub const WALL_DIGGING_TOOL_READY_STATE: u8 = 3;
 pub const BLOCKED_DESTINATION_OBJECT_EFFECT_CODE: u16 = 0x03ed;
@@ -51,6 +55,29 @@ impl ActorMovementFlags {
     pub const fn needs_airborne_push_off(self) -> bool {
         self.bits & ACTOR_FLAG_AIRBORNE_NEEDS_PUSH_OFF != 0
     }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum EncumbranceCollapseMessage {
+    PlayerCollapsesUnderLoad,
+    MonsterCollapsesUnderLoad,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum EncumbranceMovementDecision {
+    ContinueMovement,
+    CollapseConsumesTurn,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct EncumbranceCollapseOutcome {
+    pub checked_encumbrance: bool,
+    pub carried_load_score: Option<u16>,
+    pub physical_capacity_score: Option<u16>,
+    pub load_capacity_threshold: Option<u16>,
+    pub message: Option<EncumbranceCollapseMessage>,
+    pub decision: EncumbranceMovementDecision,
+    pub continues_to_success_turn_delay_tail: bool,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -327,6 +354,68 @@ pub const fn route_direct_actor_movement(
         }
     } else {
         DirectActorMovementRoute::NormalMovement
+    }
+}
+
+pub const fn encumbrance_load_capacity_threshold(physical_capacity_score: u16) -> u16 {
+    physical_capacity_score
+        .wrapping_mul(ENCUMBRANCE_CAPACITY_MULTIPLIER)
+        .wrapping_add(ENCUMBRANCE_CAPACITY_BASE)
+}
+
+pub fn plan_encumbrance_collapse_gate<L, S>(
+    is_current_actor: bool,
+    actor_has_active_target: bool,
+    visible_to_current_actor: bool,
+    mut carried_load_score: L,
+    mut physical_capacity_score: S,
+) -> EncumbranceCollapseOutcome
+where
+    L: FnMut() -> u16,
+    S: FnMut() -> u16,
+{
+    if !is_current_actor && !actor_has_active_target {
+        return EncumbranceCollapseOutcome {
+            checked_encumbrance: false,
+            carried_load_score: None,
+            physical_capacity_score: None,
+            load_capacity_threshold: None,
+            message: None,
+            decision: EncumbranceMovementDecision::ContinueMovement,
+            continues_to_success_turn_delay_tail: false,
+        };
+    }
+
+    let carried_load_score = carried_load_score();
+    let physical_capacity_score = physical_capacity_score();
+    let load_capacity_threshold = encumbrance_load_capacity_threshold(physical_capacity_score);
+    let collapses = (carried_load_score as i16) > (load_capacity_threshold as i16);
+
+    if !collapses {
+        return EncumbranceCollapseOutcome {
+            checked_encumbrance: true,
+            carried_load_score: Some(carried_load_score),
+            physical_capacity_score: Some(physical_capacity_score),
+            load_capacity_threshold: Some(load_capacity_threshold),
+            message: None,
+            decision: EncumbranceMovementDecision::ContinueMovement,
+            continues_to_success_turn_delay_tail: false,
+        };
+    }
+
+    EncumbranceCollapseOutcome {
+        checked_encumbrance: true,
+        carried_load_score: Some(carried_load_score),
+        physical_capacity_score: Some(physical_capacity_score),
+        load_capacity_threshold: Some(load_capacity_threshold),
+        message: if is_current_actor {
+            Some(EncumbranceCollapseMessage::PlayerCollapsesUnderLoad)
+        } else {
+            visible_to_current_actor
+                .then_some(EncumbranceCollapseMessage::MonsterCollapsesUnderLoad)
+        },
+        decision: EncumbranceMovementDecision::CollapseConsumesTurn,
+        continues_to_success_turn_delay_tail: true,
     }
 }
 
@@ -896,6 +985,113 @@ mod tests {
         assert_eq!(
             route_direct_actor_movement(ActorMovementFlags::new(0x80), Direction::Down),
             DirectActorMovementRoute::NormalMovement
+        );
+    }
+
+    #[test]
+    fn encumbrance_gate_skips_untargeted_non_current_actor() {
+        let mut load_calls = 0;
+        let mut capacity_calls = 0;
+
+        let outcome = plan_encumbrance_collapse_gate(
+            false,
+            false,
+            true,
+            || {
+                load_calls += 1;
+                500
+            },
+            || {
+                capacity_calls += 1;
+                1
+            },
+        );
+
+        assert_eq!(
+            outcome,
+            EncumbranceCollapseOutcome {
+                checked_encumbrance: false,
+                carried_load_score: None,
+                physical_capacity_score: None,
+                load_capacity_threshold: None,
+                message: None,
+                decision: EncumbranceMovementDecision::ContinueMovement,
+                continues_to_success_turn_delay_tail: false,
+            }
+        );
+        assert_eq!(load_calls, 0);
+        assert_eq!(capacity_calls, 0);
+    }
+
+    #[test]
+    fn encumbrance_gate_allows_actor_at_capacity_threshold() {
+        let outcome = plan_encumbrance_collapse_gate(true, false, true, || 70, || 2);
+
+        assert_eq!(
+            outcome,
+            EncumbranceCollapseOutcome {
+                checked_encumbrance: true,
+                carried_load_score: Some(70),
+                physical_capacity_score: Some(2),
+                load_capacity_threshold: Some(70),
+                message: None,
+                decision: EncumbranceMovementDecision::ContinueMovement,
+                continues_to_success_turn_delay_tail: false,
+            }
+        );
+    }
+
+    #[test]
+    fn encumbrance_gate_collapses_current_actor_under_excess_load() {
+        let outcome = plan_encumbrance_collapse_gate(true, false, false, || 71, || 2);
+
+        assert_eq!(
+            outcome,
+            EncumbranceCollapseOutcome {
+                checked_encumbrance: true,
+                carried_load_score: Some(71),
+                physical_capacity_score: Some(2),
+                load_capacity_threshold: Some(70),
+                message: Some(EncumbranceCollapseMessage::PlayerCollapsesUnderLoad),
+                decision: EncumbranceMovementDecision::CollapseConsumesTurn,
+                continues_to_success_turn_delay_tail: true,
+            }
+        );
+    }
+
+    #[test]
+    fn encumbrance_gate_visible_targeted_monster_reports_collapse() {
+        let visible = plan_encumbrance_collapse_gate(false, true, true, || 71, || 2);
+        let hidden = plan_encumbrance_collapse_gate(false, true, false, || 71, || 2);
+
+        assert_eq!(
+            visible.message,
+            Some(EncumbranceCollapseMessage::MonsterCollapsesUnderLoad)
+        );
+        assert_eq!(
+            visible.decision,
+            EncumbranceMovementDecision::CollapseConsumesTurn
+        );
+        assert_eq!(hidden.message, None);
+        assert_eq!(
+            hidden.decision,
+            EncumbranceMovementDecision::CollapseConsumesTurn
+        );
+    }
+
+    #[test]
+    fn encumbrance_gate_preserves_original_wrapping_and_signed_compare() {
+        let outcome = plan_encumbrance_collapse_gate(true, false, true, || 1, || 4_000);
+
+        assert_eq!(
+            outcome.load_capacity_threshold,
+            Some(encumbrance_load_capacity_threshold(4_000))
+        );
+        assert_eq!(outcome.load_capacity_threshold, Some(40_050));
+        assert!(1i16 > outcome.load_capacity_threshold.unwrap() as i16);
+        assert_eq!(
+            outcome.decision,
+            EncumbranceMovementDecision::CollapseConsumesTurn
         );
     }
 

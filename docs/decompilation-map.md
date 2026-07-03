@@ -180,9 +180,20 @@ translation.
   opening branch tests actor flag byte `+30 & 0x10`; set actors delegate to
   helper `127b:1441` with the requested keypad direction and immediately
   return that helper's result. The recovered normal-path coordinate calculation
-  reads actor map bytes `+2b/+2c`, indexes the direction delta tables in
-  segment `4057` at `+24` for x and `+10` for y, and computes the candidate
-  destination with 16-bit word arithmetic. For actors with flag byte
+  begins with an encumbrance collapse gate at `133dd..134b5`. It only checks
+  the current actor or a non-current actor with an active target, calls carried
+  load helper `127b:4018`, compares that load as a signed word against
+  `physical-capacity effect score 0x0406 * 10 + 50` after 16-bit wrapping, and
+  collapses on signed greater-than. Current actors emit
+  `you collapse under the load!`; visible non-current actors emit
+  `it collapses under the load!`; hidden non-current actors collapse silently.
+  Collapse jumps to the success turn-delay tail at `13bd3` without moving the
+  actor. The carried-load helper starts from effect score code `0x0407`, then
+  adds wrapping low-word equipment and inventory item contributions; its full
+  inventory-list walk remains a later slice. The normal-path coordinate
+  calculation then reads actor map bytes `+2b/+2c`, indexes the direction delta
+  tables in segment `4057` at `+24` for x and `+10` for y, and computes the
+  candidate destination with 16-bit word arithmetic. For actors with flag byte
   `+30 & 0x20`, range `1355b..1367b` scans neighboring keypad directions
   `1,2,3,4,6,7,8,9` for a tile word `+06` value of `3` or `8`; when found,
   current actors get `you push yourself off the wall`, visible non-current
@@ -216,8 +227,9 @@ translation.
   `+00`. Each candidate must resolve through the category table to descriptor
   `40ae:3f6c` and have byte `+0f == 3`. The first usable candidate triggers
   PC speaker sound selector `4`, emits `you start digging through the wall`,
-  rolls `07a53(100)`, and compares the roll against adventure-effect score
-  helper `2bd6:2296` with code `0x0406` and the actor effect byte `+14->+06`.
+  rolls `07a53(100)`, and compares the roll against the physical-capacity
+  effect score helper `2bd6:2296` with code `0x0406` and the actor effect byte
+  `+14->+06`.
   Rolls less than or equal to that score emit `you dig through the wall` and
   call terrain mutation helper `2f51:2adf` for the destination; higher rolls
   emit `digging is a tiring task, don't you think?`. If neither held item
@@ -695,6 +707,13 @@ translation.
   route_direct_actor_movement}`: translates the opening route of direct actor
   movement at `127b:0c00`, including the special-terrain movement flag that
   delegates to helper `127b:1441` before the normal movement body.
+- `qmajik::game::movement::plan_encumbrance_collapse_gate`: translation of the
+  `127b:0c00` encumbrance collapse gate at `133dd..134b5`. It checks only the
+  current actor or a targeted non-current actor, reports carried-load and actor
+  physical-capacity score inputs, preserves the original `score * 10 + 50` word
+  wrapping and signed greater-than compare, emits the player/visible-monster
+  collapse messages, and reports that collapse continues to the success
+  turn-delay tail without placement.
 - `qmajik::game::movement::plan_airborne_actor_push_off_gate`: translation of
   the `127b:0c00` airborne push-off gate at `1355b..1367b`. It checks the
   eight neighboring keypad tiles for original support tile values `3` or `8`,
