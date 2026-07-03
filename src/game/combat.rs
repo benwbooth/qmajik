@@ -26,6 +26,11 @@ pub const MELEE_DAMAGE_NON_CURRENT_DEFENDER_PROTECTION_MULTIPLIER: i16 = 3;
 pub const MELEE_DAMAGE_DEFENDER_ABSORPTION_EFFECT_CODE: u16 = 0x040a;
 pub const MELEE_DAMAGE_PROTECTION_PERCENT_MAX: i16 = 90;
 pub const MELEE_DAMAGE_PROTECTION_PERCENT_DIVISOR: i16 = 100;
+pub const CONNECTED_MELEE_WOUND_NO_REPORT_RATIO: i16 = 1;
+pub const CONNECTED_MELEE_WOUND_BADLY_DAMAGED_RATIO: i16 = 2;
+pub const CONNECTED_MELEE_WOUND_WOUNDED_RATIO: i16 = 3;
+pub const CONNECTED_MELEE_WOUND_SERIOUSLY_WOUNDED_RATIO: i16 = 4;
+pub const CONNECTED_MELEE_WOUND_SEVERELY_INJURED_MIN_RATIO: i16 = 5;
 pub const ATTACK_TURN_DELAY_COMBAT_POWER_EFFECT_CODE: u16 = MELEE_COMBAT_POWER_EFFECT_CODE;
 pub const ATTACK_TURN_DELAY_PHYSICAL_CAPACITY_EFFECT_CODE: u16 = 0x0406;
 pub const ATTACK_TURN_DELAY_TIER_TWO_MIN_SCORE: i16 = 11;
@@ -194,6 +199,46 @@ pub struct ConnectedMeleeHitDamageBreakdown {
     pub defender_hit_points_after: i16,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ConnectedMeleeWoundSeverity {
+    MortallyInjured,
+    BadlyDamaged,
+    Wounded,
+    SeriouslyWounded,
+    SeverelyInjured,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ConnectedMeleeWoundSubject {
+    CurrentActor,
+    VisibleMonster,
+    HiddenMonster,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ConnectedMeleeWoundReport {
+    pub subject: ConnectedMeleeWoundSubject,
+    pub severity: ConnectedMeleeWoundSeverity,
+    pub flushes_to_display: bool,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ConnectedMeleeWoundReportContext {
+    pub attacker_is_current_actor: bool,
+    pub defender_is_current_actor: bool,
+    pub defender_visible_to_current_actor: bool,
+    pub applied_damage: i16,
+    pub defender_hit_points_after: i16,
+    pub defender_max_hit_points: i16,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ConnectedMeleeWoundReportPlan {
+    pub current_attacker_damage_report: Option<i16>,
+    pub wound_ratio: i16,
+    pub defender_wound_report: Option<ConnectedMeleeWoundReport>,
+}
+
 pub fn resolve_melee_hit_attempt<R, C>(
     context: MeleeHitAttemptContext,
     mut roll_1_to_100: R,
@@ -235,6 +280,37 @@ where
         defender_target_update,
         defender_control_reset,
         dos_return: if hit { 1 } else { 0 },
+    }
+}
+
+pub fn plan_connected_melee_wound_report(
+    context: ConnectedMeleeWoundReportContext,
+) -> ConnectedMeleeWoundReportPlan {
+    let current_attacker_damage_report = context
+        .attacker_is_current_actor
+        .then_some(context.applied_damage);
+    let wound_ratio = connected_melee_wound_ratio(
+        context.defender_max_hit_points,
+        context.defender_hit_points_after,
+    );
+    let defender_wound_report =
+        connected_melee_wound_severity(wound_ratio).map(|severity| ConnectedMeleeWoundReport {
+            subject: if context.defender_is_current_actor {
+                ConnectedMeleeWoundSubject::CurrentActor
+            } else if context.defender_visible_to_current_actor {
+                ConnectedMeleeWoundSubject::VisibleMonster
+            } else {
+                ConnectedMeleeWoundSubject::HiddenMonster
+            },
+            severity,
+            flushes_to_display: context.defender_is_current_actor
+                || context.defender_visible_to_current_actor,
+        });
+
+    ConnectedMeleeWoundReportPlan {
+        current_attacker_damage_report,
+        wound_ratio,
+        defender_wound_report,
     }
 }
 
@@ -288,6 +364,35 @@ pub fn resolve_connected_melee_hit_damage(
         applied_damage,
         defender_hit_points_before: context.defender_hit_points_before,
         defender_hit_points_after,
+    }
+}
+
+pub const fn connected_melee_wound_ratio(
+    defender_max_hit_points: i16,
+    defender_hit_points_after: i16,
+) -> i16 {
+    if defender_hit_points_after <= 0 {
+        0
+    } else {
+        defender_max_hit_points / defender_hit_points_after
+    }
+}
+
+pub const fn connected_melee_wound_severity(
+    wound_ratio: i16,
+) -> Option<ConnectedMeleeWoundSeverity> {
+    if wound_ratio == 0 {
+        Some(ConnectedMeleeWoundSeverity::MortallyInjured)
+    } else if wound_ratio <= CONNECTED_MELEE_WOUND_NO_REPORT_RATIO {
+        None
+    } else if wound_ratio == CONNECTED_MELEE_WOUND_BADLY_DAMAGED_RATIO {
+        Some(ConnectedMeleeWoundSeverity::BadlyDamaged)
+    } else if wound_ratio == CONNECTED_MELEE_WOUND_WOUNDED_RATIO {
+        Some(ConnectedMeleeWoundSeverity::Wounded)
+    } else if wound_ratio == CONNECTED_MELEE_WOUND_SERIOUSLY_WOUNDED_RATIO {
+        Some(ConnectedMeleeWoundSeverity::SeriouslyWounded)
+    } else {
+        Some(ConnectedMeleeWoundSeverity::SeverelyInjured)
     }
 }
 
@@ -773,6 +878,124 @@ mod tests {
         assert_eq!(outcome.damage_reduction, 0);
         assert_eq!(outcome.applied_damage, 0x4000);
         assert_eq!(outcome.defender_hit_points_after, 17152);
+    }
+
+    #[test]
+    fn connected_melee_wound_ratio_matches_original_positive_hp_division() {
+        assert_eq!(connected_melee_wound_ratio(40, 40), 1);
+        assert_eq!(connected_melee_wound_ratio(40, 20), 2);
+        assert_eq!(connected_melee_wound_ratio(40, 13), 3);
+        assert_eq!(connected_melee_wound_ratio(40, 10), 4);
+        assert_eq!(connected_melee_wound_ratio(40, 8), 5);
+        assert_eq!(connected_melee_wound_ratio(40, 0), 0);
+        assert_eq!(connected_melee_wound_ratio(40, -1), 0);
+    }
+
+    #[test]
+    fn connected_melee_wound_severity_skips_original_slightly_hurt_slot() {
+        assert_eq!(
+            connected_melee_wound_severity(0),
+            Some(ConnectedMeleeWoundSeverity::MortallyInjured)
+        );
+        assert_eq!(connected_melee_wound_severity(1), None);
+        assert_eq!(
+            connected_melee_wound_severity(2),
+            Some(ConnectedMeleeWoundSeverity::BadlyDamaged)
+        );
+        assert_eq!(
+            connected_melee_wound_severity(3),
+            Some(ConnectedMeleeWoundSeverity::Wounded)
+        );
+        assert_eq!(
+            connected_melee_wound_severity(4),
+            Some(ConnectedMeleeWoundSeverity::SeriouslyWounded)
+        );
+        assert_eq!(
+            connected_melee_wound_severity(5),
+            Some(ConnectedMeleeWoundSeverity::SeverelyInjured)
+        );
+        assert_eq!(
+            connected_melee_wound_severity(12),
+            Some(ConnectedMeleeWoundSeverity::SeverelyInjured)
+        );
+        assert_eq!(connected_melee_wound_severity(-1), None);
+    }
+
+    #[test]
+    fn connected_melee_wound_report_includes_current_attacker_damage_line() {
+        let plan = plan_connected_melee_wound_report(ConnectedMeleeWoundReportContext {
+            attacker_is_current_actor: true,
+            defender_is_current_actor: false,
+            defender_visible_to_current_actor: true,
+            applied_damage: 7,
+            defender_hit_points_after: 20,
+            defender_max_hit_points: 40,
+        });
+
+        assert_eq!(plan.current_attacker_damage_report, Some(7));
+        assert_eq!(plan.wound_ratio, 2);
+        assert_eq!(
+            plan.defender_wound_report,
+            Some(ConnectedMeleeWoundReport {
+                subject: ConnectedMeleeWoundSubject::VisibleMonster,
+                severity: ConnectedMeleeWoundSeverity::BadlyDamaged,
+                flushes_to_display: true,
+            })
+        );
+    }
+
+    #[test]
+    fn connected_melee_wound_report_suppresses_ratio_one_injury_text() {
+        let plan = plan_connected_melee_wound_report(ConnectedMeleeWoundReportContext {
+            attacker_is_current_actor: false,
+            defender_is_current_actor: false,
+            defender_visible_to_current_actor: true,
+            applied_damage: 1,
+            defender_hit_points_after: 30,
+            defender_max_hit_points: 40,
+        });
+
+        assert_eq!(plan.current_attacker_damage_report, None);
+        assert_eq!(plan.wound_ratio, 1);
+        assert_eq!(plan.defender_wound_report, None);
+    }
+
+    #[test]
+    fn connected_melee_wound_report_handles_current_and_hidden_defenders() {
+        let current_defender =
+            plan_connected_melee_wound_report(ConnectedMeleeWoundReportContext {
+                attacker_is_current_actor: false,
+                defender_is_current_actor: true,
+                defender_visible_to_current_actor: false,
+                applied_damage: 12,
+                defender_hit_points_after: 0,
+                defender_max_hit_points: 40,
+            });
+        assert_eq!(
+            current_defender.defender_wound_report,
+            Some(ConnectedMeleeWoundReport {
+                subject: ConnectedMeleeWoundSubject::CurrentActor,
+                severity: ConnectedMeleeWoundSeverity::MortallyInjured,
+                flushes_to_display: true,
+            })
+        );
+
+        let hidden_defender = plan_connected_melee_wound_report(ConnectedMeleeWoundReportContext {
+            attacker_is_current_actor: false,
+            defender_is_current_actor: false,
+            defender_visible_to_current_actor: false,
+            applied_damage: 12,
+            defender_hit_points_after: 10,
+            defender_max_hit_points: 40,
+        });
+        assert_eq!(
+            hidden_defender.defender_wound_report,
+            Some(ConnectedMeleeWoundReport {
+                subject: ConnectedMeleeWoundSubject::HiddenMonster,
+                severity: ConnectedMeleeWoundSeverity::SeriouslyWounded,
+                flushes_to_display: false,
+            })
+        );
     }
 
     #[test]

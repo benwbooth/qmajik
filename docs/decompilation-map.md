@@ -136,7 +136,18 @@ translation.
   the low word of an unsigned `damage * protection_percent` multiply, signed
   divides that low word by `100`, subtracts the reduction from incoming damage,
   floors final damage at zero, and subtracts it from defender hit points word
-  `+10` with 16-bit wrapping.
+  `+10` with 16-bit wrapping. The following wound-report slice
+  `34693:0581..0754` prints `you do %d hit points of damage.` only when the
+  attacker is the current actor, computes wound ratio as descriptor max hit
+  points word `+0e` divided by the defender's positive current hit points word
+  `+10`, or zero when current hit points are non-positive. Ratio `1`
+  suppresses injury text even though the original string table contains
+  `slightly hurt`; ratio `0` maps to `mortally injured`, `2` to
+  `badly damaged`, `3` to `wounded`, `4` to `seriously wounded`, and `>= 5` to
+  `severely injured`. Current defenders use the `you are` subject and flush
+  output. Non-current defenders build `the <name-or-monster> is ...`, using the
+  visibility helper `041d:0ea1` to choose a named visible monster or generic
+  monster text; only current or visible defenders flush the buffered line.
 - `2bd6:2296` (`2dff6` flat): generic adventure effect score service used by
   line-of-sight and related effect code paths. It starts from the supplied
   score, scans the source record's direct child/effect list at `+08` for
@@ -944,6 +955,12 @@ translation.
   `100`, final damage floor, and wrapping hit-point subtraction. Item
   corrosion, dynamic effect callbacks, visible combat text, death cleanup, and
   target/control side effects remain later slices of the same helper.
+- `qmajik::game::combat::plan_connected_melee_wound_report`: wound text
+  planning slice from connected-hit helper `337f:0ea3`. It preserves the
+  current-attacker damage report, positive-HP wound ratio division, non-positive
+  HP ratio zero, the original skipped ratio-`1` injury text, severity buckets,
+  current/visible/hidden defender subjects, and the current-or-visible display
+  flush gate.
 - `qmajik::game::movement::plan_empty_destination_movement_entry`:
   translation of the `127b:0c00` empty-destination entry gate at
   `13885..138f2`. It preserves the map-entry helper result, the wall-entry
