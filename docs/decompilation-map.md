@@ -147,8 +147,11 @@ translation.
   word `+02` through `[40ac:000e]`. If the table head matches the target, it
   clears the table slot, clears tile word `+02`, and clears target bytes
   `+2b/+2c`; otherwise it emits message `0x24`. Later visual
-  restoration/display, current-record handling, and BGI calls remain pending
-  platform-service work.
+  restoration temporarily restores `+2b/+2c` when the global current record is
+  the target, checks the visual/visibility gates, writes the returned display
+  low byte into aux glyph byte `+00`, clears aux dirty flag `+01 &~= 0x01`,
+  and clears current-target `+2b/+2c` again before return. BGI/text calls
+  remain pending platform-service work.
 - `0b980`: direct tile terrain reset helper. It writes tile word `+06 = 2` at
   the supplied x/y position and returns.
 - `0b9b3`: tile replacement helper. It resolves tile word `+00` through
@@ -396,8 +399,13 @@ translation.
   target bytes `+2b/+2c`, aux dirty marking, target and relation render-call
   reporting, relation-block position propagation, word2 table/tile clearing
   when the table head matches the target, target coordinate clearing, and
-  mismatch message reporting. Later visibility/display/current-record side
-  effects are pending.
+  mismatch message reporting. Renderer/text/BGI service calls are still
+  pending.
+- `qmajik::game::trace::apply_empty_record_removal_visual_tail_0bfcb`:
+  translated the stateful visual tail planner from matched `0bfcb` removals:
+  visual/visibility gates, current-record coordinate restore/final clear, aux
+  glyph write from the low display byte, and aux dirty-flag clear. Renderer,
+  text, and BGI service calls are still reported only as platform boundaries.
 - `qmajik::game::trace::{reset_tile_word6_to_random_position_0b980,
   mark_tile_word6_after_word0_service_0b9b3}`: translated direct terrain-word
   updates from `0b980` and `0b9b3`; `0b9b3` applies the `0af5:1432` word0

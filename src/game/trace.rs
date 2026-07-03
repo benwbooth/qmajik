@@ -147,6 +147,25 @@ pub struct EmptyRecordRemovalResult {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum EmptyRecordRemovalVisualOutcome {
+    VisualDisabled,
+    RejectedByCurrentVisibility,
+    RejectedByPositionVisibility,
+    Displayed,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct EmptyRecordRemovalVisualUpdate {
+    pub position: TracePoint,
+    pub outcome: EmptyRecordRemovalVisualOutcome,
+    pub restored_current_target_coordinates: bool,
+    pub final_current_target_coordinates_cleared: bool,
+    pub display_word: Option<u16>,
+    pub aux_glyph: Option<u8>,
+    pub aux_dirty_cleared: bool,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum EmptyPlacementGlyphSource {
     TargetByte2e,
     RandomRoll,
@@ -709,6 +728,79 @@ pub fn remove_empty_record_0bfcb(
         target_coordinates_cleared,
         message,
     })
+}
+
+pub fn apply_empty_record_removal_visual_tail_0bfcb(
+    aux: &mut AuxCell,
+    target: &mut PositionTargetRecord,
+    position: TracePoint,
+    visual_enabled: bool,
+    current_record_is_target: bool,
+    current_visibility_accepts: bool,
+    position_visibility_accepts: bool,
+    display_word: u16,
+) -> EmptyRecordRemovalVisualUpdate {
+    if !visual_enabled {
+        return EmptyRecordRemovalVisualUpdate {
+            position,
+            outcome: EmptyRecordRemovalVisualOutcome::VisualDisabled,
+            restored_current_target_coordinates: false,
+            final_current_target_coordinates_cleared: false,
+            display_word: None,
+            aux_glyph: None,
+            aux_dirty_cleared: false,
+        };
+    }
+
+    let mut restored_current_target_coordinates = false;
+    if current_record_is_target {
+        target.byte_2b_x = position.x as u8;
+        target.byte_2c_y = position.y as u8;
+        restored_current_target_coordinates = true;
+    }
+
+    let (outcome, display_word, aux_glyph, aux_dirty_cleared) = if !current_visibility_accepts {
+        (
+            EmptyRecordRemovalVisualOutcome::RejectedByCurrentVisibility,
+            None,
+            None,
+            false,
+        )
+    } else if !position_visibility_accepts {
+        (
+            EmptyRecordRemovalVisualOutcome::RejectedByPositionVisibility,
+            None,
+            None,
+            false,
+        )
+    } else {
+        let glyph = display_word as u8;
+        aux.glyph = glyph;
+        aux.flags &= !AUX_FLAG_01;
+        (
+            EmptyRecordRemovalVisualOutcome::Displayed,
+            Some(display_word),
+            Some(glyph),
+            true,
+        )
+    };
+
+    let mut final_current_target_coordinates_cleared = false;
+    if current_record_is_target {
+        target.byte_2b_x = 0;
+        target.byte_2c_y = 0;
+        final_current_target_coordinates_cleared = true;
+    }
+
+    EmptyRecordRemovalVisualUpdate {
+        position,
+        outcome,
+        restored_current_target_coordinates,
+        final_current_target_coordinates_cleared,
+        display_word,
+        aux_glyph,
+        aux_dirty_cleared,
+    }
 }
 
 pub fn apply_empty_placement_visual_cell_0b478(
@@ -2381,6 +2473,190 @@ mod tests {
         assert_eq!(tile.word2, 7);
         assert_eq!(word2_table[7], Some(0));
         assert_eq!(records[0], PositionTargetRecord::default());
+    }
+
+    #[test]
+    fn empty_record_removal_visual_tail_matches_function_0bfcb_disabled_gate() {
+        let mut aux = AuxCell {
+            glyph: b' ',
+            flags: AUX_FLAG_01,
+        };
+        let mut target = PositionTargetRecord::default();
+
+        assert_eq!(
+            apply_empty_record_removal_visual_tail_0bfcb(
+                &mut aux,
+                &mut target,
+                TracePoint::new(12, 14),
+                false,
+                true,
+                true,
+                true,
+                0x1234,
+            ),
+            EmptyRecordRemovalVisualUpdate {
+                position: TracePoint::new(12, 14),
+                outcome: EmptyRecordRemovalVisualOutcome::VisualDisabled,
+                restored_current_target_coordinates: false,
+                final_current_target_coordinates_cleared: false,
+                display_word: None,
+                aux_glyph: None,
+                aux_dirty_cleared: false,
+            }
+        );
+
+        assert_eq!(aux.glyph, b' ');
+        assert_eq!(aux.flags & AUX_FLAG_01, AUX_FLAG_01);
+        assert_eq!(target.byte_2b_x, 0);
+        assert_eq!(target.byte_2c_y, 0);
+    }
+
+    #[test]
+    fn empty_record_removal_visual_tail_matches_function_0bfcb_current_visibility_reject() {
+        let mut aux = AuxCell {
+            glyph: b' ',
+            flags: AUX_FLAG_01,
+        };
+        let mut target = PositionTargetRecord::default();
+
+        assert_eq!(
+            apply_empty_record_removal_visual_tail_0bfcb(
+                &mut aux,
+                &mut target,
+                TracePoint::new(12, 14),
+                true,
+                true,
+                false,
+                true,
+                0x1234,
+            ),
+            EmptyRecordRemovalVisualUpdate {
+                position: TracePoint::new(12, 14),
+                outcome: EmptyRecordRemovalVisualOutcome::RejectedByCurrentVisibility,
+                restored_current_target_coordinates: true,
+                final_current_target_coordinates_cleared: true,
+                display_word: None,
+                aux_glyph: None,
+                aux_dirty_cleared: false,
+            }
+        );
+
+        assert_eq!(aux.glyph, b' ');
+        assert_eq!(aux.flags & AUX_FLAG_01, AUX_FLAG_01);
+        assert_eq!(target.byte_2b_x, 0);
+        assert_eq!(target.byte_2c_y, 0);
+    }
+
+    #[test]
+    fn empty_record_removal_visual_tail_matches_function_0bfcb_position_visibility_reject() {
+        let mut aux = AuxCell {
+            glyph: b' ',
+            flags: AUX_FLAG_01,
+        };
+        let mut target = PositionTargetRecord::default();
+
+        assert_eq!(
+            apply_empty_record_removal_visual_tail_0bfcb(
+                &mut aux,
+                &mut target,
+                TracePoint::new(12, 14),
+                true,
+                true,
+                true,
+                false,
+                0x1234,
+            ),
+            EmptyRecordRemovalVisualUpdate {
+                position: TracePoint::new(12, 14),
+                outcome: EmptyRecordRemovalVisualOutcome::RejectedByPositionVisibility,
+                restored_current_target_coordinates: true,
+                final_current_target_coordinates_cleared: true,
+                display_word: None,
+                aux_glyph: None,
+                aux_dirty_cleared: false,
+            }
+        );
+
+        assert_eq!(aux.glyph, b' ');
+        assert_eq!(aux.flags & AUX_FLAG_01, AUX_FLAG_01);
+        assert_eq!(target.byte_2b_x, 0);
+        assert_eq!(target.byte_2c_y, 0);
+    }
+
+    #[test]
+    fn empty_record_removal_visual_tail_matches_function_0bfcb_displayed_current_target() {
+        let mut aux = AuxCell {
+            glyph: b' ',
+            flags: AUX_FLAG_01,
+        };
+        let mut target = PositionTargetRecord::default();
+
+        assert_eq!(
+            apply_empty_record_removal_visual_tail_0bfcb(
+                &mut aux,
+                &mut target,
+                TracePoint::new(12, 14),
+                true,
+                true,
+                true,
+                true,
+                0x1234,
+            ),
+            EmptyRecordRemovalVisualUpdate {
+                position: TracePoint::new(12, 14),
+                outcome: EmptyRecordRemovalVisualOutcome::Displayed,
+                restored_current_target_coordinates: true,
+                final_current_target_coordinates_cleared: true,
+                display_word: Some(0x1234),
+                aux_glyph: Some(0x34),
+                aux_dirty_cleared: true,
+            }
+        );
+
+        assert_eq!(aux.glyph, 0x34);
+        assert_eq!(aux.flags & AUX_FLAG_01, 0);
+        assert_eq!(target.byte_2b_x, 0);
+        assert_eq!(target.byte_2c_y, 0);
+    }
+
+    #[test]
+    fn empty_record_removal_visual_tail_matches_function_0bfcb_displayed_non_current_target() {
+        let mut aux = AuxCell {
+            glyph: b' ',
+            flags: AUX_FLAG_01,
+        };
+        let mut target = PositionTargetRecord {
+            byte_2b_x: 0xaa,
+            byte_2c_y: 0xbb,
+            ..PositionTargetRecord::default()
+        };
+
+        assert_eq!(
+            apply_empty_record_removal_visual_tail_0bfcb(
+                &mut aux,
+                &mut target,
+                TracePoint::new(12, 14),
+                true,
+                false,
+                true,
+                true,
+                0x1205,
+            ),
+            EmptyRecordRemovalVisualUpdate {
+                position: TracePoint::new(12, 14),
+                outcome: EmptyRecordRemovalVisualOutcome::Displayed,
+                restored_current_target_coordinates: false,
+                final_current_target_coordinates_cleared: false,
+                display_word: Some(0x1205),
+                aux_glyph: Some(0x05),
+                aux_dirty_cleared: true,
+            }
+        );
+
+        assert_eq!(aux.glyph, 0x05);
+        assert_eq!(aux.flags & AUX_FLAG_01, 0);
+        assert_eq!(target.byte_2b_x, 0xaa);
+        assert_eq!(target.byte_2c_y, 0xbb);
     }
 
     #[test]
