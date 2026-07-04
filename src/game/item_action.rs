@@ -1,3 +1,4 @@
+use crate::game::map::find_free_tile_feature_slot;
 use crate::game::movement::{
     ActorEffectivePositionPlan, ActorEffectivePositionTargetSelectionReason, ActorMapPosition,
 };
@@ -1761,6 +1762,59 @@ pub struct TileObjectDetachOutcome {
     /// True when advancing the slot head left it empty and `tile.word4` was
     /// cleared to `0`.
     pub slot_emptied: bool,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct TileObjectAttachOutcome {
+    /// Feature-slot index the object list now lives in (`tile.word4`).
+    pub slot: usize,
+    /// True when a fresh slot was allocated (the tile had none before).
+    pub allocated_new_slot: bool,
+}
+
+/// Translation of the tile-object attach helper `0xb0ee`. When the tile has no
+/// feature slot (`tile.word4 == 0`) it allocates the first free slot
+/// ([`find_free_tile_feature_slot`]), assigns it to `tile.word4`, and installs
+/// the object as the slot list head (returns `None` if the slot table is full —
+/// the DOS routine then reports an error and attaches nothing). When the tile
+/// already has a slot it prepends the object's own chain to the front of the
+/// slot list: the slot head becomes the object, the object's chain tail's next
+/// is spliced to the old head, and the old head's previous is pointed back at
+/// that tail. The caller marks the aux cell dirty afterward.
+pub fn attach_tile_object(
+    object_records: &mut [StackableItemChildEffectRecord],
+    feature_slot_table: &mut [Option<usize>],
+    tile_word4: &mut u16,
+    object_record: usize,
+) -> Option<TileObjectAttachOutcome> {
+    if *tile_word4 == 0 {
+        let slot = find_free_tile_feature_slot(feature_slot_table)?;
+        *tile_word4 = slot as u16;
+        feature_slot_table[slot] = Some(object_record);
+        return Some(TileObjectAttachOutcome {
+            slot,
+            allocated_new_slot: true,
+        });
+    }
+
+    let slot = *tile_word4 as usize;
+    let old_head = feature_slot_table.get(slot).copied().flatten();
+    feature_slot_table[slot] = Some(object_record);
+
+    // Walk the object's own chain to its tail, then splice the old list after it.
+    let mut tail = object_record;
+    while let Some(next) = object_records[tail].next_child_effect_record {
+        tail = next;
+    }
+    object_records[tail].next_child_effect_record = old_head;
+    if let Some(head) = old_head {
+        object_records[head].previous_child_effect_record = Some(tail);
+    }
+
+    Some(TileObjectAttachOutcome {
+        slot,
+        allocated_new_slot: false,
+    })
 }
 
 /// Translation of the tile-object detach helper `0xaf54` — the span-aware cousin
@@ -3965,6 +4019,54 @@ mod tests {
             effect_parameter: 0,
             effect_magnitude: 0,
         }
+    }
+
+    #[test]
+    fn attach_tile_object_allocates_slot_when_tile_has_none() {
+        let mut objects = vec![tile_object(None, None, 0)];
+        let mut slots = vec![None; 6];
+        slots[1] = Some(99); // slot 1 occupied, slot 2 is first free
+        let mut word4 = 0u16;
+
+        let outcome = attach_tile_object(&mut objects, &mut slots, &mut word4, 0).unwrap();
+
+        assert_eq!(outcome.slot, 2);
+        assert!(outcome.allocated_new_slot);
+        assert_eq!(word4, 2);
+        assert_eq!(slots[2], Some(0));
+    }
+
+    #[test]
+    fn attach_tile_object_prepends_to_existing_slot_list() {
+        // Existing slot 3 heads old object 1; attach new object 0 (its chain 0->? none).
+        let mut objects = vec![
+            tile_object(None, None, 0), // new object
+            tile_object(None, None, 0), // old head
+        ];
+        let mut slots = vec![None; 6];
+        slots[3] = Some(1);
+        let mut word4 = 3u16;
+
+        let outcome = attach_tile_object(&mut objects, &mut slots, &mut word4, 0).unwrap();
+
+        assert_eq!(outcome.slot, 3);
+        assert!(!outcome.allocated_new_slot);
+        assert_eq!(slots[3], Some(0)); // new object is now the head
+        assert_eq!(objects[0].next_child_effect_record, Some(1)); // spliced old head after
+        assert_eq!(objects[1].previous_child_effect_record, Some(0));
+    }
+
+    #[test]
+    fn attach_tile_object_full_table_returns_none() {
+        let mut objects = vec![tile_object(None, None, 0)];
+        let mut slots: Vec<Option<usize>> = (0..2).map(Some).collect(); // no free slot in range
+        let mut word4 = 0u16;
+
+        assert_eq!(
+            attach_tile_object(&mut objects, &mut slots, &mut word4, 0),
+            None
+        );
+        assert_eq!(word4, 0); // unchanged on failure
     }
 
     #[test]
