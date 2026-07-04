@@ -7,6 +7,12 @@ pub const ITEM_COMMAND_CURRENT_ACTOR_STATUS_NOTICE_FLAG: u8 = 0x04;
 pub const THROW_COMMAND_CURRENT_ACTOR_STATUS_NOTICE_FLAG: u8 =
     ITEM_COMMAND_CURRENT_ACTOR_STATUS_NOTICE_FLAG;
 pub const THROW_COMMAND_BLOCKED_DOS_RETURN: i16 = 0;
+pub const THROW_COMMAND_SUCCESS_DOS_RETURN: i16 = 1;
+pub const THROW_ITEM_STACK_COUNT_EFFECT_CODE: u16 = 0x000a;
+pub const THROW_HELD_ITEM_REMOVAL_VISUAL_EFFECT_CODE: u16 = 0x03eb;
+pub const THROW_PROJECTILE_VISUAL_EFFECT_CODE: u16 = 0x03ee;
+pub const THROW_HAND_TWITCH_ROLL_LIMIT: u16 = 100;
+pub const THROW_HAND_TWITCH_SCORE_MULTIPLIER: u16 = 6;
 pub const ZAP_COMMAND_BLOCKED_DOS_RETURN: i16 = 0;
 pub const ZAP_COMMAND_SUCCESS_DOS_RETURN: i16 = 1;
 pub const ZAP_IN_HAND_ITEM_PRIMARY_MASK: u16 = 0x8000;
@@ -36,6 +42,10 @@ pub const ITEM_ACTION_NOTHING_CHOSEN_MESSAGE: &str = "Nothing chosen.";
 pub const HAND_AND_PACK_NO_APPLICABLE_OBJECTS_MESSAGE: &str = "No applicable objects";
 pub const HAND_AND_PACK_SELECTION_PROMPT: &str = "Which one: ";
 pub const IN_HAND_ITEM_SELECTION_PROMPT: &str = "In hand: ";
+pub const THROW_COMMAND_ABORTED_MESSAGE: &str = "throw aborted";
+pub const THROW_COMMAND_NOTHING_THROWN_MESSAGE: &str = "Nothing thrown.";
+pub const THROW_COMMAND_NICE_TOSS_MESSAGE: &str = "nice toss";
+pub const THROW_COMMAND_HANDS_TWITCH_MESSAGE: &str = "your hands twitch";
 pub const ZAP_COMMAND_CONFUSED_MESSAGE: &str = "too confused to zap!";
 pub const ZAP_COMMAND_NO_CHARGE_EFFECT_MESSAGE: &str = "No charges on this puppy!";
 pub const ZAP_COMMAND_EMPTY_CHARGE_EFFECT_MESSAGE: &str = "Zero charges left!";
@@ -153,6 +163,21 @@ pub enum ThrowCommandMessage {
     ThrowAborted,
     NothingThrown,
     NoHands,
+    HandsTwitch,
+    NiceToss,
+}
+
+impl ThrowCommandMessage {
+    pub const fn text(self) -> Option<&'static str> {
+        match self {
+            Self::CurrentActorStatusNotice => None,
+            Self::ThrowAborted => Some(THROW_COMMAND_ABORTED_MESSAGE),
+            Self::NothingThrown => Some(THROW_COMMAND_NOTHING_THROWN_MESSAGE),
+            Self::NoHands => Some(ITEM_ACTION_NO_HANDS_MESSAGE),
+            Self::HandsTwitch => Some(THROW_COMMAND_HANDS_TWITCH_MESSAGE),
+            Self::NiceToss => Some(THROW_COMMAND_NICE_TOSS_MESSAGE),
+        }
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -206,6 +231,99 @@ pub struct ThrowCommandEntryOutcome {
     pub decision: ThrowCommandEntryDecision,
     pub message: Option<ThrowCommandMessage>,
     pub final_dos_return: Option<i16>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ThrowItemStackCountEffect {
+    pub effect_record: usize,
+    pub remaining_count: u16,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ThrowEquipmentSlot {
+    RightHand,
+    LeftHand,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ThrowWholeItemPreparationDecision {
+    SplitStackBeforeThrow {
+        item_record: usize,
+        effect_record: usize,
+    },
+    HeldItemRemovalBlocked {
+        item_record: usize,
+        slot: ThrowEquipmentSlot,
+    },
+    ThrowWholeItem {
+        item_record: usize,
+    },
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ThrowHeldItemRemovalVisualCheck {
+    pub item_record: usize,
+    pub slot: ThrowEquipmentSlot,
+    pub visual_effect_code: u16,
+    pub blocked: bool,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ThrowHandTwitchCheck {
+    pub roll_1_to_100: u16,
+    pub success_threshold: u16,
+    pub hands_twitch: bool,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ThrowItemPositionUpdate {
+    pub item_record: usize,
+    pub position: ActorMapPosition,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ThrowProjectileVisualEffectPlan {
+    pub item_record: usize,
+    pub visual_effect_code: u16,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ThrowProjectileCallPlan {
+    pub actor_record: usize,
+    pub item_record: usize,
+    pub target_position: ActorMapPosition,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ThrowWholeItemPreparationOutcome {
+    pub decision: ThrowWholeItemPreparationDecision,
+    pub held_item_removal_visual_check: Option<ThrowHeldItemRemovalVisualCheck>,
+    pub hand_twitch_check: Option<ThrowHandTwitchCheck>,
+    pub hand_twitch_carried_item_detach_request: Option<usize>,
+    pub cleared_equipment_slots: Vec<ThrowEquipmentSlot>,
+    pub item_position_update: Option<ThrowItemPositionUpdate>,
+    pub messages: Vec<ThrowCommandMessage>,
+    pub projectile_visual_effect: Option<ThrowProjectileVisualEffectPlan>,
+    pub projectile_call: Option<ThrowProjectileCallPlan>,
+    pub applied_turn_delay: Option<i16>,
+    pub accumulated_turn_delay: Option<u16>,
+    pub final_dos_return: Option<i16>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ThrowWholeItemPreparationContext {
+    pub actor_record: usize,
+    pub item_record: usize,
+    pub right_hand_item_record: Option<usize>,
+    pub left_hand_item_record: Option<usize>,
+    pub actor_map_position: ActorMapPosition,
+    pub target_map_position: ActorMapPosition,
+    pub stack_count_effect: Option<ThrowItemStackCountEffect>,
+    pub held_item_removal_blocked: bool,
+    pub actor_combat_power_score: i16,
+    pub hand_twitch_roll_1_to_100: u16,
+    pub actor_turn_delay_before: u16,
+    pub movement_turn_delay_cost: i16,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -763,6 +881,170 @@ pub const fn plan_throw_target_selection_result(
     }
 }
 
+pub fn plan_throw_whole_item_preparation(
+    context: ThrowWholeItemPreparationContext,
+) -> ThrowWholeItemPreparationOutcome {
+    let selected_item_in_right_hand = context.right_hand_item_record == Some(context.item_record);
+    let selected_item_in_left_hand = context.left_hand_item_record == Some(context.item_record);
+
+    if let Some(slot) =
+        throw_held_item_removal_check_slot(selected_item_in_right_hand, selected_item_in_left_hand)
+    {
+        let visual_check = ThrowHeldItemRemovalVisualCheck {
+            item_record: context.item_record,
+            slot,
+            visual_effect_code: THROW_HELD_ITEM_REMOVAL_VISUAL_EFFECT_CODE,
+            blocked: context.held_item_removal_blocked,
+        };
+        if context.held_item_removal_blocked {
+            return ThrowWholeItemPreparationOutcome {
+                decision: ThrowWholeItemPreparationDecision::HeldItemRemovalBlocked {
+                    item_record: context.item_record,
+                    slot,
+                },
+                held_item_removal_visual_check: Some(visual_check),
+                hand_twitch_check: None,
+                hand_twitch_carried_item_detach_request: None,
+                cleared_equipment_slots: Vec::new(),
+                item_position_update: None,
+                messages: Vec::new(),
+                projectile_visual_effect: None,
+                projectile_call: None,
+                applied_turn_delay: Some(context.movement_turn_delay_cost),
+                accumulated_turn_delay: Some(throw_accumulated_turn_delay(
+                    context.actor_turn_delay_before,
+                    context.movement_turn_delay_cost,
+                )),
+                final_dos_return: Some(THROW_COMMAND_SUCCESS_DOS_RETURN),
+            };
+        }
+
+        return plan_throw_whole_item_after_held_visual_check(context, Some(visual_check));
+    }
+
+    plan_throw_whole_item_after_held_visual_check(context, None)
+}
+
+fn plan_throw_whole_item_after_held_visual_check(
+    context: ThrowWholeItemPreparationContext,
+    held_item_removal_visual_check: Option<ThrowHeldItemRemovalVisualCheck>,
+) -> ThrowWholeItemPreparationOutcome {
+    if let Some(stack_count_effect) = context.stack_count_effect {
+        if stack_count_effect.remaining_count != 1 {
+            return ThrowWholeItemPreparationOutcome {
+                decision: ThrowWholeItemPreparationDecision::SplitStackBeforeThrow {
+                    item_record: context.item_record,
+                    effect_record: stack_count_effect.effect_record,
+                },
+                held_item_removal_visual_check,
+                hand_twitch_check: None,
+                hand_twitch_carried_item_detach_request: None,
+                cleared_equipment_slots: Vec::new(),
+                item_position_update: None,
+                messages: Vec::new(),
+                projectile_visual_effect: None,
+                projectile_call: None,
+                applied_turn_delay: None,
+                accumulated_turn_delay: None,
+                final_dos_return: None,
+            };
+        }
+    }
+
+    let selected_item_in_right_hand = context.right_hand_item_record == Some(context.item_record);
+    let selected_item_in_left_hand = context.left_hand_item_record == Some(context.item_record);
+
+    let mut messages = Vec::new();
+    let hand_twitch_check = if selected_item_in_right_hand || selected_item_in_left_hand {
+        None
+    } else {
+        let success_threshold =
+            throw_hand_twitch_success_threshold(context.actor_combat_power_score);
+        let hands_twitch = context.hand_twitch_roll_1_to_100 > success_threshold;
+        if hands_twitch {
+            messages.push(ThrowCommandMessage::HandsTwitch);
+        }
+
+        Some(ThrowHandTwitchCheck {
+            roll_1_to_100: context.hand_twitch_roll_1_to_100,
+            success_threshold,
+            hands_twitch,
+        })
+    };
+
+    let mut cleared_equipment_slots = Vec::new();
+    if selected_item_in_right_hand {
+        cleared_equipment_slots.push(ThrowEquipmentSlot::RightHand);
+    }
+    if selected_item_in_left_hand {
+        cleared_equipment_slots.push(ThrowEquipmentSlot::LeftHand);
+    }
+
+    messages.push(ThrowCommandMessage::NiceToss);
+
+    let applied_turn_delay = throw_success_turn_delay(context.movement_turn_delay_cost);
+
+    ThrowWholeItemPreparationOutcome {
+        decision: ThrowWholeItemPreparationDecision::ThrowWholeItem {
+            item_record: context.item_record,
+        },
+        held_item_removal_visual_check,
+        hand_twitch_check,
+        hand_twitch_carried_item_detach_request: hand_twitch_check
+            .filter(|check| check.hands_twitch)
+            .map(|_| context.item_record),
+        cleared_equipment_slots,
+        item_position_update: Some(ThrowItemPositionUpdate {
+            item_record: context.item_record,
+            position: context.actor_map_position,
+        }),
+        messages,
+        projectile_visual_effect: Some(ThrowProjectileVisualEffectPlan {
+            item_record: context.item_record,
+            visual_effect_code: THROW_PROJECTILE_VISUAL_EFFECT_CODE,
+        }),
+        projectile_call: Some(ThrowProjectileCallPlan {
+            actor_record: context.actor_record,
+            item_record: context.item_record,
+            target_position: context.target_map_position,
+        }),
+        applied_turn_delay: Some(applied_turn_delay),
+        accumulated_turn_delay: Some(throw_accumulated_turn_delay(
+            context.actor_turn_delay_before,
+            applied_turn_delay,
+        )),
+        final_dos_return: Some(THROW_COMMAND_SUCCESS_DOS_RETURN),
+    }
+}
+
+const fn throw_held_item_removal_check_slot(
+    selected_item_in_right_hand: bool,
+    selected_item_in_left_hand: bool,
+) -> Option<ThrowEquipmentSlot> {
+    if selected_item_in_right_hand {
+        Some(ThrowEquipmentSlot::RightHand)
+    } else if selected_item_in_left_hand {
+        Some(ThrowEquipmentSlot::LeftHand)
+    } else {
+        None
+    }
+}
+
+const fn throw_hand_twitch_success_threshold(actor_combat_power_score: i16) -> u16 {
+    (actor_combat_power_score as u16).wrapping_mul(THROW_HAND_TWITCH_SCORE_MULTIPLIER)
+}
+
+const fn throw_success_turn_delay(movement_turn_delay_cost: i16) -> i16 {
+    (movement_turn_delay_cost / 2).wrapping_add(1)
+}
+
+const fn throw_accumulated_turn_delay(
+    actor_turn_delay_before: u16,
+    applied_turn_delay: i16,
+) -> u16 {
+    actor_turn_delay_before.wrapping_add(applied_turn_delay as u16)
+}
+
 pub fn plan_zap_command_entry(context: ZapCommandEntryContext) -> ZapCommandEntryOutcome {
     if context.actor_is_current
         && context.actor_command_flags & ITEM_COMMAND_CURRENT_ACTOR_STATUS_NOTICE_FLAG != 0
@@ -1228,8 +1510,10 @@ mod tests {
     use super::*;
 
     const SELECTED_ITEM_RECORD: usize = 7;
+    const THROW_ACTOR_RECORD: usize = 5;
     const SELECTED_ZAP_ITEM_RECORD: usize = 11;
     const SELECTED_READ_ITEM_RECORD: usize = 17;
+    const THROW_STACK_COUNT_EFFECT_RECORD: usize = 23;
     const ZAP_CHARGE_EFFECT_RECORD: usize = 13;
     const READ_STACK_COUNT_EFFECT_RECORD: usize = 19;
     const DETACHED_ITEM_RECORD: usize = 1;
@@ -1251,6 +1535,30 @@ mod tests {
             actor_command_flags: 0,
             equipment_block_present: true,
             held_item_selection: ThrowCommandHeldItemSelection::NoItemSelected,
+        }
+    }
+
+    const fn throw_whole_item_context() -> ThrowWholeItemPreparationContext {
+        ThrowWholeItemPreparationContext {
+            actor_record: THROW_ACTOR_RECORD,
+            item_record: SELECTED_ITEM_RECORD,
+            right_hand_item_record: None,
+            left_hand_item_record: None,
+            actor_map_position: ActorMapPosition::new(12, 34),
+            target_map_position: ActorMapPosition::new(40, 9),
+            stack_count_effect: None,
+            held_item_removal_blocked: false,
+            actor_combat_power_score: 10,
+            hand_twitch_roll_1_to_100: 50,
+            actor_turn_delay_before: 20,
+            movement_turn_delay_cost: 7,
+        }
+    }
+
+    const fn throw_stack_count_effect(remaining_count: u16) -> ThrowItemStackCountEffect {
+        ThrowItemStackCountEffect {
+            effect_record: THROW_STACK_COUNT_EFFECT_RECORD,
+            remaining_count,
         }
     }
 
@@ -1845,6 +2153,220 @@ mod tests {
                 final_dos_return: None,
             }
         );
+    }
+
+    #[test]
+    fn throw_whole_item_preparation_exposes_original_effect_codes() {
+        assert_eq!(THROW_ITEM_STACK_COUNT_EFFECT_CODE, 0x000a);
+        assert_eq!(THROW_HELD_ITEM_REMOVAL_VISUAL_EFFECT_CODE, 0x03eb);
+        assert_eq!(THROW_PROJECTILE_VISUAL_EFFECT_CODE, 0x03ee);
+        assert_eq!(THROW_HAND_TWITCH_ROLL_LIMIT, 100);
+        assert_eq!(THROW_HAND_TWITCH_SCORE_MULTIPLIER, 6);
+        assert_eq!(THROW_COMMAND_SUCCESS_DOS_RETURN, 1);
+    }
+
+    #[test]
+    fn throw_whole_item_preparation_reports_message_text() {
+        assert_eq!(
+            ThrowCommandMessage::ThrowAborted.text(),
+            Some(THROW_COMMAND_ABORTED_MESSAGE)
+        );
+        assert_eq!(
+            ThrowCommandMessage::NothingThrown.text(),
+            Some(THROW_COMMAND_NOTHING_THROWN_MESSAGE)
+        );
+        assert_eq!(
+            ThrowCommandMessage::NoHands.text(),
+            Some(ITEM_ACTION_NO_HANDS_MESSAGE)
+        );
+        assert_eq!(
+            ThrowCommandMessage::HandsTwitch.text(),
+            Some(THROW_COMMAND_HANDS_TWITCH_MESSAGE)
+        );
+        assert_eq!(
+            ThrowCommandMessage::NiceToss.text(),
+            Some(THROW_COMMAND_NICE_TOSS_MESSAGE)
+        );
+    }
+
+    #[test]
+    fn throw_whole_item_preparation_defers_multi_stack_split() {
+        let outcome = plan_throw_whole_item_preparation(ThrowWholeItemPreparationContext {
+            stack_count_effect: Some(throw_stack_count_effect(3)),
+            right_hand_item_record: Some(SELECTED_ITEM_RECORD),
+            ..throw_whole_item_context()
+        });
+
+        assert_eq!(
+            outcome,
+            ThrowWholeItemPreparationOutcome {
+                decision: ThrowWholeItemPreparationDecision::SplitStackBeforeThrow {
+                    item_record: SELECTED_ITEM_RECORD,
+                    effect_record: THROW_STACK_COUNT_EFFECT_RECORD,
+                },
+                held_item_removal_visual_check: Some(ThrowHeldItemRemovalVisualCheck {
+                    item_record: SELECTED_ITEM_RECORD,
+                    slot: ThrowEquipmentSlot::RightHand,
+                    visual_effect_code: THROW_HELD_ITEM_REMOVAL_VISUAL_EFFECT_CODE,
+                    blocked: false,
+                }),
+                hand_twitch_check: None,
+                hand_twitch_carried_item_detach_request: None,
+                cleared_equipment_slots: vec![],
+                item_position_update: None,
+                messages: vec![],
+                projectile_visual_effect: None,
+                projectile_call: None,
+                applied_turn_delay: None,
+                accumulated_turn_delay: None,
+                final_dos_return: None,
+            }
+        );
+    }
+
+    #[test]
+    fn throw_whole_item_preparation_held_visual_block_consumes_full_turn() {
+        let outcome = plan_throw_whole_item_preparation(ThrowWholeItemPreparationContext {
+            right_hand_item_record: Some(SELECTED_ITEM_RECORD),
+            held_item_removal_blocked: true,
+            actor_turn_delay_before: 0xfffe,
+            movement_turn_delay_cost: 7,
+            ..throw_whole_item_context()
+        });
+
+        assert_eq!(
+            outcome,
+            ThrowWholeItemPreparationOutcome {
+                decision: ThrowWholeItemPreparationDecision::HeldItemRemovalBlocked {
+                    item_record: SELECTED_ITEM_RECORD,
+                    slot: ThrowEquipmentSlot::RightHand,
+                },
+                held_item_removal_visual_check: Some(ThrowHeldItemRemovalVisualCheck {
+                    item_record: SELECTED_ITEM_RECORD,
+                    slot: ThrowEquipmentSlot::RightHand,
+                    visual_effect_code: THROW_HELD_ITEM_REMOVAL_VISUAL_EFFECT_CODE,
+                    blocked: true,
+                }),
+                hand_twitch_check: None,
+                hand_twitch_carried_item_detach_request: None,
+                cleared_equipment_slots: vec![],
+                item_position_update: None,
+                messages: vec![],
+                projectile_visual_effect: None,
+                projectile_call: None,
+                applied_turn_delay: Some(7),
+                accumulated_turn_delay: Some(5),
+                final_dos_return: Some(THROW_COMMAND_SUCCESS_DOS_RETURN),
+            }
+        );
+    }
+
+    #[test]
+    fn throw_whole_item_preparation_clears_held_slots_and_plans_projectile() {
+        let outcome = plan_throw_whole_item_preparation(ThrowWholeItemPreparationContext {
+            right_hand_item_record: Some(SELECTED_ITEM_RECORD),
+            left_hand_item_record: Some(SELECTED_ITEM_RECORD),
+            stack_count_effect: Some(throw_stack_count_effect(1)),
+            actor_turn_delay_before: 20,
+            movement_turn_delay_cost: 7,
+            ..throw_whole_item_context()
+        });
+
+        assert_eq!(
+            outcome,
+            ThrowWholeItemPreparationOutcome {
+                decision: ThrowWholeItemPreparationDecision::ThrowWholeItem {
+                    item_record: SELECTED_ITEM_RECORD,
+                },
+                held_item_removal_visual_check: Some(ThrowHeldItemRemovalVisualCheck {
+                    item_record: SELECTED_ITEM_RECORD,
+                    slot: ThrowEquipmentSlot::RightHand,
+                    visual_effect_code: THROW_HELD_ITEM_REMOVAL_VISUAL_EFFECT_CODE,
+                    blocked: false,
+                }),
+                hand_twitch_check: None,
+                hand_twitch_carried_item_detach_request: None,
+                cleared_equipment_slots: vec![
+                    ThrowEquipmentSlot::RightHand,
+                    ThrowEquipmentSlot::LeftHand,
+                ],
+                item_position_update: Some(ThrowItemPositionUpdate {
+                    item_record: SELECTED_ITEM_RECORD,
+                    position: ActorMapPosition::new(12, 34),
+                }),
+                messages: vec![ThrowCommandMessage::NiceToss],
+                projectile_visual_effect: Some(ThrowProjectileVisualEffectPlan {
+                    item_record: SELECTED_ITEM_RECORD,
+                    visual_effect_code: THROW_PROJECTILE_VISUAL_EFFECT_CODE,
+                }),
+                projectile_call: Some(ThrowProjectileCallPlan {
+                    actor_record: THROW_ACTOR_RECORD,
+                    item_record: SELECTED_ITEM_RECORD,
+                    target_position: ActorMapPosition::new(40, 9),
+                }),
+                applied_turn_delay: Some(4),
+                accumulated_turn_delay: Some(24),
+                final_dos_return: Some(THROW_COMMAND_SUCCESS_DOS_RETURN),
+            }
+        );
+    }
+
+    #[test]
+    fn throw_whole_item_preparation_pack_item_can_twitch_and_detach() {
+        let outcome = plan_throw_whole_item_preparation(ThrowWholeItemPreparationContext {
+            actor_combat_power_score: 10,
+            hand_twitch_roll_1_to_100: 61,
+            ..throw_whole_item_context()
+        });
+
+        assert_eq!(
+            outcome.hand_twitch_check,
+            Some(ThrowHandTwitchCheck {
+                roll_1_to_100: 61,
+                success_threshold: 60,
+                hands_twitch: true,
+            })
+        );
+        assert_eq!(
+            outcome.hand_twitch_carried_item_detach_request,
+            Some(SELECTED_ITEM_RECORD)
+        );
+        assert_eq!(
+            outcome.messages,
+            vec![
+                ThrowCommandMessage::HandsTwitch,
+                ThrowCommandMessage::NiceToss
+            ]
+        );
+        assert_eq!(outcome.cleared_equipment_slots, vec![]);
+        assert_eq!(
+            outcome.item_position_update,
+            Some(ThrowItemPositionUpdate {
+                item_record: SELECTED_ITEM_RECORD,
+                position: ActorMapPosition::new(12, 34),
+            })
+        );
+        assert_eq!(outcome.applied_turn_delay, Some(4));
+    }
+
+    #[test]
+    fn throw_whole_item_preparation_pack_item_can_throw_without_twitching() {
+        let outcome = plan_throw_whole_item_preparation(ThrowWholeItemPreparationContext {
+            actor_combat_power_score: 10,
+            hand_twitch_roll_1_to_100: 60,
+            ..throw_whole_item_context()
+        });
+
+        assert_eq!(
+            outcome.hand_twitch_check,
+            Some(ThrowHandTwitchCheck {
+                roll_1_to_100: 60,
+                success_threshold: 60,
+                hands_twitch: false,
+            })
+        );
+        assert_eq!(outcome.hand_twitch_carried_item_detach_request, None);
+        assert_eq!(outcome.messages, vec![ThrowCommandMessage::NiceToss]);
     }
 
     #[test]

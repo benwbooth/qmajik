@@ -445,7 +445,22 @@ translation.
   `Nothing thrown.` and returns `0`. A selected item then calls the actor
   effective-position resolver `127b:17aa`; zero return emits `throw aborted`
   and returns `0`, while a nonzero target position continues into the later
-  held-item/effect/trajectory throw body.
+  held-item/effect/trajectory throw body. The translated whole-item branch of
+  that continuation first checks the selected right-hand item, or left-hand
+  item when it is the selected distinct hand item, with visual/service code
+  `0x03eb`; a nonzero return consumes a full movement-delay turn and returns
+  `1`. Before removing a selected item, it looks up stack/count child effect
+  `0x000a`; when present and word `+12 != 1`, the command branches to the
+  still-pending stack-split clone helper `127b:3d86`. Otherwise non-hand
+  selected items run a hand-twitch check: `07a53(100)` must be less than or
+  equal to combat-power score `0x041e * 6`; failure emits
+  `your hands twitch`, refreshes the current actor display, and calls
+  carried-inventory detach helper `127b:3327`. The whole-item path clears
+  matching right and/or left hand slots, copies actor map bytes `+2b/+2c` into
+  selected item bytes `+0d/+0e`, emits `nice toss`, renders the selected item
+  with visual code `0x03ee`, calls projectile/trajectory service `2bd6:2453`
+  with the selected item and target coordinates, refreshes the actor display,
+  charges `2bd6:2237 / 2 + 1` into actor word `+24`, and returns `1`.
 - `127b:1c43` (`143f3` flat): hand-and-pack item selection builder. It clears
   the shared selection menu, then considers the right-hand slot, the left-hand
   slot, and the carried-inventory chain in that order. The right hand uses the
@@ -1589,6 +1604,14 @@ translation.
   status-notice block, no-hands equipment block, empty held-item selection,
   target-selection continuation, active-target continuation, and `throw aborted`
   zero-return path.
+- `qmajik::game::item_action::plan_throw_whole_item_preparation`: translated
+  the whole-item selected-throw branch from `127b:1853`, including held-item
+  visual-removal code `0x03eb`, full-delay held-removal block return, stack
+  count effect `0x000a` continuation to the pending split-stack clone helper,
+  pack-item hand-twitch threshold `combat power * 6`, carried-inventory detach
+  request, matching hand-slot clears, actor-position copy into the thrown item,
+  `nice toss` message, projectile visual code `0x03ee`, projectile service
+  call planning, and half-delay-plus-one turn charging.
 - `qmajik::game::item_action::plan_hand_and_pack_item_selection_options`:
   translated the option-append rules from the hand-and-pack selector helper
   `127b:1c43`, including right/left detail labels, primary and secondary
