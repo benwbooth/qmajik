@@ -129,10 +129,11 @@ pub const TAMED_MONSTER_TARGETING_CHILD_EFFECT_WORD_08: u16 = 0x0081;
 pub const TAMED_MONSTER_SILENCE_CHILD_EFFECT_WORD_08: u16 = 0x0089;
 pub const TAMED_MONSTER_FOLLOW_FLAG_2D: u8 = 0x01;
 pub const TAMED_MONSTER_TOO_FAR_DISTANCE_SQUARED_LIMIT: i32 = 0x00e1;
-pub const TAMED_MONSTER_NEEDS_TARGET_SPEECH_MIN_BYTE_09: u8 = 0x0a;
+pub const TAMED_MONSTER_NEEDS_TARGET_MAGIC_RECOVERY_MIN: u8 = 0x0a;
 pub const MAGIC_ENERGY_RESTORE_DIVISOR: i16 = 0x1e;
 pub const MAGIC_AURA_EFFECT_WORD_08_FLAG: u16 = 0x8000;
 pub const TIMED_STATUS_DECAY_DIVISOR: i16 = 0x0a;
+pub const ACTOR_BODY_FIFTH_BAND_COUNT: i16 = 5;
 pub const ADVENTURE_RECORD_FLAG_BLINDNESS: u8 = 0x80;
 pub const INTERACTION_CUSTOM_DESCRIPTION_EFFECT_CODE: u16 = 0x0095;
 pub const INTERACTION_ILLUSION_DISGUISE_EFFECT_CODE: u16 = 0x043d;
@@ -447,6 +448,22 @@ pub struct RegeneratingActorHitPoints {
     pub max_hit_points_word_0e: u16,
     pub current_hit_points_word_10: u16,
     pub regeneration_rate_byte_28: u8,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ActorHitPointBandState {
+    /// Original actor-body word `+0e`, interpreted with DOS signed arithmetic.
+    pub max_hit_points: i16,
+    /// Original actor-body word `+10`, interpreted with DOS signed comparisons.
+    pub current_hit_points: i16,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ActorMagicRecoveryComparison {
+    /// Original actor-body byte `+09`, currently identified as magic-energy recovery rate.
+    pub actor_magic_energy_recovery_rate: u8,
+    /// Active target actor-body byte `+09`.
+    pub active_target_magic_energy_recovery_rate: u8,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -898,7 +915,7 @@ pub struct TamedMonsterFollowSourceActorState {
     pub flags_2d: u8,
     pub map_position_byte_2b_2c: TracePoint,
     pub master_map_position_byte_2b_2c: TracePoint,
-    pub speech_score_byte_09: u8,
+    pub magic_energy_recovery_rate: u8,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -1870,6 +1887,25 @@ pub const fn actor_hit_point_regeneration_amount(regeneration_rate_byte_28: u8) 
     (regeneration_rate_byte_28 as i16) / HIT_POINT_REGENERATION_DIVISOR + 1
 }
 
+pub fn actor_hit_point_health_band(hit_points: ActorHitPointBandState) -> u16 {
+    actor_body_descending_fifth_band(hit_points.max_hit_points, hit_points.current_hit_points)
+}
+
+pub fn active_target_magic_recovery_advantage_band(
+    comparison: ActorMagicRecoveryComparison,
+) -> u16 {
+    if comparison.actor_magic_energy_recovery_rate
+        >= comparison.active_target_magic_energy_recovery_rate
+    {
+        return 0;
+    }
+
+    actor_body_descending_fifth_band(
+        comparison.active_target_magic_energy_recovery_rate as i16,
+        comparison.actor_magic_energy_recovery_rate as i16,
+    )
+}
+
 pub fn regenerate_actor_hit_points_effect<F>(
     source_record_index: usize,
     source_is_current_actor: bool,
@@ -2835,7 +2871,7 @@ pub fn tamed_monster_follow_standoff_effect(
             },
         );
         if !context.current_actor_can_see_tamed_monster
-            || source.speech_score_byte_09 < TAMED_MONSTER_NEEDS_TARGET_SPEECH_MIN_BYTE_09
+            || source.magic_energy_recovery_rate < TAMED_MONSTER_NEEDS_TARGET_MAGIC_RECOVERY_MIN
         {
             return TamedMonsterFollowOutcome {
                 action: TamedMonsterFollowAction::NoMovement,
@@ -4238,6 +4274,10 @@ fn dos_i16_mul_low(left: i16, right: i16) -> i16 {
     left.wrapping_mul(right)
 }
 
+fn dos_u16_mul_low(left: u16, right: u16) -> u16 {
+    left.wrapping_mul(right)
+}
+
 fn dos_i16_add(left: i16, right: i16) -> i16 {
     left.wrapping_add(right)
 }
@@ -4248,6 +4288,32 @@ fn dos_i16_sub(left: i16, right: i16) -> i16 {
 
 fn dos_i16_neg(value: i16) -> i16 {
     value.wrapping_neg()
+}
+
+fn actor_body_descending_fifth_band(total: i16, value: i16) -> u16 {
+    let band_width = total / ACTOR_BODY_FIFTH_BAND_COUNT;
+    let mut band = 0;
+
+    while band < ACTOR_BODY_FIFTH_BAND_COUNT {
+        let upper = dos_i16_sub(
+            total,
+            dos_u16_mul_low(band_width as u16, band as u16) as i16,
+        );
+
+        if upper >= value {
+            let lower = dos_i16_sub(
+                total,
+                dos_u16_mul_low((band + 1) as u16, band_width as u16) as i16,
+            );
+            if lower <= value {
+                return band as u16;
+            }
+        }
+
+        band += 1;
+    }
+
+    0
 }
 
 fn offset_trace_point(origin: TracePoint, dx: i16, dy: i16) -> TracePoint {
@@ -4474,6 +4540,79 @@ mod tests {
 
     fn unused_adventure_effect_callback(_: AdventureEffectCallbackRequest) -> i16 {
         panic!("callback effect should not run")
+    }
+
+    #[test]
+    fn actor_hit_point_health_band_matches_original_descending_fifths() {
+        let band = |current_hit_points| {
+            actor_hit_point_health_band(ActorHitPointBandState {
+                max_hit_points: 100,
+                current_hit_points,
+            })
+        };
+
+        assert_eq!(band(101), 0);
+        assert_eq!(band(100), 0);
+        assert_eq!(band(80), 0);
+        assert_eq!(band(79), 1);
+        assert_eq!(band(60), 1);
+        assert_eq!(band(59), 2);
+        assert_eq!(band(40), 2);
+        assert_eq!(band(39), 3);
+        assert_eq!(band(20), 3);
+        assert_eq!(band(19), 4);
+        assert_eq!(band(0), 4);
+        assert_eq!(band(-1), 0);
+    }
+
+    #[test]
+    fn actor_hit_point_health_band_preserves_signed_division_truncation() {
+        let band = |current_hit_points| {
+            actor_hit_point_health_band(ActorHitPointBandState {
+                max_hit_points: 23,
+                current_hit_points,
+            })
+        };
+
+        assert_eq!(band(23), 0);
+        assert_eq!(band(19), 0);
+        assert_eq!(band(18), 1);
+        assert_eq!(band(15), 1);
+        assert_eq!(band(14), 2);
+    }
+
+    #[test]
+    fn active_target_magic_recovery_advantage_band_matches_original_target_comparison() {
+        let band = |actor_magic_energy_recovery_rate| {
+            active_target_magic_recovery_advantage_band(ActorMagicRecoveryComparison {
+                actor_magic_energy_recovery_rate,
+                active_target_magic_energy_recovery_rate: 100,
+            })
+        };
+
+        assert_eq!(band(101), 0);
+        assert_eq!(band(100), 0);
+        assert_eq!(band(99), 0);
+        assert_eq!(band(80), 0);
+        assert_eq!(band(79), 1);
+        assert_eq!(band(60), 1);
+        assert_eq!(band(59), 2);
+        assert_eq!(band(40), 2);
+        assert_eq!(band(39), 3);
+        assert_eq!(band(20), 3);
+        assert_eq!(band(19), 4);
+        assert_eq!(band(0), 4);
+    }
+
+    #[test]
+    fn active_target_magic_recovery_advantage_band_matches_original_zero_width_fallthrough() {
+        assert_eq!(
+            active_target_magic_recovery_advantage_band(ActorMagicRecoveryComparison {
+                actor_magic_energy_recovery_rate: 0,
+                active_target_magic_energy_recovery_rate: 4,
+            }),
+            0
+        );
     }
 
     #[test]
@@ -7274,7 +7413,7 @@ mod tests {
             flags_2d: TAMED_MONSTER_FOLLOW_FLAG_2D,
             map_position_byte_2b_2c,
             master_map_position_byte_2b_2c,
-            speech_score_byte_09: TAMED_MONSTER_NEEDS_TARGET_SPEECH_MIN_BYTE_09,
+            magic_energy_recovery_rate: TAMED_MONSTER_NEEDS_TARGET_MAGIC_RECOVERY_MIN,
         }
     }
 

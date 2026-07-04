@@ -976,9 +976,9 @@ translation.
   variant zero, actor power as depth, fixed effect word zero, and automatic
   child-group selection. Successful random death drops receive marker effect
   `0x008d` carrying the defeated actor kind/archetype before the record is
-  placed at the death position through `0af5:1e4d`. The translated actor-list
-  cleanup at `0f48:1e3f..1f5b` walks the global actor chain, clearing any
-  active target pair `+10/+12` that points at the defeated actor. When a
+  placed at the death position through `0af5:1e4d`. The translated
+  target-reference cleanup at `0f48:1e3f..1f5b` walks the global actor chain,
+  clearing any active target pair `+10/+12` that points at the defeated actor. When a
   surviving actor's pending tamed target pair `+0c/+0e` points at the defeated
   actor, it clears that pair and looks up/removes tamed follow effect
   `0x0058`, standoff effect `0x0059`, and one targeting effect `0x0081`
@@ -994,8 +994,9 @@ translation.
   map cleanup call invokes tile word2 service/free wrapper `0af5:14ff` with the
   defeated actor's map position; this is a no-op when tile word `+02` is zero,
   otherwise it resolves `[40ac:000e][tile.word2]` and follows the existing
-  `0c44f` local/external cleanup call profile. Later slices in this routine
-  handle the remaining actor-list unlinking.
+  `0c44f` local/external cleanup call profile. No actor-list unlink is present
+  before the full death-cleanup return; concrete chain removal remains to be
+  located in another caller or helper.
 - `0f48:2130` (`115b0` flat): compact actor-record removal cleanup. It returns
   zero immediately when actor byte `+2d & 0x80` is set. Otherwise it calls the
   custom-description cleanup helper `0f48:1f8c`, walks the global actor chain to
@@ -1004,6 +1005,18 @@ translation.
   wrapper `0af5:14ff` with the actor's map position. Unlike full death cleanup,
   it does not create remains, random death drops, visible death text, or carried
   inventory placement.
+- `0f48:228e` (`1170e` flat): actor hit-point health-band helper. It resolves
+  the actor body pointer from record `+14`, signed-divides max hit points word
+  `+0e` by five, and scans five descending inclusive bands against current hit
+  points word `+10`. It returns the first matched band `0..=4`, where `0`
+  covers full/high HP and `4` covers the lowest non-negative fifth; values
+  outside the scanned bands fall through to `0`.
+- `0f48:2302` (`11782` flat): active-target magic-recovery comparison helper.
+  It compares source actor body byte `+09` against the active target's body
+  byte `+09`, now identified from the spawn/decompilation map as
+  magic-energy recovery rate. If the source value is greater than or equal to
+  the target's, it returns `0`; otherwise it signed-divides the target value by
+  five and returns the same descending inclusive band for the source value.
 - `0f486`: interaction/inspect alignment-name helper. It checks the actor for
   illusion/disguise effect code `0x043d`; when present it rolls `07a53(9)` and
   uses the one-based result minus one as an index into the nine-entry alignment
@@ -1649,6 +1662,13 @@ translation.
   word `+00` children and tile word `+04` head. The actual renderer,
   text/display, visibility, and notification helper bodies are not translated
   yet.
+- `qmajik::game::trace::{actor_hit_point_health_band,
+  active_target_magic_recovery_advantage_band}`: translated the paired
+  five-band actor-body helpers from `0f48:228e` and `0f48:2302`, preserving
+  signed division, low-word multiply/subtract behavior, inclusive descending
+  band boundaries, and the original fallthrough-to-zero result. The first
+  helper classifies current hit points within max hit points; the second
+  classifies an active target's magic-recovery advantage over the source actor.
 - `qmajik::game::trace::plan_interaction_display_glyph`: translated the
   deterministic display-glyph override sub-slice from `0f4df`. It preserves
   the recovered actor-kind scan table, subtype-gated kind-zero glyph,
