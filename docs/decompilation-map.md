@@ -1794,7 +1794,16 @@ translation.
   pointer key (new `LinkedRecord::pointer_16` field) equals the search key,
   removes it via the head-holder remove (`337f:0d64` == `34554` ==
   `remove_record_with_head_holder`), and returns its index — or `None` when no
-  record matches. Single DOS caller.
+  record matches. Single DOS caller. The routines at `34484` and `344ec` (DS
+  `513b`) are byte-for-byte the same walk and the same `34554` removal, differing
+  only in the matched pointer key: `34484` matches `+0x12/+0x14` and `344ec`
+  matches `+0x0e/+0x10`. Together with `3441c` (`+0x16/+0x18`) they form a
+  three-pointer reference-cleanup family (remove the list record referencing a
+  given entity through one of three pointer slots). The `+0x0e/+0x10` slot
+  overlaps `LinkedRecord`'s `word_0e`/`word_10`, so a faithful port of all three
+  awaits the dedicated three-pointer reference record type; the algorithm is
+  fully modeled by `find_and_remove_record_by_pointer_16` parameterized on the
+  key offset.
 - `qmajik::game::linked_record::remove_record_with_head_holder`: translation of
   the head-holder remove helper `36134`. It unlinks a record from a `+0x00/+0x02`
   next / `+0x04/+0x06` previous doubly-linked list — advances the head-holder
