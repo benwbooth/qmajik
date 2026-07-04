@@ -1796,6 +1796,16 @@ translation.
   instead of `[bp+0x0e]`), so the returned y is unclamped and raw y `>= 0x31`
   forces the x output to `0x30`. Bug reproduction pending Ph5.5 emulator
   confirmation.
+- `35af6` (DS `516d`, one caller): entity-reference gather. Fully analyzed,
+  pending the dedicated entity record type (its `+0x0e/+0x10` fields overlap the
+  generic `LinkedRecord` words). It stores the target `A` at index 0 of the
+  global work array `516d:01a8` (far pointers, stride 4), clears `A`'s
+  `+0x10/+0x12`, then walks the global entity list `4057:013f` via `+0x00/+0x02`;
+  every node whose reference pointer `+0x0c/+0x0e` equals `A` is appended to the
+  work array (up to index `0x18` = 24) with its own `+0x10/+0x12` cleared. The
+  array is null-terminated at the final index and the entry count is returned.
+  This is the "gather all entities targeting A" pass (used before reference
+  cleanup); it pairs with the `3441c`/`34484`/`344ec` remove-by-pointer family.
 - `qmajik::game::linked_record::find_and_remove_record_by_pointer_16`:
   translation of the find-and-remove-by-key helper `3441c`. It walks the list
   held by an anchor (from `anchor.next`) for the first record whose `+0x16/+0x18`
