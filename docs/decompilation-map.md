@@ -1962,6 +1962,14 @@ translation.
   `T2 = *(rec2 + 5)`; `rec3 = T2 + item.+0f * 0x21`. Only the structure (10-entry
   count, strides, pointer levels) is decoded; the stride-11/33 record field
   semantics still need Ph5 emulator validation before translating `0489a`.
+- `1203c`/`1214b` (DS `45d5`, ~270B each): word2 tile-chain placement — the
+  counterpart to the word4 tile-object subsystem (`attach_tile_object` etc.), on
+  the tile's `word2` (`+0x02`) slot chain instead of `word4`. Structure confirmed:
+  it indexes the tile at `(x, y)` in grid `4057:0108`, reads `tile.word2`, indexes
+  the slot table `40ac:0x0e` (far-pointer heads, like `40ac:0x12` for word4) by
+  it, and when the slot is empty places a new record (`0x1009d` with code `0x16`,
+  boundary). Same subsystem shape as the translated word4 attach/detach; the
+  per-record placement helper is the boundary to model next.
 - `1721d` (DS `4ba1`, 204B): carried-inventory descriptor scan. Analyzed; another
   member of the descriptor-table-gated cluster with `0489a`/`26b5`. It walks the
   actor carried inventory (head `+0x18`) via `+0x00/+0x02` and, for each item,
