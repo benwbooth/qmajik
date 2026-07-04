@@ -7,6 +7,7 @@ pub const ACTOR_DEATH_SPECIAL_KIND: u8 = 0;
 pub const ACTOR_DEATH_SPECIAL_ARCHETYPE: u8 = 0x11;
 pub const ACTOR_DEATH_SPECIAL_PLAYER_FLAG_CLEAR_MASK: u8 = 0x04;
 pub const ACTOR_DEATH_NOTICE_PHRASE_ROLL_LIMIT: u16 = 7;
+pub const ACTOR_DEATH_RELATED_RECORD_SLOT_COUNT: usize = 0x10;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ActorDeathMessage {
@@ -50,6 +51,12 @@ impl ActorDeathNoticePhrase {
 pub struct ActorDeathMapPosition {
     pub x: u8,
     pub y: u8,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ActorDeathRecordPlacementCall {
+    pub record_index: usize,
+    pub position: ActorDeathMapPosition,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -138,6 +145,45 @@ pub struct ActorDeathVisibleNoticePlan {
     pub visibility_check: ActorDeathVisibilityCheck,
     pub flushes_notice_to_display: bool,
     pub refreshes_player_display: bool,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ActorDeathCarriedInventoryCleanup {
+    pub placement_call: ActorDeathRecordPlacementCall,
+    pub cleared_carried_inventory_head: bool,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ActorDeathRelatedRecordSlots {
+    pub slot_records: [Option<usize>; ACTOR_DEATH_RELATED_RECORD_SLOT_COUNT],
+    /// Original related-slot block words `+04/+06`.
+    pub primary_alias_record_index: Option<usize>,
+    /// Original related-slot block words `+08/+0a`.
+    pub secondary_alias_record_index: Option<usize>,
+}
+
+impl Default for ActorDeathRelatedRecordSlots {
+    fn default() -> Self {
+        Self {
+            slot_records: [None; ACTOR_DEATH_RELATED_RECORD_SLOT_COUNT],
+            primary_alias_record_index: None,
+            secondary_alias_record_index: None,
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ActorDeathRelatedAliasCleared {
+    Primary,
+    Secondary,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ActorDeathRelatedRecordCleanup {
+    pub slot_index: usize,
+    pub record_index: usize,
+    pub placement_call: ActorDeathRecordPlacementCall,
+    pub cleared_alias: Option<ActorDeathRelatedAliasCleared>,
 }
 
 /// Recovered from the entry slice of `0f48:1a4b`.
@@ -246,6 +292,64 @@ where
     }
 }
 
+/// Recovered from the carried-inventory cleanup at `0f48:1c4b`.
+pub fn cleanup_actor_death_carried_inventory(
+    carried_inventory_head: &mut Option<usize>,
+    death_position: ActorDeathMapPosition,
+) -> Option<ActorDeathCarriedInventoryCleanup> {
+    let record_index = carried_inventory_head.take()?;
+
+    Some(ActorDeathCarriedInventoryCleanup {
+        placement_call: ActorDeathRecordPlacementCall {
+            record_index,
+            position: death_position,
+        },
+        cleared_carried_inventory_head: true,
+    })
+}
+
+/// Recovered from the related-record slot cleanup at `0f48:1c85`.
+///
+/// Slots `0` and `1` can be duplicated by two alias fields inside the related
+/// block. The original only clears an alias when the corresponding occupied
+/// slot points at the same record.
+pub fn cleanup_actor_death_related_record_slots(
+    related_slots: &mut ActorDeathRelatedRecordSlots,
+    death_position: ActorDeathMapPosition,
+) -> Vec<ActorDeathRelatedRecordCleanup> {
+    let mut cleanups = Vec::new();
+
+    for slot_index in 0..ACTOR_DEATH_RELATED_RECORD_SLOT_COUNT {
+        let Some(record_index) = related_slots.slot_records[slot_index].take() else {
+            continue;
+        };
+
+        let cleared_alias = match slot_index {
+            0 if related_slots.primary_alias_record_index == Some(record_index) => {
+                related_slots.primary_alias_record_index = None;
+                Some(ActorDeathRelatedAliasCleared::Primary)
+            }
+            1 if related_slots.secondary_alias_record_index == Some(record_index) => {
+                related_slots.secondary_alias_record_index = None;
+                Some(ActorDeathRelatedAliasCleared::Secondary)
+            }
+            _ => None,
+        };
+
+        cleanups.push(ActorDeathRelatedRecordCleanup {
+            slot_index,
+            record_index,
+            placement_call: ActorDeathRecordPlacementCall {
+                record_index,
+                position: death_position,
+            },
+            cleared_alias,
+        });
+    }
+
+    cleanups
+}
+
 /// Recovered from `0f48:1c2b`.
 ///
 /// The raw cleanup checks defeated actor bytes `+27 == 0` and `+26 == 0x11`,
@@ -295,6 +399,10 @@ mod tests {
             defeated_actor_position: ActorDeathMapPosition { x: 20, y: 9 },
             player_actor_position: ActorDeathMapPosition { x: 18, y: 8 },
         }
+    }
+
+    const fn death_position() -> ActorDeathMapPosition {
+        ActorDeathMapPosition { x: 20, y: 9 }
     }
 
     #[test]
@@ -487,6 +595,110 @@ mod tests {
         );
         assert!(!plan.flushes_notice_to_display);
         assert!(plan.refreshes_player_display);
+    }
+
+    #[test]
+    fn actor_death_carried_inventory_cleanup_places_and_clears_chain() {
+        let mut carried_inventory_head = Some(42);
+
+        assert_eq!(
+            cleanup_actor_death_carried_inventory(&mut carried_inventory_head, death_position()),
+            Some(ActorDeathCarriedInventoryCleanup {
+                placement_call: ActorDeathRecordPlacementCall {
+                    record_index: 42,
+                    position: death_position(),
+                },
+                cleared_carried_inventory_head: true,
+            })
+        );
+        assert_eq!(carried_inventory_head, None);
+    }
+
+    #[test]
+    fn actor_death_carried_inventory_cleanup_skips_empty_chain() {
+        let mut carried_inventory_head = None;
+
+        assert_eq!(
+            cleanup_actor_death_carried_inventory(&mut carried_inventory_head, death_position()),
+            None
+        );
+        assert_eq!(carried_inventory_head, None);
+    }
+
+    #[test]
+    fn actor_death_related_record_cleanup_places_slots_and_clears_matching_aliases() {
+        let mut related_slots = ActorDeathRelatedRecordSlots::default();
+        related_slots.slot_records[0] = Some(3);
+        related_slots.slot_records[1] = Some(4);
+        related_slots.slot_records[5] = Some(9);
+        related_slots.primary_alias_record_index = Some(3);
+        related_slots.secondary_alias_record_index = Some(4);
+
+        let cleanups =
+            cleanup_actor_death_related_record_slots(&mut related_slots, death_position());
+
+        assert_eq!(
+            cleanups,
+            vec![
+                ActorDeathRelatedRecordCleanup {
+                    slot_index: 0,
+                    record_index: 3,
+                    placement_call: ActorDeathRecordPlacementCall {
+                        record_index: 3,
+                        position: death_position(),
+                    },
+                    cleared_alias: Some(ActorDeathRelatedAliasCleared::Primary),
+                },
+                ActorDeathRelatedRecordCleanup {
+                    slot_index: 1,
+                    record_index: 4,
+                    placement_call: ActorDeathRecordPlacementCall {
+                        record_index: 4,
+                        position: death_position(),
+                    },
+                    cleared_alias: Some(ActorDeathRelatedAliasCleared::Secondary),
+                },
+                ActorDeathRelatedRecordCleanup {
+                    slot_index: 5,
+                    record_index: 9,
+                    placement_call: ActorDeathRecordPlacementCall {
+                        record_index: 9,
+                        position: death_position(),
+                    },
+                    cleared_alias: None,
+                },
+            ]
+        );
+        assert_eq!(
+            related_slots,
+            ActorDeathRelatedRecordSlots {
+                slot_records: [None; ACTOR_DEATH_RELATED_RECORD_SLOT_COUNT],
+                primary_alias_record_index: None,
+                secondary_alias_record_index: None,
+            }
+        );
+    }
+
+    #[test]
+    fn actor_death_related_record_cleanup_preserves_nonmatching_aliases() {
+        let mut related_slots = ActorDeathRelatedRecordSlots::default();
+        related_slots.slot_records[0] = Some(3);
+        related_slots.slot_records[1] = Some(4);
+        related_slots.primary_alias_record_index = Some(30);
+        related_slots.secondary_alias_record_index = Some(40);
+
+        let cleanups =
+            cleanup_actor_death_related_record_slots(&mut related_slots, death_position());
+
+        assert_eq!(cleanups.len(), 2);
+        assert_eq!(cleanups[0].cleared_alias, None);
+        assert_eq!(cleanups[1].cleared_alias, None);
+        assert_eq!(related_slots.primary_alias_record_index, Some(30));
+        assert_eq!(related_slots.secondary_alias_record_index, Some(40));
+        assert_eq!(
+            related_slots.slot_records,
+            [None; ACTOR_DEATH_RELATED_RECORD_SLOT_COUNT]
+        );
     }
 
     #[test]
