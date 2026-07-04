@@ -866,6 +866,11 @@ translation.
   byte `+28`, and callback/status words loaded from the effect table at
   `4ca5:12df` and `4ca5:12dd`. It then calls the monster control-flag helper
   `2f51:41f9` with mode `1` for the same actor and returns `0`.
+- `0fd1e`: encounter actor generation flow. The translated setup computes the
+  loop attempt limit as `depth * 2 + 8`, caps it at `0x1e`, and when the
+  original restricted-encounter flag at `[409f:0046]` is set caps it again at
+  `0x14`. When argument `+08 == 1`, it rolls `07a53(0x16) - 1` for the initial
+  actor kind and rejects reserved kind slots `1` and `0x11` by rerolling.
 
 ## Rust Translation Policy
 
@@ -1494,6 +1499,11 @@ translation.
   depth-count helpers at `0fa7f` and `0fad1`, preserving row limits,
   zero-terminated subtype lists, first-too-deep stopping, and safe handling
   for missing Rust table entries.
+  `encounter_actor_generation_attempt_limit`,
+  `roll_encounter_actor_kind`, and
+  `roll_initial_encounter_actor_kind_excluding_reserved` translate the setup
+  portion of the `0fd1e` encounter actor generation loop, including the
+  depth-derived attempt caps and the reserved initial kind reroll rule.
   `allocate_spawn_descriptor_children`
   translates the descriptor allocation loop from `0ec48..0ed25`, including
   zero-terminated group scanning, descriptor continuation chains, high-bit

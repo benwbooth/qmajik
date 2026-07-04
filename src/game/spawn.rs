@@ -32,6 +32,13 @@ pub const SPAWN_DESCRIPTOR_APPEND_CONTINUES_FLAG: u16 = 0x0001;
 pub const ENCOUNTER_GROUP_LEADER_EFFECT_KIND: u16 = 0x8092;
 pub const ENCOUNTER_GROUP_LEADER_EFFECT_CODE: u16 = 0x03f3;
 pub const ENCOUNTER_GROUP_LEADER_CONTROL_MODE: u16 = 0x0001;
+pub const ENCOUNTER_ACTOR_GENERATION_DEPTH_MULTIPLIER: i16 = 2;
+pub const ENCOUNTER_ACTOR_GENERATION_ATTEMPT_BONUS: i16 = 8;
+pub const ENCOUNTER_ACTOR_GENERATION_ATTEMPT_LIMIT: i16 = 0x1e;
+pub const ENCOUNTER_ACTOR_GENERATION_RESTRICTED_ATTEMPT_LIMIT: i16 = 0x14;
+pub const ENCOUNTER_ACTOR_KIND_ROLL_LIMIT: u16 = 0x16;
+pub const ENCOUNTER_INITIAL_ACTOR_KIND_EXCLUDED_A: i16 = 0x01;
+pub const ENCOUNTER_INITIAL_ACTOR_KIND_EXCLUDED_B: i16 = 0x11;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct SpawnCategoryRecord<'a> {
@@ -60,6 +67,12 @@ pub struct EncounterActorVariantRecord {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub struct EncounterActorSubtypeRecord {
     pub minimum_depth_byte_04: u8,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct EncounterActorKindRollOutcome {
+    pub actor_kind: i16,
+    pub rejected_reserved_actor_kinds: Vec<i16>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -322,6 +335,58 @@ pub fn encounter_actor_subtype_count_for_depth(
     }
 
     count
+}
+
+pub fn encounter_actor_generation_attempt_limit(
+    dungeon_depth: i16,
+    restricted_encounter_count: bool,
+) -> i16 {
+    let raw_attempts = dungeon_depth
+        .wrapping_mul(ENCOUNTER_ACTOR_GENERATION_DEPTH_MULTIPLIER)
+        .wrapping_add(ENCOUNTER_ACTOR_GENERATION_ATTEMPT_BONUS);
+    let attempts = if raw_attempts > ENCOUNTER_ACTOR_GENERATION_ATTEMPT_LIMIT {
+        ENCOUNTER_ACTOR_GENERATION_ATTEMPT_LIMIT
+    } else {
+        raw_attempts
+    };
+
+    if restricted_encounter_count && attempts > ENCOUNTER_ACTOR_GENERATION_RESTRICTED_ATTEMPT_LIMIT
+    {
+        ENCOUNTER_ACTOR_GENERATION_RESTRICTED_ATTEMPT_LIMIT
+    } else {
+        attempts
+    }
+}
+
+pub fn roll_encounter_actor_kind<F>(one_to_limit: &mut F) -> i16
+where
+    F: FnMut(u16) -> u16,
+{
+    one_to_limit(ENCOUNTER_ACTOR_KIND_ROLL_LIMIT).wrapping_sub(1) as i16
+}
+
+pub fn roll_initial_encounter_actor_kind_excluding_reserved<F>(
+    mut one_to_limit: F,
+) -> EncounterActorKindRollOutcome
+where
+    F: FnMut(u16) -> u16,
+{
+    let mut rejected_reserved_actor_kinds = Vec::new();
+
+    loop {
+        let actor_kind = roll_encounter_actor_kind(&mut one_to_limit);
+        if actor_kind == ENCOUNTER_INITIAL_ACTOR_KIND_EXCLUDED_A
+            || actor_kind == ENCOUNTER_INITIAL_ACTOR_KIND_EXCLUDED_B
+        {
+            rejected_reserved_actor_kinds.push(actor_kind);
+            continue;
+        }
+
+        return EncounterActorKindRollOutcome {
+            actor_kind,
+            rejected_reserved_actor_kinds,
+        };
+    }
 }
 
 pub fn resolve_spawn_table_selection(
@@ -1554,6 +1619,78 @@ mod tests {
         assert_eq!(
             encounter_actor_subtype_count_for_depth(&[1, 7, 0], &subtype_records, 30),
             1
+        );
+    }
+
+    #[test]
+    fn encounter_actor_generation_attempt_limit_matches_original_depth_formula() {
+        assert_eq!(encounter_actor_generation_attempt_limit(1, false), 10);
+        assert_eq!(encounter_actor_generation_attempt_limit(11, false), 30);
+        assert_eq!(encounter_actor_generation_attempt_limit(12, false), 30);
+        assert_eq!(encounter_actor_generation_attempt_limit(30, false), 30);
+
+        assert_eq!(encounter_actor_generation_attempt_limit(6, true), 20);
+        assert_eq!(encounter_actor_generation_attempt_limit(7, true), 20);
+        assert_eq!(encounter_actor_generation_attempt_limit(30, true), 20);
+
+        assert_eq!(encounter_actor_generation_attempt_limit(-5, false), -2);
+    }
+
+    #[test]
+    fn roll_encounter_actor_kind_matches_original_zero_based_roll() {
+        let mut limits = Vec::new();
+        let mut one_to_limit = |limit| {
+            limits.push(limit);
+            0x16
+        };
+
+        assert_eq!(roll_encounter_actor_kind(&mut one_to_limit), 0x15);
+        assert_eq!(limits, [ENCOUNTER_ACTOR_KIND_ROLL_LIMIT]);
+    }
+
+    #[test]
+    fn roll_initial_encounter_actor_kind_rejects_reserved_kinds() {
+        let mut limits = Vec::new();
+        let mut rolls = [2, 0x12, 7].into_iter();
+
+        let outcome = roll_initial_encounter_actor_kind_excluding_reserved(|limit| {
+            limits.push(limit);
+            rolls.next().unwrap()
+        });
+
+        assert_eq!(
+            outcome,
+            EncounterActorKindRollOutcome {
+                actor_kind: 6,
+                rejected_reserved_actor_kinds: vec![
+                    ENCOUNTER_INITIAL_ACTOR_KIND_EXCLUDED_A,
+                    ENCOUNTER_INITIAL_ACTOR_KIND_EXCLUDED_B,
+                ],
+            }
+        );
+        assert_eq!(
+            limits,
+            [
+                ENCOUNTER_ACTOR_KIND_ROLL_LIMIT,
+                ENCOUNTER_ACTOR_KIND_ROLL_LIMIT,
+                ENCOUNTER_ACTOR_KIND_ROLL_LIMIT,
+            ]
+        );
+    }
+
+    #[test]
+    fn roll_initial_encounter_actor_kind_accepts_nonreserved_kind() {
+        let outcome = roll_initial_encounter_actor_kind_excluding_reserved(|limit| {
+            assert_eq!(limit, ENCOUNTER_ACTOR_KIND_ROLL_LIMIT);
+            1
+        });
+
+        assert_eq!(
+            outcome,
+            EncounterActorKindRollOutcome {
+                actor_kind: 0,
+                rejected_reserved_actor_kinds: Vec::new(),
+            }
         );
     }
 
