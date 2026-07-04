@@ -1631,6 +1631,23 @@ translation.
   detached cloned item links, child-effect copying, cloned-child prepending,
   old cloned child-head previous-link repair, and the helper's returned cloned
   item record.
+- `qmajik::game::item_action::{throw_split_stackable_item,
+  remove_cloned_stack_count_effect}`: translated the split-stack throw branch of
+  `127b:1853` entered at `142d3` when the selected item's stack-count effect
+  count word `+12` is not `1`. It decrements the original stack-count effect
+  `+12`, clones one item off the stack via `127b:3d86`, copies the actor map
+  position bytes `+2b/+2c` into clone bytes `+0d/+0e`, then re-finds the clone's
+  copied stack-count effect (`41d:2648`, matching effect kind byte `+08` ==
+  `0x0a`) and detaches it: the clone child-head advance at `14338`, the
+  `127b:32c1` doubly-linked unlink of the effect from its neighbors, and the
+  cleared self-links of the removed record. The shared throw tail at `14367`
+  emits the `nice toss` message, the projectile visual code `0x03ee` on the
+  original selected item, and the projectile-service call on the clone, then
+  charges the half-plus-one turn delay. `337f:767`'s free-list bookkeeping
+  (freed marker `+0c` == `0x80` plus the global free list at `513b:01c8`) and
+  the post-throw `1de8:2d71` actor call remain memory-management/service
+  boundaries; only the gameplay-visible cloned stack-count effect detachment is
+  modeled.
 - `qmajik::game::item_action::plan_hand_and_pack_item_selection_options`:
   translated the option-append rules from the hand-and-pack selector helper
   `127b:1c43`, including right/left detail labels, primary and secondary

@@ -363,6 +363,37 @@ pub struct StackableItemCloneOutcome {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ThrowSplitStackContext {
+    pub actor_record: usize,
+    pub source_item_record: usize,
+    pub source_stack_count_effect_record: usize,
+    pub actor_map_position: ActorMapPosition,
+    pub target_map_position: ActorMapPosition,
+    pub actor_turn_delay_before: u16,
+    pub movement_turn_delay_cost: i16,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ThrowClonedStackCountEffectRemoval {
+    pub cloned_effect_record: usize,
+    pub was_cloned_child_head: bool,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ThrowSplitStackOutcome {
+    pub source_stack_remaining_count_after: u16,
+    pub cloned_item_record: usize,
+    pub cloned_stack_count_effect_removal: Option<ThrowClonedStackCountEffectRemoval>,
+    pub item_position_update: ThrowItemPositionUpdate,
+    pub messages: Vec<ThrowCommandMessage>,
+    pub projectile_visual_effect: ThrowProjectileVisualEffectPlan,
+    pub projectile_call: ThrowProjectileCallPlan,
+    pub applied_turn_delay: i16,
+    pub accumulated_turn_delay: u16,
+    pub final_dos_return: i16,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ZapCommandMessage {
     CurrentActorStatusNotice,
     TooConfusedToZap,
@@ -1140,6 +1171,118 @@ pub fn clone_stackable_item_record(
         cloned_item_record,
         cloned_child_effect_records,
         stopped_at_invalid_child_link,
+    })
+}
+
+/// Translation of the split-stack throw branch of `127b:1853` (`14003`), entered
+/// at `142d3` when the selected item's stack-count effect count word `+12` is not
+/// `1`. It decrements the original stack-count effect, clones one item off the
+/// stack via `127b:3d86`, moves the clone to the actor map position, then removes
+/// the clone's copied stack-count effect so the thrown clone is a single item.
+/// The shared throw tail at `14367` emits `nice toss`, the projectile visual on
+/// the original selected item, and the projectile-service call on the clone,
+/// then charges half-plus-one turn delay. `337f:767`'s free-list bookkeeping is
+/// left as a memory-management boundary; only the gameplay-visible detachment of
+/// the cloned stack-count effect is modeled.
+pub fn throw_split_stackable_item(
+    item_records: &mut Vec<StackableItemRecord>,
+    child_effect_records: &mut Vec<StackableItemChildEffectRecord>,
+    context: ThrowSplitStackContext,
+) -> Option<ThrowSplitStackOutcome> {
+    // `dec word [es:bx+0x12]` on the original stack-count effect.
+    let source_stack_remaining_count_after = {
+        let source_effect =
+            child_effect_records.get_mut(context.source_stack_count_effect_record)?;
+        source_effect.effect_magnitude = source_effect.effect_magnitude.wrapping_sub(1);
+        source_effect.effect_magnitude
+    };
+
+    // `127b:3d86` clone of the stackable item, including its copied child effects.
+    let clone = clone_stackable_item_record(
+        item_records,
+        child_effect_records,
+        context.source_item_record,
+    )?;
+    let cloned_item_record = clone.cloned_item_record;
+
+    // Copy actor map position bytes `+2b/+2c` into clone bytes `+0d/+0e`.
+    item_records[cloned_item_record].map_position = context.actor_map_position;
+
+    // Detach the clone's copied stack-count effect so the thrown clone is single.
+    let cloned_stack_count_effect_removal =
+        remove_cloned_stack_count_effect(item_records, child_effect_records, cloned_item_record);
+
+    let applied_turn_delay = throw_success_turn_delay(context.movement_turn_delay_cost);
+
+    Some(ThrowSplitStackOutcome {
+        source_stack_remaining_count_after,
+        cloned_item_record,
+        cloned_stack_count_effect_removal,
+        item_position_update: ThrowItemPositionUpdate {
+            item_record: cloned_item_record,
+            position: context.actor_map_position,
+        },
+        messages: vec![ThrowCommandMessage::NiceToss],
+        projectile_visual_effect: ThrowProjectileVisualEffectPlan {
+            item_record: context.source_item_record,
+            visual_effect_code: THROW_PROJECTILE_VISUAL_EFFECT_CODE,
+        },
+        projectile_call: ThrowProjectileCallPlan {
+            actor_record: context.actor_record,
+            item_record: cloned_item_record,
+            target_position: context.target_map_position,
+        },
+        applied_turn_delay,
+        accumulated_turn_delay: throw_accumulated_turn_delay(
+            context.actor_turn_delay_before,
+            applied_turn_delay,
+        ),
+        final_dos_return: THROW_COMMAND_SUCCESS_DOS_RETURN,
+    })
+}
+
+/// Re-finds the clone's copied stack-count effect (`41d:2648`, matching kind byte
+/// `+08` == `0x0a`) and detaches it from the clone child list: the clone child
+/// head advance (`14338`), the `127b:32c1` doubly-linked unlink of the effect
+/// from its neighbors, and the cleared self-links of the removed record.
+fn remove_cloned_stack_count_effect(
+    item_records: &mut [StackableItemRecord],
+    child_effect_records: &mut [StackableItemChildEffectRecord],
+    cloned_item_record: usize,
+) -> Option<ThrowClonedStackCountEffectRemoval> {
+    let mut cursor = item_records[cloned_item_record].child_effect_head_record;
+    let cloned_effect_record = loop {
+        let record = cursor?;
+        let child = child_effect_records.get(record)?;
+        if child.effect_kind == THROW_ITEM_STACK_COUNT_EFFECT_CODE {
+            break record;
+        }
+        cursor = child.next_child_effect_record;
+    };
+
+    let effect_next = child_effect_records[cloned_effect_record].next_child_effect_record;
+    let effect_prev = child_effect_records[cloned_effect_record].previous_child_effect_record;
+
+    // Clone child-head advance when the stack-count effect heads the list.
+    let was_cloned_child_head =
+        item_records[cloned_item_record].child_effect_head_record == Some(cloned_effect_record);
+    if was_cloned_child_head {
+        item_records[cloned_item_record].child_effect_head_record = effect_next;
+    }
+
+    // `127b:32c1` doubly-linked unlink: repair neighbors, then clear own links.
+    if let Some(prev) = effect_prev {
+        child_effect_records[prev].next_child_effect_record = effect_next;
+    }
+    if let Some(next) = effect_next {
+        child_effect_records[next].previous_child_effect_record = effect_prev;
+    }
+    child_effect_records[cloned_effect_record].next_child_effect_record = None;
+    child_effect_records[cloned_effect_record].previous_child_effect_record = None;
+
+    Some(ThrowClonedStackCountEffectRemoval {
+        cloned_effect_record,
+        was_cloned_child_head,
     })
 }
 
@@ -2639,6 +2782,146 @@ mod tests {
         );
         assert_eq!(items.len(), 1);
         assert!(effects.is_empty());
+    }
+
+    const fn throw_split_context() -> ThrowSplitStackContext {
+        ThrowSplitStackContext {
+            actor_record: 5,
+            source_item_record: 0,
+            source_stack_count_effect_record: 0,
+            actor_map_position: ActorMapPosition::new(7, 9),
+            target_map_position: ActorMapPosition::new(20, 25),
+            actor_turn_delay_before: 100,
+            movement_turn_delay_cost: 6,
+        }
+    }
+
+    #[test]
+    fn throw_split_stack_decrements_original_and_detaches_clone_stack_effect() {
+        // Stack-count effect heads the source chain, so its clone lands at the
+        // tail of the reversed clone chain (not the clone child head).
+        let mut items = vec![stackable_item(None, None, Some(0))];
+        let mut effects = vec![
+            StackableItemChildEffectRecord {
+                effect_magnitude: 3,
+                ..stackable_item_child_effect(Some(1), None, THROW_ITEM_STACK_COUNT_EFFECT_CODE)
+            },
+            stackable_item_child_effect(None, Some(0), 0x00c0),
+        ];
+
+        let outcome = throw_split_stackable_item(&mut items, &mut effects, throw_split_context())
+            .expect("split should succeed");
+
+        assert_eq!(
+            outcome,
+            ThrowSplitStackOutcome {
+                source_stack_remaining_count_after: 2,
+                cloned_item_record: 1,
+                cloned_stack_count_effect_removal: Some(ThrowClonedStackCountEffectRemoval {
+                    cloned_effect_record: 2,
+                    was_cloned_child_head: false,
+                }),
+                item_position_update: ThrowItemPositionUpdate {
+                    item_record: 1,
+                    position: ActorMapPosition::new(7, 9),
+                },
+                messages: vec![ThrowCommandMessage::NiceToss],
+                projectile_visual_effect: ThrowProjectileVisualEffectPlan {
+                    item_record: 0,
+                    visual_effect_code: THROW_PROJECTILE_VISUAL_EFFECT_CODE,
+                },
+                projectile_call: ThrowProjectileCallPlan {
+                    actor_record: 5,
+                    item_record: 1,
+                    target_position: ActorMapPosition::new(20, 25),
+                },
+                applied_turn_delay: 4,
+                accumulated_turn_delay: 104,
+                final_dos_return: THROW_COMMAND_SUCCESS_DOS_RETURN,
+            }
+        );
+
+        // Original stack decremented but its chain untouched.
+        assert_eq!(effects[0].effect_magnitude, 2);
+        assert_eq!(effects[0].next_child_effect_record, Some(1));
+        assert_eq!(effects[1].previous_child_effect_record, Some(0));
+        assert_eq!(items[0].child_effect_head_record, Some(0));
+
+        // Clone moved to the actor position; its stack-count effect detached.
+        assert_eq!(items[1].map_position, ActorMapPosition::new(7, 9));
+        assert_eq!(items[1].child_effect_head_record, Some(3));
+        assert_eq!(effects[3].next_child_effect_record, None);
+        assert_eq!(effects[2].next_child_effect_record, None);
+        assert_eq!(effects[2].previous_child_effect_record, None);
+    }
+
+    #[test]
+    fn throw_split_stack_advances_clone_head_when_stack_effect_is_head() {
+        // Stack-count effect is last in source order, so its clone becomes the
+        // clone child head and the head-advance path runs.
+        let mut items = vec![stackable_item(None, None, Some(0))];
+        let mut effects = vec![
+            stackable_item_child_effect(Some(1), None, 0x00c0),
+            StackableItemChildEffectRecord {
+                effect_magnitude: 5,
+                ..stackable_item_child_effect(None, Some(0), THROW_ITEM_STACK_COUNT_EFFECT_CODE)
+            },
+        ];
+
+        let outcome = throw_split_stackable_item(
+            &mut items,
+            &mut effects,
+            ThrowSplitStackContext {
+                source_stack_count_effect_record: 1,
+                ..throw_split_context()
+            },
+        )
+        .expect("split should succeed");
+
+        assert_eq!(outcome.source_stack_remaining_count_after, 4);
+        assert_eq!(
+            outcome.cloned_stack_count_effect_removal,
+            Some(ThrowClonedStackCountEffectRemoval {
+                cloned_effect_record: 3,
+                was_cloned_child_head: true,
+            })
+        );
+        assert_eq!(effects[1].effect_magnitude, 4);
+        // Clone child head advanced past the removed stack-count effect.
+        assert_eq!(items[1].child_effect_head_record, Some(2));
+        assert_eq!(effects[2].previous_child_effect_record, None);
+        assert_eq!(effects[3].next_child_effect_record, None);
+        assert_eq!(effects[3].previous_child_effect_record, None);
+    }
+
+    #[test]
+    fn throw_split_stack_skips_missing_records() {
+        let mut items = vec![stackable_item(None, None, None)];
+        let mut effects = vec![stackable_item_child_effect(None, None, 0x00c0)];
+
+        assert_eq!(
+            throw_split_stackable_item(
+                &mut items,
+                &mut effects,
+                ThrowSplitStackContext {
+                    source_stack_count_effect_record: 99,
+                    ..throw_split_context()
+                },
+            ),
+            None
+        );
+
+        assert_eq!(
+            throw_split_stackable_item(
+                &mut items,
+                &mut effects,
+                ThrowSplitStackContext {
+                    source_item_record: 99,
+                    ..throw_split_context()
+                },
+            ),
+            None
+        );
     }
 
     #[test]
