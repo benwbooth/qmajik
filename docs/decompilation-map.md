@@ -454,8 +454,11 @@ translation.
   for a zero primary filter or a descriptor template word `+1d` mask match; it
   is appended a second time when the secondary filter is nonzero and descriptor
   word `+1f` matches. Carried pack items use no detail label and are skipped
-  when item record word `+10 & 0x0010` is set. The remaining body handles pack
-  chain traversal, empty-menu messaging, and the final selection-menu call.
+  when item record word `+10 & 0x0010` is set. After all candidates are scanned,
+  an empty menu emits `No applicable objects` and returns a null item. A
+  non-empty menu calls the shared selection-menu helper with prompt
+  `Which one: ` and returns that helper's selected item pointer, including null
+  on cancel.
 - `127b:4018` (`167c8` flat): carried-load score helper used by direct
   movement encumbrance. It starts with adventure-effect score helper
   `2bd6:2296` using effect code `0x0407` and base score `0`. When the actor's
@@ -1519,6 +1522,9 @@ translation.
   `127b:1c43`, including right/left detail labels, primary and secondary
   descriptor tag masks, duplicated option appends when both masks match,
   left-hand duplicate suppression, and pack-item suppression.
+- `qmajik::game::item_action::finalize_hand_and_pack_item_selection`: translated
+  the empty-menu and shared selection-menu return tail of `127b:1c43`, including
+  the `No applicable objects` message and `Which one: ` prompt.
 - `qmajik::game::viewport::{clamp_viewport_top, clamp_viewport_left}`:
   translations of clamp helpers `056b0` and `056dd`.
 - `qmajik::game::viewport::{ViewportWindow,

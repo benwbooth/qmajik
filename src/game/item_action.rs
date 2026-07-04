@@ -7,6 +7,8 @@ pub const THROW_COMMAND_CURRENT_ACTOR_STATUS_NOTICE_FLAG: u8 = 0x04;
 pub const THROW_COMMAND_BLOCKED_DOS_RETURN: i16 = 0;
 pub const RIGHT_HAND_ITEM_SELECTION_LABEL: &str = "right hand";
 pub const LEFT_HAND_ITEM_SELECTION_LABEL: &str = "left hand";
+pub const HAND_AND_PACK_NO_APPLICABLE_OBJECTS_MESSAGE: &str = "No applicable objects";
+pub const HAND_AND_PACK_SELECTION_PROMPT: &str = "Which one: ";
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct ItemSelectionDescriptorTags {
@@ -65,6 +67,34 @@ pub struct ItemSelectionOptionPlan {
     pub source: ItemSelectionOptionSource,
     pub detail_label: Option<&'static str>,
     pub match_reason: ItemSelectionMatchReason,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum HandAndPackSelectionMessage {
+    NoApplicableObjects,
+}
+
+impl HandAndPackSelectionMessage {
+    pub const fn text(self) -> &'static str {
+        match self {
+            Self::NoApplicableObjects => HAND_AND_PACK_NO_APPLICABLE_OBJECTS_MESSAGE,
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum HandAndPackSelectionDecision {
+    NoApplicableOptions,
+    Cancelled,
+    SelectedItem { item_record: usize },
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct HandAndPackSelectionFinalizeOutcome {
+    pub decision: HandAndPackSelectionDecision,
+    pub message: Option<HandAndPackSelectionMessage>,
+    pub selection_prompt: Option<&'static str>,
+    pub selected_item_record: Option<usize>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -206,6 +236,35 @@ fn append_item_selection_options(
             detail_label: source.detail_label(),
             match_reason: ItemSelectionMatchReason::SecondaryMask,
         });
+    }
+}
+
+pub const fn finalize_hand_and_pack_item_selection(
+    option_count: usize,
+    selected_item_record: Option<usize>,
+) -> HandAndPackSelectionFinalizeOutcome {
+    if option_count == 0 {
+        return HandAndPackSelectionFinalizeOutcome {
+            decision: HandAndPackSelectionDecision::NoApplicableOptions,
+            message: Some(HandAndPackSelectionMessage::NoApplicableObjects),
+            selection_prompt: None,
+            selected_item_record: None,
+        };
+    }
+
+    match selected_item_record {
+        Some(item_record) => HandAndPackSelectionFinalizeOutcome {
+            decision: HandAndPackSelectionDecision::SelectedItem { item_record },
+            message: None,
+            selection_prompt: Some(HAND_AND_PACK_SELECTION_PROMPT),
+            selected_item_record: Some(item_record),
+        },
+        None => HandAndPackSelectionFinalizeOutcome {
+            decision: HandAndPackSelectionDecision::Cancelled,
+            message: None,
+            selection_prompt: Some(HAND_AND_PACK_SELECTION_PROMPT),
+            selected_item_record: None,
+        },
     }
 }
 
@@ -500,6 +559,51 @@ mod tests {
         );
 
         assert!(options.is_empty());
+    }
+
+    #[test]
+    fn hand_and_pack_selection_finalize_reports_empty_option_list() {
+        let outcome = finalize_hand_and_pack_item_selection(0, Some(99));
+
+        assert_eq!(
+            outcome,
+            HandAndPackSelectionFinalizeOutcome {
+                decision: HandAndPackSelectionDecision::NoApplicableOptions,
+                message: Some(HandAndPackSelectionMessage::NoApplicableObjects),
+                selection_prompt: None,
+                selected_item_record: None,
+            }
+        );
+        assert_eq!(
+            outcome.message.map(HandAndPackSelectionMessage::text),
+            Some(HAND_AND_PACK_NO_APPLICABLE_OBJECTS_MESSAGE)
+        );
+    }
+
+    #[test]
+    fn hand_and_pack_selection_finalize_opens_prompt_and_accepts_cancel() {
+        assert_eq!(
+            finalize_hand_and_pack_item_selection(3, None),
+            HandAndPackSelectionFinalizeOutcome {
+                decision: HandAndPackSelectionDecision::Cancelled,
+                message: None,
+                selection_prompt: Some(HAND_AND_PACK_SELECTION_PROMPT),
+                selected_item_record: None,
+            }
+        );
+    }
+
+    #[test]
+    fn hand_and_pack_selection_finalize_returns_selected_item_record() {
+        assert_eq!(
+            finalize_hand_and_pack_item_selection(3, Some(42)),
+            HandAndPackSelectionFinalizeOutcome {
+                decision: HandAndPackSelectionDecision::SelectedItem { item_record: 42 },
+                message: None,
+                selection_prompt: Some(HAND_AND_PACK_SELECTION_PROMPT),
+                selected_item_record: Some(42),
+            }
+        );
     }
 
     #[test]
