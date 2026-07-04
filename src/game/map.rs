@@ -280,6 +280,51 @@ pub fn tile_is_code_2_with_four_code_2_neighbors(map: &GameMap, center: Position
     }
 }
 
+/// Keypad-direction deltas indexed 1..=9 (0 and out-of-range unused), decoded
+/// from the segment `4057` dx/dy tables — matches [`crate::game::direction`].
+const KEYPAD_DELTAS: [(i16, i16); 10] = [
+    (0, 0),   // 0 unused
+    (-1, 1),  // 1 down-left
+    (0, 1),   // 2 down
+    (1, 1),   // 3 down-right
+    (-1, 0),  // 4 left
+    (0, 0),   // 5 center
+    (1, 0),   // 6 right
+    (-1, -1), // 7 up-left
+    (0, -1),  // 8 up
+    (1, -1),  // 9 up-right
+];
+
+fn code_2_quad_at_offset(map: &GameMap, center: Position, dx: i16, dy: i16) -> i16 {
+    let x = center.x as i16 + dx;
+    let y = center.y as i16 + dy;
+    if x < 0 || y < 0 {
+        return 0;
+    }
+    tile_is_code_2_with_four_code_2_neighbors(map, Position::new(x as u16, y as u16))
+}
+
+/// Translation of the axis code-2-quad check `1e452`. For a `direction` keypad
+/// index it evaluates the exactly-four-code-2-neighbors predicate (`1e315`) at
+/// three tiles — the center, the neighbor one step along `direction`, and the
+/// neighbor one step along the opposite direction (`10 - direction`, decoded from
+/// the segment `4ca5` chain `+0x19cd`) — sums the three results, and returns `1`
+/// when the sum is `>= 2`, else `0`.
+pub fn tile_axis_code_2_quad_majority(map: &GameMap, center: Position, direction: usize) -> i16 {
+    let (dx, dy) = KEYPAD_DELTAS[direction];
+    let (odx, ody) = KEYPAD_DELTAS[10 - direction];
+
+    let sum = tile_is_code_2_with_four_code_2_neighbors(map, center)
+        + code_2_quad_at_offset(map, center, dx, dy)
+        + code_2_quad_at_offset(map, center, odx, ody);
+
+    if sum >= 2 {
+        1
+    } else {
+        0
+    }
+}
+
 /// Translation of the code-2 neighbor counter `1e26a`. When the center tile is
 /// terrain code 2 it counts how many of the eight surrounding tiles are also code
 /// 2 and returns that count; otherwise it returns `0`. The DOS routine rings the
@@ -490,6 +535,39 @@ mod tests {
         map.set_tile_word6(Position::new(21, 21), 5); // non-matching
 
         assert_eq!(count_code_2_neighbors_of_code_2_tile(&map, center), 3);
+    }
+
+    #[test]
+    fn tile_axis_code_2_quad_majority_counts_direction_and_opposite() {
+        let mut map = GameMap::new();
+        // Make the down-neighbor (20,21) and up-neighbor (20,19) each a code-2
+        // tile with exactly four code-2 (diagonal) neighbors; leave center empty.
+        for p in [
+            (20, 21),
+            (20, 19), // the two quad centers
+            (19, 20),
+            (21, 20), // shared diagonals
+            (19, 22),
+            (21, 22), // (20,21) diagonals
+            (19, 18),
+            (21, 18), // (20,19) diagonals
+        ] {
+            map.set_tile_word6(Position::new(p.0, p.1), 2);
+        }
+
+        // direction 2 = down; opposite 8 = up. Center not a quad center, but both
+        // the down and up neighbors are -> sum 2 -> returns 1.
+        assert_eq!(
+            tile_axis_code_2_quad_majority(&map, Position::new(20, 20), 2),
+            1
+        );
+
+        // Empty map -> no quad centers -> 0.
+        let empty = GameMap::new();
+        assert_eq!(
+            tile_axis_code_2_quad_majority(&empty, Position::new(20, 20), 2),
+            0
+        );
     }
 
     #[test]

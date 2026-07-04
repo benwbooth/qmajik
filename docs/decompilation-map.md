@@ -1765,6 +1765,13 @@ translation.
   full-grid coordinate clamps `20b97` (x to `0..=0x63`) and `20bc4` (y to
   `0..=0x31`). Negatives clamp to `0`, over-max values to the max. These bound
   the whole grid including the border, unlike the playable `1..=0x62`/`1..=0x30`.
+- `qmajik::game::map::tile_axis_code_2_quad_majority`: translation of the axis
+  code-2-quad check `1e452`. For a `direction` keypad index it evaluates the
+  exactly-four-code-2-neighbors predicate (`1e315`) at three tiles — the center,
+  the neighbor one step along `direction`, and the neighbor one step along the
+  opposite direction (`10 - direction`, decoded from the segment `4ca5` chain
+  `+0x19cd`, which maps each keypad direction to its opposite) — sums the three
+  results, and returns `1` when the sum is `>= 2`, else `0`.
 - `qmajik::game::map::tile_is_code_2_with_four_code_2_neighbors`: translation of
   the exactly-four-code-2-neighbors predicate `1e315`. It shares the ring walk of
   `1e26a` but returns `1` only when the center tile is code 2 and *exactly* four
