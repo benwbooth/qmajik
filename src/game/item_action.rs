@@ -484,6 +484,69 @@ pub struct LoadoutItemSelectionOutcome {
 /// inclusion in the continuation-effect menu `172e9`.
 pub const CONTINUATION_MENU_EFFECT_CODE: u16 = 0x0464;
 
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum ActorItemRemovalOutcome {
+    /// Item is in neither hand: detach it from the carried inventory
+    /// (`127b:3327` / `detach_carried_inventory_item`). DOS returns `0`.
+    CarriedInventoryDetach,
+    /// Item is in a hand slot but its removal visual (`0x03eb`) reported blocked:
+    /// charge the movement turn-delay cost into `+0x24` and return `1`.
+    HandRemovalBlocked {
+        blocked_slot: ThrowEquipmentSlot,
+        turn_delay_cost: i16,
+        accumulated_turn_delay: u16,
+    },
+    /// Item was cleared from the hand slot(s) it occupied; DOS returns `0`.
+    HandSlotsCleared { cleared: Vec<ThrowEquipmentSlot> },
+}
+
+/// Translation of the actor item-removal helper `2b842`. It checks the actor
+/// loadout hand slots (`+0x1c`: right `+0x00/+0x02`, left `+0x04/+0x06`). If the
+/// item is in neither hand it plans a carried-inventory detach (`127b:3327`).
+/// Otherwise, for each occupied hand slot in right-then-left order, it applies the
+/// held-removal visual (`0x03eb`, `41d:3223`): if that reports blocked it charges
+/// the movement turn-delay cost (`2bd6:2237`) into `+0x24` and stops (DOS returns
+/// `1`); otherwise it clears the slot. The removal-visual blocked results and the
+/// turn-delay cost are supplied by the caller (boundaries).
+pub fn plan_actor_item_removal(
+    item_in_right_hand: bool,
+    item_in_left_hand: bool,
+    right_removal_blocked: bool,
+    left_removal_blocked: bool,
+    turn_delay_before: u16,
+    turn_delay_cost: i16,
+) -> ActorItemRemovalOutcome {
+    if !item_in_right_hand && !item_in_left_hand {
+        return ActorItemRemovalOutcome::CarriedInventoryDetach;
+    }
+
+    let mut cleared = Vec::new();
+
+    if item_in_right_hand {
+        if right_removal_blocked {
+            return ActorItemRemovalOutcome::HandRemovalBlocked {
+                blocked_slot: ThrowEquipmentSlot::RightHand,
+                turn_delay_cost,
+                accumulated_turn_delay: turn_delay_before.wrapping_add(turn_delay_cost as u16),
+            };
+        }
+        cleared.push(ThrowEquipmentSlot::RightHand);
+    }
+
+    if item_in_left_hand {
+        if left_removal_blocked {
+            return ActorItemRemovalOutcome::HandRemovalBlocked {
+                blocked_slot: ThrowEquipmentSlot::LeftHand,
+                turn_delay_cost,
+                accumulated_turn_delay: turn_delay_before.wrapping_add(turn_delay_cost as u16),
+            };
+        }
+        cleared.push(ThrowEquipmentSlot::LeftHand);
+    }
+
+    ActorItemRemovalOutcome::HandSlotsCleared { cleared }
+}
+
 /// Linked-entity flag `+0x2d & 0x80`: the entity is hidden and is not placed by
 /// the linked-entity placement `2bbf6`.
 pub const LINKED_ENTITY_HIDDEN_FLAG: u16 = 0x0080;
@@ -3981,6 +4044,47 @@ mod tests {
         assert_eq!(cleared, Vec::<usize>::new());
         // Untouched: no chain referenced it.
         assert_eq!(items[0].inventory_flags, ITEM_INVENTORY_MARK_FLAG);
+    }
+
+    #[test]
+    fn actor_item_removal_handles_hands_and_carried() {
+        // In neither hand -> carried detach.
+        assert_eq!(
+            plan_actor_item_removal(false, false, false, false, 100, 6),
+            ActorItemRemovalOutcome::CarriedInventoryDetach
+        );
+        // In right hand, not blocked -> right cleared.
+        assert_eq!(
+            plan_actor_item_removal(true, false, false, false, 100, 6),
+            ActorItemRemovalOutcome::HandSlotsCleared {
+                cleared: vec![ThrowEquipmentSlot::RightHand],
+            }
+        );
+        // In both hands, not blocked -> both cleared.
+        assert_eq!(
+            plan_actor_item_removal(true, true, false, false, 100, 6),
+            ActorItemRemovalOutcome::HandSlotsCleared {
+                cleared: vec![ThrowEquipmentSlot::RightHand, ThrowEquipmentSlot::LeftHand],
+            }
+        );
+        // In right hand, blocked -> charge delay, return 1 (not cleared).
+        assert_eq!(
+            plan_actor_item_removal(true, false, true, false, 100, 6),
+            ActorItemRemovalOutcome::HandRemovalBlocked {
+                blocked_slot: ThrowEquipmentSlot::RightHand,
+                turn_delay_cost: 6,
+                accumulated_turn_delay: 106,
+            }
+        );
+        // In left hand only, blocked -> charge delay for left.
+        assert_eq!(
+            plan_actor_item_removal(false, true, false, true, 100, 6),
+            ActorItemRemovalOutcome::HandRemovalBlocked {
+                blocked_slot: ThrowEquipmentSlot::LeftHand,
+                turn_delay_cost: 6,
+                accumulated_turn_delay: 106,
+            }
+        );
     }
 
     #[test]

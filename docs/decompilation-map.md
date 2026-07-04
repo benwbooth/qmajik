@@ -1686,6 +1686,14 @@ translation.
   that is null or the entity's flag byte `+0x2d` has the hidden bit `0x80` set it
   does nothing, otherwise it plans a placement call (`0x21b3:0229`, a boundary)
   for the entity at its position bytes `+0x2b/+0x2c` with byte `+0x2e`.
+- `qmajik::game::item_action::plan_actor_item_removal`: translation of the actor
+  item-removal helper `2b842`. It checks the loadout hand slots (`+0x1c`: right
+  `+0x00/+0x02`, left `+0x04/+0x06`); if the item is in neither hand it plans a
+  carried-inventory detach (`127b:3327`). Otherwise, for each occupied hand slot
+  in right-then-left order it applies the held-removal visual (`0x03eb`): if that
+  reports blocked it charges the movement turn-delay cost (`2bd6:2237`) into
+  `+0x24` and returns `1`, else clears the slot. Visual-blocked results and the
+  turn-delay cost are caller-supplied boundaries.
 - `qmajik::game::item_action::plan_effect_callback_dispatches`: translation of the
   dispatch-identification core of the callback processor `34fc9`. It walks a
   child-effect list, repeatedly finds the next kind-`0x408` effect (`0x6818` /
