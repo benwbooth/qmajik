@@ -1744,6 +1744,12 @@ translation.
   back at the record. The DOS routine prepends to the global head at `4057:0131`;
   the head is a parameter here so the caller supplies whichever list. Invalid
   record indices are a no-op, matching the DOS null-record guard.
+- `qmajik::game::map::all_surrounding_tiles_match_code_3`: translation of the
+  3x3 terrain check `2e64c`. It reads the nine tile cells in the `x-1..=x+1` by
+  `y-1..=y+1` block around a center (tile grid `4057:0108`, column stride
+  `0x190`, tile stride 8) and returns `1` only when every one has `word6 == 3`,
+  else `0`. The DOS routine skips bounds checks; the port fails the check on an
+  out-of-range neighbor, matching interior-only callers.
 - `qmajik::game::movement::project_and_clamp_map_target`: translation of the
   position-projection helper `2d8e4`. It projects a base position by `scale`
   steps along a direction using the segment `4057` direction-delta tables

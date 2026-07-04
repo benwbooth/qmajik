@@ -210,9 +210,75 @@ pub fn clear_map_tile_feature_chain(
     })
 }
 
+/// Terrain code every tile in the 3x3 block must hold for `2e64c` to return `1`.
+pub const SURROUNDING_TERRAIN_MATCH_CODE: u16 = 3;
+
+/// Translation of the 3x3 terrain check `2e64c`. It reads the nine tile cells in
+/// the `x-1..=x+1` by `y-1..=y+1` block around `center` and returns `1` only when
+/// every one has `word6 == 3`, otherwise `0`. The DOS routine indexes the tile
+/// grid directly without bounds checks; here an out-of-range neighbor makes the
+/// check fail (returns `0`), matching callers that only test interior centers.
+pub fn all_surrounding_tiles_match_code_3(map: &GameMap, center: Position) -> i16 {
+    for dx in -1..=1i16 {
+        for dy in -1..=1i16 {
+            let x = center.x as i16 + dx;
+            let y = center.y as i16 + dy;
+            if x < 0 || y < 0 {
+                return 0;
+            }
+
+            let position = Position::new(x as u16, y as u16);
+            match map.tile_cell(position) {
+                Some(cell) if cell.word6 == SURROUNDING_TERRAIN_MATCH_CODE => {}
+                _ => return 0,
+            }
+        }
+    }
+
+    1
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn all_surrounding_tiles_match_code_3_detects_full_block() {
+        let mut map = GameMap::new();
+        for x in 9..=11 {
+            for y in 9..=11 {
+                assert!(map.set_tile_word6(Position::new(x, y), 3));
+            }
+        }
+
+        assert_eq!(
+            all_surrounding_tiles_match_code_3(&map, Position::new(10, 10)),
+            1
+        );
+
+        // A single mismatching neighbor fails the check.
+        map.set_tile_word6(Position::new(11, 11), 2);
+        assert_eq!(
+            all_surrounding_tiles_match_code_3(&map, Position::new(10, 10)),
+            0
+        );
+    }
+
+    #[test]
+    fn all_surrounding_tiles_match_code_3_rejects_edge_center() {
+        let mut map = GameMap::new();
+        for x in 0..=1 {
+            for y in 0..=1 {
+                map.set_tile_word6(Position::new(x, y), 3);
+            }
+        }
+
+        // Center (0, 0) has out-of-range neighbors, so the check fails.
+        assert_eq!(
+            all_surrounding_tiles_match_code_3(&map, Position::new(0, 0)),
+            0
+        );
+    }
 
     #[test]
     fn grid_sizes_match_decompiled_allocations() {
