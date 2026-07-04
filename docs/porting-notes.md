@@ -46,13 +46,15 @@
   records selector `0`; and current-player occupied-actor interaction records
   attack-hit selector `1`. Melee hit attempts and current-player wall-digging
   both record selector `4`; wall-digging reaches it when a held digging tool is
-  used against wall terrain. Actor advancement level-up records selector `8`.
+  used against wall terrain. Actor advancement level-up records selector `8`;
+  player death records selector `20`.
   Selector `6` maps to `OriginalSoundEffect::TrapDoorNearMiss`, a rising PC
   speaker sweep. Selector `0` maps to `OriginalSoundEffect::RollingCaveRumble`;
   selector `1` maps to `OriginalSoundEffect::LongRumbleRoll`; selector `4`
   maps to `OriginalSoundEffect::ChaoticSparkle`; selector `8` maps to
-  `OriginalSoundEffect::ShortRisingSweep`. Those non-trap-door names are
-  recovered waveform names that now have concrete gameplay callers. Mapping the
-  remaining selector names to roguelike events remains pending as more callers
-  are decompiled. Host-duration calibration for the original DOS delay units
-  also remains pending.
+  `OriginalSoundEffect::ShortRisingSweep`; selector `20` maps to
+  `OriginalSoundEffect::InterruptibleDeepPulseSequence`. Those non-trap-door
+  names are recovered waveform names that now have concrete gameplay callers.
+  Mapping the remaining selector names to roguelike events remains pending as
+  more callers are decompiled. Host-duration calibration for the original DOS
+  delay units also remains pending.

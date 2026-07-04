@@ -1,4 +1,5 @@
 pub mod combat;
+pub mod death;
 pub mod direction;
 pub mod linked_record;
 pub mod map;

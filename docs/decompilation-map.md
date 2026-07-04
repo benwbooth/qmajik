@@ -936,6 +936,21 @@ translation.
   bytes `+02/+08` with a better threshold for strength-growth archetypes,
   emitting `you feel sturdier` on success. The remaining boundary in this
   routine is the concrete current-actor display refresh call pair.
+- `0f48:1a4b` (`10ecb` flat): actor death cleanup. The translated entry slice
+  returns zero immediately when defeated actor byte `+2d & 0x80` is already
+  set. When the defeated actor is the player actor at global pointer
+  `[4057:0143]/[4057:0145]`, it emits `you are dead, hit <esc> to exit game`,
+  plays PC speaker selector `20`, repeatedly emits `press escape key!` while
+  reading keys through `041d:3114`, and calls `3874:19b3` after escape
+  (`0x1b`). When the acting actor `[4057:0135]/[4057:0137]` is the player actor
+  and the defeated actor has no pending target pointer in `+0c/+0e`, it adds
+  the defeated actor body experience longword `+14/+16` into the player body
+  experience longword with dword wrapping, refreshes the player experience
+  display through `3874:01e4`, and calls actor advancement helper `0f48:1724`.
+  When the player defeats an actor with non-null `+0c/+0e`, it emits
+  `some way to treat your pets!` instead of awarding experience. Later slices
+  in this routine handle visible death text, map/object removal, related-slot
+  cleanup, dropped item/object creation, and actor-list unlinking.
 - `0f486`: interaction/inspect alignment-name helper. It checks the actor for
   illusion/disguise effect code `0x043d`; when present it rolls `07a53(9)` and
   uses the one-based result minus one as an index into the nine-entry alignment
@@ -1035,7 +1050,8 @@ translation.
   current-player successful-step path; selector `1` is now tied to the
   current-player occupied-actor attack-hit path; selector `4` is now tied to
   both the melee hit-attempt opening and the current-player wall-digging path;
-  selector `8` is now tied to actor advancement level-up.
+  selector `8` is now tied to actor advancement level-up; selector `20` is now
+  tied to player death.
   Other selector-to-gameplay mappings will be named more specifically as their
   callers are recovered.
 - `qmajik::game::progression::{
@@ -1047,6 +1063,11 @@ translation.
   the level-up PC speaker selector, mana/hit-point growth formulas, visible
   stat-name strings, archetype-gated ability rolls, byte/word wrapping updates,
   and multi-level advancement until experience or cap blocks further growth.
+- `qmajik::game::death::plan_actor_death_entry`: translation of the entry
+  slice of actor death cleanup `0f48:1a4b`, including the disabled-actor early
+  return, player-death prompt/sound/escape-key loop plan, player-only defeated
+  actor experience award with dword wrapping, player experience display refresh,
+  actor advancement call, and the tamed/pet mistreatment warning path.
 - `qmajik::game::map::Position::is_playable`: translation of bounds check
   `09854`.
 - `qmajik::game::map::GameMap::new`: translation of the proven `041d3`

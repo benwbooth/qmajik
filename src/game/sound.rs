@@ -5,6 +5,7 @@ pub const CURRENT_ACTOR_WALL_DIGGING_SOUND_SELECTOR: u16 = 4;
 pub const TRAP_DOOR_NEAR_MISS_SOUND_SELECTOR: u16 = 6;
 pub const ACTOR_ADVANCEMENT_SOUND_SELECTOR: u16 = 8;
 pub const SPECIAL_TERRAIN_SLIDE_SOUND_SELECTOR: u16 = 10;
+pub const PLAYER_DEATH_SOUND_SELECTOR: u16 = 20;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum OriginalSoundEffect {
@@ -54,7 +55,7 @@ impl OriginalSoundEffect {
             17 => Some(Self::TripleLowDrone),
             18 => Some(Self::InterruptibleAlarmPulseSequence),
             19 => Some(Self::AlternatingWindRumble),
-            20 => Some(Self::InterruptibleDeepPulseSequence),
+            PLAYER_DEATH_SOUND_SELECTOR => Some(Self::InterruptibleDeepPulseSequence),
             _ => None,
         }
     }
@@ -583,6 +584,14 @@ mod tests {
         assert_eq!(
             OriginalSoundEffect::from_selector(CURRENT_ACTOR_WALL_DIGGING_SOUND_SELECTOR),
             Some(OriginalSoundEffect::ChaoticSparkle)
+        );
+    }
+
+    #[test]
+    fn player_death_sound_selector_maps_to_recovered_deep_pulse() {
+        assert_eq!(
+            OriginalSoundEffect::from_selector(PLAYER_DEATH_SOUND_SELECTOR),
+            Some(OriginalSoundEffect::InterruptibleDeepPulseSequence)
         );
     }
 
