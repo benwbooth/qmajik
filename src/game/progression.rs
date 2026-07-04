@@ -8,6 +8,7 @@ pub const ACTOR_ADVANCEMENT_HIT_POINT_GAIN_BONUS: u16 = 3;
 pub const ACTOR_ADVANCEMENT_ABILITY_GAIN_ROLL_LIMIT: u16 = 0x14;
 pub const ACTOR_ADVANCEMENT_COMMON_ABILITY_GAIN_ROLL_MAX_EXCLUSIVE: u16 = 6;
 pub const ACTOR_ADVANCEMENT_STURDINESS_SECONDARY_ROLL_MAX_EXCLUSIVE: u16 = 3;
+pub const ACTOR_ADVANCEMENT_DOS_RETURN: i16 = 0;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ActorAdvancementGate {
@@ -92,6 +93,38 @@ pub struct ActorAdvancementGrowthOutcome {
     pub hit_point_gain: u16,
     pub ability_rolls: Vec<ActorAdvancementAbilityRoll>,
     pub refresh_current_actor_display: bool,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ActorAdvancementState {
+    /// Original actor byte `+26`.
+    pub actor_archetype: u8,
+    /// Original actor byte `+28`.
+    pub current_power: u8,
+    /// Original actor body longword `+14/+16`.
+    pub experience: u32,
+    pub body: ActorAdvancementBodyState,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ActorAdvancementExitReason {
+    NeedsMoreExperience,
+    AtPowerCap,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ActorAdvancementStepOutcome {
+    pub power_before: u8,
+    pub gate: ActorAdvancementPowerGatePlan,
+    pub growth: ActorAdvancementGrowthOutcome,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ActorAdvancementRunOutcome {
+    pub steps: Vec<ActorAdvancementStepOutcome>,
+    pub final_gate: ActorAdvancementPowerGatePlan,
+    pub exit_reason: ActorAdvancementExitReason,
+    pub dos_return: i16,
 }
 
 /// Recovered from `0f48:1724`.
@@ -239,6 +272,62 @@ where
         hit_point_gain,
         ability_rolls,
         refresh_current_actor_display: true,
+    }
+}
+
+/// Recovered from the outer loop at `0f48:1724`.
+///
+/// The DOS routine loops back after every successful level-up and rechecks the
+/// same archetype threshold table with the newly incremented power byte.
+pub fn apply_actor_advancement_until_blocked<F>(
+    base_threshold: u32,
+    state: &mut ActorAdvancementState,
+    one_to_limit: &mut F,
+) -> ActorAdvancementRunOutcome
+where
+    F: FnMut(u16) -> u16,
+{
+    let mut steps = Vec::new();
+
+    loop {
+        let gate = plan_actor_advancement_power_gate(
+            base_threshold,
+            state.current_power,
+            state.experience,
+        );
+
+        match gate.gate {
+            ActorAdvancementGate::NeedsMoreExperience => {
+                return ActorAdvancementRunOutcome {
+                    steps,
+                    final_gate: gate,
+                    exit_reason: ActorAdvancementExitReason::NeedsMoreExperience,
+                    dos_return: ACTOR_ADVANCEMENT_DOS_RETURN,
+                };
+            }
+            ActorAdvancementGate::AtPowerCap => {
+                return ActorAdvancementRunOutcome {
+                    steps,
+                    final_gate: gate,
+                    exit_reason: ActorAdvancementExitReason::AtPowerCap,
+                    dos_return: ACTOR_ADVANCEMENT_DOS_RETURN,
+                };
+            }
+            ActorAdvancementGate::Advances => {
+                let power_before = state.current_power;
+                state.current_power = gate.power_after;
+                let growth = apply_actor_advancement_growth(
+                    state.actor_archetype,
+                    &mut state.body,
+                    one_to_limit,
+                );
+                steps.push(ActorAdvancementStepOutcome {
+                    power_before,
+                    gate,
+                    growth,
+                });
+            }
+        }
     }
 }
 
@@ -689,5 +778,100 @@ mod tests {
         assert_eq!(body.base_strength, 0);
         assert_eq!(body.current_constitution, 31);
         assert_eq!(body.base_constitution, 0);
+    }
+
+    #[test]
+    fn actor_advancement_run_stops_without_growth_when_experience_is_low() {
+        let mut state = ActorAdvancementState {
+            actor_archetype: 0,
+            current_power: 2,
+            experience: 0x1fff,
+            body: sample_body(),
+        };
+
+        let outcome = apply_actor_advancement_until_blocked(0x1000, &mut state, &mut |_| {
+            panic!("low experience should not roll growth")
+        });
+
+        assert_eq!(state.current_power, 2);
+        assert_eq!(state.body, sample_body());
+        assert_eq!(
+            outcome,
+            ActorAdvancementRunOutcome {
+                steps: Vec::new(),
+                final_gate: ActorAdvancementPowerGatePlan {
+                    experience_threshold: 0x2000,
+                    gate: ActorAdvancementGate::NeedsMoreExperience,
+                    power_after: 2,
+                },
+                exit_reason: ActorAdvancementExitReason::NeedsMoreExperience,
+                dos_return: ACTOR_ADVANCEMENT_DOS_RETURN,
+            }
+        );
+    }
+
+    #[test]
+    fn actor_advancement_run_repeats_until_next_threshold_blocks() {
+        let mut state = ActorAdvancementState {
+            actor_archetype: 0,
+            current_power: 1,
+            experience: 0x2fff,
+            body: sample_body(),
+        };
+        let rolls = [3, 6, 3, 3, 6, 3];
+        let mut index = 0;
+
+        let outcome = apply_actor_advancement_until_blocked(0x1000, &mut state, &mut |_| {
+            let roll = rolls[index];
+            index += 1;
+            roll
+        });
+
+        assert_eq!(state.current_power, 3);
+        assert_eq!(state.body.max_magic_energy, 11);
+        assert_eq!(state.body.max_hit_points, 1010);
+        assert_eq!(state.body.current_constitution, 12);
+        assert_eq!(outcome.steps.len(), 2);
+        assert_eq!(outcome.steps[0].power_before, 1);
+        assert_eq!(outcome.steps[0].gate.power_after, 2);
+        assert_eq!(outcome.steps[1].power_before, 2);
+        assert_eq!(outcome.steps[1].gate.power_after, 3);
+        assert_eq!(
+            outcome.final_gate,
+            ActorAdvancementPowerGatePlan {
+                experience_threshold: 0x4000,
+                gate: ActorAdvancementGate::NeedsMoreExperience,
+                power_after: 3,
+            }
+        );
+        assert_eq!(
+            outcome.exit_reason,
+            ActorAdvancementExitReason::NeedsMoreExperience
+        );
+        assert_eq!(outcome.dos_return, ACTOR_ADVANCEMENT_DOS_RETURN);
+    }
+
+    #[test]
+    fn actor_advancement_run_stops_at_power_cap_after_final_growth() {
+        let mut state = ActorAdvancementState {
+            actor_archetype: 0,
+            current_power: ACTOR_ADVANCEMENT_POWER_CAP - 1,
+            experience: u32::MAX,
+            body: sample_body(),
+        };
+        let rolls = [3, 6, 3];
+        let mut index = 0;
+
+        let outcome = apply_actor_advancement_until_blocked(0x0004_0000, &mut state, &mut |_| {
+            let roll = rolls[index];
+            index += 1;
+            roll
+        });
+
+        assert_eq!(state.current_power, ACTOR_ADVANCEMENT_POWER_CAP);
+        assert_eq!(outcome.steps.len(), 1);
+        assert_eq!(outcome.final_gate.gate, ActorAdvancementGate::AtPowerCap);
+        assert_eq!(outcome.final_gate.power_after, ACTOR_ADVANCEMENT_POWER_CAP);
+        assert_eq!(outcome.exit_reason, ActorAdvancementExitReason::AtPowerCap);
     }
 }

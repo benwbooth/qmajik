@@ -920,8 +920,11 @@ translation.
   adding `0x0004_0000` for each later rank, compares the actor experience
   longword against that threshold, and applies the original gate order:
   insufficient experience exits before the `0x1e` power cap check, while enough
-  experience increments power only below the cap. The translated growth side
-  effects play PC speaker selector `8`, emit the decoded level-up strings
+  experience increments power only below the cap. After every successful
+  advancement, the translated outer loop rechecks the same threshold table with
+  the newly incremented power byte, so one call can grant multiple level-ups
+  until the next threshold blocks or the power cap is reached. The translated
+  growth side effects play PC speaker selector `8`, emit the decoded level-up strings
   `You are a higher level!` and `you get more mana!`, add magic energy from a
   one-based roll against either intelligence byte `+03` or wisdom byte `+04`
   divided by `3` plus `2`, then perform archetype-gated stat rolls for
@@ -1037,12 +1040,13 @@ translation.
   callers are recovered.
 - `qmajik::game::progression::{
   actor_advancement_experience_threshold, plan_actor_advancement_power_gate,
-  apply_actor_advancement_growth}`: translation of the actor advancement gate
-  and growth side effects in `0f48:1724`, including the threshold growth rule,
-  unsigned experience comparison, original experience-before-cap order, the
-  `0x1e` actor power cap, the level-up PC speaker selector, mana/hit-point
-  growth formulas, visible stat-name strings, archetype-gated ability rolls,
-  and byte/word wrapping updates.
+  apply_actor_advancement_growth, apply_actor_advancement_until_blocked}`:
+  translation of the actor advancement gate, growth side effects, and repeat
+  loop in `0f48:1724`, including the threshold growth rule, unsigned experience
+  comparison, original experience-before-cap order, the `0x1e` actor power cap,
+  the level-up PC speaker selector, mana/hit-point growth formulas, visible
+  stat-name strings, archetype-gated ability rolls, byte/word wrapping updates,
+  and multi-level advancement until experience or cap blocks further growth.
 - `qmajik::game::map::Position::is_playable`: translation of bounds check
   `09854`.
 - `qmajik::game::map::GameMap::new`: translation of the proven `041d3`
