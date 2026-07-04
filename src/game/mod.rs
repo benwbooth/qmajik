@@ -3,6 +3,7 @@ pub mod direction;
 pub mod linked_record;
 pub mod map;
 pub mod movement;
+pub mod progression;
 pub mod rng;
 pub mod sound;
 pub mod spawn;

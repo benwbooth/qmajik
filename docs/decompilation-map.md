@@ -914,6 +914,16 @@ translation.
   word `+28` slot `12` sets the `bypass passability` flag instead. The high
   `+2e` scan starts at slot `11` and skips slot `12`; the final `+30` scan only
   covers slots `0..5`.
+- `0f48:1724` (`10ba4` flat): actor advancement helper. The translated first
+  slice loads the actor-kind advancement threshold seed, grows it for the
+  actor's current power by doubling while below `0x0004_0000` and then adding
+  `0x0004_0000` for each later rank, compares the actor experience longword
+  against that threshold, and applies the original gate order: insufficient
+  experience exits before the `0x1e` power cap check, while enough experience
+  increments power only below the cap. The remaining advancement side effects
+  in this routine include PC speaker selector `8`, level-up text, hit-point and
+  magic-energy growth, class/kind-specific ability-score increases, and current
+  actor display refresh calls.
 - `0f486`: interaction/inspect alignment-name helper. It checks the actor for
   illusion/disguise effect code `0x043d`; when present it rolls `07a53(9)` and
   uses the one-based result minus one as an index into the nine-entry alignment
@@ -1015,6 +1025,11 @@ translation.
   both the melee hit-attempt opening and the current-player wall-digging path.
   Other selector-to-gameplay mappings will be named more specifically as their
   callers are recovered.
+- `qmajik::game::progression::{
+  actor_advancement_experience_threshold, plan_actor_advancement_power_gate}`:
+  translation of the first actor advancement gate in `0f48:1724`, including the
+  threshold growth rule, unsigned experience comparison, original
+  experience-before-cap order, and the `0x1e` actor power cap.
 - `qmajik::game::map::Position::is_playable`: translation of bounds check
   `09854`.
 - `qmajik::game::map::GameMap::new`: translation of the proven `041d3`
