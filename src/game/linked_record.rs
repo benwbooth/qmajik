@@ -112,6 +112,36 @@ pub fn insert_record_after(records: &mut [LinkedRecord], anchor: usize, record: 
     records[anchor].next = Some(record);
 }
 
+/// Translation of the splice helper `360d6`. Like [`insert_record_after`] it
+/// links `record` between `anchor` and `anchor.next` and relinks the old
+/// follower's previous, but it clears `record.previous` to `None` instead of
+/// pointing it back at `anchor`. This suits a head-holder `anchor` whose `next`
+/// stores a list head: the inserted record becomes the new head with a null
+/// previous. Out-of-range indices are a no-op.
+pub fn insert_record_after_clearing_previous(
+    records: &mut [LinkedRecord],
+    anchor: usize,
+    record: usize,
+) {
+    if anchor >= records.len() || record >= records.len() {
+        return;
+    }
+
+    let anchor_next = records[anchor].next;
+
+    let inserted = &mut records[record];
+    inserted.next = anchor_next;
+    inserted.previous = None;
+
+    if let Some(follower) = anchor_next {
+        if let Some(follower_record) = records.get_mut(follower) {
+            follower_record.previous = Some(record);
+        }
+    }
+
+    records[anchor].next = Some(record);
+}
+
 fn find_first_by(
     records: &[LinkedRecord],
     mut cursor: Option<usize>,
@@ -310,6 +340,32 @@ mod tests {
         let mut records = [span_record(None, 0)];
 
         insert_record_after(&mut records, 0, 99);
+
+        assert_eq!(records[0].next, None);
+    }
+
+    #[test]
+    fn insert_record_after_clearing_previous_makes_new_head() {
+        // anchor 0 is a head-holder whose next stores the list head (2).
+        let mut records = [span_record(Some(2), 0), span_record(None, 0), {
+            let mut r = span_record(None, 0);
+            r.previous = Some(0);
+            r
+        }];
+
+        insert_record_after_clearing_previous(&mut records, 0, 1);
+
+        assert_eq!(records[0].next, Some(1));
+        assert_eq!(records[1].next, Some(2));
+        assert_eq!(records[1].previous, None); // cleared, not pointed at anchor
+        assert_eq!(records[2].previous, Some(1));
+    }
+
+    #[test]
+    fn insert_record_after_clearing_previous_ignores_invalid_index() {
+        let mut records = [span_record(None, 0)];
+
+        insert_record_after_clearing_previous(&mut records, 0, 99);
 
         assert_eq!(records[0].next, None);
     }
