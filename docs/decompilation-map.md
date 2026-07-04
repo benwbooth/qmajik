@@ -880,7 +880,12 @@ translation.
   awake-control split, preserves the optional follower power reduction
   `power - power / 4 + 1`, and records the final group callback profile using
   leader byte `+28`, leader power bucket `+28 / 3 + 1`, and leader map bytes
-  `+2b/+2c`.
+  `+2b/+2c`. The translated tail preserves the follower-only position seed
+  from the saved leader bytes `+2b/+2c`, the `0fb23` encounter-position search
+  boundary, actor turn scheduling as `[4057:011e] + 07a53(10) + 1`, the
+  `0af5:1f73(actor, x, y)` placement-call profile, and the global encounter
+  list splice that appends the generated actor chain tail before the previous
+  head at `[4057:013f/+0141]`.
 
 ## Rust Translation Policy
 
@@ -1524,6 +1529,13 @@ translation.
   `encounter_group_completion_call` translate the allocation/control planning
   portion of `0fd1e` while keeping the actual actor allocator, group-leader
   child attachment, and final placement/list splice as explicit boundaries.
+  `encounter_initial_actor_position_seed`,
+  `encounter_group_follower_position_seed`,
+  `schedule_encounter_actor_turn`,
+  `encounter_actor_placement_call`, and
+  `splice_encounter_actor_chain_at_head` translate the placement/list tail of
+  `0fd1e`; the concrete `0fb23` search and `0af5:1f73` placement routines remain
+  separately translated/called boundaries.
   `allocate_spawn_descriptor_children`
   translates the descriptor allocation loop from `0ec48..0ed25`, including
   zero-terminated group scanning, descriptor continuation chains, high-bit

@@ -51,6 +51,8 @@ pub const ENCOUNTER_GROUP_FOLLOWER_POWER_ROLL_LIMIT: u16 = 0x0a;
 pub const ENCOUNTER_GROUP_FOLLOWER_POWER_REDUCTION_MAX_EXCLUSIVE: u16 = 0x05;
 pub const ENCOUNTER_GROUP_FOLLOWER_POWER_REDUCTION_DIVISOR: i16 = 0x04;
 pub const ENCOUNTER_GROUP_COMPLETION_POWER_DIVISOR: i16 = 0x03;
+pub const ENCOUNTER_ACTOR_TURN_DELAY_ROLL_LIMIT: u16 = 0x0a;
+pub const ENCOUNTER_ACTOR_TURN_DELAY_BONUS: u16 = 0x0001;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct SpawnCategoryRecord<'a> {
@@ -129,6 +131,33 @@ pub struct EncounterGroupCompletionCall {
     pub leader_power_bucket: i16,
     pub leader_map_x_byte_2b: u8,
     pub leader_map_y_byte_2c: u8,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct EncounterActorMapPosition {
+    pub x: i16,
+    pub y: i16,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct EncounterActorPlacementCall {
+    pub actor_record_index: usize,
+    pub position: EncounterActorMapPosition,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct EncounterActorListRecord {
+    pub next: Option<usize>,
+    pub previous: Option<usize>,
+    pub scheduled_turn_word_24: u16,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct EncounterActorListSpliceOutcome {
+    pub actor_head: usize,
+    pub chain_tail: usize,
+    pub old_encounter_head: Option<usize>,
+    pub updated_old_head_previous: bool,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -630,6 +659,94 @@ pub const fn encounter_group_completion_call(
         leader_map_x_byte_2b: leader.map_x_byte_2b,
         leader_map_y_byte_2c: leader.map_y_byte_2c,
     }
+}
+
+pub const fn encounter_initial_actor_position_seed() -> EncounterActorMapPosition {
+    EncounterActorMapPosition { x: 0, y: 0 }
+}
+
+pub const fn encounter_group_follower_position_seed(
+    leader: EncounterSpawnedActorSnapshot,
+) -> EncounterActorMapPosition {
+    EncounterActorMapPosition {
+        x: leader.map_x_byte_2b as i16,
+        y: leader.map_y_byte_2c as i16,
+    }
+}
+
+pub fn roll_encounter_actor_scheduled_turn<F>(
+    current_turn_word_011e: u16,
+    one_to_limit: &mut F,
+) -> u16
+where
+    F: FnMut(u16) -> u16,
+{
+    current_turn_word_011e
+        .wrapping_add(one_to_limit(ENCOUNTER_ACTOR_TURN_DELAY_ROLL_LIMIT))
+        .wrapping_add(ENCOUNTER_ACTOR_TURN_DELAY_BONUS)
+}
+
+pub fn schedule_encounter_actor_turn<F>(
+    record: &mut EncounterActorListRecord,
+    current_turn_word_011e: u16,
+    one_to_limit: &mut F,
+) -> u16
+where
+    F: FnMut(u16) -> u16,
+{
+    let scheduled_turn = roll_encounter_actor_scheduled_turn(current_turn_word_011e, one_to_limit);
+    record.scheduled_turn_word_24 = scheduled_turn;
+    scheduled_turn
+}
+
+pub const fn encounter_actor_placement_call(
+    actor_record_index: usize,
+    position: EncounterActorMapPosition,
+) -> EncounterActorPlacementCall {
+    EncounterActorPlacementCall {
+        actor_record_index,
+        position,
+    }
+}
+
+pub fn splice_encounter_actor_chain_at_head(
+    records: &mut [EncounterActorListRecord],
+    actor_head: usize,
+    encounter_head: &mut Option<usize>,
+) -> Option<EncounterActorListSpliceOutcome> {
+    records.get(actor_head)?;
+
+    let mut chain_tail = actor_head;
+    while let Some(next) = records.get(chain_tail)?.next {
+        if next >= records.len() {
+            break;
+        }
+
+        chain_tail = next;
+    }
+
+    let old_encounter_head = *encounter_head;
+    records[chain_tail].next = old_encounter_head;
+
+    let updated_old_head_previous = if let Some(old_head_index) = old_encounter_head {
+        if let Some(old_head_record) = records.get_mut(old_head_index) {
+            old_head_record.previous = Some(chain_tail);
+            true
+        } else {
+            false
+        }
+    } else {
+        false
+    };
+
+    *encounter_head = Some(actor_head);
+
+    Some(EncounterActorListSpliceOutcome {
+        actor_head,
+        chain_tail,
+        old_encounter_head,
+        updated_old_head_previous,
+    })
 }
 
 pub fn resolve_spawn_table_selection(
@@ -2178,6 +2295,120 @@ mod tests {
                 leader_map_y_byte_2c: 19,
             }
         );
+    }
+
+    #[test]
+    fn encounter_actor_position_seeds_match_initial_and_group_follower_paths() {
+        let leader = EncounterSpawnedActorSnapshot {
+            record_index: 4,
+            power_level_byte_28: 20,
+            map_x_byte_2b: 12,
+            map_y_byte_2c: 19,
+        };
+
+        assert_eq!(
+            encounter_initial_actor_position_seed(),
+            EncounterActorMapPosition { x: 0, y: 0 }
+        );
+        assert_eq!(
+            encounter_group_follower_position_seed(leader),
+            EncounterActorMapPosition { x: 12, y: 19 }
+        );
+    }
+
+    #[test]
+    fn schedule_encounter_actor_turn_matches_original_turn_word_update() {
+        let mut limits = Vec::new();
+        let mut one_to_limit = |limit| {
+            limits.push(limit);
+            4
+        };
+        let mut record = EncounterActorListRecord::default();
+
+        assert_eq!(
+            schedule_encounter_actor_turn(&mut record, 100, &mut one_to_limit),
+            105
+        );
+        assert_eq!(record.scheduled_turn_word_24, 105);
+        assert_eq!(limits, [ENCOUNTER_ACTOR_TURN_DELAY_ROLL_LIMIT]);
+
+        let mut wrapping_roll = |_| 10;
+        assert_eq!(
+            roll_encounter_actor_scheduled_turn(0xfffe, &mut wrapping_roll),
+            9
+        );
+    }
+
+    #[test]
+    fn encounter_actor_placement_call_matches_original_call_profile() {
+        assert_eq!(
+            encounter_actor_placement_call(7, EncounterActorMapPosition { x: 12, y: 19 }),
+            EncounterActorPlacementCall {
+                actor_record_index: 7,
+                position: EncounterActorMapPosition { x: 12, y: 19 },
+            }
+        );
+    }
+
+    #[test]
+    fn splice_encounter_actor_chain_at_head_matches_original_global_head_splice() {
+        let mut records = [
+            EncounterActorListRecord {
+                next: Some(2),
+                previous: None,
+                scheduled_turn_word_24: 0,
+            },
+            EncounterActorListRecord {
+                next: None,
+                previous: None,
+                scheduled_turn_word_24: 0,
+            },
+            EncounterActorListRecord {
+                next: None,
+                previous: Some(0),
+                scheduled_turn_word_24: 0,
+            },
+        ];
+        let mut encounter_head = Some(1);
+
+        assert_eq!(
+            splice_encounter_actor_chain_at_head(&mut records, 0, &mut encounter_head),
+            Some(EncounterActorListSpliceOutcome {
+                actor_head: 0,
+                chain_tail: 2,
+                old_encounter_head: Some(1),
+                updated_old_head_previous: true,
+            })
+        );
+        assert_eq!(encounter_head, Some(0));
+        assert_eq!(records[0].next, Some(2));
+        assert_eq!(records[2].next, Some(1));
+        assert_eq!(records[1].previous, Some(2));
+    }
+
+    #[test]
+    fn splice_encounter_actor_chain_at_head_handles_empty_or_invalid_heads_safely() {
+        let mut records = [EncounterActorListRecord::default()];
+        let mut encounter_head = None;
+
+        assert_eq!(
+            splice_encounter_actor_chain_at_head(&mut records, 0, &mut encounter_head),
+            Some(EncounterActorListSpliceOutcome {
+                actor_head: 0,
+                chain_tail: 0,
+                old_encounter_head: None,
+                updated_old_head_previous: false,
+            })
+        );
+        assert_eq!(encounter_head, Some(0));
+        assert_eq!(records[0].next, None);
+
+        let mut invalid_head = Some(0);
+        assert_eq!(
+            splice_encounter_actor_chain_at_head(&mut records, 9, &mut invalid_head),
+            None
+        );
+        assert_eq!(invalid_head, Some(0));
     }
 
     #[test]
