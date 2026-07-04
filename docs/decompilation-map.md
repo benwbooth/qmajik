@@ -1894,6 +1894,16 @@ translation.
   `tile.word4` when the slot empties), clears the span boundary links, and frees
   the span (`337f:0767`, `+0x0c = 0x80`). Tested across single/span/middle/freed
   cases. The caller marks the aux cell dirty.
+- `1e07c` (DS `4ca5`): create-and-place effect. Fully analyzed; it allocates a
+  kind-`0x8092` effect record via `21b3:00f9` (== `21c29` ==
+  `allocate_child_effect_record`) with parameter `0xf`, then places it at the
+  actor position bytes `+0x2b/+0x2c` through a placement call `0x21b3:...` (code
+  `0xc`, boundary). Composes the covered allocator with the placement boundary.
+- `33e3a` (DS `513b`): bulk slot free / pool return. Fully analyzed; it walks the
+  16 far-pointer slots of the record (`+0x00`, `+0x04`, … `+0x3c`) and frees each
+  via `337f:06be` (boundary), then increments the pool counter `[513b:01c6]`
+  (capped at `0x63`). Net effect: release a record's 16 sub-records and return it
+  to the pool; the per-slot free is the boundary.
 - `068ae` (DS `4057`): record constructor. Fully analyzed; pending the owning
   record type (offset-named fields). It allocates a record (`0x41d:27a9`), sets
   `+0x08 = [4057:011e] + arg_14` (id counter + offset), `+0x0a = arg_06`,
