@@ -257,6 +257,28 @@ pub struct ConnectedMeleeHitDamageBreakdown {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ConnectedMeleePostAdjustmentProtectionContext {
+    pub running_damage_before_protection: i16,
+    pub capped_base_protection_percent_before_absorption: i16,
+    pub defender_absorption_score: i16,
+    pub defender_hit_points_before: i16,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ConnectedMeleePostAdjustmentProtectionPlan {
+    pub checked_absorption_effect_code: u16,
+    pub damage_before_protection: i16,
+    pub capped_base_protection_percent_before_absorption: i16,
+    pub defender_absorption_score: i16,
+    pub final_protection_percent: i16,
+    pub protection_low_word_product: u16,
+    pub damage_reduction: i16,
+    pub applied_damage: i16,
+    pub defender_hit_points_before: i16,
+    pub defender_hit_points_after: i16,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct ConnectedMeleeWeaponCorrosionContext {
     pub attacker_is_current_actor: bool,
     pub weapon_slot: EquippedAttackItemSlot,
@@ -740,22 +762,14 @@ pub fn resolve_connected_melee_hit_damage(
         context.defender_base_protection_score
     };
     let capped_base_protection_percent = cap_melee_damage_protection(base_protection_percent);
-    let final_protection_percent = cap_melee_damage_protection(
-        capped_base_protection_percent.wrapping_add(context.defender_absorption_score),
+    let post_adjustment_protection = resolve_connected_melee_post_adjustment_protection(
+        ConnectedMeleePostAdjustmentProtectionContext {
+            running_damage_before_protection: incoming_damage_score,
+            capped_base_protection_percent_before_absorption: capped_base_protection_percent,
+            defender_absorption_score: context.defender_absorption_score,
+            defender_hit_points_before: context.defender_hit_points_before,
+        },
     );
-    let protection_low_word_product =
-        (incoming_damage_score as u16).wrapping_mul(final_protection_percent as u16);
-    let damage_reduction =
-        (protection_low_word_product as i16) / MELEE_DAMAGE_PROTECTION_PERCENT_DIVISOR;
-    let reduced_damage = incoming_damage_score.wrapping_sub(damage_reduction);
-    let applied_damage = if reduced_damage < 0 {
-        0
-    } else {
-        reduced_damage
-    };
-    let defender_hit_points_after = context
-        .defender_hit_points_before
-        .wrapping_sub(applied_damage);
 
     ConnectedMeleeHitDamageBreakdown {
         attacker_physical_capacity_score: context.attacker_physical_capacity_score,
@@ -766,6 +780,45 @@ pub fn resolve_connected_melee_hit_damage(
         defender_base_protection_score: context.defender_base_protection_score,
         non_current_defender_protection_bonus_applied,
         capped_base_protection_percent,
+        defender_absorption_score: context.defender_absorption_score,
+        final_protection_percent: post_adjustment_protection.final_protection_percent,
+        protection_low_word_product: post_adjustment_protection.protection_low_word_product,
+        damage_reduction: post_adjustment_protection.damage_reduction,
+        applied_damage: post_adjustment_protection.applied_damage,
+        defender_hit_points_before: context.defender_hit_points_before,
+        defender_hit_points_after: post_adjustment_protection.defender_hit_points_after,
+    }
+}
+
+pub fn resolve_connected_melee_post_adjustment_protection(
+    context: ConnectedMeleePostAdjustmentProtectionContext,
+) -> ConnectedMeleePostAdjustmentProtectionPlan {
+    let final_protection_percent = cap_melee_damage_protection(
+        context
+            .capped_base_protection_percent_before_absorption
+            .wrapping_add(context.defender_absorption_score),
+    );
+    let protection_low_word_product = (context.running_damage_before_protection as u16)
+        .wrapping_mul(final_protection_percent as u16);
+    let damage_reduction =
+        (protection_low_word_product as i16) / MELEE_DAMAGE_PROTECTION_PERCENT_DIVISOR;
+    let reduced_damage = context
+        .running_damage_before_protection
+        .wrapping_sub(damage_reduction);
+    let applied_damage = if reduced_damage < 0 {
+        0
+    } else {
+        reduced_damage
+    };
+    let defender_hit_points_after = context
+        .defender_hit_points_before
+        .wrapping_sub(applied_damage);
+
+    ConnectedMeleePostAdjustmentProtectionPlan {
+        checked_absorption_effect_code: MELEE_DAMAGE_DEFENDER_ABSORPTION_EFFECT_CODE,
+        damage_before_protection: context.running_damage_before_protection,
+        capped_base_protection_percent_before_absorption: context
+            .capped_base_protection_percent_before_absorption,
         defender_absorption_score: context.defender_absorption_score,
         final_protection_percent,
         protection_low_word_product,
@@ -1878,6 +1931,69 @@ mod tests {
         assert_eq!(melee_strength_damage_bonus(19), 0);
         assert_eq!(melee_strength_damage_bonus(20), 1);
         assert_eq!(melee_strength_damage_bonus(25), 3);
+    }
+
+    #[test]
+    fn connected_melee_post_adjustment_protection_adds_absorption_and_caps() {
+        let plan = resolve_connected_melee_post_adjustment_protection(
+            ConnectedMeleePostAdjustmentProtectionContext {
+                running_damage_before_protection: 25,
+                capped_base_protection_percent_before_absorption: 80,
+                defender_absorption_score: 20,
+                defender_hit_points_before: 30,
+            },
+        );
+
+        assert_eq!(
+            plan,
+            ConnectedMeleePostAdjustmentProtectionPlan {
+                checked_absorption_effect_code: MELEE_DAMAGE_DEFENDER_ABSORPTION_EFFECT_CODE,
+                damage_before_protection: 25,
+                capped_base_protection_percent_before_absorption: 80,
+                defender_absorption_score: 20,
+                final_protection_percent: MELEE_DAMAGE_PROTECTION_PERCENT_MAX,
+                protection_low_word_product: 2250,
+                damage_reduction: 22,
+                applied_damage: 3,
+                defender_hit_points_before: 30,
+                defender_hit_points_after: 27,
+            }
+        );
+    }
+
+    #[test]
+    fn connected_melee_post_adjustment_protection_preserves_low_word_product_and_hp_wrapping() {
+        let plan = resolve_connected_melee_post_adjustment_protection(
+            ConnectedMeleePostAdjustmentProtectionContext {
+                running_damage_before_protection: 0x4000,
+                capped_base_protection_percent_before_absorption: 4,
+                defender_absorption_score: 0,
+                defender_hit_points_before: -32000,
+            },
+        );
+
+        assert_eq!(plan.final_protection_percent, 4);
+        assert_eq!(plan.protection_low_word_product, 0);
+        assert_eq!(plan.damage_reduction, 0);
+        assert_eq!(plan.applied_damage, 0x4000);
+        assert_eq!(plan.defender_hit_points_after, 17152);
+    }
+
+    #[test]
+    fn connected_melee_post_adjustment_protection_floors_negative_damage_to_zero() {
+        let plan = resolve_connected_melee_post_adjustment_protection(
+            ConnectedMeleePostAdjustmentProtectionContext {
+                running_damage_before_protection: -5,
+                capped_base_protection_percent_before_absorption: 0,
+                defender_absorption_score: 0,
+                defender_hit_points_before: 12,
+            },
+        );
+
+        assert_eq!(plan.protection_low_word_product, 0);
+        assert_eq!(plan.damage_reduction, 0);
+        assert_eq!(plan.applied_damage, 0);
+        assert_eq!(plan.defender_hit_points_after, 12);
     }
 
     #[test]

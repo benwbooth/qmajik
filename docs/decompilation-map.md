@@ -999,11 +999,20 @@ translation.
   arithmetic slice from connected-hit helper `337f:0ea3`. It preserves the
   physical capacity damage bonus floor, attacker damage score and equipped-item
   damage contribution input, non-current-defender protection multiplier, `90`
-  percent protection caps, low-word percentage multiply, signed division by
-  `100`, final damage floor, and wrapping hit-point subtraction. Item
-  descriptor damage, dynamic effect callbacks, visible combat text, death
-  cleanup, and target/control side effects remain later slices of the same
-  helper.
+  percent protection caps, the shared post-adjustment protection arithmetic,
+  final damage floor, and wrapping hit-point subtraction. Item descriptor
+  damage, dynamic effect callbacks, visible combat text, death cleanup, and
+  target/control side effects remain later slices of the same helper.
+- `qmajik::game::combat::resolve_connected_melee_post_adjustment_protection`:
+  post-defender-hit-effect protection arithmetic from connected-hit helper
+  `337f:0ea3`. This is the later `34ba2..34bf5` stage after weapon effects,
+  defender hit-effect callback dispatch, and protective-item adjustment have
+  settled the running damage. It adds defender absorption effect score `0x040a`
+  to the already capped base protection percent, caps the combined protection
+  at `90`, multiplies running damage by that percent using the low word of the
+  unsigned product, signed-divides by `100`, floors negative final damage at
+  zero, and subtracts the applied damage from defender hit points with
+  wrapping word arithmetic.
 - `qmajik::game::combat::plan_connected_melee_weapon_corrosion`: held-weapon
   corrosion planning slice from connected-hit helper `337f:0ea3`. It preserves
   poison-corrosion effect code `0x004c`, sound selector `19`, current-attacker
