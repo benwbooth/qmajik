@@ -1744,6 +1744,12 @@ translation.
   back at the record. The DOS routine prepends to the global head at `4057:0131`;
   the head is a parameter here so the caller supplies whichever list. Invalid
   record indices are a no-op, matching the DOS null-record guard.
+- `qmajik::game::linked_record::remove_record_with_head_holder`: translation of
+  the head-holder remove helper `36134`. It unlinks a record from a `+0x00/+0x02`
+  next / `+0x04/+0x06` previous doubly-linked list — advances the head-holder
+  anchor's next past the record if it headed the list, relinks the forward
+  neighbor's previous and backward neighbor's next around it, and clears the
+  removed record's own links. Out-of-range indices are a no-op.
 - `qmajik::game::linked_record::insert_record_after_clearing_previous`:
   translation of the splice helper `360d6`. Like `insert_record_after` it links a
   record between an anchor and the anchor's follower and relinks that follower's

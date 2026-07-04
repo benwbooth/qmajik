@@ -142,6 +142,39 @@ pub fn insert_record_after_clearing_previous(
     records[anchor].next = Some(record);
 }
 
+/// Translation of the head-holder remove helper `36134`. It unlinks `record`
+/// from a `+0x00/+0x02` next / `+0x04/+0x06` previous doubly-linked list: if the
+/// head-holder `anchor`'s next pointed at `record` it advances that next past it,
+/// then relinks the forward neighbor's previous and the backward neighbor's next
+/// around `record`, and finally clears `record`'s own next and previous links.
+/// Out-of-range `anchor`/`record` indices are a no-op.
+pub fn remove_record_with_head_holder(records: &mut [LinkedRecord], anchor: usize, record: usize) {
+    if anchor >= records.len() || record >= records.len() {
+        return;
+    }
+
+    let removed_next = records[record].next;
+    let removed_previous = records[record].previous;
+
+    if records[anchor].next == Some(record) {
+        records[anchor].next = removed_next;
+    }
+    if let Some(next) = removed_next {
+        if let Some(next_record) = records.get_mut(next) {
+            next_record.previous = removed_previous;
+        }
+    }
+    if let Some(previous) = removed_previous {
+        if let Some(previous_record) = records.get_mut(previous) {
+            previous_record.next = removed_next;
+        }
+    }
+
+    let removed = &mut records[record];
+    removed.next = None;
+    removed.previous = None;
+}
+
 fn find_first_by(
     records: &[LinkedRecord],
     mut cursor: Option<usize>,
@@ -368,5 +401,70 @@ mod tests {
         insert_record_after_clearing_previous(&mut records, 0, 99);
 
         assert_eq!(records[0].next, None);
+    }
+
+    #[test]
+    fn remove_record_with_head_holder_removes_list_head() {
+        // holder 0 -> head 1 -> follower 2; remove head 1.
+        let mut records = [
+            span_record(Some(1), 0),
+            {
+                let mut r = span_record(Some(2), 0);
+                r.previous = None; // list head
+                r
+            },
+            {
+                let mut r = span_record(None, 0);
+                r.previous = Some(1);
+                r
+            },
+        ];
+
+        remove_record_with_head_holder(&mut records, 0, 1);
+
+        assert_eq!(records[0].next, Some(2)); // holder advanced past head
+        assert_eq!(records[2].previous, None);
+        assert_eq!(records[1].next, None); // removed links cleared
+        assert_eq!(records[1].previous, None);
+    }
+
+    #[test]
+    fn remove_record_with_head_holder_removes_middle_node() {
+        // holder 0 -> head 1 -> middle 2 -> tail 3; remove middle 2.
+        let mut records = [
+            span_record(Some(1), 0),
+            {
+                let mut r = span_record(Some(2), 0);
+                r.previous = None;
+                r
+            },
+            {
+                let mut r = span_record(Some(3), 0);
+                r.previous = Some(1);
+                r
+            },
+            {
+                let mut r = span_record(None, 0);
+                r.previous = Some(2);
+                r
+            },
+        ];
+
+        remove_record_with_head_holder(&mut records, 0, 2);
+
+        assert_eq!(records[0].next, Some(1)); // holder unchanged (head wasn't removed)
+        assert_eq!(records[1].next, Some(3));
+        assert_eq!(records[3].previous, Some(1));
+        assert_eq!(records[2].next, None);
+        assert_eq!(records[2].previous, None);
+    }
+
+    #[test]
+    fn remove_record_with_head_holder_ignores_invalid_index() {
+        let mut records = [span_record(Some(0), 0)];
+
+        remove_record_with_head_holder(&mut records, 0, 99);
+
+        assert_eq!(records[0].next, Some(0));
     }
 }
