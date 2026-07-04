@@ -18,6 +18,11 @@ pub const READ_SCROLL_ITEM_PRIMARY_MASK: u16 = 0x1000;
 pub const READ_COMMAND_BLIND_FLAG: u8 = 0x80;
 pub const READ_COMMAND_FLYING_FLAG: u8 = 0x10;
 pub const READ_COMMAND_VISIBILITY_BASELINE: i16 = 100;
+pub const READ_SCROLL_STACK_COUNT_EFFECT_CODE: u16 = 0x000a;
+pub const READ_SCROLL_VISUAL_EFFECT_CODE: u16 = 0x03f2;
+pub const READ_SCROLL_HAND_TWITCH_ROLL_LIMIT: u16 = 100;
+pub const READ_SCROLL_HAND_TWITCH_SCORE_MULTIPLIER: u16 = 7;
+pub const READ_SCROLL_SUCCESS_DOS_RETURN: i16 = 1;
 pub const RIGHT_HAND_ITEM_SELECTION_LABEL: &str = "right hand";
 pub const LEFT_HAND_ITEM_SELECTION_LABEL: &str = "left hand";
 pub const ITEM_ACTION_NO_HANDS_MESSAGE: &str = "You have no hands!";
@@ -32,6 +37,9 @@ pub const READ_COMMAND_BLIND_MESSAGE: &str = "You are blind!";
 pub const READ_COMMAND_TOO_DARK_MESSAGE: &str = "too dark to read scrolls!";
 pub const READ_COMMAND_FLYING_MESSAGE: &str = "cannot read while flying!";
 pub const READ_COMMAND_NOTHING_READ_MESSAGE: &str = "Nothing read";
+pub const READ_SCROLL_READ_PREFIX_MESSAGE: &str = "You read the";
+pub const READ_SCROLL_HANDS_TWITCH_MESSAGE: &str = "your hands twitch";
+pub const READ_SCROLL_DISINTEGRATES_MESSAGE: &str = "it disintegrates after being read!";
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct ItemSelectionDescriptorTags {
@@ -346,6 +354,100 @@ pub struct ReadCommandEntryOutcome {
     pub decision: ReadCommandEntryDecision,
     pub message: Option<ReadCommandMessage>,
     pub final_dos_return: Option<i16>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ReadScrollBodyMessage {
+    ReadSelectedItemName,
+    HandsTwitch,
+    ItemDisintegratesAfterRead,
+}
+
+impl ReadScrollBodyMessage {
+    pub const fn text(self) -> &'static str {
+        match self {
+            Self::ReadSelectedItemName => READ_SCROLL_READ_PREFIX_MESSAGE,
+            Self::HandsTwitch => READ_SCROLL_HANDS_TWITCH_MESSAGE,
+            Self::ItemDisintegratesAfterRead => READ_SCROLL_DISINTEGRATES_MESSAGE,
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ReadScrollStackCountEffect {
+    pub effect_record: usize,
+    pub remaining_count: u16,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ReadScrollBodyContext {
+    pub item_record: usize,
+    pub right_hand_item_record: Option<usize>,
+    pub left_hand_item_record: Option<usize>,
+    pub actor_map_position: ActorMapPosition,
+    pub stack_count_effect: Option<ReadScrollStackCountEffect>,
+    pub actor_combat_power_score: i16,
+    pub hand_twitch_roll_1_to_100: u16,
+    pub actor_turn_delay_before: u16,
+    pub movement_turn_delay_cost: i16,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ReadScrollBodyDecision {
+    DecrementStackAndRead {
+        item_record: usize,
+        effect_record: usize,
+    },
+    DisintegrateItem {
+        item_record: usize,
+    },
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ReadScrollEquipmentSlot {
+    RightHand,
+    LeftHand,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ReadScrollStackCountUpdate {
+    pub effect_record: usize,
+    pub remaining_count_after: u16,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ReadScrollHandTwitchCheck {
+    pub roll_1_to_100: u16,
+    pub success_threshold: u16,
+    pub hands_twitch: bool,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ReadScrollItemPositionUpdate {
+    pub item_record: usize,
+    pub position: ActorMapPosition,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ReadScrollVisualEffectPlan {
+    pub item_record: usize,
+    pub visual_effect_code: u16,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ReadScrollBodyOutcome {
+    pub decision: ReadScrollBodyDecision,
+    pub messages: Vec<ReadScrollBodyMessage>,
+    pub stack_update: Option<ReadScrollStackCountUpdate>,
+    pub hand_twitch_check: Option<ReadScrollHandTwitchCheck>,
+    pub unlink_carried_item_record: Option<usize>,
+    pub cleared_equipment_slots: Vec<ReadScrollEquipmentSlot>,
+    pub item_position_update: Option<ReadScrollItemPositionUpdate>,
+    pub visual_effect: ReadScrollVisualEffectPlan,
+    pub freed_item_record: Option<usize>,
+    pub applied_turn_delay: i16,
+    pub accumulated_turn_delay: u16,
+    pub final_dos_return: i16,
 }
 
 pub fn plan_hand_and_pack_item_selection_options(
@@ -795,6 +897,111 @@ const fn read_required_visibility_score(actor_vision_score: i16) -> i16 {
     READ_COMMAND_VISIBILITY_BASELINE.wrapping_sub(actor_vision_score)
 }
 
+pub fn plan_read_scroll_body(context: ReadScrollBodyContext) -> ReadScrollBodyOutcome {
+    let visual_effect = ReadScrollVisualEffectPlan {
+        item_record: context.item_record,
+        visual_effect_code: READ_SCROLL_VISUAL_EFFECT_CODE,
+    };
+
+    let mut messages = vec![ReadScrollBodyMessage::ReadSelectedItemName];
+
+    if let Some(stack_count_effect) = context.stack_count_effect {
+        if stack_count_effect.remaining_count != 1 {
+            messages.push(ReadScrollBodyMessage::ItemDisintegratesAfterRead);
+
+            return ReadScrollBodyOutcome {
+                decision: ReadScrollBodyDecision::DecrementStackAndRead {
+                    item_record: context.item_record,
+                    effect_record: stack_count_effect.effect_record,
+                },
+                messages,
+                stack_update: Some(ReadScrollStackCountUpdate {
+                    effect_record: stack_count_effect.effect_record,
+                    remaining_count_after: stack_count_effect.remaining_count.wrapping_sub(1),
+                }),
+                hand_twitch_check: None,
+                unlink_carried_item_record: None,
+                cleared_equipment_slots: Vec::new(),
+                item_position_update: Some(ReadScrollItemPositionUpdate {
+                    item_record: context.item_record,
+                    position: context.actor_map_position,
+                }),
+                visual_effect,
+                freed_item_record: None,
+                applied_turn_delay: context.movement_turn_delay_cost,
+                accumulated_turn_delay: read_scroll_accumulated_turn_delay(
+                    context.actor_turn_delay_before,
+                    context.movement_turn_delay_cost,
+                ),
+                final_dos_return: READ_SCROLL_SUCCESS_DOS_RETURN,
+            };
+        }
+    }
+
+    let mut cleared_equipment_slots = Vec::new();
+    let selected_item_in_right_hand = context.right_hand_item_record == Some(context.item_record);
+    let selected_item_in_left_hand = context.left_hand_item_record == Some(context.item_record);
+
+    let hand_twitch_check = if selected_item_in_right_hand || selected_item_in_left_hand {
+        None
+    } else {
+        let success_threshold =
+            read_scroll_hand_twitch_success_threshold(context.actor_combat_power_score);
+        let hands_twitch = context.hand_twitch_roll_1_to_100 > success_threshold;
+        if hands_twitch {
+            messages.push(ReadScrollBodyMessage::HandsTwitch);
+        }
+
+        Some(ReadScrollHandTwitchCheck {
+            roll_1_to_100: context.hand_twitch_roll_1_to_100,
+            success_threshold,
+            hands_twitch,
+        })
+    };
+
+    if selected_item_in_right_hand {
+        cleared_equipment_slots.push(ReadScrollEquipmentSlot::RightHand);
+    }
+    if selected_item_in_left_hand {
+        cleared_equipment_slots.push(ReadScrollEquipmentSlot::LeftHand);
+    }
+
+    messages.push(ReadScrollBodyMessage::ItemDisintegratesAfterRead);
+
+    ReadScrollBodyOutcome {
+        decision: ReadScrollBodyDecision::DisintegrateItem {
+            item_record: context.item_record,
+        },
+        messages,
+        stack_update: None,
+        hand_twitch_check,
+        unlink_carried_item_record: hand_twitch_check
+            .filter(|check| check.hands_twitch)
+            .map(|_| context.item_record),
+        cleared_equipment_slots,
+        item_position_update: None,
+        visual_effect,
+        freed_item_record: Some(context.item_record),
+        applied_turn_delay: context.movement_turn_delay_cost,
+        accumulated_turn_delay: read_scroll_accumulated_turn_delay(
+            context.actor_turn_delay_before,
+            context.movement_turn_delay_cost,
+        ),
+        final_dos_return: READ_SCROLL_SUCCESS_DOS_RETURN,
+    }
+}
+
+const fn read_scroll_hand_twitch_success_threshold(actor_combat_power_score: i16) -> u16 {
+    (actor_combat_power_score as u16).wrapping_mul(READ_SCROLL_HAND_TWITCH_SCORE_MULTIPLIER)
+}
+
+const fn read_scroll_accumulated_turn_delay(
+    actor_turn_delay_before: u16,
+    applied_turn_delay: i16,
+) -> u16 {
+    actor_turn_delay_before.wrapping_add(applied_turn_delay as u16)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -803,6 +1010,7 @@ mod tests {
     const SELECTED_ZAP_ITEM_RECORD: usize = 11;
     const SELECTED_READ_ITEM_RECORD: usize = 17;
     const ZAP_CHARGE_EFFECT_RECORD: usize = 13;
+    const READ_STACK_COUNT_EFFECT_RECORD: usize = 19;
     const PRIMARY_THROWABLE_TAG: u16 = 0x0010;
     const SECONDARY_MAGICAL_TAG: u16 = 0x0080;
 
@@ -859,6 +1067,27 @@ mod tests {
             actor_vision_score: 30,
             equipment_block_present: true,
             item_selection: ReadCommandItemSelection::NoApplicableReadableItems,
+        }
+    }
+
+    const fn read_scroll_context() -> ReadScrollBodyContext {
+        ReadScrollBodyContext {
+            item_record: SELECTED_READ_ITEM_RECORD,
+            right_hand_item_record: None,
+            left_hand_item_record: None,
+            actor_map_position: ActorMapPosition::new(12, 34),
+            stack_count_effect: None,
+            actor_combat_power_score: 10,
+            hand_twitch_roll_1_to_100: 50,
+            actor_turn_delay_before: 20,
+            movement_turn_delay_cost: 7,
+        }
+    }
+
+    const fn read_scroll_stack_count_effect(remaining_count: u16) -> ReadScrollStackCountEffect {
+        ReadScrollStackCountEffect {
+            effect_record: READ_STACK_COUNT_EFFECT_RECORD,
+            remaining_count,
         }
     }
 
@@ -1578,6 +1807,204 @@ mod tests {
                 message: None,
                 final_dos_return: None,
             }
+        );
+    }
+
+    #[test]
+    fn read_scroll_body_exposes_original_stack_and_visual_codes() {
+        assert_eq!(READ_SCROLL_STACK_COUNT_EFFECT_CODE, 0x000a);
+        assert_eq!(READ_SCROLL_VISUAL_EFFECT_CODE, 0x03f2);
+        assert_eq!(READ_SCROLL_HAND_TWITCH_ROLL_LIMIT, 100);
+        assert_eq!(READ_SCROLL_HAND_TWITCH_SCORE_MULTIPLIER, 7);
+    }
+
+    #[test]
+    fn read_scroll_body_decrements_multi_scroll_stack_without_freeing_item() {
+        let outcome = plan_read_scroll_body(ReadScrollBodyContext {
+            stack_count_effect: Some(read_scroll_stack_count_effect(3)),
+            actor_turn_delay_before: 0xfffe,
+            movement_turn_delay_cost: 7,
+            ..read_scroll_context()
+        });
+
+        assert_eq!(
+            outcome,
+            ReadScrollBodyOutcome {
+                decision: ReadScrollBodyDecision::DecrementStackAndRead {
+                    item_record: SELECTED_READ_ITEM_RECORD,
+                    effect_record: READ_STACK_COUNT_EFFECT_RECORD,
+                },
+                messages: vec![
+                    ReadScrollBodyMessage::ReadSelectedItemName,
+                    ReadScrollBodyMessage::ItemDisintegratesAfterRead,
+                ],
+                stack_update: Some(ReadScrollStackCountUpdate {
+                    effect_record: READ_STACK_COUNT_EFFECT_RECORD,
+                    remaining_count_after: 2,
+                }),
+                hand_twitch_check: None,
+                unlink_carried_item_record: None,
+                cleared_equipment_slots: vec![],
+                item_position_update: Some(ReadScrollItemPositionUpdate {
+                    item_record: SELECTED_READ_ITEM_RECORD,
+                    position: ActorMapPosition::new(12, 34),
+                }),
+                visual_effect: ReadScrollVisualEffectPlan {
+                    item_record: SELECTED_READ_ITEM_RECORD,
+                    visual_effect_code: READ_SCROLL_VISUAL_EFFECT_CODE,
+                },
+                freed_item_record: None,
+                applied_turn_delay: 7,
+                accumulated_turn_delay: 5,
+                final_dos_return: READ_SCROLL_SUCCESS_DOS_RETURN,
+            }
+        );
+    }
+
+    #[test]
+    fn read_scroll_body_preserves_zero_stack_count_wrapping_decrement() {
+        let outcome = plan_read_scroll_body(ReadScrollBodyContext {
+            stack_count_effect: Some(read_scroll_stack_count_effect(0)),
+            ..read_scroll_context()
+        });
+
+        assert_eq!(
+            outcome.stack_update,
+            Some(ReadScrollStackCountUpdate {
+                effect_record: READ_STACK_COUNT_EFFECT_RECORD,
+                remaining_count_after: 0xffff,
+            })
+        );
+        assert_eq!(outcome.freed_item_record, None);
+    }
+
+    #[test]
+    fn read_scroll_body_count_one_disintegrates_and_clears_both_matching_hands() {
+        let outcome = plan_read_scroll_body(ReadScrollBodyContext {
+            right_hand_item_record: Some(SELECTED_READ_ITEM_RECORD),
+            left_hand_item_record: Some(SELECTED_READ_ITEM_RECORD),
+            stack_count_effect: Some(read_scroll_stack_count_effect(1)),
+            ..read_scroll_context()
+        });
+
+        assert_eq!(
+            outcome,
+            ReadScrollBodyOutcome {
+                decision: ReadScrollBodyDecision::DisintegrateItem {
+                    item_record: SELECTED_READ_ITEM_RECORD,
+                },
+                messages: vec![
+                    ReadScrollBodyMessage::ReadSelectedItemName,
+                    ReadScrollBodyMessage::ItemDisintegratesAfterRead,
+                ],
+                stack_update: None,
+                hand_twitch_check: None,
+                unlink_carried_item_record: None,
+                cleared_equipment_slots: vec![
+                    ReadScrollEquipmentSlot::RightHand,
+                    ReadScrollEquipmentSlot::LeftHand,
+                ],
+                item_position_update: None,
+                visual_effect: ReadScrollVisualEffectPlan {
+                    item_record: SELECTED_READ_ITEM_RECORD,
+                    visual_effect_code: READ_SCROLL_VISUAL_EFFECT_CODE,
+                },
+                freed_item_record: Some(SELECTED_READ_ITEM_RECORD),
+                applied_turn_delay: 7,
+                accumulated_turn_delay: 27,
+                final_dos_return: READ_SCROLL_SUCCESS_DOS_RETURN,
+            }
+        );
+    }
+
+    #[test]
+    fn read_scroll_body_non_hand_item_can_disintegrate_without_twitching() {
+        let outcome = plan_read_scroll_body(ReadScrollBodyContext {
+            actor_combat_power_score: 10,
+            hand_twitch_roll_1_to_100: 70,
+            ..read_scroll_context()
+        });
+
+        assert_eq!(
+            outcome.hand_twitch_check,
+            Some(ReadScrollHandTwitchCheck {
+                roll_1_to_100: 70,
+                success_threshold: 70,
+                hands_twitch: false,
+            })
+        );
+        assert_eq!(outcome.unlink_carried_item_record, None);
+        assert_eq!(
+            outcome.messages,
+            vec![
+                ReadScrollBodyMessage::ReadSelectedItemName,
+                ReadScrollBodyMessage::ItemDisintegratesAfterRead,
+            ]
+        );
+        assert_eq!(outcome.freed_item_record, Some(SELECTED_READ_ITEM_RECORD));
+    }
+
+    #[test]
+    fn read_scroll_body_non_hand_item_twitches_and_unlinks_from_carried_inventory() {
+        let outcome = plan_read_scroll_body(ReadScrollBodyContext {
+            actor_combat_power_score: 10,
+            hand_twitch_roll_1_to_100: 71,
+            ..read_scroll_context()
+        });
+
+        assert_eq!(
+            outcome.hand_twitch_check,
+            Some(ReadScrollHandTwitchCheck {
+                roll_1_to_100: 71,
+                success_threshold: 70,
+                hands_twitch: true,
+            })
+        );
+        assert_eq!(
+            outcome.unlink_carried_item_record,
+            Some(SELECTED_READ_ITEM_RECORD)
+        );
+        assert_eq!(
+            outcome.messages,
+            vec![
+                ReadScrollBodyMessage::ReadSelectedItemName,
+                ReadScrollBodyMessage::HandsTwitch,
+                ReadScrollBodyMessage::ItemDisintegratesAfterRead,
+            ]
+        );
+    }
+
+    #[test]
+    fn read_scroll_body_twitch_threshold_preserves_wrapping_score_multiply() {
+        let outcome = plan_read_scroll_body(ReadScrollBodyContext {
+            actor_combat_power_score: i16::MAX,
+            hand_twitch_roll_1_to_100: 1,
+            ..read_scroll_context()
+        });
+
+        assert_eq!(
+            outcome.hand_twitch_check,
+            Some(ReadScrollHandTwitchCheck {
+                roll_1_to_100: 1,
+                success_threshold: 0x7ff9,
+                hands_twitch: false,
+            })
+        );
+    }
+
+    #[test]
+    fn read_scroll_body_messages_expose_recovered_text() {
+        assert_eq!(
+            ReadScrollBodyMessage::ReadSelectedItemName.text(),
+            READ_SCROLL_READ_PREFIX_MESSAGE
+        );
+        assert_eq!(
+            ReadScrollBodyMessage::HandsTwitch.text(),
+            READ_SCROLL_HANDS_TWITCH_MESSAGE
+        );
+        assert_eq!(
+            ReadScrollBodyMessage::ItemDisintegratesAfterRead.text(),
+            READ_SCROLL_DISINTEGRATES_MESSAGE
         );
     }
 

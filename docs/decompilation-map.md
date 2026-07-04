@@ -499,7 +499,22 @@ translation.
   secondary mask `0`. If the shared option count is zero, it returns `0` after
   the selector's own no-applicable-object handling. If the selector returns a
   null item from a non-empty menu, it emits `Nothing read` and returns `0`.
-  A selected item continues into the later scroll read/disintegration body.
+  A selected item emits `You read the <item name>` through the buffered message
+  helpers and then looks up child/effect code `0x000a` from the item's child
+  chain at `+14/+16`. When that effect exists and word `+12 != 1`, the command
+  decrements word `+12`, writes the actor's map bytes `+2b/+2c` into item bytes
+  `+0d/+0e`, renders the item with visual code `0x03f2`, emits
+  `it disintegrates after being read!`, charges the full movement turn-delay
+  cost `2bd6:2237` into actor word `+24`, and returns `1`. If the effect is
+  missing or word `+12 == 1`, the selected item fully disintegrates. Items not
+  held in either hand run a hand-twitch check: `07a53(100)` must be less than
+  or equal to the actor's combat-power score `0x041e` multiplied by `7`; on
+  failure the command emits `your hands twitch`, calls helper `127b:3327` to
+  unlink the selected carried item, and continues disintegration. The
+  disintegration path clears matching right and/or left hand slots, renders the
+  item with code `0x03f2`, frees the selected item through `337f:06be`, emits
+  `it disintegrates after being read!`, charges the full movement turn-delay
+  cost into actor word `+24`, and returns `1`.
 - `127b:4018` (`167c8` flat): carried-load score helper used by direct
   movement encumbrance. It starts with adventure-effect score helper
   `2bd6:2296` using effect code `0x0407` and base score `0`. When the actor's
@@ -1579,7 +1594,13 @@ translation.
   command opening gates and readable-item selection transition from
   `127b:2316`, including blindness/flying actor flags, signed lighting
   threshold, hand/loadout gate, selector mask `0x1000`, no-options return,
-  cancelled `Nothing read` path, and continuation into the pending scroll body.
+  cancelled `Nothing read` path, and selected-item continuation.
+- `qmajik::game::item_action::plan_read_scroll_body`: translated the selected
+  read-item body from `127b:2316`, including the `You read the` item-name
+  message, stack/count child effect code `0x000a`, word `+12 != 1` decrement
+  path, item-position refresh, hand-twitch roll threshold, carried-item unlink
+  request, right/left hand slot clearing, visual render code `0x03f2`, item
+  free request, disintegration text, and full turn-delay charging.
 - `qmajik::game::viewport::{clamp_viewport_top, clamp_viewport_left}`:
   translations of clamp helpers `056b0` and `056dd`.
 - `qmajik::game::viewport::{ViewportWindow,
