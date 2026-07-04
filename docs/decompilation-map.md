@@ -1914,6 +1914,17 @@ translation.
   `+0x10/+0x12`. Returns the collected record ids; the DOS work array and count
   are modeled by the returned vector. Used to gather all entities targeting an
   actor before reference cleanup (e.g. death).
+- `35ba7` (DS `516d`): entity-cleanup driver over the gather results. Full
+  analysis; it is a thin loop whose per-entity operations are all already
+  translated. It reads the work array `516d:01a8` (populated by the gather
+  `35af6`), zeroes the removed-list heads/counters (`0x20c`/`0x20e`/`0x1a4`/
+  `0x1a6`), then for each gathered entity: removes it from the global entity list
+  `4057:013f` via `34f9:11a4` (== `36134` == `remove_record_with_head_holder`),
+  runs cleanup `0af5:107b` (boundary), inserts it into the removed list `516d:020c`
+  via `34f9:1146` (== `360d6` == `insert_record_after_clearing_previous`), and
+  calls `0x56f4` for the second removed list `4057:0131`/`516d:01a4` (boundary).
+  Net effect: batch-move all gathered entities from the active list to the
+  removed/freed lists; the two cleanup helpers are the remaining boundary.
 - `35af6` (DS `516d`, one caller): entity-reference gather — original byte-level
   analysis (translated above as `gather_entities_referencing`). It stores the
   target `A` at index 0 of the
