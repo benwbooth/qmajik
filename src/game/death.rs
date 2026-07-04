@@ -205,6 +205,15 @@ pub struct ActorDeathMapEmptyObjectCleanupCall {
     pub service_request: Option<TileWord2ServiceRequest>,
 }
 
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ActorRecordRemovalCleanupOutcome {
+    pub skipped_disabled_actor: bool,
+    pub custom_description_cleanups: Vec<ActorDeathCustomDescriptionEffectCleanup>,
+    pub target_reference_cleanups: Vec<ActorDeathTargetReferenceCleanup>,
+    pub map_empty_object_cleanup: Option<ActorDeathMapEmptyObjectCleanupCall>,
+    pub dos_return: i16,
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct ActorDeathDefeatedActorNameCall {
     pub defeated_actor_record_index: usize,
@@ -894,6 +903,65 @@ pub fn plan_actor_death_map_empty_object_cleanup(
     ActorDeathMapEmptyObjectCleanupCall {
         position: death_position,
         service_request: map_tile_empty_object_service_request(death_tile, word2_table),
+    }
+}
+
+/// Recovered from the compact actor-record removal cleanup at `0f48:2130`.
+///
+/// This entry skips disabled actors, then runs the same custom-description
+/// cleanup helper, surviving actor target-reference cleanup, and final map
+/// word2 service/free call used by the actor-death tail. It does not create
+/// remains, random death drops, carried-inventory placement, or death notices.
+#[allow(clippy::too_many_arguments)]
+pub fn cleanup_actor_record_removal_references(
+    actor_state_flags_2d: u8,
+    actor_record_index: usize,
+    actor_position: ActorDeathMapPosition,
+    actor_child_effect_head_record_index: &mut Option<usize>,
+    related_record_slots: &[Option<usize>; ACTOR_DEATH_RELATED_RECORD_SLOT_COUNT],
+    carried_inventory_head_record_index: Option<usize>,
+    owner_records: &mut [ActorDeathCustomDescriptionOwnerRecord],
+    child_effects: &mut [ActorDeathChildEffectRecord],
+    actors: &mut [ActorDeathTargetCleanupActor],
+    actor_list_head_record_index: Option<usize>,
+    actor_tile: TileCell,
+    word2_table: &[Option<usize>],
+) -> ActorRecordRemovalCleanupOutcome {
+    if actor_state_flags_2d & ACTOR_DEATH_DISABLED_FLAG != 0 {
+        return ActorRecordRemovalCleanupOutcome {
+            skipped_disabled_actor: true,
+            custom_description_cleanups: Vec::new(),
+            target_reference_cleanups: Vec::new(),
+            map_empty_object_cleanup: None,
+            dos_return: ACTOR_DEATH_DOS_RETURN,
+        };
+    }
+
+    let custom_description_cleanups = cleanup_actor_death_custom_description_effects(
+        actor_child_effect_head_record_index,
+        related_record_slots,
+        carried_inventory_head_record_index,
+        owner_records,
+        child_effects,
+    );
+    let target_reference_cleanups = cleanup_actor_death_target_references(
+        actors,
+        child_effects,
+        actor_list_head_record_index,
+        actor_record_index,
+    );
+    let map_empty_object_cleanup = Some(plan_actor_death_map_empty_object_cleanup(
+        actor_position,
+        actor_tile,
+        word2_table,
+    ));
+
+    ActorRecordRemovalCleanupOutcome {
+        skipped_disabled_actor: false,
+        custom_description_cleanups,
+        target_reference_cleanups,
+        map_empty_object_cleanup,
+        dos_return: ACTOR_DEATH_DOS_RETURN,
     }
 }
 
@@ -1949,6 +2017,142 @@ mod tests {
                 }),
             }
         );
+    }
+
+    #[test]
+    fn actor_record_removal_cleanup_skips_disabled_actor() {
+        let mut actor_child_effect_head = Some(0);
+        let related_slots = [None; ACTOR_DEATH_RELATED_RECORD_SLOT_COUNT];
+        let mut owner_records = Vec::new();
+        let mut child_effects = vec![ActorDeathChildEffectRecord {
+            effect_kind_word_08: ACTOR_DEATH_CUSTOM_DESCRIPTION_EFFECT_KIND,
+            effect_word_12: 6,
+            ..ActorDeathChildEffectRecord::default()
+        }];
+        let mut actors = vec![ActorDeathTargetCleanupActor {
+            active_target_record_index: Some(7),
+            ..ActorDeathTargetCleanupActor::default()
+        }];
+        let word2_table = vec![Some(9); 8];
+
+        let outcome = cleanup_actor_record_removal_references(
+            ACTOR_DEATH_DISABLED_FLAG,
+            7,
+            death_position(),
+            &mut actor_child_effect_head,
+            &related_slots,
+            None,
+            &mut owner_records,
+            &mut child_effects,
+            &mut actors,
+            Some(0),
+            TileCell {
+                word2: 4,
+                ..TileCell::default()
+            },
+            &word2_table,
+        );
+
+        assert_eq!(
+            outcome,
+            ActorRecordRemovalCleanupOutcome {
+                skipped_disabled_actor: true,
+                custom_description_cleanups: Vec::new(),
+                target_reference_cleanups: Vec::new(),
+                map_empty_object_cleanup: None,
+                dos_return: ACTOR_DEATH_DOS_RETURN,
+            }
+        );
+        assert_eq!(actor_child_effect_head, Some(0));
+        assert_eq!(
+            child_effects[0].effect_kind_word_08,
+            ACTOR_DEATH_CUSTOM_DESCRIPTION_EFFECT_KIND
+        );
+        assert_eq!(actors[0].active_target_record_index, Some(7));
+    }
+
+    #[test]
+    fn actor_record_removal_cleanup_composes_description_targets_and_map_cleanup() {
+        let mut actor_child_effect_head = Some(0);
+        let related_slots = [None; ACTOR_DEATH_RELATED_RECORD_SLOT_COUNT];
+        let mut owner_records = Vec::new();
+        let mut child_effects = vec![ActorDeathChildEffectRecord {
+            effect_kind_word_08: ACTOR_DEATH_CUSTOM_DESCRIPTION_EFFECT_KIND,
+            effect_word_12: 6,
+            ..ActorDeathChildEffectRecord::default()
+        }];
+        let mut actors = vec![
+            ActorDeathTargetCleanupActor::default(),
+            ActorDeathTargetCleanupActor {
+                active_target_record_index: Some(7),
+                ..ActorDeathTargetCleanupActor::default()
+            },
+        ];
+        let mut word2_table = vec![None; 8];
+        word2_table[4] = Some(99);
+
+        let outcome = cleanup_actor_record_removal_references(
+            0,
+            7,
+            death_position(),
+            &mut actor_child_effect_head,
+            &related_slots,
+            None,
+            &mut owner_records,
+            &mut child_effects,
+            &mut actors,
+            Some(1),
+            TileCell {
+                word2: 4,
+                ..TileCell::default()
+            },
+            &word2_table,
+        );
+
+        assert_eq!(
+            outcome,
+            ActorRecordRemovalCleanupOutcome {
+                skipped_disabled_actor: false,
+                custom_description_cleanups: vec![ActorDeathCustomDescriptionEffectCleanup {
+                    owner: ActorDeathCustomDescriptionOwner::DefeatedActor,
+                    child_effect_record_index: 0,
+                    text_clear_call: ActorDeathCustomDescriptionTextClearCall {
+                        description_table_index: 6,
+                        byte_count: ACTOR_DEATH_CUSTOM_DESCRIPTION_CLEAR_BYTE_COUNT,
+                    },
+                    removal_call: ActorDeathCustomDescriptionRemovalCall {
+                        owner: ActorDeathCustomDescriptionOwner::DefeatedActor,
+                        child_effect_record_index: 0,
+                        child_effect_kind: ACTOR_DEATH_CUSTOM_DESCRIPTION_EFFECT_KIND,
+                        removal_routine:
+                            ActorDeathCustomDescriptionRemovalRoutine::DirectActorChildEffect,
+                    },
+                }],
+                target_reference_cleanups: vec![ActorDeathTargetReferenceCleanup {
+                    actor_record_index: 1,
+                    cleared_active_target: true,
+                    cleared_pending_tamed_target: false,
+                    tamed_child_effect_lookup_calls: Vec::new(),
+                    tamed_child_effect_removal_calls: Vec::new(),
+                    diagnostic_message: None,
+                }],
+                map_empty_object_cleanup: Some(ActorDeathMapEmptyObjectCleanupCall {
+                    position: death_position(),
+                    service_request: Some(TileWord2ServiceRequest {
+                        slot: 4,
+                        target: Some(99),
+                        calls: [
+                            crate::game::trace::TileWord2ServiceCall::LocalRemoval,
+                            crate::game::trace::TileWord2ServiceCall::ExternalPositionCleanup,
+                            crate::game::trace::TileWord2ServiceCall::ExternalVisualCleanup,
+                        ],
+                    }),
+                }),
+                dos_return: ACTOR_DEATH_DOS_RETURN,
+            }
+        );
+        assert_eq!(actor_child_effect_head, None);
+        assert_eq!(actors[1].active_target_record_index, None);
     }
 
     #[test]
