@@ -1894,6 +1894,14 @@ translation.
   `tile.word4` when the slot empties), clears the span boundary links, and frees
   the span (`337f:0767`, `+0x0c = 0x80`). Tested across single/span/middle/freed
   cases. The caller marks the aux cell dirty.
+- `068ae` (DS `4057`): record constructor. Fully analyzed; pending the owning
+  record type (offset-named fields). It allocates a record (`0x41d:27a9`), sets
+  `+0x08 = [4057:011e] + arg_14` (id counter + offset), `+0x0a = arg_06`,
+  `+0x0c = arg_16`, the three far-pointer fields `+0x0e/+0x10 = arg_10/arg_12`,
+  `+0x12/+0x14 = arg_0c/arg_0e`, `+0x16/+0x18 = arg_08/arg_0a`, and
+  `+0x1a = arg_18`, then registers it via `0x41d:2753`. The three pointer fields
+  reference other records, so this builds a linked entity (likely a spawned
+  effect/particle); the allocator and register calls are the boundary.
 - `21379` (DS `4ca5`): tile-object quantity adjuster — full byte-level analysis
   (the `plan_tile_object_quantity_adjust` translation above covers its gameplay
   core; the list attach/detach helpers `0af5:019e`/`0af5:0004` remain to model).
