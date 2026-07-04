@@ -1810,6 +1810,11 @@ translation.
   an existing slot it prepends the object's own chain to the front of the slot
   list, splicing the old head after the object's tail and fixing the old head's
   previous. Tested across allocate/prepend/full cases.
+- `qmajik::game::map::plan_area_effect_positions`: translation of the area-effect
+  helper `099f4`. Over the 11x11 block around a center (x-major, `center-5 ..=
+  center+5`) it collects every tile that passes the playable-bounds check `09854`
+  and whose `word6` is not the skip code `8` — the tiles the DOS routine then sets
+  via `0af5:0afe` (boundary). Returns the affected positions in visitation order.
 - `qmajik::game::map::plan_random_region_seeds`: translation of the map-generation
   region seeder `0ad6c`. It generates `room_count + 0x0a` region seeds, each four
   rolls in order (`roll_96 + 1`, `roll_46 + 1`, `roll_96 + 1`, `roll_46 + 1`, via

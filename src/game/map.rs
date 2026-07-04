@@ -220,6 +220,42 @@ pub fn clear_map_tile_feature_chain(
     })
 }
 
+/// Half-extent of the 11x11 block scanned by the area-effect helper `099f4`
+/// (`center-5 ..= center+5` on both axes).
+pub const AREA_EFFECT_RADIUS: i16 = 5;
+/// Terrain code an area-effect tile must NOT hold to be affected (`099f4`).
+pub const AREA_EFFECT_SKIP_CODE: u16 = 8;
+
+/// Translation of the area-effect helper `099f4`. Over the 11x11 block around
+/// `center` (x-major, `center-5 ..= center+5`), it collects every tile that
+/// passes the playable-bounds check `09854` and whose `word6` is not the skip
+/// code `8` — the tiles the DOS routine then sets via `0af5:0afe` (boundary).
+/// Returns those positions in DOS visitation order.
+pub fn plan_area_effect_positions(map: &GameMap, center: Position) -> Vec<Position> {
+    let mut positions = Vec::new();
+    let cx = center.x as i16;
+    let cy = center.y as i16;
+
+    for x in (cx - AREA_EFFECT_RADIUS)..=(cx + AREA_EFFECT_RADIUS) {
+        for y in (cy - AREA_EFFECT_RADIUS)..=(cy + AREA_EFFECT_RADIUS) {
+            if x < 0 || y < 0 {
+                continue;
+            }
+            let position = Position::new(x as u16, y as u16);
+            if !position.is_playable() {
+                continue;
+            }
+            if let Some(cell) = map.tile_cell(position) {
+                if cell.word6 != AREA_EFFECT_SKIP_CODE {
+                    positions.push(position);
+                }
+            }
+        }
+    }
+
+    positions
+}
+
 /// Extra regions seeded beyond the room count by the map-generation region
 /// seeder `0ad6c` (`[4057:0120] + 0x0a`).
 pub const RANDOM_REGION_EXTRA_COUNT: u16 = 0x0a;
@@ -566,6 +602,27 @@ mod tests {
         assert_eq!(map.tile_cell(Position::new(6, 6)).unwrap().word6, 2);
         assert_eq!(map.tile_cell(Position::new(7, 7)).unwrap().word6, 4);
         assert_eq!(map.tile_cell(Position::new(99, 49)).unwrap().word6, 2);
+    }
+
+    #[test]
+    fn plan_area_effect_positions_covers_block_skipping_code_8_and_out_of_bounds() {
+        let mut map = GameMap::new();
+        let center = Position::new(10, 10);
+        // Mark one tile in the block as code 8 (skipped).
+        map.set_tile_word6(Position::new(8, 8), AREA_EFFECT_SKIP_CODE);
+
+        let positions = plan_area_effect_positions(&map, center);
+
+        // 11x11 = 121 tiles, all playable here, minus the one code-8 tile.
+        assert_eq!(positions.len(), 121 - 1);
+        assert!(!positions.contains(&Position::new(8, 8)));
+        assert!(positions.contains(&Position::new(10, 10)));
+
+        // Center near the border: out-of-playable tiles are excluded.
+        let edge = plan_area_effect_positions(&map, Position::new(2, 2));
+        assert!(edge.iter().all(|p| p.is_playable()));
+        // x in 1..=7, y in 1..=7 -> 7*7 = 49 playable tiles (x=0/y=0 excluded).
+        assert_eq!(edge.len(), 49);
     }
 
     #[test]
