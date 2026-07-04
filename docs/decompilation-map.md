@@ -1081,6 +1081,19 @@ translation.
   each row, and truncates that payload label so the combined row text does not
   exceed the original `0x38` text-column budget. The low-level DOS cursor and
   text-service calls are still treated as platform boundaries.
+- `0f48:3b9f` (`1301f` flat): descriptor-labeled selectable menu prompt and
+  shortcut loop. It returns a null selection when no options exist, builds the
+  compact prompt as `<prompt> [first - last ? esc]`, uses `?` to enter the full
+  menu display path, captures and clears the same 16-row backdrop when more
+  than 15 options exist, renders every current option with a one-based visible
+  row, and appends a payload descriptor label only when the selected payload
+  record's word `+08` has the high bit set. When the caller's third argument is
+  nonzero, the descriptor label is formatted as `%s (%d)` using descriptor-table
+  bytes at `+05/+07` for the name pointer and byte `+01` for the number;
+  otherwise it formats just the descriptor name. A non-`?` key scans the full
+  option list for a matching shortcut and returns that option's payload, while
+  ESC or any nonmatching key returns null. If the full menu was displayed, it
+  restores the captured backdrop before returning.
 - `0f486`: interaction/inspect alignment-name helper. It checks the actor for
   illusion/disguise effect code `0x043d`; when present it rolls `07a53(9)` and
   uses the one-based result minus one as an index into the nine-entry alignment
@@ -1785,6 +1798,12 @@ translation.
   text slice of the same loop, preserving visible-page bounds, one-based row
   ordinals, stored option display text, payload-derived row labels, and the
   original `0x38` combined text-width clamp.
+  `selection_menu_help_prompt_line` and
+  `plan_selection_menu_descriptor_option_rows` translate the compact prompt and
+  descriptor-labeled row slices of `0f48:3b9f`, preserving the recovered
+  no-trailing-space `? esc` prompt, all-option visible row order, descriptor-only
+  payload labels, optional numeric suffix formatting, and absence of the
+  `0x38` clamp in this descriptor row path.
 - `qmajik::game::trace::plan_interaction_corpse_description`: translated
   helper `0f840` as inspect corpse-name composition, preserving the resolved
   actor kind/subtype name and recovered ` corpse` suffix while leaving the full

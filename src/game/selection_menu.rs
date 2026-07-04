@@ -23,6 +23,7 @@ pub const ORIGINAL_SELECTION_MENU_PREVIOUS_PAGE_KEY: char = '-';
 pub const ORIGINAL_SELECTION_MENU_PROMPT_RANGE_PREFIX: &str = " [";
 pub const ORIGINAL_SELECTION_MENU_PROMPT_RANGE_SEPARATOR: &str = " - ";
 pub const ORIGINAL_SELECTION_MENU_PROMPT_INLINE_SUFFIX: &str = " ? esc] ";
+pub const ORIGINAL_SELECTION_MENU_PROMPT_HELP_SUFFIX: &str = " ? esc]";
 pub const ORIGINAL_SELECTION_MENU_PROMPT_PAGING_SUFFIX: &str = ", <SPACE> next pg, - prev pg,";
 pub const ORIGINAL_SELECTION_MENU_PROMPT_ESCAPE_SUFFIX: &str = " <ESC>]";
 pub const ORIGINAL_SELECTION_MENU_ROW_TEXT_WIDTH: usize = 0x38;
@@ -91,6 +92,12 @@ impl SelectionMenuOptionRow {
         text.push_str(&self.payload_label);
         text
     }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SelectionMenuPayloadDescriptor {
+    pub name: String,
+    pub numeric_suffix: u8,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -330,6 +337,16 @@ pub fn selection_menu_initial_prompt_line<T>(
     ))
 }
 
+/// Recovered from the compact prompt in `0f48:3b9f`.
+pub fn selection_menu_help_prompt_line<T>(prompt: &str, menu: &SelectionMenu<T>) -> Option<String> {
+    let first_shortcut = menu.options.first()?.shortcut;
+    let last_shortcut = menu.options.last()?.shortcut;
+
+    Some(format!(
+        "{prompt}{ORIGINAL_SELECTION_MENU_PROMPT_RANGE_PREFIX}{first_shortcut}{ORIGINAL_SELECTION_MENU_PROMPT_RANGE_SEPARATOR}{last_shortcut}{ORIGINAL_SELECTION_MENU_PROMPT_HELP_SUFFIX}"
+    ))
+}
+
 pub fn selection_menu_paged_prompt_line<T>(
     prompt: &str,
     menu: &SelectionMenu<T>,
@@ -380,6 +397,39 @@ pub fn resolve_selection_menu_key<T>(
             .map(|option_index| SelectionMenuKeyAction::SelectOption { option_index })
             .unwrap_or(SelectionMenuKeyAction::NoMatch),
     }
+}
+
+/// Recovered from the descriptor-labeled option rows in `0f48:3b9f`.
+pub fn plan_selection_menu_descriptor_option_rows<T, F>(
+    menu: &SelectionMenu<T>,
+    include_numeric_suffix: bool,
+    mut descriptor_for: F,
+) -> Vec<SelectionMenuOptionRow>
+where
+    F: FnMut(&T) -> Option<SelectionMenuPayloadDescriptor>,
+{
+    menu.options
+        .iter()
+        .enumerate()
+        .map(|(option_index, option)| {
+            let payload_label = descriptor_for(&option.payload)
+                .map(|descriptor| {
+                    if include_numeric_suffix {
+                        format!("{} ({})", descriptor.name, descriptor.numeric_suffix)
+                    } else {
+                        descriptor.name
+                    }
+                })
+                .unwrap_or_default();
+
+            SelectionMenuOptionRow {
+                option_index,
+                visible_row: option_index + 1,
+                display_line: option.display_line.clone(),
+                payload_label,
+            }
+        })
+        .collect()
 }
 
 /// Recovered from the option-row display loop in `0f48:3783`.
@@ -790,6 +840,18 @@ mod tests {
     }
 
     #[test]
+    fn selection_menu_help_prompt_line_matches_descriptor_menu_prompt_text() {
+        let small_menu = menu_with_options(2);
+        assert_eq!(
+            selection_menu_help_prompt_line("choose", &small_menu),
+            Some("choose [a - b ? esc]".to_owned())
+        );
+
+        let empty_menu = SelectionMenu::<usize>::default();
+        assert_eq!(selection_menu_help_prompt_line("choose", &empty_menu), None);
+    }
+
+    #[test]
     fn resolve_selection_menu_key_matches_original_control_keys_and_shortcuts() {
         let empty_menu = SelectionMenu::<usize>::default();
         let page = SelectionMenuPage {
@@ -861,6 +923,83 @@ mod tests {
             ),
             SelectionMenuKeyAction::NoMatch
         );
+    }
+
+    #[test]
+    fn plan_selection_menu_descriptor_option_rows_labels_only_descriptor_payloads() {
+        let menu = menu_with_options(3);
+        let mut visited_payloads = Vec::new();
+
+        let rows = plan_selection_menu_descriptor_option_rows(&menu, false, |payload| {
+            visited_payloads.push(*payload);
+            match *payload {
+                0 => Some(SelectionMenuPayloadDescriptor {
+                    name: "dagger".to_owned(),
+                    numeric_suffix: 2,
+                }),
+                2 => Some(SelectionMenuPayloadDescriptor {
+                    name: "wand".to_owned(),
+                    numeric_suffix: 7,
+                }),
+                _ => None,
+            }
+        });
+
+        assert_eq!(visited_payloads, vec![0, 1, 2]);
+        assert_eq!(
+            rows,
+            vec![
+                SelectionMenuOptionRow {
+                    option_index: 0,
+                    visible_row: 1,
+                    display_line: "a:".to_owned(),
+                    payload_label: "dagger".to_owned(),
+                },
+                SelectionMenuOptionRow {
+                    option_index: 1,
+                    visible_row: 2,
+                    display_line: "b:".to_owned(),
+                    payload_label: String::new(),
+                },
+                SelectionMenuOptionRow {
+                    option_index: 2,
+                    visible_row: 3,
+                    display_line: "c:".to_owned(),
+                    payload_label: "wand".to_owned(),
+                },
+            ]
+        );
+    }
+
+    #[test]
+    fn plan_selection_menu_descriptor_option_rows_can_include_numeric_suffix() {
+        let menu = menu_with_options(1);
+
+        let rows = plan_selection_menu_descriptor_option_rows(&menu, true, |_| {
+            Some(SelectionMenuPayloadDescriptor {
+                name: "spell".to_owned(),
+                numeric_suffix: 5,
+            })
+        });
+
+        assert_eq!(rows[0].payload_label, "spell (5)");
+        assert_eq!(rows[0].combined_text(), "a:spell (5)");
+    }
+
+    #[test]
+    fn plan_selection_menu_descriptor_option_rows_keeps_full_descriptor_label() {
+        let menu = menu_with_options(1);
+        let long_name = "x".repeat(ORIGINAL_SELECTION_MENU_ROW_TEXT_WIDTH * 2);
+
+        let rows = plan_selection_menu_descriptor_option_rows(&menu, false, |_| {
+            Some(SelectionMenuPayloadDescriptor {
+                name: long_name.clone(),
+                numeric_suffix: 0,
+            })
+        });
+
+        assert_eq!(rows[0].payload_label, long_name);
+        assert!(rows[0].combined_text().chars().count() > ORIGINAL_SELECTION_MENU_ROW_TEXT_WIDTH);
     }
 
     #[test]
