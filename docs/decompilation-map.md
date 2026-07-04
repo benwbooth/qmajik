@@ -1659,6 +1659,17 @@ translation.
   sentinel when the pointer is absent. The `DS:0x72` label-pointer table stays a
   display boundary carried by the caller; only the slot-index selection is
   modeled.
+- `qmajik::game::item_action::plan_carried_inventory_menu`: translated the
+  carried-inventory menu builder `127b:3524`. It clears the shared selection
+  menu (`127b:0076`), walks the actor carried list from head `+0x18/+0x1a` via
+  the `+0x00/+0x02` links, appends every record whose flags `+0x10` lack the
+  hidden bit `0x10` (`127b:00cb`), and follows/swallows continuation runs
+  (`+0x10 & 0x01`) without appending them, matching the DOS inner loop that can
+  swallow the record following a continuation run. When the list is empty or
+  nothing appended it plans the empty-list message and returns `0`; otherwise it
+  prompts the shared menu (`127b:0453`) and returns `0`, discarding the
+  selection. The menu label/shortcut assignment stays inside the shared
+  selection-menu translation.
 - `qmajik::game::item_action::plan_hand_and_pack_item_selection_options`:
   translated the option-append rules from the hand-and-pack selector helper
   `127b:1c43`, including right/left detail labels, primary and secondary

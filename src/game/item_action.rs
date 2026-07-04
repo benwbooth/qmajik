@@ -443,6 +443,53 @@ pub struct LoadoutItemSelectionOutcome {
     pub dos_return: u16,
 }
 
+/// Carried-inventory record flag `+0x10 & 0x10`: item is hidden from the
+/// carried-inventory menu (`127b:3524` does not append it).
+pub const CARRIED_INVENTORY_MENU_HIDDEN_FLAG: u16 = 0x10;
+/// Carried-inventory record flag `+0x10 & 0x01`: item is a span continuation;
+/// the menu walk follows and swallows the continuation run without appending it.
+pub const CARRIED_INVENTORY_MENU_CONTINUATION_FLAG: u16 = 0x01;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct CarriedInventoryMenuItem {
+    /// Record flags `+0x10`.
+    pub flags: u16,
+    /// Record link `+0x00/+0x02` to the next carried record.
+    pub next_item_record: Option<usize>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum CarriedInventoryMenuSelection {
+    Cancelled,
+    Selected { item_record: usize },
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct CarriedInventoryMenuContext<'a> {
+    /// Actor carried-inventory head `+0x18/+0x1a`; `None` when the list is empty.
+    pub carried_inventory_head: Option<usize>,
+    /// Carried records indexed by record id (`item_record`).
+    pub items: &'a [CarriedInventoryMenuItem],
+    /// Shared-menu prompt result, consulted only when at least one item appended.
+    pub menu_selection: CarriedInventoryMenuSelection,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum CarriedInventoryMenuDecision {
+    /// No head, or nothing appended: emits the empty-list message, no prompt.
+    Empty,
+    /// Menu shown and prompted; the DOS routine discards the selection.
+    Prompted { selected_item_record: Option<usize> },
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct CarriedInventoryMenuOutcome {
+    pub decision: CarriedInventoryMenuDecision,
+    pub appended_item_records: Vec<usize>,
+    /// DOS return value: `127b:3524` always returns `0`.
+    pub dos_return: i16,
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ZapCommandMessage {
     CurrentActorStatusNotice,
@@ -1391,6 +1438,73 @@ pub fn plan_loadout_item_selection(
         decision,
         appended_slot_options,
         dos_return,
+    }
+}
+
+/// Translation of the carried-inventory menu builder `127b:3524`. It clears the
+/// shared selection menu, walks the actor carried list from head `+0x18/+0x1a`
+/// via the `+0x00/+0x02` links, appends every record whose flags `+0x10` lack
+/// the hidden bit `0x10`, and — matching the DOS inner loop — follows and
+/// swallows continuation runs (`+0x10 & 0x01`) without appending them. If the
+/// list is empty or nothing was appended it emits the empty-list message and
+/// returns `0`; otherwise it prompts the shared menu and returns `0`, discarding
+/// the selection. Malformed links (a record id past the slice) terminate the
+/// walk, mirroring how a null far pointer ends the DOS loop.
+pub fn plan_carried_inventory_menu(
+    context: CarriedInventoryMenuContext<'_>,
+) -> CarriedInventoryMenuOutcome {
+    let mut appended_item_records = Vec::new();
+    let mut cursor = context.carried_inventory_head;
+
+    while let Some(record) = cursor {
+        let Some(item) = context.items.get(record).copied() else {
+            break;
+        };
+
+        if item.flags & CARRIED_INVENTORY_MENU_HIDDEN_FLAG == 0 {
+            appended_item_records.push(record);
+        }
+
+        // Inner DOS loop: follow the continuation run.
+        let mut span_tail = record;
+        loop {
+            let Some(tail_item) = context.items.get(span_tail).copied() else {
+                break;
+            };
+            match tail_item.next_item_record {
+                Some(next) if tail_item.flags & CARRIED_INVENTORY_MENU_CONTINUATION_FLAG != 0 => {
+                    span_tail = next;
+                }
+                _ => break,
+            }
+        }
+
+        // Advance one record past the span tail.
+        cursor = context
+            .items
+            .get(span_tail)
+            .and_then(|tail_item| tail_item.next_item_record);
+    }
+
+    if context.carried_inventory_head.is_none() || appended_item_records.is_empty() {
+        return CarriedInventoryMenuOutcome {
+            decision: CarriedInventoryMenuDecision::Empty,
+            appended_item_records,
+            dos_return: 0,
+        };
+    }
+
+    let selected_item_record = match context.menu_selection {
+        CarriedInventoryMenuSelection::Cancelled => None,
+        CarriedInventoryMenuSelection::Selected { item_record } => Some(item_record),
+    };
+
+    CarriedInventoryMenuOutcome {
+        decision: CarriedInventoryMenuDecision::Prompted {
+            selected_item_record,
+        },
+        appended_item_records,
+        dos_return: 0,
     }
 }
 
@@ -3129,6 +3243,103 @@ mod tests {
             LoadoutItemSelectionDecision::SelectionNotInSlots
         );
         assert_eq!(missing.dos_return, LOADOUT_ITEM_SELECTION_SENTINEL);
+    }
+
+    const fn carried_item(flags: u16, next: Option<usize>) -> CarriedInventoryMenuItem {
+        CarriedInventoryMenuItem {
+            flags,
+            next_item_record: next,
+        }
+    }
+
+    #[test]
+    fn carried_inventory_menu_reports_empty_list() {
+        let outcome = plan_carried_inventory_menu(CarriedInventoryMenuContext {
+            carried_inventory_head: None,
+            items: &[carried_item(0, None)],
+            menu_selection: CarriedInventoryMenuSelection::Cancelled,
+        });
+
+        assert_eq!(
+            outcome,
+            CarriedInventoryMenuOutcome {
+                decision: CarriedInventoryMenuDecision::Empty,
+                appended_item_records: vec![],
+                dos_return: 0,
+            }
+        );
+    }
+
+    #[test]
+    fn carried_inventory_menu_appends_visible_items_and_prompts() {
+        let items = [carried_item(0, Some(1)), carried_item(0, None)];
+        let outcome = plan_carried_inventory_menu(CarriedInventoryMenuContext {
+            carried_inventory_head: Some(0),
+            items: &items,
+            menu_selection: CarriedInventoryMenuSelection::Selected { item_record: 1 },
+        });
+
+        assert_eq!(outcome.appended_item_records, vec![0, 1]);
+        assert_eq!(
+            outcome.decision,
+            CarriedInventoryMenuDecision::Prompted {
+                selected_item_record: Some(1),
+            }
+        );
+        assert_eq!(outcome.dos_return, 0);
+    }
+
+    #[test]
+    fn carried_inventory_menu_skips_hidden_items() {
+        let items = [
+            carried_item(CARRIED_INVENTORY_MENU_HIDDEN_FLAG, Some(1)),
+            carried_item(0, None),
+        ];
+        let outcome = plan_carried_inventory_menu(CarriedInventoryMenuContext {
+            carried_inventory_head: Some(0),
+            items: &items,
+            menu_selection: CarriedInventoryMenuSelection::Cancelled,
+        });
+
+        assert_eq!(outcome.appended_item_records, vec![1]);
+        assert_eq!(
+            outcome.decision,
+            CarriedInventoryMenuDecision::Prompted {
+                selected_item_record: None,
+            }
+        );
+    }
+
+    #[test]
+    fn carried_inventory_menu_swallows_continuation_runs() {
+        // A(0) -> B(cont) -> C(cont) -> D(0): the DOS inner loop follows the
+        // continuation run from B, lands past D, and swallows D.
+        let items = [
+            carried_item(0, Some(1)),
+            carried_item(CARRIED_INVENTORY_MENU_CONTINUATION_FLAG, Some(2)),
+            carried_item(CARRIED_INVENTORY_MENU_CONTINUATION_FLAG, Some(3)),
+            carried_item(0, None),
+        ];
+        let outcome = plan_carried_inventory_menu(CarriedInventoryMenuContext {
+            carried_inventory_head: Some(0),
+            items: &items,
+            menu_selection: CarriedInventoryMenuSelection::Cancelled,
+        });
+
+        assert_eq!(outcome.appended_item_records, vec![0, 1]);
+    }
+
+    #[test]
+    fn carried_inventory_menu_empty_when_only_hidden_items() {
+        let items = [carried_item(CARRIED_INVENTORY_MENU_HIDDEN_FLAG, None)];
+        let outcome = plan_carried_inventory_menu(CarriedInventoryMenuContext {
+            carried_inventory_head: Some(0),
+            items: &items,
+            menu_selection: CarriedInventoryMenuSelection::Selected { item_record: 0 },
+        });
+
+        assert_eq!(outcome.decision, CarriedInventoryMenuDecision::Empty);
+        assert_eq!(outcome.appended_item_records, vec![]);
     }
 
     #[test]
