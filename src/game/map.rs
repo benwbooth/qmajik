@@ -268,6 +268,18 @@ const CODE_2_NEIGHBOR_RING: [(i16, i16); 8] = [
     (-1, 0),
 ];
 
+/// Translation of the exactly-four-code-2-neighbors predicate `1e315`. It shares
+/// the ring walk of the code-2 neighbor counter `1e26a` but returns `1` only when
+/// the center tile is code 2 and *exactly* four of its eight neighbors are also
+/// code 2 (`cmp di,4`), else `0`.
+pub fn tile_is_code_2_with_four_code_2_neighbors(map: &GameMap, center: Position) -> i16 {
+    if count_code_2_neighbors_of_code_2_tile(map, center) == 4 {
+        1
+    } else {
+        0
+    }
+}
+
 /// Translation of the code-2 neighbor counter `1e26a`. When the center tile is
 /// terrain code 2 it counts how many of the eight surrounding tiles are also code
 /// 2 and returns that count; otherwise it returns `0`. The DOS routine rings the
@@ -478,6 +490,23 @@ mod tests {
         map.set_tile_word6(Position::new(21, 21), 5); // non-matching
 
         assert_eq!(count_code_2_neighbors_of_code_2_tile(&map, center), 3);
+    }
+
+    #[test]
+    fn tile_is_code_2_with_four_neighbors_predicate() {
+        let mut map = GameMap::new();
+        let center = Position::new(20, 20);
+        map.set_tile_word6(center, 2);
+        // Exactly four code-2 neighbors.
+        map.set_tile_word6(Position::new(21, 20), 2);
+        map.set_tile_word6(Position::new(19, 20), 2);
+        map.set_tile_word6(Position::new(20, 21), 2);
+        map.set_tile_word6(Position::new(20, 19), 2);
+        assert_eq!(tile_is_code_2_with_four_code_2_neighbors(&map, center), 1);
+
+        // Five neighbors -> predicate fails (needs exactly four).
+        map.set_tile_word6(Position::new(21, 21), 2);
+        assert_eq!(tile_is_code_2_with_four_code_2_neighbors(&map, center), 0);
     }
 
     #[test]

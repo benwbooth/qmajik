@@ -1765,6 +1765,11 @@ translation.
   full-grid coordinate clamps `20b97` (x to `0..=0x63`) and `20bc4` (y to
   `0..=0x31`). Negatives clamp to `0`, over-max values to the max. These bound
   the whole grid including the border, unlike the playable `1..=0x62`/`1..=0x30`.
+- `qmajik::game::map::tile_is_code_2_with_four_code_2_neighbors`: translation of
+  the exactly-four-code-2-neighbors predicate `1e315`. It shares the ring walk of
+  `1e26a` but returns `1` only when the center tile is code 2 and *exactly* four
+  of its eight neighbors are code 2 (`cmp di,4`), else `0` — expressed as
+  `count_code_2_neighbors_of_code_2_tile(...) == 4`.
 - `qmajik::game::map::count_code_2_neighbors_of_code_2_tile`: translation of the
   code-2 neighbor counter `1e26a`. When the center tile is terrain code 2 it
   counts how many of the eight surrounding tiles are also code 2, else returns
