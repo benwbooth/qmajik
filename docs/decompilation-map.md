@@ -446,6 +446,16 @@ translation.
   effective-position resolver `127b:17aa`; zero return emits `throw aborted`
   and returns `0`, while a nonzero target position continues into the later
   held-item/effect/trajectory throw body.
+- `127b:1c43` (`143f3` flat): hand-and-pack item selection builder. It clears
+  the shared selection menu, then considers the right-hand slot, the left-hand
+  slot, and the carried-inventory chain in that order. The right hand uses the
+  `right hand` detail label; the left hand uses `left hand`, but is skipped when
+  it duplicates the right hand or shield-arm slot. Each candidate is appended
+  for a zero primary filter or a descriptor template word `+1d` mask match; it
+  is appended a second time when the secondary filter is nonzero and descriptor
+  word `+1f` matches. Carried pack items use no detail label and are skipped
+  when item record word `+10 & 0x0010` is set. The remaining body handles pack
+  chain traversal, empty-menu messaging, and the final selection-menu call.
 - `127b:4018` (`167c8` flat): carried-load score helper used by direct
   movement encumbrance. It starts with adventure-effect score helper
   `2bd6:2296` using effect code `0x0407` and base score `0`. When the actor's
@@ -1504,6 +1514,11 @@ translation.
   status-notice block, no-hands equipment block, empty held-item selection,
   target-selection continuation, active-target continuation, and `throw aborted`
   zero-return path.
+- `qmajik::game::item_action::plan_hand_and_pack_item_selection_options`:
+  translated the option-append rules from the hand-and-pack selector helper
+  `127b:1c43`, including right/left detail labels, primary and secondary
+  descriptor tag masks, duplicated option appends when both masks match,
+  left-hand duplicate suppression, and pack-item suppression.
 - `qmajik::game::viewport::{clamp_viewport_top, clamp_viewport_left}`:
   translations of clamp helpers `056b0` and `056dd`.
 - `qmajik::game::viewport::{ViewportWindow,

@@ -5,6 +5,67 @@ use crate::game::movement::{
 /// Actor command/status byte `+30` bit checked before the throw command starts.
 pub const THROW_COMMAND_CURRENT_ACTOR_STATUS_NOTICE_FLAG: u8 = 0x04;
 pub const THROW_COMMAND_BLOCKED_DOS_RETURN: i16 = 0;
+pub const RIGHT_HAND_ITEM_SELECTION_LABEL: &str = "right hand";
+pub const LEFT_HAND_ITEM_SELECTION_LABEL: &str = "left hand";
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ItemSelectionDescriptorTags {
+    /// Item template descriptor word `+1d`.
+    pub primary_tags: u16,
+    /// Item template descriptor word `+1f`.
+    pub secondary_tags: u16,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ItemSelectionFilterMasks {
+    pub primary_mask: u16,
+    pub secondary_mask: u16,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ItemSelectionCandidate {
+    pub item_record: usize,
+    pub descriptor_tags: ItemSelectionDescriptorTags,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct PackItemSelectionCandidate {
+    pub item_record: usize,
+    pub descriptor_tags: ItemSelectionDescriptorTags,
+    /// Item record word `+10 & 0x0010` suppresses pack-list appends.
+    pub selection_suppressed: bool,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ItemSelectionOptionSource {
+    RightHand,
+    LeftHand,
+    Pack,
+}
+
+impl ItemSelectionOptionSource {
+    pub const fn detail_label(self) -> Option<&'static str> {
+        match self {
+            Self::RightHand => Some(RIGHT_HAND_ITEM_SELECTION_LABEL),
+            Self::LeftHand => Some(LEFT_HAND_ITEM_SELECTION_LABEL),
+            Self::Pack => None,
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ItemSelectionMatchReason {
+    PrimaryMask,
+    SecondaryMask,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ItemSelectionOptionPlan {
+    pub item_record: usize,
+    pub source: ItemSelectionOptionSource,
+    pub detail_label: Option<&'static str>,
+    pub match_reason: ItemSelectionMatchReason,
+}
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ThrowCommandMessage {
@@ -65,6 +126,87 @@ pub struct ThrowCommandEntryOutcome {
     pub decision: ThrowCommandEntryDecision,
     pub message: Option<ThrowCommandMessage>,
     pub final_dos_return: Option<i16>,
+}
+
+pub fn plan_hand_and_pack_item_selection_options(
+    filters: ItemSelectionFilterMasks,
+    right_hand: Option<ItemSelectionCandidate>,
+    left_hand: Option<ItemSelectionCandidate>,
+    shield_arm_item_record: Option<usize>,
+    pack_items: &[PackItemSelectionCandidate],
+) -> Vec<ItemSelectionOptionPlan> {
+    let mut options = Vec::new();
+
+    if let Some(candidate) = right_hand {
+        append_item_selection_options(
+            &mut options,
+            filters,
+            candidate,
+            ItemSelectionOptionSource::RightHand,
+        );
+    }
+
+    let left_hand_duplicates_other_slot = left_hand.is_some_and(|left_hand| {
+        Some(left_hand.item_record) == right_hand.map(|right_hand| right_hand.item_record)
+            || Some(left_hand.item_record) == shield_arm_item_record
+    });
+    if !left_hand_duplicates_other_slot {
+        if let Some(candidate) = left_hand {
+            append_item_selection_options(
+                &mut options,
+                filters,
+                candidate,
+                ItemSelectionOptionSource::LeftHand,
+            );
+        }
+    }
+
+    for pack_item in pack_items {
+        if pack_item.selection_suppressed {
+            continue;
+        }
+
+        append_item_selection_options(
+            &mut options,
+            filters,
+            ItemSelectionCandidate {
+                item_record: pack_item.item_record,
+                descriptor_tags: pack_item.descriptor_tags,
+            },
+            ItemSelectionOptionSource::Pack,
+        );
+    }
+
+    options
+}
+
+fn append_item_selection_options(
+    options: &mut Vec<ItemSelectionOptionPlan>,
+    filters: ItemSelectionFilterMasks,
+    candidate: ItemSelectionCandidate,
+    source: ItemSelectionOptionSource,
+) {
+    if filters.primary_mask == 0
+        || candidate.descriptor_tags.primary_tags & filters.primary_mask != 0
+    {
+        options.push(ItemSelectionOptionPlan {
+            item_record: candidate.item_record,
+            source,
+            detail_label: source.detail_label(),
+            match_reason: ItemSelectionMatchReason::PrimaryMask,
+        });
+    }
+
+    if filters.secondary_mask != 0
+        && candidate.descriptor_tags.secondary_tags & filters.secondary_mask != 0
+    {
+        options.push(ItemSelectionOptionPlan {
+            item_record: candidate.item_record,
+            source,
+            detail_label: source.detail_label(),
+            match_reason: ItemSelectionMatchReason::SecondaryMask,
+        });
+    }
 }
 
 pub const fn plan_throw_command_entry(
@@ -155,6 +297,8 @@ mod tests {
     use super::*;
 
     const SELECTED_ITEM_RECORD: usize = 7;
+    const PRIMARY_THROWABLE_TAG: u16 = 0x0010;
+    const SECONDARY_MAGICAL_TAG: u16 = 0x0080;
 
     const fn selected_item(
         effective_position: ActorEffectivePositionPlan,
@@ -172,6 +316,190 @@ mod tests {
             equipment_block_present: true,
             held_item_selection: ThrowCommandHeldItemSelection::NoItemSelected,
         }
+    }
+
+    const fn item_candidate(
+        item_record: usize,
+        primary_tags: u16,
+        secondary_tags: u16,
+    ) -> ItemSelectionCandidate {
+        ItemSelectionCandidate {
+            item_record,
+            descriptor_tags: ItemSelectionDescriptorTags {
+                primary_tags,
+                secondary_tags,
+            },
+        }
+    }
+
+    const fn pack_item(
+        item_record: usize,
+        primary_tags: u16,
+        secondary_tags: u16,
+        selection_suppressed: bool,
+    ) -> PackItemSelectionCandidate {
+        PackItemSelectionCandidate {
+            item_record,
+            descriptor_tags: ItemSelectionDescriptorTags {
+                primary_tags,
+                secondary_tags,
+            },
+            selection_suppressed,
+        }
+    }
+
+    const fn item_filters(primary_mask: u16, secondary_mask: u16) -> ItemSelectionFilterMasks {
+        ItemSelectionFilterMasks {
+            primary_mask,
+            secondary_mask,
+        }
+    }
+
+    #[test]
+    fn hand_and_pack_selection_primary_mask_zero_lists_all_unsuppressed_sources() {
+        let pack_items = [
+            pack_item(20, 0, 0, false),
+            pack_item(21, 0, 0, true),
+            pack_item(22, 0, 0, false),
+        ];
+
+        let options = plan_hand_and_pack_item_selection_options(
+            item_filters(0, 0),
+            Some(item_candidate(1, 0, 0)),
+            Some(item_candidate(2, 0, 0)),
+            None,
+            &pack_items,
+        );
+
+        assert_eq!(
+            options,
+            vec![
+                ItemSelectionOptionPlan {
+                    item_record: 1,
+                    source: ItemSelectionOptionSource::RightHand,
+                    detail_label: Some(RIGHT_HAND_ITEM_SELECTION_LABEL),
+                    match_reason: ItemSelectionMatchReason::PrimaryMask,
+                },
+                ItemSelectionOptionPlan {
+                    item_record: 2,
+                    source: ItemSelectionOptionSource::LeftHand,
+                    detail_label: Some(LEFT_HAND_ITEM_SELECTION_LABEL),
+                    match_reason: ItemSelectionMatchReason::PrimaryMask,
+                },
+                ItemSelectionOptionPlan {
+                    item_record: 20,
+                    source: ItemSelectionOptionSource::Pack,
+                    detail_label: None,
+                    match_reason: ItemSelectionMatchReason::PrimaryMask,
+                },
+                ItemSelectionOptionPlan {
+                    item_record: 22,
+                    source: ItemSelectionOptionSource::Pack,
+                    detail_label: None,
+                    match_reason: ItemSelectionMatchReason::PrimaryMask,
+                },
+            ]
+        );
+    }
+
+    #[test]
+    fn hand_and_pack_selection_applies_primary_and_secondary_descriptor_masks() {
+        let pack_items = [
+            pack_item(20, PRIMARY_THROWABLE_TAG, 0, false),
+            pack_item(21, 0, SECONDARY_MAGICAL_TAG, false),
+        ];
+
+        let options = plan_hand_and_pack_item_selection_options(
+            item_filters(PRIMARY_THROWABLE_TAG, SECONDARY_MAGICAL_TAG),
+            Some(item_candidate(
+                1,
+                PRIMARY_THROWABLE_TAG,
+                SECONDARY_MAGICAL_TAG,
+            )),
+            Some(item_candidate(2, 0, 0)),
+            None,
+            &pack_items,
+        );
+
+        assert_eq!(
+            options,
+            vec![
+                ItemSelectionOptionPlan {
+                    item_record: 1,
+                    source: ItemSelectionOptionSource::RightHand,
+                    detail_label: Some(RIGHT_HAND_ITEM_SELECTION_LABEL),
+                    match_reason: ItemSelectionMatchReason::PrimaryMask,
+                },
+                ItemSelectionOptionPlan {
+                    item_record: 1,
+                    source: ItemSelectionOptionSource::RightHand,
+                    detail_label: Some(RIGHT_HAND_ITEM_SELECTION_LABEL),
+                    match_reason: ItemSelectionMatchReason::SecondaryMask,
+                },
+                ItemSelectionOptionPlan {
+                    item_record: 20,
+                    source: ItemSelectionOptionSource::Pack,
+                    detail_label: None,
+                    match_reason: ItemSelectionMatchReason::PrimaryMask,
+                },
+                ItemSelectionOptionPlan {
+                    item_record: 21,
+                    source: ItemSelectionOptionSource::Pack,
+                    detail_label: None,
+                    match_reason: ItemSelectionMatchReason::SecondaryMask,
+                },
+            ]
+        );
+    }
+
+    #[test]
+    fn hand_and_pack_selection_suppresses_left_hand_duplicate_slots() {
+        let left_duplicates_right = plan_hand_and_pack_item_selection_options(
+            item_filters(0, 0),
+            Some(item_candidate(1, 0, 0)),
+            Some(item_candidate(1, 0, 0)),
+            None,
+            &[],
+        );
+        let left_duplicates_shield = plan_hand_and_pack_item_selection_options(
+            item_filters(0, 0),
+            Some(item_candidate(1, 0, 0)),
+            Some(item_candidate(3, 0, 0)),
+            Some(3),
+            &[],
+        );
+
+        assert_eq!(
+            left_duplicates_right,
+            vec![ItemSelectionOptionPlan {
+                item_record: 1,
+                source: ItemSelectionOptionSource::RightHand,
+                detail_label: Some(RIGHT_HAND_ITEM_SELECTION_LABEL),
+                match_reason: ItemSelectionMatchReason::PrimaryMask,
+            }]
+        );
+        assert_eq!(
+            left_duplicates_shield,
+            vec![ItemSelectionOptionPlan {
+                item_record: 1,
+                source: ItemSelectionOptionSource::RightHand,
+                detail_label: Some(RIGHT_HAND_ITEM_SELECTION_LABEL),
+                match_reason: ItemSelectionMatchReason::PrimaryMask,
+            }]
+        );
+    }
+
+    #[test]
+    fn hand_and_pack_selection_empty_when_all_candidates_fail_filters() {
+        let options = plan_hand_and_pack_item_selection_options(
+            item_filters(PRIMARY_THROWABLE_TAG, SECONDARY_MAGICAL_TAG),
+            Some(item_candidate(1, 0, 0)),
+            Some(item_candidate(2, 0, 0)),
+            None,
+            &[pack_item(20, 0, 0, false)],
+        );
+
+        assert!(options.is_empty());
     }
 
     #[test]
