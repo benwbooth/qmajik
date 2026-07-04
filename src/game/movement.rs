@@ -74,6 +74,59 @@ impl ActorMapPosition {
     }
 }
 
+/// Map-projection clamp bounds from the map-bounds helper `09854`: x `1..=0x62`,
+/// y `1..=0x30`.
+pub const MAP_PROJECTION_X_MAX: i16 = 0x62;
+pub const MAP_PROJECTION_Y_THRESHOLD: i16 = 0x31;
+pub const MAP_PROJECTION_Y_MAX: i16 = 0x30;
+pub const MAP_PROJECTION_MIN: i16 = 1;
+
+/// Translation of the position-projection helper `2d8e4`. It projects a base
+/// position by `scale` steps along a direction using the segment `4057`
+/// direction-delta tables (`+0x24` for x, `+0x10` for y — the same per-direction
+/// deltas as [`crate::game::direction`]): `x = delta_x*scale + base_x`,
+/// `y = delta_y*scale + base_y`.
+///
+/// It then clamps toward the map bounds (`09854`: x `1..=0x62`, y `1..=0x30`),
+/// but faithfully reproduces an ORIGINAL BUG: the y-clamp block compares the y
+/// projection yet writes its result to the x output (`les bx,[bp+0x0a]` instead
+/// of `[bp+0x0e]`). Consequently the returned y is the *unclamped* raw
+/// projection, and whenever raw y reaches `0x31`+ the x output is forced to
+/// `0x30` rather than y being clamped. The x output is otherwise clamped to
+/// `1..=0x62` normally. The reproduced bug is pending emulator (Ph5.5)
+/// confirmation.
+pub fn project_and_clamp_map_target(
+    base_x: i16,
+    base_y: i16,
+    delta_x: i16,
+    delta_y: i16,
+    scale: i16,
+) -> (i16, i16) {
+    let raw_x = delta_x.wrapping_mul(scale).wrapping_add(base_x);
+    let raw_y = delta_y.wrapping_mul(scale).wrapping_add(base_y);
+
+    // x-clamp (`2d923`): `>= max+1 -> max`, then `<= 0 -> 1`.
+    let mut x = if raw_x >= MAP_PROJECTION_X_MAX + 1 {
+        MAP_PROJECTION_X_MAX
+    } else {
+        raw_x
+    };
+    if x <= 0 {
+        x = MAP_PROJECTION_MIN;
+    }
+
+    // y-clamp (`2d93f`) — ORIGINAL BUG: threshold reads raw y, but writes x.
+    if raw_y >= MAP_PROJECTION_Y_THRESHOLD {
+        x = MAP_PROJECTION_Y_MAX;
+    }
+    if x <= 0 {
+        x = MAP_PROJECTION_MIN;
+    }
+
+    // The y output is never clamped: the clamp writes landed on x.
+    (x, raw_y)
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct ActorMovementFlags {
     bits: u8,
@@ -2047,6 +2100,27 @@ where
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn project_and_clamp_map_target_projects_in_bounds() {
+        // raw_x = 1*3 + 50 = 53, raw_y = -1*3 + 25 = 22; both in range.
+        assert_eq!(project_and_clamp_map_target(50, 25, 1, -1, 3), (53, 22));
+    }
+
+    #[test]
+    fn project_and_clamp_map_target_clamps_x_extremes() {
+        // raw_x = 1*20 + 90 = 110 -> 0x62 (98); raw_y = 10 in range.
+        assert_eq!(project_and_clamp_map_target(90, 10, 1, 0, 20), (0x62, 10));
+        // raw_x = -1*10 + 2 = -8 -> 1.
+        assert_eq!(project_and_clamp_map_target(2, 10, -1, 0, 10), (1, 10));
+    }
+
+    #[test]
+    fn project_and_clamp_map_target_reproduces_y_clamp_bug() {
+        // raw_y = 1*10 + 40 = 50 (>= 0x31): the buggy y-clamp forces x to 0x30
+        // and leaves y unclamped (out of the intended 1..=0x30 range).
+        assert_eq!(project_and_clamp_map_target(50, 40, 0, 1, 10), (0x30, 50));
+    }
 
     fn occupied_actor_context() -> OccupiedActorMovementContext {
         OccupiedActorMovementContext {

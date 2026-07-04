@@ -1744,6 +1744,15 @@ translation.
   back at the record. The DOS routine prepends to the global head at `4057:0131`;
   the head is a parameter here so the caller supplies whichever list. Invalid
   record indices are a no-op, matching the DOS null-record guard.
+- `qmajik::game::movement::project_and_clamp_map_target`: translation of the
+  position-projection helper `2d8e4`. It projects a base position by `scale`
+  steps along a direction using the segment `4057` direction-delta tables
+  (`+0x24` x, `+0x10` y), then clamps toward the map bounds (`09854`: x
+  `1..=0x62`, y `1..=0x30`). It reproduces an ORIGINAL BUG: the y-clamp block
+  compares the y projection but writes to the x output (`les bx,[bp+0x0a]`
+  instead of `[bp+0x0e]`), so the returned y is unclamped and raw y `>= 0x31`
+  forces the x output to `0x30`. Bug reproduction pending Ph5.5 emulator
+  confirmation.
 - `qmajik::game::linked_record::remove_record_with_head_holder`: translation of
   the head-holder remove helper `36134`. It unlinks a record from a `+0x00/+0x02`
   next / `+0x04/+0x06` previous doubly-linked list — advances the head-holder
