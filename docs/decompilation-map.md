@@ -1970,6 +1970,14 @@ translation.
   `+0x10/+0x12`. Returns the collected record ids; the DOS work array and count
   are modeled by the returned vector. Used to gather all entities targeting an
   actor before reference cleanup (e.g. death).
+- `35c52` (DS `516d`): entity placement/re-insertion driver — the counterpart to
+  the cleanup driver `35ba7`, over the same gather work array `516d:01a8`. Full
+  analysis; a thin loop whose per-entity ops are covered or boundary: for each
+  gathered entity it places the entity via `0af5:1f73` (the actor placement
+  routine, boundary), calls `0x55c9` for the removed-list bookkeeping (boundary),
+  and inserts it into the global entity list `4057:013f` via `34f9:1146` (==
+  `360d6` == `insert_record_after_clearing_previous`). Net effect: place and
+  re-link the gathered entities into the active list.
 - `35ba7` (DS `516d`): entity-cleanup driver over the gather results. Full
   analysis; it is a thin loop whose per-entity operations are all already
   translated. It reads the work array `516d:01a8` (populated by the gather
