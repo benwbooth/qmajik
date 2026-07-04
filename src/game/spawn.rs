@@ -79,6 +79,14 @@ pub const ENCOUNTER_ACTOR_POWER_EFFECT_SCORE_DIVISOR: u8 = 5;
 pub const ENCOUNTER_ACTOR_HAZARD_SCALE_POWER_DIVISOR: u8 = 10;
 pub const ENCOUNTER_ACTOR_HAZARD_SCALE_BONUS_DIVISOR: u16 = 4;
 pub const ENCOUNTER_ACTOR_KIND_ZERO_EXPERIENCE_POWER_BONUS: u32 = 0xfa;
+pub const ENCOUNTER_ACTOR_KIND_ZERO_POWER_STATUS_GATE_TEN: u8 = 10;
+pub const ENCOUNTER_ACTOR_KIND_ZERO_RESTRICTED_DESTINATION_ACCESS_GATE: u8 = 16;
+pub const ENCOUNTER_ACTOR_KIND_ZERO_POWER_STATUS_GATE_TWENTY: u8 = 20;
+pub const ENCOUNTER_ACTOR_KIND_ZERO_POWER_STATUS_GATE_TWENTY_FIVE: u8 = 25;
+pub const ENCOUNTER_ACTOR_CAN_ENTER_RESTRICTED_DESTINATION_FLAG: u8 = 0x40;
+pub const ENCOUNTER_ACTOR_KIND_ZERO_POWER_STATUS_MARKER_ABOVE_TEN_KIND: u16 = 0x0050;
+pub const ENCOUNTER_ACTOR_KIND_ZERO_POWER_STATUS_MARKER_ABOVE_TWENTY_KIND: u16 = 0x0041;
+pub const ENCOUNTER_ACTOR_KIND_ZERO_POWER_STATUS_MARKER_ABOVE_TWENTY_FIVE_KIND: u16 = 0x0009;
 pub const ENCOUNTER_ACTOR_MOVEMENT_DELAY_POWER_DIVISOR: u8 = 10;
 pub const ENCOUNTER_ACTOR_MOVEMENT_DELAY_MIN: u8 = 1;
 pub const ENCOUNTER_ACTOR_KIND_ZERO_MOVEMENT_DEPTH_A: i16 = 0x14;
@@ -285,6 +293,43 @@ pub struct EncounterActorExperienceAwardPlan {
     pub source: EncounterActorExperienceAwardSource,
     pub power_bonus: u32,
     pub experience_award: u32,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum EncounterActorPowerThresholdStatusMarker {
+    AboveTen,
+    AboveTwenty,
+    AboveTwentyFive,
+}
+
+impl EncounterActorPowerThresholdStatusMarker {
+    pub const fn effect_kind(self) -> u16 {
+        match self {
+            Self::AboveTen => ENCOUNTER_ACTOR_KIND_ZERO_POWER_STATUS_MARKER_ABOVE_TEN_KIND,
+            Self::AboveTwenty => ENCOUNTER_ACTOR_KIND_ZERO_POWER_STATUS_MARKER_ABOVE_TWENTY_KIND,
+            Self::AboveTwentyFive => {
+                ENCOUNTER_ACTOR_KIND_ZERO_POWER_STATUS_MARKER_ABOVE_TWENTY_FIVE_KIND
+            }
+        }
+    }
+
+    pub const fn marker_effect(self, power_level: u8) -> SpawnEffectSpec {
+        SpawnEffectSpec {
+            word_08: self.effect_kind(),
+            word_0a: 0,
+            word_0e: 0,
+            word_10: 0,
+            word_12: power_level as u16,
+        }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct EncounterActorPowerThresholdStatusPlan {
+    /// Status marker prep calls in the original execution order.
+    pub markers_to_prepend: Vec<EncounterActorPowerThresholdStatusMarker>,
+    pub sets_restricted_destination_access_flag: bool,
+    pub actor_state_flags_after: u8,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -1185,6 +1230,42 @@ pub const fn plan_encounter_actor_experience_award(
             power_bonus: 0,
             experience_award: template_experience_award,
         }
+    }
+}
+
+pub fn plan_encounter_actor_power_threshold_status(
+    scaled_profile: bool,
+    actor_kind: u8,
+    power_level: u8,
+    actor_state_flags: u8,
+) -> EncounterActorPowerThresholdStatusPlan {
+    let mut markers_to_prepend = Vec::new();
+    let mut actor_state_flags_after = actor_state_flags;
+    let mut sets_restricted_destination_access_flag = false;
+
+    if scaled_profile && actor_kind == 0 {
+        if power_level > ENCOUNTER_ACTOR_KIND_ZERO_POWER_STATUS_GATE_TEN {
+            markers_to_prepend.push(EncounterActorPowerThresholdStatusMarker::AboveTen);
+        }
+
+        if power_level > ENCOUNTER_ACTOR_KIND_ZERO_RESTRICTED_DESTINATION_ACCESS_GATE {
+            sets_restricted_destination_access_flag = true;
+            actor_state_flags_after |= ENCOUNTER_ACTOR_CAN_ENTER_RESTRICTED_DESTINATION_FLAG;
+        }
+
+        if power_level > ENCOUNTER_ACTOR_KIND_ZERO_POWER_STATUS_GATE_TWENTY {
+            markers_to_prepend.push(EncounterActorPowerThresholdStatusMarker::AboveTwenty);
+        }
+
+        if power_level > ENCOUNTER_ACTOR_KIND_ZERO_POWER_STATUS_GATE_TWENTY_FIVE {
+            markers_to_prepend.push(EncounterActorPowerThresholdStatusMarker::AboveTwentyFive);
+        }
+    }
+
+    EncounterActorPowerThresholdStatusPlan {
+        markers_to_prepend,
+        sets_restricted_destination_access_flag,
+        actor_state_flags_after,
     }
 }
 
@@ -3668,6 +3749,121 @@ mod tests {
                 source: EncounterActorExperienceAwardSource::KindZeroPowerScaledAward,
                 power_bonus: ENCOUNTER_ACTOR_KIND_ZERO_EXPERIENCE_POWER_BONUS,
                 experience_award: 244,
+            }
+        );
+    }
+
+    #[test]
+    fn plan_encounter_actor_power_threshold_status_skips_fixed_or_nonzero_kind() {
+        assert_eq!(
+            plan_encounter_actor_power_threshold_status(false, 0, 26, 0x12),
+            EncounterActorPowerThresholdStatusPlan {
+                markers_to_prepend: Vec::new(),
+                sets_restricted_destination_access_flag: false,
+                actor_state_flags_after: 0x12,
+            }
+        );
+        assert_eq!(
+            plan_encounter_actor_power_threshold_status(true, 7, 26, 0x34),
+            EncounterActorPowerThresholdStatusPlan {
+                markers_to_prepend: Vec::new(),
+                sets_restricted_destination_access_flag: false,
+                actor_state_flags_after: 0x34,
+            }
+        );
+    }
+
+    #[test]
+    fn plan_encounter_actor_power_threshold_status_uses_strict_power_gates() {
+        assert_eq!(
+            plan_encounter_actor_power_threshold_status(true, 0, 10, 0),
+            EncounterActorPowerThresholdStatusPlan {
+                markers_to_prepend: Vec::new(),
+                sets_restricted_destination_access_flag: false,
+                actor_state_flags_after: 0,
+            }
+        );
+        assert_eq!(
+            plan_encounter_actor_power_threshold_status(true, 0, 16, 0),
+            EncounterActorPowerThresholdStatusPlan {
+                markers_to_prepend: vec![EncounterActorPowerThresholdStatusMarker::AboveTen],
+                sets_restricted_destination_access_flag: false,
+                actor_state_flags_after: 0,
+            }
+        );
+        assert_eq!(
+            plan_encounter_actor_power_threshold_status(true, 0, 20, 0x01),
+            EncounterActorPowerThresholdStatusPlan {
+                markers_to_prepend: vec![EncounterActorPowerThresholdStatusMarker::AboveTen],
+                sets_restricted_destination_access_flag: true,
+                actor_state_flags_after: 0x01
+                    | ENCOUNTER_ACTOR_CAN_ENTER_RESTRICTED_DESTINATION_FLAG,
+            }
+        );
+        assert_eq!(
+            plan_encounter_actor_power_threshold_status(true, 0, 25, 0),
+            EncounterActorPowerThresholdStatusPlan {
+                markers_to_prepend: vec![
+                    EncounterActorPowerThresholdStatusMarker::AboveTen,
+                    EncounterActorPowerThresholdStatusMarker::AboveTwenty,
+                ],
+                sets_restricted_destination_access_flag: true,
+                actor_state_flags_after: ENCOUNTER_ACTOR_CAN_ENTER_RESTRICTED_DESTINATION_FLAG,
+            }
+        );
+    }
+
+    #[test]
+    fn plan_encounter_actor_power_threshold_status_records_all_marker_prepend_calls() {
+        assert_eq!(
+            plan_encounter_actor_power_threshold_status(
+                true,
+                0,
+                26,
+                ENCOUNTER_ACTOR_CAN_ENTER_RESTRICTED_DESTINATION_FLAG
+            ),
+            EncounterActorPowerThresholdStatusPlan {
+                markers_to_prepend: vec![
+                    EncounterActorPowerThresholdStatusMarker::AboveTen,
+                    EncounterActorPowerThresholdStatusMarker::AboveTwenty,
+                    EncounterActorPowerThresholdStatusMarker::AboveTwentyFive,
+                ],
+                sets_restricted_destination_access_flag: true,
+                actor_state_flags_after: ENCOUNTER_ACTOR_CAN_ENTER_RESTRICTED_DESTINATION_FLAG,
+            }
+        );
+    }
+
+    #[test]
+    fn encounter_actor_power_threshold_status_marker_effects_preserve_payload_mapping() {
+        assert_eq!(
+            EncounterActorPowerThresholdStatusMarker::AboveTen.marker_effect(26),
+            SpawnEffectSpec {
+                word_08: ENCOUNTER_ACTOR_KIND_ZERO_POWER_STATUS_MARKER_ABOVE_TEN_KIND,
+                word_0a: 0,
+                word_0e: 0,
+                word_10: 0,
+                word_12: 26,
+            }
+        );
+        assert_eq!(
+            EncounterActorPowerThresholdStatusMarker::AboveTwenty.marker_effect(26),
+            SpawnEffectSpec {
+                word_08: ENCOUNTER_ACTOR_KIND_ZERO_POWER_STATUS_MARKER_ABOVE_TWENTY_KIND,
+                word_0a: 0,
+                word_0e: 0,
+                word_10: 0,
+                word_12: 26,
+            }
+        );
+        assert_eq!(
+            EncounterActorPowerThresholdStatusMarker::AboveTwentyFive.marker_effect(26),
+            SpawnEffectSpec {
+                word_08: ENCOUNTER_ACTOR_KIND_ZERO_POWER_STATUS_MARKER_ABOVE_TWENTY_FIVE_KIND,
+                word_0a: 0,
+                word_0e: 0,
+                word_10: 0,
+                word_12: 26,
             }
         );
     }
