@@ -131,6 +131,7 @@ pub const INTERACTION_ILLUSION_DISGUISE_EFFECT_CODE: u16 = 0x043d;
 pub const INTERACTION_ILLUSION_REVEALING_SIGHT_EFFECT_CODE: u16 = 0x0039;
 pub const INTERACTION_ILLUSION_DISGUISED_NAME: &str = "townsperson";
 pub const INTERACTION_ILLUSION_REVEAL_MESSAGE: &str = "you see through the illusion!";
+pub const INTERACTION_CORPSE_DESCRIPTION_SUFFIX: &str = " corpse";
 pub const INTERACTION_ALIGNMENT_NAME_ROLL_LIMIT: u16 = 9;
 pub const INTERACTION_ALIGNMENT_NAMES: [&str; 9] = [
     "lawful good",
@@ -532,6 +533,15 @@ pub struct InteractionAlignmentNamePlan {
     pub random_alignment_roll_1_to_9: Option<u16>,
     pub alignment_table_index: usize,
     pub alignment_name: Option<&'static str>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct InteractionCorpseDescriptionPlan {
+    pub actor_kind: u8,
+    pub actor_subtype: u8,
+    pub resolved_actor_name: String,
+    pub suffix: &'static str,
+    pub description: String,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -2117,6 +2127,23 @@ where
         alignment_name: INTERACTION_ALIGNMENT_NAMES
             .get(alignment_table_index)
             .copied(),
+    }
+}
+
+pub fn plan_interaction_corpse_description(
+    actor_kind: u8,
+    actor_subtype: u8,
+    resolved_actor_name: &str,
+) -> InteractionCorpseDescriptionPlan {
+    let mut description = String::from(resolved_actor_name);
+    description.push_str(INTERACTION_CORPSE_DESCRIPTION_SUFFIX);
+
+    InteractionCorpseDescriptionPlan {
+        actor_kind,
+        actor_subtype,
+        resolved_actor_name: resolved_actor_name.to_owned(),
+        suffix: INTERACTION_CORPSE_DESCRIPTION_SUFFIX,
+        description,
     }
 }
 
@@ -6103,6 +6130,29 @@ mod tests {
                 alignment_table_index: 9,
                 alignment_name: None,
             }
+        );
+    }
+
+    #[test]
+    fn interaction_corpse_description_appends_recovered_suffix_to_actor_name() {
+        assert_eq!(
+            plan_interaction_corpse_description(2, 4, "green dragon"),
+            InteractionCorpseDescriptionPlan {
+                actor_kind: 2,
+                actor_subtype: 4,
+                resolved_actor_name: "green dragon".to_owned(),
+                suffix: INTERACTION_CORPSE_DESCRIPTION_SUFFIX,
+                description: "green dragon corpse".to_owned(),
+            }
+        );
+    }
+
+    #[test]
+    fn interaction_corpse_description_preserves_original_suffix_spacing() {
+        assert_eq!(INTERACTION_CORPSE_DESCRIPTION_SUFFIX, " corpse");
+        assert_eq!(
+            plan_interaction_corpse_description(7, 0, "townsperson").description,
+            "townsperson corpse"
         );
     }
 

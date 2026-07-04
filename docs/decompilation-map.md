@@ -845,6 +845,11 @@ translation.
   `0x46`, while kinds `7`, `8`, and `16` write `0xa8`, `0xeb`, and `0x0f`
   respectively. Other kinds leave byte `+2e` unchanged. The surrounding
   interaction/message side effects remain pending.
+- `0f840`: interaction/inspect corpse-description helper. It uses the actor
+  kind word `+10` and subtype word `+12` from the supplied record to resolve an
+  actor-name pointer through the same kind/subtype string table used by the
+  normal description path, copies that name to a stack buffer, appends the
+  recovered ` corpse` suffix at `45d5:41da`, and returns the composed text.
 
 ## Rust Translation Policy
 
@@ -1386,6 +1391,10 @@ translation.
   `you see through the illusion!` and disguised `townsperson` text, removal
   call planning, aux-dirty marking, and fallthrough into the normal
   description path.
+- `qmajik::game::trace::plan_interaction_corpse_description`: translated
+  helper `0f840` as inspect corpse-name composition, preserving the resolved
+  actor kind/subtype name and recovered ` corpse` suffix while leaving the full
+  monster-name table parse as separate work.
 - `qmajik::game::trace::remove_empty_record`: translated deterministic
   pre-visual removal state from local helper `0bfcb`: old x/y capture from
   target bytes `+2b/+2c`, aux dirty marking, target and relation render-call
