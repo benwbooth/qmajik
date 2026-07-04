@@ -1683,6 +1683,14 @@ translation.
   magnitude `+0x12`, code `+0x0e`, and callback selector `+0x0a` from five
   caller words, clears the `+0x00/+0x02` next and `+0x04/+0x06` previous links,
   and preserves the effect-flags word `+0x0c`. The DOS routine returns `0`.
+- `qmajik::game::item_action::allocate_and_prepend_child_effect`: translated the
+  allocate-and-prepend child-effect helper `06767`. It allocates a child-effect
+  record (`337f:000b`), initializes it with the five caller words via `74e:05d3`
+  (`initialize_child_effect_record`), then prepends it to the parent record's
+  child-effect list `+0x14/+0x16` — new next becomes the old head, the old head's
+  previous is pointed back at the new record, and the parent child-effect head is
+  updated. Returns the new child record id; the effect-flags word `+0x0c` starts
+  at `0` per the port's normal-allocation convention. Has three DOS callers.
 - `qmajik::game::item_action::plan_hand_and_pack_item_selection_options`:
   translated the option-append rules from the hand-and-pack selector helper
   `127b:1c43`, including right/left detail labels, primary and secondary

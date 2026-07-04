@@ -1573,6 +1573,58 @@ pub fn initialize_child_effect_record(
     // Effect-flags word `+0x0c` intentionally preserved.
 }
 
+/// Translation of the allocate-and-prepend child-effect helper `06767`. It
+/// allocates a child-effect record (`337f:000b`), initializes it with the five
+/// caller words via `74e:05d3` ([`initialize_child_effect_record`]), then
+/// prepends it to the parent record's child-effect list at `+0x14/+0x16`: the
+/// new record's next becomes the old head, the old head's previous (if any) is
+/// pointed back at the new record, and the parent's child-effect head is updated
+/// to the new record. Returns the new child record id. Following the port's
+/// normal-allocation convention, the effect-flags word `+0x0c` starts at `0`
+/// rather than reusing a freed record's marker.
+pub fn allocate_and_prepend_child_effect(
+    parent_item: &mut StackableItemRecord,
+    child_effect_records: &mut Vec<StackableItemChildEffectRecord>,
+    effect_kind: u16,
+    effect_parameter: u16,
+    effect_magnitude: u16,
+    effect_code: u16,
+    callback_selector: u16,
+) -> usize {
+    let new_record = child_effect_records.len();
+    let old_head = parent_item.child_effect_head_record;
+
+    let mut child = StackableItemChildEffectRecord {
+        next_child_effect_record: None,
+        previous_child_effect_record: None,
+        effect_kind: 0,
+        callback_selector: 0,
+        effect_flags: 0,
+        effect_code: 0,
+        effect_parameter: 0,
+        effect_magnitude: 0,
+    };
+    initialize_child_effect_record(
+        &mut child,
+        effect_kind,
+        effect_parameter,
+        effect_magnitude,
+        effect_code,
+        callback_selector,
+    );
+
+    // Prepend: next = old child-effect head (overriding the initializer's clear).
+    child.next_child_effect_record = old_head;
+    child_effect_records.push(child);
+
+    if let Some(old) = old_head {
+        child_effect_records[old].previous_child_effect_record = Some(new_record);
+    }
+    parent_item.child_effect_head_record = Some(new_record);
+
+    new_record
+}
+
 pub fn plan_zap_command_entry(context: ZapCommandEntryContext) -> ZapCommandEntryOutcome {
     if context.actor_is_current
         && context.actor_command_flags & ITEM_COMMAND_CURRENT_ACTOR_STATUS_NOTICE_FLAG != 0
@@ -3486,6 +3538,52 @@ mod tests {
                 effect_magnitude: 0x22,
             }
         );
+    }
+
+    #[test]
+    fn allocate_and_prepend_child_effect_into_empty_list() {
+        let mut parent = stackable_item(None, None, None);
+        let mut effects = Vec::new();
+
+        let new = allocate_and_prepend_child_effect(
+            &mut parent,
+            &mut effects,
+            0x0a,
+            0x11,
+            0x22,
+            0x33,
+            0x44,
+        );
+
+        assert_eq!(new, 0);
+        assert_eq!(parent.child_effect_head_record, Some(0));
+        assert_eq!(
+            effects[0],
+            StackableItemChildEffectRecord {
+                next_child_effect_record: None,
+                previous_child_effect_record: None,
+                effect_kind: 0x0a,
+                callback_selector: 0x44,
+                effect_flags: 0,
+                effect_code: 0x33,
+                effect_parameter: 0x11,
+                effect_magnitude: 0x22,
+            }
+        );
+    }
+
+    #[test]
+    fn allocate_and_prepend_child_effect_links_old_head() {
+        let mut parent = stackable_item(None, None, Some(0));
+        let mut effects = vec![stackable_item_child_effect(None, None, 0x1000)];
+
+        let new = allocate_and_prepend_child_effect(&mut parent, &mut effects, 0x0a, 0, 0, 0, 0);
+
+        assert_eq!(new, 1);
+        assert_eq!(parent.child_effect_head_record, Some(1));
+        assert_eq!(effects[1].next_child_effect_record, Some(0));
+        assert_eq!(effects[1].previous_child_effect_record, None);
+        assert_eq!(effects[0].previous_child_effect_record, Some(1));
     }
 
     #[test]
