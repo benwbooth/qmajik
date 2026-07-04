@@ -1926,7 +1926,15 @@ translation.
   `plan_scaled_object_placement` (`2145e`). NEXT STRUCTURAL DECODE: the
   descriptor table `40ae:4187` (item/creature descriptors) — a central game
   structure warranting careful decode + Ph5 emulator validation; unblocks
-  `0489a`, `26b5`, and the descriptor-divisor callers.
+  `0489a`, `26b5`, and the descriptor-divisor callers. STRUCTURE CONFIRMED (see
+  `tools/dump_descriptor_table.py`): the pointer table `40ae:4187` has 10 valid
+  far-pointer entries (indices 0..9, indexed by item byte `+0x13`; index 10+
+  runs into string data), each pointing to a stride-11 sub-table region within
+  the `40ae` descriptor data (~file `0x447xx..0x44cxx`). Access path from the
+  code: `T1 = table[item.+13]`; `rec2 = T1 + item.+12 * 0x0b`;
+  `T2 = *(rec2 + 5)`; `rec3 = T2 + item.+0f * 0x21`. Only the structure (10-entry
+  count, strides, pointer levels) is decoded; the stride-11/33 record field
+  semantics still need Ph5 emulator validation before translating `0489a`.
 - `068ae` (DS `4057`): record constructor. Fully analyzed; pending the owning
   record type (offset-named fields). It allocates a record (`0x41d:27a9`), sets
   `+0x08 = [4057:011e] + arg_14` (id counter + offset), `+0x0a = arg_06`,
