@@ -238,6 +238,25 @@ pub fn all_surrounding_tiles_match_code_3(map: &GameMap, center: Position) -> i1
     1
 }
 
+/// Terrain codes for the full-grid reset `096ea`: `word6 == 6` becomes `2`.
+pub const TERRAIN_RESET_FROM_CODE: u16 = 6;
+pub const TERRAIN_RESET_TO_CODE: u16 = 2;
+
+/// Translation of the full-grid terrain reset `096ea`. It scans every tile cell
+/// in the `100x50` grid (`si` `0..0x64` columns, `di` `0..0x32` rows) and
+/// rewrites `word6 == 6` to `word6 == 2`. The DOS routine returns `0`; this
+/// returns the number of tiles changed.
+pub fn reset_terrain_code_6_to_2(map: &mut GameMap) -> usize {
+    let mut changed = 0;
+    for cell in map.tile_cells_mut() {
+        if cell.word6 == TERRAIN_RESET_FROM_CODE {
+            cell.word6 = TERRAIN_RESET_TO_CODE;
+            changed += 1;
+        }
+    }
+    changed
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -262,6 +281,23 @@ mod tests {
             all_surrounding_tiles_match_code_3(&map, Position::new(10, 10)),
             0
         );
+    }
+
+    #[test]
+    fn reset_terrain_code_6_to_2_rewrites_only_matching_tiles() {
+        let mut map = GameMap::new();
+        map.set_tile_word6(Position::new(5, 5), 6);
+        map.set_tile_word6(Position::new(6, 6), 6);
+        map.set_tile_word6(Position::new(7, 7), 4); // untouched
+        map.set_tile_word6(Position::new(99, 49), 6); // last cell
+
+        let changed = reset_terrain_code_6_to_2(&mut map);
+
+        assert_eq!(changed, 3);
+        assert_eq!(map.tile_cell(Position::new(5, 5)).unwrap().word6, 2);
+        assert_eq!(map.tile_cell(Position::new(6, 6)).unwrap().word6, 2);
+        assert_eq!(map.tile_cell(Position::new(7, 7)).unwrap().word6, 4);
+        assert_eq!(map.tile_cell(Position::new(99, 49)).unwrap().word6, 2);
     }
 
     #[test]

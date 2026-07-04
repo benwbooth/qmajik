@@ -1744,6 +1744,10 @@ translation.
   back at the record. The DOS routine prepends to the global head at `4057:0131`;
   the head is a parameter here so the caller supplies whichever list. Invalid
   record indices are a no-op, matching the DOS null-record guard.
+- `qmajik::game::map::reset_terrain_code_6_to_2`: translation of the full-grid
+  terrain reset `096ea`. It scans every tile cell in the `100x50` grid (columns
+  `0..0x64`, rows `0..0x32`) and rewrites `word6 == 6` to `word6 == 2`, returning
+  the number of tiles changed (DOS returns `0`).
 - `qmajik::game::map::all_surrounding_tiles_match_code_3`: translation of the
   3x3 terrain check `2e64c`. It reads the nine tile cells in the `x-1..=x+1` by
   `y-1..=y+1` block around a center (tile grid `4057:0108`, column stride
