@@ -393,6 +393,56 @@ pub struct ThrowSplitStackOutcome {
     pub final_dos_return: i16,
 }
 
+/// Number of equipment/loadout slots scanned by the loadout item selector at
+/// `127b:25e3`; the DOS loop runs `si` from `0` through `0x0f`.
+pub const LOADOUT_ITEM_SLOT_COUNT: usize = 16;
+
+/// DOS sentinel word returned by `127b:25e3` for every non-selection outcome
+/// (no loadout block, empty menu, or selected pointer absent from the slots).
+pub const LOADOUT_ITEM_SELECTION_SENTINEL: u16 = 0xffff;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct LoadoutItemSelectionSlot {
+    /// `DS:0x1a` per-slot enable word `!= 0` (slot participates in selection).
+    pub selectable: bool,
+    /// Loadout block entry `+si*4`; `None` when the slot is empty (null pointer).
+    pub item_record: Option<usize>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum LoadoutItemMenuSelection {
+    Cancelled,
+    Selected { item_record: usize },
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct LoadoutItemSelectionContext {
+    pub loadout_block_present: bool,
+    pub slots: [LoadoutItemSelectionSlot; LOADOUT_ITEM_SLOT_COUNT],
+    /// Result of the shared selection-menu prompt (`127b:0453`); only consulted
+    /// when at least one slot option was appended.
+    pub menu_selection: LoadoutItemMenuSelection,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum LoadoutItemSelectionDecision {
+    NoLoadoutBlock,
+    NoSelectableItems,
+    SelectionCancelled,
+    SelectionNotInSlots,
+    Selected { slot_index: usize },
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct LoadoutItemSelectionOutcome {
+    pub decision: LoadoutItemSelectionDecision,
+    /// Slot indices appended as menu options after the shared-menu clear; empty
+    /// on the no-loadout path (where the menu is not touched).
+    pub appended_slot_options: Vec<usize>,
+    /// DOS return value: the selected slot index, or the `0xffff` sentinel.
+    pub dos_return: u16,
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ZapCommandMessage {
     CurrentActorStatusNotice,
@@ -1284,6 +1334,64 @@ fn remove_cloned_stack_count_effect(
         cloned_effect_record,
         was_cloned_child_head,
     })
+}
+
+/// Translation of the loadout item selector `127b:25e3`. It clears the shared
+/// selection menu (`127b:0076`), appends every occupied selectable equipment
+/// slot as a menu option (`127b:00cb`), prompts the shared menu (`127b:0453`),
+/// then returns the loadout slot index (`0..0x0f`) holding the chosen item. The
+/// DOS routine returns the `0xffff` sentinel when the actor has no loadout block
+/// (`+1c/+1e` null), when no slot was appended, or when the chosen pointer is
+/// not found in the slot scan. The per-slot enable table (`DS:0x1a`) and label
+/// pointer table (`DS:0x72`) drive which slots append and with what label; only
+/// the slot-index selection semantics are modeled, so the label table stays a
+/// display boundary carried by the caller.
+pub fn plan_loadout_item_selection(
+    context: LoadoutItemSelectionContext,
+) -> LoadoutItemSelectionOutcome {
+    if !context.loadout_block_present {
+        return LoadoutItemSelectionOutcome {
+            decision: LoadoutItemSelectionDecision::NoLoadoutBlock,
+            appended_slot_options: Vec::new(),
+            dos_return: LOADOUT_ITEM_SELECTION_SENTINEL,
+        };
+    }
+
+    let appended_slot_options: Vec<usize> = (0..LOADOUT_ITEM_SLOT_COUNT)
+        .filter(|&slot| context.slots[slot].selectable && context.slots[slot].item_record.is_some())
+        .collect();
+
+    if appended_slot_options.is_empty() {
+        return LoadoutItemSelectionOutcome {
+            decision: LoadoutItemSelectionDecision::NoSelectableItems,
+            appended_slot_options,
+            dos_return: LOADOUT_ITEM_SELECTION_SENTINEL,
+        };
+    }
+
+    let decision = match context.menu_selection {
+        LoadoutItemMenuSelection::Cancelled => LoadoutItemSelectionDecision::SelectionCancelled,
+        LoadoutItemMenuSelection::Selected { item_record } => {
+            // Second DOS loop scans all 16 slots for the chosen pointer.
+            match (0..LOADOUT_ITEM_SLOT_COUNT)
+                .find(|&slot| context.slots[slot].item_record == Some(item_record))
+            {
+                Some(slot_index) => LoadoutItemSelectionDecision::Selected { slot_index },
+                None => LoadoutItemSelectionDecision::SelectionNotInSlots,
+            }
+        }
+    };
+
+    let dos_return = match decision {
+        LoadoutItemSelectionDecision::Selected { slot_index } => slot_index as u16,
+        _ => LOADOUT_ITEM_SELECTION_SENTINEL,
+    };
+
+    LoadoutItemSelectionOutcome {
+        decision,
+        appended_slot_options,
+        dos_return,
+    }
 }
 
 pub fn plan_zap_command_entry(context: ZapCommandEntryContext) -> ZapCommandEntryOutcome {
@@ -2922,6 +3030,105 @@ mod tests {
             ),
             None
         );
+    }
+
+    fn loadout_slots(
+        entries: &[(bool, Option<usize>)],
+    ) -> [LoadoutItemSelectionSlot; LOADOUT_ITEM_SLOT_COUNT] {
+        let mut slots = [LoadoutItemSelectionSlot {
+            selectable: false,
+            item_record: None,
+        }; LOADOUT_ITEM_SLOT_COUNT];
+        for (slot, &(selectable, item_record)) in entries.iter().enumerate() {
+            slots[slot] = LoadoutItemSelectionSlot {
+                selectable,
+                item_record,
+            };
+        }
+        slots
+    }
+
+    #[test]
+    fn loadout_item_selection_reports_missing_loadout_block() {
+        let outcome = plan_loadout_item_selection(LoadoutItemSelectionContext {
+            loadout_block_present: false,
+            slots: loadout_slots(&[(true, Some(7))]),
+            menu_selection: LoadoutItemMenuSelection::Selected { item_record: 7 },
+        });
+
+        assert_eq!(
+            outcome,
+            LoadoutItemSelectionOutcome {
+                decision: LoadoutItemSelectionDecision::NoLoadoutBlock,
+                appended_slot_options: vec![],
+                dos_return: LOADOUT_ITEM_SELECTION_SENTINEL,
+            }
+        );
+    }
+
+    #[test]
+    fn loadout_item_selection_appends_only_occupied_selectable_slots() {
+        // slot 0: selectable+occupied (appended), slot 1: selectable+empty (skip),
+        // slot 2: non-selectable+occupied (skip), slot 3: selectable+occupied.
+        let outcome = plan_loadout_item_selection(LoadoutItemSelectionContext {
+            loadout_block_present: true,
+            slots: loadout_slots(&[
+                (true, Some(10)),
+                (true, None),
+                (false, Some(20)),
+                (true, Some(30)),
+            ]),
+            menu_selection: LoadoutItemMenuSelection::Selected { item_record: 30 },
+        });
+
+        assert_eq!(outcome.appended_slot_options, vec![0, 3]);
+        assert_eq!(
+            outcome.decision,
+            LoadoutItemSelectionDecision::Selected { slot_index: 3 }
+        );
+        assert_eq!(outcome.dos_return, 3);
+    }
+
+    #[test]
+    fn loadout_item_selection_reports_empty_menu() {
+        let outcome = plan_loadout_item_selection(LoadoutItemSelectionContext {
+            loadout_block_present: true,
+            slots: loadout_slots(&[(false, Some(1)), (true, None)]),
+            menu_selection: LoadoutItemMenuSelection::Cancelled,
+        });
+
+        assert_eq!(
+            outcome.decision,
+            LoadoutItemSelectionDecision::NoSelectableItems
+        );
+        assert_eq!(outcome.appended_slot_options, vec![]);
+        assert_eq!(outcome.dos_return, LOADOUT_ITEM_SELECTION_SENTINEL);
+    }
+
+    #[test]
+    fn loadout_item_selection_handles_cancel_and_missing_selection() {
+        let cancelled = plan_loadout_item_selection(LoadoutItemSelectionContext {
+            loadout_block_present: true,
+            slots: loadout_slots(&[(true, Some(5))]),
+            menu_selection: LoadoutItemMenuSelection::Cancelled,
+        });
+        assert_eq!(
+            cancelled.decision,
+            LoadoutItemSelectionDecision::SelectionCancelled
+        );
+        assert_eq!(cancelled.appended_slot_options, vec![0]);
+        assert_eq!(cancelled.dos_return, LOADOUT_ITEM_SELECTION_SENTINEL);
+
+        let missing = plan_loadout_item_selection(LoadoutItemSelectionContext {
+            loadout_block_present: true,
+            slots: loadout_slots(&[(true, Some(5))]),
+            menu_selection: LoadoutItemMenuSelection::Selected { item_record: 999 },
+        });
+        assert_eq!(
+            missing.decision,
+            LoadoutItemSelectionDecision::SelectionNotInSlots
+        );
+        assert_eq!(missing.dos_return, LOADOUT_ITEM_SELECTION_SENTINEL);
     }
 
     #[test]

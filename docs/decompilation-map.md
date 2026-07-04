@@ -1648,6 +1648,17 @@ translation.
   the post-throw `1de8:2d71` actor call remain memory-management/service
   boundaries; only the gameplay-visible cloned stack-count effect detachment is
   modeled.
+- `qmajik::game::item_action::plan_loadout_item_selection`: translated the
+  loadout item selector `127b:25e3`. It returns the `0xffff` sentinel when the
+  actor has no loadout block (`+1c/+1e` null), otherwise clears the shared
+  selection menu (`127b:0076`), appends every occupied selectable equipment slot
+  (per-slot enable table `DS:0x1a`, label-pointer table `DS:0x72`) as a menu
+  option (`127b:00cb`), returns the `0xffff` sentinel when nothing was appended,
+  and otherwise prompts the shared menu (`127b:0453`) and scans all 16 loadout
+  slots for the chosen pointer, returning that slot index (`0..0x0f`) or the
+  sentinel when the pointer is absent. The `DS:0x72` label-pointer table stays a
+  display boundary carried by the caller; only the slot-index selection is
+  modeled.
 - `qmajik::game::item_action::plan_hand_and_pack_item_selection_options`:
   translated the option-append rules from the hand-and-pack selector helper
   `127b:1c43`, including right/left detail labels, primary and secondary
