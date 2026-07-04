@@ -1670,6 +1670,12 @@ translation.
   prompts the shared menu (`127b:0453`) and returns `0`, discarding the
   selection. The menu label/shortcut assignment stays inside the shared
   selection-menu translation.
+- `qmajik::game::item_action::initialize_child_effect_record`: translated the
+  child-effect record initializer `74e:05d3` (`7ab3` flat) used right after the
+  `337f:000b` record allocation. It writes kind `+0x08`, parameter `+0x10`,
+  magnitude `+0x12`, code `+0x0e`, and callback selector `+0x0a` from five
+  caller words, clears the `+0x00/+0x02` next and `+0x04/+0x06` previous links,
+  and preserves the effect-flags word `+0x0c`. The DOS routine returns `0`.
 - `qmajik::game::item_action::plan_hand_and_pack_item_selection_options`:
   translated the option-append rules from the hand-and-pack selector helper
   `127b:1c43`, including right/left detail labels, primary and secondary

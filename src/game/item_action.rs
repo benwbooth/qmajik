@@ -1508,6 +1508,31 @@ pub fn plan_carried_inventory_menu(
     }
 }
 
+/// Translation of the child-effect record initializer `74e:05d3` (`7ab3` flat),
+/// called right after the `337f:000b` record allocation. It writes five caller
+/// words into the freshly allocated record — kind `+0x08`, parameter `+0x10`,
+/// magnitude `+0x12`, code `+0x0e`, callback selector `+0x0a` — then clears the
+/// `+0x00/+0x02` next and `+0x04/+0x06` previous link words. The effect-flags
+/// word `+0x0c` is deliberately left untouched (the allocator supplies it). The
+/// DOS routine returns `0`; the arg order below mirrors the DOS push order.
+pub fn initialize_child_effect_record(
+    record: &mut StackableItemChildEffectRecord,
+    effect_kind: u16,
+    effect_parameter: u16,
+    effect_magnitude: u16,
+    effect_code: u16,
+    callback_selector: u16,
+) {
+    record.effect_kind = effect_kind;
+    record.effect_parameter = effect_parameter;
+    record.effect_magnitude = effect_magnitude;
+    record.effect_code = effect_code;
+    record.callback_selector = callback_selector;
+    record.next_child_effect_record = None;
+    record.previous_child_effect_record = None;
+    // Effect-flags word `+0x0c` intentionally preserved.
+}
+
 pub fn plan_zap_command_entry(context: ZapCommandEntryContext) -> ZapCommandEntryOutcome {
     if context.actor_is_current
         && context.actor_command_flags & ITEM_COMMAND_CURRENT_ACTOR_STATUS_NOTICE_FLAG != 0
@@ -3340,6 +3365,36 @@ mod tests {
 
         assert_eq!(outcome.decision, CarriedInventoryMenuDecision::Empty);
         assert_eq!(outcome.appended_item_records, vec![]);
+    }
+
+    #[test]
+    fn child_effect_record_initializer_sets_fields_and_clears_links() {
+        let mut record = StackableItemChildEffectRecord {
+            next_child_effect_record: Some(7),
+            previous_child_effect_record: Some(8),
+            effect_kind: 0,
+            callback_selector: 0,
+            effect_flags: 0xbeef,
+            effect_code: 0,
+            effect_parameter: 0,
+            effect_magnitude: 0,
+        };
+
+        initialize_child_effect_record(&mut record, 0x0a, 0x11, 0x22, 0x33, 0x44);
+
+        assert_eq!(
+            record,
+            StackableItemChildEffectRecord {
+                next_child_effect_record: None,
+                previous_child_effect_record: None,
+                effect_kind: 0x0a,
+                callback_selector: 0x44,
+                effect_flags: 0xbeef, // +0x0c preserved
+                effect_code: 0x33,
+                effect_parameter: 0x11,
+                effect_magnitude: 0x22,
+            }
+        );
     }
 
     #[test]
