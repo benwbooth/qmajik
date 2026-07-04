@@ -624,6 +624,58 @@ pub fn plan_linked_entity_placement(
 /// walks and dispatches through the callback table (`4ca5:16d1`).
 pub const EFFECT_CALLBACK_DISPATCH_KIND: u16 = 0x0408;
 
+/// Effect codes summed by the combined-effect probability check `21b3b`.
+pub const COMBINED_EFFECT_CODE_A: u16 = 0x0412;
+pub const COMBINED_EFFECT_CODE_B: u16 = 0x040e;
+
+/// Sum of the magnitude words `+0x12` of every effect in a child-effect list
+/// whose `effect_code` (`+0x0e`) matches `effect_code`. Mirrors the DOS
+/// nested-search-then-add loop (`41d:2693` from each cursor, advancing past each
+/// match) used by `21b3b`, which sums each matching effect once.
+pub fn sum_effect_magnitudes_by_code(
+    child_effect_records: &[StackableItemChildEffectRecord],
+    head: Option<usize>,
+    effect_code: u16,
+) -> i16 {
+    let mut sum: i16 = 0;
+    let mut cursor = head;
+    while let Some(index) = cursor {
+        let Some(effect) = child_effect_records.get(index) else {
+            break;
+        };
+        if effect.effect_code == effect_code {
+            sum = sum.wrapping_add(effect.effect_magnitude as i16);
+        }
+        cursor = effect.next_child_effect_record;
+    }
+    sum
+}
+
+/// Translation of the combined-effect probability check `21b3b`. It sums the
+/// magnitudes of every `0x412` and every `0x40e` effect in the record's
+/// child-effect list `+0x08`, adds the base effect score (`2bd6:2296` with code
+/// `0x41b`, supplied here), and returns `true` (DOS `1`) when the `1..=100` roll
+/// (`07a53`) is strictly less than that threshold, else `false`.
+pub fn plan_combined_effect_probability(
+    child_effect_records: &[StackableItemChildEffectRecord],
+    effect_list_head: Option<usize>,
+    base_effect_score: i16,
+    roll_1_to_100: i16,
+) -> bool {
+    let magnitude_sum = sum_effect_magnitudes_by_code(
+        child_effect_records,
+        effect_list_head,
+        COMBINED_EFFECT_CODE_A,
+    )
+    .wrapping_add(sum_effect_magnitudes_by_code(
+        child_effect_records,
+        effect_list_head,
+        COMBINED_EFFECT_CODE_B,
+    ));
+    let threshold = base_effect_score.wrapping_add(magnitude_sum);
+    roll_1_to_100 < threshold
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct EffectCallbackDispatch {
     pub effect_record: usize,
@@ -4129,6 +4181,43 @@ mod tests {
                 extra_byte: 3,
             })
         );
+    }
+
+    #[test]
+    fn combined_effect_probability_sums_magnitudes_and_compares_roll() {
+        let effects = vec![
+            // code 0x412, magnitude 20
+            StackableItemChildEffectRecord {
+                effect_code: COMBINED_EFFECT_CODE_A,
+                effect_magnitude: 20,
+                ..stackable_item_child_effect(Some(1), None, 0)
+            },
+            // code 0x40e, magnitude 15
+            StackableItemChildEffectRecord {
+                effect_code: COMBINED_EFFECT_CODE_B,
+                effect_magnitude: 15,
+                ..stackable_item_child_effect(Some(2), Some(0), 0)
+            },
+            // other code -> ignored
+            StackableItemChildEffectRecord {
+                effect_code: 0x0001,
+                effect_magnitude: 99,
+                ..stackable_item_child_effect(None, Some(1), 0)
+            },
+        ];
+
+        // base 10 + 20 + 15 = threshold 45.
+        assert_eq!(
+            sum_effect_magnitudes_by_code(&effects, Some(0), COMBINED_EFFECT_CODE_A),
+            20
+        );
+        assert_eq!(
+            sum_effect_magnitudes_by_code(&effects, Some(0), COMBINED_EFFECT_CODE_B),
+            15
+        );
+        // roll 44 < 45 -> success; roll 45 not < 45 -> failure.
+        assert!(plan_combined_effect_probability(&effects, Some(0), 10, 44));
+        assert!(!plan_combined_effect_probability(&effects, Some(0), 10, 45));
     }
 
     #[test]

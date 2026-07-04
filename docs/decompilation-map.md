@@ -1686,6 +1686,13 @@ translation.
   that is null or the entity's flag byte `+0x2d` has the hidden bit `0x80` set it
   does nothing, otherwise it plans a placement call (`0x21b3:0229`, a boundary)
   for the entity at its position bytes `+0x2b/+0x2c` with byte `+0x2e`.
+- `qmajik::game::item_action::{sum_effect_magnitudes_by_code,
+  plan_combined_effect_probability}`: translation of the combined-effect
+  probability check `21b3b`. It sums the magnitude words `+0x12` of every effect
+  with code `0x412` and every effect with code `0x40e` in the record's child list
+  `+0x08` (via the `41d:2693` search, `find_first_by_effect_word` semantics),
+  adds the base effect score (`2bd6:2296` code `0x41b`, supplied), and returns
+  `true` when the `1..=100` roll (`07a53`) is strictly below the threshold.
 - `qmajik::game::item_action::plan_actor_item_removal`: translation of the actor
   item-removal helper `2b842`. It checks the loadout hand slots (`+0x1c`: right
   `+0x00/+0x02`, left `+0x04/+0x06`); if the item is in neither hand it plans a
