@@ -1776,6 +1776,12 @@ translation.
   an existing slot it prepends the object's own chain to the front of the slot
   list, splicing the old head after the object's tail and fixing the old head's
   previous. Tested across allocate/prepend/full cases.
+- `qmajik::game::map::plan_random_region_seeds`: translation of the map-generation
+  region seeder `0ad6c`. It generates `room_count + 0x0a` region seeds, each four
+  rolls in order (`roll_96 + 1`, `roll_46 + 1`, `roll_96 + 1`, `roll_46 + 1`, via
+  `07a53` on limits `0x60`/`0x2e`), which the DOS routine feeds to the region
+  placement `07b44` before running the terrain reset `096ea`
+  (`reset_terrain_code_6_to_2`). The seeds are returned for the caller to place.
 - `qmajik::game::map::find_free_tile_feature_slot`: translation of the free-slot
   search inside the tile-object attach helper `0xb0ee`. It scans the global
   feature-slot table (`40ac:0012`, far-pointer list heads indexed by

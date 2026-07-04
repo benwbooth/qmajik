@@ -220,6 +220,51 @@ pub fn clear_map_tile_feature_chain(
     })
 }
 
+/// Extra regions seeded beyond the room count by the map-generation region
+/// seeder `0ad6c` (`[4057:0120] + 0x0a`).
+pub const RANDOM_REGION_EXTRA_COUNT: u16 = 0x0a;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct RandomRegionSeed {
+    /// First `one_to_inclusive(0x60) + 1` roll (range `2..=97`).
+    pub coord_a: u16,
+    /// First `one_to_inclusive(0x2e) + 1` roll (range `2..=47`).
+    pub coord_b: u16,
+    /// Second `one_to_inclusive(0x60) + 1` roll.
+    pub coord_c: u16,
+    /// Second `one_to_inclusive(0x2e) + 1` roll.
+    pub coord_d: u16,
+}
+
+/// Translation of the map-generation region seeder `0ad6c`. It generates
+/// `room_count + 0x0a` region seeds, each four rolls in order — `roll_96 + 1`,
+/// `roll_46 + 1`, `roll_96 + 1`, `roll_46 + 1` (`07a53` on limits `0x60`/`0x2e`) —
+/// which the DOS routine feeds to the region placement `07b44`. After seeding it
+/// runs the terrain reset `096ea` (`reset_terrain_code_6_to_2`). Here the rolls
+/// are supplied by `roll_96`/`roll_46` (each returning a `1..=limit` value) and
+/// the seeds are returned for the caller to place.
+pub fn plan_random_region_seeds(
+    room_count: u16,
+    mut roll_96: impl FnMut() -> u16,
+    mut roll_46: impl FnMut() -> u16,
+) -> Vec<RandomRegionSeed> {
+    let region_count = room_count.wrapping_add(RANDOM_REGION_EXTRA_COUNT);
+
+    let mut seeds = Vec::new();
+    let mut index: u16 = 0;
+    while (index as i16) < region_count as i16 {
+        seeds.push(RandomRegionSeed {
+            coord_a: roll_96().wrapping_add(1),
+            coord_b: roll_46().wrapping_add(1),
+            coord_c: roll_96().wrapping_add(1),
+            coord_d: roll_46().wrapping_add(1),
+        });
+        index = index.wrapping_add(1);
+    }
+
+    seeds
+}
+
 /// Upper bound (exclusive) of the tile feature-slot table scanned by the attach
 /// helper `0xb0ee`: usable slot indices are `1..0x3e6`.
 pub const TILE_FEATURE_SLOT_LIMIT: usize = 0x3e6;
@@ -521,6 +566,20 @@ mod tests {
         assert_eq!(map.tile_cell(Position::new(6, 6)).unwrap().word6, 2);
         assert_eq!(map.tile_cell(Position::new(7, 7)).unwrap().word6, 4);
         assert_eq!(map.tile_cell(Position::new(99, 49)).unwrap().word6, 2);
+    }
+
+    #[test]
+    fn plan_random_region_seeds_generates_room_count_plus_ten() {
+        let mut x_rolls = (1..).map(|n| (n % 96) + 1); // deterministic 1..=96 sequence
+        let mut y_rolls = (1..).map(|n| (n % 46) + 1);
+        let seeds =
+            plan_random_region_seeds(2, || x_rolls.next().unwrap(), || y_rolls.next().unwrap());
+
+        // room_count 2 + 0x0a -> 12 regions.
+        assert_eq!(seeds.len(), 12);
+        // First region: coord_a = first x roll (2) +1 = 3, coord_b = first y roll (2)+1 = 3.
+        assert_eq!(seeds[0].coord_a, 3);
+        assert_eq!(seeds[0].coord_b, 3);
     }
 
     #[test]
