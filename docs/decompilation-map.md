@@ -870,7 +870,17 @@ translation.
   loop attempt limit as `depth * 2 + 8`, caps it at `0x1e`, and when the
   original restricted-encounter flag at `[409f:0046]` is set caps it again at
   `0x14`. When argument `+08 == 1`, it rolls `07a53(0x16) - 1` for the initial
-  actor kind and rejects reserved kind slots `1` and `0x11` by rerolling.
+  actor kind and rejects reserved kind slots `1` and `0x11` by rerolling. The
+  translated allocation/control planning computes the `depth / 3 + 1` actor
+  spawn depth bucket, builds the `0f48:0c1d` four-argument actor spawn request
+  with automatic subtype `-1`, applies the initial `07a53(0x14) < 0x0b`
+  awake-control split, gates deep encounter groups on depth `> 0x1e`, no active
+  group, and leader power byte `+28 > (depth - 0x1e) / 2`, clamps rolled
+  follower count to `0x0a`, applies the follower `07a53(0x14) < 0x07`
+  awake-control split, preserves the optional follower power reduction
+  `power - power / 4 + 1`, and records the final group callback profile using
+  leader byte `+28`, leader power bucket `+28 / 3 + 1`, and leader map bytes
+  `+2b/+2c`.
 
 ## Rust Translation Policy
 
@@ -1504,6 +1514,16 @@ translation.
   `roll_initial_encounter_actor_kind_excluding_reserved` translate the setup
   portion of the `0fd1e` encounter actor generation loop, including the
   depth-derived attempt caps and the reserved initial kind reroll rule.
+  `encounter_actor_spawn_request`,
+  `roll_initial_encounter_actor_spawn_request`,
+  `roll_initial_encounter_actor_control_plan`,
+  `roll_encounter_group_start_plan`,
+  `roll_encounter_group_follower_power_level`,
+  `encounter_group_follower_spawn_request`,
+  `roll_encounter_group_follower_control_plan`, and
+  `encounter_group_completion_call` translate the allocation/control planning
+  portion of `0fd1e` while keeping the actual actor allocator, group-leader
+  child attachment, and final placement/list splice as explicit boundaries.
   `allocate_spawn_descriptor_children`
   translates the descriptor allocation loop from `0ec48..0ed25`, including
   zero-terminated group scanning, descriptor continuation chains, high-bit

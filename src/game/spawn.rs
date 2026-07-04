@@ -31,7 +31,9 @@ pub const SPAWN_DESCRIPTOR_INDEX_MASK: u16 = 0x7fff;
 pub const SPAWN_DESCRIPTOR_APPEND_CONTINUES_FLAG: u16 = 0x0001;
 pub const ENCOUNTER_GROUP_LEADER_EFFECT_KIND: u16 = 0x8092;
 pub const ENCOUNTER_GROUP_LEADER_EFFECT_CODE: u16 = 0x03f3;
-pub const ENCOUNTER_GROUP_LEADER_CONTROL_MODE: u16 = 0x0001;
+pub const ENCOUNTER_ACTOR_AWAKE_CONTROL_MODE: u16 = 0x0001;
+pub const ENCOUNTER_ACTOR_DORMANT_CONTROL_MODE: u16 = 0x0002;
+pub const ENCOUNTER_GROUP_LEADER_CONTROL_MODE: u16 = ENCOUNTER_ACTOR_AWAKE_CONTROL_MODE;
 pub const ENCOUNTER_ACTOR_GENERATION_DEPTH_MULTIPLIER: i16 = 2;
 pub const ENCOUNTER_ACTOR_GENERATION_ATTEMPT_BONUS: i16 = 8;
 pub const ENCOUNTER_ACTOR_GENERATION_ATTEMPT_LIMIT: i16 = 0x1e;
@@ -39,6 +41,16 @@ pub const ENCOUNTER_ACTOR_GENERATION_RESTRICTED_ATTEMPT_LIMIT: i16 = 0x14;
 pub const ENCOUNTER_ACTOR_KIND_ROLL_LIMIT: u16 = 0x16;
 pub const ENCOUNTER_INITIAL_ACTOR_KIND_EXCLUDED_A: i16 = 0x01;
 pub const ENCOUNTER_INITIAL_ACTOR_KIND_EXCLUDED_B: i16 = 0x11;
+pub const ENCOUNTER_ACTOR_AUTO_SUBTYPE_INDEX: i16 = -1;
+pub const ENCOUNTER_ACTOR_CONTROL_ROLL_LIMIT: u16 = 0x14;
+pub const ENCOUNTER_INITIAL_ACTOR_AWAKE_ROLL_MAX_EXCLUSIVE: u16 = 0x0b;
+pub const ENCOUNTER_GROUP_FOLLOWER_AWAKE_ROLL_MAX_EXCLUSIVE: u16 = 0x07;
+pub const ENCOUNTER_GROUP_DEPTH_THRESHOLD: i16 = 0x1e;
+pub const ENCOUNTER_GROUP_FOLLOWER_LIMIT: i16 = 0x0a;
+pub const ENCOUNTER_GROUP_FOLLOWER_POWER_ROLL_LIMIT: u16 = 0x0a;
+pub const ENCOUNTER_GROUP_FOLLOWER_POWER_REDUCTION_MAX_EXCLUSIVE: u16 = 0x05;
+pub const ENCOUNTER_GROUP_FOLLOWER_POWER_REDUCTION_DIVISOR: i16 = 0x04;
+pub const ENCOUNTER_GROUP_COMPLETION_POWER_DIVISOR: i16 = 0x03;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct SpawnCategoryRecord<'a> {
@@ -73,6 +85,50 @@ pub struct EncounterActorSubtypeRecord {
 pub struct EncounterActorKindRollOutcome {
     pub actor_kind: i16,
     pub rejected_reserved_actor_kinds: Vec<i16>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct EncounterActorSpawnRequest {
+    pub actor_kind: i16,
+    pub variant_index: i16,
+    pub subtype_index: i16,
+    pub power_depth: i16,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum EncounterActorControlDisposition {
+    Awake,
+    Dormant,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct EncounterActorControlPlan {
+    pub roll_1_to_20: u16,
+    pub disposition: EncounterActorControlDisposition,
+    pub control_mode: u16,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct EncounterSpawnedActorSnapshot {
+    pub record_index: usize,
+    pub power_level_byte_28: u8,
+    pub map_x_byte_2b: u8,
+    pub map_y_byte_2c: u8,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct EncounterGroupFollowerPowerPlan {
+    pub roll_1_to_10: u16,
+    pub power_level: i16,
+    pub reduced_from_leader_power: bool,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct EncounterGroupCompletionCall {
+    pub leader_power_level_byte_28: u8,
+    pub leader_power_bucket: i16,
+    pub leader_map_x_byte_2b: u8,
+    pub leader_map_y_byte_2c: u8,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -140,6 +196,14 @@ pub struct SpawnEffectSpec {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct SpawnControlResetPlan {
     pub control_mode: u16,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct EncounterGroupLeaderPlan {
+    pub leader: EncounterSpawnedActorSnapshot,
+    pub remaining_followers: i16,
+    pub leader_effect_power_level_byte_28: u8,
+    pub control_reset: SpawnControlResetPlan,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -386,6 +450,185 @@ where
             actor_kind,
             rejected_reserved_actor_kinds,
         };
+    }
+}
+
+pub const fn encounter_actor_depth_bucket(dungeon_depth: i16) -> i16 {
+    dungeon_depth / 3 + 1
+}
+
+pub fn encounter_actor_variant_index_from_count<F>(
+    eligible_variant_count: usize,
+    one_to_limit: &mut F,
+) -> i16
+where
+    F: FnMut(u16) -> u16,
+{
+    if eligible_variant_count == 0 {
+        -1
+    } else {
+        one_to_limit(eligible_variant_count as u16).wrapping_sub(1) as i16
+    }
+}
+
+pub const fn encounter_actor_spawn_request(
+    actor_kind: i16,
+    variant_index: i16,
+    power_depth: i16,
+) -> EncounterActorSpawnRequest {
+    EncounterActorSpawnRequest {
+        actor_kind,
+        variant_index,
+        subtype_index: ENCOUNTER_ACTOR_AUTO_SUBTYPE_INDEX,
+        power_depth,
+    }
+}
+
+pub fn roll_initial_encounter_actor_spawn_request<F>(
+    actor_kind: i16,
+    eligible_variant_count: usize,
+    dungeon_depth: i16,
+    one_to_limit: &mut F,
+) -> EncounterActorSpawnRequest
+where
+    F: FnMut(u16) -> u16,
+{
+    encounter_actor_spawn_request(
+        actor_kind,
+        encounter_actor_variant_index_from_count(eligible_variant_count, one_to_limit),
+        encounter_actor_depth_bucket(dungeon_depth),
+    )
+}
+
+pub const fn encounter_group_follower_variant_index(eligible_variant_count: usize) -> i16 {
+    (eligible_variant_count as i16).wrapping_sub(1)
+}
+
+pub const fn encounter_group_follower_spawn_request(
+    actor_kind: i16,
+    eligible_variant_count: usize,
+    follower_power_level: i16,
+) -> EncounterActorSpawnRequest {
+    encounter_actor_spawn_request(
+        actor_kind,
+        encounter_group_follower_variant_index(eligible_variant_count),
+        follower_power_level,
+    )
+}
+
+pub const fn encounter_actor_control_plan_from_roll(
+    roll_1_to_20: u16,
+    awake_roll_max_exclusive: u16,
+) -> EncounterActorControlPlan {
+    if roll_1_to_20 < awake_roll_max_exclusive {
+        EncounterActorControlPlan {
+            roll_1_to_20,
+            disposition: EncounterActorControlDisposition::Awake,
+            control_mode: ENCOUNTER_ACTOR_AWAKE_CONTROL_MODE,
+        }
+    } else {
+        EncounterActorControlPlan {
+            roll_1_to_20,
+            disposition: EncounterActorControlDisposition::Dormant,
+            control_mode: ENCOUNTER_ACTOR_DORMANT_CONTROL_MODE,
+        }
+    }
+}
+
+pub fn roll_initial_encounter_actor_control_plan<F>(
+    one_to_limit: &mut F,
+) -> EncounterActorControlPlan
+where
+    F: FnMut(u16) -> u16,
+{
+    encounter_actor_control_plan_from_roll(
+        one_to_limit(ENCOUNTER_ACTOR_CONTROL_ROLL_LIMIT),
+        ENCOUNTER_INITIAL_ACTOR_AWAKE_ROLL_MAX_EXCLUSIVE,
+    )
+}
+
+pub fn roll_encounter_group_follower_control_plan<F>(
+    one_to_limit: &mut F,
+) -> EncounterActorControlPlan
+where
+    F: FnMut(u16) -> u16,
+{
+    encounter_actor_control_plan_from_roll(
+        one_to_limit(ENCOUNTER_ACTOR_CONTROL_ROLL_LIMIT),
+        ENCOUNTER_GROUP_FOLLOWER_AWAKE_ROLL_MAX_EXCLUSIVE,
+    )
+}
+
+pub fn roll_encounter_group_start_plan<F>(
+    dungeon_depth: i16,
+    active_group_followers_remaining: i16,
+    leader: EncounterSpawnedActorSnapshot,
+    one_to_limit: &mut F,
+) -> Option<EncounterGroupLeaderPlan>
+where
+    F: FnMut(u16) -> u16,
+{
+    if dungeon_depth <= ENCOUNTER_GROUP_DEPTH_THRESHOLD || active_group_followers_remaining != 0 {
+        return None;
+    }
+
+    let depth_excess = dungeon_depth.wrapping_sub(ENCOUNTER_GROUP_DEPTH_THRESHOLD);
+    if i16::from(leader.power_level_byte_28) <= depth_excess / 2 {
+        return None;
+    }
+
+    let rolled_followers = one_to_limit(depth_excess as u16).wrapping_add(1) as i16;
+    let remaining_followers = if rolled_followers > ENCOUNTER_GROUP_FOLLOWER_LIMIT {
+        ENCOUNTER_GROUP_FOLLOWER_LIMIT
+    } else {
+        rolled_followers
+    };
+
+    Some(EncounterGroupLeaderPlan {
+        leader,
+        remaining_followers,
+        leader_effect_power_level_byte_28: leader.power_level_byte_28,
+        control_reset: SpawnControlResetPlan {
+            control_mode: ENCOUNTER_GROUP_LEADER_CONTROL_MODE,
+        },
+    })
+}
+
+pub fn roll_encounter_group_follower_power_level<F>(
+    current_power_level: i16,
+    one_to_limit: &mut F,
+) -> EncounterGroupFollowerPowerPlan
+where
+    F: FnMut(u16) -> u16,
+{
+    let roll_1_to_10 = one_to_limit(ENCOUNTER_GROUP_FOLLOWER_POWER_ROLL_LIMIT);
+    let reduced_from_leader_power =
+        roll_1_to_10 < ENCOUNTER_GROUP_FOLLOWER_POWER_REDUCTION_MAX_EXCLUSIVE;
+    let power_level = if reduced_from_leader_power {
+        current_power_level
+            .wrapping_sub(current_power_level / ENCOUNTER_GROUP_FOLLOWER_POWER_REDUCTION_DIVISOR)
+            .wrapping_add(1)
+    } else {
+        current_power_level
+    };
+
+    EncounterGroupFollowerPowerPlan {
+        roll_1_to_10,
+        power_level,
+        reduced_from_leader_power,
+    }
+}
+
+pub const fn encounter_group_completion_call(
+    leader: EncounterSpawnedActorSnapshot,
+) -> EncounterGroupCompletionCall {
+    EncounterGroupCompletionCall {
+        leader_power_level_byte_28: leader.power_level_byte_28,
+        leader_power_bucket: leader.power_level_byte_28 as i16
+            / ENCOUNTER_GROUP_COMPLETION_POWER_DIVISOR
+            + 1,
+        leader_map_x_byte_2b: leader.map_x_byte_2b,
+        leader_map_y_byte_2c: leader.map_y_byte_2c,
     }
 }
 
@@ -1690,6 +1933,249 @@ mod tests {
             EncounterActorKindRollOutcome {
                 actor_kind: 0,
                 rejected_reserved_actor_kinds: Vec::new(),
+            }
+        );
+    }
+
+    #[test]
+    fn encounter_actor_depth_bucket_matches_original_signed_division() {
+        assert_eq!(encounter_actor_depth_bucket(1), 1);
+        assert_eq!(encounter_actor_depth_bucket(2), 1);
+        assert_eq!(encounter_actor_depth_bucket(3), 2);
+        assert_eq!(encounter_actor_depth_bucket(30), 11);
+        assert_eq!(encounter_actor_depth_bucket(-5), 0);
+    }
+
+    #[test]
+    fn encounter_actor_variant_index_from_count_matches_original_roll_or_sentinel() {
+        let mut limits = Vec::new();
+        let mut one_to_limit = |limit| {
+            limits.push(limit);
+            3
+        };
+
+        assert_eq!(
+            encounter_actor_variant_index_from_count(5, &mut one_to_limit),
+            2
+        );
+        assert_eq!(
+            encounter_actor_variant_index_from_count(0, &mut one_to_limit),
+            -1
+        );
+        assert_eq!(limits, [5]);
+    }
+
+    #[test]
+    fn roll_initial_encounter_actor_spawn_request_matches_original_call_profile() {
+        let mut limits = Vec::new();
+        let mut one_to_limit = |limit| {
+            limits.push(limit);
+            4
+        };
+
+        assert_eq!(
+            roll_initial_encounter_actor_spawn_request(7, 6, 30, &mut one_to_limit),
+            EncounterActorSpawnRequest {
+                actor_kind: 7,
+                variant_index: 3,
+                subtype_index: ENCOUNTER_ACTOR_AUTO_SUBTYPE_INDEX,
+                power_depth: 11,
+            }
+        );
+        assert_eq!(
+            roll_initial_encounter_actor_spawn_request(7, 0, 30, &mut one_to_limit),
+            EncounterActorSpawnRequest {
+                actor_kind: 7,
+                variant_index: -1,
+                subtype_index: ENCOUNTER_ACTOR_AUTO_SUBTYPE_INDEX,
+                power_depth: 11,
+            }
+        );
+        assert_eq!(limits, [6]);
+    }
+
+    #[test]
+    fn encounter_group_follower_spawn_request_uses_last_eligible_variant() {
+        assert_eq!(
+            encounter_group_follower_spawn_request(4, 3, 18),
+            EncounterActorSpawnRequest {
+                actor_kind: 4,
+                variant_index: 2,
+                subtype_index: ENCOUNTER_ACTOR_AUTO_SUBTYPE_INDEX,
+                power_depth: 18,
+            }
+        );
+        assert_eq!(
+            encounter_group_follower_spawn_request(4, 0, 18),
+            EncounterActorSpawnRequest {
+                actor_kind: 4,
+                variant_index: -1,
+                subtype_index: ENCOUNTER_ACTOR_AUTO_SUBTYPE_INDEX,
+                power_depth: 18,
+            }
+        );
+    }
+
+    #[test]
+    fn encounter_actor_control_rolls_match_initial_and_follower_thresholds() {
+        let mut limits = Vec::new();
+        let mut rolls = [10, 11, 6, 7].into_iter();
+        let mut one_to_limit = |limit| {
+            limits.push(limit);
+            rolls.next().unwrap()
+        };
+
+        assert_eq!(
+            roll_initial_encounter_actor_control_plan(&mut one_to_limit),
+            EncounterActorControlPlan {
+                roll_1_to_20: 10,
+                disposition: EncounterActorControlDisposition::Awake,
+                control_mode: ENCOUNTER_ACTOR_AWAKE_CONTROL_MODE,
+            }
+        );
+        assert_eq!(
+            roll_initial_encounter_actor_control_plan(&mut one_to_limit),
+            EncounterActorControlPlan {
+                roll_1_to_20: 11,
+                disposition: EncounterActorControlDisposition::Dormant,
+                control_mode: ENCOUNTER_ACTOR_DORMANT_CONTROL_MODE,
+            }
+        );
+        assert_eq!(
+            roll_encounter_group_follower_control_plan(&mut one_to_limit),
+            EncounterActorControlPlan {
+                roll_1_to_20: 6,
+                disposition: EncounterActorControlDisposition::Awake,
+                control_mode: ENCOUNTER_ACTOR_AWAKE_CONTROL_MODE,
+            }
+        );
+        assert_eq!(
+            roll_encounter_group_follower_control_plan(&mut one_to_limit),
+            EncounterActorControlPlan {
+                roll_1_to_20: 7,
+                disposition: EncounterActorControlDisposition::Dormant,
+                control_mode: ENCOUNTER_ACTOR_DORMANT_CONTROL_MODE,
+            }
+        );
+        assert_eq!(
+            limits,
+            [
+                ENCOUNTER_ACTOR_CONTROL_ROLL_LIMIT,
+                ENCOUNTER_ACTOR_CONTROL_ROLL_LIMIT,
+                ENCOUNTER_ACTOR_CONTROL_ROLL_LIMIT,
+                ENCOUNTER_ACTOR_CONTROL_ROLL_LIMIT,
+            ]
+        );
+    }
+
+    #[test]
+    fn encounter_group_start_plan_matches_original_deep_depth_gate_and_clamp() {
+        let leader = EncounterSpawnedActorSnapshot {
+            record_index: 4,
+            power_level_byte_28: 11,
+            map_x_byte_2b: 12,
+            map_y_byte_2c: 19,
+        };
+        let mut no_rng = |_| -> u16 { panic!("group start gate should not roll") };
+
+        assert_eq!(
+            roll_encounter_group_start_plan(30, 0, leader, &mut no_rng),
+            None
+        );
+        assert_eq!(
+            roll_encounter_group_start_plan(50, 2, leader, &mut no_rng),
+            None
+        );
+        assert_eq!(
+            roll_encounter_group_start_plan(
+                50,
+                0,
+                EncounterSpawnedActorSnapshot {
+                    power_level_byte_28: 10,
+                    ..leader
+                },
+                &mut no_rng,
+            ),
+            None
+        );
+
+        let mut limits = Vec::new();
+        let mut one_to_limit = |limit| {
+            limits.push(limit);
+            20
+        };
+
+        assert_eq!(
+            roll_encounter_group_start_plan(50, 0, leader, &mut one_to_limit),
+            Some(EncounterGroupLeaderPlan {
+                leader,
+                remaining_followers: ENCOUNTER_GROUP_FOLLOWER_LIMIT,
+                leader_effect_power_level_byte_28: leader.power_level_byte_28,
+                control_reset: SpawnControlResetPlan {
+                    control_mode: ENCOUNTER_GROUP_LEADER_CONTROL_MODE,
+                },
+            })
+        );
+        assert_eq!(limits, [20]);
+    }
+
+    #[test]
+    fn encounter_group_follower_power_plan_matches_original_reduction_roll() {
+        let mut limits = Vec::new();
+        let mut rolls = [4, 5, 4].into_iter();
+        let mut one_to_limit = |limit| {
+            limits.push(limit);
+            rolls.next().unwrap()
+        };
+
+        assert_eq!(
+            roll_encounter_group_follower_power_level(20, &mut one_to_limit),
+            EncounterGroupFollowerPowerPlan {
+                roll_1_to_10: 4,
+                power_level: 16,
+                reduced_from_leader_power: true,
+            }
+        );
+        assert_eq!(
+            roll_encounter_group_follower_power_level(20, &mut one_to_limit),
+            EncounterGroupFollowerPowerPlan {
+                roll_1_to_10: 5,
+                power_level: 20,
+                reduced_from_leader_power: false,
+            }
+        );
+        assert_eq!(
+            roll_encounter_group_follower_power_level(1, &mut one_to_limit),
+            EncounterGroupFollowerPowerPlan {
+                roll_1_to_10: 4,
+                power_level: 2,
+                reduced_from_leader_power: true,
+            }
+        );
+        assert_eq!(
+            limits,
+            [
+                ENCOUNTER_GROUP_FOLLOWER_POWER_ROLL_LIMIT,
+                ENCOUNTER_GROUP_FOLLOWER_POWER_ROLL_LIMIT,
+                ENCOUNTER_GROUP_FOLLOWER_POWER_ROLL_LIMIT,
+            ]
+        );
+    }
+
+    #[test]
+    fn encounter_group_completion_call_uses_leader_power_and_position() {
+        assert_eq!(
+            encounter_group_completion_call(EncounterSpawnedActorSnapshot {
+                record_index: 4,
+                power_level_byte_28: 20,
+                map_x_byte_2b: 12,
+                map_y_byte_2c: 19,
+            }),
+            EncounterGroupCompletionCall {
+                leader_power_level_byte_28: 20,
+                leader_power_bucket: 7,
+                leader_map_x_byte_2b: 12,
+                leader_map_y_byte_2c: 19,
             }
         );
     }
