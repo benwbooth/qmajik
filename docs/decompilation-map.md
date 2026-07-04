@@ -1017,6 +1017,14 @@ translation.
   magic-energy recovery rate. If the source value is greater than or equal to
   the target's, it returns `0`; otherwise it signed-divides the target value by
   five and returns the same descending inclusive band for the source value.
+- `0f48:28b9` (`11d39` flat): actor tactical child-effect candidate builder
+  used by the active-target review helper. It scans the source actor's child
+  list at record words `+08/+0a`, selects at most 20 child/effect records whose
+  word `+08` has high bit `0x8000` set and whose word `+10` contains every bit
+  from the caller-supplied tactical mask, writes each match into the temporary
+  candidate table at `45d5:35c4`, clears each candidate's tried flag word at
+  table offset `+04`, writes a null sentinel after the last match, and returns
+  the selected count.
 - `0f486`: interaction/inspect alignment-name helper. It checks the actor for
   illusion/disguise effect code `0x043d`; when present it rolls `07a53(9)` and
   uses the one-based result minus one as an index into the nine-entry alignment
@@ -1669,6 +1677,12 @@ translation.
   band boundaries, and the original fallthrough-to-zero result. The first
   helper classifies current hit points within max hit points; the second
   classifies an active target's magic-recovery advantage over the source actor.
+- `qmajik::game::trace::collect_actor_tactical_effect_candidates`: translated
+  the temporary child-effect candidate builder used by active-target tactical
+  review. The Rust API returns typed candidates with `already_tried = false`
+  instead of modeling the original static table, while preserving high-bit
+  child-effect filtering, full tactical-mask matching, invalid-link stopping,
+  and the original 20-candidate cap.
 - `qmajik::game::trace::plan_interaction_display_glyph`: translated the
   deterministic display-glyph override sub-slice from `0f4df`. It preserves
   the recovered actor-kind scan table, subtype-gated kind-zero glyph,

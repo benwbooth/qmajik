@@ -134,6 +134,8 @@ pub const MAGIC_ENERGY_RESTORE_DIVISOR: i16 = 0x1e;
 pub const MAGIC_AURA_EFFECT_WORD_08_FLAG: u16 = 0x8000;
 pub const TIMED_STATUS_DECAY_DIVISOR: i16 = 0x0a;
 pub const ACTOR_BODY_FIFTH_BAND_COUNT: i16 = 5;
+pub const ACTOR_TACTICAL_CHILD_EFFECT_FLAG: u16 = 0x8000;
+pub const ACTOR_TACTICAL_EFFECT_CANDIDATE_LIMIT: usize = 0x14;
 pub const ADVENTURE_RECORD_FLAG_BLINDNESS: u8 = 0x80;
 pub const INTERACTION_CUSTOM_DESCRIPTION_EFFECT_CODE: u16 = 0x0095;
 pub const INTERACTION_ILLUSION_DISGUISE_EFFECT_CODE: u16 = 0x043d;
@@ -464,6 +466,19 @@ pub struct ActorMagicRecoveryComparison {
     pub actor_magic_energy_recovery_rate: u8,
     /// Active target actor-body byte `+09`.
     pub active_target_magic_energy_recovery_rate: u8,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct ActorTacticalChildEffectRecord {
+    pub next: Option<usize>,
+    pub flags_word_08: u16,
+    pub tactical_mask_word_10: u16,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ActorTacticalEffectCandidate {
+    pub child_effect_record_index: usize,
+    pub already_tried: bool,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -1904,6 +1919,38 @@ pub fn active_target_magic_recovery_advantage_band(
         comparison.active_target_magic_energy_recovery_rate as i16,
         comparison.actor_magic_energy_recovery_rate as i16,
     )
+}
+
+pub fn collect_actor_tactical_effect_candidates(
+    child_effect_records: &[ActorTacticalChildEffectRecord],
+    child_effect_head: Option<usize>,
+    required_tactical_mask: u16,
+) -> Vec<ActorTacticalEffectCandidate> {
+    let mut candidates = Vec::new();
+    let mut cursor = child_effect_head;
+
+    while let Some(index) = cursor {
+        if candidates.len() >= ACTOR_TACTICAL_EFFECT_CANDIDATE_LIMIT {
+            break;
+        }
+
+        let Some(record) = child_effect_records.get(index) else {
+            break;
+        };
+
+        if record.flags_word_08 & ACTOR_TACTICAL_CHILD_EFFECT_FLAG != 0
+            && record.tactical_mask_word_10 & required_tactical_mask == required_tactical_mask
+        {
+            candidates.push(ActorTacticalEffectCandidate {
+                child_effect_record_index: index,
+                already_tried: false,
+            });
+        }
+
+        cursor = record.next;
+    }
+
+    candidates
 }
 
 pub fn regenerate_actor_hit_points_effect<F>(
@@ -4612,6 +4659,92 @@ mod tests {
                 active_target_magic_energy_recovery_rate: 4,
             }),
             0
+        );
+    }
+
+    #[test]
+    fn actor_tactical_effect_candidates_match_high_bit_and_required_mask() {
+        let records = [
+            ActorTacticalChildEffectRecord {
+                next: Some(1),
+                flags_word_08: ACTOR_TACTICAL_CHILD_EFFECT_FLAG,
+                tactical_mask_word_10: 0x0045,
+            },
+            ActorTacticalChildEffectRecord {
+                next: Some(2),
+                flags_word_08: 0,
+                tactical_mask_word_10: 0x0045,
+            },
+            ActorTacticalChildEffectRecord {
+                next: Some(3),
+                flags_word_08: ACTOR_TACTICAL_CHILD_EFFECT_FLAG,
+                tactical_mask_word_10: 0x0041,
+            },
+            ActorTacticalChildEffectRecord {
+                next: None,
+                flags_word_08: ACTOR_TACTICAL_CHILD_EFFECT_FLAG,
+                tactical_mask_word_10: 0x0047,
+            },
+        ];
+
+        assert_eq!(
+            collect_actor_tactical_effect_candidates(&records, Some(0), 0x0045),
+            vec![
+                ActorTacticalEffectCandidate {
+                    child_effect_record_index: 0,
+                    already_tried: false,
+                },
+                ActorTacticalEffectCandidate {
+                    child_effect_record_index: 3,
+                    already_tried: false,
+                },
+            ]
+        );
+    }
+
+    #[test]
+    fn actor_tactical_effect_candidates_stop_at_invalid_next_pointer() {
+        let records = [ActorTacticalChildEffectRecord {
+            next: Some(99),
+            flags_word_08: ACTOR_TACTICAL_CHILD_EFFECT_FLAG,
+            tactical_mask_word_10: 0xffff,
+        }];
+
+        assert_eq!(
+            collect_actor_tactical_effect_candidates(&records, Some(0), 0x0001),
+            vec![ActorTacticalEffectCandidate {
+                child_effect_record_index: 0,
+                already_tried: false,
+            }]
+        );
+    }
+
+    #[test]
+    fn actor_tactical_effect_candidates_match_original_twenty_entry_limit() {
+        let records: Vec<_> = (0..25)
+            .map(|index| ActorTacticalChildEffectRecord {
+                next: (index < 24).then_some(index + 1),
+                flags_word_08: ACTOR_TACTICAL_CHILD_EFFECT_FLAG,
+                tactical_mask_word_10: 0x8000,
+            })
+            .collect();
+
+        let candidates = collect_actor_tactical_effect_candidates(&records, Some(0), 0x8000);
+
+        assert_eq!(candidates.len(), ACTOR_TACTICAL_EFFECT_CANDIDATE_LIMIT);
+        assert_eq!(
+            candidates.first(),
+            Some(&ActorTacticalEffectCandidate {
+                child_effect_record_index: 0,
+                already_tried: false,
+            })
+        );
+        assert_eq!(
+            candidates.last(),
+            Some(&ActorTacticalEffectCandidate {
+                child_effect_record_index: 19,
+                already_tried: false,
+            })
         );
     }
 
