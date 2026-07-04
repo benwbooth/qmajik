@@ -555,6 +555,7 @@ pub struct ConnectedMeleeWoundReportContext {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct ConnectedMeleeWoundReportPlan {
     pub current_attacker_damage_report: Option<i16>,
+    pub flushes_current_attacker_damage_report: bool,
     pub wound_ratio: i16,
     pub defender_wound_report: Option<ConnectedMeleeWoundReport>,
 }
@@ -667,6 +668,7 @@ pub fn plan_connected_melee_wound_report(
 
     ConnectedMeleeWoundReportPlan {
         current_attacker_damage_report,
+        flushes_current_attacker_damage_report: current_attacker_damage_report.is_some(),
         wound_ratio,
         defender_wound_report,
     }
@@ -2920,6 +2922,7 @@ mod tests {
         });
 
         assert_eq!(plan.current_attacker_damage_report, Some(7));
+        assert!(plan.flushes_current_attacker_damage_report);
         assert_eq!(plan.wound_ratio, 2);
         assert_eq!(
             plan.defender_wound_report,
@@ -2943,6 +2946,7 @@ mod tests {
         });
 
         assert_eq!(plan.current_attacker_damage_report, None);
+        assert!(!plan.flushes_current_attacker_damage_report);
         assert_eq!(plan.wound_ratio, 1);
         assert_eq!(plan.defender_wound_report, None);
     }

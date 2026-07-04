@@ -1062,10 +1062,10 @@ translation.
   breakage, blocking-effect child creation, and durability reset to `1`.
 - `qmajik::game::combat::plan_connected_melee_wound_report`: wound text
   planning slice from connected-hit helper `337f:0ea3`. It preserves the
-  current-attacker damage report, positive-HP wound ratio division, non-positive
-  HP ratio zero, the original skipped ratio-`1` injury text, severity buckets,
-  current/visible/hidden defender subjects, and the current-or-visible display
-  flush gate.
+  current-attacker damage report and its immediate display flush, positive-HP
+  wound ratio division, non-positive HP ratio zero, the original skipped
+  ratio-`1` injury text, severity buckets, current/visible/hidden defender
+  subjects, and the current-or-visible defender wound display flush gate.
 - `qmajik::game::combat::plan_connected_melee_aftermath`: post-wound side
   effect planning slice from connected-hit helper `337f:0ea3`. It preserves the
   current-defender display refresh, untargeted defender pain-scream roll, strict
