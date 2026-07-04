@@ -983,7 +983,14 @@ translation.
   actor, it clears that pair and looks up/removes tamed follow effect
   `0x0058`, standoff effect `0x0059`, and one targeting effect `0x0081`
   through `041d:2648`/`041d:2a22`. Missing follow effect `0x0058` emits the
-  recovered diagnostic string label `km1` at `45d5:43d1`. Later slices in this
+  recovered diagnostic string label `km1` at `45d5:43d1`. The helper
+  `0f48:1f8c` then removes custom-description effect `0x0095` from the
+  defeated actor, every chain reached through the defeated actor's 16
+  related-record slots, and the defeated actor's carried-inventory chain. Each
+  removal first clears the selected 40-byte description text slot through
+  `0d01:05c1`, using effect word `+12` as the description-table index, then
+  removes the matched effect through `041d:2a22` for the defeated actor's
+  direct child list or `041d:2ce5` for owned record lists. Later slices in this
   routine handle the remaining map/object removal and actor-list unlinking.
 - `0f486`: interaction/inspect alignment-name helper. It checks the actor for
   illusion/disguise effect code `0x043d`; when present it rolls `07a53(9)` and
@@ -1101,7 +1108,7 @@ translation.
   plan_actor_death_entry, plan_actor_death_visible_notice,
   cleanup_actor_death_carried_inventory, cleanup_actor_death_related_record_slots,
   plan_actor_death_remains_creation, plan_actor_death_random_drop,
-  cleanup_actor_death_target_references,
+  cleanup_actor_death_target_references, cleanup_actor_death_custom_description_effects,
   apply_actor_death_special_defeat_player_flag_clear}`: translation of the
   entry and mid-routine state/message/record-cleanup/object-creation slices of actor death cleanup
   `0f48:1a4b`, including the disabled-actor early return, player-death
@@ -1112,7 +1119,7 @@ translation.
   inventory and related-record placement/clearing at the death position,
   remains/object helper call planning, random death-drop spawn/marker/placement
   planning, active/pending target reference cleanup, tamed child-effect removal,
-  and
+  custom-description effect cleanup, and
   the special defeated-kind/archetype rule that clears player flag byte
   `+30 & 0x04`.
 - `qmajik::game::map::Position::is_playable`: translation of bounds check

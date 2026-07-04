@@ -25,6 +25,8 @@ pub const ACTOR_DEATH_RANDOM_DROP_MARKER_KIND: u16 = 0x008d;
 pub const ACTOR_DEATH_TAMED_FOLLOW_EFFECT_KIND: u16 = 0x0058;
 pub const ACTOR_DEATH_TAMED_STANDOFF_EFFECT_KIND: u16 = 0x0059;
 pub const ACTOR_DEATH_TAMED_TARGETING_EFFECT_KIND: u16 = 0x0081;
+pub const ACTOR_DEATH_CUSTOM_DESCRIPTION_EFFECT_KIND: u16 = 0x0095;
+pub const ACTOR_DEATH_CUSTOM_DESCRIPTION_CLEAR_BYTE_COUNT: u16 = 0x28;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ActorDeathMessage {
@@ -116,11 +118,13 @@ pub struct ActorDeathTargetCleanupActor {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
-pub struct ActorDeathTamedChildEffectRecord {
+pub struct ActorDeathChildEffectRecord {
     pub next_child_effect_record_index: Option<usize>,
     pub previous_child_effect_record_index: Option<usize>,
     /// Original child/effect word `+08`.
     pub effect_kind_word_08: u16,
+    /// Original child/effect word `+12`.
+    pub effect_word_12: u16,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -144,6 +148,53 @@ pub struct ActorDeathTargetReferenceCleanup {
     pub tamed_child_effect_lookup_calls: Vec<ActorDeathTamedChildEffectLookupCall>,
     pub tamed_child_effect_removal_calls: Vec<ActorDeathTamedChildEffectRemovalCall>,
     pub diagnostic_message: Option<ActorDeathDiagnosticMessage>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct ActorDeathCustomDescriptionOwnerRecord {
+    pub next_record_index: Option<usize>,
+    /// Child/effect head used by object and related-record lists at words `+14/+16`.
+    pub owned_child_effect_head_record_index: Option<usize>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ActorDeathCustomDescriptionOwner {
+    DefeatedActor,
+    RelatedRecord {
+        related_slot_index: usize,
+        record_index: usize,
+    },
+    CarriedInventoryRecord {
+        record_index: usize,
+    },
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ActorDeathCustomDescriptionRemovalRoutine {
+    DirectActorChildEffect,
+    OwnedRecordChildEffect,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ActorDeathCustomDescriptionTextClearCall {
+    pub description_table_index: u16,
+    pub byte_count: u16,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ActorDeathCustomDescriptionRemovalCall {
+    pub owner: ActorDeathCustomDescriptionOwner,
+    pub child_effect_record_index: usize,
+    pub child_effect_kind: u16,
+    pub removal_routine: ActorDeathCustomDescriptionRemovalRoutine,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ActorDeathCustomDescriptionEffectCleanup {
+    pub owner: ActorDeathCustomDescriptionOwner,
+    pub child_effect_record_index: usize,
+    pub text_clear_call: ActorDeathCustomDescriptionTextClearCall,
+    pub removal_call: ActorDeathCustomDescriptionRemovalCall,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -556,7 +607,7 @@ where
 /// one targeting child effect from the surviving actor.
 pub fn cleanup_actor_death_target_references(
     actors: &mut [ActorDeathTargetCleanupActor],
-    child_effects: &mut [ActorDeathTamedChildEffectRecord],
+    child_effects: &mut [ActorDeathChildEffectRecord],
     actor_list_head_record_index: Option<usize>,
     defeated_actor_record_index: usize,
 ) -> Vec<ActorDeathTargetReferenceCleanup> {
@@ -634,7 +685,7 @@ pub fn cleanup_actor_death_target_references(
 fn remove_actor_death_tamed_child_effect(
     actor_record_index: usize,
     child_effect_head_record_index: &mut Option<usize>,
-    child_effects: &mut [ActorDeathTamedChildEffectRecord],
+    child_effects: &mut [ActorDeathChildEffectRecord],
     child_effect_kind: u16,
     lookup_calls: &mut Vec<ActorDeathTamedChildEffectLookupCall>,
     removal_calls: &mut Vec<ActorDeathTamedChildEffectRemovalCall>,
@@ -644,12 +695,12 @@ fn remove_actor_death_tamed_child_effect(
         child_effect_kind,
     });
 
-    let child_effect_record_index = find_actor_death_tamed_child_effect(
+    let child_effect_record_index = find_actor_death_child_effect(
         *child_effect_head_record_index,
         child_effects,
         child_effect_kind,
     )?;
-    detach_actor_death_tamed_child_effect(
+    detach_actor_death_child_effect(
         child_effect_head_record_index,
         child_effects,
         child_effect_record_index,
@@ -662,9 +713,9 @@ fn remove_actor_death_tamed_child_effect(
     Some(child_effect_record_index)
 }
 
-fn find_actor_death_tamed_child_effect(
+fn find_actor_death_child_effect(
     mut cursor: Option<usize>,
-    child_effects: &[ActorDeathTamedChildEffectRecord],
+    child_effects: &[ActorDeathChildEffectRecord],
     child_effect_kind: u16,
 ) -> Option<usize> {
     while let Some(child_effect_record_index) = cursor {
@@ -679,9 +730,9 @@ fn find_actor_death_tamed_child_effect(
     None
 }
 
-fn detach_actor_death_tamed_child_effect(
+fn detach_actor_death_child_effect(
     child_effect_head_record_index: &mut Option<usize>,
-    child_effects: &mut [ActorDeathTamedChildEffectRecord],
+    child_effects: &mut [ActorDeathChildEffectRecord],
     child_effect_record_index: usize,
 ) -> bool {
     let Some(child_effect) = child_effects.get(child_effect_record_index) else {
@@ -712,6 +763,112 @@ fn detach_actor_death_tamed_child_effect(
     child_effect.next_child_effect_record_index = None;
     child_effect.previous_child_effect_record_index = None;
     true
+}
+
+/// Recovered from custom-description cleanup helper `0f48:1f8c`.
+///
+/// The helper removes at most one custom-description effect `0x0095` from the
+/// defeated actor's direct child/effect list, then from every record in each
+/// related-record slot chain, then from every carried-inventory record chain
+/// node. Before each removal it clears the selected 40-byte description text
+/// slot, using the matched effect's word `+12` as the description-table index.
+pub fn cleanup_actor_death_custom_description_effects(
+    defeated_actor_child_effect_head_record_index: &mut Option<usize>,
+    related_record_slots: &[Option<usize>; ACTOR_DEATH_RELATED_RECORD_SLOT_COUNT],
+    carried_inventory_head_record_index: Option<usize>,
+    owner_records: &mut [ActorDeathCustomDescriptionOwnerRecord],
+    child_effects: &mut [ActorDeathChildEffectRecord],
+) -> Vec<ActorDeathCustomDescriptionEffectCleanup> {
+    let mut cleanups = Vec::new();
+
+    if let Some(cleanup) = cleanup_actor_death_custom_description_effect_for_owner(
+        ActorDeathCustomDescriptionOwner::DefeatedActor,
+        defeated_actor_child_effect_head_record_index,
+        child_effects,
+        ActorDeathCustomDescriptionRemovalRoutine::DirectActorChildEffect,
+    ) {
+        cleanups.push(cleanup);
+    }
+
+    for (related_slot_index, slot_head_record_index) in related_record_slots.iter().enumerate() {
+        let mut cursor = *slot_head_record_index;
+        while let Some(record_index) = cursor {
+            let Some(owner_record) = owner_records.get_mut(record_index) else {
+                break;
+            };
+            cursor = owner_record.next_record_index;
+
+            if let Some(cleanup) = cleanup_actor_death_custom_description_effect_for_owner(
+                ActorDeathCustomDescriptionOwner::RelatedRecord {
+                    related_slot_index,
+                    record_index,
+                },
+                &mut owner_record.owned_child_effect_head_record_index,
+                child_effects,
+                ActorDeathCustomDescriptionRemovalRoutine::OwnedRecordChildEffect,
+            ) {
+                cleanups.push(cleanup);
+            }
+        }
+    }
+
+    let mut cursor = carried_inventory_head_record_index;
+    while let Some(record_index) = cursor {
+        let Some(owner_record) = owner_records.get_mut(record_index) else {
+            break;
+        };
+        cursor = owner_record.next_record_index;
+
+        if let Some(cleanup) = cleanup_actor_death_custom_description_effect_for_owner(
+            ActorDeathCustomDescriptionOwner::CarriedInventoryRecord { record_index },
+            &mut owner_record.owned_child_effect_head_record_index,
+            child_effects,
+            ActorDeathCustomDescriptionRemovalRoutine::OwnedRecordChildEffect,
+        ) {
+            cleanups.push(cleanup);
+        }
+    }
+
+    cleanups
+}
+
+fn cleanup_actor_death_custom_description_effect_for_owner(
+    owner: ActorDeathCustomDescriptionOwner,
+    child_effect_head_record_index: &mut Option<usize>,
+    child_effects: &mut [ActorDeathChildEffectRecord],
+    removal_routine: ActorDeathCustomDescriptionRemovalRoutine,
+) -> Option<ActorDeathCustomDescriptionEffectCleanup> {
+    let child_effect_record_index = find_actor_death_child_effect(
+        *child_effect_head_record_index,
+        child_effects,
+        ACTOR_DEATH_CUSTOM_DESCRIPTION_EFFECT_KIND,
+    )?;
+    let description_table_index = child_effects.get(child_effect_record_index)?.effect_word_12;
+    if !detach_actor_death_child_effect(
+        child_effect_head_record_index,
+        child_effects,
+        child_effect_record_index,
+    ) {
+        return None;
+    }
+
+    let text_clear_call = ActorDeathCustomDescriptionTextClearCall {
+        description_table_index,
+        byte_count: ACTOR_DEATH_CUSTOM_DESCRIPTION_CLEAR_BYTE_COUNT,
+    };
+    let removal_call = ActorDeathCustomDescriptionRemovalCall {
+        owner,
+        child_effect_record_index,
+        child_effect_kind: ACTOR_DEATH_CUSTOM_DESCRIPTION_EFFECT_KIND,
+        removal_routine,
+    };
+
+    Some(ActorDeathCustomDescriptionEffectCleanup {
+        owner,
+        child_effect_record_index,
+        text_clear_call,
+        removal_call,
+    })
 }
 
 /// Recovered from `0f48:1c2b`.
@@ -1281,25 +1438,27 @@ mod tests {
             ..ActorDeathTargetCleanupActor::default()
         }];
         let mut child_effects = vec![
-            ActorDeathTamedChildEffectRecord {
+            ActorDeathChildEffectRecord {
                 next_child_effect_record_index: Some(1),
                 effect_kind_word_08: ACTOR_DEATH_TAMED_FOLLOW_EFFECT_KIND,
-                ..ActorDeathTamedChildEffectRecord::default()
+                ..ActorDeathChildEffectRecord::default()
             },
-            ActorDeathTamedChildEffectRecord {
+            ActorDeathChildEffectRecord {
                 next_child_effect_record_index: Some(2),
                 previous_child_effect_record_index: Some(0),
                 effect_kind_word_08: ACTOR_DEATH_TAMED_STANDOFF_EFFECT_KIND,
+                ..ActorDeathChildEffectRecord::default()
             },
-            ActorDeathTamedChildEffectRecord {
+            ActorDeathChildEffectRecord {
                 next_child_effect_record_index: Some(3),
                 previous_child_effect_record_index: Some(1),
                 effect_kind_word_08: ACTOR_DEATH_TAMED_TARGETING_EFFECT_KIND,
+                ..ActorDeathChildEffectRecord::default()
             },
-            ActorDeathTamedChildEffectRecord {
+            ActorDeathChildEffectRecord {
                 previous_child_effect_record_index: Some(2),
                 effect_kind_word_08: 0x9999,
-                ..ActorDeathTamedChildEffectRecord::default()
+                ..ActorDeathChildEffectRecord::default()
             },
         ];
 
@@ -1350,31 +1509,31 @@ mod tests {
         assert_eq!(actors[0].child_effect_head_record_index, Some(3));
         assert_eq!(
             child_effects[0],
-            ActorDeathTamedChildEffectRecord {
+            ActorDeathChildEffectRecord {
                 effect_kind_word_08: ACTOR_DEATH_TAMED_FOLLOW_EFFECT_KIND,
-                ..ActorDeathTamedChildEffectRecord::default()
+                ..ActorDeathChildEffectRecord::default()
             }
         );
         assert_eq!(
             child_effects[1],
-            ActorDeathTamedChildEffectRecord {
+            ActorDeathChildEffectRecord {
                 effect_kind_word_08: ACTOR_DEATH_TAMED_STANDOFF_EFFECT_KIND,
-                ..ActorDeathTamedChildEffectRecord::default()
+                ..ActorDeathChildEffectRecord::default()
             }
         );
         assert_eq!(
             child_effects[2],
-            ActorDeathTamedChildEffectRecord {
+            ActorDeathChildEffectRecord {
                 effect_kind_word_08: ACTOR_DEATH_TAMED_TARGETING_EFFECT_KIND,
-                ..ActorDeathTamedChildEffectRecord::default()
+                ..ActorDeathChildEffectRecord::default()
             }
         );
         assert_eq!(
             child_effects[3],
-            ActorDeathTamedChildEffectRecord {
+            ActorDeathChildEffectRecord {
                 previous_child_effect_record_index: None,
                 effect_kind_word_08: 0x9999,
-                ..ActorDeathTamedChildEffectRecord::default()
+                ..ActorDeathChildEffectRecord::default()
             }
         );
     }
@@ -1387,15 +1546,15 @@ mod tests {
             ..ActorDeathTargetCleanupActor::default()
         }];
         let mut child_effects = vec![
-            ActorDeathTamedChildEffectRecord {
+            ActorDeathChildEffectRecord {
                 next_child_effect_record_index: Some(1),
                 effect_kind_word_08: ACTOR_DEATH_TAMED_STANDOFF_EFFECT_KIND,
-                ..ActorDeathTamedChildEffectRecord::default()
+                ..ActorDeathChildEffectRecord::default()
             },
-            ActorDeathTamedChildEffectRecord {
+            ActorDeathChildEffectRecord {
                 previous_child_effect_record_index: Some(0),
                 effect_kind_word_08: ACTOR_DEATH_TAMED_TARGETING_EFFECT_KIND,
-                ..ActorDeathTamedChildEffectRecord::default()
+                ..ActorDeathChildEffectRecord::default()
             },
         ];
 
@@ -1449,15 +1608,15 @@ mod tests {
             ..ActorDeathTargetCleanupActor::default()
         }];
         let mut child_effects = vec![
-            ActorDeathTamedChildEffectRecord {
+            ActorDeathChildEffectRecord {
                 next_child_effect_record_index: Some(1),
                 effect_kind_word_08: ACTOR_DEATH_TAMED_TARGETING_EFFECT_KIND,
-                ..ActorDeathTamedChildEffectRecord::default()
+                ..ActorDeathChildEffectRecord::default()
             },
-            ActorDeathTamedChildEffectRecord {
+            ActorDeathChildEffectRecord {
                 previous_child_effect_record_index: Some(0),
                 effect_kind_word_08: ACTOR_DEATH_TAMED_TARGETING_EFFECT_KIND,
-                ..ActorDeathTamedChildEffectRecord::default()
+                ..ActorDeathChildEffectRecord::default()
             },
         ];
 
@@ -1484,9 +1643,9 @@ mod tests {
             child_effect_head_record_index: Some(0),
             ..ActorDeathTargetCleanupActor::default()
         }];
-        let mut child_effects = vec![ActorDeathTamedChildEffectRecord {
+        let mut child_effects = vec![ActorDeathChildEffectRecord {
             effect_kind_word_08: ACTOR_DEATH_TAMED_FOLLOW_EFFECT_KIND,
-            ..ActorDeathTamedChildEffectRecord::default()
+            ..ActorDeathChildEffectRecord::default()
         }];
 
         let cleanups =
@@ -1500,6 +1659,224 @@ mod tests {
             child_effects[0].effect_kind_word_08,
             ACTOR_DEATH_TAMED_FOLLOW_EFFECT_KIND
         );
+    }
+
+    #[test]
+    fn actor_death_custom_description_cleanup_removes_defeated_actor_direct_effect() {
+        let mut defeated_actor_child_effect_head = Some(0);
+        let related_slots = [None; ACTOR_DEATH_RELATED_RECORD_SLOT_COUNT];
+        let mut owner_records = Vec::new();
+        let mut child_effects = vec![
+            ActorDeathChildEffectRecord {
+                next_child_effect_record_index: Some(1),
+                effect_kind_word_08: ACTOR_DEATH_CUSTOM_DESCRIPTION_EFFECT_KIND,
+                effect_word_12: 6,
+                ..ActorDeathChildEffectRecord::default()
+            },
+            ActorDeathChildEffectRecord {
+                previous_child_effect_record_index: Some(0),
+                effect_kind_word_08: 0x7777,
+                ..ActorDeathChildEffectRecord::default()
+            },
+        ];
+
+        let cleanups = cleanup_actor_death_custom_description_effects(
+            &mut defeated_actor_child_effect_head,
+            &related_slots,
+            None,
+            &mut owner_records,
+            &mut child_effects,
+        );
+
+        assert_eq!(
+            cleanups,
+            vec![ActorDeathCustomDescriptionEffectCleanup {
+                owner: ActorDeathCustomDescriptionOwner::DefeatedActor,
+                child_effect_record_index: 0,
+                text_clear_call: ActorDeathCustomDescriptionTextClearCall {
+                    description_table_index: 6,
+                    byte_count: ACTOR_DEATH_CUSTOM_DESCRIPTION_CLEAR_BYTE_COUNT,
+                },
+                removal_call: ActorDeathCustomDescriptionRemovalCall {
+                    owner: ActorDeathCustomDescriptionOwner::DefeatedActor,
+                    child_effect_record_index: 0,
+                    child_effect_kind: ACTOR_DEATH_CUSTOM_DESCRIPTION_EFFECT_KIND,
+                    removal_routine:
+                        ActorDeathCustomDescriptionRemovalRoutine::DirectActorChildEffect,
+                },
+            }]
+        );
+        assert_eq!(defeated_actor_child_effect_head, Some(1));
+        assert_eq!(child_effects[0].next_child_effect_record_index, None);
+        assert_eq!(child_effects[1].previous_child_effect_record_index, None);
+    }
+
+    #[test]
+    fn actor_death_custom_description_cleanup_scans_related_then_carried_chains() {
+        let mut defeated_actor_child_effect_head = None;
+        let mut related_slots = [None; ACTOR_DEATH_RELATED_RECORD_SLOT_COUNT];
+        related_slots[2] = Some(0);
+        let mut owner_records = vec![
+            ActorDeathCustomDescriptionOwnerRecord {
+                next_record_index: Some(1),
+                owned_child_effect_head_record_index: Some(0),
+            },
+            ActorDeathCustomDescriptionOwnerRecord {
+                owned_child_effect_head_record_index: Some(1),
+                ..ActorDeathCustomDescriptionOwnerRecord::default()
+            },
+            ActorDeathCustomDescriptionOwnerRecord {
+                next_record_index: Some(3),
+                owned_child_effect_head_record_index: Some(2),
+            },
+            ActorDeathCustomDescriptionOwnerRecord {
+                owned_child_effect_head_record_index: Some(3),
+                ..ActorDeathCustomDescriptionOwnerRecord::default()
+            },
+        ];
+        let mut child_effects = vec![
+            ActorDeathChildEffectRecord {
+                effect_kind_word_08: ACTOR_DEATH_CUSTOM_DESCRIPTION_EFFECT_KIND,
+                effect_word_12: 10,
+                ..ActorDeathChildEffectRecord::default()
+            },
+            ActorDeathChildEffectRecord {
+                effect_kind_word_08: ACTOR_DEATH_CUSTOM_DESCRIPTION_EFFECT_KIND,
+                effect_word_12: 11,
+                ..ActorDeathChildEffectRecord::default()
+            },
+            ActorDeathChildEffectRecord {
+                effect_kind_word_08: ACTOR_DEATH_CUSTOM_DESCRIPTION_EFFECT_KIND,
+                effect_word_12: 12,
+                ..ActorDeathChildEffectRecord::default()
+            },
+            ActorDeathChildEffectRecord {
+                effect_kind_word_08: 0x7777,
+                ..ActorDeathChildEffectRecord::default()
+            },
+        ];
+
+        let cleanups = cleanup_actor_death_custom_description_effects(
+            &mut defeated_actor_child_effect_head,
+            &related_slots,
+            Some(2),
+            &mut owner_records,
+            &mut child_effects,
+        );
+
+        assert_eq!(
+            cleanups,
+            vec![
+                ActorDeathCustomDescriptionEffectCleanup {
+                    owner: ActorDeathCustomDescriptionOwner::RelatedRecord {
+                        related_slot_index: 2,
+                        record_index: 0,
+                    },
+                    child_effect_record_index: 0,
+                    text_clear_call: ActorDeathCustomDescriptionTextClearCall {
+                        description_table_index: 10,
+                        byte_count: ACTOR_DEATH_CUSTOM_DESCRIPTION_CLEAR_BYTE_COUNT,
+                    },
+                    removal_call: ActorDeathCustomDescriptionRemovalCall {
+                        owner: ActorDeathCustomDescriptionOwner::RelatedRecord {
+                            related_slot_index: 2,
+                            record_index: 0,
+                        },
+                        child_effect_record_index: 0,
+                        child_effect_kind: ACTOR_DEATH_CUSTOM_DESCRIPTION_EFFECT_KIND,
+                        removal_routine:
+                            ActorDeathCustomDescriptionRemovalRoutine::OwnedRecordChildEffect,
+                    },
+                },
+                ActorDeathCustomDescriptionEffectCleanup {
+                    owner: ActorDeathCustomDescriptionOwner::RelatedRecord {
+                        related_slot_index: 2,
+                        record_index: 1,
+                    },
+                    child_effect_record_index: 1,
+                    text_clear_call: ActorDeathCustomDescriptionTextClearCall {
+                        description_table_index: 11,
+                        byte_count: ACTOR_DEATH_CUSTOM_DESCRIPTION_CLEAR_BYTE_COUNT,
+                    },
+                    removal_call: ActorDeathCustomDescriptionRemovalCall {
+                        owner: ActorDeathCustomDescriptionOwner::RelatedRecord {
+                            related_slot_index: 2,
+                            record_index: 1,
+                        },
+                        child_effect_record_index: 1,
+                        child_effect_kind: ACTOR_DEATH_CUSTOM_DESCRIPTION_EFFECT_KIND,
+                        removal_routine:
+                            ActorDeathCustomDescriptionRemovalRoutine::OwnedRecordChildEffect,
+                    },
+                },
+                ActorDeathCustomDescriptionEffectCleanup {
+                    owner: ActorDeathCustomDescriptionOwner::CarriedInventoryRecord {
+                        record_index: 2,
+                    },
+                    child_effect_record_index: 2,
+                    text_clear_call: ActorDeathCustomDescriptionTextClearCall {
+                        description_table_index: 12,
+                        byte_count: ACTOR_DEATH_CUSTOM_DESCRIPTION_CLEAR_BYTE_COUNT,
+                    },
+                    removal_call: ActorDeathCustomDescriptionRemovalCall {
+                        owner: ActorDeathCustomDescriptionOwner::CarriedInventoryRecord {
+                            record_index: 2,
+                        },
+                        child_effect_record_index: 2,
+                        child_effect_kind: ACTOR_DEATH_CUSTOM_DESCRIPTION_EFFECT_KIND,
+                        removal_routine:
+                            ActorDeathCustomDescriptionRemovalRoutine::OwnedRecordChildEffect,
+                    },
+                },
+            ]
+        );
+        assert_eq!(owner_records[0].owned_child_effect_head_record_index, None);
+        assert_eq!(owner_records[1].owned_child_effect_head_record_index, None);
+        assert_eq!(owner_records[2].owned_child_effect_head_record_index, None);
+        assert_eq!(
+            owner_records[3].owned_child_effect_head_record_index,
+            Some(3)
+        );
+    }
+
+    #[test]
+    fn actor_death_custom_description_cleanup_removes_only_one_effect_per_owner() {
+        let mut defeated_actor_child_effect_head = Some(0);
+        let related_slots = [None; ACTOR_DEATH_RELATED_RECORD_SLOT_COUNT];
+        let mut owner_records = Vec::new();
+        let mut child_effects = vec![
+            ActorDeathChildEffectRecord {
+                next_child_effect_record_index: Some(1),
+                effect_kind_word_08: ACTOR_DEATH_CUSTOM_DESCRIPTION_EFFECT_KIND,
+                effect_word_12: 6,
+                ..ActorDeathChildEffectRecord::default()
+            },
+            ActorDeathChildEffectRecord {
+                previous_child_effect_record_index: Some(0),
+                effect_kind_word_08: ACTOR_DEATH_CUSTOM_DESCRIPTION_EFFECT_KIND,
+                effect_word_12: 7,
+                ..ActorDeathChildEffectRecord::default()
+            },
+        ];
+
+        let cleanups = cleanup_actor_death_custom_description_effects(
+            &mut defeated_actor_child_effect_head,
+            &related_slots,
+            None,
+            &mut owner_records,
+            &mut child_effects,
+        );
+
+        assert_eq!(cleanups.len(), 1);
+        assert_eq!(
+            cleanups[0].text_clear_call,
+            ActorDeathCustomDescriptionTextClearCall {
+                description_table_index: 6,
+                byte_count: ACTOR_DEATH_CUSTOM_DESCRIPTION_CLEAR_BYTE_COUNT,
+            }
+        );
+        assert_eq!(defeated_actor_child_effect_head, Some(1));
+        assert_eq!(child_effects[1].previous_child_effect_record_index, None);
     }
 
     #[test]
