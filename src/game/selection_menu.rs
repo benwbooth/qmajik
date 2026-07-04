@@ -8,6 +8,7 @@ pub const ORIGINAL_SELECTION_MENU_BLANK_LINE: &str = " ";
 pub const ORIGINAL_SELECTION_MENU_DELIMITER: char = ':';
 pub const ORIGINAL_SELECTION_MENU_GRAPHICS_DRIVER_MODE_WORD: u16 = 2;
 pub const ORIGINAL_SELECTION_MENU_BACKDROP_COLUMNS: usize = 0x18;
+pub const ORIGINAL_SELECTION_MENU_CAPTURED_DISPLAY_ATTRIBUTE: u8 = 0;
 pub const ORIGINAL_SELECTION_MENU_TEXT_CLEAR_FIRST_ROW: usize = 1;
 pub const ORIGINAL_SELECTION_MENU_MAP_X_MAX: i16 = 0x63;
 pub const ORIGINAL_SELECTION_MENU_MAP_Y_MAX: i16 = 0x31;
@@ -90,6 +91,31 @@ pub enum SelectionMenuDisplayClearPlan {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct SelectionMenuDisplayClearOutcome {
     pub plan: SelectionMenuDisplayClearPlan,
+    pub dos_return: u16,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct SelectionMenuTextRedrawGlyph {
+    pub cell: SelectionMenuTextClearCell,
+    pub glyph: char,
+    pub display_attribute: u8,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SelectionMenuTextBackdropRestore {
+    pub clear_cells: Vec<SelectionMenuTextClearCell>,
+    pub redraw_glyphs: Vec<SelectionMenuTextRedrawGlyph>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum SelectionMenuBackdropRestorePlan {
+    GraphicsDriverRefresh,
+    TextGrid(SelectionMenuTextBackdropRestore),
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SelectionMenuBackdropRestoreOutcome {
+    pub plan: SelectionMenuBackdropRestorePlan,
     pub dos_return: u16,
 }
 
@@ -211,6 +237,51 @@ where
 
     SelectionMenuBackdropCaptureOutcome {
         text_backdrop: Some(SelectionMenuTextBackdrop { rows, glyphs }),
+        dos_return: 0,
+    }
+}
+
+/// Recovered from `0f48:35f4`.
+pub fn plan_selection_menu_backdrop_restore(
+    original_display_mode_word: u16,
+    backdrop: &SelectionMenuTextBackdrop,
+) -> SelectionMenuBackdropRestoreOutcome {
+    if original_display_mode_word == ORIGINAL_SELECTION_MENU_GRAPHICS_DRIVER_MODE_WORD {
+        return SelectionMenuBackdropRestoreOutcome {
+            plan: SelectionMenuBackdropRestorePlan::GraphicsDriverRefresh,
+            dos_return: 0,
+        };
+    }
+
+    let mut clear_cells =
+        Vec::with_capacity(backdrop.rows * ORIGINAL_SELECTION_MENU_BACKDROP_COLUMNS);
+    let mut redraw_glyphs = Vec::new();
+
+    for backdrop_row in 0..backdrop.rows {
+        let screen_row = backdrop_row + ORIGINAL_SELECTION_MENU_TEXT_CLEAR_FIRST_ROW;
+        for column in 0..ORIGINAL_SELECTION_MENU_BACKDROP_COLUMNS {
+            let cell = SelectionMenuTextClearCell {
+                row: screen_row,
+                column,
+            };
+            clear_cells.push(cell);
+
+            let glyph = backdrop.glyph_at(backdrop_row, column).unwrap_or(' ');
+            if glyph != ' ' {
+                redraw_glyphs.push(SelectionMenuTextRedrawGlyph {
+                    cell,
+                    glyph,
+                    display_attribute: ORIGINAL_SELECTION_MENU_CAPTURED_DISPLAY_ATTRIBUTE,
+                });
+            }
+        }
+    }
+
+    SelectionMenuBackdropRestoreOutcome {
+        plan: SelectionMenuBackdropRestorePlan::TextGrid(SelectionMenuTextBackdropRestore {
+            clear_cells,
+            redraw_glyphs,
+        }),
         dos_return: 0,
     }
 }
@@ -465,5 +536,137 @@ mod tests {
         assert_eq!(backdrop.glyph_at(0, 1), Some('x'));
         assert_eq!(backdrop.glyph_at(0, 24), None);
         assert_eq!(backdrop.glyph_at(1, 0), None);
+    }
+
+    #[test]
+    fn plan_selection_menu_backdrop_restore_uses_graphics_refresh_in_graphics_driver_mode() {
+        let backdrop = SelectionMenuTextBackdrop {
+            rows: 1,
+            glyphs: vec!['x'; ORIGINAL_SELECTION_MENU_BACKDROP_COLUMNS],
+        };
+
+        assert_eq!(
+            plan_selection_menu_backdrop_restore(
+                ORIGINAL_SELECTION_MENU_GRAPHICS_DRIVER_MODE_WORD,
+                &backdrop
+            ),
+            SelectionMenuBackdropRestoreOutcome {
+                plan: SelectionMenuBackdropRestorePlan::GraphicsDriverRefresh,
+                dos_return: 0,
+            }
+        );
+    }
+
+    #[test]
+    fn plan_selection_menu_backdrop_restore_clears_every_text_cell() {
+        let backdrop = SelectionMenuTextBackdrop {
+            rows: 2,
+            glyphs: vec![' '; 2 * ORIGINAL_SELECTION_MENU_BACKDROP_COLUMNS],
+        };
+
+        let outcome = plan_selection_menu_backdrop_restore(0, &backdrop);
+        let SelectionMenuBackdropRestorePlan::TextGrid(restore) = outcome.plan else {
+            panic!("expected text-grid restore plan");
+        };
+
+        assert_eq!(
+            restore.clear_cells.len(),
+            2 * ORIGINAL_SELECTION_MENU_BACKDROP_COLUMNS
+        );
+        assert_eq!(
+            restore.clear_cells.first(),
+            Some(&SelectionMenuTextClearCell { row: 1, column: 0 })
+        );
+        assert_eq!(
+            restore.clear_cells.get(23),
+            Some(&SelectionMenuTextClearCell { row: 1, column: 23 })
+        );
+        assert_eq!(
+            restore.clear_cells.get(24),
+            Some(&SelectionMenuTextClearCell { row: 2, column: 0 })
+        );
+        assert_eq!(
+            restore.clear_cells.last(),
+            Some(&SelectionMenuTextClearCell { row: 2, column: 23 })
+        );
+        assert!(restore.redraw_glyphs.is_empty());
+        assert_eq!(outcome.dos_return, 0);
+    }
+
+    #[test]
+    fn plan_selection_menu_backdrop_restore_redraws_only_non_space_glyphs() {
+        let mut glyphs = vec![' '; 2 * ORIGINAL_SELECTION_MENU_BACKDROP_COLUMNS];
+        glyphs[0] = '@';
+        glyphs[23] = ']';
+        glyphs[ORIGINAL_SELECTION_MENU_BACKDROP_COLUMNS + 4] = 'd';
+        let backdrop = SelectionMenuTextBackdrop { rows: 2, glyphs };
+
+        let outcome = plan_selection_menu_backdrop_restore(1, &backdrop);
+        let SelectionMenuBackdropRestorePlan::TextGrid(restore) = outcome.plan else {
+            panic!("expected text-grid restore plan");
+        };
+
+        assert_eq!(
+            restore.redraw_glyphs,
+            vec![
+                SelectionMenuTextRedrawGlyph {
+                    cell: SelectionMenuTextClearCell { row: 1, column: 0 },
+                    glyph: '@',
+                    display_attribute: ORIGINAL_SELECTION_MENU_CAPTURED_DISPLAY_ATTRIBUTE,
+                },
+                SelectionMenuTextRedrawGlyph {
+                    cell: SelectionMenuTextClearCell { row: 1, column: 23 },
+                    glyph: ']',
+                    display_attribute: ORIGINAL_SELECTION_MENU_CAPTURED_DISPLAY_ATTRIBUTE,
+                },
+                SelectionMenuTextRedrawGlyph {
+                    cell: SelectionMenuTextClearCell { row: 2, column: 4 },
+                    glyph: 'd',
+                    display_attribute: ORIGINAL_SELECTION_MENU_CAPTURED_DISPLAY_ATTRIBUTE,
+                },
+            ]
+        );
+        assert_eq!(outcome.dos_return, 0);
+    }
+
+    #[test]
+    fn plan_selection_menu_backdrop_restore_with_zero_rows_is_empty() {
+        let backdrop = SelectionMenuTextBackdrop {
+            rows: 0,
+            glyphs: Vec::new(),
+        };
+
+        assert_eq!(
+            plan_selection_menu_backdrop_restore(1, &backdrop),
+            SelectionMenuBackdropRestoreOutcome {
+                plan: SelectionMenuBackdropRestorePlan::TextGrid(
+                    SelectionMenuTextBackdropRestore {
+                        clear_cells: Vec::new(),
+                        redraw_glyphs: Vec::new(),
+                    }
+                ),
+                dos_return: 0,
+            }
+        );
+    }
+
+    #[test]
+    fn plan_selection_menu_backdrop_restore_treats_missing_saved_glyphs_as_spaces() {
+        let backdrop = SelectionMenuTextBackdrop {
+            rows: 1,
+            glyphs: Vec::new(),
+        };
+
+        let outcome = plan_selection_menu_backdrop_restore(1, &backdrop);
+        let SelectionMenuBackdropRestorePlan::TextGrid(restore) = outcome.plan else {
+            panic!("expected text-grid restore plan");
+        };
+
+        assert_eq!(
+            restore.clear_cells.len(),
+            ORIGINAL_SELECTION_MENU_BACKDROP_COLUMNS
+        );
+        assert!(restore.redraw_glyphs.is_empty());
+        assert_eq!(outcome.dos_return, 0);
     }
 }

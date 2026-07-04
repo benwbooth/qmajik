@@ -1059,6 +1059,13 @@ translation.
   `[4057:0114]`/`[4057:0116]`, map display buffer `[4057:013b]`, column stride
   `0x64`, and a single-space fallback when the sampled map x exceeds `0x63`
   or y exceeds `0x31`.
+- `0f48:35f4` (`12a74` flat): selectable menu text-backdrop restore helper.
+  In original graphics-driver mode `[5194:0971] == 2`, it delegates to the
+  graphics refresh/redraw services and returns zero. Otherwise it walks the
+  saved menu backdrop for `arg_06` rows by 24 columns, clears each corresponding
+  text-grid cell, copies each non-space saved glyph into the display scratch
+  byte, redraws that glyph with the saved high-byte display attribute, and
+  returns zero.
 - `0f486`: interaction/inspect alignment-name helper. It checks the actor for
   illusion/disguise effect code `0x043d`; when present it rolls `07a53(9)` and
   uses the one-based result minus one as an index into the nine-entry alignment
@@ -1749,6 +1756,10 @@ translation.
   backdrop capture helper from `0f48:3536`, preserving the graphics-driver-mode
   skip, 24-column menu width, viewport-origin sampling, map upper-bound
   blanking, missing-glyph blanking, and zero return value.
+  `plan_selection_menu_backdrop_restore` translates the text-grid backdrop
+  restore helper from `0f48:35f4`, preserving the graphics-refresh branch,
+  full text-cell clear pass, non-space glyph redraw pass, captured display
+  attribute, and zero return value.
 - `qmajik::game::trace::plan_interaction_corpse_description`: translated
   helper `0f840` as inspect corpse-name composition, preserving the resolved
   actor kind/subtype name and recovered ` corpse` suffix while leaving the full
