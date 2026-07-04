@@ -257,6 +257,31 @@ pub fn reset_terrain_code_6_to_2(map: &mut GameMap) -> usize {
     changed
 }
 
+/// Terrain codes for the playable-area reset `09757`: `word6 == 8` becomes `3`.
+pub const TERRAIN_PLAYABLE_RESET_FROM_CODE: u16 = 8;
+pub const TERRAIN_PLAYABLE_RESET_TO_CODE: u16 = 3;
+
+/// Translation of the playable-area terrain reset `09757`. Unlike the full-grid
+/// `096ea`, it scans only the playable region (columns `1..=0x62`, rows
+/// `1..=0x30`) and rewrites `word6 == 8` to `word6 == 3`, returning the number of
+/// tiles changed (DOS returns `0`).
+pub fn reset_playable_terrain_code_8_to_3(map: &mut GameMap) -> usize {
+    let mut changed = 0;
+    for x in PLAYABLE_X_MIN..=PLAYABLE_X_MAX {
+        for y in PLAYABLE_Y_MIN..=PLAYABLE_Y_MAX {
+            let Some(index) = GameMap::tile_index(Position::new(x, y)) else {
+                continue;
+            };
+            let cells = map.tile_cells_mut();
+            if cells[index].word6 == TERRAIN_PLAYABLE_RESET_FROM_CODE {
+                cells[index].word6 = TERRAIN_PLAYABLE_RESET_TO_CODE;
+                changed += 1;
+            }
+        }
+    }
+    changed
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -298,6 +323,25 @@ mod tests {
         assert_eq!(map.tile_cell(Position::new(6, 6)).unwrap().word6, 2);
         assert_eq!(map.tile_cell(Position::new(7, 7)).unwrap().word6, 4);
         assert_eq!(map.tile_cell(Position::new(99, 49)).unwrap().word6, 2);
+    }
+
+    #[test]
+    fn reset_playable_terrain_code_8_to_3_skips_border_tiles() {
+        let mut map = GameMap::new();
+        map.set_tile_word6(Position::new(1, 1), 8); // playable corner
+        map.set_tile_word6(Position::new(0x62, 0x30), 8); // playable far corner
+        map.set_tile_word6(Position::new(0, 0), 8); // border, must stay 8
+        map.set_tile_word6(Position::new(0x63, 0x30), 8); // outside x, stays 8
+        map.set_tile_word6(Position::new(10, 10), 5); // non-matching code
+
+        let changed = reset_playable_terrain_code_8_to_3(&mut map);
+
+        assert_eq!(changed, 2);
+        assert_eq!(map.tile_cell(Position::new(1, 1)).unwrap().word6, 3);
+        assert_eq!(map.tile_cell(Position::new(0x62, 0x30)).unwrap().word6, 3);
+        assert_eq!(map.tile_cell(Position::new(0, 0)).unwrap().word6, 8);
+        assert_eq!(map.tile_cell(Position::new(0x63, 0x30)).unwrap().word6, 8);
+        assert_eq!(map.tile_cell(Position::new(10, 10)).unwrap().word6, 5);
     }
 
     #[test]
