@@ -1744,6 +1744,12 @@ translation.
   back at the record. The DOS routine prepends to the global head at `4057:0131`;
   the head is a parameter here so the caller supplies whichever list. Invalid
   record indices are a no-op, matching the DOS null-record guard.
+- `qmajik::game::linked_record::insert_record_after`: translation of the
+  insert-after splice helper `21cfb`. It inserts a record immediately after an
+  anchor in a `+0x00/+0x02` next / `+0x04/+0x06` previous doubly-linked list —
+  sets the record's previous to the anchor and next to the anchor's old
+  follower, relinks that follower's previous back at the record, and points the
+  anchor's next at the record. Out-of-range indices are a no-op.
 - `qmajik::game::linked_record::count_span_groups`: translation of the span-group
   counter `1de8:0007` (`1de87` flat). It walks a `+0x00/+0x02`-linked record
   chain, counting one per group, folding in continuation records (`+0x10 & 0x01`,

@@ -86,6 +86,32 @@ pub fn prepend_record(records: &mut [LinkedRecord], list_head: &mut Option<usize
     }
 }
 
+/// Translation of the insert-after splice helper `21cfb`. It inserts `record`
+/// immediately after `anchor` in a `+0x00/+0x02` next / `+0x04/+0x06` previous
+/// doubly-linked list: `record.previous = anchor`, `record.next = anchor.next`,
+/// the old follower's previous (if any) is pointed back at `record`, and
+/// `anchor.next = record`. Out-of-range indices make the call a no-op; the DOS
+/// routine assumes valid, non-null pointers.
+pub fn insert_record_after(records: &mut [LinkedRecord], anchor: usize, record: usize) {
+    if anchor >= records.len() || record >= records.len() {
+        return;
+    }
+
+    let anchor_next = records[anchor].next;
+
+    let inserted = &mut records[record];
+    inserted.previous = Some(anchor);
+    inserted.next = anchor_next;
+
+    if let Some(follower) = anchor_next {
+        if let Some(follower_record) = records.get_mut(follower) {
+            follower_record.previous = Some(record);
+        }
+    }
+
+    records[anchor].next = Some(record);
+}
+
 fn find_first_by(
     records: &[LinkedRecord],
     mut cursor: Option<usize>,
@@ -249,5 +275,42 @@ mod tests {
         assert_eq!(head, Some(0));
         assert_eq!(records[0].next, None);
         assert_eq!(records[0].previous, None);
+    }
+
+    #[test]
+    fn insert_record_after_tail() {
+        let mut records = [span_record(None, 0), span_record(None, 0)];
+
+        insert_record_after(&mut records, 0, 1);
+
+        assert_eq!(records[0].next, Some(1));
+        assert_eq!(records[1].previous, Some(0));
+        assert_eq!(records[1].next, None);
+    }
+
+    #[test]
+    fn insert_record_after_middle_relinks_follower() {
+        // 0 -> 2 initially; insert 1 after 0 to get 0 -> 1 -> 2.
+        let mut records = [span_record(Some(2), 0), span_record(None, 0), {
+            let mut r = span_record(None, 0);
+            r.previous = Some(0);
+            r
+        }];
+
+        insert_record_after(&mut records, 0, 1);
+
+        assert_eq!(records[0].next, Some(1));
+        assert_eq!(records[1].previous, Some(0));
+        assert_eq!(records[1].next, Some(2));
+        assert_eq!(records[2].previous, Some(1));
+    }
+
+    #[test]
+    fn insert_record_after_ignores_invalid_index() {
+        let mut records = [span_record(None, 0)];
+
+        insert_record_after(&mut records, 0, 99);
+
+        assert_eq!(records[0].next, None);
     }
 }
