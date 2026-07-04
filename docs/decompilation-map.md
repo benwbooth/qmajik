@@ -1675,6 +1675,14 @@ translation.
   `0x04` (`+0x10 &= 0xfffb`). Returns the cleared records in DOS visitation order
   (carried chain first, then loadout slots `0..0x0f`); the DOS routine returns
   `0`.
+- `qmajik::game::item_action::plan_effect_callback_dispatches`: translation of the
+  dispatch-identification core of the callback processor `34fc9`. It walks a
+  child-effect list, repeatedly finds the next kind-`0x408` effect (`0x6818` /
+  `find_first_by_primary_word` on `effect_kind`) from the cursor, and records a
+  dispatch for each with a non-zero callback selector `+0x0a`, in order. The DOS
+  routine invokes each callback through the table `4ca5:16d1` (`selector * 4`) and
+  accumulates results — those callback handlers are the pending boundary (as with
+  the effect-score service `2bd6:2296`); this returns the ordered dispatch list.
 - `qmajik::game::item_action::plan_continuation_effect_menu`: translated the
   continuation-effect menu builder `172e9`. Starting from the head item it
   advances once to `head.next` (the head is skipped), then for each sub-item

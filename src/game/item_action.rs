@@ -484,6 +484,65 @@ pub struct LoadoutItemSelectionOutcome {
 /// inclusion in the continuation-effect menu `172e9`.
 pub const CONTINUATION_MENU_EFFECT_CODE: u16 = 0x0464;
 
+/// Effect kind (`+0x08`) whose entries the callback-dispatch processor `34fc9`
+/// walks and dispatches through the callback table (`4ca5:16d1`).
+pub const EFFECT_CALLBACK_DISPATCH_KIND: u16 = 0x0408;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct EffectCallbackDispatch {
+    pub effect_record: usize,
+    /// Callback selector `+0x0a`; the DOS routine indexes the callback table at
+    /// `selector * 4` (far pointers at `4ca5:16d1`).
+    pub callback_selector: u16,
+}
+
+/// Translation of the dispatch-identification core of the callback processor
+/// `34fc9`. It walks a child-effect list, repeatedly finding the next effect of
+/// kind `0x408` (`0x6818` / `find_first_by_primary_word` on `effect_kind`) from
+/// the cursor, and for each such effect with a non-zero callback selector `+0x0a`
+/// records a dispatch, in order. The DOS routine then invokes each callback
+/// through the table `4ca5:16d1` and accumulates the results — those callback
+/// handlers are the pending boundary (as noted for the effect-score service
+/// `2bd6:2296`); this returns the ordered dispatch list.
+pub fn plan_effect_callback_dispatches(
+    child_effect_records: &[StackableItemChildEffectRecord],
+    child_head: Option<usize>,
+) -> Vec<EffectCallbackDispatch> {
+    let mut dispatches = Vec::new();
+    let mut cursor = child_head;
+
+    while let Some(start) = cursor {
+        // Find the next kind-0x408 effect from the cursor (`0x6818`).
+        let mut search = Some(start);
+        let found = loop {
+            let Some(index) = search else {
+                break None;
+            };
+            let Some(effect) = child_effect_records.get(index) else {
+                break None;
+            };
+            if effect.effect_kind == EFFECT_CALLBACK_DISPATCH_KIND {
+                break Some(index);
+            }
+            search = effect.next_child_effect_record;
+        };
+
+        let Some(found) = found else {
+            break;
+        };
+        let effect = &child_effect_records[found];
+        if effect.callback_selector != 0 {
+            dispatches.push(EffectCallbackDispatch {
+                effect_record: found,
+                callback_selector: effect.callback_selector,
+            });
+        }
+        cursor = effect.next_child_effect_record;
+    }
+
+    dispatches
+}
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ContinuationEffectMenuOutcome {
     /// Sub-items appended to the shared menu, in DOS visitation order.
@@ -3849,6 +3908,45 @@ mod tests {
         assert_eq!(cleared, Vec::<usize>::new());
         // Untouched: no chain referenced it.
         assert_eq!(items[0].inventory_flags, ITEM_INVENTORY_MARK_FLAG);
+    }
+
+    #[test]
+    fn effect_callback_dispatches_collects_kind_408_with_selectors() {
+        let effects = vec![
+            // 0: kind 0x408, selector 5 -> dispatch
+            StackableItemChildEffectRecord {
+                callback_selector: 5,
+                ..stackable_item_child_effect(Some(1), None, EFFECT_CALLBACK_DISPATCH_KIND)
+            },
+            // 1: other kind -> skipped
+            stackable_item_child_effect(Some(2), Some(0), 0x0001),
+            // 2: kind 0x408, selector 0 -> found but not dispatched (no callback)
+            StackableItemChildEffectRecord {
+                callback_selector: 0,
+                ..stackable_item_child_effect(Some(3), Some(1), EFFECT_CALLBACK_DISPATCH_KIND)
+            },
+            // 3: kind 0x408, selector 9 -> dispatch
+            StackableItemChildEffectRecord {
+                callback_selector: 9,
+                ..stackable_item_child_effect(None, Some(2), EFFECT_CALLBACK_DISPATCH_KIND)
+            },
+        ];
+
+        let dispatches = plan_effect_callback_dispatches(&effects, Some(0));
+
+        assert_eq!(
+            dispatches,
+            vec![
+                EffectCallbackDispatch {
+                    effect_record: 0,
+                    callback_selector: 5,
+                },
+                EffectCallbackDispatch {
+                    effect_record: 3,
+                    callback_selector: 9,
+                },
+            ]
+        );
     }
 
     #[test]
