@@ -31,6 +31,10 @@ pub const ENCOUNTER_POSITION_SEARCH_INITIAL_RADIUS: i16 = 2;
 pub const ENCOUNTER_POSITION_SEARCH_RADIUS_STEP: i16 = 2;
 pub const ENCOUNTER_POSITION_SEARCH_RADIUS_LIMIT_EXCLUSIVE: i16 = 0x41;
 pub const ENCOUNTER_POSITION_SEARCH_RANDOM_RETRIES_PER_RADIUS: usize = 0x20;
+pub const ENCOUNTER_OCCUPANT_POSITION_SEARCH_INITIAL_RADIUS: i16 = 2;
+pub const ENCOUNTER_OCCUPANT_POSITION_SEARCH_RADIUS_STEP: i16 = 2;
+pub const ENCOUNTER_OCCUPANT_POSITION_SEARCH_RADIUS_LIMIT: i16 = 0x10;
+pub const ENCOUNTER_OCCUPANT_POSITION_SEARCH_OCCUPANCY_RETRIES_PER_RADIUS: usize = 0x10;
 pub const TRACE_BLOCKER_MARKER_ID: u16 = 0x045c;
 pub const TILE_WORD4_TABLE_LEN: usize = 0x03e8;
 pub const TILE_WORD0_TABLE_LEN: usize = 0x012c;
@@ -234,6 +238,25 @@ pub struct EncounterPositionSearchOutcome {
     pub cleared_position: Option<TracePoint>,
     pub message: Option<EncounterPositionSearchMessage>,
     pub dos_return: i16,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct EncounterOccupantPosition {
+    pub position: TracePoint,
+    pub record_index: usize,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct EncounterOccupantPositionCheck {
+    pub position: TracePoint,
+    pub record_index: Option<usize>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct EncounterOccupantPositionSearchOutcome {
+    pub occupant: Option<EncounterOccupantPosition>,
+    pub bounds_checked_positions: Vec<TracePoint>,
+    pub occupancy_checks: Vec<EncounterOccupantPositionCheck>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -3436,6 +3459,70 @@ where
     }
 }
 
+pub fn encounter_occupant_position_search<R, O>(
+    origin: TracePoint,
+    mut roll_1_to_limit: R,
+    mut occupant_at: O,
+) -> EncounterOccupantPositionSearchOutcome
+where
+    R: FnMut(u16) -> u16,
+    O: FnMut(TracePoint) -> Option<usize>,
+{
+    let mut bounds_checked_positions = Vec::new();
+    let mut occupancy_checks = Vec::new();
+    let mut radius = ENCOUNTER_OCCUPANT_POSITION_SEARCH_INITIAL_RADIUS;
+    let mut occupancy_retry_counter = 0;
+    let mut candidate = next_in_bounds_encounter_position_candidate(
+        origin,
+        radius,
+        &mut roll_1_to_limit,
+        &mut bounds_checked_positions,
+    );
+
+    loop {
+        let record_index = occupant_at(candidate);
+        occupancy_checks.push(EncounterOccupantPositionCheck {
+            position: candidate,
+            record_index,
+        });
+
+        if let Some(record_index) = record_index {
+            return EncounterOccupantPositionSearchOutcome {
+                occupant: Some(EncounterOccupantPosition {
+                    position: candidate,
+                    record_index,
+                }),
+                bounds_checked_positions,
+                occupancy_checks,
+            };
+        }
+
+        if radius >= ENCOUNTER_OCCUPANT_POSITION_SEARCH_RADIUS_LIMIT {
+            break;
+        }
+
+        if occupancy_retry_counter < ENCOUNTER_OCCUPANT_POSITION_SEARCH_OCCUPANCY_RETRIES_PER_RADIUS
+        {
+            candidate = next_in_bounds_encounter_position_candidate(
+                origin,
+                radius,
+                &mut roll_1_to_limit,
+                &mut bounds_checked_positions,
+            );
+            occupancy_retry_counter += 1;
+        } else {
+            radius = radius.wrapping_add(ENCOUNTER_OCCUPANT_POSITION_SEARCH_RADIUS_STEP);
+            occupancy_retry_counter = 0;
+        }
+    }
+
+    EncounterOccupantPositionSearchOutcome {
+        occupant: None,
+        bounds_checked_positions,
+        occupancy_checks,
+    }
+}
+
 pub fn place_record(
     tile: &mut TileCell,
     aux: &mut AuxCell,
@@ -4185,6 +4272,24 @@ where
         origin.x.wrapping_add(radius).wrapping_sub(x_roll as i16),
         origin.y.wrapping_add(radius).wrapping_sub(y_roll as i16),
     )
+}
+
+fn next_in_bounds_encounter_position_candidate<R>(
+    origin: TracePoint,
+    radius: i16,
+    roll_1_to_limit: &mut R,
+    bounds_checked_positions: &mut Vec<TracePoint>,
+) -> TracePoint
+where
+    R: FnMut(u16) -> u16,
+{
+    loop {
+        let candidate = encounter_position_search_candidate(origin, radius, roll_1_to_limit);
+        bounds_checked_positions.push(candidate);
+        if candidate.is_playable() {
+            return candidate;
+        }
+    }
 }
 
 fn strip_has_word6<F>(strip: &[TracePoint; 3], word6: u16, tile_at: &mut F) -> bool
@@ -8826,6 +8931,152 @@ mod tests {
         assert_eq!(limits.len(), 2050);
         assert_eq!(outcome.checked_positions.len(), 1058);
         assert_eq!(outcome.checked_positions[0], origin);
+    }
+
+    #[test]
+    fn encounter_occupant_position_search_returns_first_occupied_dungeon_candidate() {
+        let origin = TracePoint::new(10, 20);
+        let mut rolls = [1, 3].into_iter();
+        let mut limits = Vec::new();
+        let occupied_position = TracePoint::new(11, 19);
+
+        let outcome = encounter_occupant_position_search(
+            origin,
+            |limit| {
+                limits.push(limit);
+                rolls.next().unwrap()
+            },
+            |position| (position == occupied_position).then_some(7),
+        );
+
+        assert_eq!(limits, [3, 3]);
+        assert_eq!(
+            outcome.occupant,
+            Some(EncounterOccupantPosition {
+                position: occupied_position,
+                record_index: 7,
+            })
+        );
+        assert_eq!(outcome.bounds_checked_positions, [occupied_position]);
+        assert_eq!(
+            outcome.occupancy_checks,
+            [EncounterOccupantPositionCheck {
+                position: occupied_position,
+                record_index: Some(7),
+            }]
+        );
+    }
+
+    #[test]
+    fn encounter_occupant_position_search_filters_out_of_bounds_candidates_before_lookup() {
+        let origin = TracePoint::new(1, 1);
+        let mut rolls = [3, 3, 2, 2].into_iter();
+        let mut limits = Vec::new();
+        let out_of_bounds_position = TracePoint::new(0, 0);
+        let open_position = TracePoint::new(1, 1);
+
+        let outcome = encounter_occupant_position_search(
+            origin,
+            |limit| {
+                limits.push(limit);
+                rolls.next().unwrap()
+            },
+            |position| {
+                assert_eq!(position, open_position);
+                Some(3)
+            },
+        );
+
+        assert_eq!(limits, [3, 3, 3, 3]);
+        assert_eq!(
+            outcome.bounds_checked_positions,
+            [out_of_bounds_position, open_position]
+        );
+        assert_eq!(
+            outcome.occupancy_checks,
+            [EncounterOccupantPositionCheck {
+                position: open_position,
+                record_index: Some(3),
+            }]
+        );
+        assert_eq!(
+            outcome.occupant,
+            Some(EncounterOccupantPosition {
+                position: open_position,
+                record_index: 3,
+            })
+        );
+    }
+
+    #[test]
+    fn encounter_occupant_position_search_rechecks_last_candidate_after_radius_expands() {
+        let origin = TracePoint::new(10, 20);
+        let repeated_candidate = TracePoint::new(11, 21);
+        let mut limits = Vec::new();
+        let mut occupancy_calls = 0;
+
+        let outcome = encounter_occupant_position_search(
+            origin,
+            |limit| {
+                limits.push(limit);
+                1
+            },
+            |position| {
+                occupancy_calls += 1;
+                (position == repeated_candidate && occupancy_calls == 18).then_some(11)
+            },
+        );
+
+        assert_eq!(
+            limits,
+            vec![3; (1 + ENCOUNTER_OCCUPANT_POSITION_SEARCH_OCCUPANCY_RETRIES_PER_RADIUS) * 2]
+        );
+        assert_eq!(outcome.bounds_checked_positions.len(), 17);
+        assert!(outcome
+            .bounds_checked_positions
+            .iter()
+            .all(|position| *position == repeated_candidate));
+        assert_eq!(outcome.occupancy_checks.len(), 18);
+        assert_eq!(
+            outcome.occupant,
+            Some(EncounterOccupantPosition {
+                position: repeated_candidate,
+                record_index: 11,
+            })
+        );
+    }
+
+    #[test]
+    fn encounter_occupant_position_search_returns_null_after_radius_limit() {
+        let origin = TracePoint::new(10, 20);
+        let mut limits = Vec::new();
+
+        let outcome = encounter_occupant_position_search(
+            origin,
+            |limit| {
+                limits.push(limit);
+                1
+            },
+            |_| None,
+        );
+
+        assert_eq!(outcome.occupant, None);
+        assert_eq!(outcome.bounds_checked_positions.len(), 113);
+        assert_eq!(outcome.occupancy_checks.len(), 120);
+        assert_eq!(limits.len(), 226);
+        assert_eq!(
+            &limits[..34],
+            vec![3; (1 + ENCOUNTER_OCCUPANT_POSITION_SEARCH_OCCUPANCY_RETRIES_PER_RADIUS) * 2]
+                .as_slice()
+        );
+        assert_eq!(&limits[34..66], vec![7; 32].as_slice());
+        assert_eq!(
+            outcome.occupancy_checks.last(),
+            Some(&EncounterOccupantPositionCheck {
+                position: TracePoint::new(23, 33),
+                record_index: None,
+            })
+        );
     }
 
     #[test]

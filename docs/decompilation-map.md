@@ -1375,6 +1375,20 @@ translation.
   event at `45d5:41e2`, clears the caller-visible position to `(0, 0)`, and
   returns DOS value `0`; on success it returns DOS value `1` and the accepted
   dungeon coordinate.
+- `qmajik::game::trace::encounter_occupant_position_search`: occupied dungeon
+  position search translated from `0fc12`. It samples random coordinates around
+  the origin with the same `origin + radius - roll` formula, but starts by
+  repeatedly sampling until bounds helper `074e:2374` accepts a candidate.
+  Accepted candidates resolve tile word `+00` through the word0 object table
+  `[40ac:000a]`; the original returns that far pointer when non-null. A null
+  word0 record triggers up to `0x10` additional accepted candidates per radius,
+  radius steps of two, and the same last-candidate recheck after an exhausted
+  radius. If the lookup remains null once the current radius is `0x10`, the
+  helper returns a null far pointer. The Rust translation uses the recovered
+  playable dungeon bounds directly, exposes occupant lookup as a closure, and
+  returns record indices instead of segmented pointers. The recovered caller at
+  `0002f306` treats the return as an occupant record, exits on null, and
+  reads/restores that record's map bytes `+0d/+0e`.
 - `qmajik::game::trace::{place_record,
   place_map_tile_feature_chain, place_empty_record}`: translated
   immediate placement-helper state writes from `0b27c`, `0b0ee`, and `0b478`:
