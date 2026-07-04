@@ -27,6 +27,10 @@ pub const RANDOM_MUTATION_LOW_DEPTH_ALT_ROLL_MIN: u16 = 0x0f;
 pub const RANDOM_MUTATION_SPAWN_BYTE_12: i16 = 4;
 pub const RANDOM_MUTATION_SPAWN_BYTE_13: i16 = 9;
 pub const RANDOM_MUTATION_SPAWN_WILDCARD: i16 = -1;
+pub const ENCOUNTER_POSITION_SEARCH_INITIAL_RADIUS: i16 = 2;
+pub const ENCOUNTER_POSITION_SEARCH_RADIUS_STEP: i16 = 2;
+pub const ENCOUNTER_POSITION_SEARCH_RADIUS_LIMIT_EXCLUSIVE: i16 = 0x41;
+pub const ENCOUNTER_POSITION_SEARCH_RANDOM_RETRIES_PER_RADIUS: usize = 0x20;
 pub const TRACE_BLOCKER_MARKER_ID: u16 = 0x045c;
 pub const TILE_WORD4_TABLE_LEN: usize = 0x03e8;
 pub const TILE_WORD0_TABLE_LEN: usize = 0x012c;
@@ -216,6 +220,20 @@ pub enum PlacementHelper {
 pub struct PlacementSideEffect {
     pub helper: PlacementHelper,
     pub position: TracePoint,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum EncounterPositionSearchMessage {
+    NoDungeonPositionAvailable,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct EncounterPositionSearchOutcome {
+    pub accepted_position: Option<TracePoint>,
+    pub checked_positions: Vec<TracePoint>,
+    pub cleared_position: Option<TracePoint>,
+    pub message: Option<EncounterPositionSearchMessage>,
+    pub dos_return: i16,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -3359,6 +3377,65 @@ where
     None
 }
 
+pub fn encounter_position_search<R, A>(
+    origin: TracePoint,
+    mut roll_1_to_limit: R,
+    mut accepts_position: A,
+) -> EncounterPositionSearchOutcome
+where
+    R: FnMut(u16) -> u16,
+    A: FnMut(TracePoint) -> bool,
+{
+    let mut checked_positions = vec![origin];
+    if accepts_position(origin) {
+        return EncounterPositionSearchOutcome {
+            accepted_position: Some(origin),
+            checked_positions,
+            cleared_position: None,
+            message: None,
+            dos_return: 1,
+        };
+    }
+
+    let mut radius = ENCOUNTER_POSITION_SEARCH_INITIAL_RADIUS;
+    let mut retry_counter = 0;
+    let mut candidate = encounter_position_search_candidate(origin, radius, &mut roll_1_to_limit);
+
+    loop {
+        checked_positions.push(candidate);
+        if accepts_position(candidate) && radius < ENCOUNTER_POSITION_SEARCH_RADIUS_LIMIT_EXCLUSIVE
+        {
+            return EncounterPositionSearchOutcome {
+                accepted_position: Some(candidate),
+                checked_positions,
+                cleared_position: None,
+                message: None,
+                dos_return: 1,
+            };
+        }
+
+        if radius >= ENCOUNTER_POSITION_SEARCH_RADIUS_LIMIT_EXCLUSIVE {
+            break;
+        }
+
+        if retry_counter < ENCOUNTER_POSITION_SEARCH_RANDOM_RETRIES_PER_RADIUS {
+            candidate = encounter_position_search_candidate(origin, radius, &mut roll_1_to_limit);
+            retry_counter += 1;
+        } else {
+            radius = radius.wrapping_add(ENCOUNTER_POSITION_SEARCH_RADIUS_STEP);
+            retry_counter = 0;
+        }
+    }
+
+    EncounterPositionSearchOutcome {
+        accepted_position: None,
+        checked_positions,
+        cleared_position: Some(TracePoint::new(0, 0)),
+        message: Some(EncounterPositionSearchMessage::NoDungeonPositionAvailable),
+        dos_return: 0,
+    }
+}
+
 pub fn place_record(
     tile: &mut TileCell,
     aux: &mut AuxCell,
@@ -4088,6 +4165,26 @@ fn dos_i16_neg(value: i16) -> i16 {
 
 fn offset_trace_point(origin: TracePoint, dx: i16, dy: i16) -> TracePoint {
     TracePoint::new(origin.x.wrapping_add(dx), origin.y.wrapping_add(dy))
+}
+
+fn encounter_position_search_candidate<R>(
+    origin: TracePoint,
+    radius: i16,
+    roll_1_to_limit: &mut R,
+) -> TracePoint
+where
+    R: FnMut(u16) -> u16,
+{
+    let limit = (radius as u16) * 2 - 1;
+    let x_roll = roll_1_to_limit(limit);
+    debug_assert!((1..=limit).contains(&x_roll));
+    let y_roll = roll_1_to_limit(limit);
+    debug_assert!((1..=limit).contains(&y_roll));
+
+    TracePoint::new(
+        origin.x.wrapping_add(radius).wrapping_sub(x_roll as i16),
+        origin.y.wrapping_add(radius).wrapping_sub(y_roll as i16),
+    )
 }
 
 fn strip_has_word6<F>(strip: &[TracePoint; 3], word6: u16, tile_at: &mut F) -> bool
@@ -8623,6 +8720,112 @@ mod tests {
             empty_random_position_placement_search([TracePoint::new(7, 9)], &records, |_| { None },),
             None
         );
+    }
+
+    #[test]
+    fn encounter_position_search_accepts_original_dungeon_position() {
+        let origin = TracePoint::new(7, 9);
+
+        let outcome = encounter_position_search(
+            origin,
+            |_| panic!("accepted origin should not request random rolls"),
+            |position| position == origin,
+        );
+
+        assert_eq!(
+            outcome,
+            EncounterPositionSearchOutcome {
+                accepted_position: Some(origin),
+                checked_positions: vec![origin],
+                cleared_position: None,
+                message: None,
+                dos_return: 1,
+            }
+        );
+    }
+
+    #[test]
+    fn encounter_position_search_uses_original_radius_candidate_formula() {
+        let origin = TracePoint::new(10, 20);
+        let mut rolls = [1, 3].into_iter();
+        let mut limits = Vec::new();
+        let accepted_candidate = TracePoint::new(11, 19);
+
+        let outcome = encounter_position_search(
+            origin,
+            |limit| {
+                limits.push(limit);
+                rolls.next().unwrap()
+            },
+            |position| position == accepted_candidate,
+        );
+
+        assert_eq!(limits, [3, 3]);
+        assert_eq!(outcome.accepted_position, Some(accepted_candidate));
+        assert_eq!(outcome.checked_positions, [origin, accepted_candidate]);
+        assert_eq!(outcome.cleared_position, None);
+        assert_eq!(outcome.message, None);
+        assert_eq!(outcome.dos_return, 1);
+    }
+
+    #[test]
+    fn encounter_position_search_rechecks_last_candidate_after_radius_expands() {
+        let origin = TracePoint::new(10, 20);
+        let repeated_candidate = TracePoint::new(11, 21);
+        let mut limits = Vec::new();
+        let mut predicate_calls = 0;
+
+        let outcome = encounter_position_search(
+            origin,
+            |limit| {
+                limits.push(limit);
+                1
+            },
+            |position| {
+                predicate_calls += 1;
+                position == repeated_candidate && predicate_calls == 35
+            },
+        );
+
+        assert_eq!(
+            limits,
+            vec![3; (1 + ENCOUNTER_POSITION_SEARCH_RANDOM_RETRIES_PER_RADIUS) * 2]
+        );
+        assert_eq!(outcome.accepted_position, Some(repeated_candidate));
+        assert_eq!(outcome.checked_positions.len(), 35);
+        assert_eq!(outcome.checked_positions[0], origin);
+        assert!(outcome.checked_positions[1..]
+            .iter()
+            .all(|position| *position == repeated_candidate));
+        assert_eq!(outcome.cleared_position, None);
+        assert_eq!(outcome.message, None);
+        assert_eq!(outcome.dos_return, 1);
+    }
+
+    #[test]
+    fn encounter_position_search_clears_position_after_exhaustion() {
+        let origin = TracePoint::new(10, 20);
+        let mut limits = Vec::new();
+
+        let outcome = encounter_position_search(
+            origin,
+            |limit| {
+                limits.push(limit);
+                1
+            },
+            |_| false,
+        );
+
+        assert_eq!(outcome.accepted_position, None);
+        assert_eq!(outcome.cleared_position, Some(TracePoint::new(0, 0)));
+        assert_eq!(
+            outcome.message,
+            Some(EncounterPositionSearchMessage::NoDungeonPositionAvailable)
+        );
+        assert_eq!(outcome.dos_return, 0);
+        assert_eq!(limits.len(), 2050);
+        assert_eq!(outcome.checked_positions.len(), 1058);
+        assert_eq!(outcome.checked_positions[0], origin);
     }
 
     #[test]

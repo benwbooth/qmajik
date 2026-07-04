@@ -1364,6 +1364,17 @@ translation.
   random search when a coordinate is zero or tile word `+02` is occupied.
   `empty_random_position_placement_search` models the random retry loop
   over a caller-supplied candidate stream.
+- `qmajik::game::trace::encounter_position_search`: dungeon encounter position
+  search translated from `0fb23`. It first tests the current x/y through the
+  caller-supplied passability predicate, then searches around that origin using
+  the original radius sequence `2, 4, ...` until the radius reaches `0x41`.
+  Random candidates use two one-based rolls with limit `2 * radius - 1` and
+  compute `origin + radius - roll` for x and y. The helper preserves the DOS
+  retry-counter behavior, including the one extra recheck of the last candidate
+  after each exhausted radius. On failure it records the original text-output
+  event at `45d5:41e2`, clears the caller-visible position to `(0, 0)`, and
+  returns DOS value `0`; on success it returns DOS value `1` and the accepted
+  dungeon coordinate.
 - `qmajik::game::trace::{place_record,
   place_map_tile_feature_chain, place_empty_record}`: translated
   immediate placement-helper state writes from `0b27c`, `0b0ee`, and `0b478`:
