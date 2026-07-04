@@ -948,9 +948,12 @@ translation.
   experience longword with dword wrapping, refreshes the player experience
   display through `3874:01e4`, and calls actor advancement helper `0f48:1724`.
   When the player defeats an actor with non-null `+0c/+0e`, it emits
-  `some way to treat your pets!` instead of awarding experience. Later slices
-  in this routine handle visible death text, map/object removal, related-slot
-  cleanup, dropped item/object creation, and actor-list unlinking.
+  `some way to treat your pets!` instead of awarding experience. A translated
+  mid-routine rule at `0f48:1c2b` checks defeated actor bytes `+27 == 0` and
+  `+26 == 0x11`, then clears player actor flag byte `+30 & 0x04`; that flag's
+  gameplay meaning remains pending. Later slices in this routine handle visible
+  death text, map/object removal, related-slot cleanup, dropped item/object
+  creation, and actor-list unlinking.
 - `0f486`: interaction/inspect alignment-name helper. It checks the actor for
   illusion/disguise effect code `0x043d`; when present it rolls `07a53(9)` and
   uses the one-based result minus one as an index into the nine-entry alignment
@@ -1063,11 +1066,14 @@ translation.
   the level-up PC speaker selector, mana/hit-point growth formulas, visible
   stat-name strings, archetype-gated ability rolls, byte/word wrapping updates,
   and multi-level advancement until experience or cap blocks further growth.
-- `qmajik::game::death::plan_actor_death_entry`: translation of the entry
-  slice of actor death cleanup `0f48:1a4b`, including the disabled-actor early
-  return, player-death prompt/sound/escape-key loop plan, player-only defeated
-  actor experience award with dword wrapping, player experience display refresh,
-  actor advancement call, and the tamed/pet mistreatment warning path.
+- `qmajik::game::death::{
+  plan_actor_death_entry, apply_actor_death_special_defeat_player_flag_clear}`:
+  translation of the entry and one mid-routine state slice of actor death
+  cleanup `0f48:1a4b`, including the disabled-actor early return, player-death
+  prompt/sound/escape-key loop plan, player-only defeated actor experience
+  award with dword wrapping, player experience display refresh, actor
+  advancement call, the tamed/pet mistreatment warning path, and the special
+  defeated-kind/archetype rule that clears player flag byte `+30 & 0x04`.
 - `qmajik::game::map::Position::is_playable`: translation of bounds check
   `09854`.
 - `qmajik::game::map::GameMap::new`: translation of the proven `041d3`
