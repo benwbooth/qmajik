@@ -220,6 +220,19 @@ pub fn clear_map_tile_feature_chain(
     })
 }
 
+/// Upper bound (exclusive) of the tile feature-slot table scanned by the attach
+/// helper `0xb0ee`: usable slot indices are `1..0x3e6`.
+pub const TILE_FEATURE_SLOT_LIMIT: usize = 0x3e6;
+
+/// Translation of the free-slot search inside the tile-object attach helper
+/// `0xb0ee`. It scans the global feature-slot table (`40ac:0012`, far-pointer
+/// list heads indexed by `tile.word4`) for the first free slot in the range
+/// `1..0x3e6` and returns its index, or `None` when no free slot exists (the DOS
+/// routine reports table-full as an error). Slot `0` means "no slot assigned".
+pub fn find_free_tile_feature_slot(slot_table: &[Option<usize>]) -> Option<usize> {
+    (1..TILE_FEATURE_SLOT_LIMIT).find(|&slot| matches!(slot_table.get(slot), Some(None)))
+}
+
 /// Full-grid coordinate clamp maxima: x `0..=0x63` (`20b97`), y `0..=0x31`
 /// (`20bc4`) — one less than `MAP_WIDTH`/`MAP_HEIGHT`, i.e. the whole grid
 /// including the border (unlike the playable range `1..=0x62`/`1..=0x30`).
@@ -508,6 +521,19 @@ mod tests {
         assert_eq!(map.tile_cell(Position::new(6, 6)).unwrap().word6, 2);
         assert_eq!(map.tile_cell(Position::new(7, 7)).unwrap().word6, 4);
         assert_eq!(map.tile_cell(Position::new(99, 49)).unwrap().word6, 2);
+    }
+
+    #[test]
+    fn find_free_tile_feature_slot_returns_first_free() {
+        // Slot 0 is skipped; slots 1,2 occupied, slot 3 free.
+        let mut slots = vec![None; 10];
+        slots[1] = Some(100);
+        slots[2] = Some(200);
+        assert_eq!(find_free_tile_feature_slot(&slots), Some(3));
+
+        // Fully occupied within range -> None.
+        let full: Vec<Option<usize>> = (0..TILE_FEATURE_SLOT_LIMIT + 1).map(|i| Some(i)).collect();
+        assert_eq!(find_free_tile_feature_slot(&full), None);
     }
 
     #[test]

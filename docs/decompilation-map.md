@@ -1769,6 +1769,14 @@ translation.
   back at the record. The DOS routine prepends to the global head at `4057:0131`;
   the head is a parameter here so the caller supplies whichever list. Invalid
   record indices are a no-op, matching the DOS null-record guard.
+- `qmajik::game::map::find_free_tile_feature_slot`: translation of the free-slot
+  search inside the tile-object attach helper `0xb0ee`. It scans the global
+  feature-slot table (`40ac:0012`, far-pointer list heads indexed by
+  `tile.word4`) for the first free slot in `1..0x3e6`, returning its index or
+  `None` when the table is full (DOS reports table-full as an error); slot `0`
+  means no slot assigned. The rest of `0xb0ee` (assign slot to `tile.word4`,
+  prepend the object, wire the object back-links) and the detach helper `0xaf54`
+  remain to translate.
 - `qmajik::game::map::{clamp_grid_x, clamp_grid_y}`: translations of the
   full-grid coordinate clamps `20b97` (x to `0..=0x63`) and `20bc4` (y to
   `0..=0x31`). Negatives clamp to `0`, over-max values to the max. These bound
