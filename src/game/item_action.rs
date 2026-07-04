@@ -327,6 +327,42 @@ pub struct ThrowWholeItemPreparationContext {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct StackableItemRecord {
+    pub next_item_record: Option<usize>,
+    pub previous_item_record: Option<usize>,
+    pub child_effect_head_record: Option<usize>,
+    pub item_kind: u16,
+    pub item_condition: u8,
+    pub item_state: u8,
+    pub quantity: u8,
+    pub map_position: ActorMapPosition,
+    pub descriptor_record_index: u8,
+    pub inventory_flags: u16,
+    pub template_variant_index: u8,
+    pub template_table_index: u8,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct StackableItemChildEffectRecord {
+    pub next_child_effect_record: Option<usize>,
+    pub previous_child_effect_record: Option<usize>,
+    pub effect_kind: u16,
+    pub callback_selector: u16,
+    pub effect_flags: u16,
+    pub effect_code: u16,
+    pub effect_parameter: u16,
+    pub effect_magnitude: u16,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct StackableItemCloneOutcome {
+    pub source_item_record: usize,
+    pub cloned_item_record: usize,
+    pub cloned_child_effect_records: Vec<usize>,
+    pub stopped_at_invalid_child_link: Option<usize>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ZapCommandMessage {
     CurrentActorStatusNotice,
     TooConfusedToZap,
@@ -1045,6 +1081,68 @@ const fn throw_accumulated_turn_delay(
     actor_turn_delay_before.wrapping_add(applied_turn_delay as u16)
 }
 
+pub fn clone_stackable_item_record(
+    item_records: &mut Vec<StackableItemRecord>,
+    child_effect_records: &mut Vec<StackableItemChildEffectRecord>,
+    source_item_record: usize,
+) -> Option<StackableItemCloneOutcome> {
+    let source_item = *item_records.get(source_item_record)?;
+    let cloned_item_record = item_records.len();
+    item_records.push(StackableItemRecord {
+        next_item_record: None,
+        previous_item_record: None,
+        child_effect_head_record: None,
+        item_kind: source_item.item_kind,
+        item_condition: source_item.item_condition,
+        item_state: source_item.item_state,
+        quantity: source_item.quantity,
+        map_position: source_item.map_position,
+        descriptor_record_index: source_item.descriptor_record_index,
+        inventory_flags: source_item.inventory_flags,
+        template_variant_index: source_item.template_variant_index,
+        template_table_index: source_item.template_table_index,
+    });
+
+    let mut cloned_child_effect_records = Vec::new();
+    let mut cursor = source_item.child_effect_head_record;
+    let mut stopped_at_invalid_child_link = None;
+
+    while let Some(source_child_record) = cursor {
+        let Some(source_child) = child_effect_records.get(source_child_record).copied() else {
+            stopped_at_invalid_child_link = Some(source_child_record);
+            break;
+        };
+
+        let cloned_child_record = child_effect_records.len();
+        let old_clone_child_head = item_records[cloned_item_record].child_effect_head_record;
+        child_effect_records.push(StackableItemChildEffectRecord {
+            next_child_effect_record: old_clone_child_head,
+            previous_child_effect_record: None,
+            effect_kind: source_child.effect_kind,
+            callback_selector: source_child.callback_selector,
+            effect_flags: source_child.effect_flags,
+            effect_code: source_child.effect_code,
+            effect_parameter: source_child.effect_parameter,
+            effect_magnitude: source_child.effect_magnitude,
+        });
+
+        if let Some(old_head) = old_clone_child_head {
+            child_effect_records[old_head].previous_child_effect_record = Some(cloned_child_record);
+        }
+        item_records[cloned_item_record].child_effect_head_record = Some(cloned_child_record);
+        cloned_child_effect_records.push(cloned_child_record);
+
+        cursor = source_child.next_child_effect_record;
+    }
+
+    Some(StackableItemCloneOutcome {
+        source_item_record,
+        cloned_item_record,
+        cloned_child_effect_records,
+        stopped_at_invalid_child_link,
+    })
+}
+
 pub fn plan_zap_command_entry(context: ZapCommandEntryContext) -> ZapCommandEntryOutcome {
     if context.actor_is_current
         && context.actor_command_flags & ITEM_COMMAND_CURRENT_ACTOR_STATUS_NOTICE_FLAG != 0
@@ -1559,6 +1657,44 @@ mod tests {
         ThrowItemStackCountEffect {
             effect_record: THROW_STACK_COUNT_EFFECT_RECORD,
             remaining_count,
+        }
+    }
+
+    const fn stackable_item(
+        next_item_record: Option<usize>,
+        previous_item_record: Option<usize>,
+        child_effect_head_record: Option<usize>,
+    ) -> StackableItemRecord {
+        StackableItemRecord {
+            next_item_record,
+            previous_item_record,
+            child_effect_head_record,
+            item_kind: 0x1200,
+            item_condition: 0x34,
+            item_state: 0x56,
+            quantity: 3,
+            map_position: ActorMapPosition::new(12, 34),
+            descriptor_record_index: 0x78,
+            inventory_flags: 0x0090,
+            template_variant_index: 0x0a,
+            template_table_index: 0x0b,
+        }
+    }
+
+    const fn stackable_item_child_effect(
+        next_child_effect_record: Option<usize>,
+        previous_child_effect_record: Option<usize>,
+        effect_kind: u16,
+    ) -> StackableItemChildEffectRecord {
+        StackableItemChildEffectRecord {
+            next_child_effect_record,
+            previous_child_effect_record,
+            effect_kind,
+            callback_selector: 0x0102,
+            effect_flags: 0x0304,
+            effect_code: 0x0506,
+            effect_parameter: 0x0708,
+            effect_magnitude: 0x090a,
         }
     }
 
@@ -2367,6 +2503,142 @@ mod tests {
         );
         assert_eq!(outcome.hand_twitch_carried_item_detach_request, None);
         assert_eq!(outcome.messages, vec![ThrowCommandMessage::NiceToss]);
+    }
+
+    #[test]
+    fn stackable_item_clone_copies_item_fields_but_clears_item_links() {
+        let mut items = vec![stackable_item(Some(1), Some(2), None)];
+        let mut effects = Vec::new();
+
+        let outcome = clone_stackable_item_record(&mut items, &mut effects, 0).unwrap();
+
+        assert_eq!(
+            outcome,
+            StackableItemCloneOutcome {
+                source_item_record: 0,
+                cloned_item_record: 1,
+                cloned_child_effect_records: vec![],
+                stopped_at_invalid_child_link: None,
+            }
+        );
+        assert_eq!(items.len(), 2);
+        assert_eq!(items[0].next_item_record, Some(1));
+        assert_eq!(items[0].previous_item_record, Some(2));
+        assert_eq!(
+            items[1],
+            StackableItemRecord {
+                next_item_record: None,
+                previous_item_record: None,
+                child_effect_head_record: None,
+                item_kind: 0x1200,
+                item_condition: 0x34,
+                item_state: 0x56,
+                quantity: 3,
+                map_position: ActorMapPosition::new(12, 34),
+                descriptor_record_index: 0x78,
+                inventory_flags: 0x0090,
+                template_variant_index: 0x0a,
+                template_table_index: 0x0b,
+            }
+        );
+    }
+
+    #[test]
+    fn stackable_item_clone_copies_child_effect_chain_by_prepending_clones() {
+        let mut items = vec![stackable_item(None, None, Some(0))];
+        let mut effects = vec![
+            StackableItemChildEffectRecord {
+                callback_selector: 0x1111,
+                effect_flags: 0x2222,
+                effect_code: 0x3333,
+                effect_parameter: 0x4444,
+                effect_magnitude: 0x5555,
+                ..stackable_item_child_effect(Some(1), None, 0x1000)
+            },
+            StackableItemChildEffectRecord {
+                callback_selector: 0xaaaa,
+                effect_flags: 0xbbbb,
+                effect_code: 0xcccc,
+                effect_parameter: 0xdddd,
+                effect_magnitude: 0xeeee,
+                ..stackable_item_child_effect(None, Some(0), 0x2000)
+            },
+        ];
+
+        let outcome = clone_stackable_item_record(&mut items, &mut effects, 0).unwrap();
+
+        assert_eq!(
+            outcome,
+            StackableItemCloneOutcome {
+                source_item_record: 0,
+                cloned_item_record: 1,
+                cloned_child_effect_records: vec![2, 3],
+                stopped_at_invalid_child_link: None,
+            }
+        );
+        assert_eq!(items[1].child_effect_head_record, Some(3));
+        assert_eq!(
+            effects[2],
+            StackableItemChildEffectRecord {
+                next_child_effect_record: None,
+                previous_child_effect_record: Some(3),
+                effect_kind: 0x1000,
+                callback_selector: 0x1111,
+                effect_flags: 0x2222,
+                effect_code: 0x3333,
+                effect_parameter: 0x4444,
+                effect_magnitude: 0x5555,
+            }
+        );
+        assert_eq!(
+            effects[3],
+            StackableItemChildEffectRecord {
+                next_child_effect_record: Some(2),
+                previous_child_effect_record: None,
+                effect_kind: 0x2000,
+                callback_selector: 0xaaaa,
+                effect_flags: 0xbbbb,
+                effect_code: 0xcccc,
+                effect_parameter: 0xdddd,
+                effect_magnitude: 0xeeee,
+            }
+        );
+        assert_eq!(effects[0].next_child_effect_record, Some(1));
+        assert_eq!(effects[1].previous_child_effect_record, Some(0));
+    }
+
+    #[test]
+    fn stackable_item_clone_reports_invalid_child_link_after_cloning_valid_prefix() {
+        let mut items = vec![stackable_item(None, None, Some(0))];
+        let mut effects = vec![stackable_item_child_effect(Some(99), None, 0x1000)];
+
+        let outcome = clone_stackable_item_record(&mut items, &mut effects, 0).unwrap();
+
+        assert_eq!(
+            outcome,
+            StackableItemCloneOutcome {
+                source_item_record: 0,
+                cloned_item_record: 1,
+                cloned_child_effect_records: vec![1],
+                stopped_at_invalid_child_link: Some(99),
+            }
+        );
+        assert_eq!(items[1].child_effect_head_record, Some(1));
+        assert_eq!(effects[1].next_child_effect_record, None);
+        assert_eq!(effects[1].previous_child_effect_record, None);
+    }
+
+    #[test]
+    fn stackable_item_clone_skips_missing_source_item() {
+        let mut items = vec![stackable_item(None, None, None)];
+        let mut effects = Vec::new();
+
+        assert_eq!(
+            clone_stackable_item_record(&mut items, &mut effects, 99),
+            None
+        );
+        assert_eq!(items.len(), 1);
+        assert!(effects.is_empty());
     }
 
     #[test]

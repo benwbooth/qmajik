@@ -451,9 +451,10 @@ translation.
   `0x03eb`; a nonzero return consumes a full movement-delay turn and returns
   `1`. Before removing a selected item, it looks up stack/count child effect
   `0x000a`; when present and word `+12 != 1`, the command branches to the
-  still-pending stack-split clone helper `127b:3d86`. Otherwise non-hand
-  selected items run a hand-twitch check: `07a53(100)` must be less than or
-  equal to combat-power score `0x041e * 6`; failure emits
+  stack-split clone helper `127b:3d86`; the caller's count-adjustment and
+  cloned count-effect cleanup remain the next throw sub-slice. Otherwise
+  non-hand selected items run a hand-twitch check: `07a53(100)` must be less
+  than or equal to combat-power score `0x041e * 6`; failure emits
   `your hands twitch`, refreshes the current actor display, and calls
   carried-inventory detach helper `127b:3327`. The whole-item path clears
   matching right and/or left hand slots, copies actor map bytes `+2b/+2c` into
@@ -546,6 +547,18 @@ translation.
   continuation links; when the selected item's descriptor word `+1f & 0x8000`
   is set, it also absorbs following records marked `+10 & 0x0010`, then
   consumes their continuation-linked records.
+- `127b:3d86` (`16536` flat): stackable-item clone helper used by throw and
+  other item-stack split paths. It allocates a new item record through
+  `337f:0342`, clears the new item's next/previous links, copies selected item
+  identity/state/quantity/position/template fields from offsets
+  `+08/+0a/+0b/+0c/+0d/+0e/+0f/+10/+12/+13`, then walks the selected item's
+  child/effect chain at `+14/+16`. Each source child allocates a new child
+  record through `337f:000b`, prepends that child to the cloned item's child
+  chain, fixes the old cloned child head's previous link when present, clears
+  the new child previous link, copies child words
+  `+08/+0a/+0c/+0e/+10/+12`, advances along the source child's next pointer,
+  and finally returns the cloned item. Because each cloned child is prepended,
+  the cloned child chain is reversed relative to the source chain.
 - `127b:4018` (`167c8` flat): carried-load score helper used by direct
   movement encumbrance. It starts with adventure-effect score helper
   `2bd6:2296` using effect code `0x0407` and base score `0`. When the actor's
@@ -1607,11 +1620,17 @@ translation.
 - `qmajik::game::item_action::plan_throw_whole_item_preparation`: translated
   the whole-item selected-throw branch from `127b:1853`, including held-item
   visual-removal code `0x03eb`, full-delay held-removal block return, stack
-  count effect `0x000a` continuation to the pending split-stack clone helper,
+  count effect `0x000a` continuation to the split-stack clone helper,
   pack-item hand-twitch threshold `combat power * 6`, carried-inventory detach
   request, matching hand-slot clears, actor-position copy into the thrown item,
   `nice toss` message, projectile visual code `0x03ee`, projectile service
   call planning, and half-delay-plus-one turn charging.
+- `qmajik::game::item_action::clone_stackable_item_record`: translated helper
+  `127b:3d86`, including normal Rust allocation for cloned item/effect records,
+  copied stackable item identity/state/quantity/position/template fields,
+  detached cloned item links, child-effect copying, cloned-child prepending,
+  old cloned child-head previous-link repair, and the helper's returned cloned
+  item record.
 - `qmajik::game::item_action::plan_hand_and_pack_item_selection_options`:
   translated the option-append rules from the hand-and-pack selector helper
   `127b:1c43`, including right/left detail labels, primary and secondary
