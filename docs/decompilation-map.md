@@ -427,6 +427,15 @@ translation.
   `1`.
   The remaining helper body mixes collision, combat/attack, sound, visual, and
   placement side effects and is still split across later slices.
+- `127b:17aa` (`13f5a` flat): actor effective map-position resolver. It first
+  compares the source actor with current actor globals `[4057:0143]/[4057:0145]`;
+  the current actor delegates to target-selection helper `1bbc:048e`, which owns
+  the output position and return value. Non-current actors with a non-null
+  pending target reference at `+0c/+0e` and actor state byte `+2d & 0x04` also
+  delegate to `1bbc:048e`. Otherwise, a non-null active target reference at
+  `+10/+12` contributes that target actor's map bytes `+2b/+2c` to the output
+  position and returns `1`; without an active target, the helper writes the
+  actor's own map bytes `+2b/+2c` and returns `0`.
 - `127b:4018` (`167c8` flat): carried-load score helper used by direct
   movement encumbrance. It starts with adventure-effect score helper
   `2bd6:2296` using effect code `0x0407` and base score `0`. When the actor's
@@ -1474,6 +1483,11 @@ translation.
   actor-to-actor direction helper `2844:0e55`. It compares source and target
   actor map positions, then returns the original keypad direction toward the
   target or `None` when both actors occupy the same map tile.
+- `qmajik::game::movement::plan_actor_effective_position`: translation of
+  helper `127b:17aa`. It plans the current-actor and pending-target
+  target-selection delegation paths separately from the resolved active-target
+  and actor-tile fallback positions, preserving the original DOS return values
+  for the non-delegated branches.
 - `qmajik::game::viewport::{clamp_viewport_top, clamp_viewport_left}`:
   translations of clamp helpers `056b0` and `056dd`.
 - `qmajik::game::viewport::{ViewportWindow,

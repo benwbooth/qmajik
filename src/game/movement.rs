@@ -15,7 +15,9 @@ pub const DIRECT_ACTOR_MOVEMENT_SUCCESS_DOS_RETURN: i16 = 1;
 pub const ACTOR_FLAG_SPECIAL_TERRAIN_MOVEMENT: u8 = 0x10;
 pub const ACTOR_FLAG_AIRBORNE_NEEDS_PUSH_OFF: u8 = 0x20;
 pub const ACTOR_FLAG_STUCK_IN_TILE_TRAP: u8 = 0x40;
-pub const ACTOR_FLAG_SPELLCAST_INTERRUPTIBLE_WHEN_BUMPED: u8 = 0x04;
+/// Actor state byte `+2d` bit used by target selection and spellcast wakeups.
+pub const ACTOR_FLAG_PENDING_TARGET_PROMPT: u8 = 0x04;
+pub const ACTOR_FLAG_SPELLCAST_INTERRUPTIBLE_WHEN_BUMPED: u8 = ACTOR_FLAG_PENDING_TARGET_PROMPT;
 pub const WALL_TERRAIN_WORD6: u16 = 3;
 pub const HARD_WALL_TERRAIN_WORD6: u16 = 8;
 pub const WALL_ENTRY_EFFECT_CODE: u16 = 0x87;
@@ -57,6 +59,8 @@ pub const ACTOR_TURN_UPKEEP_TIREDNESS_EFFECT_CODE: u16 = 0x0097;
 pub const ACTOR_MOVEMENT_TURN_DELAY_EFFECT_CODE: u16 = 0x0418;
 pub const ACTOR_MOVEMENT_TURN_DELAY_MINIMUM: u16 = 1;
 pub const CURRENT_ACTOR_MOVEMENT_TURN_DELAY_MINIMUM: u16 = 2;
+pub const ACTOR_EFFECTIVE_POSITION_ACTIVE_TARGET_DOS_RETURN: i16 = 1;
+pub const ACTOR_EFFECTIVE_POSITION_ACTOR_TILE_DOS_RETURN: i16 = 0;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct ActorMapPosition {
@@ -154,6 +158,36 @@ pub struct CarriedLoadScoreOutcome {
 pub struct DirectionalActorStepAttempt {
     pub direction: Direction,
     pub destination: ActorMapPosition,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ActorEffectivePositionContext {
+    pub is_current_actor: bool,
+    pub map_position: ActorMapPosition,
+    pub pending_target_record_present: bool,
+    pub actor_state_flags: u8,
+    pub active_target_position: Option<ActorMapPosition>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ActorEffectivePositionTargetSelectionReason {
+    CurrentActor,
+    PendingTargetPromptFlag,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ActorEffectivePositionPlan {
+    RunTargetSelection {
+        reason: ActorEffectivePositionTargetSelectionReason,
+    },
+    UseActiveTargetPosition {
+        position: ActorMapPosition,
+        dos_return: i16,
+    },
+    UseActorMapPosition {
+        position: ActorMapPosition,
+        dos_return: i16,
+    },
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -689,6 +723,36 @@ pub fn actor_direction_toward_target(
     let dx = target_position.x.wrapping_sub(source_position.x);
     let dy = target_position.y.wrapping_sub(source_position.y);
     Direction::from_delta(dx, dy)
+}
+
+pub const fn plan_actor_effective_position(
+    context: ActorEffectivePositionContext,
+) -> ActorEffectivePositionPlan {
+    if context.is_current_actor {
+        return ActorEffectivePositionPlan::RunTargetSelection {
+            reason: ActorEffectivePositionTargetSelectionReason::CurrentActor,
+        };
+    }
+
+    if context.pending_target_record_present
+        && context.actor_state_flags & ACTOR_FLAG_PENDING_TARGET_PROMPT != 0
+    {
+        return ActorEffectivePositionPlan::RunTargetSelection {
+            reason: ActorEffectivePositionTargetSelectionReason::PendingTargetPromptFlag,
+        };
+    }
+
+    if let Some(position) = context.active_target_position {
+        return ActorEffectivePositionPlan::UseActiveTargetPosition {
+            position,
+            dos_return: ACTOR_EFFECTIVE_POSITION_ACTIVE_TARGET_DOS_RETURN,
+        };
+    }
+
+    ActorEffectivePositionPlan::UseActorMapPosition {
+        position: context.map_position,
+        dos_return: ACTOR_EFFECTIVE_POSITION_ACTOR_TILE_DOS_RETURN,
+    }
 }
 
 pub const fn route_direct_actor_movement(
@@ -2013,6 +2077,16 @@ mod tests {
         }
     }
 
+    const fn effective_position_context() -> ActorEffectivePositionContext {
+        ActorEffectivePositionContext {
+            is_current_actor: false,
+            map_position: ActorMapPosition::new(10, 20),
+            pending_target_record_present: false,
+            actor_state_flags: 0,
+            active_target_position: None,
+        }
+    }
+
     const fn carried_load_item(
         next: Option<usize>,
         quantity: u8,
@@ -2101,6 +2175,87 @@ mod tests {
                 ActorMapPosition::new(10, 20)
             ),
             None
+        );
+    }
+
+    #[test]
+    fn effective_position_current_actor_delegates_to_target_selection() {
+        let plan = plan_actor_effective_position(ActorEffectivePositionContext {
+            is_current_actor: true,
+            pending_target_record_present: true,
+            actor_state_flags: ACTOR_FLAG_PENDING_TARGET_PROMPT,
+            active_target_position: Some(ActorMapPosition::new(30, 40)),
+            ..effective_position_context()
+        });
+
+        assert_eq!(
+            plan,
+            ActorEffectivePositionPlan::RunTargetSelection {
+                reason: ActorEffectivePositionTargetSelectionReason::CurrentActor,
+            }
+        );
+    }
+
+    #[test]
+    fn effective_position_pending_target_flag_delegates_before_active_target_position() {
+        let plan = plan_actor_effective_position(ActorEffectivePositionContext {
+            pending_target_record_present: true,
+            actor_state_flags: ACTOR_FLAG_PENDING_TARGET_PROMPT,
+            active_target_position: Some(ActorMapPosition::new(30, 40)),
+            ..effective_position_context()
+        });
+
+        assert_eq!(
+            plan,
+            ActorEffectivePositionPlan::RunTargetSelection {
+                reason: ActorEffectivePositionTargetSelectionReason::PendingTargetPromptFlag,
+            }
+        );
+    }
+
+    #[test]
+    fn effective_position_pending_target_without_prompt_flag_uses_active_target_position() {
+        let plan = plan_actor_effective_position(ActorEffectivePositionContext {
+            pending_target_record_present: true,
+            active_target_position: Some(ActorMapPosition::new(30, 40)),
+            ..effective_position_context()
+        });
+
+        assert_eq!(
+            plan,
+            ActorEffectivePositionPlan::UseActiveTargetPosition {
+                position: ActorMapPosition::new(30, 40),
+                dos_return: ACTOR_EFFECTIVE_POSITION_ACTIVE_TARGET_DOS_RETURN,
+            }
+        );
+    }
+
+    #[test]
+    fn effective_position_uses_active_target_position_with_success_return() {
+        let plan = plan_actor_effective_position(ActorEffectivePositionContext {
+            active_target_position: Some(ActorMapPosition::new(7, 8)),
+            ..effective_position_context()
+        });
+
+        assert_eq!(
+            plan,
+            ActorEffectivePositionPlan::UseActiveTargetPosition {
+                position: ActorMapPosition::new(7, 8),
+                dos_return: ACTOR_EFFECTIVE_POSITION_ACTIVE_TARGET_DOS_RETURN,
+            }
+        );
+    }
+
+    #[test]
+    fn effective_position_uses_actor_map_position_without_active_target() {
+        let plan = plan_actor_effective_position(effective_position_context());
+
+        assert_eq!(
+            plan,
+            ActorEffectivePositionPlan::UseActorMapPosition {
+                position: ActorMapPosition::new(10, 20),
+                dos_return: ACTOR_EFFECTIVE_POSITION_ACTOR_TILE_DOS_RETURN,
+            }
         );
     }
 
