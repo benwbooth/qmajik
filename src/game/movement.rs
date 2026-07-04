@@ -74,6 +74,31 @@ impl ActorMapPosition {
     }
 }
 
+/// Keypad center direction rerolled by the random-step helper `05dc8`.
+pub const RANDOM_STEP_CENTER_DIRECTION: u16 = 5;
+
+/// Translation of the random-step helper `05dc8`. When `should_move` is false it
+/// returns `None` (the DOS routine returns `0` without moving). Otherwise it
+/// rolls a keypad direction `one_to_inclusive(9)` (`07a53`), rerolling while the
+/// result is the center direction `5`, and returns the chosen direction — the
+/// caller then performs the move (`127b:0c00`). `roll_1_to_9` supplies successive
+/// `1..=9` rolls.
+pub fn plan_random_step_direction(
+    should_move: bool,
+    mut roll_1_to_9: impl FnMut() -> u16,
+) -> Option<u16> {
+    if !should_move {
+        return None;
+    }
+
+    loop {
+        let direction = roll_1_to_9();
+        if direction != RANDOM_STEP_CENTER_DIRECTION {
+            return Some(direction);
+        }
+    }
+}
+
 /// Map-projection clamp bounds from the map-bounds helper `09854`: x `1..=0x62`,
 /// y `1..=0x30`.
 pub const MAP_PROJECTION_X_MAX: i16 = 0x62;
@@ -2100,6 +2125,21 @@ where
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn random_step_direction_rerolls_center_and_respects_flag() {
+        assert_eq!(plan_random_step_direction(false, || 3), None);
+
+        // Rolls 5, 5, then 7: the two center rolls are rerolled.
+        let rolls = [5u16, 5, 7];
+        let mut index = 0;
+        let chosen = plan_random_step_direction(true, || {
+            let roll = rolls[index];
+            index += 1;
+            roll
+        });
+        assert_eq!(chosen, Some(7));
+    }
 
     #[test]
     fn project_and_clamp_map_target_projects_in_bounds() {

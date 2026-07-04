@@ -1842,6 +1842,11 @@ translation.
   `0x190`, tile stride 8) and returns `1` only when every one has `word6 == 3`,
   else `0`. The DOS routine skips bounds checks; the port fails the check on an
   out-of-range neighbor, matching interior-only callers.
+- `qmajik::game::movement::plan_random_step_direction`: translation of the
+  random-step helper `05dc8`. When movement is disabled it returns `None` (DOS
+  returns `0`); otherwise it rolls a keypad direction `one_to_inclusive(9)`
+  (`07a53`), rerolling while the center direction `5` comes up, and returns the
+  chosen direction for the caller to move with (`127b:0c00`).
 - `qmajik::game::movement::project_and_clamp_map_target`: translation of the
   position-projection helper `2d8e4`. It projects a base position by `scale`
   steps along a direction using the segment `4057` direction-delta tables
