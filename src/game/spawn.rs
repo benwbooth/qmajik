@@ -29,6 +29,9 @@ pub const SPAWN_SELECTOR_SKIP_MAX: i16 = 0x06;
 pub const SPAWN_DESCRIPTOR_HIGH_BIT: u16 = 0x8000;
 pub const SPAWN_DESCRIPTOR_INDEX_MASK: u16 = 0x7fff;
 pub const SPAWN_DESCRIPTOR_APPEND_CONTINUES_FLAG: u16 = 0x0001;
+pub const ENCOUNTER_GROUP_LEADER_EFFECT_KIND: u16 = 0x8092;
+pub const ENCOUNTER_GROUP_LEADER_EFFECT_CODE: u16 = 0x03f3;
+pub const ENCOUNTER_GROUP_LEADER_CONTROL_MODE: u16 = 0x0001;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct SpawnCategoryRecord<'a> {
@@ -109,6 +112,19 @@ pub struct SpawnEffectSpec {
     pub word_0e: u16,
     pub word_10: u16,
     pub word_12: u16,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct SpawnControlResetPlan {
+    pub control_mode: u16,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct EncounterGroupLeaderEffectOutcome {
+    pub child_index: usize,
+    pub child_effect: SpawnEffectSpec,
+    pub control_reset: SpawnControlResetPlan,
+    pub dos_return: i16,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -945,6 +961,44 @@ pub fn prepend_spawn_descriptor_status_effect(
     );
 
     prepend_spawn_child(parent, children, effect)
+}
+
+pub const fn encounter_group_leader_effect_spec(
+    leader_power_level_byte_28: u8,
+    callback_selector_word_0a: u16,
+    status_word_10: u16,
+) -> SpawnEffectSpec {
+    SpawnEffectSpec {
+        word_08: ENCOUNTER_GROUP_LEADER_EFFECT_KIND,
+        word_0a: callback_selector_word_0a,
+        word_0e: ENCOUNTER_GROUP_LEADER_EFFECT_CODE,
+        word_10: status_word_10,
+        word_12: leader_power_level_byte_28 as u16,
+    }
+}
+
+pub fn attach_encounter_group_leader_effect(
+    parent: &mut SpawnedRecord,
+    children: &mut Vec<SpawnChildRecord>,
+    leader_power_level_byte_28: u8,
+    callback_selector_word_0a: u16,
+    status_word_10: u16,
+) -> EncounterGroupLeaderEffectOutcome {
+    let child_effect = encounter_group_leader_effect_spec(
+        leader_power_level_byte_28,
+        callback_selector_word_0a,
+        status_word_10,
+    );
+    let child_index = prepend_spawn_child(parent, children, child_effect);
+
+    EncounterGroupLeaderEffectOutcome {
+        child_index,
+        child_effect,
+        control_reset: SpawnControlResetPlan {
+            control_mode: ENCOUNTER_GROUP_LEADER_CONTROL_MODE,
+        },
+        dos_return: 0,
+    }
 }
 
 pub fn allocate_spawn_descriptor_children<F>(
@@ -2604,6 +2658,73 @@ mod tests {
                 word_0a: 0x00aa,
                 word_0c: 0,
                 word_0e: 0x040a,
+                word_10: 0x00bb,
+                word_12: 0x0028,
+            }
+        );
+    }
+
+    #[test]
+    fn encounter_group_leader_effect_spec_matches_original_fixed_child_fields() {
+        assert_eq!(
+            encounter_group_leader_effect_spec(0x28, 0x00aa, 0x00bb),
+            SpawnEffectSpec {
+                word_08: ENCOUNTER_GROUP_LEADER_EFFECT_KIND,
+                word_0a: 0x00aa,
+                word_0e: ENCOUNTER_GROUP_LEADER_EFFECT_CODE,
+                word_10: 0x00bb,
+                word_12: 0x0028,
+            }
+        );
+    }
+
+    #[test]
+    fn attach_encounter_group_leader_effect_prepends_child_and_plans_control_reset() {
+        let mut parent = SpawnedRecord {
+            child_head: Some(0),
+            ..SpawnedRecord::default()
+        };
+        let mut children = vec![SpawnChildRecord {
+            word_08: 0x040a,
+            word_0e: 0x040a,
+            word_12: 7,
+            ..SpawnChildRecord::default()
+        }];
+
+        let outcome =
+            attach_encounter_group_leader_effect(&mut parent, &mut children, 0x28, 0x00aa, 0x00bb);
+
+        assert_eq!(
+            outcome,
+            EncounterGroupLeaderEffectOutcome {
+                child_index: 1,
+                child_effect: SpawnEffectSpec {
+                    word_08: ENCOUNTER_GROUP_LEADER_EFFECT_KIND,
+                    word_0a: 0x00aa,
+                    word_0e: ENCOUNTER_GROUP_LEADER_EFFECT_CODE,
+                    word_10: 0x00bb,
+                    word_12: 0x0028,
+                },
+                control_reset: SpawnControlResetPlan {
+                    control_mode: ENCOUNTER_GROUP_LEADER_CONTROL_MODE,
+                },
+                dos_return: 0,
+            }
+        );
+        assert_eq!(parent.child_head, Some(1));
+        assert_eq!(children[1].next, Some(0));
+        assert_eq!(children[1].previous, None);
+        assert_eq!(children[0].previous, Some(1));
+        assert_eq!(children[0].next, None);
+        assert_eq!(
+            children[1],
+            SpawnChildRecord {
+                next: Some(0),
+                previous: None,
+                word_08: ENCOUNTER_GROUP_LEADER_EFFECT_KIND,
+                word_0a: 0x00aa,
+                word_0c: 0,
+                word_0e: ENCOUNTER_GROUP_LEADER_EFFECT_CODE,
                 word_10: 0x00bb,
                 word_12: 0x0028,
             }

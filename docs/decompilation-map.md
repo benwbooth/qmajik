@@ -850,6 +850,12 @@ translation.
   actor-name pointer through the same kind/subtype string table used by the
   normal description path, copies that name to a stack buffer, appends the
   recovered ` corpse` suffix at `45d5:41da`, and returns the composed text.
+- `0f9b9`: encounter-group leader effect helper used by the actor generation
+  flow near `0fd1e`. It allocates and prepends a child effect with fixed kind
+  `0x8092`, fixed effect code `0x03f3`, word `+12` copied from the actor power
+  byte `+28`, and callback/status words loaded from the effect table at
+  `4ca5:12df` and `4ca5:12dd`. It then calls the monster control-flag helper
+  `2f51:41f9` with mode `1` for the same actor and returns `0`.
 
 ## Rust Translation Policy
 
@@ -1459,6 +1465,10 @@ translation.
   descriptors can use table-provided callback and status words; and the new
   child is prepended to the parent child chain with the old head's previous
   link fixed.
+  `encounter_group_leader_effect_spec` and
+  `attach_encounter_group_leader_effect` translate the fixed child/status
+  attachment helper at `0f9b9`, including the encounter leader effect fields,
+  child prepend, planned monster control reset mode, and DOS return value.
   `prepend_spawn_child` translates the standalone
   child/effect allocation helper, including child field copies, new-child
   prepend, parent child-head update, and old-child previous-link fixup. The
