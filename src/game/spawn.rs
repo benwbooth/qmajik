@@ -900,6 +900,53 @@ impl SpawnDescriptorChildSpec {
     }
 }
 
+pub const fn spawn_descriptor_status_effect_spec(
+    descriptor: SpawnDescriptorRecord,
+    magnitude_word_12: u16,
+    high_bit_callback_selector: u16,
+    high_bit_status_word_10: u16,
+) -> SpawnEffectSpec {
+    let high_bit_set = descriptor.word_00 & SPAWN_DESCRIPTOR_HIGH_BIT != 0;
+    let word_0a = if descriptor.word_02 != 0 {
+        descriptor.word_02
+    } else if high_bit_set {
+        high_bit_callback_selector
+    } else {
+        0
+    };
+    let word_10 = if high_bit_set {
+        high_bit_status_word_10
+    } else {
+        0
+    };
+
+    SpawnEffectSpec {
+        word_08: descriptor.word_00,
+        word_0a,
+        word_0e: descriptor.word_04,
+        word_10,
+        word_12: magnitude_word_12,
+    }
+}
+
+pub fn prepend_spawn_descriptor_status_effect(
+    parent: &mut SpawnedRecord,
+    children: &mut Vec<SpawnChildRecord>,
+    descriptor: SpawnDescriptorRecord,
+    magnitude_word_12: u16,
+    high_bit_callback_selector: u16,
+    high_bit_status_word_10: u16,
+) -> usize {
+    let effect = spawn_descriptor_status_effect_spec(
+        descriptor,
+        magnitude_word_12,
+        high_bit_callback_selector,
+        high_bit_status_word_10,
+    );
+
+    prepend_spawn_child(parent, children, effect)
+}
+
 pub fn allocate_spawn_descriptor_children<F>(
     parent: &mut SpawnedRecord,
     children: &mut Vec<SpawnChildRecord>,
@@ -2456,6 +2503,109 @@ mod tests {
                 word_0e: 0x0044,
                 word_10: 0,
                 word_12: 0x0066,
+            }
+        );
+    }
+
+    #[test]
+    fn spawn_descriptor_status_effect_spec_uses_descriptor_callback_when_present() {
+        assert_eq!(
+            spawn_descriptor_status_effect_spec(
+                SpawnDescriptorRecord {
+                    word_00: 0x1234,
+                    word_02: 0x0022,
+                    word_04: 0x0044,
+                    word_06: 0x0066,
+                    word_08_next: 0x0088,
+                },
+                0x5555,
+                0x00aa,
+                0x00bb,
+            ),
+            SpawnEffectSpec {
+                word_08: 0x1234,
+                word_0a: 0x0022,
+                word_0e: 0x0044,
+                word_10: 0,
+                word_12: 0x5555,
+            }
+        );
+    }
+
+    #[test]
+    fn spawn_descriptor_status_effect_spec_uses_high_bit_fallback_status_words() {
+        assert_eq!(
+            spawn_descriptor_status_effect_spec(
+                SpawnDescriptorRecord {
+                    word_00: SPAWN_DESCRIPTOR_HIGH_BIT | 0x0007,
+                    word_02: 0,
+                    word_04: 0x040a,
+                    word_06: 0x0066,
+                    word_08_next: 0,
+                },
+                0x0028,
+                0x00aa,
+                0x00bb,
+            ),
+            SpawnEffectSpec {
+                word_08: SPAWN_DESCRIPTOR_HIGH_BIT | 0x0007,
+                word_0a: 0x00aa,
+                word_0e: 0x040a,
+                word_10: 0x00bb,
+                word_12: 0x0028,
+            }
+        );
+        assert_eq!(
+            (SPAWN_DESCRIPTOR_HIGH_BIT | 0x0007) & SPAWN_DESCRIPTOR_INDEX_MASK,
+            7
+        );
+    }
+
+    #[test]
+    fn prepend_spawn_descriptor_status_effect_prepends_to_existing_status_chain() {
+        let mut parent = SpawnedRecord {
+            child_head: Some(0),
+            ..SpawnedRecord::default()
+        };
+        let mut children = vec![SpawnChildRecord {
+            word_08: 0x040a,
+            word_0e: 0x040a,
+            word_12: 7,
+            ..SpawnChildRecord::default()
+        }];
+
+        let new_index = prepend_spawn_descriptor_status_effect(
+            &mut parent,
+            &mut children,
+            SpawnDescriptorRecord {
+                word_00: SPAWN_DESCRIPTOR_HIGH_BIT | 0x0007,
+                word_02: 0,
+                word_04: 0x040a,
+                word_06: 0x0066,
+                word_08_next: 0,
+            },
+            0x0028,
+            0x00aa,
+            0x00bb,
+        );
+
+        assert_eq!(new_index, 1);
+        assert_eq!(parent.child_head, Some(1));
+        assert_eq!(children[1].next, Some(0));
+        assert_eq!(children[1].previous, None);
+        assert_eq!(children[0].previous, Some(1));
+        assert_eq!(children[0].next, None);
+        assert_eq!(
+            children[1],
+            SpawnChildRecord {
+                next: Some(0),
+                previous: None,
+                word_08: SPAWN_DESCRIPTOR_HIGH_BIT | 0x0007,
+                word_0a: 0x00aa,
+                word_0c: 0,
+                word_0e: 0x040a,
+                word_10: 0x00bb,
+                word_12: 0x0028,
             }
         );
     }

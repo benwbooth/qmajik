@@ -1452,6 +1452,13 @@ translation.
   translates the descriptor allocation loop from `0ec48..0ed25`, including
   zero-terminated group scanning, descriptor continuation chains, high-bit
   word `+10` lookup callback, generic child allocation, and append flags.
+  `spawn_descriptor_status_effect_spec` and
+  `prepend_spawn_descriptor_status_effect` translate the descriptor-backed
+  status/effect helper at `0f8ab`: descriptor words `+00/+02/+04` and a
+  caller-supplied magnitude become child words `+08/+0a/+0e/+12`; high-bit
+  descriptors can use table-provided callback and status words; and the new
+  child is prepended to the parent child chain with the old head's previous
+  link fixed.
   `prepend_spawn_child` translates the standalone
   child/effect allocation helper, including child field copies, new-child
   prepend, parent child-head update, and old-child previous-link fixup. The
