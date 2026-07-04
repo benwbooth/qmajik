@@ -2,14 +2,27 @@ use crate::game::movement::{
     ActorEffectivePositionPlan, ActorEffectivePositionTargetSelectionReason, ActorMapPosition,
 };
 
-/// Actor command/status byte `+30` bit checked before the throw command starts.
-pub const THROW_COMMAND_CURRENT_ACTOR_STATUS_NOTICE_FLAG: u8 = 0x04;
+/// Actor command/status byte `+30` bit checked before hand-driven item commands.
+pub const ITEM_COMMAND_CURRENT_ACTOR_STATUS_NOTICE_FLAG: u8 = 0x04;
+pub const THROW_COMMAND_CURRENT_ACTOR_STATUS_NOTICE_FLAG: u8 =
+    ITEM_COMMAND_CURRENT_ACTOR_STATUS_NOTICE_FLAG;
 pub const THROW_COMMAND_BLOCKED_DOS_RETURN: i16 = 0;
+pub const ZAP_COMMAND_BLOCKED_DOS_RETURN: i16 = 0;
+pub const ZAP_COMMAND_SUCCESS_DOS_RETURN: i16 = 1;
+pub const ZAP_IN_HAND_ITEM_PRIMARY_MASK: u16 = 0x8000;
+pub const ZAP_BLOCKING_CONFUSION_EFFECT_CODE: u16 = 0x0089;
+pub const ZAP_ITEM_CHARGE_EFFECT_CODE: u16 = 0x000c;
+pub const ZAP_ITEM_VISUAL_EFFECT_CODE: u16 = 0x03fc;
 pub const RIGHT_HAND_ITEM_SELECTION_LABEL: &str = "right hand";
 pub const LEFT_HAND_ITEM_SELECTION_LABEL: &str = "left hand";
+pub const ITEM_ACTION_NO_HANDS_MESSAGE: &str = "You have no hands!";
+pub const ITEM_ACTION_NOTHING_CHOSEN_MESSAGE: &str = "Nothing chosen.";
 pub const HAND_AND_PACK_NO_APPLICABLE_OBJECTS_MESSAGE: &str = "No applicable objects";
 pub const HAND_AND_PACK_SELECTION_PROMPT: &str = "Which one: ";
 pub const IN_HAND_ITEM_SELECTION_PROMPT: &str = "In hand: ";
+pub const ZAP_COMMAND_CONFUSED_MESSAGE: &str = "too confused to zap!";
+pub const ZAP_COMMAND_NO_CHARGE_EFFECT_MESSAGE: &str = "No charges on this puppy!";
+pub const ZAP_COMMAND_EMPTY_CHARGE_EFFECT_MESSAGE: &str = "Zero charges left!";
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct ItemSelectionDescriptorTags {
@@ -170,6 +183,97 @@ pub struct ThrowCommandEntryOutcome {
     pub decision: ThrowCommandEntryDecision,
     pub message: Option<ThrowCommandMessage>,
     pub final_dos_return: Option<i16>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ZapCommandMessage {
+    CurrentActorStatusNotice,
+    TooConfusedToZap,
+    NoHands,
+    NothingChosen,
+    NoChargeEffect,
+    EmptyChargeEffect,
+}
+
+impl ZapCommandMessage {
+    pub const fn text(self) -> Option<&'static str> {
+        match self {
+            Self::CurrentActorStatusNotice => None,
+            Self::TooConfusedToZap => Some(ZAP_COMMAND_CONFUSED_MESSAGE),
+            Self::NoHands => Some(ITEM_ACTION_NO_HANDS_MESSAGE),
+            Self::NothingChosen => Some(ITEM_ACTION_NOTHING_CHOSEN_MESSAGE),
+            Self::NoChargeEffect => Some(ZAP_COMMAND_NO_CHARGE_EFFECT_MESSAGE),
+            Self::EmptyChargeEffect => Some(ZAP_COMMAND_EMPTY_CHARGE_EFFECT_MESSAGE),
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ZapItemChargeEffect {
+    pub effect_record: usize,
+    pub remaining_charges: u16,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ZapCommandHeldItemSelection {
+    NoItemSelected,
+    Selected {
+        item_record: usize,
+        charge_effect: Option<ZapItemChargeEffect>,
+    },
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ZapCommandEntryContext {
+    pub actor_is_current: bool,
+    pub actor_command_flags: u8,
+    pub confusion_effect_present: bool,
+    pub equipment_block_present: bool,
+    pub held_item_selection: ZapCommandHeldItemSelection,
+    pub actor_turn_delay_before: u16,
+    pub movement_turn_delay_cost: i16,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ZapCommandEntryDecision {
+    BlockedByCurrentActorStatusNotice,
+    BlockedByConfusionEffect,
+    NoHands,
+    NothingSelected,
+    NoChargeEffect {
+        item_record: usize,
+    },
+    EmptyChargeEffect {
+        item_record: usize,
+        effect_record: usize,
+    },
+    ConsumeChargeAndZap {
+        item_record: usize,
+        effect_record: usize,
+    },
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ZapItemChargeUpdate {
+    pub effect_record: usize,
+    pub remaining_charges_after: u16,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ZapVisualEffectPlan {
+    pub item_record: usize,
+    pub visual_effect_code: u16,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ZapCommandEntryOutcome {
+    pub decision: ZapCommandEntryDecision,
+    pub message: Option<ZapCommandMessage>,
+    pub final_dos_return: i16,
+    pub visual_effect: Option<ZapVisualEffectPlan>,
+    pub charge_update: Option<ZapItemChargeUpdate>,
+    pub applied_turn_delay: Option<i16>,
+    pub accumulated_turn_delay: Option<u16>,
 }
 
 pub fn plan_hand_and_pack_item_selection_options(
@@ -360,7 +464,7 @@ pub const fn plan_throw_command_entry(
     context: ThrowCommandEntryContext,
 ) -> ThrowCommandEntryOutcome {
     if context.actor_is_current
-        && context.actor_command_flags & THROW_COMMAND_CURRENT_ACTOR_STATUS_NOTICE_FLAG != 0
+        && context.actor_command_flags & ITEM_COMMAND_CURRENT_ACTOR_STATUS_NOTICE_FLAG != 0
     {
         return ThrowCommandEntryOutcome {
             decision: ThrowCommandEntryDecision::BlockedByCurrentActorStatusNotice,
@@ -439,11 +543,120 @@ pub const fn plan_throw_target_selection_result(
     }
 }
 
+pub fn plan_zap_command_entry(context: ZapCommandEntryContext) -> ZapCommandEntryOutcome {
+    if context.actor_is_current
+        && context.actor_command_flags & ITEM_COMMAND_CURRENT_ACTOR_STATUS_NOTICE_FLAG != 0
+    {
+        return zap_blocked_outcome(
+            ZapCommandEntryDecision::BlockedByCurrentActorStatusNotice,
+            ZapCommandMessage::CurrentActorStatusNotice,
+        );
+    }
+
+    if context.confusion_effect_present {
+        return zap_blocked_outcome(
+            ZapCommandEntryDecision::BlockedByConfusionEffect,
+            ZapCommandMessage::TooConfusedToZap,
+        );
+    }
+
+    if !context.equipment_block_present {
+        return zap_blocked_outcome(ZapCommandEntryDecision::NoHands, ZapCommandMessage::NoHands);
+    }
+
+    let ZapCommandHeldItemSelection::Selected {
+        item_record,
+        charge_effect,
+    } = context.held_item_selection
+    else {
+        return zap_blocked_outcome(
+            ZapCommandEntryDecision::NothingSelected,
+            ZapCommandMessage::NothingChosen,
+        );
+    };
+
+    let Some(charge_effect) = charge_effect else {
+        return zap_blocked_outcome(
+            ZapCommandEntryDecision::NoChargeEffect { item_record },
+            ZapCommandMessage::NoChargeEffect,
+        );
+    };
+
+    if charge_effect.remaining_charges == 0 {
+        let applied_turn_delay = zap_empty_charge_turn_delay(context.movement_turn_delay_cost);
+
+        return ZapCommandEntryOutcome {
+            decision: ZapCommandEntryDecision::EmptyChargeEffect {
+                item_record,
+                effect_record: charge_effect.effect_record,
+            },
+            message: Some(ZapCommandMessage::EmptyChargeEffect),
+            final_dos_return: ZAP_COMMAND_SUCCESS_DOS_RETURN,
+            visual_effect: None,
+            charge_update: None,
+            applied_turn_delay: Some(applied_turn_delay),
+            accumulated_turn_delay: Some(zap_accumulated_turn_delay(
+                context.actor_turn_delay_before,
+                applied_turn_delay,
+            )),
+        };
+    }
+
+    let applied_turn_delay = context.movement_turn_delay_cost;
+
+    ZapCommandEntryOutcome {
+        decision: ZapCommandEntryDecision::ConsumeChargeAndZap {
+            item_record,
+            effect_record: charge_effect.effect_record,
+        },
+        message: None,
+        final_dos_return: ZAP_COMMAND_SUCCESS_DOS_RETURN,
+        visual_effect: Some(ZapVisualEffectPlan {
+            item_record,
+            visual_effect_code: ZAP_ITEM_VISUAL_EFFECT_CODE,
+        }),
+        charge_update: Some(ZapItemChargeUpdate {
+            effect_record: charge_effect.effect_record,
+            remaining_charges_after: charge_effect.remaining_charges.wrapping_sub(1),
+        }),
+        applied_turn_delay: Some(applied_turn_delay),
+        accumulated_turn_delay: Some(zap_accumulated_turn_delay(
+            context.actor_turn_delay_before,
+            applied_turn_delay,
+        )),
+    }
+}
+
+const fn zap_blocked_outcome(
+    decision: ZapCommandEntryDecision,
+    message: ZapCommandMessage,
+) -> ZapCommandEntryOutcome {
+    ZapCommandEntryOutcome {
+        decision,
+        message: Some(message),
+        final_dos_return: ZAP_COMMAND_BLOCKED_DOS_RETURN,
+        visual_effect: None,
+        charge_update: None,
+        applied_turn_delay: None,
+        accumulated_turn_delay: None,
+    }
+}
+
+const fn zap_empty_charge_turn_delay(movement_turn_delay_cost: i16) -> i16 {
+    (movement_turn_delay_cost / 2).wrapping_add(1)
+}
+
+const fn zap_accumulated_turn_delay(actor_turn_delay_before: u16, applied_turn_delay: i16) -> u16 {
+    actor_turn_delay_before.wrapping_add(applied_turn_delay as u16)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
 
     const SELECTED_ITEM_RECORD: usize = 7;
+    const SELECTED_ZAP_ITEM_RECORD: usize = 11;
+    const ZAP_CHARGE_EFFECT_RECORD: usize = 13;
     const PRIMARY_THROWABLE_TAG: u16 = 0x0010;
     const SECONDARY_MAGICAL_TAG: u16 = 0x0080;
 
@@ -462,6 +675,34 @@ mod tests {
             actor_command_flags: 0,
             equipment_block_present: true,
             held_item_selection: ThrowCommandHeldItemSelection::NoItemSelected,
+        }
+    }
+
+    const fn selected_zap_item(
+        charge_effect: Option<ZapItemChargeEffect>,
+    ) -> ZapCommandHeldItemSelection {
+        ZapCommandHeldItemSelection::Selected {
+            item_record: SELECTED_ZAP_ITEM_RECORD,
+            charge_effect,
+        }
+    }
+
+    const fn zap_charge_effect(remaining_charges: u16) -> ZapItemChargeEffect {
+        ZapItemChargeEffect {
+            effect_record: ZAP_CHARGE_EFFECT_RECORD,
+            remaining_charges,
+        }
+    }
+
+    const fn zap_context() -> ZapCommandEntryContext {
+        ZapCommandEntryContext {
+            actor_is_current: false,
+            actor_command_flags: 0,
+            confusion_effect_present: false,
+            equipment_block_present: true,
+            held_item_selection: ZapCommandHeldItemSelection::NoItemSelected,
+            actor_turn_delay_before: 20,
+            movement_turn_delay_cost: 7,
         }
     }
 
@@ -980,6 +1221,200 @@ mod tests {
                 },
                 message: None,
                 final_dos_return: None,
+            }
+        );
+    }
+
+    #[test]
+    fn zap_command_exposes_original_selection_and_effect_codes() {
+        assert_eq!(ZAP_IN_HAND_ITEM_PRIMARY_MASK, 0x8000);
+        assert_eq!(ZAP_BLOCKING_CONFUSION_EFFECT_CODE, 0x0089);
+        assert_eq!(ZAP_ITEM_CHARGE_EFFECT_CODE, 0x000c);
+        assert_eq!(ZAP_ITEM_VISUAL_EFFECT_CODE, 0x03fc);
+    }
+
+    #[test]
+    fn zap_command_status_notice_preempts_confusion_and_equipment_checks() {
+        let outcome = plan_zap_command_entry(ZapCommandEntryContext {
+            actor_is_current: true,
+            actor_command_flags: ITEM_COMMAND_CURRENT_ACTOR_STATUS_NOTICE_FLAG,
+            confusion_effect_present: true,
+            equipment_block_present: false,
+            held_item_selection: selected_zap_item(Some(zap_charge_effect(2))),
+            ..zap_context()
+        });
+
+        assert_eq!(
+            outcome,
+            ZapCommandEntryOutcome {
+                decision: ZapCommandEntryDecision::BlockedByCurrentActorStatusNotice,
+                message: Some(ZapCommandMessage::CurrentActorStatusNotice),
+                final_dos_return: ZAP_COMMAND_BLOCKED_DOS_RETURN,
+                visual_effect: None,
+                charge_update: None,
+                applied_turn_delay: None,
+                accumulated_turn_delay: None,
+            }
+        );
+    }
+
+    #[test]
+    fn zap_command_confusion_effect_blocks_before_hand_checks() {
+        let outcome = plan_zap_command_entry(ZapCommandEntryContext {
+            confusion_effect_present: true,
+            equipment_block_present: false,
+            held_item_selection: selected_zap_item(Some(zap_charge_effect(2))),
+            ..zap_context()
+        });
+
+        assert_eq!(
+            outcome,
+            ZapCommandEntryOutcome {
+                decision: ZapCommandEntryDecision::BlockedByConfusionEffect,
+                message: Some(ZapCommandMessage::TooConfusedToZap),
+                final_dos_return: ZAP_COMMAND_BLOCKED_DOS_RETURN,
+                visual_effect: None,
+                charge_update: None,
+                applied_turn_delay: None,
+                accumulated_turn_delay: None,
+            }
+        );
+        assert_eq!(
+            outcome.message.and_then(ZapCommandMessage::text),
+            Some(ZAP_COMMAND_CONFUSED_MESSAGE)
+        );
+    }
+
+    #[test]
+    fn zap_command_without_equipment_block_reports_no_hands() {
+        let outcome = plan_zap_command_entry(ZapCommandEntryContext {
+            equipment_block_present: false,
+            ..zap_context()
+        });
+
+        assert_eq!(
+            outcome,
+            ZapCommandEntryOutcome {
+                decision: ZapCommandEntryDecision::NoHands,
+                message: Some(ZapCommandMessage::NoHands),
+                final_dos_return: ZAP_COMMAND_BLOCKED_DOS_RETURN,
+                visual_effect: None,
+                charge_update: None,
+                applied_turn_delay: None,
+                accumulated_turn_delay: None,
+            }
+        );
+        assert_eq!(
+            outcome.message.and_then(ZapCommandMessage::text),
+            Some(ITEM_ACTION_NO_HANDS_MESSAGE)
+        );
+    }
+
+    #[test]
+    fn zap_command_without_selected_item_reports_nothing_chosen() {
+        let outcome = plan_zap_command_entry(zap_context());
+
+        assert_eq!(
+            outcome,
+            ZapCommandEntryOutcome {
+                decision: ZapCommandEntryDecision::NothingSelected,
+                message: Some(ZapCommandMessage::NothingChosen),
+                final_dos_return: ZAP_COMMAND_BLOCKED_DOS_RETURN,
+                visual_effect: None,
+                charge_update: None,
+                applied_turn_delay: None,
+                accumulated_turn_delay: None,
+            }
+        );
+        assert_eq!(
+            outcome.message.and_then(ZapCommandMessage::text),
+            Some(ITEM_ACTION_NOTHING_CHOSEN_MESSAGE)
+        );
+    }
+
+    #[test]
+    fn zap_command_selected_item_without_charge_effect_reports_no_charges() {
+        let outcome = plan_zap_command_entry(ZapCommandEntryContext {
+            held_item_selection: selected_zap_item(None),
+            ..zap_context()
+        });
+
+        assert_eq!(
+            outcome,
+            ZapCommandEntryOutcome {
+                decision: ZapCommandEntryDecision::NoChargeEffect {
+                    item_record: SELECTED_ZAP_ITEM_RECORD,
+                },
+                message: Some(ZapCommandMessage::NoChargeEffect),
+                final_dos_return: ZAP_COMMAND_BLOCKED_DOS_RETURN,
+                visual_effect: None,
+                charge_update: None,
+                applied_turn_delay: None,
+                accumulated_turn_delay: None,
+            }
+        );
+        assert_eq!(
+            outcome.message.and_then(ZapCommandMessage::text),
+            Some(ZAP_COMMAND_NO_CHARGE_EFFECT_MESSAGE)
+        );
+    }
+
+    #[test]
+    fn zap_command_empty_charge_effect_spends_half_turn_delay_and_returns_success() {
+        let outcome = plan_zap_command_entry(ZapCommandEntryContext {
+            held_item_selection: selected_zap_item(Some(zap_charge_effect(0))),
+            actor_turn_delay_before: 0xfffe,
+            movement_turn_delay_cost: 5,
+            ..zap_context()
+        });
+
+        assert_eq!(
+            outcome,
+            ZapCommandEntryOutcome {
+                decision: ZapCommandEntryDecision::EmptyChargeEffect {
+                    item_record: SELECTED_ZAP_ITEM_RECORD,
+                    effect_record: ZAP_CHARGE_EFFECT_RECORD,
+                },
+                message: Some(ZapCommandMessage::EmptyChargeEffect),
+                final_dos_return: ZAP_COMMAND_SUCCESS_DOS_RETURN,
+                visual_effect: None,
+                charge_update: None,
+                applied_turn_delay: Some(3),
+                accumulated_turn_delay: Some(1),
+            }
+        );
+        assert_eq!(
+            outcome.message.and_then(ZapCommandMessage::text),
+            Some(ZAP_COMMAND_EMPTY_CHARGE_EFFECT_MESSAGE)
+        );
+    }
+
+    #[test]
+    fn zap_command_positive_charge_decrements_charge_renders_item_and_spends_full_delay() {
+        let outcome = plan_zap_command_entry(ZapCommandEntryContext {
+            held_item_selection: selected_zap_item(Some(zap_charge_effect(2))),
+            ..zap_context()
+        });
+
+        assert_eq!(
+            outcome,
+            ZapCommandEntryOutcome {
+                decision: ZapCommandEntryDecision::ConsumeChargeAndZap {
+                    item_record: SELECTED_ZAP_ITEM_RECORD,
+                    effect_record: ZAP_CHARGE_EFFECT_RECORD,
+                },
+                message: None,
+                final_dos_return: ZAP_COMMAND_SUCCESS_DOS_RETURN,
+                visual_effect: Some(ZapVisualEffectPlan {
+                    item_record: SELECTED_ZAP_ITEM_RECORD,
+                    visual_effect_code: ZAP_ITEM_VISUAL_EFFECT_CODE,
+                }),
+                charge_update: Some(ZapItemChargeUpdate {
+                    effect_record: ZAP_CHARGE_EFFECT_RECORD,
+                    remaining_charges_after: 1,
+                }),
+                applied_turn_delay: Some(7),
+                accumulated_turn_delay: Some(27),
             }
         );
     }

@@ -469,6 +469,23 @@ translation.
   the same item, otherwise appends the left-hand item. After both branches, it
   calls the shared selection-menu helper with prompt `In hand: `, even when the
   menu has zero or one option, and returns the helper's selected item pointer.
+- `127b:21c4` (`14974` flat): zap command entry. Like the throw command, it
+  first checks whether the actor is the current actor and actor byte
+  `+30 & 0x04` is set; that path emits the current status notice and returns
+  `0`. It then looks up blocking actor effect code `0x0089` from the actor child
+  chain at `+08/+0a`; a match emits `too confused to zap!` and returns `0`.
+  Without an equipment/loadout block at `+1c/+1e`, it emits
+  `You have no hands!` and returns `0`. Otherwise it clears the shared selection
+  menu and calls the in-hand selector `127b:1fc3` with primary mask `0x8000`; a
+  null selection emits the global `Nothing chosen.` message and returns `0`.
+  A selected item looks up charge effect code `0x000c` from the item's child
+  chain at `+14/+16`; a missing effect emits `No charges on this puppy!` and
+  returns `0`. If the charge effect's word `+12` is zero, it emits
+  `Zero charges left!`, adds `2bd6:2237 / 2 + 1` to actor turn-delay word
+  `+24`, and returns `1`. Otherwise it calls the visual service
+  `041d:3223` with render code `0x03fc` for the selected item, decrements the
+  charge effect's word `+12`, adds the full `2bd6:2237` turn-delay cost to actor
+  word `+24`, and returns `1`.
 - `127b:4018` (`167c8` flat): carried-load score helper used by direct
   movement encumbrance. It starts with adventure-effect score helper
   `2bd6:2296` using effect code `0x0407` and base score `0`. When the actor's
@@ -1539,6 +1556,11 @@ translation.
   right/left hand filtering and direct-return/menu-opening rules from
   `127b:1fc3`, including the `In hand: ` prompt and the original menu path when
   a distinct nonmatching item occupies the other hand.
+- `qmajik::game::item_action::plan_zap_command_entry`: translated the zap
+  command gates and charge-handling tail from `127b:21c4`, including the
+  current-status and confusion blocks, in-hand selector mask `0x8000`, charge
+  effect code `0x000c`, zero-charge half-delay path, visual render code
+  `0x03fc`, and charge decrement/turn-delay updates.
 - `qmajik::game::viewport::{clamp_viewport_top, clamp_viewport_left}`:
   translations of clamp helpers `056b0` and `056dd`.
 - `qmajik::game::viewport::{ViewportWindow,
