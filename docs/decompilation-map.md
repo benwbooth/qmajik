@@ -873,7 +873,12 @@ translation.
   physical capacity, combat power, both recovery rates, and damage, and add
   full power to attack accuracy and line of sight; fixed profiles copy those
   bytes unchanged. Other body bytes in this region remain pending until their
-  gameplay callers are recovered.
+  gameplay callers are recovered. Body movement-delay byte `+19` is mirrored
+  into current movement-delay byte `+18`: fixed profiles copy definition byte
+  `+16`; scaled nonzero actor kinds use `max(definition byte +16 - power / 10,
+  1)`; scaled actor kind `0` copies definition byte `+16` while dungeon depth
+  is below `20`, otherwise uses `07a53(3) + 3` below depth `50`, `07a53(2) + 2`
+  below depth `70`, and `07a53(2)` at depth `70` or deeper.
 - `0f486`: interaction/inspect alignment-name helper. It checks the actor for
   illusion/disguise effect code `0x043d`; when present it rolls `07a53(9)` and
   uses the one-based result minus one as an index into the nine-entry alignment
@@ -1600,6 +1605,9 @@ translation.
   `scale_encounter_actor_body_effect_scores` translates the allocator's proven
   body effect-score base fields used by later physical capacity, combat power,
   recovery, attack accuracy, damage, line-of-sight, and absorption helpers.
+  `plan_encounter_actor_movement_delay` translates the allocator's body
+  movement-turn-delay base/current initialization, including scaled power
+  reduction and the special kind-zero dungeon-depth roll table.
   `encounter_actor_generation_attempt_limit`,
   `roll_encounter_actor_kind`, and
   `roll_initial_encounter_actor_kind_excluding_reserved` translate the setup

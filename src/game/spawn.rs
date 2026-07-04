@@ -76,6 +76,16 @@ pub const ENCOUNTER_ACTOR_POWER_HIT_DICE_DIVISOR: u8 = 10;
 pub const ENCOUNTER_ACTOR_MAGIC_ENERGY_BASE: u16 = 4;
 pub const ENCOUNTER_ACTOR_MAGIC_ENERGY_ROLL_LIMIT: u16 = 4;
 pub const ENCOUNTER_ACTOR_POWER_EFFECT_SCORE_DIVISOR: u8 = 5;
+pub const ENCOUNTER_ACTOR_MOVEMENT_DELAY_POWER_DIVISOR: u8 = 10;
+pub const ENCOUNTER_ACTOR_MOVEMENT_DELAY_MIN: u8 = 1;
+pub const ENCOUNTER_ACTOR_KIND_ZERO_MOVEMENT_DEPTH_A: i16 = 0x14;
+pub const ENCOUNTER_ACTOR_KIND_ZERO_MOVEMENT_DEPTH_B: i16 = 0x32;
+pub const ENCOUNTER_ACTOR_KIND_ZERO_MOVEMENT_DEPTH_C: i16 = 0x46;
+pub const ENCOUNTER_ACTOR_KIND_ZERO_MOVEMENT_ROLL_A_LIMIT: u16 = 3;
+pub const ENCOUNTER_ACTOR_KIND_ZERO_MOVEMENT_ROLL_A_BONUS: u8 = 3;
+pub const ENCOUNTER_ACTOR_KIND_ZERO_MOVEMENT_ROLL_B_LIMIT: u16 = 2;
+pub const ENCOUNTER_ACTOR_KIND_ZERO_MOVEMENT_ROLL_B_BONUS: u8 = 2;
+pub const ENCOUNTER_ACTOR_KIND_ZERO_MOVEMENT_ROLL_C_LIMIT: u16 = 2;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct SpawnCategoryRecord<'a> {
@@ -269,6 +279,25 @@ pub struct EncounterActorBodyEffectScores {
     pub damage_base: u8,
     pub line_of_sight_base: u8,
     pub damage_absorption_base: u8,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum EncounterActorMovementDelaySource {
+    FixedTemplate,
+    ScaledTemplateMinusPower,
+    KindZeroTemplate,
+    KindZeroDepthRollA,
+    KindZeroDepthRollB,
+    KindZeroDepthRollC,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct EncounterActorMovementDelayPlan {
+    pub source: EncounterActorMovementDelaySource,
+    pub power_reduction: u8,
+    pub random_roll: Option<u16>,
+    pub movement_turn_delay_base: u8,
+    pub current_movement_turn_delay_base: u8,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -1096,6 +1125,79 @@ pub const fn scale_encounter_actor_body_effect_scores(
         damage_base: template.damage_base.wrapping_add(power_score_bonus),
         line_of_sight_base: template.line_of_sight_base.wrapping_add(direct_power_bonus),
         damage_absorption_base: template.damage_absorption_base,
+    }
+}
+
+pub fn plan_encounter_actor_movement_delay<F>(
+    scaled_profile: bool,
+    actor_kind: u8,
+    power_level: u8,
+    current_dungeon_depth: i16,
+    template_movement_turn_delay_base: u8,
+    one_to_limit: &mut F,
+) -> EncounterActorMovementDelayPlan
+where
+    F: FnMut(u16) -> u16,
+{
+    let (source, power_reduction, random_roll, movement_turn_delay_base) = if !scaled_profile {
+        (
+            EncounterActorMovementDelaySource::FixedTemplate,
+            0,
+            None,
+            template_movement_turn_delay_base,
+        )
+    } else if actor_kind != 0 {
+        let power_reduction = power_level / ENCOUNTER_ACTOR_MOVEMENT_DELAY_POWER_DIVISOR;
+        let reduced = i16::from(template_movement_turn_delay_base) - i16::from(power_reduction);
+        (
+            EncounterActorMovementDelaySource::ScaledTemplateMinusPower,
+            power_reduction,
+            None,
+            if reduced < i16::from(ENCOUNTER_ACTOR_MOVEMENT_DELAY_MIN) {
+                ENCOUNTER_ACTOR_MOVEMENT_DELAY_MIN
+            } else {
+                reduced as u8
+            },
+        )
+    } else if current_dungeon_depth < ENCOUNTER_ACTOR_KIND_ZERO_MOVEMENT_DEPTH_A {
+        (
+            EncounterActorMovementDelaySource::KindZeroTemplate,
+            0,
+            None,
+            template_movement_turn_delay_base,
+        )
+    } else if current_dungeon_depth < ENCOUNTER_ACTOR_KIND_ZERO_MOVEMENT_DEPTH_B {
+        let roll = one_to_limit(ENCOUNTER_ACTOR_KIND_ZERO_MOVEMENT_ROLL_A_LIMIT);
+        (
+            EncounterActorMovementDelaySource::KindZeroDepthRollA,
+            0,
+            Some(roll),
+            (roll as u8).wrapping_add(ENCOUNTER_ACTOR_KIND_ZERO_MOVEMENT_ROLL_A_BONUS),
+        )
+    } else if current_dungeon_depth < ENCOUNTER_ACTOR_KIND_ZERO_MOVEMENT_DEPTH_C {
+        let roll = one_to_limit(ENCOUNTER_ACTOR_KIND_ZERO_MOVEMENT_ROLL_B_LIMIT);
+        (
+            EncounterActorMovementDelaySource::KindZeroDepthRollB,
+            0,
+            Some(roll),
+            (roll as u8).wrapping_add(ENCOUNTER_ACTOR_KIND_ZERO_MOVEMENT_ROLL_B_BONUS),
+        )
+    } else {
+        let roll = one_to_limit(ENCOUNTER_ACTOR_KIND_ZERO_MOVEMENT_ROLL_C_LIMIT);
+        (
+            EncounterActorMovementDelaySource::KindZeroDepthRollC,
+            0,
+            Some(roll),
+            roll as u8,
+        )
+    };
+
+    EncounterActorMovementDelayPlan {
+        source,
+        power_reduction,
+        random_roll,
+        movement_turn_delay_base,
+        current_movement_turn_delay_base: movement_turn_delay_base,
     }
 }
 
@@ -3449,6 +3551,116 @@ mod tests {
                 line_of_sight_base: 0x0d,
                 damage_absorption_base: 0xee,
             }
+        );
+    }
+
+    #[test]
+    fn plan_encounter_actor_movement_delay_copies_fixed_template() {
+        let mut one_to_limit =
+            |_| -> u16 { panic!("fixed profile movement delay should not roll") };
+
+        assert_eq!(
+            plan_encounter_actor_movement_delay(false, 0, 30, 99, 12, &mut one_to_limit),
+            EncounterActorMovementDelayPlan {
+                source: EncounterActorMovementDelaySource::FixedTemplate,
+                power_reduction: 0,
+                random_roll: None,
+                movement_turn_delay_base: 12,
+                current_movement_turn_delay_base: 12,
+            }
+        );
+    }
+
+    #[test]
+    fn plan_encounter_actor_movement_delay_reduces_scaled_nonzero_kind_by_power_tier() {
+        let mut one_to_limit =
+            |_| -> u16 { panic!("nonzero actor-kind movement delay should not roll") };
+
+        assert_eq!(
+            plan_encounter_actor_movement_delay(true, 7, 29, 99, 12, &mut one_to_limit),
+            EncounterActorMovementDelayPlan {
+                source: EncounterActorMovementDelaySource::ScaledTemplateMinusPower,
+                power_reduction: 2,
+                random_roll: None,
+                movement_turn_delay_base: 10,
+                current_movement_turn_delay_base: 10,
+            }
+        );
+        assert_eq!(
+            plan_encounter_actor_movement_delay(true, 7, 30, 99, 2, &mut one_to_limit),
+            EncounterActorMovementDelayPlan {
+                source: EncounterActorMovementDelaySource::ScaledTemplateMinusPower,
+                power_reduction: 3,
+                random_roll: None,
+                movement_turn_delay_base: ENCOUNTER_ACTOR_MOVEMENT_DELAY_MIN,
+                current_movement_turn_delay_base: ENCOUNTER_ACTOR_MOVEMENT_DELAY_MIN,
+            }
+        );
+    }
+
+    #[test]
+    fn plan_encounter_actor_movement_delay_kind_zero_uses_template_before_depth_threshold() {
+        let mut one_to_limit =
+            |_| -> u16 { panic!("shallow kind-zero movement delay should not roll") };
+
+        assert_eq!(
+            plan_encounter_actor_movement_delay(true, 0, 29, 19, 12, &mut one_to_limit),
+            EncounterActorMovementDelayPlan {
+                source: EncounterActorMovementDelaySource::KindZeroTemplate,
+                power_reduction: 0,
+                random_roll: None,
+                movement_turn_delay_base: 12,
+                current_movement_turn_delay_base: 12,
+            }
+        );
+    }
+
+    #[test]
+    fn plan_encounter_actor_movement_delay_kind_zero_depth_rolls_match_original_thresholds() {
+        let mut limits = Vec::new();
+        let mut rolls = [2, 1, 2].into_iter();
+        let mut one_to_limit = |limit| {
+            limits.push(limit);
+            rolls.next().unwrap()
+        };
+
+        assert_eq!(
+            plan_encounter_actor_movement_delay(true, 0, 29, 20, 12, &mut one_to_limit),
+            EncounterActorMovementDelayPlan {
+                source: EncounterActorMovementDelaySource::KindZeroDepthRollA,
+                power_reduction: 0,
+                random_roll: Some(2),
+                movement_turn_delay_base: 5,
+                current_movement_turn_delay_base: 5,
+            }
+        );
+        assert_eq!(
+            plan_encounter_actor_movement_delay(true, 0, 29, 50, 12, &mut one_to_limit),
+            EncounterActorMovementDelayPlan {
+                source: EncounterActorMovementDelaySource::KindZeroDepthRollB,
+                power_reduction: 0,
+                random_roll: Some(1),
+                movement_turn_delay_base: 3,
+                current_movement_turn_delay_base: 3,
+            }
+        );
+        assert_eq!(
+            plan_encounter_actor_movement_delay(true, 0, 29, 70, 12, &mut one_to_limit),
+            EncounterActorMovementDelayPlan {
+                source: EncounterActorMovementDelaySource::KindZeroDepthRollC,
+                power_reduction: 0,
+                random_roll: Some(2),
+                movement_turn_delay_base: 2,
+                current_movement_turn_delay_base: 2,
+            }
+        );
+        assert_eq!(
+            limits,
+            [
+                ENCOUNTER_ACTOR_KIND_ZERO_MOVEMENT_ROLL_A_LIMIT,
+                ENCOUNTER_ACTOR_KIND_ZERO_MOVEMENT_ROLL_B_LIMIT,
+                ENCOUNTER_ACTOR_KIND_ZERO_MOVEMENT_ROLL_C_LIMIT,
+            ]
         );
     }
 
