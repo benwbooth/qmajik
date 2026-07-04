@@ -861,7 +861,10 @@ translation.
   definition word `+0c` as the base, definition word `+08 + power / 10` as the
   count, and definition word `+0a` as the roll limit; fixed profiles pass the
   same base and limit but use definition word `+08` unchanged. The result is
-  written to both body max and current hit-point words `+0e/+10`.
+  written to both body max and current hit-point words `+0e/+10`. Both profile
+  paths later call the same helper with base `4`, count actor power byte `+28`,
+  and limit `4`; the low result byte initializes both body max and current
+  magic-energy bytes `+12/+13`.
 - `0f486`: interaction/inspect alignment-name helper. It checks the actor for
   illusion/disguise effect code `0x043d`; when present it rolls `07a53(9)` and
   uses the one-based result minus one as an index into the nine-entry alignment
@@ -1582,6 +1585,9 @@ translation.
   dice request for scaled and fixed profiles, reusing the recovered
   `roll_sum_with` behavior and mirroring the result into max/current hit
   points.
+  `roll_encounter_actor_magic_energy` translates the allocator's body
+  max/current magic-energy dice request, including low-byte preservation of the
+  shared dice helper result.
   `encounter_actor_generation_attempt_limit`,
   `roll_encounter_actor_kind`, and
   `roll_initial_encounter_actor_kind_excluding_reserved` translate the setup

@@ -73,6 +73,8 @@ pub const ENCOUNTER_ACTOR_SCALED_PROFILE_FLAG: u16 = 0x0001;
 pub const ENCOUNTER_ACTOR_SCALED_POWER_ROLL_LIMIT: u16 = 4;
 pub const ENCOUNTER_ACTOR_FIXED_POWER_ROLL_LIMIT: u16 = 5;
 pub const ENCOUNTER_ACTOR_POWER_HIT_DICE_DIVISOR: u8 = 10;
+pub const ENCOUNTER_ACTOR_MAGIC_ENERGY_BASE: u16 = 4;
+pub const ENCOUNTER_ACTOR_MAGIC_ENERGY_ROLL_LIMIT: u16 = 4;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct SpawnCategoryRecord<'a> {
@@ -225,6 +227,13 @@ pub struct EncounterActorHitPointRollPlan {
     pub hit_dice_count: u16,
     pub max_hit_points: u16,
     pub current_hit_points: u16,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct EncounterActorMagicEnergyRollPlan {
+    pub power_level: u8,
+    pub max_magic_energy: u8,
+    pub current_magic_energy: u8,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -997,6 +1006,27 @@ where
         hit_dice_count,
         max_hit_points,
         current_hit_points: max_hit_points,
+    }
+}
+
+pub fn roll_encounter_actor_magic_energy<F>(
+    power_level: u8,
+    one_to_limit: &mut F,
+) -> EncounterActorMagicEnergyRollPlan
+where
+    F: FnMut(u16) -> u16,
+{
+    let max_magic_energy = roll_sum_with(
+        ENCOUNTER_ACTOR_MAGIC_ENERGY_BASE,
+        power_level as i16,
+        ENCOUNTER_ACTOR_MAGIC_ENERGY_ROLL_LIMIT,
+        one_to_limit,
+    ) as u8;
+
+    EncounterActorMagicEnergyRollPlan {
+        power_level,
+        max_magic_energy,
+        current_magic_energy: max_magic_energy,
     }
 }
 
@@ -3229,6 +3259,47 @@ mod tests {
             }
         );
         assert_eq!(calls, 0);
+    }
+
+    #[test]
+    fn roll_encounter_actor_magic_energy_uses_power_as_dice_count() {
+        let mut limits = Vec::new();
+        let mut rolls = [1, 4, 2].into_iter();
+        let mut one_to_limit = |limit| {
+            limits.push(limit);
+            rolls.next().unwrap()
+        };
+
+        assert_eq!(
+            roll_encounter_actor_magic_energy(3, &mut one_to_limit),
+            EncounterActorMagicEnergyRollPlan {
+                power_level: 3,
+                max_magic_energy: 11,
+                current_magic_energy: 11,
+            }
+        );
+        assert_eq!(
+            limits,
+            [
+                ENCOUNTER_ACTOR_MAGIC_ENERGY_ROLL_LIMIT,
+                ENCOUNTER_ACTOR_MAGIC_ENERGY_ROLL_LIMIT,
+                ENCOUNTER_ACTOR_MAGIC_ENERGY_ROLL_LIMIT,
+            ]
+        );
+    }
+
+    #[test]
+    fn roll_encounter_actor_magic_energy_preserves_low_byte_of_roll_sum() {
+        let mut one_to_limit = |_| ENCOUNTER_ACTOR_MAGIC_ENERGY_ROLL_LIMIT;
+
+        assert_eq!(
+            roll_encounter_actor_magic_energy(0xff, &mut one_to_limit),
+            EncounterActorMagicEnergyRollPlan {
+                power_level: 0xff,
+                max_magic_energy: 0,
+                current_magic_energy: 0,
+            }
+        );
     }
 
     #[test]
