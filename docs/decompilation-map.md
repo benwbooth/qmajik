@@ -829,6 +829,12 @@ translation.
   arguments call `0fa7f(kind, power_depth)`, return null when the eligible count
   is zero, and otherwise roll `07a53(count) - 1`. Explicit kind, variant, and
   subtype arguments are preserved while the normalized power/depth still caps.
+  The translated actor-chain setup decodes clone count as definition word `+30`
+  bits `10..11` plus one, clears links for the first allocated actor, and
+  inserts later clones after the local chain head by copying the old head-next
+  link into the clone, setting clone previous to the head, fixing the old
+  head-next previous link when present, and then making the head point to the
+  clone.
 - `0f486`: interaction/inspect alignment-name helper. It checks the actor for
   illusion/disguise effect code `0x043d`; when present it rolls `07a53(9)` and
   uses the one-based result minus one as an index into the nine-entry alignment
@@ -1526,6 +1532,10 @@ translation.
   prologue of allocator `0f48:0c1d`, including current-depth defaulting,
   max-power capping, auto actor-kind rolls, auto variant selection, and the
   no-eligible-variant null return.
+  `encounter_actor_allocation_clone_count` and
+  `insert_allocated_encounter_actor_after_chain_head` translate the allocator's
+  local actor-chain setup and clone insertion before identity/body fields are
+  initialized.
   `encounter_actor_generation_attempt_limit`,
   `roll_encounter_actor_kind`, and
   `roll_initial_encounter_actor_kind_excluding_reserved` translate the setup

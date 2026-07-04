@@ -55,6 +55,8 @@ pub const ENCOUNTER_GROUP_FOLLOWER_POWER_REDUCTION_DIVISOR: i16 = 0x04;
 pub const ENCOUNTER_GROUP_COMPLETION_POWER_DIVISOR: i16 = 0x03;
 pub const ENCOUNTER_ACTOR_TURN_DELAY_ROLL_LIMIT: u16 = 0x0a;
 pub const ENCOUNTER_ACTOR_TURN_DELAY_BONUS: u16 = 0x0001;
+pub const ENCOUNTER_ACTOR_CLONE_COUNT_MASK: u16 = 0x0c00;
+pub const ENCOUNTER_ACTOR_CLONE_COUNT_SHIFT: u16 = 10;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct SpawnCategoryRecord<'a> {
@@ -112,6 +114,21 @@ pub struct EncounterActorAllocationResolution {
     pub rolled_actor_kind: Option<i16>,
     pub eligible_variant_count: Option<usize>,
     pub rolled_variant_index: Option<i16>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct EncounterActorAllocationChainNode {
+    pub next: Option<usize>,
+    pub previous: Option<usize>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct EncounterActorAllocationChainInsertion {
+    pub chain_head: usize,
+    pub inserted_actor: usize,
+    pub old_head_next: Option<usize>,
+    pub inserted_actor_became_head: bool,
+    pub updated_old_head_next_previous: bool,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -592,6 +609,64 @@ where
         rolled_actor_kind,
         eligible_variant_count,
         rolled_variant_index,
+    })
+}
+
+pub const fn encounter_actor_allocation_clone_count(definition_flags_word_30: u16) -> usize {
+    (((definition_flags_word_30 & ENCOUNTER_ACTOR_CLONE_COUNT_MASK)
+        >> ENCOUNTER_ACTOR_CLONE_COUNT_SHIFT) as usize)
+        + 1
+}
+
+pub fn insert_allocated_encounter_actor_after_chain_head(
+    chain: &mut [EncounterActorAllocationChainNode],
+    chain_head: &mut Option<usize>,
+    inserted_actor: usize,
+) -> Option<EncounterActorAllocationChainInsertion> {
+    chain.get(inserted_actor)?;
+
+    let Some(head_index) = *chain_head else {
+        let actor = chain.get_mut(inserted_actor)?;
+        actor.next = None;
+        actor.previous = None;
+        *chain_head = Some(inserted_actor);
+        return Some(EncounterActorAllocationChainInsertion {
+            chain_head: inserted_actor,
+            inserted_actor,
+            old_head_next: None,
+            inserted_actor_became_head: true,
+            updated_old_head_next_previous: false,
+        });
+    };
+
+    if head_index == inserted_actor || head_index >= chain.len() {
+        return None;
+    }
+
+    let old_head_next = chain[head_index].next;
+    let actor = chain.get_mut(inserted_actor)?;
+    actor.next = old_head_next;
+    actor.previous = Some(head_index);
+
+    let updated_old_head_next_previous = if let Some(old_head_next) = old_head_next {
+        if let Some(old_next_actor) = chain.get_mut(old_head_next) {
+            old_next_actor.previous = Some(inserted_actor);
+            true
+        } else {
+            false
+        }
+    } else {
+        false
+    };
+
+    chain[head_index].next = Some(inserted_actor);
+
+    Some(EncounterActorAllocationChainInsertion {
+        chain_head: head_index,
+        inserted_actor,
+        old_head_next,
+        inserted_actor_became_head: false,
+        updated_old_head_next_previous,
     })
 }
 
@@ -2269,6 +2344,110 @@ mod tests {
             Err(EncounterActorAllocationResolutionError::NoEligibleVariant)
         );
         assert_eq!(count_calls, [(4, 12)]);
+    }
+
+    #[test]
+    fn encounter_actor_allocation_clone_count_decodes_definition_flag_bits() {
+        assert_eq!(encounter_actor_allocation_clone_count(0x0000), 1);
+        assert_eq!(encounter_actor_allocation_clone_count(0x0400), 2);
+        assert_eq!(encounter_actor_allocation_clone_count(0x0800), 3);
+        assert_eq!(encounter_actor_allocation_clone_count(0x0c00), 4);
+        assert_eq!(encounter_actor_allocation_clone_count(0xf3ff), 1);
+    }
+
+    #[test]
+    fn insert_allocated_encounter_actor_after_chain_head_initializes_first_actor() {
+        let mut chain = [EncounterActorAllocationChainNode {
+            next: Some(99),
+            previous: Some(99),
+        }];
+        let mut head = None;
+
+        assert_eq!(
+            insert_allocated_encounter_actor_after_chain_head(&mut chain, &mut head, 0),
+            Some(EncounterActorAllocationChainInsertion {
+                chain_head: 0,
+                inserted_actor: 0,
+                old_head_next: None,
+                inserted_actor_became_head: true,
+                updated_old_head_next_previous: false,
+            })
+        );
+        assert_eq!(head, Some(0));
+        assert_eq!(chain[0], EncounterActorAllocationChainNode::default());
+    }
+
+    #[test]
+    fn insert_allocated_encounter_actor_after_chain_head_splices_after_existing_head() {
+        let mut chain = [
+            EncounterActorAllocationChainNode {
+                next: Some(1),
+                previous: None,
+            },
+            EncounterActorAllocationChainNode {
+                next: None,
+                previous: Some(0),
+            },
+            EncounterActorAllocationChainNode::default(),
+        ];
+        let mut head = Some(0);
+
+        assert_eq!(
+            insert_allocated_encounter_actor_after_chain_head(&mut chain, &mut head, 2),
+            Some(EncounterActorAllocationChainInsertion {
+                chain_head: 0,
+                inserted_actor: 2,
+                old_head_next: Some(1),
+                inserted_actor_became_head: false,
+                updated_old_head_next_previous: true,
+            })
+        );
+        assert_eq!(head, Some(0));
+        assert_eq!(chain[0].next, Some(2));
+        assert_eq!(
+            chain[2],
+            EncounterActorAllocationChainNode {
+                next: Some(1),
+                previous: Some(0),
+            }
+        );
+        assert_eq!(chain[1].previous, Some(2));
+    }
+
+    #[test]
+    fn insert_allocated_encounter_actor_after_chain_head_ignores_invalid_old_next_safely() {
+        let mut chain = [
+            EncounterActorAllocationChainNode {
+                next: Some(9),
+                previous: None,
+            },
+            EncounterActorAllocationChainNode::default(),
+        ];
+        let mut head = Some(0);
+
+        assert_eq!(
+            insert_allocated_encounter_actor_after_chain_head(&mut chain, &mut head, 1),
+            Some(EncounterActorAllocationChainInsertion {
+                chain_head: 0,
+                inserted_actor: 1,
+                old_head_next: Some(9),
+                inserted_actor_became_head: false,
+                updated_old_head_next_previous: false,
+            })
+        );
+        assert_eq!(chain[0].next, Some(1));
+        assert_eq!(
+            chain[1],
+            EncounterActorAllocationChainNode {
+                next: Some(9),
+                previous: Some(0),
+            }
+        );
+        let mut invalid_head = Some(9);
+        assert_eq!(
+            insert_allocated_encounter_actor_after_chain_head(&mut chain, &mut invalid_head, 1),
+            None
+        );
     }
 
     #[test]
