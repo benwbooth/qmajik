@@ -22,12 +22,20 @@ pub const ACTOR_DEATH_RANDOM_DROP_CATEGORY_INDEX: i16 = 0;
 pub const ACTOR_DEATH_RANDOM_DROP_VARIANT_INDEX: i16 = 0;
 pub const ACTOR_DEATH_RANDOM_DROP_EFFECT_WORD: i16 = 0;
 pub const ACTOR_DEATH_RANDOM_DROP_MARKER_KIND: u16 = 0x008d;
+pub const ACTOR_DEATH_TAMED_FOLLOW_EFFECT_KIND: u16 = 0x0058;
+pub const ACTOR_DEATH_TAMED_STANDOFF_EFFECT_KIND: u16 = 0x0059;
+pub const ACTOR_DEATH_TAMED_TARGETING_EFFECT_KIND: u16 = 0x0081;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ActorDeathMessage {
     PlayerDied,
     PressEscapeKey,
     PetMistreatment,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ActorDeathDiagnosticMessage {
+    MissingTamedFollowEffectKm1,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -94,6 +102,48 @@ pub struct ActorDeathRandomDropPlan {
     pub allocated_drop_record_index: Option<usize>,
     pub marker_attachment_call: Option<ActorDeathRandomDropMarkerAttachmentCall>,
     pub placement_call: Option<ActorDeathRecordPlacementCall>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct ActorDeathTargetCleanupActor {
+    pub next_actor_record_index: Option<usize>,
+    /// Original actor target pair at words `+10/+12`.
+    pub active_target_record_index: Option<usize>,
+    /// Original actor target pair at words `+0c/+0e`.
+    pub pending_tamed_target_record_index: Option<usize>,
+    /// Original actor child/effect head pair at words `+08/+0a`.
+    pub child_effect_head_record_index: Option<usize>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct ActorDeathTamedChildEffectRecord {
+    pub next_child_effect_record_index: Option<usize>,
+    pub previous_child_effect_record_index: Option<usize>,
+    /// Original child/effect word `+08`.
+    pub effect_kind_word_08: u16,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ActorDeathTamedChildEffectLookupCall {
+    pub actor_record_index: usize,
+    pub child_effect_kind: u16,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ActorDeathTamedChildEffectRemovalCall {
+    pub actor_record_index: usize,
+    pub child_effect_record_index: usize,
+    pub child_effect_kind: u16,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ActorDeathTargetReferenceCleanup {
+    pub actor_record_index: usize,
+    pub cleared_active_target: bool,
+    pub cleared_pending_tamed_target: bool,
+    pub tamed_child_effect_lookup_calls: Vec<ActorDeathTamedChildEffectLookupCall>,
+    pub tamed_child_effect_removal_calls: Vec<ActorDeathTamedChildEffectRemovalCall>,
+    pub diagnostic_message: Option<ActorDeathDiagnosticMessage>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -496,6 +546,172 @@ where
         marker_attachment_call,
         placement_call,
     }
+}
+
+/// Recovered from the actor-list target cleanup at `0f48:1e3f`.
+///
+/// The original walks the global actor list, clears any active target
+/// `+10/+12` that still points at the defeated actor, and for matching pending
+/// tamed target links `+0c/+0e` it also removes the tamed follow, standoff, and
+/// one targeting child effect from the surviving actor.
+pub fn cleanup_actor_death_target_references(
+    actors: &mut [ActorDeathTargetCleanupActor],
+    child_effects: &mut [ActorDeathTamedChildEffectRecord],
+    actor_list_head_record_index: Option<usize>,
+    defeated_actor_record_index: usize,
+) -> Vec<ActorDeathTargetReferenceCleanup> {
+    let mut cleanups = Vec::new();
+    let mut cursor = actor_list_head_record_index;
+
+    while let Some(actor_record_index) = cursor {
+        let Some(actor) = actors.get_mut(actor_record_index) else {
+            break;
+        };
+        cursor = actor.next_actor_record_index;
+
+        let mut cleared_active_target = false;
+        if actor.active_target_record_index == Some(defeated_actor_record_index) {
+            actor.active_target_record_index = None;
+            cleared_active_target = true;
+        }
+
+        let mut cleared_pending_tamed_target = false;
+        let mut tamed_child_effect_lookup_calls = Vec::new();
+        let mut tamed_child_effect_removal_calls = Vec::new();
+        let mut diagnostic_message = None;
+
+        if actor.pending_tamed_target_record_index == Some(defeated_actor_record_index) {
+            actor.pending_tamed_target_record_index = None;
+            cleared_pending_tamed_target = true;
+
+            if remove_actor_death_tamed_child_effect(
+                actor_record_index,
+                &mut actor.child_effect_head_record_index,
+                child_effects,
+                ACTOR_DEATH_TAMED_FOLLOW_EFFECT_KIND,
+                &mut tamed_child_effect_lookup_calls,
+                &mut tamed_child_effect_removal_calls,
+            )
+            .is_none()
+            {
+                diagnostic_message = Some(ActorDeathDiagnosticMessage::MissingTamedFollowEffectKm1);
+            }
+
+            remove_actor_death_tamed_child_effect(
+                actor_record_index,
+                &mut actor.child_effect_head_record_index,
+                child_effects,
+                ACTOR_DEATH_TAMED_STANDOFF_EFFECT_KIND,
+                &mut tamed_child_effect_lookup_calls,
+                &mut tamed_child_effect_removal_calls,
+            );
+
+            remove_actor_death_tamed_child_effect(
+                actor_record_index,
+                &mut actor.child_effect_head_record_index,
+                child_effects,
+                ACTOR_DEATH_TAMED_TARGETING_EFFECT_KIND,
+                &mut tamed_child_effect_lookup_calls,
+                &mut tamed_child_effect_removal_calls,
+            );
+        }
+
+        if cleared_active_target || cleared_pending_tamed_target {
+            cleanups.push(ActorDeathTargetReferenceCleanup {
+                actor_record_index,
+                cleared_active_target,
+                cleared_pending_tamed_target,
+                tamed_child_effect_lookup_calls,
+                tamed_child_effect_removal_calls,
+                diagnostic_message,
+            });
+        }
+    }
+
+    cleanups
+}
+
+fn remove_actor_death_tamed_child_effect(
+    actor_record_index: usize,
+    child_effect_head_record_index: &mut Option<usize>,
+    child_effects: &mut [ActorDeathTamedChildEffectRecord],
+    child_effect_kind: u16,
+    lookup_calls: &mut Vec<ActorDeathTamedChildEffectLookupCall>,
+    removal_calls: &mut Vec<ActorDeathTamedChildEffectRemovalCall>,
+) -> Option<usize> {
+    lookup_calls.push(ActorDeathTamedChildEffectLookupCall {
+        actor_record_index,
+        child_effect_kind,
+    });
+
+    let child_effect_record_index = find_actor_death_tamed_child_effect(
+        *child_effect_head_record_index,
+        child_effects,
+        child_effect_kind,
+    )?;
+    detach_actor_death_tamed_child_effect(
+        child_effect_head_record_index,
+        child_effects,
+        child_effect_record_index,
+    );
+    removal_calls.push(ActorDeathTamedChildEffectRemovalCall {
+        actor_record_index,
+        child_effect_record_index,
+        child_effect_kind,
+    });
+    Some(child_effect_record_index)
+}
+
+fn find_actor_death_tamed_child_effect(
+    mut cursor: Option<usize>,
+    child_effects: &[ActorDeathTamedChildEffectRecord],
+    child_effect_kind: u16,
+) -> Option<usize> {
+    while let Some(child_effect_record_index) = cursor {
+        let child_effect = child_effects.get(child_effect_record_index)?;
+        if child_effect.effect_kind_word_08 == child_effect_kind {
+            return Some(child_effect_record_index);
+        }
+
+        cursor = child_effect.next_child_effect_record_index;
+    }
+
+    None
+}
+
+fn detach_actor_death_tamed_child_effect(
+    child_effect_head_record_index: &mut Option<usize>,
+    child_effects: &mut [ActorDeathTamedChildEffectRecord],
+    child_effect_record_index: usize,
+) -> bool {
+    let Some(child_effect) = child_effects.get(child_effect_record_index) else {
+        return false;
+    };
+    let previous = child_effect.previous_child_effect_record_index;
+    let next = child_effect.next_child_effect_record_index;
+
+    if let Some(previous) = previous {
+        let Some(previous_child_effect) = child_effects.get_mut(previous) else {
+            return false;
+        };
+        previous_child_effect.next_child_effect_record_index = next;
+    } else if *child_effect_head_record_index == Some(child_effect_record_index) {
+        *child_effect_head_record_index = next;
+    }
+
+    if let Some(next) = next {
+        let Some(next_child_effect) = child_effects.get_mut(next) else {
+            return false;
+        };
+        next_child_effect.previous_child_effect_record_index = previous;
+    }
+
+    let Some(child_effect) = child_effects.get_mut(child_effect_record_index) else {
+        return false;
+    };
+    child_effect.next_child_effect_record_index = None;
+    child_effect.previous_child_effect_record_index = None;
+    true
 }
 
 /// Recovered from `0f48:1c2b`.
@@ -1004,6 +1220,285 @@ mod tests {
                     position: death_position(),
                 }),
             }
+        );
+    }
+
+    #[test]
+    fn actor_death_target_cleanup_follows_actor_list_and_clears_active_targets() {
+        let mut actors = vec![
+            ActorDeathTargetCleanupActor {
+                active_target_record_index: Some(7),
+                ..ActorDeathTargetCleanupActor::default()
+            },
+            ActorDeathTargetCleanupActor {
+                next_actor_record_index: Some(2),
+                active_target_record_index: Some(7),
+                pending_tamed_target_record_index: Some(30),
+                ..ActorDeathTargetCleanupActor::default()
+            },
+            ActorDeathTargetCleanupActor {
+                active_target_record_index: Some(7),
+                ..ActorDeathTargetCleanupActor::default()
+            },
+        ];
+        let mut child_effects = Vec::new();
+
+        let cleanups =
+            cleanup_actor_death_target_references(&mut actors, &mut child_effects, Some(1), 7);
+
+        assert_eq!(
+            cleanups,
+            vec![
+                ActorDeathTargetReferenceCleanup {
+                    actor_record_index: 1,
+                    cleared_active_target: true,
+                    cleared_pending_tamed_target: false,
+                    tamed_child_effect_lookup_calls: Vec::new(),
+                    tamed_child_effect_removal_calls: Vec::new(),
+                    diagnostic_message: None,
+                },
+                ActorDeathTargetReferenceCleanup {
+                    actor_record_index: 2,
+                    cleared_active_target: true,
+                    cleared_pending_tamed_target: false,
+                    tamed_child_effect_lookup_calls: Vec::new(),
+                    tamed_child_effect_removal_calls: Vec::new(),
+                    diagnostic_message: None,
+                },
+            ]
+        );
+        assert_eq!(actors[0].active_target_record_index, Some(7));
+        assert_eq!(actors[1].active_target_record_index, None);
+        assert_eq!(actors[1].pending_tamed_target_record_index, Some(30));
+        assert_eq!(actors[2].active_target_record_index, None);
+    }
+
+    #[test]
+    fn actor_death_target_cleanup_clears_tamed_target_and_removes_child_effects() {
+        let mut actors = vec![ActorDeathTargetCleanupActor {
+            pending_tamed_target_record_index: Some(7),
+            child_effect_head_record_index: Some(0),
+            ..ActorDeathTargetCleanupActor::default()
+        }];
+        let mut child_effects = vec![
+            ActorDeathTamedChildEffectRecord {
+                next_child_effect_record_index: Some(1),
+                effect_kind_word_08: ACTOR_DEATH_TAMED_FOLLOW_EFFECT_KIND,
+                ..ActorDeathTamedChildEffectRecord::default()
+            },
+            ActorDeathTamedChildEffectRecord {
+                next_child_effect_record_index: Some(2),
+                previous_child_effect_record_index: Some(0),
+                effect_kind_word_08: ACTOR_DEATH_TAMED_STANDOFF_EFFECT_KIND,
+            },
+            ActorDeathTamedChildEffectRecord {
+                next_child_effect_record_index: Some(3),
+                previous_child_effect_record_index: Some(1),
+                effect_kind_word_08: ACTOR_DEATH_TAMED_TARGETING_EFFECT_KIND,
+            },
+            ActorDeathTamedChildEffectRecord {
+                previous_child_effect_record_index: Some(2),
+                effect_kind_word_08: 0x9999,
+                ..ActorDeathTamedChildEffectRecord::default()
+            },
+        ];
+
+        let cleanups =
+            cleanup_actor_death_target_references(&mut actors, &mut child_effects, Some(0), 7);
+
+        assert_eq!(
+            cleanups,
+            vec![ActorDeathTargetReferenceCleanup {
+                actor_record_index: 0,
+                cleared_active_target: false,
+                cleared_pending_tamed_target: true,
+                tamed_child_effect_lookup_calls: vec![
+                    ActorDeathTamedChildEffectLookupCall {
+                        actor_record_index: 0,
+                        child_effect_kind: ACTOR_DEATH_TAMED_FOLLOW_EFFECT_KIND,
+                    },
+                    ActorDeathTamedChildEffectLookupCall {
+                        actor_record_index: 0,
+                        child_effect_kind: ACTOR_DEATH_TAMED_STANDOFF_EFFECT_KIND,
+                    },
+                    ActorDeathTamedChildEffectLookupCall {
+                        actor_record_index: 0,
+                        child_effect_kind: ACTOR_DEATH_TAMED_TARGETING_EFFECT_KIND,
+                    },
+                ],
+                tamed_child_effect_removal_calls: vec![
+                    ActorDeathTamedChildEffectRemovalCall {
+                        actor_record_index: 0,
+                        child_effect_record_index: 0,
+                        child_effect_kind: ACTOR_DEATH_TAMED_FOLLOW_EFFECT_KIND,
+                    },
+                    ActorDeathTamedChildEffectRemovalCall {
+                        actor_record_index: 0,
+                        child_effect_record_index: 1,
+                        child_effect_kind: ACTOR_DEATH_TAMED_STANDOFF_EFFECT_KIND,
+                    },
+                    ActorDeathTamedChildEffectRemovalCall {
+                        actor_record_index: 0,
+                        child_effect_record_index: 2,
+                        child_effect_kind: ACTOR_DEATH_TAMED_TARGETING_EFFECT_KIND,
+                    },
+                ],
+                diagnostic_message: None,
+            }]
+        );
+        assert_eq!(actors[0].pending_tamed_target_record_index, None);
+        assert_eq!(actors[0].child_effect_head_record_index, Some(3));
+        assert_eq!(
+            child_effects[0],
+            ActorDeathTamedChildEffectRecord {
+                effect_kind_word_08: ACTOR_DEATH_TAMED_FOLLOW_EFFECT_KIND,
+                ..ActorDeathTamedChildEffectRecord::default()
+            }
+        );
+        assert_eq!(
+            child_effects[1],
+            ActorDeathTamedChildEffectRecord {
+                effect_kind_word_08: ACTOR_DEATH_TAMED_STANDOFF_EFFECT_KIND,
+                ..ActorDeathTamedChildEffectRecord::default()
+            }
+        );
+        assert_eq!(
+            child_effects[2],
+            ActorDeathTamedChildEffectRecord {
+                effect_kind_word_08: ACTOR_DEATH_TAMED_TARGETING_EFFECT_KIND,
+                ..ActorDeathTamedChildEffectRecord::default()
+            }
+        );
+        assert_eq!(
+            child_effects[3],
+            ActorDeathTamedChildEffectRecord {
+                previous_child_effect_record_index: None,
+                effect_kind_word_08: 0x9999,
+                ..ActorDeathTamedChildEffectRecord::default()
+            }
+        );
+    }
+
+    #[test]
+    fn actor_death_target_cleanup_reports_missing_tamed_follow_effect() {
+        let mut actors = vec![ActorDeathTargetCleanupActor {
+            pending_tamed_target_record_index: Some(7),
+            child_effect_head_record_index: Some(0),
+            ..ActorDeathTargetCleanupActor::default()
+        }];
+        let mut child_effects = vec![
+            ActorDeathTamedChildEffectRecord {
+                next_child_effect_record_index: Some(1),
+                effect_kind_word_08: ACTOR_DEATH_TAMED_STANDOFF_EFFECT_KIND,
+                ..ActorDeathTamedChildEffectRecord::default()
+            },
+            ActorDeathTamedChildEffectRecord {
+                previous_child_effect_record_index: Some(0),
+                effect_kind_word_08: ACTOR_DEATH_TAMED_TARGETING_EFFECT_KIND,
+                ..ActorDeathTamedChildEffectRecord::default()
+            },
+        ];
+
+        let cleanups =
+            cleanup_actor_death_target_references(&mut actors, &mut child_effects, Some(0), 7);
+
+        assert_eq!(
+            cleanups[0].diagnostic_message,
+            Some(ActorDeathDiagnosticMessage::MissingTamedFollowEffectKm1)
+        );
+        assert_eq!(
+            cleanups[0].tamed_child_effect_lookup_calls,
+            vec![
+                ActorDeathTamedChildEffectLookupCall {
+                    actor_record_index: 0,
+                    child_effect_kind: ACTOR_DEATH_TAMED_FOLLOW_EFFECT_KIND,
+                },
+                ActorDeathTamedChildEffectLookupCall {
+                    actor_record_index: 0,
+                    child_effect_kind: ACTOR_DEATH_TAMED_STANDOFF_EFFECT_KIND,
+                },
+                ActorDeathTamedChildEffectLookupCall {
+                    actor_record_index: 0,
+                    child_effect_kind: ACTOR_DEATH_TAMED_TARGETING_EFFECT_KIND,
+                },
+            ]
+        );
+        assert_eq!(
+            cleanups[0].tamed_child_effect_removal_calls,
+            vec![
+                ActorDeathTamedChildEffectRemovalCall {
+                    actor_record_index: 0,
+                    child_effect_record_index: 0,
+                    child_effect_kind: ACTOR_DEATH_TAMED_STANDOFF_EFFECT_KIND,
+                },
+                ActorDeathTamedChildEffectRemovalCall {
+                    actor_record_index: 0,
+                    child_effect_record_index: 1,
+                    child_effect_kind: ACTOR_DEATH_TAMED_TARGETING_EFFECT_KIND,
+                },
+            ]
+        );
+        assert_eq!(actors[0].child_effect_head_record_index, None);
+    }
+
+    #[test]
+    fn actor_death_target_cleanup_removes_only_one_targeting_effect() {
+        let mut actors = vec![ActorDeathTargetCleanupActor {
+            pending_tamed_target_record_index: Some(7),
+            child_effect_head_record_index: Some(0),
+            ..ActorDeathTargetCleanupActor::default()
+        }];
+        let mut child_effects = vec![
+            ActorDeathTamedChildEffectRecord {
+                next_child_effect_record_index: Some(1),
+                effect_kind_word_08: ACTOR_DEATH_TAMED_TARGETING_EFFECT_KIND,
+                ..ActorDeathTamedChildEffectRecord::default()
+            },
+            ActorDeathTamedChildEffectRecord {
+                previous_child_effect_record_index: Some(0),
+                effect_kind_word_08: ACTOR_DEATH_TAMED_TARGETING_EFFECT_KIND,
+                ..ActorDeathTamedChildEffectRecord::default()
+            },
+        ];
+
+        let cleanups =
+            cleanup_actor_death_target_references(&mut actors, &mut child_effects, Some(0), 7);
+
+        assert_eq!(
+            cleanups[0].tamed_child_effect_removal_calls,
+            vec![ActorDeathTamedChildEffectRemovalCall {
+                actor_record_index: 0,
+                child_effect_record_index: 0,
+                child_effect_kind: ACTOR_DEATH_TAMED_TARGETING_EFFECT_KIND,
+            }]
+        );
+        assert_eq!(actors[0].child_effect_head_record_index, Some(1));
+        assert_eq!(child_effects[1].previous_child_effect_record_index, None);
+    }
+
+    #[test]
+    fn actor_death_target_cleanup_preserves_nonmatching_targets() {
+        let mut actors = vec![ActorDeathTargetCleanupActor {
+            active_target_record_index: Some(8),
+            pending_tamed_target_record_index: Some(9),
+            child_effect_head_record_index: Some(0),
+            ..ActorDeathTargetCleanupActor::default()
+        }];
+        let mut child_effects = vec![ActorDeathTamedChildEffectRecord {
+            effect_kind_word_08: ACTOR_DEATH_TAMED_FOLLOW_EFFECT_KIND,
+            ..ActorDeathTamedChildEffectRecord::default()
+        }];
+
+        let cleanups =
+            cleanup_actor_death_target_references(&mut actors, &mut child_effects, Some(0), 7);
+
+        assert!(cleanups.is_empty());
+        assert_eq!(actors[0].active_target_record_index, Some(8));
+        assert_eq!(actors[0].pending_tamed_target_record_index, Some(9));
+        assert_eq!(actors[0].child_effect_head_record_index, Some(0));
+        assert_eq!(
+            child_effects[0].effect_kind_word_08,
+            ACTOR_DEATH_TAMED_FOLLOW_EFFECT_KIND
         );
     }
 

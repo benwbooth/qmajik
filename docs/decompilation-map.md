@@ -976,9 +976,15 @@ translation.
   variant zero, actor power as depth, fixed effect word zero, and automatic
   child-group selection. Successful random death drops receive marker effect
   `0x008d` carrying the defeated actor kind/archetype before the record is
-  placed at the death position through `0af5:1e4d`. Later slices in this
-  routine handle the remaining target cleanup, map/object removal, and
-  actor-list unlinking.
+  placed at the death position through `0af5:1e4d`. The translated actor-list
+  cleanup at `0f48:1e3f..1f5b` walks the global actor chain, clearing any
+  active target pair `+10/+12` that points at the defeated actor. When a
+  surviving actor's pending tamed target pair `+0c/+0e` points at the defeated
+  actor, it clears that pair and looks up/removes tamed follow effect
+  `0x0058`, standoff effect `0x0059`, and one targeting effect `0x0081`
+  through `041d:2648`/`041d:2a22`. Missing follow effect `0x0058` emits the
+  recovered diagnostic string label `km1` at `45d5:43d1`. Later slices in this
+  routine handle the remaining map/object removal and actor-list unlinking.
 - `0f486`: interaction/inspect alignment-name helper. It checks the actor for
   illusion/disguise effect code `0x043d`; when present it rolls `07a53(9)` and
   uses the one-based result minus one as an index into the nine-entry alignment
@@ -1095,6 +1101,7 @@ translation.
   plan_actor_death_entry, plan_actor_death_visible_notice,
   cleanup_actor_death_carried_inventory, cleanup_actor_death_related_record_slots,
   plan_actor_death_remains_creation, plan_actor_death_random_drop,
+  cleanup_actor_death_target_references,
   apply_actor_death_special_defeat_player_flag_clear}`: translation of the
   entry and mid-routine state/message/record-cleanup/object-creation slices of actor death cleanup
   `0f48:1a4b`, including the disabled-actor early return, player-death
@@ -1104,7 +1111,8 @@ translation.
   defeated-actor death notice table and visibility-gated flush, carried
   inventory and related-record placement/clearing at the death position,
   remains/object helper call planning, random death-drop spawn/marker/placement
-  planning, and
+  planning, active/pending target reference cleanup, tamed child-effect removal,
+  and
   the special defeated-kind/archetype rule that clears player flag byte
   `+30 & 0x04`.
 - `qmajik::game::map::Position::is_playable`: translation of bounds check
