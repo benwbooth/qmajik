@@ -1959,7 +1959,11 @@ translation.
   it performs the identical head-holder advance, both neighbor relinks, and
   removed-link clear, only reordering the independent link writes (backward
   neighbor first) and loading a different unused DS segment — so it is covered by
-  the same `remove_record_with_head_holder` translation.
+  the same `remove_record_with_head_holder` translation. The routine at `06a3c`
+  (DS `4057`) is the same head-holder remove (unlink both neighbors, advance the
+  anchor head if it pointed at the record, clear the record's own links —
+  order-independent, so identical to `remove_record_with_head_holder`) followed
+  by a free call `0x41d:2910` (boundary). It is the remove-and-free variant.
 - `qmajik::game::linked_record::insert_record_after_clearing_previous`:
   translation of the splice helper `360d6`. Like `insert_record_after` it links a
   record between an anchor and the anchor's follower and relinks that follower's
