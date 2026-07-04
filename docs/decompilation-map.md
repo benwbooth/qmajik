@@ -1785,6 +1785,10 @@ translation.
   `0..0x32`) and sets flag bit `0x1` on every cell, leaving the glyph byte
   untouched — distinct from the aux overlay reset `0565b` which also clears
   glyphs. The DOS routine returns `0`.
+- `qmajik::game::map::fill_all_tiles_terrain_2`: translation of the full-grid
+  terrain fill `096b7`. It calls the direct tile reset `0b980` (unconditional
+  `word6 = 2`) for every cell of the `100x50` grid, i.e. sets every tile's
+  `word6` to `2`. The DOS routine returns `0`.
 - `qmajik::game::map::reset_playable_terrain_code_8_to_3`: translation of the
   playable-area terrain reset `09757`. Unlike the full-grid `096ea`, it scans
   only the playable region (columns `1..=0x62`, rows `1..=0x30`) and rewrites

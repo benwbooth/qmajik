@@ -375,6 +375,16 @@ pub fn reset_terrain_code_6_to_2(map: &mut GameMap) -> usize {
     changed
 }
 
+/// Translation of the full-grid terrain fill `096b7`. It calls the direct tile
+/// reset `0b980` (unconditional `word6 = 2`) for every cell of the `100x50` grid
+/// (columns `0..0x64`, rows `0..0x32`), i.e. it sets every tile's `word6` to `2`.
+/// The DOS routine returns `0`.
+pub fn fill_all_tiles_terrain_2(map: &mut GameMap) {
+    for cell in map.tile_cells_mut() {
+        cell.word6 = 2;
+    }
+}
+
 /// Terrain codes for the playable-area reset `09757`: `word6 == 8` becomes `3`.
 pub const TERRAIN_PLAYABLE_RESET_FROM_CODE: u16 = 8;
 pub const TERRAIN_PLAYABLE_RESET_TO_CODE: u16 = 3;
@@ -520,6 +530,18 @@ mod tests {
         assert!(map.aux_cells().iter().all(|c| c.flags & AUX_FLAG_01 != 0));
         assert_eq!(map.aux_cells()[0].glyph, b'X'); // glyph preserved
         assert_eq!(map.aux_cells()[10].flags, 0x03); // pre-existing bit kept
+    }
+
+    #[test]
+    fn fill_all_tiles_terrain_2_sets_every_cell() {
+        let mut map = GameMap::new();
+        map.set_tile_word6(Position::new(0, 0), 6);
+        map.set_tile_word6(Position::new(50, 25), 8);
+        map.set_tile_word6(Position::new(99, 49), 0);
+
+        fill_all_tiles_terrain_2(&mut map);
+
+        assert!(map.tile_cells().iter().all(|c| c.word6 == 2));
     }
 
     #[test]
