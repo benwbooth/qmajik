@@ -1378,6 +1378,11 @@ translation.
   `07a8d`. It rolls `one_to_inclusive` on `range` (`07a53`), adds `base`, then
   subtracts the signed `range / 2`, yielding a value centered on `base` with
   spread up to ±range/2 (16-bit wrapping arithmetic, signed half-range).
+- `qmajik::game::rng::scramble_text_in_place`: translation of the in-place text
+  scramble `0decf`. For each byte up to the first `0` terminator it overwrites the
+  byte with `one_to_inclusive(0x3a, raw) + 0x40` (`07a53`) — a character in
+  `0x41..=0x7a` — preserving the string length; bytes at/past the terminator are
+  untouched. Used for garbled/illegible text effects.
 - `qmajik::game::rng::roll_sum_with`: translation of helper `05923`, the
   base-plus-summed-rolls helper used by spawn effect generation.
 - `qmajik::game::direction::Direction::from_delta`: translation of helper

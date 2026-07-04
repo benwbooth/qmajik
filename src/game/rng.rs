@@ -16,6 +16,25 @@ pub fn centered_roll(base: i16, range: i16, raw_random: u16) -> i16 {
     roll.wrapping_add(base).wrapping_sub(range / 2)
 }
 
+/// Roll limit and character base used by the in-place text scramble `0decf`.
+pub const SCRAMBLE_ROLL_LIMIT: u16 = 0x3a;
+pub const SCRAMBLE_CHAR_BASE: u8 = 0x40;
+
+/// Translation of the in-place text scramble `0decf`. For each byte of `buffer`
+/// up to the first `0` terminator it overwrites the byte with
+/// `one_to_inclusive(0x3a, raw) + 0x40` (`07a53`) — a character in `0x41..=0x7a`
+/// — preserving the original string length. Bytes at and past the terminator are
+/// left untouched. The DOS routine returns `0`.
+pub fn scramble_text_in_place(buffer: &mut [u8], mut next_raw_random: impl FnMut() -> u16) {
+    for byte in buffer.iter_mut() {
+        if *byte == 0 {
+            break;
+        }
+        let roll = one_to_inclusive(SCRAMBLE_ROLL_LIMIT, next_raw_random()) as u8;
+        *byte = roll.wrapping_add(SCRAMBLE_CHAR_BASE);
+    }
+}
+
 pub fn roll_sum_with(
     base: u16,
     count: i16,
@@ -50,6 +69,21 @@ mod tests {
     fn centered_roll_range_zero_rolls_one() {
         // one_to_inclusive(0, _) == 1, half == 0.
         assert_eq!(centered_roll(10, 0, 42), 11);
+    }
+
+    #[test]
+    fn scramble_text_in_place_replaces_up_to_terminator() {
+        let mut buffer = [b'A', b'B', 0, b'C', b'D'];
+        let raws = [0u16, 5];
+        let mut index = 0;
+        scramble_text_in_place(&mut buffer, || {
+            let raw = raws[index];
+            index += 1;
+            raw
+        });
+
+        // roll 1 -> 0x41 'A', roll 6 -> 0x46 'F'; bytes at/after the 0 untouched.
+        assert_eq!(buffer, [0x41, 0x46, 0, b'C', b'D']);
     }
 
     #[test]
