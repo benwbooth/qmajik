@@ -9,6 +9,7 @@ pub const RIGHT_HAND_ITEM_SELECTION_LABEL: &str = "right hand";
 pub const LEFT_HAND_ITEM_SELECTION_LABEL: &str = "left hand";
 pub const HAND_AND_PACK_NO_APPLICABLE_OBJECTS_MESSAGE: &str = "No applicable objects";
 pub const HAND_AND_PACK_SELECTION_PROMPT: &str = "Which one: ";
+pub const IN_HAND_ITEM_SELECTION_PROMPT: &str = "In hand: ";
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct ItemSelectionDescriptorTags {
@@ -95,6 +96,19 @@ pub struct HandAndPackSelectionFinalizeOutcome {
     pub message: Option<HandAndPackSelectionMessage>,
     pub selection_prompt: Option<&'static str>,
     pub selected_item_record: Option<usize>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum InHandItemSelectionDecision {
+    AutoSelected { item_record: usize },
+    OpenSelectionMenu,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct InHandItemSelectionPlan {
+    pub decision: InHandItemSelectionDecision,
+    pub selection_prompt: Option<&'static str>,
+    pub menu_options: Vec<ItemSelectionOptionPlan>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -266,6 +280,80 @@ pub const fn finalize_hand_and_pack_item_selection(
             selected_item_record: None,
         },
     }
+}
+
+pub fn plan_in_hand_item_selection(
+    primary_mask: u16,
+    right_hand: Option<ItemSelectionCandidate>,
+    left_hand: Option<ItemSelectionCandidate>,
+) -> InHandItemSelectionPlan {
+    let mut menu_options = Vec::new();
+
+    if let Some(candidate) = right_hand {
+        if item_selection_primary_filter_matches(primary_mask, candidate.descriptor_tags) {
+            if left_hand.is_none_or(|left_hand| left_hand.item_record == candidate.item_record) {
+                return InHandItemSelectionPlan {
+                    decision: InHandItemSelectionDecision::AutoSelected {
+                        item_record: candidate.item_record,
+                    },
+                    selection_prompt: None,
+                    menu_options,
+                };
+            }
+
+            append_in_hand_item_selection_option(
+                &mut menu_options,
+                candidate,
+                ItemSelectionOptionSource::RightHand,
+            );
+        }
+    }
+
+    if let Some(candidate) = left_hand {
+        if item_selection_primary_filter_matches(primary_mask, candidate.descriptor_tags) {
+            if right_hand.is_none_or(|right_hand| right_hand.item_record == candidate.item_record) {
+                return InHandItemSelectionPlan {
+                    decision: InHandItemSelectionDecision::AutoSelected {
+                        item_record: candidate.item_record,
+                    },
+                    selection_prompt: None,
+                    menu_options,
+                };
+            }
+
+            append_in_hand_item_selection_option(
+                &mut menu_options,
+                candidate,
+                ItemSelectionOptionSource::LeftHand,
+            );
+        }
+    }
+
+    InHandItemSelectionPlan {
+        decision: InHandItemSelectionDecision::OpenSelectionMenu,
+        selection_prompt: Some(IN_HAND_ITEM_SELECTION_PROMPT),
+        menu_options,
+    }
+}
+
+const fn item_selection_primary_filter_matches(
+    primary_mask: u16,
+    descriptor_tags: ItemSelectionDescriptorTags,
+) -> bool {
+    primary_mask == 0 || descriptor_tags.primary_tags & primary_mask != 0
+}
+
+fn append_in_hand_item_selection_option(
+    options: &mut Vec<ItemSelectionOptionPlan>,
+    candidate: ItemSelectionCandidate,
+    source: ItemSelectionOptionSource,
+) {
+    options.push(ItemSelectionOptionPlan {
+        item_record: candidate.item_record,
+        source,
+        detail_label: None,
+        match_reason: ItemSelectionMatchReason::PrimaryMask,
+    });
 }
 
 pub const fn plan_throw_command_entry(
@@ -602,6 +690,138 @@ mod tests {
                 message: None,
                 selection_prompt: Some(HAND_AND_PACK_SELECTION_PROMPT),
                 selected_item_record: Some(42),
+            }
+        );
+    }
+
+    #[test]
+    fn in_hand_selection_auto_selects_right_hand_when_left_hand_is_empty_or_duplicate() {
+        let right_hand = item_candidate(1, PRIMARY_THROWABLE_TAG, 0);
+
+        assert_eq!(
+            plan_in_hand_item_selection(PRIMARY_THROWABLE_TAG, Some(right_hand), None),
+            InHandItemSelectionPlan {
+                decision: InHandItemSelectionDecision::AutoSelected { item_record: 1 },
+                selection_prompt: None,
+                menu_options: vec![],
+            }
+        );
+        assert_eq!(
+            plan_in_hand_item_selection(PRIMARY_THROWABLE_TAG, Some(right_hand), Some(right_hand)),
+            InHandItemSelectionPlan {
+                decision: InHandItemSelectionDecision::AutoSelected { item_record: 1 },
+                selection_prompt: None,
+                menu_options: vec![],
+            }
+        );
+    }
+
+    #[test]
+    fn in_hand_selection_auto_selects_left_hand_when_right_hand_is_empty_or_duplicate() {
+        let left_hand = item_candidate(2, PRIMARY_THROWABLE_TAG, 0);
+
+        assert_eq!(
+            plan_in_hand_item_selection(PRIMARY_THROWABLE_TAG, None, Some(left_hand)),
+            InHandItemSelectionPlan {
+                decision: InHandItemSelectionDecision::AutoSelected { item_record: 2 },
+                selection_prompt: None,
+                menu_options: vec![],
+            }
+        );
+        assert_eq!(
+            plan_in_hand_item_selection(PRIMARY_THROWABLE_TAG, Some(left_hand), Some(left_hand)),
+            InHandItemSelectionPlan {
+                decision: InHandItemSelectionDecision::AutoSelected { item_record: 2 },
+                selection_prompt: None,
+                menu_options: vec![],
+            }
+        );
+    }
+
+    #[test]
+    fn in_hand_selection_lists_two_distinct_matching_hand_items() {
+        let plan = plan_in_hand_item_selection(
+            PRIMARY_THROWABLE_TAG,
+            Some(item_candidate(1, PRIMARY_THROWABLE_TAG, 0)),
+            Some(item_candidate(2, PRIMARY_THROWABLE_TAG, 0)),
+        );
+
+        assert_eq!(
+            plan,
+            InHandItemSelectionPlan {
+                decision: InHandItemSelectionDecision::OpenSelectionMenu,
+                selection_prompt: Some(IN_HAND_ITEM_SELECTION_PROMPT),
+                menu_options: vec![
+                    ItemSelectionOptionPlan {
+                        item_record: 1,
+                        source: ItemSelectionOptionSource::RightHand,
+                        detail_label: None,
+                        match_reason: ItemSelectionMatchReason::PrimaryMask,
+                    },
+                    ItemSelectionOptionPlan {
+                        item_record: 2,
+                        source: ItemSelectionOptionSource::LeftHand,
+                        detail_label: None,
+                        match_reason: ItemSelectionMatchReason::PrimaryMask,
+                    },
+                ],
+            }
+        );
+    }
+
+    #[test]
+    fn in_hand_selection_uses_menu_for_one_matching_item_when_other_hand_is_distinct() {
+        let right_matches = plan_in_hand_item_selection(
+            PRIMARY_THROWABLE_TAG,
+            Some(item_candidate(1, PRIMARY_THROWABLE_TAG, 0)),
+            Some(item_candidate(2, 0, 0)),
+        );
+        let left_matches = plan_in_hand_item_selection(
+            PRIMARY_THROWABLE_TAG,
+            Some(item_candidate(1, 0, 0)),
+            Some(item_candidate(2, PRIMARY_THROWABLE_TAG, 0)),
+        );
+
+        assert_eq!(
+            right_matches,
+            InHandItemSelectionPlan {
+                decision: InHandItemSelectionDecision::OpenSelectionMenu,
+                selection_prompt: Some(IN_HAND_ITEM_SELECTION_PROMPT),
+                menu_options: vec![ItemSelectionOptionPlan {
+                    item_record: 1,
+                    source: ItemSelectionOptionSource::RightHand,
+                    detail_label: None,
+                    match_reason: ItemSelectionMatchReason::PrimaryMask,
+                }],
+            }
+        );
+        assert_eq!(
+            left_matches,
+            InHandItemSelectionPlan {
+                decision: InHandItemSelectionDecision::OpenSelectionMenu,
+                selection_prompt: Some(IN_HAND_ITEM_SELECTION_PROMPT),
+                menu_options: vec![ItemSelectionOptionPlan {
+                    item_record: 2,
+                    source: ItemSelectionOptionSource::LeftHand,
+                    detail_label: None,
+                    match_reason: ItemSelectionMatchReason::PrimaryMask,
+                }],
+            }
+        );
+    }
+
+    #[test]
+    fn in_hand_selection_opens_empty_menu_when_no_held_item_matches() {
+        assert_eq!(
+            plan_in_hand_item_selection(
+                PRIMARY_THROWABLE_TAG,
+                Some(item_candidate(1, 0, 0)),
+                Some(item_candidate(2, 0, 0)),
+            ),
+            InHandItemSelectionPlan {
+                decision: InHandItemSelectionDecision::OpenSelectionMenu,
+                selection_prompt: Some(IN_HAND_ITEM_SELECTION_PROMPT),
+                menu_options: vec![],
             }
         );
     }

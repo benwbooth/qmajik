@@ -459,6 +459,16 @@ translation.
   non-empty menu calls the shared selection-menu helper with prompt
   `Which one: ` and returns that helper's selected item pointer, including null
   on cancel.
+- `127b:1fc3` (`14773` flat): in-hand item selector. It clears the shared
+  selection menu and considers only the right-hand and left-hand item slots,
+  testing descriptor template word `+1d` against the supplied primary mask; a
+  zero mask accepts every occupied hand slot. A matching right-hand item is
+  returned immediately when the left hand is empty or aliases the same item;
+  otherwise it is appended to a menu with no detail label. The left-hand branch
+  mirrors this: it returns immediately when the right hand is empty or aliases
+  the same item, otherwise appends the left-hand item. After both branches, it
+  calls the shared selection-menu helper with prompt `In hand: `, even when the
+  menu has zero or one option, and returns the helper's selected item pointer.
 - `127b:4018` (`167c8` flat): carried-load score helper used by direct
   movement encumbrance. It starts with adventure-effect score helper
   `2bd6:2296` using effect code `0x0407` and base score `0`. When the actor's
@@ -1525,6 +1535,10 @@ translation.
 - `qmajik::game::item_action::finalize_hand_and_pack_item_selection`: translated
   the empty-menu and shared selection-menu return tail of `127b:1c43`, including
   the `No applicable objects` message and `Which one: ` prompt.
+- `qmajik::game::item_action::plan_in_hand_item_selection`: translated the
+  right/left hand filtering and direct-return/menu-opening rules from
+  `127b:1fc3`, including the `In hand: ` prompt and the original menu path when
+  a distinct nonmatching item occupies the other hand.
 - `qmajik::game::viewport::{clamp_viewport_top, clamp_viewport_left}`:
   translations of clamp helpers `056b0` and `056dd`.
 - `qmajik::game::viewport::{ViewportWindow,
