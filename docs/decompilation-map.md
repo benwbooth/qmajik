@@ -1037,6 +1037,16 @@ translation.
   `337f:0767` with the removed record's owned child/effect head from words
   `+14/+16`, then calls `337f:06be` with the removed record itself and returns
   zero. The helper does not clear the removed record's own next/previous fields.
+- `0f48:33a6` (`12826` flat): selectable menu option-list clear helper. It
+  walks the current option count, clears each slot's stored payload reference,
+  copies the single-space blank line into the 64-byte option text slot, then
+  resets both the shortcut-label sequence counter and option count to zero.
+- `0f48:33fb` (`1287b` flat): selectable menu option append helper. It accepts
+  entries while the current option index is `<= 0x33`, stores the caller's
+  payload reference in the slot metadata, copies the next shortcut label from
+  the recovered `a..z`/`A..Z` label table, appends `:`, optionally appends the
+  caller's detail string plus a trailing `:`, increments the option count, and
+  returns zero.
 - `0f486`: interaction/inspect alignment-name helper. It checks the actor for
   illusion/disguise effect code `0x043d`; when present it rolls `07a53(9)` and
   uses the one-based result minus one as an index into the nine-entry alignment
@@ -1715,6 +1725,12 @@ translation.
   `you see through the illusion!` and disguised `townsperson` text, removal
   call planning, aux-dirty marking, and fallthrough into the normal
   description path.
+- `qmajik::game::selection_menu`: translated the selectable option-list clear
+  and append helpers from `0f48:33a6` and `0f48:33fb`. The Rust API keeps
+  caller-owned payloads as typed values, preserves the recovered shortcut label
+  sequence, the original 52-entry capacity gate, single-space clear text,
+  colon delimiter rules, and zero return values without modeling far pointers
+  or fixed 64-byte slots.
 - `qmajik::game::trace::plan_interaction_corpse_description`: translated
   helper `0f840` as inspect corpse-name composition, preserving the resolved
   actor kind/subtype name and recovered ` corpse` suffix while leaving the full

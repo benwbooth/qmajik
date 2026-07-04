@@ -6,6 +6,7 @@ pub mod map;
 pub mod movement;
 pub mod progression;
 pub mod rng;
+pub mod selection_menu;
 pub mod sound;
 pub mod spawn;
 pub mod trace;
