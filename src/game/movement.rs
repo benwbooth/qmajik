@@ -77,6 +77,48 @@ impl ActorMapPosition {
 /// Keypad center direction rerolled by the random-step helper `05dc8`.
 pub const RANDOM_STEP_CENTER_DIRECTION: u16 = 5;
 
+/// Actor status flag `+0x2d & 0x02` selecting the branch of `055f9`.
+pub const ACTOR_FLAGGED_UPDATE_FLAG: u16 = 0x0002;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ActorFlaggedUpdateDecision {
+    /// Flag `+0x2d & 0x02` set: run the flag-set action (`0x4c8b`), charge the
+    /// movement turn-delay cost into the actor turn-delay accumulator `+0x24`,
+    /// and return `0`.
+    ChargeTurnDelay {
+        turn_delay_cost: i16,
+        accumulated_turn_delay: u16,
+    },
+    /// Flag clear: prepare (`0x4c8b`) only when the actor has no linked entity
+    /// (`+0x10/+0x12` null), then run the linked-entity action (`0f48:23af`) and
+    /// return its result.
+    LinkedEntityAction { needs_prep: bool },
+}
+
+/// Translation of the flag-gated actor update `055f9`. When the actor status flag
+/// byte `+0x2d` has bit `0x02` set it charges the movement turn-delay cost
+/// (`2bd6:2237`, supplied here) into the accumulator `+0x24` with wrapping and
+/// returns the charge branch. Otherwise it selects the linked-entity branch,
+/// preparing first only when the actor lacks a linked entity (`+0x10/+0x12`
+/// null). The `0x4c8b` and `0f48:23af` actions are boundaries named by the plan.
+pub fn plan_actor_flagged_update(
+    flags_2d: u16,
+    turn_delay_before: u16,
+    turn_delay_cost: i16,
+    has_linked_entity: bool,
+) -> ActorFlaggedUpdateDecision {
+    if flags_2d & ACTOR_FLAGGED_UPDATE_FLAG != 0 {
+        ActorFlaggedUpdateDecision::ChargeTurnDelay {
+            turn_delay_cost,
+            accumulated_turn_delay: turn_delay_before.wrapping_add(turn_delay_cost as u16),
+        }
+    } else {
+        ActorFlaggedUpdateDecision::LinkedEntityAction {
+            needs_prep: !has_linked_entity,
+        }
+    }
+}
+
 /// Translation of the random-step helper `05dc8`. When `should_move` is false it
 /// returns `None` (the DOS routine returns `0` without moving). Otherwise it
 /// rolls a keypad direction `one_to_inclusive(9)` (`07a53`), rerolling while the
@@ -2125,6 +2167,28 @@ where
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn actor_flagged_update_selects_branch_by_flag() {
+        // Flag set: charge turn delay into +0x24.
+        assert_eq!(
+            plan_actor_flagged_update(ACTOR_FLAGGED_UPDATE_FLAG, 100, 6, true),
+            ActorFlaggedUpdateDecision::ChargeTurnDelay {
+                turn_delay_cost: 6,
+                accumulated_turn_delay: 106,
+            }
+        );
+        // Flag clear, has linked entity -> no prep.
+        assert_eq!(
+            plan_actor_flagged_update(0, 100, 6, true),
+            ActorFlaggedUpdateDecision::LinkedEntityAction { needs_prep: false }
+        );
+        // Flag clear, no linked entity -> prep first.
+        assert_eq!(
+            plan_actor_flagged_update(0, 100, 6, false),
+            ActorFlaggedUpdateDecision::LinkedEntityAction { needs_prep: true }
+        );
+    }
 
     #[test]
     fn random_step_direction_rerolls_center_and_respects_flag() {

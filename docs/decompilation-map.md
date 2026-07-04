@@ -1867,6 +1867,13 @@ translation.
   `0x190`, tile stride 8) and returns `1` only when every one has `word6 == 3`,
   else `0`. The DOS routine skips bounds checks; the port fails the check on an
   out-of-range neighbor, matching interior-only callers.
+- `qmajik::game::movement::plan_actor_flagged_update`: translation of the
+  flag-gated actor update `055f9`. When the actor status flag byte `+0x2d` has bit
+  `0x02` set it charges the movement turn-delay cost (`2bd6:2237`) into the
+  accumulator `+0x24` (wrapping) and returns the charge branch; otherwise it takes
+  the linked-entity branch, preparing (`0x4c8b`) only when the actor has no linked
+  entity (`+0x10/+0x12` null) before the linked-entity action (`0f48:23af`). Those
+  action calls are boundaries.
 - `qmajik::game::movement::plan_random_step_direction`: translation of the
   random-step helper `05dc8`. When movement is disabled it returns `None` (DOS
   returns `0`); otherwise it rolls a keypad direction `one_to_inclusive(9)`
