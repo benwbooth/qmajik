@@ -23,6 +23,12 @@ pub const READ_SCROLL_VISUAL_EFFECT_CODE: u16 = 0x03f2;
 pub const READ_SCROLL_HAND_TWITCH_ROLL_LIMIT: u16 = 100;
 pub const READ_SCROLL_HAND_TWITCH_SCORE_MULTIPLIER: u16 = 7;
 pub const READ_SCROLL_SUCCESS_DOS_RETURN: i16 = 1;
+pub const CARRIED_INVENTORY_DETACH_VISUAL_EFFECT_CODE: u16 = 0x03f0;
+pub const CARRIED_INVENTORY_CHAIN_CONTINUES_FLAG: u16 = 0x0001;
+pub const CARRIED_INVENTORY_SELECTION_SUPPRESSED_FLAG: u16 = 0x0010;
+pub const CARRIED_INVENTORY_DESCRIPTOR_EXTENDED_CHAIN_FLAG: u16 = 0x8000;
+pub const CARRIED_INVENTORY_DETACH_MUTATED_DOS_RETURN: i16 = 0;
+pub const CARRIED_INVENTORY_DETACH_SKIPPED_DOS_RETURN: i16 = 1;
 pub const RIGHT_HAND_ITEM_SELECTION_LABEL: &str = "right hand";
 pub const LEFT_HAND_ITEM_SELECTION_LABEL: &str = "left hand";
 pub const ITEM_ACTION_NO_HANDS_MESSAGE: &str = "You have no hands!";
@@ -440,13 +446,53 @@ pub struct ReadScrollBodyOutcome {
     pub messages: Vec<ReadScrollBodyMessage>,
     pub stack_update: Option<ReadScrollStackCountUpdate>,
     pub hand_twitch_check: Option<ReadScrollHandTwitchCheck>,
-    pub unlink_carried_item_record: Option<usize>,
+    pub hand_twitch_carried_item_detach_request: Option<usize>,
     pub cleared_equipment_slots: Vec<ReadScrollEquipmentSlot>,
     pub item_position_update: Option<ReadScrollItemPositionUpdate>,
     pub visual_effect: ReadScrollVisualEffectPlan,
     pub freed_item_record: Option<usize>,
     pub applied_turn_delay: i16,
     pub accumulated_turn_delay: u16,
+    pub final_dos_return: i16,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct CarriedInventoryItemRecord {
+    pub next_carried_item_record: Option<usize>,
+    pub previous_carried_item_record: Option<usize>,
+    /// Item record word `+10`, used by the original to choose chained followers.
+    pub inventory_flags: u16,
+    /// Selected item descriptor word `+1f`, resolved by the original from the item template.
+    pub descriptor_chain_flags: u16,
+    pub map_position: ActorMapPosition,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct CarriedInventoryDetachVisualEffect {
+    pub item_record: usize,
+    pub visual_effect_code: u16,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum DetachCarriedInventoryItemDecision {
+    MissingSelectedItem,
+    SelectedItemNotCarried {
+        item_record: usize,
+    },
+    Detached {
+        detached_head_record: usize,
+        detached_tail_record: usize,
+    },
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct DetachCarriedInventoryItemOutcome {
+    pub decision: DetachCarriedInventoryItemDecision,
+    pub carried_inventory_head_after: Option<usize>,
+    pub previous_before_detached_chain: Option<usize>,
+    pub next_after_detached_chain: Option<usize>,
+    pub positioned_item_records: Vec<usize>,
+    pub visual_effect: Option<CarriedInventoryDetachVisualEffect>,
     pub final_dos_return: i16,
 }
 
@@ -920,7 +966,7 @@ pub fn plan_read_scroll_body(context: ReadScrollBodyContext) -> ReadScrollBodyOu
                     remaining_count_after: stack_count_effect.remaining_count.wrapping_sub(1),
                 }),
                 hand_twitch_check: None,
-                unlink_carried_item_record: None,
+                hand_twitch_carried_item_detach_request: None,
                 cleared_equipment_slots: Vec::new(),
                 item_position_update: Some(ReadScrollItemPositionUpdate {
                     item_record: context.item_record,
@@ -975,7 +1021,7 @@ pub fn plan_read_scroll_body(context: ReadScrollBodyContext) -> ReadScrollBodyOu
         messages,
         stack_update: None,
         hand_twitch_check,
-        unlink_carried_item_record: hand_twitch_check
+        hand_twitch_carried_item_detach_request: hand_twitch_check
             .filter(|check| check.hands_twitch)
             .map(|_| context.item_record),
         cleared_equipment_slots,
@@ -1002,6 +1048,181 @@ const fn read_scroll_accumulated_turn_delay(
     actor_turn_delay_before.wrapping_add(applied_turn_delay as u16)
 }
 
+pub fn detach_carried_inventory_item(
+    carried_inventory_head: &mut Option<usize>,
+    item_records: &mut [CarriedInventoryItemRecord],
+    actor_map_position: ActorMapPosition,
+    selected_item_record: Option<usize>,
+) -> DetachCarriedInventoryItemOutcome {
+    let Some(selected_item_record) = selected_item_record else {
+        return skipped_carried_inventory_detach_outcome(
+            DetachCarriedInventoryItemDecision::MissingSelectedItem,
+            *carried_inventory_head,
+        );
+    };
+
+    if !carried_inventory_chain_contains(
+        item_records,
+        *carried_inventory_head,
+        selected_item_record,
+    ) {
+        return skipped_carried_inventory_detach_outcome(
+            DetachCarriedInventoryItemDecision::SelectedItemNotCarried {
+                item_record: selected_item_record,
+            },
+            *carried_inventory_head,
+        );
+    }
+
+    let mut positioned_item_records = vec![selected_item_record];
+    if let Some(item) = item_records.get_mut(selected_item_record) {
+        item.map_position = actor_map_position;
+    }
+
+    let visual_effect = Some(CarriedInventoryDetachVisualEffect {
+        item_record: selected_item_record,
+        visual_effect_code: CARRIED_INVENTORY_DETACH_VISUAL_EFFECT_CODE,
+    });
+
+    let detached_tail_record = carried_inventory_detach_tail(
+        item_records,
+        selected_item_record,
+        actor_map_position,
+        &mut positioned_item_records,
+    );
+    let previous_before_detached_chain =
+        item_records[selected_item_record].previous_carried_item_record;
+    let next_after_detached_chain = item_records[detached_tail_record].next_carried_item_record;
+
+    if *carried_inventory_head == Some(selected_item_record) {
+        *carried_inventory_head = next_after_detached_chain;
+    }
+
+    if let Some(previous) = previous_before_detached_chain {
+        if let Some(previous_record) = item_records.get_mut(previous) {
+            previous_record.next_carried_item_record = next_after_detached_chain;
+        }
+    }
+
+    if let Some(next_after) = next_after_detached_chain {
+        if let Some(next_record) = item_records.get_mut(next_after) {
+            next_record.previous_carried_item_record = previous_before_detached_chain;
+        }
+    }
+
+    item_records[detached_tail_record].next_carried_item_record = None;
+    item_records[selected_item_record].previous_carried_item_record = None;
+
+    DetachCarriedInventoryItemOutcome {
+        decision: DetachCarriedInventoryItemDecision::Detached {
+            detached_head_record: selected_item_record,
+            detached_tail_record,
+        },
+        carried_inventory_head_after: *carried_inventory_head,
+        previous_before_detached_chain,
+        next_after_detached_chain,
+        positioned_item_records,
+        visual_effect,
+        final_dos_return: CARRIED_INVENTORY_DETACH_MUTATED_DOS_RETURN,
+    }
+}
+
+fn skipped_carried_inventory_detach_outcome(
+    decision: DetachCarriedInventoryItemDecision,
+    carried_inventory_head_after: Option<usize>,
+) -> DetachCarriedInventoryItemOutcome {
+    DetachCarriedInventoryItemOutcome {
+        decision,
+        carried_inventory_head_after,
+        previous_before_detached_chain: None,
+        next_after_detached_chain: None,
+        positioned_item_records: Vec::new(),
+        visual_effect: None,
+        final_dos_return: CARRIED_INVENTORY_DETACH_SKIPPED_DOS_RETURN,
+    }
+}
+
+fn carried_inventory_chain_contains(
+    item_records: &[CarriedInventoryItemRecord],
+    mut cursor: Option<usize>,
+    selected_item_record: usize,
+) -> bool {
+    while let Some(item_record) = cursor {
+        let Some(item) = item_records.get(item_record) else {
+            return false;
+        };
+        if item_record == selected_item_record {
+            return true;
+        }
+
+        cursor = item.next_carried_item_record;
+    }
+
+    false
+}
+
+fn carried_inventory_detach_tail(
+    item_records: &mut [CarriedInventoryItemRecord],
+    selected_item_record: usize,
+    actor_map_position: ActorMapPosition,
+    positioned_item_records: &mut Vec<usize>,
+) -> usize {
+    let mut tail = selected_item_record;
+    if item_records[selected_item_record].descriptor_chain_flags
+        & CARRIED_INVENTORY_DESCRIPTOR_EXTENDED_CHAIN_FLAG
+        != 0
+    {
+        loop {
+            let Some(next) = item_records[tail].next_carried_item_record else {
+                break;
+            };
+            let Some(next_record) = item_records.get(next) else {
+                break;
+            };
+            if next_record.inventory_flags & CARRIED_INVENTORY_SELECTION_SUPPRESSED_FLAG == 0 {
+                break;
+            }
+
+            let mut next_in_span = next;
+            loop {
+                tail = next_in_span;
+                item_records[tail].map_position = actor_map_position;
+                positioned_item_records.push(tail);
+
+                if item_records[tail].inventory_flags & CARRIED_INVENTORY_CHAIN_CONTINUES_FLAG == 0
+                {
+                    break;
+                }
+
+                let Some(next) = item_records[tail].next_carried_item_record else {
+                    return tail;
+                };
+                if item_records.get(next).is_none() {
+                    return tail;
+                }
+                next_in_span = next;
+            }
+        }
+
+        return tail;
+    }
+
+    while item_records[tail].inventory_flags & CARRIED_INVENTORY_CHAIN_CONTINUES_FLAG != 0 {
+        let Some(next) = item_records[tail].next_carried_item_record else {
+            break;
+        };
+        if item_records.get(next).is_none() {
+            break;
+        }
+
+        tail = next;
+        item_records[tail].map_position = actor_map_position;
+        positioned_item_records.push(tail);
+    }
+
+    tail
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1011,6 +1232,7 @@ mod tests {
     const SELECTED_READ_ITEM_RECORD: usize = 17;
     const ZAP_CHARGE_EFFECT_RECORD: usize = 13;
     const READ_STACK_COUNT_EFFECT_RECORD: usize = 19;
+    const DETACHED_ITEM_RECORD: usize = 1;
     const PRIMARY_THROWABLE_TAG: u16 = 0x0010;
     const SECONDARY_MAGICAL_TAG: u16 = 0x0080;
 
@@ -1088,6 +1310,21 @@ mod tests {
         ReadScrollStackCountEffect {
             effect_record: READ_STACK_COUNT_EFFECT_RECORD,
             remaining_count,
+        }
+    }
+
+    const fn carried_inventory_item(
+        next_carried_item_record: Option<usize>,
+        previous_carried_item_record: Option<usize>,
+        inventory_flags: u16,
+        descriptor_chain_flags: u16,
+    ) -> CarriedInventoryItemRecord {
+        CarriedInventoryItemRecord {
+            next_carried_item_record,
+            previous_carried_item_record,
+            inventory_flags,
+            descriptor_chain_flags,
+            map_position: ActorMapPosition::new(0, 0),
         }
     }
 
@@ -1843,7 +2080,7 @@ mod tests {
                     remaining_count_after: 2,
                 }),
                 hand_twitch_check: None,
-                unlink_carried_item_record: None,
+                hand_twitch_carried_item_detach_request: None,
                 cleared_equipment_slots: vec![],
                 item_position_update: Some(ReadScrollItemPositionUpdate {
                     item_record: SELECTED_READ_ITEM_RECORD,
@@ -1899,7 +2136,7 @@ mod tests {
                 ],
                 stack_update: None,
                 hand_twitch_check: None,
-                unlink_carried_item_record: None,
+                hand_twitch_carried_item_detach_request: None,
                 cleared_equipment_slots: vec![
                     ReadScrollEquipmentSlot::RightHand,
                     ReadScrollEquipmentSlot::LeftHand,
@@ -1933,7 +2170,7 @@ mod tests {
                 hands_twitch: false,
             })
         );
-        assert_eq!(outcome.unlink_carried_item_record, None);
+        assert_eq!(outcome.hand_twitch_carried_item_detach_request, None);
         assert_eq!(
             outcome.messages,
             vec![
@@ -1961,7 +2198,7 @@ mod tests {
             })
         );
         assert_eq!(
-            outcome.unlink_carried_item_record,
+            outcome.hand_twitch_carried_item_detach_request,
             Some(SELECTED_READ_ITEM_RECORD)
         );
         assert_eq!(
@@ -2006,6 +2243,189 @@ mod tests {
             ReadScrollBodyMessage::ItemDisintegratesAfterRead.text(),
             READ_SCROLL_DISINTEGRATES_MESSAGE
         );
+    }
+
+    #[test]
+    fn detach_carried_inventory_item_exposes_original_codes_and_returns() {
+        assert_eq!(CARRIED_INVENTORY_DETACH_VISUAL_EFFECT_CODE, 0x03f0);
+        assert_eq!(CARRIED_INVENTORY_CHAIN_CONTINUES_FLAG, 0x0001);
+        assert_eq!(CARRIED_INVENTORY_SELECTION_SUPPRESSED_FLAG, 0x0010);
+        assert_eq!(CARRIED_INVENTORY_DESCRIPTOR_EXTENDED_CHAIN_FLAG, 0x8000);
+        assert_eq!(CARRIED_INVENTORY_DETACH_MUTATED_DOS_RETURN, 0);
+        assert_eq!(CARRIED_INVENTORY_DETACH_SKIPPED_DOS_RETURN, 1);
+    }
+
+    #[test]
+    fn detach_carried_inventory_item_skips_null_or_missing_selection() {
+        let mut records = [carried_inventory_item(None, None, 0, 0)];
+        let mut head = Some(0);
+
+        assert_eq!(
+            detach_carried_inventory_item(
+                &mut head,
+                &mut records,
+                ActorMapPosition::new(12, 34),
+                None,
+            ),
+            DetachCarriedInventoryItemOutcome {
+                decision: DetachCarriedInventoryItemDecision::MissingSelectedItem,
+                carried_inventory_head_after: Some(0),
+                previous_before_detached_chain: None,
+                next_after_detached_chain: None,
+                positioned_item_records: vec![],
+                visual_effect: None,
+                final_dos_return: CARRIED_INVENTORY_DETACH_SKIPPED_DOS_RETURN,
+            }
+        );
+        assert_eq!(head, Some(0));
+
+        assert_eq!(
+            detach_carried_inventory_item(
+                &mut head,
+                &mut records,
+                ActorMapPosition::new(12, 34),
+                Some(99),
+            )
+            .decision,
+            DetachCarriedInventoryItemDecision::SelectedItemNotCarried { item_record: 99 }
+        );
+        assert_eq!(head, Some(0));
+        assert_eq!(records[0].map_position, ActorMapPosition::new(0, 0));
+    }
+
+    #[test]
+    fn detach_carried_inventory_item_detaches_single_head_item() {
+        let mut records = [
+            carried_inventory_item(Some(1), None, 0, 0),
+            carried_inventory_item(None, Some(0), 0, 0),
+        ];
+        let mut head = Some(0);
+
+        let outcome = detach_carried_inventory_item(
+            &mut head,
+            &mut records,
+            ActorMapPosition::new(12, 34),
+            Some(0),
+        );
+
+        assert_eq!(
+            outcome,
+            DetachCarriedInventoryItemOutcome {
+                decision: DetachCarriedInventoryItemDecision::Detached {
+                    detached_head_record: 0,
+                    detached_tail_record: 0,
+                },
+                carried_inventory_head_after: Some(1),
+                previous_before_detached_chain: None,
+                next_after_detached_chain: Some(1),
+                positioned_item_records: vec![0],
+                visual_effect: Some(CarriedInventoryDetachVisualEffect {
+                    item_record: 0,
+                    visual_effect_code: CARRIED_INVENTORY_DETACH_VISUAL_EFFECT_CODE,
+                }),
+                final_dos_return: CARRIED_INVENTORY_DETACH_MUTATED_DOS_RETURN,
+            }
+        );
+        assert_eq!(head, Some(1));
+        assert_eq!(records[0].next_carried_item_record, None);
+        assert_eq!(records[0].previous_carried_item_record, None);
+        assert_eq!(records[0].map_position, ActorMapPosition::new(12, 34));
+        assert_eq!(records[1].previous_carried_item_record, None);
+    }
+
+    #[test]
+    fn detach_carried_inventory_item_splices_middle_continuation_span() {
+        let mut records = [
+            carried_inventory_item(Some(1), None, 0, 0),
+            carried_inventory_item(Some(2), Some(0), CARRIED_INVENTORY_CHAIN_CONTINUES_FLAG, 0),
+            carried_inventory_item(Some(3), Some(1), 0, 0),
+            carried_inventory_item(None, Some(2), 0, 0),
+        ];
+        let mut head = Some(0);
+
+        let outcome = detach_carried_inventory_item(
+            &mut head,
+            &mut records,
+            ActorMapPosition::new(12, 34),
+            Some(DETACHED_ITEM_RECORD),
+        );
+
+        assert_eq!(
+            outcome.decision,
+            DetachCarriedInventoryItemDecision::Detached {
+                detached_head_record: 1,
+                detached_tail_record: 2,
+            }
+        );
+        assert_eq!(outcome.carried_inventory_head_after, Some(0));
+        assert_eq!(outcome.previous_before_detached_chain, Some(0));
+        assert_eq!(outcome.next_after_detached_chain, Some(3));
+        assert_eq!(outcome.positioned_item_records, vec![1, 2]);
+        assert_eq!(
+            outcome.visual_effect,
+            Some(CarriedInventoryDetachVisualEffect {
+                item_record: DETACHED_ITEM_RECORD,
+                visual_effect_code: CARRIED_INVENTORY_DETACH_VISUAL_EFFECT_CODE,
+            })
+        );
+        assert_eq!(head, Some(0));
+        assert_eq!(records[0].next_carried_item_record, Some(3));
+        assert_eq!(records[1].previous_carried_item_record, None);
+        assert_eq!(records[1].next_carried_item_record, Some(2));
+        assert_eq!(records[2].previous_carried_item_record, Some(1));
+        assert_eq!(records[2].next_carried_item_record, None);
+        assert_eq!(records[3].previous_carried_item_record, Some(0));
+        assert_eq!(records[1].map_position, ActorMapPosition::new(12, 34));
+        assert_eq!(records[2].map_position, ActorMapPosition::new(12, 34));
+        assert_eq!(records[3].map_position, ActorMapPosition::new(0, 0));
+    }
+
+    #[test]
+    fn detach_carried_inventory_item_extended_descriptor_absorbs_suppressed_followers() {
+        let mut records = [
+            carried_inventory_item(
+                Some(1),
+                None,
+                0,
+                CARRIED_INVENTORY_DESCRIPTOR_EXTENDED_CHAIN_FLAG,
+            ),
+            carried_inventory_item(
+                Some(2),
+                Some(0),
+                CARRIED_INVENTORY_SELECTION_SUPPRESSED_FLAG
+                    | CARRIED_INVENTORY_CHAIN_CONTINUES_FLAG,
+                0,
+            ),
+            carried_inventory_item(Some(3), Some(1), 0, 0),
+            carried_inventory_item(None, Some(2), 0, 0),
+        ];
+        let mut head = Some(0);
+
+        let outcome = detach_carried_inventory_item(
+            &mut head,
+            &mut records,
+            ActorMapPosition::new(12, 34),
+            Some(0),
+        );
+
+        assert_eq!(
+            outcome.decision,
+            DetachCarriedInventoryItemDecision::Detached {
+                detached_head_record: 0,
+                detached_tail_record: 2,
+            }
+        );
+        assert_eq!(outcome.carried_inventory_head_after, Some(3));
+        assert_eq!(outcome.positioned_item_records, vec![0, 1, 2]);
+        assert_eq!(head, Some(3));
+        assert_eq!(records[0].previous_carried_item_record, None);
+        assert_eq!(records[0].next_carried_item_record, Some(1));
+        assert_eq!(records[1].next_carried_item_record, Some(2));
+        assert_eq!(records[2].next_carried_item_record, None);
+        assert_eq!(records[3].previous_carried_item_record, None);
+        assert_eq!(records[1].map_position, ActorMapPosition::new(12, 34));
+        assert_eq!(records[2].map_position, ActorMapPosition::new(12, 34));
+        assert_eq!(records[3].map_position, ActorMapPosition::new(0, 0));
     }
 
     #[test]

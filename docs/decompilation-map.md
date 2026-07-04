@@ -510,11 +510,27 @@ translation.
   held in either hand run a hand-twitch check: `07a53(100)` must be less than
   or equal to the actor's combat-power score `0x041e` multiplied by `7`; on
   failure the command emits `your hands twitch`, calls helper `127b:3327` to
-  unlink the selected carried item, and continues disintegration. The
+  detach the selected carried item from the pack, and continues disintegration. The
   disintegration path clears matching right and/or left hand slots, renders the
   item with code `0x03f2`, frees the selected item through `337f:06be`, emits
   `it disintegrates after being read!`, charges the full movement turn-delay
   cost into actor word `+24`, and returns `1`.
+- `127b:3327` (`15ad7` flat): carried-inventory item/span detach helper used
+  by read-scroll hand-twitch and other item-removal paths. Arguments are the
+  owning actor and selected item. A null selected item, or an item not found
+  by walking the actor's carried-inventory chain at `+18/+1a`, returns `1`
+  without mutation. A found item copies actor map bytes `+2b/+2c` into the
+  selected item bytes `+0d/+0e`, renders that selected item with visual code
+  `0x03f0`, computes a detached span tail, splices that span out of the
+  carried list, and returns `0`. The span preserves its internal links:
+  the selected item's previous pointer is cleared, the tail's next pointer is
+  cleared, the previous carried item is rewired to `tail.next`, and `tail.next`
+  is rewired back to the selected item's previous item. The helper is carried
+  inventory only: it never reads the actor equipment/loadout block and never
+  clears right/left hand slots. Span extension follows item word `+10 & 0x0001`
+  continuation links; when the selected item's descriptor word `+1f & 0x8000`
+  is set, it also absorbs following records marked `+10 & 0x0010`, then
+  consumes their continuation-linked records.
 - `127b:4018` (`167c8` flat): carried-load score helper used by direct
   movement encumbrance. It starts with adventure-effect score helper
   `2bd6:2296` using effect code `0x0407` and base score `0`. When the actor's
@@ -1598,9 +1614,15 @@ translation.
 - `qmajik::game::item_action::plan_read_scroll_body`: translated the selected
   read-item body from `127b:2316`, including the `You read the` item-name
   message, stack/count child effect code `0x000a`, word `+12 != 1` decrement
-  path, item-position refresh, hand-twitch roll threshold, carried-item unlink
+  path, item-position refresh, hand-twitch roll threshold, carried-item detach
   request, right/left hand slot clearing, visual render code `0x03f2`, item
   free request, disintegration text, and full turn-delay charging.
+- `qmajik::game::item_action::detach_carried_inventory_item`: translated the
+  carried-pack item/span detach helper `127b:3327`, including null/not-carried
+  skip returns, actor-position copy into detached records, selected-item visual
+  code `0x03f0`, head/middle carried-list splicing, preserved internal span
+  links, continuation-flag span extension, descriptor-enabled suppressed
+  follower absorption, and the carried-inventory-only scope.
 - `qmajik::game::viewport::{clamp_viewport_top, clamp_viewport_left}`:
   translations of clamp helpers `056b0` and `056dd`.
 - `qmajik::game::viewport::{ViewportWindow,
