@@ -1915,6 +1915,18 @@ translation.
   via `337f:06be` (boundary), then increments the pool counter `[513b:01c6]`
   (capped at `0x63`). Net effect: release a record's 16 sub-records and return it
   to the pool; the per-slot free is the boundary.
+- `0489a` (DS `4a14`, 369B, 4 item-command callers incl. `171bb`): loadout
+  descriptor menu builder. Analyzed; gated on the item/creature descriptor table
+  decode. It requires the actor loadout block `+0x1c/+0x1e`, walks the loadout
+  list via `+0x00/+0x02`, and for each item indexes the descriptor pointer table
+  `40ae:4187` by item byte `+0x13` (stride 4), then follows into the descriptor's
+  stride-11 (`+0x12`-indexed) and stride-33 (`+0x0f`-indexed) sub-tables to read
+  descriptor properties that decide menu inclusion — the same nested descriptor
+  structure used by `14e65`/`26b5` and whose `+0x03` divisor byte feeds
+  `plan_scaled_object_placement` (`2145e`). NEXT STRUCTURAL DECODE: the
+  descriptor table `40ae:4187` (item/creature descriptors) — a central game
+  structure warranting careful decode + Ph5 emulator validation; unblocks
+  `0489a`, `26b5`, and the descriptor-divisor callers.
 - `068ae` (DS `4057`): record constructor. Fully analyzed; pending the owning
   record type (offset-named fields). It allocates a record (`0x41d:27a9`), sets
   `+0x08 = [4057:011e] + arg_14` (id counter + offset), `+0x0a = arg_06`,
