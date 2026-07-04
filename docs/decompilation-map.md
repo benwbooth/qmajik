@@ -823,10 +823,19 @@ translation.
   random-effect finalization jumps, otherwise allocates descriptor children
   from the selected group, then runs marker-gated random sign finalization.
 - `0f4df`: interaction/message side effects around current entity/tile flags.
-  The display-glyph override sub-slice at `0f5d2..0f637` scans actor byte
-  `+27` against recovered kind table `[0, 7, 8, 16]`; kind `0` writes byte
-  `+2e` to `0x49` when actor byte `+26 == 7` and otherwise to `0x46`,
-  while kinds `7`, `8`, and `16` write `0xa8`, `0xeb`, and `0x0f`
+  The inspect-description prelude at `0f4eb..0f5d2` first checks the target
+  for effect code `0x0095`; when found, it copies the custom description string
+  selected by effect word `+12` and returns. Otherwise it checks target effect
+  code `0x043d`; without it the helper continues into the normal description
+  path. When the `0x043d` illusion/disguise effect exists, the current actor is
+  checked for effect code `0x0039`. Missing revealing sight copies the disguised
+  `townsperson` name and returns; present revealing sight emits `you see through
+  the illusion!`, removes the illusion effect through `041d:2a22`, marks the
+  actor's aux cell dirty from bytes `+2b/+2c`, then continues into normal
+  description. The display-glyph override sub-slice at `0f5d2..0f637` scans
+  actor byte `+27` against recovered kind table `[0, 7, 8, 16]`; kind `0`
+  writes byte `+2e` to `0x49` when actor byte `+26 == 7` and otherwise to
+  `0x46`, while kinds `7`, `8`, and `16` write `0xa8`, `0xeb`, and `0x0f`
   respectively. Other kinds leave byte `+2e` unchanged. The surrounding
   interaction/message side effects remain pending.
 
@@ -1359,6 +1368,13 @@ translation.
   the recovered actor-kind scan table, subtype-gated kind-zero glyph,
   fixed-glyph overrides, and unknown-kind no-op behavior while keeping
   renderer-mode handling separate for the EGA-first/CGA-compatible renderer.
+- `qmajik::game::trace::plan_interaction_description_prelude`: translated the
+  `0f4df` inspect-description prelude through the illusion-reveal branch,
+  including custom description effect `0x0095`, illusion/disguise effect
+  `0x043d`, revealing-sight effect `0x0039`, the recovered
+  `you see through the illusion!` and disguised `townsperson` text, removal
+  call planning, aux-dirty marking, and fallthrough into the normal
+  description path.
 - `qmajik::game::trace::remove_empty_record`: translated deterministic
   pre-visual removal state from local helper `0bfcb`: old x/y capture from
   target bytes `+2b/+2c`, aux dirty marking, target and relation render-call

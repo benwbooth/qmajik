@@ -126,6 +126,11 @@ pub const MAGIC_ENERGY_RESTORE_DIVISOR: i16 = 0x1e;
 pub const MAGIC_AURA_EFFECT_WORD_08_FLAG: u16 = 0x8000;
 pub const TIMED_STATUS_DECAY_DIVISOR: i16 = 0x0a;
 pub const ADVENTURE_RECORD_FLAG_BLINDNESS: u8 = 0x80;
+pub const INTERACTION_CUSTOM_DESCRIPTION_EFFECT_CODE: u16 = 0x0095;
+pub const INTERACTION_ILLUSION_DISGUISE_EFFECT_CODE: u16 = 0x043d;
+pub const INTERACTION_ILLUSION_REVEALING_SIGHT_EFFECT_CODE: u16 = 0x0039;
+pub const INTERACTION_ILLUSION_DISGUISED_NAME: &str = "townsperson";
+pub const INTERACTION_ILLUSION_REVEAL_MESSAGE: &str = "you see through the illusion!";
 // The original scans these actor-kind values before applying display glyph overrides.
 pub const INTERACTION_DISPLAY_GLYPH_KIND_TABLE: [u8; 4] = [0, 7, 8, 16];
 pub const INTERACTION_DISPLAY_GLYPH_SUBTYPE_GATE: u8 = 7;
@@ -491,6 +496,57 @@ pub struct InteractionDisplayGlyphPlan {
     pub original_display_glyph: u8,
     pub override_display_glyph: Option<u8>,
     pub display_glyph_after: u8,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct InteractionDescriptionActorState {
+    pub actor_record_index: usize,
+    pub position: TracePoint,
+    pub actor_kind: u8,
+    pub actor_subtype: u8,
+    pub display_glyph: u8,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct InteractionCustomDescriptionEffect {
+    pub effect_record_index: usize,
+    pub table_index_word_12: u16,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum InteractionDescriptionTextSource {
+    CustomDescriptionEffect {
+        effect_record_index: usize,
+        table_index_word_12: u16,
+    },
+    IllusionDisguisedTownsperson,
+    NormalDescription,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum InteractionDescriptionMessage {
+    PlayerSeesThroughIllusion,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum InteractionDescriptionCall {
+    RemoveIllusionDisguise {
+        actor_record_index: usize,
+        illusion_effect_record_index: usize,
+    },
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct InteractionDescriptionPreludePlan {
+    pub checked_custom_description_effect_code: u16,
+    pub checked_illusion_disguise_effect_code: Option<u16>,
+    pub checked_revealing_sight_effect_code: Option<u16>,
+    pub text_source: InteractionDescriptionTextSource,
+    pub message: Option<InteractionDescriptionMessage>,
+    pub illusion_removal_call: Option<InteractionDescriptionCall>,
+    pub aux_dirty_position: Option<TracePoint>,
+    pub display_glyph_plan: Option<InteractionDisplayGlyphPlan>,
+    pub falls_through_to_normal_description: bool,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -2013,6 +2069,79 @@ pub const fn plan_interaction_display_glyph(
         original_display_glyph: current_display_glyph,
         override_display_glyph,
         display_glyph_after,
+    }
+}
+
+pub const fn plan_interaction_description_prelude(
+    actor: InteractionDescriptionActorState,
+    custom_description_effect: Option<InteractionCustomDescriptionEffect>,
+    illusion_disguise_effect_record_index: Option<usize>,
+    current_actor_has_illusion_revealing_sight: bool,
+) -> InteractionDescriptionPreludePlan {
+    if let Some(custom_effect) = custom_description_effect {
+        return InteractionDescriptionPreludePlan {
+            checked_custom_description_effect_code: INTERACTION_CUSTOM_DESCRIPTION_EFFECT_CODE,
+            checked_illusion_disguise_effect_code: None,
+            checked_revealing_sight_effect_code: None,
+            text_source: InteractionDescriptionTextSource::CustomDescriptionEffect {
+                effect_record_index: custom_effect.effect_record_index,
+                table_index_word_12: custom_effect.table_index_word_12,
+            },
+            message: None,
+            illusion_removal_call: None,
+            aux_dirty_position: None,
+            display_glyph_plan: None,
+            falls_through_to_normal_description: false,
+        };
+    }
+
+    let Some(illusion_effect_record_index) = illusion_disguise_effect_record_index else {
+        return InteractionDescriptionPreludePlan {
+            checked_custom_description_effect_code: INTERACTION_CUSTOM_DESCRIPTION_EFFECT_CODE,
+            checked_illusion_disguise_effect_code: Some(INTERACTION_ILLUSION_DISGUISE_EFFECT_CODE),
+            checked_revealing_sight_effect_code: None,
+            text_source: InteractionDescriptionTextSource::NormalDescription,
+            message: None,
+            illusion_removal_call: None,
+            aux_dirty_position: None,
+            display_glyph_plan: None,
+            falls_through_to_normal_description: true,
+        };
+    };
+
+    if !current_actor_has_illusion_revealing_sight {
+        return InteractionDescriptionPreludePlan {
+            checked_custom_description_effect_code: INTERACTION_CUSTOM_DESCRIPTION_EFFECT_CODE,
+            checked_illusion_disguise_effect_code: Some(INTERACTION_ILLUSION_DISGUISE_EFFECT_CODE),
+            checked_revealing_sight_effect_code: Some(
+                INTERACTION_ILLUSION_REVEALING_SIGHT_EFFECT_CODE,
+            ),
+            text_source: InteractionDescriptionTextSource::IllusionDisguisedTownsperson,
+            message: None,
+            illusion_removal_call: None,
+            aux_dirty_position: None,
+            display_glyph_plan: None,
+            falls_through_to_normal_description: false,
+        };
+    }
+
+    InteractionDescriptionPreludePlan {
+        checked_custom_description_effect_code: INTERACTION_CUSTOM_DESCRIPTION_EFFECT_CODE,
+        checked_illusion_disguise_effect_code: Some(INTERACTION_ILLUSION_DISGUISE_EFFECT_CODE),
+        checked_revealing_sight_effect_code: Some(INTERACTION_ILLUSION_REVEALING_SIGHT_EFFECT_CODE),
+        text_source: InteractionDescriptionTextSource::NormalDescription,
+        message: Some(InteractionDescriptionMessage::PlayerSeesThroughIllusion),
+        illusion_removal_call: Some(InteractionDescriptionCall::RemoveIllusionDisguise {
+            actor_record_index: actor.actor_record_index,
+            illusion_effect_record_index,
+        }),
+        aux_dirty_position: Some(actor.position),
+        display_glyph_plan: Some(plan_interaction_display_glyph(
+            actor.actor_kind,
+            actor.actor_subtype,
+            actor.display_glyph,
+        )),
+        falls_through_to_normal_description: true,
     }
 }
 
@@ -5861,6 +5990,144 @@ mod tests {
                 original_display_glyph: b'@',
                 override_display_glyph: None,
                 display_glyph_after: b'@',
+            }
+        );
+    }
+
+    #[test]
+    fn interaction_description_prelude_custom_description_effect_takes_priority() {
+        let actor = InteractionDescriptionActorState {
+            actor_record_index: 11,
+            position: TracePoint::new(23, 17),
+            actor_kind: 8,
+            actor_subtype: 0,
+            display_glyph: b'?',
+        };
+
+        assert_eq!(
+            plan_interaction_description_prelude(
+                actor,
+                Some(InteractionCustomDescriptionEffect {
+                    effect_record_index: 5,
+                    table_index_word_12: 9,
+                }),
+                Some(6),
+                true,
+            ),
+            InteractionDescriptionPreludePlan {
+                checked_custom_description_effect_code: INTERACTION_CUSTOM_DESCRIPTION_EFFECT_CODE,
+                checked_illusion_disguise_effect_code: None,
+                checked_revealing_sight_effect_code: None,
+                text_source: InteractionDescriptionTextSource::CustomDescriptionEffect {
+                    effect_record_index: 5,
+                    table_index_word_12: 9,
+                },
+                message: None,
+                illusion_removal_call: None,
+                aux_dirty_position: None,
+                display_glyph_plan: None,
+                falls_through_to_normal_description: false,
+            }
+        );
+    }
+
+    #[test]
+    fn interaction_description_prelude_without_illusion_continues_normal_description() {
+        let actor = InteractionDescriptionActorState {
+            actor_record_index: 11,
+            position: TracePoint::new(23, 17),
+            actor_kind: 8,
+            actor_subtype: 0,
+            display_glyph: b'?',
+        };
+
+        assert_eq!(
+            plan_interaction_description_prelude(actor, None, None, false),
+            InteractionDescriptionPreludePlan {
+                checked_custom_description_effect_code: INTERACTION_CUSTOM_DESCRIPTION_EFFECT_CODE,
+                checked_illusion_disguise_effect_code: Some(
+                    INTERACTION_ILLUSION_DISGUISE_EFFECT_CODE
+                ),
+                checked_revealing_sight_effect_code: None,
+                text_source: InteractionDescriptionTextSource::NormalDescription,
+                message: None,
+                illusion_removal_call: None,
+                aux_dirty_position: None,
+                display_glyph_plan: None,
+                falls_through_to_normal_description: true,
+            }
+        );
+    }
+
+    #[test]
+    fn interaction_description_prelude_hidden_illusion_uses_disguised_townsperson_name() {
+        let actor = InteractionDescriptionActorState {
+            actor_record_index: 11,
+            position: TracePoint::new(23, 17),
+            actor_kind: 8,
+            actor_subtype: 0,
+            display_glyph: b'?',
+        };
+
+        assert_eq!(INTERACTION_ILLUSION_DISGUISED_NAME, "townsperson");
+        assert_eq!(
+            plan_interaction_description_prelude(actor, None, Some(6), false),
+            InteractionDescriptionPreludePlan {
+                checked_custom_description_effect_code: INTERACTION_CUSTOM_DESCRIPTION_EFFECT_CODE,
+                checked_illusion_disguise_effect_code: Some(
+                    INTERACTION_ILLUSION_DISGUISE_EFFECT_CODE
+                ),
+                checked_revealing_sight_effect_code: Some(
+                    INTERACTION_ILLUSION_REVEALING_SIGHT_EFFECT_CODE
+                ),
+                text_source: InteractionDescriptionTextSource::IllusionDisguisedTownsperson,
+                message: None,
+                illusion_removal_call: None,
+                aux_dirty_position: None,
+                display_glyph_plan: None,
+                falls_through_to_normal_description: false,
+            }
+        );
+    }
+
+    #[test]
+    fn interaction_description_prelude_reveals_illusion_and_updates_display_glyph() {
+        let actor = InteractionDescriptionActorState {
+            actor_record_index: 11,
+            position: TracePoint::new(23, 17),
+            actor_kind: 8,
+            actor_subtype: 0,
+            display_glyph: b'?',
+        };
+
+        assert_eq!(
+            INTERACTION_ILLUSION_REVEAL_MESSAGE,
+            "you see through the illusion!"
+        );
+        assert_eq!(
+            plan_interaction_description_prelude(actor, None, Some(6), true),
+            InteractionDescriptionPreludePlan {
+                checked_custom_description_effect_code: INTERACTION_CUSTOM_DESCRIPTION_EFFECT_CODE,
+                checked_illusion_disguise_effect_code: Some(
+                    INTERACTION_ILLUSION_DISGUISE_EFFECT_CODE
+                ),
+                checked_revealing_sight_effect_code: Some(
+                    INTERACTION_ILLUSION_REVEALING_SIGHT_EFFECT_CODE
+                ),
+                text_source: InteractionDescriptionTextSource::NormalDescription,
+                message: Some(InteractionDescriptionMessage::PlayerSeesThroughIllusion),
+                illusion_removal_call: Some(InteractionDescriptionCall::RemoveIllusionDisguise {
+                    actor_record_index: 11,
+                    illusion_effect_record_index: 6,
+                }),
+                aux_dirty_position: Some(TracePoint::new(23, 17)),
+                display_glyph_plan: Some(InteractionDisplayGlyphPlan {
+                    checked_actor_kinds: INTERACTION_DISPLAY_GLYPH_KIND_TABLE,
+                    original_display_glyph: b'?',
+                    override_display_glyph: Some(0xeb),
+                    display_glyph_after: 0xeb,
+                }),
+                falls_through_to_normal_description: true,
             }
         );
     }
