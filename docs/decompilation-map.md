@@ -1666,6 +1666,14 @@ translation.
   `0x04` (`+0x10 &= 0xfffb`). Returns the cleared records in DOS visitation order
   (carried chain first, then loadout slots `0..0x0f`); the DOS routine returns
   `0`.
+- `qmajik::game::item_action::plan_continuation_effect_menu`: translated the
+  continuation-effect menu builder `172e9`. Starting from the head item it
+  advances once to `head.next` (the head is skipped), then for each sub-item
+  searches its child-effect chain for `effect_code == 0x464` (`41d:2693` ==
+  `06863` == `find_first_by_effect_word`) and appends matching sub-items to the
+  shared menu (`127b:00cb`), continuing only while the current sub-item carries
+  the continuation flag `+0x10 & 0x01`. Returns the appended sub-items and the
+  last one appended; `None` for an invalid head.
 - `qmajik::game::item_action::plan_carried_inventory_menu`: translated the
   carried-inventory menu builder `127b:3524`. It clears the shared selection
   menu (`127b:0076`), walks the actor carried list from head `+0x18/+0x1a` via

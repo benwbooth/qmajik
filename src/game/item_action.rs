@@ -447,6 +447,18 @@ pub struct LoadoutItemSelectionOutcome {
     pub dos_return: u16,
 }
 
+/// Child-effect `effect_code` (`+0x0e`) that marks a continuation sub-item for
+/// inclusion in the continuation-effect menu `172e9`.
+pub const CONTINUATION_MENU_EFFECT_CODE: u16 = 0x0464;
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ContinuationEffectMenuOutcome {
+    /// Sub-items appended to the shared menu, in DOS visitation order.
+    pub appended_item_records: Vec<usize>,
+    /// The last appended sub-item — the DOS routine's returned record.
+    pub last_appended_item_record: Option<usize>,
+}
+
 /// Carried-inventory record flag `+0x10 & 0x10`: item is hidden from the
 /// carried-inventory menu (`127b:3524` does not append it).
 pub const CARRIED_INVENTORY_MENU_HIDDEN_FLAG: u16 = 0x10;
@@ -1479,6 +1491,66 @@ fn clear_item_mark_chain(
         cleared.push(index);
         cursor = item.next_item_record;
     }
+}
+
+/// Translation of the continuation-effect menu builder `172e9`. Starting from
+/// the head item it advances once to `head.next` (the head itself is skipped),
+/// then for each sub-item it searches the sub-item's child-effect chain for an
+/// `effect_code == 0x464` (`41d:2693` == `06863` == `find_first_by_effect_word`)
+/// and, when found, appends the sub-item to the shared menu (`127b:00cb`). It
+/// continues to the next sub-item only while the current one carries the
+/// continuation flag `+0x10 & 0x01`. Returns the appended sub-items and the last
+/// one appended (the DOS return value); `None` when the head record is invalid.
+pub fn plan_continuation_effect_menu(
+    item_records: &[StackableItemRecord],
+    child_effect_records: &[StackableItemChildEffectRecord],
+    head_item_record: usize,
+) -> Option<ContinuationEffectMenuOutcome> {
+    let mut appended_item_records = Vec::new();
+    let mut last_appended_item_record = None;
+
+    let mut cursor = item_records.get(head_item_record)?.next_item_record;
+    while let Some(node) = cursor {
+        let item = item_records.get(node)?;
+
+        let has_effect = item_has_child_effect_code(
+            child_effect_records,
+            item.child_effect_head_record,
+            CONTINUATION_MENU_EFFECT_CODE,
+        );
+        if has_effect {
+            appended_item_records.push(node);
+            last_appended_item_record = Some(node);
+        }
+
+        if item.inventory_flags & CARRIED_INVENTORY_MENU_CONTINUATION_FLAG == 0 {
+            break;
+        }
+        cursor = item.next_item_record;
+    }
+
+    Some(ContinuationEffectMenuOutcome {
+        appended_item_records,
+        last_appended_item_record,
+    })
+}
+
+fn item_has_child_effect_code(
+    child_effect_records: &[StackableItemChildEffectRecord],
+    head: Option<usize>,
+    effect_code: u16,
+) -> bool {
+    let mut cursor = head;
+    while let Some(index) = cursor {
+        let Some(effect) = child_effect_records.get(index) else {
+            return false;
+        };
+        if effect.effect_code == effect_code {
+            return true;
+        }
+        cursor = effect.next_child_effect_record;
+    }
+    false
 }
 
 /// Translation of the carried-inventory menu builder `127b:3524`. It clears the
@@ -3508,6 +3580,79 @@ mod tests {
         assert_eq!(cleared, Vec::<usize>::new());
         // Untouched: no chain referenced it.
         assert_eq!(items[0].inventory_flags, ITEM_INVENTORY_MARK_FLAG);
+    }
+
+    #[test]
+    fn continuation_effect_menu_appends_matching_sub_items() {
+        // head(0) -> sub1(effect,cont) -> sub2(no effect,cont) -> sub3(effect,stop)
+        let items = vec![
+            StackableItemRecord {
+                inventory_flags: 0,
+                ..stackable_item(Some(1), None, None)
+            },
+            StackableItemRecord {
+                inventory_flags: CARRIED_INVENTORY_MENU_CONTINUATION_FLAG,
+                ..stackable_item(Some(2), Some(0), Some(0))
+            },
+            StackableItemRecord {
+                inventory_flags: CARRIED_INVENTORY_MENU_CONTINUATION_FLAG,
+                ..stackable_item(Some(3), Some(1), None)
+            },
+            StackableItemRecord {
+                inventory_flags: 0,
+                ..stackable_item(None, Some(2), Some(1))
+            },
+        ];
+        let effects = vec![
+            StackableItemChildEffectRecord {
+                effect_code: CONTINUATION_MENU_EFFECT_CODE,
+                ..stackable_item_child_effect(None, None, 0)
+            },
+            StackableItemChildEffectRecord {
+                effect_code: CONTINUATION_MENU_EFFECT_CODE,
+                ..stackable_item_child_effect(None, None, 0)
+            },
+        ];
+
+        let outcome = plan_continuation_effect_menu(&items, &effects, 0).unwrap();
+
+        assert_eq!(outcome.appended_item_records, vec![1, 3]);
+        assert_eq!(outcome.last_appended_item_record, Some(3));
+    }
+
+    #[test]
+    fn continuation_effect_menu_stops_at_non_continuation_sub_item() {
+        // head(0) -> sub1(no effect, no continuation flag): processed then stop.
+        let items = vec![
+            StackableItemRecord {
+                inventory_flags: 0,
+                ..stackable_item(Some(1), None, None)
+            },
+            StackableItemRecord {
+                inventory_flags: 0,
+                ..stackable_item(Some(2), Some(0), None)
+            },
+            // sub2 would match but is never reached (sub1 lacks continuation flag).
+            StackableItemRecord {
+                inventory_flags: 0,
+                ..stackable_item(None, Some(1), Some(0))
+            },
+        ];
+        let effects = vec![StackableItemChildEffectRecord {
+            effect_code: CONTINUATION_MENU_EFFECT_CODE,
+            ..stackable_item_child_effect(None, None, 0)
+        }];
+
+        let outcome = plan_continuation_effect_menu(&items, &effects, 0).unwrap();
+
+        assert_eq!(outcome.appended_item_records, vec![]);
+        assert_eq!(outcome.last_appended_item_record, None);
+    }
+
+    #[test]
+    fn continuation_effect_menu_rejects_invalid_head() {
+        let items = vec![stackable_item(None, None, None)];
+        assert_eq!(plan_continuation_effect_menu(&items, &[], 99), None);
     }
 
     #[test]
