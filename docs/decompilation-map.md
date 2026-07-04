@@ -1075,7 +1075,12 @@ translation.
   text for paged displays, treats ESC as cancel, maps SPACE and `-` to next and
   previous overlapping pages only for paged menus, and scans the full option
   list for a matching shortcut before returning the selected payload. The
-  option-row rendering inside the same loop is still being split out.
+  translated option-row slice renders the visible page from the first option
+  index through the last option index, uses one-based visible rows, emits each
+  stored shortcut/detail display line, resolves a payload-derived label for
+  each row, and truncates that payload label so the combined row text does not
+  exceed the original `0x38` text-column budget. The low-level DOS cursor and
+  text-service calls are still treated as platform boundaries.
 - `0f486`: interaction/inspect alignment-name helper. It checks the actor for
   illusion/disguise effect code `0x043d`; when present it rolls `07a53(9)` and
   uses the one-based result minus one as an index into the nine-entry alignment
@@ -1776,7 +1781,10 @@ translation.
   shortcut-selection slices of `0f48:3783`, preserving the recovered prompt
   text, 15-option visible window, 14-option overlapping page step, SPACE and
   `-` paging controls, `?` menu-display trigger, ESC cancel, and full-list
-  shortcut lookup.
+  shortcut lookup. `plan_selection_menu_option_rows` translates the option-row
+  text slice of the same loop, preserving visible-page bounds, one-based row
+  ordinals, stored option display text, payload-derived row labels, and the
+  original `0x38` combined text-width clamp.
 - `qmajik::game::trace::plan_interaction_corpse_description`: translated
   helper `0f840` as inspect corpse-name composition, preserving the resolved
   actor kind/subtype name and recovered ` corpse` suffix while leaving the full

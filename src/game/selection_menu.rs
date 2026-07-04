@@ -25,6 +25,7 @@ pub const ORIGINAL_SELECTION_MENU_PROMPT_RANGE_SEPARATOR: &str = " - ";
 pub const ORIGINAL_SELECTION_MENU_PROMPT_INLINE_SUFFIX: &str = " ? esc] ";
 pub const ORIGINAL_SELECTION_MENU_PROMPT_PAGING_SUFFIX: &str = ", <SPACE> next pg, - prev pg,";
 pub const ORIGINAL_SELECTION_MENU_PROMPT_ESCAPE_SUFFIX: &str = " <ESC>]";
+pub const ORIGINAL_SELECTION_MENU_ROW_TEXT_WIDTH: usize = 0x38;
 
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct SelectionMenu<T> {
@@ -74,6 +75,22 @@ pub enum SelectionMenuKeyAction {
     PageChanged(SelectionMenuPage),
     SelectOption { option_index: usize },
     NoMatch,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SelectionMenuOptionRow {
+    pub option_index: usize,
+    pub visible_row: usize,
+    pub display_line: String,
+    pub payload_label: String,
+}
+
+impl SelectionMenuOptionRow {
+    pub fn combined_text(&self) -> String {
+        let mut text = self.display_line.clone();
+        text.push_str(&self.payload_label);
+        text
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -363,6 +380,49 @@ pub fn resolve_selection_menu_key<T>(
             .map(|option_index| SelectionMenuKeyAction::SelectOption { option_index })
             .unwrap_or(SelectionMenuKeyAction::NoMatch),
     }
+}
+
+/// Recovered from the option-row display loop in `0f48:3783`.
+pub fn plan_selection_menu_option_rows<T, F>(
+    menu: &SelectionMenu<T>,
+    page: SelectionMenuPage,
+    mut payload_label_for: F,
+) -> Vec<SelectionMenuOptionRow>
+where
+    F: FnMut(&T) -> String,
+{
+    if menu.options.is_empty() || page.first_option_index >= menu.options.len() {
+        return Vec::new();
+    }
+
+    let last_option_index = page.last_option_index.min(menu.options.len() - 1);
+    (page.first_option_index..=last_option_index)
+        .enumerate()
+        .map(|(visible_row_index, option_index)| {
+            let option = &menu.options[option_index];
+            let payload_label = truncate_selection_menu_payload_label(
+                &option.display_line,
+                &payload_label_for(&option.payload),
+            );
+
+            SelectionMenuOptionRow {
+                option_index,
+                visible_row: visible_row_index + 1,
+                display_line: option.display_line.clone(),
+                payload_label,
+            }
+        })
+        .collect()
+}
+
+pub fn truncate_selection_menu_payload_label(display_line: &str, payload_label: &str) -> String {
+    let available_payload_columns =
+        ORIGINAL_SELECTION_MENU_ROW_TEXT_WIDTH.saturating_sub(display_line.chars().count());
+
+    payload_label
+        .chars()
+        .take(available_payload_columns)
+        .collect()
 }
 
 pub fn plan_selection_menu_display_clear(
@@ -801,6 +861,118 @@ mod tests {
             ),
             SelectionMenuKeyAction::NoMatch
         );
+    }
+
+    #[test]
+    fn plan_selection_menu_option_rows_uses_visible_page_and_payload_labels() {
+        let menu = menu_with_options(4);
+        let page = SelectionMenuPage {
+            first_option_index: 1,
+            last_option_index: 3,
+            backdrop_rows: 5,
+        };
+        let mut visited_payloads = Vec::new();
+
+        let rows = plan_selection_menu_option_rows(&menu, page, |payload| {
+            visited_payloads.push(*payload);
+            format!("item {payload}")
+        });
+
+        assert_eq!(visited_payloads, vec![1, 2, 3]);
+        assert_eq!(
+            rows,
+            vec![
+                SelectionMenuOptionRow {
+                    option_index: 1,
+                    visible_row: 1,
+                    display_line: "b:".to_owned(),
+                    payload_label: "item 1".to_owned(),
+                },
+                SelectionMenuOptionRow {
+                    option_index: 2,
+                    visible_row: 2,
+                    display_line: "c:".to_owned(),
+                    payload_label: "item 2".to_owned(),
+                },
+                SelectionMenuOptionRow {
+                    option_index: 3,
+                    visible_row: 3,
+                    display_line: "d:".to_owned(),
+                    payload_label: "item 3".to_owned(),
+                },
+            ]
+        );
+        assert_eq!(rows[0].combined_text(), "b:item 1");
+    }
+
+    #[test]
+    fn plan_selection_menu_option_rows_clamps_invalid_page_edges() {
+        let menu = menu_with_options(2);
+        let mut calls = 0;
+
+        assert!(plan_selection_menu_option_rows(
+            &menu,
+            SelectionMenuPage {
+                first_option_index: 2,
+                last_option_index: 4,
+                backdrop_rows: 3,
+            },
+            |_| {
+                calls += 1;
+                "unused".to_owned()
+            },
+        )
+        .is_empty());
+        assert_eq!(calls, 0);
+
+        let rows = plan_selection_menu_option_rows(
+            &menu,
+            SelectionMenuPage {
+                first_option_index: 1,
+                last_option_index: 4,
+                backdrop_rows: 3,
+            },
+            |_| "visible".to_owned(),
+        );
+        assert_eq!(rows.len(), 1);
+        assert_eq!(rows[0].option_index, 1);
+        assert_eq!(rows[0].visible_row, 1);
+    }
+
+    #[test]
+    fn plan_selection_menu_option_rows_preserves_original_payload_label_width_limit() {
+        let menu = menu_with_options(1);
+        let payload_label = "x".repeat(ORIGINAL_SELECTION_MENU_ROW_TEXT_WIDTH);
+
+        let rows =
+            plan_selection_menu_option_rows(&menu, initial_selection_menu_page(1).unwrap(), |_| {
+                payload_label.clone()
+            });
+
+        assert_eq!(rows[0].display_line, "a:");
+        assert_eq!(
+            rows[0].payload_label.chars().count(),
+            ORIGINAL_SELECTION_MENU_ROW_TEXT_WIDTH - rows[0].display_line.chars().count()
+        );
+        assert_eq!(
+            rows[0].combined_text().chars().count(),
+            ORIGINAL_SELECTION_MENU_ROW_TEXT_WIDTH
+        );
+    }
+
+    #[test]
+    fn truncate_selection_menu_payload_label_saturates_when_display_line_fills_row() {
+        let long_detail = "x".repeat(ORIGINAL_SELECTION_MENU_ROW_TEXT_WIDTH);
+        let mut menu = SelectionMenu::default();
+        append_selection_menu_option(&mut menu, 1, Some(&long_detail));
+
+        let rows =
+            plan_selection_menu_option_rows(&menu, initial_selection_menu_page(1).unwrap(), |_| {
+                "hidden".to_owned()
+            });
+
+        assert!(rows[0].display_line.chars().count() > ORIGINAL_SELECTION_MENU_ROW_TEXT_WIDTH);
+        assert_eq!(rows[0].payload_label, "");
     }
 
     #[test]
