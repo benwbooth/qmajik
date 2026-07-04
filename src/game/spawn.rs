@@ -57,6 +57,17 @@ pub const ENCOUNTER_ACTOR_TURN_DELAY_ROLL_LIMIT: u16 = 0x0a;
 pub const ENCOUNTER_ACTOR_TURN_DELAY_BONUS: u16 = 0x0001;
 pub const ENCOUNTER_ACTOR_CLONE_COUNT_MASK: u16 = 0x0c00;
 pub const ENCOUNTER_ACTOR_CLONE_COUNT_SHIFT: u16 = 10;
+pub const ENCOUNTER_ACTOR_ALLOCATION_CLEARS_TEMPLATE_FLAG: u8 = 0x04;
+pub const ENCOUNTER_ACTOR_ALIGNMENT_SELECTOR_MASK: u16 = 0xf000;
+pub const ENCOUNTER_ACTOR_ALIGNMENT_SELECTOR_SHIFT: u16 = 12;
+pub const ENCOUNTER_ACTOR_RANDOM_ALIGNMENT_SELECTOR: u8 = 9;
+pub const ENCOUNTER_ACTOR_RANDOM_GOOD_OR_EVIL_ALIGNMENT_SELECTOR: u8 = 10;
+pub const ENCOUNTER_ACTOR_RANDOM_ALIGNMENT_ROLL_LIMIT: u16 = 9;
+pub const ENCOUNTER_ACTOR_UNUSED_ALIGNMENT_COLUMN_ROLL_LIMIT: u16 = 3;
+pub const ENCOUNTER_ACTOR_GOOD_OR_EVIL_ALIGNMENT_ROLL_LIMIT: u16 = 10;
+pub const ENCOUNTER_ACTOR_GOOD_OR_EVIL_GOOD_ROLL_MAX_EXCLUSIVE: u16 = 6;
+pub const ENCOUNTER_ACTOR_LAWFUL_GOOD_ALIGNMENT_INDEX: u8 = 0;
+pub const ENCOUNTER_ACTOR_LAWFUL_EVIL_ALIGNMENT_INDEX: u8 = 6;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct SpawnCategoryRecord<'a> {
@@ -129,6 +140,45 @@ pub struct EncounterActorAllocationChainInsertion {
     pub old_head_next: Option<usize>,
     pub inserted_actor_became_head: bool,
     pub updated_old_head_next_previous: bool,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct EncounterActorDefinitionIdentityTemplate {
+    /// Original actor definition byte `+21`.
+    pub template_flags: u8,
+    /// Original actor definition byte `+12`.
+    pub display_glyph: u8,
+    /// Original actor definition word `+30`; high nibble drives alignment.
+    pub alignment_selector: u16,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum EncounterActorAlignmentSelectionSource {
+    DefinitionSelector,
+    RandomAnyAlignment,
+    RandomGoodOrEvilBand,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct EncounterActorAlignmentSelection {
+    pub source: EncounterActorAlignmentSelectionSource,
+    pub definition_selector: u8,
+    pub random_alignment_roll_1_to_9: Option<u16>,
+    pub unused_alignment_column_roll_1_to_3: Option<u16>,
+    pub unused_alignment_column_index: Option<u8>,
+    pub good_or_evil_roll_1_to_10: Option<u16>,
+    pub alignment_index: u8,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct EncounterActorIdentityInitialization {
+    pub actor_state_flags: u8,
+    pub status_marker_head: Option<usize>,
+    pub active_target_record: Option<usize>,
+    pub actor_kind: u8,
+    pub variant_index: u8,
+    pub display_glyph: u8,
+    pub alignment: EncounterActorAlignmentSelection,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -668,6 +718,83 @@ pub fn insert_allocated_encounter_actor_after_chain_head(
         inserted_actor_became_head: false,
         updated_old_head_next_previous,
     })
+}
+
+pub fn select_encounter_actor_alignment<F>(
+    alignment_selector: u16,
+    one_to_limit: &mut F,
+) -> EncounterActorAlignmentSelection
+where
+    F: FnMut(u16) -> u16,
+{
+    let definition_selector = ((alignment_selector & ENCOUNTER_ACTOR_ALIGNMENT_SELECTOR_MASK)
+        >> ENCOUNTER_ACTOR_ALIGNMENT_SELECTOR_SHIFT) as u8;
+
+    match definition_selector {
+        ENCOUNTER_ACTOR_RANDOM_GOOD_OR_EVIL_ALIGNMENT_SELECTOR => {
+            let unused_roll = one_to_limit(ENCOUNTER_ACTOR_UNUSED_ALIGNMENT_COLUMN_ROLL_LIMIT);
+            let unused_alignment_column_index = unused_roll.wrapping_sub(1) as u8;
+            let good_or_evil_roll = one_to_limit(ENCOUNTER_ACTOR_GOOD_OR_EVIL_ALIGNMENT_ROLL_LIMIT);
+            let alignment_index =
+                if good_or_evil_roll < ENCOUNTER_ACTOR_GOOD_OR_EVIL_GOOD_ROLL_MAX_EXCLUSIVE {
+                    ENCOUNTER_ACTOR_LAWFUL_GOOD_ALIGNMENT_INDEX
+                } else {
+                    ENCOUNTER_ACTOR_LAWFUL_EVIL_ALIGNMENT_INDEX
+                };
+
+            EncounterActorAlignmentSelection {
+                source: EncounterActorAlignmentSelectionSource::RandomGoodOrEvilBand,
+                definition_selector,
+                random_alignment_roll_1_to_9: None,
+                unused_alignment_column_roll_1_to_3: Some(unused_roll),
+                unused_alignment_column_index: Some(unused_alignment_column_index),
+                good_or_evil_roll_1_to_10: Some(good_or_evil_roll),
+                alignment_index,
+            }
+        }
+        ENCOUNTER_ACTOR_RANDOM_ALIGNMENT_SELECTOR => {
+            let roll = one_to_limit(ENCOUNTER_ACTOR_RANDOM_ALIGNMENT_ROLL_LIMIT);
+
+            EncounterActorAlignmentSelection {
+                source: EncounterActorAlignmentSelectionSource::RandomAnyAlignment,
+                definition_selector,
+                random_alignment_roll_1_to_9: Some(roll),
+                unused_alignment_column_roll_1_to_3: None,
+                unused_alignment_column_index: None,
+                good_or_evil_roll_1_to_10: None,
+                alignment_index: roll.wrapping_sub(1) as u8,
+            }
+        }
+        _ => EncounterActorAlignmentSelection {
+            source: EncounterActorAlignmentSelectionSource::DefinitionSelector,
+            definition_selector,
+            random_alignment_roll_1_to_9: None,
+            unused_alignment_column_roll_1_to_3: None,
+            unused_alignment_column_index: None,
+            good_or_evil_roll_1_to_10: None,
+            alignment_index: definition_selector,
+        },
+    }
+}
+
+pub fn initialize_encounter_actor_identity<F>(
+    definition: EncounterActorDefinitionIdentityTemplate,
+    request: EncounterActorSpawnRequest,
+    one_to_limit: &mut F,
+) -> EncounterActorIdentityInitialization
+where
+    F: FnMut(u16) -> u16,
+{
+    EncounterActorIdentityInitialization {
+        actor_state_flags: definition.template_flags
+            & !ENCOUNTER_ACTOR_ALLOCATION_CLEARS_TEMPLATE_FLAG,
+        status_marker_head: None,
+        active_target_record: None,
+        actor_kind: request.actor_kind as u8,
+        variant_index: request.variant_index as u8,
+        display_glyph: definition.display_glyph,
+        alignment: select_encounter_actor_alignment(definition.alignment_selector, one_to_limit),
+    }
 }
 
 pub const fn encounter_actor_spawn_request(
@@ -2448,6 +2575,140 @@ mod tests {
             insert_allocated_encounter_actor_after_chain_head(&mut chain, &mut invalid_head, 1),
             None
         );
+    }
+
+    #[test]
+    fn select_encounter_actor_alignment_uses_definition_selector_without_rolls() {
+        let mut limits = Vec::new();
+        let mut one_to_limit = |limit| {
+            limits.push(limit);
+            1
+        };
+
+        assert_eq!(
+            select_encounter_actor_alignment(0x4000, &mut one_to_limit),
+            EncounterActorAlignmentSelection {
+                source: EncounterActorAlignmentSelectionSource::DefinitionSelector,
+                definition_selector: 4,
+                random_alignment_roll_1_to_9: None,
+                unused_alignment_column_roll_1_to_3: None,
+                unused_alignment_column_index: None,
+                good_or_evil_roll_1_to_10: None,
+                alignment_index: 4,
+            }
+        );
+        assert_eq!(limits, []);
+    }
+
+    #[test]
+    fn select_encounter_actor_alignment_randomizes_any_alignment_selector() {
+        let mut limits = Vec::new();
+        let mut one_to_limit = |limit| {
+            limits.push(limit);
+            5
+        };
+
+        assert_eq!(
+            select_encounter_actor_alignment(0x9000, &mut one_to_limit),
+            EncounterActorAlignmentSelection {
+                source: EncounterActorAlignmentSelectionSource::RandomAnyAlignment,
+                definition_selector: ENCOUNTER_ACTOR_RANDOM_ALIGNMENT_SELECTOR,
+                random_alignment_roll_1_to_9: Some(5),
+                unused_alignment_column_roll_1_to_3: None,
+                unused_alignment_column_index: None,
+                good_or_evil_roll_1_to_10: None,
+                alignment_index: 4,
+            }
+        );
+        assert_eq!(limits, [ENCOUNTER_ACTOR_RANDOM_ALIGNMENT_ROLL_LIMIT]);
+    }
+
+    #[test]
+    fn select_encounter_actor_alignment_good_or_evil_selector_preserves_call_profile() {
+        let mut limits = Vec::new();
+        let mut rolls = [2, 5, 3, 6].into_iter();
+        let mut one_to_limit = |limit| {
+            limits.push(limit);
+            rolls.next().unwrap()
+        };
+
+        assert_eq!(
+            select_encounter_actor_alignment(0xa000, &mut one_to_limit),
+            EncounterActorAlignmentSelection {
+                source: EncounterActorAlignmentSelectionSource::RandomGoodOrEvilBand,
+                definition_selector: ENCOUNTER_ACTOR_RANDOM_GOOD_OR_EVIL_ALIGNMENT_SELECTOR,
+                random_alignment_roll_1_to_9: None,
+                unused_alignment_column_roll_1_to_3: Some(2),
+                unused_alignment_column_index: Some(1),
+                good_or_evil_roll_1_to_10: Some(5),
+                alignment_index: ENCOUNTER_ACTOR_LAWFUL_GOOD_ALIGNMENT_INDEX,
+            }
+        );
+        assert_eq!(
+            select_encounter_actor_alignment(0xa000, &mut one_to_limit),
+            EncounterActorAlignmentSelection {
+                source: EncounterActorAlignmentSelectionSource::RandomGoodOrEvilBand,
+                definition_selector: ENCOUNTER_ACTOR_RANDOM_GOOD_OR_EVIL_ALIGNMENT_SELECTOR,
+                random_alignment_roll_1_to_9: None,
+                unused_alignment_column_roll_1_to_3: Some(3),
+                unused_alignment_column_index: Some(2),
+                good_or_evil_roll_1_to_10: Some(6),
+                alignment_index: ENCOUNTER_ACTOR_LAWFUL_EVIL_ALIGNMENT_INDEX,
+            }
+        );
+        assert_eq!(
+            limits,
+            [
+                ENCOUNTER_ACTOR_UNUSED_ALIGNMENT_COLUMN_ROLL_LIMIT,
+                ENCOUNTER_ACTOR_GOOD_OR_EVIL_ALIGNMENT_ROLL_LIMIT,
+                ENCOUNTER_ACTOR_UNUSED_ALIGNMENT_COLUMN_ROLL_LIMIT,
+                ENCOUNTER_ACTOR_GOOD_OR_EVIL_ALIGNMENT_ROLL_LIMIT,
+            ]
+        );
+    }
+
+    #[test]
+    fn initialize_encounter_actor_identity_copies_definition_and_request_fields() {
+        let mut limits = Vec::new();
+        let mut one_to_limit = |limit| {
+            limits.push(limit);
+            1
+        };
+
+        assert_eq!(
+            initialize_encounter_actor_identity(
+                EncounterActorDefinitionIdentityTemplate {
+                    template_flags: 0xff,
+                    display_glyph: b'D',
+                    alignment_selector: 0x8000,
+                },
+                EncounterActorSpawnRequest {
+                    actor_kind: 0x1234,
+                    variant_index: 0x0203,
+                    subtype_index: 9,
+                    power_depth: 12,
+                },
+                &mut one_to_limit,
+            ),
+            EncounterActorIdentityInitialization {
+                actor_state_flags: 0xfb,
+                status_marker_head: None,
+                active_target_record: None,
+                actor_kind: 0x34,
+                variant_index: 0x03,
+                display_glyph: b'D',
+                alignment: EncounterActorAlignmentSelection {
+                    source: EncounterActorAlignmentSelectionSource::DefinitionSelector,
+                    definition_selector: 8,
+                    random_alignment_roll_1_to_9: None,
+                    unused_alignment_column_roll_1_to_3: None,
+                    unused_alignment_column_index: None,
+                    good_or_evil_roll_1_to_10: None,
+                    alignment_index: 8,
+                },
+            }
+        );
+        assert_eq!(limits, []);
     }
 
     #[test]

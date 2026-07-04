@@ -834,7 +834,16 @@ translation.
   inserts later clones after the local chain head by copying the old head-next
   link into the clone, setting clone previous to the head, fixing the old
   head-next previous link when present, and then making the head point to the
-  clone.
+  clone. The translated identity setup at `101e7..10299` copies definition byte
+  `+21` into actor flag byte `+30` after clearing bit `0x04`, clears the actor's
+  status marker head at `+08/+0a` and active target link at `+10/+12`, stores
+  the low bytes of the kind and variant arguments into `+27` and `+26`, copies
+  definition display glyph byte `+12` into actor display glyph byte `+2e`, and
+  derives actor alignment/deity index byte `+2f` from the high nibble of
+  definition word `+30`. Alignment selector `9` rolls `07a53(9) - 1`;
+  selector `10` performs an apparently unused `07a53(3) - 1` local roll, then
+  uses `07a53(10) < 6` to choose index `0`, otherwise index `6`. Other selector
+  nibbles copy directly.
 - `0f486`: interaction/inspect alignment-name helper. It checks the actor for
   illusion/disguise effect code `0x043d`; when present it rolls `07a53(9)` and
   uses the one-based result minus one as an index into the nine-entry alignment
@@ -1536,6 +1545,11 @@ translation.
   `insert_allocated_encounter_actor_after_chain_head` translate the allocator's
   local actor-chain setup and clone insertion before identity/body fields are
   initialized.
+  `select_encounter_actor_alignment` and
+  `initialize_encounter_actor_identity` translate the allocator's initial actor
+  identity/display fields, including the status marker head and active target
+  clears, the definition display glyph copy, and the direct/random
+  alignment-index selection paths.
   `encounter_actor_generation_attempt_limit`,
   `roll_encounter_actor_kind`, and
   `roll_initial_encounter_actor_kind_excluding_reserved` translate the setup
