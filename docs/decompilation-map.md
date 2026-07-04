@@ -1851,6 +1851,12 @@ translation.
   instead of `[bp+0x0e]`), so the returned y is unclamped and raw y `>= 0x31`
   forces the x output to `0x30`. Bug reproduction pending Ph5.5 emulator
   confirmation.
+- `qmajik::game::item_action::plan_scaled_object_placement`: translation of the
+  scaled object placement `2145e`. It divides the object quantity word `+0x12` by
+  the object descriptor's divisor byte (descriptor table `4ca5`, entry
+  `(rec2.+0x08 & 0x7fff) * 0x21`, field `+0x03`), adds `1`, and plans a placement
+  call (`0x20cee`, a boundary) for the object at the reference record's position
+  bytes `+0x0d/+0x0e`. Zero divisor yields quotient `0` (DOS `idiv` would trap).
 - `qmajik::game::item_action::plan_tile_object_quantity_adjust`: translation of
   the gameplay core of the tile-object quantity adjuster `21379`. After the
   `09854` bounds check it searches the tile object chain for the requested kind

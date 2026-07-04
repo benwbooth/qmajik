@@ -328,6 +328,38 @@ pub struct ThrowWholeItemPreparationContext {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ScaledObjectPlacementPlan {
+    /// The object record placed (`rec2`, the routine's second argument).
+    pub object_record: usize,
+    /// `object_quantity / descriptor_divisor + 1` (signed 16-bit divide + inc).
+    pub scaled_value: i16,
+    /// Reference position (`rec1` bytes `+0x0d/+0x0e`) passed to the placement.
+    pub position: ActorMapPosition,
+}
+
+/// Translation of the scaled object placement `2145e`. It divides the object
+/// quantity word `+0x12` by the object descriptor's divisor byte (descriptor
+/// table `4ca5`, entry `(rec2.+0x08 & 0x7fff) * 0x21`, field `+0x03`), adds `1`,
+/// and plans a placement call (`0x20cee`) for the object at the reference
+/// record's position bytes `+0x0d/+0x0e`. The placement service `0x20cee` is a
+/// boundary named by the returned plan; the DOS routine returns `0`. A zero
+/// divisor (which the DOS `idiv` would trap on but game data never supplies) is
+/// treated as a quotient of `0`.
+pub fn plan_scaled_object_placement(
+    reference_position: ActorMapPosition,
+    object_record: usize,
+    object_quantity: i16,
+    descriptor_divisor: i16,
+) -> ScaledObjectPlacementPlan {
+    let quotient = object_quantity.checked_div(descriptor_divisor).unwrap_or(0);
+    ScaledObjectPlacementPlan {
+        object_record,
+        scaled_value: quotient.wrapping_add(1),
+        position: reference_position,
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct StackableItemRecord {
     pub next_item_record: Option<usize>,
     pub previous_item_record: Option<usize>,
@@ -3920,6 +3952,23 @@ mod tests {
                 effect_magnitude: 0x22,
             }
         );
+    }
+
+    #[test]
+    fn scaled_object_placement_computes_quotient_plus_one() {
+        let plan = plan_scaled_object_placement(ActorMapPosition::new(13, 14), 7, 20, 6);
+        assert_eq!(
+            plan,
+            ScaledObjectPlacementPlan {
+                object_record: 7,
+                scaled_value: 4, // 20 / 6 = 3, + 1
+                position: ActorMapPosition::new(13, 14),
+            }
+        );
+
+        // Zero divisor -> quotient 0 -> value 1 (DOS idiv would trap here).
+        let plan = plan_scaled_object_placement(ActorMapPosition::new(0, 0), 1, 99, 0);
+        assert_eq!(plan.scaled_value, 1);
     }
 
     #[test]
