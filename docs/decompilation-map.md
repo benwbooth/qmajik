@@ -914,16 +914,25 @@ translation.
   word `+28` slot `12` sets the `bypass passability` flag instead. The high
   `+2e` scan starts at slot `11` and skips slot `12`; the final `+30` scan only
   covers slots `0..5`.
-- `0f48:1724` (`10ba4` flat): actor advancement helper. The translated first
-  slice loads the actor-kind advancement threshold seed, grows it for the
-  actor's current power by doubling while below `0x0004_0000` and then adding
-  `0x0004_0000` for each later rank, compares the actor experience longword
-  against that threshold, and applies the original gate order: insufficient
-  experience exits before the `0x1e` power cap check, while enough experience
-  increments power only below the cap. The remaining advancement side effects
-  in this routine include PC speaker selector `8`, level-up text, hit-point and
-  magic-energy growth, class/kind-specific ability-score increases, and current
-  actor display refresh calls.
+- `0f48:1724` (`10ba4` flat): actor advancement helper. The translated gate
+  loads the actor archetype byte `+26` advancement threshold seed, grows it for
+  the actor's current power by doubling while below `0x0004_0000` and then
+  adding `0x0004_0000` for each later rank, compares the actor experience
+  longword against that threshold, and applies the original gate order:
+  insufficient experience exits before the `0x1e` power cap check, while enough
+  experience increments power only below the cap. The translated growth side
+  effects play PC speaker selector `8`, emit the decoded level-up strings
+  `You are a higher level!` and `you get more mana!`, add magic energy from a
+  one-based roll against either intelligence byte `+03` or wisdom byte `+04`
+  divided by `3` plus `2`, then perform archetype-gated stat rolls for
+  strength (`+00/+06`, `you feel stronger!`), intelligence (`+03/+09`,
+  `you feel smarter!`), wisdom (`+04/+0a`, `you feel wiser!`), and dexterity
+  (`+01/+07`, `you feel nimbler!`). It always adds max hit points from a
+  one-based constitution byte `+02` roll divided by `3` plus `3`, emits
+  `you get more hit points!`, then performs a constitution/sturdiness roll for
+  bytes `+02/+08` with a better threshold for strength-growth archetypes,
+  emitting `you feel sturdier` on success. The remaining boundary in this
+  routine is the concrete current-actor display refresh call pair.
 - `0f486`: interaction/inspect alignment-name helper. It checks the actor for
   illusion/disguise effect code `0x043d`; when present it rolls `07a53(9)` and
   uses the one-based result minus one as an index into the nine-entry alignment
@@ -1022,14 +1031,18 @@ translation.
   trap-door near-miss adventure callback; selector `0` is tied to the
   current-player successful-step path; selector `1` is now tied to the
   current-player occupied-actor attack-hit path; selector `4` is now tied to
-  both the melee hit-attempt opening and the current-player wall-digging path.
+  both the melee hit-attempt opening and the current-player wall-digging path;
+  selector `8` is now tied to actor advancement level-up.
   Other selector-to-gameplay mappings will be named more specifically as their
   callers are recovered.
 - `qmajik::game::progression::{
-  actor_advancement_experience_threshold, plan_actor_advancement_power_gate}`:
-  translation of the first actor advancement gate in `0f48:1724`, including the
-  threshold growth rule, unsigned experience comparison, original
-  experience-before-cap order, and the `0x1e` actor power cap.
+  actor_advancement_experience_threshold, plan_actor_advancement_power_gate,
+  apply_actor_advancement_growth}`: translation of the actor advancement gate
+  and growth side effects in `0f48:1724`, including the threshold growth rule,
+  unsigned experience comparison, original experience-before-cap order, the
+  `0x1e` actor power cap, the level-up PC speaker selector, mana/hit-point
+  growth formulas, visible stat-name strings, archetype-gated ability rolls,
+  and byte/word wrapping updates.
 - `qmajik::game::map::Position::is_playable`: translation of bounds check
   `09854`.
 - `qmajik::game::map::GameMap::new`: translation of the proven `041d3`

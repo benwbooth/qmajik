@@ -3,6 +3,7 @@ pub const CURRENT_ACTOR_SUCCESSFUL_STEP_SOUND_SELECTOR: u16 = 0;
 pub const CURRENT_ACTOR_OCCUPIED_ACTOR_HIT_SOUND_SELECTOR: u16 = 1;
 pub const CURRENT_ACTOR_WALL_DIGGING_SOUND_SELECTOR: u16 = 4;
 pub const TRAP_DOOR_NEAR_MISS_SOUND_SELECTOR: u16 = 6;
+pub const ACTOR_ADVANCEMENT_SOUND_SELECTOR: u16 = 8;
 pub const SPECIAL_TERRAIN_SLIDE_SOUND_SELECTOR: u16 = 10;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -41,7 +42,7 @@ impl OriginalSoundEffect {
             5 => Some(Self::LowWarningPulse),
             TRAP_DOOR_NEAR_MISS_SOUND_SELECTOR => Some(Self::TrapDoorNearMiss),
             7 => Some(Self::AlarmSweepWithRumble),
-            8 => Some(Self::ShortRisingSweep),
+            ACTOR_ADVANCEMENT_SOUND_SELECTOR => Some(Self::ShortRisingSweep),
             9 => Some(Self::CrashWithScatterTones),
             SPECIAL_TERRAIN_SLIDE_SOUND_SELECTOR => Some(Self::SustainedHighNoise),
             11 => Some(Self::WidebandStatic),
