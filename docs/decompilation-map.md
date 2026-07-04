@@ -864,7 +864,16 @@ translation.
   written to both body max and current hit-point words `+0e/+10`. Both profile
   paths later call the same helper with base `4`, count actor power byte `+28`,
   and limit `4`; the low result byte initializes both body max and current
-  magic-energy bytes `+12/+13`.
+  magic-energy bytes `+12/+13`. The translated proven body effect-score bases
+  map definition bytes into body bytes used by later combat/movement/effect
+  helpers: physical-capacity `+17 -> body +06`, combat-power `+19 -> +07`,
+  hit-point recovery `+1b -> +08`, magic-energy recovery `+18 -> +09`, attack
+  accuracy `+1d -> +0c`, damage `+1e -> +0d`, line-of-sight `+20 -> +1a`,
+  and damage absorption `+1f -> +1b`. Scaled profiles add `power / 5` to
+  physical capacity, combat power, both recovery rates, and damage, and add
+  full power to attack accuracy and line of sight; fixed profiles copy those
+  bytes unchanged. Other body bytes in this region remain pending until their
+  gameplay callers are recovered.
 - `0f486`: interaction/inspect alignment-name helper. It checks the actor for
   illusion/disguise effect code `0x043d`; when present it rolls `07a53(9)` and
   uses the one-based result minus one as an index into the nine-entry alignment
@@ -1588,6 +1597,9 @@ translation.
   `roll_encounter_actor_magic_energy` translates the allocator's body
   max/current magic-energy dice request, including low-byte preservation of the
   shared dice helper result.
+  `scale_encounter_actor_body_effect_scores` translates the allocator's proven
+  body effect-score base fields used by later physical capacity, combat power,
+  recovery, attack accuracy, damage, line-of-sight, and absorption helpers.
   `encounter_actor_generation_attempt_limit`,
   `roll_encounter_actor_kind`, and
   `roll_initial_encounter_actor_kind_excluding_reserved` translate the setup

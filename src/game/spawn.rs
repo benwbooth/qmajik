@@ -75,6 +75,7 @@ pub const ENCOUNTER_ACTOR_FIXED_POWER_ROLL_LIMIT: u16 = 5;
 pub const ENCOUNTER_ACTOR_POWER_HIT_DICE_DIVISOR: u8 = 10;
 pub const ENCOUNTER_ACTOR_MAGIC_ENERGY_BASE: u16 = 4;
 pub const ENCOUNTER_ACTOR_MAGIC_ENERGY_ROLL_LIMIT: u16 = 4;
+pub const ENCOUNTER_ACTOR_POWER_EFFECT_SCORE_DIVISOR: u8 = 5;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct SpawnCategoryRecord<'a> {
@@ -234,6 +235,40 @@ pub struct EncounterActorMagicEnergyRollPlan {
     pub power_level: u8,
     pub max_magic_energy: u8,
     pub current_magic_energy: u8,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct EncounterActorBodyEffectScoreTemplate {
+    /// Original actor definition byte `+17`.
+    pub physical_capacity_base: u8,
+    /// Original actor definition byte `+19`.
+    pub combat_power_base: u8,
+    /// Original actor definition byte `+1b`.
+    pub hit_point_recovery_rate: u8,
+    /// Original actor definition byte `+18`.
+    pub magic_energy_recovery_rate: u8,
+    /// Original actor definition byte `+1d`.
+    pub attack_accuracy_base: u8,
+    /// Original actor definition byte `+1e`.
+    pub damage_base: u8,
+    /// Original actor definition byte `+20`.
+    pub line_of_sight_base: u8,
+    /// Original actor definition byte `+1f`.
+    pub damage_absorption_base: u8,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct EncounterActorBodyEffectScores {
+    pub scaled_profile: bool,
+    pub power_score_bonus: u8,
+    pub physical_capacity_base: u8,
+    pub combat_power_base: u8,
+    pub hit_point_recovery_rate: u8,
+    pub magic_energy_recovery_rate: u8,
+    pub attack_accuracy_base: u8,
+    pub damage_base: u8,
+    pub line_of_sight_base: u8,
+    pub damage_absorption_base: u8,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -1027,6 +1062,40 @@ where
         power_level,
         max_magic_energy,
         current_magic_energy: max_magic_energy,
+    }
+}
+
+pub const fn scale_encounter_actor_body_effect_scores(
+    template: EncounterActorBodyEffectScoreTemplate,
+    scaled_profile: bool,
+    power_level: u8,
+) -> EncounterActorBodyEffectScores {
+    let power_score_bonus = if scaled_profile {
+        power_level / ENCOUNTER_ACTOR_POWER_EFFECT_SCORE_DIVISOR
+    } else {
+        0
+    };
+    let direct_power_bonus = if scaled_profile { power_level } else { 0 };
+
+    EncounterActorBodyEffectScores {
+        scaled_profile,
+        power_score_bonus,
+        physical_capacity_base: template
+            .physical_capacity_base
+            .wrapping_add(power_score_bonus),
+        combat_power_base: template.combat_power_base.wrapping_add(power_score_bonus),
+        hit_point_recovery_rate: template
+            .hit_point_recovery_rate
+            .wrapping_add(power_score_bonus),
+        magic_energy_recovery_rate: template
+            .magic_energy_recovery_rate
+            .wrapping_add(power_score_bonus),
+        attack_accuracy_base: template
+            .attack_accuracy_base
+            .wrapping_add(direct_power_bonus),
+        damage_base: template.damage_base.wrapping_add(power_score_bonus),
+        line_of_sight_base: template.line_of_sight_base.wrapping_add(direct_power_bonus),
+        damage_absorption_base: template.damage_absorption_base,
     }
 }
 
@@ -3298,6 +3367,87 @@ mod tests {
                 power_level: 0xff,
                 max_magic_energy: 0,
                 current_magic_energy: 0,
+            }
+        );
+    }
+
+    const fn body_effect_score_template() -> EncounterActorBodyEffectScoreTemplate {
+        EncounterActorBodyEffectScoreTemplate {
+            physical_capacity_base: 10,
+            combat_power_base: 20,
+            hit_point_recovery_rate: 30,
+            magic_energy_recovery_rate: 40,
+            attack_accuracy_base: 50,
+            damage_base: 60,
+            line_of_sight_base: 70,
+            damage_absorption_base: 80,
+        }
+    }
+
+    #[test]
+    fn scale_encounter_actor_body_effect_scores_copies_fixed_profile_template() {
+        assert_eq!(
+            scale_encounter_actor_body_effect_scores(body_effect_score_template(), false, 29),
+            EncounterActorBodyEffectScores {
+                scaled_profile: false,
+                power_score_bonus: 0,
+                physical_capacity_base: 10,
+                combat_power_base: 20,
+                hit_point_recovery_rate: 30,
+                magic_energy_recovery_rate: 40,
+                attack_accuracy_base: 50,
+                damage_base: 60,
+                line_of_sight_base: 70,
+                damage_absorption_base: 80,
+            }
+        );
+    }
+
+    #[test]
+    fn scale_encounter_actor_body_effect_scores_applies_scaled_power_bonuses() {
+        assert_eq!(
+            scale_encounter_actor_body_effect_scores(body_effect_score_template(), true, 29),
+            EncounterActorBodyEffectScores {
+                scaled_profile: true,
+                power_score_bonus: 5,
+                physical_capacity_base: 15,
+                combat_power_base: 25,
+                hit_point_recovery_rate: 35,
+                magic_energy_recovery_rate: 45,
+                attack_accuracy_base: 79,
+                damage_base: 65,
+                line_of_sight_base: 99,
+                damage_absorption_base: 80,
+            }
+        );
+    }
+
+    #[test]
+    fn scale_encounter_actor_body_effect_scores_preserves_original_byte_wrapping() {
+        let template = EncounterActorBodyEffectScoreTemplate {
+            physical_capacity_base: 0xfe,
+            combat_power_base: 0xff,
+            hit_point_recovery_rate: 0xfd,
+            magic_energy_recovery_rate: 0xfc,
+            attack_accuracy_base: 0xf0,
+            damage_base: 0xfb,
+            line_of_sight_base: 0xef,
+            damage_absorption_base: 0xee,
+        };
+
+        assert_eq!(
+            scale_encounter_actor_body_effect_scores(template, true, 30),
+            EncounterActorBodyEffectScores {
+                scaled_profile: true,
+                power_score_bonus: 6,
+                physical_capacity_base: 4,
+                combat_power_base: 5,
+                hit_point_recovery_rate: 3,
+                magic_energy_recovery_rate: 2,
+                attack_accuracy_base: 0x0e,
+                damage_base: 1,
+                line_of_sight_base: 0x0d,
+                damage_absorption_base: 0xee,
             }
         );
     }
