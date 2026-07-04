@@ -1047,6 +1047,13 @@ translation.
   the recovered `a..z`/`A..Z` label table, appends `:`, optionally appends the
   caller's detail string plus a trailing `:`, increments the option count, and
   returns zero.
+- `0f48:3536` (`129b6` flat): selectable menu text-backdrop capture helper.
+  It returns zero without touching the text-grid buffer when original display
+  mode word `[5194:0971] == 2`. Otherwise it captures `arg_06` rows by
+  24 columns of the current map viewport, using viewport origin words
+  `[4057:0114]`/`[4057:0116]`, map display buffer `[4057:013b]`, column stride
+  `0x64`, and a single-space fallback when the sampled map x exceeds `0x63`
+  or y exceeds `0x31`.
 - `0f486`: interaction/inspect alignment-name helper. It checks the actor for
   illusion/disguise effect code `0x043d`; when present it rolls `07a53(9)` and
   uses the one-based result minus one as an index into the nine-entry alignment
@@ -1730,7 +1737,10 @@ translation.
   caller-owned payloads as typed values, preserves the recovered shortcut label
   sequence, the original 52-entry capacity gate, single-space clear text,
   colon delimiter rules, and zero return values without modeling far pointers
-  or fixed 64-byte slots.
+  or fixed 64-byte slots. `capture_selection_menu_text_backdrop` translates
+  the text-grid backdrop capture helper from `0f48:3536`, preserving the
+  graphics-driver-mode skip, 24-column menu width, viewport-origin sampling,
+  map upper-bound blanking, missing-glyph blanking, and zero return value.
 - `qmajik::game::trace::plan_interaction_corpse_description`: translated
   helper `0f840` as inspect corpse-name composition, preserving the resolved
   actor kind/subtype name and recovered ` corpse` suffix while leaving the full

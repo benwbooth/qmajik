@@ -6,6 +6,10 @@ pub const ORIGINAL_SELECTION_MENU_SHORTCUTS: [char; ORIGINAL_SELECTION_MENU_OPTI
 pub const ORIGINAL_SELECTION_MENU_OPTION_CAPACITY: usize = 0x34;
 pub const ORIGINAL_SELECTION_MENU_BLANK_LINE: &str = " ";
 pub const ORIGINAL_SELECTION_MENU_DELIMITER: char = ':';
+pub const ORIGINAL_SELECTION_MENU_GRAPHICS_DRIVER_MODE_WORD: u16 = 2;
+pub const ORIGINAL_SELECTION_MENU_BACKDROP_COLUMNS: usize = 0x18;
+pub const ORIGINAL_SELECTION_MENU_MAP_X_MAX: i16 = 0x63;
+pub const ORIGINAL_SELECTION_MENU_MAP_Y_MAX: i16 = 0x31;
 
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct SelectionMenu<T> {
@@ -37,6 +41,36 @@ pub enum SelectionMenuAppendEffect {
 pub struct SelectionMenuAppendOutcome {
     pub effect: SelectionMenuAppendEffect,
     pub display_line: Option<String>,
+    pub dos_return: u16,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct SelectionMenuViewportOrigin {
+    pub x: i16,
+    pub y: i16,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SelectionMenuTextBackdrop {
+    pub rows: usize,
+    pub glyphs: Vec<char>,
+}
+
+impl SelectionMenuTextBackdrop {
+    pub fn glyph_at(&self, row: usize, column: usize) -> Option<char> {
+        if row >= self.rows || column >= ORIGINAL_SELECTION_MENU_BACKDROP_COLUMNS {
+            return None;
+        }
+
+        self.glyphs
+            .get(row * ORIGINAL_SELECTION_MENU_BACKDROP_COLUMNS + column)
+            .copied()
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SelectionMenuBackdropCaptureOutcome {
+    pub text_backdrop: Option<SelectionMenuTextBackdrop>,
     pub dos_return: u16,
 }
 
@@ -98,6 +132,44 @@ pub fn selection_menu_display_line(shortcut: char, detail_text: Option<&str>) ->
     }
 
     line
+}
+
+pub fn capture_selection_menu_text_backdrop<F>(
+    original_display_mode_word: u16,
+    origin: SelectionMenuViewportOrigin,
+    rows: usize,
+    mut map_glyph_at: F,
+) -> SelectionMenuBackdropCaptureOutcome
+where
+    F: FnMut(i16, i16) -> Option<char>,
+{
+    if original_display_mode_word == ORIGINAL_SELECTION_MENU_GRAPHICS_DRIVER_MODE_WORD {
+        return SelectionMenuBackdropCaptureOutcome {
+            text_backdrop: None,
+            dos_return: 0,
+        };
+    }
+
+    let mut glyphs = Vec::with_capacity(rows * ORIGINAL_SELECTION_MENU_BACKDROP_COLUMNS);
+    for row in 0..rows {
+        let map_y = origin.y.wrapping_add(row as i16);
+        for column in 0..ORIGINAL_SELECTION_MENU_BACKDROP_COLUMNS {
+            let map_x = origin.x.wrapping_add(column as i16);
+            let glyph = if map_x > ORIGINAL_SELECTION_MENU_MAP_X_MAX
+                || map_y > ORIGINAL_SELECTION_MENU_MAP_Y_MAX
+            {
+                ' '
+            } else {
+                map_glyph_at(map_x, map_y).unwrap_or(' ')
+            };
+            glyphs.push(glyph);
+        }
+    }
+
+    SelectionMenuBackdropCaptureOutcome {
+        text_backdrop: Some(SelectionMenuTextBackdrop { rows, glyphs }),
+        dos_return: 0,
+    }
 }
 
 #[cfg(test)]
@@ -228,5 +300,78 @@ mod tests {
             selection_menu_display_line('q', Some("quiver")),
             "q:quiver:"
         );
+    }
+
+    #[test]
+    fn capture_selection_menu_text_backdrop_skips_graphics_driver_mode() {
+        let mut calls = 0;
+
+        let outcome = capture_selection_menu_text_backdrop(
+            ORIGINAL_SELECTION_MENU_GRAPHICS_DRIVER_MODE_WORD,
+            SelectionMenuViewportOrigin { x: 1, y: 2 },
+            3,
+            |_, _| {
+                calls += 1;
+                Some('x')
+            },
+        );
+
+        assert_eq!(
+            outcome,
+            SelectionMenuBackdropCaptureOutcome {
+                text_backdrop: None,
+                dos_return: 0,
+            }
+        );
+        assert_eq!(calls, 0);
+    }
+
+    #[test]
+    fn capture_selection_menu_text_backdrop_uses_original_bounds_and_width() {
+        let outcome = capture_selection_menu_text_backdrop(
+            0,
+            SelectionMenuViewportOrigin { x: 0x62, y: 0x30 },
+            3,
+            |x, y| {
+                Some(match (x, y) {
+                    (0x62, 0x30) => 'a',
+                    (0x63, 0x30) => 'b',
+                    (0x62, 0x31) => 'c',
+                    (0x63, 0x31) => 'd',
+                    _ => '?',
+                })
+            },
+        );
+
+        let backdrop = outcome.text_backdrop.unwrap();
+        assert_eq!(backdrop.rows, 3);
+        assert_eq!(
+            backdrop.glyphs.len(),
+            3 * ORIGINAL_SELECTION_MENU_BACKDROP_COLUMNS
+        );
+        assert_eq!(backdrop.glyph_at(0, 0), Some('a'));
+        assert_eq!(backdrop.glyph_at(0, 1), Some('b'));
+        assert_eq!(backdrop.glyph_at(0, 2), Some(' '));
+        assert_eq!(backdrop.glyph_at(1, 0), Some('c'));
+        assert_eq!(backdrop.glyph_at(1, 1), Some('d'));
+        assert_eq!(backdrop.glyph_at(1, 2), Some(' '));
+        assert_eq!(backdrop.glyph_at(2, 0), Some(' '));
+        assert_eq!(outcome.dos_return, 0);
+    }
+
+    #[test]
+    fn capture_selection_menu_text_backdrop_blanks_missing_map_glyphs() {
+        let outcome = capture_selection_menu_text_backdrop(
+            1,
+            SelectionMenuViewportOrigin { x: 4, y: 5 },
+            1,
+            |x, _| (x == 5).then_some('x'),
+        );
+
+        let backdrop = outcome.text_backdrop.unwrap();
+        assert_eq!(backdrop.glyph_at(0, 0), Some(' '));
+        assert_eq!(backdrop.glyph_at(0, 1), Some('x'));
+        assert_eq!(backdrop.glyph_at(0, 24), None);
+        assert_eq!(backdrop.glyph_at(1, 0), None);
     }
 }
