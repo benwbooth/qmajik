@@ -856,7 +856,12 @@ translation.
   requested power/depth directly for actor kind `0`, or to `07a53(4) +
   power_depth - 1` for other actor kinds. Fixed profiles jump to `10704` and
   set actor power byte `+28` to definition byte `+15 + 07a53(5) - 1`. Both
-  paths then clamp unsigned values above `0x1e` back to `0x1e`.
+  paths then clamp unsigned values above `0x1e` back to `0x1e`. The translated
+  hit-point setup calls dice/sum helper `041d:1753`: scaled profiles pass
+  definition word `+0c` as the base, definition word `+08 + power / 10` as the
+  count, and definition word `+0a` as the roll limit; fixed profiles pass the
+  same base and limit but use definition word `+08` unchanged. The result is
+  written to both body max and current hit-point words `+0e/+10`.
 - `0f486`: interaction/inspect alignment-name helper. It checks the actor for
   illusion/disguise effect code `0x043d`; when present it rolls `07a53(9)` and
   uses the one-based result minus one as an index into the nine-entry alignment
@@ -1573,6 +1578,10 @@ translation.
   power-byte setup for scaled and fixed profile definitions, preserving the
   kind-zero no-roll path, the distinct `07a53(4)` and `07a53(5)` call profiles,
   byte arithmetic, and the final `0x1e` power cap.
+  `roll_encounter_actor_hit_points` translates the allocator's body hit-point
+  dice request for scaled and fixed profiles, reusing the recovered
+  `roll_sum_with` behavior and mirroring the result into max/current hit
+  points.
   `encounter_actor_generation_attempt_limit`,
   `roll_encounter_actor_kind`, and
   `roll_initial_encounter_actor_kind_excluding_reserved` translate the setup

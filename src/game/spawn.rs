@@ -72,6 +72,7 @@ pub const ENCOUNTER_ACTOR_SUBTYPE_MARKER_KIND: u16 = 0x001c;
 pub const ENCOUNTER_ACTOR_SCALED_PROFILE_FLAG: u16 = 0x0001;
 pub const ENCOUNTER_ACTOR_SCALED_POWER_ROLL_LIMIT: u16 = 4;
 pub const ENCOUNTER_ACTOR_FIXED_POWER_ROLL_LIMIT: u16 = 5;
+pub const ENCOUNTER_ACTOR_POWER_HIT_DICE_DIVISOR: u8 = 10;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct SpawnCategoryRecord<'a> {
@@ -205,6 +206,25 @@ pub struct EncounterActorPowerLevelPlan {
     pub random_power_roll: Option<u16>,
     pub raw_power_level: u8,
     pub power_level: u8,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct EncounterActorHitPointTemplate {
+    /// Original actor definition word `+0c`.
+    pub base_hit_points: u16,
+    /// Original actor definition word `+08`.
+    pub hit_dice_count: u16,
+    /// Original actor definition word `+0a`.
+    pub hit_die_limit: u16,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct EncounterActorHitPointRollPlan {
+    pub scaled_profile: bool,
+    pub power_hit_dice_bonus: u16,
+    pub hit_dice_count: u16,
+    pub max_hit_points: u16,
+    pub current_hit_points: u16,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -946,6 +966,37 @@ where
         random_power_roll,
         raw_power_level,
         power_level: clamp_encounter_actor_power_level(raw_power_level),
+    }
+}
+
+pub fn roll_encounter_actor_hit_points<F>(
+    template: EncounterActorHitPointTemplate,
+    scaled_profile: bool,
+    power_level: u8,
+    one_to_limit: &mut F,
+) -> EncounterActorHitPointRollPlan
+where
+    F: FnMut(u16) -> u16,
+{
+    let power_hit_dice_bonus = if scaled_profile {
+        u16::from(power_level / ENCOUNTER_ACTOR_POWER_HIT_DICE_DIVISOR)
+    } else {
+        0
+    };
+    let hit_dice_count = template.hit_dice_count.wrapping_add(power_hit_dice_bonus);
+    let max_hit_points = roll_sum_with(
+        template.base_hit_points,
+        hit_dice_count as i16,
+        template.hit_die_limit,
+        one_to_limit,
+    );
+
+    EncounterActorHitPointRollPlan {
+        scaled_profile,
+        power_hit_dice_bonus,
+        hit_dice_count,
+        max_hit_points,
+        current_hit_points: max_hit_points,
     }
 }
 
@@ -3086,6 +3137,98 @@ mod tests {
                 power_level: ENCOUNTER_ACTOR_POWER_DEPTH_MAX as u8,
             }
         );
+    }
+
+    #[test]
+    fn roll_encounter_actor_hit_points_uses_fixed_template_dice() {
+        let mut limits = Vec::new();
+        let mut rolls = [3, 4].into_iter();
+        let mut one_to_limit = |limit| {
+            limits.push(limit);
+            rolls.next().unwrap()
+        };
+
+        assert_eq!(
+            roll_encounter_actor_hit_points(
+                EncounterActorHitPointTemplate {
+                    base_hit_points: 10,
+                    hit_dice_count: 2,
+                    hit_die_limit: 6,
+                },
+                false,
+                29,
+                &mut one_to_limit,
+            ),
+            EncounterActorHitPointRollPlan {
+                scaled_profile: false,
+                power_hit_dice_bonus: 0,
+                hit_dice_count: 2,
+                max_hit_points: 17,
+                current_hit_points: 17,
+            }
+        );
+        assert_eq!(limits, [6, 6]);
+    }
+
+    #[test]
+    fn roll_encounter_actor_hit_points_adds_scaled_power_tier_to_dice_count() {
+        let mut limits = Vec::new();
+        let mut rolls = [1, 2, 4].into_iter();
+        let mut one_to_limit = |limit| {
+            limits.push(limit);
+            rolls.next().unwrap()
+        };
+
+        assert_eq!(
+            roll_encounter_actor_hit_points(
+                EncounterActorHitPointTemplate {
+                    base_hit_points: 5,
+                    hit_dice_count: 1,
+                    hit_die_limit: 4,
+                },
+                true,
+                29,
+                &mut one_to_limit,
+            ),
+            EncounterActorHitPointRollPlan {
+                scaled_profile: true,
+                power_hit_dice_bonus: 2,
+                hit_dice_count: 3,
+                max_hit_points: 12,
+                current_hit_points: 12,
+            }
+        );
+        assert_eq!(limits, [4, 4, 4]);
+    }
+
+    #[test]
+    fn roll_encounter_actor_hit_points_preserves_roll_sum_zero_limit_and_signed_count() {
+        let mut calls = 0;
+        let mut one_to_limit = |_| {
+            calls += 1;
+            99
+        };
+
+        assert_eq!(
+            roll_encounter_actor_hit_points(
+                EncounterActorHitPointTemplate {
+                    base_hit_points: 0x1234,
+                    hit_dice_count: 0xffff,
+                    hit_die_limit: 0,
+                },
+                true,
+                ENCOUNTER_ACTOR_POWER_DEPTH_MAX as u8,
+                &mut one_to_limit,
+            ),
+            EncounterActorHitPointRollPlan {
+                scaled_profile: true,
+                power_hit_dice_bonus: 3,
+                hit_dice_count: 2,
+                max_hit_points: 0x1234,
+                current_hit_points: 0x1234,
+            }
+        );
+        assert_eq!(calls, 0);
     }
 
     #[test]
