@@ -1744,6 +1744,11 @@ translation.
   back at the record. The DOS routine prepends to the global head at `4057:0131`;
   the head is a parameter here so the caller supplies whichever list. Invalid
   record indices are a no-op, matching the DOS null-record guard.
+- `qmajik::game::map::GameMap::set_all_aux_flag1`: translation of the aux-flag
+  set `06bb4`. It scans the full `100x50` aux grid (columns `0..0x64`, rows
+  `0..0x32`) and sets flag bit `0x1` on every cell, leaving the glyph byte
+  untouched — distinct from the aux overlay reset `0565b` which also clears
+  glyphs. The DOS routine returns `0`.
 - `qmajik::game::map::reset_playable_terrain_code_8_to_3`: translation of the
   playable-area terrain reset `09757`. Unlike the full-grid `096ea`, it scans
   only the playable region (columns `1..=0x62`, rows `1..=0x30`) and rewrites

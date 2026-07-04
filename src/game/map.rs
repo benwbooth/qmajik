@@ -111,6 +111,16 @@ impl GameMap {
         }
     }
 
+    /// Translation of the aux-flag set `06bb4`. It scans the full `100x50` aux
+    /// grid (columns `0..0x64`, rows `0..0x32`) and sets flag bit `0x1` on every
+    /// cell, leaving the glyph byte untouched (unlike the aux overlay reset
+    /// `0565b`). The DOS routine returns `0`.
+    pub fn set_all_aux_flag1(&mut self) {
+        for cell in &mut self.aux_cells {
+            cell.flags |= AUX_FLAG_01;
+        }
+    }
+
     pub fn tile_index(position: Position) -> Option<usize> {
         if position.x < MAP_WIDTH && position.y < MAP_HEIGHT {
             Some(position.x as usize * MAP_HEIGHT as usize + position.y as usize)
@@ -323,6 +333,20 @@ mod tests {
         assert_eq!(map.tile_cell(Position::new(6, 6)).unwrap().word6, 2);
         assert_eq!(map.tile_cell(Position::new(7, 7)).unwrap().word6, 4);
         assert_eq!(map.tile_cell(Position::new(99, 49)).unwrap().word6, 2);
+    }
+
+    #[test]
+    fn set_all_aux_flag1_sets_flag_without_touching_glyphs() {
+        let mut map = GameMap::new();
+        // Seed a distinct glyph and a cell that already has other flag bits.
+        map.aux_cells_mut()[0].glyph = b'X';
+        map.aux_cells_mut()[10].flags = 0x02;
+
+        map.set_all_aux_flag1();
+
+        assert!(map.aux_cells().iter().all(|c| c.flags & AUX_FLAG_01 != 0));
+        assert_eq!(map.aux_cells()[0].glyph, b'X'); // glyph preserved
+        assert_eq!(map.aux_cells()[10].flags, 0x03); // pre-existing bit kept
     }
 
     #[test]
