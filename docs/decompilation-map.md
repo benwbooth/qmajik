@@ -902,7 +902,18 @@ translation.
   nonzero actor kinds use `max(definition byte +16 - power / 10, 1)`; scaled
   actor kind `0` copies definition byte `+16` while dungeon depth is below `20`,
   otherwise uses `07a53(3) + 3` below depth `50`, `07a53(2) + 2` below depth
-  `70`, and `07a53(2)` at depth `70` or deeper.
+  `70`, and `07a53(2)` at depth `70` or deeper. The definition trait/status
+  setup at `10935..10b86` first checks definition word `+2e & 0x0004`; when set,
+  it allocates the actor's related-effect slot block at actor `+1c/+1e` and
+  initializes it with the resolved power-depth argument. It then scans definition
+  status-effect banks `+22`, `+24`, `+26`, `+28`, `+2a`, `+2c`, high bits from
+  `+2e`, and low bits from `+30` in that order, using the actor power byte as
+  the child magnitude passed to helper `0f8ab`. Definition word `+26` bit slots
+  `3` and `4` set actor flags `can enter restricted destination` and
+  `restricted destination` instead of attaching descriptor effects; definition
+  word `+28` slot `12` sets the `bypass passability` flag instead. The high
+  `+2e` scan starts at slot `11` and skips slot `12`; the final `+30` scan only
+  covers slots `0..5`.
 - `0f486`: interaction/inspect alignment-name helper. It checks the actor for
   illusion/disguise effect code `0x043d`; when present it rolls `07a53(9)` and
   uses the one-based result minus one as an index into the nine-entry alignment
@@ -1641,6 +1652,9 @@ translation.
   `scale_encounter_actor_hazard_scales` translates the allocator's paired
   hazard-scale byte setup, including the scaled-profile tier formula and known
   later `+2a` hazard/effect severity readers.
+  `plan_encounter_actor_definition_trait_setup` translates the allocator's
+  definition trait/status bank scans, related-effect slot initialization gate,
+  descriptor-effect attachment order, and special actor-flag slots.
   `plan_encounter_actor_movement_delay` translates the allocator's body
   movement-turn-delay base/current initialization, including scaled power
   reduction and the special kind-zero dungeon-depth roll table.

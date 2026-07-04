@@ -68,6 +68,8 @@ pub const ENCOUNTER_ACTOR_GOOD_OR_EVIL_ALIGNMENT_ROLL_LIMIT: u16 = 10;
 pub const ENCOUNTER_ACTOR_GOOD_OR_EVIL_GOOD_ROLL_MAX_EXCLUSIVE: u16 = 6;
 pub const ENCOUNTER_ACTOR_LAWFUL_GOOD_ALIGNMENT_INDEX: u8 = 0;
 pub const ENCOUNTER_ACTOR_LAWFUL_EVIL_ALIGNMENT_INDEX: u8 = 6;
+pub const ENCOUNTER_ACTOR_BYPASS_PASSABILITY_FLAG: u8 = 0x08;
+pub const ENCOUNTER_ACTOR_RESTRICTED_DESTINATION_FLAG: u8 = 0x20;
 pub const ENCOUNTER_ACTOR_SUBTYPE_MARKER_KIND: u16 = 0x001c;
 pub const ENCOUNTER_ACTOR_SCALED_PROFILE_FLAG: u16 = 0x0001;
 pub const ENCOUNTER_ACTOR_SCALED_POWER_ROLL_LIMIT: u16 = 4;
@@ -87,6 +89,14 @@ pub const ENCOUNTER_ACTOR_CAN_ENTER_RESTRICTED_DESTINATION_FLAG: u8 = 0x40;
 pub const ENCOUNTER_ACTOR_KIND_ZERO_POWER_STATUS_MARKER_ABOVE_TEN_KIND: u16 = 0x0050;
 pub const ENCOUNTER_ACTOR_KIND_ZERO_POWER_STATUS_MARKER_ABOVE_TWENTY_KIND: u16 = 0x0041;
 pub const ENCOUNTER_ACTOR_KIND_ZERO_POWER_STATUS_MARKER_ABOVE_TWENTY_FIVE_KIND: u16 = 0x0009;
+pub const ENCOUNTER_ACTOR_DEFINITION_EFFECT_BANK_WIDTH: usize = 16;
+pub const ENCOUNTER_ACTOR_DEFINITION_RELATED_EFFECT_SLOTS_FLAG: u16 = 0x0004;
+pub const ENCOUNTER_ACTOR_DEFINITION_CAN_ENTER_RESTRICTED_SLOT: usize = 3;
+pub const ENCOUNTER_ACTOR_DEFINITION_RESTRICTED_DESTINATION_SLOT: usize = 4;
+pub const ENCOUNTER_ACTOR_DEFINITION_BYPASS_PASSABILITY_SLOT: usize = 12;
+pub const ENCOUNTER_ACTOR_DEFINITION_HIGH_BANK_START_SLOT: usize = 11;
+pub const ENCOUNTER_ACTOR_DEFINITION_HIGH_BANK_SKIPPED_SLOT: usize = 12;
+pub const ENCOUNTER_ACTOR_DEFINITION_FINAL_BANK_WIDTH: usize = 6;
 pub const ENCOUNTER_ACTOR_MOVEMENT_DELAY_POWER_DIVISOR: u8 = 10;
 pub const ENCOUNTER_ACTOR_MOVEMENT_DELAY_MIN: u8 = 1;
 pub const ENCOUNTER_ACTOR_KIND_ZERO_MOVEMENT_DEPTH_A: i16 = 0x14;
@@ -381,6 +391,77 @@ pub struct EncounterActorCurrentAbilityScores {
     pub magic_energy_recovery_rate: u8,
     pub unrecovered_fifth_ability_score: u8,
     pub unrecovered_sixth_ability_score: u8,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct EncounterActorDefinitionTraitFlags {
+    /// Original actor definition word `+22`.
+    pub status_effect_bank_a: u16,
+    /// Original actor definition word `+24`.
+    pub status_effect_bank_b: u16,
+    /// Original actor definition word `+26`; also carries two actor state flags.
+    pub status_effect_bank_c: u16,
+    /// Original actor definition word `+28`; also carries one actor state flag.
+    pub status_effect_bank_d: u16,
+    /// Original actor definition word `+2a`.
+    pub status_effect_bank_e: u16,
+    /// Original actor definition word `+2c`.
+    pub status_effect_bank_f: u16,
+    /// Original actor definition word `+2e`; also controls related effect slots.
+    pub status_effect_bank_g: u16,
+    /// Original actor definition word `+30`; high nibble also drives alignment.
+    pub status_effect_bank_h: u16,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum EncounterActorDefinitionStatusEffectBank {
+    BankA,
+    BankB,
+    BankC,
+    BankD,
+    BankE,
+    BankF,
+    BankG,
+    BankH,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum EncounterActorStateFlag {
+    BypassPassability,
+    RestrictedDestination,
+    CanEnterRestrictedDestination,
+}
+
+impl EncounterActorStateFlag {
+    pub const fn mask(self) -> u8 {
+        match self {
+            Self::BypassPassability => ENCOUNTER_ACTOR_BYPASS_PASSABILITY_FLAG,
+            Self::RestrictedDestination => ENCOUNTER_ACTOR_RESTRICTED_DESTINATION_FLAG,
+            Self::CanEnterRestrictedDestination => {
+                ENCOUNTER_ACTOR_CAN_ENTER_RESTRICTED_DESTINATION_FLAG
+            }
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct EncounterActorDefinitionStatusEffectAttachment {
+    pub bank: EncounterActorDefinitionStatusEffectBank,
+    pub slot_index: usize,
+    pub magnitude_word_12: u16,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum EncounterActorDefinitionTraitSetupAction {
+    InitializeRelatedEffectSlots { resolved_power_depth: i16 },
+    AttachStatusEffect(EncounterActorDefinitionStatusEffectAttachment),
+    SetActorStateFlag(EncounterActorStateFlag),
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct EncounterActorDefinitionTraitSetupPlan {
+    pub actions: Vec<EncounterActorDefinitionTraitSetupAction>,
+    pub actor_state_flags_after: u8,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -1336,6 +1417,176 @@ pub const fn initialize_encounter_actor_current_ability_scores(
         magic_energy_recovery_rate: body_scores.magic_energy_recovery_rate,
         unrecovered_fifth_ability_score: body_scores.unrecovered_fifth_ability_score_base,
         unrecovered_sixth_ability_score: body_scores.unrecovered_sixth_ability_score_base,
+    }
+}
+
+fn push_encounter_actor_definition_bank_attachments(
+    actions: &mut Vec<EncounterActorDefinitionTraitSetupAction>,
+    bank: EncounterActorDefinitionStatusEffectBank,
+    flags: u16,
+    start_slot: usize,
+    end_slot_exclusive: usize,
+    actor_power_level: u8,
+) {
+    for slot_index in start_slot..end_slot_exclusive {
+        let slot_mask = 1u16 << slot_index;
+        if flags & slot_mask != 0 {
+            actions.push(
+                EncounterActorDefinitionTraitSetupAction::AttachStatusEffect(
+                    EncounterActorDefinitionStatusEffectAttachment {
+                        bank,
+                        slot_index,
+                        magnitude_word_12: actor_power_level as u16,
+                    },
+                ),
+            );
+        }
+    }
+}
+
+pub fn plan_encounter_actor_definition_trait_setup(
+    definition_flags: EncounterActorDefinitionTraitFlags,
+    actor_power_level: u8,
+    resolved_power_depth: i16,
+    actor_state_flags: u8,
+) -> EncounterActorDefinitionTraitSetupPlan {
+    let mut actions = Vec::new();
+    let mut actor_state_flags_after = actor_state_flags;
+
+    if definition_flags.status_effect_bank_g & ENCOUNTER_ACTOR_DEFINITION_RELATED_EFFECT_SLOTS_FLAG
+        != 0
+    {
+        actions.push(
+            EncounterActorDefinitionTraitSetupAction::InitializeRelatedEffectSlots {
+                resolved_power_depth,
+            },
+        );
+    }
+
+    push_encounter_actor_definition_bank_attachments(
+        &mut actions,
+        EncounterActorDefinitionStatusEffectBank::BankA,
+        definition_flags.status_effect_bank_a,
+        0,
+        ENCOUNTER_ACTOR_DEFINITION_EFFECT_BANK_WIDTH,
+        actor_power_level,
+    );
+    push_encounter_actor_definition_bank_attachments(
+        &mut actions,
+        EncounterActorDefinitionStatusEffectBank::BankB,
+        definition_flags.status_effect_bank_b,
+        0,
+        ENCOUNTER_ACTOR_DEFINITION_EFFECT_BANK_WIDTH,
+        actor_power_level,
+    );
+
+    for slot_index in 0..ENCOUNTER_ACTOR_DEFINITION_EFFECT_BANK_WIDTH {
+        let slot_mask = 1u16 << slot_index;
+        if definition_flags.status_effect_bank_c & slot_mask == 0 {
+            continue;
+        }
+
+        let state_flag = match slot_index {
+            ENCOUNTER_ACTOR_DEFINITION_CAN_ENTER_RESTRICTED_SLOT => {
+                Some(EncounterActorStateFlag::CanEnterRestrictedDestination)
+            }
+            ENCOUNTER_ACTOR_DEFINITION_RESTRICTED_DESTINATION_SLOT => {
+                Some(EncounterActorStateFlag::RestrictedDestination)
+            }
+            _ => None,
+        };
+
+        if let Some(state_flag) = state_flag {
+            actor_state_flags_after |= state_flag.mask();
+            actions.push(EncounterActorDefinitionTraitSetupAction::SetActorStateFlag(
+                state_flag,
+            ));
+        } else {
+            actions.push(
+                EncounterActorDefinitionTraitSetupAction::AttachStatusEffect(
+                    EncounterActorDefinitionStatusEffectAttachment {
+                        bank: EncounterActorDefinitionStatusEffectBank::BankC,
+                        slot_index,
+                        magnitude_word_12: actor_power_level as u16,
+                    },
+                ),
+            );
+        }
+    }
+
+    for slot_index in 0..ENCOUNTER_ACTOR_DEFINITION_EFFECT_BANK_WIDTH {
+        let slot_mask = 1u16 << slot_index;
+        if definition_flags.status_effect_bank_d & slot_mask == 0 {
+            continue;
+        }
+
+        if slot_index == ENCOUNTER_ACTOR_DEFINITION_BYPASS_PASSABILITY_SLOT {
+            let state_flag = EncounterActorStateFlag::BypassPassability;
+            actor_state_flags_after |= state_flag.mask();
+            actions.push(EncounterActorDefinitionTraitSetupAction::SetActorStateFlag(
+                state_flag,
+            ));
+        } else {
+            actions.push(
+                EncounterActorDefinitionTraitSetupAction::AttachStatusEffect(
+                    EncounterActorDefinitionStatusEffectAttachment {
+                        bank: EncounterActorDefinitionStatusEffectBank::BankD,
+                        slot_index,
+                        magnitude_word_12: actor_power_level as u16,
+                    },
+                ),
+            );
+        }
+    }
+
+    push_encounter_actor_definition_bank_attachments(
+        &mut actions,
+        EncounterActorDefinitionStatusEffectBank::BankE,
+        definition_flags.status_effect_bank_e,
+        0,
+        ENCOUNTER_ACTOR_DEFINITION_EFFECT_BANK_WIDTH,
+        actor_power_level,
+    );
+    push_encounter_actor_definition_bank_attachments(
+        &mut actions,
+        EncounterActorDefinitionStatusEffectBank::BankF,
+        definition_flags.status_effect_bank_f,
+        0,
+        ENCOUNTER_ACTOR_DEFINITION_EFFECT_BANK_WIDTH,
+        actor_power_level,
+    );
+
+    for slot_index in ENCOUNTER_ACTOR_DEFINITION_HIGH_BANK_START_SLOT
+        ..ENCOUNTER_ACTOR_DEFINITION_EFFECT_BANK_WIDTH
+    {
+        let slot_mask = 1u16 << slot_index;
+        if slot_index != ENCOUNTER_ACTOR_DEFINITION_HIGH_BANK_SKIPPED_SLOT
+            && definition_flags.status_effect_bank_g & slot_mask != 0
+        {
+            actions.push(
+                EncounterActorDefinitionTraitSetupAction::AttachStatusEffect(
+                    EncounterActorDefinitionStatusEffectAttachment {
+                        bank: EncounterActorDefinitionStatusEffectBank::BankG,
+                        slot_index,
+                        magnitude_word_12: actor_power_level as u16,
+                    },
+                ),
+            );
+        }
+    }
+
+    push_encounter_actor_definition_bank_attachments(
+        &mut actions,
+        EncounterActorDefinitionStatusEffectBank::BankH,
+        definition_flags.status_effect_bank_h,
+        0,
+        ENCOUNTER_ACTOR_DEFINITION_FINAL_BANK_WIDTH,
+        actor_power_level,
+    );
+
+    EncounterActorDefinitionTraitSetupPlan {
+        actions,
+        actor_state_flags_after,
     }
 }
 
@@ -4040,6 +4291,159 @@ mod tests {
                 magic_energy_recovery_rate: 44,
                 unrecovered_fifth_ability_score: 55,
                 unrecovered_sixth_ability_score: 66,
+            }
+        );
+    }
+
+    fn status_attachment(
+        bank: EncounterActorDefinitionStatusEffectBank,
+        slot_index: usize,
+        magnitude_word_12: u16,
+    ) -> EncounterActorDefinitionTraitSetupAction {
+        EncounterActorDefinitionTraitSetupAction::AttachStatusEffect(
+            EncounterActorDefinitionStatusEffectAttachment {
+                bank,
+                slot_index,
+                magnitude_word_12,
+            },
+        )
+    }
+
+    #[test]
+    fn plan_encounter_actor_definition_trait_setup_skips_empty_flags() {
+        assert_eq!(
+            plan_encounter_actor_definition_trait_setup(
+                EncounterActorDefinitionTraitFlags::default(),
+                26,
+                14,
+                0x12,
+            ),
+            EncounterActorDefinitionTraitSetupPlan {
+                actions: Vec::new(),
+                actor_state_flags_after: 0x12,
+            }
+        );
+    }
+
+    #[test]
+    fn plan_encounter_actor_definition_trait_setup_preserves_original_bank_order() {
+        assert_eq!(
+            plan_encounter_actor_definition_trait_setup(
+                EncounterActorDefinitionTraitFlags {
+                    status_effect_bank_a: 0x8001,
+                    status_effect_bank_b: 0x0002,
+                    status_effect_bank_c: 0x0004,
+                    status_effect_bank_d: 0x0001,
+                    status_effect_bank_e: 0x0020,
+                    status_effect_bank_f: 0x0010,
+                    status_effect_bank_g: 0x8000,
+                    status_effect_bank_h: 0x0002,
+                },
+                26,
+                14,
+                0,
+            ),
+            EncounterActorDefinitionTraitSetupPlan {
+                actions: vec![
+                    status_attachment(EncounterActorDefinitionStatusEffectBank::BankA, 0, 26),
+                    status_attachment(EncounterActorDefinitionStatusEffectBank::BankA, 15, 26),
+                    status_attachment(EncounterActorDefinitionStatusEffectBank::BankB, 1, 26),
+                    status_attachment(EncounterActorDefinitionStatusEffectBank::BankC, 2, 26),
+                    status_attachment(EncounterActorDefinitionStatusEffectBank::BankD, 0, 26),
+                    status_attachment(EncounterActorDefinitionStatusEffectBank::BankE, 5, 26),
+                    status_attachment(EncounterActorDefinitionStatusEffectBank::BankF, 4, 26),
+                    status_attachment(EncounterActorDefinitionStatusEffectBank::BankG, 15, 26),
+                    status_attachment(EncounterActorDefinitionStatusEffectBank::BankH, 1, 26),
+                ],
+                actor_state_flags_after: 0,
+            }
+        );
+    }
+
+    #[test]
+    fn plan_encounter_actor_definition_trait_setup_records_related_effect_slot_initialization() {
+        assert_eq!(
+            plan_encounter_actor_definition_trait_setup(
+                EncounterActorDefinitionTraitFlags {
+                    status_effect_bank_g: ENCOUNTER_ACTOR_DEFINITION_RELATED_EFFECT_SLOTS_FLAG,
+                    ..EncounterActorDefinitionTraitFlags::default()
+                },
+                26,
+                -1,
+                0,
+            ),
+            EncounterActorDefinitionTraitSetupPlan {
+                actions: vec![
+                    EncounterActorDefinitionTraitSetupAction::InitializeRelatedEffectSlots {
+                        resolved_power_depth: -1,
+                    },
+                ],
+                actor_state_flags_after: 0,
+            }
+        );
+    }
+
+    #[test]
+    fn plan_encounter_actor_definition_trait_setup_converts_special_slots_to_actor_flags() {
+        let plan = plan_encounter_actor_definition_trait_setup(
+            EncounterActorDefinitionTraitFlags {
+                status_effect_bank_c: (1 << ENCOUNTER_ACTOR_DEFINITION_CAN_ENTER_RESTRICTED_SLOT)
+                    | (1 << ENCOUNTER_ACTOR_DEFINITION_RESTRICTED_DESTINATION_SLOT)
+                    | 0x0001,
+                status_effect_bank_d: (1 << ENCOUNTER_ACTOR_DEFINITION_BYPASS_PASSABILITY_SLOT)
+                    | 0x0002,
+                ..EncounterActorDefinitionTraitFlags::default()
+            },
+            26,
+            14,
+            ENCOUNTER_ACTOR_CAN_ENTER_RESTRICTED_DESTINATION_FLAG,
+        );
+
+        assert_eq!(
+            plan.actions,
+            vec![
+                status_attachment(EncounterActorDefinitionStatusEffectBank::BankC, 0, 26),
+                EncounterActorDefinitionTraitSetupAction::SetActorStateFlag(
+                    EncounterActorStateFlag::CanEnterRestrictedDestination,
+                ),
+                EncounterActorDefinitionTraitSetupAction::SetActorStateFlag(
+                    EncounterActorStateFlag::RestrictedDestination,
+                ),
+                status_attachment(EncounterActorDefinitionStatusEffectBank::BankD, 1, 26),
+                EncounterActorDefinitionTraitSetupAction::SetActorStateFlag(
+                    EncounterActorStateFlag::BypassPassability,
+                ),
+            ]
+        );
+        assert_eq!(
+            plan.actor_state_flags_after,
+            ENCOUNTER_ACTOR_CAN_ENTER_RESTRICTED_DESTINATION_FLAG
+                | ENCOUNTER_ACTOR_RESTRICTED_DESTINATION_FLAG
+                | ENCOUNTER_ACTOR_BYPASS_PASSABILITY_FLAG
+        );
+    }
+
+    #[test]
+    fn plan_encounter_actor_definition_trait_setup_matches_high_and_final_bank_bounds() {
+        assert_eq!(
+            plan_encounter_actor_definition_trait_setup(
+                EncounterActorDefinitionTraitFlags {
+                    status_effect_bank_g: (1 << 10) | (1 << 11) | (1 << 12) | (1 << 13),
+                    status_effect_bank_h: (1 << 0) | (1 << 5) | (1 << 6),
+                    ..EncounterActorDefinitionTraitFlags::default()
+                },
+                30,
+                18,
+                0,
+            ),
+            EncounterActorDefinitionTraitSetupPlan {
+                actions: vec![
+                    status_attachment(EncounterActorDefinitionStatusEffectBank::BankG, 11, 30),
+                    status_attachment(EncounterActorDefinitionStatusEffectBank::BankG, 13, 30),
+                    status_attachment(EncounterActorDefinitionStatusEffectBank::BankH, 0, 30),
+                    status_attachment(EncounterActorDefinitionStatusEffectBank::BankH, 5, 30),
+                ],
+                actor_state_flags_after: 0,
             }
         );
     }
