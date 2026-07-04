@@ -823,6 +823,12 @@ translation.
   random-effect finalization jumps, otherwise allocates descriptor children
   from the selected group, then runs marker-gated random sign finalization.
 - `0f4df`: interaction/message side effects around current entity/tile flags.
+  The display-glyph override sub-slice at `0f5d2..0f637` scans actor byte
+  `+27` against recovered kind table `[0, 7, 8, 16]`; kind `0` writes byte
+  `+2e` to `0x49` when actor byte `+26 == 7` and otherwise to `0x46`,
+  while kinds `7`, `8`, and `16` write `0xa8`, `0xeb`, and `0x0f`
+  respectively. Other kinds leave byte `+2e` unchanged. The surrounding
+  interaction/message side effects remain pending.
 
 ## Rust Translation Policy
 
@@ -1348,6 +1354,11 @@ translation.
   word `+00` children and tile word `+04` head. The actual renderer,
   text/display, visibility, and notification helper bodies are not translated
   yet.
+- `qmajik::game::trace::plan_interaction_display_glyph`: translated the
+  deterministic display-glyph override sub-slice from `0f4df`. It preserves
+  the recovered actor-kind scan table, subtype-gated kind-zero glyph,
+  fixed-glyph overrides, and unknown-kind no-op behavior while keeping
+  renderer-mode handling separate for the EGA-first/CGA-compatible renderer.
 - `qmajik::game::trace::remove_empty_record`: translated deterministic
   pre-visual removal state from local helper `0bfcb`: old x/y capture from
   target bytes `+2b/+2c`, aux dirty marking, target and relation render-call

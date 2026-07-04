@@ -126,6 +126,13 @@ pub const MAGIC_ENERGY_RESTORE_DIVISOR: i16 = 0x1e;
 pub const MAGIC_AURA_EFFECT_WORD_08_FLAG: u16 = 0x8000;
 pub const TIMED_STATUS_DECAY_DIVISOR: i16 = 0x0a;
 pub const ADVENTURE_RECORD_FLAG_BLINDNESS: u8 = 0x80;
+// The original scans these actor-kind values before applying display glyph overrides.
+pub const INTERACTION_DISPLAY_GLYPH_KIND_TABLE: [u8; 4] = [0, 7, 8, 16];
+pub const INTERACTION_DISPLAY_GLYPH_SUBTYPE_GATE: u8 = 7;
+pub const INTERACTION_DISPLAY_GLYPH_SUBTYPE_MATCH: u8 = 0x49;
+pub const INTERACTION_DISPLAY_GLYPH_SUBTYPE_DEFAULT: u8 = 0x46;
+pub const INTERACTION_DISPLAY_GLYPH_FIXED_OVERRIDES: [(u8, u8); 3] =
+    [(7, 0xa8), (8, 0xeb), (16, 0x0f)];
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct TracePoint {
@@ -476,6 +483,14 @@ pub struct FearStatusReductionOutcome {
 pub struct FearTurnAwayAffectedActor {
     pub actor_kind_byte_27: u8,
     pub power_level_byte_28: u8,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct InteractionDisplayGlyphPlan {
+    pub checked_actor_kinds: [u8; 4],
+    pub original_display_glyph: u8,
+    pub override_display_glyph: Option<u8>,
+    pub display_glyph_after: u8,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -1959,6 +1974,45 @@ pub fn fear_turn_away_effect(
             triggering_effect_record_index,
         }),
         dos_return: 0,
+    }
+}
+
+pub const fn interaction_display_glyph_override(actor_kind: u8, actor_subtype: u8) -> Option<u8> {
+    if actor_kind == 0 {
+        if actor_subtype == INTERACTION_DISPLAY_GLYPH_SUBTYPE_GATE {
+            return Some(INTERACTION_DISPLAY_GLYPH_SUBTYPE_MATCH);
+        }
+        return Some(INTERACTION_DISPLAY_GLYPH_SUBTYPE_DEFAULT);
+    }
+
+    let mut override_index = 0;
+    while override_index < INTERACTION_DISPLAY_GLYPH_FIXED_OVERRIDES.len() {
+        let (override_kind, glyph) = INTERACTION_DISPLAY_GLYPH_FIXED_OVERRIDES[override_index];
+        if actor_kind == override_kind {
+            return Some(glyph);
+        }
+        override_index += 1;
+    }
+
+    None
+}
+
+pub const fn plan_interaction_display_glyph(
+    actor_kind: u8,
+    actor_subtype: u8,
+    current_display_glyph: u8,
+) -> InteractionDisplayGlyphPlan {
+    let override_display_glyph = interaction_display_glyph_override(actor_kind, actor_subtype);
+    let display_glyph_after = match override_display_glyph {
+        Some(glyph) => glyph,
+        None => current_display_glyph,
+    };
+
+    InteractionDisplayGlyphPlan {
+        checked_actor_kinds: INTERACTION_DISPLAY_GLYPH_KIND_TABLE,
+        original_display_glyph: current_display_glyph,
+        override_display_glyph,
+        display_glyph_after,
     }
 }
 
@@ -5762,6 +5816,51 @@ mod tests {
                     triggering_effect_record_index: 3,
                 }),
                 dos_return: 0,
+            }
+        );
+    }
+
+    #[test]
+    fn interaction_display_glyph_uses_subtype_sensitive_actor_kind() {
+        assert_eq!(
+            plan_interaction_display_glyph(0, INTERACTION_DISPLAY_GLYPH_SUBTYPE_GATE, b'?'),
+            InteractionDisplayGlyphPlan {
+                checked_actor_kinds: INTERACTION_DISPLAY_GLYPH_KIND_TABLE,
+                original_display_glyph: b'?',
+                override_display_glyph: Some(INTERACTION_DISPLAY_GLYPH_SUBTYPE_MATCH),
+                display_glyph_after: INTERACTION_DISPLAY_GLYPH_SUBTYPE_MATCH,
+            }
+        );
+        assert_eq!(
+            plan_interaction_display_glyph(0, INTERACTION_DISPLAY_GLYPH_SUBTYPE_GATE - 1, b'?'),
+            InteractionDisplayGlyphPlan {
+                checked_actor_kinds: INTERACTION_DISPLAY_GLYPH_KIND_TABLE,
+                original_display_glyph: b'?',
+                override_display_glyph: Some(INTERACTION_DISPLAY_GLYPH_SUBTYPE_DEFAULT),
+                display_glyph_after: INTERACTION_DISPLAY_GLYPH_SUBTYPE_DEFAULT,
+            }
+        );
+    }
+
+    #[test]
+    fn interaction_display_glyph_uses_recovered_fixed_kind_table() {
+        for (actor_kind, display_glyph) in INTERACTION_DISPLAY_GLYPH_FIXED_OVERRIDES {
+            assert_eq!(
+                interaction_display_glyph_override(actor_kind, 0),
+                Some(display_glyph)
+            );
+        }
+    }
+
+    #[test]
+    fn interaction_display_glyph_preserves_unknown_actor_kind() {
+        assert_eq!(
+            plan_interaction_display_glyph(4, INTERACTION_DISPLAY_GLYPH_SUBTYPE_GATE, b'@'),
+            InteractionDisplayGlyphPlan {
+                checked_actor_kinds: INTERACTION_DISPLAY_GLYPH_KIND_TABLE,
+                original_display_glyph: b'@',
+                override_display_glyph: None,
+                display_glyph_after: b'@',
             }
         );
     }
