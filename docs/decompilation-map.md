@@ -1729,6 +1729,13 @@ translation.
   find_first_by_effect_word}`: translations of linked-list search helpers `06818`
   and `06863` using offset-named fields until the owning record type is fully
   identified.
+- `qmajik::game::linked_record::prepend_record`: translation of the global-list
+  prepend helper `06923`. It links a record at the head of a `+0x00/+0x02` next
+  / `+0x04/+0x06` previous doubly-linked list — sets the record's next to the old
+  head, clears its previous, updates the head, and points the old head's previous
+  back at the record. The DOS routine prepends to the global head at `4057:0131`;
+  the head is a parameter here so the caller supplies whichever list. Invalid
+  record indices are a no-op, matching the DOS null-record guard.
 - `qmajik::game::linked_record::count_span_groups`: translation of the span-group
   counter `1de8:0007` (`1de87` flat). It walks a `+0x00/+0x02`-linked record
   chain, counting one per group, folding in continuation records (`+0x10 & 0x01`,

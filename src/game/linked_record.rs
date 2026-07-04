@@ -60,6 +60,32 @@ pub fn find_first_by_effect_word(
     find_first_by(records, head, |record| record.word_0e == value)
 }
 
+/// Translation of the global-list prepend helper `06923`. It links `record` at
+/// the head of a `+0x00/+0x02` (next) / `+0x04/+0x06` (previous) doubly-linked
+/// list: `record.next = *list_head`, `record.previous = None`, `*list_head =
+/// record`, and — when the list was non-empty — the old head's `previous` is
+/// pointed back at `record`. The DOS routine prepends to the global head at
+/// `4057:0131`; here the head is a parameter so the caller supplies whichever
+/// list. A record index past the slice is a no-op, as a null record pointer is
+/// in the DOS routine.
+pub fn prepend_record(records: &mut [LinkedRecord], list_head: &mut Option<usize>, record: usize) {
+    let old_head = *list_head;
+
+    let Some(new_head) = records.get_mut(record) else {
+        return;
+    };
+    new_head.next = old_head;
+    new_head.previous = None;
+
+    *list_head = Some(record);
+
+    if let Some(old) = old_head {
+        if let Some(old_head_record) = records.get_mut(old) {
+            old_head_record.previous = Some(record);
+        }
+    }
+}
+
 fn find_first_by(
     records: &[LinkedRecord],
     mut cursor: Option<usize>,
@@ -186,5 +212,42 @@ mod tests {
         let records = [span_record(Some(99), 0)];
 
         assert_eq!(count_span_groups(&records, Some(0)), 1);
+    }
+
+    #[test]
+    fn prepend_record_into_empty_list() {
+        let mut records = [span_record(Some(9), 0)];
+        let mut head = None;
+
+        prepend_record(&mut records, &mut head, 0);
+
+        assert_eq!(head, Some(0));
+        assert_eq!(records[0].next, None);
+        assert_eq!(records[0].previous, None);
+    }
+
+    #[test]
+    fn prepend_record_links_old_head_backward() {
+        let mut records = [span_record(None, 0), span_record(Some(7), 0)];
+        let mut head = Some(0);
+
+        prepend_record(&mut records, &mut head, 1);
+
+        assert_eq!(head, Some(1));
+        assert_eq!(records[1].next, Some(0));
+        assert_eq!(records[1].previous, None);
+        assert_eq!(records[0].previous, Some(1));
+    }
+
+    #[test]
+    fn prepend_record_ignores_invalid_index() {
+        let mut records = [span_record(None, 0)];
+        let mut head = Some(0);
+
+        prepend_record(&mut records, &mut head, 99);
+
+        assert_eq!(head, Some(0));
+        assert_eq!(records[0].next, None);
+        assert_eq!(records[0].previous, None);
     }
 }
