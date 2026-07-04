@@ -343,6 +343,10 @@ pub struct EncounterActorBodyEffectScoreTemplate {
     pub hit_point_recovery_rate: u8,
     /// Original actor definition byte `+18`.
     pub magic_energy_recovery_rate: u8,
+    /// Original actor definition byte `+1a`.
+    pub unrecovered_fifth_ability_score_base: u8,
+    /// Original actor definition byte `+1c`.
+    pub unrecovered_sixth_ability_score_base: u8,
     /// Original actor definition byte `+1d`.
     pub attack_accuracy_base: u8,
     /// Original actor definition byte `+1e`.
@@ -361,10 +365,22 @@ pub struct EncounterActorBodyEffectScores {
     pub combat_power_base: u8,
     pub hit_point_recovery_rate: u8,
     pub magic_energy_recovery_rate: u8,
+    pub unrecovered_fifth_ability_score_base: u8,
+    pub unrecovered_sixth_ability_score_base: u8,
     pub attack_accuracy_base: u8,
     pub damage_base: u8,
     pub line_of_sight_base: u8,
     pub damage_absorption_base: u8,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct EncounterActorCurrentAbilityScores {
+    pub physical_capacity: u8,
+    pub combat_power: u8,
+    pub hit_point_recovery_rate: u8,
+    pub magic_energy_recovery_rate: u8,
+    pub unrecovered_fifth_ability_score: u8,
+    pub unrecovered_sixth_ability_score: u8,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -1295,12 +1311,31 @@ pub const fn scale_encounter_actor_body_effect_scores(
         magic_energy_recovery_rate: template
             .magic_energy_recovery_rate
             .wrapping_add(power_score_bonus),
+        unrecovered_fifth_ability_score_base: template
+            .unrecovered_fifth_ability_score_base
+            .wrapping_add(power_score_bonus),
+        unrecovered_sixth_ability_score_base: template
+            .unrecovered_sixth_ability_score_base
+            .wrapping_add(power_score_bonus),
         attack_accuracy_base: template
             .attack_accuracy_base
             .wrapping_add(direct_power_bonus),
         damage_base: template.damage_base.wrapping_add(power_score_bonus),
         line_of_sight_base: template.line_of_sight_base.wrapping_add(direct_power_bonus),
         damage_absorption_base: template.damage_absorption_base,
+    }
+}
+
+pub const fn initialize_encounter_actor_current_ability_scores(
+    body_scores: EncounterActorBodyEffectScores,
+) -> EncounterActorCurrentAbilityScores {
+    EncounterActorCurrentAbilityScores {
+        physical_capacity: body_scores.physical_capacity_base,
+        combat_power: body_scores.combat_power_base,
+        hit_point_recovery_rate: body_scores.hit_point_recovery_rate,
+        magic_energy_recovery_rate: body_scores.magic_energy_recovery_rate,
+        unrecovered_fifth_ability_score: body_scores.unrecovered_fifth_ability_score_base,
+        unrecovered_sixth_ability_score: body_scores.unrecovered_sixth_ability_score_base,
     }
 }
 
@@ -3894,6 +3929,8 @@ mod tests {
             combat_power_base: 20,
             hit_point_recovery_rate: 30,
             magic_energy_recovery_rate: 40,
+            unrecovered_fifth_ability_score_base: 45,
+            unrecovered_sixth_ability_score_base: 55,
             attack_accuracy_base: 50,
             damage_base: 60,
             line_of_sight_base: 70,
@@ -3912,6 +3949,8 @@ mod tests {
                 combat_power_base: 20,
                 hit_point_recovery_rate: 30,
                 magic_energy_recovery_rate: 40,
+                unrecovered_fifth_ability_score_base: 45,
+                unrecovered_sixth_ability_score_base: 55,
                 attack_accuracy_base: 50,
                 damage_base: 60,
                 line_of_sight_base: 70,
@@ -3931,6 +3970,8 @@ mod tests {
                 combat_power_base: 25,
                 hit_point_recovery_rate: 35,
                 magic_energy_recovery_rate: 45,
+                unrecovered_fifth_ability_score_base: 50,
+                unrecovered_sixth_ability_score_base: 60,
                 attack_accuracy_base: 79,
                 damage_base: 65,
                 line_of_sight_base: 99,
@@ -3946,6 +3987,8 @@ mod tests {
             combat_power_base: 0xff,
             hit_point_recovery_rate: 0xfd,
             magic_energy_recovery_rate: 0xfc,
+            unrecovered_fifth_ability_score_base: 0xfa,
+            unrecovered_sixth_ability_score_base: 0xf9,
             attack_accuracy_base: 0xf0,
             damage_base: 0xfb,
             line_of_sight_base: 0xef,
@@ -3961,10 +4004,42 @@ mod tests {
                 combat_power_base: 5,
                 hit_point_recovery_rate: 3,
                 magic_energy_recovery_rate: 2,
+                unrecovered_fifth_ability_score_base: 0,
+                unrecovered_sixth_ability_score_base: 0xff,
                 attack_accuracy_base: 0x0e,
                 damage_base: 1,
                 line_of_sight_base: 0x0d,
                 damage_absorption_base: 0xee,
+            }
+        );
+    }
+
+    #[test]
+    fn initialize_encounter_actor_current_ability_scores_mirrors_base_score_bytes() {
+        let body_scores = EncounterActorBodyEffectScores {
+            scaled_profile: true,
+            power_score_bonus: 5,
+            physical_capacity_base: 11,
+            combat_power_base: 22,
+            hit_point_recovery_rate: 33,
+            magic_energy_recovery_rate: 44,
+            unrecovered_fifth_ability_score_base: 55,
+            unrecovered_sixth_ability_score_base: 66,
+            attack_accuracy_base: 77,
+            damage_base: 88,
+            line_of_sight_base: 99,
+            damage_absorption_base: 111,
+        };
+
+        assert_eq!(
+            initialize_encounter_actor_current_ability_scores(body_scores),
+            EncounterActorCurrentAbilityScores {
+                physical_capacity: 11,
+                combat_power: 22,
+                hit_point_recovery_rate: 33,
+                magic_energy_recovery_rate: 44,
+                unrecovered_fifth_ability_score: 55,
+                unrecovered_sixth_ability_score: 66,
             }
         );
     }

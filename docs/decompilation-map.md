@@ -882,12 +882,16 @@ translation.
   are recovered. The translated proven body effect-score bases map definition
   bytes into body bytes used by later combat/movement/effect
   helpers: physical-capacity `+17 -> body +06`, combat-power `+19 -> +07`,
-  hit-point recovery `+1b -> +08`, magic-energy recovery `+18 -> +09`, attack
+  hit-point recovery `+1b -> +08`, magic-energy recovery `+18 -> +09`, two
+  still-unlabeled ability-score bases `+1a/+1c -> body +0a/+0b`, attack
   accuracy `+1d -> +0c`, damage `+1e -> +0d`, line-of-sight `+20 -> +1a`,
   and damage absorption `+1f -> +1b`. Scaled profiles add `power / 5` to
-  physical capacity, combat power, both recovery rates, and damage, and add
-  full power to attack accuracy and line of sight; fixed profiles copy those
-  bytes unchanged. The allocator's paired hazard-scale bytes copy definition
+  physical capacity, combat power, both recovery rates, the two unlabeled
+  ability-score bases, and damage, and add full power to attack accuracy and
+  line of sight; fixed profiles copy those bytes unchanged. The common tail at
+  `10881..10900` then mirrors base body bytes `+06..+0b` into current ability
+  bytes `+00..+05`; it does not mirror attack accuracy, damage, line of sight,
+  or absorption. The allocator's paired hazard-scale bytes copy definition
   bytes `+13/+14` into actor bytes `+29/+2a` for fixed profiles; scaled
   profiles use `base + (base * (power / 10)) / 4` with byte wrapping. Later
   helpers read actor byte `+2a` in damage/effect formulas and hazard threshold
@@ -1630,7 +1634,10 @@ translation.
   power-threshold status marker setup and restricted-destination access flag.
   `scale_encounter_actor_body_effect_scores` translates the allocator's proven
   body effect-score base fields used by later physical capacity, combat power,
-  recovery, attack accuracy, damage, line-of-sight, and absorption helpers.
+  recovery, attack accuracy, damage, line-of-sight, and absorption helpers, plus
+  the two adjacent ability-score bases whose gameplay readers remain pending.
+  `initialize_encounter_actor_current_ability_scores` translates the allocator's
+  base-to-current ability-score mirror for body bytes `+06..+0b -> +00..+05`.
   `scale_encounter_actor_hazard_scales` translates the allocator's paired
   hazard-scale byte setup, including the scaled-profile tier formula and known
   later `+2a` hazard/effect severity readers.
