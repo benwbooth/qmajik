@@ -1744,6 +1744,11 @@ translation.
   back at the record. The DOS routine prepends to the global head at `4057:0131`;
   the head is a parameter here so the caller supplies whichever list. Invalid
   record indices are a no-op, matching the DOS null-record guard.
+- `qmajik::game::map::tile_has_aligned_terrain_3_or_8_pair`: translation of the
+  aligned-neighbor terrain check `07e2e`. Returns `1` when both horizontal
+  neighbors (E `[x+1][y]`, W `[x-1][y]`) or both vertical neighbors (S `[x][y+1]`,
+  N `[x][y-1]`) hold terrain code 3 or 8, else `0` — a corridor/alignment test.
+  Out-of-range neighbors are treated as non-matching.
 - `qmajik::game::map::GameMap::set_all_aux_flag1`: translation of the aux-flag
   set `06bb4`. It scans the full `100x50` aux grid (columns `0..0x64`, rows
   `0..0x32`) and sets flag bit `0x1` on every cell, leaving the glyph byte

@@ -223,6 +223,36 @@ pub fn clear_map_tile_feature_chain(
 /// Terrain code every tile in the 3x3 block must hold for `2e64c` to return `1`.
 pub const SURROUNDING_TERRAIN_MATCH_CODE: u16 = 3;
 
+fn tile_word6_is_3_or_8(map: &GameMap, x: i16, y: i16) -> bool {
+    if x < 0 || y < 0 {
+        return false;
+    }
+    match map.tile_cell(Position::new(x as u16, y as u16)) {
+        Some(cell) => cell.word6 == 3 || cell.word6 == 8,
+        None => false,
+    }
+}
+
+/// Translation of the aligned-neighbor terrain check `07e2e`. It returns `1` when
+/// the tile has both horizontal neighbors (E `[x+1][y]` and W `[x-1][y]`) holding
+/// terrain code 3 or 8, or both vertical neighbors (S `[x][y+1]` and N
+/// `[x][y-1]`) holding terrain code 3 or 8; otherwise `0` — a corridor/alignment
+/// test. The DOS routine indexes the tile grid without bounds checks; the port
+/// treats an out-of-range neighbor as not matching.
+pub fn tile_has_aligned_terrain_3_or_8_pair(map: &GameMap, center: Position) -> i16 {
+    let x = center.x as i16;
+    let y = center.y as i16;
+
+    let horizontal = tile_word6_is_3_or_8(map, x + 1, y) && tile_word6_is_3_or_8(map, x - 1, y);
+    let vertical = tile_word6_is_3_or_8(map, x, y + 1) && tile_word6_is_3_or_8(map, x, y - 1);
+
+    if horizontal || vertical {
+        1
+    } else {
+        0
+    }
+}
+
 /// Translation of the 3x3 terrain check `2e64c`. It reads the nine tile cells in
 /// the `x-1..=x+1` by `y-1..=y+1` block around `center` and returns `1` only when
 /// every one has `word6 == 3`, otherwise `0`. The DOS routine indexes the tile
@@ -333,6 +363,34 @@ mod tests {
         assert_eq!(map.tile_cell(Position::new(6, 6)).unwrap().word6, 2);
         assert_eq!(map.tile_cell(Position::new(7, 7)).unwrap().word6, 4);
         assert_eq!(map.tile_cell(Position::new(99, 49)).unwrap().word6, 2);
+    }
+
+    #[test]
+    fn tile_has_aligned_terrain_pair_detects_corridors() {
+        let mut map = GameMap::new();
+        let center = Position::new(20, 20);
+
+        // Horizontal pair: E and W both terrain 3.
+        map.set_tile_word6(Position::new(21, 20), 3);
+        map.set_tile_word6(Position::new(19, 20), 3);
+        assert_eq!(tile_has_aligned_terrain_3_or_8_pair(&map, center), 1);
+
+        // Remove the horizontal pair; add a vertical pair with code 8.
+        map.set_tile_word6(Position::new(21, 20), 0);
+        map.set_tile_word6(Position::new(20, 21), 8);
+        map.set_tile_word6(Position::new(20, 19), 8);
+        assert_eq!(tile_has_aligned_terrain_3_or_8_pair(&map, center), 1);
+    }
+
+    #[test]
+    fn tile_has_aligned_terrain_pair_requires_both_sides() {
+        let mut map = GameMap::new();
+        let center = Position::new(20, 20);
+
+        // Only one horizontal neighbor and one vertical neighbor match.
+        map.set_tile_word6(Position::new(21, 20), 3);
+        map.set_tile_word6(Position::new(20, 21), 8);
+        assert_eq!(tile_has_aligned_terrain_3_or_8_pair(&map, center), 0);
     }
 
     #[test]
