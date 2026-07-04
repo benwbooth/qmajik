@@ -1684,6 +1684,68 @@ pub fn allocate_and_prepend_child_effect(
     new_record
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct TileObjectMatch {
+    pub object_record: usize,
+    /// Current object quantity, stored in the record magnitude word `+0x12`.
+    pub quantity: u16,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct TileObjectQuantityAdjustContext {
+    /// Result of the `09854` bounds check on the target tile.
+    pub in_bounds: bool,
+    /// The object of the requested kind already present on the tile, if any
+    /// (`0x6818` search of the tile object chain for `effect_kind == object_kind`).
+    pub existing_object: Option<TileObjectMatch>,
+    pub object_kind: u16,
+    pub quantity_factor_a: i16,
+    pub quantity_factor_b: i16,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum TileObjectQuantityAdjustDecision {
+    /// Tile position failed the bounds check; DOS returns `0` with no side effects.
+    OutOfBounds,
+    Adjusted {
+        /// True when no object of the kind existed and one was created+attached.
+        created_object: bool,
+        /// The existing object adjusted, or `None` when a new one was created.
+        object_record: Option<usize>,
+        /// Object quantity after adding `factor_a * factor_b` (16-bit wrapping).
+        quantity_after: u16,
+        /// True when the quantity reached `0` and the object is detached.
+        detach_object: bool,
+    },
+}
+
+/// Translation of the tile-object quantity adjuster `21379`. After the `09854`
+/// bounds check it searches the tile's object chain for the requested kind
+/// (`0x6818`); if absent it plans to create one (`21b3:00f9`,
+/// [`allocate_child_effect_record`]) and attach it (`0af5:019e`). It then adds
+/// `factor_a * factor_b` (unsigned 16-bit multiply, wrapping add) to the object
+/// quantity word `+0x12`; when that reaches `0` the object is detached
+/// (`0af5:0004`). The caller marks the aux cell dirty afterward. The list
+/// attach/detach remain boundary operations named by the returned plan.
+pub fn plan_tile_object_quantity_adjust(
+    context: TileObjectQuantityAdjustContext,
+) -> TileObjectQuantityAdjustDecision {
+    if !context.in_bounds {
+        return TileObjectQuantityAdjustDecision::OutOfBounds;
+    }
+
+    let base_quantity = context.existing_object.map_or(0, |object| object.quantity);
+    let delta = (context.quantity_factor_a as u16).wrapping_mul(context.quantity_factor_b as u16);
+    let quantity_after = base_quantity.wrapping_add(delta);
+
+    TileObjectQuantityAdjustDecision::Adjusted {
+        created_object: context.existing_object.is_none(),
+        object_record: context.existing_object.map(|object| object.object_record),
+        quantity_after,
+        detach_object: quantity_after == 0,
+    }
+}
+
 /// Translation of the record allocator `21b3:00f9` (`21c29` flat) used by the
 /// tile-object subsystem. It allocates a record (`337f:000b`) and initializes it
 /// with the five caller words via `74e:05d3` ([`initialize_child_effect_record`])
@@ -3708,6 +3770,88 @@ mod tests {
                 effect_code: 0x33,
                 effect_parameter: 0x11,
                 effect_magnitude: 0x22,
+            }
+        );
+    }
+
+    #[test]
+    fn tile_object_quantity_adjust_out_of_bounds_is_noop() {
+        let outcome = plan_tile_object_quantity_adjust(TileObjectQuantityAdjustContext {
+            in_bounds: false,
+            existing_object: Some(TileObjectMatch {
+                object_record: 3,
+                quantity: 5,
+            }),
+            object_kind: 7,
+            quantity_factor_a: 2,
+            quantity_factor_b: 3,
+        });
+        assert_eq!(outcome, TileObjectQuantityAdjustDecision::OutOfBounds);
+    }
+
+    #[test]
+    fn tile_object_quantity_adjust_adds_to_existing() {
+        let outcome = plan_tile_object_quantity_adjust(TileObjectQuantityAdjustContext {
+            in_bounds: true,
+            existing_object: Some(TileObjectMatch {
+                object_record: 3,
+                quantity: 5,
+            }),
+            object_kind: 7,
+            quantity_factor_a: 2,
+            quantity_factor_b: 4,
+        });
+        assert_eq!(
+            outcome,
+            TileObjectQuantityAdjustDecision::Adjusted {
+                created_object: false,
+                object_record: Some(3),
+                quantity_after: 13, // 5 + 2*4
+                detach_object: false,
+            }
+        );
+    }
+
+    #[test]
+    fn tile_object_quantity_adjust_creates_when_absent() {
+        let outcome = plan_tile_object_quantity_adjust(TileObjectQuantityAdjustContext {
+            in_bounds: true,
+            existing_object: None,
+            object_kind: 7,
+            quantity_factor_a: 3,
+            quantity_factor_b: 4,
+        });
+        assert_eq!(
+            outcome,
+            TileObjectQuantityAdjustDecision::Adjusted {
+                created_object: true,
+                object_record: None,
+                quantity_after: 12, // 0 + 3*4
+                detach_object: false,
+            }
+        );
+    }
+
+    #[test]
+    fn tile_object_quantity_adjust_detaches_at_zero() {
+        // Existing quantity 6, add 0xfffa (as -6 * 1 wraps): reaches 0 -> detach.
+        let outcome = plan_tile_object_quantity_adjust(TileObjectQuantityAdjustContext {
+            in_bounds: true,
+            existing_object: Some(TileObjectMatch {
+                object_record: 3,
+                quantity: 6,
+            }),
+            object_kind: 7,
+            quantity_factor_a: -6,
+            quantity_factor_b: 1,
+        });
+        assert_eq!(
+            outcome,
+            TileObjectQuantityAdjustDecision::Adjusted {
+                created_object: false,
+                object_record: Some(3),
+                quantity_after: 0,
+                detach_object: true,
             }
         );
     }

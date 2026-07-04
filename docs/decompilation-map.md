@@ -1833,8 +1833,18 @@ translation.
   instead of `[bp+0x0e]`), so the returned y is unclamped and raw y `>= 0x31`
   forces the x output to `0x30`. Bug reproduction pending Ph5.5 emulator
   confirmation.
-- `21379` (DS `4ca5`): tile-object quantity adjuster. Fully analyzed, pending
-  the tile-object subsystem (object record type + create/attach/remove helpers).
+- `qmajik::game::item_action::plan_tile_object_quantity_adjust`: translation of
+  the gameplay core of the tile-object quantity adjuster `21379`. After the
+  `09854` bounds check it searches the tile object chain for the requested kind
+  (`0x6818`); if absent it plans to create+attach one (`21b3:00f9` /
+  `allocate_child_effect_record`, `0af5:019e`), adds `factor_a * factor_b`
+  (unsigned 16-bit multiply, wrapping) to the object quantity word `+0x12`, and
+  detaches the object (`0af5:0004`) when the quantity reaches `0`. The list
+  attach/detach and the aux dirty-mark remain boundary operations named by the
+  returned plan.
+- `21379` (DS `4ca5`): tile-object quantity adjuster — full byte-level analysis
+  (the `plan_tile_object_quantity_adjust` translation above covers its gameplay
+  core; the list attach/detach helpers `0af5:019e`/`0af5:0004` remain to model).
   It bounds-checks `(x, y)` via `09854`; on success it walks the tile's `word4`
   feature chain (indexed through table `40ac:0012` by `tile.word4`) searching for
   an object of kind `+0x08 == arg_0a` via `0x6818` (== `find_first_by_primary_word`).
