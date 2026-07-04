@@ -822,6 +822,13 @@ translation.
   applies random effects, skips descriptor allocation for selector `4..=6` or
   random-effect finalization jumps, otherwise allocates descriptor children
   from the selected group, then runs marker-gated random sign finalization.
+- `0f48:0c1d` (`1009d` flat): encounter actor allocator. The translated
+  prologue resolves the actor power/depth argument: values below `1` default to
+  current dungeon depth word `[4057:0120] / 3 + 1`, then cap at `0x1e`.
+  Negative actor-kind arguments roll `07a53(0x16) - 1`. Negative variant
+  arguments call `0fa7f(kind, power_depth)`, return null when the eligible count
+  is zero, and otherwise roll `07a53(count) - 1`. Explicit kind, variant, and
+  subtype arguments are preserved while the normalized power/depth still caps.
 - `0f486`: interaction/inspect alignment-name helper. It checks the actor for
   illusion/disguise effect code `0x043d`; when present it rolls `07a53(9)` and
   uses the one-based result minus one as an index into the nine-entry alignment
@@ -1514,6 +1521,11 @@ translation.
   depth-count helpers at `0fa7f` and `0fad1`, preserving row limits,
   zero-terminated subtype lists, first-too-deep stopping, and safe handling
   for missing Rust table entries.
+  `resolve_encounter_actor_power_depth` and
+  `resolve_encounter_actor_allocation_request` translate the request-resolution
+  prologue of allocator `0f48:0c1d`, including current-depth defaulting,
+  max-power capping, auto actor-kind rolls, auto variant selection, and the
+  no-eligible-variant null return.
   `encounter_actor_generation_attempt_limit`,
   `roll_encounter_actor_kind`, and
   `roll_initial_encounter_actor_kind_excluding_reserved` translate the setup

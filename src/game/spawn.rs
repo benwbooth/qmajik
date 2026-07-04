@@ -41,6 +41,8 @@ pub const ENCOUNTER_ACTOR_GENERATION_RESTRICTED_ATTEMPT_LIMIT: i16 = 0x14;
 pub const ENCOUNTER_ACTOR_KIND_ROLL_LIMIT: u16 = 0x16;
 pub const ENCOUNTER_INITIAL_ACTOR_KIND_EXCLUDED_A: i16 = 0x01;
 pub const ENCOUNTER_INITIAL_ACTOR_KIND_EXCLUDED_B: i16 = 0x11;
+pub const ENCOUNTER_ACTOR_POWER_DEPTH_MIN: i16 = 1;
+pub const ENCOUNTER_ACTOR_POWER_DEPTH_MAX: i16 = 0x1e;
 pub const ENCOUNTER_ACTOR_AUTO_SUBTYPE_INDEX: i16 = -1;
 pub const ENCOUNTER_ACTOR_CONTROL_ROLL_LIMIT: u16 = 0x14;
 pub const ENCOUNTER_INITIAL_ACTOR_AWAKE_ROLL_MAX_EXCLUSIVE: u16 = 0x0b;
@@ -95,6 +97,21 @@ pub struct EncounterActorSpawnRequest {
     pub variant_index: i16,
     pub subtype_index: i16,
     pub power_depth: i16,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum EncounterActorAllocationResolutionError {
+    NoEligibleVariant,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct EncounterActorAllocationResolution {
+    pub request: EncounterActorSpawnRequest,
+    pub defaulted_power_depth_from_current_dungeon_depth: bool,
+    pub capped_power_depth: bool,
+    pub rolled_actor_kind: Option<i16>,
+    pub eligible_variant_count: Option<usize>,
+    pub rolled_variant_index: Option<i16>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -486,6 +503,23 @@ pub const fn encounter_actor_depth_bucket(dungeon_depth: i16) -> i16 {
     dungeon_depth / 3 + 1
 }
 
+pub const fn resolve_encounter_actor_power_depth(
+    requested_power_depth: i16,
+    current_dungeon_depth: i16,
+) -> i16 {
+    let power_depth = if requested_power_depth < ENCOUNTER_ACTOR_POWER_DEPTH_MIN {
+        encounter_actor_depth_bucket(current_dungeon_depth)
+    } else {
+        requested_power_depth
+    };
+
+    if power_depth > ENCOUNTER_ACTOR_POWER_DEPTH_MAX {
+        ENCOUNTER_ACTOR_POWER_DEPTH_MAX
+    } else {
+        power_depth
+    }
+}
+
 pub fn encounter_actor_variant_index_from_count<F>(
     eligible_variant_count: usize,
     one_to_limit: &mut F,
@@ -498,6 +532,67 @@ where
     } else {
         one_to_limit(eligible_variant_count as u16).wrapping_sub(1) as i16
     }
+}
+
+pub fn resolve_encounter_actor_allocation_request<F, C>(
+    request: EncounterActorSpawnRequest,
+    current_dungeon_depth: i16,
+    one_to_limit: &mut F,
+    eligible_variant_count_for_kind_depth: &mut C,
+) -> Result<EncounterActorAllocationResolution, EncounterActorAllocationResolutionError>
+where
+    F: FnMut(u16) -> u16,
+    C: FnMut(i16, i16) -> usize,
+{
+    let defaulted_power_depth_from_current_dungeon_depth =
+        request.power_depth < ENCOUNTER_ACTOR_POWER_DEPTH_MIN;
+    let power_depth =
+        resolve_encounter_actor_power_depth(request.power_depth, current_dungeon_depth);
+    let capped_power_depth = power_depth
+        != if defaulted_power_depth_from_current_dungeon_depth {
+            encounter_actor_depth_bucket(current_dungeon_depth)
+        } else {
+            request.power_depth
+        };
+
+    let rolled_actor_kind = if request.actor_kind < 0 {
+        Some(roll_encounter_actor_kind(one_to_limit))
+    } else {
+        None
+    };
+    let actor_kind = rolled_actor_kind.unwrap_or(request.actor_kind);
+
+    let (variant_index, eligible_variant_count, rolled_variant_index) = if request.variant_index < 0
+    {
+        let eligible_variant_count = eligible_variant_count_for_kind_depth(actor_kind, power_depth);
+        if eligible_variant_count == 0 {
+            return Err(EncounterActorAllocationResolutionError::NoEligibleVariant);
+        }
+
+        let variant_index =
+            encounter_actor_variant_index_from_count(eligible_variant_count, one_to_limit);
+        (
+            variant_index,
+            Some(eligible_variant_count),
+            Some(variant_index),
+        )
+    } else {
+        (request.variant_index, None, None)
+    };
+
+    Ok(EncounterActorAllocationResolution {
+        request: EncounterActorSpawnRequest {
+            actor_kind,
+            variant_index,
+            subtype_index: request.subtype_index,
+            power_depth,
+        },
+        defaulted_power_depth_from_current_dungeon_depth,
+        capped_power_depth,
+        rolled_actor_kind,
+        eligible_variant_count,
+        rolled_variant_index,
+    })
 }
 
 pub const fn encounter_actor_spawn_request(
@@ -2061,6 +2156,119 @@ mod tests {
         assert_eq!(encounter_actor_depth_bucket(3), 2);
         assert_eq!(encounter_actor_depth_bucket(30), 11);
         assert_eq!(encounter_actor_depth_bucket(-5), 0);
+    }
+
+    #[test]
+    fn resolve_encounter_actor_power_depth_matches_allocator_default_and_cap() {
+        assert_eq!(resolve_encounter_actor_power_depth(12, 90), 12);
+        assert_eq!(resolve_encounter_actor_power_depth(31, 90), 30);
+        assert_eq!(resolve_encounter_actor_power_depth(0, 90), 30);
+        assert_eq!(resolve_encounter_actor_power_depth(-1, 9), 4);
+        assert_eq!(resolve_encounter_actor_power_depth(-5, -5), 0);
+    }
+
+    #[test]
+    fn resolve_encounter_actor_allocation_request_rolls_auto_kind_and_variant() {
+        let mut limits = Vec::new();
+        let mut rolls = [6, 3].into_iter();
+        let mut one_to_limit = |limit| {
+            limits.push(limit);
+            rolls.next().unwrap()
+        };
+        let mut count_calls = Vec::new();
+        let mut eligible_variant_count = |actor_kind, power_depth| {
+            count_calls.push((actor_kind, power_depth));
+            5
+        };
+
+        assert_eq!(
+            resolve_encounter_actor_allocation_request(
+                EncounterActorSpawnRequest {
+                    actor_kind: -1,
+                    variant_index: -1,
+                    subtype_index: ENCOUNTER_ACTOR_AUTO_SUBTYPE_INDEX,
+                    power_depth: 0,
+                },
+                90,
+                &mut one_to_limit,
+                &mut eligible_variant_count,
+            ),
+            Ok(EncounterActorAllocationResolution {
+                request: EncounterActorSpawnRequest {
+                    actor_kind: 5,
+                    variant_index: 2,
+                    subtype_index: ENCOUNTER_ACTOR_AUTO_SUBTYPE_INDEX,
+                    power_depth: ENCOUNTER_ACTOR_POWER_DEPTH_MAX,
+                },
+                defaulted_power_depth_from_current_dungeon_depth: true,
+                capped_power_depth: true,
+                rolled_actor_kind: Some(5),
+                eligible_variant_count: Some(5),
+                rolled_variant_index: Some(2),
+            })
+        );
+        assert_eq!(limits, [ENCOUNTER_ACTOR_KIND_ROLL_LIMIT, 5]);
+        assert_eq!(count_calls, [(5, ENCOUNTER_ACTOR_POWER_DEPTH_MAX)]);
+    }
+
+    #[test]
+    fn resolve_encounter_actor_allocation_request_preserves_explicit_kind_variant_and_subtype() {
+        let mut no_rng = |_| -> u16 { panic!("explicit allocator request should not roll") };
+        let mut no_count =
+            |_, _| -> usize { panic!("explicit allocator request should not count variants") };
+
+        assert_eq!(
+            resolve_encounter_actor_allocation_request(
+                EncounterActorSpawnRequest {
+                    actor_kind: 4,
+                    variant_index: 2,
+                    subtype_index: 9,
+                    power_depth: 35,
+                },
+                12,
+                &mut no_rng,
+                &mut no_count,
+            ),
+            Ok(EncounterActorAllocationResolution {
+                request: EncounterActorSpawnRequest {
+                    actor_kind: 4,
+                    variant_index: 2,
+                    subtype_index: 9,
+                    power_depth: ENCOUNTER_ACTOR_POWER_DEPTH_MAX,
+                },
+                defaulted_power_depth_from_current_dungeon_depth: false,
+                capped_power_depth: true,
+                rolled_actor_kind: None,
+                eligible_variant_count: None,
+                rolled_variant_index: None,
+            })
+        );
+    }
+
+    #[test]
+    fn resolve_encounter_actor_allocation_request_returns_null_when_no_variant_is_eligible() {
+        let mut no_rng = |_| -> u16 { panic!("zero eligible variants should not roll variant") };
+        let mut count_calls = Vec::new();
+        let mut eligible_variant_count = |actor_kind, power_depth| {
+            count_calls.push((actor_kind, power_depth));
+            0
+        };
+
+        assert_eq!(
+            resolve_encounter_actor_allocation_request(
+                EncounterActorSpawnRequest {
+                    actor_kind: 4,
+                    variant_index: -1,
+                    subtype_index: ENCOUNTER_ACTOR_AUTO_SUBTYPE_INDEX,
+                    power_depth: 12,
+                },
+                90,
+                &mut no_rng,
+                &mut eligible_variant_count,
+            ),
+            Err(EncounterActorAllocationResolutionError::NoEligibleVariant)
+        );
+        assert_eq!(count_calls, [(4, 12)]);
     }
 
     #[test]
