@@ -401,6 +401,10 @@ pub const LOADOUT_ITEM_SLOT_COUNT: usize = 16;
 /// (no loadout block, empty menu, or selected pointer absent from the slots).
 pub const LOADOUT_ITEM_SELECTION_SENTINEL: u16 = 0xffff;
 
+/// Item inventory-flag bit `+0x10 & 0x04` cleared across an actor's owned items
+/// by the routine at flat `28cc4` via the mask `0xfffb`.
+pub const ITEM_INVENTORY_MARK_FLAG: u16 = 0x0004;
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct LoadoutItemSelectionSlot {
     /// `DS:0x1a` per-slot enable word `!= 0` (slot participates in selection).
@@ -1438,6 +1442,42 @@ pub fn plan_loadout_item_selection(
         decision,
         appended_slot_options,
         dos_return,
+    }
+}
+
+/// Translation of the owned-item mark reset at flat `28cc4`. It walks the actor
+/// carried inventory (head `+0x18/+0x1a`) and then each of the 16 loadout slots
+/// (`+0x1c`, stride 4), following every item's `+0x00/+0x02` chain and clearing
+/// the inventory-flag bit `0x04` (`+0x10 &= 0xfffb`). The DOS routine returns
+/// `0`; this returns the records it cleared, in DOS visitation order (carried
+/// chain first, then loadout slots `0..0x0f`). A pointer past the slice ends a
+/// chain, as a null far pointer does in the DOS loops.
+pub fn clear_owned_item_inventory_marks(
+    item_records: &mut [StackableItemRecord],
+    carried_inventory_head: Option<usize>,
+    loadout_slot_heads: &[Option<usize>; LOADOUT_ITEM_SLOT_COUNT],
+) -> Vec<usize> {
+    let mut cleared = Vec::new();
+    clear_item_mark_chain(item_records, carried_inventory_head, &mut cleared);
+    for &slot_head in loadout_slot_heads.iter() {
+        clear_item_mark_chain(item_records, slot_head, &mut cleared);
+    }
+    cleared
+}
+
+fn clear_item_mark_chain(
+    item_records: &mut [StackableItemRecord],
+    head: Option<usize>,
+    cleared: &mut Vec<usize>,
+) {
+    let mut cursor = head;
+    while let Some(index) = cursor {
+        let Some(item) = item_records.get_mut(index) else {
+            break;
+        };
+        item.inventory_flags &= !ITEM_INVENTORY_MARK_FLAG;
+        cleared.push(index);
+        cursor = item.next_item_record;
     }
 }
 
@@ -3365,6 +3405,57 @@ mod tests {
 
         assert_eq!(outcome.decision, CarriedInventoryMenuDecision::Empty);
         assert_eq!(outcome.appended_item_records, vec![]);
+    }
+
+    fn marked_item(next: Option<usize>, inventory_flags: u16) -> StackableItemRecord {
+        StackableItemRecord {
+            inventory_flags,
+            ..stackable_item(next, None, None)
+        }
+    }
+
+    fn no_loadout_heads() -> [Option<usize>; LOADOUT_ITEM_SLOT_COUNT] {
+        [None; LOADOUT_ITEM_SLOT_COUNT]
+    }
+
+    #[test]
+    fn clear_owned_item_marks_clears_bit_across_carried_and_loadout() {
+        let mut items = vec![
+            marked_item(Some(1), 0x0090 | ITEM_INVENTORY_MARK_FLAG),
+            marked_item(None, 0x0001 | ITEM_INVENTORY_MARK_FLAG),
+            marked_item(None, 0x0080 | ITEM_INVENTORY_MARK_FLAG),
+        ];
+        let mut slots = no_loadout_heads();
+        slots[3] = Some(2);
+
+        let cleared = clear_owned_item_inventory_marks(&mut items, Some(0), &slots);
+
+        // Carried chain first (0 -> 1), then loadout slot 3's item (2).
+        assert_eq!(cleared, vec![0, 1, 2]);
+        assert_eq!(items[0].inventory_flags, 0x0090);
+        assert_eq!(items[1].inventory_flags, 0x0001);
+        assert_eq!(items[2].inventory_flags, 0x0080);
+    }
+
+    #[test]
+    fn clear_owned_item_marks_stops_on_invalid_pointer() {
+        let mut items = vec![marked_item(Some(99), ITEM_INVENTORY_MARK_FLAG)];
+
+        let cleared = clear_owned_item_inventory_marks(&mut items, Some(0), &no_loadout_heads());
+
+        assert_eq!(cleared, vec![0]);
+        assert_eq!(items[0].inventory_flags, 0x0000);
+    }
+
+    #[test]
+    fn clear_owned_item_marks_handles_no_owned_items() {
+        let mut items = vec![marked_item(None, ITEM_INVENTORY_MARK_FLAG)];
+
+        let cleared = clear_owned_item_inventory_marks(&mut items, None, &no_loadout_heads());
+
+        assert_eq!(cleared, Vec::<usize>::new());
+        // Untouched: no chain referenced it.
+        assert_eq!(items[0].inventory_flags, ITEM_INVENTORY_MARK_FLAG);
     }
 
     #[test]

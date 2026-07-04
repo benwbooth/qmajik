@@ -1659,6 +1659,13 @@ translation.
   sentinel when the pointer is absent. The `DS:0x72` label-pointer table stays a
   display boundary carried by the caller; only the slot-index selection is
   modeled.
+- `qmajik::game::item_action::clear_owned_item_inventory_marks`: translated the
+  owned-item mark reset at flat `28cc4`. It walks the actor carried inventory
+  (head `+0x18/+0x1a`) then each of the 16 loadout slots (`+0x1c`, stride 4),
+  following every item's `+0x00/+0x02` chain and clearing inventory-flag bit
+  `0x04` (`+0x10 &= 0xfffb`). Returns the cleared records in DOS visitation order
+  (carried chain first, then loadout slots `0..0x0f`); the DOS routine returns
+  `0`.
 - `qmajik::game::item_action::plan_carried_inventory_menu`: translated the
   carried-inventory menu builder `127b:3524`. It clears the shared selection
   menu (`127b:0076`), walks the actor carried list from head `+0x18/+0x1a` via
