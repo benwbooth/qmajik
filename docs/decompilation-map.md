@@ -486,6 +486,20 @@ translation.
   `041d:3223` with render code `0x03fc` for the selected item, decrements the
   charge effect's word `+12`, adds the full `2bd6:2237` turn-delay cost to actor
   word `+24`, and returns `1`.
+- `127b:2316` (`14ac6` flat): read command entry opening. It first tests actor
+  byte `+30 & 0x04` and emits the current status notice without doing the
+  current-actor pointer comparison used by throw and zap. Actor byte
+  `+30 & 0x80` emits `You are blind!`. The lighting gate compares the current
+  tile's map-tile line-of-sight score from `21b3:1c30` against
+  `100 - 34f9:0005(actor)` using a signed comparison; lower scores emit
+  `too dark to read scrolls!`. Without an equipment/loadout block at
+  `+1c/+1e`, it emits `You have no hands!`. Actor byte `+30 & 0x10` emits
+  `cannot read while flying!`. It then clears the shared selection menu and
+  calls the hand-and-pack selector `127b:1c43` with primary mask `0x1000` and
+  secondary mask `0`. If the shared option count is zero, it returns `0` after
+  the selector's own no-applicable-object handling. If the selector returns a
+  null item from a non-empty menu, it emits `Nothing read` and returns `0`.
+  A selected item continues into the later scroll read/disintegration body.
 - `127b:4018` (`167c8` flat): carried-load score helper used by direct
   movement encumbrance. It starts with adventure-effect score helper
   `2bd6:2296` using effect code `0x0407` and base score `0`. When the actor's
@@ -1561,6 +1575,11 @@ translation.
   current-status and confusion blocks, in-hand selector mask `0x8000`, charge
   effect code `0x000c`, zero-charge half-delay path, visual render code
   `0x03fc`, and charge decrement/turn-delay updates.
+- `qmajik::game::item_action::plan_read_command_entry`: translated the read
+  command opening gates and readable-item selection transition from
+  `127b:2316`, including blindness/flying actor flags, signed lighting
+  threshold, hand/loadout gate, selector mask `0x1000`, no-options return,
+  cancelled `Nothing read` path, and continuation into the pending scroll body.
 - `qmajik::game::viewport::{clamp_viewport_top, clamp_viewport_left}`:
   translations of clamp helpers `056b0` and `056dd`.
 - `qmajik::game::viewport::{ViewportWindow,

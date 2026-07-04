@@ -13,6 +13,11 @@ pub const ZAP_IN_HAND_ITEM_PRIMARY_MASK: u16 = 0x8000;
 pub const ZAP_BLOCKING_CONFUSION_EFFECT_CODE: u16 = 0x0089;
 pub const ZAP_ITEM_CHARGE_EFFECT_CODE: u16 = 0x000c;
 pub const ZAP_ITEM_VISUAL_EFFECT_CODE: u16 = 0x03fc;
+pub const READ_COMMAND_BLOCKED_DOS_RETURN: i16 = 0;
+pub const READ_SCROLL_ITEM_PRIMARY_MASK: u16 = 0x1000;
+pub const READ_COMMAND_BLIND_FLAG: u8 = 0x80;
+pub const READ_COMMAND_FLYING_FLAG: u8 = 0x10;
+pub const READ_COMMAND_VISIBILITY_BASELINE: i16 = 100;
 pub const RIGHT_HAND_ITEM_SELECTION_LABEL: &str = "right hand";
 pub const LEFT_HAND_ITEM_SELECTION_LABEL: &str = "left hand";
 pub const ITEM_ACTION_NO_HANDS_MESSAGE: &str = "You have no hands!";
@@ -23,6 +28,10 @@ pub const IN_HAND_ITEM_SELECTION_PROMPT: &str = "In hand: ";
 pub const ZAP_COMMAND_CONFUSED_MESSAGE: &str = "too confused to zap!";
 pub const ZAP_COMMAND_NO_CHARGE_EFFECT_MESSAGE: &str = "No charges on this puppy!";
 pub const ZAP_COMMAND_EMPTY_CHARGE_EFFECT_MESSAGE: &str = "Zero charges left!";
+pub const READ_COMMAND_BLIND_MESSAGE: &str = "You are blind!";
+pub const READ_COMMAND_TOO_DARK_MESSAGE: &str = "too dark to read scrolls!";
+pub const READ_COMMAND_FLYING_MESSAGE: &str = "cannot read while flying!";
+pub const READ_COMMAND_NOTHING_READ_MESSAGE: &str = "Nothing read";
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct ItemSelectionDescriptorTags {
@@ -274,6 +283,69 @@ pub struct ZapCommandEntryOutcome {
     pub charge_update: Option<ZapItemChargeUpdate>,
     pub applied_turn_delay: Option<i16>,
     pub accumulated_turn_delay: Option<u16>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ReadCommandMessage {
+    CurrentActorStatusNotice,
+    Blind,
+    TooDark,
+    NoHands,
+    Flying,
+    NothingRead,
+}
+
+impl ReadCommandMessage {
+    pub const fn text(self) -> Option<&'static str> {
+        match self {
+            Self::CurrentActorStatusNotice => None,
+            Self::Blind => Some(READ_COMMAND_BLIND_MESSAGE),
+            Self::TooDark => Some(READ_COMMAND_TOO_DARK_MESSAGE),
+            Self::NoHands => Some(ITEM_ACTION_NO_HANDS_MESSAGE),
+            Self::Flying => Some(READ_COMMAND_FLYING_MESSAGE),
+            Self::NothingRead => Some(READ_COMMAND_NOTHING_READ_MESSAGE),
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ReadCommandItemSelection {
+    NoApplicableReadableItems,
+    Cancelled,
+    Selected { item_record: usize },
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ReadCommandEntryContext {
+    pub actor_command_flags: u8,
+    pub map_tile_visibility_score: i16,
+    pub actor_vision_score: i16,
+    pub equipment_block_present: bool,
+    pub item_selection: ReadCommandItemSelection,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ReadCommandEntryDecision {
+    BlockedByCurrentActorStatusNotice,
+    BlockedByBlindness,
+    BlockedByDarkness {
+        map_tile_visibility_score: i16,
+        required_visibility_score: i16,
+    },
+    NoHands,
+    BlockedByFlying,
+    NoReadableItems,
+    NothingSelected,
+    ContinueRead {
+        item_record: usize,
+    },
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ReadCommandEntryOutcome {
+    pub decision: ReadCommandEntryDecision,
+    pub message: Option<ReadCommandMessage>,
+    pub final_dos_return: Option<i16>,
 }
 
 pub fn plan_hand_and_pack_item_selection_options(
@@ -650,12 +722,86 @@ const fn zap_accumulated_turn_delay(actor_turn_delay_before: u16, applied_turn_d
     actor_turn_delay_before.wrapping_add(applied_turn_delay as u16)
 }
 
+pub const fn plan_read_command_entry(context: ReadCommandEntryContext) -> ReadCommandEntryOutcome {
+    if context.actor_command_flags & ITEM_COMMAND_CURRENT_ACTOR_STATUS_NOTICE_FLAG != 0 {
+        return read_blocked_outcome(
+            ReadCommandEntryDecision::BlockedByCurrentActorStatusNotice,
+            ReadCommandMessage::CurrentActorStatusNotice,
+        );
+    }
+
+    if context.actor_command_flags & READ_COMMAND_BLIND_FLAG != 0 {
+        return read_blocked_outcome(
+            ReadCommandEntryDecision::BlockedByBlindness,
+            ReadCommandMessage::Blind,
+        );
+    }
+
+    let required_visibility_score = read_required_visibility_score(context.actor_vision_score);
+    if context.map_tile_visibility_score < required_visibility_score {
+        return read_blocked_outcome(
+            ReadCommandEntryDecision::BlockedByDarkness {
+                map_tile_visibility_score: context.map_tile_visibility_score,
+                required_visibility_score,
+            },
+            ReadCommandMessage::TooDark,
+        );
+    }
+
+    if !context.equipment_block_present {
+        return read_blocked_outcome(
+            ReadCommandEntryDecision::NoHands,
+            ReadCommandMessage::NoHands,
+        );
+    }
+
+    if context.actor_command_flags & READ_COMMAND_FLYING_FLAG != 0 {
+        return read_blocked_outcome(
+            ReadCommandEntryDecision::BlockedByFlying,
+            ReadCommandMessage::Flying,
+        );
+    }
+
+    match context.item_selection {
+        ReadCommandItemSelection::NoApplicableReadableItems => ReadCommandEntryOutcome {
+            decision: ReadCommandEntryDecision::NoReadableItems,
+            message: None,
+            final_dos_return: Some(READ_COMMAND_BLOCKED_DOS_RETURN),
+        },
+        ReadCommandItemSelection::Cancelled => read_blocked_outcome(
+            ReadCommandEntryDecision::NothingSelected,
+            ReadCommandMessage::NothingRead,
+        ),
+        ReadCommandItemSelection::Selected { item_record } => ReadCommandEntryOutcome {
+            decision: ReadCommandEntryDecision::ContinueRead { item_record },
+            message: None,
+            final_dos_return: None,
+        },
+    }
+}
+
+const fn read_blocked_outcome(
+    decision: ReadCommandEntryDecision,
+    message: ReadCommandMessage,
+) -> ReadCommandEntryOutcome {
+    ReadCommandEntryOutcome {
+        decision,
+        message: Some(message),
+        final_dos_return: Some(READ_COMMAND_BLOCKED_DOS_RETURN),
+    }
+}
+
+const fn read_required_visibility_score(actor_vision_score: i16) -> i16 {
+    READ_COMMAND_VISIBILITY_BASELINE.wrapping_sub(actor_vision_score)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
 
     const SELECTED_ITEM_RECORD: usize = 7;
     const SELECTED_ZAP_ITEM_RECORD: usize = 11;
+    const SELECTED_READ_ITEM_RECORD: usize = 17;
     const ZAP_CHARGE_EFFECT_RECORD: usize = 13;
     const PRIMARY_THROWABLE_TAG: u16 = 0x0010;
     const SECONDARY_MAGICAL_TAG: u16 = 0x0080;
@@ -703,6 +849,16 @@ mod tests {
             held_item_selection: ZapCommandHeldItemSelection::NoItemSelected,
             actor_turn_delay_before: 20,
             movement_turn_delay_cost: 7,
+        }
+    }
+
+    const fn read_context() -> ReadCommandEntryContext {
+        ReadCommandEntryContext {
+            actor_command_flags: 0,
+            map_tile_visibility_score: 80,
+            actor_vision_score: 30,
+            equipment_block_present: true,
+            item_selection: ReadCommandItemSelection::NoApplicableReadableItems,
         }
     }
 
@@ -1218,6 +1374,206 @@ mod tests {
                     item_record: SELECTED_ITEM_RECORD,
                     target_position,
                     target_source: ThrowTargetPositionSource::TargetSelection,
+                },
+                message: None,
+                final_dos_return: None,
+            }
+        );
+    }
+
+    #[test]
+    fn read_command_exposes_original_flags_and_selection_mask() {
+        assert_eq!(READ_SCROLL_ITEM_PRIMARY_MASK, 0x1000);
+        assert_eq!(READ_COMMAND_BLIND_FLAG, 0x80);
+        assert_eq!(READ_COMMAND_FLYING_FLAG, 0x10);
+        assert_eq!(READ_COMMAND_VISIBILITY_BASELINE, 100);
+    }
+
+    #[test]
+    fn read_command_status_notice_preempts_blindness_and_equipment_checks() {
+        let outcome = plan_read_command_entry(ReadCommandEntryContext {
+            actor_command_flags: ITEM_COMMAND_CURRENT_ACTOR_STATUS_NOTICE_FLAG
+                | READ_COMMAND_BLIND_FLAG,
+            equipment_block_present: false,
+            ..read_context()
+        });
+
+        assert_eq!(
+            outcome,
+            ReadCommandEntryOutcome {
+                decision: ReadCommandEntryDecision::BlockedByCurrentActorStatusNotice,
+                message: Some(ReadCommandMessage::CurrentActorStatusNotice),
+                final_dos_return: Some(READ_COMMAND_BLOCKED_DOS_RETURN),
+            }
+        );
+    }
+
+    #[test]
+    fn read_command_blindness_preempts_lighting_check() {
+        let outcome = plan_read_command_entry(ReadCommandEntryContext {
+            actor_command_flags: READ_COMMAND_BLIND_FLAG,
+            map_tile_visibility_score: -100,
+            actor_vision_score: 0,
+            ..read_context()
+        });
+
+        assert_eq!(
+            outcome,
+            ReadCommandEntryOutcome {
+                decision: ReadCommandEntryDecision::BlockedByBlindness,
+                message: Some(ReadCommandMessage::Blind),
+                final_dos_return: Some(READ_COMMAND_BLOCKED_DOS_RETURN),
+            }
+        );
+        assert_eq!(
+            outcome.message.and_then(ReadCommandMessage::text),
+            Some(READ_COMMAND_BLIND_MESSAGE)
+        );
+    }
+
+    #[test]
+    fn read_command_blocks_when_tile_visibility_is_below_actor_adjusted_threshold() {
+        let outcome = plan_read_command_entry(ReadCommandEntryContext {
+            map_tile_visibility_score: 39,
+            actor_vision_score: 60,
+            ..read_context()
+        });
+
+        assert_eq!(
+            outcome,
+            ReadCommandEntryOutcome {
+                decision: ReadCommandEntryDecision::BlockedByDarkness {
+                    map_tile_visibility_score: 39,
+                    required_visibility_score: 40,
+                },
+                message: Some(ReadCommandMessage::TooDark),
+                final_dos_return: Some(READ_COMMAND_BLOCKED_DOS_RETURN),
+            }
+        );
+        assert_eq!(
+            outcome.message.and_then(ReadCommandMessage::text),
+            Some(READ_COMMAND_TOO_DARK_MESSAGE)
+        );
+    }
+
+    #[test]
+    fn read_command_allows_threshold_equality_before_hand_checks() {
+        let outcome = plan_read_command_entry(ReadCommandEntryContext {
+            map_tile_visibility_score: 40,
+            actor_vision_score: 60,
+            item_selection: ReadCommandItemSelection::Selected {
+                item_record: SELECTED_READ_ITEM_RECORD,
+            },
+            ..read_context()
+        });
+
+        assert_eq!(
+            outcome,
+            ReadCommandEntryOutcome {
+                decision: ReadCommandEntryDecision::ContinueRead {
+                    item_record: SELECTED_READ_ITEM_RECORD,
+                },
+                message: None,
+                final_dos_return: None,
+            }
+        );
+    }
+
+    #[test]
+    fn read_command_without_equipment_reports_no_hands_before_flying() {
+        let outcome = plan_read_command_entry(ReadCommandEntryContext {
+            actor_command_flags: READ_COMMAND_FLYING_FLAG,
+            equipment_block_present: false,
+            ..read_context()
+        });
+
+        assert_eq!(
+            outcome,
+            ReadCommandEntryOutcome {
+                decision: ReadCommandEntryDecision::NoHands,
+                message: Some(ReadCommandMessage::NoHands),
+                final_dos_return: Some(READ_COMMAND_BLOCKED_DOS_RETURN),
+            }
+        );
+        assert_eq!(
+            outcome.message.and_then(ReadCommandMessage::text),
+            Some(ITEM_ACTION_NO_HANDS_MESSAGE)
+        );
+    }
+
+    #[test]
+    fn read_command_blocks_flying_before_item_selection() {
+        let outcome = plan_read_command_entry(ReadCommandEntryContext {
+            actor_command_flags: READ_COMMAND_FLYING_FLAG,
+            item_selection: ReadCommandItemSelection::Selected {
+                item_record: SELECTED_READ_ITEM_RECORD,
+            },
+            ..read_context()
+        });
+
+        assert_eq!(
+            outcome,
+            ReadCommandEntryOutcome {
+                decision: ReadCommandEntryDecision::BlockedByFlying,
+                message: Some(ReadCommandMessage::Flying),
+                final_dos_return: Some(READ_COMMAND_BLOCKED_DOS_RETURN),
+            }
+        );
+        assert_eq!(
+            outcome.message.and_then(ReadCommandMessage::text),
+            Some(READ_COMMAND_FLYING_MESSAGE)
+        );
+    }
+
+    #[test]
+    fn read_command_no_readable_options_returns_zero_without_extra_message() {
+        let outcome = plan_read_command_entry(read_context());
+
+        assert_eq!(
+            outcome,
+            ReadCommandEntryOutcome {
+                decision: ReadCommandEntryDecision::NoReadableItems,
+                message: None,
+                final_dos_return: Some(READ_COMMAND_BLOCKED_DOS_RETURN),
+            }
+        );
+    }
+
+    #[test]
+    fn read_command_cancelled_selection_reports_nothing_read() {
+        let outcome = plan_read_command_entry(ReadCommandEntryContext {
+            item_selection: ReadCommandItemSelection::Cancelled,
+            ..read_context()
+        });
+
+        assert_eq!(
+            outcome,
+            ReadCommandEntryOutcome {
+                decision: ReadCommandEntryDecision::NothingSelected,
+                message: Some(ReadCommandMessage::NothingRead),
+                final_dos_return: Some(READ_COMMAND_BLOCKED_DOS_RETURN),
+            }
+        );
+        assert_eq!(
+            outcome.message.and_then(ReadCommandMessage::text),
+            Some(READ_COMMAND_NOTHING_READ_MESSAGE)
+        );
+    }
+
+    #[test]
+    fn read_command_selected_item_continues_to_scroll_body() {
+        let outcome = plan_read_command_entry(ReadCommandEntryContext {
+            item_selection: ReadCommandItemSelection::Selected {
+                item_record: SELECTED_READ_ITEM_RECORD,
+            },
+            ..read_context()
+        });
+
+        assert_eq!(
+            outcome,
+            ReadCommandEntryOutcome {
+                decision: ReadCommandEntryDecision::ContinueRead {
+                    item_record: SELECTED_READ_ITEM_RECORD,
                 },
                 message: None,
                 final_dos_return: None,
