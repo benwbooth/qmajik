@@ -862,11 +862,13 @@ translation.
   count, and definition word `+0a` as the roll limit; fixed profiles pass the
   same base and limit but use definition word `+08` unchanged. The result is
   written to both body max and current hit-point words `+0e/+10`. Both profile
-  paths later call the same helper with base `4`, count actor power byte `+28`,
-  and limit `4`; the low result byte initializes both body max and current
-  magic-energy bytes `+12/+13`. The experience-award longword at body `+14/+16`
-  copies definition words `+0e/+10` for fixed profiles and scaled nonzero actor
-  kinds; scaled actor kind `0` adds `power * 0xfa` with dword wrapping. Later
+  paths later call the same helper with base `4`, count the resolved
+  power-depth argument `[bp+0c]`, and limit `4`; the low result byte initializes
+  both body max and current magic-energy bytes `+12/+13`. This count is not the
+  finalized actor power byte `+28` on fixed profiles or scaled nonzero actor
+  kinds. The experience-award longword at body `+14/+16` copies definition words
+  `+0e/+10` for fixed profiles and scaled nonzero actor kinds; scaled actor kind
+  `0` adds `power * 0xfa` with dword wrapping. Later
   level-up code compares that longword against threshold-table entries, and the
   death/kill path adds the defeated actor's longword into the player actor's
   longword. The scaled actor kind `0` path at `10493..10517` also applies
@@ -1618,8 +1620,9 @@ translation.
   `roll_sum_with` behavior and mirroring the result into max/current hit
   points.
   `roll_encounter_actor_magic_energy` translates the allocator's body
-  max/current magic-energy dice request, including low-byte preservation of the
-  shared dice helper result.
+  max/current magic-energy dice request, using the signed resolved power-depth
+  argument as the dice count and preserving the low byte of the shared dice
+  helper result.
   `plan_encounter_actor_experience_award` translates the allocator's body
   experience-award longword initialization, including the scaled kind-zero
   power bonus and original dword wrapping.

@@ -253,7 +253,8 @@ pub struct EncounterActorHitPointRollPlan {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct EncounterActorMagicEnergyRollPlan {
-    pub power_level: u8,
+    /// The allocator's resolved power-depth argument, not actor byte `+28`.
+    pub resolved_power_depth: i16,
     pub max_magic_energy: u8,
     pub current_magic_energy: u8,
 }
@@ -1159,7 +1160,7 @@ where
 }
 
 pub fn roll_encounter_actor_magic_energy<F>(
-    power_level: u8,
+    resolved_power_depth: i16,
     one_to_limit: &mut F,
 ) -> EncounterActorMagicEnergyRollPlan
 where
@@ -1167,13 +1168,13 @@ where
 {
     let max_magic_energy = roll_sum_with(
         ENCOUNTER_ACTOR_MAGIC_ENERGY_BASE,
-        power_level as i16,
+        resolved_power_depth,
         ENCOUNTER_ACTOR_MAGIC_ENERGY_ROLL_LIMIT,
         one_to_limit,
     ) as u8;
 
     EncounterActorMagicEnergyRollPlan {
-        power_level,
+        resolved_power_depth,
         max_magic_energy,
         current_magic_energy: max_magic_energy,
     }
@@ -3608,7 +3609,7 @@ mod tests {
     }
 
     #[test]
-    fn roll_encounter_actor_magic_energy_uses_power_as_dice_count() {
+    fn roll_encounter_actor_magic_energy_uses_resolved_power_depth_as_dice_count() {
         let mut limits = Vec::new();
         let mut rolls = [1, 4, 2].into_iter();
         let mut one_to_limit = |limit| {
@@ -3619,7 +3620,7 @@ mod tests {
         assert_eq!(
             roll_encounter_actor_magic_energy(3, &mut one_to_limit),
             EncounterActorMagicEnergyRollPlan {
-                power_level: 3,
+                resolved_power_depth: 3,
                 max_magic_energy: 11,
                 current_magic_energy: 11,
             }
@@ -3635,13 +3636,32 @@ mod tests {
     }
 
     #[test]
+    fn roll_encounter_actor_magic_energy_preserves_signed_nonpositive_depth_count() {
+        let mut calls = 0;
+        let mut one_to_limit = |_| {
+            calls += 1;
+            ENCOUNTER_ACTOR_MAGIC_ENERGY_ROLL_LIMIT
+        };
+
+        assert_eq!(
+            roll_encounter_actor_magic_energy(-1, &mut one_to_limit),
+            EncounterActorMagicEnergyRollPlan {
+                resolved_power_depth: -1,
+                max_magic_energy: ENCOUNTER_ACTOR_MAGIC_ENERGY_BASE as u8,
+                current_magic_energy: ENCOUNTER_ACTOR_MAGIC_ENERGY_BASE as u8,
+            }
+        );
+        assert_eq!(calls, 0);
+    }
+
+    #[test]
     fn roll_encounter_actor_magic_energy_preserves_low_byte_of_roll_sum() {
         let mut one_to_limit = |_| ENCOUNTER_ACTOR_MAGIC_ENERGY_ROLL_LIMIT;
 
         assert_eq!(
             roll_encounter_actor_magic_energy(0xff, &mut one_to_limit),
             EncounterActorMagicEnergyRollPlan {
-                power_level: 0xff,
+                resolved_power_depth: 0xff,
                 max_magic_energy: 0,
                 current_magic_energy: 0,
             }
