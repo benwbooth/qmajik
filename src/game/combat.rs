@@ -59,7 +59,7 @@ pub const CONNECTED_MELEE_WOUND_SERIOUSLY_WOUNDED_RATIO: i16 = 4;
 pub const CONNECTED_MELEE_WOUND_SEVERELY_INJURED_MIN_RATIO: i16 = 5;
 pub const CONNECTED_MELEE_PAIN_SCREAM_ROLL_LIMIT: u16 = 20;
 pub const CONNECTED_MELEE_PAIN_SCREAM_ROLL_MAX_EXCLUSIVE: u16 = 3;
-pub const CONNECTED_MELEE_AFTER_HIT_STATUS_EFFECT_CODE: u16 = 0x001a;
+pub const CONNECTED_MELEE_CONSUMED_ON_HIT_STATUS_EFFECT_CODE: u16 = 0x001a;
 pub const CONNECTED_MELEE_DISABLED_ACTOR_FLAG: u8 = 0x80;
 pub const CONNECTED_MELEE_SKIP_WAKE_AND_CONTROL_FLAG: u8 = 0x01;
 pub const CONNECTED_MELEE_WAKE_MESSAGE_FLAG: u8 = 0x02;
@@ -570,7 +570,7 @@ pub struct ConnectedMeleeAftermathContext {
     pub defender_state_flags: u8,
     /// Original actor record byte +30.
     pub defender_reaction_flags: u8,
-    pub defender_has_after_hit_status_effect: bool,
+    pub defender_has_consumed_on_hit_status_effect: bool,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -581,7 +581,8 @@ pub struct ConnectedMeleeAftermathPlan {
     pub refreshes_pain_scream_display: bool,
     pub calls_death_cleanup: bool,
     pub exits_after_disabled_actor_flag: bool,
-    pub removes_after_hit_status_effect: bool,
+    pub checked_consumed_on_hit_status_effect_code: Option<u16>,
+    pub removes_consumed_on_hit_status_effect: bool,
     pub exits_after_skip_wake_control_flag: bool,
     pub clears_no_target_reaction_flag: bool,
     pub defender_reaction_flags_after: u8,
@@ -688,7 +689,8 @@ where
         refreshes_pain_scream_display: false,
         calls_death_cleanup: context.defender_hit_points_after < 0,
         exits_after_disabled_actor_flag: false,
-        removes_after_hit_status_effect: false,
+        checked_consumed_on_hit_status_effect_code: None,
+        removes_consumed_on_hit_status_effect: false,
         exits_after_skip_wake_control_flag: false,
         clears_no_target_reaction_flag: false,
         defender_reaction_flags_after: context.defender_reaction_flags,
@@ -715,7 +717,9 @@ where
         return plan;
     }
 
-    plan.removes_after_hit_status_effect = context.defender_has_after_hit_status_effect;
+    plan.checked_consumed_on_hit_status_effect_code =
+        Some(CONNECTED_MELEE_CONSUMED_ON_HIT_STATUS_EFFECT_CODE);
+    plan.removes_consumed_on_hit_status_effect = context.defender_has_consumed_on_hit_status_effect;
 
     if context.defender_is_current_actor || context.defender_has_active_target {
         if context.defender_state_flags & CONNECTED_MELEE_SKIP_WAKE_AND_CONTROL_FLAG != 0 {
@@ -1620,7 +1624,7 @@ mod tests {
             defender_hit_points_after: 12,
             defender_state_flags: 0,
             defender_reaction_flags: CONNECTED_MELEE_NO_TARGET_REACTION_CLEAR_FLAG | 0x10,
-            defender_has_after_hit_status_effect: false,
+            defender_has_consumed_on_hit_status_effect: false,
         }
     }
 
@@ -2995,7 +2999,7 @@ mod tests {
         context.defender_is_current_actor = true;
         context.defender_has_active_target = false;
         context.defender_state_flags = CONNECTED_MELEE_SKIP_WAKE_AND_CONTROL_FLAG;
-        context.defender_has_after_hit_status_effect = true;
+        context.defender_has_consumed_on_hit_status_effect = true;
         let mut roll_calls = 0;
 
         let plan = plan_connected_melee_aftermath(context, || {
@@ -3006,7 +3010,11 @@ mod tests {
         assert_eq!(roll_calls, 0);
         assert!(plan.refreshes_current_defender_display);
         assert_eq!(plan.pain_scream_roll_1_to_20, None);
-        assert!(plan.removes_after_hit_status_effect);
+        assert_eq!(
+            plan.checked_consumed_on_hit_status_effect_code,
+            Some(CONNECTED_MELEE_CONSUMED_ON_HIT_STATUS_EFFECT_CODE)
+        );
+        assert!(plan.removes_consumed_on_hit_status_effect);
         assert!(plan.exits_after_skip_wake_control_flag);
         assert!(!plan.emits_wake_message);
         assert!(!plan.resets_defender_control);
@@ -3069,7 +3077,7 @@ mod tests {
         context.defender_hit_points_after = -1;
         context.defender_state_flags =
             CONNECTED_MELEE_DISABLED_ACTOR_FLAG | CONNECTED_MELEE_WAKE_MESSAGE_FLAG;
-        context.defender_has_after_hit_status_effect = true;
+        context.defender_has_consumed_on_hit_status_effect = true;
 
         let plan = plan_connected_melee_aftermath(context, || {
             CONNECTED_MELEE_PAIN_SCREAM_ROLL_MAX_EXCLUSIVE
@@ -3077,7 +3085,8 @@ mod tests {
 
         assert!(plan.calls_death_cleanup);
         assert!(plan.exits_after_disabled_actor_flag);
-        assert!(!plan.removes_after_hit_status_effect);
+        assert_eq!(plan.checked_consumed_on_hit_status_effect_code, None);
+        assert!(!plan.removes_consumed_on_hit_status_effect);
         assert!(!plan.clears_no_target_reaction_flag);
         assert!(!plan.emits_wake_message);
         assert!(!plan.resets_defender_control);
@@ -3086,7 +3095,7 @@ mod tests {
     #[test]
     fn connected_melee_aftermath_high_pain_roll_still_removes_status_and_resets_control() {
         let mut context = aftermath_context();
-        context.defender_has_after_hit_status_effect = true;
+        context.defender_has_consumed_on_hit_status_effect = true;
         context.defender_visible_to_current_actor = false;
 
         let plan = plan_connected_melee_aftermath(context, || {
@@ -3098,7 +3107,11 @@ mod tests {
             Some(CONNECTED_MELEE_PAIN_SCREAM_ROLL_MAX_EXCLUSIVE)
         );
         assert!(!plan.emits_pain_scream);
-        assert!(plan.removes_after_hit_status_effect);
+        assert_eq!(
+            plan.checked_consumed_on_hit_status_effect_code,
+            Some(CONNECTED_MELEE_CONSUMED_ON_HIT_STATUS_EFFECT_CODE)
+        );
+        assert!(plan.removes_consumed_on_hit_status_effect);
         assert!(plan.clears_no_target_reaction_flag);
         assert!(!plan.emits_wake_message);
         assert!(plan.resets_defender_control);
