@@ -15,6 +15,59 @@ pub struct LinkedRecord {
 /// during the linked-record group walk (`127b:3524`, `1de8:0007`).
 pub const SPAN_CONTINUATION_FLAG: u16 = 0x0001;
 
+/// Entity record in the global entity list (`4057:013f`) as used by the
+/// entity-reference gather `35af6`: a `+0x00/+0x02` next link, a target reference
+/// pointer at `+0x0c/+0x0e`, and the two words `+0x10/+0x12` the gather clears.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct EntityReferenceRecord {
+    pub next: Option<usize>,
+    /// Target reference pointer `+0x0c/+0x0e`.
+    pub reference: Option<usize>,
+    pub word_10: u16,
+    pub word_12: u16,
+}
+
+/// Maximum entries the entity-reference gather `35af6` collects (`cmp si,0x18`).
+pub const ENTITY_GATHER_LIMIT: usize = 0x18;
+
+/// Translation of the entity-reference gather `35af6`. It collects `target` (at
+/// index 0) plus every entity in the list that references `target` through its
+/// `+0x0c/+0x0e` pointer, up to `0x18` total, clearing each collected entity's
+/// `+0x10/+0x12` words. The DOS routine stores the results in a global work array
+/// and returns the count; this returns the collected record ids in order. Used to
+/// gather all entities targeting an actor before reference cleanup (e.g. death).
+pub fn gather_entities_referencing(
+    records: &mut [EntityReferenceRecord],
+    list_head: Option<usize>,
+    target: usize,
+) -> Vec<usize> {
+    let mut gathered = vec![target];
+    if let Some(record) = records.get_mut(target) {
+        record.word_10 = 0;
+        record.word_12 = 0;
+    }
+
+    let mut cursor = list_head;
+    while let Some(index) = cursor {
+        if gathered.len() >= ENTITY_GATHER_LIMIT {
+            break;
+        }
+        let Some(record) = records.get(index) else {
+            break;
+        };
+        let next = record.next;
+        if record.reference == Some(target) {
+            gathered.push(index);
+            let record = &mut records[index];
+            record.word_10 = 0;
+            record.word_12 = 0;
+        }
+        cursor = next;
+    }
+
+    gathered
+}
+
 /// Translation of `1de8:0007` (`1de87` flat): counts span groups in a
 /// `+0x00/+0x02`-linked record chain. Each iteration counts one group, then
 /// folds in the continuation run (`+0x10 & 0x01`) and consumes one further
@@ -535,6 +588,47 @@ mod tests {
         assert_eq!(records[3].previous, Some(1));
         assert_eq!(records[2].next, None); // removed record cleared
         assert_eq!(records[2].previous, None);
+    }
+
+    fn entity(next: Option<usize>, reference: Option<usize>) -> EntityReferenceRecord {
+        EntityReferenceRecord {
+            next,
+            reference,
+            word_10: 0x1111,
+            word_12: 0x2222,
+        }
+    }
+
+    #[test]
+    fn gather_entities_referencing_collects_target_and_referrers() {
+        // list: 1 -> 2 -> 3; entities 1 and 3 reference target 0, entity 2 does not.
+        let mut records = vec![
+            entity(None, None), // 0 = target
+            entity(Some(2), Some(0)),
+            entity(Some(3), Some(9)),
+            entity(None, Some(0)),
+        ];
+
+        let gathered = gather_entities_referencing(&mut records, Some(1), 0);
+
+        assert_eq!(gathered, vec![0, 1, 3]);
+        // Collected entities had +0x10/+0x12 cleared; the non-referrer kept them.
+        assert_eq!((records[0].word_10, records[0].word_12), (0, 0));
+        assert_eq!((records[1].word_10, records[1].word_12), (0, 0));
+        assert_eq!((records[3].word_10, records[3].word_12), (0, 0));
+        assert_eq!((records[2].word_10, records[2].word_12), (0x1111, 0x2222));
+    }
+
+    #[test]
+    fn gather_entities_referencing_respects_limit() {
+        // target plus 30 referrers, capped at 0x18 (24) total.
+        let mut records = vec![entity(Some(1), None)];
+        for i in 1..=30 {
+            let next = if i < 30 { Some(i + 1) } else { None };
+            records.push(entity(next, Some(0)));
+        }
+        let gathered = gather_entities_referencing(&mut records, Some(1), 0);
+        assert_eq!(gathered.len(), ENTITY_GATHER_LIMIT);
     }
 
     #[test]

@@ -1882,9 +1882,16 @@ translation.
   returns `0`. The quantity arithmetic and create-if-missing / remove-if-zero
   policy are the gameplay core; the create/attach/detach helpers and the object
   record layout are the boundary to model next.
-- `35af6` (DS `516d`, one caller): entity-reference gather. Fully analyzed,
-  pending the dedicated entity record type (its `+0x0e/+0x10` fields overlap the
-  generic `LinkedRecord` words). It stores the target `A` at index 0 of the
+- `qmajik::game::linked_record::gather_entities_referencing`: translation of the
+  entity-reference gather `35af6` (using the new `EntityReferenceRecord` type). It
+  collects the target (index 0) plus every entity in the list referencing it
+  through `+0x0c/+0x0e`, up to `0x18` total, clearing each collected entity's
+  `+0x10/+0x12`. Returns the collected record ids; the DOS work array and count
+  are modeled by the returned vector. Used to gather all entities targeting an
+  actor before reference cleanup (e.g. death).
+- `35af6` (DS `516d`, one caller): entity-reference gather — original byte-level
+  analysis (translated above as `gather_entities_referencing`). It stores the
+  target `A` at index 0 of the
   global work array `516d:01a8` (far pointers, stride 4), clears `A`'s
   `+0x10/+0x12`, then walks the global entity list `4057:013f` via `+0x00/+0x02`;
   every node whose reference pointer `+0x0c/+0x0e` equals `A` is appended to the
