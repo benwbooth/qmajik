@@ -489,6 +489,43 @@ pub const CONTINUATION_MENU_EFFECT_CODE: u16 = 0x0464;
 pub const LINKED_ENTITY_HIDDEN_FLAG: u16 = 0x0080;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum TransientEffectApplicationDecision {
+    /// Target flag `+0x2d & 0x80` set: the DOS routine returns `1` and does
+    /// nothing.
+    HiddenNoOp,
+    /// Create a transient effect record (kind, param from target `+0x28`), apply
+    /// it to the target (`0xfc35`), then free it (`337f:0767`).
+    Apply {
+        effect_kind: u16,
+        effect_param: u16,
+        target_record: usize,
+    },
+}
+
+/// Translation of the transient-effect application `3056e`. If the target flag
+/// byte `+0x2d` has the hidden bit `0x80` set it no-ops (DOS returns `1`).
+/// Otherwise it allocates a transient effect record (`21b3:00f9` /
+/// `allocate_child_effect_record`) of the given kind with parameter from the
+/// target's byte `+0x28`, applies it to the target via `0xfc35`, then frees it
+/// (`337f:0767`). The apply and free calls are boundaries named by the plan.
+pub fn plan_transient_effect_application(
+    target_flags: u16,
+    target_param: u16,
+    target_record: usize,
+    effect_kind: u16,
+) -> TransientEffectApplicationDecision {
+    if target_flags & LINKED_ENTITY_HIDDEN_FLAG != 0 {
+        return TransientEffectApplicationDecision::HiddenNoOp;
+    }
+
+    TransientEffectApplicationDecision::Apply {
+        effect_kind,
+        effect_param: target_param,
+        target_record,
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct LinkedEntityPlacementPlan {
     pub entity_record: usize,
     /// Entity map position bytes `+0x2b/+0x2c`.
@@ -3944,6 +3981,22 @@ mod tests {
         assert_eq!(cleared, Vec::<usize>::new());
         // Untouched: no chain referenced it.
         assert_eq!(items[0].inventory_flags, ITEM_INVENTORY_MARK_FLAG);
+    }
+
+    #[test]
+    fn transient_effect_application_gates_on_hidden_flag() {
+        assert_eq!(
+            plan_transient_effect_application(LINKED_ENTITY_HIDDEN_FLAG, 7, 3, 0x40),
+            TransientEffectApplicationDecision::HiddenNoOp
+        );
+        assert_eq!(
+            plan_transient_effect_application(0, 7, 3, 0x40),
+            TransientEffectApplicationDecision::Apply {
+                effect_kind: 0x40,
+                effect_param: 7,
+                target_record: 3,
+            }
+        );
     }
 
     #[test]

@@ -1675,6 +1675,12 @@ translation.
   `0x04` (`+0x10 &= 0xfffb`). Returns the cleared records in DOS visitation order
   (carried chain first, then loadout slots `0..0x0f`); the DOS routine returns
   `0`.
+- `qmajik::game::item_action::plan_transient_effect_application`: translation of
+  the transient-effect application `3056e`. If the target flag byte `+0x2d` has
+  the hidden bit `0x80` set it no-ops (DOS returns `1`); otherwise it allocates a
+  transient effect record (`21b3:00f9` / `allocate_child_effect_record`) of the
+  given kind with parameter from the target byte `+0x28`, applies it via `0xfc35`,
+  then frees it (`337f:0767`). The apply/free calls are boundaries.
 - `qmajik::game::item_action::plan_linked_entity_placement`: translation of the
   linked-entity placement `2bbf6`. It reads the actor's linked entity `+0x10`; if
   that is null or the entity's flag byte `+0x2d` has the hidden bit `0x80` set it
