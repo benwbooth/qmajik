@@ -1,6 +1,7 @@
 pub mod combat;
 pub mod death;
 pub mod direction;
+pub mod item_action;
 pub mod linked_record;
 pub mod map;
 pub mod movement;

@@ -436,6 +436,16 @@ translation.
   `+10/+12` contributes that target actor's map bytes `+2b/+2c` to the output
   position and returns `1`; without an active target, the helper writes the
   actor's own map bytes `+2b/+2c` and returns `0`.
+- `127b:1853` (`14003` flat): throw command entry. The translated opening gate
+  first checks whether the actor is the current actor and actor byte `+30 & 0x04`
+  is set; that path emits the current status notice stored at `[4a14:0014]` and
+  returns `0`. Without an equipment/loadout block at `+1c/+1e`, the command
+  emits `You have no hands!` and returns `0`. Otherwise it calls held-item
+  selector helper `127b:1c43` with zero filters; a null selection emits
+  `Nothing thrown.` and returns `0`. A selected item then calls the actor
+  effective-position resolver `127b:17aa`; zero return emits `throw aborted`
+  and returns `0`, while a nonzero target position continues into the later
+  held-item/effect/trajectory throw body.
 - `127b:4018` (`167c8` flat): carried-load score helper used by direct
   movement encumbrance. It starts with adventure-effect score helper
   `2bd6:2296` using effect code `0x0407` and base score `0`. When the actor's
@@ -1488,6 +1498,12 @@ translation.
   target-selection delegation paths separately from the resolved active-target
   and actor-tile fallback positions, preserving the original DOS return values
   for the non-delegated branches.
+- `qmajik::game::item_action::{
+  plan_throw_command_entry, plan_throw_target_selection_result}`: translated
+  the opening throw-command gates from `127b:1853`, including the current-actor
+  status-notice block, no-hands equipment block, empty held-item selection,
+  target-selection continuation, active-target continuation, and `throw aborted`
+  zero-return path.
 - `qmajik::game::viewport::{clamp_viewport_top, clamp_viewport_left}`:
   translations of clamp helpers `056b0` and `056dd`.
 - `qmajik::game::viewport::{ViewportWindow,
