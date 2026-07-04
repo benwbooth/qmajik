@@ -223,6 +223,56 @@ pub fn clear_map_tile_feature_chain(
 /// Terrain code every tile in the 3x3 block must hold for `2e64c` to return `1`.
 pub const SURROUNDING_TERRAIN_MATCH_CODE: u16 = 3;
 
+/// Terrain code counted by the code-2 neighbor counter `1e26a`.
+pub const CODE_2_NEIGHBOR_TERRAIN: u16 = 2;
+
+/// The eight surrounding-tile deltas in the ring order the DOS chain visits them
+/// (segment `4057` chain `+0x38`: dirs 1,2,3,6,9,8,7,4), decoded to the keypad
+/// dx/dy tables `+0x24`/`+0x10` — the same deltas as [`crate::game::direction`].
+const CODE_2_NEIGHBOR_RING: [(i16, i16); 8] = [
+    (-1, 1),
+    (0, 1),
+    (1, 1),
+    (1, 0),
+    (1, -1),
+    (0, -1),
+    (-1, -1),
+    (-1, 0),
+];
+
+/// Translation of the code-2 neighbor counter `1e26a`. When the center tile is
+/// terrain code 2 it counts how many of the eight surrounding tiles are also code
+/// 2 and returns that count; otherwise it returns `0`. The DOS routine rings the
+/// eight neighbors through the segment `4057` direction-delta tables and the
+/// traversal chain `+0x38` (both decoded and confirmed to be the keypad deltas
+/// visiting each neighbor exactly once, so the ring order does not affect the
+/// count). Out-of-range neighbors are treated as non-matching.
+pub fn count_code_2_neighbors_of_code_2_tile(map: &GameMap, center: Position) -> i16 {
+    if map.tile_cell(center).map(|cell| cell.word6) != Some(CODE_2_NEIGHBOR_TERRAIN) {
+        return 0;
+    }
+
+    let x = center.x as i16;
+    let y = center.y as i16;
+    let mut count = 0;
+    for (dx, dy) in CODE_2_NEIGHBOR_RING {
+        let nx = x + dx;
+        let ny = y + dy;
+        if nx < 0 || ny < 0 {
+            continue;
+        }
+        if map
+            .tile_cell(Position::new(nx as u16, ny as u16))
+            .map(|cell| cell.word6)
+            == Some(CODE_2_NEIGHBOR_TERRAIN)
+        {
+            count += 1;
+        }
+    }
+
+    count
+}
+
 fn tile_word6_is_3_or_8(map: &GameMap, x: i16, y: i16) -> bool {
     if x < 0 || y < 0 {
         return false;
@@ -363,6 +413,30 @@ mod tests {
         assert_eq!(map.tile_cell(Position::new(6, 6)).unwrap().word6, 2);
         assert_eq!(map.tile_cell(Position::new(7, 7)).unwrap().word6, 4);
         assert_eq!(map.tile_cell(Position::new(99, 49)).unwrap().word6, 2);
+    }
+
+    #[test]
+    fn count_code_2_neighbors_counts_matching_ring() {
+        let mut map = GameMap::new();
+        let center = Position::new(20, 20);
+        map.set_tile_word6(center, 2);
+        // Three of the eight neighbors are code 2.
+        map.set_tile_word6(Position::new(21, 20), 2);
+        map.set_tile_word6(Position::new(19, 21), 2);
+        map.set_tile_word6(Position::new(20, 19), 2);
+        map.set_tile_word6(Position::new(21, 21), 5); // non-matching
+
+        assert_eq!(count_code_2_neighbors_of_code_2_tile(&map, center), 3);
+    }
+
+    #[test]
+    fn count_code_2_neighbors_requires_code_2_center() {
+        let mut map = GameMap::new();
+        let center = Position::new(20, 20);
+        map.set_tile_word6(center, 5); // center not code 2
+        map.set_tile_word6(Position::new(21, 20), 2);
+
+        assert_eq!(count_code_2_neighbors_of_code_2_tile(&map, center), 0);
     }
 
     #[test]

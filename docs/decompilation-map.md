@@ -1744,6 +1744,16 @@ translation.
   back at the record. The DOS routine prepends to the global head at `4057:0131`;
   the head is a parameter here so the caller supplies whichever list. Invalid
   record indices are a no-op, matching the DOS null-record guard.
+- `qmajik::game::map::count_code_2_neighbors_of_code_2_tile`: translation of the
+  code-2 neighbor counter `1e26a`. When the center tile is terrain code 2 it
+  counts how many of the eight surrounding tiles are also code 2, else returns
+  `0`. The DOS routine rings the eight neighbors via the segment `4057`
+  direction-delta tables (`+0x24` dx, `+0x10` dy) and the traversal chain
+  (`+0x38`). Those tables are now decoded (see `tools/dump_dir_tables.py`):
+  indices 1..9 are the keypad-direction deltas (matching
+  `qmajik::game::direction`), and the `+0x38` chain `1->2->3->6->9->8->7->4`
+  visits each of the eight non-center neighbors exactly once, so the ring order
+  does not affect the count.
 - `qmajik::game::map::tile_has_aligned_terrain_3_or_8_pair`: translation of the
   aligned-neighbor terrain check `07e2e`. Returns `1` when both horizontal
   neighbors (E `[x+1][y]`, W `[x-1][y]`) or both vertical neighbors (S `[x][y+1]`,
