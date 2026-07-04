@@ -990,8 +990,12 @@ translation.
   removal first clears the selected 40-byte description text slot through
   `0d01:05c1`, using effect word `+12` as the description-table index, then
   removes the matched effect through `041d:2a22` for the defeated actor's
-  direct child list or `041d:2ce5` for owned record lists. Later slices in this
-  routine handle the remaining map/object removal and actor-list unlinking.
+  direct child list or `041d:2ce5` for owned record lists. The final translated
+  map cleanup call invokes tile word2 service/free wrapper `0af5:14ff` with the
+  defeated actor's map position; this is a no-op when tile word `+02` is zero,
+  otherwise it resolves `[40ac:000e][tile.word2]` and follows the existing
+  `0c44f` local/external cleanup call profile. Later slices in this routine
+  handle the remaining actor-list unlinking.
 - `0f486`: interaction/inspect alignment-name helper. It checks the actor for
   illusion/disguise effect code `0x043d`; when present it rolls `07a53(9)` and
   uses the one-based result minus one as an index into the nine-entry alignment
@@ -1109,6 +1113,7 @@ translation.
   cleanup_actor_death_carried_inventory, cleanup_actor_death_related_record_slots,
   plan_actor_death_remains_creation, plan_actor_death_random_drop,
   cleanup_actor_death_target_references, cleanup_actor_death_custom_description_effects,
+  plan_actor_death_map_empty_object_cleanup,
   apply_actor_death_special_defeat_player_flag_clear}`: translation of the
   entry and mid-routine state/message/record-cleanup/object-creation slices of actor death cleanup
   `0f48:1a4b`, including the disabled-actor early return, player-death
@@ -1119,7 +1124,8 @@ translation.
   inventory and related-record placement/clearing at the death position,
   remains/object helper call planning, random death-drop spawn/marker/placement
   planning, active/pending target reference cleanup, tamed child-effect removal,
-  custom-description effect cleanup, and
+  custom-description effect cleanup, final map tile word2 service/free call
+  planning, and
   the special defeated-kind/archetype rule that clears player flag byte
   `+30 & 0x04`.
 - `qmajik::game::map::Position::is_playable`: translation of bounds check

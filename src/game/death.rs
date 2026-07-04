@@ -1,6 +1,8 @@
 use crate::game::{
+    map::TileCell,
     sound::{OriginalSoundEffect, PLAYER_DEATH_SOUND_SELECTOR},
     spawn::{AdventureObjectSpawnRequest, SpawnEffectSpec, SPAWN_AUTO_INDEX},
+    trace::{map_tile_empty_object_service_request, TileWord2ServiceRequest},
 };
 
 pub const ACTOR_DEATH_DISABLED_FLAG: u8 = 0x80;
@@ -195,6 +197,12 @@ pub struct ActorDeathCustomDescriptionEffectCleanup {
     pub child_effect_record_index: usize,
     pub text_clear_call: ActorDeathCustomDescriptionTextClearCall,
     pub removal_call: ActorDeathCustomDescriptionRemovalCall,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ActorDeathMapEmptyObjectCleanupCall {
+    pub position: ActorDeathMapPosition,
+    pub service_request: Option<TileWord2ServiceRequest>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -869,6 +877,24 @@ fn cleanup_actor_death_custom_description_effect_for_owner(
         text_clear_call,
         removal_call,
     })
+}
+
+/// Recovered from the final map cleanup call in `0f48:1a4b`.
+///
+/// After custom-description cleanup, the original calls the tile word2
+/// service/free wrapper `0af5:14ff` with the defeated actor's map position.
+/// The wrapper is a no-op when the tile has no empty/object slot in word `+02`;
+/// otherwise it resolves the word2 table entry and runs the translated
+/// local/external cleanup call sequence.
+pub fn plan_actor_death_map_empty_object_cleanup(
+    death_position: ActorDeathMapPosition,
+    death_tile: TileCell,
+    word2_table: &[Option<usize>],
+) -> ActorDeathMapEmptyObjectCleanupCall {
+    ActorDeathMapEmptyObjectCleanupCall {
+        position: death_position,
+        service_request: map_tile_empty_object_service_request(death_tile, word2_table),
+    }
 }
 
 /// Recovered from `0f48:1c2b`.
@@ -1877,6 +1903,52 @@ mod tests {
         );
         assert_eq!(defeated_actor_child_effect_head, Some(1));
         assert_eq!(child_effects[1].previous_child_effect_record_index, None);
+    }
+
+    #[test]
+    fn actor_death_map_empty_object_cleanup_records_noop_tile_service_call() {
+        let word2_table = vec![Some(9); 8];
+
+        assert_eq!(
+            plan_actor_death_map_empty_object_cleanup(
+                death_position(),
+                TileCell::default(),
+                &word2_table,
+            ),
+            ActorDeathMapEmptyObjectCleanupCall {
+                position: death_position(),
+                service_request: None,
+            }
+        );
+    }
+
+    #[test]
+    fn actor_death_map_empty_object_cleanup_uses_word2_service_request() {
+        let mut word2_table = vec![None; 8];
+        word2_table[4] = Some(99);
+
+        assert_eq!(
+            plan_actor_death_map_empty_object_cleanup(
+                death_position(),
+                TileCell {
+                    word2: 4,
+                    ..TileCell::default()
+                },
+                &word2_table,
+            ),
+            ActorDeathMapEmptyObjectCleanupCall {
+                position: death_position(),
+                service_request: Some(TileWord2ServiceRequest {
+                    slot: 4,
+                    target: Some(99),
+                    calls: [
+                        crate::game::trace::TileWord2ServiceCall::LocalRemoval,
+                        crate::game::trace::TileWord2ServiceCall::ExternalPositionCleanup,
+                        crate::game::trace::TileWord2ServiceCall::ExternalVisualCleanup,
+                    ],
+                }),
+            }
+        );
     }
 
     #[test]
