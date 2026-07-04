@@ -864,8 +864,13 @@ translation.
   written to both body max and current hit-point words `+0e/+10`. Both profile
   paths later call the same helper with base `4`, count actor power byte `+28`,
   and limit `4`; the low result byte initializes both body max and current
-  magic-energy bytes `+12/+13`. The translated proven body effect-score bases
-  map definition bytes into body bytes used by later combat/movement/effect
+  magic-energy bytes `+12/+13`. The experience-award longword at body `+14/+16`
+  copies definition words `+0e/+10` for fixed profiles and scaled nonzero actor
+  kinds; scaled actor kind `0` adds `power * 0xfa` with dword wrapping. Later
+  level-up code compares that longword against threshold-table entries, and the
+  death/kill path adds the defeated actor's longword into the player actor's
+  longword. The translated proven body effect-score bases map definition bytes
+  into body bytes used by later combat/movement/effect
   helpers: physical-capacity `+17 -> body +06`, combat-power `+19 -> +07`,
   hit-point recovery `+1b -> +08`, magic-energy recovery `+18 -> +09`, attack
   accuracy `+1d -> +0c`, damage `+1e -> +0d`, line-of-sight `+20 -> +1a`,
@@ -1607,6 +1612,9 @@ translation.
   `roll_encounter_actor_magic_energy` translates the allocator's body
   max/current magic-energy dice request, including low-byte preservation of the
   shared dice helper result.
+  `plan_encounter_actor_experience_award` translates the allocator's body
+  experience-award longword initialization, including the scaled kind-zero
+  power bonus and original dword wrapping.
   `scale_encounter_actor_body_effect_scores` translates the allocator's proven
   body effect-score base fields used by later physical capacity, combat power,
   recovery, attack accuracy, damage, line-of-sight, and absorption helpers.

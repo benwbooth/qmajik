@@ -78,6 +78,7 @@ pub const ENCOUNTER_ACTOR_MAGIC_ENERGY_ROLL_LIMIT: u16 = 4;
 pub const ENCOUNTER_ACTOR_POWER_EFFECT_SCORE_DIVISOR: u8 = 5;
 pub const ENCOUNTER_ACTOR_HAZARD_SCALE_POWER_DIVISOR: u8 = 10;
 pub const ENCOUNTER_ACTOR_HAZARD_SCALE_BONUS_DIVISOR: u16 = 4;
+pub const ENCOUNTER_ACTOR_KIND_ZERO_EXPERIENCE_POWER_BONUS: u32 = 0xfa;
 pub const ENCOUNTER_ACTOR_MOVEMENT_DELAY_POWER_DIVISOR: u8 = 10;
 pub const ENCOUNTER_ACTOR_MOVEMENT_DELAY_MIN: u8 = 1;
 pub const ENCOUNTER_ACTOR_KIND_ZERO_MOVEMENT_DEPTH_A: i16 = 0x14;
@@ -271,6 +272,19 @@ pub struct EncounterActorHazardScales {
     pub hazard_effect_severity_bonus: u8,
     pub encounter_pressure_scale: u8,
     pub hazard_effect_severity_scale: u8,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum EncounterActorExperienceAwardSource {
+    TemplateAward,
+    KindZeroPowerScaledAward,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct EncounterActorExperienceAwardPlan {
+    pub source: EncounterActorExperienceAwardSource,
+    pub power_bonus: u32,
+    pub experience_award: u32,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -1147,6 +1161,30 @@ pub const fn scale_encounter_actor_hazard_scales(
         hazard_effect_severity_scale: template
             .hazard_effect_severity_base
             .wrapping_add(hazard_effect_severity_bonus as u8),
+    }
+}
+
+pub const fn plan_encounter_actor_experience_award(
+    scaled_profile: bool,
+    actor_kind: u8,
+    power_level: u8,
+    template_experience_award: u32,
+) -> EncounterActorExperienceAwardPlan {
+    if scaled_profile && actor_kind == 0 {
+        let power_bonus =
+            (power_level as u32).wrapping_mul(ENCOUNTER_ACTOR_KIND_ZERO_EXPERIENCE_POWER_BONUS);
+
+        EncounterActorExperienceAwardPlan {
+            source: EncounterActorExperienceAwardSource::KindZeroPowerScaledAward,
+            power_bonus,
+            experience_award: template_experience_award.wrapping_add(power_bonus),
+        }
+    } else {
+        EncounterActorExperienceAwardPlan {
+            source: EncounterActorExperienceAwardSource::TemplateAward,
+            power_bonus: 0,
+            experience_award: template_experience_award,
+        }
     }
 }
 
@@ -3582,6 +3620,54 @@ mod tests {
                 hazard_effect_severity_bonus: 0xbe,
                 encounter_pressure_scale: 0xbe,
                 hazard_effect_severity_scale: 0xbc,
+            }
+        );
+    }
+
+    #[test]
+    fn plan_encounter_actor_experience_award_copies_fixed_profile_template() {
+        assert_eq!(
+            plan_encounter_actor_experience_award(false, 0, 30, 12_345),
+            EncounterActorExperienceAwardPlan {
+                source: EncounterActorExperienceAwardSource::TemplateAward,
+                power_bonus: 0,
+                experience_award: 12_345,
+            }
+        );
+    }
+
+    #[test]
+    fn plan_encounter_actor_experience_award_copies_scaled_nonzero_kind_template() {
+        assert_eq!(
+            plan_encounter_actor_experience_award(true, 7, 30, 12_345),
+            EncounterActorExperienceAwardPlan {
+                source: EncounterActorExperienceAwardSource::TemplateAward,
+                power_bonus: 0,
+                experience_award: 12_345,
+            }
+        );
+    }
+
+    #[test]
+    fn plan_encounter_actor_experience_award_scales_kind_zero_by_power() {
+        assert_eq!(
+            plan_encounter_actor_experience_award(true, 0, 29, 1_000),
+            EncounterActorExperienceAwardPlan {
+                source: EncounterActorExperienceAwardSource::KindZeroPowerScaledAward,
+                power_bonus: 7_250,
+                experience_award: 8_250,
+            }
+        );
+    }
+
+    #[test]
+    fn plan_encounter_actor_experience_award_preserves_original_dword_wrapping() {
+        assert_eq!(
+            plan_encounter_actor_experience_award(true, 0, 1, u32::MAX - 5),
+            EncounterActorExperienceAwardPlan {
+                source: EncounterActorExperienceAwardSource::KindZeroPowerScaledAward,
+                power_bonus: ENCOUNTER_ACTOR_KIND_ZERO_EXPERIENCE_POWER_BONUS,
+                experience_award: 244,
             }
         );
     }
