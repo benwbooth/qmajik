@@ -12,6 +12,19 @@ pub const ORIGINAL_SELECTION_MENU_CAPTURED_DISPLAY_ATTRIBUTE: u8 = 0;
 pub const ORIGINAL_SELECTION_MENU_TEXT_CLEAR_FIRST_ROW: usize = 1;
 pub const ORIGINAL_SELECTION_MENU_MAP_X_MAX: i16 = 0x63;
 pub const ORIGINAL_SELECTION_MENU_MAP_Y_MAX: i16 = 0x31;
+pub const ORIGINAL_SELECTION_MENU_PAGE_STEP: usize = 0x0e;
+pub const ORIGINAL_SELECTION_MENU_LAST_VISIBLE_INDEX_SPAN: usize = 0x0e;
+pub const ORIGINAL_SELECTION_MENU_PAGING_OPTION_THRESHOLD: usize = 0x0f;
+pub const ORIGINAL_SELECTION_MENU_PAGED_BACKDROP_ROWS: usize = 0x10;
+pub const ORIGINAL_SELECTION_MENU_ESCAPE_KEY: char = '\x1b';
+pub const ORIGINAL_SELECTION_MENU_HELP_KEY: char = '?';
+pub const ORIGINAL_SELECTION_MENU_NEXT_PAGE_KEY: char = ' ';
+pub const ORIGINAL_SELECTION_MENU_PREVIOUS_PAGE_KEY: char = '-';
+pub const ORIGINAL_SELECTION_MENU_PROMPT_RANGE_PREFIX: &str = " [";
+pub const ORIGINAL_SELECTION_MENU_PROMPT_RANGE_SEPARATOR: &str = " - ";
+pub const ORIGINAL_SELECTION_MENU_PROMPT_INLINE_SUFFIX: &str = " ? esc] ";
+pub const ORIGINAL_SELECTION_MENU_PROMPT_PAGING_SUFFIX: &str = ", <SPACE> next pg, - prev pg,";
+pub const ORIGINAL_SELECTION_MENU_PROMPT_ESCAPE_SUFFIX: &str = " <ESC>]";
 
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct SelectionMenu<T> {
@@ -44,6 +57,23 @@ pub struct SelectionMenuAppendOutcome {
     pub effect: SelectionMenuAppendEffect,
     pub display_line: Option<String>,
     pub dos_return: u16,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct SelectionMenuPage {
+    pub first_option_index: usize,
+    pub last_option_index: usize,
+    pub backdrop_rows: usize,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum SelectionMenuKeyAction {
+    NoOptions,
+    Cancel,
+    ShowMenu,
+    PageChanged(SelectionMenuPage),
+    SelectOption { option_index: usize },
+    NoMatch,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -179,6 +209,162 @@ pub fn selection_menu_display_line(shortcut: char, detail_text: Option<&str>) ->
     line
 }
 
+/// Recovered from the page setup in `0f48:3783`.
+pub fn initial_selection_menu_page(option_count: usize) -> Option<SelectionMenuPage> {
+    if option_count == 0 {
+        return None;
+    }
+
+    let last_option_index = (option_count - 1).min(ORIGINAL_SELECTION_MENU_LAST_VISIBLE_INDEX_SPAN);
+    Some(SelectionMenuPage {
+        first_option_index: 0,
+        last_option_index,
+        backdrop_rows: selection_menu_backdrop_rows_for_options(option_count),
+    })
+}
+
+pub fn selection_menu_backdrop_rows_for_options(option_count: usize) -> usize {
+    if option_count > ORIGINAL_SELECTION_MENU_PAGING_OPTION_THRESHOLD {
+        ORIGINAL_SELECTION_MENU_PAGED_BACKDROP_ROWS
+    } else {
+        option_count.saturating_add(1)
+    }
+}
+
+pub fn selection_menu_has_paging(option_count: usize) -> bool {
+    option_count > ORIGINAL_SELECTION_MENU_PAGING_OPTION_THRESHOLD
+}
+
+pub fn next_selection_menu_page(
+    option_count: usize,
+    current_page: SelectionMenuPage,
+) -> Option<SelectionMenuPage> {
+    if option_count == 0 {
+        return None;
+    }
+
+    let last_available_index = option_count - 1;
+    let (first_option_index, last_option_index) = if current_page
+        .last_option_index
+        .saturating_add(ORIGINAL_SELECTION_MENU_PAGE_STEP)
+        <= last_available_index
+    {
+        (
+            current_page
+                .first_option_index
+                .saturating_add(ORIGINAL_SELECTION_MENU_PAGE_STEP),
+            current_page
+                .last_option_index
+                .saturating_add(ORIGINAL_SELECTION_MENU_PAGE_STEP),
+        )
+    } else {
+        (
+            last_available_index.saturating_sub(ORIGINAL_SELECTION_MENU_PAGE_STEP),
+            last_available_index,
+        )
+    };
+
+    Some(SelectionMenuPage {
+        first_option_index,
+        last_option_index,
+        backdrop_rows: selection_menu_backdrop_rows_for_options(option_count),
+    })
+}
+
+pub fn previous_selection_menu_page(
+    option_count: usize,
+    current_page: SelectionMenuPage,
+) -> Option<SelectionMenuPage> {
+    if option_count == 0 {
+        return None;
+    }
+
+    let (first_option_index, last_option_index) =
+        if current_page.first_option_index >= ORIGINAL_SELECTION_MENU_PAGE_STEP {
+            (
+                current_page.first_option_index - ORIGINAL_SELECTION_MENU_PAGE_STEP,
+                current_page
+                    .last_option_index
+                    .saturating_sub(ORIGINAL_SELECTION_MENU_PAGE_STEP),
+            )
+        } else {
+            (
+                0,
+                (option_count - 1).min(ORIGINAL_SELECTION_MENU_LAST_VISIBLE_INDEX_SPAN),
+            )
+        };
+
+    Some(SelectionMenuPage {
+        first_option_index,
+        last_option_index,
+        backdrop_rows: selection_menu_backdrop_rows_for_options(option_count),
+    })
+}
+
+pub fn selection_menu_initial_prompt_line<T>(
+    prompt: &str,
+    menu: &SelectionMenu<T>,
+) -> Option<String> {
+    let first_shortcut = menu.options.first()?.shortcut;
+    let last_shortcut = menu.options.last()?.shortcut;
+
+    Some(format!(
+        "{prompt}{ORIGINAL_SELECTION_MENU_PROMPT_RANGE_PREFIX}{first_shortcut}{ORIGINAL_SELECTION_MENU_PROMPT_RANGE_SEPARATOR}{last_shortcut}{ORIGINAL_SELECTION_MENU_PROMPT_INLINE_SUFFIX}"
+    ))
+}
+
+pub fn selection_menu_paged_prompt_line<T>(
+    prompt: &str,
+    menu: &SelectionMenu<T>,
+    page: SelectionMenuPage,
+) -> Option<String> {
+    let first_shortcut = menu.options.get(page.first_option_index)?.shortcut;
+    let last_shortcut = menu.options.get(page.last_option_index)?.shortcut;
+    let mut line = format!(
+        "{prompt}{ORIGINAL_SELECTION_MENU_PROMPT_RANGE_PREFIX}{first_shortcut}{ORIGINAL_SELECTION_MENU_PROMPT_RANGE_SEPARATOR}{last_shortcut}"
+    );
+
+    if selection_menu_has_paging(menu.options.len()) {
+        line.push_str(ORIGINAL_SELECTION_MENU_PROMPT_PAGING_SUFFIX);
+    }
+
+    line.push_str(ORIGINAL_SELECTION_MENU_PROMPT_ESCAPE_SUFFIX);
+    Some(line)
+}
+
+pub fn resolve_selection_menu_key<T>(
+    menu: &SelectionMenu<T>,
+    current_page: SelectionMenuPage,
+    key: char,
+) -> SelectionMenuKeyAction {
+    if menu.options.is_empty() {
+        return SelectionMenuKeyAction::NoOptions;
+    }
+
+    match key {
+        ORIGINAL_SELECTION_MENU_ESCAPE_KEY => SelectionMenuKeyAction::Cancel,
+        ORIGINAL_SELECTION_MENU_HELP_KEY => SelectionMenuKeyAction::ShowMenu,
+        ORIGINAL_SELECTION_MENU_NEXT_PAGE_KEY if selection_menu_has_paging(menu.options.len()) => {
+            next_selection_menu_page(menu.options.len(), current_page)
+                .map(SelectionMenuKeyAction::PageChanged)
+                .unwrap_or(SelectionMenuKeyAction::NoOptions)
+        }
+        ORIGINAL_SELECTION_MENU_PREVIOUS_PAGE_KEY
+            if selection_menu_has_paging(menu.options.len()) =>
+        {
+            previous_selection_menu_page(menu.options.len(), current_page)
+                .map(SelectionMenuKeyAction::PageChanged)
+                .unwrap_or(SelectionMenuKeyAction::NoOptions)
+        }
+        _ => menu
+            .options
+            .iter()
+            .position(|option| option.shortcut == key)
+            .map(|option_index| SelectionMenuKeyAction::SelectOption { option_index })
+            .unwrap_or(SelectionMenuKeyAction::NoMatch),
+    }
+}
+
 pub fn plan_selection_menu_display_clear(
     original_display_mode_word: u16,
     rows: usize,
@@ -289,6 +475,14 @@ pub fn plan_selection_menu_backdrop_restore(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn menu_with_options(count: usize) -> SelectionMenu<usize> {
+        let mut menu = SelectionMenu::default();
+        for index in 0..count {
+            append_selection_menu_option(&mut menu, index, None);
+        }
+        menu
+    }
 
     #[test]
     fn clear_selection_menu_matches_original_counter_reset() {
@@ -413,6 +607,199 @@ mod tests {
         assert_eq!(
             selection_menu_display_line('q', Some("quiver")),
             "q:quiver:"
+        );
+    }
+
+    #[test]
+    fn initial_selection_menu_page_matches_original_window_sizes() {
+        assert_eq!(initial_selection_menu_page(0), None);
+        assert_eq!(
+            initial_selection_menu_page(1),
+            Some(SelectionMenuPage {
+                first_option_index: 0,
+                last_option_index: 0,
+                backdrop_rows: 2,
+            })
+        );
+        assert_eq!(
+            initial_selection_menu_page(15),
+            Some(SelectionMenuPage {
+                first_option_index: 0,
+                last_option_index: 14,
+                backdrop_rows: 16,
+            })
+        );
+        assert_eq!(
+            initial_selection_menu_page(16),
+            Some(SelectionMenuPage {
+                first_option_index: 0,
+                last_option_index: 14,
+                backdrop_rows: ORIGINAL_SELECTION_MENU_PAGED_BACKDROP_ROWS,
+            })
+        );
+    }
+
+    #[test]
+    fn selection_menu_page_navigation_uses_original_overlapping_step() {
+        let page = initial_selection_menu_page(ORIGINAL_SELECTION_MENU_OPTION_CAPACITY).unwrap();
+
+        let second_page =
+            next_selection_menu_page(ORIGINAL_SELECTION_MENU_OPTION_CAPACITY, page).unwrap();
+        assert_eq!(
+            second_page,
+            SelectionMenuPage {
+                first_option_index: 14,
+                last_option_index: 28,
+                backdrop_rows: ORIGINAL_SELECTION_MENU_PAGED_BACKDROP_ROWS,
+            }
+        );
+
+        let third_page =
+            next_selection_menu_page(ORIGINAL_SELECTION_MENU_OPTION_CAPACITY, second_page).unwrap();
+        assert_eq!(
+            third_page,
+            SelectionMenuPage {
+                first_option_index: 28,
+                last_option_index: 42,
+                backdrop_rows: ORIGINAL_SELECTION_MENU_PAGED_BACKDROP_ROWS,
+            }
+        );
+
+        let final_page =
+            next_selection_menu_page(ORIGINAL_SELECTION_MENU_OPTION_CAPACITY, third_page).unwrap();
+        assert_eq!(
+            final_page,
+            SelectionMenuPage {
+                first_option_index: 37,
+                last_option_index: 51,
+                backdrop_rows: ORIGINAL_SELECTION_MENU_PAGED_BACKDROP_ROWS,
+            }
+        );
+
+        assert_eq!(
+            previous_selection_menu_page(ORIGINAL_SELECTION_MENU_OPTION_CAPACITY, final_page),
+            Some(SelectionMenuPage {
+                first_option_index: 23,
+                last_option_index: 37,
+                backdrop_rows: ORIGINAL_SELECTION_MENU_PAGED_BACKDROP_ROWS,
+            })
+        );
+        assert_eq!(
+            previous_selection_menu_page(ORIGINAL_SELECTION_MENU_OPTION_CAPACITY, page),
+            Some(page)
+        );
+    }
+
+    #[test]
+    fn selection_menu_prompt_lines_match_original_text() {
+        let small_menu = menu_with_options(2);
+        assert_eq!(
+            selection_menu_initial_prompt_line("choose", &small_menu),
+            Some("choose [a - b ? esc] ".to_owned())
+        );
+        assert_eq!(
+            selection_menu_paged_prompt_line(
+                "choose",
+                &small_menu,
+                SelectionMenuPage {
+                    first_option_index: 0,
+                    last_option_index: 1,
+                    backdrop_rows: 3,
+                },
+            ),
+            Some("choose [a - b <ESC>]".to_owned())
+        );
+
+        let full_menu = menu_with_options(ORIGINAL_SELECTION_MENU_OPTION_CAPACITY);
+        assert_eq!(
+            selection_menu_initial_prompt_line("choose", &full_menu),
+            Some("choose [a - Z ? esc] ".to_owned())
+        );
+        assert_eq!(
+            selection_menu_paged_prompt_line(
+                "choose",
+                &full_menu,
+                SelectionMenuPage {
+                    first_option_index: 14,
+                    last_option_index: 28,
+                    backdrop_rows: ORIGINAL_SELECTION_MENU_PAGED_BACKDROP_ROWS,
+                },
+            ),
+            Some("choose [o - C, <SPACE> next pg, - prev pg, <ESC>]".to_owned())
+        );
+    }
+
+    #[test]
+    fn resolve_selection_menu_key_matches_original_control_keys_and_shortcuts() {
+        let empty_menu = SelectionMenu::<usize>::default();
+        let page = SelectionMenuPage {
+            first_option_index: 0,
+            last_option_index: 0,
+            backdrop_rows: 0,
+        };
+        assert_eq!(
+            resolve_selection_menu_key(&empty_menu, page, 'a'),
+            SelectionMenuKeyAction::NoOptions
+        );
+
+        let full_menu = menu_with_options(ORIGINAL_SELECTION_MENU_OPTION_CAPACITY);
+        let first_page = initial_selection_menu_page(full_menu.options.len()).unwrap();
+        assert_eq!(
+            resolve_selection_menu_key(&full_menu, first_page, ORIGINAL_SELECTION_MENU_ESCAPE_KEY),
+            SelectionMenuKeyAction::Cancel
+        );
+        assert_eq!(
+            resolve_selection_menu_key(&full_menu, first_page, ORIGINAL_SELECTION_MENU_HELP_KEY),
+            SelectionMenuKeyAction::ShowMenu
+        );
+        assert_eq!(
+            resolve_selection_menu_key(
+                &full_menu,
+                first_page,
+                ORIGINAL_SELECTION_MENU_NEXT_PAGE_KEY,
+            ),
+            SelectionMenuKeyAction::PageChanged(SelectionMenuPage {
+                first_option_index: 14,
+                last_option_index: 28,
+                backdrop_rows: ORIGINAL_SELECTION_MENU_PAGED_BACKDROP_ROWS,
+            })
+        );
+        assert_eq!(
+            resolve_selection_menu_key(&full_menu, first_page, 'b'),
+            SelectionMenuKeyAction::SelectOption { option_index: 1 }
+        );
+        assert_eq!(
+            resolve_selection_menu_key(&full_menu, first_page, '!'),
+            SelectionMenuKeyAction::NoMatch
+        );
+
+        let second_page = next_selection_menu_page(full_menu.options.len(), first_page).unwrap();
+        assert_eq!(
+            resolve_selection_menu_key(
+                &full_menu,
+                second_page,
+                ORIGINAL_SELECTION_MENU_PREVIOUS_PAGE_KEY,
+            ),
+            SelectionMenuKeyAction::PageChanged(first_page)
+        );
+
+        let small_menu = menu_with_options(2);
+        let small_page = initial_selection_menu_page(small_menu.options.len()).unwrap();
+        assert_eq!(
+            resolve_selection_menu_key(
+                &small_menu,
+                small_page,
+                ORIGINAL_SELECTION_MENU_NEXT_PAGE_KEY,
+            ),
+            SelectionMenuKeyAction::NoMatch
+        );
+        assert_eq!(
+            resolve_selection_menu_key(
+                &small_menu,
+                small_page,
+                ORIGINAL_SELECTION_MENU_PREVIOUS_PAGE_KEY,
+            ),
+            SelectionMenuKeyAction::NoMatch
         );
     }
 

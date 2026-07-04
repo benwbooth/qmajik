@@ -1066,6 +1066,16 @@ translation.
   text-grid cell, copies each non-space saved glyph into the display scratch
   byte, redraws that glyph with the saved high-byte display attribute, and
   returns zero.
+- `0f48:3783` (`12c03` flat): selectable menu prompt and shortcut loop. The
+  translated page/key slice returns a null selection when no options exist,
+  builds the inline prompt as `<prompt> [first - last ? esc] `, uses `?` to
+  enter the full menu display path, allocates a 15-option visible window whose
+  page step is 14 entries, uses 16 backdrop rows once the option count exceeds
+  15, adds the recovered `, <SPACE> next pg, - prev pg,` and ` <ESC>]` prompt
+  text for paged displays, treats ESC as cancel, maps SPACE and `-` to next and
+  previous overlapping pages only for paged menus, and scans the full option
+  list for a matching shortcut before returning the selected payload. The
+  option-row rendering inside the same loop is still being split out.
 - `0f486`: interaction/inspect alignment-name helper. It checks the actor for
   illusion/disguise effect code `0x043d`; when present it rolls `07a53(9)` and
   uses the one-based result minus one as an index into the nine-entry alignment
@@ -1759,7 +1769,14 @@ translation.
   `plan_selection_menu_backdrop_restore` translates the text-grid backdrop
   restore helper from `0f48:35f4`, preserving the graphics-refresh branch,
   full text-cell clear pass, non-space glyph redraw pass, captured display
-  attribute, and zero return value.
+  attribute, and zero return value. `initial_selection_menu_page`,
+  `next_selection_menu_page`, `previous_selection_menu_page`,
+  `selection_menu_initial_prompt_line`, `selection_menu_paged_prompt_line`, and
+  `resolve_selection_menu_key` translate the prompt, paging, control-key, and
+  shortcut-selection slices of `0f48:3783`, preserving the recovered prompt
+  text, 15-option visible window, 14-option overlapping page step, SPACE and
+  `-` paging controls, `?` menu-display trigger, ESC cancel, and full-list
+  shortcut lookup.
 - `qmajik::game::trace::plan_interaction_corpse_description`: translated
   helper `0f840` as inspect corpse-name composition, preserving the resolved
   actor kind/subtype name and recovered ` corpse` suffix while leaving the full
