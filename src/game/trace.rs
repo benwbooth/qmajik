@@ -136,6 +136,9 @@ pub const TIMED_STATUS_DECAY_DIVISOR: i16 = 0x0a;
 pub const ACTOR_BODY_FIFTH_BAND_COUNT: i16 = 5;
 pub const ACTOR_TACTICAL_CHILD_EFFECT_FLAG: u16 = 0x8000;
 pub const ACTOR_TACTICAL_EFFECT_CANDIDATE_LIMIT: usize = 0x14;
+pub const ACTOR_TACTICAL_STATUS_CLEANUP_EFFECT_KINDS: [u16; 0x0b] = [
+    0x8090, 0x001a, 0x808c, 0x8077, 0x8061, 0x8062, 0x8059, 0x8005, 0x809c, 0x043d, 0x8028,
+];
 pub const ADVENTURE_RECORD_FLAG_BLINDNESS: u8 = 0x80;
 pub const INTERACTION_CUSTOM_DESCRIPTION_EFFECT_CODE: u16 = 0x0095;
 pub const INTERACTION_ILLUSION_DISGUISE_EFFECT_CODE: u16 = 0x043d;
@@ -479,6 +482,12 @@ pub struct ActorTacticalChildEffectRecord {
 pub struct ActorTacticalEffectCandidate {
     pub child_effect_record_index: usize,
     pub already_tried: bool,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ActorTacticalStatusEffectRemoval {
+    pub child_effect_kind: u16,
+    pub child_effect_record_index: usize,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -1951,6 +1960,34 @@ pub fn collect_actor_tactical_effect_candidates(
     }
 
     candidates
+}
+
+pub fn cleanup_actor_tactical_status_effects(
+    child_effect_head: &mut Option<usize>,
+    child_effects: &mut [SpawnChildRecord],
+) -> Vec<ActorTacticalStatusEffectRemoval> {
+    let mut removals = Vec::new();
+
+    for child_effect_kind in ACTOR_TACTICAL_STATUS_CLEANUP_EFFECT_KINDS {
+        let Some(child_effect_record_index) =
+            find_spawn_child_by_effect_kind(*child_effect_head, child_effects, child_effect_kind)
+        else {
+            continue;
+        };
+
+        if detach_spawn_child_from_source_effects(
+            child_effect_head,
+            child_effects,
+            child_effect_record_index,
+        ) {
+            removals.push(ActorTacticalStatusEffectRemoval {
+                child_effect_kind,
+                child_effect_record_index,
+            });
+        }
+    }
+
+    removals
 }
 
 pub fn regenerate_actor_hit_points_effect<F>(
@@ -4746,6 +4783,110 @@ mod tests {
                 already_tried: false,
             })
         );
+    }
+
+    #[test]
+    fn actor_tactical_status_cleanup_removes_matching_effects_from_chain() {
+        let mut head = Some(0);
+        let mut child_effects = [
+            SpawnChildRecord {
+                next: Some(1),
+                previous: None,
+                word_08: 0x8090,
+                ..SpawnChildRecord::default()
+            },
+            SpawnChildRecord {
+                next: Some(2),
+                previous: Some(0),
+                word_08: 0x1234,
+                ..SpawnChildRecord::default()
+            },
+            SpawnChildRecord {
+                next: Some(3),
+                previous: Some(1),
+                word_08: 0x043d,
+                ..SpawnChildRecord::default()
+            },
+            SpawnChildRecord {
+                next: None,
+                previous: Some(2),
+                word_08: 0x8028,
+                ..SpawnChildRecord::default()
+            },
+        ];
+
+        assert_eq!(
+            cleanup_actor_tactical_status_effects(&mut head, &mut child_effects),
+            vec![
+                ActorTacticalStatusEffectRemoval {
+                    child_effect_kind: 0x8090,
+                    child_effect_record_index: 0,
+                },
+                ActorTacticalStatusEffectRemoval {
+                    child_effect_kind: 0x043d,
+                    child_effect_record_index: 2,
+                },
+                ActorTacticalStatusEffectRemoval {
+                    child_effect_kind: 0x8028,
+                    child_effect_record_index: 3,
+                },
+            ]
+        );
+
+        assert_eq!(head, Some(1));
+        assert_eq!(child_effects[1].next, None);
+        assert_eq!(child_effects[1].previous, None);
+        assert_eq!(child_effects[0].next, None);
+        assert_eq!(child_effects[2].previous, None);
+        assert_eq!(child_effects[3].previous, None);
+    }
+
+    #[test]
+    fn actor_tactical_status_cleanup_removes_only_first_match_per_original_table_entry() {
+        let mut head = Some(0);
+        let mut child_effects = [
+            SpawnChildRecord {
+                next: Some(1),
+                previous: None,
+                word_08: 0x001a,
+                ..SpawnChildRecord::default()
+            },
+            SpawnChildRecord {
+                next: None,
+                previous: Some(0),
+                word_08: 0x001a,
+                ..SpawnChildRecord::default()
+            },
+        ];
+
+        assert_eq!(
+            cleanup_actor_tactical_status_effects(&mut head, &mut child_effects),
+            vec![ActorTacticalStatusEffectRemoval {
+                child_effect_kind: 0x001a,
+                child_effect_record_index: 0,
+            }]
+        );
+        assert_eq!(head, Some(1));
+        assert_eq!(child_effects[1].previous, None);
+    }
+
+    #[test]
+    fn actor_tactical_status_cleanup_preserves_unlisted_effects() {
+        let mut head = Some(0);
+        let mut child_effects = [SpawnChildRecord {
+            next: None,
+            previous: None,
+            word_08: 0x1234,
+            ..SpawnChildRecord::default()
+        }];
+
+        assert_eq!(
+            cleanup_actor_tactical_status_effects(&mut head, &mut child_effects),
+            Vec::new()
+        );
+        assert_eq!(head, Some(0));
+        assert_eq!(child_effects[0].next, None);
+        assert_eq!(child_effects[0].previous, None);
     }
 
     #[test]

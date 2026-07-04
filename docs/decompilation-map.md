@@ -1025,6 +1025,12 @@ translation.
   candidate table at `45d5:35c4`, clears each candidate's tried flag word at
   table offset `+04`, writes a null sentinel after the last match, and returns
   the selected count.
+- `0f48:32e5` (`12765` flat): actor tactical status cleanup helper. It scans
+  the source actor's child list once for each entry in the 11-word table at
+  `45d5:35ae` (`0x8090`, `0x001a`, `0x808c`, `0x8077`, `0x8061`, `0x8062`,
+  `0x8059`, `0x8005`, `0x809c`, `0x043d`, `0x8028`). For each table entry it
+  removes only the first matching child effect through `041d:2a22`, if present,
+  and returns zero.
 - `0f486`: interaction/inspect alignment-name helper. It checks the actor for
   illusion/disguise effect code `0x043d`; when present it rolls `07a53(9)` and
   uses the one-based result minus one as an index into the nine-entry alignment
@@ -1683,6 +1689,10 @@ translation.
   instead of modeling the original static table, while preserving high-bit
   child-effect filtering, full tactical-mask matching, invalid-link stopping,
   and the original 20-candidate cap.
+- `qmajik::game::trace::cleanup_actor_tactical_status_effects`: translated
+  the actor tactical status cleanup table from `0f48:32e5`, removing at most
+  one matching child effect for each recovered effect id while preserving the
+  actor child-effect chain shape in typed Rust records.
 - `qmajik::game::trace::plan_interaction_display_glyph`: translated the
   deterministic display-glyph override sub-slice from `0f4df`. It preserves
   the recovered actor-kind scan table, subtype-gated kind-zero glyph,
