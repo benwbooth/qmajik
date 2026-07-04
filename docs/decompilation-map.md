@@ -843,7 +843,15 @@ translation.
   definition word `+30`. Alignment selector `9` rolls `07a53(9) - 1`;
   selector `10` performs an apparently unused `07a53(3) - 1` local roll, then
   uses `07a53(10) < 6` to choose index `0`, otherwise index `6`. Other selector
-  nibbles copy directly.
+  nibbles copy directly. The subtype marker setup at `10299..102e9` skips when
+  the selected definition has no subtype list at `+04/+06`; otherwise an
+  explicit nonnegative subtype argument is preserved, while automatic subtype
+  selection counts depth-eligible entries through `0fad1`, rolls
+  `07a53(count) - 1` when count is nonzero, and falls back to subtype index `0`
+  when count is zero. It then prepends a status marker child through
+  `041d:2521` under the actor's `+08/+0a` status-marker head with marker kind
+  `0x001c`, selected subtype index in child word `+12`, and the other payload
+  words zeroed.
 - `0f486`: interaction/inspect alignment-name helper. It checks the actor for
   illusion/disguise effect code `0x043d`; when present it rolls `07a53(9)` and
   uses the one-based result minus one as an index into the nine-entry alignment
@@ -1550,6 +1558,11 @@ translation.
   identity/display fields, including the status marker head and active target
   clears, the definition display glyph copy, and the direct/random
   alignment-index selection paths.
+  `plan_encounter_actor_subtype_marker`,
+  `encounter_actor_subtype_marker_effect`, and
+  `prepend_encounter_actor_status_marker` translate the allocator's optional
+  subtype status-marker setup, including auto subtype count/roll behavior,
+  zero-count fallback, marker payload fields, and status-marker chain prepend.
   `encounter_actor_generation_attempt_limit`,
   `roll_encounter_actor_kind`, and
   `roll_initial_encounter_actor_kind_excluding_reserved` translate the setup

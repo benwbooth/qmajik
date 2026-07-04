@@ -68,6 +68,7 @@ pub const ENCOUNTER_ACTOR_GOOD_OR_EVIL_ALIGNMENT_ROLL_LIMIT: u16 = 10;
 pub const ENCOUNTER_ACTOR_GOOD_OR_EVIL_GOOD_ROLL_MAX_EXCLUSIVE: u16 = 6;
 pub const ENCOUNTER_ACTOR_LAWFUL_GOOD_ALIGNMENT_INDEX: u8 = 0;
 pub const ENCOUNTER_ACTOR_LAWFUL_EVIL_ALIGNMENT_INDEX: u8 = 6;
+pub const ENCOUNTER_ACTOR_SUBTYPE_MARKER_KIND: u16 = 0x001c;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct SpawnCategoryRecord<'a> {
@@ -179,6 +180,14 @@ pub struct EncounterActorIdentityInitialization {
     pub variant_index: u8,
     pub display_glyph: u8,
     pub alignment: EncounterActorAlignmentSelection,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct EncounterActorSubtypeMarkerPlan {
+    pub eligible_subtype_count: Option<usize>,
+    pub subtype_roll_1_to_count: Option<u16>,
+    pub selected_subtype_index: i16,
+    pub marker_effect: SpawnEffectSpec,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -795,6 +804,74 @@ where
         display_glyph: definition.display_glyph,
         alignment: select_encounter_actor_alignment(definition.alignment_selector, one_to_limit),
     }
+}
+
+pub fn plan_encounter_actor_subtype_marker<F>(
+    subtype_list_present: bool,
+    requested_subtype_index: i16,
+    eligible_subtype_count: usize,
+    one_to_limit: &mut F,
+) -> Option<EncounterActorSubtypeMarkerPlan>
+where
+    F: FnMut(u16) -> u16,
+{
+    if !subtype_list_present {
+        return None;
+    }
+
+    let (eligible_subtype_count, subtype_roll_1_to_count, selected_subtype_index) =
+        if requested_subtype_index < 0 {
+            if eligible_subtype_count == 0 {
+                (Some(0), None, 0)
+            } else {
+                let roll = one_to_limit(eligible_subtype_count as u16);
+                (
+                    Some(eligible_subtype_count),
+                    Some(roll),
+                    roll.wrapping_sub(1) as i16,
+                )
+            }
+        } else {
+            (None, None, requested_subtype_index)
+        };
+
+    Some(EncounterActorSubtypeMarkerPlan {
+        eligible_subtype_count,
+        subtype_roll_1_to_count,
+        selected_subtype_index,
+        marker_effect: encounter_actor_subtype_marker_effect(selected_subtype_index),
+    })
+}
+
+pub const fn encounter_actor_subtype_marker_effect(selected_subtype_index: i16) -> SpawnEffectSpec {
+    SpawnEffectSpec {
+        word_08: ENCOUNTER_ACTOR_SUBTYPE_MARKER_KIND,
+        word_0a: 0,
+        word_0e: 0,
+        word_10: 0,
+        word_12: selected_subtype_index as u16,
+    }
+}
+
+pub fn prepend_encounter_actor_status_marker(
+    status_marker_head: &mut Option<usize>,
+    children: &mut Vec<SpawnChildRecord>,
+    marker_effect: SpawnEffectSpec,
+) -> usize {
+    let new_index = children.len();
+    let old_head = *status_marker_head;
+    let mut child = spawn_child_from_effect(marker_effect);
+    child.next = old_head;
+    children.push(child);
+
+    if let Some(old_head_index) = old_head {
+        if let Some(old_head_child) = children.get_mut(old_head_index) {
+            old_head_child.previous = Some(new_index);
+        }
+    }
+
+    *status_marker_head = Some(new_index);
+    new_index
 }
 
 pub const fn encounter_actor_spawn_request(
@@ -2709,6 +2786,143 @@ mod tests {
             }
         );
         assert_eq!(limits, []);
+    }
+
+    #[test]
+    fn plan_encounter_actor_subtype_marker_skips_missing_subtype_list() {
+        let mut one_to_limit =
+            |_| -> u16 { panic!("missing subtype list should not roll subtype marker") };
+
+        assert_eq!(
+            plan_encounter_actor_subtype_marker(
+                false,
+                ENCOUNTER_ACTOR_AUTO_SUBTYPE_INDEX,
+                3,
+                &mut one_to_limit,
+            ),
+            None
+        );
+    }
+
+    #[test]
+    fn plan_encounter_actor_subtype_marker_uses_explicit_subtype_without_count_or_roll() {
+        let mut one_to_limit =
+            |_| -> u16 { panic!("explicit subtype marker should not roll subtype marker") };
+
+        assert_eq!(
+            plan_encounter_actor_subtype_marker(true, 7, 99, &mut one_to_limit),
+            Some(EncounterActorSubtypeMarkerPlan {
+                eligible_subtype_count: None,
+                subtype_roll_1_to_count: None,
+                selected_subtype_index: 7,
+                marker_effect: SpawnEffectSpec {
+                    word_08: ENCOUNTER_ACTOR_SUBTYPE_MARKER_KIND,
+                    word_0a: 0,
+                    word_0e: 0,
+                    word_10: 0,
+                    word_12: 7,
+                },
+            })
+        );
+    }
+
+    #[test]
+    fn plan_encounter_actor_subtype_marker_falls_back_to_zero_when_auto_count_is_empty() {
+        let mut one_to_limit =
+            |_| -> u16 { panic!("empty subtype count should not roll subtype marker") };
+
+        assert_eq!(
+            plan_encounter_actor_subtype_marker(
+                true,
+                ENCOUNTER_ACTOR_AUTO_SUBTYPE_INDEX,
+                0,
+                &mut one_to_limit,
+            ),
+            Some(EncounterActorSubtypeMarkerPlan {
+                eligible_subtype_count: Some(0),
+                subtype_roll_1_to_count: None,
+                selected_subtype_index: 0,
+                marker_effect: encounter_actor_subtype_marker_effect(0),
+            })
+        );
+    }
+
+    #[test]
+    fn plan_encounter_actor_subtype_marker_rolls_auto_subtype_index() {
+        let mut limits = Vec::new();
+        let mut one_to_limit = |limit| {
+            limits.push(limit);
+            3
+        };
+
+        assert_eq!(
+            plan_encounter_actor_subtype_marker(
+                true,
+                ENCOUNTER_ACTOR_AUTO_SUBTYPE_INDEX,
+                5,
+                &mut one_to_limit,
+            ),
+            Some(EncounterActorSubtypeMarkerPlan {
+                eligible_subtype_count: Some(5),
+                subtype_roll_1_to_count: Some(3),
+                selected_subtype_index: 2,
+                marker_effect: encounter_actor_subtype_marker_effect(2),
+            })
+        );
+        assert_eq!(limits, [5]);
+    }
+
+    #[test]
+    fn encounter_actor_subtype_marker_effect_preserves_word_payload_mapping() {
+        assert_eq!(
+            encounter_actor_subtype_marker_effect(-1),
+            SpawnEffectSpec {
+                word_08: ENCOUNTER_ACTOR_SUBTYPE_MARKER_KIND,
+                word_0a: 0,
+                word_0e: 0,
+                word_10: 0,
+                word_12: 0xffff,
+            }
+        );
+    }
+
+    #[test]
+    fn prepend_encounter_actor_status_marker_prepends_and_fixes_old_previous() {
+        let mut children = vec![SpawnChildRecord {
+            next: None,
+            previous: None,
+            word_08: 0x9999,
+            word_0a: 0,
+            word_0c: 0,
+            word_0e: 0,
+            word_10: 0,
+            word_12: 0,
+        }];
+        let mut status_marker_head = Some(0);
+
+        assert_eq!(
+            prepend_encounter_actor_status_marker(
+                &mut status_marker_head,
+                &mut children,
+                encounter_actor_subtype_marker_effect(4),
+            ),
+            1
+        );
+        assert_eq!(status_marker_head, Some(1));
+        assert_eq!(
+            children[1],
+            SpawnChildRecord {
+                next: Some(0),
+                previous: None,
+                word_08: ENCOUNTER_ACTOR_SUBTYPE_MARKER_KIND,
+                word_0a: 0,
+                word_0c: 0,
+                word_0e: 0,
+                word_10: 0,
+                word_12: 4,
+            }
+        );
+        assert_eq!(children[0].previous, Some(1));
     }
 
     #[test]
