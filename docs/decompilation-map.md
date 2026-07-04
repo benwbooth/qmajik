@@ -1970,6 +1970,16 @@ translation.
   `+0x10/+0x12`. Returns the collected record ids; the DOS work array and count
   are modeled by the returned vector. Used to gather all entities targeting an
   actor before reference cleanup (e.g. death).
+- `33fdb`/`34107`/`34233` (DS `513b`, ~300B each): entity reference-integrity
+  cleanup family. Structure confirmed; the reference-cleanup counterparts to the
+  `3441c`/`34484`/`344ec` remove family. Each walks the removed list `513b:01d4`
+  and, for each removed record, scans the active entity list `4057:0131` for any
+  record still referencing it through one of the three pointer slots — `33fdb`
+  matches `+0x16/+0x18`, and the two siblings the `+0x12/+0x14` and `+0x0e/+0x10`
+  slots — then acts on the result (dangling-reference fixup). All callees are
+  covered (`0x360d6` insert etc.); the per-record fixup action needs a full read
+  to translate faithfully. Uses the same three pointer-key fields already on
+  `LinkedRecord` (`pointer_16`/`pointer_12`/`pointer_0e`).
 - `35c52` (DS `516d`): entity placement/re-insertion driver — the counterpart to
   the cleanup driver `35ba7`, over the same gather work array `516d:01a8`. Full
   analysis; a thin loop whose per-entity ops are covered or boundary: for each
