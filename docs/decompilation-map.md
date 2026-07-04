@@ -1752,6 +1752,10 @@ translation.
   back at the record. The DOS routine prepends to the global head at `4057:0131`;
   the head is a parameter here so the caller supplies whichever list. Invalid
   record indices are a no-op, matching the DOS null-record guard.
+- `qmajik::game::map::{clamp_grid_x, clamp_grid_y}`: translations of the
+  full-grid coordinate clamps `20b97` (x to `0..=0x63`) and `20bc4` (y to
+  `0..=0x31`). Negatives clamp to `0`, over-max values to the max. These bound
+  the whole grid including the border, unlike the playable `1..=0x62`/`1..=0x30`.
 - `qmajik::game::map::count_code_2_neighbors_of_code_2_tile`: translation of the
   code-2 neighbor counter `1e26a`. When the center tile is terrain code 2 it
   counts how many of the eight surrounding tiles are also code 2, else returns

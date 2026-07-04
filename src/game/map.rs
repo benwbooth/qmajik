@@ -220,6 +220,34 @@ pub fn clear_map_tile_feature_chain(
     })
 }
 
+/// Full-grid coordinate clamp maxima: x `0..=0x63` (`20b97`), y `0..=0x31`
+/// (`20bc4`) — one less than `MAP_WIDTH`/`MAP_HEIGHT`, i.e. the whole grid
+/// including the border (unlike the playable range `1..=0x62`/`1..=0x30`).
+pub const GRID_X_MAX: i16 = 0x63;
+pub const GRID_Y_MAX: i16 = 0x31;
+
+/// Translation of the grid-x clamp `20b97`. It clamps a signed coordinate to
+/// `0..=0x63`: negatives become `0`, values above `0x63` become `0x63`.
+pub fn clamp_grid_x(value: i16) -> i16 {
+    let value = if value < 0 { 0 } else { value };
+    if value > GRID_X_MAX {
+        GRID_X_MAX
+    } else {
+        value
+    }
+}
+
+/// Translation of the grid-y clamp `20bc4`. It clamps a signed coordinate to
+/// `0..=0x31`: negatives become `0`, values above `0x31` become `0x31`.
+pub fn clamp_grid_y(value: i16) -> i16 {
+    let value = if value < 0 { 0 } else { value };
+    if value > GRID_Y_MAX {
+        GRID_Y_MAX
+    } else {
+        value
+    }
+}
+
 /// Terrain code every tile in the 3x3 block must hold for `2e64c` to return `1`.
 pub const SURROUNDING_TERRAIN_MATCH_CODE: u16 = 3;
 
@@ -413,6 +441,19 @@ mod tests {
         assert_eq!(map.tile_cell(Position::new(6, 6)).unwrap().word6, 2);
         assert_eq!(map.tile_cell(Position::new(7, 7)).unwrap().word6, 4);
         assert_eq!(map.tile_cell(Position::new(99, 49)).unwrap().word6, 2);
+    }
+
+    #[test]
+    fn clamp_grid_coordinates_bound_full_grid() {
+        assert_eq!(clamp_grid_x(-5), 0);
+        assert_eq!(clamp_grid_x(50), 50);
+        assert_eq!(clamp_grid_x(0x63), 0x63);
+        assert_eq!(clamp_grid_x(200), 0x63);
+
+        assert_eq!(clamp_grid_y(-1), 0);
+        assert_eq!(clamp_grid_y(25), 25);
+        assert_eq!(clamp_grid_y(0x31), 0x31);
+        assert_eq!(clamp_grid_y(100), 0x31);
     }
 
     #[test]
