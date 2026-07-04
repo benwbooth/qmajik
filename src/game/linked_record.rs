@@ -6,6 +6,9 @@ pub struct LinkedRecord {
     pub word_0e: u16,
     /// Record flags word `+0x10`.
     pub word_10: u16,
+    /// Record pointer field `+0x16/+0x18` (a far pointer used as a lookup key by
+    /// `3441c`), modeled as the referenced record index.
+    pub pointer_16: Option<usize>,
 }
 
 /// Record flag `+0x10 & 0x01`: the record folds into its predecessor's span
@@ -175,6 +178,31 @@ pub fn remove_record_with_head_holder(records: &mut [LinkedRecord], anchor: usiz
     removed.previous = None;
 }
 
+/// Translation of the find-and-remove-by-key helper `3441c`. It walks the list
+/// held by `anchor` (starting at `anchor.next`) for the first record whose
+/// `pointer_16` key (`+0x16/+0x18`) equals `key`, removes it via the head-holder
+/// remove (`337f:0d64` == `34554` == [`remove_record_with_head_holder`]), and
+/// returns its index; returns `None` when no record matches or `anchor` is
+/// out of range.
+pub fn find_and_remove_record_by_pointer_16(
+    records: &mut [LinkedRecord],
+    anchor: usize,
+    key: Option<usize>,
+) -> Option<usize> {
+    let mut cursor = records.get(anchor)?.next;
+
+    while let Some(index) = cursor {
+        let record = records.get(index)?;
+        if record.pointer_16 == key {
+            remove_record_with_head_holder(records, anchor, index);
+            return Some(index);
+        }
+        cursor = record.next;
+    }
+
+    None
+}
+
 fn find_first_by(
     records: &[LinkedRecord],
     mut cursor: Option<usize>,
@@ -204,6 +232,7 @@ mod tests {
                 word_08: 7,
                 word_0e: 40,
                 word_10: 0,
+                pointer_16: None,
             },
             LinkedRecord {
                 next: None,
@@ -211,6 +240,7 @@ mod tests {
                 word_08: 7,
                 word_0e: 20,
                 word_10: 0,
+                pointer_16: None,
             },
             LinkedRecord {
                 next: Some(1),
@@ -218,6 +248,7 @@ mod tests {
                 word_08: 9,
                 word_0e: 30,
                 word_10: 0,
+                pointer_16: None,
             },
             LinkedRecord {
                 next: None,
@@ -225,6 +256,7 @@ mod tests {
                 word_08: 7,
                 word_0e: 30,
                 word_10: 0,
+                pointer_16: None,
             },
         ]
     }
@@ -259,6 +291,7 @@ mod tests {
             word_08: 1,
             word_0e: 2,
             word_10: 0,
+            pointer_16: None,
         }];
 
         assert_eq!(find_first_by_primary_word(&records, Some(0), 3), None);
@@ -271,6 +304,7 @@ mod tests {
             word_08: 0,
             word_0e: 0,
             word_10,
+            pointer_16: None,
         }
     }
 
@@ -466,5 +500,56 @@ mod tests {
         remove_record_with_head_holder(&mut records, 0, 99);
 
         assert_eq!(records[0].next, Some(0));
+    }
+
+    fn keyed_record(
+        next: Option<usize>,
+        previous: Option<usize>,
+        key: Option<usize>,
+    ) -> LinkedRecord {
+        LinkedRecord {
+            next,
+            previous,
+            word_08: 0,
+            word_0e: 0,
+            word_10: 0,
+            pointer_16: key,
+        }
+    }
+
+    #[test]
+    fn find_and_remove_record_by_pointer_16_removes_matching_middle_node() {
+        // holder 0 -> node 1(key 10) -> node 2(key 20) -> node 3(key 30).
+        let mut records = [
+            keyed_record(Some(1), None, None),
+            keyed_record(Some(2), None, Some(10)),
+            keyed_record(Some(3), Some(1), Some(20)),
+            keyed_record(None, Some(2), Some(30)),
+        ];
+
+        let removed = find_and_remove_record_by_pointer_16(&mut records, 0, Some(20));
+
+        assert_eq!(removed, Some(2));
+        assert_eq!(records[0].next, Some(1)); // holder head unchanged
+        assert_eq!(records[1].next, Some(3)); // 1 now links past removed 2
+        assert_eq!(records[3].previous, Some(1));
+        assert_eq!(records[2].next, None); // removed record cleared
+        assert_eq!(records[2].previous, None);
+    }
+
+    #[test]
+    fn find_and_remove_record_by_pointer_16_returns_none_when_absent() {
+        let mut records = [
+            keyed_record(Some(1), None, None),
+            keyed_record(None, None, Some(10)),
+        ];
+
+        assert_eq!(
+            find_and_remove_record_by_pointer_16(&mut records, 0, Some(999)),
+            None
+        );
+        // List untouched.
+        assert_eq!(records[0].next, Some(1));
+        assert_eq!(records[1].next, None);
     }
 }

@@ -1788,6 +1788,13 @@ translation.
   instead of `[bp+0x0e]`), so the returned y is unclamped and raw y `>= 0x31`
   forces the x output to `0x30`. Bug reproduction pending Ph5.5 emulator
   confirmation.
+- `qmajik::game::linked_record::find_and_remove_record_by_pointer_16`:
+  translation of the find-and-remove-by-key helper `3441c`. It walks the list
+  held by an anchor (from `anchor.next`) for the first record whose `+0x16/+0x18`
+  pointer key (new `LinkedRecord::pointer_16` field) equals the search key,
+  removes it via the head-holder remove (`337f:0d64` == `34554` ==
+  `remove_record_with_head_holder`), and returns its index — or `None` when no
+  record matches. Single DOS caller.
 - `qmajik::game::linked_record::remove_record_with_head_holder`: translation of
   the head-holder remove helper `36134`. It unlinks a record from a `+0x00/+0x02`
   next / `+0x04/+0x06` previous doubly-linked list — advances the head-holder
