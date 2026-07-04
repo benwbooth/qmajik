@@ -6,6 +6,16 @@ pub fn one_to_inclusive(limit: u16, raw_random: u16) -> u16 {
     }
 }
 
+/// Translation of the centered random helper `07a8d`. It rolls
+/// [`one_to_inclusive`] on `range` (`07a53`), adds `base`, then subtracts the
+/// signed `range / 2`, yielding a value centered on `base` with spread up to
+/// ±`range/2`. The DOS routine uses 16-bit wrapping arithmetic and a signed
+/// division for the half-range.
+pub fn centered_roll(base: i16, range: i16, raw_random: u16) -> i16 {
+    let roll = one_to_inclusive(range as u16, raw_random) as i16;
+    roll.wrapping_add(base).wrapping_sub(range / 2)
+}
+
 pub fn roll_sum_with(
     base: u16,
     count: i16,
@@ -27,6 +37,20 @@ pub fn roll_sum_with(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn centered_roll_centers_on_base() {
+        // range 6 -> half 3; roll is one_to_inclusive(6, raw) = raw%6 + 1.
+        assert_eq!(centered_roll(10, 6, 0), 8); // roll 1 -> 1 + 10 - 3
+        assert_eq!(centered_roll(10, 6, 3), 11); // roll 4 -> 4 + 10 - 3
+        assert_eq!(centered_roll(10, 6, 5), 13); // roll 6 -> 6 + 10 - 3
+    }
+
+    #[test]
+    fn centered_roll_range_zero_rolls_one() {
+        // one_to_inclusive(0, _) == 1, half == 0.
+        assert_eq!(centered_roll(10, 0, 42), 11);
+    }
 
     #[test]
     fn zero_limit_returns_one_like_original() {

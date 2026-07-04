@@ -1374,6 +1374,10 @@ translation.
   of aux overlay reset `0565b`.
 - `qmajik::game::rng::one_to_inclusive`: translation of helper `07a53`,
   expressed as `raw_random % limit + 1` with the original zero-limit behavior.
+- `qmajik::game::rng::centered_roll`: translation of the centered random helper
+  `07a8d`. It rolls `one_to_inclusive` on `range` (`07a53`), adds `base`, then
+  subtracts the signed `range / 2`, yielding a value centered on `base` with
+  spread up to ±range/2 (16-bit wrapping arithmetic, signed half-range).
 - `qmajik::game::rng::roll_sum_with`: translation of helper `05923`, the
   base-plus-summed-rolls helper used by spawn effect generation.
 - `qmajik::game::direction::Direction::from_delta`: translation of helper
