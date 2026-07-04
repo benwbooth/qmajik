@@ -53,6 +53,16 @@ pub struct SpawnVariantRecord {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct EncounterActorVariantRecord {
+    pub minimum_depth_byte_15: u8,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct EncounterActorSubtypeRecord {
+    pub minimum_depth_byte_04: u8,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub struct SpawnChildDefinition {
     pub minimum_depth_word_06: i16,
 }
@@ -259,6 +269,52 @@ pub fn spawn_variant_count_for_depth(
         };
 
         if i16::from(variant.minimum_depth_byte_12) > depth {
+            break;
+        }
+
+        count += 1;
+    }
+
+    count
+}
+
+pub fn encounter_actor_variant_count_for_depth(
+    variants: &[EncounterActorVariantRecord],
+    variant_limit: usize,
+    depth: i16,
+) -> usize {
+    let mut count = 0;
+    while count < variant_limit {
+        let Some(variant) = variants.get(count) else {
+            break;
+        };
+
+        if i16::from(variant.minimum_depth_byte_15) > depth {
+            break;
+        }
+
+        count += 1;
+    }
+
+    count
+}
+
+pub fn encounter_actor_subtype_count_for_depth(
+    subtype_indices: &[u16],
+    subtype_records: &[EncounterActorSubtypeRecord],
+    depth: i16,
+) -> usize {
+    let mut count = 0;
+    while let Some(subtype_index) = subtype_indices
+        .get(count)
+        .copied()
+        .filter(|subtype_index| *subtype_index != 0)
+    {
+        let Some(subtype) = subtype_records.get(usize::from(subtype_index)) else {
+            break;
+        };
+
+        if i16::from(subtype.minimum_depth_byte_04) > depth {
             break;
         }
 
@@ -1415,6 +1471,90 @@ mod tests {
         assert_eq!(spawn_variant_count_for_depth(&VARIANTS, 4, 5), 2);
         assert_eq!(spawn_variant_count_for_depth(&VARIANTS, 2, 20), 2);
         assert_eq!(spawn_variant_count_for_depth(&VARIANTS, 9, 20), 4);
+    }
+
+    #[test]
+    fn encounter_actor_variant_count_for_depth_matches_original_limit_and_threshold() {
+        let variants = [
+            EncounterActorVariantRecord {
+                minimum_depth_byte_15: 1,
+            },
+            EncounterActorVariantRecord {
+                minimum_depth_byte_15: 4,
+            },
+            EncounterActorVariantRecord {
+                minimum_depth_byte_15: 9,
+            },
+            EncounterActorVariantRecord {
+                minimum_depth_byte_15: 2,
+            },
+        ];
+
+        assert_eq!(encounter_actor_variant_count_for_depth(&variants, 4, 0), 0);
+        assert_eq!(encounter_actor_variant_count_for_depth(&variants, 4, 1), 1);
+        assert_eq!(encounter_actor_variant_count_for_depth(&variants, 4, 4), 2);
+        assert_eq!(encounter_actor_variant_count_for_depth(&variants, 2, 20), 2);
+        assert_eq!(encounter_actor_variant_count_for_depth(&variants, 9, 20), 4);
+    }
+
+    #[test]
+    fn encounter_actor_subtype_count_for_depth_matches_original_zero_terminated_depth_scan() {
+        let subtype_records = [
+            EncounterActorSubtypeRecord {
+                minimum_depth_byte_04: 0,
+            },
+            EncounterActorSubtypeRecord {
+                minimum_depth_byte_04: 1,
+            },
+            EncounterActorSubtypeRecord {
+                minimum_depth_byte_04: 5,
+            },
+            EncounterActorSubtypeRecord {
+                minimum_depth_byte_04: 10,
+            },
+            EncounterActorSubtypeRecord {
+                minimum_depth_byte_04: 2,
+            },
+        ];
+        let subtype_indices = [1, 2, 3, 4, 0, 1];
+
+        assert_eq!(
+            encounter_actor_subtype_count_for_depth(&subtype_indices, &subtype_records, 0),
+            0
+        );
+        assert_eq!(
+            encounter_actor_subtype_count_for_depth(&subtype_indices, &subtype_records, 1),
+            1
+        );
+        assert_eq!(
+            encounter_actor_subtype_count_for_depth(&subtype_indices, &subtype_records, 5),
+            2
+        );
+        assert_eq!(
+            encounter_actor_subtype_count_for_depth(&subtype_indices, &subtype_records, 30),
+            4
+        );
+        assert_eq!(
+            encounter_actor_subtype_count_for_depth(&[0, 1], &subtype_records, 30),
+            0
+        );
+    }
+
+    #[test]
+    fn encounter_actor_subtype_count_for_depth_stops_at_missing_safe_rust_definition() {
+        let subtype_records = [
+            EncounterActorSubtypeRecord {
+                minimum_depth_byte_04: 0,
+            },
+            EncounterActorSubtypeRecord {
+                minimum_depth_byte_04: 1,
+            },
+        ];
+
+        assert_eq!(
+            encounter_actor_subtype_count_for_depth(&[1, 7, 0], &subtype_records, 30),
+            1
+        );
     }
 
     #[test]

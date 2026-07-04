@@ -850,6 +850,16 @@ translation.
   actor-name pointer through the same kind/subtype string table used by the
   normal description path, copies that name to a stack buffer, appends the
   recovered ` corpse` suffix at `45d5:41da`, and returns the composed text.
+- `0fa7f`: encounter actor variant depth-count helper. It selects the actor
+  kind/category table row at `45d5:3144 + kind * 12`, walks 50-byte actor
+  variant records from the row's pointer, and counts records while byte `+15`
+  is less than or equal to the supplied signed depth and the count remains
+  below the row limit word at `45d5:3148 + kind * 12`.
+- `0fad1`: encounter actor subtype depth-count helper. It reads the selected
+  actor variant's word-list pointer at variant `+04`, treats zero words as the
+  list terminator, resolves each nonzero word as an index into the 5-byte
+  subtype definition table, and counts entries while subtype byte `+04` is
+  less than or equal to the supplied signed depth.
 - `0f9b9`: encounter-group leader effect helper used by the actor generation
   flow near `0fd1e`. It allocates and prepends a child effect with fixed kind
   `0x8092`, fixed effect code `0x03f3`, word `+12` copied from the actor power
@@ -1454,6 +1464,11 @@ translation.
   `spawn_adventure_object_effects` wires those translated pieces
   into the selected adventure-object effect pipeline, including selector and
   random-finalization descriptor skips and marker-gated sign finalization.
+  `encounter_actor_variant_count_for_depth` and
+  `encounter_actor_subtype_count_for_depth` translate the actor generation
+  depth-count helpers at `0fa7f` and `0fad1`, preserving row limits,
+  zero-terminated subtype lists, first-too-deep stopping, and safe handling
+  for missing Rust table entries.
   `allocate_spawn_descriptor_children`
   translates the descriptor allocation loop from `0ec48..0ed25`, including
   zero-terminated group scanning, descriptor continuation chains, high-bit
