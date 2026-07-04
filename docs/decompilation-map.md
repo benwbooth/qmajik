@@ -1825,6 +1825,18 @@ translation.
   instead of `[bp+0x0e]`), so the returned y is unclamped and raw y `>= 0x31`
   forces the x output to `0x30`. Bug reproduction pending Ph5.5 emulator
   confirmation.
+- `21379` (DS `4ca5`): tile-object quantity adjuster. Fully analyzed, pending
+  the tile-object subsystem (object record type + create/attach/remove helpers).
+  It bounds-checks `(x, y)` via `09854`; on success it walks the tile's `word4`
+  feature chain (indexed through table `40ac:0012` by `tile.word4`) searching for
+  an object of kind `+0x08 == arg_0a` via `0x6818` (== `find_first_by_primary_word`).
+  If none is found it allocates one of that kind via `21b3:00f9` and attaches it
+  to the tile via `0af5:019e`. It then adds `arg_0c * arg_0e` to the object
+  quantity word `+0x12`; if the result is `0` it detaches the object via
+  `0af5:0004`. Finally it sets aux-cell flag `0x1` at `(x, y)` (dirty mark) and
+  returns `0`. The quantity arithmetic and create-if-missing / remove-if-zero
+  policy are the gameplay core; the create/attach/detach helpers and the object
+  record layout are the boundary to model next.
 - `35af6` (DS `516d`, one caller): entity-reference gather. Fully analyzed,
   pending the dedicated entity record type (its `+0x0e/+0x10` fields overlap the
   generic `LinkedRecord` words). It stores the target `A` at index 0 of the
