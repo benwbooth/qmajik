@@ -1031,6 +1031,12 @@ translation.
   `0x8059`, `0x8005`, `0x809c`, `0x043d`, `0x8028`). For each table entry it
   removes only the first matching child effect through `041d:2a22`, if present,
   and returns zero.
+- `0f48:333b` (`127bb` flat): spawned-record unlink and cleanup helper. It
+  rewires the removed record's previous neighbor to the removed record's next
+  pointer, rewires the next neighbor back to the previous pointer, calls
+  `337f:0767` with the removed record's owned child/effect head from words
+  `+14/+16`, then calls `337f:06be` with the removed record itself and returns
+  zero. The helper does not clear the removed record's own next/previous fields.
 - `0f486`: interaction/inspect alignment-name helper. It checks the actor for
   illusion/disguise effect code `0x043d`; when present it rolls `07a53(9)` and
   uses the one-based result minus one as an index into the nine-entry alignment
@@ -1766,6 +1772,10 @@ translation.
   `spawn_adventure_object_effects` wires those translated pieces
   into the selected adventure-object effect pipeline, including selector and
   random-finalization descriptor skips and marker-gated sign finalization.
+  `unlink_spawned_record_and_plan_cleanup` translates the record unlink and
+  cleanup call plan from `0f48:333b`, preserving neighbor rewiring, owned-child
+  cleanup before record cleanup, and the original no-clear behavior for the
+  removed record's own links.
   `encounter_actor_variant_count_for_depth` and
   `encounter_actor_subtype_count_for_depth` translate the actor generation
   depth-count helpers at `0fa7f` and `0fad1`, preserving row limits,

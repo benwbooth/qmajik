@@ -600,6 +600,20 @@ pub struct SpawnedRecord {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum SpawnedRecordCleanupStep {
+    CleanupOwnedChildChain { child_head: Option<usize> },
+    CleanupSpawnedRecord { record_index: usize },
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct SpawnedRecordRemovalCleanup {
+    pub previous_neighbor_updated: Option<usize>,
+    pub next_neighbor_updated: Option<usize>,
+    pub cleanup_steps: [SpawnedRecordCleanupStep; 2],
+    pub dos_return: u16,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct SpawnEffectSpec {
     pub word_08: u16,
     pub word_0a: u16,
@@ -2011,6 +2025,41 @@ pub fn insert_spawned_record_after_head(
 
     records.push(record);
     new_index
+}
+
+pub fn unlink_spawned_record_and_plan_cleanup(
+    records: &mut [SpawnedRecord],
+    record_index: usize,
+) -> Option<SpawnedRecordRemovalCleanup> {
+    let record = *records.get(record_index)?;
+    let previous = record.previous;
+    let next = record.next;
+
+    if let Some(previous) = previous {
+        records.get(previous)?;
+    }
+    if let Some(next) = next {
+        records.get(next)?;
+    }
+
+    if let Some(previous) = previous {
+        records[previous].next = next;
+    }
+    if let Some(next) = next {
+        records[next].previous = previous;
+    }
+
+    Some(SpawnedRecordRemovalCleanup {
+        previous_neighbor_updated: previous,
+        next_neighbor_updated: next,
+        cleanup_steps: [
+            SpawnedRecordCleanupStep::CleanupOwnedChildChain {
+                child_head: record.child_head,
+            },
+            SpawnedRecordCleanupStep::CleanupSpawnedRecord { record_index },
+        ],
+        dos_return: 0,
+    })
 }
 
 pub fn allocate_detached_spawn_child(
@@ -5049,6 +5098,109 @@ mod tests {
         assert_eq!(records[1].next, None);
         assert_eq!(records[1].previous, Some(2));
         assert_eq!(records[1].flags_10, 0);
+    }
+
+    #[test]
+    fn unlink_spawned_record_plans_child_then_record_cleanup() {
+        let mut records = [
+            SpawnedRecord {
+                next: Some(1),
+                ..SpawnedRecord::default()
+            },
+            SpawnedRecord {
+                next: Some(2),
+                previous: Some(0),
+                child_head: Some(7),
+                ..SpawnedRecord::default()
+            },
+            SpawnedRecord {
+                previous: Some(1),
+                ..SpawnedRecord::default()
+            },
+        ];
+
+        assert_eq!(
+            unlink_spawned_record_and_plan_cleanup(&mut records, 1),
+            Some(SpawnedRecordRemovalCleanup {
+                previous_neighbor_updated: Some(0),
+                next_neighbor_updated: Some(2),
+                cleanup_steps: [
+                    SpawnedRecordCleanupStep::CleanupOwnedChildChain {
+                        child_head: Some(7),
+                    },
+                    SpawnedRecordCleanupStep::CleanupSpawnedRecord { record_index: 1 },
+                ],
+                dos_return: 0,
+            })
+        );
+
+        assert_eq!(records[0].next, Some(2));
+        assert_eq!(records[2].previous, Some(0));
+        assert_eq!(records[1].previous, Some(0));
+        assert_eq!(records[1].next, Some(2));
+    }
+
+    #[test]
+    fn unlink_spawned_record_handles_head_and_tail_neighbors() {
+        let mut head_records = [
+            SpawnedRecord {
+                next: Some(1),
+                child_head: Some(4),
+                ..SpawnedRecord::default()
+            },
+            SpawnedRecord {
+                previous: Some(0),
+                ..SpawnedRecord::default()
+            },
+        ];
+
+        let head_cleanup = unlink_spawned_record_and_plan_cleanup(&mut head_records, 0).unwrap();
+        assert_eq!(head_cleanup.previous_neighbor_updated, None);
+        assert_eq!(head_cleanup.next_neighbor_updated, Some(1));
+        assert_eq!(head_records[1].previous, None);
+
+        let mut tail_records = [
+            SpawnedRecord {
+                next: Some(1),
+                ..SpawnedRecord::default()
+            },
+            SpawnedRecord {
+                previous: Some(0),
+                ..SpawnedRecord::default()
+            },
+        ];
+
+        let tail_cleanup = unlink_spawned_record_and_plan_cleanup(&mut tail_records, 1).unwrap();
+        assert_eq!(tail_cleanup.previous_neighbor_updated, Some(0));
+        assert_eq!(tail_cleanup.next_neighbor_updated, None);
+        assert_eq!(tail_records[0].next, None);
+    }
+
+    #[test]
+    fn unlink_spawned_record_rejects_invalid_neighbor_without_mutation() {
+        let mut records = [
+            SpawnedRecord {
+                next: Some(1),
+                ..SpawnedRecord::default()
+            },
+            SpawnedRecord {
+                next: Some(99),
+                previous: Some(0),
+                ..SpawnedRecord::default()
+            },
+        ];
+        let original = records;
+
+        assert_eq!(
+            unlink_spawned_record_and_plan_cleanup(&mut records, 1),
+            None
+        );
+        assert_eq!(records, original);
+        assert_eq!(
+            unlink_spawned_record_and_plan_cleanup(&mut records, 99),
+            None
+        );
+        assert_eq!(records, original);
     }
 
     #[test]
