@@ -967,8 +967,18 @@ translation.
   at `+1c/+1e`, it scans all 16 related record slots, places each occupied slot
   at the death position through the same helper, clears the slot, and clears
   block alias words `+04/+06` for matching slot `0` and `+08/+0a` for matching
-  slot `1`. Later slices in this routine handle the remaining map/object
-  removal, dropped object creation, and actor-list unlinking.
+  slot `1`. The next translated slice checks defeated actor definition byte
+  `+21 & 0x04`; when clear, it calls the remains/object helper `0d01:172c`
+  with the death position, actor power byte `+28`, and a power bucket
+  `(power / 9) + 1` that the helper normalizes back to one when above eight.
+  It then rolls `07a53(20)` and, on rolls below eight, calls the translated
+  adventure-object allocator profile `0d01:17b6` with fixed family/category/
+  variant zero, actor power as depth, fixed effect word zero, and automatic
+  child-group selection. Successful random death drops receive marker effect
+  `0x008d` carrying the defeated actor kind/archetype before the record is
+  placed at the death position through `0af5:1e4d`. Later slices in this
+  routine handle the remaining target cleanup, map/object removal, and
+  actor-list unlinking.
 - `0f486`: interaction/inspect alignment-name helper. It checks the actor for
   illusion/disguise effect code `0x043d`; when present it rolls `07a53(9)` and
   uses the one-based result minus one as an index into the nine-entry alignment
@@ -1084,14 +1094,17 @@ translation.
 - `qmajik::game::death::{
   plan_actor_death_entry, plan_actor_death_visible_notice,
   cleanup_actor_death_carried_inventory, cleanup_actor_death_related_record_slots,
+  plan_actor_death_remains_creation, plan_actor_death_random_drop,
   apply_actor_death_special_defeat_player_flag_clear}`: translation of the
-  entry and three mid-routine state/message/record-cleanup slices of actor death cleanup
+  entry and mid-routine state/message/record-cleanup/object-creation slices of actor death cleanup
   `0f48:1a4b`, including the disabled-actor early return, player-death
   prompt/sound/escape-key loop plan, player-only defeated actor experience
   award with dword wrapping, player experience display refresh, actor
   advancement call, the tamed/pet mistreatment warning path, the random
   defeated-actor death notice table and visibility-gated flush, carried
-  inventory and related-record placement/clearing at the death position, and
+  inventory and related-record placement/clearing at the death position,
+  remains/object helper call planning, random death-drop spawn/marker/placement
+  planning, and
   the special defeated-kind/archetype rule that clears player flag byte
   `+30 & 0x04`.
 - `qmajik::game::map::Position::is_playable`: translation of bounds check

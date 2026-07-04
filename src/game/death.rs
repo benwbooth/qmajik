@@ -1,4 +1,7 @@
-use crate::game::sound::{OriginalSoundEffect, PLAYER_DEATH_SOUND_SELECTOR};
+use crate::game::{
+    sound::{OriginalSoundEffect, PLAYER_DEATH_SOUND_SELECTOR},
+    spawn::{AdventureObjectSpawnRequest, SpawnEffectSpec, SPAWN_AUTO_INDEX},
+};
 
 pub const ACTOR_DEATH_DISABLED_FLAG: u8 = 0x80;
 pub const ACTOR_DEATH_ESCAPE_KEY: u16 = 0x1b;
@@ -8,6 +11,17 @@ pub const ACTOR_DEATH_SPECIAL_ARCHETYPE: u8 = 0x11;
 pub const ACTOR_DEATH_SPECIAL_PLAYER_FLAG_CLEAR_MASK: u8 = 0x04;
 pub const ACTOR_DEATH_NOTICE_PHRASE_ROLL_LIMIT: u16 = 7;
 pub const ACTOR_DEATH_RELATED_RECORD_SLOT_COUNT: usize = 0x10;
+pub const ACTOR_DEATH_REMAINS_SUPPRESS_FLAG: u8 = 0x04;
+pub const ACTOR_DEATH_REMAINS_POWER_BUCKET_DIVISOR: u16 = 9;
+pub const ACTOR_DEATH_REMAINS_POWER_BUCKET_BONUS: u16 = 1;
+pub const ACTOR_DEATH_REMAINS_HELPER_SPAWN_COUNT_CAP: u16 = 8;
+pub const ACTOR_DEATH_RANDOM_DROP_ROLL_LIMIT: u16 = 0x14;
+pub const ACTOR_DEATH_RANDOM_DROP_ACCEPT_MAX_EXCLUSIVE: u16 = 0x08;
+pub const ACTOR_DEATH_RANDOM_DROP_FAMILY_SELECTOR: i16 = 0;
+pub const ACTOR_DEATH_RANDOM_DROP_CATEGORY_INDEX: i16 = 0;
+pub const ACTOR_DEATH_RANDOM_DROP_VARIANT_INDEX: i16 = 0;
+pub const ACTOR_DEATH_RANDOM_DROP_EFFECT_WORD: i16 = 0;
+pub const ACTOR_DEATH_RANDOM_DROP_MARKER_KIND: u16 = 0x008d;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ActorDeathMessage {
@@ -57,6 +71,29 @@ pub struct ActorDeathMapPosition {
 pub struct ActorDeathRecordPlacementCall {
     pub record_index: usize,
     pub position: ActorDeathMapPosition,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ActorDeathRemainsCreationCall {
+    pub actor_power: u8,
+    pub requested_remains_count: u16,
+    pub helper_spawn_count: u16,
+    pub position: ActorDeathMapPosition,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ActorDeathRandomDropMarkerAttachmentCall {
+    pub drop_record_index: usize,
+    pub marker_effect: SpawnEffectSpec,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ActorDeathRandomDropPlan {
+    pub roll_1_to_20: u16,
+    pub spawn_request: Option<AdventureObjectSpawnRequest>,
+    pub allocated_drop_record_index: Option<usize>,
+    pub marker_attachment_call: Option<ActorDeathRandomDropMarkerAttachmentCall>,
+    pub placement_call: Option<ActorDeathRecordPlacementCall>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -348,6 +385,117 @@ pub fn cleanup_actor_death_related_record_slots(
     }
 
     cleanups
+}
+
+/// Recovered from the defeated-actor remains creation call at `0f48:1d55`.
+///
+/// Actor definition byte `+21 & 0x04` suppresses this helper. Otherwise the
+/// defeated actor's power byte chooses how many remains/object records the
+/// helper should try to create at the death position. The called helper also
+/// normalizes counts above eight back to one before it spawns records.
+pub fn plan_actor_death_remains_creation(
+    actor_definition_flags_21: u8,
+    actor_power: u8,
+    death_position: ActorDeathMapPosition,
+) -> Option<ActorDeathRemainsCreationCall> {
+    if actor_definition_flags_21 & ACTOR_DEATH_REMAINS_SUPPRESS_FLAG != 0 {
+        return None;
+    }
+
+    let requested_remains_count = u16::from(actor_power) / ACTOR_DEATH_REMAINS_POWER_BUCKET_DIVISOR
+        + ACTOR_DEATH_REMAINS_POWER_BUCKET_BONUS;
+    let helper_spawn_count = if requested_remains_count > ACTOR_DEATH_REMAINS_HELPER_SPAWN_COUNT_CAP
+    {
+        1
+    } else {
+        requested_remains_count
+    };
+
+    Some(ActorDeathRemainsCreationCall {
+        actor_power,
+        requested_remains_count,
+        helper_spawn_count,
+        position: death_position,
+    })
+}
+
+pub const fn actor_death_random_drop_spawn_request(actor_power: u8) -> AdventureObjectSpawnRequest {
+    AdventureObjectSpawnRequest {
+        family_selector_arg_06: ACTOR_DEATH_RANDOM_DROP_FAMILY_SELECTOR,
+        category_index_arg_08: ACTOR_DEATH_RANDOM_DROP_CATEGORY_INDEX,
+        variant_index_arg_0a: ACTOR_DEATH_RANDOM_DROP_VARIANT_INDEX,
+        depth_arg_0c: actor_power as i16,
+        effect_word_arg_0e: ACTOR_DEATH_RANDOM_DROP_EFFECT_WORD,
+        child_group_arg_10: SPAWN_AUTO_INDEX,
+    }
+}
+
+pub const fn actor_death_random_drop_marker_effect(
+    defeated_actor_kind: u8,
+    defeated_actor_archetype: u8,
+) -> SpawnEffectSpec {
+    SpawnEffectSpec {
+        word_08: ACTOR_DEATH_RANDOM_DROP_MARKER_KIND,
+        word_0a: 0,
+        word_0e: 0,
+        word_10: defeated_actor_kind as u16,
+        word_12: defeated_actor_archetype as u16,
+    }
+}
+
+/// Recovered from the random death-drop branch at `0f48:1dba`.
+///
+/// The original rolls `07a53(20)` and only asks the adventure-object allocator
+/// for a drop when the one-based roll is below eight. When allocation succeeds
+/// it prepends a marker effect carrying the defeated actor kind/archetype, then
+/// places the spawned record at the death position.
+pub fn plan_actor_death_random_drop<F, A>(
+    defeated_actor_kind: u8,
+    defeated_actor_archetype: u8,
+    actor_power: u8,
+    death_position: ActorDeathMapPosition,
+    one_to_limit: &mut F,
+    allocate_drop: &mut A,
+) -> ActorDeathRandomDropPlan
+where
+    F: FnMut(u16) -> u16,
+    A: FnMut(AdventureObjectSpawnRequest) -> Option<usize>,
+{
+    let roll_1_to_20 = one_to_limit(ACTOR_DEATH_RANDOM_DROP_ROLL_LIMIT);
+    if roll_1_to_20 >= ACTOR_DEATH_RANDOM_DROP_ACCEPT_MAX_EXCLUSIVE {
+        return ActorDeathRandomDropPlan {
+            roll_1_to_20,
+            spawn_request: None,
+            allocated_drop_record_index: None,
+            marker_attachment_call: None,
+            placement_call: None,
+        };
+    }
+
+    let spawn_request = actor_death_random_drop_spawn_request(actor_power);
+    let allocated_drop_record_index = allocate_drop(spawn_request);
+    let marker_attachment_call = allocated_drop_record_index.map(|drop_record_index| {
+        ActorDeathRandomDropMarkerAttachmentCall {
+            drop_record_index,
+            marker_effect: actor_death_random_drop_marker_effect(
+                defeated_actor_kind,
+                defeated_actor_archetype,
+            ),
+        }
+    });
+    let placement_call =
+        allocated_drop_record_index.map(|record_index| ActorDeathRecordPlacementCall {
+            record_index,
+            position: death_position,
+        });
+
+    ActorDeathRandomDropPlan {
+        roll_1_to_20,
+        spawn_request: Some(spawn_request),
+        allocated_drop_record_index,
+        marker_attachment_call,
+        placement_call,
+    }
 }
 
 /// Recovered from `0f48:1c2b`.
@@ -698,6 +846,164 @@ mod tests {
         assert_eq!(
             related_slots.slot_records,
             [None; ACTOR_DEATH_RELATED_RECORD_SLOT_COUNT]
+        );
+    }
+
+    #[test]
+    fn actor_death_remains_creation_uses_power_bucket_and_position() {
+        for (actor_power, requested_remains_count) in [(0, 1), (8, 1), (9, 2), (17, 2), (18, 3)] {
+            assert_eq!(
+                plan_actor_death_remains_creation(0, actor_power, death_position()),
+                Some(ActorDeathRemainsCreationCall {
+                    actor_power,
+                    requested_remains_count,
+                    helper_spawn_count: requested_remains_count,
+                    position: death_position(),
+                })
+            );
+        }
+    }
+
+    #[test]
+    fn actor_death_remains_creation_honors_definition_suppress_flag() {
+        assert_eq!(
+            plan_actor_death_remains_creation(
+                ACTOR_DEATH_REMAINS_SUPPRESS_FLAG,
+                18,
+                death_position()
+            ),
+            None
+        );
+    }
+
+    #[test]
+    fn actor_death_remains_creation_keeps_helper_spawn_count_cap() {
+        assert_eq!(
+            plan_actor_death_remains_creation(0, 72, death_position()),
+            Some(ActorDeathRemainsCreationCall {
+                actor_power: 72,
+                requested_remains_count: 9,
+                helper_spawn_count: 1,
+                position: death_position(),
+            })
+        );
+    }
+
+    #[test]
+    fn actor_death_random_drop_skips_allocator_when_roll_misses() {
+        let mut roll_limits = Vec::new();
+        let mut allocation_calls = Vec::new();
+
+        let plan = plan_actor_death_random_drop(
+            4,
+            5,
+            18,
+            death_position(),
+            &mut |limit| {
+                roll_limits.push(limit);
+                ACTOR_DEATH_RANDOM_DROP_ACCEPT_MAX_EXCLUSIVE
+            },
+            &mut |request| {
+                allocation_calls.push(request);
+                Some(99)
+            },
+        );
+
+        assert_eq!(roll_limits, vec![ACTOR_DEATH_RANDOM_DROP_ROLL_LIMIT]);
+        assert!(allocation_calls.is_empty());
+        assert_eq!(
+            plan,
+            ActorDeathRandomDropPlan {
+                roll_1_to_20: ACTOR_DEATH_RANDOM_DROP_ACCEPT_MAX_EXCLUSIVE,
+                spawn_request: None,
+                allocated_drop_record_index: None,
+                marker_attachment_call: None,
+                placement_call: None,
+            }
+        );
+    }
+
+    #[test]
+    fn actor_death_random_drop_records_failed_spawn_attempt() {
+        let mut allocation_calls = Vec::new();
+        let expected_request = actor_death_random_drop_spawn_request(18);
+
+        let plan = plan_actor_death_random_drop(
+            4,
+            5,
+            18,
+            death_position(),
+            &mut |_| ACTOR_DEATH_RANDOM_DROP_ACCEPT_MAX_EXCLUSIVE - 1,
+            &mut |request| {
+                allocation_calls.push(request);
+                None
+            },
+        );
+
+        assert_eq!(allocation_calls, vec![expected_request]);
+        assert_eq!(
+            plan,
+            ActorDeathRandomDropPlan {
+                roll_1_to_20: ACTOR_DEATH_RANDOM_DROP_ACCEPT_MAX_EXCLUSIVE - 1,
+                spawn_request: Some(expected_request),
+                allocated_drop_record_index: None,
+                marker_attachment_call: None,
+                placement_call: None,
+            }
+        );
+    }
+
+    #[test]
+    fn actor_death_random_drop_attaches_marker_and_places_allocated_drop() {
+        let mut roll_limits = Vec::new();
+        let mut allocation_calls = Vec::new();
+        let expected_request = AdventureObjectSpawnRequest {
+            family_selector_arg_06: ACTOR_DEATH_RANDOM_DROP_FAMILY_SELECTOR,
+            category_index_arg_08: ACTOR_DEATH_RANDOM_DROP_CATEGORY_INDEX,
+            variant_index_arg_0a: ACTOR_DEATH_RANDOM_DROP_VARIANT_INDEX,
+            depth_arg_0c: 18,
+            effect_word_arg_0e: ACTOR_DEATH_RANDOM_DROP_EFFECT_WORD,
+            child_group_arg_10: SPAWN_AUTO_INDEX,
+        };
+
+        let plan = plan_actor_death_random_drop(
+            4,
+            5,
+            18,
+            death_position(),
+            &mut |limit| {
+                roll_limits.push(limit);
+                1
+            },
+            &mut |request| {
+                allocation_calls.push(request);
+                Some(55)
+            },
+        );
+
+        assert_eq!(roll_limits, vec![ACTOR_DEATH_RANDOM_DROP_ROLL_LIMIT]);
+        assert_eq!(allocation_calls, vec![expected_request]);
+        assert_eq!(
+            plan,
+            ActorDeathRandomDropPlan {
+                roll_1_to_20: 1,
+                spawn_request: Some(expected_request),
+                allocated_drop_record_index: Some(55),
+                marker_attachment_call: Some(ActorDeathRandomDropMarkerAttachmentCall {
+                    drop_record_index: 55,
+                    marker_effect: SpawnEffectSpec {
+                        word_08: ACTOR_DEATH_RANDOM_DROP_MARKER_KIND,
+                        word_0a: 0,
+                        word_0e: 0,
+                        word_10: 4,
+                        word_12: 5,
+                    },
+                }),
+                placement_call: Some(ActorDeathRecordPlacementCall {
+                    record_index: 55,
+                    position: death_position(),
+                }),
+            }
         );
     }
 
