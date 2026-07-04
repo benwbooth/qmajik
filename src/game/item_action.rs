@@ -484,6 +484,42 @@ pub struct LoadoutItemSelectionOutcome {
 /// inclusion in the continuation-effect menu `172e9`.
 pub const CONTINUATION_MENU_EFFECT_CODE: u16 = 0x0464;
 
+/// Linked-entity flag `+0x2d & 0x80`: the entity is hidden and is not placed by
+/// the linked-entity placement `2bbf6`.
+pub const LINKED_ENTITY_HIDDEN_FLAG: u16 = 0x0080;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct LinkedEntityPlacementPlan {
+    pub entity_record: usize,
+    /// Entity map position bytes `+0x2b/+0x2c`.
+    pub position: ActorMapPosition,
+    /// Entity byte `+0x2e` passed to the placement call.
+    pub extra_byte: u8,
+}
+
+/// Translation of the linked-entity placement `2bbf6`. It reads the actor's
+/// linked entity `+0x10`; if that pointer is null, or the entity's flag byte
+/// `+0x2d` has the hidden bit `0x80` set, it does nothing. Otherwise it plans a
+/// placement call (`0x21b3:0229`, a boundary) for the entity at its position
+/// bytes `+0x2b/+0x2c` with byte `+0x2e`. The DOS routine returns `0`.
+pub fn plan_linked_entity_placement(
+    linked_entity: Option<usize>,
+    entity_flags: u16,
+    entity_position: ActorMapPosition,
+    entity_extra: u8,
+) -> Option<LinkedEntityPlacementPlan> {
+    let entity_record = linked_entity?;
+    if entity_flags & LINKED_ENTITY_HIDDEN_FLAG != 0 {
+        return None;
+    }
+
+    Some(LinkedEntityPlacementPlan {
+        entity_record,
+        position: entity_position,
+        extra_byte: entity_extra,
+    })
+}
+
 /// Effect kind (`+0x08`) whose entries the callback-dispatch processor `34fc9`
 /// walks and dispatches through the callback table (`4ca5:16d1`).
 pub const EFFECT_CALLBACK_DISPATCH_KIND: u16 = 0x0408;
@@ -3908,6 +3944,34 @@ mod tests {
         assert_eq!(cleared, Vec::<usize>::new());
         // Untouched: no chain referenced it.
         assert_eq!(items[0].inventory_flags, ITEM_INVENTORY_MARK_FLAG);
+    }
+
+    #[test]
+    fn linked_entity_placement_gates_on_hidden_flag() {
+        // No linked entity -> nothing.
+        assert_eq!(
+            plan_linked_entity_placement(None, 0, ActorMapPosition::new(5, 6), 3),
+            None
+        );
+        // Hidden flag set -> nothing.
+        assert_eq!(
+            plan_linked_entity_placement(
+                Some(4),
+                LINKED_ENTITY_HIDDEN_FLAG,
+                ActorMapPosition::new(5, 6),
+                3
+            ),
+            None
+        );
+        // Visible -> placement plan.
+        assert_eq!(
+            plan_linked_entity_placement(Some(4), 0, ActorMapPosition::new(5, 6), 3),
+            Some(LinkedEntityPlacementPlan {
+                entity_record: 4,
+                position: ActorMapPosition::new(5, 6),
+                extra_byte: 3,
+            })
+        );
     }
 
     #[test]

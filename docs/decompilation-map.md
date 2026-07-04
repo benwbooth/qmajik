@@ -1675,6 +1675,11 @@ translation.
   `0x04` (`+0x10 &= 0xfffb`). Returns the cleared records in DOS visitation order
   (carried chain first, then loadout slots `0..0x0f`); the DOS routine returns
   `0`.
+- `qmajik::game::item_action::plan_linked_entity_placement`: translation of the
+  linked-entity placement `2bbf6`. It reads the actor's linked entity `+0x10`; if
+  that is null or the entity's flag byte `+0x2d` has the hidden bit `0x80` set it
+  does nothing, otherwise it plans a placement call (`0x21b3:0229`, a boundary)
+  for the entity at its position bytes `+0x2b/+0x2c` with byte `+0x2e`.
 - `qmajik::game::item_action::plan_effect_callback_dispatches`: translation of the
   dispatch-identification core of the callback processor `34fc9`. It walks a
   child-effect list, repeatedly finds the next kind-`0x408` effect (`0x6818` /
