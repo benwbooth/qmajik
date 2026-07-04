@@ -8,6 +8,7 @@ pub const ORIGINAL_SELECTION_MENU_BLANK_LINE: &str = " ";
 pub const ORIGINAL_SELECTION_MENU_DELIMITER: char = ':';
 pub const ORIGINAL_SELECTION_MENU_GRAPHICS_DRIVER_MODE_WORD: u16 = 2;
 pub const ORIGINAL_SELECTION_MENU_BACKDROP_COLUMNS: usize = 0x18;
+pub const ORIGINAL_SELECTION_MENU_TEXT_CLEAR_FIRST_ROW: usize = 1;
 pub const ORIGINAL_SELECTION_MENU_MAP_X_MAX: i16 = 0x63;
 pub const ORIGINAL_SELECTION_MENU_MAP_Y_MAX: i16 = 0x31;
 
@@ -74,6 +75,24 @@ pub struct SelectionMenuBackdropCaptureOutcome {
     pub dos_return: u16,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct SelectionMenuTextClearCell {
+    pub row: usize,
+    pub column: usize,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum SelectionMenuDisplayClearPlan {
+    GraphicsDriverRefresh,
+    TextGridCells(Vec<SelectionMenuTextClearCell>),
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SelectionMenuDisplayClearOutcome {
+    pub plan: SelectionMenuDisplayClearPlan,
+    pub dos_return: u16,
+}
+
 pub fn clear_selection_menu<T>(menu: &mut SelectionMenu<T>) -> SelectionMenuClearOutcome {
     let cleared_options = menu.options.len();
     menu.options.clear();
@@ -132,6 +151,30 @@ pub fn selection_menu_display_line(shortcut: char, detail_text: Option<&str>) ->
     }
 
     line
+}
+
+pub fn plan_selection_menu_display_clear(
+    original_display_mode_word: u16,
+    rows: usize,
+) -> SelectionMenuDisplayClearOutcome {
+    if original_display_mode_word == ORIGINAL_SELECTION_MENU_GRAPHICS_DRIVER_MODE_WORD {
+        return SelectionMenuDisplayClearOutcome {
+            plan: SelectionMenuDisplayClearPlan::GraphicsDriverRefresh,
+            dos_return: 0,
+        };
+    }
+
+    let mut cells = Vec::with_capacity(rows * ORIGINAL_SELECTION_MENU_BACKDROP_COLUMNS);
+    for row in ORIGINAL_SELECTION_MENU_TEXT_CLEAR_FIRST_ROW..rows.saturating_add(1) {
+        for column in 0..ORIGINAL_SELECTION_MENU_BACKDROP_COLUMNS {
+            cells.push(SelectionMenuTextClearCell { row, column });
+        }
+    }
+
+    SelectionMenuDisplayClearOutcome {
+        plan: SelectionMenuDisplayClearPlan::TextGridCells(cells),
+        dos_return: 0,
+    }
 }
 
 pub fn capture_selection_menu_text_backdrop<F>(
@@ -299,6 +342,55 @@ mod tests {
         assert_eq!(
             selection_menu_display_line('q', Some("quiver")),
             "q:quiver:"
+        );
+    }
+
+    #[test]
+    fn plan_selection_menu_display_clear_uses_graphics_refresh_in_graphics_driver_mode() {
+        assert_eq!(
+            plan_selection_menu_display_clear(ORIGINAL_SELECTION_MENU_GRAPHICS_DRIVER_MODE_WORD, 3),
+            SelectionMenuDisplayClearOutcome {
+                plan: SelectionMenuDisplayClearPlan::GraphicsDriverRefresh,
+                dos_return: 0,
+            }
+        );
+    }
+
+    #[test]
+    fn plan_selection_menu_display_clear_matches_original_text_grid_region() {
+        let outcome = plan_selection_menu_display_clear(0, 3);
+        let SelectionMenuDisplayClearPlan::TextGridCells(cells) = outcome.plan else {
+            panic!("expected text-grid clear cells");
+        };
+
+        assert_eq!(cells.len(), 3 * ORIGINAL_SELECTION_MENU_BACKDROP_COLUMNS);
+        assert_eq!(
+            cells.first(),
+            Some(&SelectionMenuTextClearCell { row: 1, column: 0 })
+        );
+        assert_eq!(
+            cells.get(23),
+            Some(&SelectionMenuTextClearCell { row: 1, column: 23 })
+        );
+        assert_eq!(
+            cells.get(24),
+            Some(&SelectionMenuTextClearCell { row: 2, column: 0 })
+        );
+        assert_eq!(
+            cells.last(),
+            Some(&SelectionMenuTextClearCell { row: 3, column: 23 })
+        );
+        assert_eq!(outcome.dos_return, 0);
+    }
+
+    #[test]
+    fn plan_selection_menu_display_clear_with_zero_rows_is_empty() {
+        assert_eq!(
+            plan_selection_menu_display_clear(1, 0),
+            SelectionMenuDisplayClearOutcome {
+                plan: SelectionMenuDisplayClearPlan::TextGridCells(Vec::new()),
+                dos_return: 0,
+            }
         );
     }
 

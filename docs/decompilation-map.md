@@ -1047,6 +1047,11 @@ translation.
   the recovered `a..z`/`A..Z` label table, appends `:`, optionally appends the
   caller's detail string plus a trailing `:`, increments the option count, and
   returns zero.
+- `0f48:34ba` (`1293a` flat): selectable menu display-area clear helper. In
+  original graphics-driver mode `[5194:0971] == 2`, it delegates to the
+  graphics refresh services and returns zero. Otherwise it clears a text-grid
+  rectangle covering 24 columns and rows `1..=arg_06` using the active text
+  origin and character cell dimensions.
 - `0f48:3536` (`129b6` flat): selectable menu text-backdrop capture helper.
   It returns zero without touching the text-grid buffer when original display
   mode word `[5194:0971] == 2`. Otherwise it captures `arg_06` rows by
@@ -1737,10 +1742,13 @@ translation.
   caller-owned payloads as typed values, preserves the recovered shortcut label
   sequence, the original 52-entry capacity gate, single-space clear text,
   colon delimiter rules, and zero return values without modeling far pointers
-  or fixed 64-byte slots. `capture_selection_menu_text_backdrop` translates
-  the text-grid backdrop capture helper from `0f48:3536`, preserving the
-  graphics-driver-mode skip, 24-column menu width, viewport-origin sampling,
-  map upper-bound blanking, missing-glyph blanking, and zero return value.
+  or fixed 64-byte slots. `plan_selection_menu_display_clear` translates the
+  display-area clear helper from `0f48:34ba`, preserving the graphics-refresh
+  branch, 24-column text clear width, one-based clear rows, and zero return
+  value. `capture_selection_menu_text_backdrop` translates the text-grid
+  backdrop capture helper from `0f48:3536`, preserving the graphics-driver-mode
+  skip, 24-column menu width, viewport-origin sampling, map upper-bound
+  blanking, missing-glyph blanking, and zero return value.
 - `qmajik::game::trace::plan_interaction_corpse_description`: translated
   helper `0f840` as inspect corpse-name composition, preserving the resolved
   actor kind/subtype name and recovered ` corpse` suffix while leaving the full
