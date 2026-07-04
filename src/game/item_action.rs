@@ -1746,6 +1746,100 @@ pub fn plan_tile_object_quantity_adjust(
     }
 }
 
+/// Tile-object record flags word `+0x0c`: freed marker (`337f:0767`) and the
+/// continuation-span bit.
+pub const TILE_OBJECT_FREED_MARKER: u16 = 0x0080;
+pub const TILE_OBJECT_CONTINUATION_FLAG: u16 = 0x0001;
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct TileObjectDetachOutcome {
+    /// The detached span (object head through span tail), marked freed in order.
+    pub freed_span_records: Vec<usize>,
+    /// True when the object headed its tile's feature slot and the slot head was
+    /// advanced past the span.
+    pub slot_head_advanced: bool,
+    /// True when advancing the slot head left it empty and `tile.word4` was
+    /// cleared to `0`.
+    pub slot_emptied: bool,
+}
+
+/// Translation of the tile-object detach helper `0xaf54` — the span-aware cousin
+/// of the carried-inventory detach `127b:3327`. It no-ops (returns `None`) when
+/// the object is already freed (`+0x0c == 0x80`). Otherwise it walks the
+/// continuation span (`+0x0c & 0x01`) from the object to its tail, unlinks the
+/// whole span from the doubly-linked list (`prev.next = span.next`;
+/// `span.next.prev = prev`), advances the tile feature-slot head past the span
+/// when the object headed it (clearing `tile.word4` to `0` if the slot becomes
+/// empty), clears the span's boundary links, and frees the span (`337f:0767`,
+/// setting `+0x0c = 0x80`). The caller marks the aux cell dirty afterward.
+pub fn detach_tile_object(
+    object_records: &mut [StackableItemChildEffectRecord],
+    feature_slot_table: &mut [Option<usize>],
+    tile_word4: &mut u16,
+    object_record: usize,
+) -> Option<TileObjectDetachOutcome> {
+    if object_records.get(object_record)?.effect_flags == TILE_OBJECT_FREED_MARKER {
+        return None;
+    }
+
+    // Walk the continuation span to its tail.
+    let mut span_tail = object_record;
+    while let Some(next) = object_records[span_tail].next_child_effect_record {
+        if object_records[span_tail].effect_flags & TILE_OBJECT_CONTINUATION_FLAG != 0 {
+            span_tail = next;
+        } else {
+            break;
+        }
+    }
+
+    let object_prev = object_records[object_record].previous_child_effect_record;
+    let span_next = object_records[span_tail].next_child_effect_record;
+
+    // Unlink the whole span.
+    if let Some(prev) = object_prev {
+        object_records[prev].next_child_effect_record = span_next;
+    }
+    if let Some(next) = span_next {
+        object_records[next].previous_child_effect_record = object_prev;
+    }
+
+    // Advance the tile feature-slot head if the object headed it.
+    let slot = *tile_word4 as usize;
+    let mut slot_head_advanced = false;
+    let mut slot_emptied = false;
+    if feature_slot_table.get(slot).copied().flatten() == Some(object_record) {
+        feature_slot_table[slot] = span_next;
+        slot_head_advanced = true;
+        if span_next.is_none() {
+            *tile_word4 = 0;
+            slot_emptied = true;
+        }
+    }
+
+    // Clear the removed span's boundary links.
+    object_records[span_tail].next_child_effect_record = None;
+    object_records[object_record].previous_child_effect_record = None;
+
+    // Free the span chain (337f:0767): mark each record freed, following next.
+    let mut freed_span_records = Vec::new();
+    let mut cursor = Some(object_record);
+    while let Some(index) = cursor {
+        if object_records[index].effect_flags == TILE_OBJECT_FREED_MARKER {
+            break;
+        }
+        let next = object_records[index].next_child_effect_record;
+        object_records[index].effect_flags = TILE_OBJECT_FREED_MARKER;
+        freed_span_records.push(index);
+        cursor = next;
+    }
+
+    Some(TileObjectDetachOutcome {
+        freed_span_records,
+        slot_head_advanced,
+        slot_emptied,
+    })
+}
+
 /// Translation of the record allocator `21b3:00f9` (`21c29` flat) used by the
 /// tile-object subsystem. It allocates a record (`337f:000b`) and initializes it
 /// with the five caller words via `74e:05d3` ([`initialize_child_effect_record`])
@@ -3853,6 +3947,93 @@ mod tests {
                 quantity_after: 0,
                 detach_object: true,
             }
+        );
+    }
+
+    fn tile_object(
+        next: Option<usize>,
+        previous: Option<usize>,
+        flags: u16,
+    ) -> StackableItemChildEffectRecord {
+        StackableItemChildEffectRecord {
+            next_child_effect_record: next,
+            previous_child_effect_record: previous,
+            effect_kind: 0,
+            callback_selector: 0,
+            effect_flags: flags,
+            effect_code: 0,
+            effect_parameter: 0,
+            effect_magnitude: 0,
+        }
+    }
+
+    #[test]
+    fn detach_tile_object_single_slot_head_empties_slot() {
+        let mut objects = vec![tile_object(None, None, 0)];
+        let mut slots = vec![None; 4];
+        slots[1] = Some(0);
+        let mut word4 = 1u16;
+
+        let outcome = detach_tile_object(&mut objects, &mut slots, &mut word4, 0).unwrap();
+
+        assert_eq!(outcome.freed_span_records, vec![0]);
+        assert!(outcome.slot_head_advanced);
+        assert!(outcome.slot_emptied);
+        assert_eq!(slots[1], None);
+        assert_eq!(word4, 0);
+        assert_eq!(objects[0].effect_flags, TILE_OBJECT_FREED_MARKER);
+    }
+
+    #[test]
+    fn detach_tile_object_frees_whole_continuation_span() {
+        let mut objects = vec![
+            tile_object(Some(1), None, TILE_OBJECT_CONTINUATION_FLAG),
+            tile_object(None, Some(0), 0),
+        ];
+        let mut slots = vec![None; 4];
+        slots[1] = Some(0);
+        let mut word4 = 1u16;
+
+        let outcome = detach_tile_object(&mut objects, &mut slots, &mut word4, 0).unwrap();
+
+        assert_eq!(outcome.freed_span_records, vec![0, 1]);
+        assert_eq!(slots[1], None);
+        assert_eq!(word4, 0);
+        assert_eq!(objects[0].effect_flags, TILE_OBJECT_FREED_MARKER);
+        assert_eq!(objects[1].effect_flags, TILE_OBJECT_FREED_MARKER);
+    }
+
+    #[test]
+    fn detach_tile_object_middle_node_relinks_neighbors() {
+        // slot head 0 -> object 1 -> follower 2; detach 1.
+        let mut objects = vec![
+            tile_object(Some(1), None, 0),
+            tile_object(Some(2), Some(0), 0),
+            tile_object(None, Some(1), 0),
+        ];
+        let mut slots = vec![None; 8];
+        slots[5] = Some(0);
+        let mut word4 = 5u16;
+
+        let outcome = detach_tile_object(&mut objects, &mut slots, &mut word4, 1).unwrap();
+
+        assert_eq!(outcome.freed_span_records, vec![1]);
+        assert!(!outcome.slot_head_advanced); // object 1 was not the head
+        assert_eq!(objects[0].next_child_effect_record, Some(2));
+        assert_eq!(objects[2].previous_child_effect_record, Some(0));
+        assert_eq!(slots[5], Some(0)); // slot head unchanged
+        assert_eq!(word4, 5);
+    }
+
+    #[test]
+    fn detach_tile_object_already_freed_is_noop() {
+        let mut objects = vec![tile_object(None, None, TILE_OBJECT_FREED_MARKER)];
+        let mut slots = vec![None; 4];
+        let mut word4 = 0u16;
+
+        assert_eq!(
+            detach_tile_object(&mut objects, &mut slots, &mut word4, 0),
+            None
         );
     }
 

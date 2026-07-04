@@ -1850,14 +1850,15 @@ translation.
   detaches the object (`0af5:0004`) when the quantity reaches `0`. The list
   attach/detach and the aux dirty-mark remain boundary operations named by the
   returned plan.
-- `0xaf54` (tile-object detach, DS `40ac`, 410B): span-aware doubly-linked-list
-  unlink — the cousin of the carried-inventory detach `127b:3327`. It returns
-  early if the object is null or already freed (`+0x0c == 0x80`); otherwise it
-  walks a continuation span (`+0x0c & 0x01`) from the object, performs the
-  doubly-linked unlink (`prev.next = span.next`; `span.next.prev = prev`), and
-  when the object heads its tile's feature slot (`tile.word4 -> 40ac:0012`)
-  updates that slot head. Needs the same careful dedicated analysis `127b:3327`
-  received (a full session) to translate faithfully; scoped but not yet ported.
+- `qmajik::game::item_action::detach_tile_object`: translation of the tile-object
+  detach helper `0xaf54` (410B) — the span-aware cousin of the carried-inventory
+  detach `127b:3327`. It no-ops when the object is already freed (`+0x0c == 0x80`);
+  otherwise it walks the continuation span (`+0x0c & 0x01`) to its tail, unlinks
+  the whole span (`prev.next = span.next`; `span.next.prev = prev`), advances the
+  tile feature-slot head past the span when the object headed it (clearing
+  `tile.word4` when the slot empties), clears the span boundary links, and frees
+  the span (`337f:0767`, `+0x0c = 0x80`). Tested across single/span/middle/freed
+  cases. The caller marks the aux cell dirty.
 - `21379` (DS `4ca5`): tile-object quantity adjuster — full byte-level analysis
   (the `plan_tile_object_quantity_adjust` translation above covers its gameplay
   core; the list attach/detach helpers `0af5:019e`/`0af5:0004` remain to model).
