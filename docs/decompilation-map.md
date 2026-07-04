@@ -1700,6 +1700,14 @@ translation.
   magnitude `+0x12`, code `+0x0e`, and callback selector `+0x0a` from five
   caller words, clears the `+0x00/+0x02` next and `+0x04/+0x06` previous links,
   and preserves the effect-flags word `+0x0c`. The DOS routine returns `0`.
+- `qmajik::game::item_action::allocate_child_effect_record`: translated the
+  record allocator `21b3:00f9` (`21c29` flat) used by the tile-object subsystem.
+  It allocates a record (`337f:000b`) and initializes it with the five caller
+  words via `74e:05d3` — a key finding: the tile-object records reuse the
+  child-effect record layout (kind `+0x08`, parameter `+0x10`, magnitude/quantity
+  `+0x12`, code `+0x0e`, callback `+0x0a`), so no new record type is needed —
+  leaving the record detached. Returns the new record id. `allocate_and_prepend_child_effect`
+  now composes this allocator plus the prepend step.
 - `qmajik::game::item_action::allocate_and_prepend_child_effect`: translated the
   allocate-and-prepend child-effect helper `06767`. It allocates a child-effect
   record (`337f:000b`), initializes it with the five caller words via `74e:05d3`

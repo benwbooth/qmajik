@@ -1663,10 +1663,45 @@ pub fn allocate_and_prepend_child_effect(
     effect_code: u16,
     callback_selector: u16,
 ) -> usize {
-    let new_record = child_effect_records.len();
     let old_head = parent_item.child_effect_head_record;
 
-    let mut child = StackableItemChildEffectRecord {
+    let new_record = allocate_child_effect_record(
+        child_effect_records,
+        effect_kind,
+        effect_parameter,
+        effect_magnitude,
+        effect_code,
+        callback_selector,
+    );
+
+    // Prepend: next = old child-effect head (overriding the initializer's clear).
+    child_effect_records[new_record].next_child_effect_record = old_head;
+    if let Some(old) = old_head {
+        child_effect_records[old].previous_child_effect_record = Some(new_record);
+    }
+    parent_item.child_effect_head_record = Some(new_record);
+
+    new_record
+}
+
+/// Translation of the record allocator `21b3:00f9` (`21c29` flat) used by the
+/// tile-object subsystem. It allocates a record (`337f:000b`) and initializes it
+/// with the five caller words via `74e:05d3` ([`initialize_child_effect_record`])
+/// — the tile-object records reuse the child-effect record layout (kind `+0x08`,
+/// parameter `+0x10`, magnitude/quantity `+0x12`, code `+0x0e`, callback
+/// `+0x0a`) — leaving the record detached (next/previous cleared). Returns the
+/// new record id; the effect-flags word `+0x0c` starts at `0`.
+pub fn allocate_child_effect_record(
+    child_effect_records: &mut Vec<StackableItemChildEffectRecord>,
+    effect_kind: u16,
+    effect_parameter: u16,
+    effect_magnitude: u16,
+    effect_code: u16,
+    callback_selector: u16,
+) -> usize {
+    let new_record = child_effect_records.len();
+
+    let mut record = StackableItemChildEffectRecord {
         next_child_effect_record: None,
         previous_child_effect_record: None,
         effect_kind: 0,
@@ -1677,22 +1712,14 @@ pub fn allocate_and_prepend_child_effect(
         effect_magnitude: 0,
     };
     initialize_child_effect_record(
-        &mut child,
+        &mut record,
         effect_kind,
         effect_parameter,
         effect_magnitude,
         effect_code,
         callback_selector,
     );
-
-    // Prepend: next = old child-effect head (overriding the initializer's clear).
-    child.next_child_effect_record = old_head;
-    child_effect_records.push(child);
-
-    if let Some(old) = old_head {
-        child_effect_records[old].previous_child_effect_record = Some(new_record);
-    }
-    parent_item.child_effect_head_record = Some(new_record);
+    child_effect_records.push(record);
 
     new_record
 }
@@ -3683,6 +3710,30 @@ mod tests {
                 effect_magnitude: 0x22,
             }
         );
+    }
+
+    #[test]
+    fn allocate_child_effect_record_initializes_detached() {
+        let mut effects = vec![stackable_item_child_effect(None, None, 0x99)];
+
+        let new = allocate_child_effect_record(&mut effects, 0x0a, 0x11, 0x22, 0x33, 0x44);
+
+        assert_eq!(new, 1);
+        assert_eq!(
+            effects[1],
+            StackableItemChildEffectRecord {
+                next_child_effect_record: None,
+                previous_child_effect_record: None,
+                effect_kind: 0x0a,
+                callback_selector: 0x44,
+                effect_flags: 0,
+                effect_code: 0x33,
+                effect_parameter: 0x11,
+                effect_magnitude: 0x22,
+            }
+        );
+        // Existing record untouched.
+        assert_eq!(effects[0].effect_kind, 0x99);
     }
 
     #[test]
