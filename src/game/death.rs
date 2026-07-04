@@ -6,12 +6,63 @@ pub const ACTOR_DEATH_DOS_RETURN: i16 = 0;
 pub const ACTOR_DEATH_SPECIAL_KIND: u8 = 0;
 pub const ACTOR_DEATH_SPECIAL_ARCHETYPE: u8 = 0x11;
 pub const ACTOR_DEATH_SPECIAL_PLAYER_FLAG_CLEAR_MASK: u8 = 0x04;
+pub const ACTOR_DEATH_NOTICE_PHRASE_ROLL_LIMIT: u16 = 7;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ActorDeathMessage {
     PlayerDied,
     PressEscapeKey,
     PetMistreatment,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ActorDeathNoticePrefix {
+    The,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ActorDeathNoticePhrase {
+    DiesInExtremeAgony,
+    MoansGroansAndFallsDownDead,
+    ShakesAndDiesInConvulsions,
+    BleedsFountainsOfIchorAndDies,
+    ScreamsAndCroaksOnTheSpot,
+    TeetersTottersAndExpiresWithAHiss,
+    IsPushingUpDaisiesItIsAnExMonster,
+}
+
+impl ActorDeathNoticePhrase {
+    pub const fn from_roll_1_to_7(roll_1_to_7: u16) -> Option<Self> {
+        match roll_1_to_7 {
+            1 => Some(Self::DiesInExtremeAgony),
+            2 => Some(Self::MoansGroansAndFallsDownDead),
+            3 => Some(Self::ShakesAndDiesInConvulsions),
+            4 => Some(Self::BleedsFountainsOfIchorAndDies),
+            5 => Some(Self::ScreamsAndCroaksOnTheSpot),
+            6 => Some(Self::TeetersTottersAndExpiresWithAHiss),
+            7 => Some(Self::IsPushingUpDaisiesItIsAnExMonster),
+            _ => None,
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ActorDeathMapPosition {
+    pub x: u8,
+    pub y: u8,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ActorDeathDefeatedActorNameCall {
+    pub defeated_actor_record_index: usize,
+    pub observing_actor_record_index: usize,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ActorDeathVisibilityCheck {
+    pub player_position: ActorDeathMapPosition,
+    pub defeated_actor_position: ActorDeathMapPosition,
+    pub defeated_actor_visible_to_player: bool,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -68,6 +119,25 @@ pub struct ActorDeathSpecialDefeatFlagClear {
     pub player_actor_flags_before: u8,
     pub player_actor_flags_after: u8,
     pub cleared_flag_mask: Option<u8>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ActorDeathVisibleNoticeContext {
+    pub defeated_actor_record_index: usize,
+    pub player_actor_record_index: usize,
+    pub defeated_actor_position: ActorDeathMapPosition,
+    pub player_actor_position: ActorDeathMapPosition,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ActorDeathVisibleNoticePlan {
+    pub prefix: ActorDeathNoticePrefix,
+    pub defeated_actor_name_call: ActorDeathDefeatedActorNameCall,
+    pub phrase_roll_1_to_7: u16,
+    pub phrase: ActorDeathNoticePhrase,
+    pub visibility_check: ActorDeathVisibilityCheck,
+    pub flushes_notice_to_display: bool,
+    pub refreshes_player_display: bool,
 }
 
 /// Recovered from the entry slice of `0f48:1a4b`.
@@ -141,6 +211,41 @@ pub fn plan_actor_death_entry(
     }
 }
 
+/// Recovered from the visible death notice slice at `0f48:1b69`.
+///
+/// The original builds `The <name> <phrase>` first, then only flushes that
+/// buffer when the player can see the defeated actor. The player display refresh
+/// runs regardless of the visibility result.
+pub fn plan_actor_death_visible_notice<F>(
+    context: ActorDeathVisibleNoticeContext,
+    defeated_actor_visible_to_player: bool,
+    one_to_limit: &mut F,
+) -> ActorDeathVisibleNoticePlan
+where
+    F: FnMut(u16) -> u16,
+{
+    let phrase_roll_1_to_7 = one_to_limit(ACTOR_DEATH_NOTICE_PHRASE_ROLL_LIMIT);
+    let phrase = ActorDeathNoticePhrase::from_roll_1_to_7(phrase_roll_1_to_7)
+        .expect("07a53(7) returns a one-based death phrase roll");
+
+    ActorDeathVisibleNoticePlan {
+        prefix: ActorDeathNoticePrefix::The,
+        defeated_actor_name_call: ActorDeathDefeatedActorNameCall {
+            defeated_actor_record_index: context.defeated_actor_record_index,
+            observing_actor_record_index: context.player_actor_record_index,
+        },
+        phrase_roll_1_to_7,
+        phrase,
+        visibility_check: ActorDeathVisibilityCheck {
+            player_position: context.player_actor_position,
+            defeated_actor_position: context.defeated_actor_position,
+            defeated_actor_visible_to_player,
+        },
+        flushes_notice_to_display: defeated_actor_visible_to_player,
+        refreshes_player_display: true,
+    }
+}
+
 /// Recovered from `0f48:1c2b`.
 ///
 /// The raw cleanup checks defeated actor bytes `+27 == 0` and `+26 == 0x11`,
@@ -180,6 +285,15 @@ mod tests {
             defeated_actor_state_flags_2d: 0,
             defeated_actor_pending_target_record_index: None,
             defeated_actor_experience_award: 250,
+        }
+    }
+
+    fn visible_notice_context() -> ActorDeathVisibleNoticeContext {
+        ActorDeathVisibleNoticeContext {
+            defeated_actor_record_index: 7,
+            player_actor_record_index: 1,
+            defeated_actor_position: ActorDeathMapPosition { x: 20, y: 9 },
+            player_actor_position: ActorDeathMapPosition { x: 18, y: 8 },
         }
     }
 
@@ -310,6 +424,69 @@ mod tests {
         assert_eq!(plan.refresh_player_experience_display, None);
         assert_eq!(plan.player_advancement_call, None);
         assert_eq!(plan.message, None);
+    }
+
+    #[test]
+    fn actor_death_notice_phrase_table_matches_recovered_order() {
+        assert_eq!(
+            (1..=7)
+                .map(ActorDeathNoticePhrase::from_roll_1_to_7)
+                .collect::<Vec<_>>(),
+            vec![
+                Some(ActorDeathNoticePhrase::DiesInExtremeAgony),
+                Some(ActorDeathNoticePhrase::MoansGroansAndFallsDownDead),
+                Some(ActorDeathNoticePhrase::ShakesAndDiesInConvulsions),
+                Some(ActorDeathNoticePhrase::BleedsFountainsOfIchorAndDies),
+                Some(ActorDeathNoticePhrase::ScreamsAndCroaksOnTheSpot),
+                Some(ActorDeathNoticePhrase::TeetersTottersAndExpiresWithAHiss),
+                Some(ActorDeathNoticePhrase::IsPushingUpDaisiesItIsAnExMonster),
+            ]
+        );
+        assert_eq!(ActorDeathNoticePhrase::from_roll_1_to_7(0), None);
+        assert_eq!(ActorDeathNoticePhrase::from_roll_1_to_7(8), None);
+    }
+
+    #[test]
+    fn actor_death_visible_notice_builds_and_flushes_visible_defeat_text() {
+        let mut calls = Vec::new();
+        let plan = plan_actor_death_visible_notice(visible_notice_context(), true, &mut |limit| {
+            calls.push(limit);
+            1
+        });
+
+        assert_eq!(calls, vec![ACTOR_DEATH_NOTICE_PHRASE_ROLL_LIMIT]);
+        assert_eq!(
+            plan,
+            ActorDeathVisibleNoticePlan {
+                prefix: ActorDeathNoticePrefix::The,
+                defeated_actor_name_call: ActorDeathDefeatedActorNameCall {
+                    defeated_actor_record_index: 7,
+                    observing_actor_record_index: 1,
+                },
+                phrase_roll_1_to_7: 1,
+                phrase: ActorDeathNoticePhrase::DiesInExtremeAgony,
+                visibility_check: ActorDeathVisibilityCheck {
+                    player_position: ActorDeathMapPosition { x: 18, y: 8 },
+                    defeated_actor_position: ActorDeathMapPosition { x: 20, y: 9 },
+                    defeated_actor_visible_to_player: true,
+                },
+                flushes_notice_to_display: true,
+                refreshes_player_display: true,
+            }
+        );
+    }
+
+    #[test]
+    fn actor_death_visible_notice_still_rolls_phrase_when_defeat_is_hidden() {
+        let plan = plan_actor_death_visible_notice(visible_notice_context(), false, &mut |_| 7);
+
+        assert_eq!(plan.phrase_roll_1_to_7, 7);
+        assert_eq!(
+            plan.phrase,
+            ActorDeathNoticePhrase::IsPushingUpDaisiesItIsAnExMonster
+        );
+        assert!(!plan.flushes_notice_to_display);
+        assert!(plan.refreshes_player_display);
     }
 
     #[test]
