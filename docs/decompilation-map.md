@@ -822,6 +822,13 @@ translation.
   applies random effects, skips descriptor allocation for selector `4..=6` or
   random-effect finalization jumps, otherwise allocates descriptor children
   from the selected group, then runs marker-gated random sign finalization.
+- `0f486`: interaction/inspect alignment-name helper. It checks the actor for
+  illusion/disguise effect code `0x043d`; when present it rolls `07a53(9)` and
+  uses the one-based result minus one as an index into the nine-entry alignment
+  string pointer table at `45d5:3516`. Without the illusion effect it uses actor
+  byte `+2f` as the alignment index. Recovered strings are `lawful good`,
+  `neutral good`, `chaotic good`, `lawful neutral`, `neutral neutral`,
+  `chaotic neutral`, `lawful evil`, `neutral evil`, and `chaotic evil`.
 - `0f4df`: interaction/message side effects around current entity/tile flags.
   The inspect-description prelude at `0f4eb..0f5d2` first checks the target
   for effect code `0x0095`; when found, it copies the custom description string
@@ -1368,6 +1375,10 @@ translation.
   the recovered actor-kind scan table, subtype-gated kind-zero glyph,
   fixed-glyph overrides, and unknown-kind no-op behavior while keeping
   renderer-mode handling separate for the EGA-first/CGA-compatible renderer.
+- `qmajik::game::trace::plan_interaction_alignment_name`: translated helper
+  `0f486` as the inspect alignment-name resolver, including the recovered
+  nine-entry alignment table, actor byte `+2f` normal path, illusion/disguise
+  effect `0x043d` gate, and `07a53(9)` randomized displayed-alignment path.
 - `qmajik::game::trace::plan_interaction_description_prelude`: translated the
   `0f4df` inspect-description prelude through the illusion-reveal branch,
   including custom description effect `0x0095`, illusion/disguise effect

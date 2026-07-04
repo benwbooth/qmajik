@@ -131,6 +131,18 @@ pub const INTERACTION_ILLUSION_DISGUISE_EFFECT_CODE: u16 = 0x043d;
 pub const INTERACTION_ILLUSION_REVEALING_SIGHT_EFFECT_CODE: u16 = 0x0039;
 pub const INTERACTION_ILLUSION_DISGUISED_NAME: &str = "townsperson";
 pub const INTERACTION_ILLUSION_REVEAL_MESSAGE: &str = "you see through the illusion!";
+pub const INTERACTION_ALIGNMENT_NAME_ROLL_LIMIT: u16 = 9;
+pub const INTERACTION_ALIGNMENT_NAMES: [&str; 9] = [
+    "lawful good",
+    "neutral good",
+    "chaotic good",
+    "lawful neutral",
+    "neutral neutral",
+    "chaotic neutral",
+    "lawful evil",
+    "neutral evil",
+    "chaotic evil",
+];
 // The original scans these actor-kind values before applying display glyph overrides.
 pub const INTERACTION_DISPLAY_GLYPH_KIND_TABLE: [u8; 4] = [0, 7, 8, 16];
 pub const INTERACTION_DISPLAY_GLYPH_SUBTYPE_GATE: u8 = 7;
@@ -511,6 +523,15 @@ pub struct InteractionDescriptionActorState {
 pub struct InteractionCustomDescriptionEffect {
     pub effect_record_index: usize,
     pub table_index_word_12: u16,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct InteractionAlignmentNamePlan {
+    pub checked_illusion_disguise_effect_code: u16,
+    pub illusion_disguise_effect_present: bool,
+    pub random_alignment_roll_1_to_9: Option<u16>,
+    pub alignment_table_index: usize,
+    pub alignment_name: Option<&'static str>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -2069,6 +2090,33 @@ pub const fn plan_interaction_display_glyph(
         original_display_glyph: current_display_glyph,
         override_display_glyph,
         display_glyph_after,
+    }
+}
+
+pub fn plan_interaction_alignment_name<F>(
+    actor_alignment_index: u8,
+    illusion_disguise_effect_present: bool,
+    mut random_alignment_roll_1_to_9: F,
+) -> InteractionAlignmentNamePlan
+where
+    F: FnMut() -> u16,
+{
+    let (random_alignment_roll_1_to_9, alignment_table_index) = if illusion_disguise_effect_present
+    {
+        let roll = random_alignment_roll_1_to_9();
+        (Some(roll), roll.saturating_sub(1) as usize)
+    } else {
+        (None, actor_alignment_index as usize)
+    };
+
+    InteractionAlignmentNamePlan {
+        checked_illusion_disguise_effect_code: INTERACTION_ILLUSION_DISGUISE_EFFECT_CODE,
+        illusion_disguise_effect_present,
+        random_alignment_roll_1_to_9,
+        alignment_table_index,
+        alignment_name: INTERACTION_ALIGNMENT_NAMES
+            .get(alignment_table_index)
+            .copied(),
     }
 }
 
@@ -5990,6 +6038,70 @@ mod tests {
                 original_display_glyph: b'@',
                 override_display_glyph: None,
                 display_glyph_after: b'@',
+            }
+        );
+    }
+
+    #[test]
+    fn interaction_alignment_name_uses_actor_alignment_without_illusion() {
+        let mut random_rolls = 0;
+
+        assert_eq!(
+            plan_interaction_alignment_name(6, false, || {
+                random_rolls += 1;
+                1
+            }),
+            InteractionAlignmentNamePlan {
+                checked_illusion_disguise_effect_code: INTERACTION_ILLUSION_DISGUISE_EFFECT_CODE,
+                illusion_disguise_effect_present: false,
+                random_alignment_roll_1_to_9: None,
+                alignment_table_index: 6,
+                alignment_name: Some("lawful evil"),
+            }
+        );
+        assert_eq!(random_rolls, 0);
+    }
+
+    #[test]
+    fn interaction_alignment_name_randomizes_disguised_illusion_alignment() {
+        assert_eq!(
+            plan_interaction_alignment_name(6, true, || 3),
+            InteractionAlignmentNamePlan {
+                checked_illusion_disguise_effect_code: INTERACTION_ILLUSION_DISGUISE_EFFECT_CODE,
+                illusion_disguise_effect_present: true,
+                random_alignment_roll_1_to_9: Some(3),
+                alignment_table_index: 2,
+                alignment_name: Some("chaotic good"),
+            }
+        );
+    }
+
+    #[test]
+    fn interaction_alignment_name_table_matches_recovered_alignment_strings() {
+        assert_eq!(
+            INTERACTION_ALIGNMENT_NAMES,
+            [
+                "lawful good",
+                "neutral good",
+                "chaotic good",
+                "lawful neutral",
+                "neutral neutral",
+                "chaotic neutral",
+                "lawful evil",
+                "neutral evil",
+                "chaotic evil",
+            ]
+        );
+        assert_eq!(
+            plan_interaction_alignment_name(9, false, || {
+                panic!("valid actor alignment path should not roll")
+            }),
+            InteractionAlignmentNamePlan {
+                checked_illusion_disguise_effect_code: INTERACTION_ILLUSION_DISGUISE_EFFECT_CODE,
+                illusion_disguise_effect_present: false,
+                random_alignment_roll_1_to_9: None,
+                alignment_table_index: 9,
+                alignment_name: None,
             }
         );
     }
