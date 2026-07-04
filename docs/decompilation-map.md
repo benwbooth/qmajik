@@ -1977,6 +1977,15 @@ translation.
   then the stride-11 sub-table by `+0x12` — reading descriptor fields to decide
   per-item handling. Gated on the same `40ae:4187` descriptor field-semantics
   decode (Ph5 validation) that blocks `0489a`.
+- `15fb7` (DS `4a14`, 302B): item stackability/equality check. Fully analyzed;
+  pending the exact `StackableItemRecord` byte-offset map for a few fields. It
+  compares two item records (`A` = arg_06, `B` = arg_0a) and returns `0` when they
+  are identical (stackable), `1` when any compared field differs. Always compares
+  bytes `+0x0b`, `+0x13`, `+0x0f`, word `+0x10`, byte `+0x12`; then for item kind
+  (`+0x08`) `== 0x0a` it also compares words `+0x0a`, `+0x0c`, `+0x0e`, `+0x10`,
+  and for kind `== 0x04` it also compares word `+0x12`. Any mismatch short-circuits
+  to the "different" return. This is the equality test that gates item stacking;
+  the Rust translation follows once those offsets are pinned to named fields.
 - `068ae` (DS `4057`): record constructor. Fully analyzed; pending the owning
   record type (offset-named fields). It allocates a record (`0x41d:27a9`), sets
   `+0x08 = [4057:011e] + arg_14` (id counter + offset), `+0x0a = arg_06`,
