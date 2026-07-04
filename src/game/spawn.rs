@@ -76,6 +76,8 @@ pub const ENCOUNTER_ACTOR_POWER_HIT_DICE_DIVISOR: u8 = 10;
 pub const ENCOUNTER_ACTOR_MAGIC_ENERGY_BASE: u16 = 4;
 pub const ENCOUNTER_ACTOR_MAGIC_ENERGY_ROLL_LIMIT: u16 = 4;
 pub const ENCOUNTER_ACTOR_POWER_EFFECT_SCORE_DIVISOR: u8 = 5;
+pub const ENCOUNTER_ACTOR_HAZARD_SCALE_POWER_DIVISOR: u8 = 10;
+pub const ENCOUNTER_ACTOR_HAZARD_SCALE_BONUS_DIVISOR: u16 = 4;
 pub const ENCOUNTER_ACTOR_MOVEMENT_DELAY_POWER_DIVISOR: u8 = 10;
 pub const ENCOUNTER_ACTOR_MOVEMENT_DELAY_MIN: u8 = 1;
 pub const ENCOUNTER_ACTOR_KIND_ZERO_MOVEMENT_DEPTH_A: i16 = 0x14;
@@ -245,6 +247,30 @@ pub struct EncounterActorMagicEnergyRollPlan {
     pub power_level: u8,
     pub max_magic_energy: u8,
     pub current_magic_energy: u8,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct EncounterActorHazardScaleTemplate {
+    /// Original actor definition byte `+13`; body byte `+29`.
+    ///
+    /// The allocator scales it with the same power-tier formula as the hazard
+    /// severity byte. A later gameplay reader has not been recovered yet.
+    pub encounter_pressure_base: u8,
+    /// Original actor definition byte `+14`; body byte `+2a`.
+    ///
+    /// Later effect and trap helpers use this byte in damage/severity formulas
+    /// and threshold bands.
+    pub hazard_effect_severity_base: u8,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct EncounterActorHazardScales {
+    pub scaled_profile: bool,
+    pub power_tier: u8,
+    pub encounter_pressure_bonus: u8,
+    pub hazard_effect_severity_bonus: u8,
+    pub encounter_pressure_scale: u8,
+    pub hazard_effect_severity_scale: u8,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -1091,6 +1117,36 @@ where
         power_level,
         max_magic_energy,
         current_magic_energy: max_magic_energy,
+    }
+}
+
+pub const fn scale_encounter_actor_hazard_scales(
+    template: EncounterActorHazardScaleTemplate,
+    scaled_profile: bool,
+    power_level: u8,
+) -> EncounterActorHazardScales {
+    let power_tier = if scaled_profile {
+        power_level / ENCOUNTER_ACTOR_HAZARD_SCALE_POWER_DIVISOR
+    } else {
+        0
+    };
+    let encounter_pressure_bonus = (template.encounter_pressure_base as u16 * power_tier as u16)
+        / ENCOUNTER_ACTOR_HAZARD_SCALE_BONUS_DIVISOR;
+    let hazard_effect_severity_bonus = (template.hazard_effect_severity_base as u16
+        * power_tier as u16)
+        / ENCOUNTER_ACTOR_HAZARD_SCALE_BONUS_DIVISOR;
+
+    EncounterActorHazardScales {
+        scaled_profile,
+        power_tier,
+        encounter_pressure_bonus: encounter_pressure_bonus as u8,
+        hazard_effect_severity_bonus: hazard_effect_severity_bonus as u8,
+        encounter_pressure_scale: template
+            .encounter_pressure_base
+            .wrapping_add(encounter_pressure_bonus as u8),
+        hazard_effect_severity_scale: template
+            .hazard_effect_severity_base
+            .wrapping_add(hazard_effect_severity_bonus as u8),
     }
 }
 
@@ -3469,6 +3525,63 @@ mod tests {
                 power_level: 0xff,
                 max_magic_energy: 0,
                 current_magic_energy: 0,
+            }
+        );
+    }
+
+    const fn hazard_scale_template() -> EncounterActorHazardScaleTemplate {
+        EncounterActorHazardScaleTemplate {
+            encounter_pressure_base: 40,
+            hazard_effect_severity_base: 80,
+        }
+    }
+
+    #[test]
+    fn scale_encounter_actor_hazard_scales_copies_fixed_profile_template() {
+        assert_eq!(
+            scale_encounter_actor_hazard_scales(hazard_scale_template(), false, 30),
+            EncounterActorHazardScales {
+                scaled_profile: false,
+                power_tier: 0,
+                encounter_pressure_bonus: 0,
+                hazard_effect_severity_bonus: 0,
+                encounter_pressure_scale: 40,
+                hazard_effect_severity_scale: 80,
+            }
+        );
+    }
+
+    #[test]
+    fn scale_encounter_actor_hazard_scales_applies_scaled_power_tier_bonus() {
+        assert_eq!(
+            scale_encounter_actor_hazard_scales(hazard_scale_template(), true, 29),
+            EncounterActorHazardScales {
+                scaled_profile: true,
+                power_tier: 2,
+                encounter_pressure_bonus: 20,
+                hazard_effect_severity_bonus: 40,
+                encounter_pressure_scale: 60,
+                hazard_effect_severity_scale: 120,
+            }
+        );
+    }
+
+    #[test]
+    fn scale_encounter_actor_hazard_scales_preserves_low_byte_wrapping() {
+        let template = EncounterActorHazardScaleTemplate {
+            encounter_pressure_base: 0xff,
+            hazard_effect_severity_base: 0xfe,
+        };
+
+        assert_eq!(
+            scale_encounter_actor_hazard_scales(template, true, 30),
+            EncounterActorHazardScales {
+                scaled_profile: true,
+                power_tier: 3,
+                encounter_pressure_bonus: 0xbf,
+                hazard_effect_severity_bonus: 0xbe,
+                encounter_pressure_scale: 0xbe,
+                hazard_effect_severity_scale: 0xbc,
             }
         );
     }
