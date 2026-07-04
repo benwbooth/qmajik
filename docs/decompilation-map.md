@@ -851,7 +851,12 @@ translation.
   when count is zero. It then prepends a status marker child through
   `041d:2521` under the actor's `+08/+0a` status-marker head with marker kind
   `0x001c`, selected subtype index in child word `+12`, and the other payload
-  words zeroed.
+  words zeroed. The translated power-level setup at `102e9..10344` checks
+  definition word `+2e & 1`. Scaled profiles set actor power byte `+28` to the
+  requested power/depth directly for actor kind `0`, or to `07a53(4) +
+  power_depth - 1` for other actor kinds. Fixed profiles jump to `10704` and
+  set actor power byte `+28` to definition byte `+15 + 07a53(5) - 1`. Both
+  paths then clamp unsigned values above `0x1e` back to `0x1e`.
 - `0f486`: interaction/inspect alignment-name helper. It checks the actor for
   illusion/disguise effect code `0x043d`; when present it rolls `07a53(9)` and
   uses the one-based result minus one as an index into the nine-entry alignment
@@ -1563,6 +1568,11 @@ translation.
   `prepend_encounter_actor_status_marker` translate the allocator's optional
   subtype status-marker setup, including auto subtype count/roll behavior,
   zero-count fallback, marker payload fields, and status-marker chain prepend.
+  `encounter_actor_uses_scaled_power_profile` and
+  `plan_encounter_actor_power_level` translate the allocator's initial actor
+  power-byte setup for scaled and fixed profile definitions, preserving the
+  kind-zero no-roll path, the distinct `07a53(4)` and `07a53(5)` call profiles,
+  byte arithmetic, and the final `0x1e` power cap.
   `encounter_actor_generation_attempt_limit`,
   `roll_encounter_actor_kind`, and
   `roll_initial_encounter_actor_kind_excluding_reserved` translate the setup

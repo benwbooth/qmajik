@@ -69,6 +69,9 @@ pub const ENCOUNTER_ACTOR_GOOD_OR_EVIL_GOOD_ROLL_MAX_EXCLUSIVE: u16 = 6;
 pub const ENCOUNTER_ACTOR_LAWFUL_GOOD_ALIGNMENT_INDEX: u8 = 0;
 pub const ENCOUNTER_ACTOR_LAWFUL_EVIL_ALIGNMENT_INDEX: u8 = 6;
 pub const ENCOUNTER_ACTOR_SUBTYPE_MARKER_KIND: u16 = 0x001c;
+pub const ENCOUNTER_ACTOR_SCALED_PROFILE_FLAG: u16 = 0x0001;
+pub const ENCOUNTER_ACTOR_SCALED_POWER_ROLL_LIMIT: u16 = 4;
+pub const ENCOUNTER_ACTOR_FIXED_POWER_ROLL_LIMIT: u16 = 5;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct SpawnCategoryRecord<'a> {
@@ -188,6 +191,20 @@ pub struct EncounterActorSubtypeMarkerPlan {
     pub subtype_roll_1_to_count: Option<u16>,
     pub selected_subtype_index: i16,
     pub marker_effect: SpawnEffectSpec,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum EncounterActorPowerProfile {
+    ScaledWithDungeonPower,
+    FixedTemplatePower,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct EncounterActorPowerLevelPlan {
+    pub profile: EncounterActorPowerProfile,
+    pub random_power_roll: Option<u16>,
+    pub raw_power_level: u8,
+    pub power_level: u8,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -872,6 +889,64 @@ pub fn prepend_encounter_actor_status_marker(
 
     *status_marker_head = Some(new_index);
     new_index
+}
+
+pub const fn encounter_actor_uses_scaled_power_profile(definition_profile_flags: u16) -> bool {
+    definition_profile_flags & ENCOUNTER_ACTOR_SCALED_PROFILE_FLAG != 0
+}
+
+pub const fn clamp_encounter_actor_power_level(raw_power_level: u8) -> u8 {
+    if raw_power_level > ENCOUNTER_ACTOR_POWER_DEPTH_MAX as u8 {
+        ENCOUNTER_ACTOR_POWER_DEPTH_MAX as u8
+    } else {
+        raw_power_level
+    }
+}
+
+pub fn plan_encounter_actor_power_level<F>(
+    scaled_profile: bool,
+    actor_kind: u8,
+    requested_power_depth: i16,
+    fixed_template_power_base: u8,
+    one_to_limit: &mut F,
+) -> EncounterActorPowerLevelPlan
+where
+    F: FnMut(u16) -> u16,
+{
+    let (profile, random_power_roll, raw_power_level) = if scaled_profile {
+        if actor_kind == 0 {
+            (
+                EncounterActorPowerProfile::ScaledWithDungeonPower,
+                None,
+                requested_power_depth as u8,
+            )
+        } else {
+            let roll = one_to_limit(ENCOUNTER_ACTOR_SCALED_POWER_ROLL_LIMIT);
+            (
+                EncounterActorPowerProfile::ScaledWithDungeonPower,
+                Some(roll),
+                (roll as u8)
+                    .wrapping_add(requested_power_depth as u8)
+                    .wrapping_sub(1),
+            )
+        }
+    } else {
+        let roll = one_to_limit(ENCOUNTER_ACTOR_FIXED_POWER_ROLL_LIMIT);
+        (
+            EncounterActorPowerProfile::FixedTemplatePower,
+            Some(roll),
+            fixed_template_power_base
+                .wrapping_add(roll as u8)
+                .wrapping_sub(1),
+        )
+    };
+
+    EncounterActorPowerLevelPlan {
+        profile,
+        random_power_roll,
+        raw_power_level,
+        power_level: clamp_encounter_actor_power_level(raw_power_level),
+    }
 }
 
 pub const fn encounter_actor_spawn_request(
@@ -2923,6 +2998,94 @@ mod tests {
             }
         );
         assert_eq!(children[0].previous, Some(1));
+    }
+
+    #[test]
+    fn encounter_actor_uses_scaled_power_profile_decodes_definition_flag() {
+        assert!(encounter_actor_uses_scaled_power_profile(0x0001));
+        assert!(encounter_actor_uses_scaled_power_profile(0x8001));
+        assert!(!encounter_actor_uses_scaled_power_profile(0x0000));
+        assert!(!encounter_actor_uses_scaled_power_profile(0xfffe));
+    }
+
+    #[test]
+    fn plan_encounter_actor_power_level_rolls_scaled_nonzero_actor_kind() {
+        let mut limits = Vec::new();
+        let mut one_to_limit = |limit| {
+            limits.push(limit);
+            4
+        };
+
+        assert_eq!(
+            plan_encounter_actor_power_level(true, 7, 12, 99, &mut one_to_limit),
+            EncounterActorPowerLevelPlan {
+                profile: EncounterActorPowerProfile::ScaledWithDungeonPower,
+                random_power_roll: Some(4),
+                raw_power_level: 15,
+                power_level: 15,
+            }
+        );
+        assert_eq!(limits, [ENCOUNTER_ACTOR_SCALED_POWER_ROLL_LIMIT]);
+    }
+
+    #[test]
+    fn plan_encounter_actor_power_level_uses_requested_power_directly_for_kind_zero() {
+        let mut one_to_limit = |_| -> u16 { panic!("kind-zero scaled power path should not roll") };
+
+        assert_eq!(
+            plan_encounter_actor_power_level(true, 0, 12, 99, &mut one_to_limit),
+            EncounterActorPowerLevelPlan {
+                profile: EncounterActorPowerProfile::ScaledWithDungeonPower,
+                random_power_roll: None,
+                raw_power_level: 12,
+                power_level: 12,
+            }
+        );
+    }
+
+    #[test]
+    fn plan_encounter_actor_power_level_rolls_fixed_template_power() {
+        let mut limits = Vec::new();
+        let mut one_to_limit = |limit| {
+            limits.push(limit);
+            3
+        };
+
+        assert_eq!(
+            plan_encounter_actor_power_level(false, 0, 99, 8, &mut one_to_limit),
+            EncounterActorPowerLevelPlan {
+                profile: EncounterActorPowerProfile::FixedTemplatePower,
+                random_power_roll: Some(3),
+                raw_power_level: 10,
+                power_level: 10,
+            }
+        );
+        assert_eq!(limits, [ENCOUNTER_ACTOR_FIXED_POWER_ROLL_LIMIT]);
+    }
+
+    #[test]
+    fn plan_encounter_actor_power_level_clamps_after_original_byte_arithmetic() {
+        let mut scaled_roll = |_| 4;
+        assert_eq!(
+            plan_encounter_actor_power_level(true, 2, 29, 0, &mut scaled_roll),
+            EncounterActorPowerLevelPlan {
+                profile: EncounterActorPowerProfile::ScaledWithDungeonPower,
+                random_power_roll: Some(4),
+                raw_power_level: 32,
+                power_level: ENCOUNTER_ACTOR_POWER_DEPTH_MAX as u8,
+            }
+        );
+
+        let mut fixed_roll = |_| 5;
+        assert_eq!(
+            plan_encounter_actor_power_level(false, 0, 0, 29, &mut fixed_roll),
+            EncounterActorPowerLevelPlan {
+                profile: EncounterActorPowerProfile::FixedTemplatePower,
+                random_power_roll: Some(5),
+                raw_power_level: 33,
+                power_level: ENCOUNTER_ACTOR_POWER_DEPTH_MAX as u8,
+            }
+        );
     }
 
     #[test]
