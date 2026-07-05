@@ -107,6 +107,9 @@ pub struct ActorRecord {
     pub move_delay: u8,
     /// The tick this actor is next scheduled to act on (`+0x24`).
     pub sched_next: u16,
+    /// True for a player-summoned ally: it fights hostile monsters instead of the
+    /// player (the alignment/control state `+0x2f`/`+0x2d` in the original).
+    pub allied: bool,
     /// Active child effects (the `+0x08` effect list) — buffs/debuffs from
     /// consumables, contributing to `effect_score` and expiring via the status tick.
     pub child_effects: Vec<ChildEffect>,
@@ -142,6 +145,7 @@ impl ActorRecord {
             max_magic_energy: 0,
             move_delay: 1,
             sched_next: 0,
+            allied: false,
             child_effects: Vec::new(),
             effect_head: None,
             inventory_head: None,
@@ -563,7 +567,8 @@ impl Game {
             35 => self.effect_spell_bolt(die, m),  // cb35 elemental bolt
             36 => self.effect_spell_hex(die, m),   // cb36 hex/curse
             84 => self.effect_spell_steal(),       // cb84 thief steal
-            88 | 170 => self.effect_spell_summon(m), // cb88/170 summon
+            88 => self.effect_spell_summon(m, 3),  // cb88 undead → skeletons
+            170 => self.effect_spell_summon(m, 2), // cb170 beasts → rats
             176 => "a deep fog rises up".to_string(), // cb176 fog (obscure vision)
             94 => self.effect_cure_poison(m),
             95 | 66 => self.effect_wand_heal(m),
@@ -624,12 +629,60 @@ impl Game {
         }
     }
 
-    /// cb88/cb170 summon (`0x12324`/`0x126C8`): spawn `clamp(M/6, 1, ..)` creatures.
-    /// The player summons allies, but the runtime has no ally faction (all non-player
-    /// actors are hostile), so this reports the summon without spawning hostiles.
-    fn effect_spell_summon(&mut self, m: i16) -> String {
+    /// cb88/cb170 summon (`0x12324`/`0x126C8`): spawn `clamp(M/6, 1, ..)` creatures of
+    /// the given family as the player's ALLIES near the player — they fight hostile
+    /// monsters (see [`Self::creature_act`] faction logic).
+    fn effect_spell_summon(&mut self, m: i16, family: usize) -> String {
         let count = (m / 6).clamp(1, 8);
-        format!("you call for aid ({count} answer — but allies aren't yet a faction)")
+        let (px, py) = (
+            self.actors[self.player].x as i32,
+            self.actors[self.player].y as i32,
+        );
+        let variant = MONSTER_FAMILIES[family].variants[0];
+        let mut summoned = 0;
+        for _ in 0..count {
+            // Find the nearest open tile around the player (spiral out to radius 3).
+            let mut placed = None;
+            'find: for r in 1..=3i32 {
+                for dy in -r..=r {
+                    for dx in -r..=r {
+                        if dx.abs() != r && dy.abs() != r {
+                            continue; // ring only
+                        }
+                        if self.tile_enterable(px + dx, py + dy) {
+                            placed = Some((px + dx, py + dy));
+                            break 'find;
+                        }
+                    }
+                }
+            }
+            let Some((x, y)) = placed else { break };
+            let mut ally = ActorRecord::at(x as u8, y as u8, family as u8);
+            ally.allied = true;
+            ally.state_flags = 0x01; // awake
+            ally.sprite_index = variant.glyph;
+            let mut hp = variant.base_hp as i16;
+            for _ in 0..variant.hit_dice {
+                hp += self.rng.one_to(variant.hit_die.max(1) as u16) as i16;
+            }
+            ally.hit_points = hp;
+            ally.max_hit_points = hp;
+            ally.to_hit = variant.to_hit as i16;
+            ally.combat_power = variant.combat as i16;
+            ally.phys_capacity = variant.phys as i16;
+            ally.attack_damage = variant.damage as i16;
+            ally.absorption = variant.absorb as i16;
+            ally.move_delay = variant.move_delay.max(1);
+            ally.sched_next = self.world_tick;
+            self.actors.push(ally);
+            summoned += 1;
+        }
+        if summoned > 0 {
+            let kind = if family == 3 { "the undead" } else { "beasts" };
+            format!("you summon {summoned} {kind} to your aid!")
+        } else {
+            "nothing answers your call".to_string()
+        }
     }
 
     /// The nearest monster in the player's line of sight (shared by throw + spells).
@@ -1152,15 +1205,25 @@ impl Game {
     /// adjacent. (Ranged/immobile ability selection needs the per-species ability
     /// tables — a documented boundary; all awake creatures pursue + melee for now.)
     fn creature_act(&mut self, i: usize) {
+        // Faction targeting: a summoned ally fights the nearest hostile monster; a
+        // hostile monster fights the player.
+        let allied = self.actors[i].allied;
+        let target = if allied {
+            match self.nearest_hostile_to(i) {
+                Some(t) => t,
+                None => return, // no enemy in sight — idle
+            }
+        } else {
+            self.player
+        };
+        let target_is_player = target == self.player;
         let (cx, cy) = (self.actors[i].x as i32, self.actors[i].y as i32);
-        let (px, py) = (
-            self.actors[self.player].x as i32,
-            self.actors[self.player].y as i32,
-        );
+        let (px, py) = (self.actors[target].x as i32, self.actors[target].y as i32);
         let dist2 = (px - cx).pow(2) + (py - cy).pow(2);
 
         // Asleep (`+0x2d & 0x02`): perceive/wake (`0x4c8b`), never act this tick.
-        if self.actors[i].state_flags & 0x02 != 0 {
+        // (Allies are always awake.)
+        if !allied && self.actors[i].state_flags & 0x02 != 0 {
             let radius = self.actors[i].save_stat as i32 / 2 + 10; // power/2 + 10
             let in_perception = dist2 <= radius * radius;
             let random_wake = self.rng.one_to(40) == 1 && dist2 <= 100; // within 10
@@ -1171,29 +1234,29 @@ impl Game {
             return;
         }
 
-        // Awake: melee when adjacent (player is current → no ×3 protection), else
-        // pursue — unless immobile. Mold (family 1) and venus flytrap (family 17)
-        // carry only an adjacent-melee ability (no movement ability), so they never
-        // step; two independent RE passes confirm these are the immobile plant/
-        // fungus families (the `{1, 0x11}` reserved-encounter set).
+        // Awake: melee when adjacent, ranged-cast at distance, else pursue — unless
+        // immobile (mold/venus-flytrap: melee-only ability set, RE-confirmed).
         let immobile = matches!(self.actors[i].actor_type, 1 | 17);
         let adjacent = (px - cx).abs() <= 1 && (py - cy).abs() <= 1;
         if adjacent {
-            let (hit, dmg) = self.resolve_melee(i, self.player, true);
+            let (hit, dmg) = self.resolve_melee(i, target, target_is_player);
             if hit {
-                self.actors[self.player].hit_points -= dmg;
+                self.actors[target].hit_points -= dmg;
+                if self.actors[target].hit_points <= 0 && !target_is_player {
+                    let (tx, ty) = (self.actors[target].x, self.actors[target].y);
+                    self.drop_remains(tx, ty); // an ally felled a monster
+                }
             }
-        } else if Self::is_ranged_caster(self.actors[i].actor_type)
-            && dist2 <= 12 * 12 // within sight range
+        } else if !allied
+            && Self::is_ranged_caster(self.actors[i].actor_type)
+            && dist2 <= 12 * 12
             && line_of_sight(&self.map, px, py, cx, cy)
         {
-            // Ranged casters (lich/wraith/casters) hurl a spell bolt from a distance
-            // — a DIST-masked spell ability, per the ability-table decode. Damage is
-            // the caster's attack-power (its `0x0409` score).
+            // Ranged casters (lich/wraith/casters) hurl a spell bolt from a distance.
             let dmg = self
                 .effect_score(i, 0x0409, self.actors[i].attack_damage)
                 .max(1);
-            self.actors[self.player].hit_points -= dmg;
+            self.actors[target].hit_points -= dmg;
         } else if !immobile {
             let (ddx, ddy) = ((px - cx).signum(), (py - cy).signum());
             if self.tile_enterable(cx + ddx, cy + ddy) {
@@ -1201,6 +1264,22 @@ impl Game {
                 self.actors[i].y = (cy + ddy) as u8;
             }
         }
+    }
+
+    /// The nearest hostile (non-player, non-ally) monster to actor `i`, if any.
+    fn nearest_hostile_to(&self, i: usize) -> Option<usize> {
+        let (cx, cy) = (self.actors[i].x as i32, self.actors[i].y as i32);
+        (0..self.actors.len())
+            .filter(|&j| {
+                j != self.player
+                    && j != i
+                    && !self.actors[j].allied
+                    && self.actors[j].hit_points > 0
+            })
+            .min_by_key(|&j| {
+                let (x, y) = (self.actors[j].x as i32, self.actors[j].y as i32);
+                (cx - x).pow(2) + (cy - y).pow(2)
+            })
     }
 
     /// Families that attack at range by casting DIST-masked spell abilities (from the
