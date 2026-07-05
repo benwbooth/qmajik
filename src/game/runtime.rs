@@ -843,6 +843,43 @@ mod tests {
     }
 
     #[test]
+    fn full_runtime_survives_many_mixed_turns() {
+        // Exercise the whole runtime — movement, combat, item commands, creature
+        // turns — over many turns and assert invariants hold (no panic/overflow).
+        let mut game = Game::new_populated_level(0x99);
+        let mut rng_state: u32 = 0x1234_5678;
+        let mut next = || {
+            rng_state = rng_state.wrapping_mul(1_103_515_245).wrapping_add(12_345);
+            (rng_state >> 16) as usize
+        };
+        for _ in 0..600 {
+            match next() % 8 {
+                0..=4 => {
+                    let (dx, dy) = [(0, -1), (0, 1), (-1, 0), (1, 0), (1, 1)][next() % 5];
+                    game.player_step(dx, dy);
+                }
+                5 => {
+                    game.pickup();
+                }
+                6 => {
+                    game.wear_item();
+                }
+                _ => {
+                    game.use_item(ItemUse::Quaff, "drink");
+                }
+            }
+            // Invariants: positions on-map, HP never NaN/overflow, player index valid.
+            assert!(game.player < game.actors.len());
+            for a in &game.actors {
+                assert!((a.x as u16) < MAP_WIDTH && (a.y as u16) < MAP_HEIGHT);
+            }
+            if game.player().hit_points <= 0 || game.won {
+                break; // dead or won — a valid terminal state
+            }
+        }
+    }
+
+    #[test]
     fn collecting_all_gems_wins() {
         let mut game = Game::new_level(0x1234);
         // Stage exactly WIN_GEMS gems, each reachable by walking onto it.
