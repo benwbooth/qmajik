@@ -600,8 +600,9 @@ impl Game {
         }
     }
 
-    /// cb36 hex (`0x2FC35`): a curse dealing `die·M` damage to the nearest visible
-    /// monster (the status-bit portion needs the per-spell template flags).
+    /// cb36 hex (`0x2FC35`): a curse that both deals `die·M` damage AND weakens the
+    /// nearest visible monster — a timed penalty to its attack-power (`0x0409`) via the
+    /// child-effect list (cb36's status-application portion, mapped to a stat penalty).
     fn effect_spell_hex(&mut self, die: i16, m: i16) -> String {
         let Some(t) = self.nearest_visible_monster() else {
             return "there is no target in sight".to_string();
@@ -609,6 +610,12 @@ impl Game {
         let dmg = (die as i32 * m as i32 / 20).clamp(1, i16::MAX as i32) as i16;
         let name = self.actor_display_name(t);
         let (tx, ty) = (self.actors[t].x, self.actors[t].y);
+        // The curse: a timed attack-power penalty (the monster's blows weaken).
+        self.actors[t].child_effects.push(ChildEffect {
+            code: 0x0409,
+            magnitude: -(die / 4 + 1),
+            duration: 20,
+        });
         self.actors[t].hit_points -= dmg;
         if self.actors[t].hit_points <= 0 {
             self.award_experience(t);
