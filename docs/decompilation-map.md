@@ -2123,6 +2123,17 @@ translation.
   `+0x14`, `+0x16`, `+0x18` (the `EntityReferenceRecord` reference/pointer slots)
   and then returns the record to the free pool `4057:0125`. The field clear is the
   gameplay-visible state reset; the pool return is the memory-management boundary.
+- `247b2` (DS `4f0f`, 423B): flag-gated effect-score application. Analyzed; returns
+  when `record.+0x2d & 0x80` (inactive), else queries effect-score service
+  `2bd6:14fc(record, arg_08, 0x32)` and applies the effect only when the score is
+  non-zero. Same sentinel-gate + score-service + apply shape as `22989`/`24b5d`;
+  the `0x2d & 0x80` gate and non-zero-score branch are the gameplay logic.
+- `2bea9` (DS `50a4`, 636B): two-record sentinel-gated effect. Analyzed; returns
+  when either the primary record `+0x10 == 0x80` or the argument record `arg_0a.
+  +0x0c == 0x80` (both sentinel/inactive), else computes an effect size from the
+  argument quantity `+0x12` (divided by `3`, ...) and applies it. The paired
+  sentinel gates and quantity arithmetic are the gameplay logic; the apply is a
+  boundary.
 - `22989` (DS `4f0f`, 409B): effect-score-gated application. Analyzed; it reads the
   item child record `+0x14`, takes its stat byte `+0x09`, and queries the effect-
   score service `2bd6:2296(actor, 0x41b, stat)`; when the returned score is `<=
