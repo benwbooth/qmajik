@@ -1662,6 +1662,14 @@ translation.
   the post-throw `1de8:2d71` actor call remain memory-management/service
   boundaries; only the gameplay-visible cloned stack-count effect detachment is
   modeled.
+- `qmajik::game::item_action::loadout_item_matches_filter`: translation of the
+  menu-inclusion test in the loadout descriptor menu builder `0489a`. An item is
+  included when the caller's filter mask is `0` or the item's descriptor category
+  mask (descriptor word `+0x1d`, via the `40ae:4187` path) shares a bit with the
+  filter. The mask bit semantics are descriptor data pending Ph5 validation, but
+  this match logic is code-determined and validation-independent — showing the
+  descriptor-gated functions' *logic* is translatable now even before the field
+  *values* are validated.
 - `qmajik::game::item_action::plan_loadout_item_selection`: translated the
   loadout item selector `127b:25e3`. It returns the `0xffff` sentinel when the
   actor has no loadout block (`+1c/+1e` null), otherwise clears the shared

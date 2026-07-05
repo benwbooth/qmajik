@@ -430,6 +430,17 @@ pub struct ThrowSplitStackOutcome {
 /// `127b:25e3`; the DOS loop runs `si` from `0` through `0x0f`.
 pub const LOADOUT_ITEM_SLOT_COUNT: usize = 16;
 
+/// Translation of the menu-inclusion test in the loadout descriptor menu builder
+/// `0489a`. An item is included in the menu when the caller's `filter_mask` is `0`
+/// (no filtering) or the item's descriptor category mask (descriptor record word
+/// `+0x1d`, reached via the `40ae:4187` table `-> +0x12*0x0b -> *(+5) -> +0x0f*0x21`
+/// path) shares a bit with the filter. The mask bit *semantics* are descriptor
+/// data pending Ph5 validation, but this match logic is code-determined and does
+/// not depend on them.
+pub fn loadout_item_matches_filter(descriptor_category_mask: u16, filter_mask: u16) -> bool {
+    filter_mask == 0 || (descriptor_category_mask & filter_mask) != 0
+}
+
 /// DOS sentinel word returned by `127b:25e3` for every non-selection outcome
 /// (no loadout block, empty menu, or selected pointer absent from the slots).
 pub const LOADOUT_ITEM_SELECTION_SENTINEL: u16 = 0xffff;
@@ -3958,6 +3969,17 @@ mod tests {
             };
         }
         slots
+    }
+
+    #[test]
+    fn loadout_item_matches_filter_no_filter_or_shared_bit() {
+        // No filter -> always included.
+        assert!(loadout_item_matches_filter(0x0000, 0));
+        assert!(loadout_item_matches_filter(0x00f0, 0));
+        // Shared bit -> included.
+        assert!(loadout_item_matches_filter(0b0110, 0b0100));
+        // No shared bit -> excluded.
+        assert!(!loadout_item_matches_filter(0b0010, 0b0100));
     }
 
     #[test]
