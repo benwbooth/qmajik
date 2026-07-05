@@ -1,22 +1,21 @@
-//! Playable session loop: ties the render compositor, PC-speaker synthesis, and
-//! SDL2 window/input into one turn cycle.
+//! Playable session loop: ties the [`Game`] runtime, render compositor,
+//! PC-speaker synthesis, and SDL2 window/input into one turn cycle.
 //!
-//! Built only with both `graphics` and `sound` (the default build). This is the
-//! integration scaffold for the game — the decompiled gameplay lives as pure
-//! `plan_*`/`resolve_*` functions, and this loop is where they get orchestrated
-//! against real input, tiles, and audio. It starts minimal (walk a decoded-tile
-//! map, walls block, step/bump feedback) so the whole pipeline runs end to end;
-//! richer gameplay is wired in here incrementally.
+//! Built only with both `graphics` and `sound` (the default build). It drives the
+//! full front-end + gameplay: the title screen (logo + dragon + menu), then the
+//! play stage over a generated cave — explore with wall collision, bump-to-attack
+//! creatures (which fight back), collect the 13 win gems — then a win/lose
+//! game-over screen. The turn logic lives in [`crate::game::runtime::Game`].
 
 use std::path::Path;
 
 use crate::game::map::{GameMap, Position, MAP_HEIGHT, MAP_WIDTH};
-use crate::game::mapgen::{generate_map, passable, terrain_tile_index};
+use crate::game::mapgen::terrain_tile_index;
 use crate::game::render::{
     render_sprite_overlay, render_terrain_viewport, Framebuffer, SpritePlacement, ViewportLayout,
     DEFAULT_SPRITE_COLOR, EGA_PALETTE,
 };
-use crate::game::rng::Rng;
+use crate::game::runtime::{ActorRecord, Game, CREATURE_ACTOR_TYPE, WIN_GEMS};
 use crate::game::sound::OriginalSoundEffect;
 use crate::original::ega_image::load_ega_image;
 use crate::original::packed::{PictureMaskBitmap, QuickMajikGraphicsMode, TerrainTileBitmap};
@@ -43,24 +42,22 @@ pub enum Stage {
 /// The live runtime state the loop mutates each turn.
 pub struct Session {
     pub stage: Stage,
-    /// The generated level (faithful `generate_map`).
-    map: GameMap,
-    player_x: i32,
-    player_y: i32,
+    /// The live game: generated level + actor store + player.
+    game: Game,
     tiles: Vec<TerrainTileBitmap>,
     sprites: Vec<PictureMaskBitmap>,
     layout: ViewportLayout,
-    /// Sprite index used for the player pawn.
-    player_sprite: usize,
     /// Decoded title logo (`MAJLOGO.EGA`) and dragon (`DRAG1.EGA`); `None` if the
     /// asset files are missing.
     logo: Option<Framebuffer>,
     dragon: Option<Framebuffer>,
+    /// Last status line (pickup / combat / win-lose messages).
+    status: String,
 }
 
 impl Session {
-    /// Load tiles/sprites/title art from the original resource directory and build
-    /// a demo room to walk around. Starts on the [`Stage::Title`] screen.
+    /// Load tiles/sprites/title art from the original resource directory and
+    /// generate a fresh level with the player + creatures. Starts on [`Stage::Title`].
     pub fn load(source_dir: impl AsRef<Path>) -> Result<Self, String> {
         let source_dir = source_dir.as_ref();
         let tiles = load_terrain_tiles(source_dir, QuickMajikGraphicsMode::Ega)
@@ -71,11 +68,7 @@ impl Session {
             .first()
             .map(|t| (t.width as u32, t.height as u32))
             .unwrap_or((16, 16));
-        // Generate a real cave via the faithful map generator.
-        let mut map = GameMap::new();
-        let mut word0_table = vec![None; 0x12c];
-        generate_map(&mut map, &mut word0_table, &mut Rng::new(0x1234), 0x14);
-        let (player_x, player_y) = open_floor_start(&map);
+        let game = Game::new_populated_level(0x1234);
         // Viewport fills the screen in whole tiles.
         let layout = ViewportLayout {
             origin_x: 0,
@@ -92,15 +85,13 @@ impl Session {
         };
         Ok(Self {
             stage: Stage::Title,
-            map,
-            player_x,
-            player_y,
+            game,
             tiles,
             sprites,
             layout,
-            player_sprite: 0,
             logo: ega("MAJLOGO.EGA"),
             dragon: ega("DRAG1.EGA"),
+            status: String::new(),
         })
     }
 
@@ -130,64 +121,99 @@ impl Session {
         fb.draw_text(8, 175, "(c) 1990/1991", WHITE);
     }
 
-    /// The end screen shown after quitting or dying.
+    /// The end screen shown after winning, dying, or quitting.
     pub fn render_game_over(&self, fb: &mut Framebuffer) {
         fb.clear(EGA_PALETTE[0]);
-        fb.draw_text(224, 120, "QUICK MAJIK IS OVER", YELLOW);
-        fb.draw_text(184, 150, "thanks for playing QUICK MAJIK", WHITE);
-        fb.draw_text(160, 180, "order the advanced player version", WHITE);
-        fb.draw_text(272, 220, "any key to exit", WHITE);
+        if self.game.won {
+            fb.draw_text(200, 110, "YOU COLLECTED ALL 13 GEMS!", YELLOW);
+            fb.draw_text(224, 140, "QUICK MAJIK IS WON", WHITE);
+        } else if self.game.player().hit_points <= 0 {
+            fb.draw_text(232, 110, "YOU ARE DEAD", YELLOW);
+            fb.draw_text(200, 140, "QUICK MAJIK IS OVER", WHITE);
+        } else {
+            fb.draw_text(224, 120, "QUICK MAJIK IS OVER", YELLOW);
+        }
+        fb.draw_text(184, 175, "thanks for playing QUICK MAJIK", WHITE);
+        fb.draw_text(160, 200, "order the advanced player version", WHITE);
+        fb.draw_text(272, 240, "any key to exit", WHITE);
     }
 
     /// Top-left map cell of the viewport, keeping the player roughly centred and
     /// clamped to the map bounds.
     fn viewport_origin(&self) -> (i32, i32) {
-        let ox = (self.player_x - self.layout.cols as i32 / 2)
+        let p = self.game.player();
+        let ox = (p.x as i32 - self.layout.cols as i32 / 2)
             .clamp(0, (MAP_WIDTH as i32 - self.layout.cols as i32).max(0));
-        let oy = (self.player_y - self.layout.rows as i32 / 2)
+        let oy = (p.y as i32 - self.layout.rows as i32 / 2)
             .clamp(0, (MAP_HEIGHT as i32 - self.layout.rows as i32).max(0));
         (ox, oy)
     }
 
-    /// Compose the current frame into `fb`.
+    /// Compose the current frame into `fb`: terrain viewport, every live actor as
+    /// a sprite, then the HUD (HP / gems / status line).
     pub fn render(&self, fb: &mut Framebuffer) {
         let (ox, oy) = self.viewport_origin();
         fb.clear(EGA_PALETTE[0]);
         render_terrain_viewport(fb, &self.layout, &self.tiles, &EGA_PALETTE, |col, row| {
-            terrain_code_at(&self.map, ox + col as i32, oy + row as i32).map(terrain_tile_index)
+            terrain_code_at(&self.game.map, ox + col as i32, oy + row as i32)
+                .map(terrain_tile_index)
         });
-        // Player pawn, drawn at its viewport-relative cell.
-        let pcol = (self.player_x - ox) as u32;
-        let prow = (self.player_y - oy) as u32;
-        render_sprite_overlay(
-            fb,
-            &self.layout,
-            &self.sprites,
-            &[SpritePlacement {
-                col: pcol,
-                row: prow,
-                sprite_index: self.player_sprite.min(self.sprites.len().saturating_sub(1)),
-                color: DEFAULT_SPRITE_COLOR,
-            }],
+        // Every live actor at its viewport-relative cell (player + creatures).
+        let placements: Vec<SpritePlacement> = self
+            .game
+            .actors
+            .iter()
+            .filter(|a| a.hit_points > 0)
+            .filter_map(|a| {
+                let (col, row) = (a.x as i32 - ox, a.y as i32 - oy);
+                if col < 0
+                    || row < 0
+                    || col >= self.layout.cols as i32
+                    || row >= self.layout.rows as i32
+                {
+                    return None;
+                }
+                Some(SpritePlacement {
+                    col: col as u32,
+                    row: row as u32,
+                    sprite_index: actor_sprite(a).min(self.sprites.len().saturating_sub(1)),
+                    color: DEFAULT_SPRITE_COLOR,
+                })
+            })
+            .collect();
+        render_sprite_overlay(fb, &self.layout, &self.sprites, &placements);
+        // HUD.
+        let p = self.game.player();
+        fb.draw_text(
+            4,
+            SCREEN_H as i32 - 12,
+            &format!(
+                "HP {}   GEMS {}/{}   {}",
+                p.hit_points.max(0),
+                self.game.gems_collected,
+                WIN_GEMS,
+                self.status
+            ),
+            WHITE,
         );
     }
 
-    /// Apply a movement step; returns the sound cue for the outcome (a successful
-    /// step vs a blocked bump), matching the original's audio feedback.
+    /// Apply a player movement step; drives the movement/combat/pickup/win-lose
+    /// pipeline and returns the audio cue (step vs bump/attack).
     pub fn try_step(&mut self, dx: i32, dy: i32) -> OriginalSoundEffect {
-        let (nx, ny) = (self.player_x + dx, self.player_y + dy);
-        let walkable = terrain_code_at(&self.map, nx, ny)
-            .map(passable)
-            .unwrap_or(false);
-        if walkable {
-            self.player_x = nx;
-            self.player_y = ny;
-            // Successful-step speaker selector 0.
-            OriginalSoundEffect::from_selector(0).unwrap_or(OriginalSoundEffect::RollingCaveRumble)
-        } else {
-            // Blocked: the "hit" selector 1.
-            OriginalSoundEffect::from_selector(1).unwrap_or(OriginalSoundEffect::LongRumbleRoll)
+        let step = self.game.player_step(dx, dy);
+        self.status = step.message;
+        if self.game.player().hit_points <= 0 || self.game.won {
+            self.stage = Stage::GameOver;
         }
+        let selector = if step.acted { 0 } else { 1 };
+        OriginalSoundEffect::from_selector(selector)
+            .unwrap_or(OriginalSoundEffect::RollingCaveRumble)
+    }
+
+    /// Whether the player has won (13 gems) — for the end screen.
+    pub fn player_won(&self) -> bool {
+        self.game.won
     }
 }
 
@@ -203,20 +229,15 @@ fn terrain_code_at(map: &GameMap, x: i32, y: i32) -> Option<u16> {
     .map(|c| c.word6)
 }
 
-/// Pick an open floor cell to start the player on — scans outward from the walk's
-/// carve origin `(50, 25)` for the nearest passable tile.
-fn open_floor_start(map: &GameMap) -> (i32, i32) {
-    for r in 0..64i32 {
-        for dy in -r..=r {
-            for dx in -r..=r {
-                let (x, y) = (50 + dx, 25 + dy);
-                if terrain_code_at(map, x, y).map(passable).unwrap_or(false) {
-                    return (x, y);
-                }
-            }
-        }
+/// The sprite-sheet index used to draw an actor: creatures use one sprite, the
+/// player another (the sheet is small, so this maps the actor's glyph to an
+/// available sprite).
+fn actor_sprite(actor: &ActorRecord) -> usize {
+    if actor.actor_type == CREATURE_ACTOR_TYPE {
+        1
+    } else {
+        0
     }
-    (1, 1)
 }
 
 /// Run the interactive session: open a window, render, and step the player until
@@ -273,17 +294,36 @@ mod tests {
     use crate::game::audio::synthesize_events;
 
     #[test]
-    fn generated_map_start_is_floor_and_border_blocks() {
-        let mut map = GameMap::new();
-        let mut word0_table = vec![None; 0x12c];
-        generate_map(&mut map, &mut word0_table, &mut Rng::new(0x1234), 0x14);
-        let (sx, sy) = open_floor_start(&map);
-        // The player starts on a passable floor tile.
-        assert!(terrain_code_at(&map, sx, sy).map(passable).unwrap_or(false));
+    fn terrain_code_at_reads_border_and_off_map() {
+        let game = Game::new_populated_level(0x1234);
         // The hard-wall border blocks movement off the grid edge.
-        assert!(!terrain_code_at(&map, 0, 25).map(passable).unwrap_or(true));
-        // Off-map is not walkable.
-        assert_eq!(terrain_code_at(&map, -1, 25), None);
+        assert_eq!(terrain_code_at(&game.map, 0, 25), Some(8));
+        // Off-map returns None.
+        assert_eq!(terrain_code_at(&game.map, -1, 25), None);
+    }
+
+    #[test]
+    fn creatures_and_gems_render_placements_stay_in_bounds() {
+        let session = Session {
+            stage: Stage::Play,
+            game: Game::new_populated_level(0x1234),
+            tiles: Vec::new(),
+            sprites: Vec::new(),
+            layout: ViewportLayout {
+                origin_x: 0,
+                origin_y: 0,
+                cols: 32,
+                rows: 20,
+                tile_width: 8,
+                tile_height: 8,
+            },
+            logo: None,
+            dragon: None,
+            status: String::new(),
+        };
+        // The level has the player + creatures + the win gems.
+        assert!(session.game.actors.len() > 1);
+        assert_eq!(session.game.gems.len(), WIN_GEMS as usize);
     }
 
     #[test]

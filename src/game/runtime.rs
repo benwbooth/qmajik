@@ -11,6 +11,21 @@ use crate::game::map::{GameMap, Position, MAP_HEIGHT, MAP_WIDTH};
 use crate::game::mapgen::{generate_map, passable};
 use crate::game::rng::Rng;
 
+/// Gems needed to win (`WIN_CONDITION_GEM_COUNT`, checked at `0ee97`).
+pub const WIN_GEMS: u16 = 13;
+/// A hostile creature actor type.
+pub const CREATURE_ACTOR_TYPE: u8 = 0x07;
+/// Creature sprite index (type 7 → glyph `0x49`).
+pub const CREATURE_SPRITE_INDEX: u8 = 0x49;
+
+/// The result of a player action: whether a turn was spent (`acted`) and any
+/// message for the status line.
+#[derive(Debug, Default, Clone)]
+pub struct StepOutcome {
+    pub acted: bool,
+    pub message: String,
+}
+
 /// One actor (player or creature). Fields mirror the DOS actor record
 /// (`movement::actor_offsets`): type/variant, the rolled save/potency attributes,
 /// map position, flag bytes, sprite index, and the list heads for effects,
@@ -89,6 +104,12 @@ pub struct Game {
     pub player: usize,
     /// The runtime RNG feeding the ported `plan_*` functions.
     pub rng: Rng,
+    /// Gem pickups remaining on the map, by position.
+    pub gems: Vec<(u8, u8)>,
+    /// Gems the player has collected so far.
+    pub gems_collected: u16,
+    /// Set once the player collects [`WIN_GEMS`] gems.
+    pub won: bool,
 }
 
 impl Game {
@@ -108,6 +129,138 @@ impl Game {
             actors: vec![player],
             player: 0,
             rng,
+            gems: Vec::new(),
+            gems_collected: 0,
+            won: false,
+        }
+    }
+
+    /// Generate a level and populate it: player, a batch of creatures, and the
+    /// [`WIN_GEMS`] gems needed to win, all on open floor cells.
+    pub fn new_populated_level(seed: u32) -> Self {
+        let mut game = Self::new_level(seed);
+        // Scatter creatures.
+        for _ in 0..12 {
+            if let Some((x, y)) = game.random_open_cell() {
+                let mut c = ActorRecord::at(x, y, CREATURE_ACTOR_TYPE);
+                c.sprite_index = CREATURE_SPRITE_INDEX;
+                c.hit_points = 3 + (game.rng.one_to(4) as i16);
+                c.potency_stat = 2;
+                game.actors.push(c);
+            }
+        }
+        // Scatter the win gems.
+        for _ in 0..WIN_GEMS {
+            if let Some(cell) = game.random_open_cell() {
+                game.gems.push(cell);
+            }
+        }
+        game
+    }
+
+    /// A random unoccupied floor cell (up to a bounded number of tries).
+    fn random_open_cell(&mut self) -> Option<(u8, u8)> {
+        for _ in 0..256 {
+            let x = (self.rng.one_to(0x60) + 1) as i32;
+            let y = (self.rng.one_to(0x2e) + 1) as i32;
+            if self.tile_enterable(x, y)
+                && self
+                    .gems
+                    .iter()
+                    .all(|&(gx, gy)| (gx as i32, gy as i32) != (x, y))
+            {
+                return Some((x as u8, y as u8));
+            }
+        }
+        None
+    }
+
+    /// Resolve a player movement input: attack an adjacent creature (bump-to-
+    /// attack), or move onto empty floor (collecting a gem there). On a spent
+    /// turn the creatures also act. Returns the outcome for the HUD/audio.
+    pub fn player_step(&mut self, dx: i32, dy: i32) -> StepOutcome {
+        if self.won || self.actors[self.player].hit_points <= 0 {
+            return StepOutcome::default();
+        }
+        let (px, py) = (
+            self.actors[self.player].x as i32,
+            self.actors[self.player].y as i32,
+        );
+        let (tx, ty) = (px + dx, py + dy);
+
+        // Bump-to-attack a creature on the target tile.
+        if let Some(target) = self.actor_at(tx, ty) {
+            if target != self.player {
+                let dmg = 1 + self.rng.one_to(3) as i16;
+                self.actors[target].hit_points -= dmg;
+                let msg = if self.actors[target].hit_points <= 0 {
+                    "you slay the creature!".to_string()
+                } else {
+                    format!("you hit the creature ({} dmg)", dmg)
+                };
+                self.creature_turns();
+                return StepOutcome {
+                    acted: true,
+                    message: msg,
+                };
+            }
+        }
+
+        // Move onto passable, unoccupied floor.
+        if self.tile_enterable(tx, ty) {
+            self.actors[self.player].x = tx as u8;
+            self.actors[self.player].y = ty as u8;
+            let mut message = String::new();
+            if let Some(idx) = self
+                .gems
+                .iter()
+                .position(|&(gx, gy)| (gx as i32, gy as i32) == (tx, ty))
+            {
+                self.gems.swap_remove(idx);
+                self.gems_collected += 1;
+                if self.gems_collected >= WIN_GEMS {
+                    self.won = true;
+                    message = "you have all 13 gems - you win!".to_string();
+                } else {
+                    message = format!("you found a gem! ({}/{})", self.gems_collected, WIN_GEMS);
+                }
+            }
+            self.creature_turns();
+            return StepOutcome {
+                acted: true,
+                message,
+            };
+        }
+
+        // Blocked by wall / map edge.
+        StepOutcome {
+            acted: false,
+            message: String::new(),
+        }
+    }
+
+    /// Each live creature takes a turn: step toward the player, or attack the
+    /// player if adjacent.
+    fn creature_turns(&mut self) {
+        let n = self.actors.len();
+        for i in 0..n {
+            if i == self.player || self.actors[i].hit_points <= 0 {
+                continue;
+            }
+            let (cx, cy) = (self.actors[i].x as i32, self.actors[i].y as i32);
+            let (px, py) = (
+                self.actors[self.player].x as i32,
+                self.actors[self.player].y as i32,
+            );
+            let (ddx, ddy) = ((px - cx).signum(), (py - cy).signum());
+            if (px - cx).abs() <= 1 && (py - cy).abs() <= 1 {
+                // Adjacent: attack the player.
+                let dmg = self.actors[i].potency_stat.max(1) as i16;
+                self.actors[self.player].hit_points -= dmg;
+            } else if self.tile_enterable(cx + ddx, cy + ddy) {
+                self.actors[i].x = (cx + ddx) as u8;
+                self.actors[i].y = (cy + ddy) as u8;
+            }
         }
     }
 
