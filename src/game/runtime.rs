@@ -22,13 +22,16 @@ use crate::game::rng::Rng;
 use crate::game::spawn::encounter_actor_generation_attempt_limit;
 use crate::game::trace::{
     clear_blindness_status_effect, confused_random_step_effect, decay_timed_status_effect,
-    fear_turn_away_effect, restore_magic_energy_from_effect_magnitude, running_away_fear_effect,
+    fear_turn_away_effect, regenerate_actor_hit_points_effect,
+    restore_magic_energy_from_effect_magnitude, running_away_fear_effect,
     running_away_status_effect, ClearBlindnessStatusMessage, ConfusedActorTargetLinks,
-    FearTurnAwayAffectedActor, FearTurnAwayMessage, MagicEnergyPool, MagicEnergyRestoreMessage,
-    RunningAwayFearChildEffectCall, TracePoint, ADVENTURE_EFFECT_CALLBACK_CLEAR_BLINDNESS_SELECTOR,
+    FearTurnAwayAffectedActor, FearTurnAwayMessage, HitPointRegenerationMessage, MagicEnergyPool,
+    MagicEnergyRestoreMessage, RegeneratingActorHitPoints, RunningAwayFearChildEffectCall,
+    TracePoint, ADVENTURE_EFFECT_CALLBACK_CLEAR_BLINDNESS_SELECTOR,
     ADVENTURE_EFFECT_CALLBACK_CONFUSED_RANDOM_STEP_SELECTOR,
     ADVENTURE_EFFECT_CALLBACK_DECAY_TIMED_STATUS_SELECTOR,
     ADVENTURE_EFFECT_CALLBACK_FEAR_TURN_AWAY_SELECTOR,
+    ADVENTURE_EFFECT_CALLBACK_REGENERATE_HIT_POINTS_SELECTOR,
     ADVENTURE_EFFECT_CALLBACK_RESTORE_MAGIC_ENERGY_SELECTOR,
     ADVENTURE_EFFECT_CALLBACK_RUNNING_AWAY_STATUS_SELECTOR,
 };
@@ -686,8 +689,11 @@ impl Game {
             ADVENTURE_EFFECT_CALLBACK_RESTORE_MAGIC_ENERGY_SELECTOR => {
                 self.effect_restore_magic_energy(self.player, m as u16)
             }
+            ADVENTURE_EFFECT_CALLBACK_REGENERATE_HIT_POINTS_SELECTOR => {
+                self.effect_regenerate_hit_points(self.player)
+            }
             94 => self.effect_cure_poison(m),
-            95 | 66 => self.effect_wand_heal(m),
+            95 => self.effect_wand_heal(m),
             _ => "the spell fizzles".to_string(),
         }
     }
@@ -1238,6 +1244,34 @@ impl Game {
             None => "",
         }
         .to_string()
+    }
+
+    /// Selector 66 (`0x23249`): regenerate hit points from the actor body fields.
+    /// The trace helper owns the original signed comparison and raw-word add, so
+    /// wrapped negative HP words keep the DOS behavior instead of saturating.
+    fn effect_regenerate_hit_points(&mut self, actor_index: usize) -> String {
+        let actor_visible_to_current_actor = self.actor_visible_to_player(actor_index);
+        let mut hit_points = RegeneratingActorHitPoints {
+            max_hit_points_word_0e: self.actors[actor_index].max_hit_points as u16,
+            current_hit_points_word_10: self.actors[actor_index].hit_points as u16,
+            regeneration_rate_byte_28: self.actors[actor_index].save_stat,
+        };
+        let outcome = regenerate_actor_hit_points_effect(
+            actor_index,
+            actor_index == self.player,
+            actor_visible_to_current_actor,
+            &mut hit_points,
+            || self.rng.one_to(10),
+        );
+        self.actors[actor_index].hit_points = hit_points.current_hit_points_word_10 as i16;
+
+        match outcome.message {
+            Some(HitPointRegenerationMessage::PlayerRegenerates) => "you regenerate".to_string(),
+            Some(HitPointRegenerationMessage::MonsterRegenerates) => {
+                format!("the {} regenerates!", self.actor_display_name(actor_index))
+            }
+            None => String::new(),
+        }
     }
 
     /// Wand cb95 (`0x21F41`): heal the player by `MaxHP·m/30`, clamped to max HP.
@@ -2525,6 +2559,55 @@ mod tests {
 
         assert_eq!(msg, "it has no effect");
         assert!(game.actors[1].child_effects.is_empty());
+    }
+
+    #[test]
+    fn selector_66_regenerate_hit_points_uses_actor_rate() {
+        let mut game = Game::new_level(0x1234);
+        game.actors[game.player].max_hit_points = 50;
+        game.actors[game.player].hit_points = 40;
+        game.actors[game.player].save_stat = 25;
+        game.rng = Rng::new(12); // one_to(10)=1, accepts the player message gate.
+
+        let msg = game.apply_spell_effect(
+            ADVENTURE_EFFECT_CALLBACK_REGENERATE_HIT_POINTS_SELECTOR,
+            0,
+            0,
+        );
+
+        assert_eq!(msg, "you regenerate");
+        assert_eq!(game.actors[game.player].hit_points, 43);
+    }
+
+    #[test]
+    fn selector_66_visible_monster_regenerates_with_original_message_gate() {
+        let mut game = Game::new_level(0x1234);
+        let (dx, dy) = open_dir(&game).expect("an open neighbour");
+        let (px, py) = (game.player().x as i32, game.player().y as i32);
+        let mut c = ActorRecord::at((px + dx) as u8, (py + dy) as u8, CREATURE_ACTOR_TYPE);
+        c.max_hit_points = 50;
+        c.hit_points = 20;
+        c.save_stat = 19;
+        game.actors.push(c);
+        game.rng = Rng::new(12); // one_to(10)=1, accepts the visible-monster message gate.
+
+        let msg = game.effect_regenerate_hit_points(1);
+
+        assert!(msg.ends_with(" regenerates!"), "message: {msg}");
+        assert_eq!(game.actors[1].hit_points, 22);
+    }
+
+    #[test]
+    fn selector_66_wrapped_negative_hit_points_avoid_signed_clamp() {
+        let mut game = Game::new_level(0x1234);
+        game.actors[game.player].max_hit_points = i16::MAX;
+        game.actors[game.player].hit_points = i16::MAX;
+        game.actors[game.player].save_stat = 0;
+
+        let msg = game.effect_regenerate_hit_points(game.player);
+
+        assert_eq!(msg, "");
+        assert_eq!(game.actors[game.player].hit_points, i16::MIN);
     }
 
     #[test]

@@ -2883,6 +2883,10 @@ category (addresses confirmed non-game by segment/opcode class):
   `0f48:005f` monster-name call plan, `byte +28 / 10 + 1` heal amount, signed
   HP clamp after the raw word add including wrapped-negative behavior, and DOS
   return value `0`.
+- `qmajik::game::runtime::Game::effect_regenerate_hit_points`: live runtime
+  bridge for selector `66`; it now routes through
+  `regenerate_actor_hit_points_effect` instead of the wand-heal formula, using
+  the actor body max/current HP words and `+0x28` regeneration-rate byte.
 - `qmajik::game::trace::trap_door_near_miss_effect`: translated
   adventure-effect callback selector `55` as a call plan containing sound
   selector `6`, the trap-door near-miss message, and DOS return value `1`.
