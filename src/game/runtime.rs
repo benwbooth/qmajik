@@ -13,9 +13,10 @@ use crate::game::combat::{
 };
 use crate::game::death::death_remains_drop_type;
 use crate::game::items::{ItemUse, ITEM_GROUPS};
-use crate::game::map::{GameMap, Position, MAP_HEIGHT, MAP_WIDTH};
-use crate::game::mapgen::{generate_map, line_of_sight, passable};
+use crate::game::map::{GameMap, Position};
+use crate::game::mapgen::{generate_map, line_of_sight, passable, HARD_WALL};
 use crate::game::monsters::MONSTER_FAMILIES;
+use crate::game::movement::{plan_actor_tile_entry, ActorMapPosition, ActorTileEntryDecision};
 use crate::game::rng::Rng;
 use crate::game::spawn::encounter_actor_generation_attempt_limit;
 
@@ -798,21 +799,29 @@ impl Game {
             .unwrap_or("adventurer")
     }
 
-    /// Whether an actor may enter tile `(x, y)`: on-map, passable terrain, and not
-    /// occupied by another actor.
+    /// Whether an actor may enter tile `(x, y)` — routed through the tested movement
+    /// port `plan_actor_tile_entry` (bounds → terrain → occupant → object effects).
+    /// Tile objects are empty until the runtime populates per-tile object chains, so
+    /// the object-effect gate is inert for now.
     pub fn tile_enterable(&self, x: i32, y: i32) -> bool {
-        if x < 0 || y < 0 || x >= MAP_WIDTH as i32 || y >= MAP_HEIGHT as i32 {
+        if x < 0 || y < 0 || x > i16::MAX as i32 || y > i16::MAX as i32 {
             return false;
         }
-        let terrain_ok = self
+        let word6 = self
             .map
             .tile_cell(Position {
                 x: x as u16,
                 y: y as u16,
             })
-            .map(|c| passable(c.word6))
-            .unwrap_or(false);
-        terrain_ok && self.actor_at(x, y).is_none()
+            .map(|c| c.word6)
+            .unwrap_or(HARD_WALL);
+        let outcome = plan_actor_tile_entry(
+            ActorMapPosition::new(x as i16, y as i16),
+            word6,
+            self.actor_at(x, y).is_some(),
+            &[],
+        );
+        outcome.decision == ActorTileEntryDecision::EnterTile
     }
 
     /// Index of an actor standing on `(x, y)`, if any.
@@ -850,6 +859,7 @@ pub fn open_floor_start(map: &GameMap) -> (u8, u8) {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::game::map::{MAP_HEIGHT, MAP_WIDTH};
 
     #[test]
     fn new_level_places_player_on_floor() {
