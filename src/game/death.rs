@@ -505,12 +505,41 @@ pub fn cleanup_actor_death_related_record_slots(
     cleanups
 }
 
+/// Maximum drop count the remains generator `0d01:172c` accepts before
+/// normalizing to one (`count > 8 -> 1`).
+pub const DEATH_REMAINS_MAX_COUNT: u16 = 8;
+
+/// Translation of the count normalization in the remains generator `0d01:172c`:
+/// a requested drop count above `8` is reduced to `1`; otherwise it is unchanged.
+pub fn normalize_death_remains_count(count: u16) -> u16 {
+    if count > DEATH_REMAINS_MAX_COUNT {
+        1
+    } else {
+        count
+    }
+}
+
+/// Translation of the drop-type selection in the remains generator `0d01:172c`.
+/// Each drop rolls `one_to_inclusive(8)` (`07a53`) and takes `roll - 1` (`0..=7`)
+/// as the drop type, rerolling (returns `None`) when it lands on `5` or `6`, and
+/// accepting the other six types (`0,1,2,3,4,7`). The accepted type then indexes
+/// a per-type range table (`0xe2ab`) for the drop quantity.
+pub fn death_remains_drop_type(roll_1_to_8: u16) -> Option<u16> {
+    let drop_type = roll_1_to_8.wrapping_sub(1);
+    if drop_type <= 4 || drop_type == 7 {
+        Some(drop_type)
+    } else {
+        None
+    }
+}
+
 /// Recovered from the defeated-actor remains creation call at `0f48:1d55`.
 ///
 /// Actor definition byte `+21 & 0x04` suppresses this helper. Otherwise the
 /// defeated actor's power byte chooses how many remains/object records the
-/// helper should try to create at the death position. The called helper also
-/// normalizes counts above eight back to one before it spawns records.
+/// helper should try to create at the death position. The called helper
+/// (`0d01:172c`, `normalize_death_remains_count` / `death_remains_drop_type`)
+/// also normalizes counts above eight back to one before it spawns records.
 pub fn plan_actor_death_remains_creation(
     actor_definition_flags_21: u8,
     actor_power: u8,
@@ -2197,5 +2226,23 @@ mod tests {
             );
             assert_eq!(player_flags, 0xff);
         }
+    }
+
+    #[test]
+    fn death_remains_count_normalizes_above_eight() {
+        assert_eq!(normalize_death_remains_count(1), 1);
+        assert_eq!(normalize_death_remains_count(8), 8);
+        assert_eq!(normalize_death_remains_count(9), 1);
+        assert_eq!(normalize_death_remains_count(255), 1);
+    }
+
+    #[test]
+    fn death_remains_drop_type_rerolls_five_and_six() {
+        // roll 1..8 -> type roll-1; types 0..4 and 7 accepted, 5/6 rerolled.
+        assert_eq!(death_remains_drop_type(1), Some(0));
+        assert_eq!(death_remains_drop_type(5), Some(4));
+        assert_eq!(death_remains_drop_type(6), None); // type 5 -> reroll
+        assert_eq!(death_remains_drop_type(7), None); // type 6 -> reroll
+        assert_eq!(death_remains_drop_type(8), Some(7));
     }
 }

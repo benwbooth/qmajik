@@ -1101,6 +1101,10 @@ translation.
   block alias words `+04/+06` for matching slot `0` and `+08/+0a` for matching
   slot `1`. The next translated slice checks defeated actor definition byte
   `+21 & 0x04`; when clear, it calls the remains/object helper `0d01:172c`
+  (its count normalization `> 8 -> 1` and drop-type selection — roll `1..8`, type
+  `roll-1`, rerolling types 5/6, accepting `0,1,2,3,4,7` — are now translated as
+  `normalize_death_remains_count` / `death_remains_drop_type`; the per-drop
+  create (`0d01:17b6`) and place (`0af5:1e4d`) remain boundaries)
   with the death position, actor power byte `+28`, and a power bucket
   `(power / 9) + 1` that the helper normalizes back to one when above eight.
   It then rolls `07a53(20)` and, on rolls below eight, calls the translated
@@ -1342,6 +1346,7 @@ translation.
   plan_actor_death_entry, plan_actor_death_visible_notice,
   cleanup_actor_death_carried_inventory, cleanup_actor_death_related_record_slots,
   plan_actor_death_remains_creation, plan_actor_death_random_drop,
+  normalize_death_remains_count, death_remains_drop_type,
   cleanup_actor_death_target_references, cleanup_actor_death_custom_description_effects,
   plan_actor_death_map_empty_object_cleanup, cleanup_actor_record_removal_references,
   apply_actor_death_special_defeat_player_flag_clear}`: translation of the
