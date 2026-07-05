@@ -2357,6 +2357,15 @@ translation.
   - `0774e` (157B): vertical scroll/bounds check — compares the map row `4057:000e`
     against `arg_06` and the graphics row counter `5194:09ab` against `0x35` (visible
     rows) to clamp scrolling. Scroll-clamp math is renderer reference.
+  - `21775` (DS `4ca5`, 788B) / `1f531` (1070B): creature sprite rendering — iterate
+    the creature list / read the creature kind `+0x08` and draw each creature sprite.
+    Sprite-selection logic is renderer reference; the pixel emit is a boundary.
+  - `368a4` (DS `5194`, 832B): screen-state-gated render — gated on the display flag
+    `5194:001a`, redraws a screen region. Render-frame reference.
+  - `35da3` (DS `516d`, 819B): entity-list draw — iterates the entity set drawing
+    each at its position. Entity-render reference.
+  - `32447` (DS `50d9`, 1354B): object render — draws the object `arg_06` using its
+    field `+0x0e`. Object-render reference; pixel emit is a boundary.
   - `372ff` (68B): screen mode setup — `3625:1249(0x0d)` mode select + C-runtime
     init; render-layer entry (reimplemented).
   - `370a5` (248B) / `36f9c` (265B): coordinate clip/draw — compare draw coordinate
