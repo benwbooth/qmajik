@@ -1829,6 +1829,13 @@ translation.
   an existing slot it prepends the object's own chain to the front of the slot
   list, splicing the old head after the object's tail and fixing the old head's
   previous. Tested across allocate/prepend/full cases.
+- `qmajik::game::map::resolve_placement_position`: translation of the
+  position-resolution core of the record placement helper `0af5:1e4d`. A given
+  non-zero `(x, y)` is used as-is; a `(0,0)` "random" request rolls a position
+  (x `one_to_inclusive(0x63)` → `1..=99`, y `one_to_inclusive(0x31)` → `1..=49`)
+  and retries while the bounds check `09854` (playable) rejects it. The rest of
+  `0af5:1e4d` (writing the position into the record and attaching it to the tile)
+  reuses the covered tile-attach path.
 - `qmajik::game::map::plan_area_effect_positions`: translation of the area-effect
   helper `099f4`. Over the 11x11 block around a center (x-major, `center-5 ..=
   center+5`) it collects every tile that passes the playable-bounds check `09854`

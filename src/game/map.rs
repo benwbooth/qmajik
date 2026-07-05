@@ -220,6 +220,37 @@ pub fn clear_map_tile_feature_chain(
     })
 }
 
+/// Roll limits for the random-position fallback in the placement helper
+/// `0af5:1e4d`: x `one_to_inclusive(0x63)`, y `one_to_inclusive(0x31)`.
+pub const PLACEMENT_ROLL_X_LIMIT: u16 = 0x63;
+pub const PLACEMENT_ROLL_Y_LIMIT: u16 = 0x31;
+
+/// Translation of the position-resolution core of the placement helper
+/// `0af5:1e4d`. When both `given_x` and `given_y` are non-zero it uses that
+/// position as-is; otherwise (a `(0,0)` "random" request) it rolls a position
+/// (`roll_x` = `one_to_inclusive(0x63)` → `1..=99`, `roll_y` =
+/// `one_to_inclusive(0x31)` → `1..=49`) and retries while `is_playable` (the
+/// bounds check `09854`) rejects it, returning the first valid rolled position.
+pub fn resolve_placement_position(
+    given_x: i16,
+    given_y: i16,
+    mut roll_x: impl FnMut() -> u16,
+    mut roll_y: impl FnMut() -> u16,
+    is_playable: impl Fn(u16, u16) -> bool,
+) -> (u16, u16) {
+    if given_x != 0 && given_y != 0 {
+        return (given_x as u16, given_y as u16);
+    }
+
+    loop {
+        let x = roll_x();
+        let y = roll_y();
+        if is_playable(x, y) {
+            return (x, y);
+        }
+    }
+}
+
 /// Half-extent of the 11x11 block scanned by the area-effect helper `099f4`
 /// (`center-5 ..= center+5` on both axes).
 pub const AREA_EFFECT_RADIUS: i16 = 5;
@@ -602,6 +633,37 @@ mod tests {
         assert_eq!(map.tile_cell(Position::new(6, 6)).unwrap().word6, 2);
         assert_eq!(map.tile_cell(Position::new(7, 7)).unwrap().word6, 4);
         assert_eq!(map.tile_cell(Position::new(99, 49)).unwrap().word6, 2);
+    }
+
+    #[test]
+    fn resolve_placement_position_uses_given_or_rolls_valid() {
+        // Given non-zero position is used as-is.
+        assert_eq!(
+            resolve_placement_position(10, 20, || 5, || 5, |_, _| true),
+            (10, 20)
+        );
+        // (0,0) rolls; first roll (99, 49) is out of playable bounds, retries to
+        // the next roll (50, 25) which is valid.
+        let xs = [99u16, 50];
+        let ys = [49u16, 25];
+        let mut xi = 0;
+        let mut yi = 0;
+        let pos = resolve_placement_position(
+            0,
+            0,
+            || {
+                let v = xs[xi];
+                xi += 1;
+                v
+            },
+            || {
+                let v = ys[yi];
+                yi += 1;
+                v
+            },
+            |x, y| Position::new(x, y).is_playable(),
+        );
+        assert_eq!(pos, (50, 25));
     }
 
     #[test]
