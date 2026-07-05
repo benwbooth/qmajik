@@ -795,6 +795,39 @@ pub fn sum_effect_magnitudes_by_code(
     sum
 }
 
+/// Find the first child effect whose `effect_kind` (`+0x08`) matches `effect_kind`
+/// (`41d:2648` / `find_first_by_primary_word` over the child-effect list). Returns
+/// the record index, or `None` when the list has no such effect.
+pub fn find_child_effect_by_kind(
+    child_effect_records: &[StackableItemChildEffectRecord],
+    head: Option<usize>,
+    effect_kind: u16,
+) -> Option<usize> {
+    let mut cursor = head;
+    while let Some(index) = cursor {
+        let effect = child_effect_records.get(index)?;
+        if effect.effect_kind == effect_kind {
+            return Some(index);
+        }
+        cursor = effect.next_child_effect_record;
+    }
+    None
+}
+
+/// Translation of the descriptor-gated effect lookup `24959`, now against the
+/// decoded descriptor field map: it reads the item descriptor's `FIELD_15`
+/// (`+0x15`) as an effect kind and finds the item's child effect of that kind.
+/// The descriptor field offset is code-determined; only the kind *value* comes
+/// from the (Ph5-gated) descriptor data.
+pub fn find_effect_by_descriptor_field_15(
+    child_effect_records: &[StackableItemChildEffectRecord],
+    effect_list_head: Option<usize>,
+    descriptor_record: &[u8],
+) -> Option<usize> {
+    let target_kind = descriptor_record[descriptor_offsets::FIELD_15] as u16;
+    find_child_effect_by_kind(child_effect_records, effect_list_head, target_kind)
+}
+
 /// Sum of the magnitude words `+0x12` of every effect in a child-effect list
 /// whose `effect_kind` (`+0x08`) matches `effect_kind` — the by-kind sibling of
 /// [`sum_effect_magnitudes_by_code`] (`41d:2648` / `find_first_by_primary_word`).
@@ -4438,6 +4471,27 @@ mod tests {
                 position: ActorMapPosition::new(5, 6),
                 extra_byte: 3,
             })
+        );
+    }
+
+    #[test]
+    fn find_effect_by_descriptor_field_15_matches_kind() {
+        let effects = vec![
+            stackable_item_child_effect(Some(1), None, 0x0011),
+            stackable_item_child_effect(None, None, 0x0022),
+        ];
+        // Descriptor with FIELD_15 = 0x22 -> should find effect [1].
+        let mut descriptor = [0u8; DESCRIPTOR_RECORD_SIZE];
+        descriptor[descriptor_offsets::FIELD_15] = 0x22;
+        assert_eq!(
+            find_effect_by_descriptor_field_15(&effects, Some(0), &descriptor),
+            Some(1)
+        );
+        // FIELD_15 = 0x99 -> no matching effect.
+        descriptor[descriptor_offsets::FIELD_15] = 0x99;
+        assert_eq!(
+            find_effect_by_descriptor_field_15(&effects, Some(0), &descriptor),
+            None
         );
     }
 

@@ -2283,6 +2283,13 @@ translation.
   `+0x0d` / `+0x0e`, then processes the record from that placed position. The
   position copy (matching the `+0x0d/+0x0e` position layout used across the item
   family) is the gameplay logic; the follow-on processing calls boundaries.
+- `qmajik::game::item_action::{find_child_effect_by_kind,
+  find_effect_by_descriptor_field_15}`: translation of the descriptor-gated effect
+  lookup `24959` against the now-decoded field map. `find_child_effect_by_kind` is
+  the child-effect search primitive (`41d:2648`); `find_effect_by_descriptor_field_15`
+  reads the descriptor's `FIELD_15` (`+0x15`) as an effect kind and finds the item's
+  child effect of that kind. The field offset is code-determined; only the kind
+  value is Ph5-gated descriptor data. (Analysis note below now translated.)
 - `24959` (DS `4f0f`, 189B): descriptor-gated effect lookup. Analyzed; another
   member of the descriptor cluster (like `2145e`). It indexes the stride-33
   descriptor record at `4ca5` by `(item.+0x08 & 0x7fff) * 0x21`, reads descriptor
