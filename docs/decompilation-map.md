@@ -2327,6 +2327,24 @@ translation.
   of that aux cell's `+0x01` byte. The aux-cell flag set is the map-state logic
   (row-major stride 100, distinct from the column-major main grid); the pointer
   store links the record to that cell.
+- Large uncovered handler bodies (280-2266B) enumerated (size-uncapped rescan);
+  these are the full command/AI/creature/descriptor implementations, documented
+  progressively at entry-structure level:
+  - `0ee97` (DS `40ae`, 280B): descriptor-table processor — indexes the descriptor
+    pointer table `40ae:4189` (segment word of the `4187` far-pointer table) by
+    `item.+0x13 * 4` and walks the descriptor. Descriptor-gated; access path
+    code-determined, field values Ph5-gated.
+  - `17f28` (DS `4ba1`, 393B): 8-neighbor directional scan — iterates `si` over the
+    keypad directions skipping center `5` (the `{1,2,3,4,6,7,8,9}` ring, same skip-5
+    selection as `plan_random_step_direction`) around the actor position `+0x2b`,
+    processing each neighbor. The direction ring is the gameplay logic; per-neighbor
+    op is a boundary.
+  - `1e0e4` (DS `4ca5`, 390B): creature processor over service results (`3ef1:0006`,
+    `3eae:0003` — low-segment service calls, boundaries); guards on the first
+    result being non-zero before proceeding.
+  - `0869b` (DS `409f`, 334B): random-value computation — `service(3eff:001e) % 6 +
+    arg_06 + 2` (`idiv 6`); a bounded random offset used by the game loop. The
+    `% 6 + offset` arithmetic is the gameplay logic; the RNG source is a boundary.
 - `068ae` (DS `4057`): record constructor. Fully analyzed; pending the owning
   record type (offset-named fields). It allocates a record (`0x41d:27a9`), sets
   `+0x08 = [4057:011e] + arg_14` (id counter + offset), `+0x0a = arg_06`,
