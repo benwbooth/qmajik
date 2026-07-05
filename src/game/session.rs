@@ -15,8 +15,27 @@ use crate::game::render::{
     DEFAULT_SPRITE_COLOR, EGA_PALETTE,
 };
 use crate::game::sound::OriginalSoundEffect;
+use crate::original::ega_image::load_ega_image;
 use crate::original::packed::{PictureMaskBitmap, QuickMajikGraphicsMode, TerrainTileBitmap};
 use crate::original::sheets::{load_pic_masks, load_terrain_tiles};
+
+/// Fixed EGA-hi-res screen the game renders into (title art + gameplay viewport).
+pub const SCREEN_W: u32 = 640;
+pub const SCREEN_H: u32 = 350;
+
+const WHITE: [u8; 4] = [0xff, 0xff, 0xff, 0xff];
+const YELLOW: [u8; 4] = [0xff, 0xff, 0x55, 0xff];
+
+/// Which screen the session is showing.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Stage {
+    /// Title logo + dragon + `(s)tart / (e)xit` menu.
+    Title,
+    /// The interactive gameplay viewport.
+    Play,
+    /// End screen after the player quits or dies.
+    GameOver,
+}
 
 /// A minimal walkable map: each cell is `Some(terrain_tile_index)`, and `walkable`
 /// says whether the player may enter it. Replaced by the real `GameMap` once the
@@ -71,6 +90,7 @@ impl DemoMap {
 
 /// The live runtime state the loop mutates each turn.
 pub struct Session {
+    pub stage: Stage,
     map: DemoMap,
     player_x: i32,
     player_y: i32,
@@ -79,11 +99,15 @@ pub struct Session {
     layout: ViewportLayout,
     /// Sprite index used for the player pawn.
     player_sprite: usize,
+    /// Decoded title logo (`MAJLOGO.EGA`) and dragon (`DRAG1.EGA`); `None` if the
+    /// asset files are missing.
+    logo: Option<Framebuffer>,
+    dragon: Option<Framebuffer>,
 }
 
 impl Session {
-    /// Load tiles/sprites from the original resource directory and build a demo
-    /// room to walk around.
+    /// Load tiles/sprites/title art from the original resource directory and build
+    /// a demo room to walk around. Starts on the [`Stage::Title`] screen.
     pub fn load(source_dir: impl AsRef<Path>) -> Result<Self, String> {
         let source_dir = source_dir.as_ref();
         let tiles = load_terrain_tiles(source_dir, QuickMajikGraphicsMode::Ega)
@@ -96,16 +120,23 @@ impl Session {
             .unwrap_or((16, 16));
         // Walls = tile 0, floor = tile 1 (falls back to 0 if only one tile).
         let floor = if tiles.len() > 1 { 1 } else { 0 };
-        let map = DemoMap::room(24, 16, 0, floor);
+        let map = DemoMap::room(48, 32, 0, floor);
+        // Viewport fills the screen in whole tiles.
         let layout = ViewportLayout {
             origin_x: 0,
             origin_y: 0,
-            cols: 20,
-            rows: 12,
+            cols: SCREEN_W / tw,
+            rows: SCREEN_H / th,
             tile_width: tw,
             tile_height: th,
         };
+        let ega = |name: &str| {
+            load_ega_image(source_dir.join(name))
+                .ok()
+                .map(|img| Framebuffer::from_rgba(img.width, img.height, img.rgba))
+        };
         Ok(Self {
+            stage: Stage::Title,
             map,
             player_x: 2,
             player_y: 2,
@@ -113,15 +144,44 @@ impl Session {
             sprites,
             layout,
             player_sprite: 0,
+            logo: ega("MAJLOGO.EGA"),
+            dragon: ega("DRAG1.EGA"),
         })
     }
 
-    /// Framebuffer size for this layout.
+    /// Fixed screen size (title art + gameplay share it).
     pub fn screen_size(&self) -> (u32, u32) {
-        (
-            self.layout.cols * self.layout.tile_width,
-            self.layout.rows * self.layout.tile_height,
-        )
+        (SCREEN_W, SCREEN_H)
+    }
+
+    /// Compose the title screen: logo top-centre, dragon centred, menu on the
+    /// right, credits on the left — reproducing the original's front page.
+    pub fn render_title(&self, fb: &mut Framebuffer) {
+        fb.clear(EGA_PALETTE[0]);
+        if let Some(logo) = &self.logo {
+            let x = (SCREEN_W as i32 - logo.width as i32) / 2;
+            fb.blit_transparent_black(x, 6, logo);
+        } else {
+            fb.draw_text(260, 20, "QUICK MAJIK", YELLOW);
+        }
+        if let Some(dragon) = &self.dragon {
+            let x = (SCREEN_W as i32 - dragon.width as i32) / 2;
+            fb.blit_transparent_black(x, 78, dragon);
+        }
+        // Menu (right margin) and credits (left margin), clear of the dragon.
+        fb.draw_text(456, 150, "(S)tart the game", WHITE);
+        fb.draw_text(456, 175, "(E)xit", WHITE);
+        fb.draw_text(8, 150, "by NEUROSPORT", WHITE);
+        fb.draw_text(8, 175, "(c) 1990/1991", WHITE);
+    }
+
+    /// The end screen shown after quitting or dying.
+    pub fn render_game_over(&self, fb: &mut Framebuffer) {
+        fb.clear(EGA_PALETTE[0]);
+        fb.draw_text(224, 120, "QUICK MAJIK IS OVER", YELLOW);
+        fb.draw_text(184, 150, "thanks for playing QUICK MAJIK", WHITE);
+        fb.draw_text(160, 180, "order the advanced player version", WHITE);
+        fb.draw_text(272, 220, "any key to exit", WHITE);
     }
 
     /// Top-left map cell of the viewport, keeping the player roughly centred and
@@ -188,17 +248,30 @@ pub fn run(source_dir: impl AsRef<Path>, scale: u32) -> Result<(), String> {
     let mut fb = Framebuffer::new(w, h);
 
     'game: loop {
-        session.render(&mut fb);
+        match session.stage {
+            Stage::Title => session.render_title(&mut fb),
+            Stage::Play => session.render(&mut fb),
+            Stage::GameOver => session.render_game_over(&mut fb),
+        }
         display.present(&fb)?;
 
         for input in display.poll() {
-            match input {
-                Input::Quit => break 'game,
-                Input::Move(dx, dy) => {
+            match (session.stage, input) {
+                (_, Input::Quit) => break 'game,
+                // Title menu: (s)tart plays, (e)xit / Esc quits.
+                (Stage::Title, Input::Key('s')) | (Stage::Title, Input::Confirm) => {
+                    session.stage = Stage::Play;
+                }
+                (Stage::Title, Input::Key('e')) | (Stage::Title, Input::Cancel) => break 'game,
+                // Gameplay: move (with step/bump audio); Esc ends the run.
+                (Stage::Play, Input::Move(dx, dy)) => {
                     let cue = session.try_step(dx as i32, dy as i32);
                     audio.play_effect(cue);
                 }
-                Input::Confirm | Input::Cancel | Input::Key(_) => {}
+                (Stage::Play, Input::Cancel) => session.stage = Stage::GameOver,
+                // Game over: any key exits.
+                (Stage::GameOver, _) => break 'game,
+                _ => {}
             }
         }
 

@@ -82,6 +82,20 @@ fn run() -> Result<(), Box<dyn Error>> {
                 );
             }
         }
+        "render-title" => {
+            let source_dir = args
+                .next()
+                .unwrap_or_else(|| "original/game/qmajik".to_owned());
+            let out = args
+                .next()
+                .unwrap_or_else(|| "analysis/images/title-demo.png".to_owned());
+            let session = qmajik::game::session::Session::load(&source_dir)?;
+            let (w, h) = session.screen_size();
+            let mut fb = Framebuffer::new(w, h);
+            session.render_title(&mut fb);
+            write_rgba_png_file(&out, fb.width, fb.height, &fb.pixels)?;
+            println!("{out}  {w}x{h}");
+        }
         "render-screen" => {
             let source_dir = args
                 .next()
