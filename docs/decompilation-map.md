@@ -2096,6 +2096,15 @@ translation.
   via `0af5:1e4d` (placement boundary), then applies visual effect code `0x0419`
   to `A` via `041d:3223` (visual boundary). No gameplay logic beyond reading B's
   position and driving the two service calls.
+- `095ab` (DS `409f`, 268B): region terrain fill. Analyzed; same map-gen family as
+  `099f4`/`0ab8f`. It runs a nested `si`(x)/`di`(y) loop over a grid region and sets
+  each cell to terrain `3` via `0af5:0afe` (= `set_tile_word6_after_cleanup`,
+  translated). The grid iteration is the gameplay logic; the per-cell terrain set is
+  the already-translated tile setter.
+- `07a2f` (DS `409f`, 36B) / `07afe` (70B): UI/message helpers (not gameplay). `07a2f`
+  sets a mode (`3625:1249(1)`) and prints message `0xab`; `07afe` builds a formatted
+  string via `3f4a:0043` (sprintf-like) from format `4f0f:00cc`. Input/UI layer —
+  the port drives text output separately.
 - `0ab8f` (361B): map-generation area/room generator. Structure analyzed; same
   family as the area-effect `099f4` and region seeder `0ad6c`. It iterates an area
   around a center `(si, di)` and per cell places terrain/object type `0x29` via
