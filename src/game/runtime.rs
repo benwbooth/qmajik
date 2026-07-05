@@ -165,18 +165,33 @@ impl Game {
         let mut word0_table = vec![None; 0x12c];
         generate_map(&mut map, &mut word0_table, &mut rng, 0x14);
         let (px, py) = open_floor_start(&map);
+        // The player (title routine `0x39DD8`) is a random level-20 "class": one of
+        // 16 townsperson variants (fighter/mage/knight/ninja/…) picked from the type
+        // table at flat `0x5277E`, allocated at level 20 / depth 75 through the same
+        // actor allocator as monsters, so its stats scale identically.
+        const PLAYER_CLASSES: [usize; 16] = [1, 11, 12, 2, 21, 3, 15, 4, 13, 5, 20, 14, 6, 7, 8, 9];
+        const PLAYER_LEVEL: i16 = 20;
+        let class = PLAYER_CLASSES[(rng.one_to(16) - 1) as usize];
+        let tmpl = MONSTER_FAMILIES[0].variants[class];
         let mut player = ActorRecord::at(px, py, PLAYER_ACTOR_TYPE);
-        player.sprite_index = PLAYER_SPRITE_INDEX;
-        player.hit_points = 20;
-        player.max_hit_points = 20;
-        // Baseline hero combat stats (the melee `effect_score` bases). The exact
-        // player-template + starting-equipment values are pending their own RE; a
-        // capable-fighter baseline so melee resolves sensibly meanwhile.
-        player.to_hit = 20;
-        player.combat_power = 10;
-        player.phys_capacity = 16;
-        player.attack_damage = 3;
-        Game {
+        player.actor_variant = class as u8;
+        player.sprite_index = tmpl.glyph; // the class's `+0x2e` glyph
+                                          // HP = base + (hit_dice + level/10)·d(hit_die); other stats scale like the
+                                          // allocator (to-hit +level, combat/phys/damage +level/5, absorb unscaled).
+        let mut hp = tmpl.base_hp as i16;
+        if tmpl.hit_die > 0 {
+            for _ in 0..(tmpl.hit_dice as i16 + PLAYER_LEVEL / 10) {
+                hp += rng.one_to(tmpl.hit_die) as i16;
+            }
+        }
+        player.hit_points = hp;
+        player.max_hit_points = hp;
+        player.to_hit = tmpl.to_hit as i16 + PLAYER_LEVEL;
+        player.combat_power = tmpl.combat as i16 + PLAYER_LEVEL / 5;
+        player.phys_capacity = tmpl.phys as i16 + PLAYER_LEVEL / 5;
+        player.attack_damage = tmpl.damage as i16 + PLAYER_LEVEL / 5;
+        player.absorption = tmpl.absorb as i16;
+        let mut game = Game {
             map,
             word0_table,
             actors: vec![player],
@@ -188,7 +203,36 @@ impl Game {
             depth: STARTING_DEPTH,
             floor_items: Vec::new(),
             inventory: Vec::new(),
+        };
+        // Starting equipment carried in the pack (`0x39F6B`+): 1 weapon (kind 2),
+        // 4 armor (kind 3), 10 jewelry (kind 1) — random variants, param 23..30.
+        game.grant_starting_item(2);
+        for _ in 0..4 {
+            game.grant_starting_item(3);
         }
+        for _ in 0..10 {
+            game.grant_starting_item(1);
+        }
+        game
+    }
+
+    /// Create an item of `kind` (random variant) with a rolled creation magnitude
+    /// (`0x1f - one_to(8)` = 23..30) and add it to the pack — a starting-loadout grant.
+    fn grant_starting_item(&mut self, kind: u8) {
+        let group = ITEM_GROUPS[kind as usize];
+        if group.is_empty() {
+            return;
+        }
+        let variant = (self.rng.one_to(group.len() as u16) - 1) as usize;
+        let def = group[variant];
+        let magnitude = 0x1f - self.rng.one_to(8) as i16;
+        self.inventory.push(Item {
+            kind,
+            variant: variant as u8,
+            glyph: def.glyph,
+            name: def.name.to_string(),
+            magnitude,
+        });
     }
 
     /// Generate a level and populate it: player, a batch of creatures, and the
