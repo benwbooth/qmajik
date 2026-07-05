@@ -495,11 +495,13 @@ pub mod descriptor_offsets {
     pub const NAME_POINTER: usize = 0x00;
     /// Item type/class enum (0..200, ~16 distinct values).
     pub const ITEM_TYPE: usize = 0x04;
-    /// Small stat/param bytes (0..10).
-    pub const STAT_06: usize = 0x06;
-    pub const STAT_08: usize = 0x08;
-    pub const STAT_0A: usize = 0x0a;
-    pub const STAT_0C: usize = 0x0c;
+    /// Base-template stat bytes (0..10). Per-INSTANCE properties (material,
+    /// enchant, condition) live in the item's child-effect list, not here (see
+    /// [`StackableItemChildEffectRecord`]); these are the shared template values.
+    pub const BASE_STAT_06: usize = 0x06;
+    pub const BASE_STAT_08: usize = 0x08;
+    pub const BASE_STAT_0A: usize = 0x0a;
+    pub const BASE_STAT_0C: usize = 0x0c;
     /// Percentage-like value (0..100).
     pub const PERCENT_0E: usize = 0x0e;
     /// Value/cost (0..250).
@@ -777,6 +779,11 @@ pub const COMBINED_EFFECT_CODE_B: u16 = 0x040e;
 /// Divisor applied to the scaled drain amount in the periodic-drain effect
 /// `2e355` (`idiv 0x3e8`).
 pub const PERIODIC_DRAIN_DIVISOR: i16 = 1000;
+
+/// Child-effect `effect_kind` that carries an item's MATERIAL (iron/wooden/tin/
+/// steel). The name builder `0d5f5` searches the item effect list for this kind
+/// and maps the found effect's `effect_magnitude` to the material adjective.
+pub const EFFECT_KIND_ITEM_MATERIAL: u16 = 0x0004;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct PeriodicDrainOutcome {
