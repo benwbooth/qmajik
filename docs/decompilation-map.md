@@ -2350,6 +2350,20 @@ translation.
     primitive; the pixel emit is the DOS blit boundary.
   - `1b626` (636B): UI list/menu render — loops `si` building and drawing list rows.
     The layout loop is renderer reference; the row draw is a boundary.
+  - `0aea5` (DS `409f`, 9235B, largest function in the binary): the main map/viewport
+    render engine — draws the entire visible tile window with terrain, objects, and
+    creatures each frame (opens with a shimmer/animation roll `07a53(5)`). This is
+    the core renderer the EGA reimplementation replaces; its tile/object/creature
+    draw order and viewport mapping are the primary render reference.
+  - `292d2` (DS `4ff0`, 4964B): large text/panel screen — builds and renders a
+    multi-line panel (local text buffer `lea [bp-0x4c]`), e.g. an item/status
+    screen. Panel-render reference.
+  - `26176` (DS `4f81`, 2582B): effect/animation render — draws an effect/animation
+    sequence (spec `0x89`). Animation reference; frame emit is a boundary.
+  - `194a4` (DS `4ba1`, 2533B): inventory/item screen render — builds an item-list
+    screen (local buffer `lea [bp-0x26]`). Inventory-screen reference.
+  - `20357` (DS `4ca5`, 2112B): creature render engine — draws a creature at screen
+    `(arg_06, arg_08)` with its full sprite/state. Creature-render reference.
   - `074e7` (151B): viewport tile-draw loop — nested `si`/`di` over the visible
     tile window offset by the viewport origin `4057:0100` (x) / `4057:0102` (y),
     emitting each tile. The viewport-relative tile mapping is the reference the EGA
