@@ -750,13 +750,14 @@ mod tests {
             },
         ));
         let before_floor = game.floor_items.len();
+        let before_inv = game.inventory.len(); // the L20 starting loadout
         let msg = game.pickup();
         assert!(msg.contains("ring"), "pickup message: {msg}");
-        assert_eq!(game.inventory.len(), 1);
+        assert_eq!(game.inventory.len(), before_inv + 1);
         assert_eq!(game.floor_items.len(), before_floor - 1);
-        // Drop puts it back on the floor.
+        // Drop puts the just-picked-up item back on the floor.
         game.drop_item();
-        assert!(game.inventory.is_empty());
+        assert_eq!(game.inventory.len(), before_inv);
         assert!(game
             .floor_items
             .iter()
