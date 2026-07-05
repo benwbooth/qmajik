@@ -2559,8 +2559,12 @@ known vocabulary awaiting per-kind tracing (do NOT guess names):
 - `0x0a` (25) — item weight (`ITEM_WEIGHT_EFFECT_CODE`, movement load calc).
 - `0x58` (8) / `0x59` (7) / `0x81` (7) / `0x95` (8) — tamed-creature AI + custom
   description (`ACTOR_DEATH_TAMED_FOLLOW/STANDOFF/TARGETING/CUSTOM_DESCRIPTION`).
-- High-frequency un-named: `0x55` (17), `0x89` (18), `0x80` (7), `0x84` (5),
-  `0x54` (5), `0x8e` (5) — core effect channels; trace individually before naming.
+- High-frequency un-named (behavior traced, name still un-pinned): `0x55` (17) —
+  code iterates the whole `0x55` effect sub-list (walks `+0x00/+0x02`), a
+  multi-instance accumulated effect; `0x89` (18) — presence check: if an `0x89`
+  effect exists the code fires an action at a map position (`call 0x5bb1(x,y)`),
+  a location-triggered effect. `0x80` (7), `0x84` (5), `0x54` (5), `0x8e` (5) —
+  core channels; trace each before naming.
 - Full harvested set: 0x04,0a,0b,0c,1a,1c,2d,30,32,38,39,3c,3d,3e,42,47,4a,4b,4c,
   53,54,55,56,57,58,59,5d,5e,6d,7e,80,81,82,84,86,87,88,89,8a,8b,8d,8e,8f,91,93,
   94,95,97,99,9a,9b,a8,a9.

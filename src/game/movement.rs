@@ -38,6 +38,8 @@ pub const WALL_DIGGING_EFFECT_SCORE_CODE: u16 = PHYSICAL_CAPACITY_EFFECT_SCORE_C
 pub const CARRIED_LOAD_EFFECT_SCORE_CODE: u16 = 0x0407;
 pub const ITEM_WEIGHT_EFFECT_CODE: u16 = 0x000a;
 pub const EQUIPMENT_LOAD_SLOT_COUNT: usize = 16;
+/// Cap applied to rolled actor attributes at creation (`cmp al,0x1e; ja -> 30`).
+pub const ATTRIBUTE_MAX: u8 = 0x1e;
 
 /// Byte offsets within the runtime actor record (player and creatures share this
 /// layout; distinct from the descriptor template and the item record). Profiled
@@ -56,9 +58,13 @@ pub mod actor_offsets {
     pub const ACTOR_TYPE: usize = 0x26;
     /// Type sub-flag/variant (checked `== 0` alongside [`ACTOR_TYPE`]).
     pub const ACTOR_TYPE_VARIANT: usize = 0x27;
-    /// Primary stat added to an effect score as the save/resistance term (`24b5d`).
+    /// Rolled actor attribute, added to an effect score as the save/resistance
+    /// term (`24b5d`). Generated at creation as `one_to_inclusive(4) + base - 1`
+    /// (`1d4 + template base`) clamped to max [`ATTRIBUTE_MAX`] (30); a fixed
+    /// `base` is used for non-random actors (`+0x27 == 0`).
     pub const SAVE_STAT: usize = 0x28;
-    /// Potency stat: scales periodic-drain damage (`2e355`,
+    /// Rolled actor attribute (same `1d4 + base`, max-30 generation as
+    /// [`SAVE_STAT`]); scales periodic-drain damage (`2e355`,
     /// `damage = potency * magnitude / 1000`).
     pub const POTENCY_STAT: usize = 0x2a;
     /// Map position X (drives tile indexing `x * 0x190`).
