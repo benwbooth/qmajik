@@ -50,6 +50,10 @@ pub struct Session {
     dragon: Option<Framebuffer>,
     /// Last status line (pickup / combat / win-lose messages).
     status: String,
+    /// Global floor-shimmer frame (0..=4), advanced each rendered frame — open
+    /// floor cycles terrain tiles 0..=4, matching the render engine's `[4057:0x0a]`
+    /// animation counter.
+    shimmer_frame: usize,
 }
 
 impl Session {
@@ -86,6 +90,7 @@ impl Session {
             logo: ega("MAJLOGO.EGA"),
             dragon: ega("DRAG1.EGA"),
             status: String::new(),
+            shimmer_frame: 0,
         })
     }
 
@@ -148,9 +153,10 @@ impl Session {
     pub fn render(&self, fb: &mut Framebuffer) {
         let (ox, oy) = self.viewport_origin();
         fb.clear(EGA_PALETTE[0]);
+        let frame = self.shimmer_frame;
         render_terrain_viewport(fb, &self.layout, &self.tiles, &EGA_PALETTE, |col, row| {
             terrain_code_at(&self.game.map, ox + col as i32, oy + row as i32)
-                .map(terrain_tile_index)
+                .map(|word6| terrain_tile_index(word6, frame))
         });
         // Gems, drawn as a yellow `$` glyph in their cell.
         for &(gx, gy) in &self.game.gems {
@@ -275,6 +281,9 @@ pub fn run(source_dir: impl AsRef<Path>, scale: u32) -> Result<(), String> {
             }
         }
 
+        // Advance the floor shimmer (open floor cycles terrain tiles 0..=4).
+        session.shimmer_frame = session.shimmer_frame.wrapping_add(1) % 5;
+
         // ~60 Hz cap without pulling in a timing crate.
         std::thread::sleep(std::time::Duration::from_millis(16));
     }
@@ -312,6 +321,7 @@ mod tests {
             logo: None,
             dragon: None,
             status: String::new(),
+            shimmer_frame: 0,
         };
         // The level has the player + creatures + the win gems.
         assert!(session.game.actors.len() > 1);

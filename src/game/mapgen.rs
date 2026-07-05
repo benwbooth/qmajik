@@ -13,16 +13,24 @@ pub const WALL: u16 = 3;
 /// Hard (border) wall terrain code.
 pub const HARD_WALL: u16 = 8;
 
-/// Terrain-sheet tile index the reimplemented renderer draws for a `word6` code.
-/// (Renderer-side mapping; the original blits terrain via BGI, reimplemented here.)
-pub const FLOOR_TILE: usize = 1;
-pub const WALL_TILE: usize = 0;
+/// Terrain-sheet tile index for wall cells — the solid green-brick tile. Faithful
+/// to the DOS renderer: wall codes map to display glyph `0xDB`, which the draw
+/// primitive `0x36f9c` blits as terrain tile 5 (`[5194:0x987]`).
+pub const WALL_TILE: usize = 5;
+/// Number of animated floor tiles. Open floor (word6 2 → glyph `0xFA`) draws
+/// across terrain tiles 0..=4, the frame chosen each render by the global shimmer
+/// counter `[4057:0x0a]` (rolled `one_to(5)` per frame in the render engine
+/// `0aea5`) — all floor cells share one frame, a global floor shimmer.
+pub const FLOOR_TILE_FRAMES: usize = 5;
 
-/// Map a tile's terrain code to a decoded terrain-sheet tile index.
-pub fn terrain_tile_index(word6: u16) -> usize {
+/// Terrain-sheet tile index the renderer draws for a `word6` code at the current
+/// floor-shimmer `frame`. Faithful two-stage mapping (word6 → display glyph via
+/// the 11-byte table at `40ae:0x40cc`, then glyph → tile in `0x36f9c`): word6 2
+/// (open floor) → animated floor tile `frame % 5`; word6 3/8 (wall) → tile 5.
+pub fn terrain_tile_index(word6: u16, frame: usize) -> usize {
     match word6 {
         WALL | HARD_WALL => WALL_TILE,
-        _ => FLOOR_TILE,
+        _ => frame % FLOOR_TILE_FRAMES,
     }
 }
 
@@ -289,9 +297,12 @@ mod tests {
         assert!(passable(FLOOR));
         assert!(!passable(WALL));
         assert!(!passable(HARD_WALL));
-        assert_eq!(terrain_tile_index(FLOOR), FLOOR_TILE);
-        assert_eq!(terrain_tile_index(WALL), WALL_TILE);
-        assert_eq!(terrain_tile_index(HARD_WALL), WALL_TILE);
+        // Floor animates across tiles 0..=4 by the shimmer frame; walls are tile 5.
+        assert_eq!(terrain_tile_index(FLOOR, 0), 0);
+        assert_eq!(terrain_tile_index(FLOOR, 3), 3);
+        assert_eq!(terrain_tile_index(FLOOR, 7), 2); // 7 % 5
+        assert_eq!(terrain_tile_index(WALL, 0), WALL_TILE);
+        assert_eq!(terrain_tile_index(HARD_WALL, 3), WALL_TILE);
     }
 
     #[test]
