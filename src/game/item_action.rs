@@ -810,9 +810,11 @@ pub const COMBINED_EFFECT_CODE_B: u16 = 0x040e;
 /// `2e355` (`idiv 0x3e8`).
 pub const PERIODIC_DRAIN_DIVISOR: i16 = 1000;
 
-/// Child-effect `effect_kind` that carries an item's MATERIAL (iron/wooden/tin/
-/// steel). The name builder `0d5f5` searches the item effect list for this kind
-/// and maps the found effect's `effect_magnitude` to the material adjective.
+/// Child-effect `effect_kind` for the weapon/material quality channel. The name
+/// builder `0d5f5` searches the item effect list for this kind and maps the found
+/// effect's `effect_magnitude` to the material adjective (iron/wooden/tin/steel);
+/// combat reads the same channel as the weapon marker (see combat.rs
+/// `CONNECTED_MELEE_HIT_EFFECT_RESOLVER_WEAPON_MARKER_EFFECT_CODE`).
 pub const EFFECT_KIND_ITEM_MATERIAL: u16 = 0x0004;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

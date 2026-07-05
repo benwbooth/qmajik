@@ -2546,6 +2546,25 @@ translation.
     div/mul = integer→decimal/`itoa`/`sprintf`-style conversion). Port uses Rust
     `format!`/`to_string`. Identified as the runtime formatting group; not game
     logic to hand-port.
+## Effect-kind vocabulary (child-effect `effect_kind` / `+0x08` channels)
+
+Item/actor instance properties and active effects are stored as child-effect
+records keyed by `effect_kind`, searched via `find_first_by_primary_word`
+(`41d:2648`). Harvested all kind constants from the search sites (kind: #sites);
+CONFIRMED names cross-linked to their existing Rust constants — the rest are the
+known vocabulary awaiting per-kind tracing (do NOT guess names):
+- `0x04` (3) — weapon/material quality channel: `0d5f5` maps its magnitude to the
+  item material adjective (iron/wooden/tin/steel), `EFFECT_KIND_ITEM_MATERIAL`;
+  combat reads it as the weapon marker (`CONNECTED_MELEE_..._WEAPON_MARKER_...`).
+- `0x0a` (25) — item weight (`ITEM_WEIGHT_EFFECT_CODE`, movement load calc).
+- `0x58` (8) / `0x59` (7) / `0x81` (7) / `0x95` (8) — tamed-creature AI + custom
+  description (`ACTOR_DEATH_TAMED_FOLLOW/STANDOFF/TARGETING/CUSTOM_DESCRIPTION`).
+- High-frequency un-named: `0x55` (17), `0x89` (18), `0x80` (7), `0x84` (5),
+  `0x54` (5), `0x8e` (5) — core effect channels; trace individually before naming.
+- Full harvested set: 0x04,0a,0b,0c,1a,1c,2d,30,32,38,39,3c,3d,3e,42,47,4a,4b,4c,
+  53,54,55,56,57,58,59,5d,5e,6d,7e,80,81,82,84,86,87,88,89,8a,8b,8d,8e,8f,91,93,
+  94,95,97,99,9a,9b,a8,a9.
+
 ## Actor / creature / player runtime record field map
 
 Profiled from code (the current-player pointer `4057:0143/0145` gives an
