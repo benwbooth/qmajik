@@ -102,6 +102,9 @@ pub struct ActorRecord {
     pub move_delay: u8,
     /// The tick this actor is next scheduled to act on (`+0x24`).
     pub sched_next: u16,
+    /// Active child effects (the `+0x08` effect list) — buffs/debuffs from
+    /// consumables, contributing to `effect_score` and expiring via the status tick.
+    pub child_effects: Vec<ChildEffect>,
     /// List heads (`+0x08` effects, `+0x18` inventory, `+0x1c` loadout).
     pub effect_head: Option<usize>,
     pub inventory_head: Option<usize>,
@@ -132,6 +135,7 @@ impl ActorRecord {
             base_protection: 0,
             move_delay: 1,
             sched_next: 0,
+            child_effects: Vec::new(),
             effect_head: None,
             inventory_head: None,
             loadout_head: None,
@@ -144,6 +148,16 @@ impl ActorRecord {
             y: self.y as u16,
         }
     }
+}
+
+/// One active child effect on an actor (the `+0x08` effect list): an effect `code`
+/// (`0x04xx`), its `magnitude` contribution to `effect_score(code)`, and a `duration`
+/// in turns (`< 0` = permanent). Consumables attach these; the status tick expires them.
+#[derive(Debug, Clone, Copy)]
+pub struct ChildEffect {
+    pub code: u16,
+    pub magnitude: i16,
+    pub duration: i16,
 }
 
 /// The player actor type id.
@@ -569,6 +583,12 @@ impl Game {
     /// combat value as attack-damage (`0x0409`), armor as absorption (`0x040a`).
     fn effect_score(&self, actor: usize, code: u16, base: i16) -> i16 {
         let mut score = base;
+        // The actor's own active child effects (buffs/debuffs from consumables).
+        for e in &self.actors[actor].child_effects {
+            if e.code == code {
+                score += e.magnitude;
+            }
+        }
         if actor == self.player {
             for it in &self.equipped {
                 if let Some(def) = ITEM_GROUPS[it.kind as usize].get(it.variant as usize) {
@@ -789,6 +809,7 @@ impl Game {
     /// by its own `move_delay`. Fast monsters (low delay) thus act more often than
     /// slow ones between the player's turns.
     fn creature_turns(&mut self) {
+        self.tick_effects();
         let player_delay = (self.actors[self.player].move_delay.max(2)) as u16;
         let next_player_tick = self.world_tick.wrapping_add(player_delay);
         self.actors[self.player].sched_next = next_player_tick;
@@ -810,6 +831,20 @@ impl Game {
                     return;
                 }
             }
+        }
+    }
+
+    /// The per-turn status-effect tick: decrement each actor's timed child effects
+    /// and drop those that expire (permanent effects, `duration < 0`, persist).
+    fn tick_effects(&mut self) {
+        for a in &mut self.actors {
+            a.child_effects.retain_mut(|e| {
+                if e.duration < 0 {
+                    return true;
+                }
+                e.duration -= 1;
+                e.duration > 0
+            });
         }
     }
 
