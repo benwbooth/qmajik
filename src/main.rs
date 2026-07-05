@@ -96,6 +96,44 @@ fn run() -> Result<(), Box<dyn Error>> {
             write_rgba_png_file(&out, fb.width, fb.height, &fb.pixels)?;
             println!("{out}  {w}x{h}");
         }
+        "render-map" => {
+            use qmajik::game::map::{GameMap, Position};
+            use qmajik::game::mapgen::{border_fill, terrain_tile_index};
+            let source_dir = args
+                .next()
+                .unwrap_or_else(|| "original/game/qmajik".to_owned());
+            let out = args
+                .next()
+                .unwrap_or_else(|| "analysis/images/map-demo.png".to_owned());
+            let tiles = load_terrain_tiles(&source_dir, QuickMajikGraphicsMode::Ega)?;
+            let (tw, th) = tiles
+                .first()
+                .map(|t| (t.width as u32, t.height as u32))
+                .unwrap_or((16, 16));
+            let mut map = GameMap::new();
+            let mut word0_table = vec![None; 0x12c];
+            border_fill(&mut map, &mut word0_table);
+            let (cols, rows) = (40u32, 24u32);
+            let layout = ViewportLayout {
+                origin_x: 0,
+                origin_y: 0,
+                cols,
+                rows,
+                tile_width: tw,
+                tile_height: th,
+            };
+            let mut fb = Framebuffer::new(cols * tw, rows * th);
+            fb.clear(EGA_PALETTE[0]);
+            render_terrain_viewport(&mut fb, &layout, &tiles, &EGA_PALETTE, |col, row| {
+                let pos = Position {
+                    x: col as u16,
+                    y: row as u16,
+                };
+                map.tile_cell(pos).map(|c| terrain_tile_index(c.word6))
+            });
+            write_rgba_png_file(&out, fb.width, fb.height, &fb.pixels)?;
+            println!("{out}  {}x{}", fb.width, fb.height);
+        }
         "render-screen" => {
             let source_dir = args
                 .next()

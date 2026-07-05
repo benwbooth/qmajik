@@ -6,6 +6,30 @@ pub fn one_to_inclusive(limit: u16, raw_random: u16) -> u16 {
     }
 }
 
+/// A small stateful pseudo-random source for the runtime — the raw-random supply
+/// the pure `plan_*` functions expect as a closure. The original drew from the
+/// game's own generator; a seeded LCG gives the port a deterministic, testable
+/// stream. Wrap its output with [`one_to_inclusive`] for `1..=limit` rolls.
+#[derive(Debug, Clone)]
+pub struct Rng(u32);
+
+impl Rng {
+    pub fn new(seed: u32) -> Self {
+        Self(seed | 1)
+    }
+
+    /// A raw 16-bit random value.
+    pub fn next_raw(&mut self) -> u16 {
+        self.0 = self.0.wrapping_mul(1_103_515_245).wrapping_add(12_345);
+        (self.0 >> 16) as u16
+    }
+
+    /// A `1..=limit` roll (`one_to_inclusive` over a fresh raw value).
+    pub fn one_to(&mut self, limit: u16) -> u16 {
+        one_to_inclusive(limit, self.next_raw())
+    }
+}
+
 /// Translation of the centered random helper `07a8d`. It rolls
 /// [`one_to_inclusive`] on `range` (`07a53`), adds `base`, then subtracts the
 /// signed `range / 2`, yielding a value centered on `base` with spread up to
