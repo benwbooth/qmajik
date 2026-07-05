@@ -22,10 +22,14 @@ use crate::game::rng::Rng;
 use crate::game::spawn::encounter_actor_generation_attempt_limit;
 use crate::game::trace::{
     clear_blindness_status_effect, confused_random_step_effect, decay_timed_status_effect,
-    ClearBlindnessStatusMessage, ConfusedActorTargetLinks,
+    fear_turn_away_effect, running_away_fear_effect, running_away_status_effect,
+    ClearBlindnessStatusMessage, ConfusedActorTargetLinks, FearTurnAwayAffectedActor,
+    FearTurnAwayMessage, RunningAwayFearChildEffectCall, TracePoint,
     ADVENTURE_EFFECT_CALLBACK_CLEAR_BLINDNESS_SELECTOR,
     ADVENTURE_EFFECT_CALLBACK_CONFUSED_RANDOM_STEP_SELECTOR,
     ADVENTURE_EFFECT_CALLBACK_DECAY_TIMED_STATUS_SELECTOR,
+    ADVENTURE_EFFECT_CALLBACK_FEAR_TURN_AWAY_SELECTOR,
+    ADVENTURE_EFFECT_CALLBACK_RUNNING_AWAY_STATUS_SELECTOR,
 };
 
 /// One item — on the floor or carried. `kind`/`variant` index [`ITEM_GROUPS`]; the
@@ -677,6 +681,7 @@ impl Game {
             ADVENTURE_EFFECT_CALLBACK_CLEAR_BLINDNESS_SELECTOR => {
                 self.effect_cure_blindness(self.player)
             }
+            ADVENTURE_EFFECT_CALLBACK_FEAR_TURN_AWAY_SELECTOR => self.effect_fear_turn_away(m),
             94 => self.effect_cure_poison(m),
             95 | 66 => self.effect_wand_heal(m),
             _ => "the spell fizzles".to_string(),
@@ -918,6 +923,21 @@ impl Game {
             })
     }
 
+    fn actor_visible_to_player(&self, actor_index: usize) -> bool {
+        if !self.player_can_see() {
+            return false;
+        }
+        let (px, py) = (
+            self.actors[self.player].x as i32,
+            self.actors[self.player].y as i32,
+        );
+        let (ax, ay) = (
+            self.actors[actor_index].x as i32,
+            self.actors[actor_index].y as i32,
+        );
+        line_of_sight(&self.map, px, py, ax, ay)
+    }
+
     /// The `disarm` command (`D`): safely remove a trap on or adjacent to the player.
     pub fn disarm_trap(&mut self) -> String {
         let (px, py) = (
@@ -1105,6 +1125,86 @@ impl Game {
             ClearBlindnessStatusMessage::MonsterWasNotBlind => "it was not blind!",
         }
         .to_string()
+    }
+
+    /// Selector 93 (`0x22ffc`): fear turn-away against the nearest visible monster.
+    /// The wrapper checks the affected actor's subtype/power resistance, then the
+    /// helper attaches selector-140 running-away status with the selected keypad
+    /// direction stored in child word `+0x12`.
+    fn effect_fear_turn_away(&mut self, triggering_effect_word_12: i16) -> String {
+        let Some(target) = self.nearest_visible_monster() else {
+            return "there is no target in sight".to_string();
+        };
+
+        let target_state = FearTurnAwayAffectedActor {
+            actor_kind_byte_27: self.actors[target].actor_variant,
+            power_level_byte_28: self.actors[target].save_stat,
+        };
+        let outcome = fear_turn_away_effect(
+            target,
+            0,
+            target_state,
+            self.actors[self.player].save_stat,
+            true,
+        );
+
+        if outcome.running_away_call.is_some() {
+            self.attach_running_away_fear_child(
+                target,
+                self.player,
+                triggering_effect_word_12 as u16,
+            );
+        }
+
+        match outcome.message {
+            Some(FearTurnAwayMessage::ItHasNoEffect) => "it has no effect",
+            Some(FearTurnAwayMessage::ItTurnsAndRuns) => "it turns and runs!",
+            None => "",
+        }
+        .to_string()
+    }
+
+    fn attach_running_away_fear_child(
+        &mut self,
+        affected_actor_index: usize,
+        caster_actor_index: usize,
+        triggering_effect_word_12: u16,
+    ) {
+        let direction_away_from_caster = Direction::from_delta(
+            self.actors[affected_actor_index].x as i16 - self.actors[caster_actor_index].x as i16,
+            self.actors[affected_actor_index].y as i16 - self.actors[caster_actor_index].y as i16,
+        );
+        let affected_actor_visible_to_current_actor =
+            self.actor_visible_to_player(affected_actor_index);
+        let mut rng = self.rng.clone();
+        let outcome = running_away_fear_effect(
+            affected_actor_index,
+            0,
+            triggering_effect_word_12,
+            affected_actor_index == self.player,
+            affected_actor_visible_to_current_actor,
+            direction_away_from_caster,
+            || rng.one_to(9),
+        );
+        self.rng = rng;
+
+        let RunningAwayFearChildEffectCall::AttachRunningAwayChild { child_effect, .. } =
+            outcome.child_effect_call;
+        let affected_actor = &mut self.actors[affected_actor_index];
+        affected_actor.state_flags =
+            (affected_actor.state_flags & !ACTOR_STATE_ASLEEP) | ACTOR_STATE_AWAKE;
+        affected_actor.child_effects.push(ChildEffect {
+            kind: child_effect.word_08,
+            callback_selector: child_effect.word_0a,
+            pending_target_record_index: None,
+            active_target_record_index: None,
+            code: child_effect.word_0e,
+            parameter: child_effect.word_10,
+            magnitude: child_effect.word_12 as i16,
+            duration: -1,
+            state_flags_to_clear: 0,
+            status_flags_to_clear: 0,
+        });
     }
 
     /// Wand cb95 (`0x21F41`): heal the player by `MaxHP·m/30`, clamped to max HP.
@@ -1476,6 +1576,15 @@ impl Game {
             })
     }
 
+    fn running_away_child_effect_index(&self, actor_index: usize) -> Option<usize> {
+        self.actors[actor_index]
+            .child_effects
+            .iter()
+            .position(|effect| {
+                effect.callback_selector == ADVENTURE_EFFECT_CALLBACK_RUNNING_AWAY_STATUS_SELECTOR
+            })
+    }
+
     fn apply_confused_random_step_child_effect<F>(
         &mut self,
         actor_index: usize,
@@ -1510,6 +1619,42 @@ impl Game {
         (outcome.dos_return != 0).then_some(self.actors[actor_index].move_delay.max(1) as u16)
     }
 
+    fn apply_running_away_status_child_effect(
+        &mut self,
+        actor_index: usize,
+        effect_index: usize,
+        recovery_roll_1_to_10: u16,
+    ) -> Option<u16> {
+        let effect = self.actors[actor_index].child_effects[effect_index];
+        let running_direction = Self::direction_from_keypad(effect.magnitude as u16)?;
+        let affected_actor_visible_to_current_actor = self.actor_visible_to_player(actor_index);
+        let affected_actor = &self.actors[actor_index];
+        let outcome = running_away_status_effect(
+            actor_index,
+            effect_index,
+            running_direction,
+            recovery_roll_1_to_10,
+            actor_index == self.player,
+            affected_actor_visible_to_current_actor,
+            false,
+            TracePoint {
+                x: affected_actor.x as i16,
+                y: affected_actor.y as i16,
+            },
+            affected_actor.sprite_index,
+        );
+
+        self.try_move_actor_in_direction(actor_index, running_direction);
+
+        if outcome.removal_call.is_some()
+            && effect_index < self.actors[actor_index].child_effects.len()
+        {
+            self.actors[actor_index].child_effects.remove(effect_index);
+        }
+
+        Some(self.actors[actor_index].move_delay.max(1) as u16)
+    }
+
     fn try_move_actor_in_direction(&mut self, actor_index: usize, direction: Direction) {
         let delta = direction.map_delta();
         let (x, y) = (
@@ -1519,6 +1664,20 @@ impl Game {
         if self.tile_enterable(x, y) {
             self.actors[actor_index].x = x as u8;
             self.actors[actor_index].y = y as u8;
+        }
+    }
+
+    const fn direction_from_keypad(keypad: u16) -> Option<Direction> {
+        match keypad {
+            1 => Some(Direction::DownLeft),
+            2 => Some(Direction::Down),
+            3 => Some(Direction::DownRight),
+            4 => Some(Direction::Left),
+            6 => Some(Direction::Right),
+            7 => Some(Direction::UpLeft),
+            8 => Some(Direction::Up),
+            9 => Some(Direction::UpRight),
+            _ => None,
         }
     }
 
@@ -1556,6 +1715,11 @@ impl Game {
                     (self.actors[i].state_flags & !ACTOR_STATE_ASLEEP) | ACTOR_STATE_AWAKE;
             }
             return None;
+        }
+
+        if let Some(effect_index) = self.running_away_child_effect_index(i) {
+            let recovery_roll = self.rng.one_to(10);
+            return self.apply_running_away_status_child_effect(i, effect_index, recovery_roll);
         }
 
         if let Some(effect_index) = self.confused_random_step_child_effect_index(i) {
@@ -1729,6 +1893,10 @@ pub fn open_floor_start(map: &GameMap) -> (u8, u8) {
 mod tests {
     use super::*;
     use crate::game::map::{MAP_HEIGHT, MAP_WIDTH};
+    use crate::game::trace::{
+        RUNNING_AWAY_FEAR_CHILD_CALLBACK_SELECTOR, RUNNING_AWAY_FEAR_CHILD_EFFECT_CODE,
+        RUNNING_AWAY_FEAR_CHILD_WORD_08,
+    };
 
     #[test]
     fn new_level_places_player_on_floor() {
@@ -1776,6 +1944,19 @@ mod tests {
             }
         }
         None
+    }
+
+    fn open_player_adjacent_runaway_direction(game: &Game) -> Option<(i32, i32, Direction)> {
+        let (px, py) = (game.player().x as i32, game.player().y as i32);
+        (-1..=1)
+            .flat_map(|dx| (-1..=1).map(move |dy| (dx, dy)))
+            .filter(|&(dx, dy)| (dx, dy) != (0, 0))
+            .find_map(|(dx, dy)| {
+                let direction = Direction::from_delta(dx as i16, dy as i16)?;
+                (game.tile_enterable(px + dx, py + dy)
+                    && game.tile_enterable(px + dx * 2, py + dy * 2))
+                .then_some((dx, dy, direction))
+            })
     }
 
     #[test]
@@ -2265,6 +2446,126 @@ mod tests {
 
         assert_eq!(msg, "the monster can see again");
         assert_eq!(game.actors[1].status_flags, 0x20);
+    }
+
+    #[test]
+    fn selector_93_fear_attaches_running_away_child_effect() {
+        let mut game = Game::new_level(0x1234);
+        let (dx, dy) = open_dir(&game).expect("an open neighbour");
+        let direction = Direction::from_delta(dx as i16, dy as i16).expect("keypad direction");
+        let (px, py) = (game.player().x as i32, game.player().y as i32);
+        game.actors[game.player].save_stat = 20;
+        let mut c = ActorRecord::at((px + dx) as u8, (py + dy) as u8, CREATURE_ACTOR_TYPE);
+        c.state_flags = ACTOR_STATE_ASLEEP;
+        c.save_stat = 1;
+        game.actors.push(c);
+
+        let msg = game.apply_spell_effect(ADVENTURE_EFFECT_CALLBACK_FEAR_TURN_AWAY_SELECTOR, 0, 12);
+
+        assert_eq!(msg, "it turns and runs!");
+        assert_ne!(game.actors[1].state_flags & ACTOR_STATE_AWAKE, 0);
+        assert_eq!(game.actors[1].state_flags & ACTOR_STATE_ASLEEP, 0);
+        let effect = game.actors[1]
+            .child_effects
+            .iter()
+            .find(|effect| effect.callback_selector == RUNNING_AWAY_FEAR_CHILD_CALLBACK_SELECTOR)
+            .expect("running-away child");
+        assert_eq!(effect.kind, RUNNING_AWAY_FEAR_CHILD_WORD_08);
+        assert_eq!(effect.code, RUNNING_AWAY_FEAR_CHILD_EFFECT_CODE);
+        assert_eq!(effect.parameter, 12);
+        assert_eq!(effect.magnitude, direction.keypad() as i16);
+        assert_eq!(effect.duration, -1);
+    }
+
+    #[test]
+    fn selector_93_fear_resisted_by_stronger_gated_actor() {
+        let mut game = Game::new_level(0x1234);
+        let (dx, dy) = open_dir(&game).expect("an open neighbour");
+        let (px, py) = (game.player().x as i32, game.player().y as i32);
+        game.actors[game.player].save_stat = 10;
+        let mut c = ActorRecord::at((px + dx) as u8, (py + dy) as u8, CREATURE_ACTOR_TYPE);
+        c.actor_variant = 3;
+        c.save_stat = 11;
+        game.actors.push(c);
+
+        let msg = game.apply_spell_effect(ADVENTURE_EFFECT_CALLBACK_FEAR_TURN_AWAY_SELECTOR, 0, 12);
+
+        assert_eq!(msg, "it has no effect");
+        assert!(game.actors[1].child_effects.is_empty());
+    }
+
+    #[test]
+    fn selector_140_running_away_status_moves_then_recovers() {
+        let mut game = Game::new_level(0x1234);
+        let direction = Direction::Right;
+        let (x, y) = open_position_for_direction(&game, direction).expect("open right step");
+        let delta = direction.map_delta();
+        let mut c = ActorRecord::at(x as u8, y as u8, CREATURE_ACTOR_TYPE);
+        c.move_delay = 5;
+        c.child_effects.push(ChildEffect {
+            kind: RUNNING_AWAY_FEAR_CHILD_WORD_08,
+            callback_selector: RUNNING_AWAY_FEAR_CHILD_CALLBACK_SELECTOR,
+            pending_target_record_index: None,
+            active_target_record_index: None,
+            code: RUNNING_AWAY_FEAR_CHILD_EFFECT_CODE,
+            parameter: 12,
+            magnitude: direction.keypad() as i16,
+            duration: -1,
+            state_flags_to_clear: 0,
+            status_flags_to_clear: 0,
+        });
+        game.actors.push(c);
+
+        let delay = game
+            .apply_running_away_status_child_effect(1, 0, 1)
+            .expect("selector 140 consumes turn");
+
+        assert_eq!(delay, 5);
+        assert!(game.actors[1].child_effects.is_empty());
+        assert_eq!(
+            (game.actors[1].x as i32, game.actors[1].y as i32),
+            (x + delta.dx as i32, y + delta.dy as i32)
+        );
+    }
+
+    #[test]
+    fn selector_140_creature_turn_runs_instead_of_meleeing() {
+        let mut game = Game::new_level(0x1234);
+        let (dx, dy, direction) =
+            open_player_adjacent_runaway_direction(&game).expect("open adjacent fleeing lane");
+        let (px, py) = (game.player().x as i32, game.player().y as i32);
+        let mut c = ActorRecord::at((px + dx) as u8, (py + dy) as u8, CREATURE_ACTOR_TYPE);
+        c.state_flags = ACTOR_STATE_AWAKE;
+        c.to_hit = 100;
+        c.attack_damage = 50;
+        c.move_delay = 6;
+        c.child_effects.push(ChildEffect {
+            kind: RUNNING_AWAY_FEAR_CHILD_WORD_08,
+            callback_selector: RUNNING_AWAY_FEAR_CHILD_CALLBACK_SELECTOR,
+            pending_target_record_index: None,
+            active_target_record_index: None,
+            code: RUNNING_AWAY_FEAR_CHILD_EFFECT_CODE,
+            parameter: 12,
+            magnitude: direction.keypad() as i16,
+            duration: -1,
+            state_flags_to_clear: 0,
+            status_flags_to_clear: 0,
+        });
+        game.actors.push(c);
+        game.rng = Rng::new(36); // one_to(10)=4, so selector 140 keeps running.
+        let hp_before = game.player().hit_points;
+
+        let delay = game
+            .creature_act(1)
+            .expect("running-away status consumes the turn");
+
+        assert_eq!(delay, 6);
+        assert_eq!(game.player().hit_points, hp_before);
+        assert_eq!(
+            (game.actors[1].x as i32, game.actors[1].y as i32),
+            (px + dx * 2, py + dy * 2)
+        );
+        assert_eq!(game.actors[1].child_effects.len(), 1);
     }
 
     #[test]

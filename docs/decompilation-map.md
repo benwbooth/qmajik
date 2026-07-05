@@ -2919,6 +2919,12 @@ category (addresses confirmed non-game by segment/opcode class):
   or random non-center fallback, control-flag mode `1`, child effect
   `0x00a9/0x008c/0x0414`, selected direction, current-actor and visible-monster
   messages, monster-name lookup call, and helper return value `1`.
+- `qmajik::game::runtime::Game::{effect_fear_turn_away,
+  apply_running_away_status_child_effect}`: live runtime bridge for selectors
+  `93` and `140`; fear now attaches the traced running-away child fields as a
+  typed `ChildEffect`, wakes the affected actor, and creature turns dispatch
+  selector `140` before normal tactical AI so fleeing movement and recovery use
+  the traced keypad direction and `one_to(10) < 4` recovery gate.
 - `qmajik::game::trace::restore_magic_energy_from_effect_magnitude`:
   translated adventure-effect callback selector `97` as the roguelike magic
   energy restoration effect, including source pointer `+14` energy bytes
