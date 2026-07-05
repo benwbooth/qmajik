@@ -38,13 +38,21 @@ pub const CREATURE_SPRITE_INDEX: u8 = 0x49;
 /// Depth 75 puts the spawn tables at their deep buckets (max monsters + items).
 pub const STARTING_DEPTH: i16 = 0x4b;
 
-/// The result of a player action: whether a turn was spent (`acted`) and any
-/// message for the status line.
+/// The result of a player action: whether a turn was spent (`acted`), any message
+/// for the status line, and the sound selector to play (0 step / 4 melee attack /
+/// 1 bump-or-defend), matching the original's per-action PC-speaker cues.
 #[derive(Debug, Default, Clone)]
 pub struct StepOutcome {
     pub acted: bool,
     pub message: String,
+    pub sound_selector: u16,
 }
+
+/// Sound selectors for player actions (`OriginalSoundEffect` selectors).
+const SOUND_STEP: u16 = 0;
+const SOUND_BUMP_OR_HIT: u16 = 1;
+/// The melee attack-attempt sound (`MELEE_ATTACK_ATTEMPT_SOUND_SELECTOR`).
+const SOUND_MELEE: u16 = 4;
 
 /// One actor (player or creature). Fields mirror the DOS actor record
 /// (`movement::actor_offsets`): type/variant, the rolled save/potency attributes,
@@ -592,10 +600,13 @@ impl Game {
                         format!("you {} the {name}", Self::wound_phrase(max, hp_after))
                     }
                 };
+                // The player's melee swing plays the attack sound regardless of the
+                // creatures' retaliation.
                 self.creature_turns();
                 return StepOutcome {
                     acted: true,
                     message: msg,
+                    sound_selector: SOUND_MELEE,
                 };
             }
         }
@@ -619,10 +630,18 @@ impl Game {
                     message = format!("you found a gem! ({}/{})", self.gems_collected, WIN_GEMS);
                 }
             }
+            // If the creatures land a blow this turn, play the defend/hit sound.
+            let hp_before = self.actors[self.player].hit_points;
             self.creature_turns();
+            let sound_selector = if self.actors[self.player].hit_points < hp_before {
+                SOUND_BUMP_OR_HIT
+            } else {
+                SOUND_STEP
+            };
             return StepOutcome {
                 acted: true,
                 message,
+                sound_selector,
             };
         }
 
@@ -630,6 +649,7 @@ impl Game {
         StepOutcome {
             acted: false,
             message: String::new(),
+            sound_selector: SOUND_BUMP_OR_HIT,
         }
     }
 

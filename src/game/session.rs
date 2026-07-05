@@ -393,8 +393,8 @@ impl Session {
         if self.game.player().hit_points <= 0 || self.game.won {
             self.stage = Stage::GameOver;
         }
-        let selector = if step.acted { 0 } else { 1 };
-        OriginalSoundEffect::from_selector(selector)
+        // The runtime chose the cue: 0 step / 4 melee attack / 1 bump-or-defend.
+        OriginalSoundEffect::from_selector(step.sound_selector)
             .unwrap_or(OriginalSoundEffect::RollingCaveRumble)
     }
 
