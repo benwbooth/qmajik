@@ -7,11 +7,24 @@
 //! struct field map (documented in `movement::actor_offsets`) as idiomatic fields
 //! rather than a raw byte blob — the player and every creature is one record.
 
+use crate::game::items::ITEM_GROUPS;
 use crate::game::map::{GameMap, Position, MAP_HEIGHT, MAP_WIDTH};
 use crate::game::mapgen::{generate_map, passable};
 use crate::game::monsters::MONSTER_FAMILIES;
 use crate::game::rng::Rng;
 use crate::game::spawn::encounter_actor_generation_attempt_limit;
+
+/// One item — on the floor or carried. `kind`/`variant` index [`ITEM_GROUPS`]; the
+/// glyph and name are cached from the decoded definition, `magnitude` is the rolled
+/// enchant/quantity potency (`0d01:17b6` arg `one_to(8) + depth*3/5 - 4`).
+#[derive(Debug, Clone)]
+pub struct Item {
+    pub kind: u8,
+    pub variant: u8,
+    pub glyph: u8,
+    pub name: String,
+    pub magnitude: i16,
+}
 
 /// Gems needed to win (`WIN_CONDITION_GEM_COUNT`, checked at `0ee97`).
 pub const WIN_GEMS: u16 = 13;
@@ -118,6 +131,10 @@ pub struct Game {
     /// Dungeon depth (`[4057:0x120]`) — scales monster/item spawn counts and the
     /// depth-eligible variant buckets.
     pub depth: i16,
+    /// Items lying on the floor, by position (from the item populator `0xE3BE`).
+    pub floor_items: Vec<(u8, u8, Item)>,
+    /// The player's carried inventory (filled by the `pickup` command).
+    pub inventory: Vec<Item>,
 }
 
 impl Game {
@@ -141,6 +158,8 @@ impl Game {
             gems_collected: 0,
             won: false,
             depth: DEMO_DEPTH,
+            floor_items: Vec::new(),
+            inventory: Vec::new(),
         }
     }
 
@@ -188,6 +207,56 @@ impl Game {
             game.actors.push(m);
         }
 
+        // ITEMS — faithful port of the item populator `0d01:13ae` (`0xE3BE`):
+        // `min(depth*8+10, 41)` attempts. Each rolls a rarity `one_to(100)` against
+        // a depth threshold `T` (15/30/50/75): `>= T` picks a COMMON kind
+        // `{1,4,5,6,7,8}` (`r=one_to(6); r==1?1:r+2`); `< T` picks a RARE kind
+        // `{1,2,3}` (mostly 1). Variant `one_to(group_len)-1`; magnitude
+        // `one_to(8)+depth*3/5-4`. Placed on a random floor tile.
+        let threshold: i16 = match depth {
+            d if d < 5 => 15,
+            d if d < 15 => 30,
+            d if d < 30 => 50,
+            _ => 75,
+        };
+        let item_attempts = (depth * 8 + 10).min(41);
+        for _ in 0..item_attempts {
+            let kind: u8 = if game.rng.one_to(100) as i16 >= threshold {
+                let r = game.rng.one_to(6);
+                if r == 1 {
+                    1
+                } else {
+                    (r + 2) as u8
+                }
+            } else if game.rng.one_to(100) < 75 {
+                1
+            } else if game.rng.one_to(100) >= 51 {
+                3
+            } else {
+                2
+            };
+            let group = ITEM_GROUPS[kind as usize];
+            if group.is_empty() {
+                continue;
+            }
+            let variant = (game.rng.one_to(group.len() as u16) - 1) as usize;
+            let def = group[variant];
+            let magnitude = game.rng.one_to(8) as i16 + depth * 3 / 5 - 4;
+            if let Some((x, y)) = game.random_open_cell() {
+                game.floor_items.push((
+                    x,
+                    y,
+                    Item {
+                        kind,
+                        variant: variant as u8,
+                        glyph: def.glyph,
+                        name: def.name.to_string(),
+                        magnitude,
+                    },
+                ));
+            }
+        }
+
         // Scatter the win gems.
         for _ in 0..WIN_GEMS {
             if let Some(cell) = game.random_open_cell() {
@@ -195,6 +264,37 @@ impl Game {
             }
         }
         game
+    }
+
+    /// The `pickup` command (`p`): take an item on the player's tile into the
+    /// inventory. Returns a status message.
+    pub fn pickup(&mut self) -> String {
+        let (px, py) = (self.actors[self.player].x, self.actors[self.player].y);
+        if let Some(i) = self
+            .floor_items
+            .iter()
+            .position(|&(x, y, _)| x == px && y == py)
+        {
+            let (_, _, item) = self.floor_items.remove(i);
+            let msg = format!("you pick up the {}", item.name);
+            self.inventory.push(item);
+            msg
+        } else {
+            "there is nothing here to pick up".to_string()
+        }
+    }
+
+    /// The `drop` command (`d`): drop the most recently picked-up item onto the
+    /// player's tile. Returns a status message.
+    pub fn drop_item(&mut self) -> String {
+        let (px, py) = (self.actors[self.player].x, self.actors[self.player].y);
+        if let Some(item) = self.inventory.pop() {
+            let msg = format!("you drop the {}", item.name);
+            self.floor_items.push((px, py, item));
+            msg
+        } else {
+            "you are not carrying anything".to_string()
+        }
     }
 
     /// A random unoccupied floor cell (up to a bounded number of tries).

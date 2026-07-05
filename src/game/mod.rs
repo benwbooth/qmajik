@@ -5,6 +5,7 @@ pub mod direction;
 #[cfg(feature = "graphics")]
 pub mod display;
 pub mod item_action;
+pub mod items;
 pub mod linked_record;
 pub mod map;
 pub mod mapgen;

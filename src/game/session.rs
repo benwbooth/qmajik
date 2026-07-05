@@ -37,6 +37,8 @@ pub enum Stage {
     Menu,
     /// The `?` command-summary help screen.
     Help,
+    /// The `i` carried-inventory list.
+    Inventory,
     /// The interactive gameplay viewport.
     Play,
     /// End screen after the player quits or dies.
@@ -195,6 +197,22 @@ impl Session {
         fb.draw_text(220, 452, "any key to return", WHITE);
     }
 
+    /// The `i` carried-inventory list — each item's glyph + name.
+    pub fn render_inventory(&self, fb: &mut Framebuffer) {
+        fb.clear(EGA_PALETTE[0]);
+        fb.draw_text(220, 20, "you are carrying:", YELLOW);
+        if self.game.inventory.is_empty() {
+            fb.draw_text(200, 60, "(nothing)", WHITE);
+        } else {
+            for (i, item) in self.game.inventory.iter().enumerate() {
+                let letter = (b'a' + (i as u8 % 26)) as char;
+                let line = format!("{}) {} {}", letter, item.glyph as char, item.name);
+                fb.draw_text(60, 56 + i as i32 * 20, &line, WHITE);
+            }
+        }
+        fb.draw_text(220, 452, "any key to return", WHITE);
+    }
+
     /// The end screen shown after winning, dying, or quitting.
     pub fn render_game_over(&self, fb: &mut Framebuffer) {
         fb.clear(EGA_PALETTE[0]);
@@ -255,6 +273,21 @@ impl Session {
                 let cxp = self.layout.origin_x + col * self.layout.tile_width as i32;
                 let cyp = self.layout.origin_y + row * self.layout.tile_height as i32;
                 fb.draw_text(cxp, cyp, "$", YELLOW);
+            }
+        }
+        // Floor items, drawn as their decoded glyph (`=` ring, `|` weapon, `[`
+        // armor, `*` gem, `^` trap, …) in white — only when visible.
+        for (ix, iy, item) in &self.game.floor_items {
+            let (col, row) = (*ix as i32 - ox, *iy as i32 - oy);
+            if col >= 0
+                && row >= 0
+                && col < self.layout.cols as i32
+                && row < self.layout.rows as i32
+                && visible(*ix as i32, *iy as i32)
+            {
+                let cxp = self.layout.origin_x + col * self.layout.tile_width as i32;
+                let cyp = self.layout.origin_y + row * self.layout.tile_height as i32;
+                fb.draw_text(cxp, cyp, &(item.glyph as char).to_string(), WHITE);
             }
         }
         // Every live actor as its composited pic sprite (actor `+0x2e` display code
@@ -463,6 +496,7 @@ pub fn run(source_dir: impl AsRef<Path>, scale: u32) -> Result<(), String> {
             Stage::Title => session.render_title(&mut fb),
             Stage::Menu => session.render_menu(&mut fb),
             Stage::Help => session.render_help(&mut fb),
+            Stage::Inventory => session.render_inventory(&mut fb),
             Stage::Play => session.render(&mut fb),
             Stage::GameOver => session.render_game_over(&mut fb),
         }
@@ -495,17 +529,20 @@ pub fn run(source_dir: impl AsRef<Path>, scale: u32) -> Result<(), String> {
                         match c {
                             '.' => session.wait_turn(), // rest one turn
                             '?' => session.stage = Stage::Help,
-                            'Q' => break 'game, // quit
-                            // Recognized-but-not-yet-implemented commands (the full
-                            // command set — get/drop/inventory/read/zap/… — is wired
-                            // incrementally onto the runtime).
+                            'p' => session.status = session.game.pickup(), // pick up
+                            'd' => session.status = session.game.drop_item(), // drop
+                            'i' | 'e' => session.stage = Stage::Inventory, // inventory
+                            'Q' => break 'game,                            // quit
+                            // Remaining commands (read/zap/quaff/wear/…) need the item
+                            // effect + equipment layers; recognized and named for now.
                             other => session.status = command_name(other),
                         }
                     }
                 }
                 (Stage::Play, Input::Cancel) => session.stage = Stage::GameOver,
-                // Help screen: any key returns to play.
+                // Help / inventory screens: any key returns to play.
                 (Stage::Help, _) => session.stage = Stage::Play,
+                (Stage::Inventory, _) => session.stage = Stage::Play,
                 // Game over: any key exits.
                 (Stage::GameOver, _) => break 'game,
                 _ => {}
