@@ -6,7 +6,6 @@
 //! `playback.rs` on the audio side. The window is integer-scaled so the low-res
 //! EGA image stays crisp.
 
-use sdl2::event::Event;
 use sdl2::keyboard::Keycode;
 use sdl2::pixels::PixelFormatEnum;
 use sdl2::render::{Canvas, TextureCreator};
@@ -80,19 +79,29 @@ impl Display {
     }
 
     /// Drain pending events into game inputs.
+    ///
+    /// Polls the raw SDL event queue via the FFI directly rather than the sdl2
+    /// crate's safe `poll_iter`, because that iterator converts *every* event
+    /// through `Event::from_ll`, which panics ("invalid value 0x207") on event
+    /// types the installed SDL2 emits but this crate version doesn't map. We only
+    /// need quit + key-down, so we read those fields off the raw union and ignore
+    /// everything else — immune to unknown event types.
     pub fn poll(&mut self) -> Vec<Input> {
         let mut inputs = Vec::new();
-        for event in self.pump.poll_iter() {
-            match event {
-                Event::Quit { .. } => inputs.push(Input::Quit),
-                Event::KeyDown {
-                    keycode: Some(key), ..
-                } => {
+        // Pump the OS queue into SDL (does not do the panicking enum conversion).
+        self.pump.pump_events();
+        let mut raw: sdl2::sys::SDL_Event = unsafe { std::mem::zeroed() };
+        while unsafe { sdl2::sys::SDL_PollEvent(&mut raw) } == 1 {
+            let etype = unsafe { raw.type_ };
+            if etype == sdl2::sys::SDL_EventType::SDL_QUIT as u32 {
+                inputs.push(Input::Quit);
+            } else if etype == sdl2::sys::SDL_EventType::SDL_KEYDOWN as u32 {
+                let sym = unsafe { raw.key.keysym.sym };
+                if let Some(key) = Keycode::from_i32(sym) {
                     if let Some(input) = map_key(key) {
                         inputs.push(input);
                     }
                 }
-                _ => {}
             }
         }
         inputs
