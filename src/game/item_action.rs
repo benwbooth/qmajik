@@ -369,16 +369,33 @@ pub struct StackableItemRecord {
     pub item_state: u8,
     pub quantity: u8,
     pub map_position: ActorMapPosition,
-    pub descriptor_record_index: u8,
+    /// Descriptor coordinate: index `j` within the stride-33 sub-table (`+0x0f`).
+    /// Together `(descriptor_group_index, descriptor_subcategory_index,
+    /// descriptor_item_index)` address one row of the item/creature descriptor
+    /// table via `T1[group] -> +subcategory*0x0b -> *(+5) -> +item*0x21`
+    /// (confirmed in `0ee97` and `tools/dump_descriptor_table.py`).
+    pub descriptor_item_index: u8,
     pub inventory_flags: u16,
-    pub template_variant_index: u8,
-    pub template_table_index: u8,
+    /// Descriptor coordinate: stride-11 sub-category index `k` (`+0x12`).
+    pub descriptor_subcategory_index: u8,
+    /// Descriptor coordinate: top-level item-group index `i` into `40ae:4187`
+    /// (`+0x13`).
+    pub descriptor_group_index: u8,
 }
 
+/// A child-effect record hung off an item/actor. Beyond active spell/status
+/// effects, this list also stores the item INSTANCE PROPERTIES the descriptor
+/// template does not carry: the item name builder `0d5f5` finds the material
+/// effect by `effect_kind` and reads its `effect_magnitude` to pick the material
+/// adjective (iron/wooden/tin/steel), and enchantment/condition work the same way.
+/// So `effect_kind` selects a property channel and `effect_magnitude` is that
+/// property's value.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct StackableItemChildEffectRecord {
     pub next_child_effect_record: Option<usize>,
     pub previous_child_effect_record: Option<usize>,
+    /// Property/effect channel selector (`+0x08`); searched via
+    /// [`find_child_effect_by_kind`] to fetch a specific property or active effect.
     pub effect_kind: u16,
     pub callback_selector: u16,
     pub effect_flags: u16,
@@ -1776,10 +1793,10 @@ pub fn clone_stackable_item_record(
         item_state: source_item.item_state,
         quantity: source_item.quantity,
         map_position: source_item.map_position,
-        descriptor_record_index: source_item.descriptor_record_index,
+        descriptor_item_index: source_item.descriptor_item_index,
         inventory_flags: source_item.inventory_flags,
-        template_variant_index: source_item.template_variant_index,
-        template_table_index: source_item.template_table_index,
+        descriptor_subcategory_index: source_item.descriptor_subcategory_index,
+        descriptor_group_index: source_item.descriptor_group_index,
     });
 
     let mut cloned_child_effect_records = Vec::new();
@@ -2999,10 +3016,10 @@ mod tests {
             item_state: 0x56,
             quantity: 3,
             map_position: ActorMapPosition::new(12, 34),
-            descriptor_record_index: 0x78,
+            descriptor_item_index: 0x78,
             inventory_flags: 0x0090,
-            template_variant_index: 0x0a,
-            template_table_index: 0x0b,
+            descriptor_subcategory_index: 0x0a,
+            descriptor_group_index: 0x0b,
         }
     }
 
@@ -3860,10 +3877,10 @@ mod tests {
                 item_state: 0x56,
                 quantity: 3,
                 map_position: ActorMapPosition::new(12, 34),
-                descriptor_record_index: 0x78,
+                descriptor_item_index: 0x78,
                 inventory_flags: 0x0090,
-                template_variant_index: 0x0a,
-                template_table_index: 0x0b,
+                descriptor_subcategory_index: 0x0a,
+                descriptor_group_index: 0x0b,
             }
         );
     }

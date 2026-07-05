@@ -2434,10 +2434,17 @@ translation.
   - `2a636` (DS `4ff0`, 1009B): effect command with sign gate — returns early when
     `arg_0e < 0` (`jnl` guard), else runs the effect body. The sign guard is
     gameplay logic; the body calls boundaries.
-  - `0ee97` (DS `40ae`, 280B): descriptor-table processor — indexes the descriptor
-    pointer table `40ae:4189` (segment word of the `4187` far-pointer table) by
-    `item.+0x13 * 4` and walks the descriptor. Descriptor-gated; access path
-    code-determined, field values Ph5-gated.
+  - `0ee97` (DS `40ae`, 280B): item-collection/achievement check (fully traced).
+    Computes the item's stride-11 descriptor ADDRESS from `item.+0x13` (T1 group
+    index → far ptr `{40ae:4187[i], 40ae:4189[i]}`) `+ item.+0x12 * 0x0b`, then
+    compares that address against hardcoded descriptors `40ae:3e2d` (initial item)
+    and `40ae:4150` (list items) — descriptor-pointer-equality is how the game
+    tests "is this specific item type". It also gates on `item.+0x0f == 7` and
+    `item.+0x10 & 1`, walks the item list (`+0x00/+0x02`) counting matches in `si`,
+    and when the count reaches `0x0d` (13) prints a 3-line message (`51f9`/`521a`/
+    `522e`). CONFIRMS the item→descriptor coordinate fields: `item.+0x13` = descriptor
+    group, `item.+0x12` = sub-category, `item.+0x0f` = index-in-subtable, `item.+0x10`
+    = flags (bit 0). These match the descriptor access path exactly.
   - `17f28` (DS `4ba1`, 393B): 8-neighbor directional scan — iterates `si` over the
     keypad directions skipping center `5` (the `{1,2,3,4,6,7,8,9}` ring, same skip-5
     selection as `plan_random_step_direction`) around the actor position `+0x2b`,
@@ -2451,10 +2458,18 @@ translation.
     map-gen helpers (`095ab`/`0a940`/`0ac58`/`08063`/…) to build the level. The
     master map-gen driver; its buffer layout and generation sequence are the
     gameplay logic, the per-feature placements are boundaries.
-  - `0d5f5` (DS `40ae`, 2266B, largest handler): descriptor + text body — builds
-    formatted strings (`lea` local buffer, format `40ae:42da`, sprintf-like) from
-    descriptor data (an item/creature description or status builder). Descriptor
-    access is code-determined; field values Ph5-gated; the text output is UI.
+  - `0d5f5` (DS `40ae`, 2266B, largest handler): **item name/description builder**
+    (fully traced). Composes an item's display name from parts, each selected by an
+    item property: quantity words (`bunch of`/`group of`/`pile of` via `+0x12`
+    quantity vs `0x15`), MATERIAL adjective (`iron`/`wooden`/`tin`/`steel`, chosen
+    by a 5-entry jump table on a child EFFECT's magnitude — `0x41d:2648` finds the
+    material effect, its `+0x12` indexes the table `cs:0x081b`), condition
+    (`burning`/`broken`), and `" of "` enchantment syntax. KEY ARCHITECTURE FINDING:
+    item INSTANCE properties (material, enchant, condition) are stored as CHILD
+    EFFECTS on the item record (searched by kind via `find_first_by_primary_word`),
+    NOT as descriptor fields — the descriptor gives name/type/category/base template,
+    the effect list gives per-instance properties. This resolves why the descriptor
+    stat bytes `+0x06..+0x0c` are low-usage. Uses string-concat `1bbc:14ca`.
   - `1e9f1` (DS `4ca5`, 1720B): creature command body — null guard (`arg_06/arg_08`
     null → message `0x25df`), then the creature command dispatch.
   - `1e4e9` (DS `4ca5`, 1288B): creature position processor — reads the creature
