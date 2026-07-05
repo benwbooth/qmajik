@@ -2007,6 +2007,18 @@ translation.
   and for kind `== 0x04` it also compares word `+0x12`. Any mismatch short-circuits
   to the "different" return. This is the equality test that gates item stacking;
   the Rust translation follows once those offsets are pinned to named fields.
+- `09b0d` (DS `409f`, 310B): map-generation random object placement. Structure
+  analyzed; same map-gen family as `0ad6c`/`0ab8f`. It repeatedly rolls a random
+  position (`one_to_inclusive(0x62)+1` x in `2..=99`, `one_to_inclusive(0x30)+1` y
+  in `2..=49`, via `07a53`), and when the tile at that position is terrain code
+  `2` (floor) it places an object there (placement boundary). The roll-and-filter
+  loop is the gameplay logic; the placement is the boundary.
+- `1b361` (DS `4ba1`, 73B): place-and-visualize orchestration. Fully analyzed; a
+  thin composition of covered/boundary calls: it sets a mode (`3625:1249(1)`),
+  places record `A` (arg_06) at record `B`'s (arg_0a) position bytes `+0x0d/+0x0e`
+  via `0af5:1e4d` (placement boundary), then applies visual effect code `0x0419`
+  to `A` via `041d:3223` (visual boundary). No gameplay logic beyond reading B's
+  position and driving the two service calls.
 - `0ab8f` (361B): map-generation area/room generator. Structure analyzed; same
   family as the area-effect `099f4` and region seeder `0ad6c`. It iterates an area
   around a center `(si, di)` and per cell places terrain/object type `0x29` via
