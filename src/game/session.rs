@@ -10,7 +10,7 @@
 use std::path::Path;
 
 use crate::game::map::{GameMap, Position, MAP_HEIGHT, MAP_WIDTH};
-use crate::game::mapgen::terrain_tile_index;
+use crate::game::mapgen::{line_of_sight, terrain_tile_index};
 use crate::game::render::{render_terrain_viewport, Framebuffer, ViewportLayout, EGA_PALETTE};
 use crate::game::runtime::{Game, WIN_GEMS};
 use crate::game::sound::OriginalSoundEffect;
@@ -231,21 +231,30 @@ impl Session {
         let (ox, oy) = self.viewport_origin();
         fb.clear(EGA_PALETTE[0]);
         let frame = self.shimmer_frame;
+        let (px, py) = (self.game.player().x as i32, self.game.player().y as i32);
+        // Fog of war (LOS trace `052f8`): a cell only draws if it is currently
+        // visible from the player — within radius 12 with a clear line (walls
+        // block, the bounding wall itself shows). Everything else stays black.
+        let visible = |x: i32, y: i32| line_of_sight(&self.game.map, px, py, x, y);
         render_terrain_viewport(fb, &self.layout, &self.tiles, &EGA_PALETTE, |col, row| {
-            terrain_code_at(&self.game.map, ox + col as i32, oy + row as i32)
-                .map(|word6| terrain_tile_index(word6, frame))
+            let (x, y) = (ox + col as i32, oy + row as i32);
+            if !visible(x, y) {
+                return None;
+            }
+            terrain_code_at(&self.game.map, x, y).map(|word6| terrain_tile_index(word6, frame))
         });
-        // Gems, drawn as a yellow `$` glyph in their cell.
+        // Gems, drawn as a yellow `$` glyph in their cell — only when visible.
         for &(gx, gy) in &self.game.gems {
             let (col, row) = (gx as i32 - ox, gy as i32 - oy);
             if col >= 0
                 && row >= 0
                 && col < self.layout.cols as i32
                 && row < self.layout.rows as i32
+                && visible(gx as i32, gy as i32)
             {
-                let px = self.layout.origin_x + col * self.layout.tile_width as i32;
-                let py = self.layout.origin_y + row * self.layout.tile_height as i32;
-                fb.draw_text(px, py, "$", YELLOW);
+                let cxp = self.layout.origin_x + col * self.layout.tile_width as i32;
+                let cyp = self.layout.origin_y + row * self.layout.tile_height as i32;
+                fb.draw_text(cxp, cyp, "$", YELLOW);
             }
         }
         // Every live actor as its composited pic sprite (actor `+0x2e` display code
@@ -257,18 +266,23 @@ impl Session {
                 || row < 0
                 || col >= self.layout.cols as i32
                 || row >= self.layout.rows as i32
+                || !visible(a.x as i32, a.y as i32)
             {
                 continue;
             }
             let Some(sprite) = self.sprites.get(actor_pic_mask_index(a.sprite_index)) else {
                 continue;
             };
-            let px = self.layout.origin_x + col * self.layout.tile_width as i32;
-            let py = self.layout.origin_y + row * self.layout.tile_height as i32;
+            let ax_px = self.layout.origin_x + col * self.layout.tile_width as i32;
+            let ay_px = self.layout.origin_y + row * self.layout.tile_height as i32;
             for sy in 0..sprite.height {
                 for sx in 0..sprite.width {
                     if let Some(color) = sprite.pixel(sx, sy) {
-                        fb.set_pixel(px + sx as i32, py + sy as i32, EGA_PALETTE[color as usize]);
+                        fb.set_pixel(
+                            ax_px + sx as i32,
+                            ay_px + sy as i32,
+                            EGA_PALETTE[color as usize],
+                        );
                     }
                 }
             }
@@ -320,6 +334,7 @@ impl Session {
     }
 }
 
+#[cfg(all(feature = "graphics", feature = "sound"))]
 /// Map a number-row/keypad command key to an 8-direction step (keypad layout; `5`
 /// is no-move). Matches the game's `1`-`9` movement keys (RE'd dispatch table).
 fn movement_key(c: char) -> Option<(i32, i32)> {
@@ -336,6 +351,7 @@ fn movement_key(c: char) -> Option<(i32, i32)> {
     })
 }
 
+#[cfg(all(feature = "graphics", feature = "sound"))]
 /// The name of a recognized (but not-yet-implemented) command key, from the RE'd
 /// key→command dispatch table, so the HUD reflects the real command.
 fn command_name(c: char) -> String {

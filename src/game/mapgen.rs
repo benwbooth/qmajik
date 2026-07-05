@@ -46,6 +46,46 @@ pub fn passable(word6: u16) -> bool {
     word6 != WALL && word6 != HARD_WALL
 }
 
+/// Maximum sight range (`052f8`'s per-axis delta gate `cmp ax,0x0c`).
+pub const SIGHT_RADIUS: i32 = 12;
+
+/// Line-of-sight trace `052f8` — is cell `(cx, cy)` visible from `(px, py)`? The
+/// original gates on a per-axis delta `<= 0x0c` (radius 12), then walks the line
+/// from the viewer to the cell; an intermediate tile whose `word6` is a wall
+/// (`3` soft or `8` hard) blocks the view, but the destination tile is visible
+/// even if it is itself a wall (so you see the walls bounding the lit area, not
+/// what lies beyond). This is the fog-of-war: only currently-visible cells draw.
+pub fn line_of_sight(map: &GameMap, px: i32, py: i32, cx: i32, cy: i32) -> bool {
+    if (cx - px).abs() > SIGHT_RADIUS || (cy - py).abs() > SIGHT_RADIUS {
+        return false;
+    }
+    // Bresenham from the viewer toward the cell; block on an intermediate wall.
+    let (mut x, mut y) = (px, py);
+    let dx = (cx - px).abs();
+    let dy = -(cy - py).abs();
+    let sx = if px < cx { 1 } else { -1 };
+    let sy = if py < cy { 1 } else { -1 };
+    let mut err = dx + dy;
+    loop {
+        let e2 = 2 * err;
+        if e2 >= dy {
+            err += dy;
+            x += sx;
+        }
+        if e2 <= dx {
+            err += dx;
+            y += sy;
+        }
+        if x == cx && y == cy {
+            return true; // reached the cell — visible (even if it is a wall)
+        }
+        let w6 = word6_at(map, x as i16, y as i16);
+        if w6 == WALL || w6 == HARD_WALL {
+            return false; // an intermediate wall blocks the line
+        }
+    }
+}
+
 /// Faithful translation of the border fill `097c6`. It draws a hard-wall
 /// (terrain code `8`) border around the full 100×50 tile grid via the tile
 /// setter `0af5:0afe` (`set_tile_word6_after_cleanup`):
