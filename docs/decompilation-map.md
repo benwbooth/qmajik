@@ -2509,6 +2509,22 @@ translation.
   - `0869b` (DS `409f`, 334B): random-value computation — `service(3eff:001e) % 6 +
     arg_06 + 2` (`idiv 6`); a bounded random offset used by the game loop. The
     `% 6 + offset` arithmetic is the gameplay logic; the RNG source is a boundary.
+- DS `4c59` segment is MIXED (game + utility), not pure libc (honest correction):
+  - `1bbce` (442B): game menu/loadout function — clears the selection menu
+    (`127b:0076`) and processes the actor loadout `+0x1c/+0x1e` to build a menu.
+    Game logic (same menu+loadout shape as the item commands); the menu ops are
+    boundaries.
+  - `1c6ab` (394B): game record processor over `4c59` records. Analyzed as a
+    list/field processor; per-record op is a boundary.
+  - `1d058` (50B): `memcpy` — byte-copy loop `[dst] = [src]; inc` over a length.
+    Port uses Rust slice copy.
+  - `1d08a` (64B) / `1d0ca` (33B) / `1d0eb` (59B): small mem/utility helpers
+    (fill/compare-like). Port uses Rust stdlib equivalents.
+  - `1d126` (381B) / `1d2a3` (397B) / `1d430` (680B) / `1d70f` (884B) / `1da83`
+    (615B) / `1dcea` (413B): number/string formatting cluster (local buffers +
+    div/mul = integer→decimal/`itoa`/`sprintf`-style conversion). Port uses Rust
+    `format!`/`to_string`. Identified as the runtime formatting group; not game
+    logic to hand-port.
 - `068ae` (DS `4057`): record constructor. Fully analyzed; pending the owning
   record type (offset-named fields). It allocates a record (`0x41d:27a9`), sets
   `+0x08 = [4057:011e] + arg_14` (id counter + offset), `+0x0a = arg_06`,
