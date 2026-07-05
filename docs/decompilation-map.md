@@ -2138,6 +2138,12 @@ translation.
   covered (`0x360d6` insert etc.); the per-record fixup action needs a full read
   to translate faithfully. Uses the same three pointer-key fields already on
   `LinkedRecord` (`pointer_16`/`pointer_12`/`pointer_0e`).
+- `3435f` (DS `513b`, 189B): entity work-array processing driver — another
+  sibling of the cleanup driver `35ba7` and placement driver `35c52` over the same
+  gather work array `516d:01a8`. Analyzed; it walks the gathered entities and for
+  each calls the list helper `34f9:0764` against the global entity list
+  `4057:0131` (accumulating a result on the stack). A thin driver whose per-entity
+  op is a boundary; net effect processes the gathered set against the active list.
 - `35c52` (DS `516d`): entity placement/re-insertion driver — the counterpart to
   the cleanup driver `35ba7`, over the same gather work array `516d:01a8`. Full
   analysis; a thin loop whose per-entity ops are covered or boundary: for each
