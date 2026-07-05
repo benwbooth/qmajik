@@ -1686,6 +1686,13 @@ translation.
   that is null or the entity's flag byte `+0x2d` has the hidden bit `0x80` set it
   does nothing, otherwise it plans a placement call (`0x21b3:0229`, a boundary)
   for the entity at its position bytes `+0x2b/+0x2c` with byte `+0x2e`.
+- `qmajik::game::item_action::{sum_effect_magnitudes_by_kind,
+  total_effect_magnitude_of_kind}`: translation of the effect-magnitude
+  aggregator `2d25c`. It totals the magnitudes `+0x12` of every effect of a given
+  kind (`+0x08`, via `41d:2648` / `find_first_by_primary_word`) across the actor's
+  own effect list `+0x08` plus each loadout item's child effects (loadout items
+  chained from `+0x1c` via `+0x00/+0x02`, effects at `+0x14/+0x16`) — e.g. a total
+  bonus/resistance from innate effects plus all equipped items.
 - `qmajik::game::item_action::{sum_effect_magnitudes_by_code,
   plan_combined_effect_probability}`: translation of the combined-effect
   probability check `21b3b`. It sums the magnitude words `+0x12` of every effect

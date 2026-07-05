@@ -651,6 +651,61 @@ pub fn sum_effect_magnitudes_by_code(
     sum
 }
 
+/// Sum of the magnitude words `+0x12` of every effect in a child-effect list
+/// whose `effect_kind` (`+0x08`) matches `effect_kind` — the by-kind sibling of
+/// [`sum_effect_magnitudes_by_code`] (`41d:2648` / `find_first_by_primary_word`).
+pub fn sum_effect_magnitudes_by_kind(
+    child_effect_records: &[StackableItemChildEffectRecord],
+    head: Option<usize>,
+    effect_kind: u16,
+) -> i16 {
+    let mut sum: i16 = 0;
+    let mut cursor = head;
+    while let Some(index) = cursor {
+        let Some(effect) = child_effect_records.get(index) else {
+            break;
+        };
+        if effect.effect_kind == effect_kind {
+            sum = sum.wrapping_add(effect.effect_magnitude as i16);
+        }
+        cursor = effect.next_child_effect_record;
+    }
+    sum
+}
+
+/// Translation of the effect-magnitude aggregator `2d25c`. It totals the
+/// magnitudes of every effect of kind `effect_kind` across the actor's own
+/// effect list (`+0x08`) plus each loadout item's child-effect list (the loadout
+/// items chained from `+0x1c` via `+0x00/+0x02`, each item's effects at
+/// `+0x14/+0x16`). Returns the summed magnitude — e.g. a total bonus/resistance
+/// from innate effects and all equipped items. An invalid item link ends the
+/// loadout walk.
+pub fn total_effect_magnitude_of_kind(
+    child_effect_records: &[StackableItemChildEffectRecord],
+    item_records: &[StackableItemRecord],
+    actor_effect_head: Option<usize>,
+    loadout_item_head: Option<usize>,
+    effect_kind: u16,
+) -> i16 {
+    let mut total =
+        sum_effect_magnitudes_by_kind(child_effect_records, actor_effect_head, effect_kind);
+
+    let mut item = loadout_item_head;
+    while let Some(index) = item {
+        let Some(record) = item_records.get(index) else {
+            break;
+        };
+        total = total.wrapping_add(sum_effect_magnitudes_by_kind(
+            child_effect_records,
+            record.child_effect_head_record,
+            effect_kind,
+        ));
+        item = record.next_item_record;
+    }
+
+    total
+}
+
 /// Translation of the combined-effect probability check `21b3b`. It sums the
 /// magnitudes of every `0x412` and every `0x40e` effect in the record's
 /// child-effect list `+0x08`, adds the base effect score (`2bd6:2296` with code
@@ -4181,6 +4236,41 @@ mod tests {
                 extra_byte: 3,
             })
         );
+    }
+
+    #[test]
+    fn total_effect_magnitude_sums_actor_and_loadout_items() {
+        // Effects: actor's own list [0], and two loadout items' child lists [1],[2].
+        let effects = vec![
+            StackableItemChildEffectRecord {
+                effect_magnitude: 5,
+                ..stackable_item_child_effect(None, None, 0x0030)
+            },
+            StackableItemChildEffectRecord {
+                effect_magnitude: 7,
+                ..stackable_item_child_effect(None, None, 0x0030)
+            },
+            StackableItemChildEffectRecord {
+                effect_magnitude: 100,
+                ..stackable_item_child_effect(None, None, 0x0099) // other kind
+            },
+        ];
+        // Two loadout items chained: item0 (child effect 1), item1 (child effect 2).
+        let items = vec![
+            StackableItemRecord {
+                child_effect_head_record: Some(1),
+                ..stackable_item(Some(1), None, Some(1))
+            },
+            StackableItemRecord {
+                child_effect_head_record: Some(2),
+                ..stackable_item(None, Some(0), Some(2))
+            },
+        ];
+
+        // Kind 0x30: actor effect 0 (5) + item0 effect 1 (7) + item1 effect 2 (kind
+        // 0x99, ignored) = 12.
+        let total = total_effect_magnitude_of_kind(&effects, &items, Some(0), Some(0), 0x0030);
+        assert_eq!(total, 12);
     }
 
     #[test]
