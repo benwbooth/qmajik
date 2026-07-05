@@ -314,6 +314,23 @@ impl Game {
         None
     }
 
+    /// The display name of an actor — `you` for the player, else the monster's
+    /// decoded `family`/variant name from the encounter table.
+    pub fn actor_display_name(&self, idx: usize) -> String {
+        if idx == self.player {
+            return "you".to_string();
+        }
+        let a = &self.actors[idx];
+        if let Some(fam) = MONSTER_FAMILIES.get(a.actor_type as usize) {
+            return fam
+                .variants
+                .get(a.actor_variant as usize)
+                .map(|v| v.name.to_string())
+                .unwrap_or_else(|| fam.name.to_string());
+        }
+        "creature".to_string()
+    }
+
     /// Resolve a player movement input: attack an adjacent creature (bump-to-
     /// attack), or move onto empty floor (collecting a gem there). On a spent
     /// turn the creatures also act. Returns the outcome for the HUD/audio.
@@ -330,12 +347,13 @@ impl Game {
         // Bump-to-attack a creature on the target tile.
         if let Some(target) = self.actor_at(tx, ty) {
             if target != self.player {
+                let name = self.actor_display_name(target);
                 let dmg = 1 + self.rng.one_to(3) as i16;
                 self.actors[target].hit_points -= dmg;
                 let msg = if self.actors[target].hit_points <= 0 {
-                    "you slay the creature!".to_string()
+                    format!("you slay the {name}!")
                 } else {
-                    format!("you hit the creature ({} dmg)", dmg)
+                    format!("you hit the {name} ({dmg} dmg)")
                 };
                 self.creature_turns();
                 return StepOutcome {
