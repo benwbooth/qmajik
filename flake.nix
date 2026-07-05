@@ -36,10 +36,16 @@
               clippy
               rustfmt
               xdotool
+              # Native libs for the built-in graphics (SDL2) and sound (rodio ->
+              # cpal -> ALSA) so `cargo build`/`cargo run` produce the playable game.
+              pkg-config
+              SDL2
+              alsa-lib
             ];
 
             shellHook = ''
               echo "qmajik dev shell: run ./tools/mz_extract.py, ndisasm, r2, ghidra, dosbox, or xdotool"
+              echo "build the game: cargo run   (headless tests: cargo test --no-default-features)"
             '';
           };
         }

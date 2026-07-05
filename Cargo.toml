@@ -4,14 +4,22 @@ version = "0.1.0"
 edition = "2021"
 
 [features]
-# Live PC-speaker playback via rodio/cpal. OFF by default so the pure-Rust
-# synthesis core builds/tests everywhere (headless CI, no libasound). Enable with
-# `--features audio` on a system with audio dev libraries to get live playback.
-default = []
-audio = ["dep:rodio"]
+# Graphics (SDL2 window) and sound (rodio PC-speaker) are BUILT IN by default: a
+# plain `cargo build`/`cargo run` produces the playable game. The only reason
+# they're features at all is the `headless` escape hatch below, which lets CI run
+# the ~830 pure-logic tests without dragging in libSDL2/libasound.
+default = ["graphics", "sound"]
+graphics = ["dep:sdl2"]
+sound = ["dep:rodio"]
+# Build the pure-Rust core only (no window/audio device) for headless testing:
+# `cargo test --no-default-features`.
+headless = []
 
 [dependencies]
 rodio = { version = "0.17", default-features = false, optional = true }
+sdl2 = { version = "0.37", default-features = false, features = [
+    "use-pkgconfig",
+], optional = true }
 
 [lib]
 name = "qmajik"

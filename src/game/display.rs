@@ -1,0 +1,137 @@
+//! Live EGA/CGA window.
+//!
+//! Blits the [`crate::game::render::Framebuffer`] to an SDL2 window each frame and
+//! returns player input. Feature-gated behind `display` (needs libSDL2) so the
+//! pure-Rust compositor still builds and tests without it — the mirror of
+//! `playback.rs` on the audio side. The window is integer-scaled so the low-res
+//! EGA image stays crisp.
+
+use sdl2::event::Event;
+use sdl2::keyboard::Keycode;
+use sdl2::pixels::PixelFormatEnum;
+use sdl2::render::{Canvas, TextureCreator};
+use sdl2::video::{Window, WindowContext};
+use sdl2::EventPump;
+
+use crate::game::render::Framebuffer;
+
+/// One decoded input for the game loop (keypad-style movement matches the
+/// original's 8-direction stepping).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Input {
+    /// Step by `(dx, dy)` in map cells (diagonals included).
+    Move(i16, i16),
+    /// A typed command/menu key.
+    Key(char),
+    Confirm,
+    Cancel,
+    Quit,
+}
+
+/// An SDL2 window that presents framebuffers and drains input.
+pub struct Display {
+    canvas: Canvas<Window>,
+    creator: TextureCreator<WindowContext>,
+    pump: EventPump,
+    width: u32,
+    height: u32,
+}
+
+impl Display {
+    /// Open a window `width x height` framebuffer pixels, scaled up by `scale`.
+    pub fn new(width: u32, height: u32, scale: u32) -> Result<Self, String> {
+        let sdl = sdl2::init()?;
+        let video = sdl.video()?;
+        let window = video
+            .window("Quick Majik", width * scale, height * scale)
+            .position_centered()
+            .build()
+            .map_err(|e| e.to_string())?;
+        let mut canvas = window.into_canvas().build().map_err(|e| e.to_string())?;
+        // Nearest-neighbour scale so EGA pixels stay sharp.
+        canvas
+            .set_logical_size(width, height)
+            .map_err(|e| e.to_string())?;
+        let creator = canvas.texture_creator();
+        let pump = sdl.event_pump()?;
+        Ok(Self {
+            canvas,
+            creator,
+            pump,
+            width,
+            height,
+        })
+    }
+
+    /// Upload `fb` (RGBA) as an RGB24 texture and present it.
+    pub fn present(&mut self, fb: &Framebuffer) -> Result<(), String> {
+        let mut texture = self
+            .creator
+            .create_texture_streaming(PixelFormatEnum::RGB24, self.width, self.height)
+            .map_err(|e| e.to_string())?;
+        let rgb = rgba_to_rgb24(&fb.pixels);
+        texture
+            .update(None, &rgb, self.width as usize * 3)
+            .map_err(|e| e.to_string())?;
+        self.canvas.clear();
+        self.canvas.copy(&texture, None, None)?;
+        self.canvas.present();
+        Ok(())
+    }
+
+    /// Drain pending events into game inputs.
+    pub fn poll(&mut self) -> Vec<Input> {
+        let mut inputs = Vec::new();
+        for event in self.pump.poll_iter() {
+            match event {
+                Event::Quit { .. } => inputs.push(Input::Quit),
+                Event::KeyDown {
+                    keycode: Some(key), ..
+                } => {
+                    if let Some(input) = map_key(key) {
+                        inputs.push(input);
+                    }
+                }
+                _ => {}
+            }
+        }
+        inputs
+    }
+}
+
+/// Map a key to a game input — arrows + keypad diagonals like the original.
+fn map_key(key: Keycode) -> Option<Input> {
+    use Keycode::*;
+    Some(match key {
+        Up | Kp8 => Input::Move(0, -1),
+        Down | Kp2 => Input::Move(0, 1),
+        Left | Kp4 => Input::Move(-1, 0),
+        Right | Kp6 => Input::Move(1, 0),
+        Kp7 | Home => Input::Move(-1, -1),
+        Kp9 | PageUp => Input::Move(1, -1),
+        Kp1 | End => Input::Move(-1, 1),
+        Kp3 | PageDown => Input::Move(1, 1),
+        Return | Kp5 => Input::Confirm,
+        Escape => Input::Cancel,
+        Q => Input::Quit,
+        other => Input::Key(keycode_char(other)?),
+    })
+}
+
+fn keycode_char(key: Keycode) -> Option<char> {
+    let name = key.name();
+    let mut chars = name.chars();
+    match (chars.next(), chars.next()) {
+        (Some(c), None) => Some(c.to_ascii_lowercase()),
+        _ => None,
+    }
+}
+
+/// Drop the alpha channel: RGBA → RGB24 (SDL streaming-texture format).
+fn rgba_to_rgb24(rgba: &[u8]) -> Vec<u8> {
+    let mut out = Vec::with_capacity(rgba.len() / 4 * 3);
+    for px in rgba.chunks_exact(4) {
+        out.extend_from_slice(&px[0..3]);
+    }
+    out
+}

@@ -1,7 +1,13 @@
 use std::{env, error::Error, fs, process};
 
 use qmajik::game::audio::{synthesize_events, to_wav, SAMPLE_RATE};
+use qmajik::game::render::{
+    render_sprite_overlay, render_terrain_viewport, Framebuffer, SpritePlacement, ViewportLayout,
+    DEFAULT_SPRITE_COLOR, EGA_PALETTE,
+};
 use qmajik::game::sound::OriginalSoundEffect;
+use qmajik::original::packed::QuickMajikGraphicsMode;
+use qmajik::original::sheets::{load_pic_masks, load_terrain_tiles, write_rgba_png_file};
 use qmajik::original::{mz::MzInfo, rumors::RumorTable, sheets::export_original_sheets};
 
 fn main() {
@@ -59,6 +65,56 @@ fn run() -> Result<(), Box<dyn Error>> {
                     sheet.tiles
                 );
             }
+        }
+        "render-screen" => {
+            let source_dir = args
+                .next()
+                .unwrap_or_else(|| "original/game/qmajik".to_owned());
+            let out = args
+                .next()
+                .unwrap_or_else(|| "analysis/images/screen-demo.png".to_owned());
+            let tiles = load_terrain_tiles(&source_dir, QuickMajikGraphicsMode::Ega)?;
+            let sprites = load_pic_masks(&source_dir, QuickMajikGraphicsMode::Ega)?;
+            let (tw, th) = tiles
+                .first()
+                .map(|t| (t.width as u32, t.height as u32))
+                .unwrap_or((16, 16));
+            let layout = ViewportLayout {
+                origin_x: 0,
+                origin_y: 0,
+                cols: 20,
+                rows: 12,
+                tile_width: tw,
+                tile_height: th,
+            };
+            let mut fb = Framebuffer::new(layout.cols * tw, layout.rows * th);
+            fb.clear(EGA_PALETTE[0]);
+            // Demo map: tile each cell across the decoded terrain set so the whole
+            // sheet is visible in-context, then drop a sprite in the middle.
+            render_terrain_viewport(&mut fb, &layout, &tiles, &EGA_PALETTE, |col, row| {
+                Some(((row * layout.cols + col) as usize) % tiles.len().max(1))
+            });
+            if !sprites.is_empty() {
+                render_sprite_overlay(
+                    &mut fb,
+                    &layout,
+                    &sprites,
+                    &[SpritePlacement {
+                        col: 10,
+                        row: 6,
+                        sprite_index: 0,
+                        color: DEFAULT_SPRITE_COLOR,
+                    }],
+                );
+            }
+            write_rgba_png_file(&out, fb.width, fb.height, &fb.pixels)?;
+            println!(
+                "{out}  {}x{}  terrain={} sprites={}",
+                fb.width,
+                fb.height,
+                tiles.len(),
+                sprites.len()
+            );
         }
         "export-audio" => {
             let output_dir = args.next().unwrap_or_else(|| "analysis/audio".to_owned());
