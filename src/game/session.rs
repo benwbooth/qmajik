@@ -239,6 +239,7 @@ impl Session {
             format!("class      {} (level 20)", self.game.player_class_name()),
             format!("experience {}", self.game.experience),
             format!("hit points {} / {}", p.hit_points, p.max_hit_points),
+            format!("magic      {} / {}", p.magic_energy, p.max_magic_energy),
             format!("to-hit     {}", p.to_hit),
             format!("combat pwr {}", p.combat_power),
             format!("phys cap   {}", p.phys_capacity),
@@ -597,6 +598,7 @@ pub fn run(source_dir: impl AsRef<Path>, scale: u32) -> Result<(), String> {
                             'E' => session.act(|g| g.use_item(ItemUse::Eat, "eat")),
                             'z' => session.act(|g| g.use_item(ItemUse::Zap, "zap")),
                             't' => session.act(|g| g.throw_item()),
+                            'c' => session.act(|g| g.cast_spell()),
                             'D' => session.act(|g| g.disarm_trap()),
                             // Still recognized-only (search/bash/cast/throw/…).
                             other => session.status = command_name(other),

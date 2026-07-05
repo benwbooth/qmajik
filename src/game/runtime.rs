@@ -97,6 +97,11 @@ pub struct ActorRecord {
     pub attack_damage: i16,
     pub absorption: i16,
     pub base_protection: i16,
+    /// Magic energy: current (body `+0x13`) / max (body `+0x12`). Set at spawn to
+    /// `roll_sum(4, level, 4)` = `4 + level·d4` (`0x1091B`); the scheduler regens
+    /// current by `recovery/6 + 1` per turn, clamped to max. Spellcasting spends it.
+    pub magic_energy: i16,
+    pub max_magic_energy: i16,
     /// Movement/action delay (body `+0x19`) — the scheduler paces the actor by this;
     /// a higher delay means it acts less often. Player is clamped to `>= 2`.
     pub move_delay: u8,
@@ -133,6 +138,8 @@ impl ActorRecord {
             attack_damage: 0,
             absorption: 0,
             base_protection: 0,
+            magic_energy: 0,
+            max_magic_energy: 0,
             move_delay: 1,
             sched_next: 0,
             child_effects: Vec::new(),
@@ -238,6 +245,13 @@ impl Game {
         player.absorption = tmpl.absorb as i16;
         player.save_stat = PLAYER_LEVEL as u8; // power/level
         player.move_delay = tmpl.move_delay.max(2); // player clamped >= 2
+                                                    // Magic energy `roll_sum(4, level, 4)` = 4 + level·d4 (`0x1091B`), both cur+max.
+        let mut mana = 4i16;
+        for _ in 0..PLAYER_LEVEL {
+            mana += rng.one_to(4) as i16;
+        }
+        player.magic_energy = mana;
+        player.max_magic_energy = mana;
         let mut game = Game {
             map,
             word0_table,
@@ -495,6 +509,23 @@ impl Game {
                 },
             ));
         }
+    }
+
+    /// The `cast` command (`c`): spend magic energy to cast an offensive light spell
+    /// — the cb25 burst (`effect_light_burst`). The mana subsystem (roll + regen) and
+    /// the burst effect are RE'd; the class spell-list/costs are data-gated, so the
+    /// player casts the known light burst for a fixed cost.
+    pub fn cast_spell(&mut self) -> String {
+        const COST: i16 = 15;
+        if self.actors[self.player].max_magic_energy == 0 {
+            return "you have no magical talent".to_string();
+        }
+        if self.actors[self.player].magic_energy < COST {
+            return "you don't have enough magic energy".to_string();
+        }
+        self.actors[self.player].magic_energy -= COST;
+        let effect = self.effect_light_burst(20);
+        format!("you cast a spell — {effect}")
     }
 
     /// The `disarm` command (`D`): safely remove a trap on or adjacent to the player.
@@ -974,9 +1005,14 @@ impl Game {
         }
     }
 
-    /// The per-turn status-effect tick: decrement each actor's timed child effects
-    /// and drop those that expire (permanent effects, `duration < 0`, persist).
+    /// The per-turn status-effect tick: regen the player's magic energy (scheduler
+    /// `recovery/6 + 1 ≈ 3` per turn, clamped to max), then decrement each actor's
+    /// timed child effects and drop those that expire (`duration < 0` = permanent).
     fn tick_effects(&mut self) {
+        let p = &mut self.actors[self.player];
+        if p.magic_energy < p.max_magic_energy {
+            p.magic_energy = (p.magic_energy + 3).min(p.max_magic_energy);
+        }
         for a in &mut self.actors {
             a.child_effects.retain_mut(|e| {
                 if e.duration < 0 {
