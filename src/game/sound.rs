@@ -339,19 +339,25 @@ fn triple_low_drone_events() -> Vec<PcSpeakerEvent> {
 }
 
 fn interruptible_alarm_pulse_sequence_events() -> Vec<PcSpeakerEvent> {
+    // The title low-note drone (sound-service selector 0x12). The `0x1c66` noise
+    // primitive runs `dur / [5194:0x1c]` iterations, where `[0x1c]` is the runtime
+    // CPU-speed calibration (~1..0x14). Using the raw `dur` (42000/30000) makes
+    // each note ~1.3 s — far too slow. Scale by a representative calibration so the
+    // blocks read as distinct alternating ~40/~100 Hz low notes.
+    const CAL: u32 = 6;
     let mut events = Vec::new();
-    append_centered_noise(&mut events, 40, 4, fixed_duration(42_000));
-    append_centered_noise(&mut events, 100, 4, fixed_duration(42_000));
+    append_centered_noise(&mut events, 40, 4, fixed_duration(42_000 / CAL));
+    append_centered_noise(&mut events, 100, 4, fixed_duration(42_000 / CAL));
     for _ in 0..3 {
-        append_centered_noise(&mut events, 40, 4, fixed_duration(30_000));
+        append_centered_noise(&mut events, 40, 4, fixed_duration(30_000 / CAL));
     }
     events.push(PcSpeakerEvent::StopIfInputPending);
     for _ in 0..3 {
-        append_centered_noise(&mut events, 100, 4, fixed_duration(30_000));
+        append_centered_noise(&mut events, 100, 4, fixed_duration(30_000 / CAL));
     }
     events.push(PcSpeakerEvent::StopIfInputPending);
     for _ in 0..3 {
-        append_centered_noise(&mut events, 40, 4, fixed_duration(30_000));
+        append_centered_noise(&mut events, 40, 4, fixed_duration(30_000 / CAL));
     }
     push_silence(&mut events);
     events

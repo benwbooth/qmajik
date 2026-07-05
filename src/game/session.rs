@@ -310,7 +310,9 @@ pub fn run(source_dir: impl AsRef<Path>, scale: u32) -> Result<(), String> {
     'game: loop {
         if session.stage == Stage::Title && Instant::now() >= next_drone {
             audio.play_selector(18);
-            next_drone = Instant::now() + Duration::from_secs(7);
+            // The drone is ~1.8 s; replay just after it ends so it loops without
+            // overlapping itself.
+            next_drone = Instant::now() + Duration::from_millis(2000);
         }
 
         match session.stage {
