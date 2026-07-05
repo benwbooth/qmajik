@@ -2053,6 +2053,20 @@ translation.
   the sub-records (accumulating into the outer loop). Same search-then-walk shape
   as the callback dispatch `34fc9` and the magnitude sum `21b3b` (both translated);
   the per-sub-record action is the boundary to model. All far callees covered.
+- **Descriptor stride-33 record field map** (central item/creature descriptor,
+  `rec3` in the `40ae:4187` access path; `tools/dump_descriptor_table.py` dumps a
+  live record). 239 accessor sites (`mul 0x21`) give the code-determined field
+  inventory of the 33-byte record; sizes from byte(`al`)/word(`ax`) reads:
+  `+0x00` far-pointer (b, sample `40ae:4bef`), `+0x02` (b/w, most-read at 77 sites
+  — primary category/kind), `+0x04` word (sample `0x96`), `+0x05/+0x06` word,
+  `+0x08` word (60 reads), `+0x0b`/`+0x0c`/`+0x0d` (mixed), `+0x10` word (54),
+  `+0x12` (b/w, 63 reads — quantity/scale-like), `+0x14` word, `+0x15` byte (49
+  reads; used by `24959`), `+0x17`/`+0x19`/`+0x1a`/`+0x1b` word, `+0x1d` word
+  category mask (37 reads; `& 0x3ff` in `26b5`, sample `0x047e`), `+0x1f`/`+0x20`
+  word. The field *inventory, sizes, and access frequencies are now decoded*
+  (validation-independent); only the per-field value *semantics* remain Ph5-gated.
+  This unblocks translating the descriptor-gated functions' logic against named
+  offsets.
 - `15fb7` (DS `4a14`, 302B): item stackability/equality check. Fully analyzed;
   pending the exact `StackableItemRecord` byte-offset map for a few fields. It
   compares two item records (`A` = arg_06, `B` = arg_0a) and returns `0` when they

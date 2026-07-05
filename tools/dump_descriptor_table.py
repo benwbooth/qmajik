@@ -36,6 +36,20 @@ for i in range(0, 10):
     print(f"{i:3d}  {a:6d}    {b}")
 print()
 
+# Dump the first stride-33 descriptor record via the full access path
+# 40ae:4187[0] -> +0*0x0b -> *(+5) -> +0*0x21.
+t1 = farptr(flat(0x40AE, 0x4187))
+if t1:
+    T1 = flat(t1[0], t1[1])
+    rec2 = T1 + 0 * 0x0B
+    t2 = farptr(rec2 + 5)
+    if t2:
+        rec3 = flat(t2[0], t2[1]) + 0 * 0x21
+        rec = data[rec3 : rec3 + 0x21]
+        print(f"first stride-33 descriptor record at file 0x{rec3:05x}:")
+        print("  " + " ".join(f"{b:02x}" for b in rec))
+        print()
+
 base = flat(0x40AE, 0x4187)
 print(f"image size = 0x{len(data):x}")
 print(f"descriptor pointer table 40ae:4187 -> file 0x{base:x}")
