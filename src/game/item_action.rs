@@ -430,6 +430,39 @@ pub struct ThrowSplitStackOutcome {
 /// `127b:25e3`; the DOS loop runs `si` from `0` through `0x0f`.
 pub const LOADOUT_ITEM_SLOT_COUNT: usize = 16;
 
+/// Actor status flag `+0x30 & 0x10` that blocks the hand-item command `2b397`.
+pub const HAND_ITEM_COMMAND_STATUS_FLAG: u8 = 0x10;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum HandItemCommandEntryDecision {
+    /// Actor has no loadout block (`+0x1c/+0x1e` null): emit the no-hands message
+    /// (`0xa0a`) and stop.
+    NoHands,
+    /// Actor status flag `+0x30 & 0x10` set: emit the status message (`0xa2f`) and
+    /// stop.
+    BlockedByStatus,
+    /// Clear the shared selection menu (`127b:0076`) and proceed to item
+    /// selection.
+    Continue,
+}
+
+/// Translation of the entry gates of the hand-item command `2b397`. It blocks with
+/// the no-hands message when the actor lacks a loadout block, blocks with the
+/// status message when the actor status flag `+0x30 & 0x10` is set, and otherwise
+/// proceeds (clearing the shared menu) to item selection.
+pub fn plan_hand_item_command_entry(
+    loadout_block_present: bool,
+    actor_status_flags: u8,
+) -> HandItemCommandEntryDecision {
+    if !loadout_block_present {
+        return HandItemCommandEntryDecision::NoHands;
+    }
+    if actor_status_flags & HAND_ITEM_COMMAND_STATUS_FLAG != 0 {
+        return HandItemCommandEntryDecision::BlockedByStatus;
+    }
+    HandItemCommandEntryDecision::Continue
+}
+
 /// Mask applied to the descriptor category word `+0x1d` before iterating its bits
 /// in `26b5` (10 low bits).
 pub const DESCRIPTOR_CATEGORY_MASK: u16 = 0x03ff;
@@ -4016,6 +4049,22 @@ mod tests {
         assert_eq!(descriptor_category_set_bits(0), Vec::<u16>::new());
         // 0x400 alone (bit 10) is masked out.
         assert_eq!(descriptor_category_set_bits(0x0400), Vec::<u16>::new());
+    }
+
+    #[test]
+    fn hand_item_command_entry_gates_on_hands_and_status() {
+        assert_eq!(
+            plan_hand_item_command_entry(false, 0),
+            HandItemCommandEntryDecision::NoHands
+        );
+        assert_eq!(
+            plan_hand_item_command_entry(true, HAND_ITEM_COMMAND_STATUS_FLAG),
+            HandItemCommandEntryDecision::BlockedByStatus
+        );
+        assert_eq!(
+            plan_hand_item_command_entry(true, 0),
+            HandItemCommandEntryDecision::Continue
+        );
     }
 
     #[test]
