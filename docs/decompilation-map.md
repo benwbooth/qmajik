@@ -2330,6 +2330,18 @@ translation.
 - Large uncovered handler bodies (280-2266B) enumerated (size-uncapped rescan);
   these are the full command/AI/creature/descriptor implementations, documented
   progressively at entry-structure level:
+  - `0deff` (DS `40ae`, 651B): descriptor processor over the current player —
+    reads the player record (`4057:0143`) and drives descriptor-table work with
+    `arg_06`. Descriptor-gated; access path code-determined, values Ph5-gated.
+  - `0e3be` (DS `40ae`, 894B): descriptor generation body — builds records/state
+    from descriptor data across several locals. Descriptor-gated body.
+  - `0efaf` (DS `40ae`, 887B): descriptor-driven record creation — creates records
+    (`0xffff` sentinels, spec `1`) from descriptor entries. Descriptor-gated.
+  - `20fef` (DS `4ca5`, 906B): creature processor — reads creature fields `+0x12`
+    and `+0x08` and processes the creature. Creature-body over the `4ca5` records.
+  - `2a636` (DS `4ff0`, 1009B): effect command with sign gate — returns early when
+    `arg_0e < 0` (`jnl` guard), else runs the effect body. The sign guard is
+    gameplay logic; the body calls boundaries.
   - `0ee97` (DS `40ae`, 280B): descriptor-table processor — indexes the descriptor
     pointer table `40ae:4189` (segment word of the `4187` far-pointer table) by
     `item.+0x13 * 4` and walks the descriptor. Descriptor-gated; access path
