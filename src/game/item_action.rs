@@ -467,24 +467,47 @@ pub fn plan_hand_item_command_entry(
 /// `40ae:4187` access path).
 pub const DESCRIPTOR_RECORD_SIZE: usize = 0x21;
 
-/// Named byte offsets within the descriptor record, decoded from 239 accessor
-/// sites (`mul 0x21`) — the field inventory and sizes are code-determined; the
-/// per-field value semantics remain Ph5-gated. See docs/decompilation-map.md.
+/// Named byte offsets within the descriptor record. Field inventory and sizes
+/// are code-determined (239 `mul 0x21` accessor sites); the semantics below are
+/// Ph5 DATA-CONFIRMED across 1087 live records (see `tools/dump_descriptor_table.py`
+/// and docs/decompilation-map.md) — the `+0x00` pointer dereferences to real item
+/// names ("corpse", "blue fungus", ...), confirming this is the item/creature table.
 pub mod descriptor_offsets {
-    /// Far pointer back to the owning table (byte-read low, sample `40ae:4bef`).
-    pub const OWNER_POINTER: usize = 0x00;
-    /// Primary category/kind — most-read field (77 accessor sites).
-    pub const PRIMARY_CATEGORY: usize = 0x02;
-    pub const WORD_04: usize = 0x04;
-    pub const WORD_08: usize = 0x08;
-    pub const WORD_10: usize = 0x10;
-    /// Quantity/scale-like word (63 reads).
+    /// Far pointer (`40ae:*`) to the item/creature NAME string (`.`-separated name
+    /// list). CONFIRMED: dereferences to real game item names.
+    pub const NAME_POINTER: usize = 0x00;
+    /// Item type/class enum (0..200, ~16 distinct values).
+    pub const ITEM_TYPE: usize = 0x04;
+    /// Small stat/param bytes (0..10).
+    pub const STAT_06: usize = 0x06;
+    pub const STAT_08: usize = 0x08;
+    pub const STAT_0A: usize = 0x0a;
+    pub const STAT_0C: usize = 0x0c;
+    /// Percentage-like value (0..100).
+    pub const PERCENT_0E: usize = 0x0e;
+    /// Value/cost (0..250).
+    pub const VALUE_10: usize = 0x10;
+    /// Level/index (0..19).
+    pub const LEVEL_11: usize = 0x11;
+    /// Quantity/scale (1..250).
     pub const QUANTITY_SCALE: usize = 0x12;
-    pub const WORD_14: usize = 0x14;
-    /// Byte field used by `24959` (49 reads).
+    /// Value (0..250).
+    pub const VALUE_13: usize = 0x13;
+    /// Percentage-like value (0..100).
+    pub const PERCENT_14: usize = 0x14;
+    /// Byte read by `24959` as an effect kind (context-dependent: the low byte of
+    /// an optional `+0x15..+0x18` far pointer when `+0x17 != 0`, else a data byte).
     pub const FIELD_15: usize = 0x15;
-    /// Category bitmask word (`& 0x3ff` in `26b5`; sample `0x047e`).
+    /// Optional far pointer to a sub-record/table (null or `40ae:*`).
+    pub const SUB_POINTER_15: usize = 0x15;
+    pub const SUB_POINTER_19: usize = 0x19;
+    /// Category BITMASK word (values are powers of two; `& 0x3ff` iterated in
+    /// `26b5`; group-0 junk items read `0x4000` → no low-10 bits → not equippable).
     pub const CATEGORY_MASK: usize = 0x1d;
+    /// Small enum (0..5).
+    pub const ENUM_1F: usize = 0x1f;
+    /// Bitmask byte (powers of two).
+    pub const FLAGS_20: usize = 0x20;
 }
 
 /// Read the descriptor category mask word (`+0x1d`) from a raw stride-33 record.

@@ -2061,20 +2061,26 @@ translation.
   the sub-records (accumulating into the outer loop). Same search-then-walk shape
   as the callback dispatch `34fc9` and the magnitude sum `21b3b` (both translated);
   the per-sub-record action is the boundary to model. All far callees covered.
-- **Descriptor stride-33 record field map** (central item/creature descriptor,
-  `rec3` in the `40ae:4187` access path; `tools/dump_descriptor_table.py` dumps a
-  live record). 239 accessor sites (`mul 0x21`) give the code-determined field
-  inventory of the 33-byte record; sizes from byte(`al`)/word(`ax`) reads:
-  `+0x00` far-pointer (b, sample `40ae:4bef`), `+0x02` (b/w, most-read at 77 sites
-  — primary category/kind), `+0x04` word (sample `0x96`), `+0x05/+0x06` word,
-  `+0x08` word (60 reads), `+0x0b`/`+0x0c`/`+0x0d` (mixed), `+0x10` word (54),
-  `+0x12` (b/w, 63 reads — quantity/scale-like), `+0x14` word, `+0x15` byte (49
-  reads; used by `24959`), `+0x17`/`+0x19`/`+0x1a`/`+0x1b` word, `+0x1d` word
-  category mask (37 reads; `& 0x3ff` in `26b5`, sample `0x047e`), `+0x1f`/`+0x20`
-  word. The field *inventory, sizes, and access frequencies are now decoded*
-  (validation-independent); only the per-field value *semantics* remain Ph5-gated.
-  This unblocks translating the descriptor-gated functions' logic against named
-  offsets.
+- **Descriptor stride-33 record field map — Ph5 DATA-CONFIRMED** (the central
+  item/creature table; `tools/dump_descriptor_table.py` walks the full structure).
+  The 3-level access path is `T1 = 40ae:4187[item.+0x13]` (10 item-group pointers)
+  → stride-11 `rec2 = T1 + item.+0x12 * 0x0b` (`{+0 byte, +1 farptr, +5 farptr→T2,
+  +9 word=count}`) → stride-33 `rec3 = *(rec2+5) + item.+0x0f * 0x21`. **1087 live
+  records dumped and profiled**; semantics confirmed from value distributions +
+  dereferenced pointers (NOT just code-usage): `+0x00..+0x03` far pointer → the
+  item NAME string (`.`-separated; CONFIRMED — reads real names "corpse", "bloody
+  stump", "eyeball", "blue fungus", ...), `+0x04` item type/class enum (0..200),
+  `+0x06/08/0a/0c` small stat bytes (0..10), `+0x0e`/`+0x14` percentages (0..100),
+  `+0x10` value/cost (0..250), `+0x11` level/index (0..19), `+0x12` quantity
+  (1..250), `+0x13` value (0..250), `+0x15..+0x18` & `+0x19..+0x1c` optional far
+  pointers to sub-records, `+0x1d/+0x1e` category BITMASK word (powers of two;
+  `& 0x3ff` iterated in `26b5`; group-0 junk items = `0x4000` → no loadout bits),
+  `+0x1f` small enum (0..5), `+0x20` bitmask. The 10 T1 groups are item categories
+  (group 0 = corpses/monster parts, another = fungus, ...). This is the Ph5
+  checkpoint result: the central struct's fields are confirmed against real data,
+  not an emulator dump but the definitive name dereference validates the layout.
+  Remaining fine ambiguity (exact meaning of individual stat bytes `+0x06..+0x0c`)
+  is the only genuinely emulator-gated part.
 - `15fb7` (DS `4a14`, 302B): item stackability/equality check. Fully analyzed;
   pending the exact `StackableItemRecord` byte-offset map for a few fields. It
   compares two item records (`A` = arg_06, `B` = arg_0a) and returns `0` when they
