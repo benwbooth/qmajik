@@ -2327,6 +2327,19 @@ translation.
   of that aux cell's `+0x01` byte. The aux-cell flag set is the map-state logic
   (row-major stride 100, distinct from the column-major main grid); the pointer
   store links the record to that cell.
+- Render/viewport layer (DS `409f` + graphics segment `5194`) — reimplemented
+  EGA-first per porting-notes, NOT 1:1-translated; these entries document the
+  coordinate/viewport logic as reference for the reimplementation:
+  - `074e7` (151B): viewport tile-draw loop — nested `si`/`di` over the visible
+    tile window offset by the viewport origin `4057:0100` (x) / `4057:0102` (y),
+    emitting each tile. The viewport-relative tile mapping is the reference the EGA
+    renderer reimplements; the pixel emit is the DOS blit boundary.
+  - `0774e` (157B): vertical scroll/bounds check — compares the map row `4057:000e`
+    against `arg_06` and the graphics row counter `5194:09ab` against `0x35` (visible
+    rows) to clamp scrolling. Scroll-clamp math is renderer reference.
+  - `0757e` (464B): screen-coordinate computation — `(4057:000c + 1) * screen_width
+    (5194:09a3)` to map a viewport cell to a framebuffer offset, gated on `5194:0016`.
+    The cell→framebuffer arithmetic is the renderer reference.
 - Final uncovered non-render functions (all plumbing, not gameplay — confirm the
   gameplay frontier is exhausted): `00fae` (29B) is a C-runtime accessor (loads DS
   `3fe3`, reads runtime globals `[0x291]/[0x298]`); `040ff` (21B, DS `533f`) is a
