@@ -1682,7 +1682,13 @@ translation.
   descriptor-gated functions' *logic* is translatable now even before the field
   *values* are validated.
 - `qmajik::game::item_action::plan_hand_item_command_entry`: translation of the
-  entry gates of the hand-item command `2b397`. It blocks with the no-hands
+  entry gates of the hand-item command `2b397`. The command at `2b424` (DS `4ff0`,
+  181B) shares the identical entry gates (no-hands `+0x1c` null, status flag
+  `+0x30 & 0x10`), differing only in its status message (`0xa6b` vs `0xa2f`); on
+  the continue path it clears the menu (`127b:0076`) and builds the loadout
+  descriptor menu via `127b:489a` (`0489a`) with filter mask `0x3ff` (all
+  categories, `loadout_item_matches_filter`). Its entry logic is covered by
+  `plan_hand_item_command_entry`. It blocks with the no-hands
   message (`0xa0a`) when the actor lacks a loadout block (`+0x1c/+0x1e` null),
   blocks with the status message (`0xa2f`) when the actor status flag `+0x30 &
   0x10` is set, and otherwise clears the shared menu (`127b:0076`) and proceeds to
