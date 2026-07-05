@@ -283,19 +283,21 @@ fn decodes_original_terrain_bitmaps_by_graphics_mode() {
     let ega_bitmaps = decode_terrain_bitmaps(&ega_records, TerrainPixelFormat::EgaVgaPlanar4Bit);
     let vga_bitmaps = decode_terrain_bitmaps(&vga_records, TerrainPixelFormat::EgaVgaPlanar4Bit);
 
-    assert_terrain_bitmap_summary(&cga_bitmaps, 8, 8, &[(0, 276), (1, 4), (2, 56), (3, 48)]);
-    assert_terrain_bitmap_summary(&cga_hbitmaps, 20, 8, &[(0, 846), (1, 114)]);
+    // Tiles are the stored header +1 on each axis (BGI getimage convention):
+    // EGATERR 20×16, VGATERR 20×23, CGATERR 9×9, CGAHTERR 21×9.
+    assert_terrain_bitmap_summary(&cga_bitmaps, 9, 9, &[(0, 304), (1, 6), (2, 91), (3, 85)]);
+    assert_terrain_bitmap_summary(&cga_hbitmaps, 21, 9, &[(0, 1006), (1, 128)]);
     assert_terrain_bitmap_summary(
         &ega_bitmaps,
-        19,
-        15,
-        &[(0, 1187), (2, 120), (8, 86), (15, 317)],
+        20,
+        16,
+        &[(0, 1330), (2, 138), (8, 102), (15, 350)],
     );
     assert_terrain_bitmap_summary(
         &vga_bitmaps,
-        19,
-        22,
-        &[(0, 1664), (2, 141), (8, 199), (15, 504)],
+        20,
+        23,
+        &[(0, 1834), (2, 160), (8, 225), (15, 541)],
     );
 
     let ega_first = &ega_bitmaps[0];
@@ -304,22 +306,23 @@ fn decodes_original_terrain_bitmaps_by_graphics_mode() {
     assert_eq!(ega_first.pixel(8, 0), Some(15));
     assert_eq!(ega_first.pixel(17, 0), Some(15));
     assert_eq!(ega_first.pixel(18, 0), Some(0));
+    assert_eq!(ega_first.pixel(19, 0), Some(0)); // the previously-dropped last column
 
     assert!(cga_records
         .iter()
-        .all(|record| record.preserved_terrain_tail_len(TerrainPixelFormat::CgaColor2Bit) == 26));
+        .all(|record| record.preserved_terrain_tail_len(TerrainPixelFormat::CgaColor2Bit) == 15));
     assert!(cga_hrecords.iter().all(|record| record
         .preserved_terrain_tail_len(TerrainPixelFormat::CgaHighResolution1Bit)
-        == 8));
+        == 5));
     assert!(ega_records.iter().all(|record| record
         .preserved_terrain_tail_len(TerrainPixelFormat::EgaVgaPlanar4Bit)
-        == 26));
+        == 14));
     assert_eq!(
         vga_records
             .iter()
             .map(|record| record.preserved_terrain_tail_len(TerrainPixelFormat::EgaVgaPlanar4Bit))
             .collect::<Vec<_>>(),
-        [26, 26, 26, 26, 26, 98]
+        [14, 14, 14, 14, 14, 86]
     );
 }
 
@@ -332,13 +335,13 @@ fn exports_original_resource_sheets_to_pngs() {
     assert_eq!(
         sheets.iter().map(sheet_summary).collect::<Vec<_>>(),
         [
-            ("ega-terrain.png".to_owned(), 119, 15, 6),
+            ("ega-terrain.png".to_owned(), 125, 16, 6),
             ("ega-pic-masks.png".to_owned(), 1039, 274, 165),
-            ("cga-terrain.png".to_owned(), 53, 8, 6),
+            ("cga-terrain.png".to_owned(), 59, 9, 6),
             ("cga-pic-masks.png".to_owned(), 303, 169, 155),
-            ("cga-hires-terrain.png".to_owned(), 125, 8, 6),
+            ("cga-hires-terrain.png".to_owned(), 131, 9, 6),
             ("cga-hires-pic-masks.png".to_owned(), 591, 134, 70),
-            ("vga-terrain.png".to_owned(), 119, 22, 6),
+            ("vga-terrain.png".to_owned(), 125, 23, 6),
             ("vga-pic-masks.png".to_owned(), 1487, 274, 167),
         ]
     );
