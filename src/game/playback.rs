@@ -44,10 +44,10 @@ impl SpeakerAudio {
         let Some(effect) = OriginalSoundEffect::from_selector(selector) else {
             return;
         };
+        let seed = self.next_seed();
         let Some((_, handle)) = &self.stream else {
             return;
         };
-        let seed = self.next_seed();
         let mut pcm = synthesize_events(&effect.events(), seed);
         while pcm.last() == Some(&0) {
             pcm.pop();
