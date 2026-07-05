@@ -243,11 +243,10 @@ impl Session {
     pub fn try_step(&mut self, dx: i32, dy: i32) -> OriginalSoundEffect {
         let step = self.game.player_step(dx, dy);
         self.status = step.message;
-        // The render engine re-rolls the floor shimmer once per redraw; a redraw
-        // happens each turn, so advance it only when a turn is actually taken.
-        if step.acted {
-            self.shimmer_frame = self.shimmer_frame.wrapping_add(1) % 5;
-        }
+        // NOTE: the floor previously cycled terrain tiles 0..4 per turn (the render
+        // engine's shimmer), but that reads as the whole background changing every
+        // step. Held on a single frame pending the map-gen RE (which also clarifies
+        // which terrain codes actually animate vs. are static floor).
         if self.game.player().hit_points <= 0 || self.game.won {
             self.stage = Stage::GameOver;
         }
@@ -299,13 +298,21 @@ pub fn run(source_dir: impl AsRef<Path>, scale: u32) -> Result<(), String> {
     let mut audio = SpeakerAudio::new();
     let mut fb = Framebuffer::new(w, h);
 
-    // The title screen plays sound selector 7 (the original calls the sound
-    // service with 7 while composing the title — `call 0x3625:0x1249` at 0x36933).
-    if let Some(intro) = OriginalSoundEffect::from_selector(7) {
-        audio.play_effect(intro);
-    }
+    // Title audio (faithful to the original's title/key-wait loop @0x372ff):
+    // one-shot trill (selector 0x0D=13) → screech (selector 7) → then the low-note
+    // drone (selector 0x12=18) LOOPED until a key is pressed.
+    use std::time::{Duration, Instant};
+    audio.play_selector(13);
+    audio.play_selector(7);
+    // Start droning after the ~2 s trill+screech, then replay it while on the title.
+    let mut next_drone = Instant::now() + Duration::from_secs(2);
 
     'game: loop {
+        if session.stage == Stage::Title && Instant::now() >= next_drone {
+            audio.play_selector(18);
+            next_drone = Instant::now() + Duration::from_secs(7);
+        }
+
         match session.stage {
             Stage::Title => session.render_title(&mut fb),
             Stage::Menu => session.render_menu(&mut fb),
