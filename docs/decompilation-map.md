@@ -2167,6 +2167,10 @@ translation.
   that record's `+0x0c == 0x80` sentinel before proceeding to the link/effect
   processing. The flag and link gates are the gameplay preconditions; the body's
   per-link action is a boundary.
+- `15579` (DS `4a14`, 961B): sibling item command body. Analyzed; identical entry
+  to `14f3f` — current-player guard (`4057:0145/0143`) plus the actor status-flag
+  test `+0x30 & 0x04` — then a distinct 961B command dispatch over the item/effect
+  primitives. Same translatable entry gate; the body is a full-read target.
 - `14f3f` (DS `4a14`, 1594B): main item command body (largest seed function).
   Analyzed; it opens with the current-player guard (`4057:0145/0143`) and the actor
   status-flag test `+0x30 & 0x04` (the `ITEM_COMMAND_CURRENT_ACTOR_STATUS_NOTICE_FLAG`
