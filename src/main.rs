@@ -31,7 +31,7 @@ fn run() -> Result<(), Box<dyn Error>> {
                 .unwrap_or_else(|| "original/game/qmajik".to_owned());
             #[cfg(all(feature = "graphics", feature = "sound"))]
             {
-                qmajik::game::session::run(&_source_dir, 3)?;
+                qmajik::game::session::run(&_source_dir, 2)?;
             }
             #[cfg(not(all(feature = "graphics", feature = "sound")))]
             {
