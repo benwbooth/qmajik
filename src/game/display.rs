@@ -97,11 +97,15 @@ impl Display {
                 inputs.push(Input::Quit);
             } else if etype == sdl2::sys::SDL_EventType::SDL_KEYDOWN as u32 {
                 let sym = unsafe { raw.key.keysym.sym };
-                // Emit an input for EVERY key-down, so "press any key" works even
-                // for keys with no game-specific mapping (space, tab, …); unmapped
-                // keys fall back to `Key('\0')`, a no-op outside the title.
+                // Shift state — the game distinguishes case heavily (`p` pickup vs
+                // `P` put, `q` quaff vs `Q` quit, `?` help = shift-/, `<`/`>` stairs).
+                let modifiers = unsafe { raw.key.keysym.mod_ };
+                let shift = modifiers & 0x0003 != 0; // KMOD_LSHIFT | KMOD_RSHIFT
+                                                     // Emit an input for EVERY key-down, so "press any key" works even
+                                                     // for keys with no game-specific mapping (space, tab, …); unmapped
+                                                     // keys fall back to `Key('\0')`, a no-op outside the title.
                 let input = Keycode::from_i32(sym)
-                    .and_then(map_key)
+                    .and_then(|k| map_key(k, shift))
                     .unwrap_or(Input::Key('\0'));
                 inputs.push(input);
             }
@@ -113,7 +117,7 @@ impl Display {
 /// Map a key to a game input — arrows + keypad diagonals like the original.
 /// Fully-qualified variant paths (not a `Keycode::*` glob) so each arm is
 /// unambiguously a variant, never a catch-all binding.
-fn map_key(key: Keycode) -> Option<Input> {
+fn map_key(key: Keycode, shift: bool) -> Option<Input> {
     Some(match key {
         Keycode::Up | Keycode::Kp8 => Input::Move(0, -1),
         Keycode::Down | Keycode::Kp2 => Input::Move(0, 1),
@@ -125,18 +129,41 @@ fn map_key(key: Keycode) -> Option<Input> {
         Keycode::Kp3 | Keycode::PageDown => Input::Move(1, 1),
         Keycode::Return | Keycode::Kp5 => Input::Confirm,
         Keycode::Escape => Input::Cancel,
-        Keycode::Q => Input::Quit,
-        other => Input::Key(keycode_char(other)?),
+        // Note: `Q`/`q` is NOT a hard quit here — the game uses `q` (quaff) and
+        // `Q` (quit) as commands; the session decides. Window-close (SDL_QUIT)
+        // still yields `Input::Quit`.
+        other => Input::Key(keycode_char(other, shift)?),
     })
 }
 
-fn keycode_char(key: Keycode) -> Option<char> {
+/// Map a physical key + shift state to the character the game command layer sees.
+/// Letters honour case; the shifted punctuation the game uses (`?` `<` `>` `!`) is
+/// produced from its unshifted key.
+fn keycode_char(key: Keycode, shift: bool) -> Option<char> {
     let name = key.name();
     let mut chars = name.chars();
-    match (chars.next(), chars.next()) {
-        (Some(c), None) => Some(c.to_ascii_lowercase()),
-        _ => None,
+    let base = match (chars.next(), chars.next()) {
+        (Some(c), None) => c, // single-char key name (letter, digit, punctuation)
+        _ => return None,     // multi-char names (Space, Tab, …) aren't commands
+    };
+    if base.is_ascii_alphabetic() {
+        return Some(if shift {
+            base.to_ascii_uppercase()
+        } else {
+            base.to_ascii_lowercase()
+        });
     }
+    Some(if shift {
+        match base {
+            '/' => '?',
+            '.' => '>',
+            ',' => '<',
+            '1' => '!',
+            other => other,
+        }
+    } else {
+        base
+    })
 }
 
 /// Drop the alpha channel: RGBA → RGB24 (SDL streaming-texture format).

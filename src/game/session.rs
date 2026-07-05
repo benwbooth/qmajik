@@ -391,15 +391,37 @@ fn command_name(c: char) -> String {
     format!("{name}: not yet available")
 }
 
-/// Remap an actor's `+0x2e` display code to a pic-mask sprite index, faithful to
-/// the DOS renderer's `[5194:0x24]` remap table: player (`0x46`) → sprite 25,
-/// creature type 7 (`0x49`) → sprite 28.
+/// The DOS renderer's `[5194:0x24]` remap table (256 bytes at flat file offset
+/// `0x51964` in `majik_load.bin`), indexed directly by an actor's `+0x2e` display
+/// glyph, giving the EGAPIC pic-mask sprite index (0..=69). Verified against the
+/// known anchors: player glyph `0x46` ('F') → sprite 25, and glyph `0x49` ('I')
+/// → sprite 28. Codes with no sprite map to 0. The glyph itself is the ASCII
+/// character copied from creature-definition byte `+0x12` (see
+/// `actor_pic_mask_index` docs and the encounter allocator `0f48:0c1d` @ 0x1009d).
+#[rustfmt::skip]
+const ACTOR_PIC_MASK: [u8; 256] = [
+     0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0, // 0x00
+     0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0, // 0x10
+     0,  1,  2,  3,  4,  5,  6,  7,  8,  9, 10, 11, 12, 13,  0, 14, // 0x20
+    15, 16,  0,  0,  0,  0,  0,  0,  0,  0, 17, 18, 19, 20, 21, 22, // 0x30
+    23,  0,  0,  0, 24,  0, 25, 26, 27, 28,  0,  0, 29,  0,  0, 30, // 0x40
+     0,  0,  0,  0, 31, 32, 33, 34,  0,  0, 35, 36, 37, 38, 39,  0, // 0x50
+     0, 40, 41,  0,  0, 42, 43, 44,  0, 45, 46,  0,  0, 47,  0,  0, // 0x60
+    48,  0, 49,  0,  0,  0, 50, 51,  0,  0,  0, 52, 53, 54, 55,  0, // 0x70
+     0,  0, 56,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0, // 0x80
+     0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0, // 0x90
+     0,  0,  0,  0,  0,  0,  0, 57, 58,  0,  0,  0,  0,  0,  0,  0, // 0xa0
+     0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0, // 0xb0
+     0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0, 59, 60,  0, // 0xc0
+     0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0, 61,  0,  0,  0,  0, // 0xd0
+     0,  0,  0,  0,  0,  0,  0,  0, 62,  0,  0, 63,  0,  0,  0,  0, // 0xe0
+     0,  0, 64, 65, 66, 67, 68,  0,  0,  0, 69,  0,  0,  0,  0,  0, // 0xf0
+];
+
+/// Remap an actor's `+0x2e` display glyph to a pic-mask sprite index via the full
+/// DOS `[5194:0x24]` table (`ACTOR_PIC_MASK`). Player (`0x46`) → 25, `0x49` → 28.
 fn actor_pic_mask_index(sprite_code: u8) -> usize {
-    match sprite_code {
-        0x46 => 25,
-        0x49 => 28,
-        _ => 0,
-    }
+    ACTOR_PIC_MASK[sprite_code as usize] as usize
 }
 
 /// The terrain code (`word6`) of the map tile at `(x, y)`, or `None` off-map.

@@ -9,7 +9,9 @@
 
 use crate::game::map::{GameMap, Position, MAP_HEIGHT, MAP_WIDTH};
 use crate::game::mapgen::{generate_map, passable};
+use crate::game::monsters::MONSTER_FAMILIES;
 use crate::game::rng::Rng;
+use crate::game::spawn::encounter_actor_generation_attempt_limit;
 
 /// Gems needed to win (`WIN_CONDITION_GEM_COUNT`, checked at `0ee97`).
 pub const WIN_GEMS: u16 = 13;
@@ -17,6 +19,9 @@ pub const WIN_GEMS: u16 = 13;
 pub const CREATURE_ACTOR_TYPE: u8 = 0x07;
 /// Creature sprite index (type 7 → glyph `0x49`).
 pub const CREATURE_SPRITE_INDEX: u8 = 0x49;
+/// Dungeon depth the standalone demo level populates at (`[4057:0x120]`). A mid
+/// depth so the spawn tables surface a varied cross-section of the 22 families.
+pub const DEMO_DEPTH: i16 = 8;
 
 /// The result of a player action: whether a turn was spent (`acted`) and any
 /// message for the status line.
@@ -110,6 +115,9 @@ pub struct Game {
     pub gems_collected: u16,
     /// Set once the player collects [`WIN_GEMS`] gems.
     pub won: bool,
+    /// Dungeon depth (`[4057:0x120]`) — scales monster/item spawn counts and the
+    /// depth-eligible variant buckets.
+    pub depth: i16,
 }
 
 impl Game {
@@ -132,6 +140,7 @@ impl Game {
             gems: Vec::new(),
             gems_collected: 0,
             won: false,
+            depth: DEMO_DEPTH,
         }
     }
 
@@ -139,16 +148,46 @@ impl Game {
     /// [`WIN_GEMS`] gems needed to win, all on open floor cells.
     pub fn new_populated_level(seed: u32) -> Self {
         let mut game = Self::new_level(seed);
-        // Scatter creatures.
-        for _ in 0..12 {
-            if let Some((x, y)) = game.random_open_cell() {
-                let mut c = ActorRecord::at(x, y, CREATURE_ACTOR_TYPE);
-                c.sprite_index = CREATURE_SPRITE_INDEX;
-                c.hit_points = 3 + (game.rng.one_to(4) as i16);
-                c.potency_stat = 2;
-                game.actors.push(c);
+        let depth = game.depth;
+
+        // MONSTERS — faithful port of the monster populator `0f48:089e` (`0xFD1E`):
+        // `min(depth*2+8, 30)` attempts, each a random family (`kind = one_to(22)-1`,
+        // no exclusion on the level-population path), a depth-bucketed variant
+        // (`bucket = depth/3+1`; eligible variants are those with `min_depth <=
+        // bucket`, ordered ascending — `encounter_actor_variant_count_for_depth`).
+        // The variant's decoded glyph (`+0x12`) becomes the actor's `+0x2e` display
+        // code, which the renderer maps through `ACTOR_PIC_MASK` to a sprite — so
+        // families render distinctly.
+        let attempts = encounter_actor_generation_attempt_limit(depth, false);
+        let bucket = depth / 3 + 1;
+        for _ in 0..attempts {
+            let kind = (game.rng.one_to(22) - 1) as usize; // roll_encounter_actor_kind
+            let family = &MONSTER_FAMILIES[kind];
+            let vcount = family
+                .variants
+                .iter()
+                .take_while(|v| v.min_depth as i16 <= bucket)
+                .count();
+            if vcount == 0 {
+                continue;
             }
+            let variant = (game.rng.one_to(vcount as u16) - 1) as usize;
+            let mv = family.variants[variant];
+            let Some((x, y)) = game.random_open_cell() else {
+                continue;
+            };
+            let mut m = ActorRecord::at(x, y, kind as u8);
+            m.actor_variant = variant as u8;
+            m.sprite_index = mv.glyph; // +0x2e display code → ACTOR_PIC_MASK
+                                       // awake(1)/asleep(2): roll_initial_encounter_actor_control_plan (one_to(20)<11)
+            m.status_flags = if game.rng.one_to(0x14) < 0x0b { 1 } else { 2 };
+            // HP is rolled from the variant descriptor (`roll_encounter_actor_hit_points`);
+            // depth-scaled approximation pending the exact descriptor-byte decode.
+            m.hit_points = 2 + game.rng.one_to((depth + 4) as u16) as i16;
+            m.potency_stat = 1 + (depth / 4) as u8;
+            game.actors.push(m);
         }
+
         // Scatter the win gems.
         for _ in 0..WIN_GEMS {
             if let Some(cell) = game.random_open_cell() {
