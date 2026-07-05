@@ -7,6 +7,10 @@
 //! struct field map (documented in `movement::actor_offsets`) as idiomatic fields
 //! rather than a raw byte blob — the player and every creature is one record.
 
+use crate::game::combat::{
+    resolve_connected_melee_hit_damage, resolve_melee_hit_attempt, ConnectedMeleeHitDamageContext,
+    MeleeAttackLoadout, MeleeHitAttemptContext,
+};
 use crate::game::items::{ItemUse, ITEM_GROUPS};
 use crate::game::map::{GameMap, Position, MAP_HEIGHT, MAP_WIDTH};
 use crate::game::mapgen::{generate_map, passable};
@@ -491,11 +495,13 @@ impl Game {
         None
     }
 
-    /// Faithful melee resolution — to-hit `34f9:00dd` (`0x3506D`) + damage
-    /// `337f:0ea3` (`0x34693`), modelling `effect_score(code, base) == base` (no
-    /// active descriptor effects — exact for freshly spawned actors). Returns
-    /// `(hit, applied_damage)`. `defender_is_player` gates the ×3 protection the
-    /// original applies only to non-current (monster) defenders.
+    /// Melee resolution, routed through the tested `combat.rs` port: the hit attempt
+    /// `resolve_melee_hit_attempt` (`34f9:00dd`) then, on a hit, the damage
+    /// `resolve_connected_melee_hit_damage` (`337f:0ea3`). Contexts are built from
+    /// the actor stat block; `effect_score(code)==base` (no active descriptor
+    /// effects — exact for freshly spawned actors), so the equipped-item attack/
+    /// damage bonuses and vulnerability effects are left empty until the item-effect
+    /// descriptor data is decoded. Returns `(hit, applied_damage)`.
     fn resolve_melee(
         &mut self,
         attacker: usize,
@@ -506,35 +512,39 @@ impl Game {
             let a = &self.actors[attacker];
             (a.to_hit, a.combat_power, a.phys_capacity, a.attack_damage)
         };
-        let (def_cp, def_absorb, def_prot, def_flags30) = {
-            let d = &self.actors[defender];
-            (
-                d.combat_power,
-                d.absorption,
-                d.base_protection,
-                d.status_flags,
-            )
+        let d = &self.actors[defender];
+        let hit_ctx = MeleeHitAttemptContext {
+            attacker_record_index: attacker,
+            attacker_is_current_actor: attacker == self.player,
+            defender_flags_2d: d.state_flags,
+            defender_flags_30: d.status_flags,
+            defender_turn_delay: 0,
+            defender_vulnerability: None,
+            attacker_to_hit_score: to_hit,
+            attack_loadout: MeleeAttackLoadout::default(),
+            attacker_combat_power_score: atk_cp,
+            defender_combat_power_score: d.combat_power,
+            defender_status_hit_modifier_score: 0,
+            combatants_visible_to_each_other: true,
+            defender_visible_to_current_actor: true,
+            defender_avoidance_effect_magnitude: None,
         };
-        // To-hit threshold: attacker to-hit + attacker CP − defender CP − flag-30
-        // penalty (unseen +20 and avoidance/status mods are 0 here), clamped [6,95].
-        let flag30_pen = if def_flags30 & 0x10 != 0 { 10 } else { 0 };
-        let threshold = (to_hit + atk_cp - def_cp - flag30_pen).clamp(6, 95);
-        if (self.rng.one_to(100) as i16) >= threshold {
+        let dmg_ctx = ConnectedMeleeHitDamageContext {
+            attacker_physical_capacity_score: phys,
+            attacker_damage_score: atk_dmg,
+            equipped_item_damage_bonus: 0,
+            defender_base_protection_score: d.base_protection,
+            defender_is_current_actor: defender_is_player,
+            defender_absorption_score: d.absorption,
+            defender_hit_points_before: d.hit_points,
+        };
+        let roll = self.rng.one_to(100);
+        let outcome = resolve_melee_hit_attempt(hit_ctx, || roll, || 0);
+        if !outcome.hit {
             return (false, 0);
         }
-        // Damage: str-bonus max(0,(phys−18)/2) + attack-damage, reduced by defender
-        // protection% (monsters' base protection ×3, +absorption, capped 90).
-        let str_bonus = ((phys - 18) / 2).max(0);
-        let incoming = str_bonus + atk_dmg;
-        let mut prot = if defender_is_player {
-            def_prot
-        } else {
-            def_prot.wrapping_mul(3)
-        };
-        prot = prot.min(90);
-        prot = (prot + def_absorb).min(90);
-        let reduction = incoming * prot / 100;
-        (true, (incoming - reduction).max(0))
+        let breakdown = resolve_connected_melee_hit_damage(dmg_ctx);
+        (true, breakdown.applied_damage)
     }
 
     /// The wound-severity phrase for a defender at `hp_after` of `max` HP, matching
