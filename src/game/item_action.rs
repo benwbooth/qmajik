@@ -484,6 +484,36 @@ pub fn plan_hand_item_command_entry(
 /// `40ae:4187` access path).
 pub const DESCRIPTOR_RECORD_SIZE: usize = 0x21;
 
+/// Named descriptor group indices — the `descriptor_group_index` (`+0x13`)
+/// coordinate into the 10-entry `40ae:4187` table. Decoded from the actual item
+/// names (`tools/dump_descriptor_table.py`). The A/B pairs and the terrain groups
+/// share stride-33 sub-tables via pointer aliasing (the same sub-table is reached
+/// from several groups), so they are parallel category views, not copied data.
+pub mod descriptor_groups {
+    /// Terrain/features (floor, wall, door, stairs) + junk (corpse, fungus) + gems.
+    pub const TERRAIN_AND_JUNK_A: u8 = 0;
+    /// Jewelry (rings, bracelets, necklaces, amulets, brooches).
+    pub const JEWELRY_A: u8 = 1;
+    /// Weapons (sword, dagger, axe, halberd, glaive, hammer).
+    pub const WEAPONS_A: u8 = 2;
+    /// Armor (gloves, cap, shield, leather, cape).
+    pub const ARMOR_A: u8 = 3;
+    pub const JEWELRY_B: u8 = 4;
+    pub const WEAPONS_B: u8 = 5;
+    pub const ARMOR_B: u8 = 6;
+    /// Special items: gems (subcat 1, 11 types ending in "GOD'S JEWEL"), coins,
+    /// touchstone, traps.
+    pub const SPECIAL: u8 = 7;
+    pub const TRAPS: u8 = 8;
+    /// Terrain/features + junk + gems (alias view of group 0).
+    pub const TERRAIN_AND_JUNK_B: u8 = 9;
+}
+
+/// Number of gem pickups the win check `0ee97` counts before declaring victory
+/// ("you are a winner!!!"). The gem sub-table (`40ae:4150`, reachable from groups
+/// 0/7/9) holds 11 gem TYPES; the win counts gem items collected.
+pub const WIN_CONDITION_GEM_COUNT: u16 = 13;
+
 /// Named byte offsets within the descriptor record. Field inventory and sizes
 /// are code-determined (239 `mul 0x21` accessor sites); the semantics below are
 /// Ph5 DATA-CONFIRMED across 1087 live records (see `tools/dump_descriptor_table.py`
