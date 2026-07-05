@@ -227,6 +227,11 @@ impl Session {
     pub fn try_step(&mut self, dx: i32, dy: i32) -> OriginalSoundEffect {
         let step = self.game.player_step(dx, dy);
         self.status = step.message;
+        // The render engine re-rolls the floor shimmer once per redraw; a redraw
+        // happens each turn, so advance it only when a turn is actually taken.
+        if step.acted {
+            self.shimmer_frame = self.shimmer_frame.wrapping_add(1) % 5;
+        }
         if self.game.player().hit_points <= 0 || self.game.won {
             self.stage = Stage::GameOver;
         }
@@ -306,10 +311,10 @@ pub fn run(source_dir: impl AsRef<Path>, scale: u32) -> Result<(), String> {
             }
         }
 
-        // Advance the floor shimmer (open floor cycles terrain tiles 0..=4).
-        session.shimmer_frame = session.shimmer_frame.wrapping_add(1) % 5;
-
-        // ~60 Hz cap without pulling in a timing crate.
+        // ~60 Hz cap without pulling in a timing crate. (The floor shimmer only
+        // advances per turn — see `try_step` — matching the original, which
+        // re-rolls it once per redraw, not continuously; advancing it every frame
+        // would flicker through the 5 distinct floor textures.)
         std::thread::sleep(std::time::Duration::from_millis(16));
     }
     Ok(())
