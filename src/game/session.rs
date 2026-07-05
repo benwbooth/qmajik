@@ -303,7 +303,8 @@ pub fn run(source_dir: impl AsRef<Path>, scale: u32) -> Result<(), String> {
     // drone (selector 0x12=18) LOOPED gaplessly until a key is pressed.
     audio.play_selector(13);
     audio.play_selector(7);
-    audio.start_loop(18);
+    // The looping low-note drone as an explicit note tune (exact tempo).
+    audio.start_loop_notes(&crate::game::mml::title_drone_notes());
 
     'game: loop {
         match session.stage {

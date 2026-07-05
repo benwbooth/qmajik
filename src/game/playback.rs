@@ -64,6 +64,30 @@ impl SpeakerAudio {
         }
     }
 
+    /// Start a gaplessly-looping tune from an explicit `(freq_hz, dur_s)` note list
+    /// (the BASIC-`PLAY`-style synth in [`crate::game::mml`]) — used for the title
+    /// drone so its tempo is exact. Replaces any current loop.
+    pub fn start_loop_notes(&mut self, notes: &[(f32, f32)]) {
+        self.stop_loop();
+        let Some((_, handle)) = &self.stream else {
+            return;
+        };
+        let mut pcm = crate::game::mml::synth(notes);
+        while pcm.last() == Some(&0) {
+            pcm.pop();
+        }
+        if pcm.is_empty() {
+            return;
+        }
+        if let Ok(sink) = Sink::try_new(handle) {
+            let source = SamplesBuffer::new(1, SAMPLE_RATE, pcm)
+                .convert_samples::<f32>()
+                .repeat_infinite();
+            sink.append(source);
+            self.loop_sink = Some(sink);
+        }
+    }
+
     /// Stop the looping effect, if any (e.g. the title drone on a keypress).
     pub fn stop_loop(&mut self) {
         if let Some(sink) = self.loop_sink.take() {

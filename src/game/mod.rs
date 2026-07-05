@@ -8,6 +8,7 @@ pub mod item_action;
 pub mod linked_record;
 pub mod map;
 pub mod mapgen;
+pub mod mml;
 pub mod movement;
 #[cfg(feature = "sound")]
 pub mod playback;
