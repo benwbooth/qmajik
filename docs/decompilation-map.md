@@ -2118,6 +2118,18 @@ translation.
   as `plan_random_step_direction`) that many times, applying each step. The count
   formula and the reroll-5 direction selection are the gameplay logic; the per-step
   action is a boundary.
+- `06ae0` (DS `4057`, 70B): entity reference-field clear and free. Analyzed; it
+  zeroes the record's six reference/pointer words `+0x0e`, `+0x10`, `+0x12`,
+  `+0x14`, `+0x16`, `+0x18` (the `EntityReferenceRecord` reference/pointer slots)
+  and then returns the record to the free pool `4057:0125`. The field clear is the
+  gameplay-visible state reset; the pool return is the memory-management boundary.
+- `24959` (DS `4f0f`, 189B): descriptor-gated effect lookup. Analyzed; another
+  member of the descriptor cluster (like `2145e`). It indexes the stride-33
+  descriptor record at `4ca5` by `(item.+0x08 & 0x7fff) * 0x21`, reads descriptor
+  field `+0x15`, and searches the item's child-effect list `+0x14/+0x16` (via
+  `41d:2648` / `find_first_by_primary_word`) — combining the descriptor field with
+  the effect search. The field `+0x15` value is Ph5-gated; the lookup logic is
+  code-determined.
 - `068ae` (DS `4057`): record constructor. Fully analyzed; pending the owning
   record type (offset-named fields). It allocates a record (`0x41d:27a9`), sets
   `+0x08 = [4057:011e] + arg_14` (id counter + offset), `+0x0a = arg_06`,
