@@ -2123,6 +2123,12 @@ translation.
   `+0x14`, `+0x16`, `+0x18` (the `EntityReferenceRecord` reference/pointer slots)
   and then returns the record to the free pool `4057:0125`. The field clear is the
   gameplay-visible state reset; the pool return is the memory-management boundary.
+- `245b8` (DS `4f0f`, 244B): kind-`0x32` effect processor. Analyzed; when the
+  actor is the current player (`4057:0145/0143`) it emits message `0x58c`, then
+  searches the actor's child-effect list `+0x08/+0x0a` for a kind-`0x32` effect
+  (`41d:2648` / `find_first_by_primary_word`) and processes it. Same search-then-
+  process shape as the other effect processors (`34fc9`/`21b3b`/`318e7`); the
+  message and per-effect action are boundaries.
 - `24959` (DS `4f0f`, 189B): descriptor-gated effect lookup. Analyzed; another
   member of the descriptor cluster (like `2145e`). It indexes the stride-33
   descriptor record at `4ca5` by `(item.+0x08 & 0x7fff) * 0x21`, reads descriptor
