@@ -2000,6 +2000,14 @@ translation.
   and for kind `== 0x04` it also compares word `+0x12`. Any mismatch short-circuits
   to the "different" return. This is the equality test that gates item stacking;
   the Rust translation follows once those offsets are pinned to named fields.
+- `355c9` (DS `516d`, 299B): expanding-ring spatial scan around an actor. Structure
+  analyzed. It reads the actor position `+0x2b` (x) / `+0x2c` (y), then for growing
+  radius `si` (from 1) iterates the ring of positions at that radius offset from
+  the actor and queries each via `0af5:1b6a` (position/tile predicate, boundary);
+  matching positions are processed against the actor (`arg_0a`). This is the
+  "search outward for the nearest matching tile/entity" pattern (targeting/spawn
+  placement). The ring geometry is the gameplay logic; the position predicate and
+  per-hit action are boundaries.
 - `068ae` (DS `4057`): record constructor. Fully analyzed; pending the owning
   record type (offset-named fields). It allocates a record (`0x41d:27a9`), sets
   `+0x08 = [4057:011e] + arg_14` (id counter + offset), `+0x0a = arg_06`,
