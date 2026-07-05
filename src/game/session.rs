@@ -35,6 +35,8 @@ pub enum Stage {
     Title,
     /// The white-on-light-blue main menu (`(s)tart` / `<ESC> out of game`).
     Menu,
+    /// The `?` command-summary help screen.
+    Help,
     /// The interactive gameplay viewport.
     Play,
     /// End screen after the player quits or dies.
@@ -142,6 +144,55 @@ impl Session {
         fb.draw_text(x, 140, "(s)tart the game", WHITE);
         fb.draw_text(x, 220, "<ESC> out of game", WHITE);
         fb.draw_text(x, 300, "Choose one >", WHITE);
+    }
+
+    /// The `?` help screen — the game's real command summary (strings at binary
+    /// flat 0x40773; titled "MAJIK Command Summary"), laid out in two columns.
+    pub fn render_help(&self, fb: &mut Framebuffer) {
+        fb.clear(EGA_PALETTE[0]);
+        fb.draw_text(200, 12, "MAJIK Command Summary", YELLOW);
+        const CMDS: &[&str] = &[
+            "arrowkeys/1-9 - take a step",
+            "(.) wait",
+            "(p)ickup",
+            "(g)et from pack",
+            "(P)ut in pack",
+            "(i)nventory list",
+            "(e)quipment list",
+            "(d)rop",
+            "(t)hrow",
+            "(z)ap wand",
+            "(r)ead scroll",
+            "(q)uaff",
+            "(E)at",
+            "(w)ear",
+            "(T)ake off",
+            "(c)ast spell",
+            "(o)perate item (door/chest)",
+            "(s)earch",
+            "(B)ash",
+            "(k)ick",
+            "(j)ump",
+            "(D)isarm trap",
+            "(x) examine location",
+            "(n)ame monster or item",
+            "(H)old parley",
+            "(Y)ell at tamed",
+            "(C)ommune with gods",
+            "(W)eight check",
+            "(S)tatus screen",
+            "(O)ption selection",
+            "(?) help",
+            "(Q)uit",
+        ];
+        for (i, cmd) in CMDS.iter().enumerate() {
+            let col = i / 16;
+            let row = i % 16;
+            let x = 24 + col as i32 * 320;
+            let y = 48 + row as i32 * 24;
+            fb.draw_text(x, y, cmd, WHITE);
+        }
+        fb.draw_text(220, 452, "any key to return", WHITE);
     }
 
     /// The end screen shown after winning, dying, or quitting.
@@ -259,6 +310,69 @@ impl Session {
     pub fn player_won(&self) -> bool {
         self.game.won
     }
+
+    /// The `.` wait command: pass a turn (creatures act), then check for death.
+    pub fn wait_turn(&mut self) {
+        self.game.pass_turn();
+        if self.game.player().hit_points <= 0 {
+            self.stage = Stage::GameOver;
+        }
+    }
+}
+
+/// Map a number-row/keypad command key to an 8-direction step (keypad layout; `5`
+/// is no-move). Matches the game's `1`-`9` movement keys (RE'd dispatch table).
+fn movement_key(c: char) -> Option<(i32, i32)> {
+    Some(match c {
+        '1' => (-1, 1),
+        '2' => (0, 1),
+        '3' => (1, 1),
+        '4' => (-1, 0),
+        '6' => (1, 0),
+        '7' => (-1, -1),
+        '8' => (0, -1),
+        '9' => (1, -1),
+        _ => return None,
+    })
+}
+
+/// The name of a recognized (but not-yet-implemented) command key, from the RE'd
+/// key→command dispatch table, so the HUD reflects the real command.
+fn command_name(c: char) -> String {
+    let name = match c {
+        'p' => "pick up",
+        'g' => "get from pack",
+        'P' => "put in pack",
+        'i' => "inventory",
+        'e' => "equipment list",
+        'd' => "drop",
+        't' => "throw",
+        'z' => "zap wand",
+        'R' => "read scroll",
+        'r' => "run",
+        'q' => "quaff",
+        'E' => "eat",
+        'w' => "wear",
+        'T' => "take off",
+        'c' => "cast spell",
+        'o' => "operate item",
+        's' => "search",
+        'B' => "bash",
+        'k' => "kick",
+        'j' => "jump",
+        'D' => "disarm trap",
+        'x' => "examine location",
+        'n' => "name",
+        'H' => "hold parley",
+        'Y' => "yell",
+        'C' => "commune with gods",
+        'W' => "weight check",
+        'S' => "status",
+        'O' => "options",
+        'I' => "invoke",
+        _ => return String::new(),
+    };
+    format!("{name}: not yet available")
 }
 
 /// Remap an actor's `+0x2e` display code to a pic-mask sprite index, faithful to
@@ -310,6 +424,7 @@ pub fn run(source_dir: impl AsRef<Path>, scale: u32) -> Result<(), String> {
         match session.stage {
             Stage::Title => session.render_title(&mut fb),
             Stage::Menu => session.render_menu(&mut fb),
+            Stage::Help => session.render_help(&mut fb),
             Stage::Play => session.render(&mut fb),
             Stage::GameOver => session.render_game_over(&mut fb),
         }
@@ -328,12 +443,31 @@ pub fn run(source_dir: impl AsRef<Path>, scale: u32) -> Result<(), String> {
                     session.stage = Stage::Play;
                 }
                 (Stage::Menu, Input::Cancel) => session.stage = Stage::GameOver,
-                // Gameplay: move (with step/bump audio); Esc ends the run.
+                // Gameplay: arrow/keypad move (with step/bump audio).
                 (Stage::Play, Input::Move(dx, dy)) => {
                     let cue = session.try_step(dx as i32, dy as i32);
                     audio.play_effect(cue);
                 }
+                // Gameplay command keys (the game's number-key movement + commands).
+                (Stage::Play, Input::Key(c)) => {
+                    if let Some((dx, dy)) = movement_key(c) {
+                        let cue = session.try_step(dx, dy);
+                        audio.play_effect(cue);
+                    } else {
+                        match c {
+                            '.' => session.wait_turn(), // rest one turn
+                            '?' => session.stage = Stage::Help,
+                            'Q' => break 'game, // quit
+                            // Recognized-but-not-yet-implemented commands (the full
+                            // command set — get/drop/inventory/read/zap/… — is wired
+                            // incrementally onto the runtime).
+                            other => session.status = command_name(other),
+                        }
+                    }
+                }
                 (Stage::Play, Input::Cancel) => session.stage = Stage::GameOver,
+                // Help screen: any key returns to play.
+                (Stage::Help, _) => session.stage = Stage::Play,
                 // Game over: any key exits.
                 (Stage::GameOver, _) => break 'game,
                 _ => {}

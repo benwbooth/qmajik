@@ -239,6 +239,14 @@ impl Game {
         }
     }
 
+    /// Spend a turn without moving (the `.` wait command): the creatures still act.
+    pub fn pass_turn(&mut self) {
+        if self.won || self.actors[self.player].hit_points <= 0 {
+            return;
+        }
+        self.creature_turns();
+    }
+
     /// Each live creature takes a turn: step toward the player, or attack the
     /// player if adjacent.
     fn creature_turns(&mut self) {
