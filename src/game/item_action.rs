@@ -463,6 +463,39 @@ pub fn plan_hand_item_command_entry(
     HandItemCommandEntryDecision::Continue
 }
 
+/// Size of the stride-33 item/creature descriptor record (`rec3` in the
+/// `40ae:4187` access path).
+pub const DESCRIPTOR_RECORD_SIZE: usize = 0x21;
+
+/// Named byte offsets within the descriptor record, decoded from 239 accessor
+/// sites (`mul 0x21`) — the field inventory and sizes are code-determined; the
+/// per-field value semantics remain Ph5-gated. See docs/decompilation-map.md.
+pub mod descriptor_offsets {
+    /// Far pointer back to the owning table (byte-read low, sample `40ae:4bef`).
+    pub const OWNER_POINTER: usize = 0x00;
+    /// Primary category/kind — most-read field (77 accessor sites).
+    pub const PRIMARY_CATEGORY: usize = 0x02;
+    pub const WORD_04: usize = 0x04;
+    pub const WORD_08: usize = 0x08;
+    pub const WORD_10: usize = 0x10;
+    /// Quantity/scale-like word (63 reads).
+    pub const QUANTITY_SCALE: usize = 0x12;
+    pub const WORD_14: usize = 0x14;
+    /// Byte field used by `24959` (49 reads).
+    pub const FIELD_15: usize = 0x15;
+    /// Category bitmask word (`& 0x3ff` in `26b5`; sample `0x047e`).
+    pub const CATEGORY_MASK: usize = 0x1d;
+}
+
+/// Read the descriptor category mask word (`+0x1d`) from a raw stride-33 record.
+/// Panics if the slice is shorter than the record size.
+pub fn descriptor_category_mask(record: &[u8]) -> u16 {
+    u16::from_le_bytes([
+        record[descriptor_offsets::CATEGORY_MASK],
+        record[descriptor_offsets::CATEGORY_MASK + 1],
+    ])
+}
+
 /// Mask applied to the descriptor category word `+0x1d` before iterating its bits
 /// in `26b5` (10 low bits).
 pub const DESCRIPTOR_CATEGORY_MASK: u16 = 0x03ff;
@@ -4039,6 +4072,20 @@ mod tests {
         assert_eq!(loadout_category_slot_offset(3), Some(4));
         assert_eq!(loadout_category_slot_offset(9), Some(3));
         assert_eq!(loadout_category_slot_offset(10), None);
+    }
+
+    #[test]
+    fn descriptor_category_mask_reads_field_1d() {
+        // 33-byte record with 0x047e at +0x1d (the sample record's category mask).
+        let mut record = [0u8; DESCRIPTOR_RECORD_SIZE];
+        record[descriptor_offsets::CATEGORY_MASK] = 0x7e;
+        record[descriptor_offsets::CATEGORY_MASK + 1] = 0x04;
+        assert_eq!(descriptor_category_mask(&record), 0x047e);
+        // Feeds the bit iteration: 0x047e & 0x3ff = 0x07e -> bits 1..=6.
+        assert_eq!(
+            descriptor_category_set_bits(descriptor_category_mask(&record)),
+            vec![1, 2, 3, 4, 5, 6]
+        );
     }
 
     #[test]

@@ -1662,6 +1662,14 @@ translation.
   the post-throw `1de8:2d71` actor call remain memory-management/service
   boundaries; only the gameplay-visible cloned stack-count effect detachment is
   modeled.
+- `qmajik::game::item_action::{descriptor_offsets, DESCRIPTOR_RECORD_SIZE,
+  descriptor_category_mask}`: the decoded descriptor stride-33 field map as named
+  Rust offsets plus a category-mask accessor. Turns the raw `+0x1d` etc. into named
+  fields (`PRIMARY_CATEGORY` `+0x02`, `QUANTITY_SCALE` `+0x12`, `FIELD_15` `+0x15`,
+  `CATEGORY_MASK` `+0x1d`, ...) so the descriptor-gated logic reads named offsets;
+  `descriptor_category_mask` reads `+0x1d` and feeds `descriptor_category_set_bits`
+  (verified against the live sample record `0x047e -> bits 1..=6`). Field value
+  semantics remain Ph5-gated; offsets/sizes are code-determined.
 - `qmajik::game::item_action::{loadout_category_slot_offset,
   LOADOUT_CATEGORY_SLOT_OFFSETS}`: decoded the `26b5` category→slot table at
   `4a14:003a` (see `tools/dump_descriptor_table.py`). Each descriptor category bit
