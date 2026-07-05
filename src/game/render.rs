@@ -62,6 +62,49 @@ impl Framebuffer {
         }
     }
 
+    /// Wrap an existing RGBA buffer (e.g. a decoded `.EGA` image) as a
+    /// framebuffer. Panics if `pixels.len() != width * height * 4`.
+    pub fn from_rgba(width: u32, height: u32, pixels: Vec<u8>) -> Self {
+        assert_eq!(pixels.len(), width as usize * height as usize * 4);
+        Self {
+            width,
+            height,
+            pixels,
+        }
+    }
+
+    /// Copy another framebuffer onto this one at `(dx, dy)` (opaque). Off-screen
+    /// pixels are clipped.
+    pub fn blit(&mut self, dx: i32, dy: i32, src: &Framebuffer) {
+        for y in 0..src.height {
+            for x in 0..src.width {
+                let i = ((y * src.width + x) * 4) as usize;
+                let color = [
+                    src.pixels[i],
+                    src.pixels[i + 1],
+                    src.pixels[i + 2],
+                    src.pixels[i + 3],
+                ];
+                self.set_pixel(dx + x as i32, dy + y as i32, color);
+            }
+        }
+    }
+
+    /// Blit another framebuffer treating pure black as transparent — for overlaying
+    /// EGA art (logo/dragon, black background) onto a non-black surface.
+    pub fn blit_transparent_black(&mut self, dx: i32, dy: i32, src: &Framebuffer) {
+        for y in 0..src.height {
+            for x in 0..src.width {
+                let i = ((y * src.width + x) * 4) as usize;
+                let (r, g, b) = (src.pixels[i], src.pixels[i + 1], src.pixels[i + 2]);
+                if r == 0 && g == 0 && b == 0 {
+                    continue;
+                }
+                self.set_pixel(dx + x as i32, dy + y as i32, [r, g, b, 0xff]);
+            }
+        }
+    }
+
     /// Fill the whole framebuffer with one colour.
     pub fn clear(&mut self, color: [u8; 4]) {
         for chunk in self.pixels.chunks_exact_mut(4) {
