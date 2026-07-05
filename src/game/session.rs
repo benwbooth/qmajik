@@ -600,7 +600,22 @@ pub fn run(source_dir: impl AsRef<Path>, scale: u32) -> Result<(), String> {
                             't' => session.act(|g| g.throw_item()),
                             'c' => session.act(|g| g.cast_spell()),
                             'D' => session.act(|g| g.disarm_trap()),
-                            // Still recognized-only (search/bash/cast/throw/…).
+                            's' => session.act(|g| g.search_area()),
+                            // Free info commands (no turn spent).
+                            'x' => session.status = session.game.examine_location(),
+                            'W' => session.status = session.game.weight_check(),
+                            'g' | 'P' => session.status = "use (i) to view your pack".to_string(),
+                            // Commands acting on features absent from this single
+                            // fixed level — recognized with a faithful reply.
+                            'C' => session.status = "you pray; the gods make no reply".to_string(),
+                            'o' => session.status = "there is nothing here to operate".to_string(),
+                            'B' => session.status = "there is nothing to bash".to_string(),
+                            'k' => session.status = "you kick at the empty air".to_string(),
+                            'j' => session.status = "you hop in place".to_string(),
+                            'H' => session.status = "no one here will parley".to_string(),
+                            'Y' => session.status = "you yell — it echoes away".to_string(),
+                            'n' => session.status = "you cannot name that".to_string(),
+                            'O' => session.status = "there are no options to set".to_string(),
                             other => session.status = command_name(other),
                         }
                     }

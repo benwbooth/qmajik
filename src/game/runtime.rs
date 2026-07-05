@@ -692,6 +692,69 @@ impl Game {
         }
     }
 
+    /// (x) examine: describe what occupies or borders the player's tile.
+    pub fn examine_location(&self) -> String {
+        let (px, py) = (
+            self.actors[self.player].x as i32,
+            self.actors[self.player].y as i32,
+        );
+        if let Some(t) = (0..self.actors.len()).find(|&j| {
+            j != self.player
+                && self.actors[j].hit_points > 0
+                && (self.actors[j].x as i32 - px).abs() <= 1
+                && (self.actors[j].y as i32 - py).abs() <= 1
+        }) {
+            let what = if self.actors[t].allied {
+                "an ally"
+            } else {
+                "a foe"
+            };
+            return format!("you see {} nearby: {}", what, self.actor_display_name(t));
+        }
+        if let Some((_, _, it)) = self
+            .floor_items
+            .iter()
+            .find(|&&(x, y, _)| x as i32 == px && y as i32 == py)
+        {
+            return format!("there is a {} here", it.name);
+        }
+        if self
+            .gems
+            .iter()
+            .any(|&(x, y)| x as i32 == px && y as i32 == py)
+        {
+            return "a gem glitters at your feet".to_string();
+        }
+        "you stand on the dungeon floor".to_string()
+    }
+
+    /// (W) weight check: how much the player is carrying.
+    pub fn weight_check(&self) -> String {
+        let carried = self.inventory.len();
+        let worn = self.equipped.len();
+        format!("you carry {carried} items and wear {worn}")
+    }
+
+    /// (s) search: reveal any traps on or adjacent to the player.
+    pub fn search_area(&self) -> String {
+        let (px, py) = (
+            self.actors[self.player].x as i32,
+            self.actors[self.player].y as i32,
+        );
+        let traps = self
+            .floor_items
+            .iter()
+            .filter(|&&(x, y, ref it)| {
+                it.kind == 8 && (x as i32 - px).abs() <= 1 && (y as i32 - py).abs() <= 1
+            })
+            .count();
+        if traps > 0 {
+            format!("you find {traps} trap(s) nearby — beware!")
+        } else {
+            "you search, but find nothing".to_string()
+        }
+    }
+
     /// The nearest monster in the player's line of sight (shared by throw + spells).
     fn nearest_visible_monster(&self) -> Option<usize> {
         let (px, py) = (
