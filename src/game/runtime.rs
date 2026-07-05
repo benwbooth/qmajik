@@ -54,6 +54,31 @@ pub struct StepOutcome {
     pub sound_selector: u16,
 }
 
+/// Result of a non-movement player command. The original command handlers return
+/// `0` for blocked/precondition failures and `1` for commands that spend the actor's
+/// turn; the session uses this to avoid advancing monsters on blocked commands.
+#[derive(Debug, Default, Clone, PartialEq, Eq)]
+pub struct CommandOutcome {
+    pub acted: bool,
+    pub message: String,
+}
+
+impl CommandOutcome {
+    fn blocked(message: impl Into<String>) -> Self {
+        Self {
+            acted: false,
+            message: message.into(),
+        }
+    }
+
+    fn acted(message: impl Into<String>) -> Self {
+        Self {
+            acted: true,
+            message: message.into(),
+        }
+    }
+}
+
 /// Sound selectors for player actions (`OriginalSoundEffect` selectors).
 const SOUND_STEP: u16 = 0;
 const SOUND_BUMP_OR_HIT: u16 = 1;
@@ -80,6 +105,11 @@ pub const ACTOR_STATUS_BLIND: u8 = 0x80;
 const HEX_HALLUCINATION_CHILD_KIND: u16 = 0x0096;
 const FOG_MESSAGE_ROLL_LIMIT: u16 = 4;
 const FOG_MESSAGE_SKIP_ROLL: u16 = 1;
+const COMMAND_CONFUSION_CHILD_EFFECT_CODE: u16 = 0x0089;
+const READ_COMMAND_BLIND_MESSAGE: &str = "You are blind!";
+const ZAP_COMMAND_CONFUSED_MESSAGE: &str = "too confused to zap!";
+const CAST_COMMAND_BLIND_MESSAGE: &str = "can't cast a spell while blind!";
+const CAST_COMMAND_CONFUSED_MESSAGE: &str = "too confused to cast!";
 
 /// One actor (player or creature). Fields mirror the DOS actor record
 /// (`movement::actor_offsets`): type/variant, the rolled save/potency attributes,
@@ -574,23 +604,46 @@ impl Game {
         let Some(&(callback, die, name)) = spells.first() else {
             return "you have no magical talent".to_string();
         };
+        self.cast_spell_command_for(callback, die, name, COST)
+            .message
+    }
+
+    /// Turn-aware wrapper for [`Self::cast_spell`], preserving the original blocked
+    /// return paths for blind/confused/low-energy casters.
+    pub fn cast_spell_command(&mut self) -> CommandOutcome {
+        const COST: i16 = 15;
+        let spells = Self::class_spells(self.actors[self.player].actor_variant);
+        let Some(&(callback, die, name)) = spells.first() else {
+            return CommandOutcome::blocked("you have no magical talent");
+        };
+        self.cast_spell_command_for(callback, die, name, COST)
+    }
+
+    fn cast_spell_command_for(
+        &mut self,
+        callback: u16,
+        die: i16,
+        name: &str,
+        cost: i16,
+    ) -> CommandOutcome {
         if !self.player_can_see() {
-            return "can't cast a spell while blind!".to_string();
+            return CommandOutcome::blocked(CAST_COMMAND_BLIND_MESSAGE);
         }
-        if self.player_is_hallucinating() {
-            return "too confused to cast!".to_string();
+        if self.player_is_confused() {
+            return CommandOutcome::blocked(CAST_COMMAND_CONFUSED_MESSAGE);
         }
-        if self.actors[self.player].magic_energy < COST {
-            return "you don't have enough magic energy".to_string();
+        if self.actors[self.player].magic_energy < cost {
+            return CommandOutcome::blocked("you don't have enough magic energy");
         }
-        self.actors[self.player].magic_energy -= COST;
+        self.actors[self.player].magic_energy -= cost;
         let m = self.actors[self.player].save_stat as i16; // power
         let effect = self.apply_spell_effect(callback, die, m);
-        if effect.is_empty() {
+        let message = if effect.is_empty() {
             format!("you cast {name}")
         } else {
             format!("you cast {name} — {effect}")
-        }
+        };
+        CommandOutcome::acted(message)
     }
 
     /// Resolve a spell's leaf callback to its RE'd effect. `die` is the spell
@@ -949,12 +1002,28 @@ impl Game {
     /// stored potency `magnitude`, exactly as the cb117 leaf callbacks read it):
     /// quaff → cb94 cure-poison, zap → cb95 wand-heal, read → cb25 light burst.
     pub fn use_item(&mut self, use_kind: ItemUse, verb: &str) -> String {
+        self.use_item_command(use_kind, verb).message
+    }
+
+    /// Turn-aware consume command, with the documented command-entry gates before
+    /// inventory selection or item consumption.
+    pub fn use_item_command(&mut self, use_kind: ItemUse, verb: &str) -> CommandOutcome {
+        match use_kind {
+            ItemUse::Read if !self.player_can_see() => {
+                return CommandOutcome::blocked(READ_COMMAND_BLIND_MESSAGE);
+            }
+            ItemUse::Zap if self.player_is_confused() => {
+                return CommandOutcome::blocked(ZAP_COMMAND_CONFUSED_MESSAGE);
+            }
+            _ => {}
+        }
+
         let Some(i) = self
             .inventory
             .iter()
             .position(|it| Self::item_use(it) == use_kind)
         else {
-            return format!("you have nothing to {verb}");
+            return CommandOutcome::blocked(format!("you have nothing to {verb}"));
         };
         let name = self.inventory[i].name.clone();
         let m = self.inventory[i].magnitude;
@@ -966,11 +1035,12 @@ impl Game {
             // Food (cb53) restores magic-energy — inert until spellcasting is wired.
             _ => String::new(),
         };
-        if effect.is_empty() {
+        let message = if effect.is_empty() {
             format!("you {verb} the {name}")
         } else {
             format!("you {verb} the {name} — {effect}")
-        }
+        };
+        CommandOutcome::acted(message)
     }
 
     /// Potion cb94 (`0x246AC`): reduce the drinker's poison counter (child effect
@@ -1460,6 +1530,17 @@ impl Game {
         self.actors[self.player].state_flags & ACTOR_STATE_CONFUSED_HALLUCINATING != 0
     }
 
+    /// Whether command-entry gates should use the original "too confused" blocked
+    /// paths. Zap uses child-effect code `0x0089`; the live hallucination bit is also
+    /// treated as confusion because it drives the same player-visible command block.
+    pub fn player_is_confused(&self) -> bool {
+        self.player_is_hallucinating()
+            || self.actors[self.player]
+                .child_effects
+                .iter()
+                .any(|e| e.code == COMMAND_CONFUSION_CHILD_EFFECT_CODE)
+    }
+
     /// Whether an actor may enter tile `(x, y)` — routed through the tested movement
     /// port `plan_actor_tile_entry` (bounds → terrain → occupant → object effects).
     /// Tile objects are empty until the runtime populates per-tile object chains, so
@@ -1802,6 +1883,71 @@ mod tests {
             (game.actors[1].x as i32, game.actors[1].y as i32),
             (px + dx, py + dy)
         );
+    }
+
+    #[test]
+    fn blind_read_command_blocks_without_consuming_scroll_or_turn() {
+        let mut game = Game::new_level(0x1234);
+        game.actors[game.player].status_flags |= ACTOR_STATUS_BLIND;
+        game.inventory.push(Item {
+            kind: 1,
+            variant: 10,
+            glyph: b'?',
+            name: "scroll".into(),
+            magnitude: 10,
+        });
+        let inventory_len_before = game.inventory.len();
+
+        let outcome = game.use_item_command(ItemUse::Read, "read");
+
+        assert_eq!(outcome, CommandOutcome::blocked(READ_COMMAND_BLIND_MESSAGE));
+        assert_eq!(
+            game.inventory.len(),
+            inventory_len_before,
+            "blocked read must not consume item"
+        );
+    }
+
+    #[test]
+    fn confused_zap_command_blocks_before_consuming_item() {
+        let mut game = Game::new_level(0x1234);
+        game.actors[game.player].child_effects.push(ChildEffect {
+            code: COMMAND_CONFUSION_CHILD_EFFECT_CODE,
+            magnitude: 1,
+            duration: -1,
+            state_flags_to_clear: 0,
+            status_flags_to_clear: 0,
+        });
+        game.inventory.push(Item {
+            kind: 1,
+            variant: 8,
+            glyph: b'-',
+            name: "wand".into(),
+            magnitude: 10,
+        });
+        let inventory_len_before = game.inventory.len();
+
+        let zap = game.use_item_command(ItemUse::Zap, "zap");
+
+        assert_eq!(zap, CommandOutcome::blocked(ZAP_COMMAND_CONFUSED_MESSAGE));
+        assert_eq!(
+            game.inventory.len(),
+            inventory_len_before,
+            "confusion gate runs before item use"
+        );
+    }
+
+    #[test]
+    fn blind_cast_command_blocks_without_spending_magic_energy() {
+        let mut game = Game::new_level(0x1234);
+        game.actors[game.player].actor_variant = 2; // mage has a spell
+        game.actors[game.player].magic_energy = 20;
+        game.actors[game.player].status_flags |= ACTOR_STATUS_BLIND;
+
+        let outcome = game.cast_spell_command();
+
+        assert_eq!(outcome, CommandOutcome::blocked(CAST_COMMAND_BLIND_MESSAGE));
+        assert_eq!(game.actors[game.player].magic_energy, 20);
     }
 }
 

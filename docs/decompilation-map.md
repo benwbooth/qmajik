@@ -1830,6 +1830,11 @@ translation.
   `127b:2316`, including blindness/flying actor flags, signed lighting
   threshold, hand/loadout gate, selector mask `0x1000`, no-options return,
   cancelled `Nothing read` path, and selected-item continuation.
+- `qmajik::game::runtime::{use_item_command, cast_spell_command}` plus the SDL
+  session command loop: live runtime wiring
+  now routes blocked command-entry statuses through non-turn-spending outcomes:
+  read blindness (`+0x30 & 0x80`, `You are blind!`), zap confusion child effect
+  `0x0089`, and cast blindness/confusion.
 - `qmajik::game::item_action::plan_read_scroll_body`: translated the selected
   read-item body from `127b:2316`, including the `You read the` item-name
   message, stack/count child effect code `0x000a`, word `+12 != 1` decrement

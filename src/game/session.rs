@@ -443,6 +443,15 @@ impl Session {
         self.status = f(&mut self.game);
         self.wait_turn();
     }
+
+    #[cfg(all(feature = "graphics", feature = "sound"))]
+    fn act_command(&mut self, f: impl FnOnce(&mut Game) -> crate::game::runtime::CommandOutcome) {
+        let outcome = f(&mut self.game);
+        self.status = outcome.message;
+        if outcome.acted {
+            self.wait_turn();
+        }
+    }
 }
 
 #[cfg(all(feature = "graphics", feature = "sound"))]
@@ -626,12 +635,16 @@ pub fn run(source_dir: impl AsRef<Path>, scale: u32) -> Result<(), String> {
                             'd' => session.act(|g| g.drop_item()),
                             'w' => session.act(|g| g.wear_item()),
                             'T' => session.act(|g| g.takeoff_item()),
-                            'q' => session.act(|g| g.use_item(ItemUse::Quaff, "drink")),
-                            'R' => session.act(|g| g.use_item(ItemUse::Read, "read")),
-                            'E' => session.act(|g| g.use_item(ItemUse::Eat, "eat")),
-                            'z' => session.act(|g| g.use_item(ItemUse::Zap, "zap")),
+                            'q' => {
+                                session.act_command(|g| g.use_item_command(ItemUse::Quaff, "drink"))
+                            }
+                            'R' => {
+                                session.act_command(|g| g.use_item_command(ItemUse::Read, "read"))
+                            }
+                            'E' => session.act_command(|g| g.use_item_command(ItemUse::Eat, "eat")),
+                            'z' => session.act_command(|g| g.use_item_command(ItemUse::Zap, "zap")),
                             't' => session.act(|g| g.throw_item()),
-                            'c' => session.act(|g| g.cast_spell()),
+                            'c' => session.act_command(|g| g.cast_spell_command()),
                             'D' => session.act(|g| g.disarm_trap()),
                             's' => session.act(|g| g.search_area()),
                             // Free info commands (no turn spent).
