@@ -2167,6 +2167,17 @@ translation.
   that record's `+0x0c == 0x80` sentinel before proceeding to the link/effect
   processing. The flag and link gates are the gameplay preconditions; the body's
   per-link action is a boundary.
+- `15d85` (DS `4a14`, 562B): loadout-gated item command. Analyzed; when the actor
+  has no loadout block (`+0x1c/+0x1e` null) it emits message `0x17a1` and stops,
+  otherwise it walks the loadout processing each item against the target position
+  `arg_08`. The no-loadout gate is the gameplay precondition (same shape as the
+  hand-item command entries `2b397`/`2b424`); the per-item op is a boundary.
+- `187b7` (DS `4ba1`, 672B): current-player status-flag command body. Analyzed; for
+  the current player (`4057:0145/0143`) it tests the actor status flag `+0x30 &
+  0x04` (the `ITEM_COMMAND_CURRENT_ACTOR_STATUS_NOTICE_FLAG` already used
+  elsewhere) to gate a notice/branch before the command body. The current-player
+  guard and `+0x30 & 0x04` status gate are the gameplay logic; the body calls
+  boundaries.
 - `17aa8` (DS `4ba1`, 350B): carried-inventory processor. Analyzed; it branches
   specially for the current player (`4057:0145/0143`), and for other actors walks
   the actor's carried-inventory list head `+0x10/+0x12`, processing each entry. The
