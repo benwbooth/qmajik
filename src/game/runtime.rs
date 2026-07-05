@@ -506,7 +506,7 @@ impl Game {
         if let Some(k) = self.floor_items.iter().position(|&(x, y, ref it)| {
             it.kind == 8 && (x as i32 - px).abs() <= 1 && (y as i32 - py).abs() <= 1
         }) {
-            let trap = self.floor_items.remove(k);
+            let (_, _, trap) = self.floor_items.remove(k);
             format!("you disarm the {}", trap.name)
         } else {
             "there is no trap here to disarm".to_string()
@@ -907,7 +907,7 @@ impl Game {
                 .iter()
                 .position(|&(x, y, ref it)| (x as i32, y as i32) == (tx, ty) && it.kind == 8)
             {
-                let trap = self.floor_items.remove(k);
+                let (_, _, trap) = self.floor_items.remove(k);
                 let dmg = trap.magnitude.max(1);
                 self.actors[self.player].hit_points -= dmg;
                 message = format!("a {} springs! ({} dmg)", trap.name, dmg);
