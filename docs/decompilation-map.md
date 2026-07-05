@@ -2381,6 +2381,16 @@ translation.
     `(arg_06, arg_08)`. The stride-100 aux indexing is the gameplay logic.
   - `0a79d` (DS `409f`, 412B): bounded-box grid iteration — nested `si`/`di` loop
     over the box around `(arg_06, arg_08)` (same box shape as `0a940`/`099f4`).
+  - `18a57` (DS `4ba1`, 1459B): hand-item command body — status-flag gate `+0x30 &
+    0x10` (message `0x39e`), same entry as `plan_hand_item_command_entry`; the
+    1459B body is a full-read target composing item/effect primitives.
+  - `1a471` (DS `4ba1`, 1442B): loadout-gated command body — guards on the actor
+    loadout `+0x1c/+0x1e` (null → early out), same gate as `15d85`/`2b397`.
+  - `1aee2` (DS `4ba1`, 1151B) / `1900a` (1178B): current-player-gated command
+    bodies — both guard on the current player (`4057:0145/0143`) before the body.
+  - `32991` (DS `50d9`, 1000B): position-indexed command — reads the actor position
+    `+0x2b` (x) into the tile/grid indexing before the body. Position wiring is
+    code-determined; body calls boundaries.
   - `17c06` (DS `4ba1`, 802B) / `1a168` (777B): hand-item command bodies — both gate
     on the actor status flag `+0x30 & 0x10` (emitting messages `0x208` / `0x7ed`
     respectively), the same entry gate as `plan_hand_item_command_entry` (`2b397`);
