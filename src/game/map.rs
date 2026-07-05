@@ -220,6 +220,15 @@ pub fn clear_map_tile_feature_chain(
     })
 }
 
+/// Translation of the given-position gate in the actor placement routine
+/// `0af5:1f73`. The supplied `(given_x, given_y)` is used only when both are
+/// non-zero and the target tile is empty (`word2 == 0`); otherwise the routine
+/// falls back to a random empty tile (using the same roll-and-retry as
+/// [`resolve_placement_position`], but with an empty-tile predicate).
+pub fn placement_can_use_given_position(given_x: i16, given_y: i16, tile_word2: u16) -> bool {
+    given_x != 0 && given_y != 0 && tile_word2 == 0
+}
+
 /// Roll limits for the random-position fallback in the placement helper
 /// `0af5:1e4d`: x `one_to_inclusive(0x63)`, y `one_to_inclusive(0x31)`.
 pub const PLACEMENT_ROLL_X_LIMIT: u16 = 0x63;
@@ -633,6 +642,14 @@ mod tests {
         assert_eq!(map.tile_cell(Position::new(6, 6)).unwrap().word6, 2);
         assert_eq!(map.tile_cell(Position::new(7, 7)).unwrap().word6, 4);
         assert_eq!(map.tile_cell(Position::new(99, 49)).unwrap().word6, 2);
+    }
+
+    #[test]
+    fn placement_can_use_given_position_requires_nonzero_and_empty_tile() {
+        assert!(placement_can_use_given_position(10, 20, 0)); // nonzero + empty
+        assert!(!placement_can_use_given_position(0, 20, 0)); // zero x
+        assert!(!placement_can_use_given_position(10, 0, 0)); // zero y
+        assert!(!placement_can_use_given_position(10, 20, 5)); // tile occupied
     }
 
     #[test]

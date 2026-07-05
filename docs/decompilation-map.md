@@ -1829,6 +1829,12 @@ translation.
   an existing slot it prepends the object's own chain to the front of the slot
   list, splicing the old head after the object's tail and fixing the old head's
   previous. Tested across allocate/prepend/full cases.
+- `qmajik::game::map::placement_can_use_given_position`: translation of the
+  given-position gate in the actor placement routine `0af5:1f73`. The supplied
+  position is used only when both coordinates are non-zero and the target tile is
+  empty (`word2 == 0`); otherwise the routine finds a random empty tile using the
+  same roll-and-retry as `resolve_placement_position` with an empty-tile
+  predicate. The tile attach reuses the covered attach path (`0xb478`).
 - `qmajik::game::map::resolve_placement_position`: translation of the
   position-resolution core of the record placement helper `0af5:1e4d`. A given
   non-zero `(x, y)` is used as-is; a `(0,0)` "random" request rolls a position
