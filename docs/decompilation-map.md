@@ -2096,6 +2096,21 @@ translation.
   via `0af5:1e4d` (placement boundary), then applies visual effect code `0x0419`
   to `A` via `041d:3223` (visual boundary). No gameplay logic beyond reading B's
   position and driving the two service calls.
+- `097c6` (DS `409f`, 142B): map border fill. Analyzed; loops `si` setting cells to
+  terrain `8` (wall/border code) via `0af5:0afe` along the map edge using the width
+  `4057:0120`. Map-gen border generator; the edge iteration is the gameplay logic.
+- `0a6d9` (DS `409f`, 196B): map object placement. Analyzed; creates a record at
+  position `arg_06` via the creator `0d01:17b6` (spec words `0x09`, `0x06`,
+  `0xffff` sentinels). Map-gen object placer; the create is a boundary.
+- `0a940` (DS `409f`, 405B): bounded-box terrain fill. Analyzed; same shape as the
+  area-effect `099f4` — nested `si`(x)/`di`(y) loop over the box around `(arg_06,
+  arg_08)` setting cells to terrain `3` via `0af5:0afe`. The box iteration is the
+  gameplay logic; the tile set is the translated setter.
+- `0ac58` (DS `409f`, 276B): room/region generator driver. Analyzed; calls the
+  border fill `097c6`, then runs a nested `di`/`si` loop with random rolls
+  (`07a53(0x0a) < 6`, ~1/2) to scatter terrain/placements — the top-level map-gen
+  composition over the fill/placement helpers. The random gates and loop are the
+  gameplay logic; the placements are boundaries.
 - `095ab` (DS `409f`, 268B): region terrain fill. Analyzed; same map-gen family as
   `099f4`/`0ab8f`. It runs a nested `si`(x)/`di`(y) loop over a grid region and sets
   each cell to terrain `3` via `0af5:0afe` (= `set_tile_word6_after_cleanup`,
