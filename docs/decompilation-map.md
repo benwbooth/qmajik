@@ -2342,6 +2342,20 @@ translation.
   - `1e0e4` (DS `4ca5`, 390B): creature processor over service results (`3ef1:0006`,
     `3eae:0003` — low-segment service calls, boundaries); guards on the first
     result being non-zero before proceeding.
+  - `08063` (DS `409f`, 831B): map-gen body — random `service(3eff:001e) % 0x14
+    (20)` compared against `0x13`, driving grid placement. The `% 20` bound is
+    gameplay logic; placement is a boundary.
+  - `083a2` (DS `409f`, 761B): map-gen body — random `% 5 + 4` (range `4..=8`, a
+    count/size), then generates that many features. The `%5+4` range is gameplay
+    logic.
+  - `08bca` (DS `409f`, 539B): parameterized map-gen — branches on `arg_0a == 0`
+    (default count `0x12`) then generates. The default/parameter gate is gameplay
+    logic.
+  - `08de5` (DS `409f`, 654B): map-gen body — rolls `one_to_inclusive(0x14) (20)`
+    compared against `0x0b` (~half), gating feature placement. The roll/threshold
+    is gameplay logic.
+  - `09073` (DS `409f`, 829B): map-gen body — position setup from `arg_08` (default
+    branch) then grid generation. Parameter defaulting is gameplay logic.
   - `07f04` (DS `409f`, 351B): random map-position generator — `service(3eff:001e)
     % 0x1e (30)` to derive a coordinate, indexing the grid `4057:*`. The `% 30`
     bound is the gameplay logic; RNG is a boundary.
