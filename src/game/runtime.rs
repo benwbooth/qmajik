@@ -511,23 +511,143 @@ impl Game {
         }
     }
 
-    /// The `cast` command (`c`): spend magic energy to cast an offensive light spell
-    /// — the cb25 burst (`effect_light_burst`). The mana subsystem (roll + regen) and
-    /// the burst effect are RE'd; the class spell-list/costs are data-gated, so the
-    /// player casts the known light burst for a fixed cost.
+    /// A class's innate spells: `(callback selector, spell die/base, name)` — decoded
+    /// from the group-0 ability status-banks + the spell templates at `4ca50`.
+    fn class_spells(variant: u8) -> &'static [(u16, i16, &'static str)] {
+        match variant {
+            2 => &[(35, 4, "magic bolt"), (25, 1500, "light")], // mage
+            3 => &[(35, 4, "magic bolt")],                      // ranger
+            7 => &[
+                (35, 4, "magic bolt"),
+                (25, 1500, "light"),
+                (36, 20, "hex"),
+                (176, 10, "fog"),
+            ], // illusionist
+            8 => &[
+                (35, 4, "magic bolt"),
+                (25, 1500, "light"),
+                (88, 0, "summon undead"),
+            ], // necromancer
+            9 => &[(35, 4, "magic bolt"), (25, 1500, "light")], // alchemist
+            11 | 13 => &[(84, 40, "steal")],                    // thief / ninja
+            14 => &[(36, 500, "hex"), (170, 0, "summon beast")], // druid
+            21 => &[(35, 4, "magic bolt")],
+            _ => &[],
+        }
+    }
+
+    /// The `cast` command (`c`): cast the class's primary innate spell, spending magic
+    /// energy. Each spell's concrete effect is the RE'd leaf callback (cb35 bolt / cb25
+    /// light / cb36 hex / cb84 steal / cb88·cb170 summon / cb176 fog). `M` = the
+    /// caster's power (`+0x28`, the effect record magnitude the callbacks read).
     pub fn cast_spell(&mut self) -> String {
         const COST: i16 = 15;
-        // Only classes with innate spell abilities can cast (pure-melee classes have
-        // none — per the group-0 ability decode).
-        if !Self::class_can_cast(self.actors[self.player].actor_variant) {
+        let spells = Self::class_spells(self.actors[self.player].actor_variant);
+        let Some(&(callback, die, name)) = spells.first() else {
             return "you have no magical talent".to_string();
-        }
+        };
         if self.actors[self.player].magic_energy < COST {
             return "you don't have enough magic energy".to_string();
         }
         self.actors[self.player].magic_energy -= COST;
-        let effect = self.effect_light_burst(20);
-        format!("you cast a spell — {effect}")
+        let m = self.actors[self.player].save_stat as i16; // power
+        let effect = self.apply_spell_effect(callback, die, m);
+        format!("you cast {name} — {effect}")
+    }
+
+    /// Resolve a spell's leaf callback to its RE'd effect. `die` is the spell
+    /// template's base/die value, `m` the caster power.
+    fn apply_spell_effect(&mut self, callback: u16, die: i16, m: i16) -> String {
+        match callback {
+            25 | 21 => self.effect_light_burst(m), // light burst 1500+200·M
+            35 => self.effect_spell_bolt(die, m),  // cb35 elemental bolt
+            36 => self.effect_spell_hex(die, m),   // cb36 hex/curse
+            84 => self.effect_spell_steal(),       // cb84 thief steal
+            88 | 170 => self.effect_spell_summon(m), // cb88/170 summon
+            176 => "a deep fog rises up".to_string(), // cb176 fog (obscure vision)
+            94 => self.effect_cure_poison(m),
+            95 | 66 => self.effect_wand_heal(m),
+            _ => "the spell fizzles".to_string(),
+        }
+    }
+
+    /// cb35 elemental bolt (`0x2F61C`): typed damage `roll_sum(1, M/7+1, die)+2` to
+    /// the nearest visible monster (target resistance is 0 for a fresh actor).
+    fn effect_spell_bolt(&mut self, die: i16, m: i16) -> String {
+        let Some(t) = self.nearest_visible_monster() else {
+            return "there is no target in sight".to_string();
+        };
+        let count = (m / 7 + 1).max(1);
+        let mut dmg = 1i16;
+        for _ in 0..count {
+            dmg += self.rng.one_to(die.max(1) as u16) as i16;
+        }
+        dmg += 2;
+        let name = self.actor_display_name(t);
+        let (tx, ty) = (self.actors[t].x, self.actors[t].y);
+        self.actors[t].hit_points -= dmg;
+        if self.actors[t].hit_points <= 0 {
+            self.award_experience(t);
+            self.drop_remains(tx, ty);
+            format!("the bolt slays the {name}!")
+        } else {
+            format!("the bolt hits the {name} ({dmg} dmg)")
+        }
+    }
+
+    /// cb36 hex (`0x2FC35`): a curse dealing `die·M` damage to the nearest visible
+    /// monster (the status-bit portion needs the per-spell template flags).
+    fn effect_spell_hex(&mut self, die: i16, m: i16) -> String {
+        let Some(t) = self.nearest_visible_monster() else {
+            return "there is no target in sight".to_string();
+        };
+        let dmg = (die as i32 * m as i32 / 20).clamp(1, i16::MAX as i32) as i16;
+        let name = self.actor_display_name(t);
+        let (tx, ty) = (self.actors[t].x, self.actors[t].y);
+        self.actors[t].hit_points -= dmg;
+        if self.actors[t].hit_points <= 0 {
+            self.award_experience(t);
+            self.drop_remains(tx, ty);
+            format!("the hex withers the {name}!")
+        } else {
+            format!("you hex the {name} ({dmg} dmg)")
+        }
+    }
+
+    /// cb84 thief steal (`0x2ADE5`): `roll(100) < skill` to lift an item from the
+    /// target. Monsters carry no inventory in the runtime, so there is nothing to take.
+    fn effect_spell_steal(&mut self) -> String {
+        if self.nearest_visible_monster().is_some() {
+            "you reach out, but the monster carries nothing".to_string()
+        } else {
+            "there is no one to steal from".to_string()
+        }
+    }
+
+    /// cb88/cb170 summon (`0x12324`/`0x126C8`): spawn `clamp(M/6, 1, ..)` creatures.
+    /// The player summons allies, but the runtime has no ally faction (all non-player
+    /// actors are hostile), so this reports the summon without spawning hostiles.
+    fn effect_spell_summon(&mut self, m: i16) -> String {
+        let count = (m / 6).clamp(1, 8);
+        format!("you call for aid ({count} answer — but allies aren't yet a faction)")
+    }
+
+    /// The nearest monster in the player's line of sight (shared by throw + spells).
+    fn nearest_visible_monster(&self) -> Option<usize> {
+        let (px, py) = (
+            self.actors[self.player].x as i32,
+            self.actors[self.player].y as i32,
+        );
+        (0..self.actors.len())
+            .filter(|&j| j != self.player && self.actors[j].hit_points > 0)
+            .filter(|&j| {
+                let (cx, cy) = (self.actors[j].x as i32, self.actors[j].y as i32);
+                line_of_sight(&self.map, px, py, cx, cy)
+            })
+            .min_by_key(|&j| {
+                let (cx, cy) = (self.actors[j].x as i32, self.actors[j].y as i32);
+                (px - cx).pow(2) + (py - cy).pow(2)
+            })
     }
 
     /// The `disarm` command (`D`): safely remove a trap on or adjacent to the player.
@@ -1087,13 +1207,6 @@ impl Game {
     /// ability-table decode): lich (4), wraith (6), and the caster families (20, 21).
     fn is_ranged_caster(family: u8) -> bool {
         matches!(family, 4 | 6 | 20 | 21)
-    }
-
-    /// Townsperson class variants that carry innate spell abilities (can `cast`):
-    /// mage(2)/ranger(3)/illusionist(7)/necromancer(8)/alchemist(9)/thief(11)/
-    /// ninja(13)/druid(14)/v21 — the rest are pure-melee (0 innate spells).
-    fn class_can_cast(variant: u8) -> bool {
-        matches!(variant, 2 | 3 | 7 | 8 | 9 | 11 | 13 | 14 | 21)
     }
 
     /// The player actor.
