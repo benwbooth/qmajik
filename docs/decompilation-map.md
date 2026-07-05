@@ -2337,6 +2337,15 @@ translation.
   - `0774e` (157B): vertical scroll/bounds check — compares the map row `4057:000e`
     against `arg_06` and the graphics row counter `5194:09ab` against `0x35` (visible
     rows) to clamp scrolling. Scroll-clamp math is renderer reference.
+  - `372ff` (68B): screen mode setup — `3625:1249(0x0d)` mode select + C-runtime
+    init; render-layer entry (reimplemented).
+  - `370a5` (248B) / `36f9c` (265B): coordinate clip/draw — compare draw coordinate
+    `arg_06` against the screen-width bound `5194:099d` before drawing; clip math is
+    the renderer reference, the draw is the DOS blit boundary.
+  - `36be4` (296B): string draw at `(arg_06, arg_08)` from format `5194:0add`
+    (sprintf-like) — text render primitive; the port draws text separately.
+  - `37343` (342B): screen setup + panel draw — inits and draws via `0x719d`,
+    reading the layout counter `5194:09a9`. Render-layer panel primitive.
   - `0757e` (464B): screen-coordinate computation — `(4057:000c + 1) * screen_width
     (5194:09a3)` to map a viewport cell to a framebuffer offset, gated on `5194:0016`.
     The cell→framebuffer arithmetic is the renderer reference.
