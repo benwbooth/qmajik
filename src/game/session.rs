@@ -335,8 +335,8 @@ impl Session {
             }
         }
         // Every live actor as its composited pic sprite (actor `+0x2e` display code
-        // remapped via `[5194:0x24]` to a sprite index, blitted with its own colours,
-        // transparent where unset).
+        // remapped via `[5194:0x24]` to a sprite index, blitted with its own colours
+        // on an opaque black background).
         for a in self.game.actors.iter().filter(|a| a.hit_points > 0) {
             let (col, row) = (a.x as i32 - ox, a.y as i32 - oy);
             if col < 0
@@ -352,15 +352,16 @@ impl Session {
             };
             let ax_px = self.layout.origin_x + col * self.layout.tile_width as i32;
             let ay_px = self.layout.origin_y + row * self.layout.tile_height as i32;
+            // Actor sprites are drawn on an OPAQUE BLACK background (the original
+            // blits the pic tile with a solid black backdrop, not transparently
+            // over the terrain): unset sprite pixels paint black, not skipped.
             for sy in 0..sprite.height {
                 for sx in 0..sprite.width {
-                    if let Some(color) = sprite.pixel(sx, sy) {
-                        fb.set_pixel(
-                            ax_px + sx as i32,
-                            ay_px + sy as i32,
-                            EGA_PALETTE[color as usize],
-                        );
-                    }
+                    let color = sprite
+                        .pixel(sx, sy)
+                        .map(|c| EGA_PALETTE[c as usize])
+                        .unwrap_or(EGA_PALETTE[0]);
+                    fb.set_pixel(ax_px + sx as i32, ay_px + sy as i32, color);
                 }
             }
         }
