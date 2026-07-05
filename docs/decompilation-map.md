@@ -2867,6 +2867,10 @@ category (addresses confirmed non-game by segment/opcode class):
   blindness bit clear, current-actor vs monster message selection, and DOS
   return value `1` for an actually cleared status or `0` for the not-blind
   paths.
+- `qmajik::game::runtime::Game::effect_cure_blindness`: live runtime bridge for
+  selector `78`; it routes effect dispatch through `clear_blindness_status_effect`
+  so only actor status bit `+0x30 & 0x80` is cleared while unrelated status bits
+  survive.
 - `qmajik::game::trace::charmed_random_step_effect`: translated
   adventure-effect callback selector `37` as the charmed forced-step effect,
   including the 1-in-20 trigger roll, current-actor `you are still charmed`

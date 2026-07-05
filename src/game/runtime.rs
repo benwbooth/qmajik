@@ -21,7 +21,9 @@ use crate::game::movement::{plan_actor_tile_entry, ActorMapPosition, ActorTileEn
 use crate::game::rng::Rng;
 use crate::game::spawn::encounter_actor_generation_attempt_limit;
 use crate::game::trace::{
-    confused_random_step_effect, decay_timed_status_effect, ConfusedActorTargetLinks,
+    clear_blindness_status_effect, confused_random_step_effect, decay_timed_status_effect,
+    ClearBlindnessStatusMessage, ConfusedActorTargetLinks,
+    ADVENTURE_EFFECT_CALLBACK_CLEAR_BLINDNESS_SELECTOR,
     ADVENTURE_EFFECT_CALLBACK_CONFUSED_RANDOM_STEP_SELECTOR,
     ADVENTURE_EFFECT_CALLBACK_DECAY_TIMED_STATUS_SELECTOR,
 };
@@ -672,6 +674,9 @@ impl Game {
             88 => self.effect_spell_summon(m, 3),  // cb88 undead → skeletons
             170 => self.effect_spell_summon(m, 2), // cb170 beasts → rats
             176 => self.effect_spell_fog(),        // cb176 fog message roll
+            ADVENTURE_EFFECT_CALLBACK_CLEAR_BLINDNESS_SELECTOR => {
+                self.effect_cure_blindness(self.player)
+            }
             94 => self.effect_cure_poison(m),
             95 | 66 => self.effect_wand_heal(m),
             _ => "the spell fizzles".to_string(),
@@ -1083,6 +1088,23 @@ impl Game {
         } else {
             "you feel fine".to_string()
         }
+    }
+
+    /// Selector 78 (`0x27be5`): clear only the blindness bit in actor status byte
+    /// `+0x30`, preserving the rest of the status flags and using the callback's
+    /// current-actor vs monster message split.
+    fn effect_cure_blindness(&mut self, actor_index: usize) -> String {
+        let outcome = clear_blindness_status_effect(
+            &mut self.actors[actor_index].status_flags,
+            actor_index == self.player,
+        );
+        match outcome.message {
+            ClearBlindnessStatusMessage::PlayerCanSeeAgain => "you can see again!",
+            ClearBlindnessStatusMessage::MonsterCanSeeAgain => "the monster can see again",
+            ClearBlindnessStatusMessage::PlayerWasNotBlind => "you were not blind!",
+            ClearBlindnessStatusMessage::MonsterWasNotBlind => "it was not blind!",
+        }
+        .to_string()
     }
 
     /// Wand cb95 (`0x21F41`): heal the player by `MaxHP·m/30`, clamped to max HP.
@@ -2202,6 +2224,47 @@ mod tests {
 
         assert_eq!(msg, "the poison is reduced");
         assert_eq!(game.actors[game.player].child_effects[0].magnitude, 6);
+    }
+
+    #[test]
+    fn selector_78_cure_blindness_clears_player_blind_bit_only() {
+        let mut game = Game::new_level(0x1234);
+        game.actors[game.player].status_flags = ACTOR_STATUS_BLIND | ACTOR_STATUS_HAND_ITEM_BLOCK;
+
+        let msg = game.apply_spell_effect(ADVENTURE_EFFECT_CALLBACK_CLEAR_BLINDNESS_SELECTOR, 0, 0);
+
+        assert_eq!(msg, "you can see again!");
+        assert_eq!(
+            game.actors[game.player].status_flags,
+            ACTOR_STATUS_HAND_ITEM_BLOCK
+        );
+    }
+
+    #[test]
+    fn selector_78_cure_blindness_player_not_blind_reports_noop() {
+        let mut game = Game::new_level(0x1234);
+        game.actors[game.player].status_flags = ACTOR_STATUS_HAND_ITEM_BLOCK;
+
+        let msg = game.apply_spell_effect(ADVENTURE_EFFECT_CALLBACK_CLEAR_BLINDNESS_SELECTOR, 0, 0);
+
+        assert_eq!(msg, "you were not blind!");
+        assert_eq!(
+            game.actors[game.player].status_flags,
+            ACTOR_STATUS_HAND_ITEM_BLOCK
+        );
+    }
+
+    #[test]
+    fn selector_78_cure_blindness_monster_path_preserves_other_status_flags() {
+        let mut game = Game::new_level(0x1234);
+        let mut c = ActorRecord::at(game.player().x, game.player().y, CREATURE_ACTOR_TYPE);
+        c.status_flags = ACTOR_STATUS_BLIND | 0x20;
+        game.actors.push(c);
+
+        let msg = game.effect_cure_blindness(1);
+
+        assert_eq!(msg, "the monster can see again");
+        assert_eq!(game.actors[1].status_flags, 0x20);
     }
 
     #[test]
