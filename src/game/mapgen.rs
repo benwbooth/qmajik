@@ -156,6 +156,26 @@ pub fn region_walk(
     }
 }
 
+/// Faithful translation of the full-grid wall fill `095ab` — the level reset,
+/// called before `09e77`. Over the entire 100×50 grid it sets each tile to
+/// terrain `3` (soft wall) via `0af5:0afe` (`set_tile_word6_after_cleanup`) and
+/// clears any existing object (`+0x00` chain), feature (`+0x04`), and word2
+/// (`+0x02`) chains on the tile; on a freshly-built map those chain clears are
+/// no-ops. The DOS routine ends with a record-pool reset (`337f:0b6f`, boundary).
+pub fn fill_grid_wall(map: &mut GameMap, word0_table: &mut [Option<usize>]) {
+    let mut si: u16 = 0;
+    while (si as i16) < 0x64 {
+        let mut di: u16 = 0;
+        while (di as i16) < 0x32 {
+            map.set_tile_word6_after_cleanup(Position { x: si, y: di }, 3, word0_table);
+            // (feature `+0x04` and word2 `+0x02` chain clears here are no-ops on a
+            //  freshly-built map; the object `+0x00` clear is done by the setter.)
+            di = di.wrapping_add(1);
+        }
+        si = si.wrapping_add(1);
+    }
+}
+
 /// Faithful translation of the master level generator `09e77` (in progress). It
 /// fills the hard-wall border (`097c6` → [`border_fill`]), rolls `one_to(4)` and
 /// dispatches through `09e77`'s jump table to select a corridor style — roll 1 =
@@ -174,6 +194,9 @@ pub fn generate_map(
     rng: &mut Rng,
     map_size_param: u16,
 ) {
+    // The generation caller (0xae6a) fills the whole grid with wall (095ab)
+    // before 09e77 carves through it; sequence it here for a self-contained cave.
+    fill_grid_wall(map, word0_table);
     border_fill(map, word0_table);
     // one_to(4) -> jump table [cs:0x29cc]: roll 1 = no walk, 2/3/4 = style 1/2/3.
     let style = match rng.one_to(4) {

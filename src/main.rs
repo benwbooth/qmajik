@@ -114,24 +114,39 @@ fn run() -> Result<(), Box<dyn Error>> {
             let mut map = GameMap::new();
             let mut word0_table = vec![None; 0x12c];
             generate_map(&mut map, &mut word0_table, &mut Rng::new(0x1234), 0x14);
-            let (cols, rows) = (40u32, 24u32);
-            let layout = ViewportLayout {
-                origin_x: 0,
-                origin_y: 0,
-                cols,
-                rows,
-                tile_width: tw,
-                tile_height: th,
-            };
-            let mut fb = Framebuffer::new(cols * tw, rows * th);
-            fb.clear(EGA_PALETTE[0]);
-            render_terrain_viewport(&mut fb, &layout, &tiles, &EGA_PALETTE, |col, row| {
-                let pos = Position {
-                    x: col as u16,
-                    y: row as u16,
-                };
-                map.tile_cell(pos).map(|c| terrain_tile_index(c.word6))
-            });
+            let (cols, rows) = (100u32, 50u32);
+            let _ = terrain_tile_index; // (tile render available; debug view below)
+                                        // Debug view: colour each cell by its terrain code so the cave
+                                        // structure is visible — floor(2)=black, wall(3)=grey, hard-wall(8)=blue.
+            let scale = 6u32;
+            let mut fb = Framebuffer::new(cols * scale, rows * scale);
+            for row in 0..rows {
+                for col in 0..cols {
+                    let code = map
+                        .tile_cell(Position {
+                            x: col as u16,
+                            y: row as u16,
+                        })
+                        .map(|c| c.word6)
+                        .unwrap_or(0);
+                    let color = match code {
+                        2 => [0x00, 0x00, 0x00, 0xff],
+                        3 => [0x88, 0x88, 0x88, 0xff],
+                        8 => [0x00, 0x00, 0xaa, 0xff],
+                        _ => [0x22, 0x00, 0x00, 0xff],
+                    };
+                    for dy in 0..scale {
+                        for dx in 0..scale {
+                            fb.set_pixel(
+                                (col * scale + dx) as i32,
+                                (row * scale + dy) as i32,
+                                color,
+                            );
+                        }
+                    }
+                }
+            }
+            let _ = (tw, th, tiles);
             write_rgba_png_file(&out, fb.width, fb.height, &fb.pixels)?;
             println!("{out}  {}x{}", fb.width, fb.height);
         }
