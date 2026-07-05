@@ -2105,6 +2105,19 @@ translation.
   `0x69`, or ESC (`0x1b`); ESC returns `0` (cancel), the other two continue to the
   command body. The accept-key set is the only logic; the message and key read are
   input/UI boundaries (the port drives input separately).
+- `06979` (DS `4057`, 195B): free-list record allocator. Analyzed; the allocator
+  counterpart to the free helper `337f:0767`. It pops a record from the global
+  free pool `4057:0123` (setting the pool head to the popped node's `+0x00/+0x02`
+  next, decrementing the free count `4057:00fe`) and returns it; when the pool is
+  empty it allocates a fresh `0x1c`-byte record via `1bbc:1433`. This is the
+  memory-management primitive the port models with normal Rust allocation (as in
+  `clone_stackable_item_record`) — a boundary, not gameplay state.
+- `08b1e` (DS `409f`, 172B): random directional burst. Analyzed; it rolls a burst
+  count `one_to_inclusive(5) + 5` (range `6..=10`) and then repeats a random step
+  (`one_to_inclusive(9)`, rerolling the center direction `5` — the same selection
+  as `plan_random_step_direction`) that many times, applying each step. The count
+  formula and the reroll-5 direction selection are the gameplay logic; the per-step
+  action is a boundary.
 - `068ae` (DS `4057`): record constructor. Fully analyzed; pending the owning
   record type (offset-named fields). It allocates a record (`0x41d:27a9`), sets
   `+0x08 = [4057:011e] + arg_14` (id counter + offset), `+0x0a = arg_06`,
