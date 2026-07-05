@@ -4,6 +4,7 @@
 //! disassembly, exactly like the rest of the port — NOT reconstructed.
 
 use crate::game::map::{GameMap, Position};
+use crate::game::rng::Rng;
 
 /// Open floor terrain code (`word6`); an actor may stand here.
 pub const FLOOR: u16 = 2;
@@ -51,6 +52,107 @@ pub fn border_fill(map: &mut GameMap, word0_table: &mut [Option<usize>]) {
         map.set_tile_word6_after_cleanup(Position { x: 0, y: si }, 8, word0_table);
         map.set_tile_word6_after_cleanup(Position { x: 0x63, y: si }, 8, word0_table);
         si = si.wrapping_add(1);
+    }
+}
+
+/// Roll a fresh walk direction for a generation `style`, faithful to `0x9073`'s
+/// per-style direction picks (`3eff:1e` random `%` a modulus, scaled):
+/// - style 1: `(r % 4) * 2 + 2` → `{2,4,6,8}` (cardinal-heavy even steps);
+/// - style 2: `(r % 4) * 2 + 1`, re-rolled if it lands on 5 → `{1,3,7}`;
+/// - style 3: `(r % 9) + 1`, re-rolled if 5 → `{1,2,3,4,6,7,8,9}`.
+fn roll_walk_direction(style: u16, rng: &mut Rng) -> u16 {
+    match style {
+        1 => (rng.next_raw() % 4) * 2 + 2,
+        2 => loop {
+            let s = (rng.next_raw() % 4) * 2 + 1;
+            if s != 5 {
+                return s;
+            }
+        },
+        3 => loop {
+            let s = (rng.next_raw() % 9) + 1;
+            if s != 5 {
+                return s;
+            }
+        },
+        _ => 0,
+    }
+}
+
+/// Faithful translation of the region generator `0x9073` — a corridor-carving
+/// random walk that produces the level's floor. Terrain effect only; the
+/// `0d01:000d` object placements it also performs are the object subsystem (a
+/// boundary, wired separately), and the `3eff:1e` random source is the port's
+/// seeded [`Rng`].
+///
+/// `style` (1/2/3) selects the direction distribution; `count_param` is the walk
+/// length (`0` → derived `map_size_param * 0x32 + 0x64`). The walk starts at
+/// `(50, 25)`. Each step it probes the next cell with [`walk_step_blocked`]: if
+/// clear it advances by the keypad delta and carves floor (`word6 = 2`); if
+/// blocked it re-rolls the direction and, after 16 consecutive blocks, teleports
+/// to a random existing-floor tile with no object chain (re-anchoring to branch
+/// the corridor). Runs `count` steps.
+pub fn region_walk(
+    map: &mut GameMap,
+    word0_table: &[Option<usize>],
+    rng: &mut Rng,
+    style: u16,
+    count_param: u16,
+    map_size_param: u16,
+) {
+    let count = if count_param != 0 {
+        count_param as i32
+    } else {
+        map_size_param as i32 * 0x32 + 0x64
+    };
+    let mut x: i16 = 0x32; // di
+    let mut y: i16 = 0x19; // bp-0xc
+    let mut stuck: i32 = 0; // bp-0xa
+    let mut dir = roll_walk_direction(style, rng);
+    let mut steps: i32 = 0;
+
+    while steps < count {
+        let next_x = x + KEYPAD_DX[(dir as usize) & 0xf];
+        let next_y = y + KEYPAD_DY[(dir as usize) & 0xf];
+        if walk_step_blocked(map, next_x, next_y, dir, FLOOR) {
+            // Blocked: re-roll and count toward a stuck teleport.
+            dir = roll_walk_direction(style, rng);
+            stuck += 1;
+            if stuck > 0x10 {
+                stuck = 0;
+                // Teleport to a random floor tile with no object chain.
+                loop {
+                    let tx = (rng.next_raw() % 0x60) as i16 + 2;
+                    let ty = (rng.next_raw() % 0x2e) as i16 + 2;
+                    let on_floor = word6_at(map, tx, ty) == FLOOR;
+                    let has_object = map
+                        .tile_cell(Position {
+                            x: tx as u16,
+                            y: ty as u16,
+                        })
+                        .map(|c| {
+                            crate::game::map::map_tile_object_chain_head(c, word0_table).is_some()
+                        })
+                        .unwrap_or(false);
+                    if on_floor && !has_object {
+                        x = tx;
+                        y = ty;
+                        break;
+                    }
+                }
+                // (object placement `0d01:000d` here is the object subsystem)
+            }
+        } else {
+            // Clear: advance and carve floor.
+            x += KEYPAD_DX[(dir as usize) & 0xf];
+            y += KEYPAD_DY[(dir as usize) & 0xf];
+            if let (Ok(ux), Ok(uy)) = (u16::try_from(x), u16::try_from(y)) {
+                map.set_tile_word6(Position { x: ux, y: uy }, FLOOR);
+            }
+            // (probabilistic object placement `0d01:000d` here, scaled by map size)
+            dir = roll_walk_direction(style, rng);
+        }
+        steps += 1;
     }
 }
 
@@ -150,6 +252,48 @@ mod tests {
         assert!(walk_step_blocked(&map2, 50, 25, 6, WALL));
         // Direction 5 (center) is always clear.
         assert!(!walk_step_blocked(&map2, 50, 25, 5, WALL));
+    }
+
+    #[test]
+    fn region_walk_carves_connected_floor() {
+        use crate::game::rng::Rng;
+        let mut map = GameMap::new();
+        let mut word0_table = vec![None; 0x12c];
+        let mut rng = Rng::new(0x9073);
+        // The master runs the border fill first, which contains the walk.
+        border_fill(&mut map, &mut word0_table);
+        // Walk carves floor (2) starting from (50,25).
+        region_walk(&mut map, &word0_table, &mut rng, 3, 600, 0x14);
+        let floor = (2u16..0x62)
+            .flat_map(|x| (2u16..0x30).map(move |y| (x, y)))
+            .filter(|&(x, y)| code_at(&map, x, y) == FLOOR)
+            .count();
+        assert!(floor > 50, "walk should carve floor corridors, got {floor}");
+        // The start cell region is floor (carved on first clear step).
+        // Flood from a known-carved cell reaches a connected corridor.
+        let start = (2u16..0x62)
+            .flat_map(|x| (2u16..0x30).map(move |y| (x, y)))
+            .find(|&(x, y)| code_at(&map, x, y) == FLOOR)
+            .expect("some floor carved");
+        let mut seen = std::collections::HashSet::new();
+        let mut stack = vec![start];
+        while let Some((px, py)) = stack.pop() {
+            if !seen.insert((px, py)) {
+                continue;
+            }
+            // 8-connectivity: the walk carves diagonal corridors and the game
+            // allows diagonal movement.
+            for dx in -1i16..=1 {
+                for dy in -1i16..=1 {
+                    let nx = px as i16 + dx;
+                    let ny = py as i16 + dy;
+                    if nx >= 0 && ny >= 0 && code_at(&map, nx as u16, ny as u16) == FLOOR {
+                        stack.push((nx as u16, ny as u16));
+                    }
+                }
+            }
+        }
+        assert!(seen.len() > 20, "carved floor should be connected");
     }
 
     #[test]
