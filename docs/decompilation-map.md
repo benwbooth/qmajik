@@ -1686,6 +1686,13 @@ translation.
   that is null or the entity's flag byte `+0x2d` has the hidden bit `0x80` set it
   does nothing, otherwise it plans a placement call (`0x21b3:0229`, a boundary)
   for the entity at its position bytes `+0x2b/+0x2c` with byte `+0x2e`.
+- `qmajik::game::item_action::plan_periodic_drain`: translation of the
+  periodic-drain effect `2e355`. It scales the actor stat byte `+0x2a` by the
+  kind-`0x0b` effect's magnitude `+0x12`, truncates the product to 16 bits,
+  signed-divides by `1000`, and subtracts that from the actor resource pool
+  (`+0x14` field `+0x10`, wrapping); a negative result flags depletion (the DOS
+  routine then calls the depletion handler `0f48:1a4b` and a current-player UI
+  update, both boundaries; the visual `0x0405` is emitted upstream).
 - `qmajik::game::item_action::{sum_effect_magnitudes_by_kind,
   total_effect_magnitude_of_kind}`: translation of the effect-magnitude
   aggregator `2d25c`. It totals the magnitudes `+0x12` of every effect of a given

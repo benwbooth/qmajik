@@ -628,6 +628,44 @@ pub const EFFECT_CALLBACK_DISPATCH_KIND: u16 = 0x0408;
 pub const COMBINED_EFFECT_CODE_A: u16 = 0x0412;
 pub const COMBINED_EFFECT_CODE_B: u16 = 0x040e;
 
+/// Divisor applied to the scaled drain amount in the periodic-drain effect
+/// `2e355` (`idiv 0x3e8`).
+pub const PERIODIC_DRAIN_DIVISOR: i16 = 1000;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct PeriodicDrainOutcome {
+    /// `(actor_stat * effect_magnitude)` truncated to 16 bits, signed-divided by
+    /// `1000`.
+    pub damage: i16,
+    /// Resource pool `+0x10` after subtracting the damage (wrapping).
+    pub pool_after: i16,
+    /// True when the pool dropped below `0` (triggers depletion `0f48:1a4b`).
+    pub depleted: bool,
+}
+
+/// Translation of the periodic-drain effect `2e355`. It scales the actor stat
+/// byte `+0x2a` by the found effect's magnitude `+0x12` (the kind-`0x0b` effect),
+/// truncates the product to 16 bits, signed-divides by `1000`, and subtracts that
+/// from the actor resource pool at `+0x14` field `+0x10` (wrapping). When the pool
+/// goes negative the DOS routine invokes the depletion handler (`0f48:1a4b`,
+/// boundary) and, for the current player, a UI update — both boundaries. The
+/// visual effect `0x0405` is also emitted upstream.
+pub fn plan_periodic_drain(
+    actor_stat: u16,
+    effect_magnitude: u16,
+    pool_before: i16,
+) -> PeriodicDrainOutcome {
+    let product = actor_stat.wrapping_mul(effect_magnitude) as i16;
+    let damage = product.wrapping_div(PERIODIC_DRAIN_DIVISOR);
+    let pool_after = pool_before.wrapping_sub(damage);
+
+    PeriodicDrainOutcome {
+        damage,
+        pool_after,
+        depleted: pool_after < 0,
+    }
+}
+
 /// Sum of the magnitude words `+0x12` of every effect in a child-effect list
 /// whose `effect_code` (`+0x0e`) matches `effect_code`. Mirrors the DOS
 /// nested-search-then-add loop (`41d:2693` from each cursor, advancing past each
@@ -4271,6 +4309,28 @@ mod tests {
         // 0x99, ignored) = 12.
         let total = total_effect_magnitude_of_kind(&effects, &items, Some(0), Some(0), 0x0030);
         assert_eq!(total, 12);
+    }
+
+    #[test]
+    fn periodic_drain_scales_and_depletes() {
+        // stat 100 * magnitude 50 = 5000 / 1000 = 5 damage; pool 20 -> 15.
+        assert_eq!(
+            plan_periodic_drain(100, 50, 20),
+            PeriodicDrainOutcome {
+                damage: 5,
+                pool_after: 15,
+                depleted: false,
+            }
+        );
+        // stat 100 * magnitude 250 = 25000 / 1000 = 25 damage; pool 20 -> -5, depleted.
+        assert_eq!(
+            plan_periodic_drain(100, 250, 20),
+            PeriodicDrainOutcome {
+                damage: 25,
+                pool_after: -5,
+                depleted: true,
+            }
+        );
     }
 
     #[test]
