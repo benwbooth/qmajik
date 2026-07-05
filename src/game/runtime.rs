@@ -181,6 +181,11 @@ pub struct Game {
     /// The global turn tick (`[4057:0x11e]`) — the scheduler acts each actor on the
     /// tick matching its `sched_next`, pacing fast vs slow monsters.
     pub world_tick: u16,
+    /// The player's accumulated experience (body `+0x14/+0x16` dword), awarded per
+    /// kill. Levelling needs the `progression.rs` threshold, which at level 20 is
+    /// millions of XP — a single depth-75 level never reaches it (faithful to the
+    /// one-level game) — so this tracks/displays progress rather than levelling.
+    pub experience: u32,
 }
 
 impl Game {
@@ -233,6 +238,7 @@ impl Game {
             inventory: Vec::new(),
             equipped: Vec::new(),
             world_tick: 0,
+            experience: 0,
         };
         // Starting equipment carried in the pack (`0x39F6B`+): 1 weapon (kind 2),
         // 4 armor (kind 3), 10 jewelry (kind 1) — random variants, param 23..30.
@@ -477,6 +483,18 @@ impl Game {
         }
     }
 
+    /// Award the slain actor's experience to the player (its variant's `+0x0e` XP
+    /// value from the encounter table).
+    fn award_experience(&mut self, slain: usize) {
+        let a = &self.actors[slain];
+        let xp = MONSTER_FAMILIES
+            .get(a.actor_type as usize)
+            .and_then(|f| f.variants.get(a.actor_variant as usize))
+            .map(|v| v.xp)
+            .unwrap_or(0);
+        self.experience = self.experience.saturating_add(xp);
+    }
+
     /// The use-kind of an inventory item (from its decoded descriptor category).
     fn item_use(item: &Item) -> ItemUse {
         ITEM_GROUPS[item.kind as usize]
@@ -698,6 +716,7 @@ impl Game {
                     if hp_after <= 0 {
                         let (tx, ty) = (self.actors[target].x, self.actors[target].y);
                         self.drop_remains(tx, ty); // leave a corpse
+                        self.award_experience(target); // XP for the kill
                         format!("you slay the {name}!")
                     } else {
                         format!("you {} the {name}", Self::wound_phrase(max, hp_after))

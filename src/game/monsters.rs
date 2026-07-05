@@ -1,11 +1,11 @@
 //! Monster family table, decoded from MAJIK.EXE's encounter-definition records
 //! (22 group records at flat 0x48E94 -> arrays of 50-byte variant definitions).
-//! Offsets: name +0, HP +8 d +A + +C, glyph +0x12, min-depth +0x15, move-delay
-//! +0x16, phys +0x17, combat +0x19, to-hit +0x1D, damage +0x1E, absorb +0x1F,
-//! scaled-profile flag +0x2E bit 0 (power scales stats). Stat bytes are the
-//! effect_score bases the melee formulas (34f9:00dd, 337f:0ea3) read. Generated.
+//! Offsets: name +0, HP +8 d +A + +C, XP +0x0E (dword), glyph +0x12, min-depth
+//! +0x15, move-delay +0x16, phys +0x17, combat +0x19, to-hit +0x1D, damage +0x1E,
+//! absorb +0x1F, scaled-profile +0x2E bit 0. Stat bytes are the effect_score bases
+//! the melee formulas (34f9:00dd, 337f:0ea3) read. Generated, not hand-written.
 
-/// One monster variant: display glyph, spawn depth, name, and combat stats.
+/// One monster variant: display glyph, spawn depth, name, combat stats, XP award.
 #[derive(Debug, Clone, Copy)]
 pub struct MonsterVariant {
     pub glyph: u8,
@@ -21,6 +21,7 @@ pub struct MonsterVariant {
     pub absorb: u8,
     pub move_delay: u8,
     pub scaled_profile: bool,
+    pub xp: u32,
 }
 
 /// One monster family (kind 0..=21): its name and depth-ordered variants.
@@ -45,6 +46,7 @@ const TOWNSPERSON_0: [MonsterVariant; 26] = [
         absorb: 10,
         move_delay: 10,
         scaled_profile: false,
+        xp: 1,
     },
     MonsterVariant {
         glyph: 0x46,
@@ -60,6 +62,7 @@ const TOWNSPERSON_0: [MonsterVariant; 26] = [
         absorb: 25,
         move_delay: 9,
         scaled_profile: true,
+        xp: 100,
     },
     MonsterVariant {
         glyph: 0x49,
@@ -75,6 +78,7 @@ const TOWNSPERSON_0: [MonsterVariant; 26] = [
         absorb: 15,
         move_delay: 10,
         scaled_profile: true,
+        xp: 100,
     },
     MonsterVariant {
         glyph: 0x46,
@@ -90,6 +94,7 @@ const TOWNSPERSON_0: [MonsterVariant; 26] = [
         absorb: 25,
         move_delay: 9,
         scaled_profile: true,
+        xp: 100,
     },
     MonsterVariant {
         glyph: 0x46,
@@ -105,6 +110,7 @@ const TOWNSPERSON_0: [MonsterVariant; 26] = [
         absorb: 35,
         move_delay: 8,
         scaled_profile: true,
+        xp: 100,
     },
     MonsterVariant {
         glyph: 0x46,
@@ -120,6 +126,7 @@ const TOWNSPERSON_0: [MonsterVariant; 26] = [
         absorb: 35,
         move_delay: 9,
         scaled_profile: true,
+        xp: 100,
     },
     MonsterVariant {
         glyph: 0x48,
@@ -135,6 +142,7 @@ const TOWNSPERSON_0: [MonsterVariant; 26] = [
         absorb: 30,
         move_delay: 8,
         scaled_profile: true,
+        xp: 100,
     },
     MonsterVariant {
         glyph: 0x40,
@@ -150,6 +158,7 @@ const TOWNSPERSON_0: [MonsterVariant; 26] = [
         absorb: 35,
         move_delay: 10,
         scaled_profile: true,
+        xp: 100,
     },
     MonsterVariant {
         glyph: 0x49,
@@ -165,6 +174,7 @@ const TOWNSPERSON_0: [MonsterVariant; 26] = [
         absorb: 25,
         move_delay: 10,
         scaled_profile: true,
+        xp: 100,
     },
     MonsterVariant {
         glyph: 0x49,
@@ -180,6 +190,7 @@ const TOWNSPERSON_0: [MonsterVariant; 26] = [
         absorb: 25,
         move_delay: 10,
         scaled_profile: true,
+        xp: 100,
     },
     MonsterVariant {
         glyph: 0x46,
@@ -195,6 +206,7 @@ const TOWNSPERSON_0: [MonsterVariant; 26] = [
         absorb: 45,
         move_delay: 9,
         scaled_profile: true,
+        xp: 100,
     },
     MonsterVariant {
         glyph: 0x40,
@@ -210,6 +222,7 @@ const TOWNSPERSON_0: [MonsterVariant; 26] = [
         absorb: 40,
         move_delay: 8,
         scaled_profile: true,
+        xp: 100,
     },
     MonsterVariant {
         glyph: 0x48,
@@ -225,6 +238,7 @@ const TOWNSPERSON_0: [MonsterVariant; 26] = [
         absorb: 35,
         move_delay: 10,
         scaled_profile: true,
+        xp: 100,
     },
     MonsterVariant {
         glyph: 0x40,
@@ -240,6 +254,7 @@ const TOWNSPERSON_0: [MonsterVariant; 26] = [
         absorb: 55,
         move_delay: 8,
         scaled_profile: true,
+        xp: 200,
     },
     MonsterVariant {
         glyph: 0x48,
@@ -255,6 +270,7 @@ const TOWNSPERSON_0: [MonsterVariant; 26] = [
         absorb: 45,
         move_delay: 10,
         scaled_profile: true,
+        xp: 100,
     },
     MonsterVariant {
         glyph: 0x48,
@@ -270,6 +286,7 @@ const TOWNSPERSON_0: [MonsterVariant; 26] = [
         absorb: 55,
         move_delay: 9,
         scaled_profile: true,
+        xp: 200,
     },
     MonsterVariant {
         glyph: 0x46,
@@ -285,6 +302,7 @@ const TOWNSPERSON_0: [MonsterVariant; 26] = [
         absorb: 55,
         move_delay: 8,
         scaled_profile: true,
+        xp: 100,
     },
     MonsterVariant {
         glyph: 0x40,
@@ -300,6 +318,7 @@ const TOWNSPERSON_0: [MonsterVariant; 26] = [
         absorb: 55,
         move_delay: 8,
         scaled_profile: true,
+        xp: 100,
     },
     MonsterVariant {
         glyph: 0x46,
@@ -315,6 +334,7 @@ const TOWNSPERSON_0: [MonsterVariant; 26] = [
         absorb: 55,
         move_delay: 7,
         scaled_profile: true,
+        xp: 100,
     },
     MonsterVariant {
         glyph: 0x46,
@@ -330,6 +350,7 @@ const TOWNSPERSON_0: [MonsterVariant; 26] = [
         absorb: 45,
         move_delay: 5,
         scaled_profile: true,
+        xp: 100,
     },
     MonsterVariant {
         glyph: 0x48,
@@ -345,6 +366,7 @@ const TOWNSPERSON_0: [MonsterVariant; 26] = [
         absorb: 55,
         move_delay: 8,
         scaled_profile: true,
+        xp: 100,
     },
     MonsterVariant {
         glyph: 0x46,
@@ -360,6 +382,7 @@ const TOWNSPERSON_0: [MonsterVariant; 26] = [
         absorb: 65,
         move_delay: 9,
         scaled_profile: true,
+        xp: 200,
     },
     MonsterVariant {
         glyph: 0x48,
@@ -375,6 +398,7 @@ const TOWNSPERSON_0: [MonsterVariant; 26] = [
         absorb: 55,
         move_delay: 5,
         scaled_profile: true,
+        xp: 100,
     },
     MonsterVariant {
         glyph: 0x48,
@@ -390,6 +414,7 @@ const TOWNSPERSON_0: [MonsterVariant; 26] = [
         absorb: 60,
         move_delay: 8,
         scaled_profile: true,
+        xp: 200,
     },
     MonsterVariant {
         glyph: 0x40,
@@ -405,6 +430,7 @@ const TOWNSPERSON_0: [MonsterVariant; 26] = [
         absorb: 55,
         move_delay: 7,
         scaled_profile: true,
+        xp: 700,
     },
     MonsterVariant {
         glyph: 0x40,
@@ -420,6 +446,7 @@ const TOWNSPERSON_0: [MonsterVariant; 26] = [
         absorb: 55,
         move_delay: 4,
         scaled_profile: true,
+        xp: 1200,
     },
 ];
 const MOLD_1: [MonsterVariant; 9] = [
@@ -437,6 +464,7 @@ const MOLD_1: [MonsterVariant; 9] = [
         absorb: 5,
         move_delay: 10,
         scaled_profile: false,
+        xp: 5,
     },
     MonsterVariant {
         glyph: 0x6d,
@@ -452,6 +480,7 @@ const MOLD_1: [MonsterVariant; 9] = [
         absorb: 5,
         move_delay: 10,
         scaled_profile: false,
+        xp: 5,
     },
     MonsterVariant {
         glyph: 0x6d,
@@ -467,6 +496,7 @@ const MOLD_1: [MonsterVariant; 9] = [
         absorb: 5,
         move_delay: 10,
         scaled_profile: false,
+        xp: 5,
     },
     MonsterVariant {
         glyph: 0x6d,
@@ -482,6 +512,7 @@ const MOLD_1: [MonsterVariant; 9] = [
         absorb: 5,
         move_delay: 10,
         scaled_profile: false,
+        xp: 10,
     },
     MonsterVariant {
         glyph: 0x6d,
@@ -497,6 +528,7 @@ const MOLD_1: [MonsterVariant; 9] = [
         absorb: 5,
         move_delay: 10,
         scaled_profile: false,
+        xp: 10,
     },
     MonsterVariant {
         glyph: 0x6d,
@@ -512,6 +544,7 @@ const MOLD_1: [MonsterVariant; 9] = [
         absorb: 5,
         move_delay: 10,
         scaled_profile: false,
+        xp: 10,
     },
     MonsterVariant {
         glyph: 0x6d,
@@ -527,6 +560,7 @@ const MOLD_1: [MonsterVariant; 9] = [
         absorb: 5,
         move_delay: 10,
         scaled_profile: false,
+        xp: 20,
     },
     MonsterVariant {
         glyph: 0x6d,
@@ -542,6 +576,7 @@ const MOLD_1: [MonsterVariant; 9] = [
         absorb: 2,
         move_delay: 10,
         scaled_profile: false,
+        xp: 100,
     },
     MonsterVariant {
         glyph: 0x6d,
@@ -557,6 +592,7 @@ const MOLD_1: [MonsterVariant; 9] = [
         absorb: 2,
         move_delay: 25,
         scaled_profile: false,
+        xp: 100,
     },
 ];
 const RAT_2: [MonsterVariant; 20] = [
@@ -574,6 +610,7 @@ const RAT_2: [MonsterVariant; 20] = [
         absorb: 5,
         move_delay: 7,
         scaled_profile: true,
+        xp: 2,
     },
     MonsterVariant {
         glyph: 0x62,
@@ -589,6 +626,7 @@ const RAT_2: [MonsterVariant; 20] = [
         absorb: 10,
         move_delay: 5,
         scaled_profile: true,
+        xp: 2,
     },
     MonsterVariant {
         glyph: 0x61,
@@ -604,6 +642,7 @@ const RAT_2: [MonsterVariant; 20] = [
         absorb: 8,
         move_delay: 7,
         scaled_profile: true,
+        xp: 3,
     },
     MonsterVariant {
         glyph: 0x61,
@@ -619,6 +658,7 @@ const RAT_2: [MonsterVariant; 20] = [
         absorb: 7,
         move_delay: 8,
         scaled_profile: true,
+        xp: 25,
     },
     MonsterVariant {
         glyph: 0x61,
@@ -634,6 +674,7 @@ const RAT_2: [MonsterVariant; 20] = [
         absorb: 12,
         move_delay: 7,
         scaled_profile: true,
+        xp: 25,
     },
     MonsterVariant {
         glyph: 0x61,
@@ -649,6 +690,7 @@ const RAT_2: [MonsterVariant; 20] = [
         absorb: 15,
         move_delay: 7,
         scaled_profile: true,
+        xp: 40,
     },
     MonsterVariant {
         glyph: 0x61,
@@ -664,6 +706,7 @@ const RAT_2: [MonsterVariant; 20] = [
         absorb: 15,
         move_delay: 7,
         scaled_profile: true,
+        xp: 75,
     },
     MonsterVariant {
         glyph: 0x61,
@@ -679,6 +722,7 @@ const RAT_2: [MonsterVariant; 20] = [
         absorb: 20,
         move_delay: 5,
         scaled_profile: true,
+        xp: 500,
     },
     MonsterVariant {
         glyph: 0x61,
@@ -694,6 +738,7 @@ const RAT_2: [MonsterVariant; 20] = [
         absorb: 20,
         move_delay: 5,
         scaled_profile: true,
+        xp: 500,
     },
     MonsterVariant {
         glyph: 0x61,
@@ -709,6 +754,7 @@ const RAT_2: [MonsterVariant; 20] = [
         absorb: 15,
         move_delay: 7,
         scaled_profile: true,
+        xp: 500,
     },
     MonsterVariant {
         glyph: 0x61,
@@ -724,6 +770,7 @@ const RAT_2: [MonsterVariant; 20] = [
         absorb: 15,
         move_delay: 6,
         scaled_profile: true,
+        xp: 500,
     },
     MonsterVariant {
         glyph: 0x61,
@@ -739,6 +786,7 @@ const RAT_2: [MonsterVariant; 20] = [
         absorb: 15,
         move_delay: 5,
         scaled_profile: true,
+        xp: 500,
     },
     MonsterVariant {
         glyph: 0x61,
@@ -754,6 +802,7 @@ const RAT_2: [MonsterVariant; 20] = [
         absorb: 25,
         move_delay: 4,
         scaled_profile: true,
+        xp: 1000,
     },
     MonsterVariant {
         glyph: 0x61,
@@ -769,6 +818,7 @@ const RAT_2: [MonsterVariant; 20] = [
         absorb: 25,
         move_delay: 4,
         scaled_profile: true,
+        xp: 1000,
     },
     MonsterVariant {
         glyph: 0x61,
@@ -784,6 +834,7 @@ const RAT_2: [MonsterVariant; 20] = [
         absorb: 25,
         move_delay: 4,
         scaled_profile: true,
+        xp: 1000,
     },
     MonsterVariant {
         glyph: 0x61,
@@ -799,6 +850,7 @@ const RAT_2: [MonsterVariant; 20] = [
         absorb: 25,
         move_delay: 4,
         scaled_profile: true,
+        xp: 1000,
     },
     MonsterVariant {
         glyph: 0x61,
@@ -814,6 +866,7 @@ const RAT_2: [MonsterVariant; 20] = [
         absorb: 25,
         move_delay: 4,
         scaled_profile: true,
+        xp: 1000,
     },
     MonsterVariant {
         glyph: 0x61,
@@ -829,6 +882,7 @@ const RAT_2: [MonsterVariant; 20] = [
         absorb: 50,
         move_delay: 4,
         scaled_profile: true,
+        xp: 1000,
     },
     MonsterVariant {
         glyph: 0x61,
@@ -844,6 +898,7 @@ const RAT_2: [MonsterVariant; 20] = [
         absorb: 55,
         move_delay: 4,
         scaled_profile: true,
+        xp: 8000,
     },
     MonsterVariant {
         glyph: 0x61,
@@ -859,6 +914,7 @@ const RAT_2: [MonsterVariant; 20] = [
         absorb: 45,
         move_delay: 3,
         scaled_profile: true,
+        xp: 10000,
     },
 ];
 const SKELETON_3: [MonsterVariant; 7] = [
@@ -876,6 +932,7 @@ const SKELETON_3: [MonsterVariant; 7] = [
         absorb: 10,
         move_delay: 5,
         scaled_profile: true,
+        xp: 50,
     },
     MonsterVariant {
         glyph: 0x55,
@@ -891,6 +948,7 @@ const SKELETON_3: [MonsterVariant; 7] = [
         absorb: 7,
         move_delay: 10,
         scaled_profile: true,
+        xp: 50,
     },
     MonsterVariant {
         glyph: 0x55,
@@ -906,6 +964,7 @@ const SKELETON_3: [MonsterVariant; 7] = [
         absorb: 15,
         move_delay: 8,
         scaled_profile: true,
+        xp: 100,
     },
     MonsterVariant {
         glyph: 0x55,
@@ -921,6 +980,7 @@ const SKELETON_3: [MonsterVariant; 7] = [
         absorb: 25,
         move_delay: 8,
         scaled_profile: true,
+        xp: 100,
     },
     MonsterVariant {
         glyph: 0x46,
@@ -936,6 +996,7 @@ const SKELETON_3: [MonsterVariant; 7] = [
         absorb: 55,
         move_delay: 4,
         scaled_profile: false,
+        xp: 220,
     },
     MonsterVariant {
         glyph: 0x48,
@@ -951,6 +1012,7 @@ const SKELETON_3: [MonsterVariant; 7] = [
         absorb: 45,
         move_delay: 5,
         scaled_profile: false,
+        xp: 220,
     },
     MonsterVariant {
         glyph: 0x55,
@@ -966,6 +1028,7 @@ const SKELETON_3: [MonsterVariant; 7] = [
         absorb: 65,
         move_delay: 3,
         scaled_profile: false,
+        xp: 3000,
     },
 ];
 const LICH_4: [MonsterVariant; 6] = [
@@ -983,6 +1046,7 @@ const LICH_4: [MonsterVariant; 6] = [
         absorb: 35,
         move_delay: 7,
         scaled_profile: false,
+        xp: 700,
     },
     MonsterVariant {
         glyph: 0x4c,
@@ -998,6 +1062,7 @@ const LICH_4: [MonsterVariant; 6] = [
         absorb: 45,
         move_delay: 4,
         scaled_profile: false,
+        xp: 5000,
     },
     MonsterVariant {
         glyph: 0x4c,
@@ -1013,6 +1078,7 @@ const LICH_4: [MonsterVariant; 6] = [
         absorb: 55,
         move_delay: 3,
         scaled_profile: false,
+        xp: 7000,
     },
     MonsterVariant {
         glyph: 0x4c,
@@ -1028,6 +1094,7 @@ const LICH_4: [MonsterVariant; 6] = [
         absorb: 65,
         move_delay: 2,
         scaled_profile: false,
+        xp: 12000,
     },
     MonsterVariant {
         glyph: 0x4c,
@@ -1043,6 +1110,7 @@ const LICH_4: [MonsterVariant; 6] = [
         absorb: 75,
         move_delay: 1,
         scaled_profile: false,
+        xp: 18000,
     },
     MonsterVariant {
         glyph: 0x4c,
@@ -1058,6 +1126,7 @@ const LICH_4: [MonsterVariant; 6] = [
         absorb: 85,
         move_delay: 1,
         scaled_profile: false,
+        xp: 25000,
     },
 ];
 const VAMPIREBAT_5: [MonsterVariant; 8] = [
@@ -1075,6 +1144,7 @@ const VAMPIREBAT_5: [MonsterVariant; 8] = [
         absorb: 10,
         move_delay: 4,
         scaled_profile: false,
+        xp: 2,
     },
     MonsterVariant {
         glyph: 0x61,
@@ -1090,6 +1160,7 @@ const VAMPIREBAT_5: [MonsterVariant; 8] = [
         absorb: 15,
         move_delay: 7,
         scaled_profile: false,
+        xp: 500,
     },
     MonsterVariant {
         glyph: 0x40,
@@ -1105,6 +1176,7 @@ const VAMPIREBAT_5: [MonsterVariant; 8] = [
         absorb: 20,
         move_delay: 7,
         scaled_profile: false,
+        xp: 200,
     },
     MonsterVariant {
         glyph: 0x40,
@@ -1120,6 +1192,7 @@ const VAMPIREBAT_5: [MonsterVariant; 8] = [
         absorb: 25,
         move_delay: 6,
         scaled_profile: false,
+        xp: 500,
     },
     MonsterVariant {
         glyph: 0x40,
@@ -1135,6 +1208,7 @@ const VAMPIREBAT_5: [MonsterVariant; 8] = [
         absorb: 35,
         move_delay: 5,
         scaled_profile: false,
+        xp: 1000,
     },
     MonsterVariant {
         glyph: 0x40,
@@ -1150,6 +1224,7 @@ const VAMPIREBAT_5: [MonsterVariant; 8] = [
         absorb: 45,
         move_delay: 4,
         scaled_profile: false,
+        xp: 10000,
     },
     MonsterVariant {
         glyph: 0x40,
@@ -1165,6 +1240,7 @@ const VAMPIREBAT_5: [MonsterVariant; 8] = [
         absorb: 55,
         move_delay: 2,
         scaled_profile: false,
+        xp: 20000,
     },
     MonsterVariant {
         glyph: 0x40,
@@ -1180,6 +1256,7 @@ const VAMPIREBAT_5: [MonsterVariant; 8] = [
         absorb: 65,
         move_delay: 1,
         scaled_profile: false,
+        xp: 25000,
     },
 ];
 const WRAITH_6: [MonsterVariant; 8] = [
@@ -1197,6 +1274,7 @@ const WRAITH_6: [MonsterVariant; 8] = [
         absorb: 20,
         move_delay: 7,
         scaled_profile: false,
+        xp: 1000,
     },
     MonsterVariant {
         glyph: 0x57,
@@ -1212,6 +1290,7 @@ const WRAITH_6: [MonsterVariant; 8] = [
         absorb: 35,
         move_delay: 7,
         scaled_profile: false,
+        xp: 4000,
     },
     MonsterVariant {
         glyph: 0x57,
@@ -1227,6 +1306,7 @@ const WRAITH_6: [MonsterVariant; 8] = [
         absorb: 45,
         move_delay: 5,
         scaled_profile: false,
+        xp: 6000,
     },
     MonsterVariant {
         glyph: 0x57,
@@ -1242,6 +1322,7 @@ const WRAITH_6: [MonsterVariant; 8] = [
         absorb: 45,
         move_delay: 5,
         scaled_profile: false,
+        xp: 5000,
     },
     MonsterVariant {
         glyph: 0x57,
@@ -1257,6 +1338,7 @@ const WRAITH_6: [MonsterVariant; 8] = [
         absorb: 55,
         move_delay: 4,
         scaled_profile: false,
+        xp: 15000,
     },
     MonsterVariant {
         glyph: 0x57,
@@ -1272,6 +1354,7 @@ const WRAITH_6: [MonsterVariant; 8] = [
         absorb: 65,
         move_delay: 3,
         scaled_profile: false,
+        xp: 19000,
     },
     MonsterVariant {
         glyph: 0x57,
@@ -1287,6 +1370,7 @@ const WRAITH_6: [MonsterVariant; 8] = [
         absorb: 75,
         move_delay: 1,
         scaled_profile: false,
+        xp: 25000,
     },
     MonsterVariant {
         glyph: 0x57,
@@ -1302,6 +1386,7 @@ const WRAITH_6: [MonsterVariant; 8] = [
         absorb: 95,
         move_delay: 1,
         scaled_profile: false,
+        xp: 25000,
     },
 ];
 const GNOME_7: [MonsterVariant; 13] = [
@@ -1319,6 +1404,7 @@ const GNOME_7: [MonsterVariant; 13] = [
         absorb: 15,
         move_delay: 9,
         scaled_profile: true,
+        xp: 40,
     },
     MonsterVariant {
         glyph: 0x69,
@@ -1334,6 +1420,7 @@ const GNOME_7: [MonsterVariant; 13] = [
         absorb: 20,
         move_delay: 10,
         scaled_profile: false,
+        xp: 700,
     },
     MonsterVariant {
         glyph: 0x61,
@@ -1349,6 +1436,7 @@ const GNOME_7: [MonsterVariant; 13] = [
         absorb: 30,
         move_delay: 7,
         scaled_profile: false,
+        xp: 3000,
     },
     MonsterVariant {
         glyph: 0x40,
@@ -1364,6 +1452,7 @@ const GNOME_7: [MonsterVariant; 13] = [
         absorb: 35,
         move_delay: 4,
         scaled_profile: false,
+        xp: 5000,
     },
     MonsterVariant {
         glyph: 0xa8,
@@ -1379,6 +1468,7 @@ const GNOME_7: [MonsterVariant; 13] = [
         absorb: 40,
         move_delay: 1,
         scaled_profile: false,
+        xp: 12000,
     },
     MonsterVariant {
         glyph: 0x40,
@@ -1394,6 +1484,7 @@ const GNOME_7: [MonsterVariant; 13] = [
         absorb: 55,
         move_delay: 4,
         scaled_profile: false,
+        xp: 18000,
     },
     MonsterVariant {
         glyph: 0x40,
@@ -1409,6 +1500,7 @@ const GNOME_7: [MonsterVariant; 13] = [
         absorb: 65,
         move_delay: 3,
         scaled_profile: false,
+        xp: 20000,
     },
     MonsterVariant {
         glyph: 0x40,
@@ -1424,6 +1516,7 @@ const GNOME_7: [MonsterVariant; 13] = [
         absorb: 75,
         move_delay: 2,
         scaled_profile: false,
+        xp: 22000,
     },
     MonsterVariant {
         glyph: 0xa8,
@@ -1439,6 +1532,7 @@ const GNOME_7: [MonsterVariant; 13] = [
         absorb: 85,
         move_delay: 3,
         scaled_profile: false,
+        xp: 22000,
     },
     MonsterVariant {
         glyph: 0x40,
@@ -1454,6 +1548,7 @@ const GNOME_7: [MonsterVariant; 13] = [
         absorb: 85,
         move_delay: 2,
         scaled_profile: false,
+        xp: 22000,
     },
     MonsterVariant {
         glyph: 0xa8,
@@ -1469,6 +1564,7 @@ const GNOME_7: [MonsterVariant; 13] = [
         absorb: 100,
         move_delay: 1,
         scaled_profile: false,
+        xp: 22000,
     },
     MonsterVariant {
         glyph: 0x40,
@@ -1484,6 +1580,7 @@ const GNOME_7: [MonsterVariant; 13] = [
         absorb: 100,
         move_delay: 1,
         scaled_profile: false,
+        xp: 27500,
     },
     MonsterVariant {
         glyph: 0xa8,
@@ -1499,6 +1596,7 @@ const GNOME_7: [MonsterVariant; 13] = [
         absorb: 100,
         move_delay: 1,
         scaled_profile: false,
+        xp: 28000,
     },
 ];
 const LITTLEDEVIL_8: [MonsterVariant; 9] = [
@@ -1516,6 +1614,7 @@ const LITTLEDEVIL_8: [MonsterVariant; 9] = [
         absorb: 15,
         move_delay: 9,
         scaled_profile: false,
+        xp: 50,
     },
     MonsterVariant {
         glyph: 0x69,
@@ -1531,6 +1630,7 @@ const LITTLEDEVIL_8: [MonsterVariant; 9] = [
         absorb: 20,
         move_delay: 7,
         scaled_profile: false,
+        xp: 700,
     },
     MonsterVariant {
         glyph: 0xeb,
@@ -1546,6 +1646,7 @@ const LITTLEDEVIL_8: [MonsterVariant; 9] = [
         absorb: 20,
         move_delay: 4,
         scaled_profile: false,
+        xp: 700,
     },
     MonsterVariant {
         glyph: 0xeb,
@@ -1561,6 +1662,7 @@ const LITTLEDEVIL_8: [MonsterVariant; 9] = [
         absorb: 35,
         move_delay: 3,
         scaled_profile: false,
+        xp: 4000,
     },
     MonsterVariant {
         glyph: 0x40,
@@ -1576,6 +1678,7 @@ const LITTLEDEVIL_8: [MonsterVariant; 9] = [
         absorb: 40,
         move_delay: 3,
         scaled_profile: false,
+        xp: 7000,
     },
     MonsterVariant {
         glyph: 0x40,
@@ -1591,6 +1694,7 @@ const LITTLEDEVIL_8: [MonsterVariant; 9] = [
         absorb: 50,
         move_delay: 2,
         scaled_profile: false,
+        xp: 20000,
     },
     MonsterVariant {
         glyph: 0x40,
@@ -1606,6 +1710,7 @@ const LITTLEDEVIL_8: [MonsterVariant; 9] = [
         absorb: 55,
         move_delay: 2,
         scaled_profile: false,
+        xp: 23000,
     },
     MonsterVariant {
         glyph: 0x40,
@@ -1621,6 +1726,7 @@ const LITTLEDEVIL_8: [MonsterVariant; 9] = [
         absorb: 65,
         move_delay: 1,
         scaled_profile: false,
+        xp: 25000,
     },
     MonsterVariant {
         glyph: 0x40,
@@ -1636,6 +1742,7 @@ const LITTLEDEVIL_8: [MonsterVariant; 9] = [
         absorb: 75,
         move_delay: 1,
         scaled_profile: false,
+        xp: 25000,
     },
 ];
 const WILLOWISP_9: [MonsterVariant; 8] = [
@@ -1653,6 +1760,7 @@ const WILLOWISP_9: [MonsterVariant; 8] = [
         absorb: 10,
         move_delay: 4,
         scaled_profile: false,
+        xp: 400,
     },
     MonsterVariant {
         glyph: 0xe8,
@@ -1668,6 +1776,7 @@ const WILLOWISP_9: [MonsterVariant; 8] = [
         absorb: 15,
         move_delay: 4,
         scaled_profile: false,
+        xp: 400,
     },
     MonsterVariant {
         glyph: 0xe8,
@@ -1683,6 +1792,7 @@ const WILLOWISP_9: [MonsterVariant; 8] = [
         absorb: 15,
         move_delay: 4,
         scaled_profile: false,
+        xp: 500,
     },
     MonsterVariant {
         glyph: 0xf6,
@@ -1698,6 +1808,7 @@ const WILLOWISP_9: [MonsterVariant; 8] = [
         absorb: 15,
         move_delay: 3,
         scaled_profile: false,
+        xp: 500,
     },
     MonsterVariant {
         glyph: 0xf6,
@@ -1713,6 +1824,7 @@ const WILLOWISP_9: [MonsterVariant; 8] = [
         absorb: 20,
         move_delay: 3,
         scaled_profile: false,
+        xp: 700,
     },
     MonsterVariant {
         glyph: 0xe8,
@@ -1728,6 +1840,7 @@ const WILLOWISP_9: [MonsterVariant; 8] = [
         absorb: 25,
         move_delay: 2,
         scaled_profile: false,
+        xp: 1000,
     },
     MonsterVariant {
         glyph: 0xe8,
@@ -1743,6 +1856,7 @@ const WILLOWISP_9: [MonsterVariant; 8] = [
         absorb: 35,
         move_delay: 1,
         scaled_profile: false,
+        xp: 15000,
     },
     MonsterVariant {
         glyph: 0xe8,
@@ -1758,6 +1872,7 @@ const WILLOWISP_9: [MonsterVariant; 8] = [
         absorb: 45,
         move_delay: 1,
         scaled_profile: false,
+        xp: 17500,
     },
 ];
 const GIANTANT_10: [MonsterVariant; 18] = [
@@ -1775,6 +1890,7 @@ const GIANTANT_10: [MonsterVariant; 18] = [
         absorb: 1,
         move_delay: 6,
         scaled_profile: true,
+        xp: 20,
     },
     MonsterVariant {
         glyph: 0x69,
@@ -1790,6 +1906,7 @@ const GIANTANT_10: [MonsterVariant; 18] = [
         absorb: 1,
         move_delay: 5,
         scaled_profile: true,
+        xp: 20,
     },
     MonsterVariant {
         glyph: 0x69,
@@ -1805,6 +1922,7 @@ const GIANTANT_10: [MonsterVariant; 18] = [
         absorb: 5,
         move_delay: 7,
         scaled_profile: true,
+        xp: 30,
     },
     MonsterVariant {
         glyph: 0x69,
@@ -1820,6 +1938,7 @@ const GIANTANT_10: [MonsterVariant; 18] = [
         absorb: 35,
         move_delay: 7,
         scaled_profile: true,
+        xp: 30,
     },
     MonsterVariant {
         glyph: 0x69,
@@ -1835,6 +1954,7 @@ const GIANTANT_10: [MonsterVariant; 18] = [
         absorb: 20,
         move_delay: 6,
         scaled_profile: true,
+        xp: 20,
     },
     MonsterVariant {
         glyph: 0x69,
@@ -1850,6 +1970,7 @@ const GIANTANT_10: [MonsterVariant; 18] = [
         absorb: 15,
         move_delay: 5,
         scaled_profile: true,
+        xp: 20,
     },
     MonsterVariant {
         glyph: 0x69,
@@ -1865,6 +1986,7 @@ const GIANTANT_10: [MonsterVariant; 18] = [
         absorb: 10,
         move_delay: 7,
         scaled_profile: true,
+        xp: 10,
     },
     MonsterVariant {
         glyph: 0x69,
@@ -1880,6 +2002,7 @@ const GIANTANT_10: [MonsterVariant; 18] = [
         absorb: 25,
         move_delay: 6,
         scaled_profile: true,
+        xp: 10,
     },
     MonsterVariant {
         glyph: 0x69,
@@ -1895,6 +2018,7 @@ const GIANTANT_10: [MonsterVariant; 18] = [
         absorb: 10,
         move_delay: 10,
         scaled_profile: true,
+        xp: 10,
     },
     MonsterVariant {
         glyph: 0x69,
@@ -1910,6 +2034,7 @@ const GIANTANT_10: [MonsterVariant; 18] = [
         absorb: 10,
         move_delay: 10,
         scaled_profile: true,
+        xp: 10,
     },
     MonsterVariant {
         glyph: 0x69,
@@ -1925,6 +2050,7 @@ const GIANTANT_10: [MonsterVariant; 18] = [
         absorb: 35,
         move_delay: 8,
         scaled_profile: true,
+        xp: 10,
     },
     MonsterVariant {
         glyph: 0x69,
@@ -1940,6 +2066,7 @@ const GIANTANT_10: [MonsterVariant; 18] = [
         absorb: 45,
         move_delay: 8,
         scaled_profile: true,
+        xp: 10,
     },
     MonsterVariant {
         glyph: 0x69,
@@ -1955,6 +2082,7 @@ const GIANTANT_10: [MonsterVariant; 18] = [
         absorb: 55,
         move_delay: 8,
         scaled_profile: true,
+        xp: 10,
     },
     MonsterVariant {
         glyph: 0x69,
@@ -1970,6 +2098,7 @@ const GIANTANT_10: [MonsterVariant; 18] = [
         absorb: 55,
         move_delay: 8,
         scaled_profile: true,
+        xp: 1000,
     },
     MonsterVariant {
         glyph: 0x69,
@@ -1985,6 +2114,7 @@ const GIANTANT_10: [MonsterVariant; 18] = [
         absorb: 65,
         move_delay: 8,
         scaled_profile: true,
+        xp: 1000,
     },
     MonsterVariant {
         glyph: 0x69,
@@ -2000,6 +2130,7 @@ const GIANTANT_10: [MonsterVariant; 18] = [
         absorb: 75,
         move_delay: 5,
         scaled_profile: false,
+        xp: 5000,
     },
     MonsterVariant {
         glyph: 0x69,
@@ -2015,6 +2146,7 @@ const GIANTANT_10: [MonsterVariant; 18] = [
         absorb: 55,
         move_delay: 4,
         scaled_profile: false,
+        xp: 5000,
     },
     MonsterVariant {
         glyph: 0x69,
@@ -2030,6 +2162,7 @@ const GIANTANT_10: [MonsterVariant; 18] = [
         absorb: 55,
         move_delay: 3,
         scaled_profile: false,
+        xp: 10000,
     },
 ];
 const DRACOLIZARD_11: [MonsterVariant; 23] = [
@@ -2047,6 +2180,7 @@ const DRACOLIZARD_11: [MonsterVariant; 23] = [
         absorb: 5,
         move_delay: 8,
         scaled_profile: false,
+        xp: 3,
     },
     MonsterVariant {
         glyph: 0x62,
@@ -2062,6 +2196,7 @@ const DRACOLIZARD_11: [MonsterVariant; 23] = [
         absorb: 10,
         move_delay: 4,
         scaled_profile: false,
+        xp: 3,
     },
     MonsterVariant {
         glyph: 0x61,
@@ -2077,6 +2212,7 @@ const DRACOLIZARD_11: [MonsterVariant; 23] = [
         absorb: 15,
         move_delay: 8,
         scaled_profile: false,
+        xp: 150,
     },
     MonsterVariant {
         glyph: 0x62,
@@ -2092,6 +2228,7 @@ const DRACOLIZARD_11: [MonsterVariant; 23] = [
         absorb: 20,
         move_delay: 4,
         scaled_profile: false,
+        xp: 250,
     },
     MonsterVariant {
         glyph: 0x44,
@@ -2107,6 +2244,7 @@ const DRACOLIZARD_11: [MonsterVariant; 23] = [
         absorb: 25,
         move_delay: 5,
         scaled_profile: true,
+        xp: 2000,
     },
     MonsterVariant {
         glyph: 0x65,
@@ -2122,6 +2260,7 @@ const DRACOLIZARD_11: [MonsterVariant; 23] = [
         absorb: 25,
         move_delay: 10,
         scaled_profile: true,
+        xp: 1000,
     },
     MonsterVariant {
         glyph: 0x65,
@@ -2137,6 +2276,7 @@ const DRACOLIZARD_11: [MonsterVariant; 23] = [
         absorb: 30,
         move_delay: 10,
         scaled_profile: true,
+        xp: 1000,
     },
     MonsterVariant {
         glyph: 0x44,
@@ -2152,6 +2292,7 @@ const DRACOLIZARD_11: [MonsterVariant; 23] = [
         absorb: 30,
         move_delay: 5,
         scaled_profile: true,
+        xp: 4000,
     },
     MonsterVariant {
         glyph: 0x65,
@@ -2167,6 +2308,7 @@ const DRACOLIZARD_11: [MonsterVariant; 23] = [
         absorb: 35,
         move_delay: 10,
         scaled_profile: true,
+        xp: 1500,
     },
     MonsterVariant {
         glyph: 0x44,
@@ -2182,6 +2324,7 @@ const DRACOLIZARD_11: [MonsterVariant; 23] = [
         absorb: 35,
         move_delay: 5,
         scaled_profile: true,
+        xp: 5000,
     },
     MonsterVariant {
         glyph: 0x44,
@@ -2197,6 +2340,7 @@ const DRACOLIZARD_11: [MonsterVariant; 23] = [
         absorb: 55,
         move_delay: 5,
         scaled_profile: true,
+        xp: 4000,
     },
     MonsterVariant {
         glyph: 0x65,
@@ -2212,6 +2356,7 @@ const DRACOLIZARD_11: [MonsterVariant; 23] = [
         absorb: 45,
         move_delay: 10,
         scaled_profile: true,
+        xp: 2000,
     },
     MonsterVariant {
         glyph: 0x44,
@@ -2227,6 +2372,7 @@ const DRACOLIZARD_11: [MonsterVariant; 23] = [
         absorb: 45,
         move_delay: 5,
         scaled_profile: true,
+        xp: 7000,
     },
     MonsterVariant {
         glyph: 0x65,
@@ -2242,6 +2388,7 @@ const DRACOLIZARD_11: [MonsterVariant; 23] = [
         absorb: 50,
         move_delay: 8,
         scaled_profile: true,
+        xp: 2000,
     },
     MonsterVariant {
         glyph: 0x44,
@@ -2257,6 +2404,7 @@ const DRACOLIZARD_11: [MonsterVariant; 23] = [
         absorb: 50,
         move_delay: 4,
         scaled_profile: true,
+        xp: 8000,
     },
     MonsterVariant {
         glyph: 0x65,
@@ -2272,6 +2420,7 @@ const DRACOLIZARD_11: [MonsterVariant; 23] = [
         absorb: 55,
         move_delay: 8,
         scaled_profile: true,
+        xp: 4000,
     },
     MonsterVariant {
         glyph: 0x44,
@@ -2287,6 +2436,7 @@ const DRACOLIZARD_11: [MonsterVariant; 23] = [
         absorb: 55,
         move_delay: 4,
         scaled_profile: true,
+        xp: 10000,
     },
     MonsterVariant {
         glyph: 0x44,
@@ -2302,6 +2452,7 @@ const DRACOLIZARD_11: [MonsterVariant; 23] = [
         absorb: 60,
         move_delay: 4,
         scaled_profile: true,
+        xp: 17000,
     },
     MonsterVariant {
         glyph: 0x65,
@@ -2317,6 +2468,7 @@ const DRACOLIZARD_11: [MonsterVariant; 23] = [
         absorb: 60,
         move_delay: 4,
         scaled_profile: true,
+        xp: 7000,
     },
     MonsterVariant {
         glyph: 0x44,
@@ -2332,6 +2484,7 @@ const DRACOLIZARD_11: [MonsterVariant; 23] = [
         absorb: 60,
         move_delay: 2,
         scaled_profile: true,
+        xp: 20000,
     },
     MonsterVariant {
         glyph: 0x65,
@@ -2347,6 +2500,7 @@ const DRACOLIZARD_11: [MonsterVariant; 23] = [
         absorb: 65,
         move_delay: 2,
         scaled_profile: true,
+        xp: 12000,
     },
     MonsterVariant {
         glyph: 0x44,
@@ -2362,6 +2516,7 @@ const DRACOLIZARD_11: [MonsterVariant; 23] = [
         absorb: 65,
         move_delay: 1,
         scaled_profile: true,
+        xp: 25000,
     },
     MonsterVariant {
         glyph: 0x44,
@@ -2377,6 +2532,7 @@ const DRACOLIZARD_11: [MonsterVariant; 23] = [
         absorb: 70,
         move_delay: 1,
         scaled_profile: true,
+        xp: 25000,
     },
 ];
 const MIDGETGIANT_12: [MonsterVariant; 10] = [
@@ -2394,6 +2550,7 @@ const MIDGETGIANT_12: [MonsterVariant; 10] = [
         absorb: 10,
         move_delay: 8,
         scaled_profile: false,
+        xp: 100,
     },
     MonsterVariant {
         glyph: 0x47,
@@ -2409,6 +2566,7 @@ const MIDGETGIANT_12: [MonsterVariant; 10] = [
         absorb: 20,
         move_delay: 8,
         scaled_profile: false,
+        xp: 100,
     },
     MonsterVariant {
         glyph: 0x47,
@@ -2424,6 +2582,7 @@ const MIDGETGIANT_12: [MonsterVariant; 10] = [
         absorb: 25,
         move_delay: 8,
         scaled_profile: false,
+        xp: 500,
     },
     MonsterVariant {
         glyph: 0x47,
@@ -2439,6 +2598,7 @@ const MIDGETGIANT_12: [MonsterVariant; 10] = [
         absorb: 35,
         move_delay: 8,
         scaled_profile: false,
+        xp: 500,
     },
     MonsterVariant {
         glyph: 0x47,
@@ -2454,6 +2614,7 @@ const MIDGETGIANT_12: [MonsterVariant; 10] = [
         absorb: 45,
         move_delay: 8,
         scaled_profile: false,
+        xp: 500,
     },
     MonsterVariant {
         glyph: 0x47,
@@ -2469,6 +2630,7 @@ const MIDGETGIANT_12: [MonsterVariant; 10] = [
         absorb: 45,
         move_delay: 8,
         scaled_profile: false,
+        xp: 1000,
     },
     MonsterVariant {
         glyph: 0x47,
@@ -2484,6 +2646,7 @@ const MIDGETGIANT_12: [MonsterVariant; 10] = [
         absorb: 50,
         move_delay: 6,
         scaled_profile: false,
+        xp: 3000,
     },
     MonsterVariant {
         glyph: 0x47,
@@ -2499,6 +2662,7 @@ const MIDGETGIANT_12: [MonsterVariant; 10] = [
         absorb: 55,
         move_delay: 6,
         scaled_profile: false,
+        xp: 5000,
     },
     MonsterVariant {
         glyph: 0x47,
@@ -2514,6 +2678,7 @@ const MIDGETGIANT_12: [MonsterVariant; 10] = [
         absorb: 60,
         move_delay: 6,
         scaled_profile: false,
+        xp: 5000,
     },
     MonsterVariant {
         glyph: 0x47,
@@ -2529,6 +2694,7 @@ const MIDGETGIANT_12: [MonsterVariant; 10] = [
         absorb: 65,
         move_delay: 5,
         scaled_profile: false,
+        xp: 10000,
     },
 ];
 const ORC_13: [MonsterVariant; 6] = [
@@ -2546,6 +2712,7 @@ const ORC_13: [MonsterVariant; 6] = [
         absorb: 5,
         move_delay: 7,
         scaled_profile: true,
+        xp: 30,
     },
     MonsterVariant {
         glyph: 0x4f,
@@ -2561,6 +2728,7 @@ const ORC_13: [MonsterVariant; 6] = [
         absorb: 20,
         move_delay: 7,
         scaled_profile: false,
+        xp: 100,
     },
     MonsterVariant {
         glyph: 0x4f,
@@ -2576,6 +2744,7 @@ const ORC_13: [MonsterVariant; 6] = [
         absorb: 20,
         move_delay: 6,
         scaled_profile: false,
+        xp: 120,
     },
     MonsterVariant {
         glyph: 0x4f,
@@ -2591,6 +2760,7 @@ const ORC_13: [MonsterVariant; 6] = [
         absorb: 25,
         move_delay: 6,
         scaled_profile: false,
+        xp: 500,
     },
     MonsterVariant {
         glyph: 0x4f,
@@ -2606,6 +2776,7 @@ const ORC_13: [MonsterVariant; 6] = [
         absorb: 35,
         move_delay: 4,
         scaled_profile: false,
+        xp: 3500,
     },
     MonsterVariant {
         glyph: 0x4f,
@@ -2621,6 +2792,7 @@ const ORC_13: [MonsterVariant; 6] = [
         absorb: 45,
         move_delay: 4,
         scaled_profile: false,
+        xp: 5700,
     },
 ];
 const GOLBLIN_14: [MonsterVariant; 7] = [
@@ -2638,6 +2810,7 @@ const GOLBLIN_14: [MonsterVariant; 7] = [
         absorb: 5,
         move_delay: 7,
         scaled_profile: true,
+        xp: 30,
     },
     MonsterVariant {
         glyph: 0x67,
@@ -2653,6 +2826,7 @@ const GOLBLIN_14: [MonsterVariant; 7] = [
         absorb: 10,
         move_delay: 7,
         scaled_profile: false,
+        xp: 100,
     },
     MonsterVariant {
         glyph: 0x67,
@@ -2668,6 +2842,7 @@ const GOLBLIN_14: [MonsterVariant; 7] = [
         absorb: 15,
         move_delay: 5,
         scaled_profile: false,
+        xp: 400,
     },
     MonsterVariant {
         glyph: 0x67,
@@ -2683,6 +2858,7 @@ const GOLBLIN_14: [MonsterVariant; 7] = [
         absorb: 20,
         move_delay: 6,
         scaled_profile: false,
+        xp: 200,
     },
     MonsterVariant {
         glyph: 0x67,
@@ -2698,6 +2874,7 @@ const GOLBLIN_14: [MonsterVariant; 7] = [
         absorb: 35,
         move_delay: 4,
         scaled_profile: false,
+        xp: 1500,
     },
     MonsterVariant {
         glyph: 0x67,
@@ -2713,6 +2890,7 @@ const GOLBLIN_14: [MonsterVariant; 7] = [
         absorb: 30,
         move_delay: 3,
         scaled_profile: false,
+        xp: 6700,
     },
     MonsterVariant {
         glyph: 0x67,
@@ -2728,6 +2906,7 @@ const GOLBLIN_14: [MonsterVariant; 7] = [
         absorb: 45,
         move_delay: 2,
         scaled_profile: false,
+        xp: 17000,
     },
 ];
 const FROG_15: [MonsterVariant; 10] = [
@@ -2745,6 +2924,7 @@ const FROG_15: [MonsterVariant; 10] = [
         absorb: 5,
         move_delay: 8,
         scaled_profile: true,
+        xp: 2,
     },
     MonsterVariant {
         glyph: 0x66,
@@ -2760,6 +2940,7 @@ const FROG_15: [MonsterVariant; 10] = [
         absorb: 10,
         move_delay: 8,
         scaled_profile: true,
+        xp: 2,
     },
     MonsterVariant {
         glyph: 0x66,
@@ -2775,6 +2956,7 @@ const FROG_15: [MonsterVariant; 10] = [
         absorb: 8,
         move_delay: 8,
         scaled_profile: true,
+        xp: 3,
     },
     MonsterVariant {
         glyph: 0x66,
@@ -2790,6 +2972,7 @@ const FROG_15: [MonsterVariant; 10] = [
         absorb: 15,
         move_delay: 7,
         scaled_profile: true,
+        xp: 40,
     },
     MonsterVariant {
         glyph: 0x66,
@@ -2805,6 +2988,7 @@ const FROG_15: [MonsterVariant; 10] = [
         absorb: 7,
         move_delay: 7,
         scaled_profile: true,
+        xp: 25,
     },
     MonsterVariant {
         glyph: 0x66,
@@ -2820,6 +3004,7 @@ const FROG_15: [MonsterVariant; 10] = [
         absorb: 12,
         move_delay: 7,
         scaled_profile: true,
+        xp: 25,
     },
     MonsterVariant {
         glyph: 0x66,
@@ -2835,6 +3020,7 @@ const FROG_15: [MonsterVariant; 10] = [
         absorb: 15,
         move_delay: 7,
         scaled_profile: true,
+        xp: 75,
     },
     MonsterVariant {
         glyph: 0x66,
@@ -2850,6 +3036,7 @@ const FROG_15: [MonsterVariant; 10] = [
         absorb: 20,
         move_delay: 5,
         scaled_profile: true,
+        xp: 500,
     },
     MonsterVariant {
         glyph: 0x66,
@@ -2865,6 +3052,7 @@ const FROG_15: [MonsterVariant; 10] = [
         absorb: 15,
         move_delay: 4,
         scaled_profile: true,
+        xp: 500,
     },
     MonsterVariant {
         glyph: 0x66,
@@ -2880,6 +3068,7 @@ const FROG_15: [MonsterVariant; 10] = [
         absorb: 25,
         move_delay: 3,
         scaled_profile: false,
+        xp: 3000,
     },
 ];
 const FAIRY_16: [MonsterVariant; 13] = [
@@ -2897,6 +3086,7 @@ const FAIRY_16: [MonsterVariant; 13] = [
         absorb: 5,
         move_delay: 7,
         scaled_profile: false,
+        xp: 30,
     },
     MonsterVariant {
         glyph: 0x0f,
@@ -2912,6 +3102,7 @@ const FAIRY_16: [MonsterVariant; 13] = [
         absorb: 10,
         move_delay: 7,
         scaled_profile: false,
+        xp: 100,
     },
     MonsterVariant {
         glyph: 0x0f,
@@ -2927,6 +3118,7 @@ const FAIRY_16: [MonsterVariant; 13] = [
         absorb: 15,
         move_delay: 6,
         scaled_profile: false,
+        xp: 120,
     },
     MonsterVariant {
         glyph: 0x0f,
@@ -2942,6 +3134,7 @@ const FAIRY_16: [MonsterVariant; 13] = [
         absorb: 20,
         move_delay: 6,
         scaled_profile: false,
+        xp: 120,
     },
     MonsterVariant {
         glyph: 0x0f,
@@ -2957,6 +3150,7 @@ const FAIRY_16: [MonsterVariant; 13] = [
         absorb: 25,
         move_delay: 5,
         scaled_profile: false,
+        xp: 200,
     },
     MonsterVariant {
         glyph: 0x0f,
@@ -2972,6 +3166,7 @@ const FAIRY_16: [MonsterVariant; 13] = [
         absorb: 35,
         move_delay: 4,
         scaled_profile: false,
+        xp: 500,
     },
     MonsterVariant {
         glyph: 0x46,
@@ -2987,6 +3182,7 @@ const FAIRY_16: [MonsterVariant; 13] = [
         absorb: 75,
         move_delay: 3,
         scaled_profile: true,
+        xp: 100,
     },
     MonsterVariant {
         glyph: 0x46,
@@ -3002,6 +3198,7 @@ const FAIRY_16: [MonsterVariant; 13] = [
         absorb: 75,
         move_delay: 3,
         scaled_profile: false,
+        xp: 100,
     },
     MonsterVariant {
         glyph: 0x0f,
@@ -3017,6 +3214,7 @@ const FAIRY_16: [MonsterVariant; 13] = [
         absorb: 45,
         move_delay: 3,
         scaled_profile: false,
+        xp: 500,
     },
     MonsterVariant {
         glyph: 0x0f,
@@ -3032,6 +3230,7 @@ const FAIRY_16: [MonsterVariant; 13] = [
         absorb: 65,
         move_delay: 2,
         scaled_profile: false,
+        xp: 2000,
     },
     MonsterVariant {
         glyph: 0x0f,
@@ -3047,6 +3246,7 @@ const FAIRY_16: [MonsterVariant; 13] = [
         absorb: 65,
         move_delay: 2,
         scaled_profile: false,
+        xp: 5000,
     },
     MonsterVariant {
         glyph: 0x40,
@@ -3062,6 +3262,7 @@ const FAIRY_16: [MonsterVariant; 13] = [
         absorb: 65,
         move_delay: 1,
         scaled_profile: false,
+        xp: 5700,
     },
     MonsterVariant {
         glyph: 0x0f,
@@ -3077,6 +3278,7 @@ const FAIRY_16: [MonsterVariant; 13] = [
         absorb: 85,
         move_delay: 1,
         scaled_profile: false,
+        xp: 7000,
     },
 ];
 const VENUSFLYTRAP_17: [MonsterVariant; 7] = [
@@ -3094,6 +3296,7 @@ const VENUSFLYTRAP_17: [MonsterVariant; 7] = [
         absorb: 5,
         move_delay: 10,
         scaled_profile: false,
+        xp: 5,
     },
     MonsterVariant {
         glyph: 0x3b,
@@ -3109,6 +3312,7 @@ const VENUSFLYTRAP_17: [MonsterVariant; 7] = [
         absorb: 5,
         move_delay: 10,
         scaled_profile: false,
+        xp: 5,
     },
     MonsterVariant {
         glyph: 0x3b,
@@ -3124,6 +3328,7 @@ const VENUSFLYTRAP_17: [MonsterVariant; 7] = [
         absorb: 5,
         move_delay: 10,
         scaled_profile: false,
+        xp: 5,
     },
     MonsterVariant {
         glyph: 0x3b,
@@ -3139,6 +3344,7 @@ const VENUSFLYTRAP_17: [MonsterVariant; 7] = [
         absorb: 5,
         move_delay: 10,
         scaled_profile: false,
+        xp: 10,
     },
     MonsterVariant {
         glyph: 0x3b,
@@ -3154,6 +3360,7 @@ const VENUSFLYTRAP_17: [MonsterVariant; 7] = [
         absorb: 5,
         move_delay: 10,
         scaled_profile: false,
+        xp: 100,
     },
     MonsterVariant {
         glyph: 0x3b,
@@ -3169,6 +3376,7 @@ const VENUSFLYTRAP_17: [MonsterVariant; 7] = [
         absorb: 45,
         move_delay: 5,
         scaled_profile: false,
+        xp: 100,
     },
     MonsterVariant {
         glyph: 0x3b,
@@ -3184,6 +3392,7 @@ const VENUSFLYTRAP_17: [MonsterVariant; 7] = [
         absorb: 25,
         move_delay: 10,
         scaled_profile: false,
+        xp: 100,
     },
 ];
 const TROLL_18: [MonsterVariant; 14] = [
@@ -3201,6 +3410,7 @@ const TROLL_18: [MonsterVariant; 14] = [
         absorb: 25,
         move_delay: 7,
         scaled_profile: false,
+        xp: 30,
     },
     MonsterVariant {
         glyph: 0x54,
@@ -3216,6 +3426,7 @@ const TROLL_18: [MonsterVariant; 14] = [
         absorb: 35,
         move_delay: 7,
         scaled_profile: false,
+        xp: 100,
     },
     MonsterVariant {
         glyph: 0x54,
@@ -3231,6 +3442,7 @@ const TROLL_18: [MonsterVariant; 14] = [
         absorb: 40,
         move_delay: 5,
         scaled_profile: false,
+        xp: 120,
     },
     MonsterVariant {
         glyph: 0x54,
@@ -3246,6 +3458,7 @@ const TROLL_18: [MonsterVariant; 14] = [
         absorb: 30,
         move_delay: 5,
         scaled_profile: false,
+        xp: 120,
     },
     MonsterVariant {
         glyph: 0x54,
@@ -3261,6 +3474,7 @@ const TROLL_18: [MonsterVariant; 14] = [
         absorb: 50,
         move_delay: 3,
         scaled_profile: false,
+        xp: 1000,
     },
     MonsterVariant {
         glyph: 0x54,
@@ -3276,6 +3490,7 @@ const TROLL_18: [MonsterVariant; 14] = [
         absorb: 55,
         move_delay: 3,
         scaled_profile: false,
+        xp: 2000,
     },
     MonsterVariant {
         glyph: 0x54,
@@ -3291,6 +3506,7 @@ const TROLL_18: [MonsterVariant; 14] = [
         absorb: 50,
         move_delay: 3,
         scaled_profile: false,
+        xp: 2000,
     },
     MonsterVariant {
         glyph: 0x54,
@@ -3306,6 +3522,7 @@ const TROLL_18: [MonsterVariant; 14] = [
         absorb: 65,
         move_delay: 3,
         scaled_profile: false,
+        xp: 2000,
     },
     MonsterVariant {
         glyph: 0x54,
@@ -3321,6 +3538,7 @@ const TROLL_18: [MonsterVariant; 14] = [
         absorb: 70,
         move_delay: 3,
         scaled_profile: false,
+        xp: 5000,
     },
     MonsterVariant {
         glyph: 0x61,
@@ -3336,6 +3554,7 @@ const TROLL_18: [MonsterVariant; 14] = [
         absorb: 30,
         move_delay: 2,
         scaled_profile: false,
+        xp: 7000,
     },
     MonsterVariant {
         glyph: 0x61,
@@ -3351,6 +3570,7 @@ const TROLL_18: [MonsterVariant; 14] = [
         absorb: 20,
         move_delay: 1,
         scaled_profile: false,
+        xp: 7000,
     },
     MonsterVariant {
         glyph: 0x61,
@@ -3366,6 +3586,7 @@ const TROLL_18: [MonsterVariant; 14] = [
         absorb: 20,
         move_delay: 1,
         scaled_profile: false,
+        xp: 7000,
     },
     MonsterVariant {
         glyph: 0x54,
@@ -3381,6 +3602,7 @@ const TROLL_18: [MonsterVariant; 14] = [
         absorb: 60,
         move_delay: 1,
         scaled_profile: false,
+        xp: 17000,
     },
     MonsterVariant {
         glyph: 0x54,
@@ -3396,6 +3618,7 @@ const TROLL_18: [MonsterVariant; 14] = [
         absorb: 65,
         move_delay: 1,
         scaled_profile: false,
+        xp: 20000,
     },
 ];
 const JELLY_19: [MonsterVariant; 8] = [
@@ -3413,6 +3636,7 @@ const JELLY_19: [MonsterVariant; 8] = [
         absorb: 5,
         move_delay: 15,
         scaled_profile: false,
+        xp: 5,
     },
     MonsterVariant {
         glyph: 0x6a,
@@ -3428,6 +3652,7 @@ const JELLY_19: [MonsterVariant; 8] = [
         absorb: 15,
         move_delay: 15,
         scaled_profile: false,
+        xp: 5,
     },
     MonsterVariant {
         glyph: 0x6a,
@@ -3443,6 +3668,7 @@ const JELLY_19: [MonsterVariant; 8] = [
         absorb: 20,
         move_delay: 15,
         scaled_profile: false,
+        xp: 10,
     },
     MonsterVariant {
         glyph: 0x6a,
@@ -3458,6 +3684,7 @@ const JELLY_19: [MonsterVariant; 8] = [
         absorb: 25,
         move_delay: 7,
         scaled_profile: false,
+        xp: 10,
     },
     MonsterVariant {
         glyph: 0x6a,
@@ -3473,6 +3700,7 @@ const JELLY_19: [MonsterVariant; 8] = [
         absorb: 50,
         move_delay: 4,
         scaled_profile: false,
+        xp: 3000,
     },
     MonsterVariant {
         glyph: 0x6a,
@@ -3488,6 +3716,7 @@ const JELLY_19: [MonsterVariant; 8] = [
         absorb: 50,
         move_delay: 4,
         scaled_profile: false,
+        xp: 3000,
     },
     MonsterVariant {
         glyph: 0x6a,
@@ -3503,6 +3732,7 @@ const JELLY_19: [MonsterVariant; 8] = [
         absorb: 65,
         move_delay: 2,
         scaled_profile: false,
+        xp: 5000,
     },
     MonsterVariant {
         glyph: 0x6a,
@@ -3518,6 +3748,7 @@ const JELLY_19: [MonsterVariant; 8] = [
         absorb: 75,
         move_delay: 1,
         scaled_profile: false,
+        xp: 10000,
     },
 ];
 const AIRELEMENTAL_20: [MonsterVariant; 4] = [
@@ -3535,6 +3766,7 @@ const AIRELEMENTAL_20: [MonsterVariant; 4] = [
         absorb: 45,
         move_delay: 1,
         scaled_profile: false,
+        xp: 17000,
     },
     MonsterVariant {
         glyph: 0xa7,
@@ -3550,6 +3782,7 @@ const AIRELEMENTAL_20: [MonsterVariant; 4] = [
         absorb: 45,
         move_delay: 1,
         scaled_profile: false,
+        xp: 17000,
     },
     MonsterVariant {
         glyph: 0xdb,
@@ -3565,6 +3798,7 @@ const AIRELEMENTAL_20: [MonsterVariant; 4] = [
         absorb: 45,
         move_delay: 2,
         scaled_profile: false,
+        xp: 17000,
     },
     MonsterVariant {
         glyph: 0x7e,
@@ -3580,6 +3814,7 @@ const AIRELEMENTAL_20: [MonsterVariant; 4] = [
         absorb: 45,
         move_delay: 1,
         scaled_profile: false,
+        xp: 17000,
     },
 ];
 const CHERUB_21: [MonsterVariant; 4] = [
@@ -3597,6 +3832,7 @@ const CHERUB_21: [MonsterVariant; 4] = [
         absorb: 50,
         move_delay: 3,
         scaled_profile: false,
+        xp: 10000,
     },
     MonsterVariant {
         glyph: 0x5a,
@@ -3612,6 +3848,7 @@ const CHERUB_21: [MonsterVariant; 4] = [
         absorb: 55,
         move_delay: 2,
         scaled_profile: false,
+        xp: 15000,
     },
     MonsterVariant {
         glyph: 0x5a,
@@ -3627,6 +3864,7 @@ const CHERUB_21: [MonsterVariant; 4] = [
         absorb: 65,
         move_delay: 2,
         scaled_profile: false,
+        xp: 16000,
     },
     MonsterVariant {
         glyph: 0x5a,
@@ -3642,6 +3880,7 @@ const CHERUB_21: [MonsterVariant; 4] = [
         absorb: 80,
         move_delay: 1,
         scaled_profile: false,
+        xp: 20000,
     },
 ];
 
