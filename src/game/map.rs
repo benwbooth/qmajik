@@ -220,6 +220,17 @@ pub fn clear_map_tile_feature_chain(
     })
 }
 
+/// Terrain code that blocks object placement in `0d01:000d`.
+pub const OBJECT_PLACEMENT_BLOCK_CODE: u16 = 8;
+
+/// Translation of the placement precondition in the object-placement helper
+/// `0d01:000d`: an object may be placed at a position only when it passes the
+/// bounds check `09854` (`is_playable`) and the target tile is not terrain code
+/// `8` (`word6 != 8`). When either fails the DOS routine returns without placing.
+pub fn object_placement_allowed(is_playable: bool, tile_word6: u16) -> bool {
+    is_playable && tile_word6 != OBJECT_PLACEMENT_BLOCK_CODE
+}
+
 /// Translation of the given-position gate in the actor placement routine
 /// `0af5:1f73`. The supplied `(given_x, given_y)` is used only when both are
 /// non-zero and the target tile is empty (`word2 == 0`); otherwise the routine
@@ -642,6 +653,13 @@ mod tests {
         assert_eq!(map.tile_cell(Position::new(6, 6)).unwrap().word6, 2);
         assert_eq!(map.tile_cell(Position::new(7, 7)).unwrap().word6, 4);
         assert_eq!(map.tile_cell(Position::new(99, 49)).unwrap().word6, 2);
+    }
+
+    #[test]
+    fn object_placement_allowed_requires_bounds_and_not_code_8() {
+        assert!(object_placement_allowed(true, 2));
+        assert!(!object_placement_allowed(false, 2)); // out of bounds
+        assert!(!object_placement_allowed(true, 8)); // blocked terrain
     }
 
     #[test]

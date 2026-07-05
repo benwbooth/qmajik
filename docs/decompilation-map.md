@@ -1829,6 +1829,12 @@ translation.
   an existing slot it prepends the object's own chain to the front of the slot
   list, splicing the old head after the object's tail and fixing the old head's
   previous. Tested across allocate/prepend/full cases.
+- `qmajik::game::map::object_placement_allowed`: translation of the placement
+  precondition in the object-placement helper `0d01:000d` — an object may be
+  placed only when the position passes the bounds check `09854` and the target
+  tile is not terrain code `8`; otherwise the DOS routine returns without placing.
+  The remainder of `0d01:000d` (create the record and attach it) reuses the
+  covered allocate/attach path.
 - `qmajik::game::map::placement_can_use_given_position`: translation of the
   given-position gate in the actor placement routine `0af5:1f73`. The supplied
   position is used only when both coordinates are non-zero and the target tile is
