@@ -2167,6 +2167,15 @@ translation.
   that record's `+0x0c == 0x80` sentinel before proceeding to the link/effect
   processing. The flag and link gates are the gameplay preconditions; the body's
   per-link action is a boundary.
+- `17aa8` (DS `4ba1`, 350B): carried-inventory processor. Analyzed; it branches
+  specially for the current player (`4057:0145/0143`), and for other actors walks
+  the actor's carried-inventory list head `+0x10/+0x12`, processing each entry. The
+  current-player guard and list-head walk are the gameplay logic; the per-entry op
+  is a boundary. Same current-player-guard shape as `1ded9`/`245b8`.
+- `25826` (DS `4f81`, 541B): null-guarded list processor. Analyzed; when the record
+  argument (`arg_06/arg_08`) is null it emits message `0x58` and returns `0`;
+  otherwise it walks a global list/state at `4057:0137` and processes it. The null
+  guard is the gameplay-visible precondition; the list body calls boundaries.
 - `1ded9` (DS `4ca5`, 419B): non-player creature processor. Analyzed; it skips the
   current player (`4057:0145/0143` matches `arg` position) and, for other actors,
   reads the creature position `+0x2b` (x) / `+0x2c` (y) and processes the creature
