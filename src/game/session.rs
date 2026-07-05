@@ -18,18 +18,23 @@ use crate::original::ega_image::load_ega_image;
 use crate::original::packed::{PicSprite, QuickMajikGraphicsMode, TerrainTileBitmap};
 use crate::original::sheets::{load_pic_sprites, load_terrain_tiles};
 
-/// Fixed EGA-hi-res screen the game renders into (title art + gameplay viewport).
+/// Screen the game renders into. The title/menu run in the original's 640×480×16
+/// mode (VGAHI, selected by `initgraph(DETECT)`); the logo's Y=300 only fits here.
 pub const SCREEN_W: u32 = 640;
-pub const SCREEN_H: u32 = 350;
+pub const SCREEN_H: u32 = 480;
 
 const WHITE: [u8; 4] = [0xff, 0xff, 0xff, 0xff];
 const YELLOW: [u8; 4] = [0xff, 0xff, 0x55, 0xff];
+/// BGI colour 9 (LIGHTBLUE) — the menu background (`setbkcolor(9)` at flat 0x45e5).
+const LIGHTBLUE: [u8; 4] = [0x55, 0x55, 0xff, 0xff];
 
 /// Which screen the session is showing.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Stage {
-    /// Title logo + dragon + `(s)tart / (e)xit` menu.
+    /// Title art: dragon(s) + `MAJIK` logo below, with the intro jingle.
     Title,
+    /// The white-on-light-blue main menu (`(s)tart` / `<ESC> out of game`).
+    Menu,
     /// The interactive gameplay viewport.
     Play,
     /// End screen after the player quits or dies.
@@ -46,10 +51,11 @@ pub struct Session {
     /// remapped `+0x2e` display code.
     sprites: Vec<PicSprite>,
     layout: ViewportLayout,
-    /// Decoded title logo (`MAJLOGO.EGA`) and dragon (`DRAG1.EGA`); `None` if the
-    /// asset files are missing.
+    /// Decoded title art (`MAJLOGO.EGA` logo, `DRAG1.EGA`/`DRAG2.EGA` dragons);
+    /// `None` if a file is missing.
     logo: Option<Framebuffer>,
     dragon: Option<Framebuffer>,
+    dragon2: Option<Framebuffer>,
     /// Last status line (pickup / combat / win-lose messages).
     status: String,
     /// Global floor-shimmer frame (0..=4), advanced each rendered frame — open
@@ -94,6 +100,7 @@ impl Session {
             layout,
             logo: ega("MAJLOGO.EGA"),
             dragon: ega("DRAG1.EGA"),
+            dragon2: ega("DRAG2.EGA"),
             status: String::new(),
             shimmer_frame: 0,
         })
@@ -104,26 +111,37 @@ impl Session {
         (SCREEN_W, SCREEN_H)
     }
 
-    /// Compose the title screen: logo top-centre, dragon centred, menu on the
-    /// right, credits on the left — reproducing the original's front page.
+    /// Compose the title art screen — faithful to the original (title fn path C):
+    /// clear black, `DRAG1.EGA` at (130, 30), `DRAG2.EGA` at (369, 20), then the
+    /// `MAJLOGO.EGA` logo BELOW the dragon at (120, 300). The intro jingle (sound
+    /// selector 7) plays once on entry (see `run`). Any key advances to the menu.
     pub fn render_title(&self, fb: &mut Framebuffer) {
         fb.clear(EGA_PALETTE[0]);
-        if let Some(logo) = &self.logo {
-            let x = (SCREEN_W as i32 - logo.width as i32) / 2;
-            fb.blit_transparent_black(x, 6, logo);
-        } else {
-            fb.draw_text(260, 20, "QUICK MAJIK", YELLOW);
-        }
         if let Some(dragon) = &self.dragon {
-            let x = (SCREEN_W as i32 - dragon.width as i32) / 2;
-            fb.blit_transparent_black(x, 78, dragon);
+            fb.blit_transparent_black(130, 30, dragon);
         }
-        // Menu — the exact original strings (from the binary at 0x529e3):
-        // "Choose one > ", "(s)tart the game", "<ESC> out of game".
-        fb.draw_text(8, 150, "Choose one >", WHITE);
-        fb.draw_text(8, 175, "(s)tart the game", WHITE);
-        fb.draw_text(8, 200, "<ESC> out of game", WHITE);
-        fb.draw_text(456, 175, "by NEUROSPORT", WHITE);
+        if let Some(dragon2) = &self.dragon2 {
+            fb.blit_transparent_black(369, 20, dragon2);
+        }
+        if let Some(logo) = &self.logo {
+            fb.blit_transparent_black(120, 300, logo);
+        } else {
+            fb.draw_text(120, 300, "QUICK MAJIK", YELLOW);
+        }
+        fb.draw_text(232, 452, "press any key", WHITE);
+    }
+
+    /// The main menu — white text on a light-blue background (`setbkcolor(9)` +
+    /// cleardevice), the exact original strings left-aligned and double-spaced
+    /// (positions `[5194:0x993]` x, `[5194:0x9a9]×{1,3,5}` y). `s` starts, `ESC`
+    /// exits.
+    pub fn render_menu(&self, fb: &mut Framebuffer) {
+        fb.clear(LIGHTBLUE);
+        let x = 40;
+        fb.draw_text(x, 60, "QUICK MAJIK", WHITE);
+        fb.draw_text(x, 140, "(s)tart the game", WHITE);
+        fb.draw_text(x, 220, "<ESC> out of game", WHITE);
+        fb.draw_text(x, 300, "Choose one >", WHITE);
     }
 
     /// The end screen shown after winning, dying, or quitting.
@@ -290,6 +308,7 @@ pub fn run(source_dir: impl AsRef<Path>, scale: u32) -> Result<(), String> {
     'game: loop {
         match session.stage {
             Stage::Title => session.render_title(&mut fb),
+            Stage::Menu => session.render_menu(&mut fb),
             Stage::Play => session.render(&mut fb),
             Stage::GameOver => session.render_game_over(&mut fb),
         }
@@ -298,11 +317,13 @@ pub fn run(source_dir: impl AsRef<Path>, scale: u32) -> Result<(), String> {
         for input in display.poll() {
             match (session.stage, input) {
                 (_, Input::Quit) => break 'game,
-                // Title menu: (s)tart plays, (e)xit / Esc quits.
-                (Stage::Title, Input::Key('s')) | (Stage::Title, Input::Confirm) => {
+                // Title art: any key advances to the menu.
+                (Stage::Title, _) => session.stage = Stage::Menu,
+                // Menu: (s)tart plays, ESC leaves to the goodbye screen.
+                (Stage::Menu, Input::Key('s')) | (Stage::Menu, Input::Confirm) => {
                     session.stage = Stage::Play;
                 }
-                (Stage::Title, Input::Key('e')) | (Stage::Title, Input::Cancel) => break 'game,
+                (Stage::Menu, Input::Cancel) => session.stage = Stage::GameOver,
                 // Gameplay: move (with step/bump audio); Esc ends the run.
                 (Stage::Play, Input::Move(dx, dy)) => {
                     let cue = session.try_step(dx as i32, dy as i32);
@@ -355,6 +376,7 @@ mod tests {
             },
             logo: None,
             dragon: None,
+            dragon2: None,
             status: String::new(),
             shimmer_frame: 0,
         };

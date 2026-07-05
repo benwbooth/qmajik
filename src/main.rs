@@ -111,6 +111,20 @@ fn run() -> Result<(), Box<dyn Error>> {
             write_rgba_png_file(&out, fb.width, fb.height, &fb.pixels)?;
             println!("{out}  {w}x{h}");
         }
+        "render-menu" => {
+            let source_dir = args
+                .next()
+                .unwrap_or_else(|| "original/game/qmajik".to_owned());
+            let out = args
+                .next()
+                .unwrap_or_else(|| "analysis/images/menu-demo.png".to_owned());
+            let session = qmajik::game::session::Session::load(&source_dir)?;
+            let (w, h) = session.screen_size();
+            let mut fb = Framebuffer::new(w, h);
+            session.render_menu(&mut fb);
+            write_rgba_png_file(&out, fb.width, fb.height, &fb.pixels)?;
+            println!("{out}  {w}x{h}");
+        }
         "render-map" => {
             use qmajik::game::map::{GameMap, Position};
             use qmajik::game::mapgen::{generate_map, terrain_tile_index};
