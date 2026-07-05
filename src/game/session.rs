@@ -597,6 +597,7 @@ pub fn run(source_dir: impl AsRef<Path>, scale: u32) -> Result<(), String> {
                             'E' => session.act(|g| g.use_item(ItemUse::Eat, "eat")),
                             'z' => session.act(|g| g.use_item(ItemUse::Zap, "zap")),
                             't' => session.act(|g| g.throw_item()),
+                            'D' => session.act(|g| g.disarm_trap()),
                             // Still recognized-only (search/bash/cast/throw/…).
                             other => session.status = command_name(other),
                         }

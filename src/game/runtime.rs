@@ -497,6 +497,22 @@ impl Game {
         }
     }
 
+    /// The `disarm` command (`D`): safely remove a trap on or adjacent to the player.
+    pub fn disarm_trap(&mut self) -> String {
+        let (px, py) = (
+            self.actors[self.player].x as i32,
+            self.actors[self.player].y as i32,
+        );
+        if let Some(k) = self.floor_items.iter().position(|&(x, y, ref it)| {
+            it.kind == 8 && (x as i32 - px).abs() <= 1 && (y as i32 - py).abs() <= 1
+        }) {
+            let trap = self.floor_items.remove(k);
+            format!("you disarm the {}", trap.name)
+        } else {
+            "there is no trap here to disarm".to_string()
+        }
+    }
+
     /// The `throw` command (`t`): hurl the first pack item at the nearest monster in
     /// line of sight (the projectile path `2bd6:2453`). The thrown item strikes for
     /// its weapon combat value (min 1) and lands on the target's tile.
@@ -883,6 +899,18 @@ impl Game {
                 } else {
                     message = format!("you found a gem! ({}/{})", self.gems_collected, WIN_GEMS);
                 }
+            }
+            // Stepping onto a trap (kind-8 item) springs it: it strikes the player for
+            // its potency and is consumed.
+            if let Some(k) = self
+                .floor_items
+                .iter()
+                .position(|&(x, y, ref it)| (x as i32, y as i32) == (tx, ty) && it.kind == 8)
+            {
+                let trap = self.floor_items.remove(k);
+                let dmg = trap.magnitude.max(1);
+                self.actors[self.player].hit_points -= dmg;
+                message = format!("a {} springs! ({} dmg)", trap.name, dmg);
             }
             // If the creatures land a blow this turn, play the defend/hit sound.
             let hp_before = self.actors[self.player].hit_points;
