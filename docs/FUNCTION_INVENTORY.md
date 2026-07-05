@@ -13,10 +13,10 @@ remaining gaps can be closed systematically. Categories:
 ~900 functions exist in the binary; most are Borland C runtime / BGI library code.
 The **game-logic** subset (~370 functions) is largely **RE'd + ported + tested** —
 but the live runtime reimplements simplified versions instead of calling the ported
-pipeline. Modules with **0 references** from the playable path today: `combat`,
-`item_action`, `death`, `selection_menu`, `linked_record`, `progression`,
-`viewport`. They form a self-consistent ported layer (combat←movement←item_action)
-that nothing in the game loop invokes.
+pipeline. `combat`, `movement`, and `item_action` now have partial playable
+bridges, while modules with **0 references** from the playable path still include
+`death`, `selection_menu`, `linked_record`, `progression`, and `viewport`. The
+remaining gap is wiring those self-consistent ported layers into the game loop.
 
 ## Module status
 
@@ -28,9 +28,9 @@ that nothing in the game loop invokes.
 | `render`/`session`/`display` | 30 | ✅ | ✅ | presentation + loop |
 | `sound`/`audio`/`playback`/`mml` | 18 | ✅ | ✅ | PC-speaker synth + combat cues |
 | `spawn` | 56 | ✅ | ◑ | population REPLICATED in runtime; only `encounter_actor_generation_attempt_limit` called directly |
-| `combat` | 13 | ✅ | ❌ | runtime uses a hand-translated `resolve_melee` (same cited formula) — the tested `resolve_melee_hit_attempt`/`resolve_connected_melee_hit_damage` pipeline is NOT called |
-| `movement` | 21 | ✅ | ❌ | runtime uses signum + `tile_enterable`; the real `plan_actor_tile_entry`/`plan_directional_actor_step`/`finish_*_movement`/encumbrance/airborne gates are unwired |
-| `item_action` | 35 | ✅ | ❌ | runtime item commands are simplified; `plan_hand_item_command_entry`/`plan_zap_command_entry`/`plan_read_scroll_body`/`plan_throw_whole_item_preparation`/inventory menus unwired |
+| `combat` | 13 | ✅ | ◑ | runtime melee uses `resolve_melee_hit_attempt` + `resolve_connected_melee_hit_damage`; connected aftermath/corrosion/secondary effects remain unwired |
+| `movement` | 21 | ✅ | ◑ | runtime tile entry uses `plan_actor_tile_entry`, and pursuit/fleeing use `plan_directional_actor_step`; finish tails/encumbrance/airborne/special-terrain gates remain unwired |
+| `item_action` | 35 | ✅ | ◑ | consumed items carry `StackableItemChildEffectRecord`s and use `plan_effect_callback_dispatches`; command entry bodies, selection menus, throwing, and full inventory handling remain unwired |
 | `death` | 13 | ✅ | ❌ | runtime just checks `hp<=0`; the real death cleanup (inventory drop, remains, record-slot cleanup, visible notice) is unwired |
 | `progression` | 4 | ✅ | ❌ | XP thresholds + level-up growth unwired (player is fixed L20, no advancement) |
 | `selection_menu` | 20 | ✅ | ❌ | item/target selection UI unwired (commands act on the first match) |
@@ -40,13 +40,16 @@ that nothing in the game loop invokes.
 
 ## What the runtime reimplements (simplified) instead of calling the port
 
-- **Melee combat** → `Game::resolve_melee` replicates the cited to-hit/damage
-  formulas but bypasses `combat.rs` (no equipment attack bonus, no vulnerability
-  effects, no weapon corrosion/secondary-weapon/hit-effect callbacks).
-- **Movement** → signum step toward player + `tile_enterable`; no encumbrance
-  collapse, airborne push-off, web/terrain gates, or the real diagonal-fallback.
-- **Item commands** → consume/equip + message; no selection menu, no effect
-  dispatch, no equipment stat contribution.
+- **Melee combat** → `Game::resolve_melee` bridges actor stats into `combat.rs`
+  hit/damage planners, but still omits connected aftermath, corrosion,
+  secondary-weapon, and hit-effect callbacks.
+- **Movement** → tactical pursuit and fleeing now use the recovered directional
+  retry order, and tile entry uses the movement gate, but encumbrance collapse,
+  airborne push-off, web/terrain gates, and direct-movement turn-delay tails are
+  still not wired.
+- **Item commands** → consume/equip + message; consumable effects now dispatch
+  through child-effect records, but there is still no selection menu, throw flow,
+  or full command-entry/body wiring.
 - **Death** → `hp<=0` → GameOver; no inventory drop, remains, or cleanup.
 - **Spawn** → population loop replicates the counts/rolls rather than calling the
   `spawn.rs` `encounter_actor_*` allocation chain.
@@ -69,12 +72,12 @@ Flagged by the RE agents as needing runtime validation, NOT guessable statically
 1. **Bridge layer** — build the ported context structs (`MeleeHitAttemptContext`,
    movement contexts, item contexts) from `ActorRecord`/`Item` so the ported
    functions can be called with faithful inputs.
-2. **Combat** — replace `resolve_melee` with `combat::resolve_melee_hit_attempt` +
-   `resolve_connected_melee_hit_damage` + `plan_connected_melee_aftermath`.
+2. **Combat aftermath** — add `plan_connected_melee_aftermath` plus corrosion,
+   secondary-weapon, and hit-effect callback handling.
 3. **Death** — call `death::plan_actor_death_entry` + cleanup on kill.
-4. **Movement** — route player + creature steps through `movement::plan_actor_tile_entry`
-   / `plan_directional_actor_step` and the encumbrance/airborne gates.
+4. **Movement** — wire the direct-movement finish tails plus the
+   encumbrance/airborne/special-terrain gates.
 5. **Items** — route the item commands through `item_action` entries + `selection_menu`.
 6. **Progression** — wire `progression` for XP/level-up.
-7. **Emulator pass** (last resort) — extract the item-effect template data, then wire
-   the effect dispatch (`item_action::plan_effect_callback_dispatches`).
+7. **Emulator pass** (last resort) — extract the full item-effect template data;
+   the dispatch walker is wired for the currently known consumable callbacks.

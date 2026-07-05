@@ -21,7 +21,10 @@ use crate::game::items::{ItemDef, ItemUse, ITEM_GROUPS};
 use crate::game::map::{GameMap, Position};
 use crate::game::mapgen::{generate_map, line_of_sight, passable, HARD_WALL};
 use crate::game::monsters::MONSTER_FAMILIES;
-use crate::game::movement::{plan_actor_tile_entry, ActorMapPosition, ActorTileEntryDecision};
+use crate::game::movement::{
+    actor_direction_toward_target, plan_actor_tile_entry, plan_directional_actor_step,
+    ActorMapPosition, ActorTileEntryDecision,
+};
 use crate::game::rng::Rng;
 use crate::game::spawn::encounter_actor_generation_attempt_limit;
 use crate::game::trace::{
@@ -1773,7 +1776,7 @@ impl Game {
             affected_actor.sprite_index,
         );
 
-        self.try_move_actor_in_direction(actor_index, running_direction);
+        self.try_move_actor_with_directional_retry(actor_index, running_direction);
 
         if outcome.removal_call.is_some()
             && effect_index < self.actors[actor_index].child_effects.len()
@@ -1793,6 +1796,20 @@ impl Game {
         if self.tile_enterable(x, y) {
             self.actors[actor_index].x = x as u8;
             self.actors[actor_index].y = y as u8;
+        }
+    }
+
+    fn try_move_actor_with_directional_retry(&mut self, actor_index: usize, direction: Direction) {
+        let origin = ActorMapPosition::new(
+            self.actors[actor_index].x as i16,
+            self.actors[actor_index].y as i16,
+        );
+        let outcome = plan_directional_actor_step(origin, direction, |attempt| {
+            self.tile_enterable(attempt.destination.x as i32, attempt.destination.y as i32)
+        });
+        if let Some(step) = outcome.successful_step {
+            self.actors[actor_index].x = step.destination.x as u8;
+            self.actors[actor_index].y = step.destination.y as u8;
         }
     }
 
@@ -1895,10 +1912,11 @@ impl Game {
                 .max(1);
             self.actors[target].hit_points -= dmg;
         } else if !immobile {
-            let (ddx, ddy) = ((px - cx).signum(), (py - cy).signum());
-            if self.tile_enterable(cx + ddx, cy + ddy) {
-                self.actors[i].x = (cx + ddx) as u8;
-                self.actors[i].y = (cy + ddy) as u8;
+            let source_position = ActorMapPosition::new(cx as i16, cy as i16);
+            let target_position = ActorMapPosition::new(px as i16, py as i16);
+            if let Some(direction) = actor_direction_toward_target(source_position, target_position)
+            {
+                self.try_move_actor_with_directional_retry(i, direction);
             }
         }
         None
@@ -2022,6 +2040,7 @@ pub fn open_floor_start(map: &GameMap) -> (u8, u8) {
 mod tests {
     use super::*;
     use crate::game::map::{MAP_HEIGHT, MAP_WIDTH};
+    use crate::game::mapgen::FLOOR;
     use crate::game::trace::{
         RUNNING_AWAY_FEAR_CHILD_CALLBACK_SELECTOR, RUNNING_AWAY_FEAR_CHILD_EFFECT_CODE,
         RUNNING_AWAY_FEAR_CHILD_WORD_08,
@@ -2049,6 +2068,49 @@ mod tests {
         // Drop a second actor on the player's tile; it is now occupied.
         game.actors.push(ActorRecord::at(px as u8, py as u8, 7));
         assert!(!game.tile_enterable(px, py));
+    }
+
+    #[test]
+    fn directional_actor_retry_uses_first_enterable_original_fallback() {
+        let mut game = Game::new_level(0x1234);
+        let actor = game.player;
+        game.actors[actor].x = 10;
+        game.actors[actor].y = 20;
+
+        for (x, y) in [(10, 20), (10, 19), (11, 19), (9, 19)] {
+            game.map.set_tile_word6(Position::new(x, y), FLOOR);
+        }
+        game.map.set_tile_word6(Position::new(10, 19), HARD_WALL);
+        game.map.set_tile_word6(Position::new(11, 19), HARD_WALL);
+
+        game.try_move_actor_with_directional_retry(actor, Direction::Up);
+
+        assert_eq!(
+            (game.actors[actor].x, game.actors[actor].y),
+            (9, 19),
+            "requested up and clockwise fallback were blocked, so counterclockwise fallback wins"
+        );
+    }
+
+    #[test]
+    fn direct_actor_step_does_not_use_directional_fallback() {
+        let mut game = Game::new_level(0x1234);
+        let actor = game.player;
+        game.actors[actor].x = 10;
+        game.actors[actor].y = 20;
+
+        for (x, y) in [(10, 20), (10, 19), (11, 19), (9, 19)] {
+            game.map.set_tile_word6(Position::new(x, y), FLOOR);
+        }
+        game.map.set_tile_word6(Position::new(10, 19), HARD_WALL);
+
+        game.try_move_actor_in_direction(actor, Direction::Up);
+
+        assert_eq!(
+            (game.actors[actor].x, game.actors[actor].y),
+            (10, 20),
+            "direct movement is the 127b:0c00 one-tile attempt, not the retry wrapper"
+        );
     }
 
     /// Find a passable step direction from the player, if any (8-directional —

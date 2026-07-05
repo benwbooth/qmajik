@@ -1405,6 +1405,12 @@ translation.
   Candidate destinations model the coordinate math recovered from
   `127b:0c00`; mutating direct-movement tail behavior is modeled by the
   dedicated direct-movement functions below.
+- `qmajik::game::runtime::Game::{try_move_actor_with_directional_retry,
+  creature_act, apply_running_away_status_child_effect}`: live runtime bridge
+  for the `2844:0cde` retry planner. Tactical pursuit gets its requested
+  direction from `actor_direction_toward_target`, and fleeing status movement
+  uses the selector-140 direction through the same retry order while selector-80
+  confusion keeps the direct `127b:0c00` one-tile attempt.
 - `qmajik::game::movement::{ActorMovementFlags,
   route_direct_actor_movement}`: translates the opening route of direct actor
   movement at `127b:0c00`, including the special-terrain movement flag that
@@ -2932,8 +2938,9 @@ category (addresses confirmed non-game by segment/opcode class):
   apply_running_away_status_child_effect}`: live runtime bridge for selectors
   `93` and `140`; fear now attaches the traced running-away child fields as a
   typed `ChildEffect`, wakes the affected actor, and creature turns dispatch
-  selector `140` before normal tactical AI so fleeing movement and recovery use
-  the traced keypad direction and `one_to(10) < 4` recovery gate.
+  selector `140` before normal tactical AI so fleeing movement uses the traced
+  keypad direction through the `2844:0cde` retry wrapper and recovery uses the
+  `one_to(10) < 4` gate.
 - `qmajik::game::trace::restore_magic_energy_from_effect_magnitude`:
   translated adventure-effect callback selector `97` as the roguelike magic
   energy restoration effect, including source pointer `+14` energy bytes
