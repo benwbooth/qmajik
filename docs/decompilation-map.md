@@ -2354,6 +2354,22 @@ translation.
   - `1e0e4` (DS `4ca5`, 390B): creature processor over service results (`3ef1:0006`,
     `3eae:0003` — low-segment service calls, boundaries); guards on the first
     result being non-zero before proceeding.
+  - `09e77` (DS `409f`, 2089B): top-level map/dungeon generator — allocates a large
+    `0xc96`-byte work buffer, calls the border fill `097c6`, and orchestrates the
+    map-gen helpers (`095ab`/`0a940`/`0ac58`/`08063`/…) to build the level. The
+    master map-gen driver; its buffer layout and generation sequence are the
+    gameplay logic, the per-feature placements are boundaries.
+  - `0d5f5` (DS `40ae`, 2266B, largest handler): descriptor + text body — builds
+    formatted strings (`lea` local buffer, format `40ae:42da`, sprintf-like) from
+    descriptor data (an item/creature description or status builder). Descriptor
+    access is code-determined; field values Ph5-gated; the text output is UI.
+  - `1e9f1` (DS `4ca5`, 1720B): creature command body — null guard (`arg_06/arg_08`
+    null → message `0x25df`), then the creature command dispatch.
+  - `1e4e9` (DS `4ca5`, 1288B): creature position processor — reads the creature
+    position `+0x2b` and `arg_0a`, processing the creature from that position.
+  - `2fc35` (DS `50d9`, 1228B): effect processor — sentinel gate `record.+0x2d &
+    0x80` (inactive → skip), then the effect body. Same `+0x2d & 0x80` gate as
+    `25ae4`/`247b2`.
   - `08063` (DS `409f`, 831B): map-gen body — random `service(3eff:001e) % 0x14
     (20)` compared against `0x13`, driving grid placement. The `% 20` bound is
     gameplay logic; placement is a boundary.
