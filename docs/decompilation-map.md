@@ -2327,6 +2327,12 @@ translation.
   of that aux cell's `+0x01` byte. The aux-cell flag set is the map-state logic
   (row-major stride 100, distinct from the column-major main grid); the pointer
   store links the record to that cell.
+- Final uncovered non-render functions (all plumbing, not gameplay — confirm the
+  gameplay frontier is exhausted): `00fae` (29B) is a C-runtime accessor (loads DS
+  `3fe3`, reads runtime globals `[0x291]/[0x298]`); `040ff` (21B, DS `533f`) is a
+  thin service wrapper around `3c30:0016`; `04716` (49B) is the game startup/init
+  (calls C-runtime inits `0:109d`/`0:ff9`/`0:fcb`, service init `3dcc:0007`). These
+  are the excluded runtime/startup/service categories, not gameplay logic.
 - Large uncovered handler bodies (280-2266B) enumerated (size-uncapped rescan);
   these are the full command/AI/creature/descriptor implementations, documented
   progressively at entry-structure level:
