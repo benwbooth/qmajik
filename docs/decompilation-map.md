@@ -2225,6 +2225,16 @@ translation.
   (`41d:2648` / `find_first_by_primary_word`) and processes it. Same search-then-
   process shape as the other effect processors (`34fc9`/`21b3b`/`318e7`); the
   message and per-effect action are boundaries.
+- `2b933` (DS `4ff0`, 707B): descriptor-gated item command. Analyzed; it walks the
+  full descriptor access path (`item.+0x13 * 4 -> 40ae:4187` pointer table, then
+  `item.+0x12`-indexed stride-11/33 records — the same path decoded for `26b5`/
+  `489a`) to fetch the item's descriptor and drive the command body. The access
+  path is code-determined; the descriptor field values are Ph5-gated.
+- `160e5` (DS `4a14`, 849B): position-copy item command. Analyzed; it copies the
+  actor position `+0x2b` (x) / `+0x2c` (y) into the target record's position bytes
+  `+0x0d` / `+0x0e`, then processes the record from that placed position. The
+  position copy (matching the `+0x0d/+0x0e` position layout used across the item
+  family) is the gameplay logic; the follow-on processing calls boundaries.
 - `24959` (DS `4f0f`, 189B): descriptor-gated effect lookup. Analyzed; another
   member of the descriptor cluster (like `2145e`). It indexes the stride-33
   descriptor record at `4ca5` by `(item.+0x08 & 0x7fff) * 0x21`, reads descriptor
