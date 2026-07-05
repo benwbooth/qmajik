@@ -41,6 +41,8 @@ pub enum Stage {
     Help,
     /// The `i` carried-inventory list.
     Inventory,
+    /// The `S` player status screen.
+    Status,
     /// The interactive gameplay viewport.
     Play,
     /// End screen after the player quits or dies.
@@ -224,6 +226,33 @@ impl Session {
                 fb.draw_text(60, y, &line, WHITE);
                 y += 18;
             }
+        }
+        fb.draw_text(220, 452, "any key to return", WHITE);
+    }
+
+    /// The `S` status screen — the player's class, level, HP, and combat stats.
+    pub fn render_status(&self, fb: &mut Framebuffer) {
+        fb.clear(EGA_PALETTE[0]);
+        let p = self.game.player();
+        fb.draw_text(60, 24, "STATUS", YELLOW);
+        let lines = [
+            format!("class      {} (level 20)", self.game.player_class_name()),
+            format!("hit points {} / {}", p.hit_points, p.max_hit_points),
+            format!("to-hit     {}", p.to_hit),
+            format!("combat pwr {}", p.combat_power),
+            format!("phys cap   {}", p.phys_capacity),
+            format!("attack dmg {}", p.attack_damage),
+            format!("absorption {}", p.absorption),
+            format!("depth      {}", self.game.depth),
+            format!("gems       {} / {}", self.game.gems_collected, WIN_GEMS),
+            format!(
+                "carrying   {} ({} worn)",
+                self.game.inventory.len(),
+                self.game.equipped.len()
+            ),
+        ];
+        for (i, line) in lines.iter().enumerate() {
+            fb.draw_text(60, 64 + i as i32 * 24, line, WHITE);
         }
         fb.draw_text(220, 452, "any key to return", WHITE);
     }
@@ -520,6 +549,7 @@ pub fn run(source_dir: impl AsRef<Path>, scale: u32) -> Result<(), String> {
             Stage::Menu => session.render_menu(&mut fb),
             Stage::Help => session.render_help(&mut fb),
             Stage::Inventory => session.render_inventory(&mut fb),
+            Stage::Status => session.render_status(&mut fb),
             Stage::Play => session.render(&mut fb),
             Stage::GameOver => session.render_game_over(&mut fb),
         }
@@ -553,6 +583,7 @@ pub fn run(source_dir: impl AsRef<Path>, scale: u32) -> Result<(), String> {
                             '.' => session.wait_turn(), // rest one turn
                             '?' => session.stage = Stage::Help,
                             'i' | 'e' => session.stage = Stage::Inventory,
+                            'S' => session.stage = Stage::Status,
                             'Q' => break 'game,
                             // Item commands — each spends a turn (creatures act).
                             'p' => session.act(|g| g.pickup()),
@@ -572,6 +603,7 @@ pub fn run(source_dir: impl AsRef<Path>, scale: u32) -> Result<(), String> {
                 // Help / inventory screens: any key returns to play.
                 (Stage::Help, _) => session.stage = Stage::Play,
                 (Stage::Inventory, _) => session.stage = Stage::Play,
+                (Stage::Status, _) => session.stage = Stage::Play,
                 // Game over: any key exits.
                 (Stage::GameOver, _) => break 'game,
                 _ => {}

@@ -674,6 +674,15 @@ impl Game {
         &self.actors[self.player]
     }
 
+    /// The player's class name (townsperson variant), e.g. "fighter".
+    pub fn player_class_name(&self) -> &'static str {
+        MONSTER_FAMILIES[0]
+            .variants
+            .get(self.actors[self.player].actor_variant as usize)
+            .map(|v| v.name)
+            .unwrap_or("adventurer")
+    }
+
     /// Whether an actor may enter tile `(x, y)`: on-map, passable terrain, and not
     /// occupied by another actor.
     pub fn tile_enterable(&self, x: i32, y: i32) -> bool {
