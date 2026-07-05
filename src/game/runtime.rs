@@ -72,6 +72,17 @@ pub struct ActorRecord {
     pub status_flags: u8,
     /// Hit points; the actor dies when this goes below zero.
     pub hit_points: i16,
+    /// Max hit points (body `+0x0e`) — for the wound-severity message.
+    pub max_hit_points: i16,
+    /// Combat stat block (body bytes) — the `effect_score` bases the melee formulas
+    /// read: to-hit (body `+0x0c`), combat-power (`+0x07`), physical-capacity
+    /// (`+0x06`), attack-damage (`+0x0d`), absorption (`+0x1b`), armor protection.
+    pub to_hit: i16,
+    pub combat_power: i16,
+    pub phys_capacity: i16,
+    pub attack_damage: i16,
+    pub absorption: i16,
+    pub base_protection: i16,
     /// List heads (`+0x08` effects, `+0x18` inventory, `+0x1c` loadout).
     pub effect_head: Option<usize>,
     pub inventory_head: Option<usize>,
@@ -93,6 +104,13 @@ impl ActorRecord {
             sprite_index: 0x46,
             status_flags: 0,
             hit_points: 1,
+            max_hit_points: 1,
+            to_hit: 0,
+            combat_power: 0,
+            phys_capacity: 0,
+            attack_damage: 0,
+            absorption: 0,
+            base_protection: 0,
             effect_head: None,
             inventory_head: None,
             loadout_head: None,
@@ -150,6 +168,14 @@ impl Game {
         let mut player = ActorRecord::at(px, py, PLAYER_ACTOR_TYPE);
         player.sprite_index = PLAYER_SPRITE_INDEX;
         player.hit_points = 20;
+        player.max_hit_points = 20;
+        // Baseline hero combat stats (the melee `effect_score` bases). The exact
+        // player-template + starting-equipment values are pending their own RE; a
+        // capable-fighter baseline so melee resolves sensibly meanwhile.
+        player.to_hit = 20;
+        player.combat_power = 10;
+        player.phys_capacity = 16;
+        player.attack_damage = 3;
         Game {
             map,
             word0_table,
@@ -202,10 +228,38 @@ impl Game {
             m.sprite_index = mv.glyph; // +0x2e display code → ACTOR_PIC_MASK
                                        // awake(1)/asleep(2): roll_initial_encounter_actor_control_plan (one_to(20)<11)
             m.status_flags = if game.rng.one_to(0x14) < 0x0b { 1 } else { 2 };
-            // HP is rolled from the variant descriptor (`roll_encounter_actor_hit_points`);
-            // depth-scaled approximation pending the exact descriptor-byte decode.
-            m.hit_points = 2 + game.rng.one_to((depth + 4) as u16) as i16;
-            m.potency_stat = 1 + (depth / 4) as u8;
+            // Power level (`plan_encounter_actor_power_level`, clamped to 30):
+            // scaled-profile variants scale with the dungeon-power bucket, fixed
+            // ones with their min-depth base.
+            let power: i16 = if mv.scaled_profile {
+                if kind == 0 {
+                    bucket
+                } else {
+                    game.rng.one_to(4) as i16 + bucket - 1
+                }
+            } else {
+                mv.min_depth as i16 + game.rng.one_to(5) as i16 - 1
+            }
+            .min(30);
+            // HP = base + (hit_dice + power/10 scaled)·d(hit_die)
+            // (`roll_encounter_actor_hit_points`).
+            let hp_dice_bonus = if mv.scaled_profile { power / 10 } else { 0 };
+            let mut hp = mv.base_hp as i16;
+            if mv.hit_die > 0 {
+                for _ in 0..(mv.hit_dice as i16 + hp_dice_bonus) {
+                    hp += game.rng.one_to(mv.hit_die) as i16;
+                }
+            }
+            m.hit_points = hp;
+            m.max_hit_points = hp;
+            // Combat stat bases + the allocator's power scaling (to-hit +power,
+            // combat/phys/damage +power/5) — applied for scaled profiles.
+            let stat_pow = if mv.scaled_profile { power } else { 0 };
+            m.to_hit = mv.to_hit as i16 + stat_pow;
+            m.combat_power = mv.combat as i16 + stat_pow / 5;
+            m.phys_capacity = mv.phys as i16 + stat_pow / 5;
+            m.attack_damage = mv.damage as i16 + stat_pow / 5;
+            m.absorption = mv.absorb as i16;
             game.actors.push(m);
         }
 
@@ -316,6 +370,68 @@ impl Game {
         None
     }
 
+    /// Faithful melee resolution — to-hit `34f9:00dd` (`0x3506D`) + damage
+    /// `337f:0ea3` (`0x34693`), modelling `effect_score(code, base) == base` (no
+    /// active descriptor effects — exact for freshly spawned actors). Returns
+    /// `(hit, applied_damage)`. `defender_is_player` gates the ×3 protection the
+    /// original applies only to non-current (monster) defenders.
+    fn resolve_melee(
+        &mut self,
+        attacker: usize,
+        defender: usize,
+        defender_is_player: bool,
+    ) -> (bool, i16) {
+        let (to_hit, atk_cp, phys, atk_dmg) = {
+            let a = &self.actors[attacker];
+            (a.to_hit, a.combat_power, a.phys_capacity, a.attack_damage)
+        };
+        let (def_cp, def_absorb, def_prot, def_flags30) = {
+            let d = &self.actors[defender];
+            (
+                d.combat_power,
+                d.absorption,
+                d.base_protection,
+                d.status_flags,
+            )
+        };
+        // To-hit threshold: attacker to-hit + attacker CP − defender CP − flag-30
+        // penalty (unseen +20 and avoidance/status mods are 0 here), clamped [6,95].
+        let flag30_pen = if def_flags30 & 0x10 != 0 { 10 } else { 0 };
+        let threshold = (to_hit + atk_cp - def_cp - flag30_pen).clamp(6, 95);
+        if (self.rng.one_to(100) as i16) >= threshold {
+            return (false, 0);
+        }
+        // Damage: str-bonus max(0,(phys−18)/2) + attack-damage, reduced by defender
+        // protection% (monsters' base protection ×3, +absorption, capped 90).
+        let str_bonus = ((phys - 18) / 2).max(0);
+        let incoming = str_bonus + atk_dmg;
+        let mut prot = if defender_is_player {
+            def_prot
+        } else {
+            def_prot.wrapping_mul(3)
+        };
+        prot = prot.min(90);
+        prot = (prot + def_absorb).min(90);
+        let reduction = incoming * prot / 100;
+        (true, (incoming - reduction).max(0))
+    }
+
+    /// The wound-severity phrase for a defender at `hp_after` of `max` HP, matching
+    /// `connected_melee_wound_ratio`: ratio `max/hp` → 2 badly / 3 wounded / 4
+    /// seriously / ≥5 severely; `hp_after < 0` is a slay (handled by the caller).
+    fn wound_phrase(max: i16, hp_after: i16) -> &'static str {
+        if hp_after <= 0 {
+            return "slay";
+        }
+        match max / hp_after.max(1) {
+            0 | 1 => "hit",
+            2 => "badly damage",
+            3 => "wound",
+            4 => "seriously wound",
+            _ => "severely injure",
+        }
+    }
+
     /// The display name of an actor — `you` for the player, else the monster's
     /// decoded `family`/variant name from the encounter table.
     pub fn actor_display_name(&self, idx: usize) -> String {
@@ -350,12 +466,18 @@ impl Game {
         if let Some(target) = self.actor_at(tx, ty) {
             if target != self.player {
                 let name = self.actor_display_name(target);
-                let dmg = 1 + self.rng.one_to(3) as i16;
-                self.actors[target].hit_points -= dmg;
-                let msg = if self.actors[target].hit_points <= 0 {
-                    format!("you slay the {name}!")
+                let (hit, dmg) = self.resolve_melee(self.player, target, false);
+                let msg = if !hit {
+                    format!("you miss the {name}")
                 } else {
-                    format!("you hit the {name} ({dmg} dmg)")
+                    self.actors[target].hit_points -= dmg;
+                    let hp_after = self.actors[target].hit_points;
+                    let max = self.actors[target].max_hit_points;
+                    if hp_after <= 0 {
+                        format!("you slay the {name}!")
+                    } else {
+                        format!("you {} the {name}", Self::wound_phrase(max, hp_after))
+                    }
                 };
                 self.creature_turns();
                 return StepOutcome {
@@ -421,9 +543,12 @@ impl Game {
             );
             let (ddx, ddy) = ((px - cx).signum(), (py - cy).signum());
             if (px - cx).abs() <= 1 && (py - cy).abs() <= 1 {
-                // Adjacent: attack the player.
-                let dmg = self.actors[i].potency_stat.max(1) as i16;
-                self.actors[self.player].hit_points -= dmg;
+                // Adjacent: attack the player (faithful melee, player is current
+                // actor so its protection is NOT tripled).
+                let (hit, dmg) = self.resolve_melee(i, self.player, true);
+                if hit {
+                    self.actors[self.player].hit_points -= dmg;
+                }
             } else if self.tile_enterable(cx + ddx, cy + ddy) {
                 self.actors[i].x = (cx + ddx) as u8;
                 self.actors[i].y = (cy + ddy) as u8;
@@ -524,18 +649,26 @@ mod tests {
     }
 
     #[test]
-    fn bump_to_attack_kills_a_creature() {
+    fn bump_attack_eventually_slays_adjacent_creature() {
         let mut game = Game::new_level(0x1234);
         let (dx, dy) = open_dir(&game).expect("an open neighbour");
         let (px, py) = (game.player().x as i32, game.player().y as i32);
-        // Put a 1-hp creature on the target tile.
+        // A 1-hp creature on the target tile; any connecting hit kills it.
         let mut c = ActorRecord::at((px + dx) as u8, (py + dy) as u8, CREATURE_ACTOR_TYPE);
         c.hit_points = 1;
+        c.max_hit_points = 1;
         game.actors.push(c);
-        let out = game.player_step(dx, dy);
-        assert!(out.acted);
+        // Melee is probabilistic (to-hit clamped 6..95%); attack until it dies.
+        let mut acted = false;
+        for _ in 0..200 {
+            acted |= game.player_step(dx, dy).acted;
+            if game.actors[1].hit_points <= 0 {
+                break;
+            }
+        }
+        assert!(acted);
         assert!(game.actors[1].hit_points <= 0, "creature should be slain");
-        // The player did not move onto the (attacked) tile.
+        // The player never moved onto the (attacked) tile.
         assert_eq!((game.player().x as i32, game.player().y as i32), (px, py));
     }
 
@@ -605,14 +738,23 @@ mod tests {
         let mut game = Game::new_level(0x1234);
         let (dx, dy) = open_dir(&game).expect("an open neighbour");
         let (px, py) = (game.player().x as i32, game.player().y as i32);
-        // A high-hp creature on the target tile survives the player's hit and,
-        // still adjacent (the player stays put to attack), strikes back.
+        // A high-hp creature on the target tile survives the player's hits and,
+        // still adjacent (the player stays put to attack), strikes back. Give it a
+        // reliable to-hit + real damage so it connects within a few turns.
         let mut c = ActorRecord::at((px + dx) as u8, (py + dy) as u8, CREATURE_ACTOR_TYPE);
-        c.potency_stat = 3;
-        c.hit_points = 50;
+        c.hit_points = 5000;
+        c.max_hit_points = 5000;
+        c.to_hit = 100; // clamps to 95% hit
+        c.attack_damage = 4;
         game.actors.push(c);
         let hp_before = game.player().hit_points;
-        game.player_step(dx, dy);
+        // Probabilistic; a handful of turns virtually guarantees a connecting hit.
+        for _ in 0..50 {
+            game.player_step(dx, dy);
+            if game.player().hit_points < hp_before {
+                break;
+            }
+        }
         assert!(
             game.player().hit_points < hp_before,
             "adjacent creature should hit back"
