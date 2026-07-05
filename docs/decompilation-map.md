@@ -2268,6 +2268,12 @@ translation.
   `41d:2648` / `find_first_by_primary_word`) — combining the descriptor field with
   the effect search. The field `+0x15` value is Ph5-gated; the lookup logic is
   code-determined.
+- `0b24a` (50B): aux-grid flag setter with record pointer store. Analyzed; it
+  stores a far pointer (`ax:dx`) into a record's `+0x04/+0x06`, then indexes the
+  aux grid `4057:013b` at `di * 0x64 (100, row stride) + arg_08` and sets bit `0`
+  of that aux cell's `+0x01` byte. The aux-cell flag set is the map-state logic
+  (row-major stride 100, distinct from the column-major main grid); the pointer
+  store links the record to that cell.
 - `068ae` (DS `4057`): record constructor. Fully analyzed; pending the owning
   record type (offset-named fields). It allocates a record (`0x41d:27a9`), sets
   `+0x08 = [4057:011e] + arg_14` (id counter + offset), `+0x0a = arg_06`,
