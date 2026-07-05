@@ -166,7 +166,7 @@ impl Session {
             "(d)rop",
             "(t)hrow",
             "(z)ap wand",
-            "(r)ead scroll",
+            "(R)ead scroll",
             "(q)uaff",
             "(E)at",
             "(w)ear",
