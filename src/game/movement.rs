@@ -38,6 +38,37 @@ pub const WALL_DIGGING_EFFECT_SCORE_CODE: u16 = PHYSICAL_CAPACITY_EFFECT_SCORE_C
 pub const CARRIED_LOAD_EFFECT_SCORE_CODE: u16 = 0x0407;
 pub const ITEM_WEIGHT_EFFECT_CODE: u16 = 0x000a;
 pub const EQUIPMENT_LOAD_SLOT_COUNT: usize = 16;
+
+/// Byte offsets within the runtime actor record (player and creatures share this
+/// layout; distinct from the descriptor template and the item record). Profiled
+/// from code against the current-player anchor `4057:0143/0145`; see the actor
+/// field map in docs/decompilation-map.md. Names are evidence-based — stats whose
+/// exact attribute is not yet proven keep a role-descriptive name, not a guess.
+pub mod actor_offsets {
+    /// Far pointer: actor effect list head (active effects + granted properties).
+    pub const EFFECT_LIST_HEAD: usize = 0x08;
+    /// Far pointer: carried-inventory list head (`2f514` head-holder unlink).
+    pub const CARRIED_INVENTORY_HEAD: usize = 0x18;
+    /// Far pointer: equipped loadout list head.
+    pub const LOADOUT_HEAD: usize = 0x1c;
+    /// Small class/level-like enum (compared vs `0x07` and `0x11`; `0x11` also the
+    /// web-trap escape margin — see [`WEB_TRAP_ESCAPE_MARGIN_THRESHOLD`]).
+    pub const CLASS_OR_LEVEL: usize = 0x26;
+    /// Primary stat added to an effect score as the save/resistance term (`24b5d`).
+    pub const SAVE_STAT: usize = 0x28;
+    /// Potency stat: scales periodic-drain damage (`2e355`,
+    /// `damage = potency * magnitude / 1000`).
+    pub const POTENCY_STAT: usize = 0x2a;
+    /// Map position X (drives tile indexing `x * 0x190`).
+    pub const POSITION_X: usize = 0x2b;
+    /// Map position Y.
+    pub const POSITION_Y: usize = 0x2c;
+    /// State/flag byte (`+0x2d`; see the `ACTOR_FLAG_*` constants above).
+    pub const STATE_FLAGS_2D: usize = 0x2d;
+    /// Status flags byte (`+0x30`): `& 0x04` current-actor notice, `& 0x10`
+    /// hand-item command block.
+    pub const STATUS_FLAGS_30: usize = 0x30;
+}
 pub const ENCUMBRANCE_CAPACITY_MULTIPLIER: u16 = 10;
 pub const ENCUMBRANCE_CAPACITY_BASE: u16 = 50;
 pub const WALL_DIGGING_CHANCE_ROLL_LIMIT: u16 = 100;

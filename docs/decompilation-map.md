@@ -2546,6 +2546,30 @@ translation.
     div/mul = integer→decimal/`itoa`/`sprintf`-style conversion). Port uses Rust
     `format!`/`to_string`. Identified as the runtime formatting group; not game
     logic to hand-port.
+## Actor / creature / player runtime record field map
+
+Profiled from code (the current-player pointer `4057:0143/0145` gives an
+unambiguous anchor; `actor_offsets` in `movement.rs` mirrors this). The runtime
+actor instance (player and creatures share the layout) — distinct from the
+descriptor TEMPLATE and the item record:
+- `+0x08/+0x0a` far-pointer: actor effect list head (pushed to
+  `find_first_by_primary_word`/effect scans; active effects + granted properties).
+- `+0x18/+0x1a` far-pointer: carried-inventory list head (head-holder unlink in
+  `2f514`).
+- `+0x1c/+0x1e` far-pointer: equipped loadout list head.
+- `+0x26` byte: small class/level-like enum (compared vs `0x07`, `0x11`).
+- `+0x28` byte: primary stat, heavily read (54 sites); the save/resistance term
+  added to an effect score in `24b5d`.
+- `+0x2a` byte: potency/power stat — scales periodic-drain damage in `2e355`
+  (`damage = +0x2a * magnitude / 1000`).
+- `+0x2b` byte: map position X (65+ reads; drives tile indexing `x*0x190`).
+- `+0x2c` byte: map position Y.
+- `+0x2d` byte: flag byte (bit tests; `& 0x80` inactive-sentinel elsewhere).
+- `+0x2e` byte: stat/value (21 reads); `+0x2f` byte: counter/state (read+written).
+- `+0x30` byte: status flags — `& 0x04` = current-actor notice flag
+  (`ITEM_COMMAND_CURRENT_ACTOR_STATUS_NOTICE_FLAG`), `& 0x10` = hand-item command
+  block flag (`HAND_ITEM_COMMAND_STATUS_FLAG`).
+
 ## Non-game-function census (remaining seeds — NOT game logic to hand-port)
 
 With every gameplay and render function covered, the remaining seeds are the
