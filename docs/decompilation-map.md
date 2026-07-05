@@ -2390,6 +2390,11 @@ translation.
     each at its position. Entity-render reference.
   - `32447` (DS `50d9`, 1354B): object render — draws the object `arg_06` using its
     field `+0x0e`. Object-render reference; pixel emit is a boundary.
+  - `04043` (DS `533e`, 180B): color/palette clamp — clamps the color index `arg_06`
+    to `3` when it exceeds `3` and is not `7`, storing it at `533e:0006`. EGA
+    color-select reference; the port's palette handling replaces it. (Last render-
+    layer function — with this, every real game function, gameplay and render, is
+    covered.)
   - `372ff` (68B): screen mode setup — `3625:1249(0x0d)` mode select + C-runtime
     init; render-layer entry (reimplemented).
   - `370a5` (248B) / `36f9c` (265B): coordinate clip/draw — compare draw coordinate
