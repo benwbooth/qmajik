@@ -12,6 +12,7 @@ use crate::game::combat::{
     MeleeAttackLoadout, MeleeHitAttemptContext,
 };
 use crate::game::death::death_remains_drop_type;
+use crate::game::direction::Direction;
 use crate::game::items::{ItemUse, ITEM_GROUPS};
 use crate::game::map::{GameMap, Position};
 use crate::game::mapgen::{generate_map, line_of_sight, passable, HARD_WALL};
@@ -20,7 +21,9 @@ use crate::game::movement::{plan_actor_tile_entry, ActorMapPosition, ActorTileEn
 use crate::game::rng::Rng;
 use crate::game::spawn::encounter_actor_generation_attempt_limit;
 use crate::game::trace::{
-    decay_timed_status_effect, ADVENTURE_EFFECT_CALLBACK_DECAY_TIMED_STATUS_SELECTOR,
+    confused_random_step_effect, decay_timed_status_effect, ConfusedActorTargetLinks,
+    ADVENTURE_EFFECT_CALLBACK_CONFUSED_RANDOM_STEP_SELECTOR,
+    ADVENTURE_EFFECT_CALLBACK_DECAY_TIMED_STATUS_SELECTOR,
 };
 
 /// One item — on the floor or carried. `kind`/`variant` index [`ITEM_GROUPS`]; the
@@ -219,13 +222,16 @@ impl ActorRecord {
 /// One active child effect on an actor (the `+0x08` effect list). The original
 /// record has distinct `kind` (`+0x08`), callback selector (`+0x0a`), effect-score
 /// `code` (`+0x0e`), parameter (`+0x10`), and magnitude/status word (`+0x12`);
-/// the live runtime keeps those separate instead of reusing one generic field.
+/// selector `80` also uses target-link words `+0c/+0e` and `+10/+12`. The live
+/// runtime keeps those separate instead of reusing one generic field.
 /// Some cb36 status children also own actor state/status flag bits; the status tick
 /// clears those bits when their timer expires or selector `143` removes the record.
 #[derive(Debug, Clone, Copy)]
 pub struct ChildEffect {
     pub kind: u16,
     pub callback_selector: u16,
+    pub pending_target_record_index: Option<usize>,
+    pub active_target_record_index: Option<usize>,
     pub code: u16,
     pub parameter: u16,
     pub magnitude: i16,
@@ -724,6 +730,8 @@ impl Game {
             target.child_effects.push(ChildEffect {
                 kind: HEX_HALLUCINATION_CHILD_KIND,
                 callback_selector: 0,
+                pending_target_record_index: None,
+                active_target_record_index: None,
                 code: 0,
                 parameter: 0,
                 magnitude: duration,
@@ -1437,6 +1445,61 @@ impl Game {
         }
     }
 
+    fn confused_random_step_child_effect_index(&self, actor_index: usize) -> Option<usize> {
+        self.actors[actor_index]
+            .child_effects
+            .iter()
+            .position(|effect| {
+                effect.callback_selector == ADVENTURE_EFFECT_CALLBACK_CONFUSED_RANDOM_STEP_SELECTOR
+            })
+    }
+
+    fn apply_confused_random_step_child_effect<F>(
+        &mut self,
+        actor_index: usize,
+        effect_index: usize,
+        activation_roll_1_to_20: u16,
+        direction_roll_1_to_9: F,
+    ) -> Option<u16>
+    where
+        F: FnMut() -> u16,
+    {
+        let effect = self.actors[actor_index].child_effects[effect_index];
+        let mut target_links = ConfusedActorTargetLinks {
+            pending_target_record_index: effect.pending_target_record_index,
+            active_target_record_index: effect.active_target_record_index,
+        };
+        let outcome = confused_random_step_effect(
+            actor_index,
+            actor_index == self.player,
+            activation_roll_1_to_20,
+            &mut target_links,
+            direction_roll_1_to_9,
+        );
+
+        let effect = &mut self.actors[actor_index].child_effects[effect_index];
+        effect.pending_target_record_index = target_links.pending_target_record_index;
+        effect.active_target_record_index = target_links.active_target_record_index;
+
+        if let Some(direction) = outcome.movement_direction {
+            self.try_move_actor_in_direction(actor_index, direction);
+        }
+
+        (outcome.dos_return != 0).then_some(self.actors[actor_index].move_delay.max(1) as u16)
+    }
+
+    fn try_move_actor_in_direction(&mut self, actor_index: usize, direction: Direction) {
+        let delta = direction.map_delta();
+        let (x, y) = (
+            self.actors[actor_index].x as i32 + delta.dx as i32,
+            self.actors[actor_index].y as i32 + delta.dy as i32,
+        );
+        if self.tile_enterable(x, y) {
+            self.actors[actor_index].x = x as u8;
+            self.actors[actor_index].y = y as u8;
+        }
+    }
+
     /// One creature's turn (`0x55f9`): if asleep, perceive/wake (perception radius
     /// `power/2+10`; wake on a `one_to(40)` roll within 10 tiles, or line-of-sight
     /// within 3) and do NOT act; if awake, step toward the player and melee when
@@ -1473,9 +1536,23 @@ impl Game {
             return None;
         }
 
-        // Confused/hallucinating actors lose this action and take a random extra
-        // delay, matching the `+0x2d & 0x10` branch around flat `0x1956e`.
-        if self.actors[i].state_flags & ACTOR_STATE_CONFUSED_HALLUCINATING != 0 {
+        if let Some(effect_index) = self.confused_random_step_child_effect_index(i) {
+            let mut rng = self.rng.clone();
+            let activation_roll = rng.one_to(20);
+            let direction_delay = self.apply_confused_random_step_child_effect(
+                i,
+                effect_index,
+                activation_roll,
+                || rng.one_to(9),
+            );
+            self.rng = rng;
+            if direction_delay.is_some() {
+                return direction_delay;
+            }
+        } else if self.actors[i].state_flags & ACTOR_STATE_CONFUSED_HALLUCINATING != 0 {
+            // Some status templates only set the shared hallucination/confusion
+            // state bit. Keep those actors from taking a normal tactical action
+            // until their status child has been identified and wired explicitly.
             return Some(self.rng.one_to(15));
         }
 
@@ -1663,6 +1740,20 @@ mod tests {
             .flat_map(|dx| (-1..=1).map(move |dy| (dx, dy)))
             .filter(|&(dx, dy)| (dx, dy) != (0, 0))
             .find(|&(dx, dy)| game.tile_enterable(px + dx, py + dy))
+    }
+
+    fn open_position_for_direction(game: &Game, direction: Direction) -> Option<(i32, i32)> {
+        let delta = direction.map_delta();
+        for y in 1..(MAP_HEIGHT as i32 - 1) {
+            for x in 1..(MAP_WIDTH as i32 - 1) {
+                if game.tile_enterable(x, y)
+                    && game.tile_enterable(x + delta.dx as i32, y + delta.dy as i32)
+                {
+                    return Some((x, y));
+                }
+            }
+        }
+        None
     }
 
     #[test]
@@ -1862,6 +1953,8 @@ mod tests {
         c.child_effects.push(ChildEffect {
             kind: HEX_HALLUCINATION_CHILD_KIND,
             callback_selector: 0,
+            pending_target_record_index: None,
+            active_target_record_index: None,
             code: 0,
             parameter: 0,
             magnitude: 1,
@@ -1896,7 +1989,7 @@ mod tests {
     }
 
     #[test]
-    fn hallucinating_creature_skips_action_with_random_delay() {
+    fn hallucination_bit_without_selector_keeps_delay_fallback() {
         let mut game = Game::new_level(0x1234);
         let (dx, dy) = open_dir(&game).expect("an open neighbour");
         let (px, py) = (game.player().x as i32, game.player().y as i32);
@@ -1914,6 +2007,108 @@ mod tests {
         assert_eq!(
             (game.actors[1].x as i32, game.actors[1].y as i32),
             (px + dx, py + dy)
+        );
+    }
+
+    #[test]
+    fn selector_80_target_refresh_updates_child_links_without_spending_turn() {
+        let mut game = Game::new_level(0x1234);
+        let mut c = ActorRecord::at(game.player().x, game.player().y, CREATURE_ACTOR_TYPE);
+        c.child_effects.push(ChildEffect {
+            kind: COMMAND_CONFUSION_CHILD_EFFECT_KIND,
+            callback_selector: ADVENTURE_EFFECT_CALLBACK_CONFUSED_RANDOM_STEP_SELECTOR,
+            pending_target_record_index: Some(2),
+            active_target_record_index: Some(3),
+            code: 0,
+            parameter: 0,
+            magnitude: 1,
+            duration: -1,
+            state_flags_to_clear: 0,
+            status_flags_to_clear: 0,
+        });
+        game.actors.push(c);
+        let mut direction_rolls = 0;
+
+        let delay = game.apply_confused_random_step_child_effect(1, 0, 1, || {
+            direction_rolls += 1;
+            Direction::Right.keypad() as u16
+        });
+
+        assert_eq!(delay, None);
+        assert_eq!(direction_rolls, 0);
+        assert_eq!(
+            game.actors[1].child_effects[0].active_target_record_index,
+            Some(2)
+        );
+        assert_eq!(
+            game.actors[1].child_effects[0].pending_target_record_index,
+            Some(2)
+        );
+    }
+
+    #[test]
+    fn selector_80_activation_miss_leaves_actor_for_normal_turn() {
+        let mut game = Game::new_level(0x1234);
+        let (px, py) = (game.player().x, game.player().y);
+        let mut c = ActorRecord::at(px, py, CREATURE_ACTOR_TYPE);
+        c.child_effects.push(ChildEffect {
+            kind: COMMAND_CONFUSION_CHILD_EFFECT_KIND,
+            callback_selector: ADVENTURE_EFFECT_CALLBACK_CONFUSED_RANDOM_STEP_SELECTOR,
+            pending_target_record_index: Some(2),
+            active_target_record_index: Some(3),
+            code: 0,
+            parameter: 0,
+            magnitude: 1,
+            duration: -1,
+            state_flags_to_clear: 0,
+            status_flags_to_clear: 0,
+        });
+        game.actors.push(c);
+
+        let delay = game.apply_confused_random_step_child_effect(1, 0, 2, || {
+            panic!("selector 80 miss must not roll a movement direction")
+        });
+
+        assert_eq!(delay, None);
+        assert_eq!((game.actors[1].x, game.actors[1].y), (px, py));
+        assert_eq!(
+            game.actors[1].child_effects[0].active_target_record_index,
+            Some(3)
+        );
+    }
+
+    #[test]
+    fn selector_80_creature_turn_random_steps_on_trigger() {
+        let mut game = Game::new_level(0x1234);
+        let direction = Direction::DownRight;
+        let (x, y) = open_position_for_direction(&game, direction).expect("open down-right step");
+        let delta = direction.map_delta();
+        let mut c = ActorRecord::at(x as u8, y as u8, CREATURE_ACTOR_TYPE);
+        c.state_flags = ACTOR_STATE_AWAKE | ACTOR_STATE_CONFUSED_HALLUCINATING;
+        c.move_delay = 7;
+        c.child_effects.push(ChildEffect {
+            kind: COMMAND_CONFUSION_CHILD_EFFECT_KIND,
+            callback_selector: ADVENTURE_EFFECT_CALLBACK_CONFUSED_RANDOM_STEP_SELECTOR,
+            pending_target_record_index: None,
+            active_target_record_index: None,
+            code: 0,
+            parameter: 0,
+            magnitude: 1,
+            duration: -1,
+            state_flags_to_clear: ACTOR_STATE_CONFUSED_HALLUCINATING,
+            status_flags_to_clear: 0,
+        });
+        game.actors.push(c);
+        game.rng = Rng::new(58); // one_to(20)=1, then one_to(9)=3/down-right.
+
+        let delay = game
+            .creature_act(1)
+            .expect("selector 80 movement consumes the turn");
+
+        assert_eq!(delay, 7);
+        assert_eq!(
+            (game.actors[1].x as i32, game.actors[1].y as i32),
+            (x + delta.dx as i32, y + delta.dy as i32)
         );
     }
 
@@ -1946,6 +2141,8 @@ mod tests {
         game.actors[game.player].child_effects.push(ChildEffect {
             kind: COMMAND_CONFUSION_CHILD_EFFECT_KIND,
             callback_selector: 0,
+            pending_target_record_index: None,
+            active_target_record_index: None,
             code: 0,
             parameter: 0,
             magnitude: 1,
@@ -1991,6 +2188,8 @@ mod tests {
         game.actors[game.player].child_effects.push(ChildEffect {
             kind: POISON_CHILD_EFFECT_KIND,
             callback_selector: 0,
+            pending_target_record_index: None,
+            active_target_record_index: None,
             code: 0x1234,
             parameter: 0,
             magnitude: 10,
@@ -2012,6 +2211,8 @@ mod tests {
         c.child_effects.push(ChildEffect {
             kind: 0x003c,
             callback_selector: ADVENTURE_EFFECT_CALLBACK_DECAY_TIMED_STATUS_SELECTOR,
+            pending_target_record_index: None,
+            active_target_record_index: None,
             code: 0x03ff,
             parameter: 0,
             magnitude: 100,
@@ -2038,6 +2239,8 @@ mod tests {
         c.child_effects.push(ChildEffect {
             kind: 0x003c,
             callback_selector: ADVENTURE_EFFECT_CALLBACK_DECAY_TIMED_STATUS_SELECTOR,
+            pending_target_record_index: None,
+            active_target_record_index: None,
             code: 0x03ff,
             parameter: 0,
             magnitude: 0,

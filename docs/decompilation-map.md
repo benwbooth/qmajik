@@ -2895,6 +2895,11 @@ category (addresses confirmed non-game by segment/opcode class):
   `+0c/+0e` to `+10/+12`, current-actor `WHA' HUH?` message, rejected keypad
   `5` rerolls, `127b:0c00` direction setup, `2844:0008` turn-upkeep call, and
   DOS return value split between target refresh/no-trigger `0` and moved `1`.
+- `qmajik::game::runtime::ChildEffect` / `Game::creature_act`: live creature
+  turns now dispatch child-effect callback selector `80` through
+  `confused_random_step_effect`, preserving the selector-specific pending and
+  active target links as typed actor indices and moving the actor one keypad
+  step only when the traced callback returns the movement path.
 - `qmajik::game::trace::dispel_spirit_cloud_effect`: translated
   adventure-effect callback selector `81` as a spirit-cloud dispel call plan,
   including the `0x008b` source-keyed lookup, found-record apply call
@@ -2938,10 +2943,11 @@ category (addresses confirmed non-game by segment/opcode class):
 - `qmajik::game::runtime::ChildEffect` / `Game::tick_effects`: live actor child
   effects now preserve the original child-effect record vocabulary (`kind`
   `+0x08`, callback selector `+0x0a`, effect-score code `+0x0e`, parameter
-  `+0x10`, magnitude/status word `+0x12`). Runtime status ticking dispatches
-  selector `143` through `decay_timed_status_effect`, so timed status records
-  decay by signed `word +12 / 10` and clear their owned actor flags only when
-  the selector removes the record.
+  `+0x10`, magnitude/status word `+0x12`, plus selector-specific target-link
+  interpretations). Runtime status ticking dispatches selector `143` through
+  `decay_timed_status_effect`, so timed status records decay by signed `word
+  +12 / 10` and clear their owned actor flags only when the selector removes
+  the record.
 - `qmajik::game::trace::{protect_from_evil_deity_band_score_effect,
   protect_from_good_deity_band_score_effect}`: translated
   adventure-effect callback selectors `144` and `145` as roguelike
