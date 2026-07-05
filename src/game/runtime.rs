@@ -32,9 +32,11 @@ pub const WIN_GEMS: u16 = 13;
 pub const CREATURE_ACTOR_TYPE: u8 = 0x07;
 /// Creature sprite index (type 7 → glyph `0x49`).
 pub const CREATURE_SPRITE_INDEX: u8 = 0x49;
-/// Dungeon depth the standalone demo level populates at (`[4057:0x120]`). A mid
-/// depth so the spawn tables surface a varied cross-section of the 22 families.
-pub const DEMO_DEPTH: i16 = 8;
+/// The dungeon depth the game runs at. Quick Majik is a SINGLE fixed level: the
+/// new-game setup writes `[4057:0x120] = 0x4b` (75) at flat `0x45B4` and never
+/// changes it (no descent) — the win is collecting 13 gems, not reaching a floor.
+/// Depth 75 puts the spawn tables at their deep buckets (max monsters + items).
+pub const STARTING_DEPTH: i16 = 0x4b;
 
 /// The result of a player action: whether a turn was spent (`acted`) and any
 /// message for the status line.
@@ -157,7 +159,7 @@ impl Game {
             gems: Vec::new(),
             gems_collected: 0,
             won: false,
-            depth: DEMO_DEPTH,
+            depth: STARTING_DEPTH,
             floor_items: Vec::new(),
             inventory: Vec::new(),
         }
@@ -541,12 +543,8 @@ mod tests {
     fn populated_level_has_varied_monsters_and_items() {
         let game = Game::new_populated_level(0x1234);
         // More than one distinct monster family spawned (variety, not 12 clones).
-        let families: std::collections::BTreeSet<u8> = game
-            .actors
-            .iter()
-            .skip(1)
-            .map(|a| a.actor_type)
-            .collect();
+        let families: std::collections::BTreeSet<u8> =
+            game.actors.iter().skip(1).map(|a| a.actor_type).collect();
         assert!(
             families.len() > 1,
             "expected varied monster families, got {families:?}"
