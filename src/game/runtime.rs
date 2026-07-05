@@ -538,6 +538,57 @@ mod tests {
     }
 
     #[test]
+    fn populated_level_has_varied_monsters_and_items() {
+        let game = Game::new_populated_level(0x1234);
+        // More than one distinct monster family spawned (variety, not 12 clones).
+        let families: std::collections::BTreeSet<u8> = game
+            .actors
+            .iter()
+            .skip(1)
+            .map(|a| a.actor_type)
+            .collect();
+        assert!(
+            families.len() > 1,
+            "expected varied monster families, got {families:?}"
+        );
+        // Every monster's sprite glyph is a real encounter-table glyph, not 0.
+        assert!(game.actors.iter().skip(1).all(|a| a.sprite_index != 0));
+        // Items were scattered on the floor.
+        assert!(!game.floor_items.is_empty(), "expected floor items");
+    }
+
+    #[test]
+    fn pickup_then_drop_roundtrips_an_item() {
+        let mut game = Game::new_populated_level(0x1234);
+        let (px, py) = (game.player().x, game.player().y);
+        // Clear any items already under the player, then place a known one there.
+        game.floor_items.retain(|&(x, y, _)| (x, y) != (px, py));
+        game.floor_items.push((
+            px,
+            py,
+            Item {
+                kind: 1,
+                variant: 0,
+                glyph: b'=',
+                name: "ring".to_string(),
+                magnitude: 3,
+            },
+        ));
+        let before_floor = game.floor_items.len();
+        let msg = game.pickup();
+        assert!(msg.contains("ring"), "pickup message: {msg}");
+        assert_eq!(game.inventory.len(), 1);
+        assert_eq!(game.floor_items.len(), before_floor - 1);
+        // Drop puts it back on the floor.
+        game.drop_item();
+        assert!(game.inventory.is_empty());
+        assert!(game
+            .floor_items
+            .iter()
+            .any(|&(x, y, ref it)| (x, y) == (px, py) && it.name == "ring"));
+    }
+
+    #[test]
     fn collecting_all_gems_wins() {
         let mut game = Game::new_level(0x1234);
         // Stage exactly WIN_GEMS gems, each reachable by walking onto it.
