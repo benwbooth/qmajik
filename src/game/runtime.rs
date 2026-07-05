@@ -497,6 +497,51 @@ impl Game {
         }
     }
 
+    /// The `throw` command (`t`): hurl the first pack item at the nearest monster in
+    /// line of sight (the projectile path `2bd6:2453`). The thrown item strikes for
+    /// its weapon combat value (min 1) and lands on the target's tile.
+    pub fn throw_item(&mut self) -> String {
+        if self.inventory.is_empty() {
+            return "you have nothing to throw".to_string();
+        }
+        let (px, py) = (
+            self.actors[self.player].x as i32,
+            self.actors[self.player].y as i32,
+        );
+        let target = (0..self.actors.len())
+            .filter(|&j| j != self.player && self.actors[j].hit_points > 0)
+            .filter(|&j| {
+                let (cx, cy) = (self.actors[j].x as i32, self.actors[j].y as i32);
+                line_of_sight(&self.map, px, py, cx, cy)
+            })
+            .min_by_key(|&j| {
+                let (cx, cy) = (self.actors[j].x as i32, self.actors[j].y as i32);
+                (px - cx).pow(2) + (py - cy).pow(2)
+            });
+        let Some(t) = target else {
+            return "there is no target in sight".to_string();
+        };
+        let item = self.inventory.remove(0);
+        let dmg = ITEM_GROUPS[item.kind as usize]
+            .get(item.variant as usize)
+            .map(|d| d.combat_value)
+            .unwrap_or(0)
+            .max(1);
+        let name = self.actor_display_name(t);
+        let iname = item.name.clone();
+        let (tx, ty) = (self.actors[t].x, self.actors[t].y);
+        self.actors[t].hit_points -= dmg;
+        let msg = if self.actors[t].hit_points <= 0 {
+            self.award_experience(t);
+            self.drop_remains(tx, ty);
+            format!("you throw the {iname} — it slays the {name}!")
+        } else {
+            format!("you throw the {iname} at the {name} ({dmg} dmg)")
+        };
+        self.floor_items.push((tx, ty, item)); // the thrown item lands there
+        msg
+    }
+
     /// Award the slain actor's experience to the player (its variant's `+0x0e` XP
     /// value from the encounter table).
     fn award_experience(&mut self, slain: usize) {
