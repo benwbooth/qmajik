@@ -2130,6 +2130,18 @@ translation.
   amount and stops. The subtractive per-node arithmetic (`ax = node.+0x12 - si`,
   branch on sign) is the gameplay logic; the per-node transfer is a boundary. Same
   list-walk shape as the effect aggregators, consuming instead of summing.
+- `25ae4` (DS `4f81`, 305B): flag/link-gated record processor. Analyzed; it returns
+  immediately when `record.+0x2d & 0x80` is set (inactive flag) or its link
+  `+0x0c/+0x0e` is null, and when the argument record `arg_0a` is present it checks
+  that record's `+0x0c == 0x80` sentinel before proceeding to the link/effect
+  processing. The flag and link gates are the gameplay preconditions; the body's
+  per-link action is a boundary.
+- `1ded9` (DS `4ca5`, 419B): non-player creature processor. Analyzed; it skips the
+  current player (`4057:0145/0143` matches `arg` position) and, for other actors,
+  reads the creature position `+0x2b` (x) / `+0x2c` (y) and processes the creature
+  from there (an AI/update step over non-player actors). The current-player guard
+  and position read are the gameplay-visible logic; the per-creature body calls
+  boundaries.
 - `2bd6b` (DS `50a4`, 318B): position-gated record processor. Analyzed; it returns
   immediately when `record.+0x10 == 0x80` (a sentinel/inactive flag), and only when
   both position bytes `+0x0d`/`+0x0e` are non-zero does it invoke the positional
