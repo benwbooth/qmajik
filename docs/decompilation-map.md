@@ -2123,6 +2123,16 @@ translation.
   `+0x14`, `+0x16`, `+0x18` (the `EntityReferenceRecord` reference/pointer slots)
   and then returns the record to the free pool `4057:0125`. The field clear is the
   gameplay-visible state reset; the pool return is the memory-management boundary.
+- `22989` (DS `4f0f`, 409B): effect-score-gated application. Analyzed; it reads the
+  item child record `+0x14`, takes its stat byte `+0x09`, and queries the effect-
+  score service `2bd6:2296(actor, 0x41b, stat)`; when the returned score is `<=
+  0x0d` it takes the low-score branch, otherwise it applies the effect. The score
+  service is a boundary; the `<= 0x0d` threshold branch is the gameplay logic.
+- `23a53` (DS `4f0f`, 400B): quantity-scaled effect computation. Analyzed; it takes
+  the item kind `+0x08 & 0x7fff` and scales the item quantity `+0x12` by
+  `(quantity / 10 + 1) * 25` (`idiv 0x0a`, `inc`, `mul 0x19`) to size an effect,
+  combined with fixed spec words `0x6c`/`0x3f0`. The quantity-scaling arithmetic is
+  the gameplay logic; the downstream apply is a boundary.
 - `246ac` (DS `4f0f`, 262B): quantity-distribution loop. Analyzed; it seeds a
   running need `si` from `arg_0a.+0x12` and walks a record list, per node comparing
   the node quantity `+0x12` against `si`: when the node quantity is `<= si` it
