@@ -2151,6 +2151,16 @@ translation.
   amount and stops. The subtractive per-node arithmetic (`ax = node.+0x12 - si`,
   branch on sign) is the gameplay logic; the per-node transfer is a boundary. Same
   list-walk shape as the effect aggregators, consuming instead of summing.
+- `27911` (DS `4f81`, 480B): record-spawn handler. Analyzed; it rolls a count/value
+  `one_to_inclusive(0x0a) + 0x14` (`20..=30`) and creates records via the creator
+  `0f48:0c1d` (spec `0x07`, `0xffff` sentinels, the rolled amount), then processes
+  the spawned records. The `20..=30` roll is the gameplay logic; the create/process
+  calls are boundaries.
+- `2e406` (DS `50a4`, 582B): visual-effect-heavy handler. Analyzed; it sets a mode
+  (`3625:1249(2)`) and emits visual effects at two positions (`041d:32ee(pos,
+  0x405)` and a second `0x402` effect), then does follow-on processing. The visual
+  emission is render-layer (reimplemented, not 1:1-translated); the position wiring
+  and any gameplay branch are the translatable remainder.
 - `25ae4` (DS `4f81`, 305B): flag/link-gated record processor. Analyzed; it returns
   immediately when `record.+0x2d & 0x80` is set (inactive flag) or its link
   `+0x0c/+0x0e` is null, and when the argument record `arg_0a` is present it checks
