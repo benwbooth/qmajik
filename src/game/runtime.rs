@@ -554,25 +554,92 @@ impl Game {
         }
     }
 
-    /// A consume-command (`quaff`/`read`/`eat`/`zap`): find the first pack item of
-    /// the matching use-kind and consume it (`zap` uses a charge instead of
-    /// destroying), returning the real message. The item's magical EFFECT (the
-    /// child-effect trigger dispatch) is a documented boundary pending the
-    /// effect-template decode; this is the faithful command flow.
+    /// A consume-command (`quaff`/`read`/`eat`/`zap`): find the first matching pack
+    /// item, consume it, and apply its RE'd effect (all keyed on `M` = the item's
+    /// stored potency `magnitude`, exactly as the cb117 leaf callbacks read it):
+    /// quaff → cb94 cure-poison, zap → cb95 wand-heal, read → cb25 light burst.
     pub fn use_item(&mut self, use_kind: ItemUse, verb: &str) -> String {
-        if let Some(i) = self
+        let Some(i) = self
             .inventory
             .iter()
             .position(|it| Self::item_use(it) == use_kind)
-        {
-            let name = self.inventory[i].name.clone();
-            // Wands (`zap`) are not destroyed; consumables are.
-            if use_kind != ItemUse::Zap {
-                self.inventory.remove(i);
-            }
+        else {
+            return format!("you have nothing to {verb}");
+        };
+        let name = self.inventory[i].name.clone();
+        let m = self.inventory[i].magnitude;
+        self.inventory.remove(i);
+        let effect = match use_kind {
+            ItemUse::Quaff => self.effect_cure_poison(m),
+            ItemUse::Zap => self.effect_wand_heal(m),
+            ItemUse::Read => self.effect_light_burst(m),
+            // Food (cb53) restores magic-energy — inert until spellcasting is wired.
+            _ => String::new(),
+        };
+        if effect.is_empty() {
             format!("you {verb} the {name}")
         } else {
-            format!("you have nothing to {verb}")
+            format!("you {verb} the {name} — {effect}")
+        }
+    }
+
+    /// Potion cb94 (`0x246AC`): reduce the drinker's poison counter (child effect
+    /// kind `76`/`0x4c`) by `m`; fully cured when it reaches 0.
+    fn effect_cure_poison(&mut self, m: i16) -> String {
+        let p = &mut self.actors[self.player];
+        if let Some(e) = p.child_effects.iter_mut().find(|e| e.code == 76) {
+            e.magnitude -= m;
+            if e.magnitude <= 0 {
+                p.child_effects.retain(|e| e.code != 76);
+                "you are cured!".to_string()
+            } else {
+                "the poison is reduced".to_string()
+            }
+        } else {
+            "you feel fine".to_string()
+        }
+    }
+
+    /// Wand cb95 (`0x21F41`): heal the player by `MaxHP·m/30`, clamped to max HP.
+    /// (The undead-target damage branch needs a targeting UI; self-heal is the
+    /// common use.)
+    fn effect_wand_heal(&mut self, m: i16) -> String {
+        let p = &mut self.actors[self.player];
+        let heal = (p.max_hit_points as i32 * m as i32 / 30) as i16;
+        p.hit_points = (p.hit_points + heal.max(0)).min(p.max_hit_points);
+        "you feel better".to_string()
+    }
+
+    /// Scroll cb25 (`0x23A53`): a light/energy burst around the player — every
+    /// creature within radius `m/10+1` takes the burst (magnitude `1500 + 200·m`,
+    /// which overwhelms any monster's HP — the scroll is a powerful area nuke).
+    fn effect_light_burst(&mut self, m: i16) -> String {
+        let radius = (m / 10 + 1) as i32;
+        let damage = 1500i32 + 200 * m as i32;
+        let (px, py) = (
+            self.actors[self.player].x as i32,
+            self.actors[self.player].y as i32,
+        );
+        let mut caught = 0;
+        for j in 0..self.actors.len() {
+            if j == self.player || self.actors[j].hit_points <= 0 {
+                continue;
+            }
+            let (cx, cy) = (self.actors[j].x as i32, self.actors[j].y as i32);
+            if (px - cx).abs() <= radius && (py - cy).abs() <= radius {
+                let (tx, ty) = (self.actors[j].x, self.actors[j].y);
+                self.actors[j].hit_points -= damage.min(i16::MAX as i32) as i16;
+                if self.actors[j].hit_points <= 0 {
+                    self.award_experience(j);
+                    self.drop_remains(tx, ty);
+                }
+                caught += 1;
+            }
+        }
+        if caught > 0 {
+            format!("you see the light! ({caught} caught in the burst)")
+        } else {
+            "you see the light".to_string()
         }
     }
 
