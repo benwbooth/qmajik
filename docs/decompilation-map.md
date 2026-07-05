@@ -2369,6 +2369,19 @@ translation.
     `(arg_06, arg_08)`. The stride-100 aux indexing is the gameplay logic.
   - `0a79d` (DS `409f`, 412B): bounded-box grid iteration — nested `si`/`di` loop
     over the box around `(arg_06, arg_08)` (same box shape as `0a940`/`099f4`).
+  - `17c06` (DS `4ba1`, 802B) / `1a168` (777B): hand-item command bodies — both gate
+    on the actor status flag `+0x30 & 0x10` (emitting messages `0x208` / `0x7ed`
+    respectively), the same entry gate as `plan_hand_item_command_entry` (`2b397`);
+    their bodies run the command over item/loadout primitives via boundaries.
+  - `19e89` (DS `4ba1`, 735B): current-player-gated item command — guards on the
+    current player (`4057:0145/0143`) before the body. Same current-player guard as
+    the other item commands.
+  - `333d7` (DS `50d9`, 535B): kind-based item processor — masks the item kind
+    `+0x08 & 0x7fff` and dispatches on it. The kind mask/dispatch is gameplay logic.
+  - `11de2` (DS `45d5`, 602B): stride-12 table lookup — indexes a table by
+    `actor.+0x27 * 0x0c` (a new stride-12 descriptor/animation-like table in DS
+    `45d5`) and processes the entry. The index arithmetic is code-determined; the
+    table values are data.
   - `0869b` (DS `409f`, 334B): random-value computation — `service(3eff:001e) % 6 +
     arg_06 + 2` (`idiv 6`); a bounded random offset used by the game loop. The
     `% 6 + offset` arithmetic is the gameplay logic; the RNG source is a boundary.
