@@ -11,12 +11,15 @@ use std::path::Path;
 
 use crate::game::map::{GameMap, Position, MAP_HEIGHT, MAP_WIDTH};
 use crate::game::mapgen::terrain_tile_index;
-use crate::game::render::{render_terrain_viewport, Framebuffer, ViewportLayout, EGA_PALETTE};
-use crate::game::runtime::{Game, CREATURE_ACTOR_TYPE, WIN_GEMS};
+use crate::game::render::{
+    render_sprite_overlay, render_terrain_viewport, Framebuffer, SpritePlacement, ViewportLayout,
+    DEFAULT_SPRITE_COLOR, EGA_PALETTE,
+};
+use crate::game::runtime::{Game, WIN_GEMS};
 use crate::game::sound::OriginalSoundEffect;
 use crate::original::ega_image::load_ega_image;
-use crate::original::packed::{QuickMajikGraphicsMode, TerrainTileBitmap};
-use crate::original::sheets::load_terrain_tiles;
+use crate::original::packed::{PictureMaskBitmap, QuickMajikGraphicsMode, TerrainTileBitmap};
+use crate::original::sheets::{load_pic_masks, load_terrain_tiles};
 
 /// Fixed EGA-hi-res screen the game renders into (title art + gameplay viewport).
 pub const SCREEN_W: u32 = 640;
@@ -24,7 +27,6 @@ pub const SCREEN_H: u32 = 350;
 
 const WHITE: [u8; 4] = [0xff, 0xff, 0xff, 0xff];
 const YELLOW: [u8; 4] = [0xff, 0xff, 0x55, 0xff];
-const RED: [u8; 4] = [0xff, 0x55, 0x55, 0xff];
 
 /// Which screen the session is showing.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -43,6 +45,9 @@ pub struct Session {
     /// The live game: generated level + actor store + player.
     game: Game,
     tiles: Vec<TerrainTileBitmap>,
+    /// Pic-mask sprite sheet (`EGAPIC`) — actors are drawn from it by their
+    /// remapped `+0x2e` display code.
+    sprites: Vec<PictureMaskBitmap>,
     layout: ViewportLayout,
     /// Decoded title logo (`MAJLOGO.EGA`) and dragon (`DRAG1.EGA`); `None` if the
     /// asset files are missing.
@@ -63,6 +68,8 @@ impl Session {
         let source_dir = source_dir.as_ref();
         let tiles = load_terrain_tiles(source_dir, QuickMajikGraphicsMode::Ega)
             .map_err(|e| e.to_string())?;
+        let sprites =
+            load_pic_masks(source_dir, QuickMajikGraphicsMode::Ega).map_err(|e| e.to_string())?;
         let (tw, th) = tiles
             .first()
             .map(|t| (t.width as u32, t.height as u32))
@@ -86,6 +93,7 @@ impl Session {
             stage: Stage::Title,
             game,
             tiles,
+            sprites,
             layout,
             logo: ega("MAJLOGO.EGA"),
             dragon: ega("DRAG1.EGA"),
@@ -171,27 +179,33 @@ impl Session {
                 fb.draw_text(px, py, "$", YELLOW);
             }
         }
-        // Every live actor as its display glyph (`+0x2e`), the faithful map-render
-        // model — player in white, creatures in red.
-        for a in self.game.actors.iter().filter(|a| a.hit_points > 0) {
-            let (col, row) = (a.x as i32 - ox, a.y as i32 - oy);
-            if col < 0
-                || row < 0
-                || col >= self.layout.cols as i32
-                || row >= self.layout.rows as i32
-            {
-                continue;
-            }
-            let px = self.layout.origin_x + col * self.layout.tile_width as i32;
-            let py = self.layout.origin_y + row * self.layout.tile_height as i32;
-            let color = if a.actor_type == CREATURE_ACTOR_TYPE {
-                RED
-            } else {
-                WHITE
-            };
-            let glyph = [a.sprite_index];
-            fb.draw_text(px, py, &String::from_utf8_lossy(&glyph), color);
-        }
+        // Every live actor as a pic-mask sprite (the faithful map-render model:
+        // actor `+0x2e` display code remapped through `[5194:0x24]` to a pic-mask
+        // sprite index, then masked-blit from the `EGAPIC` sheet).
+        let placements: Vec<SpritePlacement> = self
+            .game
+            .actors
+            .iter()
+            .filter(|a| a.hit_points > 0)
+            .filter_map(|a| {
+                let (col, row) = (a.x as i32 - ox, a.y as i32 - oy);
+                if col < 0
+                    || row < 0
+                    || col >= self.layout.cols as i32
+                    || row >= self.layout.rows as i32
+                {
+                    return None;
+                }
+                Some(SpritePlacement {
+                    col: col as u32,
+                    row: row as u32,
+                    sprite_index: actor_pic_mask_index(a.sprite_index)
+                        .min(self.sprites.len().saturating_sub(1)),
+                    color: DEFAULT_SPRITE_COLOR,
+                })
+            })
+            .collect();
+        render_sprite_overlay(fb, &self.layout, &self.sprites, &placements);
         // HUD.
         let p = self.game.player();
         fb.draw_text(
@@ -224,6 +238,17 @@ impl Session {
     /// Whether the player has won (13 gems) — for the end screen.
     pub fn player_won(&self) -> bool {
         self.game.won
+    }
+}
+
+/// Remap an actor's `+0x2e` display code to a pic-mask sprite index, faithful to
+/// the DOS renderer's `[5194:0x24]` remap table: player (`0x46`) → sprite 25,
+/// creature type 7 (`0x49`) → sprite 28.
+fn actor_pic_mask_index(sprite_code: u8) -> usize {
+    match sprite_code {
+        0x46 => 25,
+        0x49 => 28,
+        _ => 0,
     }
 }
 
@@ -310,6 +335,7 @@ mod tests {
             stage: Stage::Play,
             game: Game::new_populated_level(0x1234),
             tiles: Vec::new(),
+            sprites: Vec::new(),
             layout: ViewportLayout {
                 origin_x: 0,
                 origin_y: 0,
