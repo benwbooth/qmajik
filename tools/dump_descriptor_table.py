@@ -27,6 +27,15 @@ def farptr(off):
     return (s, o)
 
 
+# 26b5 slot table: DS 4a14 offset 0x3a, records {+0x3a slot_off, +0x3c chain} stride 4.
+slot_base = flat(0x4A14, 0x3A)
+print("26b5 loadout-category slot table (4a14:003a):")
+print("bit  slot_off  chain")
+for i in range(0, 10):
+    a, b = struct.unpack_from("<HH", data, slot_base + i * 4)
+    print(f"{i:3d}  {a:6d}    {b}")
+print()
+
 base = flat(0x40AE, 0x4187)
 print(f"image size = 0x{len(data):x}")
 print(f"descriptor pointer table 40ae:4187 -> file 0x{base:x}")

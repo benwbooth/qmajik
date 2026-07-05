@@ -1662,6 +1662,12 @@ translation.
   the post-throw `1de8:2d71` actor call remain memory-management/service
   boundaries; only the gameplay-visible cloned stack-count effect detachment is
   modeled.
+- `qmajik::game::item_action::{loadout_category_slot_offset,
+  LOADOUT_CATEGORY_SLOT_OFFSETS}`: decoded the `26b5` category→slot table at
+  `4a14:003a` (see `tools/dump_descriptor_table.py`). Each descriptor category bit
+  `0..=9` maps to loadout slot offset `[0x0a,0x0e,0x0f,4,5,6,7,8,2,3]`; the paired
+  chain field (`+0x3c`, non-zero for bits 0 and 7) selects a follow-on category
+  and is Ph5-gated, but the bit→slot mapping is code-determined and translated.
 - `qmajik::game::item_action::descriptor_category_set_bits`: translation of the
   descriptor-category bit iteration in `26b5`. It masks the descriptor category
   word `+0x1d` to its low 10 bits (`& 0x3ff`) and yields the set bit indices

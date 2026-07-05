@@ -434,6 +434,21 @@ pub const LOADOUT_ITEM_SLOT_COUNT: usize = 16;
 /// in `26b5` (10 low bits).
 pub const DESCRIPTOR_CATEGORY_MASK: u16 = 0x03ff;
 
+/// Loadout slot offset each descriptor category bit `0..=9` maps to, decoded from
+/// the `26b5` slot table at `4a14:003a` (records `{+0x3a slot_offset, +0x3c
+/// chain}`, stride 4). The chain field (mostly `0`; non-zero for bits 0 and 7)
+/// selects a follow-on category and needs Ph5 validation; the bit→slot mapping is
+/// code-determined.
+pub const LOADOUT_CATEGORY_SLOT_OFFSETS: [u16; 10] = [0x0a, 0x0e, 0x0f, 4, 5, 6, 7, 8, 2, 3];
+
+/// Resolve a descriptor category bit (`0..=9`) to its loadout slot offset via the
+/// decoded `26b5` slot table. Returns `None` for a bit index outside `0..=9`.
+pub fn loadout_category_slot_offset(category_bit: u16) -> Option<u16> {
+    LOADOUT_CATEGORY_SLOT_OFFSETS
+        .get(category_bit as usize)
+        .copied()
+}
+
 /// Translation of the descriptor-category bit iteration in `26b5`. It masks the
 /// descriptor category word (`+0x1d`) to its low 10 bits and yields the set bit
 /// indices (`0..=9`) in order — each of which `26b5` then resolves against a
@@ -3983,6 +3998,14 @@ mod tests {
             };
         }
         slots
+    }
+
+    #[test]
+    fn loadout_category_slot_offset_maps_bits_to_slots() {
+        assert_eq!(loadout_category_slot_offset(0), Some(0x0a));
+        assert_eq!(loadout_category_slot_offset(3), Some(4));
+        assert_eq!(loadout_category_slot_offset(9), Some(3));
+        assert_eq!(loadout_category_slot_offset(10), None);
     }
 
     #[test]
