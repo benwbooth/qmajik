@@ -25,9 +25,10 @@ use crate::game::sound::{PcSpeakerDuration, PcSpeakerEvent, PcSpeakerRepeat};
 pub const SAMPLE_RATE: u32 = 22_050;
 /// One original delay/duration unit in seconds (Borland `delay` → 1 ms/unit).
 pub const UNIT_SECONDS: f32 = 0.001;
-/// Wall-clock cost of ONE iteration of the delay-less noise loop `37eb6` (random
-/// + divide + `sound()` port write). The original loop's length was CPU-speed
-/// dependent; this is the one calibration knob for noise texture/length.
+/// Wall-clock cost of ONE iteration of the delay-less noise loop `37eb6` (a
+/// random draw, a divide, and a `sound()` port write). The original loop's length
+/// was CPU-speed dependent, so this is the one calibration knob for noise
+/// texture/length.
 pub const NOISE_ITERATION_SECONDS: f32 = 0.000_03;
 /// Hard cap on a single effect's rendered length. The `Interruptible*Sequence`
 /// effects loop until a keypress; without input they run indefinitely, so a
