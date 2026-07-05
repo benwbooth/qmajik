@@ -11,6 +11,7 @@ use crate::game::combat::{
     resolve_connected_melee_hit_damage, resolve_melee_hit_attempt, ConnectedMeleeHitDamageContext,
     MeleeAttackLoadout, MeleeHitAttemptContext,
 };
+use crate::game::death::death_remains_drop_type;
 use crate::game::items::{ItemUse, ITEM_GROUPS};
 use crate::game::map::{GameMap, Position, MAP_HEIGHT, MAP_WIDTH};
 use crate::game::mapgen::{generate_map, line_of_sight, passable};
@@ -433,6 +434,24 @@ impl Game {
         }
     }
 
+    /// On an actor's death, leave remains — `death_remains_drop_type(one_to(8))`
+    /// drops a corpse (kind-0 item, glyph `,`) on ~75% of deaths.
+    fn drop_remains(&mut self, x: u8, y: u8) {
+        if death_remains_drop_type(self.rng.one_to(8)).is_some() {
+            self.floor_items.push((
+                x,
+                y,
+                Item {
+                    kind: 0,
+                    variant: 0,
+                    glyph: b',',
+                    name: "corpse".to_string(),
+                    magnitude: 0,
+                },
+            ));
+        }
+    }
+
     /// The use-kind of an inventory item (from its decoded descriptor category).
     fn item_use(item: &Item) -> ItemUse {
         ITEM_GROUPS[item.kind as usize]
@@ -626,6 +645,8 @@ impl Game {
                     let hp_after = self.actors[target].hit_points;
                     let max = self.actors[target].max_hit_points;
                     if hp_after <= 0 {
+                        let (tx, ty) = (self.actors[target].x, self.actors[target].y);
+                        self.drop_remains(tx, ty); // leave a corpse
                         format!("you slay the {name}!")
                     } else {
                         format!("you {} the {name}", Self::wound_phrase(max, hp_after))
