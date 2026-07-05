@@ -97,11 +97,13 @@ impl Display {
                 inputs.push(Input::Quit);
             } else if etype == sdl2::sys::SDL_EventType::SDL_KEYDOWN as u32 {
                 let sym = unsafe { raw.key.keysym.sym };
-                if let Some(key) = Keycode::from_i32(sym) {
-                    if let Some(input) = map_key(key) {
-                        inputs.push(input);
-                    }
-                }
+                // Emit an input for EVERY key-down, so "press any key" works even
+                // for keys with no game-specific mapping (space, tab, …); unmapped
+                // keys fall back to `Key('\0')`, a no-op outside the title.
+                let input = Keycode::from_i32(sym)
+                    .and_then(map_key)
+                    .unwrap_or(Input::Key('\0'));
+                inputs.push(input);
             }
         }
         inputs
