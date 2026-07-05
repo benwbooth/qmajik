@@ -25,6 +25,22 @@ fn run() -> Result<(), Box<dyn Error>> {
     };
 
     match command.as_str() {
+        "play" => {
+            let _source_dir = args
+                .next()
+                .unwrap_or_else(|| "original/game/qmajik".to_owned());
+            #[cfg(all(feature = "graphics", feature = "sound"))]
+            {
+                qmajik::game::session::run(&_source_dir, 3)?;
+            }
+            #[cfg(not(all(feature = "graphics", feature = "sound")))]
+            {
+                eprintln!(
+                    "`play` needs the default graphics+sound build; this binary was built \
+                     --no-default-features (headless)."
+                );
+            }
+        }
         "decode-rumors" => {
             let path = args
                 .next()
@@ -141,6 +157,9 @@ fn run() -> Result<(), Box<dyn Error>> {
 
 fn print_usage() {
     println!("usage:");
+    println!(
+        "  qmajik play [path/to/original-dir]   (the game; needs the default graphics+sound build)"
+    );
     println!("  qmajik decode-rumors [path/to/RUMORS.H]");
     println!("  qmajik mz-info [path/to/MAJIK.EXE]");
     println!("  qmajik export-sheets [path/to/original-dir] [path/to/output-dir]");

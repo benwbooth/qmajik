@@ -100,20 +100,21 @@ impl Display {
 }
 
 /// Map a key to a game input — arrows + keypad diagonals like the original.
+/// Fully-qualified variant paths (not a `Keycode::*` glob) so each arm is
+/// unambiguously a variant, never a catch-all binding.
 fn map_key(key: Keycode) -> Option<Input> {
-    use Keycode::*;
     Some(match key {
-        Up | Kp8 => Input::Move(0, -1),
-        Down | Kp2 => Input::Move(0, 1),
-        Left | Kp4 => Input::Move(-1, 0),
-        Right | Kp6 => Input::Move(1, 0),
-        Kp7 | Home => Input::Move(-1, -1),
-        Kp9 | PageUp => Input::Move(1, -1),
-        Kp1 | End => Input::Move(-1, 1),
-        Kp3 | PageDown => Input::Move(1, 1),
-        Return | Kp5 => Input::Confirm,
-        Escape => Input::Cancel,
-        Q => Input::Quit,
+        Keycode::Up | Keycode::Kp8 => Input::Move(0, -1),
+        Keycode::Down | Keycode::Kp2 => Input::Move(0, 1),
+        Keycode::Left | Keycode::Kp4 => Input::Move(-1, 0),
+        Keycode::Right | Keycode::Kp6 => Input::Move(1, 0),
+        Keycode::Kp7 | Keycode::Home => Input::Move(-1, -1),
+        Keycode::Kp9 | Keycode::PageUp => Input::Move(1, -1),
+        Keycode::Kp1 | Keycode::End => Input::Move(-1, 1),
+        Keycode::Kp3 | Keycode::PageDown => Input::Move(1, 1),
+        Keycode::Return | Keycode::Kp5 => Input::Confirm,
+        Keycode::Escape => Input::Cancel,
+        Keycode::Q => Input::Quit,
         other => Input::Key(keycode_char(other)?),
     })
 }
