@@ -2330,6 +2330,17 @@ translation.
 - Render/viewport layer (DS `409f` + graphics segment `5194`) — reimplemented
   EGA-first per porting-notes, NOT 1:1-translated; these entries document the
   coordinate/viewport logic as reference for the reimplementation:
+  - `077eb` (476B): text panel draw — builds a text buffer (`0x5a`-byte local) from
+    `(arg_06, arg_08)` and renders it. Text-panel reference; the port draws text
+    separately.
+  - `20071` (674B): creature sprite draw — renders the creature `arg_0a` at screen
+    position `(arg_06, arg_08)`. Sprite-draw reference; pixel emit is a boundary.
+  - `1bd88` (710B): menu/list render — gated on the menu count `4a14:0ec4`, draws
+    the selection menu rows (uses libc `4c59` for string work). Menu-render reference.
+  - `36d0c` (656B): dialog/panel draw — renders panel with message `0x0ae9`. Panel
+    reference.
+  - `1b8a2` (812B): inventory/menu list render — loops `di` drawing list rows.
+    List-layout reference; row draw is a boundary.
   - `04657` (191B) / `26b8c` (71B): full-screen redraw — call the display service
     `3874:0059` and re-render around the current player (`4057:0145/0143`). Top-level
     redraw entry points (reimplemented as the render frame).
