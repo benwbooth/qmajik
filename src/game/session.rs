@@ -121,11 +121,12 @@ impl Session {
             let x = (SCREEN_W as i32 - dragon.width as i32) / 2;
             fb.blit_transparent_black(x, 78, dragon);
         }
-        // Menu (right margin) and credits (left margin), clear of the dragon.
-        fb.draw_text(456, 150, "(S)tart the game", WHITE);
-        fb.draw_text(456, 175, "(E)xit", WHITE);
-        fb.draw_text(8, 150, "by NEUROSPORT", WHITE);
-        fb.draw_text(8, 175, "(c) 1990/1991", WHITE);
+        // Menu — the exact original strings (from the binary at 0x529e3):
+        // "Choose one > ", "(s)tart the game", "<ESC> out of game".
+        fb.draw_text(8, 150, "Choose one >", WHITE);
+        fb.draw_text(8, 175, "(s)tart the game", WHITE);
+        fb.draw_text(8, 200, "<ESC> out of game", WHITE);
+        fb.draw_text(456, 175, "by NEUROSPORT", WHITE);
     }
 
     /// The end screen shown after winning, dying, or quitting.
@@ -140,9 +141,11 @@ impl Session {
         } else {
             fb.draw_text(224, 120, "QUICK MAJIK IS OVER", YELLOW);
         }
+        // Exact original game-over strings (from the binary at 0x52a20).
         fb.draw_text(184, 175, "thanks for playing QUICK MAJIK", WHITE);
-        fb.draw_text(160, 200, "order the advanced player version", WHITE);
-        fb.draw_text(272, 240, "any key to exit", WHITE);
+        fb.draw_text(152, 200, "by NEUROSPORT", WHITE);
+        fb.draw_text(120, 225, "see readme.doc for details on how to", WHITE);
+        fb.draw_text(136, 250, "order the advanced player version", WHITE);
     }
 
     /// Top-left map cell of the viewport, keeping the player roughly centred and
@@ -282,6 +285,12 @@ pub fn run(source_dir: impl AsRef<Path>, scale: u32) -> Result<(), String> {
     let mut display = Display::new(w, h, scale)?;
     let mut audio = SpeakerAudio::new();
     let mut fb = Framebuffer::new(w, h);
+
+    // The title screen plays sound selector 7 (the original calls the sound
+    // service with 7 while composing the title — `call 0x3625:0x1249` at 0x36933).
+    if let Some(intro) = OriginalSoundEffect::from_selector(7) {
+        audio.play_effect(intro);
+    }
 
     'game: loop {
         match session.stage {
