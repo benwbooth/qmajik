@@ -2330,6 +2330,15 @@ translation.
 - Render/viewport layer (DS `409f` + graphics segment `5194`) — reimplemented
   EGA-first per porting-notes, NOT 1:1-translated; these entries document the
   coordinate/viewport logic as reference for the reimplementation:
+  - `04657` (191B) / `26b8c` (71B): full-screen redraw — call the display service
+    `3874:0059` and re-render around the current player (`4057:0145/0143`). Top-level
+    redraw entry points (reimplemented as the render frame).
+  - `059e6` (459B): viewport→screen coordinate transform — adds the viewport offset
+    `4057:000c` to a map coordinate `arg_08`. Coordinate reference for the renderer.
+  - `21d59` (488B): sprite/tile draw at `(arg_08, arg_0a)` — position-driven draw
+    primitive; the pixel emit is the DOS blit boundary.
+  - `1b626` (636B): UI list/menu render — loops `si` building and drawing list rows.
+    The layout loop is renderer reference; the row draw is a boundary.
   - `074e7` (151B): viewport tile-draw loop — nested `si`/`di` over the visible
     tile window offset by the viewport origin `4057:0100` (x) / `4057:0102` (y),
     emitting each tile. The viewport-relative tile mapping is the reference the EGA
