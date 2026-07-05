@@ -2342,6 +2342,19 @@ translation.
   - `1e0e4` (DS `4ca5`, 390B): creature processor over service results (`3ef1:0006`,
     `3eae:0003` — low-segment service calls, boundaries); guards on the first
     result being non-zero before proceeding.
+  - `07f04` (DS `409f`, 351B): random map-position generator — `service(3eff:001e)
+    % 0x1e (30)` to derive a coordinate, indexing the grid `4057:*`. The `% 30`
+    bound is the gameplay logic; RNG is a boundary.
+  - `0987f` (DS `409f`, 357B): bounds-checked position processor — calls the
+    playable-bounds check `09854(x, y)` and processes the position only when in
+    bounds. Bounds gate is code-determined.
+  - `09c9f` (DS `409f`, 472B): grid scan/generation — nested counter loops over the
+    grid performing per-cell map-gen work. Grid iteration is the gameplay logic.
+  - `1f95f` (DS `4ca5`, 467B): aux-grid creature function — indexes the row-major
+    aux grid (`si * 0x64` stride 100, as in `0b24a`) at `4057:*` for a creature at
+    `(arg_06, arg_08)`. The stride-100 aux indexing is the gameplay logic.
+  - `0a79d` (DS `409f`, 412B): bounded-box grid iteration — nested `si`/`di` loop
+    over the box around `(arg_06, arg_08)` (same box shape as `0a940`/`099f4`).
   - `0869b` (DS `409f`, 334B): random-value computation — `service(3eff:001e) % 6 +
     arg_06 + 2` (`idiv 6`); a bounded random offset used by the game loop. The
     `% 6 + offset` arithmetic is the gameplay logic; the RNG source is a boundary.
