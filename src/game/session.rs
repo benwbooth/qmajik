@@ -10,10 +10,13 @@
 
 use std::path::Path;
 
+use crate::game::map::{GameMap, Position, MAP_HEIGHT, MAP_WIDTH};
+use crate::game::mapgen::{generate_map, passable, terrain_tile_index};
 use crate::game::render::{
     render_sprite_overlay, render_terrain_viewport, Framebuffer, SpritePlacement, ViewportLayout,
     DEFAULT_SPRITE_COLOR, EGA_PALETTE,
 };
+use crate::game::rng::Rng;
 use crate::game::sound::OriginalSoundEffect;
 use crate::original::ega_image::load_ega_image;
 use crate::original::packed::{PictureMaskBitmap, QuickMajikGraphicsMode, TerrainTileBitmap};
@@ -37,61 +40,11 @@ pub enum Stage {
     GameOver,
 }
 
-/// A minimal walkable map: each cell is `Some(terrain_tile_index)`, and `walkable`
-/// says whether the player may enter it. Replaced by the real `GameMap` once the
-/// map-gen plan functions are wired in.
-pub struct DemoMap {
-    pub width: u32,
-    pub height: u32,
-    /// Terrain tile index per cell (row-major).
-    pub terrain: Vec<usize>,
-    /// Passability per cell.
-    pub walkable: Vec<bool>,
-}
-
-impl DemoMap {
-    /// A bordered room: walls (tile 0) around the edge, floor (tile 1) inside.
-    pub fn room(width: u32, height: u32, wall_tile: usize, floor_tile: usize) -> Self {
-        let mut terrain = vec![floor_tile; (width * height) as usize];
-        let mut walkable = vec![true; (width * height) as usize];
-        for y in 0..height {
-            for x in 0..width {
-                let edge = x == 0 || y == 0 || x == width - 1 || y == height - 1;
-                if edge {
-                    let i = (y * width + x) as usize;
-                    terrain[i] = wall_tile;
-                    walkable[i] = false;
-                }
-            }
-        }
-        Self {
-            width,
-            height,
-            terrain,
-            walkable,
-        }
-    }
-
-    fn cell(&self, x: i32, y: i32) -> Option<usize> {
-        if x < 0 || y < 0 || x as u32 >= self.width || y as u32 >= self.height {
-            return None;
-        }
-        Some((y as u32 * self.width + x as u32) as usize)
-    }
-
-    fn is_walkable(&self, x: i32, y: i32) -> bool {
-        self.cell(x, y).map(|i| self.walkable[i]).unwrap_or(false)
-    }
-
-    fn terrain_index(&self, x: i32, y: i32) -> Option<usize> {
-        self.cell(x, y).map(|i| self.terrain[i])
-    }
-}
-
 /// The live runtime state the loop mutates each turn.
 pub struct Session {
     pub stage: Stage,
-    map: DemoMap,
+    /// The generated level (faithful `generate_map`).
+    map: GameMap,
     player_x: i32,
     player_y: i32,
     tiles: Vec<TerrainTileBitmap>,
@@ -118,9 +71,11 @@ impl Session {
             .first()
             .map(|t| (t.width as u32, t.height as u32))
             .unwrap_or((16, 16));
-        // Walls = tile 0, floor = tile 1 (falls back to 0 if only one tile).
-        let floor = if tiles.len() > 1 { 1 } else { 0 };
-        let map = DemoMap::room(48, 32, 0, floor);
+        // Generate a real cave via the faithful map generator.
+        let mut map = GameMap::new();
+        let mut word0_table = vec![None; 0x12c];
+        generate_map(&mut map, &mut word0_table, &mut Rng::new(0x1234), 0x14);
+        let (player_x, player_y) = open_floor_start(&map);
         // Viewport fills the screen in whole tiles.
         let layout = ViewportLayout {
             origin_x: 0,
@@ -138,8 +93,8 @@ impl Session {
         Ok(Self {
             stage: Stage::Title,
             map,
-            player_x: 2,
-            player_y: 2,
+            player_x,
+            player_y,
             tiles,
             sprites,
             layout,
@@ -188,9 +143,9 @@ impl Session {
     /// clamped to the map bounds.
     fn viewport_origin(&self) -> (i32, i32) {
         let ox = (self.player_x - self.layout.cols as i32 / 2)
-            .clamp(0, (self.map.width as i32 - self.layout.cols as i32).max(0));
+            .clamp(0, (MAP_WIDTH as i32 - self.layout.cols as i32).max(0));
         let oy = (self.player_y - self.layout.rows as i32 / 2)
-            .clamp(0, (self.map.height as i32 - self.layout.rows as i32).max(0));
+            .clamp(0, (MAP_HEIGHT as i32 - self.layout.rows as i32).max(0));
         (ox, oy)
     }
 
@@ -199,7 +154,7 @@ impl Session {
         let (ox, oy) = self.viewport_origin();
         fb.clear(EGA_PALETTE[0]);
         render_terrain_viewport(fb, &self.layout, &self.tiles, &EGA_PALETTE, |col, row| {
-            self.map.terrain_index(ox + col as i32, oy + row as i32)
+            terrain_code_at(&self.map, ox + col as i32, oy + row as i32).map(terrain_tile_index)
         });
         // Player pawn, drawn at its viewport-relative cell.
         let pcol = (self.player_x - ox) as u32;
@@ -221,7 +176,10 @@ impl Session {
     /// step vs a blocked bump), matching the original's audio feedback.
     pub fn try_step(&mut self, dx: i32, dy: i32) -> OriginalSoundEffect {
         let (nx, ny) = (self.player_x + dx, self.player_y + dy);
-        if self.map.is_walkable(nx, ny) {
+        let walkable = terrain_code_at(&self.map, nx, ny)
+            .map(passable)
+            .unwrap_or(false);
+        if walkable {
             self.player_x = nx;
             self.player_y = ny;
             // Successful-step speaker selector 0.
@@ -231,6 +189,34 @@ impl Session {
             OriginalSoundEffect::from_selector(1).unwrap_or(OriginalSoundEffect::LongRumbleRoll)
         }
     }
+}
+
+/// The terrain code (`word6`) of the map tile at `(x, y)`, or `None` off-map.
+fn terrain_code_at(map: &GameMap, x: i32, y: i32) -> Option<u16> {
+    if x < 0 || y < 0 || x >= MAP_WIDTH as i32 || y >= MAP_HEIGHT as i32 {
+        return None;
+    }
+    map.tile_cell(Position {
+        x: x as u16,
+        y: y as u16,
+    })
+    .map(|c| c.word6)
+}
+
+/// Pick an open floor cell to start the player on — scans outward from the walk's
+/// carve origin `(50, 25)` for the nearest passable tile.
+fn open_floor_start(map: &GameMap) -> (i32, i32) {
+    for r in 0..64i32 {
+        for dy in -r..=r {
+            for dx in -r..=r {
+                let (x, y) = (50 + dx, 25 + dy);
+                if terrain_code_at(map, x, y).map(passable).unwrap_or(false) {
+                    return (x, y);
+                }
+            }
+        }
+    }
+    (1, 1)
 }
 
 /// Run the interactive session: open a window, render, and step the player until
@@ -287,13 +273,17 @@ mod tests {
     use crate::game::audio::synthesize_events;
 
     #[test]
-    fn demo_room_walls_block_and_floor_walks() {
-        let map = DemoMap::room(5, 5, 0, 1);
-        assert!(!map.is_walkable(0, 0)); // corner wall
-        assert!(!map.is_walkable(2, 0)); // top wall
-        assert!(map.is_walkable(2, 2)); // interior floor
-        assert_eq!(map.terrain_index(0, 0), Some(0)); // wall tile
-        assert_eq!(map.terrain_index(2, 2), Some(1)); // floor tile
+    fn generated_map_start_is_floor_and_border_blocks() {
+        let mut map = GameMap::new();
+        let mut word0_table = vec![None; 0x12c];
+        generate_map(&mut map, &mut word0_table, &mut Rng::new(0x1234), 0x14);
+        let (sx, sy) = open_floor_start(&map);
+        // The player starts on a passable floor tile.
+        assert!(terrain_code_at(&map, sx, sy).map(passable).unwrap_or(false));
+        // The hard-wall border blocks movement off the grid edge.
+        assert!(!terrain_code_at(&map, 0, 25).map(passable).unwrap_or(true));
+        // Off-map is not walkable.
+        assert_eq!(terrain_code_at(&map, -1, 25), None);
     }
 
     #[test]
