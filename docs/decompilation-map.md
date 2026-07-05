@@ -2931,6 +2931,10 @@ category (addresses confirmed non-game by segment/opcode class):
   `+12/+13`, sign-extended low-word quotient arithmetic, DOS low-byte quotient
   addition, wrap-before-clamp behavior, current-actor message gating, and DOS
   return value `0`.
+- `qmajik::game::runtime::Game::effect_restore_magic_energy`: live runtime
+  bridge for selector `97`; spell/eat item effects route through
+  `restore_magic_energy_from_effect_magnitude`, preserving the byte-sized
+  current/max energy pool and low-byte wrap-before-clamp arithmetic.
 - `qmajik::game::trace::fade_matching_magic_aura_effect`: translated
   adventure-effect callback selector `102` as the magic-aura fade effect,
   including the source `+14` effect-list scan, high-bit aura marker on word

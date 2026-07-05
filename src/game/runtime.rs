@@ -22,13 +22,14 @@ use crate::game::rng::Rng;
 use crate::game::spawn::encounter_actor_generation_attempt_limit;
 use crate::game::trace::{
     clear_blindness_status_effect, confused_random_step_effect, decay_timed_status_effect,
-    fear_turn_away_effect, running_away_fear_effect, running_away_status_effect,
-    ClearBlindnessStatusMessage, ConfusedActorTargetLinks, FearTurnAwayAffectedActor,
-    FearTurnAwayMessage, RunningAwayFearChildEffectCall, TracePoint,
-    ADVENTURE_EFFECT_CALLBACK_CLEAR_BLINDNESS_SELECTOR,
+    fear_turn_away_effect, restore_magic_energy_from_effect_magnitude, running_away_fear_effect,
+    running_away_status_effect, ClearBlindnessStatusMessage, ConfusedActorTargetLinks,
+    FearTurnAwayAffectedActor, FearTurnAwayMessage, MagicEnergyPool, MagicEnergyRestoreMessage,
+    RunningAwayFearChildEffectCall, TracePoint, ADVENTURE_EFFECT_CALLBACK_CLEAR_BLINDNESS_SELECTOR,
     ADVENTURE_EFFECT_CALLBACK_CONFUSED_RANDOM_STEP_SELECTOR,
     ADVENTURE_EFFECT_CALLBACK_DECAY_TIMED_STATUS_SELECTOR,
     ADVENTURE_EFFECT_CALLBACK_FEAR_TURN_AWAY_SELECTOR,
+    ADVENTURE_EFFECT_CALLBACK_RESTORE_MAGIC_ENERGY_SELECTOR,
     ADVENTURE_EFFECT_CALLBACK_RUNNING_AWAY_STATUS_SELECTOR,
 };
 
@@ -682,6 +683,9 @@ impl Game {
                 self.effect_cure_blindness(self.player)
             }
             ADVENTURE_EFFECT_CALLBACK_FEAR_TURN_AWAY_SELECTOR => self.effect_fear_turn_away(m),
+            ADVENTURE_EFFECT_CALLBACK_RESTORE_MAGIC_ENERGY_SELECTOR => {
+                self.effect_restore_magic_energy(self.player, m as u16)
+            }
             94 => self.effect_cure_poison(m),
             95 | 66 => self.effect_wand_heal(m),
             _ => "the spell fizzles".to_string(),
@@ -1077,7 +1081,7 @@ impl Game {
             ItemUse::Quaff => self.effect_cure_poison(m),
             ItemUse::Zap => self.effect_wand_heal(m),
             ItemUse::Read => self.effect_light_burst(m),
-            // Food (cb53) restores magic-energy — inert until spellcasting is wired.
+            ItemUse::Eat => self.effect_restore_magic_energy(self.player, m as u16),
             _ => String::new(),
         };
         let message = if effect.is_empty() {
@@ -1205,6 +1209,35 @@ impl Game {
             state_flags_to_clear: 0,
             status_flags_to_clear: 0,
         });
+    }
+
+    /// Selector 97 (`0x321c3`): restore magic energy using the original byte-sized
+    /// current/max pool. The quotient's low byte wraps into current energy before
+    /// the original clamp-to-max check.
+    fn effect_restore_magic_energy(
+        &mut self,
+        actor_index: usize,
+        effect_magnitude_word_12: u16,
+    ) -> String {
+        let actor = &mut self.actors[actor_index];
+        let mut magic_energy_pool = MagicEnergyPool {
+            max_magic_energy_byte_12: actor.max_magic_energy as u8,
+            current_magic_energy_byte_13: actor.magic_energy as u8,
+        };
+        let outcome = restore_magic_energy_from_effect_magnitude(
+            &mut magic_energy_pool,
+            effect_magnitude_word_12,
+            actor_index == self.player,
+        );
+        actor.magic_energy = magic_energy_pool.current_magic_energy_byte_13 as i16;
+
+        match outcome.message {
+            Some(MagicEnergyRestoreMessage::PlayerMagicalEnergiesSwell) => {
+                "your magical energies swell"
+            }
+            None => "",
+        }
+        .to_string()
     }
 
     /// Wand cb95 (`0x21F41`): heal the player by `MaxHP·m/30`, clamped to max HP.
@@ -2492,6 +2525,62 @@ mod tests {
 
         assert_eq!(msg, "it has no effect");
         assert!(game.actors[1].child_effects.is_empty());
+    }
+
+    #[test]
+    fn selector_97_restore_magic_energy_uses_original_byte_pool() {
+        let mut game = Game::new_level(0x1234);
+        game.actors[game.player].max_magic_energy = 90;
+        game.actors[game.player].magic_energy = 20;
+
+        let msg = game.apply_spell_effect(
+            ADVENTURE_EFFECT_CALLBACK_RESTORE_MAGIC_ENERGY_SELECTOR,
+            0,
+            10,
+        );
+
+        assert_eq!(msg, "your magical energies swell");
+        assert_eq!(game.actors[game.player].magic_energy, 50);
+    }
+
+    #[test]
+    fn selector_97_restore_magic_energy_wraps_low_byte_before_clamp() {
+        let mut game = Game::new_level(0x1234);
+        game.actors[game.player].max_magic_energy = 200;
+        game.actors[game.player].magic_energy = 180;
+
+        let msg = game.effect_restore_magic_energy(game.player, 15);
+
+        assert_eq!(msg, "your magical energies swell");
+        assert_eq!(
+            game.actors[game.player].magic_energy, 24,
+            "selector 97 wraps the low byte before comparing against max"
+        );
+    }
+
+    #[test]
+    fn eat_command_restores_magic_energy_and_consumes_food() {
+        let mut game = Game::new_level(0x1234);
+        game.inventory.clear();
+        game.actors[game.player].max_magic_energy = 90;
+        game.actors[game.player].magic_energy = 20;
+        game.inventory.push(Item {
+            kind: 1,
+            variant: 16,
+            glyph: b',',
+            name: "food".into(),
+            magnitude: 10,
+        });
+
+        let outcome = game.use_item_command(ItemUse::Eat, "eat");
+
+        assert!(outcome.acted);
+        assert_eq!(
+            outcome.message,
+            "you eat the food — your magical energies swell"
+        );
+        assert_eq!(game.actors[game.player].magic_energy, 50);
+        assert!(game.inventory.is_empty());
     }
 
     #[test]
