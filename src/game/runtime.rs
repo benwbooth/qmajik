@@ -839,13 +839,17 @@ impl Game {
         }
 
         // Awake: melee when adjacent (player is current → no ×3 protection), else
-        // step one keypad tile toward the player.
+        // pursue — unless immobile. Mold (family 1) and venus flytrap (family 17)
+        // carry only an adjacent-melee ability (no movement ability), so they never
+        // step; two independent RE passes confirm these are the immobile plant/
+        // fungus families (the `{1, 0x11}` reserved-encounter set).
+        let immobile = matches!(self.actors[i].actor_type, 1 | 17);
         if (px - cx).abs() <= 1 && (py - cy).abs() <= 1 {
             let (hit, dmg) = self.resolve_melee(i, self.player, true);
             if hit {
                 self.actors[self.player].hit_points -= dmg;
             }
-        } else {
+        } else if !immobile {
             let (ddx, ddy) = ((px - cx).signum(), (py - cy).signum());
             if self.tile_enterable(cx + ddx, cy + ddy) {
                 self.actors[i].x = (cx + ddx) as u8;
