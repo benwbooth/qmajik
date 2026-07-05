@@ -1977,6 +1977,13 @@ translation.
   then the stride-11 sub-table by `+0x12` — reading descriptor fields to decide
   per-item handling. Gated on the same `40ae:4187` descriptor field-semantics
   decode (Ph5 validation) that blocks `0489a`.
+- `318e7` (DS `50d9`, 293B): nested effect processor by code. Structure analyzed.
+  It walks the record's child-effect list (head `+0x14/+0x16`) searching for
+  effects whose code matches `arg_0a` (`41d:2693` == `find_first_by_effect_word`),
+  and for each match walks that effect's own `+0x00/+0x02` sub-chain, processing
+  the sub-records (accumulating into the outer loop). Same search-then-walk shape
+  as the callback dispatch `34fc9` and the magnitude sum `21b3b` (both translated);
+  the per-sub-record action is the boundary to model. All far callees covered.
 - `15fb7` (DS `4a14`, 302B): item stackability/equality check. Fully analyzed;
   pending the exact `StackableItemRecord` byte-offset map for a few fields. It
   compares two item records (`A` = arg_06, `B` = arg_0a) and returns `0` when they
