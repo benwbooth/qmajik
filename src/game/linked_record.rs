@@ -1,3 +1,15 @@
+/// Generic doubly-linked record overlay used by many record families (items,
+/// effects, actors, map features) that share the same `next`/`previous` list
+/// links and byte layout. Fields are intentionally offset-named because each
+/// family reuses the same offsets for different things — do NOT rename to a
+/// single family's meaning. Known per-family meanings of the shared offsets:
+/// - `word_08` (`+0x08`): effect `effect_kind` / item `item_kind` (the primary
+///   search key for `find_first_by_primary_word`).
+/// - `word_0e` (`+0x0e`): effect `effect_code` (secondary search key), or the low
+///   word of the `pointer_0e` far pointer in the entity-reference family.
+/// - `word_10` (`+0x10`): record flags word.
+/// - `pointer_16`/`pointer_12`/`pointer_0e`: far-pointer lookup keys used by the
+///   entity-reference remove/gather family (`3441c`/`34484`/`344ec`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub struct LinkedRecord {
     pub next: Option<usize>,
