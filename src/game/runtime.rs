@@ -395,6 +395,30 @@ impl Game {
             }
         }
 
+        // FIXED FEATURES — `0xa6d9` places 4 kind-9 objects (2 upstairs variant 6,
+        // 2 downstairs variant 5) at random tiles. Decorative on this single fixed
+        // level (there is no descent), but faithful to the level layout.
+        for (glyph, name) in [
+            (b'<', "upstairs"),
+            (b'<', "upstairs"),
+            (b'>', "downstairs"),
+            (b'>', "downstairs"),
+        ] {
+            if let Some((x, y)) = game.random_open_cell() {
+                game.floor_items.push((
+                    x,
+                    y,
+                    Item {
+                        kind: 9,
+                        variant: 0,
+                        glyph,
+                        name: name.to_string(),
+                        magnitude: 0,
+                    },
+                ));
+            }
+        }
+
         // Scatter the win gems.
         for _ in 0..WIN_GEMS {
             if let Some(cell) = game.random_open_cell() {
