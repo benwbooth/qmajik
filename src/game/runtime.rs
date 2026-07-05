@@ -7,7 +7,7 @@
 //! struct field map (documented in `movement::actor_offsets`) as idiomatic fields
 //! rather than a raw byte blob — the player and every creature is one record.
 
-use crate::game::items::ITEM_GROUPS;
+use crate::game::items::{ItemUse, ITEM_GROUPS};
 use crate::game::map::{GameMap, Position, MAP_HEIGHT, MAP_WIDTH};
 use crate::game::mapgen::{generate_map, passable};
 use crate::game::monsters::MONSTER_FAMILIES;
@@ -155,6 +155,8 @@ pub struct Game {
     pub floor_items: Vec<(u8, u8, Item)>,
     /// The player's carried inventory (filled by the `pickup` command).
     pub inventory: Vec<Item>,
+    /// Items the player is wearing/wielding (the loadout `+0x1c`).
+    pub equipped: Vec<Item>,
 }
 
 impl Game {
@@ -203,6 +205,7 @@ impl Game {
             depth: STARTING_DEPTH,
             floor_items: Vec::new(),
             inventory: Vec::new(),
+            equipped: Vec::new(),
         };
         // Starting equipment carried in the pack (`0x39F6B`+): 1 weapon (kind 2),
         // 4 armor (kind 3), 10 jewelry (kind 1) — random variants, param 23..30.
@@ -394,6 +397,72 @@ impl Game {
             msg
         } else {
             "you are not carrying anything".to_string()
+        }
+    }
+
+    /// The use-kind of an inventory item (from its decoded descriptor category).
+    fn item_use(item: &Item) -> ItemUse {
+        ITEM_GROUPS[item.kind as usize]
+            .get(item.variant as usize)
+            .map(|d| d.use_kind)
+            .unwrap_or(ItemUse::Misc)
+    }
+
+    /// The `wear`/`wield` command (`w`): equip the first wearable/wieldable item
+    /// from the pack (loadout `+0x1c`). Faithful to the wear handler's move; the
+    /// stat contribution of worn gear (via `effect_score` over the loadout) awaits
+    /// the item-effect descriptor decode, so this is the equip mechanic + message.
+    pub fn wear_item(&mut self) -> String {
+        if let Some(i) = self
+            .inventory
+            .iter()
+            .position(|it| matches!(Self::item_use(it), ItemUse::Wear | ItemUse::Wield))
+        {
+            let item = self.inventory.remove(i);
+            let verb = if Self::item_use(&item) == ItemUse::Wield {
+                "wield"
+            } else {
+                "put on"
+            };
+            let msg = format!("you {verb} the {}", item.name);
+            self.equipped.push(item);
+            msg
+        } else {
+            "you have nothing to wear".to_string()
+        }
+    }
+
+    /// The `takeoff` command (`T`): unequip the most recently worn item back into
+    /// the pack (`0x03f0` trigger + move to `+0x18`).
+    pub fn takeoff_item(&mut self) -> String {
+        if let Some(item) = self.equipped.pop() {
+            let msg = format!("you take off the {}", item.name);
+            self.inventory.push(item);
+            msg
+        } else {
+            "you are not wearing anything".to_string()
+        }
+    }
+
+    /// A consume-command (`quaff`/`read`/`eat`/`zap`): find the first pack item of
+    /// the matching use-kind and consume it (`zap` uses a charge instead of
+    /// destroying), returning the real message. The item's magical EFFECT (the
+    /// child-effect trigger dispatch) is a documented boundary pending the
+    /// effect-template decode; this is the faithful command flow.
+    pub fn use_item(&mut self, use_kind: ItemUse, verb: &str) -> String {
+        if let Some(i) = self
+            .inventory
+            .iter()
+            .position(|it| Self::item_use(it) == use_kind)
+        {
+            let name = self.inventory[i].name.clone();
+            // Wands (`zap`) are not destroyed; consumables are.
+            if use_kind != ItemUse::Zap {
+                self.inventory.remove(i);
+            }
+            format!("you {verb} the {name}")
+        } else {
+            format!("you have nothing to {verb}")
         }
     }
 

@@ -9,6 +9,8 @@
 
 use std::path::Path;
 
+#[cfg(all(feature = "graphics", feature = "sound"))]
+use crate::game::items::ItemUse;
 use crate::game::map::{GameMap, Position, MAP_HEIGHT, MAP_WIDTH};
 use crate::game::mapgen::{line_of_sight, terrain_tile_index};
 use crate::game::render::{render_terrain_viewport, Framebuffer, ViewportLayout, EGA_PALETTE};
@@ -197,17 +199,30 @@ impl Session {
         fb.draw_text(220, 452, "any key to return", WHITE);
     }
 
-    /// The `i` carried-inventory list — each item's glyph + name.
+    /// The `i` inventory list — worn/wielded items, then the carried pack.
     pub fn render_inventory(&self, fb: &mut Framebuffer) {
         fb.clear(EGA_PALETTE[0]);
-        fb.draw_text(220, 20, "you are carrying:", YELLOW);
+        let mut y = 20;
+        if !self.game.equipped.is_empty() {
+            fb.draw_text(60, y, "worn / wielded:", YELLOW);
+            y += 24;
+            for item in &self.game.equipped {
+                let line = format!("  {} {}", item.glyph as char, item.name);
+                fb.draw_text(60, y, &line, WHITE);
+                y += 18;
+            }
+            y += 10;
+        }
+        fb.draw_text(60, y, "you are carrying:", YELLOW);
+        y += 24;
         if self.game.inventory.is_empty() {
-            fb.draw_text(200, 60, "(nothing)", WHITE);
+            fb.draw_text(80, y, "(nothing)", WHITE);
         } else {
             for (i, item) in self.game.inventory.iter().enumerate() {
                 let letter = (b'a' + (i as u8 % 26)) as char;
                 let line = format!("{}) {} {}", letter, item.glyph as char, item.name);
-                fb.draw_text(60, 56 + i as i32 * 20, &line, WHITE);
+                fb.draw_text(60, y, &line, WHITE);
+                y += 18;
             }
         }
         fb.draw_text(220, 452, "any key to return", WHITE);
@@ -364,6 +379,14 @@ impl Session {
         if self.game.player().hit_points <= 0 {
             self.stage = Stage::GameOver;
         }
+    }
+
+    /// Run a turn-costing item command: apply `f` to the game, show its message,
+    /// then let the creatures take their turn (and check for player death).
+    #[cfg(all(feature = "graphics", feature = "sound"))]
+    fn act(&mut self, f: impl FnOnce(&mut Game) -> String) {
+        self.status = f(&mut self.game);
+        self.wait_turn();
     }
 }
 
@@ -529,12 +552,18 @@ pub fn run(source_dir: impl AsRef<Path>, scale: u32) -> Result<(), String> {
                         match c {
                             '.' => session.wait_turn(), // rest one turn
                             '?' => session.stage = Stage::Help,
-                            'p' => session.status = session.game.pickup(), // pick up
-                            'd' => session.status = session.game.drop_item(), // drop
-                            'i' | 'e' => session.stage = Stage::Inventory, // inventory
-                            'Q' => break 'game,                            // quit
-                            // Remaining commands (read/zap/quaff/wear/…) need the item
-                            // effect + equipment layers; recognized and named for now.
+                            'i' | 'e' => session.stage = Stage::Inventory,
+                            'Q' => break 'game,
+                            // Item commands — each spends a turn (creatures act).
+                            'p' => session.act(|g| g.pickup()),
+                            'd' => session.act(|g| g.drop_item()),
+                            'w' => session.act(|g| g.wear_item()),
+                            'T' => session.act(|g| g.takeoff_item()),
+                            'q' => session.act(|g| g.use_item(ItemUse::Quaff, "drink")),
+                            'R' => session.act(|g| g.use_item(ItemUse::Read, "read")),
+                            'E' => session.act(|g| g.use_item(ItemUse::Eat, "eat")),
+                            'z' => session.act(|g| g.use_item(ItemUse::Zap, "zap")),
+                            // Still recognized-only (search/bash/cast/throw/…).
                             other => session.status = command_name(other),
                         }
                     }
