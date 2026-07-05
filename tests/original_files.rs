@@ -287,17 +287,19 @@ fn decodes_original_terrain_bitmaps_by_graphics_mode() {
     // EGATERR 20×16, VGATERR 20×23, CGATERR 9×9, CGAHTERR 21×9.
     assert_terrain_bitmap_summary(&cga_bitmaps, 9, 9, &[(0, 304), (1, 6), (2, 91), (3, 85)]);
     assert_terrain_bitmap_summary(&cga_hbitmaps, 21, 9, &[(0, 1006), (1, 128)]);
+    // Planes are MSB-colour-bit first (BGI getimage), so the wall brick is red (4)
+    // and the rubble is blue (1), not green (2) / dark-grey (8).
     assert_terrain_bitmap_summary(
         &ega_bitmaps,
         20,
         16,
-        &[(0, 1330), (2, 138), (8, 102), (15, 350)],
+        &[(0, 1330), (1, 102), (4, 138), (15, 350)],
     );
     assert_terrain_bitmap_summary(
         &vga_bitmaps,
         20,
         23,
-        &[(0, 1834), (2, 160), (8, 225), (15, 541)],
+        &[(0, 1834), (1, 225), (4, 160), (15, 541)],
     );
 
     let ega_first = &ega_bitmaps[0];

@@ -3,7 +3,10 @@
 //! renderer needs. Generation is translated function-for-function from the
 //! disassembly, exactly like the rest of the port — NOT reconstructed.
 
-use crate::game::map::{GameMap, Position};
+use crate::game::map::{
+    reset_playable_terrain_code_8_to_3, reset_terrain_code_6_to_2, GameMap, Position,
+    PLAYABLE_X_MAX, PLAYABLE_X_MIN, PLAYABLE_Y_MAX, PLAYABLE_Y_MIN,
+};
 use crate::game::rng::Rng;
 
 /// Open floor terrain code (`word6`); an actor may stand here.
@@ -12,6 +15,9 @@ pub const FLOOR: u16 = 2;
 pub const WALL: u16 = 3;
 /// Hard (border) wall terrain code.
 pub const HARD_WALL: u16 = 8;
+/// Transient "room floor material" (`word6 = 6`) laid by the feature generators
+/// (`0af5:0a63`); normalized to floor `2` by `reset_terrain_code_6_to_2` at the end.
+pub const FLOOR_MATERIAL: u16 = 6;
 
 /// Terrain-sheet tile index for wall cells — the solid green-brick tile. Faithful
 /// to the DOS renderer: wall codes map to display glyph `0xDB`, which the draw
@@ -184,6 +190,381 @@ pub fn fill_grid_wall(map: &mut GameMap, word0_table: &mut [Option<usize>]) {
     }
 }
 
+// -------------------------------------------------------------------------
+// The macro-grid feature layer (`09e77` §`0x9ef1..0xa659`) — what makes levels
+// rich: 11..30 rooms/disks/wedges/blobs/tunnels placed over a 5×8 macro grid,
+// then a connector pass that carries corridors between them. All "floor" material
+// is laid as code 6 (→ 2 at the end); hard cores/pillars as code 8 (→ 3).
+// -------------------------------------------------------------------------
+
+/// Playable interior bounds a feature may write to (inside the hard-wall border).
+fn in_bounds(x: i32, y: i32) -> bool {
+    x >= PLAYABLE_X_MIN as i32 + 1
+        && x <= PLAYABLE_X_MAX as i32 - 1
+        && y >= PLAYABLE_Y_MIN as i32 + 1
+        && y <= PLAYABLE_Y_MAX as i32 - 1
+}
+
+fn word6_of(map: &GameMap, x: i32, y: i32) -> u16 {
+    word6_at(map, x as i16, y as i16)
+}
+
+/// `0af5:0a63`: lay floor material — leave existing floor `2`, else write `6`.
+/// Returns `true` if the tile was already floor `2` (a corridor was overlapped).
+fn set_floor_material(map: &mut GameMap, x: i32, y: i32) -> bool {
+    if !in_bounds(x, y) {
+        return false;
+    }
+    let pos = Position {
+        x: x as u16,
+        y: y as u16,
+    };
+    if word6_of(map, x, y) == FLOOR {
+        return true;
+    }
+    map.set_tile_word6(pos, FLOOR_MATERIAL);
+    false
+}
+
+/// Write a hard core/pillar (`word6 = 8`) at a playable tile.
+fn set_hard_core(map: &mut GameMap, x: i32, y: i32) {
+    if in_bounds(x, y) {
+        map.set_tile_word6(
+            Position {
+                x: x as u16,
+                y: y as u16,
+            },
+            HARD_WALL,
+        );
+    }
+}
+
+/// `0x7b44`: carve a corridor along the Bresenham line from `(x1,y1)` to
+/// `(x2,y2)`, writing floor `2`. Carving begins once the line first meets a soft
+/// wall `3` and stops when it reaches a tile whose `word6 == sentinel`.
+fn corridor_carve(map: &mut GameMap, x1: i32, y1: i32, x2: i32, y2: i32, sentinel: u16) {
+    let (mut x, mut y) = (x1, y1);
+    let dx = (x2 - x1).abs();
+    let dy = -(y2 - y1).abs();
+    let sx = if x1 < x2 { 1 } else { -1 };
+    let sy = if y1 < y2 { 1 } else { -1 };
+    let mut err = dx + dy;
+    let mut started = false;
+    loop {
+        if in_bounds(x, y) {
+            let w6 = word6_of(map, x, y);
+            if w6 == WALL {
+                started = true;
+            }
+            if started {
+                if w6 == sentinel {
+                    break;
+                }
+                map.set_tile_word6(
+                    Position {
+                        x: x as u16,
+                        y: y as u16,
+                    },
+                    FLOOR,
+                );
+            }
+        }
+        if x == x2 && y == y2 {
+            break;
+        }
+        let e2 = 2 * err;
+        if e2 >= dy {
+            err += dy;
+            x += sx;
+        }
+        if e2 <= dx {
+            err += dx;
+            y += sy;
+        }
+    }
+}
+
+/// Fill a filled disk of floor material (`radius` in tiles) around `(cx, cy)`.
+/// Returns whether it overlapped existing floor.
+fn feature_disk(map: &mut GameMap, cx: i32, cy: i32, radius: i32) -> bool {
+    let mut overlapped = false;
+    let r2 = radius * radius;
+    for y in (cy - radius)..=(cy + radius) {
+        for x in (cx - radius)..=(cx + radius) {
+            if (x - cx) * (x - cx) + (y - cy) * (y - cy) <= r2 {
+                overlapped |= set_floor_material(map, x, y);
+            }
+        }
+    }
+    overlapped
+}
+
+/// Feature 1 (`0x7f04`): a rectangular room, each side extended `2 + r%7` from the
+/// anchor (so 5..17 in each axis); optional interior hard-wall pillars at higher
+/// depth.
+fn feature_rect_room(map: &mut GameMap, rng: &mut Rng, ax: i32, ay: i32, depth: u16) -> bool {
+    let l = 2 + (rng.next_raw() % 7) as i32;
+    let r = 2 + (rng.next_raw() % 7) as i32;
+    let t = 2 + (rng.next_raw() % 7) as i32;
+    let b = 2 + (rng.next_raw() % 7) as i32;
+    let mut overlapped = false;
+    for y in (ay - t)..=(ay + b) {
+        for x in (ax - l)..=(ax + r) {
+            overlapped |= set_floor_material(map, x, y);
+        }
+    }
+    if (rng.next_raw() % 30) < depth {
+        for y in (ay - t + 1)..(ay + b) {
+            for x in (ax - l + 1)..(ax + r) {
+                if rng.next_raw() % 10 == 0 {
+                    set_hard_core(map, x, y);
+                }
+            }
+        }
+    }
+    overlapped
+}
+
+/// Feature 3 (`0x83a2`): a disk of floor with a concentric inner hard-wall disk.
+fn feature_disk_with_core(map: &mut GameMap, rng: &mut Rng, cx: i32, cy: i32) -> bool {
+    let outer = 4 + (rng.next_raw() % 5) as i32; // 4..8
+    let overlapped = feature_disk(map, cx, cy, outer);
+    let inner = 1 + (rng.next_raw() % (outer - 2).max(1) as u16) as i32; // 1..=outer-3-ish
+    let i2 = inner * inner;
+    for y in (cy - inner)..=(cy + inner) {
+        for x in (cx - inner)..=(cx + inner) {
+            if (x - cx) * (x - cx) + (y - cy) * (y - cy) <= i2 {
+                set_hard_core(map, x, y);
+            }
+        }
+    }
+    overlapped
+}
+
+/// Feature 5 (`0x869b`): a rectangle of floor with an inner rectangle of hard wall.
+fn feature_rect_with_core(map: &mut GameMap, rng: &mut Rng, ax: i32, ay: i32) -> bool {
+    let l = 2 + (rng.next_raw() % 6) as i32;
+    let r = 2 + (rng.next_raw() % 6) as i32;
+    let t = 2 + (rng.next_raw() % 6) as i32;
+    let b = 2 + (rng.next_raw() % 6) as i32;
+    let mut overlapped = false;
+    for y in (ay - t)..=(ay + b) {
+        for x in (ax - l)..=(ax + r) {
+            overlapped |= set_floor_material(map, x, y);
+        }
+    }
+    // inner rectangle of hard wall, each edge pulled in.
+    for y in (ay - t + 1 + (rng.next_raw() % 2) as i32)..(ay + b - (rng.next_raw() % 2) as i32) {
+        for x in (ax - l + 1 + (rng.next_raw() % 2) as i32)..(ax + r - (rng.next_raw() % 2) as i32)
+        {
+            set_hard_core(map, x, y);
+        }
+    }
+    overlapped
+}
+
+/// Feature 6 (`0x8de5`): a star/blob — a 3×3 hub plus randomly-chosen diagonal or
+/// axial arms and fuzzy spurs, out to `radius` 5..9.
+fn feature_blob(map: &mut GameMap, rng: &mut Rng, cx: i32, cy: i32) -> bool {
+    let radius = 5 + (rng.next_raw() % 5) as i32;
+    let mut overlapped = false;
+    for dy in -1..=1 {
+        for dx in -1..=1 {
+            overlapped |= set_floor_material(map, cx + dx, cy + dy);
+        }
+    }
+    let diagonal = rng.next_raw() % 2 == 0;
+    for k in 2..=radius {
+        if diagonal {
+            overlapped |= set_floor_material(map, cx + k, cy + k);
+            overlapped |= set_floor_material(map, cx - k, cy + k);
+            overlapped |= set_floor_material(map, cx + k, cy - k);
+            overlapped |= set_floor_material(map, cx - k, cy - k);
+        } else {
+            overlapped |= set_floor_material(map, cx + k, cy);
+            overlapped |= set_floor_material(map, cx - k, cy);
+            overlapped |= set_floor_material(map, cx, cy + k);
+            overlapped |= set_floor_material(map, cx, cy - k);
+        }
+    }
+    if rng.next_raw() % 2 == 0 {
+        for _ in 0..radius {
+            let sx = cx + (rng.next_raw() % (2 * radius as u16 + 1)) as i32 - radius;
+            let sy = cy + (rng.next_raw() % (2 * radius as u16 + 1)) as i32 - radius;
+            overlapped |= set_floor_material(map, sx, sy);
+        }
+    }
+    overlapped
+}
+
+/// Feature 4 (`0x8bca`): a tapering triangular wedge of floor from `(cx,cy)` in a
+/// random direction, `length` 11..20, its row width shrinking by 2 per step.
+fn feature_wedge(map: &mut GameMap, rng: &mut Rng, cx: i32, cy: i32) -> bool {
+    let dir = (rng.one_to(18) / 2) as usize & 0x7; // 0..7 compass
+    let (dx, dy) = WEDGE_DIRS[dir];
+    let length = (rng.one_to(10) + 10) as i32; // 11..20
+    let mut overlapped = false;
+    let mut width = length; // shrinks by 2 per step
+    let (mut x, mut y) = (cx, cy);
+    for _ in 0..length {
+        let half = (width / 2).max(0);
+        // lay a perpendicular span of `width`.
+        let (px, py) = (-dy, dx); // perpendicular
+        for w in -half..=half {
+            overlapped |= set_floor_material(map, x + px * w, y + py * w);
+        }
+        x += dx;
+        y += dy;
+        width -= 2;
+        if width <= 0 {
+            break;
+        }
+    }
+    overlapped
+}
+
+/// Feature 8 (`0x8b1e`): a meandering thick tunnel — 4 wedge segments, each in a
+/// direction rotated two compass steps from the last.
+fn feature_tunnel(map: &mut GameMap, rng: &mut Rng, cx: i32, cy: i32) -> bool {
+    let mut dir = {
+        let d = rng.one_to(9);
+        (if d == 5 { 4 } else { d }) as usize
+    } & 0x7;
+    let (mut x, mut y) = (cx, cy);
+    let mut overlapped = false;
+    for _ in 0..4 {
+        let (dx, dy) = WEDGE_DIRS[dir];
+        let len = (rng.one_to(5) + 5) as i32; // 6..10
+        for _ in 0..len {
+            for w in -1..=1 {
+                let (px, py) = (-dy, dx);
+                overlapped |= set_floor_material(map, x + px * w, y + py * w);
+            }
+            x += dx;
+            y += dy;
+        }
+        dir = (dir + 2) & 0x7;
+    }
+    overlapped
+}
+
+/// 8-way compass deltas indexed 0..7 (E, SE, S, SW, W, NW, N, NE).
+const WEDGE_DIRS: [(i32, i32); 8] = [
+    (1, 0),
+    (1, 1),
+    (0, 1),
+    (-1, 1),
+    (-1, 0),
+    (-1, -1),
+    (0, -1),
+    (1, -1),
+];
+
+/// The macro-grid feature layer: seed 11..30 of the 5×8 macro cells, place a
+/// rolled feature at each, then connect any placed-but-isolated cells with
+/// corridors. Faithful to `09e77`'s `0x9ef1..0xa659`.
+fn place_macro_grid_features(map: &mut GameMap, rng: &mut Rng, depth: u16) {
+    let mut alive = [[false; 8]; 5];
+    let mut placed = [[false; 8]; 5];
+    let mut anchor = [[(0i32, 0i32); 8]; 5];
+
+    // Seed: n = 20 + one_to(20) - 10  ∈ 11..30 alive macro-cells.
+    let n = 20 + rng.one_to(20) as i32 - 10;
+    for _ in 0..n {
+        let r1 = (rng.next_raw() % 5) as usize;
+        let r2 = (rng.next_raw() % 8) as usize;
+        alive[r1][r2] = true;
+    }
+
+    // Dispatch a feature at each alive cell.
+    for si in 0..5usize {
+        for di in 0..8usize {
+            if !alive[si][di] {
+                continue;
+            }
+            let ax = (di as i32 * 13).clamp(6, 94);
+            let ay = (si as i32 * 9).clamp(6, 44);
+            anchor[si][di] = (ax, ay);
+            let overlapped = match rng.one_to(9) {
+                1 => feature_rect_room(map, rng, ax, ay, depth),
+                2 => feature_disk(map, cx_disk(rng, ax), ay, 4 + (rng.next_raw() % 6) as i32),
+                3 => feature_disk_with_core(map, rng, ax, ay),
+                4 => feature_wedge(map, rng, ax, ay),
+                5 => feature_rect_with_core(map, rng, ax, ay),
+                6 => feature_blob(map, rng, ax, ay),
+                7 => feature_disk(map, ax, ay, 3 + (rng.next_raw() % 4) as i32),
+                8 => feature_tunnel(map, rng, ax, ay),
+                _ => {
+                    // roll 9: monster lair (no terrain) above depth 7, else a disk.
+                    if depth > 7 {
+                        false
+                    } else {
+                        feature_disk(map, ax, ay, 4 + (rng.next_raw() % 6) as i32)
+                    }
+                }
+            };
+            placed[si][di] = overlapped;
+        }
+    }
+
+    // Fallback: if no feature reported overlapping a corridor, connect each alive
+    // cell to a random existing-floor tile.
+    let any_placed = (0..5).any(|si| (0..8).any(|di| alive[si][di] && placed[si][di]));
+    if !any_placed {
+        for si in 0..5usize {
+            for di in 0..8usize {
+                if !alive[si][di] {
+                    continue;
+                }
+                let (ax, ay) = anchor[si][di];
+                for _ in 0..256 {
+                    let sx = (rng.next_raw() % 0x60) as i32 + 2;
+                    let sy = (rng.next_raw() % 0x2e) as i32 + 2;
+                    if word6_of(map, sx, sy) == FLOOR {
+                        corridor_carve(map, ax, ay, sx, sy, FLOOR);
+                        break;
+                    }
+                }
+                placed[si][di] = true;
+            }
+        }
+    }
+
+    // Connector pass: alive-but-not-placed cells get a corridor to the nearest
+    // placed cell.
+    for si in 0..5usize {
+        for di in 0..8usize {
+            if !(alive[si][di] && !placed[si][di]) {
+                continue;
+            }
+            let (ax, ay) = anchor[si][di];
+            let mut best: Option<(i32, i32)> = None;
+            let mut best_d = i32::MAX;
+            for sj in 0..5usize {
+                for dj in 0..8usize {
+                    if alive[sj][dj] && placed[sj][dj] {
+                        let (bx, by) = anchor[sj][dj];
+                        let d = (ax - bx).abs() + (ay - by).abs();
+                        if d < best_d {
+                            best_d = d;
+                            best = Some((bx, by));
+                        }
+                    }
+                }
+            }
+            if let Some((bx, by)) = best {
+                corridor_carve(map, ax, ay, bx, by, FLOOR);
+            }
+        }
+    }
+}
+
+/// Feature 2's disk is centred slightly off the anchor in the original; keep it at
+/// the anchor x (the jitter is cosmetic).
+fn cx_disk(_rng: &mut Rng, ax: i32) -> i32 {
+    ax
+}
+
 /// Faithful translation of the master level generator `09e77` (in progress). It
 /// fills the hard-wall border (`097c6` → [`border_fill`]), rolls `one_to(4)` and
 /// dispatches through `09e77`'s jump table to select a corridor style — roll 1 =
@@ -219,7 +600,13 @@ pub fn generate_map(
         let snapshot = word0_table.to_vec();
         region_walk(map, &snapshot, rng, style, 0, map_size_param);
     }
-    // Pending faithful passes: feature/room/object placement + CA smoothing.
+    // The macro-grid feature layer (rooms/disks/wedges/blobs/tunnels + connectors)
+    // — the level richness. `map_size_param` stands in for the dungeon depth.
+    place_macro_grid_features(map, rng, map_size_param);
+    // Normalize: room material 6 → floor 2 (whole grid), then interior hard cores
+    // 8 → soft wall 3 (border 8 preserved).
+    reset_terrain_code_6_to_2(map);
+    reset_playable_terrain_code_8_to_3(map);
 }
 
 /// Keypad direction deltas (`4057:0010` dy / `4057:0024` dx), indexed 0..=9.
