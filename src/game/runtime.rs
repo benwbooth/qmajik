@@ -345,4 +345,63 @@ mod tests {
         game.actors.push(ActorRecord::at(px as u8, py as u8, 7));
         assert!(!game.tile_enterable(px, py));
     }
+
+    /// Find a passable step direction from the player, if any (8-directional —
+    /// the walk carves diagonal corridors and the game allows diagonal moves).
+    fn open_dir(game: &Game) -> Option<(i32, i32)> {
+        let (px, py) = (game.player().x as i32, game.player().y as i32);
+        (-1..=1)
+            .flat_map(|dx| (-1..=1).map(move |dy| (dx, dy)))
+            .filter(|&(dx, dy)| (dx, dy) != (0, 0))
+            .find(|&(dx, dy)| game.tile_enterable(px + dx, py + dy))
+    }
+
+    #[test]
+    fn bump_to_attack_kills_a_creature() {
+        let mut game = Game::new_level(0x1234);
+        let (dx, dy) = open_dir(&game).expect("an open neighbour");
+        let (px, py) = (game.player().x as i32, game.player().y as i32);
+        // Put a 1-hp creature on the target tile.
+        let mut c = ActorRecord::at((px + dx) as u8, (py + dy) as u8, CREATURE_ACTOR_TYPE);
+        c.hit_points = 1;
+        game.actors.push(c);
+        let out = game.player_step(dx, dy);
+        assert!(out.acted);
+        assert!(game.actors[1].hit_points <= 0, "creature should be slain");
+        // The player did not move onto the (attacked) tile.
+        assert_eq!((game.player().x as i32, game.player().y as i32), (px, py));
+    }
+
+    #[test]
+    fn collecting_all_gems_wins() {
+        let mut game = Game::new_level(0x1234);
+        // Stage exactly WIN_GEMS gems, each reachable by walking onto it.
+        game.gems_collected = WIN_GEMS - 1;
+        let (dx, dy) = open_dir(&game).expect("an open neighbour");
+        let (px, py) = (game.player().x as i32, game.player().y as i32);
+        game.gems.push(((px + dx) as u8, (py + dy) as u8));
+        let out = game.player_step(dx, dy);
+        assert!(out.acted);
+        assert!(game.won, "collecting the 13th gem wins");
+        assert_eq!(game.gems_collected, WIN_GEMS);
+    }
+
+    #[test]
+    fn attacked_creature_hits_back() {
+        let mut game = Game::new_level(0x1234);
+        let (dx, dy) = open_dir(&game).expect("an open neighbour");
+        let (px, py) = (game.player().x as i32, game.player().y as i32);
+        // A high-hp creature on the target tile survives the player's hit and,
+        // still adjacent (the player stays put to attack), strikes back.
+        let mut c = ActorRecord::at((px + dx) as u8, (py + dy) as u8, CREATURE_ACTOR_TYPE);
+        c.potency_stat = 3;
+        c.hit_points = 50;
+        game.actors.push(c);
+        let hp_before = game.player().hit_points;
+        game.player_step(dx, dy);
+        assert!(
+            game.player().hit_points < hp_before,
+            "adjacent creature should hit back"
+        );
+    }
 }
