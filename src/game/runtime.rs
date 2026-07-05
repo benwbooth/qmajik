@@ -19,6 +19,9 @@ use crate::game::monsters::MONSTER_FAMILIES;
 use crate::game::movement::{plan_actor_tile_entry, ActorMapPosition, ActorTileEntryDecision};
 use crate::game::rng::Rng;
 use crate::game::spawn::encounter_actor_generation_attempt_limit;
+use crate::game::trace::{
+    decay_timed_status_effect, ADVENTURE_EFFECT_CALLBACK_DECAY_TIMED_STATUS_SELECTOR,
+};
 
 /// One item — on the floor or carried. `kind`/`variant` index [`ITEM_GROUPS`]; the
 /// glyph and name are cached from the decoded definition, `magnitude` is the rolled
@@ -105,7 +108,8 @@ pub const ACTOR_STATUS_BLIND: u8 = 0x80;
 const HEX_HALLUCINATION_CHILD_KIND: u16 = 0x0096;
 const FOG_MESSAGE_ROLL_LIMIT: u16 = 4;
 const FOG_MESSAGE_SKIP_ROLL: u16 = 1;
-const COMMAND_CONFUSION_CHILD_EFFECT_CODE: u16 = 0x0089;
+const COMMAND_CONFUSION_CHILD_EFFECT_KIND: u16 = 0x0089;
+const POISON_CHILD_EFFECT_KIND: u16 = 0x004c;
 const READ_COMMAND_BLIND_MESSAGE: &str = "You are blind!";
 const ZAP_COMMAND_CONFUSED_MESSAGE: &str = "too confused to zap!";
 const CAST_COMMAND_BLIND_MESSAGE: &str = "can't cast a spell while blind!";
@@ -212,13 +216,18 @@ impl ActorRecord {
     }
 }
 
-/// One active child effect on an actor (the `+0x08` effect list): an effect `code`,
-/// its `magnitude` contribution to `effect_score(code)` when applicable, and a
-/// `duration` in turns (`< 0` = permanent). Some cb36 status children also own actor
-/// state/status flag bits; the status tick clears those bits when their timer expires.
+/// One active child effect on an actor (the `+0x08` effect list). The original
+/// record has distinct `kind` (`+0x08`), callback selector (`+0x0a`), effect-score
+/// `code` (`+0x0e`), parameter (`+0x10`), and magnitude/status word (`+0x12`);
+/// the live runtime keeps those separate instead of reusing one generic field.
+/// Some cb36 status children also own actor state/status flag bits; the status tick
+/// clears those bits when their timer expires or selector `143` removes the record.
 #[derive(Debug, Clone, Copy)]
 pub struct ChildEffect {
+    pub kind: u16,
+    pub callback_selector: u16,
     pub code: u16,
+    pub parameter: u16,
     pub magnitude: i16,
     pub duration: i16,
     pub state_flags_to_clear: u8,
@@ -704,7 +713,7 @@ impl Game {
         if let Some(effect) = target
             .child_effects
             .iter_mut()
-            .find(|e| e.code == HEX_HALLUCINATION_CHILD_KIND)
+            .find(|e| e.kind == HEX_HALLUCINATION_CHILD_KIND)
         {
             effect.magnitude = effect.magnitude.saturating_add(duration);
             if effect.duration >= 0 {
@@ -713,7 +722,10 @@ impl Game {
             effect.state_flags_to_clear |= ACTOR_STATE_CONFUSED_HALLUCINATING;
         } else {
             target.child_effects.push(ChildEffect {
-                code: HEX_HALLUCINATION_CHILD_KIND,
+                kind: HEX_HALLUCINATION_CHILD_KIND,
+                callback_selector: 0,
+                code: 0,
+                parameter: 0,
                 magnitude: duration,
                 duration,
                 state_flags_to_clear: ACTOR_STATE_CONFUSED_HALLUCINATING,
@@ -1047,10 +1059,15 @@ impl Game {
     /// kind `76`/`0x4c`) by `m`; fully cured when it reaches 0.
     fn effect_cure_poison(&mut self, m: i16) -> String {
         let p = &mut self.actors[self.player];
-        if let Some(e) = p.child_effects.iter_mut().find(|e| e.code == 76) {
+        if let Some(e) = p
+            .child_effects
+            .iter_mut()
+            .find(|e| e.kind == POISON_CHILD_EFFECT_KIND)
+        {
             e.magnitude -= m;
             if e.magnitude <= 0 {
-                p.child_effects.retain(|e| e.code != 76);
+                p.child_effects
+                    .retain(|e| e.kind != POISON_CHILD_EFFECT_KIND);
                 "you are cured!".to_string()
             } else {
                 "the poison is reduced".to_string()
@@ -1381,10 +1398,21 @@ impl Game {
         if p.magic_energy < p.max_magic_energy {
             p.magic_energy = (p.magic_energy + 3).min(p.max_magic_energy);
         }
-        for a in &mut self.actors {
+        for (actor_index, a) in self.actors.iter_mut().enumerate() {
             let mut expired_state_flags = 0u8;
             let mut expired_status_flags = 0u8;
             a.child_effects.retain_mut(|e| {
+                if e.callback_selector == ADVENTURE_EFFECT_CALLBACK_DECAY_TIMED_STATUS_SELECTOR {
+                    let mut effect_word_12 = e.magnitude as u16;
+                    let decay = decay_timed_status_effect(actor_index, &mut effect_word_12);
+                    e.magnitude = effect_word_12 as i16;
+                    if decay.expiration_call.is_some() {
+                        expired_state_flags |= e.state_flags_to_clear;
+                        expired_status_flags |= e.status_flags_to_clear;
+                        return false;
+                    }
+                    return true;
+                }
                 if e.duration < 0 {
                     return true;
                 }
@@ -1538,7 +1566,7 @@ impl Game {
             || self.actors[self.player]
                 .child_effects
                 .iter()
-                .any(|e| e.code == COMMAND_CONFUSION_CHILD_EFFECT_CODE)
+                .any(|e| e.kind == COMMAND_CONFUSION_CHILD_EFFECT_KIND)
     }
 
     /// Whether an actor may enter tile `(x, y)` — routed through the tested movement
@@ -1815,8 +1843,9 @@ mod tests {
         let effect = target
             .child_effects
             .iter()
-            .find(|e| e.code == HEX_HALLUCINATION_CHILD_KIND)
+            .find(|e| e.kind == HEX_HALLUCINATION_CHILD_KIND)
             .expect("hex hallucination child");
+        assert_eq!(effect.code, 0);
         assert_eq!(effect.duration, 3);
         assert_eq!(effect.magnitude, 3);
         assert_eq!(
@@ -1831,7 +1860,10 @@ mod tests {
         let mut c = ActorRecord::at(game.player().x, game.player().y, CREATURE_ACTOR_TYPE);
         c.state_flags = ACTOR_STATE_CONFUSED_HALLUCINATING;
         c.child_effects.push(ChildEffect {
-            code: HEX_HALLUCINATION_CHILD_KIND,
+            kind: HEX_HALLUCINATION_CHILD_KIND,
+            callback_selector: 0,
+            code: 0,
+            parameter: 0,
             magnitude: 1,
             duration: 1,
             state_flags_to_clear: ACTOR_STATE_CONFUSED_HALLUCINATING,
@@ -1912,7 +1944,10 @@ mod tests {
     fn confused_zap_command_blocks_before_consuming_item() {
         let mut game = Game::new_level(0x1234);
         game.actors[game.player].child_effects.push(ChildEffect {
-            code: COMMAND_CONFUSION_CHILD_EFFECT_CODE,
+            kind: COMMAND_CONFUSION_CHILD_EFFECT_KIND,
+            callback_selector: 0,
+            code: 0,
+            parameter: 0,
             magnitude: 1,
             duration: -1,
             state_flags_to_clear: 0,
@@ -1948,6 +1983,77 @@ mod tests {
 
         assert_eq!(outcome, CommandOutcome::blocked(CAST_COMMAND_BLIND_MESSAGE));
         assert_eq!(game.actors[game.player].magic_energy, 20);
+    }
+
+    #[test]
+    fn cure_poison_reduces_child_effect_kind_not_score_code() {
+        let mut game = Game::new_level(0x1234);
+        game.actors[game.player].child_effects.push(ChildEffect {
+            kind: POISON_CHILD_EFFECT_KIND,
+            callback_selector: 0,
+            code: 0x1234,
+            parameter: 0,
+            magnitude: 10,
+            duration: -1,
+            state_flags_to_clear: 0,
+            status_flags_to_clear: 0,
+        });
+
+        let msg = game.effect_cure_poison(4);
+
+        assert_eq!(msg, "the poison is reduced");
+        assert_eq!(game.actors[game.player].child_effects[0].magnitude, 6);
+    }
+
+    #[test]
+    fn selector_143_timed_status_decay_uses_original_divisor() {
+        let mut game = Game::new_level(0x1234);
+        let mut c = ActorRecord::at(game.player().x, game.player().y, CREATURE_ACTOR_TYPE);
+        c.child_effects.push(ChildEffect {
+            kind: 0x003c,
+            callback_selector: ADVENTURE_EFFECT_CALLBACK_DECAY_TIMED_STATUS_SELECTOR,
+            code: 0x03ff,
+            parameter: 0,
+            magnitude: 100,
+            duration: -1,
+            state_flags_to_clear: 0,
+            status_flags_to_clear: 0,
+        });
+        game.actors.push(c);
+
+        game.tick_effects();
+
+        assert_eq!(game.actors[1].child_effects[0].magnitude, 90);
+        assert_eq!(
+            game.actors[1].child_effects[0].duration, -1,
+            "selector 143 is driven by word +12, not runtime duration"
+        );
+    }
+
+    #[test]
+    fn selector_143_expiry_removes_child_and_clears_owned_flags() {
+        let mut game = Game::new_level(0x1234);
+        let mut c = ActorRecord::at(game.player().x, game.player().y, CREATURE_ACTOR_TYPE);
+        c.state_flags = ACTOR_STATE_CONFUSED_HALLUCINATING;
+        c.child_effects.push(ChildEffect {
+            kind: 0x003c,
+            callback_selector: ADVENTURE_EFFECT_CALLBACK_DECAY_TIMED_STATUS_SELECTOR,
+            code: 0x03ff,
+            parameter: 0,
+            magnitude: 0,
+            duration: -1,
+            state_flags_to_clear: ACTOR_STATE_CONFUSED_HALLUCINATING,
+            status_flags_to_clear: 0,
+        });
+        game.actors.push(c);
+
+        game.tick_effects();
+
+        assert!(game.actors[1].child_effects.is_empty());
+        assert_eq!(
+            game.actors[1].state_flags & ACTOR_STATE_CONFUSED_HALLUCINATING,
+            0
+        );
     }
 }
 

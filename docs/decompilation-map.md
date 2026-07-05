@@ -2935,6 +2935,13 @@ category (addresses confirmed non-game by segment/opcode class):
   including signed `word +12 / 10` quotient arithmetic, wrapping raw-word
   subtraction, signed expiration check, source-record removal call plan
   `127b:000b`, and DOS return value `1`.
+- `qmajik::game::runtime::ChildEffect` / `Game::tick_effects`: live actor child
+  effects now preserve the original child-effect record vocabulary (`kind`
+  `+0x08`, callback selector `+0x0a`, effect-score code `+0x0e`, parameter
+  `+0x10`, magnitude/status word `+0x12`). Runtime status ticking dispatches
+  selector `143` through `decay_timed_status_effect`, so timed status records
+  decay by signed `word +12 / 10` and clear their owned actor flags only when
+  the selector removes the record.
 - `qmajik::game::trace::{protect_from_evil_deity_band_score_effect,
   protect_from_good_deity_band_score_effect}`: translated
   adventure-effect callback selectors `144` and `145` as roguelike
