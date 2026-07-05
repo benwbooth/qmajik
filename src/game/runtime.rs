@@ -60,6 +60,27 @@ const SOUND_BUMP_OR_HIT: u16 = 1;
 /// The melee attack-attempt sound (`MELEE_ATTACK_ATTEMPT_SOUND_SELECTOR`).
 const SOUND_MELEE: u16 = 4;
 
+/// Actor state flag byte (`+0x2d`): awake control state.
+pub const ACTOR_STATE_AWAKE: u8 = 0x01;
+/// Actor state flag byte (`+0x2d`): asleep control state.
+pub const ACTOR_STATE_ASLEEP: u8 = 0x02;
+/// Actor state flag byte (`+0x2d`): hallucination/confusion status. The original
+/// uses this bit to randomize rendered actor glyphs/text and to interrupt actions.
+pub const ACTOR_STATE_CONFUSED_HALLUCINATING: u8 = 0x10;
+/// Actor state flag byte (`+0x2d`): inactive/dead/sentinel record.
+pub const ACTOR_STATE_INACTIVE: u8 = 0x80;
+
+/// Actor status flag byte (`+0x30`): temporary hand/item-command block.
+pub const ACTOR_STATUS_HAND_ITEM_BLOCK: u8 = 0x10;
+/// Actor status flag byte (`+0x30`): blindness.
+pub const ACTOR_STATUS_BLIND: u8 = 0x80;
+
+/// cb36 template `0x809c`: attach child kind `0x0096` and set
+/// [`ACTOR_STATE_CONFUSED_HALLUCINATING`].
+const HEX_HALLUCINATION_CHILD_KIND: u16 = 0x0096;
+const FOG_MESSAGE_ROLL_LIMIT: u16 = 4;
+const FOG_MESSAGE_SKIP_ROLL: u16 = 1;
+
 /// One actor (player or creature). Fields mirror the DOS actor record
 /// (`movement::actor_offsets`): type/variant, the rolled save/potency attributes,
 /// map position, flag bytes, sprite index, and the list heads for effects,
@@ -161,14 +182,17 @@ impl ActorRecord {
     }
 }
 
-/// One active child effect on an actor (the `+0x08` effect list): an effect `code`
-/// (`0x04xx`), its `magnitude` contribution to `effect_score(code)`, and a `duration`
-/// in turns (`< 0` = permanent). Consumables attach these; the status tick expires them.
+/// One active child effect on an actor (the `+0x08` effect list): an effect `code`,
+/// its `magnitude` contribution to `effect_score(code)` when applicable, and a
+/// `duration` in turns (`< 0` = permanent). Some cb36 status children also own actor
+/// state/status flag bits; the status tick clears those bits when their timer expires.
 #[derive(Debug, Clone, Copy)]
 pub struct ChildEffect {
     pub code: u16,
     pub magnitude: i16,
     pub duration: i16,
+    pub state_flags_to_clear: u8,
+    pub status_flags_to_clear: u8,
 }
 
 /// The player actor type id.
@@ -342,9 +366,9 @@ impl Game {
                                        // asleep bit 0x02 (`roll_initial_encounter_actor_control_plan`,
                                        // one_to(20)<11 → awake).
             if game.rng.one_to(0x14) < 0x0b {
-                m.state_flags |= 0x01;
+                m.state_flags |= ACTOR_STATE_AWAKE;
             } else {
-                m.state_flags |= 0x02;
+                m.state_flags |= ACTOR_STATE_ASLEEP;
             }
             m.move_delay = mv.move_delay.max(1); // body +0x19 speed
                                                  // Power level (`plan_encounter_actor_power_level`, clamped to 30):
@@ -550,13 +574,23 @@ impl Game {
         let Some(&(callback, die, name)) = spells.first() else {
             return "you have no magical talent".to_string();
         };
+        if !self.player_can_see() {
+            return "can't cast a spell while blind!".to_string();
+        }
+        if self.player_is_hallucinating() {
+            return "too confused to cast!".to_string();
+        }
         if self.actors[self.player].magic_energy < COST {
             return "you don't have enough magic energy".to_string();
         }
         self.actors[self.player].magic_energy -= COST;
         let m = self.actors[self.player].save_stat as i16; // power
         let effect = self.apply_spell_effect(callback, die, m);
-        format!("you cast {name} — {effect}")
+        if effect.is_empty() {
+            format!("you cast {name}")
+        } else {
+            format!("you cast {name} — {effect}")
+        }
     }
 
     /// Resolve a spell's leaf callback to its RE'd effect. `die` is the spell
@@ -569,7 +603,7 @@ impl Game {
             84 => self.effect_spell_steal(),       // cb84 thief steal
             88 => self.effect_spell_summon(m, 3),  // cb88 undead → skeletons
             170 => self.effect_spell_summon(m, 2), // cb170 beasts → rats
-            176 => "a deep fog rises up".to_string(), // cb176 fog (obscure vision)
+            176 => self.effect_spell_fog(),        // cb176 fog message roll
             94 => self.effect_cure_poison(m),
             95 | 66 => self.effect_wand_heal(m),
             _ => "the spell fizzles".to_string(),
@@ -600,9 +634,10 @@ impl Game {
         }
     }
 
-    /// cb36 hex (`0x2FC35`): a curse that both deals `die·M` damage AND weakens the
-    /// nearest visible monster — a timed penalty to its attack-power (`0x0409`) via the
-    /// child-effect list (cb36's status-application portion, mapped to a stat penalty).
+    /// cb36 hex (`0x2FC35`): a curse that deals the generic effect damage tail and
+    /// applies the template-`0x809c` hallucination/confusion status. That template has
+    /// flags `0x5440`: OR actor `+0x2d` with `0x10`, attach child kind `0x0096`, and
+    /// use duration `M/10+1`.
     fn effect_spell_hex(&mut self, die: i16, m: i16) -> String {
         let Some(t) = self.nearest_visible_monster() else {
             return "there is no target in sight".to_string();
@@ -610,12 +645,28 @@ impl Game {
         let dmg = (die as i32 * m as i32 / 20).clamp(1, i16::MAX as i32) as i16;
         let name = self.actor_display_name(t);
         let (tx, ty) = (self.actors[t].x, self.actors[t].y);
-        // The curse: a timed attack-power penalty (the monster's blows weaken).
-        self.actors[t].child_effects.push(ChildEffect {
-            code: 0x0409,
-            magnitude: -(die / 4 + 1),
-            duration: 20,
-        });
+        let duration = (m / 10 + 1).max(1);
+        let target = &mut self.actors[t];
+        target.state_flags |= ACTOR_STATE_CONFUSED_HALLUCINATING;
+        if let Some(effect) = target
+            .child_effects
+            .iter_mut()
+            .find(|e| e.code == HEX_HALLUCINATION_CHILD_KIND)
+        {
+            effect.magnitude = effect.magnitude.saturating_add(duration);
+            if effect.duration >= 0 {
+                effect.duration = effect.duration.saturating_add(duration);
+            }
+            effect.state_flags_to_clear |= ACTOR_STATE_CONFUSED_HALLUCINATING;
+        } else {
+            target.child_effects.push(ChildEffect {
+                code: HEX_HALLUCINATION_CHILD_KIND,
+                magnitude: duration,
+                duration,
+                state_flags_to_clear: ACTOR_STATE_CONFUSED_HALLUCINATING,
+                status_flags_to_clear: 0,
+            });
+        }
         self.actors[t].hit_points -= dmg;
         if self.actors[t].hit_points <= 0 {
             self.award_experience(t);
@@ -623,6 +674,19 @@ impl Game {
             format!("the hex withers the {name}!")
         } else {
             format!("you hex the {name} ({dmg} dmg)")
+        }
+    }
+
+    /// cb176 fog cloud (`0x33785`): one in four calls emits no player-facing text;
+    /// otherwise the current actor sees one of the two original strings.
+    fn effect_spell_fog(&mut self) -> String {
+        if self.rng.one_to(FOG_MESSAGE_ROLL_LIMIT) == FOG_MESSAGE_SKIP_ROLL {
+            return String::new();
+        }
+        if self.rng.one_to(10) < 6 {
+            "the fog obscures your vision!".to_string()
+        } else {
+            "a deep fog rises up!".to_string()
         }
     }
 
@@ -666,7 +730,7 @@ impl Game {
             let Some((x, y)) = placed else { break };
             let mut ally = ActorRecord::at(x as u8, y as u8, family as u8);
             ally.allied = true;
-            ally.state_flags = 0x01; // awake
+            ally.state_flags = ACTOR_STATE_AWAKE;
             ally.sprite_index = variant.glyph;
             let mut hp = variant.base_hp as i16;
             for _ in 0..variant.hit_dice {
@@ -757,6 +821,9 @@ impl Game {
 
     /// The nearest monster in the player's line of sight (shared by throw + spells).
     fn nearest_visible_monster(&self) -> Option<usize> {
+        if !self.player_can_see() {
+            return None;
+        }
         let (px, py) = (
             self.actors[self.player].x as i32,
             self.actors[self.player].y as i32,
@@ -796,21 +863,7 @@ impl Game {
         if self.inventory.is_empty() {
             return "you have nothing to throw".to_string();
         }
-        let (px, py) = (
-            self.actors[self.player].x as i32,
-            self.actors[self.player].y as i32,
-        );
-        let target = (0..self.actors.len())
-            .filter(|&j| j != self.player && self.actors[j].hit_points > 0)
-            .filter(|&j| {
-                let (cx, cy) = (self.actors[j].x as i32, self.actors[j].y as i32);
-                line_of_sight(&self.map, px, py, cx, cy)
-            })
-            .min_by_key(|&j| {
-                let (cx, cy) = (self.actors[j].x as i32, self.actors[j].y as i32);
-                (px - cx).pow(2) + (py - cy).pow(2)
-            });
-        let Some(t) = target else {
+        let Some(t) = self.nearest_visible_monster() else {
             return "there is no target in sight".to_string();
         };
         let item = self.inventory.remove(0);
@@ -1239,8 +1292,8 @@ impl Game {
                 let due =
                     self.actors[i].sched_next == 0 || self.actors[i].sched_next == self.world_tick;
                 if due {
-                    self.creature_act(i);
-                    let d = self.actors[i].move_delay.max(1) as u16;
+                    let status_delay = self.creature_act(i);
+                    let d = status_delay.unwrap_or_else(|| self.actors[i].move_delay.max(1) as u16);
                     self.actors[i].sched_next = self.world_tick.wrapping_add(d);
                 }
                 if self.actors[self.player].hit_points <= 0 {
@@ -1259,13 +1312,30 @@ impl Game {
             p.magic_energy = (p.magic_energy + 3).min(p.max_magic_energy);
         }
         for a in &mut self.actors {
+            let mut expired_state_flags = 0u8;
+            let mut expired_status_flags = 0u8;
             a.child_effects.retain_mut(|e| {
                 if e.duration < 0 {
                     return true;
                 }
                 e.duration -= 1;
-                e.duration > 0
+                let still_active = e.duration > 0;
+                if !still_active {
+                    expired_state_flags |= e.state_flags_to_clear;
+                    expired_status_flags |= e.status_flags_to_clear;
+                }
+                still_active
             });
+            let active_state_flags = a
+                .child_effects
+                .iter()
+                .fold(0u8, |mask, e| mask | e.state_flags_to_clear);
+            let active_status_flags = a
+                .child_effects
+                .iter()
+                .fold(0u8, |mask, e| mask | e.status_flags_to_clear);
+            a.state_flags &= !(expired_state_flags & !active_state_flags);
+            a.status_flags &= !(expired_status_flags & !active_status_flags);
         }
     }
 
@@ -1274,14 +1344,14 @@ impl Game {
     /// within 3) and do NOT act; if awake, step toward the player and melee when
     /// adjacent. (Ranged/immobile ability selection needs the per-species ability
     /// tables — a documented boundary; all awake creatures pursue + melee for now.)
-    fn creature_act(&mut self, i: usize) {
+    fn creature_act(&mut self, i: usize) -> Option<u16> {
         // Faction targeting: a summoned ally fights the nearest hostile monster; a
         // hostile monster fights the player.
         let allied = self.actors[i].allied;
         let target = if allied {
             match self.nearest_hostile_to(i) {
                 Some(t) => t,
-                None => return, // no enemy in sight — idle
+                None => return None, // no enemy in sight — idle
             }
         } else {
             self.player
@@ -1293,15 +1363,22 @@ impl Game {
 
         // Asleep (`+0x2d & 0x02`): perceive/wake (`0x4c8b`), never act this tick.
         // (Allies are always awake.)
-        if !allied && self.actors[i].state_flags & 0x02 != 0 {
+        if !allied && self.actors[i].state_flags & ACTOR_STATE_ASLEEP != 0 {
             let radius = self.actors[i].save_stat as i32 / 2 + 10; // power/2 + 10
             let in_perception = dist2 <= radius * radius;
             let random_wake = self.rng.one_to(40) == 1 && dist2 <= 100; // within 10
             let los_wake = dist2 <= 9 && line_of_sight(&self.map, px, py, cx, cy); // within 3 + LOS
             if in_perception && (random_wake || los_wake) {
-                self.actors[i].state_flags = (self.actors[i].state_flags & !0x02) | 0x01;
+                self.actors[i].state_flags =
+                    (self.actors[i].state_flags & !ACTOR_STATE_ASLEEP) | ACTOR_STATE_AWAKE;
             }
-            return;
+            return None;
+        }
+
+        // Confused/hallucinating actors lose this action and take a random extra
+        // delay, matching the `+0x2d & 0x10` branch around flat `0x1956e`.
+        if self.actors[i].state_flags & ACTOR_STATE_CONFUSED_HALLUCINATING != 0 {
+            return Some(self.rng.one_to(15));
         }
 
         // Awake: melee when adjacent, ranged-cast at distance, else pursue — unless
@@ -1334,6 +1411,7 @@ impl Game {
                 self.actors[i].y = (cy + ddy) as u8;
             }
         }
+        None
     }
 
     /// The nearest hostile (non-player, non-ally) monster to actor `i`, if any.
@@ -1370,6 +1448,16 @@ impl Game {
             .get(self.actors[self.player].actor_variant as usize)
             .map(|v| v.name)
             .unwrap_or("adventurer")
+    }
+
+    /// Whether the player can use sight-based rendering and targeting.
+    pub fn player_can_see(&self) -> bool {
+        self.actors[self.player].status_flags & ACTOR_STATUS_BLIND == 0
+    }
+
+    /// Whether the player is under the `+0x2d & 0x10` hallucination/confusion status.
+    pub fn player_is_hallucinating(&self) -> bool {
+        self.actors[self.player].state_flags & ACTOR_STATE_CONFUSED_HALLUCINATING != 0
     }
 
     /// Whether an actor may enter tile `(x, y)` — routed through the tested movement
@@ -1616,6 +1704,103 @@ mod tests {
         assert!(
             game.player().hit_points < hp_before,
             "adjacent creature should hit back"
+        );
+    }
+
+    #[test]
+    fn hex_sets_timed_hallucination_child_not_attack_debuff() {
+        let mut game = Game::new_level(0x1234);
+        let (dx, dy) = open_dir(&game).expect("an open neighbour");
+        let (px, py) = (game.player().x as i32, game.player().y as i32);
+        game.actors[game.player].save_stat = 20;
+        let mut c = ActorRecord::at((px + dx) as u8, (py + dy) as u8, CREATURE_ACTOR_TYPE);
+        c.hit_points = 5000;
+        c.max_hit_points = 5000;
+        game.actors.push(c);
+
+        let msg = game.effect_spell_hex(20, 20);
+
+        assert!(msg.contains("hex"), "hex message: {msg}");
+        let target = &game.actors[1];
+        assert_ne!(
+            target.state_flags & ACTOR_STATE_CONFUSED_HALLUCINATING,
+            0,
+            "cb36 template 0x809c should set actor +0x2d bit 0x10"
+        );
+        assert!(
+            target.child_effects.iter().all(|e| e.code != 0x0409),
+            "hex hallucination must not masquerade as an attack-damage effect"
+        );
+        let effect = target
+            .child_effects
+            .iter()
+            .find(|e| e.code == HEX_HALLUCINATION_CHILD_KIND)
+            .expect("hex hallucination child");
+        assert_eq!(effect.duration, 3);
+        assert_eq!(effect.magnitude, 3);
+        assert_eq!(
+            effect.state_flags_to_clear,
+            ACTOR_STATE_CONFUSED_HALLUCINATING
+        );
+    }
+
+    #[test]
+    fn timed_child_effect_clears_owned_actor_flag_on_expiry() {
+        let mut game = Game::new_level(0x1234);
+        let mut c = ActorRecord::at(game.player().x, game.player().y, CREATURE_ACTOR_TYPE);
+        c.state_flags = ACTOR_STATE_CONFUSED_HALLUCINATING;
+        c.child_effects.push(ChildEffect {
+            code: HEX_HALLUCINATION_CHILD_KIND,
+            magnitude: 1,
+            duration: 1,
+            state_flags_to_clear: ACTOR_STATE_CONFUSED_HALLUCINATING,
+            status_flags_to_clear: 0,
+        });
+        game.actors.push(c);
+
+        game.tick_effects();
+
+        assert_eq!(
+            game.actors[1].state_flags & ACTOR_STATE_CONFUSED_HALLUCINATING,
+            0
+        );
+        assert!(game.actors[1].child_effects.is_empty());
+    }
+
+    #[test]
+    fn blind_player_has_no_sight_target_for_throw_or_spell() {
+        let mut game = Game::new_level(0x1234);
+        let (dx, dy) = open_dir(&game).expect("an open neighbour");
+        let (px, py) = (game.player().x as i32, game.player().y as i32);
+        game.actors[game.player].status_flags |= ACTOR_STATUS_BLIND;
+        game.actors.push(ActorRecord::at(
+            (px + dx) as u8,
+            (py + dy) as u8,
+            CREATURE_ACTOR_TYPE,
+        ));
+
+        assert!(game.nearest_visible_monster().is_none());
+    }
+
+    #[test]
+    fn hallucinating_creature_skips_action_with_random_delay() {
+        let mut game = Game::new_level(0x1234);
+        let (dx, dy) = open_dir(&game).expect("an open neighbour");
+        let (px, py) = (game.player().x as i32, game.player().y as i32);
+        let mut c = ActorRecord::at((px + dx) as u8, (py + dy) as u8, CREATURE_ACTOR_TYPE);
+        c.state_flags = ACTOR_STATE_AWAKE | ACTOR_STATE_CONFUSED_HALLUCINATING;
+        c.to_hit = 100;
+        c.attack_damage = 50;
+        game.actors.push(c);
+        let hp_before = game.player().hit_points;
+
+        let delay = game.creature_act(1).expect("confusion delay");
+
+        assert!((1..=15).contains(&delay));
+        assert_eq!(game.player().hit_points, hp_before);
+        assert_eq!(
+            (game.actors[1].x as i32, game.actors[1].y as i32),
+            (px + dx, py + dy)
         );
     }
 }

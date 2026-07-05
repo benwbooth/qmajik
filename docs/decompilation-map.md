@@ -2476,7 +2476,14 @@ translation.
     position `+0x2b` and `arg_0a`, processing the creature from that position.
   - `2fc35` (DS `50d9`, 1228B): effect processor — sentinel gate `record.+0x2d &
     0x80` (inactive → skip), then the effect body. Same `+0x2d & 0x80` gate as
-    `25ae4`/`247b2`.
+    `25ae4`/`247b2`. For the hex/hallucination template at `4ca5:[0x809c]`
+    (stride-33 entry 156), flags `0x5440` compute duration `effect.+0x12/10+1`,
+    OR actor `+0x2d` with template byte `+0x17 == 0x10`, and attach child kind
+    `+0x15 == 0x0096` so the timed child owns clearing the hallucination flag.
+  - `33785` (DS `50d9`, 117B): fog-cloud callback selector 176. It skips inactive
+    actors and sentinel trigger effects, rolls `one_to(4)` and emits no text on
+    roll `1`; for the current actor only, it rolls `one_to(10)` and prints either
+    `the fog obscures your vision!` (`<6`) or `a deep fog rises up!`.
   - `08063` (DS `409f`, 831B): map-gen body — random `service(3eff:001e) % 0x14
     (20)` compared against `0x13`, driving grid placement. The `% 20` bound is
     gameplay logic; placement is a boundary.
@@ -2588,12 +2595,14 @@ descriptor TEMPLATE and the item record:
   (`damage = +0x2a * magnitude / 1000`).
 - `+0x2b` byte: map position X (65+ reads; drives tile indexing `x*0x190`).
 - `+0x2c` byte: map position Y.
-- `+0x2d` byte: flag byte (bit tests; `& 0x80` inactive-sentinel elsewhere).
+- `+0x2d` byte: state flag byte. Known bits: `0x01` awake, `0x02` asleep,
+  `0x10` hallucination/confusion (randomized actor/text render and action skip),
+  `0x80` inactive-sentinel.
 - `+0x2e` byte: sprite/glyph index for map rendering (set from `+0x26` type, e.g.
   type 7 → `0x49`); `+0x2f` byte: counter/state (read+written).
 - `+0x30` byte: status flags — `& 0x04` = current-actor notice flag
   (`ITEM_COMMAND_CURRENT_ACTOR_STATUS_NOTICE_FLAG`), `& 0x10` = hand-item command
-  block flag (`HAND_ITEM_COMMAND_STATUS_FLAG`).
+  block flag (`HAND_ITEM_COMMAND_STATUS_FLAG`), `& 0x80` = blindness.
 
 ## Non-game-function census (remaining seeds — NOT game logic to hand-port)
 

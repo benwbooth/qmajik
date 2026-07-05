@@ -297,9 +297,17 @@ impl Session {
         let frame = self.shimmer_frame;
         let (px, py) = (self.game.player().x as i32, self.game.player().y as i32);
         // Fog of war (LOS trace `052f8`): a cell only draws if it is currently
-        // visible from the player — within radius 12 with a clear line (walls
-        // block, the bounding wall itself shows). Everything else stays black.
-        let visible = |x: i32, y: i32| line_of_sight(&self.game.map, px, py, x, y);
+        // visible from the player. Blindness (`+0x30 & 0x80`) collapses visibility
+        // to the player's own tile.
+        let player_can_see = self.game.player_can_see();
+        let hallucinating = self.game.player_is_hallucinating();
+        let visible = |x: i32, y: i32| {
+            if player_can_see {
+                line_of_sight(&self.game.map, px, py, x, y)
+            } else {
+                x == px && y == py
+            }
+        };
         render_terrain_viewport(fb, &self.layout, &self.tiles, &EGA_PALETTE, |col, row| {
             let (x, y) = (ox + col as i32, oy + row as i32);
             if !visible(x, y) {
@@ -318,7 +326,12 @@ impl Session {
             {
                 let cxp = self.layout.origin_x + col * self.layout.tile_width as i32;
                 let cyp = self.layout.origin_y + row * self.layout.tile_height as i32;
-                fb.draw_text(cxp, cyp, "$", YELLOW);
+                let glyph = if hallucinating {
+                    hallucination_glyph(gx as i32, gy as i32, frame)
+                } else {
+                    '$'
+                };
+                fb.draw_text(cxp, cyp, &glyph.to_string(), YELLOW);
             }
         }
         // Floor items, drawn as their decoded glyph (`=` ring, `|` weapon, `[`
@@ -333,7 +346,12 @@ impl Session {
             {
                 let cxp = self.layout.origin_x + col * self.layout.tile_width as i32;
                 let cyp = self.layout.origin_y + row * self.layout.tile_height as i32;
-                fb.draw_text(cxp, cyp, &(item.glyph as char).to_string(), WHITE);
+                let glyph = if hallucinating {
+                    hallucination_glyph(*ix as i32, *iy as i32, frame)
+                } else {
+                    item.glyph as char
+                };
+                fb.draw_text(cxp, cyp, &glyph.to_string(), WHITE);
             }
         }
         // Every live actor as its composited pic sprite (actor `+0x2e` display code
@@ -349,11 +367,16 @@ impl Session {
             {
                 continue;
             }
+            let ax_px = self.layout.origin_x + col * self.layout.tile_width as i32;
+            let ay_px = self.layout.origin_y + row * self.layout.tile_height as i32;
+            if hallucinating {
+                let glyph = hallucination_glyph(a.x as i32, a.y as i32, frame);
+                fb.draw_text(ax_px, ay_px, &glyph.to_string(), WHITE);
+                continue;
+            }
             let Some(sprite) = self.sprites.get(actor_pic_mask_index(a.sprite_index)) else {
                 continue;
             };
-            let ax_px = self.layout.origin_x + col * self.layout.tile_width as i32;
-            let ay_px = self.layout.origin_y + row * self.layout.tile_height as i32;
             // Actor sprites are drawn on an OPAQUE BLACK background (the original
             // blits the pic tile with a solid black backdrop, not transparently
             // over the terrain): unset sprite pixels paint black, not skipped.
@@ -510,6 +533,16 @@ const ACTOR_PIC_MASK: [u8; 256] = [
 /// DOS `[5194:0x24]` table (`ACTOR_PIC_MASK`). Player (`0x46`) → 25, `0x49` → 28.
 fn actor_pic_mask_index(sprite_code: u8) -> usize {
     ACTOR_PIC_MASK[sprite_code as usize] as usize
+}
+
+/// Deterministic stand-in for the original's `one_to(0x3a)+0x40` hallucination
+/// glyph roll when rendering under actor state flag `+0x2d & 0x10`.
+fn hallucination_glyph(x: i32, y: i32, frame: usize) -> char {
+    let mixed = (x as u32)
+        .wrapping_mul(37)
+        .wrapping_add((y as u32).wrapping_mul(101))
+        .wrapping_add((frame as u32).wrapping_mul(17));
+    (0x41 + mixed % 0x3a) as u8 as char
 }
 
 /// The terrain code (`word6`) of the map tile at `(x, y)`, or `None` off-map.
