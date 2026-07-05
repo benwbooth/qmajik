@@ -2167,6 +2167,18 @@ translation.
   that record's `+0x0c == 0x80` sentinel before proceeding to the link/effect
   processing. The flag and link gates are the gameplay preconditions; the body's
   per-link action is a boundary.
+- `14f3f` (DS `4a14`, 1594B): main item command body (largest seed function).
+  Analyzed; it opens with the current-player guard (`4057:0145/0143`) and the actor
+  status-flag test `+0x30 & 0x04` (the `ITEM_COMMAND_CURRENT_ACTOR_STATUS_NOTICE_FLAG`
+  shared with `187b7`/other item commands), then runs the full command dispatch. The
+  current-player + status gate is the translatable entry; the 1594B body composes
+  the already-translated item/effect/loadout primitives via boundaries and is the
+  natural target for a dedicated full-read pass.
+- `180b1` (DS `4ba1`, 1141B): kind-`0x54` effect-search command. Analyzed; sets a
+  mode (`3625:1249(0)`) and searches the argument record's child-effect list
+  `+0x14/+0x16` for a kind-`0x54` effect (`41d:2648` / `find_first_by_primary_word`),
+  then runs the command body over the match. Same search-then-process shape as
+  `18526` (kind `0x53`); the mode set and body are boundaries.
 - `15d85` (DS `4a14`, 562B): loadout-gated item command. Analyzed; when the actor
   has no loadout block (`+0x1c/+0x1e` null) it emits message `0x17a1` and stops,
   otherwise it walks the loadout processing each item against the target position
