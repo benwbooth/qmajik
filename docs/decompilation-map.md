@@ -2123,6 +2123,18 @@ translation.
   `+0x14`, `+0x16`, `+0x18` (the `EntityReferenceRecord` reference/pointer slots)
   and then returns the record to the free pool `4057:0125`. The field clear is the
   gameplay-visible state reset; the pool return is the memory-management boundary.
+- `246ac` (DS `4f0f`, 262B): quantity-distribution loop. Analyzed; it seeds a
+  running need `si` from `arg_0a.+0x12` and walks a record list, per node comparing
+  the node quantity `+0x12` against `si`: when the node quantity is `<= si` it
+  consumes the whole node and reduces `si` by it, otherwise it takes a partial
+  amount and stops. The subtractive per-node arithmetic (`ax = node.+0x12 - si`,
+  branch on sign) is the gameplay logic; the per-node transfer is a boundary. Same
+  list-walk shape as the effect aggregators, consuming instead of summing.
+- `2bd6b` (DS `50a4`, 318B): position-gated record processor. Analyzed; it returns
+  immediately when `record.+0x10 == 0x80` (a sentinel/inactive flag), and only when
+  both position bytes `+0x0d`/`+0x0e` are non-zero does it invoke the positional
+  update `0af5:0cd1(record, arg_08)`. The flag and position gates are the
+  gameplay-visible preconditions; the positional update is a boundary.
 - `24b5d` (DS `4f0f`, 251B): save/resistance probability check. Analyzed; the same
   threshold-vs-roll shape as `21b3b`. It computes a threshold `effect_score(0x2a)
   via 2bd6:14fc + actor stat +0x28`, then compares it against `one_to_inclusive(100)
