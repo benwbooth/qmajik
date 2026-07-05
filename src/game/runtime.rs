@@ -13,7 +13,7 @@ use crate::game::combat::{
 };
 use crate::game::items::{ItemUse, ITEM_GROUPS};
 use crate::game::map::{GameMap, Position, MAP_HEIGHT, MAP_WIDTH};
-use crate::game::mapgen::{generate_map, passable};
+use crate::game::mapgen::{generate_map, line_of_sight, passable};
 use crate::game::monsters::MONSTER_FAMILIES;
 use crate::game::rng::Rng;
 use crate::game::spawn::encounter_actor_generation_attempt_limit;
@@ -95,6 +95,11 @@ pub struct ActorRecord {
     pub attack_damage: i16,
     pub absorption: i16,
     pub base_protection: i16,
+    /// Movement/action delay (body `+0x19`) — the scheduler paces the actor by this;
+    /// a higher delay means it acts less often. Player is clamped to `>= 2`.
+    pub move_delay: u8,
+    /// The tick this actor is next scheduled to act on (`+0x24`).
+    pub sched_next: u16,
     /// List heads (`+0x08` effects, `+0x18` inventory, `+0x1c` loadout).
     pub effect_head: Option<usize>,
     pub inventory_head: Option<usize>,
@@ -123,6 +128,8 @@ impl ActorRecord {
             attack_damage: 0,
             absorption: 0,
             base_protection: 0,
+            move_delay: 1,
+            sched_next: 0,
             effect_head: None,
             inventory_head: None,
             loadout_head: None,
@@ -169,6 +176,9 @@ pub struct Game {
     pub inventory: Vec<Item>,
     /// Items the player is wearing/wielding (the loadout `+0x1c`).
     pub equipped: Vec<Item>,
+    /// The global turn tick (`[4057:0x11e]`) — the scheduler acts each actor on the
+    /// tick matching its `sched_next`, pacing fast vs slow monsters.
+    pub world_tick: u16,
 }
 
 impl Game {
@@ -205,6 +215,8 @@ impl Game {
         player.phys_capacity = tmpl.phys as i16 + PLAYER_LEVEL / 5;
         player.attack_damage = tmpl.damage as i16 + PLAYER_LEVEL / 5;
         player.absorption = tmpl.absorb as i16;
+        player.save_stat = PLAYER_LEVEL as u8; // power/level
+        player.move_delay = tmpl.move_delay.max(2); // player clamped >= 2
         let mut game = Game {
             map,
             word0_table,
@@ -218,6 +230,7 @@ impl Game {
             floor_items: Vec::new(),
             inventory: Vec::new(),
             equipped: Vec::new(),
+            world_tick: 0,
         };
         // Starting equipment carried in the pack (`0x39F6B`+): 1 weapon (kind 2),
         // 4 armor (kind 3), 10 jewelry (kind 1) — random variants, param 23..30.
@@ -285,11 +298,18 @@ impl Game {
             let mut m = ActorRecord::at(x, y, kind as u8);
             m.actor_variant = variant as u8;
             m.sprite_index = mv.glyph; // +0x2e display code → ACTOR_PIC_MASK
-                                       // awake(1)/asleep(2): roll_initial_encounter_actor_control_plan (one_to(20)<11)
-            m.status_flags = if game.rng.one_to(0x14) < 0x0b { 1 } else { 2 };
-            // Power level (`plan_encounter_actor_power_level`, clamped to 30):
-            // scaled-profile variants scale with the dungeon-power bucket, fixed
-            // ones with their min-depth base.
+                                       // Control state (`+0x2d`): awake bit 0x01 vs
+                                       // asleep bit 0x02 (`roll_initial_encounter_actor_control_plan`,
+                                       // one_to(20)<11 → awake).
+            if game.rng.one_to(0x14) < 0x0b {
+                m.state_flags |= 0x01;
+            } else {
+                m.state_flags |= 0x02;
+            }
+            m.move_delay = mv.move_delay.max(1); // body +0x19 speed
+                                                 // Power level (`plan_encounter_actor_power_level`, clamped to 30):
+                                                 // scaled-profile variants scale with the dungeon-power bucket, fixed
+                                                 // ones with their min-depth base.
             let power: i16 = if mv.scaled_profile {
                 if kind == 0 {
                     bucket
@@ -319,6 +339,7 @@ impl Game {
             m.phys_capacity = mv.phys as i16 + stat_pow / 5;
             m.attack_damage = mv.damage as i16 + stat_pow / 5;
             m.absorption = mv.absorb as i16;
+            m.save_stat = power.clamp(0, 255) as u8; // actor +0x28 power/level (perception)
             game.actors.push(m);
         }
 
@@ -671,28 +692,71 @@ impl Game {
         self.creature_turns();
     }
 
-    /// Each live creature takes a turn: step toward the player, or attack the
-    /// player if adjacent.
+    /// The turn scheduler (`0x4747`): the player just acted, so schedule its next
+    /// turn `move_delay` ticks out, then advance the world tick-by-tick up to it,
+    /// acting each creature whenever its `sched_next` comes due and re-scheduling it
+    /// by its own `move_delay`. Fast monsters (low delay) thus act more often than
+    /// slow ones between the player's turns.
     fn creature_turns(&mut self) {
-        let n = self.actors.len();
-        for i in 0..n {
-            if i == self.player || self.actors[i].hit_points <= 0 {
-                continue;
-            }
-            let (cx, cy) = (self.actors[i].x as i32, self.actors[i].y as i32);
-            let (px, py) = (
-                self.actors[self.player].x as i32,
-                self.actors[self.player].y as i32,
-            );
-            let (ddx, ddy) = ((px - cx).signum(), (py - cy).signum());
-            if (px - cx).abs() <= 1 && (py - cy).abs() <= 1 {
-                // Adjacent: attack the player (faithful melee, player is current
-                // actor so its protection is NOT tripled).
-                let (hit, dmg) = self.resolve_melee(i, self.player, true);
-                if hit {
-                    self.actors[self.player].hit_points -= dmg;
+        let player_delay = (self.actors[self.player].move_delay.max(2)) as u16;
+        let next_player_tick = self.world_tick.wrapping_add(player_delay);
+        self.actors[self.player].sched_next = next_player_tick;
+        while self.world_tick != next_player_tick {
+            self.world_tick = self.world_tick.wrapping_add(1);
+            for i in 0..self.actors.len() {
+                if i == self.player || self.actors[i].hit_points <= 0 {
+                    continue;
                 }
-            } else if self.tile_enterable(cx + ddx, cy + ddy) {
+                // Due this tick? (sched_next 0 = never scheduled → act now.)
+                let due =
+                    self.actors[i].sched_next == 0 || self.actors[i].sched_next == self.world_tick;
+                if due {
+                    self.creature_act(i);
+                    let d = self.actors[i].move_delay.max(1) as u16;
+                    self.actors[i].sched_next = self.world_tick.wrapping_add(d);
+                }
+                if self.actors[self.player].hit_points <= 0 {
+                    return;
+                }
+            }
+        }
+    }
+
+    /// One creature's turn (`0x55f9`): if asleep, perceive/wake (perception radius
+    /// `power/2+10`; wake on a `one_to(40)` roll within 10 tiles, or line-of-sight
+    /// within 3) and do NOT act; if awake, step toward the player and melee when
+    /// adjacent. (Ranged/immobile ability selection needs the per-species ability
+    /// tables — a documented boundary; all awake creatures pursue + melee for now.)
+    fn creature_act(&mut self, i: usize) {
+        let (cx, cy) = (self.actors[i].x as i32, self.actors[i].y as i32);
+        let (px, py) = (
+            self.actors[self.player].x as i32,
+            self.actors[self.player].y as i32,
+        );
+        let dist2 = (px - cx).pow(2) + (py - cy).pow(2);
+
+        // Asleep (`+0x2d & 0x02`): perceive/wake (`0x4c8b`), never act this tick.
+        if self.actors[i].state_flags & 0x02 != 0 {
+            let radius = self.actors[i].save_stat as i32 / 2 + 10; // power/2 + 10
+            let in_perception = dist2 <= radius * radius;
+            let random_wake = self.rng.one_to(40) == 1 && dist2 <= 100; // within 10
+            let los_wake = dist2 <= 9 && line_of_sight(&self.map, px, py, cx, cy); // within 3 + LOS
+            if in_perception && (random_wake || los_wake) {
+                self.actors[i].state_flags = (self.actors[i].state_flags & !0x02) | 0x01;
+            }
+            return;
+        }
+
+        // Awake: melee when adjacent (player is current → no ×3 protection), else
+        // step one keypad tile toward the player.
+        if (px - cx).abs() <= 1 && (py - cy).abs() <= 1 {
+            let (hit, dmg) = self.resolve_melee(i, self.player, true);
+            if hit {
+                self.actors[self.player].hit_points -= dmg;
+            }
+        } else {
+            let (ddx, ddy) = ((px - cx).signum(), (py - cy).signum());
+            if self.tile_enterable(cx + ddx, cy + ddy) {
                 self.actors[i].x = (cx + ddx) as u8;
                 self.actors[i].y = (cy + ddy) as u8;
             }
