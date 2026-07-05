@@ -51,9 +51,11 @@ pub mod actor_offsets {
     pub const CARRIED_INVENTORY_HEAD: usize = 0x18;
     /// Far pointer: equipped loadout list head.
     pub const LOADOUT_HEAD: usize = 0x1c;
-    /// Small class/level-like enum (compared vs `0x07` and `0x11`; `0x11` also the
-    /// web-trap escape margin — see [`WEB_TRAP_ESCAPE_MARGIN_THRESHOLD`]).
-    pub const CLASS_OR_LEVEL: usize = 0x26;
+    /// Actor type / species id. Branched on (`==0x07`, `==0x11`, ...) to choose the
+    /// [`SPRITE_INDEX`] and type-specific behavior; not a numeric stat.
+    pub const ACTOR_TYPE: usize = 0x26;
+    /// Type sub-flag/variant (checked `== 0` alongside [`ACTOR_TYPE`]).
+    pub const ACTOR_TYPE_VARIANT: usize = 0x27;
     /// Primary stat added to an effect score as the save/resistance term (`24b5d`).
     pub const SAVE_STAT: usize = 0x28;
     /// Potency stat: scales periodic-drain damage (`2e355`,
@@ -65,6 +67,9 @@ pub mod actor_offsets {
     pub const POSITION_Y: usize = 0x2c;
     /// State/flag byte (`+0x2d`; see the `ACTOR_FLAG_*` constants above).
     pub const STATE_FLAGS_2D: usize = 0x2d;
+    /// Sprite/glyph index for map rendering; set from [`ACTOR_TYPE`]
+    /// (e.g. type 7 → `0x49`, else `0x46`).
+    pub const SPRITE_INDEX: usize = 0x2e;
     /// Status flags byte (`+0x30`): `& 0x04` current-actor notice, `& 0x10`
     /// hand-item command block.
     pub const STATUS_FLAGS_30: usize = 0x30;

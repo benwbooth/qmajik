@@ -2557,7 +2557,8 @@ descriptor TEMPLATE and the item record:
 - `+0x18/+0x1a` far-pointer: carried-inventory list head (head-holder unlink in
   `2f514`).
 - `+0x1c/+0x1e` far-pointer: equipped loadout list head.
-- `+0x26` byte: small class/level-like enum (compared vs `0x07`, `0x11`).
+- `+0x26` byte: actor TYPE/species id — branched on (`==0x07`, `==0x11`) to select
+  the sprite `+0x2e` and type behavior; `+0x27` is a type sub-flag (checked `==0`).
 - `+0x28` byte: primary stat, heavily read (54 sites); the save/resistance term
   added to an effect score in `24b5d`.
 - `+0x2a` byte: potency/power stat — scales periodic-drain damage in `2e355`
@@ -2565,7 +2566,8 @@ descriptor TEMPLATE and the item record:
 - `+0x2b` byte: map position X (65+ reads; drives tile indexing `x*0x190`).
 - `+0x2c` byte: map position Y.
 - `+0x2d` byte: flag byte (bit tests; `& 0x80` inactive-sentinel elsewhere).
-- `+0x2e` byte: stat/value (21 reads); `+0x2f` byte: counter/state (read+written).
+- `+0x2e` byte: sprite/glyph index for map rendering (set from `+0x26` type, e.g.
+  type 7 → `0x49`); `+0x2f` byte: counter/state (read+written).
 - `+0x30` byte: status flags — `& 0x04` = current-actor notice flag
   (`ITEM_COMMAND_CURRENT_ACTOR_STATUS_NOTICE_FLAG`), `& 0x10` = hand-item command
   block flag (`HAND_ITEM_COMMAND_STATUS_FLAG`).
