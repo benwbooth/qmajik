@@ -1,9 +1,9 @@
-//! Item definition table, decoded from MAJIK.EXE (far-ptr table flat 0x44C67,
-//! indexed by kind 1..=8 -> arrays of 11-byte records: glyph +0, name far-ptr +1,
-//! stride-33 descriptor far-ptr +5, value +9). The descriptor category word
-//! +0x1d classifies use: high nibble 0x1000 scroll(read)/0x2000 potion(quaff)/
-//! 0x4000 food(eat)/0x8000 wand(zap); bits 0xC00 = weapon hand-slot (wield); low
-//! bits 0x3FF = a worn armor/jewelry slot (wear). Generated, not hand-written.
+//! Item definition table, decoded from MAJIK.EXE (far-ptr table flat 0x44C67).
+//! 11-byte records: glyph +0, name +1, stride-33 descriptor +5, value +9. From
+//! the descriptor: category +0x1d (0x1000 scroll/0x2000 potion/0x4000 food/0x8000
+//! wand; 0xC00 weapon; low 0x3FF worn slot), and the combat dice +4/+6/+8 whose
+//! average is the item's weapon-damage or armor-protection contribution when
+//! equipped. Generated, not hand-written.
 
 /// How an item is used (from descriptor category word +0x1d).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -17,7 +17,8 @@ pub enum ItemUse {
     Misc,
 }
 
-/// One item definition: glyph, name, value, raw category word, and derived use.
+/// One item definition: glyph, name, value, category, use-kind, and the average
+/// combat value (weapon damage / armor protection) contributed when equipped.
 #[derive(Debug, Clone, Copy)]
 pub struct ItemDef {
     pub glyph: u8,
@@ -25,6 +26,7 @@ pub struct ItemDef {
     pub value: u16,
     pub category: u16,
     pub use_kind: ItemUse,
+    pub combat_value: i16,
 }
 
 /// Item groups indexed by kind 1..=8 (index 0 empty so kind indexes directly).
@@ -38,6 +40,7 @@ pub const ITEM_GROUPS: [&[ItemDef]; 9] = [
             value: 4,
             category: 0x0001,
             use_kind: ItemUse::Wear,
+            combat_value: 0,
         },
         ItemDef {
             glyph: 0x3d,
@@ -45,6 +48,7 @@ pub const ITEM_GROUPS: [&[ItemDef]; 9] = [
             value: 4,
             category: 0x0080,
             use_kind: ItemUse::Wear,
+            combat_value: 0,
         },
         ItemDef {
             glyph: 0x3d,
@@ -52,6 +56,7 @@ pub const ITEM_GROUPS: [&[ItemDef]; 9] = [
             value: 6,
             category: 0x0010,
             use_kind: ItemUse::Wear,
+            combat_value: 0,
         },
         ItemDef {
             glyph: 0x22,
@@ -59,6 +64,7 @@ pub const ITEM_GROUPS: [&[ItemDef]; 9] = [
             value: 3,
             category: 0x0000,
             use_kind: ItemUse::Misc,
+            combat_value: 0,
         },
         ItemDef {
             glyph: 0x22,
@@ -66,6 +72,7 @@ pub const ITEM_GROUPS: [&[ItemDef]; 9] = [
             value: 4,
             category: 0x0000,
             use_kind: ItemUse::Misc,
+            combat_value: 0,
         },
         ItemDef {
             glyph: 0x22,
@@ -73,6 +80,7 @@ pub const ITEM_GROUPS: [&[ItemDef]; 9] = [
             value: 7,
             category: 0x0000,
             use_kind: ItemUse::Misc,
+            combat_value: 0,
         },
         ItemDef {
             glyph: 0x3d,
@@ -80,6 +88,7 @@ pub const ITEM_GROUPS: [&[ItemDef]; 9] = [
             value: 3,
             category: 0x0000,
             use_kind: ItemUse::Misc,
+            combat_value: 0,
         },
         ItemDef {
             glyph: 0x2d,
@@ -87,6 +96,7 @@ pub const ITEM_GROUPS: [&[ItemDef]; 9] = [
             value: 2,
             category: 0x0000,
             use_kind: ItemUse::Misc,
+            combat_value: 0,
         },
         ItemDef {
             glyph: 0x2d,
@@ -94,6 +104,7 @@ pub const ITEM_GROUPS: [&[ItemDef]; 9] = [
             value: 1,
             category: 0x8000,
             use_kind: ItemUse::Zap,
+            combat_value: 0,
         },
         ItemDef {
             glyph: 0x2f,
@@ -101,6 +112,7 @@ pub const ITEM_GROUPS: [&[ItemDef]; 9] = [
             value: 1,
             category: 0x8000,
             use_kind: ItemUse::Zap,
+            combat_value: 0,
         },
         ItemDef {
             glyph: 0x3f,
@@ -108,6 +120,7 @@ pub const ITEM_GROUPS: [&[ItemDef]; 9] = [
             value: 4,
             category: 0x1000,
             use_kind: ItemUse::Read,
+            combat_value: 0,
         },
         ItemDef {
             glyph: 0x3f,
@@ -115,6 +128,7 @@ pub const ITEM_GROUPS: [&[ItemDef]; 9] = [
             value: 6,
             category: 0x0000,
             use_kind: ItemUse::Misc,
+            combat_value: 0,
         },
         ItemDef {
             glyph: 0x3f,
@@ -122,6 +136,7 @@ pub const ITEM_GROUPS: [&[ItemDef]; 9] = [
             value: 4,
             category: 0x1000,
             use_kind: ItemUse::Read,
+            combat_value: 0,
         },
         ItemDef {
             glyph: 0x3f,
@@ -129,6 +144,7 @@ pub const ITEM_GROUPS: [&[ItemDef]; 9] = [
             value: 5,
             category: 0x1000,
             use_kind: ItemUse::Read,
+            combat_value: 0,
         },
         ItemDef {
             glyph: 0x21,
@@ -136,6 +152,7 @@ pub const ITEM_GROUPS: [&[ItemDef]; 9] = [
             value: 9,
             category: 0x2000,
             use_kind: ItemUse::Quaff,
+            combat_value: 0,
         },
         ItemDef {
             glyph: 0x21,
@@ -143,6 +160,7 @@ pub const ITEM_GROUPS: [&[ItemDef]; 9] = [
             value: 6,
             category: 0x2000,
             use_kind: ItemUse::Quaff,
+            combat_value: 0,
         },
         ItemDef {
             glyph: 0x2c,
@@ -150,6 +168,7 @@ pub const ITEM_GROUPS: [&[ItemDef]; 9] = [
             value: 12,
             category: 0x4000,
             use_kind: ItemUse::Eat,
+            combat_value: 0,
         },
         ItemDef {
             glyph: 0x7b,
@@ -157,6 +176,7 @@ pub const ITEM_GROUPS: [&[ItemDef]; 9] = [
             value: 6,
             category: 0x0000,
             use_kind: ItemUse::Misc,
+            combat_value: 0,
         },
         ItemDef {
             glyph: 0x29,
@@ -164,6 +184,7 @@ pub const ITEM_GROUPS: [&[ItemDef]; 9] = [
             value: 4,
             category: 0x0000,
             use_kind: ItemUse::Misc,
+            combat_value: 0,
         },
         ItemDef {
             glyph: 0x26,
@@ -171,6 +192,7 @@ pub const ITEM_GROUPS: [&[ItemDef]; 9] = [
             value: 6,
             category: 0x0000,
             use_kind: ItemUse::Misc,
+            combat_value: 0,
         },
         ItemDef {
             glyph: 0x30,
@@ -178,6 +200,7 @@ pub const ITEM_GROUPS: [&[ItemDef]; 9] = [
             value: 6,
             category: 0x2000,
             use_kind: ItemUse::Quaff,
+            combat_value: 0,
         },
         ItemDef {
             glyph: 0x31,
@@ -185,6 +208,7 @@ pub const ITEM_GROUPS: [&[ItemDef]; 9] = [
             value: 4,
             category: 0x0000,
             use_kind: ItemUse::Misc,
+            combat_value: 0,
         },
         ItemDef {
             glyph: 0x2a,
@@ -192,6 +216,7 @@ pub const ITEM_GROUPS: [&[ItemDef]; 9] = [
             value: 7,
             category: 0x0000,
             use_kind: ItemUse::Misc,
+            combat_value: 0,
         },
         ItemDef {
             glyph: 0x5d,
@@ -199,6 +224,7 @@ pub const ITEM_GROUPS: [&[ItemDef]; 9] = [
             value: 6,
             category: 0x0000,
             use_kind: ItemUse::Misc,
+            combat_value: 0,
         },
         ItemDef {
             glyph: 0x2c,
@@ -206,6 +232,7 @@ pub const ITEM_GROUPS: [&[ItemDef]; 9] = [
             value: 5,
             category: 0x4000,
             use_kind: ItemUse::Eat,
+            combat_value: 0,
         },
         ItemDef {
             glyph: 0x3f,
@@ -213,6 +240,7 @@ pub const ITEM_GROUPS: [&[ItemDef]; 9] = [
             value: 4,
             category: 0x1000,
             use_kind: ItemUse::Read,
+            combat_value: 0,
         },
         ItemDef {
             glyph: 0x3f,
@@ -220,6 +248,7 @@ pub const ITEM_GROUPS: [&[ItemDef]; 9] = [
             value: 4,
             category: 0x1000,
             use_kind: ItemUse::Read,
+            combat_value: 0,
         },
         ItemDef {
             glyph: 0x3f,
@@ -227,6 +256,7 @@ pub const ITEM_GROUPS: [&[ItemDef]; 9] = [
             value: 4,
             category: 0x1000,
             use_kind: ItemUse::Read,
+            combat_value: 0,
         },
         ItemDef {
             glyph: 0x3f,
@@ -234,6 +264,7 @@ pub const ITEM_GROUPS: [&[ItemDef]; 9] = [
             value: 4,
             category: 0x1000,
             use_kind: ItemUse::Read,
+            combat_value: 0,
         },
         ItemDef {
             glyph: 0x2c,
@@ -241,6 +272,7 @@ pub const ITEM_GROUPS: [&[ItemDef]; 9] = [
             value: 5,
             category: 0x4000,
             use_kind: ItemUse::Eat,
+            combat_value: 0,
         },
         ItemDef {
             glyph: 0x3b,
@@ -248,6 +280,7 @@ pub const ITEM_GROUPS: [&[ItemDef]; 9] = [
             value: 6,
             category: 0x4000,
             use_kind: ItemUse::Eat,
+            combat_value: 0,
         },
     ],
     &[
@@ -258,6 +291,7 @@ pub const ITEM_GROUPS: [&[ItemDef]; 9] = [
             value: 8,
             category: 0x0400,
             use_kind: ItemUse::Wield,
+            combat_value: 7,
         },
         ItemDef {
             glyph: 0x7c,
@@ -265,6 +299,7 @@ pub const ITEM_GROUPS: [&[ItemDef]; 9] = [
             value: 7,
             category: 0x0400,
             use_kind: ItemUse::Wield,
+            combat_value: 8,
         },
         ItemDef {
             glyph: 0x7c,
@@ -272,6 +307,7 @@ pub const ITEM_GROUPS: [&[ItemDef]; 9] = [
             value: 5,
             category: 0x0400,
             use_kind: ItemUse::Wield,
+            combat_value: 12,
         },
         ItemDef {
             glyph: 0x5c,
@@ -279,6 +315,7 @@ pub const ITEM_GROUPS: [&[ItemDef]; 9] = [
             value: 2,
             category: 0x0c00,
             use_kind: ItemUse::Wield,
+            combat_value: 0,
         },
         ItemDef {
             glyph: 0x5c,
@@ -286,6 +323,7 @@ pub const ITEM_GROUPS: [&[ItemDef]; 9] = [
             value: 2,
             category: 0x0c00,
             use_kind: ItemUse::Wield,
+            combat_value: 0,
         },
         ItemDef {
             glyph: 0x25,
@@ -293,6 +331,7 @@ pub const ITEM_GROUPS: [&[ItemDef]; 9] = [
             value: 4,
             category: 0x0c00,
             use_kind: ItemUse::Wield,
+            combat_value: 14,
         },
         ItemDef {
             glyph: 0x25,
@@ -300,6 +339,7 @@ pub const ITEM_GROUPS: [&[ItemDef]; 9] = [
             value: 5,
             category: 0x0400,
             use_kind: ItemUse::Wield,
+            combat_value: 12,
         },
         ItemDef {
             glyph: 0x25,
@@ -307,6 +347,7 @@ pub const ITEM_GROUPS: [&[ItemDef]; 9] = [
             value: 1,
             category: 0x0c00,
             use_kind: ItemUse::Wield,
+            combat_value: 8,
         },
         ItemDef {
             glyph: 0x28,
@@ -314,6 +355,7 @@ pub const ITEM_GROUPS: [&[ItemDef]; 9] = [
             value: 5,
             category: 0x0400,
             use_kind: ItemUse::Wield,
+            combat_value: 8,
         },
     ],
     &[
@@ -324,6 +366,7 @@ pub const ITEM_GROUPS: [&[ItemDef]; 9] = [
             value: 7,
             category: 0x0040,
             use_kind: ItemUse::Wear,
+            combat_value: 1,
         },
         ItemDef {
             glyph: 0x5b,
@@ -331,6 +374,7 @@ pub const ITEM_GROUPS: [&[ItemDef]; 9] = [
             value: 6,
             category: 0x0020,
             use_kind: ItemUse::Wear,
+            combat_value: 1,
         },
         ItemDef {
             glyph: 0x5b,
@@ -338,6 +382,7 @@ pub const ITEM_GROUPS: [&[ItemDef]; 9] = [
             value: 7,
             category: 0x0008,
             use_kind: ItemUse::Wear,
+            combat_value: 1,
         },
         ItemDef {
             glyph: 0x5b,
@@ -345,6 +390,7 @@ pub const ITEM_GROUPS: [&[ItemDef]; 9] = [
             value: 6,
             category: 0x0100,
             use_kind: ItemUse::Wear,
+            combat_value: 1,
         },
         ItemDef {
             glyph: 0x5b,
@@ -352,6 +398,7 @@ pub const ITEM_GROUPS: [&[ItemDef]; 9] = [
             value: 7,
             category: 0x0002,
             use_kind: ItemUse::Wear,
+            combat_value: 3,
         },
         ItemDef {
             glyph: 0x5b,
@@ -359,6 +406,7 @@ pub const ITEM_GROUPS: [&[ItemDef]; 9] = [
             value: 6,
             category: 0x0004,
             use_kind: ItemUse::Wear,
+            combat_value: 1,
         },
         ItemDef {
             glyph: 0x5b,
@@ -366,6 +414,7 @@ pub const ITEM_GROUPS: [&[ItemDef]; 9] = [
             value: 3,
             category: 0x0200,
             use_kind: ItemUse::Wear,
+            combat_value: 2,
         },
         ItemDef {
             glyph: 0x5b,
@@ -373,6 +422,7 @@ pub const ITEM_GROUPS: [&[ItemDef]; 9] = [
             value: 2,
             category: 0x0008,
             use_kind: ItemUse::Wear,
+            combat_value: 1,
         },
     ],
     &[
@@ -383,6 +433,7 @@ pub const ITEM_GROUPS: [&[ItemDef]; 9] = [
             value: 4,
             category: 0x0001,
             use_kind: ItemUse::Wear,
+            combat_value: 0,
         },
         ItemDef {
             glyph: 0x3d,
@@ -390,6 +441,7 @@ pub const ITEM_GROUPS: [&[ItemDef]; 9] = [
             value: 4,
             category: 0x0080,
             use_kind: ItemUse::Wear,
+            combat_value: 0,
         },
         ItemDef {
             glyph: 0x3d,
@@ -397,6 +449,7 @@ pub const ITEM_GROUPS: [&[ItemDef]; 9] = [
             value: 6,
             category: 0x0010,
             use_kind: ItemUse::Wear,
+            combat_value: 0,
         },
         ItemDef {
             glyph: 0x22,
@@ -404,6 +457,7 @@ pub const ITEM_GROUPS: [&[ItemDef]; 9] = [
             value: 3,
             category: 0x0000,
             use_kind: ItemUse::Misc,
+            combat_value: 0,
         },
         ItemDef {
             glyph: 0x22,
@@ -411,6 +465,7 @@ pub const ITEM_GROUPS: [&[ItemDef]; 9] = [
             value: 4,
             category: 0x0000,
             use_kind: ItemUse::Misc,
+            combat_value: 0,
         },
         ItemDef {
             glyph: 0x22,
@@ -418,6 +473,7 @@ pub const ITEM_GROUPS: [&[ItemDef]; 9] = [
             value: 7,
             category: 0x0000,
             use_kind: ItemUse::Misc,
+            combat_value: 0,
         },
         ItemDef {
             glyph: 0x3d,
@@ -425,6 +481,7 @@ pub const ITEM_GROUPS: [&[ItemDef]; 9] = [
             value: 3,
             category: 0x0000,
             use_kind: ItemUse::Misc,
+            combat_value: 0,
         },
         ItemDef {
             glyph: 0x3f,
@@ -432,6 +489,7 @@ pub const ITEM_GROUPS: [&[ItemDef]; 9] = [
             value: 4,
             category: 0x1000,
             use_kind: ItemUse::Read,
+            combat_value: 0,
         },
         ItemDef {
             glyph: 0x3f,
@@ -439,6 +497,7 @@ pub const ITEM_GROUPS: [&[ItemDef]; 9] = [
             value: 6,
             category: 0x0000,
             use_kind: ItemUse::Misc,
+            combat_value: 0,
         },
         ItemDef {
             glyph: 0x3f,
@@ -446,6 +505,7 @@ pub const ITEM_GROUPS: [&[ItemDef]; 9] = [
             value: 4,
             category: 0x1000,
             use_kind: ItemUse::Read,
+            combat_value: 0,
         },
         ItemDef {
             glyph: 0x3f,
@@ -453,6 +513,7 @@ pub const ITEM_GROUPS: [&[ItemDef]; 9] = [
             value: 5,
             category: 0x1000,
             use_kind: ItemUse::Read,
+            combat_value: 0,
         },
         ItemDef {
             glyph: 0x21,
@@ -460,6 +521,7 @@ pub const ITEM_GROUPS: [&[ItemDef]; 9] = [
             value: 9,
             category: 0x2000,
             use_kind: ItemUse::Quaff,
+            combat_value: 0,
         },
         ItemDef {
             glyph: 0x21,
@@ -467,6 +529,7 @@ pub const ITEM_GROUPS: [&[ItemDef]; 9] = [
             value: 6,
             category: 0x2000,
             use_kind: ItemUse::Quaff,
+            combat_value: 0,
         },
         ItemDef {
             glyph: 0x7b,
@@ -474,6 +537,7 @@ pub const ITEM_GROUPS: [&[ItemDef]; 9] = [
             value: 6,
             category: 0x0000,
             use_kind: ItemUse::Misc,
+            combat_value: 0,
         },
         ItemDef {
             glyph: 0x30,
@@ -481,6 +545,7 @@ pub const ITEM_GROUPS: [&[ItemDef]; 9] = [
             value: 6,
             category: 0x2000,
             use_kind: ItemUse::Quaff,
+            combat_value: 0,
         },
         ItemDef {
             glyph: 0x31,
@@ -488,6 +553,7 @@ pub const ITEM_GROUPS: [&[ItemDef]; 9] = [
             value: 4,
             category: 0x0000,
             use_kind: ItemUse::Misc,
+            combat_value: 0,
         },
         ItemDef {
             glyph: 0x2c,
@@ -495,6 +561,7 @@ pub const ITEM_GROUPS: [&[ItemDef]; 9] = [
             value: 5,
             category: 0x4000,
             use_kind: ItemUse::Eat,
+            combat_value: 0,
         },
     ],
     &[
@@ -505,6 +572,7 @@ pub const ITEM_GROUPS: [&[ItemDef]; 9] = [
             value: 8,
             category: 0x0400,
             use_kind: ItemUse::Wield,
+            combat_value: 7,
         },
         ItemDef {
             glyph: 0x7c,
@@ -512,6 +580,7 @@ pub const ITEM_GROUPS: [&[ItemDef]; 9] = [
             value: 7,
             category: 0x0400,
             use_kind: ItemUse::Wield,
+            combat_value: 8,
         },
         ItemDef {
             glyph: 0x7c,
@@ -519,6 +588,7 @@ pub const ITEM_GROUPS: [&[ItemDef]; 9] = [
             value: 5,
             category: 0x0400,
             use_kind: ItemUse::Wield,
+            combat_value: 12,
         },
         ItemDef {
             glyph: 0x5c,
@@ -526,6 +596,7 @@ pub const ITEM_GROUPS: [&[ItemDef]; 9] = [
             value: 2,
             category: 0x0c00,
             use_kind: ItemUse::Wield,
+            combat_value: 0,
         },
         ItemDef {
             glyph: 0x5c,
@@ -533,6 +604,7 @@ pub const ITEM_GROUPS: [&[ItemDef]; 9] = [
             value: 2,
             category: 0x0c00,
             use_kind: ItemUse::Wield,
+            combat_value: 0,
         },
         ItemDef {
             glyph: 0x25,
@@ -540,6 +612,7 @@ pub const ITEM_GROUPS: [&[ItemDef]; 9] = [
             value: 4,
             category: 0x0c00,
             use_kind: ItemUse::Wield,
+            combat_value: 14,
         },
         ItemDef {
             glyph: 0x25,
@@ -547,6 +620,7 @@ pub const ITEM_GROUPS: [&[ItemDef]; 9] = [
             value: 5,
             category: 0x0400,
             use_kind: ItemUse::Wield,
+            combat_value: 12,
         },
         ItemDef {
             glyph: 0x25,
@@ -554,6 +628,7 @@ pub const ITEM_GROUPS: [&[ItemDef]; 9] = [
             value: 1,
             category: 0x0c00,
             use_kind: ItemUse::Wield,
+            combat_value: 8,
         },
         ItemDef {
             glyph: 0x28,
@@ -561,6 +636,7 @@ pub const ITEM_GROUPS: [&[ItemDef]; 9] = [
             value: 5,
             category: 0x0400,
             use_kind: ItemUse::Wield,
+            combat_value: 8,
         },
     ],
     &[
@@ -571,6 +647,7 @@ pub const ITEM_GROUPS: [&[ItemDef]; 9] = [
             value: 7,
             category: 0x0040,
             use_kind: ItemUse::Wear,
+            combat_value: 1,
         },
         ItemDef {
             glyph: 0x5b,
@@ -578,6 +655,7 @@ pub const ITEM_GROUPS: [&[ItemDef]; 9] = [
             value: 6,
             category: 0x0020,
             use_kind: ItemUse::Wear,
+            combat_value: 1,
         },
         ItemDef {
             glyph: 0x5b,
@@ -585,6 +663,7 @@ pub const ITEM_GROUPS: [&[ItemDef]; 9] = [
             value: 7,
             category: 0x0008,
             use_kind: ItemUse::Wear,
+            combat_value: 1,
         },
         ItemDef {
             glyph: 0x5b,
@@ -592,6 +671,7 @@ pub const ITEM_GROUPS: [&[ItemDef]; 9] = [
             value: 6,
             category: 0x0100,
             use_kind: ItemUse::Wear,
+            combat_value: 1,
         },
         ItemDef {
             glyph: 0x5b,
@@ -599,6 +679,7 @@ pub const ITEM_GROUPS: [&[ItemDef]; 9] = [
             value: 7,
             category: 0x0002,
             use_kind: ItemUse::Wear,
+            combat_value: 3,
         },
         ItemDef {
             glyph: 0x5b,
@@ -606,6 +687,7 @@ pub const ITEM_GROUPS: [&[ItemDef]; 9] = [
             value: 6,
             category: 0x0004,
             use_kind: ItemUse::Wear,
+            combat_value: 1,
         },
         ItemDef {
             glyph: 0x5b,
@@ -613,6 +695,7 @@ pub const ITEM_GROUPS: [&[ItemDef]; 9] = [
             value: 3,
             category: 0x0200,
             use_kind: ItemUse::Wear,
+            combat_value: 2,
         },
         ItemDef {
             glyph: 0x5b,
@@ -620,6 +703,7 @@ pub const ITEM_GROUPS: [&[ItemDef]; 9] = [
             value: 2,
             category: 0x0008,
             use_kind: ItemUse::Wear,
+            combat_value: 1,
         },
     ],
     &[
@@ -630,6 +714,7 @@ pub const ITEM_GROUPS: [&[ItemDef]; 9] = [
             value: 9,
             category: 0x0000,
             use_kind: ItemUse::Misc,
+            combat_value: 0,
         },
         ItemDef {
             glyph: 0x2a,
@@ -637,6 +722,7 @@ pub const ITEM_GROUPS: [&[ItemDef]; 9] = [
             value: 11,
             category: 0x0000,
             use_kind: ItemUse::Misc,
+            combat_value: 0,
         },
         ItemDef {
             glyph: 0x24,
@@ -644,6 +730,7 @@ pub const ITEM_GROUPS: [&[ItemDef]; 9] = [
             value: 10,
             category: 0x0000,
             use_kind: ItemUse::Misc,
+            combat_value: 0,
         },
     ],
     &[
@@ -654,6 +741,7 @@ pub const ITEM_GROUPS: [&[ItemDef]; 9] = [
             value: 2,
             category: 0x0000,
             use_kind: ItemUse::Misc,
+            combat_value: 0,
         },
     ],
 ];

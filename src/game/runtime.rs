@@ -485,6 +485,28 @@ impl Game {
             .unwrap_or(ItemUse::Misc)
     }
 
+    /// The item's combat contribution (weapon damage / armor protection) when
+    /// equipped — the average of its descriptor combat dice `+4/+6/+8`.
+    fn item_combat_value(item: &Item) -> i16 {
+        ITEM_GROUPS[item.kind as usize]
+            .get(item.variant as usize)
+            .map(|d| d.combat_value)
+            .unwrap_or(0)
+    }
+
+    /// Apply (or, with `sign = -1`, remove) an equipped item's combat contribution
+    /// to the player: a wielded weapon adds attack damage (`0x409`), worn armor adds
+    /// damage absorption (`0x40a`). (Faithful in effect; the full `effect_score`
+    /// loadout scan is the eventual home for this.)
+    fn apply_equip_bonus(&mut self, item: &Item, sign: i16) {
+        let cv = Self::item_combat_value(item) * sign;
+        match Self::item_use(item) {
+            ItemUse::Wield => self.actors[self.player].attack_damage += cv,
+            ItemUse::Wear => self.actors[self.player].absorption += cv,
+            _ => {}
+        }
+    }
+
     /// The `wear`/`wield` command (`w`): equip the first wearable/wieldable item
     /// from the pack (loadout `+0x1c`). Faithful to the wear handler's move; the
     /// stat contribution of worn gear (via `effect_score` over the loadout) awaits
@@ -502,6 +524,7 @@ impl Game {
                 "put on"
             };
             let msg = format!("you {verb} the {}", item.name);
+            self.apply_equip_bonus(&item, 1); // boost combat while worn/wielded
             self.equipped.push(item);
             msg
         } else {
@@ -514,6 +537,7 @@ impl Game {
     pub fn takeoff_item(&mut self) -> String {
         if let Some(item) = self.equipped.pop() {
             let msg = format!("you take off the {}", item.name);
+            self.apply_equip_bonus(&item, -1); // remove the combat bonus
             self.inventory.push(item);
             msg
         } else {
