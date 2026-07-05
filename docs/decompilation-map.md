@@ -1835,6 +1835,11 @@ translation.
   now routes blocked command-entry statuses through non-turn-spending outcomes:
   read blindness (`+0x30 & 0x80`, `You are blind!`), zap confusion child effect
   `0x0089`, and cast blindness/confusion.
+- `qmajik::game::runtime::{Item, use_item_command}`: live consumed items now
+  carry local `StackableItemChildEffectRecord` lists initialized with the
+  translated item-action record layout; consume commands walk kind `0x0408`
+  callback records through `plan_effect_callback_dispatches` before invoking the
+  runtime callback bridge.
 - `qmajik::game::item_action::plan_read_scroll_body`: translated the selected
   read-item body from `127b:2316`, including the `You read the` item-name
   message, stack/count child effect code `0x000a`, word `+12 != 1` decrement

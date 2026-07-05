@@ -13,7 +13,11 @@ use crate::game::combat::{
 };
 use crate::game::death::death_remains_drop_type;
 use crate::game::direction::Direction;
-use crate::game::items::{ItemUse, ITEM_GROUPS};
+use crate::game::item_action::{
+    initialize_child_effect_record, plan_effect_callback_dispatches,
+    StackableItemChildEffectRecord, EFFECT_CALLBACK_DISPATCH_KIND,
+};
+use crate::game::items::{ItemDef, ItemUse, ITEM_GROUPS};
 use crate::game::map::{GameMap, Position};
 use crate::game::mapgen::{generate_map, line_of_sight, passable, HARD_WALL};
 use crate::game::monsters::MONSTER_FAMILIES;
@@ -39,6 +43,8 @@ use crate::game::trace::{
 /// One item — on the floor or carried. `kind`/`variant` index [`ITEM_GROUPS`]; the
 /// glyph and name are cached from the decoded definition, `magnitude` is the rolled
 /// enchant/quantity potency (`0d01:17b6` arg `one_to(8) + depth*3/5 - 4`).
+/// Consumable definitions also seed the local child-effect records used by the
+/// translated callback-dispatch walker.
 #[derive(Debug, Clone)]
 pub struct Item {
     pub kind: u8,
@@ -46,6 +52,82 @@ pub struct Item {
     pub glyph: u8,
     pub name: String,
     pub magnitude: i16,
+    pub child_effect_head: Option<usize>,
+    pub child_effects: Vec<StackableItemChildEffectRecord>,
+}
+
+impl Item {
+    fn from_definition(kind: u8, variant: u8, definition: ItemDef, magnitude: i16) -> Self {
+        let (child_effect_head, child_effects) =
+            Self::callback_child_effects(definition.use_kind, magnitude);
+        Self {
+            kind,
+            variant,
+            glyph: definition.glyph,
+            name: definition.name.to_string(),
+            magnitude,
+            child_effect_head,
+            child_effects,
+        }
+    }
+
+    fn plain(kind: u8, variant: u8, glyph: u8, name: impl Into<String>, magnitude: i16) -> Self {
+        Self {
+            kind,
+            variant,
+            glyph,
+            name: name.into(),
+            magnitude,
+            child_effect_head: None,
+            child_effects: Vec::new(),
+        }
+    }
+
+    fn callback_child_effects(
+        use_kind: ItemUse,
+        magnitude: i16,
+    ) -> (Option<usize>, Vec<StackableItemChildEffectRecord>) {
+        let Some(callback_selector) = item_use_callback_selector(use_kind) else {
+            return (None, Vec::new());
+        };
+        let mut record = empty_item_child_effect_record();
+        initialize_child_effect_record(
+            &mut record,
+            EFFECT_CALLBACK_DISPATCH_KIND,
+            0,
+            magnitude as u16,
+            0,
+            callback_selector,
+        );
+        (Some(0), vec![record])
+    }
+}
+
+fn empty_item_child_effect_record() -> StackableItemChildEffectRecord {
+    StackableItemChildEffectRecord {
+        next_child_effect_record: None,
+        previous_child_effect_record: None,
+        effect_kind: 0,
+        callback_selector: 0,
+        effect_flags: 0,
+        effect_code: 0,
+        effect_parameter: 0,
+        effect_magnitude: 0,
+    }
+}
+
+const ADVENTURE_EFFECT_CALLBACK_LIGHT_BURST_SELECTOR: u16 = 25;
+const ADVENTURE_EFFECT_CALLBACK_CURE_POISON_SELECTOR: u16 = 94;
+const ADVENTURE_EFFECT_CALLBACK_WAND_HEAL_SELECTOR: u16 = 95;
+
+fn item_use_callback_selector(use_kind: ItemUse) -> Option<u16> {
+    match use_kind {
+        ItemUse::Read => Some(ADVENTURE_EFFECT_CALLBACK_LIGHT_BURST_SELECTOR),
+        ItemUse::Quaff => Some(ADVENTURE_EFFECT_CALLBACK_CURE_POISON_SELECTOR),
+        ItemUse::Eat => Some(ADVENTURE_EFFECT_CALLBACK_RESTORE_MAGIC_ENERGY_SELECTOR),
+        ItemUse::Zap => Some(ADVENTURE_EFFECT_CALLBACK_WAND_HEAL_SELECTOR),
+        _ => None,
+    }
 }
 
 /// Gems needed to win (`WIN_CONDITION_GEM_COUNT`, checked at `0ee97`).
@@ -373,13 +455,8 @@ impl Game {
         let variant = (self.rng.one_to(group.len() as u16) - 1) as usize;
         let def = group[variant];
         let magnitude = 0x1f - self.rng.one_to(8) as i16;
-        self.inventory.push(Item {
-            kind,
-            variant: variant as u8,
-            glyph: def.glyph,
-            name: def.name.to_string(),
-            magnitude,
-        });
+        self.inventory
+            .push(Item::from_definition(kind, variant as u8, def, magnitude));
     }
 
     /// Generate a level and populate it: player, a batch of creatures, and the
@@ -501,13 +578,7 @@ impl Game {
                 game.floor_items.push((
                     x,
                     y,
-                    Item {
-                        kind,
-                        variant: variant as u8,
-                        glyph: def.glyph,
-                        name: def.name.to_string(),
-                        magnitude,
-                    },
+                    Item::from_definition(kind, variant as u8, def, magnitude),
                 ));
             }
         }
@@ -522,17 +593,8 @@ impl Game {
             (b'>', "downstairs"),
         ] {
             if let Some((x, y)) = game.random_open_cell() {
-                game.floor_items.push((
-                    x,
-                    y,
-                    Item {
-                        kind: 9,
-                        variant: 0,
-                        glyph,
-                        name: name.to_string(),
-                        magnitude: 0,
-                    },
-                ));
+                game.floor_items
+                    .push((x, y, Item::plain(9, 0, glyph, name, 0)));
             }
         }
 
@@ -580,17 +642,8 @@ impl Game {
     /// drops a corpse (kind-0 item, glyph `,`) on ~75% of deaths.
     fn drop_remains(&mut self, x: u8, y: u8) {
         if death_remains_drop_type(self.rng.one_to(8)).is_some() {
-            self.floor_items.push((
-                x,
-                y,
-                Item {
-                    kind: 0,
-                    variant: 0,
-                    glyph: b',',
-                    name: "corpse".to_string(),
-                    magnitude: 0,
-                },
-            ));
+            self.floor_items
+                .push((x, y, Item::plain(0, 0, b',', "corpse", 0)));
         }
     }
 
@@ -675,13 +728,13 @@ impl Game {
     /// template's base/die value, `m` the caster power.
     fn apply_spell_effect(&mut self, callback: u16, die: i16, m: i16) -> String {
         match callback {
-            25 | 21 => self.effect_light_burst(m), // light burst 1500+200·M
-            35 => self.effect_spell_bolt(die, m),  // cb35 elemental bolt
-            36 => self.effect_spell_hex(die, m),   // cb36 hex/curse
-            84 => self.effect_spell_steal(),       // cb84 thief steal
-            88 => self.effect_spell_summon(m, 3),  // cb88 undead → skeletons
+            ADVENTURE_EFFECT_CALLBACK_LIGHT_BURST_SELECTOR | 21 => self.effect_light_burst(m), // light burst 1500+200·M
+            35 => self.effect_spell_bolt(die, m), // cb35 elemental bolt
+            36 => self.effect_spell_hex(die, m),  // cb36 hex/curse
+            84 => self.effect_spell_steal(),      // cb84 thief steal
+            88 => self.effect_spell_summon(m, 3), // cb88 undead → skeletons
             170 => self.effect_spell_summon(m, 2), // cb170 beasts → rats
-            176 => self.effect_spell_fog(),        // cb176 fog message roll
+            176 => self.effect_spell_fog(),       // cb176 fog message roll
             ADVENTURE_EFFECT_CALLBACK_CLEAR_BLINDNESS_SELECTOR => {
                 self.effect_cure_blindness(self.player)
             }
@@ -692,8 +745,8 @@ impl Game {
             ADVENTURE_EFFECT_CALLBACK_REGENERATE_HIT_POINTS_SELECTOR => {
                 self.effect_regenerate_hit_points(self.player)
             }
-            94 => self.effect_cure_poison(m),
-            95 => self.effect_wand_heal(m),
+            ADVENTURE_EFFECT_CALLBACK_CURE_POISON_SELECTOR => self.effect_cure_poison(m),
+            ADVENTURE_EFFECT_CALLBACK_WAND_HEAL_SELECTOR => self.effect_wand_heal(m),
             _ => "the spell fizzles".to_string(),
         }
     }
@@ -1053,9 +1106,8 @@ impl Game {
     }
 
     /// A consume-command (`quaff`/`read`/`eat`/`zap`): find the first matching pack
-    /// item, consume it, and apply its RE'd effect (all keyed on `M` = the item's
-    /// stored potency `magnitude`, exactly as the cb117 leaf callbacks read it):
-    /// quaff → cb94 cure-poison, zap → cb95 wand-heal, read → cb25 light burst.
+    /// item, consume it, and dispatch its translated child-effect callback records
+    /// with `M` sourced from the item's stored potency `magnitude`.
     pub fn use_item(&mut self, use_kind: ItemUse, verb: &str) -> String {
         self.use_item_command(use_kind, verb).message
     }
@@ -1080,22 +1132,32 @@ impl Game {
         else {
             return CommandOutcome::blocked(format!("you have nothing to {verb}"));
         };
-        let name = self.inventory[i].name.clone();
-        let m = self.inventory[i].magnitude;
-        self.inventory.remove(i);
-        let effect = match use_kind {
-            ItemUse::Quaff => self.effect_cure_poison(m),
-            ItemUse::Zap => self.effect_wand_heal(m),
-            ItemUse::Read => self.effect_light_burst(m),
-            ItemUse::Eat => self.effect_restore_magic_energy(self.player, m as u16),
-            _ => String::new(),
-        };
+        let item = self.inventory.remove(i);
+        let name = item.name.clone();
+        let effect = self.dispatch_item_effect_callbacks(&item);
         let message = if effect.is_empty() {
             format!("you {verb} the {name}")
         } else {
             format!("you {verb} the {name} — {effect}")
         };
         CommandOutcome::acted(message)
+    }
+
+    fn dispatch_item_effect_callbacks(&mut self, item: &Item) -> String {
+        let messages: Vec<String> =
+            plan_effect_callback_dispatches(&item.child_effects, item.child_effect_head)
+                .into_iter()
+                .filter_map(|dispatch| {
+                    let effect = item.child_effects.get(dispatch.effect_record)?;
+                    let message = self.apply_spell_effect(
+                        dispatch.callback_selector,
+                        0,
+                        effect.effect_magnitude as i16,
+                    );
+                    (!message.is_empty()).then_some(message)
+                })
+                .collect();
+        messages.join(" — ")
     }
 
     /// Potion cb94 (`0x246AC`): reduce the drinker's poison counter (child effect
@@ -2072,17 +2134,8 @@ mod tests {
         let (px, py) = (game.player().x, game.player().y);
         // Clear any items already under the player, then place a known one there.
         game.floor_items.retain(|&(x, y, _)| (x, y) != (px, py));
-        game.floor_items.push((
-            px,
-            py,
-            Item {
-                kind: 1,
-                variant: 0,
-                glyph: b'=',
-                name: "ring".to_string(),
-                magnitude: 3,
-            },
-        ));
+        game.floor_items
+            .push((px, py, Item::from_definition(1, 0, ITEM_GROUPS[1][0], 3)));
         let before_floor = game.floor_items.len();
         let before_inv = game.inventory.len(); // the L20 starting loadout
         let msg = game.pickup();
@@ -2386,13 +2439,8 @@ mod tests {
     fn blind_read_command_blocks_without_consuming_scroll_or_turn() {
         let mut game = Game::new_level(0x1234);
         game.actors[game.player].status_flags |= ACTOR_STATUS_BLIND;
-        game.inventory.push(Item {
-            kind: 1,
-            variant: 10,
-            glyph: b'?',
-            name: "scroll".into(),
-            magnitude: 10,
-        });
+        game.inventory
+            .push(Item::from_definition(1, 10, ITEM_GROUPS[1][10], 10));
         let inventory_len_before = game.inventory.len();
 
         let outcome = game.use_item_command(ItemUse::Read, "read");
@@ -2420,13 +2468,8 @@ mod tests {
             state_flags_to_clear: 0,
             status_flags_to_clear: 0,
         });
-        game.inventory.push(Item {
-            kind: 1,
-            variant: 8,
-            glyph: b'-',
-            name: "wand".into(),
-            magnitude: 10,
-        });
+        game.inventory
+            .push(Item::from_definition(1, 8, ITEM_GROUPS[1][8], 10));
         let inventory_len_before = game.inventory.len();
 
         let zap = game.use_item_command(ItemUse::Zap, "zap");
@@ -2647,13 +2690,8 @@ mod tests {
         game.inventory.clear();
         game.actors[game.player].max_magic_energy = 90;
         game.actors[game.player].magic_energy = 20;
-        game.inventory.push(Item {
-            kind: 1,
-            variant: 16,
-            glyph: b',',
-            name: "food".into(),
-            magnitude: 10,
-        });
+        game.inventory
+            .push(Item::from_definition(1, 16, ITEM_GROUPS[1][16], 10));
 
         let outcome = game.use_item_command(ItemUse::Eat, "eat");
 
@@ -2664,6 +2702,63 @@ mod tests {
         );
         assert_eq!(game.actors[game.player].magic_energy, 50);
         assert!(game.inventory.is_empty());
+    }
+
+    #[test]
+    fn consumable_definitions_seed_callback_dispatch_records() {
+        let cases = [
+            (
+                1u8,
+                10usize,
+                6i16,
+                ADVENTURE_EFFECT_CALLBACK_LIGHT_BURST_SELECTOR,
+                "scroll",
+            ),
+            (
+                1u8,
+                14usize,
+                7i16,
+                ADVENTURE_EFFECT_CALLBACK_CURE_POISON_SELECTOR,
+                "potion",
+            ),
+            (
+                1u8,
+                16usize,
+                10i16,
+                ADVENTURE_EFFECT_CALLBACK_RESTORE_MAGIC_ENERGY_SELECTOR,
+                "food",
+            ),
+            (
+                1u8,
+                8usize,
+                12i16,
+                ADVENTURE_EFFECT_CALLBACK_WAND_HEAL_SELECTOR,
+                "wand",
+            ),
+        ];
+
+        for (kind, variant, magnitude, selector, name) in cases {
+            let item = Item::from_definition(
+                kind,
+                variant as u8,
+                ITEM_GROUPS[kind as usize][variant],
+                magnitude,
+            );
+
+            assert_eq!(item.name, name);
+            assert_eq!(item.child_effect_head, Some(0));
+            assert_eq!(item.child_effects.len(), 1);
+            let effect = &item.child_effects[0];
+            assert_eq!(effect.effect_kind, EFFECT_CALLBACK_DISPATCH_KIND);
+            assert_eq!(effect.callback_selector, selector);
+            assert_eq!(effect.effect_magnitude, magnitude as u16);
+
+            let dispatches =
+                plan_effect_callback_dispatches(&item.child_effects, item.child_effect_head);
+            assert_eq!(dispatches.len(), 1);
+            assert_eq!(dispatches[0].effect_record, 0);
+            assert_eq!(dispatches[0].callback_selector, selector);
+        }
     }
 
     #[test]
@@ -2803,13 +2898,7 @@ mod es_check {
     fn worn_weapon_boosts_effect_score_damage() {
         let mut g = Game::new_level(0x1234);
         let base = g.effect_score(g.player, 0x0409, g.player().attack_damage);
-        g.equipped.push(Item {
-            kind: 2,
-            variant: 5,
-            glyph: b'|',
-            name: "hammer".into(),
-            magnitude: 25,
-        }); // avg 14
+        g.equipped.push(Item::plain(2, 5, b'|', "hammer", 25)); // avg 14
         let armed = g.effect_score(g.player, 0x0409, g.player().attack_damage);
         assert_eq!(
             armed,
@@ -2818,13 +2907,7 @@ mod es_check {
         );
         // armor adds absorption
         let abase = g.effect_score(g.player, 0x040a, g.player().absorption);
-        g.equipped.push(Item {
-            kind: 3,
-            variant: 4,
-            glyph: b'[',
-            name: "armor".into(),
-            magnitude: 25,
-        }); // avg 3
+        g.equipped.push(Item::plain(3, 4, b'[', "armor", 25)); // avg 3
         assert_eq!(
             g.effect_score(g.player, 0x040a, g.player().absorption),
             abase + 3
