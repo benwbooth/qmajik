@@ -517,7 +517,9 @@ impl Game {
     /// player casts the known light burst for a fixed cost.
     pub fn cast_spell(&mut self) -> String {
         const COST: i16 = 15;
-        if self.actors[self.player].max_magic_energy == 0 {
+        // Only classes with innate spell abilities can cast (pure-melee classes have
+        // none — per the group-0 ability decode).
+        if !Self::class_can_cast(self.actors[self.player].actor_variant) {
             return "you have no magical talent".to_string();
         }
         if self.actors[self.player].magic_energy < COST {
@@ -1055,11 +1057,23 @@ impl Game {
         // step; two independent RE passes confirm these are the immobile plant/
         // fungus families (the `{1, 0x11}` reserved-encounter set).
         let immobile = matches!(self.actors[i].actor_type, 1 | 17);
-        if (px - cx).abs() <= 1 && (py - cy).abs() <= 1 {
+        let adjacent = (px - cx).abs() <= 1 && (py - cy).abs() <= 1;
+        if adjacent {
             let (hit, dmg) = self.resolve_melee(i, self.player, true);
             if hit {
                 self.actors[self.player].hit_points -= dmg;
             }
+        } else if Self::is_ranged_caster(self.actors[i].actor_type)
+            && dist2 <= 12 * 12 // within sight range
+            && line_of_sight(&self.map, px, py, cx, cy)
+        {
+            // Ranged casters (lich/wraith/casters) hurl a spell bolt from a distance
+            // — a DIST-masked spell ability, per the ability-table decode. Damage is
+            // the caster's attack-power (its `0x0409` score).
+            let dmg = self
+                .effect_score(i, 0x0409, self.actors[i].attack_damage)
+                .max(1);
+            self.actors[self.player].hit_points -= dmg;
         } else if !immobile {
             let (ddx, ddy) = ((px - cx).signum(), (py - cy).signum());
             if self.tile_enterable(cx + ddx, cy + ddy) {
@@ -1067,6 +1081,19 @@ impl Game {
                 self.actors[i].y = (cy + ddy) as u8;
             }
         }
+    }
+
+    /// Families that attack at range by casting DIST-masked spell abilities (from the
+    /// ability-table decode): lich (4), wraith (6), and the caster families (20, 21).
+    fn is_ranged_caster(family: u8) -> bool {
+        matches!(family, 4 | 6 | 20 | 21)
+    }
+
+    /// Townsperson class variants that carry innate spell abilities (can `cast`):
+    /// mage(2)/ranger(3)/illusionist(7)/necromancer(8)/alchemist(9)/thief(11)/
+    /// ninja(13)/druid(14)/v21 — the rest are pure-melee (0 innate spells).
+    fn class_can_cast(variant: u8) -> bool {
+        matches!(variant, 2 | 3 | 7 | 8 | 9 | 11 | 13 | 14 | 21)
     }
 
     /// The player actor.
