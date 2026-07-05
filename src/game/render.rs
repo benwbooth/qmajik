@@ -152,6 +152,27 @@ impl Framebuffer {
         }
     }
 
+    /// Draw `text` at `(x, y)` in `color` using the recovered 8×8 game font
+    /// ([`crate::original::bgi_font`]); fixed-width, 8 px per character.
+    pub fn draw_text(&mut self, x: i32, y: i32, text: &str, color: [u8; 4]) {
+        for (i, ch) in text.bytes().enumerate() {
+            let glyph = crate::original::bgi_font::glyph(ch);
+            let gx = x + i as i32 * 8;
+            for (row, bits) in glyph.iter().enumerate() {
+                for bit in 0..8 {
+                    if (bits >> (7 - bit)) & 1 != 0 {
+                        self.set_pixel(gx + bit, y + row as i32, color);
+                    }
+                }
+            }
+        }
+    }
+
+    /// Width in pixels a `draw_text` string will occupy (8 px per char).
+    pub fn text_width(text: &str) -> u32 {
+        text.len() as u32 * 8
+    }
+
     /// Pack to `0x00RRGGBB` per pixel — the format windowing crates like minifb
     /// expect.
     pub fn to_argb_u32(&self) -> Vec<u32> {
