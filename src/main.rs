@@ -98,7 +98,8 @@ fn run() -> Result<(), Box<dyn Error>> {
         }
         "render-map" => {
             use qmajik::game::map::{GameMap, Position};
-            use qmajik::game::mapgen::{border_fill, terrain_tile_index};
+            use qmajik::game::mapgen::{generate_map, terrain_tile_index};
+            use qmajik::game::rng::Rng;
             let source_dir = args
                 .next()
                 .unwrap_or_else(|| "original/game/qmajik".to_owned());
@@ -112,7 +113,7 @@ fn run() -> Result<(), Box<dyn Error>> {
                 .unwrap_or((16, 16));
             let mut map = GameMap::new();
             let mut word0_table = vec![None; 0x12c];
-            border_fill(&mut map, &mut word0_table);
+            generate_map(&mut map, &mut word0_table, &mut Rng::new(0x1234), 0x14);
             let (cols, rows) = (40u32, 24u32);
             let layout = ViewportLayout {
                 origin_x: 0,

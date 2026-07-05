@@ -156,6 +156,41 @@ pub fn region_walk(
     }
 }
 
+/// Faithful translation of the master level generator `09e77` (in progress). It
+/// fills the hard-wall border (`097c6` → [`border_fill`]), rolls `one_to(4)` and
+/// dispatches through `09e77`'s jump table to select a corridor style — roll 1 =
+/// none, rolls 2/3/4 = walk styles 1/2/3 — then runs the corridor walk (`0x9073`
+/// → [`region_walk`]) with `count_param = 0` (so the walk length derives from
+/// `map_size_param`).
+///
+/// The subsequent `09e77` passes — ~13 feature/room/object placement helpers
+/// (`07f04`, `08063`, `083a2`, `0869b`, `08bca`, `08de5`, `987f`, `87e9`, `8b1e`,
+/// `9c9f`, `96ea`, `9757`, and the region placer `07b44`) plus the CA smoothing —
+/// are being translated separately and layered in here as each is finished. The
+/// border + walk alone already yield a navigable corridor level.
+pub fn generate_map(
+    map: &mut GameMap,
+    word0_table: &mut [Option<usize>],
+    rng: &mut Rng,
+    map_size_param: u16,
+) {
+    border_fill(map, word0_table);
+    // one_to(4) -> jump table [cs:0x29cc]: roll 1 = no walk, 2/3/4 = style 1/2/3.
+    let style = match rng.one_to(4) {
+        2 => 1,
+        3 => 2,
+        4 => 3,
+        _ => 0,
+    };
+    if style != 0 {
+        // Snapshot the word0 table for the walk's teleport object-chain check
+        // (the walk does not mutate it).
+        let snapshot = word0_table.to_vec();
+        region_walk(map, &snapshot, rng, style, 0, map_size_param);
+    }
+    // Pending faithful passes: feature/room/object placement + CA smoothing.
+}
+
 /// Keypad direction deltas (`4057:0010` dy / `4057:0024` dx), indexed 0..=9.
 const KEYPAD_DY: [i16; 10] = [0, 1, 1, 1, 0, 0, 0, -1, -1, -1];
 const KEYPAD_DX: [i16; 10] = [0, -1, 0, 1, -1, 0, 1, -1, 0, 1];
