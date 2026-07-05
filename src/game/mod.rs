@@ -1,3 +1,4 @@
+pub mod audio;
 pub mod combat;
 pub mod death;
 pub mod direction;
@@ -5,6 +6,8 @@ pub mod item_action;
 pub mod linked_record;
 pub mod map;
 pub mod movement;
+#[cfg(feature = "audio")]
+pub mod playback;
 pub mod progression;
 pub mod rng;
 pub mod selection_menu;

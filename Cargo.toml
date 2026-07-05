@@ -3,6 +3,16 @@ name = "qmajik"
 version = "0.1.0"
 edition = "2021"
 
+[features]
+# Live PC-speaker playback via rodio/cpal. OFF by default so the pure-Rust
+# synthesis core builds/tests everywhere (headless CI, no libasound). Enable with
+# `--features audio` on a system with audio dev libraries to get live playback.
+default = []
+audio = ["dep:rodio"]
+
+[dependencies]
+rodio = { version = "0.17", default-features = false, optional = true }
+
 [lib]
 name = "qmajik"
 path = "src/lib.rs"

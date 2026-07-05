@@ -1,5 +1,7 @@
 use std::{env, error::Error, fs, process};
 
+use qmajik::game::audio::{synthesize_events, to_wav, SAMPLE_RATE};
+use qmajik::game::sound::OriginalSoundEffect;
 use qmajik::original::{mz::MzInfo, rumors::RumorTable, sheets::export_original_sheets};
 
 fn main() {
@@ -58,6 +60,21 @@ fn run() -> Result<(), Box<dyn Error>> {
                 );
             }
         }
+        "export-audio" => {
+            let output_dir = args.next().unwrap_or_else(|| "analysis/audio".to_owned());
+            fs::create_dir_all(&output_dir)?;
+            for selector in 0..=64u16 {
+                let Some(effect) = OriginalSoundEffect::from_selector(selector) else {
+                    continue;
+                };
+                let pcm = synthesize_events(&effect.events(), 0x51ee_d);
+                let wav = to_wav(&pcm, SAMPLE_RATE);
+                let name = format!("{output_dir}/sfx-{selector:02}-{effect:?}.wav");
+                fs::write(&name, &wav)?;
+                let seconds = pcm.len() as f32 / SAMPLE_RATE as f32;
+                println!("{name}  {:.2}s  {} samples", seconds, pcm.len());
+            }
+        }
         _ => {
             print_usage();
         }
@@ -71,4 +88,5 @@ fn print_usage() {
     println!("  qmajik decode-rumors [path/to/RUMORS.H]");
     println!("  qmajik mz-info [path/to/MAJIK.EXE]");
     println!("  qmajik export-sheets [path/to/original-dir] [path/to/output-dir]");
+    println!("  qmajik export-audio [path/to/output-dir]");
 }
