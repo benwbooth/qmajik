@@ -14,6 +14,7 @@ pub mod playback;
 pub mod progression;
 pub mod render;
 pub mod rng;
+pub mod runtime;
 pub mod selection_menu;
 pub mod session;
 pub mod sound;
