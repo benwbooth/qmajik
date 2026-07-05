@@ -2100,6 +2100,11 @@ translation.
   records (fixed spec words `2`, `3`, `7`, ...) via a boundary creator. The
   `value / 1000` scaling is the gameplay logic; the per-record create is the
   boundary.
+- `1b5a9` (DS `4ba1`, 125B): keyed confirmation prompt (input/UI). Analyzed; it
+  prints prompt `0xa70`, then loops reading a key (`3874:0638`) until it is `0x6d`,
+  `0x69`, or ESC (`0x1b`); ESC returns `0` (cancel), the other two continue to the
+  command body. The accept-key set is the only logic; the message and key read are
+  input/UI boundaries (the port drives input separately).
 - `068ae` (DS `4057`): record constructor. Fully analyzed; pending the owning
   record type (offset-named fields). It allocates a record (`0x41d:27a9`), sets
   `+0x08 = [4057:011e] + arg_14` (id counter + offset), `+0x0a = arg_06`,
