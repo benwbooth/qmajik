@@ -300,21 +300,12 @@ pub fn run(source_dir: impl AsRef<Path>, scale: u32) -> Result<(), String> {
 
     // Title audio (faithful to the original's title/key-wait loop @0x372ff):
     // one-shot trill (selector 0x0D=13) → screech (selector 7) → then the low-note
-    // drone (selector 0x12=18) LOOPED until a key is pressed.
-    use std::time::{Duration, Instant};
+    // drone (selector 0x12=18) LOOPED gaplessly until a key is pressed.
     audio.play_selector(13);
     audio.play_selector(7);
-    // Start droning after the ~2 s trill+screech, then replay it while on the title.
-    let mut next_drone = Instant::now() + Duration::from_secs(2);
+    audio.start_loop(18);
 
     'game: loop {
-        if session.stage == Stage::Title && Instant::now() >= next_drone {
-            audio.play_selector(18);
-            // The drone is ~1.8 s; replay just after it ends so it loops without
-            // overlapping itself.
-            next_drone = Instant::now() + Duration::from_millis(2000);
-        }
-
         match session.stage {
             Stage::Title => session.render_title(&mut fb),
             Stage::Menu => session.render_menu(&mut fb),
@@ -326,8 +317,11 @@ pub fn run(source_dir: impl AsRef<Path>, scale: u32) -> Result<(), String> {
         for input in display.poll() {
             match (session.stage, input) {
                 (_, Input::Quit) => break 'game,
-                // Title art: any key advances to the menu.
-                (Stage::Title, _) => session.stage = Stage::Menu,
+                // Title art: any key stops the drone and advances to the menu.
+                (Stage::Title, _) => {
+                    audio.stop_loop();
+                    session.stage = Stage::Menu;
+                }
                 // Menu: (s)tart plays, ESC leaves to the goodbye screen.
                 (Stage::Menu, Input::Key('s')) | (Stage::Menu, Input::Confirm) => {
                     session.stage = Stage::Play;

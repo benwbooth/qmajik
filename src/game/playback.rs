@@ -7,7 +7,7 @@
 //! ([`crate::game::audio`]) still builds and tests without system audio libs.
 
 use rodio::buffer::SamplesBuffer;
-use rodio::{OutputStream, OutputStreamHandle, Source};
+use rodio::{OutputStream, OutputStreamHandle, Sink, Source};
 
 use crate::game::audio::{synthesize_events, SAMPLE_RATE};
 use crate::game::sound::{OriginalSoundEffect, PcSpeakerEvent};
@@ -19,6 +19,10 @@ pub struct SpeakerAudio {
     /// Advances per effect so successive noise bursts don't reuse the same
     /// pseudo-random stream (the original reseeded from the live game RNG).
     seed: u32,
+    /// A dedicated sink for a continuously-looping effect (the title drone), so it
+    /// can be stopped on a keypress — mirroring the original's title wait loop
+    /// (`sound(0x12); if no key -> replay`), which drones gaplessly until a key.
+    loop_sink: Option<Sink>,
 }
 
 impl SpeakerAudio {
@@ -28,6 +32,42 @@ impl SpeakerAudio {
         Self {
             stream: OutputStream::try_default().ok(),
             seed: 0x51ee_d,
+            loop_sink: None,
+        }
+    }
+
+    /// Start a gaplessly-looping effect (the title drone, selector 0x12). Replaces
+    /// any current loop. The synthesized buffer is trimmed of trailing silence so
+    /// the repeat has no seam.
+    pub fn start_loop(&mut self, selector: u16) {
+        self.stop_loop();
+        let Some(effect) = OriginalSoundEffect::from_selector(selector) else {
+            return;
+        };
+        let Some((_, handle)) = &self.stream else {
+            return;
+        };
+        let seed = self.next_seed();
+        let mut pcm = synthesize_events(&effect.events(), seed);
+        while pcm.last() == Some(&0) {
+            pcm.pop();
+        }
+        if pcm.is_empty() {
+            return;
+        }
+        if let Ok(sink) = Sink::try_new(handle) {
+            let source = SamplesBuffer::new(1, SAMPLE_RATE, pcm)
+                .convert_samples::<f32>()
+                .repeat_infinite();
+            sink.append(source);
+            self.loop_sink = Some(sink);
+        }
+    }
+
+    /// Stop the looping effect, if any (e.g. the title drone on a keypress).
+    pub fn stop_loop(&mut self) {
+        if let Some(sink) = self.loop_sink.take() {
+            sink.stop();
         }
     }
 
