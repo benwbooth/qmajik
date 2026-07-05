@@ -2306,6 +2306,23 @@ translation.
   covered (`0x360d6` insert etc.); the per-record fixup action needs a full read
   to translate faithfully. Uses the same three pointer-key fields already on
   `LinkedRecord` (`pointer_16`/`pointer_12`/`pointer_0e`).
+- `338c1` (DS `513b`, 625B): entity work-list refresh-and-walk driver. Analyzed;
+  when the global work list `513b:01d0/01d2` is empty it calls the populate helper
+  `337f:07eb` to refill it, then walks the list processing each entity. Same
+  work-list-driver family as `3435f`/`35ba7`; the refill and per-entity op are
+  boundaries.
+- `33c14` (DS `513b`, 305B): entity lookup by active index. Analyzed; when the
+  active index `513b:01c6` is non-zero it uses it (`* 4`) to fetch the entity record
+  pointer at `+0x22` and processes that entity. The index-guard and `*4 -> +0x22`
+  fetch are the gameplay logic; the per-entity op is a boundary.
+- `0706e` (DS `4057`, 630B): global entity-list processing driver. Analyzed; it
+  walks the active entity list `4057:0131` (head → `+0x00/+0x02` next) processing
+  each entity — the same active-list walk used across the entity subsystem. The
+  list walk is the gameplay logic; the per-entity body calls boundaries.
+- `05c40` (DS `4057`, 392B): graphics/screen init (render layer). Analyzed; it calls
+  the display/init services `3625:1d21` and `3625:0f4d` and reads the graphics
+  segment `5194:*` — this is renderer/startup, reimplemented per porting-notes (not
+  1:1-translated).
 - `3435f` (DS `513b`, 189B): entity work-array processing driver — another
   sibling of the cleanup driver `35ba7` and placement driver `35c52` over the same
   gather work array `516d:01a8`. Analyzed; it walks the gathered entities and for
