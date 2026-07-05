@@ -430,6 +430,20 @@ pub struct ThrowSplitStackOutcome {
 /// `127b:25e3`; the DOS loop runs `si` from `0` through `0x0f`.
 pub const LOADOUT_ITEM_SLOT_COUNT: usize = 16;
 
+/// Mask applied to the descriptor category word `+0x1d` before iterating its bits
+/// in `26b5` (10 low bits).
+pub const DESCRIPTOR_CATEGORY_MASK: u16 = 0x03ff;
+
+/// Translation of the descriptor-category bit iteration in `26b5`. It masks the
+/// descriptor category word (`+0x1d`) to its low 10 bits and yields the set bit
+/// indices (`0..=9`) in order — each of which `26b5` then resolves against a
+/// loadout slot. The bit *meanings* are descriptor data pending Ph5 validation;
+/// this iteration is code-determined.
+pub fn descriptor_category_set_bits(descriptor_category_word: u16) -> Vec<u16> {
+    let mask = descriptor_category_word & DESCRIPTOR_CATEGORY_MASK;
+    (0..10).filter(|&bit| mask & (1u16 << bit) != 0).collect()
+}
+
 /// Translation of the menu-inclusion test in the loadout descriptor menu builder
 /// `0489a`. An item is included in the menu when the caller's `filter_mask` is `0`
 /// (no filtering) or the item's descriptor category mask (descriptor record word
@@ -3969,6 +3983,16 @@ mod tests {
             };
         }
         slots
+    }
+
+    #[test]
+    fn descriptor_category_set_bits_masks_low_ten_bits() {
+        // bits 0, 2, 9 set (0x205); bit 10 (0x400) masked off.
+        let word = 0x0205 | 0x0400;
+        assert_eq!(descriptor_category_set_bits(word), vec![0, 2, 9]);
+        assert_eq!(descriptor_category_set_bits(0), Vec::<u16>::new());
+        // 0x400 alone (bit 10) is masked out.
+        assert_eq!(descriptor_category_set_bits(0x0400), Vec::<u16>::new());
     }
 
     #[test]

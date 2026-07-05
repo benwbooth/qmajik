@@ -1662,6 +1662,11 @@ translation.
   the post-throw `1de8:2d71` actor call remain memory-management/service
   boundaries; only the gameplay-visible cloned stack-count effect detachment is
   modeled.
+- `qmajik::game::item_action::descriptor_category_set_bits`: translation of the
+  descriptor-category bit iteration in `26b5`. It masks the descriptor category
+  word `+0x1d` to its low 10 bits (`& 0x3ff`) and yields the set bit indices
+  (`0..=9`) that `26b5` resolves against loadout slots. Bit meanings are Ph5-gated
+  data; the iteration is code-determined.
 - `qmajik::game::item_action::loadout_item_matches_filter`: translation of the
   menu-inclusion test in the loadout descriptor menu builder `0489a`. An item is
   included when the caller's filter mask is `0` or the item's descriptor category
