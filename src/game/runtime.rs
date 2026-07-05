@@ -485,32 +485,10 @@ impl Game {
             .unwrap_or(ItemUse::Misc)
     }
 
-    /// The item's combat contribution (weapon damage / armor protection) when
-    /// equipped — the average of its descriptor combat dice `+4/+6/+8`.
-    fn item_combat_value(item: &Item) -> i16 {
-        ITEM_GROUPS[item.kind as usize]
-            .get(item.variant as usize)
-            .map(|d| d.combat_value)
-            .unwrap_or(0)
-    }
-
-    /// Apply (or, with `sign = -1`, remove) an equipped item's combat contribution
-    /// to the player: a wielded weapon adds attack damage (`0x409`), worn armor adds
-    /// damage absorption (`0x40a`). (Faithful in effect; the full `effect_score`
-    /// loadout scan is the eventual home for this.)
-    fn apply_equip_bonus(&mut self, item: &Item, sign: i16) {
-        let cv = Self::item_combat_value(item) * sign;
-        match Self::item_use(item) {
-            ItemUse::Wield => self.actors[self.player].attack_damage += cv,
-            ItemUse::Wear => self.actors[self.player].absorption += cv,
-            _ => {}
-        }
-    }
-
     /// The `wear`/`wield` command (`w`): equip the first wearable/wieldable item
-    /// from the pack (loadout `+0x1c`). Faithful to the wear handler's move; the
-    /// stat contribution of worn gear (via `effect_score` over the loadout) awaits
-    /// the item-effect descriptor decode, so this is the equip mechanic + message.
+    /// from the pack into the loadout (`+0x1c`). Its combat contribution is realized
+    /// by [`Self::effect_score`] scanning the loadout at resolve time — the original
+    /// mechanism — so no stat is mutated here.
     pub fn wear_item(&mut self) -> String {
         if let Some(i) = self
             .inventory
@@ -524,7 +502,6 @@ impl Game {
                 "put on"
             };
             let msg = format!("you {verb} the {}", item.name);
-            self.apply_equip_bonus(&item, 1); // boost combat while worn/wielded
             self.equipped.push(item);
             msg
         } else {
@@ -533,11 +510,11 @@ impl Game {
     }
 
     /// The `takeoff` command (`T`): unequip the most recently worn item back into
-    /// the pack (`0x03f0` trigger + move to `+0x18`).
+    /// the pack (`0x03f0` trigger + move to `+0x18`); its `effect_score` contribution
+    /// stops automatically once it leaves the loadout.
     pub fn takeoff_item(&mut self) -> String {
         if let Some(item) = self.equipped.pop() {
             let msg = format!("you take off the {}", item.name);
-            self.apply_equip_bonus(&item, -1); // remove the combat bonus
             self.inventory.push(item);
             msg
         } else {
@@ -565,6 +542,27 @@ impl Game {
         } else {
             format!("you have nothing to {verb}")
         }
+    }
+
+    /// The adventure effect-score `2bd6:2296`: `base` plus the sum of the actor's
+    /// own child-effect magnitudes of `code`, plus the contribution of every worn
+    /// loadout item carrying that code — the mechanism by which equipment (and, in
+    /// time, consumable/status effects) modify a stat. Weapons contribute their
+    /// combat value as attack-damage (`0x0409`), armor as absorption (`0x040a`).
+    fn effect_score(&self, actor: usize, code: u16, base: i16) -> i16 {
+        let mut score = base;
+        if actor == self.player {
+            for it in &self.equipped {
+                if let Some(def) = ITEM_GROUPS[it.kind as usize].get(it.variant as usize) {
+                    match (def.use_kind, code) {
+                        (ItemUse::Wield, 0x0409) => score += def.combat_value,
+                        (ItemUse::Wear, 0x040a) => score += def.combat_value,
+                        _ => {}
+                    }
+                }
+            }
+        }
+        score
     }
 
     /// A random unoccupied floor cell (up to a bounded number of tries).
@@ -597,9 +595,13 @@ impl Game {
         defender: usize,
         defender_is_player: bool,
     ) -> (bool, i16) {
-        let (to_hit, atk_cp, phys, atk_dmg) = {
+        // Attack-damage (`0x0409`) and absorption (`0x040a`) go through effect_score
+        // so worn weapon / armor contribute via the loadout scan.
+        let atk_dmg = self.effect_score(attacker, 0x0409, self.actors[attacker].attack_damage);
+        let def_absorb = self.effect_score(defender, 0x040a, self.actors[defender].absorption);
+        let (to_hit, atk_cp, phys) = {
             let a = &self.actors[attacker];
-            (a.to_hit, a.combat_power, a.phys_capacity, a.attack_damage)
+            (a.to_hit, a.combat_power, a.phys_capacity)
         };
         let d = &self.actors[defender];
         let hit_ctx = MeleeHitAttemptContext {
@@ -624,7 +626,7 @@ impl Game {
             equipped_item_damage_bonus: 0,
             defender_base_protection_score: d.base_protection,
             defender_is_current_actor: defender_is_player,
-            defender_absorption_score: d.absorption,
+            defender_absorption_score: def_absorb,
             defender_hit_points_before: d.hit_points,
         };
         let roll = self.rng.one_to(100);
@@ -1091,6 +1093,42 @@ mod tests {
         assert!(
             game.player().hit_points < hp_before,
             "adjacent creature should hit back"
+        );
+    }
+}
+
+#[cfg(test)]
+mod es_check {
+    use super::*;
+    #[test]
+    fn worn_weapon_boosts_effect_score_damage() {
+        let mut g = Game::new_level(0x1234);
+        let base = g.effect_score(g.player, 0x0409, g.player().attack_damage);
+        g.equipped.push(Item {
+            kind: 2,
+            variant: 5,
+            glyph: b'|',
+            name: "hammer".into(),
+            magnitude: 25,
+        }); // avg 14
+        let armed = g.effect_score(g.player, 0x0409, g.player().attack_damage);
+        assert_eq!(
+            armed,
+            base + 14,
+            "hammer should add 14 damage via effect_score"
+        );
+        // armor adds absorption
+        let abase = g.effect_score(g.player, 0x040a, g.player().absorption);
+        g.equipped.push(Item {
+            kind: 3,
+            variant: 4,
+            glyph: b'[',
+            name: "armor".into(),
+            magnitude: 25,
+        }); // avg 3
+        assert_eq!(
+            g.effect_score(g.player, 0x040a, g.player().absorption),
+            abase + 3
         );
     }
 }
