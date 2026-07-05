@@ -9,6 +9,7 @@ pub mod movement;
 #[cfg(feature = "audio")]
 pub mod playback;
 pub mod progression;
+pub mod render;
 pub mod rng;
 pub mod selection_menu;
 pub mod sound;
