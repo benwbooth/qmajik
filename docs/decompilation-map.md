@@ -2330,6 +2330,16 @@ translation.
 - Render/viewport layer (DS `409f` + graphics segment `5194`) — reimplemented
   EGA-first per porting-notes, NOT 1:1-translated; these entries document the
   coordinate/viewport logic as reference for the reimplementation:
+  - `1692d` (DS `4a14`, 1821B): item/loadout screen render — draws the equipped
+    loadout `+0x1c` as a screen. Loadout-screen reference.
+  - `17368` (DS `4ba1`, 1548B): item detail render — renders an item using its
+    `+0x27` descriptor/animation index (the stride-12 table from `11de2`). Item-detail
+    reference.
+  - `2f61c` (DS `50d9`, 1561B): object/effect render — draws the record `arg_0a` by
+    its kind `+0x08`. Object-render reference.
+  - `3625b` (DS `5194`, 1609B): screen composition — composes a screen via the
+    display service `3ec3:000a`. Screen-composition reference; completes the render
+    layer inventory.
   - `077eb` (476B): text panel draw — builds a text buffer (`0x5a`-byte local) from
     `(arg_06, arg_08)` and renders it. Text-panel reference; the port draws text
     separately.
