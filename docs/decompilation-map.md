@@ -2089,6 +2089,17 @@ translation.
   "search outward for the nearest matching tile/entity" pattern (targeting/spawn
   placement). The ring geometry is the gameplay logic; the position predicate and
   per-hit action are boundaries.
+- `244a6` (DS `4f0f`, 132B): object-creation wrapper. Analyzed; it calls the
+  generic creator `0d01:117a` with the actor position (`arg_06/arg_08`) and fixed
+  parameters (`0x4c`, `0`, item quantity `+0x12`, `0x3ff`, `0xa4`), then sets the
+  new record's `+0x0c` field to `1` (an active/state marker). The create call is
+  the boundary; the constant parameter block and the `+0x0c = 1` state set are the
+  gameplay-visible content.
+- `35a45` (DS `516d`, 177B): count-scaled record creation. Analyzed; it computes a
+  count `arg_0a / 1000` (`idiv 0x3e8`) and, when non-zero, creates that many
+  records (fixed spec words `2`, `3`, `7`, ...) via a boundary creator. The
+  `value / 1000` scaling is the gameplay logic; the per-record create is the
+  boundary.
 - `068ae` (DS `4057`): record constructor. Fully analyzed; pending the owning
   record type (offset-named fields). It allocates a record (`0x41d:27a9`), sets
   `+0x08 = [4057:011e] + arg_14` (id counter + offset), `+0x0a = arg_06`,
