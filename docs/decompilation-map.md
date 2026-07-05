@@ -2172,6 +2172,16 @@ translation.
   otherwise it walks the loadout processing each item against the target position
   `arg_08`. The no-loadout gate is the gameplay precondition (same shape as the
   hand-item command entries `2b397`/`2b424`); the per-item op is a boundary.
+- `18526` (DS `4ba1`, 657B): kind-`0x53` effect-search command. Analyzed; it sets a
+  mode (`3625:1249(0)`) and searches the argument record's child-effect list
+  `+0x14/+0x16` for a kind-`0x53` effect (`41d:2648` / `find_first_by_primary_word`)
+  and processes it. Same search-then-process shape as the other effect commands
+  (`245b8`/`34fc9`); the mode set and per-effect body are boundaries.
+- `27eec` (DS `4f81`, 650B): actor-tile effect handler. Analyzed; it indexes the
+  tile grid `4057:0108` at the actor position `+0x2b` (x) `* 0x190` (column-major
+  stride) to fetch the actor's tile cell, then processes that tile together with
+  the actor. The position→tile indexing (matching `tile_index`) is the gameplay
+  logic; the per-tile op is a boundary.
 - `187b7` (DS `4ba1`, 672B): current-player status-flag command body. Analyzed; for
   the current player (`4057:0145/0143`) it tests the actor status flag `+0x30 &
   0x04` (the `ITEM_COMMAND_CURRENT_ACTOR_STATUS_NOTICE_FLAG` already used
