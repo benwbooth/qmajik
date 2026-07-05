@@ -2225,6 +2225,16 @@ translation.
   (`41d:2648` / `find_first_by_primary_word`) and processes it. Same search-then-
   process shape as the other effect processors (`34fc9`/`21b3b`/`318e7`); the
   message and per-effect action are boundaries.
+- `2aa27` (DS `4ff0`, 958B): current-player-gated item command. Analyzed; when the
+  actor is the current player (`4057:0145/0143`) it emits notice `0x886`, then runs
+  the command body. The current-player guard and notice are the gameplay-visible
+  entry; the body (largest 4ff0 handler) drives boundaries. Same current-player
+  guard as `17aa8`/`245b8`/`1ded9`.
+- `2b4d9` (DS `4ff0`, 873B): loadout + descriptor item command. Analyzed; it loads
+  the actor loadout `+0x1c/+0x1e` and walks the descriptor access path
+  (`item.+0x13 * 4 -> 40ae:4187 -> ...` — the decoded stride-11/33 path) to combine
+  the equipped loadout with the item descriptor. The loadout walk and descriptor
+  path are code-determined; the descriptor field values are Ph5-gated.
 - `2b933` (DS `4ff0`, 707B): descriptor-gated item command. Analyzed; it walks the
   full descriptor access path (`item.+0x13 * 4 -> 40ae:4187` pointer table, then
   `item.+0x12`-indexed stride-11/33 records — the same path decoded for `26b5`/
