@@ -2007,6 +2007,13 @@ translation.
   and for kind `== 0x04` it also compares word `+0x12`. Any mismatch short-circuits
   to the "different" return. This is the equality test that gates item stacking;
   the Rust translation follows once those offsets are pinned to named fields.
+- `0ab8f` (361B): map-generation area/room generator. Structure analyzed; same
+  family as the area-effect `099f4` and region seeder `0ad6c`. It iterates an area
+  around a center `(si, di)` and per cell places terrain/object type `0x29` via
+  `0d01:000d` (boundary) conditionally, places terrain `3` at the area edge via
+  `0af5:0afe` (boundary, as in `099f4`), and makes random placements gated on
+  `07a53(0x14) < 2` (a ~1/10 chance). The area geometry and random gates are the
+  gameplay logic; the two placement calls are boundaries.
 - `355c9` (DS `516d`, 299B): expanding-ring spatial scan around an actor. Structure
   analyzed. It reads the actor position `+0x2b` (x) / `+0x2c` (y), then for growing
   radius `si` (from 1) iterates the ring of positions at that radius offset from
