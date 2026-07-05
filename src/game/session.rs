@@ -630,7 +630,8 @@ pub fn run(source_dir: impl AsRef<Path>, scale: u32) -> Result<(), String> {
                             'i' | 'e' => session.stage = Stage::Inventory,
                             'S' => session.stage = Stage::Status,
                             'Q' => break 'game,
-                            // Item commands — each spends a turn (creatures act).
+                            // Item commands; blocked command-entry gates do not
+                            // advance the creature scheduler.
                             'p' => session.act(|g| g.pickup()),
                             'd' => session.act(|g| g.drop_item()),
                             'w' => session.act(|g| g.wear_item()),
