@@ -67,6 +67,17 @@ pub fn line_of_sight(map: &GameMap, px: i32, py: i32, cx: i32, cy: i32) -> bool 
     let sy = if py < cy { 1 } else { -1 };
     let mut err = dx + dy;
     loop {
+        if x == cx && y == cy {
+            return true; // reached the cell — visible (even if it is a wall, and
+                         // trivially for the viewer's own tile: start == dest)
+        }
+        // The viewer's own tile never blocks; intermediate walls do.
+        if !(x == px && y == py) {
+            let w6 = word6_at(map, x as i16, y as i16);
+            if w6 == WALL || w6 == HARD_WALL {
+                return false;
+            }
+        }
         let e2 = 2 * err;
         if e2 >= dy {
             err += dy;
@@ -75,13 +86,6 @@ pub fn line_of_sight(map: &GameMap, px: i32, py: i32, cx: i32, cy: i32) -> bool 
         if e2 <= dx {
             err += dx;
             y += sy;
-        }
-        if x == cx && y == cy {
-            return true; // reached the cell — visible (even if it is a wall)
-        }
-        let w6 = word6_at(map, x as i16, y as i16);
-        if w6 == WALL || w6 == HARD_WALL {
-            return false; // an intermediate wall blocks the line
         }
     }
 }
