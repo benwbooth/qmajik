@@ -2123,6 +2123,17 @@ translation.
   `+0x14`, `+0x16`, `+0x18` (the `EntityReferenceRecord` reference/pointer slots)
   and then returns the record to the free pool `4057:0125`. The field clear is the
   gameplay-visible state reset; the pool return is the memory-management boundary.
+- `24b5d` (DS `4f0f`, 251B): save/resistance probability check. Analyzed; the same
+  threshold-vs-roll shape as `21b3b`. It computes a threshold `effect_score(0x2a)
+  via 2bd6:14fc + actor stat +0x28`, then compares it against `one_to_inclusive(100)
+  + bonus(arg_0a)` to decide success/failure. The effect-score service is a
+  boundary; the threshold arithmetic and roll comparison are the gameplay logic.
+- `2f514` (DS `50d9`, 264B): carried-inventory item removal. Analyzed; a
+  head-holder unlink on the actor carried-inventory head `+0x18/+0x1a` — same shape
+  as `remove_record_with_head_holder`: when the head points at the item it advances
+  the head to the item's `+0x00/+0x02` next, then relinks the item's neighbors and
+  clears its links. Reuses the translated head-holder remove pattern on the
+  `+0x18/+0x1a` head instead of a generic anchor.
 - `245b8` (DS `4f0f`, 244B): kind-`0x32` effect processor. Analyzed; when the
   actor is the current player (`4057:0145/0143`) it emits message `0x58c`, then
   searches the actor's child-effect list `+0x08/+0x0a` for a kind-`0x32` effect
