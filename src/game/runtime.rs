@@ -7006,6 +7006,25 @@ impl Game {
                 }
             }
             34 => self.effect_teleport_actor(target),
+            // cb62 `teleport to me` (`0x26BF8`): fires only when the victim
+            // is 2+ tiles away on either axis, then dispatches THE SAME shared
+            // random relocation (`0af5:107b`) — the spell name describes the
+            // intent, the implementation is the generic teleport ("you
+            // teleport", `4f81:0x3c6`).
+            62 => {
+                let (cx, cy) = (self.actors[caster].x as i32, self.actors[caster].y as i32);
+                let (tx, ty) = (self.actors[target].x as i32, self.actors[target].y as i32);
+                if (cx - tx).abs() >= 2 || (cy - ty).abs() >= 2 {
+                    let report = self.effect_teleport_actor(target);
+                    if target == self.player && !report.is_empty() {
+                        "you teleport".to_string()
+                    } else {
+                        report
+                    }
+                } else {
+                    String::new()
+                }
+            }
             _ => String::new(),
         };
         if !report.is_empty() {

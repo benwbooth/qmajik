@@ -4108,3 +4108,10 @@ category (addresses confirmed non-game by segment/opcode class):
     no `041d:26de` scheduling follows the attach + message, so silence
     objects persist for the level — the runtime's permanent `tile_effects`
     entries are faithful as wired.
+
+  - **cb62 `teleport to me` — COMPLETED.** The full body confirms: distance
+    gate (2+ tiles on either axis from the casting source), sound 13, then
+    THE SAME shared random relocation `0af5:107b` with the sparkle visuals
+    and `you teleport` (`4f81:0x3c6`) for a player victim — no
+    destination-pinning exists; the spell name describes intent only. LIVE
+    in the monster ability dispatch (selector 62).
