@@ -4914,3 +4914,12 @@ category (addresses confirmed non-game by segment/opcode class):
     terrain timeline agrees through write #1605; the #1606 divergence is
     the next feature body (orig: a column at (61,5..8); rust: a diagonal
     wedge scatter) — the per-feature seed instrument re-runs from here.
+
+  - **Terrain prefix 2535/3360 — the lair neutralized, near-stubs added.**
+    The kind-9 lair (`0x987f`, near-called) rolls internally without
+    terrain at depth > 7 — the harness gained stub_near (near RET) and the
+    lair is neutralized on both sides. The timeline now agrees through
+    EVERY feature body to #2535, where the original begins its 6->2
+    normalization scan while the Rust continues drawing — the original's
+    feature loop terminates earlier (a gather cap or count rule) — the
+    dispatch-loop termination is the next read.
