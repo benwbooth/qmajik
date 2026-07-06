@@ -5059,3 +5059,14 @@ category (addresses confirmed non-game by segment/opcode class):
     lycanthrope buffs `gets hairier, faster and stronger!`, and nocturnal
     sleep cycles). Both pinned with anchors in task #21 — the largest
     remaining gameplay surface.
+
+  - **Prayer wired as an intrinsic ability; calendar anchors located
+    (task #21).** The original 'I' command is the compound `Invoke (i)tem
+    or (a)bility or <ESC>?` (`4c59:0x460`, handler `0x1dcea`: 'i' -> the
+    invoke body, 'a' -> the intrinsic abilities including kneel-and-pray)
+    — the runtime now carries both halves with the piety-tier readout and
+    a Game.piety field. CALENDAR: the season/moon/lycanthrope pushes sit
+    in the `0x1995d..0x19a42` region adjacent to the monster-status
+    composer (`0x194a4`) — the day/moon counters and the tick's exact
+    driver are the pinned focused read, along with the true piety storage
+    and the sacrifice/boon/wrath flows.
