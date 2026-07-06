@@ -2620,8 +2620,9 @@ translation.
     quantity vs `0x15`), MATERIAL adjective (`silver`/`iron`/`wooden`/`tin`/`steel`,
     chosen by a 5-entry jump table on a child EFFECT's magnitude — `0x41d:2648`
     finds the material effect, its `+0x12` matches table `cs:0x081b`: `0x36`→silver,
-    `0x2e`→iron, `0x24`→wooden, `0x00`→tin, `0x02`→steel), condition
-    (`burning`/`broken`), and `" of "` enchantment syntax. KEY ARCHITECTURE FINDING:
+    `0x2e`→iron, `0x24`→wooden, `0x00`→tin, `0x02`→steel), condition/status
+    prefixes (`0x8012`→`burning`, `0x008e`→`broken`), and `" of "` enchantment
+    syntax. KEY ARCHITECTURE FINDING:
     item INSTANCE properties (material, enchant, condition) are stored as CHILD
     EFFECTS on the item record (searched by kind via `find_first_by_primary_word`),
     NOT as descriptor fields — the descriptor gives name/type/category/base template,

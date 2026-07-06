@@ -144,6 +144,8 @@ const ITEM_MATERIAL_DISPLAY_NAMES: &[(u16, &str)] = &[
     (0x002e, "iron"),
     (0x0036, "silver"),
 ];
+const ITEM_BURNING_DISPLAY_EFFECT_KIND: u16 = 0x8012;
+const ITEM_BROKEN_DISPLAY_EFFECT_KIND: u16 = 0x008e;
 
 impl Item {
     fn from_definition(kind: u8, variant: u8, definition: ItemDef, magnitude: i16) -> Self {
@@ -247,11 +249,18 @@ impl Item {
     }
 
     pub fn display_name(&self) -> String {
-        if let Some(material) = self.material_display_name() {
-            format!("{material} {}", self.name)
-        } else {
-            self.name.clone()
+        let mut parts = Vec::new();
+        if self.has_child_effect_kind(ITEM_BURNING_DISPLAY_EFFECT_KIND) {
+            parts.push("burning");
         }
+        if self.has_child_effect_kind(ITEM_BROKEN_DISPLAY_EFFECT_KIND) {
+            parts.push("broken");
+        }
+        if let Some(material) = self.material_display_name() {
+            parts.push(material);
+        }
+        parts.push(&self.name);
+        parts.join(" ")
     }
 
     fn attack_delay_weight(&self) -> u8 {
@@ -4126,6 +4135,23 @@ mod tests {
         )];
 
         assert_eq!(item.display_name(), "war hammer");
+    }
+
+    #[test]
+    fn item_display_name_uses_recovered_state_prefix_order() {
+        let mut item = Item::from_definition(2, 5, ITEM_GROUPS[2][5], 25);
+        item.child_effect_head = Some(0);
+        let mut burning = item_child_effect_with_kind(ITEM_BURNING_DISPLAY_EFFECT_KIND);
+        burning.next_child_effect_record = Some(1);
+        let mut broken = item_child_effect_with_kind(ITEM_BROKEN_DISPLAY_EFFECT_KIND);
+        broken.previous_child_effect_record = Some(0);
+        broken.next_child_effect_record = Some(2);
+        let mut material =
+            item_child_effect_with_kind_and_magnitude(EFFECT_KIND_ITEM_MATERIAL, 0x0036);
+        material.previous_child_effect_record = Some(1);
+        item.child_effects = vec![burning, broken, material];
+
+        assert_eq!(item.display_name(), "burning broken silver war hammer");
     }
 
     #[test]

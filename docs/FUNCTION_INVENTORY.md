@@ -30,7 +30,7 @@ remaining gap is wiring those self-consistent ported layers into the game loop.
 | `spawn` | 56 | ✅ | ◑ | population REPLICATED in runtime; only `encounter_actor_generation_attempt_limit` called directly |
 | `combat` | 13 | ✅ | ◑ | runtime melee uses `resolve_melee_hit_attempt` for hit chance, player hit/try-to-hit text, and target/control side effects, plus `resolve_connected_melee_hit_damage`, `plan_connected_melee_wound_report`, and `plan_connected_melee_aftermath`; player primary-hand weapon corrosion, right/left-hand descriptor damage, material hit-effect resolver messages, and player shield-arm protection are wired through the slot-aware loadout, but dynamic hit-effect callbacks, transient follow-up child creation, and non-player protective items remain unwired |
 | `movement` | 21 | ✅ | ◑ | runtime tile entry uses `plan_actor_tile_entry`, pursuit/fleeing use `plan_directional_actor_step`, and player bump attacks use the recovered occupied-actor attack timing plus connected-hit sound; encumbrance/airborne/special-terrain gates remain unwired |
-| `item_action` | 35 | ✅ | ◑ | consumed items carry `StackableItemChildEffectRecord`s and use `plan_effect_callback_dispatches`; equip now maps descriptor categories into the recovered 16-slot loadout block; the item-name builder's material adjective channel is wired for live item text; command entry bodies, selection menus, throwing, and full inventory handling remain unwired |
+| `item_action` | 35 | ✅ | ◑ | consumed items carry `StackableItemChildEffectRecord`s and use `plan_effect_callback_dispatches`; equip now maps descriptor categories into the recovered 16-slot loadout block; the item-name builder's material adjective plus burning/broken prefix channels are wired for live item text; command entry bodies, selection menus, throwing, and full inventory handling remain unwired |
 | `death` | 13 | ✅ | ◑ | runtime player-kill XP uses `plan_actor_death_entry` and now triggers the player advancement helper, visible notices use `plan_actor_death_visible_notice`, special defeated-actor status clearing is wired, remains count/drop filtering uses `plan_actor_death_remains_creation` plus decoded group-0 names/glyphs, random death drops use `plan_actor_death_random_drop`, and target cleanup clears actor target links/tamed child effects; inventory/related-record cleanup and exact remains quantity/subrecord creation remain unwired |
 | `progression` | 4 | ✅ | ✅ | XP thresholds, repeated level-up stat growth, level-up messages, selector-8 PC-speaker cues, and status redraw are wired for eligible player kills using typed actor body fields |
 | `selection_menu` | 20 | ✅ | ❌ | item/target selection UI unwired (commands act on the first match) |
@@ -59,8 +59,8 @@ remaining gap is wiring those self-consistent ported layers into the game loop.
   through child-effect records, equip now places items into named loadout slots
   (right/left hand plus descriptor-mapped worn slots) with stable loadout item
   identity, and live item text uses the recovered material adjective table from
-  child effect kind `0x0004`. There is still no selection menu, throw flow, or
-  full command-entry/body wiring.
+  child effect kind `0x0004` plus the burning/broken child-effect prefixes. There
+  is still no selection menu, throw flow, or full command-entry/body wiring.
 - **Death** → player-kill XP is routed through the translated death-entry slice,
   but `hp<=0` still drives GameOver and most defeated-actor cleanup remains
   simplified. Visible death notices now use the recovered phrase table and
@@ -88,8 +88,8 @@ Flagged by the RE agents as needing runtime validation, NOT guessable statically
   `effect_score` 2bd6:2296); the per-item DATA is not.
 - **Worn-gear stat contribution** — depends on the same effect descriptor data.
 - **Ranged-monster / immobile flags** — descriptor-effect bits attached at spawn.
-- **Name-builder payloads beyond material** — quantity wording, enchantment labels,
-  burning/broken state, and unpaid/hidden suffix handling from `0d5f5`.
+- **Name-builder payloads beyond material/state prefixes** — quantity wording,
+  enchantment labels, and unpaid/hidden suffix handling from `0d5f5`.
 
 ## Prioritized wiring plan (to "implement the incomplete correctly")
 
