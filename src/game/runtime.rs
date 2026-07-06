@@ -1622,6 +1622,13 @@ pub struct Game {
     /// Messages raised below the player-action layer (the original prints these
     /// through `74e:30b` as they happen); drained by the session after a turn.
     queued_status_messages: Vec<String>,
+    /// Tiles ever drawn (the original's screen persists: a tile drawn once
+    /// stays until overdrawn, so explored terrain remains visible out of LOS).
+    pub seen_tiles: Vec<bool>,
+    /// Detection flashes (`cb138` sweeps): entity glyphs drawn at their
+    /// positions like any other screen content, persisting until the tile is
+    /// seen live again.
+    pub detection_snapshots: Vec<(u8, u8, u8)>,
 }
 
 fn monster_body_effect_score_template(
@@ -1736,6 +1743,8 @@ impl Game {
             scheduled_events: Vec::new(),
             next_child_record_id: 1,
             queued_status_messages: Vec::new(),
+            seen_tiles: vec![false; MAP_WIDTH as usize * MAP_HEIGHT as usize],
+            detection_snapshots: Vec::new(),
         };
         // Starting equipment carried in the pack (`0x39F6B`+): 1 weapon (kind 2),
         // 4 armor (kind 3), 5 early jewelry variants, then 5 variants from the
@@ -2632,6 +2641,24 @@ impl Game {
                 self.cast_touch_prompt(descriptor.descriptor_index, cast_level),
             );
         }
+        // cb138 detection (`0x21A89`): the sweep (`0x20CEE`) runs from the
+        // caster's tile with radius = M / byte_03 (uncapped for the level-1
+        // detects, capped 5 above index 5), marking reachable tiles — magic
+        // mapping (tile sub-cb 49) reveals the terrain, the entity detects
+        // (48 monsters / 50 items / 54 food / 56 traps / 96 magic) draw their
+        // finds as persistent screen content.
+        if descriptor.effect_callback_selector == 138 {
+            let effect = self.effect_detection_sweep(descriptor, cast_level);
+            if !effect.is_empty() {
+                message.push_str("  ");
+                message.push_str(&effect);
+            }
+            self.creature_turns(1);
+            return CastCommandStep::Blocked(CommandOutcome {
+                acted: false,
+                message,
+            });
+        }
         // cb71 telekinese (`0x2F267`): `what object?` picks a floor item,
         // `move where?` picks the destination, then the object relocates
         // (`0af5:0cd1`).
@@ -3399,6 +3426,114 @@ impl Game {
         CommandOutcome {
             acted: false,
             message: reports.join("  "),
+        }
+    }
+
+    /// Record everything currently in the player's line of sight as drawn
+    /// screen content (called after each player action): the original never
+    /// erases drawn tiles, so explored terrain persists; a live look replaces
+    /// any stale detection flash on the tile.
+    pub fn note_player_vision(&mut self) {
+        let (px, py) = (
+            self.actors[self.player].x as i32,
+            self.actors[self.player].y as i32,
+        );
+        if !self.player_can_see() {
+            return;
+        }
+        for y in 0..MAP_HEIGHT as i32 {
+            for x in 0..MAP_WIDTH as i32 {
+                if line_of_sight(&self.map, px, py, x, y) {
+                    self.seen_tiles[y as usize * MAP_WIDTH as usize + x as usize] = true;
+                    self.detection_snapshots
+                        .retain(|(sx, sy, _)| (*sx as i32, *sy as i32) != (x, y));
+                }
+            }
+        }
+    }
+
+    /// The cb138 detection sweep from the caster's tile: radius = `M /
+    /// byte_03` (index <= 5 keeps the full radius, else capped 5); each tile
+    /// with line of effect from the caster is processed by the tile
+    /// sub-callback — 49 magic mapping reveals terrain; 48/50/54/56/96 flash
+    /// the matching entities onto the screen.
+    fn effect_detection_sweep(
+        &mut self,
+        descriptor: ActorStatusEffectTemplate,
+        cast_level: i16,
+    ) -> String {
+        let (px, py) = (
+            self.actors[self.player].x as i32,
+            self.actors[self.player].y as i32,
+        );
+        let mut radius = i32::from(cast_level) / i32::from(descriptor.area_radius_divisor.max(1));
+        if radius > 4 && descriptor.descriptor_index > 5 {
+            radius = 5;
+        }
+        let reaches = |game: &Self, x: i32, y: i32| {
+            (x - px).abs() <= radius
+                && (y - py).abs() <= radius
+                && x >= 0
+                && y >= 0
+                && (x as usize) < MAP_WIDTH as usize
+                && (y as usize) < MAP_HEIGHT as usize
+                && line_of_sight(&game.map, px, py, x, y)
+        };
+        let mut found = 0usize;
+        match descriptor.touch_tile_callback_selector {
+            // Magic mapping: reveal the terrain box.
+            49 => {
+                for y in (py - radius).max(0)..=(py + radius).min(MAP_HEIGHT as i32 - 1) {
+                    for x in (px - radius).max(0)..=(px + radius).min(MAP_WIDTH as i32 - 1) {
+                        if reaches(self, x, y) {
+                            self.seen_tiles[y as usize * MAP_WIDTH as usize + x as usize] = true;
+                        }
+                    }
+                }
+                return "the area's shape fills your mind".to_string();
+            }
+            // Detect monster.
+            48 => {
+                let snapshots: Vec<(u8, u8, u8)> = self
+                    .actors
+                    .iter()
+                    .enumerate()
+                    .filter(|(index, actor)| {
+                        *index != self.player
+                            && actor.hit_points > 0
+                            && actor.state_flags & ACTOR_STATE_INACTIVE == 0
+                            && reaches(self, actor.x as i32, actor.y as i32)
+                    })
+                    .map(|(_, actor)| (actor.x, actor.y, actor.sprite_index))
+                    .collect();
+                found = snapshots.len();
+                self.detection_snapshots.extend(snapshots);
+            }
+            // Detect item (50) / food (54) / traps (56) / magic (96).
+            50 | 54 | 56 | 96 => {
+                let selector = descriptor.touch_tile_callback_selector;
+                let snapshots: Vec<(u8, u8, u8)> = self
+                    .floor_items
+                    .iter()
+                    .filter(|(x, y, item)| {
+                        reaches(self, *x as i32, *y as i32)
+                            && match selector {
+                                56 => item.kind == 8,
+                                54 => item.name.contains("food") || item.name.contains("ration"),
+                                _ => item.kind != 8,
+                            }
+                    })
+                    .map(|(x, y, item)| (*x, *y, item.glyph))
+                    .collect();
+                found = snapshots.len();
+                self.detection_snapshots.extend(snapshots);
+            }
+            _ => {}
+        }
+        if found > 0 {
+            "you sense something".to_string()
+        } else {
+            "you sense nothing".to_string()
         }
     }
 
@@ -9728,6 +9863,42 @@ mod tests {
             Some(game.player),
             "an untargeted victim turns on the caster"
         );
+    }
+
+    #[test]
+    fn magic_mapping_reveals_terrain_and_detect_monster_flashes() {
+        let mut game = Game::new_level(0x1234);
+        // Magic mapping (0x00): tile sub-cb 49, level-1 detect keeps radius M.
+        let mapping = actor_status_effect_template_by_descriptor_index(0x00).unwrap();
+        assert_eq!(mapping.effect_callback_selector, 138);
+        assert_eq!(mapping.touch_tile_callback_selector, 49);
+
+        let seen_before = game.seen_tiles.iter().filter(|seen| **seen).count();
+        let message = game.effect_detection_sweep(mapping, 20);
+        assert_eq!(message, "the area's shape fills your mind");
+        let seen_after = game.seen_tiles.iter().filter(|seen| **seen).count();
+        assert!(seen_after > seen_before, "mapping revealed tiles");
+
+        // Detect monster (0x03): tile sub-cb 48 flashes actors in range.
+        let detect = actor_status_effect_template_by_descriptor_index(0x03).unwrap();
+        assert_eq!(detect.touch_tile_callback_selector, 48);
+        let (dx, dy) = open_dir(&game).expect("an open neighbour");
+        let (px, py) = (game.player().x as i32, game.player().y as i32);
+        game.actors.push(ActorRecord::at(
+            (px + dx) as u8,
+            (py + dy) as u8,
+            CREATURE_ACTOR_TYPE,
+        ));
+        let message = game.effect_detection_sweep(detect, 20);
+        assert_eq!(message, "you sense something");
+        assert!(!game.detection_snapshots.is_empty());
+
+        // Live sight over the tile clears the stale flash.
+        game.note_player_vision();
+        assert!(game
+            .detection_snapshots
+            .iter()
+            .all(|(sx, sy, _)| !line_of_sight(&game.map, px, py, *sx as i32, *sy as i32)));
     }
 
     #[test]

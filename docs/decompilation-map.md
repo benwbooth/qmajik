@@ -3990,3 +3990,14 @@ category (addresses confirmed non-game by segment/opcode class):
     moves the caster's target's object, decoded earlier.) LIVE: two-step
     prompt over visible floor items → destination (caster or a visible
     monster's tile) in `telekinese_destination_prompt`/`telekinese_move`.
+
+  - **cb138 detection + the persistent-screen fog model — wired.** The DOS
+    original never erases drawn tiles: terrain once seen stays on screen (the
+    runtime previously re-verified LOS every frame — a fidelity gap now
+    fixed with `Game::seen_tiles` + `note_player_vision`). cb138 runs the
+    shared sweep from the caster's tile (radius `M / byte_03`, uncapped for
+    the level-1 detects, else 5): magic mapping (tile sub-cb 49) marks the
+    terrain box seen; detect monster/item/food/traps/magic (48/50/54/56/96)
+    flash the matching entities as persistent screen content
+    (`detection_snapshots`), replaced when the tile is next seen live —
+    exactly how the original's one-shot draws behave on a persistent screen.

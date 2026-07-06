@@ -323,13 +323,36 @@ impl Session {
                 x == px && y == py
             }
         };
+        // The original never erases drawn tiles: terrain stays on screen once
+        // seen (or revealed by magic mapping); entities still need live LOS.
+        let seen = |x: i32, y: i32| {
+            x >= 0
+                && y >= 0
+                && (x as usize) < MAP_WIDTH as usize
+                && (y as usize) < MAP_HEIGHT as usize
+                && self.game.seen_tiles[y as usize * MAP_WIDTH as usize + x as usize]
+        };
         render_terrain_viewport(fb, &self.layout, &self.tiles, &EGA_PALETTE, |col, row| {
             let (x, y) = (ox + col as i32, oy + row as i32);
-            if !visible(x, y) {
+            if !visible(x, y) && !seen(x, y) {
                 return None;
             }
             terrain_code_at(&self.game.map, x, y).map(|word6| terrain_tile_index(word6, frame))
         });
+        // Detection flashes: entity glyphs persisting as screen content until
+        // the tile is next seen live.
+        for &(sx, sy, glyph) in &self.game.detection_snapshots {
+            let (col, row) = (sx as i32 - ox, sy as i32 - oy);
+            if col >= 0
+                && row >= 0
+                && col < self.layout.cols as i32
+                && row < self.layout.rows as i32
+            {
+                let cxp = self.layout.origin_x + col * self.layout.tile_width as i32;
+                let cyp = self.layout.origin_y + row * self.layout.tile_height as i32;
+                fb.draw_text(cxp, cyp, &(glyph as char).to_string(), WHITE);
+            }
+        }
         // Gems, drawn as a yellow `$` glyph in their cell — only when visible.
         for &(gx, gy) in &self.game.gems {
             let (col, row) = (gx as i32 - ox, gy as i32 - oy);
@@ -452,6 +475,7 @@ impl Session {
     /// pipeline and returns the audio cue (step vs bump/attack).
     pub fn try_step(&mut self, dx: i32, dy: i32) -> Vec<OriginalSoundEffect> {
         let step = self.game.player_step(dx, dy);
+        self.game.note_player_vision();
         self.status = step.message;
         // NOTE: the floor previously cycled terrain tiles 0..4 per turn (the render
         // engine's shimmer), but that reads as the whole background changing every
@@ -635,6 +659,7 @@ impl Session {
     /// The `.` wait command: pass a turn (creatures act), then check for death.
     pub fn wait_turn(&mut self) -> Vec<OriginalSoundEffect> {
         self.game.pass_turn();
+        self.game.note_player_vision();
         if self.game.player().hit_points <= 0 {
             self.stage = Stage::GameOver;
         }
