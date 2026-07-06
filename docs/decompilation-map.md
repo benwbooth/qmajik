@@ -1626,11 +1626,14 @@ translation.
   word `0x0036`, defender effect `0x009f` with weapon marker word `0x002e`,
   and defender effect `0x00a0` with weapon marker word `0x0024`. A row only
   checks the weapon marker effect `0x0004` after the matching defender reaction
-  effect exists. The first matching row emits defender-name text, emits a
-  tier-specific text line, flushes the display, rolls `07a53(20)`, and on rolls
-  strictly below `3` creates/attaches a follow-up child effect and calls the
-  follow-up effect service. The recovered resolver returns the incoming damage
-  unchanged; callers still replace their running damage with that return value.
+  effect exists. The first matching row stops the scan; when incoming damage is
+  nonzero it emits defender-name text, emits a tier-specific text line, flushes
+  the display, rolls `07a53(20)`, and on rolls strictly below `3`
+  creates/attaches a follow-up child effect and calls the follow-up effect
+  service. A zero incoming-damage match returns immediately without text,
+  display flush, follow-up roll, or follow-up effect creation. The recovered
+  resolver returns the incoming damage unchanged; callers still replace their
+  running damage with that return value.
 - `qmajik::game::combat::plan_connected_melee_defender_hit_effects`: defender
   pre-protection hit-effect bridge from connected-hit helper `337f:0ea3`. It
   preserves defender hit effect code `0x0405`, callback dispatch when a matching

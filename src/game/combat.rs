@@ -964,8 +964,11 @@ pub fn plan_connected_melee_hit_effect_resolver(
             matched,
         });
 
-        if matched {
+        if matched && context.running_damage_before != 0 {
             selected_tier = Some(tier);
+            break;
+        }
+        if matched {
             break;
         }
     }
@@ -2544,6 +2547,34 @@ mod tests {
         assert!(plan.flushes_display);
         assert_eq!(plan.followup_roll_1_to_20, Some(3));
         assert_eq!(plan.damage_after_resolver, context.running_damage_before);
+    }
+
+    #[test]
+    fn connected_melee_hit_effect_resolver_zero_damage_match_returns_without_text_or_roll() {
+        let mut context = hit_effect_resolver_context();
+        context.running_damage_before = 0;
+        context.major_injury = injury_tier_evidence(
+            true,
+            true,
+            Some(CONNECTED_MELEE_HIT_EFFECT_RESOLVER_MAJOR_WEAPON_MARKER_WORD),
+        );
+        context.moderate_injury = injury_tier_evidence(
+            true,
+            true,
+            Some(CONNECTED_MELEE_HIT_EFFECT_RESOLVER_MODERATE_WEAPON_MARKER_WORD),
+        );
+
+        let plan = plan_connected_melee_hit_effect_resolver(context);
+
+        assert_eq!(plan.selected_tier, None);
+        assert_eq!(plan.checked_tiers.len(), 1);
+        assert!(plan.checked_tiers[0].matched);
+        assert!(!plan.emits_defender_name_message);
+        assert_eq!(plan.emits_selected_tier_message, None);
+        assert!(!plan.flushes_display);
+        assert_eq!(plan.followup_roll_1_to_20, None);
+        assert!(!plan.creates_followup_effect_child);
+        assert_eq!(plan.damage_after_resolver, 0);
     }
 
     #[test]
