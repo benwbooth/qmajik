@@ -4790,3 +4790,13 @@ category (addresses confirmed non-game by segment/opcode class):
     single-write-per-tile column sweep. Next: make the Rust room fill write
     6s with the original's exact brush order (read the room-fill inner loop
     in the 0x9EF1.. feature layer), then continue the prefix.
+
+  - **The room/disk renderer is a QUADRANT-MIRRORED rasterizer
+    (`0x8137`..`0x825D`).** Each iteration fills four symmetric points
+    (cx±si, cy±di) through the room-cell setter (`0af5:0a63` = `0xB9B3`:
+    evicts an occupying actor via `0af5:1432`, then writes word6=6) — the
+    center (si=di=0) coincides four times, explaining the 4-touch pattern
+    at (6,6). Each point is bounds-checked (`74e:2374`) and a word6==2
+    pre-check sets a touches-corridor flag (bp-0x2). The Rust's
+    single-pass room fill must become this quadrant rasterizer (exact
+    si/di iteration order to read next) for the room phase to converge.
