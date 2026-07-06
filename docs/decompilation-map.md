@@ -5070,3 +5070,13 @@ category (addresses confirmed non-game by segment/opcode class):
     composer (`0x194a4`) — the day/moon counters and the tick's exact
     driver are the pinned focused read, along with the true piety storage
     and the sacrifice/boon/wrath flows.
+
+  - **Calendar code search — pattern approaches exhausted; oracle read-hook
+    next.** The season/moon/morning strings (`0x52e8b..0x52f5f`) have no
+    immediate-push references under any plausible segment and no far-
+    pointer table — they are likely reached via near-offset tables or
+    runtime-composed addressing. NEXT TECHNIQUE: a Unicorn read-hook on
+    the string bytes during a long emulated main-loop run (the read PC
+    reveals the printer), or relocation-aware xref tooling. The earlier
+    "calendar anchors at 0x1995d.." were false positives (equipment-
+    readout pushes with coincidental offsets) — corrected here.
