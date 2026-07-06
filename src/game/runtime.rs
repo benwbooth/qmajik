@@ -918,6 +918,8 @@ impl ActorStatusEffectTemplate {
 /// cb36 descriptor `0x809c`: flags `0x5440`, child kind `0x0096`,
 /// parameter `0x1009`, actor state mask `0x10`, removal timer scale `20`,
 /// callback selector `0`, status name `"freaked out"` (descriptor `+0x1b/+0x1d`).
+/// Kept as a hand-decoded test anchor for the table decode.
+#[cfg(test)]
 const HEX_HALLUCINATION_STATUS_DESCRIPTOR: ActorStatusEffectTemplate = ActorStatusEffectTemplate {
     descriptor_index: 0x009c,
     flags: EFFECT_TEMPLATE_FLAG_SET_ACTOR_STATE_FLAGS
@@ -936,6 +938,8 @@ const HEX_HALLUCINATION_STATUS_DESCRIPTOR: ActorStatusEffectTemplate = ActorStat
 /// `+0x17 == 0x03fe` is copied as the child effect-score code, word `+0x19 ==
 /// 500` scales the removal-event delay, callback selector `37` is the charmed
 /// random-step callback, and the status name is `"charmed"`.
+/// Kept as a hand-decoded test anchor for the table decode.
+#[cfg(test)]
 const CHARM_STATUS_DESCRIPTOR: ActorStatusEffectTemplate = ActorStatusEffectTemplate {
     descriptor_index: 0x000b,
     flags: EFFECT_TEMPLATE_FLAG_NO_DUPLICATE_CHILD | EFFECT_TEMPLATE_FLAG_SUPPRESS_CHILD_PARAMETER,
@@ -947,15 +951,72 @@ const CHARM_STATUS_DESCRIPTOR: ActorStatusEffectTemplate = ActorStatusEffectTemp
     status_name: Some("charmed"),
 };
 
+/// The number of valid status/effect descriptors in the stride-33 table at
+/// `4ca5:0000` (flat `0x4CA50`): indices `0x00..=0xb0`. `0xb1 * 0x21 = 0x16d1`
+/// is exactly where the effect-callback far-pointer table (`4ca5:16d1`, flat
+/// `0x4E121`) begins.
+const STATUS_DESCRIPTOR_COUNT: usize = 0xb1;
+
+/// All status/effect descriptors, decoded once from the embedded original
+/// executable — the same records the cb36 applier reads at `4ca5[index*0x21]`.
+fn status_descriptor_table() -> &'static [ActorStatusEffectTemplate] {
+    use std::sync::OnceLock;
+    static TABLE: OnceLock<Vec<ActorStatusEffectTemplate>> = OnceLock::new();
+    TABLE.get_or_init(|| {
+        let data: &[u8] = include_bytes!("../../original/game/qmajik/MAJIK.EXE");
+        let info = crate::original::mz::MzInfo::parse(data).expect("original MAJIK.EXE MZ header");
+        let image_end = info.file_image_bytes.min(data.len());
+        let image = &data[info.header_bytes..image_end];
+        (0..STATUS_DESCRIPTOR_COUNT)
+            .map(|index| decode_status_descriptor(image, index as u16))
+            .collect()
+    })
+}
+
+/// Decode one stride-33 descriptor record: flag word `+0x09`, child parameter
+/// `+0x0b`, child kind `+0x15`, actor-flag-mask/effect-code word `+0x17`,
+/// removal timer scale `+0x19`, status-name far pointer `+0x1b/+0x1d`, child
+/// callback selector `+0x1f`.
+fn decode_status_descriptor(load_image: &[u8], index: u16) -> ActorStatusEffectTemplate {
+    const TABLE_FLAT: usize = 0x4CA50;
+    const RECORD_SIZE: usize = 0x21;
+    let record = TABLE_FLAT + usize::from(index) * RECORD_SIZE;
+    let word = |offset: usize| -> u16 {
+        u16::from_le_bytes([load_image[record + offset], load_image[record + offset + 1]])
+    };
+    let message_offset = word(0x1b);
+    let message_segment = word(0x1d);
+    let status_name = if message_segment == 0 && message_offset == 0 {
+        None
+    } else {
+        let flat = usize::from(message_segment) * 16 + usize::from(message_offset);
+        let end = load_image[flat..]
+            .iter()
+            .position(|&byte| byte == 0)
+            .map(|len| flat + len)
+            .expect("descriptor message string is NUL-terminated");
+        let name = String::from_utf8_lossy(&load_image[flat..end]).into_owned();
+        Some(&*Box::leak(name.into_boxed_str()))
+    };
+    ActorStatusEffectTemplate {
+        descriptor_index: index,
+        flags: word(0x09),
+        child_kind: word(0x15),
+        child_parameter: word(0x0b),
+        actor_flag_mask_or_effect_code: word(0x17),
+        removal_timer_scale: word(0x19),
+        child_callback_selector: word(0x1f),
+        status_name,
+    }
+}
+
 fn actor_status_effect_template_by_descriptor_index(
     descriptor_index: i16,
 ) -> Option<ActorStatusEffectTemplate> {
     let descriptor_index = (descriptor_index as u16) & 0x7fff;
-    match descriptor_index {
-        0x009c => Some(HEX_HALLUCINATION_STATUS_DESCRIPTOR),
-        0x000b => Some(CHARM_STATUS_DESCRIPTOR),
-        _ => None,
-    }
+    status_descriptor_table()
+        .get(usize::from(descriptor_index))
+        .copied()
 }
 
 /// Status application message prefixes (`0x2FFCC` tail of the cb36 applier):
@@ -7337,6 +7398,58 @@ mod tests {
             game.take_queued_status_messages(),
             vec!["you are no longer as freaked out".to_string()]
         );
+    }
+
+    #[test]
+    fn status_descriptor_table_matches_hand_decoded_anchors() {
+        // The table decode must reproduce the two descriptors that were decoded
+        // by hand from the disassembly (`2fc35` hex/hallucination + charm).
+        assert_eq!(
+            actor_status_effect_template_by_descriptor_index(0x809c_u16 as i16),
+            Some(HEX_HALLUCINATION_STATUS_DESCRIPTOR)
+        );
+        assert_eq!(
+            actor_status_effect_template_by_descriptor_index(0x800b_u16 as i16),
+            Some(CHARM_STATUS_DESCRIPTOR)
+        );
+        // Past the last descriptor (`0xb1 * 0x21` = the callback table) the
+        // lookup returns nothing.
+        assert_eq!(
+            actor_status_effect_template_by_descriptor_index(0x00b1),
+            None
+        );
+    }
+
+    #[test]
+    fn status_descriptor_table_decodes_blinded_and_extension_statuses() {
+        // Descriptor 0x8a "blinded" (flat 0x4CA50 + 0x8a*0x21): flags 0x9100
+        // set actor +0x30 |= 0x80 with no-dup + suppress-param, timer scale 10.
+        let blinded = actor_status_effect_template_by_descriptor_index(0x808a_u16 as i16)
+            .expect("descriptor 0x8a");
+        assert_eq!(
+            blinded.flags,
+            EFFECT_TEMPLATE_FLAG_SET_ACTOR_STATUS_FLAGS
+                | EFFECT_TEMPLATE_FLAG_NO_DUPLICATE_CHILD
+                | EFFECT_TEMPLATE_FLAG_SUPPRESS_CHILD_PARAMETER
+        );
+        assert_eq!(blinded.child_kind, 0x0026);
+        assert_eq!(blinded.actor_flag_mask(), ACTOR_STATUS_BLIND);
+        assert_eq!(blinded.removal_timer_scale, 10);
+        assert_eq!(blinded.status_name, Some("blinded"));
+
+        // Descriptor 0x66 "courageous": a pure extension status (flag 0x2).
+        let courageous = actor_status_effect_template_by_descriptor_index(0x8066_u16 as i16)
+            .expect("descriptor 0x66");
+        assert_eq!(courageous.flags, EFFECT_TEMPLATE_FLAG_EXTEND_EXISTING_CHILD);
+        assert_eq!(courageous.child_kind, 0x002a);
+        assert_eq!(courageous.removal_timer_scale, 20);
+        assert_eq!(courageous.status_name, Some("courageous"));
+
+        // Descriptor 0x41 "invisible": actor +0x2d |= 0x20.
+        let invisible = actor_status_effect_template_by_descriptor_index(0x8041_u16 as i16)
+            .expect("descriptor 0x41");
+        assert_eq!(invisible.actor_flag_mask(), 0x20);
+        assert_eq!(invisible.status_name, Some("invisible"));
     }
 
     #[test]
