@@ -4331,3 +4331,15 @@ category (addresses confirmed non-game by segment/opcode class):
     original. `tools/oracle_rng_check.py` executes the original `rand()`
     bytes under Unicorn across 5 seeds x 64 steps and the ported step agrees
     on every draw. Seed-expectation tests re-derived under the exact stream.
+
+  - **Oracle coverage extended to the status-engine core
+    (tools/oracle_status_checks.py).** `one_to` (`74e:573`) executed with the
+    LIVE original rand() stream agrees with the ported stream across 13
+    limits including 0. The scheduled status-extension handler (`0x30101`)
+    agrees across 4 synthesized scenarios: sentinel-child skip, inactive-
+    source skip, the raw 16-bit subtract, and the wrap-past-zero case (a
+    decrement larger than the magnitude leaves 0xFFFF and does NOT remove —
+    only exact zero removes), each matching the runtime's
+    fire_status_extension_event exactly. Oracle coverage now spans the RNG
+    step, one_to, both placement validators, and the extension handler — the
+    shared foundations beneath every roll, placement, and timed status.
