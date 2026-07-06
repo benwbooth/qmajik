@@ -5619,21 +5619,42 @@ impl Game {
     fn effect_cure_poison_on(&mut self, target: usize, m: i16) -> String {
         let is_player = target == self.player;
         let actor = &mut self.actors[target];
-        if let Some(effect) = actor
+        // The decoded loop (`0x246C3`..`0x477d`, oracle-verified): the cure
+        // strength spends itself ACROSS poison children in list order — a
+        // child with magnitude <= the remaining strength is removed (and the
+        // strength reduced by it); the first stronger child is reduced by
+        // the remainder and the cure ends.
+        let mut remaining = m;
+        let mut cured_any = false;
+        let mut reduced = false;
+        let had_poison = actor
             .child_effects
-            .iter_mut()
-            .find(|effect| effect.kind == POISON_CHILD_EFFECT_KIND)
-        {
-            effect.magnitude -= m;
-            if effect.magnitude <= 0 {
-                actor
-                    .child_effects
-                    .retain(|effect| effect.kind != POISON_CHILD_EFFECT_KIND);
-                if is_player {
+            .iter()
+            .any(|effect| effect.kind == POISON_CHILD_EFFECT_KIND);
+        if had_poison {
+            let mut index = 0;
+            while index < actor.child_effects.len() {
+                if actor.child_effects[index].kind != POISON_CHILD_EFFECT_KIND {
+                    index += 1;
+                    continue;
+                }
+                let magnitude = actor.child_effects[index].magnitude;
+                if magnitude > remaining {
+                    actor.child_effects[index].magnitude = magnitude - remaining;
+                    reduced = true;
+                    break;
+                }
+                remaining -= magnitude;
+                actor.child_effects.remove(index);
+                cured_any = true;
+            }
+            if is_player {
+                if reduced {
+                    return "the poison is reduced".to_string();
+                }
+                if cured_any {
                     return "you are cured!".to_string();
                 }
-            } else if is_player {
-                return "the poison is reduced".to_string();
             }
             String::new()
         } else if is_player {

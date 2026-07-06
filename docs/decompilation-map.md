@@ -4428,3 +4428,15 @@ category (addresses confirmed non-game by segment/opcode class):
     TYPE (7 = creature, the `==0x07` branch constant) — the docs previously
     labeled `+0x26` as species. The runtime's model (actor_type = family for
     spawned monsters) is behaviorally correct.
+
+  - **Oracle coverage: cb94 cure-poison + cb1/cb2 bless/curse
+    (tools/oracle_cure_bless_check.py).** Bless/curse verified exactly: kind
+    0x7f/0x80 children with code 0x408 magnitude ±(M/4+1) and code 0x40b
+    magnitude ±M, plus the kind-0x49 companion (descriptor 6/7) — matching
+    the runtime's model including the sign convention. Cure-poison's REAL
+    rule decoded from `0x246C3`: the cure strength spends itself ACROSS
+    poison children in list order — each child with magnitude <= the
+    remaining strength is removed (strength -= it, `you are cured!`); the
+    first stronger child is reduced by the remainder (`the poison is
+    reduced`) and the cure ends. The runtime previously cured only the FIRST
+    poison child; now loops with the decoded spend-down semantics.
