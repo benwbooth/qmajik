@@ -4418,3 +4418,13 @@ category (addresses confirmed non-game by segment/opcode class):
     base (from the callback table) so intra-segment NEAR calls resolve —
     synthetic `flat>>4` CS silently breaks them (execution wanders instead
     of crashing; watch for missing side effects).
+
+  - **Oracle coverage: cb95 heal (`0x21F41`) (tools/oracle_heal_check.py).**
+    Both branches agree exactly with the executing original: living targets
+    heal `max_hp * M / 30` clamped to max (4 cases incl. both clamp edges);
+    undead families take `1 + (M/6+1)d6` damage with exact rand-stream
+    consumption (3 seeds). FIELD MAP CORRECTION: the family/kind byte is
+    actor `+0x27` (indexes the stride-12 kind table); `+0x26` is the RECORD
+    TYPE (7 = creature, the `==0x07` branch constant) — the docs previously
+    labeled `+0x26` as species. The runtime's model (actor_type = family for
+    spawned monsters) is behaviorally correct.
