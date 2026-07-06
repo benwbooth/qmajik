@@ -5537,6 +5537,36 @@ impl Game {
             self.actors[self.player].actor_variant,
         );
         self.creature_turns(self.actors[self.player].move_delay.max(1) as u16);
+        // The boon/wrath dispatch: deep displeasure summons the minion
+        // (`MY MINION WILL CRUSH YOUR LIFE!!!`); exalted favor grants the
+        // boon (`I HEAR YOU, OH PIOUS SOUL` — a cure when blinded, else
+        // `TAKE THE TREASURE I GRANT THEE!`), consuming the favor.
+        if self.piety <= -20 {
+            self.piety = 0;
+            let (px, py) = (self.actors[self.player].x, self.actors[self.player].y);
+            self.spawn_wrath_minion(px, py);
+            return format!(
+                "you kneel and pray to deity {deity}  a voice booms                   YOU HAVE OFFENDED ME FOR THE LAST TIME!!!!                   MY MINION WILL CRUSH YOUR LIFE!!!"
+            );
+        }
+        if self.piety >= 60 {
+            self.piety -= 40;
+            if self.actors[self.player].status_flags & 0x80 != 0 {
+                self.actors[self.player].status_flags &= !0x80;
+                return format!(
+                    "you kneel and pray to deity {deity}  a voice booms                       I HEAR YOU, OH PIOUS SOUL  you can see again!"
+                );
+            }
+            let magnitude = self.rng.one_to(20) as i16;
+            let group = ITEM_GROUPS[7usize];
+            let variant = (self.rng.one_to(group.len() as u16) - 1) as usize;
+            let def = group[variant];
+            self.inventory
+                .push(Item::from_definition(7, variant as u8, def, magnitude));
+            return format!(
+                "you kneel and pray to deity {deity}  a voice booms                   I HEAR YOU, OH PIOUS SOUL  YOU ARE GRANTED A BOON!!                   TAKE THE TREASURE I GRANT THEE!  ...and, from out of nowhere,..."
+            );
+        }
         let tier = match self.piety {
             p if p < 10 => "concerned about your lack of piety",
             p if p < 30 => "noncommittal",
@@ -5544,6 +5574,19 @@ impl Game {
             _ => "exalted",
         };
         format!("you kneel and pray to deity {deity} — your god seems {tier}")
+    }
+
+    /// The wrath minion (`MY MINION WILL CRUSH YOUR LIFE!!!`): a hostile
+    /// conjured beside the offender through the summon path, then turned
+    /// against the player.
+    fn spawn_wrath_minion(&mut self, _px: u8, _py: u8) {
+        let family = 1 + (self.rng.one_to((MONSTER_FAMILIES.len() - 1) as u16) as usize - 1);
+        let before = self.actors.len();
+        let _ = self.cast_summon(self.depth as i16, family);
+        for i in before..self.actors.len() {
+            self.actors[i].allied = false;
+            self.actors[i].active_target_record_index = Some(self.player);
+        }
     }
 
     /// The sacrifice judgment (`0x1D8E6..`): the offered item's VALUE is
