@@ -5078,12 +5078,54 @@ impl Game {
                 && (self.actors[j].x as i32 - px).abs() <= 1
                 && (self.actors[j].y as i32 - py).abs() <= 1
         }) {
-            let what = if self.actors[t].allied {
-                "an ally"
-            } else {
-                "a foe"
-            };
-            return format!("you see {} nearby: {}", what, self.actor_display_name(t));
+            // The MONSTER STATUS composer (`0x194a4`, screen `0x5290c`):
+            // condition flags, targeting, casting, sleep, hands, hunger.
+            let a = &self.actors[t];
+            let mut line = format!("you see a {}", self.actor_display_name(t));
+            let flags = a.status_flags;
+            for (bit, word) in [
+                (0x01u8, "stunned! "),
+                (0x80, "blinded! "),
+                (0x08, "paralyzed! "),
+            ] {
+                if flags & bit != 0 {
+                    line.push_str("  it looks ");
+                    line.push_str(word);
+                }
+            }
+            if a.state_flags & ACTOR_STATE_CONFUSED_HALLUCINATING != 0 {
+                line.push_str("  it looks confused! ");
+            }
+            if flags & 0x40 != 0 {
+                line.push_str("  it looks levitated! ");
+            }
+            if flags & 0x10 != 0 {
+                line.push_str("  it is flying!");
+            }
+            match a.active_target_record_index {
+                Some(target) if target == self.player => line.push_str("  it is after you!"),
+                Some(target) => {
+                    let tname = self.actor_display_name(target);
+                    line.push_str(&format!("  it is attacking a {tname}"));
+                }
+                None => line.push_str("  it is wandering"),
+            }
+            if a.state_flags & ACTOR_STATE_SPELLCASTING != 0 {
+                line.push_str("  it is casting");
+            }
+            if a.state_flags & ACTOR_STATE_ASLEEP != 0 {
+                line.push_str("  it is sleepy");
+            }
+            let famine = a
+                .child_effects
+                .iter()
+                .find(|effect| effect.kind == ACTOR_DEATH_TAMED_STANDOFF_EFFECT_KIND)
+                .map(|effect| effect.magnitude)
+                .unwrap_or(0x190);
+            if famine < 0x64 {
+                line.push_str("  it is hungry");
+            }
+            return line;
         }
         if let Some((_, _, it)) = self
             .floor_items
