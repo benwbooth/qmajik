@@ -5131,3 +5131,14 @@ category (addresses confirmed non-game by segment/opcode class):
     caller and trigger — level init? win tracking? the invoke registry?)
     is the pinned read; the monster-equipment thread routes through
     understanding when this runs.
+
+  - **`0x1182f` = the monster-inventory populator (structure decoded).**
+    On the walked actors (via `041d:0abb`): `one_to(20)` vs 11 (55%
+    carrier gate), then up to three chances gated `one_to(100)` vs 0x50
+    (80%) each calling the talisman/template builder (`0x11D39`) —
+    monsters carry up to three items (the source of the parley
+    steal/buy inventory and `monster has nothing to steal`). The three
+    call sites' template arguments (which item kinds each chance builds)
+    are the remaining read; the structural model (55% carrier, 3 x 80%
+    items) is ready to wire into the spawn path with the templates as
+    the refinement.
