@@ -971,7 +971,10 @@ translation.
   original timing of those variant pointers by choosing the `+15` effect-word
   list and `+19` child-group list after category/variant selection; the older
   `spawn_adventure_object` wrapper remains for fixed-table tests and delegates
-  to that variant-aware facade.
+  to that variant-aware facade. The original parser also decodes those
+  zero-delimited word lists through their double-zero terminators, plus table
+  `[40ae:000a]` effect rows and `[40ae:0676]` child-definition/descriptor rows,
+  so the next wiring step has all table views used by `0e896..0ee0e`.
 - New-game starting inventory at `39f6b..3a060` calls `0d01:17b6` for one
   auto-category weapon group (`+06 = 2`), four auto-category armor group
   records (`+06 = 3`), five group-1 records from explicit subcategories

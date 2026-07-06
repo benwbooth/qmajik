@@ -6,9 +6,15 @@ use std::{
 };
 
 use qmajik::{
-    game::spawn::SpawnVariantRecord,
+    game::spawn::{
+        SpawnChildDefinition, SpawnDescriptorRecord, SpawnEffectTableRecord, SpawnVariantRecord,
+    },
     original::{
-        adventure_object_tables::{AdventureObjectDefinitionTable, FarPointer},
+        adventure_object_tables::{
+            parse_adventure_object_word_list, parse_spawn_child_definition,
+            parse_spawn_descriptor_record, parse_spawn_effect_table_record,
+            AdventureObjectDefinitionTable, FarPointer,
+        },
         mz::MzInfo,
         packed::{
             parse_pic_mask_records, parse_terr_records, rebuild_pic_mask_records,
@@ -150,6 +156,72 @@ fn decodes_original_adventure_object_variant_fields_for_spawn() {
             byte_14: 45,
             word_1d_flags: 0x0002,
             word_1f_flags: 0x0200,
+        }
+    );
+}
+
+#[test]
+fn decodes_original_adventure_object_word_lists_and_spawn_tables() {
+    let load_image = original_majik_load_image();
+    let table = AdventureObjectDefinitionTable::parse_load_image(&load_image).unwrap();
+
+    let short_sword = &table.groups()[2].categories()[0].variants()[0];
+    let short_sword_effect_words =
+        parse_adventure_object_word_list(&load_image, short_sword.effect_words_pointer_15.unwrap())
+            .unwrap();
+    assert_eq!(
+        short_sword_effect_words.words(),
+        &[1, 0, 2, 0, 3, 0, 4, 0, 0x13, 0, 0x0d, 0, 0]
+    );
+    let short_sword_child_words = parse_adventure_object_word_list(
+        &load_image,
+        short_sword.child_group_words_pointer_19.unwrap(),
+    )
+    .unwrap();
+    assert_eq!(short_sword_child_words.words().len(), 70);
+    assert_eq!(
+        &short_sword_child_words.words()[..10],
+        &[0x2e, 0, 0x24, 0x30, 0x0163, 0, 0x30, 0, 0x24, 0x0143]
+    );
+    assert_eq!(&short_sword_child_words.words()[68..], &[0, 0]);
+
+    let thors_hammer = &table.groups()[2].categories()[5].variants()[2];
+    let thors_hammer_effect_words = parse_adventure_object_word_list(
+        &load_image,
+        thors_hammer.effect_words_pointer_15.unwrap(),
+    )
+    .unwrap();
+    assert_eq!(thors_hammer_effect_words.words(), &[3, 0, 0]);
+    let thors_hammer_child_words = parse_adventure_object_word_list(
+        &load_image,
+        thors_hammer.child_group_words_pointer_19.unwrap(),
+    )
+    .unwrap();
+    assert_eq!(thors_hammer_child_words.words(), &[0x98, 0x0103, 0, 0]);
+
+    assert_eq!(
+        parse_spawn_effect_table_record(&load_image, 2).unwrap(),
+        SpawnEffectTableRecord {
+            word_00: 0,
+            word_08_count: 8,
+            word_0a_limit: 5,
+            word_0c_base: 8,
+        }
+    );
+    assert_eq!(
+        parse_spawn_child_definition(&load_image, 0x2e).unwrap(),
+        SpawnChildDefinition {
+            minimum_depth_word_06: 1,
+        }
+    );
+    assert_eq!(
+        parse_spawn_descriptor_record(&load_image, 0x2e).unwrap(),
+        SpawnDescriptorRecord {
+            word_00: 0x003e,
+            word_02: 0x0048,
+            word_04: 0x0402,
+            word_06: 0x0001,
+            word_08_next: 0x002f,
         }
     );
 }
