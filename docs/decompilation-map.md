@@ -4356,3 +4356,14 @@ category (addresses confirmed non-game by segment/opcode class):
     (4) sentinel child (`+0xc == 0x80`) returns 1 untouched. The full
     removal path's AX is not a meaningful return (leftover); the observable
     contract is the state effects.
+
+  - **Oracle coverage: the cb36 applier's magnitude transforms (`0x2FC35`)
+    (tools/oracle_applier_check.py).** The ORIGINAL applier executed on
+    synthesized victim/trigger records with REAL descriptors confirms the
+    transform arithmetic the runtime wires: `strong` 0x6a (flag 0x40) turns
+    magnitude 25 into 3 (`/10+1`); `weak` 0x71 (0x40|0x80) into 0xFFFD
+    (negated); `infra-sensitive` 0x4c (0x20) turns 5 into 20 (`x4`) — each
+    observed as the argument to the child creator `041d:2521` (stubbed with
+    an argument recorder). Also confirmed structurally: an existing same-kind
+    child receives `+= transformed` (`0x2FDEC`) instead of a new record —
+    the stacking rule the runtime implements.
