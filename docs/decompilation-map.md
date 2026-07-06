@@ -3971,3 +3971,14 @@ category (addresses confirmed non-game by segment/opcode class):
     `M * 30 + 30` splices the whole chain. Curse mirrors with kind `0x80`,
     descriptor 7 (`cursed`), negated magnitudes. LIVE:
     `Game::effect_bless_curse` (both children + companions + removals).
+
+  - **cb111 transcription/weave (`0x1FE4C`) — entry decoded.** Guards inactive
+    casters, draws the descriptor's byte-`+0x04` sprite at the caster's tile
+    (LOS-gated animation via `041d:1a33`/`041d:1128` + pixel math), then the
+    transcription body follows. Its UI strings live at `0x5123b..0x512ec`
+    (`no spellbook in pack`, `cannot read this spellbook!`, `no spellbook to
+    copy to`, `cannot copy a spell onto itself`, `spell transcribed`) — the
+    body is a multi-prompt flow (source book → spell → target book) mirroring
+    the cast command's selection structure over the runtime's Spellbook pages.
+    NEXT: decode the body's page-write rules (level/space checks) and wire
+    with the CastMenu prompt chain.
