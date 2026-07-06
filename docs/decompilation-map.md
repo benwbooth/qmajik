@@ -2830,6 +2830,71 @@ translation.
     (`0x8d`, scale 40), and hex debuffs `0x99`-`0x9b` (`clumsy/ineffective/
     vulnerable`, codes `0x0408`-`0x040a`). Entries past `~0xb1` are code bytes,
     not descriptors (table end).
+  - **THE CAST COMMAND — fully decoded (`0x17368`, DS `4ba1`; NOT yet wired —
+    the runtime's `class_spells` + `COST=15` innate casting is an invention to
+    replace).** Casting is SPELLBOOK-based, structure: BOOK item (word `+0x10`
+    flag `0x40` divine prayerbook / `0x80` arcane spellbook) → PAGE children →
+    SPELL children (kind `0x8000|idx` → the stride-33 descriptor table). The
+    handler at `0x17368` (starter) runs these gates in order, each with its
+    original message (strings in segment `4ba1`):
+    1. CLASS GATE: variant def word `+0x2e` (table `45d5:3144` = flat `0x48E94`)
+       bit `0x8` or `0x10` required, else `can't cast spells!`. Bit `0x8` pairs
+       with book flag `0x40` (monk/priest/druid/paladin/priestess/cardinal),
+       bit `0x10` with `0x80` (mage/ranger/illusionist/necromancer/alchemist/
+       samurai), Bishop has both; fighter/knight/assassin/rogue/thief/ninja/
+       townsperson/guards have neither. Mismatched book → `can't read this
+       spellbook!`.
+    2. LIGHT GATE: tile light `21b3:1c30(x,y)` vs `0x64 - 34f9:0005(actor)` →
+       `too dark to read the spellbook!`.
+    3. `+0x2d & 0x10` hallucinating → `the words swim around on the page`;
+       current-actor `+0x30 & 0x04` → prints the var-string at `4a14:0x14`;
+       `+0x30 & 0x80` blind → `can't cast a spell while blind!`; `+0x30 & 0x10`
+       → `can't cast a spell while flying`; actor effect kind `0x89` present
+       (find `041d:2648`) → `too confused to cast!`.
+    4. BOOK PICK: `0x1721d` scans the pack (count in `[4a14:0xec4]`); zero →
+       `no spellbook in pack`; >1 → menu prompt `which book?` (`127b:0453`).
+    5. PAGE PICK: `0x172e9` counts the book's pages; zero → `no pages in
+       spellbook!`; >1 → `which page?`.
+    6. LEVEL GATE: every spell child on the page (kind & `0x8000`) has
+       descriptor byte `+0x02` = SPELL LEVEL; if any level > `actor+0x28 / 3 +
+       1` → `the effort causes a headache`, apply status `0x8073` (`stupid`)
+       via `2f51:105e`, `actor+0x24 += descriptor[0x73].byte[+0x20]`, return.
+    7. SPELL PICK: menu of the page's spells (names = descriptor far ptr
+       `+0x05/+0x07`) → `which spell?`.
+    8. CAST LEVEL: if the spellcast-level toggle `[4ba1:0x0]` prompts, ask
+       `Cast at what level? [%d - %d]` (min `(spell_level-1)*3+1`, default/max
+       `actor+0x28` power); parse; `<1` → `aborted`, `>30` → `level must be 30
+       or less`.
+    9. EXECUTE: `actor+0x24 += descriptor byte +0x00` (CAST TIME); mana check
+       `body+0x13 < descriptor byte +0x01` (MANA COST) → `not enough mana!`;
+       deduct; tile-object chain (tile word `+0x4` → `40ac:0x12` table) has a
+       kind-`0x98` silence object → `no spell can be cast in the profound
+       silence!`; set spellcasting state `2f51:41f9(actor, 4)` (`+0x2d |=
+       0x04`); print `begin casting ` + spell name; sound selector 7; build a
+       pending-cast parameter block via the event allocator `041d:27a9`
+       (fire word `+0x08 = actor+0x24`, selector `+0x0c = 0x85`, spell child in
+       `+0x0e/+0x10`, CAST LEVEL in `+0x1a`), cancel any previous block
+       (`041d:2910`) and store it in `actor+0x20/+0x22`. NOTE the block is not
+       queue-inserted here — the actor scheduler fires it (selector `0x85` =
+       `1721:0764` = `0x17974`).
+    10. COMPLETION (`0x17974`, selector `0x85`): asserts (`cII1`/`cII2` debug
+       strings), reads the block, announces the spell name, sound 8, then
+       TEMPORARILY sets the spell child's word `+0x12` to the cast level and
+       dispatches `call far [4ca5:child+0x0a *4 + 0x16d1]` (the spell child's
+       callback selector) with `(source_actor, spell_child)` — so the cast
+       level IS the effect magnitude M — then restores `+0x12`, refreshes the
+       display, `actor+0x24 += 1`, resets control (`2f51:41f9(actor,1)`),
+       clears and frees the block.
+    11. DIRECTION RESOLVER (`0x17AA8`): monsters with a target `+0x10/+0x12`
+       derive the sign vector (`041d:097d`); monsters without roll `one_to(9)`
+       rejecting 5; the current actor is prompted `which direction?` and keys
+       map through a jump table (`cs:0x987`, arrows/keypad, esc → 0, invalid →
+       `arrows to indicate direction or <esc>` and reprompt).
+    Spell descriptor byte layout (adds to the status fields): `+0x00` cast
+    time, `+0x01` mana cost, `+0x02` spell level, `+0x05/+0x07` spell name far
+    pointer. Page display names (`level 1 spells` .. `level 7 spells`,
+    `@`-prefixed at `0x44c8e`) come from the `40ae:423a` label table used by
+    the item-name builder for kinds `0x0095`/`0x0094`.
   - `33785` (DS `50d9`, 117B): fog-cloud callback selector 176. It skips inactive
     actors and sentinel trigger effects, rolls `one_to(4)` and emits no text on
     roll `1`; for the current actor only, it rolls `one_to(10)` and prints either
