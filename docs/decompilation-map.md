@@ -3734,3 +3734,19 @@ category (addresses confirmed non-game by segment/opcode class):
   module also models the marker-gated random-effect sign finalization from
   `0ed3d..0ee0e`. Placement side effects outside the explicit
   `0d01d -> 0e7c6 -> 0cd9d` path remain pending.
+
+  - **cb117 targeting dispatcher (`0x1E9F1` = `1de8:0b71`, ~1.7KB) — decode IN
+    PROGRESS (task #16).** Entry decoded: null-arg guard (debug string `taoe1`
+    at `4ca5:25df`); for the current actor prints `touch what?` (`4ca5:25e5`)
+    and draws the target marker (`041d:153a` with the actor's sprite `+0x2e`,
+    mode 4); target coordinates come from `127b:17aa(source, &x, &y)` (the
+    crosshair picker for the current actor / target-derived for monsters);
+    picker returning 0 → `aborted` (`4ca5:25f1`) for the current actor. Then an
+    adjacency test `|dx|<=1 && |dy|<=1` splits the touch/ranged branches
+    (`0x1EB00`). REMAINING: read `0x1EB41`.. for the range-mask checks
+    (descriptor `+0x0b` bits `0x1` LOS / `0x4` d>5 / `0x8` d<2 / `0x800` 2..5 /
+    `0x80` no-LOS and the `0x1000`/`0x4000` bits), the target-actor resolution,
+    and the effect application tail. Leaf callback addresses resolved from
+    `0x4E121`: cb135 `0x1F0A9`, cb136 `0x21558`, cb137 `0x1F3B3`, cb138
+    `0x21A89`, cb111 `0x1FE4C`, cb89 `0x23956`, cb69 `0x27707`, cb71 `0x2F267`,
+    cb157 `0x28176` (all in task #17).
