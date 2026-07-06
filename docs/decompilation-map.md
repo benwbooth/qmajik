@@ -4721,3 +4721,15 @@ category (addresses confirmed non-game by segment/opcode class):
     end-to-end (the per-step roll order and the delta application) and
     rewrite region_walk to match; then re-run the timeline until the
     prefixes agree.
+
+  - **Mapgen reconciliation — prefix agreement 1 -> 68 writes.** The step
+    loop's two missing stream consumers decoded and wired into region_walk:
+    (1) the per-step FEATURE roll (`0x92B9`): `one_to(band)` every carved
+    step — band 100 below depth 10, 200 below 20, else 6000 — a 1 spawns an
+    object at the tile (`0d01:000d`); (2) the TURN roll (`0x9329`):
+    `rand % 10 <= 2` (30%) re-rolls the direction — the walk otherwise
+    continues straight (the Rust re-rolled EVERY step). With the probe at
+    the original's depth (75), the floor-write timelines now agree for 68
+    writes before diverging at #69 (one direction differs — the next
+    consumption difference to chase, suspects: a blocked-path draw or the
+    diagonal fan geometry in walk_step_blocked at that specific tile).

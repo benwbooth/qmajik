@@ -207,8 +207,24 @@ pub fn region_walk(
             if let (Ok(ux), Ok(uy)) = (u16::try_from(x), u16::try_from(y)) {
                 map.set_tile_word6(Position { x: ux, y: uy }, FLOOR);
             }
-            // (probabilistic object placement `0d01:000d` here, scaled by map size)
-            dir = roll_walk_direction(style, rng);
+            // The per-step FEATURE roll (`0x92B9`): `one_to(band)` where the
+            // band is 100 below depth 10, 200 below 20, else 6000; a 1 spawns
+            // an object at the carved tile (`0d01:000d`). The roll consumes
+            // the stream EVERY step (this was the timeline divergence).
+            let band = if map_size_param < 10 {
+                100
+            } else if map_size_param < 0x14 {
+                200
+            } else {
+                6000
+            };
+            let _feature_hit = rng.one_to(band) < 2;
+            // (the rare feature spawn itself is the object subsystem)
+            // The TURN roll (`0x9329`): `rand % 10 <= 2` (30%) re-rolls the
+            // direction; otherwise the walk continues straight.
+            if rng.next_raw() % 10 <= 2 {
+                dir = roll_walk_direction(style, rng);
+            }
         }
         steps += 1;
     }
@@ -927,7 +943,7 @@ mod histogram_probe {
         let mut map = crate::game::map::GameMap::new();
         let mut rng = Rng::new(0x1234);
         let mut word0_table = vec![None; 5000];
-        generate_map(&mut map, &mut word0_table, &mut rng, 0x14);
+        generate_map(&mut map, &mut word0_table, &mut rng, 75);
         // (floor-write order instrumentation lives in set_tile paths when
         //  QMAJIK_FLOORLOG is set — see map.rs)
         let mut counts = std::collections::BTreeMap::new();
@@ -940,7 +956,7 @@ mod histogram_probe {
                 *counts.entry(w).or_insert(0usize) += 1;
             }
         }
-        eprintln!("RUST MAP HISTOGRAM seed 0x1234: {counts:?}");
+        eprintln!("RUST MAP HISTOGRAM seed 0x1234 depth 75: {counts:?}");
         if let Ok(path) = std::env::var("RUST_MAPOUT") {
             use std::io::Write;
             let mut f = std::fs::File::create(path).unwrap();
