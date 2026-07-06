@@ -4970,3 +4970,10 @@ category (addresses confirmed non-game by segment/opcode class):
     rolls, `172c` contents) remain the deep-fidelity refinement; the
     events' existence, sites, and gating rolls are the decoded part now
     live.
+
+  - **Populator top-level corrected: 75% of populate events spawn NOTHING.**
+    `0xD1BD` is the populator's return-0 — the `one_to(20) < 16` branch
+    exits without spawning (the earlier item-branch assumption removed);
+    only the 25% path places a creature. The inner refinements (the depth
+    < 6 gate at `0xD12A` and the `one_to(20)` vs 0xf split selecting
+    `0xD13F`/`0xD162`/`0xD186` spawn variants) are the pinned next read.

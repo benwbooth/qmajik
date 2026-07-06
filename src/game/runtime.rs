@@ -1940,6 +1940,11 @@ impl Game {
                 continue;
             }
             let (x, y) = (event.x as u8, event.y as u8);
+            // `one_to(20) < 16` (75%) EXITS WITHOUT SPAWNING (`0xD1BD` is
+            // the populator's return-0) — only 25% of populate events
+            // place anything. The inner splits (depth < 6 gate at 0xD12A,
+            // one_to(20) vs 0xf at 0xD130 selecting 0xD13F/0xD162/0xD186)
+            // refine WHAT spawns — pinned for the next read.
             if game.rng.one_to(20) >= 16 {
                 // Monster: an encounter-table creature at the tile (the
                 // same stat fill as the level's encounter spawns).
@@ -1987,27 +1992,6 @@ impl Game {
                 apply_monster_body_effect_scores(&mut m, mv, mv.scaled_profile, power as u8);
                 m.save_stat = power.clamp(0, 255) as u8;
                 game.actors.push(m);
-            } else {
-                let kind = 1u8;
-                let group = ITEM_GROUPS[kind as usize];
-                if group.is_empty() {
-                    continue;
-                }
-                let variant = (game.rng.one_to(group.len() as u16) - 1) as usize;
-                let def = group[variant];
-                let magnitude = game.rng.one_to(8) as i16 + 75 * 3 / 5 - 4;
-                let descriptor_index = game.roll_item_descriptor_index(kind, variant as u8);
-                game.floor_items.push((
-                    x,
-                    y,
-                    Item::from_definition_with_descriptor_index(
-                        kind,
-                        variant as u8,
-                        descriptor_index,
-                        def,
-                        magnitude,
-                    ),
-                ));
             }
         }
 
