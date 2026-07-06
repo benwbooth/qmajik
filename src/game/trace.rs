@@ -146,6 +146,7 @@ pub const STATUS_APPLIER_FLAG_SET_ACTOR_STATUS_FLAGS: u16 = 0x8000;
 pub const STATUS_APPLIER_NORMAL_REMOVAL_EVENT_KIND: u16 = 0x008e;
 pub const STATUS_APPLIER_EXTEND_REMOVAL_EVENT_KIND: u16 = 0x00ae;
 pub const STATUS_APPLIER_TRIGGER_FLAG_SKIP_TIMER_SCHEDULING: u16 = 0x0008;
+pub const STATUS_EXTENSION_MESSAGE_CHILD_KIND: u16 = 0x0049;
 pub const ACTOR_BODY_FIFTH_BAND_COUNT: i16 = 5;
 pub const ACTOR_TACTICAL_CHILD_EFFECT_FLAG: u16 = 0x8000;
 pub const ACTOR_TACTICAL_EFFECT_CANDIDATE_LIMIT: usize = 0x14;
@@ -437,6 +438,35 @@ pub struct ActorStatusApplierPlan {
     pub transformed_magnitude_word_12: u16,
     pub child_application: Option<ActorStatusChildApplication>,
     pub removal_schedule: Option<ActorStatusRemovalSchedule>,
+    pub dos_return: i16,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ScheduledStatusExtensionNextChild {
+    pub child_kind_word_08: u16,
+    pub descriptor_index_word_12: u16,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ScheduledStatusExtensionSkipReason {
+    StatusChildSentinel,
+    SourceActorInactive,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ScheduledStatusExtensionCall {
+    RemoveStatusChild {
+        source_actor_record_index: usize,
+        status_child_record_index: usize,
+    },
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ScheduledStatusExtensionOutcome {
+    pub skip_reason: Option<ScheduledStatusExtensionSkipReason>,
+    pub remaining_magnitude_word_12: u16,
+    pub current_actor_message_descriptor_index: Option<u16>,
+    pub removal_call: Option<ScheduledStatusExtensionCall>,
     pub dos_return: i16,
 }
 
@@ -1993,6 +2023,72 @@ fn create_actor_status_child_application(
         },
         owned_actor_state_mask_2d,
         owned_actor_status_mask_30,
+    }
+}
+
+pub fn resolve_scheduled_status_extension_event(
+    source_actor_record_index: usize,
+    source_actor_flags_2d: u8,
+    source_is_current_actor: bool,
+    status_child_record_index: usize,
+    status_child_flags_word_0c: u16,
+    status_child_magnitude_word_12: u16,
+    event_decrement_word_1a: u16,
+    next_child: Option<ScheduledStatusExtensionNextChild>,
+) -> ScheduledStatusExtensionOutcome {
+    if status_child_flags_word_0c == 0x0080 {
+        return ScheduledStatusExtensionOutcome {
+            skip_reason: Some(ScheduledStatusExtensionSkipReason::StatusChildSentinel),
+            remaining_magnitude_word_12: status_child_magnitude_word_12,
+            current_actor_message_descriptor_index: None,
+            removal_call: None,
+            dos_return: 1,
+        };
+    }
+    if source_actor_flags_2d & RECORD_FLAG_DISABLED != 0 {
+        return ScheduledStatusExtensionOutcome {
+            skip_reason: Some(ScheduledStatusExtensionSkipReason::SourceActorInactive),
+            remaining_magnitude_word_12: status_child_magnitude_word_12,
+            current_actor_message_descriptor_index: None,
+            removal_call: None,
+            dos_return: 1,
+        };
+    }
+
+    let remaining_magnitude_word_12 =
+        status_child_magnitude_word_12.wrapping_sub(event_decrement_word_1a);
+    if remaining_magnitude_word_12 == 0 {
+        return ScheduledStatusExtensionOutcome {
+            skip_reason: None,
+            remaining_magnitude_word_12,
+            current_actor_message_descriptor_index: None,
+            removal_call: Some(ScheduledStatusExtensionCall::RemoveStatusChild {
+                source_actor_record_index,
+                status_child_record_index,
+            }),
+            dos_return: 1,
+        };
+    }
+
+    let current_actor_message_descriptor_index = if source_is_current_actor
+        && matches!(
+            next_child,
+            Some(ScheduledStatusExtensionNextChild {
+                child_kind_word_08: STATUS_EXTENSION_MESSAGE_CHILD_KIND,
+                ..
+            })
+        ) {
+        next_child.map(|child| child.descriptor_index_word_12)
+    } else {
+        None
+    };
+
+    ScheduledStatusExtensionOutcome {
+        skip_reason: None,
+        remaining_magnitude_word_12,
+        current_actor_message_descriptor_index,
+        removal_call: None,
+        dos_return: 1,
     }
 }
 
@@ -6234,6 +6330,96 @@ mod tests {
                 transformed_magnitude_word_12: 3,
                 child_application: None,
                 removal_schedule: None,
+                dos_return: 1,
+            }
+        );
+    }
+
+    #[test]
+    fn scheduled_status_extension_event_subtracts_and_reports_current_actor_message() {
+        assert_eq!(
+            resolve_scheduled_status_extension_event(
+                4,
+                0,
+                true,
+                9,
+                0,
+                10,
+                3,
+                Some(ScheduledStatusExtensionNextChild {
+                    child_kind_word_08: STATUS_EXTENSION_MESSAGE_CHILD_KIND,
+                    descriptor_index_word_12: 0x009c,
+                }),
+            ),
+            ScheduledStatusExtensionOutcome {
+                skip_reason: None,
+                remaining_magnitude_word_12: 7,
+                current_actor_message_descriptor_index: Some(0x009c),
+                removal_call: None,
+                dos_return: 1,
+            }
+        );
+    }
+
+    #[test]
+    fn scheduled_status_extension_event_removes_child_when_word_reaches_zero() {
+        assert_eq!(
+            resolve_scheduled_status_extension_event(4, 0, true, 9, 0, 6, 6, None),
+            ScheduledStatusExtensionOutcome {
+                skip_reason: None,
+                remaining_magnitude_word_12: 0,
+                current_actor_message_descriptor_index: None,
+                removal_call: Some(ScheduledStatusExtensionCall::RemoveStatusChild {
+                    source_actor_record_index: 4,
+                    status_child_record_index: 9,
+                }),
+                dos_return: 1,
+            }
+        );
+    }
+
+    #[test]
+    fn scheduled_status_extension_event_uses_raw_word_subtract_not_signed_floor() {
+        assert_eq!(
+            resolve_scheduled_status_extension_event(4, 0, false, 9, 0, 5, 6, None),
+            ScheduledStatusExtensionOutcome {
+                skip_reason: None,
+                remaining_magnitude_word_12: 0xffff,
+                current_actor_message_descriptor_index: None,
+                removal_call: None,
+                dos_return: 1,
+            }
+        );
+    }
+
+    #[test]
+    fn scheduled_status_extension_event_skip_paths_do_not_mutate_magnitude() {
+        assert_eq!(
+            resolve_scheduled_status_extension_event(4, 0, true, 9, 0x0080, 10, 3, None),
+            ScheduledStatusExtensionOutcome {
+                skip_reason: Some(ScheduledStatusExtensionSkipReason::StatusChildSentinel),
+                remaining_magnitude_word_12: 10,
+                current_actor_message_descriptor_index: None,
+                removal_call: None,
+                dos_return: 1,
+            }
+        );
+        assert_eq!(
+            resolve_scheduled_status_extension_event(
+                4,
+                RECORD_FLAG_DISABLED,
+                true,
+                9,
+                0,
+                10,
+                3,
+                None,
+            ),
+            ScheduledStatusExtensionOutcome {
+                skip_reason: Some(ScheduledStatusExtensionSkipReason::SourceActorInactive),
+                remaining_magnitude_word_12: 10,
+                current_actor_message_descriptor_index: None,
+                removal_call: None,
                 dos_return: 1,
             }
         );

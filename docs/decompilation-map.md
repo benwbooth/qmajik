@@ -2732,6 +2732,14 @@ translation.
     descriptor `+0x09 & 0x0008` suppresses timer scheduling. This scheduled
     removal path is separate from selector-143 timed-status decay, which decays
     child `word +0x12` directly.
+  - `30101` (DS `50d9`, 230B): scheduled status-extension event. It skips
+    sentinel child records (`child +0x0c == 0x0080`) and inactive source actors,
+    subtracts the event decrement word from child `+0x12` with raw 16-bit
+    wrapping arithmetic, removes the status child through `041d:2a22` only when
+    the result is exactly zero, and for the current actor only emits the
+    descriptor message from the following child when that child has kind
+    `0x0049`. `qmajik::game::trace::resolve_scheduled_status_extension_event`
+    captures this branch structure.
   - `33785` (DS `50d9`, 117B): fog-cloud callback selector 176. It skips inactive
     actors and sentinel trigger effects, rolls `one_to(4)` and emits no text on
     roll `1`; for the current actor only, it rolls `one_to(10)` and prints either
