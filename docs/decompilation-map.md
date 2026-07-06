@@ -4977,3 +4977,13 @@ category (addresses confirmed non-game by segment/opcode class):
     only the 25% path places a creature. The inner refinements (the depth
     < 6 gate at `0xD12A` and the `one_to(20)` vs 0xf split selecting
     `0xD13F`/`0xD162`/`0xD186` spawn variants) are the pinned next read.
+
+  - **Populator spawn variants resolved.** All three (`0xD13F`/`0xD162`/
+    `0xD186`) call the same creature spawner `17b6(9, 4, depth, -1,
+    count)` differing only in the count argument (0 / 2 / -1-rolled). The
+    depth gate (`0xD12A`: < 6) selects between the shallow pair variants
+    and the deep `0xD186` single/rolled variant — at the shipped game's
+    fixed depth 75 the populator ALWAYS takes `0xD186`, so the runtime's
+    one-creature spawn per 25% event is faithful for the actual game (the
+    shallow-depth pair variants are unreachable on this level and are
+    documented rather than wired).
