@@ -3227,11 +3227,14 @@ impl Game {
                 let Some(item) = self.inventory.get_mut(inventory_index) else {
                     return CommandOutcome::blocked("none");
                 };
+                // Oracle-observed create args (tools/oracle_item_leaves_
+                // check.py): {kind 0x4c, param 0, magnitude M, code 0x402,
+                // per-turn callback 57} — the on-hit poison applicator.
                 item.child_effects.push(StackableItemChildEffectRecord {
                     next_child_effect_record: None,
                     previous_child_effect_record: None,
                     effect_kind: 0x004c,
-                    callback_selector: 0,
+                    callback_selector: 57,
                     effect_flags: 0x0001,
                     effect_code: 0x0402,
                     effect_parameter: 0,

@@ -4594,3 +4594,11 @@ category (addresses confirmed non-game by segment/opcode class):
     at <= 0); clear-blindness clears the status `+0x30 & 0x80` bit exactly,
     with the not-blind case a no-op. Both agree with the runtime's wired
     models on every case.
+
+  - **Oracle coverage: cb14 poison-weapon + cb86 mend
+    (tools/oracle_item_leaves_check.py).** Poison-weapon's created child is
+    {kind 0x4c, param 0, magnitude M, code 0x402, per-turn callback 57} —
+    the runtime attached selector 0 (fixed to 57, the on-hit poison
+    applicator). Mend ADDS `50 - one_to(50 - M)` to the item condition byte
+    (`+0xa`; preset-10 probe: 10 -> 38 with the single decoded draw) —
+    matching the runtime's saturating add exactly.
