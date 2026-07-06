@@ -4001,3 +4001,15 @@ category (addresses confirmed non-game by segment/opcode class):
     flash the matching entities as persistent screen content
     (`detection_snapshots`), replaced when the tile is next seen live —
     exactly how the original's one-shot draws behave on a persistent screen.
+
+  - **Ball spells / sheet records (`0x3094C`, cb58/59/60 share one creator) —
+    decoded and wired.** Sound 14; radius = `magnitude / ball byte_03`; by
+    spell kind: fireball `0x804f` → record kind `0x803e` ` sheet of fire`,
+    cold ball `0x8051` → `0x803d` ` sheet of cold`, lightning ball `0x8050` →
+    `0x803f` ` sheet of lightning` (descriptors: d8 damage word `+0x19`,
+    touch-actor 35, resist codes fire `0x9`/cold `0x41`/lightning `0x50`,
+    projectile sprites 126/125/39); the creator then runs the AREA SWEEP
+    (`1de8:2e6e` = `0x20CEE`) with the sheet record — the balls are immediate
+    LOS-bounded area elemental damage, not persistent clouds. LIVE:
+    `Game::cast_area` swaps in the sheet descriptor for the actor dispatch on
+    tile sub-cbs 58/59/60.

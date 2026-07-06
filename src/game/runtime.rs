@@ -3414,8 +3414,25 @@ impl Game {
             if !line_of_sight(&self.map, cx, cy, vx, vy) {
                 continue;
             }
-            if descriptor.touch_actor_callback_selector != 0 {
-                let report = self.dispatch_bolt_impact(descriptor, victim, cast_level);
+            // The ball spells (tile sub-cbs 58/59/60, shared creator
+            // `0x3094C`) build a `sheet of fire/cold/lightning` record
+            // (0x803e/0x803d/0x803f: d8, touch-actor 35, per-element resist)
+            // and run the sweep with IT — immediate area elemental damage.
+            let effect_descriptor = match descriptor.touch_tile_callback_selector {
+                58 | 59 | 60 => {
+                    let sheet_index = match descriptor.descriptor_index {
+                        0x4f => 0x3e, // fireball -> sheet of fire
+                        0x51 => 0x3d, // cold ball -> sheet of cold
+                        0x50 => 0x3f, // lightning ball -> sheet of lightning
+                        other => other,
+                    };
+                    actor_status_effect_template_by_descriptor_index(sheet_index as i16)
+                        .unwrap_or(descriptor)
+                }
+                _ => descriptor,
+            };
+            if effect_descriptor.touch_actor_callback_selector != 0 {
+                let report = self.dispatch_bolt_impact(effect_descriptor, victim, cast_level);
                 if !report.is_empty() {
                     reports.push(report);
                 }
