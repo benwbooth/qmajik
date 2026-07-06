@@ -295,13 +295,14 @@ fn set_floor_material(map: &mut GameMap, x: i32, y: i32) -> bool {
         x: x as u16,
         y: y as u16,
     };
-    // The original's cell setter (`0af5:0a63`) writes 6 UNCONDITIONALLY —
-    // the word6==2 check in the rasterizer only sets the touches-corridor
-    // flag; corridor floors are overwritten with 6 (re-floored by the final
-    // normalization).
-    let was_floor = word6_of(map, x, y) == FLOOR;
+    // The cell setter (`0af5:0a63`, tail `0xBA1D`): a floor-2 tile SKIPS
+    // the 6-write (`jz 0xba47`) — corridor floors are preserved; the
+    // rasterizer's own ==2 check sets the touches-corridor flag.
+    if word6_of(map, x, y) == FLOOR {
+        return true;
+    }
     map.set_tile_word6(pos, FLOOR_MATERIAL);
-    was_floor
+    false
 }
 
 /// Write a hard core/pillar (`word6 = 8`) at a playable tile.

@@ -4865,3 +4865,13 @@ category (addresses confirmed non-game by segment/opcode class):
     omissions the shared rasterizer doesn't explain — `0x87e9`'s OWN fill
     loop (distinct from `0x8063`'s) is the pinned next read, with the
     offset-pattern extractor (scratchpad analysis) as the instrument.
+
+  - **Setter floor-skip confirmed by execution; prefix 1467 -> 1589.** The
+    cell setter's tail (`0xBA1D`: `cmp word6,2; jz` past the write) SKIPS
+    corridor floors — the earlier unconditional-6 change is reverted (the
+    skipped-point analysis against the walk's floor set proved every
+    "missing" disk write was a corridor tile). The timeline now agrees
+    through the first features and more corridor into write #1589, where
+    the next feature body diverges (orig: a column sweep at (9,5..8);
+    rust: scattered writes) — the per-feature-kind body verification
+    continues with the same offset-extraction instrument.
