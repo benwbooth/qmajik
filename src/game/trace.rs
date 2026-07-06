@@ -162,9 +162,10 @@ pub const STATUS_CHILD_CONTINUATION_FLAG_0C: u16 = 0x0001;
 /// Descriptor word `+0x09` bit `0x200`: on removal, mark every live actor tile
 /// dirty (`6d58` walks the actor list at `[0x13f]`).
 pub const STATUS_REMOVAL_FLAG_REDRAW_ACTORS: u16 = 0x0200;
-/// Descriptor word `+0x09` bit `0x400`: on removal for the current actor,
-/// recompute the whole map's visibility (`6dd0` calls `041d:2bb4`).
-pub const STATUS_REMOVAL_FLAG_RECOMPUTE_VISION: u16 = 0x0400;
+/// Descriptor word `+0x09` bit `0x400`: on removal for the current actor, mark
+/// the entire 100x50 tile map dirty for redraw (`6dd0` near-calls `0x6BB4` =
+/// `041d:29e4`, which loops `si < 0x64`, `di < 0x32` ORing tile byte `+1 |= 1`).
+pub const STATUS_REMOVAL_FLAG_REDRAW_WHOLE_MAP: u16 = 0x0400;
 pub const ACTOR_BODY_FIFTH_BAND_COUNT: i16 = 5;
 pub const ACTOR_TACTICAL_CHILD_EFFECT_FLAG: u16 = 0x8000;
 pub const ACTOR_TACTICAL_EFFECT_CANDIDATE_LIMIT: usize = 0x14;
@@ -531,8 +532,9 @@ pub struct StatusRemovalFlagClear {
     pub wear_off_message: bool,
     /// Every live actor's tile is marked dirty (`desc +0x09 & 0x200`).
     pub redraw_all_actors: bool,
-    /// The whole map's visibility is recomputed (`desc +0x09 & 0x400`).
-    pub recompute_current_actor_vision: bool,
+    /// The whole 100x50 map is marked dirty for redraw (`desc +0x09 & 0x400`,
+    /// near call to `0x6BB4`).
+    pub redraw_whole_map: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -2249,8 +2251,8 @@ pub fn resolve_scheduled_status_removal_event(
                     wear_off_message: descriptor.has_wear_off_message,
                     redraw_all_actors: descriptor.flags_word_09 & STATUS_REMOVAL_FLAG_REDRAW_ACTORS
                         != 0,
-                    recompute_current_actor_vision: descriptor.flags_word_09
-                        & STATUS_REMOVAL_FLAG_RECOMPUTE_VISION
+                    redraw_whole_map: descriptor.flags_word_09
+                        & STATUS_REMOVAL_FLAG_REDRAW_WHOLE_MAP
                         != 0,
                 });
             }
@@ -6703,7 +6705,7 @@ mod tests {
                     cleared_status_mask_30: 0,
                     wear_off_message: true,
                     redraw_all_actors: false,
-                    recompute_current_actor_vision: false,
+                    redraw_whole_map: false,
                 }],
                 unlinked_and_freed: true,
                 refreshed_current_actor: true,
@@ -6723,7 +6725,7 @@ mod tests {
             descriptor: Some(StatusRemovalDescriptor {
                 flags_word_09: STATUS_APPLIER_FLAG_SET_ACTOR_STATUS_FLAGS
                     | STATUS_REMOVAL_FLAG_REDRAW_ACTORS
-                    | STATUS_REMOVAL_FLAG_RECOMPUTE_VISION,
+                    | STATUS_REMOVAL_FLAG_REDRAW_WHOLE_MAP,
                 actor_flag_mask_word_17: ADVENTURE_RECORD_FLAG_BLINDNESS,
                 has_wear_off_message: false,
             }),
@@ -6737,7 +6739,7 @@ mod tests {
                     cleared_status_mask_30: ADVENTURE_RECORD_FLAG_BLINDNESS,
                     wear_off_message: false,
                     redraw_all_actors: true,
-                    recompute_current_actor_vision: true,
+                    redraw_whole_map: true,
                 }],
                 unlinked_and_freed: true,
                 refreshed_current_actor: true,

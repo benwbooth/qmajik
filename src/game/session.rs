@@ -424,7 +424,22 @@ impl Session {
 
     fn drain_sound_effects(&mut self, mut selectors: Vec<u16>) -> Vec<OriginalSoundEffect> {
         selectors.extend(self.game.take_queued_sound_selectors());
+        self.drain_status_messages();
         Self::effects_from_selectors(selectors)
+    }
+
+    /// Append messages raised below the player-action layer (the scheduled-event
+    /// pump's wear-off reports — the original prints them through `74e:30b` as
+    /// the events fire) to the status line.
+    fn drain_status_messages(&mut self) {
+        for message in self.game.take_queued_status_messages() {
+            if self.status.is_empty() {
+                self.status = message;
+            } else {
+                self.status.push_str("  ");
+                self.status.push_str(&message);
+            }
+        }
     }
 
     /// Apply a player movement step; drives the movement/combat/pickup/win-lose

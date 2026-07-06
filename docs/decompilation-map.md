@@ -2758,22 +2758,78 @@ translation.
     from the removed child (following the `+0x0c & 0x1` continuation link) and,
     for each `0x49`-kind record, clears the descriptor's actor flag masks —
     `+0x2d &= ~(desc +0x17)` when `desc +0x09 & 0x4000`, `+0x30 &= ~(desc +0x17)`
-    when `& 0x8000` — prints the wear-off message when `desc +0x1b/+0x1d` are
-    non-null, marks every live actor tile dirty when `& 0x200`, and recomputes
-    the whole map's visibility (`041d:2bb4`) when `& 0x400`. It then always
-    splices the child out of the effect list, frees it (`337f:0767`), and
-    refreshes the current actor's display (`3874:000a`).
+    when `& 0x8000` — prints the wear-off message `you are no longer as ` +
+    descriptor `+0x1b/+0x1d` (prefix at `4057:0x465`) when the pointer is
+    non-null, marks every live actor tile dirty when `& 0x200`, and marks the
+    entire 100x50 tile map dirty when `& 0x400` (near call to `0x6BB4` =
+    `041d:29e4`, `si<0x64` x `di<0x32`, tile byte `+1 |= 1`). NOTE: because the
+    whole chain walk is current-actor-gated (`0x6C33`), a MONSTER's expired
+    status leaves its `+0x2d`/`+0x30` bits set — an original quirk. The unlink
+    tail (`0x6DF3`) then always splices out the WHOLE chain segment (the child
+    through its last continuation-linked record: `C.prev.next = L.next`,
+    `L.next.prev = C.prev`, head fix-up on source `+0x8/+0xa`), frees it
+    (`337f:0767`), and refreshes the current actor's display (`3874:000a`).
     `qmajik::game::trace::resolve_scheduled_status_removal_event` captures this
-    branch structure.
+    branch structure; the LIVE runtime path is
+    `Game::fire_status_removal_event` + `Game::pump_scheduled_events`.
   - `30101` (DS `50d9`, 230B): scheduled status-extension event (callback
     selector `0xae`/174). It skips sentinel child records (`child +0x0c ==
     0x0080`) and inactive source actors, subtracts the event decrement word from
     child `+0x12` with raw 16-bit wrapping arithmetic, removes the status child
     through `041d:2a22` (`remove_status_child`, above) only when the result is
-    exactly zero, and for the current actor only emits the descriptor message
-    from the following child when that child has kind `0x0049`.
+    exactly zero, and for the current actor only emits `you are no longer as ` +
+    the descriptor message (prefix `50d9:0x13f` — the same string as the removal
+    prefix) from the following child when that child has kind `0x0049`.
     `qmajik::game::trace::resolve_scheduled_status_extension_event` captures this
-    branch structure.
+    branch structure; live path `Game::fire_status_extension_event`.
+  - **cb36 applier completions (beyond the earlier decode).** (1) After creating
+    the status child via `041d:2521` (prepend-to-effect-list, one record per
+    call), the applier creates a kind-`0x49` COMPANION record through
+    `21b3:00f9` (allocator: args → `+0x08`,`+0x10`,`+0x12`,`+0x0e`,`+0x0a`) with
+    `+0x12` = the descriptor index, inserts it AFTER the child via `21b3:01cb`
+    (insert-after), and sets the child's continuation flag `+0x0c |= 0x1`
+    (`0x2FF0E`) — this is the record `remove_status_child`'s chain walk and the
+    extension message read. The extension path (existing child found) skips
+    companion creation. (2) The applier tail (`0x2FFCC`) prints an APPLICATION
+    message when the descriptor message pointer is non-null: current actor →
+    `you are ` (`50d9:0x131`) + message; other actor → LOS check `041d:0ea1`
+    (current-actor pos vs source pos), then `the ` (`50d9:0xe3`) + monster name
+    (`0f48:005f`) + ` is ` (`50d9:0x13a`) + message. (3) Descriptor flag `0x200`
+    also marks every live actor tile dirty at APPLICATION time (`0x2FCD4`).
+  - **Scheduled-event pump details (`041d:2e6e`).** Called from the main game
+    loop at `0x4629` as `pump(turn [0x11e])` BEFORE the actor scheduler
+    (`041d:0577`), then the turn increments. An event fires only when its word
+    `+0x08` EQUALS the pump's turn argument. Dispatch: classifier `041d:2b61`
+    encodes which arg groups are non-null (`+0x16`→`0x1`, `+0x12`→`0x10`,
+    `+0x0e`→`0x100`, `+0x1a`→`0x200`) and a 10-key jump table (`cs:0x2f0c`,
+    keys 0/1/0x10/0x11/0x100/0x101/0x110/0x111/0x201/0x301) picks the
+    arg-push shape for `call far [4ca5:sel*4+0x16d1]`. Status events: normal
+    removal is key `0x101` → `handler(source, child)`; extension is key `0x301`
+    → `handler(source, child, decrement)`. After the handler: if it returned 0
+    AND event word `+0x0a` (interval) is non-zero, the event RESCHEDULES at
+    `turn + interval` (periodic events, e.g. the selector-`0xb1` global event
+    installed at new-game `0x460A` with delay `0x1388`); otherwise it is removed
+    from the queue (head `[0x131]`, prepend insertion at `0x6923`). The LIVE
+    runtime mirrors this in `Game::pump_scheduled_events` (called per world
+    tick from `creature_turns` before actors act), with `ScheduledStatusEvent`
+    records and prepend scheduling.
+  - **Status descriptor survey (stride-33 table `0x4CA50`, flag word `+0x09`).**
+    Real cb36 statuses decoded from the table: `0x8a` `blinded` (flags `0x9100`:
+    sets `+0x30 |= 0x80`, no-dup, suppress-param; timer scale 10); `0xac`
+    `stuck` (`+0x30 |= 0x40`, scale 40); `0x55` `airborne` (`+0x30 |= 0x10`);
+    `0x57` `buoyant` (`+0x30 |= 0x20`); `0x41` `invisible` (`+0x2d |= 0x20`);
+    `0x42` `able to see invisible` (`+0x2d |= 0x40`); `0x82` `clairvoyant`
+    (`+0x2d |= 0x08`); `0x9c` `freaked out` (`+0x2d |= 0x10`, scale 20); `0x0b`
+    `charmed` (child kind `0x30`, cb 37, scale 500). EXTENSION statuses (flag
+    `0x2`, folding magnitudes, wear-off names): `accurate`/`lethal`/`protected`/
+    `elusive` (`0x15`-`0x18`, scale 10), resistances (`poison/fire/cold/
+    lightning resistant`, `courageous`, `alert`), stat buffs/debuffs `0x69`-
+    `0x76` (`fast/strong/nimble/intelligent/wise/sturdy/cute` vs `slow/weak/
+    clumsy/stupid/foolish/frail/ugly`, effect codes `0x0406`-`0x0462`, scale
+    20), `infra-sensitive` (`0x4c`, scale 300), `able to control teleport`
+    (`0x8d`, scale 40), and hex debuffs `0x99`-`0x9b` (`clumsy/ineffective/
+    vulnerable`, codes `0x0408`-`0x040a`). Entries past `~0xb1` are code bytes,
+    not descriptors (table end).
   - `33785` (DS `50d9`, 117B): fog-cloud callback selector 176. It skips inactive
     actors and sentinel trigger effects, rolls `one_to(4)` and emits no text on
     roll `1`; for the current actor only, it rolls `one_to(10)` and prints either

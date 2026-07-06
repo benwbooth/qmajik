@@ -99,7 +99,8 @@ use crate::game::trace::{
     ADVENTURE_EFFECT_CALLBACK_FEAR_TURN_AWAY_SELECTOR,
     ADVENTURE_EFFECT_CALLBACK_REGENERATE_HIT_POINTS_SELECTOR,
     ADVENTURE_EFFECT_CALLBACK_RESTORE_MAGIC_ENERGY_SELECTOR,
-    ADVENTURE_EFFECT_CALLBACK_RUNNING_AWAY_STATUS_SELECTOR,
+    ADVENTURE_EFFECT_CALLBACK_RUNNING_AWAY_STATUS_SELECTOR, STATUS_EXTENSION_EVENT_SELECTOR,
+    STATUS_REMOVAL_NORMAL_EVENT_SELECTOR,
 };
 use crate::original::adventure_object_tables::AdventureObjectOriginalSpawnTables;
 
@@ -894,10 +895,18 @@ struct ActorStatusEffectTemplate {
     /// low byte is ORed into actor `+0x2d` or `+0x30`; otherwise the whole word is
     /// copied into child effect-score code `+0x0e`.
     actor_flag_mask_or_effect_code: u16,
-    /// Descriptor word `+0x19`, used by the damage/effect application tail.
-    damage_multiplier: i16,
+    /// Descriptor word `+0x19`: the removal-event delay scale. The applier
+    /// (`0x2FC35`) schedules the status removal at `turn + word_19 *
+    /// trigger_magnitude` (unsigned 16-bit multiply, low word kept); it applies
+    /// no damage anywhere in the routine.
+    removal_timer_scale: u16,
     /// Descriptor word `+0x1f`, copied into child callback word `+0x0a`.
     child_callback_selector: u16,
+    /// Descriptor far pointer `+0x1b/+0x1d`: the status name string, used by the
+    /// application message (`"you are "` / `"the <name> is "` + this, `0x2FFCC`)
+    /// and the wear-off/extension messages (`"you are no longer as "` + this,
+    /// `0x6CEB` / `0x30172`). `None` when the descriptor pointer is null.
+    status_name: Option<&'static str>,
 }
 
 impl ActorStatusEffectTemplate {
@@ -907,8 +916,8 @@ impl ActorStatusEffectTemplate {
 }
 
 /// cb36 descriptor `0x809c`: flags `0x5440`, child kind `0x0096`,
-/// parameter `0x1009`, actor state mask `0x10`, damage multiplier `20`, and
-/// callback selector `0`.
+/// parameter `0x1009`, actor state mask `0x10`, removal timer scale `20`,
+/// callback selector `0`, status name `"freaked out"` (descriptor `+0x1b/+0x1d`).
 const HEX_HALLUCINATION_STATUS_DESCRIPTOR: ActorStatusEffectTemplate = ActorStatusEffectTemplate {
     descriptor_index: 0x009c,
     flags: EFFECT_TEMPLATE_FLAG_SET_ACTOR_STATE_FLAGS
@@ -918,22 +927,24 @@ const HEX_HALLUCINATION_STATUS_DESCRIPTOR: ActorStatusEffectTemplate = ActorStat
     child_kind: 0x0096,
     child_parameter: 0x1009,
     actor_flag_mask_or_effect_code: ACTOR_STATE_CONFUSED_HALLUCINATING as u16,
-    damage_multiplier: 20,
+    removal_timer_scale: 20,
     child_callback_selector: 0,
+    status_name: Some("freaked out"),
 };
 /// cb36 descriptor `0x800b`: a charm/status child. Flags `0x1100` return
 /// early if kind `0x0030` already exists and suppress parameter copy; descriptor word
 /// `+0x17 == 0x03fe` is copied as the child effect-score code, word `+0x19 ==
-/// 500` drives the effect tail, and callback selector `37` is the charmed
-/// random-step callback.
+/// 500` scales the removal-event delay, callback selector `37` is the charmed
+/// random-step callback, and the status name is `"charmed"`.
 const CHARM_STATUS_DESCRIPTOR: ActorStatusEffectTemplate = ActorStatusEffectTemplate {
     descriptor_index: 0x000b,
     flags: EFFECT_TEMPLATE_FLAG_NO_DUPLICATE_CHILD | EFFECT_TEMPLATE_FLAG_SUPPRESS_CHILD_PARAMETER,
     child_kind: 0x0030,
     child_parameter: 0x1009,
     actor_flag_mask_or_effect_code: 0x03fe,
-    damage_multiplier: 500,
+    removal_timer_scale: 500,
     child_callback_selector: ADVENTURE_EFFECT_CALLBACK_CHARMED_RANDOM_STEP_SELECTOR,
+    status_name: Some("charmed"),
 };
 
 fn actor_status_effect_template_by_descriptor_index(
@@ -945,6 +956,38 @@ fn actor_status_effect_template_by_descriptor_index(
         0x000b => Some(CHARM_STATUS_DESCRIPTOR),
         _ => None,
     }
+}
+
+/// Status application message prefixes (`0x2FFCC` tail of the cb36 applier):
+/// current actor gets `"you are "` + status name (`50d9:0x131`); another actor
+/// in the current actor's line of sight gets `"the "` + name + `" is "` + status
+/// (`50d9:0x00e3` / `50d9:0x013a`).
+const STATUS_APPLIED_TO_YOU_PREFIX: &str = "you are ";
+const STATUS_APPLIED_TO_OTHER_PREFIX: &str = "the ";
+const STATUS_APPLIED_TO_OTHER_INFIX: &str = " is ";
+/// Wear-off / extension-decrement message prefix (`4057:0x465` in
+/// `remove_status_child`, and the identical string `50d9:0x13f` in the
+/// scheduled extension handler `0x30101`).
+const STATUS_WEARS_OFF_PREFIX: &str = "you are no longer as ";
+
+/// One scheduled-event record (`041d:26de`, queue head `[0x131]`). The runtime
+/// carries only the status-event selectors; the event pump (`041d:2e6e`) fires a
+/// record when its word `+0x08` equals the current turn and removes it (status
+/// events have no periodic interval word `+0x0a`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ScheduledStatusEvent {
+    /// Event word `+0x08`: the exact world tick this event fires on.
+    pub fire_tick: u16,
+    /// Event word `+0x0c`: the callback selector into table `0x4E121` —
+    /// `0x8e` normal removal (`remove_status_child`, `0x6BF2`) or `0xae`
+    /// extension decrement (`0x30101`).
+    pub selector: u16,
+    /// Event far pointer `+0x16/+0x18`: the source actor.
+    pub source_actor: usize,
+    /// Event far pointer `+0x0e/+0x10`: the status child, by record identity.
+    pub status_child_record_id: u32,
+    /// Event word `+0x1a`: the extension decrement subtracted from child `+0x12`.
+    pub decrement: u16,
 }
 
 const FOG_MESSAGE_ROLL_LIMIT: u16 = 4;
@@ -1131,8 +1174,14 @@ impl ActorRecord {
 /// `code` (`+0x0e`), parameter (`+0x10`), and magnitude/status word (`+0x12`);
 /// selector `80` also uses target-link words `+0c/+0e` and `+10/+12`. The live
 /// runtime keeps those separate instead of reusing one generic field.
-/// Some cb36 status children also own actor state/status flag bits; the status tick
-/// clears those bits when their timer expires or selector `143` removes the record.
+///
+/// cb36 status children expire through the scheduled-event queue (`041d:26de` /
+/// pump `041d:2e6e`), not a per-turn countdown: the applier schedules a removal
+/// event pointing at the child, and the event finds it again via [`Self::record_id`]
+/// (the Rust stand-in for the original's far pointer to the record). The applier
+/// also links a kind-`0x49` companion record carrying the status descriptor index
+/// ([`Self::status_companion`] here); `remove_status_child` (`0x6BF2`) reads
+/// that companion to clear the actor flag bits and print the wear-off message.
 #[derive(Debug, Clone, Copy)]
 pub struct ChildEffect {
     pub kind: u16,
@@ -1142,9 +1191,26 @@ pub struct ChildEffect {
     pub code: u16,
     pub parameter: u16,
     pub magnitude: i16,
-    pub duration: i16,
+    /// Unique record identity for scheduled events (original: the record's far
+    /// pointer). `0` = never referenced by an event.
+    pub record_id: u32,
+    /// The kind-`0x49` companion record the applier links after the child
+    /// (`0x2FEE6`, continuation flag `+0x0c |= 0x1`), when this child was
+    /// created by the cb36 status applier.
+    pub status_companion: Option<StatusCompanion>,
     pub state_flags_to_clear: u8,
     pub status_flags_to_clear: u8,
+}
+
+/// The kind-`0x49` companion record: its word `+0x12` holds the status
+/// descriptor index, through which `remove_status_child` (`0x6BF2`) and the
+/// extension handler (`0x30101`) reach the descriptor's message string
+/// (`+0x1b/+0x1d`) and flag data. The name is resolved at creation time since
+/// descriptors are immutable.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct StatusCompanion {
+    pub descriptor_index: u16,
+    pub status_name: Option<&'static str>,
 }
 
 /// The player actor type id.
@@ -1194,6 +1260,16 @@ pub struct Game {
     /// kept as original selector numbers so the session can route them through
     /// the PC-speaker synthesizer without modeling DOS speaker I/O.
     queued_sound_selectors: Vec<u16>,
+    /// The scheduled-event queue (`041d:26de` records, head `[0x131]`). New
+    /// events are prepended, matching the original head insertion (`0x6923`);
+    /// the pump walks head-first.
+    pub scheduled_events: Vec<ScheduledStatusEvent>,
+    /// Monotonic child-record identity source (the Rust stand-in for the
+    /// original's record far pointers referenced by scheduled events).
+    next_child_record_id: u32,
+    /// Messages raised below the player-action layer (the original prints these
+    /// through `74e:30b` as they happen); drained by the session after a turn.
+    queued_status_messages: Vec<String>,
 }
 
 fn monster_body_effect_score_template(
@@ -1305,6 +1381,9 @@ impl Game {
             world_tick: 0,
             experience: 0,
             queued_sound_selectors: Vec::new(),
+            scheduled_events: Vec::new(),
+            next_child_record_id: 1,
+            queued_status_messages: Vec::new(),
         };
         // Starting equipment carried in the pack (`0x39F6B`+): 1 weapon (kind 2),
         // 4 armor (kind 3), 5 early jewelry variants, then 5 variants from the
@@ -2004,9 +2083,12 @@ impl Game {
         }
     }
 
-    /// cb36 hex/status applier (`0x2FC35`): descriptor-driven status child plus
-    /// the generic effect tail. The triggering child word `+08` supplies the
-    /// stride-33 descriptor index after masking off the high bit.
+    /// cb36 hex/status applier (`0x2FC35`): applies the descriptor-selected
+    /// status child to the target and schedules its removal event. The routine
+    /// deals NO damage — its only player-visible output is the application
+    /// message ("the <name> is freaked out" for a visible target). The
+    /// triggering child word `+08` supplies the stride-33 descriptor index
+    /// after masking off the high bit.
     fn effect_spell_hex(&mut self, descriptor_index: i16, m: i16) -> String {
         let Some(t) = self.nearest_visible_monster() else {
             return "there is no target in sight".to_string();
@@ -2015,19 +2097,8 @@ impl Game {
         else {
             return "the spell fizzles".to_string();
         };
-        let dmg =
-            (template.damage_multiplier as i32 * m as i32 / 20).clamp(1, i16::MAX as i32) as i16;
-        let name = self.actor_display_name(t);
-        if !self.apply_actor_status_effect_template(t, template, m) {
-            return String::new();
-        }
-        self.actors[t].hit_points -= dmg;
-        if self.actors[t].hit_points <= 0 {
-            let death = self.resolve_actor_death(self.player, t);
-            append_actor_death_side_effects(format!("the hex withers the {name}!"), death)
-        } else {
-            format!("you hex the {name} ({dmg} dmg)")
-        }
+        self.apply_actor_status_effect_template(t, template, m)
+            .unwrap_or_default()
     }
 
     /// cb176 fog cloud (`0x33785`): message-only. One in four calls emits no
@@ -2044,6 +2115,9 @@ impl Game {
         }
     }
 
+    /// The applier's magnitude transform (`0x2FD74`..`0x2FDDF`), with the
+    /// original 16-bit arithmetic: signed `idiv` for `/10 + 1`, wrapping shifts
+    /// for `*4`, wrapping negate.
     fn actor_status_template_magnitude(flags: u16, triggering_magnitude: i16) -> i16 {
         let mut magnitude = if flags & EFFECT_TEMPLATE_FLAG_DURATION_DIVIDE_BY_TEN_PLUS_ONE != 0 {
             triggering_magnitude / 10 + 1
@@ -2051,97 +2125,242 @@ impl Game {
             triggering_magnitude
         };
         if flags & EFFECT_TEMPLATE_FLAG_DURATION_TIMES_FOUR != 0 {
-            magnitude = magnitude.saturating_mul(4);
+            magnitude = magnitude.wrapping_mul(4);
         }
         if flags & EFFECT_TEMPLATE_FLAG_NEGATE_DURATION != 0 {
-            magnitude = magnitude.saturating_neg();
+            magnitude = magnitude.wrapping_neg();
         }
         magnitude
     }
 
-    fn actor_status_template_timer_duration(
-        template: ActorStatusEffectTemplate,
-        triggering_magnitude: i16,
-        magnitude: i16,
-    ) -> i16 {
-        if template.flags & EFFECT_TEMPLATE_FLAG_SKIP_TIMER_SCHEDULING != 0 {
-            return magnitude;
-        }
-        if template.damage_multiplier <= 0 {
-            return magnitude;
-        }
-        i32::from(template.damage_multiplier)
-            .saturating_mul(i32::from(triggering_magnitude))
-            .clamp(0, i32::from(i16::MAX)) as i16
-    }
-
+    /// cb36 status applier (`0x2FC35`). Applies the descriptor-selected status
+    /// child to `actor_index` (the applier's "source" actor), schedules the
+    /// removal event, and returns the application message — `None` on the
+    /// no-duplicate early return, which is silent in the original.
     fn apply_actor_status_effect_template(
         &mut self,
         actor_index: usize,
         template: ActorStatusEffectTemplate,
         triggering_magnitude: i16,
-    ) -> bool {
+    ) -> Option<String> {
         let actor = &mut self.actors[actor_index];
+        // Flag `0x1000` (`0x2FC81`): return before any work if the child kind
+        // already exists — no message, no timer.
         if template.flags & EFFECT_TEMPLATE_FLAG_NO_DUPLICATE_CHILD != 0
             && actor
                 .child_effects
                 .iter()
                 .any(|effect| effect.kind == template.child_kind)
         {
-            return false;
+            return None;
         }
 
         let magnitude = Self::actor_status_template_magnitude(template.flags, triggering_magnitude);
-        let duration =
-            Self::actor_status_template_timer_duration(template, triggering_magnitude, magnitude);
+        let mut record_id = 0;
+        let mut extended_existing = false;
+        // Flag `0x2` (`0x2FD38`): fold the transformed magnitude into an
+        // existing child of the same kind (raw 16-bit add, `0x2FDEC`).
         if template.flags & EFFECT_TEMPLATE_FLAG_EXTEND_EXISTING_CHILD != 0 {
             if let Some(effect) = actor
                 .child_effects
                 .iter_mut()
                 .find(|effect| effect.kind == template.child_kind)
             {
-                effect.magnitude = effect.magnitude.saturating_add(magnitude);
-                if effect.duration >= 0 {
-                    effect.duration = effect.duration.saturating_add(duration);
-                }
-                return true;
+                effect.magnitude = effect.magnitude.wrapping_add(magnitude);
+                record_id = effect.record_id;
+                extended_existing = true;
             }
         }
 
-        let mut state_flags_to_clear = 0;
-        let mut status_flags_to_clear = 0;
-        let effect_code = if template.flags & EFFECT_TEMPLATE_FLAG_SET_ACTOR_STATE_FLAGS != 0 {
-            let actor_flag_mask = template.actor_flag_mask();
-            actor.state_flags |= actor_flag_mask;
-            state_flags_to_clear = actor_flag_mask;
-            0
-        } else if template.flags & EFFECT_TEMPLATE_FLAG_SET_ACTOR_STATUS_FLAGS != 0 {
-            let actor_flag_mask = template.actor_flag_mask();
-            actor.status_flags |= actor_flag_mask;
-            status_flags_to_clear = actor_flag_mask;
-            0
-        } else {
-            template.actor_flag_mask_or_effect_code
-        };
-        let parameter = if template.flags & EFFECT_TEMPLATE_FLAG_SUPPRESS_CHILD_PARAMETER != 0 {
-            0
-        } else {
-            template.child_parameter
-        };
+        if !extended_existing {
+            let mut state_flags_to_clear = 0;
+            let mut status_flags_to_clear = 0;
+            let effect_code = if template.flags & EFFECT_TEMPLATE_FLAG_SET_ACTOR_STATE_FLAGS != 0 {
+                let actor_flag_mask = template.actor_flag_mask();
+                actor.state_flags |= actor_flag_mask;
+                state_flags_to_clear = actor_flag_mask;
+                0
+            } else if template.flags & EFFECT_TEMPLATE_FLAG_SET_ACTOR_STATUS_FLAGS != 0 {
+                let actor_flag_mask = template.actor_flag_mask();
+                actor.status_flags |= actor_flag_mask;
+                status_flags_to_clear = actor_flag_mask;
+                0
+            } else {
+                template.actor_flag_mask_or_effect_code
+            };
+            let parameter = if template.flags & EFFECT_TEMPLATE_FLAG_SUPPRESS_CHILD_PARAMETER != 0 {
+                0
+            } else {
+                template.child_parameter
+            };
 
-        actor.child_effects.push(ChildEffect {
-            kind: template.child_kind,
-            callback_selector: template.child_callback_selector,
-            pending_target_record_index: None,
-            active_target_record_index: None,
-            code: effect_code,
-            parameter,
-            magnitude,
-            duration,
-            state_flags_to_clear,
-            status_flags_to_clear,
-        });
-        true
+            record_id = self.next_child_record_id;
+            self.next_child_record_id += 1;
+            // The applier also links a kind-`0x49` companion record carrying the
+            // descriptor index (`0x2FEE6`..`0x2FF16`, child `+0x0c |= 0x1`);
+            // `status_companion` models that companion record.
+            self.actors[actor_index].child_effects.push(ChildEffect {
+                kind: template.child_kind,
+                callback_selector: template.child_callback_selector,
+                pending_target_record_index: None,
+                active_target_record_index: None,
+                code: effect_code,
+                parameter,
+                magnitude,
+                record_id,
+                status_companion: Some(StatusCompanion {
+                    descriptor_index: template.descriptor_index,
+                    status_name: template.status_name,
+                }),
+                state_flags_to_clear,
+                status_flags_to_clear,
+            });
+        }
+
+        // Timer scheduling (`0x2FF17`): the triggering effect's `+0x0c & 0x8`
+        // (not modeled by runtime callers) or descriptor `+0x09 & 0x8` skips it;
+        // extension statuses schedule selector `0xae` with the added magnitude
+        // as the event decrement, ordinary statuses selector `0x8e`. Delay is
+        // `descriptor +0x19 * trigger +0x12` (unsigned 16-bit mul, low word).
+        if template.flags & EFFECT_TEMPLATE_FLAG_SKIP_TIMER_SCHEDULING == 0 {
+            let delay = template
+                .removal_timer_scale
+                .wrapping_mul(triggering_magnitude as u16);
+            let extends = template.flags & EFFECT_TEMPLATE_FLAG_EXTEND_EXISTING_CHILD != 0;
+            self.schedule_status_event(ScheduledStatusEvent {
+                fire_tick: self.world_tick.wrapping_add(delay),
+                selector: if extends {
+                    STATUS_EXTENSION_EVENT_SELECTOR
+                } else {
+                    STATUS_REMOVAL_NORMAL_EVENT_SELECTOR
+                },
+                source_actor: actor_index,
+                status_child_record_id: record_id,
+                decrement: if extends { magnitude as u16 } else { 0 },
+            });
+        }
+
+        // Application message (`0x2FFCC`): the current actor reads "you are X";
+        // another actor in the current actor's line of sight reads "the N is X".
+        // A null descriptor message stays silent.
+        let name = template.status_name?;
+        if actor_index == self.player {
+            Some(format!("{STATUS_APPLIED_TO_YOU_PREFIX}{name}"))
+        } else if self.actor_visible_to_player(actor_index) {
+            let monster = self.actor_display_name(actor_index);
+            Some(format!(
+                "{STATUS_APPLIED_TO_OTHER_PREFIX}{monster}{STATUS_APPLIED_TO_OTHER_INFIX}{name}"
+            ))
+        } else {
+            Some(String::new())
+        }
+    }
+
+    /// Prepend an event to the scheduled-event queue — the original inserts at
+    /// the head `[0x131]` (`0x6923`) and the pump walks head-first.
+    fn schedule_status_event(&mut self, event: ScheduledStatusEvent) {
+        self.scheduled_events.insert(0, event);
+    }
+
+    /// The scheduled-event pump (`041d:2e6e`, called by the main loop at
+    /// `0x4629` before the actor scheduler each turn). Fires every event whose
+    /// fire word `+0x08` equals the current turn; status events carry no
+    /// periodic interval, so a fired event is always removed from the queue.
+    fn pump_scheduled_events(&mut self) {
+        let mut index = 0;
+        while index < self.scheduled_events.len() {
+            if self.scheduled_events[index].fire_tick != self.world_tick {
+                index += 1;
+                continue;
+            }
+            let event = self.scheduled_events.remove(index);
+            let message = match event.selector {
+                STATUS_REMOVAL_NORMAL_EVENT_SELECTOR => {
+                    self.fire_status_removal_event(event.source_actor, event.status_child_record_id)
+                }
+                STATUS_EXTENSION_EVENT_SELECTOR => self.fire_status_extension_event(
+                    event.source_actor,
+                    event.status_child_record_id,
+                    event.decrement,
+                ),
+                _ => None,
+            };
+            if let Some(message) = message {
+                if !message.is_empty() {
+                    self.queued_status_messages.push(message);
+                }
+            }
+        }
+    }
+
+    /// `remove_status_child` (`0x6BF2` = `041d:2a22`), fired by scheduled event
+    /// selector `0x8e` and tail-called by the extension handler at zero. Skips
+    /// inactive sources and vanished children; for the CURRENT ACTOR ONLY it
+    /// clears the companion descriptor's actor flag bits and reports
+    /// "you are no longer as X" — a monster's expired status keeps its `+0x2d`/
+    /// `+0x30` bits set, an original quirk preserved here. The child is always
+    /// unlinked.
+    fn fire_status_removal_event(
+        &mut self,
+        source_actor: usize,
+        status_child_record_id: u32,
+    ) -> Option<String> {
+        let actor = self.actors.get(source_actor)?;
+        if actor.state_flags & ACTOR_STATE_INACTIVE != 0 {
+            return None;
+        }
+        let child_index = actor
+            .child_effects
+            .iter()
+            .position(|effect| effect.record_id == status_child_record_id)?;
+        let child = self.actors[source_actor].child_effects.remove(child_index);
+        if source_actor != self.player {
+            return None;
+        }
+        self.actors[source_actor].state_flags &= !child.state_flags_to_clear;
+        self.actors[source_actor].status_flags &= !child.status_flags_to_clear;
+        let name = child.status_companion?.status_name?;
+        Some(format!("{STATUS_WEARS_OFF_PREFIX}{name}"))
+    }
+
+    /// The scheduled status-extension event (`0x30101`), selector `0xae`: raw
+    /// 16-bit subtract of the event decrement from the child's magnitude word;
+    /// removal through `remove_status_child` only on exactly zero, otherwise the
+    /// current actor reads "you are no longer as X" from the kind-`0x49`
+    /// companion's descriptor.
+    fn fire_status_extension_event(
+        &mut self,
+        source_actor: usize,
+        status_child_record_id: u32,
+        decrement: u16,
+    ) -> Option<String> {
+        let actor = self.actors.get(source_actor)?;
+        if actor.state_flags & ACTOR_STATE_INACTIVE != 0 {
+            return None;
+        }
+        let child_index = actor
+            .child_effects
+            .iter()
+            .position(|effect| effect.record_id == status_child_record_id)?;
+        let child = &mut self.actors[source_actor].child_effects[child_index];
+        let remaining = (child.magnitude as u16).wrapping_sub(decrement);
+        child.magnitude = remaining as i16;
+        if remaining == 0 {
+            return self.fire_status_removal_event(source_actor, status_child_record_id);
+        }
+        if source_actor != self.player {
+            return None;
+        }
+        let name = self.actors[source_actor].child_effects[child_index]
+            .status_companion?
+            .status_name?;
+        Some(format!("{STATUS_WEARS_OFF_PREFIX}{name}"))
+    }
+
+    /// Drain messages raised below the player-action layer (event-pump wear-off
+    /// reports and the like).
+    pub fn take_queued_status_messages(&mut self) -> Vec<String> {
+        std::mem::take(&mut self.queued_status_messages)
     }
 
     /// cb84 thief steal (`0x2ADE5`): `roll(100) < skill` to lift an item from the
@@ -2852,7 +3071,8 @@ impl Game {
             code: child_effect.word_0e,
             parameter: child_effect.word_10,
             magnitude: child_effect.word_12 as i16,
-            duration: -1,
+            record_id: 0,
+            status_companion: None,
             state_flags_to_clear: 0,
             status_flags_to_clear: 0,
         });
@@ -4264,13 +4484,16 @@ impl Game {
     /// The turn scheduler (`0x4747`): the player just acted, so schedule its next
     /// turn by that action's resolved delay, then advance the world tick-by-tick
     /// to it. Creatures act whenever their `sched_next` comes due and then
-    /// re-schedule by their own `move_delay`.
+    /// re-schedule by their own `move_delay`. Each tick pumps the scheduled-event
+    /// queue first, mirroring the main loop at `0x4629` (pump `041d:2e9e`, then
+    /// the actor scheduler `041d:0577`, then the turn increment).
     fn creature_turns(&mut self, player_delay: u16) {
         self.tick_effects();
         let next_player_tick = self.world_tick.wrapping_add(player_delay);
         self.actors[self.player].sched_next = next_player_tick;
         while self.world_tick != next_player_tick {
             self.world_tick = self.world_tick.wrapping_add(1);
+            self.pump_scheduled_events();
             for i in 0..self.actors.len() {
                 if i == self.player || self.actors[i].hit_points <= 0 {
                     continue;
@@ -4291,8 +4514,10 @@ impl Game {
     }
 
     /// The per-turn status-effect tick: regen the player's magic energy (scheduler
-    /// `recovery/6 + 1 ≈ 3` per turn, clamped to max), then decrement each actor's
-    /// timed child effects and drop those that expire (`duration < 0` = permanent).
+    /// `recovery/6 + 1 ≈ 3` per turn, clamped to max), then run selector-143
+    /// timed-status decay on each actor's child effects. cb36 status children do
+    /// NOT count down here — their removal is event-driven through the scheduled
+    /// queue ([`Self::pump_scheduled_events`]), matching the original.
     fn tick_effects(&mut self) {
         let p = &mut self.actors[self.player];
         if p.magic_energy < p.max_magic_energy {
@@ -4311,18 +4536,8 @@ impl Game {
                         expired_status_flags |= e.status_flags_to_clear;
                         return false;
                     }
-                    return true;
                 }
-                if e.duration < 0 {
-                    return true;
-                }
-                e.duration -= 1;
-                let still_active = e.duration > 0;
-                if !still_active {
-                    expired_state_flags |= e.state_flags_to_clear;
-                    expired_status_flags |= e.status_flags_to_clear;
-                }
-                still_active
+                true
             });
             let active_state_flags = a
                 .child_effects
@@ -4896,7 +5111,8 @@ mod tests {
             code: 0,
             parameter: 0,
             magnitude: 1,
-            duration: -1,
+            record_id: 0,
+            status_companion: None,
             state_flags_to_clear: 0,
             status_flags_to_clear: 0,
         }
@@ -5817,7 +6033,8 @@ mod tests {
                 code: 0,
                 parameter: 0,
                 magnitude: 1,
-                duration: -1,
+                record_id: 0,
+                status_companion: None,
                 state_flags_to_clear: 0,
                 status_flags_to_clear: 0,
             },
@@ -5829,7 +6046,8 @@ mod tests {
                 code: 0,
                 parameter: 0,
                 magnitude: 2,
-                duration: -1,
+                record_id: 0,
+                status_companion: None,
                 state_flags_to_clear: 0,
                 status_flags_to_clear: 0,
             },
@@ -5841,7 +6059,8 @@ mod tests {
                 code: 0,
                 parameter: 0,
                 magnitude: 3,
-                duration: -1,
+                record_id: 0,
+                status_companion: None,
                 state_flags_to_clear: 0,
                 status_flags_to_clear: 0,
             },
@@ -5853,7 +6072,8 @@ mod tests {
                 code: 0,
                 parameter: 0,
                 magnitude: 4,
-                duration: -1,
+                record_id: 0,
+                status_companion: None,
                 state_flags_to_clear: 0,
                 status_flags_to_clear: 0,
             },
@@ -5865,7 +6085,8 @@ mod tests {
                 code: 0,
                 parameter: 0,
                 magnitude: 5,
-                duration: -1,
+                record_id: 0,
+                status_companion: None,
                 state_flags_to_clear: 0,
                 status_flags_to_clear: 0,
             },
@@ -5918,7 +6139,8 @@ mod tests {
             code: 0,
             parameter: 0,
             magnitude: 1,
-            duration: -1,
+            record_id: 0,
+            status_companion: None,
             state_flags_to_clear: 0,
             status_flags_to_clear: 0,
         });
@@ -6902,9 +7124,16 @@ mod tests {
         c.max_hit_points = 5000;
         game.actors.push(c);
 
+        let tick_at_cast = game.world_tick;
         let msg = game.effect_spell_hex(0x809c_u16 as i16, 20);
 
-        assert!(msg.contains("hex"), "hex message: {msg}");
+        // Applier tail `0x2FFCC`: a visible non-current actor reads
+        // "the <name> is <status>"; the routine deals no damage.
+        assert!(
+            msg.starts_with("the ") && msg.ends_with(" is freaked out"),
+            "application message: {msg}"
+        );
+        assert_eq!(game.actors[1].hit_points, 5000, "cb36 deals no damage");
         let target = &game.actors[1];
         assert_ne!(
             target.state_flags & ACTOR_STATE_CONFUSED_HALLUCINATING,
@@ -6924,12 +7153,31 @@ mod tests {
         assert_eq!(effect.code, 0);
         assert_eq!(effect.parameter, 0x1009);
         assert_eq!(effect.callback_selector, 0);
-        assert_eq!(HEX_HALLUCINATION_STATUS_DESCRIPTOR.damage_multiplier, 20);
-        assert_eq!(effect.duration, 400);
+        assert_eq!(HEX_HALLUCINATION_STATUS_DESCRIPTOR.removal_timer_scale, 20);
         assert_eq!(effect.magnitude, 3);
+        assert_eq!(
+            effect.status_companion,
+            Some(StatusCompanion {
+                descriptor_index: 0x009c,
+                status_name: Some("freaked out"),
+            })
+        );
+        assert_ne!(effect.record_id, 0);
         assert_eq!(
             effect.state_flags_to_clear,
             ACTOR_STATE_CONFUSED_HALLUCINATING
+        );
+        // Removal scheduled at `turn + desc.+0x19 * trigger.+0x12` = +400 with
+        // selector 0x8e (`0x2FF91`).
+        assert_eq!(
+            game.scheduled_events,
+            vec![ScheduledStatusEvent {
+                fire_tick: tick_at_cast.wrapping_add(400),
+                selector: STATUS_REMOVAL_NORMAL_EVENT_SELECTOR,
+                source_actor: 1,
+                status_child_record_id: effect.record_id,
+                decrement: 0,
+            }]
         );
     }
 
@@ -6944,9 +7192,13 @@ mod tests {
         c.max_hit_points = 5000;
         game.actors.push(c);
 
+        let tick_at_cast = game.world_tick;
         let msg = game.effect_spell_hex(0x800b_u16 as i16, 20);
 
-        assert!(msg.contains("hex"), "hex message: {msg}");
+        assert!(
+            msg.starts_with("the ") && msg.ends_with(" is charmed"),
+            "application message: {msg}"
+        );
         let target = &game.actors[1];
         assert_eq!(target.state_flags & ACTOR_STATE_CONFUSED_HALLUCINATING, 0);
         let effect = target
@@ -6955,7 +7207,7 @@ mod tests {
             .find(|e| e.kind == CHARM_STATUS_DESCRIPTOR.child_kind)
             .expect("charm status child");
         assert_eq!(CHARM_STATUS_DESCRIPTOR.descriptor_index, 0x000b);
-        assert_eq!(CHARM_STATUS_DESCRIPTOR.damage_multiplier, 500);
+        assert_eq!(CHARM_STATUS_DESCRIPTOR.removal_timer_scale, 500);
         assert_eq!(effect.code, 0x03fe);
         assert_eq!(effect.parameter, 0);
         assert_eq!(
@@ -6963,9 +7215,20 @@ mod tests {
             ADVENTURE_EFFECT_CALLBACK_CHARMED_RANDOM_STEP_SELECTOR
         );
         assert_eq!(effect.magnitude, 20);
-        assert_eq!(effect.duration, 10_000);
         assert_eq!(effect.state_flags_to_clear, 0);
         assert_eq!(effect.status_flags_to_clear, 0);
+        // Charm (no extend flag) also schedules a one-shot 0x8e removal at
+        // `turn + 500 * 20`.
+        assert_eq!(
+            game.scheduled_events,
+            vec![ScheduledStatusEvent {
+                fire_tick: tick_at_cast.wrapping_add(10_000),
+                selector: STATUS_REMOVAL_NORMAL_EVENT_SELECTOR,
+                source_actor: 1,
+                status_child_record_id: effect.record_id,
+                decrement: 0,
+            }]
+        );
     }
 
     #[test]
@@ -6984,7 +7247,11 @@ mod tests {
             code: 0,
             parameter: 0x1009,
             magnitude: 3,
-            duration: 400,
+            record_id: 0,
+            status_companion: Some(StatusCompanion {
+                descriptor_index: 0x009c,
+                status_name: Some("freaked out"),
+            }),
             state_flags_to_clear: 0,
             status_flags_to_clear: 0,
         });
@@ -6999,35 +7266,146 @@ mod tests {
             0
         );
         assert_eq!(game.actors[1].child_effects[0].magnitude, 3);
-        assert_eq!(game.actors[1].child_effects[0].duration, 400);
+        // The `0x1000` early return happens before the timer tail: no event.
+        assert!(game.scheduled_events.is_empty());
     }
 
     #[test]
-    fn timed_child_effect_clears_owned_actor_flag_on_expiry() {
+    fn scheduled_removal_leaves_monster_flags_set_original_quirk() {
+        // `remove_status_child` (`0x6BF2`) gates the whole flag-clear/message
+        // chain walk on source == current actor (`0x6C33`). A monster's expired
+        // status removes the child but leaves its `+0x2d` bits set.
         let mut game = Game::new_level(0x1234);
         let mut c = ActorRecord::at(game.player().x, game.player().y, CREATURE_ACTOR_TYPE);
-        c.state_flags = ACTOR_STATE_CONFUSED_HALLUCINATING;
-        c.child_effects.push(ChildEffect {
-            kind: HEX_HALLUCINATION_STATUS_DESCRIPTOR.child_kind,
-            callback_selector: 0,
-            pending_target_record_index: None,
-            active_target_record_index: None,
-            code: 0,
-            parameter: 0,
-            magnitude: 1,
-            duration: 1,
-            state_flags_to_clear: ACTOR_STATE_CONFUSED_HALLUCINATING,
-            status_flags_to_clear: 0,
-        });
+        c.hit_points = 5000;
+        c.max_hit_points = 5000;
         game.actors.push(c);
 
-        game.tick_effects();
-
-        assert_eq!(
+        game.apply_actor_status_effect_template(1, HEX_HALLUCINATION_STATUS_DESCRIPTOR, 20);
+        assert_ne!(
             game.actors[1].state_flags & ACTOR_STATE_CONFUSED_HALLUCINATING,
             0
         );
-        assert!(game.actors[1].child_effects.is_empty());
+        let event = game.scheduled_events[0];
+
+        game.world_tick = event.fire_tick;
+        game.pump_scheduled_events();
+
+        assert!(
+            game.actors[1].child_effects.is_empty(),
+            "the status child is unlinked"
+        );
+        assert_ne!(
+            game.actors[1].state_flags & ACTOR_STATE_CONFUSED_HALLUCINATING,
+            0,
+            "monster +0x2d bits stay set after expiry (current-actor gate)"
+        );
+        assert!(game.scheduled_events.is_empty());
+        assert!(game.take_queued_status_messages().is_empty());
+    }
+
+    #[test]
+    fn scheduled_removal_clears_player_flags_and_reports_wear_off() {
+        let mut game = Game::new_level(0x1234);
+
+        let msg = game.apply_actor_status_effect_template(
+            game.player,
+            HEX_HALLUCINATION_STATUS_DESCRIPTOR,
+            20,
+        );
+        assert_eq!(msg.as_deref(), Some("you are freaked out"));
+        assert_ne!(
+            game.actors[game.player].state_flags & ACTOR_STATE_CONFUSED_HALLUCINATING,
+            0
+        );
+        let event = game.scheduled_events[0];
+        assert_eq!(event.selector, STATUS_REMOVAL_NORMAL_EVENT_SELECTOR);
+
+        // Before the fire tick the pump leaves the status alone.
+        game.pump_scheduled_events();
+        assert_eq!(game.actors[game.player].child_effects.len(), 1);
+
+        game.world_tick = event.fire_tick;
+        game.pump_scheduled_events();
+
+        assert!(game.actors[game.player].child_effects.is_empty());
+        assert_eq!(
+            game.actors[game.player].state_flags & ACTOR_STATE_CONFUSED_HALLUCINATING,
+            0
+        );
+        assert_eq!(
+            game.take_queued_status_messages(),
+            vec!["you are no longer as freaked out".to_string()]
+        );
+    }
+
+    #[test]
+    fn extension_status_folds_magnitude_and_decrements_by_scheduled_events() {
+        // Extension statuses (descriptor `+0x09 & 0x2`, e.g. 0x8066 "courageous")
+        // fold each application into one child and schedule a selector-0xae
+        // event per application carrying the added magnitude (`0x2FF56`); each
+        // firing subtracts its decrement, removing the child only at exactly
+        // zero (`0x30101`).
+        let mut game = Game::new_level(0x1234);
+        let template = ActorStatusEffectTemplate {
+            descriptor_index: 0x0066,
+            flags: EFFECT_TEMPLATE_FLAG_EXTEND_EXISTING_CHILD,
+            child_kind: 0x002a,
+            child_parameter: 0,
+            actor_flag_mask_or_effect_code: 0,
+            removal_timer_scale: 20,
+            child_callback_selector: 0,
+            status_name: Some("courageous"),
+        };
+
+        let first = game.apply_actor_status_effect_template(game.player, template, 5);
+        assert_eq!(first.as_deref(), Some("you are courageous"));
+        let second = game.apply_actor_status_effect_template(game.player, template, 3);
+        assert_eq!(second.as_deref(), Some("you are courageous"));
+
+        assert_eq!(
+            game.actors[game.player].child_effects.len(),
+            1,
+            "extension folds into one child"
+        );
+        let child = game.actors[game.player].child_effects[0];
+        assert_eq!(child.magnitude, 8);
+        // Newer events are prepended (head insertion at `0x6923`).
+        assert_eq!(game.scheduled_events.len(), 2);
+        assert_eq!(
+            game.scheduled_events[0].selector,
+            STATUS_EXTENSION_EVENT_SELECTOR
+        );
+        assert_eq!(game.scheduled_events[0].decrement, 3);
+        assert_eq!(
+            game.scheduled_events[0].fire_tick,
+            game.world_tick.wrapping_add(60)
+        );
+        assert_eq!(game.scheduled_events[1].decrement, 5);
+        assert_eq!(
+            game.scheduled_events[1].fire_tick,
+            game.world_tick.wrapping_add(100)
+        );
+
+        // First firing: magnitude 8 -> 5, child persists, "no longer as" report.
+        game.world_tick = game.scheduled_events[0].fire_tick;
+        game.pump_scheduled_events();
+        assert_eq!(game.actors[game.player].child_effects[0].magnitude, 5);
+        assert_eq!(
+            game.take_queued_status_messages(),
+            vec!["you are no longer as courageous".to_string()]
+        );
+
+        // Second firing: magnitude 5 -> 0 exactly -> removed via
+        // remove_status_child, same wear-off string.
+        game.world_tick = game.scheduled_events[0].fire_tick;
+        game.pump_scheduled_events();
+        assert!(game.actors[game.player].child_effects.is_empty());
+        assert!(game.scheduled_events.is_empty());
+        assert_eq!(
+            game.take_queued_status_messages(),
+            vec!["you are no longer as courageous".to_string()]
+        );
     }
 
     #[test]
@@ -7040,33 +7418,38 @@ mod tests {
             child_kind: 0xbeef,
             child_parameter: 0x2222,
             actor_flag_mask_or_effect_code: ACTOR_STATUS_BLIND as u16,
-            damage_multiplier: 0,
+            removal_timer_scale: 1,
             child_callback_selector: 0,
+            status_name: None,
         };
 
-        game.apply_actor_status_effect_template(game.player, blind_template, 20);
+        let msg = game.apply_actor_status_effect_template(game.player, blind_template, 20);
+        assert_eq!(msg, None, "a null descriptor message stays silent");
 
         assert_ne!(
             game.actors[game.player].status_flags & ACTOR_STATUS_BLIND,
             0
         );
-        let effect = game.actors[game.player]
+        let effect = *game.actors[game.player]
             .child_effects
             .iter()
             .find(|effect| effect.kind == 0xbeef)
             .expect("blind status child");
         assert_eq!(effect.parameter, 0x2222);
         assert_eq!(effect.magnitude, 3);
-        assert_eq!(effect.duration, 3);
         assert_eq!(effect.status_flags_to_clear, ACTOR_STATUS_BLIND);
 
-        game.tick_effects();
+        // Removal fires at `turn + 1 * 20`; earlier pumps leave the bit set.
+        let event = game.scheduled_events[0];
+        game.world_tick = event.fire_tick.wrapping_sub(1);
+        game.pump_scheduled_events();
         assert_ne!(
             game.actors[game.player].status_flags & ACTOR_STATUS_BLIND,
             0
         );
-        game.tick_effects();
-        game.tick_effects();
+
+        game.world_tick = event.fire_tick;
+        game.pump_scheduled_events();
 
         assert_eq!(
             game.actors[game.player].status_flags & ACTOR_STATUS_BLIND,
@@ -7146,7 +7529,8 @@ mod tests {
             code: 0,
             parameter: 0,
             magnitude: 1,
-            duration: -1,
+            record_id: 0,
+            status_companion: None,
             state_flags_to_clear: 0,
             status_flags_to_clear: 0,
         });
@@ -7183,7 +7567,8 @@ mod tests {
             code: 0,
             parameter: 0,
             magnitude: 1,
-            duration: -1,
+            record_id: 0,
+            status_companion: None,
             state_flags_to_clear: 0,
             status_flags_to_clear: 0,
         });
@@ -7218,7 +7603,8 @@ mod tests {
             code: 0,
             parameter: 0,
             magnitude: 1,
-            duration: -1,
+            record_id: 0,
+            status_companion: None,
             state_flags_to_clear: ACTOR_STATE_CONFUSED_HALLUCINATING,
             status_flags_to_clear: 0,
         });
@@ -7265,7 +7651,8 @@ mod tests {
             code: 0,
             parameter: 0,
             magnitude: 1,
-            duration: -1,
+            record_id: 0,
+            status_companion: None,
             state_flags_to_clear: 0,
             status_flags_to_clear: 0,
         });
@@ -7307,7 +7694,8 @@ mod tests {
             code: 0x1234,
             parameter: 0,
             magnitude: 10,
-            duration: -1,
+            record_id: 0,
+            status_companion: None,
             state_flags_to_clear: 0,
             status_flags_to_clear: 0,
         });
@@ -7385,7 +7773,6 @@ mod tests {
         assert_eq!(effect.code, RUNNING_AWAY_FEAR_CHILD_EFFECT_CODE);
         assert_eq!(effect.parameter, 12);
         assert_eq!(effect.magnitude, direction.keypad() as i16);
-        assert_eq!(effect.duration, -1);
     }
 
     #[test]
@@ -7578,7 +7965,8 @@ mod tests {
             code: RUNNING_AWAY_FEAR_CHILD_EFFECT_CODE,
             parameter: 12,
             magnitude: direction.keypad() as i16,
-            duration: -1,
+            record_id: 0,
+            status_companion: None,
             state_flags_to_clear: 0,
             status_flags_to_clear: 0,
         });
@@ -7615,7 +8003,8 @@ mod tests {
             code: RUNNING_AWAY_FEAR_CHILD_EFFECT_CODE,
             parameter: 12,
             magnitude: direction.keypad() as i16,
-            duration: -1,
+            record_id: 0,
+            status_companion: None,
             state_flags_to_clear: 0,
             status_flags_to_clear: 0,
         });
@@ -7648,7 +8037,8 @@ mod tests {
             code: 0x03ff,
             parameter: 0,
             magnitude: 100,
-            duration: -1,
+            record_id: 0,
+            status_companion: None,
             state_flags_to_clear: 0,
             status_flags_to_clear: 0,
         });
@@ -7657,10 +8047,6 @@ mod tests {
         game.tick_effects();
 
         assert_eq!(game.actors[1].child_effects[0].magnitude, 90);
-        assert_eq!(
-            game.actors[1].child_effects[0].duration, -1,
-            "selector 143 is driven by word +12, not runtime duration"
-        );
     }
 
     #[test]
@@ -7676,7 +8062,8 @@ mod tests {
             code: 0x03ff,
             parameter: 0,
             magnitude: 0,
-            duration: -1,
+            record_id: 0,
+            status_companion: None,
             state_flags_to_clear: ACTOR_STATE_CONFUSED_HALLUCINATING,
             status_flags_to_clear: 0,
         });
