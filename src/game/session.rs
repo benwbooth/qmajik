@@ -529,6 +529,21 @@ impl Session {
                 }
                 self.drain_sound_effects(Vec::new())
             }
+            CastPromptPayload::TouchItem {
+                descriptor_index,
+                cast_level,
+                inventory,
+            } => {
+                let outcome = self
+                    .game
+                    .cast_touch_item(descriptor_index, cast_level, inventory);
+                self.status = outcome.message;
+                self.stage = Stage::Play;
+                if self.game.player().hit_points <= 0 {
+                    self.stage = Stage::GameOver;
+                }
+                self.drain_sound_effects(Vec::new())
+            }
             CastPromptPayload::Summon { cast_level, family } => {
                 let outcome = self.game.cast_summon(cast_level, family);
                 self.status = outcome.message;

@@ -1307,6 +1307,13 @@ pub enum CastPromptPayload {
         cast_level: i16,
         family: usize,
     },
+    /// A touch-item pick: the pack item the spell is applied to (the original's
+    /// `(e)quipment` branch of the self-touch prompt).
+    TouchItem {
+        descriptor_index: u16,
+        cast_level: i16,
+        inventory: usize,
+    },
 }
 
 /// A pending cast-command prompt for the session to display.
@@ -2598,6 +2605,19 @@ impl Game {
         // (`target is too far away!` re-prompts otherwise, `0x1EB00`).
         if descriptor.effect_callback_selector == 117 {
             self.queued_status_messages.push(message);
+            // Pure item spells (no actor sub-callback) go straight to the
+            // `(e)quipment` pack pick of the self-touch prompt.
+            if descriptor.touch_actor_callback_selector == 0
+                && descriptor.touch_item_callback_selector != 0
+            {
+                if let Some(prompt) =
+                    self.cast_touch_item_prompt(descriptor.descriptor_index, cast_level)
+                {
+                    return CastCommandStep::Prompt(prompt);
+                }
+                self.creature_turns(1);
+                return CastCommandStep::Blocked(CommandOutcome::blocked("none"));
+            }
             return CastCommandStep::Prompt(
                 self.cast_touch_prompt(descriptor.descriptor_index, cast_level),
             );
@@ -2786,6 +2806,88 @@ impl Game {
             }
         }
         // Completion tail (`0x17A6F`): one extra tick.
+        self.creature_turns(1);
+        CommandOutcome {
+            acted: false,
+            message,
+        }
+    }
+
+    /// Build the pack-item pick for an item-touch spell — the `(e)quipment`
+    /// branch of the self-touch prompt (`4ca5:2611`).
+    pub fn cast_touch_item_prompt(
+        &self,
+        descriptor_index: u16,
+        cast_level: i16,
+    ) -> Option<CastPrompt> {
+        let options: Vec<CastPromptOption> = self
+            .inventory
+            .iter()
+            .enumerate()
+            .map(|(inventory, item)| CastPromptOption {
+                payload: CastPromptPayload::TouchItem {
+                    descriptor_index,
+                    cast_level,
+                    inventory,
+                },
+                label: item.display_name(),
+            })
+            .collect();
+        (!options.is_empty()).then_some(CastPrompt {
+            step: CastPromptStep::Touch,
+            prompt: "touch item on (f)loor or in your (e)quipment? <esc>",
+            options,
+        })
+    }
+
+    /// Dispatch an item-touch sub-callback (descriptor word `+0x0f`) on a pack
+    /// item. 73 = identify (`0x30AF8`): cast level >= the item's kind word - 1
+    /// sets the identified flag `+0x10 |= 0x2` and announces the true name,
+    /// else `item is too high level`. 14 = poison weapon (`0x244A6`): attaches
+    /// the paired kind-0x4c children (effect code 0x402, the melee poison
+    /// channel) and reads `it is poisoned`. 86 mend and the rest remain
+    /// undecoded no-ops.
+    pub fn cast_touch_item(
+        &mut self,
+        descriptor_index: u16,
+        cast_level: i16,
+        inventory_index: usize,
+    ) -> CommandOutcome {
+        let Some(descriptor) =
+            actor_status_effect_template_by_descriptor_index(descriptor_index as i16)
+        else {
+            return CommandOutcome::blocked("none");
+        };
+        let message = match descriptor.touch_item_callback_selector {
+            73 => {
+                let Some(item) = self.inventory.get_mut(inventory_index) else {
+                    return CommandOutcome::blocked("none");
+                };
+                if cast_level >= i16::from(item.kind) - 1 {
+                    item.inventory_flags |= 0x2;
+                    format!("a {}", item.display_name())
+                } else {
+                    "item is too high level".to_string()
+                }
+            }
+            14 => {
+                let Some(item) = self.inventory.get_mut(inventory_index) else {
+                    return CommandOutcome::blocked("none");
+                };
+                item.child_effects.push(StackableItemChildEffectRecord {
+                    next_child_effect_record: None,
+                    previous_child_effect_record: None,
+                    effect_kind: 0x004c,
+                    callback_selector: 0,
+                    effect_flags: 0x0001,
+                    effect_code: 0x0402,
+                    effect_parameter: 0,
+                    effect_magnitude: cast_level as u16,
+                });
+                "it is poisoned".to_string()
+            }
+            _ => String::new(),
+        };
         self.creature_turns(1);
         CommandOutcome {
             acted: false,
@@ -9447,6 +9549,40 @@ mod tests {
             Some(game.player),
             "an untargeted victim turns on the caster"
         );
+    }
+
+    #[test]
+    fn identify_and_poison_weapon_touch_pack_items() {
+        let mut game = Game::new_level(0x1234);
+        // Identify (0x36): touch-item sub-cb 73, no actor sub-cb.
+        let identify = actor_status_effect_template_by_descriptor_index(0x36).unwrap();
+        assert_eq!(identify.touch_item_callback_selector, 73);
+        assert_eq!(identify.touch_actor_callback_selector, 0);
+
+        let item_index = 0;
+        assert_eq!(game.inventory[item_index].inventory_flags & 0x2, 0);
+        let outcome = game.cast_touch_item(0x36, 20, item_index);
+        assert!(
+            outcome.message.starts_with("a "),
+            "identified name announced: {}",
+            outcome.message
+        );
+        assert_ne!(
+            game.inventory[item_index].inventory_flags & 0x2,
+            0,
+            "identified flag +0x10 bit 0x2 set"
+        );
+
+        // Poison weapon (0x1d): touch-item sub-cb 14 attaches the kind-0x4c
+        // code-0x402 child and reads `it is poisoned`.
+        let poison = actor_status_effect_template_by_descriptor_index(0x1d).unwrap();
+        assert_eq!(poison.touch_item_callback_selector, 14);
+        let outcome = game.cast_touch_item(0x1d, 20, item_index);
+        assert_eq!(outcome.message, "it is poisoned");
+        assert!(game.inventory[item_index]
+            .child_effects
+            .iter()
+            .any(|effect| effect.effect_kind == 0x004c && effect.effect_code == 0x0402));
     }
 
     #[test]

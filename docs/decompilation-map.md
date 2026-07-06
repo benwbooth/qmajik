@@ -3942,3 +3942,16 @@ category (addresses confirmed non-game by segment/opcode class):
     at the target's tile (`0f48:0792`), reads its position bytes `+0x0d/+0x0e`,
     and relocates it via `0af5:0cd1`; the current-actor branch (`0x2F3B6`)
     with its own pick/prompt is still to be read before wiring.
+
+  - **cb73 identify (`0x30AF8`) + cb14 poison weapon (`0x244A6`) — decoded and
+    wired (item-touch leaves).** cb73: `cast_level >= item kind word +0x08 - 1`
+    sets the item's IDENTIFIED flag (`+0x10 |= 0x2`) and announces `a ` + the
+    built name (`0d01:05e5`); otherwise `item is too high level`
+    (`50d9:0x155`). cb14 (the routine at the earlier `0x244A6` desync note —
+    that was its real entry): attaches a kind-`0x4c` child with effect code
+    `0x402` (the melee poison channel) and its companion record to the touched
+    ITEM, reading `it is poisoned`. LIVE: pure item spells (actor sub-cb 0)
+    open the pack pick (the `(e)quipment` branch of `4ca5:2611`);
+    `Game::cast_touch_item` dispatches 73/14; 86 mend and the rest remain
+    undecoded no-ops. The unidentified-name display model (hiding true names
+    until the `0x2` flag is set) is a separate naming slice.
