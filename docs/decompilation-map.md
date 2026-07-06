@@ -4047,3 +4047,14 @@ category (addresses confirmed non-game by segment/opcode class):
     deity byte `+0x2f` from the variant word `+0x30` high nibble: >= 6 evil,
     <= 3 good). LIVE: the tick_effects aura pass flashes matching actors in
     LOS radius as detection snapshots each turn while the aura holds.
+
+  - **Uncontrolled teleport scatters the loadout (`0xBFCB` body) — decoded and
+    wired.** The random teleport marks the old tile, relocates the actor via
+    `041d:32ee` (effect code `0x3ee`), then WALKS THE LOADOUT BLOCK
+    (`+0x1c` chain): every equipped item takes the old position
+    (`+0x0d/+0x0e`) and is itself randomly relocated (`041d:3223` with the
+    same code) — an uncontrolled teleport strips and scatters your equipment.
+    LIVE: `effect_teleport_actor` empties the player's loadout onto random
+    open tiles (`PlayerLoadout::take_all_items`), reporting `your equipment
+    scatters!`. The innermost random-placement retry loop of `041d:32ee`
+    remains to be read (the runtime picks uniform random open tiles).

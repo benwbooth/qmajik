@@ -518,6 +518,21 @@ impl PlayerLoadout {
         displaced
     }
 
+    /// Remove and return every equipped item (the uncontrolled-teleport
+    /// equipment scatter empties the loadout block).
+    pub fn take_all_items(&mut self) -> Vec<Item> {
+        let indices = self.occupied_record_indices();
+        let mut items = Vec::new();
+        for index in indices {
+            if let Some(item) = self.item_records.get_mut(index).and_then(Option::take) {
+                items.push(item);
+            }
+        }
+        self.slots = [None; LOADOUT_ITEM_SLOT_COUNT];
+        self.equip_order.clear();
+        items
+    }
+
     fn takeoff_most_recent(&mut self) -> Option<Item> {
         while let Some(record_index) = self.equip_order.pop() {
             if !self.slots.iter().any(|slot| *slot == Some(record_index)) {
@@ -3168,14 +3183,36 @@ impl Game {
             let x = self.rng.one_to(MAP_WIDTH as u16 - 2) as i32;
             let y = self.rng.one_to(MAP_HEIGHT as u16 - 2) as i32;
             if self.tile_enterable(x, y) {
+                let old = (self.actors[victim].x, self.actors[victim].y);
                 self.actors[victim].x = x as u8;
                 self.actors[victim].y = y as u8;
                 self.queued_sound_selectors.push(13);
-                return if victim == self.player {
-                    "you are teleported!".to_string()
-                } else {
-                    format!("the {victim_name} vanishes!")
-                };
+                // `0xC03C`: an uncontrolled teleport SCATTERS the victim's
+                // equipped loadout — each item takes the old position and is
+                // then randomly relocated itself (`041d:3223` with code
+                // `0x3ee`).
+                if victim == self.player {
+                    let scattered = self.player_loadout.take_all_items();
+                    let count = scattered.len();
+                    for item in scattered {
+                        let mut spot = old;
+                        for _ in 0..200 {
+                            let ix = self.rng.one_to(MAP_WIDTH as u16 - 2) as i32;
+                            let iy = self.rng.one_to(MAP_HEIGHT as u16 - 2) as i32;
+                            if self.tile_enterable(ix, iy) {
+                                spot = (ix as u8, iy as u8);
+                                break;
+                            }
+                        }
+                        self.floor_items.push((spot.0, spot.1, item));
+                    }
+                    return if count > 0 {
+                        "you are teleported!  your equipment scatters!".to_string()
+                    } else {
+                        "you are teleported!".to_string()
+                    };
+                }
+                return format!("the {victim_name} vanishes!");
             }
         }
         String::new()
