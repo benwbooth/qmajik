@@ -4923,3 +4923,14 @@ category (addresses confirmed non-game by segment/opcode class):
     normalization scan while the Rust continues drawing — the original's
     feature loop terminates earlier (a gather cap or count rule) — the
     dispatch-loop termination is the next read.
+
+  - **FULL POSITION AGREEMENT (2536/2536 Rust writes) + 99.84% final-grid
+    equality.** The Rust's unconditional connector pass was UNFAITHFUL
+    (the original at `0xA343` runs its connector fallback ONLY when no
+    cell touched the corridor) — removed, timeline-verified: every write
+    the Rust makes now matches the original position-for-position, and
+    all 16 feature entry seeds match exactly. The final grids differ in
+    just 8 of 5000 tiles (two 4-tile diamonds around core-feature
+    centers: original floor-2 vs Rust wall-3) — the hard-core write rule
+    (does the original's core setter skip material-6 tiles?) is the
+    pinned final read, answerable by extending the write log to value 8.

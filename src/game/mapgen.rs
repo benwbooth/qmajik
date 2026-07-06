@@ -729,33 +729,10 @@ fn place_macro_grid_features(map: &mut GameMap, rng: &mut Rng, depth: u16) {
         }
     }
 
-    // Connector pass: alive-but-not-placed cells get a corridor to the nearest
-    // placed cell.
-    for si in 0..5usize {
-        for di in 0..8usize {
-            if !(alive[si][di] && !placed[si][di]) {
-                continue;
-            }
-            let (ax, ay) = anchor[si][di];
-            let mut best: Option<(i32, i32)> = None;
-            let mut best_d = i32::MAX;
-            for sj in 0..5usize {
-                for dj in 0..8usize {
-                    if alive[sj][dj] && placed[sj][dj] {
-                        let (bx, by) = anchor[sj][dj];
-                        let d = (ax - bx).abs() + (ay - by).abs();
-                        if d < best_d {
-                            best_d = d;
-                            best = Some((bx, by));
-                        }
-                    }
-                }
-            }
-            if let Some((bx, by)) = best {
-                corridor_carve(map, rng, ax, ay, bx, by, FLOOR, depth);
-            }
-        }
-    }
+    // NOTE: the original (`0xA343`) runs its connector fallback ONLY when
+    // no cell has both flags (nothing touched the corridor) — there is no
+    // unconditional per-isolated-cell connector pass (the previous pass
+    // here was unfaithful and is removed; timeline-verified).
 }
 
 /// Faithful translation of the master level generator `09e77` (in progress). It
