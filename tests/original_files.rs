@@ -16,9 +16,9 @@ use qmajik::{
     },
     original::{
         adventure_object_tables::{
-            parse_adventure_object_word_list, parse_spawn_child_definition,
-            parse_spawn_descriptor_record, parse_spawn_effect_table_record,
-            AdventureObjectDefinitionTable, FarPointer,
+            parse_adventure_object_word_list, parse_referenced_adventure_object_spawn_tables,
+            parse_spawn_child_definition, parse_spawn_descriptor_record,
+            parse_spawn_effect_table_record, AdventureObjectDefinitionTable, FarPointer,
         },
         mz::MzInfo,
         packed::{
@@ -232,6 +232,44 @@ fn decodes_original_adventure_object_word_lists_and_spawn_tables() {
 }
 
 #[test]
+fn decodes_referenced_original_adventure_object_spawn_table_spans() {
+    let load_image = original_majik_load_image();
+    let table = AdventureObjectDefinitionTable::parse_load_image(&load_image).unwrap();
+    let referenced_tables =
+        parse_referenced_adventure_object_spawn_tables(&load_image, &table).unwrap();
+
+    assert_eq!(referenced_tables.effect_table_records.len(), 20);
+    assert_eq!(referenced_tables.child_definition_records.len(), 442);
+    assert_eq!(referenced_tables.descriptor_records.len(), 442);
+
+    assert_eq!(
+        referenced_tables.effect_table_records[1],
+        SpawnEffectTableRecord {
+            word_00: 0x002e,
+            word_08_count: 8,
+            word_0a_limit: 3,
+            word_0c_base: 8,
+        }
+    );
+    assert_eq!(
+        referenced_tables.child_definition_records[0x2e],
+        SpawnChildDefinition {
+            minimum_depth_word_06: 1,
+        }
+    );
+    assert_eq!(
+        referenced_tables.descriptor_records[0x2e],
+        SpawnDescriptorRecord {
+            word_00: 0x003e,
+            word_02: 0x0048,
+            word_04: 0x0402,
+            word_06: 0x0001,
+            word_08_next: 0x002f,
+        }
+    );
+}
+
+#[test]
 fn spawns_short_sword_from_original_adventure_object_tables() {
     let load_image = original_majik_load_image();
     let table = AdventureObjectDefinitionTable::parse_load_image(&load_image).unwrap();
@@ -268,15 +306,8 @@ fn spawns_short_sword_from_original_adventure_object_tables() {
         short_sword.child_group_words_pointer_19.unwrap(),
     )
     .unwrap();
-    let effect_table = (0..0x20)
-        .map(|index| parse_spawn_effect_table_record(&load_image, index).unwrap())
-        .collect::<Vec<_>>();
-    let child_definitions = (0..=0x2f)
-        .map(|index| parse_spawn_child_definition(&load_image, index).unwrap())
-        .collect::<Vec<_>>();
-    let descriptors = (0..=0x2f)
-        .map(|index| parse_spawn_descriptor_record(&load_image, index).unwrap())
-        .collect::<Vec<_>>();
+    let referenced_tables =
+        parse_referenced_adventure_object_spawn_tables(&load_image, &table).unwrap();
 
     let mut records = Vec::<SpawnedRecord>::new();
     let mut record_head = None;
@@ -299,9 +330,9 @@ fn spawns_short_sword_from_original_adventure_object_tables() {
             child_group_arg_10: 0,
         },
         AdventureObjectSharedSpawnTables {
-            effect_table: &effect_table,
-            child_definitions: &child_definitions,
-            descriptors: &descriptors,
+            effect_table: &referenced_tables.effect_table_records,
+            child_definitions: &referenced_tables.child_definition_records,
+            descriptors: &referenced_tables.descriptor_records,
         },
         |selection, variant| {
             assert_eq!(

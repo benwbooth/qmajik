@@ -977,7 +977,10 @@ translation.
   so the next wiring step has all table views used by `0e896..0ee0e`.
   Original-file tests now also drive the variant-aware spawn facade with the
   real short-sword row, asserting the selected DOS record fields, effect-table
-  child, and descriptor chain `0x2e -> 0x2f`.
+  child, and descriptor chain `0x2e -> 0x2f`. The parser can now build the
+  referenced spawn-table bundle used by those calls: 20 effect rows and 442
+  shared child-definition/descriptor rows after following descriptor
+  continuations.
 - New-game starting inventory at `39f6b..3a060` calls `0d01:17b6` for one
   auto-category weapon group (`+06 = 2`), four auto-category armor group
   records (`+06 = 3`), five group-1 records from explicit subcategories
