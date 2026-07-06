@@ -4689,3 +4689,19 @@ category (addresses confirmed non-game by segment/opcode class):
     so either the Rust implements a subset of the feature phases or the
     argument differs. The harness, floor-timeline tracer, and chain-table
     mapping are all committed.
+
+  - **MAPGEN DIVERGENCE FOUND — the largest open finding.** With the
+    original generator running to completion under the oracle and the exact
+    Borland RNG on both sides, the seed-0x1234 floor sets diverge: original
+    2346 floors, Rust 1381, overlap only 688. The early carve partially
+    aligns (the ~688 shared tiles) and then the streams desync — the Rust
+    generate_map(0x14) does not implement 09e77's exact phase sequence
+    (found: an encoding difference is FINE — the original leaves void-0
+    interior where the Rust wall-fills 3, functionally equivalent since
+    every original walkability check requires word6 == 2 — but the FLOOR
+    SET must match and does not). RECONCILIATION THREAD: decode 09e77's
+    phase list in order (layout roll -> region seeds -> corridor walks ->
+    the 0x9EF1..0xA659 feature layer with its 0x14-iteration placement
+    loops) and align generate_map's sequence + rand consumption until the
+    grids match byte-for-byte. The harness (RUST_MAPOUT/MAPOUT CSV dumps +
+    the overlap comparator) is committed.

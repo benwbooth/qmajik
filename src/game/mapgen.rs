@@ -939,6 +939,20 @@ mod histogram_probe {
             }
         }
         eprintln!("RUST MAP HISTOGRAM seed 0x1234: {counts:?}");
+        if let Ok(path) = std::env::var("RUST_MAPOUT") {
+            use std::io::Write;
+            let mut f = std::fs::File::create(path).unwrap();
+            for x in 0..100u16 {
+                let row: Vec<String> = (0..50u16)
+                    .map(|y| {
+                        map.tile_cell(crate::game::map::Position::new(x, y))
+                            .map(|c| c.word6.to_string())
+                            .unwrap_or_default()
+                    })
+                    .collect();
+                writeln!(f, "{}", row.join(",")).unwrap();
+            }
+        }
         // Border invariant shared with the original (oracle-verified 296).
         assert_eq!(counts.get(&8), Some(&296));
     }
