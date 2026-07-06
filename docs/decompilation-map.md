@@ -4125,3 +4125,10 @@ category (addresses confirmed non-game by segment/opcode class):
     `cast_area` fills `tile_effects` with the descriptor-kind records on
     non-wall tiles; the standing-hazard tick callbacks (17/18) remain to be
     decoded before actors take per-turn effects from the fields.
+
+  - **cb18 smoke choke (`0x2C445`) — decoded and wired.** Per tick on a smoke
+    tile: `one_to(4) == 1` escapes; sound 17; the current actor reads `the
+    smoke makes you cough` (`50a4:0x73`, `one_to(10) < 6`); damage =
+    `max(magnitude, 0) / 4` from body HP (`+0x10`), dying below zero
+    (`0f48:1a4b`). LIVE in the tick_effects hazard pass over kind-`0x8013`
+    tile records. cb17 water (`0x2AA27`) is the remaining hazard tick.

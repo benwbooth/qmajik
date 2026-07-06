@@ -6609,6 +6609,39 @@ impl Game {
                 .collect();
             self.detection_snapshots.extend(snapshots);
         }
+        // Smoke standing hazard (cb18 `0x2C445`): an actor on a smoke tile
+        // (kind 0x8013) rolls one_to(4) == 1 to escape the tick; otherwise
+        // sound 17, `the smoke makes you cough` (one_to(10) < 6, current
+        // actor), and `magnitude/4` damage with a death check.
+        let smoke_victims: Vec<(usize, i16)> = self
+            .actors
+            .iter()
+            .enumerate()
+            .filter(|(_, actor)| {
+                actor.hit_points > 0 && actor.state_flags & ACTOR_STATE_INACTIVE == 0
+            })
+            .filter_map(|(index, actor)| {
+                self.tile_effects
+                    .iter()
+                    .find(|(x, y, kind, _)| *x == actor.x && *y == actor.y && *kind == 0x8013)
+                    .map(|(_, _, _, magnitude)| (index, *magnitude))
+            })
+            .collect();
+        for (victim, magnitude) in smoke_victims {
+            if self.rng.one_to(4) == 1 {
+                continue;
+            }
+            self.queued_sound_selectors.push(17);
+            if victim == self.player && self.rng.one_to(10) < 6 {
+                self.queued_status_messages
+                    .push("the smoke makes you cough".to_string());
+            }
+            let damage = magnitude.max(0) / 4;
+            self.actors[victim].hit_points -= damage;
+            if self.actors[victim].hit_points < 0 && victim != self.player {
+                let _ = self.resolve_actor_death(self.player, victim);
+            }
+        }
         for (actor_index, a) in self.actors.iter_mut().enumerate() {
             let mut expired_state_flags = 0u8;
             let mut expired_status_flags = 0u8;
