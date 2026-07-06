@@ -198,7 +198,38 @@ pub fn region_walk(
                         break;
                     }
                 }
-                // (object placement `0d01:000d` here is the object subsystem)
+                // The landing re-rolls the walk direction (stream count:
+                // the original consumes one draw here before the tail).
+                dir = roll_walk_direction(style, rng);
+                // The reposition falls THROUGH to the shared carve tail
+                // (`0x91F4`..): the landing re-carves and consumes the
+                // feature and turn rolls exactly like a stepped tile
+                // (stream-position differential: the original draws 2 more
+                // than a bare reposition).
+                if let (Ok(ux), Ok(uy)) = (u16::try_from(x), u16::try_from(y)) {
+                    map.set_tile_word6(Position { x: ux, y: uy }, FLOOR);
+                }
+                #[cfg(test)]
+                if let Ok(path) = std::env::var("QMAJIK_SEEDLOG") {
+                    use std::io::Write;
+                    let mut f = std::fs::OpenOptions::new()
+                        .create(true)
+                        .append(true)
+                        .open(path)
+                        .unwrap();
+                    writeln!(f, "{},{},{}", x, y, rng.state()).unwrap();
+                }
+                let band = if map_size_param < 10 {
+                    100
+                } else if map_size_param < 0x14 {
+                    200
+                } else {
+                    6000
+                };
+                let _feature_hit = rng.one_to(band) < 2;
+                if rng.next_raw() % 10 <= 2 {
+                    dir = roll_walk_direction(style, rng);
+                }
             }
         } else {
             // Clear: advance and carve floor.
@@ -206,6 +237,16 @@ pub fn region_walk(
             y += KEYPAD_DY[(dir as usize) & 0xf];
             if let (Ok(ux), Ok(uy)) = (u16::try_from(x), u16::try_from(y)) {
                 map.set_tile_word6(Position { x: ux, y: uy }, FLOOR);
+            }
+            #[cfg(test)]
+            if let Ok(path) = std::env::var("QMAJIK_SEEDLOG") {
+                use std::io::Write;
+                let mut f = std::fs::OpenOptions::new()
+                    .create(true)
+                    .append(true)
+                    .open(path)
+                    .unwrap();
+                writeln!(f, "{},{},{}", x, y, rng.state()).unwrap();
             }
             // The per-step FEATURE roll (`0x92B9`): `one_to(band)` where the
             // band is 100 below depth 10, 200 below 20, else 6000; a 1 spawns

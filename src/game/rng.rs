@@ -18,6 +18,11 @@ impl Rng {
         Self(seed)
     }
 
+    /// The current 32-bit seed (for stream-position diagnostics).
+    pub fn state(&self) -> u32 {
+        self.0
+    }
+
     /// A raw random value — the original `rand()` step (`0x3F00E`).
     pub fn next_raw(&mut self) -> u16 {
         self.0 = self.0.wrapping_mul(0x015A_4E35).wrapping_add(1);

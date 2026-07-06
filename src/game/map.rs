@@ -147,6 +147,8 @@ impl GameMap {
                     .append(true)
                     .open(path)
                     .unwrap();
+                let seed = std::env::var("QMAJIK_SEEDLOG_HOOK").ok();
+                let _ = seed;
                 writeln!(f, "{},{}", position.x, position.y).unwrap();
             }
         }
@@ -173,6 +175,8 @@ impl GameMap {
                     .append(true)
                     .open(path)
                     .unwrap();
+                let seed = std::env::var("QMAJIK_SEEDLOG_HOOK").ok();
+                let _ = seed;
                 writeln!(f, "{},{}", position.x, position.y).unwrap();
             }
         }

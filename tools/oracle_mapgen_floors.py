@@ -28,7 +28,8 @@ def mem_hook(uc, access, address, size, value, _):
         rel = address - GRID
         x = rel // 0x190
         y = (rel % 0x190) // 8
-        writes.append((x, y))
+        seed_now = orc.r16(0x53400) | (orc.r16(0x53402) << 16)
+        writes.append((x, y, seed_now))
 orc.uc.hook_add(UC_HOOK_CODE, code_hook)
 orc.uc.hook_add(UC_HOOK_MEM_WRITE, mem_hook)
 try:
@@ -41,6 +42,6 @@ import os
 out = os.environ.get("FLOORLOG")
 if out:
     with open(out, "w") as f:
-        for x, y in writes:
-            f.write(f"{x},{y}\n")
+        for x, y, sd in writes:
+            f.write(f"{x},{y},{sd}\n")
     print(f"timeline written to {out}")
