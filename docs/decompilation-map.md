@@ -3771,3 +3771,25 @@ category (addresses confirmed non-game by segment/opcode class):
     resolved from `0x4E121`: cb135 `0x1F0A9`, cb136 `0x21558`, cb137
     `0x1F3B3`, cb138 `0x21A89`, cb111 `0x1FE4C`, cb89 `0x23956`, cb69
     `0x27707`, cb71 `0x2F267`, cb157 `0x28176` (task #17).
+
+  - **cb135 ranged bolt (`0x1F0A9`) + cb35 impact (`0x2F61C`) — DECODED and
+    wired.** cb135: crosshair pick via `127b:17aa` (no adjacency limit; abort →
+    `aborted`); bolt range = `effect_score(caster, 0x41b, body+0x9) * 10 +
+    power(+0x28) * 5`, min 10; the projectile tracer `1de8:38f5` (`0x21775`)
+    steps a Bresenham octant line toward the aim point, testing each tile with
+    `041d:1a33` (tile-clear) and drawing the projectile sprite (descriptor byte
+    `+0x04`: 112 missile/command, 39 lightning, 126 fire, 125 cold) at visible
+    steps; the descriptor's touch sub-callbacks then dispatch at the FINAL tile
+    (same `+0x0f`/`+0x11`/`+0x13` words as cb117). Bolt-family `+0x11` = 35;
+    commands (die/halt/quit) = 5; turn undead = 93; tame = 52; levitate/stun/
+    paralyze-area = 36. Descriptor word `+0x19` doubles as the DAMAGE DIE for
+    bolts (missile d4, lightning d6, fire/lines d8) and `+0x15` as the victim's
+    RESISTANCE effect-score code (0x0d/0x50 lightning/0x09 fire/0x41 cold).
+    cb35: victim resistance ×3 for non-current-actor, cap 90; damage =
+    `roll_sum(1, M/7+1, die) + 2` minus resistance percent; zero → `resists
+    the effect!`; hp subtracted from body `+0x10`; untargeted victims acquire
+    the caster as target (`0x2F7CC`); fire spells (0x26/0x4f/0x12/0x38/0x3e)
+    hitting the CURRENT ACTOR roll `one_to(100) < M` to burn inventory
+    flammables (`0x2F9E1`). Messages: `a <spell> hits you!` / `the <name>
+    resists the effect!` (`50d9:0xd0/0xd2/0xdd/0xe8/0xff`). LIVE:
+    `Game::cast_bolt_prompt`/`cast_bolt`/`effect_bolt_impact`.

@@ -1248,6 +1248,9 @@ pub enum CastPromptStep {
     Spell,
     /// cb117 `touch what?` — the adjacent-tile target pick (`0x1E9F1`).
     Touch,
+    /// cb135's ranged crosshair pick (`0x1F0A9`): the bolt flies toward the
+    /// chosen point and strikes the first blocker.
+    Bolt,
 }
 
 /// One selectable option in a cast prompt.
@@ -1278,6 +1281,12 @@ pub enum CastPromptPayload {
         cast_level: i16,
         dx: i8,
         dy: i8,
+    },
+    /// A bolt target: the actor the crosshair was aimed at.
+    Bolt {
+        descriptor_index: u16,
+        cast_level: i16,
+        target: usize,
     },
 }
 
@@ -2574,6 +2583,20 @@ impl Game {
                 self.cast_touch_prompt(descriptor.descriptor_index, cast_level),
             );
         }
+        // cb135 bolt spells aim the crosshair at completion (`0x1F0DB`); the
+        // projectile then flies from the caster and strikes the first blocker.
+        if descriptor.effect_callback_selector == 135 {
+            self.queued_status_messages.push(message);
+            match self.cast_bolt_prompt(descriptor.descriptor_index, cast_level) {
+                Some(prompt) => return CastCommandStep::Prompt(prompt),
+                // Nothing to aim at: the original crosshair pick would be
+                // aborted (`4ca5:25f1`).
+                None => {
+                    self.creature_turns(1);
+                    return CastCommandStep::Blocked(CommandOutcome::blocked("aborted"));
+                }
+            }
+        }
         let effect = self.dispatch_spell_effect(descriptor, cast_level);
         if !effect.is_empty() {
             message.push_str("  ");
@@ -2706,6 +2729,189 @@ impl Game {
             ADVENTURE_EFFECT_CALLBACK_REMOVE_FEAR_SELECTOR => self.effect_remove_fear_on(target, m),
             _ => String::new(),
         }
+    }
+
+    /// Build cb135's crosshair prompt: the pick is free-aim in the original;
+    /// the meaningful choices are the monsters the caster can see.
+    fn cast_bolt_prompt(&self, descriptor_index: u16, cast_level: i16) -> Option<CastPrompt> {
+        let options: Vec<CastPromptOption> = self
+            .actors
+            .iter()
+            .enumerate()
+            .filter(|(index, actor)| {
+                *index != self.player
+                    && actor.hit_points > 0
+                    && actor.state_flags & ACTOR_STATE_INACTIVE == 0
+                    && self.actor_visible_to_player(*index)
+            })
+            .map(|(index, _)| CastPromptOption {
+                payload: CastPromptPayload::Bolt {
+                    descriptor_index,
+                    cast_level,
+                    target: index,
+                },
+                label: format!("the {}", self.actor_display_name(index)),
+            })
+            .collect();
+        (!options.is_empty()).then_some(CastPrompt {
+            step: CastPromptStep::Bolt,
+            prompt: "touch what?",
+            options,
+        })
+    }
+
+    /// cb135 ranged bolt (`0x1F0A9`): range = `effect_score(caster, 0x41b) * 10
+    /// + power * 5` (min 10); the projectile steps a Bresenham line toward the
+    /// aim point (`1de8:38f5`, sprite = descriptor byte `+0x04`), stopping at
+    /// the first blocked tile or occupied tile within range; the descriptor's
+    /// touch-actor sub-callback then hits whoever is on the final tile.
+    pub fn cast_bolt(
+        &mut self,
+        descriptor_index: u16,
+        cast_level: i16,
+        target: usize,
+    ) -> CommandOutcome {
+        let Some(descriptor) =
+            actor_status_effect_template_by_descriptor_index(descriptor_index as i16)
+        else {
+            return CommandOutcome::blocked("none");
+        };
+        let power = i16::from(self.actors[self.player].save_stat);
+        let skill = self.effect_score(self.player, 0x041b, 0);
+        let range = (i32::from(skill) * 10 + i32::from(power) * 5).max(10);
+        let (mut x, mut y) = (
+            self.actors[self.player].x as i32,
+            self.actors[self.player].y as i32,
+        );
+        let (tx, ty) = (self.actors[target].x as i32, self.actors[target].y as i32);
+        let mut impact_actor = None;
+        let mut steps = 0i32;
+        // Bresenham toward the aim point, extended up to the range: the
+        // original tracer keeps flying past the aim point until obstruction.
+        let (dx, dy) = (tx - x, ty - y);
+        let (adx, ady) = (dx.abs(), dy.abs());
+        let (sx, sy) = (dx.signum(), dy.signum());
+        let mut err = adx - ady;
+        while steps < range {
+            if x == tx && y == ty && dx == 0 && dy == 0 {
+                break;
+            }
+            let e2 = 2 * err;
+            let (nx, ny) = (
+                if e2 > -ady { x + sx } else { x },
+                if e2 < adx { y + sy } else { y },
+            );
+            if e2 > -ady {
+                err -= ady;
+            }
+            if e2 < adx {
+                err += adx;
+            }
+            if nx == x && ny == y {
+                break;
+            }
+            x = nx;
+            y = ny;
+            steps += 1;
+            // `041d:1a33` per-step tile-clear test: terrain blocks stop the
+            // bolt on the wall tile; an occupied tile stops it on the victim.
+            if !self
+                .map
+                .tile_cell(Position::new(x as u16, y as u16))
+                .map(|cell| passable(cell.word6))
+                .unwrap_or(false)
+            {
+                break;
+            }
+            if let Some(hit) = self.actors.iter().position(|actor| {
+                actor.hit_points > 0
+                    && actor.state_flags & ACTOR_STATE_INACTIVE == 0
+                    && actor.x as i32 == x
+                    && actor.y as i32 == y
+            }) {
+                if hit != self.player {
+                    impact_actor = Some(hit);
+                    break;
+                }
+            }
+            if x == tx && y == ty {
+                // Reached the aim point; the actor there (if any) is struck.
+                break;
+            }
+        }
+        let mut message = String::new();
+        if let Some(victim) = impact_actor {
+            message = self.dispatch_bolt_impact(descriptor, victim, cast_level);
+        }
+        // Completion tail (`0x17A6F`): one extra tick.
+        self.creature_turns(1);
+        CommandOutcome {
+            acted: false,
+            message,
+        }
+    }
+
+    /// The bolt's impact on the actor at the final tile: the descriptor's
+    /// touch-actor sub-callback (`+0x11`) — 35 elemental damage, 93 fear
+    /// turn-away, 36 the status applier, plus the touch leaves.
+    fn dispatch_bolt_impact(
+        &mut self,
+        descriptor: ActorStatusEffectTemplate,
+        victim: usize,
+        m: i16,
+    ) -> String {
+        match descriptor.touch_actor_callback_selector {
+            35 => self.effect_bolt_impact(descriptor, victim, m),
+            ADVENTURE_EFFECT_CALLBACK_FEAR_TURN_AWAY_SELECTOR => self.effect_fear_turn_away(m),
+            _ => self.dispatch_touch_actor_effect(descriptor, victim, m),
+        }
+    }
+
+    /// cb35 elemental hit (`0x2F61C`), the bolt-family impact leaf: victim
+    /// resistance = `effect_score(victim, descriptor +0x15)` (tripled for a
+    /// non-current-actor victim, capped 90); damage = `roll_sum(1, M/7 + 1,
+    /// descriptor +0x19) + 2`, reduced by resistance percent; zero damage
+    /// reads `resists the effect!`; damage subtracts from the victim's body
+    /// current HP, and an untargeted victim acquires the caster as its target.
+    fn effect_bolt_impact(
+        &mut self,
+        descriptor: ActorStatusEffectTemplate,
+        victim: usize,
+        m: i16,
+    ) -> String {
+        let name = descriptor.spell_name.unwrap_or("").trim_start().to_string();
+        let victim_name = self.actor_display_name(victim);
+        // Aggro (`0x2F7CC`): an untargeted victim turns on the caster.
+        if self.actors[victim].active_target_record_index.is_none() {
+            self.actors[victim].active_target_record_index = Some(self.player);
+        }
+        let mut resistance = self.effect_score(victim, descriptor.child_kind, 0);
+        if victim != self.player {
+            resistance = resistance.saturating_mul(3);
+        }
+        resistance = resistance.min(90);
+        let count = (m / 7 + 1).max(1);
+        let mut damage = 0i16;
+        for _ in 0..count {
+            damage += self
+                .rng
+                .one_to(u16::from(descriptor.removal_timer_scale.max(1)))
+                as i16;
+        }
+        damage += 2;
+        damage -= (i32::from(damage) * i32::from(resistance) / 100) as i16;
+        if damage <= 0 {
+            return format!("the {victim_name} resists the effect!");
+        }
+        self.actors[victim].hit_points -= damage;
+        if self.actors[victim].hit_points <= 0 {
+            let death = self.resolve_actor_death(self.player, victim);
+            return append_actor_death_side_effects(
+                format!("a {name} hits the {victim_name}!"),
+                death,
+            );
+        }
+        format!("a {name} hits the {victim_name}!")
     }
 
     /// Dispatch a completed spell through its descriptor callback selector
@@ -8806,6 +9012,41 @@ mod tests {
             let outcome = game.cast_touch(0x25, 20, ex as i8, ey as i8);
             assert_eq!(outcome.message, "");
         }
+    }
+
+    #[test]
+    fn cast_bolt_hits_first_actor_on_the_line_with_cb35_damage() {
+        // cb135: the bolt traces toward the aim point and the impact leaf
+        // (cb35, 0x2F61C) rolls (M/7+1)d<desc+0x19> + 2 minus resistance.
+        let mut game = Game::new_level(0x1234);
+        let (dx, dy) = open_dir(&game).expect("an open neighbour");
+        let (px, py) = (game.player().x as i32, game.player().y as i32);
+        let mut monster = ActorRecord::at((px + dx) as u8, (py + dy) as u8, CREATURE_ACTOR_TYPE);
+        monster.hit_points = 5000;
+        monster.max_hit_points = 5000;
+        game.actors.push(monster);
+        let target = game.actors.len() - 1;
+
+        // Magic missile (0x05): touch-actor sub-cb 35, die word +0x19 = 4.
+        let missile = actor_status_effect_template_by_descriptor_index(0x05).unwrap();
+        assert_eq!(missile.touch_actor_callback_selector, 35);
+        assert_eq!(missile.removal_timer_scale, 4);
+
+        let outcome = game.cast_bolt(0x05, 20, target);
+        assert!(
+            outcome.message.contains("magic missle hits the "),
+            "message: {}",
+            outcome.message
+        );
+        let dealt = 5000 - game.actors[target].hit_points;
+        // 20/7+1 = 3 rolls of d4, +2: damage 5..=14 before resistance (0 for
+        // a fresh actor).
+        assert!((5..=14).contains(&dealt), "damage: {dealt}");
+        assert_eq!(
+            game.actors[target].active_target_record_index,
+            Some(game.player),
+            "an untargeted victim turns on the caster"
+        );
     }
 
     #[test]

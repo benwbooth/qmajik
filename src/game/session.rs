@@ -529,6 +529,19 @@ impl Session {
                 }
                 self.drain_sound_effects(Vec::new())
             }
+            CastPromptPayload::Bolt {
+                descriptor_index,
+                cast_level,
+                target,
+            } => {
+                let outcome = self.game.cast_bolt(descriptor_index, cast_level, target);
+                self.status = outcome.message;
+                self.stage = Stage::Play;
+                if self.game.player().hit_points <= 0 {
+                    self.stage = Stage::GameOver;
+                }
+                self.drain_sound_effects(Vec::new())
+            }
         }
     }
 
