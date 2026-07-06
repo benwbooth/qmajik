@@ -1213,6 +1213,60 @@ pub struct ScheduledStatusEvent {
     pub decrement: u16,
 }
 
+/// The `begin casting` / completion sound selectors (`3625:1249` with 7 and 8,
+/// `0x17902` / `0x179E7`).
+const CAST_BEGIN_SOUND_SELECTOR: u16 = 7;
+const CAST_COMPLETE_SOUND_SELECTOR: u16 = 8;
+
+/// Which selection the cast command is prompting for (`which book?` /
+/// `which page?` / `which spell?`, strings in segment `4ba1`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum CastPromptStep {
+    Book,
+    Page,
+    Spell,
+}
+
+/// One selectable option in a cast prompt.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct CastPromptOption {
+    pub payload: CastPromptPayload,
+    pub label: String,
+}
+
+/// The selection payload carried by a cast prompt option.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum CastPromptPayload {
+    Book {
+        inventory: usize,
+    },
+    Page {
+        inventory: usize,
+        page: usize,
+    },
+    Spell {
+        inventory: usize,
+        page: usize,
+        spell: usize,
+    },
+}
+
+/// A pending cast-command prompt for the session to display.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct CastPrompt {
+    pub step: CastPromptStep,
+    pub prompt: &'static str,
+    pub options: Vec<CastPromptOption>,
+}
+
+/// One step of the cast command: either finished (blocked or resolved) or a
+/// prompt for the next selection.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum CastCommandStep {
+    Blocked(CommandOutcome),
+    Prompt(CastPrompt),
+}
+
 const FOG_MESSAGE_ROLL_LIMIT: u16 = 4;
 const FOG_MESSAGE_SKIP_ROLL: u16 = 1;
 const COMMAND_CONFUSION_CHILD_EFFECT_KIND: u16 = 0x0089;
@@ -2256,79 +2310,259 @@ impl Game {
 
     /// A class's innate spells: `(callback selector, spell die/base, name)` — decoded
     /// from the group-0 ability status-banks + the spell templates at `4ca50`.
-    fn class_spells(variant: u8) -> &'static [(u16, i16, &'static str)] {
-        match variant {
-            2 => &[(35, 4, "magic bolt"), (25, 1500, "light")], // mage
-            3 => &[(35, 4, "magic bolt")],                      // ranger
-            7 => &[
-                (35, 4, "magic bolt"),
-                (25, 1500, "light"),
-                (36, 0x809c_u16 as i16, "hex"),
-                (176, 10, "fog"),
-            ], // illusionist
-            8 => &[
-                (35, 4, "magic bolt"),
-                (25, 1500, "light"),
-                (88, 0, "summon undead"),
-            ], // necromancer
-            9 => &[(35, 4, "magic bolt"), (25, 1500, "light")], // alchemist
-            11 | 13 => &[(84, 40, "steal")],                    // thief / ninja
-            14 => &[(36, 0x800b_u16 as i16, "hex"), (170, 0, "summon beast")], // druid
-            21 => &[(35, 4, "magic bolt")],
-            _ => &[],
+    /// The cast command's pre-book gates (`0x17368`, in original order). The
+    /// original's tile-light gate (`0x173C1`) always passes here — the runtime
+    /// level model has no darkness — and the tile silence object (kind `0x98`)
+    /// is never spawned on this level, so that gate passes too.
+    fn cast_command_gates(&self) -> Option<&'static str> {
+        let player = &self.actors[self.player];
+        // Class gate (`0x173AA`): variant word +0x2e bits 0x8/0x10.
+        if variant_profile_flags_word_2e(player.actor_type - 1, player.actor_variant)
+            & (VARIANT_PROFILE_CASTS_DIVINE | VARIANT_PROFILE_CASTS_ARCANE)
+            == 0
+        {
+            return Some("can't cast spells!");
+        }
+        // `+0x2d & 0x10` hallucinating (`0x17403`).
+        if player.state_flags & ACTOR_STATE_CONFUSED_HALLUCINATING != 0 {
+            return Some("the words swim around on the page");
+        }
+        // `+0x30 & 0x80` blind (`0x17457`).
+        if player.status_flags & ACTOR_STATUS_BLIND != 0 {
+            return Some(CAST_COMMAND_BLIND_MESSAGE);
+        }
+        // `+0x30 & 0x10` flying (`0x17470`).
+        if player.status_flags & ACTOR_STATUS_HAND_ITEM_BLOCK != 0 {
+            return Some("can't cast a spell while flying");
+        }
+        // Effect child kind 0x89 (`0x17486`).
+        if player
+            .child_effects
+            .iter()
+            .any(|effect| effect.kind == COMMAND_CONFUSION_CHILD_EFFECT_KIND)
+        {
+            return Some(CAST_COMMAND_CONFUSED_MESSAGE);
+        }
+        None
+    }
+
+    /// Open the spellbook cast command: run the gates, then find the pack's
+    /// spellbooks (`0x1721d` scan). With exactly one book the original skips
+    /// the `which book?` prompt (`[4a14:0xec4] > 1` gate at `0x174E8`).
+    pub fn cast_spell_open(&mut self) -> CastCommandStep {
+        if let Some(message) = self.cast_command_gates() {
+            return CastCommandStep::Blocked(CommandOutcome::blocked(message));
+        }
+        let books: Vec<usize> = self
+            .inventory
+            .iter()
+            .enumerate()
+            .filter_map(|(index, item)| item.spellbook.is_some().then_some(index))
+            .collect();
+        match books.len() {
+            0 => CastCommandStep::Blocked(CommandOutcome::blocked("no spellbook in pack")),
+            1 => self.cast_select_book(books[0]),
+            _ => CastCommandStep::Prompt(CastPrompt {
+                step: CastPromptStep::Book,
+                prompt: "which book?",
+                options: books
+                    .into_iter()
+                    .map(|index| CastPromptOption {
+                        payload: CastPromptPayload::Book { inventory: index },
+                        label: self.inventory[index].name.clone(),
+                    })
+                    .collect(),
+            }),
         }
     }
 
-    /// The `cast` command (`c`): cast the class's primary innate spell, spending magic
-    /// energy. Each spell's concrete effect is the RE'd leaf callback (cb35 bolt / cb25
-    /// light / cb36 hex / cb84 steal / cb88·cb170 summon / cb176 fog). `M` = the
-    /// caster's power (`+0x28`, the effect record magnitude the callbacks read).
-    pub fn cast_spell(&mut self) -> String {
-        const COST: i16 = 15;
-        let spells = Self::class_spells(self.actors[self.player].actor_variant);
-        let Some(&(callback, die, name)) = spells.first() else {
-            return "you have no magical talent".to_string();
+    /// Book chosen: the class-vs-book gate (`0x17511`: variant `+0x2e & 0x8`
+    /// pairs with book flag `0x40`, `& 0x10` with `0x80`, both bits read any
+    /// book), then the `which page?` prompt over the book's page markers.
+    pub fn cast_select_book(&mut self, inventory_index: usize) -> CastCommandStep {
+        let player = &self.actors[self.player];
+        let caster_bits =
+            variant_profile_flags_word_2e(player.actor_type - 1, player.actor_variant)
+                & (VARIANT_PROFILE_CASTS_DIVINE | VARIANT_PROFILE_CASTS_ARCANE);
+        let Some(book) = self
+            .inventory
+            .get(inventory_index)
+            .and_then(|item| item.spellbook.as_ref())
+        else {
+            return CastCommandStep::Blocked(CommandOutcome::blocked("no spellbook in pack"));
         };
-        self.cast_spell_command_for(callback, die, name, COST)
-            .message
+        let both = VARIANT_PROFILE_CASTS_DIVINE | VARIANT_PROFILE_CASTS_ARCANE;
+        let class_ok = caster_bits == both
+            || (caster_bits & VARIANT_PROFILE_CASTS_DIVINE != 0 && book.class_flags & 0x40 != 0)
+            || (caster_bits & VARIANT_PROFILE_CASTS_ARCANE != 0 && book.class_flags & 0x80 != 0);
+        if !class_ok {
+            return CastCommandStep::Blocked(CommandOutcome::blocked("can't read this spellbook!"));
+        }
+        if book.pages.is_empty() {
+            return CastCommandStep::Blocked(CommandOutcome::blocked("no pages in spellbook!"));
+        }
+        CastCommandStep::Prompt(CastPrompt {
+            step: CastPromptStep::Page,
+            prompt: "which page?",
+            options: book
+                .pages
+                .iter()
+                .enumerate()
+                .map(|(page_index, page)| CastPromptOption {
+                    payload: CastPromptPayload::Page {
+                        inventory: inventory_index,
+                        page: page_index,
+                    },
+                    label: spellbook_label(usize::from(page.level_marker))
+                        .trim_start()
+                        .to_string(),
+                })
+                .collect(),
+        })
     }
 
-    /// Turn-aware wrapper for [`Self::cast_spell`], preserving the original blocked
-    /// return paths for blind/confused/low-energy casters.
-    pub fn cast_spell_command(&mut self) -> CommandOutcome {
-        const COST: i16 = 15;
-        let spells = Self::class_spells(self.actors[self.player].actor_variant);
-        let Some(&(callback, die, name)) = spells.first() else {
-            return CommandOutcome::blocked("you have no magical talent");
-        };
-        self.cast_spell_command_for(callback, die, name, COST)
-    }
-
-    fn cast_spell_command_for(
+    /// Page chosen: the spell-level gate (`0x175D4`: any spell on the page with
+    /// descriptor level `+0x02` above `power/3 + 1` gives `the effort causes a
+    /// headache` and applies the `stupid` status `0x8073`), then the
+    /// `which spell?` prompt over the page's spells.
+    pub fn cast_select_page(
         &mut self,
-        callback: u16,
-        die: i16,
-        name: &str,
-        cost: i16,
-    ) -> CommandOutcome {
-        if !self.player_can_see() {
-            return CommandOutcome::blocked(CAST_COMMAND_BLIND_MESSAGE);
-        }
-        if self.player_is_confused() {
-            return CommandOutcome::blocked(CAST_COMMAND_CONFUSED_MESSAGE);
-        }
-        if self.actors[self.player].magic_energy < cost {
-            return CommandOutcome::blocked("you don't have enough magic energy");
-        }
-        self.actors[self.player].magic_energy -= cost;
-        let m = self.actors[self.player].save_stat as i16; // power
-        let effect = self.apply_spell_effect(callback, die, m);
-        let message = if effect.is_empty() {
-            format!("you cast {name}")
-        } else {
-            format!("you cast {name} — {effect}")
+        inventory_index: usize,
+        page_index: usize,
+    ) -> CastCommandStep {
+        let Some(page) = self
+            .inventory
+            .get(inventory_index)
+            .and_then(|item| item.spellbook.as_ref())
+            .and_then(|book| book.pages.get(page_index))
+            .cloned()
+        else {
+            return CastCommandStep::Blocked(CommandOutcome::blocked("no pages in spellbook!"));
         };
-        CommandOutcome::acted(message)
+        let max_level = i16::from(self.actors[self.player].save_stat) / 3 + 1;
+        let over_level = page.spells.iter().any(|spell| {
+            actor_status_effect_template_by_descriptor_index(spell.descriptor_index as i16)
+                .is_some_and(|descriptor| i16::from(descriptor.spell_level) > max_level)
+        });
+        if over_level {
+            let power = i16::from(self.actors[self.player].save_stat);
+            if let Some(stupid) = actor_status_effect_template_by_descriptor_index(0x0073) {
+                self.apply_actor_status_effect_template(self.player, stupid, power);
+            }
+            return CastCommandStep::Blocked(CommandOutcome::acted("the effort causes a headache"));
+        }
+        if page.spells.is_empty() {
+            return CastCommandStep::Blocked(CommandOutcome::blocked("none"));
+        }
+        CastCommandStep::Prompt(CastPrompt {
+            step: CastPromptStep::Spell,
+            prompt: "which spell?",
+            options: page
+                .spells
+                .iter()
+                .enumerate()
+                .map(|(spell_index, spell)| CastPromptOption {
+                    payload: CastPromptPayload::Spell {
+                        inventory: inventory_index,
+                        page: page_index,
+                        spell: spell_index,
+                    },
+                    label: actor_status_effect_template_by_descriptor_index(
+                        spell.descriptor_index as i16,
+                    )
+                    .and_then(|descriptor| descriptor.spell_name)
+                    .map(|name| name.trim_start().to_string())
+                    .unwrap_or_default(),
+                })
+                .collect(),
+        })
+    }
+
+    /// Spell chosen: mana gate and deduction (`0x177D7`/`0x1782F`), the
+    /// spellcasting state (`+0x2d |= 0x04`), `begin casting <name>` + sound 7,
+    /// then the cast time elapses (the original schedules a selector-`0x85`
+    /// completion block at `actor+0x24`; here the world advances `cast_time`
+    /// ticks synchronously). If the spellcasting state survives — melee
+    /// aftermath clears it on interruption — the completion announces the spell
+    /// and dispatches its callback with the cast level as the effect magnitude
+    /// (the level prompt toggle `[4ba1:0x0]` is OFF by default, so the level is
+    /// the caster's power `+0x28`), then one extra tick passes (`0x17A6F`).
+    pub fn cast_select_spell(
+        &mut self,
+        inventory_index: usize,
+        page_index: usize,
+        spell_index: usize,
+    ) -> CommandOutcome {
+        let Some(spell) = self
+            .inventory
+            .get(inventory_index)
+            .and_then(|item| item.spellbook.as_ref())
+            .and_then(|book| book.pages.get(page_index))
+            .and_then(|page| page.spells.get(spell_index))
+            .copied()
+        else {
+            return CommandOutcome::blocked("none");
+        };
+        let Some(descriptor) =
+            actor_status_effect_template_by_descriptor_index(spell.descriptor_index as i16)
+        else {
+            return CommandOutcome::blocked("none");
+        };
+        if i16::from(descriptor.mana_cost) > self.actors[self.player].magic_energy {
+            return CommandOutcome::blocked("not enough mana!");
+        }
+        self.actors[self.player].magic_energy -= i16::from(descriptor.mana_cost);
+        self.actors[self.player].state_flags |= ACTOR_STATE_SPELLCASTING;
+        let name = descriptor.spell_name.unwrap_or("").trim_start().to_string();
+        self.queued_sound_selectors.push(CAST_BEGIN_SOUND_SELECTOR);
+        let mut message = format!("begin casting {name}");
+        let cast_level = i16::from(self.actors[self.player].save_stat);
+
+        self.creature_turns(u16::from(descriptor.cast_time).max(1));
+        if self.actors[self.player].hit_points <= 0 {
+            return CommandOutcome {
+                acted: false,
+                message,
+            };
+        }
+        if self.actors[self.player].state_flags & ACTOR_STATE_SPELLCASTING == 0 {
+            message.push_str("  the spellcast was interrupted");
+            return CommandOutcome {
+                acted: false,
+                message,
+            };
+        }
+        self.actors[self.player].state_flags &= !ACTOR_STATE_SPELLCASTING;
+        self.queued_sound_selectors
+            .push(CAST_COMPLETE_SOUND_SELECTOR);
+        let effect = self.dispatch_spell_effect(descriptor, cast_level);
+        if !effect.is_empty() {
+            message.push_str("  ");
+            message.push_str(&effect);
+        }
+        // Completion tail (`0x17A6F`): one extra tick.
+        self.creature_turns(1);
+        CommandOutcome {
+            acted: false,
+            message,
+        }
+    }
+
+    /// Dispatch a completed spell through its descriptor callback selector
+    /// (`0x17A30`: `call far [4ca5:child+0x0a *4 + 0x16d1]` with the cast level
+    /// as the child's magnitude). Selector 117 is the targeting dispatcher
+    /// (`0x1E9F1`); its status-descriptor path routes through the cb36 applier
+    /// exactly like [`Self::effect_spell_hex`] — its full range-mask targeting
+    /// is still to be decoded, as are the remaining leaf selectors (135 command
+    /// bolts, 136 clouds, 137 lines, 138 detection, 111 transcription, 89/69/
+    /// 71/157), which currently produce no effect rather than an invented one.
+    fn dispatch_spell_effect(&mut self, descriptor: ActorStatusEffectTemplate, m: i16) -> String {
+        match descriptor.effect_callback_selector {
+            117 if descriptor.child_kind != 0 => {
+                self.effect_spell_hex(descriptor.descriptor_index as i16, m)
+            }
+            selector => self.apply_spell_effect(selector, descriptor.descriptor_index as i16, m),
+        }
     }
 
     /// Resolve a spell's leaf callback to its RE'd effect. `die` is the spell
@@ -2354,7 +2588,7 @@ impl Game {
             }
             ADVENTURE_EFFECT_CALLBACK_CURE_POISON_SELECTOR => self.effect_cure_poison(m),
             ADVENTURE_EFFECT_CALLBACK_WAND_HEAL_SELECTOR => self.effect_wand_heal(m),
-            _ => "the spell fizzles".to_string(),
+            _ => String::new(),
         }
     }
 
@@ -8151,14 +8385,156 @@ mod tests {
     #[test]
     fn blind_cast_command_blocks_without_spending_magic_energy() {
         let mut game = Game::new_level(0x1234);
-        game.actors[game.player].actor_variant = 2; // mage has a spell
+        game.actors[game.player].actor_variant = 2; // mage: arcane caster
         game.actors[game.player].magic_energy = 20;
         game.actors[game.player].status_flags |= ACTOR_STATUS_BLIND;
 
-        let outcome = game.cast_spell_command();
+        let step = game.cast_spell_open();
 
-        assert_eq!(outcome, CommandOutcome::blocked(CAST_COMMAND_BLIND_MESSAGE));
+        assert_eq!(
+            step,
+            CastCommandStep::Blocked(CommandOutcome::blocked(CAST_COMMAND_BLIND_MESSAGE))
+        );
         assert_eq!(game.actors[game.player].magic_energy, 20);
+    }
+
+    #[test]
+    fn cast_command_walks_book_page_spell_and_spends_mana_and_time() {
+        // A mage with its grimoire: opening auto-selects the single book and
+        // prompts `which page?`; picking a filled page prompts `which spell?`;
+        // picking a spell deducts the descriptor's mana cost and advances the
+        // world by cast time + 1 (`0x17716`/`0x17A6F`).
+        let mut game = Game::new_level(0x1234);
+        game.actors[game.player].actor_variant = 2; // mage
+        game.inventory.retain(|item| item.spellbook.is_none());
+        let book = game.build_spellbook(SPELLBOOK_CLASS_ARCANE, 7);
+        game.inventory.push(book);
+
+        let step = game.cast_spell_open();
+        let CastCommandStep::Prompt(pages) = step else {
+            panic!("expected page prompt, got {step:?}");
+        };
+        assert_eq!(pages.step, CastPromptStep::Page);
+        assert_eq!(pages.prompt, "which page?");
+        assert_eq!(pages.options.len(), SPELLBOOK_PAGE_COUNT);
+        assert_eq!(pages.options[0].label, "level 1 spells");
+
+        // Find a page with at least one spell.
+        let CastPromptPayload::Page { inventory, .. } = pages.options[0].payload else {
+            panic!("page payload expected");
+        };
+        let book_pages = game.inventory[inventory]
+            .spellbook
+            .as_ref()
+            .unwrap()
+            .pages
+            .clone();
+        let (page_index, page) = book_pages
+            .iter()
+            .enumerate()
+            .find(|(_, page)| !page.spells.is_empty())
+            .expect("a page with spells");
+        let step = game.cast_select_page(inventory, page_index);
+        let CastCommandStep::Prompt(spells) = step else {
+            panic!("expected spell prompt, got {step:?}");
+        };
+        assert_eq!(spells.step, CastPromptStep::Spell);
+        assert_eq!(spells.options.len(), page.spells.len());
+
+        let descriptor = actor_status_effect_template_by_descriptor_index(
+            page.spells[0].descriptor_index as i16,
+        )
+        .unwrap();
+        assert_eq!(
+            spells.options[0].label,
+            descriptor.spell_name.unwrap().trim_start()
+        );
+        let mana_before = game.actors[game.player].magic_energy;
+        let tick_before = game.world_tick;
+
+        let outcome = game.cast_select_spell(inventory, page_index, 0);
+
+        assert!(
+            outcome.message.starts_with(&format!(
+                "begin casting {}",
+                descriptor.spell_name.unwrap().trim_start()
+            )),
+            "message: {}",
+            outcome.message
+        );
+        // The two creature_turns calls each regen up to +3 magic energy.
+        let max_energy = game.actors[game.player].max_magic_energy;
+        let mut expected_energy = mana_before - i16::from(descriptor.mana_cost);
+        for _ in 0..2 {
+            if expected_energy < max_energy {
+                expected_energy = (expected_energy + 3).min(max_energy);
+            }
+        }
+        assert_eq!(game.actors[game.player].magic_energy, expected_energy);
+        assert_eq!(
+            game.world_tick.wrapping_sub(tick_before),
+            u16::from(descriptor.cast_time).max(1) + 1,
+            "cast time + completion tick"
+        );
+        assert_eq!(
+            game.actors[game.player].state_flags & ACTOR_STATE_SPELLCASTING,
+            0,
+            "spellcasting state cleared at completion"
+        );
+    }
+
+    #[test]
+    fn cast_command_blocks_non_casters_and_missing_books() {
+        let mut game = Game::new_level(0x1234);
+        game.actors[game.player].actor_variant = 1; // fighter: no caster bits
+        assert_eq!(
+            game.cast_spell_open(),
+            CastCommandStep::Blocked(CommandOutcome::blocked("can't cast spells!"))
+        );
+
+        game.actors[game.player].actor_variant = 2; // mage
+        game.inventory.retain(|item| item.spellbook.is_none());
+        assert_eq!(
+            game.cast_spell_open(),
+            CastCommandStep::Blocked(CommandOutcome::blocked("no spellbook in pack"))
+        );
+
+        // A divine-only priest cannot read an arcane grimoire.
+        game.actors[game.player].actor_variant = 12; // priest
+        let book = game.build_spellbook(SPELLBOOK_CLASS_ARCANE, 7);
+        game.inventory.push(book);
+        assert_eq!(
+            game.cast_spell_open(),
+            CastCommandStep::Blocked(CommandOutcome::blocked("can't read this spellbook!"))
+        );
+    }
+
+    #[test]
+    fn cast_command_mana_gate_reports_not_enough_mana() {
+        let mut game = Game::new_level(0x1234);
+        game.actors[game.player].actor_variant = 2;
+        game.inventory.retain(|item| item.spellbook.is_none());
+        let book = game.build_spellbook(SPELLBOOK_CLASS_ARCANE, 7);
+        game.inventory.push(book);
+        let inventory = game
+            .inventory
+            .iter()
+            .position(|item| item.spellbook.is_some())
+            .unwrap();
+        let pages = game.inventory[inventory]
+            .spellbook
+            .as_ref()
+            .unwrap()
+            .pages
+            .clone();
+        let (page_index, _) = pages
+            .iter()
+            .enumerate()
+            .find(|(_, page)| !page.spells.is_empty())
+            .expect("a page with spells");
+        game.actors[game.player].magic_energy = 0;
+        let outcome = game.cast_select_spell(inventory, page_index, 0);
+        assert_eq!(outcome, CommandOutcome::blocked("not enough mana!"));
     }
 
     #[test]

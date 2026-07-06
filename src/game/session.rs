@@ -14,7 +14,7 @@ use crate::game::items::ItemUse;
 use crate::game::map::{GameMap, Position, MAP_HEIGHT, MAP_WIDTH};
 use crate::game::mapgen::{line_of_sight, terrain_tile_index};
 use crate::game::render::{render_terrain_viewport, Framebuffer, ViewportLayout, EGA_PALETTE};
-use crate::game::runtime::{Game, WIN_GEMS};
+use crate::game::runtime::{CastCommandStep, CastPrompt, CastPromptPayload, Game, WIN_GEMS};
 use crate::game::sound::OriginalSoundEffect;
 use crate::original::adventure_object_tables::AdventureObjectOriginalSpawnTables;
 use crate::original::ega_image::load_ega_image;
@@ -47,6 +47,9 @@ pub enum Stage {
     Status,
     /// The interactive gameplay viewport.
     Play,
+    /// The cast command's selection prompts (`which book?` / `which page?` /
+    /// `which spell?`).
+    CastMenu,
     /// End screen after the player quits or dies.
     GameOver,
 }
@@ -68,6 +71,8 @@ pub struct Session {
     dragon2: Option<Framebuffer>,
     /// Last status line (pickup / combat / win-lose messages).
     status: String,
+    /// The active cast-command prompt, when `c` is mid-selection.
+    cast_menu: Option<CastPrompt>,
     /// Global floor-shimmer frame (0..=4), advanced each rendered frame — open
     /// floor cycles terrain tiles 0..=4, matching the render engine's `[4057:0x0a]`
     /// animation counter.
@@ -114,6 +119,7 @@ impl Session {
             dragon: ega("DRAG1.EGA"),
             dragon2: ega("DRAG2.EGA"),
             status: String::new(),
+            cast_menu: None,
             shimmer_frame: 0,
         })
     }
@@ -462,6 +468,96 @@ impl Session {
         self.game.won
     }
 
+    /// The `c` command: run the cast gates and either report the block or open
+    /// the first selection prompt (`which book?` is skipped with one book).
+    pub fn open_cast_menu(&mut self) -> Vec<OriginalSoundEffect> {
+        let step = self.game.cast_spell_open();
+        self.apply_cast_step(step)
+    }
+
+    /// Esc out of a cast prompt: the original menu returns null and the caller
+    /// prints `none` (`4ba1:0xce`).
+    pub fn cancel_cast_menu(&mut self) {
+        self.cast_menu = None;
+        self.status = "none".to_string();
+        self.stage = Stage::Play;
+    }
+
+    /// A key inside a cast prompt: `a`.. selects that option.
+    pub fn cast_menu_key(&mut self, key: char) -> Vec<OriginalSoundEffect> {
+        let Some(menu) = self.cast_menu.as_ref() else {
+            self.stage = Stage::Play;
+            return Vec::new();
+        };
+        let Some(index) = (key as u32)
+            .checked_sub('a' as u32)
+            .map(|offset| offset as usize)
+            .filter(|offset| *offset < menu.options.len())
+        else {
+            return Vec::new();
+        };
+        let payload = menu.options[index].payload;
+        self.cast_menu = None;
+        match payload {
+            CastPromptPayload::Book { inventory } => {
+                let step = self.game.cast_select_book(inventory);
+                self.apply_cast_step(step)
+            }
+            CastPromptPayload::Page { inventory, page } => {
+                let step = self.game.cast_select_page(inventory, page);
+                self.apply_cast_step(step)
+            }
+            CastPromptPayload::Spell {
+                inventory,
+                page,
+                spell,
+            } => {
+                let outcome = self.game.cast_select_spell(inventory, page, spell);
+                self.status = outcome.message;
+                self.stage = Stage::Play;
+                if self.game.player().hit_points <= 0 {
+                    self.stage = Stage::GameOver;
+                }
+                self.drain_sound_effects(Vec::new())
+            }
+        }
+    }
+
+    fn apply_cast_step(&mut self, step: CastCommandStep) -> Vec<OriginalSoundEffect> {
+        match step {
+            CastCommandStep::Blocked(outcome) => {
+                self.status = outcome.message;
+                self.cast_menu = None;
+                self.stage = Stage::Play;
+                if self.game.player().hit_points <= 0 {
+                    self.stage = Stage::GameOver;
+                }
+                self.drain_sound_effects(Vec::new())
+            }
+            CastCommandStep::Prompt(prompt) => {
+                self.cast_menu = Some(prompt);
+                self.stage = Stage::CastMenu;
+                Vec::new()
+            }
+        }
+    }
+
+    /// Render the active cast prompt as a lettered list.
+    pub fn render_cast_menu(&self, fb: &mut Framebuffer) {
+        fb.clear(EGA_PALETTE[0]);
+        let Some(menu) = self.cast_menu.as_ref() else {
+            return;
+        };
+        fb.draw_text(60, 20, menu.prompt, YELLOW);
+        let mut y = 44;
+        for (index, option) in menu.options.iter().enumerate() {
+            let letter = (b'a' + (index as u8 % 26)) as char;
+            fb.draw_text(60, y, &format!("{letter}) {}", option.label), WHITE);
+            y += 18;
+        }
+        fb.draw_text(220, 452, "<esc> to abort", WHITE);
+    }
+
     /// The `.` wait command: pass a turn (creatures act), then check for death.
     pub fn wait_turn(&mut self) -> Vec<OriginalSoundEffect> {
         self.game.pass_turn();
@@ -668,6 +764,7 @@ pub fn run(source_dir: impl AsRef<Path>, scale: u32) -> Result<(), String> {
             Stage::Inventory => session.render_inventory(&mut fb),
             Stage::Status => session.render_status(&mut fb),
             Stage::Play => session.render(&mut fb),
+            Stage::CastMenu => session.render_cast_menu(&mut fb),
             Stage::GameOver => session.render_game_over(&mut fb),
         }
         display.present(&fb)?;
@@ -736,10 +833,10 @@ pub fn run(source_dir: impl AsRef<Path>, scale: u32) -> Result<(), String> {
                                 );
                             }
                             't' => play_effects(&mut audio, session.act(|g| g.throw_item())),
-                            'c' => play_effects(
-                                &mut audio,
-                                session.act_command(|g| g.cast_spell_command()),
-                            ),
+                            'c' => {
+                                let effects = session.open_cast_menu();
+                                play_effects(&mut audio, effects);
+                            }
                             'D' => play_effects(&mut audio, session.act(|g| g.disarm_trap())),
                             's' => play_effects(&mut audio, session.act(|g| g.search_area())),
                             // Free info commands (no turn spent).
@@ -762,6 +859,11 @@ pub fn run(source_dir: impl AsRef<Path>, scale: u32) -> Result<(), String> {
                     }
                 }
                 (Stage::Play, Input::Cancel) => session.stage = Stage::GameOver,
+                (Stage::CastMenu, Input::Cancel) => session.cancel_cast_menu(),
+                (Stage::CastMenu, Input::Key(key)) => {
+                    let effects = session.cast_menu_key(key);
+                    play_effects(&mut audio, effects);
+                }
                 // Help / inventory screens: any key returns to play.
                 (Stage::Help, _) => session.stage = Stage::Play,
                 (Stage::Inventory, _) => session.stage = Stage::Play,
@@ -815,6 +917,7 @@ mod tests {
             dragon: None,
             dragon2: None,
             status: String::new(),
+            cast_menu: None,
             shimmer_frame: 0,
         };
         // The level has the player + creatures + the win gems.
@@ -850,6 +953,7 @@ mod tests {
             dragon: None,
             dragon2: None,
             status: String::new(),
+            cast_menu: None,
             shimmer_frame: 0,
         };
         session
