@@ -630,6 +630,12 @@ impl Session {
                 }
                 self.drain_sound_effects(Vec::new())
             }
+            CastPromptPayload::YellAt { ally } => {
+                let message = self.game.yell_at(ally);
+                self.status = message;
+                self.stage = Stage::Play;
+                self.drain_sound_effects(Vec::new())
+            }
             CastPromptPayload::InvokeItem { index } => {
                 let message = self.game.invoke_item(index);
                 self.status = message;
@@ -1154,7 +1160,27 @@ pub fn run(source_dir: impl AsRef<Path>, scale: u32) -> Result<(), String> {
                                 }
                             }
                             'H' => session.status = "no one here will parley".to_string(),
-                            'Y' => session.status = "you yell — it echoes away".to_string(),
+                            'Y' => {
+                                let options: Vec<CastPromptOption> = session
+                                    .game
+                                    .yellable_allies()
+                                    .into_iter()
+                                    .map(|(ally, label)| CastPromptOption {
+                                        payload: CastPromptPayload::YellAt { ally },
+                                        label,
+                                    })
+                                    .collect();
+                                if options.is_empty() {
+                                    session.status = "you yell — it echoes away".to_string();
+                                } else {
+                                    session.cast_menu = Some(CastPrompt {
+                                        step: CastPromptStep::Touch,
+                                        prompt: "yell at who?",
+                                        options,
+                                    });
+                                    session.stage = Stage::CastMenu;
+                                }
+                            }
                             'n' => session.status = "you cannot name that".to_string(),
                             'O' => session.status = "there are no options to set".to_string(),
                             other => session.status = command_name(other),

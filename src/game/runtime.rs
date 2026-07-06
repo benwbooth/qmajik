@@ -1454,6 +1454,10 @@ pub enum CastPromptPayload {
     InvokeItem {
         index: usize,
     },
+    /// The yell command's `yell at who?` answer.
+    YellAt {
+        ally: usize,
+    },
     /// Bash/kick direction answer.
     StrikeDirection {
         dx: i32,
@@ -5212,6 +5216,44 @@ impl Game {
         } else {
             format!("Invoke {name} — {result}")
         }
+    }
+
+    /// The `yell` command (`0x26176`): a confusion gate (`you are too
+    /// confused!`), the `yell at who?` ally pick, and a SILENCE check —
+    /// a kind-0x98 field on the yeller's tile blocks (`...hear you above
+    /// the silence!`). The yelled ally rallies: its target becomes the
+    /// player's nearest hostile.
+    pub fn yell_at(&mut self, ally: usize) -> String {
+        if self.player_is_confused() {
+            return "you are too confused!".to_string();
+        }
+        let (px, py) = (self.actors[self.player].x, self.actors[self.player].y);
+        let silenced = self
+            .tile_effects
+            .iter()
+            .any(|&(x, y, kind, _)| x == px && y == py && kind == 0x0098);
+        if silenced {
+            return "no one can hear you above the silence!".to_string();
+        }
+        let Some(target) = self.nearest_hostile_to(self.player) else {
+            return "s yells that he needs a target!".to_string();
+        };
+        if ally < self.actors.len() && self.actors[ally].allied {
+            self.actors[ally].active_target_record_index = Some(target);
+            self.creature_turns(self.actors[self.player].move_delay.max(1) as u16);
+            format!("you yell — the {} obeys!", self.actor_display_name(ally))
+        } else {
+            "monster here".to_string()
+        }
+    }
+
+    pub fn yellable_allies(&self) -> Vec<(usize, String)> {
+        self.actors
+            .iter()
+            .enumerate()
+            .filter(|(index, actor)| *index != self.player && actor.allied && actor.hit_points > 0)
+            .map(|(index, _)| (index, self.actor_display_name(index)))
+            .collect()
     }
 
     pub fn invokable_items(&self) -> Vec<(usize, String)> {
