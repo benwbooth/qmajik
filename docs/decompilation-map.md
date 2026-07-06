@@ -5047,3 +5047,15 @@ category (addresses confirmed non-game by segment/opcode class):
     naming system for monsters and items requiring a typed-input session
     mode; its wiring (text entry + per-record custom names) is the
     remaining task-#20 item alongside the deep PARLEY negotiation screen.
+
+  - **DISCOVERY: prayer/piety and calendar/lunar systems (task #21).** The
+    `0x52c6a..0x52f60` string region reveals two complete undiscovered
+    systems: a PRAYER system (kneel-and-pray to the deities, piety tiers
+    from `concerned about your lack of piety` to `exalted`, item
+    sacrifices with value judgment, boons including treasure grants and
+    cures, and divine wrath summoning minions — the alignment/deity
+    nibbles' purpose) and a CALENDAR (day/night with `good morning`,
+    new/full moons, four seasons with `Happy New Year!`, full-moon
+    lycanthrope buffs `gets hairier, faster and stronger!`, and nocturnal
+    sleep cycles). Both pinned with anchors in task #21 — the largest
+    remaining gameplay surface.
