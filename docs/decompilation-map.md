@@ -4132,3 +4132,11 @@ category (addresses confirmed non-game by segment/opcode class):
     `max(magnitude, 0) / 4` from body HP (`+0x10`), dying below zero
     (`0f48:1a4b`). LIVE in the tick_effects hazard pass over kind-`0x8013`
     tile records. cb17 water (`0x2AA27`) is the remaining hazard tick.
+
+  - **cb17 water hazard (`0x2AA27`) — partial.** `you are in a pool!`
+    (`4ff0:0x886`, sound 11) then depth-tier messages (`your feet get wet` /
+    `your knees get wet` / deeper) selected by a magnitude division — wading
+    flavor with likely drowning tiers further down (the `amphibious` status
+    exists as a counter). NOT yet wired: the water pool descriptor 0x4a has
+    `+0x15 = 0`, so cb16's creator body (`0x2DDAD`) must be read for the
+    actual created tile kind before the hazard pass can match it.
