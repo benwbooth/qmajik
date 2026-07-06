@@ -962,6 +962,12 @@ translation.
   child links. The live level-population and starting-inventory callers still
   use the older direct `ITEM_GROUPS` constructors and need to be wired through
   the spawn bridge after the descriptor/effect tables are integrated.
+  `original::adventure_object_tables::AdventureObjectDefinitionTable` now
+  decodes the real `40ae:4187` group/category/stride-33 variant records from
+  the original load image, including variant words `+04/+06/+08`, bytes
+  `+12/+13/+14`, list pointers `+15/+19`, and words `+1d/+1f`; original-file
+  tests lock the per-group category/variant counts and representative row
+  fields.
 - New-game starting inventory at `39f6b..3a060` calls `0d01:17b6` for one
   auto-category weapon group (`+06 = 2`), four auto-category armor group
   records (`+06 = 3`), five group-1 records from explicit subcategories

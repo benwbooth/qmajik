@@ -5,15 +5,20 @@ use std::{
     time::{SystemTime, UNIX_EPOCH},
 };
 
-use qmajik::original::{
-    mz::MzInfo,
-    packed::{
-        parse_pic_mask_records, parse_terr_records, rebuild_pic_mask_records, rebuild_terr_records,
-        split_pic_records, split_terr_records, PicMaskBitOrder, PicMaskFormat, PicMaskRecord,
-        TerrFormat, TerrRecord, TerrainPixelFormat, TerrainTileBitmap,
+use qmajik::{
+    game::spawn::SpawnVariantRecord,
+    original::{
+        adventure_object_tables::{AdventureObjectDefinitionTable, FarPointer},
+        mz::MzInfo,
+        packed::{
+            parse_pic_mask_records, parse_terr_records, rebuild_pic_mask_records,
+            rebuild_terr_records, split_pic_records, split_terr_records, PicMaskBitOrder,
+            PicMaskFormat, PicMaskRecord, TerrFormat, TerrRecord, TerrainPixelFormat,
+            TerrainTileBitmap,
+        },
+        rumors::RumorTable,
+        sheets::{export_original_sheets, ExportedSheet},
     },
-    rumors::RumorTable,
-    sheets::{export_original_sheets, ExportedSheet},
 };
 
 fn fixture(path: &str) -> String {
@@ -21,6 +26,13 @@ fn fixture(path: &str) -> String {
         .join(path)
         .to_string_lossy()
         .into_owned()
+}
+
+fn original_majik_load_image() -> Vec<u8> {
+    let data = fs::read(fixture("original/game/qmajik/MAJIK.EXE")).unwrap();
+    let info = MzInfo::parse(&data).unwrap();
+    let image_end = info.file_image_bytes.min(data.len());
+    data[info.header_bytes..image_end].to_vec()
 }
 
 #[test]
@@ -45,6 +57,101 @@ fn parses_original_majik_exe_header_and_relocations() {
     assert_eq!(relocations[0].offset, 0x010b);
     assert_eq!(relocations[0].image_offset, 0x010b);
     assert_eq!(relocations[0].file_offset, Some(0x0000_a70b));
+}
+
+#[test]
+fn decodes_original_adventure_object_spawn_table_counts() {
+    let load_image = original_majik_load_image();
+    let table = AdventureObjectDefinitionTable::parse_load_image(&load_image).unwrap();
+
+    assert_eq!(table.groups().len(), 10);
+    assert_eq!(
+        table
+            .groups()
+            .iter()
+            .map(|group| group.categories().len())
+            .collect::<Vec<_>>(),
+        [1, 31, 9, 8, 17, 9, 8, 3, 1, 10]
+    );
+    assert_eq!(
+        table
+            .groups()
+            .iter()
+            .map(|group| {
+                group
+                    .categories()
+                    .iter()
+                    .map(|category| usize::from(category.variant_count_word_09))
+                    .sum::<usize>()
+            })
+            .collect::<Vec<_>>(),
+        [8, 152, 39, 44, 86, 39, 44, 30, 2, 43]
+    );
+}
+
+#[test]
+fn decodes_original_adventure_object_variant_fields_for_spawn() {
+    let load_image = original_majik_load_image();
+    let table = AdventureObjectDefinitionTable::parse_load_image(&load_image).unwrap();
+
+    let short_sword = &table.groups()[2].categories()[0].variants()[0];
+    assert_eq!(short_sword.name_pointer_00, FarPointer::new(0x40ae, 0x438a));
+    assert_eq!(
+        short_sword.effect_words_pointer_15,
+        Some(FarPointer::new(0x40ae, 0x01c0))
+    );
+    assert_eq!(
+        short_sword.child_group_words_pointer_19,
+        Some(FarPointer::new(0x40ae, 0x023a))
+    );
+    assert_eq!(
+        short_sword.to_spawn_variant_record(),
+        SpawnVariantRecord {
+            word_04_count: 2,
+            word_06_limit: 2,
+            word_08_base: 4,
+            minimum_depth_byte_12: 1,
+            byte_13: 10,
+            byte_14: 5,
+            word_1d_flags: 0x0400,
+            word_1f_flags: 0x0100,
+        }
+    );
+
+    let thors_hammer = &table.groups()[2].categories()[5].variants()[2];
+    assert_eq!(
+        thors_hammer.to_spawn_variant_record(),
+        SpawnVariantRecord {
+            word_04_count: 10,
+            word_06_limit: 10,
+            word_08_base: 10,
+            minimum_depth_byte_12: 30,
+            byte_13: 100,
+            byte_14: 30,
+            word_1d_flags: 0x0400,
+            word_1f_flags: 0x0100,
+        }
+    );
+
+    let plate_mail = &table.groups()[3].categories()[4].variants()[4];
+    assert_eq!(plate_mail.effect_words_pointer_15, None);
+    assert_eq!(
+        plate_mail.child_group_words_pointer_19,
+        Some(FarPointer::new(0x40ae, 0x064c))
+    );
+    assert_eq!(
+        plate_mail.to_spawn_variant_record(),
+        SpawnVariantRecord {
+            word_04_count: 2,
+            word_06_limit: 4,
+            word_08_base: 2,
+            minimum_depth_byte_12: 10,
+            byte_13: 75,
+            byte_14: 45,
+            word_1d_flags: 0x0002,
+            word_1f_flags: 0x0200,
+        }
+    );
 }
 
 #[test]
