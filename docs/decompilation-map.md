@@ -4343,3 +4343,16 @@ category (addresses confirmed non-game by segment/opcode class):
     fire_status_extension_event exactly. Oracle coverage now spans the RNG
     step, one_to, both placement validators, and the extension handler — the
     shared foundations beneath every roll, placement, and timed status.
+
+  - **Oracle coverage: remove_status_child (`041d:2a22` = `0x6BF2`)
+    (tools/oracle_removal_check.py).** Synthesized actor + status child +
+    kind-0x49 companion carrying REAL descriptor 0x9c from the load image;
+    the ORIGINAL routine executed under Unicorn confirms all four wired
+    behaviors: (1) current actor — the descriptor flag mask clears
+    `+0x2d & 0x10`; (2) the CURRENT-ACTOR-GATED QUIRK — for a non-current
+    actor the entire chain walk is skipped and the status bits REMAIN SET
+    (the monster flag-clear quirk, previously inferred from reading, now
+    proven by execution); (3) inactive source returns 1 untouched;
+    (4) sentinel child (`+0xc == 0x80`) returns 1 untouched. The full
+    removal path's AX is not a meaningful return (leftover); the observable
+    contract is the state effects.
