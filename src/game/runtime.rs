@@ -3441,18 +3441,32 @@ impl Game {
         self.actors[victim].pending_tamed_target_record_index = Some(self.player);
         let record_id = self.next_child_record_id;
         self.next_child_record_id += 2;
-        for (kind, magnitude, id_offset) in [
-            (ACTOR_DEATH_TAMED_FOLLOW_EFFECT_KIND, 1i16, 0u32),
-            // Standoff distance: the original prompts for a number <= 10;
-            // empty input parses to 0 (follow adjacent).
-            (ACTOR_DEATH_TAMED_STANDOFF_EFFECT_KIND, 0, 1),
+        // The oracle-observed child records (tools/oracle_tame_check.py):
+        // the STANDOFF DISTANCE lives in the kind-0x58 child (code 0x414,
+        // callback param 0x94, per-turn callback 148); the kind-0x59 child
+        // is the FOLLOW control (code 0x3fe, magnitude 0x190, callback 118).
+        for (kind, code, magnitude, selector, id_offset) in [
+            (
+                ACTOR_DEATH_TAMED_FOLLOW_EFFECT_KIND,
+                0x0414u16,
+                0i16, // standoff distance: prompt answer, empty input = 0
+                148u16,
+                0u32,
+            ),
+            (
+                ACTOR_DEATH_TAMED_STANDOFF_EFFECT_KIND,
+                0x03fe,
+                0x190,
+                118,
+                1,
+            ),
         ] {
             self.actors[victim].child_effects.push(ChildEffect {
                 kind,
-                callback_selector: 148,
+                callback_selector: selector,
                 pending_target_record_index: None,
                 active_target_record_index: Some(self.player),
-                code: 0,
+                code,
                 parameter: 0,
                 magnitude,
                 record_id: record_id + id_offset,
@@ -3485,10 +3499,11 @@ impl Game {
     /// standoff child (`0x2592A` tail).
     pub fn set_standoff_distance(&mut self, victim: usize, distance: i16) -> CommandOutcome {
         if let Some(actor) = self.actors.get_mut(victim) {
+            // The distance lives in the kind-0x58 (code 0x414) child.
             if let Some(effect) = actor
                 .child_effects
                 .iter_mut()
-                .find(|effect| effect.kind == ACTOR_DEATH_TAMED_STANDOFF_EFFECT_KIND)
+                .find(|effect| effect.kind == ACTOR_DEATH_TAMED_FOLLOW_EFFECT_KIND)
             {
                 effect.magnitude = distance.clamp(0, 10);
             }

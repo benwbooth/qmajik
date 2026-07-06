@@ -4440,3 +4440,14 @@ category (addresses confirmed non-game by segment/opcode class):
     first stronger child is reduced by the remainder (`the poison is
     reduced`) and the cure ends. The runtime previously cured only the FIRST
     poison child; now loops with the decoded spend-down semantics.
+
+  - **Oracle coverage: cb52 tame (`0x25826`) (tools/oracle_tame_check.py).**
+    Success effects verified against the executing original: the master far
+    pointer (`+0xc/+0xe`) receives the player global `[0x135/0x137]`, the
+    active target (`+0x10/+0x12`) clears, the standoff input clamps to 10,
+    and the status-bit-2 immunity gate refuses (`it seems to have no
+    effect!`). CORRECTED from the observed create args: the STANDOFF
+    DISTANCE lives in the kind-`0x58` child (code `0x414`, param `0x94`,
+    per-turn callback 148) and the kind-`0x59` child is the FOLLOW control
+    (code `0x3fe`, magnitude `0x190`, callback 118) — the runtime had the
+    two roles swapped.
