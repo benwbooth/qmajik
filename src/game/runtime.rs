@@ -5468,13 +5468,45 @@ impl Game {
             self.creature_turns(self.actors[self.player].move_delay.max(1) as u16);
             return "your hands twitch".to_string();
         }
+        // The trajectory service (`2bd6:2453`): throw RANGE =
+        // strength_score(0x406, body +0x6) / 6 * 100 / max(weight, 10) —
+        // a heavy item flies short; the item lands at max range along the
+        // line when the target is beyond it.
+        let strength = self.effect_score(
+            self.player,
+            0x0406,
+            i16::from(self.actors[self.player].phys_capacity),
+        );
+        let weight = i32::from(item.quantity).max(1) * 10; // unit weight model
+        let range = (i32::from(strength) / 6 * 100 / weight.max(10)).max(1);
+        let (px, py) = (
+            self.actors[self.player].x as i32,
+            self.actors[self.player].y as i32,
+        );
+        let (mut tx, mut ty) = (self.actors[t].x as i32, self.actors[t].y as i32);
+        let dist = (tx - px).abs().max((ty - py).abs());
+        let mut reaches = true;
+        if dist > range {
+            // Falls short: land at max range along the line toward the target.
+            reaches = false;
+            let fx = px + (tx - px) * range / dist.max(1);
+            let fy = py + (ty - py) * range / dist.max(1);
+            tx = fx;
+            ty = fy;
+        }
+        if !reaches {
+            let iname_short = item.display_name();
+            self.floor_items.push((tx as u8, ty as u8, item));
+            self.creature_turns(self.actors[self.player].move_delay.max(1) as u16);
+            return format!("nice toss  the {iname_short} falls short");
+        }
         let dmg = ITEM_GROUPS[item.kind as usize]
             .get(item.variant as usize)
             .map(|d| d.combat_value)
             .unwrap_or(0)
             .max(1);
         let name = self.actor_display_name(t);
-        let (tx, ty) = (self.actors[t].x, self.actors[t].y);
+        let (tx, ty) = (tx as u8, ty as u8);
         self.actors[t].hit_points -= dmg;
         // `nice toss` prints on EVERY successful whole-item throw.
         let msg = if self.actors[t].hit_points <= 0 {

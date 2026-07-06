@@ -5007,3 +5007,10 @@ category (addresses confirmed non-game by segment/opcode class):
     hand-slot preparation checks, the stackable split, and the original's
     exact throw-hit/damage rules (the twitch threshold is modeled as
     power-score x 5 pending the exact site read).
+
+  - **Throw range wired (task #19).** The trajectory service (`2bd6:2453`)
+    computes range = strength_score(0x406, body +0x6) / 6 * 100 /
+    max(weight, 10) — heavy items fly short, landing at max range along
+    the throw line (`the X falls short`). The exact weight source (the
+    item's weight word vs the unit model here) and the impact-damage roll
+    inside the service remain the final task-#19 reads.
