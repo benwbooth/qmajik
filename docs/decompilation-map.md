@@ -5123,3 +5123,11 @@ category (addresses confirmed non-game by segment/opcode class):
     alongside) weapons. The `0x11DE2` caller context (which variants, the
     two-roll gate's selection) is the pinned interpretation read; the
     monster-equipment picture is template-driven, not a weapon table.
+
+  - **The `0x11D39` function: a 20-entry stride-6 table reset + talisman
+    build.** Before the template build, it zeroes a 20-entry x 6-byte
+    runtime table at `[45d5:0x35c4]` (flat `0x493F4`) — a session/level
+    tracker adjacent to the ability banks. The function's identity (its
+    caller and trigger — level init? win tracking? the invoke registry?)
+    is the pinned read; the monster-equipment thread routes through
+    understanding when this runs.
