@@ -1931,31 +1931,84 @@ impl Game {
         // feature hits / relocation landings, `0d01:172c` star centers):
         // the original spawns objects at these tiles during generation —
         // restored here through the same spawn tables as the floor items.
+        // The tile populator's decoded split (`0xD0B5`): `one_to(20) >= 16`
+        // (25%) spawns a CREATURE (the group-9/item-4 record via
+        // `17b6(9, 4, -1)` — group 9 is the creature table, glyph '@');
+        // otherwise an item.
         for event in populate_events {
             if event.x < 0 || event.y < 0 {
                 continue;
             }
             let (x, y) = (event.x as u8, event.y as u8);
-            let kind = 1u8;
-            let group = ITEM_GROUPS[kind as usize];
-            if group.is_empty() {
-                continue;
+            if game.rng.one_to(20) >= 16 {
+                // Monster: an encounter-table creature at the tile (the
+                // same stat fill as the level's encounter spawns).
+                let bucket = 8i16; // depth-75 encounter bucket
+                let kind = (game.rng.one_to(22) - 1) as usize;
+                let family = &MONSTER_FAMILIES[kind];
+                let vcount = family
+                    .variants
+                    .iter()
+                    .take_while(|v| v.min_depth as i16 <= bucket)
+                    .count();
+                if vcount == 0 {
+                    continue;
+                }
+                let variant = (game.rng.one_to(vcount as u16) - 1) as usize;
+                let mv = family.variants[variant];
+                let mut m = ActorRecord::at(x, y, kind as u8);
+                m.actor_variant = variant as u8;
+                m.sprite_index = mv.glyph;
+                if game.rng.one_to(0x14) < 0x0b {
+                    m.state_flags |= ACTOR_STATE_AWAKE;
+                } else {
+                    m.state_flags |= ACTOR_STATE_ASLEEP;
+                }
+                m.move_delay = mv.move_delay.max(1);
+                let power: i16 = if mv.scaled_profile {
+                    if kind == 0 {
+                        bucket
+                    } else {
+                        game.rng.one_to(4) as i16 + bucket - 1
+                    }
+                } else {
+                    mv.min_depth as i16 + game.rng.one_to(5) as i16 - 1
+                }
+                .min(30);
+                let hp_dice_bonus = if mv.scaled_profile { power / 10 } else { 0 };
+                let mut hp = mv.base_hp as i16;
+                if mv.hit_die > 0 {
+                    for _ in 0..(mv.hit_dice as i16 + hp_dice_bonus) {
+                        hp += game.rng.one_to(mv.hit_die) as i16;
+                    }
+                }
+                m.hit_points = hp;
+                m.max_hit_points = hp;
+                apply_monster_body_effect_scores(&mut m, mv, mv.scaled_profile, power as u8);
+                m.save_stat = power.clamp(0, 255) as u8;
+                game.actors.push(m);
+            } else {
+                let kind = 1u8;
+                let group = ITEM_GROUPS[kind as usize];
+                if group.is_empty() {
+                    continue;
+                }
+                let variant = (game.rng.one_to(group.len() as u16) - 1) as usize;
+                let def = group[variant];
+                let magnitude = game.rng.one_to(8) as i16 + 75 * 3 / 5 - 4;
+                let descriptor_index = game.roll_item_descriptor_index(kind, variant as u8);
+                game.floor_items.push((
+                    x,
+                    y,
+                    Item::from_definition_with_descriptor_index(
+                        kind,
+                        variant as u8,
+                        descriptor_index,
+                        def,
+                        magnitude,
+                    ),
+                ));
             }
-            let variant = (game.rng.one_to(group.len() as u16) - 1) as usize;
-            let def = group[variant];
-            let magnitude = game.rng.one_to(8) as i16 + 75 * 3 / 5 - 4;
-            let descriptor_index = game.roll_item_descriptor_index(kind, variant as u8);
-            game.floor_items.push((
-                x,
-                y,
-                Item::from_definition_with_descriptor_index(
-                    kind,
-                    variant as u8,
-                    descriptor_index,
-                    def,
-                    magnitude,
-                ),
-            ));
         }
 
         game
@@ -12534,7 +12587,7 @@ mod tests {
 
     #[test]
     fn selector_140_creature_turn_runs_instead_of_meleeing() {
-        let mut game = Game::new_level(0x2345);
+        let mut game = Game::new_level(0x1234);
         let (dx, dy, direction) =
             open_player_adjacent_runaway_direction(&game).expect("open adjacent fleeing lane");
         let (px, py) = (game.player().x as i32, game.player().y as i32);
