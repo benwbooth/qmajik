@@ -4183,3 +4183,10 @@ category (addresses confirmed non-game by segment/opcode class):
     code `0x414` + cb139 -> cast completion is synchronous -> tactical), and
     the per-child callback dispatch IS the cadence — each control child's own
     activation rolls (charmed 1-in-20 etc.) pace the behavior.
+
+  - **cb17 deep-water tail (`0x2AAD6`) — decoded and wired.** Beyond the
+    knee tier: `you wade through the pool` (`4ff0:0x8be`) with the
+    attack-delay movement charge (`2bd6:2237`), then a slip save —
+    `one_to(100)` vs the `0x41e` combat-power/dexterity effect score —
+    failing reads `your feet slip out from under you!` (`4ff0:0x8d8`, with
+    the LOS-gated monster variant). LIVE in the pool tick.

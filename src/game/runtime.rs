@@ -6657,12 +6657,27 @@ impl Game {
             self.queued_sound_selectors.push(11);
             self.queued_status_messages
                 .push("you are in a pool!".to_string());
-            let depth = if magnitude / 10 <= 1 {
+            let tier = magnitude / 10;
+            let depth = if tier <= 1 {
                 "your feet get wet"
             } else {
                 "your knees get wet"
             };
             self.queued_status_messages.push(depth.to_string());
+            // Deep-water tail (`0x2AAD6`): wading costs movement (`you wade
+            // through the pool` + the attack-delay charge), and a failed
+            // dexterity save (`one_to(100)` vs the 0x41e combat-power score)
+            // slips: `your feet slip out from under you!`.
+            if tier >= 2 {
+                self.queued_status_messages
+                    .push("you wade through the pool".to_string());
+                let dexterity =
+                    self.effect_score(self.player, 0x041e, self.actors[self.player].combat_power);
+                if self.rng.one_to(100) as i16 > dexterity {
+                    self.queued_status_messages
+                        .push("your feet slip out from under you!".to_string());
+                }
+            }
         }
         for (victim, magnitude) in smoke_victims {
             if self.rng.one_to(4) == 1 {
