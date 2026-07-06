@@ -4578,3 +4578,11 @@ category (addresses confirmed non-game by segment/opcode class):
     key/picklock/thief operate flow. The chest thread is closed: factory
     lock assignment, ambiguity gate, trap triggers, lock flow, and open/
     close state all live.
+
+  - **ORACLE DISCOVERY + CORRECTION: the fear resist roll includes +M
+    (tools/oracle_fear_check.py).** The helper (`0x24B5D`) resists iff
+    `one_to(100) + M < courage (kind-0x2a child sum via 2bd6:14fc, raw — no
+    floor) + power (+0x28)` — the runtime's cb13 gate omitted the fear
+    magnitude on the roll side (a stronger fear is harder to resist); fixed
+    and verified across 20 seeded boundary cases against the executing
+    original.

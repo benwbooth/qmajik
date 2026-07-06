@@ -8208,7 +8208,9 @@ impl Game {
                     .map(|effect| effect.magnitude)
                     .sum::<i16>()
                     + i16::from(self.actors[target].save_stat);
-                (self.rng.one_to(100) as i16) < courage
+                // `0x24B90`: the roll side adds the fear magnitude — a
+                // stronger fear is harder to resist (oracle-verified).
+                (self.rng.one_to(100) as i16 + m) < courage
             } =>
             {
                 if target == self.player {
