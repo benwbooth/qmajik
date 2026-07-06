@@ -15,10 +15,10 @@ use qmajik::{
     },
     original::{
         adventure_object_tables::{
-            parse_adventure_object_word_list, parse_referenced_adventure_object_spawn_tables,
-            parse_spawn_child_definition, parse_spawn_descriptor_record,
-            parse_spawn_effect_table_record, AdventureObjectDefinitionTable,
-            AdventureObjectOriginalSpawnTables, FarPointer,
+            parse_adventure_object_word_list, parse_high_bit_effect_template_word_0b,
+            parse_referenced_adventure_object_spawn_tables, parse_spawn_child_definition,
+            parse_spawn_descriptor_record, parse_spawn_effect_table_record,
+            AdventureObjectDefinitionTable, AdventureObjectOriginalSpawnTables, FarPointer,
         },
         mz::MzInfo,
         packed::{
@@ -272,6 +272,18 @@ fn decodes_referenced_original_adventure_object_spawn_table_spans() {
             word_06: 0x0001,
             word_08_next: 0x002f,
         }
+    );
+    assert_eq!(
+        parse_high_bit_effect_template_word_0b(&load_image, 0x85).unwrap(),
+        0x0000
+    );
+    assert_eq!(
+        parse_high_bit_effect_template_word_0b(&load_image, 0x1d).unwrap(),
+        0x1009
+    );
+    assert_eq!(
+        original_spawn_tables.high_bit_descriptor_extra_word_10(0x85),
+        Some(0x0000)
     );
 }
 

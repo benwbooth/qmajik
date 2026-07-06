@@ -73,8 +73,9 @@ use crate::game::progression::{
 use crate::game::rng::{roll_sum_with, Rng};
 use crate::game::spawn::{
     encounter_actor_generation_attempt_limit, initialize_encounter_actor_current_ability_scores,
-    scale_encounter_actor_body_effect_scores, AdventureObjectSpawnRequest,
-    EncounterActorBodyEffectScoreTemplate, SpawnChildRecord, SpawnEffectSpec, SpawnedRecord,
+    scale_encounter_actor_body_effect_scores, spawn_adventure_object_with_variant_word_lists,
+    AdventureObjectSpawnRequest, EncounterActorBodyEffectScoreTemplate, SpawnChildRecord,
+    SpawnEffectSpec, SpawnedRecord,
 };
 use crate::game::trace::{
     clear_blindness_status_effect, confused_random_step_effect, decay_timed_status_effect,
@@ -91,6 +92,7 @@ use crate::game::trace::{
     ADVENTURE_EFFECT_CALLBACK_RESTORE_MAGIC_ENERGY_SELECTOR,
     ADVENTURE_EFFECT_CALLBACK_RUNNING_AWAY_STATUS_SELECTOR,
 };
+use crate::original::adventure_object_tables::AdventureObjectOriginalSpawnTables;
 
 /// One item — on the floor or carried. `kind`/`variant` index [`ITEM_GROUPS`];
 /// `descriptor_index` selects the stride-33 descriptor row used for the visible
@@ -222,19 +224,33 @@ impl Item {
         spawn_child_records: &[SpawnChildRecord],
     ) -> Option<Self> {
         let kind = spawn_record.family_selector_byte_13;
-        let variant = spawn_record.category_index_byte_12;
-        let descriptor_index = spawn_record.variant_index_byte_0f;
-        let definition = ITEM_GROUPS
-            .get(kind as usize)
-            .and_then(|group| group.get(variant as usize))
-            .copied()?;
-        let mut item = Self::from_definition_with_descriptor_index(
-            kind,
-            variant,
-            descriptor_index,
-            definition,
-            spawn_record.depth_word_08,
-        );
+        let mut item = if kind == 0 {
+            let variant = spawn_record.variant_index_byte_0f;
+            let definition = DEATH_REMAINS_ITEM_DEFS.get(variant as usize)?;
+            let mut item = Self::plain(
+                kind,
+                variant,
+                definition.glyph,
+                definition.name,
+                spawn_record.depth_word_08,
+            );
+            item.descriptor_index = spawn_record.category_index_byte_12;
+            item
+        } else {
+            let variant = spawn_record.category_index_byte_12;
+            let descriptor_index = spawn_record.variant_index_byte_0f;
+            let definition = ITEM_GROUPS
+                .get(kind as usize)
+                .and_then(|group| group.get(variant as usize))
+                .copied()?;
+            Self::from_definition_with_descriptor_index(
+                kind,
+                variant,
+                descriptor_index,
+                definition,
+                spawn_record.depth_word_08,
+            )
+        };
 
         item.condition = spawn_record.byte_0a;
         item.state = spawn_record.byte_0b;
@@ -1502,6 +1518,45 @@ impl Game {
         ))
     }
 
+    pub fn actor_death_random_drop_item_from_original_spawn_tables<F>(
+        request: AdventureObjectSpawnRequest,
+        original_spawn_tables: &AdventureObjectOriginalSpawnTables,
+        mut one_to_limit: F,
+    ) -> Option<Item>
+    where
+        F: FnMut(u16) -> u16,
+    {
+        let group_index = usize::try_from(request.family_selector_arg_06).ok()?;
+        let categories = original_spawn_tables.spawn_categories_for_group(group_index)?;
+        let mut records = Vec::new();
+        let mut record_head = None;
+        let mut children = Vec::new();
+
+        let outcome = spawn_adventure_object_with_variant_word_lists(
+            &mut records,
+            &mut record_head,
+            &mut children,
+            &categories,
+            request,
+            original_spawn_tables.shared_spawn_tables(),
+            |selection, _variant| {
+                original_spawn_tables
+                    .word_lists_for_variant(
+                        group_index,
+                        selection.category_index,
+                        selection.variant_index,
+                    )
+                    .expect("selected original adventure-object variant has word-list storage")
+            },
+            &mut one_to_limit,
+            |descriptor_index| {
+                original_spawn_tables.high_bit_descriptor_extra_word_10(descriptor_index)
+            },
+        )?;
+
+        Item::from_adventure_object_spawn_record(records[outcome.effects.record_index], &children)
+    }
+
     fn drop_actor_death_random_item_from_rolls(
         &mut self,
         defeated_actor: usize,
@@ -1529,6 +1584,58 @@ impl Game {
                 let item = Self::actor_death_random_drop_item_from_request(
                     request,
                     magnitude_roll_1_to_8?,
+                )?;
+                pending_item = Some(item);
+                Some(placement_record_index)
+            },
+        );
+
+        if let (Some(mut item), Some(placement)) = (pending_item, plan.placement_call) {
+            if let Some(marker) = plan.marker_attachment_call {
+                item.actor_death_drop_marker = Some(ActorDeathDropMarker::from_spawn_effect(
+                    marker.marker_effect,
+                ));
+            }
+            self.floor_items
+                .push((placement.position.x, placement.position.y, item));
+        }
+
+        plan
+    }
+
+    #[cfg(test)]
+    fn drop_actor_death_random_item_from_original_spawn_tables_with_rolls<F>(
+        &mut self,
+        defeated_actor: usize,
+        roll_1_to_20: u16,
+        original_spawn_tables: &AdventureObjectOriginalSpawnTables,
+        mut spawn_one_to_limit: F,
+    ) -> ActorDeathRandomDropPlan
+    where
+        F: FnMut(u16) -> u16,
+    {
+        let defeated = &self.actors[defeated_actor];
+        let position = ActorDeathMapPosition {
+            x: defeated.x,
+            y: defeated.y,
+        };
+        let defeated_actor_kind = defeated.actor_type;
+        let defeated_actor_archetype = defeated.actor_variant;
+        let actor_power = defeated.save_stat;
+        let placement_record_index = self.floor_items.len();
+        let mut pending_item = None;
+
+        let plan = plan_actor_death_random_drop(
+            defeated_actor_kind,
+            defeated_actor_archetype,
+            actor_power,
+            position,
+            &mut |_| roll_1_to_20,
+            &mut |request| {
+                let item = Self::actor_death_random_drop_item_from_original_spawn_tables(
+                    request,
+                    original_spawn_tables,
+                    &mut spawn_one_to_limit,
                 )?;
                 pending_item = Some(item);
                 Some(placement_record_index)
@@ -4072,6 +4179,15 @@ mod tests {
         RUNNING_AWAY_FEAR_CHILD_CALLBACK_SELECTOR, RUNNING_AWAY_FEAR_CHILD_EFFECT_CODE,
         RUNNING_AWAY_FEAR_CHILD_WORD_08,
     };
+    use crate::original::mz::MzInfo;
+
+    fn original_adventure_object_spawn_tables() -> AdventureObjectOriginalSpawnTables {
+        let data = include_bytes!("../../original/game/qmajik/MAJIK.EXE");
+        let info = MzInfo::parse(data).unwrap();
+        let image_end = info.file_image_bytes.min(data.len());
+        AdventureObjectOriginalSpawnTables::parse_load_image(&data[info.header_bytes..image_end])
+            .unwrap()
+    }
 
     #[test]
     fn new_level_places_player_on_floor() {
@@ -4819,6 +4935,69 @@ mod tests {
             (1, 0, "jeweled ring")
         );
         assert_eq!(item.magnitude, 11);
+        assert_eq!(
+            item.actor_death_drop_marker,
+            Some(ActorDeathDropMarker {
+                effect_kind: ACTOR_DEATH_RANDOM_DROP_MARKER_KIND,
+                defeated_actor_kind: 7,
+                defeated_actor_archetype: 3,
+            })
+        );
+    }
+
+    #[test]
+    fn actor_death_random_drop_original_spawn_tables_places_corpse_with_marker() {
+        let original_spawn_tables = original_adventure_object_spawn_tables();
+        let mut game = Game::new_level(0x1234);
+        game.floor_items.clear();
+        let defeated_actor = game.actors.len();
+        game.actors.push(ActorRecord::at(12, 21, 7));
+        game.actors[defeated_actor].actor_variant = 3;
+        game.actors[defeated_actor].save_stat = 18;
+        let expected_spawn_roll_limits = [18, 6];
+        let spawn_rolls = [4, 1];
+        let mut spawn_roll_index = 0;
+
+        let plan = game.drop_actor_death_random_item_from_original_spawn_tables_with_rolls(
+            defeated_actor,
+            ACTOR_DEATH_RANDOM_DROP_ACCEPT_MAX_EXCLUSIVE - 1,
+            &original_spawn_tables,
+            |limit| {
+                assert_eq!(limit, expected_spawn_roll_limits[spawn_roll_index]);
+                let roll = spawn_rolls[spawn_roll_index];
+                spawn_roll_index += 1;
+                roll
+            },
+        );
+
+        assert_eq!(spawn_roll_index, spawn_rolls.len());
+        assert_eq!(plan.allocated_drop_record_index, Some(0));
+        assert!(plan.marker_attachment_call.is_some());
+        assert_eq!(
+            plan.placement_call.expect("placement").position,
+            ActorDeathMapPosition { x: 12, y: 21 }
+        );
+        assert_eq!(game.floor_items.len(), 1);
+        let (x, y, item) = &game.floor_items[0];
+        assert_eq!((*x, *y), (12, 21));
+        assert_eq!(
+            (item.kind, item.variant, item.name.as_str()),
+            (0, 0, "corpse")
+        );
+        assert_eq!(item.descriptor_index, 0);
+        assert_eq!(item.magnitude, 18);
+        assert_eq!(item.condition, 7);
+        assert_eq!(item.state, 20);
+        assert_eq!(item.quantity, 10);
+        assert_eq!(item.inventory_flags, 0x0008);
+        assert_eq!(item.child_effect_head, Some(0));
+        assert_eq!(item.child_effects.len(), 1);
+        assert_eq!(item.child_effects[0].effect_kind, 0x8085);
+        assert_eq!(item.child_effects[0].callback_selector, 0x0035);
+        assert_eq!(item.child_effects[0].effect_flags, 0);
+        assert_eq!(item.child_effects[0].effect_code, 0x03ff);
+        assert_eq!(item.child_effects[0].effect_parameter, 0);
+        assert_eq!(item.child_effects[0].effect_magnitude, 18);
         assert_eq!(
             item.actor_death_drop_marker,
             Some(ActorDeathDropMarker {
