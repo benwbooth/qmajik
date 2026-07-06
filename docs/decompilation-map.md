@@ -4028,3 +4028,13 @@ category (addresses confirmed non-game by segment/opcode class):
     smoke), reads descriptor words around `+0x11` and an effect code `0x3f1`
     region; the created tile record's kind and the LOS-blocking behavior of
     smoke need the full body read before wiring into `tile_effects`.
+
+  - **Unidentified-name display — RESOLVED as already faithful.** The name
+    builder auto-identifies (`0xD8E9`: `current actor body +0x28 (power) - 7 >
+    item kind word +0x08` → `+0x10 |= 0x2`), and the identified flag together
+    with `+0x10 & 0x8` gates only the kind-`0x1c` enchantment-name suffix walk
+    (`0xD91A`, joined by `40ae:0x42ea`). The always-level-20 player (power 20,
+    `20 - 7 = 13 > ` every kind word 1..8) auto-identifies everything, so the
+    runtime's full-name display is exact for the playable character;
+    the enchantment-suffix walk awaits kind-`0x1c` enchant children in the
+    spawn data.
