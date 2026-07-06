@@ -2621,8 +2621,10 @@ translation.
     chosen by a 5-entry jump table on a child EFFECT's magnitude — `0x41d:2648`
     finds the material effect, its `+0x12` matches table `cs:0x081b`: `0x36`→silver,
     `0x2e`→iron, `0x24`→wooden, `0x00`→tin, `0x02`→steel), condition/status
-    prefixes (`0x8012`→`burning`, `0x008e`→`broken`), and `" of "` enchantment
-    syntax. KEY ARCHITECTURE FINDING:
+    prefixes (`0x8012`→`burning`, `0x008e`→`broken`), table-name overrides
+    (`0x0095` / `0x0094` indexing `40ae:423a` to level-spell/prayerbook/grimoire
+    labels, with early return), charge-count suffix (`0x000c`→` (N)`), and `" of "`
+    enchantment syntax. KEY ARCHITECTURE FINDING:
     item INSTANCE properties (material, enchant, condition) are stored as CHILD
     EFFECTS on the item record (searched by kind via `find_first_by_primary_word`),
     NOT as descriptor fields — the descriptor gives name/type/category/base template,

@@ -50,7 +50,7 @@ use crate::game::direction::Direction;
 use crate::game::item_action::{
     descriptor_category_set_bits, initialize_child_effect_record, loadout_category_slot_offset,
     plan_effect_callback_dispatches, StackableItemChildEffectRecord, EFFECT_CALLBACK_DISPATCH_KIND,
-    EFFECT_KIND_ITEM_MATERIAL, LOADOUT_ITEM_SLOT_COUNT,
+    EFFECT_KIND_ITEM_MATERIAL, LOADOUT_ITEM_SLOT_COUNT, ZAP_ITEM_CHARGE_EFFECT_CODE,
 };
 use crate::game::items::{
     item_descriptor_damage_dice, item_descriptor_name, item_descriptor_variant_count,
@@ -146,6 +146,20 @@ const ITEM_MATERIAL_DISPLAY_NAMES: &[(u16, &str)] = &[
 ];
 const ITEM_BURNING_DISPLAY_EFFECT_KIND: u16 = 0x8012;
 const ITEM_BROKEN_DISPLAY_EFFECT_KIND: u16 = 0x008e;
+const ITEM_NAME_OVERRIDE_EFFECT_KIND: u16 = 0x0095;
+const ITEM_TABLE_NAME_EFFECT_KIND: u16 = 0x0094;
+const ITEM_CHARGE_COUNT_DISPLAY_EFFECT_KIND: u16 = ZAP_ITEM_CHARGE_EFFECT_CODE;
+const ITEM_SPELLBOOK_TABLE_DISPLAY_NAMES: [&str; 9] = [
+    "level 1 spells",
+    "level 2 spells",
+    "level 3 spells",
+    "level 4 spells",
+    "level 5 spells",
+    "level 6 spells",
+    "level 7 spells",
+    "Priest Prayerbook",
+    "Mage Grimoire",
+];
 
 impl Item {
     fn from_definition(kind: u8, variant: u8, definition: ItemDef, magnitude: i16) -> Self {
@@ -248,10 +262,32 @@ impl Item {
             .find_map(|&(candidate, name)| (candidate == magnitude).then_some(name))
     }
 
+    fn table_display_name(&self, kind: u16) -> Option<&'static str> {
+        let magnitude = self.child_effect_by_kind(kind)?.effect_magnitude;
+        ITEM_SPELLBOOK_TABLE_DISPLAY_NAMES
+            .get(magnitude as usize)
+            .copied()
+    }
+
+    fn charge_count_display_suffix(&self) -> Option<String> {
+        let charges = self
+            .child_effect_by_kind(ITEM_CHARGE_COUNT_DISPLAY_EFFECT_KIND)?
+            .effect_magnitude;
+        Some(format!(" ({charges})"))
+    }
+
     pub fn display_name(&self) -> String {
         let mut parts = Vec::new();
         if self.has_child_effect_kind(ITEM_BURNING_DISPLAY_EFFECT_KIND) {
             parts.push("burning");
+        }
+        if let Some(table_name) = self.table_display_name(ITEM_NAME_OVERRIDE_EFFECT_KIND) {
+            parts.push(table_name);
+            return parts.join(" ");
+        }
+        if let Some(table_name) = self.table_display_name(ITEM_TABLE_NAME_EFFECT_KIND) {
+            parts.push(table_name);
+            return parts.join(" ");
         }
         if self.has_child_effect_kind(ITEM_BROKEN_DISPLAY_EFFECT_KIND) {
             parts.push("broken");
@@ -260,7 +296,11 @@ impl Item {
             parts.push(material);
         }
         parts.push(&self.name);
-        parts.join(" ")
+        let mut name = parts.join(" ");
+        if let Some(suffix) = self.charge_count_display_suffix() {
+            name.push_str(&suffix);
+        }
+        name
     }
 
     fn attack_delay_weight(&self) -> u8 {
@@ -4152,6 +4192,47 @@ mod tests {
         item.child_effects = vec![burning, broken, material];
 
         assert_eq!(item.display_name(), "burning broken silver war hammer");
+    }
+
+    #[test]
+    fn item_display_name_uses_recovered_table_name_overrides_as_early_returns() {
+        let mut item = Item::from_definition(2, 5, ITEM_GROUPS[2][5], 25);
+        item.child_effect_head = Some(0);
+        let mut burning = item_child_effect_with_kind(ITEM_BURNING_DISPLAY_EFFECT_KIND);
+        burning.next_child_effect_record = Some(1);
+        let mut name_override =
+            item_child_effect_with_kind_and_magnitude(ITEM_NAME_OVERRIDE_EFFECT_KIND, 8);
+        name_override.previous_child_effect_record = Some(0);
+        name_override.next_child_effect_record = Some(2);
+        let mut broken = item_child_effect_with_kind(ITEM_BROKEN_DISPLAY_EFFECT_KIND);
+        broken.previous_child_effect_record = Some(1);
+        item.child_effects = vec![burning, name_override, broken];
+
+        assert_eq!(item.display_name(), "burning Mage Grimoire");
+
+        let mut item = Item::from_definition(2, 5, ITEM_GROUPS[2][5], 25);
+        item.child_effect_head = Some(0);
+        item.child_effects = vec![item_child_effect_with_kind_and_magnitude(
+            ITEM_TABLE_NAME_EFFECT_KIND,
+            7,
+        )];
+
+        assert_eq!(item.display_name(), "Priest Prayerbook");
+    }
+
+    #[test]
+    fn item_display_name_appends_recovered_charge_count_suffix() {
+        let mut item = Item::from_definition(2, 5, ITEM_GROUPS[2][5], 25);
+        item.child_effect_head = Some(0);
+        let mut material =
+            item_child_effect_with_kind_and_magnitude(EFFECT_KIND_ITEM_MATERIAL, 0x0002);
+        material.next_child_effect_record = Some(1);
+        let mut charges =
+            item_child_effect_with_kind_and_magnitude(ITEM_CHARGE_COUNT_DISPLAY_EFFECT_KIND, 12);
+        charges.previous_child_effect_record = Some(0);
+        item.child_effects = vec![material, charges];
+
+        assert_eq!(item.display_name(), "steel war hammer (12)");
     }
 
     #[test]
