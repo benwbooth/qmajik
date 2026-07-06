@@ -4022,3 +4022,9 @@ category (addresses confirmed non-game by segment/opcode class):
     effect-chain model) + the cast command's silence gate now REALLY checks
     the caster's tile for kind `0x98` (previously documented as
     always-passing because no silence objects existed).
+
+  - **cb15 smoke / cb16 water (`0x2DBD5`/`0x2DDAD`) — partial decode.** The
+    smoke creator gates on the tile's terrain word (codes 3/8 — walls refuse
+    smoke), reads descriptor words around `+0x11` and an effect code `0x3f1`
+    region; the created tile record's kind and the LOS-blocking behavior of
+    smoke need the full body read before wiring into `tile_effects`.
