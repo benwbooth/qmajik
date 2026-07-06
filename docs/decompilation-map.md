@@ -4705,3 +4705,19 @@ category (addresses confirmed non-game by segment/opcode class):
     loops) and align generate_map's sequence + rand consumption until the
     grids match byte-for-byte. The harness (RUST_MAPOUT/MAPOUT CSV dumps +
     the overlap comparator) is committed.
+
+  - **Mapgen reconciliation (task #18) — timeline findings.** Floor-write
+    timeline differential (tools/oracle_mapgen_floors.py FLOORLOG= vs the
+    QMAJIK_FLOORLOG-instrumented Rust setter): both sides write #0 at
+    (51,24) — the walk starts at (50,25) (`0x90AD`: di=0x32, y=0x19) plus
+    one rolled step — and DIVERGE at write #1 with the SAME stream: the
+    original steps (+1,+1) where the Rust steps (-1,-1), and mirror-table
+    experiments move write #0 (so the delta tables also feed the start
+    step): the sides consume DIFFERENT rand counts between steps 1 and 2
+    (a per-step turn roll or blocked-check difference), not merely a
+    mirrored table. ALSO FOUND: the original walk budget (`0x908F`) is
+    `depth * 0x32 + 0x64` (= 3850 at depth 75) when the caller passes 0 —
+    the Rust generate_map receives 0x14. NEXT: read `0x9073`'s step loop
+    end-to-end (the per-step roll order and the delta application) and
+    rewrite region_walk to match; then re-run the timeline until the
+    prefixes agree.

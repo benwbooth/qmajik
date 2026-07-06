@@ -928,6 +928,8 @@ mod histogram_probe {
         let mut rng = Rng::new(0x1234);
         let mut word0_table = vec![None; 5000];
         generate_map(&mut map, &mut word0_table, &mut rng, 0x14);
+        // (floor-write order instrumentation lives in set_tile paths when
+        //  QMAJIK_FLOORLOG is set — see map.rs)
         let mut counts = std::collections::BTreeMap::new();
         for x in 0..100u16 {
             for y in 0..50u16 {

@@ -138,6 +138,18 @@ impl GameMap {
             return false;
         };
 
+        #[cfg(test)]
+        if value == 2 {
+            if let Ok(path) = std::env::var("QMAJIK_FLOORLOG") {
+                use std::io::Write;
+                let mut f = std::fs::OpenOptions::new()
+                    .create(true)
+                    .append(true)
+                    .open(path)
+                    .unwrap();
+                writeln!(f, "{},{}", position.x, position.y).unwrap();
+            }
+        }
         self.tile_cells[index].word6 = value;
         true
     }
@@ -152,6 +164,18 @@ impl GameMap {
             return None;
         };
 
+        #[cfg(test)]
+        if value == 2 {
+            if let Ok(path) = std::env::var("QMAJIK_FLOORLOG") {
+                use std::io::Write;
+                let mut f = std::fs::OpenOptions::new()
+                    .create(true)
+                    .append(true)
+                    .open(path)
+                    .unwrap();
+                writeln!(f, "{},{}", position.x, position.y).unwrap();
+            }
+        }
         let word0_service_update =
             if map_tile_object_chain_head(&self.tile_cells[index], word0_table).is_some() {
                 clear_map_tile_object_chain(&mut self.tile_cells[index], word0_table)
