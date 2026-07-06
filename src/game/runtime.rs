@@ -1462,6 +1462,10 @@ pub enum CastPromptPayload {
     ParleyWith {
         target: usize,
     },
+    /// The name command's `name what?` item answer.
+    NameItem {
+        index: usize,
+    },
     /// Bash/kick direction answer.
     StrikeDirection {
         dx: i32,

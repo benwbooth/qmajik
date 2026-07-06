@@ -50,6 +50,8 @@ pub enum Stage {
     /// The cast command's selection prompts (`which book?` / `which page?` /
     /// `which spell?`).
     CastMenu,
+    /// The `name` command's typed-entry line (`name what? `).
+    NameEntry,
     /// End screen after the player quits or dies.
     GameOver,
 }
@@ -57,6 +59,10 @@ pub enum Stage {
 /// The live runtime state the loop mutates each turn.
 pub struct Session {
     pub stage: Stage,
+    /// The `name` command's pending target (inventory index) and the typed
+    /// buffer while in Stage::NameEntry.
+    pub name_target: Option<usize>,
+    pub name_buffer: String,
     /// The live game: generated level + actor store + player.
     game: Game,
     tiles: Vec<TerrainTileBitmap>,
@@ -111,6 +117,8 @@ impl Session {
         };
         Ok(Self {
             stage: Stage::Title,
+            name_target: None,
+            name_buffer: String::new(),
             game,
             tiles,
             sprites,
@@ -629,6 +637,12 @@ impl Session {
                     self.stage = Stage::GameOver;
                 }
                 self.drain_sound_effects(Vec::new())
+            }
+            CastPromptPayload::NameItem { index } => {
+                self.name_target = Some(index);
+                self.name_buffer.clear();
+                self.stage = Stage::NameEntry;
+                Vec::new()
             }
             CastPromptPayload::ParleyWith { target } => {
                 let message = self.game.parley_with(target);
@@ -1205,11 +1219,60 @@ pub fn run(source_dir: impl AsRef<Path>, scale: u32) -> Result<(), String> {
                                     session.stage = Stage::CastMenu;
                                 }
                             }
-                            'n' => session.status = "you cannot name that".to_string(),
+                            'n' => {
+                                // `name what? ` — the wired half names pack
+                                // items (monster naming needs a per-actor
+                                // name field, a later slice).
+                                let options: Vec<CastPromptOption> = session
+                                    .game
+                                    .inventory
+                                    .iter()
+                                    .enumerate()
+                                    .map(|(index, item)| CastPromptOption {
+                                        payload: CastPromptPayload::NameItem { index },
+                                        label: item.display_name(),
+                                    })
+                                    .collect();
+                                if options.is_empty() {
+                                    session.status = "name what? ".to_string();
+                                } else {
+                                    session.cast_menu = Some(CastPrompt {
+                                        step: CastPromptStep::Touch,
+                                        prompt: "name what? ",
+                                        options,
+                                    });
+                                    session.stage = Stage::CastMenu;
+                                }
+                            }
                             'O' => session.status = "there are no options to set".to_string(),
                             other => session.status = command_name(other),
                         }
                     }
+                }
+                (Stage::NameEntry, Input::Key(c)) => {
+                    if c == '\r' || c == '\n' {
+                        if let Some(index) = session.name_target.take() {
+                            let name = session.name_buffer.trim().to_string();
+                            if !name.is_empty() {
+                                if let Some(item) = session.game.inventory.get_mut(index) {
+                                    item.name = name.clone();
+                                    session.status = format!("named: {name}");
+                                }
+                            }
+                        }
+                        session.name_buffer.clear();
+                        session.stage = Stage::Play;
+                    } else if c == '\x08' {
+                        session.name_buffer.pop();
+                    } else if !c.is_control() && session.name_buffer.len() < 24 {
+                        session.name_buffer.push(c);
+                        session.status = format!("name: {}", session.name_buffer);
+                    }
+                }
+                (Stage::NameEntry, Input::Cancel) => {
+                    session.name_target = None;
+                    session.name_buffer.clear();
+                    session.stage = Stage::Play;
                 }
                 (Stage::Play, Input::Cancel) => session.stage = Stage::GameOver,
                 (Stage::CastMenu, Input::Cancel) => session.cancel_cast_menu(),
@@ -1255,6 +1318,8 @@ mod tests {
     fn creatures_and_gems_render_placements_stay_in_bounds() {
         let session = Session {
             stage: Stage::Play,
+            name_target: None,
+            name_buffer: String::new(),
             game: Game::new_populated_level(0x1234),
             tiles: Vec::new(),
             sprites: Vec::new(),
@@ -1291,6 +1356,8 @@ mod tests {
     fn session_drains_runtime_sound_selectors_after_action() {
         let mut session = Session {
             stage: Stage::Play,
+            name_target: None,
+            name_buffer: String::new(),
             game: Game::new_level(0x1234),
             tiles: Vec::new(),
             sprites: Vec::new(),
