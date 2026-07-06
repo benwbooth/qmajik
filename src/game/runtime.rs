@@ -13,10 +13,12 @@ use crate::game::combat::{
 };
 use crate::game::death::{
     apply_actor_death_special_defeat_player_flag_clear, cleanup_actor_death_target_references,
-    death_remains_drop_type, plan_actor_death_entry, plan_actor_death_remains_creation,
-    plan_actor_death_visible_notice, ActorDeathChildEffectRecord, ActorDeathEntryContext,
-    ActorDeathMapPosition, ActorDeathNoticePhrase, ActorDeathTargetCleanupActor,
+    death_remains_drop_type, plan_actor_death_entry, plan_actor_death_random_drop,
+    plan_actor_death_remains_creation, plan_actor_death_visible_notice,
+    ActorDeathChildEffectRecord, ActorDeathEntryContext, ActorDeathMapPosition,
+    ActorDeathNoticePhrase, ActorDeathRandomDropPlan, ActorDeathTargetCleanupActor,
     ActorDeathTargetReferenceCleanup, ActorDeathVisibleNoticeContext,
+    ACTOR_DEATH_RANDOM_DROP_ACCEPT_MAX_EXCLUSIVE,
 };
 use crate::game::direction::Direction;
 use crate::game::item_action::{
@@ -39,7 +41,8 @@ use crate::game::progression::{
 use crate::game::rng::Rng;
 use crate::game::spawn::{
     encounter_actor_generation_attempt_limit, initialize_encounter_actor_current_ability_scores,
-    scale_encounter_actor_body_effect_scores, EncounterActorBodyEffectScoreTemplate,
+    scale_encounter_actor_body_effect_scores, AdventureObjectSpawnRequest,
+    EncounterActorBodyEffectScoreTemplate, SpawnEffectSpec,
 };
 use crate::game::trace::{
     clear_blindness_status_effect, confused_random_step_effect, decay_timed_status_effect,
@@ -71,6 +74,24 @@ pub struct Item {
     pub magnitude: i16,
     pub child_effect_head: Option<usize>,
     pub child_effects: Vec<StackableItemChildEffectRecord>,
+    pub actor_death_drop_marker: Option<ActorDeathDropMarker>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ActorDeathDropMarker {
+    pub effect_kind: u16,
+    pub defeated_actor_kind: u8,
+    pub defeated_actor_archetype: u8,
+}
+
+impl ActorDeathDropMarker {
+    fn from_spawn_effect(effect: SpawnEffectSpec) -> Self {
+        Self {
+            effect_kind: effect.word_08,
+            defeated_actor_kind: effect.word_10 as u8,
+            defeated_actor_archetype: effect.word_12 as u8,
+        }
+    }
 }
 
 impl Item {
@@ -85,6 +106,7 @@ impl Item {
             magnitude,
             child_effect_head,
             child_effects,
+            actor_death_drop_marker: None,
         }
     }
 
@@ -97,6 +119,7 @@ impl Item {
             magnitude,
             child_effect_head: None,
             child_effects: Vec::new(),
+            actor_death_drop_marker: None,
         }
     }
 
@@ -873,6 +896,84 @@ impl Game {
         self.place_actor_death_remains_from_drop_rolls(defeated_actor, rolls);
     }
 
+    fn actor_death_random_drop_item_from_request(
+        request: AdventureObjectSpawnRequest,
+        magnitude_roll_1_to_8: u16,
+    ) -> Option<Item> {
+        // The runtime item table is a one-based facade over the original
+        // zero-based adventure-object category index.
+        let item_kind = u8::try_from(request.category_index_arg_08.checked_add(1)?).ok()?;
+        let item_variant = u8::try_from(request.variant_index_arg_0a).ok()?;
+        let definition = *ITEM_GROUPS
+            .get(item_kind as usize)?
+            .get(item_variant as usize)?;
+        let magnitude = magnitude_roll_1_to_8 as i16 + request.depth_arg_0c * 3 / 5 - 4;
+
+        Some(Item::from_definition(
+            item_kind,
+            item_variant,
+            definition,
+            magnitude,
+        ))
+    }
+
+    fn drop_actor_death_random_item_from_rolls(
+        &mut self,
+        defeated_actor: usize,
+        roll_1_to_20: u16,
+        magnitude_roll_1_to_8: Option<u16>,
+    ) -> ActorDeathRandomDropPlan {
+        let defeated = &self.actors[defeated_actor];
+        let position = ActorDeathMapPosition {
+            x: defeated.x,
+            y: defeated.y,
+        };
+        let defeated_actor_kind = defeated.actor_type;
+        let defeated_actor_archetype = defeated.actor_variant;
+        let actor_power = defeated.save_stat;
+        let placement_record_index = self.floor_items.len();
+        let mut pending_item = None;
+
+        let plan = plan_actor_death_random_drop(
+            defeated_actor_kind,
+            defeated_actor_archetype,
+            actor_power,
+            position,
+            &mut |_| roll_1_to_20,
+            &mut |request| {
+                let item = Self::actor_death_random_drop_item_from_request(
+                    request,
+                    magnitude_roll_1_to_8?,
+                )?;
+                pending_item = Some(item);
+                Some(placement_record_index)
+            },
+        );
+
+        if let (Some(mut item), Some(placement)) = (pending_item, plan.placement_call) {
+            if let Some(marker) = plan.marker_attachment_call {
+                item.actor_death_drop_marker = Some(ActorDeathDropMarker::from_spawn_effect(
+                    marker.marker_effect,
+                ));
+            }
+            self.floor_items
+                .push((placement.position.x, placement.position.y, item));
+        }
+
+        plan
+    }
+
+    fn drop_actor_death_random_item(&mut self, defeated_actor: usize) {
+        let roll_1_to_20 = self.rng.one_to(20);
+        let magnitude_roll_1_to_8 = (roll_1_to_20 < ACTOR_DEATH_RANDOM_DROP_ACCEPT_MAX_EXCLUSIVE)
+            .then(|| self.rng.one_to(8));
+        let _ = self.drop_actor_death_random_item_from_rolls(
+            defeated_actor,
+            roll_1_to_20,
+            magnitude_roll_1_to_8,
+        );
+    }
+
     /// A class's innate spells: `(callback selector, spell die/base, name)` — decoded
     /// from the group-0 ability status-banks + the spell templates at `4ca50`.
     fn class_spells(variant: u8) -> &'static [(u16, i16, &'static str)] {
@@ -1482,6 +1583,7 @@ impl Game {
         let notice = self.actor_death_visible_notice(defeated_actor);
         self.apply_actor_death_special_defeat_flag_clear(defeated_actor);
         self.drop_actor_death_remains(defeated_actor);
+        self.drop_actor_death_random_item(defeated_actor);
         self.apply_actor_death_target_reference_cleanup(defeated_actor);
         let advancement_messages = advancement
             .into_iter()
@@ -2488,8 +2590,8 @@ pub fn open_floor_start(map: &GameMap) -> (u8, u8) {
 mod tests {
     use super::*;
     use crate::game::death::{
-        ACTOR_DEATH_TAMED_FOLLOW_EFFECT_KIND, ACTOR_DEATH_TAMED_STANDOFF_EFFECT_KIND,
-        ACTOR_DEATH_TAMED_TARGETING_EFFECT_KIND,
+        ACTOR_DEATH_RANDOM_DROP_MARKER_KIND, ACTOR_DEATH_TAMED_FOLLOW_EFFECT_KIND,
+        ACTOR_DEATH_TAMED_STANDOFF_EFFECT_KIND, ACTOR_DEATH_TAMED_TARGETING_EFFECT_KIND,
     };
     use crate::game::map::{MAP_HEIGHT, MAP_WIDTH};
     use crate::game::mapgen::FLOOR;
@@ -2863,6 +2965,87 @@ mod tests {
 
         assert_eq!(game.floor_items.len(), 1);
         assert_eq!(game.floor_items[0].2.variant, 0);
+    }
+
+    #[test]
+    fn actor_death_random_drop_miss_does_not_place_floor_item() {
+        let mut game = Game::new_level(0x1234);
+        game.floor_items.clear();
+        let defeated_actor = game.actors.len();
+        game.actors.push(ActorRecord::at(12, 21, 7));
+
+        let plan = game.drop_actor_death_random_item_from_rolls(
+            defeated_actor,
+            ACTOR_DEATH_RANDOM_DROP_ACCEPT_MAX_EXCLUSIVE,
+            Some(1),
+        );
+
+        assert_eq!(
+            plan.roll_1_to_20,
+            ACTOR_DEATH_RANDOM_DROP_ACCEPT_MAX_EXCLUSIVE
+        );
+        assert_eq!(plan.spawn_request, None);
+        assert!(game.floor_items.is_empty());
+    }
+
+    #[test]
+    fn actor_death_random_drop_records_failed_runtime_allocation() {
+        let mut game = Game::new_level(0x1234);
+        game.floor_items.clear();
+        let defeated_actor = game.actors.len();
+        game.actors.push(ActorRecord::at(12, 21, 7));
+        game.actors[defeated_actor].save_stat = 18;
+
+        let plan = game.drop_actor_death_random_item_from_rolls(
+            defeated_actor,
+            ACTOR_DEATH_RANDOM_DROP_ACCEPT_MAX_EXCLUSIVE - 1,
+            None,
+        );
+
+        assert_eq!(plan.spawn_request.expect("spawn request").depth_arg_0c, 18);
+        assert_eq!(plan.allocated_drop_record_index, None);
+        assert_eq!(plan.marker_attachment_call, None);
+        assert_eq!(plan.placement_call, None);
+        assert!(game.floor_items.is_empty());
+    }
+
+    #[test]
+    fn actor_death_random_drop_places_fixed_profile_item_with_marker() {
+        let mut game = Game::new_level(0x1234);
+        game.floor_items.clear();
+        let defeated_actor = game.actors.len();
+        game.actors.push(ActorRecord::at(12, 21, 7));
+        game.actors[defeated_actor].actor_variant = 3;
+        game.actors[defeated_actor].save_stat = 18;
+
+        let plan = game.drop_actor_death_random_item_from_rolls(
+            defeated_actor,
+            ACTOR_DEATH_RANDOM_DROP_ACCEPT_MAX_EXCLUSIVE - 1,
+            Some(5),
+        );
+
+        assert_eq!(plan.allocated_drop_record_index, Some(0));
+        assert!(plan.marker_attachment_call.is_some());
+        assert_eq!(
+            plan.placement_call.expect("placement").position,
+            ActorDeathMapPosition { x: 12, y: 21 }
+        );
+        assert_eq!(game.floor_items.len(), 1);
+        let (x, y, item) = &game.floor_items[0];
+        assert_eq!((*x, *y), (12, 21));
+        assert_eq!(
+            (item.kind, item.variant, item.name.as_str()),
+            (1, 0, "ring")
+        );
+        assert_eq!(item.magnitude, 11);
+        assert_eq!(
+            item.actor_death_drop_marker,
+            Some(ActorDeathDropMarker {
+                effect_kind: ACTOR_DEATH_RANDOM_DROP_MARKER_KIND,
+                defeated_actor_kind: 7,
+                defeated_actor_archetype: 3,
+            })
+        );
     }
 
     #[test]

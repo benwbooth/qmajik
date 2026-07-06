@@ -1408,6 +1408,14 @@ translation.
   `death_remains_drop_type` for the original one-to-eight drop filter; the exact
   per-drop object creation remains a boundary, so the live item is still a
   generic visible corpse carrying the recovered drop-type byte as its variant.
+- `qmajik::game::runtime::Game::drop_actor_death_random_item`: live runtime bridge
+  for the `0f48:1dba` random death-drop branch. Defeated actors now roll the
+  original one-to-twenty gate through `plan_actor_death_random_drop`; accepted
+  drops use the fixed adventure-object category/variant profile, actor power as
+  depth, the original magnitude formula, marker effect `0x008d` carrying the
+  defeated actor kind/archetype, and death-position placement through the
+  runtime `Item` facade. The byte-faithful spawned-record/effect store remains a
+  separate bridge gap.
 - `qmajik::game::runtime::Game::apply_actor_death_target_reference_cleanup`:
   live runtime bridge for the `0f48:1e3f` death-time target cleanup. The live
   actor model now carries typed versions of actor target pairs `+0x10/+0x12`
