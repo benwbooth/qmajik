@@ -3824,3 +3824,12 @@ category (addresses confirmed non-game by segment/opcode class):
     first blocker; walls still end the line. Line of fire's `+0x0f` item
     sub-callback 8 burns items on crossed tiles (undecoded no-op). LIVE:
     `Game::cast_bolt` collects every actor crossed when the selector is 137.
+
+  - **cb69 summon monster (`0x27707`) — decoded and wired.** Prompts
+    `summon monster: which one? ` (`4f81:0x4c9`) and reads a typed monster
+    name (`3874:0532`), then scans all 23 kind groups x variants comparing
+    names (`1bbc:152b`); a match spawns ONE monster of that kind/variant via
+    `0f48:2f7b(kind, variant, child +0x12 magnitude, 1, caster_x, caster_y)`
+    — an ordinary (hostile) spawn, NOT an ally; no match prints `no such
+    monster` (`4f81:0x4e5`). LIVE: `Game::cast_summon` with a family-list
+    prompt in place of free-text entry.

@@ -1301,6 +1301,11 @@ pub enum CastPromptPayload {
         cast_level: i16,
         target: usize,
     },
+    /// cb69 `summon monster: which one?` — a monster family to conjure.
+    Summon {
+        cast_level: i16,
+        family: usize,
+    },
 }
 
 /// A pending cast-command prompt for the session to display.
@@ -2596,6 +2601,25 @@ impl Game {
                 self.cast_touch_prompt(descriptor.descriptor_index, cast_level),
             );
         }
+        // cb69 `summon monster: which one?` (`0x27707`): the original reads a
+        // typed monster name and matches it across every variant; the session
+        // offers the family list instead of free-text entry.
+        if descriptor.effect_callback_selector == 69 {
+            self.queued_status_messages.push(message);
+            return CastCommandStep::Prompt(CastPrompt {
+                step: CastPromptStep::Bolt,
+                prompt: "summon monster: which one?",
+                options: MONSTER_FAMILIES
+                    .iter()
+                    .enumerate()
+                    .skip(1)
+                    .map(|(family, definition)| CastPromptOption {
+                        payload: CastPromptPayload::Summon { cast_level, family },
+                        label: definition.name.to_string(),
+                    })
+                    .collect(),
+            });
+        }
         // cb136 clouds aim the crosshair too (`0x2159A`): the projectile
         // lands and the effect sweeps the LOS-bounded radius around it.
         if descriptor.effect_callback_selector == 136 {
@@ -2979,6 +3003,64 @@ impl Game {
         CommandOutcome {
             acted: false,
             message: reports.join("  "),
+        }
+    }
+
+    /// cb69 summon monster (`0x27707`): spawn ONE monster of the named kind at
+    /// the caster's position (`0f48:2f7b(kind, variant, magnitude, 1, x, y)`)
+    /// — the conjured monster is an ordinary spawn, not an ally.
+    pub fn cast_summon(&mut self, cast_level: i16, family: usize) -> CommandOutcome {
+        let Some(definition) = MONSTER_FAMILIES.get(family) else {
+            return CommandOutcome::blocked("no such monster");
+        };
+        let Some(variant) = definition.variants.first().copied() else {
+            return CommandOutcome::blocked("no such monster");
+        };
+        let (px, py) = (
+            self.actors[self.player].x as i32,
+            self.actors[self.player].y as i32,
+        );
+        let mut placed = None;
+        'find: for radius in 1..=3i32 {
+            for dy in -radius..=radius {
+                for dx in -radius..=radius {
+                    let (tx, ty) = (px + dx, py + dy);
+                    if self.tile_enterable(tx, ty) {
+                        placed = Some((tx, ty));
+                        break 'find;
+                    }
+                }
+            }
+        }
+        let Some((tx, ty)) = placed else {
+            self.creature_turns(1);
+            return CommandOutcome {
+                acted: false,
+                message: "no such monster".to_string(),
+            };
+        };
+        let mut monster = ActorRecord::at(tx as u8, ty as u8, (family + 1) as u8);
+        monster.actor_variant = 0;
+        monster.sprite_index = variant.glyph;
+        let mut hit_points = variant.base_hp as i16;
+        if variant.hit_die > 0 {
+            for _ in 0..(variant.hit_dice as i16 + cast_level / 10) {
+                hit_points += self.rng.one_to(variant.hit_die) as i16;
+            }
+        }
+        monster.hit_points = hit_points;
+        monster.max_hit_points = hit_points;
+        apply_monster_body_effect_scores(&mut monster, variant, variant.scaled_profile, {
+            cast_level.clamp(1, 30) as u8
+        });
+        monster.move_delay = variant.move_delay.max(1);
+        monster.state_flags = ACTOR_STATE_AWAKE;
+        let name = variant.name;
+        self.actors.push(monster);
+        self.creature_turns(1);
+        CommandOutcome {
+            acted: false,
+            message: format!("a {name} appears!"),
         }
     }
 
@@ -9179,6 +9261,29 @@ mod tests {
             game.actors[target].active_target_record_index,
             Some(game.player),
             "an untargeted victim turns on the caster"
+        );
+    }
+
+    #[test]
+    fn cast_summon_spawns_the_named_family_near_the_caster() {
+        let mut game = Game::new_level(0x1234);
+        let before = game.actors.len();
+
+        let outcome = game.cast_summon(20, 2); // family 2 = rat
+
+        assert!(
+            outcome.message.contains("appears!"),
+            "message: {}",
+            outcome.message
+        );
+        assert_eq!(game.actors.len(), before + 1);
+        let summoned = game.actors.last().unwrap();
+        assert_eq!(summoned.actor_type, 3, "family index + 1 actor type");
+        assert!(summoned.hit_points > 0);
+        let (px, py) = (game.player().x as i32, game.player().y as i32);
+        assert!(
+            (summoned.x as i32 - px).abs() <= 3 && (summoned.y as i32 - py).abs() <= 3,
+            "spawned near the caster"
         );
     }
 
