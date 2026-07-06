@@ -4232,3 +4232,15 @@ category (addresses confirmed non-game by segment/opcode class):
     then the spellbook scan picks the spell to weave. LIVE: the gem →
     spell prompt chain marks the gem woven (`+0x10 |= 0x20`) and records the
     kind-`0x8000|idx` spell child on it at the caster's power.
+
+  - **Controlled teleport — DECODED IN FULL and wired (including the original
+    quirk).** The destination validator `0af5:1b6a` (flat `0xCABA`) checks
+    bounds (1..0x63 x 1..0x31), terrain != 3/8, an empty actor slot, and
+    rejects tiles whose item carries a code-`0x45c` ward child. The chooser
+    `1bbc:048e` writes the crosshair pick into the caller's out-params. BUT:
+    cb26's valid-destination branch (`0x24EFE`) then calls the GENERIC random
+    relocation `0af5:107b(actor)` — the chosen coordinates are validated and
+    discarded; nothing pins the destination. The 'able to control teleport'
+    status therefore grants the aim prompt and the `sorry...` validation, and
+    the teleport still randomizes — an original Quick-edition quirk, wired
+    exactly (prompt -> validate -> random relocate).

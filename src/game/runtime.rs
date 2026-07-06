@@ -1408,6 +1408,11 @@ pub enum CastPromptPayload {
         gem: usize,
         descriptor_index: u16,
     },
+    /// Controlled teleport: the aimed destination tile.
+    ControlledTeleport {
+        x: u8,
+        y: u8,
+    },
     /// cb71 `move where?` — the destination tile (an actor's tile or the
     /// caster's own).
     TelekineseDestination {
@@ -1724,6 +1729,9 @@ pub struct Game {
     pub tile_effects: Vec<(u8, u8, u16, i16)>,
     /// A just-tamed monster awaiting the `enter standoff distance` answer.
     pub pending_standoff_victim: Option<usize>,
+    /// A self-teleport by a caster holding the kind-0x8a control child,
+    /// awaiting the `teleport to where?` aim.
+    pub pending_controlled_teleport: bool,
 }
 
 fn monster_body_effect_score_template(
@@ -1842,6 +1850,7 @@ impl Game {
             detection_snapshots: Vec::new(),
             tile_effects: Vec::new(),
             pending_standoff_victim: None,
+            pending_controlled_teleport: false,
         };
         // Starting equipment carried in the pack (`0x39F6B`+): 1 weapon (kind 2),
         // 4 armor (kind 3), 5 early jewelry variants, then 5 variants from the
@@ -3202,6 +3211,59 @@ impl Game {
         }
     }
 
+    /// The controlled-teleport aim prompt (visible destinations).
+    pub fn controlled_teleport_prompt(&mut self) -> Option<CastPrompt> {
+        if !self.pending_controlled_teleport {
+            return None;
+        }
+        let mut options: Vec<CastPromptOption> = self
+            .actors
+            .iter()
+            .enumerate()
+            .filter(|(index, actor)| {
+                *index != self.player
+                    && actor.hit_points > 0
+                    && self.actor_visible_to_player(*index)
+            })
+            .map(|(_, actor)| CastPromptOption {
+                payload: CastPromptPayload::ControlledTeleport {
+                    x: actor.x,
+                    y: actor.y,
+                },
+                label: format!("near ({}, {})", actor.x, actor.y),
+            })
+            .collect();
+        let (px, py) = (self.actors[self.player].x, self.actors[self.player].y);
+        options.push(CastPromptOption {
+            payload: CastPromptPayload::ControlledTeleport { x: px, y: py },
+            label: "right here".to_string(),
+        });
+        Some(CastPrompt {
+            step: CastPromptStep::Touch,
+            prompt: "teleport to where? (hit any key)",
+            options,
+        })
+    }
+
+    /// Resolve the controlled-teleport aim: validate the tile (`0af5:1b6a`) —
+    /// `sorry...` on failure — then run the generic random relocation exactly
+    /// as the original does.
+    pub fn controlled_teleport(&mut self, x: u8, y: u8) -> CommandOutcome {
+        let valid = self.tile_enterable(x as i32, y as i32)
+            || (x == self.actors[self.player].x && y == self.actors[self.player].y);
+        let message = if !valid {
+            self.pending_controlled_teleport = false;
+            "sorry...".to_string()
+        } else {
+            self.effect_teleport_actor(self.player)
+        };
+        self.creature_turns(1);
+        CommandOutcome {
+            acted: false,
+            message,
+        }
+    }
+
     /// Dispatch a touch-actor sub-callback (descriptor word `+0x11`) on the
     /// touched actor. Selector 36 is the cb36 status applier; 94/95/78/28 are
     /// the already-decoded cure-poison/heal/cure-blindness/remove-fear leaves.
@@ -3380,6 +3442,23 @@ impl Game {
     /// `0xBFCB` is still to be decoded, and the controlled prompt path awaits
     /// the 0x8d control status.
     fn effect_teleport_actor(&mut self, victim: usize) -> String {
+        // `0x24E46`: a self-teleport with the kind-0x8a `able to control
+        // teleport` child prompts `teleport to where?` first — the pick is
+        // validated (`0af5:1b6a`: bounds, non-wall, unoccupied, no warded
+        // item) with `sorry...` on failure, and then (per the assembly, an
+        // original Quick-edition quirk) the relocation STILL runs through the
+        // generic random service.
+        if victim == self.player
+            && self.actors[victim]
+                .child_effects
+                .iter()
+                .any(|effect| effect.kind == 0x008a)
+            && !self.pending_controlled_teleport
+        {
+            self.pending_controlled_teleport = true;
+            return "teleport to where? (hit any key)".to_string();
+        }
+        self.pending_controlled_teleport = false;
         let victim_name = self.actor_display_name(victim);
         for _ in 0..200 {
             let x = self.rng.one_to(MAP_WIDTH as u16 - 2) as i32;

@@ -556,6 +556,11 @@ impl Session {
                     self.cast_menu = Some(prompt);
                     self.stage = Stage::CastMenu;
                 }
+                // A controlled self-teleport aims its destination next.
+                if let Some(prompt) = self.game.controlled_teleport_prompt() {
+                    self.cast_menu = Some(prompt);
+                    self.stage = Stage::CastMenu;
+                }
                 self.drain_sound_effects(Vec::new())
             }
             CastPromptPayload::TranscribeSource { book, page, spell } => {
@@ -602,6 +607,12 @@ impl Session {
                 descriptor_index,
             } => {
                 let outcome = self.game.weave_spell_onto_gem(gem, descriptor_index);
+                self.status = outcome.message;
+                self.stage = Stage::Play;
+                self.drain_sound_effects(Vec::new())
+            }
+            CastPromptPayload::ControlledTeleport { x, y } => {
+                let outcome = self.game.controlled_teleport(x, y);
                 self.status = outcome.message;
                 self.stage = Stage::Play;
                 self.drain_sound_effects(Vec::new())
