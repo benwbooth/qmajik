@@ -4875,3 +4875,13 @@ category (addresses confirmed non-game by segment/opcode class):
     the next feature body diverges (orig: a column sweep at (9,5..8);
     rust: scattered writes) — the per-feature-kind body verification
     continues with the same offset-extraction instrument.
+
+  - **Feature-body roll drift at #1589 — per-feature seed instrument next.**
+    The features at cell (0,0) and (0,5) (anchor (65,6)) match through
+    their writes; the NEXT cell's kind differs (orig draws a rect column at
+    (9,5..8); rust a star scatter) — so a feature body consumed rolls
+    differently AFTER its last write (a trailing roll). NEXT INSTRUMENT:
+    log the seed at every kind dispatch on both sides (original: hook
+    `0xA0FE`; Rust: eprintln at the match arm) and diff the per-feature
+    entry seeds to isolate which body over/under-consumes; then read that
+    body's trailing rolls.
