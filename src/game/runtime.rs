@@ -1836,7 +1836,7 @@ impl Game {
         let mut rng = Rng::new(seed);
         let mut map = GameMap::new();
         let mut word0_table = vec![None; 0x12c];
-        generate_map(&mut map, &mut word0_table, &mut rng, 0x14);
+        let populate_events = generate_map(&mut map, &mut word0_table, &mut rng, 0x14);
         let (px, py) = open_floor_start(&map);
         // The player (title routine `0x39DD8`) is a random level-20 "class": one of
         // 16 townsperson variants (fighter/mage/knight/ninja/…) picked from the type
@@ -1927,6 +1927,37 @@ impl Game {
             let book = game.build_spellbook(SPELLBOOK_CLASS_ARCANE, book_level);
             game.inventory.push(book);
         }
+        // Materialize the generator's inline populate events (`0d01:000d`
+        // feature hits / relocation landings, `0d01:172c` star centers):
+        // the original spawns objects at these tiles during generation —
+        // restored here through the same spawn tables as the floor items.
+        for event in populate_events {
+            if event.x < 0 || event.y < 0 {
+                continue;
+            }
+            let (x, y) = (event.x as u8, event.y as u8);
+            let kind = 1u8;
+            let group = ITEM_GROUPS[kind as usize];
+            if group.is_empty() {
+                continue;
+            }
+            let variant = (game.rng.one_to(group.len() as u16) - 1) as usize;
+            let def = group[variant];
+            let magnitude = game.rng.one_to(8) as i16 + 75 * 3 / 5 - 4;
+            let descriptor_index = game.roll_item_descriptor_index(kind, variant as u8);
+            game.floor_items.push((
+                x,
+                y,
+                Item::from_definition_with_descriptor_index(
+                    kind,
+                    variant as u8,
+                    descriptor_index,
+                    def,
+                    magnitude,
+                ),
+            ));
+        }
+
         game
     }
 

@@ -4959,3 +4959,14 @@ category (addresses confirmed non-game by segment/opcode class):
     terrain differential stubbed. The runtime's existing spawn.rs tables
     cover the level-population case; the mapgen-embedded populator calls
     are the gap to wire next.
+
+  - **Populate events WIRED — mid-generation object spawns restored.** The
+    generator now collects PopulateEvents at its inline spawn sites (the
+    walk's feature hits `0x92EE`, relocation landings `0x926D`, and star
+    centers `0x8B95`) and new_level materializes them through the same
+    item tables as the floor spawns — restoring the mid-corridor treasure
+    and star-center objects the port previously lacked entirely. The
+    populator's own INTERNAL roll models (`0d01:000d` gates, `17b6` item
+    rolls, `172c` contents) remain the deep-fidelity refinement; the
+    events' existence, sites, and gating rolls are the decoded part now
+    live.

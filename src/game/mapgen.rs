@@ -150,6 +150,17 @@ fn roll_walk_direction(style: u16, rng: &mut Rng) -> u16 {
 /// blocked it re-rolls the direction and, after 16 consecutive blocks, teleports
 /// to a random existing-floor tile with no object chain (re-anchoring to branch
 /// the corridor). Runs `count` steps.
+/// A mid-generation populate request (`0d01:000d`/`172c` call sites): the
+/// original spawns objects inline at these tiles; the runtime materializes
+/// them after generation via its spawn tables.
+#[derive(Debug, Clone, Copy)]
+pub struct PopulateEvent {
+    pub x: i16,
+    pub y: i16,
+    /// 0 = tile populate (`0d01:000d`); 1 = star center (`0d01:172c`).
+    pub kind: u8,
+}
+
 pub fn region_walk(
     map: &mut GameMap,
     word0_table: &[Option<usize>],
@@ -157,6 +168,7 @@ pub fn region_walk(
     style: u16,
     count_param: u16,
     map_size_param: u16,
+    populate: &mut Vec<PopulateEvent>,
 ) {
     let count = if count_param != 0 {
         count_param as i32
@@ -233,8 +245,11 @@ pub fn region_walk(
             } else {
                 6000
             };
-            let _feature_hit = rng.one_to(band) < 2;
-            // (the rare feature spawn itself is the object subsystem)
+            if rng.one_to(band) < 2 {
+                // The feature hit spawns an object at the carved tile
+                // (`0x92EE` -> `0d01:000d`, skipped for room-6 tiles).
+                populate.push(PopulateEvent { x, y, kind: 0 });
+            }
             // The TURN roll (`0x9329`): `rand % 10 <= 2` (30%) re-rolls the
             // direction; otherwise the walk continues straight.
             if rng.next_raw() % 10 <= 2 {
@@ -629,7 +644,13 @@ fn wedge(map: &mut GameMap, rng: &mut Rng, x: i32, y: i32, mut dir: i32, length:
 /// radiate from the SAME origin, the heading rotated a fixed 90° (`RING[RING[dir]]`)
 /// per arm. (The `0d01:172c` object drop at the origin is an object-subsystem
 /// boundary.)
-fn thick_tunnel(map: &mut GameMap, rng: &mut Rng, ax: i32, ay: i32) -> bool {
+fn thick_tunnel(
+    map: &mut GameMap,
+    rng: &mut Rng,
+    ax: i32,
+    ay: i32,
+    populate: &mut Vec<PopulateEvent>,
+) -> bool {
     let mut overlapped = false;
     let length = rng.one_to(5) as i32 + 5;
     let mut dir = loop {
@@ -642,6 +663,13 @@ fn thick_tunnel(map: &mut GameMap, rng: &mut Rng, ax: i32, ay: i32) -> bool {
         overlapped |= wedge(map, rng, ax, ay, dir as i32, length);
         dir = RING[RING[dir] as usize] as usize; // 90° CW
     }
+    // The star's center placement (`0x8B95`: `0d01:172c(cx, cy,
+    // depth/0x14+1, depth)`).
+    populate.push(PopulateEvent {
+        x: ax as i16,
+        y: ay as i16,
+        kind: 1,
+    });
     overlapped
 }
 
@@ -652,7 +680,12 @@ const RING: [u16; 10] = [0, 2, 3, 6, 1, 5, 9, 4, 7, 8];
 /// The macro-grid feature layer: seed 11..30 of the 5×8 macro cells, place a
 /// rolled feature at each, then connect any placed-but-isolated cells with
 /// corridors. Faithful to `09e77`'s `0x9ef1..0xa659`.
-fn place_macro_grid_features(map: &mut GameMap, rng: &mut Rng, depth: u16) {
+fn place_macro_grid_features(
+    map: &mut GameMap,
+    rng: &mut Rng,
+    depth: u16,
+    populate: &mut Vec<PopulateEvent>,
+) {
     #[cfg(test)]
     if std::env::var("QMAJIK_SEEDLOG").is_ok() {
         eprintln!("RUST picker-entry seed: {}", rng.state());
@@ -692,7 +725,7 @@ fn place_macro_grid_features(map: &mut GameMap, rng: &mut Rng, depth: u16) {
                 // The original's kind jump table ([cs:0x2c38], verified from
                 // the binary): kind 7 -> 0x8b1e (4-armed star) and kind 8 ->
                 // 0x87e9 (small disk) — the previous arms were swapped.
-                7 => thick_tunnel(map, rng, ax, ay),
+                7 => thick_tunnel(map, rng, ax, ay, populate),
                 8 => feature_disk2(map, rng, ax, ay, depth),
                 _ => {
                     // roll 9: `0x987f` monster lair (writes NO terrain — the
@@ -754,7 +787,8 @@ pub fn generate_map(
     word0_table: &mut [Option<usize>],
     rng: &mut Rng,
     map_size_param: u16,
-) {
+) -> Vec<PopulateEvent> {
+    let mut populate = Vec::new();
     // The generation caller (0xae6a) fills the whole grid with wall (095ab)
     // before 09e77 carves through it; sequence it here for a self-contained cave.
     fill_grid_wall(map, word0_table);
@@ -770,15 +804,16 @@ pub fn generate_map(
         // Snapshot the word0 table for the walk's teleport object-chain check
         // (the walk does not mutate it).
         let snapshot = word0_table.to_vec();
-        region_walk(map, &snapshot, rng, style, 0, map_size_param);
+        region_walk(map, &snapshot, rng, style, 0, map_size_param, &mut populate);
     }
     // The macro-grid feature layer (rooms/disks/wedges/blobs/tunnels + connectors)
     // — the level richness. `map_size_param` stands in for the dungeon depth.
-    place_macro_grid_features(map, rng, map_size_param);
+    place_macro_grid_features(map, rng, map_size_param, &mut populate);
     // Normalize: room material 6 → floor 2 (whole grid), then interior hard cores
     // 8 → soft wall 3 (border 8 preserved).
     reset_terrain_code_6_to_2(map);
     reset_playable_terrain_code_8_to_3(map);
+    populate
 }
 
 /// Keypad direction deltas (`4057:0010` dy / `4057:0024` dx), indexed 0..=9.
@@ -891,7 +926,15 @@ mod tests {
         // The master runs the border fill first, which contains the walk.
         border_fill(&mut map, &mut word0_table);
         // Walk carves floor (2) starting from (50,25).
-        region_walk(&mut map, &word0_table, &mut rng, 3, 600, 0x14);
+        region_walk(
+            &mut map,
+            &word0_table,
+            &mut rng,
+            3,
+            600,
+            0x14,
+            &mut Vec::new(),
+        );
         let floor = (2u16..0x62)
             .flat_map(|x| (2u16..0x30).map(move |y| (x, y)))
             .filter(|&(x, y)| code_at(&map, x, y) == FLOOR)
@@ -953,7 +996,7 @@ mod histogram_probe {
         let mut map = crate::game::map::GameMap::new();
         let mut rng = Rng::new(0x1234);
         let mut word0_table = vec![None; 5000];
-        generate_map(&mut map, &mut word0_table, &mut rng, 75);
+        let _populate = generate_map(&mut map, &mut word0_table, &mut rng, 75);
         // (floor-write order instrumentation lives in set_tile paths when
         //  QMAJIK_FLOORLOG is set — see map.rs)
         let mut counts = std::collections::BTreeMap::new();
