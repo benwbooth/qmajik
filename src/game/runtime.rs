@@ -5517,16 +5517,16 @@ impl Game {
             self.creature_turns(self.actors[self.player].move_delay.max(1) as u16);
             return note;
         }
-        // The impact resolver (`2f51:2f37`, `0x324C2`): the damage base is
-        // the thrown item's MAGNITUDE / 10 (its potency), plus the item's
-        // property component (modeled by the definition combat value; the
-        // exact packed high-byte term is the pinned final read).
-        let dmg = (item.magnitude / 10
-            + ITEM_GROUPS[item.kind as usize]
-                .get(item.variant as usize)
-                .map(|d| d.combat_value)
-                .unwrap_or(0))
-        .max(1);
+        // The impact resolver (`2f51:2f37`): damage = the thrown item's
+        // MAGNITUDE / 10 (`0x324C2`) + the first child record's magnitude
+        // HIGH BYTE (`0x324E2`: `[next +0x12] >> 8` — the packed property
+        // damage term).
+        let property_term = item
+            .child_effects
+            .first()
+            .map(|effect| (effect.effect_magnitude >> 8) as i16)
+            .unwrap_or(0);
+        let dmg = (item.magnitude / 10 + property_term).max(1);
         let name = self.actor_display_name(t);
         let (tx, ty) = (tx as u8, ty as u8);
         self.actors[t].hit_points -= dmg;
