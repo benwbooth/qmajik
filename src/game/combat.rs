@@ -257,6 +257,18 @@ pub struct ConnectedMeleeHitDamageBreakdown {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ConnectedMeleePreProtectionDamagePlan {
+    pub attacker_physical_capacity_score: i16,
+    pub strength_damage_bonus: i16,
+    pub attacker_damage_score: i16,
+    pub equipped_item_damage_bonus: i16,
+    pub incoming_damage_score: i16,
+    pub defender_base_protection_score: i16,
+    pub non_current_defender_protection_bonus_applied: bool,
+    pub capped_base_protection_percent: i16,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct ConnectedMeleePostAdjustmentProtectionContext {
     pub running_damage_before_protection: i16,
     pub capped_base_protection_percent_before_absorption: i16,
@@ -754,6 +766,27 @@ where
 pub fn resolve_connected_melee_hit_damage(
     context: ConnectedMeleeHitDamageContext,
 ) -> ConnectedMeleeHitDamageBreakdown {
+    let pre_protection = plan_connected_melee_pre_protection_damage(context);
+    let post_adjustment_protection = resolve_connected_melee_post_adjustment_protection(
+        ConnectedMeleePostAdjustmentProtectionContext {
+            running_damage_before_protection: pre_protection.incoming_damage_score,
+            capped_base_protection_percent_before_absorption: pre_protection
+                .capped_base_protection_percent,
+            defender_absorption_score: context.defender_absorption_score,
+            defender_hit_points_before: context.defender_hit_points_before,
+        },
+    );
+
+    connected_melee_hit_damage_breakdown_from_plans(
+        context,
+        pre_protection,
+        post_adjustment_protection,
+    )
+}
+
+pub fn plan_connected_melee_pre_protection_damage(
+    context: ConnectedMeleeHitDamageContext,
+) -> ConnectedMeleePreProtectionDamagePlan {
     let strength_damage_bonus =
         melee_strength_damage_bonus(context.attacker_physical_capacity_score);
     let incoming_damage_score = strength_damage_bonus
@@ -768,16 +801,8 @@ pub fn resolve_connected_melee_hit_damage(
         context.defender_base_protection_score
     };
     let capped_base_protection_percent = cap_melee_damage_protection(base_protection_percent);
-    let post_adjustment_protection = resolve_connected_melee_post_adjustment_protection(
-        ConnectedMeleePostAdjustmentProtectionContext {
-            running_damage_before_protection: incoming_damage_score,
-            capped_base_protection_percent_before_absorption: capped_base_protection_percent,
-            defender_absorption_score: context.defender_absorption_score,
-            defender_hit_points_before: context.defender_hit_points_before,
-        },
-    );
 
-    ConnectedMeleeHitDamageBreakdown {
+    ConnectedMeleePreProtectionDamagePlan {
         attacker_physical_capacity_score: context.attacker_physical_capacity_score,
         strength_damage_bonus,
         attacker_damage_score: context.attacker_damage_score,
@@ -786,13 +811,6 @@ pub fn resolve_connected_melee_hit_damage(
         defender_base_protection_score: context.defender_base_protection_score,
         non_current_defender_protection_bonus_applied,
         capped_base_protection_percent,
-        defender_absorption_score: context.defender_absorption_score,
-        final_protection_percent: post_adjustment_protection.final_protection_percent,
-        protection_low_word_product: post_adjustment_protection.protection_low_word_product,
-        damage_reduction: post_adjustment_protection.damage_reduction,
-        applied_damage: post_adjustment_protection.applied_damage,
-        defender_hit_points_before: context.defender_hit_points_before,
-        defender_hit_points_after: post_adjustment_protection.defender_hit_points_after,
     }
 }
 
@@ -832,6 +850,31 @@ pub fn resolve_connected_melee_post_adjustment_protection(
         applied_damage,
         defender_hit_points_before: context.defender_hit_points_before,
         defender_hit_points_after,
+    }
+}
+
+pub fn connected_melee_hit_damage_breakdown_from_plans(
+    context: ConnectedMeleeHitDamageContext,
+    pre_protection: ConnectedMeleePreProtectionDamagePlan,
+    post_adjustment_protection: ConnectedMeleePostAdjustmentProtectionPlan,
+) -> ConnectedMeleeHitDamageBreakdown {
+    ConnectedMeleeHitDamageBreakdown {
+        attacker_physical_capacity_score: pre_protection.attacker_physical_capacity_score,
+        strength_damage_bonus: pre_protection.strength_damage_bonus,
+        attacker_damage_score: pre_protection.attacker_damage_score,
+        equipped_item_damage_bonus: pre_protection.equipped_item_damage_bonus,
+        incoming_damage_score: pre_protection.incoming_damage_score,
+        defender_base_protection_score: pre_protection.defender_base_protection_score,
+        non_current_defender_protection_bonus_applied: pre_protection
+            .non_current_defender_protection_bonus_applied,
+        capped_base_protection_percent: pre_protection.capped_base_protection_percent,
+        defender_absorption_score: context.defender_absorption_score,
+        final_protection_percent: post_adjustment_protection.final_protection_percent,
+        protection_low_word_product: post_adjustment_protection.protection_low_word_product,
+        damage_reduction: post_adjustment_protection.damage_reduction,
+        applied_damage: post_adjustment_protection.applied_damage,
+        defender_hit_points_before: context.defender_hit_points_before,
+        defender_hit_points_after: post_adjustment_protection.defender_hit_points_after,
     }
 }
 
@@ -2032,6 +2075,33 @@ mod tests {
                 applied_damage: 2,
                 defender_hit_points_before: 30,
                 defender_hit_points_after: 28,
+            }
+        );
+    }
+
+    #[test]
+    fn connected_melee_pre_protection_damage_exposes_adjustment_input() {
+        let plan = plan_connected_melee_pre_protection_damage(ConnectedMeleeHitDamageContext {
+            attacker_physical_capacity_score: 28,
+            attacker_damage_score: 10,
+            equipped_item_damage_bonus: 5,
+            defender_base_protection_score: 40,
+            defender_is_current_actor: false,
+            defender_absorption_score: 5,
+            defender_hit_points_before: 30,
+        });
+
+        assert_eq!(
+            plan,
+            ConnectedMeleePreProtectionDamagePlan {
+                attacker_physical_capacity_score: 28,
+                strength_damage_bonus: 5,
+                attacker_damage_score: 10,
+                equipped_item_damage_bonus: 5,
+                incoming_damage_score: 20,
+                defender_base_protection_score: 40,
+                non_current_defender_protection_bonus_applied: true,
+                capped_base_protection_percent: MELEE_DAMAGE_PROTECTION_PERCENT_MAX,
             }
         );
     }

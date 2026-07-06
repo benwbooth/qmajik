@@ -1585,8 +1585,10 @@ translation.
   damage contribution input, non-current-defender protection multiplier, `90`
   percent protection caps, the shared post-adjustment protection arithmetic,
   final damage floor, and wrapping hit-point subtraction. Item descriptor
-  damage, dynamic effect callbacks, protective-item adjustment, and full
-  weapon-side effects remain later slices of the same helper.
+  damage, dynamic effect callbacks, and full weapon-side effects remain later
+  slices of the same helper. The pure helper now exposes the pre-protection
+  running damage so the runtime can bridge the player shield-arm adjustment
+  before the final defender-absorption arithmetic.
 - `qmajik::game::combat::resolve_connected_melee_post_adjustment_protection`:
   post-defender-hit-effect protection arithmetic from connected-hit helper
   `337f:0ea3`. This is the later `34ba2..34bf5` stage after weapon effects,
@@ -1644,6 +1646,12 @@ translation.
   `1`, partial deflection through `07a53(damage)`, durability loss by signed
   quarter-damage, byte-wrapping durability subtraction, exact-zero item
   breakage, blocking-effect child creation, and durability reset to `1`.
+  `Game::resolve_melee_with_rolls` bridges the player-defender path by
+  selecting the shield-arm loadout slot (`+0x08/+0x0a`), preserving the original
+  roll order, mutating the shield condition byte, adding blocking child effect
+  `0x008e` on break, resetting broken shield condition to `1`, and emitting the
+  current-defender shield block/deflect/broken messages. Non-player loadouts
+  are still not modeled, so their protective-item adjustment remains unwired.
 - `qmajik::game::combat::plan_connected_melee_wound_report`: wound text
   planning slice from connected-hit helper `337f:0ea3`. It preserves the
   current-attacker damage report and its immediate display flush, positive-HP
@@ -1669,11 +1677,14 @@ translation.
   `plan_connected_melee_weapon_corrosion` for the player primary-hand loadout
   record before damage scoring (including selector-`19` sound, condition-byte
   decrement, crumble text, and removal of all hand slots referencing that record),
+  applies the player shield-arm protective-item adjustment before final defender
+  absorption (including block/deflect/broken messages, shield condition
+  mutation, and blocking child effect `0x008e`),
   and applies `plan_connected_melee_aftermath` for consumed-on-hit status
   removal, untargeted reaction-flag clearing, wake/spellcast-interrupt control
   reset, and player-facing pain/wake/interruption text. Non-player/secondary
   weapon corrosion, secondary-weapon handling, hit-effect callbacks, and
-  protective-item adjustment remain runtime bridge gaps.
+  non-player protective items remain runtime bridge gaps.
 - `qmajik::game::runtime::Game::player_melee_attack_timing`: live runtime
   bridge for the `finish_current_actor_occupied_actor_interaction` timing tail.
   Player bump attacks now build the recovered occupied-actor context from
@@ -1693,7 +1704,10 @@ translation.
   equipment. The player loadout is wired into inventory/status rendering and
   runtime effect-score scans. The player primary-hand corrosion bridge now uses
   this exact record identity to mutate condition and remove crumbled weapons;
-  secondary-weapon and protective-item slices still need broader runtime bridges.
+  the player shield-arm defensive bridge uses the same slot identity for
+  protection, condition mutation, and blocking-effect attachment. Secondary-
+  weapon and non-player protective-item slices still need broader runtime
+  bridges.
 - `qmajik::game::movement::plan_empty_destination_movement_entry`:
   translation of the `127b:0c00` empty-destination entry gate at
   `13885..138f2`. It preserves the map-entry helper result, the wall-entry

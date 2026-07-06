@@ -8,15 +8,23 @@
 //! rather than a raw byte blob — the player and every creature is one record.
 
 use crate::game::combat::{
-    plan_connected_melee_aftermath, plan_connected_melee_weapon_corrosion,
-    plan_connected_melee_wound_report, resolve_connected_melee_hit_damage,
+    connected_melee_hit_damage_breakdown_from_plans, plan_connected_melee_aftermath,
+    plan_connected_melee_pre_protection_damage,
+    plan_connected_melee_protective_item_damage_adjustment, plan_connected_melee_weapon_corrosion,
+    plan_connected_melee_wound_report, resolve_connected_melee_post_adjustment_protection,
     resolve_melee_hit_attempt, AttackTurnDelayItem, AttackTurnDelayLoadout,
     ConnectedMeleeAftermathContext, ConnectedMeleeAftermathPlan, ConnectedMeleeHitDamageContext,
-    ConnectedMeleeWeaponCorrosionContext, ConnectedMeleeWeaponCorrosionPlan,
-    ConnectedMeleeWoundReportContext, ConnectedMeleeWoundReportPlan, ConnectedMeleeWoundSeverity,
-    ConnectedMeleeWoundSubject, EquippedAttackItemSlot, MeleeAttackLoadout, MeleeHitAttemptContext,
-    MeleeHitAttemptTextAction, MeleeHitAttemptTextPlan, MeleeHitAttemptTextTarget,
+    ConnectedMeleePostAdjustmentProtectionContext,
+    ConnectedMeleeProtectiveItemDamageAdjustmentContext,
+    ConnectedMeleeProtectiveItemDamageAdjustmentDecision,
+    ConnectedMeleeProtectiveItemDamageAdjustmentPlan, ConnectedMeleeWeaponCorrosionContext,
+    ConnectedMeleeWeaponCorrosionPlan, ConnectedMeleeWoundReportContext,
+    ConnectedMeleeWoundReportPlan, ConnectedMeleeWoundSeverity, ConnectedMeleeWoundSubject,
+    EquippedAttackItemSlot, MeleeAttackLoadout, MeleeHitAttemptContext, MeleeHitAttemptTextAction,
+    MeleeHitAttemptTextPlan, MeleeHitAttemptTextTarget,
     CONNECTED_MELEE_CONSUMED_ON_HIT_STATUS_EFFECT_CODE, CONNECTED_MELEE_PAIN_SCREAM_ROLL_LIMIT,
+    CONNECTED_MELEE_PROTECTIVE_ITEM_BLOCK_EFFECT_CODE,
+    CONNECTED_MELEE_PROTECTIVE_ITEM_DEFLECTION_ROLL_LIMIT,
     CONNECTED_MELEE_WEAPON_POISON_CORROSION_EFFECT_CODE, MELEE_COMBAT_POWER_EFFECT_CODE,
     MELEE_DAMAGE_PHYSICAL_CAPACITY_EFFECT_CODE,
 };
@@ -476,6 +484,7 @@ struct RuntimeMeleeOutcome {
     calls_death_cleanup: bool,
     hit_attempt_message: Option<String>,
     weapon_messages: Vec<&'static str>,
+    defense_messages: Vec<&'static str>,
     wound_messages: Vec<String>,
     aftermath_messages: Vec<&'static str>,
 }
@@ -489,6 +498,9 @@ struct PlayerMeleeAttackTiming {
 const MELEE_CURRENT_ATTACKER_DAMAGE_REPORT_PREFIX: &str = "you do";
 const MELEE_WEAPON_POISON_CORROSION_MESSAGE: &str = "the poison corrodes the weapon";
 const MELEE_WEAPON_CRUMBLES_MESSAGE: &str = "the weapon crumbles!";
+const MELEE_SHIELD_BLOCKS_BLOW_MESSAGE: &str = "your shield blocks the blow!";
+const MELEE_SHIELD_DEFLECTS_BLOW_MESSAGE: &str = "your shield deflects the blow!";
+const MELEE_SHIELD_BROKEN_MESSAGE: &str = "your shield is broken!";
 const MELEE_PAIN_SCREAM_MESSAGE: &str = "it screams out in pain!";
 const MELEE_SPELLCAST_INTERRUPTED_MESSAGE: &str = "the spellcast is interrupted!";
 const MELEE_WAKE_MESSAGE: &str = "it wakes up!";
@@ -2437,6 +2449,7 @@ impl Game {
                 calls_death_cleanup: false,
                 hit_attempt_message,
                 weapon_messages: Vec::new(),
+                defense_messages: Vec::new(),
                 wound_messages: Vec::new(),
                 aftermath_messages: Vec::new(),
             };
@@ -2456,7 +2469,27 @@ impl Game {
             defender_absorption_score: def_absorb,
             defender_hit_points_before,
         };
-        let breakdown = resolve_connected_melee_hit_damage(dmg_ctx);
+        let pre_protection = plan_connected_melee_pre_protection_damage(dmg_ctx);
+        let (damage_after_protective_item, defense_messages) = self
+            .apply_connected_melee_protective_item_damage_adjustment(
+                defender,
+                defender_is_player,
+                pre_protection.incoming_damage_score,
+            );
+        let post_adjustment_protection = resolve_connected_melee_post_adjustment_protection(
+            ConnectedMeleePostAdjustmentProtectionContext {
+                running_damage_before_protection: damage_after_protective_item,
+                capped_base_protection_percent_before_absorption: pre_protection
+                    .capped_base_protection_percent,
+                defender_absorption_score: def_absorb,
+                defender_hit_points_before,
+            },
+        );
+        let breakdown = connected_melee_hit_damage_breakdown_from_plans(
+            dmg_ctx,
+            pre_protection,
+            post_adjustment_protection,
+        );
         let wound_report = plan_connected_melee_wound_report(ConnectedMeleeWoundReportContext {
             attacker_is_current_actor: attacker == self.player,
             defender_is_current_actor: defender_is_player,
@@ -2501,6 +2534,7 @@ impl Game {
             calls_death_cleanup: aftermath.calls_death_cleanup,
             hit_attempt_message,
             weapon_messages,
+            defense_messages,
             wound_messages,
             aftermath_messages,
         }
@@ -2564,6 +2598,156 @@ impl Game {
         }
 
         messages
+    }
+
+    fn apply_connected_melee_protective_item_damage_adjustment(
+        &mut self,
+        defender: usize,
+        defender_is_current_actor: bool,
+        running_damage_before: i16,
+    ) -> (i16, Vec<&'static str>) {
+        let defender_has_equipment_loadout =
+            defender == self.player && self.player_loadout.occupied_count() > 0;
+        let protective_item = if defender == self.player {
+            self.player_loadout
+                .slot_item(PlayerLoadoutSlot::ShieldArm)
+                .map(|(record_index, item)| {
+                    (
+                        record_index,
+                        item.has_child_effect_kind(
+                            CONNECTED_MELEE_PROTECTIVE_ITEM_BLOCK_EFFECT_CODE,
+                        ),
+                        item.condition,
+                    )
+                })
+        } else {
+            None
+        };
+
+        let defender_protective_item_present = protective_item.is_some();
+        let protective_item_has_blocking_effect =
+            protective_item.is_some_and(|(_, has_blocking_effect, _)| has_blocking_effect);
+        let mut defender_combat_power_score = 0;
+        let mut deflection_roll_1_to_100 = 0;
+        let mut strong_deflection_roll_1_to_100 = 0;
+        let mut partial_deflection_damage_roll = 0;
+
+        if defender_has_equipment_loadout
+            && defender_protective_item_present
+            && !protective_item_has_blocking_effect
+        {
+            defender_combat_power_score = self.effect_score(
+                defender,
+                MELEE_COMBAT_POWER_EFFECT_CODE,
+                self.actors[defender].combat_power,
+            );
+            deflection_roll_1_to_100 = self
+                .rng
+                .one_to(CONNECTED_MELEE_PROTECTIVE_ITEM_DEFLECTION_ROLL_LIMIT);
+            if (deflection_roll_1_to_100 as i16) < defender_combat_power_score {
+                strong_deflection_roll_1_to_100 = self
+                    .rng
+                    .one_to(CONNECTED_MELEE_PROTECTIVE_ITEM_DEFLECTION_ROLL_LIMIT);
+                if (strong_deflection_roll_1_to_100 as i16) >= defender_combat_power_score
+                    && running_damage_before > 0
+                {
+                    partial_deflection_damage_roll =
+                        self.rng.one_to(running_damage_before as u16) as i16;
+                }
+            }
+        }
+
+        let plan = plan_connected_melee_protective_item_damage_adjustment(
+            ConnectedMeleeProtectiveItemDamageAdjustmentContext {
+                running_damage_before,
+                defender_has_equipment_loadout,
+                defender_protective_item_present,
+                protective_item_has_blocking_effect,
+                defender_combat_power_score,
+                deflection_roll_1_to_100,
+                defender_is_current_actor,
+                strong_deflection_roll_1_to_100,
+                partial_deflection_damage_roll,
+                protective_item_durability_before: protective_item
+                    .map(|(_, _, durability)| durability)
+                    .unwrap_or(0),
+            },
+        );
+
+        let messages = protective_item
+            .map(|(record_index, _, _)| {
+                self.apply_connected_melee_protective_item_damage_adjustment_plan(
+                    record_index,
+                    &plan,
+                )
+            })
+            .unwrap_or_default();
+
+        (plan.damage_after_adjustment, messages)
+    }
+
+    fn apply_connected_melee_protective_item_damage_adjustment_plan(
+        &mut self,
+        protective_item_record_index: usize,
+        plan: &ConnectedMeleeProtectiveItemDamageAdjustmentPlan,
+    ) -> Vec<&'static str> {
+        if let Some(item) = self
+            .player_loadout
+            .item_record_mut(protective_item_record_index)
+        {
+            if let Some(durability) = plan.protective_item_durability_after_reduction {
+                item.condition = durability;
+            }
+        }
+
+        if let Some(reset_durability) = plan.protective_item_durability_after_break_reset {
+            if let Some(item) = self
+                .player_loadout
+                .item_record_mut(protective_item_record_index)
+            {
+                item.condition = reset_durability;
+            }
+        }
+
+        if plan.creates_blocking_effect_child {
+            self.prepend_player_loadout_item_child_effect_kind(
+                protective_item_record_index,
+                CONNECTED_MELEE_PROTECTIVE_ITEM_BLOCK_EFFECT_CODE,
+            );
+        }
+
+        let mut messages = Vec::new();
+        match plan.decision {
+            ConnectedMeleeProtectiveItemDamageAdjustmentDecision::ReducedToOneByStrongDeflection => {
+                messages.push(MELEE_SHIELD_BLOCKS_BLOW_MESSAGE);
+            }
+            ConnectedMeleeProtectiveItemDamageAdjustmentDecision::ReducedByPartialDeflection => {
+                messages.push(MELEE_SHIELD_DEFLECTS_BLOW_MESSAGE);
+            }
+            _ => {}
+        }
+        if plan.emits_current_defender_break_message {
+            messages.push(MELEE_SHIELD_BROKEN_MESSAGE);
+        }
+        messages
+    }
+
+    fn prepend_player_loadout_item_child_effect_kind(&mut self, record_index: usize, kind: u16) {
+        let Some(item) = self.player_loadout.item_record_mut(record_index) else {
+            return;
+        };
+        let old_head = item.child_effect_head;
+        let new_index = item.child_effects.len();
+        let mut effect = empty_item_child_effect_record();
+        effect.effect_kind = kind;
+        effect.next_child_effect_record = old_head;
+        if let Some(old_head_index) = old_head {
+            if let Some(old_head_effect) = item.child_effects.get_mut(old_head_index) {
+                old_head_effect.previous_child_effect_record = Some(new_index);
+            }
+        }
+        item.child_effects.push(effect);
+        item.child_effect_head = Some(new_index);
     }
 
     fn apply_melee_hit_attempt_side_effects(
@@ -2728,6 +2912,12 @@ impl Game {
                     messages.extend(
                         melee
                             .weapon_messages
+                            .iter()
+                            .map(|message| message.to_string()),
+                    );
+                    messages.extend(
+                        melee
+                            .defense_messages
                             .iter()
                             .map(|message| message.to_string()),
                     );
@@ -4358,6 +4548,87 @@ mod tests {
             outcome.applied_damage, 1,
             "crumbled weapon must not contribute its combat value to this hit"
         );
+    }
+
+    #[test]
+    fn melee_player_shield_blocks_damage_and_breaks_on_exact_zero_durability() {
+        let mut game = Game::new_level(0x1234);
+        {
+            let player = game.player;
+            game.actors[player].hit_points = 100;
+            game.actors[player].combat_power = 101;
+            game.actors[player].base_protection = 0;
+            game.actors[player].absorption = 0;
+        }
+        let mut shield = Item::from_definition(3, 3, ITEM_GROUPS[3][3], 25);
+        shield.condition = 5;
+        game.player_loadout
+            .equip(shield, &[PlayerLoadoutSlot::ShieldArm]);
+
+        let attacker = game.actors.len();
+        let mut actor = ActorRecord::at(10, 20, CREATURE_ACTOR_TYPE);
+        actor.to_hit = 100;
+        actor.combat_power = 100;
+        actor.phys_capacity = 18;
+        actor.attack_damage = 20;
+        game.actors.push(actor);
+
+        let outcome = game.resolve_melee_with_rolls(attacker, game.player, true, || 1, || 20);
+
+        assert!(outcome.hit);
+        assert_eq!(outcome.applied_damage, 1);
+        assert_eq!(
+            outcome.defense_messages,
+            vec![
+                MELEE_SHIELD_BLOCKS_BLOW_MESSAGE,
+                MELEE_SHIELD_BROKEN_MESSAGE
+            ]
+        );
+        let (_, shield) = game
+            .player_loadout
+            .slot_item(PlayerLoadoutSlot::ShieldArm)
+            .expect("broken shield remains equipped with blocking marker");
+        assert_eq!(shield.condition, 1);
+        assert!(shield.has_child_effect_kind(CONNECTED_MELEE_PROTECTIVE_ITEM_BLOCK_EFFECT_CODE));
+    }
+
+    #[test]
+    fn melee_player_shield_blocking_marker_prevents_repeat_deflection() {
+        let mut game = Game::new_level(0x1234);
+        {
+            let player = game.player;
+            game.actors[player].hit_points = 100;
+            game.actors[player].combat_power = 101;
+            game.actors[player].base_protection = 0;
+            game.actors[player].absorption = 0;
+        }
+        let mut shield = Item::from_definition(3, 3, ITEM_GROUPS[3][3], 25);
+        shield.condition = 5;
+        shield.child_effect_head = Some(0);
+        shield.child_effects = vec![item_child_effect_with_kind(
+            CONNECTED_MELEE_PROTECTIVE_ITEM_BLOCK_EFFECT_CODE,
+        )];
+        game.player_loadout
+            .equip(shield, &[PlayerLoadoutSlot::ShieldArm]);
+
+        let attacker = game.actors.len();
+        let mut actor = ActorRecord::at(10, 20, CREATURE_ACTOR_TYPE);
+        actor.to_hit = 100;
+        actor.combat_power = 100;
+        actor.phys_capacity = 18;
+        actor.attack_damage = 20;
+        game.actors.push(actor);
+
+        let outcome = game.resolve_melee_with_rolls(attacker, game.player, true, || 1, || 20);
+
+        assert!(outcome.hit);
+        assert_eq!(outcome.applied_damage, 20);
+        assert!(outcome.defense_messages.is_empty());
+        let (_, shield) = game
+            .player_loadout
+            .slot_item(PlayerLoadoutSlot::ShieldArm)
+            .expect("shield remains equipped");
+        assert_eq!(shield.condition, 5);
     }
 
     #[test]
