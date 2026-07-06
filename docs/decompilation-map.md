@@ -1585,8 +1585,9 @@ translation.
   damage contribution input, non-current-defender protection multiplier, `90`
   percent protection caps, the shared post-adjustment protection arithmetic,
   final damage floor, and wrapping hit-point subtraction. Item descriptor
-  damage, dynamic effect callbacks, visible combat text, death cleanup, and
-  target/control side effects remain later slices of the same helper.
+  damage, dynamic effect callbacks, protective-item adjustment, full visible
+  wound text, and full weapon-side effects remain later slices of the same
+  helper.
 - `qmajik::game::combat::resolve_connected_melee_post_adjustment_protection`:
   post-defender-hit-effect protection arithmetic from connected-hit helper
   `337f:0ea3`. This is the later `34ba2..34bf5` stage after weapon effects,
@@ -1657,6 +1658,16 @@ translation.
   consumed-on-hit status lookup, consumed-on-hit status effect removal,
   spellcast interruption text, wake text, untargeted reaction flag clearing, and
   final defender control reset mode.
+- `qmajik::game::runtime::Game::resolve_melee`: live runtime bridge for the
+  connected-melee hit/damage/aftermath subset. It now applies
+  `resolve_melee_hit_attempt` retarget/control side effects, uses
+  `resolve_connected_melee_hit_damage`'s post-damage HP word for callers, routes
+  the strict negative-HP death-cleanup gate through the caller's death path, and
+  applies `plan_connected_melee_aftermath` for consumed-on-hit status removal,
+  untargeted reaction-flag clearing, wake/spellcast-interrupt control reset, and
+  player-facing pain/wake/interruption text. Weapon corrosion, secondary-weapon
+  handling, hit-effect callbacks, protective-item adjustment, and the full
+  wound-report text remain runtime bridge gaps.
 - `qmajik::game::movement::plan_empty_destination_movement_entry`:
   translation of the `127b:0c00` empty-destination entry gate at
   `13885..138f2`. It preserves the map-entry helper result, the wall-entry

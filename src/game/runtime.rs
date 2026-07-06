@@ -8,8 +8,10 @@
 //! rather than a raw byte blob — the player and every creature is one record.
 
 use crate::game::combat::{
-    resolve_connected_melee_hit_damage, resolve_melee_hit_attempt, ConnectedMeleeHitDamageContext,
-    MeleeAttackLoadout, MeleeHitAttemptContext,
+    plan_connected_melee_aftermath, resolve_connected_melee_hit_damage, resolve_melee_hit_attempt,
+    ConnectedMeleeAftermathContext, ConnectedMeleeAftermathPlan, ConnectedMeleeHitDamageContext,
+    MeleeAttackLoadout, MeleeHitAttemptContext, CONNECTED_MELEE_CONSUMED_ON_HIT_STATUS_EFFECT_CODE,
+    CONNECTED_MELEE_PAIN_SCREAM_ROLL_LIMIT,
 };
 use crate::game::death::{
     apply_actor_death_special_defeat_player_flag_clear, cleanup_actor_death_target_references,
@@ -196,6 +198,19 @@ struct RuntimeActorDeathOutcome {
     advancement_messages: Vec<&'static str>,
 }
 
+#[derive(Debug, Default, Clone, PartialEq, Eq)]
+struct RuntimeMeleeOutcome {
+    hit: bool,
+    applied_damage: i16,
+    defender_hit_points_after: i16,
+    calls_death_cleanup: bool,
+    aftermath_messages: Vec<&'static str>,
+}
+
+const MELEE_PAIN_SCREAM_MESSAGE: &str = "it screams out in pain!";
+const MELEE_SPELLCAST_INTERRUPTED_MESSAGE: &str = "the spellcast is interrupted!";
+const MELEE_WAKE_MESSAGE: &str = "it wakes up!";
+
 fn actor_advancement_message_text(message: ActorAdvancementLevelUpMessage) -> &'static str {
     match message {
         ActorAdvancementLevelUpMessage::HigherLevel => "You are a higher level!",
@@ -216,6 +231,22 @@ fn append_actor_death_side_effects(message: String, outcome: RuntimeActorDeathOu
     if let Some(notice) = outcome.visible_notice {
         parts.push(notice);
     }
+    parts.join(" — ")
+}
+
+fn append_melee_aftermath_messages(message: String, outcome: &RuntimeMeleeOutcome) -> String {
+    if outcome.aftermath_messages.is_empty() {
+        return message;
+    }
+
+    let mut parts = Vec::new();
+    parts.push(message);
+    parts.extend(
+        outcome
+            .aftermath_messages
+            .iter()
+            .map(|message| message.to_string()),
+    );
     parts.join(" — ")
 }
 
@@ -276,12 +307,17 @@ const SOUND_MELEE: u16 = 4;
 pub const ACTOR_STATE_AWAKE: u8 = 0x01;
 /// Actor state flag byte (`+0x2d`): asleep control state.
 pub const ACTOR_STATE_ASLEEP: u8 = 0x02;
+/// Actor state flag byte (`+0x2d`): spellcast/action being interrupted by melee.
+pub const ACTOR_STATE_SPELLCASTING: u8 = 0x04;
 /// Actor state flag byte (`+0x2d`): hallucination/confusion status. The original
 /// uses this bit to randomize rendered actor glyphs/text and to interrupt actions.
 pub const ACTOR_STATE_CONFUSED_HALLUCINATING: u8 = 0x10;
 /// Actor state flag byte (`+0x2d`): inactive/dead/sentinel record.
 pub const ACTOR_STATE_INACTIVE: u8 = 0x80;
 
+/// Actor status flag byte (`+0x30`): untargeted melee-reaction state cleared by
+/// connected-melee aftermath once the defender reacts.
+pub const ACTOR_STATUS_NO_TARGET_MELEE_REACTION: u8 = 0x01;
 /// Actor status flag byte (`+0x30`): temporary hand/item-command block.
 pub const ACTOR_STATUS_HAND_ITEM_BLOCK: u8 = 0x10;
 /// Actor status flag byte (`+0x30`): current-actor status-notice gate cleared by
@@ -1975,13 +2011,40 @@ impl Game {
     /// the actor stat block; `effect_score(code)==base` (no active descriptor
     /// effects — exact for freshly spawned actors), so the equipped-item attack/
     /// damage bonuses and vulnerability effects are left empty until the item-effect
-    /// descriptor data is decoded. Returns `(hit, applied_damage)`.
+    /// descriptor data is decoded.
     fn resolve_melee(
         &mut self,
         attacker: usize,
         defender: usize,
         defender_is_player: bool,
-    ) -> (bool, i16) {
+    ) -> RuntimeMeleeOutcome {
+        let rng = std::cell::RefCell::new(self.rng.clone());
+        let outcome = self.resolve_melee_with_rolls(
+            attacker,
+            defender,
+            defender_is_player,
+            || rng.borrow_mut().one_to(100),
+            || {
+                rng.borrow_mut()
+                    .one_to(CONNECTED_MELEE_PAIN_SCREAM_ROLL_LIMIT)
+            },
+        );
+        self.rng = rng.into_inner();
+        outcome
+    }
+
+    fn resolve_melee_with_rolls<H, P>(
+        &mut self,
+        attacker: usize,
+        defender: usize,
+        defender_is_player: bool,
+        mut hit_roll_1_to_100: H,
+        mut pain_scream_roll_1_to_20: P,
+    ) -> RuntimeMeleeOutcome
+    where
+        H: FnMut() -> u16,
+        P: FnMut() -> u16,
+    {
         // Attack-damage (`0x0409`) and absorption (`0x040a`) go through effect_score
         // so worn weapon / armor contribute via the loadout scan.
         let atk_dmg = self.effect_score(attacker, 0x0409, self.actors[attacker].attack_damage);
@@ -1990,47 +2053,162 @@ impl Game {
             let a = &self.actors[attacker];
             (a.to_hit, a.combat_power, a.phys_capacity)
         };
-        let d = &self.actors[defender];
+        let (
+            defender_state_flags,
+            defender_status_flags,
+            defender_combat_power,
+            defender_base_protection,
+            defender_hit_points_before,
+        ) = {
+            let d = &self.actors[defender];
+            (
+                d.state_flags,
+                d.status_flags,
+                d.combat_power,
+                d.base_protection,
+                d.hit_points,
+            )
+        };
         let hit_ctx = MeleeHitAttemptContext {
             attacker_record_index: attacker,
             attacker_is_current_actor: attacker == self.player,
-            defender_flags_2d: d.state_flags,
-            defender_flags_30: d.status_flags,
+            defender_flags_2d: defender_state_flags,
+            defender_flags_30: defender_status_flags,
             defender_turn_delay: 0,
             defender_vulnerability: None,
             attacker_to_hit_score: to_hit,
             attack_loadout: MeleeAttackLoadout::default(),
             attacker_combat_power_score: atk_cp,
-            defender_combat_power_score: d.combat_power,
+            defender_combat_power_score: defender_combat_power,
             defender_status_hit_modifier_score: 0,
             combatants_visible_to_each_other: true,
             defender_visible_to_current_actor: true,
             defender_avoidance_effect_magnitude: None,
         };
+        let defender_had_active_target = self.actors[defender].active_target_record_index.is_some();
         let dmg_ctx = ConnectedMeleeHitDamageContext {
             attacker_physical_capacity_score: phys,
             attacker_damage_score: atk_dmg,
             equipped_item_damage_bonus: 0,
-            defender_base_protection_score: d.base_protection,
+            defender_base_protection_score: defender_base_protection,
             defender_is_current_actor: defender_is_player,
             defender_absorption_score: def_absorb,
-            defender_hit_points_before: d.hit_points,
+            defender_hit_points_before,
         };
-        let roll = self.rng.one_to(100);
-        let outcome = resolve_melee_hit_attempt(hit_ctx, || roll, || 0);
-        if !outcome.hit {
-            return (false, 0);
+        let hit_attempt = resolve_melee_hit_attempt(hit_ctx, &mut hit_roll_1_to_100, || 0);
+        if !hit_attempt.hit {
+            self.apply_melee_hit_attempt_side_effects(
+                defender,
+                attacker,
+                hit_attempt.defender_control_reset.is_some(),
+            );
+            return RuntimeMeleeOutcome {
+                hit: false,
+                applied_damage: 0,
+                defender_hit_points_after: defender_hit_points_before,
+                calls_death_cleanup: false,
+                aftermath_messages: Vec::new(),
+            };
         }
         let breakdown = resolve_connected_melee_hit_damage(dmg_ctx);
-        (true, breakdown.applied_damage)
+        let defender_has_consumed_on_hit_status_effect = self.actors[defender]
+            .child_effects
+            .iter()
+            .any(|effect| effect.kind == CONNECTED_MELEE_CONSUMED_ON_HIT_STATUS_EFFECT_CODE);
+        let aftermath = plan_connected_melee_aftermath(
+            ConnectedMeleeAftermathContext {
+                defender_is_current_actor: defender_is_player,
+                defender_has_active_target: defender_had_active_target,
+                defender_visible_to_current_actor: self.actor_visible_to_player(defender),
+                defender_hit_points_after: breakdown.defender_hit_points_after,
+                defender_state_flags,
+                defender_reaction_flags: defender_status_flags,
+                defender_has_consumed_on_hit_status_effect,
+            },
+            &mut pain_scream_roll_1_to_20,
+        );
+        let mut aftermath_messages = Self::melee_aftermath_messages(&aftermath);
+        self.apply_connected_melee_aftermath(defender, &aftermath);
+        self.apply_melee_hit_attempt_side_effects(
+            defender,
+            attacker,
+            hit_attempt.defender_control_reset.is_some(),
+        );
+
+        if aftermath.calls_death_cleanup {
+            aftermath_messages.clear();
+        }
+
+        RuntimeMeleeOutcome {
+            hit: true,
+            applied_damage: breakdown.applied_damage,
+            defender_hit_points_after: breakdown.defender_hit_points_after,
+            calls_death_cleanup: aftermath.calls_death_cleanup,
+            aftermath_messages,
+        }
+    }
+
+    fn apply_melee_hit_attempt_side_effects(
+        &mut self,
+        defender: usize,
+        attacker: usize,
+        resets_defender_control: bool,
+    ) {
+        self.actors[defender].active_target_record_index = Some(attacker);
+        if resets_defender_control {
+            self.reset_actor_melee_control(defender);
+        }
+    }
+
+    fn apply_connected_melee_aftermath(
+        &mut self,
+        defender: usize,
+        aftermath: &ConnectedMeleeAftermathPlan,
+    ) {
+        if aftermath.removes_consumed_on_hit_status_effect {
+            if let Some(effect_index) =
+                self.actors[defender]
+                    .child_effects
+                    .iter()
+                    .position(|effect| {
+                        effect.kind == CONNECTED_MELEE_CONSUMED_ON_HIT_STATUS_EFFECT_CODE
+                    })
+            {
+                self.actors[defender].child_effects.remove(effect_index);
+            }
+        }
+
+        self.actors[defender].status_flags = aftermath.defender_reaction_flags_after;
+        if aftermath.resets_defender_control {
+            self.reset_actor_melee_control(defender);
+        }
+    }
+
+    fn reset_actor_melee_control(&mut self, actor: usize) {
+        self.actors[actor].state_flags = (self.actors[actor].state_flags
+            & !(ACTOR_STATE_ASLEEP | ACTOR_STATE_SPELLCASTING))
+            | ACTOR_STATE_AWAKE;
+    }
+
+    fn melee_aftermath_messages(aftermath: &ConnectedMeleeAftermathPlan) -> Vec<&'static str> {
+        let mut messages = Vec::new();
+        if aftermath.emits_pain_scream {
+            messages.push(MELEE_PAIN_SCREAM_MESSAGE);
+        }
+        if aftermath.emits_spellcast_interrupted {
+            messages.push(MELEE_SPELLCAST_INTERRUPTED_MESSAGE);
+        } else if aftermath.emits_wake_message {
+            messages.push(MELEE_WAKE_MESSAGE);
+        }
+        messages
     }
 
     /// The wound-severity phrase for a defender at `hp_after` of `max` HP, matching
     /// `connected_melee_wound_ratio`: ratio `max/hp` → 2 badly / 3 wounded / 4
-    /// seriously / ≥5 severely; `hp_after < 0` is a slay (handled by the caller).
+    /// seriously / ≥5 severely; negative HP is a slay (handled by the caller).
     fn wound_phrase(max: i16, hp_after: i16) -> &'static str {
         if hp_after <= 0 {
-            return "slay";
+            return "mortally injure";
         }
         match max / hp_after.max(1) {
             0 | 1 => "hit",
@@ -2075,19 +2253,20 @@ impl Game {
         if let Some(target) = self.actor_at(tx, ty) {
             if target != self.player {
                 let name = self.actor_display_name(target);
-                let (hit, dmg) = self.resolve_melee(self.player, target, false);
-                let msg = if !hit {
+                let melee = self.resolve_melee(self.player, target, false);
+                let msg = if !melee.hit {
                     format!("you miss the {name}")
                 } else {
-                    self.actors[target].hit_points -= dmg;
-                    let hp_after = self.actors[target].hit_points;
+                    self.actors[target].hit_points = melee.defender_hit_points_after;
+                    let hp_after = melee.defender_hit_points_after;
                     let max = self.actors[target].max_hit_points;
-                    if hp_after <= 0 {
+                    let msg = if melee.calls_death_cleanup {
                         let death = self.resolve_actor_death(self.player, target);
                         append_actor_death_side_effects(format!("you slay the {name}!"), death)
                     } else {
                         format!("you {} the {name}", Self::wound_phrase(max, hp_after))
-                    }
+                    };
+                    append_melee_aftermath_messages(msg, &melee)
                 };
                 // The player's melee swing plays the attack sound regardless of the
                 // creatures' retaliation.
@@ -2434,10 +2613,10 @@ impl Game {
         let immobile = matches!(self.actors[i].actor_type, 1 | 17);
         let adjacent = (px - cx).abs() <= 1 && (py - cy).abs() <= 1;
         if adjacent {
-            let (hit, dmg) = self.resolve_melee(i, target, target_is_player);
-            if hit {
-                self.actors[target].hit_points -= dmg;
-                if self.actors[target].hit_points <= 0 && !target_is_player {
+            let melee = self.resolve_melee(i, target, target_is_player);
+            if melee.hit {
+                self.actors[target].hit_points = melee.defender_hit_points_after;
+                if melee.calls_death_cleanup && !target_is_player {
                     let _ = self.resolve_actor_death(i, target);
                 }
             }
@@ -2594,6 +2773,7 @@ pub fn open_floor_start(map: &GameMap) -> (u8, u8) {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::game::combat::CONNECTED_MELEE_CONSUMED_ON_HIT_STATUS_EFFECT_CODE;
     use crate::game::death::{
         ACTOR_DEATH_RANDOM_DROP_MARKER_KIND, ACTOR_DEATH_TAMED_FOLLOW_EFFECT_KIND,
         ACTOR_DEATH_TAMED_STANDOFF_EFFECT_KIND, ACTOR_DEATH_TAMED_TARGETING_EFFECT_KIND,
@@ -2708,6 +2888,21 @@ mod tests {
                     && game.tile_enterable(px + dx * 2, py + dy * 2))
                 .then_some((dx, dy, direction))
             })
+    }
+
+    fn child_effect_with_kind(kind: u16) -> ChildEffect {
+        ChildEffect {
+            kind,
+            callback_selector: 0,
+            pending_target_record_index: None,
+            active_target_record_index: None,
+            code: 0,
+            parameter: 0,
+            magnitude: 1,
+            duration: -1,
+            state_flags_to_clear: 0,
+            status_flags_to_clear: 0,
+        }
     }
 
     #[test]
@@ -3341,6 +3536,124 @@ mod tests {
             game.player().hit_points < hp_before,
             "adjacent creature should hit back"
         );
+    }
+
+    #[test]
+    fn melee_aftermath_wakes_untargeted_defender_and_consumes_status() {
+        let mut game = Game::new_level(0x1234);
+        let (dx, dy) = open_dir(&game).expect("visible adjacent tile");
+        let (px, py) = (game.player().x as i32, game.player().y as i32);
+        {
+            let player = game.player;
+            game.actors[player].to_hit = 100;
+            game.actors[player].phys_capacity = 18;
+            game.actors[player].attack_damage = 1;
+        }
+        let defender = game.actors.len();
+        let mut actor = ActorRecord::at((px + dx) as u8, (py + dy) as u8, CREATURE_ACTOR_TYPE);
+        actor.hit_points = 20;
+        actor.max_hit_points = 20;
+        actor.state_flags = ACTOR_STATE_ASLEEP;
+        actor.status_flags = ACTOR_STATUS_NO_TARGET_MELEE_REACTION | ACTOR_STATUS_HAND_ITEM_BLOCK;
+        actor.child_effects = vec![
+            child_effect_with_kind(CONNECTED_MELEE_CONSUMED_ON_HIT_STATUS_EFFECT_CODE),
+            child_effect_with_kind(POISON_CHILD_EFFECT_KIND),
+        ];
+        game.actors.push(actor);
+
+        let outcome = game.resolve_melee_with_rolls(game.player, defender, false, || 1, || 1);
+
+        assert!(outcome.hit);
+        assert_eq!(outcome.applied_damage, 1);
+        assert_eq!(outcome.defender_hit_points_after, 19);
+        assert_eq!(
+            outcome.aftermath_messages,
+            vec![MELEE_PAIN_SCREAM_MESSAGE, MELEE_WAKE_MESSAGE]
+        );
+        assert_eq!(
+            game.actors[defender].active_target_record_index,
+            Some(game.player)
+        );
+        assert_eq!(game.actors[defender].state_flags & ACTOR_STATE_ASLEEP, 0);
+        assert_ne!(game.actors[defender].state_flags & ACTOR_STATE_AWAKE, 0);
+        assert_eq!(
+            game.actors[defender].status_flags,
+            ACTOR_STATUS_HAND_ITEM_BLOCK
+        );
+        assert_eq!(game.actors[defender].child_effects.len(), 1);
+        assert_eq!(
+            game.actors[defender].child_effects[0].kind,
+            POISON_CHILD_EFFECT_KIND
+        );
+    }
+
+    #[test]
+    fn melee_aftermath_interrupts_targeted_spellcast_without_pain_roll() {
+        let mut game = Game::new_level(0x1234);
+        let (dx, dy) = open_dir(&game).expect("visible adjacent tile");
+        let (px, py) = (game.player().x as i32, game.player().y as i32);
+        {
+            let player = game.player;
+            game.actors[player].to_hit = 100;
+            game.actors[player].phys_capacity = 18;
+            game.actors[player].attack_damage = 1;
+        }
+        let defender = game.actors.len();
+        let mut actor = ActorRecord::at((px + dx) as u8, (py + dy) as u8, CREATURE_ACTOR_TYPE);
+        actor.hit_points = 20;
+        actor.max_hit_points = 20;
+        actor.state_flags = ACTOR_STATE_SPELLCASTING;
+        actor.active_target_record_index = Some(game.player);
+        game.actors.push(actor);
+
+        let outcome = game.resolve_melee_with_rolls(
+            game.player,
+            defender,
+            false,
+            || 1,
+            || panic!("targeted aftermath should not roll for pain scream"),
+        );
+
+        assert!(outcome.hit);
+        assert_eq!(
+            outcome.aftermath_messages,
+            vec![MELEE_SPELLCAST_INTERRUPTED_MESSAGE]
+        );
+        assert_eq!(
+            game.actors[defender].state_flags & ACTOR_STATE_SPELLCASTING,
+            0
+        );
+        assert_ne!(game.actors[defender].state_flags & ACTOR_STATE_AWAKE, 0);
+    }
+
+    #[test]
+    fn melee_aftermath_death_cleanup_uses_negative_hp_gate() {
+        let mut game = Game::new_level(0x1234);
+        {
+            let player = game.player;
+            game.actors[player].to_hit = 100;
+            game.actors[player].phys_capacity = 18;
+            game.actors[player].attack_damage = 1;
+        }
+        let defender = game.actors.len();
+        let mut actor = ActorRecord::at(10, 20, CREATURE_ACTOR_TYPE);
+        actor.hit_points = 1;
+        actor.max_hit_points = 10;
+        game.actors.push(actor);
+
+        let zero_hp = game.resolve_melee_with_rolls(game.player, defender, false, || 1, || 20);
+        assert_eq!(zero_hp.defender_hit_points_after, 0);
+        assert!(!zero_hp.calls_death_cleanup);
+        assert_eq!(
+            Game::wound_phrase(10, zero_hp.defender_hit_points_after),
+            "mortally injure"
+        );
+
+        game.actors[defender].hit_points = 1;
+        game.actors[game.player].attack_damage = 2;
+        let negative_hp = game.resolve_melee_with_rolls(game.player, defender, false, || 1, || 20);
+        assert_eq!(negative_hp.defender_hit_points_after, -1);
+        assert!(negative_hp.calls_death_cleanup);
     }
 
     #[test]
