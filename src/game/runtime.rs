@@ -1470,6 +1470,16 @@ pub enum CastPromptPayload {
     NameMonster {
         actor: usize,
     },
+    /// PARLEY MONSTER screen actions (0 give-pick, 1 steal, 2 attack).
+    ParleyAction {
+        target: usize,
+        action: u8,
+    },
+    /// The give-pick's item answer.
+    ParleyGive {
+        target: usize,
+        item_index: usize,
+    },
     /// Bash/kick direction answer.
     StrikeDirection {
         dx: i32,

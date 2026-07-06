@@ -14,7 +14,10 @@ use crate::game::items::ItemUse;
 use crate::game::map::{GameMap, Position, MAP_HEIGHT, MAP_WIDTH};
 use crate::game::mapgen::{line_of_sight, terrain_tile_index};
 use crate::game::render::{render_terrain_viewport, Framebuffer, ViewportLayout, EGA_PALETTE};
-use crate::game::runtime::{CastCommandStep, CastPrompt, CastPromptPayload, Game, WIN_GEMS};
+use crate::game::runtime::{
+    CastCommandStep, CastPrompt, CastPromptOption, CastPromptPayload, CastPromptStep, Game,
+    WIN_GEMS,
+};
 use crate::game::sound::OriginalSoundEffect;
 use crate::original::adventure_object_tables::AdventureObjectOriginalSpawnTables;
 use crate::original::ega_image::load_ega_image;
@@ -656,7 +659,72 @@ impl Session {
             }
             CastPromptPayload::ParleyWith { target } => {
                 let message = self.game.parley_with(target);
+                let parleying = message.ends_with("will parley!");
                 self.status = message;
+                if parleying {
+                    // The PARLEY MONSTER action screen.
+                    self.cast_menu = Some(CastPrompt {
+                        step: CastPromptStep::Touch,
+                        prompt: "PARLEY MONSTER — Select action",
+                        options: vec![
+                            CastPromptOption {
+                                payload: CastPromptPayload::ParleyAction { target, action: 0 },
+                                label: "give".to_string(),
+                            },
+                            CastPromptOption {
+                                payload: CastPromptPayload::ParleyAction { target, action: 1 },
+                                label: "steal".to_string(),
+                            },
+                            CastPromptOption {
+                                payload: CastPromptPayload::ParleyAction { target, action: 2 },
+                                label: "attack".to_string(),
+                            },
+                        ],
+                    });
+                    self.stage = Stage::CastMenu;
+                } else {
+                    self.stage = Stage::Play;
+                }
+                self.drain_sound_effects(Vec::new())
+            }
+            CastPromptPayload::ParleyAction { target, action } => match action {
+                0 => {
+                    let options: Vec<CastPromptOption> = self
+                        .game
+                        .inventory
+                        .iter()
+                        .enumerate()
+                        .map(|(item_index, item)| CastPromptOption {
+                            payload: CastPromptPayload::ParleyGive { target, item_index },
+                            label: item.display_name(),
+                        })
+                        .collect();
+                    if options.is_empty() {
+                        self.status = "nothing to give".to_string();
+                        self.stage = Stage::Play;
+                    } else {
+                        self.cast_menu = Some(CastPrompt {
+                            step: CastPromptStep::Touch,
+                            prompt: "give what?",
+                            options,
+                        });
+                        self.stage = Stage::CastMenu;
+                    }
+                    Vec::new()
+                }
+                1 => {
+                    self.status = self.game.parley_steal(target);
+                    self.stage = Stage::Play;
+                    self.drain_sound_effects(Vec::new())
+                }
+                _ => {
+                    self.status = self.game.parley_attack(target);
+                    self.stage = Stage::Play;
+                    self.drain_sound_effects(Vec::new())
+                }
+            },
+            CastPromptPayload::ParleyGive { target, item_index } => {
+                self.status = self.game.parley_give(target, item_index);
                 self.stage = Stage::Play;
                 self.drain_sound_effects(Vec::new())
             }
