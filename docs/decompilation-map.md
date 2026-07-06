@@ -5038,3 +5038,12 @@ category (addresses confirmed non-game by segment/opcode class):
     all present in the original's strings with no runtime implementation
     beyond one-line stubs. Task #20 carries the decode-and-wire work with
     the string anchors.
+
+  - **Command roster corrections: commune removed (an invention); the NAME
+    system is real.** No commune/prayer command exists in the binary — the
+    'C' stub was an early keyboard guess, now removed. The NAME command IS
+    original: `name what? ` -> `name (m)onster, (i)tem, ` -> `name item on
+    (f)loor or in your (e)quipment?` (strings at ~0x4c480) — a custom-
+    naming system for monsters and items requiring a typed-input session
+    mode; its wiring (text entry + per-record custom names) is the
+    remaining task-#20 item alongside the deep PARLEY negotiation screen.

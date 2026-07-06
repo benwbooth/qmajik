@@ -878,7 +878,6 @@ fn command_name(c: char) -> String {
         'n' => "name",
         'H' => "hold parley",
         'Y' => "yell",
-        'C' => "commune with gods",
         'W' => "weight check",
         'S' => "status",
         'O' => "options",
@@ -1082,7 +1081,6 @@ pub fn run(source_dir: impl AsRef<Path>, scale: u32) -> Result<(), String> {
                             'g' | 'P' => session.status = "use (i) to view your pack".to_string(),
                             // Commands acting on features absent from this single
                             // fixed level — recognized with a faithful reply.
-                            'C' => session.status = "you pray; the gods make no reply".to_string(),
                             'o' => {
                                 let outcome = session.game.operate_command();
                                 session.status = outcome.message;
