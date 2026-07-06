@@ -4115,3 +4115,13 @@ category (addresses confirmed non-game by segment/opcode class):
     and `you teleport` (`4f81:0x3c6`) for a player victim — no
     destination-pinning exists; the spell name describes intent only. LIVE
     in the monster ability dispatch (selector 62).
+
+  - **cb15 smoke / cb16 water bodies (`0x2DBD5`/`0x2DDAD`) — decoded and the
+    tile creation wired.** Per swept tile: bounds check (`74e:2374`), terrain
+    word `+0x6` of 3/8 (walls) refuses; then a tile record attaches: kind =
+    descriptor `+0x15` (smoke `0x8013`), parameter `+0x0b`, magnitude, effect
+    code `0x3f1` when the descriptor has a touch-actor callback, per-turn
+    callback = descriptor `+0x11` (18 = smoke choke, 17 = water). LIVE:
+    `cast_area` fills `tile_effects` with the descriptor-kind records on
+    non-wall tiles; the standing-hazard tick callbacks (17/18) remain to be
+    decoded before actors take per-turn effects from the fields.

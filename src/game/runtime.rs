@@ -3503,6 +3503,38 @@ impl Game {
             radius = 5;
         }
         let mut reports = Vec::new();
+        // cb15 smoke / cb16 water (`0x2DBD5`/`0x2DDAD`): every reachable
+        // NON-WALL tile (terrain word 3/8 refuse) gains a tile record
+        // {kind = descriptor +0x15, effect code 0x3f1, per-turn callback =
+        // descriptor +0x11} — the standing-hazard callback (18 smoke choke /
+        // 17 water) is recorded with the tile for the hazard tick decode.
+        if matches!(descriptor.touch_tile_callback_selector, 15 | 16) {
+            for y in (cy - radius).max(0)..=(cy + radius).min(MAP_HEIGHT as i32 - 1) {
+                for x in (cx - radius).max(0)..=(cx + radius).min(MAP_WIDTH as i32 - 1) {
+                    if !line_of_sight(&self.map, cx, cy, x, y) {
+                        continue;
+                    }
+                    let blocked = self
+                        .map
+                        .tile_cell(Position::new(x as u16, y as u16))
+                        .map(|cell| cell.word6 == 3 || cell.word6 == 8)
+                        .unwrap_or(true);
+                    if !blocked {
+                        self.tile_effects.push((
+                            x as u8,
+                            y as u8,
+                            descriptor.child_kind,
+                            cast_level,
+                        ));
+                    }
+                }
+            }
+            self.creature_turns(1);
+            return CommandOutcome {
+                acted: false,
+                message: String::new(),
+            };
+        }
         // cb156 silence (`0x23E74`): every reachable tile gains a kind-0x98
         // silence object (skipping tiles that already have one); an actor on
         // a silenced tile reads `you are silenced!` when it is the player.
