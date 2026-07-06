@@ -4140,3 +4140,12 @@ category (addresses confirmed non-game by segment/opcode class):
     exists as a counter). NOT yet wired: the water pool descriptor 0x4a has
     `+0x15 = 0`, so cb16's creator body (`0x2DDAD`) must be read for the
     actual created tile kind before the hazard pass can match it.
+
+  - **cb16 water creator (`0x2DDAD`) — created kind resolved and wired.** The
+    pool record chain is `{kind 0x0011, code 0x45e/0x429 fields}` with
+    `0x47`/`0x48` companion records — kind `0x0011` hardcoded, NOT the
+    descriptor `+0x15` (which is zero for the water pool spell). LIVE:
+    `cast_area` pushes kind-`0x0011` records for water fields, and the player
+    standing in a pool reads `you are in a pool!` (sound 11) + the depth-tier
+    wading message per cb17's decoded tiers; cb17's deeper drowning tail is
+    the remaining hazard read.

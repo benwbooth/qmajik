@@ -6627,6 +6627,30 @@ impl Game {
                     .map(|(_, _, _, magnitude)| (index, *magnitude))
             })
             .collect();
+        // Water wading (cb17 `0x2AA27`): the player in a pool (kind 0x0011)
+        // reads `you are in a pool!` (sound 11) and the depth-tier message
+        // (`your feet get wet` / `your knees get wet`); the deeper drowning
+        // tiers are still to be read.
+        let player_pool = self
+            .tile_effects
+            .iter()
+            .find(|(x, y, kind, _)| {
+                *x == self.actors[self.player].x
+                    && *y == self.actors[self.player].y
+                    && *kind == 0x0011
+            })
+            .map(|(_, _, _, magnitude)| *magnitude);
+        if let Some(magnitude) = player_pool {
+            self.queued_sound_selectors.push(11);
+            self.queued_status_messages
+                .push("you are in a pool!".to_string());
+            let depth = if magnitude / 10 <= 1 {
+                "your feet get wet"
+            } else {
+                "your knees get wet"
+            };
+            self.queued_status_messages.push(depth.to_string());
+        }
         for (victim, magnitude) in smoke_victims {
             if self.rng.one_to(4) == 1 {
                 continue;
