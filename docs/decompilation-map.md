@@ -1692,7 +1692,10 @@ translation.
   `plan_connected_melee_secondary_weapon_hit_effects` before shield/protection
   (including the secondary reroll and selector-`1` sound on a connected
   secondary hit, and lazy `041d:1753` descriptor-dice rolls from the selected
-  weapon descriptor index),
+  weapon descriptor index), runs the recovered `0d01:2316` material-reaction
+  resolver against defender reaction effects and weapon marker effect `0x0004`
+  (including the silver/iron/wood flinch text, unchanged damage return, and
+  follow-up `07a53(20)` consumption only after a nonzero-damage material match),
   applies the player shield-arm protective-item adjustment before final defender
   absorption (including block/deflect/broken messages, shield condition
   mutation, and blocking child effect `0x008e`),
@@ -1700,8 +1703,8 @@ translation.
   removal, untargeted reaction-flag clearing, wake/spellcast-interrupt control
   reset, and player-facing pain/wake/interruption text. Non-player/secondary
   weapon corrosion, material/enchant name adornments, full byte-faithful item
-  spawning/child effects, hit-effect callbacks, and non-player protective items
-  remain runtime bridge gaps.
+  spawning/child effects, dynamic hit-effect callbacks, transient follow-up
+  child creation, and non-player protective items remain runtime bridge gaps.
 - `qmajik::game::runtime::Game::player_melee_attack_timing`: live runtime
   bridge for the `finish_current_actor_occupied_actor_interaction` timing tail.
   Player bump attacks now build the recovered occupied-actor context from

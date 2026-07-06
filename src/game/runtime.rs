@@ -9,24 +9,29 @@
 
 use crate::game::combat::{
     connected_melee_hit_damage_breakdown_from_plans, plan_connected_melee_aftermath,
-    plan_connected_melee_pre_protection_damage, plan_connected_melee_primary_weapon_hit_effects,
+    plan_connected_melee_hit_effect_resolver, plan_connected_melee_pre_protection_damage,
+    plan_connected_melee_primary_weapon_hit_effects,
     plan_connected_melee_protective_item_damage_adjustment,
     plan_connected_melee_secondary_weapon_followup_gate,
     plan_connected_melee_secondary_weapon_hit_effects, plan_connected_melee_weapon_corrosion,
     plan_connected_melee_wound_report, resolve_connected_melee_post_adjustment_protection,
     resolve_melee_hit_attempt, AttackTurnDelayItem, AttackTurnDelayLoadout,
     ConnectedMeleeAftermathContext, ConnectedMeleeAftermathPlan, ConnectedMeleeHitDamageContext,
+    ConnectedMeleeHitEffectResolverContext, ConnectedMeleeHitEffectResolverPlan,
     ConnectedMeleePostAdjustmentProtectionContext, ConnectedMeleePrimaryWeaponHitEffectContext,
     ConnectedMeleeProtectiveItemDamageAdjustmentContext,
     ConnectedMeleeProtectiveItemDamageAdjustmentDecision,
     ConnectedMeleeProtectiveItemDamageAdjustmentPlan, ConnectedMeleeSecondaryWeaponFollowupContext,
     ConnectedMeleeSecondaryWeaponHitEffectContext, ConnectedMeleeWeaponCorrosionContext,
-    ConnectedMeleeWeaponCorrosionPlan, ConnectedMeleeWoundReportContext,
+    ConnectedMeleeWeaponCorrosionPlan, ConnectedMeleeWeaponInjuryTier,
+    ConnectedMeleeWeaponInjuryTierEvidence, ConnectedMeleeWoundReportContext,
     ConnectedMeleeWoundReportPlan, ConnectedMeleeWoundSeverity, ConnectedMeleeWoundSubject,
     EquippedAttackItemSlot, MeleeAttackLoadout, MeleeHitAttemptContext, MeleeHitAttemptTextAction,
     MeleeHitAttemptTextPlan, MeleeHitAttemptTextTarget,
-    CONNECTED_MELEE_CONSUMED_ON_HIT_STATUS_EFFECT_CODE, CONNECTED_MELEE_PAIN_SCREAM_ROLL_LIMIT,
-    CONNECTED_MELEE_PROTECTIVE_ITEM_BLOCK_EFFECT_CODE,
+    CONNECTED_MELEE_CONSUMED_ON_HIT_STATUS_EFFECT_CODE,
+    CONNECTED_MELEE_HIT_EFFECT_RESOLVER_FOLLOWUP_ROLL_LIMIT,
+    CONNECTED_MELEE_HIT_EFFECT_RESOLVER_WEAPON_MARKER_EFFECT_CODE,
+    CONNECTED_MELEE_PAIN_SCREAM_ROLL_LIMIT, CONNECTED_MELEE_PROTECTIVE_ITEM_BLOCK_EFFECT_CODE,
     CONNECTED_MELEE_PROTECTIVE_ITEM_DEFLECTION_ROLL_LIMIT,
     CONNECTED_MELEE_WEAPON_POISON_CORROSION_EFFECT_CODE, MELEE_COMBAT_POWER_EFFECT_CODE,
     MELEE_DAMAGE_ATTACK_DAMAGE_EFFECT_CODE, MELEE_DAMAGE_DEFENDER_ABSORPTION_EFFECT_CODE,
@@ -207,17 +212,21 @@ impl Item {
     }
 
     fn has_child_effect_kind(&self, kind: u16) -> bool {
+        self.child_effect_by_kind(kind).is_some()
+    }
+
+    fn child_effect_by_kind(&self, kind: u16) -> Option<&StackableItemChildEffectRecord> {
         let mut cursor = self.child_effect_head;
         while let Some(index) = cursor {
             let Some(effect) = self.child_effects.get(index) else {
                 break;
             };
             if effect.effect_kind == kind {
-                return true;
+                return Some(effect);
             }
             cursor = effect.next_child_effect_record;
         }
-        false
+        None
     }
 
     fn attack_delay_weight(&self) -> u8 {
@@ -290,6 +299,10 @@ impl PlayerLoadout {
         let record_index = self.slots[slot.index()]?;
         let item = self.item_records.get(record_index)?.as_ref()?;
         Some((record_index, item))
+    }
+
+    fn item_record(&self, record_index: usize) -> Option<&Item> {
+        self.item_records.get(record_index)?.as_ref()
     }
 
     fn item_record_mut(&mut self, record_index: usize) -> Option<&mut Item> {
@@ -505,7 +518,7 @@ struct RuntimeMeleeOutcome {
     defender_hit_points_after: i16,
     calls_death_cleanup: bool,
     hit_attempt_message: Option<String>,
-    weapon_messages: Vec<&'static str>,
+    weapon_messages: Vec<String>,
     defense_messages: Vec<&'static str>,
     wound_messages: Vec<String>,
     aftermath_messages: Vec<&'static str>,
@@ -2477,15 +2490,16 @@ impl Game {
     fn apply_connected_melee_player_weapon_descriptor_effects<H>(
         &mut self,
         attacker: usize,
+        defender: usize,
         running_damage_before: i16,
         hit_attempt_context: &MeleeHitAttemptContext,
         hit_roll_1_to_100: &mut H,
-    ) -> i16
+    ) -> (i16, Vec<String>)
     where
         H: FnMut() -> u16,
     {
         if attacker != self.player {
-            return running_damage_before;
+            return (running_damage_before, Vec::new());
         }
 
         let primary_weapon = self
@@ -2493,6 +2507,7 @@ impl Game {
             .slot_item(PlayerLoadoutSlot::RightHand)
             .and_then(Self::connected_melee_weapon_descriptor_damage);
         let mut running_damage = running_damage_before;
+        let mut messages = Vec::new();
         let mut primary_record_index = None;
         let mut primary_weapon_descriptor_damage_contributed = false;
 
@@ -2510,13 +2525,20 @@ impl Game {
             } else {
                 running_damage
             };
+            let (hit_effect_resolver_damage, resolver_messages) = self
+                .apply_connected_melee_hit_effect_resolver(
+                    defender,
+                    primary_weapon.record_index,
+                    damage_after_descriptor,
+                );
+            messages.extend(resolver_messages);
             let plan = plan_connected_melee_primary_weapon_hit_effects(
                 ConnectedMeleePrimaryWeaponHitEffectContext {
                     running_damage_before: running_damage,
                     weapon_descriptor_has_damage_flag: primary_weapon.has_damage_flag,
                     descriptor_damage_roll,
                     defender_disabled_after_weapon_hit_effect: false,
-                    hit_effect_resolver_damage: damage_after_descriptor,
+                    hit_effect_resolver_damage,
                     defender_disabled_after_hit_effect_resolver: false,
                 },
             );
@@ -2548,11 +2570,11 @@ impl Game {
             },
         );
         if !followup_gate.decision.allowed() {
-            return running_damage;
+            return (running_damage, messages);
         }
 
         let Some(secondary_weapon) = secondary_weapon else {
-            return running_damage;
+            return (running_damage, messages);
         };
 
         let mut secondary_hit_attempt_hits = false;
@@ -2573,6 +2595,16 @@ impl Game {
         } else {
             running_damage
         };
+        let (hit_effect_resolver_damage, resolver_messages) = if rolls_descriptor_damage {
+            self.apply_connected_melee_hit_effect_resolver(
+                defender,
+                secondary_weapon.record_index,
+                damage_after_descriptor,
+            )
+        } else {
+            (damage_after_descriptor, Vec::new())
+        };
+        messages.extend(resolver_messages);
         let plan = plan_connected_melee_secondary_weapon_hit_effects(
             ConnectedMeleeSecondaryWeaponHitEffectContext {
                 running_damage_before: running_damage,
@@ -2581,14 +2613,129 @@ impl Game {
                 descriptor_damage_roll,
                 secondary_hit_attempt_hits,
                 defender_disabled_after_weapon_hit_effect: false,
-                hit_effect_resolver_damage: damage_after_descriptor,
+                hit_effect_resolver_damage,
                 defender_disabled_after_hit_effect_resolver: false,
             },
         );
         if let Some(selector) = plan.sound_selector {
             self.queued_sound_selectors.push(selector);
         }
-        plan.damage_after_hit_effects
+        (plan.damage_after_hit_effects, messages)
+    }
+
+    fn apply_connected_melee_hit_effect_resolver(
+        &mut self,
+        defender: usize,
+        weapon_record_index: usize,
+        running_damage_before: i16,
+    ) -> (i16, Vec<String>) {
+        let weapon_marker_word_12 = self
+            .player_loadout
+            .item_record(weapon_record_index)
+            .and_then(|weapon| {
+                weapon.child_effect_by_kind(
+                    CONNECTED_MELEE_HIT_EFFECT_RESOLVER_WEAPON_MARKER_EFFECT_CODE,
+                )
+            })
+            .map(|effect| effect.effect_magnitude);
+        let base_context = self.connected_melee_hit_effect_resolver_context(
+            defender,
+            running_damage_before,
+            weapon_marker_word_12,
+            CONNECTED_MELEE_HIT_EFFECT_RESOLVER_FOLLOWUP_ROLL_LIMIT,
+        );
+        let preliminary = plan_connected_melee_hit_effect_resolver(base_context);
+        let plan = if preliminary.selected_tier.is_some() {
+            let followup_roll = self
+                .rng
+                .one_to(CONNECTED_MELEE_HIT_EFFECT_RESOLVER_FOLLOWUP_ROLL_LIMIT);
+            plan_connected_melee_hit_effect_resolver(
+                self.connected_melee_hit_effect_resolver_context(
+                    defender,
+                    running_damage_before,
+                    weapon_marker_word_12,
+                    followup_roll,
+                ),
+            )
+        } else {
+            preliminary
+        };
+
+        // The low-roll branch allocates a transient child effect and dispatches a
+        // callback through the original record pool. The runtime can report the
+        // exact resolver match and consume the original roll, but attaching that
+        // transient child waits for the byte-faithful effect pool bridge.
+        let messages = self.connected_melee_hit_effect_resolver_messages(defender, &plan);
+        (plan.damage_after_resolver, messages)
+    }
+
+    fn connected_melee_hit_effect_resolver_context(
+        &self,
+        defender: usize,
+        running_damage_before: i16,
+        weapon_marker_word_12: Option<u16>,
+        followup_roll_1_to_20: u16,
+    ) -> ConnectedMeleeHitEffectResolverContext {
+        ConnectedMeleeHitEffectResolverContext {
+            running_damage_before,
+            major_injury: self.connected_melee_hit_effect_resolver_evidence(
+                defender,
+                weapon_marker_word_12,
+                ConnectedMeleeWeaponInjuryTier::Major,
+            ),
+            moderate_injury: self.connected_melee_hit_effect_resolver_evidence(
+                defender,
+                weapon_marker_word_12,
+                ConnectedMeleeWeaponInjuryTier::Moderate,
+            ),
+            minor_injury: self.connected_melee_hit_effect_resolver_evidence(
+                defender,
+                weapon_marker_word_12,
+                ConnectedMeleeWeaponInjuryTier::Minor,
+            ),
+            followup_roll_1_to_20,
+        }
+    }
+
+    fn connected_melee_hit_effect_resolver_evidence(
+        &self,
+        defender: usize,
+        weapon_marker_word_12: Option<u16>,
+        tier: ConnectedMeleeWeaponInjuryTier,
+    ) -> ConnectedMeleeWeaponInjuryTierEvidence {
+        ConnectedMeleeWeaponInjuryTierEvidence {
+            defender_has_reaction_effect: self.actors[defender]
+                .child_effects
+                .iter()
+                .any(|effect| effect.kind == tier.defender_reaction_effect_code()),
+            weapon_has_marker_effect: weapon_marker_word_12.is_some(),
+            weapon_marker_word_12,
+        }
+    }
+
+    fn connected_melee_hit_effect_resolver_messages(
+        &self,
+        defender: usize,
+        plan: &ConnectedMeleeHitEffectResolverPlan,
+    ) -> Vec<String> {
+        let Some(tier) = plan.emits_selected_tier_message else {
+            return Vec::new();
+        };
+        vec![format!(
+            "the {} flinches away from the {}",
+            self.actor_display_name(defender),
+            Self::connected_melee_weapon_injury_material(tier)
+        )]
+    }
+
+    fn connected_melee_weapon_injury_material(
+        tier: ConnectedMeleeWeaponInjuryTier,
+    ) -> &'static str {
+        match tier {
+            ConnectedMeleeWeaponInjuryTier::Major => "silver",
+            ConnectedMeleeWeaponInjuryTier::Moderate => "iron",
+            ConnectedMeleeWeaponInjuryTier::Minor => "wood",
+        }
     }
 
     fn resolve_melee(
@@ -2687,7 +2834,7 @@ impl Game {
                 aftermath_messages: Vec::new(),
             };
         }
-        let weapon_messages = self.apply_connected_melee_weapon_corrosion(attacker);
+        let mut weapon_messages = self.apply_connected_melee_weapon_corrosion(attacker);
         // Weapon corrosion runs before descriptor damage; a weapon that crumbles on
         // this hit no longer reaches the connected-hit weapon descriptor path.
         let atk_dmg = self.effect_score(
@@ -2710,13 +2857,15 @@ impl Game {
             defender_hit_points_before,
         };
         let pre_protection = plan_connected_melee_pre_protection_damage(dmg_ctx);
-        let damage_after_weapon_descriptors = self
+        let (damage_after_weapon_descriptors, descriptor_messages) = self
             .apply_connected_melee_player_weapon_descriptor_effects(
                 attacker,
+                defender,
                 pre_protection.incoming_damage_score,
                 &hit_ctx,
                 &mut hit_roll_1_to_100,
             );
+        weapon_messages.extend(descriptor_messages);
         let (damage_after_protective_item, defense_messages) = self
             .apply_connected_melee_protective_item_damage_adjustment(
                 defender,
@@ -2787,7 +2936,7 @@ impl Game {
         }
     }
 
-    fn apply_connected_melee_weapon_corrosion(&mut self, attacker: usize) -> Vec<&'static str> {
+    fn apply_connected_melee_weapon_corrosion(&mut self, attacker: usize) -> Vec<String> {
         if attacker != self.player {
             return Vec::new();
         }
@@ -2822,14 +2971,14 @@ impl Game {
         &mut self,
         weapon_record_index: usize,
         plan: &ConnectedMeleeWeaponCorrosionPlan,
-    ) -> Vec<&'static str> {
+    ) -> Vec<String> {
         if let Some(selector) = plan.sound_selector {
             self.queued_sound_selectors.push(selector);
         }
 
         let mut messages = Vec::new();
         if plan.emits_poison_corrosion_message {
-            messages.push(MELEE_WEAPON_POISON_CORROSION_MESSAGE);
+            messages.push(MELEE_WEAPON_POISON_CORROSION_MESSAGE.to_string());
         }
 
         if let Some(weapon) = self.player_loadout.item_record_mut(weapon_record_index) {
@@ -2840,7 +2989,7 @@ impl Game {
             self.player_loadout
                 .remove_record_from_slots(weapon_record_index);
             if plan.emits_weapon_crumbles_message {
-                messages.push(MELEE_WEAPON_CRUMBLES_MESSAGE);
+                messages.push(MELEE_WEAPON_CRUMBLES_MESSAGE.to_string());
             }
         }
 
@@ -3824,8 +3973,16 @@ mod tests {
     }
 
     fn item_child_effect_with_kind(kind: u16) -> StackableItemChildEffectRecord {
+        item_child_effect_with_kind_and_magnitude(kind, 0)
+    }
+
+    fn item_child_effect_with_kind_and_magnitude(
+        kind: u16,
+        magnitude: u16,
+    ) -> StackableItemChildEffectRecord {
         let mut effect = empty_item_child_effect_record();
         effect.effect_kind = kind;
+        effect.effect_magnitude = magnitude;
         effect
     }
 
@@ -4771,6 +4928,95 @@ mod tests {
     }
 
     #[test]
+    fn melee_hit_effect_resolver_reports_material_reaction_and_consumes_followup_roll() {
+        let mut game = Game::new_level(0x1234);
+        {
+            let player = game.player;
+            game.actors[player].to_hit = 100;
+            game.actors[player].phys_capacity = 18;
+            game.actors[player].attack_damage = 1;
+        }
+        let mut weapon = Item::from_definition(2, 5, ITEM_GROUPS[2][5], 25);
+        weapon.child_effect_head = Some(0);
+        weapon.child_effects = vec![item_child_effect_with_kind_and_magnitude(
+            CONNECTED_MELEE_HIT_EFFECT_RESOLVER_WEAPON_MARKER_EFFECT_CODE,
+            ConnectedMeleeWeaponInjuryTier::Major.expected_weapon_marker_word(),
+        )];
+        let mut expected_rng = Rng::new(0xa11c);
+        let expected_weapon_damage = expected_weapon_descriptor_damage(&mut expected_rng, &weapon);
+        let _expected_followup_roll =
+            expected_rng.one_to(CONNECTED_MELEE_HIT_EFFECT_RESOLVER_FOLLOWUP_ROLL_LIMIT);
+        let expected_next_raw = expected_rng.next_raw();
+        game.rng = Rng::new(0xa11c);
+        game.player_loadout
+            .equip(weapon, &[PlayerLoadoutSlot::RightHand]);
+
+        let defender = game.actors.len();
+        let mut actor = ActorRecord::at(10, 20, CREATURE_ACTOR_TYPE);
+        actor.hit_points = 50;
+        actor.max_hit_points = 50;
+        actor.child_effects = vec![child_effect_with_kind(
+            ConnectedMeleeWeaponInjuryTier::Major.defender_reaction_effect_code(),
+        )];
+        game.actors.push(actor);
+        let defender_name = game.actor_display_name(defender);
+
+        let outcome = game.resolve_melee_with_rolls(game.player, defender, false, || 1, || 20);
+
+        assert!(outcome.hit);
+        assert_eq!(
+            outcome.weapon_messages,
+            vec![format!("the {defender_name} flinches away from the silver")]
+        );
+        assert_eq!(outcome.applied_damage, 1 + expected_weapon_damage);
+        assert_eq!(
+            game.rng.next_raw(),
+            expected_next_raw,
+            "material reaction must consume the recovered follow-up roll"
+        );
+    }
+
+    #[test]
+    fn melee_hit_effect_resolver_skips_followup_roll_without_defender_reaction() {
+        let mut game = Game::new_level(0x1234);
+        {
+            let player = game.player;
+            game.actors[player].to_hit = 100;
+            game.actors[player].phys_capacity = 18;
+            game.actors[player].attack_damage = 1;
+        }
+        let mut weapon = Item::from_definition(2, 5, ITEM_GROUPS[2][5], 25);
+        weapon.child_effect_head = Some(0);
+        weapon.child_effects = vec![item_child_effect_with_kind_and_magnitude(
+            CONNECTED_MELEE_HIT_EFFECT_RESOLVER_WEAPON_MARKER_EFFECT_CODE,
+            ConnectedMeleeWeaponInjuryTier::Major.expected_weapon_marker_word(),
+        )];
+        let mut expected_rng = Rng::new(0xb22d);
+        let expected_weapon_damage = expected_weapon_descriptor_damage(&mut expected_rng, &weapon);
+        let expected_next_raw = expected_rng.next_raw();
+        game.rng = Rng::new(0xb22d);
+        game.player_loadout
+            .equip(weapon, &[PlayerLoadoutSlot::RightHand]);
+
+        let defender = game.actors.len();
+        let mut actor = ActorRecord::at(10, 20, CREATURE_ACTOR_TYPE);
+        actor.hit_points = 50;
+        actor.max_hit_points = 50;
+        game.actors.push(actor);
+
+        let outcome = game.resolve_melee_with_rolls(game.player, defender, false, || 1, || 20);
+
+        assert!(outcome.hit);
+        assert!(outcome.weapon_messages.is_empty());
+        assert_eq!(outcome.applied_damage, 1 + expected_weapon_damage);
+        assert_eq!(
+            game.rng.next_raw(),
+            expected_next_raw,
+            "missing defender reaction must not consume the resolver follow-up roll"
+        );
+    }
+
+    #[test]
     fn melee_weapon_corrosion_decrements_player_primary_weapon_condition() {
         let mut game = Game::new_level(0x1234);
         {
@@ -4802,7 +5048,7 @@ mod tests {
         assert!(outcome.hit);
         assert_eq!(
             outcome.weapon_messages,
-            vec![MELEE_WEAPON_POISON_CORROSION_MESSAGE]
+            vec![MELEE_WEAPON_POISON_CORROSION_MESSAGE.to_string()]
         );
         assert_eq!(
             game.take_queued_sound_selectors(),
@@ -4851,8 +5097,8 @@ mod tests {
         assert_eq!(
             outcome.weapon_messages,
             vec![
-                MELEE_WEAPON_POISON_CORROSION_MESSAGE,
-                MELEE_WEAPON_CRUMBLES_MESSAGE
+                MELEE_WEAPON_POISON_CORROSION_MESSAGE.to_string(),
+                MELEE_WEAPON_CRUMBLES_MESSAGE.to_string()
             ]
         );
         assert!(game
