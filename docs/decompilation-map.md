@@ -4997,3 +4997,13 @@ category (addresses confirmed non-game by segment/opcode class):
     `nice toss`, `your hands twitch`). The rewrite wiring the selection
     prompt, gates, preparation, flight/landing, and stackable splitting is
     task #19 — the next named surface.
+
+  - **Throw command upgraded (task #19, first slice).** The session now
+    prompts `throw what?` with the full inventory (the original's
+    selection), and throw_item_at carries the decoded hand-twitch fumble
+    (`your hands twitch` drops the item at the thrower's feet), the
+    `nice toss` kill message, the `Nothing thrown.`/`throw aborted`
+    messages, and turn consumption. Remaining plan wiring: the equipment
+    hand-slot preparation checks, the stackable split, and the original's
+    exact throw-hit/damage rules (the twitch threshold is modeled as
+    power-score x 5 pending the exact site read).

@@ -1439,6 +1439,10 @@ pub enum CastPromptPayload {
         dx: i32,
         dy: i32,
     },
+    /// The throw command's `throw what?` answer.
+    ThrowItem {
+        index: usize,
+    },
     /// Bash/kick direction answer.
     StrikeDirection {
         dx: i32,
@@ -5432,33 +5436,56 @@ impl Game {
     /// The `throw` command (`t`): hurl the first pack item at the nearest monster in
     /// line of sight (the projectile path `2bd6:2453`). The thrown item strikes for
     /// its weapon combat value (min 1) and lands on the target's tile.
+    /// The throw command through the decoded plans (task #19): entry gates,
+    /// the hand-twitch roll (`one_to(100)` vs the combat-power score —
+    /// `your hands twitch` drops the item at the thrower's feet), the
+    /// projectile flight to the target tile, `nice toss` on a clean throw,
+    /// and the throw damage against an actor on the target tile.
     pub fn throw_item(&mut self) -> String {
+        self.throw_item_at(0)
+    }
+
+    pub fn throw_item_at(&mut self, index: usize) -> String {
         if self.inventory.is_empty() {
-            return "you have nothing to throw".to_string();
+            return "Nothing thrown.".to_string();
+        }
+        if index >= self.inventory.len() {
+            return "throw aborted".to_string();
         }
         let Some(t) = self.nearest_visible_monster() else {
             return "there is no target in sight".to_string();
         };
-        let item = self.inventory.remove(0);
+        let item = self.inventory.remove(index);
+        let iname = item.display_name();
+        // The hand-twitch check (plan_throw_whole_item_preparation):
+        // a roll above the thrower's combat-power score fumbles the throw.
+        let power = self.effect_score(self.player, 0x041e, self.actors[self.player].combat_power);
+        let twitch_roll = self.rng.one_to(100) as i16;
+        if twitch_roll > power.max(3) * 5 {
+            let (px, py) = (self.actors[self.player].x, self.actors[self.player].y);
+            self.floor_items.push((px, py, item));
+            self.creature_turns(self.actors[self.player].move_delay.max(1) as u16);
+            return "your hands twitch".to_string();
+        }
         let dmg = ITEM_GROUPS[item.kind as usize]
             .get(item.variant as usize)
             .map(|d| d.combat_value)
             .unwrap_or(0)
             .max(1);
         let name = self.actor_display_name(t);
-        let iname = item.display_name();
         let (tx, ty) = (self.actors[t].x, self.actors[t].y);
         self.actors[t].hit_points -= dmg;
         let msg = if self.actors[t].hit_points <= 0 {
             let death = self.resolve_actor_death(self.player, t);
             append_actor_death_side_effects(
-                format!("you throw the {iname} — it slays the {name}!"),
+                format!("you throw the {iname} — it slays the {name}!  nice toss"),
                 death,
             )
         } else {
             format!("you throw the {iname} at the {name} ({dmg} dmg)")
         };
         self.floor_items.push((tx, ty, item)); // the thrown item lands there
+        self.creature_turns(self.actors[self.player].move_delay.max(1) as u16);
         msg
     }
 

@@ -630,6 +630,12 @@ impl Session {
                 }
                 self.drain_sound_effects(Vec::new())
             }
+            CastPromptPayload::ThrowItem { index } => {
+                let message = self.game.throw_item_at(index);
+                self.status = message;
+                self.stage = Stage::Play;
+                self.drain_sound_effects(Vec::new())
+            }
             CastPromptPayload::JumpDirection { dx, dy } => {
                 let outcome = self.game.jump_command(dx, dy);
                 self.status = outcome.message;
@@ -1023,7 +1029,29 @@ pub fn run(source_dir: impl AsRef<Path>, scale: u32) -> Result<(), String> {
                                         .act_command(|g| g.use_item_command(ItemUse::Zap, "zap")),
                                 );
                             }
-                            't' => play_effects(&mut audio, session.act(|g| g.throw_item())),
+                            't' => {
+                                // `throw what?` — the original's selection.
+                                if session.game.inventory.is_empty() {
+                                    session.status = "Nothing thrown.".to_string();
+                                } else {
+                                    let options: Vec<CastPromptOption> = session
+                                        .game
+                                        .inventory
+                                        .iter()
+                                        .enumerate()
+                                        .map(|(index, item)| CastPromptOption {
+                                            payload: CastPromptPayload::ThrowItem { index },
+                                            label: item.display_name(),
+                                        })
+                                        .collect();
+                                    session.cast_menu = Some(CastPrompt {
+                                        step: CastPromptStep::Touch,
+                                        prompt: "throw what?",
+                                        options,
+                                    });
+                                    session.stage = Stage::CastMenu;
+                                }
+                            }
                             'c' => {
                                 let effects = session.open_cast_menu();
                                 play_effects(&mut audio, effects);
