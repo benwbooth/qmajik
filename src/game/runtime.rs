@@ -1629,6 +1629,9 @@ pub struct Game {
     /// positions like any other screen content, persisting until the tile is
     /// seen live again.
     pub detection_snapshots: Vec<(u8, u8, u8)>,
+    /// Tile-effect objects (the `tile +0x4` → `40ac:0x12` chains): silence
+    /// fields (kind `0x98`) and the like, as `(x, y, kind, magnitude)`.
+    pub tile_effects: Vec<(u8, u8, u16, i16)>,
 }
 
 fn monster_body_effect_score_template(
@@ -1745,6 +1748,7 @@ impl Game {
             queued_status_messages: Vec::new(),
             seen_tiles: vec![false; MAP_WIDTH as usize * MAP_HEIGHT as usize],
             detection_snapshots: Vec::new(),
+            tile_effects: Vec::new(),
         };
         // Starting equipment carried in the pack (`0x39F6B`+): 1 weapon (kind 2),
         // 4 armor (kind 3), 5 early jewelry variants, then 5 variants from the
@@ -2595,6 +2599,18 @@ impl Game {
         if i16::from(descriptor.mana_cost) > self.actors[self.player].magic_energy {
             return CastCommandStep::Blocked(CommandOutcome::blocked("not enough mana!"));
         }
+        // Tile silence gate (`0x17833`): a kind-0x98 object on the caster's
+        // tile blocks all casting.
+        let (sx, sy) = (self.actors[self.player].x, self.actors[self.player].y);
+        if self
+            .tile_effects
+            .iter()
+            .any(|(x, y, kind, _)| *x == sx && *y == sy && *kind == 0x98)
+        {
+            return CastCommandStep::Blocked(CommandOutcome::blocked(
+                "no spell can be cast in the profound silence!",
+            ));
+        }
         self.actors[self.player].magic_energy -= i16::from(descriptor.mana_cost);
         self.actors[self.player].state_flags |= ACTOR_STATE_SPELLCASTING;
         let name = descriptor.spell_name.unwrap_or("").trim_start().to_string();
@@ -3400,6 +3416,34 @@ impl Game {
             radius = 5;
         }
         let mut reports = Vec::new();
+        // cb156 silence (`0x23E74`): every reachable tile gains a kind-0x98
+        // silence object (skipping tiles that already have one); an actor on
+        // a silenced tile reads `you are silenced!` when it is the player.
+        if descriptor.touch_tile_callback_selector == 156 {
+            for y in (cy - radius).max(0)..=(cy + radius).min(MAP_HEIGHT as i32 - 1) {
+                for x in (cx - radius).max(0)..=(cx + radius).min(MAP_WIDTH as i32 - 1) {
+                    if !line_of_sight(&self.map, cx, cy, x, y) {
+                        continue;
+                    }
+                    let already = self.tile_effects.iter().any(|(tx, ty, kind, _)| {
+                        *tx as i32 == x && *ty as i32 == y && *kind == 0x98
+                    });
+                    if !already {
+                        self.tile_effects.push((x as u8, y as u8, 0x98, cast_level));
+                        if self.actors[self.player].x as i32 == x
+                            && self.actors[self.player].y as i32 == y
+                        {
+                            reports.push("you are silenced!".to_string());
+                        }
+                    }
+                }
+            }
+            self.creature_turns(1);
+            return CommandOutcome {
+                acted: false,
+                message: reports.join("  "),
+            };
+        }
         for victim in 0..self.actors.len() {
             let actor = &self.actors[victim];
             if actor.hit_points <= 0 || actor.state_flags & ACTOR_STATE_INACTIVE != 0 {
@@ -9879,6 +9923,56 @@ mod tests {
             game.actors[target].active_target_record_index,
             Some(game.player),
             "an untargeted victim turns on the caster"
+        );
+    }
+
+    #[test]
+    fn silence_field_blocks_casting_on_the_tile() {
+        let mut game = Game::new_level(0x1234);
+        // Silence (0x2e): cb136 with tile sub-cb 156.
+        let silence = actor_status_effect_template_by_descriptor_index(0x2e).unwrap();
+        assert_eq!(silence.effect_callback_selector, 136);
+        assert_eq!(silence.touch_tile_callback_selector, 156);
+
+        let outcome = game.cast_area(0x2e, 20, game.player);
+        assert!(
+            outcome.message.contains("you are silenced!"),
+            "message: {}",
+            outcome.message
+        );
+        let (px, py) = (game.player().x, game.player().y);
+        assert!(game
+            .tile_effects
+            .iter()
+            .any(|(x, y, kind, _)| *x == px && *y == py && *kind == 0x98));
+
+        // Casting from a silenced tile is blocked by the decoded gate.
+        game.actors[game.player].actor_variant = 2; // mage
+        game.inventory.retain(|item| item.spellbook.is_none());
+        let book = game.build_spellbook(SPELLBOOK_CLASS_ARCANE, 7);
+        game.inventory.push(book);
+        let inventory = game
+            .inventory
+            .iter()
+            .position(|item| item.spellbook.is_some())
+            .unwrap();
+        let pages = game.inventory[inventory]
+            .spellbook
+            .as_ref()
+            .unwrap()
+            .pages
+            .clone();
+        let (page_index, _) = pages
+            .iter()
+            .enumerate()
+            .find(|(_, page)| !page.spells.is_empty())
+            .expect("a page with spells");
+        let step = game.cast_select_spell(inventory, page_index, 0);
+        assert_eq!(
+            step,
+            CastCommandStep::Blocked(CommandOutcome::blocked(
+                "no spell can be cast in the profound silence!"
+            ))
         );
     }
 

@@ -4013,3 +4013,12 @@ category (addresses confirmed non-game by segment/opcode class):
     LOS-bounded area elemental damage, not persistent clouds. LIVE:
     `Game::cast_area` swaps in the sheet descriptor for the actor dispatch on
     tile sub-cbs 58/59/60.
+
+  - **cb156 silence field (`0x23E74`) — decoded and wired.** Per swept tile:
+    skip when a kind-`0x98` object already sits on the tile's effect chain
+    (`tile +0x4` → `40ac:0x12`), else create `{kind 0x98, magnitude}` and
+    attach it (`0af5:019e`); the current actor standing on the tile reads
+    `you are silenced!` (`4f0f:0x4ab`). LIVE: `Game::tile_effects` (the tile
+    effect-chain model) + the cast command's silence gate now REALLY checks
+    the caster's tile for kind `0x98` (previously documented as
+    always-passing because no silence objects existed).
