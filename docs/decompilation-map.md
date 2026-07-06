@@ -4213,3 +4213,15 @@ category (addresses confirmed non-game by segment/opcode class):
     variant (`4f81:0x6d8` prompt, kind-`0x8a` control child) stays gated on
     the 0x8d 'able to control teleport' status, which no player kit grants
     on this level.
+
+  - **cb111 transcription (`0x1FE4C` + sub-cb 163 `0x32DEA`) — decoded and
+    wired.** cb111 itself is an animated touch dispatcher (sprite flash at the
+    caster, then the same `+0x0f`/`+0x11`/`+0x13` sub-callback dispatch as
+    cb117); the transcription leaf 163 mirrors the cast command's book-scan
+    structure (`1721:000d` pack scan, count `[4a14:0xec4]`, class-vs-book
+    gates, second scan `1721:00d9` for the destination). LIVE: the
+    transcription chain — pick the source spell across every book page, pick
+    a DIFFERENT destination book, copy the spell child onto the
+    matching-level page (`spell transcribed`; `cannot copy a spell onto
+    itself`; `no spellbook to copy to`). Weave (sub-cb 83, `0x313B4`, the gem
+    spell-weaving path) is the remaining transcription-family leaf.

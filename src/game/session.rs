@@ -558,6 +558,33 @@ impl Session {
                 }
                 self.drain_sound_effects(Vec::new())
             }
+            CastPromptPayload::TranscribeSource { book, page, spell } => {
+                match self.game.transcribe_destination_prompt(book, page, spell) {
+                    Ok(prompt) => {
+                        self.cast_menu = Some(prompt);
+                        self.stage = Stage::CastMenu;
+                        Vec::new()
+                    }
+                    Err(outcome) => {
+                        self.status = outcome.message;
+                        self.stage = Stage::Play;
+                        self.drain_sound_effects(Vec::new())
+                    }
+                }
+            }
+            CastPromptPayload::TranscribeDestination {
+                source_book,
+                page,
+                spell,
+                destination_book,
+            } => {
+                let outcome =
+                    self.game
+                        .transcribe_spell(source_book, page, spell, destination_book);
+                self.status = outcome.message;
+                self.stage = Stage::Play;
+                self.drain_sound_effects(Vec::new())
+            }
             CastPromptPayload::Standoff { victim, distance } => {
                 let outcome = self.game.set_standoff_distance(victim, distance);
                 self.status = outcome.message;

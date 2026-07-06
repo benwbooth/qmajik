@@ -1386,6 +1386,19 @@ pub enum CastPromptPayload {
         victim: usize,
         distance: i16,
     },
+    /// Transcription: the source spell to copy (book, page, spell indices).
+    TranscribeSource {
+        book: usize,
+        page: usize,
+        spell: usize,
+    },
+    /// Transcription: the destination book receiving the copied spell.
+    TranscribeDestination {
+        source_book: usize,
+        page: usize,
+        spell: usize,
+        destination_book: usize,
+    },
     /// cb71 `move where?` — the destination tile (an actor's tile or the
     /// caster's own).
     TelekineseDestination {
@@ -2777,6 +2790,44 @@ impl Game {
                 options,
             });
         }
+        // cb111 transcription (`0x1FE4C` animation + sub-cb 163 `0x32DEA`):
+        // the same book-scan structure as the cast command — pick the source
+        // spell, then the destination book, then copy the spell child onto
+        // the destination's matching-level page (`spell transcribed`).
+        if descriptor.effect_callback_selector == 111
+            && descriptor.touch_actor_callback_selector == 163
+        {
+            self.queued_status_messages.push(message);
+            let mut options = Vec::new();
+            for (book, item) in self.inventory.iter().enumerate() {
+                let Some(spellbook) = item.spellbook.as_ref() else {
+                    continue;
+                };
+                for (page, page_data) in spellbook.pages.iter().enumerate() {
+                    for (spell, entry) in page_data.spells.iter().enumerate() {
+                        let label = actor_status_effect_template_by_descriptor_index(
+                            entry.descriptor_index as i16,
+                        )
+                        .and_then(|d| d.spell_name)
+                        .map(|name| name.trim_start().to_string())
+                        .unwrap_or_default();
+                        options.push(CastPromptOption {
+                            payload: CastPromptPayload::TranscribeSource { book, page, spell },
+                            label,
+                        });
+                    }
+                }
+            }
+            if options.is_empty() {
+                self.creature_turns(1);
+                return CastCommandStep::Blocked(CommandOutcome::blocked("no pages in spellbook!"));
+            }
+            return CastCommandStep::Prompt(CastPrompt {
+                step: CastPromptStep::Spell,
+                prompt: "which spell?",
+                options,
+            });
+        }
         // cb157 teleport group (`0x28176`): gather the caster's group — every
         // actor mastered to it (`34f9:0b66` walks the actor list collecting
         // up to 24 followers) — and relocate each through the shared random
@@ -3856,6 +3907,90 @@ impl Game {
             }
         }
         message
+    }
+
+    /// Transcription step 2: pick the destination book (`no spellbook to copy
+    /// to` when the source is the only book).
+    pub fn transcribe_destination_prompt(
+        &self,
+        source_book: usize,
+        page: usize,
+        spell: usize,
+    ) -> Result<CastPrompt, CommandOutcome> {
+        let options: Vec<CastPromptOption> = self
+            .inventory
+            .iter()
+            .enumerate()
+            .filter(|(book, item)| *book != source_book && item.spellbook.is_some())
+            .map(|(destination_book, item)| CastPromptOption {
+                payload: CastPromptPayload::TranscribeDestination {
+                    source_book,
+                    page,
+                    spell,
+                    destination_book,
+                },
+                label: item.name.clone(),
+            })
+            .collect();
+        if options.is_empty() {
+            return Err(CommandOutcome::blocked("no spellbook to copy to"));
+        }
+        Ok(CastPrompt {
+            step: CastPromptStep::Book,
+            prompt: "which book?",
+            options,
+        })
+    }
+
+    /// Transcription step 3: copy the source spell child onto the destination
+    /// book's matching-level page (`spell transcribed`, `0x512da`).
+    pub fn transcribe_spell(
+        &mut self,
+        source_book: usize,
+        page: usize,
+        spell: usize,
+        destination_book: usize,
+    ) -> CommandOutcome {
+        if source_book == destination_book {
+            return CommandOutcome::blocked("cannot copy a spell onto itself");
+        }
+        let Some(entry) = self
+            .inventory
+            .get(source_book)
+            .and_then(|item| item.spellbook.as_ref())
+            .and_then(|book| book.pages.get(page))
+            .and_then(|page| page.spells.get(spell))
+            .copied()
+        else {
+            return CommandOutcome::blocked("none");
+        };
+        let level_page =
+            actor_status_effect_template_by_descriptor_index(entry.descriptor_index as i16)
+                .map(|d| usize::from(d.spell_level.saturating_sub(1)))
+                .unwrap_or(page);
+        let Some(destination) = self
+            .inventory
+            .get_mut(destination_book)
+            .and_then(|item| item.spellbook.as_mut())
+        else {
+            return CommandOutcome::blocked("no spellbook to copy to");
+        };
+        let Some(destination_page) = destination.pages.get_mut(level_page) else {
+            return CommandOutcome::blocked("no pages in spellbook!");
+        };
+        if destination_page
+            .spells
+            .iter()
+            .any(|existing| existing.descriptor_index == entry.descriptor_index)
+        {
+            return CommandOutcome::blocked("cannot copy a spell onto itself");
+        }
+        destination_page.spells.push(entry);
+        self.creature_turns(1);
+        CommandOutcome {
+            acted: false,
+            message: "spell transcribed".to_string(),
+        }
     }
 
     /// cb71's `move where?` destination pick over the caster and visible
