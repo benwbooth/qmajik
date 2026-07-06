@@ -3936,3 +3936,9 @@ category (addresses confirmed non-game by segment/opcode class):
     group — tamed followers) with per-member tile checks (`041d:1a33`) and the
     display-array updates. NOT yet wired: the group-membership and per-member
     placement rules in `34f9:0b66/0c17` need decoding first.
+
+  - **cb71 telekinese object (`0x2F267`) — partial decode.** The monster-caster
+    branch reads the caster's target pointer (`+0x10/+0x12`), locates an object
+    at the target's tile (`0f48:0792`), reads its position bytes `+0x0d/+0x0e`,
+    and relocates it via `0af5:0cd1`; the current-actor branch (`0x2F3B6`)
+    with its own pick/prompt is still to be read before wiring.
