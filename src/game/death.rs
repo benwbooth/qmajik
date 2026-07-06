@@ -566,6 +566,21 @@ pub fn plan_actor_death_remains_creation(
     })
 }
 
+pub const fn actor_death_remains_spawn_request(
+    drop_family_selector: u16,
+    category_index: u16,
+    actor_power: u8,
+) -> AdventureObjectSpawnRequest {
+    AdventureObjectSpawnRequest {
+        family_selector_arg_06: drop_family_selector as i16,
+        category_index_arg_08: category_index as i16,
+        variant_index_arg_0a: SPAWN_AUTO_INDEX,
+        depth_arg_0c: actor_power as i16,
+        effect_word_arg_0e: SPAWN_AUTO_INDEX,
+        child_group_arg_10: SPAWN_AUTO_INDEX,
+    }
+}
+
 pub const fn actor_death_random_drop_spawn_request(actor_power: u8) -> AdventureObjectSpawnRequest {
     AdventureObjectSpawnRequest {
         family_selector_arg_06: ACTOR_DEATH_RANDOM_DROP_FAMILY_SELECTOR,
@@ -1382,6 +1397,21 @@ mod tests {
                 helper_spawn_count: 1,
                 position: death_position(),
             })
+        );
+    }
+
+    #[test]
+    fn actor_death_remains_spawn_request_matches_original_call_profile() {
+        assert_eq!(
+            actor_death_remains_spawn_request(7, 2, 18),
+            AdventureObjectSpawnRequest {
+                family_selector_arg_06: 7,
+                category_index_arg_08: 2,
+                variant_index_arg_0a: SPAWN_AUTO_INDEX,
+                depth_arg_0c: 18,
+                effect_word_arg_0e: SPAWN_AUTO_INDEX,
+                child_group_arg_10: SPAWN_AUTO_INDEX,
+            }
         );
     }
 

@@ -38,12 +38,12 @@ use crate::game::combat::{
     MELEE_DAMAGE_PHYSICAL_CAPACITY_EFFECT_CODE,
 };
 use crate::game::death::{
-    apply_actor_death_special_defeat_player_flag_clear, cleanup_actor_death_target_references,
-    death_remains_drop_type, plan_actor_death_entry, plan_actor_death_random_drop,
-    plan_actor_death_remains_creation, plan_actor_death_visible_notice,
-    ActorDeathChildEffectRecord, ActorDeathEntryContext, ActorDeathMapPosition,
-    ActorDeathNoticePhrase, ActorDeathRandomDropPlan, ActorDeathTargetCleanupActor,
-    ActorDeathTargetReferenceCleanup, ActorDeathVisibleNoticeContext,
+    actor_death_remains_spawn_request, apply_actor_death_special_defeat_player_flag_clear,
+    cleanup_actor_death_target_references, death_remains_drop_type, plan_actor_death_entry,
+    plan_actor_death_random_drop, plan_actor_death_remains_creation,
+    plan_actor_death_visible_notice, ActorDeathChildEffectRecord, ActorDeathEntryContext,
+    ActorDeathMapPosition, ActorDeathNoticePhrase, ActorDeathRandomDropPlan,
+    ActorDeathTargetCleanupActor, ActorDeathTargetReferenceCleanup, ActorDeathVisibleNoticeContext,
     ACTOR_DEATH_RANDOM_DROP_ACCEPT_MAX_EXCLUSIVE,
 };
 use crate::game::direction::Direction;
@@ -74,8 +74,8 @@ use crate::game::rng::{roll_sum_with, Rng};
 use crate::game::spawn::{
     encounter_actor_generation_attempt_limit, initialize_encounter_actor_current_ability_scores,
     scale_encounter_actor_body_effect_scores, spawn_adventure_object_with_variant_word_lists,
-    AdventureObjectSpawnRequest, EncounterActorBodyEffectScoreTemplate, SpawnChildRecord,
-    SpawnEffectSpec, SpawnedRecord,
+    spawn_category_count, AdventureObjectSpawnRequest, EncounterActorBodyEffectScoreTemplate,
+    SpawnChildRecord, SpawnEffectSpec, SpawnedRecord,
 };
 use crate::game::trace::{
     clear_blindness_status_effect, confused_random_step_effect, decay_timed_status_effect,
@@ -1460,6 +1460,86 @@ impl Game {
         }
     }
 
+    fn actor_death_remains_fallback_item(drop_type: u16) -> Option<Item> {
+        let DeathRemainsItemDef { glyph, name } =
+            DEATH_REMAINS_ITEM_DEFS.get(drop_type as usize)?;
+        Some(Item::plain(0, drop_type as u8, *glyph, *name, 0))
+    }
+
+    fn actor_death_remains_item_from_original_spawn_tables<F>(
+        drop_family_selector: u16,
+        actor_power: u8,
+        original_spawn_tables: &AdventureObjectOriginalSpawnTables,
+        mut one_to_limit: F,
+    ) -> Option<Item>
+    where
+        F: FnMut(u16) -> u16,
+    {
+        let categories =
+            original_spawn_tables.spawn_categories_for_group(usize::from(drop_family_selector))?;
+        let category_count = spawn_category_count(&categories);
+        if category_count == 0 {
+            return None;
+        }
+        let category_index = one_to_limit(category_count as u16).checked_sub(1)?;
+        let request =
+            actor_death_remains_spawn_request(drop_family_selector, category_index, actor_power);
+        Self::spawn_item_from_original_adventure_object_tables(
+            request,
+            original_spawn_tables,
+            &mut one_to_limit,
+        )
+    }
+
+    fn place_actor_death_remains_with_rolls<F>(
+        &mut self,
+        defeated_actor: usize,
+        mut one_to_limit: F,
+    ) where
+        F: FnMut(u16) -> u16,
+    {
+        let actor = &self.actors[defeated_actor];
+        let actor_power = actor.save_stat;
+        let position = ActorDeathMapPosition {
+            x: actor.x,
+            y: actor.y,
+        };
+        let Some(remains_call) = plan_actor_death_remains_creation(0, actor_power, position) else {
+            return;
+        };
+
+        let target_count = usize::from(remains_call.helper_spawn_count);
+        let mut placed_count = 0usize;
+        let mut roll_attempts = 0usize;
+        let roll_attempt_limit = target_count.saturating_mul(64).saturating_add(64);
+
+        while placed_count < target_count && roll_attempts < roll_attempt_limit {
+            roll_attempts += 1;
+            let roll_1_to_8 = one_to_limit(8);
+            let Some(drop_family_selector) = death_remains_drop_type(roll_1_to_8) else {
+                continue;
+            };
+
+            let item = if let Some(original_spawn_tables) = self.original_spawn_tables.as_ref() {
+                Self::actor_death_remains_item_from_original_spawn_tables(
+                    drop_family_selector,
+                    actor_power,
+                    original_spawn_tables,
+                    &mut one_to_limit,
+                )
+            } else {
+                Self::actor_death_remains_fallback_item(drop_family_selector)
+            };
+
+            let Some(item) = item else {
+                continue;
+            };
+            self.floor_items.push((position.x, position.y, item));
+            placed_count += 1;
+        }
+    }
+
+    #[cfg(test)]
     fn place_actor_death_remains_from_drop_rolls<I>(
         &mut self,
         defeated_actor: usize,
@@ -1467,52 +1547,19 @@ impl Game {
     ) where
         I: IntoIterator<Item = u16>,
     {
-        let actor = &self.actors[defeated_actor];
-        let position = ActorDeathMapPosition {
-            x: actor.x,
-            y: actor.y,
-        };
-        let Some(remains_call) = plan_actor_death_remains_creation(0, actor.save_stat, position)
-        else {
-            return;
-        };
-
-        for roll_1_to_8 in drop_rolls_1_to_8
-            .into_iter()
-            .take(remains_call.helper_spawn_count as usize)
-        {
-            let Some(drop_type) = death_remains_drop_type(roll_1_to_8) else {
-                continue;
-            };
-            let Some(DeathRemainsItemDef { glyph, name }) =
-                DEATH_REMAINS_ITEM_DEFS.get(drop_type as usize)
-            else {
-                continue;
-            };
-            self.floor_items.push((
-                position.x,
-                position.y,
-                Item::plain(0, drop_type as u8, *glyph, *name, 0),
-            ));
-        }
+        let mut rolls = drop_rolls_1_to_8.into_iter();
+        self.place_actor_death_remains_with_rolls(defeated_actor, |limit| {
+            assert_eq!(limit, 8);
+            rolls
+                .next()
+                .expect("test must provide enough remains rolls")
+        });
     }
 
     fn drop_actor_death_remains(&mut self, defeated_actor: usize) {
-        let actor = &self.actors[defeated_actor];
-        let Some(remains_call) = plan_actor_death_remains_creation(
-            0,
-            actor.save_stat,
-            ActorDeathMapPosition {
-                x: actor.x,
-                y: actor.y,
-            },
-        ) else {
-            return;
-        };
-        let rolls: Vec<u16> = (0..remains_call.helper_spawn_count)
-            .map(|_| self.rng.one_to(8))
-            .collect();
-        self.place_actor_death_remains_from_drop_rolls(defeated_actor, rolls);
+        let mut rng = self.rng.clone();
+        self.place_actor_death_remains_with_rolls(defeated_actor, |limit| rng.one_to(limit));
+        self.rng = rng;
     }
 
     fn actor_death_random_drop_item_from_request(
@@ -1536,7 +1583,7 @@ impl Game {
         ))
     }
 
-    pub fn actor_death_random_drop_item_from_original_spawn_tables<F>(
+    pub fn spawn_item_from_original_adventure_object_tables<F>(
         request: AdventureObjectSpawnRequest,
         original_spawn_tables: &AdventureObjectOriginalSpawnTables,
         mut one_to_limit: F,
@@ -1601,7 +1648,7 @@ impl Game {
             position,
             &mut |_| roll_1_to_20,
             &mut |request| {
-                let item = Self::actor_death_random_drop_item_from_original_spawn_tables(
+                let item = Self::spawn_item_from_original_adventure_object_tables(
                     request,
                     original_spawn_tables,
                     &mut spawn_one_to_limit,
@@ -4893,7 +4940,7 @@ mod tests {
         game.floor_items.clear();
         let defeated_actor = game.actors.len();
         game.actors.push(ActorRecord::at(12, 21, 0));
-        game.actors[defeated_actor].save_stat = 18; // 18 / 9 + 1 = 3 attempts
+        game.actors[defeated_actor].save_stat = 18; // 18 / 9 + 1 = 3 successful drops
 
         game.place_actor_death_remains_from_drop_rolls(defeated_actor, [1, 6, 8, 4]);
 
@@ -4904,8 +4951,12 @@ mod tests {
             .collect();
         assert_eq!(
             drops,
-            vec![(12, 21, 0, "corpse"), (12, 21, 7, "burnt monster tail")],
-            "roll 6 maps to reroll/no-drop and the fourth roll is beyond the helper count"
+            vec![
+                (12, 21, 0, "corpse"),
+                (12, 21, 7, "burnt monster tail"),
+                (12, 21, 3, "eyeball")
+            ],
+            "roll 6 is rejected and rerolled before the helper advances its drop count"
         );
     }
 
@@ -4921,6 +4972,29 @@ mod tests {
 
         assert_eq!(game.floor_items.len(), 1);
         assert_eq!(game.floor_items[0].2.variant, 0);
+    }
+
+    #[test]
+    fn actor_death_remains_live_path_uses_original_spawn_tables() {
+        let mut game = Game::new_level(0x1234)
+            .with_original_spawn_tables(original_adventure_object_spawn_tables());
+        game.floor_items.clear();
+        let defeated_actor = game.actors.len();
+        game.actors.push(ActorRecord::at(12, 21, 0));
+        game.actors[defeated_actor].save_stat = 0; // helper count 1
+
+        game.place_actor_death_remains_with_rolls(defeated_actor, |_| 1);
+
+        assert_eq!(game.floor_items.len(), 1);
+        let (x, y, item) = &game.floor_items[0];
+        assert_eq!((*x, *y), (12, 21));
+        assert_eq!(
+            (item.kind, item.variant, item.name.as_str()),
+            (0, 0, "corpse")
+        );
+        assert_eq!(item.child_effect_head, Some(0));
+        assert_eq!(item.child_effects.len(), 1);
+        assert_eq!(item.child_effects[0].effect_kind, 0x8085);
     }
 
     #[test]

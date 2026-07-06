@@ -1138,8 +1138,8 @@ translation.
   `+21 & 0x04`; when clear, it calls the remains/object helper `0d01:172c`
   (its count normalization `> 8 -> 1` and drop-type selection — roll `1..8`, type
   `roll-1`, rerolling types 5/6, accepting `0,1,2,3,4,7` — are now translated as
-  `normalize_death_remains_count` / `death_remains_drop_type`; the per-drop
-  create (`0d01:17b6`) and place (`0af5:1e4d`) remain boundaries)
+  `normalize_death_remains_count` / `death_remains_drop_type`; the live bridge
+  now drives the per-drop `0d01:17b6` profile through original spawn tables)
   with the death position, actor power byte `+28`, and a power bucket
   `(power / 9) + 1` that the helper normalizes back to one when above eight.
   It then rolls `07a53(20)` and, on rolls below eight, calls the translated
@@ -1440,13 +1440,15 @@ translation.
 - `qmajik::game::runtime::Game::drop_actor_death_remains`: live runtime bridge
   for the translated remains helper call. Defeated actors now use
   `plan_actor_death_remains_creation` for the power-bucket helper count and
-  `death_remains_drop_type` for the original one-to-eight drop filter. Accepted
-  drop variants now use the decoded group-0/subcategory-0 remains glyph/name
-  table (`corpse`, `bloody stump`, `rotted corpse`, `eyeball`, `ripped up arm`,
-  and `burnt monster tail` after the original reroll skips variants 5 and 6)
-  while still representing them through the simplified runtime `Item` facade;
-  descriptor quantity/subrecords and byte-faithful spawned-record creation remain
-  boundaries.
+  `death_remains_drop_type` for the original one-to-eight drop filter. Rejected
+  types `5/6` now reroll before the helper advances its successful drop count.
+  Accepted types feed the real `0d01:17b6` profile recovered at `0d01:172c`:
+  accepted type as the top-level family selector, a random category within that
+  family, auto variant, actor power as depth, and auto effect/child selectors.
+  When `Session` has loaded `MAJIK.EXE`, live remains drive
+  `AdventureObjectOriginalSpawnTables`, so descriptor quantity bytes and child
+  effects are preserved in the runtime `Item` facade. The no-table fallback
+  remains limited to the old decoded group-0 corpse/body-part names.
 - `qmajik::game::runtime::Game::drop_actor_death_random_item`: live runtime bridge
   for the `0f48:1dba` random death-drop branch. Defeated actors now roll the
   original one-to-twenty gate through `plan_actor_death_random_drop`; accepted
