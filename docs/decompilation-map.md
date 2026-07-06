@@ -3955,3 +3955,10 @@ category (addresses confirmed non-game by segment/opcode class):
     `Game::cast_touch_item` dispatches 73/14; 86 mend and the rest remain
     undecoded no-ops. The unidentified-name display model (hiding true names
     until the `0x2` flag is set) is a separate naming slice.
+
+  - **cb86 mend item (`0x31E98`) — decoded and wired.** Message `the <name>
+    is [partially ]mended`/`strengthened` (`50d9:0x3d1/0x3d5/0x3e0/0x3e7`);
+    repair adds `50 - one_to(50 - M)` to the item condition byte `+0x0a`; a
+    kind-`0x8e` `broken` child of severity `+0x12 <= 1` is removed outright,
+    deeper damage decrements the severity (`partially mended`). LIVE in
+    `Game::cast_touch_item` selector 86.

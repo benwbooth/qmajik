@@ -2886,6 +2886,34 @@ impl Game {
                 });
                 "it is poisoned".to_string()
             }
+            // cb86 mend (`0x31E98`): condition += 50 - one_to(50 - M); a
+            // kind-0x8e `broken` child of severity 1 is removed outright,
+            // deeper damage is only `partially mended` (severity decremented).
+            86 => {
+                let repair_roll = self.rng.one_to((50i16 - cast_level).max(1) as u16) as i16;
+                let Some(item) = self.inventory.get_mut(inventory_index) else {
+                    return CommandOutcome::blocked("none");
+                };
+                item.condition = item
+                    .condition
+                    .saturating_add((50 - repair_roll).max(0) as u8);
+                let name = item.display_name();
+                let broken = item
+                    .child_effects
+                    .iter()
+                    .position(|effect| effect.effect_kind == 0x008e);
+                match broken {
+                    Some(index) if item.child_effects[index].effect_magnitude <= 1 => {
+                        item.child_effects.remove(index);
+                        format!("the {name} is mended")
+                    }
+                    Some(index) => {
+                        item.child_effects[index].effect_magnitude -= 1;
+                        format!("the {name} is partially mended")
+                    }
+                    None => format!("the {name} is strengthened"),
+                }
+            }
             _ => String::new(),
         };
         self.creature_turns(1);
