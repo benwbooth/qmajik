@@ -678,6 +678,36 @@ pub struct AdventureObjectSpawnTables<'a> {
     pub descriptors: &'a [SpawnDescriptorRecord],
 }
 
+impl<'a> AdventureObjectSpawnTables<'a> {
+    pub fn shared_tables(self) -> AdventureObjectSharedSpawnTables<'a> {
+        AdventureObjectSharedSpawnTables {
+            effect_table: self.effect_table,
+            child_definitions: self.child_definitions,
+            descriptors: self.descriptors,
+        }
+    }
+
+    pub fn variant_word_lists(self) -> AdventureObjectVariantWordLists<'a> {
+        AdventureObjectVariantWordLists {
+            effect_words: self.effect_words,
+            child_group_words: self.child_group_words,
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct AdventureObjectSharedSpawnTables<'a> {
+    pub effect_table: &'a [SpawnEffectTableRecord],
+    pub child_definitions: &'a [SpawnChildDefinition],
+    pub descriptors: &'a [SpawnDescriptorRecord],
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct AdventureObjectVariantWordLists<'a> {
+    pub effect_words: &'a [u16],
+    pub child_group_words: &'a [u16],
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct AdventureObjectSpawnArgs {
     pub family_selector_arg_06: i16,
@@ -2857,12 +2887,80 @@ pub fn spawn_adventure_object<F, H>(
     categories: &[SpawnCategoryRecord<'_>],
     request: AdventureObjectSpawnRequest,
     tables: AdventureObjectSpawnTables<'_>,
+    one_to_limit: F,
+    high_bit_extra_word_10: H,
+) -> Option<AdventureObjectSpawnOutcome>
+where
+    F: FnMut(u16) -> u16,
+    H: FnMut(usize) -> Option<u16>,
+{
+    let shared_tables = tables.shared_tables();
+    let variant_word_lists = tables.variant_word_lists();
+    spawn_adventure_object_with_variant_word_lists(
+        records,
+        record_head,
+        children,
+        categories,
+        request,
+        shared_tables,
+        move |_, _| variant_word_lists,
+        one_to_limit,
+        high_bit_extra_word_10,
+    )
+}
+
+pub fn spawn_adventure_object_with_variant_word_lists<'a, F, H, R>(
+    records: &mut Vec<SpawnedRecord>,
+    record_head: &mut Option<usize>,
+    children: &mut Vec<SpawnChildRecord>,
+    categories: &[SpawnCategoryRecord<'_>],
+    request: AdventureObjectSpawnRequest,
+    shared_tables: AdventureObjectSharedSpawnTables<'a>,
+    mut variant_word_lists_for_selection: R,
     mut one_to_limit: F,
     mut high_bit_extra_word_10: H,
 ) -> Option<AdventureObjectSpawnOutcome>
 where
     F: FnMut(u16) -> u16,
     H: FnMut(usize) -> Option<u16>,
+    R: FnMut(SpawnTableSelection, SpawnVariantRecord) -> AdventureObjectVariantWordLists<'a>,
+{
+    let (selection, variant) =
+        select_adventure_object_spawn_variant(categories, request, &mut one_to_limit)?;
+    let variant_word_lists = variant_word_lists_for_selection(selection, variant);
+
+    let effects = spawn_adventure_object_effects(
+        records,
+        record_head,
+        children,
+        selection,
+        variant,
+        AdventureObjectSpawnArgs {
+            family_selector_arg_06: request.family_selector_arg_06,
+            effect_word_arg_0e: request.effect_word_arg_0e,
+            child_group_arg_10: request.child_group_arg_10,
+        },
+        AdventureObjectSpawnTables {
+            effect_words: variant_word_lists.effect_words,
+            effect_table: shared_tables.effect_table,
+            child_group_words: variant_word_lists.child_group_words,
+            child_definitions: shared_tables.child_definitions,
+            descriptors: shared_tables.descriptors,
+        },
+        &mut one_to_limit,
+        &mut high_bit_extra_word_10,
+    )?;
+
+    Some(AdventureObjectSpawnOutcome { selection, effects })
+}
+
+fn select_adventure_object_spawn_variant<F>(
+    categories: &[SpawnCategoryRecord<'_>],
+    request: AdventureObjectSpawnRequest,
+    one_to_limit: &mut F,
+) -> Option<(SpawnTableSelection, SpawnVariantRecord)>
+where
+    F: FnMut(u16) -> u16,
 {
     let effective_depth = clamp_spawn_depth(request.depth_arg_0c);
 
@@ -2911,24 +3009,7 @@ where
         category_index,
         variant_index,
     };
-
-    let effects = spawn_adventure_object_effects(
-        records,
-        record_head,
-        children,
-        selection,
-        variant,
-        AdventureObjectSpawnArgs {
-            family_selector_arg_06: request.family_selector_arg_06,
-            effect_word_arg_0e: request.effect_word_arg_0e,
-            child_group_arg_10: request.child_group_arg_10,
-        },
-        tables,
-        &mut one_to_limit,
-        &mut high_bit_extra_word_10,
-    )?;
-
-    Some(AdventureObjectSpawnOutcome { selection, effects })
+    Some((selection, variant))
 }
 
 pub fn next_spawn_descriptor_group_word_index(
@@ -6926,6 +7007,112 @@ mod tests {
         assert_eq!(records[0].category_index_byte_12, 1);
         assert_eq!(records[0].variant_index_byte_0f, 1);
         assert!(children.is_empty());
+    }
+
+    #[test]
+    fn spawn_adventure_object_with_variant_word_lists_uses_selected_variant_lists() {
+        let mut records = Vec::new();
+        let mut record_head = None;
+        let mut children = Vec::new();
+        let variants = [
+            SpawnVariantRecord {
+                minimum_depth_byte_12: 1,
+                byte_13: 10,
+                byte_14: 4,
+                ..SpawnVariantRecord::default()
+            },
+            SpawnVariantRecord {
+                minimum_depth_byte_12: 1,
+                byte_13: 20,
+                byte_14: 7,
+                ..SpawnVariantRecord::default()
+            },
+        ];
+        let categories = [
+            SpawnCategoryRecord {
+                sentinel_byte_00: 1,
+                variants_05: &variants,
+                variant_limit_word_09: 2,
+            },
+            SpawnCategoryRecord {
+                sentinel_byte_00: 0,
+                variants_05: &[],
+                variant_limit_word_09: 0,
+            },
+        ];
+        let first_variant_effect_words = [1, 0];
+        let second_variant_effect_words = [2, 0];
+        let effect_table = [
+            SpawnEffectTableRecord::default(),
+            SpawnEffectTableRecord {
+                word_00: 0x1111,
+                ..SpawnEffectTableRecord::default()
+            },
+            SpawnEffectTableRecord {
+                word_00: 0x2222,
+                ..SpawnEffectTableRecord::default()
+            },
+        ];
+        let expected_limits = [2, 1, 5];
+        let rolls = [2, 1, 3];
+        let mut roll_index = 0;
+
+        let outcome = spawn_adventure_object_with_variant_word_lists(
+            &mut records,
+            &mut record_head,
+            &mut children,
+            &categories,
+            AdventureObjectSpawnRequest {
+                family_selector_arg_06: 2,
+                category_index_arg_08: 0,
+                variant_index_arg_0a: SPAWN_AUTO_INDEX,
+                depth_arg_0c: 5,
+                effect_word_arg_0e: SPAWN_AUTO_INDEX,
+                child_group_arg_10: 0,
+            },
+            AdventureObjectSharedSpawnTables {
+                effect_table: &effect_table,
+                child_definitions: &[],
+                descriptors: &[],
+            },
+            |selection, _variant| {
+                assert_eq!(selection.category_index, 0);
+                match selection.variant_index {
+                    0 => AdventureObjectVariantWordLists {
+                        effect_words: &first_variant_effect_words,
+                        child_group_words: &[],
+                    },
+                    1 => AdventureObjectVariantWordLists {
+                        effect_words: &second_variant_effect_words,
+                        child_group_words: &[],
+                    },
+                    _ => panic!("unexpected variant selection"),
+                }
+            },
+            |limit| {
+                assert_eq!(limit, expected_limits[roll_index]);
+                let roll = rolls[roll_index];
+                roll_index += 1;
+                roll
+            },
+            |_| panic!("empty descriptor table should not be consulted"),
+        )
+        .expect("auto-selected adventure object should spawn");
+
+        assert_eq!(roll_index, rolls.len());
+        assert_eq!(
+            outcome.selection,
+            SpawnTableSelection {
+                effective_depth: 5,
+                category_index: 0,
+                variant_index: 1,
+            }
+        );
+        assert_eq!(records[0].byte_0a, 7);
+        assert_eq!(records[0].byte_0b, 7);
+        assert_eq!(records[0].child_head, Some(0));
+        assert_eq!(children[0].word_08, SPAWN_EFFECT_CODE_WORD_LIST);
+        assert_eq!(children[0].word_12, 0x2222);
     }
 
     #[test]

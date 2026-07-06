@@ -967,7 +967,11 @@ translation.
   the original load image, including variant words `+04/+06/+08`, bytes
   `+12/+13/+14`, list pointers `+15/+19`, and words `+1d/+1f`; original-file
   tests lock the per-group category/variant counts and representative row
-  fields.
+  fields. `spawn_adventure_object_with_variant_word_lists` preserves the
+  original timing of those variant pointers by choosing the `+15` effect-word
+  list and `+19` child-group list after category/variant selection; the older
+  `spawn_adventure_object` wrapper remains for fixed-table tests and delegates
+  to that variant-aware facade.
 - New-game starting inventory at `39f6b..3a060` calls `0d01:17b6` for one
   auto-category weapon group (`+06 = 2`), four auto-category armor group
   records (`+06 = 3`), five group-1 records from explicit subcategories
