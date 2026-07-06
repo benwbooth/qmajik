@@ -3962,3 +3962,12 @@ category (addresses confirmed non-game by segment/opcode class):
     kind-`0x8e` `broken` child of severity `+0x12 <= 1` is removed outright,
     deeper damage decrements the severity (`partially mended`). LIVE in
     `Game::cast_touch_item` selector 86.
+
+  - **cb1 bless (`0x221E3`) / cb2 curse (`0x22631`) — decoded and wired.**
+    Bless attaches TWO stat children to the touched actor: kind `0x7f`, effect
+    code `0x408` (accuracy) at `M/4 + 1`, and a second code-`0x40b` record at
+    `M`, both with the continuation flag, chained to a kind-`0x49` companion
+    carrying descriptor 6 (`blessed`); ONE selector-`0x8e` removal at
+    `M * 30 + 30` splices the whole chain. Curse mirrors with kind `0x80`,
+    descriptor 7 (`cursed`), negated magnitudes. LIVE:
+    `Game::effect_bless_curse` (both children + companions + removals).

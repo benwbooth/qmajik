@@ -2948,7 +2948,64 @@ impl Game {
             5 => self.effect_command_spell(descriptor, target, m),
             26 => self.effect_teleport_actor(target),
             52 => self.effect_tame_monster(target),
+            1 => self.effect_bless_curse(target, m, true),
+            2 => self.effect_bless_curse(target, m, false),
             _ => String::new(),
+        }
+    }
+
+    /// cb1 bless (`0x221E3`) / cb2 curse (`0x22631`): attach TWO stat children
+    /// to the touched actor — accuracy code `0x408` at `±(M/4 + 1)` and a code
+    /// `0x40b` record at `±M` (kind `0x7f` blessed / `0x80` cursed) — chained
+    /// with the kind-`0x49` companion (descriptor 6/7, `blessed`/`cursed`),
+    /// with one selector-`0x8e` removal at `M * 30 + 30` splicing the whole
+    /// chain segment out.
+    fn effect_bless_curse(&mut self, target: usize, m: i16, blessed: bool) -> String {
+        let (kind, descriptor_index, sign) = if blessed {
+            (0x7fu16, 6u16, 1i16)
+        } else {
+            (0x80, 7, -1)
+        };
+        let name = if blessed { "blessed" } else { "cursed" };
+        let fire_tick = self
+            .world_tick
+            .wrapping_add((m as u16).wrapping_mul(30).wrapping_add(30));
+        for (code, magnitude) in [(0x0408u16, sign * (m / 4 + 1)), (0x040b, sign * m)] {
+            let record_id = self.next_child_record_id;
+            self.next_child_record_id += 1;
+            self.actors[target].child_effects.push(ChildEffect {
+                kind,
+                callback_selector: 0,
+                pending_target_record_index: None,
+                active_target_record_index: None,
+                code,
+                parameter: 0,
+                magnitude,
+                record_id,
+                status_companion: Some(StatusCompanion {
+                    descriptor_index,
+                    status_name: Some(if blessed { "blessed" } else { "cursed" }),
+                }),
+                state_flags_to_clear: 0,
+                status_flags_to_clear: 0,
+            });
+            self.schedule_status_event(ScheduledStatusEvent {
+                fire_tick,
+                selector: STATUS_REMOVAL_NORMAL_EVENT_SELECTOR,
+                source_actor: target,
+                status_child_record_id: record_id,
+                decrement: 0,
+            });
+        }
+        if target == self.player {
+            format!("{STATUS_APPLIED_TO_YOU_PREFIX}{name}")
+        } else if self.actor_visible_to_player(target) {
+            let monster = self.actor_display_name(target);
+            format!(
+                "{STATUS_APPLIED_TO_OTHER_PREFIX}{monster}{STATUS_APPLIED_TO_OTHER_INFIX}{name}"
+            )
+        } else {
+            String::new()
         }
     }
 
