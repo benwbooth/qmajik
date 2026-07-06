@@ -5113,3 +5113,13 @@ category (addresses confirmed non-game by segment/opcode class):
     kinds (status 0x8093, invoke 0x417, render 0x405 codes) — the
     accessor `0xf8ab`'s indexing (stride/base interpretation) is the
     pinned read before the variant->equipment mapping can be extracted.
+
+  - **0xf8ab decoded: a build-from-template child constructor.** It
+    allocates a record and copies {template+0 -> kind, template+4 -> code,
+    arg -> magnitude} — the `0x3498` template is a single record spec
+    {kind 0x8093, 0xa, code 0x417}: the builder at `0x11DE2` constructs an
+    INVOKABLE STATUS/ITEM record (invoke code 0x417) attached through the
+    `+0x1c` list — monsters may carry invokable talismans rather than (or
+    alongside) weapons. The `0x11DE2` caller context (which variants, the
+    two-roll gate's selection) is the pinned interpretation read; the
+    monster-equipment picture is template-driven, not a weapon table.
