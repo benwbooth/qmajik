@@ -33,7 +33,8 @@ use crate::game::movement::{
 };
 use crate::game::progression::{
     actor_advancement_base_threshold, apply_actor_advancement_until_blocked,
-    ActorAdvancementBodyState, ActorAdvancementRunOutcome, ActorAdvancementState,
+    ActorAdvancementBodyState, ActorAdvancementLevelUpMessage, ActorAdvancementRunOutcome,
+    ActorAdvancementState,
 };
 use crate::game::rng::Rng;
 use crate::game::spawn::{
@@ -164,11 +165,33 @@ fn actor_death_notice_phrase_text(phrase: ActorDeathNoticePhrase) -> &'static st
     }
 }
 
-fn append_actor_death_notice(message: String, notice: Option<String>) -> String {
-    match notice {
-        Some(notice) => format!("{message} — {notice}"),
-        None => message,
+#[derive(Debug, Default, Clone, PartialEq, Eq)]
+struct RuntimeActorDeathOutcome {
+    visible_notice: Option<String>,
+    advancement_messages: Vec<&'static str>,
+}
+
+fn actor_advancement_message_text(message: ActorAdvancementLevelUpMessage) -> &'static str {
+    match message {
+        ActorAdvancementLevelUpMessage::HigherLevel => "You are a higher level!",
+        ActorAdvancementLevelUpMessage::MoreMana => "you get more mana!",
+        ActorAdvancementLevelUpMessage::Stronger => "you feel stronger!",
+        ActorAdvancementLevelUpMessage::Smarter => "you feel smarter!",
+        ActorAdvancementLevelUpMessage::Wiser => "you feel wiser!",
+        ActorAdvancementLevelUpMessage::Nimbler => "you feel nimbler!",
+        ActorAdvancementLevelUpMessage::MoreHitPoints => "you get more hit points!",
+        ActorAdvancementLevelUpMessage::Sturdier => "you feel sturdier",
     }
+}
+
+fn append_actor_death_side_effects(message: String, outcome: RuntimeActorDeathOutcome) -> String {
+    let mut parts = Vec::new();
+    parts.push(message);
+    parts.extend(outcome.advancement_messages.into_iter().map(str::to_string));
+    if let Some(notice) = outcome.visible_notice {
+        parts.push(notice);
+    }
+    parts.join(" — ")
 }
 
 /// Gems needed to win (`WIN_CONDITION_GEM_COUNT`, checked at `0ee97`).
@@ -184,13 +207,13 @@ pub const CREATURE_SPRITE_INDEX: u8 = 0x49;
 pub const STARTING_DEPTH: i16 = 0x4b;
 
 /// The result of a player action: whether a turn was spent (`acted`), any message
-/// for the status line, and the sound selector to play (0 step / 4 melee attack /
-/// 1 bump-or-defend), matching the original's per-action PC-speaker cues.
+/// for the status line, and sound selectors to play. The selector list preserves
+/// multi-side-effect actions such as melee hit sound followed by level-up sound.
 #[derive(Debug, Default, Clone)]
 pub struct StepOutcome {
     pub acted: bool,
     pub message: String,
-    pub sound_selector: u16,
+    pub sound_selectors: Vec<u16>,
 }
 
 /// Result of a non-movement player command. The original command handlers return
@@ -484,6 +507,10 @@ pub struct Game {
     /// per eligible player kill and then checked against the recovered
     /// progression threshold table for advancement.
     pub experience: u32,
+    /// Runtime sound side effects raised below the player-action layer. This is
+    /// kept as original selector numbers so the session can route them through
+    /// the PC-speaker synthesizer without modeling DOS speaker I/O.
+    queued_sound_selectors: Vec<u16>,
 }
 
 fn monster_body_effect_score_template(
@@ -593,6 +620,7 @@ impl Game {
             equipped: Vec::new(),
             world_tick: 0,
             experience: 0,
+            queued_sound_selectors: Vec::new(),
         };
         // Starting equipment carried in the pack (`0x39F6B`+): 1 weapon (kind 2),
         // 4 armor (kind 3), 10 jewelry (kind 1) — random variants, param 23..30.
@@ -964,8 +992,8 @@ impl Game {
         let name = self.actor_display_name(t);
         self.actors[t].hit_points -= dmg;
         if self.actors[t].hit_points <= 0 {
-            let notice = self.resolve_actor_death(self.player, t);
-            append_actor_death_notice(format!("the bolt slays the {name}!"), notice)
+            let death = self.resolve_actor_death(self.player, t);
+            append_actor_death_side_effects(format!("the bolt slays the {name}!"), death)
         } else {
             format!("the bolt hits the {name} ({dmg} dmg)")
         }
@@ -1010,8 +1038,8 @@ impl Game {
         }
         self.actors[t].hit_points -= dmg;
         if self.actors[t].hit_points <= 0 {
-            let notice = self.resolve_actor_death(self.player, t);
-            append_actor_death_notice(format!("the hex withers the {name}!"), notice)
+            let death = self.resolve_actor_death(self.player, t);
+            append_actor_death_side_effects(format!("the hex withers the {name}!"), death)
         } else {
             format!("you hex the {name} ({dmg} dmg)")
         }
@@ -1228,10 +1256,10 @@ impl Game {
         let (tx, ty) = (self.actors[t].x, self.actors[t].y);
         self.actors[t].hit_points -= dmg;
         let msg = if self.actors[t].hit_points <= 0 {
-            let notice = self.resolve_actor_death(self.player, t);
-            append_actor_death_notice(
+            let death = self.resolve_actor_death(self.player, t);
+            append_actor_death_side_effects(
                 format!("you throw the {iname} — it slays the {name}!"),
-                notice,
+                death,
             )
         } else {
             format!("you throw the {iname} at the {name} ({dmg} dmg)")
@@ -1270,13 +1298,23 @@ impl Game {
 
         self.actors[player].save_stat = state.current_power;
         self.actors[player].apply_advancement_body_state(state.body);
+        self.queued_sound_selectors.extend(
+            outcome
+                .steps
+                .iter()
+                .map(|step| step.growth.sound_effect.selector()),
+        );
         Some(outcome)
     }
 
     /// Actor death entry (`0f48:1a4b`): feed the live actor indices and body XP
     /// longword through the translated planner so player kill awards use the
     /// original wrapping dword add and the original player-advancement call.
-    fn apply_actor_death_entry(&mut self, acting_actor: usize, defeated_actor: usize) {
+    fn apply_actor_death_entry(
+        &mut self,
+        acting_actor: usize,
+        defeated_actor: usize,
+    ) -> Option<ActorAdvancementRunOutcome> {
         let context = ActorDeathEntryContext {
             defeated_actor_record_index: defeated_actor,
             player_actor_record_index: self.player,
@@ -1288,7 +1326,9 @@ impl Game {
         };
         let plan = plan_actor_death_entry(context, &mut self.experience);
         if plan.player_advancement_call.is_some() {
-            let _ = self.apply_player_advancement_if_due();
+            self.apply_player_advancement_if_due()
+        } else {
+            None
         }
     }
 
@@ -1437,13 +1477,23 @@ impl Game {
         &mut self,
         acting_actor: usize,
         defeated_actor: usize,
-    ) -> Option<String> {
-        self.apply_actor_death_entry(acting_actor, defeated_actor);
+    ) -> RuntimeActorDeathOutcome {
+        let advancement = self.apply_actor_death_entry(acting_actor, defeated_actor);
         let notice = self.actor_death_visible_notice(defeated_actor);
         self.apply_actor_death_special_defeat_flag_clear(defeated_actor);
         self.drop_actor_death_remains(defeated_actor);
         self.apply_actor_death_target_reference_cleanup(defeated_actor);
-        notice
+        let advancement_messages = advancement
+            .into_iter()
+            .flat_map(|outcome| outcome.steps)
+            .flat_map(|step| step.growth.messages)
+            .map(actor_advancement_message_text)
+            .collect();
+
+        RuntimeActorDeathOutcome {
+            visible_notice: notice,
+            advancement_messages,
+        }
     }
 
     /// The use-kind of an inventory item (from its decoded descriptor category).
@@ -1743,7 +1793,7 @@ impl Game {
             self.actors[self.player].y as i32,
         );
         let mut caught = 0;
-        let mut death_notices = Vec::new();
+        let mut death_side_effects = Vec::new();
         for j in 0..self.actors.len() {
             if j == self.player || self.actors[j].hit_points <= 0 {
                 continue;
@@ -1752,18 +1802,17 @@ impl Game {
             if (px - cx).abs() <= radius && (py - cy).abs() <= radius {
                 self.actors[j].hit_points -= damage.min(i16::MAX as i32) as i16;
                 if self.actors[j].hit_points <= 0 {
-                    if let Some(notice) = self.resolve_actor_death(self.player, j) {
-                        death_notices.push(notice);
-                    }
+                    death_side_effects.push(self.resolve_actor_death(self.player, j));
                 }
                 caught += 1;
             }
         }
         if caught > 0 {
-            append_actor_death_notice(
-                format!("you see the light! ({caught} caught in the burst)"),
-                (!death_notices.is_empty()).then(|| death_notices.join(" — ")),
-            )
+            let mut message = format!("you see the light! ({caught} caught in the burst)");
+            for death in death_side_effects {
+                message = append_actor_death_side_effects(message, death);
+            }
+            message
         } else {
             "you see the light".to_string()
         }
@@ -1927,8 +1976,8 @@ impl Game {
                     let hp_after = self.actors[target].hit_points;
                     let max = self.actors[target].max_hit_points;
                     if hp_after <= 0 {
-                        let notice = self.resolve_actor_death(self.player, target);
-                        append_actor_death_notice(format!("you slay the {name}!"), notice)
+                        let death = self.resolve_actor_death(self.player, target);
+                        append_actor_death_side_effects(format!("you slay the {name}!"), death)
                     } else {
                         format!("you {} the {name}", Self::wound_phrase(max, hp_after))
                     }
@@ -1939,7 +1988,7 @@ impl Game {
                 return StepOutcome {
                     acted: true,
                     message: msg,
-                    sound_selector: SOUND_MELEE,
+                    sound_selectors: vec![SOUND_MELEE],
                 };
             }
         }
@@ -1986,7 +2035,7 @@ impl Game {
             return StepOutcome {
                 acted: true,
                 message,
-                sound_selector,
+                sound_selectors: vec![sound_selector],
             };
         }
 
@@ -1994,7 +2043,7 @@ impl Game {
         StepOutcome {
             acted: false,
             message: String::new(),
-            sound_selector: SOUND_BUMP_OR_HIT,
+            sound_selectors: vec![SOUND_BUMP_OR_HIT],
         }
     }
 
@@ -2347,6 +2396,16 @@ impl Game {
         self.actors[self.player].save_stat
     }
 
+    /// Drain original PC-speaker selectors queued by runtime side effects.
+    pub fn take_queued_sound_selectors(&mut self) -> Vec<u16> {
+        std::mem::take(&mut self.queued_sound_selectors)
+    }
+
+    #[cfg(test)]
+    pub(crate) fn queue_sound_selector_for_test(&mut self, selector: u16) {
+        self.queued_sound_selectors.push(selector);
+    }
+
     /// Whether the player can use sight-based rendering and targeting.
     pub fn player_can_see(&self) -> bool {
         self.actors[self.player].status_flags & ACTOR_STATUS_BLIND == 0
@@ -2434,6 +2493,7 @@ mod tests {
     };
     use crate::game::map::{MAP_HEIGHT, MAP_WIDTH};
     use crate::game::mapgen::FLOOR;
+    use crate::game::sound::ACTOR_ADVANCEMENT_SOUND_SELECTOR;
     use crate::game::trace::{
         RUNNING_AWAY_FEAR_CHILD_CALLBACK_SELECTOR, RUNNING_AWAY_FEAR_CHILD_EFFECT_CODE,
         RUNNING_AWAY_FEAR_CHILD_WORD_08,
@@ -2660,10 +2720,13 @@ mod tests {
             &mut |limit| expected_rng.one_to(limit),
         );
 
-        game.apply_actor_death_entry(game.player, defeated_actor);
+        let advancement = game
+            .apply_actor_death_entry(game.player, defeated_actor)
+            .expect("eligible player kill should call advancement helper");
 
         assert_eq!(game.experience, 100);
         assert_eq!(expected_outcome.steps.len(), 3);
+        assert_eq!(advancement.steps.len(), 3);
         assert_eq!(
             game.actors[game.player].save_stat,
             expected_state.current_power
@@ -2673,6 +2736,68 @@ mod tests {
             expected_state.body
         );
         assert_eq!(game.rng.next_raw(), expected_rng.next_raw());
+        assert_eq!(
+            game.take_queued_sound_selectors(),
+            vec![
+                ACTOR_ADVANCEMENT_SOUND_SELECTOR,
+                ACTOR_ADVANCEMENT_SOUND_SELECTOR,
+                ACTOR_ADVANCEMENT_SOUND_SELECTOR
+            ]
+        );
+    }
+
+    #[test]
+    fn resolve_actor_death_exposes_advancement_messages_and_visible_notice() {
+        let mut game = Game::new_level(0x1234);
+        let (dx, dy) = open_dir(&game).expect("visible adjacent tile");
+        let (px, py) = (game.player().x as i32, game.player().y as i32);
+        {
+            let player = game.player;
+            let p = &mut game.actors[player];
+            p.actor_variant = 1; // fighter threshold seed: 20 XP
+            p.save_stat = 1;
+            p.phys_capacity = 15;
+            p.base_strength = 15;
+            p.combat_power = 12;
+            p.base_dexterity = 12;
+            p.current_constitution = 12;
+            p.base_constitution = 12;
+            p.current_intelligence = 12;
+            p.base_intelligence = 12;
+            p.current_wisdom = 12;
+            p.base_wisdom = 12;
+            p.max_magic_energy = 20;
+            p.max_hit_points = 100;
+        }
+        let defeated_actor = game.actors.len();
+        game.actors
+            .push(ActorRecord::at((px + dx) as u8, (py + dy) as u8, 0));
+        game.actors[defeated_actor].actor_variant = 1; // fighter: 100 XP
+
+        let death = game.resolve_actor_death(game.player, defeated_actor);
+
+        assert_eq!(
+            &death.advancement_messages[..2],
+            ["You are a higher level!", "you get more mana!"]
+        );
+        assert!(death
+            .advancement_messages
+            .contains(&"you get more hit points!"));
+        assert!(
+            death
+                .visible_notice
+                .as_deref()
+                .is_some_and(|notice| notice.starts_with("The fighter ")),
+            "visible death notice should stay attached to the death outcome"
+        );
+        assert_eq!(
+            game.take_queued_sound_selectors(),
+            vec![
+                ACTOR_ADVANCEMENT_SOUND_SELECTOR,
+                ACTOR_ADVANCEMENT_SOUND_SELECTOR,
+                ACTOR_ADVANCEMENT_SOUND_SELECTOR
+            ]
+        );
     }
 
     #[test]

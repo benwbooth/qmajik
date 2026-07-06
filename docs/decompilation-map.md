@@ -1378,9 +1378,12 @@ translation.
   supplies the current level, and the typed actor body fields supply current/base
   strength, dexterity, constitution, intelligence, wisdom, max magic energy, and
   max hit points. The bridge applies the translated multi-level growth loop back
-  to runtime state with the same byte/word wrapping, while the visible level-up
-  strings, sound selector, and current-actor display-refresh calls remain
-  represented only in the returned translated outcome.
+  to runtime state with the same byte/word wrapping. The returned translated
+  level-up strings are appended to the live death message in original order,
+  selector `8` is queued for each granted level-up and drained by
+  `Session::try_step`/turn-spending commands into the PC-speaker synthesizer,
+  and the current-actor display refresh is represented by the live HUD/status
+  redraw.
 - `qmajik::game::runtime::apply_monster_body_effect_scores`: live runtime bridge
   for the actor allocator's body score setup. `MonsterVariant` now carries the
   recovered definition bytes for constitution/hit-point recovery, intelligence/

@@ -410,9 +410,21 @@ impl Session {
         );
     }
 
+    fn effects_from_selectors(selectors: Vec<u16>) -> Vec<OriginalSoundEffect> {
+        selectors
+            .into_iter()
+            .filter_map(OriginalSoundEffect::from_selector)
+            .collect()
+    }
+
+    fn drain_sound_effects(&mut self, mut selectors: Vec<u16>) -> Vec<OriginalSoundEffect> {
+        selectors.extend(self.game.take_queued_sound_selectors());
+        Self::effects_from_selectors(selectors)
+    }
+
     /// Apply a player movement step; drives the movement/combat/pickup/win-lose
     /// pipeline and returns the audio cue (step vs bump/attack).
-    pub fn try_step(&mut self, dx: i32, dy: i32) -> OriginalSoundEffect {
+    pub fn try_step(&mut self, dx: i32, dy: i32) -> Vec<OriginalSoundEffect> {
         let step = self.game.player_step(dx, dy);
         self.status = step.message;
         // NOTE: the floor previously cycled terrain tiles 0..4 per turn (the render
@@ -422,9 +434,7 @@ impl Session {
         if self.game.player().hit_points <= 0 || self.game.won {
             self.stage = Stage::GameOver;
         }
-        // The runtime chose the cue: 0 step / 4 melee attack / 1 bump-or-defend.
-        OriginalSoundEffect::from_selector(step.sound_selector)
-            .unwrap_or(OriginalSoundEffect::RollingCaveRumble)
+        self.drain_sound_effects(step.sound_selectors)
     }
 
     /// Whether the player has won (13 gems) — for the end screen.
@@ -433,27 +443,33 @@ impl Session {
     }
 
     /// The `.` wait command: pass a turn (creatures act), then check for death.
-    pub fn wait_turn(&mut self) {
+    pub fn wait_turn(&mut self) -> Vec<OriginalSoundEffect> {
         self.game.pass_turn();
         if self.game.player().hit_points <= 0 {
             self.stage = Stage::GameOver;
         }
+        self.drain_sound_effects(Vec::new())
     }
 
     /// Run a turn-costing item command: apply `f` to the game, show its message,
     /// then let the creatures take their turn (and check for player death).
     #[cfg(all(feature = "graphics", feature = "sound"))]
-    fn act(&mut self, f: impl FnOnce(&mut Game) -> String) {
+    fn act(&mut self, f: impl FnOnce(&mut Game) -> String) -> Vec<OriginalSoundEffect> {
         self.status = f(&mut self.game);
-        self.wait_turn();
+        self.wait_turn()
     }
 
     #[cfg(all(feature = "graphics", feature = "sound"))]
-    fn act_command(&mut self, f: impl FnOnce(&mut Game) -> crate::game::runtime::CommandOutcome) {
+    fn act_command(
+        &mut self,
+        f: impl FnOnce(&mut Game) -> crate::game::runtime::CommandOutcome,
+    ) -> Vec<OriginalSoundEffect> {
         let outcome = f(&mut self.game);
         self.status = outcome.message;
         if outcome.acted {
-            self.wait_turn();
+            self.wait_turn()
+        } else {
+            self.drain_sound_effects(Vec::new())
         }
     }
 }
@@ -578,6 +594,12 @@ pub fn run(source_dir: impl AsRef<Path>, scale: u32) -> Result<(), String> {
     use crate::game::display::{Display, Input};
     use crate::game::playback::SpeakerAudio;
 
+    fn play_effects(audio: &mut SpeakerAudio, effects: Vec<OriginalSoundEffect>) {
+        for effect in effects {
+            audio.play_effect(effect);
+        }
+    }
+
     let mut session = Session::load(source_dir)?;
     let (w, h) = session.screen_size();
     let mut display = Display::new(w, h, scale)?;
@@ -619,39 +641,61 @@ pub fn run(source_dir: impl AsRef<Path>, scale: u32) -> Result<(), String> {
                 (Stage::Menu, Input::Cancel) => session.stage = Stage::GameOver,
                 // Gameplay: arrow/keypad move (with step/bump audio).
                 (Stage::Play, Input::Move(dx, dy)) => {
-                    let cue = session.try_step(dx as i32, dy as i32);
-                    audio.play_effect(cue);
+                    play_effects(&mut audio, session.try_step(dx as i32, dy as i32));
                 }
                 // Gameplay command keys (the game's number-key movement + commands).
                 (Stage::Play, Input::Key(c)) => {
                     if let Some((dx, dy)) = movement_key(c) {
-                        let cue = session.try_step(dx, dy);
-                        audio.play_effect(cue);
+                        play_effects(&mut audio, session.try_step(dx, dy));
                     } else {
                         match c {
-                            '.' => session.wait_turn(), // rest one turn
+                            '.' => play_effects(&mut audio, session.wait_turn()), // rest one turn
                             '?' => session.stage = Stage::Help,
                             'i' | 'e' => session.stage = Stage::Inventory,
                             'S' => session.stage = Stage::Status,
                             'Q' => break 'game,
                             // Item commands; blocked command-entry gates do not
                             // advance the creature scheduler.
-                            'p' => session.act(|g| g.pickup()),
-                            'd' => session.act(|g| g.drop_item()),
-                            'w' => session.act(|g| g.wear_item()),
-                            'T' => session.act(|g| g.takeoff_item()),
+                            'p' => play_effects(&mut audio, session.act(|g| g.pickup())),
+                            'd' => play_effects(&mut audio, session.act(|g| g.drop_item())),
+                            'w' => play_effects(&mut audio, session.act(|g| g.wear_item())),
+                            'T' => play_effects(&mut audio, session.act(|g| g.takeoff_item())),
                             'q' => {
-                                session.act_command(|g| g.use_item_command(ItemUse::Quaff, "drink"))
+                                play_effects(
+                                    &mut audio,
+                                    session.act_command(|g| {
+                                        g.use_item_command(ItemUse::Quaff, "drink")
+                                    }),
+                                );
                             }
                             'R' => {
-                                session.act_command(|g| g.use_item_command(ItemUse::Read, "read"))
+                                play_effects(
+                                    &mut audio,
+                                    session
+                                        .act_command(|g| g.use_item_command(ItemUse::Read, "read")),
+                                );
                             }
-                            'E' => session.act_command(|g| g.use_item_command(ItemUse::Eat, "eat")),
-                            'z' => session.act_command(|g| g.use_item_command(ItemUse::Zap, "zap")),
-                            't' => session.act(|g| g.throw_item()),
-                            'c' => session.act_command(|g| g.cast_spell_command()),
-                            'D' => session.act(|g| g.disarm_trap()),
-                            's' => session.act(|g| g.search_area()),
+                            'E' => {
+                                play_effects(
+                                    &mut audio,
+                                    session
+                                        .act_command(|g| g.use_item_command(ItemUse::Eat, "eat")),
+                                );
+                            }
+                            'z' => {
+                                play_effects(
+                                    &mut audio,
+                                    session
+                                        .act_command(|g| g.use_item_command(ItemUse::Zap, "zap")),
+                                );
+                            }
+                            't' => play_effects(&mut audio, session.act(|g| g.throw_item())),
+                            'c' => play_effects(
+                                &mut audio,
+                                session.act_command(|g| g.cast_spell_command()),
+                            ),
+                            'D' => play_effects(&mut audio, session.act(|g| g.disarm_trap())),
+                            's' => play_effects(&mut audio, session.act(|g| g.search_area())),
                             // Free info commands (no turn spent).
                             'x' => session.status = session.game.examine_location(),
                             'W' => session.status = session.game.weight_check(),
@@ -695,6 +739,7 @@ pub fn run(source_dir: impl AsRef<Path>, scale: u32) -> Result<(), String> {
 mod tests {
     use super::*;
     use crate::game::audio::synthesize_events;
+    use crate::game::sound::ACTOR_ADVANCEMENT_SOUND_SELECTOR;
 
     #[test]
     fn terrain_code_at_reads_border_and_off_map() {
@@ -734,9 +779,46 @@ mod tests {
     #[test]
     fn synth_smoke_for_step_and_bump_cues() {
         // The cues the loop emits must synthesize to audio.
-        for selector in [0u16, 1] {
+        for selector in [0u16, 1, ACTOR_ADVANCEMENT_SOUND_SELECTOR] {
             let effect = OriginalSoundEffect::from_selector(selector).unwrap();
             assert!(!synthesize_events(&effect.events(), 7).is_empty());
         }
+    }
+
+    #[test]
+    fn session_drains_runtime_sound_selectors_after_action() {
+        let mut session = Session {
+            stage: Stage::Play,
+            game: Game::new_level(0x1234),
+            tiles: Vec::new(),
+            sprites: Vec::new(),
+            layout: ViewportLayout {
+                origin_x: 0,
+                origin_y: 0,
+                cols: 32,
+                rows: 20,
+                tile_width: 8,
+                tile_height: 8,
+            },
+            logo: None,
+            dragon: None,
+            dragon2: None,
+            status: String::new(),
+            shimmer_frame: 0,
+        };
+        session
+            .game
+            .queue_sound_selector_for_test(ACTOR_ADVANCEMENT_SOUND_SELECTOR);
+
+        let effects = session.drain_sound_effects(vec![4]);
+
+        assert_eq!(
+            effects
+                .iter()
+                .map(|effect| effect.selector())
+                .collect::<Vec<_>>(),
+            vec![4, ACTOR_ADVANCEMENT_SOUND_SELECTOR]
+        );
+        assert!(session.game.take_queued_sound_selectors().is_empty());
     }
 }
