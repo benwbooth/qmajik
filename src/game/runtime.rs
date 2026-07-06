@@ -578,6 +578,8 @@ pub const CREATURE_SPRITE_INDEX: u8 = 0x49;
 /// changes it (no descent) — the win is collecting 13 gems, not reaching a floor.
 /// Depth 75 puts the spawn tables at their deep buckets (max monsters + items).
 pub const STARTING_DEPTH: i16 = 0x4b;
+const STARTING_EARLY_JEWELRY_VARIANTS: &[u8] = &[0, 1, 2, 3, 4, 5, 6];
+const STARTING_LATE_JEWELRY_VARIANTS: &[u8] = &[7, 8, 9, 10, 14, 16, 22, 24, 29, 30];
 
 /// The result of a player action: whether a turn was spent (`acted`), any message
 /// for the status line, and sound selectors to play. The selector list preserves
@@ -1001,32 +1003,61 @@ impl Game {
             queued_sound_selectors: Vec::new(),
         };
         // Starting equipment carried in the pack (`0x39F6B`+): 1 weapon (kind 2),
-        // 4 armor (kind 3), 10 jewelry (kind 1) — random variants, param 23..30.
-        game.grant_starting_item(2);
+        // 4 armor (kind 3), 5 early jewelry variants, then 5 variants from the
+        // `526a:00fe` table. The original rolls creation magnitude before the
+        // variant/descriptor because `0d01:17b6` receives auto-select sentinels.
+        game.grant_starting_auto_variant_item(2);
         for _ in 0..4 {
-            game.grant_starting_item(3);
+            game.grant_starting_auto_variant_item(3);
         }
-        for _ in 0..10 {
-            game.grant_starting_item(1);
+        for _ in 0..5 {
+            game.grant_starting_item_from_variant_pool(1, STARTING_EARLY_JEWELRY_VARIANTS);
+        }
+        for _ in 0..5 {
+            game.grant_starting_item_from_variant_pool(1, STARTING_LATE_JEWELRY_VARIANTS);
         }
         game
     }
 
     /// Create an item of `kind` (random variant) with a rolled creation magnitude
     /// (`0x1f - one_to(8)` = 23..30) and add it to the pack — a starting-loadout grant.
-    fn grant_starting_item(&mut self, kind: u8) {
+    fn grant_starting_auto_variant_item(&mut self, kind: u8) {
         let group = ITEM_GROUPS[kind as usize];
         if group.is_empty() {
             return;
         }
+        let magnitude = 0x1f - self.rng.one_to(8) as i16;
         let variant = (self.rng.one_to(group.len() as u16) - 1) as usize;
         let def = group[variant];
-        let magnitude = 0x1f - self.rng.one_to(8) as i16;
         let descriptor_index = self.roll_item_descriptor_index(kind, variant as u8);
         self.inventory
             .push(Item::from_definition_with_descriptor_index(
                 kind,
                 variant as u8,
+                descriptor_index,
+                def,
+                magnitude,
+            ));
+    }
+
+    fn grant_starting_item_from_variant_pool(&mut self, kind: u8, variants: &[u8]) {
+        if variants.is_empty() {
+            return;
+        }
+        let magnitude = 0x1f - self.rng.one_to(8) as i16;
+        let variant = variants[(self.rng.one_to(variants.len() as u16) - 1) as usize];
+        let Some(def) = ITEM_GROUPS
+            .get(kind as usize)
+            .and_then(|group| group.get(variant as usize))
+            .copied()
+        else {
+            return;
+        };
+        let descriptor_index = self.roll_item_descriptor_index(kind, variant);
+        self.inventory
+            .push(Item::from_definition_with_descriptor_index(
+                kind,
+                variant,
                 descriptor_index,
                 def,
                 magnitude,
@@ -3848,6 +3879,35 @@ mod tests {
         assert!(game.actors.iter().skip(1).all(|a| a.sprite_index != 0));
         // Items were scattered on the floor.
         assert!(!game.floor_items.is_empty(), "expected floor items");
+    }
+
+    #[test]
+    fn starting_inventory_uses_recovered_creation_pools() {
+        let game = Game::new_level(0x1234);
+        assert_eq!(game.inventory.len(), 15);
+        assert_eq!(game.inventory[0].kind, 2);
+        assert!(game.inventory[1..5].iter().all(|item| item.kind == 3));
+
+        let early_variants: std::collections::BTreeSet<u8> =
+            STARTING_EARLY_JEWELRY_VARIANTS.iter().copied().collect();
+        let late_variants: std::collections::BTreeSet<u8> =
+            STARTING_LATE_JEWELRY_VARIANTS.iter().copied().collect();
+        assert!(game.inventory[5..10].iter().all(|item| {
+            item.kind == 1
+                && early_variants.contains(&item.variant)
+                && item_descriptor_name(item.kind, item.variant, item.descriptor_index)
+                    .is_some_and(|name| name == item.name)
+        }));
+        assert!(game.inventory[10..15].iter().all(|item| {
+            item.kind == 1
+                && late_variants.contains(&item.variant)
+                && item_descriptor_name(item.kind, item.variant, item.descriptor_index)
+                    .is_some_and(|name| name == item.name)
+        }));
+        assert!(game
+            .inventory
+            .iter()
+            .all(|item| (23..=30).contains(&item.magnitude)));
     }
 
     #[test]

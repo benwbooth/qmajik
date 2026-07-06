@@ -954,6 +954,12 @@ translation.
   applies random effects, skips descriptor allocation for selector `4..=6` or
   random-effect finalization jumps, otherwise allocates descriptor children
   from the selected group, then runs marker-gated random sign finalization.
+- New-game starting inventory at `39f6b..3a060` calls `0d01:17b6` for one
+  auto-category weapon group (`+06 = 2`), four auto-category armor group
+  records (`+06 = 3`), five group-1 records from explicit subcategories
+  `one_to(7)-1`, and five more group-1 records from the word table at
+  `526a:00fe` (`[7,8,9,10,14,16,22,24,29,30]`). Each call rolls creation
+  magnitude `0x1f - one_to(8)` before category/descriptor auto-selection.
 - `0f48:0c1d` (`1009d` flat): encounter actor allocator. The translated
   prologue resolves the actor power/depth argument: values below `1` default to
   current dungeon depth word `[4057:0120] / 3 + 1`, then cap at `0x1e`.
