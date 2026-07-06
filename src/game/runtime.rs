@@ -5460,8 +5460,9 @@ impl Game {
         // The hand-twitch check (plan_throw_whole_item_preparation):
         // a roll above the thrower's combat-power score fumbles the throw.
         let power = self.effect_score(self.player, 0x041e, self.actors[self.player].combat_power);
+        // `127b:1853`: success requires `one_to(100) <= score(0x41e) * 6`.
         let twitch_roll = self.rng.one_to(100) as i16;
-        if twitch_roll > power.max(3) * 5 {
+        if twitch_roll > power * 6 {
             let (px, py) = (self.actors[self.player].x, self.actors[self.player].y);
             self.floor_items.push((px, py, item));
             self.creature_turns(self.actors[self.player].move_delay.max(1) as u16);
@@ -5475,14 +5476,15 @@ impl Game {
         let name = self.actor_display_name(t);
         let (tx, ty) = (self.actors[t].x, self.actors[t].y);
         self.actors[t].hit_points -= dmg;
+        // `nice toss` prints on EVERY successful whole-item throw.
         let msg = if self.actors[t].hit_points <= 0 {
             let death = self.resolve_actor_death(self.player, t);
             append_actor_death_side_effects(
-                format!("you throw the {iname} — it slays the {name}!  nice toss"),
+                format!("nice toss  you throw the {iname} — it slays the {name}!"),
                 death,
             )
         } else {
-            format!("you throw the {iname} at the {name} ({dmg} dmg)")
+            format!("nice toss  you throw the {iname} at the {name} ({dmg} dmg)")
         };
         self.floor_items.push((tx, ty, item)); // the thrown item lands there
         self.creature_turns(self.actors[self.player].move_delay.max(1) as u16);
