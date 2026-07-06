@@ -4058,3 +4058,18 @@ category (addresses confirmed non-game by segment/opcode class):
     open tiles (`PlayerLoadout::take_all_items`), reporting `your equipment
     scatters!`. The innermost random-placement retry loop of `041d:32ee`
     remains to be read (the runtime picks uniform random open tiles).
+
+  - **Monster-AI casting via the ability banks — wired.** Variant words
+    `+0x22`/`+0x24` (banks A/B) are slot bitmasks into the bank table
+    `0x48FA2` (stride-6 `{spell kind, callback override, effect code 0x3f3}`,
+    entry = `(bank*16 + slot)*6`) — e.g. the lich's kit resolves to fear /
+    make item dark source / phase door / lightning bolt / poison / life suck
+    plus the tactical strike/move-to-target/run-away entries. LIVE:
+    `monster_bank_spells` decodes the kit and `monster_cast_ability` replaces
+    the invented flat-damage ranged path — a monster with a usable spell
+    (descriptor usability mask `+0x0b`: `0x1` LOS, `0x8` adjacent, `0x800`
+    mid, `0x4` far, `0x80` no-LOS; mana cost within its energy) picks one at
+    random, pays the mana, and dispatches it at its target through the same
+    decoded leaves the player uses (cb35 bolts, cb36 statuses, fear). The
+    original's exact per-bank selection cadence in the creature command body
+    remains to be read; the usability-mask gating is the decoded rule.

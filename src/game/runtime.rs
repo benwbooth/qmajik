@@ -1240,6 +1240,39 @@ pub fn variant_alignment_nibble(kind: u8, variant: u8) -> u8 {
     ((word_30 >> 4) & 0xf) as u8
 }
 
+/// The monster ability banks (`0x48FA2`, stride-6 records `{spell kind,
+/// callback override, effect code 0x3f3}`; bank base = `bank_index * 16 +
+/// slot`): variant words `+0x22`/`+0x24` (banks A/B) are slot bitmasks. The
+/// resolved spell kinds are the monster's castable kit (the tactical bank-B
+/// entries without a spell descriptor are skipped here).
+pub fn monster_bank_spells(kind: u8, variant: u8) -> Vec<u16> {
+    let image = original_load_image();
+    let group = 0x48E94 + usize::from(kind) * 12;
+    let variants_offset = u16::from_le_bytes([image[group], image[group + 1]]);
+    let variants_segment = u16::from_le_bytes([image[group + 2], image[group + 3]]);
+    let record = usize::from(variants_segment) * 16
+        + usize::from(variants_offset)
+        + usize::from(variant) * 0x32;
+    let mut spells = Vec::new();
+    for bank in 0..2usize {
+        let mask = u16::from_le_bytes([
+            image[record + 0x22 + bank * 2],
+            image[record + 0x22 + bank * 2 + 1],
+        ]);
+        for slot in 0..16usize {
+            if mask & (1 << slot) == 0 {
+                continue;
+            }
+            let entry = 0x48FA2 + (bank * 16 + slot) * 6;
+            let spell_kind = u16::from_le_bytes([image[entry], image[entry + 1]]);
+            if spell_kind & 0x8000 != 0 && (spell_kind & 0x7fff) <= 0xb0 {
+                spells.push(spell_kind);
+            }
+        }
+    }
+    spells
+}
+
 /// Status application message prefixes (`0x2FFCC` tail of the cb36 applier):
 /// current actor gets `"you are "` + status name (`50d9:0x131`); another actor
 /// in the current actor's line of sight gets `"the "` + name + `" is "` + status
@@ -3792,7 +3825,7 @@ impl Game {
         let name = descriptor.spell_name.unwrap_or("").trim_start().to_string();
         let victim_name = self.actor_display_name(victim);
         // Aggro (`0x2F7CC`): an untargeted victim turns on the caster.
-        if self.actors[victim].active_target_record_index.is_none() {
+        if victim != self.player && self.actors[victim].active_target_record_index.is_none() {
             self.actors[victim].active_target_record_index = Some(self.player);
         }
         let mut resistance = self.effect_score(victim, descriptor.child_kind, 0);
@@ -6772,16 +6805,9 @@ impl Game {
                     let _ = self.resolve_actor_death(i, target);
                 }
             }
-        } else if !allied
-            && Self::is_ranged_caster(self.actors[i].actor_type)
-            && dist2 <= 12 * 12
-            && line_of_sight(&self.map, px, py, cx, cy)
-        {
-            // Ranged casters (lich/wraith/casters) hurl a spell bolt from a distance.
-            let dmg = self
-                .effect_score(i, 0x0409, self.actors[i].attack_damage)
-                .max(1);
-            self.actors[target].hit_points -= dmg;
+        } else if !allied && self.monster_cast_ability(i, target, dist2) {
+            // The monster used a bank ability (spell kit from the variant's
+            // status banks) instead of moving.
         } else if !immobile {
             let source_position = ActorMapPosition::new(cx as i16, cy as i16);
             let target_position = ActorMapPosition::new(px as i16, py as i16);
@@ -6809,10 +6835,65 @@ impl Game {
             })
     }
 
-    /// Families that attack at range by casting DIST-masked spell abilities (from the
-    /// ability-table decode): lich (4), wraith (6), and the caster families (20, 21).
-    fn is_ranged_caster(family: u8) -> bool {
-        matches!(family, 4 | 6 | 20 | 21)
+    /// A monster's turn-time ability cast: pick a random bank spell whose
+    /// descriptor usability mask (`+0x0b`: `0x1` needs LOS, `0x8` adjacent
+    /// `d<2`, `0x800` mid `2..=5`, `0x4` far `d>5`, `0x80` works without LOS)
+    /// matches the target situation and whose mana cost fits, deduct the mana,
+    /// and dispatch its effect at the target — bolts through the cb35 impact,
+    /// statuses through the cb36 applier. Returns true when an ability fired.
+    /// (The exact original selection cadence lives in the creature command
+    /// body and may prefer specific banks; a uniform pick among the usable
+    /// kit is the decoded-mask behavior.)
+    fn monster_cast_ability(&mut self, caster: usize, target: usize, dist2: i32) -> bool {
+        let spells = monster_bank_spells(
+            self.actors[caster].actor_type.saturating_sub(1),
+            self.actors[caster].actor_variant,
+        );
+        if spells.is_empty() {
+            return false;
+        }
+        let (cx, cy) = (self.actors[caster].x as i32, self.actors[caster].y as i32);
+        let (tx, ty) = (self.actors[target].x as i32, self.actors[target].y as i32);
+        let has_los = line_of_sight(&self.map, cx, cy, tx, ty);
+        let usable: Vec<ActorStatusEffectTemplate> = spells
+            .iter()
+            .filter_map(|&spell_kind| {
+                actor_status_effect_template_by_descriptor_index(spell_kind as i16)
+            })
+            .filter(|descriptor| {
+                let mask = descriptor.child_parameter;
+                if mask & 0x1 != 0 && !has_los {
+                    return false;
+                }
+                let range_ok = (mask & 0x8 != 0 && dist2 < 4)
+                    || (mask & 0x800 != 0 && (4..=25).contains(&dist2))
+                    || (mask & 0x4 != 0 && dist2 > 25)
+                    || (mask & 0x80 != 0);
+                if !range_ok {
+                    return false;
+                }
+                i16::from(descriptor.mana_cost) <= self.actors[caster].magic_energy
+                    && descriptor.touch_actor_callback_selector != 0
+            })
+            .collect();
+        if usable.is_empty() {
+            return false;
+        }
+        let pick = usable[(self.rng.one_to(usable.len() as u16) - 1) as usize];
+        self.actors[caster].magic_energy -= i16::from(pick.mana_cost);
+        let m = i16::from(self.actors[caster].save_stat);
+        let report = match pick.touch_actor_callback_selector {
+            35 => self.effect_bolt_impact(pick, target, m),
+            36 => self
+                .apply_actor_status_effect_template(target, pick, m)
+                .unwrap_or_default(),
+            ADVENTURE_EFFECT_CALLBACK_FEAR_TURN_AWAY_SELECTOR => self.effect_fear_turn_away(m),
+            _ => String::new(),
+        };
+        if !report.is_empty() {
+            self.queued_status_messages.push(report);
+        }
+        true
     }
 
     /// The player actor.
@@ -10023,6 +10104,26 @@ mod tests {
             Some(game.player),
             "an untargeted victim turns on the caster"
         );
+    }
+
+    #[test]
+    fn monster_bank_spells_decode_the_lich_kit() {
+        // Lich (kind 4, variant 0) banks A/B resolve to its decoded spell kit.
+        let spells = monster_bank_spells(4, 0);
+        assert!(spells.contains(&0x801c), "lightning bolt in the kit");
+        assert!(spells.contains(&0x8047), "fear in the kit");
+        assert!(spells.contains(&0x801d), "poison in the kit");
+        // The fighter's banks hold only the tactical entries
+        // (strike/move-to-target/run-away), which carry no touch sub-callback
+        // and thus never fire as casts.
+        for spell_kind in monster_bank_spells(0, 1) {
+            let descriptor =
+                actor_status_effect_template_by_descriptor_index(spell_kind as i16).unwrap();
+            assert_eq!(
+                descriptor.touch_actor_callback_selector, 0,
+                "tactical entry {spell_kind:#x} must not cast"
+            );
+        }
     }
 
     #[test]
