@@ -50,7 +50,7 @@ use crate::game::direction::Direction;
 use crate::game::item_action::{
     descriptor_category_set_bits, initialize_child_effect_record, loadout_category_slot_offset,
     plan_effect_callback_dispatches, StackableItemChildEffectRecord, EFFECT_CALLBACK_DISPATCH_KIND,
-    LOADOUT_ITEM_SLOT_COUNT,
+    EFFECT_KIND_ITEM_MATERIAL, LOADOUT_ITEM_SLOT_COUNT,
 };
 use crate::game::items::{
     item_descriptor_damage_dice, item_descriptor_name, item_descriptor_variant_count,
@@ -136,6 +136,14 @@ impl ActorDeathDropMarker {
         }
     }
 }
+
+const ITEM_MATERIAL_DISPLAY_NAMES: &[(u16, &str)] = &[
+    (0x0000, "tin"),
+    (0x0002, "steel"),
+    (0x0024, "wooden"),
+    (0x002e, "iron"),
+    (0x0036, "silver"),
+];
 
 impl Item {
     fn from_definition(kind: u8, variant: u8, definition: ItemDef, magnitude: i16) -> Self {
@@ -227,6 +235,23 @@ impl Item {
             cursor = effect.next_child_effect_record;
         }
         None
+    }
+
+    fn material_display_name(&self) -> Option<&'static str> {
+        let magnitude = self
+            .child_effect_by_kind(EFFECT_KIND_ITEM_MATERIAL)?
+            .effect_magnitude;
+        ITEM_MATERIAL_DISPLAY_NAMES
+            .iter()
+            .find_map(|&(candidate, name)| (candidate == magnitude).then_some(name))
+    }
+
+    pub fn display_name(&self) -> String {
+        if let Some(material) = self.material_display_name() {
+            format!("{material} {}", self.name)
+        } else {
+            self.name.clone()
+        }
     }
 
     fn attack_delay_weight(&self) -> u8 {
@@ -1241,7 +1266,7 @@ impl Game {
             .position(|&(x, y, _)| x == px && y == py)
         {
             let (_, _, item) = self.floor_items.remove(i);
-            let msg = format!("you pick up the {}", item.name);
+            let msg = format!("you pick up the {}", item.display_name());
             self.inventory.push(item);
             msg
         } else {
@@ -1254,7 +1279,7 @@ impl Game {
     pub fn drop_item(&mut self) -> String {
         let (px, py) = (self.actors[self.player].x, self.actors[self.player].y);
         if let Some(item) = self.inventory.pop() {
-            let msg = format!("you drop the {}", item.name);
+            let msg = format!("you drop the {}", item.display_name());
             self.floor_items.push((px, py, item));
             msg
         } else {
@@ -1666,7 +1691,7 @@ impl Game {
             .iter()
             .find(|&&(x, y, _)| x as i32 == px && y as i32 == py)
         {
-            return format!("there is a {} here", it.name);
+            return format!("there is a {} here", it.display_name());
         }
         if self
             .gems
@@ -1774,7 +1799,7 @@ impl Game {
             .unwrap_or(0)
             .max(1);
         let name = self.actor_display_name(t);
-        let iname = item.name.clone();
+        let iname = item.display_name();
         let (tx, ty) = (self.actors[t].x, self.actors[t].y);
         self.actors[t].hit_points -= dmg;
         let msg = if self.actors[t].hit_points <= 0 {
@@ -2046,7 +2071,7 @@ impl Game {
             } else {
                 "put on"
             };
-            let msg = format!("you {verb} the {}", item.name);
+            let msg = format!("you {verb} the {}", item.display_name());
             let slots = item_loadout_slots(&item);
             self.inventory
                 .extend(self.player_loadout.equip(item, &slots));
@@ -2061,7 +2086,7 @@ impl Game {
     /// stops automatically once it leaves the loadout.
     pub fn takeoff_item(&mut self) -> String {
         if let Some(item) = self.player_loadout.takeoff_most_recent() {
-            let msg = format!("you take off the {}", item.name);
+            let msg = format!("you take off the {}", item.display_name());
             self.inventory.push(item);
             msg
         } else {
@@ -2097,7 +2122,7 @@ impl Game {
             return CommandOutcome::blocked(format!("you have nothing to {verb}"));
         };
         let item = self.inventory.remove(i);
-        let name = item.name.clone();
+        let name = item.display_name();
         let effect = self.dispatch_item_effect_callbacks(&item);
         let message = if effect.is_empty() {
             format!("you {verb} the {name}")
@@ -4065,6 +4090,42 @@ mod tests {
             .inventory
             .iter()
             .all(|item| (23..=30).contains(&item.magnitude)));
+    }
+
+    #[test]
+    fn item_display_name_uses_recovered_material_effect_table() {
+        let base = Item::from_definition(2, 5, ITEM_GROUPS[2][5], 25);
+        let cases = [
+            (0x0000, "tin war hammer"),
+            (0x0002, "steel war hammer"),
+            (0x0024, "wooden war hammer"),
+            (0x002e, "iron war hammer"),
+            (0x0036, "silver war hammer"),
+        ];
+
+        for (magnitude, expected_name) in cases {
+            let mut item = base.clone();
+            item.child_effect_head = Some(0);
+            item.child_effects = vec![item_child_effect_with_kind_and_magnitude(
+                EFFECT_KIND_ITEM_MATERIAL,
+                magnitude,
+            )];
+
+            assert_eq!(item.display_name(), expected_name);
+            assert_eq!(item.name, "war hammer");
+        }
+    }
+
+    #[test]
+    fn item_display_name_keeps_base_name_for_unknown_material_magnitude() {
+        let mut item = Item::from_definition(2, 5, ITEM_GROUPS[2][5], 25);
+        item.child_effect_head = Some(0);
+        item.child_effects = vec![item_child_effect_with_kind_and_magnitude(
+            EFFECT_KIND_ITEM_MATERIAL,
+            0x1234,
+        )];
+
+        assert_eq!(item.display_name(), "war hammer");
     }
 
     #[test]

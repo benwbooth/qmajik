@@ -210,7 +210,7 @@ impl Session {
             fb.draw_text(60, y, "worn / wielded:", YELLOW);
             y += 24;
             for item in equipped_items {
-                let line = format!("  {} {}", item.glyph as char, item.name);
+                let line = format!("  {} {}", item.glyph as char, item.display_name());
                 fb.draw_text(60, y, &line, WHITE);
                 y += 18;
             }
@@ -223,7 +223,7 @@ impl Session {
         } else {
             for (i, item) in self.game.inventory.iter().enumerate() {
                 let letter = (b'a' + (i as u8 % 26)) as char;
-                let line = format!("{}) {} {}", letter, item.glyph as char, item.name);
+                let line = format!("{}) {} {}", letter, item.glyph as char, item.display_name());
                 fb.draw_text(60, y, &line, WHITE);
                 y += 18;
             }

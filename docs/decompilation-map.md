@@ -2617,9 +2617,10 @@ translation.
   - `0d5f5` (DS `40ae`, 2266B, largest handler): **item name/description builder**
     (fully traced). Composes an item's display name from parts, each selected by an
     item property: quantity words (`bunch of`/`group of`/`pile of` via `+0x12`
-    quantity vs `0x15`), MATERIAL adjective (`iron`/`wooden`/`tin`/`steel`, chosen
-    by a 5-entry jump table on a child EFFECT's magnitude — `0x41d:2648` finds the
-    material effect, its `+0x12` indexes the table `cs:0x081b`), condition
+    quantity vs `0x15`), MATERIAL adjective (`silver`/`iron`/`wooden`/`tin`/`steel`,
+    chosen by a 5-entry jump table on a child EFFECT's magnitude — `0x41d:2648`
+    finds the material effect, its `+0x12` matches table `cs:0x081b`: `0x36`→silver,
+    `0x2e`→iron, `0x24`→wooden, `0x00`→tin, `0x02`→steel), condition
     (`burning`/`broken`), and `" of "` enchantment syntax. KEY ARCHITECTURE FINDING:
     item INSTANCE properties (material, enchant, condition) are stored as CHILD
     EFFECTS on the item record (searched by kind via `find_first_by_primary_word`),
@@ -2717,7 +2718,7 @@ records keyed by `effect_kind`, searched via `find_first_by_primary_word`
 CONFIRMED names cross-linked to their existing Rust constants — the rest are the
 known vocabulary awaiting per-kind tracing (do NOT guess names):
 - `0x04` (3) — weapon/material quality channel: `0d5f5` maps its magnitude to the
-  item material adjective (iron/wooden/tin/steel), `EFFECT_KIND_ITEM_MATERIAL`;
+  item material adjective (silver/iron/wooden/tin/steel), `EFFECT_KIND_ITEM_MATERIAL`;
   combat reads it as the weapon marker (`CONNECTED_MELEE_..._WEAPON_MARKER_...`).
 - `0x0a` (25) — item weight (`ITEM_WEIGHT_EFFECT_CODE`, movement load calc).
 - `0x58` (8) / `0x59` (7) / `0x81` (7) / `0x95` (8) — tamed-creature AI + custom
