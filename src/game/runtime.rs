@@ -10,14 +10,15 @@
 use crate::game::combat::{
     plan_connected_melee_aftermath, plan_connected_melee_weapon_corrosion,
     plan_connected_melee_wound_report, resolve_connected_melee_hit_damage,
-    resolve_melee_hit_attempt, ConnectedMeleeAftermathContext, ConnectedMeleeAftermathPlan,
-    ConnectedMeleeHitDamageContext, ConnectedMeleeWeaponCorrosionContext,
-    ConnectedMeleeWeaponCorrosionPlan, ConnectedMeleeWoundReportContext,
-    ConnectedMeleeWoundReportPlan, ConnectedMeleeWoundSeverity, ConnectedMeleeWoundSubject,
-    EquippedAttackItemSlot, MeleeAttackLoadout, MeleeHitAttemptContext, MeleeHitAttemptTextAction,
-    MeleeHitAttemptTextPlan, MeleeHitAttemptTextTarget,
+    resolve_melee_hit_attempt, AttackTurnDelayItem, AttackTurnDelayLoadout,
+    ConnectedMeleeAftermathContext, ConnectedMeleeAftermathPlan, ConnectedMeleeHitDamageContext,
+    ConnectedMeleeWeaponCorrosionContext, ConnectedMeleeWeaponCorrosionPlan,
+    ConnectedMeleeWoundReportContext, ConnectedMeleeWoundReportPlan, ConnectedMeleeWoundSeverity,
+    ConnectedMeleeWoundSubject, EquippedAttackItemSlot, MeleeAttackLoadout, MeleeHitAttemptContext,
+    MeleeHitAttemptTextAction, MeleeHitAttemptTextPlan, MeleeHitAttemptTextTarget,
     CONNECTED_MELEE_CONSUMED_ON_HIT_STATUS_EFFECT_CODE, CONNECTED_MELEE_PAIN_SCREAM_ROLL_LIMIT,
-    CONNECTED_MELEE_WEAPON_POISON_CORROSION_EFFECT_CODE,
+    CONNECTED_MELEE_WEAPON_POISON_CORROSION_EFFECT_CODE, MELEE_COMBAT_POWER_EFFECT_CODE,
+    MELEE_DAMAGE_PHYSICAL_CAPACITY_EFFECT_CODE,
 };
 use crate::game::death::{
     apply_actor_death_special_defeat_player_flag_clear, cleanup_actor_death_target_references,
@@ -41,8 +42,9 @@ use crate::game::map::{GameMap, Position};
 use crate::game::mapgen::{generate_map, line_of_sight, passable, HARD_WALL};
 use crate::game::monsters::{MonsterVariant, MONSTER_FAMILIES};
 use crate::game::movement::{
-    actor_direction_toward_target, plan_actor_tile_entry, plan_directional_actor_step,
-    ActorMapPosition, ActorTileEntryDecision,
+    actor_direction_toward_target, finish_current_actor_occupied_actor_interaction,
+    plan_actor_tile_entry, plan_directional_actor_step, ActorMapPosition, ActorTileEntryDecision,
+    ActorTurnDelay, CurrentActorOccupiedActorInteractionContext,
 };
 use crate::game::progression::{
     actor_advancement_base_threshold, apply_actor_advancement_until_blocked,
@@ -186,6 +188,12 @@ impl Item {
             cursor = effect.next_child_effect_record;
         }
         false
+    }
+
+    fn attack_delay_weight(&self) -> u8 {
+        // DOS attack timing reads item byte +0x0c; the simplified runtime also
+        // uses that byte as stack quantity until item descriptors are split out.
+        self.quantity
     }
 }
 
@@ -2279,6 +2287,56 @@ impl Game {
     /// effects — exact for freshly spawned actors), so the equipped-item attack/
     /// damage bonuses and vulnerability effects are left empty until the item-effect
     /// descriptor data is decoded.
+    fn normal_player_turn_delay(&self) -> u16 {
+        self.actors[self.player].move_delay.max(2) as u16
+    }
+
+    fn player_melee_attack_turn_delay(&self, attack_connected: bool) -> u16 {
+        let player = &self.actors[self.player];
+        let mut turn_delay = ActorTurnDelay::new(0);
+        let outcome = finish_current_actor_occupied_actor_interaction(
+            &mut turn_delay,
+            CurrentActorOccupiedActorInteractionContext {
+                attack_connected,
+                current_actor_combat_power_score: self.effect_score(
+                    self.player,
+                    MELEE_COMBAT_POWER_EFFECT_CODE,
+                    player.combat_power,
+                ),
+                current_actor_physical_capacity_effect_score: self.effect_score(
+                    self.player,
+                    MELEE_DAMAGE_PHYSICAL_CAPACITY_EFFECT_CODE,
+                    player.phys_capacity,
+                ),
+                current_actor_attack_turn_delay_loadout: self.player_attack_turn_delay_loadout(),
+            },
+            || self.normal_player_turn_delay() as i16,
+        );
+        outcome.applied_turn_delay as u16
+    }
+
+    fn player_attack_turn_delay_loadout(&self) -> AttackTurnDelayLoadout {
+        AttackTurnDelayLoadout {
+            primary_hand: self
+                .player_loadout
+                .slot_item(PlayerLoadoutSlot::RightHand)
+                .and_then(Self::attack_turn_delay_item_from_loadout_slot),
+            secondary_hand: self
+                .player_loadout
+                .slot_item(PlayerLoadoutSlot::LeftHand)
+                .and_then(Self::attack_turn_delay_item_from_loadout_slot),
+        }
+    }
+
+    fn attack_turn_delay_item_from_loadout_slot(
+        (record_index, item): (usize, &Item),
+    ) -> Option<AttackTurnDelayItem> {
+        (Self::item_use(item) == ItemUse::Wield).then_some(AttackTurnDelayItem {
+            record_index,
+            delay_weight: item.attack_delay_weight(),
+        })
+    }
+
     fn resolve_melee(
         &mut self,
         attacker: usize,
@@ -2678,7 +2736,8 @@ impl Game {
                 };
                 // The player's melee swing plays the attack sound regardless of the
                 // creatures' retaliation.
-                self.creature_turns();
+                let player_delay = self.player_melee_attack_turn_delay(melee.hit);
+                self.creature_turns(player_delay);
                 return StepOutcome {
                     acted: true,
                     message: msg,
@@ -2720,7 +2779,7 @@ impl Game {
             }
             // If the creatures land a blow this turn, play the defend/hit sound.
             let hp_before = self.actors[self.player].hit_points;
-            self.creature_turns();
+            self.creature_turns(self.normal_player_turn_delay());
             let sound_selector = if self.actors[self.player].hit_points < hp_before {
                 SOUND_BUMP_OR_HIT
             } else {
@@ -2746,17 +2805,15 @@ impl Game {
         if self.won || self.actors[self.player].hit_points <= 0 {
             return;
         }
-        self.creature_turns();
+        self.creature_turns(self.normal_player_turn_delay());
     }
 
     /// The turn scheduler (`0x4747`): the player just acted, so schedule its next
-    /// turn `move_delay` ticks out, then advance the world tick-by-tick up to it,
-    /// acting each creature whenever its `sched_next` comes due and re-scheduling it
-    /// by its own `move_delay`. Fast monsters (low delay) thus act more often than
-    /// slow ones between the player's turns.
-    fn creature_turns(&mut self) {
+    /// turn by that action's resolved delay, then advance the world tick-by-tick
+    /// to it. Creatures act whenever their `sched_next` comes due and then
+    /// re-schedule by their own `move_delay`.
+    fn creature_turns(&mut self, player_delay: u16) {
         self.tick_effects();
-        let player_delay = (self.actors[self.player].move_delay.max(2)) as u16;
         let next_player_tick = self.world_tick.wrapping_add(player_delay);
         self.actors[self.player].sched_next = next_player_tick;
         while self.world_tick != next_player_tick {
@@ -3953,6 +4010,47 @@ mod tests {
             game.player().hit_points < hp_before,
             "adjacent creature should hit back"
         );
+    }
+
+    #[test]
+    fn player_movement_uses_normal_turn_delay() {
+        let mut game = Game::new_level(0x1234);
+        let (dx, dy) = open_dir(&game).expect("an open neighbour");
+        game.actors[game.player].move_delay = 10;
+
+        let step = game.player_step(dx, dy);
+
+        assert!(step.acted);
+        assert_eq!(game.world_tick, 10);
+        assert_eq!(game.actors[game.player].sched_next, 10);
+    }
+
+    #[test]
+    fn bump_attack_uses_recovered_occupied_actor_attack_delay() {
+        let mut game = Game::new_level(0x1234);
+        let (dx, dy) = open_dir(&game).expect("an open neighbour");
+        let (px, py) = (game.player().x as i32, game.player().y as i32);
+        {
+            let player = game.player;
+            game.actors[player].move_delay = 10;
+            game.actors[player].combat_power = 18;
+            game.actors[player].phys_capacity = 10;
+            game.actors[player].attack_damage = 0;
+        }
+        let mut c = ActorRecord::at((px + dx) as u8, (py + dy) as u8, CREATURE_ACTOR_TYPE);
+        c.hit_points = 5000;
+        c.max_hit_points = 5000;
+        c.attack_damage = 0;
+        game.actors.push(c);
+
+        let step = game.player_step(dx, dy);
+
+        assert!(step.acted);
+        assert_eq!(
+            game.world_tick, 3,
+            "combat-power tier 18 gives divisor 4 with no held delay-weight item: 10 / 4 + 1"
+        );
+        assert_eq!(game.actors[game.player].sched_next, 3);
     }
 
     #[test]

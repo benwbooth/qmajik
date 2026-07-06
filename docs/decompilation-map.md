@@ -1674,6 +1674,14 @@ translation.
   reset, and player-facing pain/wake/interruption text. Non-player/secondary
   weapon corrosion, secondary-weapon handling, hit-effect callbacks, and
   protective-item adjustment remain runtime bridge gaps.
+- `qmajik::game::runtime::Game::player_melee_attack_turn_delay`: live runtime
+  bridge for the `finish_current_actor_occupied_actor_interaction` timing tail.
+  Player bump attacks now build the recovered occupied-actor context from
+  current combat-power/physical-capacity effect scores plus the typed right/left
+  hand loadout, then schedule creature turns by the original movement-delay
+  divided-by-attack-divisor plus one instead of the plain movement delay. The
+  selector-`1` connected-hit sound and follow-up hit-effect service reported by
+  the same movement helper are still separate runtime bridge gaps.
 - `qmajik::game::runtime::{PlayerLoadout, item_loadout_slots}`: live runtime
   bridge for the actor loadout block at `+0x1c`. It keeps a 16-slot equipment
   table with typed right/left hand and descriptor-mapped worn slots, while using
