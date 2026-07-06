@@ -3859,3 +3859,14 @@ category (addresses confirmed non-game by segment/opcode class):
     victim die/halt/flee each turn) with a selector-`0x8e` removal scheduled
     at `magnitude * desc +0x19 + 10` ticks. NEXT: decode `0x244B9` (resist
     roll) and callback 139 (flat via table: `0x4E121 + 139*4`) to wire.
+
+  - **Command resist helper (`0x244B9` = `21b3:2989`) — partial; needs a
+    disasm resync.** The linear ndisasm stream is desynced at the entry (first
+    visible op `push ax`); the decoded TAIL (success path) attaches a child
+    via `0d01:117a(victim, 0x4c, 0, magnitude)` with its word `+0x0c` forced
+    to 1 (the continuation flag), allocates a companion record `{kind 0x4c,
+    effect code 0x402, magnitude}` (`21b3:1c29`) inserted after it
+    (`21b3:1cfb`), and prints `4f0f:0x579`. NEXT: disassemble from the true
+    function entry (scan back for `push bp; mov bp,sp` before `0x244B9` or
+    re-disassemble the region with a corrected origin) to recover the resist
+    roll before wiring cb5.
