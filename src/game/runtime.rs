@@ -3248,20 +3248,42 @@ impl Game {
     /// Resolve the controlled-teleport aim: validate the tile (`0af5:1b6a`) —
     /// `sorry...` on failure — then run the generic random relocation exactly
     /// as the original does.
-    pub fn controlled_teleport(&mut self, x: u8, y: u8) -> CommandOutcome {
-        // `0af5:1b6a`: bounds 1..=0x63 x 1..=0x31, non-wall terrain, no actor,
-        // and no floor item carrying a code-0x45c anti-teleport ward child.
-        let warded = self.floor_items.iter().any(|(ix, iy, item)| {
-            *ix == x
-                && *iy == y
+    /// The teleport destination validator (`0af5:1b6a`, flat `0xCABA`),
+    /// extracted testably: bounds `1..=0x63 x 1..=0x31`, terrain not 3/8
+    /// (walls), no actor on the tile, and no floor item carrying a
+    /// code-`0x45c` anti-teleport ward child.
+    pub fn teleport_destination_valid(&self, x: i32, y: i32) -> bool {
+        if !(1..=0x63).contains(&x) || !(1..=0x31).contains(&y) {
+            return false;
+        }
+        let terrain_ok = self
+            .map
+            .tile_cell(Position::new(x as u16, y as u16))
+            .map(|cell| cell.word6 != 3 && cell.word6 != 8)
+            .unwrap_or(false);
+        if !terrain_ok {
+            return false;
+        }
+        if self.actors.iter().any(|actor| {
+            actor.hit_points > 0
+                && actor.state_flags & ACTOR_STATE_INACTIVE == 0
+                && actor.x as i32 == x
+                && actor.y as i32 == y
+        }) {
+            return false;
+        }
+        !self.floor_items.iter().any(|(ix, iy, item)| {
+            *ix as i32 == x
+                && *iy as i32 == y
                 && item
                     .child_effects
                     .iter()
                     .any(|effect| effect.effect_code == 0x045c)
-        });
-        let valid = !warded
-            && (self.tile_enterable(x as i32, y as i32)
-                || (x == self.actors[self.player].x && y == self.actors[self.player].y));
+        })
+    }
+
+    pub fn controlled_teleport(&mut self, x: u8, y: u8) -> CommandOutcome {
+        let valid = self.teleport_destination_valid(x as i32, y as i32);
         let message = if !valid {
             self.pending_controlled_teleport = false;
             "sorry...".to_string()
@@ -3472,7 +3494,10 @@ impl Game {
         self.pending_controlled_teleport = false;
         let victim_name = self.actor_display_name(victim);
         // The decoded placement rolls (`0xCDD0`): `x = one_to(0x63)` (1..99),
-        // `y = one_to(0x31)` (1..49), retrying until the tile validates.
+        // `y = one_to(0x31)` (1..49), retrying until the tile validates — the
+        // original loop is UNBOUNDED (`0xCDF9` jumps back with no counter);
+        // the cap here only guards a pathological all-walls map that the
+        // generator cannot produce.
         for _ in 0..10_000 {
             let x = self.rng.one_to(0x63) as i32;
             let y = self.rng.one_to(0x31) as i32;
@@ -10791,6 +10816,117 @@ mod tests {
                 "tactical entry {spell_kind:#x} must not cast"
             );
         }
+    }
+
+    #[test]
+    fn fog_spell_matches_cb176_roll_and_message_split() {
+        // cb176 (`0x33785`, read in full): one_to(4) == 1 exits silently;
+        // otherwise one_to(10) < 6 -> 'the fog obscures your vision!' else
+        // 'a deep fog rises up!'. Drive both branches through seeded rolls.
+        let mut seen_obscure = false;
+        let mut seen_deep = false;
+        let mut seen_silent = false;
+        for seed in 0..64u32 {
+            let mut game = Game::new_level(seed.wrapping_mul(2654435761).wrapping_add(1));
+            match game.effect_spell_fog().as_str() {
+                "" => seen_silent = true,
+                "the fog obscures your vision!" => seen_obscure = true,
+                "a deep fog rises up!" => seen_deep = true,
+                other => panic!("unexpected fog message: {other}"),
+            }
+        }
+        assert!(
+            seen_silent && seen_obscure && seen_deep,
+            "all three cb176 branches reachable: silent={seen_silent} obscure={seen_obscure} deep={seen_deep}"
+        );
+    }
+
+    #[test]
+    fn teleport_destination_validator_matches_0af5_1b6a() {
+        let mut game = Game::new_level(0x1234);
+        // Out of bounds (the decoded 1..=0x63 x 1..=0x31 range).
+        assert!(!game.teleport_destination_valid(0, 10));
+        assert!(!game.teleport_destination_valid(10, 0));
+        assert!(!game.teleport_destination_valid(0x64, 10));
+        assert!(!game.teleport_destination_valid(10, 0x32));
+        // The player's own tile is occupied.
+        let (px, py) = (game.player().x as i32, game.player().y as i32);
+        assert!(!game.teleport_destination_valid(px, py));
+        // An open adjacent tile validates; a warded one does not.
+        let (dx, dy) = open_dir(&game).expect("an open neighbour");
+        let (tx, ty) = (px + dx, py + dy);
+        assert!(game.teleport_destination_valid(tx, ty));
+        let mut ward = Item::plain(1, 0, b'=', "warding ring", 5);
+        ward.child_effects.push(StackableItemChildEffectRecord {
+            next_child_effect_record: None,
+            previous_child_effect_record: None,
+            effect_kind: 0,
+            callback_selector: 0,
+            effect_flags: 0,
+            effect_code: 0x045c,
+            effect_parameter: 0,
+            effect_magnitude: 1,
+        });
+        game.floor_items.push((tx as u8, ty as u8, ward));
+        assert!(
+            !game.teleport_destination_valid(tx, ty),
+            "a code-0x45c warded item blocks the destination"
+        );
+    }
+
+    #[test]
+    fn transcribe_spell_copies_onto_the_matching_level_page() {
+        // cb163's copy is the 0d01:1e0b record insert; the runtime clone must
+        // land the spell child on the destination's matching-level page.
+        let mut game = Game::new_level(0x1234);
+        game.inventory.retain(|item| item.spellbook.is_none());
+        let mut source = game.build_spellbook(SPELLBOOK_CLASS_ARCANE, 7);
+        // Guarantee a known spell on the source: magic missile (0x05, L1).
+        source.spellbook.as_mut().unwrap().pages[0]
+            .spells
+            .push(SpellbookSpell {
+                descriptor_index: 0x05,
+                magnitude: 7,
+            });
+        let destination = game.build_spellbook(SPELLBOOK_CLASS_DIVINE, 7);
+        game.inventory.push(source);
+        game.inventory.push(destination);
+        let source_book = game.inventory.len() - 2;
+        let destination_book = game.inventory.len() - 1;
+        let spell_index = game.inventory[source_book]
+            .spellbook
+            .as_ref()
+            .unwrap()
+            .pages[0]
+            .spells
+            .len()
+            - 1;
+
+        // Same-book copy refuses.
+        let refused = game.transcribe_spell(source_book, 0, spell_index, source_book);
+        assert_eq!(refused.message, "cannot copy a spell onto itself");
+
+        // Remove any pre-existing missile from the destination, then copy.
+        game.inventory[destination_book]
+            .spellbook
+            .as_mut()
+            .unwrap()
+            .pages[0]
+            .spells
+            .retain(|entry| entry.descriptor_index != 0x05);
+        let outcome = game.transcribe_spell(source_book, 0, spell_index, destination_book);
+        assert_eq!(outcome.message, "spell transcribed");
+        assert!(
+            game.inventory[destination_book]
+                .spellbook
+                .as_ref()
+                .unwrap()
+                .pages[0]
+                .spells
+                .iter()
+                .any(|entry| entry.descriptor_index == 0x05),
+            "the spell child landed on the level-1 page"
+        );
     }
 
     #[test]
