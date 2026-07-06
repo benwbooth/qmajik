@@ -4190,3 +4190,8 @@ category (addresses confirmed non-game by segment/opcode class):
     `one_to(100)` vs the `0x41e` combat-power/dexterity effect score —
     failing reads `your feet slip out from under you!` (`4ff0:0x8d8`, with
     the LOS-gated monster variant). LIVE in the pool tick.
+
+  - **Tame standoff prompt — wired.** After `it is tamed`, the session now
+    asks `enter standoff distance  <= 10 steps ` (`4f81:0xb9`) with the
+    0..=10 choices; the answer stores into the tamed monster's kind-`0x59`
+    standoff child magnitude (the `0x2592A` tail's atoi + clamp).

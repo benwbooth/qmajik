@@ -551,6 +551,17 @@ impl Session {
                 if self.game.player().hit_points <= 0 {
                     self.stage = Stage::GameOver;
                 }
+                // A successful tame asks for the standoff distance next.
+                if let Some(prompt) = self.game.standoff_prompt() {
+                    self.cast_menu = Some(prompt);
+                    self.stage = Stage::CastMenu;
+                }
+                self.drain_sound_effects(Vec::new())
+            }
+            CastPromptPayload::Standoff { victim, distance } => {
+                let outcome = self.game.set_standoff_distance(victim, distance);
+                self.status = outcome.message;
+                self.stage = Stage::Play;
                 self.drain_sound_effects(Vec::new())
             }
             CastPromptPayload::TouchItem {

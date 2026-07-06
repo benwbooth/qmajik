@@ -1381,6 +1381,11 @@ pub enum CastPromptPayload {
     TelekineseItem {
         floor_item: usize,
     },
+    /// The tame follow-up: `enter standoff distance  <= 10 steps `.
+    Standoff {
+        victim: usize,
+        distance: i16,
+    },
     /// cb71 `move where?` — the destination tile (an actor's tile or the
     /// caster's own).
     TelekineseDestination {
@@ -1695,6 +1700,8 @@ pub struct Game {
     /// Tile-effect objects (the `tile +0x4` → `40ac:0x12` chains): silence
     /// fields (kind `0x98`) and the like, as `(x, y, kind, magnitude)`.
     pub tile_effects: Vec<(u8, u8, u16, i16)>,
+    /// A just-tamed monster awaiting the `enter standoff distance` answer.
+    pub pending_standoff_victim: Option<usize>,
 }
 
 fn monster_body_effect_score_template(
@@ -1812,6 +1819,7 @@ impl Game {
             seen_tiles: vec![false; MAP_WIDTH as usize * MAP_HEIGHT as usize],
             detection_snapshots: Vec::new(),
             tile_effects: Vec::new(),
+            pending_standoff_victim: None,
         };
         // Starting equipment carried in the pack (`0x39F6B`+): 1 weapon (kind 2),
         // 4 armor (kind 3), 5 early jewelry variants, then 5 variants from the
@@ -3201,7 +3209,42 @@ impl Game {
                 status_flags_to_clear: 0,
             });
         }
+        self.pending_standoff_victim = Some(victim);
         "it is tamed".to_string()
+    }
+
+    /// The tame follow-up prompt (`enter standoff distance  <= 10 steps `,
+    /// `4f81:0xb9`): distances 0..=10, empty input = 0.
+    pub fn standoff_prompt(&mut self) -> Option<CastPrompt> {
+        let victim = self.pending_standoff_victim.take()?;
+        Some(CastPrompt {
+            step: CastPromptStep::Touch,
+            prompt: "enter standoff distance  <= 10 steps ",
+            options: (0..=10i16)
+                .map(|distance| CastPromptOption {
+                    payload: CastPromptPayload::Standoff { victim, distance },
+                    label: distance.to_string(),
+                })
+                .collect(),
+        })
+    }
+
+    /// Store the chosen standoff distance in the tamed monster's kind-0x59
+    /// standoff child (`0x2592A` tail).
+    pub fn set_standoff_distance(&mut self, victim: usize, distance: i16) -> CommandOutcome {
+        if let Some(actor) = self.actors.get_mut(victim) {
+            if let Some(effect) = actor
+                .child_effects
+                .iter_mut()
+                .find(|effect| effect.kind == ACTOR_DEATH_TAMED_STANDOFF_EFFECT_KIND)
+            {
+                effect.magnitude = distance.clamp(0, 10);
+            }
+        }
+        CommandOutcome {
+            acted: false,
+            message: String::new(),
+        }
     }
 
     /// cb26 teleport actor (`0x24DFC`): without the `able to control teleport`
