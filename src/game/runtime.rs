@@ -6552,15 +6552,28 @@ impl Game {
     /// NOT count down here — their removal is event-driven through the scheduled
     /// queue ([`Self::pump_scheduled_events`]), matching the original.
     fn tick_effects(&mut self) {
-        // Player turn upkeep (`0x28448` = `2844:0008`): `one_to(20) < 11`
-        // regenerates hit points by `body +0x8 / 6 + 1` and magic energy by
-        // `body +0x9 / 6 + 1`, each clamped to its maximum.
-        if self.rng.one_to(20) < 11 {
-            let p = &mut self.actors[self.player];
-            let hp_recovery = i16::from(p.base_constitution) / 6 + 1;
-            p.hit_points = (p.hit_points + hp_recovery).min(p.max_hit_points);
-            let energy_recovery = i16::from(p.base_intelligence) / 6 + 1;
-            p.magic_energy = (p.magic_energy + energy_recovery).min(p.max_magic_energy);
+        // The actor-turn scheduler's regen (`0x4776`/`0x4801`): each actor,
+        // on its due turn, rolls `one_to(10) < 2` (10%) to regain
+        // `constitution/6 + 1` hit points, and an independent 10% roll to
+        // regain `intelligence/6 + 1` magic energy, each clamped. (The
+        // `one_to(20) < 11` variant at `0x28448` is the command-compulsion
+        // upkeep, not the normal path.)
+        for actor_index in 0..self.actors.len() {
+            if self.actors[actor_index].hit_points <= 0
+                || self.actors[actor_index].state_flags & ACTOR_STATE_INACTIVE != 0
+            {
+                continue;
+            }
+            if self.rng.one_to(10) < 2 {
+                let actor = &mut self.actors[actor_index];
+                let recovery = i16::from(actor.base_constitution) / 6 + 1;
+                actor.hit_points = (actor.hit_points + recovery).min(actor.max_hit_points);
+            }
+            if self.rng.one_to(10) < 2 {
+                let actor = &mut self.actors[actor_index];
+                let recovery = i16::from(actor.base_intelligence) / 6 + 1;
+                actor.magic_energy = (actor.magic_energy + recovery).min(actor.max_magic_energy);
+            }
         }
         // Detect evil/good aura tick (cb115 `0x214DB`): while the aura child
         // (kind 0x803a/0x803b) holds, re-sweep radius `M/7 + 1` from the

@@ -4161,3 +4161,11 @@ category (addresses confirmed non-game by segment/opcode class):
     activation, which the runtime approximates with the once-per-turn usable
     pick in `monster_cast_ability`. Decoding `041d:0577`'s callback walk is
     the remaining step to exactness.
+
+  - **The actor-turn scheduler's regen (`0x4776`/`0x4801` inside `041d:0577`)
+    — decoded and the runtime regen CORRECTED.** Every actor, on its due
+    turn: `one_to(10) < 2` (10%) → `constitution/6 + 1` hit points, and an
+    independent 10% roll → `intelligence/6 + 1` magic energy, each clamped —
+    for ALL actors, not just the player. The `one_to(20) < 11` formula at
+    `0x28448` is the command-compulsion upkeep only; the runtime previously
+    applied it as the normal regen (now fixed to the scheduler formula).
