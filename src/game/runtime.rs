@@ -1314,6 +1314,16 @@ pub enum CastPromptPayload {
         cast_level: i16,
         inventory: usize,
     },
+    /// cb71 `what object?` — a floor item to telekinese.
+    TelekineseItem {
+        floor_item: usize,
+    },
+    /// cb71 `move where?` — the destination tile (an actor's tile or the
+    /// caster's own).
+    TelekineseDestination {
+        floor_item: usize,
+        target: usize,
+    },
 }
 
 /// A pending cast-command prompt for the session to display.
@@ -2622,6 +2632,37 @@ impl Game {
                 self.cast_touch_prompt(descriptor.descriptor_index, cast_level),
             );
         }
+        // cb71 telekinese (`0x2F267`): `what object?` picks a floor item,
+        // `move where?` picks the destination, then the object relocates
+        // (`0af5:0cd1`).
+        if descriptor.effect_callback_selector == 71 {
+            self.queued_status_messages.push(message);
+            let options: Vec<CastPromptOption> = self
+                .floor_items
+                .iter()
+                .enumerate()
+                .filter(|(_, (x, y, _))| {
+                    let (px, py) = (
+                        self.actors[self.player].x as i32,
+                        self.actors[self.player].y as i32,
+                    );
+                    line_of_sight(&self.map, px, py, *x as i32, *y as i32)
+                })
+                .map(|(index, (_, _, item))| CastPromptOption {
+                    payload: CastPromptPayload::TelekineseItem { floor_item: index },
+                    label: item.display_name(),
+                })
+                .collect();
+            if options.is_empty() {
+                self.creature_turns(1);
+                return CastCommandStep::Blocked(CommandOutcome::blocked("no object there"));
+            }
+            return CastCommandStep::Prompt(CastPrompt {
+                step: CastPromptStep::Touch,
+                prompt: "what object?",
+                options,
+            });
+        }
         // cb89 detect evil/good (`0x23956`): attach a detection aura child to
         // the caster (kind desc +0x15, callback 115, code 0x3f0) and schedule
         // its selector-0x8e removal a flat 30 ticks out; the current actor
@@ -3358,6 +3399,59 @@ impl Game {
         CommandOutcome {
             acted: false,
             message: reports.join("  "),
+        }
+    }
+
+    /// cb71's `move where?` destination pick over the caster and visible
+    /// monsters.
+    pub fn telekinese_destination_prompt(&self, floor_item: usize) -> CastPrompt {
+        let mut options = vec![CastPromptOption {
+            payload: CastPromptPayload::TelekineseDestination {
+                floor_item,
+                target: self.player,
+            },
+            label: "to yourself".to_string(),
+        }];
+        options.extend(
+            self.actors
+                .iter()
+                .enumerate()
+                .filter(|(index, actor)| {
+                    *index != self.player
+                        && actor.hit_points > 0
+                        && actor.state_flags & ACTOR_STATE_INACTIVE == 0
+                        && self.actor_visible_to_player(*index)
+                })
+                .map(|(index, _)| CastPromptOption {
+                    payload: CastPromptPayload::TelekineseDestination {
+                        floor_item,
+                        target: index,
+                    },
+                    label: format!("to the {}", self.actor_display_name(index)),
+                }),
+        );
+        CastPrompt {
+            step: CastPromptStep::Touch,
+            prompt: "move where?",
+            options,
+        }
+    }
+
+    /// Relocate the telekinesed floor item to the destination actor's tile
+    /// (`0af5:0cd1`).
+    pub fn telekinese_move(&mut self, floor_item: usize, target: usize) -> CommandOutcome {
+        let (tx, ty) = (self.actors[target].x, self.actors[target].y);
+        let message = if let Some(entry) = self.floor_items.get_mut(floor_item) {
+            entry.0 = tx;
+            entry.1 = ty;
+            format!("the {} floats away", entry.2.display_name())
+        } else {
+            "no object there".to_string()
+        };
+        self.creature_turns(1);
+        CommandOutcome {
+            acted: false,
+            message,
         }
     }
 

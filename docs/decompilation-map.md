@@ -3982,3 +3982,11 @@ category (addresses confirmed non-game by segment/opcode class):
     the cast command's selection structure over the runtime's Spellbook pages.
     NEXT: decode the body's page-write rules (level/space checks) and wire
     with the CastMenu prompt chain.
+
+  - **cb71 telekinese — player branch (`0x2F3B6`) decoded and wired.** `what
+    object?` (`50a4:0x325`) crosshair-picks a tile; its item chain empty →
+    `no object there` (`50a4:0x33a`); `move where?` (`50a4:0x34a`) picks the
+    destination; the object relocates via `0af5:0cd1`. (The monster branch
+    moves the caster's target's object, decoded earlier.) LIVE: two-step
+    prompt over visible floor items → destination (caster or a visible
+    monster's tile) in `telekinese_destination_prompt`/`telekinese_move`.

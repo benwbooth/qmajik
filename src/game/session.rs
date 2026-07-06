@@ -544,6 +544,21 @@ impl Session {
                 }
                 self.drain_sound_effects(Vec::new())
             }
+            CastPromptPayload::TelekineseItem { floor_item } => {
+                let prompt = self.game.telekinese_destination_prompt(floor_item);
+                self.cast_menu = Some(prompt);
+                self.stage = Stage::CastMenu;
+                Vec::new()
+            }
+            CastPromptPayload::TelekineseDestination { floor_item, target } => {
+                let outcome = self.game.telekinese_move(floor_item, target);
+                self.status = outcome.message;
+                self.stage = Stage::Play;
+                if self.game.player().hit_points <= 0 {
+                    self.stage = Stage::GameOver;
+                }
+                self.drain_sound_effects(Vec::new())
+            }
             CastPromptPayload::Summon { cast_level, family } => {
                 let outcome = self.game.cast_summon(cast_level, family);
                 self.status = outcome.message;
