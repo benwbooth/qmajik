@@ -92,8 +92,7 @@ use crate::game::trace::{
     running_away_status_effect, ClearBlindnessStatusMessage, ConfusedActorTargetLinks,
     FearTurnAwayAffectedActor, FearTurnAwayMessage, HitPointRegenerationMessage, MagicEnergyPool,
     MagicEnergyRestoreMessage, RegeneratingActorHitPoints, RunningAwayFearChildEffectCall,
-    TracePoint, ADVENTURE_EFFECT_CALLBACK_CHARMED_RANDOM_STEP_SELECTOR,
-    ADVENTURE_EFFECT_CALLBACK_CLEAR_BLINDNESS_SELECTOR,
+    TracePoint, ADVENTURE_EFFECT_CALLBACK_CLEAR_BLINDNESS_SELECTOR,
     ADVENTURE_EFFECT_CALLBACK_CONFUSED_RANDOM_STEP_SELECTOR,
     ADVENTURE_EFFECT_CALLBACK_DECAY_TIMED_STATUS_SELECTOR,
     ADVENTURE_EFFECT_CALLBACK_FEAR_TURN_AWAY_SELECTOR,
@@ -134,6 +133,10 @@ pub struct Item {
     pub child_effect_head: Option<usize>,
     pub child_effects: Vec<StackableItemChildEffectRecord>,
     pub actor_death_drop_marker: Option<ActorDeathDropMarker>,
+    /// The book's page/spell chain when this item is a spellbook built by the
+    /// factory at `0xEFAF` (class bits also mirrored in `inventory_flags`
+    /// `0x40`/`0x80`).
+    pub spellbook: Option<Spellbook>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -206,6 +209,7 @@ impl Item {
             child_effect_head,
             child_effects,
             actor_death_drop_marker: None,
+            spellbook: None,
         }
     }
 
@@ -224,6 +228,7 @@ impl Item {
             child_effect_head: None,
             child_effects: Vec::new(),
             actor_death_drop_marker: None,
+            spellbook: None,
         }
     }
 
@@ -907,6 +912,23 @@ struct ActorStatusEffectTemplate {
     /// and the wear-off/extension messages (`"you are no longer as "` + this,
     /// `0x6CEB` / `0x30172`). `None` when the descriptor pointer is null.
     status_name: Option<&'static str>,
+    /// Descriptor byte `+0x00`: spell cast time, added to the caster's
+    /// busy-until word `+0x24` by the cast command (`0x17716`).
+    cast_time: u8,
+    /// Descriptor byte `+0x01`: spell mana cost, checked against and deducted
+    /// from the caster's body `+0x13` (`0x177F7`/`0x1782F`).
+    mana_cost: u8,
+    /// Descriptor byte `+0x02`: spell level, gated against `power/3 + 1`
+    /// (`0x175F2`); also selects the book page the spell is written on.
+    spell_level: u8,
+    /// Descriptor word `+0x0d`: the spell's effect callback selector, installed
+    /// as the spell child's word `+0x0a` by the spellbook factory (`0xF183`) and
+    /// dispatched by the cast completion (`0x17A30`).
+    effect_callback_selector: u16,
+    /// Descriptor far pointer `+0x05/+0x07`: the spell display name (with the
+    /// original's leading space), used by the spell menu, `begin casting X`, and
+    /// the completion announcement.
+    spell_name: Option<&'static str>,
 }
 
 impl ActorStatusEffectTemplate {
@@ -932,6 +954,11 @@ const HEX_HALLUCINATION_STATUS_DESCRIPTOR: ActorStatusEffectTemplate = ActorStat
     removal_timer_scale: 20,
     child_callback_selector: 0,
     status_name: Some("freaked out"),
+    cast_time: 3,
+    mana_cost: 3,
+    spell_level: 8,
+    effect_callback_selector: 117,
+    spell_name: Some(" hallucination"),
 };
 /// cb36 descriptor `0x800b`: a charm/status child. Flags `0x1100` return
 /// early if kind `0x0030` already exists and suppress parameter copy; descriptor word
@@ -939,6 +966,8 @@ const HEX_HALLUCINATION_STATUS_DESCRIPTOR: ActorStatusEffectTemplate = ActorStat
 /// 500` scales the removal-event delay, callback selector `37` is the charmed
 /// random-step callback, and the status name is `"charmed"`.
 /// Kept as a hand-decoded test anchor for the table decode.
+#[cfg(test)]
+use crate::game::trace::ADVENTURE_EFFECT_CALLBACK_CHARMED_RANDOM_STEP_SELECTOR;
 #[cfg(test)]
 const CHARM_STATUS_DESCRIPTOR: ActorStatusEffectTemplate = ActorStatusEffectTemplate {
     descriptor_index: 0x000b,
@@ -949,6 +978,11 @@ const CHARM_STATUS_DESCRIPTOR: ActorStatusEffectTemplate = ActorStatusEffectTemp
     removal_timer_scale: 500,
     child_callback_selector: ADVENTURE_EFFECT_CALLBACK_CHARMED_RANDOM_STEP_SELECTOR,
     status_name: Some("charmed"),
+    cast_time: 1,
+    mana_cost: 2,
+    spell_level: 1,
+    effect_callback_selector: 117,
+    spell_name: Some(" charm monster"),
 };
 
 /// The number of valid status/effect descriptors in the stride-33 table at
@@ -984,17 +1018,16 @@ fn decode_status_descriptor(load_image: &[u8], index: u16) -> ActorStatusEffectT
     let word = |offset: usize| -> u16 {
         u16::from_le_bytes([load_image[record + offset], load_image[record + offset + 1]])
     };
-    let message_offset = word(0x1b);
-    let message_segment = word(0x1d);
-    let status_name = if message_segment == 0 && message_offset == 0 {
-        None
-    } else {
-        let flat = usize::from(message_segment) * 16 + usize::from(message_offset);
+    let leaked_string = |segment: u16, offset: u16| -> Option<&'static str> {
+        if segment == 0 && offset == 0 {
+            return None;
+        }
+        let flat = usize::from(segment) * 16 + usize::from(offset);
         let end = load_image[flat..]
             .iter()
             .position(|&byte| byte == 0)
             .map(|len| flat + len)
-            .expect("descriptor message string is NUL-terminated");
+            .expect("descriptor string is NUL-terminated");
         let name = String::from_utf8_lossy(&load_image[flat..end]).into_owned();
         Some(&*Box::leak(name.into_boxed_str()))
     };
@@ -1006,7 +1039,12 @@ fn decode_status_descriptor(load_image: &[u8], index: u16) -> ActorStatusEffectT
         actor_flag_mask_or_effect_code: word(0x17),
         removal_timer_scale: word(0x19),
         child_callback_selector: word(0x1f),
-        status_name,
+        status_name: leaked_string(word(0x1d), word(0x1b)),
+        cast_time: load_image[record],
+        mana_cost: load_image[record + 0x01],
+        spell_level: load_image[record + 0x02],
+        effect_callback_selector: word(0x0d),
+        spell_name: leaked_string(word(0x07), word(0x05)),
     }
 }
 
@@ -1017,6 +1055,130 @@ fn actor_status_effect_template_by_descriptor_index(
     status_descriptor_table()
         .get(usize::from(descriptor_index))
         .copied()
+}
+
+/// The original load image, shared by the table decoders below.
+fn original_load_image() -> &'static [u8] {
+    use std::sync::OnceLock;
+    static IMAGE: OnceLock<&'static [u8]> = OnceLock::new();
+    IMAGE.get_or_init(|| {
+        let data: &[u8] = include_bytes!("../../original/game/qmajik/MAJIK.EXE");
+        let info = crate::original::mz::MzInfo::parse(data).expect("original MAJIK.EXE MZ header");
+        &data[info.header_bytes..info.file_image_bytes.min(data.len())]
+    })
+}
+
+/// Spellbook class bits: the factory argument (`0xEFAF` `arg_06`) shifted left
+/// by 6 becomes the book's flag word `+0x10` bits — divine `0x40` (readable
+/// with variant `+0x2e & 0x8`), arcane `0x80` (variant `+0x2e & 0x10`).
+pub const SPELLBOOK_CLASS_DIVINE: u16 = 0x1;
+pub const SPELLBOOK_CLASS_ARCANE: u16 = 0x2;
+/// Variant definition word `+0x2e` caster bits, gating the cast command
+/// (`0x173AA`) and the spawn-time book grant (`0x11FB6`/`0x11FF7`).
+pub const VARIANT_PROFILE_CASTS_DIVINE: u16 = 0x8;
+pub const VARIANT_PROFILE_CASTS_ARCANE: u16 = 0x10;
+/// Number of page records the spellbook factory creates (`0xF034`: `di = 8`).
+pub const SPELLBOOK_PAGE_COUNT: usize = 8;
+
+/// One spell written on a spellbook page: a child record `{kind 0x8000|index,
+/// +0x10 = descriptor +0x0b, +0x12 = the book's clamped max level, +0x0e =
+/// 0x464, +0x0a = descriptor +0x0d}` (`0xF162`..`0xF19A`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct SpellbookSpell {
+    pub descriptor_index: u16,
+    /// The spell child's word `+0x12` (the factory's clamped max-level arg).
+    pub magnitude: i16,
+}
+
+/// One spellbook page: a spawned page object holding a kind-`0x94` marker with
+/// `+0x12` = the level label index (0..6 = `level 1 spells`..`level 7 spells`;
+/// the 8th page's marker 7 reuses the ` Priest Prayerbook` label — an original
+/// quirk of the shared `40ae:423a` table).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SpellbookPage {
+    /// The kind-`0x94` marker word `+0x12` (page level - 1).
+    pub level_marker: u8,
+    pub spells: Vec<SpellbookSpell>,
+}
+
+/// A spellbook: the book item's class flags plus its page chain (`0xEFAF`).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Spellbook {
+    /// Book flag word `+0x10` class bits (`0x40` divine / `0x80` arcane).
+    pub class_flags: u16,
+    pub pages: Vec<SpellbookPage>,
+}
+
+/// The class spell lists the factory draws from: divine at `4ff0:0x56`,
+/// arcane at `4ff0:0xb4`, word entries of descriptor indices, `0xff`-terminated.
+fn spellbook_class_spell_indices(class_bit: u16) -> &'static [u16] {
+    use std::sync::OnceLock;
+    static LISTS: OnceLock<(Vec<u16>, Vec<u16>)> = OnceLock::new();
+    let (divine, arcane) = LISTS.get_or_init(|| {
+        let image = original_load_image();
+        let decode = |flat: usize| -> Vec<u16> {
+            let mut indices = Vec::new();
+            let mut offset = flat;
+            loop {
+                let value = u16::from_le_bytes([image[offset], image[offset + 1]]);
+                if value == 0xff {
+                    break;
+                }
+                indices.push(value);
+                offset += 2;
+            }
+            indices
+        };
+        (decode(0x4FF00 + 0x56), decode(0x4FF00 + 0xb4))
+    });
+    if class_bit == SPELLBOOK_CLASS_DIVINE {
+        divine
+    } else {
+        arcane
+    }
+}
+
+/// The `40ae:423a` page/book label table: 0..6 = `level N spells`, 7 =
+/// ` Priest Prayerbook`, 8 = ` Mage Grimoire`.
+fn spellbook_label(index: usize) -> &'static str {
+    use std::sync::OnceLock;
+    static LABELS: OnceLock<Vec<&'static str>> = OnceLock::new();
+    LABELS.get_or_init(|| {
+        let image = original_load_image();
+        (0..9)
+            .map(|label_index| {
+                let entry = 0x40AE0 + 0x423a + label_index * 4;
+                let offset = u16::from_le_bytes([image[entry], image[entry + 1]]);
+                let segment = u16::from_le_bytes([image[entry + 2], image[entry + 3]]);
+                let flat = usize::from(segment) * 16 + usize::from(offset);
+                let end = flat
+                    + image[flat..]
+                        .iter()
+                        .position(|&byte| byte == 0)
+                        .expect("label string is NUL-terminated");
+                &*Box::leak(
+                    String::from_utf8_lossy(&image[flat..end])
+                        .into_owned()
+                        .into_boxed_str(),
+                )
+            })
+            .collect()
+    })[index]
+}
+
+/// Variant definition word `+0x2e` for a monster family variant, read from the
+/// group table at flat `0x48E94` (kind record: variants far ptr `+0`, 50-byte
+/// records). Bit 0 is the scaled-profile flag already in `monsters.rs`; bits
+/// `0x8`/`0x10` are the caster-class bits.
+pub fn variant_profile_flags_word_2e(kind: u8, variant: u8) -> u16 {
+    let image = original_load_image();
+    let group = 0x48E94 + usize::from(kind) * 12;
+    let variants_offset = u16::from_le_bytes([image[group], image[group + 1]]);
+    let variants_segment = u16::from_le_bytes([image[group + 2], image[group + 3]]);
+    let record = usize::from(variants_segment) * 16
+        + usize::from(variants_offset)
+        + usize::from(variant) * 0x32;
+    u16::from_le_bytes([image[record + 0x2e], image[record + 0x2e + 1]])
 }
 
 /// Status application message prefixes (`0x2FFCC` tail of the cb36 applier):
@@ -1460,7 +1622,81 @@ impl Game {
         for _ in 0..5 {
             game.grant_starting_item_from_variant_pool(1, STARTING_LATE_JEWELRY_VARIANTS);
         }
+        // Spawn-time book grant (`0x11FB3`..`0x12035`): a variant with caster
+        // bit `+0x2e & 0x8` gets a divine prayerbook, `& 0x10` an arcane
+        // grimoire, each built at max level `power/3 + 1` and put in the pack.
+        let profile = variant_profile_flags_word_2e(0, class as u8);
+        let book_level = i16::from(game.actors[game.player].save_stat) / 3 + 1;
+        if profile & VARIANT_PROFILE_CASTS_DIVINE != 0 {
+            let book = game.build_spellbook(SPELLBOOK_CLASS_DIVINE, book_level);
+            game.inventory.push(book);
+        }
+        if profile & VARIANT_PROFILE_CASTS_ARCANE != 0 {
+            let book = game.build_spellbook(SPELLBOOK_CLASS_ARCANE, book_level);
+            game.inventory.push(book);
+        }
         game
+    }
+
+    /// The spellbook factory (`0xEFAF`): spawn a book item with class flag word
+    /// `+0x10 |= 1 | (class_bits << 6)`, a title marker (label 7 ` Priest
+    /// Prayerbook` for divine, 8 ` Mage Grimoire` for arcane), and 8 pages with
+    /// kind-`0x94` level markers 0..7. Pages below the clamped max level are
+    /// filled from the class spell list: each list spell whose descriptor level
+    /// `+0x02` equals `page_level + 1` is written with probability
+    /// `one_to(100) > 50`, carrying the clamped max level as its magnitude.
+    fn build_spellbook(&mut self, class_bits: u16, max_level: i16) -> Item {
+        let title_label_index = if class_bits & SPELLBOOK_CLASS_DIVINE != 0 {
+            7
+        } else {
+            8
+        };
+        let clamped_level = max_level.min(7);
+        let mut pages: Vec<SpellbookPage> = (0..SPELLBOOK_PAGE_COUNT)
+            .map(|marker| SpellbookPage {
+                level_marker: marker as u8,
+                spells: Vec::new(),
+            })
+            .collect();
+        for page_index in 0..clamped_level.max(0) as usize {
+            let page_level = page_index as u8 + 1;
+            for &class_bit in &[SPELLBOOK_CLASS_DIVINE, SPELLBOOK_CLASS_ARCANE] {
+                if class_bits & class_bit == 0 {
+                    continue;
+                }
+                for &spell_index in spellbook_class_spell_indices(class_bit) {
+                    let Some(descriptor) =
+                        actor_status_effect_template_by_descriptor_index(spell_index as i16)
+                    else {
+                        continue;
+                    };
+                    if descriptor.spell_level != page_level {
+                        continue;
+                    }
+                    // `0xF134`: each matching spell has a `one_to(100) > 50`
+                    // inclusion roll.
+                    if self.rng.one_to(100) > 50 {
+                        pages[page_index].spells.push(SpellbookSpell {
+                            descriptor_index: spell_index,
+                            magnitude: clamped_level,
+                        });
+                    }
+                }
+            }
+        }
+        let mut book = Item::plain(
+            4,
+            0,
+            b'@',
+            spellbook_label(title_label_index).trim_start(),
+            clamped_level,
+        );
+        book.inventory_flags = 1 | (class_bits << 6);
+        book.spellbook = Some(Spellbook {
+            class_flags: class_bits << 6,
+            pages,
+        });
+        book
     }
 
     pub fn with_original_spawn_tables(
@@ -5248,7 +5484,13 @@ mod tests {
     #[test]
     fn starting_inventory_uses_recovered_creation_pools() {
         let game = Game::new_level(0x1234);
-        assert_eq!(game.inventory.len(), 15);
+        // 15 rolled items, plus the class spellbooks granted to caster classes.
+        let books = game
+            .inventory
+            .iter()
+            .filter(|item| item.spellbook.is_some())
+            .count();
+        assert_eq!(game.inventory.len(), 15 + books);
         assert_eq!(game.inventory[0].kind, 2);
         assert!(game.inventory[1..5].iter().all(|item| item.kind == 3));
 
@@ -5271,6 +5513,7 @@ mod tests {
         assert!(game
             .inventory
             .iter()
+            .filter(|item| item.spellbook.is_none())
             .all(|item| (23..=30).contains(&item.magnitude)));
     }
 
@@ -7453,6 +7696,118 @@ mod tests {
     }
 
     #[test]
+    fn spell_lists_and_labels_decode_from_original_tables() {
+        let divine = spellbook_class_spell_indices(SPELLBOOK_CLASS_DIVINE);
+        let arcane = spellbook_class_spell_indices(SPELLBOOK_CLASS_ARCANE);
+        assert_eq!(divine.len(), 46);
+        assert_eq!(arcane.len(), 46);
+        // Divine opens with detect monster (0x03); arcane with magic mapping (0x00).
+        assert_eq!(divine[0], 0x03);
+        assert_eq!(arcane[0], 0x00);
+        let missile = actor_status_effect_template_by_descriptor_index(0x05).unwrap();
+        assert_eq!(missile.spell_name, Some(" magic missle"));
+        assert_eq!(missile.spell_level, 1);
+        assert_eq!(missile.mana_cost, 2);
+        assert_eq!(missile.cast_time, 1);
+        assert_eq!(missile.effect_callback_selector, 135);
+        assert_eq!(spellbook_label(7), " Priest Prayerbook");
+        assert_eq!(spellbook_label(8), " Mage Grimoire");
+        assert_eq!(spellbook_label(0), "level 1 spells");
+    }
+
+    #[test]
+    fn spellbook_factory_builds_pages_and_class_flags() {
+        let mut game = Game::new_level(0x1234);
+        let book = game.build_spellbook(SPELLBOOK_CLASS_ARCANE, 7);
+        assert_eq!(book.inventory_flags, 1 | 0x80);
+        assert_eq!(book.name, "Mage Grimoire");
+        let spellbook = book.spellbook.as_ref().unwrap();
+        assert_eq!(spellbook.class_flags, 0x80);
+        assert_eq!(spellbook.pages.len(), SPELLBOOK_PAGE_COUNT);
+        // Every written spell is an arcane-list spell of the page's level with
+        // the clamped max level as its magnitude; the 8th page (marker 7)
+        // always stays empty (no level-8 spells exist).
+        for page in &spellbook.pages {
+            for spell in &page.spells {
+                let descriptor =
+                    actor_status_effect_template_by_descriptor_index(spell.descriptor_index as i16)
+                        .unwrap();
+                assert_eq!(descriptor.spell_level, page.level_marker + 1);
+                assert_eq!(spell.magnitude, 7);
+                assert!(spellbook_class_spell_indices(SPELLBOOK_CLASS_ARCANE)
+                    .contains(&spell.descriptor_index));
+            }
+        }
+        assert!(spellbook.pages[7].spells.is_empty());
+        // With ~50% inclusion odds across 47 spells, a level-7 book is never
+        // empty for this seed.
+        let total: usize = spellbook.pages.iter().map(|page| page.spells.len()).sum();
+        assert!(total > 0, "factory wrote no spells");
+
+        // A max_level below 7 leaves the higher pages unfilled.
+        let low = game.build_spellbook(SPELLBOOK_CLASS_DIVINE, 2);
+        let low_book = low.spellbook.as_ref().unwrap();
+        assert!(low_book.pages[2..]
+            .iter()
+            .all(|page| page.spells.is_empty()));
+        for page in &low_book.pages[..2] {
+            for spell in &page.spells {
+                assert_eq!(spell.magnitude, 2);
+            }
+        }
+    }
+
+    #[test]
+    fn caster_classes_start_with_their_class_book() {
+        // Variant +0x2e caster bits from the original table: mage (variant 2)
+        // has the arcane bit, priest (12) divine, bishop (20) both,
+        // fighter (1) neither.
+        assert_eq!(
+            variant_profile_flags_word_2e(0, 2) & 0x18,
+            VARIANT_PROFILE_CASTS_ARCANE
+        );
+        assert_eq!(
+            variant_profile_flags_word_2e(0, 12) & 0x18,
+            VARIANT_PROFILE_CASTS_DIVINE
+        );
+        assert_eq!(
+            variant_profile_flags_word_2e(0, 20) & 0x18,
+            VARIANT_PROFILE_CASTS_DIVINE | VARIANT_PROFILE_CASTS_ARCANE
+        );
+        assert_eq!(variant_profile_flags_word_2e(0, 1) & 0x18, 0);
+
+        // Any generated player either casts (book in pack matching its class
+        // bits) or does not (no book).
+        for seed in [0x1234u32, 0x9999, 0x4242, 0xabcd, 0x1111, 0x7777] {
+            let game = Game::new_level(seed);
+            let profile = variant_profile_flags_word_2e(0, game.player().actor_variant) & 0x18;
+            let books: Vec<&Item> = game
+                .inventory
+                .iter()
+                .filter(|item| item.spellbook.is_some())
+                .collect();
+            let mut expected = 0;
+            if profile & VARIANT_PROFILE_CASTS_DIVINE != 0 {
+                expected += 1;
+                assert!(books.iter().any(
+                    |book| book.inventory_flags & 0x40 != 0 && book.name == "Priest Prayerbook"
+                ));
+            }
+            if profile & VARIANT_PROFILE_CASTS_ARCANE != 0 {
+                expected += 1;
+                assert!(books
+                    .iter()
+                    .any(|book| book.inventory_flags & 0x80 != 0 && book.name == "Mage Grimoire"));
+            }
+            assert_eq!(books.len(), expected, "seed {seed:#x}");
+            // The grant level is power/3 + 1 = 20/3 + 1 = 7 for the L20 player.
+            for book in books {
+                assert_eq!(book.magnitude, 7);
+            }
+        }
+    }
+
+    #[test]
     fn extension_status_folds_magnitude_and_decrements_by_scheduled_events() {
         // Extension statuses (descriptor `+0x09 & 0x2`, e.g. 0x8066 "courageous")
         // fold each application into one child and schedule a selector-0xae
@@ -7469,6 +7824,11 @@ mod tests {
             removal_timer_scale: 20,
             child_callback_selector: 0,
             status_name: Some("courageous"),
+            cast_time: 3,
+            mana_cost: 1,
+            spell_level: 8,
+            effect_callback_selector: 117,
+            spell_name: Some(" resist fear"),
         };
 
         let first = game.apply_actor_status_effect_template(game.player, template, 5);
@@ -7534,6 +7894,11 @@ mod tests {
             removal_timer_scale: 1,
             child_callback_selector: 0,
             status_name: None,
+            cast_time: 0,
+            mana_cost: 0,
+            spell_level: 0,
+            effect_callback_selector: 0,
+            spell_name: None,
         };
 
         let msg = game.apply_actor_status_effect_template(game.player, blind_template, 20);
