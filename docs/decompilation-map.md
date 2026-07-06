@@ -5029,3 +5029,12 @@ category (addresses confirmed non-game by segment/opcode class):
     stack decrements (throw_split_stackable_item semantics on the runtime
     model). Remaining: the exact weight source (unit model stands in) and
     the hand-slot 0x3eb visual check (loadout-thrown items).
+
+  - **AUDIT: three stubbed commands hide full systems (task #20).** INVOKE
+    (`Invoke what?` `0x4c9bd` — item powers), YELL (`yell at who?`
+    `0x4f94a` — targeted, likely ally commands), and PARLEY (a complete
+    negotiation flow: selection, self/distance/intelligence gates,
+    `monster will parley!`, the `PARLEY MONSTER` screen, and break-off) —
+    all present in the original's strings with no runtime implementation
+    beyond one-line stubs. Task #20 carries the decode-and-wire work with
+    the string anchors.
