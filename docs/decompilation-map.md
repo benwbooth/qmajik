@@ -5080,3 +5080,12 @@ category (addresses confirmed non-game by segment/opcode class):
     reveals the printer), or relocation-aware xref tooling. The earlier
     "calendar anchors at 0x1995d.." were false positives (equipment-
     readout pushes with coincidental offsets) — corrected here.
+
+  - **AUDIT: monster equipment is an absent subsystem.** The composer's
+    hands readout (`it has a X in its right hand` / `left hand`) and the
+    original's monster weapon bonuses imply monsters spawn with equipped
+    items (the loadout chains the death-drops derive from); the runtime's
+    monsters carry no loadout (loadout_head never populated) — the drop
+    tables approximate the OUTCOME but not the in-life display or combat
+    contributions. The spawn-time equipment assignment (which variants get
+    what) is the pinned decode for this surface.
