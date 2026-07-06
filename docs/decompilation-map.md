@@ -4602,3 +4602,12 @@ category (addresses confirmed non-game by segment/opcode class):
     applicator). Mend ADDS `50 - one_to(50 - M)` to the item condition byte
     (`+0xa`; preset-10 probe: 10 -> 38 with the single decoded draw) —
     matching the runtime's saturating add exactly.
+
+  - **cb57 the on-hit poison applicator (`0x245B8`) — decoded and wired.**
+    A connected hit with a poisoned weapon (the cb14 kind-0x4c child)
+    poisons the victim: a kind-0x32 resist child refuses (`you resist the
+    poison` / monster variant `0x5b3`); otherwise the victim gains
+    {kind 0x4c, code 0x3fe, magnitude = the weapon child's M} with a
+    selector-0x8e scheduled removal, announced `you are poisoned` /
+    `it is poisoned` (`4f0f:0x58c/0x579`). A poisoned weapon therefore BOTH
+    corrodes (the existing plan) and poisons — the missing half now live.

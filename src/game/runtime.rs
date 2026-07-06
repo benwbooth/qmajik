@@ -6899,6 +6899,66 @@ impl Game {
                 &mut hit_roll_1_to_100,
             );
         weapon_messages.extend(descriptor_messages);
+        // cb57 (`0x245B8`): a connected hit with a POISONED weapon (the
+        // kind-0x4c child from cb14) poisons the victim — a kind-0x32
+        // resist child refuses (`you resist the poison` / the monster
+        // variant); otherwise the victim gains {kind 0x4c, code 0x3fe,
+        // magnitude = the weapon child's M} with a selector-0x8e scheduled
+        // removal, announced `you are poisoned` / `it is poisoned`.
+        if attacker == self.player {
+            let weapon_poison = self
+                .player_loadout
+                .slot_item(PlayerLoadoutSlot::RightHand)
+                .and_then(|(_, weapon)| {
+                    weapon
+                        .child_effects
+                        .iter()
+                        .find(|effect| effect.effect_kind == 0x004c)
+                        .map(|effect| effect.effect_magnitude as i16)
+                });
+            if let Some(poison_m) = weapon_poison {
+                let resisted = self.actors[defender]
+                    .child_effects
+                    .iter()
+                    .any(|effect| effect.kind == 0x0032);
+                if resisted {
+                    weapon_messages.push(if defender_is_player {
+                        "you resist the poison".to_string()
+                    } else {
+                        "it resists the poison".to_string()
+                    });
+                } else {
+                    let record_id = self.next_child_record_id;
+                    self.next_child_record_id += 1;
+                    self.actors[defender].child_effects.push(ChildEffect {
+                        kind: 0x004c,
+                        callback_selector: 0,
+                        pending_target_record_index: None,
+                        active_target_record_index: None,
+                        code: 0x03fe,
+                        parameter: 0,
+                        magnitude: poison_m,
+                        record_id,
+                        status_companion: None,
+                        state_flags_to_clear: 0,
+                        status_flags_to_clear: 0,
+                    });
+                    let delay = (poison_m as u16).wrapping_mul(0x26).wrapping_add(10);
+                    self.schedule_status_event(ScheduledStatusEvent {
+                        fire_tick: self.world_tick.wrapping_add(delay),
+                        selector: STATUS_REMOVAL_NORMAL_EVENT_SELECTOR,
+                        source_actor: defender,
+                        status_child_record_id: record_id,
+                        decrement: 0,
+                    });
+                    weapon_messages.push(if defender_is_player {
+                        "you are poisoned".to_string()
+                    } else {
+                        "it is poisoned".to_string()
+                    });
+                }
+            }
+        }
         let (damage_after_protective_item, defense_messages) = self
             .apply_connected_melee_protective_item_damage_adjustment(
                 defender,
@@ -10250,9 +10310,13 @@ mod tests {
         let outcome = game.resolve_melee_with_rolls(game.player, defender, false, || 1, || 20);
 
         assert!(outcome.hit);
+        // A poisoned weapon BOTH corrodes and poisons the victim (cb57).
         assert_eq!(
             outcome.weapon_messages,
-            vec![MELEE_WEAPON_POISON_CORROSION_MESSAGE.to_string()]
+            vec![
+                MELEE_WEAPON_POISON_CORROSION_MESSAGE.to_string(),
+                "it is poisoned".to_string()
+            ]
         );
         assert_eq!(
             game.take_queued_sound_selectors(),
