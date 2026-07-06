@@ -4244,3 +4244,13 @@ category (addresses confirmed non-game by segment/opcode class):
     status therefore grants the aim prompt and the `sorry...` validation, and
     the teleport still randomizes — an original Quick-edition quirk, wired
     exactly (prompt -> validate -> random relocate).
+
+  - **The random-placement distribution (`0xCDD0`) — DECODED and the runtime
+    corrected to the exact rolls.** The placement service (also accepting
+    explicit coordinates when the caller passes them): `x = one_to(0x63)`
+    (1..99), `y = one_to(0x31)` (1..49), bounds-checked (`74e:2374`) and
+    retried until the tile validates (unbounded retry). Also resolved:
+    `041d:32ee` with code `0x3ee` is the RENDER-REMOVAL service (trace.rs's
+    `EMPTY_RECORD_REMOVAL_RENDER_CODE`) erasing the actor's old screen
+    presence — not the placement. The runtime teleports now roll the exact
+    one_to(0x63)/one_to(0x31) distribution.

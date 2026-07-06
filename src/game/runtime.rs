@@ -3460,9 +3460,11 @@ impl Game {
         }
         self.pending_controlled_teleport = false;
         let victim_name = self.actor_display_name(victim);
-        for _ in 0..200 {
-            let x = self.rng.one_to(MAP_WIDTH as u16 - 2) as i32;
-            let y = self.rng.one_to(MAP_HEIGHT as u16 - 2) as i32;
+        // The decoded placement rolls (`0xCDD0`): `x = one_to(0x63)` (1..99),
+        // `y = one_to(0x31)` (1..49), retrying until the tile validates.
+        for _ in 0..10_000 {
+            let x = self.rng.one_to(0x63) as i32;
+            let y = self.rng.one_to(0x31) as i32;
             if self.tile_enterable(x, y) {
                 let old = (self.actors[victim].x, self.actors[victim].y);
                 self.actors[victim].x = x as u8;
@@ -3477,9 +3479,9 @@ impl Game {
                     let count = scattered.len();
                     for item in scattered {
                         let mut spot = old;
-                        for _ in 0..200 {
-                            let ix = self.rng.one_to(MAP_WIDTH as u16 - 2) as i32;
-                            let iy = self.rng.one_to(MAP_HEIGHT as u16 - 2) as i32;
+                        for _ in 0..10_000 {
+                            let ix = self.rng.one_to(0x63) as i32;
+                            let iy = self.rng.one_to(0x31) as i32;
                             if self.tile_enterable(ix, iy) {
                                 spot = (ix as u8, iy as u8);
                                 break;
