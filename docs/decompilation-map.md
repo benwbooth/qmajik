@@ -4650,3 +4650,15 @@ category (addresses confirmed non-game by segment/opcode class):
     against the Rust generate_level with the identical seed gives the
     single strongest whole-system differential available: byte-identical
     maps would verify the entire mapgen translation at once.
+
+  - **Mapgen differential — diagnosis update.** The generator does NOT exit
+    early; it spins at the feature-placement loop (`0x91B0`: roll
+    `x = rand%0x60+2, y = rand%0x2e+2`, require tile `word6 == 2` plus a
+    second adjacent-tile condition, retry forever) because the carve phase
+    produced only 62 floor tiles. Next chase: why the carve under-produces —
+    candidates: a stubbed helper the carve consults (timer `3fde:000f`
+    returning nothing), a DS-`409f` parameter the harness should not have
+    left at image-default, or the layout-roll branch needing a work-buffer
+    init the prologue expects from its caller. The trace harness
+    (tools/oracle_mapgen_trace.py) and the region-seed roll decode
+    (`0x918A`: five `rand%9+1` direction seeds rejecting 5) are in place.
