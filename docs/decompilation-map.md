@@ -4894,3 +4894,14 @@ category (addresses confirmed non-game by segment/opcode class):
     simplification. The `0x8b1e` full-body read and rewrite is the pinned
     next step; the instrument then re-verifies and moves to the next
     non-matching body.
+
+  - **Kind-7 body (`0x8b1e`) — structure matches through the arms; two
+    gaps found.** The Rust thick_tunnel's skeleton (length one_to(5)+5,
+    dir one_to(9) reroll-5, four wedge arms rotated 90° via the double
+    ring lookup `[4057:0x38]`) matches the original exactly. The draw
+    drift therefore lives in (1) the WEDGE body itself (`74e:16ea` =
+    `0x8BCA`, kind 4's body too — its internal rolls under-consume in the
+    Rust), and (2) a MISSING TAIL: after the arms the original calls
+    `0d01:172c(cx, cy, depth/0x14 + 1, depth)` — an object/lair placement
+    at the star's center absent from the Rust. Both are the pinned next
+    reads (fixing the wedge fixes kinds 4 and 7 at once).
