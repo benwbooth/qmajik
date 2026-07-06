@@ -1466,6 +1466,10 @@ pub enum CastPromptPayload {
     NameItem {
         index: usize,
     },
+    /// The name command's `name (m)onster` answer.
+    NameMonster {
+        actor: usize,
+    },
     /// Bash/kick direction answer.
     StrikeDirection {
         dx: i32,
@@ -1516,6 +1520,8 @@ pub struct ActorRecord {
     pub actor_type: u8,
     /// Type sub-variant (`+0x27`).
     pub actor_variant: u8,
+    /// A player-assigned custom name (the `name (m)onster` command).
+    pub custom_name: Option<String>,
     /// Rolled save/resistance attribute (`+0x28`).
     pub save_stat: u8,
     /// Rolled potency attribute (`+0x2a`).
@@ -1611,6 +1617,7 @@ impl ActorRecord {
         Self {
             actor_type,
             actor_variant: 0,
+            custom_name: None,
             save_stat: 0,
             potency_stat: 0,
             x,
@@ -7703,6 +7710,9 @@ impl Game {
             return "you".to_string();
         }
         let a = &self.actors[idx];
+        if let Some(name) = &a.custom_name {
+            return name.clone();
+        }
         if let Some(fam) = MONSTER_FAMILIES.get(a.actor_type as usize) {
             return fam
                 .variants

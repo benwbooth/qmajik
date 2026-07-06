@@ -59,9 +59,10 @@ pub enum Stage {
 /// The live runtime state the loop mutates each turn.
 pub struct Session {
     pub stage: Stage,
-    /// The `name` command's pending target (inventory index) and the typed
-    /// buffer while in Stage::NameEntry.
+    /// The `name` command's pending target and the typed buffer while in
+    /// Stage::NameEntry. `name_target_is_actor` selects monster vs item.
     pub name_target: Option<usize>,
+    pub name_target_is_actor: bool,
     pub name_buffer: String,
     /// The live game: generated level + actor store + player.
     game: Game,
@@ -118,6 +119,7 @@ impl Session {
         Ok(Self {
             stage: Stage::Title,
             name_target: None,
+            name_target_is_actor: false,
             name_buffer: String::new(),
             game,
             tiles,
@@ -640,6 +642,14 @@ impl Session {
             }
             CastPromptPayload::NameItem { index } => {
                 self.name_target = Some(index);
+                self.name_target_is_actor = false;
+                self.name_buffer.clear();
+                self.stage = Stage::NameEntry;
+                Vec::new()
+            }
+            CastPromptPayload::NameMonster { actor } => {
+                self.name_target = Some(actor);
+                self.name_target_is_actor = true;
                 self.name_buffer.clear();
                 self.stage = Stage::NameEntry;
                 Vec::new()
@@ -1223,7 +1233,7 @@ pub fn run(source_dir: impl AsRef<Path>, scale: u32) -> Result<(), String> {
                                 // `name what? ` — the wired half names pack
                                 // items (monster naming needs a per-actor
                                 // name field, a later slice).
-                                let options: Vec<CastPromptOption> = session
+                                let mut options: Vec<CastPromptOption> = session
                                     .game
                                     .inventory
                                     .iter()
@@ -1233,6 +1243,12 @@ pub fn run(source_dir: impl AsRef<Path>, scale: u32) -> Result<(), String> {
                                         label: item.display_name(),
                                     })
                                     .collect();
+                                for (actor, label) in session.game.parley_targets() {
+                                    options.push(CastPromptOption {
+                                        payload: CastPromptPayload::NameMonster { actor },
+                                        label: format!("monster: {label}"),
+                                    });
+                                }
                                 if options.is_empty() {
                                     session.status = "name what? ".to_string();
                                 } else {
@@ -1254,7 +1270,12 @@ pub fn run(source_dir: impl AsRef<Path>, scale: u32) -> Result<(), String> {
                         if let Some(index) = session.name_target.take() {
                             let name = session.name_buffer.trim().to_string();
                             if !name.is_empty() {
-                                if let Some(item) = session.game.inventory.get_mut(index) {
+                                if session.name_target_is_actor {
+                                    if let Some(actor) = session.game.actors.get_mut(index) {
+                                        actor.custom_name = Some(name.clone());
+                                        session.status = format!("named: {name}");
+                                    }
+                                } else if let Some(item) = session.game.inventory.get_mut(index) {
                                     item.name = name.clone();
                                     session.status = format!("named: {name}");
                                 }
@@ -1319,6 +1340,7 @@ mod tests {
         let session = Session {
             stage: Stage::Play,
             name_target: None,
+            name_target_is_actor: false,
             name_buffer: String::new(),
             game: Game::new_populated_level(0x1234),
             tiles: Vec::new(),
@@ -1357,6 +1379,7 @@ mod tests {
         let mut session = Session {
             stage: Stage::Play,
             name_target: None,
+            name_target_is_actor: false,
             name_buffer: String::new(),
             game: Game::new_level(0x1234),
             tiles: Vec::new(),
