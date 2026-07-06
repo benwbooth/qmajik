@@ -4149,3 +4149,15 @@ category (addresses confirmed non-game by segment/opcode class):
     standing in a pool reads `you are in a pool!` (sound 11) + the depth-tier
     wading message per cb17's decoded tiers; cb17's deeper drowning tail is
     the remaining hazard read.
+
+  - **Monster ability cadence — located.** The creature position processor
+    (`0x1E4E9`) is direction-table pathfinding (`[cs:0x19cd]` offset tables,
+    `[4057:0x3a]` deltas, terrain-2 walkability) — the step-selection logic
+    already ported as `plan_directional_actor_step`. The ability-usage cadence
+    therefore lives in the actor-turn scheduler (`041d:0577`) walking each
+    actor's child records and firing their per-turn callback selectors (the
+    same dispatch the charmed/confused/fear children use, each with its own
+    activation roll) — the faithful cadence architecture is per-child
+    activation, which the runtime approximates with the once-per-turn usable
+    pick in `monster_cast_ability`. Decoding `041d:0577`'s callback walk is
+    the remaining step to exactness.
