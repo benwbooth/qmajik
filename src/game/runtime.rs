@@ -480,10 +480,9 @@ pub struct Game {
     /// The global turn tick (`[4057:0x11e]`) — the scheduler acts each actor on the
     /// tick matching its `sched_next`, pacing fast vs slow monsters.
     pub world_tick: u16,
-    /// The player's accumulated experience (body `+0x14/+0x16` dword), awarded per
-    /// kill. Levelling needs the `progression.rs` threshold, which at level 20 is
-    /// millions of XP — a single depth-75 level never reaches it (faithful to the
-    /// one-level game) — so this tracks/displays progress rather than levelling.
+    /// The player's accumulated experience (body `+0x14/+0x16` dword), awarded
+    /// per eligible player kill and then checked against the recovered
+    /// progression threshold table for advancement.
     pub experience: u32,
 }
 
