@@ -4586,3 +4586,11 @@ category (addresses confirmed non-game by segment/opcode class):
     magnitude on the roll side (a stronger fear is harder to resist); fixed
     and verified across 20 seeded boundary cases against the executing
     original.
+
+  - **Oracle coverage: cb28 remove-fear (`0x24AC1`) + cb78 clear-blindness
+    (`0x27BE5`) (tools/oracle_cure_leaves_check.py).** Remove-fear reduces
+    the kind-0x38 child by M (raw subtract — m=25 vs fear 20 leaves -5
+    before the stubbed removal, matching the runtime's subtract-then-remove
+    at <= 0); clear-blindness clears the status `+0x30 & 0x80` bit exactly,
+    with the not-blind case a no-op. Both agree with the runtime's wired
+    models on every case.
