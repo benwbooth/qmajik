@@ -1437,6 +1437,22 @@ translation.
   live runtime bridge for the `0f48:1c2b` special defeated-kind/archetype rule.
   Defeating kind `0`, archetype `0x11` now clears only the recovered player
   status bit `+0x30 & 0x04`, preserving unrelated status bits.
+- `qmajik::game::runtime::Game::apply_actor_death_carried_inventory_cleanup`:
+  live runtime bridge for the carried-inventory head cleanup at
+  `0f48:1c4b..1c85`. The original places the defeated actor's `+18/+1a` chain
+  head at the death position via `0af5:032c` and clears the head. The live
+  runtime applies that planner to the player pack, then drains the typed
+  `Game::inventory` items onto the death tile without reintroducing segmented
+  item pointers. Non-player carried chains are still a runtime ownership-model
+  boundary.
+- `qmajik::game::runtime::Game::apply_actor_death_related_record_slot_cleanup`:
+  live runtime bridge for the related-slot cleanup at `0f48:1c85..1d55`. The
+  original scans the sixteen `+1c/+1e` slots, places each occupied slot via
+  `0af5:032c`, clears the slot, and clears the slot-0/slot-1 alias words when
+  they match. The live bridge projects the player's slot-aware loadout into that
+  planner and drains each equipped item once onto the death tile. Arbitrary
+  non-player related records and custom-description ownership chains remain
+  unwired.
 - `qmajik::game::runtime::Game::drop_actor_death_remains`: live runtime bridge
   for the translated remains helper call. Defeated actors now use
   `plan_actor_death_remains_creation` for the power-bucket helper count and

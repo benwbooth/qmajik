@@ -39,12 +39,14 @@ use crate::game::combat::{
 };
 use crate::game::death::{
     actor_death_remains_spawn_request, apply_actor_death_special_defeat_player_flag_clear,
+    cleanup_actor_death_carried_inventory, cleanup_actor_death_related_record_slots,
     cleanup_actor_death_target_references, death_remains_drop_type, plan_actor_death_entry,
     plan_actor_death_random_drop, plan_actor_death_remains_creation,
-    plan_actor_death_visible_notice, ActorDeathChildEffectRecord, ActorDeathEntryContext,
-    ActorDeathMapPosition, ActorDeathNoticePhrase, ActorDeathRandomDropPlan,
-    ActorDeathTargetCleanupActor, ActorDeathTargetReferenceCleanup, ActorDeathVisibleNoticeContext,
-    ACTOR_DEATH_RANDOM_DROP_ACCEPT_MAX_EXCLUSIVE,
+    plan_actor_death_visible_notice, ActorDeathCarriedInventoryCleanup,
+    ActorDeathChildEffectRecord, ActorDeathEntryContext, ActorDeathMapPosition,
+    ActorDeathNoticePhrase, ActorDeathRandomDropPlan, ActorDeathRelatedRecordCleanup,
+    ActorDeathRelatedRecordSlots, ActorDeathTargetCleanupActor, ActorDeathTargetReferenceCleanup,
+    ActorDeathVisibleNoticeContext, ACTOR_DEATH_RANDOM_DROP_ACCEPT_MAX_EXCLUSIVE,
 };
 use crate::game::direction::Direction;
 use crate::game::item_action::{
@@ -520,6 +522,27 @@ impl PlayerLoadout {
             }
         }
         None
+    }
+
+    fn related_record_slots_for_death_cleanup(&self) -> ActorDeathRelatedRecordSlots {
+        ActorDeathRelatedRecordSlots {
+            slot_records: self.slots,
+            primary_alias_record_index: self.slots[0],
+            secondary_alias_record_index: self.slots[1],
+        }
+    }
+
+    fn drain_equipped_items(&mut self) -> Vec<Item> {
+        let record_indices = self.occupied_record_indices();
+        for slot in &mut self.slots {
+            *slot = None;
+        }
+        self.equip_order.clear();
+
+        record_indices
+            .into_iter()
+            .filter_map(|record_index| self.item_records.get_mut(record_index)?.take())
+            .collect()
     }
 }
 
@@ -2342,6 +2365,55 @@ impl Game {
         );
     }
 
+    fn apply_actor_death_carried_inventory_cleanup(
+        &mut self,
+        defeated_actor: usize,
+    ) -> Option<ActorDeathCarriedInventoryCleanup> {
+        if defeated_actor != self.player || self.inventory.is_empty() {
+            return None;
+        }
+
+        let defeated = &self.actors[defeated_actor];
+        let position = ActorDeathMapPosition {
+            x: defeated.x,
+            y: defeated.y,
+        };
+        let mut carried_inventory_head = Some(0);
+        let cleanup = cleanup_actor_death_carried_inventory(&mut carried_inventory_head, position)?;
+        self.actors[defeated_actor].inventory_head = carried_inventory_head;
+        self.floor_items.extend(
+            self.inventory
+                .drain(..)
+                .map(|item| (position.x, position.y, item)),
+        );
+        Some(cleanup)
+    }
+
+    fn apply_actor_death_related_record_slot_cleanup(
+        &mut self,
+        defeated_actor: usize,
+    ) -> Vec<ActorDeathRelatedRecordCleanup> {
+        if defeated_actor != self.player || self.player_loadout.occupied_count() == 0 {
+            return Vec::new();
+        }
+
+        let defeated = &self.actors[defeated_actor];
+        let position = ActorDeathMapPosition {
+            x: defeated.x,
+            y: defeated.y,
+        };
+        let mut related_slots = self.player_loadout.related_record_slots_for_death_cleanup();
+        let cleanups = cleanup_actor_death_related_record_slots(&mut related_slots, position);
+        self.floor_items.extend(
+            self.player_loadout
+                .drain_equipped_items()
+                .into_iter()
+                .map(|item| (position.x, position.y, item)),
+        );
+        self.actors[defeated_actor].loadout_head = None;
+        cleanups
+    }
+
     fn apply_actor_death_target_reference_cleanup(
         &mut self,
         defeated_actor: usize,
@@ -2433,6 +2505,8 @@ impl Game {
         let advancement = self.apply_actor_death_entry(acting_actor, defeated_actor);
         let notice = self.actor_death_visible_notice(defeated_actor);
         self.apply_actor_death_special_defeat_flag_clear(defeated_actor);
+        self.apply_actor_death_carried_inventory_cleanup(defeated_actor);
+        self.apply_actor_death_related_record_slot_cleanup(defeated_actor);
         self.drop_actor_death_remains(defeated_actor);
         self.drop_actor_death_random_item(defeated_actor);
         self.apply_actor_death_target_reference_cleanup(defeated_actor);
@@ -5248,6 +5322,66 @@ mod tests {
             game.actors[game.player].status_flags,
             ACTOR_STATUS_CURRENT_ACTOR_NOTICE | ACTOR_STATUS_HAND_ITEM_BLOCK
         );
+    }
+
+    #[test]
+    fn actor_death_carried_inventory_cleanup_drops_player_pack_to_death_tile() {
+        let mut game = Game::new_level(0x1234);
+        game.floor_items.clear();
+        game.inventory.clear();
+        game.actors[game.player].x = 12;
+        game.actors[game.player].y = 21;
+        game.inventory
+            .push(Item::from_definition(1, 0, ITEM_GROUPS[1][0], 3));
+        game.inventory
+            .push(Item::from_definition(2, 1, ITEM_GROUPS[2][1], 4));
+
+        let cleanup = game
+            .apply_actor_death_carried_inventory_cleanup(game.player)
+            .expect("player pack cleanup should run");
+
+        assert_eq!(cleanup.placement_call.record_index, 0);
+        assert_eq!(
+            cleanup.placement_call.position,
+            ActorDeathMapPosition { x: 12, y: 21 }
+        );
+        assert!(cleanup.cleared_carried_inventory_head);
+        assert!(game.inventory.is_empty());
+        assert_eq!(game.actors[game.player].inventory_head, None);
+        let dropped: Vec<_> = game
+            .floor_items
+            .iter()
+            .map(|(x, y, item)| (*x, *y, item.kind, item.variant))
+            .collect();
+        assert_eq!(dropped, vec![(12, 21, 1, 0), (12, 21, 2, 1)]);
+    }
+
+    #[test]
+    fn actor_death_related_slot_cleanup_drops_player_equipment_to_death_tile() {
+        let mut game = Game::new_level(0x1234);
+        game.floor_items.clear();
+        game.inventory.clear();
+        game.actors[game.player].x = 12;
+        game.actors[game.player].y = 21;
+        let shield = Item::from_definition(3, 3, ITEM_GROUPS[3][3], 25);
+        let armor = Item::from_definition(3, 4, ITEM_GROUPS[3][4], 25);
+        game.player_loadout
+            .equip(shield, &[PlayerLoadoutSlot::ShieldArm]);
+        game.player_loadout
+            .equip(armor, &[PlayerLoadoutSlot::BodyArmor]);
+
+        let cleanups = game.apply_actor_death_related_record_slot_cleanup(game.player);
+
+        let cleaned_slots: Vec<_> = cleanups.iter().map(|cleanup| cleanup.slot_index).collect();
+        assert_eq!(cleaned_slots, vec![2, 14]);
+        assert_eq!(game.player_loadout.occupied_count(), 0);
+        assert_eq!(game.actors[game.player].loadout_head, None);
+        let dropped: Vec<_> = game
+            .floor_items
+            .iter()
+            .map(|(x, y, item)| (*x, *y, item.kind, item.variant))
+            .collect();
+        assert_eq!(dropped, vec![(12, 21, 3, 3), (12, 21, 3, 4)]);
     }
 
     #[test]
