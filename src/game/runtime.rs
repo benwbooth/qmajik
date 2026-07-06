@@ -5818,9 +5818,15 @@ impl Game {
     /// NOT count down here — their removal is event-driven through the scheduled
     /// queue ([`Self::pump_scheduled_events`]), matching the original.
     fn tick_effects(&mut self) {
-        let p = &mut self.actors[self.player];
-        if p.magic_energy < p.max_magic_energy {
-            p.magic_energy = (p.magic_energy + 3).min(p.max_magic_energy);
+        // Player turn upkeep (`0x28448` = `2844:0008`): `one_to(20) < 11`
+        // regenerates hit points by `body +0x8 / 6 + 1` and magic energy by
+        // `body +0x9 / 6 + 1`, each clamped to its maximum.
+        if self.rng.one_to(20) < 11 {
+            let p = &mut self.actors[self.player];
+            let hp_recovery = i16::from(p.base_constitution) / 6 + 1;
+            p.hit_points = (p.hit_points + hp_recovery).min(p.max_hit_points);
+            let energy_recovery = i16::from(p.base_intelligence) / 6 + 1;
+            p.magic_energy = (p.magic_energy + energy_recovery).min(p.max_magic_energy);
         }
         for (actor_index, a) in self.actors.iter_mut().enumerate() {
             let mut expired_state_flags = 0u8;
@@ -9262,15 +9268,17 @@ mod tests {
                 assert_ne!(descriptor.effect_callback_selector, 117);
             }
         }
-        // The two creature_turns calls each regen up to +3 magic energy.
+        // The upkeep (`0x28448`) may regenerate intelligence/6+1 energy per
+        // creature_turns call (55% each), so allow the stochastic band.
         let max_energy = game.actors[game.player].max_magic_energy;
-        let mut expected_energy = mana_before - i16::from(descriptor.mana_cost);
-        for _ in 0..2 {
-            if expected_energy < max_energy {
-                expected_energy = (expected_energy + 3).min(max_energy);
-            }
-        }
-        assert_eq!(game.actors[game.player].magic_energy, expected_energy);
+        let floor = mana_before - i16::from(descriptor.mana_cost);
+        let per_tick = i16::from(game.actors[game.player].base_intelligence) / 6 + 1;
+        let ceiling = (floor + 2 * per_tick).min(max_energy);
+        let energy = game.actors[game.player].magic_energy;
+        assert!(
+            (floor..=ceiling).contains(&energy),
+            "energy {energy} outside [{floor}, {ceiling}]"
+        );
         assert_eq!(
             game.world_tick.wrapping_sub(tick_before),
             u16::from(descriptor.cast_time).max(1) + 1,
