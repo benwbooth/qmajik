@@ -3882,3 +3882,12 @@ category (addresses confirmed non-game by segment/opcode class):
     tail at `0x22B18`, 0 at `0x22B1D` — cb5 proceeds to attach the command
     child only when the helper returned != 1. Wiring cb5 now needs only
     callback 139 (the per-turn die/halt/flee behavior on the attached child).
+
+  - **cb139 command compulsion tick (`0x22B22` = `21b3:0ff2`) — decoded.** The
+    per-turn callback on an attached die/halt/quit command child: for the
+    current actor, `one_to(10) < 6` prints the `4f0f:0x21e` format with the
+    command descriptor's message; then ALWAYS calls the compulsion action at
+    `2844:0008` (flat `0x28448`) with the victim — the routine that forces the
+    commanded behavior (reads the victim's command child). Returns 1. NEXT:
+    decode `0x28448` to wire the full die/halt/quit chain (announce → resist
+    `0x22989` score>13 → attach child cb139 → per-turn compulsion).
