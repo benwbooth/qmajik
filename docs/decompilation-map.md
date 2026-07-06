@@ -4278,3 +4278,18 @@ category (addresses confirmed non-game by segment/opcode class):
     is now also wired into `controlled_teleport`. cb176 fog (`0x33785`) was
     read in its 117-byte entirety earlier: rolls + two messages, no state
     writes — decode-complete, not partial.
+
+  - **Verification pass on the challenged traces (all read in-session).**
+    (1) `74e:2374` bounds validator decoded exactly: returns 1 iff
+    `1 <= x <= 0x62` and `1 <= y <= 0x30` — the runtime's border-wall
+    rejection accepts the identical range (rolled 99/49 extremes fail the
+    border check). (2) The placement retry at `0xCDF9` (`jz 0xcdd0`) re-rolls
+    both coordinates on validation failure — matched by the runtime loop.
+    (3) cb176 fog re-read COMPLETELY (0x33785..0x337F8): inactive/sentinel
+    guards return 1; `one_to(4)` == 1 exits silently; current-actor-only
+    `one_to(10) < 6` prints `the fog obscures your vision!` (`50d9:0x5f2`)
+    else `a deep fog rises up!` (`50d9:0x610`); NO other writes exist — the
+    runtime's `effect_spell_fog` is instruction-equivalent. (4) cb163's
+    actual copy operation is the record clone/insert `0d01:1e0b` (the same
+    attach helper the spellbook factory uses) — the runtime's page-spell push
+    is that operation on the Spellbook model.
