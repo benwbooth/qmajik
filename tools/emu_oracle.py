@@ -53,6 +53,7 @@ class Oracle:
         # A halt-ish sentinel at the far-return address so a stray run there stops.
         self.uc.mem_write(RET_FLAT, b"\xf4")  # hlt
         self._stubs = {}
+        self._near_stubs = {}
         self._hook_installed = False
 
     # -- memory helpers (flat addresses) --
@@ -83,11 +84,24 @@ class Oracle:
         registers (e.g. AX), then we perform a `retf` (pop ip, cs; sp+=4)."""
         self._stubs[seg * 16 + off] = fn
 
+    def stub_near(self, flat, fn):
+        """Near-called routine stub: fn(oracle) then a near RET (pop ip only)."""
+        self._near_stubs[flat] = fn
+
     def _install_hook(self):
         if self._hook_installed:
             return
 
         def _hook(uc, address, size, _user):
+            nfn = self._near_stubs.get(address)
+            if nfn is not None:
+                nfn(self)
+                sp = uc.reg_read(UC_X86_REG_SP)
+                ss = uc.reg_read(UC_X86_REG_SS)
+                ip = struct.unpack("<H", uc.mem_read(ss * 16 + sp, 2))[0]
+                uc.reg_write(UC_X86_REG_SP, (sp + 2) & 0xFFFF)
+                uc.reg_write(UC_X86_REG_IP, ip)
+                return
             fn = self._stubs.get(address)
             if fn is None:
                 return

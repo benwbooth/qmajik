@@ -7,6 +7,7 @@ from unicorn import UC_HOOK_MEM_WRITE, UC_HOOK_CODE
 orc = Oracle()
 for seg, off in STUBS:
     orc.stub_far(seg, off, lambda o: None)
+orc.stub_near(0x987F, lambda o: None)
 orc.zero(GRID, 100 * 0x190)
 orc.w16(0x40570 + 0x108, 0x0000)
 orc.w16(0x40570 + 0x10a, GRID >> 4)
