@@ -7167,6 +7167,53 @@ impl Game {
                 .collect();
             self.detection_snapshots.extend(snapshots);
         }
+        // The famine tick (cb118 `0x1CBA7`, the kind-0x59 meter): while the
+        // meter is positive, `one_to(20) < 9` (40%) decays it by 1; below 10
+        // the owner STARVES (hp-1 per tick, death below zero); from 10..39 a
+        // `one_to(20) < 11` roll reads `you are famished` (player) /
+        // `your tame monster is famished` (visible pet).
+        let famine_holders: Vec<usize> = self
+            .actors
+            .iter()
+            .enumerate()
+            .filter(|(_, actor)| {
+                actor.hit_points > 0
+                    && actor.state_flags & ACTOR_STATE_INACTIVE == 0
+                    && actor
+                        .child_effects
+                        .iter()
+                        .any(|effect| effect.kind == ACTOR_DEATH_TAMED_STANDOFF_EFFECT_KIND)
+            })
+            .map(|(index, _)| index)
+            .collect();
+        for holder in famine_holders {
+            let meter = {
+                let actor = &mut self.actors[holder];
+                let effect = actor
+                    .child_effects
+                    .iter_mut()
+                    .find(|effect| effect.kind == ACTOR_DEATH_TAMED_STANDOFF_EFFECT_KIND)
+                    .expect("famine child present");
+                if effect.magnitude > 0 && self.rng.one_to(20) < 9 {
+                    effect.magnitude -= 1;
+                }
+                effect.magnitude
+            };
+            if meter < 10 {
+                self.actors[holder].hit_points -= 1;
+                if self.actors[holder].hit_points < 0 && holder != self.player {
+                    let _ = self.resolve_actor_death(self.player, holder);
+                }
+            } else if meter < 0x28 && self.rng.one_to(20) < 11 {
+                if holder == self.player {
+                    self.queued_status_messages
+                        .push("you are famished".to_string());
+                } else if self.actor_visible_to_player(holder) {
+                    self.queued_status_messages
+                        .push("your tame monster is famished".to_string());
+                }
+            }
+        }
         // Smoke standing hazard (cb18 `0x2C445`): an actor on a smoke tile
         // (kind 0x8013) rolls one_to(4) == 1 to escape the tick; otherwise
         // sound 17, `the smoke makes you cough` (one_to(10) < 6, current

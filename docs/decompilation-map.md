@@ -4460,3 +4460,15 @@ category (addresses confirmed non-game by segment/opcode class):
     with no enemy in sight now follows the player at the kind-0x58 child's
     magnitude (the prompt answer) instead of idling. cb118 (the kind-0x59
     follow-control tick, `0x1CBA7`) remains for the next pass.
+
+  - **cb118 (`0x1CBA7`) — the FAMINE meter, decoded and wired.** The
+    kind-0x59 child (magnitude 0x190 = 400 at tame) is a hunger/loyalty
+    meter: while positive, `one_to(20) < 9` (40%) decays it 1/tick; below 10
+    the owner STARVES (body hp -1 per tick, death below zero); 10..39 rolls
+    `one_to(20) < 11` for `you are famished` (`4c59:0x235`) / `your tame
+    monster is famished` (`4c59:0x246`, LOS-gated). The 'you are famished'
+    string proves the PLAYER also carries a kind-0x59 meter — the player-side
+    starting child and the eat-command refill amount need the character-init
+    and eat-command decodes before wiring (wiring decay without the refill
+    would wrongly starve the player). LIVE for pets: tamed monsters hunger
+    and starve exactly as the original schedules.
