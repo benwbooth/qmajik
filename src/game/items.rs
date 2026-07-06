@@ -6,6 +6,10 @@
 //! `+0x0c` limit). Most entries are generated; the small death-remains subset
 //! is named from the descriptor dump in `tools/dump_descriptor_table.py`.
 
+mod descriptor_names;
+
+use descriptor_names::ITEM_DESCRIPTOR_NAMES;
+
 /// How an item is used (from descriptor category word +0x1d).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ItemUse {
@@ -322,15 +326,20 @@ pub fn item_descriptor_damage_dice(
     variants.get(descriptor_index as usize).copied()
 }
 
+pub fn item_descriptor_name(kind: u8, variant: u8, descriptor_index: u8) -> Option<&'static str> {
+    ITEM_DESCRIPTOR_NAMES
+        .get(kind as usize)?
+        .get(variant as usize)?
+        .get(descriptor_index as usize)
+        .copied()
+}
+
 pub fn item_descriptor_variant_count(kind: u8, variant: u8) -> u8 {
-    let count = match kind {
-        2 | 5 => WEAPON_DESCRIPTOR_DAMAGE_DICE
-            .get(variant as usize)
-            .copied()
-            .unwrap_or(NO_DESCRIPTOR_DAMAGE_DICE)
-            .len(),
-        _ => NO_DESCRIPTOR_DAMAGE_DICE.len(),
-    };
+    let count = ITEM_DESCRIPTOR_NAMES
+        .get(kind as usize)
+        .and_then(|group| group.get(variant as usize))
+        .map(|descriptors| descriptors.len())
+        .unwrap_or(NO_DESCRIPTOR_DAMAGE_DICE.len());
     count.min(u8::MAX as usize) as u8
 }
 
@@ -1063,7 +1072,17 @@ mod tests {
         assert_eq!(item_descriptor_variant_count(2, 1), 7);
         assert_eq!(item_descriptor_variant_count(2, 5), 4);
         assert_eq!(item_descriptor_variant_count(5, 6), 5);
-        assert_eq!(item_descriptor_variant_count(3, 0), 1);
+        assert_eq!(item_descriptor_variant_count(3, 0), 7);
+    }
+
+    #[test]
+    fn descriptor_names_match_recovered_rows() {
+        assert_eq!(item_descriptor_name(1, 0, 0), Some("jeweled ring"));
+        assert_eq!(item_descriptor_name(1, 2, 5), Some("garlic necklace"));
+        assert_eq!(item_descriptor_name(2, 5, 2), Some("Thor's hammer"));
+        assert_eq!(item_descriptor_name(3, 4, 4), Some("plate mail"));
+        assert_eq!(item_descriptor_name(7, 1, 10), Some("GOD'S JEWEL"));
+        assert_eq!(item_descriptor_name(8, 0, 2), None);
     }
 
     #[test]

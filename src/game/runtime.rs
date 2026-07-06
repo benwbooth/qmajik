@@ -48,8 +48,9 @@ use crate::game::item_action::{
     LOADOUT_ITEM_SLOT_COUNT,
 };
 use crate::game::items::{
-    item_descriptor_damage_dice, item_descriptor_variant_count, DeathRemainsItemDef,
-    DescriptorDamageDice, ItemDef, ItemUse, DEATH_REMAINS_ITEM_DEFS, ITEM_GROUPS,
+    item_descriptor_damage_dice, item_descriptor_name, item_descriptor_variant_count,
+    DeathRemainsItemDef, DescriptorDamageDice, ItemDef, ItemUse, DEATH_REMAINS_ITEM_DEFS,
+    ITEM_GROUPS,
 };
 use crate::game::map::{GameMap, Position};
 use crate::game::mapgen::{generate_map, line_of_sight, passable, HARD_WALL};
@@ -86,11 +87,11 @@ use crate::game::trace::{
     ADVENTURE_EFFECT_CALLBACK_RUNNING_AWAY_STATUS_SELECTOR,
 };
 
-/// One item — on the floor or carried. `kind`/`variant` index [`ITEM_GROUPS`]; the
-/// glyph and name are cached from the decoded definition, `magnitude` is the rolled
-/// enchant/quantity potency (`0d01:17b6` arg `one_to(8) + depth*3/5 - 4`).
-/// Consumable definitions also seed the local child-effect records used by the
-/// translated callback-dispatch walker.
+/// One item — on the floor or carried. `kind`/`variant` index [`ITEM_GROUPS`];
+/// `descriptor_index` selects the stride-33 descriptor row used for the visible
+/// name, and `magnitude` is the rolled enchant/quantity potency (`0d01:17b6` arg
+/// `one_to(8) + depth*3/5 - 4`). Consumable definitions also seed the local
+/// child-effect records used by the translated callback-dispatch walker.
 #[derive(Debug, Clone)]
 pub struct Item {
     pub kind: u8,
@@ -145,12 +146,13 @@ impl Item {
     ) -> Self {
         let (child_effect_head, child_effects) =
             Self::callback_child_effects(definition.use_kind, magnitude);
+        let name = item_descriptor_name(kind, variant, descriptor_index).unwrap_or(definition.name);
         Self {
             kind,
             variant,
             descriptor_index,
             glyph: definition.glyph,
-            name: definition.name.to_string(),
+            name: name.to_string(),
             condition: item_condition_from_magnitude(magnitude),
             state: 0,
             quantity: 1,
@@ -1019,8 +1021,8 @@ impl Game {
         }
         let variant = (self.rng.one_to(group.len() as u16) - 1) as usize;
         let def = group[variant];
-        let descriptor_index = self.roll_item_descriptor_index(kind, variant as u8);
         let magnitude = 0x1f - self.rng.one_to(8) as i16;
+        let descriptor_index = self.roll_item_descriptor_index(kind, variant as u8);
         self.inventory
             .push(Item::from_definition_with_descriptor_index(
                 kind,
@@ -1144,8 +1146,8 @@ impl Game {
             }
             let variant = (game.rng.one_to(group.len() as u16) - 1) as usize;
             let def = group[variant];
-            let descriptor_index = game.roll_item_descriptor_index(kind, variant as u8);
             let magnitude = game.rng.one_to(8) as i16 + depth * 3 / 5 - 4;
+            let descriptor_index = game.roll_item_descriptor_index(kind, variant as u8);
             if let Some((x, y)) = game.random_open_cell() {
                 game.floor_items.push((
                     x,
@@ -3868,7 +3870,7 @@ mod tests {
         assert!(game
             .floor_items
             .iter()
-            .any(|&(x, y, ref it)| (x, y) == (px, py) && it.name == "ring"));
+            .any(|&(x, y, ref it)| (x, y) == (px, py) && it.name == "jeweled ring"));
     }
 
     #[test]
@@ -4138,7 +4140,7 @@ mod tests {
         assert_eq!((*x, *y), (12, 21));
         assert_eq!(
             (item.kind, item.variant, item.name.as_str()),
-            (1, 0, "ring")
+            (1, 0, "jeweled ring")
         );
         assert_eq!(item.magnitude, 11);
         assert_eq!(
@@ -5525,7 +5527,7 @@ mod tests {
         assert!(outcome.acted);
         assert_eq!(
             outcome.message,
-            "you eat the food — your magical energies swell"
+            "you eat the wafer — your magical energies swell"
         );
         assert_eq!(game.actors[game.player].magic_energy, 50);
         assert!(game.inventory.is_empty());
@@ -5546,14 +5548,14 @@ mod tests {
                 14usize,
                 7i16,
                 ADVENTURE_EFFECT_CALLBACK_CURE_POISON_SELECTOR,
-                "potion",
+                "red potion",
             ),
             (
                 1u8,
                 16usize,
                 10i16,
                 ADVENTURE_EFFECT_CALLBACK_RESTORE_MAGIC_ENERGY_SELECTOR,
-                "food",
+                "wafer",
             ),
             (
                 1u8,
@@ -5783,8 +5785,8 @@ mod es_check {
             .slot_item(PlayerLoadoutSlot::LeftHand)
             .expect("left hand equipped");
         assert_eq!(right_record, left_record);
-        assert_eq!(right_item.name, "hammer");
-        assert_eq!(left_item.name, "hammer");
+        assert_eq!(right_item.name, "war hammer");
+        assert_eq!(left_item.name, "war hammer");
         assert_eq!(g.player_loadout.occupied_count(), 1);
         assert_eq!(
             g.effect_score(g.player, 0x0409, g.player().attack_damage),

@@ -1693,9 +1693,9 @@ translation.
   and applies `plan_connected_melee_aftermath` for consumed-on-hit status
   removal, untargeted reaction-flag clearing, wake/spellcast-interrupt control
   reset, and player-facing pain/wake/interruption text. Non-player/secondary
-  weapon corrosion, exact descriptor names/full byte-faithful item spawning,
-  hit-effect callbacks, and non-player protective items remain runtime bridge
-  gaps.
+  weapon corrosion, material/enchant name adornments, full byte-faithful item
+  spawning/child effects, hit-effect callbacks, and non-player protective items
+  remain runtime bridge gaps.
 - `qmajik::game::runtime::Game::player_melee_attack_timing`: live runtime
   bridge for the `finish_current_actor_occupied_actor_interaction` timing tail.
   Player bump attacks now build the recovered occupied-actor context from
@@ -2224,6 +2224,10 @@ translation.
   not an emulator dump but the definitive name dereference validates the layout.
   Remaining fine ambiguity (exact meaning of individual stat bytes `+0x06..+0x0c`)
   is the only genuinely emulator-gated part.
+  The runtime now carries the recovered descriptor row names for item groups
+  1..=8 and uses the selected `+0x0f` row for visible item names; row-derived
+  material/enchant adjectives and full child-effect attachment remain separate
+  item-name/spawn slices.
 - `15fb7` (DS `4a14`, 302B): item stackability/equality check. Fully analyzed;
   pending the exact `StackableItemRecord` byte-offset map for a few fields. It
   compares two item records (`A` = arg_06, `B` = arg_0a) and returns `0` when they
