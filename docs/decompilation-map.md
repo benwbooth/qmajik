@@ -4406,3 +4406,15 @@ category (addresses confirmed non-game by segment/opcode class):
     victim with no children (the min-3 floor would have wrongly granted
     every actor 9% resistance). Both fixed in `effect_bolt_impact` and the
     5-case matrix now agrees exactly, stream-and-state.
+
+  - **ORACLE DISCOVERY + CORRECTION: the command-resist base
+    (tools/oracle_command_check.py / oracle_resist_probe.py).** The resist
+    helper `0x22989` (signature `(victim, message_ptr)`, called NEAR from
+    cb5's per-command branches keyed on the FULL child kind 0x8008/9/a)
+    computes `effect_score(victim, 0x41b, base = body +0x9)` — the victim's
+    INTELLIGENCE stat seeds the score; the runtime passed base 0 (fixed).
+    Boundary oracle-verified: scores 3(floored)/11/13 obey, 14/20 ignore —
+    the `> 13` rule exact. HARNESS NOTE: call_far now takes a real `cs`
+    base (from the callback table) so intra-segment NEAR calls resolve —
+    synthetic `flat>>4` CS silently breaks them (execution wanders instead
+    of crashing; watch for missing side effects).

@@ -3591,7 +3591,14 @@ impl Game {
             _ => "a command is spoken",
         };
         let victim_name = self.actor_display_name(victim);
-        if self.effect_score(victim, 0x041b, 0) > 13 {
+        // The resist base is the victim's body `+0x9` stat (intelligence) —
+        // oracle-verified at the 13/14 boundary (tools/oracle_resist_probe.py).
+        if self.effect_score(
+            victim,
+            0x041b,
+            i16::from(self.actors[victim].base_intelligence),
+        ) > 13
+        {
             return format!("{announcement}  the {victim_name} ignores the annoying sound");
         }
         if self.actors[victim].state_flags & ACTOR_STATE_SPELLCASTING != 0 {

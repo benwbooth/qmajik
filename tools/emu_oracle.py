@@ -105,7 +105,9 @@ class Oracle:
         self._hook_installed = True
 
     # -- call a far (retf) function with C-style word args; returns AX (and DX) --
-    def call_far(self, flat, args=(), max_insns=2_000_000):
+    def call_far(self, flat, args=(), max_insns=2_000_000, cs=None):
+        """cs: real segment base (e.g. from a callback table) so intra-segment
+        NEAR calls resolve; defaults to flat>>4 which breaks near calls."""
         uc = self.uc
         self._install_hook()
         sp = STACK_TOP
@@ -123,8 +125,9 @@ class Oracle:
         uc.reg_write(UC_X86_REG_SS, ss)
         uc.reg_write(UC_X86_REG_SP, sp)
         uc.reg_write(UC_X86_REG_BP, 0)
-        cs = (flat >> 4) & 0xFFFF
-        ip = flat & 0xF
+        if cs is None:
+            cs = (flat >> 4) & 0xFFFF
+        ip = flat - cs * 16
         uc.reg_write(UC_X86_REG_CS, cs)
         uc.reg_write(UC_X86_REG_IP, ip)
         uc.emu_start(flat, RET_FLAT, count=max_insns)
