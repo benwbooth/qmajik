@@ -3903,3 +3903,15 @@ category (addresses confirmed non-game by segment/opcode class):
     `ignores the annoying sound` → spellcast interruption → command child kind
     `0x8008..0x800a`, code `0x414`, cb 139, removal at `M*scale+10`) and
     `creature_act` consumes the turn of any actor holding a cb139 child.
+
+  - **cb26 teleport actor (`0x24DFC`) — decoded and wired (uncontrolled
+    path).** Gates: the interactive destination pick runs only when the victim
+    is both the casting source (`[0x135/0x137]`) and the current actor AND
+    carries the `able to control teleport` child (kind `0x8a`, from descriptor
+    `0x8d`): `teleport to where? (hit any key)` (`4f0f:0x6e2`) + crosshair
+    (`1bbc:048e`), destination validated by `0af5:1b6a`, invalid → `sorry...`
+    (`4f0f:0x703`). Everyone else takes the RANDOM teleport `0af5:107b`
+    (flat `0xBFCB`, undecoded retry pattern) with sound 13 and the sparkle
+    animation at the old tile. LIVE: `Game::effect_teleport_actor` relocates
+    the victim to a random open tile (sound 13); the controlled prompt path
+    awaits the 0x8d status wiring.

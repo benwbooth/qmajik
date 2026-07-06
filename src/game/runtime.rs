@@ -59,7 +59,7 @@ use crate::game::items::{
     DeathRemainsItemDef, DescriptorDamageDice, ItemDef, ItemUse, DEATH_REMAINS_ITEM_DEFS,
     ITEM_GROUPS,
 };
-use crate::game::map::{GameMap, Position};
+use crate::game::map::{GameMap, Position, MAP_HEIGHT, MAP_WIDTH};
 use crate::game::mapgen::{generate_map, line_of_sight, passable, HARD_WALL};
 use crate::game::monsters::{MonsterVariant, MONSTER_FAMILIES};
 use crate::game::movement::{
@@ -2815,8 +2815,36 @@ impl Game {
             }
             ADVENTURE_EFFECT_CALLBACK_REMOVE_FEAR_SELECTOR => self.effect_remove_fear_on(target, m),
             5 => self.effect_command_spell(descriptor, target, m),
+            26 => self.effect_teleport_actor(target),
             _ => String::new(),
         }
+    }
+
+    /// cb26 teleport actor (`0x24DFC`): without the `able to control teleport`
+    /// child (kind `0x8a`) the victim relocates through the random-teleport
+    /// routine `0af5:107b` (sound 13, sparkle at the old tile); with control,
+    /// the current actor picks the destination (`teleport to where?`, invalid
+    /// → `sorry...`). The runtime implements the uncontrolled random path —
+    /// the destination is a random open tile; the exact retry pattern of
+    /// `0xBFCB` is still to be decoded, and the controlled prompt path awaits
+    /// the 0x8d control status.
+    fn effect_teleport_actor(&mut self, victim: usize) -> String {
+        let victim_name = self.actor_display_name(victim);
+        for _ in 0..200 {
+            let x = self.rng.one_to(MAP_WIDTH as u16 - 2) as i32;
+            let y = self.rng.one_to(MAP_HEIGHT as u16 - 2) as i32;
+            if self.tile_enterable(x, y) {
+                self.actors[victim].x = x as u8;
+                self.actors[victim].y = y as u8;
+                self.queued_sound_selectors.push(13);
+                return if victim == self.player {
+                    "you are teleported!".to_string()
+                } else {
+                    format!("the {victim_name} vanishes!")
+                };
+            }
+        }
+        String::new()
     }
 
     /// cb5 command spells (`0x22BA3`): announce the command, roll the resist
@@ -6281,7 +6309,6 @@ mod tests {
         ACTOR_DEATH_RANDOM_DROP_MARKER_KIND, ACTOR_DEATH_TAMED_FOLLOW_EFFECT_KIND,
         ACTOR_DEATH_TAMED_STANDOFF_EFFECT_KIND, ACTOR_DEATH_TAMED_TARGETING_EFFECT_KIND,
     };
-    use crate::game::map::{MAP_HEIGHT, MAP_WIDTH};
     use crate::game::mapgen::FLOOR;
     use crate::game::movement::ACTOR_STATUS_AIRBORNE_NEEDS_PUSH_OFF;
     use crate::game::sound::ACTOR_ADVANCEMENT_SOUND_SELECTOR;
