@@ -5487,8 +5487,28 @@ impl Game {
             0x0406,
             i16::from(self.actors[self.player].phys_capacity),
         );
-        let weight = i32::from(item.quantity).max(1) * 10; // unit weight model
-        let range = (i32::from(strength) / 6 * 100 / weight.max(10)).max(1);
+        // Weight = the item record byte +0xc (0 defaults to 10), and the
+        // range divide applies ONLY when weight > 10 (`0x2E210` jng skips
+        // it) — light items fly the full strength range.
+        let weight = {
+            let w = item
+                .child_effects
+                .iter()
+                .find(|effect| effect.effect_code == 0x000a)
+                .map(|effect| i32::from(effect.effect_magnitude))
+                .unwrap_or(0);
+            if w == 0 {
+                10
+            } else {
+                w
+            }
+        };
+        let base_range = i32::from(strength) / 6 * 100;
+        let range = if weight > 10 {
+            (base_range / weight).max(1)
+        } else {
+            base_range.max(1)
+        };
         let (px, py) = (
             self.actors[self.player].x as i32,
             self.actors[self.player].y as i32,
