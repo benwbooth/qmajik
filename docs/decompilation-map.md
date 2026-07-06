@@ -1814,14 +1814,20 @@ translation.
   accumulator only when the mover is the current actor, preserving the original
   wrapping word addition and zero DOS return.
 - `qmajik::game::runtime::Game::{try_move_actor_in_direction, player_step}`:
-  live runtime bridge for the direct `127b:0c00` one-tile success and blocked
-  tails. Empty direct moves now place the actor through
+  live runtime bridge for the direct `127b:0c00` one-tile path. The runtime
+  now builds typed carried-load records from the player pack/loadout and routes
+  encumbrance collapse through `plan_encumbrance_collapse_gate`, including the
+  no-placement success-delay tail. It also routes actor status byte
+  `+30 & 0x20` through the airborne push-off gate before destination entry.
+  Empty direct moves place the actor through
   `finish_successful_direct_actor_movement`, while current-player blocked wall
   or map-edge movement charges the recovered blocked tail before scheduling
   creatures. Selector-80 confusion still uses this direct no-retry attempt.
-  Encumbrance collapse, airborne push-off, standing trap object chains, wall
-  digging, tile-object interactions, and special-terrain slide remain runtime
-  bridge gaps until the required object/effect state is live.
+  Player bump attacks still use the separate melee bridge, so the occupied-actor
+  gate is not unified into `try_move_actor_in_direction` yet. Standing trap
+  object chains, wall digging, tile-object interactions, and special-terrain
+  slide remain runtime bridge gaps until the required object/effect state is
+  live.
 - `qmajik::game::movement::actor_direction_toward_target`: translation of the
   actor-to-actor direction helper `2844:0e55`. It compares source and target
   actor map positions, then returns the original keypad direction toward the

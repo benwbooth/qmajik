@@ -63,10 +63,15 @@ use crate::game::map::{GameMap, Position};
 use crate::game::mapgen::{generate_map, line_of_sight, passable, HARD_WALL};
 use crate::game::monsters::{MonsterVariant, MONSTER_FAMILIES};
 use crate::game::movement::{
-    actor_direction_toward_target, finish_blocked_direct_actor_movement,
-    finish_current_actor_occupied_actor_interaction, finish_successful_direct_actor_movement,
-    plan_actor_tile_entry, plan_directional_actor_step, ActorMapPosition, ActorTileEntryDecision,
-    ActorTurnDelay, CurrentActorOccupiedActorInteractionContext,
+    actor_direction_toward_target, calculate_carried_load_score,
+    finish_blocked_direct_actor_movement, finish_current_actor_occupied_actor_interaction,
+    finish_successful_direct_actor_movement, plan_actor_tile_entry,
+    plan_airborne_actor_push_off_gate, plan_directional_actor_step, plan_encumbrance_collapse_gate,
+    ActorEquipmentLoadout, ActorMapPosition, ActorStatusFlags30, ActorTileEntryDecision,
+    ActorTurnDelay, AirbornePushOffDecision, AirbornePushOffMessage, CarriedLoadItemRecord,
+    CurrentActorOccupiedActorInteractionContext, EncumbranceCollapseMessage,
+    EncumbranceMovementDecision, CARRIED_LOAD_EFFECT_SCORE_CODE, EQUIPMENT_LOAD_SLOT_COUNT,
+    ITEM_WEIGHT_EFFECT_CODE, PHYSICAL_CAPACITY_EFFECT_SCORE_CODE,
 };
 use crate::game::progression::{
     actor_advancement_base_threshold, apply_actor_advancement_until_blocked,
@@ -700,12 +705,13 @@ struct PlayerMeleeAttackTiming {
     connected_hit_sound_selector: Option<u16>,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 struct RuntimeDirectActorMovementOutcome {
     moved: bool,
     applied_turn_delay: Option<u16>,
     dos_return: i16,
     step_sound_selector: Option<u16>,
+    messages: Vec<&'static str>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -756,6 +762,33 @@ fn append_melee_report_messages(mut parts: Vec<String>, outcome: &RuntimeMeleeOu
             .map(|message| message.to_string()),
     );
     parts.join(" — ")
+}
+
+fn append_status_message(target: &mut String, addition: &str) {
+    if addition.is_empty() {
+        return;
+    }
+    if !target.is_empty() {
+        target.push_str(" ");
+    }
+    target.push_str(addition);
+}
+
+fn encumbrance_collapse_message_text(message: EncumbranceCollapseMessage) -> &'static str {
+    match message {
+        EncumbranceCollapseMessage::PlayerCollapsesUnderLoad => "you collapse under the load!",
+        EncumbranceCollapseMessage::MonsterCollapsesUnderLoad => "it collapses under the load!",
+    }
+}
+
+fn airborne_push_off_message_text(message: AirbornePushOffMessage) -> &'static str {
+    match message {
+        AirbornePushOffMessage::PlayerPushesOffWall => "you push yourself off the wall",
+        AirbornePushOffMessage::MonsterPushesOffWall => "it pushes itself off the wall",
+        AirbornePushOffMessage::PlayerFeetDangling => {
+            "you can't walk with your feet dangling in the air"
+        }
+    }
 }
 
 /// Gems needed to win (`WIN_CONDITION_GEM_COUNT`, checked at `0ee97`).
@@ -2887,6 +2920,174 @@ impl Game {
         score
     }
 
+    fn player_carried_load_records(
+        &self,
+    ) -> (
+        Option<ActorEquipmentLoadout>,
+        Option<usize>,
+        Vec<CarriedLoadItemRecord>,
+    ) {
+        let mut records = Vec::new();
+        let mut loadout_record_map = vec![None; self.player_loadout.item_records.len()];
+
+        for (loadout_record_index, item) in self.player_loadout.item_records.iter().enumerate() {
+            let Some(item) = item else {
+                continue;
+            };
+            let record_index = records.len();
+            loadout_record_map[loadout_record_index] = Some(record_index);
+            records.push(Self::carried_load_item_record(item, None));
+        }
+
+        let mut slots = [None; EQUIPMENT_LOAD_SLOT_COUNT];
+        for (slot_index, slot) in self
+            .player_loadout
+            .slots
+            .iter()
+            .copied()
+            .enumerate()
+            .take(EQUIPMENT_LOAD_SLOT_COUNT)
+        {
+            slots[slot_index] = slot
+                .and_then(|record_index| loadout_record_map.get(record_index).copied().flatten());
+        }
+
+        let carried_inventory_head = if self.inventory.is_empty() {
+            None
+        } else {
+            Some(records.len())
+        };
+        for (inventory_index, item) in self.inventory.iter().enumerate() {
+            let next = (inventory_index + 1 < self.inventory.len()).then_some(records.len() + 1);
+            records.push(Self::carried_load_item_record(item, next));
+        }
+
+        (
+            Some(ActorEquipmentLoadout { slots }),
+            carried_inventory_head,
+            records,
+        )
+    }
+
+    fn carried_load_item_record(item: &Item, next: Option<usize>) -> CarriedLoadItemRecord {
+        CarriedLoadItemRecord {
+            next,
+            quantity: item.quantity,
+            weight_effect_word_12: item
+                .child_effect_by_kind(ITEM_WEIGHT_EFFECT_CODE)
+                .map(|effect| effect.effect_magnitude),
+        }
+    }
+
+    fn runtime_carried_load_score(&self, actor_index: usize) -> u16 {
+        let base_effect_score =
+            self.effect_score(actor_index, CARRIED_LOAD_EFFECT_SCORE_CODE, 0) as u16;
+        if actor_index != self.player {
+            return base_effect_score;
+        }
+
+        let (loadout, carried_inventory_head, item_records) = self.player_carried_load_records();
+        calculate_carried_load_score(
+            base_effect_score,
+            loadout.as_ref(),
+            carried_inventory_head,
+            &item_records,
+        )
+        .total_score
+    }
+
+    fn direct_movement_encumbrance_collapse(
+        &self,
+        actor_index: usize,
+    ) -> Option<RuntimeDirectActorMovementOutcome> {
+        let actor = &self.actors[actor_index];
+        let outcome = plan_encumbrance_collapse_gate(
+            actor_index == self.player,
+            actor.active_target_record_index.is_some(),
+            self.actor_visible_to_player(actor_index),
+            || self.runtime_carried_load_score(actor_index),
+            || {
+                self.effect_score(
+                    actor_index,
+                    PHYSICAL_CAPACITY_EFFECT_SCORE_CODE,
+                    actor.phys_capacity,
+                ) as u16
+            },
+        );
+
+        if outcome.decision != EncumbranceMovementDecision::CollapseConsumesTurn {
+            return None;
+        }
+
+        Some(RuntimeDirectActorMovementOutcome {
+            moved: false,
+            applied_turn_delay: Some(self.actor_movement_turn_delay(actor_index)),
+            dos_return: 1,
+            step_sound_selector: None,
+            messages: outcome
+                .message
+                .map(encumbrance_collapse_message_text)
+                .into_iter()
+                .collect(),
+        })
+    }
+
+    fn direct_movement_airborne_gate(
+        &self,
+        actor_index: usize,
+        origin: ActorMapPosition,
+        messages: &mut Vec<&'static str>,
+    ) -> Option<RuntimeDirectActorMovementOutcome> {
+        let actor_status_flags =
+            ActorStatusFlags30::from_status_flags_30(self.actors[actor_index].status_flags);
+        if !actor_status_flags.needs_airborne_push_off() {
+            return None;
+        }
+
+        let outcome = plan_airborne_actor_push_off_gate(
+            origin,
+            actor_index == self.player,
+            self.actor_visible_to_player(actor_index),
+            |position| self.tile_word6_at_position(position),
+        );
+
+        if let Some(message) = outcome.message {
+            messages.push(airborne_push_off_message_text(message));
+        }
+
+        if outcome.decision != AirbornePushOffDecision::Blocked {
+            return None;
+        }
+
+        let mut turn_delay = ActorTurnDelay::new(0);
+        let actor_movement_turn_delay = self.actor_movement_turn_delay(actor_index);
+        let blocked = finish_blocked_direct_actor_movement(
+            &mut turn_delay,
+            actor_index == self.player,
+            || actor_movement_turn_delay,
+        );
+
+        Some(RuntimeDirectActorMovementOutcome {
+            moved: false,
+            applied_turn_delay: blocked.applied_current_actor_cost,
+            dos_return: blocked.dos_return,
+            step_sound_selector: None,
+            messages: messages.clone(),
+        })
+    }
+
+    fn tile_word6_at_position(&self, position: ActorMapPosition) -> Option<u16> {
+        if position.x < 0 || position.y < 0 {
+            return None;
+        }
+        self.map
+            .tile_cell(Position {
+                x: position.x as u16,
+                y: position.y as u16,
+            })
+            .map(|cell| cell.word6)
+    }
+
     /// A random unoccupied floor cell (up to a bounded number of tries).
     fn random_open_cell(&mut self) -> Option<(u8, u8)> {
         for _ in 0..256 {
@@ -3866,15 +4067,16 @@ impl Game {
             }
         }
 
-        // Move onto passable, unoccupied floor.
-        if self.tile_enterable(tx, ty) {
-            let movement = self.try_move_actor_in_direction(self.player, direction);
-            debug_assert!(movement.moved);
-            let player_delay = movement
-                .applied_turn_delay
-                .unwrap_or_else(|| self.normal_player_turn_delay());
+        let movement = self.try_move_actor_in_direction(self.player, direction);
+        let player_delay = movement
+            .applied_turn_delay
+            .unwrap_or_else(|| self.normal_player_turn_delay());
+        let mut message = String::new();
+        for movement_message in &movement.messages {
+            append_status_message(&mut message, movement_message);
+        }
 
-            let mut message = String::new();
+        if movement.moved {
             if let Some(idx) = self
                 .gems
                 .iter()
@@ -3884,9 +4086,12 @@ impl Game {
                 self.gems_collected += 1;
                 if self.gems_collected >= WIN_GEMS {
                     self.won = true;
-                    message = "you have all 13 gems - you win!".to_string();
+                    append_status_message(&mut message, "you have all 13 gems - you win!");
                 } else {
-                    message = format!("you found a gem! ({}/{})", self.gems_collected, WIN_GEMS);
+                    append_status_message(
+                        &mut message,
+                        &format!("you found a gem! ({}/{})", self.gems_collected, WIN_GEMS),
+                    );
                 }
             }
             // Stepping onto a trap (kind-8 item) springs it: it strikes the player for
@@ -3899,7 +4104,10 @@ impl Game {
                 let (_, _, trap) = self.floor_items.remove(k);
                 let dmg = trap.magnitude.max(1);
                 self.actors[self.player].hit_points -= dmg;
-                message = format!("a {} springs! ({} dmg)", trap.name, dmg);
+                append_status_message(
+                    &mut message,
+                    &format!("a {} springs! ({} dmg)", trap.name, dmg),
+                );
             }
             // If the creatures land a blow this turn, play the defend/hit sound.
             let hp_before = self.actors[self.player].hit_points;
@@ -3916,17 +4124,19 @@ impl Game {
             };
         }
 
-        // Blocked by wall / map edge. The original direct-movement blocked tail
-        // still charges the current actor's movement delay before returning 0.
-        let movement = self.try_move_actor_in_direction(self.player, direction);
-        let player_delay = movement
-            .applied_turn_delay
-            .unwrap_or_else(|| self.normal_player_turn_delay());
+        // Blocked wall/map-edge movement and encumbrance/airborne movement gates
+        // can still consume the current actor's turn through the recovered direct
+        // movement tails.
         self.creature_turns(player_delay);
+        let sound_selectors = if movement.dos_return == 0 {
+            vec![SOUND_BUMP_OR_HIT]
+        } else {
+            Vec::new()
+        };
         StepOutcome {
             acted: true,
-            message: String::new(),
-            sound_selectors: vec![SOUND_BUMP_OR_HIT],
+            message,
+            sound_selectors,
         }
     }
 
@@ -4107,11 +4317,26 @@ impl Game {
         actor_index: usize,
         direction: Direction,
     ) -> RuntimeDirectActorMovementOutcome {
+        if let Some(collapse) = self.direct_movement_encumbrance_collapse(actor_index) {
+            return collapse;
+        }
+
         let delta = direction.map_delta();
-        let destination = ActorMapPosition::new(
-            self.actors[actor_index].x as i16 + delta.dx,
-            self.actors[actor_index].y as i16 + delta.dy,
+        let origin = ActorMapPosition::new(
+            self.actors[actor_index].x as i16,
+            self.actors[actor_index].y as i16,
         );
+        let destination = ActorMapPosition::new(
+            origin.x.wrapping_add(delta.dx),
+            origin.y.wrapping_add(delta.dy),
+        );
+        let mut messages = Vec::new();
+
+        if let Some(blocked) =
+            self.direct_movement_airborne_gate(actor_index, origin, &mut messages)
+        {
+            return blocked;
+        }
 
         if self.tile_enterable(destination.x as i32, destination.y as i32) {
             let mut turn_delay = ActorTurnDelay::new(0);
@@ -4134,6 +4359,7 @@ impl Game {
                 step_sound_selector: outcome
                     .current_actor_step_sound_effect
                     .map(|effect| effect.selector()),
+                messages,
             };
         }
 
@@ -4150,6 +4376,7 @@ impl Game {
             applied_turn_delay: outcome.applied_current_actor_cost,
             dos_return: outcome.dos_return,
             step_sound_selector: None,
+            messages,
         }
     }
 
@@ -4417,6 +4644,7 @@ mod tests {
     };
     use crate::game::map::{MAP_HEIGHT, MAP_WIDTH};
     use crate::game::mapgen::FLOOR;
+    use crate::game::movement::ACTOR_STATUS_AIRBORNE_NEEDS_PUSH_OFF;
     use crate::game::sound::ACTOR_ADVANCEMENT_SOUND_SELECTOR;
     use crate::game::spawn::{
         spawn_adventure_object, AdventureObjectSpawnTables, SpawnCategoryRecord, SpawnVariantRecord,
@@ -4508,6 +4736,7 @@ mod tests {
                 applied_turn_delay: Some(10),
                 dos_return: 0,
                 step_sound_selector: None,
+                messages: Vec::new(),
             }
         );
     }
@@ -5704,6 +5933,88 @@ mod tests {
         assert_eq!(game.world_tick, 10);
         assert_eq!(game.actors[player].sched_next, 10);
         assert_eq!(step.sound_selectors, vec![SOUND_BUMP_OR_HIT]);
+    }
+
+    #[test]
+    fn overloaded_player_direct_movement_collapses_without_placement() {
+        let mut game = Game::new_level(0x1234);
+        let player = game.player;
+        game.actors[player].x = 10;
+        game.actors[player].y = 20;
+        game.actors[player].move_delay = 10;
+        game.actors[player].phys_capacity = 2;
+        game.map.set_tile_word6(Position::new(10, 20), FLOOR);
+        game.map.set_tile_word6(Position::new(11, 20), FLOOR);
+
+        let mut heavy_item = Item::from_definition(1, 0, ITEM_GROUPS[1][0], 10);
+        heavy_item.quantity = 1;
+        heavy_item.child_effect_head = Some(0);
+        heavy_item.child_effects = vec![item_child_effect_with_kind_and_magnitude(
+            ITEM_WEIGHT_EFFECT_CODE,
+            100,
+        )];
+        game.inventory.push(heavy_item);
+
+        let step = game.player_step(1, 0);
+
+        assert!(step.acted);
+        assert_eq!((game.actors[player].x, game.actors[player].y), (10, 20));
+        assert_eq!(game.world_tick, 10);
+        assert_eq!(game.actors[player].sched_next, 10);
+        assert_eq!(step.message, "you collapse under the load!");
+        assert!(step.sound_selectors.is_empty());
+    }
+
+    #[test]
+    fn airborne_player_without_support_pays_blocked_tail() {
+        let mut game = Game::new_level(0x1234);
+        let player = game.player;
+        game.actors[player].x = 10;
+        game.actors[player].y = 20;
+        game.actors[player].move_delay = 10;
+        game.actors[player].status_flags |= ACTOR_STATUS_AIRBORNE_NEEDS_PUSH_OFF;
+        for y in 19..=21 {
+            for x in 9..=11 {
+                game.map.set_tile_word6(Position::new(x, y), FLOOR);
+            }
+        }
+
+        let step = game.player_step(1, 0);
+
+        assert!(step.acted);
+        assert_eq!((game.actors[player].x, game.actors[player].y), (10, 20));
+        assert_eq!(game.world_tick, 10);
+        assert_eq!(game.actors[player].sched_next, 10);
+        assert_eq!(
+            step.message,
+            "you can't walk with your feet dangling in the air"
+        );
+        assert_eq!(step.sound_selectors, vec![SOUND_BUMP_OR_HIT]);
+    }
+
+    #[test]
+    fn airborne_player_with_wall_support_continues_direct_movement() {
+        let mut game = Game::new_level(0x1234);
+        let player = game.player;
+        game.actors[player].x = 10;
+        game.actors[player].y = 20;
+        game.actors[player].move_delay = 10;
+        game.actors[player].status_flags |= ACTOR_STATUS_AIRBORNE_NEEDS_PUSH_OFF;
+        for y in 19..=21 {
+            for x in 9..=11 {
+                game.map.set_tile_word6(Position::new(x, y), FLOOR);
+            }
+        }
+        game.map.set_tile_word6(Position::new(10, 19), HARD_WALL);
+
+        let step = game.player_step(1, 0);
+
+        assert!(step.acted);
+        assert_eq!((game.actors[player].x, game.actors[player].y), (11, 20));
+        assert_eq!(game.world_tick, 10);
+        assert_eq!(game.actors[player].sched_next, 10);
+        assert_eq!(step.message, "you push yourself off the wall");
+        assert_eq!(step.sound_selectors, vec![SOUND_STEP]);
     }
 
     #[test]
