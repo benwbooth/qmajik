@@ -630,6 +630,12 @@ impl Session {
                 }
                 self.drain_sound_effects(Vec::new())
             }
+            CastPromptPayload::InvokeItem { index } => {
+                let message = self.game.invoke_item(index);
+                self.status = message;
+                self.stage = Stage::Play;
+                self.drain_sound_effects(Vec::new())
+            }
             CastPromptPayload::ThrowItem { index } => {
                 let message = self.game.throw_item_at(index);
                 self.status = message;
@@ -1123,6 +1129,29 @@ pub fn run(source_dir: impl AsRef<Path>, scale: u32) -> Result<(), String> {
                                     options,
                                 });
                                 session.stage = Stage::CastMenu;
+                            }
+                            'I' => {
+                                // `Invoke what? ` — items carrying a
+                                // code-0x417 power child.
+                                let options: Vec<CastPromptOption> = session
+                                    .game
+                                    .invokable_items()
+                                    .into_iter()
+                                    .map(|(index, label)| CastPromptOption {
+                                        payload: CastPromptPayload::InvokeItem { index },
+                                        label,
+                                    })
+                                    .collect();
+                                if options.is_empty() {
+                                    session.status = "nothing to invoke".to_string();
+                                } else {
+                                    session.cast_menu = Some(CastPrompt {
+                                        step: CastPromptStep::Touch,
+                                        prompt: "Invoke what? ",
+                                        options,
+                                    });
+                                    session.stage = Stage::CastMenu;
+                                }
                             }
                             'H' => session.status = "no one here will parley".to_string(),
                             'Y' => session.status = "you yell — it echoes away".to_string(),

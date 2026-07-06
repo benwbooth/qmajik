@@ -1450,6 +1450,10 @@ pub enum CastPromptPayload {
     ThrowItem {
         index: usize,
     },
+    /// The invoke command's `Invoke what?` answer.
+    InvokeItem {
+        index: usize,
+    },
     /// Bash/kick direction answer.
     StrikeDirection {
         dx: i32,
@@ -5178,6 +5182,49 @@ impl Game {
             return CommandOutcome::acted(message);
         }
         CommandOutcome::blocked("nothing to kick")
+    }
+
+    /// The `invoke` command (`0x1DA83`): a confusion gate (`too confused
+    /// to invoke!`), then the pack selection over items carrying a
+    /// code-0x417 INVOKE child (`nothing to invoke!` without one); the
+    /// chosen item's 0x417 child dispatches its callback with the child's
+    /// magnitude (the item's invocable power).
+    pub fn invoke_item(&mut self, index: usize) -> String {
+        if self.player_is_confused() {
+            return "too confused to invoke!".to_string();
+        }
+        let Some(item) = self.inventory.get(index) else {
+            return "Nothing invoked".to_string();
+        };
+        let Some((selector, magnitude)) = item
+            .child_effects
+            .iter()
+            .find(|effect| effect.effect_code == 0x0417)
+            .map(|effect| (effect.callback_selector, effect.effect_magnitude as i16))
+        else {
+            return "nothing to invoke!".to_string();
+        };
+        let name = item.display_name();
+        let result = self.apply_spell_effect(selector, 0, magnitude);
+        self.creature_turns(self.actors[self.player].move_delay.max(1) as u16);
+        if result.is_empty() {
+            format!("Invoke {name}")
+        } else {
+            format!("Invoke {name} — {result}")
+        }
+    }
+
+    pub fn invokable_items(&self) -> Vec<(usize, String)> {
+        self.inventory
+            .iter()
+            .enumerate()
+            .filter(|(_, item)| {
+                item.child_effects
+                    .iter()
+                    .any(|effect| effect.effect_code == 0x0417)
+            })
+            .map(|(index, item)| (index, item.display_name()))
+            .collect()
     }
 
     /// The `operate` command (`0x180B1`): finds the on-tile (or adjacent)
