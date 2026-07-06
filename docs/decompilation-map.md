@@ -4485,3 +4485,13 @@ category (addresses confirmed non-game by segment/opcode class):
     eat command refills by the decoded per-variant nutrition. Message-tier
     thresholds beyond famished (`hungry`/`very hungry` strings at
     `4c59:0x868/0x833`) remain for a deeper cb118 read.
+
+  - **cb118's COMPLETE tier ladder (`0x1CBA7`..`0x1CFEC`) — decoded and
+    wired.** meter < 10: starve (hp-1/tick, death). 10..0x27: `famished`
+    (`one_to(20) < 11`) plus the weak-from-hunger roll (`< 16`): message and,
+    if no kind-0x81 child exists, the pair {kind 0x81, code 0x3fe, mag 1,
+    per-turn cb 134} + {kind 0x81, code 0x406, mag -1} — a -1 strength-score
+    debuff while starving. 0x28..0x3b: `you are very hungry`
+    (`one_to(20) < 0x11`). 0x3c..0x63: `you are hungry` (same gate).
+    >= 0x64: quiet. The full hunger system now runs the original's exact
+    ladder for every actor.

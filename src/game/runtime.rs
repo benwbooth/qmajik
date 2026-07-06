@@ -7270,11 +7270,11 @@ impl Game {
                             .push("your tame monster is famished".to_string());
                     }
                 }
-                // The second famished-tier roll (`0x1CDD6`): `one_to(20) <
-                // 16` reads `you are weak from hunger` (`4c59:0x264`) /
-                // `your tame monster is weak from hunger` (`0x27d`); the
-                // kind-0x86 weakness child it attaches (dedup via kind 0x81,
-                // `0x1CE5E`..`0x1CE86`) awaits its field decode.
+                // The weak-from-hunger roll (`0x1CDD6`): `one_to(20) < 16`
+                // reads the message and, when no kind-0x81 weakness exists
+                // yet, attaches the pair (`0x1CE7F`/`0x1CEB4`): {kind 0x81,
+                // code 0x3fe, magnitude 1, per-turn cb 134} and {kind 0x81,
+                // code 0x406, magnitude -1} — a -1 strength-score debuff.
                 if self.rng.one_to(20) < 16 {
                     if holder == self.player {
                         self.queued_status_messages
@@ -7283,6 +7283,45 @@ impl Game {
                         self.queued_status_messages
                             .push("your tame monster is weak from hunger".to_string());
                     }
+                    let already_weak = self.actors[holder]
+                        .child_effects
+                        .iter()
+                        .any(|effect| effect.kind == 0x0081);
+                    if !already_weak {
+                        let record_id = self.next_child_record_id;
+                        self.next_child_record_id += 2;
+                        for (code, magnitude, selector, id_offset) in
+                            [(0x03feu16, 1i16, 134u16, 0u32), (0x0406, -1, 0, 1)]
+                        {
+                            self.actors[holder].child_effects.push(ChildEffect {
+                                kind: 0x0081,
+                                callback_selector: selector,
+                                pending_target_record_index: None,
+                                active_target_record_index: None,
+                                code,
+                                parameter: 0,
+                                magnitude,
+                                record_id: record_id + id_offset,
+                                status_companion: None,
+                                state_flags_to_clear: 0,
+                                status_flags_to_clear: 0,
+                            });
+                        }
+                    }
+                }
+            } else if meter < 0x3c {
+                // 0x28..0x3b (`0x1CEDC`): `one_to(20) < 0x11` reads
+                // `you are very hungry` (`4c59:0x2a3`).
+                if self.rng.one_to(20) < 0x11 && holder == self.player {
+                    self.queued_status_messages
+                        .push("you are very hungry".to_string());
+                }
+            } else if meter < 0x64 {
+                // 0x3c..0x63 (`0x1CF55`): `one_to(20) < 0x11` reads
+                // `you are hungry` (`4c59:0x2d8`).
+                if self.rng.one_to(20) < 0x11 && holder == self.player {
+                    self.queued_status_messages
+                        .push("you are hungry".to_string());
                 }
             }
         }
