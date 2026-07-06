@@ -4611,3 +4611,15 @@ category (addresses confirmed non-game by segment/opcode class):
     selector-0x8e scheduled removal, announced `you are poisoned` /
     `it is poisoned` (`4f0f:0x58c/0x579`). A poisoned weapon therefore BOTH
     corrodes (the existing plan) and poisons — the missing half now live.
+
+  - **Oracle coverage: the kill XP award (`0f48:1a4b` = `0x10ECB`)
+    (tools/oracle_xp_check.py).** The victim's body experience longword
+    (`+0x14/+0x16`) adds to the PLAYER global's body longword — verified
+    across three cases including a 32-bit carry (0x12345 + 0x10000). The
+    pet-forfeit gate keys on the victim's MASTER POINTER (`+0xc/+0xe` ==
+    the player), not the status bit — `some way to treat your pets!`
+    forfeits the award — matching the runtime's pending-tamed-target gate
+    in plan_actor_death_entry. HARNESS NOTE: the Borland long-math RTL
+    dispatches through vector `[0x231]` (unmapped in the bare image) —
+    stub the wrapping screen/status helpers (`3874:028c`, `74e:026e`)
+    rather than the RTL itself.
