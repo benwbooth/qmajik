@@ -1210,6 +1210,21 @@ pub fn variant_profile_flags_word_2e(kind: u8, variant: u8) -> u16 {
     u16::from_le_bytes([image[record + 0x2e], image[record + 0x2e + 1]])
 }
 
+/// Variant definition word `+0x30`: the high nibble is the alignment/deity
+/// index copied to actor byte `+0x2f` at spawn (>= 6 evil, <= 3 good, per the
+/// protect-from-evil/good gates `0x22A3E`-family and trace consts).
+pub fn variant_alignment_nibble(kind: u8, variant: u8) -> u8 {
+    let image = original_load_image();
+    let group = 0x48E94 + usize::from(kind) * 12;
+    let variants_offset = u16::from_le_bytes([image[group], image[group + 1]]);
+    let variants_segment = u16::from_le_bytes([image[group + 2], image[group + 3]]);
+    let record = usize::from(variants_segment) * 16
+        + usize::from(variants_offset)
+        + usize::from(variant) * 0x32;
+    let word_30 = u16::from_le_bytes([image[record + 0x30], image[record + 0x30 + 1]]);
+    ((word_30 >> 4) & 0xf) as u8
+}
+
 /// Status application message prefixes (`0x2FFCC` tail of the cb36 applier):
 /// current actor gets `"you are "` + status name (`50d9:0x131`); another actor
 /// in the current actor's line of sight gets `"the "` + name + `" is "` + status
@@ -6380,6 +6395,53 @@ impl Game {
             p.hit_points = (p.hit_points + hp_recovery).min(p.max_hit_points);
             let energy_recovery = i16::from(p.base_intelligence) / 6 + 1;
             p.magic_energy = (p.magic_energy + energy_recovery).min(p.max_magic_energy);
+        }
+        // Detect evil/good aura tick (cb115 `0x214DB`): while the aura child
+        // (kind 0x803a/0x803b) holds, re-sweep radius `M/7 + 1` from the
+        // holder each turn, flashing matching-alignment actors (actor deity
+        // byte `+0x2f`: >= 6 evil, <= 3 good) onto the screen.
+        let auras: Vec<(usize, u16, i16)> = self
+            .actors
+            .iter()
+            .enumerate()
+            .flat_map(|(holder, actor)| {
+                actor
+                    .child_effects
+                    .iter()
+                    .filter(|effect| matches!(effect.kind, 0x803a | 0x803b))
+                    .map(move |effect| (holder, effect.kind, effect.magnitude))
+                    .collect::<Vec<_>>()
+            })
+            .collect();
+        for (holder, aura_kind, magnitude) in auras {
+            let radius = i32::from(magnitude) / 7 + 1;
+            let (hx, hy) = (self.actors[holder].x as i32, self.actors[holder].y as i32);
+            let snapshots: Vec<(u8, u8, u8)> = self
+                .actors
+                .iter()
+                .enumerate()
+                .filter(|(index, actor)| {
+                    *index != holder
+                        && actor.hit_points > 0
+                        && actor.state_flags & ACTOR_STATE_INACTIVE == 0
+                        && (actor.x as i32 - hx).abs() <= radius
+                        && (actor.y as i32 - hy).abs() <= radius
+                        && line_of_sight(&self.map, hx, hy, actor.x as i32, actor.y as i32)
+                        && {
+                            let deity = variant_alignment_nibble(
+                                actor.actor_type.saturating_sub(1),
+                                actor.actor_variant,
+                            );
+                            if aura_kind == 0x803a {
+                                deity >= 6
+                            } else {
+                                deity <= 3
+                            }
+                        }
+                })
+                .map(|(_, actor)| (actor.x, actor.y, actor.sprite_index))
+                .collect();
+            self.detection_snapshots.extend(snapshots);
         }
         for (actor_index, a) in self.actors.iter_mut().enumerate() {
             let mut expired_state_flags = 0u8;

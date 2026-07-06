@@ -4038,3 +4038,12 @@ category (addresses confirmed non-game by segment/opcode class):
     runtime's full-name display is exact for the playable character;
     the enchantment-suffix walk awaits kind-`0x1c` enchant children in the
     spawn data.
+
+  - **cb115 detect-aura tick (`0x214DB`) — decoded and wired.** The per-turn
+    callback on the detect evil/good aura child simply re-runs the AREA SWEEP
+    (`0x20CEE`) from the aura holder with radius `magnitude / desc byte_03 +
+    1` (`M/7 + 1` for descriptors 0x3a/0x3b) and returns 1; the per-tile
+    dispatch reaches sub-cb 90, highlighting matching-alignment actors (actor
+    deity byte `+0x2f` from the variant word `+0x30` high nibble: >= 6 evil,
+    <= 3 good). LIVE: the tick_effects aura pass flashes matching actors in
+    LOS radius as detection snapshots each turn while the aura holds.
