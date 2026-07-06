@@ -4533,3 +4533,17 @@ category (addresses confirmed non-game by segment/opcode class):
     factory's lock-child assignment (which chests spawn locked, contents
     access when open) remains for the factory decode; bash and kick remain
     stubbed.
+
+  - **BASH (`0x18A57`) and KICK (`0x1900A`) — decoded and wired (were
+    stubs); and a self-caught regression fixed.** Both funnel adjacent
+    monsters through the SAME verified melee resolver (`34f9:00dd`) with
+    their announcements (`you bash it with your shield!` on a kind-0x8e
+    shield / `you bash it!` / `you kick the monster`), sound 5, the kick's
+    `one_to(4)` off-balance roll, and the wall-comedy self damage (`one_to
+    (8)` bash / `one_to(4)` kick — `owwwwwwwch!` / `Yoweeee!`, dying reads
+    `you bashed/kicked yourself to death`). Session `B`/`k` prompt for a
+    direction. ALSO: the universal famine-meter creation had silently
+    failed to apply in a0dd51d (a patch with no assert missed its anchor —
+    zero tests broke, which was the tell); actors now truly carry the
+    kind-0x59 meter from creation, with the 13 affected tests updated to
+    filter it.

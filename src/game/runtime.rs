@@ -1439,6 +1439,12 @@ pub enum CastPromptPayload {
         dx: i32,
         dy: i32,
     },
+    /// Bash/kick direction answer.
+    StrikeDirection {
+        dx: i32,
+        dy: i32,
+        bash: bool,
+    },
     /// cb71 `move where?` — the destination tile (an actor's tile or the
     /// caster's own).
     TelekineseDestination {
@@ -1611,7 +1617,7 @@ impl ActorRecord {
             active_target_record_index: None,
             pending_tamed_target_record_index: None,
             allied: false,
-            child_effects: Vec::new(),
+            child_effects: vec![famine],
             effect_head: None,
             inventory_head: None,
             loadout_head: None,
@@ -4963,6 +4969,116 @@ impl Game {
         let carried = self.inventory.len();
         let worn = self.player_loadout.occupied_count();
         format!("you carry {carried} items and wear {worn}")
+    }
+
+    fn actor_index_at(&self, x: i32, y: i32) -> Option<usize> {
+        self.actors.iter().position(|actor| {
+            actor.hit_points > 0
+                && actor.state_flags & ACTOR_STATE_INACTIVE == 0
+                && actor.x as i32 == x
+                && actor.y as i32 == y
+        })
+    }
+
+    /// The `bash` command (`0x18A57`): flying/levitated refuse; an adjacent
+    /// monster takes a melee attempt (the verified `34f9:00dd` resolver)
+    /// announced `you bash it with your shield!` (kind-0x8e shield child)
+    /// or `you bash it!`, sound 5; bashing a WALL rolls `one_to(8)` self
+    /// damage — `owwwwwwwch!`, dying reads `you bashed yourself to death`.
+    pub fn bash_command(&mut self, dx: i32, dy: i32) -> CommandOutcome {
+        let player = self.player;
+        if self.actors[player].status_flags & 0x10 != 0 {
+            return CommandOutcome::blocked("can't bash while flying!");
+        }
+        if self.actors[player].status_flags & 0x40 != 0 {
+            return CommandOutcome::blocked("can't bash while levitated!");
+        }
+        let (tx, ty) = (
+            self.actors[player].x as i32 + dx,
+            self.actors[player].y as i32 + dy,
+        );
+        let has_shield = self
+            .player_loadout
+            .slot_item(PlayerLoadoutSlot::ShieldArm)
+            .is_some();
+        if let Some(victim) = self.actor_index_at(tx, ty) {
+            let mut message = if has_shield {
+                "you bash it with your shield!".to_string()
+            } else {
+                "you bash it!".to_string()
+            };
+            self.queued_sound_selectors.push(5);
+            let melee = self.resolve_melee(player, victim, victim == self.player);
+            if melee.hit {
+                self.actors[victim].hit_points = melee.defender_hit_points_after;
+                if melee.calls_death_cleanup && victim != self.player {
+                    let _ = self.resolve_actor_death(player, victim);
+                }
+            }
+            for wound in &melee.wound_messages {
+                append_status_message(&mut message, wound);
+            }
+            self.creature_turns(self.actors[player].move_delay.max(1) as u16);
+            return CommandOutcome::acted(message);
+        }
+        if !self.tile_enterable(tx, ty) {
+            // Bashing the wall: `one_to(8)` self damage.
+            let dmg = self.rng.one_to(8) as i16;
+            self.actors[player].hit_points -= dmg;
+            let mut message = "you bash it!  owwwwwwwch!".to_string();
+            if self.actors[player].hit_points < 0 {
+                append_status_message(&mut message, "you bashed yourself to death");
+            }
+            self.creature_turns(self.actors[player].move_delay.max(1) as u16);
+            return CommandOutcome::acted(message);
+        }
+        CommandOutcome::blocked("nothing to bash")
+    }
+
+    /// The `kick` command (`0x1900A`): flying refuses; an adjacent monster
+    /// takes a melee attempt announced `you kick the monster`, sound 5,
+    /// with a `one_to(4)` off-balance roll (`you are off balance`); kicking
+    /// a WALL rolls self damage — `Yoweeee!`, dying reads `you kicked
+    /// yourself to death`.
+    pub fn kick_command(&mut self, dx: i32, dy: i32) -> CommandOutcome {
+        let player = self.player;
+        if self.actors[player].status_flags & 0x10 != 0 {
+            return CommandOutcome::blocked("you are flying and can't kick");
+        }
+        let (tx, ty) = (
+            self.actors[player].x as i32 + dx,
+            self.actors[player].y as i32 + dy,
+        );
+        if let Some(victim) = self.actor_index_at(tx, ty) {
+            let mut message = "you kick the monster".to_string();
+            self.queued_sound_selectors.push(5);
+            let melee = self.resolve_melee(player, victim, victim == self.player);
+            if melee.hit {
+                self.actors[victim].hit_points = melee.defender_hit_points_after;
+                if melee.calls_death_cleanup && victim != self.player {
+                    let _ = self.resolve_actor_death(player, victim);
+                }
+            }
+            for wound in &melee.wound_messages {
+                append_status_message(&mut message, wound);
+            }
+            if self.rng.one_to(4) == 1 {
+                append_status_message(&mut message, "you are off balance");
+            }
+            self.creature_turns(self.actors[player].move_delay.max(1) as u16);
+            return CommandOutcome::acted(message);
+        }
+        if !self.tile_enterable(tx, ty) {
+            let dmg = self.rng.one_to(4) as i16;
+            self.actors[player].hit_points -= dmg;
+            let mut message = "you kick it!  Yoweeee!".to_string();
+            if self.actors[player].hit_points < 0 {
+                append_status_message(&mut message, "you kicked yourself to death");
+            }
+            self.creature_turns(self.actors[player].move_delay.max(1) as u16);
+            return CommandOutcome::acted(message);
+        }
+        CommandOutcome::blocked("nothing to kick")
     }
 
     /// The `operate` command (`0x180B1`): finds the on-tile (or adjacent)
@@ -8338,6 +8454,15 @@ mod tests {
 
     /// Find a passable step direction from the player, if any (8-directional —
     /// the walk carves diagonal corridors and the game allows diagonal moves).
+    /// Child effects excluding the universal kind-0x59 famine meter.
+    fn non_famine(actor: &ActorRecord) -> Vec<&ChildEffect> {
+        actor
+            .child_effects
+            .iter()
+            .filter(|e| e.kind != ACTOR_DEATH_TAMED_STANDOFF_EFFECT_KIND)
+            .collect()
+    }
+
     fn open_dir(game: &Game) -> Option<(i32, i32)> {
         let (px, py) = (game.player().x as i32, game.player().y as i32);
         (-1..=1)
@@ -9427,7 +9552,11 @@ mod tests {
 
         assert_eq!(game.actors[survivor].active_target_record_index, None);
         assert_eq!(
-            game.actors[survivor].child_effects.len(),
+            game.actors[survivor]
+                .child_effects
+                .iter()
+                .filter(|e| e.kind != ACTOR_DEATH_TAMED_STANDOFF_EFFECT_KIND)
+                .count(),
             1,
             "active-target-only cleanup must not remove tamed children"
         );
@@ -10548,7 +10677,16 @@ mod tests {
             game.actors[1].state_flags & ACTOR_STATE_CONFUSED_HALLUCINATING,
             0
         );
-        assert_eq!(game.actors[1].child_effects[0].magnitude, 3);
+        assert_eq!(
+            game.actors[1]
+                .child_effects
+                .iter()
+                .filter(|e| e.kind != ACTOR_DEATH_TAMED_STANDOFF_EFFECT_KIND)
+                .next()
+                .unwrap()
+                .magnitude,
+            3
+        );
         // The `0x1000` early return happens before the timer tail: no event.
         assert!(game.scheduled_events.is_empty());
     }
@@ -10575,7 +10713,10 @@ mod tests {
         game.pump_scheduled_events();
 
         assert!(
-            game.actors[1].child_effects.is_empty(),
+            game.actors[1]
+                .child_effects
+                .iter()
+                .all(|e| e.kind == ACTOR_DEATH_TAMED_STANDOFF_EFFECT_KIND),
             "the status child is unlinked"
         );
         assert_ne!(
@@ -10606,12 +10747,22 @@ mod tests {
 
         // Before the fire tick the pump leaves the status alone.
         game.pump_scheduled_events();
-        assert_eq!(game.actors[game.player].child_effects.len(), 1);
+        assert_eq!(
+            game.actors[game.player]
+                .child_effects
+                .iter()
+                .filter(|e| e.kind != ACTOR_DEATH_TAMED_STANDOFF_EFFECT_KIND)
+                .count(),
+            1
+        );
 
         game.world_tick = event.fire_tick;
         game.pump_scheduled_events();
 
-        assert!(game.actors[game.player].child_effects.is_empty());
+        assert!(game.actors[game.player]
+            .child_effects
+            .iter()
+            .all(|e| e.kind == ACTOR_DEATH_TAMED_STANDOFF_EFFECT_KIND));
         assert_eq!(
             game.actors[game.player].state_flags & ACTOR_STATE_CONFUSED_HALLUCINATING,
             0
@@ -10820,11 +10971,20 @@ mod tests {
         assert_eq!(second.as_deref(), Some("you are courageous"));
 
         assert_eq!(
-            game.actors[game.player].child_effects.len(),
+            game.actors[game.player]
+                .child_effects
+                .iter()
+                .filter(|e| e.kind != ACTOR_DEATH_TAMED_STANDOFF_EFFECT_KIND)
+                .count(),
             1,
             "extension folds into one child"
         );
-        let child = game.actors[game.player].child_effects[0];
+        let child = game.actors[game.player]
+            .child_effects
+            .iter()
+            .filter(|e| e.kind != ACTOR_DEATH_TAMED_STANDOFF_EFFECT_KIND)
+            .next()
+            .unwrap();
         assert_eq!(child.magnitude, 8);
         // Newer events are prepended (head insertion at `0x6923`).
         assert_eq!(game.scheduled_events.len(), 2);
@@ -10846,7 +11006,16 @@ mod tests {
         // First firing: magnitude 8 -> 5, child persists, "no longer as" report.
         game.world_tick = game.scheduled_events[0].fire_tick;
         game.pump_scheduled_events();
-        assert_eq!(game.actors[game.player].child_effects[0].magnitude, 5);
+        assert_eq!(
+            game.actors[game.player]
+                .child_effects
+                .iter()
+                .filter(|e| e.kind != ACTOR_DEATH_TAMED_STANDOFF_EFFECT_KIND)
+                .next()
+                .unwrap()
+                .magnitude,
+            5
+        );
         assert_eq!(
             game.take_queued_status_messages(),
             vec!["you are no longer as courageous".to_string()]
@@ -10856,7 +11025,10 @@ mod tests {
         // remove_status_child, same wear-off string.
         game.world_tick = game.scheduled_events[0].fire_tick;
         game.pump_scheduled_events();
-        assert!(game.actors[game.player].child_effects.is_empty());
+        assert!(game.actors[game.player]
+            .child_effects
+            .iter()
+            .all(|e| e.kind == ACTOR_DEATH_TAMED_STANDOFF_EFFECT_KIND));
         assert!(game.scheduled_events.is_empty());
         assert_eq!(
             game.take_queued_status_messages(),
@@ -11002,7 +11174,8 @@ mod tests {
         game.actors.push(c);
         let mut direction_rolls = 0;
 
-        let delay = game.apply_confused_random_step_child_effect(1, 0, 1, || {
+        // effect index 1: the universal famine meter occupies index 0.
+        let delay = game.apply_confused_random_step_child_effect(1, 1, 1, || {
             direction_rolls += 1;
             Direction::Right.keypad() as u16
         });
@@ -11010,11 +11183,23 @@ mod tests {
         assert_eq!(delay, None);
         assert_eq!(direction_rolls, 0);
         assert_eq!(
-            game.actors[1].child_effects[0].active_target_record_index,
+            game.actors[1]
+                .child_effects
+                .iter()
+                .filter(|e| e.kind != ACTOR_DEATH_TAMED_STANDOFF_EFFECT_KIND)
+                .next()
+                .unwrap()
+                .active_target_record_index,
             Some(2)
         );
         assert_eq!(
-            game.actors[1].child_effects[0].pending_target_record_index,
+            game.actors[1]
+                .child_effects
+                .iter()
+                .filter(|e| e.kind != ACTOR_DEATH_TAMED_STANDOFF_EFFECT_KIND)
+                .next()
+                .unwrap()
+                .pending_target_record_index,
             Some(2)
         );
     }
@@ -11046,7 +11231,13 @@ mod tests {
         assert_eq!(delay, None);
         assert_eq!((game.actors[1].x, game.actors[1].y), (px, py));
         assert_eq!(
-            game.actors[1].child_effects[0].active_target_record_index,
+            game.actors[1]
+                .child_effects
+                .iter()
+                .filter(|e| e.kind != ACTOR_DEATH_TAMED_STANDOFF_EFFECT_KIND)
+                .next()
+                .unwrap()
+                .active_target_record_index,
             Some(3)
         );
     }
@@ -11904,7 +12095,16 @@ mod tests {
         let msg = game.effect_cure_poison(4);
 
         assert_eq!(msg, "the poison is reduced");
-        assert_eq!(game.actors[game.player].child_effects[0].magnitude, 6);
+        assert_eq!(
+            game.actors[game.player]
+                .child_effects
+                .iter()
+                .filter(|e| e.kind != ACTOR_DEATH_TAMED_STANDOFF_EFFECT_KIND)
+                .next()
+                .unwrap()
+                .magnitude,
+            6
+        );
     }
 
     #[test]
@@ -11990,7 +12190,10 @@ mod tests {
         let msg = game.apply_spell_effect(ADVENTURE_EFFECT_CALLBACK_FEAR_TURN_AWAY_SELECTOR, 0, 12);
 
         assert_eq!(msg, "it has no effect");
-        assert!(game.actors[1].child_effects.is_empty());
+        assert!(game.actors[1]
+            .child_effects
+            .iter()
+            .all(|e| e.kind == ACTOR_DEATH_TAMED_STANDOFF_EFFECT_KIND));
     }
 
     #[test]
@@ -12173,12 +12376,16 @@ mod tests {
         });
         game.actors.push(c);
 
+        // effect index 1: the universal famine meter occupies index 0.
         let delay = game
-            .apply_running_away_status_child_effect(1, 0, 1)
+            .apply_running_away_status_child_effect(1, 1, 1)
             .expect("selector 140 consumes turn");
 
         assert_eq!(delay, 5);
-        assert!(game.actors[1].child_effects.is_empty());
+        assert!(game.actors[1]
+            .child_effects
+            .iter()
+            .all(|e| e.kind == ACTOR_DEATH_TAMED_STANDOFF_EFFECT_KIND));
         assert_eq!(
             (game.actors[1].x as i32, game.actors[1].y as i32),
             (x + delta.dx as i32, y + delta.dy as i32)
@@ -12223,7 +12430,14 @@ mod tests {
             (game.actors[1].x as i32, game.actors[1].y as i32),
             (px + dx * 2, py + dy * 2)
         );
-        assert_eq!(game.actors[1].child_effects.len(), 1);
+        assert_eq!(
+            game.actors[1]
+                .child_effects
+                .iter()
+                .filter(|e| e.kind != ACTOR_DEATH_TAMED_STANDOFF_EFFECT_KIND)
+                .count(),
+            1
+        );
     }
 
     #[test]
@@ -12247,7 +12461,16 @@ mod tests {
 
         game.tick_effects();
 
-        assert_eq!(game.actors[1].child_effects[0].magnitude, 90);
+        assert_eq!(
+            game.actors[1]
+                .child_effects
+                .iter()
+                .filter(|e| e.kind != ACTOR_DEATH_TAMED_STANDOFF_EFFECT_KIND)
+                .next()
+                .unwrap()
+                .magnitude,
+            90
+        );
     }
 
     #[test]
@@ -12272,7 +12495,10 @@ mod tests {
 
         game.tick_effects();
 
-        assert!(game.actors[1].child_effects.is_empty());
+        assert!(game.actors[1]
+            .child_effects
+            .iter()
+            .all(|e| e.kind == ACTOR_DEATH_TAMED_STANDOFF_EFFECT_KIND));
         assert_eq!(
             game.actors[1].state_flags & ACTOR_STATE_CONFUSED_HALLUCINATING,
             0

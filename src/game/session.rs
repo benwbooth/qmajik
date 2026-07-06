@@ -617,6 +617,19 @@ impl Session {
                 self.stage = Stage::Play;
                 self.drain_sound_effects(Vec::new())
             }
+            CastPromptPayload::StrikeDirection { dx, dy, bash } => {
+                let outcome = if bash {
+                    self.game.bash_command(dx, dy)
+                } else {
+                    self.game.kick_command(dx, dy)
+                };
+                self.status = outcome.message;
+                self.stage = Stage::Play;
+                if self.game.player().hit_points <= 0 {
+                    self.stage = Stage::GameOver;
+                }
+                self.drain_sound_effects(Vec::new())
+            }
             CastPromptPayload::JumpDirection { dx, dy } => {
                 let outcome = self.game.jump_command(dx, dy);
                 self.status = outcome.message;
@@ -1028,8 +1041,35 @@ pub fn run(source_dir: impl AsRef<Path>, scale: u32) -> Result<(), String> {
                                 let outcome = session.game.operate_command();
                                 session.status = outcome.message;
                             }
-                            'B' => session.status = "there is nothing to bash".to_string(),
-                            'k' => session.status = "you kick at the empty air".to_string(),
+                            'B' | 'k' => {
+                                let bash = c == 'B';
+                                let mut options = Vec::new();
+                                for (label, dx, dy) in [
+                                    ("up", 0i32, -1i32),
+                                    ("down", 0, 1),
+                                    ("left", -1, 0),
+                                    ("right", 1, 0),
+                                    ("up-left", -1, -1),
+                                    ("up-right", 1, -1),
+                                    ("down-left", -1, 1),
+                                    ("down-right", 1, 1),
+                                ] {
+                                    options.push(CastPromptOption {
+                                        payload: CastPromptPayload::StrikeDirection {
+                                            dx,
+                                            dy,
+                                            bash,
+                                        },
+                                        label: label.to_string(),
+                                    });
+                                }
+                                session.cast_menu = Some(CastPrompt {
+                                    step: CastPromptStep::Touch,
+                                    prompt: if bash { "Bash what?" } else { "Kick what?" },
+                                    options,
+                                });
+                                session.stage = Stage::CastMenu;
+                            }
                             'j' => {
                                 // The original prompts `which direction?`
                                 // (`4ba1:0x1d1`) then leaps (`0x1A168`).
