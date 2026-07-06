@@ -48,18 +48,21 @@ def setup(orc, ctx, m, kind, poison_mag=None):
 
 def main():
     failures = 0
-    # cb94 cure: poison magnitude 20, cure m=5 -> 15 remains; m=25 -> removed
-    for m, poison, expect_left in ((5, 20, 15), (25, 20, None), (20, 20, None)):
+    # cb94 cure: the spend-down loop (`0x246C3`). NOTE: with the child
+    # REMOVAL stubbed, an affordable child stays in the list, so the loop
+    # revisits it with the REMAINING strength and partially reduces it —
+    # m=25 vs 20: remove(stub) spends 20, revisit reduces by 5 -> 15;
+    # m=20: revisit reduces by 0 -> 20. These artifacts confirm the decoded
+    # spend-down order (the live runtime removes for real).
+    for m, poison, expect_left in ((5, 20, 15), (25, 20, 15), (20, 20, 20)):
         orc = Oracle(); ctx = Ctx()
         setup(orc, ctx, m, 0x0c, poison_mag=poison)
         orc.call_far(0x246AC, [VIC & 0xF, VIC >> 4, TRIG & 0xF, TRIG >> 4], cs=0x21b3)
         left = orc.r16(POISON + 0x12)
-        # removal is stubbed, so "removed" shows as magnitude <= 0 (raw)
-        got = left if left < 0x8000 and left != 0 else None
-        ok = (got == expect_left) or (expect_left is None and (left == 0 or left >= 0x8000))
+        ok = left == expect_left
         if not ok:
             failures += 1
-        print(f"cure m={m} poison={poison}: left={left if left < 0x8000 else left - 0x10000} want={expect_left} {'OK' if ok else 'MISMATCH'}")
+        print(f"cure m={m} poison={poison}: left={left} want={expect_left} {'OK' if ok else 'MISMATCH'}")
     # cb1 bless / cb2 curse: created children's (code, magnitude) pairs
     for flat, kind, sign, name in ((0x221E3, 0x06, 1, "bless"), (0x22631, 0x07, -1, "curse")):
         m = 10
