@@ -4472,3 +4472,16 @@ category (addresses confirmed non-game by segment/opcode class):
     and eat-command decodes before wiring (wiring decay without the refill
     would wrongly starve the player). LIVE for pets: tamed monsters hunger
     and starve exactly as the original schedules.
+
+  - **The HUNGER SYSTEM — completed (creation `0x29F2A`, eat `0x1C835`).**
+    Every actor is created with the kind-0x59 famine meter at 0x190
+    (`21b3:f9 {kind 0x59, param 0, magnitude 0x190, code 0x3fe}` in the
+    generic actor init) — hunger is universal, not pet-only. The eat handler
+    (`0x1C835`) reads the item's NUTRITION word (group table
+    `[40ae:0x4187+g*4]` -> stride-0xb record `+0x5` -> stride-0x21 variant
+    word `+0x4`; food variants 25/10/5/30, fungus 15/30/5) and adds it to
+    the eater's meter (`you are less hungry`, `4c59:0xb3`). LIVE: all actors
+    carry the meter from creation, the famine tick covers everyone, and the
+    eat command refills by the decoded per-variant nutrition. Message-tier
+    thresholds beyond famished (`hungry`/`very hungry` strings at
+    `4c59:0x868/0x833`) remain for a deeper cb118 read.

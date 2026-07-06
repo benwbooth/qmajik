@@ -1092,6 +1092,27 @@ fn decode_status_descriptor(load_image: &[u8], index: u16) -> ActorStatusEffectT
     }
 }
 
+/// The item nutrition word (`0x1C8AA`..`0x1C8F4`): group table
+/// `[40ae:0x4187 + group*4]` -> stride-0xb item record `+0x5` -> stride-0x21
+/// property-variant record word `+0x4` — added to the eater's kind-0x59
+/// famine meter by the eat handler (`0x1C835`).
+fn item_nutrition(group: u8, item_index: u8, variant_row: u8) -> i16 {
+    let image = original_load_image();
+    let rd = |offset: usize| -> u16 { u16::from_le_bytes([image[offset], image[offset + 1]]) };
+    let base = 0x40AE0 + 0x4187 + usize::from(group) * 4;
+    let (ptr_off, ptr_seg) = (rd(base), rd(base + 2));
+    if ptr_seg == 0 {
+        return 0;
+    }
+    let rec = usize::from(ptr_seg) * 16 + usize::from(ptr_off) + usize::from(item_index) * 0xb;
+    let (sub_off, sub_seg) = (rd(rec + 5), rd(rec + 7));
+    if sub_seg == 0 {
+        return 0;
+    }
+    let sub = usize::from(sub_seg) * 16 + usize::from(sub_off) + usize::from(variant_row) * 0x21;
+    rd(sub + 4) as i16
+}
+
 fn actor_status_effect_template_by_descriptor_index(
     descriptor_index: i16,
 ) -> Option<ActorStatusEffectTemplate> {
@@ -1533,6 +1554,22 @@ impl ActorRecord {
     /// A bare actor at `(x, y)` of the given type — used to seed the player and
     /// creatures before their type-specific attributes are rolled.
     pub fn at(x: u8, y: u8, actor_type: u8) -> Self {
+        // Every actor is created with the kind-0x59 FAMINE meter at 0x190
+        // (`0x29F2A`: create {kind 0x59, param 0, magnitude 0x190, code
+        // 0x3fe} and link) — hunger is universal, not pet-only.
+        let famine = ChildEffect {
+            kind: ACTOR_DEATH_TAMED_STANDOFF_EFFECT_KIND,
+            callback_selector: 118,
+            pending_target_record_index: None,
+            active_target_record_index: None,
+            code: 0x03fe,
+            parameter: 0,
+            magnitude: 0x190,
+            record_id: 0,
+            status_companion: None,
+            state_flags_to_clear: 0,
+            status_flags_to_clear: 0,
+        };
         Self {
             actor_type,
             actor_variant: 0,
@@ -5387,8 +5424,27 @@ impl Game {
         };
         let item = self.inventory.remove(i);
         let name = item.display_name();
+        // The eat handler (`0x1C835`): the item's nutrition word adds to the
+        // eater's kind-0x59 famine meter — `you are less hungry`.
+        let mut fed = false;
+        if use_kind == ItemUse::Eat {
+            let nutrition = item_nutrition(item.kind, item.variant, item.descriptor_index);
+            if nutrition > 0 {
+                let player = self.player;
+                if let Some(effect) = self.actors[player]
+                    .child_effects
+                    .iter_mut()
+                    .find(|effect| effect.kind == ACTOR_DEATH_TAMED_STANDOFF_EFFECT_KIND)
+                {
+                    effect.magnitude += nutrition;
+                    fed = true;
+                }
+            }
+        }
         let effect = self.dispatch_item_effect_callbacks(&item);
-        let message = if effect.is_empty() {
+        let message = if fed && effect.is_empty() {
+            format!("you {verb} the {name} — you are less hungry")
+        } else if effect.is_empty() {
             format!("you {verb} the {name}")
         } else {
             format!("you {verb} the {name} — {effect}")
