@@ -5097,3 +5097,11 @@ category (addresses confirmed non-game by segment/opcode class):
     read — which variants receive which weapon kinds at what odds, and the
     equip helper's item construction — is the pinned decode for wiring
     monster loadouts (display, combat bonuses, and true death drops).
+
+  - **Monster loadout site corrected (`0x1094C`).** The binary's ONLY
+    loadout-head write (`mov [es:bx+0x1c],ax`) sits in the actor-allocator
+    region, preceded by a dice roll (`041d:1753`), a record allocation
+    (`337f:0424`), and the equipment-builder call `0f48:2962` (flat
+    `0x11DE2`) — the earlier `127b:02c4` note was a display call, not the
+    equip. The `0x11DE2` builder read (variant -> weapon construction) is
+    the pinned decode for monster equipment.
