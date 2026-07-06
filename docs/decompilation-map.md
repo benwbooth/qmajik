@@ -2178,11 +2178,12 @@ translation.
   the linked-entity branch, preparing (`0x4c8b`) only when the actor has no linked
   entity (`+0x10/+0x12` null) before the linked-entity action (`0f48:23af`). Those
   action calls are boundaries.
-- `qmajik::game::movement::plan_random_step_direction`: translation of the
-  random-step helper `05dc8`. When movement is disabled it returns `None` (DOS
-  returns `0`); otherwise it rolls a keypad direction `one_to_inclusive(9)`
-  (`07a53`), rerolling while the center direction `5` comes up, and returns the
-  chosen direction for the caller to move with (`127b:0c00`).
+- `qmajik::game::movement::plan_random_step_movement`: translation of the
+  random-step helper `05dc8`. When movement is disabled it returns DOS `0`
+  without moving; otherwise it rolls a keypad direction `one_to_inclusive(9)`
+  (`07a53`), rerolling while the center direction `5` comes up, calls direct
+  actor movement (`127b:0c00`) with that direction, and then forces DOS return
+  `1` regardless of the direct-movement call's return.
 - `qmajik::game::movement::project_and_clamp_map_target`: translation of the
   position-projection helper `2d8e4`. It projects a base position by `scale`
   steps along a direction using the segment `4057` direction-delta tables
@@ -2377,8 +2378,8 @@ translation.
   `clone_stackable_item_record`) — a boundary, not gameplay state.
 - `08b1e` (DS `409f`, 172B): random directional burst. Analyzed; it rolls a burst
   count `one_to_inclusive(5) + 5` (range `6..=10`) and then repeats a random step
-  (`one_to_inclusive(9)`, rerolling the center direction `5` — the same selection
-  as `plan_random_step_direction`) that many times, applying each step. The count
+  (`one_to_inclusive(9)`, rerolling the center direction `5` - the same selection
+  as `plan_random_step_movement`) that many times, applying each step. The count
   formula and the reroll-5 direction selection are the gameplay logic; the per-step
   action is a boundary.
 - `06ae0` (DS `4057`, 70B): entity reference-field clear and free. Analyzed; it
@@ -2658,7 +2659,7 @@ translation.
     = flags (bit 0). These match the descriptor access path exactly.
   - `17f28` (DS `4ba1`, 393B): 8-neighbor directional scan — iterates `si` over the
     keypad directions skipping center `5` (the `{1,2,3,4,6,7,8,9}` ring, same skip-5
-    selection as `plan_random_step_direction`) around the actor position `+0x2b`,
+    selection as `plan_random_step_movement`) around the actor position `+0x2b`,
     processing each neighbor. The direction ring is the gameplay logic; per-neighbor
     op is a boundary.
   - `1e0e4` (DS `4ca5`, 390B): creature processor over service results (`3ef1:0006`,

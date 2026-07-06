@@ -122,6 +122,19 @@ impl ActorMapPosition {
 
 /// Keypad center direction rerolled by the random-step helper `05dc8`.
 pub const RANDOM_STEP_CENTER_DIRECTION: u16 = 5;
+pub const RANDOM_STEP_NO_MOVE_DOS_RETURN: i16 = 0;
+pub const RANDOM_STEP_MOVEMENT_DOS_RETURN: i16 = 1;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct RandomStepDirectMovementCall {
+    pub keypad_direction: u16,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct RandomStepMovementPlan {
+    pub direct_movement_call: Option<RandomStepDirectMovementCall>,
+    pub dos_return: i16,
+}
 
 /// Actor status flag `+0x2d & 0x02` selecting the branch of `055f9`.
 pub const ACTOR_FLAGGED_UPDATE_FLAG: u16 = 0x0002;
@@ -166,23 +179,31 @@ pub fn plan_actor_flagged_update(
 }
 
 /// Translation of the random-step helper `05dc8`. When `should_move` is false it
-/// returns `None` (the DOS routine returns `0` without moving). Otherwise it
-/// rolls a keypad direction `one_to_inclusive(9)` (`07a53`), rerolling while the
-/// result is the center direction `5`, and returns the chosen direction — the
-/// caller then performs the move (`127b:0c00`). `roll_1_to_9` supplies successive
-/// `1..=9` rolls.
-pub fn plan_random_step_direction(
+/// returns DOS `0` without moving. Otherwise it rolls a keypad direction
+/// `one_to_inclusive(9)` (`07a53`), rerolling while the result is the center
+/// direction `5`, calls direct actor movement `127b:0c00` with that direction,
+/// and then forces DOS return `1` regardless of the movement call's return.
+/// `roll_1_to_9` supplies successive `1..=9` rolls.
+pub fn plan_random_step_movement(
     should_move: bool,
     mut roll_1_to_9: impl FnMut() -> u16,
-) -> Option<u16> {
+) -> RandomStepMovementPlan {
     if !should_move {
-        return None;
+        return RandomStepMovementPlan {
+            direct_movement_call: None,
+            dos_return: RANDOM_STEP_NO_MOVE_DOS_RETURN,
+        };
     }
 
     loop {
         let direction = roll_1_to_9();
         if direction != RANDOM_STEP_CENTER_DIRECTION {
-            return Some(direction);
+            return RandomStepMovementPlan {
+                direct_movement_call: Some(RandomStepDirectMovementCall {
+                    keypad_direction: direction,
+                }),
+                dos_return: RANDOM_STEP_MOVEMENT_DOS_RETURN,
+            };
         }
     }
 }
@@ -2237,18 +2258,39 @@ mod tests {
     }
 
     #[test]
-    fn random_step_direction_rerolls_center_and_respects_flag() {
-        assert_eq!(plan_random_step_direction(false, || 3), None);
+    fn random_step_movement_records_direct_move_call_and_dos_return() {
+        assert_eq!(
+            plan_random_step_movement(false, || 3),
+            RandomStepMovementPlan {
+                direct_movement_call: None,
+                dos_return: RANDOM_STEP_NO_MOVE_DOS_RETURN,
+            }
+        );
 
-        // Rolls 5, 5, then 7: the two center rolls are rerolled.
-        let rolls = [5u16, 5, 7];
-        let mut index = 0;
-        let chosen = plan_random_step_direction(true, || {
-            let roll = rolls[index];
-            index += 1;
-            roll
+        // Rolls 5, 5, then 8: the two center rolls are rerolled before the
+        // routine calls direct movement and forces DOS return 1.
+        let mut rolls = [
+            RANDOM_STEP_CENTER_DIRECTION,
+            RANDOM_STEP_CENTER_DIRECTION,
+            8,
+        ]
+        .into_iter();
+        let mut roll_count = 0;
+        let plan = plan_random_step_movement(true, || {
+            roll_count += 1;
+            rolls.next().unwrap()
         });
-        assert_eq!(chosen, Some(7));
+
+        assert_eq!(roll_count, 3);
+        assert_eq!(
+            plan,
+            RandomStepMovementPlan {
+                direct_movement_call: Some(RandomStepDirectMovementCall {
+                    keypad_direction: 8,
+                }),
+                dos_return: RANDOM_STEP_MOVEMENT_DOS_RETURN,
+            }
+        );
     }
 
     #[test]
