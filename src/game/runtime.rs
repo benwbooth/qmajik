@@ -5135,6 +5135,29 @@ impl Game {
             }
             return CommandOutcome::blocked("it is locked  it will not unlock!");
         }
+        // `0x1812C`: operating fires the item's code-0x45f trigger children
+        // (`041d:3151` service dispatch) BEFORE the open — a trapped chest
+        // `explodes in your face!` (`4ba1:0x45d`), with a death check
+        // (`+0x2d & 0x80`) after.
+        let exploded = self.floor_items[index]
+            .2
+            .child_effects
+            .iter()
+            .any(|effect| effect.effect_code == 0x045f);
+        if exploded {
+            self.floor_items[index]
+                .2
+                .child_effects
+                .retain(|effect| effect.effect_code != 0x045f);
+            let magnitude = self.floor_items[index].2.magnitude.max(1);
+            self.actors[self.player].hit_points -= magnitude;
+            let mut message = "it explodes in your face!".to_string();
+            if self.actors[self.player].hit_points < 0 {
+                append_status_message(&mut message, "you are dead");
+            }
+            self.creature_turns(self.actors[self.player].move_delay.max(1) as u16);
+            return CommandOutcome::acted(message);
+        }
         let item = &mut self.floor_items[index].2;
         item.state ^= 1;
         let name = item.name.clone();

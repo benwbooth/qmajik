@@ -4559,3 +4559,14 @@ category (addresses confirmed non-game by segment/opcode class):
     chain need one focused read of `0x180B1`'s full body before the factory
     lock assignment can be wired without guessing. The runtime currently
     spawns chests unlocked and honors kind-0x57 locks when present.
+
+  - **Operate roles pinned by the full-body read (`0x180B1`).** kind 0x54 =
+    the OPERABLE marker (absent -> exit with the `od1` resource feedback);
+    kind 0x55 present -> `operate what?` re-prompt and exit (an ambiguity/
+    unoperable gate — the factory's depth-gated 0x55 attachment makes deep
+    chests need the explicit-choice path); then `041d:3151` dispatches the
+    item's code-0x45f OPERATE-TRIGGER children (trapped chests — `it
+    explodes in your face!`) with a death check; then kind 0x57 = the LOCK
+    (the key/picklock flow already wired). LIVE: operate now fires
+    code-0x45f trigger children (explosion damage = the item's magnitude)
+    before opening.
