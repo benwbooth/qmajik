@@ -4303,3 +4303,11 @@ category (addresses confirmed non-game by segment/opcode class):
     teleports previously accepted any passable tile; `teleport_placement_
     valid` now enforces the exact terrain-2 + ward rule, tested across seeds
     (landing always on terrain 2 within the decoded bounds).
+
+  - **cb163's insert traced to the exact operation — transcription MOVES the
+    spell.** `0x330FF`..`0x33146`: the chosen spell child is spliced OUT of
+    the source page's `+0x14` list (prev/next fix-up, links zeroed) and
+    re-inserted into the destination page's `+0x14` list via `0d01:1e0b` —
+    a move, not a duplication. The runtime's `transcribe_spell` corrected to
+    remove-from-source + insert-at-destination (restoring on refusal), with
+    the move semantics tested.

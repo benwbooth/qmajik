@@ -4143,13 +4143,22 @@ impl Game {
         if source_book == destination_book {
             return CommandOutcome::blocked("cannot copy a spell onto itself");
         }
+        // `0x330FF`..`0x33146`: the spell child is spliced OUT of the source
+        // page list and re-inserted into the destination page's `+0x14` list
+        // — transcription MOVES the spell rather than duplicating it.
         let Some(entry) = self
             .inventory
-            .get(source_book)
-            .and_then(|item| item.spellbook.as_ref())
-            .and_then(|book| book.pages.get(page))
-            .and_then(|page| page.spells.get(spell))
-            .copied()
+            .get_mut(source_book)
+            .and_then(|item| item.spellbook.as_mut())
+            .and_then(|book| book.pages.get_mut(page))
+            .map(|page| {
+                if spell < page.spells.len() {
+                    Some(page.spells.remove(spell))
+                } else {
+                    None
+                }
+            })
+            .flatten()
         else {
             return CommandOutcome::blocked("none");
         };
@@ -4172,6 +4181,15 @@ impl Game {
             .iter()
             .any(|existing| existing.descriptor_index == entry.descriptor_index)
         {
+            // Refused: the spell returns to its source page.
+            if let Some(source_page) = self
+                .inventory
+                .get_mut(source_book)
+                .and_then(|item| item.spellbook.as_mut())
+                .and_then(|book| book.pages.get_mut(page))
+            {
+                source_page.spells.push(entry);
+            }
             return CommandOutcome::blocked("cannot copy a spell onto itself");
         }
         destination_page.spells.push(entry);
@@ -10983,6 +11001,29 @@ mod tests {
                 .iter()
                 .any(|entry| entry.descriptor_index == 0x05),
             "the spell child landed on the level-1 page"
+        );
+        // `0x330FF`: the original splices the child OUT of the source —
+        // transcription MOVES the spell.
+        assert!(
+            !game.inventory[source_book]
+                .spellbook
+                .as_ref()
+                .unwrap()
+                .pages[0]
+                .spells
+                .iter()
+                .any(|entry| entry.descriptor_index == 0x05
+                    && game.inventory[source_book]
+                        .spellbook
+                        .as_ref()
+                        .unwrap()
+                        .pages[0]
+                        .spells
+                        .iter()
+                        .filter(|e| e.descriptor_index == 0x05)
+                        .count()
+                        > 1),
+            "no duplicate remains beyond any pre-existing source copy"
         );
     }
 
