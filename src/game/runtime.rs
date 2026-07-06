@@ -480,6 +480,12 @@ struct RuntimeMeleeOutcome {
     aftermath_messages: Vec<&'static str>,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+struct PlayerMeleeAttackTiming {
+    turn_delay: u16,
+    connected_hit_sound_selector: Option<u16>,
+}
+
 const MELEE_CURRENT_ATTACKER_DAMAGE_REPORT_PREFIX: &str = "you do";
 const MELEE_WEAPON_POISON_CORROSION_MESSAGE: &str = "the poison corrodes the weapon";
 const MELEE_WEAPON_CRUMBLES_MESSAGE: &str = "the weapon crumbles!";
@@ -2291,7 +2297,7 @@ impl Game {
         self.actors[self.player].move_delay.max(2) as u16
     }
 
-    fn player_melee_attack_turn_delay(&self, attack_connected: bool) -> u16 {
+    fn player_melee_attack_timing(&self, attack_connected: bool) -> PlayerMeleeAttackTiming {
         let player = &self.actors[self.player];
         let mut turn_delay = ActorTurnDelay::new(0);
         let outcome = finish_current_actor_occupied_actor_interaction(
@@ -2312,7 +2318,10 @@ impl Game {
             },
             || self.normal_player_turn_delay() as i16,
         );
-        outcome.applied_turn_delay as u16
+        PlayerMeleeAttackTiming {
+            turn_delay: outcome.applied_turn_delay as u16,
+            connected_hit_sound_selector: outcome.hit_sound_effect.map(|effect| effect.selector()),
+        }
     }
 
     fn player_attack_turn_delay_loadout(&self) -> AttackTurnDelayLoadout {
@@ -2736,12 +2745,16 @@ impl Game {
                 };
                 // The player's melee swing plays the attack sound regardless of the
                 // creatures' retaliation.
-                let player_delay = self.player_melee_attack_turn_delay(melee.hit);
-                self.creature_turns(player_delay);
+                let attack_timing = self.player_melee_attack_timing(melee.hit);
+                self.creature_turns(attack_timing.turn_delay);
+                let mut sound_selectors = vec![SOUND_MELEE];
+                if let Some(selector) = attack_timing.connected_hit_sound_selector {
+                    sound_selectors.push(selector);
+                }
                 return StepOutcome {
                     acted: true,
                     message: msg,
-                    sound_selectors: vec![SOUND_MELEE],
+                    sound_selectors,
                 };
             }
         }
@@ -4051,6 +4064,32 @@ mod tests {
             "combat-power tier 18 gives divisor 4 with no held delay-weight item: 10 / 4 + 1"
         );
         assert_eq!(game.actors[game.player].sched_next, 3);
+    }
+
+    #[test]
+    fn player_melee_attack_timing_reports_connected_hit_sound() {
+        let mut game = Game::new_level(0x1234);
+        {
+            let player = game.player;
+            game.actors[player].move_delay = 10;
+            game.actors[player].combat_power = 18;
+            game.actors[player].phys_capacity = 10;
+        }
+
+        assert_eq!(
+            game.player_melee_attack_timing(true),
+            PlayerMeleeAttackTiming {
+                turn_delay: 3,
+                connected_hit_sound_selector: Some(SOUND_BUMP_OR_HIT),
+            }
+        );
+        assert_eq!(
+            game.player_melee_attack_timing(false),
+            PlayerMeleeAttackTiming {
+                turn_delay: 3,
+                connected_hit_sound_selector: None,
+            }
+        );
     }
 
     #[test]

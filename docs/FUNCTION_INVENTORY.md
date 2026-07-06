@@ -29,7 +29,7 @@ remaining gap is wiring those self-consistent ported layers into the game loop.
 | `sound`/`audio`/`playback`/`mml` | 18 | ✅ | ✅ | PC-speaker synth + combat cues |
 | `spawn` | 56 | ✅ | ◑ | population REPLICATED in runtime; only `encounter_actor_generation_attempt_limit` called directly |
 | `combat` | 13 | ✅ | ◑ | runtime melee uses `resolve_melee_hit_attempt` for hit chance, player hit/try-to-hit text, and target/control side effects, plus `resolve_connected_melee_hit_damage`, `plan_connected_melee_wound_report`, and `plan_connected_melee_aftermath`; player primary-hand weapon corrosion is wired through the slot-aware loadout, but secondary-weapon handling, hit-effect callbacks, and protective-item adjustment remain unwired |
-| `movement` | 21 | ✅ | ◑ | runtime tile entry uses `plan_actor_tile_entry`, pursuit/fleeing use `plan_directional_actor_step`, and player bump attacks use the recovered occupied-actor attack timing; encumbrance/airborne/special-terrain gates remain unwired |
+| `movement` | 21 | ✅ | ◑ | runtime tile entry uses `plan_actor_tile_entry`, pursuit/fleeing use `plan_directional_actor_step`, and player bump attacks use the recovered occupied-actor attack timing plus connected-hit sound; encumbrance/airborne/special-terrain gates remain unwired |
 | `item_action` | 35 | ✅ | ◑ | consumed items carry `StackableItemChildEffectRecord`s and use `plan_effect_callback_dispatches`; equip now maps descriptor categories into the recovered 16-slot loadout block; command entry bodies, selection menus, throwing, and full inventory handling remain unwired |
 | `death` | 13 | ✅ | ◑ | runtime player-kill XP uses `plan_actor_death_entry` and now triggers the player advancement helper, visible notices use `plan_actor_death_visible_notice`, special defeated-actor status clearing is wired, remains count/drop filtering uses `plan_actor_death_remains_creation` plus decoded group-0 names/glyphs, random death drops use `plan_actor_death_random_drop`, and target cleanup clears actor target links/tamed child effects; inventory/related-record cleanup and exact remains quantity/subrecord creation remain unwired |
 | `progression` | 4 | ✅ | ✅ | XP thresholds, repeated level-up stat growth, level-up messages, selector-8 PC-speaker cues, and status redraw are wired for eligible player kills using typed actor body fields |
@@ -48,9 +48,10 @@ remaining gap is wiring those self-consistent ported layers into the game loop.
   protective-item adjustment.
 - **Movement** → tactical pursuit and fleeing now use the recovered directional
   retry order, tile entry uses the movement gate, and player bump attacks use
-  `finish_current_actor_occupied_actor_interaction`'s attack-speed divisor for
-  turn scheduling. Encumbrance collapse, airborne push-off, web/terrain gates,
-  and the remaining direct-movement tails are still not wired.
+  `finish_current_actor_occupied_actor_interaction`'s attack-speed divisor plus
+  connected-hit selector for turn scheduling and audio. Encumbrance collapse,
+  airborne push-off, web/terrain gates, and the remaining direct-movement tails
+  are still not wired.
 - **Item commands** → consume/equip + message; consumable effects now dispatch
   through child-effect records, and equip now places items into named loadout
   slots (right/left hand plus descriptor-mapped worn slots) with stable loadout
