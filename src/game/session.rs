@@ -205,10 +205,11 @@ impl Session {
     pub fn render_inventory(&self, fb: &mut Framebuffer) {
         fb.clear(EGA_PALETTE[0]);
         let mut y = 20;
-        if !self.game.equipped.is_empty() {
+        let equipped_items = self.game.player_loadout.equipped_items();
+        if !equipped_items.is_empty() {
             fb.draw_text(60, y, "worn / wielded:", YELLOW);
             y += 24;
-            for item in &self.game.equipped {
+            for item in equipped_items {
                 let line = format!("  {} {}", item.glyph as char, item.name);
                 fb.draw_text(60, y, &line, WHITE);
                 y += 18;
@@ -254,7 +255,7 @@ impl Session {
             format!(
                 "carrying   {} ({} worn)",
                 self.game.inventory.len(),
-                self.game.equipped.len()
+                self.game.player_loadout.occupied_count()
             ),
         ];
         for (i, line) in lines.iter().enumerate() {

@@ -27,8 +27,9 @@ use crate::game::death::{
 };
 use crate::game::direction::Direction;
 use crate::game::item_action::{
-    initialize_child_effect_record, plan_effect_callback_dispatches,
-    StackableItemChildEffectRecord, EFFECT_CALLBACK_DISPATCH_KIND,
+    descriptor_category_set_bits, initialize_child_effect_record, loadout_category_slot_offset,
+    plan_effect_callback_dispatches, StackableItemChildEffectRecord, EFFECT_CALLBACK_DISPATCH_KIND,
+    LOADOUT_ITEM_SLOT_COUNT,
 };
 use crate::game::items::{
     DeathRemainsItemDef, ItemDef, ItemUse, DEATH_REMAINS_ITEM_DEFS, ITEM_GROUPS,
@@ -147,6 +148,215 @@ impl Item {
             callback_selector,
         );
         (Some(0), vec![record])
+    }
+
+    fn definition(&self) -> Option<ItemDef> {
+        ITEM_GROUPS
+            .get(self.kind as usize)
+            .and_then(|group| group.get(self.variant as usize))
+            .copied()
+    }
+}
+
+/// Runtime view of the DOS equipment/loadout block at actor `+0x1c`.
+///
+/// The original block is sixteen far-pointer slots. The runtime keeps stable
+/// loadout record indices instead of segmented pointers; multiple slots can point
+/// at the same record, which is needed for two-handed weapons and for future
+/// corrosion/breakage slices that mutate a single equipped item.
+#[derive(Debug, Clone)]
+pub struct PlayerLoadout {
+    item_records: Vec<Option<Item>>,
+    slots: [Option<usize>; LOADOUT_ITEM_SLOT_COUNT],
+    equip_order: Vec<usize>,
+}
+
+impl Default for PlayerLoadout {
+    fn default() -> Self {
+        Self {
+            item_records: Vec::new(),
+            slots: [None; LOADOUT_ITEM_SLOT_COUNT],
+            equip_order: Vec::new(),
+        }
+    }
+}
+
+impl PlayerLoadout {
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    pub fn occupied_count(&self) -> usize {
+        self.occupied_record_indices().len()
+    }
+
+    fn occupied_record_indices(&self) -> Vec<usize> {
+        let mut indices = Vec::new();
+        for index in self.slots.iter().flatten().copied() {
+            if self
+                .item_records
+                .get(index)
+                .and_then(Option::as_ref)
+                .is_some()
+                && !indices.contains(&index)
+            {
+                indices.push(index);
+            }
+        }
+        indices
+    }
+
+    pub fn equipped_items(&self) -> Vec<&Item> {
+        self.occupied_record_indices()
+            .into_iter()
+            .filter_map(|index| self.item_records.get(index).and_then(Option::as_ref))
+            .collect()
+    }
+
+    pub fn slot_item(&self, slot: PlayerLoadoutSlot) -> Option<(usize, &Item)> {
+        let record_index = self.slots[slot.index()]?;
+        let item = self.item_records.get(record_index)?.as_ref()?;
+        Some((record_index, item))
+    }
+
+    fn equip(&mut self, item: Item, slots: &[PlayerLoadoutSlot]) -> Vec<Item> {
+        let mut displaced_indices = Vec::new();
+        for slot in slots {
+            if let Some(index) = self.slots[slot.index()] {
+                if !displaced_indices.contains(&index) {
+                    displaced_indices.push(index);
+                }
+            }
+        }
+
+        for slot_ref in &mut self.slots {
+            if slot_ref.is_some_and(|index| displaced_indices.contains(&index)) {
+                *slot_ref = None;
+            }
+        }
+
+        let record_index = self.item_records.len();
+        self.item_records.push(Some(item));
+        for slot in slots {
+            self.slots[slot.index()] = Some(record_index);
+        }
+        self.equip_order.push(record_index);
+
+        let mut displaced = Vec::new();
+        for index in displaced_indices {
+            if self.slots.iter().any(|slot| *slot == Some(index)) {
+                continue;
+            }
+            self.equip_order.retain(|ordered| *ordered != index);
+            if let Some(item) = self.item_records.get_mut(index).and_then(Option::take) {
+                displaced.push(item);
+            }
+        }
+        displaced
+    }
+
+    fn takeoff_most_recent(&mut self) -> Option<Item> {
+        while let Some(record_index) = self.equip_order.pop() {
+            if !self.slots.iter().any(|slot| *slot == Some(record_index)) {
+                continue;
+            }
+            for slot in &mut self.slots {
+                if *slot == Some(record_index) {
+                    *slot = None;
+                }
+            }
+            if let Some(item) = self
+                .item_records
+                .get_mut(record_index)
+                .and_then(Option::take)
+            {
+                return Some(item);
+            }
+        }
+        None
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum PlayerLoadoutSlot {
+    RightHand,
+    LeftHand,
+    ShieldArm,
+    Waist,
+    Head,
+    Neck,
+    Hands,
+    Feet,
+    Wrist,
+    Ring,
+    BodyArmor,
+    Outerwear,
+}
+
+impl PlayerLoadoutSlot {
+    pub const fn index(self) -> usize {
+        match self {
+            Self::RightHand => 0,
+            Self::LeftHand => 1,
+            Self::ShieldArm => 2,
+            Self::Waist => 3,
+            Self::Head => 4,
+            Self::Neck => 5,
+            Self::Hands => 6,
+            Self::Feet => 7,
+            Self::Wrist => 8,
+            Self::Ring => 10,
+            Self::BodyArmor => 14,
+            Self::Outerwear => 15,
+        }
+    }
+
+    fn from_index(index: u16) -> Option<Self> {
+        match index {
+            0 => Some(Self::RightHand),
+            1 => Some(Self::LeftHand),
+            2 => Some(Self::ShieldArm),
+            3 => Some(Self::Waist),
+            4 => Some(Self::Head),
+            5 => Some(Self::Neck),
+            6 => Some(Self::Hands),
+            7 => Some(Self::Feet),
+            8 => Some(Self::Wrist),
+            10 => Some(Self::Ring),
+            14 => Some(Self::BodyArmor),
+            15 => Some(Self::Outerwear),
+            _ => None,
+        }
+    }
+}
+
+const WEAPON_RIGHT_HAND_CATEGORY_MASK: u16 = 0x0400;
+const WEAPON_LEFT_HAND_CATEGORY_MASK: u16 = 0x0800;
+
+fn item_loadout_slots(item: &Item) -> Vec<PlayerLoadoutSlot> {
+    let Some(definition) = item.definition() else {
+        return Vec::new();
+    };
+    match definition.use_kind {
+        ItemUse::Wield => {
+            let mut slots = Vec::new();
+            if definition.category & WEAPON_RIGHT_HAND_CATEGORY_MASK != 0 {
+                slots.push(PlayerLoadoutSlot::RightHand);
+            }
+            if definition.category & WEAPON_LEFT_HAND_CATEGORY_MASK != 0 {
+                slots.push(PlayerLoadoutSlot::LeftHand);
+            }
+            if slots.is_empty() {
+                slots.push(PlayerLoadoutSlot::RightHand);
+            }
+            slots
+        }
+        ItemUse::Wear => descriptor_category_set_bits(definition.category)
+            .into_iter()
+            .filter_map(loadout_category_slot_offset)
+            .filter_map(PlayerLoadoutSlot::from_index)
+            .collect(),
+        _ => Vec::new(),
     }
 }
 
@@ -559,8 +769,8 @@ pub struct Game {
     pub floor_items: Vec<(u8, u8, Item)>,
     /// The player's carried inventory (filled by the `pickup` command).
     pub inventory: Vec<Item>,
-    /// Items the player is wearing/wielding (the loadout `+0x1c`).
-    pub equipped: Vec<Item>,
+    /// Items the player is wearing/wielding (the loadout block at `+0x1c`).
+    pub player_loadout: PlayerLoadout,
     /// The global turn tick (`[4057:0x11e]`) — the scheduler acts each actor on the
     /// tick matching its `sched_next`, pacing fast vs slow monsters.
     pub world_tick: u16,
@@ -678,7 +888,7 @@ impl Game {
             depth: STARTING_DEPTH,
             floor_items: Vec::new(),
             inventory: Vec::new(),
-            equipped: Vec::new(),
+            player_loadout: PlayerLoadout::new(),
             world_tick: 0,
             experience: 0,
             queued_sound_selectors: Vec::new(),
@@ -1301,7 +1511,7 @@ impl Game {
     /// (W) weight check: how much the player is carrying.
     pub fn weight_check(&self) -> String {
         let carried = self.inventory.len();
-        let worn = self.equipped.len();
+        let worn = self.player_loadout.occupied_count();
         format!("you carry {carried} items and wear {worn}")
     }
 
@@ -1648,14 +1858,17 @@ impl Game {
     }
 
     /// The `wear`/`wield` command (`w`): equip the first wearable/wieldable item
-    /// from the pack into the loadout (`+0x1c`). Its combat contribution is realized
-    /// by [`Self::effect_score`] scanning the loadout at resolve time — the original
-    /// mechanism — so no stat is mutated here.
+    /// from the pack into the loadout (`+0x1c`). The runtime maps decoded item
+    /// descriptor categories into the recovered right/left hand and worn-body
+    /// slots, so future combat slices can mutate the exact equipped item record.
+    /// Its current combat contribution is realized by [`Self::effect_score`]
+    /// scanning the loadout at resolve time — the original mechanism — so no stat
+    /// is mutated here.
     pub fn wear_item(&mut self) -> String {
         if let Some(i) = self
             .inventory
             .iter()
-            .position(|it| matches!(Self::item_use(it), ItemUse::Wear | ItemUse::Wield))
+            .position(|it| !item_loadout_slots(it).is_empty())
         {
             let item = self.inventory.remove(i);
             let verb = if Self::item_use(&item) == ItemUse::Wield {
@@ -1664,7 +1877,9 @@ impl Game {
                 "put on"
             };
             let msg = format!("you {verb} the {}", item.name);
-            self.equipped.push(item);
+            let slots = item_loadout_slots(&item);
+            self.inventory
+                .extend(self.player_loadout.equip(item, &slots));
             msg
         } else {
             "you have nothing to wear".to_string()
@@ -1675,7 +1890,7 @@ impl Game {
     /// the pack (`0x03f0` trigger + move to `+0x18`); its `effect_score` contribution
     /// stops automatically once it leaves the loadout.
     pub fn takeoff_item(&mut self) -> String {
-        if let Some(item) = self.equipped.pop() {
+        if let Some(item) = self.player_loadout.takeoff_most_recent() {
             let msg = format!("you take off the {}", item.name);
             self.inventory.push(item);
             msg
@@ -1975,11 +2190,11 @@ impl Game {
             }
         }
         if actor == self.player {
-            for it in &self.equipped {
-                if let Some(def) = ITEM_GROUPS[it.kind as usize].get(it.variant as usize) {
-                    match (def.use_kind, code) {
-                        (ItemUse::Wield, 0x0409) => score += def.combat_value,
-                        (ItemUse::Wear, 0x040a) => score += def.combat_value,
+            for item in self.player_loadout.equipped_items() {
+                if let Some(definition) = item.definition() {
+                    match (definition.use_kind, code) {
+                        (ItemUse::Wield, 0x0409) => score += definition.combat_value,
+                        (ItemUse::Wear, 0x040a) => score += definition.combat_value,
                         _ => {}
                     }
                 }
@@ -4485,7 +4700,9 @@ mod es_check {
     fn worn_weapon_boosts_effect_score_damage() {
         let mut g = Game::new_level(0x1234);
         let base = g.effect_score(g.player, 0x0409, g.player().attack_damage);
-        g.equipped.push(Item::plain(2, 5, b'|', "hammer", 25)); // avg 14
+        let hammer = Item::plain(2, 5, b'|', "hammer", 25); // avg 14
+        g.player_loadout
+            .equip(hammer, &[PlayerLoadoutSlot::RightHand]);
         let armed = g.effect_score(g.player, 0x0409, g.player().attack_damage);
         assert_eq!(
             armed,
@@ -4494,10 +4711,61 @@ mod es_check {
         );
         // armor adds absorption
         let abase = g.effect_score(g.player, 0x040a, g.player().absorption);
-        g.equipped.push(Item::plain(3, 4, b'[', "armor", 25)); // avg 3
+        let armor = Item::plain(3, 4, b'[', "armor", 25); // avg 3
+        g.player_loadout
+            .equip(armor, &[PlayerLoadoutSlot::BodyArmor]);
         assert_eq!(
             g.effect_score(g.player, 0x040a, g.player().absorption),
             abase + 3
+        );
+    }
+
+    #[test]
+    fn player_loadout_maps_weapon_and_worn_descriptor_categories_to_slots() {
+        let two_handed_hammer = Item::from_definition(2, 5, ITEM_GROUPS[2][5], 25);
+        assert_eq!(
+            item_loadout_slots(&two_handed_hammer),
+            vec![PlayerLoadoutSlot::RightHand, PlayerLoadoutSlot::LeftHand]
+        );
+
+        let armor = Item::from_definition(3, 4, ITEM_GROUPS[3][4], 25);
+        assert_eq!(
+            item_loadout_slots(&armor),
+            vec![PlayerLoadoutSlot::BodyArmor]
+        );
+
+        let shield = Item::from_definition(3, 3, ITEM_GROUPS[3][3], 25);
+        assert_eq!(
+            item_loadout_slots(&shield),
+            vec![PlayerLoadoutSlot::ShieldArm]
+        );
+    }
+
+    #[test]
+    fn two_handed_weapon_uses_one_loadout_record_for_both_hands() {
+        let mut g = Game::new_level(0x1234);
+        let base = g.effect_score(g.player, 0x0409, g.player().attack_damage);
+        let hammer = Item::from_definition(2, 5, ITEM_GROUPS[2][5], 25);
+        let slots = item_loadout_slots(&hammer);
+
+        g.player_loadout.equip(hammer, &slots);
+
+        let (right_record, right_item) = g
+            .player_loadout
+            .slot_item(PlayerLoadoutSlot::RightHand)
+            .expect("right hand equipped");
+        let (left_record, left_item) = g
+            .player_loadout
+            .slot_item(PlayerLoadoutSlot::LeftHand)
+            .expect("left hand equipped");
+        assert_eq!(right_record, left_record);
+        assert_eq!(right_item.name, "hammer");
+        assert_eq!(left_item.name, "hammer");
+        assert_eq!(g.player_loadout.occupied_count(), 1);
+        assert_eq!(
+            g.effect_score(g.player, 0x0409, g.player().attack_damage),
+            base + 14,
+            "two-handed weapon must not double-count its damage contribution"
         );
     }
 }

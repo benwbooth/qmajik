@@ -1671,6 +1671,16 @@ translation.
   pain/wake/interruption text. Weapon corrosion, secondary-weapon handling,
   hit-effect callbacks, and protective-item adjustment remain runtime bridge
   gaps.
+- `qmajik::game::runtime::{PlayerLoadout, item_loadout_slots}`: live runtime
+  bridge for the actor loadout block at `+0x1c`. It keeps a 16-slot equipment
+  table with typed right/left hand and descriptor-mapped worn slots, while using
+  stable loadout record indices instead of near/far pointers. Weapon descriptor
+  categories `0x0400`/`0x0800` map to right/left hand, so `0x0c00` two-handed
+  weapons occupy both hand slots through one item record; low-ten descriptor
+  category bits reuse the translated `26b5` category-to-slot table for worn
+  equipment. The player loadout is wired into inventory/status rendering and
+  runtime effect-score scans, giving the remaining corrosion, secondary-weapon,
+  and protective-item slices an exact equipped item record to inspect/mutate.
 - `qmajik::game::movement::plan_empty_destination_movement_entry`:
   translation of the `127b:0c00` empty-destination entry gate at
   `13885..138f2`. It preserves the map-entry helper result, the wall-entry
