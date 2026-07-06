@@ -4675,3 +4675,17 @@ category (addresses confirmed non-game by segment/opcode class):
     image). The Rust histogram for seed 0x1234 {2:1381, 3:3323, 8:296} is
     now a regression probe (mapgen_histogram_probe) with the shared border
     invariant asserted.
+
+  - **Mapgen differential — THE ORIGINAL GENERATOR NOW RUNS TO COMPLETION.**
+    The spin cause: the feature placement requires a NULL entry in the
+    record-chain-by-slot tables (`[40ac:0x0a]` actors / `0x0e` items /
+    `0x12` tile effects) per candidate tile — unmapped garbage rejected
+    every tile. With the chain tables mapped to zeroed scratch, `09e77`
+    completes for seed 0x1234: {void 2335, floor 2346, wall 22, border 296,
+    special 0x408 x1}. Remaining to a byte-exact map comparison: (1) the
+    void->wall-3 fill happens OUTSIDE 09e77 (in the level-setup caller) —
+    locate it; (2) align the Rust entry (generate_map(0x14)) with 09e77's
+    exact phase set — the Rust carves 1381 floors vs the original's 2346,
+    so either the Rust implements a subset of the feature phases or the
+    argument differs. The harness, floor-timeline tracer, and chain-table
+    mapping are all committed.

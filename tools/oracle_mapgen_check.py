@@ -18,6 +18,14 @@ def run(seed):
     orc.zero(GRID, 100 * 0x190)
     orc.w16(0x40570 + 0x108, 0x0000)
     orc.w16(0x40570 + 0x10a, GRID >> 4)
+    # The record-chain-by-slot tables ([40ac:0x0a] actors, [40ac:0x0e] items,
+    # [40ac:0x12] tile effects) must be mapped to zeroed scratch — the
+    # feature placement requires a NULL chain entry per candidate tile.
+    CHAINS = 0x7A000
+    orc.zero(CHAINS, 0x6000)
+    for i, off in enumerate((0x0a, 0x0e, 0x12)):
+        orc.w16(0x40AC0 + off, 0x0000)
+        orc.w16(0x40AC0 + off + 2, (CHAINS + i * 0x2000) >> 4)
     orc.w16(0x40570 + 0x120, 75)     # depth
     orc.w16(0x53400, seed & 0xFFFF); orc.w16(0x53402, seed >> 16)
     orc.call_far(0x9E77, [], cs=0x74e, max_insns=50_000_000)
