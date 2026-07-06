@@ -1456,6 +1456,10 @@ pub enum CastPromptPayload {
     },
     /// The invoke command's `(a)bility` — kneel and pray.
     InvokeAbilityPray,
+    /// The prayer's `sacrifice an item to X?` answer.
+    SacrificeItem {
+        index: usize,
+    },
     /// The yell command's `yell at who?` answer.
     YellAt {
         ally: usize,
@@ -5540,6 +5544,36 @@ impl Game {
             _ => "exalted",
         };
         format!("you kneel and pray to deity {deity} — your god seems {tier}")
+    }
+
+    /// The sacrifice judgment (`0x1D8E6..`): the offered item's VALUE is
+    /// banded (`(a very low value...)` for trinkets) and a `one_to(100)`
+    /// roll against the 0x41e effect score decides acceptance — accepted
+    /// offerings vanish `with a puff of blue smoke` and raise piety by
+    /// the value; a failed roll draws `A POX ON YOU!!!` and costs piety.
+    pub fn sacrifice_item(&mut self, index: usize) -> String {
+        if index >= self.inventory.len() {
+            return "nothing chosen to give".to_string();
+        }
+        let item = self.inventory.remove(index);
+        let value = ITEM_GROUPS[item.kind as usize]
+            .get(item.variant as usize)
+            .map(|d| d.value)
+            .unwrap_or(1) as i16;
+        drop(item);
+        self.creature_turns(self.actors[self.player].move_delay.max(1) as u16);
+        let score = self.effect_score(self.player, 0x041e, self.actors[self.player].combat_power);
+        let roll = self.rng.one_to(100) as i16;
+        if roll > score + value {
+            self.piety = (self.piety - 5).max(-50);
+            return "A POX ON YOU!!!".to_string();
+        }
+        self.piety = self.piety.saturating_add(value.max(1));
+        if value <= 1 {
+            "the item vanished with a puff of blue smoke  (a very low value...)".to_string()
+        } else {
+            "the item vanished with a puff of blue smoke".to_string()
+        }
     }
 
     pub fn invokable_items(&self) -> Vec<(usize, String)> {

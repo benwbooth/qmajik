@@ -746,6 +746,33 @@ impl Session {
             CastPromptPayload::InvokeAbilityPray => {
                 let message = self.game.pray();
                 self.status = message;
+                // The sacrifice offer follows the kneel when the pack has
+                // items (`sacrifice an item to X? (y`).
+                let options: Vec<CastPromptOption> = self
+                    .game
+                    .inventory
+                    .iter()
+                    .enumerate()
+                    .map(|(index, item)| CastPromptOption {
+                        payload: CastPromptPayload::SacrificeItem { index },
+                        label: item.display_name(),
+                    })
+                    .collect();
+                if options.is_empty() {
+                    self.stage = Stage::Play;
+                } else {
+                    self.cast_menu = Some(CastPrompt {
+                        step: CastPromptStep::Touch,
+                        prompt: "sacrifice an item?",
+                        options,
+                    });
+                    self.stage = Stage::CastMenu;
+                }
+                self.drain_sound_effects(Vec::new())
+            }
+            CastPromptPayload::SacrificeItem { index } => {
+                let message = self.game.sacrifice_item(index);
+                self.status = message;
                 self.stage = Stage::Play;
                 self.drain_sound_effects(Vec::new())
             }
