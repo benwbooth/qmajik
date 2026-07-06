@@ -26,13 +26,20 @@ use crate::game::item_action::{
 use crate::game::items::{ItemDef, ItemUse, ITEM_GROUPS};
 use crate::game::map::{GameMap, Position};
 use crate::game::mapgen::{generate_map, line_of_sight, passable, HARD_WALL};
-use crate::game::monsters::MONSTER_FAMILIES;
+use crate::game::monsters::{MonsterVariant, MONSTER_FAMILIES};
 use crate::game::movement::{
     actor_direction_toward_target, plan_actor_tile_entry, plan_directional_actor_step,
     ActorMapPosition, ActorTileEntryDecision,
 };
+use crate::game::progression::{
+    actor_advancement_base_threshold, apply_actor_advancement_until_blocked,
+    ActorAdvancementBodyState, ActorAdvancementRunOutcome, ActorAdvancementState,
+};
 use crate::game::rng::Rng;
-use crate::game::spawn::encounter_actor_generation_attempt_limit;
+use crate::game::spawn::{
+    encounter_actor_generation_attempt_limit, initialize_encounter_actor_current_ability_scores,
+    scale_encounter_actor_body_effect_scores, EncounterActorBodyEffectScoreTemplate,
+};
 use crate::game::trace::{
     clear_blindness_status_effect, confused_random_step_effect, decay_timed_status_effect,
     fear_turn_away_effect, regenerate_actor_hit_points_effect,
@@ -276,14 +283,33 @@ pub struct ActorRecord {
     /// Max hit points (body `+0x0e`) — for the wound-severity message.
     pub max_hit_points: i16,
     /// Combat stat block (body bytes) — the `effect_score` bases the melee formulas
-    /// read: to-hit (body `+0x0c`), combat-power (`+0x07`), physical-capacity
-    /// (`+0x06`), attack-damage (`+0x0d`), absorption (`+0x1b`), armor protection.
+    /// read: to-hit (body `+0x0c`), combat-power/dexterity (`+0x07`),
+    /// physical-capacity/strength (`+0x06`), attack-damage (`+0x0d`),
+    /// absorption (`+0x1b`), armor protection.
     pub to_hit: i16,
     pub combat_power: i16,
     pub phys_capacity: i16,
     pub attack_damage: i16,
     pub absorption: i16,
     pub base_protection: i16,
+    /// Body base bytes `+06/+07`; current strength/dexterity live in
+    /// `phys_capacity`/`combat_power` so existing combat formulas keep using the
+    /// same fields while advancement can update current and base together.
+    pub base_strength: u8,
+    pub base_dexterity: u8,
+    /// Body current/base ability bytes `+02/+08`, `+03/+09`, `+04/+0a`, and
+    /// `+05/+0b`. Advancement identifies these as constitution, intelligence,
+    /// wisdom, and a sixth body ability whose gameplay reader is still pending.
+    pub current_constitution: u8,
+    pub base_constitution: u8,
+    pub current_intelligence: u8,
+    pub base_intelligence: u8,
+    pub current_wisdom: u8,
+    pub base_wisdom: u8,
+    pub current_secondary_ability: u8,
+    pub base_secondary_ability: u8,
+    /// Body byte `+1a`, the line-of-sight effect-score base.
+    pub line_of_sight: i16,
     /// Magic energy: current (body `+0x13`) / max (body `+0x12`). Set at spawn to
     /// `roll_sum(4, level, 4)` = `4 + level·d4` (`0x1091B`); the scheduler regens
     /// current by `recovery/6 + 1` per turn, clamped to max. Spellcasting spends it.
@@ -333,6 +359,17 @@ impl ActorRecord {
             attack_damage: 0,
             absorption: 0,
             base_protection: 0,
+            base_strength: 0,
+            base_dexterity: 0,
+            current_constitution: 0,
+            base_constitution: 0,
+            current_intelligence: 0,
+            base_intelligence: 0,
+            current_wisdom: 0,
+            base_wisdom: 0,
+            current_secondary_ability: 0,
+            base_secondary_ability: 0,
+            line_of_sight: 0,
             magic_energy: 0,
             max_magic_energy: 0,
             move_delay: 1,
@@ -345,6 +382,38 @@ impl ActorRecord {
             inventory_head: None,
             loadout_head: None,
         }
+    }
+
+    fn advancement_body_state(&self) -> ActorAdvancementBodyState {
+        ActorAdvancementBodyState {
+            current_strength: self.phys_capacity as u8,
+            base_strength: self.base_strength,
+            current_dexterity: self.combat_power as u8,
+            base_dexterity: self.base_dexterity,
+            current_constitution: self.current_constitution,
+            base_constitution: self.base_constitution,
+            current_intelligence: self.current_intelligence,
+            base_intelligence: self.base_intelligence,
+            current_wisdom: self.current_wisdom,
+            base_wisdom: self.base_wisdom,
+            max_magic_energy: self.max_magic_energy as u8,
+            max_hit_points: self.max_hit_points as u16,
+        }
+    }
+
+    fn apply_advancement_body_state(&mut self, body: ActorAdvancementBodyState) {
+        self.phys_capacity = i16::from(body.current_strength);
+        self.base_strength = body.base_strength;
+        self.combat_power = i16::from(body.current_dexterity);
+        self.base_dexterity = body.base_dexterity;
+        self.current_constitution = body.current_constitution;
+        self.base_constitution = body.base_constitution;
+        self.current_intelligence = body.current_intelligence;
+        self.base_intelligence = body.base_intelligence;
+        self.current_wisdom = body.current_wisdom;
+        self.base_wisdom = body.base_wisdom;
+        self.max_magic_energy = i16::from(body.max_magic_energy);
+        self.max_hit_points = body.max_hit_points as i16;
     }
 
     pub fn position(&self) -> Position {
@@ -418,6 +487,54 @@ pub struct Game {
     pub experience: u32,
 }
 
+fn monster_body_effect_score_template(
+    variant: MonsterVariant,
+) -> EncounterActorBodyEffectScoreTemplate {
+    EncounterActorBodyEffectScoreTemplate {
+        physical_capacity_base: variant.phys,
+        combat_power_base: variant.combat,
+        hit_point_recovery_rate: variant.constitution,
+        magic_energy_recovery_rate: variant.intelligence,
+        unrecovered_fifth_ability_score_base: variant.wisdom,
+        unrecovered_sixth_ability_score_base: variant.secondary_ability,
+        attack_accuracy_base: variant.to_hit,
+        damage_base: variant.damage,
+        line_of_sight_base: variant.line_of_sight,
+        damage_absorption_base: variant.absorb,
+    }
+}
+
+fn apply_monster_body_effect_scores(
+    actor: &mut ActorRecord,
+    variant: MonsterVariant,
+    scaled_profile: bool,
+    power_level: u8,
+) {
+    let body_scores = scale_encounter_actor_body_effect_scores(
+        monster_body_effect_score_template(variant),
+        scaled_profile,
+        power_level,
+    );
+    let current_scores = initialize_encounter_actor_current_ability_scores(body_scores);
+
+    actor.phys_capacity = i16::from(current_scores.physical_capacity);
+    actor.base_strength = body_scores.physical_capacity_base;
+    actor.combat_power = i16::from(current_scores.combat_power);
+    actor.base_dexterity = body_scores.combat_power_base;
+    actor.current_constitution = current_scores.hit_point_recovery_rate;
+    actor.base_constitution = body_scores.hit_point_recovery_rate;
+    actor.current_intelligence = current_scores.magic_energy_recovery_rate;
+    actor.base_intelligence = body_scores.magic_energy_recovery_rate;
+    actor.current_wisdom = current_scores.unrecovered_fifth_ability_score;
+    actor.base_wisdom = body_scores.unrecovered_fifth_ability_score_base;
+    actor.current_secondary_ability = current_scores.unrecovered_sixth_ability_score;
+    actor.base_secondary_ability = body_scores.unrecovered_sixth_ability_score_base;
+    actor.to_hit = i16::from(body_scores.attack_accuracy_base);
+    actor.attack_damage = i16::from(body_scores.damage_base);
+    actor.absorption = i16::from(body_scores.damage_absorption_base);
+    actor.line_of_sight = i16::from(body_scores.line_of_sight_base);
+}
+
 impl Game {
     /// Generate a fresh level and place the player on an open floor cell.
     pub fn new_level(seed: u32) -> Self {
@@ -447,11 +564,12 @@ impl Game {
         }
         player.hit_points = hp;
         player.max_hit_points = hp;
-        player.to_hit = tmpl.to_hit as i16 + PLAYER_LEVEL;
-        player.combat_power = tmpl.combat as i16 + PLAYER_LEVEL / 5;
-        player.phys_capacity = tmpl.phys as i16 + PLAYER_LEVEL / 5;
-        player.attack_damage = tmpl.damage as i16 + PLAYER_LEVEL / 5;
-        player.absorption = tmpl.absorb as i16;
+        apply_monster_body_effect_scores(
+            &mut player,
+            tmpl,
+            tmpl.scaled_profile,
+            PLAYER_LEVEL as u8,
+        );
         player.save_stat = PLAYER_LEVEL as u8; // power/level
         player.move_delay = tmpl.move_delay.max(2); // player clamped >= 2
                                                     // Magic energy `roll_sum(4, level, 4)` = 4 + level·d4 (`0x1091B`), both cur+max.
@@ -571,14 +689,8 @@ impl Game {
             }
             m.hit_points = hp;
             m.max_hit_points = hp;
-            // Combat stat bases + the allocator's power scaling (to-hit +power,
-            // combat/phys/damage +power/5) — applied for scaled profiles.
-            let stat_pow = if mv.scaled_profile { power } else { 0 };
-            m.to_hit = mv.to_hit as i16 + stat_pow;
-            m.combat_power = mv.combat as i16 + stat_pow / 5;
-            m.phys_capacity = mv.phys as i16 + stat_pow / 5;
-            m.attack_damage = mv.damage as i16 + stat_pow / 5;
-            m.absorption = mv.absorb as i16;
+            // Body/effect-score bases + the allocator's power scaling.
+            apply_monster_body_effect_scores(&mut m, mv, mv.scaled_profile, power as u8);
             m.save_stat = power.clamp(0, 255) as u8; // actor +0x28 power/level (perception)
             game.actors.push(m);
         }
@@ -967,11 +1079,7 @@ impl Game {
             }
             ally.hit_points = hp;
             ally.max_hit_points = hp;
-            ally.to_hit = variant.to_hit as i16;
-            ally.combat_power = variant.combat as i16;
-            ally.phys_capacity = variant.phys as i16;
-            ally.attack_damage = variant.damage as i16;
-            ally.absorption = variant.absorb as i16;
+            apply_monster_body_effect_scores(&mut ally, variant, false, 0);
             ally.move_delay = variant.move_delay.max(1);
             ally.sched_next = self.world_tick;
             self.actors.push(ally);
@@ -1144,11 +1252,31 @@ impl Game {
             .unwrap_or(0)
     }
 
+    fn apply_player_advancement_if_due(&mut self) -> Option<ActorAdvancementRunOutcome> {
+        let player = self.player;
+        let actor_archetype = self.actors[player].actor_variant;
+        let base_threshold = actor_advancement_base_threshold(actor_archetype)?;
+        let mut state = ActorAdvancementState {
+            actor_archetype,
+            current_power: self.actors[player].save_stat,
+            experience: self.experience,
+            body: self.actors[player].advancement_body_state(),
+        };
+        let outcome = {
+            let rng = &mut self.rng;
+            apply_actor_advancement_until_blocked(base_threshold, &mut state, &mut |limit| {
+                rng.one_to(limit)
+            })
+        };
+
+        self.actors[player].save_stat = state.current_power;
+        self.actors[player].apply_advancement_body_state(state.body);
+        Some(outcome)
+    }
+
     /// Actor death entry (`0f48:1a4b`): feed the live actor indices and body XP
     /// longword through the translated planner so player kill awards use the
-    /// original wrapping dword add. The live actor model does not yet carry the
-    /// defeated actor's pending target pair, so the tamed/pet warning branch
-    /// remains a later bridge.
+    /// original wrapping dword add and the original player-advancement call.
     fn apply_actor_death_entry(&mut self, acting_actor: usize, defeated_actor: usize) {
         let context = ActorDeathEntryContext {
             defeated_actor_record_index: defeated_actor,
@@ -1159,7 +1287,10 @@ impl Game {
                 .pending_tamed_target_record_index,
             defeated_actor_experience_award: self.defeated_actor_experience_award(defeated_actor),
         };
-        let _ = plan_actor_death_entry(context, &mut self.experience);
+        let plan = plan_actor_death_entry(context, &mut self.experience);
+        if plan.player_advancement_call.is_some() {
+            let _ = self.apply_player_advancement_if_due();
+        }
     }
 
     fn actor_death_visible_notice_with_roll<F>(
@@ -2212,6 +2343,11 @@ impl Game {
             .unwrap_or("adventurer")
     }
 
+    /// The player's current actor power byte (`+0x28`), displayed as level.
+    pub fn player_level(&self) -> u8 {
+        self.actors[self.player].save_stat
+    }
+
     /// Whether the player can use sight-based rendering and targeting.
     pub fn player_can_see(&self) -> bool {
         self.actors[self.player].status_flags & ACTOR_STATUS_BLIND == 0
@@ -2485,6 +2621,59 @@ mod tests {
             game.experience, 0,
             "death entry uses original wrapping dword XP addition"
         );
+    }
+
+    #[test]
+    fn actor_death_entry_runs_player_advancement_from_awarded_xp() {
+        let mut game = Game::new_level(0x1234);
+        {
+            let player = game.player;
+            let p = &mut game.actors[player];
+            p.actor_variant = 1; // fighter threshold seed: 20 XP
+            p.save_stat = 1;
+            p.phys_capacity = 15;
+            p.base_strength = 15;
+            p.combat_power = 12;
+            p.base_dexterity = 12;
+            p.current_constitution = 12;
+            p.base_constitution = 12;
+            p.current_intelligence = 12;
+            p.base_intelligence = 12;
+            p.current_wisdom = 12;
+            p.base_wisdom = 12;
+            p.max_magic_energy = 20;
+            p.max_hit_points = 100;
+        }
+        let defeated_actor = game.actors.len();
+        game.actors.push(ActorRecord::at(10, 20, 0));
+        game.actors[defeated_actor].actor_variant = 1; // fighter: 100 XP
+
+        let mut expected_rng = game.rng.clone();
+        let mut expected_state = ActorAdvancementState {
+            actor_archetype: 1,
+            current_power: 1,
+            experience: 100,
+            body: game.actors[game.player].advancement_body_state(),
+        };
+        let expected_outcome = apply_actor_advancement_until_blocked(
+            actor_advancement_base_threshold(1).unwrap(),
+            &mut expected_state,
+            &mut |limit| expected_rng.one_to(limit),
+        );
+
+        game.apply_actor_death_entry(game.player, defeated_actor);
+
+        assert_eq!(game.experience, 100);
+        assert_eq!(expected_outcome.steps.len(), 3);
+        assert_eq!(
+            game.actors[game.player].save_stat,
+            expected_state.current_power
+        );
+        assert_eq!(
+            game.actors[game.player].advancement_body_state(),
+            expected_state.body
+        );
+        assert_eq!(game.rng.next_raw(), expected_rng.next_raw());
     }
 
     #[test]

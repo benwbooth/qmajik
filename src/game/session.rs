@@ -236,7 +236,11 @@ impl Session {
         let p = self.game.player();
         fb.draw_text(60, 24, "STATUS", YELLOW);
         let lines = [
-            format!("class      {} (level 20)", self.game.player_class_name()),
+            format!(
+                "class      {} (level {})",
+                self.game.player_class_name(),
+                self.game.player_level()
+            ),
             format!("experience {}", self.game.experience),
             format!("hit points {} / {}", p.hit_points, p.max_hit_points),
             format!("magic      {} / {}", p.magic_energy, p.max_magic_energy),

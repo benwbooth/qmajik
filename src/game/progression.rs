@@ -9,6 +9,10 @@ pub const ACTOR_ADVANCEMENT_ABILITY_GAIN_ROLL_LIMIT: u16 = 0x14;
 pub const ACTOR_ADVANCEMENT_COMMON_ABILITY_GAIN_ROLL_MAX_EXCLUSIVE: u16 = 6;
 pub const ACTOR_ADVANCEMENT_STURDINESS_SECONDARY_ROLL_MAX_EXCLUSIVE: u16 = 3;
 pub const ACTOR_ADVANCEMENT_DOS_RETURN: i16 = 0;
+/// Actor byte `+26` indexes this threshold-seed table at `45d5:353a`.
+pub const ACTOR_ADVANCEMENT_BASE_THRESHOLDS: [u32; 22] = [
+    1, 20, 35, 45, 45, 45, 50, 35, 35, 35, 10, 20, 25, 45, 25, 45, 10, 10, 10, 10, 50, 50,
+];
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ActorAdvancementGate {
@@ -125,6 +129,15 @@ pub struct ActorAdvancementRunOutcome {
     pub final_gate: ActorAdvancementPowerGatePlan,
     pub exit_reason: ActorAdvancementExitReason,
     pub dos_return: i16,
+}
+
+pub const fn actor_advancement_base_threshold(actor_archetype: u8) -> Option<u32> {
+    let index = actor_archetype as usize;
+    if index < ACTOR_ADVANCEMENT_BASE_THRESHOLDS.len() {
+        Some(ACTOR_ADVANCEMENT_BASE_THRESHOLDS[index])
+    } else {
+        None
+    }
 }
 
 /// Recovered from `0f48:1724`.
@@ -469,6 +482,16 @@ mod tests {
             max_magic_energy: 5,
             max_hit_points: 1000,
         }
+    }
+
+    #[test]
+    fn actor_advancement_base_threshold_table_matches_recovered_archetypes() {
+        assert_eq!(actor_advancement_base_threshold(0), Some(1));
+        assert_eq!(actor_advancement_base_threshold(1), Some(20));
+        assert_eq!(actor_advancement_base_threshold(12), Some(25));
+        assert_eq!(actor_advancement_base_threshold(20), Some(50));
+        assert_eq!(actor_advancement_base_threshold(21), Some(50));
+        assert_eq!(actor_advancement_base_threshold(22), None);
     }
 
     #[test]

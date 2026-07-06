@@ -1334,14 +1334,16 @@ translation.
   Other selector-to-gameplay mappings will be named more specifically as their
   callers are recovered.
 - `qmajik::game::progression::{
-  actor_advancement_experience_threshold, plan_actor_advancement_power_gate,
-  apply_actor_advancement_growth, apply_actor_advancement_until_blocked}`:
+  actor_advancement_base_threshold, actor_advancement_experience_threshold,
+  plan_actor_advancement_power_gate, apply_actor_advancement_growth,
+  apply_actor_advancement_until_blocked}`:
   translation of the actor advancement gate, growth side effects, and repeat
-  loop in `0f48:1724`, including the threshold growth rule, unsigned experience
-  comparison, original experience-before-cap order, the `0x1e` actor power cap,
-  the level-up PC speaker selector, mana/hit-point growth formulas, visible
-  stat-name strings, archetype-gated ability rolls, byte/word wrapping updates,
-  and multi-level advancement until experience or cap blocks further growth.
+  loop in `0f48:1724`, including the recovered archetype threshold-seed table at
+  `45d5:353a`, the threshold growth rule, unsigned experience comparison,
+  original experience-before-cap order, the `0x1e` actor power cap, the level-up
+  PC speaker selector, mana/hit-point growth formulas, visible stat-name
+  strings, archetype-gated ability rolls, byte/word wrapping updates, and
+  multi-level advancement until experience or cap blocks further growth.
 - `qmajik::game::death::{
   plan_actor_death_entry, plan_actor_death_visible_notice,
   cleanup_actor_death_carried_inventory, cleanup_actor_death_related_record_slots,
@@ -1367,8 +1369,25 @@ translation.
   the `0f48:1a4b` death-entry slice. Player-caused kills now feed the defeated
   actor record index, state flags, pending tamed-target pair, and body XP
   longword into `plan_actor_death_entry`, so XP awards use the original wrapping
-  dword add, disabled actors are skipped, and tamed/pet deaths follow the
+  dword add, disabled actors are skipped, eligible player kills route into
+  `Game::apply_player_advancement_if_due`, and tamed/pet deaths follow the
   recovered no-XP warning branch once those actor links are present.
+- `qmajik::game::runtime::Game::apply_player_advancement_if_due`: live runtime
+  bridge for the advancement call from death cleanup. The player actor variant
+  supplies original actor archetype byte `+26`, the player power byte `+28`
+  supplies the current level, and the typed actor body fields supply current/base
+  strength, dexterity, constitution, intelligence, wisdom, max magic energy, and
+  max hit points. The bridge applies the translated multi-level growth loop back
+  to runtime state with the same byte/word wrapping, while the visible level-up
+  strings, sound selector, and current-actor display-refresh calls remain
+  represented only in the returned translated outcome.
+- `qmajik::game::runtime::apply_monster_body_effect_scores`: live runtime bridge
+  for the actor allocator's body score setup. `MonsterVariant` now carries the
+  recovered definition bytes for constitution/hit-point recovery, intelligence/
+  magic-energy recovery, wisdom, the sixth body ability, and line of sight; the
+  runtime scales them through `scale_encounter_actor_body_effect_scores` and
+  mirrors base bytes into current ability bytes without preserving segmented
+  actor-body pointers.
 - `qmajik::game::runtime::Game::actor_death_visible_notice`: live runtime bridge
   for the `0f48:1b69` visible death-notice slice. Defeated actors now roll the
   original one-to-seven phrase selector through `plan_actor_death_visible_notice`;

@@ -31,8 +31,8 @@ remaining gap is wiring those self-consistent ported layers into the game loop.
 | `combat` | 13 | ✅ | ◑ | runtime melee uses `resolve_melee_hit_attempt` + `resolve_connected_melee_hit_damage`; connected aftermath/corrosion/secondary effects remain unwired |
 | `movement` | 21 | ✅ | ◑ | runtime tile entry uses `plan_actor_tile_entry`, and pursuit/fleeing use `plan_directional_actor_step`; finish tails/encumbrance/airborne/special-terrain gates remain unwired |
 | `item_action` | 35 | ✅ | ◑ | consumed items carry `StackableItemChildEffectRecord`s and use `plan_effect_callback_dispatches`; command entry bodies, selection menus, throwing, and full inventory handling remain unwired |
-| `death` | 13 | ✅ | ◑ | runtime player-kill XP uses `plan_actor_death_entry`, visible notices use `plan_actor_death_visible_notice`, special defeated-actor status clearing is wired, remains count/drop filtering uses `plan_actor_death_remains_creation`, and target cleanup clears actor target links/tamed child effects; inventory/related-record cleanup, random death drops, and exact remains object creation remain unwired |
-| `progression` | 4 | ✅ | ❌ | XP thresholds + level-up growth unwired (player is fixed L20, no advancement) |
+| `death` | 13 | ✅ | ◑ | runtime player-kill XP uses `plan_actor_death_entry` and now triggers the player advancement helper, visible notices use `plan_actor_death_visible_notice`, special defeated-actor status clearing is wired, remains count/drop filtering uses `plan_actor_death_remains_creation`, and target cleanup clears actor target links/tamed child effects; inventory/related-record cleanup, random death drops, and exact remains object creation remain unwired |
+| `progression` | 4 | ✅ | ◑ | XP thresholds + level-up stat growth are wired for player kills using typed actor body fields; live level-up message/sound/display-refresh side effects are still not surfaced |
 | `selection_menu` | 20 | ✅ | ❌ | item/target selection UI unwired (commands act on the first match) |
 | `linked_record` | 11 | ✅ | ❌ | record-pool/list management unwired (runtime uses Vecs) |
 | `trace` | 81 | ✅ | ❌ | large pool of ported traces (traps, effects, regen, …) unwired |
@@ -89,6 +89,7 @@ Flagged by the RE agents as needing runtime validation, NOT guessable statically
 4. **Movement** — wire the direct-movement finish tails plus the
    encumbrance/airborne/special-terrain gates.
 5. **Items** — route the item commands through `item_action` entries + `selection_menu`.
-6. **Progression** — wire `progression` for XP/level-up.
+6. **Progression polish** — surface the translated level-up message/sound/display
+   refresh side effects in the live runtime.
 7. **Emulator pass** (last resort) — extract the full item-effect template data;
    the dispatch walker is wired for the currently known consumable callbacks.
