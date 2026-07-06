@@ -4293,3 +4293,13 @@ category (addresses confirmed non-game by segment/opcode class):
     actual copy operation is the record clone/insert `0d01:1e0b` (the same
     attach helper the spellbook factory uses) — the runtime's page-spell push
     is that operation on the Spellbook model.
+
+  - **The placement loop read to completion (`0xCDD0`..`0xCE99`) and the
+    runtime CORRECTED.** The full structure: roll `one_to(0x63)`/`one_to
+    (0x31)` → bounds `74e:2374` (1..=0x62 x 1..=0x30, decoded exactly) →
+    terrain word `+0x6` must be STRICTLY 2 (open floor — stricter than mere
+    passability; re-roll at `0xCE1F`) → the tile's item chain rejects
+    code-`0x45c` wards (`0xCE60`) → no retry counter exists. The runtime's
+    teleports previously accepted any passable tile; `teleport_placement_
+    valid` now enforces the exact terrain-2 + ward rule, tested across seeds
+    (landing always on terrain 2 within the decoded bounds).

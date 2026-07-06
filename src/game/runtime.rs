@@ -3282,6 +3282,39 @@ impl Game {
         })
     }
 
+    /// The random-placement tile test from the decoded loop (`0xCE1A`..):
+    /// bounds `1..=0x62 x 1..=0x30`, terrain word `+0x6` STRICTLY 2 (open
+    /// floor), an empty actor slot, and no code-`0x45c` ward item.
+    pub fn teleport_placement_valid(&self, x: i32, y: i32) -> bool {
+        if !(1..=0x62).contains(&x) || !(1..=0x30).contains(&y) {
+            return false;
+        }
+        let floor = self
+            .map
+            .tile_cell(Position::new(x as u16, y as u16))
+            .map(|cell| cell.word6 == 2)
+            .unwrap_or(false);
+        if !floor {
+            return false;
+        }
+        if self.actors.iter().any(|actor| {
+            actor.hit_points > 0
+                && actor.state_flags & ACTOR_STATE_INACTIVE == 0
+                && actor.x as i32 == x
+                && actor.y as i32 == y
+        }) {
+            return false;
+        }
+        !self.floor_items.iter().any(|(ix, iy, item)| {
+            *ix as i32 == x
+                && *iy as i32 == y
+                && item
+                    .child_effects
+                    .iter()
+                    .any(|effect| effect.effect_code == 0x045c)
+        })
+    }
+
     pub fn controlled_teleport(&mut self, x: u8, y: u8) -> CommandOutcome {
         let valid = self.teleport_destination_valid(x as i32, y as i32);
         let message = if !valid {
@@ -3493,15 +3526,17 @@ impl Game {
         }
         self.pending_controlled_teleport = false;
         let victim_name = self.actor_display_name(victim);
-        // The decoded placement rolls (`0xCDD0`): `x = one_to(0x63)` (1..99),
-        // `y = one_to(0x31)` (1..49), retrying until the tile validates — the
-        // original loop is UNBOUNDED (`0xCDF9` jumps back with no counter);
-        // the cap here only guards a pathological all-walls map that the
-        // generator cannot produce.
+        // The decoded placement loop in full (`0xCDD0`..`0xCE99`): roll
+        // `x = one_to(0x63)` and `y = one_to(0x31)`, re-rolling when the
+        // bounds check (`74e:2374`, 1..=0x62 x 1..=0x30) fails, when the
+        // tile terrain word `+0x6 != 2` (STRICTLY open floor — stricter than
+        // mere passability), or when the tile's item chain carries a
+        // code-`0x45c` ward — with NO retry counter in the original; the cap
+        // here only guards maps the generator cannot produce.
         for _ in 0..10_000 {
             let x = self.rng.one_to(0x63) as i32;
             let y = self.rng.one_to(0x31) as i32;
-            if self.tile_enterable(x, y) {
+            if self.teleport_placement_valid(x, y) {
                 let old = (self.actors[victim].x, self.actors[victim].y);
                 self.actors[victim].x = x as u8;
                 self.actors[victim].y = y as u8;
@@ -3518,7 +3553,7 @@ impl Game {
                         for _ in 0..10_000 {
                             let ix = self.rng.one_to(0x63) as i32;
                             let iy = self.rng.one_to(0x31) as i32;
-                            if self.tile_enterable(ix, iy) {
+                            if self.teleport_placement_valid(ix, iy) {
                                 spot = (ix as u8, iy as u8);
                                 break;
                             }
@@ -10839,6 +10874,28 @@ mod tests {
             seen_silent && seen_obscure && seen_deep,
             "all three cb176 branches reachable: silent={seen_silent} obscure={seen_obscure} deep={seen_deep}"
         );
+    }
+
+    #[test]
+    fn random_teleport_lands_on_strict_floor_within_the_decoded_range() {
+        // The placement loop must land the victim on a terrain-2 tile within
+        // the decoded 1..=0x62 x 1..=0x30 bounds, never on walls/actors/wards.
+        for seed in [0x1234u32, 0x9999, 0x4242, 0xabcd] {
+            let mut game = Game::new_level(seed);
+            let message = game.effect_teleport_actor(game.player);
+            assert!(
+                message.starts_with("you are teleported!"),
+                "seed {seed:#x}: {message}"
+            );
+            let (x, y) = (game.player().x as i32, game.player().y as i32);
+            assert!((1..=0x62).contains(&x) && (1..=0x30).contains(&y));
+            let word6 = game
+                .map
+                .tile_cell(Position::new(x as u16, y as u16))
+                .map(|cell| cell.word6)
+                .unwrap();
+            assert_eq!(word6, 2, "strictly open floor (terrain 2), got {word6}");
+        }
     }
 
     #[test]
