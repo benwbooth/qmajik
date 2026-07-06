@@ -5142,3 +5142,16 @@ category (addresses confirmed non-game by segment/opcode class):
     are the remaining read; the structural model (55% carrier, 3 x 80%
     items) is ready to wire into the spawn path with the templates as
     the refinement.
+
+  - **`0x1182f` FINAL identity: the monster ability-selection mask builder
+    — already semantically covered.** The si value is the situational
+    usability MASK built from distance bands (`or si,0x8` adjacent d<2,
+    `0x800` mid, `0x4` far — the exact bank-ability flags), tested per
+    bit with the one_to rolls before `0x11D39` constructs the pending-
+    ability record (kind 0x8093/code 0x417 = the casting child). The
+    runtime's monster_cast_ability implements precisely these distance
+    gates over the same bank flags — this thread closes as VERIFIED-BY-
+    READING against the wired model. The "inventory populator" and
+    "equipment" interpretations along the way are superseded; the hands
+    readout's weapon source remains a separate small open question (likely
+    the spawn-time 17b6 attach).
