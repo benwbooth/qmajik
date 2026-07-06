@@ -3793,3 +3793,25 @@ category (addresses confirmed non-game by segment/opcode class):
     flammables (`0x2F9E1`). Messages: `a <spell> hits you!` / `the <name>
     resists the effect!` (`50d9:0xd0/0xd2/0xdd/0xe8/0xff`). LIVE:
     `Game::cast_bolt_prompt`/`cast_bolt`/`effect_bolt_impact`.
+
+  - **cb136 clouds (`0x21558`) + area sweep (`0x20CEE`) — DECODED and wired.**
+    cb136: crosshair aim → projectile flies to the landing tile (same tracer/
+    range as cb135) → landing coords stored in `[4ca5:0x19e1/0x19e3]` → for
+    each spell-child chain record (continuation `+0x0c & 0x2`): radius =
+    `child +0x12 / descriptor byte +0x03`, then the AREA SWEEP `0x20CEE`
+    (near-call targets in the ndisasm dump are mod-0x10000; the real targets
+    are `0x20CEE` sweep, `0x1F95F` perimeter ray, `0x20071` per-tile effect).
+    Sweep: clamp the box to the map (`0x20B97`/`0x20BC4`), cap radius at 5
+    when the spell index > 5 (`0x20D44` — the level-1 detects keep their full
+    radius, e.g. magic mapping M tiles), flag = descriptor `+0x09 & 0x10`;
+    walk rays from the centre to every perimeter tile marking reachable tiles
+    (display array `[0x13b]` byte `+1 |= 0x2`), then ring-by-ring dispatch the
+    per-tile effect `0x20071` (the `+0x0f`/`+0x11`/`+0x13` sub-callback
+    dispatcher) on each marked tile and clear the mark. cb138 detection
+    (`0x21A89`) shares the sweep with the caster's own tile as centre. LIVE:
+    `Game::cast_area` applies the touch-actor sub-callback to every actor
+    within the radius with line of effect from the landing tile (stun 0x1f
+    radius M/7, paralyze area 0x46 M/5 capped 5, ...); cloud OBJECT creation
+    (tile sub-cbs 58/59/60 fire/cold/lightning clouds, 15/16 smoke/water,
+    156 silence) and the detection reveal leaves (48/49/50/54/56/96) need the
+    tile-object and map-reveal models and remain undecoded no-ops.

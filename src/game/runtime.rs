@@ -922,6 +922,10 @@ struct ActorStatusEffectTemplate {
     /// Descriptor byte `+0x02`: spell level, gated against `power/3 + 1`
     /// (`0x175F2`); also selects the book page the spell is written on.
     spell_level: u8,
+    /// Descriptor byte `+0x03`: the area-radius divisor — cb136 clouds and
+    /// cb138 detection sweeps use `radius = magnitude / byte_03` per chain
+    /// record (`0x216EC`/`0x21AB4`), capped at 5 for spell indices above 5.
+    area_radius_divisor: u8,
     /// Descriptor word `+0x0d`: the spell's effect callback selector, installed
     /// as the spell child's word `+0x0a` by the spellbook factory (`0xF183`) and
     /// dispatched by the cast completion (`0x17A30`).
@@ -969,6 +973,7 @@ const HEX_HALLUCINATION_STATUS_DESCRIPTOR: ActorStatusEffectTemplate = ActorStat
     cast_time: 3,
     mana_cost: 3,
     spell_level: 8,
+    area_radius_divisor: 1,
     effect_callback_selector: 117,
     touch_item_callback_selector: 0,
     touch_actor_callback_selector: 36,
@@ -996,6 +1001,7 @@ const CHARM_STATUS_DESCRIPTOR: ActorStatusEffectTemplate = ActorStatusEffectTemp
     cast_time: 1,
     mana_cost: 2,
     spell_level: 1,
+    area_radius_divisor: 1,
     effect_callback_selector: 117,
     touch_item_callback_selector: 0,
     touch_actor_callback_selector: 36,
@@ -1061,6 +1067,7 @@ fn decode_status_descriptor(load_image: &[u8], index: u16) -> ActorStatusEffectT
         cast_time: load_image[record],
         mana_cost: load_image[record + 0x01],
         spell_level: load_image[record + 0x02],
+        area_radius_divisor: load_image[record + 0x03],
         effect_callback_selector: word(0x0d),
         touch_item_callback_selector: word(0x0f),
         touch_actor_callback_selector: word(0x11),
@@ -1284,6 +1291,12 @@ pub enum CastPromptPayload {
     },
     /// A bolt target: the actor the crosshair was aimed at.
     Bolt {
+        descriptor_index: u16,
+        cast_level: i16,
+        target: usize,
+    },
+    /// A cloud/area landing point: the actor's tile the crosshair aimed at.
+    Area {
         descriptor_index: u16,
         cast_level: i16,
         target: usize,
@@ -2583,6 +2596,18 @@ impl Game {
                 self.cast_touch_prompt(descriptor.descriptor_index, cast_level),
             );
         }
+        // cb136 clouds aim the crosshair too (`0x2159A`): the projectile
+        // lands and the effect sweeps the LOS-bounded radius around it.
+        if descriptor.effect_callback_selector == 136 {
+            self.queued_status_messages.push(message);
+            match self.cast_area_prompt(descriptor.descriptor_index, cast_level) {
+                Some(prompt) => return CastCommandStep::Prompt(prompt),
+                None => {
+                    self.creature_turns(1);
+                    return CastCommandStep::Blocked(CommandOutcome::blocked("aborted"));
+                }
+            }
+        }
         // cb135 bolt spells aim the crosshair at completion (`0x1F0DB`); the
         // projectile then flies from the caster and strikes the first blocker.
         if descriptor.effect_callback_selector == 135 {
@@ -2848,6 +2873,93 @@ impl Game {
         CommandOutcome {
             acted: false,
             message,
+        }
+    }
+
+    /// cb136's aim prompt: like the bolt aim, plus the caster's own tile
+    /// (clouds can be centred on yourself).
+    fn cast_area_prompt(&self, descriptor_index: u16, cast_level: i16) -> Option<CastPrompt> {
+        let mut options = vec![CastPromptOption {
+            payload: CastPromptPayload::Area {
+                descriptor_index,
+                cast_level,
+                target: self.player,
+            },
+            label: "yourself".to_string(),
+        }];
+        options.extend(
+            self.actors
+                .iter()
+                .enumerate()
+                .filter(|(index, actor)| {
+                    *index != self.player
+                        && actor.hit_points > 0
+                        && actor.state_flags & ACTOR_STATE_INACTIVE == 0
+                        && self.actor_visible_to_player(*index)
+                })
+                .map(|(index, _)| CastPromptOption {
+                    payload: CastPromptPayload::Area {
+                        descriptor_index,
+                        cast_level,
+                        target: index,
+                    },
+                    label: format!("the {}", self.actor_display_name(index)),
+                }),
+        );
+        Some(CastPrompt {
+            step: CastPromptStep::Bolt,
+            prompt: "touch what?",
+            options,
+        })
+    }
+
+    /// cb136 cloud (`0x21558`): the projectile lands at the aim point and the
+    /// area sweep (`0x20CEE`) applies the descriptor's touch sub-callbacks to
+    /// every tile within `radius = magnitude / byte_03` (capped at 5 for spell
+    /// indices above 5) that has line of effect from the landing tile.
+    pub fn cast_area(
+        &mut self,
+        descriptor_index: u16,
+        cast_level: i16,
+        target: usize,
+    ) -> CommandOutcome {
+        let Some(descriptor) =
+            actor_status_effect_template_by_descriptor_index(descriptor_index as i16)
+        else {
+            return CommandOutcome::blocked("none");
+        };
+        let (cx, cy) = (self.actors[target].x as i32, self.actors[target].y as i32);
+        let mut radius = i32::from(cast_level) / i32::from(descriptor.area_radius_divisor.max(1));
+        if radius > 4 && descriptor.descriptor_index > 5 {
+            radius = 5;
+        }
+        let mut reports = Vec::new();
+        for victim in 0..self.actors.len() {
+            let actor = &self.actors[victim];
+            if actor.hit_points <= 0 || actor.state_flags & ACTOR_STATE_INACTIVE != 0 {
+                continue;
+            }
+            let (vx, vy) = (actor.x as i32, actor.y as i32);
+            if (vx - cx).abs() > radius || (vy - cy).abs() > radius {
+                continue;
+            }
+            // The sweep's perimeter rays reach only tiles with line of effect
+            // from the landing point (`0x1F95F`).
+            if !line_of_sight(&self.map, cx, cy, vx, vy) {
+                continue;
+            }
+            if descriptor.touch_actor_callback_selector != 0 {
+                let report = self.dispatch_bolt_impact(descriptor, victim, cast_level);
+                if !report.is_empty() {
+                    reports.push(report);
+                }
+            }
+        }
+        // Completion tail (`0x17A6F`): one extra tick.
+        self.creature_turns(1);
+        CommandOutcome {
+            acted: false,
+            message: reports.join("  "),
         }
     }
 
@@ -8524,6 +8636,7 @@ mod tests {
             cast_time: 3,
             mana_cost: 1,
             spell_level: 8,
+            area_radius_divisor: 1,
             effect_callback_selector: 117,
             touch_item_callback_selector: 0,
             touch_actor_callback_selector: 36,
@@ -8597,6 +8710,7 @@ mod tests {
             cast_time: 0,
             mana_cost: 0,
             spell_level: 0,
+            area_radius_divisor: 1,
             effect_callback_selector: 0,
             touch_item_callback_selector: 0,
             touch_actor_callback_selector: 0,
@@ -9046,6 +9160,35 @@ mod tests {
             game.actors[target].active_target_record_index,
             Some(game.player),
             "an untargeted victim turns on the caster"
+        );
+    }
+
+    #[test]
+    fn cast_area_stuns_actors_in_los_radius() {
+        // cb136 stun (0x1f): radius = M / byte_03(7), touch-actor sub-cb 36
+        // applies the stun status to every actor in the LOS-bounded blast.
+        let mut game = Game::new_level(0x1234);
+        let stun = actor_status_effect_template_by_descriptor_index(0x1f).unwrap();
+        assert_eq!(stun.effect_callback_selector, 136);
+        assert_eq!(stun.area_radius_divisor, 7);
+        assert_eq!(stun.touch_actor_callback_selector, 36);
+
+        let (dx, dy) = open_dir(&game).expect("an open neighbour");
+        let (px, py) = (game.player().x as i32, game.player().y as i32);
+        let mut monster = ActorRecord::at((px + dx) as u8, (py + dy) as u8, CREATURE_ACTOR_TYPE);
+        monster.hit_points = 5000;
+        monster.max_hit_points = 5000;
+        game.actors.push(monster);
+        let target = game.actors.len() - 1;
+
+        game.cast_area(0x1f, 20, target);
+
+        assert!(
+            game.actors[target]
+                .child_effects
+                .iter()
+                .any(|effect| effect.kind == stun.child_kind),
+            "stun status child applied to the actor in the blast"
         );
     }
 
