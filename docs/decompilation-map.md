@@ -4383,3 +4383,15 @@ category (addresses confirmed non-game by segment/opcode class):
     - def_cp_score + defender_status_mod_score (each floored), roll
     one_to(100) strictly below, clamp 6..=95 (boundary-bisected:
     T(6)=9, T(50)=53, T(95)=95 clamped).
+
+  - **Oracle coverage: the connected-hit damage resolver (`337f:0ea3` =
+    `0x34693`) (tools/oracle_damage_matrix.py).** Field-probed the body
+    layout by sweeping bytes against the executing original: attack damage
+    = body `+0x0d`, physical capacity = body `+0x06`, absorption base =
+    body `+0x1b`. The 9-case matrix then confirms the ported formula
+    end-to-end: damage = max(0, (phys_score-18)/2) + attack_score;
+    percent = cap90(protection_score x 3) + absorption_score, capped 90
+    again; reduction = damage x percent / 100 — every score through the
+    min-3 floor (a zeroed protection contributes 3x3 = 9%). Original and
+    port agree on all cases including both cap boundaries and the
+    strength-bonus breakpoints.
