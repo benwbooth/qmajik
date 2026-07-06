@@ -12,9 +12,10 @@ use crate::game::combat::{
     MeleeAttackLoadout, MeleeHitAttemptContext,
 };
 use crate::game::death::{
-    death_remains_drop_type, plan_actor_death_entry, plan_actor_death_remains_creation,
-    plan_actor_death_visible_notice, ActorDeathEntryContext, ActorDeathMapPosition,
-    ActorDeathNoticePhrase, ActorDeathVisibleNoticeContext,
+    apply_actor_death_special_defeat_player_flag_clear, death_remains_drop_type,
+    plan_actor_death_entry, plan_actor_death_remains_creation, plan_actor_death_visible_notice,
+    ActorDeathEntryContext, ActorDeathMapPosition, ActorDeathNoticePhrase,
+    ActorDeathVisibleNoticeContext,
 };
 use crate::game::direction::Direction;
 use crate::game::item_action::{
@@ -227,6 +228,9 @@ pub const ACTOR_STATE_INACTIVE: u8 = 0x80;
 
 /// Actor status flag byte (`+0x30`): temporary hand/item-command block.
 pub const ACTOR_STATUS_HAND_ITEM_BLOCK: u8 = 0x10;
+/// Actor status flag byte (`+0x30`): current-actor status-notice gate cleared by
+/// the special actor-death rule at `0f48:1c2b`.
+pub const ACTOR_STATUS_CURRENT_ACTOR_NOTICE: u8 = 0x04;
 /// Actor status flag byte (`+0x30`): blindness.
 pub const ACTOR_STATUS_BLIND: u8 = 0x80;
 
@@ -1195,6 +1199,18 @@ impl Game {
         notice
     }
 
+    fn apply_actor_death_special_defeat_flag_clear(&mut self, defeated_actor: usize) {
+        let defeated = &self.actors[defeated_actor];
+        let defeated_actor_kind = defeated.actor_type;
+        let defeated_actor_archetype = defeated.actor_variant;
+        let player = self.player;
+        let _ = apply_actor_death_special_defeat_player_flag_clear(
+            defeated_actor_kind,
+            defeated_actor_archetype,
+            &mut self.actors[player].status_flags,
+        );
+    }
+
     fn resolve_actor_death(
         &mut self,
         acting_actor: usize,
@@ -1202,6 +1218,7 @@ impl Game {
     ) -> Option<String> {
         self.apply_actor_death_entry(acting_actor, defeated_actor);
         let notice = self.actor_death_visible_notice(defeated_actor);
+        self.apply_actor_death_special_defeat_flag_clear(defeated_actor);
         self.drop_actor_death_remains(defeated_actor);
         notice
     }
@@ -2478,6 +2495,40 @@ mod tests {
 
         assert_eq!(roll_calls, 1);
         assert_eq!(notice, None);
+    }
+
+    #[test]
+    fn actor_death_special_defeat_clears_only_current_actor_notice_status_bit() {
+        let mut game = Game::new_level(0x1234);
+        let defeated_actor = game.actors.len();
+        game.actors.push(ActorRecord::at(10, 20, 0));
+        game.actors[defeated_actor].actor_variant = 0x11;
+        game.actors[game.player].status_flags =
+            ACTOR_STATUS_CURRENT_ACTOR_NOTICE | ACTOR_STATUS_HAND_ITEM_BLOCK | ACTOR_STATUS_BLIND;
+
+        game.apply_actor_death_special_defeat_flag_clear(defeated_actor);
+
+        assert_eq!(
+            game.actors[game.player].status_flags,
+            ACTOR_STATUS_HAND_ITEM_BLOCK | ACTOR_STATUS_BLIND
+        );
+    }
+
+    #[test]
+    fn actor_death_special_defeat_preserves_status_for_nonmatching_actor() {
+        let mut game = Game::new_level(0x1234);
+        let defeated_actor = game.actors.len();
+        game.actors.push(ActorRecord::at(10, 20, 0));
+        game.actors[defeated_actor].actor_variant = 0x10;
+        game.actors[game.player].status_flags =
+            ACTOR_STATUS_CURRENT_ACTOR_NOTICE | ACTOR_STATUS_HAND_ITEM_BLOCK;
+
+        game.apply_actor_death_special_defeat_flag_clear(defeated_actor);
+
+        assert_eq!(
+            game.actors[game.player].status_flags,
+            ACTOR_STATUS_CURRENT_ACTOR_NOTICE | ACTOR_STATUS_HAND_ITEM_BLOCK
+        );
     }
 
     #[test]

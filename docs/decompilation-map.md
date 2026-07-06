@@ -1377,6 +1377,10 @@ translation.
   `actor_visible_to_player` passes, while hidden deaths still consume the phrase
   roll. The DOS display-refresh call remains represented by the existing HUD
   redraw rather than a separate side-effect record.
+- `qmajik::game::runtime::Game::apply_actor_death_special_defeat_flag_clear`:
+  live runtime bridge for the `0f48:1c2b` special defeated-kind/archetype rule.
+  Defeating kind `0`, archetype `0x11` now clears only the recovered player
+  status bit `+0x30 & 0x04`, preserving unrelated status bits.
 - `qmajik::game::runtime::Game::drop_actor_death_remains`: live runtime bridge
   for the translated remains helper call. Defeated actors now use
   `plan_actor_death_remains_creation` for the power-bucket helper count and
