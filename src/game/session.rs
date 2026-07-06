@@ -679,6 +679,10 @@ impl Session {
                                 payload: CastPromptPayload::ParleyAction { target, action: 2 },
                                 label: "attack".to_string(),
                             },
+                            CastPromptOption {
+                                payload: CastPromptPayload::ParleyAction { target, action: 3 },
+                                label: "buy".to_string(),
+                            },
                         ],
                     });
                     self.stage = Stage::CastMenu;
@@ -714,6 +718,11 @@ impl Session {
                 }
                 1 => {
                     self.status = self.game.parley_steal(target);
+                    self.stage = Stage::Play;
+                    self.drain_sound_effects(Vec::new())
+                }
+                3 => {
+                    self.status = self.game.parley_buy(target);
                     self.stage = Stage::Play;
                     self.drain_sound_effects(Vec::new())
                 }

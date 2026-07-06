@@ -5355,6 +5355,59 @@ impl Game {
         message
     }
 
+    /// PARLEY buy (`buy what?` `0x50565`): the monster offers an item from
+    /// its drop table at `value x 10` coins; the player's credit is the
+    /// pack's coin quantity (`you do not have enough credit for this`).
+    pub fn parley_buy(&mut self, target: usize) -> String {
+        // The monster's ware: a rolled drop-table item (the same
+        // death_remains_drop_type roll its remains would use).
+        let _ = target;
+        let roll = self.rng.one_to(8);
+        let Some(ware) =
+            death_remains_drop_type(roll).and_then(Self::actor_death_remains_fallback_item)
+        else {
+            return "that item is not in my inventory".to_string();
+        };
+        let price = i32::from(
+            ITEM_GROUPS[ware.kind as usize]
+                .get(ware.variant as usize)
+                .map(|d| d.value)
+                .unwrap_or(1),
+        ) * 10;
+        let credit: i32 = self
+            .inventory
+            .iter()
+            .filter(|item| item.name.contains("coins"))
+            .map(|item| i32::from(item.magnitude).max(i32::from(item.quantity)))
+            .sum();
+        if credit < price {
+            return format!(
+                "that costs {price}. you do not have enough credit for this (you have {credit})"
+            );
+        }
+        // Deduct: consume coin items until the price is paid.
+        let mut remaining = price;
+        self.inventory.retain(|item| {
+            if remaining > 0 && item.name.contains("coins") {
+                let worth = i32::from(item.magnitude).max(i32::from(item.quantity));
+                remaining -= worth;
+                false
+            } else {
+                true
+            }
+        });
+        if remaining < 0 {
+            // Change: return the overpayment as a coin item.
+            let mut change = Item::plain(7, 2, 0x24, "some coins", (-remaining) as i16);
+            change.quantity = 1;
+            self.inventory.push(change);
+        }
+        let name = ware.display_name();
+        self.inventory.push(ware);
+        self.creature_turns(self.actors[self.player].move_delay.max(1) as u16);
+        format!("that costs {price}. here's your change!  you buy the {name}")
+    }
+
     pub fn parley_attack(&mut self, target: usize) -> String {
         let melee = self.resolve_melee(self.player, target, false);
         let mut message = if melee.hit {
