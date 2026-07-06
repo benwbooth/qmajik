@@ -4169,3 +4169,17 @@ category (addresses confirmed non-game by segment/opcode class):
     for ALL actors, not just the player. The `one_to(20) < 11` formula at
     `0x28448` is the command-compulsion upkeep only; the runtime previously
     applied it as the normal regen (now fixed to the scheduler formula).
+
+  - **The actor-turn callback walk (`041d:0577`, `0x48BD`..`0x4AB5`) —
+    DECODED.** After the 10% regen rolls, each due actor's turn runs in this
+    order: (1) every kind-`0x3fe` CONTROL child (charm-class) has its callback
+    `+0x0a` dispatched through `0x4E121` with `(actor, child)` — a nonzero
+    return removes non-sentinel children (`041d:2a22`) and CONSUMES the turn;
+    (2) a kind-`0x414` COMMAND child (die/halt/quit) dispatches its callback
+    (139) consuming the turn; (3) a spellcasting actor (`+0x2d & 0x4`) with a
+    pending block at `+0x20` fires its completion callback (selector `0x85`);
+    (4) only then the tactical action (melee/ability/pursuit). The runtime's
+    `creature_act` now matches this order (control checks -> command check by
+    code `0x414` + cb139 -> cast completion is synchronous -> tactical), and
+    the per-child callback dispatch IS the cadence — each control child's own
+    activation rolls (charmed 1-in-20 etc.) pace the behavior.

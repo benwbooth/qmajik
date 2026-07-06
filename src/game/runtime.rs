@@ -6894,13 +6894,16 @@ impl Game {
     /// adjacent. (Ranged/immobile ability selection needs the per-species ability
     /// tables — a documented boundary; all awake creatures pursue + melee for now.)
     fn creature_act(&mut self, i: usize) -> Option<u16> {
-        // A commanded actor (die/halt/quit child, per-turn callback 139 at
-        // `0x22B22`) spends its whole turn in the compulsion: the tick only
-        // runs the upkeep/recovery routine (`0x28448`) and returns 1.
+        // The decoded actor-turn order (`041d:0577`, `0x48BD`..`0x49BC`):
+        // kind-0x3fe CONTROL children (charmed/confused random steps, handled
+        // below through their callback checks) fire first; then a kind-0x414
+        // COMMAND child (die/halt/quit, per-turn callback 139) consumes the
+        // whole turn with only the compulsion upkeep; then a pending
+        // spellcast completes; only then the tactical action runs.
         if self.actors[i]
             .child_effects
             .iter()
-            .any(|effect| effect.callback_selector == 139)
+            .any(|effect| effect.code == 0x0414 && effect.callback_selector == 139)
         {
             return Some(self.actors[i].move_delay.max(1) as u16);
         }
