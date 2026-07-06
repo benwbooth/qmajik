@@ -13,7 +13,8 @@ use crate::game::combat::{
 };
 use crate::game::death::{
     death_remains_drop_type, plan_actor_death_entry, plan_actor_death_remains_creation,
-    ActorDeathEntryContext, ActorDeathMapPosition,
+    plan_actor_death_visible_notice, ActorDeathEntryContext, ActorDeathMapPosition,
+    ActorDeathNoticePhrase, ActorDeathVisibleNoticeContext,
 };
 use crate::game::direction::Direction;
 use crate::game::item_action::{
@@ -133,6 +134,31 @@ fn item_use_callback_selector(use_kind: ItemUse) -> Option<u16> {
         ItemUse::Eat => Some(ADVENTURE_EFFECT_CALLBACK_RESTORE_MAGIC_ENERGY_SELECTOR),
         ItemUse::Zap => Some(ADVENTURE_EFFECT_CALLBACK_WAND_HEAL_SELECTOR),
         _ => None,
+    }
+}
+
+fn actor_death_notice_phrase_text(phrase: ActorDeathNoticePhrase) -> &'static str {
+    match phrase {
+        ActorDeathNoticePhrase::DiesInExtremeAgony => "dies in extreme agony",
+        ActorDeathNoticePhrase::MoansGroansAndFallsDownDead => "moans, groans and falls down dead",
+        ActorDeathNoticePhrase::ShakesAndDiesInConvulsions => "shakes and dies in convulsions",
+        ActorDeathNoticePhrase::BleedsFountainsOfIchorAndDies => {
+            "bleeds fountains of ichor and dies"
+        }
+        ActorDeathNoticePhrase::ScreamsAndCroaksOnTheSpot => "screams and croaks on the spot",
+        ActorDeathNoticePhrase::TeetersTottersAndExpiresWithAHiss => {
+            "teeters, totters and expires with a hiss"
+        }
+        ActorDeathNoticePhrase::IsPushingUpDaisiesItIsAnExMonster => {
+            "is pushing up daisies, it is an ex-monster"
+        }
+    }
+}
+
+fn append_actor_death_notice(message: String, notice: Option<String>) -> String {
+    match notice {
+        Some(notice) => format!("{message} — {notice}"),
+        None => message,
     }
 }
 
@@ -815,9 +841,8 @@ impl Game {
         let name = self.actor_display_name(t);
         self.actors[t].hit_points -= dmg;
         if self.actors[t].hit_points <= 0 {
-            self.award_experience(t);
-            self.drop_actor_death_remains(t);
-            format!("the bolt slays the {name}!")
+            let notice = self.resolve_actor_death(self.player, t);
+            append_actor_death_notice(format!("the bolt slays the {name}!"), notice)
         } else {
             format!("the bolt hits the {name} ({dmg} dmg)")
         }
@@ -862,9 +887,8 @@ impl Game {
         }
         self.actors[t].hit_points -= dmg;
         if self.actors[t].hit_points <= 0 {
-            self.award_experience(t);
-            self.drop_actor_death_remains(t);
-            format!("the hex withers the {name}!")
+            let notice = self.resolve_actor_death(self.player, t);
+            append_actor_death_notice(format!("the hex withers the {name}!"), notice)
         } else {
             format!("you hex the {name} ({dmg} dmg)")
         }
@@ -1085,9 +1109,11 @@ impl Game {
         let (tx, ty) = (self.actors[t].x, self.actors[t].y);
         self.actors[t].hit_points -= dmg;
         let msg = if self.actors[t].hit_points <= 0 {
-            self.award_experience(t);
-            self.drop_actor_death_remains(t);
-            format!("you throw the {iname} — it slays the {name}!")
+            let notice = self.resolve_actor_death(self.player, t);
+            append_actor_death_notice(
+                format!("you throw the {iname} — it slays the {name}!"),
+                notice,
+            )
         } else {
             format!("you throw the {iname} at the {name} ({dmg} dmg)")
         };
@@ -1123,10 +1149,61 @@ impl Game {
         let _ = plan_actor_death_entry(context, &mut self.experience);
     }
 
-    /// Award the slain actor's experience to the player through the translated
-    /// actor-death entry slice.
-    fn award_experience(&mut self, slain: usize) {
-        self.apply_actor_death_entry(self.player, slain);
+    fn actor_death_visible_notice_with_roll<F>(
+        &mut self,
+        defeated_actor: usize,
+        mut one_to_limit: F,
+    ) -> Option<String>
+    where
+        F: FnMut(u16) -> u16,
+    {
+        let defeated = &self.actors[defeated_actor];
+        let player = &self.actors[self.player];
+        let context = ActorDeathVisibleNoticeContext {
+            defeated_actor_record_index: defeated_actor,
+            player_actor_record_index: self.player,
+            defeated_actor_position: ActorDeathMapPosition {
+                x: defeated.x,
+                y: defeated.y,
+            },
+            player_actor_position: ActorDeathMapPosition {
+                x: player.x,
+                y: player.y,
+            },
+        };
+        let defeated_actor_visible_to_player = self.actor_visible_to_player(defeated_actor);
+        let plan = plan_actor_death_visible_notice(
+            context,
+            defeated_actor_visible_to_player,
+            &mut one_to_limit,
+        );
+
+        plan.flushes_notice_to_display.then(|| {
+            format!(
+                "The {} {}",
+                self.actor_display_name(defeated_actor),
+                actor_death_notice_phrase_text(plan.phrase)
+            )
+        })
+    }
+
+    fn actor_death_visible_notice(&mut self, defeated_actor: usize) -> Option<String> {
+        let mut rng = self.rng.clone();
+        let notice =
+            self.actor_death_visible_notice_with_roll(defeated_actor, |limit| rng.one_to(limit));
+        self.rng = rng;
+        notice
+    }
+
+    fn resolve_actor_death(
+        &mut self,
+        acting_actor: usize,
+        defeated_actor: usize,
+    ) -> Option<String> {
+        self.apply_actor_death_entry(acting_actor, defeated_actor);
+        let notice = self.actor_death_visible_notice(defeated_actor);
+        self.drop_actor_death_remains(defeated_actor);
+        notice
     }
 
     /// The use-kind of an inventory item (from its decoded descriptor category).
@@ -1426,6 +1503,7 @@ impl Game {
             self.actors[self.player].y as i32,
         );
         let mut caught = 0;
+        let mut death_notices = Vec::new();
         for j in 0..self.actors.len() {
             if j == self.player || self.actors[j].hit_points <= 0 {
                 continue;
@@ -1434,14 +1512,18 @@ impl Game {
             if (px - cx).abs() <= radius && (py - cy).abs() <= radius {
                 self.actors[j].hit_points -= damage.min(i16::MAX as i32) as i16;
                 if self.actors[j].hit_points <= 0 {
-                    self.award_experience(j);
-                    self.drop_actor_death_remains(j);
+                    if let Some(notice) = self.resolve_actor_death(self.player, j) {
+                        death_notices.push(notice);
+                    }
                 }
                 caught += 1;
             }
         }
         if caught > 0 {
-            format!("you see the light! ({caught} caught in the burst)")
+            append_actor_death_notice(
+                format!("you see the light! ({caught} caught in the burst)"),
+                (!death_notices.is_empty()).then(|| death_notices.join(" — ")),
+            )
         } else {
             "you see the light".to_string()
         }
@@ -1605,9 +1687,8 @@ impl Game {
                     let hp_after = self.actors[target].hit_points;
                     let max = self.actors[target].max_hit_points;
                     if hp_after <= 0 {
-                        self.award_experience(target); // XP for the kill
-                        self.drop_actor_death_remains(target);
-                        format!("you slay the {name}!")
+                        let notice = self.resolve_actor_death(self.player, target);
+                        append_actor_death_notice(format!("you slay the {name}!"), notice)
                     } else {
                         format!("you {} the {name}", Self::wound_phrase(max, hp_after))
                     }
@@ -1961,7 +2042,7 @@ impl Game {
             if hit {
                 self.actors[target].hit_points -= dmg;
                 if self.actors[target].hit_points <= 0 && !target_is_player {
-                    self.drop_actor_death_remains(target);
+                    let _ = self.resolve_actor_death(i, target);
                 }
             }
         } else if !allied
@@ -2284,7 +2365,7 @@ mod tests {
         game.actors[slain].actor_variant = 0; // townsperson: 1 XP
         game.experience = u32::MAX;
 
-        game.award_experience(slain);
+        game.apply_actor_death_entry(game.player, slain);
 
         assert_eq!(
             game.experience, 0,
@@ -2316,7 +2397,7 @@ mod tests {
         game.actors[slain].state_flags |= ACTOR_STATE_INACTIVE;
         game.experience = 77;
 
-        game.award_experience(slain);
+        game.apply_actor_death_entry(game.player, slain);
 
         assert_eq!(game.experience, 77);
     }
@@ -2355,6 +2436,48 @@ mod tests {
 
         assert_eq!(game.floor_items.len(), 1);
         assert_eq!(game.floor_items[0].2.variant, 0);
+    }
+
+    #[test]
+    fn actor_death_visible_notice_formats_recovered_phrase_when_seen() {
+        let mut game = Game::new_level(0x1234);
+        let (dx, dy) = open_dir(&game).expect("visible adjacent tile");
+        let (px, py) = (game.player().x as i32, game.player().y as i32);
+        let defeated_actor = game.actors.len();
+        game.actors
+            .push(ActorRecord::at((px + dx) as u8, (py + dy) as u8, 0));
+        game.actors[defeated_actor].actor_variant = 0;
+
+        let notice = game.actor_death_visible_notice_with_roll(defeated_actor, |limit| {
+            assert_eq!(limit, 7);
+            4
+        });
+
+        assert_eq!(
+            notice.as_deref(),
+            Some("The townsperson bleeds fountains of ichor and dies")
+        );
+    }
+
+    #[test]
+    fn actor_death_visible_notice_rolls_but_does_not_flush_when_hidden() {
+        let mut game = Game::new_level(0x1234);
+        let (dx, dy) = open_dir(&game).expect("adjacent tile");
+        let (px, py) = (game.player().x as i32, game.player().y as i32);
+        let defeated_actor = game.actors.len();
+        game.actors
+            .push(ActorRecord::at((px + dx) as u8, (py + dy) as u8, 0));
+        game.actors[game.player].status_flags |= ACTOR_STATUS_BLIND;
+        let mut roll_calls = 0;
+
+        let notice = game.actor_death_visible_notice_with_roll(defeated_actor, |limit| {
+            assert_eq!(limit, 7);
+            roll_calls += 1;
+            7
+        });
+
+        assert_eq!(roll_calls, 1);
+        assert_eq!(notice, None);
     }
 
     #[test]

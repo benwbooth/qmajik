@@ -1370,6 +1370,13 @@ translation.
   disabled actors are skipped. The defeated actor pending-target pair is not yet
   represented in the live actor model, so the pet-mistreatment warning branch
   remains a later bridge.
+- `qmajik::game::runtime::Game::actor_death_visible_notice`: live runtime bridge
+  for the `0f48:1b69` visible death-notice slice. Defeated actors now roll the
+  original one-to-seven phrase selector through `plan_actor_death_visible_notice`;
+  the notice text is flushed into the live status message only when
+  `actor_visible_to_player` passes, while hidden deaths still consume the phrase
+  roll. The DOS display-refresh call remains represented by the existing HUD
+  redraw rather than a separate side-effect record.
 - `qmajik::game::runtime::Game::drop_actor_death_remains`: live runtime bridge
   for the translated remains helper call. Defeated actors now use
   `plan_actor_death_remains_creation` for the power-bucket helper count and
