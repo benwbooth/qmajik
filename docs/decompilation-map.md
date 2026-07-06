@@ -2732,14 +2732,48 @@ translation.
     descriptor `+0x09 & 0x0008` suppresses timer scheduling. This scheduled
     removal path is separate from selector-143 timed-status decay, which decays
     child `word +0x12` directly.
-  - `30101` (DS `50d9`, 230B): scheduled status-extension event. It skips
-    sentinel child records (`child +0x0c == 0x0080`) and inactive source actors,
-    subtracts the event decrement word from child `+0x12` with raw 16-bit
-    wrapping arithmetic, removes the status child through `041d:2a22` only when
-    the result is exactly zero, and for the current actor only emits the
-    descriptor message from the following child when that child has kind
-    `0x0049`. `qmajik::game::trace::resolve_scheduled_status_extension_event`
-    captures this branch structure.
+  - **Scheduled-event infrastructure for status timers.** The applier `2fc35`
+    schedules a removal via `041d:26de` (`0x68AE`, the event allocator/inserter):
+    it allocates an event record (`041d:27a9`), stores fire-time `+0x08 = turn
+    [0x11e] + delay`, the callback selector at `+0x0c`, the source-actor far
+    pointer at `+0x16/+0x18`, the status-child far pointer at `+0x0e/+0x10`, and
+    the extension decrement at `+0x1a`, then links it into the sorted queue
+    (`041d:2753`, head `[0x131]/[0x133]`). The per-turn pump `041d:2e6e`
+    (`0x706E`) pops events whose `+0x08` equals the current turn, classifies each
+    by which arg groups are non-null via `041d:2b61` (`0x6b61`; sets bits
+    `0x1`/`0x10`/`0x100`/`0x200` for `+0x16`/`+0x12`/`+0x0e`/`+0x1a`), and
+    dispatches through a 10-entry jump table (`cs:0x2f0c`) that ultimately calls
+    `call far [4ca5:bx+0x16d1]` with selector `event+0x0c` — i.e. **the event
+    kind IS a callback selector into table `0x4E121`** (`4ca5:0x16d1`, stride-4
+    far ptrs). Selector `0x8e` (142) → `remove_status_child` (`041d:2a22`,
+    `0x6BF2`); selector `0xae` (174) → the extension handler `2f51:0bf1`
+    (`0x30101`). (Earlier notes that called `30101` "selector 143" were wrong:
+    143 is a different callback; the status-event selectors are the event kinds
+    `0x8e`/`0xae` themselves.)
+  - `2a22` / `0x6BF2` (`041d:2a22`, 706B): `remove_status_child`, the normal
+    status-removal event (callback selector `0x8e`) and the routine the extension
+    handler tail-calls once a status decays to zero. It returns early for an
+    inactive source (`+0x2d & 0x80`), a null child, or a sentinel child
+    (`+0x0c == 0x80`). For the **current actor only** it walks the child chain
+    from the removed child (following the `+0x0c & 0x1` continuation link) and,
+    for each `0x49`-kind record, clears the descriptor's actor flag masks —
+    `+0x2d &= ~(desc +0x17)` when `desc +0x09 & 0x4000`, `+0x30 &= ~(desc +0x17)`
+    when `& 0x8000` — prints the wear-off message when `desc +0x1b/+0x1d` are
+    non-null, marks every live actor tile dirty when `& 0x200`, and recomputes
+    the whole map's visibility (`041d:2bb4`) when `& 0x400`. It then always
+    splices the child out of the effect list, frees it (`337f:0767`), and
+    refreshes the current actor's display (`3874:000a`).
+    `qmajik::game::trace::resolve_scheduled_status_removal_event` captures this
+    branch structure.
+  - `30101` (DS `50d9`, 230B): scheduled status-extension event (callback
+    selector `0xae`/174). It skips sentinel child records (`child +0x0c ==
+    0x0080`) and inactive source actors, subtracts the event decrement word from
+    child `+0x12` with raw 16-bit wrapping arithmetic, removes the status child
+    through `041d:2a22` (`remove_status_child`, above) only when the result is
+    exactly zero, and for the current actor only emits the descriptor message
+    from the following child when that child has kind `0x0049`.
+    `qmajik::game::trace::resolve_scheduled_status_extension_event` captures this
+    branch structure.
   - `33785` (DS `50d9`, 117B): fog-cloud callback selector 176. It skips inactive
     actors and sentinel trigger effects, rolls `one_to(4)` and emits no text on
     roll `1`; for the current actor only, it rolls `one_to(10)` and prints either

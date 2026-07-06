@@ -147,6 +147,24 @@ pub const STATUS_APPLIER_NORMAL_REMOVAL_EVENT_KIND: u16 = 0x008e;
 pub const STATUS_APPLIER_EXTEND_REMOVAL_EVENT_KIND: u16 = 0x00ae;
 pub const STATUS_APPLIER_TRIGGER_FLAG_SKIP_TIMER_SCHEDULING: u16 = 0x0008;
 pub const STATUS_EXTENSION_MESSAGE_CHILD_KIND: u16 = 0x0049;
+/// Scheduled status events store the callback selector in event word `+0x0c`;
+/// the pump `041d:2e6e` dispatches it through `4ca5:0x16d1` (flat `0x4E121`).
+/// Selector `0x8e` (142) is `remove_status_child` (`041d:2a22`, flat `0x6BF2`),
+/// the normal one-shot removal; selector `0xae` (174) is the extension handler
+/// `2f51:0bf1` (flat `0x30101`), which tail-calls `remove_status_child`.
+pub const STATUS_REMOVAL_NORMAL_EVENT_SELECTOR: u16 = 0x008e;
+pub const STATUS_EXTENSION_EVENT_SELECTOR: u16 = 0x00ae;
+/// Status child word `+0x0c` sentinel (`== 0x80`) skips the removal entirely.
+pub const STATUS_CHILD_SENTINEL_WORD_0C: u16 = 0x0080;
+/// Status child word `+0x0c` bit `0x1` links a continuation record in the chain
+/// walked by `remove_status_child` (`6dd4`: `child = [child]` while set).
+pub const STATUS_CHILD_CONTINUATION_FLAG_0C: u16 = 0x0001;
+/// Descriptor word `+0x09` bit `0x200`: on removal, mark every live actor tile
+/// dirty (`6d58` walks the actor list at `[0x13f]`).
+pub const STATUS_REMOVAL_FLAG_REDRAW_ACTORS: u16 = 0x0200;
+/// Descriptor word `+0x09` bit `0x400`: on removal for the current actor,
+/// recompute the whole map's visibility (`6dd0` calls `041d:2bb4`).
+pub const STATUS_REMOVAL_FLAG_RECOMPUTE_VISION: u16 = 0x0400;
 pub const ACTOR_BODY_FIFTH_BAND_COUNT: i16 = 5;
 pub const ACTOR_TACTICAL_CHILD_EFFECT_FLAG: u16 = 0x8000;
 pub const ACTOR_TACTICAL_EFFECT_CANDIDATE_LIMIT: usize = 0x14;
@@ -467,6 +485,65 @@ pub struct ScheduledStatusExtensionOutcome {
     pub remaining_magnitude_word_12: u16,
     pub current_actor_message_descriptor_index: Option<u16>,
     pub removal_call: Option<ScheduledStatusExtensionCall>,
+    pub dos_return: i16,
+}
+
+/// One record in the chain walked by `remove_status_child` (`0x6BF2`). The
+/// walk starts at the removed status child and follows the continuation link
+/// (`+0x0c & 0x1`). Only records of kind `0x49` drive flag/message effects, and
+/// only when the owning actor is the current actor.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct StatusRemovalChainChild {
+    /// Child word `+0x08` (record kind).
+    pub kind_word_08: u16,
+    /// Child word `+0x0c`; bit `0x1` links the next chain record.
+    pub flags_word_0c: u16,
+    /// Descriptor `4ca5[child+0x12 * 0x21]` reached only for `0x49` records.
+    pub descriptor: Option<StatusRemovalDescriptor>,
+}
+
+/// Fields of the status descriptor consulted while reversing an applied status.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct StatusRemovalDescriptor {
+    /// Descriptor word `+0x09` (the same flag word the applier reads).
+    pub flags_word_09: u16,
+    /// Low byte of descriptor word `+0x17`: the actor flag mask that was set.
+    pub actor_flag_mask_word_17: u8,
+    /// Descriptor `+0x1b`/`+0x1d`: a non-null wear-off message string pointer.
+    pub has_wear_off_message: bool,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ScheduledStatusRemovalSkipReason {
+    SourceActorInactive,
+    StatusChildNull,
+    StatusChildSentinel,
+}
+
+/// A single `0x49` chain record's reversal effects on the current actor.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct StatusRemovalFlagClear {
+    /// Bits cleared from actor state byte `+0x2d` (`desc +0x09 & 0x4000`).
+    pub cleared_state_mask_2d: u8,
+    /// Bits cleared from actor status byte `+0x30` (`desc +0x09 & 0x8000`).
+    pub cleared_status_mask_30: u8,
+    /// A wear-off message is printed (`desc +0x1b`/`+0x1d` non-null).
+    pub wear_off_message: bool,
+    /// Every live actor's tile is marked dirty (`desc +0x09 & 0x200`).
+    pub redraw_all_actors: bool,
+    /// The whole map's visibility is recomputed (`desc +0x09 & 0x400`).
+    pub recompute_current_actor_vision: bool,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ScheduledStatusRemovalOutcome {
+    pub skip_reason: Option<ScheduledStatusRemovalSkipReason>,
+    /// One entry per processed `0x49` chain record (current actor only).
+    pub flag_clears: Vec<StatusRemovalFlagClear>,
+    /// The removed child is unlinked from the effect list and freed (`6df3`).
+    pub unlinked_and_freed: bool,
+    /// The current actor's display is refreshed after removal (`3874:0x0a`).
+    pub refreshed_current_actor: bool,
     pub dos_return: i16,
 }
 
@@ -2089,6 +2166,109 @@ pub fn resolve_scheduled_status_extension_event(
         current_actor_message_descriptor_index,
         removal_call: None,
         dos_return: 1,
+    }
+}
+
+/// `remove_status_child` at `0x6BF2` (`041d:2a22`), the callback for scheduled
+/// status event selector `0x8e` and the routine the extension handler tail-calls
+/// once a status decays to zero. It reverses a timed status: for the current
+/// actor it walks the child chain from `status_child`, and for every `0x49`
+/// record it clears the descriptor's actor flag masks, prints the wear-off
+/// message, and requests the descriptor-selected redraws; then it unlinks and
+/// frees the status child and refreshes the current actor's display.
+///
+/// `chain` is the sequence of records reachable from the removed child by the
+/// `+0x0c & 0x1` continuation link, starting with the child itself.
+pub fn resolve_scheduled_status_removal_event(
+    source_actor_flags_2d: u8,
+    source_is_current_actor: bool,
+    status_child_present: bool,
+    status_child_flags_word_0c: u16,
+    chain: &[StatusRemovalChainChild],
+) -> ScheduledStatusRemovalOutcome {
+    // `6bfe`: an inactive source actor short-circuits before any list work.
+    if source_actor_flags_2d & RECORD_FLAG_DISABLED != 0 {
+        return ScheduledStatusRemovalOutcome {
+            skip_reason: Some(ScheduledStatusRemovalSkipReason::SourceActorInactive),
+            flag_clears: Vec::new(),
+            unlinked_and_freed: false,
+            refreshed_current_actor: false,
+            dos_return: 1,
+        };
+    }
+    // `6c08`: a null status child pointer also returns without touching lists.
+    if !status_child_present {
+        return ScheduledStatusRemovalOutcome {
+            skip_reason: Some(ScheduledStatusRemovalSkipReason::StatusChildNull),
+            flag_clears: Vec::new(),
+            unlinked_and_freed: false,
+            refreshed_current_actor: false,
+            dos_return: 1,
+        };
+    }
+    // `6c10`: a sentinel child (`+0x0c == 0x80`) is left in place.
+    if status_child_flags_word_0c == STATUS_CHILD_SENTINEL_WORD_0C {
+        return ScheduledStatusRemovalOutcome {
+            skip_reason: Some(ScheduledStatusRemovalSkipReason::StatusChildSentinel),
+            flag_clears: Vec::new(),
+            unlinked_and_freed: false,
+            refreshed_current_actor: false,
+            dos_return: 1,
+        };
+    }
+
+    // `6c2d`..`6de8`: walk the continuation chain. Flag/message reversal runs
+    // only for the current actor and only on `0x49` records; other actors just
+    // reach the unlink tail with no chain effects.
+    let mut flag_clears = Vec::new();
+    if source_is_current_actor {
+        for child in chain {
+            if child.kind_word_08 != STATUS_EXTENSION_MESSAGE_CHILD_KIND {
+                // `6c4d`: non-`0x49` records advance without processing.
+                if child.flags_word_0c & STATUS_CHILD_CONTINUATION_FLAG_0C == 0 {
+                    break;
+                }
+                continue;
+            }
+            if let Some(descriptor) = child.descriptor {
+                let cleared_state_mask_2d =
+                    if descriptor.flags_word_09 & STATUS_APPLIER_FLAG_SET_ACTOR_STATE_FLAGS != 0 {
+                        descriptor.actor_flag_mask_word_17
+                    } else {
+                        0
+                    };
+                let cleared_status_mask_30 =
+                    if descriptor.flags_word_09 & STATUS_APPLIER_FLAG_SET_ACTOR_STATUS_FLAGS != 0 {
+                        descriptor.actor_flag_mask_word_17
+                    } else {
+                        0
+                    };
+                flag_clears.push(StatusRemovalFlagClear {
+                    cleared_state_mask_2d,
+                    cleared_status_mask_30,
+                    wear_off_message: descriptor.has_wear_off_message,
+                    redraw_all_actors: descriptor.flags_word_09 & STATUS_REMOVAL_FLAG_REDRAW_ACTORS
+                        != 0,
+                    recompute_current_actor_vision: descriptor.flags_word_09
+                        & STATUS_REMOVAL_FLAG_RECOMPUTE_VISION
+                        != 0,
+                });
+            }
+            // `6dd4`: stop once a record lacks the continuation link.
+            if child.flags_word_0c & STATUS_CHILD_CONTINUATION_FLAG_0C == 0 {
+                break;
+            }
+        }
+    }
+
+    // `6df3`..`6eb4`: the child is always spliced out of the effect list and
+    // freed, and the current actor's display is refreshed afterward.
+    ScheduledStatusRemovalOutcome {
+        skip_reason: None,
+        flag_clears,
+        unlinked_and_freed: true,
+        refreshed_current_actor: source_is_current_actor,
+        dos_return: 0,
     }
 }
 
@@ -6421,6 +6601,147 @@ mod tests {
                 current_actor_message_descriptor_index: None,
                 removal_call: None,
                 dos_return: 1,
+            }
+        );
+    }
+
+    #[test]
+    fn scheduled_status_removal_event_skip_paths_leave_lists_untouched() {
+        // `6bfe`: inactive source.
+        assert_eq!(
+            resolve_scheduled_status_removal_event(RECORD_FLAG_DISABLED, true, true, 0, &[]),
+            ScheduledStatusRemovalOutcome {
+                skip_reason: Some(ScheduledStatusRemovalSkipReason::SourceActorInactive),
+                flag_clears: Vec::new(),
+                unlinked_and_freed: false,
+                refreshed_current_actor: false,
+                dos_return: 1,
+            }
+        );
+        // `6c08`: null child pointer.
+        assert_eq!(
+            resolve_scheduled_status_removal_event(0, true, false, 0, &[]),
+            ScheduledStatusRemovalOutcome {
+                skip_reason: Some(ScheduledStatusRemovalSkipReason::StatusChildNull),
+                flag_clears: Vec::new(),
+                unlinked_and_freed: false,
+                refreshed_current_actor: false,
+                dos_return: 1,
+            }
+        );
+        // `6c10`: sentinel child (`+0x0c == 0x80`).
+        assert_eq!(
+            resolve_scheduled_status_removal_event(
+                0,
+                true,
+                true,
+                STATUS_CHILD_SENTINEL_WORD_0C,
+                &[],
+            ),
+            ScheduledStatusRemovalOutcome {
+                skip_reason: Some(ScheduledStatusRemovalSkipReason::StatusChildSentinel),
+                flag_clears: Vec::new(),
+                unlinked_and_freed: false,
+                refreshed_current_actor: false,
+                dos_return: 1,
+            }
+        );
+    }
+
+    #[test]
+    fn scheduled_status_removal_event_non_current_actor_only_unlinks() {
+        // A monster's status child: no `0x49` processing, just unlink + free,
+        // and no current-actor refresh.
+        let chain = [StatusRemovalChainChild {
+            kind_word_08: 0x0030,
+            flags_word_0c: STATUS_CHILD_CONTINUATION_FLAG_0C,
+            descriptor: Some(StatusRemovalDescriptor {
+                flags_word_09: STATUS_APPLIER_FLAG_SET_ACTOR_STATE_FLAGS,
+                actor_flag_mask_word_17: 0x10,
+                has_wear_off_message: true,
+            }),
+        }];
+        assert_eq!(
+            resolve_scheduled_status_removal_event(0, false, true, 0, &chain),
+            ScheduledStatusRemovalOutcome {
+                skip_reason: None,
+                flag_clears: Vec::new(),
+                unlinked_and_freed: true,
+                refreshed_current_actor: false,
+                dos_return: 0,
+            }
+        );
+    }
+
+    #[test]
+    fn scheduled_status_removal_event_current_actor_clears_state_flags_and_messages() {
+        // Charm-style status: primary `0x30` record links a `0x49` metadata
+        // record whose descriptor sets `+0x2d` state flags (`0x4000`) with a
+        // wear-off message.
+        let chain = [
+            StatusRemovalChainChild {
+                kind_word_08: 0x0030,
+                flags_word_0c: STATUS_CHILD_CONTINUATION_FLAG_0C,
+                descriptor: None,
+            },
+            StatusRemovalChainChild {
+                kind_word_08: STATUS_EXTENSION_MESSAGE_CHILD_KIND,
+                flags_word_0c: 0,
+                descriptor: Some(StatusRemovalDescriptor {
+                    flags_word_09: STATUS_APPLIER_FLAG_SET_ACTOR_STATE_FLAGS,
+                    actor_flag_mask_word_17: 0x10,
+                    has_wear_off_message: true,
+                }),
+            },
+        ];
+        assert_eq!(
+            resolve_scheduled_status_removal_event(0, true, true, 0, &chain),
+            ScheduledStatusRemovalOutcome {
+                skip_reason: None,
+                flag_clears: vec![StatusRemovalFlagClear {
+                    cleared_state_mask_2d: 0x10,
+                    cleared_status_mask_30: 0,
+                    wear_off_message: true,
+                    redraw_all_actors: false,
+                    recompute_current_actor_vision: false,
+                }],
+                unlinked_and_freed: true,
+                refreshed_current_actor: true,
+                dos_return: 0,
+            }
+        );
+    }
+
+    #[test]
+    fn scheduled_status_removal_event_blind_status_clears_status_byte_and_recomputes_vision() {
+        // Blindness-style status: descriptor sets `+0x30` status flags (`0x8000`)
+        // and requests a full visibility recompute (`0x400`) plus actor redraw
+        // (`0x200`) as the obscuring status wears off.
+        let chain = [StatusRemovalChainChild {
+            kind_word_08: STATUS_EXTENSION_MESSAGE_CHILD_KIND,
+            flags_word_0c: 0,
+            descriptor: Some(StatusRemovalDescriptor {
+                flags_word_09: STATUS_APPLIER_FLAG_SET_ACTOR_STATUS_FLAGS
+                    | STATUS_REMOVAL_FLAG_REDRAW_ACTORS
+                    | STATUS_REMOVAL_FLAG_RECOMPUTE_VISION,
+                actor_flag_mask_word_17: ADVENTURE_RECORD_FLAG_BLINDNESS,
+                has_wear_off_message: false,
+            }),
+        }];
+        assert_eq!(
+            resolve_scheduled_status_removal_event(0, true, true, 0, &chain),
+            ScheduledStatusRemovalOutcome {
+                skip_reason: None,
+                flag_clears: vec![StatusRemovalFlagClear {
+                    cleared_state_mask_2d: 0,
+                    cleared_status_mask_30: ADVENTURE_RECORD_FLAG_BLINDNESS,
+                    wear_off_message: false,
+                    redraw_all_actors: true,
+                    recompute_current_actor_vision: true,
+                }],
+                unlinked_and_freed: true,
+                refreshed_current_actor: true,
+                dos_return: 0,
             }
         );
     }
