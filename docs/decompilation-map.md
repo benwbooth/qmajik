@@ -4099,3 +4099,12 @@ category (addresses confirmed non-game by segment/opcode class):
     `one_to(100) + caller bonus < resist_score` — the resist branch prints
     `you are`/`it is` (`4f0f:0x690/0x698`) + the unafraid tail; otherwise the
     kind-0x38 fear child attaches. LIVE in the cb13 dispatch guard.
+
+  - **cb62 `teleport to me` (`0x26BF8`) — partial.** Fires only when the
+    victim is 2+ tiles from the casting source on either axis; sound 13, then
+    the shared relocation `0af5:107b` — the tail that would pin the
+    destination near the caster is unread; not wired pending that read.
+  - **Silence-field expiry — none visible in the creator (`0x23E74`) tail:**
+    no `041d:26de` scheduling follows the attach + message, so silence
+    objects persist for the level — the runtime's permanent `tile_effects`
+    entries are faithful as wired.
