@@ -512,7 +512,16 @@ impl Session {
                 page,
                 spell,
             } => {
-                let outcome = self.game.cast_select_spell(inventory, page, spell);
+                let step = self.game.cast_select_spell(inventory, page, spell);
+                self.apply_cast_step(step)
+            }
+            CastPromptPayload::Touch {
+                descriptor_index,
+                cast_level,
+                dx,
+                dy,
+            } => {
+                let outcome = self.game.cast_touch(descriptor_index, cast_level, dx, dy);
                 self.status = outcome.message;
                 self.stage = Stage::Play;
                 if self.game.player().hit_points <= 0 {

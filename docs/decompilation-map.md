@@ -3735,18 +3735,39 @@ category (addresses confirmed non-game by segment/opcode class):
   `0ed3d..0ee0e`. Placement side effects outside the explicit
   `0d01d -> 0e7c6 -> 0cd9d` path remain pending.
 
-  - **cb117 targeting dispatcher (`0x1E9F1` = `1de8:0b71`, ~1.7KB) — decode IN
-    PROGRESS (task #16).** Entry decoded: null-arg guard (debug string `taoe1`
-    at `4ca5:25df`); for the current actor prints `touch what?` (`4ca5:25e5`)
-    and draws the target marker (`041d:153a` with the actor's sprite `+0x2e`,
-    mode 4); target coordinates come from `127b:17aa(source, &x, &y)` (the
-    crosshair picker for the current actor / target-derived for monsters);
-    picker returning 0 → `aborted` (`4ca5:25f1`) for the current actor. Then an
-    adjacency test `|dx|<=1 && |dy|<=1` splits the touch/ranged branches
-    (`0x1EB00`). REMAINING: read `0x1EB41`.. for the range-mask checks
-    (descriptor `+0x0b` bits `0x1` LOS / `0x4` d>5 / `0x8` d<2 / `0x800` 2..5 /
-    `0x80` no-LOS and the `0x1000`/`0x4000` bits), the target-actor resolution,
-    and the effect application tail. Leaf callback addresses resolved from
-    `0x4E121`: cb135 `0x1F0A9`, cb136 `0x21558`, cb137 `0x1F3B3`, cb138
-    `0x21A89`, cb111 `0x1FE4C`, cb89 `0x23956`, cb69 `0x27707`, cb71 `0x2F267`,
-    cb157 `0x28176` (all in task #17).
+  - **cb117 TOUCH dispatcher (`0x1E9F1` = `1de8:0b71`, ~1.7KB) — DECODED and
+    wired.** cb117 is the touch-spell dispatcher, not a ranged targeter. Flow:
+    null-arg guard (debug `taoe1`, `4ca5:25df`); current actor prints
+    `touch what?` (`4ca5:25e5`) and gets crosshair coordinates from
+    `127b:17aa`; a pick farther than one tile in either axis prints `target is
+    too far away!` (`4ca5:25f9`) and re-prompts (`0x1EB00`/`0x1EB41` loop back
+    to `0xEA18`) — the reachable targets are exactly the caster's own tile and
+    its 8 neighbours. The spell descriptor carries THREE touch sub-callback
+    selector words dispatched through the same `0x4E121` table:
+    - `+0x11` touch-ACTOR (`0x1EB8D`; tile word `+0x2` → `40ac:0x0e` actor
+      chain): 36 = the cb36 status applier (charm/freeze/resist poison/unmask/
+      invisibility/see invisible/see in dark/fly/blind/hallucination/accuracy/
+      amplify damage/protection/displacement), 94 cure poison, 95 heal, 78
+      cure blindness, 28 remove fear, 57 poison, 26 teleport actor, 72 holy,
+      91 protect from evil/good, 81 exorcise, 33 prayer, 46 freeze-item?, 1/2
+      bless/curse.
+    - `+0x0f` touch-ITEM (`0x1EC41`; tile word `+0x0` → `40ac:0x0a` item
+      chain): 73 identify, 86 mend, 14 poison weapon, 25 make light source,
+      27 teleport item, 29 holy/unholy item, 30/31 purify, 40/41 curse/remove,
+      102 dispell magic. For the CURRENT ACTOR touching their own tile, the
+      prompt `touch item on (f)loor or in your (e)quipment? <esc>`
+      (`4ca5:2611`, keys `e`/`f`) picks pack vs floor; an item effect-kind
+      `0x55` gate and the `+0x30 & 0x20` status gate apply on the floor path.
+    - `+0x13` touch-TILE (`0x1ECD8`, args `(spell_child, x, y)`): 34 phase
+      door, 21/24 light/dark source ground variants.
+    Dispatch priority: actor-on-tile first (when `+0x11` non-zero), then item,
+    then tile. After a sub-callback returns non-zero for a monster caster, the
+    attack delay `2bd6:2237` is added to `+0x24`. LIVE wiring:
+    `Game::cast_touch_prompt` (the 9-tile pick), `Game::cast_touch`,
+    `dispatch_touch_actor_effect` (sub-cbs 36/94/95/78/28 wired to the decoded
+    leaves — heal damages undead families {3,5,6,9} by `1+(M/6+1)d6`; remove
+    fear follows the `reduce_fear_status_effect` decode); undecoded item/tile
+    sub-callbacks do nothing rather than inventing. Leaf callback addresses
+    resolved from `0x4E121`: cb135 `0x1F0A9`, cb136 `0x21558`, cb137
+    `0x1F3B3`, cb138 `0x21A89`, cb111 `0x1FE4C`, cb89 `0x23956`, cb69
+    `0x27707`, cb71 `0x2F267`, cb157 `0x28176` (task #17).

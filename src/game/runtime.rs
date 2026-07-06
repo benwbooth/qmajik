@@ -97,9 +97,10 @@ use crate::game::trace::{
     ADVENTURE_EFFECT_CALLBACK_DECAY_TIMED_STATUS_SELECTOR,
     ADVENTURE_EFFECT_CALLBACK_FEAR_TURN_AWAY_SELECTOR,
     ADVENTURE_EFFECT_CALLBACK_REGENERATE_HIT_POINTS_SELECTOR,
+    ADVENTURE_EFFECT_CALLBACK_REMOVE_FEAR_SELECTOR,
     ADVENTURE_EFFECT_CALLBACK_RESTORE_MAGIC_ENERGY_SELECTOR,
-    ADVENTURE_EFFECT_CALLBACK_RUNNING_AWAY_STATUS_SELECTOR, STATUS_EXTENSION_EVENT_SELECTOR,
-    STATUS_REMOVAL_NORMAL_EVENT_SELECTOR,
+    ADVENTURE_EFFECT_CALLBACK_RUNNING_AWAY_STATUS_SELECTOR, FEAR_STATUS_EFFECT_WORD_08,
+    STATUS_EXTENSION_EVENT_SELECTOR, STATUS_REMOVAL_NORMAL_EVENT_SELECTOR,
 };
 use crate::original::adventure_object_tables::AdventureObjectOriginalSpawnTables;
 
@@ -925,6 +926,17 @@ struct ActorStatusEffectTemplate {
     /// as the spell child's word `+0x0a` by the spellbook factory (`0xF183`) and
     /// dispatched by the cast completion (`0x17A30`).
     effect_callback_selector: u16,
+    /// Descriptor word `+0x0f`: cb117's touch-ITEM sub-callback (dispatched on
+    /// the target tile's item chain, `0x1EC41`; 73 identify, 86 mend, 14
+    /// poison weapon, ...). Zero = no item effect.
+    touch_item_callback_selector: u16,
+    /// Descriptor word `+0x11`: cb117's touch-ACTOR sub-callback (`0x1EB8D`;
+    /// 36 = the cb36 status applier, 94 cure poison, 95 heal, 78 cure
+    /// blindness, 28 remove fear, ...). Zero = no actor effect.
+    touch_actor_callback_selector: u16,
+    /// Descriptor word `+0x13`: cb117's touch-TILE sub-callback (`0x1ECD8`;
+    /// 34 phase door, 21/24 light/dark source, ...). Zero = no tile effect.
+    touch_tile_callback_selector: u16,
     /// Descriptor far pointer `+0x05/+0x07`: the spell display name (with the
     /// original's leading space), used by the spell menu, `begin casting X`, and
     /// the completion announcement.
@@ -958,6 +970,9 @@ const HEX_HALLUCINATION_STATUS_DESCRIPTOR: ActorStatusEffectTemplate = ActorStat
     mana_cost: 3,
     spell_level: 8,
     effect_callback_selector: 117,
+    touch_item_callback_selector: 0,
+    touch_actor_callback_selector: 36,
+    touch_tile_callback_selector: 0,
     spell_name: Some(" hallucination"),
 };
 /// cb36 descriptor `0x800b`: a charm/status child. Flags `0x1100` return
@@ -982,6 +997,9 @@ const CHARM_STATUS_DESCRIPTOR: ActorStatusEffectTemplate = ActorStatusEffectTemp
     mana_cost: 2,
     spell_level: 1,
     effect_callback_selector: 117,
+    touch_item_callback_selector: 0,
+    touch_actor_callback_selector: 36,
+    touch_tile_callback_selector: 0,
     spell_name: Some(" charm monster"),
 };
 
@@ -1044,6 +1062,9 @@ fn decode_status_descriptor(load_image: &[u8], index: u16) -> ActorStatusEffectT
         mana_cost: load_image[record + 0x01],
         spell_level: load_image[record + 0x02],
         effect_callback_selector: word(0x0d),
+        touch_item_callback_selector: word(0x0f),
+        touch_actor_callback_selector: word(0x11),
+        touch_tile_callback_selector: word(0x13),
         spell_name: leaked_string(word(0x07), word(0x05)),
     }
 }
@@ -1225,6 +1246,8 @@ pub enum CastPromptStep {
     Book,
     Page,
     Spell,
+    /// cb117 `touch what?` — the adjacent-tile target pick (`0x1E9F1`).
+    Touch,
 }
 
 /// One selectable option in a cast prompt.
@@ -1248,6 +1271,13 @@ pub enum CastPromptPayload {
         inventory: usize,
         page: usize,
         spell: usize,
+    },
+    /// A touch target: the tile at the caster's position + (dx, dy).
+    Touch {
+        descriptor_index: u16,
+        cast_level: i16,
+        dx: i8,
+        dy: i8,
     },
 }
 
@@ -2492,7 +2522,7 @@ impl Game {
         inventory_index: usize,
         page_index: usize,
         spell_index: usize,
-    ) -> CommandOutcome {
+    ) -> CastCommandStep {
         let Some(spell) = self
             .inventory
             .get(inventory_index)
@@ -2501,15 +2531,15 @@ impl Game {
             .and_then(|page| page.spells.get(spell_index))
             .copied()
         else {
-            return CommandOutcome::blocked("none");
+            return CastCommandStep::Blocked(CommandOutcome::blocked("none"));
         };
         let Some(descriptor) =
             actor_status_effect_template_by_descriptor_index(spell.descriptor_index as i16)
         else {
-            return CommandOutcome::blocked("none");
+            return CastCommandStep::Blocked(CommandOutcome::blocked("none"));
         };
         if i16::from(descriptor.mana_cost) > self.actors[self.player].magic_energy {
-            return CommandOutcome::blocked("not enough mana!");
+            return CastCommandStep::Blocked(CommandOutcome::blocked("not enough mana!"));
         }
         self.actors[self.player].magic_energy -= i16::from(descriptor.mana_cost);
         self.actors[self.player].state_flags |= ACTOR_STATE_SPELLCASTING;
@@ -2520,25 +2550,129 @@ impl Game {
 
         self.creature_turns(u16::from(descriptor.cast_time).max(1));
         if self.actors[self.player].hit_points <= 0 {
-            return CommandOutcome {
+            return CastCommandStep::Blocked(CommandOutcome {
                 acted: false,
                 message,
-            };
+            });
         }
         if self.actors[self.player].state_flags & ACTOR_STATE_SPELLCASTING == 0 {
             message.push_str("  the spellcast was interrupted");
-            return CommandOutcome {
+            return CastCommandStep::Blocked(CommandOutcome {
                 acted: false,
                 message,
-            };
+            });
         }
         self.actors[self.player].state_flags &= !ACTOR_STATE_SPELLCASTING;
         self.queued_sound_selectors
             .push(CAST_COMPLETE_SOUND_SELECTOR);
+        // cb117 touch spells prompt `touch what?` at completion (`0x1EA30`);
+        // the pick is limited to the caster's own and adjacent tiles
+        // (`target is too far away!` re-prompts otherwise, `0x1EB00`).
+        if descriptor.effect_callback_selector == 117 {
+            self.queued_status_messages.push(message);
+            return CastCommandStep::Prompt(
+                self.cast_touch_prompt(descriptor.descriptor_index, cast_level),
+            );
+        }
         let effect = self.dispatch_spell_effect(descriptor, cast_level);
         if !effect.is_empty() {
             message.push_str("  ");
             message.push_str(&effect);
+        }
+        // Completion tail (`0x17A6F`): one extra tick.
+        self.creature_turns(1);
+        CastCommandStep::Blocked(CommandOutcome {
+            acted: false,
+            message,
+        })
+    }
+
+    /// Build cb117's `touch what?` prompt (`4ca5:25e5`): the original moves a
+    /// crosshair, but any pick farther than one tile re-prompts with `target is
+    /// too far away!`, so the reachable choices are exactly the caster's tile
+    /// and its eight neighbours.
+    fn cast_touch_prompt(&self, descriptor_index: u16, cast_level: i16) -> CastPrompt {
+        let (px, py) = (
+            self.actors[self.player].x as i32,
+            self.actors[self.player].y as i32,
+        );
+        let mut options = Vec::new();
+        for (dx, dy, direction) in [
+            (0i8, 0i8, "yourself"),
+            (0, -1, "north"),
+            (1, -1, "northeast"),
+            (1, 0, "east"),
+            (1, 1, "southeast"),
+            (0, 1, "south"),
+            (-1, 1, "southwest"),
+            (-1, 0, "west"),
+            (-1, -1, "northwest"),
+        ] {
+            let (tx, ty) = (px + i32::from(dx), py + i32::from(dy));
+            let occupant = self.actors.iter().enumerate().position(|(index, actor)| {
+                index != self.player
+                    && actor.hit_points > 0
+                    && actor.x as i32 == tx
+                    && actor.y as i32 == ty
+            });
+            let label = if dx == 0 && dy == 0 {
+                "yourself".to_string()
+            } else if let Some(actor_index) = occupant {
+                format!("the {} ({direction})", self.actor_display_name(actor_index))
+            } else {
+                direction.to_string()
+            };
+            options.push(CastPromptOption {
+                payload: CastPromptPayload::Touch {
+                    descriptor_index,
+                    cast_level,
+                    dx,
+                    dy,
+                },
+                label,
+            });
+        }
+        CastPrompt {
+            step: CastPromptStep::Touch,
+            prompt: "touch what?",
+            options,
+        }
+    }
+
+    /// Resolve a cb117 touch on the tile at the caster's position + (dx, dy):
+    /// an actor there dispatches the descriptor's touch-actor sub-callback
+    /// (`+0x11`, `0x1EB8D`); otherwise the item (`+0x0f`) and tile (`+0x13`)
+    /// sub-callbacks apply — the item/tile touch leaves (identify, mend,
+    /// poison weapon, phase door, light/dark source, ...) are not yet decoded
+    /// and currently do nothing rather than inventing an effect.
+    pub fn cast_touch(
+        &mut self,
+        descriptor_index: u16,
+        cast_level: i16,
+        dx: i8,
+        dy: i8,
+    ) -> CommandOutcome {
+        let Some(descriptor) =
+            actor_status_effect_template_by_descriptor_index(descriptor_index as i16)
+        else {
+            return CommandOutcome::blocked("none");
+        };
+        let (tx, ty) = (
+            self.actors[self.player].x as i32 + i32::from(dx),
+            self.actors[self.player].y as i32 + i32::from(dy),
+        );
+        let target = self.actors.iter().enumerate().position(|(index, actor)| {
+            actor.hit_points > 0
+                && actor.state_flags & ACTOR_STATE_INACTIVE == 0
+                && actor.x as i32 == tx
+                && actor.y as i32 == ty
+                && (index != self.player || (dx == 0 && dy == 0))
+        });
+        let mut message = String::new();
+        if let Some(target) = target {
+            if descriptor.touch_actor_callback_selector != 0 {
+                message = self.dispatch_touch_actor_effect(descriptor, target, cast_level);
+            }
         }
         // Completion tail (`0x17A6F`): one extra tick.
         self.creature_turns(1);
@@ -2548,21 +2682,45 @@ impl Game {
         }
     }
 
+    /// Dispatch a touch-actor sub-callback (descriptor word `+0x11`) on the
+    /// touched actor. Selector 36 is the cb36 status applier; 94/95/78/28 are
+    /// the already-decoded cure-poison/heal/cure-blindness/remove-fear leaves.
+    /// Undecoded selectors (1 bless, 2 curse, 57 poison, 26/27 teleport, 29/72
+    /// holy, 30/31 purify, 33 prayer, 40/41 curses, 46 freeze, 81 exorcise,
+    /// 91 protection, 102 dispell) do nothing yet rather than inventing.
+    fn dispatch_touch_actor_effect(
+        &mut self,
+        descriptor: ActorStatusEffectTemplate,
+        target: usize,
+        m: i16,
+    ) -> String {
+        match descriptor.touch_actor_callback_selector {
+            36 => self
+                .apply_actor_status_effect_template(target, descriptor, m)
+                .unwrap_or_default(),
+            ADVENTURE_EFFECT_CALLBACK_CURE_POISON_SELECTOR => self.effect_cure_poison_on(target, m),
+            ADVENTURE_EFFECT_CALLBACK_WAND_HEAL_SELECTOR => self.effect_wand_heal_on(target, m),
+            ADVENTURE_EFFECT_CALLBACK_CLEAR_BLINDNESS_SELECTOR => {
+                self.effect_cure_blindness(target)
+            }
+            ADVENTURE_EFFECT_CALLBACK_REMOVE_FEAR_SELECTOR => self.effect_remove_fear_on(target, m),
+            _ => String::new(),
+        }
+    }
+
     /// Dispatch a completed spell through its descriptor callback selector
     /// (`0x17A30`: `call far [4ca5:child+0x0a *4 + 0x16d1]` with the cast level
-    /// as the child's magnitude). Selector 117 is the targeting dispatcher
-    /// (`0x1E9F1`); its status-descriptor path routes through the cb36 applier
-    /// exactly like [`Self::effect_spell_hex`] — its full range-mask targeting
-    /// is still to be decoded, as are the remaining leaf selectors (135 command
-    /// bolts, 136 clouds, 137 lines, 138 detection, 111 transcription, 89/69/
-    /// 71/157), which currently produce no effect rather than an invented one.
+    /// as the child's magnitude). Selector 117 (the touch dispatcher) is
+    /// handled by the prompt path in [`Self::cast_select_spell`]; the remaining
+    /// leaf selectors (135 command bolts, 136 clouds, 137 lines, 138
+    /// detection, 111 transcription, 89/69/71/157) are still to be decoded and
+    /// currently produce no effect rather than an invented one.
     fn dispatch_spell_effect(&mut self, descriptor: ActorStatusEffectTemplate, m: i16) -> String {
-        match descriptor.effect_callback_selector {
-            117 if descriptor.child_kind != 0 => {
-                self.effect_spell_hex(descriptor.descriptor_index as i16, m)
-            }
-            selector => self.apply_spell_effect(selector, descriptor.descriptor_index as i16, m),
-        }
+        self.apply_spell_effect(
+            descriptor.effect_callback_selector,
+            descriptor.descriptor_index as i16,
+            m,
+        )
     }
 
     /// Resolve a spell's leaf callback to its RE'd effect. `die` is the spell
@@ -3670,10 +3828,109 @@ impl Game {
     /// (The undead-target damage branch needs a targeting UI; self-heal is the
     /// common use.)
     fn effect_wand_heal(&mut self, m: i16) -> String {
-        let p = &mut self.actors[self.player];
-        let heal = (p.max_hit_points as i32 * m as i32 / 30) as i16;
-        p.hit_points = (p.hit_points + heal.max(0)).min(p.max_hit_points);
-        "you feel better".to_string()
+        self.effect_wand_heal_on(self.player, m)
+    }
+
+    /// cb95 heal on an arbitrary touched actor: `max_hp * M / 30` restored;
+    /// the undead families {3 skeleton, 5 vampire bat, 6 wraith, 9 will
+    /// o'wisp} instead take `1 + (M/6 + 1)d6` damage from healing magic.
+    fn effect_wand_heal_on(&mut self, target: usize, m: i16) -> String {
+        let family = self.actors[target].actor_type;
+        if target != self.player && matches!(family, 3 | 5 | 6 | 9) {
+            let mut damage = 1i16;
+            for _ in 0..(m / 6 + 1).max(1) {
+                damage += self.rng.one_to(6) as i16;
+            }
+            let name = self.actor_display_name(target);
+            self.actors[target].hit_points -= damage;
+            if self.actors[target].hit_points <= 0 {
+                let death = self.resolve_actor_death(self.player, target);
+                return append_actor_death_side_effects(
+                    format!("the healing magic destroys the {name}!"),
+                    death,
+                );
+            }
+            return format!("the {name} recoils from the healing touch");
+        }
+        let actor = &mut self.actors[target];
+        let heal = (actor.max_hit_points as i32 * m as i32 / 30) as i16;
+        actor.hit_points = (actor.hit_points + heal.max(0)).min(actor.max_hit_points);
+        if target == self.player {
+            "you feel better".to_string()
+        } else {
+            String::new()
+        }
+    }
+
+    /// cb94 cure poison on an arbitrary touched actor (`0x246AC` semantics on
+    /// the target instead of the drinker). Non-player targets report nothing —
+    /// the monster-branch text is undecoded.
+    fn effect_cure_poison_on(&mut self, target: usize, m: i16) -> String {
+        let is_player = target == self.player;
+        let actor = &mut self.actors[target];
+        if let Some(effect) = actor
+            .child_effects
+            .iter_mut()
+            .find(|effect| effect.kind == POISON_CHILD_EFFECT_KIND)
+        {
+            effect.magnitude -= m;
+            if effect.magnitude <= 0 {
+                actor
+                    .child_effects
+                    .retain(|effect| effect.kind != POISON_CHILD_EFFECT_KIND);
+                if is_player {
+                    return "you are cured!".to_string();
+                }
+            } else if is_player {
+                return "the poison is reduced".to_string();
+            }
+            String::new()
+        } else if is_player {
+            "you feel fine".to_string()
+        } else {
+            String::new()
+        }
+    }
+
+    /// cb28 remove fear on the touched actor: the decoded
+    /// [`reduce_fear_status_effect`] semantics — subtract the trigger magnitude
+    /// across kind-`0x38` fear children, removing exhausted ones and partially
+    /// reducing the last (`trace.rs 0x22f57`-family decode).
+    fn effect_remove_fear_on(&mut self, target: usize, m: i16) -> String {
+        let is_player = target == self.player;
+        let mut remaining = m;
+        let actor = &mut self.actors[target];
+        loop {
+            let Some(index) = actor
+                .child_effects
+                .iter()
+                .position(|effect| effect.kind == FEAR_STATUS_EFFECT_WORD_08)
+            else {
+                break;
+            };
+            if remaining <= 0 {
+                break;
+            }
+            let fear = actor.child_effects[index].magnitude;
+            remaining -= fear;
+            if remaining < 0 {
+                actor.child_effects[index].magnitude = fear - m;
+                break;
+            }
+            actor.child_effects.remove(index);
+        }
+        let still_afraid = actor
+            .child_effects
+            .iter()
+            .any(|effect| effect.kind == FEAR_STATUS_EFFECT_WORD_08);
+        if !is_player {
+            return String::new();
+        }
+        if still_afraid {
+            "you are less afraid".to_string()
+        } else {
+            "you are not afraid".to_string()
+        }
     }
 
     /// Scroll cb25 (`0x23A53`): a light/energy burst around the player — every
@@ -8062,6 +8319,9 @@ mod tests {
             mana_cost: 1,
             spell_level: 8,
             effect_callback_selector: 117,
+            touch_item_callback_selector: 0,
+            touch_actor_callback_selector: 36,
+            touch_tile_callback_selector: 0,
             spell_name: Some(" resist fear"),
         };
 
@@ -8132,6 +8392,9 @@ mod tests {
             mana_cost: 0,
             spell_level: 0,
             effect_callback_selector: 0,
+            touch_item_callback_selector: 0,
+            touch_actor_callback_selector: 0,
+            touch_tile_callback_selector: 0,
             spell_name: None,
         };
 
@@ -8452,16 +8715,30 @@ mod tests {
         let mana_before = game.actors[game.player].magic_energy;
         let tick_before = game.world_tick;
 
-        let outcome = game.cast_select_spell(inventory, page_index, 0);
+        let step = game.cast_select_spell(inventory, page_index, 0);
 
-        assert!(
-            outcome.message.starts_with(&format!(
-                "begin casting {}",
-                descriptor.spell_name.unwrap().trim_start()
-            )),
-            "message: {}",
-            outcome.message
-        );
+        // A cb117 touch spell prompts `touch what?` at completion; other
+        // selectors finish with the begin-casting message.
+        match &step {
+            CastCommandStep::Prompt(prompt) => {
+                assert_eq!(prompt.step, CastPromptStep::Touch);
+                assert_eq!(prompt.prompt, "touch what?");
+                assert_eq!(prompt.options.len(), 9);
+                assert_eq!(prompt.options[0].label, "yourself");
+                assert_eq!(descriptor.effect_callback_selector, 117);
+            }
+            CastCommandStep::Blocked(outcome) => {
+                assert!(
+                    outcome.message.starts_with(&format!(
+                        "begin casting {}",
+                        descriptor.spell_name.unwrap().trim_start()
+                    )),
+                    "message: {}",
+                    outcome.message
+                );
+                assert_ne!(descriptor.effect_callback_selector, 117);
+            }
+        }
         // The two creature_turns calls each regen up to +3 magic energy.
         let max_energy = game.actors[game.player].max_magic_energy;
         let mut expected_energy = mana_before - i16::from(descriptor.mana_cost);
@@ -8480,6 +8757,77 @@ mod tests {
             game.actors[game.player].state_flags & ACTOR_STATE_SPELLCASTING,
             0,
             "spellcasting state cleared at completion"
+        );
+    }
+
+    #[test]
+    fn cast_touch_heals_self_and_applies_status_to_adjacent_monster() {
+        // cb117 touch dispatch (`0x1EB8D`): the tile's actor receives the
+        // descriptor's touch-actor sub-callback — heal (0x25, sub-cb 95) on
+        // yourself; a status spell (0x9c, sub-cb 36) on an adjacent monster.
+        let mut game = Game::new_level(0x1234);
+        game.actors[game.player].hit_points = 10;
+        let max = game.actors[game.player].max_hit_points;
+
+        let outcome = game.cast_touch(0x25, 20, 0, 0);
+        assert_eq!(outcome.message, "you feel better");
+        assert!(
+            game.actors[game.player].hit_points > 10,
+            "heal restores max_hp*M/30"
+        );
+        assert!(game.actors[game.player].hit_points <= max);
+
+        let (dx, dy) = open_dir(&game).expect("an open neighbour");
+        let (px, py) = (game.player().x as i32, game.player().y as i32);
+        let mut monster = ActorRecord::at((px + dx) as u8, (py + dy) as u8, CREATURE_ACTOR_TYPE);
+        monster.hit_points = 5000;
+        monster.max_hit_points = 5000;
+        game.actors.push(monster);
+        let target = game.actors.len() - 1;
+
+        let outcome = game.cast_touch(0x9c, 20, dx as i8, dy as i8);
+        assert!(
+            outcome.message.ends_with(" is freaked out"),
+            "message: {}",
+            outcome.message
+        );
+        assert_ne!(
+            game.actors[target].state_flags & ACTOR_STATE_CONFUSED_HALLUCINATING,
+            0
+        );
+        assert_eq!(
+            game.actors[target].hit_points, 5000,
+            "touch deals no damage"
+        );
+
+        // Touching an empty tile with an actor-only spell does nothing.
+        let (ex, ey) = (-dx, -dy);
+        if game.tile_enterable(px + ex, py + ey) {
+            let outcome = game.cast_touch(0x25, 20, ex as i8, ey as i8);
+            assert_eq!(outcome.message, "");
+        }
+    }
+
+    #[test]
+    fn touch_prompt_labels_adjacent_monsters() {
+        let mut game = Game::new_level(0x1234);
+        let (dx, dy) = open_dir(&game).expect("an open neighbour");
+        let (px, py) = (game.player().x as i32, game.player().y as i32);
+        game.actors.push(ActorRecord::at(
+            (px + dx) as u8,
+            (py + dy) as u8,
+            CREATURE_ACTOR_TYPE,
+        ));
+
+        let prompt = game.cast_touch_prompt(0x25, 20);
+        assert_eq!(prompt.options.len(), 9);
+        assert_eq!(prompt.options[0].label, "yourself");
+        assert!(
+            prompt
+                .options
+                .iter()
+                .any(|option| option.label.starts_with("the ")),
+            "adjacent monster is named in the prompt"
         );
     }
 
@@ -8533,8 +8881,11 @@ mod tests {
             .find(|(_, page)| !page.spells.is_empty())
             .expect("a page with spells");
         game.actors[game.player].magic_energy = 0;
-        let outcome = game.cast_select_spell(inventory, page_index, 0);
-        assert_eq!(outcome, CommandOutcome::blocked("not enough mana!"));
+        let step = game.cast_select_spell(inventory, page_index, 0);
+        assert_eq!(
+            step,
+            CastCommandStep::Blocked(CommandOutcome::blocked("not enough mana!"))
+        );
     }
 
     #[test]
