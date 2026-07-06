@@ -5162,3 +5162,15 @@ category (addresses confirmed non-game by segment/opcode class):
     printers live in the main-loop turn tick (or the time command). The
     full main-loop harness run (entry `0x4629` with display/input stubs)
     is the pinned locator for the calendar tick.
+
+  - **THE CALENDAR DECODED AND WIRED (`0x3BC8B`).** The seg-0x52bd
+    triangulation (5 refs at `0x3c24e`) found the time-report fn
+    (`0x3c223`, clock dword `[4057:0x143]`, display block
+    `[4057:0x62..0x6a]`), and the single `inc [es:0x62]` led to the full
+    tick cascade: sub-tick > 0x4b0 -> hour (19 night + effect `3ac8:13a5`,
+    7 morning); hour > 24 -> day (15 full moon + lycanthrope `3ac8:1191`,
+    31 new moon); day > 30 -> month (seasons at 0/3/6/9, winter with
+    `Happy New Year!`); month >= 12 -> year. All wired into
+    Game::calendar_tick per world tick with messages draining to the
+    status line. Pinned: the two effect calls' bodies (nightfall wake,
+    the full-moon buff deltas) and the time-report command key.
