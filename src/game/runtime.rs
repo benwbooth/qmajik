@@ -1434,6 +1434,11 @@ pub enum CastPromptPayload {
         x: u8,
         y: u8,
     },
+    /// The jump command's `which direction?` answer.
+    JumpDirection {
+        dx: i32,
+        dy: i32,
+    },
     /// cb71 `move where?` — the destination tile (an actor's tile or the
     /// caster's own).
     TelekineseDestination {
@@ -4958,6 +4963,105 @@ impl Game {
         let carried = self.inventory.len();
         let worn = self.player_loadout.occupied_count();
         format!("you carry {carried} items and wear {worn}")
+    }
+
+    /// The `jump` command (`0x1A168`): flying/levitated refuse; confusion
+    /// randomizes the direction (`one_to(9)`, rejecting 5); sound 6;
+    /// `one_to(20) < 11` reads `Whoosh!!!`; `one_to(20) < 3` strains (child
+    /// {kind 0x97, code 0x406, mag -1}); the leap power is
+    /// `dexterity_score * 0x14` adjusted by the carried-load band
+    /// (`0x1A2CD`: < 0x14 -> +0x14, < 0x32 -> +0, < 0x64 -> -0x14,
+    /// < 0xaf -> -0x28, < 0xfa -> -0x3c, else refuse `too heavy to
+    /// jump!`); power <= 0 also refuses; a kind-0xb airborne child carries
+    /// the power and the travel covers power/0x14 tiles toward the chosen
+    /// direction (walls stop the flight short).
+    pub fn jump_command(&mut self, dx: i32, dy: i32) -> CommandOutcome {
+        let player = self.player;
+        // Flying (status `+0x30 & 0x10`) and levitated (`& 0x40`) refuse.
+        if self.actors[player].status_flags & 0x10 != 0 {
+            return CommandOutcome::blocked("you are flying and can't jump");
+        }
+        if self.actors[player].status_flags & 0x40 != 0 {
+            return CommandOutcome::blocked("can't jump while levitated!");
+        }
+        let (mut dx, mut dy) = (dx, dy);
+        if self.player_is_confused() {
+            loop {
+                let roll = self.rng.one_to(9) as i32;
+                if roll == 5 {
+                    continue;
+                }
+                dx = (roll - 1) % 3 - 1;
+                dy = (roll - 1) / 3 - 1;
+                break;
+            }
+        }
+        self.queued_sound_selectors.push(6);
+        let mut message = String::new();
+        if self.rng.one_to(20) < 11 {
+            append_status_message(&mut message, "Whoosh!!!");
+        }
+        if self.rng.one_to(20) < 3 {
+            let record_id = self.next_child_record_id;
+            self.next_child_record_id += 1;
+            self.actors[player].child_effects.push(ChildEffect {
+                kind: 0x0097,
+                callback_selector: 0,
+                pending_target_record_index: None,
+                active_target_record_index: None,
+                code: 0x0406,
+                parameter: 0,
+                magnitude: -1,
+                record_id,
+                status_companion: None,
+                state_flags_to_clear: 0,
+                status_flags_to_clear: 0,
+            });
+        }
+        let dexterity = self.effect_score(player, 0x041e, self.actors[player].combat_power);
+        let load = i32::from(self.runtime_carried_load_score(player));
+        let band = if load < 0x14 {
+            1
+        } else if load < 0x32 {
+            0
+        } else if load < 0x64 {
+            -1
+        } else if load < 0xaf {
+            -2
+        } else if load < 0xfa {
+            -3
+        } else {
+            append_status_message(&mut message, "too heavy to jump!");
+            return CommandOutcome::blocked(message);
+        };
+        let distance = i32::from(dexterity) + band;
+        if distance <= 0 {
+            append_status_message(&mut message, "too heavy to jump!");
+            return CommandOutcome::blocked(message);
+        }
+        let (mut cx, mut cy) = (self.actors[player].x as i32, self.actors[player].y as i32);
+        let mut travelled = 0;
+        for _ in 0..distance {
+            let (nx, ny) = (cx + dx, cy + dy);
+            if !self.tile_enterable(nx, ny) {
+                break;
+            }
+            cx = nx;
+            cy = ny;
+            travelled += 1;
+        }
+        if travelled > 0 {
+            self.actors[player].x = cx as u8;
+            self.actors[player].y = cy as u8;
+            self.note_player_vision();
+        }
+        if travelled >= 2 {
+            append_status_message(&mut message, "you leap some distance!");
+        } else {
+            append_status_message(&mut message, "you don't jump very far");
+        }
+        self.creature_turns(self.actors[player].move_delay.max(1) as u16);
+        CommandOutcome::acted(message)
     }
 
     /// (s) search: reveal any traps on or adjacent to the player.

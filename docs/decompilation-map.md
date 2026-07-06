@@ -4507,3 +4507,18 @@ category (addresses confirmed non-game by segment/opcode class):
     bloated` for pets) and the deduped kind-0x81 pair {code 0x3fe, mag 1,
     cb 134} + {code 0x418, mag 1} (a move-delay-score penalty). Every
     callback and branch of the hunger system is now decoded and wired.
+
+  - **The JUMP command (`0x1A168`) — decoded and wired (was a stub).**
+    Gates: flying (`+0x30 & 0x10`) / levitated (`& 0x40`) refuse; confusion
+    randomizes the direction (`one_to(9)` rejecting 5); sound 6;
+    `one_to(20) < 11` reads `Whoosh!!!`; `one_to(20) < 3` strains (child
+    {kind 0x97, code 0x406, mag -1}). The leap power (`0x1A2CD`) is
+    `dexterity_score * 0x14` band-adjusted by the carried load (< 0x14
+    +0x14; < 0x32 +0; < 0x64 -0x14; < 0xaf -0x28; < 0xfa -0x3c; else `too
+    heavy to jump!`); power <= 0 refuses; a kind-0xb airborne child carries
+    the power (continuation |= 1) and the travel covers power/0x14 tiles
+    (walls stop short); the landing routine (`2bd6:1b84`) bounds-clamps and
+    rolls a landing check (score 0x461). LIVE: the session's `j` prompts
+    `which direction?` and leaps with the decoded distance rule —
+    `you leap some distance!` / `you don't jump very far`. Remaining command
+    stubs to decode next: operate (locks/keys/picklocks), bash, kick.

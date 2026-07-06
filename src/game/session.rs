@@ -617,6 +617,15 @@ impl Session {
                 self.stage = Stage::Play;
                 self.drain_sound_effects(Vec::new())
             }
+            CastPromptPayload::JumpDirection { dx, dy } => {
+                let outcome = self.game.jump_command(dx, dy);
+                self.status = outcome.message;
+                self.stage = Stage::Play;
+                if self.game.player().hit_points <= 0 {
+                    self.stage = Stage::GameOver;
+                }
+                self.drain_sound_effects(Vec::new())
+            }
             CastPromptPayload::Standoff { victim, distance } => {
                 let outcome = self.game.set_standoff_distance(victim, distance);
                 self.status = outcome.message;
@@ -1018,7 +1027,32 @@ pub fn run(source_dir: impl AsRef<Path>, scale: u32) -> Result<(), String> {
                             'o' => session.status = "there is nothing here to operate".to_string(),
                             'B' => session.status = "there is nothing to bash".to_string(),
                             'k' => session.status = "you kick at the empty air".to_string(),
-                            'j' => session.status = "you hop in place".to_string(),
+                            'j' => {
+                                // The original prompts `which direction?`
+                                // (`4ba1:0x1d1`) then leaps (`0x1A168`).
+                                let mut options = Vec::new();
+                                for (label, dx, dy) in [
+                                    ("up", 0i32, -1i32),
+                                    ("down", 0, 1),
+                                    ("left", -1, 0),
+                                    ("right", 1, 0),
+                                    ("up-left", -1, -1),
+                                    ("up-right", 1, -1),
+                                    ("down-left", -1, 1),
+                                    ("down-right", 1, 1),
+                                ] {
+                                    options.push(CastPromptOption {
+                                        payload: CastPromptPayload::JumpDirection { dx, dy },
+                                        label: label.to_string(),
+                                    });
+                                }
+                                session.cast_menu = Some(CastPrompt {
+                                    step: CastPromptStep::Touch,
+                                    prompt: "which direction?",
+                                    options,
+                                });
+                                session.stage = Stage::CastMenu;
+                            }
                             'H' => session.status = "no one here will parley".to_string(),
                             'Y' => session.status = "you yell — it echoes away".to_string(),
                             'n' => session.status = "you cannot name that".to_string(),
