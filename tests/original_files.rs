@@ -7,7 +7,12 @@ use std::{
 
 use qmajik::{
     game::spawn::{
-        SpawnChildDefinition, SpawnDescriptorRecord, SpawnEffectTableRecord, SpawnVariantRecord,
+        spawn_adventure_object_with_variant_word_lists, AdventureObjectDescriptorOutcome,
+        AdventureObjectSharedSpawnTables, AdventureObjectSpawnRequest,
+        AdventureObjectVariantWordLists, RandomSpawnEffectsResult, SpawnCategoryRecord,
+        SpawnChildDefinition, SpawnChildRecord, SpawnDescriptorChildrenAllocationResult,
+        SpawnDescriptorRecord, SpawnEffectTableRecord, SpawnTableSelection, SpawnVariantRecord,
+        SpawnedRecord, SPAWN_EFFECT_CODE_WORD_LIST,
     },
     original::{
         adventure_object_tables::{
@@ -224,6 +229,171 @@ fn decodes_original_adventure_object_word_lists_and_spawn_tables() {
             word_08_next: 0x002f,
         }
     );
+}
+
+#[test]
+fn spawns_short_sword_from_original_adventure_object_tables() {
+    let load_image = original_majik_load_image();
+    let table = AdventureObjectDefinitionTable::parse_load_image(&load_image).unwrap();
+    let weapon_group = &table.groups()[2];
+    let short_sword = &weapon_group.categories()[0].variants()[0];
+
+    let variant_rows = weapon_group
+        .categories()
+        .iter()
+        .map(|category| {
+            category
+                .variants()
+                .iter()
+                .map(|variant| variant.to_spawn_variant_record())
+                .collect::<Vec<_>>()
+        })
+        .collect::<Vec<_>>();
+    let categories = weapon_group
+        .categories()
+        .iter()
+        .zip(&variant_rows)
+        .map(|(category, variants)| SpawnCategoryRecord {
+            sentinel_byte_00: category.sentinel_byte_00,
+            variants_05: variants,
+            variant_limit_word_09: usize::from(category.variant_count_word_09),
+        })
+        .collect::<Vec<_>>();
+
+    let short_sword_effect_words =
+        parse_adventure_object_word_list(&load_image, short_sword.effect_words_pointer_15.unwrap())
+            .unwrap();
+    let short_sword_child_words = parse_adventure_object_word_list(
+        &load_image,
+        short_sword.child_group_words_pointer_19.unwrap(),
+    )
+    .unwrap();
+    let effect_table = (0..0x20)
+        .map(|index| parse_spawn_effect_table_record(&load_image, index).unwrap())
+        .collect::<Vec<_>>();
+    let child_definitions = (0..=0x2f)
+        .map(|index| parse_spawn_child_definition(&load_image, index).unwrap())
+        .collect::<Vec<_>>();
+    let descriptors = (0..=0x2f)
+        .map(|index| parse_spawn_descriptor_record(&load_image, index).unwrap())
+        .collect::<Vec<_>>();
+
+    let mut records = Vec::<SpawnedRecord>::new();
+    let mut record_head = None;
+    let mut children = Vec::<SpawnChildRecord>::new();
+    let expected_roll_limits = [9, 3, 3, 3, 3, 3, 3, 3, 3, 20];
+    let rolls = [4, 1, 1, 1, 1, 1, 1, 1, 1, 14];
+    let mut roll_index = 0;
+
+    let outcome = spawn_adventure_object_with_variant_word_lists(
+        &mut records,
+        &mut record_head,
+        &mut children,
+        &categories,
+        AdventureObjectSpawnRequest {
+            family_selector_arg_06: 2,
+            category_index_arg_08: 0,
+            variant_index_arg_0a: 0,
+            depth_arg_0c: 9,
+            effect_word_arg_0e: 0,
+            child_group_arg_10: 0,
+        },
+        AdventureObjectSharedSpawnTables {
+            effect_table: &effect_table,
+            child_definitions: &child_definitions,
+            descriptors: &descriptors,
+        },
+        |selection, variant| {
+            assert_eq!(
+                selection,
+                SpawnTableSelection {
+                    effective_depth: 9,
+                    category_index: 0,
+                    variant_index: 0,
+                }
+            );
+            assert_eq!(variant, short_sword.to_spawn_variant_record());
+            AdventureObjectVariantWordLists {
+                effect_words: short_sword_effect_words.words(),
+                child_group_words: short_sword_child_words.words(),
+            }
+        },
+        |limit| {
+            assert_eq!(limit, expected_roll_limits[roll_index]);
+            let roll = rolls[roll_index];
+            roll_index += 1;
+            roll
+        },
+        |_| panic!("short sword descriptor chain should not use high-bit callbacks"),
+    )
+    .expect("original short sword should spawn");
+
+    assert_eq!(roll_index, rolls.len());
+    assert_eq!(
+        outcome.selection,
+        SpawnTableSelection {
+            effective_depth: 9,
+            category_index: 0,
+            variant_index: 0,
+        }
+    );
+    assert_eq!(outcome.effects.initial_effects.effect_word_index, 0);
+    assert_eq!(outcome.effects.initial_effects.allocated_children, 1);
+    assert_eq!(
+        outcome.effects.random_effects,
+        RandomSpawnEffectsResult {
+            allocated_children: 0,
+            jump_to_finalization: false,
+            skipped_by_selector: false,
+        }
+    );
+    assert_eq!(
+        outcome.effects.descriptor_effects,
+        AdventureObjectDescriptorOutcome::Allocated(SpawnDescriptorChildrenAllocationResult {
+            allocated_children: 2,
+            terminal_group_word_index: 1,
+        })
+    );
+
+    assert_eq!(record_head, Some(0));
+    assert_eq!(records.len(), 1);
+    assert_eq!(records[0].depth_word_08, 9);
+    assert_eq!(records[0].byte_0a, 23);
+    assert_eq!(records[0].byte_0b, 5);
+    assert_eq!(records[0].byte_0c, 10);
+    assert_eq!(records[0].variant_index_byte_0f, 0);
+    assert_eq!(records[0].flags_10, 0x0008);
+    assert_eq!(records[0].category_index_byte_12, 0);
+    assert_eq!(records[0].family_selector_byte_13, 2);
+    assert_eq!(records[0].child_head, Some(0));
+
+    assert_eq!(children.len(), 3);
+    assert_eq!(children[0].previous, None);
+    assert_eq!(children[0].next, Some(1));
+    assert_eq!(children[0].word_08, SPAWN_EFFECT_CODE_WORD_LIST);
+    assert_eq!(children[0].word_0a, 0);
+    assert_eq!(children[0].word_0c, 0);
+    assert_eq!(children[0].word_0e, 0);
+    assert_eq!(children[0].word_10, 0);
+    assert_eq!(children[0].word_12, 0x002e);
+
+    assert_eq!(children[1].previous, Some(0));
+    assert_eq!(children[1].next, Some(2));
+    assert_eq!(children[1].word_08, 0x003e);
+    assert_eq!(children[1].word_0a, 0x0048);
+    assert_eq!(children[1].word_0c, 0x0001);
+    assert_eq!(children[1].word_0e, 0x0402);
+    assert_eq!(children[1].word_10, 0);
+    assert_eq!(children[1].word_12, 0x0001);
+
+    assert_eq!(children[2].previous, Some(1));
+    assert_eq!(children[2].next, None);
+    assert_eq!(children[2].word_08, 0x001c);
+    assert_eq!(children[2].word_0a, 0);
+    assert_eq!(children[2].word_0c, 0);
+    assert_eq!(children[2].word_0e, 0x0031);
+    assert_eq!(children[2].word_10, 0);
+    assert_eq!(children[2].word_12, 0x0001);
 }
 
 #[test]
