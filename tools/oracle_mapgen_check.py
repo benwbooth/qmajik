@@ -13,6 +13,9 @@ STUBS = [
     # for the walk-only differential (the spawner's own draw model is a
     # separate port target).
     (0x0d01, 0x000d),
+    # The star-center / feature-population placements — object subsystem,
+    # stubbed for the terrain-only differential.
+    (0x0d01, 0x172c), (0x0d01, 0x17b6),
 ]
 
 def run(seed):

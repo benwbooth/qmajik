@@ -4905,3 +4905,12 @@ category (addresses confirmed non-game by segment/opcode class):
     `0d01:172c(cx, cy, depth/0x14 + 1, depth)` — an object/lair placement
     at the star's center absent from the Rust. Both are the pinned next
     reads (fixing the wedge fixes kinds 4 and 7 at once).
+
+  - **Star body closed by the populator stub; prefix 1589 -> 1605.** The
+    wedge consumes ZERO rolls when parameterized (only 3 roll sites, two
+    entry-only) — the star's 31 extra draws were the center-placement call
+    (`0d01:172c`, the object subsystem), now stubbed on the oracle side
+    consistently with `0d01:000d` (the Rust never had the call). The
+    terrain timeline agrees through write #1605; the #1606 divergence is
+    the next feature body (orig: a column at (61,5..8); rust: a diagonal
+    wedge scatter) — the per-feature seed instrument re-runs from here.
