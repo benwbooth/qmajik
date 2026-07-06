@@ -63,7 +63,8 @@ use crate::game::map::{GameMap, Position};
 use crate::game::mapgen::{generate_map, line_of_sight, passable, HARD_WALL};
 use crate::game::monsters::{MonsterVariant, MONSTER_FAMILIES};
 use crate::game::movement::{
-    actor_direction_toward_target, finish_current_actor_occupied_actor_interaction,
+    actor_direction_toward_target, finish_blocked_direct_actor_movement,
+    finish_current_actor_occupied_actor_interaction, finish_successful_direct_actor_movement,
     plan_actor_tile_entry, plan_directional_actor_step, ActorMapPosition, ActorTileEntryDecision,
     ActorTurnDelay, CurrentActorOccupiedActorInteractionContext,
 };
@@ -697,6 +698,14 @@ struct RuntimeMeleeOutcome {
 struct PlayerMeleeAttackTiming {
     turn_delay: u16,
     connected_hit_sound_selector: Option<u16>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+struct RuntimeDirectActorMovementOutcome {
+    moved: bool,
+    applied_turn_delay: Option<u16>,
+    dos_return: i16,
+    step_sound_selector: Option<u16>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -2902,8 +2911,13 @@ impl Game {
     /// effects — exact for freshly spawned actors), so the equipped-item attack/
     /// damage bonuses and vulnerability effects are left empty until the item-effect
     /// descriptor data is decoded.
+    fn actor_movement_turn_delay(&self, actor_index: usize) -> u16 {
+        let minimum_delay = if actor_index == self.player { 2 } else { 1 };
+        self.actors[actor_index].move_delay.max(minimum_delay) as u16
+    }
+
     fn normal_player_turn_delay(&self) -> u16 {
-        self.actors[self.player].move_delay.max(2) as u16
+        self.actor_movement_turn_delay(self.player)
     }
 
     fn player_melee_attack_timing(&self, attack_connected: bool) -> PlayerMeleeAttackTiming {
@@ -3792,6 +3806,9 @@ impl Game {
             self.actors[self.player].y as i32,
         );
         let (tx, ty) = (px + dx, py + dy);
+        let Some(direction) = Direction::from_delta(dx as i16, dy as i16) else {
+            return StepOutcome::default();
+        };
 
         // Bump-to-attack a creature on the target tile.
         if let Some(target) = self.actor_at(tx, ty) {
@@ -3851,8 +3868,12 @@ impl Game {
 
         // Move onto passable, unoccupied floor.
         if self.tile_enterable(tx, ty) {
-            self.actors[self.player].x = tx as u8;
-            self.actors[self.player].y = ty as u8;
+            let movement = self.try_move_actor_in_direction(self.player, direction);
+            debug_assert!(movement.moved);
+            let player_delay = movement
+                .applied_turn_delay
+                .unwrap_or_else(|| self.normal_player_turn_delay());
+
             let mut message = String::new();
             if let Some(idx) = self
                 .gems
@@ -3882,11 +3903,11 @@ impl Game {
             }
             // If the creatures land a blow this turn, play the defend/hit sound.
             let hp_before = self.actors[self.player].hit_points;
-            self.creature_turns(self.normal_player_turn_delay());
+            self.creature_turns(player_delay);
             let sound_selector = if self.actors[self.player].hit_points < hp_before {
                 SOUND_BUMP_OR_HIT
             } else {
-                SOUND_STEP
+                movement.step_sound_selector.unwrap_or(SOUND_STEP)
             };
             return StepOutcome {
                 acted: true,
@@ -3895,9 +3916,15 @@ impl Game {
             };
         }
 
-        // Blocked by wall / map edge.
+        // Blocked by wall / map edge. The original direct-movement blocked tail
+        // still charges the current actor's movement delay before returning 0.
+        let movement = self.try_move_actor_in_direction(self.player, direction);
+        let player_delay = movement
+            .applied_turn_delay
+            .unwrap_or_else(|| self.normal_player_turn_delay());
+        self.creature_turns(player_delay);
         StepOutcome {
-            acted: false,
+            acted: true,
             message: String::new(),
             sound_selectors: vec![SOUND_BUMP_OR_HIT],
         }
@@ -4075,15 +4102,54 @@ impl Game {
         Some(self.actors[actor_index].move_delay.max(1) as u16)
     }
 
-    fn try_move_actor_in_direction(&mut self, actor_index: usize, direction: Direction) {
+    fn try_move_actor_in_direction(
+        &mut self,
+        actor_index: usize,
+        direction: Direction,
+    ) -> RuntimeDirectActorMovementOutcome {
         let delta = direction.map_delta();
-        let (x, y) = (
-            self.actors[actor_index].x as i32 + delta.dx as i32,
-            self.actors[actor_index].y as i32 + delta.dy as i32,
+        let destination = ActorMapPosition::new(
+            self.actors[actor_index].x as i16 + delta.dx,
+            self.actors[actor_index].y as i16 + delta.dy,
         );
-        if self.tile_enterable(x, y) {
-            self.actors[actor_index].x = x as u8;
-            self.actors[actor_index].y = y as u8;
+
+        if self.tile_enterable(destination.x as i32, destination.y as i32) {
+            let mut turn_delay = ActorTurnDelay::new(0);
+            let actor_movement_turn_delay = self.actor_movement_turn_delay(actor_index);
+            let outcome = finish_successful_direct_actor_movement(
+                &mut turn_delay,
+                destination,
+                actor_index == self.player,
+                None,
+                || actor_movement_turn_delay,
+            );
+
+            self.actors[actor_index].x = outcome.placement.destination.x as u8;
+            self.actors[actor_index].y = outcome.placement.destination.y as u8;
+
+            return RuntimeDirectActorMovementOutcome {
+                moved: true,
+                applied_turn_delay: Some(outcome.applied_turn_delay),
+                dos_return: outcome.dos_return,
+                step_sound_selector: outcome
+                    .current_actor_step_sound_effect
+                    .map(|effect| effect.selector()),
+            };
+        }
+
+        let mut turn_delay = ActorTurnDelay::new(0);
+        let actor_movement_turn_delay = self.actor_movement_turn_delay(actor_index);
+        let outcome = finish_blocked_direct_actor_movement(
+            &mut turn_delay,
+            actor_index == self.player,
+            || actor_movement_turn_delay,
+        );
+
+        RuntimeDirectActorMovementOutcome {
+            moved: false,
+            applied_turn_delay: outcome.applied_current_actor_cost,
+            dos_return: outcome.dos_return,
+            step_sound_selector: None,
         }
     }
 
@@ -4421,18 +4487,28 @@ mod tests {
         let actor = game.player;
         game.actors[actor].x = 10;
         game.actors[actor].y = 20;
+        game.actors[actor].move_delay = 10;
 
         for (x, y) in [(10, 20), (10, 19), (11, 19), (9, 19)] {
             game.map.set_tile_word6(Position::new(x, y), FLOOR);
         }
         game.map.set_tile_word6(Position::new(10, 19), HARD_WALL);
 
-        game.try_move_actor_in_direction(actor, Direction::Up);
+        let outcome = game.try_move_actor_in_direction(actor, Direction::Up);
 
         assert_eq!(
             (game.actors[actor].x, game.actors[actor].y),
             (10, 20),
             "direct movement is the 127b:0c00 one-tile attempt, not the retry wrapper"
+        );
+        assert_eq!(
+            outcome,
+            RuntimeDirectActorMovementOutcome {
+                moved: false,
+                applied_turn_delay: Some(10),
+                dos_return: 0,
+                step_sound_selector: None,
+            }
         );
     }
 
@@ -5609,6 +5685,25 @@ mod tests {
         assert!(step.acted);
         assert_eq!(game.world_tick, 10);
         assert_eq!(game.actors[game.player].sched_next, 10);
+    }
+
+    #[test]
+    fn blocked_player_movement_uses_direct_movement_blocked_tail() {
+        let mut game = Game::new_level(0x1234);
+        let player = game.player;
+        game.actors[player].x = 10;
+        game.actors[player].y = 20;
+        game.actors[player].move_delay = 10;
+        game.map.set_tile_word6(Position::new(10, 20), FLOOR);
+        game.map.set_tile_word6(Position::new(10, 19), HARD_WALL);
+
+        let step = game.player_step(0, -1);
+
+        assert!(step.acted);
+        assert_eq!((game.actors[player].x, game.actors[player].y), (10, 20));
+        assert_eq!(game.world_tick, 10);
+        assert_eq!(game.actors[player].sched_next, 10);
+        assert_eq!(step.sound_selectors, vec![SOUND_BUMP_OR_HIT]);
     }
 
     #[test]

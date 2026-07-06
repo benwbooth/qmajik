@@ -1813,6 +1813,15 @@ translation.
   supplied current-actor movement turn-delay cost to the actor turn-delay
   accumulator only when the mover is the current actor, preserving the original
   wrapping word addition and zero DOS return.
+- `qmajik::game::runtime::Game::{try_move_actor_in_direction, player_step}`:
+  live runtime bridge for the direct `127b:0c00` one-tile success and blocked
+  tails. Empty direct moves now place the actor through
+  `finish_successful_direct_actor_movement`, while current-player blocked wall
+  or map-edge movement charges the recovered blocked tail before scheduling
+  creatures. Selector-80 confusion still uses this direct no-retry attempt.
+  Encumbrance collapse, airborne push-off, standing trap object chains, wall
+  digging, tile-object interactions, and special-terrain slide remain runtime
+  bridge gaps until the required object/effect state is live.
 - `qmajik::game::movement::actor_direction_toward_target`: translation of the
   actor-to-actor direction helper `2844:0e55`. It compares source and target
   actor map positions, then returns the original keypad direction toward the
