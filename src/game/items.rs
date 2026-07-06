@@ -3,7 +3,8 @@
 //! the descriptor: category +0x1d (0x1000 scroll/0x2000 potion/0x4000 food/0x8000
 //! wand; 0xC00 weapon; low 0x3FF worn slot), and the combat dice +4/+6/+8 whose
 //! average is the item's weapon-damage or armor-protection contribution when
-//! equipped. Generated, not hand-written.
+//! equipped. Most entries are generated; the small death-remains subset is
+//! named from the descriptor dump in `tools/dump_descriptor_table.py`.
 
 /// How an item is used (from descriptor category word +0x1d).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -29,9 +30,56 @@ pub struct ItemDef {
     pub combat_value: i16,
 }
 
-/// Item groups indexed by kind 1..=8 (index 0 empty so kind indexes directly).
+/// Death-remains descriptors from item group 0, subcategory 0 in the
+/// `40ae:4187` descriptor table. Death cleanup accepts variants 0, 1, 2, 3, 4,
+/// and 7; variants 5 and 6 are present in the table but rerolled by the original
+/// remains helper.
+#[derive(Debug, Clone, Copy)]
+pub struct DeathRemainsItemDef {
+    pub glyph: u8,
+    pub name: &'static str,
+}
+
+pub const DEATH_REMAINS_ITEM_DEFS: [DeathRemainsItemDef; 8] = [
+    DeathRemainsItemDef {
+        glyph: 0x2c,
+        name: "corpse",
+    },
+    DeathRemainsItemDef {
+        glyph: 0x2c,
+        name: "bloody stump",
+    },
+    DeathRemainsItemDef {
+        glyph: 0x2c,
+        name: "rotted corpse",
+    },
+    DeathRemainsItemDef {
+        glyph: 0x2c,
+        name: "eyeball",
+    },
+    DeathRemainsItemDef {
+        glyph: 0x2c,
+        name: "ripped up arm",
+    },
+    DeathRemainsItemDef {
+        glyph: 0x2c,
+        name: "monster leg",
+    },
+    DeathRemainsItemDef {
+        glyph: 0x2c,
+        name: "torn up monster part",
+    },
+    DeathRemainsItemDef {
+        glyph: 0x2c,
+        name: "burnt monster tail",
+    },
+];
+
+/// General carried/placed item groups indexed by kind 1..=8. Index 0 stays empty
+/// here; death-remains group-0 data is exposed separately as
+/// [`DEATH_REMAINS_ITEM_DEFS`].
 pub const ITEM_GROUPS: [&[ItemDef]; 9] = [
-    &[], // kind 0 unused
+    &[],
     &[
         // kind 1
         ItemDef {

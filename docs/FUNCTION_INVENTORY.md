@@ -31,7 +31,7 @@ remaining gap is wiring those self-consistent ported layers into the game loop.
 | `combat` | 13 | ✅ | ◑ | runtime melee uses `resolve_melee_hit_attempt` + `resolve_connected_melee_hit_damage`; connected aftermath/corrosion/secondary effects remain unwired |
 | `movement` | 21 | ✅ | ◑ | runtime tile entry uses `plan_actor_tile_entry`, and pursuit/fleeing use `plan_directional_actor_step`; finish tails/encumbrance/airborne/special-terrain gates remain unwired |
 | `item_action` | 35 | ✅ | ◑ | consumed items carry `StackableItemChildEffectRecord`s and use `plan_effect_callback_dispatches`; command entry bodies, selection menus, throwing, and full inventory handling remain unwired |
-| `death` | 13 | ✅ | ◑ | runtime player-kill XP uses `plan_actor_death_entry` and now triggers the player advancement helper, visible notices use `plan_actor_death_visible_notice`, special defeated-actor status clearing is wired, remains count/drop filtering uses `plan_actor_death_remains_creation`, random death drops use `plan_actor_death_random_drop`, and target cleanup clears actor target links/tamed child effects; inventory/related-record cleanup and exact remains object creation remain unwired |
+| `death` | 13 | ✅ | ◑ | runtime player-kill XP uses `plan_actor_death_entry` and now triggers the player advancement helper, visible notices use `plan_actor_death_visible_notice`, special defeated-actor status clearing is wired, remains count/drop filtering uses `plan_actor_death_remains_creation` plus decoded group-0 names/glyphs, random death drops use `plan_actor_death_random_drop`, and target cleanup clears actor target links/tamed child effects; inventory/related-record cleanup and exact remains quantity/subrecord creation remain unwired |
 | `progression` | 4 | ✅ | ✅ | XP thresholds, repeated level-up stat growth, level-up messages, selector-8 PC-speaker cues, and status redraw are wired for eligible player kills using typed actor body fields |
 | `selection_menu` | 20 | ✅ | ❌ | item/target selection UI unwired (commands act on the first match) |
 | `linked_record` | 11 | ✅ | ❌ | record-pool/list management unwired (runtime uses Vecs) |
@@ -54,13 +54,13 @@ remaining gap is wiring those self-consistent ported layers into the game loop.
   but `hp<=0` still drives GameOver and most defeated-actor cleanup remains
   simplified. Visible death notices now use the recovered phrase table and
   visibility gate, and the special defeated-kind/archetype rule clears the
-  recovered player status bit. Remains use the translated power-bucket count and
-  drop filter, and random death drops use the translated one-to-twenty gate,
-  fixed adventure-object profile, marker attachment, and death-position placement
-  through the runtime item facade. Target cleanup now clears typed actor target
-  links plus the tamed follow/standoff/targeting child effects. The concrete
-  remains per-drop object creator is still generic; no carried-inventory cleanup
-  or related-record cleanup yet.
+  recovered player status bit. Remains use the translated power-bucket count,
+  drop filter, and decoded group-0 remains names/glyphs, and random death drops
+  use the translated one-to-twenty gate, fixed adventure-object profile, marker
+  attachment, and death-position placement through the runtime item facade.
+  Target cleanup now clears typed actor target links plus the tamed
+  follow/standoff/targeting child effects. Remains quantity/subrecords are still
+  simplified; no carried-inventory cleanup or related-record cleanup yet.
 - **Spawn** → population loop replicates the counts/rolls rather than calling the
   `spawn.rs` `encounter_actor_*` allocation chain.
 - **Player/monster records** → idiomatic `ActorRecord`/`Item` structs, not the

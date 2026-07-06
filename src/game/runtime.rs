@@ -25,7 +25,9 @@ use crate::game::item_action::{
     initialize_child_effect_record, plan_effect_callback_dispatches,
     StackableItemChildEffectRecord, EFFECT_CALLBACK_DISPATCH_KIND,
 };
-use crate::game::items::{ItemDef, ItemUse, ITEM_GROUPS};
+use crate::game::items::{
+    DeathRemainsItemDef, ItemDef, ItemUse, DEATH_REMAINS_ITEM_DEFS, ITEM_GROUPS,
+};
 use crate::game::map::{GameMap, Position};
 use crate::game::mapgen::{generate_map, line_of_sight, passable, HARD_WALL};
 use crate::game::monsters::{MonsterVariant, MONSTER_FAMILIES};
@@ -868,12 +870,15 @@ impl Game {
             let Some(drop_type) = death_remains_drop_type(roll_1_to_8) else {
                 continue;
             };
-            // The per-drop object creator remains a boundary; keep a generic
-            // visible item while preserving the recovered drop-type byte.
+            let Some(DeathRemainsItemDef { glyph, name }) =
+                DEATH_REMAINS_ITEM_DEFS.get(drop_type as usize)
+            else {
+                continue;
+            };
             self.floor_items.push((
                 position.x,
                 position.y,
-                Item::plain(0, drop_type as u8, b',', "corpse", 0),
+                Item::plain(0, drop_type as u8, *glyph, *name, 0),
             ));
         }
     }
@@ -2948,7 +2953,7 @@ mod tests {
             .collect();
         assert_eq!(
             drops,
-            vec![(12, 21, 0, "corpse"), (12, 21, 7, "corpse")],
+            vec![(12, 21, 0, "corpse"), (12, 21, 7, "burnt monster tail")],
             "roll 6 maps to reroll/no-drop and the fourth roll is beyond the helper count"
         );
     }

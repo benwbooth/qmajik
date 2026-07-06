@@ -1405,9 +1405,13 @@ translation.
 - `qmajik::game::runtime::Game::drop_actor_death_remains`: live runtime bridge
   for the translated remains helper call. Defeated actors now use
   `plan_actor_death_remains_creation` for the power-bucket helper count and
-  `death_remains_drop_type` for the original one-to-eight drop filter; the exact
-  per-drop object creation remains a boundary, so the live item is still a
-  generic visible corpse carrying the recovered drop-type byte as its variant.
+  `death_remains_drop_type` for the original one-to-eight drop filter. Accepted
+  drop variants now use the decoded group-0/subcategory-0 remains glyph/name
+  table (`corpse`, `bloody stump`, `rotted corpse`, `eyeball`, `ripped up arm`,
+  and `burnt monster tail` after the original reroll skips variants 5 and 6)
+  while still representing them through the simplified runtime `Item` facade;
+  descriptor quantity/subrecords and byte-faithful spawned-record creation remain
+  boundaries.
 - `qmajik::game::runtime::Game::drop_actor_death_random_item`: live runtime bridge
   for the `0f48:1dba` random death-drop branch. Defeated actors now roll the
   original one-to-twenty gate through `plan_actor_death_random_drop`; accepted
