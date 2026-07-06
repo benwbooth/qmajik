@@ -5105,3 +5105,11 @@ category (addresses confirmed non-game by segment/opcode class):
     `0x11DE2`) — the earlier `127b:02c4` note was a display call, not the
     equip. The `0x11DE2` builder read (variant -> weapon construction) is
     the pinned decode for monster equipment.
+
+  - **Equipment builder progress (`0x11DE2`).** The builder reads a table
+    via `0xf8ab` with base `0x3498` (flat ~`0x491E8`, adjacent to the
+    ability banks) then rolls `one_to(20)` vs 11 and a `one_to(100)`
+    rarity ladder. The raw dump at the naive 8-byte stride mixes record
+    kinds (status 0x8093, invoke 0x417, render 0x405 codes) — the
+    accessor `0xf8ab`'s indexing (stride/base interpretation) is the
+    pinned read before the variant->equipment mapping can be extracted.
