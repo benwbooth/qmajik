@@ -4395,3 +4395,14 @@ category (addresses confirmed non-game by segment/opcode class):
     min-3 floor (a zeroed protection contributes 3x3 = 9%). Original and
     port agree on all cases including both cap boundaries and the
     strength-bonus breakpoints.
+
+  - **ORACLE DISCOVERY + CORRECTION x2: cb35 bolt impact (`0x2F61C`)
+    (tools/oracle_bolt_check.py).** Executing the original across 5 live-rand
+    cases (draw counts confirm `(M/7+1)` dice of the descriptor die) exposed
+    two divergences: (1) the flat bonus is `+3`, not the `+2` previously
+    read — damage = dice sum + 3 exactly in every case; (2) bolt resistance
+    is the RAW sum of the victim's resist-kind child magnitudes, NOT the
+    floored effect score — the original deals full undiminished damage to a
+    victim with no children (the min-3 floor would have wrongly granted
+    every actor 9% resistance). Both fixed in `effect_bolt_impact` and the
+    5-case matrix now agrees exactly, stream-and-state.

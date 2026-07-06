@@ -4412,7 +4412,16 @@ impl Game {
         if victim != self.player && self.actors[victim].active_target_record_index.is_none() {
             self.actors[victim].active_target_record_index = Some(self.player);
         }
-        let mut resistance = self.effect_score(victim, descriptor.child_kind, 0);
+        // Resistance is the RAW sum of the victim's resist-kind children —
+        // NOT the floored effect score: the executing original deals full
+        // undiminished damage to a victim with no children (oracle-verified,
+        // tools/oracle_bolt_check.py).
+        let mut resistance: i16 = self.actors[victim]
+            .child_effects
+            .iter()
+            .filter(|e| e.kind == descriptor.child_kind)
+            .map(|e| e.magnitude)
+            .sum();
         if victim != self.player {
             resistance = resistance.saturating_mul(3);
         }
@@ -4425,7 +4434,9 @@ impl Game {
                 .one_to(u16::from(descriptor.removal_timer_scale.max(1)))
                 as i16;
         }
-        damage += 2;
+        // The flat bonus is +3 (oracle-verified across 5 live-rand cases:
+        // damage = sum + 3 exactly), not the +2 originally read.
+        damage += 3;
         damage -= (i32::from(damage) * i32::from(resistance) / 100) as i16;
         if damage <= 0 {
             return format!("the {victim_name} resists the effect!");
