@@ -1363,6 +1363,13 @@ translation.
   planning, compact actor-record removal cleanup composition, and
   the special defeated-kind/archetype rule that clears player flag byte
   `+30 & 0x04`.
+- `qmajik::game::runtime::Game::apply_actor_death_entry`: live runtime bridge for
+  the `0f48:1a4b` death-entry slice. Player-caused kills now feed the defeated
+  actor record index, state flags, and body XP longword into
+  `plan_actor_death_entry`, so XP awards use the original wrapping dword add and
+  disabled actors are skipped. The defeated actor pending-target pair is not yet
+  represented in the live actor model, so the pet-mistreatment warning branch
+  remains a later bridge.
 - `qmajik::game::map::Position::is_playable`: translation of bounds check
   `09854`.
 - `qmajik::game::map::GameMap::new`: translation of the proven `041d3`

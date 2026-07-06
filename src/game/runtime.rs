@@ -11,7 +11,7 @@ use crate::game::combat::{
     resolve_connected_melee_hit_damage, resolve_melee_hit_attempt, ConnectedMeleeHitDamageContext,
     MeleeAttackLoadout, MeleeHitAttemptContext,
 };
-use crate::game::death::death_remains_drop_type;
+use crate::game::death::{death_remains_drop_type, plan_actor_death_entry, ActorDeathEntryContext};
 use crate::game::direction::Direction;
 use crate::game::item_action::{
     initialize_child_effect_record, plan_effect_callback_dispatches,
@@ -1051,16 +1051,38 @@ impl Game {
         msg
     }
 
-    /// Award the slain actor's experience to the player (its variant's `+0x0e` XP
-    /// value from the encounter table).
+    /// Defeated actor body `+0x14/+0x16`: experience longword awarded by the
+    /// actor-death entry routine when the player is the acting actor.
+    fn defeated_actor_experience_award(&self, defeated_actor: usize) -> u32 {
+        let actor = &self.actors[defeated_actor];
+        MONSTER_FAMILIES
+            .get(actor.actor_type as usize)
+            .and_then(|family| family.variants.get(actor.actor_variant as usize))
+            .map(|variant| variant.xp)
+            .unwrap_or(0)
+    }
+
+    /// Actor death entry (`0f48:1a4b`): feed the live actor indices and body XP
+    /// longword through the translated planner so player kill awards use the
+    /// original wrapping dword add. The live actor model does not yet carry the
+    /// defeated actor's pending target pair, so the tamed/pet warning branch
+    /// remains a later bridge.
+    fn apply_actor_death_entry(&mut self, acting_actor: usize, defeated_actor: usize) {
+        let context = ActorDeathEntryContext {
+            defeated_actor_record_index: defeated_actor,
+            player_actor_record_index: self.player,
+            acting_actor_record_index: acting_actor,
+            defeated_actor_state_flags_2d: self.actors[defeated_actor].state_flags,
+            defeated_actor_pending_target_record_index: None,
+            defeated_actor_experience_award: self.defeated_actor_experience_award(defeated_actor),
+        };
+        let _ = plan_actor_death_entry(context, &mut self.experience);
+    }
+
+    /// Award the slain actor's experience to the player through the translated
+    /// actor-death entry slice.
     fn award_experience(&mut self, slain: usize) {
-        let a = &self.actors[slain];
-        let xp = MONSTER_FAMILIES
-            .get(a.actor_type as usize)
-            .and_then(|f| f.variants.get(a.actor_variant as usize))
-            .map(|v| v.xp)
-            .unwrap_or(0);
-        self.experience = self.experience.saturating_add(xp);
+        self.apply_actor_death_entry(self.player, slain);
     }
 
     /// The use-kind of an inventory item (from its decoded descriptor category).
@@ -2211,6 +2233,51 @@ mod tests {
             .floor_items
             .iter()
             .any(|&(x, y, ref it)| (x, y) == (px, py) && it.name == "ring"));
+    }
+
+    #[test]
+    fn actor_death_entry_awards_player_kill_xp_with_wrapping_dword_add() {
+        let mut game = Game::new_level(0x1234);
+        let slain = game.actors.len();
+        game.actors.push(ActorRecord::at(10, 20, 0));
+        game.actors[slain].actor_variant = 0; // townsperson: 1 XP
+        game.experience = u32::MAX;
+
+        game.award_experience(slain);
+
+        assert_eq!(
+            game.experience, 0,
+            "death entry uses original wrapping dword XP addition"
+        );
+    }
+
+    #[test]
+    fn actor_death_entry_skips_xp_for_non_player_actor_kill() {
+        let mut game = Game::new_level(0x1234);
+        let acting_actor = game.actors.len();
+        game.actors.push(ActorRecord::at(10, 20, 7));
+        let defeated_actor = game.actors.len();
+        game.actors.push(ActorRecord::at(11, 20, 0));
+        game.actors[defeated_actor].actor_variant = 1; // fighter: 100 XP
+        game.experience = 1234;
+
+        game.apply_actor_death_entry(acting_actor, defeated_actor);
+
+        assert_eq!(game.experience, 1234);
+    }
+
+    #[test]
+    fn actor_death_entry_skips_already_inactive_defeated_actor() {
+        let mut game = Game::new_level(0x1234);
+        let slain = game.actors.len();
+        game.actors.push(ActorRecord::at(10, 20, 0));
+        game.actors[slain].actor_variant = 1; // fighter: 100 XP
+        game.actors[slain].state_flags |= ACTOR_STATE_INACTIVE;
+        game.experience = 77;
+
+        game.award_experience(slain);
+
+        assert_eq!(game.experience, 77);
     }
 
     #[test]
