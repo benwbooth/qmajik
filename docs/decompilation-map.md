@@ -4623,3 +4623,11 @@ category (addresses confirmed non-game by segment/opcode class):
     dispatches through vector `[0x231]` (unmapped in the bare image) —
     stub the wrapping screen/status helpers (`3874:028c`, `74e:026e`)
     rather than the RTL itself.
+
+  - **Oracle coverage: the advancement thresholds (`0f48:1724`)
+    (tools/oracle_advancement_check.py).** Bisecting the experience flip
+    point against the executing original across 4 archetypes x 3 powers:
+    every flip lands exactly on the ported rule (the archetype base table,
+    doubled per rank below 0x40000) — 20/80/320 for archetype 1, 35/140/560
+    for 7, 10/40/160 for 10 — and a maxed-XP actor at power 0x1e does not
+    advance (the cap confirmed). The level-up economy is execution-exact.
