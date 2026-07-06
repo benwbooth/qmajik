@@ -980,7 +980,9 @@ translation.
   child, and descriptor chain `0x2e -> 0x2f`. The parser can now build the
   referenced spawn-table bundle used by those calls: 20 effect rows and 442
   shared child-definition/descriptor rows after following descriptor
-  continuations.
+  continuations. `AdventureObjectOriginalSpawnTables` keeps those shared rows,
+  category variant rows, and per-variant `+15/+19` word lists together for the
+  runtime spawn facade.
 - New-game starting inventory at `39f6b..3a060` calls `0d01:17b6` for one
   auto-category weapon group (`+06 = 2`), four auto-category armor group
   records (`+06 = 3`), five group-1 records from explicit subcategories
