@@ -4547,3 +4547,15 @@ category (addresses confirmed non-game by segment/opcode class):
     zero tests broke, which was the tell); actors now truly carry the
     kind-0x59 meter from creation, with the 13 affected tests updated to
     filter it.
+
+  - **Chest factory / lock-chain status.** The item factory (`0xE3BE`)
+    attaches {kind 0x55, code 0x413} children depth-gated (`one_to(100)` vs
+    `[4057:0x120]`) at 55% (`one_to(20) < 11`) — site `0xE661`. The operate
+    command searches kinds 0x54, 0x55, AND 0x57 (`0x180C6/0x180F6/0x18150`);
+    the grep'd `mov ax,0x57` sites are string offsets, so the kind-0x57 LOCK
+    child's creator is not yet located (possibly built via `041d:2521` with
+    a register-held kind, or 0x55 IS the lock and 0x57 a runtime-added
+    state). UNRESOLVED: the exact roles of 0x54/0x55/0x57 in the operate
+    chain need one focused read of `0x180B1`'s full body before the factory
+    lock assignment can be wired without guessing. The runtime currently
+    spawns chests unlocked and honors kind-0x57 locks when present.
