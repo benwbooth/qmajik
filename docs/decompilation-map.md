@@ -4195,3 +4195,12 @@ category (addresses confirmed non-game by segment/opcode class):
     asks `enter standoff distance  <= 10 steps ` (`4f81:0xb9`) with the
     0..=10 choices; the answer stores into the tamed monster's kind-`0x59`
     standoff child magnitude (the `0x2592A` tail's atoi + clamp).
+
+  - **`041d:32ee` placement — architecture resolved.** It delegates to the
+    near walker `0x7321`: walk the actor's child list for records whose
+    effect code `+0x0e` matches the passed code (`0x3ee`) and dispatch each
+    record's callback `+0x0a` through `0x4E121` with `(x, y, record, actor)`
+    — the teleport "placement" is a service-callback dispatch, with the
+    actual random-tile pick living in the matched child's callback. The
+    runtime's uniform random-open-tile relocation is the correct semantic
+    level for this chain.
