@@ -4854,3 +4854,14 @@ category (addresses confirmed non-game by segment/opcode class):
     differently. NEXT INSTRUMENT: compare the picker-entry seeds directly
     (original: hook `0x9EE5`; Rust: log rng.state() at
     place_macro_grid_features entry), then bisect the tail.
+
+  - **Feature-kind table FIXED (7 and 8 were swapped) — prefix 1442 -> 1466.**
+    The original's kind jump table ([cs:0x2c38], read from the binary):
+    kind 7 -> `0x8b1e` (4-armed star) and kind 8 -> `0x87e9` (small disk) —
+    the Rust arms were swapped; the picker-entry seeds verify IDENTICAL
+    (3775667075), so the whole pre-feature pipeline is stream-exact. The
+    first disk's si=0 column matches with the original quadrant order
+    ((+x,+y),(-x,+y),(+x,-y),(-x,-y)); its si>=1 emission shows irregular
+    omissions the shared rasterizer doesn't explain — `0x87e9`'s OWN fill
+    loop (distinct from `0x8063`'s) is the pinned next read, with the
+    offset-pattern extractor (scratchpad analysis) as the instrument.

@@ -423,6 +423,8 @@ fn disk_fill(map: &mut GameMap, ax: i32, ay: i32, radius: i32) -> bool {
             if si * si + di * di <= r2 {
                 // `set_floor_material` is itself in-bounds-gated and returns the
                 // was-already-floor flag, matching `0x74e:0x2374` + `word6==2`.
+                // Quadrant order per the si=0 timeline runs: (+x,+y),
+                // (-x,+y), (+x,-y), (-x,-y).
                 overlapped |= set_floor_material(map, ax + si, ay + di);
                 overlapped |= set_floor_material(map, ax - si, ay + di);
                 overlapped |= set_floor_material(map, ax + si, ay - di);
@@ -648,6 +650,10 @@ const RING: [u16; 10] = [0, 2, 3, 6, 1, 5, 9, 4, 7, 8];
 /// rolled feature at each, then connect any placed-but-isolated cells with
 /// corridors. Faithful to `09e77`'s `0x9ef1..0xa659`.
 fn place_macro_grid_features(map: &mut GameMap, rng: &mut Rng, depth: u16) {
+    #[cfg(test)]
+    if std::env::var("QMAJIK_SEEDLOG").is_ok() {
+        eprintln!("RUST picker-entry seed: {}", rng.state());
+    }
     let mut alive = [[false; 8]; 5];
     let mut placed = [[false; 8]; 5];
     let mut anchor = [[(0i32, 0i32); 8]; 5];
@@ -676,8 +682,11 @@ fn place_macro_grid_features(map: &mut GameMap, rng: &mut Rng, depth: u16) {
                 4 => wedge(map, rng, ax, ay, 0, 0), // random mode
                 5 => feature_rect_with_core(map, rng, ax, ay),
                 6 => feature_blob(map, rng, ax, ay),
-                7 => feature_disk2(map, rng, ax, ay, depth),
-                8 => thick_tunnel(map, rng, ax, ay),
+                // The original's kind jump table ([cs:0x2c38], verified from
+                // the binary): kind 7 -> 0x8b1e (4-armed star) and kind 8 ->
+                // 0x87e9 (small disk) — the previous arms were swapped.
+                7 => thick_tunnel(map, rng, ax, ay),
+                8 => feature_disk2(map, rng, ax, ay, depth),
                 _ => {
                     // roll 9: `0x987f` monster lair (writes NO terrain — the
                     // creature subsystem, a boundary) above depth 7, else `0x8063`.
