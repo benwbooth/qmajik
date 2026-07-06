@@ -5089,3 +5089,11 @@ category (addresses confirmed non-game by segment/opcode class):
     tables approximate the OUTCOME but not the in-life display or combat
     contributions. The spawn-time equipment assignment (which variants get
     what) is the pinned decode for this surface.
+
+  - **Monster equipment assignment located (`0x29B3E`).** The actor
+    creation path calls the equip helper `127b:02c4` gated by
+    `one_to(10)` vs 7 (a probability ladder), with the loadout-head reads
+    following at `0x29B7D..0x29C56` (the hand-slot chain walks). The full
+    read — which variants receive which weapon kinds at what odds, and the
+    equip helper's item construction — is the pinned decode for wiring
+    monster loadouts (display, combat bonuses, and true death drops).
