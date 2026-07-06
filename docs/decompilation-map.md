@@ -1534,10 +1534,12 @@ translation.
   direction from `actor_direction_toward_target`, and fleeing status movement
   uses the selector-140 direction through the same retry order while selector-80
   confusion keeps the direct `127b:0c00` one-tile attempt.
-- `qmajik::game::movement::{ActorMovementFlags,
+- `qmajik::game::movement::{ActorStatusFlags30,
   route_direct_actor_movement}`: translates the opening route of direct actor
-  movement at `127b:0c00`, including the special-terrain movement flag that
-  delegates to helper `127b:1441` before the normal movement body.
+  movement at `127b:0c00`, including the actor status-byte `+30 & 0x10`
+  special-terrain movement flag that delegates to helper `127b:1441` before the
+  normal movement body. This is intentionally modeled as byte `+30`, not the
+  overlapping state-byte bit `+2d & 0x10` used by cb36 hallucination/confusion.
 - `qmajik::game::movement::resolve_special_terrain_slide_movement`:
   translation of special-terrain movement helper `127b:1441`. It models the
   four-cell slide loop, strict landing probes through `0af5:1b6a`,

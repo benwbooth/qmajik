@@ -12,9 +12,12 @@ pub const DIRECTIONAL_ACTOR_MOVEMENT_DOS_RETURN: i16 = 1;
 pub const DIRECTIONAL_ACTOR_MOVEMENT_ATTEMPT_COUNT: usize = 7;
 pub const DIRECT_ACTOR_MOVEMENT_BLOCKED_DOS_RETURN: i16 = 0;
 pub const DIRECT_ACTOR_MOVEMENT_SUCCESS_DOS_RETURN: i16 = 1;
-pub const ACTOR_FLAG_SPECIAL_TERRAIN_MOVEMENT: u8 = 0x10;
-pub const ACTOR_FLAG_AIRBORNE_NEEDS_PUSH_OFF: u8 = 0x20;
-pub const ACTOR_FLAG_STUCK_IN_TILE_TRAP: u8 = 0x40;
+/// Actor status byte `+0x30` bit checked at direct-movement entry `127b:0c00`.
+pub const ACTOR_STATUS_SPECIAL_TERRAIN_MOVEMENT: u8 = 0x10;
+/// Actor status byte `+0x30` bit checked by the airborne push-off branch.
+pub const ACTOR_STATUS_AIRBORNE_NEEDS_PUSH_OFF: u8 = 0x20;
+/// Actor status byte `+0x30` bit checked by the standing tile-trap branch.
+pub const ACTOR_STATUS_STUCK_IN_TILE_TRAP: u8 = 0x40;
 /// Actor state byte `+2d` bit used by target selection and spellcast wakeups.
 pub const ACTOR_FLAG_PENDING_TARGET_PROMPT: u8 = 0x04;
 pub const ACTOR_FLAG_SPELLCAST_INTERRUPTIBLE_WHEN_BUMPED: u8 = ACTOR_FLAG_PENDING_TARGET_PROMPT;
@@ -77,7 +80,8 @@ pub mod actor_offsets {
     /// (e.g. type 7 → `0x49`, else `0x46`).
     pub const SPRITE_INDEX: usize = 0x2e;
     /// Status flags byte (`+0x30`): `& 0x04` current-actor notice, `& 0x10`
-    /// hand-item command block.
+    /// hand-item command block / direct-movement special-terrain branch, `& 0x20`
+    /// airborne push-off, `& 0x40` stuck in tile trap.
     pub const STATUS_FLAGS_30: usize = 0x30;
 }
 pub const ENCUMBRANCE_CAPACITY_MULTIPLIER: u16 = 10;
@@ -237,25 +241,25 @@ pub fn project_and_clamp_map_target(
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct ActorMovementFlags {
-    bits: u8,
+pub struct ActorStatusFlags30 {
+    flags_30: u8,
 }
 
-impl ActorMovementFlags {
-    pub const fn new(bits: u8) -> Self {
-        Self { bits }
+impl ActorStatusFlags30 {
+    pub const fn from_status_flags_30(flags_30: u8) -> Self {
+        Self { flags_30 }
     }
 
     pub const fn uses_special_terrain_movement(self) -> bool {
-        self.bits & ACTOR_FLAG_SPECIAL_TERRAIN_MOVEMENT != 0
+        self.flags_30 & ACTOR_STATUS_SPECIAL_TERRAIN_MOVEMENT != 0
     }
 
     pub const fn needs_airborne_push_off(self) -> bool {
-        self.bits & ACTOR_FLAG_AIRBORNE_NEEDS_PUSH_OFF != 0
+        self.flags_30 & ACTOR_STATUS_AIRBORNE_NEEDS_PUSH_OFF != 0
     }
 
     pub const fn is_stuck_in_tile_trap(self) -> bool {
-        self.bits & ACTOR_FLAG_STUCK_IN_TILE_TRAP != 0
+        self.flags_30 & ACTOR_STATUS_STUCK_IN_TILE_TRAP != 0
     }
 }
 
@@ -918,10 +922,10 @@ pub const fn plan_actor_effective_position(
 }
 
 pub const fn route_direct_actor_movement(
-    actor_flags: ActorMovementFlags,
+    actor_status_flags_30: ActorStatusFlags30,
     requested_direction: Direction,
 ) -> DirectActorMovementRoute {
-    if actor_flags.uses_special_terrain_movement() {
+    if actor_status_flags_30.uses_special_terrain_movement() {
         DirectActorMovementRoute::SpecialTerrainMovement {
             direction: requested_direction,
         }
@@ -1551,10 +1555,10 @@ const fn special_terrain_slide_abs_i16(value: i16) -> i16 {
 }
 
 pub fn plan_standing_tile_trap_movement_gate(
-    actor_flags: ActorMovementFlags,
+    actor_status_flags_30: ActorStatusFlags30,
     current_tile_objects: &[StandingTileTrapObjectRecord],
 ) -> StandingTileTrapMovementOutcome {
-    if !actor_flags.is_stuck_in_tile_trap() {
+    if !actor_status_flags_30.is_stuck_in_tile_trap() {
         return StandingTileTrapMovementOutcome {
             checked_objects: Vec::new(),
             trap_effect_call: None,
@@ -2480,34 +2484,41 @@ mod tests {
     }
 
     #[test]
-    fn actor_movement_flags_decode_special_terrain_movement_bit() {
-        assert!(!ActorMovementFlags::new(0).uses_special_terrain_movement());
-        assert!(ActorMovementFlags::new(ACTOR_FLAG_SPECIAL_TERRAIN_MOVEMENT)
-            .uses_special_terrain_movement());
+    fn actor_status_flags_30_decode_special_terrain_movement_bit() {
+        assert!(!ActorStatusFlags30::from_status_flags_30(0).uses_special_terrain_movement());
         assert!(
-            ActorMovementFlags::new(ACTOR_FLAG_SPECIAL_TERRAIN_MOVEMENT | 0x80)
+            ActorStatusFlags30::from_status_flags_30(ACTOR_STATUS_SPECIAL_TERRAIN_MOVEMENT)
                 .uses_special_terrain_movement()
         );
+        assert!(ActorStatusFlags30::from_status_flags_30(
+            ACTOR_STATUS_SPECIAL_TERRAIN_MOVEMENT | 0x80
+        )
+        .uses_special_terrain_movement());
     }
 
     #[test]
-    fn actor_movement_flags_decode_airborne_push_off_bit() {
-        assert!(!ActorMovementFlags::new(0).needs_airborne_push_off());
+    fn actor_status_flags_30_decode_airborne_push_off_bit() {
+        assert!(!ActorStatusFlags30::from_status_flags_30(0).needs_airborne_push_off());
         assert!(
-            ActorMovementFlags::new(ACTOR_FLAG_AIRBORNE_NEEDS_PUSH_OFF).needs_airborne_push_off()
-        );
-        assert!(
-            ActorMovementFlags::new(ACTOR_FLAG_AIRBORNE_NEEDS_PUSH_OFF | 0x80)
+            ActorStatusFlags30::from_status_flags_30(ACTOR_STATUS_AIRBORNE_NEEDS_PUSH_OFF)
                 .needs_airborne_push_off()
         );
+        assert!(ActorStatusFlags30::from_status_flags_30(
+            ACTOR_STATUS_AIRBORNE_NEEDS_PUSH_OFF | 0x80
+        )
+        .needs_airborne_push_off());
     }
 
     #[test]
-    fn actor_movement_flags_decode_stuck_in_tile_trap_bit() {
-        assert!(!ActorMovementFlags::new(0).is_stuck_in_tile_trap());
-        assert!(ActorMovementFlags::new(ACTOR_FLAG_STUCK_IN_TILE_TRAP).is_stuck_in_tile_trap());
+    fn actor_status_flags_30_decode_stuck_in_tile_trap_bit() {
+        assert!(!ActorStatusFlags30::from_status_flags_30(0).is_stuck_in_tile_trap());
         assert!(
-            ActorMovementFlags::new(ACTOR_FLAG_STUCK_IN_TILE_TRAP | 0x80).is_stuck_in_tile_trap()
+            ActorStatusFlags30::from_status_flags_30(ACTOR_STATUS_STUCK_IN_TILE_TRAP)
+                .is_stuck_in_tile_trap()
+        );
+        assert!(
+            ActorStatusFlags30::from_status_flags_30(ACTOR_STATUS_STUCK_IN_TILE_TRAP | 0x80)
+                .is_stuck_in_tile_trap()
         );
     }
 
@@ -2515,7 +2526,7 @@ mod tests {
     fn direct_actor_movement_routes_special_terrain_actor_to_delegate() {
         assert_eq!(
             route_direct_actor_movement(
-                ActorMovementFlags::new(ACTOR_FLAG_SPECIAL_TERRAIN_MOVEMENT),
+                ActorStatusFlags30::from_status_flags_30(ACTOR_STATUS_SPECIAL_TERRAIN_MOVEMENT),
                 Direction::UpLeft,
             ),
             DirectActorMovementRoute::SpecialTerrainMovement {
@@ -2527,8 +2538,29 @@ mod tests {
     #[test]
     fn direct_actor_movement_without_special_terrain_flag_continues_normal_body() {
         assert_eq!(
-            route_direct_actor_movement(ActorMovementFlags::new(0x80), Direction::Down),
+            route_direct_actor_movement(
+                ActorStatusFlags30::from_status_flags_30(0x80),
+                Direction::Down
+            ),
             DirectActorMovementRoute::NormalMovement
+        );
+    }
+
+    #[test]
+    fn direct_actor_movement_does_not_read_overlapping_state_flags_2d() {
+        let actor_state_flags_2d_confusion_bit = 0x10;
+        assert_ne!(
+            actor_state_flags_2d_confusion_bit & ACTOR_STATUS_SPECIAL_TERRAIN_MOVEMENT,
+            0
+        );
+
+        assert_eq!(
+            route_direct_actor_movement(
+                ActorStatusFlags30::from_status_flags_30(0),
+                Direction::Down
+            ),
+            DirectActorMovementRoute::NormalMovement,
+            "127b:0c00 reads actor byte +0x30; the same numeric bit in +0x2d is unrelated"
         );
     }
 
@@ -3419,7 +3451,10 @@ mod tests {
             has_web_trap_effect: true,
         }];
 
-        let outcome = plan_standing_tile_trap_movement_gate(ActorMovementFlags::new(0), &objects);
+        let outcome = plan_standing_tile_trap_movement_gate(
+            ActorStatusFlags30::from_status_flags_30(0),
+            &objects,
+        );
 
         assert_eq!(
             outcome,
@@ -3455,7 +3490,7 @@ mod tests {
         ];
 
         let outcome = plan_standing_tile_trap_movement_gate(
-            ActorMovementFlags::new(ACTOR_FLAG_STUCK_IN_TILE_TRAP),
+            ActorStatusFlags30::from_status_flags_30(ACTOR_STATUS_STUCK_IN_TILE_TRAP),
             &objects,
         );
 
@@ -3486,7 +3521,7 @@ mod tests {
         }];
 
         let outcome = plan_standing_tile_trap_movement_gate(
-            ActorMovementFlags::new(ACTOR_FLAG_STUCK_IN_TILE_TRAP),
+            ActorStatusFlags30::from_status_flags_30(ACTOR_STATUS_STUCK_IN_TILE_TRAP),
             &objects,
         );
 
@@ -3518,7 +3553,7 @@ mod tests {
         ];
 
         let outcome = plan_standing_tile_trap_movement_gate(
-            ActorMovementFlags::new(ACTOR_FLAG_STUCK_IN_TILE_TRAP),
+            ActorStatusFlags30::from_status_flags_30(ACTOR_STATUS_STUCK_IN_TILE_TRAP),
             &objects,
         );
 
