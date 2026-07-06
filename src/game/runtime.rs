@@ -1454,6 +1454,8 @@ pub enum CastPromptPayload {
     InvokeItem {
         index: usize,
     },
+    /// The invoke command's `(a)bility` — kneel and pray.
+    InvokeAbilityPray,
     /// The yell command's `yell at who?` answer.
     YellAt {
         ally: usize,
@@ -1791,6 +1793,9 @@ pub struct Game {
     /// The global turn tick (`[4057:0x11e]`) — the scheduler acts each actor on the
     /// tick matching its `sched_next`, pacing fast vs slow monsters.
     pub world_tick: u16,
+    /// Piety toward the class deity (the prayer system's favor state; the
+    /// original's exact storage is the task-#21 decode).
+    pub piety: i16,
     /// The player's accumulated experience (body `+0x14/+0x16` dword), awarded
     /// per eligible player kill and then checked against the recovered
     /// progression threshold table for advancement.
@@ -1933,6 +1938,7 @@ impl Game {
             inventory: Vec::new(),
             player_loadout: PlayerLoadout::new(),
             world_tick: 0,
+            piety: 0,
             experience: 0,
             queued_sound_selectors: Vec::new(),
             scheduled_events: Vec::new(),
@@ -5456,6 +5462,25 @@ impl Game {
             .filter(|(index, actor)| *index != self.player && actor.allied && actor.hit_points > 0)
             .map(|(index, _)| (index, self.actor_display_name(index)))
             .collect()
+    }
+
+    /// The kneel-and-pray intrinsic (`0x5291` deity strings): the player
+    /// prays to the class deity; the response follows the piety tier —
+    /// the tier state and sacrifice/boon/wrath mechanics are the pinned
+    /// deeper decode (task #21).
+    pub fn pray(&mut self) -> String {
+        let deity = variant_alignment_nibble(
+            self.actors[self.player].actor_type,
+            self.actors[self.player].actor_variant,
+        );
+        self.creature_turns(self.actors[self.player].move_delay.max(1) as u16);
+        let tier = match self.piety {
+            p if p < 10 => "concerned about your lack of piety",
+            p if p < 30 => "noncommittal",
+            p if p < 60 => "mostly pleased",
+            _ => "exalted",
+        };
+        format!("you kneel and pray to deity {deity} — your god seems {tier}")
     }
 
     pub fn invokable_items(&self) -> Vec<(usize, String)> {

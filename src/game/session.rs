@@ -743,6 +743,12 @@ impl Session {
                 self.stage = Stage::Play;
                 self.drain_sound_effects(Vec::new())
             }
+            CastPromptPayload::InvokeAbilityPray => {
+                let message = self.game.pray();
+                self.status = message;
+                self.stage = Stage::Play;
+                self.drain_sound_effects(Vec::new())
+            }
             CastPromptPayload::InvokeItem { index } => {
                 let message = self.game.invoke_item(index);
                 self.status = message;
@@ -1242,8 +1248,11 @@ pub fn run(source_dir: impl AsRef<Path>, scale: u32) -> Result<(), String> {
                                 session.stage = Stage::CastMenu;
                             }
                             'I' => {
-                                // `Invoke what? ` — items carrying a
-                                // code-0x417 power child.
+                                // `Invoke (i)tem or (a)bility or <ESC>? `
+                                // (`4c59:0x460`) — the item half is the
+                                // code-0x417 invoke; the (a)bility half
+                                // carries the intrinsic abilities
+                                // including kneel-and-pray.
                                 let options: Vec<CastPromptOption> = session
                                     .game
                                     .invokable_items()
@@ -1253,16 +1262,17 @@ pub fn run(source_dir: impl AsRef<Path>, scale: u32) -> Result<(), String> {
                                         label,
                                     })
                                     .collect();
-                                if options.is_empty() {
-                                    session.status = "nothing to invoke".to_string();
-                                } else {
-                                    session.cast_menu = Some(CastPrompt {
-                                        step: CastPromptStep::Touch,
-                                        prompt: "Invoke what? ",
-                                        options,
-                                    });
-                                    session.stage = Stage::CastMenu;
-                                }
+                                let mut options = options;
+                                options.push(CastPromptOption {
+                                    payload: CastPromptPayload::InvokeAbilityPray,
+                                    label: "intrinsic ability: pray".to_string(),
+                                });
+                                session.cast_menu = Some(CastPrompt {
+                                    step: CastPromptStep::Touch,
+                                    prompt: "Invoke (i)tem or (a)bility or <ESC>? ",
+                                    options,
+                                });
+                                session.stage = Stage::CastMenu;
                             }
                             'H' => {
                                 let options: Vec<CastPromptOption> = session
