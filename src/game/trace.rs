@@ -133,6 +133,19 @@ pub const TAMED_MONSTER_NEEDS_TARGET_MAGIC_RECOVERY_MIN: u8 = 0x0a;
 pub const MAGIC_ENERGY_RESTORE_DIVISOR: i16 = 0x1e;
 pub const MAGIC_AURA_EFFECT_WORD_08_FLAG: u16 = 0x8000;
 pub const TIMED_STATUS_DECAY_DIVISOR: i16 = 0x0a;
+pub const STATUS_APPLIER_DESCRIPTOR_INDEX_MASK: u16 = 0x7fff;
+pub const STATUS_APPLIER_FLAG_NO_DUPLICATE_CHILD: u16 = 0x1000;
+pub const STATUS_APPLIER_FLAG_SUPPRESS_CHILD_PARAMETER: u16 = 0x0100;
+pub const STATUS_APPLIER_FLAG_EXTEND_EXISTING_CHILD: u16 = 0x0002;
+pub const STATUS_APPLIER_FLAG_SKIP_TIMER_SCHEDULING: u16 = 0x0008;
+pub const STATUS_APPLIER_FLAG_DURATION_DIVIDE_BY_TEN_PLUS_ONE: u16 = 0x0040;
+pub const STATUS_APPLIER_FLAG_DURATION_TIMES_FOUR: u16 = 0x0020;
+pub const STATUS_APPLIER_FLAG_NEGATE_DURATION: u16 = 0x0080;
+pub const STATUS_APPLIER_FLAG_SET_ACTOR_STATE_FLAGS: u16 = 0x4000;
+pub const STATUS_APPLIER_FLAG_SET_ACTOR_STATUS_FLAGS: u16 = 0x8000;
+pub const STATUS_APPLIER_NORMAL_REMOVAL_EVENT_KIND: u16 = 0x008e;
+pub const STATUS_APPLIER_EXTEND_REMOVAL_EVENT_KIND: u16 = 0x00ae;
+pub const STATUS_APPLIER_TRIGGER_FLAG_SKIP_TIMER_SCHEDULING: u16 = 0x0008;
 pub const ACTOR_BODY_FIFTH_BAND_COUNT: i16 = 5;
 pub const ACTOR_TACTICAL_CHILD_EFFECT_FLAG: u16 = 0x8000;
 pub const ACTOR_TACTICAL_EFFECT_CANDIDATE_LIMIT: usize = 0x14;
@@ -364,6 +377,66 @@ pub struct AdventureEffectCallbackRequest {
 pub struct AdventureStatusChildAttachmentOutcome {
     pub child_index: usize,
     pub child_effect: SpawnEffectSpec,
+    pub dos_return: i16,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ActorStatusApplierDescriptor {
+    /// Descriptor word `+0x09`.
+    pub flags_word_09: u16,
+    /// Descriptor word `+0x0b`.
+    pub child_parameter_word_0b: u16,
+    /// Descriptor word `+0x15`.
+    pub child_kind_word_15: u16,
+    /// Descriptor word `+0x17`.
+    pub actor_flag_or_effect_code_word_17: u16,
+    /// Descriptor word `+0x19`.
+    pub timer_scale_word_19: u16,
+    /// Descriptor word `+0x1f`.
+    pub child_callback_selector_word_1f: u16,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ActorStatusApplierSkipReason {
+    SourceActorInactive,
+    TriggeringEffectSentinel,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ActorStatusChildApplication {
+    ExistingChildNoOp {
+        child_kind_word_08: u16,
+        existing_child_record_index: usize,
+    },
+    ExtendExistingChild {
+        child_kind_word_08: u16,
+        existing_child_record_index: usize,
+        added_magnitude_word_12: u16,
+    },
+    CreateChild {
+        child_effect: SpawnEffectSpec,
+        owned_actor_state_mask_2d: u8,
+        owned_actor_status_mask_30: u8,
+    },
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ActorStatusRemovalSchedule {
+    /// Event record word `+0x0c` installed by `041d:26de`.
+    pub event_kind_word_0c: u16,
+    /// Event record word `+0x08` stores current time plus this delay.
+    pub delay_ticks_word_14: u16,
+    /// Extension schedules carry the just-added magnitude in event word `+0x1a`.
+    pub extension_decrement_word_1a: u16,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ActorStatusApplierPlan {
+    pub descriptor_index: u16,
+    pub skip_reason: Option<ActorStatusApplierSkipReason>,
+    pub transformed_magnitude_word_12: u16,
+    pub child_application: Option<ActorStatusChildApplication>,
+    pub removal_schedule: Option<ActorStatusRemovalSchedule>,
     pub dos_return: i16,
 }
 
@@ -1759,6 +1832,168 @@ where
     }
 
     score
+}
+
+pub const fn actor_status_applier_magnitude_word_12(
+    descriptor_flags_word_09: u16,
+    triggering_effect_magnitude_word_12: u16,
+) -> u16 {
+    let mut magnitude = triggering_effect_magnitude_word_12 as i16;
+    if descriptor_flags_word_09 & STATUS_APPLIER_FLAG_DURATION_DIVIDE_BY_TEN_PLUS_ONE != 0 {
+        magnitude = magnitude / 10 + 1;
+    }
+    if descriptor_flags_word_09 & STATUS_APPLIER_FLAG_DURATION_TIMES_FOUR != 0 {
+        magnitude = magnitude.wrapping_mul(4);
+    }
+    if descriptor_flags_word_09 & STATUS_APPLIER_FLAG_NEGATE_DURATION != 0 {
+        magnitude = magnitude.wrapping_neg();
+    }
+    magnitude as u16
+}
+
+pub const fn actor_status_applier_timer_delay_word_14(
+    descriptor_timer_scale_word_19: u16,
+    triggering_effect_magnitude_word_12: u16,
+) -> u16 {
+    descriptor_timer_scale_word_19.wrapping_mul(triggering_effect_magnitude_word_12)
+}
+
+pub fn plan_actor_status_applier(
+    source_actor_flags_2d: u8,
+    triggering_effect_word_08: u16,
+    triggering_effect_flags_word_0c: u16,
+    triggering_effect_magnitude_word_12: u16,
+    descriptor: ActorStatusApplierDescriptor,
+    existing_matching_child_record_index: Option<usize>,
+) -> ActorStatusApplierPlan {
+    let descriptor_index = triggering_effect_word_08 & STATUS_APPLIER_DESCRIPTOR_INDEX_MASK;
+    let transformed_magnitude_word_12 = actor_status_applier_magnitude_word_12(
+        descriptor.flags_word_09,
+        triggering_effect_magnitude_word_12,
+    );
+
+    if source_actor_flags_2d & RECORD_FLAG_DISABLED != 0 {
+        return ActorStatusApplierPlan {
+            descriptor_index,
+            skip_reason: Some(ActorStatusApplierSkipReason::SourceActorInactive),
+            transformed_magnitude_word_12,
+            child_application: None,
+            removal_schedule: None,
+            dos_return: 1,
+        };
+    }
+    if triggering_effect_flags_word_0c == 0x0080 {
+        return ActorStatusApplierPlan {
+            descriptor_index,
+            skip_reason: Some(ActorStatusApplierSkipReason::TriggeringEffectSentinel),
+            transformed_magnitude_word_12,
+            child_application: None,
+            removal_schedule: None,
+            dos_return: 1,
+        };
+    }
+
+    if descriptor.flags_word_09 & STATUS_APPLIER_FLAG_NO_DUPLICATE_CHILD != 0 {
+        if let Some(existing_child_record_index) = existing_matching_child_record_index {
+            return ActorStatusApplierPlan {
+                descriptor_index,
+                skip_reason: None,
+                transformed_magnitude_word_12,
+                child_application: Some(ActorStatusChildApplication::ExistingChildNoOp {
+                    child_kind_word_08: descriptor.child_kind_word_15,
+                    existing_child_record_index,
+                }),
+                removal_schedule: None,
+                dos_return: 0,
+            };
+        }
+    }
+
+    let child_application =
+        if descriptor.flags_word_09 & STATUS_APPLIER_FLAG_EXTEND_EXISTING_CHILD != 0 {
+            if let Some(existing_child_record_index) = existing_matching_child_record_index {
+                ActorStatusChildApplication::ExtendExistingChild {
+                    child_kind_word_08: descriptor.child_kind_word_15,
+                    existing_child_record_index,
+                    added_magnitude_word_12: transformed_magnitude_word_12,
+                }
+            } else {
+                create_actor_status_child_application(descriptor, transformed_magnitude_word_12)
+            }
+        } else {
+            create_actor_status_child_application(descriptor, transformed_magnitude_word_12)
+        };
+
+    let removal_schedule =
+        if triggering_effect_flags_word_0c & STATUS_APPLIER_TRIGGER_FLAG_SKIP_TIMER_SCHEDULING != 0
+            || descriptor.flags_word_09 & STATUS_APPLIER_FLAG_SKIP_TIMER_SCHEDULING != 0
+        {
+            None
+        } else {
+            let extends_existing =
+                descriptor.flags_word_09 & STATUS_APPLIER_FLAG_EXTEND_EXISTING_CHILD != 0;
+            Some(ActorStatusRemovalSchedule {
+                event_kind_word_0c: if extends_existing {
+                    STATUS_APPLIER_EXTEND_REMOVAL_EVENT_KIND
+                } else {
+                    STATUS_APPLIER_NORMAL_REMOVAL_EVENT_KIND
+                },
+                delay_ticks_word_14: actor_status_applier_timer_delay_word_14(
+                    descriptor.timer_scale_word_19,
+                    triggering_effect_magnitude_word_12,
+                ),
+                extension_decrement_word_1a: if extends_existing {
+                    transformed_magnitude_word_12
+                } else {
+                    0
+                },
+            })
+        };
+
+    ActorStatusApplierPlan {
+        descriptor_index,
+        skip_reason: None,
+        transformed_magnitude_word_12,
+        child_application: Some(child_application),
+        removal_schedule,
+        dos_return: 0,
+    }
+}
+
+fn create_actor_status_child_application(
+    descriptor: ActorStatusApplierDescriptor,
+    transformed_magnitude_word_12: u16,
+) -> ActorStatusChildApplication {
+    let mut owned_actor_state_mask_2d = 0;
+    let mut owned_actor_status_mask_30 = 0;
+    let effect_code_word_0e =
+        if descriptor.flags_word_09 & STATUS_APPLIER_FLAG_SET_ACTOR_STATE_FLAGS != 0 {
+            owned_actor_state_mask_2d = descriptor.actor_flag_or_effect_code_word_17 as u8;
+            0
+        } else if descriptor.flags_word_09 & STATUS_APPLIER_FLAG_SET_ACTOR_STATUS_FLAGS != 0 {
+            owned_actor_status_mask_30 = descriptor.actor_flag_or_effect_code_word_17 as u8;
+            0
+        } else {
+            descriptor.actor_flag_or_effect_code_word_17
+        };
+    let parameter_word_10 =
+        if descriptor.flags_word_09 & STATUS_APPLIER_FLAG_SUPPRESS_CHILD_PARAMETER != 0 {
+            0
+        } else {
+            descriptor.child_parameter_word_0b
+        };
+
+    ActorStatusChildApplication::CreateChild {
+        child_effect: SpawnEffectSpec {
+            word_08: descriptor.child_kind_word_15,
+            word_0a: descriptor.child_callback_selector_word_1f,
+            word_0e: effect_code_word_0e,
+            word_10: parameter_word_10,
+            word_12: transformed_magnitude_word_12,
+        },
+        owned_actor_state_mask_2d,
+        owned_actor_status_mask_30,
+    }
 }
 
 pub fn attach_source_status_effect_child(
@@ -5771,6 +6006,236 @@ mod tests {
                 unused_adventure_effect_callback
             ),
             1
+        );
+    }
+
+    const HEX_HALLUCINATION_STATUS_APPLIER_DESCRIPTOR: ActorStatusApplierDescriptor =
+        ActorStatusApplierDescriptor {
+            flags_word_09: STATUS_APPLIER_FLAG_SET_ACTOR_STATE_FLAGS
+                | STATUS_APPLIER_FLAG_NO_DUPLICATE_CHILD
+                | 0x0400
+                | STATUS_APPLIER_FLAG_DURATION_DIVIDE_BY_TEN_PLUS_ONE,
+            child_parameter_word_0b: 0x1009,
+            child_kind_word_15: 0x0096,
+            actor_flag_or_effect_code_word_17: 0x0010,
+            timer_scale_word_19: 20,
+            child_callback_selector_word_1f: 0,
+        };
+
+    const CHARM_STATUS_APPLIER_DESCRIPTOR: ActorStatusApplierDescriptor =
+        ActorStatusApplierDescriptor {
+            flags_word_09: STATUS_APPLIER_FLAG_NO_DUPLICATE_CHILD
+                | STATUS_APPLIER_FLAG_SUPPRESS_CHILD_PARAMETER,
+            child_parameter_word_0b: 0x1009,
+            child_kind_word_15: 0x0030,
+            actor_flag_or_effect_code_word_17: 0x03fe,
+            timer_scale_word_19: 500,
+            child_callback_selector_word_1f: ADVENTURE_EFFECT_CALLBACK_CHARMED_RANDOM_STEP_SELECTOR,
+        };
+
+    #[test]
+    fn actor_status_applier_plans_hex_hallucination_child_and_removal_event() {
+        assert_eq!(
+            plan_actor_status_applier(
+                0,
+                0x809c,
+                0,
+                20,
+                HEX_HALLUCINATION_STATUS_APPLIER_DESCRIPTOR,
+                None,
+            ),
+            ActorStatusApplierPlan {
+                descriptor_index: 0x009c,
+                skip_reason: None,
+                transformed_magnitude_word_12: 3,
+                child_application: Some(ActorStatusChildApplication::CreateChild {
+                    child_effect: SpawnEffectSpec {
+                        word_08: 0x0096,
+                        word_0a: 0,
+                        word_0e: 0,
+                        word_10: 0x1009,
+                        word_12: 3,
+                    },
+                    owned_actor_state_mask_2d: 0x10,
+                    owned_actor_status_mask_30: 0,
+                }),
+                removal_schedule: Some(ActorStatusRemovalSchedule {
+                    event_kind_word_0c: STATUS_APPLIER_NORMAL_REMOVAL_EVENT_KIND,
+                    delay_ticks_word_14: 400,
+                    extension_decrement_word_1a: 0,
+                }),
+                dos_return: 0,
+            }
+        );
+    }
+
+    #[test]
+    fn actor_status_applier_plans_charm_child_with_callback_and_no_actor_flags() {
+        assert_eq!(
+            plan_actor_status_applier(0, 0x800b, 0, 20, CHARM_STATUS_APPLIER_DESCRIPTOR, None),
+            ActorStatusApplierPlan {
+                descriptor_index: 0x000b,
+                skip_reason: None,
+                transformed_magnitude_word_12: 20,
+                child_application: Some(ActorStatusChildApplication::CreateChild {
+                    child_effect: SpawnEffectSpec {
+                        word_08: 0x0030,
+                        word_0a: ADVENTURE_EFFECT_CALLBACK_CHARMED_RANDOM_STEP_SELECTOR,
+                        word_0e: 0x03fe,
+                        word_10: 0,
+                        word_12: 20,
+                    },
+                    owned_actor_state_mask_2d: 0,
+                    owned_actor_status_mask_30: 0,
+                }),
+                removal_schedule: Some(ActorStatusRemovalSchedule {
+                    event_kind_word_0c: STATUS_APPLIER_NORMAL_REMOVAL_EVENT_KIND,
+                    delay_ticks_word_14: 10_000,
+                    extension_decrement_word_1a: 0,
+                }),
+                dos_return: 0,
+            }
+        );
+    }
+
+    #[test]
+    fn actor_status_applier_no_duplicate_child_returns_before_status_tail() {
+        assert_eq!(
+            plan_actor_status_applier(
+                0,
+                0x809c,
+                0,
+                20,
+                HEX_HALLUCINATION_STATUS_APPLIER_DESCRIPTOR,
+                Some(7),
+            ),
+            ActorStatusApplierPlan {
+                descriptor_index: 0x009c,
+                skip_reason: None,
+                transformed_magnitude_word_12: 3,
+                child_application: Some(ActorStatusChildApplication::ExistingChildNoOp {
+                    child_kind_word_08: 0x0096,
+                    existing_child_record_index: 7,
+                }),
+                removal_schedule: None,
+                dos_return: 0,
+            }
+        );
+    }
+
+    #[test]
+    fn actor_status_applier_extension_reuses_child_and_schedules_ae_event() {
+        let descriptor = ActorStatusApplierDescriptor {
+            flags_word_09: STATUS_APPLIER_FLAG_EXTEND_EXISTING_CHILD,
+            child_parameter_word_0b: 0x2222,
+            child_kind_word_15: 0x0044,
+            actor_flag_or_effect_code_word_17: 0x0418,
+            timer_scale_word_19: 5,
+            child_callback_selector_word_1f: 0,
+        };
+
+        assert_eq!(
+            plan_actor_status_applier(0, 0x8044, 0, 6, descriptor, Some(3)),
+            ActorStatusApplierPlan {
+                descriptor_index: 0x0044,
+                skip_reason: None,
+                transformed_magnitude_word_12: 6,
+                child_application: Some(ActorStatusChildApplication::ExtendExistingChild {
+                    child_kind_word_08: 0x0044,
+                    existing_child_record_index: 3,
+                    added_magnitude_word_12: 6,
+                }),
+                removal_schedule: Some(ActorStatusRemovalSchedule {
+                    event_kind_word_0c: STATUS_APPLIER_EXTEND_REMOVAL_EVENT_KIND,
+                    delay_ticks_word_14: 30,
+                    extension_decrement_word_1a: 6,
+                }),
+                dos_return: 0,
+            }
+        );
+    }
+
+    #[test]
+    fn actor_status_applier_skips_timer_for_trigger_or_descriptor_skip_flags() {
+        let descriptor = ActorStatusApplierDescriptor {
+            flags_word_09: STATUS_APPLIER_FLAG_SKIP_TIMER_SCHEDULING,
+            child_parameter_word_0b: 0,
+            child_kind_word_15: 0x0044,
+            actor_flag_or_effect_code_word_17: 0x0418,
+            timer_scale_word_19: 5,
+            child_callback_selector_word_1f: 0,
+        };
+        assert_eq!(
+            plan_actor_status_applier(0, 0x8044, 0, 6, descriptor, None).removal_schedule,
+            None
+        );
+
+        let descriptor = ActorStatusApplierDescriptor {
+            flags_word_09: 0,
+            ..descriptor
+        };
+        assert_eq!(
+            plan_actor_status_applier(
+                0,
+                0x8044,
+                STATUS_APPLIER_TRIGGER_FLAG_SKIP_TIMER_SCHEDULING,
+                6,
+                descriptor,
+                None,
+            )
+            .removal_schedule,
+            None
+        );
+    }
+
+    #[test]
+    fn actor_status_applier_preserves_original_word_arithmetic() {
+        assert_eq!(
+            actor_status_applier_magnitude_word_12(
+                STATUS_APPLIER_FLAG_DURATION_DIVIDE_BY_TEN_PLUS_ONE
+                    | STATUS_APPLIER_FLAG_DURATION_TIMES_FOUR
+                    | STATUS_APPLIER_FLAG_NEGATE_DURATION,
+                20,
+            ),
+            (-12i16) as u16
+        );
+        assert_eq!(
+            actor_status_applier_timer_delay_word_14(500, 200),
+            100_000u32 as u16
+        );
+    }
+
+    #[test]
+    fn actor_status_applier_inactive_and_sentinel_paths_return_one() {
+        assert_eq!(
+            plan_actor_status_applier(
+                RECORD_FLAG_DISABLED,
+                0x809c,
+                0,
+                20,
+                HEX_HALLUCINATION_STATUS_APPLIER_DESCRIPTOR,
+                None,
+            )
+            .skip_reason,
+            Some(ActorStatusApplierSkipReason::SourceActorInactive)
+        );
+        assert_eq!(
+            plan_actor_status_applier(
+                0,
+                0x809c,
+                0x0080,
+                20,
+                HEX_HALLUCINATION_STATUS_APPLIER_DESCRIPTOR,
+                None,
+            ),
+            ActorStatusApplierPlan {
+                descriptor_index: 0x009c,
+                skip_reason: Some(ActorStatusApplierSkipReason::TriggeringEffectSentinel),
+                transformed_magnitude_word_12: 3,
+                child_application: None,
+                removal_schedule: None,
+                dos_return: 1,
+            }
         );
     }
 

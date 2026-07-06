@@ -2722,7 +2722,16 @@ translation.
     0x0030`, copies descriptor word `+0x17 == 0x03fe` into child effect-score
     code `+0x0e`, uses damage multiplier/timer scale `+0x19 == 500`, and
     installs callback selector `+0x1f == 37` (charmed random step) without
-    ORing actor `+0x2d`/`+0x30` flags.
+    ORing actor `+0x2d`/`+0x30` flags. The
+    `qmajik::game::trace::plan_actor_status_applier` trace helper now captures
+    the child and timer plan: descriptor `word +0x08` is masked with `0x7fff`,
+    ordinary status schedules a
+    `041d:26de` event kind `0x008e`, extension status (`descriptor +0x09 &
+    0x0002`) schedules event kind `0x00ae` and carries the added magnitude in
+    event word `+0x1a`, and either triggering-effect `+0x0c & 0x0008` or
+    descriptor `+0x09 & 0x0008` suppresses timer scheduling. This scheduled
+    removal path is separate from selector-143 timed-status decay, which decays
+    child `word +0x12` directly.
   - `33785` (DS `50d9`, 117B): fog-cloud callback selector 176. It skips inactive
     actors and sentinel trigger effects, rolls `one_to(4)` and emits no text on
     roll `1`; for the current actor only, it rolls `one_to(10)` and prints either
