@@ -4225,3 +4225,10 @@ category (addresses confirmed non-game by segment/opcode class):
     matching-level page (`spell transcribed`; `cannot copy a spell onto
     itself`; `no spellbook to copy to`). Weave (sub-cb 83, `0x313B4`, the gem
     spell-weaving path) is the remaining transcription-family leaf.
+
+  - **cb83 weave (`0x313B4`) — decoded and wired.** Scans the held items for
+    GEMS (`no gem in hand!` `50d9:0x2b6`, `which gem? ` `0x2c6`); a gem with
+    flag `+0x10 & 0x20` refuses (`gem has spells on it already ` `0x2da`);
+    then the spellbook scan picks the spell to weave. LIVE: the gem →
+    spell prompt chain marks the gem woven (`+0x10 |= 0x20`) and records the
+    kind-`0x8000|idx` spell child on it at the caster's power.

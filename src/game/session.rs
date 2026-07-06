@@ -585,6 +585,27 @@ impl Session {
                 self.stage = Stage::Play;
                 self.drain_sound_effects(Vec::new())
             }
+            CastPromptPayload::WeaveGem { gem } => match self.game.weave_spell_prompt(gem) {
+                Ok(prompt) => {
+                    self.cast_menu = Some(prompt);
+                    self.stage = Stage::CastMenu;
+                    Vec::new()
+                }
+                Err(outcome) => {
+                    self.status = outcome.message;
+                    self.stage = Stage::Play;
+                    self.drain_sound_effects(Vec::new())
+                }
+            },
+            CastPromptPayload::WeaveSpell {
+                gem,
+                descriptor_index,
+            } => {
+                let outcome = self.game.weave_spell_onto_gem(gem, descriptor_index);
+                self.status = outcome.message;
+                self.stage = Stage::Play;
+                self.drain_sound_effects(Vec::new())
+            }
             CastPromptPayload::Standoff { victim, distance } => {
                 let outcome = self.game.set_standoff_distance(victim, distance);
                 self.status = outcome.message;

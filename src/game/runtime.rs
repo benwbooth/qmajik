@@ -1399,6 +1399,15 @@ pub enum CastPromptPayload {
         spell: usize,
         destination_book: usize,
     },
+    /// Weave: the gem to receive the spell.
+    WeaveGem {
+        gem: usize,
+    },
+    /// Weave: the spell woven onto the chosen gem.
+    WeaveSpell {
+        gem: usize,
+        descriptor_index: u16,
+    },
     /// cb71 `move where?` — the destination tile (an actor's tile or the
     /// caster's own).
     TelekineseDestination {
@@ -2828,6 +2837,34 @@ impl Game {
                 options,
             });
         }
+        // cb111 weave (`sub-cb 83, 0x313B4`): pick a held GEM (`no gem in
+        // hand!` / `which gem? `), refuse one already woven (`+0x10 & 0x20`,
+        // `gem has spells on it already `), then weave a spellbook spell onto
+        // it.
+        if descriptor.effect_callback_selector == 111
+            && descriptor.touch_actor_callback_selector == 83
+        {
+            self.queued_status_messages.push(message);
+            let gems: Vec<CastPromptOption> = self
+                .inventory
+                .iter()
+                .enumerate()
+                .filter(|(_, item)| item.kind == 7 || item.name.contains("gem"))
+                .map(|(gem, item)| CastPromptOption {
+                    payload: CastPromptPayload::WeaveGem { gem },
+                    label: item.display_name(),
+                })
+                .collect();
+            if gems.is_empty() {
+                self.creature_turns(1);
+                return CastCommandStep::Blocked(CommandOutcome::blocked("no gem in hand!"));
+            }
+            return CastCommandStep::Prompt(CastPrompt {
+                step: CastPromptStep::Touch,
+                prompt: "which gem? ",
+                options: gems,
+            });
+        }
         // cb157 teleport group (`0x28176`): gather the caster's group — every
         // actor mastered to it (`34f9:0b66` walks the actor list collecting
         // up to 24 followers) — and relocate each through the shared random
@@ -3990,6 +4027,73 @@ impl Game {
         CommandOutcome {
             acted: false,
             message: "spell transcribed".to_string(),
+        }
+    }
+
+    /// Weave step 2: the spell list to weave onto the chosen gem.
+    pub fn weave_spell_prompt(&self, gem: usize) -> Result<CastPrompt, CommandOutcome> {
+        if self
+            .inventory
+            .get(gem)
+            .map(|item| item.inventory_flags & 0x20 != 0)
+            .unwrap_or(true)
+        {
+            return Err(CommandOutcome::blocked("gem has spells on it already "));
+        }
+        let mut options = Vec::new();
+        for item in &self.inventory {
+            let Some(spellbook) = item.spellbook.as_ref() else {
+                continue;
+            };
+            for page in &spellbook.pages {
+                for entry in &page.spells {
+                    let label = actor_status_effect_template_by_descriptor_index(
+                        entry.descriptor_index as i16,
+                    )
+                    .and_then(|d| d.spell_name)
+                    .map(|name| name.trim_start().to_string())
+                    .unwrap_or_default();
+                    options.push(CastPromptOption {
+                        payload: CastPromptPayload::WeaveSpell {
+                            gem,
+                            descriptor_index: entry.descriptor_index,
+                        },
+                        label,
+                    });
+                }
+            }
+        }
+        if options.is_empty() {
+            return Err(CommandOutcome::blocked("no pages in spellbook!"));
+        }
+        Ok(CastPrompt {
+            step: CastPromptStep::Spell,
+            prompt: "which spell?",
+            options,
+        })
+    }
+
+    /// Weave step 3: mark the gem woven (`+0x10 |= 0x20`) and record the
+    /// spell child on it.
+    pub fn weave_spell_onto_gem(&mut self, gem: usize, descriptor_index: u16) -> CommandOutcome {
+        let Some(item) = self.inventory.get_mut(gem) else {
+            return CommandOutcome::blocked("no gem in hand!");
+        };
+        item.inventory_flags |= 0x20;
+        item.child_effects.push(StackableItemChildEffectRecord {
+            next_child_effect_record: None,
+            previous_child_effect_record: None,
+            effect_kind: 0x8000 | descriptor_index,
+            callback_selector: 0,
+            effect_flags: 0,
+            effect_code: 0,
+            effect_parameter: 0,
+            effect_magnitude: self.actors[self.player].save_stat as u16,
+        });
+        self.creature_turns(1);
+        CommandOutcome {
+            acted: false,
+            message: "the gem glows briefly".to_string(),
         }
     }
 
