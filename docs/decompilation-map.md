@@ -4254,3 +4254,14 @@ category (addresses confirmed non-game by segment/opcode class):
     `EMPTY_RECORD_REMOVAL_RENDER_CODE`) erasing the actor's old screen
     presence — not the placement. The runtime teleports now roll the exact
     one_to(0x63)/one_to(0x31) distribution.
+
+  - **The monster tactical bank entries — decoded and confirmed equivalent.**
+    strike `0x8059` → cb11 (`0x2C5B0`): confusion child (kind `0x89`) check
+    randomizing the strike direction (`one_to(9)` rejecting 5), then the
+    melee executor `127b:0c00` — the runtime's adjacent-melee path, with the
+    confused case already intercepted earlier per the decoded turn order.
+    move-to-target `0x8061` → cb12 (`0x28605`): confusion check then the
+    pursue-step executor `2844:06c1` — the runtime's pursuit path. run-away
+    `0x8062` → cb51 (`0x28B44`) — the flee behavior the trace-modeled
+    running-away system already implements. The tactical bank traversal is
+    therefore behaviorally covered by the wired melee/pursue/flee paths.
