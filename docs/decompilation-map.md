@@ -4770,3 +4770,12 @@ category (addresses confirmed non-game by segment/opcode class):
     changing-seed segment, with the normalization scan as the shared final
     pass. The walk being stream-exact anchors the feature layer's entry
     seed — the same converge-the-prefix method applies from write #1443.
+
+  - **Feature-layer entry accounting.** From the (verified-identical) walk
+    exit seed, the original consumes 795 draws before its first
+    feature-phase floor-2 write — the room-placement phase (word6-6 writes,
+    positions/sizes/kinds) consumes heavily before any floor appears. The
+    converge instrument therefore extends to log word6-6 writes (rooms) on
+    both sides next; the room phase reconciles first, then the connector
+    carves, with the constant-seed normalization scan as the anchor at the
+    end.
