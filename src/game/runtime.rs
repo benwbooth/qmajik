@@ -732,9 +732,43 @@ pub const ACTOR_STATUS_CURRENT_ACTOR_NOTICE: u8 = 0x04;
 /// Actor status flag byte (`+0x30`): blindness.
 pub const ACTOR_STATUS_BLIND: u8 = 0x80;
 
-/// cb36 template `0x809c`: attach child kind `0x0096` and set
-/// [`ACTOR_STATE_CONFUSED_HALLUCINATING`].
-const HEX_HALLUCINATION_CHILD_KIND: u16 = 0x0096;
+const EFFECT_TEMPLATE_FLAG_REUSE_EXISTING_CHILD: u16 = 0x1000;
+const EFFECT_TEMPLATE_FLAG_SUPPRESS_CHILD_PARAMETER: u16 = 0x0100;
+const EFFECT_TEMPLATE_FLAG_DURATION_DIVIDE_BY_TEN_PLUS_ONE: u16 = 0x0040;
+const EFFECT_TEMPLATE_FLAG_DURATION_TIMES_FOUR: u16 = 0x0020;
+const EFFECT_TEMPLATE_FLAG_NEGATE_DURATION: u16 = 0x0080;
+const EFFECT_TEMPLATE_FLAG_SET_ACTOR_STATE_FLAGS: u16 = 0x4000;
+const EFFECT_TEMPLATE_FLAG_SET_ACTOR_STATUS_FLAGS: u16 = 0x8000;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+struct ActorStatusEffectTemplate {
+    /// Spell/effect descriptor index in the `4ca5` stride-33 table.
+    descriptor_index: u16,
+    /// Descriptor word `+0x09`, tested by `2fc35`.
+    flags: u16,
+    /// Descriptor word `+0x15`, copied into child word `+0x08`.
+    child_kind: u16,
+    /// Descriptor word `+0x0b`, copied into child word `+0x10` unless suppressed.
+    child_parameter: u16,
+    /// Descriptor byte `+0x17`, ORed into actor `+0x2d` or `+0x30`.
+    actor_flag_mask: u8,
+    /// Descriptor word `+0x1f`, copied into child callback word `+0x0a`.
+    child_callback_selector: u16,
+}
+
+/// cb36 template `0x809c`: flags `0x5440`, child kind `0x0096`,
+/// parameter `0x1009`, actor state mask `0x10`, and callback selector `0`.
+const HEX_HALLUCINATION_STATUS_TEMPLATE: ActorStatusEffectTemplate = ActorStatusEffectTemplate {
+    descriptor_index: 0x009c,
+    flags: EFFECT_TEMPLATE_FLAG_SET_ACTOR_STATE_FLAGS
+        | EFFECT_TEMPLATE_FLAG_REUSE_EXISTING_CHILD
+        | 0x0400
+        | EFFECT_TEMPLATE_FLAG_DURATION_DIVIDE_BY_TEN_PLUS_ONE,
+    child_kind: 0x0096,
+    child_parameter: 0x1009,
+    actor_flag_mask: ACTOR_STATE_CONFUSED_HALLUCINATING,
+    child_callback_selector: 0,
+};
 const FOG_MESSAGE_ROLL_LIMIT: u16 = 4;
 const FOG_MESSAGE_SKIP_ROLL: u16 = 1;
 const COMMAND_CONFUSION_CHILD_EFFECT_KIND: u16 = 0x0089;
@@ -1596,42 +1630,16 @@ impl Game {
     }
 
     /// cb36 hex (`0x2FC35`): a curse that deals the generic effect damage tail and
-    /// applies the template-`0x809c` hallucination/confusion status. That template has
-    /// flags `0x5440`: OR actor `+0x2d` with `0x10`, attach child kind `0x0096`, and
-    /// use duration `M/10+1`.
+    /// applies the template-`0x809c` hallucination/confusion status. The descriptor
+    /// row has flags `0x5440`: OR actor `+0x2d` with `0x10`, attach or extend child
+    /// kind `0x0096`, copy parameter `0x1009`, and use magnitude `M/10+1`.
     fn effect_spell_hex(&mut self, die: i16, m: i16) -> String {
         let Some(t) = self.nearest_visible_monster() else {
             return "there is no target in sight".to_string();
         };
         let dmg = (die as i32 * m as i32 / 20).clamp(1, i16::MAX as i32) as i16;
         let name = self.actor_display_name(t);
-        let duration = (m / 10 + 1).max(1);
-        let target = &mut self.actors[t];
-        target.state_flags |= ACTOR_STATE_CONFUSED_HALLUCINATING;
-        if let Some(effect) = target
-            .child_effects
-            .iter_mut()
-            .find(|e| e.kind == HEX_HALLUCINATION_CHILD_KIND)
-        {
-            effect.magnitude = effect.magnitude.saturating_add(duration);
-            if effect.duration >= 0 {
-                effect.duration = effect.duration.saturating_add(duration);
-            }
-            effect.state_flags_to_clear |= ACTOR_STATE_CONFUSED_HALLUCINATING;
-        } else {
-            target.child_effects.push(ChildEffect {
-                kind: HEX_HALLUCINATION_CHILD_KIND,
-                callback_selector: 0,
-                pending_target_record_index: None,
-                active_target_record_index: None,
-                code: 0,
-                parameter: 0,
-                magnitude: duration,
-                duration,
-                state_flags_to_clear: ACTOR_STATE_CONFUSED_HALLUCINATING,
-                status_flags_to_clear: 0,
-            });
-        }
+        self.apply_actor_status_effect_template(t, HEX_HALLUCINATION_STATUS_TEMPLATE, m);
         self.actors[t].hit_points -= dmg;
         if self.actors[t].hit_points <= 0 {
             let death = self.resolve_actor_death(self.player, t);
@@ -1641,8 +1649,9 @@ impl Game {
         }
     }
 
-    /// cb176 fog cloud (`0x33785`): one in four calls emits no player-facing text;
-    /// otherwise the current actor sees one of the two original strings.
+    /// cb176 fog cloud (`0x33785`): message-only. One in four calls emits no
+    /// player-facing text; otherwise the current actor sees one of the two original
+    /// strings. The routine does not write actor status flags or child effects.
     fn effect_spell_fog(&mut self) -> String {
         if self.rng.one_to(FOG_MESSAGE_ROLL_LIMIT) == FOG_MESSAGE_SKIP_ROLL {
             return String::new();
@@ -1652,6 +1661,84 @@ impl Game {
         } else {
             "a deep fog rises up!".to_string()
         }
+    }
+
+    fn actor_status_template_magnitude(flags: u16, triggering_magnitude: i16) -> i16 {
+        let mut magnitude = if flags & EFFECT_TEMPLATE_FLAG_DURATION_DIVIDE_BY_TEN_PLUS_ONE != 0 {
+            triggering_magnitude / 10 + 1
+        } else {
+            triggering_magnitude
+        };
+        if flags & EFFECT_TEMPLATE_FLAG_DURATION_TIMES_FOUR != 0 {
+            magnitude = magnitude.saturating_mul(4);
+        }
+        if flags & EFFECT_TEMPLATE_FLAG_NEGATE_DURATION != 0 {
+            magnitude = magnitude.saturating_neg();
+        }
+        magnitude
+    }
+
+    fn apply_actor_status_effect_template(
+        &mut self,
+        actor_index: usize,
+        template: ActorStatusEffectTemplate,
+        triggering_magnitude: i16,
+    ) {
+        let magnitude = Self::actor_status_template_magnitude(template.flags, triggering_magnitude);
+        let mut state_flags_to_clear = 0;
+        let mut status_flags_to_clear = 0;
+        let effect_code = if template.flags & EFFECT_TEMPLATE_FLAG_SET_ACTOR_STATE_FLAGS != 0 {
+            self.actors[actor_index].state_flags |= template.actor_flag_mask;
+            state_flags_to_clear = template.actor_flag_mask;
+            0
+        } else if template.flags & EFFECT_TEMPLATE_FLAG_SET_ACTOR_STATUS_FLAGS != 0 {
+            self.actors[actor_index].status_flags |= template.actor_flag_mask;
+            status_flags_to_clear = template.actor_flag_mask;
+            0
+        } else {
+            u16::from(template.actor_flag_mask)
+        };
+        let parameter = if template.flags & EFFECT_TEMPLATE_FLAG_SUPPRESS_CHILD_PARAMETER != 0 {
+            0
+        } else {
+            template.child_parameter
+        };
+
+        let actor = &mut self.actors[actor_index];
+        if template.flags & EFFECT_TEMPLATE_FLAG_REUSE_EXISTING_CHILD != 0 {
+            if let Some(effect) = actor
+                .child_effects
+                .iter_mut()
+                .find(|effect| effect.kind == template.child_kind)
+            {
+                effect.magnitude = effect.magnitude.saturating_add(magnitude);
+                if effect.duration >= 0 {
+                    effect.duration = effect.duration.saturating_add(magnitude);
+                }
+                effect.state_flags_to_clear |= state_flags_to_clear;
+                effect.status_flags_to_clear |= status_flags_to_clear;
+                if effect.parameter == 0 {
+                    effect.parameter = parameter;
+                }
+                if effect.callback_selector == 0 {
+                    effect.callback_selector = template.child_callback_selector;
+                }
+                return;
+            }
+        }
+
+        actor.child_effects.push(ChildEffect {
+            kind: template.child_kind,
+            callback_selector: template.child_callback_selector,
+            pending_target_record_index: None,
+            active_target_record_index: None,
+            code: effect_code,
+            parameter,
+            magnitude,
+            duration: magnitude,
+            state_flags_to_clear,
+            status_flags_to_clear,
+        });
     }
 
     /// cb84 thief steal (`0x2ADE5`): `roll(100) < skill` to lift an item from the
@@ -5560,9 +5647,12 @@ mod tests {
         let effect = target
             .child_effects
             .iter()
-            .find(|e| e.kind == HEX_HALLUCINATION_CHILD_KIND)
+            .find(|e| e.kind == HEX_HALLUCINATION_STATUS_TEMPLATE.child_kind)
             .expect("hex hallucination child");
+        assert_eq!(HEX_HALLUCINATION_STATUS_TEMPLATE.descriptor_index, 0x009c);
         assert_eq!(effect.code, 0);
+        assert_eq!(effect.parameter, 0x1009);
+        assert_eq!(effect.callback_selector, 0);
         assert_eq!(effect.duration, 3);
         assert_eq!(effect.magnitude, 3);
         assert_eq!(
@@ -5577,7 +5667,7 @@ mod tests {
         let mut c = ActorRecord::at(game.player().x, game.player().y, CREATURE_ACTOR_TYPE);
         c.state_flags = ACTOR_STATE_CONFUSED_HALLUCINATING;
         c.child_effects.push(ChildEffect {
-            kind: HEX_HALLUCINATION_CHILD_KIND,
+            kind: HEX_HALLUCINATION_STATUS_TEMPLATE.child_kind,
             callback_selector: 0,
             pending_target_record_index: None,
             active_target_record_index: None,
@@ -5597,6 +5687,72 @@ mod tests {
             0
         );
         assert!(game.actors[1].child_effects.is_empty());
+    }
+
+    #[test]
+    fn status_template_can_own_actor_status_flag_until_expiry() {
+        let mut game = Game::new_level(0x1234);
+        let blind_template = ActorStatusEffectTemplate {
+            descriptor_index: 0x0bad,
+            flags: EFFECT_TEMPLATE_FLAG_SET_ACTOR_STATUS_FLAGS
+                | EFFECT_TEMPLATE_FLAG_DURATION_DIVIDE_BY_TEN_PLUS_ONE,
+            child_kind: 0xbeef,
+            child_parameter: 0x2222,
+            actor_flag_mask: ACTOR_STATUS_BLIND,
+            child_callback_selector: 0,
+        };
+
+        game.apply_actor_status_effect_template(game.player, blind_template, 20);
+
+        assert_ne!(
+            game.actors[game.player].status_flags & ACTOR_STATUS_BLIND,
+            0
+        );
+        let effect = game.actors[game.player]
+            .child_effects
+            .iter()
+            .find(|effect| effect.kind == 0xbeef)
+            .expect("blind status child");
+        assert_eq!(effect.parameter, 0x2222);
+        assert_eq!(effect.magnitude, 3);
+        assert_eq!(effect.duration, 3);
+        assert_eq!(effect.status_flags_to_clear, ACTOR_STATUS_BLIND);
+
+        game.tick_effects();
+        assert_ne!(
+            game.actors[game.player].status_flags & ACTOR_STATUS_BLIND,
+            0
+        );
+        game.tick_effects();
+        game.tick_effects();
+
+        assert_eq!(
+            game.actors[game.player].status_flags & ACTOR_STATUS_BLIND,
+            0
+        );
+        assert!(game.actors[game.player]
+            .child_effects
+            .iter()
+            .all(|effect| effect.kind != 0xbeef));
+    }
+
+    #[test]
+    fn fog_spell_is_message_only_and_does_not_blind_player() {
+        let mut game = Game::new_level(0x1234);
+        let status_flags_before = game.actors[game.player].status_flags;
+        let child_count_before = game.actors[game.player].child_effects.len();
+
+        let _ = game.effect_spell_fog();
+
+        assert_eq!(game.actors[game.player].status_flags, status_flags_before);
+        assert_eq!(
+            game.actors[game.player].status_flags & ACTOR_STATUS_BLIND,
+            0
+        );
+        assert_eq!(
+            game.actors[game.player].child_effects.len(),
+            child_count_before
+        );
     }
 
     #[test]

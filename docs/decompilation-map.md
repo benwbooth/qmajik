@@ -2638,12 +2638,16 @@ translation.
     0x80` (inactive → skip), then the effect body. Same `+0x2d & 0x80` gate as
     `25ae4`/`247b2`. For the hex/hallucination template at `4ca5:[0x809c]`
     (stride-33 entry 156), flags `0x5440` compute duration `effect.+0x12/10+1`,
-    OR actor `+0x2d` with template byte `+0x17 == 0x10`, and attach child kind
-    `+0x15 == 0x0096` so the timed child owns clearing the hallucination flag.
+    OR actor `+0x2d` with template byte `+0x17 == 0x10`, and attach or extend
+    child kind `+0x15 == 0x0096` with parameter `+0x0b == 0x1009`, zero effect
+    score code, zero callback selector, and magnitude equal to that computed
+    duration so the child owns clearing the hallucination flag.
   - `33785` (DS `50d9`, 117B): fog-cloud callback selector 176. It skips inactive
     actors and sentinel trigger effects, rolls `one_to(4)` and emits no text on
     roll `1`; for the current actor only, it rolls `one_to(10)` and prints either
-    `the fog obscures your vision!` (`<6`) or `a deep fog rises up!`.
+    `the fog obscures your vision!` (`<6`) or `a deep fog rises up!`. This routine
+    does not write actor status flags or attach child effects; the visible fog
+    message is the effect in this callback.
   - `08063` (DS `409f`, 831B): map-gen body — random `service(3eff:001e) % 0x14
     (20)` compared against `0x13`, driving grid placement. The `% 20` bound is
     gameplay logic; placement is a boundary.
