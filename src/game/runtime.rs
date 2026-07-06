@@ -5455,7 +5455,17 @@ impl Game {
         let Some(t) = self.nearest_visible_monster() else {
             return "there is no target in sight".to_string();
         };
-        let item = self.inventory.remove(index);
+        // The stackable split (`127b:3d86` via throw_split_stackable_item):
+        // a stack with count > 1 throws a SINGLE unit — the source stack
+        // decrements and stays in the pack.
+        let item = if self.inventory[index].quantity > 1 {
+            self.inventory[index].quantity -= 1;
+            let mut unit = self.inventory[index].clone();
+            unit.quantity = 1;
+            unit
+        } else {
+            self.inventory.remove(index)
+        };
         let iname = item.display_name();
         // The hand-twitch check (plan_throw_whole_item_preparation):
         // a roll above the thrower's combat-power score fumbles the throw.
