@@ -1024,7 +1024,10 @@ pub fn run(source_dir: impl AsRef<Path>, scale: u32) -> Result<(), String> {
                             // Commands acting on features absent from this single
                             // fixed level — recognized with a faithful reply.
                             'C' => session.status = "you pray; the gods make no reply".to_string(),
-                            'o' => session.status = "there is nothing here to operate".to_string(),
+                            'o' => {
+                                let outcome = session.game.operate_command();
+                                session.status = outcome.message;
+                            }
                             'B' => session.status = "there is nothing to bash".to_string(),
                             'k' => session.status = "you kick at the empty air".to_string(),
                             'j' => {

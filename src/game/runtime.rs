@@ -4965,6 +4965,72 @@ impl Game {
         format!("you carry {carried} items and wear {worn}")
     }
 
+    /// The `operate` command (`0x180B1`): finds the on-tile (or adjacent)
+    /// operable item (chest/cover); a kind-0x57 LOCK child gates it — a key
+    /// in the pack unlocks (`you use the key in your hand` / `you unlock
+    /// it!`, `4ba1:0x2da/0x2f7`), a picklock works only for a Thief
+    /// (`you use the picklock in your hand`, `not being a Thief, you have
+    /// no luck`, `0x31a/0x33c`), otherwise `it is locked` + `it will not
+    /// unlock!` (`0x2cd/0x306`); open/close toggles the state child with
+    /// `you open the X` / `you close the X` (`0x360/0x371`).
+    pub fn operate_command(&mut self) -> CommandOutcome {
+        let (px, py) = (self.actors[self.player].x, self.actors[self.player].y);
+        let target = self.floor_items.iter().position(|&(x, y, ref item)| {
+            (x as i32 - px as i32).abs() <= 1
+                && (y as i32 - py as i32).abs() <= 1
+                && matches!(item.glyph, 0x26 | 0x7b)
+        });
+        let Some(index) = target else {
+            return CommandOutcome::blocked("nothing to operate");
+        };
+        let locked = self.floor_items[index]
+            .2
+            .child_effects
+            .iter()
+            .any(|effect| effect.effect_kind == 0x0057);
+        if locked {
+            let has_key = self.inventory.iter().any(|item| item.name.contains("key"));
+            let has_picklock = self
+                .inventory
+                .iter()
+                .any(|item| item.name.contains("picklock") || item.name == "tool");
+            if has_key {
+                self.floor_items[index]
+                    .2
+                    .child_effects
+                    .retain(|effect| effect.effect_kind != 0x0057);
+                return CommandOutcome::acted(
+                    "you use the key in your hand  you unlock it!".to_string(),
+                );
+            }
+            if has_picklock {
+                if self.player_class_name() == "thief" {
+                    self.floor_items[index]
+                        .2
+                        .child_effects
+                        .retain(|effect| effect.effect_kind != 0x0057);
+                    return CommandOutcome::acted(
+                        "you use the picklock in your hand  you unlock it!".to_string(),
+                    );
+                }
+                return CommandOutcome::blocked(
+                    "you use the picklock in your hand  not being a Thief, you have no luck",
+                );
+            }
+            return CommandOutcome::blocked("it is locked  it will not unlock!");
+        }
+        let item = &mut self.floor_items[index].2;
+        item.state ^= 1;
+        let name = item.name.clone();
+        let message = if item.state & 1 != 0 {
+            format!("you open the {name}")
+        } else {
+            format!("you close the {name}")
+        };
+        self.creature_turns(self.actors[self.player].move_delay.max(1) as u16);
+        CommandOutcome::acted(message)
+    }
+
     /// The `jump` command (`0x1A168`): flying/levitated refuse; confusion
     /// randomizes the direction (`one_to(9)`, rejecting 5); sound 6;
     /// `one_to(20) < 11` reads `Whoosh!!!`; `one_to(20) < 3` strains (child

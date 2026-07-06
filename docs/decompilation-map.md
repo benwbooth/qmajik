@@ -4522,3 +4522,14 @@ category (addresses confirmed non-game by segment/opcode class):
     `which direction?` and leaps with the decoded distance rule —
     `you leap some distance!` / `you don't jump very far`. Remaining command
     stubs to decode next: operate (locks/keys/picklocks), bash, kick.
+
+  - **The OPERATE command (`0x180B1`) — decoded flow wired (was a stub).**
+    Finds the on-tile/adjacent operable item; a kind-0x57 LOCK child gates:
+    key -> `you use the key in your hand  you unlock it!`; picklock ->
+    Thief-only (`not being a Thief, you have no luck`); neither ->
+    `it is locked  it will not unlock!`; unlocked -> the open/close state
+    toggle (`you open the X` / `you close the X`, state children via
+    `041d:2ce5` + create — modeled as the item state bit). The chest
+    factory's lock-child assignment (which chests spawn locked, contents
+    access when open) remains for the factory decode; bash and kick remain
+    stubbed.
