@@ -4800,3 +4800,13 @@ category (addresses confirmed non-game by segment/opcode class):
     pre-check sets a touches-corridor flag (bp-0x2). The Rust's
     single-pass room fill must become this quadrant rasterizer (exact
     si/di iteration order to read next) for the room phase to converge.
+
+  - **The disk feature's parameters (`0x8063`).** radius = `rand % 10 + 10`
+    (10..19); a depth gate `rand % 0x1e < depth` sets a special-fill flag
+    (deeper levels get the variant); the fill loops si (outer, from 0) and
+    di (inner, from 0) computing `si*si + di*di` against the radius (the
+    disk equation — exact comparison operator to confirm) and fills the
+    four quadrant points per pass through the room-cell setter. This is
+    the shape whose first write landed at (6,6) on both sides — the Rust
+    disk must adopt: the two entry rolls in this order, the si/di loop
+    orientation, the quadrant fill per point, and value 6.
