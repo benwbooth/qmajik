@@ -8140,8 +8140,10 @@ impl Game {
         self.cal_hour += 1;
         if self.cal_hour == 0x13 {
             self.calendar_messages.push("it is night".to_string());
+            self.nocturnal_shift(true);
         } else if self.cal_hour == 7 {
             self.calendar_messages.push("good morning".to_string());
+            self.nocturnal_shift(false);
         }
         if self.cal_hour <= 0x18 {
             return;
@@ -8152,8 +8154,7 @@ impl Game {
             self.calendar_messages.push("it is a new moon".to_string());
         } else if self.cal_day == 0xf {
             self.calendar_messages.push("it is full moon".to_string());
-            // The full-moon lycanthrope buff (`3ac8:1191`): the exact
-            // stat deltas are the pinned read.
+            self.full_moon_lycanthrope_buff();
         }
         if self.cal_day <= 0x1e {
             return;
@@ -8173,6 +8174,55 @@ impl Game {
         };
         if let Some(text) = season {
             self.calendar_messages.push(text.to_string());
+        }
+    }
+
+    /// The full-moon buff (`3ac8:1191` = `0x3BE11`): gated on depth >= 10
+    /// (`[4057:0x120]`); lycanthrope families (+0x27 in {0, 2, 0xd, 0xe})
+    /// carrying the kind-0x1c/mag-0x1b marker child `get hairier, faster
+    /// and stronger` — the buff raises attack power.
+    fn full_moon_lycanthrope_buff(&mut self) {
+        if self.depth < 10 {
+            return;
+        }
+        for i in 0..self.actors.len() {
+            if i == self.player || self.actors[i].hit_points <= 0 {
+                continue;
+            }
+            let family = self.actors[i].actor_variant;
+            if !matches!(family, 0 | 2 | 0xd | 0xe) {
+                continue;
+            }
+            let name = self.actor_display_name(i);
+            self.actors[i].attack_damage = self.actors[i].attack_damage.saturating_add(2);
+            self.calendar_messages
+                .push(format!("the {name}s gets hairier, faster and stronger!"));
+        }
+    }
+
+    /// The nightfall/dawn shift (`3ac8:13a5` = `0x3C025`): the nocturnal
+    /// family (+0x27 == 5) wakes at night (`opens his eyes!`) and falls
+    /// asleep at dawn (`falls asleep!`).
+    fn nocturnal_shift(&mut self, night: bool) {
+        for i in 0..self.actors.len() {
+            if i == self.player || self.actors[i].hit_points <= 0 {
+                continue;
+            }
+            if self.actors[i].actor_variant != 5 {
+                continue;
+            }
+            let name = self.actor_display_name(i);
+            if night {
+                if self.actors[i].state_flags & ACTOR_STATE_ASLEEP != 0 {
+                    self.actors[i].state_flags &= !ACTOR_STATE_ASLEEP;
+                    self.calendar_messages
+                        .push(format!("the {name}s opens his eyes!"));
+                }
+            } else if self.actors[i].state_flags & ACTOR_STATE_ASLEEP == 0 {
+                self.actors[i].state_flags |= ACTOR_STATE_ASLEEP;
+                self.calendar_messages
+                    .push(format!("the {name}s falls asleep!"));
+            }
         }
     }
 
