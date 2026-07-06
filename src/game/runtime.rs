@@ -5427,22 +5427,71 @@ impl Game {
         // The eat handler (`0x1C835`): the item's nutrition word adds to the
         // eater's kind-0x59 famine meter — `you are less hungry`.
         let mut fed = false;
+        let mut overfeed_message: Option<String> = None;
         if use_kind == ItemUse::Eat {
             let nutrition = item_nutrition(item.kind, item.variant, item.descriptor_index);
             if nutrition > 0 {
                 let player = self.player;
-                if let Some(effect) = self.actors[player]
+                let meter = if let Some(effect) = self.actors[player]
                     .child_effects
                     .iter_mut()
                     .find(|effect| effect.kind == ACTOR_DEATH_TAMED_STANDOFF_EFFECT_KIND)
                 {
                     effect.magnitude += nutrition;
                     fed = true;
+                    effect.magnitude
+                } else {
+                    0
+                };
+                // The eat handler's overfeed cascade (`0x1C934`..`0x1CA69`):
+                // meter > 0x258 (600): sound 17, `you choke over your food`,
+                // and `one_to(10) < 4` KILLS (`Who's Heimlich...?`,
+                // `0f48:1a4b`) else `you cough up the food`; meter > 0x1f4
+                // (500): `you are bloated from self-indulgence` and (deduped
+                // by kind 0x81) the pair {kind 0x81, code 0x3fe, mag 1,
+                // cb 134} + {kind 0x81, code 0x418, mag 1}.
+                if meter > 0x258 {
+                    self.queued_sound_selectors.push(17);
+                    overfeed_message = Some(if self.rng.one_to(10) < 4 {
+                        self.actors[player].hit_points = -1;
+                        "you choke over your food  Who's Heimlich...?".to_string()
+                    } else {
+                        "you choke over your food  you cough up the food".to_string()
+                    });
+                } else if meter > 0x1f4 {
+                    overfeed_message = Some("you are bloated from self-indulgence".to_string());
+                    let already = self.actors[player]
+                        .child_effects
+                        .iter()
+                        .any(|effect| effect.kind == 0x0081);
+                    if !already {
+                        let record_id = self.next_child_record_id;
+                        self.next_child_record_id += 2;
+                        for (code, magnitude, selector, id_offset) in
+                            [(0x03feu16, 1i16, 134u16, 0u32), (0x0418, 1, 0, 1)]
+                        {
+                            self.actors[player].child_effects.push(ChildEffect {
+                                kind: 0x0081,
+                                callback_selector: selector,
+                                pending_target_record_index: None,
+                                active_target_record_index: None,
+                                code,
+                                parameter: 0,
+                                magnitude,
+                                record_id: record_id + id_offset,
+                                status_companion: None,
+                                state_flags_to_clear: 0,
+                                status_flags_to_clear: 0,
+                            });
+                        }
+                    }
                 }
             }
         }
         let effect = self.dispatch_item_effect_callbacks(&item);
-        let message = if fed && effect.is_empty() {
+        let message = if let Some(overfeed) = overfeed_message {
+            format!("you {verb} the {name} — {overfeed}")
+        } else if fed && effect.is_empty() {
             format!("you {verb} the {name} — you are less hungry")
         } else if effect.is_empty() {
             format!("you {verb} the {name}")
@@ -7255,6 +7304,23 @@ impl Game {
                 }
                 effect.magnitude
             };
+            // cb134 (`0x1CAC1`): the kind-0x81 weakness recovers when the
+            // meter re-enters the healthy band 0x28..=0x1c2 — every 0x81
+            // child is removed with `the effects of food abuse wear off`.
+            if (0x28..=0x1c2).contains(&meter)
+                && self.actors[holder]
+                    .child_effects
+                    .iter()
+                    .any(|effect| effect.kind == 0x0081)
+            {
+                self.actors[holder]
+                    .child_effects
+                    .retain(|effect| effect.kind != 0x0081);
+                if holder == self.player {
+                    self.queued_status_messages
+                        .push("the effects of food abuse wear off".to_string());
+                }
+            }
             if meter < 10 {
                 self.actors[holder].hit_points -= 1;
                 if self.actors[holder].hit_points < 0 && holder != self.player {

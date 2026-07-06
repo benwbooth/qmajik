@@ -4495,3 +4495,15 @@ category (addresses confirmed non-game by segment/opcode class):
     (`one_to(20) < 0x11`). 0x3c..0x63: `you are hungry` (same gate).
     >= 0x64: quiet. The full hunger system now runs the original's exact
     ladder for every actor.
+
+  - **cb134 + the overfeed cascade — decoded and wired; the hunger system is
+    CLOSED.** cb134 (`0x1CAC1`): the kind-0x81 weakness recovers when the
+    famine meter re-enters the healthy band `0x28..=0x1c2` — every 0x81
+    child removes with `the effects of food abuse wear off` (`4c59:0x19a`).
+    The eat handler's overfeed cascade (`0x1C934`..`0x1CA69`): meter > 0x258
+    (600) — sound 17, `you choke over your food`, and `one_to(10) < 4`
+    KILLS (`Who's Heimlich...?`, `0f48:1a4b`) else `you cough up the food`;
+    meter > 0x1f4 (500) — `you are bloated from self-indulgence` (`it is
+    bloated` for pets) and the deduped kind-0x81 pair {code 0x3fe, mag 1,
+    cb 134} + {code 0x418, mag 1} (a move-delay-score penalty). Every
+    callback and branch of the hunger system is now decoded and wired.
