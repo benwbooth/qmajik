@@ -1365,11 +1365,10 @@ translation.
   `+30 & 0x04`.
 - `qmajik::game::runtime::Game::apply_actor_death_entry`: live runtime bridge for
   the `0f48:1a4b` death-entry slice. Player-caused kills now feed the defeated
-  actor record index, state flags, and body XP longword into
-  `plan_actor_death_entry`, so XP awards use the original wrapping dword add and
-  disabled actors are skipped. The defeated actor pending-target pair is not yet
-  represented in the live actor model, so the pet-mistreatment warning branch
-  remains a later bridge.
+  actor record index, state flags, pending tamed-target pair, and body XP
+  longword into `plan_actor_death_entry`, so XP awards use the original wrapping
+  dword add, disabled actors are skipped, and tamed/pet deaths follow the
+  recovered no-XP warning branch once those actor links are present.
 - `qmajik::game::runtime::Game::actor_death_visible_notice`: live runtime bridge
   for the `0f48:1b69` visible death-notice slice. Defeated actors now roll the
   original one-to-seven phrase selector through `plan_actor_death_visible_notice`;
@@ -1387,6 +1386,13 @@ translation.
   `death_remains_drop_type` for the original one-to-eight drop filter; the exact
   per-drop object creation remains a boundary, so the live item is still a
   generic visible corpse carrying the recovered drop-type byte as its variant.
+- `qmajik::game::runtime::Game::apply_actor_death_target_reference_cleanup`:
+  live runtime bridge for the `0f48:1e3f` death-time target cleanup. The live
+  actor model now carries typed versions of actor target pairs `+0x10/+0x12`
+  and pending tamed-target pairs `+0x0c/+0x0e`; death projects the actor/effect
+  vectors into `cleanup_actor_death_target_references`, then applies the
+  recovered cleared target links and tamed follow/standoff/one-targeting child
+  removals back to `ActorRecord` without preserving segmented pointers.
 - `qmajik::game::map::Position::is_playable`: translation of bounds check
   `09854`.
 - `qmajik::game::map::GameMap::new`: translation of the proven `041d3`

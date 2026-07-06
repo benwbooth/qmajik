@@ -12,10 +12,11 @@ use crate::game::combat::{
     MeleeAttackLoadout, MeleeHitAttemptContext,
 };
 use crate::game::death::{
-    apply_actor_death_special_defeat_player_flag_clear, death_remains_drop_type,
-    plan_actor_death_entry, plan_actor_death_remains_creation, plan_actor_death_visible_notice,
-    ActorDeathEntryContext, ActorDeathMapPosition, ActorDeathNoticePhrase,
-    ActorDeathVisibleNoticeContext,
+    apply_actor_death_special_defeat_player_flag_clear, cleanup_actor_death_target_references,
+    death_remains_drop_type, plan_actor_death_entry, plan_actor_death_remains_creation,
+    plan_actor_death_visible_notice, ActorDeathChildEffectRecord, ActorDeathEntryContext,
+    ActorDeathMapPosition, ActorDeathNoticePhrase, ActorDeathTargetCleanupActor,
+    ActorDeathTargetReferenceCleanup, ActorDeathVisibleNoticeContext,
 };
 use crate::game::direction::Direction;
 use crate::game::item_action::{
@@ -293,6 +294,11 @@ pub struct ActorRecord {
     pub move_delay: u8,
     /// The tick this actor is next scheduled to act on (`+0x24`).
     pub sched_next: u16,
+    /// Actor active target pair (`+0x10/+0x12`), stored as a typed actor index.
+    pub active_target_record_index: Option<usize>,
+    /// Actor pending/tamed target pair (`+0x0c/+0x0e`), stored as a typed actor
+    /// index rather than a segmented pointer.
+    pub pending_tamed_target_record_index: Option<usize>,
     /// True for a player-summoned ally: it fights hostile monsters instead of the
     /// player (the alignment/control state `+0x2f`/`+0x2d` in the original).
     pub allied: bool,
@@ -331,6 +337,8 @@ impl ActorRecord {
             max_magic_energy: 0,
             move_delay: 1,
             sched_next: 0,
+            active_target_record_index: None,
+            pending_tamed_target_record_index: None,
             allied: false,
             child_effects: Vec::new(),
             effect_head: None,
@@ -1147,7 +1155,8 @@ impl Game {
             player_actor_record_index: self.player,
             acting_actor_record_index: acting_actor,
             defeated_actor_state_flags_2d: self.actors[defeated_actor].state_flags,
-            defeated_actor_pending_target_record_index: None,
+            defeated_actor_pending_target_record_index: self.actors[defeated_actor]
+                .pending_tamed_target_record_index,
             defeated_actor_experience_award: self.defeated_actor_experience_award(defeated_actor),
         };
         let _ = plan_actor_death_entry(context, &mut self.experience);
@@ -1211,6 +1220,89 @@ impl Game {
         );
     }
 
+    fn apply_actor_death_target_reference_cleanup(
+        &mut self,
+        defeated_actor: usize,
+    ) -> Vec<ActorDeathTargetReferenceCleanup> {
+        let mut cleanup_actors: Vec<ActorDeathTargetCleanupActor> = self
+            .actors
+            .iter()
+            .enumerate()
+            .map(|(actor_index, actor)| ActorDeathTargetCleanupActor {
+                next_actor_record_index: (actor_index + 1 < self.actors.len())
+                    .then_some(actor_index + 1),
+                active_target_record_index: actor.active_target_record_index,
+                pending_tamed_target_record_index: actor.pending_tamed_target_record_index,
+                child_effect_head_record_index: None,
+            })
+            .collect();
+
+        let mut cleanup_child_effects = Vec::new();
+        let mut runtime_child_effect_index = Vec::new();
+        for (actor_index, actor) in self.actors.iter().enumerate() {
+            let first_child_index = cleanup_child_effects.len();
+            if !actor.child_effects.is_empty() {
+                cleanup_actors[actor_index].child_effect_head_record_index =
+                    Some(first_child_index);
+            }
+
+            for (local_child_index, effect) in actor.child_effects.iter().enumerate() {
+                let cleanup_child_index = first_child_index + local_child_index;
+                cleanup_child_effects.push(ActorDeathChildEffectRecord {
+                    next_child_effect_record_index: (local_child_index + 1
+                        < actor.child_effects.len())
+                    .then_some(cleanup_child_index + 1),
+                    previous_child_effect_record_index: (local_child_index > 0)
+                        .then(|| cleanup_child_index - 1),
+                    effect_kind_word_08: effect.kind,
+                    effect_word_12: effect.magnitude as u16,
+                });
+                runtime_child_effect_index.push((actor_index, local_child_index));
+            }
+        }
+
+        let cleanups = cleanup_actor_death_target_references(
+            &mut cleanup_actors,
+            &mut cleanup_child_effects,
+            (!self.actors.is_empty()).then_some(0),
+            defeated_actor,
+        );
+
+        for (actor_index, cleanup_actor) in cleanup_actors.into_iter().enumerate() {
+            self.actors[actor_index].active_target_record_index =
+                cleanup_actor.active_target_record_index;
+            self.actors[actor_index].pending_tamed_target_record_index =
+                cleanup_actor.pending_tamed_target_record_index;
+        }
+
+        let mut removed_child_effects_by_actor = vec![Vec::new(); self.actors.len()];
+        for cleanup in &cleanups {
+            for removal in &cleanup.tamed_child_effect_removal_calls {
+                if let Some(&(actor_index, local_child_index)) =
+                    runtime_child_effect_index.get(removal.child_effect_record_index)
+                {
+                    removed_child_effects_by_actor[actor_index].push(local_child_index);
+                }
+            }
+        }
+
+        for (actor_index, mut local_child_indices) in
+            removed_child_effects_by_actor.into_iter().enumerate()
+        {
+            local_child_indices.sort_unstable();
+            local_child_indices.dedup();
+            for local_child_index in local_child_indices.into_iter().rev() {
+                if local_child_index < self.actors[actor_index].child_effects.len() {
+                    self.actors[actor_index]
+                        .child_effects
+                        .remove(local_child_index);
+                }
+            }
+        }
+
+        cleanups
+    }
+
     fn resolve_actor_death(
         &mut self,
         acting_actor: usize,
@@ -1220,6 +1312,7 @@ impl Game {
         let notice = self.actor_death_visible_notice(defeated_actor);
         self.apply_actor_death_special_defeat_flag_clear(defeated_actor);
         self.drop_actor_death_remains(defeated_actor);
+        self.apply_actor_death_target_reference_cleanup(defeated_actor);
         notice
     }
 
@@ -2200,6 +2293,10 @@ pub fn open_floor_start(map: &GameMap) -> (u8, u8) {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::game::death::{
+        ACTOR_DEATH_TAMED_FOLLOW_EFFECT_KIND, ACTOR_DEATH_TAMED_STANDOFF_EFFECT_KIND,
+        ACTOR_DEATH_TAMED_TARGETING_EFFECT_KIND,
+    };
     use crate::game::map::{MAP_HEIGHT, MAP_WIDTH};
     use crate::game::mapgen::FLOOR;
     use crate::game::trace::{
@@ -2528,6 +2625,141 @@ mod tests {
         assert_eq!(
             game.actors[game.player].status_flags,
             ACTOR_STATUS_CURRENT_ACTOR_NOTICE | ACTOR_STATUS_HAND_ITEM_BLOCK
+        );
+    }
+
+    #[test]
+    fn actor_death_target_cleanup_clears_runtime_targets_and_tamed_effects() {
+        let mut game = Game::new_level(0x1234);
+        let survivor = game.actors.len();
+        game.actors.push(ActorRecord::at(10, 20, 7));
+        let defeated_actor = game.actors.len();
+        game.actors.push(ActorRecord::at(11, 20, 7));
+
+        game.actors[survivor].active_target_record_index = Some(defeated_actor);
+        game.actors[survivor].pending_tamed_target_record_index = Some(defeated_actor);
+        game.actors[survivor].child_effects = vec![
+            ChildEffect {
+                kind: ACTOR_DEATH_TAMED_FOLLOW_EFFECT_KIND,
+                callback_selector: 148,
+                pending_target_record_index: None,
+                active_target_record_index: None,
+                code: 0,
+                parameter: 0,
+                magnitude: 1,
+                duration: -1,
+                state_flags_to_clear: 0,
+                status_flags_to_clear: 0,
+            },
+            ChildEffect {
+                kind: ACTOR_DEATH_TAMED_STANDOFF_EFFECT_KIND,
+                callback_selector: 148,
+                pending_target_record_index: None,
+                active_target_record_index: None,
+                code: 0,
+                parameter: 0,
+                magnitude: 2,
+                duration: -1,
+                state_flags_to_clear: 0,
+                status_flags_to_clear: 0,
+            },
+            ChildEffect {
+                kind: ACTOR_DEATH_TAMED_TARGETING_EFFECT_KIND,
+                callback_selector: 147,
+                pending_target_record_index: None,
+                active_target_record_index: None,
+                code: 0,
+                parameter: 0,
+                magnitude: 3,
+                duration: -1,
+                state_flags_to_clear: 0,
+                status_flags_to_clear: 0,
+            },
+            ChildEffect {
+                kind: ACTOR_DEATH_TAMED_TARGETING_EFFECT_KIND,
+                callback_selector: 147,
+                pending_target_record_index: None,
+                active_target_record_index: None,
+                code: 0,
+                parameter: 0,
+                magnitude: 4,
+                duration: -1,
+                state_flags_to_clear: 0,
+                status_flags_to_clear: 0,
+            },
+            ChildEffect {
+                kind: POISON_CHILD_EFFECT_KIND,
+                callback_selector: 0,
+                pending_target_record_index: None,
+                active_target_record_index: None,
+                code: 0,
+                parameter: 0,
+                magnitude: 5,
+                duration: -1,
+                state_flags_to_clear: 0,
+                status_flags_to_clear: 0,
+            },
+        ];
+
+        let cleanups = game.apply_actor_death_target_reference_cleanup(defeated_actor);
+
+        assert_eq!(cleanups.len(), 1);
+        assert!(cleanups[0].cleared_active_target);
+        assert!(cleanups[0].cleared_pending_tamed_target);
+        assert_eq!(game.actors[survivor].active_target_record_index, None);
+        assert_eq!(
+            game.actors[survivor].pending_tamed_target_record_index,
+            None
+        );
+        let remaining_kinds: Vec<_> = game.actors[survivor]
+            .child_effects
+            .iter()
+            .map(|effect| (effect.kind, effect.magnitude))
+            .collect();
+        assert_eq!(
+            remaining_kinds,
+            vec![
+                (ACTOR_DEATH_TAMED_TARGETING_EFFECT_KIND, 4),
+                (POISON_CHILD_EFFECT_KIND, 5)
+            ],
+            "death cleanup removes follow, standoff, and exactly one targeting child"
+        );
+    }
+
+    #[test]
+    fn resolve_actor_death_routes_runtime_target_cleanup() {
+        let mut game = Game::new_level(0x1234);
+        let (dx, dy) = open_dir(&game).expect("visible adjacent tile");
+        let (px, py) = (game.player().x as i32, game.player().y as i32);
+        let survivor = game.actors.len();
+        game.actors.push(ActorRecord::at(10, 20, 7));
+        let defeated_actor = game.actors.len();
+        game.actors.push(ActorRecord::at(
+            (px + dx) as u8,
+            (py + dy) as u8,
+            CREATURE_ACTOR_TYPE,
+        ));
+        game.actors[survivor].active_target_record_index = Some(defeated_actor);
+        game.actors[survivor].child_effects.push(ChildEffect {
+            kind: ACTOR_DEATH_TAMED_FOLLOW_EFFECT_KIND,
+            callback_selector: 148,
+            pending_target_record_index: None,
+            active_target_record_index: None,
+            code: 0,
+            parameter: 0,
+            magnitude: 1,
+            duration: -1,
+            state_flags_to_clear: 0,
+            status_flags_to_clear: 0,
+        });
+
+        game.resolve_actor_death(game.player, defeated_actor);
+
+        assert_eq!(game.actors[survivor].active_target_record_index, None);
+        assert_eq!(
+            game.actors[survivor].child_effects.len(),
+            1,
+            "active-target-only cleanup must not remove tamed children"
         );
     }
 
