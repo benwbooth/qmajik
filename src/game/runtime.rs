@@ -48,7 +48,8 @@ use crate::game::item_action::{
     LOADOUT_ITEM_SLOT_COUNT,
 };
 use crate::game::items::{
-    DeathRemainsItemDef, ItemDef, ItemUse, DEATH_REMAINS_ITEM_DEFS, ITEM_GROUPS,
+    item_descriptor_damage_dice, item_descriptor_variant_count, DeathRemainsItemDef,
+    DescriptorDamageDice, ItemDef, ItemUse, DEATH_REMAINS_ITEM_DEFS, ITEM_GROUPS,
 };
 use crate::game::map::{GameMap, Position};
 use crate::game::mapgen::{generate_map, line_of_sight, passable, HARD_WALL};
@@ -63,7 +64,7 @@ use crate::game::progression::{
     ActorAdvancementBodyState, ActorAdvancementLevelUpMessage, ActorAdvancementRunOutcome,
     ActorAdvancementState,
 };
-use crate::game::rng::Rng;
+use crate::game::rng::{roll_sum_with, Rng};
 use crate::game::spawn::{
     encounter_actor_generation_attempt_limit, initialize_encounter_actor_current_ability_scores,
     scale_encounter_actor_body_effect_scores, AdventureObjectSpawnRequest,
@@ -94,6 +95,9 @@ use crate::game::trace::{
 pub struct Item {
     pub kind: u8,
     pub variant: u8,
+    /// Descriptor index byte (`+0x0f`) within this kind/subcategory's stride-33
+    /// descriptor table.
+    pub descriptor_index: u8,
     pub glyph: u8,
     pub name: String,
     /// Item condition byte (`+0x0a`), used as weapon/protective-item durability by
@@ -129,11 +133,22 @@ impl ActorDeathDropMarker {
 
 impl Item {
     fn from_definition(kind: u8, variant: u8, definition: ItemDef, magnitude: i16) -> Self {
+        Self::from_definition_with_descriptor_index(kind, variant, 0, definition, magnitude)
+    }
+
+    fn from_definition_with_descriptor_index(
+        kind: u8,
+        variant: u8,
+        descriptor_index: u8,
+        definition: ItemDef,
+        magnitude: i16,
+    ) -> Self {
         let (child_effect_head, child_effects) =
             Self::callback_child_effects(definition.use_kind, magnitude);
         Self {
             kind,
             variant,
+            descriptor_index,
             glyph: definition.glyph,
             name: definition.name.to_string(),
             condition: item_condition_from_magnitude(magnitude),
@@ -150,6 +165,7 @@ impl Item {
         Self {
             kind,
             variant,
+            descriptor_index: 0,
             glyph,
             name: name.into(),
             condition: item_condition_from_magnitude(magnitude),
@@ -503,7 +519,7 @@ struct PlayerMeleeAttackTiming {
 struct RuntimeWeaponDescriptorDamage {
     record_index: usize,
     has_damage_flag: bool,
-    damage_roll: i16,
+    damage_dice: DescriptorDamageDice,
 }
 
 const MELEE_CURRENT_ATTACKER_DAMAGE_REPORT_PREFIX: &str = "you do";
@@ -1003,9 +1019,21 @@ impl Game {
         }
         let variant = (self.rng.one_to(group.len() as u16) - 1) as usize;
         let def = group[variant];
+        let descriptor_index = self.roll_item_descriptor_index(kind, variant as u8);
         let magnitude = 0x1f - self.rng.one_to(8) as i16;
         self.inventory
-            .push(Item::from_definition(kind, variant as u8, def, magnitude));
+            .push(Item::from_definition_with_descriptor_index(
+                kind,
+                variant as u8,
+                descriptor_index,
+                def,
+                magnitude,
+            ));
+    }
+
+    fn roll_item_descriptor_index(&mut self, kind: u8, variant: u8) -> u8 {
+        let count = item_descriptor_variant_count(kind, variant).max(1);
+        (self.rng.one_to(count as u16) - 1) as u8
     }
 
     /// Generate a level and populate it: player, a batch of creatures, and the
@@ -1116,12 +1144,19 @@ impl Game {
             }
             let variant = (game.rng.one_to(group.len() as u16) - 1) as usize;
             let def = group[variant];
+            let descriptor_index = game.roll_item_descriptor_index(kind, variant as u8);
             let magnitude = game.rng.one_to(8) as i16 + depth * 3 / 5 - 4;
             if let Some((x, y)) = game.random_open_cell() {
                 game.floor_items.push((
                     x,
                     y,
-                    Item::from_definition(kind, variant as u8, def, magnitude),
+                    Item::from_definition_with_descriptor_index(
+                        kind,
+                        variant as u8,
+                        descriptor_index,
+                        def,
+                        magnitude,
+                    ),
                 ));
             }
         }
@@ -2378,20 +2413,32 @@ impl Game {
             record_index,
             // All recovered weapon descriptor rows carry word +0x1f bit 0x0100.
             has_damage_flag: true,
-            // This remains category-level until exact per-descriptor dice are modeled.
-            damage_roll: definition.combat_value,
+            damage_dice: item_descriptor_damage_dice(
+                item.kind,
+                item.variant,
+                item.descriptor_index,
+            )
+            .unwrap_or_else(|| DescriptorDamageDice::fixed(definition.combat_value.max(0) as u16)),
         })
     }
 
     fn connected_melee_damage_after_descriptor(
         running_damage_before: i16,
+        descriptor_damage_roll: i16,
+    ) -> i16 {
+        running_damage_before.wrapping_add(descriptor_damage_roll)
+    }
+
+    fn roll_connected_melee_weapon_descriptor_damage(
+        &mut self,
         weapon: RuntimeWeaponDescriptorDamage,
     ) -> i16 {
-        if weapon.has_damage_flag {
-            running_damage_before.wrapping_add(weapon.damage_roll)
-        } else {
-            running_damage_before
-        }
+        roll_sum_with(
+            weapon.damage_dice.base,
+            weapon.damage_dice.count,
+            weapon.damage_dice.limit,
+            |limit| self.rng.one_to(limit),
+        ) as i16
     }
 
     fn apply_connected_melee_player_weapon_descriptor_effects<H>(
@@ -2417,13 +2464,24 @@ impl Game {
         let mut primary_weapon_descriptor_damage_contributed = false;
 
         if let Some(primary_weapon) = primary_weapon {
-            let damage_after_descriptor =
-                Self::connected_melee_damage_after_descriptor(running_damage, primary_weapon);
+            let descriptor_damage_roll = if primary_weapon.has_damage_flag {
+                self.roll_connected_melee_weapon_descriptor_damage(primary_weapon)
+            } else {
+                0
+            };
+            let damage_after_descriptor = if primary_weapon.has_damage_flag {
+                Self::connected_melee_damage_after_descriptor(
+                    running_damage,
+                    descriptor_damage_roll,
+                )
+            } else {
+                running_damage
+            };
             let plan = plan_connected_melee_primary_weapon_hit_effects(
                 ConnectedMeleePrimaryWeaponHitEffectContext {
                     running_damage_before: running_damage,
                     weapon_descriptor_has_damage_flag: primary_weapon.has_damage_flag,
-                    descriptor_damage_roll: primary_weapon.damage_roll,
+                    descriptor_damage_roll,
                     defender_disabled_after_weapon_hit_effect: false,
                     hit_effect_resolver_damage: damage_after_descriptor,
                     defender_disabled_after_hit_effect_resolver: false,
@@ -2470,14 +2528,24 @@ impl Game {
                 resolve_melee_hit_attempt(hit_attempt_context.clone(), hit_roll_1_to_100, || 0).hit;
         }
 
-        let damage_after_descriptor =
-            Self::connected_melee_damage_after_descriptor(running_damage, secondary_weapon);
+        let rolls_descriptor_damage = secondary_weapon.has_damage_flag
+            && (!primary_weapon_descriptor_damage_contributed || secondary_hit_attempt_hits);
+        let descriptor_damage_roll = if rolls_descriptor_damage {
+            self.roll_connected_melee_weapon_descriptor_damage(secondary_weapon)
+        } else {
+            0
+        };
+        let damage_after_descriptor = if rolls_descriptor_damage {
+            Self::connected_melee_damage_after_descriptor(running_damage, descriptor_damage_roll)
+        } else {
+            running_damage
+        };
         let plan = plan_connected_melee_secondary_weapon_hit_effects(
             ConnectedMeleeSecondaryWeaponHitEffectContext {
                 running_damage_before: running_damage,
                 primary_weapon_descriptor_damage_contributed,
                 weapon_descriptor_has_damage_flag: secondary_weapon.has_damage_flag,
-                descriptor_damage_roll: secondary_weapon.damage_roll,
+                descriptor_damage_roll,
                 secondary_hit_attempt_hits,
                 defender_disabled_after_weapon_hit_effect: false,
                 hit_effect_resolver_damage: damage_after_descriptor,
@@ -3728,6 +3796,18 @@ mod tests {
         effect
     }
 
+    fn expected_weapon_descriptor_damage(rng: &mut Rng, item: &Item) -> i16 {
+        let dice = item_descriptor_damage_dice(item.kind, item.variant, item.descriptor_index)
+            .unwrap_or_else(|| {
+                DescriptorDamageDice::fixed(
+                    item.definition()
+                        .map(|definition| definition.combat_value.max(0) as u16)
+                        .unwrap_or(0),
+                )
+            });
+        roll_sum_with(dice.base, dice.count, dice.limit, |limit| rng.one_to(limit)) as i16
+    }
+
     #[test]
     fn bump_attack_eventually_slays_adjacent_creature() {
         let mut game = Game::new_level(0x1234);
@@ -4606,6 +4686,9 @@ mod tests {
             game.actors[player].attack_damage = 1;
         }
         let weapon = Item::from_definition(2, 5, ITEM_GROUPS[2][5], 25);
+        let mut expected_rng = Rng::new(0x5151);
+        let expected_weapon_damage = expected_weapon_descriptor_damage(&mut expected_rng, &weapon);
+        game.rng = Rng::new(0x5151);
         game.player_loadout
             .equip(weapon, &[PlayerLoadoutSlot::RightHand]);
 
@@ -4618,8 +4701,11 @@ mod tests {
         let outcome = game.resolve_melee_with_rolls(game.player, defender, false, || 1, || 20);
 
         assert!(outcome.hit);
-        assert_eq!(outcome.applied_damage, 15);
-        assert_eq!(outcome.defender_hit_points_after, 35);
+        assert_eq!(outcome.applied_damage, 1 + expected_weapon_damage);
+        assert_eq!(
+            outcome.defender_hit_points_after,
+            50 - (1 + expected_weapon_damage)
+        );
     }
 
     #[test]
@@ -4637,6 +4723,9 @@ mod tests {
         weapon.child_effects = vec![item_child_effect_with_kind(
             CONNECTED_MELEE_WEAPON_POISON_CORROSION_EFFECT_CODE,
         )];
+        let mut expected_rng = Rng::new(0x6262);
+        let expected_weapon_damage = expected_weapon_descriptor_damage(&mut expected_rng, &weapon);
+        game.rng = Rng::new(0x6262);
         let slots = item_loadout_slots(&weapon);
         game.player_loadout.equip(weapon, &slots);
 
@@ -4667,7 +4756,7 @@ mod tests {
             .slot_item(PlayerLoadoutSlot::LeftHand)
             .expect("two-handed weapon stays in left hand");
         assert_eq!(right_record, left_record);
-        assert_eq!(outcome.applied_damage, 15);
+        assert_eq!(outcome.applied_damage, 1 + expected_weapon_damage);
     }
 
     #[test]
@@ -4718,7 +4807,7 @@ mod tests {
         );
         assert_eq!(
             outcome.applied_damage, 1,
-            "crumbled weapon must not contribute its combat value to this hit"
+            "crumbled weapon must not contribute descriptor damage to this hit"
         );
     }
 
@@ -4732,6 +4821,9 @@ mod tests {
             game.actors[player].attack_damage = 1;
         }
         let weapon = Item::from_definition(2, 1, ITEM_GROUPS[2][1], 25);
+        let mut expected_rng = Rng::new(0x7373);
+        let expected_weapon_damage = expected_weapon_descriptor_damage(&mut expected_rng, &weapon);
+        game.rng = Rng::new(0x7373);
         game.player_loadout
             .equip(weapon, &[PlayerLoadoutSlot::LeftHand]);
 
@@ -4744,7 +4836,7 @@ mod tests {
         let outcome = game.resolve_melee_with_rolls(game.player, defender, false, || 1, || 20);
 
         assert!(outcome.hit);
-        assert_eq!(outcome.applied_damage, 9);
+        assert_eq!(outcome.applied_damage, 1 + expected_weapon_damage);
         assert!(game.take_queued_sound_selectors().is_empty());
     }
 
@@ -4760,6 +4852,11 @@ mod tests {
         }
         let primary = Item::from_definition(2, 0, ITEM_GROUPS[2][0], 25);
         let secondary = Item::from_definition(2, 1, ITEM_GROUPS[2][1], 25);
+        let mut expected_rng = Rng::new(0x8484);
+        let expected_primary_damage =
+            expected_weapon_descriptor_damage(&mut expected_rng, &primary);
+        let expected_next_raw = expected_rng.next_raw();
+        game.rng = Rng::new(0x8484);
         game.player_loadout
             .equip(primary, &[PlayerLoadoutSlot::RightHand]);
         game.player_loadout
@@ -4781,8 +4878,13 @@ mod tests {
         );
 
         assert!(outcome.hit);
-        assert_eq!(outcome.applied_damage, 8);
+        assert_eq!(outcome.applied_damage, 1 + expected_primary_damage);
         assert!(game.take_queued_sound_selectors().is_empty());
+        assert_eq!(
+            game.rng.next_raw(),
+            expected_next_raw,
+            "missed secondary reroll must not consume secondary descriptor dice"
+        );
     }
 
     #[test]
@@ -4797,6 +4899,12 @@ mod tests {
         }
         let primary = Item::from_definition(2, 0, ITEM_GROUPS[2][0], 25);
         let secondary = Item::from_definition(2, 1, ITEM_GROUPS[2][1], 25);
+        let mut expected_rng = Rng::new(0x9595);
+        let expected_primary_damage =
+            expected_weapon_descriptor_damage(&mut expected_rng, &primary);
+        let expected_secondary_damage =
+            expected_weapon_descriptor_damage(&mut expected_rng, &secondary);
+        game.rng = Rng::new(0x9595);
         game.player_loadout
             .equip(primary, &[PlayerLoadoutSlot::RightHand]);
         game.player_loadout
@@ -4818,7 +4926,10 @@ mod tests {
         );
 
         assert!(outcome.hit);
-        assert_eq!(outcome.applied_damage, 16);
+        assert_eq!(
+            outcome.applied_damage,
+            1 + expected_primary_damage + expected_secondary_damage
+        );
         assert_eq!(
             game.take_queued_sound_selectors(),
             vec![crate::game::combat::CONNECTED_MELEE_SECONDARY_WEAPON_HIT_SOUND_SELECTOR]

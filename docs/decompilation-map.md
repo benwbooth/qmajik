@@ -1685,16 +1685,17 @@ translation.
   `plan_connected_melee_secondary_weapon_followup_gate`, and
   `plan_connected_melee_secondary_weapon_hit_effects` before shield/protection
   (including the secondary reroll and selector-`1` sound on a connected
-  secondary hit; descriptor damage currently uses category-level
-  `ItemDef::combat_value` until exact item-row dice are modeled),
+  secondary hit, and lazy `041d:1753` descriptor-dice rolls from the selected
+  weapon descriptor index),
   applies the player shield-arm protective-item adjustment before final defender
   absorption (including block/deflect/broken messages, shield condition
   mutation, and blocking child effect `0x008e`),
   and applies `plan_connected_melee_aftermath` for consumed-on-hit status
   removal, untargeted reaction-flag clearing, wake/spellcast-interrupt control
   reset, and player-facing pain/wake/interruption text. Non-player/secondary
-  weapon corrosion, exact descriptor dice, hit-effect callbacks, and non-player
-  protective items remain runtime bridge gaps.
+  weapon corrosion, exact descriptor names/full byte-faithful item spawning,
+  hit-effect callbacks, and non-player protective items remain runtime bridge
+  gaps.
 - `qmajik::game::runtime::Game::player_melee_attack_timing`: live runtime
   bridge for the `finish_current_actor_occupied_actor_interaction` timing tail.
   Player bump attacks now build the recovered occupied-actor context from

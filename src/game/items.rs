@@ -1,10 +1,10 @@
 //! Item definition table, decoded from MAJIK.EXE (far-ptr table flat 0x44C67).
 //! 11-byte records: glyph +0, name +1, stride-33 descriptor +5, value +9. From
 //! the descriptor: category +0x1d (0x1000 scroll/0x2000 potion/0x4000 food/0x8000
-//! wand; 0xC00 weapon; low 0x3FF worn slot), and the combat dice +4/+6/+8 whose
-//! average is the item's weapon-damage or armor-protection contribution when
-//! equipped. Most entries are generated; the small death-remains subset is
-//! named from the descriptor dump in `tools/dump_descriptor_table.py`.
+//! wand; 0xC00 weapon; low 0x3FF worn slot). The connected-melee weapon dice are
+//! kept separately as recovered stride-33 rows (`+0x0e` base, `+0x0a` count,
+//! `+0x0c` limit). Most entries are generated; the small death-remains subset
+//! is named from the descriptor dump in `tools/dump_descriptor_table.py`.
 
 /// How an item is used (from descriptor category word +0x1d).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -18,8 +18,8 @@ pub enum ItemUse {
     Misc,
 }
 
-/// One item definition: glyph, name, value, category, use-kind, and the average
-/// combat value (weapon damage / armor protection) contributed when equipped.
+/// One item definition: glyph, name, value, category, use-kind, and a legacy
+/// coarse combat value still used by simplified armor/status bridges.
 #[derive(Debug, Clone, Copy)]
 pub struct ItemDef {
     pub glyph: u8,
@@ -28,6 +28,25 @@ pub struct ItemDef {
     pub category: u16,
     pub use_kind: ItemUse,
     pub combat_value: i16,
+}
+
+/// Descriptor dice consumed by the connected-melee helper via `041d:1753`:
+/// `base + count * one_to(limit)`, with the original zero-limit shortcut.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct DescriptorDamageDice {
+    pub base: u16,
+    pub count: i16,
+    pub limit: u16,
+}
+
+impl DescriptorDamageDice {
+    pub const fn fixed(value: u16) -> Self {
+        Self {
+            base: value,
+            count: 0,
+            limit: 0,
+        }
+    }
 }
 
 /// Death-remains descriptors from item group 0, subcategory 0 in the
@@ -74,6 +93,246 @@ pub const DEATH_REMAINS_ITEM_DEFS: [DeathRemainsItemDef; 8] = [
         name: "burnt monster tail",
     },
 ];
+
+const NO_DESCRIPTOR_DAMAGE_DICE: &[DescriptorDamageDice] = &[DescriptorDamageDice::fixed(0)];
+
+const WEAPON_DESCRIPTOR_DAMAGE_DICE: &[&[DescriptorDamageDice]] = &[
+    &[
+        DescriptorDamageDice {
+            base: 1,
+            count: 1,
+            limit: 5,
+        },
+        DescriptorDamageDice {
+            base: 0,
+            count: 1,
+            limit: 5,
+        },
+        DescriptorDamageDice {
+            base: 0,
+            count: 1,
+            limit: 6,
+        },
+        DescriptorDamageDice {
+            base: 1,
+            count: 1,
+            limit: 6,
+        },
+        DescriptorDamageDice {
+            base: 1,
+            count: 2,
+            limit: 5,
+        },
+        DescriptorDamageDice {
+            base: 1,
+            count: 2,
+            limit: 6,
+        },
+        DescriptorDamageDice {
+            base: 0,
+            count: 3,
+            limit: 8,
+        },
+        DescriptorDamageDice {
+            base: 2,
+            count: 3,
+            limit: 8,
+        },
+    ],
+    &[
+        DescriptorDamageDice {
+            base: 0,
+            count: 1,
+            limit: 3,
+        },
+        DescriptorDamageDice {
+            base: 0,
+            count: 1,
+            limit: 3,
+        },
+        DescriptorDamageDice {
+            base: 0,
+            count: 1,
+            limit: 4,
+        },
+        DescriptorDamageDice {
+            base: 1,
+            count: 1,
+            limit: 4,
+        },
+        DescriptorDamageDice {
+            base: 2,
+            count: 1,
+            limit: 4,
+        },
+        DescriptorDamageDice {
+            base: 2,
+            count: 1,
+            limit: 4,
+        },
+        DescriptorDamageDice {
+            base: 1,
+            count: 1,
+            limit: 5,
+        },
+    ],
+    &[
+        DescriptorDamageDice {
+            base: 0,
+            count: 1,
+            limit: 5,
+        },
+        DescriptorDamageDice {
+            base: 1,
+            count: 1,
+            limit: 5,
+        },
+        DescriptorDamageDice {
+            base: 0,
+            count: 2,
+            limit: 6,
+        },
+        DescriptorDamageDice {
+            base: 1,
+            count: 2,
+            limit: 8,
+        },
+        DescriptorDamageDice {
+            base: 1,
+            count: 2,
+            limit: 6,
+        },
+    ],
+    &[
+        DescriptorDamageDice {
+            base: 1,
+            count: 2,
+            limit: 6,
+        },
+        DescriptorDamageDice {
+            base: 1,
+            count: 2,
+            limit: 7,
+        },
+    ],
+    &[
+        DescriptorDamageDice {
+            base: 2,
+            count: 2,
+            limit: 7,
+        },
+        DescriptorDamageDice {
+            base: 2,
+            count: 2,
+            limit: 7,
+        },
+    ],
+    &[
+        DescriptorDamageDice {
+            base: 0,
+            count: 2,
+            limit: 6,
+        },
+        DescriptorDamageDice {
+            base: 2,
+            count: 2,
+            limit: 6,
+        },
+        DescriptorDamageDice {
+            base: 10,
+            count: 10,
+            limit: 10,
+        },
+        DescriptorDamageDice {
+            base: 5,
+            count: 5,
+            limit: 10,
+        },
+    ],
+    &[
+        DescriptorDamageDice {
+            base: 0,
+            count: 1,
+            limit: 5,
+        },
+        DescriptorDamageDice {
+            base: 1,
+            count: 1,
+            limit: 6,
+        },
+        DescriptorDamageDice {
+            base: 2,
+            count: 1,
+            limit: 6,
+        },
+        DescriptorDamageDice {
+            base: 1,
+            count: 2,
+            limit: 6,
+        },
+        DescriptorDamageDice {
+            base: 5,
+            count: 5,
+            limit: 5,
+        },
+    ],
+    &[DescriptorDamageDice {
+        base: 0,
+        count: 0,
+        limit: 0,
+    }],
+    &[
+        DescriptorDamageDice {
+            base: 1,
+            count: 1,
+            limit: 5,
+        },
+        DescriptorDamageDice {
+            base: 1,
+            count: 2,
+            limit: 4,
+        },
+        DescriptorDamageDice {
+            base: 2,
+            count: 1,
+            limit: 4,
+        },
+        DescriptorDamageDice {
+            base: 2,
+            count: 1,
+            limit: 5,
+        },
+        DescriptorDamageDice {
+            base: 2,
+            count: 2,
+            limit: 4,
+        },
+    ],
+];
+
+pub fn item_descriptor_damage_dice(
+    kind: u8,
+    variant: u8,
+    descriptor_index: u8,
+) -> Option<DescriptorDamageDice> {
+    let variants = match kind {
+        2 | 5 => WEAPON_DESCRIPTOR_DAMAGE_DICE.get(variant as usize).copied(),
+        _ => None,
+    }?;
+    variants.get(descriptor_index as usize).copied()
+}
+
+pub fn item_descriptor_variant_count(kind: u8, variant: u8) -> u8 {
+    let count = match kind {
+        2 | 5 => WEAPON_DESCRIPTOR_DAMAGE_DICE
+            .get(variant as usize)
+            .copied()
+            .unwrap_or(NO_DESCRIPTOR_DAMAGE_DICE)
+            .len(),
+        _ => NO_DESCRIPTOR_DAMAGE_DICE.len(),
+    };
+    count.min(u8::MAX as usize) as u8
+}
 
 /// General carried/placed item groups indexed by kind 1..=8. Index 0 stays empty
 /// here; death-remains group-0 data is exposed separately as
@@ -793,3 +1052,46 @@ pub const ITEM_GROUPS: [&[ItemDef]; 9] = [
         },
     ],
 ];
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn weapon_descriptor_variant_counts_match_recovered_subtables() {
+        assert_eq!(item_descriptor_variant_count(2, 0), 8);
+        assert_eq!(item_descriptor_variant_count(2, 1), 7);
+        assert_eq!(item_descriptor_variant_count(2, 5), 4);
+        assert_eq!(item_descriptor_variant_count(5, 6), 5);
+        assert_eq!(item_descriptor_variant_count(3, 0), 1);
+    }
+
+    #[test]
+    fn weapon_descriptor_damage_dice_match_recovered_rows() {
+        assert_eq!(
+            item_descriptor_damage_dice(2, 0, 0),
+            Some(DescriptorDamageDice {
+                base: 1,
+                count: 1,
+                limit: 5,
+            })
+        );
+        assert_eq!(
+            item_descriptor_damage_dice(2, 5, 2),
+            Some(DescriptorDamageDice {
+                base: 10,
+                count: 10,
+                limit: 10,
+            })
+        );
+        assert_eq!(
+            item_descriptor_damage_dice(2, 3, 1),
+            Some(DescriptorDamageDice {
+                base: 1,
+                count: 2,
+                limit: 7,
+            })
+        );
+        assert_eq!(item_descriptor_damage_dice(2, 3, 2), None);
+    }
+}
