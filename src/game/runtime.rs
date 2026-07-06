@@ -8238,7 +8238,9 @@ impl Game {
         }
         self.cal_day = 0;
         self.cal_month += 1;
-        if self.cal_month >= 0xc {
+        // Oracle-verified: the rollover fires at month > 12 — the world
+        // runs a THIRTEEN-month year (tools/oracle_calendar_tick_check.py).
+        if self.cal_month > 0xc {
             self.cal_month = 0;
             self.cal_year += 1;
         }
