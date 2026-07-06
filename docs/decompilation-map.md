@@ -5021,3 +5021,11 @@ category (addresses confirmed non-game by segment/opcode class):
     1..=0x62 x 1..=0x30 clamps; a scattered landing off the target tile
     misses (the item lands there). Remaining: the on-target occupant
     damage roll (the service's tail) and the split/hand-slot slices.
+
+  - **Throw finals (task #19): the exact property term and the stackable
+    split.** Impact damage = magnitude/10 + the first child record's
+    magnitude high byte (`0x324E2` — the flat combat-value stand-in
+    removed); stacks with count > 1 throw a single unit while the source
+    stack decrements (throw_split_stackable_item semantics on the runtime
+    model). Remaining: the exact weight source (unit model stands in) and
+    the hand-slot 0x3eb visual check (loadout-thrown items).
