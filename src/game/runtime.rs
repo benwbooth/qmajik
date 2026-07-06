@@ -5313,6 +5313,73 @@ impl Game {
         }
     }
 
+    /// PARLEY MONSTER actions (`0x502ba` screen).
+    pub fn parley_give(&mut self, target: usize, item_index: usize) -> String {
+        if item_index >= self.inventory.len() {
+            return "nothing chosen to give".to_string();
+        }
+        let item = self.inventory.remove(item_index);
+        let value = i16::from(
+            ITEM_GROUPS[item.kind as usize]
+                .get(item.variant as usize)
+                .map(|d| d.value)
+                .unwrap_or(1),
+        );
+        drop(item);
+        self.creature_turns(self.actors[self.player].move_delay.max(1) as u16);
+        if self.rng.one_to(20) as i16 <= value {
+            self.actors[target].allied = true;
+            self.actors[target].active_target_record_index = None;
+            "he mutters thanks...  the monster says he will help you by joining your party for a while".to_string()
+        } else {
+            "he mutters thanks...  (pssst...he does not seem too terribly grateful)".to_string()
+        }
+    }
+
+    pub fn parley_steal(&mut self, target: usize) -> String {
+        self.creature_turns(self.actors[self.player].move_delay.max(1) as u16);
+        let dexterity =
+            self.effect_score(self.player, 0x041e, self.actors[self.player].combat_power);
+        let mut message = "you attempt to steal".to_string();
+        if (self.rng.one_to(100) as i16) <= dexterity * 3 {
+            append_status_message(&mut message, "you steal something!");
+            let magnitude = self.rng.one_to(8) as i16;
+            let kind = 7u8;
+            let group = ITEM_GROUPS[kind as usize];
+            let variant = (self.rng.one_to(group.len() as u16) - 1) as usize;
+            let def = group[variant];
+            self.inventory
+                .push(Item::from_definition(kind, variant as u8, def, magnitude));
+        } else {
+            append_status_message(&mut message, "but it caught you in the attempt");
+            self.actors[target].active_target_record_index = Some(self.player);
+        }
+        message
+    }
+
+    pub fn parley_attack(&mut self, target: usize) -> String {
+        let melee = self.resolve_melee(self.player, target, false);
+        let mut message = if melee.hit {
+            "you get a free attack".to_string()
+        } else {
+            "the attack fails! The monster is angry!".to_string()
+        };
+        if melee.hit {
+            self.actors[target].hit_points = melee.defender_hit_points_after;
+            if melee.calls_death_cleanup {
+                let _ = self.resolve_actor_death(self.player, target);
+            }
+            for wound in &melee.wound_messages {
+                append_status_message(&mut message, wound);
+            }
+        }
+        if target < self.actors.len() && self.actors[target].hit_points > 0 {
+            self.actors[target].active_target_record_index = Some(self.player);
+        }
+        self.creature_turns(self.actors[self.player].move_delay.max(1) as u16);
+        message
+    }
+
     pub fn parley_targets(&self) -> Vec<(usize, String)> {
         let (px, py) = (
             self.actors[self.player].x as i32,
