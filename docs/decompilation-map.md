@@ -4948,3 +4948,14 @@ category (addresses confirmed non-game by segment/opcode class):
     threads: the normalization write-count noops (state-identical) and the
     populator draw models (0d01:000d/172c/17b6, 0x987f) — the object
     subsystem.
+
+  - **Populator thread opened (`0d01:000d` = `0xD01D`).** The tile
+    populator: bounds check (`74e:2374`), terrain gates (8 refuses; 3
+    takes the room-6 write path at `0xD0A9`), then `one_to(20)` vs 0x10
+    and a second `one_to(20)` vs 0xf select what to place, delegating to
+    the item spawner (`0d01:17b6(9, 4, -1, ...)`) and the monster path.
+    This is the object-subsystem port's entry: its draw model feeds the
+    mid-carve feature hits, star centers, and room decorations that the
+    terrain differential stubbed. The runtime's existing spawn.rs tables
+    cover the level-population case; the mapgen-embedded populator calls
+    are the gap to wire next.
