@@ -3076,6 +3076,19 @@ impl Game {
         })
     }
 
+    fn direct_movement_pre_destination_gates(
+        &self,
+        actor_index: usize,
+        origin: ActorMapPosition,
+        messages: &mut Vec<&'static str>,
+    ) -> Option<RuntimeDirectActorMovementOutcome> {
+        if let Some(collapse) = self.direct_movement_encumbrance_collapse(actor_index) {
+            return Some(collapse);
+        }
+
+        self.direct_movement_airborne_gate(actor_index, origin, messages)
+    }
+
     fn tile_word6_at_position(&self, position: ActorMapPosition) -> Option<u16> {
         if position.x < 0 || position.y < 0 {
             return None;
@@ -4014,14 +4027,45 @@ impl Game {
         // Bump-to-attack a creature on the target tile.
         if let Some(target) = self.actor_at(tx, ty) {
             if target != self.player {
+                let mut direct_movement_messages = Vec::new();
+                let origin = ActorMapPosition::new(px as i16, py as i16);
+                if let Some(movement) = self.direct_movement_pre_destination_gates(
+                    self.player,
+                    origin,
+                    &mut direct_movement_messages,
+                ) {
+                    let player_delay = movement
+                        .applied_turn_delay
+                        .unwrap_or_else(|| self.normal_player_turn_delay());
+                    let mut message = String::new();
+                    for movement_message in &movement.messages {
+                        append_status_message(&mut message, movement_message);
+                    }
+                    self.creature_turns(player_delay);
+                    let sound_selectors = if movement.dos_return == 0 {
+                        vec![SOUND_BUMP_OR_HIT]
+                    } else {
+                        Vec::new()
+                    };
+                    return StepOutcome {
+                        acted: true,
+                        message,
+                        sound_selectors,
+                    };
+                }
+
                 let name = self.actor_display_name(target);
                 let melee = self.resolve_melee(self.player, target, false);
-                let mut messages = Vec::new();
+                let mut messages: Vec<String> = direct_movement_messages
+                    .into_iter()
+                    .map(str::to_string)
+                    .collect();
+                let pre_melee_message_count = messages.len();
                 if let Some(message) = melee.hit_attempt_message.clone() {
                     messages.push(message);
                 }
                 let msg = if !melee.hit {
-                    if messages.is_empty() {
+                    if messages.len() == pre_melee_message_count {
                         messages.push(format!("you try to hit the {name}!"));
                     }
                     append_melee_report_messages(messages, &melee)
@@ -4317,10 +4361,6 @@ impl Game {
         actor_index: usize,
         direction: Direction,
     ) -> RuntimeDirectActorMovementOutcome {
-        if let Some(collapse) = self.direct_movement_encumbrance_collapse(actor_index) {
-            return collapse;
-        }
-
         let delta = direction.map_delta();
         let origin = ActorMapPosition::new(
             self.actors[actor_index].x as i16,
@@ -4333,7 +4373,7 @@ impl Game {
         let mut messages = Vec::new();
 
         if let Some(blocked) =
-            self.direct_movement_airborne_gate(actor_index, origin, &mut messages)
+            self.direct_movement_pre_destination_gates(actor_index, origin, &mut messages)
         {
             return blocked;
         }
@@ -6015,6 +6055,79 @@ mod tests {
         assert_eq!(game.actors[player].sched_next, 10);
         assert_eq!(step.message, "you push yourself off the wall");
         assert_eq!(step.sound_selectors, vec![SOUND_STEP]);
+    }
+
+    #[test]
+    fn overloaded_player_bump_attack_collapses_before_melee() {
+        let mut game = Game::new_level(0x1234);
+        let player = game.player;
+        game.actors[player].x = 10;
+        game.actors[player].y = 20;
+        game.actors[player].move_delay = 10;
+        game.actors[player].phys_capacity = 2;
+        game.actors[player].to_hit = 100;
+        game.actors[player].attack_damage = 10;
+        game.map.set_tile_word6(Position::new(10, 20), FLOOR);
+        game.map.set_tile_word6(Position::new(11, 20), FLOOR);
+
+        let mut heavy_item = Item::from_definition(1, 0, ITEM_GROUPS[1][0], 10);
+        heavy_item.quantity = 1;
+        heavy_item.child_effect_head = Some(0);
+        heavy_item.child_effects = vec![item_child_effect_with_kind_and_magnitude(
+            ITEM_WEIGHT_EFFECT_CODE,
+            100,
+        )];
+        game.inventory.push(heavy_item);
+
+        let defender = game.actors.len();
+        let mut actor = ActorRecord::at(11, 20, CREATURE_ACTOR_TYPE);
+        actor.hit_points = 50;
+        actor.max_hit_points = 50;
+        game.actors.push(actor);
+
+        let step = game.player_step(1, 0);
+
+        assert!(step.acted);
+        assert_eq!(step.message, "you collapse under the load!");
+        assert!(step.sound_selectors.is_empty());
+        assert_eq!((game.actors[player].x, game.actors[player].y), (10, 20));
+        assert_eq!(game.actors[defender].hit_points, 50);
+        assert_eq!(game.world_tick, 10);
+    }
+
+    #[test]
+    fn airborne_player_without_support_bump_attack_blocks_before_melee() {
+        let mut game = Game::new_level(0x1234);
+        let player = game.player;
+        game.actors[player].x = 10;
+        game.actors[player].y = 20;
+        game.actors[player].move_delay = 10;
+        game.actors[player].status_flags |= ACTOR_STATUS_AIRBORNE_NEEDS_PUSH_OFF;
+        game.actors[player].to_hit = 100;
+        game.actors[player].attack_damage = 10;
+        for y in 19..=21 {
+            for x in 9..=11 {
+                game.map.set_tile_word6(Position::new(x, y), FLOOR);
+            }
+        }
+
+        let defender = game.actors.len();
+        let mut actor = ActorRecord::at(11, 20, CREATURE_ACTOR_TYPE);
+        actor.hit_points = 50;
+        actor.max_hit_points = 50;
+        game.actors.push(actor);
+
+        let step = game.player_step(1, 0);
+
+        assert!(step.acted);
+        assert_eq!(
+            step.message,
+            "you can't walk with your feet dangling in the air"
+        );
+        assert_eq!(step.sound_selectors, vec![SOUND_BUMP_OR_HIT]);
+        assert_eq!((game.actors[player].x, game.actors[player].y), (10, 20));
+        assert_eq!(game.actors[defender].hit_points, 50);
+        assert_eq!(game.world_tick, 10);
     }
 
     #[test]

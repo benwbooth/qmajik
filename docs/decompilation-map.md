@@ -1823,11 +1823,13 @@ translation.
   `finish_successful_direct_actor_movement`, while current-player blocked wall
   or map-edge movement charges the recovered blocked tail before scheduling
   creatures. Selector-80 confusion still uses this direct no-retry attempt.
-  Player bump attacks still use the separate melee bridge, so the occupied-actor
-  gate is not unified into `try_move_actor_in_direction` yet. Standing trap
-  object chains, wall digging, tile-object interactions, and special-terrain
-  slide remain runtime bridge gaps until the required object/effect state is
-  live.
+  Player bump attacks now run the direct-movement pre-gates before the existing
+  melee bridge, matching the recovered order for encumbrance and airborne
+  blocking; the occupied-actor gate itself is still not unified into
+  `try_move_actor_in_direction`, so non-current occupied-destination control
+  reset/interruption behavior remains a bridge gap. Standing trap object chains,
+  wall digging, tile-object interactions, and special-terrain slide remain
+  runtime bridge gaps until the required object/effect state is live.
 - `qmajik::game::movement::actor_direction_toward_target`: translation of the
   actor-to-actor direction helper `2844:0e55`. It compares source and target
   actor map positions, then returns the original keypad direction toward the
