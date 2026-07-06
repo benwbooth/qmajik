@@ -11,7 +11,10 @@ use crate::game::combat::{
     resolve_connected_melee_hit_damage, resolve_melee_hit_attempt, ConnectedMeleeHitDamageContext,
     MeleeAttackLoadout, MeleeHitAttemptContext,
 };
-use crate::game::death::{death_remains_drop_type, plan_actor_death_entry, ActorDeathEntryContext};
+use crate::game::death::{
+    death_remains_drop_type, plan_actor_death_entry, plan_actor_death_remains_creation,
+    ActorDeathEntryContext, ActorDeathMapPosition,
+};
 use crate::game::direction::Direction;
 use crate::game::item_action::{
     initialize_child_effect_record, plan_effect_callback_dispatches,
@@ -641,13 +644,56 @@ impl Game {
         }
     }
 
-    /// On an actor's death, leave remains — `death_remains_drop_type(one_to(8))`
-    /// drops a corpse (kind-0 item, glyph `,`) on ~75% of deaths.
-    fn drop_remains(&mut self, x: u8, y: u8) {
-        if death_remains_drop_type(self.rng.one_to(8)).is_some() {
-            self.floor_items
-                .push((x, y, Item::plain(0, 0, b',', "corpse", 0)));
+    fn place_actor_death_remains_from_drop_rolls<I>(
+        &mut self,
+        defeated_actor: usize,
+        drop_rolls_1_to_8: I,
+    ) where
+        I: IntoIterator<Item = u16>,
+    {
+        let actor = &self.actors[defeated_actor];
+        let position = ActorDeathMapPosition {
+            x: actor.x,
+            y: actor.y,
+        };
+        let Some(remains_call) = plan_actor_death_remains_creation(0, actor.save_stat, position)
+        else {
+            return;
+        };
+
+        for roll_1_to_8 in drop_rolls_1_to_8
+            .into_iter()
+            .take(remains_call.helper_spawn_count as usize)
+        {
+            let Some(drop_type) = death_remains_drop_type(roll_1_to_8) else {
+                continue;
+            };
+            // The per-drop object creator remains a boundary; keep a generic
+            // visible item while preserving the recovered drop-type byte.
+            self.floor_items.push((
+                position.x,
+                position.y,
+                Item::plain(0, drop_type as u8, b',', "corpse", 0),
+            ));
         }
+    }
+
+    fn drop_actor_death_remains(&mut self, defeated_actor: usize) {
+        let actor = &self.actors[defeated_actor];
+        let Some(remains_call) = plan_actor_death_remains_creation(
+            0,
+            actor.save_stat,
+            ActorDeathMapPosition {
+                x: actor.x,
+                y: actor.y,
+            },
+        ) else {
+            return;
+        };
+        let rolls: Vec<u16> = (0..remains_call.helper_spawn_count)
+            .map(|_| self.rng.one_to(8))
+            .collect();
+        self.place_actor_death_remains_from_drop_rolls(defeated_actor, rolls);
     }
 
     /// A class's innate spells: `(callback selector, spell die/base, name)` — decoded
@@ -767,11 +813,10 @@ impl Game {
         }
         dmg += 2;
         let name = self.actor_display_name(t);
-        let (tx, ty) = (self.actors[t].x, self.actors[t].y);
         self.actors[t].hit_points -= dmg;
         if self.actors[t].hit_points <= 0 {
             self.award_experience(t);
-            self.drop_remains(tx, ty);
+            self.drop_actor_death_remains(t);
             format!("the bolt slays the {name}!")
         } else {
             format!("the bolt hits the {name} ({dmg} dmg)")
@@ -788,7 +833,6 @@ impl Game {
         };
         let dmg = (die as i32 * m as i32 / 20).clamp(1, i16::MAX as i32) as i16;
         let name = self.actor_display_name(t);
-        let (tx, ty) = (self.actors[t].x, self.actors[t].y);
         let duration = (m / 10 + 1).max(1);
         let target = &mut self.actors[t];
         target.state_flags |= ACTOR_STATE_CONFUSED_HALLUCINATING;
@@ -819,7 +863,7 @@ impl Game {
         self.actors[t].hit_points -= dmg;
         if self.actors[t].hit_points <= 0 {
             self.award_experience(t);
-            self.drop_remains(tx, ty);
+            self.drop_actor_death_remains(t);
             format!("the hex withers the {name}!")
         } else {
             format!("you hex the {name} ({dmg} dmg)")
@@ -1042,7 +1086,7 @@ impl Game {
         self.actors[t].hit_points -= dmg;
         let msg = if self.actors[t].hit_points <= 0 {
             self.award_experience(t);
-            self.drop_remains(tx, ty);
+            self.drop_actor_death_remains(t);
             format!("you throw the {iname} — it slays the {name}!")
         } else {
             format!("you throw the {iname} at the {name} ({dmg} dmg)")
@@ -1388,11 +1432,10 @@ impl Game {
             }
             let (cx, cy) = (self.actors[j].x as i32, self.actors[j].y as i32);
             if (px - cx).abs() <= radius && (py - cy).abs() <= radius {
-                let (tx, ty) = (self.actors[j].x, self.actors[j].y);
                 self.actors[j].hit_points -= damage.min(i16::MAX as i32) as i16;
                 if self.actors[j].hit_points <= 0 {
                     self.award_experience(j);
-                    self.drop_remains(tx, ty);
+                    self.drop_actor_death_remains(j);
                 }
                 caught += 1;
             }
@@ -1562,9 +1605,8 @@ impl Game {
                     let hp_after = self.actors[target].hit_points;
                     let max = self.actors[target].max_hit_points;
                     if hp_after <= 0 {
-                        let (tx, ty) = (self.actors[target].x, self.actors[target].y);
-                        self.drop_remains(tx, ty); // leave a corpse
                         self.award_experience(target); // XP for the kill
+                        self.drop_actor_death_remains(target);
                         format!("you slay the {name}!")
                     } else {
                         format!("you {} the {name}", Self::wound_phrase(max, hp_after))
@@ -1919,8 +1961,7 @@ impl Game {
             if hit {
                 self.actors[target].hit_points -= dmg;
                 if self.actors[target].hit_points <= 0 && !target_is_player {
-                    let (tx, ty) = (self.actors[target].x, self.actors[target].y);
-                    self.drop_remains(tx, ty); // an ally felled a monster
+                    self.drop_actor_death_remains(target);
                 }
             }
         } else if !allied
@@ -2278,6 +2319,42 @@ mod tests {
         game.award_experience(slain);
 
         assert_eq!(game.experience, 77);
+    }
+
+    #[test]
+    fn actor_death_remains_uses_power_bucket_count_and_drop_filter() {
+        let mut game = Game::new_level(0x1234);
+        game.floor_items.clear();
+        let defeated_actor = game.actors.len();
+        game.actors.push(ActorRecord::at(12, 21, 0));
+        game.actors[defeated_actor].save_stat = 18; // 18 / 9 + 1 = 3 attempts
+
+        game.place_actor_death_remains_from_drop_rolls(defeated_actor, [1, 6, 8, 4]);
+
+        let drops: Vec<_> = game
+            .floor_items
+            .iter()
+            .map(|&(x, y, ref item)| (x, y, item.variant, item.name.as_str()))
+            .collect();
+        assert_eq!(
+            drops,
+            vec![(12, 21, 0, "corpse"), (12, 21, 7, "corpse")],
+            "roll 6 maps to reroll/no-drop and the fourth roll is beyond the helper count"
+        );
+    }
+
+    #[test]
+    fn actor_death_remains_caps_helper_count_above_eight_to_one_attempt() {
+        let mut game = Game::new_level(0x1234);
+        game.floor_items.clear();
+        let defeated_actor = game.actors.len();
+        game.actors.push(ActorRecord::at(12, 21, 0));
+        game.actors[defeated_actor].save_stat = 72; // 72 / 9 + 1 = 9 -> helper count 1
+
+        game.place_actor_death_remains_from_drop_rolls(defeated_actor, [1, 2, 3]);
+
+        assert_eq!(game.floor_items.len(), 1);
+        assert_eq!(game.floor_items[0].2.variant, 0);
     }
 
     #[test]

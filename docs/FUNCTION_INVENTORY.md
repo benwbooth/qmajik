@@ -31,7 +31,7 @@ remaining gap is wiring those self-consistent ported layers into the game loop.
 | `combat` | 13 | ✅ | ◑ | runtime melee uses `resolve_melee_hit_attempt` + `resolve_connected_melee_hit_damage`; connected aftermath/corrosion/secondary effects remain unwired |
 | `movement` | 21 | ✅ | ◑ | runtime tile entry uses `plan_actor_tile_entry`, and pursuit/fleeing use `plan_directional_actor_step`; finish tails/encumbrance/airborne/special-terrain gates remain unwired |
 | `item_action` | 35 | ✅ | ◑ | consumed items carry `StackableItemChildEffectRecord`s and use `plan_effect_callback_dispatches`; command entry bodies, selection menus, throwing, and full inventory handling remain unwired |
-| `death` | 13 | ✅ | ◑ | runtime player-kill XP now uses `plan_actor_death_entry`; visible notices, inventory/related-record cleanup, target cleanup, and random death drops remain unwired |
+| `death` | 13 | ✅ | ◑ | runtime player-kill XP uses `plan_actor_death_entry`, and remains count/drop filtering uses `plan_actor_death_remains_creation`; visible notices, inventory/related-record cleanup, target cleanup, random death drops, and exact remains object creation remain unwired |
 | `progression` | 4 | ✅ | ❌ | XP thresholds + level-up growth unwired (player is fixed L20, no advancement) |
 | `selection_menu` | 20 | ✅ | ❌ | item/target selection UI unwired (commands act on the first match) |
 | `linked_record` | 11 | ✅ | ❌ | record-pool/list management unwired (runtime uses Vecs) |
@@ -52,8 +52,10 @@ remaining gap is wiring those self-consistent ported layers into the game loop.
   or full command-entry/body wiring.
 - **Death** → player-kill XP is routed through the translated death-entry slice,
   but `hp<=0` still drives GameOver and most defeated-actor cleanup remains
-  simplified; no visible notice, carried-inventory cleanup, related-record
-  cleanup, target cleanup, or random death-drop bridge yet.
+  simplified. Remains now use the translated power-bucket count and drop filter,
+  but the concrete per-drop object creator is still generic; no visible notice,
+  carried-inventory cleanup, related-record cleanup, target cleanup, or random
+  death-drop bridge yet.
 - **Spawn** → population loop replicates the counts/rolls rather than calling the
   `spawn.rs` `encounter_actor_*` allocation chain.
 - **Player/monster records** → idiomatic `ActorRecord`/`Item` structs, not the
@@ -78,8 +80,8 @@ Flagged by the RE agents as needing runtime validation, NOT guessable statically
 2. **Combat aftermath** — add `plan_connected_melee_aftermath` plus corrosion,
    secondary-weapon, and hit-effect callback handling.
 3. **Death cleanup** — extend the death bridge beyond `plan_actor_death_entry`
-   into visible notices, carried/related-record cleanup, target cleanup,
-   remains creation, and random death drops.
+   and remains count/drop filtering into visible notices, carried/related-record
+   cleanup, target cleanup, exact remains object creation, and random death drops.
 4. **Movement** — wire the direct-movement finish tails plus the
    encumbrance/airborne/special-terrain gates.
 5. **Items** — route the item commands through `item_action` entries + `selection_menu`.

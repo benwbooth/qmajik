@@ -1370,6 +1370,12 @@ translation.
   disabled actors are skipped. The defeated actor pending-target pair is not yet
   represented in the live actor model, so the pet-mistreatment warning branch
   remains a later bridge.
+- `qmajik::game::runtime::Game::drop_actor_death_remains`: live runtime bridge
+  for the translated remains helper call. Defeated actors now use
+  `plan_actor_death_remains_creation` for the power-bucket helper count and
+  `death_remains_drop_type` for the original one-to-eight drop filter; the exact
+  per-drop object creation remains a boundary, so the live item is still a
+  generic visible corpse carrying the recovered drop-type byte as its variant.
 - `qmajik::game::map::Position::is_playable`: translation of bounds check
   `09854`.
 - `qmajik::game::map::GameMap::new`: translation of the proven `041d3`
