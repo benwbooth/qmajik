@@ -4832,3 +4832,14 @@ category (addresses confirmed non-game by segment/opcode class):
     (`0x9F83`..`0xA000`) is the next read; aligning it should carry the
     prefix through the picker into the per-feature bodies (whose disk
     parameters are already decoded and matched).
+
+  - **The feature picker is TWO-PHASE (the structural divergence).** Phase 1
+    (`0x9F52..0x9F87`): N = 11..30 iterations of {rand%5 row, rand%8 col}
+    marking cells alive in the 5x8 flag array (duplicates re-mark; exactly
+    2N draws). Phase 2 (`0x9F91..`): scan the WHOLE 5x8 grid row-major (si
+    outer, di inner); each alive cell computes its anchor (row*9 seen at
+    `0x9FB9`; the 0x2c/44 cap applies to the anchor list values) and draws
+    its feature THERE — kind rolls happen in GRID-SCAN order, not roll
+    order. The Rust draws features immediately per roll — the restructure
+    (mark-then-scan) is the next implementation step, with the per-cell
+    anchor math and kind-roll placement to read at `0xA014..0xA2CF`.
