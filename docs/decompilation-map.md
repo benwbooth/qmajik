@@ -4631,3 +4631,10 @@ category (addresses confirmed non-game by segment/opcode class):
     doubled per rank below 0x40000) — 20/80/320 for archetype 1, 35/140/560
     for 7, 10/40/160 for 10 — and a maxed-XP actor at power 0x1e does not
     advance (the cap confirmed). The level-up economy is execution-exact.
+
+  - **Oracle coverage: the advancement growth rolls (`0f48:1724` success
+    path) (tools/oracle_growth_check.py).** With the live rand across 5
+    seeds: exactly one advancement at the threshold, exactly 3 draws (mana,
+    THE HP ROLL, sturdiness), and max hp gains `one_to(constitution)/3 + 3`
+    — the ported actor_advancement_hit_point_gain formula — on every seed.
+    The level-up's hit-point economy is stream-and-state exact.
