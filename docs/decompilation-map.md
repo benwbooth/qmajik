@@ -4311,3 +4311,12 @@ category (addresses confirmed non-game by segment/opcode class):
     a move, not a duplication. The runtime's `transcribe_spell` corrected to
     remove-from-source + insert-at-destination (restoring on refusal), with
     the move semantics tested.
+
+  - **DIFFERENTIAL ORACLE VERIFICATION (tools/oracle_placement_checks.py).**
+    The Unicorn function-level oracle now executes the ORIGINAL machine code
+    of decoded routines and compares against the ported rules: `74e:2374`
+    (56 boundary cases — the exact `1..=0x62 x 1..=0x30` range confirmed
+    byte-exactly) and `0af5:1b6a` (bounds + wall/hard-wall terrain gates on a
+    synthesized tile grid) both agree with the runtime's validators on every
+    case. This establishes the differential-verification workflow for any
+    future scrutiny: run the original bytes, compare the port.
