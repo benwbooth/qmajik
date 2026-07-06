@@ -4570,3 +4570,11 @@ category (addresses confirmed non-game by segment/opcode class):
     (the key/picklock flow already wired). LIVE: operate now fires
     code-0x45f trigger children (explosion damage = the item's magnitude)
     before opening.
+
+  - **Chest-factory lock assignment — wired.** Spawned containers (chest/
+    cover glyphs) roll the decoded depth gate (`one_to(100)` vs the level
+    depth, then `one_to(20) < 11`) to gain a kind-0x57 lock child (code
+    0x413) — deep-level chests lock ~55% of the time, feeding the wired
+    key/picklock/thief operate flow. The chest thread is closed: factory
+    lock assignment, ambiguity gate, trap triggers, lock flow, and open/
+    close state all live.

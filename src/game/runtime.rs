@@ -2165,17 +2165,34 @@ impl Game {
             let magnitude = game.rng.one_to(8) as i16 + depth * 3 / 5 - 4;
             let descriptor_index = game.roll_item_descriptor_index(kind, variant as u8);
             if let Some((x, y)) = game.random_open_cell() {
-                game.floor_items.push((
-                    x,
-                    y,
-                    Item::from_definition_with_descriptor_index(
-                        kind,
-                        variant as u8,
-                        descriptor_index,
-                        def,
-                        magnitude,
-                    ),
-                ));
+                let mut item = Item::from_definition_with_descriptor_index(
+                    kind,
+                    variant as u8,
+                    descriptor_index,
+                    def,
+                    magnitude,
+                );
+                // The item factory's depth-gated attachment (`0xE661`): an
+                // operable container rolls `one_to(100)` vs the depth and,
+                // at `one_to(20) < 11` (55%), gains a {kind 0x57 lock — the
+                // operate chain's lock role pinned at `0x18150`} child;
+                // the code-0x413 property word matches the decoded record.
+                if matches!(def.glyph, 0x26 | 0x7b)
+                    && (game.rng.one_to(100) as i16) < depth
+                    && game.rng.one_to(20) < 11
+                {
+                    item.child_effects.push(StackableItemChildEffectRecord {
+                        next_child_effect_record: None,
+                        previous_child_effect_record: None,
+                        effect_kind: 0x0057,
+                        callback_selector: 0,
+                        effect_flags: 0,
+                        effect_code: 0x0413,
+                        effect_parameter: 0,
+                        effect_magnitude: 1,
+                    });
+                }
+                game.floor_items.push((x, y, item));
             }
         }
 
