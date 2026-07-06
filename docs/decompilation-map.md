@@ -4810,3 +4810,14 @@ category (addresses confirmed non-game by segment/opcode class):
     the shape whose first write landed at (6,6) on both sides — the Rust
     disk must adopt: the two entry rolls in this order, the si/di loop
     orientation, the quadrant fill per point, and value 6.
+
+  - **Room-material fix + the feature-picker divergence.** set_floor_material
+    now writes 6 UNCONDITIONALLY (the original's cell setter overwrites
+    corridor floors; the rasterizer's word6==2 check only feeds the
+    touches-corridor flag) — a real fidelity fix. The remaining #1442
+    divergence is the FEATURE-KIND PICKER: at the same anchor (6,6) with the
+    same stream, the original draws a disk/room (6s, quad-mirrored) while
+    the Rust draws a line/tunnel (2s, column sweep) — the macro-grid loop's
+    kind-selection rolls differ. NEXT: read the original's feature dispatch
+    (`0x9EF1..`: per-cell kind roll -> feature call table) and align the
+    Rust's picker order.
