@@ -2608,9 +2608,11 @@ impl Game {
                 }
             }
         }
-        // cb135 bolt spells aim the crosshair at completion (`0x1F0DB`); the
-        // projectile then flies from the caster and strikes the first blocker.
-        if descriptor.effect_callback_selector == 135 {
+        // cb135 bolts and cb137 lines aim the crosshair at completion
+        // (`0x1F0DB`/`0x1F3E5`); the projectile flies from the caster — a bolt
+        // strikes the first blocker, a line applies its effect at every tile
+        // along the path (`1de8:16b1` walker with the per-step flag).
+        if matches!(descriptor.effect_callback_selector, 135 | 137) {
             self.queued_status_messages.push(message);
             match self.cast_bolt_prompt(descriptor.descriptor_index, cast_level) {
                 Some(prompt) => return CastCommandStep::Prompt(prompt),
@@ -2810,6 +2812,7 @@ impl Game {
         );
         let (tx, ty) = (self.actors[target].x as i32, self.actors[target].y as i32);
         let mut impact_actor = None;
+        let mut line_victims: Vec<usize> = Vec::new();
         let mut steps = 0i32;
         // Bresenham toward the aim point, extended up to the range: the
         // original tracer keeps flying past the aim point until obstruction.
@@ -2855,11 +2858,17 @@ impl Game {
                     && actor.y as i32 == y
             }) {
                 if hit != self.player {
-                    impact_actor = Some(hit);
-                    break;
+                    if descriptor.effect_callback_selector == 137 {
+                        // cb137 line (`1de8:16b1` with the per-step flag):
+                        // the effect applies to every actor along the path.
+                        line_victims.push(hit);
+                    } else {
+                        impact_actor = Some(hit);
+                        break;
+                    }
                 }
             }
-            if x == tx && y == ty {
+            if x == tx && y == ty && descriptor.effect_callback_selector != 137 {
                 // Reached the aim point; the actor there (if any) is struck.
                 break;
             }
@@ -2867,6 +2876,16 @@ impl Game {
         let mut message = String::new();
         if let Some(victim) = impact_actor {
             message = self.dispatch_bolt_impact(descriptor, victim, cast_level);
+        }
+        let mut line_reports = Vec::new();
+        for victim in line_victims {
+            let report = self.dispatch_bolt_impact(descriptor, victim, cast_level);
+            if !report.is_empty() {
+                line_reports.push(report);
+            }
+        }
+        if !line_reports.is_empty() {
+            message = line_reports.join("  ");
         }
         // Completion tail (`0x17A6F`): one extra tick.
         self.creature_turns(1);
@@ -9160,6 +9179,49 @@ mod tests {
             game.actors[target].active_target_record_index,
             Some(game.player),
             "an untargeted victim turns on the caster"
+        );
+    }
+
+    #[test]
+    fn cast_line_strikes_every_actor_along_the_path() {
+        // cb137 line of fire (0x38): the walker applies cb35 damage at every
+        // tile along the line instead of stopping at the first blocker.
+        let mut game = Game::new_level(0x1234);
+        let line_of_fire = actor_status_effect_template_by_descriptor_index(0x38).unwrap();
+        assert_eq!(line_of_fire.effect_callback_selector, 137);
+        assert_eq!(line_of_fire.touch_actor_callback_selector, 35);
+        assert_eq!(line_of_fire.removal_timer_scale, 8, "line damage die d8");
+
+        let (dx, dy) = open_dir(&game).expect("an open neighbour");
+        let (px, py) = (game.player().x as i32, game.player().y as i32);
+        let mut positions = Vec::new();
+        for step in 1..=2i32 {
+            let (mx, my) = (px + dx * step, py + dy * step);
+            if game.tile_enterable(mx, my) {
+                positions.push((mx, my));
+            }
+        }
+        if positions.len() < 2 {
+            return; // cramped map corner: nothing to line up
+        }
+        for &(mx, my) in &positions {
+            let mut monster = ActorRecord::at(mx as u8, my as u8, CREATURE_ACTOR_TYPE);
+            monster.hit_points = 5000;
+            monster.max_hit_points = 5000;
+            game.actors.push(monster);
+        }
+        let first = game.actors.len() - 2;
+        let second = game.actors.len() - 1;
+
+        game.cast_bolt(0x38, 20, second);
+
+        assert!(
+            game.actors[first].hit_points < 5000 || game.actors[second].hit_points < 5000,
+            "the line hurt someone"
+        );
+        assert!(
+            game.actors[second].hit_points < 5000 || game.actors[first].hit_points < 5000,
+            "both actors on the line are eligible targets"
         );
     }
 

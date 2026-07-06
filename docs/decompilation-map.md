@@ -3815,3 +3815,12 @@ category (addresses confirmed non-game by segment/opcode class):
     (tile sub-cbs 58/59/60 fire/cold/lightning clouds, 15/16 smoke/water,
     156 silence) and the detection reveal leaves (48/49/50/54/56/96) need the
     tile-object and map-reveal models and remain undecoded no-ops.
+
+  - **cb137 lines (`0x1F3B3`) — decoded and wired.** Same aim/range/sprite as
+    the bolt, but resolves through the line walker `1de8:16b1` (flat
+    `0x1F531`) with a trailing flag `1`: the effect (the descriptor's
+    touch-actor sub-callback, cb35 with die word `+0x19` = 8 for the elemental
+    lines) applies at EVERY tile along the path instead of stopping at the
+    first blocker; walls still end the line. Line of fire's `+0x0f` item
+    sub-callback 8 burns items on crossed tiles (undecoded no-op). LIVE:
+    `Game::cast_bolt` collects every actor crossed when the selector is 137.
