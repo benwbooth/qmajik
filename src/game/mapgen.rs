@@ -676,6 +676,10 @@ fn place_macro_grid_features(map: &mut GameMap, rng: &mut Rng, depth: u16) {
             let ax = (di as i32 * 13).clamp(6, 94);
             let ay = (si as i32 * 9).clamp(6, 44);
             anchor[si][di] = (ax, ay);
+            #[cfg(test)]
+            if std::env::var("QMAJIK_SEEDLOG").is_ok() {
+                eprintln!("RUST feature entry seed {}", rng.state());
+            }
             let overlapped = match rng.one_to(9) {
                 1 => feature_rect(map, rng, ax, ay, depth),
                 2 => feature_disk1(map, rng, ax, ay, depth),
