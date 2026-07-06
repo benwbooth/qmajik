@@ -4758,3 +4758,15 @@ category (addresses confirmed non-game by segment/opcode class):
     stream-and-state exact. The original's remaining 930 writes come from
     the FEATURE LAYER (`0x9EF1..0xA659` rooms/macro-grid), the next
     reconciliation frontier, plus the object spawner's draw model.
+
+  - **Mapgen feature-layer phase map (from the write timeline).** The
+    original's post-walk writes split into: (1) scattered floor carves with
+    CHANGING seeds (the feature layer's own rand-consuming connectors/
+    tunnels, writes #1443..); (2) an ascending-(x,y) bulk pass with a
+    CONSTANT seed (3346173360) — the 6 -> 2 room-normalization scan,
+    structurally identical to the Rust's reset_terrain_code_6_to_2. The
+    feature-layer reconciliation therefore decomposes per feature kind
+    (rooms/disks/wedges/blobs/tunnels + connectors) against the
+    changing-seed segment, with the normalization scan as the shared final
+    pass. The walk being stream-exact anchors the feature layer's entry
+    seed — the same converge-the-prefix method applies from write #1443.
