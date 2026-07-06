@@ -4082,3 +4082,13 @@ category (addresses confirmed non-game by segment/opcode class):
     `effect_life_suck` in the monster ability dispatch (player experience
     drains; monster victims without experience pools die on any drain past
     zero).
+
+  - **cb34 phase door (`0x25263`) + cb13 monster fear (`0x24C58`) — decoded
+    and wired.** Phase door: sound 13 then THE SAME shared random-relocation
+    routine as the uncontrolled teleport (`0af5:107b` = `0xBFCB`, equipment
+    scatter included) plus current-actor sparkle visuals — dispatch selector
+    34 routes to `effect_teleport_actor`. Monster fear: a resist helper
+    (near `0x24B5D`), then attaches the kind-`0x38` fear status child
+    (`041d:2521`) with magnitude and a scheduled removal — wired in the
+    monster ability dispatch (the fear-status machinery already modeled in
+    trace.rs; the resist helper's exact scoring remains to be read).

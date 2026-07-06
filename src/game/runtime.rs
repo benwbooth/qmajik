@@ -3093,7 +3093,9 @@ impl Game {
             }
             ADVENTURE_EFFECT_CALLBACK_REMOVE_FEAR_SELECTOR => self.effect_remove_fear_on(target, m),
             5 => self.effect_command_spell(descriptor, target, m),
-            26 => self.effect_teleport_actor(target),
+            // cb34 phase door dispatches the SAME shared random relocation
+            // (`0af5:107b`) as the uncontrolled teleport.
+            26 | 34 => self.effect_teleport_actor(target),
             52 => self.effect_tame_monster(target),
             1 => self.effect_bless_curse(target, m, true),
             2 => self.effect_bless_curse(target, m, false),
@@ -6951,6 +6953,41 @@ impl Game {
                 .unwrap_or_default(),
             ADVENTURE_EFFECT_CALLBACK_FEAR_TURN_AWAY_SELECTOR => self.effect_fear_turn_away(m),
             67 => self.effect_life_suck(caster, target, m),
+            // cb13 fear (`0x24C58`): resist check, then attach the kind-0x38
+            // fear status child (the trace-modeled fear system) with a
+            // scheduled removal.
+            13 => {
+                let record_id = self.next_child_record_id;
+                self.next_child_record_id += 1;
+                self.actors[target].child_effects.push(ChildEffect {
+                    kind: FEAR_STATUS_EFFECT_WORD_08,
+                    callback_selector: 0,
+                    pending_target_record_index: None,
+                    active_target_record_index: None,
+                    code: 0,
+                    parameter: 0,
+                    magnitude: m,
+                    record_id,
+                    status_companion: None,
+                    state_flags_to_clear: 0,
+                    status_flags_to_clear: 0,
+                });
+                self.schedule_status_event(ScheduledStatusEvent {
+                    fire_tick: self
+                        .world_tick
+                        .wrapping_add((m as u16).wrapping_mul(5).wrapping_add(10)),
+                    selector: STATUS_REMOVAL_NORMAL_EVENT_SELECTOR,
+                    source_actor: target,
+                    status_child_record_id: record_id,
+                    decrement: 0,
+                });
+                if target == self.player {
+                    "you are gripped by fear!".to_string()
+                } else {
+                    String::new()
+                }
+            }
+            34 => self.effect_teleport_actor(target),
             _ => String::new(),
         };
         if !report.is_empty() {
