@@ -4843,3 +4843,14 @@ category (addresses confirmed non-game by segment/opcode class):
     order. The Rust draws features immediately per roll — the restructure
     (mark-then-scan) is the next implementation step, with the per-cell
     anchor math and kind-roll placement to read at `0xA014..0xA2CF`.
+
+  - **Picker structure already matches — the divergence is the walk's TAIL.**
+    The Rust picker is verified two-phase (mark-then-scan, row-major, the
+    exact anchor clamps) against the decoded original. Since the kind roll
+    then differs at the same cell, the streams must desync BETWEEN the last
+    walk write (#1442, seeds verified equal) and the picker entry: the
+    walk's post-last-write TAIL (blocked/turn/relocation rolls continuing
+    until the 3850-step budget exhausts, producing no writes) consumes
+    differently. NEXT INSTRUMENT: compare the picker-entry seeds directly
+    (original: hook `0x9EE5`; Rust: log rng.state() at
+    place_macro_grid_features entry), then bisect the tail.
