@@ -5155,3 +5155,10 @@ category (addresses confirmed non-game by segment/opcode class):
     "equipment" interpretations along the way are superseded; the hands
     readout's weapon source remains a separate small open question (likely
     the spawn-time 17b6 attach).
+
+  - **Calendar read-hook: composer negative; main-loop run required.** The
+    read-hook instrument (tools/oracle_calendar_hook.py) confirms the
+    monster-status composer never reads the calendar strings — the
+    printers live in the main-loop turn tick (or the time command). The
+    full main-loop harness run (entry `0x4629` with display/input stubs)
+    is the pinned locator for the calendar tick.
