@@ -5727,7 +5727,10 @@ impl Game {
                 }
             }
         }
-        score
+        // The original helper (`2bd6:2296`, tail past `0x2E0BA`) floors the
+        // final score at 3 (signed) — oracle-verified: bases 0/1/2/3 and
+        // negative sums all return 3, base 4 returns 4.
+        score.max(3)
     }
 
     fn player_carried_load_records(
@@ -9300,8 +9303,9 @@ mod tests {
         let outcome = game.resolve_melee_with_rolls(game.player, defender, false, || 1, || 1);
 
         assert!(outcome.hit);
-        assert_eq!(outcome.applied_damage, 1);
-        assert_eq!(outcome.defender_hit_points_after, 19);
+        // attack-damage score floors at 3 (`2bd6:2296` min-3, oracle-verified)
+        assert_eq!(outcome.applied_damage, 3);
+        assert_eq!(outcome.defender_hit_points_after, 17);
         assert_eq!(
             outcome.aftermath_messages,
             vec![MELEE_PAIN_SCREAM_MESSAGE, MELEE_WAKE_MESSAGE]
@@ -9390,7 +9394,7 @@ mod tests {
             step.message
         );
         assert!(
-            step.message.contains("you do 1 hit points of damage."),
+            step.message.contains("you do 3 hit points of damage."),
             "message: {}",
             step.message
         );
@@ -9416,9 +9420,10 @@ mod tests {
 
         let outcome = game.resolve_melee_with_rolls(game.player, defender, false, || 1, || 20);
 
+        // attack-damage score floors at 3 (`2bd6:2296` min-3, oracle-verified)
         assert_eq!(
             outcome.wound_messages,
-            vec!["you do 1 hit points of damage.".to_string()]
+            vec!["you do 3 hit points of damage.".to_string()]
         );
     }
 
@@ -9467,10 +9472,12 @@ mod tests {
         let outcome = game.resolve_melee_with_rolls(game.player, defender, false, || 1, || 20);
 
         assert!(outcome.hit);
-        assert_eq!(outcome.applied_damage, 1 + expected_weapon_damage);
+        // The attack-damage effect score floors at 3 (`2bd6:2296` min-3,
+        // oracle-verified), so base damage 1 -> 3.
+        assert_eq!(outcome.applied_damage, 3 + expected_weapon_damage);
         assert_eq!(
             outcome.defender_hit_points_after,
-            50 - (1 + expected_weapon_damage)
+            50 - (3 + expected_weapon_damage)
         );
     }
 
@@ -9515,7 +9522,7 @@ mod tests {
             outcome.weapon_messages,
             vec![format!("the {defender_name} flinches away from the silver")]
         );
-        assert_eq!(outcome.applied_damage, 1 + expected_weapon_damage);
+        assert_eq!(outcome.applied_damage, 3 + expected_weapon_damage);
         assert_eq!(
             game.rng.next_raw(),
             expected_next_raw,
@@ -9555,7 +9562,7 @@ mod tests {
 
         assert!(outcome.hit);
         assert!(outcome.weapon_messages.is_empty());
-        assert_eq!(outcome.applied_damage, 1 + expected_weapon_damage);
+        assert_eq!(outcome.applied_damage, 3 + expected_weapon_damage);
         assert_eq!(
             game.rng.next_raw(),
             expected_next_raw,
@@ -9611,7 +9618,7 @@ mod tests {
             .slot_item(PlayerLoadoutSlot::LeftHand)
             .expect("two-handed weapon stays in left hand");
         assert_eq!(right_record, left_record);
-        assert_eq!(outcome.applied_damage, 1 + expected_weapon_damage);
+        assert_eq!(outcome.applied_damage, 3 + expected_weapon_damage);
     }
 
     #[test]
@@ -9661,7 +9668,7 @@ mod tests {
             vec![CONNECTED_MELEE_WEAPON_CORROSION_SOUND_SELECTOR]
         );
         assert_eq!(
-            outcome.applied_damage, 1,
+            outcome.applied_damage, 3,
             "crumbled weapon must not contribute descriptor damage to this hit"
         );
     }
@@ -9691,7 +9698,7 @@ mod tests {
         let outcome = game.resolve_melee_with_rolls(game.player, defender, false, || 1, || 20);
 
         assert!(outcome.hit);
-        assert_eq!(outcome.applied_damage, 1 + expected_weapon_damage);
+        assert_eq!(outcome.applied_damage, 3 + expected_weapon_damage);
         assert!(game.take_queued_sound_selectors().is_empty());
     }
 
@@ -9733,7 +9740,7 @@ mod tests {
         );
 
         assert!(outcome.hit);
-        assert_eq!(outcome.applied_damage, 1 + expected_primary_damage);
+        assert_eq!(outcome.applied_damage, 3 + expected_primary_damage);
         assert!(game.take_queued_sound_selectors().is_empty());
         assert_eq!(
             game.rng.next_raw(),
@@ -9783,7 +9790,7 @@ mod tests {
         assert!(outcome.hit);
         assert_eq!(
             outcome.applied_damage,
-            1 + expected_primary_damage + expected_secondary_damage
+            3 + expected_primary_damage + expected_secondary_damage
         );
         assert_eq!(
             game.take_queued_sound_selectors(),
@@ -9883,7 +9890,9 @@ mod tests {
         }
         let defender = game.actors.len();
         let mut actor = ActorRecord::at(10, 20, CREATURE_ACTOR_TYPE);
-        actor.hit_points = 1;
+        // The attack-damage score floors at 3 (`2bd6:2296` min-3,
+        // oracle-verified), so 3 hp reaches exactly zero.
+        actor.hit_points = 3;
         actor.max_hit_points = 10;
         game.actors.push(actor);
 
@@ -9893,20 +9902,19 @@ mod tests {
         assert_eq!(
             zero_hp.wound_messages,
             vec![
-                "you do 1 hit points of damage.".to_string(),
+                "you do 3 hit points of damage.".to_string(),
                 "the monster is mortally injured!".to_string()
             ]
         );
 
-        game.actors[defender].hit_points = 1;
-        game.actors[game.player].attack_damage = 2;
+        game.actors[defender].hit_points = 2;
         let negative_hp = game.resolve_melee_with_rolls(game.player, defender, false, || 1, || 20);
         assert_eq!(negative_hp.defender_hit_points_after, -1);
         assert!(negative_hp.calls_death_cleanup);
         assert_eq!(
             negative_hp.wound_messages,
             vec![
-                "you do 2 hit points of damage.".to_string(),
+                "you do 3 hit points of damage.".to_string(),
                 "the monster is mortally injured!".to_string()
             ]
         );

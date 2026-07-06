@@ -4367,3 +4367,19 @@ category (addresses confirmed non-game by segment/opcode class):
     an argument recorder). Also confirmed structurally: an existing same-kind
     child receives `+= transformed` (`0x2FDEC`) instead of a new record —
     the stacking rule the runtime implements.
+
+  - **ORACLE DISCOVERY + CORRECTION: the effect-score min-3 floor
+    (`2bd6:2296`).** Differential probing of the melee resolver
+    (tools/oracle_melee_check.py) exposed a +3 the port lacked; direct
+    probes of the score helper (tools/oracle_score_probe*.py) pinned it:
+    the helper floors its final score at 3 (signed — bases 0/1/2/3 and
+    negative sums all return 3; base 4 returns 4). This applies to EVERY
+    effect-score call (to-hit, combat power, status modifiers, absorption
+    0x40a with base body `+0x1b`, resist scores). `effect_score` now
+    applies `.max(3)`; melee test expectations re-derived (base attack
+    damage 1 floors to 3, so bare-handed hits do 3 damage — matching the
+    original). The melee hit resolver (`34f9:00dd`) then oracle-verifies
+    across 15 threshold cases: threshold = to_hit_score + atk_cp_score
+    - def_cp_score + defender_status_mod_score (each floored), roll
+    one_to(100) strictly below, clamp 6..=95 (boundary-bisected:
+    T(6)=9, T(50)=53, T(95)=95 clamped).
