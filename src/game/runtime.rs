@@ -1458,6 +1458,10 @@ pub enum CastPromptPayload {
     YellAt {
         ally: usize,
     },
+    /// The parley command's target answer.
+    ParleyWith {
+        target: usize,
+    },
     /// Bash/kick direction answer.
     StrikeDirection {
         dx: i32,
@@ -5245,6 +5249,65 @@ impl Game {
         } else {
             "monster here".to_string()
         }
+    }
+
+    /// The `parley` command (`0x292D2`): pick an ADJACENT monster (`monster
+    /// too far away to parley`, `you cannot parley yourself!`); a kind-0x98
+    /// silence field on the target blocks (`does not seem to hear you!`);
+    /// the outcome is ALIGNMENT-driven (`+0x2f` groups at `0x29424`): evil
+    /// alignments snarl and attack; others `will parley!` — a truce that
+    /// clears the monster's target.
+    pub fn parley_with(&mut self, target: usize) -> String {
+        if target == self.player {
+            return "you cannot parley yourself!".to_string();
+        }
+        let (px, py) = (
+            self.actors[self.player].x as i32,
+            self.actors[self.player].y as i32,
+        );
+        let (tx, ty) = (self.actors[target].x as i32, self.actors[target].y as i32);
+        if (px - tx).abs() > 1 || (py - ty).abs() > 1 {
+            return "monster too far away to parley".to_string();
+        }
+        let silenced = self
+            .tile_effects
+            .iter()
+            .any(|&(x, y, kind, _)| x as i32 == tx && y as i32 == ty && kind == 0x0098);
+        if silenced {
+            let name = self.actor_display_name(target);
+            return format!("the {name} does not seem to hear you!");
+        }
+        let alignment = variant_alignment_nibble(
+            self.actors[target].actor_type,
+            self.actors[target].actor_variant,
+        );
+        let name = self.actor_display_name(target);
+        self.creature_turns(self.actors[self.player].move_delay.max(1) as u16);
+        if matches!(alignment, 3 | 5 | 6 | 8) {
+            self.actors[target].active_target_record_index = Some(self.player);
+            format!("the {name} snarls at you and attacks!")
+        } else {
+            self.actors[target].active_target_record_index = None;
+            format!("the {name} will parley!")
+        }
+    }
+
+    pub fn parley_targets(&self) -> Vec<(usize, String)> {
+        let (px, py) = (
+            self.actors[self.player].x as i32,
+            self.actors[self.player].y as i32,
+        );
+        self.actors
+            .iter()
+            .enumerate()
+            .filter(|(index, actor)| {
+                *index != self.player
+                    && actor.hit_points > 0
+                    && (actor.x as i32 - px).abs() <= 1
+                    && (actor.y as i32 - py).abs() <= 1
+            })
+            .map(|(index, _)| (index, self.actor_display_name(index)))
+            .collect()
     }
 
     pub fn yellable_allies(&self) -> Vec<(usize, String)> {

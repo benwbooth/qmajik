@@ -630,6 +630,12 @@ impl Session {
                 }
                 self.drain_sound_effects(Vec::new())
             }
+            CastPromptPayload::ParleyWith { target } => {
+                let message = self.game.parley_with(target);
+                self.status = message;
+                self.stage = Stage::Play;
+                self.drain_sound_effects(Vec::new())
+            }
             CastPromptPayload::YellAt { ally } => {
                 let message = self.game.yell_at(ally);
                 self.status = message;
@@ -1159,7 +1165,27 @@ pub fn run(source_dir: impl AsRef<Path>, scale: u32) -> Result<(), String> {
                                     session.stage = Stage::CastMenu;
                                 }
                             }
-                            'H' => session.status = "no one here will parley".to_string(),
+                            'H' => {
+                                let options: Vec<CastPromptOption> = session
+                                    .game
+                                    .parley_targets()
+                                    .into_iter()
+                                    .map(|(target, label)| CastPromptOption {
+                                        payload: CastPromptPayload::ParleyWith { target },
+                                        label,
+                                    })
+                                    .collect();
+                                if options.is_empty() {
+                                    session.status = "no one here will parley".to_string();
+                                } else {
+                                    session.cast_menu = Some(CastPrompt {
+                                        step: CastPromptStep::Touch,
+                                        prompt: "select monster to parley",
+                                        options,
+                                    });
+                                    session.stage = Stage::CastMenu;
+                                }
+                            }
                             'Y' => {
                                 let options: Vec<CastPromptOption> = session
                                     .game
