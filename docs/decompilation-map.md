@@ -4733,3 +4733,16 @@ category (addresses confirmed non-game by segment/opcode class):
     writes before diverging at #69 (one direction differs — the next
     consumption difference to chase, suspects: a blocked-path draw or the
     diagonal fan geometry in walk_step_blocked at that specific tile).
+
+  - **Mapgen reconciliation — prefix 68 -> 96; the walk's control flow needs
+    one full re-derivation.** Fixed: the stuck-relocation does NOT carve its
+    landing (attempt-simulation proved the original teleports to the landing
+    and the next write is the stepped neighbour). PROVISIONAL: a +2-draw
+    post-accept consumption aligns relocation #1 exactly (writes #67..#96
+    agree) but misaligns relocation #2 (write #97) — the accept tail
+    (`0x922E`) shows the relocation also SPAWNS AN OBJECT (`0d01:000d`,
+    stubbed in the harness) when the walk's count_param is 0 and the landing
+    is not a room tile (word6 6) — the true draw accounting needs the full
+    control-flow re-derivation of `0x9073` (~880 bytes, every branch),
+    which is the pinned next step. There are TWO spawn sites: the feature
+    hit at the current tile and the relocation landing.

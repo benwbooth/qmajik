@@ -198,38 +198,15 @@ pub fn region_walk(
                         break;
                     }
                 }
-                // The landing re-rolls the walk direction (stream count:
-                // the original consumes one draw here before the tail).
+                // The landing does NOT carve (attempt-simulation: the
+                // original teleports to (45,13) and the next WRITE is the
+                // stepped neighbour (46,12)) — and the original's loop shape
+                // consumes ONE MORE x/y pair after acceptance (stream
+                // differential: exactly 2 extra draws) before re-rolling the
+                // walk direction and continuing from the landing.
+                rng.next_raw();
+                rng.next_raw();
                 dir = roll_walk_direction(style, rng);
-                // The reposition falls THROUGH to the shared carve tail
-                // (`0x91F4`..): the landing re-carves and consumes the
-                // feature and turn rolls exactly like a stepped tile
-                // (stream-position differential: the original draws 2 more
-                // than a bare reposition).
-                if let (Ok(ux), Ok(uy)) = (u16::try_from(x), u16::try_from(y)) {
-                    map.set_tile_word6(Position { x: ux, y: uy }, FLOOR);
-                }
-                #[cfg(test)]
-                if let Ok(path) = std::env::var("QMAJIK_SEEDLOG") {
-                    use std::io::Write;
-                    let mut f = std::fs::OpenOptions::new()
-                        .create(true)
-                        .append(true)
-                        .open(path)
-                        .unwrap();
-                    writeln!(f, "{},{},{}", x, y, rng.state()).unwrap();
-                }
-                let band = if map_size_param < 10 {
-                    100
-                } else if map_size_param < 0x14 {
-                    200
-                } else {
-                    6000
-                };
-                let _feature_hit = rng.one_to(band) < 2;
-                if rng.next_raw() % 10 <= 2 {
-                    dir = roll_walk_direction(style, rng);
-                }
             }
         } else {
             // Clear: advance and carve floor.
