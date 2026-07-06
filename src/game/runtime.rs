@@ -5319,12 +5319,10 @@ impl Game {
             return "nothing chosen to give".to_string();
         }
         let item = self.inventory.remove(item_index);
-        let value = i16::from(
-            ITEM_GROUPS[item.kind as usize]
-                .get(item.variant as usize)
-                .map(|d| d.value)
-                .unwrap_or(1),
-        );
+        let value = ITEM_GROUPS[item.kind as usize]
+            .get(item.variant as usize)
+            .map(|d| d.value)
+            .unwrap_or(1) as i16;
         drop(item);
         self.creature_turns(self.actors[self.player].move_delay.max(1) as u16);
         if self.rng.one_to(20) as i16 <= value {
