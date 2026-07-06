@@ -4638,3 +4638,15 @@ category (addresses confirmed non-game by segment/opcode class):
     THE HP ROLL, sturdiness), and max hp gains `one_to(constitution)/3 + 3`
     — the ported actor_advancement_hit_point_gain formula — on every seed.
     The level-up's hit-point economy is stream-and-state exact.
+
+  - **The full-map differential — harness built, border verified, interior
+    pending (tools/oracle_mapgen_check.py).** The ORIGINAL generator
+    (`09e77`, cs `0x74e` — segment recovered via its own jump table at
+    `cs:0x29cc`) runs under Unicorn with a seeded rand and a synthesized
+    grid: the border fill (`097c6`) writes EXACTLY the expected 296
+    hard-wall (8) border tiles. The interior carve exits early — a DS/4057
+    globals dependency to chase (candidates: map-dimension globals, the
+    carve-budget word). Once the interior runs, comparing the word6 grid
+    against the Rust generate_level with the identical seed gives the
+    single strongest whole-system differential available: byte-identical
+    maps would verify the entire mapgen translation at once.
