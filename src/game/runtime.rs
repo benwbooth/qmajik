@@ -8,8 +8,10 @@
 //! rather than a raw byte blob — the player and every creature is one record.
 
 use crate::game::combat::{
-    plan_connected_melee_aftermath, resolve_connected_melee_hit_damage, resolve_melee_hit_attempt,
-    ConnectedMeleeAftermathContext, ConnectedMeleeAftermathPlan, ConnectedMeleeHitDamageContext,
+    plan_connected_melee_aftermath, plan_connected_melee_wound_report,
+    resolve_connected_melee_hit_damage, resolve_melee_hit_attempt, ConnectedMeleeAftermathContext,
+    ConnectedMeleeAftermathPlan, ConnectedMeleeHitDamageContext, ConnectedMeleeWoundReportContext,
+    ConnectedMeleeWoundReportPlan, ConnectedMeleeWoundSeverity, ConnectedMeleeWoundSubject,
     MeleeAttackLoadout, MeleeHitAttemptContext, CONNECTED_MELEE_CONSUMED_ON_HIT_STATUS_EFFECT_CODE,
     CONNECTED_MELEE_PAIN_SCREAM_ROLL_LIMIT,
 };
@@ -204,9 +206,11 @@ struct RuntimeMeleeOutcome {
     applied_damage: i16,
     defender_hit_points_after: i16,
     calls_death_cleanup: bool,
+    wound_messages: Vec<String>,
     aftermath_messages: Vec<&'static str>,
 }
 
+const MELEE_CURRENT_ATTACKER_DAMAGE_REPORT_PREFIX: &str = "you do";
 const MELEE_PAIN_SCREAM_MESSAGE: &str = "it screams out in pain!";
 const MELEE_SPELLCAST_INTERRUPTED_MESSAGE: &str = "the spellcast is interrupted!";
 const MELEE_WAKE_MESSAGE: &str = "it wakes up!";
@@ -234,13 +238,7 @@ fn append_actor_death_side_effects(message: String, outcome: RuntimeActorDeathOu
     parts.join(" — ")
 }
 
-fn append_melee_aftermath_messages(message: String, outcome: &RuntimeMeleeOutcome) -> String {
-    if outcome.aftermath_messages.is_empty() {
-        return message;
-    }
-
-    let mut parts = Vec::new();
-    parts.push(message);
+fn append_melee_report_messages(mut parts: Vec<String>, outcome: &RuntimeMeleeOutcome) -> String {
     parts.extend(
         outcome
             .aftermath_messages
@@ -2107,10 +2105,20 @@ impl Game {
                 applied_damage: 0,
                 defender_hit_points_after: defender_hit_points_before,
                 calls_death_cleanup: false,
+                wound_messages: Vec::new(),
                 aftermath_messages: Vec::new(),
             };
         }
         let breakdown = resolve_connected_melee_hit_damage(dmg_ctx);
+        let wound_report = plan_connected_melee_wound_report(ConnectedMeleeWoundReportContext {
+            attacker_is_current_actor: attacker == self.player,
+            defender_is_current_actor: defender_is_player,
+            defender_visible_to_current_actor: self.actor_visible_to_player(defender),
+            applied_damage: breakdown.applied_damage,
+            defender_hit_points_after: breakdown.defender_hit_points_after,
+            defender_max_hit_points: self.actors[defender].max_hit_points,
+        });
+        let wound_messages = self.melee_wound_report_messages(defender, &wound_report);
         let defender_has_consumed_on_hit_status_effect = self.actors[defender]
             .child_effects
             .iter()
@@ -2144,6 +2152,7 @@ impl Game {
             applied_damage: breakdown.applied_damage,
             defender_hit_points_after: breakdown.defender_hit_points_after,
             calls_death_cleanup: aftermath.calls_death_cleanup,
+            wound_messages,
             aftermath_messages,
         }
     }
@@ -2203,19 +2212,43 @@ impl Game {
         messages
     }
 
-    /// The wound-severity phrase for a defender at `hp_after` of `max` HP, matching
-    /// `connected_melee_wound_ratio`: ratio `max/hp` → 2 badly / 3 wounded / 4
-    /// seriously / ≥5 severely; negative HP is a slay (handled by the caller).
-    fn wound_phrase(max: i16, hp_after: i16) -> &'static str {
-        if hp_after <= 0 {
-            return "mortally injure";
+    fn melee_wound_report_messages(
+        &self,
+        defender: usize,
+        report: &ConnectedMeleeWoundReportPlan,
+    ) -> Vec<String> {
+        let mut messages = Vec::new();
+        if let Some(damage) = report.current_attacker_damage_report {
+            messages.push(format!(
+                "{MELEE_CURRENT_ATTACKER_DAMAGE_REPORT_PREFIX} {damage} hit points of damage."
+            ));
         }
-        match max / hp_after.max(1) {
-            0 | 1 => "hit",
-            2 => "badly damage",
-            3 => "wound",
-            4 => "seriously wound",
-            _ => "severely injure",
+
+        if let Some(wound_report) = report.defender_wound_report {
+            let severity = Self::melee_wound_severity_text(wound_report.severity);
+            let message = match wound_report.subject {
+                ConnectedMeleeWoundSubject::CurrentActor => {
+                    format!("you are {severity}")
+                }
+                ConnectedMeleeWoundSubject::VisibleMonster => {
+                    format!("the {} is {severity}", self.actor_display_name(defender))
+                }
+                ConnectedMeleeWoundSubject::HiddenMonster => {
+                    format!("the monster is {severity}")
+                }
+            };
+            messages.push(message);
+        }
+        messages
+    }
+
+    fn melee_wound_severity_text(severity: ConnectedMeleeWoundSeverity) -> &'static str {
+        match severity {
+            ConnectedMeleeWoundSeverity::MortallyInjured => "mortally injured!",
+            ConnectedMeleeWoundSeverity::BadlyDamaged => "badly damaged!",
+            ConnectedMeleeWoundSeverity::Wounded => "wounded!",
+            ConnectedMeleeWoundSeverity::SeriouslyWounded => "seriously wounded!",
+            ConnectedMeleeWoundSeverity::SeverelyInjured => "severely injured!",
         }
     }
 
@@ -2258,15 +2291,17 @@ impl Game {
                     format!("you miss the {name}")
                 } else {
                     self.actors[target].hit_points = melee.defender_hit_points_after;
-                    let hp_after = melee.defender_hit_points_after;
-                    let max = self.actors[target].max_hit_points;
-                    let msg = if melee.calls_death_cleanup {
+                    let mut messages = melee.wound_messages.clone();
+                    if melee.calls_death_cleanup {
                         let death = self.resolve_actor_death(self.player, target);
-                        append_actor_death_side_effects(format!("you slay the {name}!"), death)
-                    } else {
-                        format!("you {} the {name}", Self::wound_phrase(max, hp_after))
-                    };
-                    append_melee_aftermath_messages(msg, &melee)
+                        messages.push(append_actor_death_side_effects(
+                            format!("you slay the {name}!"),
+                            death,
+                        ));
+                    } else if messages.is_empty() {
+                        messages.push(format!("you hit the {name}"));
+                    }
+                    append_melee_report_messages(messages, &melee)
                 };
                 // The player's melee swing plays the attack sound regardless of the
                 // creatures' retaliation.
@@ -3627,6 +3662,60 @@ mod tests {
     }
 
     #[test]
+    fn melee_wound_report_surfaces_original_damage_and_severity_text() {
+        let mut game = Game::new_level(0x1234);
+        let (dx, dy) = open_dir(&game).expect("visible adjacent tile");
+        let (px, py) = (game.player().x as i32, game.player().y as i32);
+        {
+            let player = game.player;
+            game.actors[player].to_hit = 100;
+            game.actors[player].phys_capacity = 18;
+            game.actors[player].attack_damage = 1;
+        }
+        let defender = game.actors.len();
+        let mut actor = ActorRecord::at((px + dx) as u8, (py + dy) as u8, CREATURE_ACTOR_TYPE);
+        actor.hit_points = 11;
+        actor.max_hit_points = 20;
+        game.actors.push(actor);
+        let defender_name = game.actor_display_name(defender);
+
+        let step = game.player_step(dx, dy);
+
+        assert!(step.acted);
+        assert!(
+            step.message.contains("you do 1 hit points of damage."),
+            "message: {}",
+            step.message
+        );
+        assert!(
+            step.message
+                .contains(&format!("the {defender_name} is badly damaged!")),
+            "message: {}",
+            step.message
+        );
+
+        let mut game = Game::new_level(0x1234);
+        {
+            let player = game.player;
+            game.actors[player].to_hit = 100;
+            game.actors[player].phys_capacity = 18;
+            game.actors[player].attack_damage = 1;
+        }
+        let defender = game.actors.len();
+        let mut actor = ActorRecord::at(10, 20, CREATURE_ACTOR_TYPE);
+        actor.hit_points = 20;
+        actor.max_hit_points = 20;
+        game.actors.push(actor);
+
+        let outcome = game.resolve_melee_with_rolls(game.player, defender, false, || 1, || 20);
+
+        assert_eq!(
+            outcome.wound_messages,
+            vec!["you do 1 hit points of damage.".to_string()]
+        );
+    }
+
+    #[test]
     fn melee_aftermath_death_cleanup_uses_negative_hp_gate() {
         let mut game = Game::new_level(0x1234);
         {
@@ -3645,8 +3734,11 @@ mod tests {
         assert_eq!(zero_hp.defender_hit_points_after, 0);
         assert!(!zero_hp.calls_death_cleanup);
         assert_eq!(
-            Game::wound_phrase(10, zero_hp.defender_hit_points_after),
-            "mortally injure"
+            zero_hp.wound_messages,
+            vec![
+                "you do 1 hit points of damage.".to_string(),
+                "the monster is mortally injured!".to_string()
+            ]
         );
 
         game.actors[defender].hit_points = 1;
@@ -3654,6 +3746,13 @@ mod tests {
         let negative_hp = game.resolve_melee_with_rolls(game.player, defender, false, || 1, || 20);
         assert_eq!(negative_hp.defender_hit_points_after, -1);
         assert!(negative_hp.calls_death_cleanup);
+        assert_eq!(
+            negative_hp.wound_messages,
+            vec![
+                "you do 2 hit points of damage.".to_string(),
+                "the monster is mortally injured!".to_string()
+            ]
+        );
     }
 
     #[test]
