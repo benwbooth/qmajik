@@ -1,6 +1,6 @@
 import sys, os
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from oracle_mapgen_check import STUBS, GRID
+from oracle_mapgen_check import STUBS, GRID  # STUBS now includes 0d01:000d
 from emu_oracle import Oracle
 from unicorn import UC_HOOK_MEM_WRITE, UC_HOOK_CODE
 

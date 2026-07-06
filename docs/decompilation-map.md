@@ -4746,3 +4746,15 @@ category (addresses confirmed non-game by segment/opcode class):
     control-flow re-derivation of `0x9073` (~880 bytes, every branch),
     which is the pinned next step. There are TWO spawn sites: the feature
     hit at the current tile and the relocation landing.
+
+  - **MAPGEN WALK STREAM-EXACT — full prefix agreement (1442/1442 walk
+    writes).** With the object spawner (`0d01:000d`) stubbed on both sides
+    (its variable internal draws are the object subsystem's, ported
+    separately), the Rust region_walk now matches the executing original
+    write-for-write AND seed-for-seed across its entire 1442-carve run: the
+    corridor walk — blocked fans, style rerolls, stuck relocations
+    (landing-does-not-carve, no extra draws), depth-banded feature rolls,
+    30% turn rolls, and the depth*0x32+0x64 budget — is verified
+    stream-and-state exact. The original's remaining 930 writes come from
+    the FEATURE LAYER (`0x9EF1..0xA659` rooms/macro-grid), the next
+    reconciliation frontier, plus the object spawner's draw model.

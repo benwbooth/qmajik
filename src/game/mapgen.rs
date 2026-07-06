@@ -198,15 +198,12 @@ pub fn region_walk(
                         break;
                     }
                 }
-                // The landing does NOT carve (attempt-simulation: the
-                // original teleports to (45,13) and the next WRITE is the
-                // stepped neighbour (46,12)) — and the original's loop shape
-                // consumes ONE MORE x/y pair after acceptance (stream
-                // differential: exactly 2 extra draws) before re-rolling the
-                // walk direction and continuing from the landing.
-                rng.next_raw();
-                rng.next_raw();
-                dir = roll_walk_direction(style, rng);
+                // The landing does NOT carve; with count_param == 0 the
+                // original spawns an object at the landing (`0d01:000d`,
+                // whose internal draws are the object subsystem's — modeled
+                // separately). The walk itself consumes nothing more here:
+                // control returns to the loop tail without a direction
+                // re-roll (`0x9275 -> 0x938E`).
             }
         } else {
             // Clear: advance and carve floor.

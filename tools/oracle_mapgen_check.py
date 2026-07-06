@@ -9,6 +9,10 @@ GRID = 0x70000
 STUBS = [
     (0x3625, 0x1249), (0x3fde, 0x000f), (0x3874, 0x000a),
     (0x074e, 0x030b), (0x074e, 0x061e),
+    # The object spawner consumes a VARIABLE number of rand draws; stub it
+    # for the walk-only differential (the spawner's own draw model is a
+    # separate port target).
+    (0x0d01, 0x000d),
 ]
 
 def run(seed):
