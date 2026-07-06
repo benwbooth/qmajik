@@ -5014,3 +5014,10 @@ category (addresses confirmed non-game by segment/opcode class):
     the throw line (`the X falls short`). The exact weight source (the
     item's weight word vs the unit model here) and the impact-damage roll
     inside the service remain the final task-#19 reads.
+
+  - **Throw accuracy scatter wired (task #19).** The trajectory service's
+    accuracy check (`0x2E252`): dexterity score (0x41e) vs `one_to(100)` —
+    a miss scatters the landing by `one_to(3) - 2` per axis with the
+    1..=0x62 x 1..=0x30 clamps; a scattered landing off the target tile
+    misses (the item lands there). Remaining: the on-target occupant
+    damage roll (the service's tail) and the split/hand-slot slices.

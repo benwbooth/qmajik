@@ -5494,11 +5494,28 @@ impl Game {
             tx = fx;
             ty = fy;
         }
-        if !reaches {
+        // The accuracy check (`0x2E252`): dexterity score (0x41e) vs
+        // one_to(100) — a miss SCATTERS the landing by one_to(3)-2 per
+        // axis, clamped to 1..=0x62 x 1..=0x30.
+        let dexterity =
+            self.effect_score(self.player, 0x041e, self.actors[self.player].combat_power);
+        let accurate = (self.rng.one_to(100) as i16) <= dexterity;
+        if !accurate {
+            tx = (tx + i32::from(self.rng.one_to(3)) - 2).clamp(1, 0x62);
+            ty = (ty + i32::from(self.rng.one_to(3)) - 2).clamp(1, 0x30);
+        }
+        let scattered_off_target =
+            !accurate && (tx != self.actors[t].x as i32 || ty != self.actors[t].y as i32);
+        if !reaches || scattered_off_target {
             let iname_short = item.display_name();
+            let note = if reaches {
+                format!("nice toss  the {iname_short} misses")
+            } else {
+                format!("nice toss  the {iname_short} falls short")
+            };
             self.floor_items.push((tx as u8, ty as u8, item));
             self.creature_turns(self.actors[self.player].move_delay.max(1) as u16);
-            return format!("nice toss  the {iname_short} falls short");
+            return note;
         }
         let dmg = ITEM_GROUPS[item.kind as usize]
             .get(item.variant as usize)
