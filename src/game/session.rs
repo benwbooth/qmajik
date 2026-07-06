@@ -894,6 +894,12 @@ impl Session {
     #[cfg(all(feature = "graphics", feature = "sound"))]
     fn act(&mut self, f: impl FnOnce(&mut Game) -> String) -> Vec<OriginalSoundEffect> {
         self.status = f(&mut self.game);
+        // Calendar lines (`it is night`, moons, seasons) surface after
+        // the action's own message.
+        for line in self.game.calendar_messages.drain(..) {
+            self.status.push_str("  ");
+            self.status.push_str(&line);
+        }
         self.wait_turn()
     }
 

@@ -1796,6 +1796,17 @@ pub struct Game {
     /// Piety toward the class deity (the prayer system's favor state; the
     /// original's exact storage is the task-#21 decode).
     pub piety: i16,
+    /// The world calendar (`[4057:0x62..0x6a]`, tick `0x3BC8B`): sub-tick
+    /// (0..=1200), hour (night at 19, morning at 7, 24/day), day (full
+    /// moon 15, new moon 31, 30/month), month (seasons at 0/3/6/9,
+    /// 12/year), year.
+    pub cal_sub_tick: u16,
+    pub cal_hour: u16,
+    pub cal_day: u16,
+    pub cal_month: u16,
+    pub cal_year: u16,
+    /// Calendar messages emitted by the tick, drained into the status line.
+    pub calendar_messages: Vec<String>,
     /// The player's accumulated experience (body `+0x14/+0x16` dword), awarded
     /// per eligible player kill and then checked against the recovered
     /// progression threshold table for advancement.
@@ -1939,6 +1950,12 @@ impl Game {
             player_loadout: PlayerLoadout::new(),
             world_tick: 0,
             piety: 0,
+            cal_sub_tick: 0,
+            cal_hour: 0,
+            cal_day: 0,
+            cal_month: 0,
+            cal_year: 0,
+            calendar_messages: Vec::new(),
             experience: 0,
             queued_sound_selectors: Vec::new(),
             scheduled_events: Vec::new(),
@@ -8108,12 +8125,64 @@ impl Game {
     /// re-schedule by their own `move_delay`. Each tick pumps the scheduled-event
     /// queue first, mirroring the main loop at `0x4629` (pump `041d:2e9e`, then
     /// the actor scheduler `041d:0577`, then the turn increment).
+    /// The calendar tick (`0x3BC8B`): sub-tick > 0x4b0 rolls the hour
+    /// (19 -> `it is night`, 7 -> `good morning`); hour > 24 rolls the day
+    /// (15 -> `it is full moon` + the lycanthrope buff `3ac8:1191`,
+    /// 31 -> `it is a new moon`); day > 30 rolls the month (0 winter +
+    /// `Happy New Year!`, 3 spring, 6 summer, 9 autumn); month >= 12
+    /// rolls the year.
+    fn calendar_tick(&mut self) {
+        self.cal_sub_tick += 1;
+        if self.cal_sub_tick <= 0x4b0 {
+            return;
+        }
+        self.cal_sub_tick = 0;
+        self.cal_hour += 1;
+        if self.cal_hour == 0x13 {
+            self.calendar_messages.push("it is night".to_string());
+        } else if self.cal_hour == 7 {
+            self.calendar_messages.push("good morning".to_string());
+        }
+        if self.cal_hour <= 0x18 {
+            return;
+        }
+        self.cal_hour = 0;
+        self.cal_day += 1;
+        if self.cal_day == 0x1f {
+            self.calendar_messages.push("it is a new moon".to_string());
+        } else if self.cal_day == 0xf {
+            self.calendar_messages.push("it is full moon".to_string());
+            // The full-moon lycanthrope buff (`3ac8:1191`): the exact
+            // stat deltas are the pinned read.
+        }
+        if self.cal_day <= 0x1e {
+            return;
+        }
+        self.cal_day = 0;
+        self.cal_month += 1;
+        if self.cal_month >= 0xc {
+            self.cal_month = 0;
+            self.cal_year += 1;
+        }
+        let season = match self.cal_month {
+            0 => Some("it is Winter. Happy New Year!"),
+            3 => Some("it is Spring"),
+            6 => Some("it is Summer"),
+            9 => Some("it is Autumn"),
+            _ => None,
+        };
+        if let Some(text) = season {
+            self.calendar_messages.push(text.to_string());
+        }
+    }
+
     fn creature_turns(&mut self, player_delay: u16) {
         self.tick_effects();
         let next_player_tick = self.world_tick.wrapping_add(player_delay);
         self.actors[self.player].sched_next = next_player_tick;
         while self.world_tick != next_player_tick {
             self.world_tick = self.world_tick.wrapping_add(1);
+            self.calendar_tick();
             self.pump_scheduled_events();
             for i in 0..self.actors.len() {
                 if i == self.player || self.actors[i].hit_points <= 0 {
