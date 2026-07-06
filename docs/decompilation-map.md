@@ -4987,3 +4987,13 @@ category (addresses confirmed non-game by segment/opcode class):
     one-creature spawn per 25% event is faithful for the actual game (the
     shallow-depth pair variants are unreachable on this level and are
     documented rather than wired).
+
+  - **AUDIT: throw_item is a simplification (task #19).** The runtime's
+    throw takes inventory[0], auto-targets, and applies flat combat_value
+    damage — while the DECODED throw plans already exist unused
+    (plan_throw_command_entry, plan_throw_target_selection_result,
+    plan_throw_whole_item_preparation, throw_split_stackable_item, plus
+    the THROW_COMMAND_* message set: `throw aborted`, `Nothing thrown.`,
+    `nice toss`, `your hands twitch`). The rewrite wiring the selection
+    prompt, gates, preparation, flight/landing, and stackable splitting is
+    task #19 — the next named surface.
