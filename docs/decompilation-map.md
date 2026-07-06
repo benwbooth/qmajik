@@ -4885,3 +4885,12 @@ category (addresses confirmed non-game by segment/opcode class):
     `0xA0FE`; Rust: eprintln at the match arm) and diff the per-feature
     entry seeds to isolate which body over/under-consumes; then read that
     body's trailing rolls.
+
+  - **Drift isolated: kind 7's body (`0x8b1e`) under-consumes.** The
+    per-feature seed instrument (original hook at `0xA0F9` vs the Rust
+    dispatch log) shows features 0-1 entering identically and feature 2
+    apart: feature 1 (kind 7, the 4-armed star) consumes 34 draws in the
+    original vs 3 in the Rust — thick_tunnel is an under-implemented
+    simplification. The `0x8b1e` full-body read and rewrite is the pinned
+    next step; the instrument then re-verifies and moves to the next
+    non-matching body.
