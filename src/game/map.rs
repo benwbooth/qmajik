@@ -139,7 +139,7 @@ impl GameMap {
         };
 
         #[cfg(test)]
-        if value == 2 {
+        if value == 2 || value == 6 {
             if let Ok(path) = std::env::var("QMAJIK_FLOORLOG") {
                 use std::io::Write;
                 let mut f = std::fs::OpenOptions::new()

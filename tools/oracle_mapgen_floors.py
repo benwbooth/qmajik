@@ -22,14 +22,14 @@ def code_hook(uc, addr, size, _):
     count[0] += 1
 writes = []
 def mem_hook(uc, access, address, size, value, _):
-    if GRID <= address < GRID + 100*0x190 and (address - GRID) % 8 == 6 and value == 2:
+    if GRID <= address < GRID + 100*0x190 and (address - GRID) % 8 == 6 and value in (2, 6):
         floors[0] += 1
         last_floor_at[0] = count[0]
         rel = address - GRID
         x = rel // 0x190
         y = (rel % 0x190) // 8
         seed_now = orc.r16(0x53400) | (orc.r16(0x53402) << 16)
-        writes.append((x, y, seed_now))
+        writes.append((x, y, seed_now, value))
 orc.uc.hook_add(UC_HOOK_CODE, code_hook)
 orc.uc.hook_add(UC_HOOK_MEM_WRITE, mem_hook)
 try:
@@ -42,6 +42,6 @@ import os
 out = os.environ.get("FLOORLOG")
 if out:
     with open(out, "w") as f:
-        for x, y, sd in writes:
-            f.write(f"{x},{y},{sd}\n")
+        for x, y, sd, v in writes:
+            f.write(f"{x},{y},{sd},{v}\n")
     print(f"timeline written to {out}")

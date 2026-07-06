@@ -4779,3 +4779,14 @@ category (addresses confirmed non-game by segment/opcode class):
     both sides next; the room phase reconciles first, then the connector
     carves, with the constant-seed normalization scan as the anchor at the
     end.
+
+  - **Room-phase convergence started — streams still aligned at the phase
+    boundary.** With word6-6 logging on both sides: the original's first
+    room write and the Rust's both land at tile (6,6) — the rand streams
+    remain aligned through the walk INTO the feature layer. First
+    divergences: (1) the original draws rooms as VALUE 6 (normalized later)
+    where the Rust writes 2 directly; (2) the original's fill touches (6,6)
+    four times consecutively (a brush/rect pattern) vs the Rust's
+    single-write-per-tile column sweep. Next: make the Rust room fill write
+    6s with the original's exact brush order (read the room-fill inner loop
+    in the 0x9EF1.. feature layer), then continue the prefix.
