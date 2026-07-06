@@ -5174,3 +5174,14 @@ category (addresses confirmed non-game by segment/opcode class):
     Game::calendar_tick per world tick with messages draining to the
     status line. Pinned: the two effect calls' bodies (nightfall wake,
     the full-moon buff deltas) and the time-report command key.
+
+  - **Prayer's altar mechanism (`0x1d70f`).** The kneel flow walks the
+    TILE-OBJECT chain at the actor's position (`[40ac:0xa]` indexed by
+    tile), reading each object's `+0x13` (a deity index into the item
+    group table `[40ae:0x4187]`) and `+0x12` (state) — `your god is in
+    effect` is the deity-match outcome between the tile object (a
+    shrine/idol; no "altar" string exists) and the actor's alignment.
+    The judgment arithmetic (piety accumulation, the sacrifice value
+    scale, boon/wrath selection) is the pinned remaining read of the
+    prayer thread; the runtime's pray() carries the kneel + tier readout
+    pending it.
