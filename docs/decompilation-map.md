@@ -3927,3 +3927,12 @@ category (addresses confirmed non-game by segment/opcode class):
     already decoded in trace.rs). LIVE: `Game::effect_tame_monster` allies the
     victim and attaches both children (standoff 0 = the empty-input default;
     the interactive distance prompt is pending).
+
+  - **cb157 teleport group (`0x28176`) — partial decode.** The CURRENT ACTOR's
+    kind-`0x8a` control child gates the destination pick (`4f81:0x6d8` prompt,
+    validated by `0af5:1b6a`, invalid → `4f81:0x6f1`); without control the
+    coords zero (random). Sound 13, then the group relocation via
+    `34f9:0b66(current actor)` and `34f9:0c17` (gather + place the caster's
+    group — tamed followers) with per-member tile checks (`041d:1a33`) and the
+    display-array updates. NOT yet wired: the group-membership and per-member
+    placement rules in `34f9:0b66/0c17` need decoding first.
