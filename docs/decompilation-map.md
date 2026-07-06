@@ -4821,3 +4821,14 @@ category (addresses confirmed non-game by segment/opcode class):
     kind-selection rolls differ. NEXT: read the original's feature dispatch
     (`0x9EF1..`: per-cell kind roll -> feature call table) and align the
     Rust's picker order.
+
+  - **Feature-picker heads align; the cell-usage gate is the divergence.**
+    Both sides: count = 20 + one_to(20) - 10 (11..30), then per feature
+    rand%5 (row) and rand%8 (col). The ORIGINAL then consults two zeroed
+    5x8 work arrays on the stack (bp-0x976 flags, bp-0xc96 accumulators):
+    `cmp [cell],0x1` (used gate) and `cmp [cell],0x2c` (a 44 cap) BEFORE
+    the kind roll — re-rolling/skipping used cells — while the Rust goes
+    straight to `one_to(9)` for the kind. The cell-usage logic
+    (`0x9F83`..`0xA000`) is the next read; aligning it should carry the
+    prefix through the picker into the per-feature bodies (whose disk
+    parameters are already decoded and matched).
