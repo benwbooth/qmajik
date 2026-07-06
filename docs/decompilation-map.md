@@ -1680,14 +1680,21 @@ translation.
   `plan_connected_melee_weapon_corrosion` for the player primary-hand loadout
   record before damage scoring (including selector-`19` sound, condition-byte
   decrement, crumble text, and removal of all hand slots referencing that record),
+  routes player right/left hand weapon descriptor damage through
+  `plan_connected_melee_primary_weapon_hit_effects`,
+  `plan_connected_melee_secondary_weapon_followup_gate`, and
+  `plan_connected_melee_secondary_weapon_hit_effects` before shield/protection
+  (including the secondary reroll and selector-`1` sound on a connected
+  secondary hit; descriptor damage currently uses category-level
+  `ItemDef::combat_value` until exact item-row dice are modeled),
   applies the player shield-arm protective-item adjustment before final defender
   absorption (including block/deflect/broken messages, shield condition
   mutation, and blocking child effect `0x008e`),
   and applies `plan_connected_melee_aftermath` for consumed-on-hit status
   removal, untargeted reaction-flag clearing, wake/spellcast-interrupt control
   reset, and player-facing pain/wake/interruption text. Non-player/secondary
-  weapon corrosion, secondary-weapon handling, hit-effect callbacks, and
-  non-player protective items remain runtime bridge gaps.
+  weapon corrosion, exact descriptor dice, hit-effect callbacks, and non-player
+  protective items remain runtime bridge gaps.
 - `qmajik::game::runtime::Game::player_melee_attack_timing`: live runtime
   bridge for the `finish_current_actor_occupied_actor_interaction` timing tail.
   Player bump attacks now build the recovered occupied-actor context from
@@ -1707,10 +1714,11 @@ translation.
   equipment. The player loadout is wired into inventory/status rendering and
   runtime effect-score scans. The player primary-hand corrosion bridge now uses
   this exact record identity to mutate condition and remove crumbled weapons;
-  the player shield-arm defensive bridge uses the same slot identity for
-  protection, condition mutation, and blocking-effect attachment. Secondary-
-  weapon and non-player protective-item slices still need broader runtime
-  bridges.
+  the player right/left hand descriptor-damage bridge uses it for the original
+  secondary weapon distinct-from-primary gate; the player shield-arm defensive
+  bridge uses the same slot identity for protection, condition mutation, and
+  blocking-effect attachment. Non-player protective-item slices still need a
+  broader runtime bridge.
 - `qmajik::game::movement::plan_empty_destination_movement_entry`:
   translation of the `127b:0c00` empty-destination entry gate at
   `13885..138f2`. It preserves the map-entry helper result, the wall-entry

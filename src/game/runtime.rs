@@ -9,15 +9,18 @@
 
 use crate::game::combat::{
     connected_melee_hit_damage_breakdown_from_plans, plan_connected_melee_aftermath,
-    plan_connected_melee_pre_protection_damage,
-    plan_connected_melee_protective_item_damage_adjustment, plan_connected_melee_weapon_corrosion,
+    plan_connected_melee_pre_protection_damage, plan_connected_melee_primary_weapon_hit_effects,
+    plan_connected_melee_protective_item_damage_adjustment,
+    plan_connected_melee_secondary_weapon_followup_gate,
+    plan_connected_melee_secondary_weapon_hit_effects, plan_connected_melee_weapon_corrosion,
     plan_connected_melee_wound_report, resolve_connected_melee_post_adjustment_protection,
     resolve_melee_hit_attempt, AttackTurnDelayItem, AttackTurnDelayLoadout,
     ConnectedMeleeAftermathContext, ConnectedMeleeAftermathPlan, ConnectedMeleeHitDamageContext,
-    ConnectedMeleePostAdjustmentProtectionContext,
+    ConnectedMeleePostAdjustmentProtectionContext, ConnectedMeleePrimaryWeaponHitEffectContext,
     ConnectedMeleeProtectiveItemDamageAdjustmentContext,
     ConnectedMeleeProtectiveItemDamageAdjustmentDecision,
-    ConnectedMeleeProtectiveItemDamageAdjustmentPlan, ConnectedMeleeWeaponCorrosionContext,
+    ConnectedMeleeProtectiveItemDamageAdjustmentPlan, ConnectedMeleeSecondaryWeaponFollowupContext,
+    ConnectedMeleeSecondaryWeaponHitEffectContext, ConnectedMeleeWeaponCorrosionContext,
     ConnectedMeleeWeaponCorrosionPlan, ConnectedMeleeWoundReportContext,
     ConnectedMeleeWoundReportPlan, ConnectedMeleeWoundSeverity, ConnectedMeleeWoundSubject,
     EquippedAttackItemSlot, MeleeAttackLoadout, MeleeHitAttemptContext, MeleeHitAttemptTextAction,
@@ -26,6 +29,7 @@ use crate::game::combat::{
     CONNECTED_MELEE_PROTECTIVE_ITEM_BLOCK_EFFECT_CODE,
     CONNECTED_MELEE_PROTECTIVE_ITEM_DEFLECTION_ROLL_LIMIT,
     CONNECTED_MELEE_WEAPON_POISON_CORROSION_EFFECT_CODE, MELEE_COMBAT_POWER_EFFECT_CODE,
+    MELEE_DAMAGE_ATTACK_DAMAGE_EFFECT_CODE, MELEE_DAMAGE_DEFENDER_ABSORPTION_EFFECT_CODE,
     MELEE_DAMAGE_PHYSICAL_CAPACITY_EFFECT_CODE,
 };
 use crate::game::death::{
@@ -493,6 +497,13 @@ struct RuntimeMeleeOutcome {
 struct PlayerMeleeAttackTiming {
     turn_delay: u16,
     connected_hit_sound_selector: Option<u16>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+struct RuntimeWeaponDescriptorDamage {
+    record_index: usize,
+    has_damage_flag: bool,
+    damage_roll: i16,
 }
 
 const MELEE_CURRENT_ATTACKER_DAMAGE_REPORT_PREFIX: &str = "you do";
@@ -2255,10 +2266,10 @@ impl Game {
     }
 
     /// The adventure effect-score `2bd6:2296`: `base` plus the sum of the actor's
-    /// own child-effect magnitudes of `code`, plus the contribution of every worn
-    /// loadout item carrying that code — the mechanism by which equipment (and, in
-    /// time, consumable/status effects) modify a stat. Weapons contribute their
-    /// combat value as attack-damage (`0x0409`), armor as absorption (`0x040a`).
+    /// own child-effect magnitudes of `code`, plus worn loadout contributions for
+    /// descriptor-driven stats. Held-weapon damage is deliberately handled by the
+    /// connected-melee weapon descriptor path after weapon corrosion, matching the
+    /// DOS helper order instead of folding it into attack-damage (`0x0409`).
     fn effect_score(&self, actor: usize, code: u16, base: i16) -> i16 {
         let mut score = base;
         // The actor's own active child effects (buffs/debuffs from consumables).
@@ -2271,8 +2282,9 @@ impl Game {
             for item in self.player_loadout.equipped_items() {
                 if let Some(definition) = item.definition() {
                     match (definition.use_kind, code) {
-                        (ItemUse::Wield, 0x0409) => score += definition.combat_value,
-                        (ItemUse::Wear, 0x040a) => score += definition.combat_value,
+                        (ItemUse::Wear, MELEE_DAMAGE_DEFENDER_ABSORPTION_EFFECT_CODE) => {
+                            score += definition.combat_value;
+                        }
                         _ => {}
                     }
                 }
@@ -2358,6 +2370,126 @@ impl Game {
         })
     }
 
+    fn connected_melee_weapon_descriptor_damage(
+        (record_index, item): (usize, &Item),
+    ) -> Option<RuntimeWeaponDescriptorDamage> {
+        let definition = item.definition()?;
+        (definition.use_kind == ItemUse::Wield).then_some(RuntimeWeaponDescriptorDamage {
+            record_index,
+            // All recovered weapon descriptor rows carry word +0x1f bit 0x0100.
+            has_damage_flag: true,
+            // This remains category-level until exact per-descriptor dice are modeled.
+            damage_roll: definition.combat_value,
+        })
+    }
+
+    fn connected_melee_damage_after_descriptor(
+        running_damage_before: i16,
+        weapon: RuntimeWeaponDescriptorDamage,
+    ) -> i16 {
+        if weapon.has_damage_flag {
+            running_damage_before.wrapping_add(weapon.damage_roll)
+        } else {
+            running_damage_before
+        }
+    }
+
+    fn apply_connected_melee_player_weapon_descriptor_effects<H>(
+        &mut self,
+        attacker: usize,
+        running_damage_before: i16,
+        hit_attempt_context: &MeleeHitAttemptContext,
+        hit_roll_1_to_100: &mut H,
+    ) -> i16
+    where
+        H: FnMut() -> u16,
+    {
+        if attacker != self.player {
+            return running_damage_before;
+        }
+
+        let primary_weapon = self
+            .player_loadout
+            .slot_item(PlayerLoadoutSlot::RightHand)
+            .and_then(Self::connected_melee_weapon_descriptor_damage);
+        let mut running_damage = running_damage_before;
+        let mut primary_record_index = None;
+        let mut primary_weapon_descriptor_damage_contributed = false;
+
+        if let Some(primary_weapon) = primary_weapon {
+            let damage_after_descriptor =
+                Self::connected_melee_damage_after_descriptor(running_damage, primary_weapon);
+            let plan = plan_connected_melee_primary_weapon_hit_effects(
+                ConnectedMeleePrimaryWeaponHitEffectContext {
+                    running_damage_before: running_damage,
+                    weapon_descriptor_has_damage_flag: primary_weapon.has_damage_flag,
+                    descriptor_damage_roll: primary_weapon.damage_roll,
+                    defender_disabled_after_weapon_hit_effect: false,
+                    hit_effect_resolver_damage: damage_after_descriptor,
+                    defender_disabled_after_hit_effect_resolver: false,
+                },
+            );
+            running_damage = plan.damage_after_hit_effects;
+            primary_record_index = Some(primary_weapon.record_index);
+            primary_weapon_descriptor_damage_contributed =
+                plan.marks_primary_descriptor_damage_contributed;
+        }
+
+        let secondary_weapon = self
+            .player_loadout
+            .slot_item(PlayerLoadoutSlot::LeftHand)
+            .and_then(Self::connected_melee_weapon_descriptor_damage);
+        let secondary_weapon_matches_primary =
+            secondary_weapon.zip(primary_record_index).is_some_and(
+                |(secondary, primary_record_index)| secondary.record_index == primary_record_index,
+            );
+        let attacker = &self.actors[attacker];
+        // The recovered gate reads attacker byte +0x27; ActorRecord names it as
+        // the actor variant/subtype byte.
+        let followup_gate = plan_connected_melee_secondary_weapon_followup_gate(
+            ConnectedMeleeSecondaryWeaponFollowupContext {
+                primary_weapon_descriptor_damage_contributed,
+                attacker_secondary_weapon_blocked: attacker.actor_variant != 0,
+                attacker_physical_capacity_score: attacker.phys_capacity,
+                attacker_kind: attacker.actor_type,
+                secondary_weapon_present: secondary_weapon.is_some(),
+                secondary_weapon_matches_primary,
+            },
+        );
+        if !followup_gate.decision.allowed() {
+            return running_damage;
+        }
+
+        let Some(secondary_weapon) = secondary_weapon else {
+            return running_damage;
+        };
+
+        let mut secondary_hit_attempt_hits = false;
+        if primary_weapon_descriptor_damage_contributed && secondary_weapon.has_damage_flag {
+            secondary_hit_attempt_hits =
+                resolve_melee_hit_attempt(hit_attempt_context.clone(), hit_roll_1_to_100, || 0).hit;
+        }
+
+        let damage_after_descriptor =
+            Self::connected_melee_damage_after_descriptor(running_damage, secondary_weapon);
+        let plan = plan_connected_melee_secondary_weapon_hit_effects(
+            ConnectedMeleeSecondaryWeaponHitEffectContext {
+                running_damage_before: running_damage,
+                primary_weapon_descriptor_damage_contributed,
+                weapon_descriptor_has_damage_flag: secondary_weapon.has_damage_flag,
+                descriptor_damage_roll: secondary_weapon.damage_roll,
+                secondary_hit_attempt_hits,
+                defender_disabled_after_weapon_hit_effect: false,
+                hit_effect_resolver_damage: damage_after_descriptor,
+                defender_disabled_after_hit_effect_resolver: false,
+            },
+        );
+        if let Some(selector) = plan.sound_selector {
+            self.queued_sound_selectors.push(selector);
+        }
+        plan.damage_after_hit_effects
+    }
+
     fn resolve_melee(
         &mut self,
         attacker: usize,
@@ -2433,7 +2565,7 @@ impl Game {
             defender_avoidance_effect_magnitude: None,
         };
         let defender_had_active_target = self.actors[defender].active_target_record_index.is_some();
-        let hit_attempt = resolve_melee_hit_attempt(hit_ctx, &mut hit_roll_1_to_100, || 0);
+        let hit_attempt = resolve_melee_hit_attempt(hit_ctx.clone(), &mut hit_roll_1_to_100, || 0);
         let hit_attempt_message =
             self.melee_hit_attempt_message(defender, hit_attempt.current_actor_text.as_ref());
         if !hit_attempt.hit {
@@ -2455,11 +2587,18 @@ impl Game {
             };
         }
         let weapon_messages = self.apply_connected_melee_weapon_corrosion(attacker);
-        // Attack-damage (`0x0409`) and absorption (`0x040a`) go through effect_score
-        // after corrosion, so a weapon that crumbles on this hit no longer
-        // contributes to the same connected-hit damage calculation.
-        let atk_dmg = self.effect_score(attacker, 0x0409, self.actors[attacker].attack_damage);
-        let def_absorb = self.effect_score(defender, 0x040a, self.actors[defender].absorption);
+        // Weapon corrosion runs before descriptor damage; a weapon that crumbles on
+        // this hit no longer reaches the connected-hit weapon descriptor path.
+        let atk_dmg = self.effect_score(
+            attacker,
+            MELEE_DAMAGE_ATTACK_DAMAGE_EFFECT_CODE,
+            self.actors[attacker].attack_damage,
+        );
+        let def_absorb = self.effect_score(
+            defender,
+            MELEE_DAMAGE_DEFENDER_ABSORPTION_EFFECT_CODE,
+            self.actors[defender].absorption,
+        );
         let dmg_ctx = ConnectedMeleeHitDamageContext {
             attacker_physical_capacity_score: phys,
             attacker_damage_score: atk_dmg,
@@ -2470,11 +2609,18 @@ impl Game {
             defender_hit_points_before,
         };
         let pre_protection = plan_connected_melee_pre_protection_damage(dmg_ctx);
+        let damage_after_weapon_descriptors = self
+            .apply_connected_melee_player_weapon_descriptor_effects(
+                attacker,
+                pre_protection.incoming_damage_score,
+                &hit_ctx,
+                &mut hit_roll_1_to_100,
+            );
         let (damage_after_protective_item, defense_messages) = self
             .apply_connected_melee_protective_item_damage_adjustment(
                 defender,
                 defender_is_player,
-                pre_protection.incoming_damage_score,
+                damage_after_weapon_descriptors,
             );
         let post_adjustment_protection = resolve_connected_melee_post_adjustment_protection(
             ConnectedMeleePostAdjustmentProtectionContext {
@@ -4451,6 +4597,32 @@ mod tests {
     }
 
     #[test]
+    fn melee_primary_weapon_descriptor_damage_applies_on_connected_hit() {
+        let mut game = Game::new_level(0x1234);
+        {
+            let player = game.player;
+            game.actors[player].to_hit = 100;
+            game.actors[player].phys_capacity = 18;
+            game.actors[player].attack_damage = 1;
+        }
+        let weapon = Item::from_definition(2, 5, ITEM_GROUPS[2][5], 25);
+        game.player_loadout
+            .equip(weapon, &[PlayerLoadoutSlot::RightHand]);
+
+        let defender = game.actors.len();
+        let mut actor = ActorRecord::at(10, 20, CREATURE_ACTOR_TYPE);
+        actor.hit_points = 50;
+        actor.max_hit_points = 50;
+        game.actors.push(actor);
+
+        let outcome = game.resolve_melee_with_rolls(game.player, defender, false, || 1, || 20);
+
+        assert!(outcome.hit);
+        assert_eq!(outcome.applied_damage, 15);
+        assert_eq!(outcome.defender_hit_points_after, 35);
+    }
+
+    #[test]
     fn melee_weapon_corrosion_decrements_player_primary_weapon_condition() {
         let mut game = Game::new_level(0x1234);
         {
@@ -4547,6 +4719,109 @@ mod tests {
         assert_eq!(
             outcome.applied_damage, 1,
             "crumbled weapon must not contribute its combat value to this hit"
+        );
+    }
+
+    #[test]
+    fn melee_left_hand_descriptor_damage_applies_without_primary_weapon() {
+        let mut game = Game::new_level(0x1234);
+        {
+            let player = game.player;
+            game.actors[player].to_hit = 100;
+            game.actors[player].phys_capacity = 18;
+            game.actors[player].attack_damage = 1;
+        }
+        let weapon = Item::from_definition(2, 1, ITEM_GROUPS[2][1], 25);
+        game.player_loadout
+            .equip(weapon, &[PlayerLoadoutSlot::LeftHand]);
+
+        let defender = game.actors.len();
+        let mut actor = ActorRecord::at(10, 20, CREATURE_ACTOR_TYPE);
+        actor.hit_points = 50;
+        actor.max_hit_points = 50;
+        game.actors.push(actor);
+
+        let outcome = game.resolve_melee_with_rolls(game.player, defender, false, || 1, || 20);
+
+        assert!(outcome.hit);
+        assert_eq!(outcome.applied_damage, 9);
+        assert!(game.take_queued_sound_selectors().is_empty());
+    }
+
+    #[test]
+    fn melee_secondary_weapon_reroll_miss_skips_left_hand_descriptor_damage() {
+        let mut game = Game::new_level(0x1234);
+        {
+            let player = game.player;
+            game.actors[player].actor_variant = 0;
+            game.actors[player].to_hit = 100;
+            game.actors[player].phys_capacity = 19;
+            game.actors[player].attack_damage = 1;
+        }
+        let primary = Item::from_definition(2, 0, ITEM_GROUPS[2][0], 25);
+        let secondary = Item::from_definition(2, 1, ITEM_GROUPS[2][1], 25);
+        game.player_loadout
+            .equip(primary, &[PlayerLoadoutSlot::RightHand]);
+        game.player_loadout
+            .equip(secondary, &[PlayerLoadoutSlot::LeftHand]);
+
+        let defender = game.actors.len();
+        let mut actor = ActorRecord::at(10, 20, CREATURE_ACTOR_TYPE);
+        actor.hit_points = 50;
+        actor.max_hit_points = 50;
+        game.actors.push(actor);
+        let mut hit_rolls = [1_u16, 100].into_iter();
+
+        let outcome = game.resolve_melee_with_rolls(
+            game.player,
+            defender,
+            false,
+            || hit_rolls.next().expect("hit roll"),
+            || 20,
+        );
+
+        assert!(outcome.hit);
+        assert_eq!(outcome.applied_damage, 8);
+        assert!(game.take_queued_sound_selectors().is_empty());
+    }
+
+    #[test]
+    fn melee_secondary_weapon_reroll_hit_adds_left_hand_descriptor_damage_and_sound() {
+        let mut game = Game::new_level(0x1234);
+        {
+            let player = game.player;
+            game.actors[player].actor_variant = 0;
+            game.actors[player].to_hit = 100;
+            game.actors[player].phys_capacity = 19;
+            game.actors[player].attack_damage = 1;
+        }
+        let primary = Item::from_definition(2, 0, ITEM_GROUPS[2][0], 25);
+        let secondary = Item::from_definition(2, 1, ITEM_GROUPS[2][1], 25);
+        game.player_loadout
+            .equip(primary, &[PlayerLoadoutSlot::RightHand]);
+        game.player_loadout
+            .equip(secondary, &[PlayerLoadoutSlot::LeftHand]);
+
+        let defender = game.actors.len();
+        let mut actor = ActorRecord::at(10, 20, CREATURE_ACTOR_TYPE);
+        actor.hit_points = 50;
+        actor.max_hit_points = 50;
+        game.actors.push(actor);
+        let mut hit_rolls = [1_u16, 1].into_iter();
+
+        let outcome = game.resolve_melee_with_rolls(
+            game.player,
+            defender,
+            false,
+            || hit_rolls.next().expect("hit roll"),
+            || 20,
+        );
+
+        assert!(outcome.hit);
+        assert_eq!(outcome.applied_damage, 16);
+        assert_eq!(
+            game.take_queued_sound_selectors(),
+            vec![crate::game::combat::CONNECTED_MELEE_SECONDARY_WEAPON_HIT_SOUND_SELECTOR]
         );
     }
 
@@ -5336,7 +5611,7 @@ mod tests {
 mod es_check {
     use super::*;
     #[test]
-    fn worn_weapon_boosts_effect_score_damage() {
+    fn held_weapon_damage_is_not_folded_into_effect_score() {
         let mut g = Game::new_level(0x1234);
         let base = g.effect_score(g.player, 0x0409, g.player().attack_damage);
         let hammer = Item::plain(2, 5, b'|', "hammer", 25); // avg 14
@@ -5344,9 +5619,8 @@ mod es_check {
             .equip(hammer, &[PlayerLoadoutSlot::RightHand]);
         let armed = g.effect_score(g.player, 0x0409, g.player().attack_damage);
         assert_eq!(
-            armed,
-            base + 14,
-            "hammer should add 14 damage via effect_score"
+            armed, base,
+            "held weapon damage is applied by the connected-melee descriptor path"
         );
         // armor adds absorption
         let abase = g.effect_score(g.player, 0x040a, g.player().absorption);
@@ -5403,8 +5677,8 @@ mod es_check {
         assert_eq!(g.player_loadout.occupied_count(), 1);
         assert_eq!(
             g.effect_score(g.player, 0x0409, g.player().attack_damage),
-            base + 14,
-            "two-handed weapon must not double-count its damage contribution"
+            base,
+            "two-handed weapon damage is applied once by connected-melee descriptor handling"
         );
     }
 }
