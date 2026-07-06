@@ -3870,3 +3870,15 @@ category (addresses confirmed non-game by segment/opcode class):
     function entry (scan back for `push bp; mov bp,sp` before `0x244B9` or
     re-disassemble the region with a corrected origin) to recover the resist
     roll before wiring cb5.
+
+  - **Command resist helper — CORRECTED address `0x22989` (`21b3:0e59`; the
+    earlier `0x244B9` note misread ndisasm's mod-0x10000 call display) and
+    DECODED.** resist rule: `effect_score(victim, 0x41b, body +0x9)` (the
+    victim's magic-skill score) `> 13` → RESISTED, returning 1: the
+    current-actor victim prints the command announcement + `you ignore it`
+    (`4f0f:0x1b1`); a monster prints `the <name> ignores the annoying sound`
+    (`4f0f:0x1bf`). Score <= 13 prints the announcement (and a special
+    variant-3 message branch at `0x22A3E`) and returns 1 after the message
+    tail at `0x22B18`, 0 at `0x22B1D` — cb5 proceeds to attach the command
+    child only when the helper returned != 1. Wiring cb5 now needs only
+    callback 139 (the per-turn die/halt/flee behavior on the attached child).
