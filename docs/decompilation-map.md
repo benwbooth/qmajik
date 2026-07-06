@@ -4073,3 +4073,12 @@ category (addresses confirmed non-game by segment/opcode class):
     decoded leaves the player uses (cb35 bolts, cb36 statuses, fear). The
     original's exact per-bank selection cadence in the creature command body
     remains to be read; the usability-mask gating is the decoded rule.
+
+  - **cb67 life suck (`0x27288`) — decoded and wired.** Sound 12, `the %s
+    leans closer!` (`4f81:0x412`), then the standard melee to-hit
+    (`34f9:00dd`); a hit drains `(M/10 + 1) * 1000` EXPERIENCE (body dword
+    `+0x14/+0x16`) from the victim into the caster; a victim drained below
+    zero experience dies (`0f48:1a4b`) — the lich's level drain. LIVE:
+    `effect_life_suck` in the monster ability dispatch (player experience
+    drains; monster victims without experience pools die on any drain past
+    zero).

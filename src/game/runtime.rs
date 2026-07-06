@@ -3683,6 +3683,68 @@ impl Game {
         }
     }
 
+    /// cb67 life suck (`0x27288`): sound 12, `the <caster> leans closer!`,
+    /// then a melee to-hit roll (`34f9:00dd`); a hit DRAINS `(M/10 + 1) *
+    /// 1000` EXPERIENCE from the victim into the caster — a victim drained
+    /// below zero experience dies (`0f48:1a4b`).
+    fn effect_life_suck(&mut self, caster: usize, victim: usize, m: i16) -> String {
+        self.queued_sound_selectors.push(12);
+        let caster_name = self.actor_display_name(caster);
+        let mut message = format!("the {caster_name} leans closer!");
+        // The decoded melee to-hit (`34f9:00dd`) with the same stat inputs
+        // the melee path uses.
+        let to_hit = self.effect_score(caster, 0x041c, self.actors[caster].to_hit);
+        let atk_cp = self.effect_score(caster, 0x041e, self.actors[caster].combat_power);
+        let def_cp = self.effect_score(victim, 0x041e, self.actors[victim].combat_power);
+        let hit_ctx = MeleeHitAttemptContext {
+            attacker_record_index: caster,
+            attacker_is_current_actor: caster == self.player,
+            defender_flags_2d: self.actors[victim].state_flags,
+            defender_flags_30: self.actors[victim].status_flags,
+            defender_turn_delay: 0,
+            defender_vulnerability: None,
+            attacker_to_hit_score: to_hit,
+            attack_loadout: MeleeAttackLoadout::default(),
+            attacker_combat_power_score: atk_cp,
+            defender_combat_power_score: def_cp,
+            defender_status_hit_modifier_score: 0,
+            combatants_visible_to_each_other: true,
+            defender_visible_to_current_actor: self.actor_visible_to_player(victim)
+                || victim == self.player,
+            defender_avoidance_effect_magnitude: None,
+        };
+        let roll = std::cell::RefCell::new(&mut self.rng);
+        let hit = resolve_melee_hit_attempt(hit_ctx, || roll.borrow_mut().one_to(100), || 0).hit;
+        if !hit {
+            return message;
+        }
+        let drain = (i32::from(m) / 10 + 1) * 1000;
+        let victim_experience = if victim == self.player {
+            self.experience as i64
+        } else {
+            0
+        };
+        let remaining = victim_experience - i64::from(drain);
+        if victim == self.player {
+            self.experience = remaining.max(0) as u32;
+        }
+        // The caster absorbs the drained experience.
+        if caster == self.player {
+            self.experience = self.experience.saturating_add(drain as u32);
+        }
+        if remaining < 0 {
+            // Drained below zero: the victim dies (`0f48:1a4b`).
+            let hit_points = self.actors[victim].hit_points;
+            self.actors[victim].hit_points = 0;
+            let _ = hit_points;
+            if victim != self.player {
+                let death = self.resolve_actor_death(caster, victim);
+                message = append_actor_death_side_effects(message, death);
+            }
+        }
+        message
+    }
+
     /// cb71's `move where?` destination pick over the caster and visible
     /// monsters.
     pub fn telekinese_destination_prompt(&self, floor_item: usize) -> CastPrompt {
@@ -6888,6 +6950,7 @@ impl Game {
                 .apply_actor_status_effect_template(target, pick, m)
                 .unwrap_or_default(),
             ADVENTURE_EFFECT_CALLBACK_FEAR_TURN_AWAY_SELECTOR => self.effect_fear_turn_away(m),
+            67 => self.effect_life_suck(caster, target, m),
             _ => String::new(),
         };
         if !report.is_empty() {
