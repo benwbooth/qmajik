@@ -4320,3 +4320,14 @@ category (addresses confirmed non-game by segment/opcode class):
     synthesized tile grid) both agree with the runtime's validators on every
     case. This establishes the differential-verification workflow for any
     future scrutiny: run the original bytes, compare the port.
+
+  - **THE ORIGINAL RNG (`3eff:001e`, flat `0x3F00E`) — decoded, ported
+    byte-exactly, and ORACLE-VERIFIED.** Borland C `rand()`: 32-bit seed at
+    `[5340:0000]`, `seed = seed * 0x015A4E35 + 1`, returning `(seed >> 16) &
+    0x7FFF`; `one_to` (`74e:573` = `0x7A53`) wraps it as `raw % limit + 1`
+    (limit 0 -> 1) via the RTL long-modulo. The runtime `Rng` previously used
+    a DIFFERENT LCG (a documented approximation) — now replaced with the
+    exact Borland step, making every roll stream-reproducible against the
+    original. `tools/oracle_rng_check.py` executes the original `rand()`
+    bytes under Unicorn across 5 seeds x 64 steps and the ported step agrees
+    on every draw. Seed-expectation tests re-derived under the exact stream.

@@ -8650,7 +8650,7 @@ mod tests {
             .with_original_spawn_tables(original_adventure_object_spawn_tables());
         assert!(game.has_original_spawn_tables());
         game.floor_items.clear();
-        game.rng = Rng::new(104); // one_to(20)=7, then original spawn rolls 4 and 1.
+        game.rng = Rng::new(55); // one_to(20)=7, then original spawn rolls 4 and 1.
         let defeated_actor = game.actors.len();
         game.actors.push(ActorRecord::at(12, 21, 7));
         game.actors[defeated_actor].actor_variant = 3;
@@ -10590,7 +10590,7 @@ mod tests {
             status_flags_to_clear: 0,
         });
         game.actors.push(c);
-        game.rng = Rng::new(58); // one_to(20)=1, then one_to(9)=3/down-right.
+        game.rng = Rng::new(160); // one_to(20)=1, then one_to(9)=3/down-right.
 
         let delay = game
             .creature_act(1)
@@ -11515,7 +11515,7 @@ mod tests {
         game.actors[game.player].max_hit_points = 50;
         game.actors[game.player].hit_points = 40;
         game.actors[game.player].save_stat = 25;
-        game.rng = Rng::new(12); // one_to(10)=1, accepts the player message gate.
+        game.rng = Rng::new(8); // one_to(10)=1, accepts the player message gate.
 
         let msg = game.apply_spell_effect(
             ADVENTURE_EFFECT_CALLBACK_REGENERATE_HIT_POINTS_SELECTOR,
@@ -11537,7 +11537,7 @@ mod tests {
         c.hit_points = 20;
         c.save_stat = 19;
         game.actors.push(c);
-        game.rng = Rng::new(12); // one_to(10)=1, accepts the visible-monster message gate.
+        game.rng = Rng::new(8); // one_to(10)=1, accepts the visible-monster message gate.
 
         let msg = game.effect_regenerate_hit_points(1);
 
@@ -11703,7 +11703,7 @@ mod tests {
 
     #[test]
     fn selector_140_creature_turn_runs_instead_of_meleeing() {
-        let mut game = Game::new_level(0x1234);
+        let mut game = Game::new_level(0x2345);
         let (dx, dy, direction) =
             open_player_adjacent_runaway_direction(&game).expect("open adjacent fleeing lane");
         let (px, py) = (game.player().x as i32, game.player().y as i32);
@@ -11726,7 +11726,7 @@ mod tests {
             status_flags_to_clear: 0,
         });
         game.actors.push(c);
-        game.rng = Rng::new(36); // one_to(10)=4, so selector 140 keeps running.
+        game.rng = Rng::new(10); // one_to(10)=4, so selector 140 keeps running.
         let hp_before = game.player().hit_points;
 
         let delay = game

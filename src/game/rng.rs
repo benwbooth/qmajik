@@ -6,22 +6,22 @@ pub fn one_to_inclusive(limit: u16, raw_random: u16) -> u16 {
     }
 }
 
-/// A small stateful pseudo-random source for the runtime — the raw-random supply
-/// the pure `plan_*` functions expect as a closure. The original drew from the
-/// game's own generator; a seeded LCG gives the port a deterministic, testable
-/// stream. Wrap its output with [`one_to_inclusive`] for `1..=limit` rolls.
+/// The ORIGINAL game generator, decoded from `3eff:001e` (flat `0x3F00E`):
+/// Borland C's `rand()` — 32-bit seed at `[5340:0000]`, stepped as
+/// `seed = seed * 0x015A4E35 + 1`, returning `(seed >> 16) & 0x7FFF`.
+/// Byte-exact against the original (differentially oracle-verified).
 #[derive(Debug, Clone)]
 pub struct Rng(u32);
 
 impl Rng {
     pub fn new(seed: u32) -> Self {
-        Self(seed | 1)
+        Self(seed)
     }
 
-    /// A raw 16-bit random value.
+    /// A raw random value — the original `rand()` step (`0x3F00E`).
     pub fn next_raw(&mut self) -> u16 {
-        self.0 = self.0.wrapping_mul(1_103_515_245).wrapping_add(12_345);
-        (self.0 >> 16) as u16
+        self.0 = self.0.wrapping_mul(0x015A_4E35).wrapping_add(1);
+        ((self.0 >> 16) & 0x7fff) as u16
     }
 
     /// A `1..=limit` roll (`one_to_inclusive` over a fresh raw value).
