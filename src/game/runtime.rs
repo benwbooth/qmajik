@@ -7260,13 +7260,29 @@ impl Game {
                 if self.actors[holder].hit_points < 0 && holder != self.player {
                     let _ = self.resolve_actor_death(self.player, holder);
                 }
-            } else if meter < 0x28 && self.rng.one_to(20) < 11 {
-                if holder == self.player {
-                    self.queued_status_messages
-                        .push("you are famished".to_string());
-                } else if self.actor_visible_to_player(holder) {
-                    self.queued_status_messages
-                        .push("your tame monster is famished".to_string());
+            } else if meter < 0x28 {
+                if self.rng.one_to(20) < 11 {
+                    if holder == self.player {
+                        self.queued_status_messages
+                            .push("you are famished".to_string());
+                    } else if self.actor_visible_to_player(holder) {
+                        self.queued_status_messages
+                            .push("your tame monster is famished".to_string());
+                    }
+                }
+                // The second famished-tier roll (`0x1CDD6`): `one_to(20) <
+                // 16` reads `you are weak from hunger` (`4c59:0x264`) /
+                // `your tame monster is weak from hunger` (`0x27d`); the
+                // kind-0x86 weakness child it attaches (dedup via kind 0x81,
+                // `0x1CE5E`..`0x1CE86`) awaits its field decode.
+                if self.rng.one_to(20) < 16 {
+                    if holder == self.player {
+                        self.queued_status_messages
+                            .push("you are weak from hunger".to_string());
+                    } else if self.actor_visible_to_player(holder) {
+                        self.queued_status_messages
+                            .push("your tame monster is weak from hunger".to_string());
+                    }
                 }
             }
         }
