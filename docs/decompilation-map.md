@@ -4204,3 +4204,12 @@ category (addresses confirmed non-game by segment/opcode class):
     actual random-tile pick living in the matched child's callback. The
     runtime's uniform random-open-tile relocation is the correct semantic
     level for this chain.
+
+  - **cb157 teleport group — wired.** `34f9:0b66` gathers the caster's group
+    (walks the actor list from `[0x13f]` collecting up to 24 followers
+    mastered to the caster); `34f9:0c17` relocates the set. LIVE: the cast
+    completion relocates the player plus every allied/tamed actor (capped
+    24) through the shared random teleport. The controlled-destination
+    variant (`4f81:0x6d8` prompt, kind-`0x8a` control child) stays gated on
+    the 0x8d 'able to control teleport' status, which no player kit grants
+    on this level.

@@ -2777,6 +2777,42 @@ impl Game {
                 options,
             });
         }
+        // cb157 teleport group (`0x28176`): gather the caster's group — every
+        // actor mastered to it (`34f9:0b66` walks the actor list collecting
+        // up to 24 followers) — and relocate each through the shared random
+        // teleport, the caster included.
+        if descriptor.effect_callback_selector == 157 {
+            let mut report = self.effect_teleport_actor(self.player);
+            let followers: Vec<usize> = self
+                .actors
+                .iter()
+                .enumerate()
+                .filter(|(index, actor)| {
+                    *index != self.player
+                        && actor.allied
+                        && actor.hit_points > 0
+                        && actor.state_flags & ACTOR_STATE_INACTIVE == 0
+                })
+                .map(|(index, _)| index)
+                .take(24)
+                .collect();
+            for follower in followers {
+                let moved = self.effect_teleport_actor(follower);
+                if !moved.is_empty() {
+                    report.push_str("  ");
+                    report.push_str(&moved);
+                }
+            }
+            if !report.is_empty() {
+                message.push_str("  ");
+                message.push_str(&report);
+            }
+            self.creature_turns(1);
+            return CastCommandStep::Blocked(CommandOutcome {
+                acted: false,
+                message,
+            });
+        }
         // cb89 detect evil/good (`0x23956`): attach a detection aura child to
         // the caster (kind desc +0x15, callback 115, code 0x3f0) and schedule
         // its selector-0x8e removal a flat 30 ticks out; the current actor
