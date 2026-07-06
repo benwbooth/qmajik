@@ -4451,3 +4451,12 @@ category (addresses confirmed non-game by segment/opcode class):
     per-turn callback 148) and the kind-`0x59` child is the FOLLOW control
     (code `0x3fe`, magnitude `0x190`, callback 118) — the runtime had the
     two roles swapped.
+
+  - **cb148 tame standoff tick (`0x25C15`) — decoded and wired.** The
+    kind-0x58 child's per-turn callback: a confusion check (kind 0x89), then
+    the SAME pursue-step executor (`2844:06c1`) move-to-target uses, driven
+    by distance math against the MASTER — the tamed follower moves toward
+    its master until within the standoff distance. LIVE: an allied actor
+    with no enemy in sight now follows the player at the kind-0x58 child's
+    magnitude (the prompt answer) instead of idling. cb118 (the kind-0x59
+    follow-control tick, `0x1CBA7`) remains for the next pass.

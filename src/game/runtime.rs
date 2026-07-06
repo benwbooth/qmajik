@@ -7473,7 +7473,35 @@ impl Game {
         let target = if allied {
             match self.nearest_hostile_to(i) {
                 Some(t) => t,
-                None => return None, // no enemy in sight — idle
+                None => {
+                    // No enemy: the kind-0x58 standoff child's per-turn
+                    // callback (cb148 `0x25C15`) pursues the MASTER until
+                    // within the standoff distance (the same pursue-step
+                    // executor `2844:06c1` move-to-target uses).
+                    let standoff = self.actors[i]
+                        .child_effects
+                        .iter()
+                        .find(|effect| effect.kind == ACTOR_DEATH_TAMED_FOLLOW_EFFECT_KIND)
+                        .map(|effect| effect.magnitude.max(0))
+                        .unwrap_or(0);
+                    let (cx, cy) = (self.actors[i].x as i32, self.actors[i].y as i32);
+                    let (mx, my) = (
+                        self.actors[self.player].x as i32,
+                        self.actors[self.player].y as i32,
+                    );
+                    let distance = (mx - cx).abs().max((my - cy).abs());
+                    if distance > i32::from(standoff).max(1) {
+                        let source_position = ActorMapPosition::new(cx as i16, cy as i16);
+                        let target_position = ActorMapPosition::new(mx as i16, my as i16);
+                        if let Some(direction) =
+                            actor_direction_toward_target(source_position, target_position)
+                        {
+                            self.try_move_actor_with_directional_retry(i, direction);
+                        }
+                        return Some(self.actors[i].move_delay.max(1) as u16);
+                    }
+                    return None; // within standoff — idle
+                }
             }
         } else {
             self.player
