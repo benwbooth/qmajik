@@ -3891,3 +3891,15 @@ category (addresses confirmed non-game by segment/opcode class):
     commanded behavior (reads the victim's command child). Returns 1. NEXT:
     decode `0x28448` to wire the full die/halt/quit chain (announce → resist
     `0x22989` score>13 → attach child cb139 → per-turn compulsion).
+
+  - **`0x28448` (`2844:0008`) is the per-turn UPKEEP/RECOVERY routine, and the
+    die/halt/quit chain is now fully decoded + WIRED.** For the current actor,
+    `one_to(20) < 11` regenerates `body +0x8 / 6 + 1` hit points (clamped to
+    `+0x0e` max) and `body +0x9 / 6 + 1` magic energy (clamped to `+0x12`) —
+    also confirming the exact mana/hp regen formula and its 55% per-turn gate.
+    cb139 calls ONLY this and returns 1: a commanded victim spends every turn
+    standing in the compulsion (all three commands differ only in flavor).
+    LIVE: `Game::effect_command_spell` (announce → resist `score(0x41b) > 13`
+    `ignores the annoying sound` → spellcast interruption → command child kind
+    `0x8008..0x800a`, code `0x414`, cb 139, removal at `M*scale+10`) and
+    `creature_act` consumes the turn of any actor holding a cb139 child.

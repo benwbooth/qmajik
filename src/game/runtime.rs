@@ -2814,8 +2814,64 @@ impl Game {
                 self.effect_cure_blindness(target)
             }
             ADVENTURE_EFFECT_CALLBACK_REMOVE_FEAR_SELECTOR => self.effect_remove_fear_on(target, m),
+            5 => self.effect_command_spell(descriptor, target, m),
             _ => String::new(),
         }
+    }
+
+    /// cb5 command spells (`0x22BA3`): announce the command, roll the resist
+    /// (`0x22989`: victim magic-skill `effect_score(0x41b)` > 13 ignores it),
+    /// interrupt the victim's spellcast, then attach the command child (kind =
+    /// the spell kind, effect code `0x414`, per-turn callback 139) with its
+    /// selector-`0x8e` removal at `M * desc +0x19 + 10` ticks — the commanded
+    /// victim loses every turn to the compulsion until it wears off.
+    fn effect_command_spell(
+        &mut self,
+        descriptor: ActorStatusEffectTemplate,
+        victim: usize,
+        m: i16,
+    ) -> String {
+        let announcement = match 0x8000 | descriptor.descriptor_index {
+            0x8008 => "a command is spoken: DIE!",
+            0x8009 => "a command is spoken: HALT!",
+            0x800a => "a command is spoken: GIVE UP!",
+            _ => "a command is spoken",
+        };
+        let victim_name = self.actor_display_name(victim);
+        if self.effect_score(victim, 0x041b, 0) > 13 {
+            return format!("{announcement}  the {victim_name} ignores the annoying sound");
+        }
+        if self.actors[victim].state_flags & ACTOR_STATE_SPELLCASTING != 0 {
+            self.actors[victim].state_flags &= !ACTOR_STATE_SPELLCASTING;
+            self.queued_status_messages
+                .push("the spellcast is interrupted".to_string());
+        }
+        let record_id = self.next_child_record_id;
+        self.next_child_record_id += 1;
+        self.actors[victim].child_effects.push(ChildEffect {
+            kind: 0x8000 | descriptor.descriptor_index,
+            callback_selector: 139,
+            pending_target_record_index: None,
+            active_target_record_index: None,
+            code: 0x0414,
+            parameter: 0,
+            magnitude: m,
+            record_id,
+            status_companion: None,
+            state_flags_to_clear: 0,
+            status_flags_to_clear: 0,
+        });
+        let delay = (m as u16)
+            .wrapping_mul(descriptor.removal_timer_scale)
+            .wrapping_add(10);
+        self.schedule_status_event(ScheduledStatusEvent {
+            fire_tick: self.world_tick.wrapping_add(delay),
+            selector: STATUS_REMOVAL_NORMAL_EVENT_SELECTOR,
+            source_actor: victim,
+            status_child_record_id: record_id,
+            decrement: 0,
+        });
+        format!("{announcement}  the {victim_name} obeys!")
     }
 
     /// Build cb135's crosshair prompt: the pick is free-aim in the original;
@@ -5981,6 +6037,16 @@ impl Game {
     /// adjacent. (Ranged/immobile ability selection needs the per-species ability
     /// tables — a documented boundary; all awake creatures pursue + melee for now.)
     fn creature_act(&mut self, i: usize) -> Option<u16> {
+        // A commanded actor (die/halt/quit child, per-turn callback 139 at
+        // `0x22B22`) spends its whole turn in the compulsion: the tick only
+        // runs the upkeep/recovery routine (`0x28448`) and returns 1.
+        if self.actors[i]
+            .child_effects
+            .iter()
+            .any(|effect| effect.callback_selector == 139)
+        {
+            return Some(self.actors[i].move_delay.max(1) as u16);
+        }
         // Faction targeting: a summoned ally fights the nearest hostile monster; a
         // hostile monster fights the player.
         let allied = self.actors[i].allied;
@@ -9297,6 +9363,54 @@ mod tests {
             game.actors[target].active_target_record_index,
             Some(game.player),
             "an untargeted victim turns on the caster"
+        );
+    }
+
+    #[test]
+    fn command_spell_compels_the_victim_to_lose_turns() {
+        // cb5 halt (0x8009): announce, resist on magic skill > 13, attach the
+        // kind-0x8009 child with per-turn callback 139 - the victim spends
+        // every turn in the compulsion until the 0x8e removal fires.
+        let mut game = Game::new_level(0x1234);
+        let halt = actor_status_effect_template_by_descriptor_index(0x09).unwrap();
+        assert_eq!(halt.touch_actor_callback_selector, 5);
+
+        let (dx, dy) = open_dir(&game).expect("an open neighbour");
+        let (px, py) = (game.player().x as i32, game.player().y as i32);
+        let mut monster = ActorRecord::at((px + dx) as u8, (py + dy) as u8, CREATURE_ACTOR_TYPE);
+        monster.hit_points = 5000;
+        monster.max_hit_points = 5000;
+        game.actors.push(monster);
+        let victim = game.actors.len() - 1;
+
+        let message = game.effect_command_spell(halt, victim, 20);
+        assert!(
+            message.starts_with("a command is spoken: HALT!"),
+            "message: {message}"
+        );
+        assert!(
+            game.actors[victim]
+                .child_effects
+                .iter()
+                .any(|effect| effect.kind == 0x8009 && effect.callback_selector == 139),
+            "command child attached"
+        );
+        // Removal scheduled at M * scale + 10.
+        let event = game.scheduled_events[0];
+        assert_eq!(
+            event.fire_tick,
+            game.world_tick.wrapping_add(
+                20u16
+                    .wrapping_mul(halt.removal_timer_scale)
+                    .wrapping_add(10)
+            )
+        );
+        // The compelled victim never acts.
+        let player_hp = game.actors[game.player].hit_points;
+        game.pass_turn();
+        assert_eq!(
+            game.actors[game.player].hit_points, player_hp,
+            "a commanded adjacent monster cannot attack"
         );
     }
 
