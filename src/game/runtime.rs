@@ -2601,6 +2601,42 @@ impl Game {
                 self.cast_touch_prompt(descriptor.descriptor_index, cast_level),
             );
         }
+        // cb89 detect evil/good (`0x23956`): attach a detection aura child to
+        // the caster (kind desc +0x15, callback 115, code 0x3f0) and schedule
+        // its selector-0x8e removal a flat 30 ticks out; the current actor
+        // reads `you are sensitive to <evil|good>`.
+        if descriptor.effect_callback_selector == 89 {
+            let record_id = self.next_child_record_id;
+            self.next_child_record_id += 1;
+            self.actors[self.player].child_effects.push(ChildEffect {
+                kind: descriptor.child_kind,
+                callback_selector: 115,
+                pending_target_record_index: None,
+                active_target_record_index: None,
+                code: 0x03f0,
+                parameter: 0,
+                magnitude: cast_level,
+                record_id,
+                status_companion: None,
+                state_flags_to_clear: 0,
+                status_flags_to_clear: 0,
+            });
+            self.schedule_status_event(ScheduledStatusEvent {
+                fire_tick: self.world_tick.wrapping_add(30),
+                selector: STATUS_REMOVAL_NORMAL_EVENT_SELECTOR,
+                source_actor: self.player,
+                status_child_record_id: record_id,
+                decrement: 0,
+            });
+            let sense = descriptor.status_name.unwrap_or("");
+            message.push_str("  ");
+            message.push_str(&format!("you are sensitive to {sense}"));
+            self.creature_turns(1);
+            return CastCommandStep::Blocked(CommandOutcome {
+                acted: false,
+                message,
+            });
+        }
         // cb69 `summon monster: which one?` (`0x27707`): the original reads a
         // typed monster name and matches it across every variant; the session
         // offers the family list instead of free-text entry.

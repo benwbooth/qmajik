@@ -3833,3 +3833,13 @@ category (addresses confirmed non-game by segment/opcode class):
     — an ordinary (hostile) spawn, NOT an ally; no match prints `no such
     monster` (`4f81:0x4e5`). LIVE: `Game::cast_summon` with a family-list
     prompt in place of free-text entry.
+
+  - **cb89 detect evil/good (`0x23956`) — decoded and wired.** Attaches a
+    detection-aura child to the CASTER (`041d:2521` with kind = descriptor
+    `+0x15` (0x803a evil / 0x803b good), callback selector 115, effect code
+    `0x3f0`, magnitude = the cast level) and schedules its selector-`0x8e`
+    removal a flat 30 ticks out (`041d:26de`); the current actor reads
+    `you are sensitive to %s` (`4f0f:0x44a`) + the descriptor message
+    (`evil`/`good`). The per-turn highlight callback 115 (rendering evil/good
+    actors distinctly) remains undecoded. LIVE: wired in the cast completion
+    through the existing child + scheduled-event framework.
