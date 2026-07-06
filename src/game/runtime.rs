@@ -393,9 +393,16 @@ impl Item {
     }
 
     fn attack_delay_weight(&self) -> u8 {
-        // DOS attack timing reads item byte +0x0c; the simplified runtime also
-        // uses that byte as stack quantity until item descriptors are split out.
-        self.quantity
+        // DOS attack timing reads the item WEIGHT byte (+0x0c — the same
+        // byte the throw range divides by): heavy weapons swing slower.
+        // The weight lives in the code-0xa child's magnitude; stacks
+        // without one fall back to the quantity byte.
+        self.child_effects
+            .iter()
+            .find(|effect| effect.effect_code == 0x000a)
+            .map(|effect| (effect.effect_magnitude & 0xff) as u8)
+            .filter(|&w| w > 0)
+            .unwrap_or(self.quantity)
     }
 }
 
@@ -8244,9 +8251,10 @@ impl Game {
 
     /// One creature's turn (`0x55f9`): if asleep, perceive/wake (perception radius
     /// `power/2+10`; wake on a `one_to(40)` roll within 10 tiles, or line-of-sight
-    /// within 3) and do NOT act; if awake, step toward the player and melee when
-    /// adjacent. (Ranged/immobile ability selection needs the per-species ability
-    /// tables — a documented boundary; all awake creatures pursue + melee for now.)
+    /// within 3) and do NOT act; if awake, follow the decoded turn order below —
+    /// controls, commands, then the tactical action (melee when adjacent, bank
+    /// abilities via `monster_cast_ability` per the variant ability banks, or
+    /// pursuit) — the former "pursue + melee only" boundary is closed.
     fn creature_act(&mut self, i: usize) -> Option<u16> {
         // The decoded actor-turn order (`041d:0577`, `0x48BD`..`0x49BC`):
         // kind-0x3fe CONTROL children (charmed/confused random steps, handled
