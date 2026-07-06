@@ -3249,8 +3249,19 @@ impl Game {
     /// `sorry...` on failure — then run the generic random relocation exactly
     /// as the original does.
     pub fn controlled_teleport(&mut self, x: u8, y: u8) -> CommandOutcome {
-        let valid = self.tile_enterable(x as i32, y as i32)
-            || (x == self.actors[self.player].x && y == self.actors[self.player].y);
+        // `0af5:1b6a`: bounds 1..=0x63 x 1..=0x31, non-wall terrain, no actor,
+        // and no floor item carrying a code-0x45c anti-teleport ward child.
+        let warded = self.floor_items.iter().any(|(ix, iy, item)| {
+            *ix == x
+                && *iy == y
+                && item
+                    .child_effects
+                    .iter()
+                    .any(|effect| effect.effect_code == 0x045c)
+        });
+        let valid = !warded
+            && (self.tile_enterable(x as i32, y as i32)
+                || (x == self.actors[self.player].x && y == self.actors[self.player].y));
         let message = if !valid {
             self.pending_controlled_teleport = false;
             "sorry...".to_string()

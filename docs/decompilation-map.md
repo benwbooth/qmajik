@@ -4265,3 +4265,16 @@ category (addresses confirmed non-game by segment/opcode class):
     `0x8062` → cb51 (`0x28B44`) — the flee behavior the trace-modeled
     running-away system already implements. The tactical bank traversal is
     therefore behaviorally covered by the wired melee/pursue/flee paths.
+
+  - **`0af5:107b` relocation interior — traced end-to-end.** Head saves the
+    old x/y (`0xBFDB`); the `041d:32ee` code-`0x3ee` service dispatch both
+    erases the old screen presence AND rolls the new position through the
+    service-callback placement loop (`0xCDD0`: `one_to(0x63)`/`one_to(0x31)`
+    retry-until-valid); the loadout scatter follows; the `0xC202` write of the
+    SAVED position back into `+0x2b/+0x2c` for the current actor is departure
+    visual choreography (drawing the sparkle from the old viewpoint before the
+    new position re-applies) — irrelevant to a full-frame renderer. The
+    controlled-teleport validator's code-`0x45c` anti-teleport-ward item check
+    is now also wired into `controlled_teleport`. cb176 fog (`0x33785`) was
+    read in its 117-byte entirety earlier: rolls + two messages, no state
+    writes — decode-complete, not partial.
