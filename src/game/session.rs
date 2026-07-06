@@ -7,7 +7,7 @@
 //! creatures (which fight back), collect the 13 win gems — then a win/lose
 //! game-over screen. The turn logic lives in [`crate::game::runtime::Game`].
 
-use std::path::Path;
+use std::{fs, path::Path};
 
 #[cfg(all(feature = "graphics", feature = "sound"))]
 use crate::game::items::ItemUse;
@@ -16,7 +16,9 @@ use crate::game::mapgen::{line_of_sight, terrain_tile_index};
 use crate::game::render::{render_terrain_viewport, Framebuffer, ViewportLayout, EGA_PALETTE};
 use crate::game::runtime::{Game, WIN_GEMS};
 use crate::game::sound::OriginalSoundEffect;
+use crate::original::adventure_object_tables::AdventureObjectOriginalSpawnTables;
 use crate::original::ega_image::load_ega_image;
+use crate::original::mz::MzInfo;
 use crate::original::packed::{PicSprite, QuickMajikGraphicsMode, TerrainTileBitmap};
 use crate::original::sheets::{load_pic_sprites, load_terrain_tiles};
 
@@ -85,7 +87,9 @@ impl Session {
             .first()
             .map(|t| (t.width as u32, t.height as u32))
             .unwrap_or((16, 16));
-        let game = Game::new_populated_level(0x1234);
+        let original_spawn_tables = load_original_spawn_tables(source_dir)?;
+        let game =
+            Game::new_populated_level(0x1234).with_original_spawn_tables(original_spawn_tables);
         // Viewport fills the screen in whole tiles.
         let layout = ViewportLayout {
             origin_x: 0,
@@ -473,6 +477,32 @@ impl Session {
             self.drain_sound_effects(Vec::new())
         }
     }
+}
+
+fn load_original_spawn_tables(
+    source_dir: &Path,
+) -> Result<AdventureObjectOriginalSpawnTables, String> {
+    let exe_path = source_dir.join("MAJIK.EXE");
+    let data = fs::read(&exe_path)
+        .map_err(|err| format!("failed to read {}: {err}", exe_path.display()))?;
+    let info = MzInfo::parse(&data)
+        .map_err(|err| format!("failed to parse {}: {err}", exe_path.display()))?;
+    let image_end = info.file_image_bytes.min(data.len());
+    if info.header_bytes > image_end {
+        return Err(format!(
+            "{} has MZ header size 0x{:x} beyond image end 0x{:x}",
+            exe_path.display(),
+            info.header_bytes,
+            image_end
+        ));
+    }
+    AdventureObjectOriginalSpawnTables::parse_load_image(&data[info.header_bytes..image_end])
+        .map_err(|err| {
+            format!(
+                "failed to decode adventure-object spawn tables from {}: {err}",
+                exe_path.display()
+            )
+        })
 }
 
 #[cfg(all(feature = "graphics", feature = "sound"))]

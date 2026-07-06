@@ -1069,6 +1069,10 @@ pub struct Game {
     pub depth: i16,
     /// Items lying on the floor, by position (from the item populator `0xE3BE`).
     pub floor_items: Vec<(u8, u8, Item)>,
+    /// Decoded adventure-object spawn tables from `MAJIK.EXE`, used by live
+    /// bridges that need original object data instead of the simplified item
+    /// facade.
+    original_spawn_tables: Option<AdventureObjectOriginalSpawnTables>,
     /// The player's carried inventory (filled by the `pickup` command).
     pub inventory: Vec<Item>,
     /// Items the player is wearing/wielding (the loadout block at `+0x1c`).
@@ -1189,6 +1193,7 @@ impl Game {
             won: false,
             depth: STARTING_DEPTH,
             floor_items: Vec::new(),
+            original_spawn_tables: None,
             inventory: Vec::new(),
             player_loadout: PlayerLoadout::new(),
             world_tick: 0,
@@ -1210,6 +1215,19 @@ impl Game {
             game.grant_starting_item_from_variant_pool(1, STARTING_LATE_JEWELRY_VARIANTS);
         }
         game
+    }
+
+    pub fn with_original_spawn_tables(
+        mut self,
+        original_spawn_tables: AdventureObjectOriginalSpawnTables,
+    ) -> Self {
+        self.original_spawn_tables = Some(original_spawn_tables);
+        self
+    }
+
+    #[cfg(test)]
+    fn has_original_spawn_tables(&self) -> bool {
+        self.original_spawn_tables.is_some()
     }
 
     /// Create an item of `kind` (random variant) with a rolled creation magnitude
@@ -1557,6 +1575,62 @@ impl Game {
         Item::from_adventure_object_spawn_record(records[outcome.effects.record_index], &children)
     }
 
+    fn actor_death_random_drop_from_original_spawn_tables_with_rolls<F>(
+        defeated: &ActorRecord,
+        placement_record_index: usize,
+        roll_1_to_20: u16,
+        original_spawn_tables: &AdventureObjectOriginalSpawnTables,
+        mut spawn_one_to_limit: F,
+    ) -> (ActorDeathRandomDropPlan, Option<Item>)
+    where
+        F: FnMut(u16) -> u16,
+    {
+        let position = ActorDeathMapPosition {
+            x: defeated.x,
+            y: defeated.y,
+        };
+        let defeated_actor_kind = defeated.actor_type;
+        let defeated_actor_archetype = defeated.actor_variant;
+        let actor_power = defeated.save_stat;
+        let mut pending_item = None;
+
+        let plan = plan_actor_death_random_drop(
+            defeated_actor_kind,
+            defeated_actor_archetype,
+            actor_power,
+            position,
+            &mut |_| roll_1_to_20,
+            &mut |request| {
+                let item = Self::actor_death_random_drop_item_from_original_spawn_tables(
+                    request,
+                    original_spawn_tables,
+                    &mut spawn_one_to_limit,
+                )?;
+                pending_item = Some(item);
+                Some(placement_record_index)
+            },
+        );
+
+        if let (Some(item), Some(marker)) = (pending_item.as_mut(), plan.marker_attachment_call) {
+            item.actor_death_drop_marker = Some(ActorDeathDropMarker::from_spawn_effect(
+                marker.marker_effect,
+            ));
+        }
+
+        (plan, pending_item)
+    }
+
+    fn place_planned_actor_death_random_drop(
+        &mut self,
+        plan: ActorDeathRandomDropPlan,
+        pending_item: Option<Item>,
+    ) {
+        if let (Some(item), Some(placement)) = (pending_item, plan.placement_call) {
+            self.floor_items
+                .push((placement.position.x, placement.position.y, item));
+        }
+    }
+
     fn drop_actor_death_random_item_from_rolls(
         &mut self,
         defeated_actor: usize,
@@ -1590,15 +1664,12 @@ impl Game {
             },
         );
 
-        if let (Some(mut item), Some(placement)) = (pending_item, plan.placement_call) {
-            if let Some(marker) = plan.marker_attachment_call {
-                item.actor_death_drop_marker = Some(ActorDeathDropMarker::from_spawn_effect(
-                    marker.marker_effect,
-                ));
-            }
-            self.floor_items
-                .push((placement.position.x, placement.position.y, item));
+        if let (Some(item), Some(marker)) = (pending_item.as_mut(), plan.marker_attachment_call) {
+            item.actor_death_drop_marker = Some(ActorDeathDropMarker::from_spawn_effect(
+                marker.marker_effect,
+            ));
         }
+        self.place_planned_actor_death_random_drop(plan, pending_item);
 
         plan
     }
@@ -1614,49 +1685,37 @@ impl Game {
     where
         F: FnMut(u16) -> u16,
     {
-        let defeated = &self.actors[defeated_actor];
-        let position = ActorDeathMapPosition {
-            x: defeated.x,
-            y: defeated.y,
-        };
-        let defeated_actor_kind = defeated.actor_type;
-        let defeated_actor_archetype = defeated.actor_variant;
-        let actor_power = defeated.save_stat;
-        let placement_record_index = self.floor_items.len();
-        let mut pending_item = None;
-
-        let plan = plan_actor_death_random_drop(
-            defeated_actor_kind,
-            defeated_actor_archetype,
-            actor_power,
-            position,
-            &mut |_| roll_1_to_20,
-            &mut |request| {
-                let item = Self::actor_death_random_drop_item_from_original_spawn_tables(
-                    request,
-                    original_spawn_tables,
-                    &mut spawn_one_to_limit,
-                )?;
-                pending_item = Some(item);
-                Some(placement_record_index)
-            },
-        );
-
-        if let (Some(mut item), Some(placement)) = (pending_item, plan.placement_call) {
-            if let Some(marker) = plan.marker_attachment_call {
-                item.actor_death_drop_marker = Some(ActorDeathDropMarker::from_spawn_effect(
-                    marker.marker_effect,
-                ));
-            }
-            self.floor_items
-                .push((placement.position.x, placement.position.y, item));
-        }
+        let (plan, pending_item) =
+            Self::actor_death_random_drop_from_original_spawn_tables_with_rolls(
+                &self.actors[defeated_actor],
+                self.floor_items.len(),
+                roll_1_to_20,
+                original_spawn_tables,
+                &mut spawn_one_to_limit,
+            );
+        self.place_planned_actor_death_random_drop(plan, pending_item);
 
         plan
     }
 
     fn drop_actor_death_random_item(&mut self, defeated_actor: usize) {
         let roll_1_to_20 = self.rng.one_to(20);
+        if let Some(original_spawn_tables) = self.original_spawn_tables.as_ref() {
+            let defeated = self.actors[defeated_actor].clone();
+            let placement_record_index = self.floor_items.len();
+            let rng = &mut self.rng;
+            let (plan, pending_item) =
+                Self::actor_death_random_drop_from_original_spawn_tables_with_rolls(
+                    &defeated,
+                    placement_record_index,
+                    roll_1_to_20,
+                    original_spawn_tables,
+                    |limit| rng.one_to(limit),
+                );
+            self.place_planned_actor_death_random_drop(plan, pending_item);
+            return;
+        }
+
         let magnitude_roll_1_to_8 = (roll_1_to_20 < ACTOR_DEATH_RANDOM_DROP_ACCEPT_MAX_EXCLUSIVE)
             .then(|| self.rng.one_to(8));
         let _ = self.drop_actor_death_random_item_from_rolls(
@@ -4998,6 +5057,39 @@ mod tests {
         assert_eq!(item.child_effects[0].effect_code, 0x03ff);
         assert_eq!(item.child_effects[0].effect_parameter, 0);
         assert_eq!(item.child_effects[0].effect_magnitude, 18);
+        assert_eq!(
+            item.actor_death_drop_marker,
+            Some(ActorDeathDropMarker {
+                effect_kind: ACTOR_DEATH_RANDOM_DROP_MARKER_KIND,
+                defeated_actor_kind: 7,
+                defeated_actor_archetype: 3,
+            })
+        );
+    }
+
+    #[test]
+    fn actor_death_random_drop_live_path_uses_loaded_original_spawn_tables() {
+        let mut game = Game::new_level(0x1234)
+            .with_original_spawn_tables(original_adventure_object_spawn_tables());
+        assert!(game.has_original_spawn_tables());
+        game.floor_items.clear();
+        game.rng = Rng::new(104); // one_to(20)=7, then original spawn rolls 4 and 1.
+        let defeated_actor = game.actors.len();
+        game.actors.push(ActorRecord::at(12, 21, 7));
+        game.actors[defeated_actor].actor_variant = 3;
+        game.actors[defeated_actor].save_stat = 18;
+
+        game.drop_actor_death_random_item(defeated_actor);
+
+        assert_eq!(game.floor_items.len(), 1);
+        let (x, y, item) = &game.floor_items[0];
+        assert_eq!((*x, *y), (12, 21));
+        assert_eq!(
+            (item.kind, item.variant, item.name.as_str()),
+            (0, 0, "corpse")
+        );
+        assert_eq!(item.child_effects.len(), 1);
+        assert_eq!(item.child_effects[0].effect_kind, 0x8085);
         assert_eq!(
             item.actor_death_drop_marker,
             Some(ActorDeathDropMarker {

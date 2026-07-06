@@ -1457,9 +1457,10 @@ translation.
   fixed profile is group-0 corpse/body-part data, not jewelry: it drives the
   original spawn facade from `AdventureObjectOriginalSpawnTables`, preserves the
   group-0 spawned record as a runtime corpse item, and reads high-bit descriptor
-  child word `+10` from the `4ca5` effect-template word `+0b`. The live
-  no-table fallback remains a separate bridge gap until `Session` owns the
-  original spawn table bundle.
+  child word `+10` from the `4ca5` effect-template word `+0b`. `Session::load`
+  now decodes that table bundle from `MAJIK.EXE` and attaches it to `Game`, so
+  live random death drops use the original object data when playing from the
+  extracted DOS payload.
 - `qmajik::game::runtime::Game::apply_actor_death_target_reference_cleanup`:
   live runtime bridge for the `0f48:1e3f` death-time target cleanup. The live
   actor model now carries typed versions of actor target pairs `+0x10/+0x12`
