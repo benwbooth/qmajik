@@ -4092,3 +4092,10 @@ category (addresses confirmed non-game by segment/opcode class):
     (`041d:2521`) with magnitude and a scheduled removal — wired in the
     monster ability dispatch (the fear-status machinery already modeled in
     trace.rs; the resist helper's exact scoring remains to be read).
+
+  - **Fear resist helper (`0x24B5D`) — decoded and wired.** `resist_score =
+    effect score of the victim's kind-`0x2a` (courageous) children
+    (`2bd6:14fc`) + victim power `+0x28`; the fear is RESISTED when
+    `one_to(100) + caller bonus < resist_score` — the resist branch prints
+    `you are`/`it is` (`4f0f:0x690/0x698`) + the unafraid tail; otherwise the
+    kind-0x38 fear child attaches. LIVE in the cb13 dispatch guard.

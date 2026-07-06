@@ -6953,9 +6953,27 @@ impl Game {
                 .unwrap_or_default(),
             ADVENTURE_EFFECT_CALLBACK_FEAR_TURN_AWAY_SELECTOR => self.effect_fear_turn_away(m),
             67 => self.effect_life_suck(caster, target, m),
-            // cb13 fear (`0x24C58`): resist check, then attach the kind-0x38
-            // fear status child (the trace-modeled fear system) with a
-            // scheduled removal.
+            // cb13 fear (`0x24C58`): the resist helper (`0x24B5D`) rolls
+            // `one_to(100) + bonus < courageous-score (kind-0x2a children) +
+            // victim power` -> resisted ("you are/it is unafraid"); otherwise
+            // attach the kind-0x38 fear status child with a scheduled removal.
+            13 if {
+                let courage: i16 = self.actors[target]
+                    .child_effects
+                    .iter()
+                    .filter(|effect| effect.kind == 0x002a)
+                    .map(|effect| effect.magnitude)
+                    .sum::<i16>()
+                    + i16::from(self.actors[target].save_stat);
+                (self.rng.one_to(100) as i16) < courage
+            } =>
+            {
+                if target == self.player {
+                    "you are unafraid".to_string()
+                } else {
+                    String::new()
+                }
+            }
             13 => {
                 let record_id = self.next_child_record_id;
                 self.next_child_record_id += 1;
