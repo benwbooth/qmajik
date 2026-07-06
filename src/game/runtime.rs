@@ -74,7 +74,7 @@ use crate::game::rng::{roll_sum_with, Rng};
 use crate::game::spawn::{
     encounter_actor_generation_attempt_limit, initialize_encounter_actor_current_ability_scores,
     scale_encounter_actor_body_effect_scores, AdventureObjectSpawnRequest,
-    EncounterActorBodyEffectScoreTemplate, SpawnEffectSpec,
+    EncounterActorBodyEffectScoreTemplate, SpawnChildRecord, SpawnEffectSpec, SpawnedRecord,
 };
 use crate::game::trace::{
     clear_blindness_status_effect, confused_random_step_effect, decay_timed_status_effect,
@@ -114,6 +114,10 @@ pub struct Item {
     pub state: u8,
     /// Stack/quantity byte (`+0x0c`) for command bodies that consume one item.
     pub quantity: u8,
+    /// DOS item flag word (`+0x10`). Item menus, continuation chains, and some
+    /// name-builder branches read this directly, so preserve it separately from
+    /// Rust-side inventory state.
+    pub inventory_flags: u16,
     pub magnitude: i16,
     pub child_effect_head: Option<usize>,
     pub child_effects: Vec<StackableItemChildEffectRecord>,
@@ -185,6 +189,7 @@ impl Item {
             condition: item_condition_from_magnitude(magnitude),
             state: 0,
             quantity: 1,
+            inventory_flags: 0,
             magnitude,
             child_effect_head,
             child_effects,
@@ -202,10 +207,61 @@ impl Item {
             condition: item_condition_from_magnitude(magnitude),
             state: 0,
             quantity: 1,
+            inventory_flags: 0,
             magnitude,
             child_effect_head: None,
             child_effects: Vec::new(),
             actor_death_drop_marker: None,
+        }
+    }
+
+    /// Build the live runtime item view from the recovered `0d01:17b6`
+    /// adventure-object record and its child-effect arena.
+    pub fn from_adventure_object_spawn_record(
+        spawn_record: SpawnedRecord,
+        spawn_child_records: &[SpawnChildRecord],
+    ) -> Option<Self> {
+        let kind = spawn_record.family_selector_byte_13;
+        let variant = spawn_record.category_index_byte_12;
+        let descriptor_index = spawn_record.variant_index_byte_0f;
+        let definition = ITEM_GROUPS
+            .get(kind as usize)
+            .and_then(|group| group.get(variant as usize))
+            .copied()?;
+        let mut item = Self::from_definition_with_descriptor_index(
+            kind,
+            variant,
+            descriptor_index,
+            definition,
+            spawn_record.depth_word_08,
+        );
+
+        item.condition = spawn_record.byte_0a;
+        item.state = spawn_record.byte_0b;
+        item.quantity = spawn_record.byte_0c;
+        item.inventory_flags = spawn_record.flags_10;
+        item.child_effect_head = spawn_record.child_head;
+        item.child_effects = spawn_child_records
+            .iter()
+            .copied()
+            .map(Self::spawn_child_record_to_item_child_effect)
+            .collect();
+
+        Some(item)
+    }
+
+    fn spawn_child_record_to_item_child_effect(
+        child: SpawnChildRecord,
+    ) -> StackableItemChildEffectRecord {
+        StackableItemChildEffectRecord {
+            next_child_effect_record: child.next,
+            previous_child_effect_record: child.previous,
+            effect_kind: child.word_08,
+            callback_selector: child.word_0a,
+            effect_flags: child.word_0c,
+            effect_code: child.word_0e,
+            effect_parameter: child.word_10,
+            effect_magnitude: child.word_12,
         }
     }
 
@@ -4320,6 +4376,82 @@ mod tests {
         item.child_effects = vec![material, charges];
 
         assert_eq!(item.display_name(), "steel war hammer (12)");
+    }
+
+    #[test]
+    fn adventure_object_spawn_record_bridge_preserves_dos_item_fields() {
+        let spawn_record = SpawnedRecord {
+            depth_word_08: 25,
+            byte_0a: 14,
+            byte_0b: 3,
+            byte_0c: 7,
+            variant_index_byte_0f: 2,
+            flags_10: 0x8211,
+            category_index_byte_12: 5,
+            family_selector_byte_13: 2,
+            child_head: Some(1),
+            ..SpawnedRecord::default()
+        };
+        let child_records = vec![
+            SpawnChildRecord::default(),
+            SpawnChildRecord {
+                next: Some(2),
+                previous: None,
+                word_08: EFFECT_KIND_ITEM_MATERIAL,
+                word_0a: 0x1111,
+                word_0c: 0x2222,
+                word_0e: 0x3333,
+                word_10: 0x4444,
+                word_12: 0x0002,
+            },
+            SpawnChildRecord {
+                next: None,
+                previous: Some(1),
+                word_08: ITEM_CHARGE_COUNT_DISPLAY_EFFECT_KIND,
+                word_0a: 0x5555,
+                word_0c: 0x6666,
+                word_0e: 0x7777,
+                word_10: 0x8888,
+                word_12: 12,
+            },
+        ];
+
+        let item = Item::from_adventure_object_spawn_record(spawn_record, &child_records)
+            .expect("kind/category from the spawn record should address ITEM_GROUPS");
+
+        assert_eq!(item.kind, spawn_record.family_selector_byte_13);
+        assert_eq!(item.variant, spawn_record.category_index_byte_12);
+        assert_eq!(item.descriptor_index, spawn_record.variant_index_byte_0f);
+        assert_eq!(item.magnitude, spawn_record.depth_word_08);
+        assert_eq!(item.condition, spawn_record.byte_0a);
+        assert_eq!(item.state, spawn_record.byte_0b);
+        assert_eq!(item.quantity, spawn_record.byte_0c);
+        assert_eq!(item.inventory_flags, spawn_record.flags_10);
+        assert_eq!(item.child_effect_head, spawn_record.child_head);
+        assert_eq!(
+            item.name,
+            item_descriptor_name(item.kind, item.variant, item.descriptor_index)
+                .unwrap_or(ITEM_GROUPS[item.kind as usize][item.variant as usize].name)
+        );
+        assert_eq!(item.child_effects[1].next_child_effect_record, Some(2));
+        assert_eq!(item.child_effects[1].effect_kind, EFFECT_KIND_ITEM_MATERIAL);
+        assert_eq!(item.child_effects[1].callback_selector, 0x1111);
+        assert_eq!(item.child_effects[1].effect_flags, 0x2222);
+        assert_eq!(item.child_effects[1].effect_code, 0x3333);
+        assert_eq!(item.child_effects[1].effect_parameter, 0x4444);
+        assert_eq!(item.child_effects[1].effect_magnitude, 0x0002);
+        assert_eq!(item.child_effects[2].previous_child_effect_record, Some(1));
+        assert_eq!(item.display_name(), format!("steel {} (12)", item.name));
+    }
+
+    #[test]
+    fn adventure_object_spawn_record_bridge_rejects_unknown_descriptor_group() {
+        let spawn_record = SpawnedRecord {
+            family_selector_byte_13: 9,
+            ..SpawnedRecord::default()
+        };
+
+        assert!(Item::from_adventure_object_spawn_record(spawn_record, &[]).is_none());
     }
 
     #[test]

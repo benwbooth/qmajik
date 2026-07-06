@@ -954,6 +954,14 @@ translation.
   applies random effects, skips descriptor allocation for selector `4..=6` or
   random-effect finalization jumps, otherwise allocates descriptor children
   from the selected group, then runs marker-gated random sign finalization.
+  Runtime bridge status: `Item::from_adventure_object_spawn_record` now derives
+  runtime item kind from record `+0x13`, subcategory/variant from `+0x12`,
+  descriptor row from `+0x0f`, potency from `+0x08`, preserves bytes
+  `+0x0a/+0x0b/+0x0c`, preserves flag word `+0x10`, and converts the recovered
+  child-record arena into runtime item child-effect records without renumbering
+  child links. The live level-population and starting-inventory callers still
+  use the older direct `ITEM_GROUPS` constructors and need to be wired through
+  the spawn bridge after the descriptor/effect tables are integrated.
 - New-game starting inventory at `39f6b..3a060` calls `0d01:17b6` for one
   auto-category weapon group (`+06 = 2`), four auto-category armor group
   records (`+06 = 3`), five group-1 records from explicit subcategories
