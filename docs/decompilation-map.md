@@ -2710,11 +2710,19 @@ translation.
   - `2fc35` (DS `50d9`, 1228B): effect processor — sentinel gate `record.+0x2d &
     0x80` (inactive → skip), then the effect body. Same `+0x2d & 0x80` gate as
     `25ae4`/`247b2`. For the hex/hallucination template at `4ca5:[0x809c]`
-    (stride-33 entry 156), flags `0x5440` compute duration `effect.+0x12/10+1`,
-    OR actor `+0x2d` with template byte `+0x17 == 0x10`, and attach or extend
+    (stride-33 entry 156), flags `0x5440` compute child magnitude
+    `effect.+0x12/10+1`, return early if the child kind already exists, OR actor
+    `+0x2d` with template byte `+0x17 == 0x10`, and attach
     child kind `+0x15 == 0x0096` with parameter `+0x0b == 0x1009`, zero effect
-    score code, zero callback selector, and magnitude equal to that computed
-    duration so the child owns clearing the hallucination flag.
+    score code, zero callback selector, damage multiplier `+0x19 == 20`, and
+    timer scale `+0x19 * trigger.+0x12` before the child owns clearing the
+    hallucination flag. The charm/status template at `4ca5:[0x800b]`
+    (stride-33 entry 11) uses flags `0x1100` to return early when an existing
+    child is present and suppress parameter copy, attaches kind `+0x15 ==
+    0x0030`, copies descriptor word `+0x17 == 0x03fe` into child effect-score
+    code `+0x0e`, uses damage multiplier/timer scale `+0x19 == 500`, and
+    installs callback selector `+0x1f == 37` (charmed random step) without
+    ORing actor `+0x2d`/`+0x30` flags.
   - `33785` (DS `50d9`, 117B): fog-cloud callback selector 176. It skips inactive
     actors and sentinel trigger effects, rolls `one_to(4)` and emits no text on
     roll `1`; for the current actor only, it rolls `one_to(10)` and prints either

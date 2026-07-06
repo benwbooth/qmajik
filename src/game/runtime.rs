@@ -92,7 +92,8 @@ use crate::game::trace::{
     running_away_status_effect, ClearBlindnessStatusMessage, ConfusedActorTargetLinks,
     FearTurnAwayAffectedActor, FearTurnAwayMessage, HitPointRegenerationMessage, MagicEnergyPool,
     MagicEnergyRestoreMessage, RegeneratingActorHitPoints, RunningAwayFearChildEffectCall,
-    TracePoint, ADVENTURE_EFFECT_CALLBACK_CLEAR_BLINDNESS_SELECTOR,
+    TracePoint, ADVENTURE_EFFECT_CALLBACK_CHARMED_RANDOM_STEP_SELECTOR,
+    ADVENTURE_EFFECT_CALLBACK_CLEAR_BLINDNESS_SELECTOR,
     ADVENTURE_EFFECT_CALLBACK_CONFUSED_RANDOM_STEP_SELECTOR,
     ADVENTURE_EFFECT_CALLBACK_DECAY_TIMED_STATUS_SELECTOR,
     ADVENTURE_EFFECT_CALLBACK_FEAR_TURN_AWAY_SELECTOR,
@@ -869,8 +870,10 @@ pub const ACTOR_STATUS_CURRENT_ACTOR_NOTICE: u8 = 0x04;
 /// Actor status flag byte (`+0x30`): blindness.
 pub const ACTOR_STATUS_BLIND: u8 = 0x80;
 
-const EFFECT_TEMPLATE_FLAG_REUSE_EXISTING_CHILD: u16 = 0x1000;
+const EFFECT_TEMPLATE_FLAG_NO_DUPLICATE_CHILD: u16 = 0x1000;
 const EFFECT_TEMPLATE_FLAG_SUPPRESS_CHILD_PARAMETER: u16 = 0x0100;
+const EFFECT_TEMPLATE_FLAG_EXTEND_EXISTING_CHILD: u16 = 0x0002;
+const EFFECT_TEMPLATE_FLAG_SKIP_TIMER_SCHEDULING: u16 = 0x0008;
 const EFFECT_TEMPLATE_FLAG_DURATION_DIVIDE_BY_TEN_PLUS_ONE: u16 = 0x0040;
 const EFFECT_TEMPLATE_FLAG_DURATION_TIMES_FOUR: u16 = 0x0020;
 const EFFECT_TEMPLATE_FLAG_NEGATE_DURATION: u16 = 0x0080;
@@ -887,25 +890,63 @@ struct ActorStatusEffectTemplate {
     child_kind: u16,
     /// Descriptor word `+0x0b`, copied into child word `+0x10` unless suppressed.
     child_parameter: u16,
-    /// Descriptor byte `+0x17`, ORed into actor `+0x2d` or `+0x30`.
-    actor_flag_mask: u8,
+    /// Descriptor word `+0x17`. When a status flag-set bit is present only the
+    /// low byte is ORed into actor `+0x2d` or `+0x30`; otherwise the whole word is
+    /// copied into child effect-score code `+0x0e`.
+    actor_flag_mask_or_effect_code: u16,
+    /// Descriptor word `+0x19`, used by the damage/effect application tail.
+    damage_multiplier: i16,
     /// Descriptor word `+0x1f`, copied into child callback word `+0x0a`.
     child_callback_selector: u16,
 }
 
-/// cb36 template `0x809c`: flags `0x5440`, child kind `0x0096`,
-/// parameter `0x1009`, actor state mask `0x10`, and callback selector `0`.
-const HEX_HALLUCINATION_STATUS_TEMPLATE: ActorStatusEffectTemplate = ActorStatusEffectTemplate {
+impl ActorStatusEffectTemplate {
+    const fn actor_flag_mask(self) -> u8 {
+        self.actor_flag_mask_or_effect_code as u8
+    }
+}
+
+/// cb36 descriptor `0x809c`: flags `0x5440`, child kind `0x0096`,
+/// parameter `0x1009`, actor state mask `0x10`, damage multiplier `20`, and
+/// callback selector `0`.
+const HEX_HALLUCINATION_STATUS_DESCRIPTOR: ActorStatusEffectTemplate = ActorStatusEffectTemplate {
     descriptor_index: 0x009c,
     flags: EFFECT_TEMPLATE_FLAG_SET_ACTOR_STATE_FLAGS
-        | EFFECT_TEMPLATE_FLAG_REUSE_EXISTING_CHILD
+        | EFFECT_TEMPLATE_FLAG_NO_DUPLICATE_CHILD
         | 0x0400
         | EFFECT_TEMPLATE_FLAG_DURATION_DIVIDE_BY_TEN_PLUS_ONE,
     child_kind: 0x0096,
     child_parameter: 0x1009,
-    actor_flag_mask: ACTOR_STATE_CONFUSED_HALLUCINATING,
+    actor_flag_mask_or_effect_code: ACTOR_STATE_CONFUSED_HALLUCINATING as u16,
+    damage_multiplier: 20,
     child_callback_selector: 0,
 };
+/// cb36 descriptor `0x800b`: a charm/status child. Flags `0x1100` return
+/// early if kind `0x0030` already exists and suppress parameter copy; descriptor word
+/// `+0x17 == 0x03fe` is copied as the child effect-score code, word `+0x19 ==
+/// 500` drives the effect tail, and callback selector `37` is the charmed
+/// random-step callback.
+const CHARM_STATUS_DESCRIPTOR: ActorStatusEffectTemplate = ActorStatusEffectTemplate {
+    descriptor_index: 0x000b,
+    flags: EFFECT_TEMPLATE_FLAG_NO_DUPLICATE_CHILD | EFFECT_TEMPLATE_FLAG_SUPPRESS_CHILD_PARAMETER,
+    child_kind: 0x0030,
+    child_parameter: 0x1009,
+    actor_flag_mask_or_effect_code: 0x03fe,
+    damage_multiplier: 500,
+    child_callback_selector: ADVENTURE_EFFECT_CALLBACK_CHARMED_RANDOM_STEP_SELECTOR,
+};
+
+fn actor_status_effect_template_by_descriptor_index(
+    descriptor_index: i16,
+) -> Option<ActorStatusEffectTemplate> {
+    let descriptor_index = (descriptor_index as u16) & 0x7fff;
+    match descriptor_index {
+        0x009c => Some(HEX_HALLUCINATION_STATUS_DESCRIPTOR),
+        0x000b => Some(CHARM_STATUS_DESCRIPTOR),
+        _ => None,
+    }
+}
+
 const FOG_MESSAGE_ROLL_LIMIT: u16 = 4;
 const FOG_MESSAGE_SKIP_ROLL: u16 = 1;
 const COMMAND_CONFUSION_CHILD_EFFECT_KIND: u16 = 0x0089;
@@ -1846,7 +1887,7 @@ impl Game {
             7 => &[
                 (35, 4, "magic bolt"),
                 (25, 1500, "light"),
-                (36, 20, "hex"),
+                (36, 0x809c_u16 as i16, "hex"),
                 (176, 10, "fog"),
             ], // illusionist
             8 => &[
@@ -1856,7 +1897,7 @@ impl Game {
             ], // necromancer
             9 => &[(35, 4, "magic bolt"), (25, 1500, "light")], // alchemist
             11 | 13 => &[(84, 40, "steal")],                    // thief / ninja
-            14 => &[(36, 500, "hex"), (170, 0, "summon beast")], // druid
+            14 => &[(36, 0x800b_u16 as i16, "hex"), (170, 0, "summon beast")], // druid
             21 => &[(35, 4, "magic bolt")],
             _ => &[],
         }
@@ -1963,17 +2004,23 @@ impl Game {
         }
     }
 
-    /// cb36 hex (`0x2FC35`): a curse that deals the generic effect damage tail and
-    /// applies the template-`0x809c` hallucination/confusion status. The descriptor
-    /// row has flags `0x5440`: OR actor `+0x2d` with `0x10`, attach or extend child
-    /// kind `0x0096`, copy parameter `0x1009`, and use magnitude `M/10+1`.
-    fn effect_spell_hex(&mut self, die: i16, m: i16) -> String {
+    /// cb36 hex/status applier (`0x2FC35`): descriptor-driven status child plus
+    /// the generic effect tail. The triggering child word `+08` supplies the
+    /// stride-33 descriptor index after masking off the high bit.
+    fn effect_spell_hex(&mut self, descriptor_index: i16, m: i16) -> String {
         let Some(t) = self.nearest_visible_monster() else {
             return "there is no target in sight".to_string();
         };
-        let dmg = (die as i32 * m as i32 / 20).clamp(1, i16::MAX as i32) as i16;
+        let Some(template) = actor_status_effect_template_by_descriptor_index(descriptor_index)
+        else {
+            return "the spell fizzles".to_string();
+        };
+        let dmg =
+            (template.damage_multiplier as i32 * m as i32 / 20).clamp(1, i16::MAX as i32) as i16;
         let name = self.actor_display_name(t);
-        self.apply_actor_status_effect_template(t, HEX_HALLUCINATION_STATUS_TEMPLATE, m);
+        if !self.apply_actor_status_effect_template(t, template, m) {
+            return String::new();
+        }
         self.actors[t].hit_points -= dmg;
         if self.actors[t].hit_points <= 0 {
             let death = self.resolve_actor_death(self.player, t);
@@ -2012,34 +2059,42 @@ impl Game {
         magnitude
     }
 
+    fn actor_status_template_timer_duration(
+        template: ActorStatusEffectTemplate,
+        triggering_magnitude: i16,
+        magnitude: i16,
+    ) -> i16 {
+        if template.flags & EFFECT_TEMPLATE_FLAG_SKIP_TIMER_SCHEDULING != 0 {
+            return magnitude;
+        }
+        if template.damage_multiplier <= 0 {
+            return magnitude;
+        }
+        i32::from(template.damage_multiplier)
+            .saturating_mul(i32::from(triggering_magnitude))
+            .clamp(0, i32::from(i16::MAX)) as i16
+    }
+
     fn apply_actor_status_effect_template(
         &mut self,
         actor_index: usize,
         template: ActorStatusEffectTemplate,
         triggering_magnitude: i16,
-    ) {
-        let magnitude = Self::actor_status_template_magnitude(template.flags, triggering_magnitude);
-        let mut state_flags_to_clear = 0;
-        let mut status_flags_to_clear = 0;
-        let effect_code = if template.flags & EFFECT_TEMPLATE_FLAG_SET_ACTOR_STATE_FLAGS != 0 {
-            self.actors[actor_index].state_flags |= template.actor_flag_mask;
-            state_flags_to_clear = template.actor_flag_mask;
-            0
-        } else if template.flags & EFFECT_TEMPLATE_FLAG_SET_ACTOR_STATUS_FLAGS != 0 {
-            self.actors[actor_index].status_flags |= template.actor_flag_mask;
-            status_flags_to_clear = template.actor_flag_mask;
-            0
-        } else {
-            u16::from(template.actor_flag_mask)
-        };
-        let parameter = if template.flags & EFFECT_TEMPLATE_FLAG_SUPPRESS_CHILD_PARAMETER != 0 {
-            0
-        } else {
-            template.child_parameter
-        };
-
+    ) -> bool {
         let actor = &mut self.actors[actor_index];
-        if template.flags & EFFECT_TEMPLATE_FLAG_REUSE_EXISTING_CHILD != 0 {
+        if template.flags & EFFECT_TEMPLATE_FLAG_NO_DUPLICATE_CHILD != 0
+            && actor
+                .child_effects
+                .iter()
+                .any(|effect| effect.kind == template.child_kind)
+        {
+            return false;
+        }
+
+        let magnitude = Self::actor_status_template_magnitude(template.flags, triggering_magnitude);
+        let duration =
+            Self::actor_status_template_timer_duration(template, triggering_magnitude, magnitude);
+        if template.flags & EFFECT_TEMPLATE_FLAG_EXTEND_EXISTING_CHILD != 0 {
             if let Some(effect) = actor
                 .child_effects
                 .iter_mut()
@@ -2047,19 +2102,32 @@ impl Game {
             {
                 effect.magnitude = effect.magnitude.saturating_add(magnitude);
                 if effect.duration >= 0 {
-                    effect.duration = effect.duration.saturating_add(magnitude);
+                    effect.duration = effect.duration.saturating_add(duration);
                 }
-                effect.state_flags_to_clear |= state_flags_to_clear;
-                effect.status_flags_to_clear |= status_flags_to_clear;
-                if effect.parameter == 0 {
-                    effect.parameter = parameter;
-                }
-                if effect.callback_selector == 0 {
-                    effect.callback_selector = template.child_callback_selector;
-                }
-                return;
+                return true;
             }
         }
+
+        let mut state_flags_to_clear = 0;
+        let mut status_flags_to_clear = 0;
+        let effect_code = if template.flags & EFFECT_TEMPLATE_FLAG_SET_ACTOR_STATE_FLAGS != 0 {
+            let actor_flag_mask = template.actor_flag_mask();
+            actor.state_flags |= actor_flag_mask;
+            state_flags_to_clear = actor_flag_mask;
+            0
+        } else if template.flags & EFFECT_TEMPLATE_FLAG_SET_ACTOR_STATUS_FLAGS != 0 {
+            let actor_flag_mask = template.actor_flag_mask();
+            actor.status_flags |= actor_flag_mask;
+            status_flags_to_clear = actor_flag_mask;
+            0
+        } else {
+            template.actor_flag_mask_or_effect_code
+        };
+        let parameter = if template.flags & EFFECT_TEMPLATE_FLAG_SUPPRESS_CHILD_PARAMETER != 0 {
+            0
+        } else {
+            template.child_parameter
+        };
 
         actor.child_effects.push(ChildEffect {
             kind: template.child_kind,
@@ -2069,10 +2137,11 @@ impl Game {
             code: effect_code,
             parameter,
             magnitude,
-            duration: magnitude,
+            duration,
             state_flags_to_clear,
             status_flags_to_clear,
         });
+        true
     }
 
     /// cb84 thief steal (`0x2ADE5`): `roll(100) < skill` to lift an item from the
@@ -6833,7 +6902,7 @@ mod tests {
         c.max_hit_points = 5000;
         game.actors.push(c);
 
-        let msg = game.effect_spell_hex(20, 20);
+        let msg = game.effect_spell_hex(0x809c_u16 as i16, 20);
 
         assert!(msg.contains("hex"), "hex message: {msg}");
         let target = &game.actors[1];
@@ -6849,13 +6918,14 @@ mod tests {
         let effect = target
             .child_effects
             .iter()
-            .find(|e| e.kind == HEX_HALLUCINATION_STATUS_TEMPLATE.child_kind)
+            .find(|e| e.kind == HEX_HALLUCINATION_STATUS_DESCRIPTOR.child_kind)
             .expect("hex hallucination child");
-        assert_eq!(HEX_HALLUCINATION_STATUS_TEMPLATE.descriptor_index, 0x009c);
+        assert_eq!(HEX_HALLUCINATION_STATUS_DESCRIPTOR.descriptor_index, 0x009c);
         assert_eq!(effect.code, 0);
         assert_eq!(effect.parameter, 0x1009);
         assert_eq!(effect.callback_selector, 0);
-        assert_eq!(effect.duration, 3);
+        assert_eq!(HEX_HALLUCINATION_STATUS_DESCRIPTOR.damage_multiplier, 20);
+        assert_eq!(effect.duration, 400);
         assert_eq!(effect.magnitude, 3);
         assert_eq!(
             effect.state_flags_to_clear,
@@ -6864,12 +6934,81 @@ mod tests {
     }
 
     #[test]
+    fn cb36_charm_descriptor_uses_effect_code_and_charmed_callback() {
+        let mut game = Game::new_level(0x1234);
+        let (dx, dy) = open_dir(&game).expect("an open neighbour");
+        let (px, py) = (game.player().x as i32, game.player().y as i32);
+        game.actors[game.player].save_stat = 20;
+        let mut c = ActorRecord::at((px + dx) as u8, (py + dy) as u8, CREATURE_ACTOR_TYPE);
+        c.hit_points = 5000;
+        c.max_hit_points = 5000;
+        game.actors.push(c);
+
+        let msg = game.effect_spell_hex(0x800b_u16 as i16, 20);
+
+        assert!(msg.contains("hex"), "hex message: {msg}");
+        let target = &game.actors[1];
+        assert_eq!(target.state_flags & ACTOR_STATE_CONFUSED_HALLUCINATING, 0);
+        let effect = target
+            .child_effects
+            .iter()
+            .find(|e| e.kind == CHARM_STATUS_DESCRIPTOR.child_kind)
+            .expect("charm status child");
+        assert_eq!(CHARM_STATUS_DESCRIPTOR.descriptor_index, 0x000b);
+        assert_eq!(CHARM_STATUS_DESCRIPTOR.damage_multiplier, 500);
+        assert_eq!(effect.code, 0x03fe);
+        assert_eq!(effect.parameter, 0);
+        assert_eq!(
+            effect.callback_selector,
+            ADVENTURE_EFFECT_CALLBACK_CHARMED_RANDOM_STEP_SELECTOR
+        );
+        assert_eq!(effect.magnitude, 20);
+        assert_eq!(effect.duration, 10_000);
+        assert_eq!(effect.state_flags_to_clear, 0);
+        assert_eq!(effect.status_flags_to_clear, 0);
+    }
+
+    #[test]
+    fn cb36_no_duplicate_child_returns_before_status_and_damage_tail() {
+        let mut game = Game::new_level(0x1234);
+        let (dx, dy) = open_dir(&game).expect("an open neighbour");
+        let (px, py) = (game.player().x as i32, game.player().y as i32);
+        let mut c = ActorRecord::at((px + dx) as u8, (py + dy) as u8, CREATURE_ACTOR_TYPE);
+        c.hit_points = 5000;
+        c.max_hit_points = 5000;
+        c.child_effects.push(ChildEffect {
+            kind: HEX_HALLUCINATION_STATUS_DESCRIPTOR.child_kind,
+            callback_selector: 0,
+            pending_target_record_index: None,
+            active_target_record_index: None,
+            code: 0,
+            parameter: 0x1009,
+            magnitude: 3,
+            duration: 400,
+            state_flags_to_clear: 0,
+            status_flags_to_clear: 0,
+        });
+        game.actors.push(c);
+
+        let msg = game.effect_spell_hex(0x809c_u16 as i16, 20);
+
+        assert!(msg.is_empty());
+        assert_eq!(game.actors[1].hit_points, 5000);
+        assert_eq!(
+            game.actors[1].state_flags & ACTOR_STATE_CONFUSED_HALLUCINATING,
+            0
+        );
+        assert_eq!(game.actors[1].child_effects[0].magnitude, 3);
+        assert_eq!(game.actors[1].child_effects[0].duration, 400);
+    }
+
+    #[test]
     fn timed_child_effect_clears_owned_actor_flag_on_expiry() {
         let mut game = Game::new_level(0x1234);
         let mut c = ActorRecord::at(game.player().x, game.player().y, CREATURE_ACTOR_TYPE);
         c.state_flags = ACTOR_STATE_CONFUSED_HALLUCINATING;
         c.child_effects.push(ChildEffect {
-            kind: HEX_HALLUCINATION_STATUS_TEMPLATE.child_kind,
+            kind: HEX_HALLUCINATION_STATUS_DESCRIPTOR.child_kind,
             callback_selector: 0,
             pending_target_record_index: None,
             active_target_record_index: None,
@@ -6900,7 +7039,8 @@ mod tests {
                 | EFFECT_TEMPLATE_FLAG_DURATION_DIVIDE_BY_TEN_PLUS_ONE,
             child_kind: 0xbeef,
             child_parameter: 0x2222,
-            actor_flag_mask: ACTOR_STATUS_BLIND,
+            actor_flag_mask_or_effect_code: ACTOR_STATUS_BLIND as u16,
+            damage_multiplier: 0,
             child_callback_selector: 0,
         };
 
