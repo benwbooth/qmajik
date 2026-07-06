@@ -8,13 +8,16 @@
 //! rather than a raw byte blob — the player and every creature is one record.
 
 use crate::game::combat::{
-    plan_connected_melee_aftermath, plan_connected_melee_wound_report,
-    resolve_connected_melee_hit_damage, resolve_melee_hit_attempt, ConnectedMeleeAftermathContext,
-    ConnectedMeleeAftermathPlan, ConnectedMeleeHitDamageContext, ConnectedMeleeWoundReportContext,
+    plan_connected_melee_aftermath, plan_connected_melee_weapon_corrosion,
+    plan_connected_melee_wound_report, resolve_connected_melee_hit_damage,
+    resolve_melee_hit_attempt, ConnectedMeleeAftermathContext, ConnectedMeleeAftermathPlan,
+    ConnectedMeleeHitDamageContext, ConnectedMeleeWeaponCorrosionContext,
+    ConnectedMeleeWeaponCorrosionPlan, ConnectedMeleeWoundReportContext,
     ConnectedMeleeWoundReportPlan, ConnectedMeleeWoundSeverity, ConnectedMeleeWoundSubject,
-    MeleeAttackLoadout, MeleeHitAttemptContext, MeleeHitAttemptTextAction, MeleeHitAttemptTextPlan,
-    MeleeHitAttemptTextTarget, CONNECTED_MELEE_CONSUMED_ON_HIT_STATUS_EFFECT_CODE,
-    CONNECTED_MELEE_PAIN_SCREAM_ROLL_LIMIT,
+    EquippedAttackItemSlot, MeleeAttackLoadout, MeleeHitAttemptContext, MeleeHitAttemptTextAction,
+    MeleeHitAttemptTextPlan, MeleeHitAttemptTextTarget,
+    CONNECTED_MELEE_CONSUMED_ON_HIT_STATUS_EFFECT_CODE, CONNECTED_MELEE_PAIN_SCREAM_ROLL_LIMIT,
+    CONNECTED_MELEE_WEAPON_POISON_CORROSION_EFFECT_CODE,
 };
 use crate::game::death::{
     apply_actor_death_special_defeat_player_flag_clear, cleanup_actor_death_target_references,
@@ -79,6 +82,14 @@ pub struct Item {
     pub variant: u8,
     pub glyph: u8,
     pub name: String,
+    /// Item condition byte (`+0x0a`), used as weapon/protective-item durability by
+    /// the recovered combat helpers.
+    pub condition: u8,
+    /// Item state/quantity byte (`+0x0b`) kept separate from condition so future
+    /// item-command slices do not overload durability.
+    pub state: u8,
+    /// Stack/quantity byte (`+0x0c`) for command bodies that consume one item.
+    pub quantity: u8,
     pub magnitude: i16,
     pub child_effect_head: Option<usize>,
     pub child_effects: Vec<StackableItemChildEffectRecord>,
@@ -111,6 +122,9 @@ impl Item {
             variant,
             glyph: definition.glyph,
             name: definition.name.to_string(),
+            condition: item_condition_from_magnitude(magnitude),
+            state: 0,
+            quantity: 1,
             magnitude,
             child_effect_head,
             child_effects,
@@ -124,6 +138,9 @@ impl Item {
             variant,
             glyph,
             name: name.into(),
+            condition: item_condition_from_magnitude(magnitude),
+            state: 0,
+            quantity: 1,
             magnitude,
             child_effect_head: None,
             child_effects: Vec::new(),
@@ -156,6 +173,24 @@ impl Item {
             .and_then(|group| group.get(self.variant as usize))
             .copied()
     }
+
+    fn has_child_effect_kind(&self, kind: u16) -> bool {
+        let mut cursor = self.child_effect_head;
+        while let Some(index) = cursor {
+            let Some(effect) = self.child_effects.get(index) else {
+                break;
+            };
+            if effect.effect_kind == kind {
+                return true;
+            }
+            cursor = effect.next_child_effect_record;
+        }
+        false
+    }
+}
+
+fn item_condition_from_magnitude(magnitude: i16) -> u8 {
+    magnitude.clamp(1, u8::MAX as i16) as u8
 }
 
 /// Runtime view of the DOS equipment/loadout block at actor `+0x1c`.
@@ -217,6 +252,20 @@ impl PlayerLoadout {
         let record_index = self.slots[slot.index()]?;
         let item = self.item_records.get(record_index)?.as_ref()?;
         Some((record_index, item))
+    }
+
+    fn item_record_mut(&mut self, record_index: usize) -> Option<&mut Item> {
+        self.item_records.get_mut(record_index)?.as_mut()
+    }
+
+    fn remove_record_from_slots(&mut self, record_index: usize) -> Option<Item> {
+        for slot in &mut self.slots {
+            if *slot == Some(record_index) {
+                *slot = None;
+            }
+        }
+        self.equip_order.retain(|ordered| *ordered != record_index);
+        self.item_records.get_mut(record_index)?.take()
     }
 
     fn equip(&mut self, item: Item, slots: &[PlayerLoadoutSlot]) -> Vec<Item> {
@@ -418,11 +467,14 @@ struct RuntimeMeleeOutcome {
     defender_hit_points_after: i16,
     calls_death_cleanup: bool,
     hit_attempt_message: Option<String>,
+    weapon_messages: Vec<&'static str>,
     wound_messages: Vec<String>,
     aftermath_messages: Vec<&'static str>,
 }
 
 const MELEE_CURRENT_ATTACKER_DAMAGE_REPORT_PREFIX: &str = "you do";
+const MELEE_WEAPON_POISON_CORROSION_MESSAGE: &str = "the poison corrodes the weapon";
+const MELEE_WEAPON_CRUMBLES_MESSAGE: &str = "the weapon crumbles!";
 const MELEE_PAIN_SCREAM_MESSAGE: &str = "it screams out in pain!";
 const MELEE_SPELLCAST_INTERRUPTED_MESSAGE: &str = "the spellcast is interrupted!";
 const MELEE_WAKE_MESSAGE: &str = "it wakes up!";
@@ -2260,10 +2312,6 @@ impl Game {
         H: FnMut() -> u16,
         P: FnMut() -> u16,
     {
-        // Attack-damage (`0x0409`) and absorption (`0x040a`) go through effect_score
-        // so worn weapon / armor contribute via the loadout scan.
-        let atk_dmg = self.effect_score(attacker, 0x0409, self.actors[attacker].attack_damage);
-        let def_absorb = self.effect_score(defender, 0x040a, self.actors[defender].absorption);
         let (to_hit, atk_cp, phys) = {
             let a = &self.actors[attacker];
             (a.to_hit, a.combat_power, a.phys_capacity)
@@ -2306,15 +2354,6 @@ impl Game {
             defender_avoidance_effect_magnitude: None,
         };
         let defender_had_active_target = self.actors[defender].active_target_record_index.is_some();
-        let dmg_ctx = ConnectedMeleeHitDamageContext {
-            attacker_physical_capacity_score: phys,
-            attacker_damage_score: atk_dmg,
-            equipped_item_damage_bonus: 0,
-            defender_base_protection_score: defender_base_protection,
-            defender_is_current_actor: defender_is_player,
-            defender_absorption_score: def_absorb,
-            defender_hit_points_before,
-        };
         let hit_attempt = resolve_melee_hit_attempt(hit_ctx, &mut hit_roll_1_to_100, || 0);
         let hit_attempt_message =
             self.melee_hit_attempt_message(defender, hit_attempt.current_actor_text.as_ref());
@@ -2330,10 +2369,26 @@ impl Game {
                 defender_hit_points_after: defender_hit_points_before,
                 calls_death_cleanup: false,
                 hit_attempt_message,
+                weapon_messages: Vec::new(),
                 wound_messages: Vec::new(),
                 aftermath_messages: Vec::new(),
             };
         }
+        let weapon_messages = self.apply_connected_melee_weapon_corrosion(attacker);
+        // Attack-damage (`0x0409`) and absorption (`0x040a`) go through effect_score
+        // after corrosion, so a weapon that crumbles on this hit no longer
+        // contributes to the same connected-hit damage calculation.
+        let atk_dmg = self.effect_score(attacker, 0x0409, self.actors[attacker].attack_damage);
+        let def_absorb = self.effect_score(defender, 0x040a, self.actors[defender].absorption);
+        let dmg_ctx = ConnectedMeleeHitDamageContext {
+            attacker_physical_capacity_score: phys,
+            attacker_damage_score: atk_dmg,
+            equipped_item_damage_bonus: 0,
+            defender_base_protection_score: defender_base_protection,
+            defender_is_current_actor: defender_is_player,
+            defender_absorption_score: def_absorb,
+            defender_hit_points_before,
+        };
         let breakdown = resolve_connected_melee_hit_damage(dmg_ctx);
         let wound_report = plan_connected_melee_wound_report(ConnectedMeleeWoundReportContext {
             attacker_is_current_actor: attacker == self.player,
@@ -2378,9 +2433,70 @@ impl Game {
             defender_hit_points_after: breakdown.defender_hit_points_after,
             calls_death_cleanup: aftermath.calls_death_cleanup,
             hit_attempt_message,
+            weapon_messages,
             wound_messages,
             aftermath_messages,
         }
+    }
+
+    fn apply_connected_melee_weapon_corrosion(&mut self, attacker: usize) -> Vec<&'static str> {
+        if attacker != self.player {
+            return Vec::new();
+        }
+
+        let Some((weapon_record_index, weapon)) =
+            self.player_loadout.slot_item(PlayerLoadoutSlot::RightHand)
+        else {
+            return Vec::new();
+        };
+        if Self::item_use(weapon) != ItemUse::Wield {
+            return Vec::new();
+        }
+
+        let secondary_hand_references_same_weapon = self
+            .player_loadout
+            .slot_item(PlayerLoadoutSlot::LeftHand)
+            .is_some_and(|(secondary_record_index, _)| {
+                secondary_record_index == weapon_record_index
+            });
+        let plan = plan_connected_melee_weapon_corrosion(ConnectedMeleeWeaponCorrosionContext {
+            attacker_is_current_actor: true,
+            weapon_slot: EquippedAttackItemSlot::PrimaryHand,
+            weapon_has_poison_corrosion_effect: weapon
+                .has_child_effect_kind(CONNECTED_MELEE_WEAPON_POISON_CORROSION_EFFECT_CODE),
+            weapon_durability: weapon.condition,
+            secondary_hand_references_same_weapon,
+        });
+        self.apply_connected_melee_weapon_corrosion_plan(weapon_record_index, &plan)
+    }
+
+    fn apply_connected_melee_weapon_corrosion_plan(
+        &mut self,
+        weapon_record_index: usize,
+        plan: &ConnectedMeleeWeaponCorrosionPlan,
+    ) -> Vec<&'static str> {
+        if let Some(selector) = plan.sound_selector {
+            self.queued_sound_selectors.push(selector);
+        }
+
+        let mut messages = Vec::new();
+        if plan.emits_poison_corrosion_message {
+            messages.push(MELEE_WEAPON_POISON_CORROSION_MESSAGE);
+        }
+
+        if let Some(weapon) = self.player_loadout.item_record_mut(weapon_record_index) {
+            weapon.condition = plan.weapon_durability_after;
+        }
+
+        if plan.weapon_crumbles {
+            self.player_loadout
+                .remove_record_from_slots(weapon_record_index);
+            if plan.emits_weapon_crumbles_message {
+                messages.push(MELEE_WEAPON_CRUMBLES_MESSAGE);
+            }
+        }
+
+        messages
     }
 
     fn apply_melee_hit_attempt_side_effects(
@@ -2542,6 +2658,12 @@ impl Game {
                     append_melee_report_messages(messages, &melee)
                 } else {
                     self.actors[target].hit_points = melee.defender_hit_points_after;
+                    messages.extend(
+                        melee
+                            .weapon_messages
+                            .iter()
+                            .map(|message| message.to_string()),
+                    );
                     messages.extend(melee.wound_messages.clone());
                     if melee.calls_death_cleanup {
                         let death = self.resolve_actor_death(self.player, target);
@@ -3059,7 +3181,10 @@ pub fn open_floor_start(map: &GameMap) -> (u8, u8) {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::game::combat::CONNECTED_MELEE_CONSUMED_ON_HIT_STATUS_EFFECT_CODE;
+    use crate::game::combat::{
+        CONNECTED_MELEE_CONSUMED_ON_HIT_STATUS_EFFECT_CODE,
+        CONNECTED_MELEE_WEAPON_CORROSION_SOUND_SELECTOR,
+    };
     use crate::game::death::{
         ACTOR_DEATH_RANDOM_DROP_MARKER_KIND, ACTOR_DEATH_TAMED_FOLLOW_EFFECT_KIND,
         ACTOR_DEATH_TAMED_STANDOFF_EFFECT_KIND, ACTOR_DEATH_TAMED_TARGETING_EFFECT_KIND,
@@ -3189,6 +3314,12 @@ mod tests {
             state_flags_to_clear: 0,
             status_flags_to_clear: 0,
         }
+    }
+
+    fn item_child_effect_with_kind(kind: u16) -> StackableItemChildEffectRecord {
+        let mut effect = empty_item_child_effect_record();
+        effect.effect_kind = kind;
+        effect
     }
 
     #[test]
@@ -3989,6 +4120,106 @@ mod tests {
         assert_eq!(
             outcome.hit_attempt_message,
             Some("you try to hit the monster!".to_string())
+        );
+    }
+
+    #[test]
+    fn melee_weapon_corrosion_decrements_player_primary_weapon_condition() {
+        let mut game = Game::new_level(0x1234);
+        {
+            let player = game.player;
+            game.actors[player].to_hit = 100;
+            game.actors[player].phys_capacity = 18;
+            game.actors[player].attack_damage = 1;
+        }
+        let mut weapon = Item::from_definition(2, 5, ITEM_GROUPS[2][5], 25);
+        weapon.condition = 2;
+        weapon.child_effect_head = Some(0);
+        weapon.child_effects = vec![item_child_effect_with_kind(
+            CONNECTED_MELEE_WEAPON_POISON_CORROSION_EFFECT_CODE,
+        )];
+        let slots = item_loadout_slots(&weapon);
+        game.player_loadout.equip(weapon, &slots);
+
+        let defender = game.actors.len();
+        let mut actor = ActorRecord::at(10, 20, CREATURE_ACTOR_TYPE);
+        actor.hit_points = 50;
+        actor.max_hit_points = 50;
+        game.actors.push(actor);
+
+        let outcome = game.resolve_melee_with_rolls(game.player, defender, false, || 1, || 20);
+
+        assert!(outcome.hit);
+        assert_eq!(
+            outcome.weapon_messages,
+            vec![MELEE_WEAPON_POISON_CORROSION_MESSAGE]
+        );
+        assert_eq!(
+            game.take_queued_sound_selectors(),
+            vec![CONNECTED_MELEE_WEAPON_CORROSION_SOUND_SELECTOR]
+        );
+        let (right_record, weapon) = game
+            .player_loadout
+            .slot_item(PlayerLoadoutSlot::RightHand)
+            .expect("weapon stays in right hand");
+        assert_eq!(weapon.condition, 1);
+        let (left_record, _) = game
+            .player_loadout
+            .slot_item(PlayerLoadoutSlot::LeftHand)
+            .expect("two-handed weapon stays in left hand");
+        assert_eq!(right_record, left_record);
+        assert_eq!(outcome.applied_damage, 15);
+    }
+
+    #[test]
+    fn melee_weapon_corrosion_crumbles_weapon_before_damage_score() {
+        let mut game = Game::new_level(0x1234);
+        {
+            let player = game.player;
+            game.actors[player].to_hit = 100;
+            game.actors[player].phys_capacity = 18;
+            game.actors[player].attack_damage = 1;
+        }
+        let mut weapon = Item::from_definition(2, 5, ITEM_GROUPS[2][5], 25);
+        weapon.condition = 1;
+        weapon.child_effect_head = Some(0);
+        weapon.child_effects = vec![item_child_effect_with_kind(
+            CONNECTED_MELEE_WEAPON_POISON_CORROSION_EFFECT_CODE,
+        )];
+        let slots = item_loadout_slots(&weapon);
+        game.player_loadout.equip(weapon, &slots);
+
+        let defender = game.actors.len();
+        let mut actor = ActorRecord::at(10, 20, CREATURE_ACTOR_TYPE);
+        actor.hit_points = 50;
+        actor.max_hit_points = 50;
+        game.actors.push(actor);
+
+        let outcome = game.resolve_melee_with_rolls(game.player, defender, false, || 1, || 20);
+
+        assert!(outcome.hit);
+        assert_eq!(
+            outcome.weapon_messages,
+            vec![
+                MELEE_WEAPON_POISON_CORROSION_MESSAGE,
+                MELEE_WEAPON_CRUMBLES_MESSAGE
+            ]
+        );
+        assert!(game
+            .player_loadout
+            .slot_item(PlayerLoadoutSlot::RightHand)
+            .is_none());
+        assert!(game
+            .player_loadout
+            .slot_item(PlayerLoadoutSlot::LeftHand)
+            .is_none());
+        assert_eq!(
+            game.take_queued_sound_selectors(),
+            vec![CONNECTED_MELEE_WEAPON_CORROSION_SOUND_SELECTOR]
+        );
+        assert_eq!(
+            outcome.applied_damage, 1,
+            "crumbled weapon must not contribute its combat value to this hit"
         );
     }
 

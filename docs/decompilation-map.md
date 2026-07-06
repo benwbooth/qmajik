@@ -1665,12 +1665,15 @@ translation.
   post-damage HP word for callers, routes `plan_connected_melee_wound_report`
   into the recovered current-attacker damage line and current/visible/hidden
   defender severity text, routes the strict negative-HP death-cleanup gate
-  through the caller's death path, and applies `plan_connected_melee_aftermath`
-  for consumed-on-hit status removal, untargeted reaction-flag clearing,
-  wake/spellcast-interrupt control reset, and player-facing
-  pain/wake/interruption text. Weapon corrosion, secondary-weapon handling,
-  hit-effect callbacks, and protective-item adjustment remain runtime bridge
-  gaps.
+  through the caller's death path, runs
+  `plan_connected_melee_weapon_corrosion` for the player primary-hand loadout
+  record before damage scoring (including selector-`19` sound, condition-byte
+  decrement, crumble text, and removal of all hand slots referencing that record),
+  and applies `plan_connected_melee_aftermath` for consumed-on-hit status
+  removal, untargeted reaction-flag clearing, wake/spellcast-interrupt control
+  reset, and player-facing pain/wake/interruption text. Non-player/secondary
+  weapon corrosion, secondary-weapon handling, hit-effect callbacks, and
+  protective-item adjustment remain runtime bridge gaps.
 - `qmajik::game::runtime::{PlayerLoadout, item_loadout_slots}`: live runtime
   bridge for the actor loadout block at `+0x1c`. It keeps a 16-slot equipment
   table with typed right/left hand and descriptor-mapped worn slots, while using
@@ -1679,8 +1682,9 @@ translation.
   weapons occupy both hand slots through one item record; low-ten descriptor
   category bits reuse the translated `26b5` category-to-slot table for worn
   equipment. The player loadout is wired into inventory/status rendering and
-  runtime effect-score scans, giving the remaining corrosion, secondary-weapon,
-  and protective-item slices an exact equipped item record to inspect/mutate.
+  runtime effect-score scans. The player primary-hand corrosion bridge now uses
+  this exact record identity to mutate condition and remove crumbled weapons;
+  secondary-weapon and protective-item slices still need broader runtime bridges.
 - `qmajik::game::movement::plan_empty_destination_movement_entry`:
   translation of the `127b:0c00` empty-destination entry gate at
   `13885..138f2`. It preserves the map-entry helper result, the wall-entry
