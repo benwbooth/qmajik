@@ -47,6 +47,7 @@ use crate::game::death::{
     ActorDeathNoticePhrase, ActorDeathRandomDropPlan, ActorDeathRelatedRecordCleanup,
     ActorDeathRelatedRecordSlots, ActorDeathTargetCleanupActor, ActorDeathTargetReferenceCleanup,
     ActorDeathVisibleNoticeContext, ACTOR_DEATH_RANDOM_DROP_ACCEPT_MAX_EXCLUSIVE,
+    ACTOR_DEATH_TAMED_FOLLOW_EFFECT_KIND, ACTOR_DEATH_TAMED_STANDOFF_EFFECT_KIND,
 };
 use crate::game::direction::Direction;
 use crate::game::item_action::{
@@ -2816,8 +2817,55 @@ impl Game {
             ADVENTURE_EFFECT_CALLBACK_REMOVE_FEAR_SELECTOR => self.effect_remove_fear_on(target, m),
             5 => self.effect_command_spell(descriptor, target, m),
             26 => self.effect_teleport_actor(target),
+            52 => self.effect_tame_monster(target),
             _ => String::new(),
         }
+    }
+
+    /// cb52 tame monster (`0x25826`): gates with the original messages (`no
+    /// monster` / `you can't tame yourself` / `monster already tamed` /
+    /// `it seems to have no effect!` for a victim with `+0x30 & 0x2`), then
+    /// sets the victim's master pointer (`+0x0c/+0x0e` = the caster), clears
+    /// its target, reports `it is tamed`, and asks `enter standoff distance
+    /// <= 10 steps ` (empty input parses to 0) — feeding the tamed follow/
+    /// standoff children (kinds 0x58/0x59, callback 148) the death cleanup
+    /// and trace helpers already model.
+    fn effect_tame_monster(&mut self, victim: usize) -> String {
+        if victim == self.player {
+            return "you can't tame yourself".to_string();
+        }
+        if self.actors[victim].allied {
+            return "monster already tamed".to_string();
+        }
+        if self.actors[victim].status_flags & 0x2 != 0 {
+            return "it seems to have no effect!".to_string();
+        }
+        self.actors[victim].allied = true;
+        self.actors[victim].active_target_record_index = None;
+        self.actors[victim].pending_tamed_target_record_index = Some(self.player);
+        let record_id = self.next_child_record_id;
+        self.next_child_record_id += 2;
+        for (kind, magnitude, id_offset) in [
+            (ACTOR_DEATH_TAMED_FOLLOW_EFFECT_KIND, 1i16, 0u32),
+            // Standoff distance: the original prompts for a number <= 10;
+            // empty input parses to 0 (follow adjacent).
+            (ACTOR_DEATH_TAMED_STANDOFF_EFFECT_KIND, 0, 1),
+        ] {
+            self.actors[victim].child_effects.push(ChildEffect {
+                kind,
+                callback_selector: 148,
+                pending_target_record_index: None,
+                active_target_record_index: Some(self.player),
+                code: 0,
+                parameter: 0,
+                magnitude,
+                record_id: record_id + id_offset,
+                status_companion: None,
+                state_flags_to_clear: 0,
+                status_flags_to_clear: 0,
+            });
+        }
+        "it is tamed".to_string()
     }
 
     /// cb26 teleport actor (`0x24DFC`): without the `able to control teleport`
@@ -9398,6 +9446,36 @@ mod tests {
             game.actors[target].active_target_record_index,
             Some(game.player),
             "an untargeted victim turns on the caster"
+        );
+    }
+
+    #[test]
+    fn tame_spell_allies_the_monster_with_follow_children() {
+        let mut game = Game::new_level(0x1234);
+        let tame = actor_status_effect_template_by_descriptor_index(0x4e).unwrap();
+        assert_eq!(tame.touch_actor_callback_selector, 52);
+
+        let (dx, dy) = open_dir(&game).expect("an open neighbour");
+        let (px, py) = (game.player().x as i32, game.player().y as i32);
+        game.actors.push(ActorRecord::at(
+            (px + dx) as u8,
+            (py + dy) as u8,
+            CREATURE_ACTOR_TYPE,
+        ));
+        let victim = game.actors.len() - 1;
+
+        let message = game.effect_tame_monster(victim);
+        assert_eq!(message, "it is tamed");
+        assert!(game.actors[victim].allied);
+        assert!(game.actors[victim]
+            .child_effects
+            .iter()
+            .any(|effect| effect.kind == ACTOR_DEATH_TAMED_FOLLOW_EFFECT_KIND));
+        // Re-taming reports the original refusal.
+        assert_eq!(game.effect_tame_monster(victim), "monster already tamed");
+        assert_eq!(
+            game.effect_tame_monster(game.player),
+            "you can't tame yourself"
         );
     }
 

@@ -3915,3 +3915,15 @@ category (addresses confirmed non-game by segment/opcode class):
     animation at the old tile. LIVE: `Game::effect_teleport_actor` relocates
     the victim to a random open tile (sound 13); the controlled prompt path
     awaits the 0x8d status wiring.
+
+  - **cb52 tame monster (`0x25826`) — decoded and wired.** Gates with the
+    original strings (`4f81`): null → `no monster`, self → `you can't tame
+    yourself`, master pointer `+0x0c/+0x0e` already set → `monster already
+    tamed`, victim `+0x30 & 0x2` → `it seems to have no effect!`. Success sets
+    the victim's master pointer to the caster, clears its target `+0x10/+0x12`,
+    reports `it is tamed`, and prompts `enter standoff distance  <= 10 steps `
+    (empty input = 0); the tail attaches the tamed follow/standoff children
+    (kinds 0x58/0x59, per-turn callback 148 — the tamed-monster-follow system
+    already decoded in trace.rs). LIVE: `Game::effect_tame_monster` allies the
+    victim and attaches both children (standoff 0 = the empty-input default;
+    the interactive distance prompt is pending).
