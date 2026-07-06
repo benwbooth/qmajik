@@ -4662,3 +4662,16 @@ category (addresses confirmed non-game by segment/opcode class):
     init the prologue expects from its caller. The trace harness
     (tools/oracle_mapgen_trace.py) and the region-seed roll decode
     (`0x918A`: five `rand%9+1` direction seeds rejecting 5) are in place.
+
+  - **Mapgen differential — fill-order finding.** `097c6` is the BORDER fill
+    only (setter `0af5:0afe(x, y, 8, depth)`); the interior wall-3 fill is
+    NOT in the generator prologue — the original carves floor-2 onto the
+    zeroed grid and the interior wall fill happens at a later phase, while
+    the Rust generate_map wall-fills before carving (an ORDER difference to
+    reconcile — outputs may still agree if the carve semantics are
+    void-vs-wall agnostic, but the 62-floor carve vs the Rust 1381 says the
+    original's carve loop also terminated early in the harness — likely a
+    DS-409f budget global initialized at game-init, absent from the load
+    image). The Rust histogram for seed 0x1234 {2:1381, 3:3323, 8:296} is
+    now a regression probe (mapgen_histogram_probe) with the shared border
+    invariant asserted.

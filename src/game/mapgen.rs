@@ -916,3 +916,30 @@ mod tests {
         assert_eq!(code_at(&map, 50, 25), 0);
     }
 }
+
+#[cfg(test)]
+mod histogram_probe {
+    use super::*;
+    use crate::game::rng::Rng;
+
+    #[test]
+    fn mapgen_histogram_probe() {
+        let mut map = crate::game::map::GameMap::new();
+        let mut rng = Rng::new(0x1234);
+        let mut word0_table = vec![None; 5000];
+        generate_map(&mut map, &mut word0_table, &mut rng, 0x14);
+        let mut counts = std::collections::BTreeMap::new();
+        for x in 0..100u16 {
+            for y in 0..50u16 {
+                let w = map
+                    .tile_cell(crate::game::map::Position::new(x, y))
+                    .map(|c| c.word6)
+                    .unwrap_or(0xffff);
+                *counts.entry(w).or_insert(0usize) += 1;
+            }
+        }
+        eprintln!("RUST MAP HISTOGRAM seed 0x1234: {counts:?}");
+        // Border invariant shared with the original (oracle-verified 296).
+        assert_eq!(counts.get(&8), Some(&296));
+    }
+}
