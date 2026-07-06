@@ -28,7 +28,7 @@ remaining gap is wiring those self-consistent ported layers into the game loop.
 | `render`/`session`/`display` | 30 | ✅ | ✅ | presentation + loop |
 | `sound`/`audio`/`playback`/`mml` | 18 | ✅ | ✅ | PC-speaker synth + combat cues |
 | `spawn` | 56 | ✅ | ◑ | population REPLICATED in runtime; only `encounter_actor_generation_attempt_limit` called directly |
-| `combat` | 13 | ✅ | ◑ | runtime melee uses `resolve_melee_hit_attempt`, `resolve_connected_melee_hit_damage`, `plan_connected_melee_wound_report`, and `plan_connected_melee_aftermath`; corrosion, secondary-weapon handling, hit-effect callbacks, and protective-item adjustment remain unwired |
+| `combat` | 13 | ✅ | ◑ | runtime melee uses `resolve_melee_hit_attempt` for hit chance, player hit/try-to-hit text, and target/control side effects, plus `resolve_connected_melee_hit_damage`, `plan_connected_melee_wound_report`, and `plan_connected_melee_aftermath`; corrosion, secondary-weapon handling, hit-effect callbacks, and protective-item adjustment remain unwired |
 | `movement` | 21 | ✅ | ◑ | runtime tile entry uses `plan_actor_tile_entry`, and pursuit/fleeing use `plan_directional_actor_step`; finish tails/encumbrance/airborne/special-terrain gates remain unwired |
 | `item_action` | 35 | ✅ | ◑ | consumed items carry `StackableItemChildEffectRecord`s and use `plan_effect_callback_dispatches`; command entry bodies, selection menus, throwing, and full inventory handling remain unwired |
 | `death` | 13 | ✅ | ◑ | runtime player-kill XP uses `plan_actor_death_entry` and now triggers the player advancement helper, visible notices use `plan_actor_death_visible_notice`, special defeated-actor status clearing is wired, remains count/drop filtering uses `plan_actor_death_remains_creation` plus decoded group-0 names/glyphs, random death drops use `plan_actor_death_random_drop`, and target cleanup clears actor target links/tamed child effects; inventory/related-record cleanup and exact remains quantity/subrecord creation remain unwired |
@@ -41,9 +41,10 @@ remaining gap is wiring those self-consistent ported layers into the game loop.
 ## What the runtime reimplements (simplified) instead of calling the port
 
 - **Melee combat** → `Game::resolve_melee` bridges actor stats into `combat.rs`
-  hit/damage planners, applies connected wound-report text, and applies
-  connected aftermath target/status/wake side effects, but still omits weapon
-  corrosion, secondary-weapon handling, hit-effect callbacks, and
+  hit/damage planners, applies player hit/try-to-hit text plus connected
+  wound-report text, and applies connected aftermath target/status/wake side
+  effects, but still omits weapon corrosion, secondary-weapon handling,
+  hit-effect callbacks, and
   protective-item adjustment.
 - **Movement** → tactical pursuit and fleeing now use the recovered directional
   retry order, and tile entry uses the movement gate, but encumbrance collapse,

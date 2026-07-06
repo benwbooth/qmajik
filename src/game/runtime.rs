@@ -12,7 +12,8 @@ use crate::game::combat::{
     resolve_connected_melee_hit_damage, resolve_melee_hit_attempt, ConnectedMeleeAftermathContext,
     ConnectedMeleeAftermathPlan, ConnectedMeleeHitDamageContext, ConnectedMeleeWoundReportContext,
     ConnectedMeleeWoundReportPlan, ConnectedMeleeWoundSeverity, ConnectedMeleeWoundSubject,
-    MeleeAttackLoadout, MeleeHitAttemptContext, CONNECTED_MELEE_CONSUMED_ON_HIT_STATUS_EFFECT_CODE,
+    MeleeAttackLoadout, MeleeHitAttemptContext, MeleeHitAttemptTextAction, MeleeHitAttemptTextPlan,
+    MeleeHitAttemptTextTarget, CONNECTED_MELEE_CONSUMED_ON_HIT_STATUS_EFFECT_CODE,
     CONNECTED_MELEE_PAIN_SCREAM_ROLL_LIMIT,
 };
 use crate::game::death::{
@@ -206,6 +207,7 @@ struct RuntimeMeleeOutcome {
     applied_damage: i16,
     defender_hit_points_after: i16,
     calls_death_cleanup: bool,
+    hit_attempt_message: Option<String>,
     wound_messages: Vec<String>,
     aftermath_messages: Vec<&'static str>,
 }
@@ -2067,6 +2069,11 @@ impl Game {
                 d.hit_points,
             )
         };
+        let defender_visible_to_current_actor = if attacker == self.player {
+            self.actor_visible_to_player(defender)
+        } else {
+            true
+        };
         let hit_ctx = MeleeHitAttemptContext {
             attacker_record_index: attacker,
             attacker_is_current_actor: attacker == self.player,
@@ -2079,8 +2086,8 @@ impl Game {
             attacker_combat_power_score: atk_cp,
             defender_combat_power_score: defender_combat_power,
             defender_status_hit_modifier_score: 0,
-            combatants_visible_to_each_other: true,
-            defender_visible_to_current_actor: true,
+            combatants_visible_to_each_other: defender_visible_to_current_actor,
+            defender_visible_to_current_actor,
             defender_avoidance_effect_magnitude: None,
         };
         let defender_had_active_target = self.actors[defender].active_target_record_index.is_some();
@@ -2094,6 +2101,8 @@ impl Game {
             defender_hit_points_before,
         };
         let hit_attempt = resolve_melee_hit_attempt(hit_ctx, &mut hit_roll_1_to_100, || 0);
+        let hit_attempt_message =
+            self.melee_hit_attempt_message(defender, hit_attempt.current_actor_text.as_ref());
         if !hit_attempt.hit {
             self.apply_melee_hit_attempt_side_effects(
                 defender,
@@ -2105,6 +2114,7 @@ impl Game {
                 applied_damage: 0,
                 defender_hit_points_after: defender_hit_points_before,
                 calls_death_cleanup: false,
+                hit_attempt_message,
                 wound_messages: Vec::new(),
                 aftermath_messages: Vec::new(),
             };
@@ -2152,6 +2162,7 @@ impl Game {
             applied_damage: breakdown.applied_damage,
             defender_hit_points_after: breakdown.defender_hit_points_after,
             calls_death_cleanup: aftermath.calls_death_cleanup,
+            hit_attempt_message,
             wound_messages,
             aftermath_messages,
         }
@@ -2210,6 +2221,24 @@ impl Game {
             messages.push(MELEE_WAKE_MESSAGE);
         }
         messages
+    }
+
+    fn melee_hit_attempt_message(
+        &self,
+        defender: usize,
+        text: Option<&MeleeHitAttemptTextPlan>,
+    ) -> Option<String> {
+        let text = text?;
+        let action = match text.action {
+            MeleeHitAttemptTextAction::Hit => "hit the",
+            MeleeHitAttemptTextAction::TryToHit => "try to hit the",
+        };
+        let target = match text.target {
+            MeleeHitAttemptTextTarget::VisibleMonsterName => self.actor_display_name(defender),
+            MeleeHitAttemptTextTarget::GenericMonster => "monster".to_string(),
+        };
+        let suffix = if text.appends_exclamation { "!" } else { "" };
+        Some(format!("you {action} {target}{suffix}"))
     }
 
     fn melee_wound_report_messages(
@@ -2287,11 +2316,18 @@ impl Game {
             if target != self.player {
                 let name = self.actor_display_name(target);
                 let melee = self.resolve_melee(self.player, target, false);
+                let mut messages = Vec::new();
+                if let Some(message) = melee.hit_attempt_message.clone() {
+                    messages.push(message);
+                }
                 let msg = if !melee.hit {
-                    format!("you miss the {name}")
+                    if messages.is_empty() {
+                        messages.push(format!("you try to hit the {name}!"));
+                    }
+                    append_melee_report_messages(messages, &melee)
                 } else {
                     self.actors[target].hit_points = melee.defender_hit_points_after;
-                    let mut messages = melee.wound_messages.clone();
+                    messages.extend(melee.wound_messages.clone());
                     if melee.calls_death_cleanup {
                         let death = self.resolve_actor_death(self.player, target);
                         messages.push(append_actor_death_side_effects(
@@ -2299,7 +2335,7 @@ impl Game {
                             death,
                         ));
                     } else if messages.is_empty() {
-                        messages.push(format!("you hit the {name}"));
+                        messages.push(format!("you hit the {name}!"));
                     }
                     append_melee_report_messages(messages, &melee)
                 };
@@ -3683,6 +3719,12 @@ mod tests {
 
         assert!(step.acted);
         assert!(
+            step.message
+                .contains(&format!("you hit the {defender_name}!")),
+            "message: {}",
+            step.message
+        );
+        assert!(
             step.message.contains("you do 1 hit points of damage."),
             "message: {}",
             step.message
@@ -3712,6 +3754,26 @@ mod tests {
         assert_eq!(
             outcome.wound_messages,
             vec!["you do 1 hit points of damage.".to_string()]
+        );
+    }
+
+    #[test]
+    fn melee_hit_attempt_uses_generic_monster_text_when_defender_hidden() {
+        let mut game = Game::new_level(0x1234);
+        game.actors[game.player].status_flags |= ACTOR_STATUS_BLIND;
+        game.actors[game.player].to_hit = 100;
+        let defender = game.actors.len();
+        let mut actor = ActorRecord::at(10, 20, CREATURE_ACTOR_TYPE);
+        actor.hit_points = 20;
+        actor.max_hit_points = 20;
+        game.actors.push(actor);
+
+        let outcome = game.resolve_melee_with_rolls(game.player, defender, false, || 100, || 20);
+
+        assert!(!outcome.hit);
+        assert_eq!(
+            outcome.hit_attempt_message,
+            Some("you try to hit the monster!".to_string())
         );
     }
 

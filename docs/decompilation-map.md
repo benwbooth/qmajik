@@ -1659,16 +1659,18 @@ translation.
   final defender control reset mode.
 - `qmajik::game::runtime::Game::resolve_melee`: live runtime bridge for the
   connected-melee hit/damage/wound-report/aftermath subset. It now applies
-  `resolve_melee_hit_attempt` retarget/control side effects, uses
-  `resolve_connected_melee_hit_damage`'s post-damage HP word for callers, routes
-  `plan_connected_melee_wound_report` into the recovered current-attacker damage
-  line and current/visible/hidden defender severity text, routes the strict
-  negative-HP death-cleanup gate through the caller's death path, and applies
-  `plan_connected_melee_aftermath` for consumed-on-hit status removal,
-  untargeted reaction-flag clearing, wake/spellcast-interrupt control reset, and
-  player-facing pain/wake/interruption text. Weapon corrosion, secondary-weapon
-  handling, hit-effect callbacks, and protective-item adjustment remain runtime
-  bridge gaps.
+  `resolve_melee_hit_attempt` for hit chance, player-facing `hit the` /
+  `try to hit the` text with the visible-name vs generic-monster split, and
+  retarget/control side effects. It uses `resolve_connected_melee_hit_damage`'s
+  post-damage HP word for callers, routes `plan_connected_melee_wound_report`
+  into the recovered current-attacker damage line and current/visible/hidden
+  defender severity text, routes the strict negative-HP death-cleanup gate
+  through the caller's death path, and applies `plan_connected_melee_aftermath`
+  for consumed-on-hit status removal, untargeted reaction-flag clearing,
+  wake/spellcast-interrupt control reset, and player-facing
+  pain/wake/interruption text. Weapon corrosion, secondary-weapon handling,
+  hit-effect callbacks, and protective-item adjustment remain runtime bridge
+  gaps.
 - `qmajik::game::movement::plan_empty_destination_movement_entry`:
   translation of the `127b:0c00` empty-destination entry gate at
   `13885..138f2`. It preserves the map-entry helper result, the wall-entry
