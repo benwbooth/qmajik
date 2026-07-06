@@ -4065,6 +4065,9 @@ mod tests {
     use crate::game::map::{MAP_HEIGHT, MAP_WIDTH};
     use crate::game::mapgen::FLOOR;
     use crate::game::sound::ACTOR_ADVANCEMENT_SOUND_SELECTOR;
+    use crate::game::spawn::{
+        spawn_adventure_object, AdventureObjectSpawnTables, SpawnCategoryRecord, SpawnVariantRecord,
+    };
     use crate::game::trace::{
         RUNNING_AWAY_FEAR_CHILD_CALLBACK_SELECTOR, RUNNING_AWAY_FEAR_CHILD_EFFECT_CODE,
         RUNNING_AWAY_FEAR_CHILD_WORD_08,
@@ -4452,6 +4455,75 @@ mod tests {
         };
 
         assert!(Item::from_adventure_object_spawn_record(spawn_record, &[]).is_none());
+    }
+
+    #[test]
+    fn spawn_adventure_object_output_builds_runtime_item() {
+        let mut records = Vec::new();
+        let mut record_head = None;
+        let mut children = Vec::new();
+        let variants = [SpawnVariantRecord {
+            byte_13: 10,
+            byte_14: 4,
+            ..SpawnVariantRecord::default()
+        }];
+        let categories = [
+            SpawnCategoryRecord {
+                sentinel_byte_00: 1,
+                variants_05: &variants,
+                variant_limit_word_09: 1,
+            },
+            SpawnCategoryRecord {
+                sentinel_byte_00: 0,
+                variants_05: &[],
+                variant_limit_word_09: 0,
+            },
+        ];
+        let empty_tables = AdventureObjectSpawnTables {
+            effect_words: &[],
+            effect_table: &[],
+            child_group_words: &[],
+            child_definitions: &[],
+            descriptors: &[],
+        };
+
+        let outcome = spawn_adventure_object(
+            &mut records,
+            &mut record_head,
+            &mut children,
+            &categories,
+            AdventureObjectSpawnRequest {
+                family_selector_arg_06: 2,
+                category_index_arg_08: 0,
+                variant_index_arg_0a: 0,
+                depth_arg_0c: 9,
+                effect_word_arg_0e: 0,
+                child_group_arg_10: 0,
+            },
+            empty_tables,
+            |limit| {
+                assert_eq!(limit, 9);
+                3
+            },
+            |_| panic!("empty descriptor table should not be consulted"),
+        )
+        .expect("fixture spawn should produce one adventure-object record");
+
+        let item = Item::from_adventure_object_spawn_record(
+            records[outcome.effects.record_index],
+            &children,
+        )
+        .expect("spawned item coordinates should address ITEM_GROUPS");
+
+        assert_eq!(record_head, Some(outcome.effects.record_index));
+        assert_eq!(item.kind, 2);
+        assert_eq!(item.variant, 0);
+        assert_eq!(item.descriptor_index, 0);
+        assert_eq!(item.condition, 6);
+        assert_eq!(item.state, 4);
+        assert_eq!(item.quantity, 10);
+        assert_eq!(item.inventory_flags, 0x0008);
+        assert_eq!(item.display_name(), "short sword");
     }
 
     #[test]
