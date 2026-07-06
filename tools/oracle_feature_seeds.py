@@ -16,6 +16,7 @@ orc.zero(CHAINS, 0x6000)
 for i, off in enumerate((0x0a, 0x0e, 0x12)):
     orc.w16(0x40AC0 + off, 0x0000)
     orc.w16(0x40AC0 + off + 2, (CHAINS + i * 0x2000) >> 4)
+orc.stub_near(0x987F, lambda o: None)
 orc.w16(0x53400, 0x1234); orc.w16(0x53402, 0)
 hits = []
 def hook(uc, addr, size, _):

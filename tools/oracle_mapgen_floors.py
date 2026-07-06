@@ -23,7 +23,7 @@ def code_hook(uc, addr, size, _):
     count[0] += 1
 writes = []
 def mem_hook(uc, access, address, size, value, _):
-    if GRID <= address < GRID + 100*0x190 and (address - GRID) % 8 == 6 and value in (2, 6):
+    if GRID <= address < GRID + 100*0x190 and (address - GRID) % 8 == 6 and value in (2, 6, 8):
         floors[0] += 1
         last_floor_at[0] = count[0]
         rel = address - GRID

@@ -4934,3 +4934,17 @@ category (addresses confirmed non-game by segment/opcode class):
     centers: original floor-2 vs Rust wall-3) — the hard-core write rule
     (does the original's core setter skip material-6 tiles?) is the
     pinned final read, answerable by extending the write log to value 8.
+
+  - **TERRAIN EQUALITY ACHIEVED — ZERO grid differences.** The hard-core
+    inner-disk test is STRICT (`si*si+di*di < inner*inner` — proven by the
+    8-write timeline: the core at (52,18) writes only the center, four
+    times) — with `<` in place, the Rust generate_map's final grid is
+    BYTE-IDENTICAL to the original 09e77 executing under the oracle for
+    seed 0x1234 at depth 75 (all 5000 tiles, void-0 ≡ wall-3 normalized):
+    every corridor, room, disk, star, wedge, blob, core, and border tile
+    equal, with all 16 feature entry seeds and all 2536 terrain writes
+    matching position-for-position. The full histogram {2:1981, 3:2723,
+    8:296} is asserted as a permanent regression gate. Remaining mapgen
+    threads: the normalization write-count noops (state-identical) and the
+    populator draw models (0d01:000d/172c/17b6, 0x987f) — the object
+    subsystem.

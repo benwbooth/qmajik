@@ -494,7 +494,9 @@ fn feature_disk_with_core(map: &mut GameMap, rng: &mut Rng, ax: i32, ay: i32) ->
     let inner2 = inner * inner;
     for si in 0..=inner {
         for di in 0..=inner {
-            if si * si + di * di <= inner2 {
+            // STRICT: the original's core writes only the center at
+            // inner=1 (timeline: (52,18) x4, no diamond) — `<`, not `<=`.
+            if si * si + di * di < inner2 {
                 set_hard_core(map, ax + si, ay + di);
                 set_hard_core(map, ax + si, ay - di);
                 set_hard_core(map, ax - si, ay + di);
@@ -979,7 +981,11 @@ mod histogram_probe {
                 writeln!(f, "{}", row.join(",")).unwrap();
             }
         }
-        // Border invariant shared with the original (oracle-verified 296).
+        // The FULL histogram of the byte-identical grid (zero differences
+        // vs the original executing under the oracle, seed 0x1234 depth 75;
+        // void-0 ≡ wall-3 encoding normalized).
+        assert_eq!(counts.get(&2), Some(&1981));
+        assert_eq!(counts.get(&3), Some(&2723));
         assert_eq!(counts.get(&8), Some(&296));
     }
 }
