@@ -3843,3 +3843,19 @@ category (addresses confirmed non-game by segment/opcode class):
     (`evil`/`good`). The per-turn highlight callback 115 (rendering evil/good
     actors distinctly) remains undecoded. LIVE: wired in the cast completion
     through the existing child + scheduled-event framework.
+
+  - **cb5 command spells (`0x22BA3`) — decoded in structure (wiring pending
+    the resist helper + callback 139).** Dispatched on the touched/struck
+    victim with the spell child. By spell kind: `0x8008` die → announce
+    `a command is spoken: DIE!` (`4f0f:0x22f`), `0x800a` quit → `GIVE UP!`
+    (`4f0f:0x249`), `0x8009` halt → `HALT!` (`4f0f:0x267`), each through the
+    resist helper at `0x244B9` (near `0x2989` from cs `21b3`; returns 1 =
+    resisted → exit). A non-resisting victim that is spellcasting (`+0x2d &
+    0x4`) reads `the spellcast is interrupted` (`4f0f:0x282`), has its control
+    reset (`2f51:41f9(victim, 1)`) and gains the attack delay. Then the
+    COMMAND STATUS CHILD attaches to the victim (`041d:2521`: kind = the
+    command spell kind, parameter 0, magnitude = cast level, effect code
+    `0x414`, per-turn callback selector 139 — the callback that makes the
+    victim die/halt/flee each turn) with a selector-`0x8e` removal scheduled
+    at `magnitude * desc +0x19 + 10` ticks. NEXT: decode `0x244B9` (resist
+    roll) and callback 139 (flat via table: `0x4E121 + 139*4`) to wire.
