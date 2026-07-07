@@ -5879,3 +5879,13 @@ category (addresses confirmed non-game by segment/opcode class):
     clamped at the top. The scorer-call scan's four codes map one-to-one
     onto the four context scores. The port's central combat formula is
     both statically translated AND measurement-confirmed.
+
+  - **The unarmed damage path's structure (`0x4b4e..0x4bd0`).** After
+    the on-hit code-0x405 dispatch: si = adjust_1721:419a(defender, si)
+    (identity for a bare defender — a vulnerability adjuster), di =
+    score_0x1d + score_0x40a (absorption, high-word from body+0x1b),
+    capped 90; the observed points favor damage = si*(100-di)/100
+    (multiplicative int form: 10->9, 20->18 with di=6 from two floored
+    scores) vs the equipped path's subtract-the-product form. The di
+    composition's exact fit needs one more probe round (prot 10 point
+    sits 1 off the two-term model).

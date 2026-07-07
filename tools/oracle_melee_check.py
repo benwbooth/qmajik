@@ -71,5 +71,15 @@ def dmg_run(dmg_score, prot):
         return 100 - orc.r16(BD+0x10)
     except Exception as e:
         return f"crash:{type(e).__name__}"
-for ds, pr in ((10,10),(10,25),(10,40),(30,50)):
-    print(f"dmg_score={ds} prot={pr}%: damage {dmg_run(ds, pr)}")
+# the adjustment helper 1721:419a = 0x1B3AA: (defender, si) -> adjusted si
+def adj(si):
+    orc = Oracle()
+    orc.stub_far(0x074e, 0x030b, lambda o: None)
+    orc.stub_far(0x3625, 0x1249, lambda o: None)
+    orc.zero(DEF, 0x100); orc.zero(BD, 0x80)
+    orc.w16(DEF+0x14, BD & 0xF); orc.w16(DEF+0x16, BD >> 4)
+    from unicorn.x86_const import UC_X86_REG_AX as AXR
+    orc.call_far(0x1B3AA, [DEF & 0xF, DEF >> 4, si], cs=0x1721)
+    return orc.uc.reg_read(AXR)
+for si in (10, 20, 9, 27, 100):
+    print(f"si {si} -> {adj(si)}")
