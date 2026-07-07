@@ -8308,7 +8308,11 @@ impl Game {
             if self.actors[i].actor_variant != 5 {
                 continue;
             }
-            if self.actors[i].state_flags & ACTOR_STATE_ASLEEP != 0 {
+            // The wake is LOS-gated (`041d:0ea1` at `0xC0A8`): only
+            // sleeping nocturnals in sight of the player wake.
+            if self.actors[i].state_flags & ACTOR_STATE_ASLEEP != 0
+                && self.actor_visible_to_player(i)
+            {
                 let name = self.actor_display_name(i);
                 self.actors[i].state_flags &= !ACTOR_STATE_ASLEEP;
                 self.calendar_messages
