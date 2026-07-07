@@ -5639,3 +5639,12 @@ category (addresses confirmed non-game by segment/opcode class):
     level-filtered candidates, page write. The Rust carries the message
     + spellbook gate; the page-write model routes through the transcribe
     plumbing (its integration is the noted refinement).
+
+  - **Combat-event audit: three unwired originals.** `it revives!`
+    (`0x50ca9` — death interception, plausibly troll/undead
+    regeneration), `you are seized tightly!` (`0x50d01` — grab attacks),
+    and `you are thrown across the room!` (`0x50c41` — knockback) exist
+    in the binary with no runtime counterparts. Each is an ability/death
+    callback: locating their printers (the ability callbacks that push
+    them) names the mechanics — the combat-events audit's three reads.
+    (`it screams out in pain!` and the wound tiers audit-cleared.)
