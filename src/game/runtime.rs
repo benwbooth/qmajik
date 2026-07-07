@@ -4709,6 +4709,7 @@ impl Game {
             84 => self.effect_spell_steal(),      // cb84 thief steal
             88 => self.effect_spell_summon(m, 3), // cb88 undead → skeletons
             170 => self.effect_spell_summon(m, 2), // cb170 beasts → rats
+            167 => self.effect_time_report(),     // cb167 timepiece: the time and date
             176 => self.effect_spell_fog(),       // cb176 fog message roll
             ADVENTURE_EFFECT_CALLBACK_CLEAR_BLINDNESS_SELECTOR => {
                 self.effect_cure_blindness(self.player)
@@ -8205,6 +8206,38 @@ impl Game {
     /// re-schedule by their own `move_delay`. Each tick pumps the scheduled-event
     /// queue first, mirroring the main loop at `0x4629` (pump `041d:2e9e`, then
     /// the actor scheduler `041d:0577`, then the turn increment).
+    /// Callback 167 (`0x3c223`): the timepiece report — `at the tone,
+    /// the time and date is...` with hour = sub-tick/20, day+1, month+1,
+    /// year from the calendar block, plus the night/season readouts.
+    fn effect_time_report(&mut self) -> String {
+        let minutes = self.cal_sub_tick / 0x14;
+        let mut line = format!(
+            "at the tone, the time and date is {}:{:02} day {} month {} year {}",
+            self.cal_hour,
+            minutes,
+            self.cal_day + 1,
+            self.cal_month + 1,
+            self.cal_year
+        );
+        if !(7..0x13).contains(&self.cal_hour) {
+            line.push_str("  it is night");
+        }
+        match self.cal_day {
+            0xf => line.push_str("  it is full moon"),
+            0x1f | 0 => line.push_str("  it is a new moon"),
+            _ => {}
+        }
+        let season = match self.cal_month {
+            0 => "  it is Winter",
+            3 => "  it is Spring",
+            6 => "  it is Summer",
+            9 => "  it is Autumn",
+            _ => "",
+        };
+        line.push_str(season);
+        line
+    }
+
     /// The calendar tick (`0x3BC8B`): sub-tick > 0x4b0 rolls the hour
     /// (19 -> `it is night`, 7 -> `good morning`); hour > 24 rolls the day
     /// (15 -> `it is full moon` + the lycanthrope buff `3ac8:1191`,
