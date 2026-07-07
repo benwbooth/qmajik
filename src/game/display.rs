@@ -8,9 +8,9 @@
 
 use sdl2::keyboard::Keycode;
 use sdl2::pixels::PixelFormatEnum;
-use sdl2::render::{Canvas, TextureCreator};
+use sdl2::render::{Canvas, Texture, TextureCreator};
 use sdl2::video::{Window, WindowContext};
-use sdl2::EventPump;
+use sdl2::{EventPump, Sdl};
 
 use crate::game::render::Framebuffer;
 
@@ -31,19 +31,24 @@ pub enum Input {
     Quit,
 }
 
-/// An SDL2 window that presents framebuffers and drains input.
+/// An SDL2 window that presents framebuffers and drains input. It shares the
+/// caller-provided [`Sdl`] context so audio can be opened from the SAME
+/// context (SDL forbids two live contexts at once).
 pub struct Display {
     canvas: Canvas<Window>,
-    creator: TextureCreator<WindowContext>,
+    /// One streaming texture, reused every frame. Creating a texture per
+    /// present() churns driver resources and eventually stalls (freezes) —
+    /// so it is allocated once. Its `'static` lifetime comes from a leaked
+    /// creator that lives for the program's duration.
+    texture: Texture<'static>,
     pump: EventPump,
     width: u32,
-    height: u32,
 }
 
 impl Display {
-    /// Open a window `width x height` framebuffer pixels, scaled up by `scale`.
-    pub fn new(width: u32, height: u32, scale: u32) -> Result<Self, String> {
-        let sdl = sdl2::init()?;
+    /// Open a window `width x height` framebuffer pixels, scaled up by `scale`,
+    /// from the shared SDL context.
+    pub fn new(sdl: &Sdl, width: u32, height: u32, scale: u32) -> Result<Self, String> {
         let video = sdl.video()?;
         let window = video
             .window("Quick Majik", width * scale, height * scale)
@@ -55,29 +60,31 @@ impl Display {
         canvas
             .set_logical_size(width, height)
             .map_err(|e| e.to_string())?;
-        let creator = canvas.texture_creator();
+        // Leak the creator so its `Texture` can be `'static` and cached in the
+        // struct — the Display lives for the whole program, so this is a
+        // one-time bounded allocation, not a growing leak.
+        let creator: &'static TextureCreator<WindowContext> =
+            Box::leak(Box::new(canvas.texture_creator()));
+        let texture = creator
+            .create_texture_streaming(PixelFormatEnum::RGB24, width, height)
+            .map_err(|e| e.to_string())?;
         let pump = sdl.event_pump()?;
         Ok(Self {
             canvas,
-            creator,
+            texture,
             pump,
             width,
-            height,
         })
     }
 
-    /// Upload `fb` (RGBA) as an RGB24 texture and present it.
+    /// Upload `fb` (RGBA) into the cached RGB24 texture and present it.
     pub fn present(&mut self, fb: &Framebuffer) -> Result<(), String> {
-        let mut texture = self
-            .creator
-            .create_texture_streaming(PixelFormatEnum::RGB24, self.width, self.height)
-            .map_err(|e| e.to_string())?;
         let rgb = rgba_to_rgb24(&fb.pixels);
-        texture
+        self.texture
             .update(None, &rgb, self.width as usize * 3)
             .map_err(|e| e.to_string())?;
         self.canvas.clear();
-        self.canvas.copy(&texture, None, None)?;
+        self.canvas.copy(&self.texture, None, None)?;
         self.canvas.present();
         Ok(())
     }

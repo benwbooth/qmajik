@@ -9,6 +9,7 @@
 //! block; they never mix).
 
 use sdl2::audio::{AudioQueue, AudioSpecDesired};
+use sdl2::Sdl;
 
 use crate::game::audio::{synthesize_events, SAMPLE_RATE};
 use crate::game::sound::{OriginalSoundEffect, PcSpeakerEvent};
@@ -26,10 +27,11 @@ pub struct SpeakerAudio {
 }
 
 impl SpeakerAudio {
-    /// Open the default audio device (mono, the synth sample rate). A missing
-    /// device degrades to silence, never to a failure.
-    pub fn new() -> Self {
-        let queue = sdl2::init().ok().and_then(|sdl| {
+    /// Open the default audio device (mono, the synth sample rate) from the
+    /// SHARED SDL context — SDL forbids a second context, so this must be the
+    /// same `Sdl` the window uses. A missing device degrades to silence.
+    pub fn new(sdl: &Sdl) -> Self {
+        let queue = (|| {
             let audio = sdl.audio().ok()?;
             let spec = AudioSpecDesired {
                 freq: Some(SAMPLE_RATE as i32),
@@ -39,7 +41,7 @@ impl SpeakerAudio {
             let queue = audio.open_queue::<i16, _>(None, &spec).ok()?;
             queue.resume();
             Some(queue)
-        });
+        })();
         Self {
             queue,
             loop_pcm: None,
@@ -159,11 +161,5 @@ impl SpeakerAudio {
             }
             let _ = queue.queue_audio(pcm);
         }
-    }
-}
-
-impl Default for SpeakerAudio {
-    fn default() -> Self {
-        Self::new()
     }
 }

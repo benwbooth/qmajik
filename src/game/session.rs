@@ -1306,8 +1306,12 @@ pub fn run(source_dir: impl AsRef<Path>, scale: u32) -> Result<(), String> {
 
     let mut session = Session::load(source_dir)?;
     let (w, h) = session.screen_size();
-    let mut display = Display::new(w, h, scale)?;
-    let mut audio = SpeakerAudio::new();
+    // ONE SDL context, shared by the window and the audio device — SDL
+    // forbids two live contexts, and a second one silently killed the audio
+    // (and risked a device deadlock).
+    let sdl = sdl2::init()?;
+    let mut display = Display::new(&sdl, w, h, scale)?;
+    let mut audio = SpeakerAudio::new(&sdl);
     let mut fb = Framebuffer::new(w, h);
 
     // Title audio (faithful to the original's title/key-wait loop @0x372ff):
@@ -1814,6 +1818,85 @@ mod tests {
         // The level has the player + creatures; gems arrive only
         // through the item tables (group 7 variant 1), never scattered.
         assert!(session.game.actors.len() > 1);
+    }
+
+    #[test]
+    fn game_loop_after_player_death_does_not_hang() {
+        // Mimic the windowed loop (render + sync_log) through the player's
+        // death and onto the Dead screen — the exact path the user hit.
+        use crate::game::runtime::{ActorRecord, CREATURE_ACTOR_TYPE};
+        let Ok(mut session) = Session::load("original/game/qmajik") else {
+            return;
+        };
+        session.stage = Stage::Play;
+        // A brutal adjacent monster to kill the player fast.
+        let (px, py) = (session.game.player().x, session.game.player().y);
+        let mut m = ActorRecord::at(px + 1, py, CREATURE_ACTOR_TYPE);
+        m.hit_points = 9000;
+        m.max_hit_points = 9000;
+        m.to_hit = 300;
+        m.attack_damage = 9000;
+        m.move_delay = 1;
+        m.state_flags = 0x1;
+        m.active_target_record_index = Some(0);
+        session.game.actors.push(m);
+        let (w, h) = session.screen_size();
+        let mut fb = crate::game::render::Framebuffer::new(w, h);
+        let mut dead_frames = 0;
+        for _ in 0..400 {
+            session.sync_log();
+            // Render the CURRENT stage exactly like the game loop.
+            match session.stage {
+                Stage::Dead => session.render_dead(&mut fb),
+                _ => session.render(&mut fb),
+            }
+            if matches!(session.stage, Stage::Dead) {
+                dead_frames += 1;
+                if dead_frames > 5 {
+                    break; // survived several dead-screen frames — no hang
+                }
+            } else {
+                let _ = session.try_step(1, 0);
+            }
+        }
+        assert!(
+            matches!(session.stage, Stage::Dead),
+            "the player must reach the Dead screen"
+        );
+    }
+
+    #[test]
+    fn real_level_kill_drops_via_spawn_tables() {
+        // The REAL game path: original_spawn_tables loaded (session::load
+        // populates them), so death remains route through the
+        // spawn-tables branch, NOT the synthetic fallback.
+        use crate::game::runtime::{ActorRecord, CREATURE_ACTOR_TYPE};
+        let Ok(mut session) = Session::load("original/game/qmajik") else {
+            return;
+        };
+        assert!(
+            session.game.has_original_spawn_tables(),
+            "session::load must populate the spawn tables (the real path)"
+        );
+        let (px, py) = (session.game.player().x, session.game.player().y);
+        let mut m = ActorRecord::at(px + 1, py, CREATURE_ACTOR_TYPE);
+        m.hit_points = 1;
+        m.max_hit_points = 1;
+        m.save_stat = 40; // decent power -> several remains
+        session.game.actors.push(m);
+        let before = session.game.floor_items.len();
+        for _ in 0..80 {
+            let _ = session.try_step(1, 0);
+            if session.game.actors.last().unwrap().hit_points < 0 {
+                break;
+            }
+        }
+        assert!(session.game.actors.last().unwrap().hit_points < 0);
+        assert!(
+            session.game.floor_items.len() > before,
+            "the real spawn-tables path must drop remains (before {before}, now {})",
+            session.game.floor_items.len()
+        );
     }
 
     #[test]

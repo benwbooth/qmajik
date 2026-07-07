@@ -2134,7 +2134,7 @@ impl Game {
     }
 
     #[cfg(test)]
-    fn has_original_spawn_tables(&self) -> bool {
+    pub fn has_original_spawn_tables(&self) -> bool {
         self.original_spawn_tables.is_some()
     }
 
@@ -8273,13 +8273,16 @@ impl Game {
         if self.tile_enterable(x, y) && !occupied {
             return (x as u8, y as u8);
         }
-        loop {
+        // Bounded retry (the original scans, but a degenerate all-blocked
+        // map must not hang the game): fall back to the player's tile.
+        for _ in 0..4096 {
             let x = self.rng.one_to(0x63) as i32;
             let y = self.rng.one_to(0x31) as i32;
             if self.tile_enterable(x, y) {
                 return (x as u8, y as u8);
             }
         }
+        (self.actors[self.player].x, self.actors[self.player].y)
     }
 
     fn random_open_cell(&mut self) -> Option<(u8, u8)> {
@@ -12141,6 +12144,36 @@ mod tests {
             }
             if game.player().hit_points <= 0 || game.won {
                 break; // dead or won — a valid terminal state
+            }
+        }
+    }
+
+    #[test]
+    fn populated_level_long_play_never_hangs() {
+        // Stress the death/drop/scheduler paths with the REAL populated
+        // level (many monsters + spawn tables): kill everything adjacent
+        // repeatedly and keep stepping. The outer test timeout catches a
+        // hang; here we just assert bounded progress.
+        let mut game = Game::new_populated_level(0x1234);
+        let dirs = [
+            (1i32, 0i32),
+            (-1, 0),
+            (0, 1),
+            (0, -1),
+            (1, 1),
+            (-1, -1),
+            (1, -1),
+            (-1, 1),
+        ];
+        for turn in 0..600 {
+            // Give the player huge damage so kills land (drives the death
+            // + drop + corpse-unlink path constantly).
+            game.actors[game.player].attack_damage = 500;
+            game.actors[game.player].to_hit = 200;
+            let (dx, dy) = dirs[turn % dirs.len()];
+            let _ = game.player_step(dx, dy);
+            if game.player().hit_points <= 0 {
+                break;
             }
         }
     }
