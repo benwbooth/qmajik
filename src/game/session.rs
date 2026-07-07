@@ -335,6 +335,19 @@ impl Session {
         fb.draw_text(220, 452, "any key to return", WHITE);
     }
 
+    /// Enter the death state (`0x10ecb`): the killing turn's messages
+    /// stay visible in the log and the death line joins them — the
+    /// original prints it in the message area of the LIVE screen and
+    /// waits for ESC, not on a blank screen.
+    pub fn enter_death(&mut self) {
+        self.sync_log();
+        let line = "you are dead, hit <esc> to exit game".to_string();
+        if self.message_log.last() != Some(&line) {
+            self.message_log.push(line);
+        }
+        self.stage = Stage::Dead;
+    }
+
     /// The MONSTER STATUS sheet (`0x5290c`): the boxed stat table.
     pub fn render_monster_sheet(&self, fb: &mut Framebuffer) {
         fb.clear(EGA_PALETTE[0]);
@@ -345,10 +358,10 @@ impl Session {
     }
 
     /// The death screen (`0x10ecb`, DS 0x45d5, execution-verified): the
-    /// lowercase notice and the ESC-wait.
+    /// LIVE play screen with the death line in the message area and the
+    /// ESC-wait — the original never clears to a blank screen.
     pub fn render_dead(&self, fb: &mut Framebuffer) {
-        fb.clear(EGA_PALETTE[0]);
-        fb.draw_text(160, 160, "you are dead, hit <esc> to exit game", WHITE);
+        self.render(fb);
     }
 
     /// The end screen shown after winning, dying, or quitting.
@@ -382,9 +395,12 @@ impl Session {
         if self.status.is_empty() {
             return;
         }
+        // Two seam styles: `append_status_message` joins with two
+        // spaces; the melee report joins with an em-dash.
         let lines: Vec<String> = self
             .status
             .split("  ")
+            .flat_map(|part| part.split(" — "))
             .map(str::trim)
             .filter(|line| !line.is_empty())
             .map(str::to_string)
@@ -612,7 +628,7 @@ impl Session {
         // step. Held on a single frame pending the map-gen RE (which also clarifies
         // which terrain codes actually animate vs. are static floor).
         if self.game.player().hit_points <= 0 {
-            self.stage = Stage::Dead;
+            self.enter_death();
         } else if self.game.won {
             self.stage = Stage::GameOver;
         }
@@ -687,7 +703,7 @@ impl Session {
                 self.status = outcome.message;
                 self.stage = Stage::Play;
                 if self.game.player().hit_points <= 0 {
-                    self.stage = Stage::Dead;
+                    self.enter_death();
                 }
                 // A successful tame asks for the standoff distance next.
                 if let Some(prompt) = self.game.standoff_prompt() {
@@ -764,7 +780,7 @@ impl Session {
                 self.status = outcome.message;
                 self.stage = Stage::Play;
                 if self.game.player().hit_points <= 0 {
-                    self.stage = Stage::Dead;
+                    self.enter_death();
                 }
                 self.drain_sound_effects(Vec::new())
             }
@@ -964,7 +980,7 @@ impl Session {
                 self.status = outcome.message;
                 self.stage = Stage::Play;
                 if self.game.player().hit_points <= 0 {
-                    self.stage = Stage::Dead;
+                    self.enter_death();
                 }
                 self.drain_sound_effects(Vec::new())
             }
@@ -985,7 +1001,7 @@ impl Session {
                 self.status = outcome.message;
                 self.stage = Stage::Play;
                 if self.game.player().hit_points <= 0 {
-                    self.stage = Stage::Dead;
+                    self.enter_death();
                 }
                 self.drain_sound_effects(Vec::new())
             }
@@ -1000,7 +1016,7 @@ impl Session {
                 self.status = outcome.message;
                 self.stage = Stage::Play;
                 if self.game.player().hit_points <= 0 {
-                    self.stage = Stage::Dead;
+                    self.enter_death();
                 }
                 self.drain_sound_effects(Vec::new())
             }
@@ -1010,7 +1026,7 @@ impl Session {
                 self.status = format!("summon monster: which one?  {}", outcome.message);
                 self.stage = Stage::Play;
                 if self.game.player().hit_points <= 0 {
-                    self.stage = Stage::Dead;
+                    self.enter_death();
                 }
                 self.drain_sound_effects(Vec::new())
             }
@@ -1023,7 +1039,7 @@ impl Session {
                 self.status = outcome.message;
                 self.stage = Stage::Play;
                 if self.game.player().hit_points <= 0 {
-                    self.stage = Stage::Dead;
+                    self.enter_death();
                 }
                 self.drain_sound_effects(Vec::new())
             }
@@ -1036,7 +1052,7 @@ impl Session {
                 self.status = outcome.message;
                 self.stage = Stage::Play;
                 if self.game.player().hit_points <= 0 {
-                    self.stage = Stage::Dead;
+                    self.enter_death();
                 }
                 self.drain_sound_effects(Vec::new())
             }
@@ -1050,7 +1066,7 @@ impl Session {
                 self.cast_menu = None;
                 self.stage = Stage::Play;
                 if self.game.player().hit_points <= 0 {
-                    self.stage = Stage::Dead;
+                    self.enter_death();
                 }
                 self.drain_sound_effects(Vec::new())
             }
