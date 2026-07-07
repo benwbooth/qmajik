@@ -6267,3 +6267,11 @@ category (addresses confirmed non-game by segment/opcode class):
     these six exactly; the other eleven compute their glyphs
     indirectly (looped/variable animations), the bounded remainder of
     the presentation polish.
+
+  - **The computed animators characterized (cb105's read):** interactive
+    animation loops — a keyboard poll with an ESC break (`cmp ax,0x1b`),
+    timing services, and status-dependent branches (the kind-0x89
+    confusion check gates the visuals) — full mini-cinematics rather
+    than single glyphs. Their faithful port is scene-by-scene
+    presentation work over the enumerated addresses; the six sparkle
+    animators remain covered exactly.
