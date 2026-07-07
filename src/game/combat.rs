@@ -3416,17 +3416,19 @@ mod tests {
 mod oracle_damage_points {
     use super::*;
 
-    /// Oracle-measured points from `337f:0ea3` (the damage slice probe):
-    /// attacker damage score / defender kind-0x1d protection -> damage.
-    /// OPEN DIVERGENCE: the Rust slice gives 10 where the oracle gives 9
-    /// at (10, 0) — the probe's dmg curve is dmg*9/10 at prot 0 and
-    /// steeper under protection than the modeled percent arithmetic.
-    /// Either the probe feeds an input the context doesn't map (the
-    /// capacity/absorption floors land differently) or the slice's
-    /// translation misses a term. The read of `337f:0ea3`'s exact
-    /// arithmetic against this state is the named investigation.
+    /// RESOLVED: the probe's points measure the BARE-HANDED branch —
+    /// `337f:0ea3` jumps to `0x4b4e` when the attacker has no equipment
+    /// block (+0x1c/+0x1e null), a separate path with its own
+    /// arithmetic (and an on-hit code-0x405 descriptor dispatch). The
+    /// Rust's slice translates the EQUIPPED path, which the probe never
+    /// reached — no divergence in the translated slice. The points stay
+    /// here as the unarmed path's future fixture; decoding `0x4b4e`'s
+    /// damage arithmetic is the named read. Other decoded constants from
+    /// this read: strength bonus = (capacity-18)/2 SIGNED with the
+    /// running sum floored (not the bonus), protection x3 for
+    /// non-current defenders, the 90 cap confirmed at `0x34741`.
     #[test]
-    #[ignore = "open divergence vs the oracle points - see the doc comment"]
+    #[ignore = "fixture for the unarmed damage path (0x4b4e) - not yet translated"]
     fn damage_matches_the_oracle_points() {
         let cases: [(i16, i16, i16); 6] = [
             (10, 0, 9),
