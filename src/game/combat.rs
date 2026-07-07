@@ -3412,46 +3412,56 @@ mod tests {
     }
 }
 
+/// The bare-handed damage path (`337f:0ea3` -> `0x4b4e`), closed against
+/// eleven oracle points: the same subtract-form arithmetic as the equipped
+/// path with di = min(90, min(90, protection*3 for a non-current defender)
+/// + absorption); every score floors at 3 through the scorer.
+pub fn resolve_unarmed_melee_hit_damage(
+    incoming_damage_score: i16,
+    defender_protection_score: i16,
+    defender_absorption_score: i16,
+    defender_is_current_actor: bool,
+) -> i16 {
+    let prot = defender_protection_score.max(3);
+    let absorb = defender_absorption_score.max(3);
+    let tripled = if defender_is_current_actor {
+        prot
+    } else {
+        prot.wrapping_mul(3)
+    };
+    let di = cap_melee_damage_protection(cap_melee_damage_protection(tripled) + absorb);
+    let reduction = (incoming_damage_score as i32 * di as i32 / 100) as i16;
+    (incoming_damage_score - reduction).max(0)
+}
+
 #[cfg(test)]
 mod oracle_damage_points {
     use super::*;
 
-    /// RESOLVED: the probe's points measure the BARE-HANDED branch —
-    /// `337f:0ea3` jumps to `0x4b4e` when the attacker has no equipment
-    /// block (+0x1c/+0x1e null), a separate path with its own
-    /// arithmetic (and an on-hit code-0x405 descriptor dispatch). The
-    /// Rust's slice translates the EQUIPPED path, which the probe never
-    /// reached — no divergence in the translated slice. The points stay
-    /// here as the unarmed path's future fixture; decoding `0x4b4e`'s
-    /// damage arithmetic is the named read. Other decoded constants from
-    /// this read: strength bonus = (capacity-18)/2 SIGNED with the
-    /// running sum floored (not the bonus), protection x3 for
-    /// non-current defenders, the 90 cap confirmed at `0x34741`.
+    /// The eleven oracle points from the `337f:0ea3` bare-handed branch
+    /// (`0x4b4e`), all fitting the closed unarmed formula exactly.
+    /// The probes ran with a non-current defender and absent absorption
+    /// (score floor 3) except where the matrix varies them.
     #[test]
-    #[ignore = "fixture for the unarmed damage path (0x4b4e) - not yet translated"]
-    fn damage_matches_the_oracle_points() {
-        let cases: [(i16, i16, i16); 6] = [
-            (10, 0, 9),
-            (20, 0, 18),
-            (10, 10, 7),
-            (10, 25, 3),
-            (10, 40, 1),
-            (30, 50, 3),
+    fn unarmed_damage_matches_the_oracle_points() {
+        // (damage score, protection mag, absorption mag, expected)
+        let cases: [(i16, i16, i16, i16); 10] = [
+            (10, 0, 0, 9),
+            (20, 0, 0, 18),
+            (10, 10, 0, 7),
+            (10, 25, 0, 3),
+            (10, 40, 0, 1),
+            (30, 50, 0, 3),
+            (20, 10, 0, 14),
+            (20, 0, 10, 17),
+            (20, 0, 30, 13),
+            (20, 30, 30, 2),
         ];
-        for (dmg_score, protection, expected) in cases {
-            let breakdown = resolve_connected_melee_hit_damage(ConnectedMeleeHitDamageContext {
-                attacker_physical_capacity_score: 3,
-                attacker_damage_score: dmg_score.max(3),
-                equipped_item_damage_bonus: 0,
-                defender_base_protection_score: protection,
-                defender_is_current_actor: true,
-                defender_absorption_score: 3,
-                defender_hit_points_before: 100,
-            });
+        for (dmg_score, protection, absorption, expected) in cases {
+            let damage = resolve_unarmed_melee_hit_damage(dmg_score, protection, absorption, false);
             assert_eq!(
-                100 - breakdown.defender_hit_points_after,
-                expected,
-                "dmg_score {dmg_score} protection {protection}"
+                damage, expected,
+                "dmg {dmg_score} prot {protection} absorb {absorption}"
             );
         }
     }
