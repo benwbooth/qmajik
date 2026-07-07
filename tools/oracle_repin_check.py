@@ -34,8 +34,8 @@ def run(fn, cs, seed=1):
         prints.append(f"crash:{type(e).__name__}")
     return prints, o.r16(BODY+0x10)
 
-for name, fn, cs in (("cb3", 0x227ac, 0x21b3), ("cb7", 0x2354d, 0x21b3),
-                     ("cb10", 0x1aa13, 0x1721), ("cb14", 0x244a6, 0x21b3)):
+for name, fn, cs in (("cb16", 0x2ddad, 0x2bd6), ("cb23", 0x23da4, 0x21b3),
+                     ("cb27", 0x25193, 0x21b3), ("cb28", 0x24ac1, 0x21b3)):
     for seed in (1, 4):
         prints, hp = run(fn, cs, seed)
         if prints or hp != 30:
