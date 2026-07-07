@@ -64,8 +64,9 @@ def code_hk(uc, addr, size, _):
         print(f"retf: SS:SP={ss:04x}:{sp:04x} pops cs:ip={cs2:04x}:{ip2:04x} -> flat {cs2*16+ip2:#x}")
 orc.uc.hook_add(UC_HOOK_CODE, code_hk)
 try:
-    orc.call_far(0x1D70F, [ACT & 0xF, ACT >> 4], cs=0x1000, max_insns=3_000_000)
+    orc.call_far(0x39039, [ACT & 0xF, ACT >> 4], cs=0x3874, max_insns=3_000_000)
 except Exception as e:
     print(f"(run ended: {e})")
 print("tier readers:", [hex(r) for r in sorted(readers)][:8] or "none")
-print("ring (last 50 pcs):", [hex(a) for a in list(ring)[-20:]])
+in_fn=[hex(a) for a in trace if 0x1D70F <= a <= 0x1DA80]
+print("prayer-fn path:", in_fn)

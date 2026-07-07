@@ -5250,3 +5250,12 @@ category (addresses confirmed non-game by segment/opcode class):
     spin after the return. NEXT INSTRUMENT: an unconditional single-step
     PC log (no range filter, ring buffer of the last 50) to see where
     the budget drains; the tier trace is one healthy return away.
+
+  - **Piety-tier trace: parked per the stuck rule.** Five instruments in
+    (ring buffer, transition catch, frame dumps, one_to stub, status-fn
+    pivot), the harness is healthy but the tier table still has no
+    reader under any synthesized state — the readout's host function and
+    its cs remain unidentified (the status screen's cs guess faulted).
+    Parked with all instruments committed (tools/oracle_piety_hook.py);
+    the Game.piety ladder stands as the documented model. Rotation: the
+    remaining pinned threads and the consolidated verification batteries.
