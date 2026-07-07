@@ -1821,6 +1821,63 @@ mod tests {
     }
 
     #[test]
+    fn slain_monster_drop_paints_a_pixel() {
+        // End to end: kill an adjacent monster, then RENDER a frame and
+        // confirm the drop cell has a non-black pixel (the glyph is drawn).
+        use crate::game::runtime::{ActorRecord, CREATURE_ACTOR_TYPE};
+        let Ok(mut session) = Session::load("original/game/qmajik") else {
+            return;
+        };
+        session.stage = Stage::Play;
+        session.game.actors[session.game.player].attack_damage = 9000;
+        session.game.actors[session.game.player].to_hit = 300;
+        let (px, py) = (session.game.player().x, session.game.player().y);
+        let mut m = ActorRecord::at(px + 1, py, CREATURE_ACTOR_TYPE);
+        m.hit_points = 1;
+        m.max_hit_points = 1;
+        m.save_stat = 40;
+        session.game.actors.push(m);
+        let victim = session.game.actors.len() - 1;
+        for _ in 0..10 {
+            let _ = session.try_step(1, 0);
+            if session.game.actors[victim].hit_points < 0 {
+                break;
+            }
+        }
+        assert!(session.game.actors[victim].hit_points < 0, "monster dead");
+        let drops: Vec<_> = session
+            .game
+            .floor_items
+            .iter()
+            .filter(|&&(x, y, _)| x == px + 1 && y == py)
+            .collect();
+        assert!(!drops.is_empty(), "a drop must land on the corpse tile");
+        // Render and check the drop cell has ink.
+        let (w, h) = session.screen_size();
+        let mut fb = crate::game::render::Framebuffer::new(w, h);
+        session.render(&mut fb);
+        let (ox, oy) = session.viewport_origin();
+        let col = (px as i32 + 1) - ox;
+        let row = py as i32 - oy;
+        let cx = session.layout.origin_x + col * session.layout.tile_width as i32;
+        let cy = session.layout.origin_y + row * session.layout.tile_height as i32;
+        let mut ink = false;
+        for dy in 0..session.layout.tile_height as i32 {
+            for dx in 0..session.layout.tile_width as i32 {
+                let (x, y) = (cx + dx, cy + dy);
+                if x < 0 || y < 0 || x >= w as i32 || y >= h as i32 {
+                    continue;
+                }
+                let idx = ((y as u32 * w + x as u32) * 4) as usize;
+                if fb.pixels[idx] != 0 || fb.pixels[idx + 1] != 0 || fb.pixels[idx + 2] != 0 {
+                    ink = true;
+                }
+            }
+        }
+        assert!(ink, "the drop glyph must paint visible ink on its cell");
+    }
+
+    #[test]
     fn game_loop_after_player_death_does_not_hang() {
         // Mimic the windowed loop (render + sync_log) through the player's
         // death and onto the Dead screen — the exact path the user hit.
