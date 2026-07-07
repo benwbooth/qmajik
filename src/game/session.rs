@@ -48,6 +48,8 @@ pub enum Stage {
     Inventory,
     /// The `S` player status screen.
     Status,
+    /// The Knowledge-gated MONSTER STATUS sheet (`0x5290c`).
+    MonsterSheet,
     /// The interactive gameplay viewport.
     Play,
     /// The death screen (`0x10ecb`, execution-verified): 'you are dead,
@@ -97,6 +99,8 @@ pub struct Session {
     pan: (i32, i32),
     /// The inventory screen's page (`<SPACE> next pg, - prev pg,`).
     inventory_page: usize,
+    /// The MONSTER STATUS sheet's content, when open.
+    sheet_lines: Vec<String>,
     /// Global floor-shimmer frame (0..=4), advanced each rendered frame — open
     /// floor cycles terrain tiles 0..=4, matching the render engine's `[4057:0x0a]`
     /// animation counter.
@@ -156,6 +160,7 @@ impl Session {
             message_log: Vec::new(),
             pan: (0, 0),
             inventory_page: 0,
+            sheet_lines: Vec::new(),
             shimmer_frame: 0,
         })
     }
@@ -328,6 +333,15 @@ impl Session {
             fb.draw_text(60, 64 + i as i32 * 24, line, WHITE);
         }
         fb.draw_text(220, 452, "any key to return", WHITE);
+    }
+
+    /// The MONSTER STATUS sheet (`0x5290c`): the boxed stat table.
+    pub fn render_monster_sheet(&self, fb: &mut Framebuffer) {
+        fb.clear(EGA_PALETTE[0]);
+        for (i, line) in self.sheet_lines.iter().enumerate() {
+            let color = if i == 0 { YELLOW } else { WHITE };
+            fb.draw_text(180, 40 + i as i32 * 22, line, color);
+        }
     }
 
     /// The death screen (`0x10ecb`, DS 0x45d5, execution-verified): the
@@ -1289,6 +1303,7 @@ pub fn run(source_dir: impl AsRef<Path>, scale: u32) -> Result<(), String> {
             Stage::CastMenu => session.render_cast_menu(&mut fb),
             // Name entry draws over the play screen (the prompt line).
             Stage::NameEntry => session.render(&mut fb),
+            Stage::MonsterSheet => session.render_monster_sheet(&mut fb),
             Stage::Dead => session.render_dead(&mut fb),
             // The direction wait draws the play screen with its prompt.
             Stage::DirectionWait(_) => session.render(&mut fb),
@@ -1443,7 +1458,17 @@ pub fn run(source_dir: impl AsRef<Path>, scale: u32) -> Result<(), String> {
                             'D' => play_effects(&mut audio, session.act(|g| g.disarm_trap())),
                             's' => play_effects(&mut audio, session.act(|g| g.search_area())),
                             // Free info commands (no turn spent).
-                            'x' => session.status = session.game.examine_location(),
+                            'x' => {
+                                // The Knowledge path opens the full
+                                // MONSTER STATUS sheet; otherwise the
+                                // condition line + the refusal.
+                                if let Some(lines) = session.game.examine_monster_sheet() {
+                                    session.sheet_lines = lines;
+                                    session.stage = Stage::MonsterSheet;
+                                } else {
+                                    session.status = session.game.examine_location();
+                                }
+                            }
                             'W' => session.status = session.game.weight_check(),
                             'P' => {
                                 // `(P)ut in pack` — the stow command
@@ -1641,6 +1666,7 @@ pub fn run(source_dir: impl AsRef<Path>, scale: u32) -> Result<(), String> {
                 }
                 // Help / inventory screens: any key returns to play.
                 (Stage::Help, _) => session.stage = Stage::Play,
+                (Stage::MonsterSheet, _) => session.stage = Stage::Play,
                 (Stage::Inventory, Input::Key(' ')) => {
                     let pages = session.game.inventory.len().div_ceil(20).max(1);
                     session.inventory_page = (session.inventory_page + 1) % pages;
@@ -1749,6 +1775,7 @@ mod tests {
             message_log: Vec::new(),
             pan: (0, 0),
             inventory_page: 0,
+            sheet_lines: Vec::new(),
             shimmer_frame: 0,
         };
         // The decoded play-screen geometry (074e:030b + the mode
@@ -1797,6 +1824,7 @@ mod tests {
             message_log: Vec::new(),
             pan: (0, 0),
             inventory_page: 0,
+            sheet_lines: Vec::new(),
             shimmer_frame: 0,
         };
         session

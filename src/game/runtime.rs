@@ -5663,10 +5663,12 @@ impl Game {
             if famine < 0x64 {
                 line.push_str("  it is hungry");
             }
-            // The deep MONSTER STATUS sheet (`0x5290c`: the stat table
-            // with CUR/MAX) is Knowledge-gated — 'you don't have the
-            // Knowledge yet!' (`0x529c1`) until the ability is learned.
-            line.push_str("  you don't have the Knowledge yet!");
+            // The deep MONSTER STATUS sheet (`0x39c3f`): allowed for
+            // your own tames or with the kind-0xA8 Knowledge child;
+            // otherwise 'you don't have the Knowledge yet!' (`0x529c1`).
+            if !self.examine_knowledge_allowed(t) {
+                line.push_str("  you don't have the Knowledge yet!");
+            }
             return line;
         }
         if let Some((_, _, it)) = self
@@ -5966,6 +5968,67 @@ impl Game {
     /// blocks it ('you are levitated and cannot touch the ground'), an
     /// empty tile refuses ('nothing to touch here!'), and the search
     /// gropes ('you grope around on the floor').
+    /// The MONSTER STATUS gate (`0x39c3f`): the sheet opens for your
+    /// own tames (pending pair -> player) or with the kind-0xA8
+    /// Knowledge child on the player (041d:2648 search).
+    pub fn examine_knowledge_allowed(&self, target: usize) -> bool {
+        if self.actors[target].pending_tamed_target_record_index == Some(self.player) {
+            return true;
+        }
+        self.actors[self.player]
+            .child_effects
+            .iter()
+            .any(|effect| effect.kind == 0x00a8)
+    }
+
+    /// The MONSTER STATUS sheet (`0x5290c`, the `0x39039` printer): the
+    /// stat table with CUR/MAX (`%s:%s %d/%d`, labels `0x528a1..`) for
+    /// the adjacent monster, when the Knowledge gate passes.
+    pub fn examine_monster_sheet(&self) -> Option<Vec<String>> {
+        let (px, py) = (
+            self.actors[self.player].x as i32,
+            self.actors[self.player].y as i32,
+        );
+        let t = (0..self.actors.len()).find(|&j| {
+            j != self.player
+                && self.actors[j].hit_points > 0
+                && (self.actors[j].x as i32 - px).abs() <= 1
+                && (self.actors[j].y as i32 - py).abs() <= 1
+        })?;
+        if !self.examine_knowledge_allowed(t) {
+            return None;
+        }
+        let a = &self.actors[t];
+        Some(vec![
+            "MONSTER STATUS".to_string(),
+            format!("SPECIE:    {}", self.actor_display_name(t)),
+            format!("LEVEL:     {}", a.actor_variant + 1),
+            "              CUR/MAX".to_string(),
+            format!("strength:     {}", a.base_strength),
+            format!("dexterity:    {}", a.base_dexterity),
+            format!(
+                "constitution: {}/{}",
+                a.current_constitution, a.base_constitution
+            ),
+            format!(
+                "intelligence: {}/{}",
+                a.current_intelligence, a.base_intelligence
+            ),
+            format!("wisdom:       {}/{}", a.current_wisdom, a.base_wisdom),
+            format!(
+                "charisma:     {}/{}",
+                a.current_secondary_ability, a.base_secondary_ability
+            ),
+            format!("to hit:       {}", a.to_hit),
+            format!("to damage:    {}", a.attack_damage),
+            format!("hit points:   {}/{}", a.hit_points, a.max_hit_points),
+            format!("mana:         {}/{}", a.magic_energy, a.max_magic_energy),
+            format!("speed:        {}", a.move_delay),
+            format!("seeing:       {}", a.line_of_sight),
+            "  any key to continue".to_string(),
+        ])
+    }
+
     /// The player's alignment as its display name (the nibble bands).
     pub fn player_alignment_name(&self) -> &'static str {
         let nibble = variant_alignment_nibble(
