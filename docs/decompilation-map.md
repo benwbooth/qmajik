@@ -5259,3 +5259,15 @@ category (addresses confirmed non-game by segment/opcode class):
     Parked with all instruments committed (tools/oracle_piety_hook.py);
     the Game.piety ladder stands as the documented model. Rotation: the
     remaining pinned threads and the consolidated verification batteries.
+
+  - **CORRECTION: `0f48:005f` is the display-name composer, not a
+    transform.** The `0x44D1A` table it indexes holds the SPELLBOOK
+    names (`level N spells`, `Priest Prayerbook`) — kind 0x95 is the
+    spellbook item kind and the code-0x43d path handles non-book names.
+    The full-moon body's call composes the monster's NAME for the
+    `gets hairier` line; the once-only gate is the kind-0x1c child's
+    magnitude set to 0x1b (the marker), and the actual stat deltas sit
+    after the print (`0xBF3x+`, the remaining read). The night effect's
+    call is likewise name composition. The Rust's moon_transformed
+    once-marker stays behaviorally right; the "species transformation"
+    interpretation is withdrawn.

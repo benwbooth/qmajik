@@ -8316,9 +8316,11 @@ impl Game {
                 continue;
             }
             // Oracle-traced gates (`0xBEAB..0xBEC1`): a per-actor
-            // `one_to(100) <= depth` roll, and the were-form marker
-            // (species-child mag 0x1b at `0x3BE64`) skips re-transformed
-            // actors — the "buff" is a TRANSFORMATION into species 0x1b.
+            // `one_to(100) <= depth` roll, and a once-marker (the
+            // kind-0x1c child's magnitude set to 0x1b, checked at
+            // `0x3BE64`) prevents re-buffing. (`0f48:005f` in the body is
+            // the display-NAME composer — kind 0x95 is the spellbook kind
+            // and its table holds book names — not a transform.)
             if self.actors[i].moon_transformed {
                 continue;
             }
