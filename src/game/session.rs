@@ -902,7 +902,8 @@ impl Session {
             }
             CastPromptPayload::Summon { cast_level, family } => {
                 let outcome = self.game.cast_summon(cast_level, family);
-                self.status = outcome.message;
+                // The summon prompt (`0x...`): the question precedes.
+                self.status = format!("summon monster: which one?  {}", outcome.message);
                 self.stage = Stage::Play;
                 if self.game.player().hit_points <= 0 {
                     self.stage = Stage::GameOver;

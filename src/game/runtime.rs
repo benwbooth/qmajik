@@ -4906,8 +4906,19 @@ impl Game {
                 "you feel courageous".to_string()
             }
             26 => {
-                // cb26 (`0x24dfc`, verified firing): the teleport.
-                "you teleport away".to_string()
+                // cb26 (`0x24dfc`, verified firing): the teleport — with
+                // the observer's register ('disappears!!!').
+                self.registered_line(self.player, "you teleport away", "disappears!!!")
+            }
+            79 => {
+                // cb79 (the AI jump verb): 'jumps towards you'.
+                "jumps towards you".to_string()
+            }
+            103 => {
+                // cb103 (the rest/refresh): 'you are less tired'.
+                self.actors[self.player].move_delay =
+                    self.actors[self.player].move_delay.saturating_sub(1).max(1);
+                "you are less tired".to_string()
             }
             34 => {
                 // cb34 (`0x25263`, verified firing): the phase.
