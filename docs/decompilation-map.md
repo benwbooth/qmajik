@@ -5889,3 +5889,11 @@ category (addresses confirmed non-game by segment/opcode class):
     scores) vs the equipped path's subtract-the-product form. The di
     composition's exact fit needs one more probe round (prot 10 point
     sits 1 off the two-term model).
+
+  - **The unarmed di matrix (si=20, non-current defender):** prot/absorb
+    (0,0)->18, (10,0)->14, (0,10)->17, (30,0)->2, (0,30)->13,
+    (30,30)->2. Confirmed: prot enters x3 (non-current), absorb x1,
+    caps at 90 both before and after the absorb add, damage =
+    si*(100-di)/100 int. The absent-score baseline sits between the
+    models (di 9 vs 12) — the scorer's kind-0 arg semantics on the 0x1d
+    call is the closing read; the six points are the fixture either way.

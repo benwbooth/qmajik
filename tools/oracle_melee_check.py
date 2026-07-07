@@ -81,5 +81,39 @@ def adj(si):
     from unicorn.x86_const import UC_X86_REG_AX as AXR
     orc.call_far(0x1B3AA, [DEF & 0xF, DEF >> 4, si], cs=0x1721)
     return orc.uc.reg_read(AXR)
-for si in (10, 20, 9, 27, 100):
-    print(f"si {si} -> {adj(si)}")
+# pin di: prot (0x1d) and absorb (0x40a) children independently
+def dmg2(dmg_score, prot, absorb):
+    orc = Oracle()
+    orc.stub_far(0x074e, 0x030b, lambda o: None)
+    orc.stub_far(0x074e, 0x061e, lambda o: None)
+    orc.stub_far(0x3625, 0x1249, lambda o: None)
+    for a, b in ((ATK, BA), (DEF, BD)):
+        orc.zero(a, 0x100); orc.zero(b, 0x80)
+        orc.w16(a+0x14, b & 0xF); orc.w16(a+0x16, b >> 4)
+        orc.w16(b+0x10, 100)
+    CHA = 0x63400
+    orc.zero(CHA, 0x40)
+    orc.w16(ATK+0x8, CHA & 0xF); orc.w16(ATK+0xa, CHA >> 4)
+    orc.w16(CHA+0x8, 0x57); orc.w16(CHA+0xe, 0x409); orc.w16(CHA+0x12, dmg_score)
+    nxt = 0
+    if absorb:
+        CHB = 0x63c00
+        orc.zero(CHB, 0x40)
+        orc.w16(CHB+0x8, 0x57); orc.w16(CHB+0xe, 0x40a); orc.w16(CHB+0x12, absorb)
+        nxt = CHB
+    if prot:
+        CHD = 0x63800
+        orc.zero(CHD, 0x40)
+        orc.w16(CHD+0x8, 0x1d); orc.w16(CHD+0xe, 0x1d); orc.w16(CHD+0x12, prot)
+        if nxt:
+            orc.w16(CHD+0, nxt & 0xF); orc.w16(CHD+2, nxt >> 4)
+        orc.w16(DEF+0x8, CHD & 0xF); orc.w16(DEF+0xa, CHD >> 4)
+    elif nxt:
+        orc.w16(DEF+0x8, nxt & 0xF); orc.w16(DEF+0xa, nxt >> 4)
+    try:
+        orc.call_far(0x34693, [ATK & 0xF, ATK >> 4, DEF & 0xF, DEF >> 4], cs=0x337f)
+        return 100 - orc.r16(BD+0x10)
+    except Exception as e:
+        return f"crash:{type(e).__name__}"
+for ds, pr, ab in ((20,0,0),(20,10,0),(20,0,10),(20,30,0),(20,0,30),(20,30,30)):
+    print(f"dmg {ds} prot {pr} absorb {ab}: damage {dmg2(ds,pr,ab)}")
