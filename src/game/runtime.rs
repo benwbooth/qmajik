@@ -5880,6 +5880,14 @@ impl Game {
 
     /// The `disarm` command (`D`): safely remove a trap on or adjacent to the player.
     pub fn disarm_trap(&mut self) -> String {
+        // The original's gates (`0x4c168`/`0x4c189`): flying and
+        // confusion block the disarm with their exact messages.
+        if self.actors[self.player].status_flags & 0x10 != 0 {
+            return "can't disarm traps while flying!".to_string();
+        }
+        if self.player_is_confused() {
+            return "too confused to disarm!".to_string();
+        }
         let (px, py) = (
             self.actors[self.player].x as i32,
             self.actors[self.player].y as i32,
@@ -5890,7 +5898,7 @@ impl Game {
             let (_, _, trap) = self.floor_items.remove(k);
             format!("you disarm the {}", trap.name)
         } else {
-            "there is no trap here to disarm".to_string()
+            "nothing to disarm".to_string()
         }
     }
 
@@ -6362,7 +6370,7 @@ impl Game {
             self.inventory.push(item);
             msg
         } else {
-            "you are not wearing anything".to_string()
+            "not wearing anything".to_string()
         }
     }
 
