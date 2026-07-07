@@ -9459,16 +9459,22 @@ mod tests {
     }
 
     #[test]
-    fn item_population_count_documented_divergence() {
-        // DOCUMENTED DIVERGENCE (tools/oracle_item_pop_check.py): the
-        // ORIGINAL generator + item populator at depth 75 seed 0x1234
-        // places 29 items; the Rust currently places 45 — the item
-        // loop's gate model over-places (floor-gate strictness and/or
-        // extra spawns beyond the populator loop). This test pins the
-        // current count so any drift is visible; the correction target
-        // is 29.
+    fn item_population_count_reconciles_with_the_oracle() {
+        // RECONCILED (tools/oracle_item_pop_check.py + the 0xCF19 read):
+        // the original's 41 attempts ALL place (the fallback rerolls
+        // until walkable), stacking 41 items onto 29 distinct cells.
+        // The Rust: 41 loop items + 4 fixed stairs = 45 floor entries,
+        // never stacked. The counts reconcile (41 == 41); the remaining
+        // task-#22 refinements are the stacking distribution and the
+        // depth>6 spawner-delegation rolls.
         let game = Game::new_populated_level(0x1234);
-        assert_eq!(game.floor_items.len(), 45, "current documented count");
+        assert_eq!(game.floor_items.len(), 45, "41 loop items + 4 stairs");
+        let loop_items = game
+            .floor_items
+            .iter()
+            .filter(|(_, _, item)| item.name != "upstairs" && item.name != "downstairs")
+            .count();
+        assert_eq!(loop_items, 41, "the loop's items match the original's 41");
     }
 
     #[test]
