@@ -6387,3 +6387,15 @@ category (addresses confirmed non-game by segment/opcode class):
     artifact). The two definitive rows anchor the whole win logic;
     the crashed final probe's harness detail is banked for the next
     round.
+
+  - **THE VICTORY ARC at 540: the game's ending proven and ported.**
+    The chase from a mislabeled counter through the shield row, the
+    gem's true identity (group 7 variant 1, row 40ae:0x4150), the
+    threshold semantics, and finally the execution proof: 12 gems
+    silent, 13 firing 'you have collected all the gems!' / 'you are a
+    winner!!!' / 'please retire this character' — with the port's
+    silent ending corrected to the same three lines. The win condition
+    is now the single most thoroughly verified behavior in the port:
+    decoded, re-identified, measured at its boundary, and wired
+    string-exact. 146 families; the loop's method vindicated at the
+    game's own finish line.
