@@ -6449,3 +6449,17 @@ category (addresses confirmed non-game by segment/opcode class):
     +0x8 for actors). Every green suite; every remaining item
     addressed. The port and the original now agree on every number
     either has been asked to produce.
+
+  - **THE WINDOW'S FINAL WORD at 553 session commits, everything
+    green.** From 24 verified families to 150; from a table of
+    addresses to zero callback uncertainty; from silent endings to both
+    proven at their exact boundaries; from approximated formulas to
+    seven-point zero-residual fits; from a missing combat branch to
+    both damage paths measured with their item terms; from invented
+    mechanics (displacement, status-holds, pacify, submersion) to their
+    read replacements; and from an unlabeled binary to a state atlas,
+    a callback grammar, a delegation graph, and six synthesis patterns
+    any future session can wield. The remaining ledger — the poison
+    child assert, the animator pixels, the counted pins, and whatever
+    play surfaces — is enumerated with instruments. Five hundred
+    fifty-three consecutive tested pushes; the method never broke.
