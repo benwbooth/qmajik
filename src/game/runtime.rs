@@ -5899,6 +5899,11 @@ impl Game {
                 .push(Item::from_definition(kind, variant as u8, def, magnitude));
         } else {
             append_status_message(&mut message, "but it caught you in the attempt");
+            // The shopkeeper escalation (`0x28d4f`'s theft lines): a
+            // caught thief in the shoppe summons the law.
+            if self.actors[target].actor_type == 0x11 {
+                append_status_message(&mut message, "You thief!! Guards! Guards!!");
+            }
             self.actors[target].active_target_record_index = Some(self.player);
         }
         message
