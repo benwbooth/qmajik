@@ -10241,7 +10241,15 @@ impl Game {
                     decrement: 0,
                 });
                 if target == self.player {
-                    "you are really scared, but resist running".to_string()
+                    // The fear outcomes (`0x22ec9`'s register pair): the
+                    // panicked run or the held ground.
+                    if self.rng.one_to(2) == 1 {
+                        "you are running away".to_string()
+                    } else {
+                        "you are really scared, but resist running".to_string()
+                    }
+                } else if self.actor_visible_to_player(target) {
+                    "runs away".to_string()
                 } else {
                     String::new()
                 }
