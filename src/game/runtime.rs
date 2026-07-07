@@ -4252,10 +4252,14 @@ impl Game {
             }
             _ => {}
         }
-        if found > 0 {
-            "you sense something".to_string()
+        // `0x4f525`: the detect spells print `You detect the X` per find
+        // (the overlay marks the positions); the first find's glyph names
+        // the line here. An empty sweep has no original message — the
+        // spell simply shows nothing.
+        if let Some(&(_, _, glyph)) = self.detection_snapshots.last() {
+            format!("You detect the {}", glyph as char)
         } else {
-            "you sense nothing".to_string()
+            String::new()
         }
     }
 
@@ -5078,7 +5082,9 @@ impl Game {
             let kind = if family == 3 { "the undead" } else { "beasts" };
             format!("you summon {summoned} {kind} to your aid!")
         } else {
-            "nothing answers your call".to_string()
+            // No original summon-failure string — the spell is silent
+            // when nothing spawns.
+            String::new()
         }
     }
 
@@ -6522,7 +6528,8 @@ impl Game {
                 "the poison is reduced".to_string()
             }
         } else {
-            "you feel fine".to_string()
+            // No original exists for curing the unpoisoned — silence.
+            String::new()
         }
     }
 
@@ -12852,7 +12859,7 @@ mod tests {
             CREATURE_ACTOR_TYPE,
         ));
         let message = game.effect_detection_sweep(detect, 20);
-        assert_eq!(message, "you sense something");
+        assert_eq!(message, "You detect the F");
         assert!(!game.detection_snapshots.is_empty());
 
         // Live sight over the tile clears the stale flash.
