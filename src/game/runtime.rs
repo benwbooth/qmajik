@@ -8199,10 +8199,9 @@ impl Game {
                 let (_, _, trap) = self.floor_items.remove(k);
                 let dmg = trap.magnitude.max(1);
                 self.actors[self.player].hit_points -= dmg;
-                append_status_message(
-                    &mut message,
-                    &format!("a {} springs! ({} dmg)", trap.name, dmg),
-                );
+                let _ = &trap;
+                // `0x40a67`: the original's single trap-trigger line.
+                append_status_message(&mut message, "A trap went off!");
             }
             // If the creatures land a blow this turn, play the defend/hit sound.
             let hp_before = self.actors[self.player].hit_points;
