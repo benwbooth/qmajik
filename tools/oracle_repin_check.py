@@ -18,6 +18,7 @@ def run(fn, cs, seed=1):
     o.zero(ACT, 0x100); o.zero(BODY, 0x80); o.zero(CH, 0x40)
     o.w16(ACT+0x14, BODY & 0xF); o.w16(ACT+0x16, BODY >> 4)
     o.w16(BODY+0x8, 0x7777)
+    o.w16(ACT+0xc, 1)  # a pending target: the hunting path
     o.w16(BODY+0x10, 30)
     o.w16(CH+0x8, 0x7777); o.w16(CH+0x12, 10)
     o.w16(0x40570+0x143, ACT & 0xF); o.w16(0x40570+0x145, ACT >> 4)
@@ -34,9 +35,8 @@ def run(fn, cs, seed=1):
         prints.append(f"crash:{type(e).__name__}")
     return prints, o.r16(BODY+0x10)
 
-for name, fn, cs in (("cb4", 0x570a, 0x41d), ("cb6", 0x2346e, 0x21b3),
-                     ("cb9", 0x31a0c, 0x2f51), ("cb12", 0x28605, 0x2844)):
-    for seed in (1, 4):
+for name, fn, cs in (("cb85", 0x2b079, 0x2844),):
+    for seed in (1, 2, 3, 4, 5, 6, 7, 8):
         prints, hp = run(fn, cs, seed)
         if prints or hp != 30:
             print(f"{name} seed={seed}: hp {hp}, prints={prints}")
