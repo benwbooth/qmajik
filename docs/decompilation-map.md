@@ -5871,3 +5871,11 @@ category (addresses confirmed non-game by segment/opcode class):
     + the family-gated pacify), the flight's state-bit assertion, and
     the famine system's complete message verification. The record layout
     is definitive (five factory args to five slots, two code fields).
+
+  - **The melee measurement CONFIRMS the Rust's translation.** The five
+    oracle points (6/13/6/6/21) fit melee_hit_chance_breakdown exactly:
+    to_hit(0x408) + item_bonus + atk_power(0x41e) - def_power(0x41e) +
+    status_mod(0x411), every score flooring at 3 (base = 3+3-3+3 = 6),
+    clamped at the top. The scorer-call scan's four codes map one-to-one
+    onto the four context scores. The port's central combat formula is
+    both statically translated AND measurement-confirmed.
