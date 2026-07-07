@@ -47,11 +47,10 @@ def run(mag):
         prints.append(f"crash:{type(e).__name__}")
     return prints, orc.r16(BODY+0x10)
 
-run.target = 0x2452a
+run.target = 0x247b2
 run.cs = 0x21b3
-for roll in (1, 5):
+for roll in (1, 3, 5):
     run.fix_roll = roll
-    for mag in (10, 20, 30):
-        run.seed = 1
-        prints, hp = run(mag)
-        print(f"poison roll={roll} mag={mag}: dmg {30-hp}")
+    run.seed = 1
+    prints, hp = run(10)
+    print(f"pain roll={roll} mag=10: dmg {30-hp}, prints={prints}")
