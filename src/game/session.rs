@@ -1201,10 +1201,9 @@ pub fn run(source_dir: impl AsRef<Path>, scale: u32) -> Result<(), String> {
     // Title audio (faithful to the original's title/key-wait loop @0x372ff):
     // one-shot trill (selector 0x0D=13) → screech (selector 7) → then the low-note
     // drone (selector 0x12=18) LOOPED gaplessly until a key is pressed.
-    audio.play_selector(13);
-    audio.play_selector(7);
-    // The looping low-note drone as an explicit note tune (exact tempo).
-    audio.start_loop_notes(&crate::game::mml::title_drone_notes());
+    // One sink, in sequence: the speaker is single-voice — the slash
+    // and screech finish BEFORE the low-note drone begins.
+    audio.play_sequence_then_loop_notes(&[13, 7], &crate::game::mml::title_drone_notes());
 
     'game: loop {
         match session.stage {
@@ -1218,6 +1217,8 @@ pub fn run(source_dir: impl AsRef<Path>, scale: u32) -> Result<(), String> {
             // Name entry draws over the play screen (the prompt line).
             Stage::NameEntry => session.render(&mut fb),
             Stage::Dead => session.render_dead(&mut fb),
+            // The direction wait draws the play screen with its prompt.
+            Stage::DirectionWait(_) => session.render(&mut fb),
             Stage::GameOver => session.render_game_over(&mut fb),
         }
         display.present(&fb)?;

@@ -88,6 +88,40 @@ impl SpeakerAudio {
         }
     }
 
+    /// The title sequence on ONE sink (the PC speaker is single-voice
+    /// and each original sound BLOCKS): the one-shots play in order and
+    /// the drone begins only after they finish, then loops gaplessly.
+    pub fn play_sequence_then_loop_notes(&mut self, selectors: &[u16], notes: &[(f32, f32)]) {
+        self.stop_loop();
+        let Some((_, handle)) = &self.stream else {
+            return;
+        };
+        let Ok(sink) = Sink::try_new(handle) else {
+            return;
+        };
+        for &selector in selectors {
+            if let Some(effect) = OriginalSoundEffect::from_selector(selector) {
+                let seed = self.next_seed();
+                let pcm = synthesize_events(&effect.events(), seed);
+                if !pcm.is_empty() {
+                    sink.append(SamplesBuffer::new(1, SAMPLE_RATE, pcm).convert_samples::<f32>());
+                }
+            }
+        }
+        let mut pcm = crate::game::mml::synth(notes);
+        while pcm.last() == Some(&0) {
+            pcm.pop();
+        }
+        if !pcm.is_empty() {
+            sink.append(
+                SamplesBuffer::new(1, SAMPLE_RATE, pcm)
+                    .convert_samples::<f32>()
+                    .repeat_infinite(),
+            );
+        }
+        self.loop_sink = Some(sink);
+    }
+
     /// Stop the looping effect, if any (e.g. the title drone on a keypress).
     pub fn stop_loop(&mut self) {
         if let Some(sink) = self.loop_sink.take() {

@@ -4254,7 +4254,7 @@ impl Game {
                 && (y as usize) < MAP_HEIGHT as usize
                 && line_of_sight(&game.map, px, py, x, y)
         };
-        let mut found = 0usize;
+        let mut _found = 0usize;
         match descriptor.touch_tile_callback_selector {
             // Magic mapping: reveal the terrain box.
             49 => {
@@ -4281,7 +4281,7 @@ impl Game {
                     })
                     .map(|(_, actor)| (actor.x, actor.y, actor.sprite_index))
                     .collect();
-                found = snapshots.len();
+                _found = snapshots.len();
                 self.detection_snapshots.extend(snapshots);
             }
             // Detect item (50) / food (54) / traps (56) / magic (96).
@@ -4300,7 +4300,7 @@ impl Game {
                     })
                     .map(|(x, y, item)| (*x, *y, item.glyph))
                     .collect();
-                found = snapshots.len();
+                _found = snapshots.len();
                 self.detection_snapshots.extend(snapshots);
             }
             _ => {}
@@ -4981,10 +4981,6 @@ impl Game {
                     "item is now pure".to_string()
                 }
             }
-            94 => {
-                // cb94 (`0x246ac`): the cure — both registers.
-                self.registered_line(self.player, "it feels better", "it is cured")
-            }
             37 => {
                 // cb37 (`0x230af`): the charm tick.
                 "you are still charmed".to_string()
@@ -5129,22 +5125,8 @@ impl Game {
                 }
             }
             154 => "you are still stuck in the web".to_string(), // cb154 web-stuck tick
-            160 => {
-                // The uncurse services (`0x5959`/`0xbc21`): the roll
-                // decides — success strips the curse children, failure
-                // leaves them welded.
-                if self.rng.one_to(4) != 1 {
-                    for item in &mut self.inventory {
-                        item.child_effects
-                            .retain(|effect| !matches!(effect.effect_kind, 0x0055));
-                    }
-                    "item is uncursed".to_string()
-                } else {
-                    "item is still cursed".to_string()
-                }
-            }
-            168 => "it takes off flying!".to_string(), // cb168 monster flight up
-            169 => "it lands!".to_string(),            // cb169 monster flight down
+            168 => "it takes off flying!".to_string(),           // cb168 monster flight up
+            169 => "it lands!".to_string(),                      // cb169 monster flight down
             175 => {
                 // cb175 (`0x320f9`): the wall rises on an aimed FLOOR
                 // tile (word6 == 2 checked) which becomes wall (3). The
