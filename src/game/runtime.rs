@@ -4808,17 +4808,31 @@ impl Game {
             104 => "you are on fire".to_string(), // cb104 fire field
             130 => "it rips through the web!".to_string(), // cb130 web
             42 => {
-                // cb42 (`0x2d368`): the knockback — `you are thrown
-                // across the room!` with a displacement (the exact
-                // distance model is the refinement read).
+                // cb42 (`0x2d368`) refined: the throw force is the
+                // magnitude reduced by the victim's kind-0x1d resist
+                // percentage (capped at 90): force = m*(100-resist)/100.
+                let resist = self.actors[self.player]
+                    .child_effects
+                    .iter()
+                    .find(|effect| effect.kind == 0x001d)
+                    .map(|effect| effect.magnitude.min(0x5a))
+                    .unwrap_or(0);
+                let force = (i32::from(m) * i32::from(100 - resist) / 100).max(0);
                 let (px, py) = (self.actors[self.player].x, self.actors[self.player].y);
-                let nx = (px as i32 + self.rng.one_to(5) as i32 - 3).clamp(1, 0x62) as u8;
-                let ny = (py as i32 + self.rng.one_to(5) as i32 - 3).clamp(1, 0x30) as u8;
-                if self.tile_enterable(nx as i32, ny as i32) {
+                let step = (force / 25 + 1).min(4);
+                let nx = (px as i32 + self.rng.one_to(2 * step as u16 + 1) as i32 - step - 1)
+                    .clamp(1, 0x62) as u8;
+                let ny = (py as i32 + self.rng.one_to(2 * step as u16 + 1) as i32 - step - 1)
+                    .clamp(1, 0x30) as u8;
+                if force > 0 && self.tile_enterable(nx as i32, ny as i32) {
                     self.actors[self.player].x = nx;
                     self.actors[self.player].y = ny;
                 }
-                "you are thrown across the room!".to_string()
+                if force > 0 {
+                    "you are thrown across the room!".to_string()
+                } else {
+                    String::new()
+                }
             }
             68 => {
                 // cb68 (`0x2ef9a`): the seize — `you are seized
