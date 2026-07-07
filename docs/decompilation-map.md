@@ -6508,3 +6508,11 @@ category (addresses confirmed non-game by segment/opcode class):
     `allied` flag models the fight-for-you baseline; the order
     interface is the arc's build target, decoded piece by piece from
     here.
+
+  - **The tame fn is the whole PET-INTERACTION SCREEN:** `0x26176`
+    spans past `0x26900` — the exchange flow AND the action menu
+    ('(c)ast (g)et (w)ear (t)akeoff (CR to untarget)') in one function,
+    exactly the parley screen's shape. The screen harness (RTL stubs +
+    INT hook + key feed, proven on the parley) drives it directly: the
+    next round scripts the pet orders through the original's own
+    interface, the same way the recruitment was proven.
