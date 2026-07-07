@@ -5655,3 +5655,11 @@ category (addresses confirmed non-game by segment/opcode class):
     disambiguation route: each candidate fn's DS assignment (the revive
     string needs a seg reaching 0x50ca9) — one targeted read per
     candidate. Recorded; rotating per the probe economy.
+
+  - **`it revives!` = dead data (fourth in the set).** No push of the
+    string's offset exists under any function whose DS reaches it (the
+    12 positional candidates all print other segments' strings; the
+    direct DS-0x4ff0 push is absent) — the revival feature is unshipped,
+    like the falls-asleep, piety tiers, and spec region. The port
+    printing it nowhere is faithful. The seize/knockback strings get the
+    same exhaustive check next.
