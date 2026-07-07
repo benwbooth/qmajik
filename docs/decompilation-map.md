@@ -5820,3 +5820,11 @@ category (addresses confirmed non-game by segment/opcode class):
     replicated; and a dozen of the port's own inventions removed. The
     remaining ledger: the enumerated per-arm refinements and standing
     instruments, each with address and technique in this document.
+
+  - **The freeze pair's signature class: DESCRIPTOR-FIRST.** cb110/112
+    (the 1de8 segment) take the spell DESCRIPTOR as arg1 (DS 0x4ca5;
+    the +0x10 vs 0x80 check reads the descriptor's flag word) — the
+    spell-cast handler class, distinct from the (actor, child) applier
+    class. The harness needs a real descriptor pointer; the class
+    distinction itself is the finding (two callback calling conventions
+    now mapped).
