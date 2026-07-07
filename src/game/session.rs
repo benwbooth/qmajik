@@ -667,22 +667,40 @@ impl Session {
                     self.cast_menu = Some(CastPrompt {
                         step: CastPromptStep::Touch,
                         prompt: "PARLEY MONSTER — Select action",
+                        // The original menu (`0x50136..0x501b6`): eight
+                        // actions with these exact labels.
                         options: vec![
                             CastPromptOption {
+                                payload: CastPromptPayload::ParleyAction { target, action: 2 },
+                                label: "a - sneak attack".to_string(),
+                            },
+                            CastPromptOption {
                                 payload: CastPromptPayload::ParleyAction { target, action: 0 },
-                                label: "give".to_string(),
+                                label: "g - give item or coins".to_string(),
+                            },
+                            CastPromptOption {
+                                payload: CastPromptPayload::ParleyAction { target, action: 4 },
+                                label: "w - wheedle spare change".to_string(),
                             },
                             CastPromptOption {
                                 payload: CastPromptPayload::ParleyAction { target, action: 1 },
-                                label: "steal".to_string(),
+                                label: "r - attempt to ripoff".to_string(),
                             },
                             CastPromptOption {
-                                payload: CastPromptPayload::ParleyAction { target, action: 2 },
-                                label: "attack".to_string(),
+                                payload: CastPromptPayload::ParleyAction { target, action: 5 },
+                                label: "i - ask for information".to_string(),
                             },
                             CastPromptOption {
                                 payload: CastPromptPayload::ParleyAction { target, action: 3 },
-                                label: "buy".to_string(),
+                                label: "b - buy".to_string(),
+                            },
+                            CastPromptOption {
+                                payload: CastPromptPayload::ParleyAction { target, action: 6 },
+                                label: "s - sell".to_string(),
+                            },
+                            CastPromptOption {
+                                payload: CastPromptPayload::ParleyAction { target, action: 7 },
+                                label: "c - credit".to_string(),
                             },
                         ],
                     });
@@ -724,6 +742,14 @@ impl Session {
                 }
                 3 => {
                     self.status = self.game.parley_buy(target);
+                    self.stage = Stage::Play;
+                    self.drain_sound_effects(Vec::new())
+                }
+                4..=7 => {
+                    // wheedle / information / sell / credit: the deeper
+                    // disposition mechanics are the pinned decode; the
+                    // menu carries the original labels meanwhile.
+                    self.status = self.game.parley_deferred_action(target, action);
                     self.stage = Stage::Play;
                     self.drain_sound_effects(Vec::new())
                 }

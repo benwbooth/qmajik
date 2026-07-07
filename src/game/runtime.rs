@@ -5482,6 +5482,16 @@ impl Game {
         format!("that costs {price}. here's your change!  you buy the {name}")
     }
 
+    /// The wheedle/information/sell/credit actions: their disposition
+    /// mechanics are the pinned decode; meanwhile they consume the turn
+    /// with the monster's disposition readout (the `0x500bc..0x5012a`
+    /// ladder).
+    pub fn parley_deferred_action(&mut self, target: usize, _action: u8) -> String {
+        let name = self.actor_display_name(target);
+        self.creature_turns(self.actors[self.player].move_delay.max(1) as u16);
+        format!("the {name} seems noncommittal")
+    }
+
     pub fn parley_attack(&mut self, target: usize) -> String {
         let melee = self.resolve_melee(self.player, target, false);
         let mut message = if melee.hit {
