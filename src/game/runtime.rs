@@ -6915,6 +6915,42 @@ impl Game {
         CommandOutcome::acted(message)
     }
 
+    /// The tile worker (`0xE9DE..0xECB7`, shared by cb50/cb56/cb96):
+    /// destroy the tile's susceptible items — sparing kind-0x56-protected
+    /// ones and rolling one_to(100) for the kind-0x55 cursed — via the
+    /// destroy service (`041d:2ce5`).
+    pub fn tile_effect_destroy_items(&mut self, x: u8, y: u8) -> Vec<String> {
+        let mut messages = Vec::new();
+        let mut index = 0;
+        while index < self.floor_items.len() {
+            let (ix, iy, ref item) = self.floor_items[index];
+            if ix != x || iy != y {
+                index += 1;
+                continue;
+            }
+            let protected = item
+                .child_effects
+                .iter()
+                .any(|effect| effect.effect_kind == 0x0056);
+            if protected {
+                index += 1;
+                continue;
+            }
+            let cursed = item
+                .child_effects
+                .iter()
+                .any(|effect| effect.effect_kind == 0x0055);
+            if cursed && self.rng.one_to(100) > 50 {
+                index += 1;
+                continue;
+            }
+            let name = self.floor_items[index].2.display_name();
+            messages.push(format!("the {name} is destroyed!"));
+            self.floor_items.remove(index);
+        }
+        messages
+    }
+
     fn dispatch_item_effect_callbacks(&mut self, item: &Item) -> String {
         let messages: Vec<String> =
             plan_effect_callback_dispatches(&item.child_effects, item.child_effect_head)
