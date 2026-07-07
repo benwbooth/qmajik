@@ -5608,3 +5608,11 @@ category (addresses confirmed non-game by segment/opcode class):
     (the 'T' branch in the key switch) or a read-hook run on the prompt
     bytes. Both recorded; the drown thread stays pinned per the stuck
     rule.
+
+  - **Extended-key audit: diagonals faithful; Ins/Del pinned.** The
+    Home/PgUp/End/PgDn diagonal handlers match the Rust's existing
+    mappings exactly (audit-cleared). The Ins key calls a main-segment
+    helper (`0x56dd`) and Del far-calls `0x2844:0008` (DS 0x4ff0, the
+    social segment) — both identities are the key audit's remaining
+    reads. '5' correctly absent from the original's table; the Rust
+    maps Kp5 to Confirm (a UI adaptation, documented).
