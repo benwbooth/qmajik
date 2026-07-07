@@ -6687,3 +6687,26 @@ category (addresses confirmed non-game by segment/opcode class):
     callback grammar, six synthesis patterns, the screen driver, and
     the method that carried every commit: read the assembly first,
     verify against the bytes, never invent, record everything.
+
+  - **THE INTEGRATION/PRESENTATION VERIFICATION PASS (the /goal audit).**
+    A systematic audit of the layer play-testing had been catching
+    piecemeal, verified against the binary: (1) THE COMMAND ROSTER —
+    the 34-entry MAJIK Command Summary (0x4075b..0x40942) extracted
+    whole and squared against the port's keys: the invented G binding
+    removed, Q gains 'Really Quit?(y/n)', (P)ut/(g)et wired to their
+    real flows, shift-arrow map pan + INSERT centre added; (2) THE
+    PLAY-SCREEN GEOMETRY — the print service (074e:030b) decodes the
+    whole composition: the map draws at (cell+1)*stride (one-cell
+    margins, header line on top), the viewport is [4057:0xc]=16 rows,
+    the message area sits at (16+1)*23 with FIVE scrolling lines
+    ([0x139] scrolls at 5 when [5194:0x16]=0) — the port now composes
+    exactly that, locked with assertions; (3) THE MESSAGE TRANSCRIPT —
+    a turn's combined status splits at its seams into individual
+    scrolled lines; (4) THE SCREENS — the status sheet takes the
+    original's SPECIE/LEVEL/ALIGNMENT/CONDITION + CUR/MAX shape
+    (0x52945/0x528a1), the inventory pages 20 lines with the 0x4b532
+    pager, the death and game-over screens verified earlier; (5) THE
+    FEEDBACK CHANNEL — bump lines ('You run into the wall!' / 'The
+    door is closed!'), the monster swing/hit narration with the
+    connect beep, sequential intro audio on one sink. All suites
+    green at every step.
