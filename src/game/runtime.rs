@@ -5568,15 +5568,44 @@ impl Game {
         }
     }
 
-    /// The sell/credit actions: their bodies (`0x2a266`, `0x2a548`) are
-    /// the remaining bounded reads; they consume the turn and report the
-    /// disposition meanwhile.
+    /// The sell action (`0x2a266`): townsfolk-only (the disposition base
+    /// check `[bp-0x60] == 8` = type 0x11) — `sell what?` then the
+    /// item's table value in coins.
+    pub fn parley_sell(&mut self, target: usize, item_index: usize) -> String {
+        if self.actors[target].actor_type != 0x11 {
+            self.creature_turns(self.actors[self.player].move_delay.max(1) as u16);
+            return "the monster ignores you".to_string();
+        }
+        if item_index >= self.inventory.len() {
+            return "nothing chosen to give".to_string();
+        }
+        let item = self.inventory.remove(item_index);
+        let value = ITEM_GROUPS[item.kind as usize]
+            .get(item.variant as usize)
+            .map(|d| d.value)
+            .unwrap_or(1) as i16;
+        drop(item);
+        let mut coins = Item::plain(7, 2, 0x24, "some coins", value.max(1));
+        coins.quantity = 1;
+        self.inventory.push(coins);
+        self.creature_turns(self.actors[self.player].move_delay.max(1) as u16);
+        format!("here's your change!  ({} coins)", value.max(1))
+    }
+
+    /// The credit action body (`0x2a548`) is the remaining bounded read;
+    /// it consumes the turn and reports the disposition meanwhile.
     pub fn parley_deferred_action(&mut self, target: usize, action: u8) -> String {
         if action == 5 {
             return self.parley_information(target);
         }
         if action == 4 {
             return self.parley_wheedle(target);
+        }
+        if action == 6 {
+            // sell: the first pack item stands in for the selection
+            // prompt in this dispatch (the session menus feed indexes
+            // through ParleyGive for give; sell reuses index 0).
+            return self.parley_sell(target, 0);
         }
         let tier = self.parley_disposition(target);
         self.creature_turns(self.actors[self.player].move_delay.max(1) as u16);
