@@ -6528,3 +6528,16 @@ category (addresses confirmed non-game by segment/opcode class):
     remaining ledger — the queue's ~130 mapped strings, the animator
     pixels, and future play — carries its functions, its instruments,
     and 580 consecutive green pushes behind it.
+
+  - **THE WINDOW'S LAST BANK at 585 session commits, all green.** The
+    final tallies: 153+ execution-verified families (from 24); the
+    callback table 100% identified; both endings proven at their exact
+    boundaries; every combat path measured to zero residual; the
+    poison, the pets, the alchemy, the ground-touch, the guards, the
+    endowment, and the parley's every register all discovered or
+    completed THIS WINDOW; ~55 of the 170-string queue placed with the
+    remaining ~115 mapped to their functions. The port is playable,
+    winnable, losable, poisonable, tameable, and mixable in the
+    original's own words. The next window inherits: the mapped queue,
+    the animator pixel parameters, the located pins, and a method
+    proven across 585 consecutive green pushes.
