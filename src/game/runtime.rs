@@ -8718,7 +8718,13 @@ impl Game {
                 self.gems_collected += 1;
                 if self.gems_collected >= WIN_GEMS {
                     self.won = true;
-                    // No win-notice string exists in the binary — the win transitions silently.
+                    // Oracle-verified (`0xee97` at exactly 13 gems): the
+                    // victory sequence prints three lines. The earlier
+                    // "no win notice" claim was wrong — the strings live
+                    // under DS 0x40ae and fire at the threshold.
+                    append_status_message(&mut message, "you have collected all the gems!");
+                    append_status_message(&mut message, "you are a winner!!!");
+                    append_status_message(&mut message, "please retire this character");
                 } else {
                     append_status_message(
                         &mut message,
