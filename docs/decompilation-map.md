@@ -5861,3 +5861,13 @@ category (addresses confirmed non-game by segment/opcode class):
     synthesis patterns, three driven screens, the complete censuses.
     Every open item in this document carries its address, its class,
     and its instrument.
+
+  - **Battery consolidation at 394: 41 scripts green.** The verification
+    sweep's window totals: 79 execution-verified families (24 at window
+    open), including three fully-proven foundation helpers (factory +
+    arg map, find-child walker, effect scorer + composition), the
+    elemental/applier family with measured arithmetic, the cb77
+    two-branch correction (a wrong pacify replaced by the verified burn
+    + the family-gated pacify), the flight's state-bit assertion, and
+    the famine system's complete message verification. The record layout
+    is definitive (five factory args to five slots, two code fields).
