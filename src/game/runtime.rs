@@ -5663,6 +5663,10 @@ impl Game {
             if famine < 0x64 {
                 line.push_str("  it is hungry");
             }
+            // The deep MONSTER STATUS sheet (`0x5290c`: the stat table
+            // with CUR/MAX) is Knowledge-gated — 'you don't have the
+            // Knowledge yet!' (`0x529c1`) until the ability is learned.
+            line.push_str("  you don't have the Knowledge yet!");
             return line;
         }
         if let Some((_, _, it)) = self
