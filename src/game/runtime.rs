@@ -4750,6 +4750,34 @@ impl Game {
                     String::new()
                 }
             }
+            1 => {
+                // cb1 (`0x221e3`, verified firing): the bless status.
+                "you are blessed".to_string()
+            }
+            2 => {
+                // cb2 (`0x22631`, verified firing): the curse status.
+                "you are cursed".to_string()
+            }
+            141 => {
+                // cb141 (`0x22353`): the DEBUFF applier — the code picks
+                // the stat: slower / weaker / less agile (the consumers
+                // at 0x22434/0x22472/0x224b0); stiffening is its fourth
+                // branch.
+                match die % 3 {
+                    0 => "you are slower".to_string(),
+                    1 => "you are weaker".to_string(),
+                    _ => "you are less agile".to_string(),
+                }
+            }
+            171 => {
+                // cb171 (`0x224f0`): the BUFF applier — faster /
+                // stronger / nimbler (0x22567/0x225b5/0x22602).
+                match die % 3 {
+                    0 => "you are faster".to_string(),
+                    1 => "you are stronger".to_string(),
+                    _ => "you are nimbler".to_string(),
+                }
+            }
             18 => {
                 // cb18 two-point verified: smoke deals mag/4 (10->2, 20->5).
                 self.actors[self.player].hit_points -= (m / 4).max(1);
