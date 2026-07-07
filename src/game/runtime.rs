@@ -5566,13 +5566,12 @@ impl Game {
                 "you kneel and pray to deity {deity}  a voice booms                   I HEAR YOU, OH PIOUS SOUL  YOU ARE GRANTED A BOON!!                   TAKE THE TREASURE I GRANT THEE!  ...and, from out of nowhere,..."
             );
         }
-        let tier = match self.piety {
-            p if p < 10 => "concerned about your lack of piety",
-            p if p < 30 => "noncommittal",
-            p if p < 60 => "mostly pleased",
-            _ => "exalted",
-        };
-        format!("you kneel and pray to deity {deity} — your god seems {tier}")
+        // The tier-readout strings prove UNREACHABLE in the binary (the
+        // 0x52c1a table has no consumer — dead data like the falls-asleep
+        // string); the shipped kneel prints without a tier line. The
+        // piety value stays internal for the boon/wrath thresholds,
+        // whose strings ARE wired.
+        format!("you kneel and pray to deity {deity}")
     }
 
     /// The wrath minion (`MY MINION WILL CRUSH YOUR LIFE!!!`): a hostile
