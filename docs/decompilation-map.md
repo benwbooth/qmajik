@@ -5389,3 +5389,14 @@ category (addresses confirmed non-game by segment/opcode class):
     correction: materialize populate events as the mode-4 template item
     (lantern) instead of random monsters — pending one confirming read
     (the 17b6 args' group semantics vs the item-group table).
+
+  - **Spawner argument resolution decoded.** `[bp+6]` = group (x4 into
+    `[0x4187]`), `[bp+8]` = the RECORD index within the group (stride
+    0xb; -1 rolls `one_to(group_count)-1` via `0xe2ab` — the random
+    path), `[bp+0xc]` = the COUNT clamped 1..30 (my 0xFFFF harness arg
+    spawned a full 30-loop — the recursion in the call trace). The
+    shipped call's record arg (4) selects a FIXED record; the variant
+    math from the record's `+5` pointer to the creator's `0x30AF`
+    (`0xE825+`) is the one remaining read that names the spawned
+    species and settles whether the lantern resolution was the true
+    template or an artifact of the harness's count pollution.
