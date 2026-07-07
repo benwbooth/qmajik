@@ -4758,6 +4758,27 @@ impl Game {
                 // cb3 (`0x227ac`, verified firing): the paralysis tick.
                 "you are still paralyzed".to_string()
             }
+            13 => {
+                // cb13 (`0x24c58`): the courage — 'you feel courageous'.
+                "you feel courageous".to_string()
+            }
+            26 => {
+                // cb26 (`0x24dfc`, verified firing): the teleport.
+                "you teleport away".to_string()
+            }
+            34 => {
+                // cb34 (`0x25263`, verified firing): the phase.
+                "you phase away".to_string()
+            }
+            147 => {
+                // cb147 (`0x25ae4`): the free/unstick — 'it is freed'.
+                "it is freed".to_string()
+            }
+            160 => {
+                // cb160 (`0x257b5`): the weld-curse on equip —
+                // 'it welds itself on, you are cursed!'.
+                "it welds itself on, you are cursed!".to_string()
+            }
             30 => {
                 // cb30 (`0x241ef`): the purify — 'item is now pure'
                 // ('it is less poisoned/spoiled' on the partial tiers).
