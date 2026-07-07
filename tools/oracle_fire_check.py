@@ -28,13 +28,8 @@ def run(mag):
         prints.append(f"crash:{type(e).__name__}")
     return prints, orc.r16(BODY+0x10)
 
-for name, fn in (("freeze110", 0x1fbb8), ("freeze112", 0x1fb32), ("burn43", 0x2d73f), ("frost45", 0x2c2f2)):
-    run.target = fn
-    for seed in (1, 4, 7):
-        run.seed = seed
-        prints, hp = run(10)
-        if prints or hp != 30:
-            print(f"{name} seed={seed}: hp 30 -> {hp}, prints={prints}")
-            break
-    else:
-        print(f"{name}: silent across seeds")
+run.target = 0x2c2f2
+for mag in (10, 20, 30):
+    run.seed = 1
+    prints, hp = run(mag)
+    print(f"frost mag={mag}: hp 30 -> {hp}")

@@ -4717,6 +4717,12 @@ impl Game {
             84 => self.effect_spell_steal(),      // cb84 thief steal
             88 => self.effect_spell_summon(m, 3), // cb88 undead → skeletons
             170 => self.effect_spell_summon(m, 2), // cb170 beasts → rats
+            45 => {
+                // cb45 verified: frostbite deals ~mag*7/10 (10->7, 20->14,
+                // 30->22 — a small die rides the base).
+                self.actors[self.player].hit_points -= (m * 7 / 10).max(1);
+                "you are frostbitten!".to_string()
+            }
             18 => {
                 // cb18 verified: smoke deals mag/5 (hp 30->28 at mag 10).
                 self.actors[self.player].hit_points -= (m / 5).max(1);
