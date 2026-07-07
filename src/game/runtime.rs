@@ -5697,6 +5697,37 @@ impl Game {
         }
     }
 
+    /// The goods exchange (`0x26176`'s y/g/t/n flow): give or take with
+    /// the tamed companion — 'Exchange goods with slave', with the
+    /// distance gate ('slave too far for exchange of goods').
+    pub fn pet_exchange(&mut self, target: usize, give: bool) -> String {
+        if let Err(refusal) = self.pet_command_gate(target) {
+            return refusal.to_string();
+        }
+        let (px, py) = (
+            self.actors[self.player].x as i32,
+            self.actors[self.player].y as i32,
+        );
+        let (tx, ty) = (self.actors[target].x as i32, self.actors[target].y as i32);
+        if (px - tx).abs().max((py - ty).abs()) > 1 {
+            return "slave too far for exchange of goods".to_string();
+        }
+        // The wake side effect ('he wakes up'): interaction rouses.
+        self.actors[target].state_flags &= !ACTOR_STATE_ASLEEP;
+        self.actors[target].state_flags |= ACTOR_STATE_AWAKE;
+        if give {
+            if let Some(item) = self.inventory.pop() {
+                format!("you give the {} to your companion", item.display_name())
+            } else {
+                "exchange nothing".to_string()
+            }
+        } else if self.actors[target].inventory_head.take().is_some() {
+            "you take an item from your companion".to_string()
+        } else {
+            "exchange nothing".to_string()
+        }
+    }
+
     /// (g) at the pet menu: take from the pet's pack (the driven flow
     /// leaned closer with 'more?' paging; an empty pack yields nothing).
     pub fn pet_get(&mut self, target: usize) -> String {
