@@ -7306,7 +7306,8 @@ impl Game {
     /// stops automatically once it leaves the loadout.
     pub fn takeoff_item(&mut self) -> String {
         if let Some(item) = self.player_loadout.takeoff_most_recent() {
-            let msg = format!("you take off the {}", item.display_name());
+            // 'Take off what?' precedes; 'takes off the' echoes.
+            let msg = format!("Take off what?  takes off the {}", item.display_name());
             self.inventory.push(item);
             msg
         } else {
