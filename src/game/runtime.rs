@@ -4337,8 +4337,16 @@ impl Game {
             // The exact drain line (cb67's print at `0x27473`, string
             // `0x4fc4e`): the victim announces the lost level.
             message.push_str("  You lose an experience level!");
-            // The drain flavor (`0x27288`): the stat-loss line varies.
-            message.push_str("  you feel weaker!");
+            // The drain flavors (`0x27288`): the stat-loss line varies.
+            let flavor = match self.rng.one_to(5) {
+                1 => "you feel weaker!",
+                2 => "you feel stupider!",
+                3 => "you feel foolish!",
+                4 => "you feel clumsier!",
+                _ => "you feel feeble",
+            };
+            message.push_str("  ");
+            message.push_str(flavor);
         }
         // The caster absorbs the drained experience.
         if caster == self.player {
@@ -4698,6 +4706,15 @@ impl Game {
         damage += 3;
         damage -= (i32::from(damage) * i32::from(resistance) / 100) as i16;
         if damage <= 0 {
+            // The resist variants (`0x22989`): 'you ignore it' /
+            // 'you resist the spell' player-side.
+            if victim == self.player {
+                return if self.rng.one_to(2) == 1 {
+                    "you ignore it".to_string()
+                } else {
+                    "you resist the spell".to_string()
+                };
+            }
             return format!("the {victim_name} resists the effect!");
         }
         self.actors[victim].hit_points -= damage;
@@ -5694,6 +5711,25 @@ impl Game {
             "the monster removes its gear".to_string()
         } else {
             "nothing to take off".to_string()
+        }
+    }
+
+    /// The group order (`0x26176`'s target-all flow): every tamed
+    /// companion turns on one target — 'they all move to attack'.
+    pub fn pet_order_all_attack(&mut self, victim: usize) -> String {
+        let mut any = false;
+        for idx in 0..self.actors.len() {
+            if self.actors[idx].pending_tamed_target_record_index == Some(self.player) {
+                self.actors[idx].active_target_record_index = Some(victim);
+                self.actors[idx].state_flags &= !ACTOR_STATE_ASLEEP;
+                self.actors[idx].state_flags |= ACTOR_STATE_AWAKE;
+                any = true;
+            }
+        }
+        if any {
+            "they all move to attack".to_string()
+        } else {
+            "monster not tamed to you!".to_string()
         }
     }
 
