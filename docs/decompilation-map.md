@@ -5897,3 +5897,13 @@ category (addresses confirmed non-game by segment/opcode class):
     si*(100-di)/100 int. The absent-score baseline sits between the
     models (di 9 vs 12) — the scorer's kind-0 arg semantics on the 0x1d
     call is the closing read; the six points are the fixture either way.
+
+  - **THE UNARMED FORMULA CLOSES: all eleven oracle points fit exactly.**
+    damage = si - si*di/100 (the SAME subtract form as the equipped
+    path), with di = min(90, min(90, prot_0x1d_score x3 non-current) +
+    absorb_0x40a_score) and every score flooring at 3 through the
+    scorer. Every measured point across both probe rounds: 9/18 base,
+    7/3/1 under prot, 3 at score 30, and the full six-point matrix -
+    zero residual. The multiplicative hypothesis was wrong; the two
+    damage paths share their arithmetic and differ only in the weapon
+    item loop the equipped side adds.
