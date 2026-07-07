@@ -40,11 +40,14 @@ def run(seed):
     o.w16(0x53400, seed); o.w16(0x53402, 0)
     # the RTL vector [041d:0x70]: plant a retf and point the vector at it
     o.uc.mem_write(0x9F000, b"\xcb")
-    o.w16(0x40570+0x70, 0x0000); o.w16(0x40570+0x72, 0x9F00)
+    o.w16(NOISE+0x70, 0x0000); o.w16(NOISE+0x72, 0x9F00)
     from unicorn import UC_HOOK_CODE
     import collections
     ring = collections.deque(maxlen=40)
     def code_hk(uc, addr, size, _):
+        if addr == 0x29B7:
+            from unicorn.x86_const import UC_X86_REG_DS
+            run.ds_at_call = uc.reg_read(UC_X86_REG_DS)
         if not ring or ring[-1] != addr:
             ring.append(addr)
     o.uc.hook_add(UC_HOOK_CODE, code_hk)
@@ -68,3 +71,4 @@ prints, tc, te = run(1)
 print(f"prints={prints}, target={tc}/{te}")
 print("noise-record reads:", run.touched[:8] or "NEVER TOUCHED")
 print("ring tail:", [hex(a) for a in run.ring][-6:])
+print("ds at the call:", hex(getattr(run, "ds_at_call", 0)))
