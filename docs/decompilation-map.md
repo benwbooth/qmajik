@@ -5290,3 +5290,11 @@ category (addresses confirmed non-game by segment/opcode class):
     generality covers cases that never fire in the shipped game. The
     runtime (monsters carry nothing, no pickup AI) is fully faithful on
     this thread — closed as verified-by-reading.
+
+  - **Spec region is heterogeneous.** The stride-0x14 walk from
+    `0x41ee8` yields offset-shifted heterogeneous rows (codes appearing
+    in kind columns) — the enclosing region holds VARIABLE-LENGTH
+    property specs, and the earlier five-spec view was a locally-aligned
+    window. The region's true grammar requires its consumer's parse loop
+    (the indexer that remains unlocated); parked with the piety-tier
+    thread's instruments as the same class of computed-access puzzle.
