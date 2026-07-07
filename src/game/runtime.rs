@@ -3128,7 +3128,7 @@ impl Game {
                 .filter(|(index, actor)| {
                     *index != self.player
                         && actor.allied
-                        && actor.hit_points > 0
+                        && actor.hit_points >= 0
                         && actor.state_flags & ACTOR_STATE_INACTIVE == 0
                 })
                 .map(|(index, _)| index)
@@ -3271,7 +3271,7 @@ impl Game {
             let (tx, ty) = (px + i32::from(dx), py + i32::from(dy));
             let occupant = self.actors.iter().enumerate().position(|(index, actor)| {
                 index != self.player
-                    && actor.hit_points > 0
+                    && actor.hit_points >= 0
                     && actor.x as i32 == tx
                     && actor.y as i32 == ty
             });
@@ -3322,7 +3322,7 @@ impl Game {
             self.actors[self.player].y as i32 + i32::from(dy),
         );
         let target = self.actors.iter().enumerate().position(|(index, actor)| {
-            actor.hit_points > 0
+            actor.hit_points >= 0
                 && actor.state_flags & ACTOR_STATE_INACTIVE == 0
                 && actor.x as i32 == tx
                 && actor.y as i32 == ty
@@ -3466,7 +3466,7 @@ impl Game {
             .enumerate()
             .filter(|(index, actor)| {
                 *index != self.player
-                    && actor.hit_points > 0
+                    && actor.hit_points >= 0
                     && self.actor_visible_to_player(*index)
             })
             .map(|(_, actor)| CastPromptOption {
@@ -3509,7 +3509,7 @@ impl Game {
             return false;
         }
         if self.actors.iter().any(|actor| {
-            actor.hit_points > 0
+            actor.hit_points >= 0
                 && actor.state_flags & ACTOR_STATE_INACTIVE == 0
                 && actor.x as i32 == x
                 && actor.y as i32 == y
@@ -3542,7 +3542,7 @@ impl Game {
             return false;
         }
         if self.actors.iter().any(|actor| {
-            actor.hit_points > 0
+            actor.hit_points >= 0
                 && actor.state_flags & ACTOR_STATE_INACTIVE == 0
                 && actor.x as i32 == x
                 && actor.y as i32 == y
@@ -3902,7 +3902,7 @@ impl Game {
             .enumerate()
             .filter(|(index, actor)| {
                 *index != self.player
-                    && actor.hit_points > 0
+                    && actor.hit_points >= 0
                     && actor.state_flags & ACTOR_STATE_INACTIVE == 0
                     && self.actor_visible_to_player(*index)
             })
@@ -3992,7 +3992,7 @@ impl Game {
                 break;
             }
             if let Some(hit) = self.actors.iter().position(|actor| {
-                actor.hit_points > 0
+                actor.hit_points >= 0
                     && actor.state_flags & ACTOR_STATE_INACTIVE == 0
                     && actor.x as i32 == x
                     && actor.y as i32 == y
@@ -4052,7 +4052,7 @@ impl Game {
                 .enumerate()
                 .filter(|(index, actor)| {
                     *index != self.player
-                        && actor.hit_points > 0
+                        && actor.hit_points >= 0
                         && actor.state_flags & ACTOR_STATE_INACTIVE == 0
                         && self.actor_visible_to_player(*index)
                 })
@@ -4160,7 +4160,7 @@ impl Game {
         }
         for victim in 0..self.actors.len() {
             let actor = &self.actors[victim];
-            if actor.hit_points <= 0 || actor.state_flags & ACTOR_STATE_INACTIVE != 0 {
+            if actor.hit_points < 0 || actor.state_flags & ACTOR_STATE_INACTIVE != 0 {
                 continue;
             }
             let (vx, vy) = (actor.x as i32, actor.y as i32);
@@ -4275,7 +4275,7 @@ impl Game {
                     .enumerate()
                     .filter(|(index, actor)| {
                         *index != self.player
-                            && actor.hit_points > 0
+                            && actor.hit_points >= 0
                             && actor.state_flags & ACTOR_STATE_INACTIVE == 0
                             && reaches(self, actor.x as i32, actor.y as i32)
                     })
@@ -4576,7 +4576,7 @@ impl Game {
                 .enumerate()
                 .filter(|(index, actor)| {
                     *index != self.player
-                        && actor.hit_points > 0
+                        && actor.hit_points >= 0
                         && actor.state_flags & ACTOR_STATE_INACTIVE == 0
                         && self.actor_visible_to_player(*index)
                 })
@@ -4745,7 +4745,7 @@ impl Game {
             return format!("the {victim_name} resists the spell");
         }
         self.actors[victim].hit_points -= damage;
-        if self.actors[victim].hit_points <= 0 {
+        if self.actors[victim].hit_points < 0 {
             let death = self.resolve_actor_death(self.player, victim);
             return append_actor_death_side_effects(
                 format!("a {name} hits the {victim_name}!"),
@@ -5252,7 +5252,7 @@ impl Game {
         dmg += 2;
         let name = self.actor_display_name(t);
         self.actors[t].hit_points -= dmg;
-        if self.actors[t].hit_points <= 0 {
+        if self.actors[t].hit_points < 0 {
             let death = self.resolve_actor_death(self.player, t);
             append_actor_death_side_effects(format!("the bolt slays the {name}!"), death)
         } else {
@@ -5612,7 +5612,7 @@ impl Game {
         );
         if let Some(t) = (0..self.actors.len()).find(|&j| {
             j != self.player
-                && self.actors[j].hit_points > 0
+                && self.actors[j].hit_points >= 0
                 && (self.actors[j].x as i32 - px).abs() <= 1
                 && (self.actors[j].y as i32 - py).abs() <= 1
         }) {
@@ -5690,7 +5690,7 @@ impl Game {
 
     fn actor_index_at(&self, x: i32, y: i32) -> Option<usize> {
         self.actors.iter().position(|actor| {
-            actor.hit_points > 0
+            actor.hit_points >= 0
                 && actor.state_flags & ACTOR_STATE_INACTIVE == 0
                 && actor.x as i32 == x
                 && actor.y as i32 == y
@@ -5991,7 +5991,7 @@ impl Game {
         );
         let t = (0..self.actors.len()).find(|&j| {
             j != self.player
-                && self.actors[j].hit_points > 0
+                && self.actors[j].hit_points >= 0
                 && (self.actors[j].x as i32 - px).abs() <= 1
                 && (self.actors[j].y as i32 - py).abs() <= 1
         })?;
@@ -6600,7 +6600,7 @@ impl Game {
                 append_status_message(&mut message, wound);
             }
         }
-        if target < self.actors.len() && self.actors[target].hit_points > 0 {
+        if target < self.actors.len() && self.actors[target].hit_points >= 0 {
             self.actors[target].active_target_record_index = Some(self.player);
         }
         self.creature_turns(self.actors[self.player].move_delay.max(1) as u16);
@@ -6617,7 +6617,7 @@ impl Game {
             .enumerate()
             .filter(|(index, actor)| {
                 *index != self.player
-                    && actor.hit_points > 0
+                    && actor.hit_points >= 0
                     && (actor.x as i32 - px).abs() <= 1
                     && (actor.y as i32 - py).abs() <= 1
             })
@@ -6629,7 +6629,7 @@ impl Game {
         self.actors
             .iter()
             .enumerate()
-            .filter(|(index, actor)| *index != self.player && actor.allied && actor.hit_points > 0)
+            .filter(|(index, actor)| *index != self.player && actor.allied && actor.hit_points >= 0)
             .map(|(index, _)| (index, self.actor_display_name(index)))
             .collect()
     }
@@ -7141,7 +7141,7 @@ impl Game {
         let (tx, ty) = (tx as u8, ty as u8);
         self.actors[t].hit_points -= dmg;
         // `nice toss` prints on EVERY successful whole-item throw.
-        let msg = if self.actors[t].hit_points <= 0 {
+        let msg = if self.actors[t].hit_points < 0 {
             let death = self.resolve_actor_death(self.player, t);
             append_actor_death_side_effects(
                 format!("nice toss  you throw the {iname} — it slays the {name}!"),
@@ -9633,7 +9633,7 @@ impl Game {
             return;
         }
         for i in 0..self.actors.len() {
-            if i == self.player || self.actors[i].hit_points <= 0 {
+            if i == self.player || self.actors[i].hit_points < 0 {
                 continue;
             }
             let family = self.actors[i].actor_variant;
@@ -9698,7 +9698,7 @@ impl Game {
     /// is the pinned `0xC078` read.
     fn nocturnal_shift(&mut self, _night: bool) {
         for i in 0..self.actors.len() {
-            if i == self.player || self.actors[i].hit_points <= 0 {
+            if i == self.player || self.actors[i].hit_points < 0 {
                 continue;
             }
             if self.actors[i].actor_variant != 5 {
@@ -9729,7 +9729,7 @@ impl Game {
             self.calendar_tick();
             self.pump_scheduled_events();
             for i in 0..self.actors.len() {
-                if i == self.player || self.actors[i].hit_points <= 0 {
+                if i == self.player || self.actors[i].hit_points < 0 {
                     continue;
                 }
                 // Due this tick? (sched_next 0 = never scheduled → act now.)
@@ -9836,7 +9836,7 @@ impl Game {
                 .enumerate()
                 .filter(|(index, actor)| {
                     *index != holder
-                        && actor.hit_points > 0
+                        && actor.hit_points >= 0
                         && actor.state_flags & ACTOR_STATE_INACTIVE == 0
                         && (actor.x as i32 - hx).abs() <= radius
                         && (actor.y as i32 - hy).abs() <= radius
@@ -9867,7 +9867,7 @@ impl Game {
             .iter()
             .enumerate()
             .filter(|(_, actor)| {
-                actor.hit_points > 0
+                actor.hit_points >= 0
                     && actor.state_flags & ACTOR_STATE_INACTIVE == 0
                     && actor
                         .child_effects
@@ -10004,7 +10004,7 @@ impl Game {
             .iter()
             .enumerate()
             .filter(|(_, actor)| {
-                actor.hit_points > 0 && actor.state_flags & ACTOR_STATE_INACTIVE == 0
+                actor.hit_points >= 0 && actor.state_flags & ACTOR_STATE_INACTIVE == 0
             })
             .filter_map(|(index, actor)| {
                 self.tile_effects
@@ -10428,7 +10428,7 @@ impl Game {
                 j != self.player
                     && j != i
                     && !self.actors[j].allied
-                    && self.actors[j].hit_points > 0
+                    && self.actors[j].hit_points >= 0
             })
             .min_by_key(|&j| {
                 let (x, y) = (self.actors[j].x as i32, self.actors[j].y as i32);
@@ -12143,6 +12143,39 @@ mod tests {
                 break; // dead or won — a valid terminal state
             }
         }
+    }
+
+    #[test]
+    fn slain_monster_drops_remains_on_its_tile() {
+        let mut game = Game::new_level(0x1234);
+        let (dx, dy) = open_dir(&game).expect("an open neighbour");
+        let (px, py) = (game.player().x as i32, game.player().y as i32);
+        let (mx, my) = ((px + dx) as u8, (py + dy) as u8);
+        let mut m = ActorRecord::at(mx, my, CREATURE_ACTOR_TYPE);
+        m.hit_points = 1;
+        m.max_hit_points = 1;
+        m.save_stat = 20; // power -> remains count >= 1
+        game.actors.push(m);
+        let victim = game.actors.len() - 1;
+        let before = game.floor_items.len();
+        // Kill through the real path.
+        for _ in 0..80 {
+            let _ = game.player_step(dx, dy);
+            if game.actors[victim].hit_points < 0 {
+                break;
+            }
+        }
+        assert!(game.actors[victim].hit_points < 0, "the monster must die");
+        let dropped_here = game
+            .floor_items
+            .iter()
+            .filter(|&&(x, y, _)| x == mx && y == my)
+            .count();
+        assert!(
+            game.floor_items.len() > before && dropped_here > 0,
+            "the corpse tile should hold remains (had {before}, now {}, here {dropped_here})",
+            game.floor_items.len()
+        );
     }
 
     #[test]

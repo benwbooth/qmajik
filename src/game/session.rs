@@ -498,7 +498,7 @@ impl Session {
         // Every live actor as its composited pic sprite (actor `+0x2e` display code
         // remapped via `[5194:0x24]` to a sprite index, blitted with its own colours
         // on an opaque black background).
-        for a in self.game.actors.iter().filter(|a| a.hit_points > 0) {
+        for a in self.game.actors.iter().filter(|a| a.hit_points >= 0) {
             let (col, row) = (a.x as i32 - ox, a.y as i32 - oy);
             if col < 0
                 || row < 0
@@ -1814,6 +1814,51 @@ mod tests {
         // The level has the player + creatures; gems arrive only
         // through the item tables (group 7 variant 1), never scattered.
         assert!(session.game.actors.len() > 1);
+    }
+
+    #[test]
+    fn session_kill_drops_visible_remains() {
+        use crate::game::runtime::{ActorRecord, CREATURE_ACTOR_TYPE};
+        let Ok(mut session) = Session::load("original/game/qmajik") else {
+            return;
+        };
+        session.stage = Stage::Play;
+        let (px, py) = (session.game.player().x, session.game.player().y);
+        let mut m = ActorRecord::at(px + 1, py, CREATURE_ACTOR_TYPE);
+        m.hit_points = 1;
+        m.max_hit_points = 1;
+        m.save_stat = 20;
+        session.game.actors.push(m);
+        let victim = session.game.actors.len() - 1;
+        let before = session.game.floor_items.len();
+        for _ in 0..80 {
+            let _ = session.try_step(1, 0);
+            if session.game.actors[victim].hit_points < 0 {
+                break;
+            }
+        }
+        assert!(session.game.actors[victim].hit_points < 0);
+        let here: Vec<_> = session
+            .game
+            .floor_items
+            .iter()
+            .filter(|&&(x, y, _)| x == px + 1 && y == py)
+            .collect();
+        assert!(
+            session.game.floor_items.len() > before && !here.is_empty(),
+            "remains on the corpse tile (before {before}, now {}, here {})",
+            session.game.floor_items.len(),
+            here.len()
+        );
+        // And they must be DRAWABLE: a printable glyph.
+        for (_, _, item) in &here {
+            assert!(
+                item.glyph > 0x20 && item.glyph < 0x7f,
+                "remains glyph {:#x} ({}) must be printable",
+                item.glyph,
+                item.name
+            );
+        }
     }
 
     #[test]
