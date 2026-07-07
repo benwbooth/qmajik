@@ -8106,10 +8106,10 @@ impl Game {
         );
         // The bare-handed fork (`0x4b4e`): override the equipped-path
         // arithmetic with the oracle-fixture-tested unarmed formula.
-        // The unarmed read did not cover the player shield-arm slice, so
-        // shielded-player defense keeps the decoded equipped chain until
-        // that interaction is read.
-        if let Some(damage) = unarmed_damage.filter(|_| !defender_is_player) {
+        // The read at `0x4BF5` shows hp subtracts DIRECTLY on this path —
+        // no shield hook: shields do not deflect bare-handed blows in
+        // the original (the shield slice lives on the equipped path).
+        if let Some(damage) = unarmed_damage {
             breakdown.applied_damage = damage;
             breakdown.defender_hit_points_after = defender_hit_points_before - damage;
         }
@@ -11996,6 +11996,9 @@ mod tests {
 
         let attacker = game.actors.len();
         let mut actor = ActorRecord::at(10, 20, CREATURE_ACTOR_TYPE);
+        // Armed attacker: the shield slice lives on the EQUIPPED path
+        // (`0x4BF5` — the unarmed path has no shield hook).
+        actor.loadout_head = Some(0);
         actor.to_hit = 100;
         actor.combat_power = 100;
         actor.phys_capacity = 18;
@@ -12042,6 +12045,9 @@ mod tests {
 
         let attacker = game.actors.len();
         let mut actor = ActorRecord::at(10, 20, CREATURE_ACTOR_TYPE);
+        // Armed attacker: the shield slice lives on the EQUIPPED path
+        // (`0x4BF5` — the unarmed path has no shield hook).
+        actor.loadout_head = Some(0);
         actor.to_hit = 100;
         actor.combat_power = 100;
         actor.phys_capacity = 18;
