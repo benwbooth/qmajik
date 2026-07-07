@@ -5742,3 +5742,11 @@ category (addresses confirmed non-game by segment/opcode class):
     pool branch names the depth distribution and completes the pool
     system; it also unlocks the remaining feature-population fidelity
     (the one mapgen subsystem still stubbed in the oracle differential).
+
+  - **The feature populator's structure (`0xE73C`).** Per feature: a
+    gate on the kind arg (vs 8), then `one_to(8)` selects the content
+    class — si==4 and si==7 branch specially (the pool/lair classes),
+    the rest spawn a random group record through `17b6` mode -1 (the
+    same spawner, the same depth-overflow implications). The two
+    special branches' bodies (which creates the pool records with their
+    depth mags) are the continuing read.
