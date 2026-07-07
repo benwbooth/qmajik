@@ -8704,12 +8704,8 @@ impl Game {
                 == Some(6)
             {
                 append_status_message(&mut message, "you are in a pool!");
-                // Corrected (`0x2AA61`): the depth is NOT rolled — it is
-                // the pool record's own magnitude / 3 (deterministic per
-                // pool). The Rust's tiles carry no pool records yet; a
-                // position-stable stand-in keeps determinism until the
-                // pool-record magnitude read lands.
-                // Resolved (`0x9DF4`): pools are kind-0x25 records
+                // Resolved (`0x2AA61` + `0x9DF4`): the depth is the pool
+                // record's magnitude / 3, and pools are kind-0x25 records
                 // created at MAGNITUDE 0, deduped per tile — every
                 // generated pool sits in band 0 (feet wet); the deeper
                 // handler bands have no generation path.
