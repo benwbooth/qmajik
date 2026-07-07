@@ -4835,10 +4835,22 @@ impl Game {
                 }
             }
             68 => {
-                // cb68 (`0x2ef9a`): the seize — `you are seized
-                // tightly!` (a hold: the paralysis-class status).
-                self.actors[self.player].status_flags |= 0x08;
-                "you are seized tightly!".to_string()
+                // cb68 (`0x2ef9a`) refined: the hold uses the same
+                // kind-0x1d resist reduction as the knockback (helper
+                // `0xd25c`, cap 90%) — full resistance shrugs the grab.
+                let resist = self.actors[self.player]
+                    .child_effects
+                    .iter()
+                    .find(|effect| effect.kind == 0x001d)
+                    .map(|effect| effect.magnitude.min(0x5a))
+                    .unwrap_or(0);
+                let force = (i32::from(m) * i32::from(100 - resist) / 100).max(0);
+                if force > 0 {
+                    self.actors[self.player].status_flags |= 0x08;
+                    "you are seized tightly!".to_string()
+                } else {
+                    String::new()
+                }
             }
             167 => self.effect_time_report(), // cb167 timepiece: the time and date
             176 => self.effect_spell_fog(),   // cb176 fog message roll
