@@ -1198,6 +1198,19 @@ pub fn run(source_dir: impl AsRef<Path>, scale: u32) -> Result<(), String> {
                 }
                 // Menu: (s)tart plays, ESC leaves to the goodbye screen.
                 (Stage::Menu, Input::Key('s')) | (Stage::Menu, Input::Confirm) => {
+                    // The original seeds its RNG from the BIOS clock at
+                    // startup (Borland randomize) — every game is a new
+                    // level. Regenerate with a time seed, keeping the
+                    // loaded spawn tables.
+                    let tables = session.game.take_original_spawn_tables();
+                    let seed = std::time::SystemTime::now()
+                        .duration_since(std::time::UNIX_EPOCH)
+                        .map(|d| d.subsec_nanos() ^ d.as_secs() as u32)
+                        .unwrap_or(0x1234);
+                    session.game = Game::new_populated_level(seed);
+                    if let Some(tables) = tables {
+                        session.game = session.game.with_original_spawn_tables(tables);
+                    }
                     session.stage = Stage::Play;
                 }
                 (Stage::Menu, Input::Cancel) => session.stage = Stage::GameOver,

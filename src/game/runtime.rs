@@ -2114,6 +2114,12 @@ impl Game {
         book
     }
 
+    /// Detach the loaded original spawn tables (for regenerating a new
+    /// level at (s)tart without reloading the game files).
+    pub fn take_original_spawn_tables(&mut self) -> Option<AdventureObjectOriginalSpawnTables> {
+        self.original_spawn_tables.take()
+    }
+
     pub fn with_original_spawn_tables(
         mut self,
         original_spawn_tables: AdventureObjectOriginalSpawnTables,
