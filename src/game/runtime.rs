@@ -5424,6 +5424,21 @@ impl Game {
         // is (monster_power - player_power) x 50 in gift value; a power
         // gap of -7 or lower (the player dominates) takes the cheap
         // branch — the gift wins them regardless.
+        // Trainer types (`0x2A664..`: +0x26 in {6,0xc,0xe,0xf,0x14,
+        // 0x16,0x17}) endow a spell instead of joining — `he states,
+        // I endow you with a new spell!` (the page write itself is the
+        // pinned final read).
+        if matches!(
+            self.actors[target].actor_type,
+            6 | 0xc | 0xe | 0xf | 0x14 | 0x16 | 0x17
+        ) {
+            let has_book = self.inventory.iter().any(|item| item.kind == 4);
+            return if has_book {
+                "he states, I endow you with a new spell!".to_string()
+            } else {
+                "you have no spellbook, too bad!".to_string()
+            };
+        }
         let gap = i16::from(self.actors[target].save_stat)
             - i16::from(self.actors[self.player].save_stat);
         let joins = gap <= -7 || i32::from(value) >= i32::from(gap) * 50;
