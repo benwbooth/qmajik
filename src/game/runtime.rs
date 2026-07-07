@@ -5609,9 +5609,13 @@ impl Game {
             .unwrap_or(1) as i16;
         drop(item);
         self.creature_turns(self.actors[self.player].move_delay.max(1) as u16);
+        // Corrected by the 0x1D902 read: the value compares there are
+        // hand-slot identity checks, not bands — the judgment roll is
+        // `one_to(100)` vs the 0x41e score alone; the value drives only
+        // the piety credit and the low-value taunt.
         let score = self.effect_score(self.player, 0x041e, self.actors[self.player].combat_power);
         let roll = self.rng.one_to(100) as i16;
-        if roll > score + value {
+        if roll > score {
             self.piety = (self.piety - 5).max(-50);
             return "A POX ON YOU!!!".to_string();
         }
