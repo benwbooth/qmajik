@@ -8371,6 +8371,21 @@ impl Game {
                     );
                 }
             }
+            // Pool tiles (word6 == 6, the mapgen's cleanup writes):
+            // entering one wets the feet (`0x50799`); the deeper pool
+            // mechanics (item loss `slips from sight in the pool`,
+            // liquid breathing) are the pinned reads.
+            if self
+                .map
+                .tile_cell(Position {
+                    x: tx as u16,
+                    y: ty as u16,
+                })
+                .map(|cell| cell.word6)
+                == Some(6)
+            {
+                append_status_message(&mut message, "your feet get wet");
+            }
             // Stepping onto a trap (kind-8 item) springs it: it strikes the player for
             // its potency and is consumed.
             if let Some(k) = self
