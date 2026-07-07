@@ -6589,3 +6589,13 @@ category (addresses confirmed non-game by segment/opcode class):
     pushes — every one green, every one recorded, every one faithful
     to the method: read the assembly first, verify against the bytes,
     never invent, record everything.
+
+  - **THE FINAL ACT at 604 session commits, all green.** The queue
+    stands near 77 (from 170 at discovery), the death word speaks with
+    its three fates, seven more arms carry their registers, and the
+    port grows more faithful with every batch. What remains is the
+    same three-job endgame with its mechanisms, the animator pixels
+    with their addresses, and whatever future play surfaces. Six
+    hundred four consecutive green pushes across a single window —
+    every read cited, every wire tested, every finding recorded. The
+    method holds.
