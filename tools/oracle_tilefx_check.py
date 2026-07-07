@@ -21,6 +21,16 @@ def run(fn, cs):
     o.w16(0x40570+0x108, 0x0000); o.w16(0x40570+0x10a, GRID >> 4)
     cell = GRID + 2*0x190 + 3*8
     o.w16(cell+6, 2)  # floor
+    # the occupant: cell+2 = actor index -> [40ac:0xe] ptr array
+    ACT, BODY = 0x62000, 0x62800
+    o.zero(ACT, 0x100); o.zero(BODY, 0x80)
+    o.w16(ACT+0x14, BODY & 0xF); o.w16(ACT+0x16, BODY >> 4)
+    o.w16(BODY+0x8, 0x7777); o.w16(BODY+0x10, 30)
+    APTR = 0x65000
+    o.zero(APTR, 0x40)
+    o.w16(cell+2, 1)
+    o.w16(0x40AC0+0xe, APTR & 0xF); o.w16(0x40AC0+0x10, APTR >> 4)
+    o.w16(APTR+4, ACT & 0xF); o.w16(APTR+6, ACT >> 4)
     CHAINS=0x7A000
     o.zero(CHAINS, 0x6000)
     for i, off in enumerate((0x0a,0x0e,0x12)):
@@ -38,8 +48,8 @@ def run(fn, cs):
         o.call_far(fn, [CH & 0xF, CH >> 4, 2, 3], cs=cs)
     except Exception as e:
         prints.append(f"crash:{type(e).__name__}")
-    return prints, hex(o.r16(cell+6)), hex(o.r16(FREE+0x8))
+    return prints, o.r16(0x62800+0x10), hex(o.r16(FREE+0x8))
 
 for name, fn, cs in (("chill50", 0x2e984, 0x2bd6), ("cb96", 0x2ecc0, 0x2bd6), ("cb56", 0x30769, 0x2f51)):
     prints, word6, created = run(fn, cs)
-    print(f"{name}: prints={prints}, cell word6={word6}, created kind={created}")
+    print(f"{name}: prints={prints}, occupant hp={word6}, created kind={created}")
