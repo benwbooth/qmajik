@@ -5330,3 +5330,11 @@ category (addresses confirmed non-game by segment/opcode class):
     record class from the creature constant 7) — the creator's record
     layout and the registration callee are the two pinned reads that
     complete the spawn-differential capture.
+
+  - **Spawn vector resolved to the table.** The captured species pointer
+    (`0x43B8F`) = group-9 record 6's variant base (`0x43268`) + 71 x
+    0x21 — the seed-0x1234 depth-75 spawn deterministically selects that
+    variant record. The closing assertion — running the Rust spawn with
+    seed 0x1234 and comparing its family/variant pick against this
+    resolution — is the one remaining mechanical step of the spawn
+    differential (a Rust-side test with the seeded RNG).
