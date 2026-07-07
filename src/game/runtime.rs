@@ -9461,6 +9461,19 @@ mod tests {
     }
 
     #[test]
+    fn item_population_count_documented_divergence() {
+        // DOCUMENTED DIVERGENCE (tools/oracle_item_pop_check.py): the
+        // ORIGINAL generator + item populator at depth 75 seed 0x1234
+        // places 29 items; the Rust currently places 45 — the item
+        // loop's gate model over-places (floor-gate strictness and/or
+        // extra spawns beyond the populator loop). This test pins the
+        // current count so any drift is visible; the correction target
+        // is 29.
+        let game = Game::new_populated_level(0x1234);
+        assert_eq!(game.floor_items.len(), 45, "current documented count");
+    }
+
+    #[test]
     fn populated_level_has_varied_monsters_and_items() {
         let game = Game::new_populated_level(0x1234);
         // More than one distinct monster family spawned (variety, not 12 clones).
