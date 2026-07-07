@@ -64,7 +64,7 @@ def run(alignment, mx=1, my=0, awareness=None):
         orc.zero(BODY, 0x40)
         orc.w16(MO+0x14, BODY & 0xF); orc.w16(MO+0x16, BODY >> 4)
         orc.w8(BODY+0x7, awareness)
-        orc.w8(BODY+0x3, 10)  # intelligence: pass the too-dumb gate
+        orc.w8(BODY+0x9, 12)  # int score base (body +0x9): pass the >=10 dumb gate
     orc.w16(G+0x143, PL & 0xF); orc.w16(G+0x145, PL >> 4)
     # actor chain for the position lookup
     orc.w16(G+0x13f, MO & 0xF); orc.w16(G+0x141, MO >> 4)
