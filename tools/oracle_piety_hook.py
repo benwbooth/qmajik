@@ -18,15 +18,17 @@ orc.stub_far(0x074e, 0x0573, one_to_stub)
 orc.zero(ACT, 0x100); orc.zero(BODY, 0x80)
 orc.w16(ACT+0x14, BODY & 0xF); orc.w16(ACT+0x16, BODY >> 4)
 orc.w8(ACT+0x2f, 1)  # alignment matches the shrine's deity 1
-# The shrine: actor at (0,0); tile-cell array via [4057:0x108]
-# (cell = base + x*0x190 + y*8, chain head at cell+0), object at CELLS0.
-CELLS, SHRINE = 0x64000, 0x64800
-orc.zero(CELLS, 0x200); orc.zero(SHRINE, 0x40)
+# The shrine linkage (parley-harness pattern): tile cell+0 = the OBJECT
+# chain head (the shrine), cell+2 = the actor index into [40ac:0xe].
+CELLS, SHRINE, APTR = 0x64000, 0x64800, 0x65000
+orc.zero(CELLS, 0x800); orc.zero(SHRINE, 0x40); orc.zero(APTR, 0x40)
 orc.w16(0x40570+0x108, CELLS & 0xF); orc.w16(0x40570+0x10a, CELLS >> 4)
 orc.w16(CELLS+0, SHRINE & 0xF); orc.w16(CELLS+2, SHRINE >> 4)
 orc.w8(SHRINE+0x13, 1)   # deity index 1
 orc.w16(SHRINE+0x12, 1)  # state
 orc.w16(SHRINE+0, 0); orc.w16(SHRINE+2, 0)
+orc.w16(0x40AC0+0xe, APTR & 0xF); orc.w16(0x40AC0+0x10, APTR >> 4)
+orc.w16(0x40570+0x143, 0x1111); orc.w16(0x40570+0x145, 0x1111)
 readers=set()
 def hook(uc, access, address, size, value, _):
     if 0x52c1a <= address <= 0x52c2a or 0x52c6a <= address <= 0x52cc0:
