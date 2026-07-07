@@ -6356,3 +6356,14 @@ category (addresses confirmed non-game by segment/opcode class):
     constant — the game's victory objects are identified by one exact
     table row, not by group. A definitive constant for the win logic;
     the count walk past `0xeee6` is the remaining read of this fn.
+
+  - **0xee97 RE-IDENTIFIED: the definition-count service, not the win
+    check.** The 0x3e2d compare is a SHIELD special-case (group 3,
+    variant 3 = 'shield' per the name chain) — the fn counts
+    same-definition items with shield-specific handling (the equip/
+    stack rules), and the old docs' "WIN_CONDITION_GEM_COUNT at 0ee97"
+    attribution is corrected: the win condition is a CALLER of
+    definition counting, not this fn itself. The Rust's win check
+    (gems_collected against WIN_GEMS) models the caller's semantics;
+    the shield special is the newly-found detail worth a wiring check
+    on shield stacking.
