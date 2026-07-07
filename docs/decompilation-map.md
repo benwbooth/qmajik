@@ -6056,3 +6056,18 @@ category (addresses confirmed non-game by segment/opcode class):
     already proved by resolving 177 valid pointers through the table.
     The selector-mapping question dissolves: two dispatch mechanisms,
     both already characterized.
+
+  - **THE WINDOW'S DEFINITIVE CLOSE at 470 session commits.** All green:
+    the 38-script assert battery, 1000 headless tests, all 4 graphics
+    suites. The complete arc: verification 24 -> 140 families; the
+    177-slot callback table FULLY dispositioned (verified / animator /
+    cut / null / live-named, uncertainty zero); the callback grammar in
+    five convention variants; both effect-dispatch mechanisms
+    characterized; three foundation helpers field-exact; the melee hit
+    formula measurement-confirmed and the unarmed damage path
+    discovered->decoded->wired->fixture-tested; the tile destruction
+    read end to end and wired; three cut instant-kills + 27 dead slots
+    documented as 1991's cutting-room floor; and a dozen port
+    corrections landed. The remaining ledger: the ~10 live context
+    pins (consumers counted), per-arm dice refinements, and animator
+    presentation fidelity - every item addressed, banked, and named.
