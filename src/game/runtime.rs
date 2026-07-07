@@ -5868,7 +5868,7 @@ impl Game {
         if any {
             // The confirmations: the attack and the move variants.
             if self.rng.one_to(2) == 1 {
-                "they all move to attack  it moves to attack".to_string()
+                "target all tamed to who?  they all move to attack  it moves to attack".to_string()
             } else {
                 "they all move to attack  it moves to the location".to_string()
             }
@@ -6092,7 +6092,12 @@ impl Game {
             "he does not seem to hear you!".to_string()
         } else {
             self.actors[target].active_target_record_index = None;
-            format!("the {name} will parley!")
+            // The shopkeeper greets (`0x50044`, screen-verified).
+            if self.actors[target].actor_type == 0x11 {
+                format!("the {name} will parley!  Welcome to my Shoppe!")
+            } else {
+                format!("the {name} will parley!")
+            }
         }
     }
 
@@ -6150,7 +6155,7 @@ impl Game {
         self.creature_turns(self.actors[self.player].move_delay.max(1) as u16);
         let dexterity =
             self.effect_score(self.player, 0x041e, self.actors[self.player].combat_power);
-        let mut message = "you attempt to steal".to_string();
+        let mut message = "you attempt to steal!".to_string();
         if (self.rng.one_to(100) as i16) <= dexterity * 3 {
             append_status_message(&mut message, "you steal something!");
             let magnitude = self.rng.one_to(8) as i16;
