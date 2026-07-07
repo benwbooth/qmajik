@@ -8400,10 +8400,10 @@ impl Game {
                     );
                 }
             }
-            // Pool tiles (word6 == 6, the mapgen's cleanup writes):
-            // entering one wets the feet (`0x50799`); the deeper pool
-            // mechanics (item loss `slips from sight in the pool`,
-            // liquid breathing) are the pinned reads.
+            // The pool handler (`0x2AA27`): `you are in a pool!` + a
+            // depth roll — 1 feet wet, 2 knees wet, deeper submerges
+            // (`fortunately you can breathe liquids!` when blessed; a
+            // pack tug can steal an item into the water).
             if self
                 .map
                 .tile_cell(Position {
@@ -8413,7 +8413,25 @@ impl Game {
                 .map(|cell| cell.word6)
                 == Some(6)
             {
-                append_status_message(&mut message, "your feet get wet");
+                append_status_message(&mut message, "you are in a pool!");
+                match self.rng.one_to(3) {
+                    1 => append_status_message(&mut message, "your feet get wet"),
+                    2 => append_status_message(&mut message, "your knees get wet"),
+                    _ => {
+                        append_status_message(&mut message, "fortunately you can breathe liquids!");
+                        if self.rng.one_to(10) == 1 {
+                            if let Some(item) = self.inventory.pop() {
+                                append_status_message(
+                                    &mut message,
+                                    &format!(
+                                        "you feel a tug on your pack!  the {} slips from sight in the pool",
+                                        item.display_name()
+                                    ),
+                                );
+                            }
+                        }
+                    }
+                }
             }
             // Stepping onto a trap (kind-8 item) springs it: it strikes the player for
             // its potency and is consumed.
