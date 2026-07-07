@@ -1146,6 +1146,8 @@ pub fn run(source_dir: impl AsRef<Path>, scale: u32) -> Result<(), String> {
             Stage::Status => session.render_status(&mut fb),
             Stage::Play => session.render(&mut fb),
             Stage::CastMenu => session.render_cast_menu(&mut fb),
+            // Name entry draws over the play screen (the prompt line).
+            Stage::NameEntry => session.render(&mut fb),
             Stage::GameOver => session.render_game_over(&mut fb),
         }
         display.present(&fb)?;
