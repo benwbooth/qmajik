@@ -6313,3 +6313,16 @@ category (addresses confirmed non-game by segment/opcode class):
     the enumerated addresses for pixel-exact work. The animator
     dimension: 3 scenes wired distinctly, 6 sparkles exact, 8 wrappers
     covered by the shared layer.
+
+  - **Handoff at 522 session commits, all green.** Every dimension
+    mapped end to end: terrain byte-identical; calendar, hunger,
+    combat (both damage paths), social economy, pools, features,
+    messages, commands, callbacks (100% named), and now the animators
+    (17/17 classified: 3 wired scenes, 6 exact sparkles, 8 covered
+    wrappers). The verified core: 144+ families through the oracle,
+    the live screens, the roll-stubbed matrices, and the state
+    assertions. The port preserves two original bugs, the unclamped-hp
+    quirk, and documents 30 cut slots. What any future cycle inherits:
+    per-scene pixel parameters at enumerated addresses, the farheap
+    harness note for the machinery pins, and a method proven across
+    five hundred twenty-two consecutive tested pushes.
