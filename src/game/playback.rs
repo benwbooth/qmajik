@@ -18,8 +18,13 @@ use crate::game::sound::{OriginalSoundEffect, PcSpeakerEvent};
 /// re-queue through [`SpeakerAudio::pump`] each frame.
 pub struct SpeakerAudio {
     queue: Option<AudioQueue<i16>>,
-    /// A gaplessly-looping tune (the title drone): re-queued by `pump`
-    /// whenever the device queue runs low.
+    /// The device's ACTUAL output rate. The synth generates at
+    /// [`SAMPLE_RATE`]; if the device opened at a different rate, PCM must be
+    /// resampled or it plays at the wrong pitch/speed (rodio resampled for us;
+    /// SDL's AudioQueue does not).
+    device_freq: u32,
+    /// A gaplessly-looping tune (the title drone), already at `device_freq`:
+    /// re-queued by `pump` whenever the device queue runs low.
     loop_pcm: Option<Vec<i16>>,
     /// Advances per effect so successive noise bursts don't reuse the same
     /// pseudo-random stream (the original reseeded from the live game RNG).
@@ -27,11 +32,12 @@ pub struct SpeakerAudio {
 }
 
 impl SpeakerAudio {
-    /// Open the default audio device (mono, the synth sample rate) from the
-    /// SHARED SDL context — SDL forbids a second context, so this must be the
-    /// same `Sdl` the window uses. A missing device degrades to silence.
+    /// Open the default audio device (mono) from the SHARED SDL context — SDL
+    /// forbids a second context, so this must be the same `Sdl` the window
+    /// uses. A missing device degrades to silence. We request [`SAMPLE_RATE`]
+    /// but honour whatever the device actually opens at (`device_freq`).
     pub fn new(sdl: &Sdl) -> Self {
-        let queue = (|| {
+        let opened = (|| {
             let audio = sdl.audio().ok()?;
             let spec = AudioSpecDesired {
                 freq: Some(SAMPLE_RATE as i32),
@@ -40,13 +46,39 @@ impl SpeakerAudio {
             };
             let queue = audio.open_queue::<i16, _>(None, &spec).ok()?;
             queue.resume();
-            Some(queue)
+            let freq = queue.spec().freq.max(1) as u32;
+            Some((queue, freq))
         })();
+        let (queue, device_freq) = match opened {
+            Some((q, f)) => (Some(q), f),
+            None => (None, SAMPLE_RATE),
+        };
         Self {
             queue,
+            device_freq,
             loop_pcm: None,
             seed: 0x51ee_d,
         }
+    }
+
+    /// Resample synth PCM (at [`SAMPLE_RATE`]) to the device's rate. A no-op
+    /// when they match; a simple linear resample otherwise — ample for the
+    /// square/noise PC-speaker timbre.
+    fn to_device_rate(&self, pcm: Vec<i16>) -> Vec<i16> {
+        if self.device_freq == SAMPLE_RATE || pcm.is_empty() {
+            return pcm;
+        }
+        let out_len = (pcm.len() as u64 * self.device_freq as u64 / SAMPLE_RATE as u64) as usize;
+        let mut out = Vec::with_capacity(out_len);
+        for i in 0..out_len {
+            let src = i as f64 * SAMPLE_RATE as f64 / self.device_freq as f64;
+            let j = src as usize;
+            let frac = src - j as f64;
+            let a = pcm[j.min(pcm.len() - 1)] as f64;
+            let b = pcm[(j + 1).min(pcm.len() - 1)] as f64;
+            out.push((a + (b - a) * frac).round() as i16);
+        }
+        out
     }
 
     /// Keep the looping tune fed: call once per frame. Re-queues the loop
@@ -71,7 +103,7 @@ impl SpeakerAudio {
                 pcm.pop();
             }
             if !pcm.is_empty() {
-                self.loop_pcm = Some(pcm);
+                self.loop_pcm = Some(self.to_device_rate(pcm));
                 self.pump();
             }
         }
@@ -87,7 +119,7 @@ impl SpeakerAudio {
             pcm.pop();
         }
         if !pcm.is_empty() {
-            self.loop_pcm = Some(pcm);
+            self.loop_pcm = Some(self.to_device_rate(pcm));
             self.pump();
         }
     }
@@ -101,7 +133,7 @@ impl SpeakerAudio {
             if let Some(effect) = OriginalSoundEffect::from_selector(selector) {
                 let seed = self.next_seed();
                 let pcm = synthesize_events(&effect.events(), seed);
-                self.queue_pcm(&pcm);
+                self.queue_pcm(pcm);
             }
         }
         let mut pcm = crate::game::mml::synth(notes);
@@ -109,7 +141,7 @@ impl SpeakerAudio {
             pcm.pop();
         }
         if !pcm.is_empty() {
-            self.loop_pcm = Some(pcm);
+            self.loop_pcm = Some(self.to_device_rate(pcm));
             self.pump();
         }
     }
@@ -133,7 +165,7 @@ impl SpeakerAudio {
     pub fn play_events(&mut self, events: &[PcSpeakerEvent]) {
         let seed = self.next_seed();
         let pcm = synthesize_events(events, seed);
-        self.queue_pcm(&pcm);
+        self.queue_pcm(pcm);
     }
 
     /// Play the effect for a sound selector (`0..=20`); no-op for unknown ones.
@@ -149,17 +181,18 @@ impl SpeakerAudio {
         self.play_events(&events);
     }
 
-    fn queue_pcm(&self, pcm: &[i16]) {
+    /// Resample synth PCM (at [`SAMPLE_RATE`]) to the device rate and queue it.
+    fn queue_pcm(&self, pcm: Vec<i16>) {
         if pcm.is_empty() {
             return;
         }
         if let Some(queue) = &self.queue {
             // Bound the backlog: a burst of hits must not build seconds of
             // queued beeps (the original's speaker just retriggers).
-            if (queue.size() as usize) > SAMPLE_RATE as usize {
+            if (queue.size() as usize) > self.device_freq as usize {
                 return;
             }
-            let _ = queue.queue_audio(pcm);
+            let _ = queue.queue_audio(&self.to_device_rate(pcm));
         }
     }
 }
