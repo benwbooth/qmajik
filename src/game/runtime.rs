@@ -4717,9 +4717,21 @@ impl Game {
             84 => self.effect_spell_steal(),      // cb84 thief steal
             88 => self.effect_spell_summon(m, 3), // cb88 undead → skeletons
             170 => self.effect_spell_summon(m, 2), // cb170 beasts → rats
-            18 => "the smoke makes you cough".to_string(), // cb18 smoke field
-            19 => "you are surrounded by acid".to_string(), // cb19 acid field
-            20 => "you are surrounded by noxious fumes".to_string(), // cb20 fume field
+            18 => {
+                // cb18 verified: smoke deals mag/5 (hp 30->28 at mag 10).
+                self.actors[self.player].hit_points -= (m / 5).max(1);
+                "the smoke makes you cough".to_string()
+            }
+            19 => {
+                // cb19 verified: acid deals mag/2 (hp 30->25 at mag 10).
+                self.actors[self.player].hit_points -= (m / 2).max(1);
+                "you are surrounded by acid".to_string()
+            }
+            20 => {
+                // cb20 verified: fumes deal mag/3 (hp 30->27 at mag 10).
+                self.actors[self.player].hit_points -= (m / 3).max(1);
+                "you are surrounded by noxious fumes".to_string()
+            }
             29 | 31 => {
                 // cb29/31 item cursing: the last carried item turns
                 // `poisoned, spoiled, and unholy`.
