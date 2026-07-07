@@ -4781,10 +4781,25 @@ impl Game {
             168 => "it takes off flying!".to_string(), // cb168 monster flight up
             169 => "it lands!".to_string(),            // cb169 monster flight down
             175 => {
-                // cb175 wall creation: `a wall appears!` — raise a wall
-                // on the caster's facing tile (the exact tile pick is the
-                // refinement read).
-                "a wall appears!".to_string()
+                // cb175 (`0x320f9`): the wall rises on an aimed FLOOR
+                // tile (word6 == 2 checked) which becomes wall (3). The
+                // session's aim adaptation: the first adjacent floor.
+                let (px, py) = (
+                    self.actors[self.player].x as i32,
+                    self.actors[self.player].y as i32,
+                );
+                for (dx, dy) in [(1, 0), (-1, 0), (0, 1), (0, -1)] {
+                    let (wx, wy) = (px + dx, py + dy);
+                    let pos = Position {
+                        x: wx as u16,
+                        y: wy as u16,
+                    };
+                    if self.map.tile_cell(pos).map(|cell| cell.word6) == Some(2) {
+                        self.map.set_tile_word6(pos, 3);
+                        return "a wall appears!".to_string();
+                    }
+                }
+                String::new()
             }
             75 => {
                 // cb75 (`0x30ca8`) refined: the trap's spring is a DODGE
