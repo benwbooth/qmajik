@@ -1681,10 +1681,12 @@ mod tests {
             tiles: Vec::new(),
             sprites: Vec::new(),
             layout: ViewportLayout {
-                origin_x: 0,
-                origin_y: 0,
-                cols: 32,
-                rows: 20,
+                // The decoded play-screen geometry: one-cell margins,
+                // 16 map rows (074e:030b + the mode block).
+                origin_x: 8,
+                origin_y: 8,
+                cols: 31,
+                rows: 16,
                 tile_width: 8,
                 tile_height: 8,
             },
