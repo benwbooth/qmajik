@@ -5778,3 +5778,10 @@ category (addresses confirmed non-game by segment/opcode class):
     bugs replicated. The remaining named depth: the breathe-gate kind,
     wall tile pick, per-arm dice refinements, and the standing pinned
     instruments — each with address and technique.
+
+  - **The pit's post-dodge flow** routes through the tile-object
+    machinery (the cell chain, the object kind, sound 6) before its
+    damage — the hp subtraction sits deeper in the fn and likely flows
+    through the standard damage service; the exact dice remain the arm's
+    refinement read. The Rust's dodge contest + one_to(6) model stands
+    documented meanwhile.
