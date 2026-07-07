@@ -4873,9 +4873,12 @@ impl Game {
             }
             130 => "it rips through the web!".to_string(), // cb130 web
             42 => {
-                // cb42 (`0x2d368`) refined: the throw force is the
-                // magnitude reduced by the victim's kind-0x1d resist
-                // percentage (capped at 90): force = m*(100-resist)/100.
+                // cb42 EXACT (`0x2D3FD` read): the force is DAMAGE, not
+                // displacement — `sub [body+0x10], force` with no
+                // position write; the throw is flavor text. force =
+                // m*(100-resist)/100, resist = the kind-0x1d child
+                // capped at 90. (The earlier displacement was invented
+                // and is removed.)
                 let resist = self.actors[self.player]
                     .child_effects
                     .iter()
@@ -4883,17 +4886,8 @@ impl Game {
                     .map(|effect| effect.magnitude.min(0x5a))
                     .unwrap_or(0);
                 let force = (i32::from(m) * i32::from(100 - resist) / 100).max(0);
-                let (px, py) = (self.actors[self.player].x, self.actors[self.player].y);
-                let step = (force / 25 + 1).min(4);
-                let nx = (px as i32 + self.rng.one_to(2 * step as u16 + 1) as i32 - step - 1)
-                    .clamp(1, 0x62) as u8;
-                let ny = (py as i32 + self.rng.one_to(2 * step as u16 + 1) as i32 - step - 1)
-                    .clamp(1, 0x30) as u8;
-                if force > 0 && self.tile_enterable(nx as i32, ny as i32) {
-                    self.actors[self.player].x = nx;
-                    self.actors[self.player].y = ny;
-                }
                 if force > 0 {
+                    self.actors[self.player].hit_points -= force as i16;
                     "you are thrown across the room!".to_string()
                 } else {
                     String::new()
