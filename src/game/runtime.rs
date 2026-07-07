@@ -2285,24 +2285,22 @@ impl Game {
                     def,
                     magnitude,
                 );
-                // The item factory's depth-gated attachment (`0xE661`): an
-                // operable container rolls `one_to(100)` vs the depth and,
-                // at `one_to(20) < 11` (55%), gains a {kind 0x57 lock — the
-                // operate chain's lock role pinned at `0x18150`} child;
-                // the code-0x413 property word matches the decoded record.
-                if matches!(def.glyph, 0x26 | 0x7b)
-                    && (game.rng.one_to(100) as i16) < depth
-                    && game.rng.one_to(20) < 11
-                {
+                // Corrected by the raw read (`0xE644..0xE65D`): the
+                // `one_to(100)` vs depth gates the lock's EXISTENCE; the
+                // `one_to(20)` roll selects its MAGNITUDE — < 11 -> 250
+                // (0xfa), else 219 (0xdb) — and the child kind is 0x55
+                // (not 0x57), code 0x413.
+                if matches!(def.glyph, 0x26 | 0x7b) && (game.rng.one_to(100) as i16) < depth {
+                    let strength = if game.rng.one_to(20) < 11 { 250 } else { 219 };
                     item.child_effects.push(StackableItemChildEffectRecord {
                         next_child_effect_record: None,
                         previous_child_effect_record: None,
-                        effect_kind: 0x0057,
+                        effect_kind: 0x0055,
                         callback_selector: 0,
                         effect_flags: 0,
                         effect_code: 0x0413,
                         effect_parameter: 0,
-                        effect_magnitude: 1,
+                        effect_magnitude: strength,
                     });
                 }
                 game.floor_items.push((x, y, item));
@@ -5616,7 +5614,7 @@ impl Game {
     }
 
     /// The `operate` command (`0x180B1`): finds the on-tile (or adjacent)
-    /// operable item (chest/cover); a kind-0x57 LOCK child gates it — a key
+    /// operable item (chest/cover); a kind-0x55 LOCK child gates it — a key
     /// in the pack unlocks (`you use the key in your hand` / `you unlock
     /// it!`, `4ba1:0x2da/0x2f7`), a picklock works only for a Thief
     /// (`you use the picklock in your hand`, `not being a Thief, you have
@@ -5637,7 +5635,7 @@ impl Game {
             .2
             .child_effects
             .iter()
-            .any(|effect| effect.effect_kind == 0x0057);
+            .any(|effect| effect.effect_kind == 0x0055);
         if locked {
             let has_key = self.inventory.iter().any(|item| item.name.contains("key"));
             let has_picklock = self
