@@ -5241,3 +5241,12 @@ category (addresses confirmed non-game by segment/opcode class):
     table's true indexer remains unlocated (computed addressing, same
     class as the calendar strings before triangulation; the read-hook
     instrument applies).
+
+  - **Piety harness paradox recorded.** The retf at `0x6862` pops the
+    correct `1000:d76a` return (stack verified by dump), RET_FLAT is
+    `0xFFFF0` (no collision), yet the traced execution never lands at
+    `0x1d76a` and call_far returns without an exception — consistent
+    with the 3M instruction budget being consumed in an out-of-range
+    spin after the return. NEXT INSTRUMENT: an unconditional single-step
+    PC log (no range filter, ring buffer of the last 50) to see where
+    the budget drains; the tier trace is one healthy return away.
