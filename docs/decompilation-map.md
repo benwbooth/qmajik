@@ -6113,3 +6113,13 @@ category (addresses confirmed non-game by segment/opcode class):
     page write). Everything else in the effect, combat, social,
     calendar, terrain, message, and command dimensions is decoded,
     implemented, and either verified or dispositioned with evidence.
+
+  - **The window's crown at 481: the recruitment fires live.** The
+    give flow verified end to end (item listed, picked, given), the
+    thanks ladder heard rung by rung (mutters -> helps -> joins), and
+    the decoded joins-condition (value >= gap*50) confirmed through
+    the original's running parley screen. With this the social economy
+    stands verified from brush-off to recruitment - the deepest
+    decoded formula in the port proven in action. 143 families; the
+    ledger: the per-arm dice remainder, the animator fidelity pass,
+    and the shop-room state synthesis.
