@@ -5564,3 +5564,12 @@ category (addresses confirmed non-game by segment/opcode class):
     given-item kind check vs 0xe (`0x298DA` — the give-coins branch).
     Extracting the table's targets maps each key to its handler and its
     si delta — the remaining read of the disposition thread.
+
+  - **The parley action map extracted (cs 0x2844, table 0x13bb).**
+    ESC->0x2981f (leave), a-sneak->0x298d3, b-buy->0x29ff3,
+    c-credit->0x2a548, g-give->0x29b7a, i-info->0x29899,
+    r-ripoff->0x29989, s-sell->0x2a266, w-wheedle->0x29fc6. Both
+    located disposition writes (0x2991d, 0x29963) sit inside the
+    INFORMATION handler — asking for information sours the disposition
+    (`it snarls, hummph..I've told you too much`). Each handler's body
+    is now enumerable for the per-action decode.
