@@ -28,7 +28,7 @@ def run(mag):
         prints.append(f"crash:{type(e).__name__}")
     return prints, orc.r16(BODY+0x10)
 
-for name, fn in (("smoke", 0x2c445), ("acid", 0x2c8bc), ("fumes", 0x2cb66)):
+for name, fn in (("freeze110", 0x1fbb8), ("freeze112", 0x1fb32), ("burn43", 0x2d73f), ("frost45", 0x2c2f2)):
     run.target = fn
     for seed in (1, 4, 7):
         run.seed = seed
