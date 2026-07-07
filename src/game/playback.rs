@@ -1,111 +1,105 @@
 //! Live PC-speaker playback: synthesize each sound effect ON THE FLY when the
-//! game triggers it and stream the samples straight to the audio device via
-//! rodio/cpal. Nothing is pre-rendered or read from disk during play — the WAV
-//! export in `main.rs` is only a dev/verification tool.
+//! game triggers it and stream the samples through SDL2's audio queue (the
+//! same SDL context the window uses — one cross-platform backend for both).
+//! Nothing is pre-rendered or read from disk during play — the WAV export in
+//! `main.rs` is only a dev/verification tool.
 //!
-//! Feature-gated behind `audio` so the pure-Rust synthesis core
-//! ([`crate::game::audio`]) still builds and tests without system audio libs.
+//! The queue SERIALIZES sounds — one voice, each effect playing to completion
+//! before the next — exactly the original PC speaker's behavior (its sounds
+//! block; they never mix).
 
-use rodio::buffer::SamplesBuffer;
-use rodio::{OutputStream, OutputStreamHandle, Sink, Source};
+use sdl2::audio::{AudioQueue, AudioSpecDesired};
 
 use crate::game::audio::{synthesize_events, SAMPLE_RATE};
 use crate::game::sound::{OriginalSoundEffect, PcSpeakerEvent};
 
-/// Holds the output device handle. Effects are fire-and-forget and mix together,
-/// matching how the original just kicked the speaker and moved on.
+/// The single-voice speaker: one SDL audio queue; effects append, loops
+/// re-queue through [`SpeakerAudio::pump`] each frame.
 pub struct SpeakerAudio {
-    stream: Option<(OutputStream, OutputStreamHandle)>,
+    queue: Option<AudioQueue<i16>>,
+    /// A gaplessly-looping tune (the title drone): re-queued by `pump`
+    /// whenever the device queue runs low.
+    loop_pcm: Option<Vec<i16>>,
     /// Advances per effect so successive noise bursts don't reuse the same
     /// pseudo-random stream (the original reseeded from the live game RNG).
     seed: u32,
-    /// A dedicated sink for a continuously-looping effect (the title drone), so it
-    /// can be stopped on a keypress — mirroring the original's title wait loop
-    /// (`sound(0x12); if no key -> replay`), which drones gaplessly until a key.
-    loop_sink: Option<Sink>,
 }
 
 impl SpeakerAudio {
-    /// Open the default output device. Returns a silent instance if none is
-    /// available (headless/no-audio), so callers never have to special-case it.
+    /// Open the default audio device (mono, the synth sample rate). A missing
+    /// device degrades to silence, never to a failure.
     pub fn new() -> Self {
+        let queue = sdl2::init().ok().and_then(|sdl| {
+            let audio = sdl.audio().ok()?;
+            let spec = AudioSpecDesired {
+                freq: Some(SAMPLE_RATE as i32),
+                channels: Some(1),
+                samples: None,
+            };
+            let queue = audio.open_queue::<i16, _>(None, &spec).ok()?;
+            queue.resume();
+            Some(queue)
+        });
         Self {
-            stream: OutputStream::try_default().ok(),
+            queue,
+            loop_pcm: None,
             seed: 0x51ee_d,
-            loop_sink: None,
         }
     }
 
-    /// Start a gaplessly-looping effect (the title drone, selector 0x12). Replaces
-    /// any current loop. The synthesized buffer is trimmed of trailing silence so
-    /// the repeat has no seam.
+    /// Keep the looping tune fed: call once per frame. Re-queues the loop
+    /// body whenever less than one iteration remains buffered.
+    pub fn pump(&mut self) {
+        let (Some(queue), Some(pcm)) = (&self.queue, &self.loop_pcm) else {
+            return;
+        };
+        if (queue.size() as usize) < pcm.len() * 2 {
+            let _ = queue.queue_audio(pcm);
+        }
+    }
+
+    /// Start a gaplessly-looping effect (the title drone, selector 0x12).
+    /// Replaces any current loop.
     pub fn start_loop(&mut self, selector: u16) {
         self.stop_loop();
-        let Some(effect) = OriginalSoundEffect::from_selector(selector) else {
-            return;
-        };
-        let seed = self.next_seed();
-        let Some((_, handle)) = &self.stream else {
-            return;
-        };
-        let mut pcm = synthesize_events(&effect.events(), seed);
-        while pcm.last() == Some(&0) {
-            pcm.pop();
-        }
-        if pcm.is_empty() {
-            return;
-        }
-        if let Ok(sink) = Sink::try_new(handle) {
-            let source = SamplesBuffer::new(1, SAMPLE_RATE, pcm)
-                .convert_samples::<f32>()
-                .repeat_infinite();
-            sink.append(source);
-            self.loop_sink = Some(sink);
+        if let Some(effect) = OriginalSoundEffect::from_selector(selector) {
+            let seed = self.next_seed();
+            let mut pcm = synthesize_events(&effect.events(), seed);
+            while pcm.last() == Some(&0) {
+                pcm.pop();
+            }
+            if !pcm.is_empty() {
+                self.loop_pcm = Some(pcm);
+                self.pump();
+            }
         }
     }
 
-    /// Start a gaplessly-looping tune from an explicit `(freq_hz, dur_s)` note list
-    /// (the BASIC-`PLAY`-style synth in [`crate::game::mml`]) — used for the title
-    /// drone so its tempo is exact. Replaces any current loop.
+    /// Start a gaplessly-looping tune from an explicit `(freq_hz, dur_s)` note
+    /// list (the BASIC-`PLAY`-style synth in [`crate::game::mml`]) — used for
+    /// the title drone so its tempo is exact. Replaces any current loop.
     pub fn start_loop_notes(&mut self, notes: &[(f32, f32)]) {
         self.stop_loop();
-        let Some((_, handle)) = &self.stream else {
-            return;
-        };
         let mut pcm = crate::game::mml::synth(notes);
         while pcm.last() == Some(&0) {
             pcm.pop();
         }
-        if pcm.is_empty() {
-            return;
-        }
-        if let Ok(sink) = Sink::try_new(handle) {
-            let source = SamplesBuffer::new(1, SAMPLE_RATE, pcm)
-                .convert_samples::<f32>()
-                .repeat_infinite();
-            sink.append(source);
-            self.loop_sink = Some(sink);
+        if !pcm.is_empty() {
+            self.loop_pcm = Some(pcm);
+            self.pump();
         }
     }
 
-    /// The title sequence on ONE sink (the PC speaker is single-voice
-    /// and each original sound BLOCKS): the one-shots play in order and
-    /// the drone begins only after they finish, then loops gaplessly.
+    /// The title sequence: the one-shots play in order and the drone begins
+    /// only after they finish, then loops gaplessly — the queue serializes
+    /// them naturally (the speaker is single-voice).
     pub fn play_sequence_then_loop_notes(&mut self, selectors: &[u16], notes: &[(f32, f32)]) {
         self.stop_loop();
-        let Some((_, handle)) = &self.stream else {
-            return;
-        };
-        let Ok(sink) = Sink::try_new(handle) else {
-            return;
-        };
         for &selector in selectors {
             if let Some(effect) = OriginalSoundEffect::from_selector(selector) {
                 let seed = self.next_seed();
                 let pcm = synthesize_events(&effect.events(), seed);
-                if !pcm.is_empty() {
-                    sink.append(SamplesBuffer::new(1, SAMPLE_RATE, pcm).convert_samples::<f32>());
-                }
+                self.queue_pcm(&pcm);
             }
         }
         let mut pcm = crate::game::mml::synth(notes);
@@ -113,19 +107,17 @@ impl SpeakerAudio {
             pcm.pop();
         }
         if !pcm.is_empty() {
-            sink.append(
-                SamplesBuffer::new(1, SAMPLE_RATE, pcm)
-                    .convert_samples::<f32>()
-                    .repeat_infinite(),
-            );
+            self.loop_pcm = Some(pcm);
+            self.pump();
         }
-        self.loop_sink = Some(sink);
     }
 
-    /// Stop the looping effect, if any (e.g. the title drone on a keypress).
+    /// Stop the looping effect, if any (e.g. the title drone on a keypress),
+    /// and cut whatever is still queued.
     pub fn stop_loop(&mut self) {
-        if let Some(sink) = self.loop_sink.take() {
-            sink.stop();
+        self.loop_pcm = None;
+        if let Some(queue) = &self.queue {
+            queue.clear();
         }
     }
 
@@ -134,11 +126,12 @@ impl SpeakerAudio {
         self.seed
     }
 
-    /// Synthesize `events` now and stream them; returns immediately.
+    /// Synthesize `events` now and queue them; returns immediately (the
+    /// device plays the queue in order).
     pub fn play_events(&mut self, events: &[PcSpeakerEvent]) {
         let seed = self.next_seed();
         let pcm = synthesize_events(events, seed);
-        self.stream_pcm(pcm);
+        self.queue_pcm(&pcm);
     }
 
     /// Play the effect for a sound selector (`0..=20`); no-op for unknown ones.
@@ -154,13 +147,17 @@ impl SpeakerAudio {
         self.play_events(&events);
     }
 
-    fn stream_pcm(&self, pcm: Vec<i16>) {
+    fn queue_pcm(&self, pcm: &[i16]) {
         if pcm.is_empty() {
             return;
         }
-        if let Some((_, handle)) = &self.stream {
-            let source = SamplesBuffer::new(1, SAMPLE_RATE, pcm).convert_samples::<f32>();
-            let _ = handle.play_raw(source);
+        if let Some(queue) = &self.queue {
+            // Bound the backlog: a burst of hits must not build seconds of
+            // queued beeps (the original's speaker just retriggers).
+            if (queue.size() as usize) > SAMPLE_RATE as usize {
+                return;
+            }
+            let _ = queue.queue_audio(pcm);
         }
     }
 }

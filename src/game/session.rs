@@ -1319,6 +1319,7 @@ pub fn run(source_dir: impl AsRef<Path>, scale: u32) -> Result<(), String> {
 
     'game: loop {
         session.sync_log();
+        audio.pump();
         match session.stage {
             Stage::Title => session.render_title(&mut fb),
             Stage::Menu => session.render_menu(&mut fb),
@@ -1813,6 +1814,47 @@ mod tests {
         // The level has the player + creatures; gems arrive only
         // through the item tables (group 7 variant 1), never scattered.
         assert!(session.game.actors.len() > 1);
+    }
+
+    #[test]
+    fn elemental_fight_session_steps_terminate() {
+        use crate::game::monsters::MONSTER_FAMILIES;
+        use crate::game::runtime::ActorRecord;
+        // The reported lockup after 'the earth elemental hits you':
+        // drive try_step + sync_log through a lethal adjacent fight.
+        let Ok(mut session) = Session::load("original/game/qmajik") else {
+            return; // resource dir absent in some CI contexts
+        };
+        session.stage = Stage::Play;
+        let fam = MONSTER_FAMILIES
+            .iter()
+            .position(|f| f.variants.iter().any(|v| v.name == "earth elemental"))
+            .expect("elemental family");
+        let var = MONSTER_FAMILIES[fam]
+            .variants
+            .iter()
+            .position(|v| v.name == "earth elemental")
+            .unwrap();
+        let (px, py) = (session.game.player().x, session.game.player().y);
+        let tmpl = MONSTER_FAMILIES[fam].variants[var];
+        let mut m = ActorRecord::at(px + 1, py, fam as u8);
+        m.actor_variant = var as u8;
+        m.hit_points = 500;
+        m.max_hit_points = 500;
+        m.to_hit = i16::from(tmpl.to_hit);
+        m.attack_damage = i16::from(tmpl.damage);
+        m.move_delay = tmpl.move_delay;
+        m.state_flags = 0x1;
+        m.active_target_record_index = Some(0);
+        session.game.actors.push(m);
+        for turn in 0..60 {
+            let _ = session.try_step(0, 1);
+            session.sync_log();
+            if session.game.player().hit_points <= 0 {
+                break;
+            }
+            assert!(turn < 59, "the fight should end within 60 turns");
+        }
     }
 
     #[test]

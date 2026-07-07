@@ -12146,6 +12146,42 @@ mod tests {
     }
 
     #[test]
+    fn earth_elemental_adjacent_step_terminates() {
+        // The reported lockup: 'the earth elemental hits you' then a
+        // hang. The elemental (family 16 'elementals', the 0xdb glyph
+        // variant) adjacent, the player steps elsewhere — must return.
+        let mut game = Game::new_level(0x1234);
+        let (dx, dy) = open_dir(&game).expect("an open neighbour");
+        let (px, py) = (game.player().x as i32, game.player().y as i32);
+        let fam = MONSTER_FAMILIES
+            .iter()
+            .position(|f| f.variants.iter().any(|v| v.name == "earth elemental"))
+            .expect("elemental family");
+        let var = MONSTER_FAMILIES[fam]
+            .variants
+            .iter()
+            .position(|v| v.name == "earth elemental")
+            .unwrap();
+        let mut m = ActorRecord::at((px + dx) as u8, (py + dy) as u8, fam as u8);
+        m.actor_variant = var as u8;
+        let tmpl = MONSTER_FAMILIES[fam].variants[var];
+        m.hit_points = 200;
+        m.max_hit_points = 200;
+        m.to_hit = i16::from(tmpl.to_hit);
+        m.attack_damage = i16::from(tmpl.damage);
+        m.move_delay = tmpl.move_delay;
+        m.state_flags = 0x1;
+        m.active_target_record_index = Some(0);
+        game.actors.push(m);
+        for _ in 0..40 {
+            let _ = game.player_step(dx, dy);
+            if game.player().hit_points <= 0 {
+                break;
+            }
+        }
+    }
+
+    #[test]
     fn collecting_all_gems_wins() {
         let mut game = Game::new_level(0x1234);
         // Stage the 13th gem as a REAL floor item (group 7 variant 1 —
