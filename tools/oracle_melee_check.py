@@ -71,6 +71,12 @@ def dmg_run(dmg_score, prot):
         return 100 - orc.r16(BD+0x10)
     except Exception as e:
         return f"crash:{type(e).__name__}"
+# extended differential: mixed to-hit/dodge points
+for atk, dfn in ((15, 5), (25, 10), (5, 15)):
+    t = threshold(atk, dfn)
+    model = min(21, max(0, atk if atk else 3) - max(3, dfn if dfn else 3) + 6)
+    print(f"atk={atk} def={dfn}: measured {t}, model {model}")
+
 # the adjustment helper 1721:419a = 0x1B3AA: (defender, si) -> adjusted si
 def adj(si):
     orc = Oracle()
