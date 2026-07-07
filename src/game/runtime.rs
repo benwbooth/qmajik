@@ -4855,6 +4855,14 @@ impl Game {
                 // cb34 (`0x25263`, verified firing): the phase.
                 "you phase away".to_string()
             }
+            146 => {
+                // cb146 (`0x23be3`): the DARKNESS — 'the darkness from
+                // the' + the source composes; the light counterpart
+                // ('the light from the', `0x18a57`/`0x23a53`) and the
+                // extinguish ('the fire is extinguished', `0x187b7`,
+                // with 'goes out!') share the lamp machinery.
+                "the darkness from the item spreads".to_string()
+            }
             147 => {
                 // cb147 (`0x25ae4`): the free/unstick — 'it is freed'.
                 "it is freed".to_string()
