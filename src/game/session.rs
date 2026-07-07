@@ -1203,6 +1203,9 @@ pub fn run(source_dir: impl AsRef<Path>, scale: u32) -> Result<(), String> {
                 }
                 // Gameplay command keys (the game's number-key movement + commands).
                 (Stage::Play, Input::Key(c)) => {
+                    // The cinematics' ESC-break (`cmp ax,0x1b` in the
+                    // computed animators): any key skips lingering flashes.
+                    session.game.effect_flashes.clear();
                     if let Some((dx, dy)) = movement_key(c) {
                         play_effects(&mut audio, session.try_step(dx, dy));
                     } else {
