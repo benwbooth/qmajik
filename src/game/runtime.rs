@@ -10212,6 +10212,18 @@ impl Game {
         let adjacent = (px - cx).abs() <= 1 && (py - cy).abs() <= 1;
         if adjacent {
             let melee = self.resolve_melee(i, target, target_is_player);
+            // The monster's attack narrates (`0x50ae9` + `0x4c3e7`): every
+            // attempt announces 'the X takes a swing at you!'; a connect
+            // adds 'the X hits you'. No miss line exists in the binary —
+            // the swing alone IS the miss feedback.
+            if target_is_player {
+                let name = self.actor_display_name(i);
+                self.calendar_messages
+                    .push(format!("the {name} takes a swing at you!"));
+                if melee.hit {
+                    self.calendar_messages.push(format!("the {name} hits you"));
+                }
+            }
             if melee.hit {
                 self.actors[target].hit_points = melee.defender_hit_points_after;
                 if melee.calls_death_cleanup && !target_is_player {
