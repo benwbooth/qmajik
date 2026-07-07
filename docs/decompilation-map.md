@@ -5927,3 +5927,11 @@ category (addresses confirmed non-game by segment/opcode class):
     processing body. The remaining silence lives in that body's own
     gates (the object's descriptor flags); reading `0xECAC` once covers
     all three.
+
+  - **The tile worker's per-object gates (`0xE9DE`):** (1) the object's
+    +0x10 (code2 field) bit 0x10 = a skip flag; (2) find-child(object's
+    +0x14 chain, kind 0x56) — objects carry kind-0x56 PROTECTION
+    children that shield them from tile effects (the fireproof/
+    chill-proof class). The remaining per-object processing continues
+    past these gates; the trio's full behavior = the rest of the
+    0xE9DE..0xEC91 body.
