@@ -337,13 +337,30 @@ impl Session {
     /// Top-left map cell of the viewport, keeping the player roughly centred and
     /// clamped to the map bounds.
     /// Push the current status into the scrolling log (once per new
-    /// message) — called each frame before rendering.
+    /// message) — called each frame before rendering. A turn's combined
+    /// status splits at the message seams (`append_status_message`
+    /// joins with two spaces): the original prints each message on its
+    /// own scrolled line.
     pub fn sync_log(&mut self) {
-        if !self.status.is_empty() && self.message_log.last() != Some(&self.status) {
-            self.message_log.push(self.status.clone());
-            if self.message_log.len() > 64 {
-                self.message_log.drain(..32);
-            }
+        if self.status.is_empty() {
+            return;
+        }
+        let lines: Vec<String> = self
+            .status
+            .split("  ")
+            .map(str::trim)
+            .filter(|line| !line.is_empty())
+            .map(str::to_string)
+            .collect();
+        if self.message_log.len() >= lines.len()
+            && self.message_log[self.message_log.len() - lines.len()..] == lines[..]
+        {
+            return; // already logged this status
+        }
+        self.message_log.extend(lines);
+        if self.message_log.len() > 64 {
+            let excess = self.message_log.len() - 64;
+            self.message_log.drain(..excess);
         }
     }
 
