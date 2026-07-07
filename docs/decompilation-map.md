@@ -6378,3 +6378,12 @@ category (addresses confirmed non-game by segment/opcode class):
     divert, the shield-stacking wiring check, the animator pixel
     parameters, and whatever future play surfaces — each with its
     instrument. Five hundred thirty-three consecutive tested pushes.
+
+  - **THE GEM IDENTIFIED: group 7, variant 1** (row `40ae:0x4150`,
+    glyph '*', value 11) — and the win fn's structure implies the
+    design: given a SHIELD-class reference (row 0x3e2d), it counts
+    GEM-definition items on the chain — the victory reads as gems
+    mounted on/with the shield (13 gems + the shield = the win
+    artifact). The two definitive rows anchor the whole win logic;
+    the crashed final probe's harness detail is banked for the next
+    round.
