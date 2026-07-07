@@ -37,12 +37,8 @@ def run(seed):
         o.call_far(0x2B079, [ACT & 0xF, ACT >> 4, CH & 0xF, CH >> 4], cs=0x2844)
     except Exception as e:
         prints.append(f"crash:{type(e).__name__}")
-    return prints
+    return prints, hex(o.r16(ACT+0xc)), hex(o.r16(ACT+0xe))
 
-for seed in (1, 2, 3, 4, 5):
-    p = run(seed)
-    if p:
-        print(f"seed {seed}: {p}")
-        break
-else:
-    print("silent across seeds")
+for seed in (0x8123, 0x4567, 0xabc, 1, 2):
+    prints, tc, te = run(seed)
+    print(f"seed {seed:#x}: prints={prints}, target pair={tc}/{te}")
