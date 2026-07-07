@@ -6399,3 +6399,10 @@ category (addresses confirmed non-game by segment/opcode class):
     decoded, re-identified, measured at its boundary, and wired
     string-exact. 146 families; the loop's method vindicated at the
     game's own finish line.
+
+  - **The death line's consumer found:** 'you are dead, hit <esc> to
+    exit game' (0x4a0c8) is pushed at `0x10F02` inside a DS-0x45d5 fn —
+    the death-screen printer in the monster/death segment. The death
+    flow's execution verification (the player-hp<0 path firing this
+    exact line) is the instrumented next step, symmetric to the
+    victory's proof.
