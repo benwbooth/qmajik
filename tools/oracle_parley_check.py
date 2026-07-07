@@ -96,7 +96,7 @@ def run(alignment, mx=1, my=0, awareness=None):
     return prints
 
 # drive the menu actions through the live screen
-for key in ('a', 'w', 'i'):
+for key in ('g', 'b', 's', 'c'):
     run.feed = [ord(key)]
     out = run(0, awareness=0)
     print(f"action '{key}': prints={out}")

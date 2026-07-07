@@ -5771,8 +5771,9 @@ impl Game {
     /// item's table value in coins.
     pub fn parley_sell(&mut self, target: usize, item_index: usize) -> String {
         if self.actors[target].actor_type != 0x11 {
+            // Screen-verified: non-townsfolk return SILENTLY to the menu.
             self.creature_turns(self.actors[self.player].move_delay.max(1) as u16);
-            return "the monster ignores you".to_string();
+            return String::new();
         }
         if item_index >= self.inventory.len() {
             return "nothing chosen to give".to_string();
@@ -5796,7 +5797,8 @@ impl Game {
     pub fn parley_credit(&mut self, target: usize) -> String {
         self.creature_turns(self.actors[self.player].move_delay.max(1) as u16);
         if self.actors[target].actor_type != 0x11 {
-            return "the monster ignores you".to_string();
+            // Screen-verified: silent for non-townsfolk.
+            return String::new();
         }
         let balance = self.actors[target]
             .child_effects
