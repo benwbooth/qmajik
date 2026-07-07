@@ -707,7 +707,7 @@ fn exports_original_resource_sheets_to_pngs() {
             ("cga-hires-terrain.png".to_owned(), 131, 9, 6),
             ("cga-hires-pic-masks.png".to_owned(), 591, 134, 70),
             ("vga-terrain.png".to_owned(), 125, 23, 6),
-            ("vga-pic-masks.png".to_owned(), 1487, 274, 167),
+            ("vga-pic-masks.png".to_owned(), 1039, 274, 165),
         ]
     );
     for sheet in &sheets {

@@ -50,6 +50,9 @@ pub enum Stage {
     Status,
     /// The interactive gameplay viewport.
     Play,
+    /// The death screen (`0x10ecb`, execution-verified): 'you are dead,
+    /// hit <esc> to exit game' with the ESC-wait loop.
+    Dead,
     /// The cast command's selection prompts (`which book?` / `which page?` /
     /// `which spell?`).
     CastMenu,
@@ -287,6 +290,13 @@ impl Session {
         fb.draw_text(220, 452, "any key to return", WHITE);
     }
 
+    /// The death screen (`0x10ecb`, DS 0x45d5, execution-verified): the
+    /// lowercase notice and the ESC-wait.
+    pub fn render_dead(&self, fb: &mut Framebuffer) {
+        fb.clear(EGA_PALETTE[0]);
+        fb.draw_text(160, 160, "you are dead, hit <esc> to exit game", WHITE);
+    }
+
     /// The end screen shown after winning, dying, or quitting.
     pub fn render_game_over(&self, fb: &mut Framebuffer) {
         fb.clear(EGA_PALETTE[0]);
@@ -511,7 +521,9 @@ impl Session {
         // engine's shimmer), but that reads as the whole background changing every
         // step. Held on a single frame pending the map-gen RE (which also clarifies
         // which terrain codes actually animate vs. are static floor).
-        if self.game.player().hit_points <= 0 || self.game.won {
+        if self.game.player().hit_points <= 0 {
+            self.stage = Stage::Dead;
+        } else if self.game.won {
             self.stage = Stage::GameOver;
         }
         self.drain_sound_effects(step.sound_selectors)
@@ -579,7 +591,7 @@ impl Session {
                 self.status = outcome.message;
                 self.stage = Stage::Play;
                 if self.game.player().hit_points <= 0 {
-                    self.stage = Stage::GameOver;
+                    self.stage = Stage::Dead;
                 }
                 // A successful tame asks for the standoff distance next.
                 if let Some(prompt) = self.game.standoff_prompt() {
@@ -656,7 +668,7 @@ impl Session {
                 self.status = outcome.message;
                 self.stage = Stage::Play;
                 if self.game.player().hit_points <= 0 {
-                    self.stage = Stage::GameOver;
+                    self.stage = Stage::Dead;
                 }
                 self.drain_sound_effects(Vec::new())
             }
@@ -850,7 +862,7 @@ impl Session {
                 self.status = outcome.message;
                 self.stage = Stage::Play;
                 if self.game.player().hit_points <= 0 {
-                    self.stage = Stage::GameOver;
+                    self.stage = Stage::Dead;
                 }
                 self.drain_sound_effects(Vec::new())
             }
@@ -871,7 +883,7 @@ impl Session {
                 self.status = outcome.message;
                 self.stage = Stage::Play;
                 if self.game.player().hit_points <= 0 {
-                    self.stage = Stage::GameOver;
+                    self.stage = Stage::Dead;
                 }
                 self.drain_sound_effects(Vec::new())
             }
@@ -886,7 +898,7 @@ impl Session {
                 self.status = outcome.message;
                 self.stage = Stage::Play;
                 if self.game.player().hit_points <= 0 {
-                    self.stage = Stage::GameOver;
+                    self.stage = Stage::Dead;
                 }
                 self.drain_sound_effects(Vec::new())
             }
@@ -896,7 +908,7 @@ impl Session {
                 self.status = format!("summon monster: which one?  {}", outcome.message);
                 self.stage = Stage::Play;
                 if self.game.player().hit_points <= 0 {
-                    self.stage = Stage::GameOver;
+                    self.stage = Stage::Dead;
                 }
                 self.drain_sound_effects(Vec::new())
             }
@@ -909,7 +921,7 @@ impl Session {
                 self.status = outcome.message;
                 self.stage = Stage::Play;
                 if self.game.player().hit_points <= 0 {
-                    self.stage = Stage::GameOver;
+                    self.stage = Stage::Dead;
                 }
                 self.drain_sound_effects(Vec::new())
             }
@@ -922,7 +934,7 @@ impl Session {
                 self.status = outcome.message;
                 self.stage = Stage::Play;
                 if self.game.player().hit_points <= 0 {
-                    self.stage = Stage::GameOver;
+                    self.stage = Stage::Dead;
                 }
                 self.drain_sound_effects(Vec::new())
             }
@@ -936,7 +948,7 @@ impl Session {
                 self.cast_menu = None;
                 self.stage = Stage::Play;
                 if self.game.player().hit_points <= 0 {
-                    self.stage = Stage::GameOver;
+                    self.stage = Stage::Dead;
                 }
                 self.drain_sound_effects(Vec::new())
             }
@@ -1189,6 +1201,7 @@ pub fn run(source_dir: impl AsRef<Path>, scale: u32) -> Result<(), String> {
             Stage::CastMenu => session.render_cast_menu(&mut fb),
             // Name entry draws over the play screen (the prompt line).
             Stage::NameEntry => session.render(&mut fb),
+            Stage::Dead => session.render_dead(&mut fb),
             Stage::GameOver => session.render_game_over(&mut fb),
         }
         display.present(&fb)?;
