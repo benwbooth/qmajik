@@ -6554,3 +6554,13 @@ category (addresses confirmed non-game by segment/opcode class):
     holding its address and instrument. Five hundred eighty-eight
     consecutive tested pushes. The method: read the assembly first,
     verify against the bytes, never invent, record everything.
+
+  - **The queue's remaining composition (at ~104):** roughly half are
+    IT-VARIANTS of already-wired player lines ('is cursed', 'is
+    splashed', 'it resists paralyzation!', 'the monster cringes in
+    pain!') — the monster-side register the arms should emit when the
+    victim isn't the player; a systematic variant-aware message helper
+    covers them as one refactor. The rest: the composed/indirect 27
+    (built at runtime from parts), the pet-screen leftovers, and the
+    kernel service singles. The per-string hunt is done; what remains
+    is two refactors and a compose-tracer.
