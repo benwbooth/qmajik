@@ -5734,3 +5734,11 @@ category (addresses confirmed non-game by segment/opcode class):
     two original bugs replicated. The remaining depth is enumerated:
     per-arm refinement reads (dice/durations/tile picks) and the
     documented pinned mechanics — every one carrying its address.
+
+  - **The pool-record magnitudes come from the feature populator
+    (`0d01:172c`)** — the mapgen's stubbed object-subsystem call (the
+    star-center/feature placements) creates the pool effect records
+    with their depth magnitudes during generation. Reading `0d01:172c`'s
+    pool branch names the depth distribution and completes the pool
+    system; it also unlocks the remaining feature-population fidelity
+    (the one mapgen subsystem still stubbed in the oracle differential).
