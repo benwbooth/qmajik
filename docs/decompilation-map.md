@@ -5400,3 +5400,16 @@ category (addresses confirmed non-game by segment/opcode class):
     (`0xE825+`) is the one remaining read that names the spawned
     species and settles whether the lantern resolution was the true
     template or an artifact of the harness's count pollution.
+
+  - **VERDICT: the depth-75 populate hits an ORIGINAL OVERFLOW BUG.** The
+    positive-depth branch computes `variant_record = variants_base +
+    depth x 0x21` with NO bounds clamp (`0xE876..0xE886`; only the
+    negative-depth path consults the record's variant count at +9). At
+    the shipped depth 75, group-9 record 4's variant array overruns into
+    the neighboring item tables — landing deterministically on the
+    LANTERN record's bytes, which the creator then copies as a
+    "creature" template. The original's own bug defines the shipped
+    behavior: the depth-75 inline populate spawns lantern-bytes-as-a-
+    creature. The faithful correction: the Rust materialization must
+    replicate the overflow read (the lantern-record bytes interpreted
+    under the creature layout), not spawn random monsters.
