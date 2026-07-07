@@ -5346,3 +5346,14 @@ category (addresses confirmed non-game by segment/opcode class):
     identification goes through the runtime's own table decoder (the
     Rust already parses these bytes into MONSTER_FAMILIES); a Rust-side
     print of the entry at table offset 0x30af closes the comparison.
+
+  - **TWO creature tables distinguished.** The Rust's MONSTER_FAMILIES
+    decode from the encounter-definition records (flat `0x48E94`,
+    50-byte variants — stats/names/XP), while the spawner's template
+    chain lives in the OBJECT-system group table (`[40ae:0x4187]` group
+    9, stride-0x21 weighted records at `40ae:30af`). The same creatures,
+    two systems; the spawn differential's species match crosses between
+    them via a shared identity field (glyph/index) — the cross-mapping
+    read closes the comparison. This distinction also explains the
+    earlier "group 9 = the creature table, glyph '@'" note: that was the
+    OBJECT-side table.
