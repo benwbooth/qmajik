@@ -5962,15 +5962,53 @@ impl Game {
     /// blocks it ('you are levitated and cannot touch the ground'), an
     /// empty tile refuses ('nothing to touch here!'), and the search
     /// gropes ('you grope around on the floor').
-    /// `(g)et from pack` (`0x4c36a`): take an item out of a carried
-    /// container — 'taking item out of container'; 'nothing picked'
-    /// (`0x4c34d`) without one.
+    /// The player's alignment as its display name (the nibble bands).
+    pub fn player_alignment_name(&self) -> &'static str {
+        let nibble = variant_alignment_nibble(
+            self.actors[self.player].actor_type,
+            self.actors[self.player].actor_variant,
+        );
+        match nibble {
+            0..=2 => "good",
+            3..=5 => "neutral",
+            _ => "evil",
+        }
+    }
+
+    /// Is the player's hunger meter in the famished/hungry band
+    /// (`CONDITION: hungry`, the `0x5299f` flag)?
+    pub fn player_is_hungry(&self) -> bool {
+        self.actors[self.player]
+            .child_effects
+            .iter()
+            .find(|effect| effect.kind == ACTOR_DEATH_TAMED_STANDOFF_EFFECT_KIND)
+            .map(|effect| effect.magnitude < 0x28)
+            .unwrap_or(false)
+    }
+
+    /// `(g)et from pack` (`0x52b16`): 'Get what from pack?' — move an
+    /// item from the pack into hand. The gates: 'too hard to rummage in
+    /// pack while flying ' (`0x52aec`), 'nothing in pack' (`0x52adc`).
     pub fn get_from_pack(&mut self) -> String {
         self.creature_turns(self.actors[self.player].move_delay.max(1) as u16);
-        // Container contents ride the +0x14 child chain in the original;
-        // the port's items don't yet model nested contents — the honest
-        // outcome is the empty-hands refusal.
-        "nothing picked".to_string()
+        if self.actors[self.player].status_flags & 0x10 != 0 {
+            return "too hard to rummage in pack while flying ".to_string();
+        }
+        if self.inventory.is_empty() {
+            return "nothing in pack".to_string();
+        }
+        // The hand move: wield the last pack item (the count prompt
+        // 'How many?' applies to stacks; single items move whole).
+        let item = self.inventory.pop().expect("non-empty pack");
+        let name = item.display_name();
+        let slots = item_loadout_slots(&item);
+        if slots.is_empty() {
+            self.inventory.push(item);
+            return "nothing taken".to_string();
+        }
+        self.inventory
+            .extend(self.player_loadout.equip(item, &slots));
+        format!("Get what from pack?  you get the {name}")
     }
 
     /// The put command (`127b:35d5`, driven live): stow an item — the

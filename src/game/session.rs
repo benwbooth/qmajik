@@ -278,22 +278,29 @@ impl Session {
     pub fn render_status(&self, fb: &mut Framebuffer) {
         fb.clear(EGA_PALETTE[0]);
         let p = self.game.player();
+        // The original sheet (`0x52945..`): SPECIE / TYPE / LEVEL /
+        // ALIGNMENT / CONDITION, then the stat table with CUR/MAX
+        // (`0x528a1..0x5291b`).
         fb.draw_text(60, 24, "STATUS", YELLOW);
         let lines = [
+            format!("SPECIE:    Human ({})", self.game.player_class_name()),
+            format!("LEVEL:     {}", self.game.player_level()),
+            format!("ALIGNMENT: {}", self.game.player_alignment_name()),
             format!(
-                "class      {} (level {})",
-                self.game.player_class_name(),
-                self.game.player_level()
+                "CONDITION: {}",
+                if self.game.player_is_hungry() {
+                    "hungry"
+                } else {
+                    "well"
+                }
             ),
+            "           CUR/MAX".to_string(),
+            format!("hit points {}/{}", p.hit_points, p.max_hit_points),
+            format!("mana       {}/{}", p.magic_energy, p.max_magic_energy),
+            format!("to hit     {}", p.to_hit),
+            format!("to damage  {}", p.attack_damage),
+            format!("speed      {}", p.move_delay),
             format!("experience {}", self.game.experience),
-            format!("hit points {} / {}", p.hit_points, p.max_hit_points),
-            format!("magic      {} / {}", p.magic_energy, p.max_magic_energy),
-            format!("to-hit     {}", p.to_hit),
-            format!("combat pwr {}", p.combat_power),
-            format!("phys cap   {}", p.phys_capacity),
-            format!("attack dmg {}", p.attack_damage),
-            format!("absorption {}", p.absorption),
-            format!("depth      {}", self.game.depth),
             format!("gems       {} / {}", self.game.gems_collected, WIN_GEMS),
             format!(
                 "carrying   {} ({} worn)",
