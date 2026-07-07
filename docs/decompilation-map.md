@@ -6186,3 +6186,11 @@ category (addresses confirmed non-game by segment/opcode class):
     being web-stuck costs your turn. The earlier "pays interest"
     reading is corrected; the Rust's per-action turn charging already
     models both sites' semantics.
+
+  - **The animator blueprint decoded (cb110's shape):** the pattern for
+    all 17 — the viewport gate (041d:1a33), the line-of-sight check
+    (041d:1128, from the current actor), then world-to-screen math
+    ((y - [4057:0x116] + 1) * [5194:0x9a3] row stride) and the video
+    cell writes. Implementing each = reading its glyph/color writes
+    against this shared skeleton — the presentation backlog now has
+    its implementation pattern documented alongside the addresses.
