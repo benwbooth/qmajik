@@ -5548,3 +5548,11 @@ category (addresses confirmed non-game by segment/opcode class):
     alignment compares feed it). The si derivation (the exact
     alignment-to-tier mapping and any interaction adjustments) is the
     pinned read that completes the disposition mechanics.
+
+  - **Disposition delta sites located.** Two set-child calls
+    (`041d:2521`) write the kind-0x6d disposition inside the parley body
+    (`0x2991d`, `0x29963`), with the magnitude flowing through `si` from
+    the preceding action outcome (the `0x2991d` path creates the child
+    at 0 when absent — a crash-to-hostile outcome, plausibly the
+    caught-ripoff). Mapping each site to its menu action (the dispatch
+    between `0x29500..0x29900`) is the remaining interpretation.
