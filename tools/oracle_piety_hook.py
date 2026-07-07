@@ -34,6 +34,9 @@ trace=[]
 def code_hk(uc, addr, size, _):
     if (0x1D70F <= addr <= 0x1DA80 or 0x6800 <= addr <= 0x6900) and (not trace or trace[-1] != addr):
         trace.append(addr)
+    if not hasattr(code_hk, 'jumped') and 0x42000 <= addr <= 0x44000:
+        code_hk.jumped = True
+        print(f"TRANSITION: entered data region at {addr:#x}; prior 24 pcs: {[hex(a) for a in list(ring)[-24:]]}")
     ring.append(addr)
     if addr == 0x6862:
         from unicorn.x86_const import UC_X86_REG_SP, UC_X86_REG_SS
