@@ -5452,3 +5452,11 @@ category (addresses confirmed non-game by segment/opcode class):
     tile's word6 against 8 (hard wall) among its gates; the position
     roll lives in the caller before the `0xE68E` call. The item loop's
     coordinate source (pre-`0xE68E`) is the next task-#22 block.
+
+  - **The placement roll located (`0xCDD0`).** Inside the shared
+    placement service (the same `0af5:1e4d` the teleport uses): a (0,0)
+    coordinate sentinel triggers `x = one_to(0x63)`, `y = one_to(0x31)`
+    then validation at `0xce99` — the teleport mode retries until valid
+    (decoded earlier); the item mode's retry policy (bounded, or
+    fail-on-occupied via the tile chains) is what produces 29/41 and is
+    the final task-#22 read (`0xce99+` with the mode flag args 0,0).
