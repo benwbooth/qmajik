@@ -8554,7 +8554,11 @@ impl Game {
                 // pool). The Rust's tiles carry no pool records yet; a
                 // position-stable stand-in keeps determinism until the
                 // pool-record magnitude read lands.
-                let depth_band = ((tx as u16).wrapping_mul(7).wrapping_add(ty as u16) % 9) / 3 + 1;
+                // Resolved (`0x9DF4`): pools are kind-0x25 records
+                // created at MAGNITUDE 0, deduped per tile — every
+                // generated pool sits in band 0 (feet wet); the deeper
+                // handler bands have no generation path.
+                let depth_band = 1;
                 match depth_band {
                     1 => append_status_message(&mut message, "your feet get wet"),
                     2 => append_status_message(&mut message, "your knees get wet"),
