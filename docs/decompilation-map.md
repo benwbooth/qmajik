@@ -6071,3 +6071,9 @@ category (addresses confirmed non-game by segment/opcode class):
     corrections landed. The remaining ledger: the ~10 live context
     pins (consumers counted), per-arm dice refinements, and animator
     presentation fidelity - every item addressed, banked, and named.
+
+  - **cb4 identified: the actor-at-tile lookup service** ((x, y) -> the
+    cell's +0x2 actor index -> the [40ac:0xe] pointer array) — the
+    "who stands there" resolver behind ten call sites, faithfully
+    modeled by the Rust's occupancy checks (the same linkage every
+    harness synthesizes). Dispositioned as an already-ported service.
