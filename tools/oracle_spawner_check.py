@@ -25,6 +25,8 @@ def run(group, variant, depth, count):
     orc.w16(G+0x108, CELLS & 0xF); orc.w16(G+0x10a, CELLS >> 4)
     orc.w16(G+0x13f, 0); orc.w16(G+0x141, 0)
     orc.w16(G+0x120, depth)
+    # a known RNG seed ([5340:0x0] dword) for the reference vector
+    orc.w16(0x53400, 0x1234); orc.w16(0x53402, 0)
     try:
         orc.call_far(0xE7C6, [group, variant, depth, count & 0xFFFF], cs=0x0d01, max_insns=2_000_000)
     except Exception as e:
@@ -37,8 +39,19 @@ def run(group, variant, depth, count):
         if v:
             placed.append((idx, v))
             if len(placed) > 4: break
-    return events, (off, seg), placed
+    # dump the first allocated records' key fields (the spawned actor)
+    recs = []
+    for i in range(3):
+        rec = 0x67000 + i*0x80
+        recs.append({
+            'type': orc.r8(rec+0x26), 'family': orc.r8(rec+0x27),
+            'power': orc.r8(rec+0x28), 'x': orc.r8(rec+0x2b), 'y': orc.r8(rec+0x2c),
+            'kind': orc.r16(rec+0x8), 'mag': orc.r16(rec+0x12),
+        })
+    return events, (off, seg), placed, recs
 
 for name, args in [("group9 depth75 single", (9, 4, 75, 0xFFFF))]:
-    ev, head, placed = run(*args)
-    print(f"{name}: chain-head={head} placed={placed} events={ev[:6]}")
+    ev, head, placed, recs = run(*args)
+    print(f"{name}: placed={placed[:2]}")
+    for i, r in enumerate(recs):
+        print(f"  rec{i}: {r}")
