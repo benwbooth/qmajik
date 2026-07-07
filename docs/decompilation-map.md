@@ -5378,3 +5378,14 @@ category (addresses confirmed non-game by segment/opcode class):
     (`one_to(22)` family + variant). The template's species identity
     (its glyph/actor fields under the copier's layout) is the pinned
     read that names the correction.
+
+  - **MAJOR REINTERPRETATION: the inline populate spawns LIGHT SOURCES.**
+    The (9,4) template record's name pointer reads `lantern` (the next
+    stride-0x21 record: `shining rock`) — the tile populator's 25%
+    branch spawns light-source ITEMS, not creatures. The earlier "group
+    9 = the creature table" attribution and the Rust's creature
+    materialization for populate events are both indicted: the original
+    scatters lanterns/shining rocks across the depth-75 floor. The
+    correction: materialize populate events as the mode-4 template item
+    (lantern) instead of random monsters — pending one confirming read
+    (the 17b6 args' group semantics vs the item-group table).
