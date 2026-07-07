@@ -32,17 +32,14 @@ def run(mag):
         prints.append(f"crash:{type(e).__name__}")
     return prints, orc.r16(BODY+0x10)
 
-# descriptor-first class: arg1 = a real descriptor (entry 10 of 0x4CA50,
-# seg 0x4ca5 off 10*0x21), then the actor pair.
-def run_desc(fn, cs, desc_idx, seed):
+for name, fn, cs in (("stiffen141", 0x22353, 0x21b3), ("splash143", 0x23434, 0x21b3),
+                     ("protect144", 0x23fca, 0x21b3)):
     run.target = fn
     run.cs = cs
-    run.seed = seed
-    run.desc = (0x4ca5, desc_idx * 0x21)
-    return run(10)
-for name, fn in (("freeze110", 0x1fbb8), ("freeze112", 0x1fb32)):
+    if hasattr(run, 'desc'): del run.desc
     for seed in (1, 4):
-        prints, hp = run_desc(fn, 0x1de8, 10, seed)
+        run.seed = seed
+        prints, hp = run(10)
         if prints or hp != 30:
             print(f"{name} seed={seed}: dmg {30-hp}, prints={prints}")
             break
