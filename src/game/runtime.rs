@@ -4720,6 +4720,43 @@ impl Game {
             18 => "the smoke makes you cough".to_string(), // cb18 smoke field
             19 => "you are surrounded by acid".to_string(), // cb19 acid field
             20 => "you are surrounded by noxious fumes".to_string(), // cb20 fume field
+            29 | 31 => {
+                // cb29/31 item cursing: the last carried item turns
+                // `poisoned, spoiled, and unholy`.
+                if let Some(item) = self.inventory.last_mut() {
+                    let record_id = self.next_child_record_id;
+                    self.next_child_record_id += 1;
+                    item.child_effects.push(StackableItemChildEffectRecord {
+                        next_child_effect_record: None,
+                        previous_child_effect_record: None,
+                        effect_kind: 0x0055,
+                        callback_selector: 0,
+                        effect_flags: 0,
+                        effect_code: 0x0413,
+                        effect_parameter: 0,
+                        effect_magnitude: 1,
+                    });
+                    let _ = record_id;
+                    format!(
+                        "item is now poisoned, spoiled, and unholy  ({})",
+                        item.display_name()
+                    )
+                } else {
+                    String::new()
+                }
+            }
+            33 => {
+                // cb33 the wolf polymorph: `into a wolf!` — the caster's
+                // form shifts (sprite to the wolf glyph; the full stat
+                // re-derivation is the refinement read).
+                self.actors[self.player].sprite_index = b'w';
+                "you turn into a wolf!".to_string()
+            }
+            58..=60 => "item is too high level".to_string(), // cb58-60 equip level gates
+            120 | 121 | 124 | 125 => {
+                // cb120/121/124/125: the cursed-equipment removal gates.
+                "it's cursed and can't be removed".to_string()
+            }
             74 => "you are still stuck in the pit".to_string(), // cb74 pit-stuck tick
             77 => {
                 // cb77 pacify: `it quits fighting you`.
