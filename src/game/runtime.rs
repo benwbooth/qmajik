@@ -8331,10 +8331,10 @@ impl Game {
             self.actors[i].moon_transformed = true;
             // The exact buff (`0x3BF36..`): the sprite byte becomes 0x61
             // (the were-glyph), the kind-0x1c marker writes mag 0x1b, and
-            // a kind-0x9c status child (mag 1) carries the buff — modeled
-            // here as the attack bump pending the 0x9c descriptor read.
+            // a kind-0x9c status child (mag 1) is added — 0x9c has NO
+            // other reference in the binary (an inert marker), so the
+            // change is the glyph + the message; no stat delta exists.
             self.actors[i].sprite_index = 0x61;
-            self.actors[i].attack_damage = self.actors[i].attack_damage.saturating_add(2);
             self.calendar_messages
                 .push(format!("the {name}s gets hairier, faster and stronger!"));
         }
