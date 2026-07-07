@@ -4781,11 +4781,15 @@ impl Game {
                 // alignment <= 2 -> the burn ('it burns like fire!',
                 // damage one_to(mag)+5, die arg [child+0x12]);
                 // family 0xb -> the pacify ('it quits fighting you').
-                if self.actors[self.player].alignment <= 2 {
+                let alignment = variant_alignment_nibble(
+                    self.actors[self.player].actor_type,
+                    self.actors[self.player].actor_variant,
+                );
+                if alignment <= 2 {
                     let dmg = self.rng.one_to(m.max(1) as u16) as i16 + 5;
                     self.actors[self.player].hit_points -= dmg;
                     "it burns like fire!".to_string()
-                } else if self.actors[self.player].family == 0xb {
+                } else if self.actors[self.player].actor_type == 0xb {
                     if let Some(target) = self
                         .actors
                         .iter()
