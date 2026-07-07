@@ -26,8 +26,15 @@ def hook(uc, access, address, size, value, _):
         from unicorn.x86_const import UC_X86_REG_CS, UC_X86_REG_IP
         readers.add(uc.reg_read(UC_X86_REG_CS)*16 + uc.reg_read(UC_X86_REG_IP))
 orc.uc.hook_add(UC_HOOK_MEM_READ, hook)
+from unicorn import UC_HOOK_CODE
+trace=[]
+def code_hk(uc, addr, size, _):
+    if 0x1D70F <= addr <= 0x1DA80 and (not trace or trace[-1] != addr):
+        trace.append(addr)
+orc.uc.hook_add(UC_HOOK_CODE, code_hk)
 try:
     orc.call_far(0x1D70F, [ACT & 0xF, ACT >> 4], cs=0x1000, max_insns=3_000_000)
 except Exception as e:
     print(f"(run ended: {e})")
 print("tier readers:", [hex(r) for r in sorted(readers)][:8] or "none")
+print("last 14 pcs:", [hex(a) for a in trace[-14:]])
