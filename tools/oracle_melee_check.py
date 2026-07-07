@@ -124,6 +124,11 @@ def dmg_armed(dmg_score, prot):
         dmg_armed.orc = orc
     try:
         orc.call_far(0x34693, [ATK & 0xF, ATK >> 4, DEF & 0xF, DEF >> 4], cs=0x337f)
+        if getattr(dmg_armed, 'poison', 0):
+            kind = orc.r16(0x67000+0x8)
+            code = orc.r16(0x67000+0xe)
+            mag = orc.r16(0x67000+0x12)
+            return f"dmg {100 - orc.r16(BD+0x10)}; victim child kind={kind:#x} code={code:#x} mag={mag}"
         return 100 - orc.r16(BD+0x10)
     except Exception as e:
         return f"crash:{type(e).__name__}"
