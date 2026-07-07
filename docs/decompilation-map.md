@@ -5421,3 +5421,11 @@ category (addresses confirmed non-game by segment/opcode class):
     `0d01:13ae` placement-roll internals are the read that names the
     exact model. (Gems ride a separate list; the extra 4 above 41
     likely chest-content or leaf spawns.)
+
+  - **Item-loop read: an extra depth-gated roll.** The rarity ladder
+    matches the Rust (one_to(100) vs T/75/51, one_to(6) kind), but at
+    depth > 6 the original rolls an additional `one_to(50) <= 3` gate
+    (`0xE49C..0xE4A6`) the Rust lacks — a 6% special-case branch whose
+    body (and the placement-failure semantics further down) is the
+    continuing read. Each missing roll also shifts the RNG stream,
+    compounding the count divergence.
