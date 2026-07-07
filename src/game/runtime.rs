@@ -4086,6 +4086,9 @@ impl Game {
                         .map(|cell| cell.word6 == 3 || cell.word6 == 8)
                         .unwrap_or(true);
                     if !blocked {
+                        // cb107 (`0x20fef`, the burst animation): the
+                        // area's cells flash as the cloud lands.
+                        self.effect_flashes.push((x as u8, y as u8, 2));
                         self.tile_effects.push((
                             x as u8,
                             y as u8,
