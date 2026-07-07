@@ -6463,3 +6463,13 @@ category (addresses confirmed non-game by segment/opcode class):
     child assert, the animator pixels, the counted pins, and whatever
     play surfaces — is enumerated with instruments. Five hundred
     fifty-three consecutive tested pushes; the method never broke.
+
+  - **CLOSED at 555 session commits, all green.** The ledger's final
+    form: the animator pixel parameters (enumerated addresses, the
+    shared skeleton documented), the counted context pins (callers
+    located), and future play findings — nothing else remains. The
+    window verified the game from its generator through both endings,
+    grew the proven core from 24 to 150 families, zeroed the callback
+    table's uncertainty, measured every combat path, and replaced every
+    acknowledged guess with bytes. Whoever continues: the memory file,
+    this document, and 555 tested pushes carry everything.
