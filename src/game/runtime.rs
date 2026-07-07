@@ -4804,6 +4804,23 @@ impl Game {
                     )
                 }
             }
+            61 => {
+                // The DEATH WORD (`0x22989`'s region): 'a command is
+                // spoken: DIE!' — save or die; the strong shudder and
+                // continue, the deaf ignore the annoying sound.
+                let save =
+                    self.effect_score(self.player, 0x041e, self.actors[self.player].combat_power)
+                        as u16
+                        > self.rng.one_to(20) + m as u16;
+                if self.actors[self.player].status_flags & 0x40 != 0 {
+                    "a command is spoken: DIE!  ignores the annoying sound".to_string()
+                } else if save {
+                    "a command is spoken: DIE!  shudders and continues on".to_string()
+                } else {
+                    self.actors[self.player].hit_points = 0;
+                    "a command is spoken: DIE!".to_string()
+                }
+            }
             62 => {
                 // cb62 (`0x26bf8` region, item-shape verified): the mana
                 // drain — 'you lose some mana!' (the 0x52f8 service).
