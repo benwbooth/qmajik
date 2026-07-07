@@ -5812,6 +5812,14 @@ impl Game {
         if let Err(refusal) = self.pet_command_gate(target) {
             return refusal.to_string();
         }
+        // The refusals (`0x26176`'s wear gates): the flying cannot
+        // dress, and some forms cannot wear at all.
+        if self.actors[target].status_flags & 0x10 != 0 {
+            return "the monster is flying and cannot wear things".to_string();
+        }
+        if matches!(self.actors[target].actor_type, 2 | 0x12) {
+            return "the monster is unable to wear things".to_string();
+        }
         if self.actors[target].inventory_head.is_some() {
             "the monster equips itself".to_string()
         } else {
@@ -5823,6 +5831,9 @@ impl Game {
     pub fn pet_takeoff_order(&mut self, target: usize) -> String {
         if let Err(refusal) = self.pet_command_gate(target) {
             return refusal.to_string();
+        }
+        if self.actors[target].status_flags & 0x10 != 0 {
+            return "the monster is flying and cannot takeoff things".to_string();
         }
         if self.actors[target].loadout_head.take().is_some() {
             "the monster removes its gear".to_string()
