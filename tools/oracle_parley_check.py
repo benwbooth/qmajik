@@ -63,6 +63,12 @@ def run(alignment, mx=1, my=0, awareness=None):
         orc.w8(MO+0x26, 0x11)
     if getattr(run, 'trainer', False):
         orc.w8(MO+0x26, 0x6)
+    if getattr(run, 'pack_item', False):
+        GIFT = 0x6b000
+        orc.zero(GIFT, 0x40)
+        orc.w16(GIFT+0x8, 0x30)
+        orc.w16(GIFT+0x12, 100)
+        orc.w16(PL+0x18, GIFT & 0xF); orc.w16(PL+0x1a, GIFT >> 4)
     if awareness is not None:
         BODY = 0x66800
         orc.zero(BODY, 0x40)
@@ -103,6 +109,7 @@ def run(alignment, mx=1, my=0, awareness=None):
 # the endowment: a trainer-type target (0x6) + give
 run.townsperson = False
 run.trainer = True
-run.feed = [ord('g')]
+run.pack_item = True
+run.feed = [ord('g'), ord('a')]
 out = run(0, awareness=0)
 print(f"give-to-trainer: prints={out}")
