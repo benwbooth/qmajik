@@ -6333,3 +6333,12 @@ category (addresses confirmed non-game by segment/opcode class):
     sequence firing; the kind-gated branch prints 'fortunately you can
     breathe liquids!' instead for gilled actors. The breathe line's
     home found; the port's drown-tick wiring is the follow-on check.
+
+  - **The water arc completes at 526.** The pool ladder verified with
+    all five exact strings (feet/knees/wade + slip), cb6 identified as
+    the drowning tick and its sequence wired (the immersed line + the
+    verified -4 for the gill-less, the breathe line for the gilled),
+    and the splash line placed as the entry print. The 31-script
+    battery stays green through it all. The water system — pools,
+    depths, drowning, gills — now decoded, wired, and verified at
+    every observable layer.
