@@ -5907,3 +5907,15 @@ category (addresses confirmed non-game by segment/opcode class):
     zero residual. The multiplicative hypothesis was wrong; the two
     damage paths share their arithmetic and differ only in the weapon
     item loop the equipped side adds.
+
+  - **Consolidation at 413.** The combat arc's full run: hit boundary
+    verified, hit formula measurement-confirmed against the Rust's
+    breakdown, the unarmed damage path discovered / decoded (eleven
+    points, zero residual) / translated / wired into the runtime with
+    the oracle points as its permanent fixture, shields corrected to
+    not deflect bare-handed blows (0x4BF5), and the windowed build
+    repaired (the NameEntry render arm). 999 headless + all graphics
+    suites verified green by full-output check. The remaining pins:
+    the curse pair's equipment-block indirection, the 1de8 spell-cast
+    context, chill50/cb96/cb56 gates, the timepiece item linkage —
+    each with both probe variants banked.
