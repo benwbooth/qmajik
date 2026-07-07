@@ -6634,3 +6634,13 @@ category (addresses confirmed non-game by segment/opcode class):
     hundred thirty consecutive green pushes in one window. The method
     never broke: read the assembly first, verify against the bytes,
     never invent, record everything.
+
+  - **The endgame jobs' closing audit at 631:** the it-variant helper
+    stands adopted at ten sites (every pair the queue named); the
+    kernel singles all wired through their homes; the composed class
+    resolved through the death word, the wound reactions, and the
+    lamp notes. The three-job endgame is COMPLETE. The port's
+    remaining surface in its entirety: the 17 animators' per-scene
+    pixel parameters (pure presentation, addressed), and whatever
+    future play sessions reveal. The integration fuzz stays green
+    through every system added this window.
