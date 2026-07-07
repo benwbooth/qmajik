@@ -5322,3 +5322,11 @@ category (addresses confirmed non-game by segment/opcode class):
     inventions like commune). Their handler segments are ambiguous under
     push-triangulation (40 candidates); the handlers were read during the
     original wiring and the gate order stands as decoded.
+
+  - **Spawner delegation confirmed.** No `[40ac:0xe]` array writes exist
+    inside the spawner body — the actor build and array registration
+    happen in its callee chain (the creator assigns index 129 from its
+    own counter). The deref'd record reads type 6 at `+0x26` (a distinct
+    record class from the creature constant 7) — the creator's record
+    layout and the registration callee are the two pinned reads that
+    complete the spawn-differential capture.
