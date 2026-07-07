@@ -95,6 +95,8 @@ pub struct Session {
     message_log: Vec<String>,
     /// `(shift arrows)` map-pan offset; INSERT re-centres (zeroes it).
     pan: (i32, i32),
+    /// The inventory screen's page (`<SPACE> next pg, - prev pg,`).
+    inventory_page: usize,
     /// Global floor-shimmer frame (0..=4), advanced each rendered frame — open
     /// floor cycles terrain tiles 0..=4, matching the render engine's `[4057:0x0a]`
     /// animation counter.
@@ -153,6 +155,7 @@ impl Session {
             cast_menu: None,
             message_log: Vec::new(),
             pan: (0, 0),
+            inventory_page: 0,
             shimmer_frame: 0,
         })
     }
@@ -264,14 +267,27 @@ impl Session {
         if self.game.inventory.is_empty() {
             fb.draw_text(80, y, "(nothing)", WHITE);
         } else {
-            for (i, item) in self.game.inventory.iter().enumerate() {
+            // The pager (`0x4b532`): 20 lines per page.
+            const PER_PAGE: usize = 20;
+            let start = self.inventory_page * PER_PAGE;
+            for (i, item) in self
+                .game
+                .inventory
+                .iter()
+                .enumerate()
+                .skip(start)
+                .take(PER_PAGE)
+            {
                 let letter = (b'a' + (i as u8 % 26)) as char;
                 let line = format!("{}) {} {}", letter, item.glyph as char, item.display_name());
                 fb.draw_text(60, y, &line, WHITE);
                 y += 18;
             }
         }
-        fb.draw_text(220, 452, "any key to return", WHITE);
+        if self.game.inventory.len() > 20 {
+            fb.draw_text(60, 452, "<SPACE> next pg, - prev pg,", YELLOW);
+        }
+        fb.draw_text(320, 452, "any key to return", WHITE);
     }
 
     /// The `S` status screen — the player's class, level, HP, and combat stats.
@@ -1625,7 +1641,18 @@ pub fn run(source_dir: impl AsRef<Path>, scale: u32) -> Result<(), String> {
                 }
                 // Help / inventory screens: any key returns to play.
                 (Stage::Help, _) => session.stage = Stage::Play,
-                (Stage::Inventory, _) => session.stage = Stage::Play,
+                (Stage::Inventory, Input::Key(' ')) => {
+                    let pages = session.game.inventory.len().div_ceil(20).max(1);
+                    session.inventory_page = (session.inventory_page + 1) % pages;
+                }
+                (Stage::Inventory, Input::Key('-')) => {
+                    let pages = session.game.inventory.len().div_ceil(20).max(1);
+                    session.inventory_page = (session.inventory_page + pages - 1) % pages;
+                }
+                (Stage::Inventory, _) => {
+                    session.inventory_page = 0;
+                    session.stage = Stage::Play;
+                }
                 (Stage::Status, _) => session.stage = Stage::Play,
                 // Game over: any key exits.
                 // The death screen's ESC-wait (`0x10ecb`).
@@ -1721,6 +1748,7 @@ mod tests {
             cast_menu: None,
             message_log: Vec::new(),
             pan: (0, 0),
+            inventory_page: 0,
             shimmer_frame: 0,
         };
         // The decoded play-screen geometry (074e:030b + the mode
@@ -1768,6 +1796,7 @@ mod tests {
             cast_menu: None,
             message_log: Vec::new(),
             pan: (0, 0),
+            inventory_page: 0,
             shimmer_frame: 0,
         };
         session
