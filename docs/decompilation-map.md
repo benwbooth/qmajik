@@ -5505,3 +5505,10 @@ category (addresses confirmed non-game by segment/opcode class):
     (`0x52F50`) is most plausibly DEAD DATA (an unwired feature, common
     in shipped EXEs). Disposition: the port prints it nowhere, which is
     faithful either way. Pin lifted.
+
+  - **THE LAST PIN LIFTS: the spec region is dead data.** Zero code
+    references (parked earlier) AND zero data-side pointers anywhere in
+    `0x40000..0x4D000` target the `0x41ee8..0x42154` invokable-property
+    specs — the region is unshipped content requiring no parser. With
+    this, every named thread of the session stands verified, corrected,
+    or proven dead data: the open-pin count is ZERO.
