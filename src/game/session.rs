@@ -1320,12 +1320,10 @@ pub fn run(source_dir: impl AsRef<Path>, scale: u32) -> Result<(), String> {
 
     let mut session = Session::load(source_dir)?;
     let (w, h) = session.screen_size();
-    // ONE SDL context, shared by the window and the audio device — SDL
-    // forbids two live contexts, and a second one silently killed the audio
-    // (and risked a device deadlock).
-    let sdl = sdl2::init()?;
-    let mut display = Display::new(&sdl, w, h, scale)?;
-    let mut audio = SpeakerAudio::new(&sdl);
+    let mut display = Display::new(w, h, scale)?;
+    // Audio uses rodio/cpal on its own device (independent of the SDL window)
+    // — the pipeline that sounded correct.
+    let mut audio = SpeakerAudio::new();
     let mut fb = Framebuffer::new(w, h);
 
     // Title audio (faithful to the original's title/key-wait loop @0x372ff):
@@ -1337,7 +1335,6 @@ pub fn run(source_dir: impl AsRef<Path>, scale: u32) -> Result<(), String> {
 
     'game: loop {
         session.sync_log();
-        audio.pump();
         match session.stage {
             Stage::Title => session.render_title(&mut fb),
             Stage::Menu => session.render_menu(&mut fb),

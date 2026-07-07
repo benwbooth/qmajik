@@ -10,7 +10,7 @@ use sdl2::keyboard::Keycode;
 use sdl2::pixels::PixelFormatEnum;
 use sdl2::render::{Canvas, Texture, TextureCreator};
 use sdl2::video::{Window, WindowContext};
-use sdl2::{EventPump, Sdl};
+use sdl2::EventPump;
 
 use crate::game::render::Framebuffer;
 
@@ -31,9 +31,7 @@ pub enum Input {
     Quit,
 }
 
-/// An SDL2 window that presents framebuffers and drains input. It shares the
-/// caller-provided [`Sdl`] context so audio can be opened from the SAME
-/// context (SDL forbids two live contexts at once).
+/// An SDL2 window that presents framebuffers and drains input.
 pub struct Display {
     canvas: Canvas<Window>,
     /// One streaming texture, reused every frame. Creating a texture per
@@ -46,9 +44,9 @@ pub struct Display {
 }
 
 impl Display {
-    /// Open a window `width x height` framebuffer pixels, scaled up by `scale`,
-    /// from the shared SDL context.
-    pub fn new(sdl: &Sdl, width: u32, height: u32, scale: u32) -> Result<Self, String> {
+    /// Open a window `width x height` framebuffer pixels, scaled up by `scale`.
+    pub fn new(width: u32, height: u32, scale: u32) -> Result<Self, String> {
+        let sdl = sdl2::init()?;
         let video = sdl.video()?;
         let window = video
             .window("Quick Majik", width * scale, height * scale)
