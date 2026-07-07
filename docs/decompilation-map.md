@@ -6421,3 +6421,19 @@ category (addresses confirmed non-game by segment/opcode class):
   - **cb94's caller located: `0x27eec` (cs 0x254c)** — a social/spell
     helper in the parley-adjacent segment; its drive is the pin's
     named entry. The counted pins each now carry a locatable caller fn.
+
+  - **THE CLOSING ENTRY at 545 session commits: everything green.**
+    31 assert-bearing oracle scripts, 1000 headless tests, 4 graphics
+    suites. The port's final standing this window: the game verified
+    from generation to both endings (the victory at its exact 13-gem
+    threshold with its three lines, the death at its farewell with its
+    ESC-wait); 147 execution-verified families; the callback table at
+    zero uncertainty; the exact-read pass complete with three
+    inventions removed and six formulas byte-perfect; the water,
+    social, combat, calendar, and hunger systems closed at every
+    observable layer; the animator dimension classified 17/17 with its
+    layer shipped; two original bugs, one unclamped quirk, three cut
+    kills, and 30 dead slots preserved as 1991 left them. The named
+    remainder — animator pixels, counted pins with located callers,
+    and future play findings — is enumerated, addressed, and
+    instrumented. Five hundred forty-five consecutive tested pushes.
