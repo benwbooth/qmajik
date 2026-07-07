@@ -5584,6 +5584,16 @@ impl Game {
     }
 
     pub fn parley_attack(&mut self, target: usize) -> String {
+        // The sneak gate (`0x298D3`): the monster's awareness byte
+        // (body +0x7) > 14 auto-fails; otherwise `one_to(100)` must
+        // reach awareness x 2 — failure angers without a strike.
+        let awareness = i16::from(self.actors[target].phys_capacity);
+        let sneak_lands = awareness <= 14 && (self.rng.one_to(100) as i16) >= awareness * 2;
+        if !sneak_lands {
+            self.actors[target].active_target_record_index = Some(self.player);
+            self.creature_turns(self.actors[self.player].move_delay.max(1) as u16);
+            return "the attack fails! The monster is angry!".to_string();
+        }
         let melee = self.resolve_melee(self.player, target, false);
         let mut message = if melee.hit {
             "you get a free attack".to_string()
