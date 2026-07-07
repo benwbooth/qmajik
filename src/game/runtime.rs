@@ -5407,7 +5407,14 @@ impl Game {
             .unwrap_or(1) as i16;
         drop(item);
         self.creature_turns(self.actors[self.player].move_delay.max(1) as u16);
-        if self.rng.one_to(20) as i16 <= value {
+        // The decoded formula (`0x29E42..0x29E61`): the recruitment price
+        // is (monster_power - player_power) x 50 in gift value; a power
+        // gap of -7 or lower (the player dominates) takes the cheap
+        // branch — the gift wins them regardless.
+        let gap = i16::from(self.actors[target].save_stat)
+            - i16::from(self.actors[self.player].save_stat);
+        let joins = gap <= -7 || i32::from(value) >= i32::from(gap) * 50;
+        if joins {
             self.actors[target].allied = true;
             self.actors[target].active_target_record_index = None;
             "he mutters thanks...  the monster says he will help you by joining your party for a while".to_string()
