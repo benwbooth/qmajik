@@ -23,17 +23,26 @@ def run(mag):
     orc.w16(0x40570+0x143, ACT & 0xF); orc.w16(0x40570+0x145, ACT >> 4)
     orc.w16(0x53400, getattr(run, 'seed', 0x1234)); orc.w16(0x53402, 0)
     try:
-        orc.call_far(getattr(run, 'target', 0x2C1B8), [ACT & 0xF, ACT >> 4, CH & 0xF, CH >> 4], cs=getattr(run,'cs',0x2bd6))
+        if hasattr(run, 'desc'):
+            dseg, doff = run.desc
+            orc.call_far(getattr(run, 'target', 0x2C1B8), [doff, dseg, ACT & 0xF, ACT >> 4, CH & 0xF, CH >> 4], cs=getattr(run,'cs',0x2bd6))
+        else:
+            orc.call_far(getattr(run, 'target', 0x2C1B8), [ACT & 0xF, ACT >> 4, CH & 0xF, CH >> 4], cs=getattr(run,'cs',0x2bd6))
     except Exception as e:
         prints.append(f"crash:{type(e).__name__}")
     return prints, orc.r16(BODY+0x10)
 
-for name, fn, cs in (("freeze110", 0x1fbb8, 0x1de8), ("freeze112", 0x1fb32, 0x1de8)):
+# descriptor-first class: arg1 = a real descriptor (entry 10 of 0x4CA50,
+# seg 0x4ca5 off 10*0x21), then the actor pair.
+def run_desc(fn, cs, desc_idx, seed):
     run.target = fn
     run.cs = cs
+    run.seed = seed
+    run.desc = (0x4ca5, desc_idx * 0x21)
+    return run(10)
+for name, fn in (("freeze110", 0x1fbb8), ("freeze112", 0x1fb32)):
     for seed in (1, 4):
-        run.seed = seed
-        prints, hp = run(10)
+        prints, hp = run_desc(fn, 0x1de8, 10, seed)
         if prints or hp != 30:
             print(f"{name} seed={seed}: dmg {30-hp}, prints={prints}")
             break
