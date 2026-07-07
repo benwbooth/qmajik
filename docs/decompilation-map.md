@@ -5723,3 +5723,14 @@ category (addresses confirmed non-game by segment/opcode class):
     census: cb33 wolf polymorph, cb29/31 item cursing, cb58-60 level
     gates, cb77 pacify, cb120-125 curse gates + cb160 uncurse, cb154
     web-stuck, cb168/169 flight, cb175 wall creation.
+
+  - **Post-census consolidation: all green.** 37 oracle scripts, 998
+    unit tests, 14 original-file tests — the full baseline green after
+    the callback queue's closure. The session's dimensional map: the
+    key table (54/54 audited), the callback table (177 slots, census
+    complete, queue drained), the message surface (traced), the
+    social-economic system (end to end), the calendar (oracle-verified),
+    the hunger trio (oracle-verified), terrain (byte-identical), and
+    two original bugs replicated. The remaining depth is enumerated:
+    per-arm refinement reads (dice/durations/tile picks) and the
+    documented pinned mechanics — every one carrying its address.
