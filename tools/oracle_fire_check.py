@@ -23,14 +23,19 @@ def run(mag):
     orc.w16(0x40570+0x143, ACT & 0xF); orc.w16(0x40570+0x145, ACT >> 4)
     orc.w16(0x53400, getattr(run, 'seed', 0x1234)); orc.w16(0x53402, 0)
     try:
-        orc.call_far(getattr(run, 'target', 0x2C1B8), [ACT & 0xF, ACT >> 4, CH & 0xF, CH >> 4], cs=0x2bd6)
+        orc.call_far(getattr(run, 'target', 0x2C1B8), [ACT & 0xF, ACT >> 4, CH & 0xF, CH >> 4], cs=getattr(run,'cs',0x2bd6))
     except Exception as e:
         prints.append(f"crash:{type(e).__name__}")
     return prints, orc.r16(BODY+0x10)
 
-for name, fn, seed in (("fire", 0x2C1B8, 4), ("smoke", 0x2c445, 1), ("acid", 0x2c8bc, 1), ("fumes", 0x2cb66, 1)):
+for name, fn, cs in (("freeze110", 0x1fbb8, 0x1de8), ("freeze112", 0x1fb32, 0x1de8)):
     run.target = fn
-    for mag in (10, 20):
+    run.cs = cs
+    for seed in (1, 4):
         run.seed = seed
-        prints, hp = run(mag)
-        print(f"{name} mag={mag}: dmg {30-hp}")
+        prints, hp = run(10)
+        if prints or hp != 30:
+            print(f"{name} seed={seed}: dmg {30-hp}, prints={prints}")
+            break
+    else:
+        print(f"{name}: silent")
