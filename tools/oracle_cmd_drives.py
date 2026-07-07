@@ -49,8 +49,9 @@ def run2(flying=False, confused=False):
     import types
     return run([0x1b])
 import sys
-batch2 = (("yell", 0x254c, 0xcb6), ("operate", 0x1721, 0x9f6),
-          ("quaff", 0x1bbc, 0x1b4f), ("read", 0x127b, 0x2316))
+batch2 = (("wear", 0x127b, 0x278f), ("pickup", 0x1721, 0x3261),
+          ("drop", 0x127b, 0x417d), ("put", 0x127b, 0x35d5),
+          ("takeoff", 0x127b, 0x2dc9))
 for name, cs, off in batch2:
     run.target = cs*16+off
     run.cs = cs
