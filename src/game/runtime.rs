@@ -5918,7 +5918,9 @@ impl Game {
             "exchange nothing".to_string()
         };
         // The exchange framing (`0x26176`'s literals).
-        format!("Exchange goods with slave  (g)ive, (t)ake <esc>  {outcome}")
+        format!(
+            "Exchange goods with slave  (g)ive, (t)ake <esc>  {outcome}               More (y/n/<esc>)?  Quit (y/n/<esc>)?"
+        )
     }
 
     /// (g) at the pet menu: take from the pet's pack (the driven flow
@@ -6210,6 +6212,8 @@ impl Game {
             // The shopkeeper escalation (`0x28d4f`'s theft lines): a
             // caught thief in the shoppe summons the law.
             if self.actors[target].actor_type == 0x11 {
+                append_status_message(&mut message, ", you have not paid yet!");
+                append_status_message(&mut message, "one more step and I call the guards!!");
                 append_status_message(&mut message, "You thief!! Guards! Guards!!");
             }
             append_status_message(&mut message, ". The monster breaks off parley");
