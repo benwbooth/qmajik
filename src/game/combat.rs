@@ -3411,3 +3411,46 @@ mod tests {
         assert_eq!(no_reset_calls, 0);
     }
 }
+
+#[cfg(test)]
+mod oracle_damage_points {
+    use super::*;
+
+    /// Oracle-measured points from `337f:0ea3` (the damage slice probe):
+    /// attacker damage score / defender kind-0x1d protection -> damage.
+    /// OPEN DIVERGENCE: the Rust slice gives 10 where the oracle gives 9
+    /// at (10, 0) — the probe's dmg curve is dmg*9/10 at prot 0 and
+    /// steeper under protection than the modeled percent arithmetic.
+    /// Either the probe feeds an input the context doesn't map (the
+    /// capacity/absorption floors land differently) or the slice's
+    /// translation misses a term. The read of `337f:0ea3`'s exact
+    /// arithmetic against this state is the named investigation.
+    #[test]
+    #[ignore = "open divergence vs the oracle points - see the doc comment"]
+    fn damage_matches_the_oracle_points() {
+        let cases: [(i16, i16, i16); 6] = [
+            (10, 0, 9),
+            (20, 0, 18),
+            (10, 10, 7),
+            (10, 25, 3),
+            (10, 40, 1),
+            (30, 50, 3),
+        ];
+        for (dmg_score, protection, expected) in cases {
+            let breakdown = resolve_connected_melee_hit_damage(ConnectedMeleeHitDamageContext {
+                attacker_physical_capacity_score: 3,
+                attacker_damage_score: dmg_score.max(3),
+                equipped_item_damage_bonus: 0,
+                defender_base_protection_score: protection,
+                defender_is_current_actor: true,
+                defender_absorption_score: 3,
+                defender_hit_points_before: 100,
+            });
+            assert_eq!(
+                100 - breakdown.defender_hit_points_after,
+                expected,
+                "dmg_score {dmg_score} protection {protection}"
+            );
+        }
+    }
+}

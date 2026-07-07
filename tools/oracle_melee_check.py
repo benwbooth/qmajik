@@ -46,5 +46,30 @@ def threshold(atk, dfn):
         else:
             hi = mid
     return lo  # first missing roll = threshold
-for atk, dfn in ((0,0),(10,0),(0,10),(10,10),(20,0)):
-    print(f"atk={atk} def={dfn}: threshold {threshold(atk,dfn)}")
+# the damage slice (337f:0ea3 = 0x34693): 0x409 damage in, 0x1d protection out
+def dmg_run(dmg_score, prot):
+    orc = Oracle()
+    orc.stub_far(0x074e, 0x030b, lambda o: None)
+    orc.stub_far(0x074e, 0x061e, lambda o: None)
+    orc.stub_far(0x3625, 0x1249, lambda o: None)
+    for a, b in ((ATK, BA), (DEF, BD)):
+        orc.zero(a, 0x100); orc.zero(b, 0x80)
+        orc.w16(a+0x14, b & 0xF); orc.w16(a+0x16, b >> 4)
+        orc.w16(b+0x10, 100)
+    if dmg_score:
+        CHA = 0x63400
+        orc.zero(CHA, 0x40)
+        orc.w16(ATK+0x8, CHA & 0xF); orc.w16(ATK+0xa, CHA >> 4)
+        orc.w16(CHA+0x8, 0x57); orc.w16(CHA+0xe, 0x409); orc.w16(CHA+0x12, dmg_score)
+    if prot:
+        CHD = 0x63800
+        orc.zero(CHD, 0x40)
+        orc.w16(DEF+0x8, CHD & 0xF); orc.w16(DEF+0xa, CHD >> 4)
+        orc.w16(CHD+0x8, 0x1d); orc.w16(CHD+0xe, 0x1d); orc.w16(CHD+0x12, prot)
+    try:
+        orc.call_far(0x34693, [ATK & 0xF, ATK >> 4, DEF & 0xF, DEF >> 4], cs=0x337f)
+        return 100 - orc.r16(BD+0x10)
+    except Exception as e:
+        return f"crash:{type(e).__name__}"
+for ds, pr in ((10,10),(10,25),(10,40),(30,50)):
+    print(f"dmg_score={ds} prot={pr}%: damage {dmg_run(ds, pr)}")
