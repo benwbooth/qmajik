@@ -20,5 +20,19 @@ def run(kind, mag, code):
     words = {hex(o): hex(orc.r16(rec+o)) for o in range(0, 0x22, 2)}
     return words
 
-print(run(0x55, 250, 0x413))
-print(run(0x59, 0x190, 0x3fe))
+# distinct-arg map: where does each argument land in the record?
+def run5(a1, a2, a3, a4, a5):
+    orc = Oracle()
+    FREE = 0x67000
+    orc.zero(FREE, 0x200)
+    for i in range(4):
+        rec = FREE + i*0x40
+        nxt = FREE + (i+1)*0x40 if i < 3 else 0
+        orc.w16(rec+0, nxt & 0xF if nxt else 0); orc.w16(rec+2, nxt >> 4 if nxt else 0)
+    orc.w16(0x513B0+0x1be, FREE & 0xF); orc.w16(0x513B0+0x1c0, FREE >> 4)
+    from unicorn.x86_const import UC_X86_REG_AX, UC_X86_REG_DX
+    orc.call_far(0x21C29, [a1, a2, a3, a4, a5], cs=0x21b3)
+    ax = orc.uc.reg_read(UC_X86_REG_AX); dx = orc.uc.reg_read(UC_X86_REG_DX)
+    rec = dx*16+ax
+    return {hex(o): hex(orc.r16(rec+o)) for o in range(0x6, 0x16, 2)}
+print(run5(0x1111, 0x2222, 0x3333, 0x4444, 0x5555))
