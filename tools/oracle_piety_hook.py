@@ -7,7 +7,8 @@ ACT, BODY = 0x62000, 0x62800
 orc = Oracle()
 for seg, off in [(0x074e,0x030b),(0x074e,0x061e),(0x127b,0x0076),(0x127b,0x1c43),
                  (0x3625,0x1249),(0x1bbc,0x1498),(0x1bbc,0x14ca),(0x041d,0x3223),
-                 (0x337f,0x06be),(0x041d,0x3114),(0x0d01,0x05e5)]:
+                 (0x337f,0x06be),(0x041d,0x3114),(0x0d01,0x05e5),
+                 (0x3f4a,0x0043),(0x3625,0x1d21),(0x3625,0x0f4d),(0x3625,0x0d4c)]:
     orc.stub_far(seg, off, lambda o: None)
 orc.zero(ACT, 0x100); orc.zero(BODY, 0x80)
 orc.w16(ACT+0x14, BODY & 0xF); orc.w16(ACT+0x16, BODY >> 4)
@@ -27,14 +28,24 @@ def hook(uc, access, address, size, value, _):
         readers.add(uc.reg_read(UC_X86_REG_CS)*16 + uc.reg_read(UC_X86_REG_IP))
 orc.uc.hook_add(UC_HOOK_MEM_READ, hook)
 from unicorn import UC_HOOK_CODE
+import collections
+ring=collections.deque(maxlen=50)
 trace=[]
 def code_hk(uc, addr, size, _):
     if (0x1D70F <= addr <= 0x1DA80 or 0x6800 <= addr <= 0x6900) and (not trace or trace[-1] != addr):
         trace.append(addr)
+    ring.append(addr)
+    if addr == 0x6862:
+        from unicorn.x86_const import UC_X86_REG_SP, UC_X86_REG_SS
+        import struct as st
+        sp = uc.reg_read(UC_X86_REG_SP); ss = uc.reg_read(UC_X86_REG_SS)
+        top = uc.mem_read(ss*16+sp, 8)
+        ip2, cs2 = st.unpack('<HH', top[:4])
+        print(f"retf: SS:SP={ss:04x}:{sp:04x} pops cs:ip={cs2:04x}:{ip2:04x} -> flat {cs2*16+ip2:#x}")
 orc.uc.hook_add(UC_HOOK_CODE, code_hk)
 try:
     orc.call_far(0x1D70F, [ACT & 0xF, ACT >> 4], cs=0x1000, max_insns=3_000_000)
 except Exception as e:
     print(f"(run ended: {e})")
 print("tier readers:", [hex(r) for r in sorted(readers)][:8] or "none")
-print("last 14 pcs:", [hex(a) for a in trace[-14:]])
+print("ring (last 50 pcs):", [hex(a) for a in list(ring)[-20:]])
