@@ -5413,3 +5413,11 @@ category (addresses confirmed non-game by segment/opcode class):
     creature. The faithful correction: the Rust materialization must
     replicate the overflow read (the lantern-record bytes interpreted
     under the creature layout), not spawn random monsters.
+
+  - **The item-count divergence's source: placement retry semantics.**
+    The Rust's item loop places on `random_open_cell()` (retry-until-
+    open — every attempt lands, 41+ placements); the original's 29/41
+    (~0.71) implies roll-with-failure or a bounded retry — the
+    `0d01:13ae` placement-roll internals are the read that names the
+    exact model. (Gems ride a separate list; the extra 4 above 41
+    likely chest-content or leaf spawns.)
