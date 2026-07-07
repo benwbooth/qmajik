@@ -5648,3 +5648,10 @@ category (addresses confirmed non-game by segment/opcode class):
     callback: locating their printers (the ability callbacks that push
     them) names the mechanics — the combat-events audit's three reads.
     (`it screams out in pain!` and the wound tiers audit-cleared.)
+
+  - **Revive printer: 12 push candidates** — the strongest structural
+    fits are `0x2aa27` (the parley-segment tail, adjacent to the
+    endowment fn) and `0x24ac1` (the record-services region). The
+    disambiguation route: each candidate fn's DS assignment (the revive
+    string needs a seg reaching 0x50ca9) — one targeted read per
+    candidate. Recorded; rotating per the probe economy.
