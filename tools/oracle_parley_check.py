@@ -22,8 +22,13 @@ def run(alignment, mx=1, my=0):
     # caller reads the selected actor; stub to write the monster far ptr
     # into the expected out param is unknown — instead return coords in ax,dx
     def chooser(o):
-        from unicorn.x86_const import UC_X86_REG_AX, UC_X86_REG_DX
-        o.uc.reg_write(UC_X86_REG_AX, mx); o.uc.reg_write(UC_X86_REG_DX, my)
+        from unicorn.x86_const import UC_X86_REG_AX, UC_X86_REG_SP, UC_X86_REG_SS
+        sp=o.uc.reg_read(UC_X86_REG_SP); ss=o.uc.reg_read(UC_X86_REG_SS)
+        base=ss*16+sp+4  # past ret ip:cs
+        ox_off=o.r16(base+4); ox_seg=o.r16(base+6)
+        oy_off=o.r16(base+8); oy_seg=o.r16(base+10)
+        o.w16(ox_seg*16+ox_off, mx); o.w16(oy_seg*16+oy_off, my)
+        o.uc.reg_write(UC_X86_REG_AX, 1)
     orc.stub_far(0x1bbc, 0x048e, chooser)
     orc.zero(PL, 0x100); orc.zero(MO, 0x100)
     # player at (0,0), monster at (mx,my) adjacent

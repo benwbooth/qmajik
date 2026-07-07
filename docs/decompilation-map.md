@@ -5298,3 +5298,13 @@ category (addresses confirmed non-game by segment/opcode class):
     window. The region's true grammar requires its consumer's parse loop
     (the indexer that remains unlocated); parked with the piety-tier
     thread's instruments as the same class of computed-access puzzle.
+
+  - **Parley harness: the alignment outcome is UNCONFIRMED.** With the
+    out-param chooser stub, `monster will parley!` prints for every
+    alignment value (0/3/5/8) before the crash into the (stub-fed)
+    screen input loop — either the actor-at-position lookup bypasses the
+    synthesized monster (nulling the gates) or the `0x29424` +0x2f
+    checks classify disposition display rather than attack-vs-parley.
+    The runtime's alignment-driven snarl-vs-truce wiring is flagged
+    unconfirmed pending the lookup's read; the prompt/success strings
+    and flow order stand verified.
