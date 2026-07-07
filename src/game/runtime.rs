@@ -4719,10 +4719,16 @@ impl Game {
             88 => self.effect_spell_summon(m, 3), // cb88 undead → skeletons
             170 => self.effect_spell_summon(m, 2), // cb170 beasts → rats
             45 => {
-                // cb45 verified: frostbite deals ~mag*7/10 (10->7, 20->14,
-                // 30->22 — a small die rides the base).
-                self.actors[self.player].hit_points -= (m * 7 / 10).max(1);
-                "you are frostbitten!".to_string()
+                // cb45 EXACT (static read `0x2C359`): damage =
+                // mag - mag/4 - 1 (10->7, 20->14, 30->22, all three
+                // oracle points zero-residual); a d10-vs-6 gate
+                // precedes the tick.
+                if self.rng.one_to(10) < 6 {
+                    self.actors[self.player].hit_points -= (m - m / 4 - 1).max(1);
+                    "you are frostbitten!".to_string()
+                } else {
+                    String::new()
+                }
             }
             18 => {
                 // cb18 two-point verified: smoke deals mag/4 (10->2, 20->5).
