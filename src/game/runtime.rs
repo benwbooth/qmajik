@@ -8549,7 +8549,13 @@ impl Game {
                 == Some(6)
             {
                 append_status_message(&mut message, "you are in a pool!");
-                match self.rng.one_to(3) {
+                // Corrected (`0x2AA61`): the depth is NOT rolled — it is
+                // the pool record's own magnitude / 3 (deterministic per
+                // pool). The Rust's tiles carry no pool records yet; a
+                // position-stable stand-in keeps determinism until the
+                // pool-record magnitude read lands.
+                let depth_band = ((tx as u16).wrapping_mul(7).wrapping_add(ty as u16) % 9) / 3 + 1;
+                match depth_band {
                     1 => append_status_message(&mut message, "your feet get wet"),
                     2 => append_status_message(&mut message, "your knees get wet"),
                     _ => {
