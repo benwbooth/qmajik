@@ -4615,9 +4615,10 @@ impl Game {
         }
         let Some((tx, ty)) = placed else {
             self.creature_turns(1);
+            // The empty summon (`0x...`): relief.
             return CommandOutcome {
                 acted: false,
-                message: "no such monster".to_string(),
+                message: "nothing arrives, WHEW!".to_string(),
             };
         };
         let mut monster = ActorRecord::at(tx as u8, ty as u8, (family + 1) as u8);
@@ -5567,7 +5568,7 @@ impl Game {
         }
         if summoned > 0 {
             let kind = if family == 3 { "the undead" } else { "beasts" };
-            format!("you summon {summoned} {kind} to your aid!")
+            format!("you feel the air displace  you summon {summoned} {kind} to your aid!")
         } else {
             // No original summon-failure string — the spell is silent
             // when nothing spawns.
@@ -6205,7 +6206,9 @@ impl Game {
         let name = ware.display_name();
         self.inventory.push(ware);
         self.creature_turns(self.actors[self.player].move_delay.max(1) as u16);
-        format!("that costs {price}. here's your change!  you buy the {name}")
+        format!(
+            "that costs {price}. Pay? (y/n)  here's your change!  you buy the {name}               thanks for your business, fine adventurer!"
+        )
     }
 
     /// The disposition (`0x294E5`): a kind-0x6d child's magnitude indexes
