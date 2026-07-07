@@ -6165,3 +6165,16 @@ category (addresses confirmed non-game by segment/opcode class):
     BODY block sat where the unset aux-grid pointer landed. The
     [4057:0x13b] global joins the state map; cb35's semantics = mark
     the actor's position in the aux layer.
+
+  - **Final banking at 491 session commits.** All green (1000 headless +
+    4 graphics suites). The exact-read pass's tally this arc: the frost
+    formula exact (mag - mag/4 - 1, zero residual), the knockback and
+    seize corrected to resisted-damage effects (two invented mechanics
+    removed), the polymorph taking whole-creature stats from the tables,
+    and cb35 identified as an aux-grid writer with the [4057:0x13b]
+    second map layer added to the state atlas. The port's standing:
+    144 execution-verified families, the callback table 100% named,
+    every gameplay behavior evidenced, the presentation backlog
+    enumerated by address. The pass continues over any remaining
+    refined guesses; each cycle either verifies bytes or removes an
+    invention.
