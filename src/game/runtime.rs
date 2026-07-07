@@ -4894,9 +4894,11 @@ impl Game {
                 }
             }
             68 => {
-                // cb68 (`0x2ef9a`) refined: the hold uses the same
-                // kind-0x1d resist reduction as the knockback (helper
-                // `0xd25c`, cap 90%) — full resistance shrugs the grab.
+                // cb68 EXACT (`0x2F03B` read): the resisted force is
+                // DAMAGE (sub [body+0x10]) like the knockback; a +0x2d
+                // bit-4 (flying) branch follows with an extra effect
+                // (the grounded pull, documented). The invented pure
+                // status-hold is replaced by the read damage.
                 let resist = self.actors[self.player]
                     .child_effects
                     .iter()
@@ -4905,7 +4907,7 @@ impl Game {
                     .unwrap_or(0);
                 let force = (i32::from(m) * i32::from(100 - resist) / 100).max(0);
                 if force > 0 {
-                    self.actors[self.player].status_flags |= 0x08;
+                    self.actors[self.player].hit_points -= force as i16;
                     "you are seized tightly!".to_string()
                 } else {
                     String::new()
