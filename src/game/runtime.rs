@@ -5377,7 +5377,11 @@ impl Game {
         );
         let name = self.actor_display_name(target);
         self.creature_turns(self.actors[self.player].move_delay.max(1) as u16);
-        if matches!(alignment, 3 | 5 | 6 | 8) {
+        // Oracle-verified (tools/oracle_parley_check.py, all 16 values):
+        // ONLY alignment 8 snarls-and-attacks; every other alignment
+        // parleys. (The 3/5/6 compares at 0x29424 are disposition
+        // display, not the outcome gate.)
+        if alignment == 8 {
             self.actors[target].active_target_record_index = Some(self.player);
             format!("the {name} snarls at you and attacks!")
         } else {

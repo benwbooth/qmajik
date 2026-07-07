@@ -31,6 +31,15 @@ def run(alignment, mx=1, my=0):
         o.uc.reg_write(UC_X86_REG_AX, 1)
     orc.stub_far(0x1bbc, 0x048e, chooser)
     orc.zero(PL, 0x100); orc.zero(MO, 0x100)
+    # the actor-at-position linkage: tile cell (x*0x190+y*8)+2 = actor
+    # index -> [40ac:0xe] pointer array entry -> the monster.
+    CELLS, APTR = 0x64000, 0x65000
+    orc.zero(CELLS, 0x800); orc.zero(APTR, 0x40)
+    orc.w16(0x40570+0x108, CELLS & 0xF); orc.w16(0x40570+0x10a, CELLS >> 4)
+    cell = CELLS + mx*0x190 + my*8
+    orc.w16(cell+2, 1)  # actor index 1
+    orc.w16(0x40AC0+0xe, APTR & 0xF); orc.w16(0x40AC0+0x10, APTR >> 4)
+    orc.w16(APTR+4, MO & 0xF); orc.w16(APTR+6, MO >> 4)  # entry 1 (stride 4)
     # player at (0,0), monster at (mx,my) adjacent
     orc.w8(MO+0x2b, mx); orc.w8(MO+0x2c, my)
     orc.w8(MO+0x2f, alignment)
@@ -47,5 +56,5 @@ def run(alignment, mx=1, my=0):
         prints.append(f"CRASH after {[hex(a) for a in ring]}")
     return prints
 
-for al in (0, 3, 5, 8):
+for al in range(16):
     print(f"alignment {al}: prints={run(al)}")
