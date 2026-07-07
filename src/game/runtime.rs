@@ -2020,51 +2020,22 @@ impl Game {
             // one_to(20) vs 0xf at 0xD130 selecting 0xD13F/0xD162/0xD186)
             // refine WHAT spawns — pinned for the next read.
             if game.rng.one_to(20) >= 16 {
-                // Monster: an encounter-table creature at the tile (the
-                // same stat fill as the level's encounter spawns).
-                let bucket = 8i16; // depth-75 encounter bucket
-                let kind = (game.rng.one_to(22) - 1) as usize;
-                let family = &MONSTER_FAMILIES[kind];
-                let vcount = family
-                    .variants
-                    .iter()
-                    .take_while(|v| v.min_depth as i16 <= bucket)
-                    .count();
-                if vcount == 0 {
-                    continue;
-                }
-                let variant = (game.rng.one_to(vcount as u16) - 1) as usize;
-                let mv = family.variants[variant];
-                let mut m = ActorRecord::at(x, y, kind as u8);
-                m.actor_variant = variant as u8;
-                m.sprite_index = mv.glyph;
-                if game.rng.one_to(0x14) < 0x0b {
-                    m.state_flags |= ACTOR_STATE_AWAKE;
-                } else {
-                    m.state_flags |= ACTOR_STATE_ASLEEP;
-                }
-                m.move_delay = mv.move_delay.max(1);
-                let power: i16 = if mv.scaled_profile {
-                    if kind == 0 {
-                        bucket
-                    } else {
-                        game.rng.one_to(4) as i16 + bucket - 1
-                    }
-                } else {
-                    mv.min_depth as i16 + game.rng.one_to(5) as i16 - 1
-                }
-                .min(30);
-                let hp_dice_bonus = if mv.scaled_profile { power / 10 } else { 0 };
-                let mut hp = mv.base_hp as i16;
-                if mv.hit_die > 0 {
-                    for _ in 0..(mv.hit_dice as i16 + hp_dice_bonus) {
-                        hp += game.rng.one_to(mv.hit_die) as i16;
-                    }
-                }
-                m.hit_points = hp;
-                m.max_hit_points = hp;
-                apply_monster_body_effect_scores(&mut m, mv, mv.scaled_profile, power as u8);
-                m.save_stat = power.clamp(0, 255) as u8;
+                // THE ORIGINAL'S OVERFLOW BUG (oracle-traced, `0xE876`):
+                // the spawner computes `variant = base + depth*0x21` with
+                // no bounds clamp, so at the shipped depth 75 the group-9
+                // record-4 lookup overruns into the item tables and
+                // deterministically copies the LANTERN record's bytes as
+                // the creature template. The faithful spawn is that fixed
+                // pseudo-creature (name `lantern`, the record's 50 word as
+                // its hp), not a random monster.
+                let mut m = ActorRecord::at(x, y, 0);
+                m.custom_name = Some("lantern".to_string());
+                m.sprite_index = b'~'; // the lantern's item glyph class
+                m.state_flags |= ACTOR_STATE_ASLEEP; // inert bytes: never awake
+                m.move_delay = 1;
+                m.hit_points = 50; // the record's +0x10 word
+                m.max_hit_points = 50;
+                m.save_stat = 1;
                 game.actors.push(m);
             }
         }
