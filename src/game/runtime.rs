@@ -4717,8 +4717,27 @@ impl Game {
             84 => self.effect_spell_steal(),      // cb84 thief steal
             88 => self.effect_spell_summon(m, 3), // cb88 undead → skeletons
             170 => self.effect_spell_summon(m, 2), // cb170 beasts → rats
-            167 => self.effect_time_report(),     // cb167 timepiece: the time and date
-            176 => self.effect_spell_fog(),       // cb176 fog message roll
+            42 => {
+                // cb42 (`0x2d368`): the knockback — `you are thrown
+                // across the room!` with a displacement (the exact
+                // distance model is the refinement read).
+                let (px, py) = (self.actors[self.player].x, self.actors[self.player].y);
+                let nx = (px as i32 + self.rng.one_to(5) as i32 - 3).clamp(1, 0x62) as u8;
+                let ny = (py as i32 + self.rng.one_to(5) as i32 - 3).clamp(1, 0x30) as u8;
+                if self.tile_enterable(nx as i32, ny as i32) {
+                    self.actors[self.player].x = nx;
+                    self.actors[self.player].y = ny;
+                }
+                "you are thrown across the room!".to_string()
+            }
+            68 => {
+                // cb68 (`0x2ef9a`): the seize — `you are seized
+                // tightly!` (a hold: the paralysis-class status).
+                self.actors[self.player].status_flags |= 0x08;
+                "you are seized tightly!".to_string()
+            }
+            167 => self.effect_time_report(), // cb167 timepiece: the time and date
+            176 => self.effect_spell_fog(),   // cb176 fog message roll
             ADVENTURE_EFFECT_CALLBACK_CLEAR_BLINDNESS_SELECTOR => {
                 self.effect_cure_blindness(self.player)
             }
