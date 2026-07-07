@@ -11,6 +11,16 @@ def run(group, variant, depth, count):
     orc.stub_far(0x074e, 0x030b, lambda o: events.append("print"))
     orc.stub_far(0x074e, 0x061e, lambda o: events.append("printc"))
     orc.stub_far(0x3625, 0x1249, lambda o: None)
+    # capture the block allocator's outputs to a known arena
+    arena = {"next": 0x6A000}
+    def block_alloc(o):
+        from unicorn.x86_const import UC_X86_REG_AX, UC_X86_REG_DX
+        ptr = arena["next"]; arena["next"] += 0x100
+        o.zero(ptr, 0x100)
+        o.uc.reg_write(UC_X86_REG_AX, ptr & 0xF)
+        o.uc.reg_write(UC_X86_REG_DX, ptr >> 4)
+        events.append(f"block@{ptr:#x}")
+    orc.stub_far(0x337f, 0x0424, block_alloc)
     # seed the allocator free list generously
     FREE = 0x67000
     orc.zero(FREE, 0x1000)
@@ -39,10 +49,9 @@ def run(group, variant, depth, count):
         if v:
             placed.append((idx, v))
             if len(placed) > 4: break
-    # dump the first allocated records' key fields (the spawned actor)
+    # dump the block-allocated actor + the free-list child records
     recs = []
-    for i in range(3):
-        rec = 0x67000 + i*0x80
+    for rec in (0x6A000, 0x6A100, 0x67000):
         recs.append({
             'type': orc.r8(rec+0x26), 'family': orc.r8(rec+0x27),
             'power': orc.r8(rec+0x28), 'x': orc.r8(rec+0x2b), 'y': orc.r8(rec+0x2c),
