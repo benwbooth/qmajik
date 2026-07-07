@@ -18,19 +18,30 @@ def run(depth, seed):
         nxt = FREE + (i+1)*0x80 if i < 119 else 0
         orc.w16(rec+0, nxt & 0xF if nxt else 0); orc.w16(rec+2, nxt >> 4 if nxt else 0)
     orc.w16(0x513B0+0x1be, FREE & 0xF); orc.w16(0x513B0+0x1c0, FREE >> 4)
-    CELLS = 0x64000
-    orc.zero(CELLS, 0x8000)
-    orc.w16(G+0x108, CELLS & 0xF); orc.w16(G+0x10a, CELLS >> 4)
+    # compose: run the GENERATOR first (mapgen-harness setup), then populate
+    GRID = 0x80000
+    orc.zero(GRID, 100 * 0x190)
+    orc.w16(G+0x108, 0x0000); orc.w16(G+0x10a, GRID >> 4)
+    CHAINS = 0x7A000
+    orc.zero(CHAINS, 0x6000)
+    for i, off in enumerate((0x0a, 0x0e, 0x12)):
+        orc.w16(0x40AC0+off, 0x0000)
+        orc.w16(0x40AC0+off+2, (CHAINS + i*0x2000) >> 4)
+    orc.stub_far(0x0d01, 0x000d, lambda o: None)
+    orc.stub_far(0x0d01, 0x172c, lambda o: None)
+    orc.stub_far(0x0d01, 0x17b6, lambda o: None)
+    orc.stub_near(0x987F, lambda o: None)
     orc.w16(G+0x120, depth)
     orc.w16(0x53400, seed & 0xFFFF); orc.w16(0x53402, seed >> 16)
     try:
-        orc.call_far(0xE3BE, [depth], cs=0x0d01, max_insns=8_000_000)
+        orc.call_far(0x9E77, [], cs=0x74e, max_insns=50_000_000)
+        orc.call_far(0xE3BE, [depth], cs=0x0d01, max_insns=20_000_000)
     except Exception as e:
         return f"crash:{e}"
-    # count nonzero cells (placements)
+    # count item-chain placements in the generated grid cells
     n = 0
-    for idx in range(0, 0x8000, 8):
-        if orc.r16(0x64000+idx) or orc.r16(0x64000+idx+4):
+    for idx in range(0, 100*0x190, 8):
+        if orc.r16(GRID+idx) or orc.r16(GRID+idx+2):
             n += 1
     return n
 
