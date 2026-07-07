@@ -5360,10 +5360,12 @@ impl Game {
         if (px - tx).abs() > 1 || (py - ty).abs() > 1 {
             return "monster too far away to parley".to_string();
         }
+        // `0x2945F`: the silence check walks the PLAYER's tile (the
+        // parley-speaker must not stand in a silence field).
         let silenced = self
             .tile_effects
             .iter()
-            .any(|&(x, y, kind, _)| x as i32 == tx && y as i32 == ty && kind == 0x0098);
+            .any(|&(x, y, kind, _)| (x as i32, y as i32) == (px, py) && kind == 0x0098);
         if silenced {
             let name = self.actor_display_name(target);
             return format!("the {name} does not seem to hear you!");
