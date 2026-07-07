@@ -28,5 +28,15 @@ def run(roll, atk_power=10, def_power=5):
     except Exception as e:
         return f"crash:{type(e).__name__}", orc.r16(BD+0x10), prints
 
-for roll in (1, 10, 19):
-    print(f"roll={roll}: {run(roll)}")
+def threshold(atk, dfn):
+    lo, hi = 1, 21
+    while lo < hi:
+        mid = (lo+hi)//2
+        r = run(mid, atk, dfn)
+        if isinstance(r[0], int) and r[0] == 1:
+            lo = mid+1
+        else:
+            hi = mid
+    return lo  # first missing roll = threshold
+for atk, dfn in ((0,0),(10,0),(0,10),(10,10),(20,0)):
+    print(f"atk={atk} def={dfn}: threshold {threshold(atk,dfn)}")
