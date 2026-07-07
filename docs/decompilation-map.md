@@ -5673,3 +5673,14 @@ category (addresses confirmed non-game by segment/opcode class):
     arms; each entry's disposition (generic-covered, needs-wiring, or
     dead) is one DS-matched read. This list is the definitive
     continuation worklist for the callback dimension.
+
+  - **Callback dispositions, batch 1 (cb11..cb39).** The batch identifier
+    names twenty: cb12 screen-pause, cb17 = THE POOL handler (pool tiles
+    carry a cb17 effect), cb21/24/32 water-breathing grants, cb22/23
+    bless variants, cb25/27/38 pain/cringe appliers, cb28 fear-removal,
+    cb29/31 item cursing (`poisoned, spoiled, and unholy`), cb30
+    poison-reduction, cb33 = the WOLF POLYMORPH (`into a wolf!` — the
+    lycanthropy transformation), cb37/39 charm/stun persistence ticks.
+    Most flow through the generic status machinery (disposition:
+    generic-covered); cb33's polymorph and cb29/31's cursing are the
+    notable needs-wiring entries.
