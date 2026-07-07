@@ -6417,3 +6417,7 @@ category (addresses confirmed non-game by segment/opcode class):
     parameters, the counted context pins, and whatever play surfaces —
     every item with its address and instrument, none of them unknown
     in kind.
+
+  - **cb94's caller located: `0x27eec` (cs 0x254c)** — a social/spell
+    helper in the parley-adjacent segment; its drive is the pin's
+    named entry. The counted pins each now carry a locatable caller fn.
