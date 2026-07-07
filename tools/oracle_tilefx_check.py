@@ -31,6 +31,15 @@ def run(fn, cs):
     o.w16(cell+2, 1)
     o.w16(0x40AC0+0xe, APTR & 0xF); o.w16(0x40AC0+0x10, APTR >> 4)
     o.w16(APTR+4, ACT & 0xF); o.w16(APTR+6, ACT >> 4)
+    # the OBJECT at the cell (cell+0 -> the [40ac:0xa] object array)
+    ITEM = 0x69000
+    o.zero(ITEM, 0x40)
+    o.w16(ITEM+0x8, 0x30)
+    OPTR = 0x65800
+    o.zero(OPTR, 0x40)
+    o.w16(cell+0, 1)
+    o.w16(0x40AC0+0xa, OPTR & 0xF); o.w16(0x40AC0+0xc, OPTR >> 4)
+    o.w16(OPTR+4, ITEM & 0xF); o.w16(OPTR+6, ITEM >> 4)
     CHAINS=0x7A000
     o.zero(CHAINS, 0x6000)
     for i, off in enumerate((0x0a,0x0e,0x12)):
