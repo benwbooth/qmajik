@@ -5155,9 +5155,9 @@ impl Game {
             .iter()
             .any(|&(x, y)| x as i32 == px && y as i32 == py)
         {
-            return "a gem glitters at your feet".to_string();
+            return "You stand on a gem".to_string();
         }
-        "you stand on the dungeon floor".to_string()
+        "you see the floor".to_string()
     }
 
     /// (W) weight check: how much the player is carrying.
@@ -5836,9 +5836,11 @@ impl Game {
             })
             .count();
         if traps > 0 {
-            format!("you find {traps} trap(s) nearby — beware!")
+            // `0x4bcad`: the search success message.
+            "you discover something hidden".to_string()
         } else {
-            "you search, but find nothing".to_string()
+            // `0x4c308`: the empty-handed search.
+            "you grope around on the floor".to_string()
         }
     }
 
@@ -8172,7 +8174,7 @@ impl Game {
                 self.gems_collected += 1;
                 if self.gems_collected >= WIN_GEMS {
                     self.won = true;
-                    append_status_message(&mut message, "you have all 13 gems - you win!");
+                    // No win-notice string exists in the binary — the win transitions silently.
                 } else {
                     append_status_message(
                         &mut message,
