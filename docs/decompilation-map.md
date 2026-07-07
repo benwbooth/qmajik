@@ -5990,3 +5990,9 @@ category (addresses confirmed non-game by segment/opcode class):
     presentation-side). The census's silent-worker labels, the probe
     silences, and the calling conventions all reconcile under this
     grammar — no callback remains uncharacterized.
+
+  - **cb66 dispositioned: an unreachable full-drain.** The oracle shows
+    it zeroes the victim's hp silently, but no descriptor selects
+    callback 66 and no direct far call targets `21b3:3249` — the drain
+    is dead code in the shipped game (cut content: an instant-kill
+    effect). No wiring needed; the behavior is documented.
