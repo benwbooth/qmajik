@@ -5271,3 +5271,14 @@ category (addresses confirmed non-game by segment/opcode class):
     call is likewise name composition. The Rust's moon_transformed
     once-marker stays behaviorally right; the "species transformation"
     interpretation is withdrawn.
+
+  - **The `+0x1c` write resolved: equipment-block allocation at actor
+    creation.** The `0x10935` block tests the record's `+0x2e` flag bit
+    0x4 (equipment-capable / "has hands") and allocates the equipment
+    BLOCK (`337f:0424`), writing the far pointer to `+0x1c/+0x1e` — the
+    same block the throw entry (`You have no hands!`) and the sacrifice
+    hand checks dereference (right hand +0/+2, left +4/+6). Monster
+    hands START EMPTY: the hands readout fills through gameplay (pickup
+    or scripted placement), not spawn-time weapon assignment — whether a
+    monster item-pickup behavior exists in the original turn loop is the
+    narrowed next question for this thread.
