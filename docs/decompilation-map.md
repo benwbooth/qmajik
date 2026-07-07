@@ -6230,3 +6230,11 @@ category (addresses confirmed non-game by segment/opcode class):
     silence traces to the fork ordering (which of the two entry paths
     reaches the 0x98 search) — the full-fn control-flow read is the
     one detail left, with every data structure now verified in place.
+
+  - **The cb85 anomaly EXPLAINED:** the found path runs into an RTL
+    error/bounds handler (`0x29b4`: flag resets around `call far
+    [041d:0x70]` — a runtime-patched vector, null in the raw image,
+    hence the PC-0 crash). find-child detours there when a record
+    fails a validation (the synthesized NOISE block's address range,
+    most likely) — the mechanism decoded; seating the record inside
+    the validated arena (the allocator's region) is the harness fix.
