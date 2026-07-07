@@ -1451,6 +1451,11 @@ pub enum CastPromptPayload {
     ThrowItem {
         index: usize,
     },
+    /// The wear command's `Which one: ` answer (the generic selector at
+    /// `0x4c5d0`).
+    WearItem {
+        index: usize,
+    },
     /// The invoke command's `Invoke what?` answer.
     InvokeItem {
         index: usize,
@@ -7347,6 +7352,32 @@ impl Game {
     /// Its current combat contribution is realized by [`Self::effect_score`]
     /// scanning the loadout at resolve time — the original mechanism — so no stat
     /// is mutated here.
+    /// Is the inventory item wearable/wieldable (has loadout slots)?
+    pub fn item_is_wearable(item: &Item) -> bool {
+        !item_loadout_slots(item).is_empty()
+    }
+
+    /// Wear the chosen inventory item (the `Which one: ` selection).
+    pub fn wear_item_at(&mut self, index: usize) -> String {
+        if index >= self.inventory.len() {
+            return "no applicable objects".to_string();
+        }
+        if item_loadout_slots(&self.inventory[index]).is_empty() {
+            return "you cannot wear that".to_string();
+        }
+        let item = self.inventory.remove(index);
+        let verb = if Self::item_use(&item) == ItemUse::Wield {
+            "wield"
+        } else {
+            "put on"
+        };
+        let msg = format!("you {verb} the {}", item.display_name());
+        let slots = item_loadout_slots(&item);
+        self.inventory
+            .extend(self.player_loadout.equip(item, &slots));
+        msg
+    }
+
     pub fn wear_item(&mut self) -> String {
         if let Some(i) = self
             .inventory

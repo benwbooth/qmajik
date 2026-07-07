@@ -53,6 +53,10 @@ pub enum Stage {
     /// The death screen (`0x10ecb`, execution-verified): 'you are dead,
     /// hit <esc> to exit game' with the ESC-wait loop.
     Dead,
+    /// Waiting for a direction KEY (`which direction?` `0x4bbe1` /
+    /// `Kick what?` / `Bash what?`): the original reads the next
+    /// movement key, not a menu selection.
+    DirectionWait(char),
     /// The cast command's selection prompts (`which book?` / `which page?` /
     /// `which spell?`).
     CastMenu,
@@ -564,6 +568,12 @@ impl Session {
         };
         let payload = menu.options[index].payload;
         self.cast_menu = None;
+        self.apply_prompt_payload(payload)
+    }
+
+    /// Resolve a chosen prompt payload (from the letter menu or a
+    /// direction key).
+    pub fn apply_prompt_payload(&mut self, payload: CastPromptPayload) -> Vec<OriginalSoundEffect> {
         match payload {
             CastPromptPayload::Book { inventory } => {
                 let step = self.game.cast_select_book(inventory);
@@ -847,6 +857,12 @@ impl Session {
             }
             CastPromptPayload::InvokeItem { index } => {
                 let message = self.game.invoke_item(index);
+                self.status = message;
+                self.stage = Stage::Play;
+                self.drain_sound_effects(Vec::new())
+            }
+            CastPromptPayload::WearItem { index } => {
+                let message = self.game.wear_item_at(index);
                 self.status = message;
                 self.stage = Stage::Play;
                 self.drain_sound_effects(Vec::new())
@@ -1254,7 +1270,32 @@ pub fn run(source_dir: impl AsRef<Path>, scale: u32) -> Result<(), String> {
                             // advance the creature scheduler.
                             'p' => play_effects(&mut audio, session.act(|g| g.pickup())),
                             'd' => play_effects(&mut audio, session.act(|g| g.drop_item())),
-                            'w' => play_effects(&mut audio, session.act(|g| g.wear_item())),
+                            'w' => {
+                                // The generic selector (`0x4c5d0`):
+                                // `Which one: ` over the wearable items;
+                                // `no applicable objects` when none.
+                                let options: Vec<CastPromptOption> = session
+                                    .game
+                                    .inventory
+                                    .iter()
+                                    .enumerate()
+                                    .filter(|(_, item)| Game::item_is_wearable(item))
+                                    .map(|(index, item)| CastPromptOption {
+                                        payload: CastPromptPayload::WearItem { index },
+                                        label: item.display_name(),
+                                    })
+                                    .collect();
+                                if options.is_empty() {
+                                    session.status = "no applicable objects".to_string();
+                                } else {
+                                    session.cast_menu = Some(CastPrompt {
+                                        step: CastPromptStep::Touch,
+                                        prompt: "Which one: ",
+                                        options,
+                                    });
+                                    session.stage = Stage::CastMenu;
+                                }
+                            }
                             'T' => play_effects(&mut audio, session.act(|g| g.takeoff_item())),
                             'q' => {
                                 play_effects(
@@ -1330,59 +1371,21 @@ pub fn run(source_dir: impl AsRef<Path>, scale: u32) -> Result<(), String> {
                                 session.status = outcome.message;
                             }
                             'B' | 'k' => {
-                                let bash = c == 'B';
-                                let mut options = Vec::new();
-                                for (label, dx, dy) in [
-                                    ("up", 0i32, -1i32),
-                                    ("down", 0, 1),
-                                    ("left", -1, 0),
-                                    ("right", 1, 0),
-                                    ("up-left", -1, -1),
-                                    ("up-right", 1, -1),
-                                    ("down-left", -1, 1),
-                                    ("down-right", 1, 1),
-                                ] {
-                                    options.push(CastPromptOption {
-                                        payload: CastPromptPayload::StrikeDirection {
-                                            dx,
-                                            dy,
-                                            bash,
-                                        },
-                                        label: label.to_string(),
-                                    });
-                                }
-                                session.cast_menu = Some(CastPrompt {
-                                    step: CastPromptStep::Touch,
-                                    prompt: if bash { "Bash what?" } else { "Kick what?" },
-                                    options,
-                                });
-                                session.stage = Stage::CastMenu;
+                                // `Bash what?` / `Kick what?` (`0x4be1e` /
+                                // `0x4bef2`): the next movement key aims.
+                                session.status = if c == 'B' {
+                                    "Bash what?".to_string()
+                                } else {
+                                    "Kick what?".to_string()
+                                };
+                                session.stage = Stage::DirectionWait(c);
                             }
                             'j' => {
                                 // The original prompts `which direction?`
-                                // (`4ba1:0x1d1`) then leaps (`0x1A168`).
-                                let mut options = Vec::new();
-                                for (label, dx, dy) in [
-                                    ("up", 0i32, -1i32),
-                                    ("down", 0, 1),
-                                    ("left", -1, 0),
-                                    ("right", 1, 0),
-                                    ("up-left", -1, -1),
-                                    ("up-right", 1, -1),
-                                    ("down-left", -1, 1),
-                                    ("down-right", 1, 1),
-                                ] {
-                                    options.push(CastPromptOption {
-                                        payload: CastPromptPayload::JumpDirection { dx, dy },
-                                        label: label.to_string(),
-                                    });
-                                }
-                                session.cast_menu = Some(CastPrompt {
-                                    step: CastPromptStep::Touch,
-                                    prompt: "which direction?",
-                                    options,
-                                });
-                                session.stage = Stage::CastMenu;
+                                // (`4ba1:0x1d1`) and reads the next
+                                // movement key, then leaps (`0x1A168`).
+                                session.status = "which direction?".to_string();
+                                session.stage = Stage::DirectionWait('j');
                             }
                             'I' => {
                                 // `Invoke (i)tem or (a)bility or <ESC>? `
@@ -1549,6 +1552,35 @@ pub fn run(source_dir: impl AsRef<Path>, scale: u32) -> Result<(), String> {
                 (Stage::Inventory, _) => session.stage = Stage::Play,
                 (Stage::Status, _) => session.stage = Stage::Play,
                 // Game over: any key exits.
+                // The death screen's ESC-wait (`0x10ecb`).
+                (Stage::Dead, Input::Cancel) => session.stage = Stage::GameOver,
+                (Stage::Dead, Input::Key('\u{1b}')) => session.stage = Stage::GameOver,
+                (Stage::Dead, _) => {}
+                (Stage::DirectionWait(action), input) => {
+                    let dir = match input {
+                        Input::Move(dx, dy) => Some((dx as i32, dy as i32)),
+                        Input::Key(k) => movement_key(k),
+                        _ => None,
+                    };
+                    session.stage = Stage::Play;
+                    if let Some((dx, dy)) = dir {
+                        let payload = match action {
+                            'j' => Some(CastPromptPayload::JumpDirection { dx, dy }),
+                            'B' | 'k' => Some(CastPromptPayload::StrikeDirection {
+                                dx,
+                                dy,
+                                bash: action == 'B',
+                            }),
+                            _ => None,
+                        };
+                        if let Some(payload) = payload {
+                            let effects = session.apply_prompt_payload(payload);
+                            play_effects(&mut audio, effects);
+                        }
+                    } else {
+                        session.status = String::new();
+                    }
+                }
                 (Stage::GameOver, _) => break 'game,
                 _ => {}
             }
