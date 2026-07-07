@@ -1815,12 +1815,14 @@ pub struct Game {
     pub cal_year: u16,
     /// Calendar messages emitted by the tick, drained into the status line.
     pub calendar_messages: Vec<String>,
-    /// The animator queue (the 1de8 visual-effect class, blueprint at
-    /// `0x1fbb8`): positions where a spell/effect flash should draw,
-    /// with a frame counter — the computed animators (`0x1e0e4` class)
-    /// run multi-frame ESC-breakable loops, modeled here as flashes
-    /// that persist several renders. Viewport-gated by the renderer.
-    pub effect_flashes: Vec<(u8, u8, u8)>,
+    /// The animator queue (the 1de8 visual-effect class): positions
+    /// where a spell/effect flash draws, with a frame counter and a
+    /// DELAY — the original's bolt/burst engines draw sequentially
+    /// (the draw/erase pair at `0x20b97`/`0x20bc4` sweeps the sparkle
+    /// primitive along the path), so staggered delays reproduce the
+    /// sweep: a cell shows only once its delay reaches zero.
+    /// (x, y, frames_remaining, delay).
+    pub effect_flashes: Vec<(u8, u8, u8, u8)>,
     /// The player's accumulated experience (body `+0x14/+0x16` dword), awarded
     /// per eligible player kill and then checked against the recovered
     /// progression threshold table for advancement.
@@ -3955,8 +3957,10 @@ impl Game {
             y = ny;
             steps += 1;
             // cb106 (`0x20cee`, the bolt tracer): the ray animates along
-            // its path — each stepped cell flashes.
-            self.effect_flashes.push((x as u8, y as u8, 2));
+            // its path — each stepped cell flashes IN SEQUENCE (the
+            // draw/erase sweep), staggered by its step index.
+            self.effect_flashes
+                .push((x as u8, y as u8, 2, steps.min(255) as u8));
             // `041d:1a33` per-step tile-clear test: terrain blocks stop the
             // bolt on the wall tile; an occupied tile stops it on the victim.
             if !self
@@ -4087,8 +4091,10 @@ impl Game {
                         .unwrap_or(true);
                     if !blocked {
                         // cb107 (`0x20fef`, the burst animation): the
-                        // area's cells flash as the cloud lands.
-                        self.effect_flashes.push((x as u8, y as u8, 2));
+                        // area blooms outward — the ring distance is the
+                        // stagger (the radial sweep).
+                        let ring = (x - cx).abs().max((y - cy).abs()) as u8;
+                        self.effect_flashes.push((x as u8, y as u8, 2, ring));
                         self.tile_effects.push((
                             x as u8,
                             y as u8,
@@ -4761,7 +4767,7 @@ impl Game {
         // The animator hook (the 1de8 class): visible effects flash at
         // the target — the renderer drains this queue viewport-gated.
         let (fx, fy) = (self.actors[self.player].x, self.actors[self.player].y);
-        self.effect_flashes.push((fx, fy, 3));
+        self.effect_flashes.push((fx, fy, 3, 0));
         match callback {
             ADVENTURE_EFFECT_CALLBACK_LIGHT_BURST_SELECTOR | 21 => self.effect_light_burst(m), // light burst 1500+200·M
             35 => self.effect_spell_bolt(die, m), // cb35 elemental bolt

@@ -459,7 +459,11 @@ impl Session {
         // The animator layer (the 1de8 class, blueprint `0x1fbb8`):
         // effect flashes draw at their target when on-screen and in
         // sight — the original's viewport + LOS gates exactly.
-        for &(ex, ey, _frames) in &self.game.effect_flashes {
+        for &(ex, ey, _frames, delay) in &self.game.effect_flashes {
+            // The sweep: delayed cells haven't been reached yet.
+            if delay > 0 {
+                continue;
+            }
             let (exi, eyi) = (ex as i32, ey as i32);
             if visible(exi, eyi) {
                 let cxp = (exi - ox) * 8;
@@ -988,10 +992,14 @@ impl Session {
     /// then let the creatures take their turn (and check for player death).
     #[cfg(all(feature = "graphics", feature = "sound"))]
     fn act(&mut self, f: impl FnOnce(&mut Game) -> String) -> Vec<OriginalSoundEffect> {
-        // The animator frames tick down per action (the computed
-        // animators' multi-frame loops); expired flashes clear.
+        // The animator tick: delayed cells advance toward showing
+        // (the sweep); active cells burn their frames; expired clear.
         for flash in self.game.effect_flashes.iter_mut() {
-            flash.2 = flash.2.saturating_sub(1);
+            if flash.3 > 0 {
+                flash.3 -= 1;
+            } else {
+                flash.2 = flash.2.saturating_sub(1);
+            }
         }
         self.game.effect_flashes.retain(|flash| flash.2 > 0);
         self.status = f(&mut self.game);
