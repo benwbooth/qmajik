@@ -4334,6 +4334,9 @@ impl Game {
         let remaining = victim_experience - i64::from(drain);
         if victim == self.player {
             self.experience = remaining.max(0) as u32;
+            // The exact drain line (cb67's print at `0x27473`, string
+            // `0x4fc4e`): the victim announces the lost level.
+            message.push_str("  You lose an experience level!");
         }
         // The caster absorbs the drained experience.
         if caster == self.player {
