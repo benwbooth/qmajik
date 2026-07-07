@@ -5616,3 +5616,10 @@ category (addresses confirmed non-game by segment/opcode class):
     social segment) — both identities are the key audit's remaining
     reads. '5' correctly absent from the original's table; the Rust
     maps Kp5 to Confirm (a UI adaptation, documented).
+
+  - **The spell endowment lives at `0x2a636`** (the fn after the credit
+    handler): `he states, I endow you with a new spell!` — spending shop
+    credit can buy a SPELL ENDOWMENT (the gates: `you have no spellbook,
+    too bad!`, `Sorry, you already have this spell`, `cannot find page`).
+    The endowment flow (credit cost, spell selection, the page write) is
+    the pinned read completing the shop-credit economy.
