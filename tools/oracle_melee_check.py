@@ -102,8 +102,7 @@ def dmg_armed(dmg_score, prot):
     if getattr(dmg_armed, 'wpn_bonus', 0):
         WCH = 0x6b800
         orc.zero(WCH, 0x40)
-        orc.w16(WPN+0x8+0x10, 0)  # keep the kind
-        orc.w16(WPN+0x18, WCH & 0xF); orc.w16(WPN+0x1a, WCH >> 4)
+        orc.w16(WPN+0x14, WCH & 0xF); orc.w16(WPN+0x16, WCH >> 4)
         orc.w16(WCH+0x8, 0x57); orc.w16(WCH+0xe, 0x409)
         orc.w16(WCH+0x12, dmg_armed.wpn_bonus)
     try:
