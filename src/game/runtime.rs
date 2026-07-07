@@ -4791,9 +4791,17 @@ impl Game {
                     as u16
                     > self.rng.one_to(20) + 10
                 {
-                    "you resist paralyzation!".to_string()
+                    self.registered_line(
+                        self.player,
+                        "you resist paralyzation!",
+                        "it resists paralyzation!",
+                    )
                 } else {
-                    "you are still paralyzed".to_string()
+                    self.registered_line(
+                        self.player,
+                        "you are still paralyzed",
+                        "it is still paralyzed",
+                    )
                 }
             }
             62 => {
