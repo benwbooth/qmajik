@@ -5529,3 +5529,14 @@ category (addresses confirmed non-game by segment/opcode class):
     composed strings — cleared entries noted rather than changed). The
     region also confirms the name-command strings and `it shatters!!!`
     / `the spell is interrupted` / `wakes up` for later cross-checks.
+
+  - **Task #23 complete: the string audit's dispositions.** Seven batches
+    reconciled the gameplay voice: exact texts restored (disarm gates,
+    fear, teleport Whoosh, bash/kick/steal, examine/search, detect stem),
+    invented notices removed to the original's silence (win notice,
+    unpoisoned cure, empty summon, end banners), compositions verified
+    faithful (shield lines, scared-but-resist, silence-block), and the
+    remainder classified: test/assertion strings, composed item names
+    (real parts), and UI-adaptation lines for the session's menu-based
+    targeting (documented adaptations, not inventions). The port's
+    message surface now traces to the binary or to a recorded rationale.
