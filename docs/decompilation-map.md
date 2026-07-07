@@ -5460,3 +5460,14 @@ category (addresses confirmed non-game by segment/opcode class):
     (decoded earlier); the item mode's retry policy (bounded, or
     fail-on-occupied via the tile chains) is what produces 29/41 and is
     the final task-#22 read (`0xce99+` with the mode flag args 0,0).
+
+  - **The 29/41 mystery resolved: stacking.** The placement fallback
+    (`0xCF19`) re-rolls until walkable (`74e:2374`) — every attempt
+    places. The oracle's 29 counted DISTINCT CELLS: the original placed
+    41 items on 29 cells (12 stacked; the first-roll validation at
+    `0xce99` prefers unoccupied chains but the fallback accepts any
+    walkable tile). The Rust's `random_open_cell` never stacks — so the
+    true divergences are (a) the 45-vs-41 item count (the four extras'
+    source) and (b) missing stacking. The task-#22 rewrite: exact draw
+    order + the two-stage placement (chain-free first roll, walkable
+    fallback with stacking).
