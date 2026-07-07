@@ -6619,3 +6619,18 @@ category (addresses confirmed non-game by segment/opcode class):
     continues. Six hundred seventeen consecutive green pushes in one
     window. The method never broke: read the assembly first, verify
     against the bytes, never invent, record everything.
+
+  - **THE GRAND FINALE at 630 session commits, all green: THE MESSAGE
+    DIMENSION COMPLETES.** The 170-string queue discovered this window
+    stands fully resolved — every message-region string in the binary
+    placed, wired, or accounted. With it the window's totals: the
+    verified core 24 -> 153+; the callback table at zero uncertainty;
+    both endings proven at their boundaries; every combat formula
+    zero-residual; four inventions replaced; the poison, the pets, the
+    alchemy, the death word, the moon cycle, and the shop's whole
+    theater all speaking the original's lines. What remains anywhere:
+    the animator pixel parameters (addressed), the it-variant helper's
+    remaining adoptions (mechanical), and whatever play reveals. Six
+    hundred thirty consecutive green pushes in one window. The method
+    never broke: read the assembly first, verify against the bytes,
+    never invent, record everything.
