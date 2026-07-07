@@ -9427,6 +9427,16 @@ impl Game {
                             self.calendar_messages
                                 .push("you are still poisoned!".to_string());
                         }
+                    } else if self.actor_visible_to_player(actor_index) {
+                        // The monster register (`0x1182f`): the cringe,
+                        // or the poison death.
+                        if self.actors[actor_index].hit_points <= 0 {
+                            self.calendar_messages
+                                .push("it dies due to poison".to_string());
+                        } else {
+                            self.calendar_messages
+                                .push("the monster cringes in pain!".to_string());
+                        }
                     }
                 }
             }
