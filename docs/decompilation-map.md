@@ -6178,3 +6178,11 @@ category (addresses confirmed non-game by segment/opcode class):
     enumerated by address. The pass continues over any remaining
     refined guesses; each cycle either verifies bytes or removes an
     invention.
+
+  - **2bd6:2237 reidentified: the turn-cost helper.** It appears in both
+    the shop entry (added to actor+0x24) and the web-stuck tick — and
+    +0x24 is the actor's TURN-DELAY word (the movement system's
+    ActorTurnDelay), not wealth: the shoppe charges TIME on entry and
+    being web-stuck costs your turn. The earlier "pays interest"
+    reading is corrected; the Rust's per-action turn charging already
+    models both sites' semantics.
