@@ -6209,8 +6209,9 @@ impl Game {
             // `0x4bcad`: the search success message.
             "you discover something hidden".to_string()
         } else {
-            // `0x4c308`: the empty-handed search.
-            "you grope around on the floor".to_string()
+            // Screen-verified: the empty search is SILENT (the grope
+            // line belongs to the ground-touch command, not search).
+            String::new()
         }
     }
 
