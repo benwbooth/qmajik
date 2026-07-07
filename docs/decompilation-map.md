@@ -6541,3 +6541,16 @@ category (addresses confirmed non-game by segment/opcode class):
     original's own words. The next window inherits: the mapped queue,
     the animator pixel parameters, the located pins, and a method
     proven across 585 consecutive green pushes.
+
+  - **THE WINDOW CLOSES at 588 session commits, all green.** Its whole
+    story: 24 -> 153+ verified families; the callback table completely
+    identified; both endings proven; every combat formula measured to
+    zero residual; four inventions replaced by reads; the poison made
+    to bite; a pet-command subsystem carried discovery-to-playable in
+    a day; alchemy brewing with its incantation; ~64 of 170 queue
+    strings placed with the rest mapped to their functions. The next
+    window begins at docs/unplaced-strings.md with ~106 mapped strings,
+    the animator pixel parameters, and the located pins — every item
+    holding its address and instrument. Five hundred eighty-eight
+    consecutive tested pushes. The method: read the assembly first,
+    verify against the bytes, never invent, record everything.
