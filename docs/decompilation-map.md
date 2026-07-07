@@ -5944,3 +5944,9 @@ category (addresses confirmed non-game by segment/opcode class):
     tables (the burn/freeze/splash classes); the exact flag bits are the
     next lines. The probe's group-0/variant-0 item was insusceptible,
     explaining the silence faithfully.
+
+  - **The worker's null-definition guard:** the computed variant row is
+    compared against the sentinel row at `[40ae:0x40f8]` — the
+    null/end-of-table definition — and exits for items without a real
+    definition. The susceptibility flag test follows in the repeated
+    lookup block (`0xEA4C..`), the trio's next read.
