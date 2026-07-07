@@ -5497,3 +5497,11 @@ category (addresses confirmed non-game by segment/opcode class):
     player notices, not per-tick chatter; the Rust's model (starve
     damage per tick, message on the death path) aligns. Pin lifted —
     resolved by the static read.
+
+  - **The falls-asleep string: no reachable printer found.** Both
+    immediate-push candidates print other segments' 0x380 strings (DS
+    0x526a game-over; DS 0x50d9), no far-pointer table entry exists, and
+    the night effect handles only the wake path — `s falls asleep!`
+    (`0x52F50`) is most plausibly DEAD DATA (an unwired feature, common
+    in shipped EXEs). Disposition: the port prints it nowhere, which is
+    faithful either way. Pin lifted.
