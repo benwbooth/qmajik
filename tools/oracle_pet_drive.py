@@ -59,6 +59,8 @@ def run(alignment, mx=1, my=0, awareness=None):
     # player at (0,0), monster at (mx,my) adjacent
     orc.w8(MO+0x2b, mx); orc.w8(MO+0x2c, my)
     orc.w8(MO+0x2f, alignment)
+    if getattr(run, 'tamed', False):
+        orc.w16(MO+0xc, PL & 0xF); orc.w16(MO+0xe, PL >> 4)
     if getattr(run, 'townsperson', False):
         orc.w8(MO+0x26, 0x11)
     if getattr(run, 'trainer', False):
@@ -105,6 +107,7 @@ def run(alignment, mx=1, my=0, awareness=None):
         prints.append(f"CRASH; last valid pcs {valid[-8:]}")
     return prints
 
+run.tamed = True
 run.feed = [0x1b]
 out = run(0, awareness=0)
-print(f"pet screen ESC: prints={out}")
+print(f"tamed ESC: prints={out}")
