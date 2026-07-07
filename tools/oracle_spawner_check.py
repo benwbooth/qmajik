@@ -93,7 +93,7 @@ def run(group, variant, depth, count):
     events.append("CALLS:"+",".join(hex(c) for c in dict.fromkeys(calls)))
     return events, (off, seg), placed, recs
 
-for name, args in [("group9 depth75 single", (9, 4, 75, 0xFFFF))]:
+for name, args in [("g9 v0", (9, 0, 75, 0xFFFF)), ("g9 v1", (9, 1, 75, 0xFFFF)), ("g9 v4", (9, 4, 75, 0xFFFF))]:
     ev, head, placed, recs = run(*args)
     print([e for e in ev if isinstance(e,str) and e.startswith('create')])
     print([e for e in ev if isinstance(e,str) and e.startswith('CALLS')][:1])
