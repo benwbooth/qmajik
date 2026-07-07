@@ -5490,14 +5490,39 @@ impl Game {
         format!("that costs {price}. here's your change!  you buy the {name}")
     }
 
-    /// The wheedle/information/sell/credit actions: their disposition
-    /// mechanics are the pinned decode; meanwhile they consume the turn
-    /// with the monster's disposition readout (the `0x500bc..0x5012a`
-    /// ladder).
+    /// The disposition (`0x294E5`): a kind-0x6d child's magnitude indexes
+    /// the ten-tier ladder, defaulting to 5 (noncommittal) when absent.
+    pub fn parley_disposition(&self, target: usize) -> i16 {
+        self.actors[target]
+            .child_effects
+            .iter()
+            .find(|effect| effect.kind == 0x006d)
+            .map(|effect| effect.magnitude)
+            .unwrap_or(5)
+    }
+
+    pub fn disposition_tier_name(tier: i16) -> &'static str {
+        // The `0x500bc..0x5012a` ladder, index 0..=9.
+        match tier.clamp(0, 9) {
+            0 => "prepared to attack",
+            1 => "peeved",
+            2 => "unhappy",
+            3 => "irritated",
+            4 | 5 => "noncommittal",
+            6 => "more pleased",
+            7 => "optimistic",
+            8 => "friendlier",
+            _ => "beneficiant",
+        }
+    }
+
+    /// The wheedle/information/sell/credit actions: their outcome deltas
+    /// are the remaining read; they consume the turn and report the
+    /// monster's true disposition (`Monster is X`).
     pub fn parley_deferred_action(&mut self, target: usize, _action: u8) -> String {
-        let name = self.actor_display_name(target);
+        let tier = self.parley_disposition(target);
         self.creature_turns(self.actors[self.player].move_delay.max(1) as u16);
-        format!("the {name} seems noncommittal")
+        format!("Monster is {}", Self::disposition_tier_name(tier))
     }
 
     pub fn parley_attack(&mut self, target: usize) -> String {
