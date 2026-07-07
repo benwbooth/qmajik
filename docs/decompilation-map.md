@@ -5710,3 +5710,16 @@ category (addresses confirmed non-game by segment/opcode class):
     cb122 stumble-over-hidden, cb128 spoiled-food outcome, cb134
     recovery (verified), cb140 feet-control recovery. Needs-wiring
     headline: the curse-removal gates on take-off.
+
+  - **THE CALLBACK CENSUS IS COMPLETE (121/121).** The final batch:
+    cb141 stiffening, cb143 splash, cb144/145 protection, cb146 light,
+    cb150/173 fog vision, cb153 pit-stuck, cb154 web-stuck, cb155 = the
+    god-in-effect (the piety check as a callback), cb158/159/172/177 the
+    four ending screens, cb160 = UNCURSE, cb161 unintelligible scroll,
+    cb164 poison, cb168/169 monster flight (takes off / lands), cb175 =
+    WALL CREATION. Every entry of the 177-slot dispatch table now
+    carries a name and a disposition class (generic-covered /
+    needs-wiring / screen / dead). The needs-wiring queue from the
+    census: cb33 wolf polymorph, cb29/31 item cursing, cb58-60 level
+    gates, cb77 pacify, cb120-125 curse gates + cb160 uncurse, cb154
+    web-stuck, cb168/169 flight, cb175 wall creation.
