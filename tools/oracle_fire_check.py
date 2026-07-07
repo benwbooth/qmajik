@@ -53,10 +53,31 @@ def run(mag):
 
 run.fix_roll = None
 run.fix_roll = None
-for name, fn, cs in (("cb105", 0x1e0e4, 0x1de8), ("cb106", 0x20cee, 0x1de8),
-                     ("cb107", 0x20fef, 0x1de8), ("cb56", 0x30769, 0x2f51)):
-    run.target = fn
-    run.cs = cs
-    run.seed = 1
-    prints, hp, state = run(10)
-    print(f"{name}: prints={prints}, state +0x2d={state[0]:#x} +0x30={state[1]:#x}")
+# the descriptor-first unlock: synth descriptor with +0x10 != 0x80
+DESC = 0x68000
+def run_df(name, fn):
+    from emu_oracle import Oracle as O2
+    o = O2()
+    prints=[]
+    def printer(x):
+        from unicorn.x86_const import UC_X86_REG_SP, UC_X86_REG_SS
+        sp=x.uc.reg_read(UC_X86_REG_SP); ss=x.uc.reg_read(UC_X86_REG_SS)
+        prints.append(x.r16(ss*16+sp+4))
+    o.stub_far(0x074e, 0x030b, printer)
+    o.stub_far(0x074e, 0x061e, lambda x: prints.append(-1))
+    o.stub_far(0x3625, 0x1249, lambda x: None)
+    o.stub_far(0x0f48, 0x005f, lambda x: None)
+    o.stub_far(0x3f4a, 0x0043, lambda x: None)
+    o.zero(ACT, 0x100); o.zero(BODY, 0x80); o.zero(DESC, 0x40)
+    o.w16(ACT+0x14, BODY & 0xF); o.w16(ACT+0x16, BODY >> 4)
+    o.w16(BODY+0x10, 30)
+    o.w16(DESC+0x10, 0)  # != 0x80: pass the gate
+    o.w16(0x53400, 1); o.w16(0x53402, 0)
+    try:
+        o.call_far(fn, [DESC & 0xF, DESC >> 4, ACT & 0xF, ACT >> 4], cs=0x1de8)
+    except Exception as e:
+        prints.append(f"crash:{type(e).__name__}")
+    return prints, o.r16(BODY+0x10)
+for name, fn in (("freeze110", 0x1fbb8), ("cb105", 0x1e0e4), ("cb106", 0x20cee)):
+    prints, hp = run_df(name, fn)
+    print(f"{name}: prints={prints}, hp={hp}")
