@@ -5785,3 +5785,14 @@ category (addresses confirmed non-game by segment/opcode class):
     through the standard damage service; the exact dice remain the arm's
     refinement read. The Rust's dodge contest + one_to(6) model stands
     documented meanwhile.
+
+  - **Milestone consolidation at 352 commits.** 39 assert-bearing oracle
+    scripts + 998 unit + 14 original-file tests all green. The session's
+    verification arc: 43 execution-verified families, six synthesis
+    patterns (child linkage, actor linkage, tile effects, allocator
+    seeding, harness composition, SCREEN DRIVING), three interactive
+    screens driven live (parley 9/9 actions, invoke, name), the callback
+    census complete, and the port corrected wherever any drive diverged
+    (the credit bum-line, the shop silences, the sneak gates). The
+    method now reaches every layer of the original — from bytes to
+    running screens.
