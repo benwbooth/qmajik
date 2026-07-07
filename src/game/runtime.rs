@@ -9907,7 +9907,26 @@ impl Game {
                 }
             }
             if meter < 10 {
+                // The starvation band drains hp WITH its warnings
+                // (`0x4c784`/`0x4c74d`) — never a silent death.
                 self.actors[holder].hit_points -= 1;
+                if holder == self.player {
+                    if self.actors[holder].hit_points <= 0 {
+                        self.queued_status_messages
+                            .push("you starve to death".to_string());
+                    } else {
+                        self.queued_status_messages
+                            .push("you are starving to death".to_string());
+                    }
+                } else if self.actor_visible_to_player(holder) {
+                    if self.actors[holder].hit_points < 0 {
+                        self.queued_status_messages
+                            .push("your tame monster starves to death".to_string());
+                    } else {
+                        self.queued_status_messages
+                            .push("your tame monster is starving to death".to_string());
+                    }
+                }
                 if self.actors[holder].hit_points < 0 && holder != self.player {
                     let _ = self.resolve_actor_death(self.player, holder);
                 }

@@ -623,6 +623,16 @@ impl Session {
         let step = self.game.player_step(dx, dy);
         self.game.note_player_vision();
         self.status = step.message;
+        // The walk path drains the same narration queues as commands:
+        // monster swings/hits and calendar lines land here — without
+        // this, a killing retaliation died silently.
+        for line in self.game.calendar_messages.drain(..) {
+            if !self.status.is_empty() {
+                self.status.push_str("  ");
+            }
+            self.status.push_str(&line);
+        }
+        self.drain_status_messages();
         // NOTE: the floor previously cycled terrain tiles 0..4 per turn (the render
         // engine's shimmer), but that reads as the whole background changing every
         // step. Held on a single frame pending the map-gen RE (which also clarifies
