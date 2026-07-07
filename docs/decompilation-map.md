@@ -5367,3 +5367,14 @@ category (addresses confirmed non-game by segment/opcode class):
     The creator's exact weighted-roll model (0x33b32's body) is the
     decode that turns this candidate into a correction; the highest-
     value open read of the spawn thread.
+
+  - **Refined spawn model: one template = one creature.** The creator's
+    body (`337f:0917` -> `0x34107`) is an arena record-copier walking
+    bounds at `[513b:0x1cc]` — no weighted roll; the template chain
+    (actor + child records, the 50/100 words being child magnitudes) is
+    ONE creature's full record set. Mode (9,4) therefore spawns a FIXED
+    species — strengthening the divergence: the original's depth-75
+    inline populates spawn one species while the Rust randomizes
+    (`one_to(22)` family + variant). The template's species identity
+    (its glyph/actor fields under the copier's layout) is the pinned
+    read that names the correction.
