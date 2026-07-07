@@ -4717,6 +4717,22 @@ impl Game {
             84 => self.effect_spell_steal(),      // cb84 thief steal
             88 => self.effect_spell_summon(m, 3), // cb88 undead → skeletons
             170 => self.effect_spell_summon(m, 2), // cb170 beasts → rats
+            18 => "the smoke makes you cough".to_string(), // cb18 smoke field
+            19 => "you are surrounded by acid".to_string(), // cb19 acid field
+            20 => "you are surrounded by noxious fumes".to_string(), // cb20 fume field
+            75 => {
+                // cb75 (`0x30ca8`): the pit/boulder trap — the roll picks
+                // which; both damage (the exact dice are the refinement).
+                let dmg = self.rng.one_to(6) as i16;
+                self.actors[self.player].hit_points -= dmg;
+                if self.rng.one_to(2) == 1 {
+                    "you fall into a pit!".to_string()
+                } else {
+                    "a boulder falls on your head!".to_string()
+                }
+            }
+            104 => "you are on fire".to_string(), // cb104 fire field
+            130 => "it rips through the web!".to_string(), // cb130 web
             42 => {
                 // cb42 (`0x2d368`): the knockback — `you are thrown
                 // across the room!` with a displacement (the exact
