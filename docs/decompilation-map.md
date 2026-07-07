@@ -6487,3 +6487,16 @@ category (addresses confirmed non-game by segment/opcode class):
     session, one life, consistent with 'please retire this character'
     and the advanced-version pitch. The port needs no persistence;
     the dimension closes by definitive absence.
+
+  - **MAJOR DISCOVERY: the TAMED-MONSTER COMMAND SYSTEM (fn `0x26176`).**
+    The queue's 40-70 sweep surfaced an entire pet-command interface
+    the port lacks: 'target all tamed to who?', 'they all move to
+    attack', 'select target', 'monster moves to follow', 'enter
+    standoff distance < 10 steps', 'monster is untargeted', a per-pet
+    action menu '(c)ast (g)et (w)ear (t)akeoff (CR to untarget)', and a
+    goods-exchange flow ('Exchange goods with slave', 'slave too far
+    for exchange of goods', '(g)ive, (t)ake'). The recruited allies
+    (the join outcome) take ORDERS — follow, attack, stand off, trade,
+    even cast. This is the largest un-ported subsystem found since the
+    unarmed damage path; its decode (the fn at 0x26176 + the composed
+    menu flow) is the next major arc.
