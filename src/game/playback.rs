@@ -104,7 +104,12 @@ impl SpeakerAudio {
                 let seed = self.next_seed();
                 let pcm = synthesize_events(&effect.events(), seed);
                 if !pcm.is_empty() {
-                    sink.append(SamplesBuffer::new(1, SAMPLE_RATE, pcm).convert_samples::<f32>());
+                    // The intro one-shots (the slash/screech) play at 2x speed —
+                    // declaring the buffer at twice the rate makes rodio play it
+                    // twice as fast. The drone below stays at the true rate.
+                    sink.append(
+                        SamplesBuffer::new(1, SAMPLE_RATE * 2, pcm).convert_samples::<f32>(),
+                    );
                 }
             }
         }
