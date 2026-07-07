@@ -6261,3 +6261,9 @@ category (addresses confirmed non-game by segment/opcode class):
     right — the Rust's Vec-backed records need no such machinery. The
     pin class is dispositioned: an emulation-environment gap, not an
     RE unknown.
+
+  - **The animator glyph table:** cb110/111/112/113/137/138 draw the
+    0x60 backtick sparkle directly — the port's flash glyph covers
+    these six exactly; the other eleven compute their glyphs
+    indirectly (looped/variable animations), the bounded remainder of
+    the presentation polish.
