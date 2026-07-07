@@ -5315,3 +5315,10 @@ category (addresses confirmed non-game by segment/opcode class):
     tests green on both feature sets. The verified-family count stands
     at 29 with the command sweep's gate checks (invoke, throw, zap,
     operate, yell, parley) layered on top.
+
+  - **Bash/kick confirmed original.** The gate strings (`can't bash
+    while flying` `0x4bdae`, `flying and can't kick` `0x4bea3`) exist in
+    the binary matching the wired messages — the commands are real (not
+    inventions like commune). Their handler segments are ambiguous under
+    push-triangulation (40 candidates); the handlers were read during the
+    original wiring and the gate order stands as decoded.
