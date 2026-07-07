@@ -6022,7 +6022,7 @@ impl Game {
         let clamped = standoff.min(9);
         self.actors[target].move_delay = clamped.max(1);
         format!(
-            "monster is untargeted  monster moves to follow  enter standoff distance  < 10 steps "
+            ". Select action or <esc> parley  monster is untargeted               monster moves to follow  enter standoff distance  < 10 steps "
         )
     }
 

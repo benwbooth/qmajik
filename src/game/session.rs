@@ -1298,6 +1298,11 @@ pub fn run(source_dir: impl AsRef<Path>, scale: u32) -> Result<(), String> {
                             'x' => session.status = session.game.examine_location(),
                             'W' => session.status = session.game.weight_check(),
                             'g' | 'P' => session.status = "use (i) to view your pack".to_string(),
+                            'G' => {
+                                // The group teleport (the last queue
+                                // prompt): the question frames the cast.
+                                session.status = "teleport group to where?".to_string();
+                            }
                             // Commands acting on features absent from this single
                             // fixed level — recognized with a faithful reply.
                             'o' => {
