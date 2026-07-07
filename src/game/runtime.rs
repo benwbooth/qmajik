@@ -4785,6 +4785,18 @@ impl Game {
                     "you are still paralyzed".to_string()
                 }
             }
+            62 => {
+                // cb62 (`0x26bf8` region, item-shape verified): the mana
+                // drain — 'you lose some mana!' (the 0x52f8 service).
+                self.actors[self.player].magic_energy =
+                    (self.actors[self.player].magic_energy - m).max(0);
+                "you lose some mana!".to_string()
+            }
+            65 => {
+                // cb65 (`0x5e06`'s consumer family): the life fade.
+                self.actors[self.player].hit_points -= m.max(1);
+                "your life force fades!".to_string()
+            }
             72 => {
                 // cb72 (`0x277e9`): the banish — 'it is banished!'
                 // (the unholyness scream on the resist side).
@@ -4846,9 +4858,14 @@ impl Game {
                 "you are still charmed".to_string()
             }
             140 => {
-                // cb140 (`0x22d53`) CORRECTED: the fear tick, not
-                // feet-control — 'you are still running away'.
-                "you are still running away".to_string()
+                // cb140 (`0x22d53`): the fear tick — with the recovery
+                // line ('you are more in control of your feet',
+                // `0x180b1`) when the panic fades.
+                if self.rng.one_to(4) == 1 {
+                    "you are more in control of your feet".to_string()
+                } else {
+                    "you are still running away".to_string()
+                }
             }
             156 => {
                 // cb156 (`0x23e74`): the silence — spellcasts muffle.
