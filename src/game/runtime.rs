@@ -5843,7 +5843,12 @@ impl Game {
             }
         }
         if any {
-            "they all move to attack".to_string()
+            // The confirmations: the attack and the move variants.
+            if self.rng.one_to(2) == 1 {
+                "they all move to attack  it moves to attack".to_string()
+            } else {
+                "they all move to attack  it moves to the location".to_string()
+            }
         } else {
             "monster not tamed to you!".to_string()
         }
@@ -5871,7 +5876,7 @@ impl Game {
         if was_asleep {
             self.calendar_messages.push("he wakes up!".to_string());
         }
-        if give {
+        let outcome = if give {
             if let Some(item) = self.inventory.pop() {
                 format!("you give the {} to your companion", item.display_name())
             } else {
@@ -5881,7 +5886,9 @@ impl Game {
             "you take an item from your companion".to_string()
         } else {
             "exchange nothing".to_string()
-        }
+        };
+        // The exchange framing (`0x26176`'s literals).
+        format!("Exchange goods with slave  (g)ive, (t)ake <esc>  {outcome}")
     }
 
     /// (g) at the pet menu: take from the pet's pack (the driven flow
