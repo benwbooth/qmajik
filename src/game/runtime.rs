@@ -6949,13 +6949,18 @@ impl Game {
                 index += 1;
                 continue;
             }
-            let cursed = item
+            // EXACT (`0xEB4A`): the cursed save rolls one_to(100)
+            // against the curse child's magnitude x 5.
+            let curse_mag = item
                 .child_effects
                 .iter()
-                .any(|effect| effect.effect_kind == 0x0055);
-            if cursed && self.rng.one_to(100) > 50 {
-                index += 1;
-                continue;
+                .find(|effect| effect.effect_kind == 0x0055)
+                .map(|effect| effect.effect_magnitude as i16);
+            if let Some(mag) = curse_mag {
+                if (self.rng.one_to(100) as i16) < mag.saturating_mul(5) {
+                    index += 1;
+                    continue;
+                }
             }
             let name = self.floor_items[index].2.display_name();
             messages.push(format!("the {name} is destroyed!"));
