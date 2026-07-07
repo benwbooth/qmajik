@@ -10102,6 +10102,43 @@ mod tests {
     }
 
     #[test]
+    fn play_session_fuzz_multi_seed_with_new_wiring() {
+        // The window's integration check: three seeds, tile destruction
+        // and the unarmed fork live, 300 turns each - no panics, sane
+        // invariants.
+        for seed in [0x1111u32, 0x2222, 0x3333] {
+            let mut game = Game::new_populated_level(seed);
+            for turn in 0..300u32 {
+                match turn % 7 {
+                    0 => {
+                        let _ = game.player_step(1, 0);
+                    }
+                    1 => {
+                        let _ = game.player_step(0, 1);
+                    }
+                    2 => {
+                        let (px, py) = (game.actors[game.player].x, game.actors[game.player].y);
+                        let _ = game.tile_effect_destroy_items(px, py);
+                    }
+                    3 => {
+                        let _ = game.player_step(-1, 0);
+                    }
+                    4 => {
+                        let _ = game.creature_turns(1);
+                    }
+                    5 => {
+                        let _ = game.player_step(0, -1);
+                    }
+                    _ => {
+                        let _ = game.calendar_tick();
+                    }
+                }
+                assert!(game.player < game.actors.len());
+            }
+        }
+    }
+
+    #[test]
     fn play_session_fuzz_survives_five_hundred_turns() {
         // The smoke differential: drive a seeded game through 500 turns
         // of varied commands — movement, waiting, throws, prayers, yells,
