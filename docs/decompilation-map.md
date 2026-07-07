@@ -6131,3 +6131,10 @@ category (addresses confirmed non-game by segment/opcode class):
     global, positioned coords, and the grid (all standard pieces the
     parley harness already has; the shop drive inherits them next
     round).
+
+  - **The frost's rider bounded:** fixed rolls zero the damage entirely
+    (the roll gates rather than scales), so the rider isn't a simple
+    additive die; the seeded points hold mag*7/10 exact at 10/20 with
+    +1 at 30. The Rust's mag*7/10 stands as the best-fit model with
+    the mag-30 residual documented — the dice ledger item closes at
+    this bound (a one-point residual on one arm).
