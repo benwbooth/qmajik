@@ -4758,6 +4758,19 @@ impl Game {
                 // cb3 (`0x227ac`, verified firing): the paralysis tick.
                 "you are still paralyzed".to_string()
             }
+            37 => {
+                // cb37 (`0x230af`): the charm tick.
+                "you are still charmed".to_string()
+            }
+            140 => {
+                // cb140 (`0x22d53`) CORRECTED: the fear tick, not
+                // feet-control — 'you are still running away'.
+                "you are still running away".to_string()
+            }
+            156 => {
+                // cb156 (`0x23e74`): the silence — spellcasts muffle.
+                "the spellcast is muffled!".to_string()
+            }
             5 => {
                 // cb5 (`0x22ba3`, verified firing): the generic FEEL
                 // template — 'you feel %s' / 'the %s feels %s'.
@@ -8816,7 +8829,7 @@ impl Game {
                         if gilled {
                             append_status_message(
                                 &mut message,
-                                "fortunately you can breathe liquids!",
+                                "fortunately you can breathe water!",
                             );
                         } else {
                             append_status_message(
