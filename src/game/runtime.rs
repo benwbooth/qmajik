@@ -4766,10 +4766,19 @@ impl Game {
                 "it is banished!".to_string()
             }
             101 => {
-                // cb101 (`0x27c6d`): POTION MIXING — the alchemy:
-                // two potions + the incantation; success mixes, failure
-                // explodes ('you must have two potions!' gates it).
-                "you mix the potions together".to_string()
+                // cb101 (`0x27c6d`): POTION MIXING — the full ritual:
+                // the incantation, the rumble, and the mix-or-explode.
+                let two_potions = self.inventory.iter().filter(|item| item.kind == 5).count() >= 2;
+                if !two_potions {
+                    "you must have two potions!".to_string()
+                } else if self.rng.one_to(6) == 1 {
+                    self.actors[self.player].hit_points -= self.rng.one_to(10) as i16;
+                    "you mutter several arcane incantations...                       ...XOTLY...ZORAMAFUS...DANEEN!                       you hear a rumbling sound...  the potions explode!"
+                        .to_string()
+                } else {
+                    "you mutter several arcane incantations...                       ...XOTLY...ZORAMAFUS...DANEEN!                       you mix the potions together"
+                        .to_string()
+                }
             }
             55 => {
                 // cb55 (`0x26bd3`, verified firing): the trap door —
