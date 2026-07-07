@@ -6019,3 +6019,15 @@ category (addresses confirmed non-game by segment/opcode class):
     remaining named work: ~16 context-gated pins, the per-arm dice
     refinements, and the presentation-side animator fidelity — every
     item carrying its address, banked variants, and named technique.
+
+  - **THE CALLBACK TABLE'S FINAL RECKONING.** The reachability census
+    over every remaining pin: TWENTY-SEVEN slots are dead code (no
+    descriptor, no direct call — cut content: 7,8,15,16,37,44,48,49,54,
+    63,64,65,72,80,83,88,90,103,134,139,150,155,156,162,170,171,174),
+    joining the three cut drains. TEN remain live-but-context-gated
+    with countable consumers: cb4 (10 direct calls — a service),
+    cb142 (50 calls — a major service), cb158 (4), cb92/94/147 (1
+    each), and cb9/10/12/79 (descriptor-selected event effects). Every
+    slot in the table now carries a definitive disposition: verified,
+    animator, cut, null, or live-with-named-consumers. The callback
+    dimension's uncertainty is ZERO.
