@@ -99,13 +99,21 @@ def dmg_armed(dmg_score, prot):
     orc.w16(BLOCK+0, WPN & 0xF); orc.w16(BLOCK+2, WPN >> 4)
     orc.w16(WPN+0x8, 0x30)
     orc.w8(WPN+0x13, 0); orc.w8(WPN+0x12, 0)
+    if getattr(dmg_armed, 'wpn_bonus', 0):
+        WCH = 0x6b800
+        orc.zero(WCH, 0x40)
+        orc.w16(WPN+0x8+0x10, 0)  # keep the kind
+        orc.w16(WPN+0x18, WCH & 0xF); orc.w16(WPN+0x1a, WCH >> 4)
+        orc.w16(WCH+0x8, 0x57); orc.w16(WCH+0xe, 0x409)
+        orc.w16(WCH+0x12, dmg_armed.wpn_bonus)
     try:
         orc.call_far(0x34693, [ATK & 0xF, ATK >> 4, DEF & 0xF, DEF >> 4], cs=0x337f)
         return 100 - orc.r16(BD+0x10)
     except Exception as e:
         return f"crash:{type(e).__name__}"
-for ds, pr in ((20, 0), (20, 10)):
-    print(f"armed dmg {ds} prot {pr}: {dmg_armed(ds, pr)}")
+for ds, pr, wb in ((20, 0, 0), (20, 0, 10)):
+    dmg_armed.wpn_bonus = wb
+    print(f"armed dmg {ds} prot {pr} weapon +{wb}: {dmg_armed(ds, pr)}")
 
 # extended differential: mixed to-hit/dodge points
 for atk, dfn in ((15, 5), (25, 10), (5, 15)):
