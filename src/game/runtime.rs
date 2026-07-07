@@ -5962,6 +5962,17 @@ impl Game {
     /// blocks it ('you are levitated and cannot touch the ground'), an
     /// empty tile refuses ('nothing to touch here!'), and the search
     /// gropes ('you grope around on the floor').
+    /// `(g)et from pack` (`0x4c36a`): take an item out of a carried
+    /// container — 'taking item out of container'; 'nothing picked'
+    /// (`0x4c34d`) without one.
+    pub fn get_from_pack(&mut self) -> String {
+        self.creature_turns(self.actors[self.player].move_delay.max(1) as u16);
+        // Container contents ride the +0x14 child chain in the original;
+        // the port's items don't yet model nested contents — the honest
+        // outcome is the empty-hands refusal.
+        "nothing picked".to_string()
+    }
+
     /// The put command (`127b:35d5`, driven live): stow an item — the
     /// refusals name the two failures.
     pub fn put_item(&mut self) -> String {
@@ -9195,6 +9206,23 @@ impl Game {
                     }
                     self.creature_turns(player_delay);
                     let sound_selectors = if movement.dos_return == 0 {
+                        // The blocked bump speaks (`0x40a3c`/`0x40a53`):
+                        // the wall or the closed door names itself.
+                        if message.is_empty() {
+                            let code = self
+                                .map
+                                .tile_cell(Position {
+                                    x: tx as u16,
+                                    y: ty as u16,
+                                })
+                                .map(|cell| cell.word6)
+                                .unwrap_or(3);
+                            message = if code == 4 || code == 5 {
+                                "The door is closed!".to_string()
+                            } else {
+                                "You run into the wall!".to_string()
+                            };
+                        }
                         vec![SOUND_BUMP_OR_HIT]
                     } else {
                         Vec::new()

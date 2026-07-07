@@ -20,6 +20,10 @@ use crate::game::render::Framebuffer;
 pub enum Input {
     /// Step by `(dx, dy)` in map cells (diagonals included).
     Move(i16, i16),
+    /// `(shift arrows) move Map` (`0x40813`): pan the viewport.
+    Pan(i16, i16),
+    /// `(INSERT KEY) center screen` (`0x4082b`).
+    CenterView,
     /// A typed command/menu key.
     Key(char),
     Confirm,
@@ -119,6 +123,11 @@ impl Display {
 /// unambiguously a variant, never a catch-all binding.
 fn map_key(key: Keycode, shift: bool) -> Option<Input> {
     Some(match key {
+        Keycode::Up | Keycode::Kp8 if shift => Input::Pan(0, -1),
+        Keycode::Down | Keycode::Kp2 if shift => Input::Pan(0, 1),
+        Keycode::Left | Keycode::Kp4 if shift => Input::Pan(-1, 0),
+        Keycode::Right | Keycode::Kp6 if shift => Input::Pan(1, 0),
+        Keycode::Insert | Keycode::Kp0 => Input::CenterView,
         Keycode::Up | Keycode::Kp8 => Input::Move(0, -1),
         Keycode::Down | Keycode::Kp2 => Input::Move(0, 1),
         Keycode::Left | Keycode::Kp4 => Input::Move(-1, 0),

@@ -93,6 +93,8 @@ pub struct Session {
     /// The scrolling message log: the original's text area shows the
     /// last few lines, scrolling up as new messages arrive.
     message_log: Vec<String>,
+    /// `(shift arrows)` map-pan offset; INSERT re-centres (zeroes it).
+    pan: (i32, i32),
     /// Global floor-shimmer frame (0..=4), advanced each rendered frame — open
     /// floor cycles terrain tiles 0..=4, matching the render engine's `[4057:0x0a]`
     /// animation counter.
@@ -144,6 +146,7 @@ impl Session {
             status: String::new(),
             cast_menu: None,
             message_log: Vec::new(),
+            pan: (0, 0),
             shimmer_frame: 0,
         })
     }
@@ -340,9 +343,9 @@ impl Session {
 
     pub fn viewport_origin(&self) -> (i32, i32) {
         let p = self.game.player();
-        let ox = (p.x as i32 - self.layout.cols as i32 / 2)
+        let ox = (p.x as i32 - self.layout.cols as i32 / 2 + self.pan.0)
             .clamp(0, (MAP_WIDTH as i32 - self.layout.cols as i32).max(0));
-        let oy = (p.y as i32 - self.layout.rows as i32 / 2)
+        let oy = (p.y as i32 - self.layout.rows as i32 / 2 + self.pan.1)
             .clamp(0, (MAP_HEIGHT as i32 - self.layout.rows as i32).max(0));
         (ox, oy)
     }
@@ -1270,6 +1273,15 @@ pub fn run(source_dir: impl AsRef<Path>, scale: u32) -> Result<(), String> {
                 }
                 (Stage::Menu, Input::Cancel) => session.stage = Stage::GameOver,
                 // Gameplay: arrow/keypad move (with step/bump audio).
+                (Stage::Play, Input::Pan(dx, dy)) => {
+                    // `(shift arrows) move Map` (`0x40813`).
+                    session.pan.0 += dx as i32 * 4;
+                    session.pan.1 += dy as i32 * 4;
+                }
+                (Stage::Play, Input::CenterView) => {
+                    // `(INSERT KEY) center screen` (`0x4082b`).
+                    session.pan = (0, 0);
+                }
                 (Stage::Play, Input::Move(dx, dy)) => {
                     play_effects(&mut audio, session.try_step(dx as i32, dy as i32));
                 }
@@ -1286,7 +1298,11 @@ pub fn run(source_dir: impl AsRef<Path>, scale: u32) -> Result<(), String> {
                             '?' => session.stage = Stage::Help,
                             'i' | 'e' => session.stage = Stage::Inventory,
                             'S' => session.stage = Stage::Status,
-                            'Q' => break 'game,
+                            'Q' => {
+                                // `Really Quit?(y/n)` (`0x40997`).
+                                session.status = "Really Quit?(y/n)".to_string();
+                                session.stage = Stage::DirectionWait('Q');
+                            }
                             // Item commands; blocked command-entry gates do not
                             // advance the creature scheduler.
                             'p' => play_effects(&mut audio, session.act(|g| g.pickup())),
@@ -1379,11 +1395,16 @@ pub fn run(source_dir: impl AsRef<Path>, scale: u32) -> Result<(), String> {
                             // Free info commands (no turn spent).
                             'x' => session.status = session.game.examine_location(),
                             'W' => session.status = session.game.weight_check(),
-                            'g' | 'P' => session.status = "use (i) to view your pack".to_string(),
-                            'G' => {
-                                // The group teleport (the last queue
-                                // prompt): the question frames the cast.
-                                session.status = "teleport group to where?".to_string();
+                            'P' => {
+                                // `(P)ut in pack` — the stow command
+                                // (`127b:35d5`, driven live).
+                                play_effects(&mut audio, session.act(|g| g.put_item()));
+                            }
+                            'g' => {
+                                // `(g)et from pack` — the container take
+                                // (`taking item out of container`
+                                // `0x4c36a`; `nothing picked` `0x4c34d`).
+                                play_effects(&mut audio, session.act(|g| g.get_from_pack()));
                             }
                             // Commands acting on features absent from this single
                             // fixed level — recognized with a faithful reply.
@@ -1577,6 +1598,14 @@ pub fn run(source_dir: impl AsRef<Path>, scale: u32) -> Result<(), String> {
                 (Stage::Dead, Input::Cancel) => session.stage = Stage::GameOver,
                 (Stage::Dead, Input::Key('\u{1b}')) => session.stage = Stage::GameOver,
                 (Stage::Dead, _) => {}
+                (Stage::DirectionWait('Q'), input) => {
+                    // The quit confirm: y quits, anything else returns.
+                    if matches!(input, Input::Key('y') | Input::Key('Y')) {
+                        break 'game;
+                    }
+                    session.status = String::new();
+                    session.stage = Stage::Play;
+                }
                 (Stage::DirectionWait(action), input) => {
                     let dir = match input {
                         Input::Move(dx, dy) => Some((dx as i32, dy as i32)),
@@ -1655,6 +1684,7 @@ mod tests {
             status: String::new(),
             cast_menu: None,
             message_log: Vec::new(),
+            pan: (0, 0),
             shimmer_frame: 0,
         };
         // The level has the player + creatures; gems arrive only
@@ -1695,6 +1725,7 @@ mod tests {
             status: String::new(),
             cast_menu: None,
             message_log: Vec::new(),
+            pan: (0, 0),
             shimmer_frame: 0,
         };
         session
