@@ -87,7 +87,7 @@ pub struct Session {
     dragon: Option<Framebuffer>,
     dragon2: Option<Framebuffer>,
     /// Last status line (pickup / combat / win-lose messages).
-    status: String,
+    pub status: String,
     /// The active cast-command prompt, when `c` is mid-selection.
     cast_menu: Option<CastPrompt>,
     /// The scrolling message log: the original's text area shows the
