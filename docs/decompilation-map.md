@@ -5841,3 +5841,12 @@ category (addresses confirmed non-game by segment/opcode class):
     second roll chains, per the unstubbed seed-1 mismatch) is the arm's
     final read; at roll 5 mag 30 the 36 damage kills and wraps the
     victim's hp — the original does not clamp.
+
+  - **The poison arm completes: delegation to the pain applier.** cb164
+    computes its multiplier and delegates to the shared pain fn
+    (`21b3:2c82` = cb38's body), which rolls `one_to(100)` (a
+    percentile gate) then `one_to(20)` (the damage die) — the isolated
+    formula reads as damage = (mag/5+1) x d20-term + 1 behind the
+    percentile. The pain applier itself is thereby characterized for
+    every arm that delegates to it (cb25/27/38/95/126/129/131 all print
+    its cringe strings).
