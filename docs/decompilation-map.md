@@ -6500,3 +6500,11 @@ category (addresses confirmed non-game by segment/opcode class):
     even cast. This is the largest un-ported subsystem found since the
     unarmed damage path; its decode (the fn at 0x26176 + the composed
     menu flow) is the next major arc.
+
+  - **The tame system's first read:** `0x26176` is the goods-EXCHANGE
+    flow (keys y/g/t/n — give/take with More/Quit prompts, kind-0x89
+    charm-gated); the order commands (follow/attack/standoff/cast) live
+    in sibling fns reachable from the composed pet menu. The Rust's
+    `allied` flag models the fight-for-you baseline; the order
+    interface is the arc's build target, decoded piece by piece from
+    here.
