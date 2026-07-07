@@ -4758,6 +4758,12 @@ impl Game {
                 // cb3 (`0x227ac`, verified firing): the paralysis tick.
                 "you are still paralyzed".to_string()
             }
+            55 => {
+                // cb55 (`0x26bd3`, verified firing): the trap door —
+                // 'almost' because the single-level game has nowhere
+                // to fall (the broken-stairs joke's sibling).
+                "you almost fall through a trap door!".to_string()
+            }
             13 => {
                 // cb13 (`0x24c58`): the courage — 'you feel courageous'.
                 "you feel courageous".to_string()
