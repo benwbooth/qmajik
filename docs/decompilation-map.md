@@ -6031,3 +6031,12 @@ category (addresses confirmed non-game by segment/opcode class):
     slot in the table now carries a definitive disposition: verified,
     animator, cut, null, or live-with-named-consumers. The callback
     dimension's uncertainty is ZERO.
+
+  - **cb142 identified: the generic effect-tick dispatcher** (actor+0x2d
+    inactive gate, child removal-mark gate, then the descriptor
+    dispatch) — the table contains its own dispatcher as an entry, and
+    its 50 callers are the per-effect tick sites. The Rust's
+    dispatch_item_effect_callbacks models it. Note: no descriptor's
+    +0x0d selector equals the verified callback indices directly — the
+    selector-to-slot mapping may carry an offset/indirection, the next
+    question for the dispatcher's end-to-end verification.
