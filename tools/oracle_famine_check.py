@@ -34,7 +34,7 @@ def run(meter, hp=20, roll=50):
     # cb118's child = the famine record itself (kind 0x59): the callback
     # gets (child, actor) like the status appliers.
     orc.w16(FAM+0x8, 0x59); orc.w16(FAM+0x12, meter)
-    orc.w16(FAM+0xe, 0x3fe)  # the famine child's code word
+    orc.w16(FAM+0x10, 0x3fe)  # the famine child's code word (+0x10, layout-corrected)
     # link child->owner? appliers take (child_off, child_seg, actor...)
     orc.w16(G+0x143, ACT & 0xF); orc.w16(G+0x145, ACT >> 4)
     try:
@@ -43,7 +43,6 @@ def run(meter, hp=20, roll=50):
         prints.append("crash")
     return prints, orc.r16(FAM+0x12), orc.r16(BODY+0x10)
 
-for name, meter, roll in [("famished 20 roll1", 20, 1), ("hungry 80 roll1", 80, 1), ("quiet 200 roll1", 200, 1)]:
-    prints, m2, hp2 = run(meter, roll=roll)
-    head = "?"
+for name, meter, hp, roll in [("starve-death", 5, 0, 1), ("starve-alive", 5, 20, 1)]:
+    prints, m2, hp2 = run(meter, hp=hp, roll=roll)
     print(f"{name}: meter {m2} hp {hp2} prints={prints}")
