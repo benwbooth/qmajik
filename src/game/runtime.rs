@@ -4787,14 +4787,22 @@ impl Game {
                 "a wall appears!".to_string()
             }
             75 => {
-                // cb75 (`0x30ca8`): the pit/boulder trap — the roll picks
-                // which; both damage (the exact dice are the refinement).
-                let dmg = self.rng.one_to(6) as i16;
-                self.actors[self.player].hit_points -= dmg;
-                if self.rng.one_to(2) == 1 {
-                    "you fall into a pit!".to_string()
+                // cb75 (`0x30ca8`) refined: the trap's spring is a DODGE
+                // contest — `rand%100 + trap_magnitude` vs the victim's
+                // 0x41e effect score; evasion escapes unharmed.
+                let attack = (self.rng.next_raw() % 100) as i16 + m;
+                let dodge =
+                    self.effect_score(self.player, 0x041e, self.actors[self.player].combat_power);
+                if dodge >= attack {
+                    String::new()
                 } else {
-                    "a boulder falls on your head!".to_string()
+                    let dmg = self.rng.one_to(6) as i16;
+                    self.actors[self.player].hit_points -= dmg;
+                    if self.rng.one_to(2) == 1 {
+                        "you fall into a pit!".to_string()
+                    } else {
+                        "a boulder falls on your head!".to_string()
+                    }
                 }
             }
             104 => "you are on fire".to_string(), // cb104 fire field
