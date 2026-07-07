@@ -6156,3 +6156,12 @@ category (addresses confirmed non-game by segment/opcode class):
     presentation polish with its addresses listed, and every gameplay
     behavior is decoded, implemented, and verified or dispositioned
     with evidence.
+
+  - **cb35 identified: an auxiliary-grid writer — and a NEW GLOBAL.**
+    It writes into a second 100-stride word grid based at
+    `[4057:0x13b]` indexed by actor position (x*100 + y*2) — a
+    pathing/scent-trail layer distinct from the tile grid at [0x108].
+    The earlier "big hp write" was a harness artifact: the probe's
+    BODY block sat where the unset aux-grid pointer landed. The
+    [4057:0x13b] global joins the state map; cb35's semantics = mark
+    the actor's position in the aux layer.
