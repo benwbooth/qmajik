@@ -5024,9 +5024,9 @@ impl Game {
     /// target. Monsters carry no inventory in the runtime, so there is nothing to take.
     fn effect_spell_steal(&mut self) -> String {
         if self.nearest_visible_monster().is_some() {
-            "you reach out, but the monster carries nothing".to_string()
+            "monster has nothing to steal".to_string()
         } else {
-            "there is no one to steal from".to_string()
+            "monster has nothing to steal".to_string()
         }
     }
 
@@ -5221,7 +5221,7 @@ impl Game {
             // Bashing the wall: `one_to(8)` self damage.
             let dmg = self.rng.one_to(8) as i16;
             self.actors[player].hit_points -= dmg;
-            let mut message = "you bash it!  owwwwwwwch!".to_string();
+            let mut message = "you bash it with your shield!  owwwwwwwch!".to_string();
             if self.actors[player].hit_points < 0 {
                 append_status_message(&mut message, "you bashed yourself to death");
             }
@@ -5267,7 +5267,7 @@ impl Game {
         if !self.tile_enterable(tx, ty) {
             let dmg = self.rng.one_to(4) as i16;
             self.actors[player].hit_points -= dmg;
-            let mut message = "you kick it!  Yoweeee!".to_string();
+            let mut message = "you kick the monster  Yoweeee!".to_string();
             if self.actors[player].hit_points < 0 {
                 append_status_message(&mut message, "you kicked yourself to death");
             }
