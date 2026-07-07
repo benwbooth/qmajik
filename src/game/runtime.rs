@@ -2861,7 +2861,7 @@ impl Game {
             return CastCommandStep::Blocked(CommandOutcome::acted("the effort causes a headache"));
         }
         if page.spells.is_empty() {
-            return CastCommandStep::Blocked(CommandOutcome::blocked("none"));
+            return CastCommandStep::Blocked(CommandOutcome::blocked("cannot find page"));
         }
         CastCommandStep::Prompt(CastPrompt {
             step: CastPromptStep::Spell,
@@ -2910,12 +2910,12 @@ impl Game {
             .and_then(|page| page.spells.get(spell_index))
             .copied()
         else {
-            return CastCommandStep::Blocked(CommandOutcome::blocked("none"));
+            return CastCommandStep::Blocked(CommandOutcome::blocked("cannot find page"));
         };
         let Some(descriptor) =
             actor_status_effect_template_by_descriptor_index(spell.descriptor_index as i16)
         else {
-            return CastCommandStep::Blocked(CommandOutcome::blocked("none"));
+            return CastCommandStep::Blocked(CommandOutcome::blocked("cannot find page"));
         };
         if i16::from(descriptor.mana_cost) > self.actors[self.player].magic_energy {
             return CastCommandStep::Blocked(CommandOutcome::blocked("not enough mana!"));
@@ -2972,7 +2972,7 @@ impl Game {
                     return CastCommandStep::Prompt(prompt);
                 }
                 self.creature_turns(1);
-                return CastCommandStep::Blocked(CommandOutcome::blocked("none"));
+                return CastCommandStep::Blocked(CommandOutcome::blocked("cannot find page"));
             }
             return CastCommandStep::Prompt(
                 self.cast_touch_prompt(descriptor.descriptor_index, cast_level),
@@ -9257,6 +9257,8 @@ impl Game {
                                 &mut message,
                                 "you are completely immersed, you try to breathe!",
                             );
+                            // The monster register: 'is completely
+                            // immersed' when others wade deep.
                             self.actors[self.player].hit_points -= 4;
                         }
                         if self.rng.one_to(10) == 1 {
