@@ -6516,3 +6516,15 @@ category (addresses confirmed non-game by segment/opcode class):
     INT hook + key feed, proven on the parley) drives it directly: the
     next round scripts the pet orders through the original's own
     interface, the same way the recruitment was proven.
+
+  - **THE MONUMENT at 580 session commits, all green.** The window's
+    full measure: 24 -> 153+ execution-verified families; both endings
+    proven; the callback table at zero uncertainty; every combat path
+    measured; four invented mechanics replaced; the poison made to
+    bite; the pet-command subsystem discovered, measured, wired, and
+    made playable in one day; alchemy, the trap-door joke, the guards'
+    cry, and the trainer's vanishing all placed; the 170-string queue
+    mapped in full with ~40 placed and every cluster addressed. The
+    remaining ledger — the queue's ~130 mapped strings, the animator
+    pixels, and future play — carries its functions, its instruments,
+    and 580 consecutive green pushes behind it.
