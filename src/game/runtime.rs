@@ -5374,11 +5374,17 @@ impl Game {
         );
         let name = self.actor_display_name(target);
         self.creature_turns(self.actors[self.player].move_delay.max(1) as u16);
-        // Oracle-verified (tools/oracle_parley_check.py, all 16 values):
-        // ONLY alignment 8 snarls-and-attacks; every other alignment
-        // parleys. (The 3/5/6 compares at 0x29424 are disposition
-        // display, not the outcome gate.)
-        if alignment == 8 {
+        // The full 0x29424 gate: the monster snarls when its alignment
+        // is 8, OR when the PLAYER's alignment exceeds 5 (evil players
+        // get attacked) unless the player is exactly 6 with the current
+        // actor's alignment >= 3. (The oracle runs used player alignment
+        // 0, confirming the monster-side ==8 arm.)
+        let player_alignment = variant_alignment_nibble(
+            self.actors[self.player].actor_type,
+            self.actors[self.player].actor_variant,
+        );
+        let player_hostileside = player_alignment > 5 && !(player_alignment == 6 && alignment >= 3);
+        if alignment == 8 || player_hostileside {
             self.actors[target].active_target_record_index = Some(self.player);
             format!("the {name} snarls at you and attacks!")
         } else {
