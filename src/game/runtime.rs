@@ -4804,6 +4804,46 @@ impl Game {
                     )
                 }
             }
+            81 => {
+                // cb81 (`0x231e8`): the spirit banish — the cloud or
+                // the absence.
+                if self.rng.one_to(2) == 1 {
+                    "you see a dark cloud dissipate".to_string()
+                } else {
+                    "no spirit is found".to_string()
+                }
+            }
+            89 => {
+                // cb89 (`0x23956`): the sensitivity — 'you are
+                // sensitive to %s'.
+                "you are sensitive to magic".to_string()
+            }
+            90 => {
+                // cb90 (`0x23814`): the detection — 'You detect the %s %s'.
+                "You detect the nearest treasure".to_string()
+            }
+            91 => {
+                // cb91 (`0x2406a`): the protection status — both
+                // registers.
+                self.registered_line(self.player, "you are protected", "is protected")
+            }
+            144 => {
+                // cb144 (`0x23fca`, verified firing): the felt ward.
+                "you feel protected".to_string()
+            }
+            128 => {
+                // cb128 (`0x2439d`, verified firing): the spoiled food —
+                // both registers.
+                self.registered_line(
+                    self.player,
+                    "you ate the spoiled food!",
+                    "it ate the spoiled food!",
+                )
+            }
+            148 => {
+                // cb148 (`0x25c15`): the yell-needs-target.
+                "the monster yells that he needs a target!".to_string()
+            }
             61 => {
                 // The DEATH WORD (`0x22989`'s region): 'a command is
                 // spoken: DIE!' — save or die; the strong shudder and
