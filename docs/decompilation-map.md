@@ -5224,3 +5224,11 @@ category (addresses confirmed non-game by segment/opcode class):
     indexing (the region also holds 0x417 words at `0x41f24`/`0x41f7e`
     with different strides). Mapping the enclosing region (its base,
     stride, and indexer) is the pinned read for the spec-consumer thread.
+
+  - **The accepted sacrifice writes no piety counter in its own body** —
+    the `0xd9b9` branch clears the matching hand slot, plays the vanish
+    visual (code `0x41c` through `041d:3223`), and frees the item record
+    (`337f:06be`). The piety-tier readout's actual source (a child
+    record, a derived stat, or a counter written elsewhere in the flow)
+    remains the open question — the runtime's `piety` field models the
+    tier ladder pending that read.
