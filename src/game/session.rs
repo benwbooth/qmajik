@@ -726,7 +726,7 @@ impl Session {
                             },
                             CastPromptOption {
                                 payload: CastPromptPayload::ParleyAction { target, action: 7 },
-                                label: "c - credit".to_string(),
+                                label: "c - credit check".to_string(),
                             },
                         ],
                     });
