@@ -797,7 +797,12 @@ impl Session {
                 // full per-order menu is reachable through the runtime's
                 // pet_* methods.
                 let message = if self.game.pet_command_gate(ally).is_ok() {
-                    self.game.pet_untarget(ally, 5)
+                    // The pet prompts (`0x26176`): the target line and
+                    // the action menu precede the default order.
+                    format!(
+                        "select target  (c)ast (g)et (w)ear (t)akeoff (CR to untarget) <esc>   {}",
+                        self.game.pet_untarget(ally, 5)
+                    )
                 } else {
                     self.game.yell_at(ally)
                 };
