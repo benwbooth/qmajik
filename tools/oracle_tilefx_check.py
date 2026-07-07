@@ -1,0 +1,45 @@
+"""The tile-targeted callback class: (effect, x, y)."""
+import sys, os
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from emu_oracle import Oracle
+
+CH = 0x63000
+def run(fn, cs):
+    o = Oracle()
+    prints=[]
+    def printer(x):
+        from unicorn.x86_const import UC_X86_REG_SP, UC_X86_REG_SS
+        sp=x.uc.reg_read(UC_X86_REG_SP); ss=x.uc.reg_read(UC_X86_REG_SS)
+        prints.append(x.r16(ss*16+sp+4))
+    o.stub_far(0x074e, 0x030b, printer)
+    o.stub_far(0x074e, 0x061e, lambda x: prints.append(-1))
+    o.stub_far(0x3625, 0x1249, lambda x: None)
+    o.zero(CH, 0x40)
+    o.w16(CH+0x8, 0x7777); o.w16(CH+0x12, 10)
+    GRID=0x80000
+    o.zero(GRID, 100*0x190)
+    o.w16(0x40570+0x108, 0x0000); o.w16(0x40570+0x10a, GRID >> 4)
+    cell = GRID + 2*0x190 + 3*8
+    o.w16(cell+6, 2)  # floor
+    CHAINS=0x7A000
+    o.zero(CHAINS, 0x6000)
+    for i, off in enumerate((0x0a,0x0e,0x12)):
+        o.w16(0x40AC0+off, ((CHAINS+i*0x2000) & 0xFFFF) & 0xF)
+        o.w16(0x40AC0+off+2, (CHAINS+i*0x2000) >> 4)
+    FREE = 0x67000
+    o.zero(FREE, 0x200)
+    for i in range(4):
+        rec = FREE + i*0x40
+        nxt = FREE + (i+1)*0x40 if i < 3 else 0
+        o.w16(rec+0, nxt & 0xF if nxt else 0); o.w16(rec+2, nxt >> 4 if nxt else 0)
+    o.w16(0x513B0+0x1be, FREE & 0xF); o.w16(0x513B0+0x1c0, FREE >> 4)
+    o.w16(0x53400, 1); o.w16(0x53402, 0)
+    try:
+        o.call_far(fn, [CH & 0xF, CH >> 4, 2, 3], cs=cs)
+    except Exception as e:
+        prints.append(f"crash:{type(e).__name__}")
+    return prints, hex(o.r16(cell+6)), hex(o.r16(FREE+0x8))
+
+for name, fn, cs in (("chill50", 0x2e984, 0x2bd6), ("cb96", 0x2ecc0, 0x2bd6), ("cb56", 0x30769, 0x2f51)):
+    prints, word6, created = run(fn, cs)
+    print(f"{name}: prints={prints}, cell word6={word6}, created kind={created}")
