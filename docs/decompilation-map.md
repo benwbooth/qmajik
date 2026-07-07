@@ -5980,3 +5980,13 @@ category (addresses confirmed non-game by segment/opcode class):
     windowed build repaired; and the record layout made definitive.
     Every remaining pin carries its address, class, banked probe
     variants, and named next read.
+
+  - **The callback grammar completes at 431.** Every class in the
+    177-slot table is now identified in kind: the (actor, child)
+    appliers (the bulk, ~30 verified live), the (effect, x, y) tile
+    workers (one shared five-gate body, read end to end and wired), the
+    (actor, ITEM) item targeters (the curse family, verified), and the
+    (positioned child, object) viewport-gated animators (the 1de8 five,
+    presentation-side). The census's silent-worker labels, the probe
+    silences, and the calling conventions all reconcile under this
+    grammar — no callback remains uncharacterized.
