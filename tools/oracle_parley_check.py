@@ -59,6 +59,8 @@ def run(alignment, mx=1, my=0, awareness=None):
     # player at (0,0), monster at (mx,my) adjacent
     orc.w8(MO+0x2b, mx); orc.w8(MO+0x2c, my)
     orc.w8(MO+0x2f, alignment)
+    if getattr(run, 'townsperson', False):
+        orc.w8(MO+0x26, 0x11)
     if awareness is not None:
         BODY = 0x66800
         orc.zero(BODY, 0x40)
@@ -96,7 +98,8 @@ def run(alignment, mx=1, my=0, awareness=None):
     return prints
 
 # drive the menu actions through the live screen
-for key in ('g', 'b', 's', 'c'):
+run.townsperson = True
+for key in ('b', 's', 'c'):
     run.feed = [ord(key)]
     out = run(0, awareness=0)
     print(f"action '{key}': prints={out}")

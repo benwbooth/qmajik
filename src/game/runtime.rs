@@ -5807,7 +5807,8 @@ impl Game {
             .map(|effect| effect.magnitude)
             .unwrap_or(0);
         if balance <= 0 {
-            "you have no credit with me yet!".to_string()
+            // Screen-verified: the zero-credit line is the bum variant.
+            "you have no credit with me, you bum!".to_string()
         } else {
             // `0x50682..0x506a8`: the full composition.
             format!("you have {balance} gold pieces line of credit")
