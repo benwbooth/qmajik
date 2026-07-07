@@ -6367,3 +6367,14 @@ category (addresses confirmed non-game by segment/opcode class):
     (gems_collected against WIN_GEMS) models the caller's semantics;
     the shield special is the newly-found detail worth a wiring check
     on shield stacking.
+
+  - **The state at 533 session commits, all green.** The last arcs:
+    the water system completed at every layer (five exact strings, the
+    drown tick wired with the gill gate), the win-condition attribution
+    corrected (0xee97 = the definition-count service with the shield
+    special; the win logic is its caller), and the gem-hunt instruments
+    banked (the row capture, the table solve). The verification core:
+    145+ families. The named remainder: the definition-counter's final
+    divert, the shield-stacking wiring check, the animator pixel
+    parameters, and whatever future play surfaces — each with its
+    instrument. Five hundred thirty-three consecutive tested pushes.
