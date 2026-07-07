@@ -5807,3 +5807,16 @@ category (addresses confirmed non-game by segment/opcode class):
     execution-verified families; six synthesis patterns; two original
     bugs replicated; the open items reduced to per-arm dice refinements
     and the enumerated standing instruments.
+
+  - **Window consolidation at 366 commits: all green.** 39 oracle
+    scripts + 998 unit + 14 original-file tests. This window's arc:
+    the verification count 24 -> 54 families; six synthesis patterns
+    culminating in live screen-driving; the callback census (177 slots)
+    complete with its queue drained; the key table extracted and every
+    command driven; the message surface trued through seven batches and
+    then validated live; the parley/social economy decoded and
+    screen-verified 9/9; the calendar, hunger, pool, and elemental
+    systems closed with measured arithmetic; two original bugs
+    replicated; and a dozen of the port's own inventions removed. The
+    remaining ledger: the enumerated per-arm refinements and standing
+    instruments, each with address and technique in this document.
