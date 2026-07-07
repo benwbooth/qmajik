@@ -5556,12 +5556,27 @@ impl Game {
         }
     }
 
-    /// The wheedle/sell/credit actions: their bodies (`0x29fc6`,
-    /// `0x2a266`, `0x2a548`) are the remaining bounded reads; they
-    /// consume the turn and report the disposition meanwhile.
+    /// The wheedle action (`0x29fc6`): pure begging flavor — `the
+    /// monster ignores you` (90%), and at `one_to(20) < 3` he `tells you
+    /// to stop bugging him`. Nothing is ever granted.
+    pub fn parley_wheedle(&mut self, _target: usize) -> String {
+        self.creature_turns(self.actors[self.player].move_delay.max(1) as u16);
+        if self.rng.one_to(20) < 3 {
+            "the monster ignores you  he tells you to stop bugging him".to_string()
+        } else {
+            "the monster ignores you".to_string()
+        }
+    }
+
+    /// The sell/credit actions: their bodies (`0x2a266`, `0x2a548`) are
+    /// the remaining bounded reads; they consume the turn and report the
+    /// disposition meanwhile.
     pub fn parley_deferred_action(&mut self, target: usize, action: u8) -> String {
         if action == 5 {
             return self.parley_information(target);
+        }
+        if action == 4 {
+            return self.parley_wheedle(target);
         }
         let tier = self.parley_disposition(target);
         self.creature_turns(self.actors[self.player].move_delay.max(1) as u16);
