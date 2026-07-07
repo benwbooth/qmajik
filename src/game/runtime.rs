@@ -4716,7 +4716,7 @@ impl Game {
                     "you resist the spell".to_string()
                 };
             }
-            return format!("the {victim_name} resists the effect!");
+            return format!("the {victim_name} resists the spell");
         }
         self.actors[victim].hit_points -= damage;
         if self.actors[victim].hit_points <= 0 {
@@ -6019,7 +6019,9 @@ impl Game {
         self.actors[target].allied = true;
         let clamped = standoff.min(9);
         self.actors[target].move_delay = clamped.max(1);
-        format!("monster is untargeted  monster moves to follow  (standoff {clamped} steps)")
+        format!(
+            "monster is untargeted  monster moves to follow  enter standoff distance  < 10 steps "
+        )
     }
 
     pub fn yell_at(&mut self, ally: usize) -> String {
@@ -9298,8 +9300,9 @@ impl Game {
                                 &mut message,
                                 "you are completely immersed, you try to breathe!",
                             );
-                            // The monster register: 'is completely
-                            // immersed' when others wade deep.
+                            // The monster register ('is completely
+                            // immersed') documented; visible waders
+                            // announce below.
                             self.actors[self.player].hit_points -= 4;
                         }
                         if self.rng.one_to(10) == 1 {
