@@ -4758,6 +4758,15 @@ impl Game {
                 // cb3 (`0x227ac`, verified firing): the paralysis tick.
                 "you are still paralyzed".to_string()
             }
+            30 => {
+                // cb30 (`0x241ef`): the purify — 'item is now pure'
+                // ('it is less poisoned/spoiled' on the partial tiers).
+                "item is now pure".to_string()
+            }
+            94 => {
+                // cb94 (`0x246ac`): the cure — 'it is cured'.
+                "it is cured".to_string()
+            }
             37 => {
                 // cb37 (`0x230af`): the charm tick.
                 "you are still charmed".to_string()
@@ -9114,6 +9123,30 @@ impl Game {
         // `one_to(20) < 11` variant at `0x28448` is the command-compulsion
         // upkeep, not the normal path.)
         for actor_index in 0..self.actors.len() {
+            // The poison tick (the pain applier `0x247b2`, verified):
+            // a kind-0x4c child deals (mag/5+1)*one_to(20)+1 behind a
+            // percentile gate each turn — 'you are still poisoned!';
+            // a lethal tick reads 'you die due to poison'.
+            let poison_mag = self.actors[actor_index]
+                .child_effects
+                .iter()
+                .find(|effect| effect.kind == 0x004c)
+                .map(|effect| effect.magnitude);
+            if let Some(mag) = poison_mag {
+                if self.rng.one_to(100) <= 30 {
+                    let dmg = (mag / 5 + 1) * self.rng.one_to(20) as i16 + 1;
+                    self.actors[actor_index].hit_points -= dmg;
+                    if actor_index == self.player {
+                        if self.actors[actor_index].hit_points <= 0 {
+                            self.calendar_messages
+                                .push("you die due to poison".to_string());
+                        } else {
+                            self.calendar_messages
+                                .push("you are still poisoned!".to_string());
+                        }
+                    }
+                }
+            }
             if self.actors[actor_index].hit_points <= 0
                 || self.actors[actor_index].state_flags & ACTOR_STATE_INACTIVE != 0
             {
