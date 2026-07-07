@@ -108,6 +108,8 @@ def run(alignment, mx=1, my=0, awareness=None):
     return prints
 
 run.tamed = True
-run.feed = [0x1b]
-out = run(0, awareness=0)
-print(f"tamed ESC: prints={out}")
+for key in (0x0d, ord('g'), ord('t'), ord('c'), ord('w')):
+    run.feed = [key]
+    out = run(0, awareness=0)
+    label = 'CR' if key == 0x0d else chr(key)
+    print(f"'{label}': prints={out}")
