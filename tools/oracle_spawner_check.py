@@ -34,6 +34,11 @@ def run(group, variant, depth, count):
     orc.zero(CELLS, 0x8000)
     orc.w16(G+0x108, CELLS & 0xF); orc.w16(G+0x10a, CELLS >> 4)
     orc.w16(G+0x13f, 0); orc.w16(G+0x141, 0)
+    # pre-seed the actor pointer array [40ac:0xe] so the spawner's index
+    # write has a home
+    APTR = 0x6B000
+    orc.zero(APTR, 0x400)
+    orc.w16(0x40AC0+0xe, APTR & 0xF); orc.w16(0x40AC0+0x10, APTR >> 4)
     orc.w16(G+0x120, depth)
     # a known RNG seed ([5340:0x0] dword) for the reference vector
     orc.w16(0x53400, 0x1234); orc.w16(0x53402, 0)
@@ -49,9 +54,15 @@ def run(group, variant, depth, count):
         if v:
             placed.append((idx, v))
             if len(placed) > 4: break
-    # dump the block-allocated actor + the free-list child records
+    # the cell's +2 word is the ACTOR INDEX -> [40ac:0xe] entry -> actor
+    aoff = orc.r16(0x40AC0+0xe); aseg = orc.r16(0x40AC0+0x10)
+    idx = orc.r16(0x64000+12296+2)
+    entry = aseg*16+aoff + idx*4
+    act_off = orc.r16(entry); act_seg = orc.r16(entry+2)
+    actor = act_seg*16+act_off
+    events.append(f"actor-idx {idx} -> {actor:#x}")
     recs = []
-    for rec in (0x6A000, 0x6A100, 0x67000):
+    for rec in (actor, 0x67000, 0x67080):
         recs.append({
             'type': orc.r8(rec+0x26), 'family': orc.r8(rec+0x27),
             'power': orc.r8(rec+0x28), 'x': orc.r8(rec+0x2b), 'y': orc.r8(rec+0x2c),
