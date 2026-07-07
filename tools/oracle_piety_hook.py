@@ -37,6 +37,17 @@ def code_hk(uc, addr, size, _):
     if not hasattr(code_hk, 'jumped') and 0x42000 <= addr <= 0x44000:
         code_hk.jumped = True
         print(f"TRANSITION: entered data region at {addr:#x}; prior 24 pcs: {[hex(a) for a in list(ring)[-24:]]}")
+    if addr in (0x3f026, 0x42f6e):
+        from unicorn.x86_const import UC_X86_REG_SP, UC_X86_REG_SS, UC_X86_REG_CS, UC_X86_REG_IP
+        cs=uc.reg_read(UC_X86_REG_CS); ip=uc.reg_read(UC_X86_REG_IP)
+        print(f"landed pc={addr:#x} cs:ip={cs:04x}:{ip:04x}")
+    if addr in (0x3f66, 0x3f7e, 0x3f00e):
+        from unicorn.x86_const import UC_X86_REG_SP, UC_X86_REG_SS, UC_X86_REG_CS, UC_X86_REG_IP
+        import struct as st
+        sp=uc.reg_read(UC_X86_REG_SP); ss=uc.reg_read(UC_X86_REG_SS)
+        cs=uc.reg_read(UC_X86_REG_CS); ip=uc.reg_read(UC_X86_REG_IP)
+        top=st.unpack('<4H', uc.mem_read(ss*16+sp, 8))
+        print(f"pc={addr:#x} cs:ip={cs:04x}:{ip:04x} ss:sp={ss:04x}:{sp:04x} top={[hex(t) for t in top]}")
     ring.append(addr)
     if addr == 0x6862:
         from unicorn.x86_const import UC_X86_REG_SP, UC_X86_REG_SS
