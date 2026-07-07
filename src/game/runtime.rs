@@ -4820,7 +4820,17 @@ impl Game {
                     }
                 }
             }
-            104 => "you are on fire".to_string(), // cb104 fire field
+            104 => {
+                // cb104 verified (`0x2C1B8`): a one_to(2) coin gates each
+                // tick; burning deals the child's magnitude as damage
+                // with the two-line notice.
+                if self.rng.one_to(2) == 1 {
+                    self.actors[self.player].hit_points -= m;
+                    "you are on fire".to_string()
+                } else {
+                    String::new()
+                }
+            }
             130 => "it rips through the web!".to_string(), // cb130 web
             42 => {
                 // cb42 (`0x2d368`) refined: the throw force is the

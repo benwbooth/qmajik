@@ -21,12 +21,14 @@ def run(mag):
     orc.w16(BODY+0x10, 30)  # hp
     orc.w16(CH+0x8, 0x0); orc.w16(CH+0x12, mag)
     orc.w16(0x40570+0x143, ACT & 0xF); orc.w16(0x40570+0x145, ACT >> 4)
+    orc.w16(0x53400, getattr(run, 'seed', 0x1234)); orc.w16(0x53402, 0)
     try:
         orc.call_far(0x2C1B8, [ACT & 0xF, ACT >> 4, CH & 0xF, CH >> 4], cs=0x2bd6)
     except Exception as e:
         prints.append(f"crash:{type(e).__name__}")
     return prints, orc.r16(BODY+0x10)
 
-for mag in (5, 20):
-    prints, hp = run(mag)
-    print(f"mag={mag}: hp 30 -> {hp}, prints={prints}")
+for seed in (1, 2, 3, 4):
+    run.seed = seed
+    prints, hp = run(10)
+    print(f"seed={seed}: hp 30 -> {hp}, prints={prints}")
