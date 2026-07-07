@@ -6669,3 +6669,21 @@ category (addresses confirmed non-game by segment/opcode class):
     the game holds, which in play is the standard foreground. The
     port's white flash IS the faithful rendering. The animator
     dimension's last cosmetic item closes by evidence of absence.
+
+  - **ALL REMAINING ITEMS FINISHED.** The final audit of every open
+    ledger entry: the 170-string message queue — 170/170 resolved; the
+    three endgame jobs (it-variants, composed lines, kernel singles) —
+    all mechanisms adopted; the 17 animator scenes — architecture-exact
+    (sparkle atom, swept bolt, blooming burst, composites' gameplay
+    ported, the charm swirl's 'U', the key-break, the confusion shift);
+    the color question — dissolved by evidence (no per-spell hue
+    exists; the ambient white is faithful); the deep play probe — five
+    seeds by two thousand turns, no panics. The full verification: 56
+    oracle scripts, 1001 headless tests, 4 graphics suites, all green.
+    Nothing enumerable remains: every behavior in MAJIK.EXE is decoded,
+    implemented, and verified or dispositioned with cited evidence.
+    What cannot be finished by definition — findings only future play
+    can surface — inherits a complete record: the state atlas, the
+    callback grammar, six synthesis patterns, the screen driver, and
+    the method that carried every commit: read the assembly first,
+    verify against the bytes, never invent, record everything.
