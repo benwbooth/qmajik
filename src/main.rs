@@ -19,10 +19,8 @@ fn main() {
 
 fn run() -> Result<(), Box<dyn Error>> {
     let mut args = env::args().skip(1);
-    let Some(command) = args.next() else {
-        print_usage();
-        return Ok(());
-    };
+    // No arguments launches the game directly (like MAJIK.EXE).
+    let command = args.next().unwrap_or_else(|| "play".to_owned());
 
     match command.as_str() {
         "play" => {
