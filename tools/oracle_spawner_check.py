@@ -21,6 +21,16 @@ def run(group, variant, depth, count):
         o.uc.reg_write(UC_X86_REG_DX, ptr >> 4)
         events.append(f"block@{ptr:#x}")
     orc.stub_far(0x337f, 0x0424, block_alloc)
+    def creator(o):
+        from unicorn.x86_const import UC_X86_REG_SP, UC_X86_REG_SS, UC_X86_REG_AX, UC_X86_REG_DX
+        sp=o.uc.reg_read(UC_X86_REG_SP); ss=o.uc.reg_read(UC_X86_REG_SS)
+        args=[o.r16(ss*16+sp+4+i*2) for i in range(6)]
+        events.append(f"create{args}")
+        ptr = arena["next"]; arena["next"] += 0x100
+        o.zero(ptr, 0x100)
+        o.uc.reg_write(UC_X86_REG_AX, ptr & 0xF)
+        o.uc.reg_write(UC_X86_REG_DX, ptr >> 4)
+    orc.stub_far(0x337f, 0x0342, creator)
     # seed the allocator free list generously
     FREE = 0x67000
     orc.zero(FREE, 0x1000)
@@ -72,6 +82,7 @@ def run(group, variant, depth, count):
 
 for name, args in [("group9 depth75 single", (9, 4, 75, 0xFFFF))]:
     ev, head, placed, recs = run(*args)
-    print(f"{name}: placed={placed[:2]}")
+    print(f"{name}: events={[e for e in ev if isinstance(e,str) and e.startswith('create')]}")
+    print(f"  placed={placed[:2]}")
     for i, r in enumerate(recs):
         print(f"  rec{i}: {r}")
