@@ -37,6 +37,6 @@ def run(fn, cs):
         prints.append(f"crash:{type(e).__name__}")
     return prints, hex(o.r16(FREE+0x8)), hex(o.r16(ITEM+0x18)), hex(o.r16(ITEM+0x1a))
 
-for name, fn, cs in (("cb7", 0x2354d, 0x21b3), ("cb15", 0x2dbd5, 0x2bd6),
-                     ("cb22", 0x23ce1, 0x21b3), ("cb23", 0x23da4, 0x21b3)):
+for name, fn, cs in (("cb32", 0x2436b, 0x21b3), ("cb37", 0x230af, 0x21b3),
+                     ("cb44", 0x2c125, 0x2bd6), ("cb48", 0x2e83d, 0x2bd6)):
     print(name, run(fn, cs))
