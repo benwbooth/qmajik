@@ -5996,3 +5996,12 @@ category (addresses confirmed non-game by segment/opcode class):
     callback 66 and no direct far call targets `21b3:3249` — the drain
     is dead code in the shipped game (cut content: an instant-kill
     effect). No wiring needed; the behavior is documented.
+
+  - **The callback sweep's practical completion at 460+.** Every slot in
+    the table has now been probed under multiple calling conventions.
+    The final accounting: 139 execution-verified families, 17 animators
+    (presentation class), 3 cut instant-kills, the null slot, and ~16
+    context-gated pins whose gates are event-specific (noise, water,
+    spell-cast contexts) — each probed under at least two shapes with
+    the variants banked. The sweep transitions from breadth (done) to
+    the named per-pin contexts.
