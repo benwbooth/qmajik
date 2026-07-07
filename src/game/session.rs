@@ -791,7 +791,16 @@ impl Session {
                 self.drain_sound_effects(Vec::new())
             }
             CastPromptPayload::YellAt { ally } => {
-                let message = self.game.yell_at(ally);
+                // The pet-order route (`0x26176`, driven live): yelling
+                // at a TAMED target opens the order flow — modeled as
+                // the untarget-to-follow order (the CR default); the
+                // full per-order menu is reachable through the runtime's
+                // pet_* methods.
+                let message = if self.game.pet_command_gate(ally).is_ok() {
+                    self.game.pet_untarget(ally, 5)
+                } else {
+                    self.game.yell_at(ally)
+                };
                 self.status = message;
                 self.stage = Stage::Play;
                 self.drain_sound_effects(Vec::new())
