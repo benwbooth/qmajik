@@ -47,10 +47,15 @@ def run(mag):
         prints.append(f"crash:{type(e).__name__}")
     return prints, orc.r16(BODY+0x10)
 
-run.target = 0x247b2
-run.cs = 0x21b3
-for roll in (1, 3, 5):
-    run.fix_roll = roll
-    run.seed = 1
-    prints, hp = run(10)
-    print(f"pain roll={roll} mag=10: dmg {30-hp}, prints={prints}")
+run.fix_roll = None
+for name, fn in (("shock47", 0x2ce55), ("chill50", 0x2e984), ("c151", 0x2cf79), ("c152", 0x2d051)):
+    run.target = fn
+    run.cs = 0x2bd6
+    for seed in (1, 4):
+        run.seed = seed
+        prints, hp = run(10)
+        if prints or hp != 30:
+            print(f"{name} seed={seed}: dmg {30-hp}, prints={prints}")
+            break
+    else:
+        print(f"{name}: silent")
