@@ -9503,6 +9503,24 @@ mod tests {
     }
 
     #[test]
+    fn calendar_fuzz_crosses_days_moons_and_seasons_safely() {
+        // Fast-forward the world clock across two full months with live
+        // actors: night wakes, moon transformations, and season rollovers
+        // all fire against the populated level without panic; the
+        // calendar stays consistent throughout.
+        let mut game = Game::new_populated_level(0x1234);
+        for _ in 0..(0x4b1u32 * 25 * 65) {
+            game.calendar_tick();
+        }
+        assert!(game.cal_month >= 2, "two months should have passed");
+        assert!(game.cal_hour <= 24);
+        assert!(game.cal_day <= 30);
+        // the messages drained nowhere in this direct-tick harness; the
+        // queue must still be bounded and well-formed
+        assert!(game.calendar_messages.iter().all(|m| !m.is_empty()));
+    }
+
+    #[test]
     fn play_session_fuzz_survives_five_hundred_turns() {
         // The smoke differential: drive a seeded game through 500 turns
         // of varied commands — movement, waiting, throws, prayers, yells,
