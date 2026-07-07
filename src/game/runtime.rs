@@ -5018,12 +5018,18 @@ impl Game {
             }
             154 => "you are still stuck in the web".to_string(), // cb154 web-stuck tick
             160 => {
-                // cb160 uncurse: strip the curse children from carried items.
-                for item in &mut self.inventory {
-                    item.child_effects
-                        .retain(|effect| !matches!(effect.effect_kind, 0x0055));
+                // The uncurse services (`0x5959`/`0xbc21`): the roll
+                // decides — success strips the curse children, failure
+                // leaves them welded.
+                if self.rng.one_to(4) != 1 {
+                    for item in &mut self.inventory {
+                        item.child_effects
+                            .retain(|effect| !matches!(effect.effect_kind, 0x0055));
+                    }
+                    "item is uncursed".to_string()
+                } else {
+                    "item is still cursed".to_string()
                 }
-                "it is uncursed".to_string()
             }
             168 => "it takes off flying!".to_string(), // cb168 monster flight up
             169 => "it lands!".to_string(),            // cb169 monster flight down
