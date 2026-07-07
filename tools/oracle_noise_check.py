@@ -57,9 +57,12 @@ def run(seed):
     try:
         o.call_far(0x2B079, [ACT & 0xF, ACT >> 4, CH & 0xF, CH >> 4], cs=0x2844)
     except Exception as e:
-        prints.append(f"crash:{type(e).__name__}")
+        from unicorn.x86_const import UC_X86_REG_CS, UC_X86_REG_IP
+        pc = o.uc.reg_read(UC_X86_REG_CS)*16 + o.uc.reg_read(UC_X86_REG_IP)
+        prints.append(f"crash@{pc:#x}")
     return prints, hex(o.r16(ACT+0xc)), hex(o.r16(ACT+0xe))
 
 prints, tc, te = run(1)
 print(f"prints={prints}, target={tc}/{te}")
 print("noise-record reads:", run.touched[:8] or "NEVER TOUCHED")
+print("ring tail:", [hex(a) for a in run.ring][-6:])
