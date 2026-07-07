@@ -6077,3 +6077,9 @@ category (addresses confirmed non-game by segment/opcode class):
     "who stands there" resolver behind ten call sites, faithfully
     modeled by the Rust's occupancy checks (the same linkage every
     harness synthesizes). Dispositioned as an already-ported service.
+
+  - **cb119/cb158/cb172 identified: a screen-refresh service** (three
+    slots, one fn at `0x3a0f3` — straight into the video services and
+    the [5194:] video-state segment). Presentation-side like the
+    animators; the port's renderer owns this responsibility.
+    Dispositioned.
