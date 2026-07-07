@@ -36,7 +36,9 @@ def run(fn, cs, seed=1):
     return prints, o.r16(BODY+0x10)
 
 run.ch10 = 0x80
-for name, fn, cs in (("cb8", 0x2cce7, 0x2bd6), ("cb11", 0x2c5b0, 0x2bd6)):
+for name, fn, cs in (("cb15", 0x2dbd5, 0x2bd6), ("cb16", 0x2ddad, 0x2bd6),
+                     ("cb37", 0x230af, 0x21b3), ("cb44", 0x2c125, 0x2bd6),
+                     ("cb48", 0x2e83d, 0x2bd6)):
     for seed in (1, 4):
         prints, hp = run(fn, cs, seed)
         if prints or hp != 30:
