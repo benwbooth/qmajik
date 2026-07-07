@@ -5919,3 +5919,11 @@ category (addresses confirmed non-game by segment/opcode class):
     the curse pair's equipment-block indirection, the 1de8 spell-cast
     context, chill50/cb96/cb56 gates, the timepiece item linkage —
     each with both probe variants banked.
+
+  - **The tile trio shares one worker.** chill50 loads the cell's object
+    (cell+0 index -> [40ac:0xa] array -> the item far ptr — the
+    harness's linkage was correct) then TAIL-JUMPS to `0xECAC`, inside
+    cb96's region: the trio are entry stubs over one shared object-
+    processing body. The remaining silence lives in that body's own
+    gates (the object's descriptor flags); reading `0xECAC` once covers
+    all three.
