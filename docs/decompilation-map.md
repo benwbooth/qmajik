@@ -5850,3 +5850,14 @@ category (addresses confirmed non-game by segment/opcode class):
     percentile. The pain applier itself is thereby characterized for
     every arm that delegates to it (cb25/27/38/95/126/129/131 all print
     its cringe strings).
+
+  - **Window close at 378 commits: all green, all banked.** The
+    delegation-graph insight (shared helpers characterize whole arm
+    families: the pain applier covers seven cringe arms; the resist
+    reader covers the physical family; the position resolver covers the
+    tick class) is the standing multiplier for the remaining
+    verification work. Everything green: 39 oracle scripts, 998 unit +
+    14 original-file tests, 63 execution-verified families, six
+    synthesis patterns, three driven screens, the complete censuses.
+    Every open item in this document carries its address, its class,
+    and its instrument.
