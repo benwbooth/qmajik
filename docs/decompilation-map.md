@@ -6326,3 +6326,10 @@ category (addresses confirmed non-game by segment/opcode class):
     per-scene pixel parameters at enumerated addresses, the farheap
     harness note for the machinery pins, and a method proven across
     five hundred twenty-two consecutive tested pushes.
+
+  - **cb6 identified: THE DROWNING TICK.** The breathe line's consumer
+    (`0x23527`) sits in cb6's fn (`0x2346e`) — the earlier verification
+    (-4 hp + three lines including 'you are in a pool!') was the drown
+    sequence firing; the kind-gated branch prints 'fortunately you can
+    breathe liquids!' instead for gilled actors. The breathe line's
+    home found; the port's drown-tick wiring is the follow-on check.
