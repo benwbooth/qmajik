@@ -19,8 +19,16 @@ def run(roll, atk_power=10, def_power=5):
         orc.zero(a, 0x100); orc.zero(b, 0x80)
         orc.w16(a+0x14, b & 0xF); orc.w16(a+0x16, b >> 4)
         orc.w16(b+0x10, 30)
-    orc.w8(BA+0x5, atk_power)  # combat power guesses
-    orc.w8(BD+0x5, def_power)
+    if atk_power:
+        CHA = 0x63400
+        orc.zero(CHA, 0x40)
+        orc.w16(ATK+0x8, CHA & 0xF); orc.w16(ATK+0xa, CHA >> 4)
+        orc.w16(CHA+0x8, 0x57); orc.w16(CHA+0xe, 0x408); orc.w16(CHA+0x12, atk_power)
+    if def_power:
+        CHD = 0x63800
+        orc.zero(CHD, 0x40)
+        orc.w16(DEF+0x8, CHD & 0xF); orc.w16(DEF+0xa, CHD >> 4)
+        orc.w16(CHD+0x8, 0x57); orc.w16(CHD+0xe, 0x41e); orc.w16(CHD+0x12, def_power)
     try:
         orc.call_far(0x3506D, [ATK & 0xF, ATK >> 4, DEF & 0xF, DEF >> 4], cs=0x34f9)
         ax = orc.uc.reg_read(UC_X86_REG_AX)
