@@ -14,6 +14,15 @@ def run():
     orc.stub_far(0x3f4a, 0x0043, lambda o: None)
     orc.stub_far(0x3625, 0x1249, lambda o: None)
     orc.zero(VICTIM, 0x100); orc.zero(SRC, 0x40)
+    # seed the record allocator's free list ([513b:0x1be]) with scratch
+    # records chained at +0.
+    FREE = 0x67000
+    orc.zero(FREE, 0x200)
+    for i in range(4):
+        rec = FREE + i*0x40
+        nxt = FREE + (i+1)*0x40 if i < 3 else 0
+        orc.w16(rec+0, nxt & 0xF if nxt else 0); orc.w16(rec+2, nxt >> 4 if nxt else 0)
+    orc.w16(0x513B0+0x1be, FREE & 0xF); orc.w16(0x513B0+0x1c0, FREE >> 4)
     # the poison source child (the weapon's kind-0x4c record)
     orc.w16(SRC+0x8, 0x4c); orc.w16(SRC+0x12, 5)
     orc.w16(G+0x143, 0x1111); orc.w16(G+0x145, 0x1111)
