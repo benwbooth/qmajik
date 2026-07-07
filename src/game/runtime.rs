@@ -7256,7 +7256,7 @@ impl Game {
             self.inventory.push(item);
             msg
         } else {
-            "not wearing anything".to_string()
+            "not wearing anything!".to_string()
         }
     }
 
@@ -8988,7 +8988,9 @@ impl Game {
 
     fn melee_wound_severity_text(severity: ConnectedMeleeWoundSeverity) -> &'static str {
         match severity {
-            ConnectedMeleeWoundSeverity::MortallyInjured => "mortally injured!",
+            // The mortal wound carries its reaction ('moans in agony',
+            // the composed follow-on).
+            ConnectedMeleeWoundSeverity::MortallyInjured => "mortally injured!  moans in agony",
             ConnectedMeleeWoundSeverity::BadlyDamaged => "badly damaged!",
             ConnectedMeleeWoundSeverity::Wounded => "wounded!",
             ConnectedMeleeWoundSeverity::SeriouslyWounded => "seriously wounded!",
