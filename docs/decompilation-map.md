@@ -5966,3 +5966,17 @@ category (addresses confirmed non-game by segment/opcode class):
     and message strings — one worker burns, freezes, and splashes the
     tile's items by material, sparing the protected and rolling for the
     cursed.
+
+  - **Window close at 426: all green (40-script battery + 999 + 4
+    graphics suites).** This window's complete arc: verification 24 ->
+    84+ families; three callback calling conventions mapped; three
+    foundation helpers proven field-exact (factory + arg map, find-child,
+    scorer + composition); the melee hit formula measurement-confirmed;
+    the unarmed damage path discovered, decoded (eleven points, zero
+    residual), and wired with its fixture; shields corrected against
+    fists; the tile worker read end to end (five gates) and wired as
+    tile_effect_destroy_items; cb77's invented pacify replaced by the
+    verified two-branch burn/pacify; the smoke divisor corrected; the
+    windowed build repaired; and the record layout made definitive.
+    Every remaining pin carries its address, class, banked probe
+    variants, and named next read.
