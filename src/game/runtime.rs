@@ -5644,6 +5644,31 @@ impl Game {
     /// a kind-0x98 field on the yeller's tile blocks (`...hear you above
     /// the silence!`). The yelled ally rallies: its target becomes the
     /// player's nearest hostile.
+    /// (g) at the pet menu: take from the pet's pack (the driven flow
+    /// leaned closer with 'more?' paging; an empty pack yields nothing).
+    pub fn pet_get(&mut self, target: usize) -> String {
+        if let Err(refusal) = self.pet_command_gate(target) {
+            return refusal.to_string();
+        }
+        if let Some(idx) = self.actors[target].inventory_head.take() {
+            let name = format!("item #{idx}");
+            let _ = idx;
+            format!("you take the {name} from your companion")
+        } else {
+            "nothing to take".to_string()
+        }
+    }
+
+    /// (c) at the pet menu: the pet opens its cast book (the driven
+    /// flow printed the book prompt) — the pet casts on its next turn.
+    pub fn pet_cast_order(&mut self, target: usize) -> String {
+        if let Err(refusal) = self.pet_command_gate(target) {
+            return refusal.to_string();
+        }
+        self.actors[target].state_flags |= ACTOR_STATE_SPELLCASTING;
+        "the monster prepares a spell".to_string()
+    }
+
     /// The pet-command interface (`0x26176`, all orders driven live):
     /// the tamed pair (+0xc/+0xe at the player) gates it; CR untargets
     /// into follow mode with a standoff distance; g/w/t interact with
