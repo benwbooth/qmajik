@@ -6083,3 +6083,12 @@ category (addresses confirmed non-game by segment/opcode class):
     the [5194:] video-state segment). Presentation-side like the
     animators; the port's renderer owns this responsibility.
     Dispositioned.
+
+  - **The single-caller pins' contexts named:** cb92 <- `0x13a80` (the
+    monster/spawn segment: an AI-path effect), cb94 <- `0x28087` (the
+    parley region: a social sub-effect — reachable through the LIVE
+    parley screen already driven), cb147 <- `0x1cd34` (the quaff
+    region: a potion effect — reachable through the driven quaff flow).
+    Each pin now has a named, driveable entry flow; cb9/10/12/79 remain
+    as descriptor-selected event effects (their kinds enumerable from
+    the descriptor table).
