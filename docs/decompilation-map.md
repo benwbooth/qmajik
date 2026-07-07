@@ -5760,3 +5760,10 @@ category (addresses confirmed non-game by segment/opcode class):
     cb17 dispatch path (the pool effect's creation site — the tile-
     effect chain writes during generation), the pool thread's remaining
     read.
+
+  - **The pool effect's creation: no descriptor carries selector 17** —
+    the pool records are created directly (a hardcoded site, like the
+    famine child). The locator: a write-hook on the tile-effect chains
+    (`[40ac:0x12]`) during an oracle mapgen run (the composed harness
+    exists) — the creating PC reveals the site and its magnitude
+    formula. Pinned with the instrument named.
