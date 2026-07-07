@@ -8381,9 +8381,14 @@ impl Game {
                 let (_, _, trap) = self.floor_items.remove(k);
                 let dmg = trap.magnitude.max(1);
                 self.actors[self.player].hit_points -= dmg;
-                let _ = &trap;
-                // `0x40a67`: the original's single trap-trigger line.
+                // `0x40a67`: the original's single trap-trigger line,
+                // then the trap's own effect callbacks dispatch (the
+                // pit/boulder/web/gas messages live in those callbacks).
                 append_status_message(&mut message, "A trap went off!");
+                let effect = self.dispatch_item_effect_callbacks(&trap);
+                if !effect.is_empty() {
+                    append_status_message(&mut message, &effect);
+                }
             }
             // If the creatures land a blow this turn, play the defend/hit sound.
             let hp_before = self.actors[self.player].hit_points;
