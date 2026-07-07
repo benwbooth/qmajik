@@ -45,14 +45,14 @@ def run(mag):
             orc.call_far(getattr(run, 'target', 0x2C1B8), [ACT & 0xF, ACT >> 4, CH & 0xF, CH >> 4], cs=getattr(run,'cs',0x2bd6))
     except Exception as e:
         prints.append(f"crash:{type(e).__name__}")
-    return prints, orc.r16(BODY+0x10)
+    state = (orc.r8(ACT+0x2d), orc.r8(ACT+0x30)) if hasattr(orc, 'r8') else (orc.r16(ACT+0x2d)&0xff, orc.r16(ACT+0x30)&0xff)
+    return prints, orc.r16(BODY+0x10), state
 
 run.fix_roll = None
-run.target = 0x27af1
-run.cs = 0x254c
-for roll in (1, 3):
-    run.fix_roll = roll
-    for mag in (10, 20):
-        run.seed = 1
-        prints, hp = run(mag)
-        print(f"burn77 roll={roll} mag={mag}: dmg {30-hp}")
+run.fix_roll = None
+for name, fn, cs in (("timepiece167", 0x3c223, 0x3ac8), ("flight168", 0x2bc4c, 0x2844)):
+    run.target = fn
+    run.cs = cs
+    run.seed = 1
+    prints, hp, state = run(10)
+    print(f"{name}: prints={prints}, state +0x2d={state[0]:#x} +0x30={state[1]:#x}")
