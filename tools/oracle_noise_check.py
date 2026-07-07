@@ -3,7 +3,7 @@ import sys, os
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from emu_oracle import Oracle
 
-ACT, BODY, CH, NOISE = 0x62000, 0x62800, 0x63000, 0x6c000
+ACT, BODY, CH, NOISE = 0x62000, 0x62800, 0x63000, 0x67000
 def run(seed):
     o = Oracle()
     prints=[]
@@ -38,13 +38,15 @@ def run(seed):
     o.w16(0x40570+0x143, ACT & 0xF); o.w16(0x40570+0x145, ACT >> 4)
     o.w16(0x40570+0x135, ACT & 0xF); o.w16(0x40570+0x137, ACT >> 4)
     o.w16(0x53400, seed); o.w16(0x53402, 0)
+    # the RTL vector [041d:0x70]: plant a retf and point the vector at it
+    o.uc.mem_write(0x9F000, b"\xcb")
+    o.w16(0x40570+0x70, 0x0000); o.w16(0x40570+0x72, 0x9F00)
     from unicorn import UC_HOOK_CODE
     import collections
     ring = collections.deque(maxlen=40)
     def code_hk(uc, addr, size, _):
-        if 0x2B079 <= addr < 0x2B400:
-            if not ring or ring[-1] != addr:
-                ring.append(addr)
+        if not ring or ring[-1] != addr:
+            ring.append(addr)
     o.uc.hook_add(UC_HOOK_CODE, code_hk)
     from unicorn import UC_HOOK_MEM_READ
     touched = []
