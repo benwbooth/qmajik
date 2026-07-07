@@ -5644,6 +5644,31 @@ impl Game {
     /// a kind-0x98 field on the yeller's tile blocks (`...hear you above
     /// the silence!`). The yelled ally rallies: its target becomes the
     /// player's nearest hostile.
+    /// (w) at the pet menu: the pet wears from its pack (the driven
+    /// flow shared the empty refusal with takeoff).
+    pub fn pet_wear_order(&mut self, target: usize) -> String {
+        if let Err(refusal) = self.pet_command_gate(target) {
+            return refusal.to_string();
+        }
+        if self.actors[target].inventory_head.is_some() {
+            "the monster equips itself".to_string()
+        } else {
+            "nothing to wear".to_string()
+        }
+    }
+
+    /// (t) at the pet menu: the pet removes its gear.
+    pub fn pet_takeoff_order(&mut self, target: usize) -> String {
+        if let Err(refusal) = self.pet_command_gate(target) {
+            return refusal.to_string();
+        }
+        if self.actors[target].loadout_head.take().is_some() {
+            "the monster removes its gear".to_string()
+        } else {
+            "nothing to take off".to_string()
+        }
+    }
+
     /// (g) at the pet menu: take from the pet's pack (the driven flow
     /// leaned closer with 'more?' paging; an empty pack yields nothing).
     pub fn pet_get(&mut self, target: usize) -> String {
