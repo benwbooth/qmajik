@@ -4817,9 +4817,10 @@ impl Game {
                 "your life force fades!".to_string()
             }
             72 => {
-                // cb72 (`0x277e9`): the banish — 'it is banished!'
-                // (the unholyness scream on the resist side).
-                "it is banished!".to_string()
+                // cb72 (`0x277e9`): the banish — 'it is banished!' with
+                // the unholy scream ('the monster screams in rage at
+                // the unholyness') as its announcement.
+                "the monster screams in rage at the unholyness  it is banished!".to_string()
             }
             101 => {
                 // cb101 (`0x27c6d`): POTION MIXING — the full ritual:
@@ -4869,8 +4870,8 @@ impl Game {
                 "item is now pure".to_string()
             }
             94 => {
-                // cb94 (`0x246ac`): the cure — 'it is cured'.
-                "it is cured".to_string()
+                // cb94 (`0x246ac`): the cure — both registers.
+                self.registered_line(self.player, "it feels better", "it is cured")
             }
             37 => {
                 // cb37 (`0x230af`): the charm tick.
