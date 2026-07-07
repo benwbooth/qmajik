@@ -34,6 +34,18 @@ def run(alignment, mx=1, my=0, awareness=None):
         o.w16(ox_seg*16+ox_off, mx); o.w16(oy_seg*16+oy_off, my)
         o.uc.reg_write(UC_X86_REG_AX, 1)
     orc.stub_far(0x1bbc, 0x048e, chooser)
+    # the RTL video family: every entry matching the patched-DS prologue
+    # (push bp; mov bp,sp; push ds; mov ds,[cs:0x1c2]) goes wild on the
+    # raw image — stub them all.
+    import struct as _st
+    _img = open("analysis/disasm/majik/raw/majik_load.bin","rb").read()
+    _pat = bytes([0x55,0x8b,0xec,0x1e,0x2e,0x8e,0x1e,0xc2,0x01])
+    _j = 0
+    while True:
+        _i = _img.find(_pat, _j, 0x8000)
+        if _i < 0: break
+        orc.stub_far(0x0000, _i, lambda o: None)
+        _j = _i + 1
     orc.zero(PL, 0x100); orc.zero(MO, 0x100)
     # the actor-at-position linkage: tile cell (x*0x190+y*8)+2 = actor
     # index -> [40ac:0xe] pointer array entry -> the monster.
@@ -52,12 +64,29 @@ def run(alignment, mx=1, my=0, awareness=None):
         orc.zero(BODY, 0x40)
         orc.w16(MO+0x14, BODY & 0xF); orc.w16(MO+0x16, BODY >> 4)
         orc.w8(BODY+0x7, awareness)
+        orc.w8(BODY+0x3, 10)  # intelligence: pass the too-dumb gate
     orc.w16(G+0x143, PL & 0xF); orc.w16(G+0x145, PL >> 4)
     # actor chain for the position lookup
     orc.w16(G+0x13f, MO & 0xF); orc.w16(G+0x141, MO >> 4)
-    from unicorn import UC_HOOK_CODE
+    from unicorn import UC_HOOK_CODE, UC_HOOK_BLOCK
     import collections
     ring = collections.deque(maxlen=16)
+    last_valid = [0]
+    def block_hk(uc, addr, size, _):
+        if addr < 0x54000:
+            last_valid[0] = addr
+        elif last_valid[0]:
+            prints.append(f"WILD-JUMP from block {last_valid[0]:#x}")
+            last_valid[0] = 0
+    orc.uc.hook_add(UC_HOOK_BLOCK, block_hk)
+    from unicorn import UC_HOOK_INTR
+    from unicorn.x86_const import UC_X86_REG_AX, UC_X86_REG_EFLAGS
+    def intr_hk(uc, intno, _):
+        # no-op DOS/BIOS interrupts: clear CF, zero AX
+        fl = uc.reg_read(UC_X86_REG_EFLAGS)
+        uc.reg_write(UC_X86_REG_EFLAGS, fl & ~1)
+        uc.reg_write(UC_X86_REG_AX, 0)
+    orc.uc.hook_add(UC_HOOK_INTR, intr_hk)
     orc.uc.hook_add(UC_HOOK_CODE, lambda uc,a,sz,_: ring.append(a))
     try:
         orc.call_far(0x292D2, [PL & 0xF, PL >> 4], cs=0x2844)
@@ -67,10 +96,7 @@ def run(alignment, mx=1, my=0, awareness=None):
     return prints
 
 # the sneak gate: awareness (body +0x7) drives the contest
-def run_sneak(awareness):
+for aw in (0, 20):
     run.feed = [ord('a')]
-    # patch: the monster body's +0x7 via a body block
-    out = run(0, awareness=awareness)
-    return out
-for al in (0,):
-    print(f"alignment {al}: prints={run(al)}")
+    out = run(0, awareness=aw)
+    print(f"sneak with awareness {aw}: prints={out}")
