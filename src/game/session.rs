@@ -290,11 +290,12 @@ impl Session {
     /// The end screen shown after winning, dying, or quitting.
     pub fn render_game_over(&self, fb: &mut Framebuffer) {
         fb.clear(EGA_PALETTE[0]);
-        if self.game.won {
-            fb.draw_text(200, 110, "YOU COLLECTED ALL 13 GEMS!", YELLOW);
-            fb.draw_text(224, 140, "QUICK MAJIK IS WON", WHITE);
-        } else if self.game.player().hit_points <= 0 {
-            fb.draw_text(232, 110, "YOU ARE DEAD", YELLOW);
+        // The binary carries no win-specific end strings — winning,
+        // dying, and quitting all share `QUICK MAJIK IS OVER` (the
+        // invented `IS WON`/`COLLECTED` lines removed); the death notice
+        // is the lowercase in-game `you are dead...` line, not a screen
+        // banner.
+        if self.game.won || self.game.player().hit_points <= 0 {
             fb.draw_text(200, 140, "QUICK MAJIK IS OVER", WHITE);
         } else {
             fb.draw_text(224, 120, "QUICK MAJIK IS OVER", YELLOW);
