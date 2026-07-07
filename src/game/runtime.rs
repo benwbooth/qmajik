@@ -9167,6 +9167,7 @@ impl Game {
                 .map(|cell| cell.word6)
                 == Some(6)
             {
+                append_status_message(&mut message, "you are splashed!");
                 append_status_message(&mut message, "you are in a pool!");
                 // Resolved (`0x2AA61` + `0x9DF4`): the depth is the pool
                 // record's magnitude / 3, and pools are kind-0x25 records
@@ -9407,10 +9408,16 @@ impl Game {
             self.calendar_messages
                 .push(format!("the {name}s gets hairier, faster and stronger!"));
             // The morph announcement (`0x14f3f`): the transformation
-            // names itself when seen.
+            // names itself when seen — wolves for the beasts, bats for
+            // the vampiric families ('turns into a bat!').
             if self.actor_visible_to_player(i) {
+                let form = if self.actors[i].actor_type == 0xe {
+                    "bat"
+                } else {
+                    "wolf"
+                };
                 self.calendar_messages
-                    .push(format!("the {name} turns into a wolf!"));
+                    .push(format!("the {name} turns into a {form}!"));
             }
         }
     }
