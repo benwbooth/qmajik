@@ -6005,3 +6005,17 @@ category (addresses confirmed non-game by segment/opcode class):
     spell-cast contexts) — each probed under at least two shapes with
     the variants banked. The sweep transitions from breadth (done) to
     the named per-pin contexts.
+
+  - **Grand consolidation at 461 session commits (900 repo total).**
+    All green: 999 headless + 4 graphics suites. This window's
+    verification arc in one line: 24 -> 139 execution-verified families
+    — the callback table swept in breadth (every slot, multiple
+    conventions), the combat core measured and extended (the unarmed
+    path found, decoded, and wired), three foundation helpers proven
+    field-exact, the callback grammar mapped in four kinds, three
+    pieces of cut content documented, the tile-destruction mechanic
+    read end to end and wired, and a dozen port corrections landed
+    (cb77, smoke, shields, search, credit, pool depth among them). The
+    remaining named work: ~16 context-gated pins, the per-arm dice
+    refinements, and the presentation-side animator fidelity — every
+    item carrying its address, banked variants, and named technique.
