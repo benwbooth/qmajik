@@ -5512,3 +5512,11 @@ category (addresses confirmed non-game by segment/opcode class):
     specs — the region is unshipped content requiring no parser. With
     this, every named thread of the session stands verified, corrected,
     or proven dead data: the open-pin count is ZERO.
+
+  - **Global string-existence audit (task #23).** 378 Rust gameplay
+    literals checked against the load image: ~115 absent — the invention
+    surface. High-confidence fabrications include the shield
+    block/deflect flavor, the bash/kick outcome interjections, teleport
+    notices, sense/steal/summon failure lines, and the win notice. Task
+    #23 carries the per-string reconciliation (original text, or removal
+    where the original is silent).
