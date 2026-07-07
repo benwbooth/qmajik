@@ -37,8 +37,16 @@ def run(feed):
     orc.uc.hook_add(UC_HOOK_INTR, intr_hk)
     orc.zero(ACT, 0x100); orc.zero(BODY, 0x80)
     orc.w8(ACT+0x26, 0x11)  # townsperson/shopkeeper
+    orc.w8(ACT+0x2b, 2); orc.w8(ACT+0x2c, 3)  # positioned
+    orc.w16(BODY+0x8, 0x7777)
+    GRID=0x80000
+    orc.zero(GRID, 100*0x190)
+    orc.w16(0x40570+0x108, 0x0000); orc.w16(0x40570+0x10a, GRID >> 4)
+    cell = GRID + 2*0x190 + 3*8
+    orc.w16(cell+6, 2)
     orc.w16(ACT+0x14, BODY & 0xF); orc.w16(ACT+0x16, BODY >> 4)
-    orc.w16(0x40570+0x143, 0x1111); orc.w16(0x40570+0x145, 0x1111)
+    orc.w16(0x40570+0x143, ACT & 0xF); orc.w16(0x40570+0x145, ACT >> 4)
+    orc.w16(0x40570+0x135, ACT & 0xF); orc.w16(0x40570+0x137, ACT >> 4)
     try:
         orc.call_far(0x28D4F, [ACT & 0xF, ACT >> 4], cs=0x2844, max_insns=5_000_000)
     except Exception as e:
