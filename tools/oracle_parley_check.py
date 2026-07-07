@@ -67,7 +67,7 @@ def run(alignment, mx=1, my=0, awareness=None):
         GIFT = 0x6b000
         orc.zero(GIFT, 0x40)
         orc.w16(GIFT+0x8, 0x30)
-        orc.w16(GIFT+0x12, 100)
+        orc.w16(GIFT+0x12, getattr(run, 'gift_mag', 100))
         orc.w16(PL+0x18, GIFT & 0xF); orc.w16(PL+0x1a, GIFT >> 4)
     if awareness is not None:
         BODY = 0x66800
@@ -110,6 +110,7 @@ def run(alignment, mx=1, my=0, awareness=None):
 run.townsperson = False
 run.trainer = True
 run.pack_item = True
+run.gift_mag = 5000
 run.feed = [ord('g'), ord('a')]
 out = run(0, awareness=0)
 print(f"give-to-trainer: prints={out}")
