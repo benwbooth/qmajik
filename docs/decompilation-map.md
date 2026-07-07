@@ -5630,3 +5630,12 @@ category (addresses confirmed non-game by segment/opcode class):
     Priest Prayerbook, matching the spellbook name table). The page
     selection and write mechanics complete the read; the class-gated
     book targeting is the structural takeaway.
+
+  - **The endowment's page selection decoded.** The fn iterates the
+    class-book's spell list, dereferencing each descriptor (stride 0x21,
+    seg 0x4ca5) and comparing its level byte (+0x2) against the GIVER's
+    power (+0x28) — trainers endow only spells up to their own level;
+    an eligible pick writes the page. Full semantics: class -> book,
+    level-filtered candidates, page write. The Rust carries the message
+    + spellbook gate; the page-write model routes through the transcribe
+    plumbing (its integration is the noted refinement).
