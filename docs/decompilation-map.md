@@ -5583,3 +5583,13 @@ category (addresses confirmed non-game by segment/opcode class):
     grateful/join branch — the value formula (gift worth vs disposition
     or level) is the remaining give read. The Rust's value-vs-one_to(20)
     recruitment model stands as the documented approximation meanwhile.
+
+  - **Post-parley consolidation: 37 oracle scripts green.** The full
+    check battery (every assert-bearing oracle script) passes after the
+    parley system's completion; 998 unit + 14 original-file tests green
+    on both feature sets. The session's cumulative ledger: 34+
+    execution-verified families, five synthesis patterns, two replicated
+    original bugs, four dead-data determinations, three-plus invention
+    families removed, the message surface fully traced, and the parley
+    system decoded end to end (9 handlers, recruitment formula, haggle
+    pricing).
