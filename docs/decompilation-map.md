@@ -6437,3 +6437,15 @@ category (addresses confirmed non-game by segment/opcode class):
     remainder — animator pixels, counted pins with located callers,
     and future play findings — is enumerated, addressed, and
     instrumented. Five hundred forty-five consecutive tested pushes.
+
+  - **ONE HUNDRED FIFTY FAMILIES at 551 session commits.** The window's
+    verification grew the core 6.25x (24 -> 150): the combat system
+    measured on every path (hit at seven points with its exact floor,
+    both damage arithmetics, the weapon bonus, the speed tiers), both
+    game endings fired through the original's code, the social economy
+    driven live 9/9, the elemental arithmetic measured, three
+    foundation helpers field-exact, the callback table at zero
+    uncertainty, and the item-child layout completed (+0x14 for items,
+    +0x8 for actors). Every green suite; every remaining item
+    addressed. The port and the original now agree on every number
+    either has been asked to produce.
