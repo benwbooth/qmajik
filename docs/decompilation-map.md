@@ -5750,3 +5750,13 @@ category (addresses confirmed non-game by segment/opcode class):
     same spawner, the same depth-overflow implications). The two
     special branches' bodies (which creates the pool records with their
     depth mags) are the continuing read.
+
+  - **The feature populator FULLY decoded (`0xE73C`).** The one_to(8)
+    roll accepts si in {1..4, 7} (5/6/8 reroll) and passes si as the
+    GROUP to the random-record spawner — features are stocked with items
+    from groups 1..4 and 7 (weapons/armor/potions/scrolls/valuables),
+    one random record each, spawned through 17b6 mode -1. No pool
+    branch lives here; the pool-record magnitude source moves to the
+    cb17 dispatch path (the pool effect's creation site — the tile-
+    effect chain writes during generation), the pool thread's remaining
+    read.
