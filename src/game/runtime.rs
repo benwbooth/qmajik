@@ -15,10 +15,11 @@ use crate::game::combat::{
     plan_connected_melee_secondary_weapon_followup_gate,
     plan_connected_melee_secondary_weapon_hit_effects, plan_connected_melee_weapon_corrosion,
     plan_connected_melee_wound_report, resolve_connected_melee_post_adjustment_protection,
-    resolve_melee_hit_attempt, AttackTurnDelayItem, AttackTurnDelayLoadout,
-    ConnectedMeleeAftermathContext, ConnectedMeleeAftermathPlan, ConnectedMeleeHitDamageContext,
-    ConnectedMeleeHitEffectResolverContext, ConnectedMeleeHitEffectResolverPlan,
-    ConnectedMeleePostAdjustmentProtectionContext, ConnectedMeleePrimaryWeaponHitEffectContext,
+    resolve_melee_hit_attempt, resolve_unarmed_melee_hit_damage, AttackTurnDelayItem,
+    AttackTurnDelayLoadout, ConnectedMeleeAftermathContext, ConnectedMeleeAftermathPlan,
+    ConnectedMeleeHitDamageContext, ConnectedMeleeHitEffectResolverContext,
+    ConnectedMeleeHitEffectResolverPlan, ConnectedMeleePostAdjustmentProtectionContext,
+    ConnectedMeleePrimaryWeaponHitEffectContext,
     ConnectedMeleeProtectiveItemDamageAdjustmentContext,
     ConnectedMeleeProtectiveItemDamageAdjustmentDecision,
     ConnectedMeleeProtectiveItemDamageAdjustmentPlan, ConnectedMeleeSecondaryWeaponFollowupContext,
@@ -7988,6 +7989,22 @@ impl Game {
             MELEE_DAMAGE_DEFENDER_ABSORPTION_EFFECT_CODE,
             self.actors[defender].absorption,
         );
+        // The original forks on the attacker's equipment block
+        // (`337f:0ea3` -> `0x4b4e`): bare-handed attackers use the
+        // unarmed arithmetic (same subtract form, prot x3 non-current,
+        // dual 90-caps — oracle-fixture-tested).
+        let attacker_is_bare_handed =
+            attacker != self.player && self.actors[attacker].loadout_head.is_none();
+        let unarmed_damage = if attacker_is_bare_handed {
+            Some(resolve_unarmed_melee_hit_damage(
+                atk_dmg,
+                defender_base_protection,
+                def_absorb,
+                defender_is_player,
+            ))
+        } else {
+            None
+        };
         let dmg_ctx = ConnectedMeleeHitDamageContext {
             attacker_physical_capacity_score: phys,
             attacker_damage_score: atk_dmg,
@@ -8082,11 +8099,20 @@ impl Game {
                 defender_hit_points_before,
             },
         );
-        let breakdown = connected_melee_hit_damage_breakdown_from_plans(
+        let mut breakdown = connected_melee_hit_damage_breakdown_from_plans(
             dmg_ctx,
             pre_protection,
             post_adjustment_protection,
         );
+        // The bare-handed fork (`0x4b4e`): override the equipped-path
+        // arithmetic with the oracle-fixture-tested unarmed formula.
+        // The unarmed read did not cover the player shield-arm slice, so
+        // shielded-player defense keeps the decoded equipped chain until
+        // that interaction is read.
+        if let Some(damage) = unarmed_damage.filter(|_| !defender_is_player) {
+            breakdown.applied_damage = damage;
+            breakdown.defender_hit_points_after = defender_hit_points_before - damage;
+        }
         let wound_report = plan_connected_melee_wound_report(ConnectedMeleeWoundReportContext {
             attacker_is_current_actor: attacker == self.player,
             defender_is_current_actor: defender_is_player,
