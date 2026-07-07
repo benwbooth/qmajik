@@ -5217,3 +5217,10 @@ category (addresses confirmed non-game by segment/opcode class):
     children. The spec-consumer read (how the descriptor indexes resolve
     to callback selectors like 167, and which item variants reference
     which spec) is the pinned interpretation.
+
+  - **Spec-table references: no direct offsets** — `0x4208c` has no
+    immediate-offset references under any plausible segment; the specs
+    are reached through a larger enclosing table's base + computed
+    indexing (the region also holds 0x417 words at `0x41f24`/`0x41f7e`
+    with different strides). Mapping the enclosing region (its base,
+    stride, and indexer) is the pinned read for the spec-consumer thread.
