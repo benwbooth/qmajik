@@ -53,7 +53,8 @@ def run(mag):
 
 run.fix_roll = None
 run.fix_roll = None
-for name, fn, cs in (("timepiece167", 0x3c223, 0x3ac8), ("flight168", 0x2bc4c, 0x2844)):
+for name, fn, cs in (("sched36", 0x2fc35, 0x2f51), ("cb51", 0x28b44, 0x2844),
+                     ("cb96", 0x2ecc0, 0x2bd6), ("cb99", 0x3120a, 0x2f51)):
     run.target = fn
     run.cs = cs
     run.seed = 1
