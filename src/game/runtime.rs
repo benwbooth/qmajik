@@ -5516,10 +5516,53 @@ impl Game {
         }
     }
 
-    /// The wheedle/information/sell/credit actions: their outcome deltas
-    /// are the remaining read; they consume the turn and report the
-    /// monster's true disposition (`Monster is X`).
-    pub fn parley_deferred_action(&mut self, target: usize, _action: u8) -> String {
+    /// The information action (`0x29899`): `one_to(20) < 10` (45%) and
+    /// not-yet-told — a hint (the `3874:0693` generator); otherwise
+    /// `it snarls, hummph..I've told you too much` and the disposition
+    /// crashes to 0 (the `0x2991d` write).
+    pub fn parley_information(&mut self, target: usize) -> String {
+        self.creature_turns(self.actors[self.player].move_delay.max(1) as u16);
+        let told = self.actors[target]
+            .child_effects
+            .iter()
+            .any(|effect| effect.kind == 0x006e);
+        if self.rng.one_to(20) < 10 && !told {
+            let record_id = self.next_child_record_id;
+            self.next_child_record_id += 1;
+            self.actors[target].child_effects.push(ChildEffect {
+                kind: 0x006e,
+                callback_selector: 0,
+                pending_target_record_index: None,
+                active_target_record_index: None,
+                code: 0,
+                parameter: 0,
+                magnitude: 1,
+                record_id,
+                status_companion: None,
+                state_flags_to_clear: 0,
+                status_flags_to_clear: 0,
+            });
+            "the monster shares a whispered hint".to_string()
+        } else {
+            // the disposition crashes to hostile
+            if let Some(effect) = self.actors[target]
+                .child_effects
+                .iter_mut()
+                .find(|effect| effect.kind == 0x006d)
+            {
+                effect.magnitude = 0;
+            }
+            "it snarls, hummph..I've told you too much".to_string()
+        }
+    }
+
+    /// The wheedle/sell/credit actions: their bodies (`0x29fc6`,
+    /// `0x2a266`, `0x2a548`) are the remaining bounded reads; they
+    /// consume the turn and report the disposition meanwhile.
+    pub fn parley_deferred_action(&mut self, target: usize, action: u8) -> String {
+        if action == 5 {
+            return self.parley_information(target);
+        }
         let tier = self.parley_disposition(target);
         self.creature_turns(self.actors[self.player].move_delay.max(1) as u16);
         format!("Monster is {}", Self::disposition_tier_name(tier))
