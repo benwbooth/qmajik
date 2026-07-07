@@ -5935,3 +5935,12 @@ category (addresses confirmed non-game by segment/opcode class):
     chill-proof class). The remaining per-object processing continues
     past these gates; the trio's full behavior = the rest of the
     0xE9DE..0xEC91 body.
+
+  - **The tile worker consults the item's MATERIAL CLASS.** Past the
+    protection gates it reads the object's +0x13 (group) into the
+    [40ae:0x4187] group-pointer table and the +0x12 (variant) times the
+    11-byte variant stride — the item's static definition row. The trio
+    destroy/transform items by material susceptibility from the variant
+    tables (the burn/freeze/splash classes); the exact flag bits are the
+    next lines. The probe's group-0/variant-0 item was insusceptible,
+    explaining the silence faithfully.
