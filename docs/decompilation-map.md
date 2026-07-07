@@ -5489,3 +5489,11 @@ category (addresses confirmed non-game by segment/opcode class):
     starve/famished blocks past additional gates (the four negative
     probes bracket them); the Rust's message rolls match the documented
     bands.
+
+  - **The famine message mystery closes.** The starve-block print
+    (`0x1CC29`, string 0x1bd) is gated on hp < 0 (the starvation DEATH)
+    and on the actor being the current actor — all four negative probes
+    ran with hp >= 0, explaining the silence. The messages are death/
+    player notices, not per-tick chatter; the Rust's model (starve
+    damage per tick, message on the death path) aligns. Pin lifted —
+    resolved by the static read.
