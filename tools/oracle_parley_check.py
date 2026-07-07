@@ -61,6 +61,8 @@ def run(alignment, mx=1, my=0, awareness=None):
     orc.w8(MO+0x2f, alignment)
     if getattr(run, 'townsperson', False):
         orc.w8(MO+0x26, 0x11)
+    if getattr(run, 'trainer', False):
+        orc.w8(MO+0x26, 0x6)
     if awareness is not None:
         BODY = 0x66800
         orc.zero(BODY, 0x40)
@@ -98,8 +100,9 @@ def run(alignment, mx=1, my=0, awareness=None):
     return prints
 
 # drive the menu actions through the live screen
-run.townsperson = True
-for key in ('b', 's', 'c'):
-    run.feed = [ord(key)]
-    out = run(0, awareness=0)
-    print(f"action '{key}': prints={out}")
+# the endowment: a trainer-type target (0x6) + give
+run.townsperson = False
+run.trainer = True
+run.feed = [ord('g')]
+out = run(0, awareness=0)
+print(f"give-to-trainer: prints={out}")
