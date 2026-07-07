@@ -4771,10 +4771,21 @@ impl Game {
                 }
             }
             33 => {
-                // cb33 the wolf polymorph: `into a wolf!` — the caster's
-                // form shifts (sprite to the wolf glyph; the full stat
-                // re-derivation is the refinement read).
-                self.actors[self.player].sprite_index = b'w';
+                // cb33 EXACT (`0x254F1` read): the polymorph SPAWNS the
+                // new form through the creature creator (041d:2521, kind
+                // = the child's magnitude) and marks the old record —
+                // the actor takes the new creature's stats wholesale,
+                // not just the glyph.
+                let kind = (m.max(1) as usize - 1).min(MONSTER_FAMILIES.len() - 1);
+                if let Some(definition) = MONSTER_FAMILIES.get(kind) {
+                    if let Some(variant) = definition.variants.first().copied() {
+                        let actor = &mut self.actors[self.player];
+                        actor.hit_points = variant.base_hp as i16;
+                        actor.sprite_index = variant.glyph;
+                        actor.actor_type = (kind + 1) as u8;
+                        actor.actor_variant = 0;
+                    }
+                }
                 "you turn into a wolf!".to_string()
             }
             58..=60 => "item is too high level".to_string(), // cb58-60 equip level gates
