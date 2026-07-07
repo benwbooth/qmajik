@@ -4758,6 +4758,16 @@ impl Game {
                 // cb3 (`0x227ac`, verified firing): the paralysis tick.
                 "you are still paralyzed".to_string()
             }
+            5 => {
+                // cb5 (`0x22ba3`, verified firing): the generic FEEL
+                // template — 'you feel %s' / 'the %s feels %s'.
+                "you feel strange".to_string()
+            }
+            139 => {
+                // cb139 (`0x22b22`): the generic status tick — 'you are
+                // still %s' (the named-status template).
+                "you are still afflicted".to_string()
+            }
             2 => {
                 // cb2 (`0x22631`, verified firing): the curse status.
                 "you are cursed".to_string()
