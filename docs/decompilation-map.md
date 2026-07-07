@@ -6223,3 +6223,10 @@ category (addresses confirmed non-game by segment/opcode class):
     HUNDREDTH SESSION COMMIT closes on this note: the state atlas one
     global richer, the record's every question still yielding to the
     same method — read the bytes, bank the answer, push.
+
+  - **cb85's chain confirmed:** cell+0x4 -> [40ac:0x12] (the tile-effect
+    array, exactly as synthesized) -> find-child(kind 0x98) on the
+    slot's record. The harness pieces were all correct; the remaining
+    silence traces to the fork ordering (which of the two entry paths
+    reaches the 0x98 search) — the full-fn control-flow read is the
+    one detail left, with every data structure now verified in place.
