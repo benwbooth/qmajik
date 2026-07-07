@@ -5573,3 +5573,13 @@ category (addresses confirmed non-game by segment/opcode class):
     INFORMATION handler — asking for information sours the disposition
     (`it snarls, hummph..I've told you too much`). Each handler's body
     is now enumerable for the per-action decode.
+
+  - **Give-body structure (`0x29b7a..`).** The give action reuses the
+    throw's machinery: the pack selector (`127b:1c43`), the hand-slot
+    0x3eb visual checks, and the removal service (`041d:3151`); its
+    outcome ladder compares a computed value against thresholds
+    (`cmp ax,-7` at `0x29E59` before the thanks tier prints at
+    0x579/0x58e/0x5b7) with a final `one_to` roll near the
+    grateful/join branch — the value formula (gift worth vs disposition
+    or level) is the remaining give read. The Rust's value-vs-one_to(20)
+    recruitment model stands as the documented approximation meanwhile.
