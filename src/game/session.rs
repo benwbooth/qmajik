@@ -475,8 +475,10 @@ impl Session {
                 fb.draw_text(cxp, cyp, &(glyph as char).to_string(), WHITE);
             }
         }
-        // Floor items, drawn as their decoded glyph (`=` ring, `|` weapon, `[`
-        // armor, `*` gem, `^` trap, …) in white — only when visible.
+        // Floor items and remains, drawn as their decoded glyph (`=` ring,
+        // `|` weapon, `[` armor, `*` gem, `^` trap, `%` remains, …). The busy
+        // EGA floor stipple hides a bare glyph, so each item's cell is first
+        // cleared to black — a slain monster's drops are then unmistakable.
         for (ix, iy, item) in &self.game.floor_items {
             let (col, row) = (*ix as i32 - ox, *iy as i32 - oy);
             if col >= 0
@@ -487,12 +489,24 @@ impl Session {
             {
                 let cxp = self.layout.origin_x + col * self.layout.tile_width as i32;
                 let cyp = self.layout.origin_y + row * self.layout.tile_height as i32;
+                // Clear the cell so the glyph reads against the stipple.
+                for dy in 0..self.layout.tile_height as i32 {
+                    for dx in 0..self.layout.tile_width as i32 {
+                        fb.set_pixel(cxp + dx, cyp + dy, EGA_PALETTE[0]);
+                    }
+                }
                 let glyph = if hallucinating {
                     hallucination_glyph(*ix as i32, *iy as i32, frame)
                 } else {
                     item.glyph as char
                 };
-                fb.draw_text(cxp, cyp, &glyph.to_string(), WHITE);
+                // Items in a warm colour, traps in red — legible on black.
+                let color = if item.glyph == b'^' {
+                    EGA_PALETTE[12]
+                } else {
+                    EGA_PALETTE[14]
+                };
+                fb.draw_text(cxp, cyp, &glyph.to_string(), color);
             }
         }
         // Every live actor as its composited pic sprite (actor `+0x2e` display code
