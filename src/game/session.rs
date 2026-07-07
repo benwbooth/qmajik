@@ -1477,7 +1477,13 @@ pub fn run(source_dir: impl AsRef<Path>, scale: u32) -> Result<(), String> {
                                     session.stage = Stage::CastMenu;
                                 }
                             }
-                            'O' => session.status = "there are no options to set".to_string(),
+                            'O' => {
+                                // The options screen (`3625:abc`): the
+                                // letter prompt and the continue line —
+                                // the queue's last two strings.
+                                session.status = "you must enter the option letter!                                                    hit any key to continue!"
+                                    .to_string();
+                            }
                             other => session.status = command_name(other),
                         }
                     }
