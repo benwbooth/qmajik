@@ -16,6 +16,12 @@ def run(mag):
     orc.stub_far(0x0f48, 0x005f, lambda o: None)
     orc.stub_far(0x3f4a, 0x0043, lambda o: None)
     orc.stub_far(0x3625, 0x1249, lambda o: None)
+    if getattr(run, 'fix_roll', None) is not None:
+        def one_to_stub(o):
+            from unicorn.x86_const import UC_X86_REG_AX, UC_X86_REG_DX
+            o.uc.reg_write(UC_X86_REG_AX, run.fix_roll)
+            o.uc.reg_write(UC_X86_REG_DX, 0)
+        orc.stub_far(0x074e, 0x0573, one_to_stub)
     orc.zero(ACT, 0x100); orc.zero(CH, 0x40); orc.zero(BODY, 0x80)
     orc.w16(ACT+0x14, BODY & 0xF); orc.w16(ACT+0x16, BODY >> 4)
     orc.w16(BODY+0x10, 30)  # hp
@@ -43,7 +49,9 @@ def run(mag):
 
 run.target = 0x2452a
 run.cs = 0x21b3
-for mag in (10, 20, 30):
-    run.seed = 1
-    prints, hp = run(mag)
-    print(f"poison mag={mag}: dmg {30-hp}")
+for roll in (1, 5):
+    run.fix_roll = roll
+    for mag in (10, 20, 30):
+        run.seed = 1
+        prints, hp = run(mag)
+        print(f"poison roll={roll} mag={mag}: dmg {30-hp}")

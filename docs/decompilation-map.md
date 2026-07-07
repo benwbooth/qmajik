@@ -5834,3 +5834,10 @@ category (addresses confirmed non-game by segment/opcode class):
     component); isolating the formula needs roll-stubbed runs (fix
     one_to, vary mag). The measurement is banked; the formula read is
     the arm's remainder.
+
+  - **The poison tick's formula isolated: damage = (mag/5 + 1) x roll + 1**
+    — all six roll-stubbed points fit exactly (roll 1: 4/6/8 at mags
+    10/20/30; roll 5: 16/26/36). The die's limit argument (and whether a
+    second roll chains, per the unstubbed seed-1 mismatch) is the arm's
+    final read; at roll 5 mag 30 the 36 damage kills and wraps the
+    victim's hp — the original does not clamp.
