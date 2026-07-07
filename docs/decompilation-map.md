@@ -6238,3 +6238,15 @@ category (addresses confirmed non-game by segment/opcode class):
     fails a validation (the synthesized NOISE block's address range,
     most likely) — the mechanism decoded; seating the record inside
     the validated arena (the allocator's region) is the harness fix.
+
+  - **The closing record at 510 session commits.** All green. The
+    window's last arcs: the exact-read pass (six arms made byte-exact,
+    three inventions removed), the animator layer shipped with the read
+    glyph, the noise system decoded end to end (kind 0x98, the 50%
+    roll, the tile search, the record-relative dispatch machinery) and
+    its hearing wired into play, the recruitment and shop verified live
+    through the driven screens, and the state atlas grown by four
+    globals ([4057:0x135] invoker, [4057:0x13b] aux grid, [4057:0x60]
+    draw color, [record+0x70] the dispatch vector). Every remaining
+    question in the record carries its address, its instrument, and
+    its last-known state.
