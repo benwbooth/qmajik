@@ -23,6 +23,9 @@ def run(fn):
     o.w16(0x40570+0x108, 0x0000); o.w16(0x40570+0x10a, GRID >> 4)
     cell = GRID + 2*0x190 + 3*8
     o.w16(cell+6, 2)  # floor at the child's coords
+    # the viewport (041d:1a33 checks visibility): origin 0,0 size 20x20
+    o.w16(0x40570+0x114, 0); o.w16(0x40570+0x116, 0)
+    o.w16(0x40570+0xe, 20); o.w16(0x40570+0x10, 20)
     o.w16(0x53400, 1); o.w16(0x53402, 0)
     FREE = 0x67000
     o.zero(FREE, 0x200)
