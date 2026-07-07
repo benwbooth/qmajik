@@ -5457,12 +5457,25 @@ impl Game {
         else {
             return "that item is not in my inventory".to_string();
         };
-        let price = i32::from(
+        let base_price = i32::from(
             ITEM_GROUPS[ware.kind as usize]
                 .get(ware.variant as usize)
                 .map(|d| d.value)
                 .unwrap_or(1),
-        ) * 10;
+        );
+        // The haggle (`0x2A174`): the code-0x462 bargain score above 12
+        // discounts — `Ok Buddy, since you're my friend only ...` at
+        // price - price*(score-12)/12.
+        let bargain = i32::from(self.effect_score(
+            self.player,
+            0x0462,
+            i16::from(self.actors[self.player].combat_power),
+        ));
+        let price = if bargain > 12 {
+            (base_price - base_price * (bargain - 12) / 12).max(0)
+        } else {
+            base_price
+        };
         let credit: i32 = self
             .inventory
             .iter()
