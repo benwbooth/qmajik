@@ -29,7 +29,7 @@ orc.uc.hook_add(UC_HOOK_MEM_READ, hook)
 from unicorn import UC_HOOK_CODE
 trace=[]
 def code_hk(uc, addr, size, _):
-    if 0x1D70F <= addr <= 0x1DA80 and (not trace or trace[-1] != addr):
+    if (0x1D70F <= addr <= 0x1DA80 or 0x6800 <= addr <= 0x6900) and (not trace or trace[-1] != addr):
         trace.append(addr)
 orc.uc.hook_add(UC_HOOK_CODE, code_hk)
 try:
