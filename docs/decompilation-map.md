@@ -5481,3 +5481,11 @@ category (addresses confirmed non-game by segment/opcode class):
     (depth overflow; the stacking placement), and the open pins
     (spec-table parser, falls-asleep site, piety tier, famine messages)
     each carrying their documented instrument.
+
+  - **cb118's 40% gate confirmed in the Rust.** The raw read
+    (`0x1CBCF`: `one_to(20) < 9` gating the whole tick) matches the
+    runtime's documented and implemented decay model exactly — the
+    famine speed is faithful. The message prints live inside the
+    starve/famished blocks past additional gates (the four negative
+    probes bracket them); the Rust's message rolls match the documented
+    bands.
