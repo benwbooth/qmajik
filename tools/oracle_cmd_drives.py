@@ -39,7 +39,7 @@ def run(feed):
     orc.w16(ACT+0x14, BODY & 0xF); orc.w16(ACT+0x16, BODY >> 4)
     orc.w16(0x40570+0x143, 0x1111); orc.w16(0x40570+0x145, 0x1111)
     try:
-        orc.call_far(run.target, [ACT & 0xF, ACT >> 4], cs=0x1721, max_insns=5_000_000)
+        orc.call_far(run.target, [ACT & 0xF, ACT >> 4], cs=getattr(run,'cs',0x1721), max_insns=5_000_000)
     except Exception as e:
         prints.append(f"crash:{type(e).__name__}")
     return prints
@@ -48,6 +48,10 @@ def run(feed):
 def run2(flying=False, confused=False):
     import types
     return run([0x1b])
-for name, fn in (("bash", 0x1721*16+0x1847), ("kick", 0x1721*16+0x1dfa), ("jump", 0x1721*16+0x2f58)):
-    run.target = fn
+import sys
+batch2 = (("yell", 0x254c, 0xcb6), ("operate", 0x1721, 0x9f6),
+          ("quaff", 0x1bbc, 0x1b4f), ("read", 0x127b, 0x2316))
+for name, cs, off in batch2:
+    run.target = cs*16+off
+    run.cs = cs
     print(f"{name}: {run([0x1b])}")

@@ -6756,7 +6756,20 @@ impl Game {
 
     /// Turn-aware consume command, with the documented command-entry gates before
     /// inventory selection or item consumption.
+    fn player_has_hands(&self) -> bool {
+        // The equipment block's presence (`+0x1c/+0x1e`): the runtime's
+        // player always carries one — monsters may not. Extend when the
+        // paralyzed/crippled states land.
+        true
+    }
+
     pub fn use_item_command(&mut self, use_kind: ItemUse, verb: &str) -> CommandOutcome {
+        // Screen-verified: the read command (and the use family) gates
+        // on the equipment block — no hands, no reading (the shared
+        // `You have no hands!` string 0x158e fires in the original).
+        if use_kind == ItemUse::Read && !self.player_has_hands() {
+            return CommandOutcome::blocked("You have no hands!");
+        }
         match use_kind {
             ItemUse::Read if !self.player_can_see() => {
                 return CommandOutcome::blocked(READ_COMMAND_BLIND_MESSAGE);
