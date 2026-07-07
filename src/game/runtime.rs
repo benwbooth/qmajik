@@ -4774,8 +4774,16 @@ impl Game {
                 "you are blessed".to_string()
             }
             3 => {
-                // cb3 (`0x227ac`, verified firing): the paralysis tick.
-                "you are still paralyzed".to_string()
+                // cb3 (`0x227ac`, verified firing): the paralysis tick;
+                // the resist pair (`0x4c8b`) fires on the save.
+                if self.effect_score(self.player, 0x041e, self.actors[self.player].combat_power)
+                    as u16
+                    > self.rng.one_to(20) + 10
+                {
+                    "you resist paralyzation!".to_string()
+                } else {
+                    "you are still paralyzed".to_string()
+                }
             }
             72 => {
                 // cb72 (`0x277e9`): the banish — 'it is banished!'
