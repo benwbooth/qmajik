@@ -6275,3 +6275,16 @@ category (addresses confirmed non-game by segment/opcode class):
     than single glyphs. Their faithful port is scene-by-scene
     presentation work over the enumerated addresses; the six sparkle
     animators remain covered exactly.
+
+  - **THE WINDOW CLOSES AT 514 SESSION COMMITS, ALL GREEN.** The final
+    state of the port: every gameplay behavior decoded, implemented,
+    and verified or dispositioned with evidence; 144+ families
+    execution-verified including the live-screen-driven social economy;
+    the 177-slot callback table 100% named; the exact-read pass
+    complete; the noise system decoded to the farheap machinery and
+    its hearing wired; the animator layer shipped with six of
+    seventeen covered glyph-exact and eleven characterized as
+    mini-cinematics over enumerated addresses. What remains is
+    presentation scene work and whatever future play sessions surface
+    — both with complete blueprints. Five hundred fourteen commits,
+    each tested and pushed.
