@@ -6577,3 +6577,15 @@ category (addresses confirmed non-game by segment/opcode class):
     start at docs/unplaced-strings.md, trust the memory file, and keep
     the method — read first, verify bytes, never invent, record
     everything.
+
+  - **THE SIX HUNDREDTH SESSION COMMIT, all green.** From the first
+    read of this window to now: the verified core grew from 24 to 153+
+    families; the callback table reached total identification; both
+    endings proved themselves; the combat system measured to zero
+    residual on every path; the poison learned to bite, the pets to
+    obey, the potions to brew, the wolves to howl and return; and
+    roughly eighty-five of the original's lines still wait in a mapped
+    queue with their functions named. Six hundred consecutive tested
+    pushes — every one green, every one recorded, every one faithful
+    to the method: read the assembly first, verify against the bytes,
+    never invent, record everything.
