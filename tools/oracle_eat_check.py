@@ -21,6 +21,13 @@ def run(meter, nutrition, roll=50):
         from unicorn.x86_const import UC_X86_REG_AX, UC_X86_REG_DX
         o.uc.reg_write(UC_X86_REG_AX, roll); o.uc.reg_write(UC_X86_REG_DX, 0)
     orc.stub_far(0x074e, 0x0573, one_to)
+    FREE = 0x67000
+    orc.zero(FREE, 0x200)
+    for i in range(4):
+        rec = FREE + i*0x40
+        nxt = FREE + (i+1)*0x40 if i < 3 else 0
+        orc.w16(rec+0, nxt & 0xF if nxt else 0); orc.w16(rec+2, nxt >> 4 if nxt else 0)
+    orc.w16(0x513B0+0x1be, FREE & 0xF); orc.w16(0x513B0+0x1c0, FREE >> 4)
     orc.zero(ACT, 0x100); orc.zero(FAM, 0x40); orc.zero(ITEM, 0x40)
     # the actor's famine child: kind 0x59
     orc.w16(ACT+0x8, FAM & 0xF); orc.w16(ACT+0xa, FAM >> 4)
@@ -40,8 +47,15 @@ def run(meter, nutrition, roll=50):
         orc.call_far(0x1C835, [ITEM & 0xF, ITEM >> 4], cs=0x1bbc)
     except Exception:
         prints.append("crash")
-    return prints, orc.r16(FAM+0x12)
+    # walk the actor's child chain for new kinds
+    kinds = []
+    off, seg = orc.r16(ACT+0x8), orc.r16(ACT+0xa)
+    for _ in range(6):
+        if not (off or seg): break
+        kinds.append(orc.r16(seg*16+off+0x8))
+        off, seg = orc.r16(seg*16+off), orc.r16(seg*16+off+2)
+    return prints, orc.r16(FAM+0x12), kinds
 
 for name, meter, nut in [("normal eat", 0x100, 100), ("overfeed 550", 0x1F4, 100), ("choke 650", 0x230, 100)]:
-    prints, after = run(meter, nut)
-    print(f"{name}: meter {hex(after)} prints={prints}")
+    prints, after, kinds = run(meter, nut)
+    print(f"{name}: meter {hex(after)} child-kinds={[hex(k) for k in kinds]} prints={prints}")

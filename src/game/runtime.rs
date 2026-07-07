@@ -6433,19 +6433,20 @@ impl Game {
                 // cb 134} + {kind 0x81, code 0x418, mag 1}.
                 if meter > 0x258 {
                     self.queued_sound_selectors.push(17);
+                    // Oracle-corrected (tools/oracle_eat_check.py): the
+                    // 0x81 weak pair attaches on the CHOKE-survivor path,
+                    // not the bloat (which is message-only).
                     overfeed_message = Some(if self.rng.one_to(10) < 4 {
                         self.actors[player].hit_points = -1;
                         "you choke over your food  Who's Heimlich...?".to_string()
                     } else {
                         "you choke over your food  you cough up the food".to_string()
                     });
-                } else if meter > 0x1f4 {
-                    overfeed_message = Some("you are bloated from self-indulgence".to_string());
                     let already = self.actors[player]
                         .child_effects
                         .iter()
                         .any(|effect| effect.kind == 0x0081);
-                    if !already {
+                    if self.actors[player].hit_points > 0 && !already {
                         let record_id = self.next_child_record_id;
                         self.next_child_record_id += 2;
                         for (code, magnitude, selector, id_offset) in
@@ -6466,6 +6467,8 @@ impl Game {
                             });
                         }
                     }
+                } else if meter > 0x1f4 {
+                    overfeed_message = Some("you are bloated from self-indulgence".to_string());
                 }
             }
         }
