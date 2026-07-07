@@ -5593,3 +5593,10 @@ category (addresses confirmed non-game by segment/opcode class):
     families removed, the message surface fully traced, and the parley
     system decoded end to end (9 handlers, recruitment formula, haggle
     pricing).
+
+  - **Drown/breathe mechanics pinned.** The `breathe liquids` printer's
+    segment is ambiguous under push-triangulation (27 candidates); the
+    pool-region strings (0x50799..0x509b0, including `Take off what?`)
+    share one segment resolvable through the take-off handler's known
+    dispatch — the disciplined identification is the pinned step before
+    the drown check's kind and cadence can be read.
