@@ -2277,7 +2277,29 @@ impl Game {
             let def = group[variant];
             let magnitude = game.rng.one_to(8) as i16 + depth * 3 / 5 - 4;
             let descriptor_index = game.roll_item_descriptor_index(kind, variant as u8);
-            if let Some((x, y)) = game.random_open_cell() {
+            // The depth>6 special gates (`0xE49C`/`0xE4C2`): two
+            // one_to(50)<=3 rolls whose bodies delegate to the spawner
+            // (mode -1) — at the shipped depth the delegation hits the
+            // same variant overflow; modeled as the overflow pseudo-spawn.
+            if depth > 6 {
+                for _ in 0..2 {
+                    if game.rng.one_to(50) <= 3 {
+                        if let Some((sx, sy)) = game.random_open_cell() {
+                            let mut m = ActorRecord::at(sx, sy, 0);
+                            m.custom_name = Some("lantern".to_string());
+                            m.sprite_index = b'~';
+                            m.state_flags |= ACTOR_STATE_ASLEEP;
+                            m.move_delay = 1;
+                            m.hit_points = 50;
+                            m.max_hit_points = 50;
+                            m.save_stat = 1;
+                            game.actors.push(m);
+                        }
+                    }
+                }
+            }
+            {
+                let (x, y) = game.item_placement_cell();
                 let mut item = Item::from_definition_with_descriptor_index(
                     kind,
                     variant as u8,
@@ -7029,6 +7051,29 @@ impl Game {
     }
 
     /// A random unoccupied floor cell (up to a bounded number of tries).
+    /// The original's two-stage item placement (`0xce99`/`0xCF19`): the
+    /// first roll (`x=one_to(0x63)`, `y=one_to(0x31)`) prefers a floor
+    /// tile with no item; on failure the fallback rerolls until any
+    /// walkable tile — STACKING allowed.
+    fn item_placement_cell(&mut self) -> (u8, u8) {
+        let x = self.rng.one_to(0x63) as i32;
+        let y = self.rng.one_to(0x31) as i32;
+        let occupied = self
+            .floor_items
+            .iter()
+            .any(|&(ix, iy, _)| (ix as i32, iy as i32) == (x, y));
+        if self.tile_enterable(x, y) && !occupied {
+            return (x as u8, y as u8);
+        }
+        loop {
+            let x = self.rng.one_to(0x63) as i32;
+            let y = self.rng.one_to(0x31) as i32;
+            if self.tile_enterable(x, y) {
+                return (x as u8, y as u8);
+            }
+        }
+    }
+
     fn random_open_cell(&mut self) -> Option<(u8, u8)> {
         for _ in 0..256 {
             let x = (self.rng.one_to(0x60) + 1) as i32;
