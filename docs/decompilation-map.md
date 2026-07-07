@@ -5520,3 +5520,12 @@ category (addresses confirmed non-game by segment/opcode class):
     notices, sense/steal/summon failure lines, and the win notice. Task
     #23 carries the per-string reconciliation (original text, or removal
     where the original is silent).
+
+  - **Task #23 batch 4: the shield messages are FAITHFUL compositions.**
+    The `0x4c42f` region composes `your shield ` + `blocks `/`deflects `
+    + `the blow!` — the Rust's literals match the composed output
+    exactly, and `your shield is broken!` exists verbatim; all three
+    audit-cleared (the existence audit's prefix heuristic misses
+    composed strings — cleared entries noted rather than changed). The
+    region also confirms the name-command strings and `it shatters!!!`
+    / `the spell is interrupted` / `wakes up` for later cross-checks.
