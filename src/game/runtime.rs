@@ -1780,7 +1780,6 @@ pub struct Game {
     /// The runtime RNG feeding the ported `plan_*` functions.
     pub rng: Rng,
     /// Gem pickups remaining on the map, by position.
-    pub gems: Vec<(u8, u8)>,
     /// Gems the player has collected so far.
     pub gems_collected: u16,
     /// Set once the player collects [`WIN_GEMS`] gems.
@@ -1958,7 +1957,6 @@ impl Game {
             actors: vec![player],
             player: 0,
             rng,
-            gems: Vec::new(),
             gems_collected: 0,
             won: false,
             depth: STARTING_DEPTH,
@@ -2356,12 +2354,6 @@ impl Game {
             }
         }
 
-        // Scatter the win gems.
-        for _ in 0..WIN_GEMS {
-            if let Some(cell) = game.random_open_cell() {
-                game.gems.push(cell);
-            }
-        }
         game
     }
 
@@ -2375,8 +2367,23 @@ impl Game {
             .position(|&(x, y, _)| x == px && y == py)
         {
             let (_, _, item) = self.floor_items.remove(i);
-            let msg = format!("you pick up the {}", item.display_name());
+            let mut msg = format!("you pick up the {}", item.display_name());
+            // The win counter (`0xee97`, oracle-verified at exactly 13):
+            // gems are ordinary group-7 valuables (variant 1, glyph '*',
+            // value 11) that arrive ONLY through the item tables — the
+            // original never scatters them. Collecting the 13th fires
+            // the victory lines.
+            let is_gem = item.kind == 7 && item.variant == 1;
             self.inventory.push(item);
+            if is_gem {
+                self.gems_collected += 1;
+                if self.gems_collected >= WIN_GEMS {
+                    self.won = true;
+                    append_status_message(&mut msg, "you have collected all the gems!");
+                    append_status_message(&mut msg, "you are a winner!!!");
+                    append_status_message(&mut msg, "please retire this character");
+                }
+            }
             msg
         } else {
             "there is nothing here to pick up".to_string()
@@ -5672,13 +5679,6 @@ impl Game {
         {
             return format!("there is a {} here", it.display_name());
         }
-        if self
-            .gems
-            .iter()
-            .any(|&(x, y)| x as i32 == px && y as i32 == py)
-        {
-            return "You stand on a gem".to_string();
-        }
         "you see the floor".to_string()
     }
 
@@ -8143,12 +8143,7 @@ impl Game {
         for _ in 0..256 {
             let x = (self.rng.one_to(0x60) + 1) as i32;
             let y = (self.rng.one_to(0x2e) + 1) as i32;
-            if self.tile_enterable(x, y)
-                && self
-                    .gems
-                    .iter()
-                    .all(|&(gx, gy)| (gx as i32, gy as i32) != (x, y))
-            {
+            if self.tile_enterable(x, y) {
                 return Some((x as u8, y as u8));
             }
         }
@@ -9251,29 +9246,6 @@ impl Game {
         }
 
         if movement.moved {
-            if let Some(idx) = self
-                .gems
-                .iter()
-                .position(|&(gx, gy)| (gx as i32, gy as i32) == (tx, ty))
-            {
-                self.gems.swap_remove(idx);
-                self.gems_collected += 1;
-                if self.gems_collected >= WIN_GEMS {
-                    self.won = true;
-                    // Oracle-verified (`0xee97` at exactly 13 gems): the
-                    // victory sequence prints three lines. The earlier
-                    // "no win notice" claim was wrong — the strings live
-                    // under DS 0x40ae and fire at the threshold.
-                    append_status_message(&mut message, "you have collected all the gems!");
-                    append_status_message(&mut message, "you are a winner!!!");
-                    append_status_message(&mut message, "please retire this character");
-                } else {
-                    append_status_message(
-                        &mut message,
-                        &format!("you found a gem! ({}/{})", self.gems_collected, WIN_GEMS),
-                    );
-                }
-            }
             // The pool handler (`0x2AA27`): `you are in a pool!` + a
             // depth roll — 1 feet wet, 2 knees wet, deeper submerges
             // (`fortunately you can breathe liquids!` when blessed; a
@@ -11982,13 +11954,16 @@ mod tests {
     #[test]
     fn collecting_all_gems_wins() {
         let mut game = Game::new_level(0x1234);
-        // Stage exactly WIN_GEMS gems, each reachable by walking onto it.
+        // Stage the 13th gem as a REAL floor item (group 7 variant 1 —
+        // gems are ordinary valuables from the item tables, never
+        // scattered) on the player's tile and pick it up.
         game.gems_collected = WIN_GEMS - 1;
-        let (dx, dy) = open_dir(&game).expect("an open neighbour");
-        let (px, py) = (game.player().x as i32, game.player().y as i32);
-        game.gems.push(((px + dx) as u8, (py + dy) as u8));
-        let out = game.player_step(dx, dy);
-        assert!(out.acted);
+        let (px, py) = (game.player().x, game.player().y);
+        let def = ITEM_GROUPS[7][1];
+        game.floor_items
+            .push((px, py, Item::from_definition(7, 1, def, 1)));
+        let out = game.pickup();
+        assert!(out.contains("you are a winner!!!"));
         assert!(game.won, "collecting the 13th gem wins");
         assert_eq!(game.gems_collected, WIN_GEMS);
     }

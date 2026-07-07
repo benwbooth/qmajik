@@ -367,25 +367,6 @@ impl Session {
                 fb.draw_text(cxp, cyp, &(glyph as char).to_string(), WHITE);
             }
         }
-        // Gems, drawn as a yellow `$` glyph in their cell — only when visible.
-        for &(gx, gy) in &self.game.gems {
-            let (col, row) = (gx as i32 - ox, gy as i32 - oy);
-            if col >= 0
-                && row >= 0
-                && col < self.layout.cols as i32
-                && row < self.layout.rows as i32
-                && visible(gx as i32, gy as i32)
-            {
-                let cxp = self.layout.origin_x + col * self.layout.tile_width as i32;
-                let cyp = self.layout.origin_y + row * self.layout.tile_height as i32;
-                let glyph = if hallucinating {
-                    hallucination_glyph(gx as i32, gy as i32, frame)
-                } else {
-                    '$'
-                };
-                fb.draw_text(cxp, cyp, &glyph.to_string(), YELLOW);
-            }
-        }
         // Floor items, drawn as their decoded glyph (`=` ring, `|` weapon, `[`
         // armor, `*` gem, `^` trap, …) in white — only when visible.
         for (ix, iy, item) in &self.game.floor_items {
@@ -1591,9 +1572,9 @@ mod tests {
             cast_menu: None,
             shimmer_frame: 0,
         };
-        // The level has the player + creatures + the win gems.
+        // The level has the player + creatures; gems arrive only
+        // through the item tables (group 7 variant 1), never scattered.
         assert!(session.game.actors.len() > 1);
-        assert_eq!(session.game.gems.len(), WIN_GEMS as usize);
     }
 
     #[test]
