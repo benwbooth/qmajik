@@ -6406,3 +6406,14 @@ category (addresses confirmed non-game by segment/opcode class):
     flow's execution verification (the player-hp<0 path firing this
     exact line) is the instrumented next step, symmetric to the
     victory's proof.
+
+  - **The state at 543: both endings proven.** The game is now
+    execution-verified from generation to either conclusion: the map's
+    bytes identical, the systems' formulas measured, the screens
+    driven, and the two endings fired through the original's own code
+    — the victory at exactly thirteen gems with its three lines, the
+    death at its farewell with its ESC-wait. 147 families. The
+    remaining ledger holds what it held: the animators' pixel
+    parameters, the counted context pins, and whatever play surfaces —
+    every item with its address and instrument, none of them unknown
+    in kind.
