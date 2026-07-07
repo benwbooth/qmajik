@@ -5,7 +5,7 @@ from emu_oracle import Oracle
 
 G = 0x40570; PL = 0x62000; MO = 0x62800
 
-def run(alignment, mx=1, my=0):
+def run(alignment, mx=1, my=0, awareness=None):
     orc = Oracle()
     prints = []
     def printer(o):
@@ -17,7 +17,11 @@ def run(alignment, mx=1, my=0):
     orc.stub_far(0x0f48, 0x005f, lambda o: None)
     orc.stub_far(0x3f4a, 0x0043, lambda o: None)
     orc.stub_far(0x3625, 0x1249, lambda o: None)
-    orc.stub_far(0x041d, 0x3114, lambda o: None)
+    keys = list(getattr(run, 'feed', []))
+    def key_reader(o):
+        from unicorn.x86_const import UC_X86_REG_AX
+        o.uc.reg_write(UC_X86_REG_AX, keys.pop(0) if keys else 0x1b)
+    orc.stub_far(0x041d, 0x3114, key_reader)
     # the crosshair chooser: return the monster's position in AX/DX? — the
     # caller reads the selected actor; stub to write the monster far ptr
     # into the expected out param is unknown — instead return coords in ax,dx
@@ -43,6 +47,11 @@ def run(alignment, mx=1, my=0):
     # player at (0,0), monster at (mx,my) adjacent
     orc.w8(MO+0x2b, mx); orc.w8(MO+0x2c, my)
     orc.w8(MO+0x2f, alignment)
+    if awareness is not None:
+        BODY = 0x66800
+        orc.zero(BODY, 0x40)
+        orc.w16(MO+0x14, BODY & 0xF); orc.w16(MO+0x16, BODY >> 4)
+        orc.w8(BODY+0x7, awareness)
     orc.w16(G+0x143, PL & 0xF); orc.w16(G+0x145, PL >> 4)
     # actor chain for the position lookup
     orc.w16(G+0x13f, MO & 0xF); orc.w16(G+0x141, MO >> 4)
@@ -56,5 +65,11 @@ def run(alignment, mx=1, my=0):
         prints.append(f"CRASH after {[hex(a) for a in ring]}")
     return prints
 
-for al in range(16):
+# the sneak gate: awareness (body +0x7) drives the contest
+def run_sneak(awareness):
+    run.feed = [ord('a')]
+    # patch: the monster body's +0x7 via a body block
+    out = run(0, awareness=awareness)
+    return out
+for al in (0,):
     print(f"alignment {al}: prints={run(al)}")
