@@ -5663,3 +5663,13 @@ category (addresses confirmed non-game by segment/opcode class):
     like the falls-asleep, piety tiers, and spec region. The port
     printing it nowhere is faithful. The seize/knockback strings get the
     same exhaustive check next.
+
+  - **THE CANONICAL CALLBACK AUDIT.** The dispatch table holds 177 valid
+    code targets; the Rust references 56; the 121 unreferenced entries
+    are enumerated (11,12,16,17,21..33,37..47,50..66,70..82,85..135,
+    140..177 — the full list in the session log). Caveat: unreferenced
+    does not always mean missing behavior — many spell effects flow
+    through the generic descriptor machinery without per-selector Rust
+    arms; each entry's disposition (generic-covered, needs-wiring, or
+    dead) is one DS-matched read. This list is the definitive
+    continuation worklist for the callback dimension.
