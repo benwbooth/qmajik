@@ -32,7 +32,9 @@ def run(depth, fam1, child_kind, child_mag, fam2):
 cases = [
     ("depth 9 gate: nothing", run(9, 0, 0x1c, 0x1b, 5), []),
 ]
-print("depth-9 gate:", run(9, 0, 0x1c, 0x1b, 5))
-print("family 0 + marker, depth 10:", run(10, 0, 0x1c, 0x1b, 5))
-print("family 5 (non-lyc), depth 10:", run(10, 5, 0x1c, 0x1b, 5))
-print("family 2 + marker:", run(10, 2, 0x1c, 0x1b, 5))
+print("depth-9 gate:", run(9, 0, 0x1c, 0, 5))
+print("family 0 fresh (mag 0):", run(10, 0, 0x1c, 0, 5))
+print("family 0 already-buffed (mag 0x1b):", run(10, 0, 0x1c, 0x1b, 5))
+print("family 5 (non-lyc) fresh:", run(10, 5, 0x1c, 0, 5))
+print("family 2 fresh:", run(10, 2, 0x1c, 0, 5))
+print("family 0xd fresh:", run(10, 0xd, 0x1c, 0, 5))

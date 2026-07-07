@@ -1538,6 +1538,8 @@ pub struct ActorRecord {
     pub actor_variant: u8,
     /// A player-assigned custom name (the `name (m)onster` command).
     pub custom_name: Option<String>,
+    /// The full-moon transformation marker (species-child mag 0x1b).
+    pub moon_transformed: bool,
     /// Rolled save/resistance attribute (`+0x28`).
     pub save_stat: u8,
     /// Rolled potency attribute (`+0x2a`).
@@ -1634,6 +1636,7 @@ impl ActorRecord {
             actor_type,
             actor_variant: 0,
             custom_name: None,
+            moon_transformed: false,
             save_stat: 0,
             potency_stat: 0,
             x,
@@ -8272,7 +8275,18 @@ impl Game {
             if !matches!(family, 0 | 2 | 0xd | 0xe) {
                 continue;
             }
+            // Oracle-traced gates (`0xBEAB..0xBEC1`): a per-actor
+            // `one_to(100) <= depth` roll, and the were-form marker
+            // (species-child mag 0x1b at `0x3BE64`) skips re-transformed
+            // actors — the "buff" is a TRANSFORMATION into species 0x1b.
+            if self.actors[i].moon_transformed {
+                continue;
+            }
+            if (self.rng.one_to(100) as i16) > self.depth as i16 {
+                continue;
+            }
             let name = self.actor_display_name(i);
+            self.actors[i].moon_transformed = true;
             self.actors[i].attack_damage = self.actors[i].attack_damage.saturating_add(2);
             self.calendar_messages
                 .push(format!("the {name}s gets hairier, faster and stronger!"));
