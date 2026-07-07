@@ -1,0 +1,27 @@
+"""Directly verify the effect scorer (2bd6:2296 = 0x2DCF6)."""
+import sys, os
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from emu_oracle import Oracle
+from unicorn.x86_const import UC_X86_REG_AX
+
+ACT, BODY, CH = 0x62000, 0x62800, 0x63000
+def run(code, base, child_kind=None, child_code=None, child_mag=0):
+    orc = Oracle()
+    orc.stub_far(0x074e, 0x030b, lambda o: None)
+    orc.stub_far(0x074e, 0x061e, lambda o: None)
+    orc.stub_far(0x3625, 0x1249, lambda o: None)
+    orc.stub_far(0x074e, 0x0573, lambda o: None)
+    orc.zero(ACT, 0x100); orc.zero(BODY, 0x80); orc.zero(CH, 0x40)
+    orc.w16(ACT+0x14, BODY & 0xF); orc.w16(ACT+0x16, BODY >> 4)
+    orc.w8(BODY+0x9, base)
+    if child_kind is not None:
+        orc.w16(ACT+0x8, CH & 0xF); orc.w16(ACT+0xa, CH >> 4)
+        orc.w16(CH+0x8, child_kind)
+        orc.w16(CH+0x10, child_code or 0)
+        orc.w16(CH+0x12, child_mag)
+    orc.call_far(0x2DCF6, [ACT & 0xF, ACT >> 4, code], cs=0x2bd6)
+    return orc.uc.reg_read(UC_X86_REG_AX)
+
+print("base 12, no child:", run(0x462, 12))
+print("base 12 + child mag 5 (code 0x462):", run(0x462, 12, 0x57, 0x462, 5))
+print("base 0, no child:", run(0x462, 0))
