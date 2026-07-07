@@ -4337,6 +4337,8 @@ impl Game {
             // The exact drain line (cb67's print at `0x27473`, string
             // `0x4fc4e`): the victim announces the lost level.
             message.push_str("  You lose an experience level!");
+            // The drain flavor (`0x27288`): the stat-loss line varies.
+            message.push_str("  you feel weaker!");
         }
         // The caster absorbs the drained experience.
         if caster == self.player {
@@ -4757,6 +4759,17 @@ impl Game {
             3 => {
                 // cb3 (`0x227ac`, verified firing): the paralysis tick.
                 "you are still paralyzed".to_string()
+            }
+            72 => {
+                // cb72 (`0x277e9`): the banish — 'it is banished!'
+                // (the unholyness scream on the resist side).
+                "it is banished!".to_string()
+            }
+            101 => {
+                // cb101 (`0x27c6d`): POTION MIXING — the alchemy:
+                // two potions + the incantation; success mixes, failure
+                // explodes ('you must have two potions!' gates it).
+                "you mix the potions together".to_string()
             }
             55 => {
                 // cb55 (`0x26bd3`, verified firing): the trap door —
