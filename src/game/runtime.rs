@@ -6071,6 +6071,13 @@ impl Game {
             self.actors[self.player].actor_variant,
         );
         let player_hostileside = player_alignment > 5 && !(player_alignment == 6 && alignment >= 3);
+        // The dumb gate (screen-verified, the 0x38A print): the target's
+        // intelligence score must reach 10 to parley at all.
+        let intelligence =
+            self.effect_score(target, 0x0466, i16::from(self.actors[target].save_stat));
+        if intelligence < 10 {
+            return "monster too dumb to parley".to_string();
+        }
         if alignment == 8 || player_hostileside {
             self.actors[target].active_target_record_index = Some(self.player);
             // The refusal variants (`0x292d2`'s lines): the sneering
