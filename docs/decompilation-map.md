@@ -5357,3 +5357,13 @@ category (addresses confirmed non-game by segment/opcode class):
     read closes the comparison. This distinction also explains the
     earlier "group 9 = the creature table, glyph '@'" note: that was the
     OBJECT-side table.
+
+  - **DIVERGENCE CANDIDATE: spawn species distribution.** The original's
+    creator receives the weighted template chain (records carrying
+    weights 50/100/10 at +0x10) and rolls within it (the one_to firing
+    inside the creator per the call trace); the Rust materialization
+    uniform-picks a family (`one_to(22)`) then a variant. The
+    distributions differ — the original weights species availability.
+    The creator's exact weighted-roll model (0x33b32's body) is the
+    decode that turns this candidate into a correction; the highest-
+    value open read of the spawn thread.
