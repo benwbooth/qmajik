@@ -46,6 +46,13 @@ def run(seed):
             if not ring or ring[-1] != addr:
                 ring.append(addr)
     o.uc.hook_add(UC_HOOK_CODE, code_hk)
+    from unicorn import UC_HOOK_MEM_READ
+    touched = []
+    def rd_hk(uc, access, address, size, value, _):
+        if NOISE <= address < NOISE+0x20:
+            touched.append(hex(address - NOISE))
+    o.uc.hook_add(UC_HOOK_MEM_READ, rd_hk)
+    run.touched = touched
     run.ring = ring
     try:
         o.call_far(0x2B079, [ACT & 0xF, ACT >> 4, CH & 0xF, CH >> 4], cs=0x2844)
@@ -55,4 +62,4 @@ def run(seed):
 
 prints, tc, te = run(1)
 print(f"prints={prints}, target={tc}/{te}")
-print("path tail:", [hex(a) for a in run.ring][-8:])
+print("noise-record reads:", run.touched[:8] or "NEVER TOUCHED")
