@@ -5282,3 +5282,11 @@ category (addresses confirmed non-game by segment/opcode class):
     or scripted placement), not spawn-time weapon assignment — whether a
     monster item-pickup behavior exists in the original turn loop is the
     narrowed next question for this thread.
+
+  - **THREAD CLOSED: no monster item-pickup exists.** The creature-turn
+    region contains no tile-cell array reads (`[0x108]` accesses live
+    only in the low RTL) — the original's monsters never pick up items;
+    their equipment blocks stay empty for life. The hands readout's
+    generality covers cases that never fire in the shipped game. The
+    runtime (monsters carry nothing, no pickup AI) is fully faithful on
+    this thread — closed as verified-by-reading.
