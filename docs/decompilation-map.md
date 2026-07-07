@@ -5556,3 +5556,11 @@ category (addresses confirmed non-game by segment/opcode class):
     at 0 when absent — a crash-to-hostile outcome, plausibly the
     caught-ripoff). Mapping each site to its menu action (the dispatch
     between `0x29500..0x29900`) is the remaining interpretation.
+
+  - **The parley action dispatch is a jump table (`0x297EB`).** The menu
+    key resolves through a cs-relative table; notable landmarks inside
+    the handlers: the disposition cap compare vs the townsfolk base
+    (`0x2962D`, `0x296B8`), a `one_to(10)`-class roll (`0x298A3`), and a
+    given-item kind check vs 0xe (`0x298DA` — the give-coins branch).
+    Extracting the table's targets maps each key to its handler and its
+    si delta — the remaining read of the disposition thread.
