@@ -5600,3 +5600,11 @@ category (addresses confirmed non-game by segment/opcode class):
     share one segment resolvable through the take-off handler's known
     dispatch — the disciplined identification is the pinned step before
     the drown check's kind and cadence can be read.
+
+  - **Pool-segment resolution: still ambiguous (10 dispatcher-called
+    candidates)** — the take-off prompt's push matches ten
+    dispatcher-reachable functions under different segments; the clean
+    identification needs either the take-off key's exact dispatch entry
+    (the 'T' branch in the key switch) or a read-hook run on the prompt
+    bytes. Both recorded; the drown thread stays pinned per the stuck
+    rule.
