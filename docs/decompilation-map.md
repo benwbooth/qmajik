@@ -5439,3 +5439,10 @@ category (addresses confirmed non-game by segment/opcode class):
     rewrite composes: rarity ladder (matches) + two 6% spawner
     delegations + the placement-failure semantics (read continues at
     `0xE52B+`).
+
+  - **Item-loop block `0xE529..`: post-creation identity resolution** —
+    the created item's own +0x13 group / +0x12 record / +0xf variant
+    fields walk back into the group tables for property setup (not the
+    placement roll). The placement x/y roll and its floor-failure check
+    sit further into the loop body; the systematic task-#22 read
+    continues from `0xE5A0+`.
