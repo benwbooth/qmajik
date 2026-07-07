@@ -50,10 +50,9 @@ def chain(code, attach, kind):
     o.zero(ACT, 0x100); o.zero(BODY, 0x80); o.zero(CH, 0x40)
     o.w16(ACT+0x14, BODY & 0xF); o.w16(ACT+0x16, BODY >> 4)
     o.w16(attach+0x8, CH & 0xF); o.w16(attach+0xa, CH >> 4)
-    o.w16(CH+0x8, kind); o.w16(CH+0x10, code); o.w16(CH+0x12, 12)
-    o.call_far(0x2DFF6, [ACT & 0xF, ACT >> 4, code], cs=0x2bd6)
+    o.w16(CH+0x8, kind); o.w16(CH+0xe, code); o.w16(CH+0x12, 12)
+    o.call_far(0x2DFF6, [ACT & 0xF, ACT >> 4, code, 0], cs=0x2bd6)
     from unicorn.x86_const import UC_X86_REG_AX
     return o.uc.reg_read(UC_X86_REG_AX)
-for attach, aname in ((ACT, "ACT"), (BODY, "BODY")):
-    for kind in (0x57, 0x59, 0x46):
-        print(f"attach {aname} kind {kind:#x}: score {chain(0x462, attach, kind)}")
+for kind in (0x57, 0x59):
+    print(f"kind {kind:#x} mag 12 code@+0xe: score {chain(0x462, ACT, kind)}")
