@@ -28,8 +28,9 @@ def run(mag):
         prints.append(f"crash:{type(e).__name__}")
     return prints, orc.r16(BODY+0x10)
 
-run.target = 0x2c2f2
-for mag in (10, 20, 30):
-    run.seed = 1
-    prints, hp = run(mag)
-    print(f"frost mag={mag}: hp 30 -> {hp}")
+for name, fn, seed in (("fire", 0x2C1B8, 4), ("smoke", 0x2c445, 1), ("acid", 0x2c8bc, 1), ("fumes", 0x2cb66, 1)):
+    run.target = fn
+    for mag in (10, 20):
+        run.seed = seed
+        prints, hp = run(mag)
+        print(f"{name} mag={mag}: dmg {30-hp}")

@@ -4724,8 +4724,8 @@ impl Game {
                 "you are frostbitten!".to_string()
             }
             18 => {
-                // cb18 verified: smoke deals mag/5 (hp 30->28 at mag 10).
-                self.actors[self.player].hit_points -= (m / 5).max(1);
+                // cb18 two-point verified: smoke deals mag/4 (10->2, 20->5).
+                self.actors[self.player].hit_points -= (m / 4).max(1);
                 "the smoke makes you cough".to_string()
             }
             19 => {
