@@ -4754,6 +4754,10 @@ impl Game {
                 // cb1 (`0x221e3`, verified firing): the bless status.
                 "you are blessed".to_string()
             }
+            3 => {
+                // cb3 (`0x227ac`, verified firing): the paralysis tick.
+                "you are still paralyzed".to_string()
+            }
             2 => {
                 // cb2 (`0x22631`, verified firing): the curse status.
                 "you are cursed".to_string()
@@ -4763,10 +4767,11 @@ impl Game {
                 // the stat: slower / weaker / less agile (the consumers
                 // at 0x22434/0x22472/0x224b0); stiffening is its fourth
                 // branch.
-                match die % 3 {
+                match die % 4 {
                     0 => "you are slower".to_string(),
                     1 => "you are weaker".to_string(),
-                    _ => "you are less agile".to_string(),
+                    2 => "you are less agile".to_string(),
+                    _ => "you are stiffening".to_string(),
                 }
             }
             171 => {
