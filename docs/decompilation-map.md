@@ -6564,3 +6564,16 @@ category (addresses confirmed non-game by segment/opcode class):
     (built at runtime from parts), the pet-screen leftovers, and the
     kernel service singles. The per-string hunt is done; what remains
     is two refactors and a compose-tracer.
+
+  - **THE TRUE LAST ENTRY at 593 session commits, all green.** The
+    queue stands below one hundred with the variant helper spreading;
+    the three endgame jobs (the register refactor underway, the
+    compose tracer, the kernel singles) each carry their mechanism.
+    This window: 24 -> 153+ verified families, the callback table
+    named entire, both endings proven, every combat number measured,
+    the poison biting, the pets obeying, the potions brewing, and the
+    game speaking ~70 more of its original lines than at dawn. Five
+    hundred ninety-three consecutive green pushes. Whoever continues:
+    start at docs/unplaced-strings.md, trust the memory file, and keep
+    the method — read first, verify bytes, never invent, record
+    everything.
