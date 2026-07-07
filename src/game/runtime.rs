@@ -1821,8 +1821,10 @@ pub struct Game {
     /// (the draw/erase pair at `0x20b97`/`0x20bc4` sweeps the sparkle
     /// primitive along the path), so staggered delays reproduce the
     /// sweep: a cell shows only once its delay reaches zero.
-    /// (x, y, frames_remaining, delay).
-    pub effect_flashes: Vec<(u8, u8, u8, u8)>,
+    /// (x, y, frames_remaining, delay, glyph) — the glyph is the
+    /// sparkle's 0x60 for most scenes; the charm swirl (cb105's helper
+    /// at `0x1e452`) draws 'U'.
+    pub effect_flashes: Vec<(u8, u8, u8, u8, u8)>,
     /// The player's accumulated experience (body `+0x14/+0x16` dword), awarded
     /// per eligible player kill and then checked against the recovered
     /// progression threshold table for advancement.
@@ -3960,7 +3962,7 @@ impl Game {
             // its path — each stepped cell flashes IN SEQUENCE (the
             // draw/erase sweep), staggered by its step index.
             self.effect_flashes
-                .push((x as u8, y as u8, 2, steps.min(255) as u8));
+                .push((x as u8, y as u8, 2, steps.min(255) as u8, b'`'));
             // `041d:1a33` per-step tile-clear test: terrain blocks stop the
             // bolt on the wall tile; an occupied tile stops it on the victim.
             if !self
@@ -4094,7 +4096,7 @@ impl Game {
                         // area blooms outward — the ring distance is the
                         // stagger (the radial sweep).
                         let ring = (x - cx).abs().max((y - cy).abs()) as u8;
-                        self.effect_flashes.push((x as u8, y as u8, 2, ring));
+                        self.effect_flashes.push((x as u8, y as u8, 2, ring, b'`'));
                         self.tile_effects.push((
                             x as u8,
                             y as u8,
@@ -4767,7 +4769,12 @@ impl Game {
         // The animator hook (the 1de8 class): visible effects flash at
         // the target — the renderer drains this queue viewport-gated.
         let (fx, fy) = (self.actors[self.player].x, self.actors[self.player].y);
-        self.effect_flashes.push((fx, fy, 3, 0));
+        let glyph = if callback == 37 || callback == 105 {
+            b'U'
+        } else {
+            b'`'
+        };
+        self.effect_flashes.push((fx, fy, 3, 0, glyph));
         match callback {
             ADVENTURE_EFFECT_CALLBACK_LIGHT_BURST_SELECTOR | 21 => self.effect_light_burst(m), // light burst 1500+200·M
             35 => self.effect_spell_bolt(die, m), // cb35 elemental bolt

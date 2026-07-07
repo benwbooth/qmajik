@@ -459,7 +459,7 @@ impl Session {
         // The animator layer (the 1de8 class, blueprint `0x1fbb8`):
         // effect flashes draw at their target when on-screen and in
         // sight — the original's viewport + LOS gates exactly.
-        for &(ex, ey, _frames, delay) in &self.game.effect_flashes {
+        for &(ex, ey, _frames, delay, flash_glyph) in &self.game.effect_flashes {
             // The sweep: delayed cells haven't been reached yet.
             if delay > 0 {
                 continue;
@@ -480,7 +480,7 @@ impl Session {
                     let glyph = if hallucinating {
                         char::from(b'`' + ((frame as u8).wrapping_add(ex ^ ey) % 26))
                     } else {
-                        '`'
+                        char::from(flash_glyph)
                     };
                     fb.draw_text(cxp, cyp, &glyph.to_string(), EGA_PALETTE[15]);
                 }
