@@ -5209,3 +5209,11 @@ category (addresses confirmed non-game by segment/opcode class):
     descriptor table (no stride-0x21 record carries selector 167 at
     +0x0d). Which variant(s) carry it is the pinned group-spec lookup;
     the dispatch itself is wired.
+
+  - **The invokable-property spec table (`0x4208c`, stride 0x14).** Five
+    specs pairing a status kind (0x801c/0x8037/0x8026/0x8038/0x804f),
+    the invoke code 0x417, a magnitude (0xa or 0x14), and a descriptor
+    index (0x186..0x18e stride 2) — the source specs for items' invoke
+    children. The spec-consumer read (how the descriptor indexes resolve
+    to callback selectors like 167, and which item variants reference
+    which spec) is the pinned interpretation.
