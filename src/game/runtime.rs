@@ -3954,6 +3954,9 @@ impl Game {
             x = nx;
             y = ny;
             steps += 1;
+            // cb106 (`0x20cee`, the bolt tracer): the ray animates along
+            // its path — each stepped cell flashes.
+            self.effect_flashes.push((x as u8, y as u8, 2));
             // `041d:1a33` per-step tile-clear test: terrain blocks stop the
             // bolt on the wall tile; an occupied tile stops it on the victim.
             if !self
