@@ -5446,3 +5446,9 @@ category (addresses confirmed non-game by segment/opcode class):
     placement roll). The placement x/y roll and its floor-failure check
     sit further into the loop body; the systematic task-#22 read
     continues from `0xE5A0+`.
+
+  - **The placement service (`0af5:1e4d` = `0xC99D`) validates, not
+    rolls** — it receives coordinates from the caller and checks the
+    tile's word6 against 8 (hard wall) among its gates; the position
+    roll lives in the caller before the `0xE68E` call. The item loop's
+    coordinate source (pre-`0xE68E`) is the next task-#22 block.
