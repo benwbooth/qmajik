@@ -6350,3 +6350,9 @@ category (addresses confirmed non-game by segment/opcode class):
     walk follows. The probe's synthesized items lacked real definition
     rows, hence zero — the harness wants table-backed items (the
     original load image's real tables serve directly).
+
+  - **THE GEM'S DEFINITION ROW: `40ae:0x3e2d`.** The win counter
+    compares the reference item's definition pointer against this
+    constant — the game's victory objects are identified by one exact
+    table row, not by group. A definitive constant for the win logic;
+    the count walk past `0xeee6` is the remaining read of this fn.

@@ -14,9 +14,12 @@ def run(group, count):
         rec = ITEM + i*0x40
         o.zero(rec, 0x40)
         o.w8(rec+0x13, group)
+        o.w8(rec+0x12, 0)
         o.w16(rec+0, prev_off); o.w16(rec+2, prev_seg)
-        prev_off, prev_seg = rec & 0xF, rec >> 4
+        prev_off, prev_seg = (rec % 16), rec >> 4
     o.w16(ACT+0x18, prev_off); o.w16(ACT+0x1a, prev_seg)
+    # table-backed: real variants exist in the load image's tables; the
+    # items carry variant 0 of the group.
     o.call_far(0xEE97, [ACT & 0xF, ACT >> 4, ITEM & 0xF, ITEM >> 4], cs=0xd01)
     return o.uc.reg_read(UC_X86_REG_AX)
 
