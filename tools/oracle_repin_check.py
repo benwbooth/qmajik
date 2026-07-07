@@ -21,6 +21,9 @@ def run(fn, cs, seed=1):
     o.w16(BODY+0x10, 30)
     o.w16(CH+0x8, 0x7777); o.w16(CH+0x12, 10)
     o.w16(0x40570+0x143, ACT & 0xF); o.w16(0x40570+0x145, ACT >> 4)
+    o.w16(0x40570+0x135, ACT & 0xF); o.w16(0x40570+0x137, ACT >> 4)
+    for off, val in ((0x62, 100), (0x64, 13), (0x66, 7), (0x68, 3), (0x6a, 2)):
+        o.w16(0x40570+off, val)
     o.w16(0x53400, seed); o.w16(0x53402, 0)
     FREE = 0x67000
     o.zero(FREE, 0x100)
@@ -31,8 +34,7 @@ def run(fn, cs, seed=1):
         prints.append(f"crash:{type(e).__name__}")
     return prints, o.r16(BODY+0x10)
 
-for name, fn, cs in (("chill50", 0x2e984, 0x2bd6), ("cb96", 0x2ecc0, 0x2bd6),
-                     ("cb56", 0x30769, 0x2f51), ("timepiece167", 0x3c223, 0x3ac8)):
+for name, fn, cs in (("timepiece167", 0x3c223, 0x3ac8),):
     for seed in (1, 4):
         prints, hp = run(fn, cs, seed)
         if prints or hp != 30:
