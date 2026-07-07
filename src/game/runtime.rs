@@ -10782,6 +10782,48 @@ mod tests {
     }
 
     #[test]
+    fn play_session_fuzz_deep_probe() {
+        // The future-play probe: five seeds, 2000 turns each, every
+        // system this window added in the rotation.
+        for seed in [0xAAAAu32, 0xBBBB, 0xCCCC, 0xDDDD, 0xEEEE] {
+            let mut game = Game::new_populated_level(seed);
+            for turn in 0..2000u32 {
+                match turn % 9 {
+                    0 => {
+                        let _ = game.player_step(1, 0);
+                    }
+                    1 => {
+                        let _ = game.player_step(0, 1);
+                    }
+                    2 => {
+                        let (px, py) = (game.actors[game.player].x, game.actors[game.player].y);
+                        let _ = game.tile_effect_destroy_items(px, py);
+                    }
+                    3 => {
+                        let _ = game.touch_ground();
+                    }
+                    4 => {
+                        let _ = game.put_item();
+                    }
+                    5 => {
+                        let _ = game.creature_turns(1);
+                    }
+                    6 => {
+                        let _ = game.player_step(-1, 0);
+                    }
+                    7 => {
+                        let _ = game.calendar_tick();
+                    }
+                    _ => {
+                        game.moon_morph_reversal();
+                    }
+                }
+                assert!(game.player < game.actors.len());
+            }
+        }
+    }
+
+    #[test]
     fn play_session_fuzz_multi_seed_with_new_wiring() {
         // The window's integration check: three seeds, tile destruction
         // and the unarmed fork live, 300 turns each - no panics, sane
