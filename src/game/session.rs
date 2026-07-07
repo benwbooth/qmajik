@@ -118,11 +118,17 @@ impl Session {
         let game =
             Game::new_populated_level(0x1234).with_original_spawn_tables(original_spawn_tables);
         // Viewport fills the screen in whole tiles.
+        // The original play-screen composition (decoded from the print
+        // service at 074e:030b and the mode block): the map draws at
+        // `(cell+1) * stride` — one cell of margin top and left, the
+        // header line above; the viewport is [4057:0xc] = 16 rows; the
+        // message area sits below at `(16+1)*23` with FIVE scrolling
+        // lines ([0x139] scrolls at 5 when [5194:0x16]=0).
         let layout = ViewportLayout {
-            origin_x: 0,
-            origin_y: 0,
-            cols: SCREEN_W / tw,
-            rows: SCREEN_H / th,
+            origin_x: tw as i32,
+            origin_y: th as i32,
+            cols: SCREEN_W / tw - 1,
+            rows: 16,
             tile_width: tw,
             tile_height: th,
         };
@@ -474,9 +480,13 @@ impl Session {
             ),
             WHITE,
         );
-        let tail_start = self.message_log.len().saturating_sub(3);
+        // The message area (the print service's geometry): five lines
+        // starting one cell below the 16-row viewport — y = 17*23 = 391,
+        // 12px line pitch, scrolling as new lines arrive.
+        let log_base = (self.layout.rows as i32 + 1) * self.layout.tile_height as i32;
+        let tail_start = self.message_log.len().saturating_sub(5);
         for (row, line) in self.message_log[tail_start..].iter().enumerate() {
-            fb.draw_text(4, SCREEN_H as i32 - 36 + row as i32 * 12, line, WHITE);
+            fb.draw_text(4, log_base + row as i32 * 12, line, WHITE);
         }
         // The animator layer (the 1de8 class, blueprint `0x1fbb8`):
         // effect flashes draw at their target when on-screen and in
@@ -1687,6 +1697,12 @@ mod tests {
             pan: (0, 0),
             shimmer_frame: 0,
         };
+        // The decoded play-screen geometry (074e:030b + the mode
+        // block): 16 map rows, one-cell margins, the 5-line message
+        // area below at (16+1)*23.
+        assert_eq!(session.layout.rows, 16);
+        assert_eq!(session.layout.origin_x, session.layout.tile_width as i32);
+        assert_eq!(session.layout.origin_y, session.layout.tile_height as i32);
         // The level has the player + creatures; gems arrive only
         // through the item tables (group 7 variant 1), never scattered.
         assert!(session.game.actors.len() > 1);
