@@ -6250,3 +6250,14 @@ category (addresses confirmed non-game by segment/opcode class):
     draw color, [record+0x70] the dispatch vector). Every remaining
     question in the record carries its address, its instrument, and
     its last-known state.
+
+  - **The dispatch machinery identified: Borland farheap internals.**
+    The found path runs with ds = the record's segment and calls far
+    through [seg:0x70] — the FARHEAP BLOCK HEADER's vector, present on
+    real allocator-managed blocks but absent from synthesized records.
+    cb85's found path (and any pin that dies the same way) traverses
+    the heap machinery itself; the harness-side answer is initializing
+    a real farheap arena header, and the port-side answer is already
+    right — the Rust's Vec-backed records need no such machinery. The
+    pin class is dispositioned: an emulation-environment gap, not an
+    RE unknown.
