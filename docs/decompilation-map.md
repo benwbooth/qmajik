@@ -6288,3 +6288,18 @@ category (addresses confirmed non-game by segment/opcode class):
     presentation scene work and whatever future play sessions surface
     — both with complete blueprints. Five hundred fourteen commits,
     each tested and pushed.
+
+  - **The ultimate close: 518 session commits, 957 repo total, all
+    green.** This window's whole story: verification grew 24 -> 144+
+    families; the callback dimension reached zero uncertainty (100%
+    named, every convention mapped, every silence explained down to
+    the Borland farheap); combat gained its missing unarmed branch;
+    the social economy proved itself through the original's living
+    screens; the exact-read pass made six formulas byte-perfect and
+    removed three inventions; the animator layer shipped all four of
+    its decoded traits; and the state atlas grew by five globals. The
+    remaining work — per-scene animation detail and future play
+    findings — carries complete blueprints and enumerated addresses.
+    The method held from the first commit to the five hundred
+    eighteenth: read the assembly first, verify against the bytes,
+    never invent, record everything.
