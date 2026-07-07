@@ -7306,6 +7306,14 @@ impl Game {
         self.drop_actor_death_remains(defeated_actor);
         self.drop_actor_death_random_item(defeated_actor);
         self.apply_actor_death_target_reference_cleanup(defeated_actor);
+        // The tile unlink (the original's death cleanup zeroes the
+        // cell's actor pointer at `cell+2`): the corpse leaves the map —
+        // it no longer blocks movement, melee targeting, or the drops
+        // beneath it.
+        if defeated_actor != self.player {
+            self.actors[defeated_actor].x = 0xff;
+            self.actors[defeated_actor].y = 0xff;
+        }
         let advancement_messages = advancement
             .into_iter()
             .flat_map(|outcome| outcome.steps)
@@ -10235,6 +10243,9 @@ impl Game {
                     .push(format!("the {name} takes a swing at you!"));
                 if melee.hit {
                     self.calendar_messages.push(format!("the {name} hits you"));
+                    // The connect beep (selector 1) plays for monster
+                    // hits too — the same single-voice speaker service.
+                    self.queued_sound_selectors.push(1);
                 }
             }
             if melee.hit {

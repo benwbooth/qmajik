@@ -90,6 +90,9 @@ pub struct Session {
     status: String,
     /// The active cast-command prompt, when `c` is mid-selection.
     cast_menu: Option<CastPrompt>,
+    /// The scrolling message log: the original's text area shows the
+    /// last few lines, scrolling up as new messages arrive.
+    message_log: Vec<String>,
     /// Global floor-shimmer frame (0..=4), advanced each rendered frame — open
     /// floor cycles terrain tiles 0..=4, matching the render engine's `[4057:0x0a]`
     /// animation counter.
@@ -140,6 +143,7 @@ impl Session {
             dragon2: ega("DRAG2.EGA"),
             status: String::new(),
             cast_menu: None,
+            message_log: Vec::new(),
             shimmer_frame: 0,
         })
     }
@@ -323,6 +327,17 @@ impl Session {
 
     /// Top-left map cell of the viewport, keeping the player roughly centred and
     /// clamped to the map bounds.
+    /// Push the current status into the scrolling log (once per new
+    /// message) — called each frame before rendering.
+    pub fn sync_log(&mut self) {
+        if !self.status.is_empty() && self.message_log.last() != Some(&self.status) {
+            self.message_log.push(self.status.clone());
+            if self.message_log.len() > 64 {
+                self.message_log.drain(..32);
+            }
+        }
+    }
+
     pub fn viewport_origin(&self) -> (i32, i32) {
         let p = self.game.player();
         let ox = (p.x as i32 - self.layout.cols as i32 / 2)
@@ -442,20 +457,24 @@ impl Session {
                 }
             }
         }
-        // HUD.
+        // HUD: vitals top-left; the message log scrolls over the last
+        // three lines at the bottom (the original's text area).
         let p = self.game.player();
         fb.draw_text(
             4,
-            SCREEN_H as i32 - 12,
+            2,
             &format!(
-                "HP {}   GEMS {}/{}   {}",
+                "HP {}   GEMS {}/{}",
                 p.hit_points.max(0),
                 self.game.gems_collected,
                 WIN_GEMS,
-                self.status
             ),
             WHITE,
         );
+        let tail_start = self.message_log.len().saturating_sub(3);
+        for (row, line) in self.message_log[tail_start..].iter().enumerate() {
+            fb.draw_text(4, SCREEN_H as i32 - 36 + row as i32 * 12, line, WHITE);
+        }
         // The animator layer (the 1de8 class, blueprint `0x1fbb8`):
         // effect flashes draw at their target when on-screen and in
         // sight — the original's viewport + LOS gates exactly.
@@ -1206,6 +1225,7 @@ pub fn run(source_dir: impl AsRef<Path>, scale: u32) -> Result<(), String> {
     audio.play_sequence_then_loop_notes(&[13, 7], &crate::game::mml::title_drone_notes());
 
     'game: loop {
+        session.sync_log();
         match session.stage {
             Stage::Title => session.render_title(&mut fb),
             Stage::Menu => session.render_menu(&mut fb),
@@ -1634,6 +1654,7 @@ mod tests {
             dragon2: None,
             status: String::new(),
             cast_menu: None,
+            message_log: Vec::new(),
             shimmer_frame: 0,
         };
         // The level has the player + creatures; gems arrive only
@@ -1673,6 +1694,7 @@ mod tests {
             dragon2: None,
             status: String::new(),
             cast_menu: None,
+            message_log: Vec::new(),
             shimmer_frame: 0,
         };
         session
