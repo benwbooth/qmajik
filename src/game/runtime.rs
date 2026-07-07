@@ -4944,7 +4944,11 @@ impl Game {
             30 => {
                 // cb30 (`0x241ef`): the purify — 'item is now pure'
                 // ('it is less poisoned/spoiled' on the partial tiers).
-                "item is now pure".to_string()
+                if self.rng.one_to(3) == 1 {
+                    "it is less spoiled".to_string()
+                } else {
+                    "item is now pure".to_string()
+                }
             }
             94 => {
                 // cb94 (`0x246ac`): the cure — both registers.
@@ -4991,7 +4995,7 @@ impl Game {
                     0 => "you are slower".to_string(),
                     1 => "you are weaker".to_string(),
                     2 => "you are less agile".to_string(),
-                    _ => "you are stiffening".to_string(),
+                    _ => self.registered_line(self.player, "you are stiffening", "is stiffening"),
                 }
             }
             171 => {
@@ -5901,7 +5905,10 @@ impl Game {
         }
         let outcome = if give {
             if let Some(item) = self.inventory.pop() {
-                format!("you give the {} to your companion", item.display_name())
+                format!(
+                    "you give the {} to your companion                       the monster and his master mutter thanks",
+                    item.display_name()
+                )
             } else {
                 "exchange nothing".to_string()
             }
@@ -6203,6 +6210,8 @@ impl Game {
             if self.actors[target].actor_type == 0x11 {
                 append_status_message(&mut message, "You thief!! Guards! Guards!!");
             }
+            append_status_message(&mut message, ". The monster breaks off parley");
+            append_status_message(&mut message, "it may have seen you try it");
             self.actors[target].active_target_record_index = Some(self.player);
         }
         message
