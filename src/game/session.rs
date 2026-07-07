@@ -1334,6 +1334,14 @@ pub fn run(source_dir: impl AsRef<Path>, scale: u32) -> Result<(), String> {
                                 });
                                 session.stage = Stage::CastMenu;
                             }
+                            'C' => {
+                                // The key table proves 'C' real: its
+                                // handler (0x3B5F9) composes `you kneel
+                                // and pray to X` — the pray command (the
+                                // earlier "commune invention" removal was
+                                // itself wrong; restored).
+                                session.status = session.game.pray();
+                            }
                             'H' => {
                                 let options: Vec<CastPromptOption> = session
                                     .game
