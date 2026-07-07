@@ -6040,3 +6040,10 @@ category (addresses confirmed non-game by segment/opcode class):
     +0x0d selector equals the verified callback indices directly — the
     selector-to-slot mapping may carry an offset/indirection, the next
     question for the dispatcher's end-to-end verification.
+
+  - **The dispatcher's structure: a chain-walking tick loop with inline
+    special cases.** Per child: the current-actor gate, then inline
+    kind checks (kind 0x49 first — a special-cased effect) before the
+    general descriptor dispatch. The selector mapping lives in the
+    general branch (past 0x6dd4); the inline specials are enumerable by
+    the same cmp pattern — both are mechanical follow-on reads.
