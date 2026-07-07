@@ -5193,3 +5193,12 @@ category (addresses confirmed non-game by segment/opcode class):
     re-derivation flow through these. The full read (how the were-form
     stats derive, the revert-at-dawn path if any) is the pinned decode of
     the transformation thread.
+
+  - **The falls-asleep print is runtime-composed.** Immediate-push search
+    yields only false positives under other segments (`0x3a0f3` is the
+    game-over screen via seg `0x526a`; `0x313b4` is the impact region) —
+    like the calendar strings, `s falls asleep!` (`0x52F50`) reaches the
+    printer through composed addressing. Its caller is locatable with the
+    read-hook instrument when needed; the nocturnal sleep-onset semantics
+    (likely the day-time counterpart tick or the composed status line)
+    remain pinned rather than guessed.
