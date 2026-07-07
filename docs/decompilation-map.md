@@ -5185,3 +5185,11 @@ category (addresses confirmed non-game by segment/opcode class):
     scale, boon/wrath selection) is the pinned remaining read of the
     prayer thread; the runtime's pray() carries the kneel + tier readout
     pending it.
+
+  - **Transform internals located (`0xF4DF` = `0f48:005f`).** The
+    shape-shift routine works through a kind-0x95 child (the LYCANTHROPY
+    status kind), a code-0x43d find, the item-group table `[40ae]`, and
+    the string table at `0x42ea` — the species rewrite and stat
+    re-derivation flow through these. The full read (how the were-form
+    stats derive, the revert-at-dawn path if any) is the pinned decode of
+    the transformation thread.
