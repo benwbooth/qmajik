@@ -5540,3 +5540,11 @@ category (addresses confirmed non-game by segment/opcode class):
     (real parts), and UI-adaptation lines for the session's menu-based
     targeting (documented adaptations, not inventions). The port's
     message surface now traces to the binary or to a recorded rationale.
+
+  - **Disposition readout structure (`0x296BE`).** `Monster is X` prints
+    from a LOCAL far-pointer table at `[bp-0x4c]` (the ten tier strings
+    staged into locals) indexed by `si` — the disposition index computed
+    earlier in the parley body from the monster's state (the `0x29424`
+    alignment compares feed it). The si derivation (the exact
+    alignment-to-tier mapping and any interaction adjustments) is the
+    pinned read that completes the disposition mechanics.
