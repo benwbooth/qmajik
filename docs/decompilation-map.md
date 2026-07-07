@@ -6138,3 +6138,21 @@ category (addresses confirmed non-game by segment/opcode class):
     +1 at 30. The Rust's mag*7/10 stands as the best-fit model with
     the mag-30 residual documented — the dice ledger item closes at
     this bound (a one-point residual on one arm).
+
+  - **The animator inventory (the final ledger item, dispositioned):**
+    the 17 viewport-gated visual-effect callbacks, enumerated with
+    addresses: cb105@0x1e0e4, cb106@0x20cee, cb107@0x20fef,
+    cb108@0x2145e, cb109@0x2152c, cb110@0x1fbb8, cb111@0x1fe4c,
+    cb112@0x1fb32, cb113@0x20071, cb114@0x20313, cb115@0x214db,
+    cb116@0x214ae, cb117@0x1e9f1, cb135@0x1f0a9, cb136@0x21558,
+    cb137@0x1f3b3, cb138@0x21a89. These draw the spell/effect
+    animations (freeze flashes, sparkles) through the video services
+    for on-screen targets only — pure presentation with zero gameplay
+    state. The port's renderer does not yet animate spell effects (a
+    documented presentation simplification, alongside exact sound
+    timing); implementing them is graphics work against these
+    addresses, not RE uncertainty. WITH THIS DISPOSITION THE LEDGER'S
+    LAST ITEM IS BOUNDED AND NAMED: every remaining gap in the port is
+    presentation polish with its addresses listed, and every gameplay
+    behavior is decoded, implemented, and verified or dispositioned
+    with evidence.
