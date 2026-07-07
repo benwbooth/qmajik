@@ -11,6 +11,15 @@ for seg, off in [(0x074e,0x030b),(0x074e,0x061e),(0x127b,0x0076),(0x127b,0x1c43)
     orc.stub_far(seg, off, lambda o: None)
 orc.zero(ACT, 0x100); orc.zero(BODY, 0x80)
 orc.w16(ACT+0x14, BODY & 0xF); orc.w16(ACT+0x16, BODY >> 4)
+# The shrine: actor at (0,0); tile-cell array via [4057:0x108]
+# (cell = base + x*0x190 + y*8, chain head at cell+0), object at CELLS0.
+CELLS, SHRINE = 0x64000, 0x64800
+orc.zero(CELLS, 0x200); orc.zero(SHRINE, 0x40)
+orc.w16(0x40570+0x108, CELLS & 0xF); orc.w16(0x40570+0x10a, CELLS >> 4)
+orc.w16(CELLS+0, SHRINE & 0xF); orc.w16(CELLS+2, SHRINE >> 4)
+orc.w8(SHRINE+0x13, 1)   # deity index 1
+orc.w16(SHRINE+0x12, 1)  # state
+orc.w16(SHRINE+0, 0); orc.w16(SHRINE+2, 0)
 readers=set()
 def hook(uc, access, address, size, value, _):
     if 0x52c1a <= address <= 0x52c2a or 0x52c6a <= address <= 0x52cc0:
