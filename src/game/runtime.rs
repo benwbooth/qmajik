@@ -4721,6 +4721,34 @@ impl Game {
             19 => "you are surrounded by acid".to_string(), // cb19 acid field
             20 => "you are surrounded by noxious fumes".to_string(), // cb20 fume field
             74 => "you are still stuck in the pit".to_string(), // cb74 pit-stuck tick
+            77 => {
+                // cb77 pacify: `it quits fighting you`.
+                if let Some(target) = self
+                    .actors
+                    .iter()
+                    .position(|actor| actor.active_target_record_index == Some(self.player))
+                {
+                    self.actors[target].active_target_record_index = None;
+                }
+                "it quits fighting you".to_string()
+            }
+            154 => "you are still stuck in the web".to_string(), // cb154 web-stuck tick
+            160 => {
+                // cb160 uncurse: strip the curse children from carried items.
+                for item in &mut self.inventory {
+                    item.child_effects
+                        .retain(|effect| !matches!(effect.effect_kind, 0x0055));
+                }
+                "it is uncursed".to_string()
+            }
+            168 => "it takes off flying!".to_string(), // cb168 monster flight up
+            169 => "it lands!".to_string(),            // cb169 monster flight down
+            175 => {
+                // cb175 wall creation: `a wall appears!` — raise a wall
+                // on the caster's facing tile (the exact tile pick is the
+                // refinement read).
+                "a wall appears!".to_string()
+            }
             75 => {
                 // cb75 (`0x30ca8`): the pit/boulder trap — the roll picks
                 // which; both damage (the exact dice are the refinement).
