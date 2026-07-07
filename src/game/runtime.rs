@@ -9503,6 +9503,40 @@ mod tests {
     }
 
     #[test]
+    fn combat_fuzz_exchanges_survive_and_award() {
+        // Drive repeated melee exchanges: teleport the player beside each
+        // living monster and strike until someone falls — deaths, drops,
+        // and XP awards all exercised across the whole population.
+        let mut game = Game::new_populated_level(0x1234);
+        let mut kills = 0usize;
+        for target in 1..game.actors.len().min(20) {
+            if game.actors[target].hit_points <= 0 {
+                continue;
+            }
+            let (tx, ty) = (game.actors[target].x, game.actors[target].y);
+            game.actors[game.player].x = tx.saturating_sub(1).max(1);
+            game.actors[game.player].y = ty;
+            game.actors[game.player].hit_points = 500;
+            game.actors[game.player].max_hit_points = 500;
+            for _ in 0..60 {
+                if game.actors[target].hit_points <= 0 {
+                    kills += 1;
+                    break;
+                }
+                let dx = (tx as i32 - game.actors[game.player].x as i32).signum();
+                let dy = (ty as i32 - game.actors[game.player].y as i32).signum();
+                let _ = game.player_step(dx, dy);
+                if game.actors[game.player].hit_points <= 0 {
+                    // resurrect the fuzz driver and continue
+                    game.actors[game.player].hit_points = 500;
+                }
+            }
+        }
+        assert!(kills > 0, "at least one exchange should conclude");
+        assert!(game.player < game.actors.len());
+    }
+
+    #[test]
     fn calendar_fuzz_crosses_days_moons_and_seasons_safely() {
         // Fast-forward the world clock across two full months with live
         // actors: night wakes, moon transformations, and season rollovers
