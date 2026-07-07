@@ -10,8 +10,14 @@ for seg, off in [(0x074e,0x030b),(0x074e,0x061e),(0x127b,0x0076),(0x127b,0x1c43)
                  (0x337f,0x06be),(0x041d,0x3114),(0x0d01,0x05e5),
                  (0x3f4a,0x0043),(0x3625,0x1d21),(0x3625,0x0f4d),(0x3625,0x0d4c)]:
     orc.stub_far(seg, off, lambda o: None)
+# Sidestep the RTL mul quirk: stub one_to to return a fixed roll.
+def one_to_stub(o):
+    from unicorn.x86_const import UC_X86_REG_AX
+    o.uc.reg_write(UC_X86_REG_AX, 1)
+orc.stub_far(0x074e, 0x0573, one_to_stub)
 orc.zero(ACT, 0x100); orc.zero(BODY, 0x80)
 orc.w16(ACT+0x14, BODY & 0xF); orc.w16(ACT+0x16, BODY >> 4)
+orc.w8(ACT+0x2f, 1)  # alignment matches the shrine's deity 1
 # The shrine: actor at (0,0); tile-cell array via [4057:0x108]
 # (cell = base + x*0x190 + y*8, chain head at cell+0), object at CELLS0.
 CELLS, SHRINE = 0x64000, 0x64800
