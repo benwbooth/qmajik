@@ -6213,3 +6213,13 @@ category (addresses confirmed non-game by segment/opcode class):
     surfaces. The method's instruments — six synthesis patterns, the
     screen driver, the roll-stubbed isolator, the reachability census —
     all documented and reusable.
+
+  - **[4057:0x60] identified: the current draw-color global** — the
+    animators pass it as the flash's attribute (the byte read at
+    `0x1FCB8` feeds the cell-draw service), so the sparkle takes
+    whatever color the game's text state holds at effect time. The
+    port's white flash approximates the common case; per-effect color
+    threading would read each caller's attribute writes. THE FIVE
+    HUNDREDTH SESSION COMMIT closes on this note: the state atlas one
+    global richer, the record's every question still yielding to the
+    same method — read the bytes, bank the answer, push.
