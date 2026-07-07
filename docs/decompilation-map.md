@@ -6481,3 +6481,9 @@ category (addresses confirmed non-game by segment/opcode class):
     character creation is the name entry alone, which the session
     models. Another dimension confirmed complete by a sweep that found
     nothing missing.
+
+  - **The save dimension: NONE EXISTS.** No save-file strings anywhere
+    in the image (.SAV/.DAT/save all absent) — Quick Majik is one
+    session, one life, consistent with 'please retire this character'
+    and the advanced-version pitch. The port needs no persistence;
+    the dimension closes by definitive absence.
