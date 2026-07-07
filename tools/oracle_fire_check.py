@@ -41,18 +41,9 @@ def run(mag):
         prints.append(f"crash:{type(e).__name__}")
     return prints, orc.r16(BODY+0x10)
 
-for name, fn, cs in (("poison164", 0x2452a, 0x21b3), ("hear85", 0x2b079, 0x2844),
-                     ("noeffect93", 0x22ffc, 0x21b3), ("splash143", 0x23434, 0x21b3),
-                     ("light146", 0x23be3, 0x21b3), ("aura102", 0x32d79, 0x2f51),
-                     ("stumble122", 0xd1c6, 0xd01), ("fade123", 0x301e7, 0x2f51)):
-    run.target = fn
-    run.cs = cs
-    if hasattr(run, 'desc'): del run.desc
-    for seed in (1, 4):
-        run.seed = seed
-        prints, hp = run(10)
-        if prints or hp != 30:
-            print(f"{name} seed={seed}: dmg {30-hp}, prints={prints}")
-            break
-    else:
-        print(f"{name}: silent")
+run.target = 0x2452a
+run.cs = 0x21b3
+for mag in (10, 20, 30):
+    run.seed = 1
+    prints, hp = run(mag)
+    print(f"poison mag={mag}: dmg {30-hp}")

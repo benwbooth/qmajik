@@ -5828,3 +5828,9 @@ category (addresses confirmed non-game by segment/opcode class):
     class. The harness needs a real descriptor pointer; the class
     distinction itself is the finding (two callback calling conventions
     now mapped).
+
+  - **Poison tick's three points (seed 1): 10->8, 20->12, 30->15** —
+    sub-linear and roll-dependent (the deltas +4/+3 imply a one_to(mag)
+    component); isolating the formula needs roll-stubbed runs (fix
+    one_to, vary mag). The measurement is banked; the formula read is
+    the arm's remainder.
