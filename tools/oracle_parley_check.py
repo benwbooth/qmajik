@@ -1,0 +1,46 @@
+"""Execution-verify the parley gates (0x292D2): alignment outcome."""
+import sys, os
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from emu_oracle import Oracle
+
+G = 0x40570; PL = 0x62000; MO = 0x62800
+
+def run(alignment, mx=1, my=0):
+    orc = Oracle()
+    prints = []
+    def printer(o):
+        from unicorn.x86_const import UC_X86_REG_SP, UC_X86_REG_SS
+        sp=o.uc.reg_read(UC_X86_REG_SP); ss=o.uc.reg_read(UC_X86_REG_SS)
+        prints.append(o.r16(ss*16+sp+4))
+    orc.stub_far(0x074e, 0x030b, printer)
+    orc.stub_far(0x074e, 0x061e, lambda o: prints.append(-1))
+    orc.stub_far(0x0f48, 0x005f, lambda o: None)
+    orc.stub_far(0x3f4a, 0x0043, lambda o: None)
+    orc.stub_far(0x3625, 0x1249, lambda o: None)
+    orc.stub_far(0x041d, 0x3114, lambda o: None)
+    # the crosshair chooser: return the monster's position in AX/DX? — the
+    # caller reads the selected actor; stub to write the monster far ptr
+    # into the expected out param is unknown — instead return coords in ax,dx
+    def chooser(o):
+        from unicorn.x86_const import UC_X86_REG_AX, UC_X86_REG_DX
+        o.uc.reg_write(UC_X86_REG_AX, mx); o.uc.reg_write(UC_X86_REG_DX, my)
+    orc.stub_far(0x1bbc, 0x048e, chooser)
+    orc.zero(PL, 0x100); orc.zero(MO, 0x100)
+    # player at (0,0), monster at (mx,my) adjacent
+    orc.w8(MO+0x2b, mx); orc.w8(MO+0x2c, my)
+    orc.w8(MO+0x2f, alignment)
+    orc.w16(G+0x143, PL & 0xF); orc.w16(G+0x145, PL >> 4)
+    # actor chain for the position lookup
+    orc.w16(G+0x13f, MO & 0xF); orc.w16(G+0x141, MO >> 4)
+    from unicorn import UC_HOOK_CODE
+    import collections
+    ring = collections.deque(maxlen=6)
+    orc.uc.hook_add(UC_HOOK_CODE, lambda uc,a,sz,_: ring.append(a))
+    try:
+        orc.call_far(0x292D2, [PL & 0xF, PL >> 4], cs=0x2844)
+    except Exception as e:
+        prints.append(f"CRASH after {[hex(a) for a in ring]}")
+    return prints
+
+for al in (0, 3, 5, 8):
+    print(f"alignment {al}: prints={run(al)}")
