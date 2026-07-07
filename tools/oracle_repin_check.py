@@ -18,7 +18,7 @@ def run(fn, cs, seed=1):
     o.zero(ACT, 0x100); o.zero(BODY, 0x80); o.zero(CH, 0x40)
     o.w16(ACT+0x14, BODY & 0xF); o.w16(ACT+0x16, BODY >> 4)
     o.w16(BODY+0x8, 0x7777)
-    o.w16(ACT+0xc, 1)  # a pending target: the hunting path
+    o.w16(CH+0x10, getattr(run, 'ch10', 0))
     o.w16(BODY+0x10, 30)
     o.w16(CH+0x8, 0x7777); o.w16(CH+0x12, 10)
     o.w16(0x40570+0x143, ACT & 0xF); o.w16(0x40570+0x145, ACT >> 4)
@@ -30,13 +30,14 @@ def run(fn, cs, seed=1):
     o.zero(FREE, 0x100)
     o.w16(0x513B0+0x1be, FREE & 0xF); o.w16(0x513B0+0x1c0, FREE >> 4)
     try:
-        o.call_far(fn, [ACT & 0xF, ACT >> 4, CH & 0xF, CH >> 4], cs=cs)
+        o.call_far(fn, [CH & 0xF, CH >> 4, CH & 0xF, CH >> 4], cs=cs)
     except Exception as e:
         prints.append(f"crash:{type(e).__name__}")
     return prints, o.r16(BODY+0x10)
 
-for name, fn, cs in (("cb85", 0x2b079, 0x2844),):
-    for seed in (1, 2, 3, 4, 5, 6, 7, 8):
+run.ch10 = 0x80
+for name, fn, cs in (("cb8", 0x2cce7, 0x2bd6), ("cb11", 0x2c5b0, 0x2bd6)):
+    for seed in (1, 4):
         prints, hp = run(fn, cs, seed)
         if prints or hp != 30:
             print(f"{name} seed={seed}: hp {hp}, prints={prints}")
