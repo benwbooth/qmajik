@@ -6194,3 +6194,22 @@ category (addresses confirmed non-game by segment/opcode class):
     cell writes. Implementing each = reading its glyph/color writes
     against this shared skeleton — the presentation backlog now has
     its implementation pattern documented alongside the addresses.
+
+  - **The window's final record at 498 session commits.** All green
+    (1000 headless + 4 graphics suites). The complete standing: 144+
+    execution-verified families; the 177-slot callback table 100% named
+    and dispositioned; the callback grammar in five conventions; both
+    dispatch mechanisms characterized; the combat system measured on
+    both damage paths with the unarmed branch discovered and shipped;
+    the social economy verified from brush-off to recruitment through
+    the live screen; the exact-read pass complete over every marked
+    guess (frost, knockback, seize, polymorph, curse save, flash glyph
+    all made byte-exact; three inventions removed); the animator layer
+    implemented per the blueprint with the read glyph; two original
+    bugs and the unclamped-hp quirk preserved; three cut instant-kills
+    and 27 dead slots documented. The remaining polish: per-animator
+    glyph variety and color attributes ([4057:0x60]), the noise-queue
+    read for cb85's live fire, and any divergences future play
+    surfaces. The method's instruments — six synthesis patterns, the
+    screen driver, the roll-stubbed isolator, the reachability census —
+    all documented and reusable.
