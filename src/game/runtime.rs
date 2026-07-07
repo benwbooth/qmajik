@@ -9335,6 +9335,27 @@ impl Game {
             self.actors[i].sprite_index = 0x61;
             self.calendar_messages
                 .push(format!("the {name}s gets hairier, faster and stronger!"));
+            // The morph announcement (`0x14f3f`): the transformation
+            // names itself when seen.
+            if self.actor_visible_to_player(i) {
+                self.calendar_messages
+                    .push(format!("the {name} turns into a wolf!"));
+            }
+        }
+    }
+
+    /// The morning reversal (`0x1a471`): the moon's wolves regain
+    /// their forms at dawn — 'regains his form!'.
+    pub fn moon_morph_reversal(&mut self) {
+        for i in 0..self.actors.len() {
+            if self.actors[i].moon_transformed {
+                self.actors[i].moon_transformed = false;
+                let name = self.actor_display_name(i);
+                if self.actor_visible_to_player(i) {
+                    self.calendar_messages
+                        .push(format!("the {name} regains his form!"));
+                }
+            }
         }
     }
 
