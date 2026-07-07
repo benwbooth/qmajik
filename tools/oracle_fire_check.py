@@ -32,8 +32,8 @@ def run(mag):
         prints.append(f"crash:{type(e).__name__}")
     return prints, orc.r16(BODY+0x10)
 
-for name, fn, cs in (("light146", 0x23be3, 0x21b3), ("phase100", 0x25a43, 0x254c),
-                     ("aura102", 0x32d79, 0x2f51), ("energy97", 0x321c3, 0x2f51)):
+for name, fn, cs in (("stumble122", 0xd1c6, 0xd01), ("fade123", 0x301e7, 0x2f51),
+                     ("spoiled128", 0x2439d, 0x21b3), ("feet140", 0x22d53, 0x21b3)):
     run.target = fn
     run.cs = cs
     if hasattr(run, 'desc'): del run.desc
