@@ -33,6 +33,5 @@ def run(count):
     o.call_far(0xEE97, [ACT & 0xF, ACT >> 4, REF % 16, REF >> 4], cs=0xd01)
     return o.uc.reg_read(UC_X86_REG_AX)
 
-ax = run(3)
-print(f"AX={ax}")
-print("path:", [hex(a) for a in run.ring])
+for n in (3, 12, 13, 14):
+    print(f"{n} gems: AX={run(n)}")
