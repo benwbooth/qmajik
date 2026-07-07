@@ -5956,3 +5956,13 @@ category (addresses confirmed non-game by segment/opcode class):
     per field access. The remaining ~0x200 bytes are mechanical repeats
     leading to the susceptibility byte test and the destruction effect —
     a routine read with no structural unknowns left.
+
+  - **The tile worker READ END TO END.** The complete per-object gate
+    sequence: (1) the +0x10 bit-0x10 skip flag; (2) kind-0x56 protection
+    child -> shielded; (3) the material sentinels (undefined rows exit);
+    (4) kind-0x55 CURSE child -> a one_to(100) roll enters the
+    destruction odds; (5) the destroy service `041d:2ce5` removes the
+    object. The trio (chill/cb96/cb56) differ only in their entry stubs
+    and message strings — one worker burns, freezes, and splashes the
+    tile's items by material, sparing the protected and rolling for the
+    cursed.
