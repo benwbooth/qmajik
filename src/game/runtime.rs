@@ -5592,8 +5592,27 @@ impl Game {
         format!("here's your change!  ({} coins)", value.max(1))
     }
 
-    /// The credit action body (`0x2a548`) is the remaining bounded read;
-    /// it consumes the turn and reports the disposition meanwhile.
+    /// The credit action (`0x2a548`): townsfolk-only; the player's
+    /// balance with this shopkeeper lives in a kind-0x84 ledger child —
+    /// absent or empty reads `you have no credit with me yet!`.
+    pub fn parley_credit(&mut self, target: usize) -> String {
+        self.creature_turns(self.actors[self.player].move_delay.max(1) as u16);
+        if self.actors[target].actor_type != 0x11 {
+            return "the monster ignores you".to_string();
+        }
+        let balance = self.actors[target]
+            .child_effects
+            .iter()
+            .find(|effect| effect.kind == 0x0084)
+            .map(|effect| effect.magnitude)
+            .unwrap_or(0);
+        if balance <= 0 {
+            "you have no credit with me yet!".to_string()
+        } else {
+            format!("you have {balance}")
+        }
+    }
+
     pub fn parley_deferred_action(&mut self, target: usize, action: u8) -> String {
         if action == 5 {
             return self.parley_information(target);
@@ -5606,6 +5625,9 @@ impl Game {
             // prompt in this dispatch (the session menus feed indexes
             // through ParleyGive for give; sell reuses index 0).
             return self.parley_sell(target, 0);
+        }
+        if action == 7 {
+            return self.parley_credit(target);
         }
         let tier = self.parley_disposition(target);
         self.creature_turns(self.actors[self.player].move_delay.max(1) as u16);
