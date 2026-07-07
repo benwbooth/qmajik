@@ -456,6 +456,21 @@ impl Session {
             ),
             WHITE,
         );
+        // The animator layer (the 1de8 class, blueprint `0x1fbb8`):
+        // effect flashes draw at their target when on-screen and in
+        // sight — the original's viewport + LOS gates exactly.
+        for &(ex, ey) in &self.game.effect_flashes {
+            let (exi, eyi) = (ex as i32, ey as i32);
+            if visible(exi, eyi) {
+                let cxp = (exi - ox) * 8;
+                let cyp = (eyi - oy) * 8;
+                if (0..SCREEN_W as i32 - 8).contains(&cxp)
+                    && (0..SCREEN_H as i32 - 20).contains(&cyp)
+                {
+                    fb.draw_text(cxp, cyp, "*", EGA_PALETTE[15]);
+                }
+            }
+        }
     }
 
     fn effects_from_selectors(selectors: Vec<u16>) -> Vec<OriginalSoundEffect> {
@@ -947,6 +962,9 @@ impl Session {
     /// then let the creatures take their turn (and check for player death).
     #[cfg(all(feature = "graphics", feature = "sound"))]
     fn act(&mut self, f: impl FnOnce(&mut Game) -> String) -> Vec<OriginalSoundEffect> {
+        // The animator queue lives one frame: last action's flashes clear
+        // before the new action runs (the 1de8 effects draw and vanish).
+        self.game.effect_flashes.clear();
         self.status = f(&mut self.game);
         // Calendar lines (`it is night`, moons, seasons) surface after
         // the action's own message.

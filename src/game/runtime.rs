@@ -1815,6 +1815,11 @@ pub struct Game {
     pub cal_year: u16,
     /// Calendar messages emitted by the tick, drained into the status line.
     pub calendar_messages: Vec<String>,
+    /// The animator queue (the 1de8 visual-effect class, blueprint at
+    /// `0x1fbb8`): positions where a spell/effect flash should draw
+    /// this frame — viewport-gated by the renderer, exactly like the
+    /// original's on-screen-target gate. Drained per render pass.
+    pub effect_flashes: Vec<(u8, u8)>,
     /// The player's accumulated experience (body `+0x14/+0x16` dword), awarded
     /// per eligible player kill and then checked against the recovered
     /// progression threshold table for advancement.
@@ -1964,6 +1969,7 @@ impl Game {
             cal_month: 0,
             cal_year: 0,
             calendar_messages: Vec::new(),
+            effect_flashes: Vec::new(),
             experience: 0,
             queued_sound_selectors: Vec::new(),
             scheduled_events: Vec::new(),
@@ -4711,6 +4717,10 @@ impl Game {
     /// Resolve a spell's leaf callback to its RE'd effect. `die` is the spell
     /// template's base/die value, `m` the caster power.
     fn apply_spell_effect(&mut self, callback: u16, die: i16, m: i16) -> String {
+        // The animator hook (the 1de8 class): visible effects flash at
+        // the target — the renderer drains this queue viewport-gated.
+        let (fx, fy) = (self.actors[self.player].x, self.actors[self.player].y);
+        self.effect_flashes.push((fx, fy));
         match callback {
             ADVENTURE_EFFECT_CALLBACK_LIGHT_BURST_SELECTOR | 21 => self.effect_light_burst(m), // light burst 1500+200·M
             35 => self.effect_spell_bolt(die, m), // cb35 elemental bolt
