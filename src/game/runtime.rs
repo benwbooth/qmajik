@@ -9118,7 +9118,7 @@ impl Game {
             } =>
             {
                 if target == self.player {
-                    "you are unafraid".to_string()
+                    "you are not afraid".to_string()
                 } else {
                     String::new()
                 }
@@ -9149,7 +9149,7 @@ impl Game {
                     decrement: 0,
                 });
                 if target == self.player {
-                    "you are gripped by fear!".to_string()
+                    "you are really scared, but resist running".to_string()
                 } else {
                     String::new()
                 }
