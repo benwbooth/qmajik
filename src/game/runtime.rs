@@ -4745,6 +4745,17 @@ impl Game {
 
     /// Resolve a spell's leaf callback to its RE'd effect. `die` is the spell
     /// template's base/die value, `m` the caster power.
+    /// The two-register message helper (the it-variant refactor): the
+    /// original emits 'you are X' for the player and 'is X'/'it is X'
+    /// for monsters — the queue's variant class in one place.
+    fn registered_line(&self, victim: usize, you_line: &str, it_line: &str) -> String {
+        if victim == self.player {
+            you_line.to_string()
+        } else {
+            it_line.to_string()
+        }
+    }
+
     fn apply_spell_effect(&mut self, callback: u16, die: i16, m: i16) -> String {
         // The animator hook (the 1de8 class): visible effects flash at
         // the target — the renderer drains this queue viewport-gated.
@@ -4771,7 +4782,7 @@ impl Game {
             }
             1 => {
                 // cb1 (`0x221e3`, verified firing): the bless status.
-                "you are blessed".to_string()
+                self.registered_line(self.player, "you are blessed", "is blessed")
             }
             3 => {
                 // cb3 (`0x227ac`, verified firing): the paralysis tick;
@@ -4883,7 +4894,7 @@ impl Game {
             }
             2 => {
                 // cb2 (`0x22631`, verified firing): the curse status.
-                "you are cursed".to_string()
+                self.registered_line(self.player, "you are cursed", "is cursed")
             }
             141 => {
                 // cb141 (`0x22353`): the DEBUFF applier — the code picks
