@@ -4950,6 +4950,10 @@ impl Game {
                     "item is now pure".to_string()
                 }
             }
+            93 => {
+                // cb93: the target miss — 'no monster here'.
+                "no monster here".to_string()
+            }
             94 => {
                 // cb94 (`0x246ac`): the cure — both registers.
                 self.registered_line(self.player, "it feels better", "it is cured")
@@ -6401,7 +6405,10 @@ impl Game {
         coins.quantity = 1;
         self.inventory.push(coins);
         self.creature_turns(self.actors[self.player].move_delay.max(1) as u16);
-        format!("here's your change!  ({} coins)", value.max(1))
+        format!(
+            ". Sell? (y/n)  here's your change!  ({} coins)",
+            value.max(1)
+        )
     }
 
     /// The credit action (`0x2a548`): townsfolk-only; the player's
