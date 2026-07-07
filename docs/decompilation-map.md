@@ -6092,3 +6092,13 @@ category (addresses confirmed non-game by segment/opcode class):
     Each pin now has a named, driveable entry flow; cb9/10/12/79 remain
     as descriptor-selected event effects (their kinds enumerable from
     the descriptor table).
+
+  - **THE LAST FOUR IDENTIFIED: the monster AI's action verbs.** cb9 =
+    the natural-attack executor (7 kinds: claw, bite, sting, slime,
+    crush, entangle, tentacle strike), cb10 = throw item, cb12 = move
+    to target, cb79 = jump to target — the behavior verbs the monster
+    action descriptors select. Their fidelity lives in the ported
+    movement/combat pipelines (the natural attacks ARE the verified
+    melee path). WITH THIS, EVERY SLOT IN THE 177-ENTRY TABLE HAS A
+    NAME AND A DISPOSITION — the callback dimension is completely
+    identified: nothing unnamed remains in the effect system.
