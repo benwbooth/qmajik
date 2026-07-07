@@ -6342,3 +6342,11 @@ category (addresses confirmed non-game by segment/opcode class):
     battery stays green through it all. The water system — pools,
     depths, drowning, gills — now decoded, wired, and verified at
     every observable layer.
+
+  - **The win counter reads definitions first:** the reference item's
+    group indexes [40ae:0x4187] (the group-pointer table) and the
+    variant (stride from +0x12) selects the definition row — the count
+    matches by DEFINITION IDENTITY, not raw group bytes; the inventory
+    walk follows. The probe's synthesized items lacked real definition
+    rows, hence zero — the harness wants table-backed items (the
+    original load image's real tables serve directly).
