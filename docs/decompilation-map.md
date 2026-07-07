@@ -6644,3 +6644,20 @@ category (addresses confirmed non-game by segment/opcode class):
     pixel parameters (pure presentation, addressed), and whatever
     future play sessions reveal. The integration fuzz stays green
     through every system added this window.
+
+  - **THE ANIMATOR ARCHITECTURE COMPLETE (the 17 scenes resolved).**
+    The full map: the SPARKLE primitive (cb110/111/113/136/137 — the
+    0x60 backtick at a cell, viewport+LOS gated) is the atom; the BOLT
+    engine (cb106, + wrappers cb108/112/115/138) walks it along a line
+    with the draw/erase sweep (0x20b97/0x20bc4, clamps 99x49) and a
+    length of mag/descriptor_size+1; the BURST engine (cb107, +
+    wrappers cb109/116) blooms it radially by descriptor+0x3; the
+    composites add gameplay the port already has — cb114 = bolt+melee
+    (lightning strikes), cb117/135 = timed/scored message scenes,
+    cb105 = the interactive charm swirl (keypoll, one_to(9), the 'U'
+    glyph at 0x1e452, kind-0x89 gated). The port now reproduces the
+    architecture whole: the sparkle glyph exact, the sweep staggered
+    by step, the bloom by ring, persistence, the confusion shift, and
+    the key-break. The remaining pixel delta: cb105's 'U' swirl glyph
+    and any per-spell color threading through [4057:0x60] — both
+    documented, both cosmetic.
