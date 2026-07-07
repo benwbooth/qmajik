@@ -52,6 +52,18 @@ def run(group, variant, depth, count):
     orc.w16(G+0x120, depth)
     # a known RNG seed ([5340:0x0] dword) for the reference vector
     orc.w16(0x53400, 0x1234); orc.w16(0x53402, 0)
+    from unicorn import UC_HOOK_CODE
+    calls = []
+    def call_tracer(uc, addr, size, _):
+        try:
+            b = uc.mem_read(addr, 1)
+            if b == b'\x9a':
+                import struct as st
+                off, seg = st.unpack('<HH', uc.mem_read(addr+1, 4))
+                calls.append(seg*16+off)
+        except Exception:
+            pass
+    orc.uc.hook_add(UC_HOOK_CODE, call_tracer)
     try:
         orc.call_far(0xE7C6, [group, variant, depth, count & 0xFFFF], cs=0x0d01, max_insns=2_000_000)
     except Exception as e:
@@ -72,17 +84,19 @@ def run(group, variant, depth, count):
     actor = act_seg*16+act_off
     events.append(f"actor-idx {idx} -> {actor:#x}")
     recs = []
-    for rec in (actor, 0x67000, 0x67080):
+    for rec in (0x6A000, 0x6A100, 0x67000):
         recs.append({
             'type': orc.r8(rec+0x26), 'family': orc.r8(rec+0x27),
             'power': orc.r8(rec+0x28), 'x': orc.r8(rec+0x2b), 'y': orc.r8(rec+0x2c),
             'kind': orc.r16(rec+0x8), 'mag': orc.r16(rec+0x12),
         })
+    events.append("CALLS:"+",".join(hex(c) for c in dict.fromkeys(calls)))
     return events, (off, seg), placed, recs
 
 for name, args in [("group9 depth75 single", (9, 4, 75, 0xFFFF))]:
     ev, head, placed, recs = run(*args)
-    print(f"{name}: events={[e for e in ev if isinstance(e,str) and e.startswith('create')]}")
+    print([e for e in ev if isinstance(e,str) and e.startswith('create')])
+    print([e for e in ev if isinstance(e,str) and e.startswith('CALLS')][:1])
     print(f"  placed={placed[:2]}")
     for i, r in enumerate(recs):
         print(f"  rec{i}: {r}")
