@@ -6102,3 +6102,14 @@ category (addresses confirmed non-game by segment/opcode class):
     melee path). WITH THIS, EVERY SLOT IN THE 177-ENTRY TABLE HAS A
     NAME AND A DISPOSITION — the callback dimension is completely
     identified: nothing unnamed remains in the effect system.
+
+  - **Consolidation at 475: the identification era closes.** The
+    callback table stands at 100% named (140 execution-verified
+    families, 17+3 animators/refresh, 30 cut slots, 1 null, the
+    dispatcher, the services, and the AI verbs). The port's remaining
+    named work, in full: the per-arm dice refinements (pit dice, frost
+    rider, burn variants), the animator/presentation fidelity pass,
+    and the standing screen-drive extensions (shop entry, endowment
+    page write). Everything else in the effect, combat, social,
+    calendar, terrain, message, and command dimensions is decoded,
+    implemented, and either verified or dispositioned with evidence.
