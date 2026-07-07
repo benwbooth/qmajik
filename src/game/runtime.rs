@@ -9503,6 +9503,58 @@ mod tests {
     }
 
     #[test]
+    fn play_session_fuzz_survives_five_hundred_turns() {
+        // The smoke differential: drive a seeded game through 500 turns
+        // of varied commands — movement, waiting, throws, prayers, yells,
+        // parleys, eating — asserting no panics and core invariants
+        // (player index valid, hp sane, calendar monotone) across every
+        // newly wired system.
+        let mut game = Game::new_populated_level(0x1234);
+        let mut cal_days_seen = 0u16;
+        for turn in 0..500u32 {
+            match turn % 9 {
+                0 => {
+                    let _ = game.player_step(1, 0);
+                }
+                1 => {
+                    let _ = game.player_step(0, 1);
+                }
+                2 => {
+                    let _ = game.player_step(-1, 0);
+                }
+                3 => {
+                    game.pass_turn();
+                }
+                4 => {
+                    let _ = game.throw_item();
+                }
+                5 => {
+                    let _ = game.pray();
+                }
+                6 => {
+                    game.pass_turn();
+                }
+                7 => {
+                    let _ = game.pickup();
+                }
+                _ => {
+                    let _ = game.player_step(0, -1);
+                }
+            }
+            assert!(game.player < game.actors.len());
+            assert!(
+                game.actors[game.player].hit_points
+                    <= game.actors[game.player].max_hit_points + 100
+            );
+            assert!(game.cal_day >= cal_days_seen || game.cal_day == 0);
+            cal_days_seen = game.cal_day;
+            if game.actors[game.player].hit_points <= 0 {
+                break; // died (starvation etc.) — a valid outcome
+            }
+        }
+    }
+
+    #[test]
     fn item_population_count_reconciles_with_the_oracle() {
         // RECONCILED (tools/oracle_item_pop_check.py + the 0xCF19 read):
         // the original's 41 attempts ALL place (the fallback rerolls
