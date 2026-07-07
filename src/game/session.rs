@@ -469,7 +469,16 @@ impl Session {
                 {
                     // The read glyph (`0x1FCA4`): the animators draw
                     // 0x60 ('`') through the cell service — the sparkle.
-                    fb.draw_text(cxp, cyp, "`", EGA_PALETTE[15]);
+                    // The computed animators gate visuals on confusion
+                    // (the kind-0x89 check at `0x1E129`): hallucinating
+                    // viewers see shifted shapes, keyed off the shimmer
+                    // frame like the actor-glyph scramble.
+                    let glyph = if hallucinating {
+                        char::from(b'`' + ((frame as u8).wrapping_add(ex ^ ey) % 26))
+                    } else {
+                        '`'
+                    };
+                    fb.draw_text(cxp, cyp, &glyph.to_string(), EGA_PALETTE[15]);
                 }
             }
         }
