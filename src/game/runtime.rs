@@ -5642,7 +5642,8 @@ impl Game {
         if balance <= 0 {
             "you have no credit with me yet!".to_string()
         } else {
-            format!("you have {balance}")
+            // `0x50682..0x506a8`: the full composition.
+            format!("you have {balance} gold pieces line of credit")
         }
     }
 
