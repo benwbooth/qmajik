@@ -5767,3 +5767,14 @@ category (addresses confirmed non-game by segment/opcode class):
     (`[40ac:0x12]`) during an oracle mapgen run (the composed harness
     exists) — the creating PC reveals the site and its magnitude
     formula. Pinned with the instrument named.
+
+  - **Arc consolidation at 338 commits: all green.** 37 oracle scripts,
+    998 unit + 14 original-file tests. The session's closed systems:
+    terrain (byte-identical), calendar + moon/night (oracle-verified),
+    hunger trio (oracle-verified), parley + social economy (end to end),
+    the callback census (177 slots, queue drained), the key table
+    (54/54), the message surface (traced), the pool system (tile ->
+    record -> creation formula), the feature populator, and two original
+    bugs replicated. The remaining named depth: the breathe-gate kind,
+    wall tile pick, per-arm dice refinements, and the standing pinned
+    instruments — each with address and technique.
