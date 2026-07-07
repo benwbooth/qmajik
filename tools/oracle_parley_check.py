@@ -95,8 +95,8 @@ def run(alignment, mx=1, my=0, awareness=None):
         prints.append(f"CRASH; last valid pcs {valid[-8:]}")
     return prints
 
-# the sneak gate: awareness (body +0x7) drives the contest
-for aw in (0, 20):
-    run.feed = [ord('a')]
-    out = run(0, awareness=aw)
-    print(f"sneak with awareness {aw}: prints={out}")
+# drive the menu actions through the live screen
+for key in ('a', 'w', 'i'):
+    run.feed = [ord(key)]
+    out = run(0, awareness=0)
+    print(f"action '{key}': prints={out}")
