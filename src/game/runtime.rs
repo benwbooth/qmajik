@@ -3777,9 +3777,9 @@ impl Game {
                         self.floor_items.push((spot.0, spot.1, item));
                     }
                     return if count > 0 {
-                        "you are teleported!  your equipment scatters!".to_string()
+                        "Whoosh!!!".to_string()
                     } else {
-                        "you are teleported!".to_string()
+                        "Whoosh!!!".to_string()
                     };
                 }
                 return format!("the {victim_name} vanishes!");
@@ -12650,7 +12650,7 @@ mod tests {
             let mut game = Game::new_level(seed);
             let message = game.effect_teleport_actor(game.player);
             assert!(
-                message.starts_with("you are teleported!"),
+                message.starts_with("Whoosh!!!"),
                 "seed {seed:#x}: {message}"
             );
             let (x, y) = (game.player().x as i32, game.player().y as i32);
