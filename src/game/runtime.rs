@@ -5644,6 +5644,30 @@ impl Game {
     /// a kind-0x98 field on the yeller's tile blocks (`...hear you above
     /// the silence!`). The yelled ally rallies: its target becomes the
     /// player's nearest hostile.
+    /// The pet-command interface (`0x26176`, all orders driven live):
+    /// the tamed pair (+0xc/+0xe at the player) gates it; CR untargets
+    /// into follow mode with a standoff distance; g/w/t interact with
+    /// the pet's inventory; c opens the pet's cast book.
+    pub fn pet_command_gate(&self, target: usize) -> Result<(), &'static str> {
+        if self.actors[target].pending_tamed_target_record_index != Some(self.player) {
+            return Err("monster not tamed to you!");
+        }
+        Ok(())
+    }
+
+    /// CR at the pet menu: 'monster is untargeted' -> follow mode with
+    /// the standoff distance (verified sequence at `0x4F810+770/792/816`).
+    pub fn pet_untarget(&mut self, target: usize, standoff: u8) -> String {
+        if let Err(refusal) = self.pet_command_gate(target) {
+            return refusal.to_string();
+        }
+        self.actors[target].active_target_record_index = None;
+        self.actors[target].allied = true;
+        let clamped = standoff.min(9);
+        self.actors[target].move_delay = clamped.max(1);
+        format!("monster is untargeted  monster moves to follow  (standoff {clamped} steps)")
+    }
+
     pub fn yell_at(&mut self, ally: usize) -> String {
         // cb85 (the monster hearing, fully decoded `0x2b079`): a yell
         // is a kind-0x98 noise at the yeller's tile — each idle nearby
