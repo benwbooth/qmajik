@@ -5202,3 +5202,10 @@ category (addresses confirmed non-game by segment/opcode class):
     read-hook instrument when needed; the nocturnal sleep-onset semantics
     (likely the day-time counterpart tick or the composed status line)
     remain pinned rather than guessed.
+
+  - **cb167 has no spell descriptor** — the timepiece power arrives as an
+    item property child (code 0x417 with selector 167 assembled at item
+    creation from the `[40ae]` group variant specs), not through the
+    descriptor table (no stride-0x21 record carries selector 167 at
+    +0x0d). Which variant(s) carry it is the pinned group-spec lookup;
+    the dispatch itself is wired.
