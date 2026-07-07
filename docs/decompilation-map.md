@@ -5308,3 +5308,10 @@ category (addresses confirmed non-game by segment/opcode class):
     The runtime's alignment-driven snarl-vs-truce wiring is flagged
     unconfirmed pending the lookup's read; the prompt/success strings
     and flow order stand verified.
+
+  - **Rotation consolidation: 21-script battery green.** All oracle
+    checks — the original 18 plus the calendar tick, night effect, and
+    full-moon effect — pass in one run; 994 unit + 14 original-file
+    tests green on both feature sets. The verified-family count stands
+    at 29 with the command sweep's gate checks (invoke, throw, zap,
+    operate, yell, parley) layered on top.
