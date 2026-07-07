@@ -2376,7 +2376,20 @@ impl Game {
     pub fn drop_item(&mut self) -> String {
         let (px, py) = (self.actors[self.player].x, self.actors[self.player].y);
         if let Some(item) = self.inventory.pop() {
-            let msg = format!("you drop the {}", item.display_name());
+            let name = item.display_name();
+            // A pool tile swallows the drop (`0x507fb`).
+            let in_pool = self
+                .map
+                .tile_cell(Position {
+                    x: px as u16,
+                    y: py as u16,
+                })
+                .map(|cell| cell.word6)
+                == Some(6);
+            if in_pool {
+                return format!("the {name} slips from sight in the pool");
+            }
+            let msg = format!("you drop the {name}");
             self.floor_items.push((px, py, item));
             msg
         } else {
