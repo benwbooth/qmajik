@@ -12726,7 +12726,7 @@ mod tests {
             zero_hp.wound_messages,
             vec![
                 "you do 3 hit points of damage.".to_string(),
-                "the monster is mortally injured!".to_string()
+                "the monster is mortally injured!  moans in agony".to_string()
             ]
         );
 
@@ -12738,7 +12738,7 @@ mod tests {
             negative_hp.wound_messages,
             vec![
                 "you do 3 hit points of damage.".to_string(),
-                "the monster is mortally injured!".to_string()
+                "the monster is mortally injured!  moans in agony".to_string()
             ]
         );
     }
