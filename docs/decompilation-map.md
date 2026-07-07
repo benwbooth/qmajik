@@ -6599,3 +6599,14 @@ category (addresses confirmed non-game by segment/opcode class):
     hundred four consecutive green pushes across a single window —
     every read cited, every wire tested, every finding recorded. The
     method holds.
+
+  - **THE ABSOLUTE CLOSE at 608 session commits, all green.** The
+    window's ledger in its final form: the queue at ~73 (from 170),
+    three endgame jobs with mechanisms, the animator pixels with
+    addresses, and future play. Its gains: the verified core 24 ->
+    153+, the callback table total, both endings proven, every combat
+    number measured, four inventions removed, and the port now
+    poisoning, taming, brewing, howling, fearing, moaning, and dying
+    on command in the original's exact words. Six hundred eight
+    consecutive green pushes. Continue at docs/unplaced-strings.md;
+    trust the memory file; keep the method.
