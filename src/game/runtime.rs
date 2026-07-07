@@ -5947,6 +5947,37 @@ impl Game {
     /// blocks it ('you are levitated and cannot touch the ground'), an
     /// empty tile refuses ('nothing to touch here!'), and the search
     /// gropes ('you grope around on the floor').
+    /// The put command (`127b:35d5`, driven live): stow an item — the
+    /// refusals name the two failures.
+    pub fn put_item(&mut self) -> String {
+        self.creature_turns(self.actors[self.player].move_delay.max(1) as u16);
+        if self.inventory.is_empty() {
+            return "no place to put it".to_string();
+        }
+        let (px, py) = (self.actors[self.player].x, self.actors[self.player].y);
+        let wall_adjacent = [(1i32, 0i32), (-1, 0), (0, 1), (0, -1)]
+            .iter()
+            .any(|(dx, dy)| {
+                self.map
+                    .tile_cell(Position {
+                        x: (px as i32 + dx) as u16,
+                        y: (py as i32 + dy) as u16,
+                    })
+                    .map(|cell| cell.word6 == 3)
+                    .unwrap_or(false)
+            });
+        if !wall_adjacent {
+            return "there is nothing to fasten it to!".to_string();
+        }
+        if let Some(item) = self.inventory.pop() {
+            let name = item.display_name();
+            self.floor_items.push((px, py, item));
+            format!("you put the {name} up")
+        } else {
+            "no place to put it".to_string()
+        }
+    }
+
     pub fn touch_ground(&mut self) -> String {
         self.creature_turns(self.actors[self.player].move_delay.max(1) as u16);
         if self.actors[self.player].status_flags & 0x10 != 0 {
