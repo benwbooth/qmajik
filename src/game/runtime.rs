@@ -5856,7 +5856,16 @@ impl Game {
         let player_hostileside = player_alignment > 5 && !(player_alignment == 6 && alignment >= 3);
         if alignment == 8 || player_hostileside {
             self.actors[target].active_target_record_index = Some(self.player);
-            format!("the {name} snarls at you and attacks!")
+            // The refusal variants (`0x292d2`'s lines): the sneering
+            // attack, the deaf, and the angry.
+            match self.rng.one_to(3) {
+                1 => "the monster sneers at you and attacks!".to_string(),
+                2 => format!("the {name} snarls at you and attacks!"),
+                _ => "this is an angry monster!".to_string(),
+            }
+        } else if self.actors[target].status_flags & 0x40 != 0 {
+            // The deaf gate (the silence status): no parley possible.
+            "he does not seem to hear you!".to_string()
         } else {
             self.actors[target].active_target_record_index = None;
             format!("the {name} will parley!")
