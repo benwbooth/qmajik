@@ -34,6 +34,7 @@ def run(meter, hp=20, roll=50):
     # cb118's child = the famine record itself (kind 0x59): the callback
     # gets (child, actor) like the status appliers.
     orc.w16(FAM+0x8, 0x59); orc.w16(FAM+0x12, meter)
+    orc.w16(FAM+0xe, 0x3fe)  # the famine child's code word
     # link child->owner? appliers take (child_off, child_seg, actor...)
     orc.w16(G+0x143, ACT & 0xF); orc.w16(G+0x145, ACT >> 4)
     try:
