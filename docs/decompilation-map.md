@@ -5623,3 +5623,10 @@ category (addresses confirmed non-game by segment/opcode class):
     too bad!`, `Sorry, you already have this spell`, `cannot find page`).
     The endowment flow (credit cost, spell selection, the page write) is
     the pinned read completing the shop-credit economy.
+
+  - **Endowment class ladders.** The endowment fn classifies the giver's
+    type twice more (mage-class {2,3,7,8,9,0x14,0x15} vs priest-class
+    sets) — selecting WHICH book the spell writes to (Mage Grimoire vs
+    Priest Prayerbook, matching the spellbook name table). The page
+    selection and write mechanics complete the read; the class-gated
+    book targeting is the structural takeaway.
