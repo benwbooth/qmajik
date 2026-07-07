@@ -36,6 +36,9 @@ def run(mag):
     orc.w16(0x40AC0+0xe, APTR & 0xF); orc.w16(0x40AC0+0x10, APTR >> 4)
     orc.w16(APTR+4, ACT & 0xF); orc.w16(APTR+6, ACT >> 4)
     orc.w16(0x40570+0x143, ACT & 0xF); orc.w16(0x40570+0x145, ACT >> 4)
+    # calendar globals: sub-tick/hour/day/month/year
+    for off, val in ((0x62, 100), (0x64, 13), (0x66, 7), (0x68, 3), (0x6a, 2)):
+        orc.w16(0x40570+off, val)
     orc.w16(0x53400, getattr(run, 'seed', 0x1234)); orc.w16(0x53402, 0)
     try:
         if hasattr(run, 'desc'):
