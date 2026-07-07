@@ -6661,3 +6661,11 @@ category (addresses confirmed non-game by segment/opcode class):
     the key-break. The remaining pixel delta: cb105's 'U' swirl glyph
     and any per-spell color threading through [4057:0x60] — both
     documented, both cosmetic.
+
+  - **THE COLOR QUESTION DISSOLVES: no per-spell color exists.** All 35
+    writers of [4057:0x60] are save/restore pairs around draw calls
+    (`mov al,[bp-2]; mov [0x60],al` — restoring the ambient color, not
+    setting spell hues); the animators read whatever ambient draw color
+    the game holds, which in play is the standard foreground. The
+    port's white flash IS the faithful rendering. The animator
+    dimension's last cosmetic item closes by evidence of absence.
