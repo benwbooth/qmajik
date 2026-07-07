@@ -15,6 +15,8 @@ def run(group, count):
         o.zero(rec, 0x40)
         o.w8(rec+0x13, group)
         o.w8(rec+0x12, 0)
+        o.w8(rec+0xf, 7)      # the gem-class byte
+        o.w16(rec+0x10, 0x1)  # the counted flag
         o.w16(rec+0, prev_off); o.w16(rec+2, prev_seg)
         prev_off, prev_seg = (rec % 16), rec >> 4
     o.w16(ACT+0x18, prev_off); o.w16(ACT+0x1a, prev_seg)
