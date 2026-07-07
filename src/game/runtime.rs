@@ -8750,7 +8750,10 @@ impl Game {
                     1 => append_status_message(&mut message, "your feet get wet"),
                     2 => append_status_message(&mut message, "your knees get wet"),
                     _ => {
-                        append_status_message(&mut message, "fortunately you can breathe liquids!");
+                        // Oracle-verified (`0x2AA27` at mag 7): the deep
+                        // band WADES, and the extra line is the slip.
+                        append_status_message(&mut message, "you wade through the pool");
+                        append_status_message(&mut message, "your feet slip out from under you!");
                         if self.rng.one_to(10) == 1 {
                             if let Some(item) = self.inventory.pop() {
                                 append_status_message(
