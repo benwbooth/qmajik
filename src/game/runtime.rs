@@ -5717,6 +5717,27 @@ impl Game {
     /// the tamed pair (+0xc/+0xe at the player) gates it; CR untargets
     /// into follow mode with a standoff distance; g/w/t interact with
     /// the pet's inventory; c opens the pet's cast book.
+    /// The ground-touch command (the composed touch family): levitation
+    /// blocks it ('you are levitated and cannot touch the ground'), an
+    /// empty tile refuses ('nothing to touch here!'), and the search
+    /// gropes ('you grope around on the floor').
+    pub fn touch_ground(&mut self) -> String {
+        self.creature_turns(self.actors[self.player].move_delay.max(1) as u16);
+        if self.actors[self.player].status_flags & 0x10 != 0 {
+            return "you are levitated and cannot touch the ground".to_string();
+        }
+        let (px, py) = (self.actors[self.player].x, self.actors[self.player].y);
+        let has_item = self
+            .floor_items
+            .iter()
+            .any(|(ix, iy, _)| *ix == px && *iy == py);
+        if has_item {
+            "you grope around on the floor".to_string()
+        } else {
+            "nothing to touch here!".to_string()
+        }
+    }
+
     pub fn pet_command_gate(&self, target: usize) -> Result<(), &'static str> {
         if self.actors[target].pending_tamed_target_record_index != Some(self.player) {
             return Err("monster not tamed to you!");
