@@ -5684,3 +5684,11 @@ category (addresses confirmed non-game by segment/opcode class):
     Most flow through the generic status machinery (disposition:
     generic-covered); cb33's polymorph and cb29/31's cursing are the
     notable needs-wiring entries.
+
+  - **Callback dispositions, batch 2 (cb40..cb77).** cb40/41 tame
+    variants, cb43/44/45/47/50 elemental burns/frostbite, cb53 eat
+    (verified), cb58/59/60 item level gates (`item is too high level` —
+    equip restrictions), cb63/64/65 composed summon family, cb72 rage
+    scream, cb74 pit-stuck tick (pairs with cb75's fall — wired), cb76
+    shop, cb77 pacify (`it quits fighting you`). Notables for wiring:
+    the level gates and the pacify.

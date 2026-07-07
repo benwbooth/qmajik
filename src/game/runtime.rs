@@ -4720,6 +4720,7 @@ impl Game {
             18 => "the smoke makes you cough".to_string(), // cb18 smoke field
             19 => "you are surrounded by acid".to_string(), // cb19 acid field
             20 => "you are surrounded by noxious fumes".to_string(), // cb20 fume field
+            74 => "you are still stuck in the pit".to_string(), // cb74 pit-stuck tick
             75 => {
                 // cb75 (`0x30ca8`): the pit/boulder trap — the roll picks
                 // which; both damage (the exact dice are the refinement).
