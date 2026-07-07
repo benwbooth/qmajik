@@ -17,7 +17,14 @@ def run(fn, cs):
     for r in (ACT, BODY, CH, ITEM):
         o.zero(r, 0x100)
     o.w16(ACT+0x14, BODY & 0xF); o.w16(ACT+0x16, BODY >> 4)
-    o.w16(ACT+0x1c, ITEM & 0xF); o.w16(ACT+0x1e, ITEM >> 4)
+    o.w16(BODY+0x8, 0x7777)  # avoid the kind-0 false match on the search
+    # the equipment BLOCK (flag-gated +0x2e&4): a slot array whose
+    # entries are far item pointers.
+    BLOCK = 0x6a000
+    o.zero(BLOCK, 0x40)
+    o.w16(ACT+0x1c, BLOCK & 0xF); o.w16(ACT+0x1e, BLOCK >> 4)
+    ob = o.r16(ACT+0x2e); o.w16(ACT+0x2e, ob | 4)
+    o.w16(BLOCK+0, ITEM & 0xF); o.w16(BLOCK+2, ITEM >> 4)
     o.w16(ITEM+0x8, 0x30)
     o.w16(CH+0x12, 10)
     o.w16(0x40570+0x143, ACT & 0xF); o.w16(0x40570+0x145, ACT >> 4)
@@ -25,7 +32,7 @@ def run(fn, cs):
     o.zero(FREE, 0x100)
     o.w16(0x513B0+0x1be, FREE & 0xF); o.w16(0x513B0+0x1c0, FREE >> 4)
     try:
-        o.call_far(fn, [ACT & 0xF, ACT >> 4, CH & 0xF, CH >> 4], cs=cs)
+        o.call_far(fn, [ACT & 0xF, ACT >> 4, ITEM & 0xF, ITEM >> 4], cs=cs)
     except Exception as e:
         prints.append(f"crash:{type(e).__name__}")
     return prints, hex(o.r16(FREE+0x8)), hex(o.r16(ITEM+0x18)), hex(o.r16(ITEM+0x1a))
