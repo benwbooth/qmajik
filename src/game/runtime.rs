@@ -5549,6 +5549,25 @@ impl Game {
     /// the silence!`). The yelled ally rallies: its target becomes the
     /// player's nearest hostile.
     pub fn yell_at(&mut self, ally: usize) -> String {
+        // cb85 (the monster hearing, fully decoded `0x2b079`): a yell
+        // is a kind-0x98 noise at the yeller's tile — each idle nearby
+        // monster rolls one_to(20) >= 11 to notice and wakes to hunt.
+        let (yx, yy) = (self.actors[self.player].x, self.actors[self.player].y);
+        for idx in 0..self.actors.len() {
+            if idx == self.player || self.actors[idx].hit_points <= 0 {
+                continue;
+            }
+            let dx = (self.actors[idx].x as i32 - yx as i32).abs();
+            let dy = (self.actors[idx].y as i32 - yy as i32).abs();
+            if dx.max(dy) <= 10
+                && self.actors[idx].active_target_record_index.is_none()
+                && self.rng.one_to(20) >= 11
+            {
+                self.actors[idx].state_flags &= !ACTOR_STATE_ASLEEP;
+                self.actors[idx].state_flags |= ACTOR_STATE_AWAKE;
+                self.actors[idx].active_target_record_index = Some(self.player);
+            }
+        }
         if self.player_is_confused() {
             return "you are too confused!".to_string();
         }
