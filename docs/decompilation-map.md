@@ -5692,3 +5692,13 @@ category (addresses confirmed non-game by segment/opcode class):
     scream, cb74 pit-stuck tick (pairs with cb75's fall — wired), cb76
     shop, cb77 pacify (`it quits fighting you`). Notables for wiring:
     the level gates and the pacify.
+
+  - **Callback dispositions, batch 3 (cb78..cb107).** cb78 cure-blind,
+    cb80 confusion (`WHA' HUH?`), cb85 hear-noise, cb90 detect (the
+    `You detect the %s %s` formatter), cb91 water interaction, cb93
+    no-effect, cb94 cure, cb95 pain, cb97 magical-energy swell, cb98 the
+    multi-colored explosion (gem/weave overload), cb100 phase away,
+    cb102 aura fade, cb105/106/107 silent workers (record ops in the
+    death/leaves region). Most are generic-covered status/spell arms;
+    the silent trio needs identification by their call sites rather
+    than prints.
