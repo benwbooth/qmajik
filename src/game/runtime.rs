@@ -4777,15 +4777,12 @@ impl Game {
             }
             74 => "you are still stuck in the pit".to_string(), // cb74 pit-stuck tick
             77 => {
-                // cb77 pacify: `it quits fighting you`.
-                if let Some(target) = self
-                    .actors
-                    .iter()
-                    .position(|actor| actor.active_target_record_index == Some(self.player))
-                {
-                    self.actors[target].active_target_record_index = None;
-                }
-                "it quits fighting you".to_string()
+                // cb77 CORRECTED (oracle 0x27af1): NOT pacify — a burn.
+                // 'it burns like fire!'; damage = one_to(mag) + 5 (the
+                // die arg is [child+0x12], measured at two rolls).
+                let dmg = self.rng.one_to(m.max(1) as u16) as i16 + 5;
+                self.actors[self.player].hit_points -= dmg;
+                "it burns like fire!".to_string()
             }
             154 => "you are still stuck in the web".to_string(), // cb154 web-stuck tick
             160 => {

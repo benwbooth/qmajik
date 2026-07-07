@@ -48,16 +48,11 @@ def run(mag):
     return prints, orc.r16(BODY+0x10)
 
 run.fix_roll = None
-for name, fn, cs in (("curse29", 0x24959, 0x21b3), ("wolf33", 0x254c9, 0x254c),
-                     ("webrip130", 0x31034, 0x2f51), ("webstuck154", 0x30fed, 0x2f51),
-                     ("uncurse160", 0x257b5, 0x254c)):
-    run.target = fn
-    run.cs = cs
-    for seed in (1, 4):
-        run.seed = seed
-        prints, hp = run(10)
-        if prints or hp != 30:
-            print(f"{name} seed={seed}: dmg {30-hp}, prints={prints}")
-            break
-    else:
-        print(f"{name}: silent")
+run.target = 0x27af1
+run.cs = 0x254c
+for roll in (1, 3):
+    run.fix_roll = roll
+    for mag in (10, 20):
+        run.seed = 1
+        prints, hp = run(mag)
+        print(f"burn77 roll={roll} mag={mag}: dmg {30-hp}")
