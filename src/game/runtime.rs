@@ -4950,10 +4950,6 @@ impl Game {
                     "item is now pure".to_string()
                 }
             }
-            93 => {
-                // cb93: the target miss — 'no monster here'.
-                "no monster here".to_string()
-            }
             94 => {
                 // cb94 (`0x246ac`): the cure — both registers.
                 self.registered_line(self.player, "it feels better", "it is cured")
