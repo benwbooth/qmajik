@@ -5338,3 +5338,11 @@ category (addresses confirmed non-game by segment/opcode class):
     seed 0x1234 and comparing its family/variant pick against this
     resolution — is the one remaining mechanical step of the spawn
     differential (a Rust-side test with the seeded RNG).
+
+  - **Template record structure mapped; species naming via the runtime
+    decoder pinned.** The `40ae:30af` template is a stride-0x21 chain
+    (+0 next ptr, +0x10 a value/weight word 50/100/10, +0x19 a far ptr
+    that is not a clean name pointer in this table class) — the species
+    identification goes through the runtime's own table decoder (the
+    Rust already parses these bytes into MONSTER_FAMILIES); a Rust-side
+    print of the entry at table offset 0x30af closes the comparison.
