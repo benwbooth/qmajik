@@ -5232,3 +5232,12 @@ category (addresses confirmed non-game by segment/opcode class):
     record, a derived stat, or a counter written elsewhere in the flow)
     remains the open question — the runtime's `piety` field models the
     tier ladder pending that read.
+
+  - **Piety-tier thread narrowed.** The tier strings live behind a
+    stride-4 far-pointer table at `0x52c1a` (seg `0x52bd`, the calendar
+    segment). The `[bx+0x4a]` code at `0x399D3` proved to be the STATUS
+    screen's 7-kind effect lister (kind table at ds:0x4a, descriptor
+    names via `0x4ca5:+0x1b/+0x1d`), not the tier bander — the tier
+    table's true indexer remains unlocated (computed addressing, same
+    class as the calendar strings before triangulation; the read-hook
+    instrument applies).
