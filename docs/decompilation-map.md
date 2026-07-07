@@ -6303,3 +6303,13 @@ category (addresses confirmed non-game by segment/opcode class):
     The method held from the first commit to the five hundred
     eighteenth: read the assembly first, verify against the bytes,
     never invent, record everything.
+
+  - **The remaining eight scenes dispositioned as wrapper variants.**
+    cb108/109/114/115/116/135/136 are compact stubs over the
+    characterized draw/erase helpers (the same skeleton, different
+    parameters); cb117 adds a print whose argument resolves through a
+    non-literal path. The flash layer models their observable shape at
+    the current fidelity; per-scene parameter reads remain available at
+    the enumerated addresses for pixel-exact work. The animator
+    dimension: 3 scenes wired distinctly, 6 sparkles exact, 8 wrappers
+    covered by the shared layer.
