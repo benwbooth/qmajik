@@ -6446,7 +6446,9 @@ impl Game {
                         .child_effects
                         .iter()
                         .any(|effect| effect.kind == 0x0081);
-                    if self.actors[player].hit_points > 0 && !already {
+                    // Oracle: the pair attaches on BOTH choke outcomes
+                    // (death included) — no hp gate.
+                    if !already {
                         let record_id = self.next_child_record_id;
                         self.next_child_record_id += 2;
                         for (code, magnitude, selector, id_offset) in

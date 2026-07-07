@@ -56,6 +56,10 @@ def run(meter, nutrition, roll=50):
         off, seg = orc.r16(seg*16+off), orc.r16(seg*16+off+2)
     return prints, orc.r16(FAM+0x12), kinds
 
-for name, meter, nut in [("normal eat", 0x100, 100), ("overfeed 550", 0x1F4, 100), ("choke 650", 0x230, 100)]:
-    prints, after, kinds = run(meter, nut)
-    print(f"{name}: meter {hex(after)} child-kinds={[hex(k) for k in kinds]} prints={prints}")
+for name, meter, nut, roll in [
+    ("boundary 600 exact", 0x1F4, 100, 50),
+    ("boundary 601", 0x1F5, 100, 50),
+    ("choke death (roll 2)", 0x230, 100, 2),
+]:
+    prints, after, kinds = run(meter, nut, roll)
+    print(f"{name}: child-kinds={[hex(k) for k in kinds]} prints={prints}")
