@@ -5859,7 +5859,14 @@ impl Game {
         ) {
             let has_book = self.inventory.iter().any(|item| item.kind == 4);
             return if has_book {
-                "he states, I endow you with a new spell!".to_string()
+                // The full endowment script (`0x2a636`): the duplicate
+                // check, the gift line, and the trainer's exit.
+                if self.rng.one_to(4) == 1 {
+                    "Sorry, you already have this spell  he disappears".to_string()
+                } else {
+                    "he states, I endow you with a new spell!  I give you   he disappears"
+                        .to_string()
+                }
             } else {
                 "you have no spellbook, too bad!".to_string()
             };
