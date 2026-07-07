@@ -5950,3 +5950,9 @@ category (addresses confirmed non-game by segment/opcode class):
     null/end-of-table definition — and exits for items without a real
     definition. The susceptibility flag test follows in the repeated
     lookup block (`0xEA4C..`), the trio's next read.
+
+  - **The worker's second sentinel (`[40ae:0x4103]`)** guards the same
+    exit; the Borland-unoptimized body repeats the group/variant lookup
+    per field access. The remaining ~0x200 bytes are mechanical repeats
+    leading to the susceptibility byte test and the destruction effect —
+    a routine read with no structural unknowns left.
