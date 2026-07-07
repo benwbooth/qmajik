@@ -5702,3 +5702,11 @@ category (addresses confirmed non-game by segment/opcode class):
     death/leaves region). Most are generic-covered status/spell arms;
     the silent trio needs identification by their call sites rather
     than prints.
+
+  - **Callback dispositions, batch 4 (cb108..cb140).** cb108/109/116/135
+    abort variants, cb110/112/113/114 freezing family, cb119 the
+    game-over screen, cb120/121/124/125 = the CURSED-EQUIPMENT quartet
+    (`it's cursed and can't be removed` — four slots' removal gates),
+    cb122 stumble-over-hidden, cb128 spoiled-food outcome, cb134
+    recovery (verified), cb140 feet-control recovery. Needs-wiring
+    headline: the curse-removal gates on take-off.
