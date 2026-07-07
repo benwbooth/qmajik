@@ -6473,3 +6473,11 @@ category (addresses confirmed non-game by segment/opcode class):
     table's uncertainty, measured every combat path, and replaced every
     acknowledged guess with bytes. Whoever continues: the memory file,
     this document, and 555 tested pushes carry everything.
+
+  - **The chargen dimension dispositioned: no class selection exists.**
+    The 'Fighter'/'Thief' strings belong to the monster variant name
+    pool (Master Fighter, Bishop, Samurai, the jellies, the elementals
+    — the townsperson/creature tables already ported); Quick Majik's
+    character creation is the name entry alone, which the session
+    models. Another dimension confirmed complete by a sweep that found
+    nothing missing.
