@@ -6320,6 +6320,16 @@ impl Game {
             self.creature_turns(self.actors[self.player].move_delay.max(1) as u16);
             return String::new();
         }
+        // The shopkeeper refuses repurchases ('I do not buy my own
+        // stock!') — bought items carry the shop's mark.
+        if self
+            .inventory
+            .get(item_index)
+            .map(|item| item.name.contains("(shop)"))
+            .unwrap_or(false)
+        {
+            return "I do not buy my own stock!".to_string();
+        }
         if item_index >= self.inventory.len() {
             return "nothing chosen to give".to_string();
         }
@@ -9026,7 +9036,10 @@ impl Game {
             ConnectedMeleeWoundSeverity::BadlyDamaged => "badly damaged!",
             ConnectedMeleeWoundSeverity::Wounded => "wounded!",
             ConnectedMeleeWoundSeverity::SeriouslyWounded => "seriously wounded!",
-            ConnectedMeleeWoundSeverity::SeverelyInjured => "severely injured!",
+            // The severe wound carries its wail (`0x...` register).
+            ConnectedMeleeWoundSeverity::SeverelyInjured => {
+                "severely injured!  it wails at the pain!"
+            }
         }
     }
 
