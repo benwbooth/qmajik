@@ -57,12 +57,13 @@ def run(alignment, mx=1, my=0, awareness=None):
     orc.w16(G+0x13f, MO & 0xF); orc.w16(G+0x141, MO >> 4)
     from unicorn import UC_HOOK_CODE
     import collections
-    ring = collections.deque(maxlen=6)
+    ring = collections.deque(maxlen=16)
     orc.uc.hook_add(UC_HOOK_CODE, lambda uc,a,sz,_: ring.append(a))
     try:
         orc.call_far(0x292D2, [PL & 0xF, PL >> 4], cs=0x2844)
     except Exception as e:
-        prints.append(f"CRASH after {[hex(a) for a in ring]}")
+        valid=[hex(a) for a in ring if a < 0x54000]
+        prints.append(f"CRASH; last valid pcs {valid[-8:]}")
     return prints
 
 # the sneak gate: awareness (body +0x7) drives the contest
