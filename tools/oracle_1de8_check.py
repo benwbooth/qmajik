@@ -21,6 +21,8 @@ def run(fn):
     GRID=0x80000
     o.zero(GRID, 100*0x190)
     o.w16(0x40570+0x108, 0x0000); o.w16(0x40570+0x10a, GRID >> 4)
+    cell = GRID + 2*0x190 + 3*8
+    o.w16(cell+6, 2)  # floor at the child's coords
     o.w16(0x53400, 1); o.w16(0x53402, 0)
     FREE = 0x67000
     o.zero(FREE, 0x200)
