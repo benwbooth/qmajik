@@ -1,4 +1,4 @@
-"""Directly verify the effect scorer (2bd6:2296 = 0x2DCF6)."""
+"""Directly verify the effect scorer (2bd6:2296 = 0x2DFF6)."""
 import sys, os
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from emu_oracle import Oracle
@@ -19,7 +19,7 @@ def run(code, base, child_kind=None, child_code=None, child_mag=0):
         orc.w16(CH+0x8, child_kind)
         orc.w16(CH+0x10, child_code or 0)
         orc.w16(CH+0x12, child_mag)
-    orc.call_far(0x2DCF6, [ACT & 0xF, ACT >> 4, code], cs=0x2bd6)
+    orc.call_far(0x2DFF6, [ACT & 0xF, ACT >> 4, code], cs=0x2bd6)
     return orc.uc.reg_read(UC_X86_REG_AX)
 
 print("base 12, no child:", run(0x462, 12))
