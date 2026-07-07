@@ -6123,3 +6123,11 @@ category (addresses confirmed non-game by segment/opcode class):
     decoded formula in the port proven in action. 143 families; the
     ledger: the per-arm dice remainder, the animator fidelity pass,
     and the shop-room state synthesis.
+
+  - **The shop's state demand decoded:** cb76 first pays interest
+    (helper `2bd6:2237` -> added to actor+0x24, the wealth field), then
+    reads the CURRENT ACTOR's position ([4057:0x143] -> +0x2b/+0x2c)
+    for the shop-room cell lookup — the drive needs the current-actor
+    global, positioned coords, and the grid (all standard pieces the
+    parley harness already has; the shop drive inherits them next
+    round).
