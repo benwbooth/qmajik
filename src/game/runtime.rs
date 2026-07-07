@@ -5807,9 +5807,13 @@ impl Game {
         if (px - tx).abs().max((py - ty).abs()) > 1 {
             return "slave too far for exchange of goods".to_string();
         }
-        // The wake side effect ('he wakes up'): interaction rouses.
+        // The wake side effect (`0x26176`'s line): interaction rouses.
+        let was_asleep = self.actors[target].state_flags & ACTOR_STATE_ASLEEP != 0;
         self.actors[target].state_flags &= !ACTOR_STATE_ASLEEP;
         self.actors[target].state_flags |= ACTOR_STATE_AWAKE;
+        if was_asleep {
+            self.calendar_messages.push("he wakes up!".to_string());
+        }
         if give {
             if let Some(item) = self.inventory.pop() {
                 format!("you give the {} to your companion", item.display_name())
