@@ -5796,3 +5796,14 @@ category (addresses confirmed non-game by segment/opcode class):
     (the credit bum-line, the shop silences, the sneak gates). The
     method now reaches every layer of the original — from bytes to
     running screens.
+
+  - **Dimension-complete consolidation at 359.** All batteries green.
+    The swept dimensions: terrain (byte-identical), the calendar family
+    (oracle-verified), the hunger trio (oracle-verified), the callback
+    table (censused + queue drained), the key/command table (extracted,
+    audited, every command driven live), the message surface (traced +
+    drive-validated), the social economy (decoded + screen-verified
+    9/9), and the pool/feature mapgen subsystems (closed). 49
+    execution-verified families; six synthesis patterns; two original
+    bugs replicated; the open items reduced to per-arm dice refinements
+    and the enumerated standing instruments.
