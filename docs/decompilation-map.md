@@ -5471,3 +5471,13 @@ category (addresses confirmed non-game by segment/opcode class):
     source) and (b) missing stacking. The task-#22 rewrite: exact draw
     order + the two-stage placement (chain-free first roll, walkable
     fallback with stacking).
+
+  - **Post-rewrite consolidation: the 25-script battery green.** All
+    oracle checks — the original eighteen plus calendar tick, night,
+    moon, eat, famine, recovery, and poison-hit — pass in one run after
+    the item-loop rewrite; 995 unit + 14 original-file tests green on
+    both feature sets. Session state: 34 execution-verified families,
+    five reusable synthesis patterns, two original bugs replicated
+    (depth overflow; the stacking placement), and the open pins
+    (spec-table parser, falls-asleep site, piety tier, famine messages)
+    each carrying their documented instrument.
