@@ -20,6 +20,15 @@ def run(mag):
     orc.w16(ACT+0x14, BODY & 0xF); orc.w16(ACT+0x16, BODY >> 4)
     orc.w16(BODY+0x10, 30)  # hp
     orc.w16(CH+0x8, 0x0); orc.w16(CH+0x12, mag)
+    # the position-resolving class (like cb53 eat): the child's +0xd/+0xe
+    # coords -> tile cell+2 actor index -> the victim.
+    orc.w8(CH+0xd, 0); orc.w8(CH+0xe, 0)
+    CELLS, APTR = 0x64000, 0x65000
+    orc.zero(CELLS, 0x800); orc.zero(APTR, 0x40)
+    orc.w16(0x40570+0x108, CELLS & 0xF); orc.w16(0x40570+0x10a, CELLS >> 4)
+    orc.w16(CELLS+2, 1)
+    orc.w16(0x40AC0+0xe, APTR & 0xF); orc.w16(0x40AC0+0x10, APTR >> 4)
+    orc.w16(APTR+4, ACT & 0xF); orc.w16(APTR+6, ACT >> 4)
     orc.w16(0x40570+0x143, ACT & 0xF); orc.w16(0x40570+0x145, ACT >> 4)
     orc.w16(0x53400, getattr(run, 'seed', 0x1234)); orc.w16(0x53402, 0)
     try:
@@ -32,8 +41,10 @@ def run(mag):
         prints.append(f"crash:{type(e).__name__}")
     return prints, orc.r16(BODY+0x10)
 
-for name, fn, cs in (("unintel161", 0x38f91, 0x3874), ("poison164", 0x2452a, 0x21b3),
-                     ("hear85", 0x2b079, 0x2844), ("noeffect93", 0x22ffc, 0x21b3)):
+for name, fn, cs in (("poison164", 0x2452a, 0x21b3), ("hear85", 0x2b079, 0x2844),
+                     ("noeffect93", 0x22ffc, 0x21b3), ("splash143", 0x23434, 0x21b3),
+                     ("light146", 0x23be3, 0x21b3), ("aura102", 0x32d79, 0x2f51),
+                     ("stumble122", 0xd1c6, 0xd01), ("fade123", 0x301e7, 0x2f51)):
     run.target = fn
     run.cs = cs
     if hasattr(run, 'desc'): del run.desc
