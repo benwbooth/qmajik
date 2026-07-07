@@ -68,6 +68,9 @@ def dmg_run(dmg_score, prot):
         orc.w16(CHD+0x8, 0x1d); orc.w16(CHD+0xe, 0x1d); orc.w16(CHD+0x12, prot)
     try:
         orc.call_far(0x34693, [ATK & 0xF, ATK >> 4, DEF & 0xF, DEF >> 4], cs=0x337f)
+        if getattr(dmg_armed, 'poison', 0):
+            created = orc.r16(0x67000+0x8)
+            return f"dmg {100 - orc.r16(BD+0x10)}, victim-child kind {created:#x}"
         return 100 - orc.r16(BD+0x10)
     except Exception as e:
         return f"crash:{type(e).__name__}"
@@ -105,6 +108,20 @@ def dmg_armed(dmg_score, prot):
         orc.w16(WPN+0x14, WCH & 0xF); orc.w16(WPN+0x16, WCH >> 4)
         orc.w16(WCH+0x8, 0x57); orc.w16(WCH+0xe, 0x409)
         orc.w16(WCH+0x12, dmg_armed.wpn_bonus)
+    if getattr(dmg_armed, 'poison', 0):
+        PCH = 0x6bc00
+        orc.zero(PCH, 0x40)
+        orc.w16(WPN+0x14, PCH & 0xF); orc.w16(WPN+0x16, PCH >> 4)
+        orc.w16(PCH+0x8, 0x4c); orc.w16(PCH+0x12, dmg_armed.poison)
+        FREE = 0x67000
+        orc.zero(FREE, 0x200)
+        for i in range(4):
+            rec = FREE + i*0x40
+            nxt = FREE + (i+1)*0x40 if i < 3 else 0
+            orc.w16(rec+0, nxt % 16 if nxt else 0); orc.w16(rec+2, nxt >> 4 if nxt else 0)
+        orc.w16(0x513B0+0x1be, FREE % 16); orc.w16(0x513B0+0x1c0, FREE >> 4)
+        dmg_armed.free = FREE
+        dmg_armed.orc = orc
     try:
         orc.call_far(0x34693, [ATK & 0xF, ATK >> 4, DEF & 0xF, DEF >> 4], cs=0x337f)
         return 100 - orc.r16(BD+0x10)
@@ -113,6 +130,16 @@ def dmg_armed(dmg_score, prot):
 for ds, pr, wb in ((20, 0, 0), (20, 0, 10)):
     dmg_armed.wpn_bonus = wb
     print(f"armed dmg {ds} prot {pr} weapon +{wb}: {dmg_armed(ds, pr)}")
+
+# the POISONED weapon (kind 0x4c on the +0x14 chain): the victim gains
+# the poison child (cb57's semantics)
+def dmg_poisoned():
+    dmg_armed.wpn_bonus = 0
+    dmg_armed.poison = 15
+    r = dmg_armed(20, 0)
+    dmg_armed.poison = 0
+    return r
+print(f"poisoned hit: {dmg_poisoned()}")
 
 # extended differential: mixed to-hit/dodge points
 for atk, dfn in ((15, 5), (25, 10), (5, 15)):
