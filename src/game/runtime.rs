@@ -1816,10 +1816,11 @@ pub struct Game {
     /// Calendar messages emitted by the tick, drained into the status line.
     pub calendar_messages: Vec<String>,
     /// The animator queue (the 1de8 visual-effect class, blueprint at
-    /// `0x1fbb8`): positions where a spell/effect flash should draw
-    /// this frame — viewport-gated by the renderer, exactly like the
-    /// original's on-screen-target gate. Drained per render pass.
-    pub effect_flashes: Vec<(u8, u8)>,
+    /// `0x1fbb8`): positions where a spell/effect flash should draw,
+    /// with a frame counter — the computed animators (`0x1e0e4` class)
+    /// run multi-frame ESC-breakable loops, modeled here as flashes
+    /// that persist several renders. Viewport-gated by the renderer.
+    pub effect_flashes: Vec<(u8, u8, u8)>,
     /// The player's accumulated experience (body `+0x14/+0x16` dword), awarded
     /// per eligible player kill and then checked against the recovered
     /// progression threshold table for advancement.
@@ -4720,7 +4721,7 @@ impl Game {
         // The animator hook (the 1de8 class): visible effects flash at
         // the target — the renderer drains this queue viewport-gated.
         let (fx, fy) = (self.actors[self.player].x, self.actors[self.player].y);
-        self.effect_flashes.push((fx, fy));
+        self.effect_flashes.push((fx, fy, 3));
         match callback {
             ADVENTURE_EFFECT_CALLBACK_LIGHT_BURST_SELECTOR | 21 => self.effect_light_burst(m), // light burst 1500+200·M
             35 => self.effect_spell_bolt(die, m), // cb35 elemental bolt
