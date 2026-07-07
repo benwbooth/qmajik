@@ -467,7 +467,9 @@ impl Session {
                 if (0..SCREEN_W as i32 - 8).contains(&cxp)
                     && (0..SCREEN_H as i32 - 20).contains(&cyp)
                 {
-                    fb.draw_text(cxp, cyp, "*", EGA_PALETTE[15]);
+                    // The read glyph (`0x1FCA4`): the animators draw
+                    // 0x60 ('`') through the cell service — the sparkle.
+                    fb.draw_text(cxp, cyp, "`", EGA_PALETTE[15]);
                 }
             }
         }
