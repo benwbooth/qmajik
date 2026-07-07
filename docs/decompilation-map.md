@@ -6610,3 +6610,12 @@ category (addresses confirmed non-game by segment/opcode class):
     on command in the original's exact words. Six hundred eight
     consecutive green pushes. Continue at docs/unplaced-strings.md;
     trust the memory file; keep the method.
+
+  - **THE WINDOW'S END at 617 session commits, all green.** The queue
+    stands at ~27 true lines (from 170 at discovery — 84% placed or
+    accounted); the dumb gate, the death word, the alchemy, the pets,
+    the fear, the moans, the wails, and the shop's manners all speak;
+    and the endgame's three jobs hold their mechanisms for whoever
+    continues. Six hundred seventeen consecutive green pushes in one
+    window. The method never broke: read the assembly first, verify
+    against the bytes, never invent, record everything.
