@@ -25,10 +25,19 @@ def run(meter, nutrition, roll=50):
     # the actor's famine child: kind 0x59
     orc.w16(ACT+0x8, FAM & 0xF); orc.w16(ACT+0xa, FAM >> 4)
     orc.w16(FAM+0x8, 0x59); orc.w16(FAM+0x12, meter)
+    # cb53 resolves the EATER via the ITEM's position (+0xd/+0xe) through
+    # the tile-cell actor index.
+    orc.w8(ITEM+0xd, 0); orc.w8(ITEM+0xe, 0)
+    orc.w16(ITEM+0x12, nutrition)
+    CELLS, APTR = 0x64000, 0x65000
+    orc.zero(CELLS, 0x800); orc.zero(APTR, 0x40)
+    orc.w16(G+0x108, CELLS & 0xF); orc.w16(G+0x10a, CELLS >> 4)
+    orc.w16(CELLS+2, 1)
+    orc.w16(0x40AC0+0xe, APTR & 0xF); orc.w16(0x40AC0+0x10, APTR >> 4)
+    orc.w16(APTR+4, ACT & 0xF); orc.w16(APTR+6, ACT >> 4)
     orc.w16(G+0x143, 0x1111); orc.w16(G+0x145, 0x1111)
-    # cb53 signature guess: (item, actor) far ptrs like other appliers
     try:
-        orc.call_far(0x1C835, [ITEM & 0xF, ITEM >> 4, ACT & 0xF, ACT >> 4, nutrition], cs=0x1bbc)
+        orc.call_far(0x1C835, [ITEM & 0xF, ITEM >> 4], cs=0x1bbc)
     except Exception:
         prints.append("crash")
     return prints, orc.r16(FAM+0x12)
