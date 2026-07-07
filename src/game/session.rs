@@ -68,11 +68,11 @@ pub struct Session {
     pub name_target_is_actor: bool,
     pub name_buffer: String,
     /// The live game: generated level + actor store + player.
-    game: Game,
+    pub game: Game,
     tiles: Vec<TerrainTileBitmap>,
     /// Composited pic sprites (`EGAPIC`) — actors are drawn from it by their
     /// remapped `+0x2e` display code.
-    sprites: Vec<PicSprite>,
+    pub sprites: Vec<PicSprite>,
     layout: ViewportLayout,
     /// Decoded title art (`MAJLOGO.EGA` logo, `DRAG1.EGA`/`DRAG2.EGA` dragons);
     /// `None` if a file is missing.
@@ -94,10 +94,10 @@ impl Session {
     /// generate a fresh level with the player + creatures. Starts on [`Stage::Title`].
     pub fn load(source_dir: impl AsRef<Path>) -> Result<Self, String> {
         let source_dir = source_dir.as_ref();
-        let tiles = load_terrain_tiles(source_dir, QuickMajikGraphicsMode::Ega)
+        let tiles = load_terrain_tiles(source_dir, QuickMajikGraphicsMode::Vga)
             .map_err(|e| e.to_string())?;
         let sprites =
-            load_pic_sprites(source_dir, QuickMajikGraphicsMode::Ega).map_err(|e| e.to_string())?;
+            load_pic_sprites(source_dir, QuickMajikGraphicsMode::Vga).map_err(|e| e.to_string())?;
         let (tw, th) = tiles
             .first()
             .map(|t| (t.width as u32, t.height as u32))
@@ -309,7 +309,7 @@ impl Session {
 
     /// Top-left map cell of the viewport, keeping the player roughly centred and
     /// clamped to the map bounds.
-    fn viewport_origin(&self) -> (i32, i32) {
+    pub fn viewport_origin(&self) -> (i32, i32) {
         let p = self.game.player();
         let ox = (p.x as i32 - self.layout.cols as i32 / 2)
             .clamp(0, (MAP_WIDTH as i32 - self.layout.cols as i32).max(0));
@@ -413,8 +413,13 @@ impl Session {
             // Actor sprites are drawn on an OPAQUE BLACK background (the original
             // blits the pic tile with a solid black backdrop, not transparently
             // over the terrain): unset sprite pixels paint black, not skipped.
+            // The cell is [0x98b]=20 wide — the sprite's stride pads to
+            // 24; the original never draws the 4 padding columns. The
+            // VGA cell is 23 tall with the 16-row sprite at its top —
+            // 7 rows of headroom below (the original's spacing).
+            let draw_w = (sprite.width as u32).min(self.layout.tile_width) as u16;
             for sy in 0..sprite.height {
-                for sx in 0..sprite.width {
+                for sx in 0..draw_w {
                     let color = sprite
                         .pixel(sx, sy)
                         .map(|c| EGA_PALETTE[c as usize])
