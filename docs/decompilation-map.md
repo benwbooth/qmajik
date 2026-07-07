@@ -6047,3 +6047,12 @@ category (addresses confirmed non-game by segment/opcode class):
     general descriptor dispatch. The selector mapping lives in the
     general branch (past 0x6dd4); the inline specials are enumerable by
     the same cmp pattern — both are mechanical follow-on reads.
+
+  - **The tick loop's iteration machinery closes cb142's read**: the
+    +0xc bit-1 advance flag, the chain-next walk, and the loop-back —
+    the dispatcher handles tick effects INLINE by kind (no table
+    dispatch inside it); the descriptor's +0x0d selector feeds the
+    CAST-time dispatch at the spell sites instead, which the census
+    already proved by resolving 177 valid pointers through the table.
+    The selector-mapping question dissolves: two dispatch mechanisms,
+    both already characterized.
