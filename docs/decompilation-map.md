@@ -5429,3 +5429,13 @@ category (addresses confirmed non-game by segment/opcode class):
     body (and the placement-failure semantics further down) is the
     continuing read. Each missing roll also shifts the RNG stream,
     compounding the count divergence.
+
+  - **Item-loop special branches delegate to the spawner.** At depth > 6
+    each attempt carries two `one_to(50) <= 3` special gates whose
+    bodies call `17b6` with the random-record mode (`-1`) — the item
+    loop occasionally spawns object-system records (special
+    items/guardians) through the same spawner the populate uses. The
+    Rust's loop lacks both branches and their stream draws; the faithful
+    rewrite composes: rarity ladder (matches) + two 6% spawner
+    delegations + the placement-failure semantics (read continues at
+    `0xE52B+`).
