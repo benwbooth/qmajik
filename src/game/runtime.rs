@@ -8754,6 +8754,25 @@ impl Game {
                         // band WADES, and the extra line is the slip.
                         append_status_message(&mut message, "you wade through the pool");
                         append_status_message(&mut message, "your feet slip out from under you!");
+                        // cb6 (`0x2346e`, the drown tick): the immersed
+                        // try to breathe — a gill child spares them; the
+                        // rest take the verified -4 per tick.
+                        let gilled = self.actors[self.player]
+                            .child_effects
+                            .iter()
+                            .any(|effect| effect.kind == 0x0026);
+                        if gilled {
+                            append_status_message(
+                                &mut message,
+                                "fortunately you can breathe liquids!",
+                            );
+                        } else {
+                            append_status_message(
+                                &mut message,
+                                "you are completely immersed, you try to breathe!",
+                            );
+                            self.actors[self.player].hit_points -= 4;
+                        }
                         if self.rng.one_to(10) == 1 {
                             if let Some(item) = self.inventory.pop() {
                                 append_status_message(
