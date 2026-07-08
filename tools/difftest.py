@@ -2715,6 +2715,65 @@ def alloc_338c1_original(orc, inp):
     return [((dx & 0xFFFF) << 4) + (ax & 0xFFFF)] + [orc.r8(off) for off in alloc_338c1_reads(inp)]
 
 
+
+# --- 0x0e18a alloc+fill+insert at actor+0x14 ---
+E18A_ACTOR, E18A_OLD = 0x77400, 0x77500
+
+
+def e18a_gen(lcg):
+    return {"has_old": lcg.range(0, 2), "count": lcg.range(1, 10),
+            "w8": lcg.range(0, 0x100), "w10": lcg.range(0, 0x100),
+            "w12": lcg.range(0, 0x100), "we": lcg.range(0, 0x100),
+            "wa": lcg.range(0, 0x100)}
+
+
+def e18a_args(inp):
+    return [E18A_ACTOR & 0xF, E18A_ACTOR >> 4,
+            inp["w8"], inp["w10"], inp["w12"], inp["we"], inp["wa"]]
+
+
+def e18a_setup(inp):
+    b = 0x513B * 16
+    w = []
+    # free list: one node at ALLOC_A
+    w += _w16(ALLOC_A + 0, 0) + _w16(ALLOC_A + 2, 0)
+    w += _w16(ALLOC_A + 4, 0xAAAA) + _w16(ALLOC_A + 6, 0xBBBB)
+    for o in range(8, 0x14, 2):
+        w += _w16(ALLOC_A + o, 0xEEEE)
+    w += _w16(b + 0x1BE, ALLOC_A & 0xF) + _w16(b + 0x1C0, ALLOC_A >> 4)
+    w += _w16(b + 0x1D8, inp["count"])
+    w += _w16(b + 0x1C8, 0) + _w16(b + 0x1CA, 0)
+    w += _w16(b + 0x1E, 0)
+    # actor head
+    if inp["has_old"]:
+        w += _w16(E18A_ACTOR + 0x14, E18A_OLD & 0xF) + _w16(E18A_ACTOR + 0x16, E18A_OLD >> 4)
+        w += _w16(E18A_OLD + 0, 0x1111) + _w16(E18A_OLD + 2, 0x2222)
+        w += _w16(E18A_OLD + 4, 0x3333) + _w16(E18A_OLD + 6, 0x4444)
+    else:
+        w += _w16(E18A_ACTOR + 0x14, 0) + _w16(E18A_ACTOR + 0x16, 0)
+        w += _w16(E18A_OLD + 0, 0) + _w16(E18A_OLD + 2, 0)
+        w += _w16(E18A_OLD + 4, 0) + _w16(E18A_OLD + 6, 0)
+    return w
+
+
+def e18a_reads(inp):
+    b = 0x513B * 16
+    r = [E18A_ACTOR + o for o in (0x14, 0x15, 0x16, 0x17)]
+    r += [ALLOC_A + o for o in range(0x14)]
+    r += [E18A_OLD + o for o in range(8)]
+    r += [b + o for o in (0x1BE, 0x1BF, 0x1C0, 0x1C1, 0x1D8, 0x1D9)]
+    return r
+
+
+def e18a_original(orc, inp):
+    orc.reset()
+    for off, byte in e18a_setup(inp):
+        orc.w8(off, byte)
+    args = e18a_args(inp)
+    ax, dx = orc.call_far(0x0E18A, [a & 0xFFFF for a in args], cs=0x0E18)
+    return [((dx & 0xFFFF) << 4) + (ax & 0xFFFF)] + [orc.r8(off) for off in e18a_reads(inp)]
+
+
 DESCRIPTORS = [
     {
         "name": "direction->keypad (41d:097d / 0x04B4D) [1:1 parity/mem]",
@@ -3402,6 +3461,19 @@ DESCRIPTORS = [
             "reads": alloc_338c1_reads(inp),
         },
         "run_original": alloc_338c1_original,
+    },
+
+    {
+        "name": "alloc+insert at actor+0x14 (0x0e18a) [1:1 parity/mem, WRITE, far-ptr ret]",
+        "parity": True,
+        "gen": e18a_gen,
+        "mem_row": lambda inp: {
+            "fn": "sub_0e18a",
+            "args": e18a_args(inp),
+            "writes": e18a_setup(inp),
+            "reads": e18a_reads(inp),
+        },
+        "run_original": e18a_original,
     },
 
     {

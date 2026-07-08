@@ -205,6 +205,16 @@ pub fn run(name: &str, mem: &mut Mem, args: &[i64]) -> Option<i64> {
         "sub_337fb" => sub_337fb(mem) as i64,
         "sub_33b32" => sub_33b32(mem) as i64,
         "sub_338c1" => sub_338c1(mem) as i64,
+        "sub_0e18a" => sub_0e18a(
+            mem,
+            args[0] as u16,
+            args[1] as u16,
+            args[2] as u16,
+            args[3] as u16,
+            args[4] as u16,
+            args[5] as u16,
+            args[6] as u16,
+        ) as i64,
         _ => return None,
     })
 }
@@ -959,6 +969,51 @@ pub fn sub_337fb(mem: &mut Mem) -> usize {
     mem.w16(node + 0xe, 0);
     mem.w16(node + 0x10, 0);
     mem.w16(node + 0x12, 0);
+    node
+}
+
+/// `0x0e18a` — allocate a node via [`sub_337fb`], fill fields from args, and
+/// insert it at the head of the list at `actor+0x14`. Args: actor far ptr,
+/// then words for `+0x8`, `+0x10`, `+0x12`, `+0xe`, `+0xa` (sets `+0xc = 0`).
+/// Returns the flat address of the new node (DX:AX).
+pub fn sub_0e18a(
+    mem: &mut Mem,
+    actor_off: u16,
+    actor_seg: u16,
+    w8: u16,
+    w10: u16,
+    w12: u16,
+    w_e: u16,
+    w_a: u16,
+) -> usize {
+    let node = sub_337fb(mem);
+    if node == 0 {
+        return 0;
+    }
+    let node_off = (node & 0xF) as u16;
+    let node_seg = (node >> 4) as u16;
+
+    mem.w16(node + 0x8, w8);
+    mem.w16(node + 0x12, w12);
+    mem.w16(node + 0xe, w_e);
+    mem.w16(node + 0xa, w_a);
+    mem.w16(node + 0x10, w10);
+    mem.w16(node + 0xc, 0);
+
+    let actor = far_flat(actor_off, actor_seg);
+    let old_off = mem.r16(actor + 0x14);
+    let old_seg = mem.r16(actor + 0x16);
+    mem.w16(node + 2, old_seg);
+    mem.w16(node, old_off);
+    mem.w16(node + 6, 0);
+    mem.w16(node + 4, 0);
+    if (old_off | old_seg) != 0 {
+        let old = far_flat(old_off, old_seg);
+        mem.w16(old + 6, node_seg);
+        mem.w16(old + 4, node_off);
+    }
+    mem.w16(actor + 0x16, node_seg);
+    mem.w16(actor + 0x14, node_off);
     node
 }
 
