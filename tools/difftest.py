@@ -2575,6 +2575,146 @@ def cc06_original(orc, inp):
 
 
 
+
+# --- 0x337fb / 0x33b32 free-list allocators (keep list non-empty; no malloc) ---
+ALLOC_A, ALLOC_B = 0x77000, 0x77100  # two nodes on free list
+
+
+def alloc_gen(lcg):
+    return {"n": lcg.range(1, 3), "count": lcg.range(1, 20),
+            "junk": lcg.range(0, 0xFFFF)}
+
+
+def alloc_337fb_setup(inp):
+    b = 0x513B * 16
+    w = []
+    n = inp["n"]
+    # chain ALLOC_A -> ALLOC_B -> null (or just A)
+    w += _w16(ALLOC_A + 0, (ALLOC_B & 0xF) if n > 1 else 0)
+    w += _w16(ALLOC_A + 2, (ALLOC_B >> 4) if n > 1 else 0)
+    w += _w16(ALLOC_A + 4, 0xAAAA) + _w16(ALLOC_A + 6, 0xBBBB)
+    for o in range(8, 0x14, 2):
+        w += _w16(ALLOC_A + o, inp["junk"] & 0xFFFF)
+    if n > 1:
+        w += _w16(ALLOC_B + 0, 0) + _w16(ALLOC_B + 2, 0)
+        w += _w16(ALLOC_B + 4, ALLOC_A & 0xF) + _w16(ALLOC_B + 6, ALLOC_A >> 4)
+        for o in range(8, 0x14, 2):
+            w += _w16(ALLOC_B + o, (inp["junk"] ^ 0x1111) & 0xFFFF)
+    w += _w16(b + 0x1BE, ALLOC_A & 0xF) + _w16(b + 0x1C0, ALLOC_A >> 4)
+    w += _w16(b + 0x1D8, inp["count"])
+    # 34233 source list empty so refill is no-op if somehow called
+    w += _w16(b + 0x1C8, 0) + _w16(b + 0x1CA, 0)
+    w += _w16(b + 0x1E, 0)
+    return w
+
+
+def alloc_337fb_reads(inp):
+    b = 0x513B * 16
+    r = [b + o for o in (0x1BE, 0x1BF, 0x1C0, 0x1C1, 0x1D8, 0x1D9)]
+    for base in (ALLOC_A, ALLOC_B):
+        r += [base + o for o in range(0x14)]
+    return r
+
+
+def alloc_337fb_original(orc, inp):
+    orc.reset()
+    for off, byte in alloc_337fb_setup(inp):
+        orc.w8(off, byte)
+    ax, dx = orc.call_far(0x337FB, [], cs=0x337F)
+    return [((dx & 0xFFFF) << 4) + (ax & 0xFFFF)] + [orc.r8(off) for off in alloc_337fb_reads(inp)]
+
+
+def alloc_33b32_setup(inp):
+    b = 0x513B * 16
+    w = []
+    n = inp["n"]
+    w += _w16(ALLOC_A + 0, (ALLOC_B & 0xF) if n > 1 else 0)
+    w += _w16(ALLOC_A + 2, (ALLOC_B >> 4) if n > 1 else 0)
+    w += _w16(ALLOC_A + 4, 0xAAAA) + _w16(ALLOC_A + 6, 0xBBBB)
+    for o in range(8, 0x18):
+        w += [(ALLOC_A + o, (inp["junk"] + o) & 0xFF)]
+    if n > 1:
+        w += _w16(ALLOC_B + 0, 0) + _w16(ALLOC_B + 2, 0)
+        w += _w16(ALLOC_B + 4, ALLOC_A & 0xF) + _w16(ALLOC_B + 6, ALLOC_A >> 4)
+        for o in range(8, 0x18):
+            w += [(ALLOC_B + o, (inp["junk"] + o + 3) & 0xFF)]
+    w += _w16(b + 0x1C2, ALLOC_A & 0xF) + _w16(b + 0x1C4, ALLOC_A >> 4)
+    w += _w16(b + 0x1DA, inp["count"])
+    w += _w16(b + 0x1CC, 0) + _w16(b + 0x1CE, 0)
+    w += _w16(b + 0x1B2, 0)
+    return w
+
+
+def alloc_33b32_reads(inp):
+    b = 0x513B * 16
+    r = [b + o for o in (0x1C2, 0x1C3, 0x1C4, 0x1C5, 0x1DA, 0x1DB)]
+    for base in (ALLOC_A, ALLOC_B):
+        r += [base + o for o in range(0x18)]
+    return r
+
+
+def alloc_33b32_original(orc, inp):
+    orc.reset()
+    for off, byte in alloc_33b32_setup(inp):
+        orc.w8(off, byte)
+    ax, dx = orc.call_far(0x33B32, [], cs=0x33B3)
+    return [((dx & 0xFFFF) << 4) + (ax & 0xFFFF)] + [orc.r8(off) for off in alloc_33b32_reads(inp)]
+
+
+
+# --- 0x338c1 large actor alloc from 1d0 (free-list path; needs +0x14 buffer) ---
+ALLOC_BUF_A, ALLOC_BUF_B = 0x77200, 0x77300
+
+
+def alloc_338c1_setup(inp):
+    b = 0x513B * 16
+    w = []
+    n = inp["n"]
+    w += _w16(ALLOC_A + 0, (ALLOC_B & 0xF) if n > 1 else 0)
+    w += _w16(ALLOC_A + 2, (ALLOC_B >> 4) if n > 1 else 0)
+    w += _w16(ALLOC_A + 4, 0xAAAA) + _w16(ALLOC_A + 6, 0xBBBB)
+    # secondary buffer at +0x14
+    w += _w16(ALLOC_A + 0x14, ALLOC_BUF_A & 0xF) + _w16(ALLOC_A + 0x16, ALLOC_BUF_A >> 4)
+    for o in range(0x1C):
+        w += [(ALLOC_BUF_A + o, (inp["junk"] + o) & 0xFF)]
+    # junk other fields
+    for o in (0x8, 0xa, 0xc, 0xe, 0x10, 0x12, 0x18, 0x1a, 0x1c, 0x1e, 0x20, 0x22, 0x24):
+        w += _w16(ALLOC_A + o, inp["junk"] & 0xFFFF)
+    for o in (0x26, 0x28, 0x29, 0x2b, 0x2c, 0x2d, 0x2e, 0x2f, 0x30):
+        w += [(ALLOC_A + o, (inp["junk"] >> 8) & 0xFF)]
+    if n > 1:
+        w += _w16(ALLOC_B + 0, 0) + _w16(ALLOC_B + 2, 0)
+        w += _w16(ALLOC_B + 4, ALLOC_A & 0xF) + _w16(ALLOC_B + 6, ALLOC_A >> 4)
+        w += _w16(ALLOC_B + 0x14, ALLOC_BUF_B & 0xF) + _w16(ALLOC_B + 0x16, ALLOC_BUF_B >> 4)
+        for o in range(0x1C):
+            w += [(ALLOC_BUF_B + o, (inp["junk"] + o + 5) & 0xFF)]
+    w += _w16(b + 0x1D0, ALLOC_A & 0xF) + _w16(b + 0x1D2, ALLOC_A >> 4)
+    w += _w16(b + 0x1DC, inp["count"])
+    # 33fdb source empty
+    w += _w16(b + 0x1D4, 0) + _w16(b + 0x1D6, 0)
+    w += _w16(b + 0x1B6, 0)
+    return w
+
+
+def alloc_338c1_reads(inp):
+    b = 0x513B * 16
+    r = [b + o for o in (0x1D0, 0x1D1, 0x1D2, 0x1D3, 0x1DC, 0x1DD)]
+    for base in (ALLOC_A, ALLOC_B):
+        r += [base + o for o in list(range(0x20)) + [0x20, 0x21, 0x22, 0x23, 0x24, 0x25,
+             0x26, 0x28, 0x29, 0x2b, 0x2c, 0x2d, 0x2e, 0x2f, 0x30]]
+    for base in (ALLOC_BUF_A, ALLOC_BUF_B):
+        r += [base + o for o in range(0x1C)]
+    return r
+
+
+def alloc_338c1_original(orc, inp):
+    orc.reset()
+    for off, byte in alloc_338c1_setup(inp):
+        orc.w8(off, byte)
+    ax, dx = orc.call_far(0x338C1, [], cs=0x338C)
+    return [((dx & 0xFFFF) << 4) + (ax & 0xFFFF)] + [orc.r8(off) for off in alloc_338c1_reads(inp)]
+
+
 DESCRIPTORS = [
     {
         "name": "direction->keypad (41d:097d / 0x04B4D) [1:1 parity/mem]",
@@ -3224,6 +3364,44 @@ DESCRIPTORS = [
             "reads": cc06_reads(inp),
         },
         "run_original": cc06_original,
+    },
+
+    {
+        "name": "alloc from 1be free list (0x337fb) [1:1 parity/mem, WRITE, far-ptr ret]",
+        "parity": True,
+        "gen": alloc_gen,
+        "mem_row": lambda inp: {
+            "fn": "sub_337fb",
+            "args": [],
+            "writes": alloc_337fb_setup(inp),
+            "reads": alloc_337fb_reads(inp),
+        },
+        "run_original": alloc_337fb_original,
+    },
+    {
+        "name": "alloc from 1c2 free list (0x33b32) [1:1 parity/mem, WRITE, far-ptr ret]",
+        "parity": True,
+        "gen": alloc_gen,
+        "mem_row": lambda inp: {
+            "fn": "sub_33b32",
+            "args": [],
+            "writes": alloc_33b32_setup(inp),
+            "reads": alloc_33b32_reads(inp),
+        },
+        "run_original": alloc_33b32_original,
+    },
+
+    {
+        "name": "alloc large actor from 1d0 (0x338c1) [1:1 parity/mem, WRITE, far-ptr ret]",
+        "parity": True,
+        "gen": alloc_gen,
+        "mem_row": lambda inp: {
+            "fn": "sub_338c1",
+            "args": [],
+            "writes": alloc_338c1_setup(inp),
+            "reads": alloc_338c1_reads(inp),
+        },
+        "run_original": alloc_338c1_original,
     },
 
     {

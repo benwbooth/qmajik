@@ -202,6 +202,9 @@ pub fn run(name: &str, mem: &mut Mem, args: &[i64]) -> Option<i64> {
             args[3] as u16,
         ) as i64,
         "sub_0cc06" => sub_0cc06(mem, args[0] as i16, args[1] as i16) as i64,
+        "sub_337fb" => sub_337fb(mem) as i64,
+        "sub_33b32" => sub_33b32(mem) as i64,
+        "sub_338c1" => sub_338c1(mem) as i64,
         _ => return None,
     })
 }
@@ -914,6 +917,175 @@ pub fn sub_34107(mem: &mut Mem) -> i16 {
 /// `0x1c8`/`0x1be` and active-node reference field `+0x0e`.
 pub fn sub_34233(mem: &mut Mem) -> i16 {
     sub_requeue_by_pointer(mem, 0x1c8, 0x1e, 0x1be, 0x1d8, 0x0e)
+}
+
+/// `0x337fb` — allocate a 0x14-byte object node from the free list at
+/// `513b:0x1be` (count `513b:0x1d8`). If the list is empty, call
+/// [`sub_34233`] to refill; if still empty the original mallocs (not
+/// exercised — keep the free list non-empty in fixtures). Zeros the node's
+/// link/key fields and returns the flat address of the node (DX:AX).
+pub fn sub_337fb(mem: &mut Mem) -> usize {
+    let mut off = mem.r16(seg513b(0x1be));
+    let mut seg = mem.r16(seg513b(0x1c0));
+    if (off | seg) == 0 {
+        sub_34233(mem);
+        off = mem.r16(seg513b(0x1be));
+        seg = mem.r16(seg513b(0x1c0));
+        if (off | seg) == 0 {
+            // malloc / error path — return 0 in Mem fixtures
+            return 0;
+        }
+    }
+    let node = far_flat(off, seg);
+    let next_off = mem.r16(node);
+    let next_seg = mem.r16(node + 2);
+    mem.w16(seg513b(0x1c0), next_seg);
+    mem.w16(seg513b(0x1be), next_off);
+    if (next_off | next_seg) != 0 {
+        let next = far_flat(next_off, next_seg);
+        mem.w16(next + 6, 0);
+        mem.w16(next + 4, 0);
+    }
+    let count = mem.r16(seg513b(0x1d8));
+    mem.w16(seg513b(0x1d8), count.wrapping_sub(1));
+
+    mem.w16(node + 2, 0);
+    mem.w16(node, 0);
+    mem.w16(node + 6, 0);
+    mem.w16(node + 4, 0);
+    mem.w16(node + 8, 0);
+    mem.w16(node + 0xa, 0);
+    mem.w16(node + 0xc, 0);
+    mem.w16(node + 0xe, 0);
+    mem.w16(node + 0x10, 0);
+    mem.w16(node + 0x12, 0);
+    node
+}
+
+/// `0x33b32` — allocate a 0x18-byte actor-ish node from the free list at
+/// `513b:0x1c2` (count `513b:0x1da`). If empty, call [`sub_34107`] to refill.
+/// Malloc path not exercised. Returns flat address of the zeroed node.
+pub fn sub_33b32(mem: &mut Mem) -> usize {
+    let mut off = mem.r16(seg513b(0x1c2));
+    let mut seg = mem.r16(seg513b(0x1c4));
+    if (off | seg) == 0 {
+        sub_34107(mem);
+        off = mem.r16(seg513b(0x1c2));
+        seg = mem.r16(seg513b(0x1c4));
+        if (off | seg) == 0 {
+            return 0;
+        }
+    }
+    let node = far_flat(off, seg);
+    let next_off = mem.r16(node);
+    let next_seg = mem.r16(node + 2);
+    mem.w16(seg513b(0x1c4), next_seg);
+    mem.w16(seg513b(0x1c2), next_off);
+    if (next_off | next_seg) != 0 {
+        let next = far_flat(next_off, next_seg);
+        mem.w16(next + 6, 0);
+        mem.w16(next + 4, 0);
+    }
+    let count = mem.r16(seg513b(0x1da));
+    mem.w16(seg513b(0x1da), count.wrapping_sub(1));
+
+    mem.w16(node + 2, 0);
+    mem.w16(node, 0);
+    mem.w16(node + 6, 0);
+    mem.w16(node + 4, 0);
+    mem.w16(node + 8, 0);
+    mem.w8(node + 0xa, 0);
+    mem.w8(node + 0xb, 0);
+    mem.w8(node + 0xc, 0);
+    mem.w8(node + 0xd, 0);
+    mem.w8(node + 0xe, 0);
+    mem.w8(node + 0xf, 0);
+    mem.w16(node + 0x10, 0);
+    mem.w8(node + 0x12, 0);
+    mem.w8(node + 0x13, 0);
+    mem.w16(node + 0x16, 0);
+    mem.w16(node + 0x14, 0);
+    node
+}
+
+/// `0x338c1` — allocate a large actor node from the free list at `513b:0x1d0`
+/// (count `513b:0x1dc`). If empty, call [`sub_33fdb`] to refill; malloc path
+/// not exercised. The free-list node must already carry a valid secondary
+/// buffer far ptr at `+0x14` (zeroed by this fn). Returns flat node address.
+pub fn sub_338c1(mem: &mut Mem) -> usize {
+    let mut off = mem.r16(seg513b(0x1d0));
+    let mut seg = mem.r16(seg513b(0x1d2));
+    if (off | seg) == 0 {
+        sub_33fdb(mem);
+        off = mem.r16(seg513b(0x1d0));
+        seg = mem.r16(seg513b(0x1d2));
+        if (off | seg) == 0 {
+            return 0;
+        }
+    }
+    let node_off = off;
+    let node_seg = seg;
+    let node = far_flat(off, seg);
+    let next_off = mem.r16(node);
+    let next_seg = mem.r16(node + 2);
+    mem.w16(seg513b(0x1d2), next_seg);
+    mem.w16(seg513b(0x1d0), next_off);
+    if (next_off | next_seg) != 0 {
+        let next = far_flat(next_off, next_seg);
+        mem.w16(next + 6, 0);
+        mem.w16(next + 4, 0);
+    }
+    let count = mem.r16(seg513b(0x1dc));
+    mem.w16(seg513b(0x1dc), count.wrapping_sub(1));
+
+    // zero node fields (free-list path joins malloc path here)
+    mem.w16(node + 2, 0);
+    mem.w16(node, 0);
+    mem.w16(node + 6, 0);
+    mem.w16(node + 4, 0);
+    mem.w16(node + 0xa, 0);
+    mem.w16(node + 0x8, 0);
+    mem.w16(node + 0x24, 0);
+    mem.w8(node + 0x26, 0);
+    mem.w8(node + 0x28, 0);
+    mem.w8(node + 0x29, 0);
+    mem.w8(node + 0x2e, 0);
+    mem.w8(node + 0x2b, 0);
+    mem.w8(node + 0x2c, 0);
+    mem.w16(node + 0xe, 0);
+    mem.w16(node + 0xc, 0);
+    mem.w16(node + 0x12, 0);
+    mem.w16(node + 0x10, 0);
+    mem.w16(node + 0x1a, 0);
+    mem.w16(node + 0x18, 0);
+    mem.w16(node + 0x1e, 0);
+    mem.w16(node + 0x1c, 0);
+    mem.w16(node + 0x22, 0);
+    mem.w16(node + 0x20, 0);
+    mem.w8(node + 0x2d, 0);
+    mem.w8(node + 0x2f, 0);
+    mem.w8(node + 0x30, 0);
+
+    let buf_off = mem.r16(node + 0x14);
+    let buf_seg = mem.r16(node + 0x16);
+    if (buf_off | buf_seg) != 0 {
+        let buf = far_flat(buf_off, buf_seg);
+        for o in 0u16..=0xd {
+            mem.w8(buf + usize::from(o), 0);
+        }
+        mem.w16(buf + 0xe, 0);
+        mem.w16(buf + 0x10, 0);
+        mem.w8(buf + 0x12, 0);
+        mem.w8(buf + 0x13, 0);
+        mem.w16(buf + 0x16, 0);
+        mem.w16(buf + 0x14, 0);
+        mem.w8(buf + 0x19, 0);
+        mem.w8(buf + 0x18, 0);
+        mem.w8(buf + 0x1a, 0);
+        mem.w8(buf + 0x1b, 0);
+    }
+    // return DX:AX = original node seg:off (before zeroing next — still same)
+    far_flat(node_off, node_seg)
 }
 
 /// `0x0bac8` — detach a map-cell record from its linked list, update the
