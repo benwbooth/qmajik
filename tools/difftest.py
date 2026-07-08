@@ -1949,6 +1949,137 @@ def c4_original(orc, inp):
     return [ax & 0xFFFF] + [orc.r8(off) for off in c4_reads(inp)]
 
 
+
+# --- 0x0c382 clear cell actor-list chain (via 33eae) ---
+C382_GRID, C382_TABLE, C382_HEAD = 0x71000, 0x71800, 0x71900
+
+
+def c382_gen(lcg):
+    return {"row": lcg.range(0, 4), "col": lcg.range(0, 4),
+            "idx": lcg.range(0, 5), "has_head": lcg.range(0, 2)}
+
+
+def c382_setup(inp):
+    b4057 = 0x4057 * 16
+    b40ac = 0x40AC * 16
+    b513b = 0x513B * 16
+    w = []
+    w += _w16(b4057 + 0x108, 0x0000) + _w16(b4057 + 0x10A, 0x7100)
+    cell = C382_GRID + inp["row"] * 0x190 + inp["col"] * 8
+    w += _w16(cell, inp["idx"])
+    w += _w16(b40ac + 0x0A, 0x0800) + _w16(b40ac + 0x0C, 0x7100)
+    entry = C382_TABLE + inp["idx"] * 4
+    if inp["idx"] and inp["has_head"]:
+        w += _w16(entry, 0x0900) + _w16(entry + 2, 0x7100)
+        # head already marked at +0x10 so 33eae returns immediately
+        w += _w16(C382_HEAD + 0, 0) + _w16(C382_HEAD + 2, 0)
+        w += _w16(C382_HEAD + 0x10, 0x80)
+        w += _w16(C382_HEAD + 0x14, 0) + _w16(C382_HEAD + 0x16, 0)
+    else:
+        w += _w16(entry, 0) + _w16(entry + 2, 0)
+        w += _w16(C382_HEAD + 0x10, 0x80)
+    w += _w16(b513b + 0x1CC, 0) + _w16(b513b + 0x1CE, 0)
+    w += _w16(b513b + 0x1B2, 0)
+    w += _w16(b513b + 0x1C8, 0) + _w16(b513b + 0x1CA, 0)
+    w += _w16(b513b + 0x1E, 0)
+    return w
+
+
+def c382_reads(inp):
+    cell = C382_GRID + inp["row"] * 0x190 + inp["col"] * 8
+    entry = C382_TABLE + inp["idx"] * 4
+    r = [cell, cell + 1, entry, entry + 1, entry + 2, entry + 3]
+    r += [C382_HEAD + o for o in (0, 1, 2, 3, 0x10, 0x11, 0x14, 0x15, 0x16, 0x17)]
+    b513b = 0x513B * 16
+    r += [b513b + o for o in (0x1CC, 0x1CD, 0x1CE, 0x1CF, 0x1B2, 0x1B3)]
+    return r
+
+
+def c382_original(orc, inp):
+    orc.reset()
+    for off, byte in c382_setup(inp):
+        orc.w8(off, byte)
+    ax, _dx = orc.call_far(0x0C382, [inp["row"] & 0xFFFF, inp["col"] & 0xFFFF], cs=0x0C38)
+    return [ax & 0xFFFF] + [orc.r8(off) for off in c382_reads(inp)]
+
+
+# --- 0x06eb5 detach continuation-span + free via 33f57 ---
+EB5_ACTOR, EB5_NODE, EB5_PREV, EB5_NEXT, EB5_MID = 0x72000, 0x72100, 0x72200, 0x72300, 0x72400
+
+
+def eb5_gen(lcg):
+    return {"mode": lcg.range(0, 6),  # 0 null actor, 1 actor freed, 2 null node,
+            # 3 node freed, 4 single, 5 span-of-2
+            "actor_points": lcg.range(0, 2)}
+
+
+def eb5_args(inp):
+    mode = inp["mode"]
+    if mode == 0:
+        return [0, 0, 0x0100, 0x7200]
+    if mode == 2:
+        return [0x0000, 0x7200, 0, 0]
+    return [0x0000, 0x7200, 0x0100, 0x7200]
+
+
+def eb5_setup(inp):
+    b513b = 0x513B * 16
+    w = []
+    mode = inp["mode"]
+    # actor
+    actor_flag = 0x80 if mode == 1 else 0x0001
+    w += _w16(EB5_ACTOR + 0x10, actor_flag)
+    if inp["actor_points"] and mode not in (0, 2, 3):
+        w += _w16(EB5_ACTOR + 0x14, 0x0100) + _w16(EB5_ACTOR + 0x16, 0x7200)
+    else:
+        w += _w16(EB5_ACTOR + 0x14, 0x9999) + _w16(EB5_ACTOR + 0x16, 0x8888)
+    # node(s)
+    node_flag = 0x80 if mode == 3 else 0x0000
+    if mode == 5:
+        # span: NODE (cont bit) -> MID (end) -> NEXT
+        w += _w16(EB5_NODE + 0, 0x0400) + _w16(EB5_NODE + 2, 0x7200)  # -> MID
+        w += _w16(EB5_NODE + 4, 0x0200) + _w16(EB5_NODE + 6, 0x7200)  # <- PREV
+        w += _w16(EB5_NODE + 0xC, 0x0001)  # continuation
+        w += _w16(EB5_MID + 0, 0x0300) + _w16(EB5_MID + 2, 0x7200)  # -> NEXT
+        w += _w16(EB5_MID + 4, 0x0100) + _w16(EB5_MID + 6, 0x7200)
+        w += _w16(EB5_MID + 0xC, 0x0000)
+    else:
+        w += _w16(EB5_NODE + 0, 0x0300) + _w16(EB5_NODE + 2, 0x7200)
+        w += _w16(EB5_NODE + 4, 0x0200) + _w16(EB5_NODE + 6, 0x7200)
+        w += _w16(EB5_NODE + 0xC, node_flag)
+        w += _w16(EB5_MID + 0, 0) + _w16(EB5_MID + 2, 0)
+        w += _w16(EB5_MID + 4, 0) + _w16(EB5_MID + 6, 0)
+        w += _w16(EB5_MID + 0xC, 0)
+    # neighbors
+    w += _w16(EB5_PREV + 0, 0xAAAA) + _w16(EB5_PREV + 2, 0xBBBB)
+    w += _w16(EB5_PREV + 4, 0xCCCC) + _w16(EB5_PREV + 6, 0xDDDD)
+    w += _w16(EB5_NEXT + 0, 0x1111) + _w16(EB5_NEXT + 2, 0x2222)
+    w += _w16(EB5_NEXT + 4, 0x3333) + _w16(EB5_NEXT + 6, 0x4444)
+    # 33f57 free list
+    w += _w16(b513b + 0x1C8, 0) + _w16(b513b + 0x1CA, 0)
+    w += _w16(b513b + 0x1E, 0)
+    return w
+
+
+def eb5_reads(inp):
+    b513b = 0x513B * 16
+    r = [EB5_ACTOR + o for o in (0x10, 0x11, 0x14, 0x15, 0x16, 0x17)]
+    for base in (EB5_NODE, EB5_MID, EB5_PREV, EB5_NEXT):
+        r += [base + o for o in range(8)]
+        r += [base + 0xC, base + 0xD]
+    r += [b513b + o for o in (0x1C8, 0x1C9, 0x1CA, 0x1CB, 0x1E, 0x1F)]
+    return r
+
+
+def eb5_original(orc, inp):
+    orc.reset()
+    for off, byte in eb5_setup(inp):
+        orc.w8(off, byte)
+    args = eb5_args(inp)
+    ax, _dx = orc.call_far(0x06EB5, [a & 0xFFFF for a in args], cs=0x06EB)
+    return [ax & 0xFFFF] + [orc.r8(off) for off in eb5_reads(inp)]
+
+
 DESCRIPTORS = [
     {
         "name": "direction->keypad (41d:097d / 0x04B4D) [1:1 parity/mem]",
@@ -2473,6 +2604,31 @@ DESCRIPTORS = [
             "reads": c4_reads(inp),
         },
         "run_original": c4_original,
+    },
+
+    {
+        "name": "clear cell actor chain (0x0c382) [1:1 parity/mem, WRITE]",
+        "parity": True,
+        "gen": c382_gen,
+        "mem_row": lambda inp: {
+            "fn": "sub_0c382",
+            "args": [inp["row"] & 0xFFFF, inp["col"] & 0xFFFF],
+            "writes": c382_setup(inp),
+            "reads": c382_reads(inp),
+        },
+        "run_original": c382_original,
+    },
+    {
+        "name": "detach span + free (0x06eb5) [1:1 parity/mem, WRITE]",
+        "parity": True,
+        "gen": eb5_gen,
+        "mem_row": lambda inp: {
+            "fn": "sub_06eb5",
+            "args": eb5_args(inp),
+            "writes": eb5_setup(inp),
+            "reads": eb5_reads(inp),
+        },
+        "run_original": eb5_original,
     },
 
     {

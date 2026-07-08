@@ -174,6 +174,14 @@ pub fn run(name: &str, mem: &mut Mem, args: &[i64]) -> Option<i64> {
         ) as i64,
         "sub_33eae" => sub_33eae(mem, args[0] as u16, args[1] as u16) as i64,
         "sub_0c4e2" => sub_0c4e2(mem, args[0] as i16, args[1] as i16) as i64,
+        "sub_0c382" => sub_0c382(mem, args[0] as i16, args[1] as i16) as i64,
+        "sub_06eb5" => sub_06eb5(
+            mem,
+            args[0] as u16,
+            args[1] as u16,
+            args[2] as u16,
+            args[3] as u16,
+        ) as i64,
         _ => return None,
     })
 }
@@ -1374,6 +1382,108 @@ pub fn sub_0c4e2(mem: &mut Mem, row: i16, col: i16) -> i16 {
     mem.w16(entry + 2, 0);
     mem.w16(entry, 0);
     mem.w16(cell + 4, 0);
+    0
+}
+
+/// `0x0c382` — clear the actor-list chain on map cell `(row, col)`. If cell
+/// word `+0` is non-zero, call [`sub_33eae`] on the list head at
+/// `deref[40ac:0xa] + index*4`, then zero that head and the cell's `+0`.
+/// Returns 0. (Sibling of [`sub_0c4e2`], which uses `+0x4` / `40ac:0x12` /
+/// [`sub_33f57`].)
+pub fn sub_0c382(mem: &mut Mem, row: i16, col: i16) -> i16 {
+    let grid = mem.r_far(seg4057(0x108));
+    let cell = grid
+        .wrapping_add((row as u16 as usize).wrapping_mul(0x190))
+        .wrapping_add((col as u16 as usize) * 8);
+    let idx = mem.r16(cell);
+    if idx == 0 {
+        return 0;
+    }
+    let table = mem.r_far(seg40ac(0xa));
+    let entry = table.wrapping_add(usize::from(idx.wrapping_mul(4)));
+    let head_off = mem.r16(entry);
+    let head_seg = mem.r16(entry + 2);
+    sub_33eae(mem, head_off, head_seg);
+    mem.w16(entry + 2, 0);
+    mem.w16(entry, 0);
+    mem.w16(cell, 0);
+    0
+}
+
+/// `0x06eb5` — detach a continuation-span of nodes from an actor's child list
+/// and free it via [`sub_33f57`]. Args: actor far ptr, node far ptr. Returns 1
+/// if the actor is null/already-freed (`+0x10==0x80`) or the node is already
+/// freed (`+0xc==0x80`); returns 0 on success or if the node arg is null.
+pub fn sub_06eb5(
+    mem: &mut Mem,
+    actor_off: u16,
+    actor_seg: u16,
+    node_off: u16,
+    node_seg: u16,
+) -> i16 {
+    if (actor_off | actor_seg) == 0 {
+        return 1;
+    }
+    let actor = far_flat(actor_off, actor_seg);
+    if mem.r16(actor + 0x10) == 0x80 {
+        return 1;
+    }
+    if (node_off | node_seg) == 0 {
+        return 0;
+    }
+    if mem.r16(far_flat(node_off, node_seg) + 0xc) == 0x80 {
+        return 1;
+    }
+
+    // Walk continuation chain (flag +0xc bit 0) to find span end.
+    let start_off = node_off;
+    let start_seg = node_seg;
+    let mut end_off = node_off;
+    let mut end_seg = node_seg;
+    loop {
+        let end = far_flat(end_off, end_seg);
+        if (mem.r16(end + 0xc) & 1) == 0 {
+            break;
+        }
+        let next_off = mem.r16(end);
+        let next_seg = mem.r16(end + 2);
+        if (next_off | next_seg) == 0 {
+            break;
+        }
+        end_off = next_off;
+        end_seg = next_seg;
+    }
+
+    let start = far_flat(start_off, start_seg);
+    let end = far_flat(end_off, end_seg);
+
+    // Unlink span: prev.next = end.next; end.next.prev = start.prev
+    let prev_off = mem.r16(start + 4);
+    let prev_seg = mem.r16(start + 6);
+    if (prev_off | prev_seg) != 0 {
+        let prev = far_flat(prev_off, prev_seg);
+        mem.w16(prev + 2, mem.r16(end + 2));
+        mem.w16(prev, mem.r16(end));
+    }
+    let next_off = mem.r16(end);
+    let next_seg = mem.r16(end + 2);
+    if (next_off | next_seg) != 0 {
+        let next = far_flat(next_off, next_seg);
+        mem.w16(next + 6, prev_seg);
+        mem.w16(next + 4, prev_off);
+    }
+
+    // If actor's +0x14 child head points at span start, advance it.
+    if mem.r16(actor + 0x16) == start_seg && mem.r16(actor + 0x14) == start_off {
+        mem.w16(actor + 0x16, next_seg);
+        mem.w16(actor + 0x14, next_off);
+    }
+
+    mem.w16(end + 2, 0);
+    mem.w16(end, 0);
+    mem.w16(start + 6, 0);
+    mem.w16(start + 4, 0);
+    sub_33f57(mem, start_off, start_seg);
     0
 }
 
