@@ -125,6 +125,24 @@ nix-shell -p 'python3.withPackages(ps: [ps.unicorn])' --run 'python3 tools/difft
 
 ## Open findings (discrepancies to differential-verify)
 
+- **Frost cb45 (SUSPECTED bug, same pattern as poison).** The port's cb45 does
+  `hit_points -= (m - m/4 - 1)`. But `m - m/4 - 1` at `0x2C359` is the frost
+  TICK's magnitude DECAY — the tick fn `0x2c2f2` writes it to `[child+0x12]`
+  (the ongoing-cold magnitude) or removes the child when ≤2, and deals its
+  actual damage via a SEPARATE percentage formula (mul/div-100/sub-hp at
+  0x2C3E9..0x2C41A, using the `2bd6:14fc` resistance like poison). So the port
+  took the tick's decay formula and mis-applied it as one-time HP damage. Needs
+  the same treatment as poison: find cb45's real dispatch, decode the true
+  formula, differential-verify, fix.
+
+- **SYSTEMIC: the effect-applier formulas are suspect.** Poison was decoded from
+  a wrong memory note (die vs resistance-percentage — FIXED). Frost shows the
+  same smell. The whole cb-family applier layer (frost/fire/smoke/acid/fumes/
+  burn/…) likely has misattributed formulas and should be systematically
+  differential-verified against the tick/applier originals. High-value: these
+  are live damage numbers.
+
+
 - **Pain applier `0x247b2` vs poison-tick formula.** The port's poison tick uses
   `(mag/5 + 1) * one_to(20) + 1`. But `0x247b2` disassembles to a PERCENTAGE
   form `(mag/5 + 1) * (100 - si) / 100` (idiv 5, inc, then × (100−si) ÷ 100 at
