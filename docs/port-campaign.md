@@ -65,8 +65,15 @@ Each is a focused ~1-hour adapter; done with fresh context, one per turn.
   (0x14 if visibility 0x41d:0xea1 returns 0) − avoidance. Clamp: ≤5→6, >95→95.
 - Predicate: `hit iff one_to(100) < clamped_threshold`. Pin T by: stub one_to
   → R; original hits at R=T−1, misses at R=T.
-- Remaining: stub effect_score (key by actor+code), find_child→0, 0x41d:1753→0,
-  0x41d:0xea1→visible, one_to→R; set up attacker/defender actors; diff.
+- Branch flags (verified): `or dx,ax` after each find_child tests the returned
+  FAR POINTER for null, so the stub must set BOTH AX=0 AND DX=0 to reach compute.
+  Also stub `3625:1249` (head-pair setup before find_child(0x4b)) → es:bx to a
+  zeroed scratch so its field reads are 0.
+- Remaining (6 stubs): effect_score (2bd6:2296, key by actor+code), find_child
+  (041d:2648 → AX=DX=0), item-walker (0x41d:1753 → AX=0), visibility (0x41d:0xea1
+  → AX=1), 3625:1249 → zeroed es:bx, one_to (074e:0573 → R). Actors need a body
+  ptr at +0x14 (zeroed body ok, base 0) and null loadout at +0x1c. Diff the
+  hit(1)/miss(0) return at R=T−1 (hit) and R=T (miss).
 
 ## Process to verify one function
 
