@@ -261,7 +261,7 @@ to the melee/turn orchestrators (run both worlds, identical RNG seed, diff state
 | frost-tick damage (cb45) | 2bd6:0592 (0x2C2F2) | ✅ 3000/3000 — base=m−m/4−1 (≤2→remove, no dmg); dmg=base−base·si/100, si=min(90,res·mult). Port's common case (no resist) is CORRECT; minor gaps: resistance/decay/base≤2/.max(1) |
 | fire-tick damage (cb104) | 2bd6:0458 (0x2C1B8) | ✅ 2000/2000 — m−m·si/100, si=min(90,res·mult). Port's common case CORRECT (minor resistance gap) |
 | smoke tick (cb18) | 2bd6:06e5 (0x2C445) | ✅ 200/200 — plain m/4, NO resistance. Port CORRECT (minor `.max(1)` edge for m<4). cb19/20 = m/2, m/3 same family |
-| status-apply attach (cb36) | 2f51:0725 (0x2FC35) | ✅ 27/27 KIND + 27/27 MAGNITUDE — cb36 attaches child_kind==descriptor[+0x15] AND magnitude==port's flag transform (raw/negate 0x80/÷10+1 0x40) for every real descriptor. Status-apply attach VERIFIED faithful on both dimensions vs the original bytes |
+| status-apply (cb36) | 2f51:0725 (0x2FC35) | ✅ 3 dims — KIND 27/27 (==desc[+0x15]), MAGNITUDE 27/27 (flag transform), TIMER delay = desc[+0x19]·triggering (port reads +0x19, same formula + selectors 0x8e/0xae). Status-apply layer VERIFIED faithful vs the original bytes |
 
 Target order (from the census gap + RE'd-not-ported lists, by call frequency):
 the RNG family (done) → combat formulas (divisor 0x3547A, hit chance, damage) →
