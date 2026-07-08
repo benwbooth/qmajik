@@ -15,6 +15,29 @@ claim or a port. Plus 8 far-ptr-dispatched functions (0x05f90, 0x09c43, 0x0df97,
 NEARLY complete (cb98/cb99 ported this session), with ~6 live cb leads + the
 far-ptr set as the honest remaining verification. NOT a clean 100%.
 
+## HONEST remaining tail (accurate gap disposition, this session)
+
+After rigorous disposition of the 39 census gaps:
+- **13 truly dead** (no far-ptr AND no near-call ref) — nothing to port.
+- **7 dead cb-table slots** (no descriptor ref): cb126/127/129/132/151/152/164.
+- **HANDLED** (verified): cb27 teleportation (port teleport path); cb63 vamptobat
+  / cb64 vampregain (port vampiric handling, runtime.rs:9805 "turns into a bat").
+- **~4 candidate-UNHANDLED effect handlers** (LEADS — no visible port coverage;
+  each a decode+port task like cb98/cb99):
+  · cb22 "light this loc" (0x23ce1, touch_tile) — no light/darkness mechanic
+  · cb23 "darken this loc" (0x23da4, touch_tile)
+  · cb24 "make item dark source" (touch_item)
+  · cb43 "concussion" (0x2d73f, touch_item)
+  Note: the port models NO tile lighting/FOV, so light/darken may be a whole
+  unmodeled mechanic — decide port scope (faithful object creation vs no-op)
+  before porting; verify each isn't handled via another path first.
+- **8 far-ptr-dispatched functions** to disposition (0x05f90, 0x09c43, 0x0df97,
+  0x25639, 0x256e6, 0x2c8bc, 0x2cb66, +1).
+
+So the port is NEAR-complete (cb98/cb99 done, combat/damage/status verified, 2
+bugs fixed), with this ~4-effect + far-ptr tail as the honest remaining work —
+NOT a clean 100%. Each lead needs the discipline: verify before claiming/porting.
+
 ## Effect-handler layer — cb99 ported (this session)
 
 HONEST scope note: the census `understood` % is a CITATION PROXY (it counts hex
