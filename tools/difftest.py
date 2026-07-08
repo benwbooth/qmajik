@@ -374,7 +374,58 @@ def frost_original(orc, inp):
     return [5000 - hp_after]
 
 
+# --- fire tick damage (2bd6:0458 / 0x2C1B8 = cb104) ---
+FIRE_ACT, FIRE_BODY, FIRE_CHILD = 0x6B000, 0x6B800, 0x6B400
+
+
+def fire_gen(lcg):
+    return {"mag": lcg.range(1, 90), "resistance": lcg.range(0, 40)}
+
+
+def fire_original(orc, inp):
+    orc.reset()
+    for base_a in (FIRE_ACT, FIRE_BODY, FIRE_CHILD):
+        orc.zero(base_a, 0x40)
+    orc.w16(FIRE_ACT + 0x14, FIRE_BODY & 0xF)
+    orc.w16(FIRE_ACT + 0x16, FIRE_BODY >> 4)
+    orc.w16(FIRE_BODY + 0x10, 5000)
+    orc.w16(FIRE_CHILD + 0x12, inp["mag"])
+    orc.w16(FIRE_CHILD + 0xC, 0)
+
+    def resist(o):
+        o.uc.reg_write(UC_X86_REG_AX, inp["resistance"] & 0xFFFF)
+
+    def pass_gate(o):  # one_to(2)/one_to(10) -> 2 (coin + gates)
+        o.uc.reg_write(UC_X86_REG_AX, 2)
+
+    def noop(o):
+        o.uc.reg_write(UC_X86_REG_AX, 0)
+        o.uc.reg_write(UC_X86_REG_DX, 0)
+
+    orc.stub_far(0x2BD6, 0x14FC, resist)
+    orc.stub_far(0x074E, 0x0573, pass_gate)
+    for seg, off in ((0x74E, 0x30B), (0x41D, 0x2A22), (0x3625, 0x1249),
+                     (0x41D, 0xEA1), (0xF48, 0x1A4B), (0x41D, 0x2648)):
+        orc.stub_far(seg, off, noop)
+    orc.call_far(
+        0x2C1B8,
+        [FIRE_ACT & 0xF, FIRE_ACT >> 4, FIRE_CHILD & 0xF, FIRE_CHILD >> 4],
+        cs=0x2BD6,
+    )
+    import struct as _s
+
+    hp_after = _s.unpack("<h", orc.rbytes(FIRE_BODY + 0x10, 2))[0]
+    return [5000 - hp_after]
+
+
 DESCRIPTORS = [
+    {
+        "name": "fire tick damage (2bd6:0458 / 0x2C1B8 cb104)",
+        "port_fn": "fire_dmg",
+        "gen": fire_gen,
+        "port_args": lambda inp: [inp["mag"], inp["resistance"], 0],
+        "run_original": fire_original,
+    },
     {
         "name": "frost tick damage (2bd6:0592 / 0x2C2F2 cb45)",
         "port_fn": "frost_dmg",

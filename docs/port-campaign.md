@@ -185,6 +185,7 @@ nix-shell -p 'python3.withPackages(ps: [ps.unicorn])' --run 'python3 tools/difft
 | melee hit-attempt threshold | 34f9:00dd (0x3506D) | ✅ 1500/1500 (to_hit+atk−def+status, clamp 6/95, hit iff roll<T) — verified correct |
 | poison-tick damage | 21b3:2c82 (0x247B2) | ✅ 2000/2000 — **FOUND+FIXED a real bug**: die formula → resistance-percentage (mag/5+1)·(100−si)/100; poison was ~10× too strong |
 | frost-tick damage (cb45) | 2bd6:0592 (0x2C2F2) | ✅ 3000/3000 — base=m−m/4−1 (≤2→remove, no dmg); dmg=base−base·si/100, si=min(90,res·mult). Port's common case (no resist) is CORRECT; minor gaps: resistance/decay/base≤2/.max(1) |
+| fire-tick damage (cb104) | 2bd6:0458 (0x2C1B8) | ✅ 2000/2000 — m−m·si/100, si=min(90,res·mult). Port's common case CORRECT (minor resistance gap) |
 
 Target order (from the census gap + RE'd-not-ported lists, by call frequency):
 the RNG family (done) → combat formulas (divisor 0x3547A, hit chance, damage) →

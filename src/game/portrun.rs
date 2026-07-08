@@ -109,6 +109,15 @@ pub fn dispatch(name: &str, a: &[u64]) -> Vec<u64> {
             };
             vec![dmg as u64]
         }
+        // Fire-tick damage (`0x2c1b8` = cb104): m - m*si/100 (subtract form,
+        // base = m directly), si = min(90, resistance*mult).
+        "fire_dmg" => {
+            let m = a[0] as i16;
+            let resistance = a[1] as i16;
+            let mult = if a[2] != 0 { 1 } else { 3 };
+            let si = (resistance * mult).min(90);
+            vec![(m - m * si / 100).max(0) as u64]
+        }
         // The CORRECT poison-tick damage (`0x247b2`, decoded + fuzz-verified):
         // si = min(100, resistance*3)  [x3 for a NON-current actor; plain for
         // the current actor], damage = (mag/5 + 1) * (100 - si) / 100.
