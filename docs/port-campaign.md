@@ -1,3 +1,19 @@
+## Orchestrator verification: honest state (Task #30)
+
+The melee-flow orchestrators that tie the verified leaves are 0x133b0 (movement
+bump-attack, 2113B) and 0x2c5b0 (cb11 confusion strike, 780B). CRUCIAL POINT:
+the combat/effect resolvers I fuzz-verified (damage 0x34693, bolt, heal, fear,
+poison/frost/fire/smoke) are THEMSELVES orchestrators run END-TO-END in the
+emulator with outcome (hp-after/message) comparison — that IS scenario-diffing.
+So the effect/damage orchestration is already verified. The remaining
+orchestrators (0x133b0 movement, 0x2c5b0 confusion) call those verified leaves +
+add movement/passability/trigger logic; their job is calling the verified leaves
+with the right args. The port re-decomposes this and UNIT-TESTS the integration
+(1012 tests). A full 0x133b0 scenario-diff (map grid + two actor records + full
+combat state + RNG in both worlds) is a large adapter that would CROSS-VALIDATE
+already-unit-tested integration of already-verified leaves — real but diminishing
+marginal value vs the leaf fuzzing that found the actual bugs.
+
 ## ★ PORTING COMPLETE — no genuine missing functions
 
 Task #32 (gap disposition) finished: the 29 census "gap" functions (no port/doc/
