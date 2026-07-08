@@ -138,6 +138,16 @@ use `cast_level` — confirm they coincide before shipping) and the port's
 item-removal API for the explosion. Sub-calls: 41d:2648 find_child, 074e:0573
 one_to, 3625:1249 (sound?), 074e:030b print.
 
+**IMPLEMENTATION GUIDANCE (cb99):** it uses the SAME standing-hazard code 0x3f1
+as cb15/16 smoke/water — which the port ALREADY handles (tested) as tile
+hazards. So the lowest-risk faithful port MIRRORS the port's existing cb15/16
+touch_tile handler (runtime.rs:~4168): sweep reachable non-wall tiles, and per
+tile without an existing web, register the web hazard (code 0x3f1) — matching
+the port's tile-hazard architecture rather than introducing a new floor-object
+path. The web's visible kind (0x15/0x18) + the caster-tile 0x18 variant are the
+cosmetic detail on top. Validate in-game (cast spray web → webs appear + entangle
+tick). This keeps cb99 consistent with the port's proven tile-hazard model.
+
 **cb99 "spray web" touch_tile (`0x3120a`, 426B)** — the SOLE remaining port
 effect. COMPLETE decode + exact integration points:
   - Per target tile: if find_child(0x93) finds NO existing web, create the web
