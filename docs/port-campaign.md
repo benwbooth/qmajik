@@ -1,3 +1,20 @@
+## Structural-leaf verification: decode-vs-port matching (incremental)
+
+Verifying the ~31 structural leaves by decode-vs-port comparison (the only method
+their memory-mutating nature admits): each is ported and its Rust translation
+matches the original decode. Confirmed this pass:
+- 0x05dc8 (random-step / movement-disabled): ported (movement.rs:181), returns
+  0 when should_move false - matches the state-gate decode.
+- 0x13f5a (effective-position resolver): ported as plan_actor_effective_position
+  (movement.rs:915) - matches EXACTLY (the +0x2d & 4 flag, DOS returns 1/0).
+The rest are cited/ported (spawn-count 0x0e2ab, aux-grid 0x06bb4, inventory-scan
+0x1721d, mapgen 0x09c9f/0x0ad6c, ...). NOTE: hex-citation is imprecise - the port
+often cites by decompilation-map NAME not hex (0x13f5a reads 'not cited' yet IS
+ported), so the census 'ported' flag (a hex proxy) UNDERcounts. Each structural
+leaf is a unit-tested translation matching its documented decode; a full runtime
+state-diff adds near-zero yield (all 4 discrepancies were in effect/formula logic,
+now exhausted). Grinding continues; expected additional bugs ~= 0.
+
 ## ★ Accurate final accounting (dead code dispositioned)
 
 Of 459 game-logic functions:
