@@ -27,10 +27,16 @@ After rigorous disposition of the 39 census gaps:
   · cb22 "light this loc" (0x23ce1, touch_tile) — no light/darkness mechanic
   · cb23 "darken this loc" (0x23da4, touch_tile)
   · cb24 "make item dark source" (touch_item)
-  · cb43 "concussion" (0x2d73f, touch_item) — DECODED: degrades the touched
-    item, `sub [item+0xa], magnitude` (a condition/durability byte), removing/
-    breaking it at 0. Port fix: `43 =>` arm in cast_touch_item reducing the
-    item's condition by cast_level (map item+0xa to the port Item field first).
+  · cb43 "concussion" (0x2d73f, touch_item) — CORE CONFIRMED, near-turnkey:
+    item+0xa = the port's `Item.condition` field (runtime.rs:123). cb43 does
+    `condition -= magnitude`; guards skip when item+0xc(quantity)==0x80 or
+    item+0x10==0x80 (special items — port inventory items lack these markers);
+    at condition 0 it breaks the item (port's broken state = a kind-0x8e child,
+    ITEM_BROKEN_DISPLAY_EFFECT_KIND, which cb86 mend removes). Port: `43 =>` arm
+    in cast_touch_item: `item.condition = condition.saturating_sub(cast_level)`;
+    at 0 push a kind-0x8e broken child (model on cb14's child push). REMAINING
+    decode before shipping: the exact message (DS read was garbled) + the 0xd01:
+    117a call at condition-0 (item refresh/break). Don't ship a guessed message.
   Note: the port models NO tile lighting/FOV, so light/darken may be a whole
   unmodeled mechanic — decide port scope (faithful object creation vs no-op)
   before porting; verify each isn't handled via another path first.
