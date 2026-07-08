@@ -31,15 +31,18 @@ After rigorous disposition of the 39 census gaps:
     test concussion_cb43_degrades_item_condition): condition -= cast_level +
     attach a kind-0x0b child (mag=cast_level). Silent. bp+6=item, bp+0xa=spell
     record (magnitude source confirmed).
-  SCOPE FINDING (cb22 decoded): cb22 does `or [tile+0x1], 0x1` — sets a tile
-  flag bit. NUANCE: the port DOES have a vision system (seen_tiles fog-of-war,
-  runtime.rs:1884; "explored terrain persists") AND already uses tile-flags bit
-  0x1 as AUX_FLAG_01 (a MAPGEN flag, map.rs:110). So light/darken are NOT simple
-  no-ops, but porting them faithfully requires nailing the tile-flag bit
-  semantics (is the original's tile+0x1 bit 0x1 the port's AUX_FLAG_01, or a
-  separate lit bit? does the port's vision/render read it?) BEFORE wiring — a
-  wrong bit would corrupt mapgen state. Careful investigation needed; do NOT
-  port until the bit mapping + whether the port's vision reads it are confirmed.
+  ★ SUBSYSTEM FINDING (cb22 traced to its consumer): cb22 sets a tile "lit"
+  bit (`or [tile+0x1],0x1`), and the CREATURE RENDER ENGINE (0x20357, "draws a
+  creature at screen", decompilation-map:2610) GATES creature drawing on it —
+  `test [tile+0x1],0x1; jnz draw` skips creatures on UNLIT tiles. So the original
+  has ACTIVE TILE LIGHTING affecting creature visibility, and cb22/23/24
+  light/darken control it. THE PORT DIVERGES: actor_visible_to_player
+  (runtime.rs:7132) gates on player_can_see() + line_of_sight ONLY — no lighting.
+  So the port shows creatures in dark areas the original would hide, and
+  light/darkness spells have no port equivalent. This is a SUBSYSTEM-level gap
+  (tile lighting + creature-render gating), NOT a per-effect port — faithfully
+  supporting cb22/23/24 means adding the lighting model + gating creature
+  visibility on it. Documented divergence; a larger design task.
 - **Far-ptr-dispatched functions** (partial disposition): 0x2c8bc = cb19 acid
   tick (IMPLEMENTED, just uncited — census artifact). 0x05f90 has 55 refs
   (likely a common utility / false-positive data match). The rest (0x09c43,
