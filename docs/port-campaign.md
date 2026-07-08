@@ -127,14 +127,18 @@ nix-shell -p 'python3.withPackages(ps: [ps.unicorn])' --run 'python3 tools/difft
 
 - **Damage-cb sweep status.** The resistance-scorer (2bd6:14fc) pinpoints the
   DAMAGE cbs (where formula bugs hide). Only 8 exist: poison (bug FIXED), frost/
-  fire/smoke (verified correct-common-case), and cb13/28/31/44/94 remaining.
-  So the damage layer is nearly fully verified — poison was the lone real bug.
+  fire/smoke (verified correct-common-case), and cb13/28/31/44/94 remaining (cb31+cb94 are handled elsewhere in the port; cb13
+  is courage; cb28/cb44 disposition unresolved). Damage layer nearly verified;
+  poison was the lone real bug found so far.
 
-- **cb44 (0x2c125) UNIMPLEMENTED in the port.** An elemental damage effect
-  (base m/2 + resistance, in the 2bd6 block with frost/fire) with NO `44 =>`
-  arm in apply_spell_effect and no disposition in the docs. Needs: check the
-  descriptor tables for a live reference (real gap = a spell/item whose damage
-  never applies) vs a dead slot. If live, port it (m/2 - m/2*si/100 pattern).
+- **cb44/cb28 disposition UNRESOLVED (do NOT assume a gap).** Neither has an
+  arm in `apply_spell_effect`'s `match callback`, but that is NOT evidence of a
+  missing effect: the port has ~52 dispatch paths, and cb94 (cure) + cb31
+  (`29|31`) ARE handled outside that match. cb44 (0x2c125, m/2+resistance
+  elemental) and cb28 (0x24ac1) need a full check — handled elsewhere? a dead
+  slot? or a real gap? — before any claim. (Lesson repeated from frost: partial
+  views cause over-claims; verify fully. Only differential-fuzz or a complete
+  dispatch trace settles disposition.)
 
 
 
