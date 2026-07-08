@@ -535,6 +535,21 @@ def clampT_original(orc, inp):
     return [ax & 0xFFFF]
 
 
+# --- 0x0e22d descriptor-run length: (record far-ptr, threshold, bound) -> count ---
+# record = descriptor table 4ca5:idx*0x21; reads byte +0x12, counts while <= thr.
+def descrun_gen(lcg):
+    return {"idx": lcg.range(0, 60), "threshold": lcg.range(0, 0x90), "bound": lcg.range(0, 24)}
+
+
+def descrun_original(orc, inp):
+    orc.reset()
+    off = inp["idx"] * 0x21
+    ax, _dx = orc.call_far(
+        0x0E22D, [off, 0x4CA5, inp["threshold"] & 0xFFFF, inp["bound"] & 0xFFFF], cs=0xD01
+    )
+    return [ax & 0xFFFF]
+
+
 DESCRIPTORS = [
     {
         "name": "direction->keypad (41d:097d / 0x04B4D)",
@@ -556,6 +571,13 @@ DESCRIPTORS = [
         "gen": clamp_gen,
         "port_args": lambda inp: [inp["v"] & 0xFFFF],
         "run_original": clampT_original,
+    },
+    {
+        "name": "descriptor-run length (0x0e22d)",
+        "port_fn": "sub_0e22d",
+        "gen": descrun_gen,
+        "port_args": lambda inp: [0x4CA50 + inp["idx"] * 0x21, inp["threshold"] & 0xFFFF, inp["bound"] & 0xFFFF],
+        "run_original": descrun_original,
     },
     {
         "name": "dice/sum roll (41d:1753 / 0x05923)",

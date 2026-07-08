@@ -12,6 +12,7 @@ pub mod mapgen;
 pub mod mml;
 pub mod monsters;
 pub mod movement;
+pub mod parity;
 #[cfg(feature = "sound")]
 pub mod playback;
 pub mod portrun;

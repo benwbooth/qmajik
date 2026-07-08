@@ -182,6 +182,11 @@ pub fn dispatch(name: &str, a: &[u64]) -> Vec<u64> {
         "clamp_viewport_top" => {
             vec![crate::game::viewport::clamp_viewport_top(a[0] as i16) as u16 as u64]
         }
+        // 1:1 parity fns (src/game/parity.rs). `0x0e22d`: descriptor-run length —
+        // (record_flat, threshold, bound) -> stop index.
+        "sub_0e22d" => {
+            vec![crate::game::parity::sub_0e22d(a[0] as usize, a[1] as i16, a[2] as i16) as u16 as u64]
+        }
         _ => Vec::new(),
     }
 }
