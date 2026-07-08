@@ -1,4 +1,21 @@
-## Effect-handler layer COMPLETE — cb99 ported (this session)
+## Effect-handler layer — cb98/cb99 ported; accurate gap disposition (corrected)
+
+CORRECTION (10th catch — on my own "effect layer complete" claim): a rigorous
+re-scan of the 39 census gaps (far-ptr AND near-call refs) shows: 13 truly dead
+(no ref of any kind), 7 dead cb-table slots (no descriptor ref), + LIVE ones
+needing disposition. Of the live cb-table selectors WITHOUT a match arm, 7 are
+descriptor-referenced: cb27 teleportation (HANDLED via the port's teleport path),
+and 6 with NO visible port coverage — cb22 "light this loc" / cb23 "darken this
+loc" (touch_tile), cb24 "make item dark source" / cb43 "concussion" (touch_item),
+cb63 "vamptobat" / cb64 "vampregain" (touch_actor, monster vampire abilities).
+These 6 are LEADS (grep-miss ≠ gap — the port may handle them via touch dispatch,
+the light/darkness system, or monster AI) and each must be verified before a
+claim or a port. Plus 8 far-ptr-dispatched functions (0x05f90, 0x09c43, 0x0df97,
+0x25639, 0x256e6, 0x2c8bc, 0x2cb66, …) to disposition. So the effect layer is
+NEARLY complete (cb98/cb99 ported this session), with ~6 live cb leads + the
+far-ptr set as the honest remaining verification. NOT a clean 100%.
+
+## Effect-handler layer — cb99 ported (this session)
 
 HONEST scope note: the census `understood` % is a CITATION PROXY (it counts hex
 addresses in src/docs) and is NOISY — it read 96.5% earlier this session and
