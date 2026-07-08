@@ -550,6 +550,33 @@ def descrun_original(orc, inp):
     return [ax & 0xFFFF]
 
 
+# --- 0x0e2ab category entry-count (RUNTIME-STATE, exercises the mem harness) ---
+CAT_SUB = 0x62000  # subtable placed in a mapped emulator region (seg 0x6200)
+
+
+def catcount_gen(lcg):
+    return {"cat": lcg.range(0, 10), "n": lcg.range(0, 8)}
+
+
+def catcount_setup(inp):
+    """(writes) placing a far ptr at the 0x40ae stride-4 table entry -> a subtable
+    of `n` non-zero stride-0xb records then a zero terminator."""
+    table = 0x40ae * 16 + 0x4187 + inp["cat"] * 4
+    writes = [(table, 0x00), (table + 1, 0x00), (table + 2, 0x00), (table + 3, 0x62)]
+    for i in range(inp["n"]):
+        writes.append((CAT_SUB + i * 0xB, 0x99))
+    writes.append((CAT_SUB + inp["n"] * 0xB, 0x00))
+    return writes
+
+
+def catcount_original(orc, inp):
+    orc.reset()
+    for off, byte in catcount_setup(inp):
+        orc.w8(off, byte)
+    ax, _dx = orc.call_far(0x0E2AB, [inp["cat"] & 0xFFFF], cs=0xD01)
+    return [ax & 0xFFFF]
+
+
 
 DESCRIPTORS = [
     {
@@ -582,6 +609,17 @@ DESCRIPTORS = [
             "args": [0x4CA50 + inp["idx"] * 0x21, inp["threshold"] & 0xFFFF, inp["bound"] & 0xFFFF],
         },
         "run_original": descrun_original,
+    },
+    {
+        "name": "category entry-count (0x0e2ab) [1:1 parity/mem, runtime-state]",
+        "parity": True,
+        "gen": catcount_gen,
+        "mem_row": lambda inp: {
+            "fn": "sub_0e2ab",
+            "args": [inp["cat"] & 0xFFFF],
+            "writes": catcount_setup(inp),
+        },
+        "run_original": catcount_original,
     },
     {
         "name": "dice/sum roll (41d:1753 / 0x05923)",
