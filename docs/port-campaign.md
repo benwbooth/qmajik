@@ -33,10 +33,12 @@ After rigorous disposition of the 39 census gaps:
     item+0x10==0x80 (special items — port inventory items lack these markers);
     at condition 0 it breaks the item (port's broken state = a kind-0x8e child,
     ITEM_BROKEN_DISPLAY_EFFECT_KIND, which cb86 mend removes). Port: `43 =>` arm
-    in cast_touch_item: `item.condition = condition.saturating_sub(cast_level)`;
-    at 0 push a kind-0x8e broken child (model on cb14's child push). REMAINING
-    decode before shipping: the exact message (DS read was garbled) + the 0xd01:
-    117a call at condition-0 (item refresh/break). Don't ship a guessed message.
+    in cast_touch_item: `item.condition = condition.saturating_sub(cast_level)`.
+    cb43 is SILENT (no 74e:30b print — the visible condition/broken state is the
+    feedback, like cb98 recharge). It ALSO attaches a code-0xb child via
+    0xd01:117a(item, 0xb, …). REMAINING before shipping: nail the code-0xb
+    child's role + fields (break marker? conditional on condition-0?). Confirmed
+    core = condition reduction; don't ship the child-attach guessed.
   Note: the port models NO tile lighting/FOV, so light/darken may be a whole
   unmodeled mechanic — decide port scope (faithful object creation vs no-op)
   before porting; verify each isn't handled via another path first.
