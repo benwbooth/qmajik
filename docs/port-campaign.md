@@ -155,8 +155,15 @@ effect. COMPLETE decode + exact integration points:
   (runtime.rs:~4168). TODO for a faithful port: (1) map cb99's 5 factory args to
   the AdventureObjectSpawnRequest fields exactly (esp. how variant=1 + kind
   0x15/0x18 select the web object in group 8), (2) the neighbor spread pattern
-  from 0x131c. This is the ONLY task for 100% (dead code already dispositioned,
-  cb98 ported).
+  from 0x131c. NOTE (verified this session): oracle-capturing 0xd01:17b6
+  directly is NOT feasible in the minimal emulator — it dereferences spawn-table
+  head pointers initialized only at program STARTUP (fetch-unmapped without full
+  runtime init). So verify the arg mapping against the port's EXISTING spawn-
+  request constructions (runtime.rs:11463, trace.rs:1482/12482 — 6 fields:
+  family_selector_arg_06, category_index_arg_08, variant_index_arg_0a,
+  depth_arg_0c, effect_word_arg_0e, child_group_arg_10 ⇔ factory bp+6/8/a/c/e/10),
+  then confirm in-game (cast spray web, see web objects). This is the ONLY task
+  for 100% (dead code already dispositioned, cb98 ported).
 
 cb98 is now PORTED. The 5 dead-code functions (0x345e2/0x3589e/0x3f4a6/0x3f512/
 0x3f542) are DISPOSITIONED: rigorously confirmed 0 references of ANY kind (0
