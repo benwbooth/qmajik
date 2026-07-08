@@ -140,12 +140,20 @@ spawning, commands, mapgen, progression, environment, win/death, items). Only
     tested runtime.rs:14686); the tick is covered by the status path.
   - **The true remaining gap = 3 candidate-UNIMPLEMENTED spell effects** (LEADS,
     not claims — grep-miss ≠ gap, cf. cb94):
-    · cb82 (0x3baa9) "monster pray" — descriptor 144 effect selector
-    · cb98 (0x32255) "recharging" — descriptor 151 touch_item
-    · cb99 (0x3120a) "spray web" — descriptor 152 touch_tile
-  So "comprehensive verification" is FAR advanced; the concrete open work is
-  confirming/porting these ~3 effects + the dead-code dispositions. Verify each
-  before claiming (is it reachable? castable by the player, or monster-only?).
+    · cb98 (0x32255) "recharging" touch_item — CONFIRMED unimplemented: the
+      recharging spell's effect selector 117 IS handled, but its touch_item
+      recharge (98) is dispatched NOWHERE (not in the touch dispatch set
+      {0,37,69,71,83,89,105,111,117,136-139,156,157,163}, not in
+      apply_spell_effect). So casting recharging attaches the status but never
+      recharges the touched item. Level-8 player spell (mana 1).
+    · cb99 (0x3120a) "spray web" touch_tile — CONFIRMED unimplemented: selector
+      99 dispatched nowhere, so the web tiles are never created. Level-8 player
+      spell (mana 1). (effect selector 135 — verify separately.)
+    · cb82 (0x3baa9) "monster pray" — mana=0 → MONSTER-ONLY (low priority).
+  So "comprehensive verification" is essentially COMPLETE: the concrete open
+  PORT work is exactly 2 player-spell touch effects (cb98 recharge item = decode
+  0x32255; cb99 create web tiles = decode 0x3120a) + dead-code dispositions.
+  This is the precise finish line.
 
 ## Next phase: status-apply orchestrator scenario-diff (mapped, ready to build)
 
