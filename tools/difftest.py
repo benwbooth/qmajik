@@ -656,6 +656,28 @@ def listsearch_original(orc, inp):
     return [dx * 16 + ax]
 
 
+# --- 0xd5d1 zero-fill count bytes (self-contained WRITE) ---
+FILL_BASE = 0x62000
+
+
+def fill_gen(lcg):
+    return {"count": lcg.range(0, 40)}
+
+
+def fill_setup(inp):
+    # pre-set count+2 bytes to 0xff so we can confirm exactly `count` are zeroed.
+    return [(FILL_BASE + i, 0xFF) for i in range(inp["count"] + 2)]
+
+
+def fill_original(orc, inp):
+    orc.reset()
+    for off, byte in fill_setup(inp):
+        orc.w8(off, byte)
+    ax, _dx = orc.call_far(0xD5D1, [0x0000, 0x6200, inp["count"] & 0xFFFF], cs=0xD01)
+    reads = [orc.r8(FILL_BASE + i) for i in range(inp["count"] + 2)]
+    return [ax & 0xFFFF] + reads
+
+
 
 DESCRIPTORS = [
     {
@@ -733,6 +755,18 @@ DESCRIPTORS = [
             "writes": listsearch_setup(inp),
         },
         "run_original": listsearch_original,
+    },
+    {
+        "name": "zero-fill count bytes (0xd5d1) [1:1 parity/mem, WRITE]",
+        "parity": True,
+        "gen": fill_gen,
+        "mem_row": lambda inp: {
+            "fn": "sub_d5d1",
+            "args": [0x6200, 0x0000, inp["count"] & 0xFFFF],
+            "writes": fill_setup(inp),
+            "reads": [FILL_BASE + i for i in range(inp["count"] + 2)],
+        },
+        "run_original": fill_original,
     },
     {
         "name": "dice/sum roll (41d:1753 / 0x05923)",

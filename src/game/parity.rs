@@ -92,6 +92,7 @@ pub fn run(name: &str, mem: &mut Mem, args: &[i64]) -> Option<i64> {
         "sub_5c03" => sub_5c03(mem, args[0] as i16, args[1] as i16) as i64,
         "sub_b980" => sub_b980(mem, args[0] as i16, args[1] as i16) as i64,
         "sub_6863" => sub_6863(mem, args[0] as usize, args[1] as i16) as i64,
+        "sub_d5d1" => sub_d5d1(mem, args[0] as u16, args[1] as u16, args[2] as i16) as i64,
         _ => return None,
     })
 }
@@ -176,9 +177,33 @@ pub fn sub_6863(mem: &Mem, head_flat: usize, key: i16) -> usize {
     0
 }
 
+/// `0xd5d1` — zero-fill `count` bytes from `dest_seg:dest_off`, incrementing
+/// only the offset (16-bit wrap within the segment). Returns 0.
+pub fn sub_d5d1(mem: &mut Mem, dest_seg: u16, dest_off: u16, count: i16) -> i16 {
+    let mut off = dest_off;
+    let mut si: i16 = 0;
+    while si < count {
+        mem.w8(usize::from(dest_seg) * 16 + usize::from(off), 0);
+        off = off.wrapping_add(1);
+        si += 1;
+    }
+    0
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn sub_d5d1_zero_fills() {
+        let mut mem = Mem::new();
+        for i in 0..10 {
+            mem.w8(0x62000 + i, 0xFF);
+        }
+        sub_d5d1(&mut mem, 0x6200, 0, 5);
+        assert_eq!(&mem.buf[0x62000..0x62005], &[0, 0, 0, 0, 0]);
+        assert_eq!(mem.r8(0x62005), 0xFF); // one past the fill untouched
+    }
 
     #[test]
     fn sub_6863_finds_node_by_key() {
