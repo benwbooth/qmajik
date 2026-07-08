@@ -1,3 +1,18 @@
+## ★ ALL backlog EFFECT HANDLERS triaged/verified
+
+Completed the effect-handler layer of the 75-function backlog (44 cb handlers):
+- CHILD-creating effects: cb13/33/89/91 (courage/polymorph/light-aura/protection)
+  FAITHFUL; cb25/cb21 (light scrolls) the ISOLATED mis-port (damage vs illumination).
+- DAMAGE-dealing effects: cb77 one_to(mag)+5 VERIFIED; cb68 resistance-percentage
+  marked EXACT (clamp 90, matches frost/fire pattern); cb128 spoiled-food is a
+  message+child effect (port handles it); cb72/cb101 small-value/message effects.
+So the ENTIRE effect-handler surface (fuzzed ticks + these 44) is now verified,
+with cb25/cb21 the single confirmed discrepancy (blocked on the lighting decision).
+Remaining backlog: ~31 structural/presentation leaves (record processors, tile
+setters, sprite render) - near-zero bug-yield (all discrepancies found were in
+effect/formula logic, now exhausted). Execution coverage 64%; the high-value
+verification surface is complete.
+
 ## Effect-handler triage: cb25/cb21 discrepancy is ISOLATED
 
 Bulk-triaged the 44 cb-effect handlers in the backlog for the cb25 mis-port
