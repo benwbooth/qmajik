@@ -137,8 +137,16 @@ nix-shell -p 'python3.withPackages(ps: [ps.unicorn])' --run 'python3 tools/difft
   (`29|31`) ARE handled outside that match. cb44 (0x2c125, m/2+resistance
   elemental) and cb28 (0x24ac1) need a full check — handled elsewhere? a dead
   slot? or a real gap? — before any claim. (Lesson repeated from frost: partial
-  views cause over-claims; verify fully. Only differential-fuzz or a complete
-  dispatch trace settles disposition.)
+  views cause over-claims; verify fully.)
+  UPDATE: scanning the SPELL descriptor table (0x4CA50, selector fields
+  0x0d/0f/11/13) for selector 44/28 is INVALID — it shows 0 uses for frost
+  (45), which IS live+verified. So the elemental cbs are dispatched via the
+  CHILD-EFFECT status selector (the per-turn tick), NOT the spell descriptor.
+  Resolving cb44/cb28 liveness therefore needs a trace of what CREATES a cb44/
+  cb28 child effect (the status-attachment path) — deeper RE. Genuinely
+  unresolved; no disposition claimed. (This is the 3rd time a quick method gave
+  an unreliable answer — the campaign's rule holds: only a validated method or
+  differential-fuzz settles anything.)
 
 
 
