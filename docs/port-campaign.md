@@ -1,3 +1,19 @@
+## Oracle fuzz-hardening sweep — results (found the 3rd bug)
+
+Fuzz-hardened the pass/fail oracles across their input spaces (vs the earlier
+hand-picked cases):
+- damage 500/500 (fixed an ORACLE floor3 bug), bolt 200/200, heal 200/200,
+  fear 200/200, resist-scorer 150/150, applier cb36 OK
+- cure/bless/curse: 240/240 after FIXING A REAL PORT BUG (curse used /4, should
+  be /5 - the 3rd gameplay bug)
+- xp 150/150, advancement 660/660 (all 22 archetypes, multi-level), growth
+  formula confirmed (one_to(con)/3+3)
+So the combat/effect/PROGRESSION formula layer is now fuzz-hardened (not
+hand-picked). Remaining oracles (moon/night/tame/parley/command/placement/
+removal/status/calendar/item_leaves/cure_leaves/pet_drive) are specialized
+environment/creature/command probes - the continuing sweep; each could hide a
+bug (fuzzing found 1 real + 1 oracle bug across ~8 oracles so far).
+
 ## ★ 3rd REAL GAMEPLAY BUG FOUND (curse /4 vs /5) - fuzz-hardening oracles
 
 Fuzz-hardening the bless/curse oracle across magnitudes (240 cases) caught a
