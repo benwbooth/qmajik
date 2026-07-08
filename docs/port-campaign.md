@@ -10,6 +10,14 @@ Verified this campaign restart (hard differential-fuzz vs original, all green):
 Confirmed-by-inspection (side-effect fns, formula match): turn-upkeep 0x28448
 (gate rolls 1-10, recovery rate/6+1, signed/unsigned clamps all match the port).
 
+VERIFIED (continued): connected-hit damage 0x34693 - converted the 9-case
+oracle matrix to a 500-case FUZZ. It caught a BUG IN THE ORACLE ITSELF: the
+predict transcription floored the attack score (floor3), but the original + port
+use it RAW. With that fixed: 500/500 match, port confirmed CORRECT. META-INSIGHT:
+the 82 existing oracle scripts use HAND-PICKED cases that can pass despite
+transcription bugs; converting them to fuzz catches such errors (and re-confirms
+the port). So even the "93 already verified" set is worth fuzz-hardening.
+
 FINDING: the pure-formula backlog is nearly exhausted — most remaining
 "unverified" functions are STRUCTURAL (linked-list search, tile replacement,
 position/record processors, child-list append/detach) with no clean scalar I/O
