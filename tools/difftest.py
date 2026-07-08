@@ -128,7 +128,69 @@ def divisor_original(orc, inp):
     return [ax & 0xFFFF]
 
 
+# --- effect_score child-chain core (2bd6:2296 / 0x2DFF6) ---
+# Actor at 0x64000; up to 3 static children (no dynamic callback, null loadout).
+ES_ACT = 0x64000
+ES_CH = [0x64100, 0x64180, 0x64200]
+ES_CODES = [0x41E, 0x406, 0x408, 0x100, 0x200]
+
+
+def effscore_gen(lcg):
+    n = lcg.range(0, 3)
+    children = []
+    for _ in range(n):
+        children.append(
+            (ES_CODES[lcg.range(0, len(ES_CODES) - 1)], lcg.range(0, 60) - 20)
+        )
+    return {
+        "base": lcg.range(0, 60) - 20,
+        "code": ES_CODES[lcg.range(0, len(ES_CODES) - 1)],
+        "children": children,
+    }
+
+
+def effscore_original(orc, inp):
+    orc.reset()
+    orc.zero(ES_ACT, 0x40)
+    orc.w16(ES_ACT + 0x1C, 0)  # null loadout -> skip equipment scan
+    orc.w16(ES_ACT + 0x1E, 0)
+    children = inp["children"]
+    if children:
+        # actor+0x8 -> first child; each child +0 = next far ptr.
+        orc.w16(ES_ACT + 0x8, ES_CH[0] & 0xF)
+        orc.w16(ES_ACT + 0xA, ES_CH[0] >> 4)
+        for i, (code, mag) in enumerate(children):
+            ch = ES_CH[i]
+            orc.zero(ch, 0x20)
+            orc.w16(ch + 0xE, code)  # +0xe = code
+            orc.w16(ch + 0xA, 0)  # +0xa = 0 -> static magnitude path
+            orc.w16(ch + 0x12, mag & 0xFFFF)  # +0x12 = magnitude
+            if i + 1 < len(children):
+                orc.w16(ch + 0x0, ES_CH[i + 1] & 0xF)
+                orc.w16(ch + 0x2, ES_CH[i + 1] >> 4)
+            else:
+                orc.w16(ch + 0x0, 0)  # chain terminator
+                orc.w16(ch + 0x2, 0)
+    else:
+        orc.w16(ES_ACT + 0x8, 0)
+        orc.w16(ES_ACT + 0xA, 0)
+    ax, _dx = orc.call_far(
+        0x2DFF6,
+        [ES_ACT & 0xF, ES_ACT >> 4, inp["code"], inp["base"] & 0xFFFF],
+        cs=0x2BD6,
+    )
+    return [ax & 0xFFFF]
+
+
 DESCRIPTORS = [
+    {
+        "name": "effect_score core (2bd6:2296 / 0x2DFF6)",
+        "port_fn": "effect_score",
+        "gen": effscore_gen,
+        "port_args": lambda inp: [inp["base"] & 0xFFFF, inp["code"]]
+        + [x for pair in inp["children"] for x in (pair[0], pair[1] & 0xFFFF)],
+        "run_original": effscore_original,
+    },
     {
         "name": "attack_divisor (34f9:04ea / 0x3547A)",
         "port_fn": "attack_divisor",

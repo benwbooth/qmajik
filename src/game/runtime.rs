@@ -407,6 +407,24 @@ impl Item {
     }
 }
 
+/// The `effect_score` child-chain core (`0x2DFF6`): `base` plus the summed
+/// magnitudes of children whose code matches. NOT floored — the caller applies
+/// the final `max(3)` floor after also adding equipment contributions.
+/// Differential-fuzz-verified against the original (child-only path).
+pub fn effect_score_child_sum(
+    base: i16,
+    code: u16,
+    children: impl Iterator<Item = (u16, i16)>,
+) -> i16 {
+    let mut score = base;
+    for (child_code, magnitude) in children {
+        if child_code == code {
+            score = score.wrapping_add(magnitude);
+        }
+    }
+    score
+}
+
 fn item_condition_from_magnitude(magnitude: i16) -> u8 {
     magnitude.clamp(1, u8::MAX as i16) as u8
 }
@@ -8052,13 +8070,16 @@ impl Game {
     /// connected-melee weapon descriptor path after weapon corrosion, matching the
     /// DOS helper order instead of folding it into attack-damage (`0x0409`).
     fn effect_score(&self, actor: usize, code: u16, base: i16) -> i16 {
-        let mut score = base;
-        // The actor's own active child effects (buffs/debuffs from consumables).
-        for e in &self.actors[actor].child_effects {
-            if e.code == code {
-                score += e.magnitude;
-            }
-        }
+        // The child-chain core (`0x2DFF6`): base + Σ magnitudes of children
+        // whose code (+0xe) matches. Extracted so it can be differential-fuzzed.
+        let mut score = effect_score_child_sum(
+            base,
+            code,
+            self.actors[actor]
+                .child_effects
+                .iter()
+                .map(|e| (e.code, e.magnitude)),
+        );
         if actor == self.player {
             for item in self.player_loadout.equipped_items() {
                 if let Some(definition) = item.definition() {

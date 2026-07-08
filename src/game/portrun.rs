@@ -55,6 +55,16 @@ pub fn dispatch(name: &str, a: &[u64]) -> Vec<u64> {
             let out = resolve_attack_turn_delay_divisor(combat_power, phys, loadout);
             vec![out.final_divisor as u64]
         }
+        // effect_score child-chain core (`2bd6:2296` / 0x2DFF6), floored:
+        // (base, code, then (child_code, magnitude) pairs) -> max(3, base+Σ).
+        // Tests the child-only path (no equipment codes / dynamic callbacks).
+        "effect_score" => {
+            let base = a[0] as i16;
+            let code = a[1] as u16;
+            let children = a[2..].chunks_exact(2).map(|c| (c[0] as u16, c[1] as i16));
+            let sum = crate::game::runtime::effect_score_child_sum(base, code, children);
+            vec![sum.max(3) as u64]
+        }
         _ => Vec::new(),
     }
 }

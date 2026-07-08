@@ -56,6 +56,7 @@ nix-shell -p 'python3.withPackages(ps: [ps.unicorn])' --run 'python3 tools/difft
 | Borland `rand()` step | 0x3F00E | ✅ 8000/8000 |
 | `one_to` roll | 074e:0573 (0x7A53) | ✅ 8000/8000 |
 | attack-speed divisor | 34f9:04ea (0x3547A) | ✅ 8000/8000 (**found+fixed a real bug**: the `+1` branch divides 2×weight) |
+| effect_score (child core) | 2bd6:2296 (0x2DFF6) | ✅ 5000/5000 (base + Σ matching child magnitudes, floor 3) |
 
 Target order (from the census gap + RE'd-not-ported lists, by call frequency):
 the RNG family (done) → combat formulas (divisor 0x3547A, hit chance, damage) →
