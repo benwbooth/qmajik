@@ -1,3 +1,18 @@
+## Backlog grind: coverage 64%, cb25 discrepancy LEAD
+
+Corrected coverage: 294/459 (64%) execution-diff-verified (oracle roots count
+transitively too); real backlog = 75 ported-but-unverified (mostly low-in-degree
+leaves/presentation). Grinding it surfaced a LEAD (not yet a confirmed bug):
+- cb25 light burst (0x23A53): the ORIGINAL computes effect magnitude
+  (quantity/10+1)*25 (mov dx,0x19; mul dx) and CREATES A LIGHT CHILD via
+  0xd01:117a (codes 0x6c/0x3f0). The PORT (effect_light_burst) instead DIRECTLY
+  deals 1500+200*m damage in radius m/10+1 - a mechanism AND magnitude
+  divergence. NEEDS INVESTIGATION: does the original's light-child downstream
+  effect equal the port's direct 1500+200*m damage, or is the port's cb25 a
+  mis-decode? (m vs item-quantity+0x12 also needs reconciling.) Held as a LEAD
+  per the no-over-claim rule; a focused decode of the light-child's tick settles
+  it. This is the kind of discrepancy the backlog grind surfaces.
+
 ## Oracle fuzz-hardening sweep — results (found the 3rd bug)
 
 Fuzz-hardened the pass/fail oracles across their input spaces (vs the earlier
