@@ -152,9 +152,11 @@ the kinds 0x18/0x15 (two web object variants?) and the spread/tile pattern,
 existing cb15/16 radius sweep but emit factory objects. This is the LAST port
 effect (+ the 5 dead-code dispositions) for 100%.
 
-Both are level-8 player spells (mana 1). Porting these 2 + disposing the 5
-dead-code functions (0x345e2/0x3589e/0x3f4a6/0x3f512/0x3f542, 0 refs anywhere)
-completes the comprehensive port to 100%.
+cb98 is now PORTED. The 5 dead-code functions (0x345e2/0x3589e/0x3f4a6/0x3f512/
+0x3f542) are DISPOSITIONED: rigorously confirmed 0 references of ANY kind (0
+far-ptr refs AND 0 near-call refs in a ±32K window) — genuinely unreachable
+dead code, nothing to port. So the ENTIRE remaining port work = just cb99 (spray
+web), fully specced above. That is the complete 100% finish line.
 
 ## ACCURATE campaign state (census re-run, this session)
 
