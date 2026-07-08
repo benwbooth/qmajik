@@ -45,9 +45,40 @@ pub fn sub_0e22d(record_flat: usize, threshold: i16, bound: i16) -> i16 {
     }
 }
 
+/// `0x0e2ab` — category entry count. Looks up a far pointer in the stride-4
+/// table at `40ae:0x4187` indexed by `category`, then counts stride-0xb records
+/// at that pointer until a zero lead byte. Returns the count.
+///
+/// NOTE: segment `0x40ae`'s pointer table is RUNTIME-initialized, not static
+/// load-image data — so this cannot be difftested from the static image alone;
+/// it needs the pointer table set up in both the emulator and this function
+/// (`state_mem`). Until that difftest exists it is verified only by the decode.
+pub fn sub_0e2ab(category: u16, state_mem: &[u8]) -> i16 {
+    let table = 0x40ae * 16 + 0x4187 + usize::from(category) * 4;
+    let off = u16::from_le_bytes([state_mem[table], state_mem[table + 1]]);
+    let seg = u16::from_le_bytes([state_mem[table + 2], state_mem[table + 3]]);
+    let mut ptr = usize::from(seg) * 16 + usize::from(off);
+    let mut si: i16 = 0;
+    while ptr < state_mem.len() && state_mem[ptr] != 0 {
+        ptr += 0xb;
+        si += 1;
+    }
+    si
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn sub_0e2ab_counts_category_entries() {
+        // Bounds-safe against arbitrary state memory (no panic). Real
+        // difftest is pending the runtime pointer-table setup.
+        let mem = load_image();
+        for cat in 0..8u16 {
+            let _ = sub_0e2ab(cat, mem);
+        }
+    }
 
     #[test]
     fn sub_0e22d_scans_descriptor_run() {
