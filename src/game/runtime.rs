@@ -3478,6 +3478,41 @@ impl Game {
                     None => format!("the {name} is strengthened"),
                 }
             }
+            // cb98 recharging (`0x32255`): add `cast_level + 1` to the touched
+            // item's kind-0x0c charge child. Then the overcharge gate — the new
+            // count exceeding 6, OR a `one_to(20) < 2` roll (~10%) at 6 or below
+            // — risks a `one_to(100) < 51` (~50%) explosion that destroys the
+            // item (`it explodes in multi-colored fire!!`, DS:0x44e). A
+            // non-exploding recharge is silent; the raised charge count is the
+            // feedback. An item with no charge child recharges nothing.
+            98 => {
+                let charge_add = (cast_level + 1) as u16;
+                let charge_index = self.inventory.get(inventory_index).and_then(|item| {
+                    item.child_effects
+                        .iter()
+                        .position(|effect| effect.effect_kind == ZAP_ITEM_CHARGE_EFFECT_CODE)
+                });
+                let Some(charge_index) = charge_index else {
+                    self.creature_turns(1);
+                    return CommandOutcome {
+                        acted: false,
+                        message: String::new(),
+                    };
+                };
+                let new_count = {
+                    let item = &mut self.inventory[inventory_index];
+                    let charge = &mut item.child_effects[charge_index];
+                    charge.effect_magnitude = charge.effect_magnitude.wrapping_add(charge_add);
+                    charge.effect_magnitude as i16
+                };
+                let overcharged = new_count > 6 || self.rng.one_to(20) < 2;
+                if overcharged && self.rng.one_to(100) < 51 {
+                    self.inventory.remove(inventory_index);
+                    "it explodes in multi-colored fire!!".to_string()
+                } else {
+                    String::new()
+                }
+            }
             _ => String::new(),
         };
         self.creature_turns(1);
@@ -14680,6 +14715,61 @@ mod tests {
             game.actors[second].hit_points < 5000 || game.actors[first].hit_points < 5000,
             "both actors on the line are eligible targets"
         );
+    }
+
+    #[test]
+    fn recharging_cb98_adds_charges_or_explodes() {
+        // cb98 recharging (`0x32255`): adds `cast_level + 1` to the item's
+        // kind-0x0c charge child; an overcharge can destroy it. Invariant:
+        // after the cast the item is either present with its charge raised by
+        // exactly `cast_level + 1`, or gone (exploded) with the fire message.
+        let mut game = Game::new_level(0x1234);
+        let start_charge = 1u16;
+        let cast_level = 2i16;
+        let item = Item {
+            kind: 40,
+            variant: 0,
+            descriptor_index: 0,
+            glyph: b'/',
+            name: "wand".to_string(),
+            condition: 100,
+            state: 0,
+            quantity: 1,
+            inventory_flags: 0,
+            magnitude: 0,
+            child_effect_head: None,
+            child_effects: vec![StackableItemChildEffectRecord {
+                next_child_effect_record: None,
+                previous_child_effect_record: None,
+                effect_kind: ZAP_ITEM_CHARGE_EFFECT_CODE,
+                callback_selector: 0,
+                effect_flags: 0,
+                effect_code: 0,
+                effect_parameter: 0,
+                effect_magnitude: start_charge,
+            }],
+            actor_death_drop_marker: None,
+            spellbook: None,
+        };
+        let index = game.inventory.len();
+        game.inventory.push(item);
+        let outcome = game.cast_touch_item(151, cast_level, index);
+        match game.inventory.get(index) {
+            Some(item) => {
+                let charge = item
+                    .child_effects
+                    .iter()
+                    .find(|effect| effect.effect_kind == ZAP_ITEM_CHARGE_EFFECT_CODE)
+                    .expect("charge child survives a non-exploding recharge");
+                assert_eq!(
+                    charge.effect_magnitude,
+                    start_charge + (cast_level as u16 + 1)
+                );
+            }
+            None => {
+                assert_eq!(outcome.message, "it explodes in multi-colored fire!!");
+            }
+        }
     }
 
     #[test]

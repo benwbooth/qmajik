@@ -125,8 +125,8 @@ nix-shell -p 'python3.withPackages(ps: [ps.unicorn])' --run 'python3 tools/difft
 
 ## FINISH-LINE implementation specs (2 effects, fully decoded — ready to port)
 
-**cb98 "recharging" touch_item (`0x32255`)** — add to `cast_touch_item`'s match
-as `98 =>`. Semantics (fully decoded): find the touched item's kind-0x0c charge
+**cb98 "recharging" touch_item (`0x32255`)** — ✅ PORTED (arm `98 =>` in
+cast_touch_item, test recharging_cb98_adds_charges_or_explodes). Semantics (fully decoded): find the touched item's kind-0x0c charge
 child (ZAP_ITEM_CHARGE_EFFECT_CODE); if none → exit ("none"). Else add
 (magnitude + 1) to charge_child.effect_magnitude (charge count at +0x12). Then
 the OVERCHARGE check: if new count > 6 OR (count<=6 AND one_to(20) < 2, ~10%) →
