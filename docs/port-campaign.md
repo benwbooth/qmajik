@@ -126,8 +126,14 @@ nix-shell -p 'python3.withPackages(ps: [ps.unicorn])' --run 'python3 tools/difft
 ## Next phase: status-apply orchestrator scenario-diff (mapped, ready to build)
 
 The port's `apply_actor_status_effect_template` ⇔ original `0x2fc35` (status-apply
-orchestrator; the phase where status-layer faithfulness is settled). Traced
-sub-calls (what a scenario-diff adapter must stub/capture):
+orchestrator; the phase where status-layer faithfulness is settled).
+SIGNATURE (traced): bp+6 = actor far ptr (checks actor+0x2d&0x80; child chain at
+actor+0x8); bp+0xa = triggering record far ptr (record+0xc must != 0x80;
+record+0x8 = the descriptor INDEX si used to locate the descriptor). DESCRIPTOR
+fields read: +0x9 & 0x1000 = NO_DUPLICATE flag (⇔ port EFFECT_TEMPLATE_FLAG_
+NO_DUPLICATE_CHILD); +0x15 = child_kind (⇔ port template.child_kind, the
+find_child dedup key). Traced sub-calls (what a scenario-diff adapter must
+stub/capture):
   - 21b3:f9 (0x21c29) record factory + 41d:2521 (0x066f1) attach — CREATE the child
   - 41d:2648 (find_child) x2 — the dedup / extend-existing gate
   - 41d:2a22 (0x06bf2) remove_child — the removal path
