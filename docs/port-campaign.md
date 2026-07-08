@@ -1,3 +1,14 @@
+## ★ 3rd REAL GAMEPLAY BUG FOUND (curse /4 vs /5) - fuzz-hardening oracles
+
+Fuzz-hardening the bless/curse oracle across magnitudes (240 cases) caught a
+port bug the 2-case oracle missed: BLESS divides the stat bonus by 4, CURSE by 5
+(originals 0x221E3 idiv 4 / 0x22631 idiv 5 - asymmetric); the port used /4 for
+both, making curse ~23% too harsh at high M (m=60: port -16 vs -13). Fixed.
+The meta-insight is now proven TWICE (damage floor3 = oracle bug; curse /4 =
+port bug) - hand-picked oracles hide bugs; fuzzing them is high-yield. STRATEGY:
+keep fuzz-hardening the remaining oracle scripts. Campaign bug count: 3 real
+gameplay bugs (attack-divisor, poison, curse) + 1 oracle bug, all found+fixed.
+
 ## ★ Item-name composition OUTPUT-DIFF verified (Task #31)
 
 Drove the name builder 0x0d5f5 across composition inputs and diffed vs the port's
