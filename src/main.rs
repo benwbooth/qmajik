@@ -47,6 +47,50 @@ fn run() -> Result<(), Box<dyn Error>> {
             }
             out.flush()?;
         }
+        // Generic 1:1 PARITY harness. Each stdin line:
+        //   <fn> <n_args> <arg...> <n_writes> <flat>:<byte>... <n_reads> <flat>...
+        // Builds a flat Mem (load image), applies the setup byte writes, runs the
+        // parity fn, and prints `<return> <read_byte...>` so difftest.py can diff
+        // both the return value and any post-state memory the original wrote.
+        "portrun-mem" => {
+            use std::io::{BufRead, Write};
+            let stdin = std::io::stdin();
+            let stdout = std::io::stdout();
+            let mut out = stdout.lock();
+            for line in stdin.lock().lines() {
+                let line = line?;
+                let line = line.trim();
+                if line.is_empty() {
+                    continue;
+                }
+                let mut it = line.split_whitespace();
+                let name = it.next().unwrap_or("").to_owned();
+                let n_args: usize = it.next().and_then(|t| t.parse().ok()).unwrap_or(0);
+                let a: Vec<i64> = (0..n_args)
+                    .filter_map(|_| it.next().and_then(|t| t.parse().ok()))
+                    .collect();
+                let mut mem = qmajik::game::parity::Mem::new();
+                let n_writes: usize = it.next().and_then(|t| t.parse().ok()).unwrap_or(0);
+                for _ in 0..n_writes {
+                    if let Some(tok) = it.next() {
+                        if let Some((off, val)) = tok.split_once(':') {
+                            if let (Ok(off), Ok(val)) = (off.parse::<usize>(), val.parse::<u8>()) {
+                                mem.w8(off, val);
+                            }
+                        }
+                    }
+                }
+                let ret = qmajik::game::parity::run(&name, &mut mem, &a);
+                let n_reads: usize = it.next().and_then(|t| t.parse().ok()).unwrap_or(0);
+                let reads: Vec<String> = (0..n_reads)
+                    .filter_map(|_| it.next().and_then(|t| t.parse::<usize>().ok()))
+                    .map(|off| mem.r8(off).to_string())
+                    .collect();
+                let ret = ret.map(|v| (v as i32 as u16).to_string()).unwrap_or_default();
+                writeln!(out, "{} {}", ret, reads.join(" "))?;
+            }
+            out.flush()?;
+        }
         "play" => {
             let _source_dir = args
                 .next()

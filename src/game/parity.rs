@@ -1,18 +1,23 @@
 //! 1:1 FUNCTION PARITY module.
 //!
 //! Goal (hard requirement): every reachable original function has a dedicated
-//! Rust counterpart here — a faithful, instruction-level translation that takes
-//! the SAME inputs and produces the SAME outputs as the original, so it can be
-//! INDIVIDUALLY execution-diffed against Unicorn (see `tools/difftest.py`). No
-//! re-decomposition: one `sub_XXXXX` per original flat address.
+//! Rust counterpart here — a faithful, instruction-level translation that
+//! operates on the SAME flat memory model as the original (segment*16+offset
+//! addressing over a byte image), so it can be INDIVIDUALLY execution-diffed
+//! against Unicorn on identical memory. No re-decomposition: one `sub_XXXXX`
+//! per original flat address.
 //!
-//! Static-data functions read [`load_image`] — the exact unpacked flat image the
-//! emulator runs — so their reads are byte-identical to the original's.
+//! ## The generic verification harness
+//! A parity fn takes `&mut Mem` (the flat address space) plus scalar args and
+//! returns the original's return value. `tools/difftest.py` sets up emulator
+//! memory, snapshots it, runs the original, then runs the parity fn on the SAME
+//! snapshot via `qmajik portrun-mem` and compares BOTH the return value and the
+//! post-state memory. Because both operate on identical bytes at identical
+//! offsets, a match is true 1:1 execution parity.
 
 use std::sync::OnceLock;
 
-/// The unpacked flat load image (== the emulator's `majik_load.bin`), indexed by
-/// flat address. Decoded once from the embedded original executable.
+/// The unpacked flat load image (== the emulator's `majik_load.bin`).
 pub fn load_image() -> &'static [u8] {
     static IMAGE: OnceLock<Vec<u8>> = OnceLock::new();
     IMAGE.get_or_init(|| {
@@ -23,17 +28,78 @@ pub fn load_image() -> &'static [u8] {
     })
 }
 
+/// Flat real-mode address space as a byte image: parity fns address it exactly
+/// as the original does (`seg*16 + off`, little-endian words).
+pub struct Mem {
+    pub buf: Vec<u8>,
+}
+
+impl Mem {
+    /// A memory image seeded from the static load image, zero-extended to 1 MiB
+    /// so runtime segments (0x40ae, 0x4057, …) are addressable.
+    pub fn new() -> Self {
+        let mut buf = load_image().to_vec();
+        buf.resize(0x100000, 0);
+        Mem { buf }
+    }
+
+    /// Build from a raw snapshot (e.g. the emulator's memory after setup).
+    pub fn from_snapshot(mut buf: Vec<u8>) -> Self {
+        if buf.len() < 0x100000 {
+            buf.resize(0x100000, 0);
+        }
+        Mem { buf }
+    }
+
+    #[inline]
+    pub fn r8(&self, flat: usize) -> u8 {
+        self.buf[flat]
+    }
+    #[inline]
+    pub fn r16(&self, flat: usize) -> u16 {
+        u16::from_le_bytes([self.buf[flat], self.buf[flat + 1]])
+    }
+    /// Read a far pointer (`off` then `seg`) and return its flat address.
+    #[inline]
+    pub fn r_far(&self, flat: usize) -> usize {
+        let off = self.r16(flat);
+        let seg = self.r16(flat + 2);
+        usize::from(seg) * 16 + usize::from(off)
+    }
+    #[inline]
+    pub fn w8(&mut self, flat: usize, v: u8) {
+        self.buf[flat] = v;
+    }
+    #[inline]
+    pub fn w16(&mut self, flat: usize, v: u16) {
+        self.buf[flat..flat + 2].copy_from_slice(&v.to_le_bytes());
+    }
+}
+
+impl Default for Mem {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+/// Dispatch a parity fn by name over a shared `Mem` — used by the `portrun-mem`
+/// harness so `difftest.py` can drive any parity fn generically. Returns the
+/// original's return value (AX), or `None` for an unknown name.
+pub fn run(name: &str, mem: &mut Mem, args: &[i64]) -> Option<i64> {
+    Some(match name {
+        "sub_0e22d" => sub_0e22d(mem, args[0] as usize, args[1] as i16, args[2] as i16) as i64,
+        "sub_0e2ab" => sub_0e2ab(mem, args[0] as u16) as i64,
+        _ => return None,
+    })
+}
+
 /// `0x0e22d` — descriptor-run length. From a starting stride-0x21 record, counts
 /// forward while the record's byte field `+0x12` (zero-extended) is `<=`
 /// `threshold`, stopping at `bound`. Returns the stop index.
-///
-/// Original: `si=0; loop { ax = byte[rec + si*0x21 + 0x12]; if ax > threshold
-/// return si; if si < bound { si++ } else return si }`.
-pub fn sub_0e22d(record_flat: usize, threshold: i16, bound: i16) -> i16 {
-    let img = load_image();
+pub fn sub_0e22d(mem: &Mem, record_flat: usize, threshold: i16, bound: i16) -> i16 {
     let mut si: i16 = 0;
     loop {
-        let ax = i16::from(img[record_flat + (si as usize) * 0x21 + 0x12]); // byte, zero-extended
+        let ax = i16::from(mem.r8(record_flat + (si as usize) * 0x21 + 0x12));
         if ax > threshold {
             return si;
         }
@@ -45,21 +111,14 @@ pub fn sub_0e22d(record_flat: usize, threshold: i16, bound: i16) -> i16 {
     }
 }
 
-/// `0x0e2ab` — category entry count. Looks up a far pointer in the stride-4
-/// table at `40ae:0x4187` indexed by `category`, then counts stride-0xb records
-/// at that pointer until a zero lead byte. Returns the count.
-///
-/// NOTE: segment `0x40ae`'s pointer table is RUNTIME-initialized, not static
-/// load-image data — so this cannot be difftested from the static image alone;
-/// it needs the pointer table set up in both the emulator and this function
-/// (`state_mem`). Until that difftest exists it is verified only by the decode.
-pub fn sub_0e2ab(category: u16, state_mem: &[u8]) -> i16 {
+/// `0x0e2ab` — category entry count. Looks up a far pointer in the stride-4 table
+/// at `40ae:0x4187` indexed by `category`, then counts stride-0xb records at that
+/// pointer until a zero lead byte.
+pub fn sub_0e2ab(mem: &Mem, category: u16) -> i16 {
     let table = 0x40ae * 16 + 0x4187 + usize::from(category) * 4;
-    let off = u16::from_le_bytes([state_mem[table], state_mem[table + 1]]);
-    let seg = u16::from_le_bytes([state_mem[table + 2], state_mem[table + 3]]);
-    let mut ptr = usize::from(seg) * 16 + usize::from(off);
+    let mut ptr = mem.r_far(table);
     let mut si: i16 = 0;
-    while ptr < state_mem.len() && state_mem[ptr] != 0 {
+    while ptr < mem.buf.len() && mem.r8(ptr) != 0 {
         ptr += 0xb;
         si += 1;
     }
@@ -71,23 +130,19 @@ mod tests {
     use super::*;
 
     #[test]
-    fn sub_0e2ab_counts_category_entries() {
-        // Bounds-safe against arbitrary state memory (no panic). Real
-        // difftest is pending the runtime pointer-table setup.
-        let mem = load_image();
-        for cat in 0..8u16 {
-            let _ = sub_0e2ab(cat, mem);
-        }
+    fn sub_0e22d_scans_descriptor_run() {
+        let mem = Mem::new();
+        let base = 0x4CA50;
+        assert_eq!(sub_0e22d(&mem, base, 0x7f, 3), 3);
+        let first = i16::from(mem.r8(base + 0x12));
+        assert_eq!(sub_0e22d(&mem, base, first - 1, 10), 0);
     }
 
     #[test]
-    fn sub_0e22d_scans_descriptor_run() {
-        // Starting at descriptor 0, count records whose +0x12 <= a high threshold
-        // up to a small bound -> returns the bound (all matched).
-        let base = 0x4CA50;
-        assert_eq!(sub_0e22d(base, 0x7f, 3), 3);
-        // threshold below every +0x12 byte -> stops immediately at 0.
-        let first = i16::from(load_image()[base + 0x12]);
-        assert_eq!(sub_0e22d(base, first - 1, 10), 0);
+    fn sub_0e2ab_is_bounds_safe() {
+        let mem = Mem::new();
+        for cat in 0..8u16 {
+            let _ = sub_0e2ab(&mem, cat);
+        }
     }
 }

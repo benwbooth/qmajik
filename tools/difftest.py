@@ -574,10 +574,13 @@ DESCRIPTORS = [
         "run_original": clampT_original,
     },
     {
-        "name": "descriptor-run length (0x0e22d)",
-        "port_fn": "sub_0e22d",
+        "name": "descriptor-run length (0x0e22d) [1:1 parity/mem]",
+        "parity": True,
         "gen": descrun_gen,
-        "port_args": lambda inp: [0x4CA50 + inp["idx"] * 0x21, inp["threshold"] & 0xFFFF, inp["bound"] & 0xFFFF],
+        "mem_row": lambda inp: {
+            "fn": "sub_0e22d",
+            "args": [0x4CA50 + inp["idx"] * 0x21, inp["threshold"] & 0xFFFF, inp["bound"] & 0xFFFF],
+        },
         "run_original": descrun_original,
     },
     {
@@ -689,11 +692,35 @@ def run_port_batch(rows):
     return out
 
 
+def run_port_mem_batch(rows):
+    """1:1 PARITY harness. rows: list of dicts {fn, args, writes:[(off,byte)],
+    reads:[off]}. Returns list of [ret, read_byte...] from `portrun-mem`."""
+    lines = []
+    for r in rows:
+        parts = [r["fn"], str(len(r["args"]))] + [str(x) for x in r["args"]]
+        writes = r.get("writes", [])
+        parts += [str(len(writes))] + [f"{off}:{byte}" for off, byte in writes]
+        reads = r.get("reads", [])
+        parts += [str(len(reads))] + [str(off) for off in reads]
+        lines.append(" ".join(parts))
+    p = subprocess.run(
+        [PORT_BIN, "portrun-mem"], input="\n".join(lines),
+        capture_output=True, text=True, check=True,
+    )
+    out = []
+    for line in p.stdout.strip().splitlines():
+        out.append([int(x) for x in line.split()] if line.strip() else [])
+    return out
+
+
 def test_descriptor(orc, d, n, seed):
     lcg = LCG(seed)
     inputs = [d["gen"](lcg) for _ in range(n)]
-    port_rows = [(d["port_fn"], d["port_args"](inp)) for inp in inputs]
-    port_out = run_port_batch(port_rows)
+    if d.get("parity"):
+        port_out = run_port_mem_batch([d["mem_row"](inp) for inp in inputs])
+    else:
+        port_rows = [(d["port_fn"], d["port_args"](inp)) for inp in inputs]
+        port_out = run_port_batch(port_rows)
     mismatches = []
     for i, inp in enumerate(inputs):
         orig = d["run_original"](orc, inp)
