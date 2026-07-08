@@ -31,18 +31,18 @@ After rigorous disposition of the 39 census gaps:
     test concussion_cb43_degrades_item_condition): condition -= cast_level +
     attach a kind-0x0b child (mag=cast_level). Silent. bp+6=item, bp+0xa=spell
     record (magnitude source confirmed).
-  ★ SUBSYSTEM FINDING (cb22 traced to its consumer): cb22 sets a tile "lit"
-  bit (`or [tile+0x1],0x1`), and the CREATURE RENDER ENGINE (0x20357, "draws a
-  creature at screen", decompilation-map:2610) GATES creature drawing on it —
-  `test [tile+0x1],0x1; jnz draw` skips creatures on UNLIT tiles. So the original
-  has ACTIVE TILE LIGHTING affecting creature visibility, and cb22/23/24
-  light/darken control it. THE PORT DIVERGES: actor_visible_to_player
-  (runtime.rs:7132) gates on player_can_see() + line_of_sight ONLY — no lighting.
-  So the port shows creatures in dark areas the original would hide, and
-  light/darkness spells have no port equivalent. This is a SUBSYSTEM-level gap
-  (tile lighting + creature-render gating), NOT a per-effect port — faithfully
-  supporting cb22/23/24 means adding the lighting model + gating creature
-  visibility on it. Documented divergence; a larger design task.
+  ★ CORRECTED (11th catch — I over-scoped this, then traced it fully):
+  cb22 sets a bit 0x1 on the MAIN tile grid ([seg:0x13b]); the creature render
+  (0x20357) gates drawing on it. BUT that bit is RECOMPUTED PER-FRAME — the
+  render CLEARS it in a grid loop (0x20590 `mov dx,0x64; and [tile+0x1],0xfe`)
+  then re-sets it for currently-visible tiles. So it's a per-frame VISIBILITY
+  (FOV) flag, NOT persistent lighting. The PORT ALREADY gates creature rendering
+  on per-frame visibility (session.rs `visible()` = line_of_sight per render).
+  So there is NO missing "lighting subsystem" — the port does the same visibility
+  gating. The ACTUAL differences are minor: (a) the FOV ALGORITHM (the port's LOS
+  vs the original's radius/shape), (b) cb22/23 per-tile visibility OVERRIDES the
+  port lacks. Both are small refinements, NOT a subsystem. My earlier "port shows
+  creatures in dark areas / missing lighting" was an over-claim — corrected.
 - **Far-ptr-dispatched functions — FULLY DISPOSITIONED, no real gaps:**
   0x2c8bc=cb19 acid, 0x2cb66=cb20 fumes, 0x25639=cb40 remove-curse,
   0x256e6=cb41 cursed — ALL IMPLEMENTED in the port (uncited census artifacts).
