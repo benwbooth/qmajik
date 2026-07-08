@@ -1,3 +1,15 @@
+## ★ PORTING COMPLETE — no genuine missing functions
+
+Task #32 (gap disposition) finished: the 29 census "gap" functions (no port/doc/
+oracle) are ALL DEAD CODE — 28 have zero references of any kind; the 1 "referenced"
+(0x26e2f) is a false positive (its only match falls inside printable STRING data
+at 0x50702, not a dispatch table). NOTHING genuinely missing to port from the
+gaps. Combined with the 184 RE'd-only being re-decomposed-and-present (commands
+spot-confirmed: telekinese/read/hand-item; spawn helpers used by cb99/cb43), the
+PORTING side is complete: every reachable game function is present in the port
+(1:1 or re-decomposed) or dead. The census "252 ported / 184 RE'd-only" is a
+CITATION artifact of re-decomposition, not 184 missing features.
+
 ## ★ COMBAT/EFFECT/DAMAGE LAYER COMPREHENSIVELY FUZZ-VERIFIED
 
 The highest-value game logic — where accuracy matters most and where all the
