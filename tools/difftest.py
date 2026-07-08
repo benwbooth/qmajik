@@ -2774,6 +2774,71 @@ def e18a_original(orc, inp):
     return [((dx & 0xFFFF) << 4) + (ax & 0xFFFF)] + [orc.r8(off) for off in e18a_reads(inp)]
 
 
+
+# --- 0x066f1 / 0x06767 alloc+fill+insert (via 337fb + 07ab3) ---
+INS_ACTOR, INS_OLD = 0x77600, 0x77700
+
+
+def ins_gen(lcg):
+    return {"has_old": lcg.range(0, 2), "count": lcg.range(1, 10),
+            "w8": lcg.range(0, 0x80), "w10": lcg.range(0, 0x80),
+            "w12": lcg.range(0, 0x80), "we": lcg.range(0, 0x80),
+            "wa": lcg.range(0, 0x80)}
+
+
+def ins_args(inp):
+    return [INS_ACTOR & 0xF, INS_ACTOR >> 4,
+            inp["w8"], inp["w10"], inp["w12"], inp["we"], inp["wa"]]
+
+
+def ins_setup(inp, head_off):
+    b = 0x513B * 16
+    w = []
+    w += _w16(ALLOC_A + 0, 0) + _w16(ALLOC_A + 2, 0)
+    w += _w16(ALLOC_A + 4, 0xAAAA) + _w16(ALLOC_A + 6, 0xBBBB)
+    for o in range(8, 0x14, 2):
+        w += _w16(ALLOC_A + o, 0xEEEE)
+    w += _w16(b + 0x1BE, ALLOC_A & 0xF) + _w16(b + 0x1C0, ALLOC_A >> 4)
+    w += _w16(b + 0x1D8, inp["count"])
+    w += _w16(b + 0x1C8, 0) + _w16(b + 0x1CA, 0)
+    w += _w16(b + 0x1E, 0)
+    if inp["has_old"]:
+        w += _w16(INS_ACTOR + head_off, INS_OLD & 0xF)
+        w += _w16(INS_ACTOR + head_off + 2, INS_OLD >> 4)
+        w += _w16(INS_OLD + 0, 0x1111) + _w16(INS_OLD + 2, 0x2222)
+        w += _w16(INS_OLD + 4, 0x3333) + _w16(INS_OLD + 6, 0x4444)
+    else:
+        w += _w16(INS_ACTOR + head_off, 0) + _w16(INS_ACTOR + head_off + 2, 0)
+        w += _w16(INS_OLD + 0, 0) + _w16(INS_OLD + 2, 0)
+        w += _w16(INS_OLD + 4, 0) + _w16(INS_OLD + 6, 0)
+    return w
+
+
+def ins_reads(inp, head_off):
+    b = 0x513B * 16
+    r = [INS_ACTOR + head_off + o for o in range(4)]
+    r += [ALLOC_A + o for o in range(0x14)]
+    r += [INS_OLD + o for o in range(8)]
+    r += [b + o for o in (0x1BE, 0x1BF, 0x1C0, 0x1C1, 0x1D8, 0x1D9)]
+    return r
+
+
+def ins_066f1_original(orc, inp):
+    orc.reset()
+    for off, byte in ins_setup(inp, 0x8):
+        orc.w8(off, byte)
+    ax, dx = orc.call_far(0x066F1, [a & 0xFFFF for a in ins_args(inp)], cs=0x066F)
+    return [((dx & 0xFFFF) << 4) + (ax & 0xFFFF)] + [orc.r8(off) for off in ins_reads(inp, 0x8)]
+
+
+def ins_06767_original(orc, inp):
+    orc.reset()
+    for off, byte in ins_setup(inp, 0x14):
+        orc.w8(off, byte)
+    ax, dx = orc.call_far(0x06767, [a & 0xFFFF for a in ins_args(inp)], cs=0x0676)
+    return [((dx & 0xFFFF) << 4) + (ax & 0xFFFF)] + [orc.r8(off) for off in ins_reads(inp, 0x14)]
+
+
 DESCRIPTORS = [
     {
         "name": "direction->keypad (41d:097d / 0x04B4D) [1:1 parity/mem]",
@@ -3474,6 +3539,31 @@ DESCRIPTORS = [
             "reads": e18a_reads(inp),
         },
         "run_original": e18a_original,
+    },
+
+    {
+        "name": "alloc+insert at actor+0x8 (0x066f1) [1:1 parity/mem, WRITE, far-ptr ret]",
+        "parity": True,
+        "gen": ins_gen,
+        "mem_row": lambda inp: {
+            "fn": "sub_066f1",
+            "args": ins_args(inp),
+            "writes": ins_setup(inp, 0x8),
+            "reads": ins_reads(inp, 0x8),
+        },
+        "run_original": ins_066f1_original,
+    },
+    {
+        "name": "alloc+insert at actor+0x14 (0x06767) [1:1 parity/mem, WRITE, far-ptr ret]",
+        "parity": True,
+        "gen": ins_gen,
+        "mem_row": lambda inp: {
+            "fn": "sub_06767",
+            "args": ins_args(inp),
+            "writes": ins_setup(inp, 0x14),
+            "reads": ins_reads(inp, 0x14),
+        },
+        "run_original": ins_06767_original,
     },
 
     {

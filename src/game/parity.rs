@@ -215,6 +215,36 @@ pub fn run(name: &str, mem: &mut Mem, args: &[i64]) -> Option<i64> {
             args[5] as u16,
             args[6] as u16,
         ) as i64,
+        "sub_07ab3" => sub_07ab3(
+            mem,
+            args[0] as u16,
+            args[1] as u16,
+            args[2] as u16,
+            args[3] as u16,
+            args[4] as u16,
+            args[5] as u16,
+            args[6] as u16,
+        ) as i64,
+        "sub_066f1" => sub_066f1(
+            mem,
+            args[0] as u16,
+            args[1] as u16,
+            args[2] as u16,
+            args[3] as u16,
+            args[4] as u16,
+            args[5] as u16,
+            args[6] as u16,
+        ) as i64,
+        "sub_06767" => sub_06767(
+            mem,
+            args[0] as u16,
+            args[1] as u16,
+            args[2] as u16,
+            args[3] as u16,
+            args[4] as u16,
+            args[5] as u16,
+            args[6] as u16,
+        ) as i64,
         _ => return None,
     })
 }
@@ -1007,6 +1037,103 @@ pub fn sub_0e18a(
     mem.w16(node, old_off);
     mem.w16(node + 6, 0);
     mem.w16(node + 4, 0);
+    if (old_off | old_seg) != 0 {
+        let old = far_flat(old_off, old_seg);
+        mem.w16(old + 6, node_seg);
+        mem.w16(old + 4, node_off);
+    }
+    mem.w16(actor + 0x16, node_seg);
+    mem.w16(actor + 0x14, node_off);
+    node
+}
+
+/// `0x07ab3` — fill a freshly allocated node's key fields and clear its
+/// next/prev links. Args: node far ptr, then words for `+0x8`, `+0x10`,
+/// `+0x12`, `+0xe`, `+0xa`. Returns 0. (Library helper used by list-insert
+/// wrappers; not in the 410 game-logic set.)
+pub fn sub_07ab3(
+    mem: &mut Mem,
+    node_off: u16,
+    node_seg: u16,
+    w8: u16,
+    w10: u16,
+    w12: u16,
+    w_e: u16,
+    w_a: u16,
+) -> i16 {
+    let node = far_flat(node_off, node_seg);
+    mem.w16(node + 0x8, w8);
+    mem.w16(node + 0x10, w10);
+    mem.w16(node + 0x12, w12);
+    mem.w16(node + 0xe, w_e);
+    mem.w16(node + 0xa, w_a);
+    mem.w16(node + 2, 0);
+    mem.w16(node, 0);
+    mem.w16(node + 6, 0);
+    mem.w16(node + 4, 0);
+    0
+}
+
+/// `0x066f1` — allocate via [`sub_337fb`], fill via [`sub_07ab3`], insert at
+/// the head of the list at `actor+0x8`. Returns flat new-node address.
+pub fn sub_066f1(
+    mem: &mut Mem,
+    actor_off: u16,
+    actor_seg: u16,
+    w8: u16,
+    w10: u16,
+    w12: u16,
+    w_e: u16,
+    w_a: u16,
+) -> usize {
+    let node = sub_337fb(mem);
+    if node == 0 {
+        return 0;
+    }
+    let node_off = (node & 0xF) as u16;
+    let node_seg = (node >> 4) as u16;
+    sub_07ab3(mem, node_off, node_seg, w8, w10, w12, w_e, w_a);
+
+    let actor = far_flat(actor_off, actor_seg);
+    let old_off = mem.r16(actor + 0x8);
+    let old_seg = mem.r16(actor + 0xa);
+    mem.w16(node + 2, old_seg);
+    mem.w16(node, old_off);
+    if (old_off | old_seg) != 0 {
+        let old = far_flat(old_off, old_seg);
+        mem.w16(old + 6, node_seg);
+        mem.w16(old + 4, node_off);
+    }
+    mem.w16(actor + 0xa, node_seg);
+    mem.w16(actor + 0x8, node_off);
+    node
+}
+
+/// `0x06767` — sibling of [`sub_066f1`], inserting at `actor+0x14` instead of
+/// `+0x8`. Returns flat new-node address.
+pub fn sub_06767(
+    mem: &mut Mem,
+    actor_off: u16,
+    actor_seg: u16,
+    w8: u16,
+    w10: u16,
+    w12: u16,
+    w_e: u16,
+    w_a: u16,
+) -> usize {
+    let node = sub_337fb(mem);
+    if node == 0 {
+        return 0;
+    }
+    let node_off = (node & 0xF) as u16;
+    let node_seg = (node >> 4) as u16;
+    sub_07ab3(mem, node_off, node_seg, w8, w10, w12, w_e, w_a);
+
+    let actor = far_flat(actor_off, actor_seg);
+    let old_off = mem.r16(actor + 0x14);
+    let old_seg = mem.r16(actor + 0x16);
+    mem.w16(node + 2, old_seg);
+    mem.w16(node, old_off);
     if (old_off | old_seg) != 0 {
         let old = far_flat(old_off, old_seg);
         mem.w16(old + 6, node_seg);
