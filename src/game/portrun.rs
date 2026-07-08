@@ -92,6 +92,16 @@ pub fn dispatch(name: &str, a: &[u64]) -> Vec<u64> {
             let bd = melee_hit_chance_breakdown(&ctx);
             vec![bd.clamped_hit_threshold as u64]
         }
+        // Status-apply magnitude transform (cb36 / `0x2FC35`):
+        // (descriptor_flags, triggering_magnitude) -> attached child magnitude.
+        "status_mag" => {
+            vec![
+                crate::game::runtime::actor_status_template_magnitude_for_test(
+                    a[0] as u16,
+                    a[1] as i16,
+                ) as u16 as u64,
+            ]
+        }
         // Frost-tick damage (`0x2c2f2` = cb45): base = m - m/4 - 1, then
         // damage = base - (base*si)/100 (the SUBTRACT form — rounds differently
         // from poison's multiply-by-(100-si) form!), si = min(90, res*mult).

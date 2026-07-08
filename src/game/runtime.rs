@@ -407,6 +407,12 @@ impl Item {
     }
 }
 
+/// Test wrapper exposing the cb36 magnitude transform (`0x2FC35`) for the
+/// differential harness: (descriptor_flags, triggering_magnitude) -> magnitude.
+pub fn actor_status_template_magnitude_for_test(flags: u16, triggering: i16) -> i16 {
+    Game::actor_status_template_magnitude(flags, triggering)
+}
+
 /// The poison-tick damage (`0x247b2`, differential-fuzz-verified 2000/2000):
 /// `(mag/5 + 1) * (100 - si) / 100`, where `si` is the resistance percentile
 /// (`min(100, resistance*3)` for a non-current actor, `resistance` for the
