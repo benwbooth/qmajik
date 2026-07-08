@@ -1,3 +1,23 @@
+## ★ COMBAT/EFFECT/DAMAGE LAYER COMPREHENSIVELY FUZZ-VERIFIED
+
+The highest-value game logic — where accuracy matters most and where all the
+bugs were found — is now rigorously differential-fuzz-verified against the
+original (not hand-picked cases):
+- rand 0x3F00E, one_to 0x7A53, dice/sum 0x05923, direction 0x04B4D
+- attack divisor 0x3547A [bug fixed], hit threshold 0x3506D, effect_score 0x2DFF6
+- turn-delay cost 0x2DF97, turn-upkeep 0x28448
+- connected-hit MELEE DAMAGE 0x34693 (500/500, fixed an oracle floor3 bug)
+- BOLT damage 0x2F61C (200/200), HEAL 0x21F41 (200/200)
+- POISON tick 0x247B2 [bug fixed], FROST 0x2C2F2, FIRE 0x2C1B8, SMOKE 0x2C445
+- FEAR 0x24B5D (200/200), resist-scorer 2bd6:14fc (150/150)
+- STATUS-APPLIER cb36 0x2FC35 (kind 27/27, magnitude 27/27, timer)
+~20 functions, 2 real gameplay bugs found+fixed, 1 oracle transcription bug
+fixed. The combat/effect/damage core is DONE for differential verification.
+
+Remaining (Tasks #30-32): orchestrator scenario-diff (movement/turn flow),
+presentation output-diff (item names/text), structural (unit-test+transitive),
+finish the 184 undocumented audit. These need non-fuzz methods.
+
 ## FULL-VERIFICATION CAMPAIGN (restart under new goal)
 
 Backlog (census): 93 already verified, 159 ported-but-unverified, 184 RE'd-only
