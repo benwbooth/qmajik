@@ -130,8 +130,15 @@ nix-shell -p 'python3.withPackages(ps: [ps.unicorn])' --run 'python3 tools/difft
   form `(mag/5 + 1) * (100 - si) / 100` (idiv 5, inc, then × (100−si) ÷ 100 at
   0x24856/0x2486A). So either the port's poison-tick formula is wrong, or
   `0x247b2` is not the poison-tick engine (the memory note conflated them).
-  Needs a focused adapter (actor + ~9 stubs, control the die/percentile, read
-  the hp delta) to resolve. Extracted `poison_tick_damage` so it's ready to diff.
+  Full decode of 0x247b2 (this session): `resistance = effect_score(code 0x32,
+  helper 2bd6:14fc) × 3, clamped to 100` (×3 only when the victim is NOT the
+  current actor); percentile gate `one_to(100)` vs resistance; then
+  `damage = (mag/5 + 1) × (100 − resistance) / 100` (idiv 5 + inc at 0x24856;
+  × (100−si) ÷ 100 at 0x2486A). NO die. So the port's die-based poison tick and
+  0x247b2 are DIFFERENT formulas. To resolve: find the ORIGINAL poison-tick
+  function (kind-0x4c child per-turn) and compare — 0x247b2 may be a distinct
+  resistance-based pain/resist arm, and the port's poison tick may need
+  rewriting to the resistance form. `poison_tick_damage` extracted + ready.
 
 ## Verified tally (differential-fuzzed, return + side effects)
 
