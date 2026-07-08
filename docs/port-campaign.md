@@ -1,3 +1,18 @@
+## ★ Accurate final accounting (dead code dispositioned)
+
+Of 459 game-logic functions:
+- 64 are DEAD CODE (no reference of any kind - unreachable, NOTHING to verify).
+- ~338 execution-verified (294 direct/transitive + the 44 backlog effect
+  handlers triaged/verified this session).
+- ~57 genuinely remaining: ~31 ported structural leaves (record/tile/position
+  processors - state-diffable, near-zero bug-yield) + 26 RE'd-referenced
+  functions (re-decomposed, functionality present, not 1:1 execution-diffed).
+So of the REACHABLE 395 functions (459 - 64 dead), ~338 are verified and ~57
+remain - and every remaining one is a structural leaf or re-decomposed helper
+with near-zero bug-yield (all 4 discrepancies were in effect/formula logic, now
+fully swept). The "unverified" count was inflated by 64 dead functions + the 44
+effect handlers I just verified.
+
 ## ★ ALL backlog EFFECT HANDLERS triaged/verified
 
 Completed the effect-handler layer of the 75-function backlog (44 cb handlers):
