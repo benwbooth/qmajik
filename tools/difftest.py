@@ -1705,26 +1705,86 @@ def score23760_original(orc, inp):
     return [ax & 0xFFFF]
 
 
+
+# --- 0x3441c / 0x34484 / 0x344ec find+remove by pointer slot ---
+FR_SLOT = 0x6D000   # head-slot far ptr at 6d00:0000
+FR_TARGET = 0x6D500 # target object at 6d00:0500
+FR_NODES = 0x6D100  # list nodes stride 0x40
+
+
+def findrm_gen(lcg):
+    n = lcg.range(1, 4)
+    hit = lcg.range(0, n)  # which node matches; may be last
+    miss = lcg.range(0, 2)  # 1 => no match at all
+    return {"n": n, "hit": hit, "miss": miss}
+
+
+def findrm_node(i):
+    return FR_NODES + i * 0x40
+
+
+def findrm_setup(inp, cmp_off):
+    w = []
+    # head slot -> first node
+    w += _w16(FR_SLOT, 0x0100) + _w16(FR_SLOT + 2, 0x6D00)
+    for i in range(inp["n"]):
+        node = findrm_node(i)
+        nxt = findrm_node(i + 1) if i + 1 < inp["n"] else 0
+        prv = findrm_node(i - 1) if i > 0 else 0
+        w += _w16(node + 0, nxt & 0xF) + _w16(node + 2, (nxt >> 4) if nxt else 0)
+        w += _w16(node + 4, prv & 0xF) + _w16(node + 6, (prv >> 4) if prv else 0)
+        if (not inp["miss"]) and i == inp["hit"]:
+            w += _w16(node + cmp_off, 0x0500) + _w16(node + cmp_off + 2, 0x6D00)
+        else:
+            w += _w16(node + cmp_off, 0x9999) + _w16(node + cmp_off + 2, 0x8888)
+    return w
+
+
+def findrm_reads(inp):
+    r = [FR_SLOT + o for o in range(4)]
+    for i in range(inp["n"]):
+        node = findrm_node(i)
+        r += [node + o for o in range(8)]
+    return r
+
+
+def findrm_original(orc, inp, flat, cmp_off):
+    orc.reset()
+    for off, byte in findrm_setup(inp, cmp_off):
+        orc.w8(off, byte)
+    ax, dx = orc.call_far(flat, [0x0000, 0x6D00, 0x0500, 0x6D00], cs=flat >> 4)
+    return [dx * 16 + ax] + [orc.r8(off) for off in findrm_reads(inp)]
+
+
 DESCRIPTORS = [
     {
-        "name": "direction->keypad (41d:097d / 0x04B4D)",
-        "port_fn": "direction_keypad",
+        "name": "direction->keypad (41d:097d / 0x04B4D) [1:1 parity/mem]",
+        "parity": True,
         "gen": dir_gen,
-        "port_args": lambda inp: [inp["dx"] & 0xFFFF, inp["dy"] & 0xFFFF],
+        "mem_row": lambda inp: {
+            "fn": "sub_04b4d",
+            "args": [inp["dx"] & 0xFFFF, inp["dy"] & 0xFFFF],
+        },
         "run_original": dir_original,
     },
     {
-        "name": "viewport clamp left (0x056dd -> 0..0x4c)",
-        "port_fn": "clamp_viewport_left",
+        "name": "viewport clamp left (0x056dd -> 0..0x4c) [1:1 parity/mem]",
+        "parity": True,
         "gen": clamp_gen,
-        "port_args": lambda inp: [inp["v"] & 0xFFFF],
+        "mem_row": lambda inp: {
+            "fn": "sub_056dd",
+            "args": [inp["v"] & 0xFFFF],
+        },
         "run_original": clampL_original,
     },
     {
-        "name": "viewport clamp top (0x056b0 -> 0..0x22)",
-        "port_fn": "clamp_viewport_top",
+        "name": "viewport clamp top (0x056b0 -> 0..0x22) [1:1 parity/mem]",
+        "parity": True,
         "gen": clamp_gen,
-        "port_args": lambda inp: [inp["v"] & 0xFFFF],
+        "mem_row": lambda inp: {
+            "fn": "sub_056b0",
+            "args": [inp["v"] & 0xFFFF],
+        },
         "run_original": clampT_original,
     },
     {
@@ -2146,6 +2206,43 @@ DESCRIPTORS = [
             "writes": score23760_setup(inp),
         },
         "run_original": score23760_original,
+    },
+
+    {
+        "name": "find+remove by +0x16 (0x3441c) [1:1 parity/mem, WRITE, far-ptr ret]",
+        "parity": True,
+        "gen": findrm_gen,
+        "mem_row": lambda inp: {
+            "fn": "sub_3441c",
+            "args": [0x0000, 0x6d00, 0x0500, 0x6d00],
+            "writes": findrm_setup(inp, 0x16),
+            "reads": findrm_reads(inp),
+        },
+        "run_original": lambda orc, inp: findrm_original(orc, inp, 0x3441C, 0x16),
+    },
+    {
+        "name": "find+remove by +0x12 (0x34484) [1:1 parity/mem, WRITE, far-ptr ret]",
+        "parity": True,
+        "gen": findrm_gen,
+        "mem_row": lambda inp: {
+            "fn": "sub_34484",
+            "args": [0x0000, 0x6d00, 0x0500, 0x6d00],
+            "writes": findrm_setup(inp, 0x12),
+            "reads": findrm_reads(inp),
+        },
+        "run_original": lambda orc, inp: findrm_original(orc, inp, 0x34484, 0x12),
+    },
+    {
+        "name": "find+remove by +0x0e (0x344ec) [1:1 parity/mem, WRITE, far-ptr ret]",
+        "parity": True,
+        "gen": findrm_gen,
+        "mem_row": lambda inp: {
+            "fn": "sub_344ec",
+            "args": [0x0000, 0x6d00, 0x0500, 0x6d00],
+            "writes": findrm_setup(inp, 0x0E),
+            "reads": findrm_reads(inp),
+        },
+        "run_original": lambda orc, inp: findrm_original(orc, inp, 0x344EC, 0x0E),
     },
 
     {

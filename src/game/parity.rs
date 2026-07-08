@@ -141,6 +141,30 @@ pub fn run(name: &str, mem: &mut Mem, args: &[i64]) -> Option<i64> {
         "sub_35af6" => sub_35af6(mem, args[0] as u16, args[1] as u16) as i64,
         "sub_3ed72" => sub_3ed72(mem, args[0] as u16, args[1] as u16) as i64,
         "sub_23760" => sub_23760(mem, args[0] as u16, args[1] as u16) as i64,
+        "sub_056b0" => sub_056b0(mem, args[0] as i16) as i64,
+        "sub_056dd" => sub_056dd(mem, args[0] as i16) as i64,
+        "sub_04b4d" => sub_04b4d(mem, args[0] as i16, args[1] as i16) as i64,
+        "sub_3441c" => sub_3441c(
+            mem,
+            args[0] as u16,
+            args[1] as u16,
+            args[2] as u16,
+            args[3] as u16,
+        ) as i64,
+        "sub_34484" => sub_34484(
+            mem,
+            args[0] as u16,
+            args[1] as u16,
+            args[2] as u16,
+            args[3] as u16,
+        ) as i64,
+        "sub_344ec" => sub_344ec(
+            mem,
+            args[0] as u16,
+            args[1] as u16,
+            args[2] as u16,
+            args[3] as u16,
+        ) as i64,
         _ => return None,
     })
 }
@@ -1110,6 +1134,146 @@ pub fn sub_3ed72(mem: &Mem, key_off: u16, key_seg: u16) -> usize {
         }
         table_off = table_off.wrapping_add(4);
     }
+}
+
+/// `0x056b0` — clamp a signed value into `[0, 0x22]` (viewport top).
+pub fn sub_056b0(_mem: &Mem, v: i16) -> i16 {
+    let mut si = v;
+    if si < 0 {
+        si = 0;
+    }
+    if si > 0x22 {
+        si = 0x22;
+    }
+    si
+}
+
+/// `0x056dd` — clamp a signed value into `[0, 0x4c]` (viewport left).
+pub fn sub_056dd(_mem: &Mem, v: i16) -> i16 {
+    let mut si = v;
+    if si < 0 {
+        si = 0;
+    }
+    if si > 0x4c {
+        si = 0x4c;
+    }
+    si
+}
+
+/// `0x04b4d` — map signed `(dx, dy)` to a keypad direction 1..9 by matching
+/// against the `4057:+0x24` (dx) / `+0x10` (dy) tables. Returns the matching
+/// index, or 0 if none (including the center `5`). Sign of each component is
+/// reduced to ±1 (or 0) before the table scan.
+pub fn sub_04b4d(mem: &Mem, dx: i16, dy: i16) -> i16 {
+    fn sign_ratio(v: i16) -> i16 {
+        if v == 0 {
+            return 0;
+        }
+        let divisor = if v < 0 { v.wrapping_neg() } else { v };
+        v.wrapping_div(divisor)
+    }
+
+    let sx = sign_ratio(dx);
+    let sy = sign_ratio(dy);
+    let mut si: i16 = 1;
+    while si < 0xa {
+        let mut di: i16 = 1;
+        while di < 0xa {
+            let tdx = mem.r16(seg4057(0x24 + (si as usize) * 2)) as i16;
+            if tdx == sx {
+                let tdy = mem.r16(seg4057(0x10 + (di as usize) * 2)) as i16;
+                if tdy == sy && si == di && si != 5 {
+                    return si;
+                }
+            }
+            di += 1;
+        }
+        si += 1;
+    }
+    0
+}
+
+/// Shared body for `0x3441c` / `0x34484` / `0x344ec`: walk the list headed by
+/// the far pointer at `head_slot`, find the first node whose far pointer at
+/// `cmp_off` equals `target`, unlink it via [`sub_34554`], and return its flat
+/// address (or 0).
+fn find_and_remove_by_pointer(
+    mem: &mut Mem,
+    head_slot_off: u16,
+    head_slot_seg: u16,
+    target_off: u16,
+    target_seg: u16,
+    cmp_off: usize,
+) -> usize {
+    let head_slot = far_flat(head_slot_off, head_slot_seg);
+    let mut off = mem.r16(head_slot);
+    let mut seg = mem.r16(head_slot + 2);
+    while (off | seg) != 0 {
+        let node = far_flat(off, seg);
+        if mem.r16(node + cmp_off + 2) == target_seg && mem.r16(node + cmp_off) == target_off {
+            sub_34554(mem, head_slot_off, head_slot_seg, off, seg);
+            return node;
+        }
+        let next_off = mem.r16(node);
+        let next_seg = mem.r16(node + 2);
+        off = next_off;
+        seg = next_seg;
+    }
+    0
+}
+
+/// `0x3441c` — find+remove by pointer slot `+0x16/+0x18`.
+pub fn sub_3441c(
+    mem: &mut Mem,
+    head_slot_off: u16,
+    head_slot_seg: u16,
+    target_off: u16,
+    target_seg: u16,
+) -> usize {
+    find_and_remove_by_pointer(
+        mem,
+        head_slot_off,
+        head_slot_seg,
+        target_off,
+        target_seg,
+        0x16,
+    )
+}
+
+/// `0x34484` — find+remove by pointer slot `+0x12/+0x14`.
+pub fn sub_34484(
+    mem: &mut Mem,
+    head_slot_off: u16,
+    head_slot_seg: u16,
+    target_off: u16,
+    target_seg: u16,
+) -> usize {
+    find_and_remove_by_pointer(
+        mem,
+        head_slot_off,
+        head_slot_seg,
+        target_off,
+        target_seg,
+        0x12,
+    )
+}
+
+/// `0x344ec` — find+remove by pointer slot `+0x0e/+0x10`.
+pub fn sub_344ec(
+    mem: &mut Mem,
+    head_slot_off: u16,
+    head_slot_seg: u16,
+    target_off: u16,
+    target_seg: u16,
+) -> usize {
+    find_and_remove_by_pointer(
+        mem,
+        head_slot_off,
+        head_slot_seg,
+        target_off,
+        target_seg,
+        0x0e,
+    )
 }
 
 /// `0x23760` — cell effect score. Looks up a cell's object-list bucket through
