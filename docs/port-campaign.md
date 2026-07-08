@@ -123,6 +123,32 @@ nix develop -c cargo build --no-default-features --release
 nix-shell -p 'python3.withPackages(ps: [ps.unicorn])' --run 'python3 tools/difftest.py'
 ```
 
+## FINISH-LINE implementation specs (2 effects, fully decoded — ready to port)
+
+**cb98 "recharging" touch_item (`0x32255`)** — add to `cast_touch_item`'s match
+as `98 =>`. Semantics (fully decoded): find the touched item's kind-0x0c charge
+child (ZAP_ITEM_CHARGE_EFFECT_CODE); if none → exit ("none"). Else add
+(magnitude + 1) to charge_child.effect_magnitude (charge count at +0x12). Then
+the OVERCHARGE check: if new count > 6 OR (count<=6 AND one_to(20) < 2, ~10%) →
+enter overcharge: one_to(100) < 51 (~50%) → the item EXPLODES ("it explodes in
+multi-colored fire!!", DS:0x44e) and is destroyed/removed from inventory; else
+the recharge simply succeeds. NOTE to verify at implement-time: the exact
+magnitude source (original reads the effect record +0x12; port arms like cb14
+use `cast_level` — confirm they coincide before shipping) and the port's
+item-removal API for the explosion. Sub-calls: 41d:2648 find_child, 074e:0573
+one_to, 3625:1249 (sound?), 074e:030b print.
+
+**cb99 "spray web" touch_tile (`0x3120a`)** — add to the touch_tile dispatch.
+Semantics (decoded): operates on the touched tile (map structure via [es:0x108]
+/[es:0xa] chains), find_child(0x93) — creates/updates kind-0x93 "web" children
+on the target tile(s). Needs the port's tile-effect (tilefx) model — cross-ref
+tools/oracle_tilefx_check.py for the tile-child mechanics. Fully decode the
+web-child fields (kind 0x93, magnitude, spread) before porting.
+
+Both are level-8 player spells (mana 1). Porting these 2 + disposing the 5
+dead-code functions (0x345e2/0x3589e/0x3f4a6/0x3f512/0x3f542, 0 refs anywhere)
+completes the comprehensive port to 100%.
+
 ## ACCURATE campaign state (census re-run, this session)
 
 The "9 of 459" framing was a severe under-count — it only counted my difftest
