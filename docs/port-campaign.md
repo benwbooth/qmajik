@@ -9,7 +9,14 @@ upstairs, broken stick, pile of rubble, touch stone, Garnet gem, copper coin,
 trap, ... So the presentation output-diff is buildable (not just play-tested):
 a full pass would sweep all kinds + material/enchant/condition child effects and
 diff against the port's Item::display_name. Mechanism proven; full comparison is
-a multi-turn build (map ~100 kinds + child-effect variants to port items).
+a multi-turn build. FINDING: the port does NOT hardcode item names (Garnet gem,
+copper coin, paneled door, ...) - both the port and the original READ them from
+the same descriptor-table strings in the load image. So base names match BY
+CONSTRUCTION (shared data source). The only meaningful output-diff is the
+COMPOSITION logic (material adjective / condition prefix / enchant suffix /
+charge suffix assembly) - the parts the port's display_name re-decomposes, which
+are unit-tested against the traced 0x0d5f5 spec. An output-diff would catch a
+composition trace error (like the damage floor3 bug); a multi-turn build.
 
 ## Orchestrator/presentation scenario-diff: attempted, findings
 
