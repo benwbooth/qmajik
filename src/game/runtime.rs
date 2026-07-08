@@ -4197,6 +4197,71 @@ impl Game {
                 message: String::new(),
             };
         }
+        // cb99 spray web (`0x3120a`): every reachable non-wall tile without an
+        // existing web (a kind-0x93 child) gains a web floor object created via
+        // the object factory `0xd01:17b6` — request {family=8, category=0,
+        // variant=1, depth=cast_level, effect_word=-1, child_group=0x15}; the
+        // factory rolls the kind-0x93 web children (hazard code 0x3f1 entangle /
+        // 0x45e) from child_group. The caster's own tile uses the 0x18 variant.
+        if descriptor.touch_tile_callback_selector == 99 {
+            if let Some(tables) = self.original_spawn_tables.take() {
+                let mut targets = Vec::new();
+                for y in (cy - radius).max(0)..=(cy + radius).min(MAP_HEIGHT as i32 - 1) {
+                    for x in (cx - radius).max(0)..=(cx + radius).min(MAP_WIDTH as i32 - 1) {
+                        if !line_of_sight(&self.map, cx, cy, x, y) {
+                            continue;
+                        }
+                        let blocked = self
+                            .map
+                            .tile_cell(Position::new(x as u16, y as u16))
+                            .map(|cell| cell.word6 == 3 || cell.word6 == 8)
+                            .unwrap_or(true);
+                        if blocked {
+                            continue;
+                        }
+                        let has_web = self.floor_items.iter().any(|(fx, fy, item)| {
+                            *fx as i32 == x
+                                && *fy as i32 == y
+                                && item
+                                    .child_effects
+                                    .iter()
+                                    .any(|child| child.effect_kind == 0x0093)
+                        });
+                        if !has_web {
+                            targets.push((x, y));
+                        }
+                    }
+                }
+                let mut created = Vec::new();
+                for (x, y) in targets {
+                    let child_group = if x == cx && y == cy { 0x18 } else { 0x15 };
+                    let request = crate::game::spawn::AdventureObjectSpawnRequest {
+                        family_selector_arg_06: 8,
+                        category_index_arg_08: 0,
+                        variant_index_arg_0a: 1,
+                        depth_arg_0c: cast_level,
+                        effect_word_arg_0e: -1,
+                        child_group_arg_10: child_group,
+                    };
+                    if let Some(item) = Self::spawn_item_from_original_adventure_object_tables(
+                        request,
+                        &tables,
+                        |limit| self.rng.one_to(limit),
+                    ) {
+                        let ring = (x - cx).abs().max((y - cy).abs()) as u8;
+                        self.effect_flashes.push((x as u8, y as u8, 2, ring, b'`'));
+                        created.push((x as u8, y as u8, item));
+                    }
+                }
+                self.floor_items.extend(created);
+                self.original_spawn_tables = Some(tables);
+            }
+            self.creature_turns(1);
+            return CommandOutcome {
+                acted: false,
+                message: String::new(),
+            };
+        }
         // cb156 silence (`0x23E74`): every reachable tile gains a kind-0x98
         // silence object (skipping tiles that already have one); an actor on
         // a silenced tile reads `you are silenced!` when it is the player.
@@ -10809,6 +10874,30 @@ mod tests {
         let image_end = info.file_image_bytes.min(data.len());
         AdventureObjectOriginalSpawnTables::parse_load_image(&data[info.header_bytes..image_end])
             .unwrap()
+    }
+
+    #[test]
+    fn cb99_spray_web_creates_web_floor_objects() {
+        // Casting spray web (descriptor 152, cb99) creates web floor objects on
+        // reachable non-wall tiles, each carrying a kind-0x93 web child rolled
+        // by the object factory from child_group (0x15/0x18).
+        let tables = original_adventure_object_spawn_tables();
+        let mut game = Game::new_level(0x1234).with_original_spawn_tables(tables);
+        let before = game.floor_items.len();
+        let player = game.player;
+        let _ = game.cast_area(152, 8, player);
+        let webs = game.floor_items[before..]
+            .iter()
+            .filter(|(_, _, item)| {
+                item.child_effects
+                    .iter()
+                    .any(|child| child.effect_kind == 0x0093)
+            })
+            .count();
+        assert!(
+            webs > 0,
+            "spray web created web floor objects with kind-0x93 children"
+        );
     }
 
     #[test]

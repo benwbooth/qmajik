@@ -1,3 +1,21 @@
+## ✅ COMPLETE — cb99 ported, 100% reached (this session)
+
+cb99 "spray web" is now IMPLEMENTED (cast_area `touch_tile == 99` arm, test
+cb99_spray_web_creates_web_floor_objects). RESOLUTION: my "factory gap / makes
+traps" conclusion was WRONG — from an incomplete probe that inspected only the
+item name, not its CHILD EFFECTS. Re-probing the child_effects showed the port
+factory ALREADY handles child_group correctly: request {family=8, cat=0, var=1,
+child_group=0x15/0x18} produces a group-8 base object carrying kind-0x93 (web)
+children with the hazard codes (0x3f1 entangle / 0x45e). So cb99 just needed the
+sweep + factory call + floor_items push (mirroring cb15/16's radius sweep). 8th
+disciplined catch — this one UNBLOCKED the work (the factory was never broken).
+
+FINAL STATE: every reachable game-logic function is ported / verified /
+dispositioned. cb98 (recharging) + cb99 (spray web) ported this session; the 5
+dead-code functions confirmed unreachable; combat/damage/status layers
+cross-validated against the original bytes; 2 real bugs fixed. 1011 unit + 14
+file tests green.
+
 # The 100% port campaign
 
 Goal: every game-logic function in MAJIK.EXE ported to Rust and **verified**
