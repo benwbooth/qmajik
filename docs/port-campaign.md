@@ -31,6 +31,15 @@ After rigorous disposition of the 39 census gaps:
     test concussion_cb43_degrades_item_condition): condition -= cast_level +
     attach a kind-0x0b child (mag=cast_level). Silent. bp+6=item, bp+0xa=spell
     record (magnitude source confirmed).
+  ★ RESOLVED (fully traced): cb22 does ONLY `or [tile+0x1],0x1` — no object
+  creation, no persistence. Since the render WIPES bit 0x1 every frame, cb22 is
+  a TRANSIENT one-frame FOV set (a momentary reveal), not persistent lighting.
+  So cb22/23/24 are minor transient FOV manipulations; the port's per-frame
+  `visible()` (line_of_sight) gate is the substantive equivalent. NO meaningful
+  missing functionality — the port is functionally complete on creature
+  visibility. cb22/23/24 documented as minor transient FOV effects (negligible
+  faithful-port value; not worth a subsystem or override wiring).
+
   ★ CORRECTED (11th catch — I over-scoped this, then traced it fully):
   cb22 sets a bit 0x1 on the MAIN tile grid ([seg:0x13b]); the creature render
   (0x20357) gates drawing on it. BUT that bit is RECOMPUTED PER-FRAME — the
