@@ -131,12 +131,17 @@ nix-shell -p 'python3.withPackages(ps: [ps.unicorn])' --run 'python3 tools/difft
   enables systematic differential-verification of the ENTIRE cb applier layer —
   the phase where the remaining formula bugs live.
 
-- **Frost cb45 (CONFIRMED misuse).** cb45 = 0x2c2f2 (the frost tick, per the
-  table). The port's cb45 does `hit_points -= (m-m/4-1)`, but 0x2c2f2 uses
-  m-m/4-1 to DECAY the frost child magnitude (write [child+0x12]) and deals its
-  damage via a separate resistance-percentage formula. So the port mis-applies
-  the decay formula as one-time HP damage. Fix pending (decode the tick's real
-  damage + status decay, like poison). The port's cb45 does
+- **Frost cb45 (CORRECTED — my earlier "confirmed bug" was an over-claim).**
+  cb45 = 0x2c2f2 (frost tick). Fuller decode: gate `one_to(10) >= 6` (50%; the
+  port's `< 6` is the same 50% — equivalent, NOT a bug); damage BASE = m-m/4-1
+  (the port matches this — it IS the damage, not a "decay misused as damage");
+  damage = (m-m/4-1) * (100 - resistance) / 100, resistance = 2bd6:14fc(0x41)*3
+  clamped 90. So for a no-resistance actor the port's `hp -= (m-m/4-1)` is
+  CORRECT. Real (minor) gaps: (a) missing the frost-resistance reduction (only
+  matters vs a resistant target); (b) missing the per-tick magnitude DECAY
+  (0x2c2f2 writes [child+0x12]=m-m/4-1 so frost weakens each tick; the port's
+  frost stays at constant m). Lesson: full differential decode prevented a
+  false-positive "fix" — the same rigor that CAUGHT poison. The port's cb45 does
   `hit_points -= (m - m/4 - 1)`. But `m - m/4 - 1` at `0x2C359` is the frost
   TICK's magnitude DECAY — the tick fn `0x2c2f2` writes it to `[child+0x12]`
   (the ongoing-cold magnitude) or removes the child when ≤2, and deals its
@@ -146,12 +151,12 @@ nix-shell -p 'python3.withPackages(ps: [ps.unicorn])' --run 'python3 tools/difft
   the same treatment as poison: find cb45's real dispatch, decode the true
   formula, differential-verify, fix.
 
-- **SYSTEMIC: the effect-applier formulas are suspect.** Poison was decoded from
-  a wrong memory note (die vs resistance-percentage — FIXED). Frost shows the
-  same smell. The whole cb-family applier layer (frost/fire/smoke/acid/fumes/
-  burn/…) likely has misattributed formulas and should be systematically
-  differential-verified against the tick/applier originals. High-value: these
-  are live damage numbers.
+- **SYSTEMIC: the effect-applier formulas need differential-verification.**
+  Poison had a real bug (die vs resistance-percentage — FIXED). Frost was
+  essentially correct (minor decay/resistance gaps). So the cb layer is a MIX —
+  some right, some wrong — which is exactly why systematic differential-verify
+  (now enabled by the cb-table) is the right tool: it separates real bugs from
+  faithful code without guessing. High-value: these are live damage numbers.
 
 
 - **Pain applier `0x247b2` vs poison-tick formula.** The port's poison tick uses
