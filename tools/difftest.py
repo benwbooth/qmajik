@@ -488,6 +488,19 @@ def turndelay_original(orc, inp):
     return [ax & 0xFFFF]
 
 
+# --- direction/delta -> keypad (41d:097d / 0x04B4D) ---
+def dir_gen(lcg):
+    return {"dx": lcg.range(-3, 3), "dy": lcg.range(-3, 3)}
+
+
+def dir_original(orc, inp):
+    orc.reset()
+    ax, _dx = orc.call_far(
+        0x04B4D, [inp["dx"] & 0xFFFF, inp["dy"] & 0xFFFF], cs=0x41D
+    )
+    return [ax & 0xFFFF]
+
+
 # --- dice/sum helper (41d:1753 / 0x05923) ---
 # base + sum(count rolls of one_to(limit)); seeds both RNGs identically.
 def rollsum_gen(lcg):
@@ -505,6 +518,13 @@ def rollsum_original(orc, inp):
 
 
 DESCRIPTORS = [
+    {
+        "name": "direction->keypad (41d:097d / 0x04B4D)",
+        "port_fn": "direction_keypad",
+        "gen": dir_gen,
+        "port_args": lambda inp: [inp["dx"] & 0xFFFF, inp["dy"] & 0xFFFF],
+        "run_original": dir_original,
+    },
     {
         "name": "dice/sum roll (41d:1753 / 0x05923)",
         "port_fn": "roll_sum",

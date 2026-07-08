@@ -102,6 +102,12 @@ pub fn dispatch(name: &str, a: &[u64]) -> Vec<u64> {
                 ) as u16 as u64,
             ]
         }
+        // Direction/delta -> keypad helper (`0x04b4d` = 41d:097d): (dx, dy) ->
+        // keypad direction 1-9 (0 if no movement).
+        "direction_keypad" => {
+            let dir = crate::game::direction::Direction::from_delta(a[0] as i16, a[1] as i16);
+            vec![dir.map(|d| d.keypad()).unwrap_or(0) as u64]
+        }
         // Dice/sum helper (`0x05923` = 41d:1753): (base, count, limit, seed) ->
         // base + sum(count rolls of one_to(limit)); returns base if limit==0.
         "roll_sum" => {
