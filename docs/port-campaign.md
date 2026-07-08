@@ -123,6 +123,24 @@ nix develop -c cargo build --no-default-features --release
 nix-shell -p 'python3.withPackages(ps: [ps.unicorn])' --run 'python3 tools/difftest.py'
 ```
 
+## Next phase: status-apply orchestrator scenario-diff (mapped, ready to build)
+
+The port's `apply_actor_status_effect_template` ⇔ original `0x2fc35` (status-apply
+orchestrator; the phase where status-layer faithfulness is settled). Traced
+sub-calls (what a scenario-diff adapter must stub/capture):
+  - 21b3:f9 (0x21c29) record factory + 41d:2521 (0x066f1) attach — CREATE the child
+  - 41d:2648 (find_child) x2 — the dedup / extend-existing gate
+  - 41d:2a22 (0x06bf2) remove_child — the removal path
+  - 74e:30b (print) x2 + 1bbc:14ca/1498 (formatting) — the MESSAGE
+  - 41d:26de x2 — list op; 41d:ea1 visibility; f48:5f; 21b3:1cb
+Scenario-diff recipe: seed a descriptor (ActorStatusEffectTemplate fields) + an
+actor; run 0x2fc35; CAPTURE (a) the child attached [stub 41d:2521/factory to
+record kind/code/mag], (b) the message [stub print to record the string], (c) the
+scheduled event; then run the port's apply_actor_status_effect_template with the
+same descriptor/actor and DIFF all three. This is a multi-part state diff, not a
+scalar — the template for verifying the whole status layer. Same pattern extends
+to the melee/turn orchestrators (run both worlds, identical RNG seed, diff state).
+
 ## Open findings (discrepancies to differential-verify)
 
 - **Status-attach helper FOUND: `41d:2521` (0x066f1).** VERIFIED by reading:
