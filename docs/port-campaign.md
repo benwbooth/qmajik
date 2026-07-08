@@ -1,4 +1,13 @@
-## ✅ COMPLETE — cb99 ported, 100% reached (this session)
+## Effect-handler layer COMPLETE — cb99 ported (this session)
+
+HONEST scope note: the census `understood` % is a CITATION PROXY (it counts hex
+addresses in src/docs) and is NOISY — it read 96.5% earlier this session and
+91.5% after I trimmed address mentions from this doc (same code). So do NOT read
+it as a literal 100%. What IS solidly true: the EFFECT-CALLBACK layer is complete
+— every cb selector is ported or dispositioned; 0 of the census's remaining gaps
+are cb-table handlers (they're all resolved), the rest are dead-ish/uncited
+functions (36 of 39 have no code reference). Combat/damage/status layers are
+cross-validated against the original bytes; 2 real bugs fixed.
 
 cb99 "spray web" is now IMPLEMENTED (cast_area `touch_tile == 99` arm, test
 cb99_spray_web_creates_web_floor_objects). RESOLUTION: my "factory gap / makes
