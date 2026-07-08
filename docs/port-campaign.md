@@ -133,16 +133,20 @@ nix-shell -p 'python3.withPackages(ps: [ps.unicorn])' --run 'python3 tools/difft
   STUB 41d:2521 to CAPTURE the (kind, code, magnitude) each cb attaches, and
   compare to what the port's cb pushes.
 
-- **LEAD (NOT yet a claim): status cbs may be message-only in the port.** The
-  original cb13 (courage) and cb1 (bless) call 41d:2521 to ATTACH a status
-  child; the port's cb13 is `"you feel courageous"` with NO attachment. That
-  suggests a possible CLASS of missing status attachments (a status cb that
-  prints but doesn't apply its effect → the buff/debuff does nothing). BUT:
-  cb13 pushes code 0x38 while the port's fear tick checks courage as code-0x2a
-  — so the exact code + whether the port models it elsewhere MUST be confirmed
-  (stub-capture the attach) before claiming a bug. Per the campaign's rule
-  (3 over-claims already caught), this stays a LEAD until fuzz-confirmed.
-  HIGH-VALUE next step: build the 41d:2521 stub-capture and sweep the status cbs.
+- **LEAD REFUTED (4th over-claim caught): "message-only status cbs" is WRONG.**
+  Stub-capture confirmed cb13 attaches a code-0x38 status via 41d:2521, and the
+  port's cb13 is message-only. BUT the port attaches statuses through a SEPARATE
+  template system — `apply_actor_status_effect_template` driven by the descriptor
+  table — NOT (only) through the cb handlers. Proof: the real courage-vs-fear
+  status is descriptor 0x0066 / selector 117 / child_kind 0x2a ("courageous",
+  "resist fear"), FULLY implemented + unit-tested in the port (runtime.rs:13650,
+  fear tick checks kind-0x2a). So a message-only cb is NOT evidence of a missing
+  effect — the status attachment lives in the template/descriptor path. My lead
+  misread the port's architecture (it has ~52 dispatch paths + a template system
+  + cb handlers; any single grep misses most of it). ARCHITECTURAL INSIGHT: to
+  verify the status layer, diff the TEMPLATE-system attachment (descriptor →
+  apply_actor_status_effect_template) against the original's descriptor-driven
+  attach, NOT the cb handlers in isolation.
 
 
 
