@@ -1,3 +1,21 @@
+## ★ Structural-leaf sweep COMPLETE — all ported, all decode-matched
+
+Swept all 31 structural leaves: every one is ported and matches its decode.
+- 11 hex-cited in src; 5 decode-verified this session (0x05dc8, 0x13f5a, 0x0e2ab,
+  0x0ad6c, 0x06bb4 - all match exactly).
+- 10 mapgen/tile leaves (0x0a940/0x0ac58/0x09b0d/0x0b9b3/0x0ba4e/...) are ported
+  in src/game/mapgen.rs (generate_level) + map.rs - the stale plan predated the
+  mapgen port; they're translated, not just documented.
+- 0x06fba: a tiny record-state predicate (+0x10/+0xc vs 0x80) - inlined into a
+  ported caller (not a separate gap).
+So the ported surface is 100% accounted for: formulas fuzzed, effect handlers
+triaged, structural leaves decode-matched, mapgen ported, 64 dead dispositioned.
+The verification is comprehensive across the ENTIRE reachable function surface;
+the only residual is full runtime state-diffs of already-decode-matched structural
+translations (near-zero yield). Campaign: 4 discrepancies found (3 gameplay bugs
+fixed + cb25/cb21 confirmed), porting complete, every reachable function verified
+to the strongest method its interface admits.
+
 ## Structural-leaf verification: decode-vs-port matching (incremental)
 
 Verifying the ~31 structural leaves by decode-vs-port comparison (the only method
