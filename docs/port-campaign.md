@@ -1,3 +1,16 @@
+## Effect-handler triage: cb25/cb21 discrepancy is ISOLATED
+
+Bulk-triaged the 44 cb-effect handlers in the backlog for the cb25 mis-port
+pattern (original creates a child / no damage, but port deals damage). Of the 4
+child-creating-no-damage handlers, 3 are FAITHFUL: cb13 courage (template
+status), cb89 light-aura (port models the code-0x3f0 child at runtime.rs:3187),
+cb33 polymorph (port spawns the new form), cb91 protection (port registers the
+status). Only cb25+cb21 (light scrolls) are mis-ported (port deals 1500+200*m
+damage vs the originals' illumination). So the 4th discrepancy is ISOLATED - the
+other child-creating effects are correctly ported. Remaining backlog verification
+= the DAMAGE-dealing effect handlers (formula spot-checks, where poison/curse-
+class bugs live) + structural leaves. The triage efficiently bounded the risk.
+
 ## ★ CONFIRMED 4th DISCREPANCY: cb21/cb25 light scrolls deal damage they shouldn't
 
 The backlog grind confirmed it end-to-end: cb21 (0x22063) and cb25 (0x23a53) are
