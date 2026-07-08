@@ -3513,6 +3513,29 @@ impl Game {
                     String::new()
                 }
             }
+            // cb43 concussion (`0x2d73f`): reduce the touched item's condition
+            // (+0xa) by the cast magnitude (the spell record's +0x12), then
+            // attach a kind-0x0b child (magnitude = cast_level, all other fields
+            // 0) via `0xd01:117a`. Silent — the visible condition/broken state is
+            // the feedback. (The +0xc/+0x10==0x80 guards that skip the condition
+            // damage for special items don't apply to port inventory items.)
+            43 => {
+                let Some(item) = self.inventory.get_mut(inventory_index) else {
+                    return CommandOutcome::blocked("none");
+                };
+                item.condition = item.condition.saturating_sub(cast_level as u8);
+                item.child_effects.push(StackableItemChildEffectRecord {
+                    next_child_effect_record: None,
+                    previous_child_effect_record: None,
+                    effect_kind: 0x000b,
+                    callback_selector: 0,
+                    effect_flags: 0,
+                    effect_code: 0,
+                    effect_parameter: 0,
+                    effect_magnitude: cast_level as u16,
+                });
+                String::new()
+            }
             _ => String::new(),
         };
         self.creature_turns(1);
@@ -14803,6 +14826,41 @@ mod tests {
         assert!(
             game.actors[second].hit_points < 5000 || game.actors[first].hit_points < 5000,
             "both actors on the line are eligible targets"
+        );
+    }
+
+    #[test]
+    fn concussion_cb43_degrades_item_condition() {
+        // cb43 concussion (0x2d73f): reduce the touched item's condition by the
+        // cast magnitude and attach a kind-0x0b child (magnitude = cast_level).
+        let mut game = Game::new_level(0x1234);
+        let cast_level = 20i16;
+        let item = Item {
+            kind: 40,
+            variant: 0,
+            descriptor_index: 0,
+            glyph: b'/',
+            name: "sword".to_string(),
+            condition: 100,
+            state: 0,
+            quantity: 1,
+            inventory_flags: 0,
+            magnitude: 0,
+            child_effect_head: None,
+            child_effects: Vec::new(),
+            actor_death_drop_marker: None,
+            spellbook: None,
+        };
+        let index = game.inventory.len();
+        game.inventory.push(item);
+        let _ = game.cast_touch_item(42, cast_level, index);
+        let item = &game.inventory[index];
+        assert_eq!(item.condition, 80, "condition reduced by cast_level");
+        assert!(
+            item.child_effects
+                .iter()
+                .any(|c| c.effect_kind == 0x000b && c.effect_magnitude == cast_level as u16),
+            "kind-0x0b concussion child attached"
         );
     }
 
