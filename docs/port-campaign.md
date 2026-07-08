@@ -138,6 +138,22 @@ use `cast_level` — confirm they coincide before shipping) and the port's
 item-removal API for the explosion. Sub-calls: 41d:2648 find_child, 074e:0573
 one_to, 3625:1249 (sound?), 074e:030b print.
 
+**cb99 FACTORY SEMANTICS — DEEPER (this turn):** decoded the factory's
+child_group handling. `0xd01:17b6` (0xe7c6) DOES read bp+0x10 (child_group) at
+0xebda-0xec1e: when non-zero, it calls 0xe2e3 then rolls one_to via 0xe35d to
+GENERATE CHILD EFFECTS for the created item from the child_group — it is NOT an
+item-kind selector. So the "trap" the probe returned is a group-8 FLOOR-HAZARD
+base object (group 8 = hazards/clouds: poison cloud, smoke cloud, …); the
+web-ness comes from (a) the child_group=0x15/0x18-rolled child effects and (b)
+cb99's own post-attach code-0x3f1 (standing entangle, same as smoke/water) +
+code-0x45e children. THE PORT GAP: spawn_item_from_original_adventure_object_
+tables omits the bp+0x10 child_group child-effect generation (0xebda step). So a
+faithful cb99 needs: extend the port factory to roll child_group children (or
+attach them in cb99), THEN attach 0x3f1/0x45e — producing a group-8 hazard that
+functions as a web. Still-open: which group-8 slot is the actual "web" display
+object (RNG-selected within group 8). This is genuinely deep object-creation RE
+— the real reason cb99 is last.
+
 **CRITICAL BLOCKER (6th catch — probed the port factory directly):** the naive
 cb99 port produces the WRONG object. A probe test ran the port's OWN factory
 `spawn_item_from_original_adventure_object_tables` with cb99's exact request
