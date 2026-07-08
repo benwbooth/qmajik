@@ -138,6 +138,20 @@ use `cast_level` — confirm they coincide before shipping) and the port's
 item-removal API for the explosion. Sub-calls: 41d:2648 find_child, 074e:0573
 one_to, 3625:1249 (sound?), 074e:030b print.
 
+**cb99 child_group = VARIANT WORD-LIST roll (this turn):** the child_group
+helpers 0xe2e3/0xe35d walk the spawn record's +0x19 word-list (far ptr) and
+roll child effects from it (one_to-gated). The PORT ALREADY HAS this machinery —
+`spawn_adventure_object_with_variant_word_lists` + `word_lists_for_variant`
+(used inside spawn_item_from_original_adventure_object_tables). So the gap is
+NARROW: verify whether the port routes cb99's child_group arg (0x15/0x18) into
+the variant word-list selection, or whether that arg selects a DIFFERENT word
+list the port doesn't consult. Next probe: extend the factory-probe test to
+inspect the CHILD EFFECTS on the returned item for child_group 0x15 vs 0x18 vs 0
+(does the port already vary them?). If the port's word-list roll already covers
+it, cb99 may only need the group-8 base + the explicit 0x3f1/0x45e attach; if
+not, route child_group into word_lists_for_variant. cb99 remains the single
+deepest object-creation function — characterized down to the word-list roll.
+
 **cb99 FACTORY SEMANTICS — DEEPER (this turn):** decoded the factory's
 child_group handling. `0xd01:17b6` (0xe7c6) DOES read bp+0x10 (child_group) at
 0xebda-0xec1e: when non-zero, it calls 0xe2e3 then rolls one_to via 0xe35d to
