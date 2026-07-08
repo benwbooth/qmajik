@@ -1,5 +1,11 @@
 # Function inventory — RE'd / ported / wired / missing
 
+> **Machine-readable census:** run `python3 tools/function_census.py` to
+> regenerate `docs/function-census.csv` (every function entry: class, in-degree,
+> ported/RE'd/oracle status) and `docs/function-census.md` (the ranked gap list).
+> That is now the authoritative address→status source; this file is the prose
+> module-level companion.
+
 Status ledger of MAJIK.EXE's functions and their state in the Rust port, so the
 remaining gaps can be closed systematically. Categories:
 
