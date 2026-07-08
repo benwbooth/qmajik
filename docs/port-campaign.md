@@ -27,7 +27,10 @@ After rigorous disposition of the 39 census gaps:
   · cb22 "light this loc" (0x23ce1, touch_tile) — no light/darkness mechanic
   · cb23 "darken this loc" (0x23da4, touch_tile)
   · cb24 "make item dark source" (touch_item)
-  · cb43 "concussion" (0x2d73f, touch_item)
+  · cb43 "concussion" (0x2d73f, touch_item) — DECODED: degrades the touched
+    item, `sub [item+0xa], magnitude` (a condition/durability byte), removing/
+    breaking it at 0. Port fix: `43 =>` arm in cast_touch_item reducing the
+    item's condition by cast_level (map item+0xa to the port Item field first).
   Note: the port models NO tile lighting/FOV, so light/darken may be a whole
   unmodeled mechanic — decide port scope (faithful object creation vs no-op)
   before porting; verify each isn't handled via another path first.
