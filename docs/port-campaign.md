@@ -138,19 +138,25 @@ use `cast_level` — confirm they coincide before shipping) and the port's
 item-removal API for the explosion. Sub-calls: 41d:2648 find_child, 074e:0573
 one_to, 3625:1249 (sound?), 074e:030b print.
 
-**cb99 "spray web" touch_tile (`0x3120a`, 426B)** — REMAINING (more complex
-than cb98). Deeper decode: iterates the target tile's child chain testing
-find_child(0x93) (existing web), checks the current-actor tile
-([4057:0x143/145]), then CREATES web OBJECTS via the object factory
-`0xd01:17b6` — called with kinds 0x18 (24) and 0x15 (21), magnitude = effect
-record +0x12, plus consts (1, 8). So spray web places actual floor objects
-(not just a tile_effects tuple like cb15/16 smoke). To port faithfully: (1)
-map 0xd01:17b6 to the port's object/floor-item creation (it's the object
-factory the port already uses elsewhere — find its Rust equivalent), (2) nail
-the kinds 0x18/0x15 (two web object variants?) and the spread/tile pattern,
-(3) wire into the touch_tile dispatch (near cb15/16/156). Model the loop on the
-existing cb15/16 radius sweep but emit factory objects. This is the LAST port
-effect (+ the 5 dead-code dispositions) for 100%.
+**cb99 "spray web" touch_tile (`0x3120a`, 426B)** — the SOLE remaining port
+effect. COMPLETE decode + exact integration points:
+  - Per target tile: if find_child(0x93) finds NO existing web, create web
+    objects via factory `0xd01:17b6(8, 1, mag, 0xffff, kind)` — args
+    (family/group=8, variant=1, magnitude=effect record +0x12, 0xffff sentinel,
+    kind). kind 0x15 (21) is created ALWAYS; kind 0x18 (24) is created ONLY when
+    the tile == the current actor's tile ([4057:0x143]=x, [4057:0x145]=y).
+  - After creating, calls 0xaf5:0x32c(tile) — a tile redraw/refresh.
+  - Then spreads to neighbor tiles (loop from 0x131c iterating [es:0xe] chain).
+  PORT INTEGRATION (all located): the factory 0xd01:17b6 ⇔
+  `Game::spawn_item_from_original_adventure_object_tables(AdventureObjectSpawn
+  Request{family_selector_arg_06=8, ...}, spawn_tables, one_to)` (runtime.rs:
+  2585); push the returned Item into `self.floor_items` (Vec<(u8,u8,Item)>) at
+  the tile; wire the `99 =>` case into the touch_tile dispatch near cb15/16/156
+  (runtime.rs:~4168). TODO for a faithful port: (1) map cb99's 5 factory args to
+  the AdventureObjectSpawnRequest fields exactly (esp. how variant=1 + kind
+  0x15/0x18 select the web object in group 8), (2) the neighbor spread pattern
+  from 0x131c. This is the ONLY task for 100% (dead code already dispositioned,
+  cb98 ported).
 
 cb98 is now PORTED. The 5 dead-code functions (0x345e2/0x3589e/0x3f4a6/0x3f512/
 0x3f542) are DISPOSITIONED: rigorously confirmed 0 references of ANY kind (0
