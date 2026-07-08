@@ -1427,16 +1427,21 @@ pub fn resolve_attack_turn_delay_divisor(
     let item_delay_weight_for_ratio = selected_item
         .map(|item| i16::from(item.normalized_delay_weight))
         .unwrap_or(0);
-    let item_to_capacity_ratio = item_delay_weight_for_ratio / physical_capacity_score;
+    // The original (`0x3547A`) tests THREE ratios, and the first is asymmetric:
+    // the `== 0 → +1` branch divides DOUBLE the item weight (`shl ax,1` at
+    // 0x3558E), while the `== 2 → -1` and `> 2 → min` branches use the plain
+    // weight. (Differential-fuzz-verified against the original.)
+    let doubled_ratio = item_delay_weight_for_ratio.wrapping_mul(2) / physical_capacity_score;
+    let plain_ratio = item_delay_weight_for_ratio / physical_capacity_score;
     let mut adjusted_divisor = base_divisor;
 
-    if item_to_capacity_ratio == 0 {
+    if doubled_ratio == 0 {
         adjusted_divisor = adjusted_divisor.wrapping_add(1);
     }
-    if item_to_capacity_ratio == 2 {
+    if plain_ratio == 2 {
         adjusted_divisor = adjusted_divisor.wrapping_sub(1);
     }
-    if item_to_capacity_ratio > 2 {
+    if plain_ratio > 2 {
         adjusted_divisor = ATTACK_TURN_DELAY_MIN_DIVISOR;
     }
 
@@ -1452,7 +1457,7 @@ pub fn resolve_attack_turn_delay_divisor(
         selected_item,
         item_delay_weight_for_ratio,
         physical_capacity_score,
-        item_to_capacity_ratio,
+        item_to_capacity_ratio: plain_ratio,
         adjusted_divisor,
         final_divisor,
     }

@@ -23,6 +23,7 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from emu_oracle import Oracle  # noqa: E402
+from unicorn.x86_const import UC_X86_REG_SP, UC_X86_REG_SS  # noqa: E402
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 PORT_BIN = os.path.join(ROOT, "target/release/qmajik")
@@ -76,7 +77,70 @@ def one_to_original(orc, inp):
     return [ax & 0xFFFF, r32(orc, SEED_FLAT)]
 
 
+# --- attack-speed divisor (34f9:04ea / 0x3547A) ---
+# effect_score (2bd6:2296) is stubbed to return the fuzzed combat/phys scores
+# (by reading the `code` arg off the stack), isolating the divisor's own
+# arithmetic. Actor at 0x62000; loadout block/item at 0x63000/0x63100.
+ACT, LB, ITEM = 0x62000, 0x63000, 0x63100
+BODY = 0x62800
+
+
+def divisor_gen(lcg):
+    return {
+        "combat": lcg.range(1, 50),
+        "phys": lcg.range(1, 20),
+        "has_item": lcg.range(0, 1),
+        "item_weight": lcg.range(0, 40),
+    }
+
+
+def divisor_original(orc, inp):
+    orc.reset()
+    orc.zero(ACT, 0x40)
+    # actor+0x14 = body far ptr (base reads; stubbed effect_score ignores it).
+    orc.w16(ACT + 0x14, BODY & 0xF)
+    orc.w16(ACT + 0x16, BODY >> 4)
+    orc.w16(BODY + 0x8, 0x7777)
+    # loadout at actor+0x1c.
+    if inp["has_item"]:
+        orc.zero(LB, 0x10)
+        orc.zero(ITEM, 0x20)
+        orc.w16(ACT + 0x1C, LB & 0xF)
+        orc.w16(ACT + 0x1E, LB >> 4)
+        orc.w16(LB + 0x0, ITEM & 0xF)
+        orc.w16(LB + 0x2, ITEM >> 4)
+        orc.w8(ITEM + 0xC, inp["item_weight"])
+    else:
+        orc.w16(ACT + 0x1C, 0)
+        orc.w16(ACT + 0x1E, 0)
+
+    def effect_score_stub(o):
+        sp = o.uc.reg_read(UC_X86_REG_SP)
+        ss = o.uc.reg_read(UC_X86_REG_SS)
+        code = o.r16(ss * 16 + sp + 8)
+        val = inp["combat"] if code == 0x41E else inp["phys"]
+        from unicorn.x86_const import UC_X86_REG_AX
+
+        o.uc.reg_write(UC_X86_REG_AX, val & 0xFFFF)
+
+    orc.stub_far(0x2BD6, 0x2296, effect_score_stub)
+    ax, _dx = orc.call_far(0x3547A, [ACT & 0xF, ACT >> 4], cs=0x34F9)
+    return [ax & 0xFFFF]
+
+
 DESCRIPTORS = [
+    {
+        "name": "attack_divisor (34f9:04ea / 0x3547A)",
+        "port_fn": "attack_divisor",
+        "gen": divisor_gen,
+        "port_args": lambda inp: [
+            inp["combat"],
+            inp["phys"],
+            inp["has_item"],
+            inp["item_weight"],
+        ],
+        "run_original": divisor_original,
+    },
     {
         "name": "rand_step (Borland rand, 0x3F00E)",
         "port_fn": "rand_step",

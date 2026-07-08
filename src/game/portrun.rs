@@ -8,6 +8,9 @@
 //! are `u64` columns whose meaning is fixed per function and documented at the
 //! `difftest.py` descriptor (e.g. `[return, new_seed]`).
 
+use crate::game::combat::{
+    resolve_attack_turn_delay_divisor, AttackTurnDelayItem, AttackTurnDelayLoadout,
+};
 use crate::game::rng::{one_to_inclusive, Rng};
 
 /// Run `name(args)` and return its result columns, or empty for an unknown fn.
@@ -30,6 +33,27 @@ pub fn dispatch(name: &str, a: &[u64]) -> Vec<u64> {
             let mut rng = Rng::new(a[0] as u32);
             let value = rng.one_to(a[1] as u16);
             vec![value as u64, rng.state() as u64]
+        }
+        // Attack-speed divisor (`34f9:04ea` / 0x3547A):
+        // (combat_power_score, phys_capacity_score, has_item, item_weight)
+        // -> final_divisor. combat/phys are the effect-score results the
+        // original computes internally (codes 0x41e / 0x406).
+        "attack_divisor" => {
+            let combat_power = a[0] as i16;
+            let phys = a[1] as i16;
+            let loadout = if a[2] != 0 {
+                AttackTurnDelayLoadout {
+                    primary_hand: Some(AttackTurnDelayItem {
+                        record_index: 0,
+                        delay_weight: a[3] as u8,
+                    }),
+                    secondary_hand: None,
+                }
+            } else {
+                AttackTurnDelayLoadout::default()
+            };
+            let out = resolve_attack_turn_delay_divisor(combat_power, phys, loadout);
+            vec![out.final_divisor as u64]
         }
         _ => Vec::new(),
     }
