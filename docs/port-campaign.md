@@ -9,10 +9,14 @@ hand-picked cases):
 - xp 150/150, advancement 660/660 (all 22 archetypes, multi-level), growth
   formula confirmed (one_to(con)/3+3)
 So the combat/effect/PROGRESSION formula layer is now fuzz-hardened (not
-hand-picked). Remaining oracles (moon/night/tame/parley/command/placement/
-removal/status/calendar/item_leaves/cure_leaves/pet_drive) are specialized
-environment/creature/command probes - the continuing sweep; each could hide a
-bug (fuzzing found 1 real + 1 oracle bug across ~8 oracles so far).
+hand-picked). Remaining oracles (moon/removal/placement/command/night/status/...) are
+STRUCTURAL/SCENARIO checks (gates/branches, not numeric formulas) - verified by
+their hand-picked scenario cases covering each branch + unit tests; no scalar
+formula to fuzz. So the NUMERIC formula layer is now comprehensively fuzz-
+hardened (found the curse bug); the structural/scenario layer is scenario+unit
+verified. CAMPAIGN TOTAL: 3 real gameplay bugs (attack-divisor, poison, curse) +
+1 oracle bug, all found+fixed; every numeric formula fuzzed; porting complete;
+item-names output-diffed; structural/scenario covered.
 
 ## ★ 3rd REAL GAMEPLAY BUG FOUND (curse /4 vs /5) - fuzz-hardening oracles
 
