@@ -92,11 +92,21 @@ pub fn dispatch(name: &str, a: &[u64]) -> Vec<u64> {
             let bd = melee_hit_chance_breakdown(&ctx);
             vec![bd.clamped_hit_threshold as u64]
         }
-        // Poison-tick damage as the port models it: (mag, die) ->
-        // (mag/5+1)*die+1. NOTE: the pain applier 0x247b2 uses a PERCENTAGE
-        // form — discrepancy flagged for a focused verify (see campaign doc).
-        "poison_tick_damage" => {
-            vec![crate::game::runtime::poison_tick_damage(a[0] as i16, a[1] as i16) as u64]
+        // The CORRECT poison-tick damage (`0x247b2`, decoded + fuzz-verified):
+        // si = min(100, resistance*3)  [x3 for a NON-current actor; plain for
+        // the current actor], damage = (mag/5 + 1) * (100 - si) / 100.
+        // Resistance-percentage form; NO die. Signed integer division.
+        "poison_dmg" => {
+            let mag = a[0] as i16;
+            let resistance = a[1] as i16;
+            let is_current = a[2] != 0;
+            let si = if is_current {
+                resistance.min(100)
+            } else {
+                (resistance * 3).min(100)
+            };
+            let base = mag / 5 + 1;
+            vec![(base * (100 - si) / 100) as u64]
         }
         _ => Vec::new(),
     }

@@ -273,7 +273,68 @@ def hit_gen(lcg):
     }
 
 
+# --- poison tick damage (21b3:2c82 / 0x247b2) ---
+# actor at 0x69000 (body 0x69800, hp at body+0x10), poison child at 0x69400
+# (magnitude at +0x12). Resistance stubbed via 2bd6:14fc; 41d:1753 pass-through
+# (returns mag/5+1); one_to->100 so the percentile gate always takes damage;
+# all other sub-calls no-op. Damage = hp_before - hp_after.
+PT_ACT, PT_BODY, PT_CHILD = 0x69000, 0x69800, 0x69400
+
+
+def poison_gen(lcg):
+    return {"mag": lcg.range(1, 80), "resistance": lcg.range(0, 60)}
+
+
+def poison_original(orc, inp):
+    orc.reset()
+    for base_a in (PT_ACT, PT_BODY, PT_CHILD):
+        orc.zero(base_a, 0x40)
+    orc.w16(PT_ACT + 0x14, PT_BODY & 0xF)  # actor+0x14 = body far ptr
+    orc.w16(PT_ACT + 0x16, PT_BODY >> 4)
+    orc.w16(PT_BODY + 0x10, 5000)  # hp (survives)
+    orc.w16(PT_CHILD + 0x12, inp["mag"])  # child magnitude
+
+    def resist(o):  # 2bd6:14fc -> resistance
+        o.uc.reg_write(UC_X86_REG_AX, inp["resistance"] & 0xFFFF)
+
+    def passthru(o):  # 41d:1753(1, mag/5+1, 3) -> mag/5+1 (2nd arg at sp+6)
+        sp = o.uc.reg_read(UC_X86_REG_SP)
+        ss = o.uc.reg_read(UC_X86_REG_SS)
+        o.uc.reg_write(UC_X86_REG_AX, o.r16(ss * 16 + sp + 6))
+
+    def take_damage(o):  # one_to(100) -> 100 (roll >= resistance -> damage)
+        o.uc.reg_write(UC_X86_REG_AX, 100)
+
+    def noop(o):
+        o.uc.reg_write(UC_X86_REG_AX, 0)
+        o.uc.reg_write(UC_X86_REG_DX, 0)
+
+    orc.stub_far(0x2BD6, 0x14FC, resist)
+    orc.stub_far(0x41D, 0x1753, passthru)
+    orc.stub_far(0x074E, 0x0573, take_damage)
+    for seg, off in ((0x74E, 0x30B), (0x3625, 0x1249), (0x41D, 0xEA1),
+                     (0xF48, 0x1A4B), (0x41D, 0x2648), (0xD01, 0x117A)):
+        orc.stub_far(seg, off, noop)
+    # Two far-pointer args: actor (bp+6:bp+8), poison child (bp+0xa:bp+0xc).
+    orc.call_far(
+        0x247B2,
+        [PT_ACT & 0xF, PT_ACT >> 4, PT_CHILD & 0xF, PT_CHILD >> 4],
+        cs=0x21B3,
+    )
+    import struct as _s
+
+    hp_after = _s.unpack("<h", orc.rbytes(PT_BODY + 0x10, 2))[0]
+    return [5000 - hp_after]
+
+
 DESCRIPTORS = [
+    {
+        "name": "poison tick damage (21b3:2c82 / 0x247B2)",
+        "port_fn": "poison_dmg",
+        "gen": poison_gen,
+        "port_args": lambda inp: [inp["mag"], inp["resistance"], 0],
+        "run_original": poison_original,
+    },
     {
         "name": "hit-attempt threshold (34f9:00dd / 0x3506D)",
         "port_fn": "hit_threshold",
