@@ -1756,6 +1756,199 @@ def findrm_original(orc, inp, flat, cmp_off):
     return [dx * 16 + ax] + [orc.r8(off) for off in findrm_reads(inp)]
 
 
+
+# --- 0x06a3c unlink via head-slot then insert via 0x6ae0 ---
+A3C_SLOT, A3C_NODE, A3C_PREV, A3C_NEXT, A3C_OLD = 0x6E000, 0x6E100, 0x6E200, 0x6E300, 0x6E400
+
+
+def a3c_gen(lcg):
+    return {"null_node": lcg.range(0, 5) == 0,  # occasional null
+            "has_prev": lcg.range(0, 2), "has_next": lcg.range(0, 2),
+            "slot_points": lcg.range(0, 2), "has_old_head": lcg.range(0, 2),
+            "count": lcg.range(0, 40)}
+
+
+def a3c_args(inp):
+    if inp["null_node"]:
+        return [0x0000, 0x6E00, 0, 0]
+    return [0x0000, 0x6E00, 0x0100, 0x6E00]
+
+
+def a3c_setup(inp):
+    b = 0x4057 * 16
+    w = []
+    # head slot
+    if inp["slot_points"] and not inp["null_node"]:
+        w += _w16(A3C_SLOT, 0x0100) + _w16(A3C_SLOT + 2, 0x6E00)
+    else:
+        w += _w16(A3C_SLOT, 0x9999) + _w16(A3C_SLOT + 2, 0x8888)
+    # node links
+    next_off = 0x0300 if inp["has_next"] else 0
+    next_seg = 0x6E00 if inp["has_next"] else 0
+    prev_off = 0x0200 if inp["has_prev"] else 0
+    prev_seg = 0x6E00 if inp["has_prev"] else 0
+    w += _w16(A3C_NODE, next_off) + _w16(A3C_NODE + 2, next_seg)
+    w += _w16(A3C_NODE + 4, prev_off) + _w16(A3C_NODE + 6, prev_seg)
+    # status fields that 6ae0 zeros
+    for off in (0x0e, 0x10, 0x12, 0x14, 0x16, 0x18):
+        w += _w16(A3C_NODE + off, 0xFFFF)
+    # neighbors
+    w += _w16(A3C_PREV, 0xAAAA) + _w16(A3C_PREV + 2, 0xBBBB)
+    w += _w16(A3C_PREV + 4, 0xCCCC) + _w16(A3C_PREV + 6, 0xDDDD)
+    w += _w16(A3C_NEXT, 0x1111) + _w16(A3C_NEXT + 2, 0x2222)
+    w += _w16(A3C_NEXT + 4, 0x3333) + _w16(A3C_NEXT + 6, 0x4444)
+    # 4057 head for 6ae0
+    if inp["has_old_head"]:
+        w += _w16(b + 0x123, 0x0400) + _w16(b + 0x125, 0x6E00)
+        w += _w16(A3C_OLD + 4, 0x5555) + _w16(A3C_OLD + 6, 0x6666)
+    else:
+        w += _w16(b + 0x123, 0) + _w16(b + 0x125, 0)
+        w += _w16(A3C_OLD + 4, 0x5555) + _w16(A3C_OLD + 6, 0x6666)
+    w += _w16(b + 0xfe, inp["count"])
+    return w
+
+
+def a3c_reads(inp):
+    b = 0x4057 * 16
+    r = [A3C_SLOT + o for o in range(4)]
+    for off in (0, 2, 4, 6, 0x0e, 0x10, 0x12, 0x14, 0x16, 0x18):
+        r += [A3C_NODE + off, A3C_NODE + off + 1]
+    r += [A3C_PREV + o for o in range(8)]
+    r += [A3C_NEXT + o for o in range(8)]
+    r += [A3C_OLD + o for o in (4, 5, 6, 7)]
+    r += [b + o for o in (0x123, 0x124, 0x125, 0x126, 0xfe, 0xff)]
+    return r
+
+
+def a3c_original(orc, inp):
+    orc.reset()
+    for off, byte in a3c_setup(inp):
+        orc.w8(off, byte)
+    args = a3c_args(inp)
+    ax, _dx = orc.call_far(0x06A3C, [a & 0xFFFF for a in args], cs=0x06A3)
+    return [ax & 0xFFFF] + [orc.r8(off) for off in a3c_reads(inp)]
+
+
+# --- 0x33eae mark chain + move to 513b:0x1cc ---
+EAE_BASE = 0x6F000
+
+
+def eae_gen(lcg):
+    n = lcg.range(1, 4)
+    already = lcg.range(0, 2)  # head already marked?
+    return {"n": n, "already": already, "has_old": lcg.range(0, 2),
+            "count": lcg.range(0, 30), "child": lcg.range(0, 2)}
+
+
+def eae_node(i):
+    return EAE_BASE + i * 0x40
+
+
+def eae_setup(inp):
+    b = 0x513B * 16
+    w = []
+    for i in range(inp["n"]):
+        node = eae_node(i)
+        nxt = eae_node(i + 1) if i + 1 < inp["n"] else 0
+        w += _w16(node + 0, nxt & 0xF) + _w16(node + 2, (nxt >> 4) if nxt else 0)
+        w += _w16(node + 4, 0xAAAA) + _w16(node + 6, 0xBBBB)
+        flag = 0x80 if (i == 0 and inp["already"]) else 0x0001
+        w += _w16(node + 0x10, flag)
+        # child chain at +0x14 — either null or a tiny already-marked node
+        if inp["child"] and not (i == 0 and inp["already"]):
+            child = 0x6F800 + i * 0x20
+            w += _w16(node + 0x14, child & 0xF) + _w16(node + 0x16, child >> 4)
+            w += _w16(child + 0, 0) + _w16(child + 2, 0)
+            w += _w16(child + 4, 0) + _w16(child + 6, 0)
+            w += _w16(child + 0xC, 0x80)  # already marked so 33f57 stops immediately
+        else:
+            w += _w16(node + 0x14, 0) + _w16(node + 0x16, 0)
+    if inp["has_old"]:
+        old = 0x6F700
+        w += _w16(b + 0x1CC, old & 0xF) + _w16(b + 0x1CE, old >> 4)
+        w += _w16(old + 4, 0xCCCC) + _w16(old + 6, 0xDDDD)
+    else:
+        w += _w16(b + 0x1CC, 0) + _w16(b + 0x1CE, 0)
+        old = 0x6F700
+        w += _w16(old + 4, 0xCCCC) + _w16(old + 6, 0xDDDD)
+    w += _w16(b + 0x1B2, inp["count"])
+    # also clear 33f57's free-list head so child frees are deterministic
+    w += _w16(b + 0x1C8, 0) + _w16(b + 0x1CA, 0)
+    w += _w16(b + 0x1E, 0)
+    return w
+
+
+def eae_reads(inp):
+    b = 0x513B * 16
+    r = []
+    for i in range(inp["n"]):
+        node = eae_node(i)
+        r += [node + o for o in (0, 1, 2, 3, 4, 5, 6, 7, 0x10, 0x11, 0x14, 0x15, 0x16, 0x17)]
+    old = 0x6F700
+    r += [old + o for o in (4, 5, 6, 7)]
+    r += [b + o for o in (0x1CC, 0x1CD, 0x1CE, 0x1CF, 0x1B2, 0x1B3, 0x1C8, 0x1C9, 0x1CA, 0x1CB, 0x1E, 0x1F)]
+    return r
+
+
+def eae_original(orc, inp):
+    orc.reset()
+    for off, byte in eae_setup(inp):
+        orc.w8(off, byte)
+    ax, _dx = orc.call_far(0x33EAE, [0x0000, 0x6F00], cs=0x33EA)
+    return [ax & 0xFFFF] + [orc.r8(off) for off in eae_reads(inp)]
+
+
+# --- 0x0c4e2 clear cell object chain ---
+C4_GRID, C4_TABLE, C4_HEAD = 0x70000, 0x70800, 0x70900
+
+
+def c4_gen(lcg):
+    return {"row": lcg.range(0, 4), "col": lcg.range(0, 4),
+            "bucket": lcg.range(0, 5), "has_head": lcg.range(0, 2)}
+
+
+def c4_setup(inp):
+    b4057 = 0x4057 * 16
+    b40ac = 0x40AC * 16
+    w = []
+    w += _w16(b4057 + 0x108, 0x0000) + _w16(b4057 + 0x10A, 0x7000)
+    cell = C4_GRID + inp["row"] * 0x190 + inp["col"] * 8
+    w += _w16(cell + 4, inp["bucket"])
+    w += _w16(b40ac + 0x12, 0x0800) + _w16(b40ac + 0x14, 0x7000)
+    entry = C4_TABLE + inp["bucket"] * 4
+    if inp["bucket"] and inp["has_head"]:
+        w += _w16(entry, 0x0900) + _w16(entry + 2, 0x7000)
+        # head already marked so 33f57 is a no-op walk
+        w += _w16(C4_HEAD + 0, 0) + _w16(C4_HEAD + 2, 0)
+        w += _w16(C4_HEAD + 0xC, 0x80)
+    else:
+        w += _w16(entry, 0) + _w16(entry + 2, 0)
+        w += _w16(C4_HEAD + 0xC, 0x80)
+    # 33f57 free-list head
+    b513b = 0x513B * 16
+    w += _w16(b513b + 0x1C8, 0) + _w16(b513b + 0x1CA, 0)
+    w += _w16(b513b + 0x1E, 0)
+    return w
+
+
+def c4_reads(inp):
+    cell = C4_GRID + inp["row"] * 0x190 + inp["col"] * 8
+    entry = C4_TABLE + inp["bucket"] * 4
+    r = [cell + 4, cell + 5, entry, entry + 1, entry + 2, entry + 3]
+    r += [C4_HEAD + o for o in (0, 1, 2, 3, 0xC, 0xD)]
+    b513b = 0x513B * 16
+    r += [b513b + o for o in (0x1C8, 0x1C9, 0x1CA, 0x1CB, 0x1E, 0x1F)]
+    return r
+
+
+def c4_original(orc, inp):
+    orc.reset()
+    for off, byte in c4_setup(inp):
+        orc.w8(off, byte)
+    ax, _dx = orc.call_far(0x0C4E2, [inp["row"] & 0xFFFF, inp["col"] & 0xFFFF], cs=0x0C4E)
+    return [ax & 0xFFFF] + [orc.r8(off) for off in c4_reads(inp)]
+
+
 DESCRIPTORS = [
     {
         "name": "direction->keypad (41d:097d / 0x04B4D) [1:1 parity/mem]",
@@ -2243,6 +2436,43 @@ DESCRIPTORS = [
             "reads": findrm_reads(inp),
         },
         "run_original": lambda orc, inp: findrm_original(orc, inp, 0x344EC, 0x0E),
+    },
+
+    {
+        "name": "unlink then insert-at-head (0x06a3c) [1:1 parity/mem, WRITE]",
+        "parity": True,
+        "gen": a3c_gen,
+        "mem_row": lambda inp: {
+            "fn": "sub_06a3c",
+            "args": a3c_args(inp),
+            "writes": a3c_setup(inp),
+            "reads": a3c_reads(inp),
+        },
+        "run_original": a3c_original,
+    },
+    {
+        "name": "mark chain move-to-1cc (0x33eae) [1:1 parity/mem, WRITE]",
+        "parity": True,
+        "gen": eae_gen,
+        "mem_row": lambda inp: {
+            "fn": "sub_33eae",
+            "args": [0x0000, 0x6F00],
+            "writes": eae_setup(inp),
+            "reads": eae_reads(inp),
+        },
+        "run_original": eae_original,
+    },
+    {
+        "name": "clear cell object chain (0x0c4e2) [1:1 parity/mem, WRITE]",
+        "parity": True,
+        "gen": c4_gen,
+        "mem_row": lambda inp: {
+            "fn": "sub_0c4e2",
+            "args": [inp["row"] & 0xFFFF, inp["col"] & 0xFFFF],
+            "writes": c4_setup(inp),
+            "reads": c4_reads(inp),
+        },
+        "run_original": c4_original,
     },
 
     {

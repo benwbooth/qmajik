@@ -165,6 +165,15 @@ pub fn run(name: &str, mem: &mut Mem, args: &[i64]) -> Option<i64> {
             args[2] as u16,
             args[3] as u16,
         ) as i64,
+        "sub_06a3c" => sub_06a3c(
+            mem,
+            args[0] as u16,
+            args[1] as u16,
+            args[2] as u16,
+            args[3] as u16,
+        ) as i64,
+        "sub_33eae" => sub_33eae(mem, args[0] as u16, args[1] as u16) as i64,
+        "sub_0c4e2" => sub_0c4e2(mem, args[0] as i16, args[1] as i16) as i64,
         _ => return None,
     })
 }
@@ -1275,6 +1284,99 @@ pub fn sub_344ec(
         0x0e,
     )
 }
+
+/// `0x06a3c` — unlink `node` from the list headed by `head_slot` (same splice
+/// as [`sub_34554`]), then re-insert it via [`sub_6ae0`] into the
+/// `4057:0x123` list. A null node is a no-op. Returns 0.
+pub fn sub_06a3c(
+    mem: &mut Mem,
+    head_slot_off: u16,
+    head_slot_seg: u16,
+    node_off: u16,
+    node_seg: u16,
+) -> i16 {
+    if (node_off | node_seg) == 0 {
+        return 0;
+    }
+    sub_34554(mem, head_slot_off, head_slot_seg, node_off, node_seg);
+    sub_6ae0(mem, node_off, node_seg);
+    0
+}
+
+/// `0x33eae` — if the head node's `+0x10` is already `0x80`, return 0.
+/// Otherwise walk the whole chain: for each node call [`sub_33f57`] on the
+/// far ptr at `+0x14`, clear `+0x14/+0x16`, mark `+0x10 = 0x80`, and move the
+/// node to the head at `513b:0x1cc` (count `513b:0x1b2`). Returns 0.
+/// (Unlike [`sub_33f57`], the `0x80` gate is entry-only — later nodes are
+/// always processed.)
+pub fn sub_33eae(mem: &mut Mem, node_off: u16, node_seg: u16) -> i16 {
+    let mut off = node_off;
+    let mut seg = node_seg;
+    if (off | seg) == 0 {
+        return 0;
+    }
+    let head = far_flat(off, seg);
+    if mem.r16(head + 0x10) == 0x80 {
+        return 0;
+    }
+    while (off | seg) != 0 {
+        let node = far_flat(off, seg);
+        let next_off = mem.r16(node);
+        let next_seg = mem.r16(node + 2);
+
+        let child_off = mem.r16(node + 0x14);
+        let child_seg = mem.r16(node + 0x16);
+        sub_33f57(mem, child_off, child_seg);
+        mem.w16(node + 0x16, 0);
+        mem.w16(node + 0x14, 0);
+        mem.w16(node + 0x10, 0x80);
+
+        let old_off = mem.r16(seg513b(0x1cc));
+        let old_seg = mem.r16(seg513b(0x1ce));
+        mem.w16(node + 2, old_seg);
+        mem.w16(node, old_off);
+        if (old_off | old_seg) != 0 {
+            let old = far_flat(old_off, old_seg);
+            mem.w16(old + 6, seg);
+            mem.w16(old + 4, off);
+        }
+        mem.w16(seg513b(0x1ce), seg);
+        mem.w16(seg513b(0x1cc), off);
+        mem.w16(node + 6, 0);
+        mem.w16(node + 4, 0);
+        let count = mem.r16(seg513b(0x1b2));
+        mem.w16(seg513b(0x1b2), count.wrapping_add(1));
+
+        off = next_off;
+        seg = next_seg;
+    }
+    0
+}
+
+/// `0x0c4e2` — clear the object chain on map cell `(row, col)`. If cell
+/// `+0x4` (bucket index) is non-zero, call [`sub_33f57`] on the list head at
+/// `deref[40ac:0x12] + bucket*4`, then zero that head and the cell's `+0x4`.
+/// Returns 0.
+pub fn sub_0c4e2(mem: &mut Mem, row: i16, col: i16) -> i16 {
+    let grid = mem.r_far(seg4057(0x108));
+    let cell = grid
+        .wrapping_add((row as u16 as usize).wrapping_mul(0x190))
+        .wrapping_add((col as u16 as usize) * 8);
+    let bucket = mem.r16(cell + 4);
+    if bucket == 0 {
+        return 0;
+    }
+    let table = mem.r_far(seg40ac(0x12));
+    let entry = table.wrapping_add(usize::from(bucket.wrapping_mul(4)));
+    let head_off = mem.r16(entry);
+    let head_seg = mem.r16(entry + 2);
+    sub_33f57(mem, head_off, head_seg);
+    mem.w16(entry + 2, 0);
+    mem.w16(entry, 0);
+    mem.w16(cell + 4, 0);
+    0
+}
+
 
 /// `0x23760` — cell effect score. Looks up a cell's object-list bucket through
 /// `4057:0x108` and the `40ac:0x12` table, adds the first list node's `+0x12`
