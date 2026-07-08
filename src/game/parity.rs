@@ -182,6 +182,16 @@ pub fn run(name: &str, mem: &mut Mem, args: &[i64]) -> Option<i64> {
             args[2] as u16,
             args[3] as u16,
         ) as i64,
+        "sub_0ba4e" => sub_0ba4e(mem, args[0] as i16, args[1] as i16, args[2] as u16) as i64,
+        "sub_0b9b3" => sub_0b9b3(mem, args[0] as i16, args[1] as i16) as i64,
+        "sub_33e3a" => sub_33e3a(mem, args[0] as u16, args[1] as u16) as i64,
+        "sub_0af54" => sub_0af54(
+            mem,
+            args[0] as i16,
+            args[1] as i16,
+            args[2] as u16,
+            args[3] as u16,
+        ) as i64,
         _ => return None,
     })
 }
@@ -1361,6 +1371,37 @@ pub fn sub_33eae(mem: &mut Mem, node_off: u16, node_seg: u16) -> i16 {
     0
 }
 
+/// `0x33e3a` — for each of 16 far-ptr slots in the array at `(arr_off,arr_seg)`,
+/// call [`sub_33eae`]. Then if `513b:0x1c6 < 0x63`, bump that count and record
+/// the array far ptr at `513b:0x22 + count*4`. (Overflow path calls a DOS
+/// error stub — keep count `< 0x63` in tests.) Null array is a no-op. Returns 0.
+pub fn sub_33e3a(mem: &mut Mem, arr_off: u16, arr_seg: u16) -> i16 {
+    if (arr_off | arr_seg) == 0 {
+        return 0;
+    }
+    let mut slot_off = arr_off;
+    let slot_seg = arr_seg;
+    for _ in 0..0x10 {
+        let slot = far_flat(slot_off, slot_seg);
+        let node_off = mem.r16(slot);
+        let node_seg = mem.r16(slot + 2);
+        sub_33eae(mem, node_off, node_seg);
+        slot_off = slot_off.wrapping_add(4);
+    }
+    let count = mem.r16(seg513b(0x1c6));
+    if (count as i16) < 0x63 {
+        let count = count.wrapping_add(1);
+        mem.w16(seg513b(0x1c6), count);
+        let bx = usize::from(count.wrapping_mul(4));
+        mem.w16(seg513b(0x22 + bx), arr_off);
+        mem.w16(seg513b(0x24 + bx), arr_seg);
+    } else {
+        // Original calls 0x74e:0x61e error stub; leave as no-op for Mem parity
+        // of the success path. Difftests keep count < 0x63.
+    }
+    0
+}
+
 /// `0x0c4e2` — clear the object chain on map cell `(row, col)`. If cell
 /// `+0x4` (bucket index) is non-zero, call [`sub_33f57`] on the list head at
 /// `deref[40ac:0x12] + bucket*4`, then zero that head and the cell's `+0x4`.
@@ -1484,6 +1525,141 @@ pub fn sub_06eb5(
     mem.w16(start + 6, 0);
     mem.w16(start + 4, 0);
     sub_33f57(mem, start_off, start_seg);
+    0
+}
+
+/// `0x0af54` — detach a continuation-span of object-list nodes from the cell
+/// `(row,col)` list (via `40ac:0x12` / cell `+0x4`), free the span with
+/// [`sub_33f57`], and set dirty bit 0 on the `4057:0x13b` overlay cell.
+/// Args: row, col, node far ptr. Returns 1 always (including null/already-freed
+/// early exits).
+pub fn sub_0af54(
+    mem: &mut Mem,
+    row: i16,
+    col: i16,
+    node_off: u16,
+    node_seg: u16,
+) -> i16 {
+    if (node_off | node_seg) == 0 {
+        return 1;
+    }
+    if mem.r16(far_flat(node_off, node_seg) + 0xc) == 0x80 {
+        return 1;
+    }
+
+    // Walk continuation chain (flag +0xc bit 0) to find span end.
+    let start_off = node_off;
+    let start_seg = node_seg;
+    let mut end_off = node_off;
+    let mut end_seg = node_seg;
+    loop {
+        let end = far_flat(end_off, end_seg);
+        let next_off = mem.r16(end);
+        let next_seg = mem.r16(end + 2);
+        if (next_off | next_seg) == 0 {
+            break;
+        }
+        if (mem.r16(end + 0xc) & 1) == 0 {
+            break;
+        }
+        end_off = next_off;
+        end_seg = next_seg;
+    }
+
+    let start = far_flat(start_off, start_seg);
+    let end = far_flat(end_off, end_seg);
+
+    // Unlink: prev.next = end.next
+    let prev_off = mem.r16(start + 4);
+    let prev_seg = mem.r16(start + 6);
+    if (prev_off | prev_seg) != 0 {
+        let prev = far_flat(prev_off, prev_seg);
+        mem.w16(prev + 2, mem.r16(end + 2));
+        mem.w16(prev, mem.r16(end));
+    }
+    // end.next.prev = start.prev
+    let next_off = mem.r16(end);
+    let next_seg = mem.r16(end + 2);
+    if (next_off | next_seg) != 0 {
+        let next = far_flat(next_off, next_seg);
+        mem.w16(next + 6, prev_seg);
+        mem.w16(next + 4, prev_off);
+    }
+
+    // If cell object-list head points at span start, advance it (and maybe
+    // clear cell+4 when the list becomes empty).
+    let grid = mem.r_far(seg4057(0x108));
+    let cell = grid
+        .wrapping_add((row as u16 as usize).wrapping_mul(0x190))
+        .wrapping_add((col as u16 as usize) * 8);
+    let bucket = mem.r16(cell + 4);
+    let table = mem.r_far(seg40ac(0x12));
+    let entry = table.wrapping_add(usize::from(bucket.wrapping_mul(4)));
+    if mem.r16(entry + 2) == start_seg && mem.r16(entry) == start_off {
+        mem.w16(entry + 2, next_seg);
+        mem.w16(entry, next_off);
+        if (next_off | next_seg) == 0 {
+            mem.w16(cell + 4, 0);
+        }
+    }
+
+    mem.w16(end + 2, 0);
+    mem.w16(end, 0);
+    mem.w16(start + 6, 0);
+    mem.w16(start + 4, 0);
+    sub_33f57(mem, start_off, start_seg);
+
+    // dirty overlay: base + row*100 + col*2, OR byte +1 with 1
+    let overlay = mem.r_far(seg4057(0x13b));
+    let dirty = overlay
+        .wrapping_add((row as u16 as usize).wrapping_mul(0x64))
+        .wrapping_add((col as u16 as usize) * 2);
+    let b = mem.r8(dirty + 1);
+    mem.w8(dirty + 1, b | 1);
+    1
+}
+
+/// `0x0ba4e` — if cell `(row,col)` has a non-null actor-list head, clear it via
+/// [`sub_0c382`], then set the cell's type word `+0x6` to `word6`. Returns 0.
+pub fn sub_0ba4e(mem: &mut Mem, row: i16, col: i16, word6: u16) -> i16 {
+    let grid = mem.r_far(seg4057(0x108));
+    let cell = grid
+        .wrapping_add((row as u16 as usize).wrapping_mul(0x190))
+        .wrapping_add((col as u16 as usize) * 8);
+    let idx = mem.r16(cell);
+    let table = mem.r_far(seg40ac(0xa));
+    let entry = table.wrapping_add(usize::from(idx.wrapping_mul(4)));
+    if (mem.r16(entry) | mem.r16(entry + 2)) != 0 {
+        sub_0c382(mem, row, col);
+    }
+    // cell address may be stale after c382 only zeros +0; recompute
+    let cell = grid
+        .wrapping_add((row as u16 as usize).wrapping_mul(0x190))
+        .wrapping_add((col as u16 as usize) * 8);
+    mem.w16(cell + 6, word6);
+    0
+}
+
+/// `0x0b9b3` — if cell `(row,col)` has a non-null actor-list head, clear it via
+/// [`sub_0c382`]. Then if the cell's type word `+0x6` is not `2`, set it to
+/// `6`. Returns 0.
+pub fn sub_0b9b3(mem: &mut Mem, row: i16, col: i16) -> i16 {
+    let grid = mem.r_far(seg4057(0x108));
+    let cell = grid
+        .wrapping_add((row as u16 as usize).wrapping_mul(0x190))
+        .wrapping_add((col as u16 as usize) * 8);
+    let idx = mem.r16(cell);
+    let table = mem.r_far(seg40ac(0xa));
+    let entry = table.wrapping_add(usize::from(idx.wrapping_mul(4)));
+    if (mem.r16(entry) | mem.r16(entry + 2)) != 0 {
+        sub_0c382(mem, row, col);
+    }
+    let cell = grid
+        .wrapping_add((row as u16 as usize).wrapping_mul(0x190))
+        .wrapping_add((col as u16 as usize) * 8);
+    if mem.r16(cell + 6) != 2 {
+        mem.w16(cell + 6, 6);
+    }
     0
 }
 

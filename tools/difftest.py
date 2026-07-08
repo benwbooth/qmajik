@@ -2080,6 +2080,249 @@ def eb5_original(orc, inp):
     return [ax & 0xFFFF] + [orc.r8(off) for off in eb5_reads(inp)]
 
 
+
+# --- 0x0ba4e / 0x0b9b3 wrappers around 0x0c382 ---
+# Reuse C382_* fixtures; also seed/observe cell+6.
+
+
+def ba4e_gen(lcg):
+    return {"row": lcg.range(0, 4), "col": lcg.range(0, 4),
+            "idx": lcg.range(0, 5), "has_head": lcg.range(0, 2),
+            "word6": lcg.range(0, 16), "old6": lcg.range(0, 10)}
+
+
+def ba4e_setup(inp):
+    w = c382_setup(inp)
+    cell = C382_GRID + inp["row"] * 0x190 + inp["col"] * 8
+    w += _w16(cell + 6, inp["old6"])
+    return w
+
+
+def ba4e_reads(inp):
+    cell = C382_GRID + inp["row"] * 0x190 + inp["col"] * 8
+    return c382_reads(inp) + [cell + 6, cell + 7]
+
+
+def ba4e_original(orc, inp):
+    orc.reset()
+    for off, byte in ba4e_setup(inp):
+        orc.w8(off, byte)
+    ax, _dx = orc.call_far(
+        0x0BA4E,
+        [inp["row"] & 0xFFFF, inp["col"] & 0xFFFF, inp["word6"] & 0xFFFF],
+        cs=0x0BA4,
+    )
+    return [ax & 0xFFFF] + [orc.r8(off) for off in ba4e_reads(inp)]
+
+
+def b9b3_gen(lcg):
+    olds = [0, 1, 2, 3, 6, 8]
+    return {"row": lcg.range(0, 4), "col": lcg.range(0, 4),
+            "idx": lcg.range(0, 5), "has_head": lcg.range(0, 2),
+            "old6": olds[lcg.range(0, len(olds) - 1)]}
+
+
+def b9b3_setup(inp):
+    w = c382_setup(inp)
+    cell = C382_GRID + inp["row"] * 0x190 + inp["col"] * 8
+    w += _w16(cell + 6, inp["old6"])
+    return w
+
+
+def b9b3_reads(inp):
+    cell = C382_GRID + inp["row"] * 0x190 + inp["col"] * 8
+    return c382_reads(inp) + [cell + 6, cell + 7]
+
+
+def b9b3_original(orc, inp):
+    orc.reset()
+    for off, byte in b9b3_setup(inp):
+        orc.w8(off, byte)
+    ax, _dx = orc.call_far(
+        0x0B9B3, [inp["row"] & 0xFFFF, inp["col"] & 0xFFFF], cs=0x0B9B,
+    )
+    return [ax & 0xFFFF] + [orc.r8(off) for off in b9b3_reads(inp)]
+
+
+# --- 0x33e3a: call 33eae on 16 array slots, then record array in 513b table ---
+E3A_ARR = 0x6E000
+E3A_NODE = 0x6E800  # one already-marked node reused by all slots that point at it
+
+
+def e3a_gen(lcg):
+    # how many of the 16 slots are non-null (point at marked node)
+    n_live = lcg.range(0, 5)
+    return {"n_live": n_live, "count": lcg.range(0, 0x50),
+            "null_arr": lcg.range(0, 8)}  # rare null array
+
+
+def e3a_setup(inp):
+    b = 0x513B * 16
+    w = []
+    # 16 far-ptr slots
+    for i in range(16):
+        slot = E3A_ARR + i * 4
+        if i < inp["n_live"]:
+            w += _w16(slot, E3A_NODE & 0xF) + _w16(slot + 2, E3A_NODE >> 4)
+        else:
+            w += _w16(slot, 0) + _w16(slot + 2, 0)
+    # already-marked node so 33eae returns immediately
+    w += _w16(E3A_NODE + 0, 0) + _w16(E3A_NODE + 2, 0)
+    w += _w16(E3A_NODE + 0x10, 0x80)
+    w += _w16(E3A_NODE + 0x14, 0) + _w16(E3A_NODE + 0x16, 0)
+    w += _w16(b + 0x1C6, inp["count"])
+    # clear destination table slots around count+1
+    for c in range(max(0, inp["count"] - 1), min(0x64, inp["count"] + 3)):
+        bx = c * 4
+        w += _w16(b + 0x22 + bx, 0xEEEE) + _w16(b + 0x24 + bx, 0xDDDD)
+    # 33eae free-list / head (unused when already marked, but keep clean)
+    w += _w16(b + 0x1CC, 0) + _w16(b + 0x1CE, 0)
+    w += _w16(b + 0x1B2, 0)
+    w += _w16(b + 0x1C8, 0) + _w16(b + 0x1CA, 0)
+    w += _w16(b + 0x1E, 0)
+    return w
+
+
+def e3a_reads(inp):
+    b = 0x513B * 16
+    r = [b + 0x1C6, b + 0x1C7]
+    for c in range(max(0, inp["count"] - 1), min(0x64, inp["count"] + 3)):
+        bx = c * 4
+        r += [b + 0x22 + bx + o for o in range(4)]
+    r += [E3A_NODE + o for o in (0, 1, 2, 3, 0x10, 0x11)]
+    for i in range(16):
+        slot = E3A_ARR + i * 4
+        r += [slot + o for o in range(4)]
+    return r
+
+
+def e3a_args(inp):
+    if inp["null_arr"] == 0:
+        return [0, 0]
+    return [E3A_ARR & 0xF, E3A_ARR >> 4]
+
+
+def e3a_original(orc, inp):
+    orc.reset()
+    for off, byte in e3a_setup(inp):
+        orc.w8(off, byte)
+    args = e3a_args(inp)
+    ax, _dx = orc.call_far(0x33E3A, [a & 0xFFFF for a in args], cs=0x33E3)
+    return [ax & 0xFFFF] + [orc.r8(off) for off in e3a_reads(inp)]
+
+
+
+# --- 0x0af54 detach object-list span + free via 33f57 ---
+AF_GRID, AF_TABLE = 0x73000, 0x73800
+AF_NODE, AF_PREV, AF_NEXT, AF_MID = 0x73900, 0x73A00, 0x73B00, 0x73C00
+AF_OVERLAY = 0x74000
+
+
+def af54_gen(lcg):
+    return {"mode": lcg.range(0, 5),  # 0 null, 1 freed, 2 single, 3 span-of-2,
+            # 4 head-is-start, 5 mid-list
+            "row": lcg.range(0, 3), "col": lcg.range(0, 3),
+            "bucket": lcg.range(1, 4)}
+
+
+def af54_args(inp):
+    mode = inp["mode"]
+    if mode == 0:
+        return [inp["row"], inp["col"], 0, 0]
+    return [inp["row"], inp["col"], AF_NODE & 0xF, AF_NODE >> 4]
+
+
+def af54_setup(inp):
+    b4057 = 0x4057 * 16
+    b40ac = 0x40AC * 16
+    b513b = 0x513B * 16
+    w = []
+    mode = inp["mode"]
+    row, col = inp["row"], inp["col"]
+    bucket = inp["bucket"]
+    # grid + table + overlay far ptrs
+    w += _w16(b4057 + 0x108, 0x0000) + _w16(b4057 + 0x10A, 0x7300)
+    w += _w16(b40ac + 0x12, 0x0800) + _w16(b40ac + 0x14, 0x7300)
+    w += _w16(b4057 + 0x13B, 0x0000) + _w16(b4057 + 0x13D, 0x7400)
+    cell = AF_GRID + row * 0x190 + col * 8
+    w += _w16(cell + 4, bucket)
+    entry = AF_TABLE + bucket * 4
+    dirty = AF_OVERLAY + row * 0x64 + col * 2
+    w += _w16(dirty, 0x0000)
+
+    node_flag = 0x80 if mode == 1 else 0x0000
+    if mode == 3:
+        # span: NODE (cont) -> MID (end) -> NEXT
+        w += _w16(AF_NODE + 0, AF_MID & 0xF) + _w16(AF_NODE + 2, AF_MID >> 4)
+        w += _w16(AF_NODE + 4, AF_PREV & 0xF) + _w16(AF_NODE + 6, AF_PREV >> 4)
+        w += _w16(AF_NODE + 0xC, 0x0001)
+        w += _w16(AF_MID + 0, AF_NEXT & 0xF) + _w16(AF_MID + 2, AF_NEXT >> 4)
+        w += _w16(AF_MID + 4, AF_NODE & 0xF) + _w16(AF_MID + 6, AF_NODE >> 4)
+        w += _w16(AF_MID + 0xC, 0x0000)
+        head = AF_NODE if mode != 5 else AF_PREV  # mode 3 always head=start below
+    elif mode in (2, 4, 5) or mode == 1:
+        w += _w16(AF_NODE + 0, AF_NEXT & 0xF) + _w16(AF_NODE + 2, AF_NEXT >> 4)
+        w += _w16(AF_NODE + 4, AF_PREV & 0xF) + _w16(AF_NODE + 6, AF_PREV >> 4)
+        w += _w16(AF_NODE + 0xC, node_flag)
+        w += _w16(AF_MID + 0, 0) + _w16(AF_MID + 2, 0)
+        w += _w16(AF_MID + 4, 0) + _w16(AF_MID + 6, 0)
+        w += _w16(AF_MID + 0xC, 0)
+    else:
+        # null mode — still seed neighbors
+        w += _w16(AF_NODE + 0, 0) + _w16(AF_NODE + 2, 0)
+        w += _w16(AF_NODE + 4, 0) + _w16(AF_NODE + 6, 0)
+        w += _w16(AF_NODE + 0xC, 0)
+        w += _w16(AF_MID + 0, 0) + _w16(AF_MID + 2, 0)
+        w += _w16(AF_MID + 4, 0) + _w16(AF_MID + 6, 0)
+        w += _w16(AF_MID + 0xC, 0)
+
+    # neighbors
+    w += _w16(AF_PREV + 0, AF_NODE & 0xF) + _w16(AF_PREV + 2, AF_NODE >> 4)
+    w += _w16(AF_PREV + 4, 0xCCCC) + _w16(AF_PREV + 6, 0xDDDD)
+    w += _w16(AF_NEXT + 0, 0x1111) + _w16(AF_NEXT + 2, 0x2222)
+    if mode == 3:
+        w += _w16(AF_NEXT + 4, AF_MID & 0xF) + _w16(AF_NEXT + 6, AF_MID >> 4)
+    else:
+        w += _w16(AF_NEXT + 4, AF_NODE & 0xF) + _w16(AF_NEXT + 6, AF_NODE >> 4)
+
+    # list head
+    if mode == 4 or mode == 3:
+        w += _w16(entry, AF_NODE & 0xF) + _w16(entry + 2, AF_NODE >> 4)
+    elif mode == 5:
+        w += _w16(entry, AF_PREV & 0xF) + _w16(entry + 2, AF_PREV >> 4)
+    else:
+        w += _w16(entry, AF_PREV & 0xF) + _w16(entry + 2, AF_PREV >> 4)
+
+    # 33f57 free list
+    w += _w16(b513b + 0x1C8, 0) + _w16(b513b + 0x1CA, 0)
+    w += _w16(b513b + 0x1E, 0)
+    return w
+
+
+def af54_reads(inp):
+    b513b = 0x513B * 16
+    row, col = inp["row"], inp["col"]
+    cell = AF_GRID + row * 0x190 + col * 8
+    entry = AF_TABLE + inp["bucket"] * 4
+    dirty = AF_OVERLAY + row * 0x64 + col * 2
+    r = [cell + 4, cell + 5, entry, entry + 1, entry + 2, entry + 3]
+    r += [dirty, dirty + 1]
+    for base in (AF_NODE, AF_MID, AF_PREV, AF_NEXT):
+        r += [base + o for o in range(8)]
+        r += [base + 0xC, base + 0xD]
+    r += [b513b + o for o in (0x1C8, 0x1C9, 0x1CA, 0x1CB, 0x1E, 0x1F)]
+    return r
+
+
+def af54_original(orc, inp):
+    orc.reset()
+    for off, byte in af54_setup(inp):
+        orc.w8(off, byte)
+    args = af54_args(inp)
+    ax, _dx = orc.call_far(0x0AF54, [a & 0xFFFF for a in args], cs=0x0AF5)
+    return [ax & 0xFFFF] + [orc.r8(off) for off in af54_reads(inp)]
+
+
 DESCRIPTORS = [
     {
         "name": "direction->keypad (41d:097d / 0x04B4D) [1:1 parity/mem]",
@@ -2629,6 +2872,56 @@ DESCRIPTORS = [
             "reads": eb5_reads(inp),
         },
         "run_original": eb5_original,
+    },
+
+    {
+        "name": "set cell type after clear (0x0ba4e) [1:1 parity/mem, WRITE]",
+        "parity": True,
+        "gen": ba4e_gen,
+        "mem_row": lambda inp: {
+            "fn": "sub_0ba4e",
+            "args": [inp["row"] & 0xFFFF, inp["col"] & 0xFFFF, inp["word6"] & 0xFFFF],
+            "writes": ba4e_setup(inp),
+            "reads": ba4e_reads(inp),
+        },
+        "run_original": ba4e_original,
+    },
+    {
+        "name": "clear then type=6 unless 2 (0x0b9b3) [1:1 parity/mem, WRITE]",
+        "parity": True,
+        "gen": b9b3_gen,
+        "mem_row": lambda inp: {
+            "fn": "sub_0b9b3",
+            "args": [inp["row"] & 0xFFFF, inp["col"] & 0xFFFF],
+            "writes": b9b3_setup(inp),
+            "reads": b9b3_reads(inp),
+        },
+        "run_original": b9b3_original,
+    },
+    {
+        "name": "eae-array + record (0x33e3a) [1:1 parity/mem, WRITE]",
+        "parity": True,
+        "gen": e3a_gen,
+        "mem_row": lambda inp: {
+            "fn": "sub_33e3a",
+            "args": e3a_args(inp),
+            "writes": e3a_setup(inp),
+            "reads": e3a_reads(inp),
+        },
+        "run_original": e3a_original,
+    },
+
+    {
+        "name": "detach object span + free (0x0af54) [1:1 parity/mem, WRITE]",
+        "parity": True,
+        "gen": af54_gen,
+        "mem_row": lambda inp: {
+            "fn": "sub_0af54",
+            "args": af54_args(inp),
+            "writes": af54_setup(inp),
+            "reads": af54_reads(inp),
+        },
+        "run_original": af54_original,
     },
 
     {
