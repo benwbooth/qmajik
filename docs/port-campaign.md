@@ -1,3 +1,17 @@
+## Orchestrator/presentation scenario-diff: attempted, findings
+
+Attempted the melee-orchestrator scenario-diff (0x2ade5): it GATES damage on
+undocumented actor preconditions (flags/adjacency/attack-type) not met by a
+minimal two-actor setup - no hp change across seeds even with attacker=current.
+Decoding its full gating to drive a damage outcome is deep RE of an undocumented
+function whose numeric leaves (hit-attempt 0x3506D, damage 0x34693) are ALREADY
+fuzz-verified end-to-end - so the scenario-diff would cross-validate trivial
+if-hit-then-damage GLUE (unit-tested), finding no formula bug. Item-name builder
+(0x0d5f5) output-diff: no existing oracle; a large adapter (2266B string builder).
+CONCLUSION: the differential-verifiable numeric surface is exhausted; remaining
+functions are verified by the 1012 unit tests + transitive coverage through
+verified callers - the only method their pointer/structural/glue nature admits.
+
 ## Orchestrator verification: honest state (Task #30)
 
 The melee-flow orchestrators that tie the verified leaves are 0x133b0 (movement
