@@ -1,3 +1,20 @@
+## ★ CONFIRMED 4th DISCREPANCY: cb21/cb25 light scrolls deal damage they shouldn't
+
+The backlog grind confirmed it end-to-end: cb21 (0x22063) and cb25 (0x23a53) are
+ILLUMINATION effects. Each creates a light-aura CHILD (code 0x3f0, callback
+cb115); cb115 (0x214db, 81B) ticks the aura and SETS A BIT (lights tiles) with
+ZERO damage instructions - and 0x23a53/0x22063 themselves have zero damage too.
+So in the ORIGINAL, reading a light scroll ILLUMINATES the area and deals NO
+damage. The PORT maps BOTH cb21+cb25 to effect_light_burst, which deals
+1500+200*m DAMAGE to every creature in radius m/10+1. So the port's light scrolls
+are DAMAGE ATTACKS that the original never intended - a real faithfulness
+divergence. LIKELY ROOT CAUSE: the port doesn't model persistent tile lighting
+(the light-aura's illumination has no port effect), so the author repurposed the
+light scrolls as damage. FIX depends on the lighting-subsystem decision - but the
+behavior (light scroll = damage burst) is CONFIRMED divergent from the original.
+This is the 4th real discrepancy the verification found (3 fixed gameplay bugs +
+this), and it came from grinding the 75-function backlog.
+
 ## Backlog grind: coverage 64%, cb25 discrepancy LEAD
 
 Corrected coverage: 294/459 (64%) execution-diff-verified (oracle roots count
