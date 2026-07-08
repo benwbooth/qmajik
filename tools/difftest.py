@@ -517,6 +517,24 @@ def rollsum_original(orc, inp):
     return [ax & 0xFFFF]
 
 
+# --- viewport clamps (0x056dd -> 0..0x4c left, 0x056b0 -> 0..0x22 top) ---
+# (signed value) -> clamped; spans below-0, in-range, and above-hi.
+def clamp_gen(lcg):
+    return {"v": lcg.range(0, 0x120) - 0x40}  # -64 .. 0xE0
+
+
+def clampL_original(orc, inp):
+    orc.reset()
+    ax, _dx = orc.call_far(0x056DD, [inp["v"] & 0xFFFF], cs=0x41D)
+    return [ax & 0xFFFF]
+
+
+def clampT_original(orc, inp):
+    orc.reset()
+    ax, _dx = orc.call_far(0x056B0, [inp["v"] & 0xFFFF], cs=0x41D)
+    return [ax & 0xFFFF]
+
+
 DESCRIPTORS = [
     {
         "name": "direction->keypad (41d:097d / 0x04B4D)",
@@ -524,6 +542,20 @@ DESCRIPTORS = [
         "gen": dir_gen,
         "port_args": lambda inp: [inp["dx"] & 0xFFFF, inp["dy"] & 0xFFFF],
         "run_original": dir_original,
+    },
+    {
+        "name": "viewport clamp left (0x056dd -> 0..0x4c)",
+        "port_fn": "clamp_viewport_left",
+        "gen": clamp_gen,
+        "port_args": lambda inp: [inp["v"] & 0xFFFF],
+        "run_original": clampL_original,
+    },
+    {
+        "name": "viewport clamp top (0x056b0 -> 0..0x22)",
+        "port_fn": "clamp_viewport_top",
+        "gen": clamp_gen,
+        "port_args": lambda inp: [inp["v"] & 0xFFFF],
+        "run_original": clampT_original,
     },
     {
         "name": "dice/sum roll (41d:1753 / 0x05923)",

@@ -174,6 +174,14 @@ pub fn dispatch(name: &str, a: &[u64]) -> Vec<u64> {
             let base = mag / 5 + 1;
             vec![(base * (100 - si) / 100) as u64]
         }
+        // Viewport clamps (`0x056dd` -> 0..0x4c left, `0x056b0` -> 0..0x22 top):
+        // (signed value) -> clamped. The originals: if v<0 ->0, if v>hi ->hi.
+        "clamp_viewport_left" => {
+            vec![crate::game::viewport::clamp_viewport_left(a[0] as i16) as u16 as u64]
+        }
+        "clamp_viewport_top" => {
+            vec![crate::game::viewport::clamp_viewport_top(a[0] as i16) as u16 as u64]
+        }
         _ => Vec::new(),
     }
 }

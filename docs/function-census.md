@@ -25,12 +25,12 @@ detail (every entry) is in `function-census.csv`.
 | total function entries | 950 |
 | library (CRT/BGI, skip) | 491 |
 | **game-logic functions** | **459** |
-| — ported (in src) | 251 |
-| — RE'd only (docs, not ported) | 160 |
+| — ported (in src) | 252 |
+| — RE'd only (docs, not ported) | 169 |
 | — oracle-only | 9 |
-| — **gap** (no port/doc/oracle) | **39** |
+| — **gap** (no port/doc/oracle) | **29** |
 
-**Game-logic ported: 54.7%** · **understood: 91.5%**
+**Game-logic ported: 54.9%** · **understood: 93.7%**
 
 The ported→understood gap is the **wiring/translation backlog**: functions RE'd (or oracle-tested) but not yet a called Rust function.
 
@@ -41,15 +41,12 @@ The ported→understood gap is the **wiring/translation backlog**: functions RE'
 | 0x08d78 | 0000:8d78 | 2 | 91B |
 | 0x0cac0 | 0000:cac0 | 2 | 325B |
 | 0x05f5e | 0000:5f5e | 1 | 50B |
-| 0x05f90 | 0000:5f90 | 1 | 39B |
 | 0x083e4 | 0000:83e4 | 1 | 100B |
 | 0x0c6ab | 0000:c6ab | 1 | 40B |
 | 0x0d058 | 0000:d058 | 1 | 50B |
 | 0x0de87 | 0000:de87 | 1 | 72B |
-| 0x0df97 | 0000:df97 | 1 | 86B |
 | 0x0f29b | 0000:f29b | 1 | 139B |
 | 0x05959 | 0000:5959 | 0 | 141B |
-| 0x09c43 | 0000:9c43 | 0 | 92B |
 | 0x0e21f | 0000:e21f | 0 | 14B |
 | 0x16436 | 1000:6436 | 0 | 256B |
 | 0x166dc | 1000:66dc | 0 | 236B |
@@ -57,13 +54,9 @@ The ported→understood gap is the **wiring/translation backlog**: functions RE'
 | 0x22063 | 2000:2063 | 0 | 192B |
 | 0x22123 | 2000:2123 | 0 | 192B |
 | 0x23a1d | 2000:3a1d | 0 | 54B |
-| 0x23ce1 | 2000:3ce1 | 0 | 195B |
-| 0x23da4 | 2000:3da4 | 0 | 208B |
 | 0x2452a | 2000:452a | 0 | 142B |
 | 0x25167 | 2000:5167 | 0 | 44B |
 | 0x25193 | 2000:5193 | 0 | 208B |
-| 0x25639 | 2000:5639 | 0 | 173B |
-| 0x256e6 | 2000:56e6 | 0 | 207B |
 | 0x257fa | 2000:57fa | 0 | 44B |
 | 0x26e2f | 2000:6e2f | 0 | 371B |
 | 0x26fa2 | 2000:6fa2 | 0 | 371B |
@@ -71,12 +64,9 @@ The ported→understood gap is the **wiring/translation backlog**: functions RE'
 | 0x278e5 | 2000:78e5 | 0 | 44B |
 | 0x28688 | 2000:8688 | 0 | 1145B |
 | 0x2bc4c | 2000:bc4c | 0 | 136B |
-| 0x2c8bc | 2000:c8bc | 0 | 682B |
-| 0x2cb66 | 2000:cb66 | 0 | 385B |
 | 0x2ceee | 2000:ceee | 0 | 139B |
 | 0x2cf79 | 2000:cf79 | 0 | 216B |
 | 0x2d051 | 2000:d051 | 0 | 523B |
-| 0x2d73f | 2000:d73f | 0 | 421B |
 
 ## RE'd-but-not-ported by call frequency (wire these)
 
