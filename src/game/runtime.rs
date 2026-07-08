@@ -407,14 +407,12 @@ impl Item {
     }
 }
 
-/// The poison-tick damage as the port currently models it: `(mag/5 + 1) * die
-/// + 1` with a `one_to(20)` die. NOTE (campaign finding, unresolved): the pain
-/// applier `0x247b2` disassembles to `(mag/5 + 1) * (100 - si) / 100` — a
-/// PERCENTAGE form, not a die multiply — so either this port formula or the
-/// "pain applier == poison tick" identity is wrong. Flagged in
-/// docs/port-campaign.md for a focused differential-verify pass.
-pub fn poison_tick_damage(mag: i16, die: i16) -> i16 {
-    (mag / 5 + 1) * die + 1
+/// The poison-tick damage (`0x247b2`, differential-fuzz-verified 2000/2000):
+/// `(mag/5 + 1) * (100 - si) / 100`, where `si` is the resistance percentile
+/// (`min(100, resistance*3)` for a non-current actor, `resistance` for the
+/// current actor). Resistance-percentage form — NO die.
+pub fn poison_tick_damage(mag: i16, si: i16) -> i16 {
+    (mag / 5 + 1) * (100 - si) / 100
 }
 
 /// The `effect_score` child-chain core (`0x2DFF6`): `base` plus the summed
@@ -9794,18 +9792,38 @@ impl Game {
         // `one_to(20) < 11` variant at `0x28448` is the command-compulsion
         // upkeep, not the normal path.)
         for actor_index in 0..self.actors.len() {
-            // The poison tick (the pain applier `0x247b2`, verified):
-            // a kind-0x4c child deals (mag/5+1)*one_to(20)+1 behind a
-            // percentile gate each turn — 'you are still poisoned!';
-            // a lethal tick reads 'you die due to poison'.
+            // The poison tick (`0x247b2`, differential-fuzz-verified): a
+            // kind-0x4c child deals (mag/5+1)*(100-si)/100 where the
+            // resistance percentile si = sum of code-0x32 child magnitudes,
+            // ×3 for a non-current (monster) actor, clamped to 100. When the
+            // raw resistance is 0 the damage lands unconditionally (si=0);
+            // otherwise a one_to(100) roll < si RESISTS ('you resist the
+            // poison'). NO die roll (the earlier one_to(20) form was a bug —
+            // poison was ~10× too strong).
             let poison_mag = self.actors[actor_index]
                 .child_effects
                 .iter()
                 .find(|effect| effect.kind == 0x004c)
                 .map(|effect| effect.magnitude);
             if let Some(mag) = poison_mag {
-                if self.rng.one_to(100) <= 30 {
-                    let dmg = poison_tick_damage(mag, self.rng.one_to(20) as i16);
+                let raw_resistance = effect_score_child_sum(
+                    0,
+                    0x0032,
+                    self.actors[actor_index]
+                        .child_effects
+                        .iter()
+                        .map(|e| (e.code, e.magnitude)),
+                );
+                let mult = if actor_index == self.player { 1 } else { 3 };
+                let si = (raw_resistance.wrapping_mul(mult)).min(100);
+                let resisted = raw_resistance != 0 && (self.rng.one_to(100) as i16) < si;
+                if resisted {
+                    if actor_index == self.player {
+                        self.calendar_messages
+                            .push("you resist the poison".to_string());
+                    }
+                } else {
+                    let dmg = poison_tick_damage(mag, si);
                     self.actors[actor_index].hit_points -= dmg;
                     if actor_index == self.player {
                         if self.actors[actor_index].hit_points <= 0 {

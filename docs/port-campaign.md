@@ -149,7 +149,7 @@ nix-shell -p 'python3.withPackages(ps: [ps.unicorn])' --run 'python3 tools/difft
 | attack-speed divisor | 34f9:04ea (0x3547A) | ✅ 8000/8000 (**found+fixed a real bug**: the `+1` branch divides 2×weight) |
 | effect_score (child core) | 2bd6:2296 (0x2DFF6) | ✅ 5000/5000 (base + Σ matching child magnitudes, floor 3) |
 | melee hit-attempt threshold | 34f9:00dd (0x3506D) | ✅ 1500/1500 (to_hit+atk−def+status, clamp 6/95, hit iff roll<T) — verified correct |
-| poison-tick damage | 21b3:2c82 (0x247B2) | ✅ 2000/2000 — **CORRECT FORMULA FOUND**: (mag/5+1)·(100−min(100,res·3))/100, NO die. Port's die formula is a bug (poison ~10× too strong) — fix pending |
+| poison-tick damage | 21b3:2c82 (0x247B2) | ✅ 2000/2000 — **FOUND+FIXED a real bug**: die formula → resistance-percentage (mag/5+1)·(100−si)/100; poison was ~10× too strong |
 
 Target order (from the census gap + RE'd-not-ported lists, by call frequency):
 the RNG family (done) → combat formulas (divisor 0x3547A, hit chance, damage) →
