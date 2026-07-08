@@ -13,7 +13,14 @@ Confirmed-by-inspection (side-effect fns, formula match): turn-upkeep 0x28448
 VERIFIED (continued): connected-hit damage 0x34693 - converted the 9-case
 oracle matrix to a 500-case FUZZ. It caught a BUG IN THE ORACLE ITSELF: the
 predict transcription floored the attack score (floor3), but the original + port
-use it RAW. With that fixed: 500/500 match, port confirmed CORRECT. META-INSIGHT:
+use it RAW. With that fixed: 500/500 match, port confirmed CORRECT. COMBAT/EFFECT DAMAGE LAYER FUZZ-HARDENED this session: connected-hit damage
+0x34693 (500/500, fixed oracle floor3(attack) bug), bolt impact 0x2F61C
+(200/200), heal 0x21F41 (200/200). Found oracle_damage_check.py is SUPERSEDED
+(wrong body offsets +0xa vs +0xd + the floor3 bug - obsoleted by damage_matrix).
+So the highest-value numbers (melee damage, bolt damage, healing) are now
+rigorously fuzz-verified, not hand-picked-case-verified.
+
+META-INSIGHT:
 the 82 existing oracle scripts use HAND-PICKED cases that can pass despite
 transcription bugs; converting them to fuzz catches such errors (and re-confirms
 the port). So even the "93 already verified" set is worth fuzz-hardening.
