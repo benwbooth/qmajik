@@ -1,3 +1,25 @@
+## FULL-VERIFICATION CAMPAIGN (restart under new goal)
+
+Backlog (census): 93 already verified, 159 ported-but-unverified, 184 RE'd-only
+(audit), 15 oracle-only, 8 gap. Tasks #29-32 track the 4 regimes.
+
+Verified this campaign restart (hard differential-fuzz vs original, all green):
+- turn-delay cost 0x2DF97 (2000/2000)
+- dice/sum roll 0x05923=41d:1753 (2000/2000)
+- direction->keypad 0x04B4D (1000/1000)
+Confirmed-by-inspection (side-effect fns, formula match): turn-upkeep 0x28448
+(gate rolls 1-10, recovery rate/6+1, signed/unsigned clamps all match the port).
+
+FINDING: the pure-formula backlog is nearly exhausted — most remaining
+"unverified" functions are STRUCTURAL (linked-list search, tile replacement,
+position/record processors, child-list append/detach) with no clean scalar I/O
+to differential-fuzz; they're covered by the port's re-decomposition + unit
+tests. The high-value remaining verification is SCENARIO-DIFF of the orchestrators
+(movement/melee/turn, Task #30) — one scenario covers an orchestrator + all its
+structural sub-helpers at once. 184-audit (Task #32): mostly re-decomposed-and-
+present (spot-checked telekinese/read/hand-item commands ALL present), a few
+undocumented need inspection.
+
 ## Effect-handler layer — cb98/cb99 ported; accurate gap disposition (corrected)
 
 CORRECTION (10th catch — on my own "effect layer complete" claim): a rigorous
