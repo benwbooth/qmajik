@@ -30,6 +30,27 @@ the port through the same computation and diff.** Pure/leaf functions are a
 setup is the work — the 82 existing `oracle_*.py` scripts already encode much of
 it and are harvested into descriptors).
 
+## Structural finding: verify by ORIGINAL function, not port function
+
+The port's pure helpers (`clamp_melee_hit_threshold`, the damage-reduction
+`si - si*di/100`, `attack_turn_delay_base_divisor`, …) are **inlined** in the
+original's larger functions — no standalone address to diff. So the unit of
+verification is the **original function that has an address**; its inline port
+helpers are covered transitively. The high-value targets are therefore the
+big combat orchestrators (each covers many inline helpers at once):
+
+- `0x3506D` (34f9:00dd) melee hit-attempt — threshold (to_hit 0x408 + item
+  bonus + atk 0x41e − def 0x41e + status 0x411 + unseen 0x14 − avoidance),
+  clamp 6/95, then the roll. ~8 controlled inputs (stub effect_score keyed by
+  code+actor, find_child→null, item-walker 0x41d:1753→0, visibility 0x41d:0xea1,
+  one_to). Extract the threshold via the roll boundary.
+- `0x34693` (337f:0ea3) connected-hit damage — the `damage - damage*protect/100`
+  with the 16-bit low-word product + protection cap 90 + absorption. (Note: the
+  16-bit-vs-32-bit multiply only diverges for damage>~728, unreachable in real
+  play, so the port's low-word model is fine in practice.)
+
+Each is a focused ~1-hour adapter; done with fresh context, one per turn.
+
 ## Process to verify one function
 
 1. Pick the next target from `function-census.md` (highest in-degree first).
