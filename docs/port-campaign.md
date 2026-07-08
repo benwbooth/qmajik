@@ -17,6 +17,10 @@ leaves/presentation). Grinding it surfaced a LEAD (not yet a confirmed bug):
   effect_light_burst LOOPS creatures dealing 1500+200*m immediate damage. So the
   port very likely MIS-DECODED cb25 (immediate damage burst vs light-aura child
   attach) - a strong 4th-bug lead. CONFIRM by decoding code 0x3f0's per-turn
+ effect. CONFIRMED BROADER: cb21 (0x22063) ALSO has zero damage/loop - it too
+  creates a light-aura child. So the port maps BOTH cb21+cb25 to
+  effect_light_burst (immediate 1500+200*m), matching NEITHER original. Strong
+  4th-bug candidate.
   effect (does the aura deal (quantity/10+1)*25-based damage over time?). This
   is the kind of real discrepancy the backlog grind surfaces.
 
