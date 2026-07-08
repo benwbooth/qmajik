@@ -123,6 +123,16 @@ nix develop -c cargo build --no-default-features --release
 nix-shell -p 'python3.withPackages(ps: [ps.unicorn])' --run 'python3 tools/difftest.py'
 ```
 
+## Open findings (discrepancies to differential-verify)
+
+- **Pain applier `0x247b2` vs poison-tick formula.** The port's poison tick uses
+  `(mag/5 + 1) * one_to(20) + 1`. But `0x247b2` disassembles to a PERCENTAGE
+  form `(mag/5 + 1) * (100 - si) / 100` (idiv 5, inc, then × (100−si) ÷ 100 at
+  0x24856/0x2486A). So either the port's poison-tick formula is wrong, or
+  `0x247b2` is not the poison-tick engine (the memory note conflated them).
+  Needs a focused adapter (actor + ~9 stubs, control the die/percentile, read
+  the hp delta) to resolve. Extracted `poison_tick_damage` so it's ready to diff.
+
 ## Verified tally (differential-fuzzed, return + side effects)
 
 | function | original | status |

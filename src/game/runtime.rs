@@ -407,6 +407,16 @@ impl Item {
     }
 }
 
+/// The poison-tick damage as the port currently models it: `(mag/5 + 1) * die
+/// + 1` with a `one_to(20)` die. NOTE (campaign finding, unresolved): the pain
+/// applier `0x247b2` disassembles to `(mag/5 + 1) * (100 - si) / 100` — a
+/// PERCENTAGE form, not a die multiply — so either this port formula or the
+/// "pain applier == poison tick" identity is wrong. Flagged in
+/// docs/port-campaign.md for a focused differential-verify pass.
+pub fn poison_tick_damage(mag: i16, die: i16) -> i16 {
+    (mag / 5 + 1) * die + 1
+}
+
 /// The `effect_score` child-chain core (`0x2DFF6`): `base` plus the summed
 /// magnitudes of children whose code matches. NOT floored — the caller applies
 /// the final `max(3)` floor after also adding equipment contributions.
@@ -9795,7 +9805,7 @@ impl Game {
                 .map(|effect| effect.magnitude);
             if let Some(mag) = poison_mag {
                 if self.rng.one_to(100) <= 30 {
-                    let dmg = (mag / 5 + 1) * self.rng.one_to(20) as i16 + 1;
+                    let dmg = poison_tick_damage(mag, self.rng.one_to(20) as i16);
                     self.actors[actor_index].hit_points -= dmg;
                     if actor_index == self.player {
                         if self.actors[actor_index].hit_points <= 0 {

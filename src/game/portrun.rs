@@ -92,6 +92,12 @@ pub fn dispatch(name: &str, a: &[u64]) -> Vec<u64> {
             let bd = melee_hit_chance_breakdown(&ctx);
             vec![bd.clamped_hit_threshold as u64]
         }
+        // Poison-tick damage as the port models it: (mag, die) ->
+        // (mag/5+1)*die+1. NOTE: the pain applier 0x247b2 uses a PERCENTAGE
+        // form — discrepancy flagged for a focused verify (see campaign doc).
+        "poison_tick_damage" => {
+            vec![crate::game::runtime::poison_tick_damage(a[0] as i16, a[1] as i16) as u64]
+        }
         _ => Vec::new(),
     }
 }
