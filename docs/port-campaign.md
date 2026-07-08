@@ -138,15 +138,22 @@ use `cast_level` — confirm they coincide before shipping) and the port's
 item-removal API for the explosion. Sub-calls: 41d:2648 find_child, 074e:0573
 one_to, 3625:1249 (sound?), 074e:030b print.
 
-**IMPLEMENTATION GUIDANCE (cb99):** it uses the SAME standing-hazard code 0x3f1
-as cb15/16 smoke/water — which the port ALREADY handles (tested) as tile
-hazards. So the lowest-risk faithful port MIRRORS the port's existing cb15/16
-touch_tile handler (runtime.rs:~4168): sweep reachable non-wall tiles, and per
-tile without an existing web, register the web hazard (code 0x3f1) — matching
-the port's tile-hazard architecture rather than introducing a new floor-object
-path. The web's visible kind (0x15/0x18) + the caster-tile 0x18 variant are the
-cosmetic detail on top. Validate in-game (cast spray web → webs appear + entangle
-tick). This keeps cb99 consistent with the port's proven tile-hazard model.
+**IMPLEMENTATION GUIDANCE (cb99) — CORRECTED (5th over-simplification caught):**
+the cb15/16 tile_effects SHORTCUT does NOT work for cb99 — descriptor 152's
+child_kind (+0x15) is 0, so pushing `tile_effects (x,y,child_kind,...)` would
+register kind-0 (nothing). cb99 genuinely needs the FLOOR-OBJECT factory path:
+per reachable tile (radius = cast_level / desc.area_radius_divisor[=7], LOS,
+non-wall) WITHOUT an existing web, create a web Item via
+`Self::spawn_item_from_original_adventure_object_tables(request, self.original_
+spawn_tables, rng_closure)` with request{family=8, category=0, variant=1,
+depth=cast_level, effect_word=-1, child_group=0x15} → push to `self.floor_items`
+at (x,y); at the CASTER tile also create the 0x18 variant. Borrow note: manage
+`self.original_spawn_tables` (Option field, line 1832) vs `self.floor_items`/
+`self.rng` like the death-drop code (runtime.rs:2650 — take/hold the tables ref +
+a separate one_to closure). UNCERTAINTY to validate in-game: whether family=8/
+category=0/variant=1 actually selects the web object (the factory group
+selection). This is the accurate faithful path; the arg mapping is exact (raw
+bytes), the group→web selection needs in-game confirmation.
 
 **cb99 "spray web" touch_tile (`0x3120a`, 426B)** — the SOLE remaining port
 effect. COMPLETE decode + exact integration points:
