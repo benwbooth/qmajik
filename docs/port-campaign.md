@@ -11,7 +11,14 @@ leaves/presentation). Grinding it surfaced a LEAD (not yet a confirmed bug):
   effect equal the port's direct 1500+200*m damage, or is the port's cb25 a
   mis-decode? (m vs item-quantity+0x12 also needs reconciling.) Held as a LEAD
   per the no-over-claim rule; a focused decode of the light-child's tick settles
-  it. This is the kind of discrepancy the backlog grind surfaces.
+  it. STRENGTHENED: confirmed cb-table slot 25 = 0x23a53, and 0x23a53 has ZERO
+  damage-apply (`sub [hp]`) or creature-loop instructions - it only ATTACHES a
+  light-aura CHILD (code 0x3f0, mag (quantity/10+1)*25) to the actor. The port's
+  effect_light_burst LOOPS creatures dealing 1500+200*m immediate damage. So the
+  port very likely MIS-DECODED cb25 (immediate damage burst vs light-aura child
+  attach) - a strong 4th-bug lead. CONFIRM by decoding code 0x3f0's per-turn
+  effect (does the aura deal (quantity/10+1)*25-based damage over time?). This
+  is the kind of real discrepancy the backlog grind surfaces.
 
 ## Oracle fuzz-hardening sweep — results (found the 3rd bug)
 
