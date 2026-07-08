@@ -14,6 +14,7 @@ pub mod monsters;
 pub mod movement;
 #[cfg(feature = "sound")]
 pub mod playback;
+pub mod portrun;
 pub mod progression;
 pub mod render;
 pub mod rng;

@@ -23,6 +23,30 @@ fn run() -> Result<(), Box<dyn Error>> {
     let command = args.next().unwrap_or_else(|| "play".to_owned());
 
     match command.as_str() {
+        // Differential-test port runner (`tools/difftest.py`): reads
+        // `<fn> <u64 args...>` lines on stdin, writes `<u64 results...>` lines
+        // — one output line per input. Runs the REAL Rust port so the harness
+        // can diff it against the original executed in Unicorn.
+        "portrun" => {
+            use std::io::{BufRead, Write};
+            let stdin = std::io::stdin();
+            let stdout = std::io::stdout();
+            let mut out = stdout.lock();
+            for line in stdin.lock().lines() {
+                let line = line?;
+                let line = line.trim();
+                if line.is_empty() {
+                    continue;
+                }
+                let mut it = line.split_whitespace();
+                let name = it.next().unwrap_or("");
+                let a: Vec<u64> = it.filter_map(|t| t.parse().ok()).collect();
+                let res = qmajik::game::portrun::dispatch(name, &a);
+                let text: Vec<String> = res.iter().map(|v| v.to_string()).collect();
+                writeln!(out, "{}", text.join(" "))?;
+            }
+            out.flush()?;
+        }
         "play" => {
             let _source_dir = args
                 .next()

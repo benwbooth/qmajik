@@ -1,0 +1,152 @@
+#!/usr/bin/env python3
+"""Differential fuzz harness: run each ported function AND the original (in
+Unicorn) on identical random inputs and diff return value + side effects.
+
+This is the accuracy oracle for the port campaign. Unlike the older per-function
+oracle scripts (which run the original and let a human mirror the result), this
+runs the REAL Rust port via the `portrun` binary and compares automatically.
+
+Run under the unicorn nix-shell:
+    nix develop -c cargo build --no-default-features --release
+    nix-shell -p 'python3.withPackages(ps: [ps.unicorn])' \
+        --run 'python3 tools/difftest.py'
+
+Each DESCRIPTOR names an original function and how to: generate a random input,
+seed the emulator, call the original, read its outputs — plus the port fn name
+and how to build the port's arg vector. The port's result columns must match the
+original's read columns exactly.
+"""
+import os
+import struct
+import subprocess
+import sys
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from emu_oracle import Oracle  # noqa: E402
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+PORT_BIN = os.path.join(ROOT, "target/release/qmajik")
+SEED_FLAT = 0x53400  # the RNG seed [5340:0000]
+
+# A small deterministic PRNG for INPUT generation (independent of the game RNG).
+class LCG:
+    def __init__(self, s):
+        self.s = s & 0xFFFFFFFF
+
+    def next(self):
+        self.s = (self.s * 1103515245 + 12345) & 0xFFFFFFFF
+        return self.s
+
+    def range(self, lo, hi):
+        return lo + self.next() % (hi - lo + 1)
+
+
+def r32(orc, flat):
+    return struct.unpack("<I", orc.rbytes(flat, 4))[0]
+
+
+# ------------------------------------------------------------------ descriptors
+# Each descriptor: {
+#   name, port_fn,
+#   gen(lcg)          -> input dict,
+#   port_args(inp)    -> [u64...] passed to the port,
+#   run_original(orc, inp) -> [ints...] the original's result columns.
+# }
+# The port's stdout columns must equal run_original's columns.
+
+def rand_step_gen(lcg):
+    return {"seed": lcg.next()}
+
+
+def rand_step_original(orc, inp):
+    orc.reset()
+    orc.wbytes(SEED_FLAT, struct.pack("<I", inp["seed"]))
+    ax, _dx = orc.call_far(0x3F00E, [], cs=0x3EFF)
+    return [ax & 0xFFFF, r32(orc, SEED_FLAT)]
+
+
+def one_to_gen(lcg):
+    return {"seed": lcg.next(), "limit": lcg.range(1, 0x200)}
+
+
+def one_to_original(orc, inp):
+    orc.reset()
+    orc.wbytes(SEED_FLAT, struct.pack("<I", inp["seed"]))
+    ax, _dx = orc.call_far(0x7A53, [inp["limit"]], cs=0x074E)
+    return [ax & 0xFFFF, r32(orc, SEED_FLAT)]
+
+
+DESCRIPTORS = [
+    {
+        "name": "rand_step (Borland rand, 0x3F00E)",
+        "port_fn": "rand_step",
+        "gen": rand_step_gen,
+        "port_args": lambda inp: [inp["seed"]],
+        "run_original": rand_step_original,
+    },
+    {
+        "name": "one_to (074e:0573, 0x7A53)",
+        "port_fn": "one_to",
+        "gen": one_to_gen,
+        "port_args": lambda inp: [inp["seed"], inp["limit"]],
+        "run_original": one_to_original,
+    },
+]
+
+
+def run_port_batch(rows):
+    """rows: list of (fn, [args]). Returns list of [int results]."""
+    stdin = "\n".join(f"{fn} " + " ".join(str(x) for x in args) for fn, args in rows)
+    p = subprocess.run(
+        [PORT_BIN, "portrun"],
+        input=stdin,
+        capture_output=True,
+        text=True,
+        check=True,
+    )
+    out = []
+    for line in p.stdout.strip().splitlines():
+        out.append([int(x) for x in line.split()] if line.strip() else [])
+    return out
+
+
+def test_descriptor(orc, d, n, seed):
+    lcg = LCG(seed)
+    inputs = [d["gen"](lcg) for _ in range(n)]
+    port_rows = [(d["port_fn"], d["port_args"](inp)) for inp in inputs]
+    port_out = run_port_batch(port_rows)
+    mismatches = []
+    for i, inp in enumerate(inputs):
+        orig = d["run_original"](orc, inp)
+        got = port_out[i]
+        if orig != got:
+            mismatches.append((inp, orig, got))
+            if len(mismatches) >= 5:
+                break
+    return len(inputs), mismatches
+
+
+def main():
+    if not os.path.exists(PORT_BIN):
+        print(f"missing {PORT_BIN} — build with "
+              f"`cargo build --no-default-features --release`", file=sys.stderr)
+        return 2
+    n = int(os.environ.get("DIFF_N", "3000"))
+    orc = Oracle()
+    all_ok = True
+    for d in DESCRIPTORS:
+        count, mismatches = test_descriptor(orc, d, n, seed=0xC0FFEE)
+        if mismatches:
+            all_ok = False
+            print(f"FAIL  {d['name']}: {len(mismatches)}+ / {count} mismatch")
+            for inp, orig, got in mismatches:
+                print(f"    input={inp}  original={orig}  port={got}")
+        else:
+            print(f"OK    {d['name']}: {count}/{count} match")
+    print()
+    print("RESULT:", "ALL OK" if all_ok else "MISMATCH — port diverges from original")
+    return 0 if all_ok else 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
