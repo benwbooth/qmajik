@@ -140,13 +140,18 @@ one_to, 3625:1249 (sound?), 074e:030b print.
 
 **cb99 "spray web" touch_tile (`0x3120a`, 426B)** — the SOLE remaining port
 effect. COMPLETE decode + exact integration points:
-  - Per target tile: if find_child(0x93) finds NO existing web, create web
-    objects via factory `0xd01:17b6(8, 1, mag, 0xffff, kind)` — args
-    (family/group=8, variant=1, magnitude=effect record +0x12, 0xffff sentinel,
-    kind). kind 0x15 (21) is created ALWAYS; kind 0x18 (24) is created ONLY when
-    the tile == the current actor's tile ([4057:0x143]=x, [4057:0x145]=y).
-  - After creating, calls 0xaf5:0x32c(tile) — a tile redraw/refresh.
-  - Then spreads to neighbor tiles (loop from 0x131c iterating [es:0xe] chain).
+  - Per target tile: if find_child(0x93) finds NO existing web, create the web
+    object via factory `0xd01:17b6`. EXACT arg mapping (read from raw bytes at
+    0x312ae): the 6 pushed args → AdventureObjectSpawnRequest {
+    family_selector_arg_06=8, category_index_arg_08=0, variant_index_arg_0a=1,
+    depth_arg_0c=magnitude(record+0x12), effect_word_arg_0e=0xffff(-1 sentinel),
+    child_group_arg_10=KIND }. kind 0x15 (21) ALWAYS; kind 0x18 (24) ONLY at the
+    caster's own tile ([4057:0x143]=x, [4057:0x145]=y).
+  - Then 0xaf5:0x32c(tile) redraws, and the created web object gets hazard
+    effect CHILDREN attached via 41d:3151(object, code): code 0x3f1 (the SAME
+    standing-hazard code cb15/16 smoke/water use — the per-turn entangle tick)
+    and code 0x45e. So a web object = a floor object carrying a code-0x3f1
+    standing-hazard child (mirror the port's cb15/16 tile-hazard handling).
   PORT INTEGRATION (all located): the factory 0xd01:17b6 ⇔
   `Game::spawn_item_from_original_adventure_object_tables(AdventureObjectSpawn
   Request{family_selector_arg_06=8, ...}, spawn_tables, one_to)` (runtime.rs:
