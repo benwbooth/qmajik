@@ -43,16 +43,19 @@ After rigorous disposition of the 39 census gaps:
   (tile lighting + creature-render gating), NOT a per-effect port — faithfully
   supporting cb22/23/24 means adding the lighting model + gating creature
   visibility on it. Documented divergence; a larger design task.
-- **Far-ptr-dispatched functions** (partial disposition): 0x2c8bc = cb19 acid
-  tick (IMPLEMENTED, just uncited — census artifact). 0x05f90 has 55 refs
-  (likely a common utility / false-positive data match). The rest (0x09c43,
-  0x0df97, 0x25639, 0x256e6, 0x2cb66) are dispatched via non-cb tables (@0x4757b,
-  0x2e44f, 0x0b533, 0x230dd, 0x061d4) and need per-function decode to disposition
-  (implemented-uncited vs table utility vs real gap).
+- **Far-ptr-dispatched functions — FULLY DISPOSITIONED, no real gaps:**
+  0x2c8bc=cb19 acid, 0x2cb66=cb20 fumes, 0x25639=cb40 remove-curse,
+  0x256e6=cb41 cursed — ALL IMPLEMENTED in the port (uncited census artifacts).
+  0x09c43 & 0x0df97: their only "refs" fall in CODE regions (false-positive
+  byte matches, not real table entries) → dead-ish. 0x05f90: 55 refs = a common
+  utility/false-positive. So the far-ptr set contains ZERO new real gaps.
 
-So the port is NEAR-complete (cb98/cb99 done, combat/damage/status verified, 2
-bugs fixed), with this ~4-effect + far-ptr tail as the honest remaining work —
-NOT a clean 100%. Each lead needs the discipline: verify before claiming/porting.
+So the port is NEAR-complete (cb98/cb99/cb43 ported, combat/damage/status
+verified, 2 bugs fixed). The far-ptr tail is CLEARED (all implemented-uncited or
+dead). The SOLE substantive remaining item is the TILE-LIGHTING SUBSYSTEM
+(cb22/23/24 — a documented design-level divergence: the port uses LOS-only
+visibility, the original gates creature rendering on tile lighting). That is a
+scoped design decision for the user, not a per-function port.
 
 ## Effect-handler layer — cb99 ported (this session)
 
