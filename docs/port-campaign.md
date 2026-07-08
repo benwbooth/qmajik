@@ -125,7 +125,18 @@ nix-shell -p 'python3.withPackages(ps: [ps.unicorn])' --run 'python3 tools/difft
 
 ## Open findings (discrepancies to differential-verify)
 
-- **Frost cb45 (SUSPECTED bug, same pattern as poison).** The port's cb45 does
+- **Effect-callback table FOUND (base 0x4e121, `tools/cb_table.py` →
+  docs/cb-table.csv).** Maps every cb selector → its original function
+  (validated cb45→0x2c2f2 frost, cb140→0x22d53 fear, cb141, cb171). This
+  enables systematic differential-verification of the ENTIRE cb applier layer —
+  the phase where the remaining formula bugs live.
+
+- **Frost cb45 (CONFIRMED misuse).** cb45 = 0x2c2f2 (the frost tick, per the
+  table). The port's cb45 does `hit_points -= (m-m/4-1)`, but 0x2c2f2 uses
+  m-m/4-1 to DECAY the frost child magnitude (write [child+0x12]) and deals its
+  damage via a separate resistance-percentage formula. So the port mis-applies
+  the decay formula as one-time HP damage. Fix pending (decode the tick's real
+  damage + status decay, like poison). The port's cb45 does
   `hit_points -= (m - m/4 - 1)`. But `m - m/4 - 1` at `0x2C359` is the frost
   TICK's magnitude DECAY — the tick fn `0x2c2f2` writes it to `[child+0x12]`
   (the ongoing-cold magnitude) or removes the child when ≤2, and deals its
