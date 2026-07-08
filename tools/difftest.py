@@ -23,7 +23,14 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from emu_oracle import Oracle  # noqa: E402
-from unicorn.x86_const import UC_X86_REG_SP, UC_X86_REG_SS  # noqa: E402
+from unicorn.x86_const import (  # noqa: E402
+    UC_X86_REG_AX,
+    UC_X86_REG_BX,
+    UC_X86_REG_DX,
+    UC_X86_REG_ES,
+    UC_X86_REG_SP,
+    UC_X86_REG_SS,
+)
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 PORT_BIN = os.path.join(ROOT, "target/release/qmajik")
@@ -182,7 +189,103 @@ def effscore_original(orc, inp):
     return [ax & 0xFFFF]
 
 
+# --- melee hit-attempt threshold (34f9:00dd / 0x3506D) ---
+# Returns hit(1)/miss(0) given a roll; the threshold T is recovered by binary
+# search on the roll (hit iff roll < T). effect_score/find_child/item-walker/
+# visibility/head-pair/one_to all stubbed (see docs/port-campaign.md).
+HC_ATK, HC_DEF = 0x66000, 0x66800
+HC_ABODY, HC_DBODY, HC_SCRATCH = 0x67000, 0x67800, 0x68000
+
+
+def hit_run(orc, inp, roll):
+    orc.reset()
+    for a in (HC_ATK, HC_DEF, HC_ABODY, HC_DBODY, HC_SCRATCH):
+        orc.zero(a, 0x40)
+    orc.w16(HC_ATK + 0x14, HC_ABODY & 0xF)
+    orc.w16(HC_ATK + 0x16, HC_ABODY >> 4)
+    orc.w16(HC_DEF + 0x14, HC_DBODY & 0xF)
+    orc.w16(HC_DEF + 0x16, HC_DBODY >> 4)
+
+    def eff(o):
+        sp = o.uc.reg_read(UC_X86_REG_SP)
+        ss = o.uc.reg_read(UC_X86_REG_SS)
+        off = o.r16(ss * 16 + sp + 4)
+        seg = o.r16(ss * 16 + sp + 6)
+        code = o.r16(ss * 16 + sp + 8)
+        actor = seg * 16 + off
+        if code == 0x408:
+            v = inp["to_hit"]
+        elif code == 0x41E:
+            v = inp["atk"] if actor == HC_ATK else inp["def"]
+        elif code == 0x411:
+            v = inp["status"]
+        else:
+            v = 0
+        o.uc.reg_write(UC_X86_REG_AX, v & 0xFFFF)
+
+    def nullptr(o):
+        o.uc.reg_write(UC_X86_REG_AX, 0)
+        o.uc.reg_write(UC_X86_REG_DX, 0)
+
+    def zero_ax(o):
+        o.uc.reg_write(UC_X86_REG_AX, 0)
+
+    def visible(o):
+        o.uc.reg_write(UC_X86_REG_AX, 1)
+
+    def headpair(o):
+        o.uc.reg_write(UC_X86_REG_ES, HC_SCRATCH >> 4)
+        o.uc.reg_write(UC_X86_REG_BX, HC_SCRATCH & 0xF)
+
+    def one_to(o):
+        o.uc.reg_write(UC_X86_REG_AX, roll)
+
+    orc.stub_far(0x2BD6, 0x2296, eff)
+    orc.stub_far(0x41D, 0x2648, nullptr)
+    orc.stub_far(0x41D, 0x1753, zero_ax)
+    orc.stub_far(0x41D, 0x0EA1, visible)
+    orc.stub_far(0x3625, 0x1249, headpair)
+    orc.stub_far(0x074E, 0x0573, one_to)
+    ax, _dx = orc.call_far(
+        0x3506D, [HC_ATK & 0xF, HC_ATK >> 4, HC_DEF & 0xF, HC_DEF >> 4], cs=0x34F9
+    )
+    return ax & 0xFFFF
+
+
+def hit_threshold_original(orc, inp):
+    # hit iff roll < T; binary-search the smallest roll that MISSES == T.
+    lo, hi = 1, 100
+    while lo < hi:
+        mid = (lo + hi) // 2
+        if hit_run(orc, inp, mid) == 1:  # hit -> mid < T
+            lo = mid + 1
+        else:  # miss -> mid >= T
+            hi = mid
+    return [lo]
+
+
+def hit_gen(lcg):
+    return {
+        "to_hit": lcg.range(0, 40),
+        "atk": lcg.range(0, 40),
+        "def": lcg.range(0, 40),
+        "status": lcg.range(0, 20) - 10,
+    }
+
+
 DESCRIPTORS = [
+    {
+        "name": "hit-attempt threshold (34f9:00dd / 0x3506D)",
+        "port_fn": "hit_threshold",
+        "gen": hit_gen,
+        "port_args": lambda inp: [
+            inp["to_hit"],
+            inp["atk"],
+            inp["def"],
+            inp["status"] & 0xFFFF,
+        ],
+        "run_original": hit_threshold_original,
+    },
     {
         "name": "effect_score core (2bd6:2296 / 0x2DFF6)",
         "port_fn": "effect_score",

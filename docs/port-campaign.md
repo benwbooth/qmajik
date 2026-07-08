@@ -102,6 +102,7 @@ nix-shell -p 'python3.withPackages(ps: [ps.unicorn])' --run 'python3 tools/difft
 | `one_to` roll | 074e:0573 (0x7A53) | ✅ 8000/8000 |
 | attack-speed divisor | 34f9:04ea (0x3547A) | ✅ 8000/8000 (**found+fixed a real bug**: the `+1` branch divides 2×weight) |
 | effect_score (child core) | 2bd6:2296 (0x2DFF6) | ✅ 5000/5000 (base + Σ matching child magnitudes, floor 3) |
+| melee hit-attempt threshold | 34f9:00dd (0x3506D) | ✅ 1500/1500 (to_hit+atk−def+status, clamp 6/95, hit iff roll<T) — verified correct |
 
 Target order (from the census gap + RE'd-not-ported lists, by call frequency):
 the RNG family (done) → combat formulas (divisor 0x3547A, hit chance, damage) →
