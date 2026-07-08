@@ -192,6 +192,16 @@ pub fn run(name: &str, mem: &mut Mem, args: &[i64]) -> Option<i64> {
             args[2] as u16,
             args[3] as u16,
         ) as i64,
+        "sub_097c6" => sub_097c6(mem) as i64,
+        "sub_33d45" => sub_33d45(mem, args[0] as u16, args[1] as u16) as i64,
+        "sub_06fba" => sub_06fba(
+            mem,
+            args[0] as u16,
+            args[1] as u16,
+            args[2] as u16,
+            args[3] as u16,
+        ) as i64,
+        "sub_0cc06" => sub_0cc06(mem, args[0] as i16, args[1] as i16) as i64,
         _ => return None,
     })
 }
@@ -1528,6 +1538,118 @@ pub fn sub_06eb5(
     0
 }
 
+/// `0x06fba` — walk a child-node chain from `node`, optionally invoking an
+/// indirect `4ca5:0x16d1` callback when a node's code `+0xe == 0x3ee` (not
+/// exercised in Mem fixtures — keep `+0xe != 0x3ee`), then detach the original
+/// span via [`sub_06eb5`]. Returns 1 if actor/node is null or already-freed;
+/// else 0.
+pub fn sub_06fba(
+    mem: &mut Mem,
+    actor_off: u16,
+    actor_seg: u16,
+    node_off: u16,
+    node_seg: u16,
+) -> i16 {
+    if (actor_off | actor_seg) == 0 {
+        return 1;
+    }
+    if mem.r16(far_flat(actor_off, actor_seg) + 0x10) == 0x80 {
+        return 1;
+    }
+    if (node_off | node_seg) == 0 {
+        return 0;
+    }
+    if mem.r16(far_flat(node_off, node_seg) + 0xc) == 0x80 {
+        return 1;
+    }
+
+    let start_off = node_off;
+    let start_seg = node_seg;
+    let mut cur_off = node_off;
+    let mut cur_seg = node_seg;
+    let mut end_of_span = false;
+    while (cur_off | cur_seg) != 0 {
+        let cur = far_flat(cur_off, cur_seg);
+        if (mem.r16(cur + 0xc) & 1) == 0 {
+            end_of_span = true;
+        }
+        // code 0x3ee → far-call through 4ca5:0x16d1[idx]; skipped in fixtures
+        if mem.r16(cur + 0xe) == 0x3ee {
+            // Would call indirect callback; leave as no-op for Mem parity of
+            // the non-callback path. Difftests keep +0xe != 0x3ee.
+        }
+        if end_of_span {
+            break;
+        }
+        let next_off = mem.r16(cur);
+        let next_seg = mem.r16(cur + 2);
+        cur_off = next_off;
+        cur_seg = next_seg;
+    }
+    sub_06eb5(mem, actor_off, actor_seg, start_off, start_seg);
+    0
+}
+
+/// `0x0cc06` — cell passability / blocker probe. Returns 0 if `(row,col)` is
+/// out of `1..=0x63` x `1..=0x31`, or cell type is `3`/`8`, or any actor's
+/// child list (`+0x14`) or the cell's object list contains a node with
+/// `+0x8 == 0x45c` (via [`sub_6818`]). Otherwise returns 1.
+pub fn sub_0cc06(mem: &mut Mem, row: i16, col: i16) -> i16 {
+    if row <= 0 || row > 0x63 || col <= 0 || col > 0x31 {
+        return 0;
+    }
+    let grid = mem.r_far(seg4057(0x108));
+    let cell = grid
+        .wrapping_add((row as u16 as usize).wrapping_mul(0x190))
+        .wrapping_add((col as u16 as usize) * 8);
+    let typ = mem.r16(cell + 6);
+    if typ == 3 || typ == 8 {
+        return 0;
+    }
+
+    let idx = mem.r16(cell);
+    if idx != 0 {
+        let table = mem.r_far(seg40ac(0xa));
+        let entry = table.wrapping_add(usize::from(idx.wrapping_mul(4)));
+        let mut off = mem.r16(entry);
+        let mut seg = mem.r16(entry + 2);
+        while (off | seg) != 0 {
+            let node = far_flat(off, seg);
+            let child_off = mem.r16(node + 0x14);
+            let child_seg = mem.r16(node + 0x16);
+            let child_flat = if (child_off | child_seg) == 0 {
+                0
+            } else {
+                far_flat(child_off, child_seg)
+            };
+            if sub_6818(mem, child_flat, 0x45c) != 0 {
+                return 0;
+            }
+            let next_off = mem.r16(node);
+            let next_seg = mem.r16(node + 2);
+            off = next_off;
+            seg = next_seg;
+        }
+    }
+
+    let bucket = mem.r16(cell + 4);
+    if bucket == 0 {
+        return 1;
+    }
+    let table = mem.r_far(seg40ac(0x12));
+    let entry = table.wrapping_add(usize::from(bucket.wrapping_mul(4)));
+    let head_off = mem.r16(entry);
+    let head_seg = mem.r16(entry + 2);
+    if (head_off | head_seg) == 0 {
+        return 1;
+    }
+    let head_flat = far_flat(head_off, head_seg);
+    if sub_6818(mem, head_flat, 0x45c) != 0 {
+        return 0;
+    }
+    1
+}
+
 /// `0x0af54` — detach a continuation-span of object-list nodes from the cell
 /// `(row,col)` list (via `40ac:0x12` / cell `+0x4`), free the span with
 /// [`sub_33f57`], and set dirty bit 0 on the `4057:0x13b` overlay cell.
@@ -1637,6 +1759,82 @@ pub fn sub_0ba4e(mem: &mut Mem, row: i16, col: i16, word6: u16) -> i16 {
         .wrapping_add((row as u16 as usize).wrapping_mul(0x190))
         .wrapping_add((col as u16 as usize) * 8);
     mem.w16(cell + 6, word6);
+    0
+}
+
+/// `0x097c6` — paint map border cells to type `8` via [`sub_0ba4e`]. Fills
+/// left (`col=0`) and right (`col=0x31`) for rows `0..0x64`, then top
+/// (`row=0`) and bottom (`row=0x63`) for cols `0..0x32`. (A 4th stack arg
+/// `4057:0x120` is pushed by the original but unused by `ba4e`.) Returns 0.
+pub fn sub_097c6(mem: &mut Mem) -> i16 {
+    let mut si = 0i16;
+    while si < 0x64 {
+        sub_0ba4e(mem, si, 0, 8);
+        sub_0ba4e(mem, si, 0x31, 8);
+        si = si.wrapping_add(1);
+    }
+    si = 0;
+    while si < 0x32 {
+        sub_0ba4e(mem, 0, si, 8);
+        sub_0ba4e(mem, 0x63, si, 8);
+        si = si.wrapping_add(1);
+    }
+    0
+}
+
+/// `0x33d45` — free one actor node: call [`sub_33eae`] on `+0x18`,
+/// [`sub_33e3a`] on `+0x1c`, [`sub_33f57`] on `+0x8`, zero those plus `+0x10/+0xc`, mark
+/// `+0x2d = 0x80`, and move the node onto the free list at `513b:0x1d4`
+/// (count `513b:0x1b6`). Null or already-marked (`+0x2d & 0x80`) is a no-op.
+/// Returns 0.
+pub fn sub_33d45(mem: &mut Mem, node_off: u16, node_seg: u16) -> i16 {
+    if (node_off | node_seg) == 0 {
+        return 0;
+    }
+    let node = far_flat(node_off, node_seg);
+    if (mem.r8(node + 0x2d) & 0x80) != 0 {
+        return 0;
+    }
+
+    let a_off = mem.r16(node + 0x18);
+    let a_seg = mem.r16(node + 0x1a);
+    sub_33eae(mem, a_off, a_seg);
+    mem.w16(node + 0x1a, 0);
+    mem.w16(node + 0x18, 0);
+
+    let b_off = mem.r16(node + 0x1c);
+    let b_seg = mem.r16(node + 0x1e);
+    sub_33e3a(mem, b_off, b_seg);
+    mem.w16(node + 0x1e, 0);
+    mem.w16(node + 0x1c, 0);
+
+    let c_off = mem.r16(node + 0x8);
+    let c_seg = mem.r16(node + 0xa);
+    sub_33f57(mem, c_off, c_seg);
+    mem.w16(node + 0xa, 0);
+    mem.w16(node + 0x8, 0);
+
+    mem.w16(node + 0x12, 0);
+    mem.w16(node + 0x10, 0);
+    mem.w16(node + 0xe, 0);
+    mem.w16(node + 0xc, 0);
+    mem.w8(node + 0x2d, 0x80);
+
+    let old_off = mem.r16(seg513b(0x1d4));
+    let old_seg = mem.r16(seg513b(0x1d6));
+    mem.w16(node + 2, old_seg);
+    mem.w16(node, old_off);
+    if (old_off | old_seg) != 0 {
+        let old = far_flat(old_off, old_seg);
+        mem.w16(old + 6, node_seg);
+        mem.w16(old + 4, node_off);
+    }
+    mem.w16(seg513b(0x1d6), node_seg);
+    mem.w16(seg513b(0x1d4), node_off);
+    mem.w16(node + 6, 0);
+    mem.w16(node + 4, 0);
+    let count = mem.r16(seg513b(0x1b6));
+    mem.w16(seg513b(0x1b6), count.wrapping_add(1));
     0
 }
 

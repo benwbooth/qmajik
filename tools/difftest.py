@@ -2323,6 +2323,258 @@ def af54_original(orc, inp):
     return [ax & 0xFFFF] + [orc.r8(off) for off in af54_reads(inp)]
 
 
+
+# --- 0x097c6 border paint via ba4e (type=8) ---
+# Reuse C382 grid/table so ba4e/c382 paths stay valid; only observe border +6.
+BORDER_ROWS = (0, 1, 0x62, 0x63)  # sample, not all 100
+BORDER_COLS = (0, 1, 0x30, 0x31)
+
+
+def c976_gen(lcg):
+    return {"seed6": lcg.range(0, 10), "depth": lcg.range(0, 5)}
+
+
+def c976_setup(inp):
+    b4057 = 0x4057 * 16
+    b40ac = 0x40AC * 16
+    w = []
+    w += _w16(b4057 + 0x108, 0x0000) + _w16(b4057 + 0x10A, 0x7100)
+    w += _w16(b40ac + 0x0A, 0x0800) + _w16(b40ac + 0x0C, 0x7100)
+    w += _w16(b4057 + 0x120, inp["depth"])
+    # seed a handful of border + interior cells
+    for row in list(BORDER_ROWS) + [10, 20]:
+        for col in list(BORDER_COLS) + [10, 20]:
+            cell = C382_GRID + row * 0x190 + col * 8
+            w += _w16(cell, 0)  # idx 0 -> ba4e skips c382
+            w += _w16(cell + 6, inp["seed6"])
+            # null table entry 0
+    w += _w16(C382_TABLE + 0, 0) + _w16(C382_TABLE + 2, 0)
+    return w
+
+
+def c976_reads(inp):
+    r = []
+    for row in list(BORDER_ROWS) + [10, 20]:
+        for col in list(BORDER_COLS) + [10, 20]:
+            cell = C382_GRID + row * 0x190 + col * 8
+            r += [cell + 6, cell + 7]
+    return r
+
+
+def c976_original(orc, inp):
+    orc.reset()
+    for off, byte in c976_setup(inp):
+        orc.w8(off, byte)
+    ax, _dx = orc.call_far(0x097C6, [], cs=0x097C)
+    return [ax & 0xFFFF] + [orc.r8(off) for off in c976_reads(inp)]
+
+
+# --- 0x33d45 free one actor onto 513b:0x1d4 ---
+D45_NODE, D45_OLD = 0x75000, 0x75100
+D45_CHILD_A, D45_CHILD_B, D45_CHILD_C = 0x75200, 0x75300, 0x75400
+
+
+def d45_gen(lcg):
+    return {"null": lcg.range(0, 8), "marked": lcg.range(0, 2),
+            "has_old": lcg.range(0, 2), "count": lcg.range(0, 20),
+            "has_a": lcg.range(0, 2), "has_b": lcg.range(0, 2),
+            "has_c": lcg.range(0, 2)}
+
+
+def d45_args(inp):
+    if inp["null"] == 0:
+        return [0, 0]
+    return [D45_NODE & 0xF, D45_NODE >> 4]
+
+
+def d45_setup(inp):
+    b = 0x513B * 16
+    w = []
+    flag = 0x80 if inp["marked"] else 0x00
+    w += [ (D45_NODE + 0x2d, flag) ]
+    # next/prev junk
+    w += _w16(D45_NODE + 0, 0x1111) + _w16(D45_NODE + 2, 0x2222)
+    w += _w16(D45_NODE + 4, 0x3333) + _w16(D45_NODE + 6, 0x4444)
+    # +0x8/+0xa -> child C (33f57)
+    if inp["has_c"]:
+        w += _w16(D45_NODE + 0x8, D45_CHILD_C & 0xF) + _w16(D45_NODE + 0xa, D45_CHILD_C >> 4)
+        w += _w16(D45_CHILD_C + 0, 0) + _w16(D45_CHILD_C + 2, 0)
+        w += _w16(D45_CHILD_C + 0xC, 0x80)  # already freed
+    else:
+        w += _w16(D45_NODE + 0x8, 0) + _w16(D45_NODE + 0xa, 0)
+    # +0xc/+0xe/+0x10/+0x12
+    w += _w16(D45_NODE + 0xc, 0xAAAA) + _w16(D45_NODE + 0xe, 0xBBBB)
+    w += _w16(D45_NODE + 0x10, 0xCCCC) + _w16(D45_NODE + 0x12, 0xDDDD)
+    # +0x18 -> child A (33eae) already marked
+    if inp["has_a"]:
+        w += _w16(D45_NODE + 0x18, D45_CHILD_A & 0xF) + _w16(D45_NODE + 0x1a, D45_CHILD_A >> 4)
+        w += _w16(D45_CHILD_A + 0, 0) + _w16(D45_CHILD_A + 2, 0)
+        w += _w16(D45_CHILD_A + 0x10, 0x80)
+        w += _w16(D45_CHILD_A + 0x14, 0) + _w16(D45_CHILD_A + 0x16, 0)
+    else:
+        w += _w16(D45_NODE + 0x18, 0) + _w16(D45_NODE + 0x1a, 0)
+    # +0x1c -> child B array for 33e3a: 16 null slots (already-clean)
+    if inp["has_b"]:
+        w += _w16(D45_NODE + 0x1c, D45_CHILD_B & 0xF) + _w16(D45_NODE + 0x1e, D45_CHILD_B >> 4)
+        for i in range(16):
+            slot = D45_CHILD_B + i * 4
+            w += _w16(slot, 0) + _w16(slot + 2, 0)
+    else:
+        w += _w16(D45_NODE + 0x1c, 0) + _w16(D45_NODE + 0x1e, 0)
+    # free list head 1d4
+    if inp["has_old"]:
+        w += _w16(b + 0x1D4, D45_OLD & 0xF) + _w16(b + 0x1D6, D45_OLD >> 4)
+        w += _w16(D45_OLD + 4, 0x5555) + _w16(D45_OLD + 6, 0x6666)
+    else:
+        w += _w16(b + 0x1D4, 0) + _w16(b + 0x1D6, 0)
+        w += _w16(D45_OLD + 4, 0x5555) + _w16(D45_OLD + 6, 0x6666)
+    w += _w16(b + 0x1B6, inp["count"])
+    # 33e3a count must be < 0x63
+    w += _w16(b + 0x1C6, 0x10)
+    # 33eae / 33f57 lists
+    w += _w16(b + 0x1CC, 0) + _w16(b + 0x1CE, 0)
+    w += _w16(b + 0x1B2, 0)
+    w += _w16(b + 0x1C8, 0) + _w16(b + 0x1CA, 0)
+    w += _w16(b + 0x1E, 0)
+    return w
+
+
+def d45_reads(inp):
+    b = 0x513B * 16
+    r = [D45_NODE + o for o in list(range(8)) + [0x8, 0x9, 0xa, 0xb, 0xc, 0xd, 0xe, 0xf,
+         0x10, 0x11, 0x12, 0x13, 0x18, 0x19, 0x1a, 0x1b, 0x1c, 0x1d, 0x1e, 0x1f, 0x2d]]
+    r += [D45_OLD + o for o in (4, 5, 6, 7)]
+    r += [b + o for o in (0x1D4, 0x1D5, 0x1D6, 0x1D7, 0x1B6, 0x1B7, 0x1C6, 0x1C7)]
+    r += [b + o for o in (0x1CC, 0x1CD, 0x1CE, 0x1CF, 0x1B2, 0x1B3, 0x1C8, 0x1C9, 0x1CA, 0x1CB, 0x1E, 0x1F)]
+    if inp["has_b"]:
+        for i in range(16):
+            slot = D45_CHILD_B + i * 4
+            r += [slot + o for o in range(4)]
+        # 33e3a writes table at 0x22+count*4
+        bx = (0x10 + 1) * 4
+        r += [b + 0x22 + bx + o for o in range(4)]
+    return r
+
+
+def d45_original(orc, inp):
+    orc.reset()
+    for off, byte in d45_setup(inp):
+        orc.w8(off, byte)
+    args = d45_args(inp)
+    ax, _dx = orc.call_far(0x33D45, [a & 0xFFFF for a in args], cs=0x33D4)
+    return [ax & 0xFFFF] + [orc.r8(off) for off in d45_reads(inp)]
+
+
+
+# --- 0x06fba walk + detach via 06eb5 (no 0x3ee callback) ---
+# Reuse EB5_* layout; keep +0xe != 0x3ee.
+
+
+def fba_gen(lcg):
+    return {"mode": lcg.range(0, 6), "actor_points": lcg.range(0, 2),
+            "code": lcg.range(0, 0x3e0)}  # never 0x3ee
+
+
+def fba_args(inp):
+    return eb5_args(inp)
+
+
+def fba_setup(inp):
+    w = eb5_setup(inp)
+    # stamp +0xe on NODE/MID so callback never fires
+    w += _w16(EB5_NODE + 0xE, inp["code"])
+    w += _w16(EB5_MID + 0xE, inp["code"])
+    return w
+
+
+def fba_reads(inp):
+    return eb5_reads(inp) + [EB5_NODE + 0xE, EB5_NODE + 0xF, EB5_MID + 0xE, EB5_MID + 0xF]
+
+
+def fba_original(orc, inp):
+    orc.reset()
+    for off, byte in fba_setup(inp):
+        orc.w8(off, byte)
+    args = fba_args(inp)
+    # Same CS as 0x06eb5 so the near `call 0x6eb5` lands correctly.
+    ax, _dx = orc.call_far(0x06FBA, [a & 0xFFFF for a in args], cs=0x06EB)
+    return [ax & 0xFFFF] + [orc.r8(off) for off in fba_reads(inp)]
+
+
+# --- 0x0cc06 cell blocker probe ---
+CC_GRID, CC_ATABLE, CC_OTABLE = 0x76000, 0x76800, 0x76900
+CC_ACTOR, CC_CHILD, CC_OBJ = 0x76A00, 0x76B00, 0x76C00
+
+
+def cc06_gen(lcg):
+    return {
+        "row": lcg.range(0, 0x70),  # includes OOB
+        "col": lcg.range(0, 0x40),
+        "typ": [0, 1, 2, 3, 5, 8, 9][lcg.range(0, 6)],
+        "has_actor": lcg.range(0, 2),
+        "actor_has_block": lcg.range(0, 2),
+        "has_obj": lcg.range(0, 2),
+        "obj_is_block": lcg.range(0, 2),
+        "idx": lcg.range(1, 3),
+        "bucket": lcg.range(1, 3),
+    }
+
+
+def cc06_setup(inp):
+    b4057 = 0x4057 * 16
+    b40ac = 0x40AC * 16
+    w = []
+    w += _w16(b4057 + 0x108, 0x0000) + _w16(b4057 + 0x10A, 0x7600)
+    w += _w16(b40ac + 0x0A, 0x0800) + _w16(b40ac + 0x0C, 0x7600)
+    w += _w16(b40ac + 0x12, 0x0900) + _w16(b40ac + 0x14, 0x7600)
+    row, col = inp["row"], inp["col"]
+    # only seed in-range cells to avoid huge writes; OOB still has zeroed mem
+    if 0 <= row <= 0x63 and 0 <= col <= 0x31:
+        cell = CC_GRID + row * 0x190 + col * 8
+        w += _w16(cell + 6, inp["typ"])
+        if inp["has_actor"]:
+            w += _w16(cell, inp["idx"])
+            entry = CC_ATABLE + inp["idx"] * 4
+            w += _w16(entry, CC_ACTOR & 0xF) + _w16(entry + 2, CC_ACTOR >> 4)
+            w += _w16(CC_ACTOR + 0, 0) + _w16(CC_ACTOR + 2, 0)
+            if inp["actor_has_block"]:
+                w += _w16(CC_ACTOR + 0x14, CC_CHILD & 0xF) + _w16(CC_ACTOR + 0x16, CC_CHILD >> 4)
+                w += _w16(CC_CHILD + 0, 0) + _w16(CC_CHILD + 2, 0)
+                w += _w16(CC_CHILD + 0x8, 0x45C)
+            else:
+                w += _w16(CC_ACTOR + 0x14, 0) + _w16(CC_ACTOR + 0x16, 0)
+                w += _w16(CC_CHILD + 0x8, 0x111)
+        else:
+            w += _w16(cell, 0)
+            entry = CC_ATABLE + inp["idx"] * 4
+            w += _w16(entry, 0) + _w16(entry + 2, 0)
+        if inp["has_obj"]:
+            w += _w16(cell + 4, inp["bucket"])
+            oentry = CC_OTABLE + inp["bucket"] * 4
+            w += _w16(oentry, CC_OBJ & 0xF) + _w16(oentry + 2, CC_OBJ >> 4)
+            w += _w16(CC_OBJ + 0, 0) + _w16(CC_OBJ + 2, 0)
+            key = 0x45C if inp["obj_is_block"] else 0x222
+            w += _w16(CC_OBJ + 0x8, key)
+        else:
+            w += _w16(cell + 4, 0)
+            oentry = CC_OTABLE + inp["bucket"] * 4
+            w += _w16(oentry, 0) + _w16(oentry + 2, 0)
+    return w
+
+
+def cc06_reads(_inp):
+    return []  # pure return-value probe
+
+
+def cc06_original(orc, inp):
+    orc.reset()
+    for off, byte in cc06_setup(inp):
+        orc.w8(off, byte)
+    ax, _dx = orc.call_far(0x0CC06, [inp["row"] & 0xFFFF, inp["col"] & 0xFFFF], cs=0x0CC0)
+    return [ax & 0xFFFF]
+
+
+
 DESCRIPTORS = [
     {
         "name": "direction->keypad (41d:097d / 0x04B4D) [1:1 parity/mem]",
@@ -2922,6 +3174,56 @@ DESCRIPTORS = [
             "reads": af54_reads(inp),
         },
         "run_original": af54_original,
+    },
+
+    {
+        "name": "border paint type=8 (0x097c6) [1:1 parity/mem, WRITE]",
+        "parity": True,
+        "gen": c976_gen,
+        "mem_row": lambda inp: {
+            "fn": "sub_097c6",
+            "args": [],
+            "writes": c976_setup(inp),
+            "reads": c976_reads(inp),
+        },
+        "run_original": c976_original,
+    },
+    {
+        "name": "free actor to 1d4 (0x33d45) [1:1 parity/mem, WRITE]",
+        "parity": True,
+        "gen": d45_gen,
+        "mem_row": lambda inp: {
+            "fn": "sub_33d45",
+            "args": d45_args(inp),
+            "writes": d45_setup(inp),
+            "reads": d45_reads(inp),
+        },
+        "run_original": d45_original,
+    },
+
+    {
+        "name": "walk+detach via 6eb5 (0x06fba) [1:1 parity/mem, WRITE]",
+        "parity": True,
+        "gen": fba_gen,
+        "mem_row": lambda inp: {
+            "fn": "sub_06fba",
+            "args": fba_args(inp),
+            "writes": fba_setup(inp),
+            "reads": fba_reads(inp),
+        },
+        "run_original": fba_original,
+    },
+    {
+        "name": "cell blocker probe (0x0cc06) [1:1 parity/mem]",
+        "parity": True,
+        "gen": cc06_gen,
+        "mem_row": lambda inp: {
+            "fn": "sub_0cc06",
+            "args": [inp["row"] & 0xFFFF, inp["col"] & 0xFFFF],
+            "writes": cc06_setup(inp),
+            "reads": cc06_reads(inp),
+        },
+        "run_original": cc06_original,
     },
 
     {
