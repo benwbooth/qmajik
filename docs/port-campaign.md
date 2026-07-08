@@ -30,6 +30,35 @@ the port through the same computation and diff.** Pure/leaf functions are a
 setup is the work — the 82 existing `oracle_*.py` scripts already encode much of
 it and are harvested into descriptors).
 
+## Strategic conclusion: two verification regimes (after 5 formulas verified)
+
+Analysing all 459 game functions by sub-call count and content shows the
+diff-fuzzable *pure formulas* are a SMALL set — and they're now largely done
+(RNG, attack-speed divisor [bug found+fixed], effect_score core, hit-attempt
+threshold). The remaining ~190 game functions fall into buckets that per-
+function differential fuzzing does NOT fit:
+
+- **Trivial utilities** the port inlines (`max(0,x)`, speaker-off port I/O,
+  memset) — no standalone port function to diff.
+- **Structural memory manipulators** (record init/clear, grid/field accessors,
+  viewport predicate 0x05bb1) — the port replaces these with typed structs and
+  idiomatic reimplementation; no 1:1 diff target.
+- **Orchestrators** (connected-hit damage 0x34693 has ~22 sub-calls; melee/turn
+  drivers) — per-function stubbing is 10-20 stubs each: impractical.
+
+**The right tool for the orchestrators is SCENARIO-DIFFING**, not per-function
+fuzzing: set up a game state (two actors with stats) in BOTH the emulator and
+the port, seed BOTH RNGs identically, run the whole pipeline (e.g. one melee
+resolution), and compare the OUTCOME (defender HP after, messages). One scenario
+exercises the orchestrator + all its sub-functions together. This is the next
+phase. The structural/presentation functions are covered by the 1009 unit tests
++ play-testing (they have no 1:1 diff target by construction).
+
+So "comprehensive verification" = (a) differential-fuzz the pure formulas [DONE,
+found a real bug], (b) scenario-diff the pipelines [next], (c) unit/play tests
+for the structural layer. Chasing per-function fuzz on 190 utilities/orchestrators
+would be low-yield theatre; scenario-diff covers the same ground correctly.
+
 ## Structural finding: verify by ORIGINAL function, not port function
 
 The port's pure helpers (`clamp_melee_hit_threshold`, the damage-reduction
