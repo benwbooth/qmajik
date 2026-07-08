@@ -327,7 +327,61 @@ def poison_original(orc, inp):
     return [5000 - hp_after]
 
 
+# --- frost tick damage (2bd6:0592 / 0x2C2F2 = cb45) ---
+# actor 0x6a000 (body 0x6a800, hp at body+0x10), frost child 0x6a400 (mag +0x12,
+# +0xc != 0x80). Resistance via 2bd6:14fc(0x41); one_to->10 passes the >=6 gate
+# and the message gate; other sub-calls no-op. Damage = hp_before - hp_after.
+FT_ACT, FT_BODY, FT_CHILD = 0x6A000, 0x6A800, 0x6A400
+
+
+def frost_gen(lcg):
+    return {"mag": lcg.range(4, 90), "resistance": lcg.range(0, 40)}
+
+
+def frost_original(orc, inp):
+    orc.reset()
+    for base_a in (FT_ACT, FT_BODY, FT_CHILD):
+        orc.zero(base_a, 0x40)
+    orc.w16(FT_ACT + 0x14, FT_BODY & 0xF)
+    orc.w16(FT_ACT + 0x16, FT_BODY >> 4)
+    orc.w16(FT_BODY + 0x10, 5000)
+    orc.w16(FT_CHILD + 0x12, inp["mag"])  # frost magnitude m
+    orc.w16(FT_CHILD + 0xC, 0)  # not the scheduled marker (0x80)
+
+    def resist(o):
+        o.uc.reg_write(UC_X86_REG_AX, inp["resistance"] & 0xFFFF)
+
+    def pass_gate(o):  # one_to(10) -> 10 (>=6 gate passes; <4 message skipped)
+        o.uc.reg_write(UC_X86_REG_AX, 10)
+
+    def noop(o):
+        o.uc.reg_write(UC_X86_REG_AX, 0)
+        o.uc.reg_write(UC_X86_REG_DX, 0)
+
+    orc.stub_far(0x2BD6, 0x14FC, resist)
+    orc.stub_far(0x074E, 0x0573, pass_gate)
+    for seg, off in ((0x74E, 0x30B), (0x41D, 0x2A22), (0x3625, 0x1249),
+                     (0x41D, 0xEA1), (0xF48, 0x1A4B), (0x41D, 0x2648)):
+        orc.stub_far(seg, off, noop)
+    orc.call_far(
+        0x2C2F2,
+        [FT_ACT & 0xF, FT_ACT >> 4, FT_CHILD & 0xF, FT_CHILD >> 4],
+        cs=0x2BD6,
+    )
+    import struct as _s
+
+    hp_after = _s.unpack("<h", orc.rbytes(FT_BODY + 0x10, 2))[0]
+    return [5000 - hp_after]
+
+
 DESCRIPTORS = [
+    {
+        "name": "frost tick damage (2bd6:0592 / 0x2C2F2 cb45)",
+        "port_fn": "frost_dmg",
+        "gen": frost_gen,
+        "port_args": lambda inp: [inp["mag"], inp["resistance"], 0],
+        "run_original": frost_original,
+    },
     {
         "name": "poison tick damage (21b3:2c82 / 0x247B2)",
         "port_fn": "poison_dmg",

@@ -92,6 +92,23 @@ pub fn dispatch(name: &str, a: &[u64]) -> Vec<u64> {
             let bd = melee_hit_chance_breakdown(&ctx);
             vec![bd.clamped_hit_threshold as u64]
         }
+        // Frost-tick damage (`0x2c2f2` = cb45): base = m - m/4 - 1, then
+        // damage = base - (base*si)/100 (the SUBTRACT form — rounds differently
+        // from poison's multiply-by-(100-si) form!), si = min(90, res*mult).
+        "frost_dmg" => {
+            let m = a[0] as i16;
+            let resistance = a[1] as i16;
+            let mult = if a[2] != 0 { 1 } else { 3 };
+            let si = (resistance * mult).min(90);
+            let base = m - m / 4 - 1;
+            // base <= 2 -> the frost child is removed, no damage this tick.
+            let dmg = if base <= 2 {
+                0
+            } else {
+                (base - base * si / 100).max(0)
+            };
+            vec![dmg as u64]
+        }
         // The CORRECT poison-tick damage (`0x247b2`, decoded + fuzz-verified):
         // si = min(100, resistance*3)  [x3 for a NON-current actor; plain for
         // the current actor], damage = (mag/5 + 1) * (100 - si) / 100.
