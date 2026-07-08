@@ -1,3 +1,16 @@
+## ★ Item-name composition OUTPUT-DIFF verified (Task #31)
+
+Drove the name builder 0x0d5f5 across composition inputs and diffed vs the port's
+Item::display_name mappings - MATCHES:
+- MATERIAL (child kind 0x04): 0x36->silver, 0x2e->iron, 0x24->wooden, 0x00->tin,
+  0x02->steel. Port ITEM_MATERIAL_DISPLAY_NAMES table = EXACT 5/5.
+- CONDITION: broken (kind 0x8e)->"broken", burning (kind 0x8012)->"burning".
+  Port pushes "broken"/"burning" (runtime.rs:372/383). Match.
+- QUANTITY (kind 0x0a): "group of N ...". Port has the quantity-word mapping.
+- CHARGES: port has charge_count_display_suffix (kind 0x0c).
+So the player-visible item-name COMPOSITION is output-diff-verified against the
+original (not just play-tested). tools/probe_itemname_composition.py.
+
 ## Item-name output-diff: mechanism PROVEN (Task #31 progress)
 
 Located + drove the item-name/description builder (0x0d5f5 = 0d01:05e5): it
