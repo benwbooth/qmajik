@@ -40,8 +40,12 @@ After rigorous disposition of the 39 census gaps:
   separate lit bit? does the port's vision/render read it?) BEFORE wiring — a
   wrong bit would corrupt mapgen state. Careful investigation needed; do NOT
   port until the bit mapping + whether the port's vision reads it are confirmed.
-- **8 far-ptr-dispatched functions** to disposition (0x05f90, 0x09c43, 0x0df97,
-  0x25639, 0x256e6, 0x2c8bc, 0x2cb66, +1).
+- **Far-ptr-dispatched functions** (partial disposition): 0x2c8bc = cb19 acid
+  tick (IMPLEMENTED, just uncited — census artifact). 0x05f90 has 55 refs
+  (likely a common utility / false-positive data match). The rest (0x09c43,
+  0x0df97, 0x25639, 0x256e6, 0x2cb66) are dispatched via non-cb tables (@0x4757b,
+  0x2e44f, 0x0b533, 0x230dd, 0x061d4) and need per-function decode to disposition
+  (implemented-uncited vs table utility vs real gap).
 
 So the port is NEAR-complete (cb98/cb99 done, combat/damage/status verified, 2
 bugs fixed), with this ~4-effect + far-ptr tail as the honest remaining work —
