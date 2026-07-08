@@ -138,12 +138,19 @@ use `cast_level` — confirm they coincide before shipping) and the port's
 item-removal API for the explosion. Sub-calls: 41d:2648 find_child, 074e:0573
 one_to, 3625:1249 (sound?), 074e:030b print.
 
-**cb99 "spray web" touch_tile (`0x3120a`)** — add to the touch_tile dispatch.
-Semantics (decoded): operates on the touched tile (map structure via [es:0x108]
-/[es:0xa] chains), find_child(0x93) — creates/updates kind-0x93 "web" children
-on the target tile(s). Needs the port's tile-effect (tilefx) model — cross-ref
-tools/oracle_tilefx_check.py for the tile-child mechanics. Fully decode the
-web-child fields (kind 0x93, magnitude, spread) before porting.
+**cb99 "spray web" touch_tile (`0x3120a`, 426B)** — REMAINING (more complex
+than cb98). Deeper decode: iterates the target tile's child chain testing
+find_child(0x93) (existing web), checks the current-actor tile
+([4057:0x143/145]), then CREATES web OBJECTS via the object factory
+`0xd01:17b6` — called with kinds 0x18 (24) and 0x15 (21), magnitude = effect
+record +0x12, plus consts (1, 8). So spray web places actual floor objects
+(not just a tile_effects tuple like cb15/16 smoke). To port faithfully: (1)
+map 0xd01:17b6 to the port's object/floor-item creation (it's the object
+factory the port already uses elsewhere — find its Rust equivalent), (2) nail
+the kinds 0x18/0x15 (two web object variants?) and the spread/tile pattern,
+(3) wire into the touch_tile dispatch (near cb15/16/156). Model the loop on the
+existing cb15/16 radius sweep but emit factory objects. This is the LAST port
+effect (+ the 5 dead-code dispositions) for 100%.
 
 Both are level-8 player spells (mana 1). Porting these 2 + disposing the 5
 dead-code functions (0x345e2/0x3589e/0x3f4a6/0x3f512/0x3f542, 0 refs anywhere)
