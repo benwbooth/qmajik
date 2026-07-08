@@ -102,6 +102,16 @@ pub fn dispatch(name: &str, a: &[u64]) -> Vec<u64> {
                 ) as u16 as u64,
             ]
         }
+        // Actor movement turn-delay cost (`0x2df97`): (effect_score, is_current)
+        // -> max(floor, score), floor = 2 for the current actor else 1.
+        "turn_delay_cost" => {
+            let out = crate::game::movement::resolve_actor_movement_turn_delay_cost(
+                0,
+                a[0] as i16,
+                a[1] != 0,
+            );
+            vec![out.resolved_turn_delay_cost as u64]
+        }
         // Frost-tick damage (`0x2c2f2` = cb45): base = m - m/4 - 1, then
         // damage = base - (base*si)/100 (the SUBTRACT form — rounds differently
         // from poison's multiply-by-(100-si) form!), si = min(90, res*mult).

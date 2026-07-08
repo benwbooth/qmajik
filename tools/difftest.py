@@ -457,7 +457,45 @@ def smoke_original(orc, inp):
     return [5000 - hp_after]
 
 
+# --- actor movement turn-delay cost (2bd6:2237 / 0x2DF97) ---
+# effect_score (2bd6:2296) stubbed to the fuzzed score; is_current set via the
+# current-actor far ptr at [4057:0x143]. Returns max(floor, score), floor=2/1.
+TD_ACT, TD_DESC = 0x62000, 0x62800
+
+
+def turndelay_gen(lcg):
+    return {"score": lcg.range(0, 40) - 10, "is_current": lcg.range(0, 1)}
+
+
+def turndelay_original(orc, inp):
+    orc.reset()
+    orc.zero(TD_ACT, 0x40)
+    orc.zero(TD_DESC, 0x40)
+    orc.w16(TD_ACT + 0x14, TD_DESC & 0xF)
+    orc.w16(TD_ACT + 0x16, TD_DESC >> 4)
+    if inp["is_current"]:
+        orc.w16(0x40570 + 0x143, TD_ACT & 0xF)
+        orc.w16(0x40570 + 0x145, TD_ACT >> 4)
+    else:
+        orc.w16(0x40570 + 0x143, 0)
+        orc.w16(0x40570 + 0x145, 0)
+
+    def score_stub(o):
+        o.uc.reg_write(UC_X86_REG_AX, inp["score"] & 0xFFFF)
+
+    orc.stub_far(0x2BD6, 0x2296, score_stub)
+    ax, _dx = orc.call_far(0x2DF97, [TD_ACT & 0xF, TD_ACT >> 4], cs=0x2BD6)
+    return [ax & 0xFFFF]
+
+
 DESCRIPTORS = [
+    {
+        "name": "turn-delay cost (2bd6:2237 / 0x2DF97)",
+        "port_fn": "turn_delay_cost",
+        "gen": turndelay_gen,
+        "port_args": lambda inp: [inp["score"] & 0xFFFF, inp["is_current"]],
+        "run_original": turndelay_original,
+    },
     {
         "name": "smoke tick (2bd6:06e5 / 0x2C445 cb18)",
         "port_fn": "div_dmg",
