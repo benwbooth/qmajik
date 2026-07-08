@@ -109,6 +109,11 @@ pub fn dispatch(name: &str, a: &[u64]) -> Vec<u64> {
             };
             vec![dmg as u64]
         }
+        // Smoke/acid/fumes ticks (cb18/19/20): plain m/div (4/2/3), NO
+        // resistance reduction (unlike frost/fire).
+        "div_dmg" => {
+            vec![(a[0] as i16 / a[1] as i16) as u64]
+        }
         // Fire-tick damage (`0x2c1b8` = cb104): m - m*si/100 (subtract form,
         // base = m directly), si = min(90, resistance*mult).
         "fire_dmg" => {

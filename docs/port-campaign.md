@@ -186,6 +186,7 @@ nix-shell -p 'python3.withPackages(ps: [ps.unicorn])' --run 'python3 tools/difft
 | poison-tick damage | 21b3:2c82 (0x247B2) | ✅ 2000/2000 — **FOUND+FIXED a real bug**: die formula → resistance-percentage (mag/5+1)·(100−si)/100; poison was ~10× too strong |
 | frost-tick damage (cb45) | 2bd6:0592 (0x2C2F2) | ✅ 3000/3000 — base=m−m/4−1 (≤2→remove, no dmg); dmg=base−base·si/100, si=min(90,res·mult). Port's common case (no resist) is CORRECT; minor gaps: resistance/decay/base≤2/.max(1) |
 | fire-tick damage (cb104) | 2bd6:0458 (0x2C1B8) | ✅ 2000/2000 — m−m·si/100, si=min(90,res·mult). Port's common case CORRECT (minor resistance gap) |
+| smoke tick (cb18) | 2bd6:06e5 (0x2C445) | ✅ 200/200 — plain m/4, NO resistance. Port CORRECT (minor `.max(1)` edge for m<4). cb19/20 = m/2, m/3 same family |
 
 Target order (from the census gap + RE'd-not-ported lists, by call frequency):
 the RNG family (done) → combat formulas (divisor 0x3547A, hit chance, damage) →

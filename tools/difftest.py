@@ -418,7 +418,53 @@ def fire_original(orc, inp):
     return [5000 - hp_after]
 
 
+# --- smoke tick (2bd6:06e5 / 0x2C445 = cb18), base m/4 ---
+SM_ACT, SM_BODY, SM_CHILD = 0x6C000, 0x6C800, 0x6C400
+
+
+def smoke_gen(lcg):
+    return {"mag": lcg.range(1, 90), "resistance": lcg.range(0, 40)}
+
+
+def smoke_original(orc, inp):
+    orc.reset()
+    for base_a in (SM_ACT, SM_BODY, SM_CHILD):
+        orc.zero(base_a, 0x40)
+    orc.w16(SM_ACT + 0x14, SM_BODY & 0xF)
+    orc.w16(SM_ACT + 0x16, SM_BODY >> 4)
+    orc.w16(SM_BODY + 0x10, 5000)
+    orc.w16(SM_CHILD + 0x12, inp["mag"])
+    orc.w16(SM_CHILD + 0xC, 0)
+
+    def resist(o):
+        o.uc.reg_write(UC_X86_REG_AX, inp["resistance"] & 0xFFFF)
+
+    def pass_gate(o):
+        o.uc.reg_write(UC_X86_REG_AX, 10)
+
+    def noop(o):
+        o.uc.reg_write(UC_X86_REG_AX, 0)
+        o.uc.reg_write(UC_X86_REG_DX, 0)
+
+    orc.stub_far(0x2BD6, 0x14FC, resist)
+    orc.stub_far(0x074E, 0x0573, pass_gate)
+    for seg, off in ((0x74E, 0x30B), (0x41D, 0x2A22), (0x3625, 0x1249),
+                     (0x41D, 0xEA1), (0xF48, 0x1A4B), (0x41D, 0x2648)):
+        orc.stub_far(seg, off, noop)
+    orc.call_far(0x2C445, [SM_ACT & 0xF, SM_ACT >> 4, SM_CHILD & 0xF, SM_CHILD >> 4], cs=0x2BD6)
+    import struct as _s
+    hp_after = _s.unpack("<h", orc.rbytes(SM_BODY + 0x10, 2))[0]
+    return [5000 - hp_after]
+
+
 DESCRIPTORS = [
+    {
+        "name": "smoke tick (2bd6:06e5 / 0x2C445 cb18)",
+        "port_fn": "div_dmg",
+        "gen": smoke_gen,
+        "port_args": lambda inp: [inp["mag"], 4],
+        "run_original": smoke_original,
+    },
     {
         "name": "fire tick damage (2bd6:0458 / 0x2C1B8 cb104)",
         "port_fn": "fire_dmg",
