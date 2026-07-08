@@ -3704,16 +3704,23 @@ impl Game {
     /// with one selector-`0x8e` removal at `M * 30 + 30` splicing the whole
     /// chain segment out.
     fn effect_bless_curse(&mut self, target: usize, m: i16, blessed: bool) -> String {
-        let (kind, descriptor_index, sign) = if blessed {
-            (0x7fu16, 6u16, 1i16)
+        // BLESS (`0x221E3`) divides the stat bonus by 4; CURSE (`0x22631`)
+        // divides by 5 (`idiv 4` vs `idiv 5` in the originals) - NOT symmetric.
+        // (Bug fixed: the port used /4 for both, making curse ~23% too harsh at
+        // high M; found by fuzzing the bless/curse oracle.)
+        let (kind, descriptor_index, sign, stat_divisor) = if blessed {
+            (0x7fu16, 6u16, 1i16, 4i16)
         } else {
-            (0x80, 7, -1)
+            (0x80, 7, -1, 5)
         };
         let name = if blessed { "blessed" } else { "cursed" };
         let fire_tick = self
             .world_tick
             .wrapping_add((m as u16).wrapping_mul(30).wrapping_add(30));
-        for (code, magnitude) in [(0x0408u16, sign * (m / 4 + 1)), (0x040b, sign * m)] {
+        for (code, magnitude) in [
+            (0x0408u16, sign * (m / stat_divisor + 1)),
+            (0x040b, sign * m),
+        ] {
             let record_id = self.next_child_record_id;
             self.next_child_record_id += 1;
             self.actors[target].child_effects.push(ChildEffect {

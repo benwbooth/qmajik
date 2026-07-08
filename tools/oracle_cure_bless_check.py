@@ -70,7 +70,7 @@ def main():
         setup(orc, ctx, m, kind)
         orc.call_far(flat, [VIC & 0xF, VIC >> 4, TRIG & 0xF, TRIG >> 4], cs=0x21b3)
         flat_args = [a for c in ctx.creates for a in c]
-        want1 = (sign * (m // 4 + 1)) & 0xFFFF
+        want1 = (sign * (m // (4 if sign > 0 else 5) + 1)) & 0xFFFF  # bless /4, curse /5
         want2 = (sign * m) & 0xFFFF
         ok = want1 in flat_args and want2 in flat_args
         if not ok:
