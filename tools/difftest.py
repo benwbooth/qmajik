@@ -577,6 +577,57 @@ def catcount_original(orc, inp):
     return [ax & 0xFFFF]
 
 
+def _w16(off, val):
+    return [(off, val & 0xFF), (off + 1, (val >> 8) & 0xFF)]
+
+
+# --- 0x5c03 viewport bounds test (read path, 4057 globals) ---
+def bounds_gen(lcg):
+    return {"x": lcg.range(0, 80) - 10, "y": lcg.range(0, 60) - 10,
+            "left": lcg.range(0, 40), "width": lcg.range(0, 40),
+            "top": lcg.range(0, 30), "height": lcg.range(0, 30)}
+
+
+def bounds_setup(inp):
+    b = 0x4057 * 16
+    return (_w16(b + 0x114, inp["left"]) + _w16(b + 0x0E, inp["width"])
+            + _w16(b + 0x116, inp["top"]) + _w16(b + 0x0C, inp["height"]))
+
+
+def bounds_original(orc, inp):
+    orc.reset()
+    for off, byte in bounds_setup(inp):
+        orc.w8(off, byte)
+    ax, _dx = orc.call_far(0x5C03, [inp["x"] & 0xFFFF, inp["y"] & 0xFFFF], cs=0x41D)
+    return [ax & 0xFFFF]
+
+
+# --- 0xb980 tile setter (WRITE path: verifies cell address + write) ---
+TILE_GRID = 0x62000
+
+
+def tileset_gen(lcg):
+    return {"row": lcg.range(0, 20), "col": lcg.range(0, 40)}
+
+
+def tileset_cell(inp):
+    return TILE_GRID + inp["row"] * 0x190 + inp["col"] * 8
+
+
+def tileset_setup(inp):
+    b = 0x4057 * 16
+    return _w16(b + 0x108, 0x0000) + _w16(b + 0x10A, 0x6200) + _w16(tileset_cell(inp) + 6, 0)
+
+
+def tileset_original(orc, inp):
+    orc.reset()
+    for off, byte in tileset_setup(inp):
+        orc.w8(off, byte)
+    ax, _dx = orc.call_far(0xB980, [inp["row"] & 0xFFFF, inp["col"] & 0xFFFF], cs=0xB01)
+    cell = tileset_cell(inp)
+    return [ax & 0xFFFF, orc.r8(cell + 6), orc.r8(cell + 7)]
+
+
 
 DESCRIPTORS = [
     {
@@ -620,6 +671,29 @@ DESCRIPTORS = [
             "writes": catcount_setup(inp),
         },
         "run_original": catcount_original,
+    },
+    {
+        "name": "viewport bounds test (0x5c03) [1:1 parity/mem]",
+        "parity": True,
+        "gen": bounds_gen,
+        "mem_row": lambda inp: {
+            "fn": "sub_5c03",
+            "args": [inp["x"] & 0xFFFF, inp["y"] & 0xFFFF],
+            "writes": bounds_setup(inp),
+        },
+        "run_original": bounds_original,
+    },
+    {
+        "name": "tile setter word+6=2 (0xb980) [1:1 parity/mem, WRITE]",
+        "parity": True,
+        "gen": tileset_gen,
+        "mem_row": lambda inp: {
+            "fn": "sub_b980",
+            "args": [inp["row"] & 0xFFFF, inp["col"] & 0xFFFF],
+            "writes": tileset_setup(inp),
+            "reads": [tileset_cell(inp) + 6, tileset_cell(inp) + 7],
+        },
+        "run_original": tileset_original,
     },
     {
         "name": "dice/sum roll (41d:1753 / 0x05923)",

@@ -89,8 +89,43 @@ pub fn run(name: &str, mem: &mut Mem, args: &[i64]) -> Option<i64> {
     Some(match name {
         "sub_0e22d" => sub_0e22d(mem, args[0] as usize, args[1] as i16, args[2] as i16) as i64,
         "sub_0e2ab" => sub_0e2ab(mem, args[0] as u16) as i64,
+        "sub_5c03" => sub_5c03(mem, args[0] as i16, args[1] as i16) as i64,
+        "sub_b980" => sub_b980(mem, args[0] as i16, args[1] as i16) as i64,
         _ => return None,
     })
+}
+
+/// Flat address of a word in the runtime data segment `4057`.
+const fn seg4057(off: usize) -> usize {
+    0x4057 * 16 + off
+}
+
+/// `0x5c03` — viewport bounds test. Returns 1 iff `x` in `[left, left+width)` and
+/// `y` in `[top, top+height)`, where left/width/top/height are the `4057` globals
+/// at `+0x114`/`+0x0e`/`+0x116`/`+0x0c`. (`jl`/`jng` are signed.)
+pub fn sub_5c03(mem: &Mem, x: i16, y: i16) -> i16 {
+    let left = mem.r16(seg4057(0x114)) as i16;
+    let width = mem.r16(seg4057(0x0e)) as i16;
+    let top = mem.r16(seg4057(0x116)) as i16;
+    let height = mem.r16(seg4057(0x0c)) as i16;
+    if x < left || left.wrapping_add(width) <= x {
+        return 0;
+    }
+    if y < top || top.wrapping_add(height) <= y {
+        return 0;
+    }
+    1
+}
+
+/// `0xb980` — set a tile's word `+0x6` to `2`. Cell address =
+/// `deref[4057:0x108] + row*0x190 + col*8` (row = arg0, col = arg1). Returns 0.
+pub fn sub_b980(mem: &mut Mem, row: i16, col: i16) -> i16 {
+    let grid = mem.r_far(seg4057(0x108));
+    let cell = grid
+        .wrapping_add((row as u16 as usize).wrapping_mul(0x190))
+        .wrapping_add((col as u16 as usize) * 8);
+    mem.w16(cell + 6, 2);
+    0
 }
 
 /// `0x0e22d` — descriptor-run length. From a starting stride-0x21 record, counts
