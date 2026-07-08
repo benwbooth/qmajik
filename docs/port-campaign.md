@@ -31,9 +31,15 @@ After rigorous disposition of the 39 census gaps:
     test concussion_cb43_degrades_item_condition): condition -= cast_level +
     attach a kind-0x0b child (mag=cast_level). Silent. bp+6=item, bp+0xa=spell
     record (magnitude source confirmed).
-  Note: the port models NO tile lighting/FOV, so light/darken may be a whole
-  unmodeled mechanic — decide port scope (faithful object creation vs no-op)
-  before porting; verify each isn't handled via another path first.
+  SCOPE FINDING (cb22 decoded): cb22 does `or [tile+0x1], 0x1` — sets a tile
+  flag bit. NUANCE: the port DOES have a vision system (seen_tiles fog-of-war,
+  runtime.rs:1884; "explored terrain persists") AND already uses tile-flags bit
+  0x1 as AUX_FLAG_01 (a MAPGEN flag, map.rs:110). So light/darken are NOT simple
+  no-ops, but porting them faithfully requires nailing the tile-flag bit
+  semantics (is the original's tile+0x1 bit 0x1 the port's AUX_FLAG_01, or a
+  separate lit bit? does the port's vision/render read it?) BEFORE wiring — a
+  wrong bit would corrupt mapgen state. Careful investigation needed; do NOT
+  port until the bit mapping + whether the port's vision reads it are confirmed.
 - **8 far-ptr-dispatched functions** to disposition (0x05f90, 0x09c43, 0x0df97,
   0x25639, 0x256e6, 0x2c8bc, 0x2cb66, +1).
 
