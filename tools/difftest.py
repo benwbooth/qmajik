@@ -628,6 +628,34 @@ def tileset_original(orc, inp):
     return [ax & 0xFFFF, orc.r8(cell + 6), orc.r8(cell + 7)]
 
 
+# --- 0x6863 linked-list search by key (self-contained, far-ptr return) ---
+LIST_BASE = 0x62000
+
+
+def listsearch_gen(lcg):
+    n = lcg.range(1, 5)
+    keys = [lcg.range(1, 20) for _ in range(n)]
+    pick = lcg.range(0, n)  # == n -> a miss
+    return {"n": n, "keys": keys, "target": keys[pick] if pick < n else 50}
+
+
+def listsearch_setup(inp):
+    writes = []
+    for i in range(inp["n"]):
+        node = LIST_BASE + i * 0x100
+        nxt_off, nxt_seg = (((i + 1) * 0x100), 0x6200) if i + 1 < inp["n"] else (0, 0)
+        writes += _w16(node, nxt_off) + _w16(node + 2, nxt_seg) + _w16(node + 0xE, inp["keys"][i])
+    return writes
+
+
+def listsearch_original(orc, inp):
+    orc.reset()
+    for off, byte in listsearch_setup(inp):
+        orc.w8(off, byte)
+    ax, dx = orc.call_far(0x6863, [0x0000, 0x6200, inp["target"] & 0xFFFF], cs=0x41D)
+    return [dx * 16 + ax]
+
+
 
 DESCRIPTORS = [
     {
@@ -694,6 +722,17 @@ DESCRIPTORS = [
             "reads": [tileset_cell(inp) + 6, tileset_cell(inp) + 7],
         },
         "run_original": tileset_original,
+    },
+    {
+        "name": "linked-list search by key (0x6863) [1:1 parity/mem, far-ptr ret]",
+        "parity": True,
+        "gen": listsearch_gen,
+        "mem_row": lambda inp: {
+            "fn": "sub_6863",
+            "args": [LIST_BASE, inp["target"] & 0xFFFF],
+            "writes": listsearch_setup(inp),
+        },
+        "run_original": listsearch_original,
     },
     {
         "name": "dice/sum roll (41d:1753 / 0x05923)",

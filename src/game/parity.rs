@@ -91,6 +91,7 @@ pub fn run(name: &str, mem: &mut Mem, args: &[i64]) -> Option<i64> {
         "sub_0e2ab" => sub_0e2ab(mem, args[0] as u16) as i64,
         "sub_5c03" => sub_5c03(mem, args[0] as i16, args[1] as i16) as i64,
         "sub_b980" => sub_b980(mem, args[0] as i16, args[1] as i16) as i64,
+        "sub_6863" => sub_6863(mem, args[0] as usize, args[1] as i16) as i64,
         _ => return None,
     })
 }
@@ -160,9 +161,39 @@ pub fn sub_0e2ab(mem: &Mem, category: u16) -> i16 {
     si
 }
 
+/// `0x6863` — linked-list search. Walks the far-pointer list from `head_flat`
+/// (next pointer at node `+0`), returning the flat address of the first node
+/// whose word `+0xe` equals `key`, or 0 if none. (Original returns the node's
+/// far pointer `dx:ax`; the flat address is `seg*16+off`.)
+pub fn sub_6863(mem: &Mem, head_flat: usize, key: i16) -> usize {
+    let mut ptr = head_flat;
+    while ptr != 0 {
+        if mem.r16(ptr + 0xe) == key as u16 {
+            return ptr;
+        }
+        ptr = mem.r_far(ptr);
+    }
+    0
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn sub_6863_finds_node_by_key() {
+        let mut mem = Mem::new();
+        // two nodes at 0x62000 -> 0x62100; keys 7 and 9.
+        mem.w16(0x62000, 0x0100);
+        mem.w16(0x62002, 0x6200); // next -> 0x62100
+        mem.w16(0x62000 + 0xe, 7);
+        mem.w16(0x62100, 0);
+        mem.w16(0x62102, 0);
+        mem.w16(0x62100 + 0xe, 9);
+        assert_eq!(sub_6863(&mem, 0x62000, 9), 0x62100);
+        assert_eq!(sub_6863(&mem, 0x62000, 7), 0x62000);
+        assert_eq!(sub_6863(&mem, 0x62000, 5), 0);
+    }
 
     #[test]
     fn sub_0e22d_scans_descriptor_run() {

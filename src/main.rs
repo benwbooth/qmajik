@@ -86,7 +86,9 @@ fn run() -> Result<(), Box<dyn Error>> {
                     .filter_map(|_| it.next().and_then(|t| t.parse::<usize>().ok()))
                     .map(|off| mem.r8(off).to_string())
                     .collect();
-                let ret = ret.map(|v| (v as i32 as u16).to_string()).unwrap_or_default();
+                // Full return value (parity fns return AX as u16 for word
+                // results, or a flat address for far-pointer results).
+                let ret = ret.map(|v| v.to_string()).unwrap_or_default();
                 writeln!(out, "{} {}", ret, reads.join(" "))?;
             }
             out.flush()?;
