@@ -125,6 +125,19 @@ nix-shell -p 'python3.withPackages(ps: [ps.unicorn])' --run 'python3 tools/difft
 
 ## Open findings (discrepancies to differential-verify)
 
+- **Damage-cb sweep status.** The resistance-scorer (2bd6:14fc) pinpoints the
+  DAMAGE cbs (where formula bugs hide). Only 8 exist: poison (bug FIXED), frost/
+  fire/smoke (verified correct-common-case), and cb13/28/31/44/94 remaining.
+  So the damage layer is nearly fully verified — poison was the lone real bug.
+
+- **cb44 (0x2c125) UNIMPLEMENTED in the port.** An elemental damage effect
+  (base m/2 + resistance, in the 2bd6 block with frost/fire) with NO `44 =>`
+  arm in apply_spell_effect and no disposition in the docs. Needs: check the
+  descriptor tables for a live reference (real gap = a spell/item whose damage
+  never applies) vs a dead slot. If live, port it (m/2 - m/2*si/100 pattern).
+
+
+
 - **Effect-callback table FOUND (base 0x4e121, `tools/cb_table.py` →
   docs/cb-table.csv).** Maps every cb selector → its original function
   (validated cb45→0x2c2f2 frost, cb140→0x22d53 fear, cb141, cb171). This
