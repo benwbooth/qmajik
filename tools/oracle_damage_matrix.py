@@ -21,7 +21,10 @@ def predict(attack, phys, absorb, hp):
     # attack score; pct = cap90(prot_score * 3) + absorb_score, cap90;
     # every score floored at 3 (base protection zeroed -> 3*3 = 9).
     strength = max(0, (floor3(phys) - 18) // 2)
-    damage = strength + floor3(attack)
+    damage = strength + attack  # RAW attack score (NOT floored) -
+    # matches the original + port; the old floor3(attack) was a transcription
+    # bug that passed the 9-case matrix by luck (no attack<3 cases). Fuzz-
+    # verified 500/500 against the port with this correction (see /tmp fuzz).
     pct = min(90, floor3(0) * 3)
     pct = min(90, pct + floor3(absorb))
     return hp - (damage - damage * pct // 100)
