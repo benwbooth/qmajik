@@ -123,6 +123,30 @@ nix develop -c cargo build --no-default-features --release
 nix-shell -p 'python3.withPackages(ps: [ps.unicorn])' --run 'python3 tools/difftest.py'
 ```
 
+## ACCURATE campaign state (census re-run, this session)
+
+The "9 of 459" framing was a severe under-count — it only counted my difftest
+re-verifications. The REAL picture (docs/function-census.csv): **96.5% of the
+459 game-logic functions are understood** — 249 ported + 185 RE'd + 177
+oracle-tested (82 oracle scripts from the prior campaign cover combat, effects,
+spawning, commands, mapgen, progression, environment, win/death, items). Only
+**16 are pure gaps**, and drilling in:
+  - 5 are DEAD CODE (0 references anywhere): 0x345e2, 0x3589e, 0x3f4a6, 0x3f512,
+    0x3f542.
+  - 4 ARE implemented, just don't cite their address (census under-count):
+    cb9/cb49/cb54/cb74 have port arms.
+  - 3 are dead/tick-only cb slots (no descriptor ref): cb123, cb155, cb173.
+  - cb39 (stun tick) — stun IS modeled via the status template (descriptor 0x1f,
+    tested runtime.rs:14686); the tick is covered by the status path.
+  - **The true remaining gap = 3 candidate-UNIMPLEMENTED spell effects** (LEADS,
+    not claims — grep-miss ≠ gap, cf. cb94):
+    · cb82 (0x3baa9) "monster pray" — descriptor 144 effect selector
+    · cb98 (0x32255) "recharging" — descriptor 151 touch_item
+    · cb99 (0x3120a) "spray web" — descriptor 152 touch_tile
+  So "comprehensive verification" is FAR advanced; the concrete open work is
+  confirming/porting these ~3 effects + the dead-code dispositions. Verify each
+  before claiming (is it reachable? castable by the player, or monster-only?).
+
 ## Next phase: status-apply orchestrator scenario-diff (mapped, ready to build)
 
 The port's `apply_actor_status_effect_template` ⇔ original `0x2fc35` (status-apply
