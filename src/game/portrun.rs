@@ -102,6 +102,15 @@ pub fn dispatch(name: &str, a: &[u64]) -> Vec<u64> {
                 ) as u16 as u64,
             ]
         }
+        // Dice/sum helper (`0x05923` = 41d:1753): (base, count, limit, seed) ->
+        // base + sum(count rolls of one_to(limit)); returns base if limit==0.
+        "roll_sum" => {
+            let base = a[0] as u16;
+            let count = a[1] as i16;
+            let limit = a[2] as u16;
+            let mut rng = Rng::new(a[3] as u32);
+            vec![crate::game::rng::roll_sum_with(base, count, limit, |lim| rng.one_to(lim)) as u64]
+        }
         // Actor movement turn-delay cost (`0x2df97`): (effect_score, is_current)
         // -> max(floor, score), floor = 2 for the current actor else 1.
         "turn_delay_cost" => {

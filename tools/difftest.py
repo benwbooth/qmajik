@@ -488,7 +488,32 @@ def turndelay_original(orc, inp):
     return [ax & 0xFFFF]
 
 
+# --- dice/sum helper (41d:1753 / 0x05923) ---
+# base + sum(count rolls of one_to(limit)); seeds both RNGs identically.
+def rollsum_gen(lcg):
+    return {"base": lcg.range(0, 50), "count": lcg.range(-2, 8),
+            "limit": lcg.range(0, 20), "seed": lcg.next()}
+
+
+def rollsum_original(orc, inp):
+    orc.reset()
+    orc.wbytes(SEED_FLAT, struct.pack("<I", inp["seed"]))
+    ax, _dx = orc.call_far(
+        0x05923, [inp["base"], inp["count"] & 0xFFFF, inp["limit"]], cs=0x41D
+    )
+    return [ax & 0xFFFF]
+
+
 DESCRIPTORS = [
+    {
+        "name": "dice/sum roll (41d:1753 / 0x05923)",
+        "port_fn": "roll_sum",
+        "gen": rollsum_gen,
+        "port_args": lambda inp: [
+            inp["base"], inp["count"] & 0xFFFF, inp["limit"], inp["seed"],
+        ],
+        "run_original": rollsum_original,
+    },
     {
         "name": "turn-delay cost (2bd6:2237 / 0x2DF97)",
         "port_fn": "turn_delay_cost",
