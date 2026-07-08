@@ -138,6 +138,22 @@ use `cast_level` — confirm they coincide before shipping) and the port's
 item-removal API for the explosion. Sub-calls: 41d:2648 find_child, 074e:0573
 one_to, 3625:1249 (sound?), 074e:030b print.
 
+**CRITICAL BLOCKER (6th catch — probed the port factory directly):** the naive
+cb99 port produces the WRONG object. A probe test ran the port's OWN factory
+`spawn_item_from_original_adventure_object_tables` with cb99's exact request
+(family=8, cat=0, var=1, depth=5, effect_word=-1, child_group=0x15/0x18) → it
+returned a **"trap"** (kind 8), and child_group (the web kind 0x15/0x18) was
+IGNORED (both kinds → same trap). So `0xd01:17b6`'s family=8 picks a RANDOM
+group-8 item (traps/clouds/etc.), and the port's factory does NOT honor the
+child_group_arg_10 that selects the WEB object. Shipping the naive port would
+make spray-web create TRAPS. RESOLVING cb99 requires: understand how the
+ORIGINAL `0xd01:17b6` uses arg child_group (kind 0x15/0x18) to FORCE the web
+object — the port's factory omits this — then extend the factory (or add a
+direct-web-object creation path) so the web is created, not a random group-8
+item. This is deeper than a wiring task; it's a factory-semantics gap. (Probe
+kept in git history; test removed after use.) The discipline again prevented a
+broken port — a trap-spraying 'spray web'.
+
 **IMPLEMENTATION GUIDANCE (cb99) — CORRECTED (5th over-simplification caught):**
 the cb15/16 tile_effects SHORTCUT does NOT work for cb99 — descriptor 152's
 child_kind (+0x15) is 0, so pushing `tile_effects (x,y,child_kind,...)` would
