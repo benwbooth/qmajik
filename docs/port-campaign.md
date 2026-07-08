@@ -125,6 +125,27 @@ nix-shell -p 'python3.withPackages(ps: [ps.unicorn])' --run 'python3 tools/difft
 
 ## Open findings (discrepancies to differential-verify)
 
+- **Status-attach helper FOUND: `41d:2521` (0x066f1).** VERIFIED by reading:
+  it allocates a record (via 337f:0xb) and links it into the actor's child
+  chain, copying the effect fields from its args. This is the mechanism the
+  status cbs (courage/bless/etc.) use to attach their effect — the analogue of
+  the cb-table for the status layer. It enables the next verification technique:
+  STUB 41d:2521 to CAPTURE the (kind, code, magnitude) each cb attaches, and
+  compare to what the port's cb pushes.
+
+- **LEAD (NOT yet a claim): status cbs may be message-only in the port.** The
+  original cb13 (courage) and cb1 (bless) call 41d:2521 to ATTACH a status
+  child; the port's cb13 is `"you feel courageous"` with NO attachment. That
+  suggests a possible CLASS of missing status attachments (a status cb that
+  prints but doesn't apply its effect → the buff/debuff does nothing). BUT:
+  cb13 pushes code 0x38 while the port's fear tick checks courage as code-0x2a
+  — so the exact code + whether the port models it elsewhere MUST be confirmed
+  (stub-capture the attach) before claiming a bug. Per the campaign's rule
+  (3 over-claims already caught), this stays a LEAD until fuzz-confirmed.
+  HIGH-VALUE next step: build the 41d:2521 stub-capture and sweep the status cbs.
+
+
+
 - **Damage-cb sweep status.** The resistance-scorer (2bd6:14fc) pinpoints the
   DAMAGE cbs (where formula bugs hide). Only 8 exist: poison (bug FIXED), frost/
   fire/smoke (verified correct-common-case), and cb13/28/31/44/94 remaining (cb31+cb94 are handled elsewhere in the port; cb13
