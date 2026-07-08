@@ -581,6 +581,261 @@ def _w16(off, val):
     return [(off, val & 0xFF), (off + 1, (val >> 8) & 0xFF)]
 
 
+# --- 0x0e259 / 0x0e2e3 / 0x0e35d zero-delimited object word lists ---
+OBJ0E = 0x62000
+LIST0E = 0x62100
+
+
+def _far_to(flat):
+    return (flat & 0xF, flat >> 4)
+
+
+def _words(flat, vals):
+    w = []
+    for i, v in enumerate(vals):
+        w += _w16(flat + i * 2, v)
+    return w
+
+
+def _group_words(groups):
+    vals = []
+    for g in groups:
+        vals += g + [0]
+    vals.append(0)
+    return vals
+
+
+def list15_count_gen(lcg):
+    mode = lcg.range(0, 4)
+    groups = []
+    if mode >= 2:
+        for _ in range(lcg.range(1, 4)):
+            groups.append([lcg.range(1, 80) for _ in range(lcg.range(1, 4))])
+    return {"mode": mode, "groups": groups}
+
+
+def list15_count_setup(inp):
+    w = []
+    if inp["mode"] == 0:
+        w += _w16(OBJ0E + 0x15, 0) + _w16(OBJ0E + 0x17, 0)
+    else:
+        off, seg = _far_to(LIST0E)
+        w += _w16(OBJ0E + 0x15, off) + _w16(OBJ0E + 0x17, seg)
+        vals = [0] if inp["mode"] == 1 else _group_words(inp["groups"])
+        w += _words(LIST0E, vals)
+    return w
+
+
+def list15_count_original(orc, inp):
+    orc.reset()
+    for off, byte in list15_count_setup(inp):
+        orc.w8(off, byte)
+    ax, _dx = orc.call_far(0x0E259, [OBJ0E & 0xF, OBJ0E >> 4])
+    return [ax & 0xFFFF]
+
+
+def list19_score_gen(lcg):
+    mode = lcg.range(0, 4)
+    groups = []
+    scores = {}
+    if mode >= 2:
+        next_id = 1
+        for _ in range(lcg.range(1, 4)):
+            g = []
+            for _ in range(lcg.range(1, 4)):
+                g.append(next_id)
+                scores[next_id] = lcg.range(-30, 100)
+                next_id += 1
+            groups.append(g)
+    return {"mode": mode, "groups": groups, "scores": scores, "threshold": lcg.range(-20, 80)}
+
+
+def list19_score_setup(inp):
+    w = []
+    if inp["mode"] == 0:
+        w += _w16(OBJ0E + 0x19, 0) + _w16(OBJ0E + 0x1B, 0)
+    else:
+        off, seg = _far_to(LIST0E)
+        w += _w16(OBJ0E + 0x19, off) + _w16(OBJ0E + 0x1B, seg)
+        vals = [0] if inp["mode"] == 1 else _group_words(inp["groups"])
+        w += _words(LIST0E, vals)
+        table = 0x40ae * 16 + 0x676
+        for idx, score in inp["scores"].items():
+            w += _w16(table + idx * 10 + 6, score & 0xFFFF)
+    return w
+
+
+def list19_score_original(orc, inp):
+    orc.reset()
+    for off, byte in list19_score_setup(inp):
+        orc.w8(off, byte)
+    ax, _dx = orc.call_far(
+        0x0E2E3, [OBJ0E & 0xF, OBJ0E >> 4, inp["threshold"] & 0xFFFF]
+    )
+    return [ax & 0xFFFF]
+
+
+def list19_group_gen(lcg):
+    mode = lcg.range(0, 4)
+    groups = []
+    if mode >= 2:
+        for _ in range(lcg.range(1, 4)):
+            groups.append([lcg.range(1, 80) for _ in range(lcg.range(1, 4))])
+    return {"mode": mode, "groups": groups, "target": lcg.range(1, 6)}
+
+
+def list19_group_setup(inp):
+    w = []
+    if inp["mode"] == 0:
+        w += _w16(OBJ0E + 0x19, 0) + _w16(OBJ0E + 0x1B, 0)
+    else:
+        off, seg = _far_to(LIST0E)
+        w += _w16(OBJ0E + 0x19, off) + _w16(OBJ0E + 0x1B, seg)
+        vals = [0] if inp["mode"] == 1 else _group_words(inp["groups"])
+        w += _words(LIST0E, vals)
+    return w
+
+
+def list19_group_original(orc, inp):
+    orc.reset()
+    for off, byte in list19_group_setup(inp):
+        orc.w8(off, byte)
+    ax, _dx = orc.call_far(
+        0x0E35D, [OBJ0E & 0xF, OBJ0E >> 4, inp["target"] & 0xFFFF]
+    )
+    return [ax & 0xFFFF]
+
+
+# --- 0x0ee1b append node to tail of far-pointer list ---
+HEAD0EE = 0x62000
+NEW0EE = 0x62100
+OLD0EE = 0x62200
+TAIL0EE = 0x62300
+
+
+def append0ee_gen(lcg):
+    return {"mode": lcg.range(0, 2), "flag0": lcg.range(0, 0xFFFF), "flags": lcg.range(0, 0xFFFF)}
+
+
+def append0ee_setup(inp):
+    w = _w16(NEW0EE + 0x0C, inp["flag0"])
+    w += _w16(NEW0EE + 0x0, 0xA5A5) + _w16(NEW0EE + 0x2, 0xA5A5)
+    w += _w16(NEW0EE + 0x4, 0xB6B6) + _w16(NEW0EE + 0x6, 0xB6B6)
+    if inp["mode"] == 0:
+        w += _w16(HEAD0EE, 0) + _w16(HEAD0EE + 2, 0)
+    elif inp["mode"] == 1:
+        old_off, old_seg = _far_to(OLD0EE)
+        w += _w16(HEAD0EE, old_off) + _w16(HEAD0EE + 2, old_seg)
+        w += _w16(OLD0EE, 0) + _w16(OLD0EE + 2, 0)
+    else:
+        old_off, old_seg = _far_to(OLD0EE)
+        tail_off, tail_seg = _far_to(TAIL0EE)
+        w += _w16(HEAD0EE, old_off) + _w16(HEAD0EE + 2, old_seg)
+        w += _w16(OLD0EE, tail_off) + _w16(OLD0EE + 2, tail_seg)
+        w += _w16(TAIL0EE, 0) + _w16(TAIL0EE + 2, 0)
+    return w
+
+
+def append0ee_reads(inp):
+    r = [HEAD0EE + i for i in range(4)]
+    r += [NEW0EE + i for i in range(0, 8)]
+    r += [NEW0EE + 0x0C, NEW0EE + 0x0D]
+    r += [OLD0EE + i for i in range(4)]
+    r += [TAIL0EE + i for i in range(4)]
+    return r
+
+
+def append0ee_original(orc, inp):
+    orc.reset()
+    for off, byte in append0ee_setup(inp):
+        orc.w8(off, byte)
+    new_off, new_seg = _far_to(NEW0EE)
+    ax, _dx = orc.call_far(
+        0x0EE1B, [HEAD0EE & 0xF, HEAD0EE >> 4, new_off, new_seg, inp["flags"] & 0xFFFF]
+    )
+    return [ax & 0xFFFF] + [orc.r8(off) for off in append0ee_reads(inp)]
+
+
+# --- 0x2d8e4 scaled coordinate calculation and original clamps ---
+OUT2D_X = 0x62000
+OUT2D_Y = 0x62010
+
+
+def coord2d_gen(lcg):
+    return {
+        "base_x": lcg.range(-30, 130),
+        "base_y": lcg.range(-30, 80),
+        "scale": lcg.range(0, 20),
+        "idx": lcg.range(0, 7),
+        "dx": lcg.range(0, 12),
+        "dy": lcg.range(0, 12),
+    }
+
+
+def coord2d_setup(inp):
+    b = 0x4057 * 16
+    i = inp["idx"] * 2
+    return (_w16(b + 0x24 + i, inp["dx"]) + _w16(b + 0x10 + i, inp["dy"])
+            + _w16(OUT2D_X, 0xCCCC) + _w16(OUT2D_Y, 0xDDDD))
+
+
+def coord2d_original(orc, inp):
+    orc.reset()
+    for off, byte in coord2d_setup(inp):
+        orc.w8(off, byte)
+    ax, _dx = orc.call_far(
+        0x2D8E4,
+        [
+            inp["base_x"] & 0xFFFF,
+            inp["base_y"] & 0xFFFF,
+            OUT2D_X & 0xF,
+            OUT2D_X >> 4,
+            OUT2D_Y & 0xF,
+            OUT2D_Y >> 4,
+            inp["scale"] & 0xFFFF,
+            inp["idx"] & 0xFFFF,
+        ],
+    )
+    return [ax & 0xFFFF, orc.r8(OUT2D_X), orc.r8(OUT2D_X + 1), orc.r8(OUT2D_Y), orc.r8(OUT2D_Y + 1)]
+
+
+# --- 0x3f5ec bounded C-string copy/fill ---
+DEST3F = 0x63000
+SRC3F = 0x62000
+
+
+def strcopy3f_gen(lcg):
+    count = lcg.range(0, 40)
+    nul_pos = lcg.range(0, count + 1)  # == count+1 -> no NUL in scanned span
+    data = []
+    for i in range(count + 4):
+        if i == nul_pos and nul_pos < count:
+            data.append(0)
+        else:
+            data.append(lcg.range(1, 255))
+    return {"count": count, "data": data}
+
+
+def strcopy3f_setup(inp):
+    w = []
+    for i, b in enumerate(inp["data"]):
+        w.append((SRC3F + i, b))
+    for i in range(inp["count"] + 2):
+        w.append((DEST3F + i, 0xEE))
+    return w
+
+
+def strcopy3f_original(orc, inp):
+    orc.reset()
+    for off, byte in strcopy3f_setup(inp):
+        orc.w8(off, byte)
+    ax, dx = orc.call_far(
+        0x3F5EC, [DEST3F & 0xF, DEST3F >> 4, SRC3F & 0xF, SRC3F >> 4, inp["count"] & 0xFFFF]
+    )
+    reads = [orc.r8(DEST3F + i) for i in range(inp["count"] + 2)]
+    return [dx * 16 + ax] + reads
+
+
 # --- 0x5c03 viewport bounds test (read path, 4057 globals) ---
 def bounds_gen(lcg):
     return {"x": lcg.range(0, 80) - 10, "y": lcg.range(0, 60) - 10,
@@ -687,6 +942,769 @@ def fill_original(orc, inp):
 
 
 
+# --- 0x0565b clear 100x50 map grid (self-contained WRITE, deref 4057:0x13b) ---
+GRID565B = 0x62000
+
+
+def grid565b_gen(lcg):
+    cells = [(lcg.range(0, 100), lcg.range(0, 50)) for _ in range(6)]
+    return {"cells": cells}
+
+
+def grid565b_cell(si, di):
+    return GRID565B + si * 100 + di * 2
+
+
+def grid565b_setup(inp):
+    b = 0x4057 * 16
+    # far ptr at 4057:0x13b -> 0x6200:0000 (flat 0x62000)
+    writes = _w16(b + 0x13B, 0x0000) + _w16(b + 0x13D, 0x6200)
+    for (si, di) in inp["cells"]:
+        c = grid565b_cell(si, di)
+        writes += [(c, 0x00), (c + 1, 0xF0)]
+    return writes
+
+
+def grid565b_reads(inp):
+    reads = []
+    for (si, di) in inp["cells"]:
+        c = grid565b_cell(si, di)
+        reads += [c, c + 1]
+    return reads
+
+
+def grid565b_original(orc, inp):
+    orc.reset()
+    for off, byte in grid565b_setup(inp):
+        orc.w8(off, byte)
+    ax, _dx = orc.call_far(0x0565B, [], cs=0x565)
+    return [ax & 0xFFFF] + [orc.r8(off) for off in grid565b_reads(inp)]
+
+
+# --- 0x05bb1 actor visibility test (read path, far-ptr arg + 4057 globals) ---
+OBJ5BB1 = 0x62000
+
+
+def vis5bb1_gen(lcg):
+    return {"x": lcg.range(0, 80), "y": lcg.range(0, 60),
+            "left": lcg.range(0, 40), "width": lcg.range(0, 40),
+            "top": lcg.range(0, 30), "height": lcg.range(0, 30)}
+
+
+def vis5bb1_setup(inp):
+    b = 0x4057 * 16
+    return (_w16(b + 0x114, inp["left"]) + _w16(b + 0x0E, inp["width"])
+            + _w16(b + 0x116, inp["top"]) + _w16(b + 0x0C, inp["height"])
+            + [(OBJ5BB1 + 0x2B, inp["x"] & 0xFF), (OBJ5BB1 + 0x2C, inp["y"] & 0xFF)])
+
+
+def vis5bb1_original(orc, inp):
+    orc.reset()
+    for off, byte in vis5bb1_setup(inp):
+        orc.w8(off, byte)
+    ax, _dx = orc.call_far(0x5BB1, [0x0000, 0x6200], cs=0x5BB)
+    return [ax & 0xFFFF]
+
+
+# --- 0x06923 doubly-linked list insert-at-head (self-contained WRITE) ---
+NODE6923 = 0x62000
+OLD6923 = 0x62100
+
+
+def ins6923_gen(lcg):
+    return {"has_head": lcg.range(0, 2)}
+
+
+def ins6923_setup(inp):
+    b = 0x4057 * 16
+    if inp["has_head"]:
+        writes = _w16(b + 0x131, 0x0100) + _w16(b + 0x133, 0x6200)  # head -> 0x62100
+    else:
+        writes = _w16(b + 0x131, 0x0000) + _w16(b + 0x133, 0x0000)
+    # sentinel the old-head prev fields so both sides agree when head is null
+    writes += [(OLD6923 + o, 0x77) for o in (4, 5, 6, 7)]
+    return writes
+
+
+def ins6923_reads(inp):
+    b = 0x4057 * 16
+    reads = [NODE6923 + o for o in range(8)]        # node next/prev far ptrs
+    reads += [b + o for o in (0x131, 0x132, 0x133, 0x134)]  # head far ptr
+    reads += [OLD6923 + o for o in (4, 5, 6, 7)]    # old head prev far ptr
+    return reads
+
+
+def ins6923_original(orc, inp):
+    orc.reset()
+    for off, byte in ins6923_setup(inp):
+        orc.w8(off, byte)
+    ax, _dx = orc.call_far(0x6923, [0x0000, 0x6200], cs=0x692)
+    return [ax & 0xFFFF] + [orc.r8(off) for off in ins6923_reads(inp)]
+
+# --- 0x6ae0 doubly-linked-list insert-at-head (WRITE, 4057 head+count) ---
+INS_NODE = 0x62000       # node at 6200:0000
+INS_NODE_OFF, INS_NODE_SEG = 0x0000, 0x6200
+INS_OLD = 0x62100        # old head at 6200:0100
+INS_OLD_OFF, INS_OLD_SEG = 0x0100, 0x6200
+B4057 = 0x4057 * 16
+# node status-field offsets zeroed by the insert + the link/back-link words
+INS_NODE_FIELDS = [0x0, 0x2, 0x4, 0x6, 0xe, 0x10, 0x12, 0x14, 0x16, 0x18]
+
+
+def insert_gen(lcg):
+    # mode 0: null node (no-op). mode 1: empty list. mode 2: non-empty list.
+    return {"mode": lcg.range(0, 3), "count": lcg.range(0, 100)}
+
+
+def insert_args(inp):
+    if inp["mode"] == 0:
+        return [0, 0]
+    return [INS_NODE_OFF, INS_NODE_SEG]
+
+
+def insert_setup(inp):
+    w = []
+    # prefill node fields with 0xFFFF so the zeroing/linking writes are visible
+    for off in INS_NODE_FIELDS:
+        w += _w16(INS_NODE + off, 0xFFFF)
+    # old-head back-pointer prefill (only touched in mode 2)
+    w += _w16(INS_OLD + 0x4, 0xFFFF) + _w16(INS_OLD + 0x6, 0xFFFF)
+    if inp["mode"] == 2:
+        w += _w16(B4057 + 0x123, INS_OLD_OFF) + _w16(B4057 + 0x125, INS_OLD_SEG)
+    else:
+        w += _w16(B4057 + 0x123, 0) + _w16(B4057 + 0x125, 0)
+    w += _w16(B4057 + 0xfe, inp["count"])
+    return w
+
+
+def insert_reads(inp):
+    r = []
+    for off in INS_NODE_FIELDS:
+        r += [INS_NODE + off, INS_NODE + off + 1]
+    r += [INS_OLD + 0x4, INS_OLD + 0x5, INS_OLD + 0x6, INS_OLD + 0x7]
+    r += [B4057 + 0x123, B4057 + 0x124, B4057 + 0x125, B4057 + 0x126]
+    r += [B4057 + 0xfe, B4057 + 0xff]
+    return r
+
+
+def insert_original(orc, inp):
+    orc.reset()
+    for off, byte in insert_setup(inp):
+        orc.w8(off, byte)
+    args = insert_args(inp)
+    ax, _dx = orc.call_far(0x6AE0, [args[0] & 0xFFFF, args[1] & 0xFFFF], cs=0x6AE)
+    return [ax & 0xFFFF] + [orc.r8(off) for off in insert_reads(inp)]
+
+
+# --- 0x6b61 status-flag bitmask (pure read of node fields) ---
+STAT_NODE = 0x62000
+STAT_NODE_OFF, STAT_NODE_SEG = 0x0000, 0x6200
+
+
+def status_gen(lcg):
+    def wv():
+        return 0 if lcg.range(0, 2) == 0 else lcg.range(1, 0x10000)
+    return {"w16": wv(), "w18": wv(), "w12": wv(), "w14": wv(),
+            "we": wv(), "w10": wv(), "w1a": wv()}
+
+
+def status_setup(inp):
+    return (_w16(STAT_NODE + 0x16, inp["w16"]) + _w16(STAT_NODE + 0x18, inp["w18"])
+            + _w16(STAT_NODE + 0x12, inp["w12"]) + _w16(STAT_NODE + 0x14, inp["w14"])
+            + _w16(STAT_NODE + 0xe, inp["we"]) + _w16(STAT_NODE + 0x10, inp["w10"])
+            + _w16(STAT_NODE + 0x1a, inp["w1a"]))
+
+
+def status_original(orc, inp):
+    orc.reset()
+    for off, byte in status_setup(inp):
+        orc.w8(off, byte)
+    ax, _dx = orc.call_far(0x6B61, [STAT_NODE_OFF, STAT_NODE_SEG], cs=0x6B6)
+    return [ax & 0xFFFF]
+
+
+# --- 0x6bb4 mark whole 100x50 status grid active (WRITE via 4057:0x13b ptr) ---
+GBIT_GRID = 0x62000
+GBIT_CELLS = [(0, 0), (0, 49), (99, 0), (99, 49), (50, 25)]
+GBIT_GUARD = GBIT_GRID + 10000   # first byte past the 100*100-byte grid
+
+
+def gbit_hi(si, di):
+    return GBIT_GRID + si * 100 + di * 2 + 1
+
+
+def gridbit_gen(lcg):
+    return {"p": [lcg.range(0, 256) for _ in range(len(GBIT_CELLS))],
+            "guard": lcg.range(0, 256)}
+
+
+def gridbit_setup(inp):
+    w = _w16(B4057 + 0x13b, 0x0000) + _w16(B4057 + 0x13d, 0x6200)
+    for (si, di), pv in zip(GBIT_CELLS, inp["p"]):
+        w += [(gbit_hi(si, di), pv)]
+    w += [(GBIT_GUARD, inp["guard"])]
+    return w
+
+
+def gridbit_reads(inp):
+    r = []
+    for (si, di) in GBIT_CELLS:
+        r += [gbit_hi(si, di) - 1, gbit_hi(si, di)]  # low byte (untouched), high byte
+    r += [GBIT_GUARD]
+    return r
+
+
+def gridbit_original(orc, inp):
+    orc.reset()
+    for off, byte in gridbit_setup(inp):
+        orc.w8(off, byte)
+    ax, _dx = orc.call_far(0x6BB4, [], cs=0x6BB)
+    return [ax & 0xFFFF] + [orc.r8(off) for off in gridbit_reads(inp)]
+
+# --- 0x07e2e tile "flanked" test (read path; grid at 0x62000) ---
+FLANK_GRID = 0x62000
+
+
+def flank_gen(lcg):
+    return {
+        "row": lcg.range(1, 90),
+        "col": lcg.range(1, 45),
+        "a": lcg.range(0, 10),   # type(row+1, col)
+        "b": lcg.range(0, 10),   # type(row-1, col)
+        "c": lcg.range(0, 10),   # type(row, col+1)
+        "d": lcg.range(0, 10),   # type(row, col-1)
+    }
+
+
+def flank_cell(row, col):
+    return FLANK_GRID + row * 0x190 + col * 8
+
+
+def flank_setup(inp):
+    b = 0x4057 * 16
+    r, c = inp["row"], inp["col"]
+    return (_w16(b + 0x108, 0x0000) + _w16(b + 0x10A, 0x6200)
+            + _w16(flank_cell(r + 1, c) + 6, inp["a"])
+            + _w16(flank_cell(r - 1, c) + 6, inp["b"])
+            + _w16(flank_cell(r, c + 1) + 6, inp["c"])
+            + _w16(flank_cell(r, c - 1) + 6, inp["d"]))
+
+
+def flank_original(orc, inp):
+    orc.reset()
+    for off, byte in flank_setup(inp):
+        orc.w8(off, byte)
+    ax, _dx = orc.call_far(0x07E2E, [inp["row"] & 0xFFFF, inp["col"] & 0xFFFF], cs=0x7E2)
+    return [ax & 0xFFFF]
+
+
+# --- 0x096ea / 0x09757 grid sweeps (WRITE path; grid at 0x62000) ---
+SWEEP_GRID = 0x62000
+
+
+def sweep_cells_gen(lcg):
+    n = lcg.range(6, 12)
+    cells = []
+    for _ in range(n):
+        cells.append({
+            "row": lcg.range(0, 100),
+            "col": lcg.range(0, 50),
+            "val": lcg.range(0, 10),
+        })
+    return {"cells": cells}
+
+
+def sweep_cell(row, col):
+    return SWEEP_GRID + row * 0x190 + col * 8
+
+
+def sweep_setup(inp):
+    b = 0x4057 * 16
+    w = _w16(b + 0x108, 0x0000) + _w16(b + 0x10A, 0x6200)
+    for cl in inp["cells"]:
+        w += _w16(sweep_cell(cl["row"], cl["col"]) + 6, cl["val"])
+    return w
+
+
+def sweep_reads(inp):
+    r = []
+    for cl in inp["cells"]:
+        cell = sweep_cell(cl["row"], cl["col"])
+        r += [cell + 6, cell + 7]
+    return r
+
+
+def sweep_original_at(orc, inp, flat, cs):
+    orc.reset()
+    for off, byte in sweep_setup(inp):
+        orc.w8(off, byte)
+    ax, _dx = orc.call_far(flat, [], cs=cs)
+    reads = [orc.r8(f) for f in sweep_reads(inp)]
+    return [ax & 0xFFFF] + reads
+
+
+def sweep6_original(orc, inp):
+    return sweep_original_at(orc, inp, 0x096EA, 0x96E)
+
+
+def sweep8_original(orc, inp):
+    return sweep_original_at(orc, inp, 0x09757, 0x975)
+
+
+# --- larger self-contained parity functions requested by the port campaign ---
+COPY_GRID = 0x62000
+COPY_DEST = 0x4A14 * 16 + 0x0EC6
+
+
+def copy129b6_gen(lcg):
+    return {"rows": lcg.range(0, 8), "left": lcg.range(0, 104),
+            "top": lcg.range(0, 54), "state": lcg.range(0, 3)}
+
+
+def copy129b6_dst(row, col):
+    return COPY_DEST + col * 0x28 + row * 2
+
+
+def copy129b6_setup(inp):
+    w = (_w16(B4057 + 0x13B, 0x0000) + _w16(B4057 + 0x13D, 0x6200)
+         + _w16(B4057 + 0x114, inp["left"]) + _w16(B4057 + 0x116, inp["top"])
+         + _w16(0x5194 * 16 + 0x971, inp["state"]))
+    for row in range(inp["rows"]):
+        for col in range(0x18):
+            w += _w16(copy129b6_dst(row, col), 0x7777)
+            x, y = inp["left"] + col, inp["top"] + row
+            if x <= 0x63 and y <= 0x31:
+                w.append((COPY_GRID + x * 100 + y * 2, (x * 3 + y * 5 + 0x21) & 0xFF))
+    return w
+
+
+def copy129b6_reads(inp):
+    r = []
+    for row in range(inp["rows"]):
+        for col in range(0x18):
+            d = copy129b6_dst(row, col)
+            r += [d, d + 1]
+    return r
+
+
+def copy129b6_original(orc, inp):
+    orc.reset()
+    for off, byte in copy129b6_setup(inp):
+        orc.w8(off, byte)
+    ax, _dx = orc.call_far(0x129B6, [inp["rows"] & 0xFFFF], cs=0x129B)
+    return [ax & 0xFFFF] + [orc.r8(off) for off in copy129b6_reads(inp)]
+
+
+ACT14, OBJ14, ENTRY14, DESC14, LOAD14 = 0x62100, 0x62200, 0x62300, 0x62400, 0x62500
+
+
+def slot14_gen(lcg):
+    return {"bit": lcg.range(0, 9), "slot": lcg.range(0, 8),
+            "mode": lcg.range(0, 2)}  # 0=no mask, 1=empty slot, 2=occupied terminal
+
+
+def slot14_setup(inp):
+    mask = 0 if inp["mode"] == 0 else (1 << inp["bit"])
+    w = [(OBJ14 + 0x13, 0), (OBJ14 + 0x12, 0), (OBJ14 + 0x0F, 0)]
+    w += _w16(0x40AE * 16 + 0x4187, ENTRY14 & 0xF) + _w16(0x40AE * 16 + 0x4189, ENTRY14 >> 4)
+    w += _w16(ENTRY14 + 0x05, DESC14 & 0xF) + _w16(ENTRY14 + 0x07, DESC14 >> 4)
+    w += _w16(DESC14 + 0x1D, mask)
+    w += _w16(ACT14 + 0x1C, LOAD14 & 0xF) + _w16(ACT14 + 0x1E, LOAD14 >> 4)
+    for i in range(10):
+        slot = inp["slot"] if i == inp["bit"] else i
+        w += _w16(0x4A14 * 16 + 0x3A + i * 4, slot)
+        w += _w16(0x4A14 * 16 + 0x3C + i * 4, 0)
+    for i in range(9):
+        w += _w16(LOAD14 + i * 4, 0)
+        w += _w16(LOAD14 + i * 4 + 2, 0)
+    if inp["mode"] == 2:
+        w += _w16(LOAD14 + inp["slot"] * 4, 0x0000)
+        w += _w16(LOAD14 + inp["slot"] * 4 + 2, 0x7770)
+    return w
+
+
+def slot14_original(orc, inp):
+    orc.reset()
+    for off, byte in slot14_setup(inp):
+        orc.w8(off, byte)
+    ax, _dx = orc.call_far(0x14E65, [ACT14 & 0xF, ACT14 >> 4, OBJ14 & 0xF, OBJ14 >> 4], cs=0x14E6)
+    return [ax & 0xFFFF]
+
+
+RQ_BASE, RQ_ACTIVE, RQ_DSTOLD = 0x63000, 0x64000, 0x65000
+
+
+def requeue_gen(lcg):
+    n = lcg.range(1, 4)
+    skip = lcg.range(0, n) - 1  # -1 means no active reference
+    return {"n": n, "skip": skip, "dst": lcg.range(0, 1),
+            "src_count": lcg.range(1, 20), "dst_count": lcg.range(0, 20)}
+
+
+def rq_node(i):
+    return RQ_BASE + i * 0x100
+
+
+def requeue_setup(inp, src_head, src_count, dst_head, dst_count, cmp_off):
+    w = []
+    for i in range(inp["n"]):
+        node = rq_node(i)
+        nxt = rq_node(i + 1) if i + 1 < inp["n"] else 0
+        prv = rq_node(i - 1) if i > 0 else 0
+        w += _w16(node + 0x0, nxt & 0xF) + _w16(node + 0x2, nxt >> 4)
+        w += _w16(node + 0x4, prv & 0xF) + _w16(node + 0x6, prv >> 4)
+    w += _w16(0x513B * 16 + src_head, RQ_BASE & 0xF) + _w16(0x513B * 16 + src_head + 2, RQ_BASE >> 4)
+    w += _w16(0x513B * 16 + src_count, inp["src_count"])
+    if inp["dst"]:
+        w += _w16(0x513B * 16 + dst_head, RQ_DSTOLD & 0xF) + _w16(0x513B * 16 + dst_head + 2, RQ_DSTOLD >> 4)
+        w += _w16(RQ_DSTOLD + 0x4, 0xAAAA) + _w16(RQ_DSTOLD + 0x6, 0xBBBB)
+    else:
+        w += _w16(0x513B * 16 + dst_head, 0) + _w16(0x513B * 16 + dst_head + 2, 0)
+        w += _w16(RQ_DSTOLD + 0x4, 0xAAAA) + _w16(RQ_DSTOLD + 0x6, 0xBBBB)
+    w += _w16(0x513B * 16 + dst_count, inp["dst_count"])
+    if inp["skip"] >= 0:
+        target = rq_node(inp["skip"])
+        w += _w16(B4057 + 0x131, RQ_ACTIVE & 0xF) + _w16(B4057 + 0x133, RQ_ACTIVE >> 4)
+        w += _w16(RQ_ACTIVE + 0x0, 0) + _w16(RQ_ACTIVE + 0x2, 0)
+        w += _w16(RQ_ACTIVE + cmp_off, target & 0xF) + _w16(RQ_ACTIVE + cmp_off + 2, target >> 4)
+    else:
+        w += _w16(B4057 + 0x131, 0) + _w16(B4057 + 0x133, 0)
+    return w
+
+
+def requeue_reads(inp, src_head, src_count, dst_head, dst_count):
+    r = []
+    for i in range(inp["n"]):
+        node = rq_node(i)
+        r += [node + o for o in range(8)]
+    r += [RQ_DSTOLD + o for o in range(8)]
+    for off in (src_head, src_head + 1, src_head + 2, src_head + 3,
+                src_count, src_count + 1, dst_head, dst_head + 1,
+                dst_head + 2, dst_head + 3, dst_count, dst_count + 1):
+        r.append(0x513B * 16 + off)
+    return r
+
+
+def requeue_original_at(orc, inp, flat, cs, src_head, src_count, dst_head, dst_count, cmp_off):
+    orc.reset()
+    for off, byte in requeue_setup(inp, src_head, src_count, dst_head, dst_count, cmp_off):
+        orc.w8(off, byte)
+    ax, _dx = orc.call_far(flat, [], cs=cs)
+    return [ax & 0xFFFF] + [orc.r8(off) for off in requeue_reads(inp, src_head, src_count, dst_head, dst_count)]
+
+
+def requeue33_original(orc, inp):
+    return requeue_original_at(orc, inp, 0x33FDB, 0x33FD, 0x1D4, 0x1B6, 0x1D0, 0x1DC, 0x16)
+
+
+def requeue341_original(orc, inp):
+    return requeue_original_at(orc, inp, 0x34107, 0x3410, 0x1CC, 0x1B2, 0x1C2, 0x1DA, 0x12)
+
+
+def requeue342_original(orc, inp):
+    return requeue_original_at(orc, inp, 0x34233, 0x3423, 0x1C8, 0x1E, 0x1BE, 0x1D8, 0x0E)
+
+
+
+DET_T, DET_S, DET_N, DET_P, DET_GRID, DET_SLOT = 0x66000, 0x66100, 0x66200, 0x66300, 0x66400, 0x66500
+
+
+def detach_gen(lcg):
+    return {"flag_first": lcg.range(0, 1), "has_prev": lcg.range(0, 1),
+            "has_next": lcg.range(0, 1), "slot_points": lcg.range(0, 1),
+            "row": lcg.range(0, 8), "col": lcg.range(0, 8), "tile": lcg.range(0, 8)}
+
+
+def detach_setup(inp):
+    current = DET_S if inp["flag_first"] else DET_T
+    after = DET_N if inp["has_next"] else 0
+    prev = DET_P if inp["has_prev"] else 0
+    w = _w16(B4057 + 0x108, DET_GRID & 0xF) + _w16(B4057 + 0x10A, DET_GRID >> 4)
+    w += _w16(0x40AC * 16 + 0x12, DET_SLOT & 0xF) + _w16(0x40AC * 16 + 0x14, DET_SLOT >> 4)
+    first_next = DET_S if inp["flag_first"] else after
+    w += _w16(DET_T + 0x0, first_next & 0xF) + _w16(DET_T + 0x2, first_next >> 4)
+    w += _w16(DET_T + 0x4, prev & 0xF) + _w16(DET_T + 0x6, prev >> 4)
+    w += _w16(DET_T + 0x0C, 1 if inp["flag_first"] else 0)
+    w += _w16(DET_S + 0x0, after & 0xF) + _w16(DET_S + 0x2, after >> 4)
+    w += _w16(DET_S + 0x4, DET_T & 0xF) + _w16(DET_S + 0x6, DET_T >> 4)
+    w += _w16(DET_S + 0x0C, 0)
+    w += _w16(DET_N + 0x4, current & 0xF) + _w16(DET_N + 0x6, current >> 4)
+    w += _w16(DET_P + 0x0, current & 0xF) + _w16(DET_P + 0x2, current >> 4)
+    cell = DET_GRID + inp["row"] * 0x190 + inp["col"] * 8
+    w += _w16(cell + 0x4, inp["tile"])
+    slot = DET_SLOT + inp["tile"] * 4
+    slot_ptr = DET_T if inp["slot_points"] else DET_S
+    w += _w16(slot, slot_ptr & 0xF) + _w16(slot + 2, slot_ptr >> 4)
+    return w
+
+
+def detach_reads(inp):
+    r = []
+    for base in (DET_T, DET_S, DET_N, DET_P):
+        r += [base + o for o in range(0x0E)]
+    cell = DET_GRID + inp["row"] * 0x190 + inp["col"] * 8
+    slot = DET_SLOT + inp["tile"] * 4
+    r += [cell + 4, cell + 5, slot, slot + 1, slot + 2, slot + 3]
+    return r
+
+
+def detach_original(orc, inp):
+    orc.reset()
+    for off, byte in detach_setup(inp):
+        orc.w8(off, byte)
+    ax, _dx = orc.call_far(0x0BAC8, [DET_T & 0xF, DET_T >> 4, inp["row"] & 0xFFFF, inp["col"] & 0xFFFF], cs=0x0BAC)
+    return [ax & 0xFFFF] + [orc.r8(off) for off in detach_reads(inp)]
+
+
+# --- 0x33f57 chain mark + move-to-head (513b list head/count) ---
+B513B = 0x513B * 16
+CHAIN3357 = [0x62000, 0x62100, 0x62200]
+OLD3357 = 0x62300
+
+
+def chain3357_gen(lcg):
+    return {"mode": lcg.range(0, 3), "n": lcg.range(1, len(CHAIN3357)),
+            "has_old": lcg.range(0, 1), "count": lcg.range(0, 0xFFFE)}
+
+
+def chain3357_args(inp):
+    return [0, 0] if inp["mode"] == 0 else [0x0000, 0x6200]
+
+
+def chain3357_setup(inp):
+    w = []
+    for i, node in enumerate(CHAIN3357):
+        nxt = CHAIN3357[i + 1] if i + 1 < inp["n"] else 0
+        marked = (inp["mode"] == 1 and i == 0) or (inp["mode"] == 2 and i == inp["n"] - 1)
+        w += _w16(node, nxt & 0xF) + _w16(node + 2, nxt >> 4 if nxt else 0)
+        w += _w16(node + 4, 0xEEEE) + _w16(node + 6, 0xEEEE)
+        w += _w16(node + 0xC, 0x80 if marked else 0x20)
+    old = OLD3357 if inp["has_old"] else 0
+    w += _w16(B513B + 0x1C8, old & 0xF) + _w16(B513B + 0x1CA, old >> 4 if old else 0)
+    w += _w16(B513B + 0x1E, inp["count"])
+    w += _w16(OLD3357 + 4, 0xDDDD) + _w16(OLD3357 + 6, 0xDDDD)
+    return w
+
+
+def chain3357_reads(inp):
+    r = []
+    for node in CHAIN3357:
+        r += [node + o for o in (0, 1, 2, 3, 4, 5, 6, 7, 0xC, 0xD)]
+    r += [OLD3357 + o for o in (4, 5, 6, 7)]
+    r += [B513B + o for o in (0x1C8, 0x1C9, 0x1CA, 0x1CB, 0x1E, 0x1F)]
+    return r
+
+
+def chain3357_original(orc, inp):
+    orc.reset()
+    for off, byte in chain3357_setup(inp):
+        orc.w8(off, byte)
+    ax, _dx = orc.call_far(0x33F57, chain3357_args(inp), cs=0x33F5)
+    return [ax & 0xFFFF] + [orc.r8(off) for off in chain3357_reads(inp)]
+
+
+# --- 0x34554 generic doubly-linked-list remove via caller-owned head slot ---
+RM_SLOT, RM_NODE, RM_PREV, RM_NEXT, RM_OTHER = 0x62000, 0x62100, 0x62200, 0x62300, 0x62400
+
+
+def remove34554_gen(lcg):
+    return {"mode": lcg.range(0, 3), "head": lcg.range(0, 1)}
+
+
+def remove34554_setup(inp):
+    has_prev = inp["mode"] in (1, 3)
+    has_next = inp["mode"] in (2, 3)
+    head = RM_NODE if inp["head"] else RM_OTHER
+    w = _w16(RM_SLOT, head & 0xF) + _w16(RM_SLOT + 2, head >> 4)
+    w += _w16(RM_NODE, RM_NEXT & 0xF if has_next else 0) + _w16(RM_NODE + 2, RM_NEXT >> 4 if has_next else 0)
+    w += _w16(RM_NODE + 4, RM_PREV & 0xF if has_prev else 0) + _w16(RM_NODE + 6, RM_PREV >> 4 if has_prev else 0)
+    w += _w16(RM_PREV, 0xEEEE) + _w16(RM_PREV + 2, 0xEEEE)
+    w += _w16(RM_NEXT + 4, 0xDDDD) + _w16(RM_NEXT + 6, 0xDDDD)
+    return w
+
+
+def remove34554_reads(inp):
+    return ([RM_SLOT + i for i in range(4)] + [RM_NODE + i for i in range(8)]
+            + [RM_PREV + i for i in range(4)] + [RM_NEXT + i for i in range(4, 8)])
+
+
+def remove34554_original(orc, inp):
+    orc.reset()
+    for off, byte in remove34554_setup(inp):
+        orc.w8(off, byte)
+    ax, _dx = orc.call_far(0x34554, [RM_SLOT & 0xF, RM_SLOT >> 4, RM_NODE & 0xF, RM_NODE >> 4], cs=0x3455)
+    return [ax & 0xFFFF] + [orc.r8(off) for off in remove34554_reads(inp)]
+
+
+# --- 0x1593a remove from 4057:13f global list ---
+RM159_NODE, RM159_PREV, RM159_NEXT, RM159_OTHER = 0x62100, 0x62200, 0x62300, 0x62400
+
+
+def remove1593a_gen(lcg):
+    return {"mode": lcg.range(0, 3), "head": lcg.range(0, 1)}
+
+
+def remove1593a_setup(inp):
+    has_prev = inp["mode"] in (1, 3)
+    has_next = inp["mode"] in (2, 3)
+    head = RM159_NODE if inp["head"] else RM159_OTHER
+    w = _w16(B4057 + 0x13F, head & 0xF) + _w16(B4057 + 0x141, head >> 4)
+    w += _w16(RM159_NODE, RM159_NEXT & 0xF if has_next else 0) + _w16(RM159_NODE + 2, RM159_NEXT >> 4 if has_next else 0)
+    w += _w16(RM159_NODE + 4, RM159_PREV & 0xF if has_prev else 0) + _w16(RM159_NODE + 6, RM159_PREV >> 4 if has_prev else 0)
+    w += _w16(RM159_PREV, 0xEEEE) + _w16(RM159_PREV + 2, 0xEEEE)
+    w += _w16(RM159_NEXT + 4, 0xDDDD) + _w16(RM159_NEXT + 6, 0xDDDD)
+    return w
+
+
+def remove1593a_reads(inp):
+    return ([B4057 + o for o in (0x13F, 0x140, 0x141, 0x142)]
+            + [RM159_NODE + i for i in range(8)]
+            + [RM159_PREV + i for i in range(4)] + [RM159_NEXT + i for i in range(4, 8)])
+
+
+def remove1593a_original(orc, inp):
+    orc.reset()
+    for off, byte in remove1593a_setup(inp):
+        orc.w8(off, byte)
+    ax, _dx = orc.call_far(0x1593A, [RM159_NODE & 0xF, RM159_NODE >> 4], cs=0x1593)
+    return [ax & 0xFFFF] + [orc.r8(off) for off in remove1593a_reads(inp)]
+
+
+# --- 0x35af6 collect referers into 516d:1a8 table ---
+B516D = 0x516D * 16
+COL_TARGET = 0x62000
+COL_NODES = [0x62100 + i * 0x40 for i in range(26)]
+
+
+def collect35af6_gen(lcg):
+    n = lcg.range(0, len(COL_NODES))
+    return {"n": n, "matches": [lcg.range(0, 1) for _ in range(n)]}
+
+
+def collect35af6_setup(inp):
+    head = COL_NODES[0] if inp["n"] else 0
+    w = _w16(B4057 + 0x13F, head & 0xF) + _w16(B4057 + 0x141, head >> 4 if head else 0)
+    w += _w16(COL_TARGET + 0x10, 0xAAAA) + _w16(COL_TARGET + 0x12, 0xBBBB)
+    for i, node in enumerate(COL_NODES[:inp["n"]]):
+        nxt = COL_NODES[i + 1] if i + 1 < inp["n"] else 0
+        w += _w16(node, nxt & 0xF) + _w16(node + 2, nxt >> 4 if nxt else 0)
+        if inp["matches"][i]:
+            w += _w16(node + 0xC, COL_TARGET & 0xF) + _w16(node + 0xE, COL_TARGET >> 4)
+        else:
+            w += _w16(node + 0xC, 0x0BAD) + _w16(node + 0xE, 0x0BAD)
+        w += _w16(node + 0x10, 0xCCCC) + _w16(node + 0x12, 0xDDDD)
+    for i in range(25):
+        w += _w16(B516D + 0x1A8 + i * 4, 0xEEEE) + _w16(B516D + 0x1AA + i * 4, 0xEEEE)
+    return w
+
+
+def collect35af6_reads(inp):
+    r = []
+    for i in range(25):
+        r += [B516D + 0x1A8 + i * 4 + j for j in range(4)]
+    r += [COL_TARGET + o for o in (0x10, 0x11, 0x12, 0x13)]
+    for node in COL_NODES[:inp["n"]]:
+        r += [node + o for o in (0x10, 0x11, 0x12, 0x13)]
+    return r
+
+
+def collect35af6_original(orc, inp):
+    orc.reset()
+    for off, byte in collect35af6_setup(inp):
+        orc.w8(off, byte)
+    ax, _dx = orc.call_far(0x35AF6, [COL_TARGET & 0xF, COL_TARGET >> 4], cs=0x35AF)
+    return [ax & 0xFFFF] + [orc.r8(off) for off in collect35af6_reads(inp)]
+
+
+# --- 0x3ed72 KEY=value lookup through 3fe3:71 table ---
+B3FE3 = 0x3FE3 * 16
+ENV_KEY, ENV_TABLE = 0x62000, 0x62100
+ENV_STRS = [0x62200, 0x62280, 0x62300]
+
+
+def envlookup_gen(lcg):
+    return {"mode": lcg.range(0, 4)}
+
+
+def _bytes_at(flat, data):
+    return [(flat + i, b) for i, b in enumerate(data)]
+
+
+def envlookup_args(inp):
+    return [0, 0] if inp["mode"] == 4 else [ENV_KEY & 0xF, ENV_KEY >> 4]
+
+
+def envlookup_setup(inp):
+    mode = inp["mode"]
+    key = b"" if mode == 3 else b"FOO"
+    entries = {
+        0: [b"FOO=bar", b"BAR=no"],
+        1: [b"FOP=no", b"FOO=z"],
+        2: [b"FOP=no", b"BAR=no"],
+        3: [b"FOO=bar"],
+        4: [b"FOO=bar"],
+    }[mode]
+    w = _w16(B3FE3 + 0x71, ENV_TABLE & 0xF) + _w16(B3FE3 + 0x73, ENV_TABLE >> 4)
+    w += _bytes_at(ENV_KEY, key + b"\0")
+    for i, s in enumerate(entries):
+        w += _w16(ENV_TABLE + i * 4, ENV_STRS[i] & 0xF)
+        w += _w16(ENV_TABLE + i * 4 + 2, ENV_STRS[i] >> 4)
+        w += _bytes_at(ENV_STRS[i], s + b"\0")
+    w += _w16(ENV_TABLE + len(entries) * 4, 0) + _w16(ENV_TABLE + len(entries) * 4 + 2, 0)
+    return w
+
+
+def envlookup_original(orc, inp):
+    orc.reset()
+    for off, byte in envlookup_setup(inp):
+        orc.w8(off, byte)
+    ax, dx = orc.call_far(0x3ED72, envlookup_args(inp), cs=0x3ED7)
+    return [dx * 16 + ax]
+
+
+# --- 0x23760 cell effect score via grid bucket + 40ac pointer table ---
+SCORE_GRID, SCORE_TABLE, SCORE_NODE0, SCORE_NODE1 = 0x62000, 0x63000, 0x63100, 0x63200
+
+
+def score23760_gen(lcg):
+    return {"row": lcg.range(0, 20), "col": lcg.range(0, 40),
+            "bucket": lcg.range(0, 12), "mode": lcg.range(0, 3),
+            "mag": lcg.range(0, 1000), "depth": lcg.range(0, 25)}
+
+
+def score23760_cell(inp):
+    return SCORE_GRID + inp["row"] * 0x190 + inp["col"] * 8
+
+
+def score23760_setup(inp):
+    entry = SCORE_TABLE + inp["bucket"] * 4
+    w = _w16(B4057 + 0x108, SCORE_GRID & 0xF) + _w16(B4057 + 0x10A, SCORE_GRID >> 4)
+    w += _w16(B4057 + 0x120, inp["depth"])
+    w += _w16(0x40AC * 16 + 0x12, SCORE_TABLE & 0xF) + _w16(0x40AC * 16 + 0x14, SCORE_TABLE >> 4)
+    w += _w16(score23760_cell(inp) + 4, inp["bucket"])
+    if inp["mode"] == 0:
+        w += _w16(entry, 0) + _w16(entry + 2, 0)
+    else:
+        w += _w16(entry, SCORE_NODE0 & 0xF) + _w16(entry + 2, SCORE_NODE0 >> 4)
+        code0 = 0x25 if inp["mode"] == 1 else 0x24
+        next0 = SCORE_NODE1 if inp["mode"] in (2, 3) else 0
+        w += _w16(SCORE_NODE0, next0 & 0xF) + _w16(SCORE_NODE0 + 2, next0 >> 4 if next0 else 0)
+        w += _w16(SCORE_NODE0 + 8, code0) + _w16(SCORE_NODE0 + 0x12, inp["mag"])
+        if inp["mode"] in (2, 3):
+            code1 = 0x25 if inp["mode"] == 2 else 0x24
+            w += _w16(SCORE_NODE1, 0) + _w16(SCORE_NODE1 + 2, 0)
+            w += _w16(SCORE_NODE1 + 8, code1) + _w16(SCORE_NODE1 + 0x12, inp["mag"])
+    return w
+
+
+def score23760_original(orc, inp):
+    orc.reset()
+    for off, byte in score23760_setup(inp):
+        orc.w8(off, byte)
+    ax, _dx = orc.call_far(0x23760, [inp["row"] & 0xFFFF, inp["col"] & 0xFFFF], cs=0x2376)
+    return [ax & 0xFFFF]
+
+
 DESCRIPTORS = [
     {
         "name": "direction->keypad (41d:097d / 0x04B4D)",
@@ -720,6 +1738,17 @@ DESCRIPTORS = [
         "run_original": descrun_original,
     },
     {
+        "name": "object list nonzero count (0x0e259) [1:1 parity/mem]",
+        "parity": True,
+        "gen": list15_count_gen,
+        "mem_row": lambda inp: {
+            "fn": "sub_0e259",
+            "args": [OBJ0E],
+            "writes": list15_count_setup(inp),
+        },
+        "run_original": list15_count_original,
+    },
+    {
         "name": "category entry-count (0x0e2ab) [1:1 parity/mem, runtime-state]",
         "parity": True,
         "gen": catcount_gen,
@@ -729,6 +1758,28 @@ DESCRIPTORS = [
             "writes": catcount_setup(inp),
         },
         "run_original": catcount_original,
+    },
+    {
+        "name": "object list threshold count (0x0e2e3) [1:1 parity/mem]",
+        "parity": True,
+        "gen": list19_score_gen,
+        "mem_row": lambda inp: {
+            "fn": "sub_0e2e3",
+            "args": [OBJ0E, inp["threshold"] & 0xFFFF],
+            "writes": list19_score_setup(inp),
+        },
+        "run_original": list19_score_original,
+    },
+    {
+        "name": "object list group offset (0x0e35d) [1:1 parity/mem]",
+        "parity": True,
+        "gen": list19_group_gen,
+        "mem_row": lambda inp: {
+            "fn": "sub_0e35d",
+            "args": [OBJ0E, inp["target"] & 0xFFFF],
+            "writes": list19_group_setup(inp),
+        },
+        "run_original": list19_group_original,
     },
     {
         "name": "viewport bounds test (0x5c03) [1:1 parity/mem]",
@@ -787,6 +1838,316 @@ DESCRIPTORS = [
         },
         "run_original": fill_original,
     },
+    {
+        "name": "append node to tail (0x0ee1b) [1:1 parity/mem, WRITE]",
+        "parity": True,
+        "gen": append0ee_gen,
+        "mem_row": lambda inp: {
+            "fn": "sub_0ee1b",
+            "args": [HEAD0EE, NEW0EE & 0xF, NEW0EE >> 4, inp["flags"] & 0xFFFF],
+            "writes": append0ee_setup(inp),
+            "reads": append0ee_reads(inp),
+        },
+        "run_original": append0ee_original,
+    },
+    {
+        "name": "scaled coord clamp (0x2d8e4) [1:1 parity/mem, WRITE]",
+        "parity": True,
+        "gen": coord2d_gen,
+        "mem_row": lambda inp: {
+            "fn": "sub_2d8e4",
+            "args": [
+                inp["base_x"] & 0xFFFF,
+                inp["base_y"] & 0xFFFF,
+                OUT2D_X,
+                OUT2D_Y,
+                inp["scale"] & 0xFFFF,
+                inp["idx"] & 0xFFFF,
+            ],
+            "writes": coord2d_setup(inp),
+            "reads": [OUT2D_X, OUT2D_X + 1, OUT2D_Y, OUT2D_Y + 1],
+        },
+        "run_original": coord2d_original,
+    },
+    {
+        "name": "bounded string copy/fill (0x3f5ec) [1:1 parity/mem, WRITE]",
+        "parity": True,
+        "gen": strcopy3f_gen,
+        "mem_row": lambda inp: {
+            "fn": "sub_3f5ec",
+            "args": [DEST3F, SRC3F, inp["count"] & 0xFFFF],
+            "writes": strcopy3f_setup(inp),
+            "reads": [DEST3F + i for i in range(inp["count"] + 2)],
+        },
+        "run_original": strcopy3f_original,
+    },
+    {
+        "name": "clear 100x50 map grid (0x0565b) [1:1 parity/mem, WRITE]",
+        "parity": True,
+        "gen": grid565b_gen,
+        "mem_row": lambda inp: {
+            "fn": "sub_0565b",
+            "args": [],
+            "writes": grid565b_setup(inp),
+            "reads": grid565b_reads(inp),
+        },
+        "run_original": grid565b_original,
+    },
+
+    {
+        "name": "actor visibility test (0x05bb1) [1:1 parity/mem]",
+        "parity": True,
+        "gen": vis5bb1_gen,
+        "mem_row": lambda inp: {
+            "fn": "sub_05bb1",
+            "args": [OBJ5BB1],
+            "writes": vis5bb1_setup(inp),
+        },
+        "run_original": vis5bb1_original,
+    },
+
+    {
+        "name": "list insert-at-head (0x06923) [1:1 parity/mem, WRITE]",
+        "parity": True,
+        "gen": ins6923_gen,
+        "mem_row": lambda inp: {
+            "fn": "sub_06923",
+            "args": [0x0000, 0x6200],
+            "writes": ins6923_setup(inp),
+            "reads": ins6923_reads(inp),
+        },
+        "run_original": ins6923_original,
+    },
+
+    {
+        "name": "list insert-at-head (0x6ae0) [1:1 parity/mem, WRITE, 4057 head]",
+        "parity": True,
+        "gen": insert_gen,
+        "mem_row": lambda inp: {
+            "fn": "sub_6ae0",
+            "args": insert_args(inp),
+            "writes": insert_setup(inp),
+            "reads": insert_reads(inp),
+        },
+        "run_original": insert_original,
+    },
+
+    {
+        "name": "status-flag bitmask (0x6b61) [1:1 parity/mem]",
+        "parity": True,
+        "gen": status_gen,
+        "mem_row": lambda inp: {
+            "fn": "sub_6b61",
+            "args": [STAT_NODE_OFF, STAT_NODE_SEG],
+            "writes": status_setup(inp),
+        },
+        "run_original": status_original,
+    },
+
+    {
+        "name": "mark status grid active (0x6bb4) [1:1 parity/mem, WRITE]",
+        "parity": True,
+        "gen": gridbit_gen,
+        "mem_row": lambda inp: {
+            "fn": "sub_6bb4",
+            "args": [],
+            "writes": gridbit_setup(inp),
+            "reads": gridbit_reads(inp),
+        },
+        "run_original": gridbit_original,
+    },
+
+    {
+        "name": "tile flanked test (0x07e2e) [1:1 parity/mem]",
+        "parity": True,
+        "gen": flank_gen,
+        "mem_row": lambda inp: {
+            "fn": "sub_07e2e",
+            "args": [inp["row"] & 0xFFFF, inp["col"] & 0xFFFF],
+            "writes": flank_setup(inp),
+        },
+        "run_original": flank_original,
+    },
+
+    {
+        "name": "grid sweep type6->2 (0x096ea) [1:1 parity/mem, WRITE]",
+        "parity": True,
+        "gen": sweep_cells_gen,
+        "mem_row": lambda inp: {
+            "fn": "sub_096ea",
+            "args": [],
+            "writes": sweep_setup(inp),
+            "reads": sweep_reads(inp),
+        },
+        "run_original": sweep6_original,
+    },
+
+    {
+        "name": "grid sweep type8->3 (0x09757) [1:1 parity/mem, WRITE]",
+        "parity": True,
+        "gen": sweep_cells_gen,
+        "mem_row": lambda inp: {
+            "fn": "sub_09757",
+            "args": [],
+            "writes": sweep_setup(inp),
+            "reads": sweep_reads(inp),
+        },
+        "run_original": sweep8_original,
+    },
+
+    {
+        "name": "copy viewport/map slice (0x129b6) [1:1 parity/mem, WRITE]",
+        "parity": True,
+        "gen": copy129b6_gen,
+        "mem_row": lambda inp: {
+            "fn": "sub_129b6",
+            "args": [inp["rows"] & 0xFFFF],
+            "writes": copy129b6_setup(inp),
+            "reads": copy129b6_reads(inp),
+        },
+        "run_original": copy129b6_original,
+    },
+
+    {
+        "name": "resolve loadout slot (0x14e65) [1:1 parity/mem]",
+        "parity": True,
+        "gen": slot14_gen,
+        "mem_row": lambda inp: {
+            "fn": "sub_14e65",
+            "args": [ACT14, OBJ14],
+            "writes": slot14_setup(inp),
+        },
+        "run_original": slot14_original,
+    },
+
+    {
+        "name": "requeue pointer list +0x16 (0x33fdb) [1:1 parity/mem, WRITE]",
+        "parity": True,
+        "gen": requeue_gen,
+        "mem_row": lambda inp: {
+            "fn": "sub_33fdb",
+            "args": [],
+            "writes": requeue_setup(inp, 0x1D4, 0x1B6, 0x1D0, 0x1DC, 0x16),
+            "reads": requeue_reads(inp, 0x1D4, 0x1B6, 0x1D0, 0x1DC),
+        },
+        "run_original": requeue33_original,
+    },
+
+    {
+        "name": "requeue pointer list +0x12 (0x34107) [1:1 parity/mem, WRITE]",
+        "parity": True,
+        "gen": requeue_gen,
+        "mem_row": lambda inp: {
+            "fn": "sub_34107",
+            "args": [],
+            "writes": requeue_setup(inp, 0x1CC, 0x1B2, 0x1C2, 0x1DA, 0x12),
+            "reads": requeue_reads(inp, 0x1CC, 0x1B2, 0x1C2, 0x1DA),
+        },
+        "run_original": requeue341_original,
+    },
+
+    {
+        "name": "requeue pointer list +0x0e (0x34233) [1:1 parity/mem, WRITE]",
+        "parity": True,
+        "gen": requeue_gen,
+        "mem_row": lambda inp: {
+            "fn": "sub_34233",
+            "args": [],
+            "writes": requeue_setup(inp, 0x1C8, 0x1E, 0x1BE, 0x1D8, 0x0E),
+            "reads": requeue_reads(inp, 0x1C8, 0x1E, 0x1BE, 0x1D8),
+        },
+        "run_original": requeue342_original,
+    },
+
+    {
+        "name": "detach map-cell record (0x0bac8) [1:1 parity/mem, WRITE]",
+        "parity": True,
+        "gen": detach_gen,
+        "mem_row": lambda inp: {
+            "fn": "sub_0bac8",
+            "args": [DET_T, inp["row"] & 0xFFFF, inp["col"] & 0xFFFF],
+            "writes": detach_setup(inp),
+            "reads": detach_reads(inp),
+        },
+        "run_original": detach_original,
+    },
+
+    {
+        "name": "chain mark/rehead (0x33f57) [1:1 parity/mem, WRITE]",
+        "parity": True,
+        "gen": chain3357_gen,
+        "mem_row": lambda inp: {
+            "fn": "sub_33f57",
+            "args": chain3357_args(inp),
+            "writes": chain3357_setup(inp),
+            "reads": chain3357_reads(inp),
+        },
+        "run_original": chain3357_original,
+    },
+
+    {
+        "name": "list remove via head slot (0x34554) [1:1 parity/mem, WRITE]",
+        "parity": True,
+        "gen": remove34554_gen,
+        "mem_row": lambda inp: {
+            "fn": "sub_34554",
+            "args": [RM_SLOT & 0xF, RM_SLOT >> 4, RM_NODE & 0xF, RM_NODE >> 4],
+            "writes": remove34554_setup(inp),
+            "reads": remove34554_reads(inp),
+        },
+        "run_original": remove34554_original,
+    },
+
+    {
+        "name": "global list remove (0x1593a) [1:1 parity/mem, WRITE]",
+        "parity": True,
+        "gen": remove1593a_gen,
+        "mem_row": lambda inp: {
+            "fn": "sub_1593a",
+            "args": [RM159_NODE & 0xF, RM159_NODE >> 4],
+            "writes": remove1593a_setup(inp),
+            "reads": remove1593a_reads(inp),
+        },
+        "run_original": remove1593a_original,
+    },
+
+    {
+        "name": "collect object referers (0x35af6) [1:1 parity/mem, WRITE]",
+        "parity": True,
+        "gen": collect35af6_gen,
+        "mem_row": lambda inp: {
+            "fn": "sub_35af6",
+            "args": [COL_TARGET & 0xF, COL_TARGET >> 4],
+            "writes": collect35af6_setup(inp),
+            "reads": collect35af6_reads(inp),
+        },
+        "run_original": collect35af6_original,
+    },
+
+    {
+        "name": "env KEY=value lookup (0x3ed72) [1:1 parity/mem, far-ptr ret]",
+        "parity": True,
+        "gen": envlookup_gen,
+        "mem_row": lambda inp: {
+            "fn": "sub_3ed72",
+            "args": envlookup_args(inp),
+            "writes": envlookup_setup(inp),
+        },
+        "run_original": envlookup_original,
+    },
+
+    {
+        "name": "cell effect score (0x23760) [1:1 parity/mem]",
+        "parity": True,
+        "gen": score23760_gen,
+        "mem_row": lambda inp: {
+            "fn": "sub_23760",
+            "args": [inp["row"] & 0xFFFF, inp["col"] & 0xFFFF],
+            "writes": score23760_setup(inp),
+        },
+        "run_original": score23760_original,
+    },
+
     {
         "name": "dice/sum roll (41d:1753 / 0x05923)",
         "port_fn": "roll_sum",
@@ -942,19 +2303,23 @@ def main():
               f"`cargo build --no-default-features --release`", file=sys.stderr)
         return 2
     n = int(os.environ.get("DIFF_N", "3000"))
+    filt = os.environ.get("DIFF_FILTER", "").strip().lower()
     orc = Oracle()
     all_ok = True
     for d in DESCRIPTORS:
+        if filt and filt not in d["name"].lower():
+            continue
+        print(f"... {d['name']} (N={n})", flush=True)
         count, mismatches = test_descriptor(orc, d, n, seed=0xC0FFEE)
         if mismatches:
             all_ok = False
-            print(f"FAIL  {d['name']}: {len(mismatches)}+ / {count} mismatch")
+            print(f"FAIL  {d['name']}: {len(mismatches)}+ / {count} mismatch", flush=True)
             for inp, orig, got in mismatches:
-                print(f"    input={inp}  original={orig}  port={got}")
+                print(f"    input={inp}  original={orig}  port={got}", flush=True)
         else:
-            print(f"OK    {d['name']}: {count}/{count} match")
-    print()
-    print("RESULT:", "ALL OK" if all_ok else "MISMATCH — port diverges from original")
+            print(f"OK    {d['name']}: {count}/{count} match", flush=True)
+    print(flush=True)
+    print("RESULT:", "ALL OK" if all_ok else "MISMATCH — port diverges from original", flush=True)
     return 0 if all_ok else 1
 
 

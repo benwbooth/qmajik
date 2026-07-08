@@ -88,12 +88,59 @@ impl Default for Mem {
 pub fn run(name: &str, mem: &mut Mem, args: &[i64]) -> Option<i64> {
     Some(match name {
         "sub_0e22d" => sub_0e22d(mem, args[0] as usize, args[1] as i16, args[2] as i16) as i64,
+        "sub_0e259" => sub_0e259(mem, args[0] as usize) as i64,
         "sub_0e2ab" => sub_0e2ab(mem, args[0] as u16) as i64,
+        "sub_0e2e3" => sub_0e2e3(mem, args[0] as usize, args[1] as i16) as i64,
+        "sub_0e35d" => sub_0e35d(mem, args[0] as usize, args[1] as i16) as i64,
         "sub_5c03" => sub_5c03(mem, args[0] as i16, args[1] as i16) as i64,
         "sub_b980" => sub_b980(mem, args[0] as i16, args[1] as i16) as i64,
         "sub_6863" => sub_6863(mem, args[0] as usize, args[1] as i16) as i64,
         "sub_d5d1" => sub_d5d1(mem, args[0] as u16, args[1] as u16, args[2] as i16) as i64,
         "sub_6818" => sub_6818(mem, args[0] as usize, args[1] as i16) as i64,
+        "sub_0ee1b" => sub_0ee1b(
+            mem,
+            args[0] as usize,
+            args[1] as u16,
+            args[2] as u16,
+            args[3] as u16,
+        ) as i64,
+        "sub_2d8e4" => sub_2d8e4(
+            mem,
+            args[0] as u16,
+            args[1] as u16,
+            args[2] as usize,
+            args[3] as usize,
+            args[4] as u16,
+            args[5] as u16,
+        ) as i64,
+        "sub_3f5ec" => sub_3f5ec(mem, args[0] as usize, args[1] as usize, args[2] as u16) as i64,
+        "sub_0565b" => sub_0565b(mem) as i64,
+        "sub_05bb1" => sub_05bb1(mem, args[0] as usize) as i64,
+        "sub_06923" => sub_06923(mem, args[0] as u16, args[1] as u16) as i64,
+        "sub_6ae0" => sub_6ae0(mem, args[0] as u16, args[1] as u16) as i64,
+        "sub_6b61" => sub_6b61(mem, args[0] as u16, args[1] as u16) as i64,
+        "sub_6bb4" => sub_6bb4(mem) as i64,
+        "sub_07e2e" => sub_07e2e(mem, args[0] as i16, args[1] as i16) as i64,
+        "sub_096ea" => sub_096ea(mem) as i64,
+        "sub_09757" => sub_09757(mem) as i64,
+        "sub_129b6" => sub_129b6(mem, args[0] as i16) as i64,
+        "sub_14e65" => sub_14e65(mem, args[0] as usize, args[1] as usize) as i64,
+        "sub_33fdb" => sub_33fdb(mem) as i64,
+        "sub_34107" => sub_34107(mem) as i64,
+        "sub_34233" => sub_34233(mem) as i64,
+        "sub_0bac8" => sub_0bac8(mem, args[0] as usize, args[1] as i16, args[2] as i16) as i64,
+        "sub_33f57" => sub_33f57(mem, args[0] as u16, args[1] as u16) as i64,
+        "sub_34554" => sub_34554(
+            mem,
+            args[0] as u16,
+            args[1] as u16,
+            args[2] as u16,
+            args[3] as u16,
+        ) as i64,
+        "sub_1593a" => sub_1593a(mem, args[0] as u16, args[1] as u16) as i64,
+        "sub_35af6" => sub_35af6(mem, args[0] as u16, args[1] as u16) as i64,
+        "sub_3ed72" => sub_3ed72(mem, args[0] as u16, args[1] as u16) as i64,
+        "sub_23760" => sub_23760(mem, args[0] as u16, args[1] as u16) as i64,
         _ => return None,
     })
 }
@@ -101,6 +148,36 @@ pub fn run(name: &str, mem: &mut Mem, args: &[i64]) -> Option<i64> {
 /// Flat address of a word in the runtime data segment `4057`.
 const fn seg4057(off: usize) -> usize {
     0x4057 * 16 + off
+}
+
+const fn seg40ac(off: usize) -> usize {
+    0x40ac * 16 + off
+}
+
+const fn seg4a14(off: usize) -> usize {
+    0x4a14 * 16 + off
+}
+
+const fn seg513b(off: usize) -> usize {
+    0x513b * 16 + off
+}
+
+const fn seg516d(off: usize) -> usize {
+    0x516d * 16 + off
+}
+
+const fn seg3fe3(off: usize) -> usize {
+    0x3fe3 * 16 + off
+}
+
+#[inline]
+fn flat_to_far(flat: usize) -> (u16, u16) {
+    ((flat & 0xf) as u16, (flat >> 4) as u16)
+}
+
+#[inline]
+fn far_flat(off: u16, seg: u16) -> usize {
+    usize::from(seg) * 16 + usize::from(off)
 }
 
 /// `0x5c03` — viewport bounds test. Returns 1 iff `x` in `[left, left+width)` and
@@ -163,6 +240,176 @@ pub fn sub_0e2ab(mem: &Mem, category: u16) -> i16 {
     si
 }
 
+/// `0x0e259` — count non-zero word entries in the zero-delimited list pointed to
+/// by object field `+0x15`. Single zero words are delimiters; a zero at the
+/// current scan position terminates. Returns 0 for a null list pointer.
+pub fn sub_0e259(mem: &Mem, obj_flat: usize) -> i16 {
+    if (mem.r16(obj_flat + 0x15) | mem.r16(obj_flat + 0x17)) == 0 {
+        return 0;
+    }
+    let mut ptr = mem.r_far(obj_flat + 0x15);
+    let mut si: i16 = 0;
+    while mem.r16(ptr) != 0 {
+        ptr = ptr.wrapping_add(2);
+        si = si.wrapping_add(1);
+        if mem.r16(ptr) == 0 {
+            ptr = ptr.wrapping_add(2);
+        }
+    }
+    si
+}
+
+/// `0x0e2e3` — scan object field `+0x19` as a zero-delimited word list. Each
+/// word indexes the `40ae:0676` stride-10 table; count entries while table word
+/// `+0x6` is signed-`<= threshold`, stopping at the first greater score.
+pub fn sub_0e2e3(mem: &Mem, obj_flat: usize, threshold: i16) -> i16 {
+    if (mem.r16(obj_flat + 0x19) | mem.r16(obj_flat + 0x1b)) == 0 {
+        return 0;
+    }
+    let mut ptr = mem.r_far(obj_flat + 0x19);
+    if mem.r16(ptr) == 0 {
+        return 0;
+    }
+    let mut si: i16 = 0;
+    while mem.r16(ptr) != 0 {
+        let idx = mem.r16(ptr);
+        let entry = 0x40ae * 16 + 0x676 + usize::from(idx.wrapping_mul(10));
+        if (mem.r16(entry + 6) as i16) > threshold {
+            break;
+        }
+        si = si.wrapping_add(1);
+        while mem.r16(ptr) != 0 {
+            ptr = ptr.wrapping_add(2);
+        }
+        ptr = ptr.wrapping_add(2);
+    }
+    si
+}
+
+/// `0x0e35d` — return the word-position of a 1-based group in the
+/// zero-delimited list at object field `+0x19`. The delimiter after each group
+/// contributes one to the returned position for following groups.
+pub fn sub_0e35d(mem: &Mem, obj_flat: usize, target_group: i16) -> i16 {
+    if (mem.r16(obj_flat + 0x19) | mem.r16(obj_flat + 0x1b)) == 0 {
+        return 0;
+    }
+    let mut ptr = mem.r_far(obj_flat + 0x19);
+    if mem.r16(ptr) == 0 {
+        return 0;
+    }
+    let mut si: i16 = 0;
+    let mut di: i16 = 1;
+    while mem.r16(ptr) != 0 {
+        if di == target_group {
+            return si;
+        }
+        while mem.r16(ptr) != 0 {
+            si = si.wrapping_add(1);
+            ptr = ptr.wrapping_add(2);
+        }
+        si = si.wrapping_add(1);
+        di = di.wrapping_add(1);
+        ptr = ptr.wrapping_add(2);
+    }
+    0
+}
+
+/// `0x0ee1b` — append `node` to the tail of a doubly-linked list whose head far
+/// pointer is stored at `head_slot_flat`. ORs `flags` into `node+0xc`; if the
+/// list is empty, stores `node` as the head, otherwise patches tail.next and
+/// node.prev. Returns 0.
+pub fn sub_0ee1b(
+    mem: &mut Mem,
+    head_slot_flat: usize,
+    node_off: u16,
+    node_seg: u16,
+    flags: u16,
+) -> i16 {
+    let mut tail_off = mem.r16(head_slot_flat);
+    let mut tail_seg = mem.r16(head_slot_flat + 2);
+    let node = usize::from(node_seg) * 16 + usize::from(node_off);
+    let flag_word = mem.r16(node + 0x0c) | flags;
+    mem.w16(node + 0x0c, flag_word);
+    if (tail_off | tail_seg) != 0 {
+        loop {
+            let tail = usize::from(tail_seg) * 16 + usize::from(tail_off);
+            let next_off = mem.r16(tail);
+            let next_seg = mem.r16(tail + 2);
+            if (next_off | next_seg) == 0 {
+                mem.w16(node + 0x6, tail_seg);
+                mem.w16(node + 0x4, tail_off);
+                mem.w16(tail + 0x2, node_seg);
+                mem.w16(tail, node_off);
+                break;
+            }
+            tail_off = next_off;
+            tail_seg = next_seg;
+        }
+    } else {
+        mem.w16(head_slot_flat + 2, node_seg);
+        mem.w16(head_slot_flat, node_off);
+    }
+    0
+}
+
+/// `0x2d8e4` — compute two scaled coordinates from `4057` direction tables into
+/// caller-provided output words, then apply the original signed clamps. The
+/// high-y clamp intentionally writes `0x30` to the x output, matching the DOS
+/// routine exactly.
+pub fn sub_2d8e4(
+    mem: &mut Mem,
+    base_x: u16,
+    base_y: u16,
+    out_x: usize,
+    out_y: usize,
+    scale: u16,
+    idx: u16,
+) -> i16 {
+    let bx = idx.wrapping_shl(1);
+    let dx = mem.r16(seg4057(0x24 + usize::from(bx)));
+    let x = dx.wrapping_mul(scale).wrapping_add(base_x);
+    mem.w16(out_x, x);
+    let dy = mem.r16(seg4057(0x10 + usize::from(bx)));
+    let y = dy.wrapping_mul(scale).wrapping_add(base_y);
+    mem.w16(out_y, y);
+    if (mem.r16(out_x) as i16) >= 0x63 {
+        mem.w16(out_x, 0x62);
+    }
+    if (mem.r16(out_x) as i16) <= 0 {
+        mem.w16(out_x, 1);
+    }
+    if (mem.r16(out_y) as i16) >= 0x31 {
+        mem.w16(out_x, 0x30);
+    }
+    if (mem.r16(out_x) as i16) <= 0 {
+        mem.w16(out_x, 1);
+    }
+    0
+}
+
+/// `0x3f5ec` — bounded C-string copy. Scans at most `count` bytes of `src` for
+/// NUL, copies the scanned span (including NUL when found) to `dest`, and fills
+/// the remaining bytes with zero. Returns the destination far pointer as flat.
+pub fn sub_3f5ec(mem: &mut Mem, dest: usize, src: usize, count: u16) -> usize {
+    let count = usize::from(count);
+    let mut scanned = 0usize;
+    while scanned < count {
+        let b = mem.r8(src + scanned);
+        scanned += 1;
+        if b == 0 {
+            break;
+        }
+    }
+    for i in 0..scanned {
+        let b = mem.r8(src + i);
+        mem.w8(dest + i, b);
+    }
+    for i in scanned..count {
+        mem.w8(dest + i, 0);
+    }
+    dest
+}
+
 /// `0x6863` — linked-list search. Walks the far-pointer list from `head_flat`
 /// (next pointer at node `+0`), returning the flat address of the first node
 /// whose word `+0xe` equals `key`, or 0 if none. (Original returns the node's
@@ -202,6 +449,706 @@ pub fn sub_d5d1(mem: &mut Mem, dest_seg: u16, dest_off: u16, count: i16) -> i16 
         si += 1;
     }
     0
+}
+
+/// `0x0565b` — clear the 100x50 map grid. For each `si` in `0..100` and `di` in
+/// `0..50`, sets byte `+0` to `0x20` and ORs `1` into byte `+1` of the stride-2
+/// cell at `base + si*100 + di*2`, where `base = deref[4057:0x13b]`. Returns 0.
+pub fn sub_0565b(mem: &mut Mem) -> i16 {
+    let base = mem.r_far(seg4057(0x13b));
+    let mut si: i16 = 0;
+    while si < 0x64 {
+        let mut di: i16 = 0;
+        while di < 0x32 {
+            let cell = base
+                .wrapping_add((si as u16 as usize).wrapping_mul(0x64))
+                .wrapping_add((di as u16 as usize) * 2);
+            mem.w8(cell, 0x20);
+            let v = mem.r8(cell + 1) | 1;
+            mem.w8(cell + 1, v);
+            di += 1;
+        }
+        si += 1;
+    }
+    0
+}
+
+/// `0x05bb1` — actor on-screen visibility test. Reads bytes `+0x2b` (x) and
+/// `+0x2c` (y), zero-extended, from the far-ptr actor arg (`off`, `seg`).
+/// Returns 1 iff x in `[left, left+width)` and y in `[top, top+height)`, where
+/// left/width/top/height are the `4057` globals `+0x114`/`+0x0e`/`+0x116`/`+0x0c`.
+/// (`jl`/`jnl` are signed.)
+pub fn sub_05bb1(mem: &Mem, obj_flat: usize) -> i16 {
+    let x = i16::from(mem.r8(obj_flat + 0x2b));
+    let y = i16::from(mem.r8(obj_flat + 0x2c));
+    let left = mem.r16(seg4057(0x114)) as i16;
+    let width = mem.r16(seg4057(0x0e)) as i16;
+    let top = mem.r16(seg4057(0x116)) as i16;
+    let height = mem.r16(seg4057(0x0c)) as i16;
+    if x < left {
+        return 0;
+    }
+    if x >= left.wrapping_add(width) {
+        return 0;
+    }
+    if y < top {
+        return 0;
+    }
+    if y >= top.wrapping_add(height) {
+        return 0;
+    }
+    1
+}
+
+/// `0x06923` — insert a node at the head of the doubly-linked list whose head
+/// far pointer lives at `4057:0x131` (off) / `4057:0x133` (seg). Node layout:
+/// next far ptr at `+0`/`+2`, prev far ptr at `+4`/`+6`. Sets `node.next` = old
+/// head, `node.prev` = null, updates the head to `node`, and (if the old head
+/// was non-null) fixes the old head's `prev` back-link. The node far ptr is
+/// passed as (`off`, `seg`); a null node (both zero) is a no-op. Returns 0.
+pub fn sub_06923(mem: &mut Mem, node_off: u16, node_seg: u16) -> i16 {
+    if node_off == 0 && node_seg == 0 {
+        return 0;
+    }
+    let node_flat = usize::from(node_seg) * 16 + usize::from(node_off);
+    let head_off = mem.r16(seg4057(0x131));
+    let head_seg = mem.r16(seg4057(0x133));
+    // node.next = old head
+    mem.w16(node_flat + 2, head_seg);
+    mem.w16(node_flat, head_off);
+    // node.prev = null
+    mem.w16(node_flat + 6, 0);
+    mem.w16(node_flat + 4, 0);
+    // head = node
+    mem.w16(seg4057(0x133), node_seg);
+    mem.w16(seg4057(0x131), node_off);
+    // if old head was non-null, patch its prev back-link
+    if head_off == 0 && head_seg == 0 {
+        return 0;
+    }
+    let oldhead_flat = usize::from(head_seg) * 16 + usize::from(head_off);
+    mem.w16(oldhead_flat + 6, node_seg);
+    mem.w16(oldhead_flat + 4, node_off);
+    0
+}
+
+/// `0x6ae0` — doubly-linked-list insert-at-head. Given a node far pointer
+/// (`node_off:node_seg`), zeroes the node's status fields (`+0xe..+0x18`), links
+/// it in front of the current list head (head far ptr at `4057:0x123/0x125`),
+/// fixes the old head's back-pointer (`+0x4/+0x6`), stores the node as the new
+/// head, and increments the node count at `4057:0xfe`. A null node is a no-op.
+/// Returns 0.
+pub fn sub_6ae0(mem: &mut Mem, node_off: u16, node_seg: u16) -> i16 {
+    if node_off == 0 && node_seg == 0 {
+        return 0;
+    }
+    let node = usize::from(node_seg) * 16 + usize::from(node_off);
+    mem.w16(node + 0x10, 0);
+    mem.w16(node + 0x0e, 0);
+    mem.w16(node + 0x14, 0);
+    mem.w16(node + 0x12, 0);
+    mem.w16(node + 0x18, 0);
+    mem.w16(node + 0x16, 0);
+    let old_off = mem.r16(seg4057(0x123));
+    let old_seg = mem.r16(seg4057(0x125));
+    mem.w16(node + 0x2, old_seg);
+    mem.w16(node + 0x0, old_off);
+    mem.w16(node + 0x6, 0);
+    mem.w16(node + 0x4, 0);
+    if (mem.r16(node) | mem.r16(node + 2)) != 0 {
+        let old_head = mem.r_far(node);
+        mem.w16(old_head + 0x6, node_seg);
+        mem.w16(old_head + 0x4, node_off);
+    }
+    mem.w16(seg4057(0x125), node_seg);
+    mem.w16(seg4057(0x123), node_off);
+    let cnt = mem.r16(seg4057(0xfe));
+    mem.w16(seg4057(0xfe), cnt.wrapping_add(1));
+    0
+}
+
+/// `0x6b61` — status-flag bitmask for a node far pointer. Builds a mask from
+/// which duration/timer fields are non-zero: `+0x16|+0x18`→`0x1`,
+/// `+0x12|+0x14`→`0x10`, `+0xe|+0x10`→`0x100`, word `+0x1a`→`0x200`. Returns the
+/// mask.
+pub fn sub_6b61(mem: &Mem, node_off: u16, node_seg: u16) -> u16 {
+    let node = usize::from(node_seg) * 16 + usize::from(node_off);
+    let mut si: u16 = 0;
+    if (mem.r16(node + 0x16) | mem.r16(node + 0x18)) != 0 {
+        si |= 0x1;
+    }
+    if (mem.r16(node + 0x12) | mem.r16(node + 0x14)) != 0 {
+        si |= 0x10;
+    }
+    if (mem.r16(node + 0x0e) | mem.r16(node + 0x10)) != 0 {
+        si |= 0x100;
+    }
+    if mem.r16(node + 0x1a) != 0 {
+        si |= 0x200;
+    }
+    si
+}
+
+/// `0x6bb4` — mark every cell of the 100x50 status grid as active. Reads the
+/// grid far pointer at `4057:0x13b`, then for `si` in `0..100`, `di` in `0..50`
+/// sets bit 0 of the high byte of the 2-byte cell at offset `si*100 + di*2`
+/// (i.e. byte `+1`). Returns 0.
+pub fn sub_6bb4(mem: &mut Mem) -> i16 {
+    let grid_off = mem.r16(seg4057(0x13b));
+    let grid_seg = mem.r16(seg4057(0x13d));
+    let base = usize::from(grid_seg) * 16;
+    let mut si: u16 = 0;
+    while si < 0x64 {
+        let mut di: u16 = 0;
+        while di < 0x32 {
+            let off = grid_off
+                .wrapping_add(si.wrapping_mul(0x64))
+                .wrapping_add(di.wrapping_mul(2))
+                .wrapping_add(1);
+            let flat = base + usize::from(off);
+            let v = mem.r8(flat);
+            mem.w8(flat, v | 1);
+            di += 1;
+        }
+        si += 1;
+    }
+    0
+}
+
+/// `0x07e2e` — tile "flanked" test. Cell type = word `+0x6` at
+/// `deref[4057:0x108] + row*0x190 + col*8`. Returns 1 iff the cell at `(row,col)`
+/// is flanked by a type-3/8 pair either vertically (`row+1` and `row-1`) or
+/// horizontally (`col+1` and `col-1`), else 0.
+pub fn sub_07e2e(mem: &Mem, row: i16, col: i16) -> i16 {
+    let grid = mem.r_far(seg4057(0x108));
+    let ty = |r: i16, c: i16| -> u16 {
+        let cell = grid
+            .wrapping_add((r as u16 as usize).wrapping_mul(0x190))
+            .wrapping_add((c as u16 as usize) * 8);
+        mem.r16(cell + 6)
+    };
+    let a = ty(row.wrapping_add(1), col);
+    if a == 3 || a == 8 {
+        let b = ty(row.wrapping_sub(1), col);
+        if b == 3 || b == 8 {
+            return 1;
+        }
+    }
+    let c = ty(row, col.wrapping_add(1));
+    if c == 3 || c == 8 {
+        let d = ty(row, col.wrapping_sub(1));
+        if d == 3 || d == 8 {
+            return 1;
+        }
+    }
+    0
+}
+
+/// `0x096ea` — grid sweep: for `row` in `0..0x64`, `col` in `0..0x32`, if a cell's
+/// type word `+0x6` equals 6, set it to 2. Cell =
+/// `deref[4057:0x108] + row*0x190 + col*8`. Returns 0.
+pub fn sub_096ea(mem: &mut Mem) -> i16 {
+    let grid = mem.r_far(seg4057(0x108));
+    let mut si: i16 = 0;
+    while si < 0x64 {
+        let mut di: i16 = 0;
+        while di < 0x32 {
+            let cell = grid
+                .wrapping_add((si as u16 as usize).wrapping_mul(0x190))
+                .wrapping_add((di as u16 as usize) * 8);
+            if mem.r16(cell + 6) == 6 {
+                mem.w16(cell + 6, 2);
+            }
+            di += 1;
+        }
+        si += 1;
+    }
+    0
+}
+
+/// `0x09757` — grid sweep: for `row` in `1..0x63`, `col` in `1..0x31`, if a cell's
+/// type word `+0x6` equals 8, set it to 3. Cell =
+/// `deref[4057:0x108] + row*0x190 + col*8`. Returns 0.
+pub fn sub_09757(mem: &mut Mem) -> i16 {
+    let grid = mem.r_far(seg4057(0x108));
+    let mut si: i16 = 1;
+    while si < 0x63 {
+        let mut di: i16 = 1;
+        while di < 0x31 {
+            let cell = grid
+                .wrapping_add((si as u16 as usize).wrapping_mul(0x190))
+                .wrapping_add((di as u16 as usize) * 8);
+            if mem.r16(cell + 6) == 8 {
+                mem.w16(cell + 6, 3);
+            }
+            di += 1;
+        }
+        si += 1;
+    }
+    0
+}
+
+/// `0x129b6` — copy the visible 24-column by `rows` slice of the 100x50 map
+/// byte grid into the word buffer at `4a14:0xec6`, substituting `0x20` for
+/// cells beyond the map's right/bottom edge. If `5194:0x971 == 2`, it is a no-op.
+pub fn sub_129b6(mem: &mut Mem, rows: i16) -> i16 {
+    if mem.r16(0x5194 * 16 + 0x971) == 2 {
+        return 0;
+    }
+    let grid = mem.r_far(seg4057(0x13b));
+    let left = mem.r16(seg4057(0x114));
+    let top = mem.r16(seg4057(0x116));
+    let mut si: i16 = 0;
+    while si < rows {
+        let mut di: i16 = 0;
+        while di < 0x18 {
+            let x = left.wrapping_add(di as u16);
+            let y = top.wrapping_add(si as u16);
+            let value = if (x as i16) > 0x63 || (y as i16) > 0x31 {
+                0x20
+            } else {
+                let src = grid
+                    .wrapping_add(usize::from(x).wrapping_mul(0x64))
+                    .wrapping_add(usize::from(y).wrapping_mul(2));
+                u16::from(mem.r8(src))
+            };
+            let dst = seg4a14(0xec6)
+                .wrapping_add((di as u16 as usize).wrapping_mul(0x28))
+                .wrapping_add((si as u16 as usize).wrapping_mul(2));
+            mem.w16(dst, value);
+            di += 1;
+        }
+        si += 1;
+    }
+    0
+}
+
+/// `0x14e65` — resolve the first usable equipment/loadout slot for `actor`
+/// using the category/descriptor record referenced by `obj`. Returns the slot
+/// index, `0xffff` for an occupied terminal slot, or `0` when no mask bit matches.
+pub fn sub_14e65(mem: &Mem, actor: usize, obj: usize) -> u16 {
+    let cat = usize::from(mem.r8(obj + 0x13));
+    let entry_idx = usize::from(mem.r8(obj + 0x12));
+    let desc_idx = usize::from(mem.r8(obj + 0x0f));
+    let entry_base = mem
+        .r_far(0x40ae * 16 + 0x4187 + cat * 4)
+        .wrapping_add(entry_idx * 0x0b);
+    let desc_base = mem.r_far(entry_base + 0x05).wrapping_add(desc_idx * 0x21);
+    let mask = mem.r16(desc_base + 0x1d) & 0x03ff;
+    let loadout = mem.r_far(actor + 0x1c);
+    let mut di: u16 = 1;
+    let mut si: u16 = 0;
+    while (si as i16) < 0x0a {
+        if (mask & di) != 0 {
+            let table = seg4a14(0x3a + usize::from(si) * 4);
+            let slot_index = mem.r16(table);
+            let slot = loadout.wrapping_add(usize::from(slot_index).wrapping_mul(4));
+            if mem.r16(slot) | mem.r16(slot + 2) == 0 {
+                return slot_index;
+            }
+            let next = mem.r16(table + 2);
+            if next == 0 {
+                return 0xffff;
+            }
+            si = next;
+        } else {
+            di = di.wrapping_shl(1);
+            si = si.wrapping_add(1);
+        }
+    }
+    0
+}
+
+fn sub_requeue_by_pointer(
+    mem: &mut Mem,
+    src_head_off: usize,
+    src_count_off: usize,
+    dst_head_off: usize,
+    dst_count_off: usize,
+    cmp_field_off: usize,
+) -> i16 {
+    let mut cur_off = mem.r16(seg513b(src_head_off));
+    let mut cur_seg = mem.r16(seg513b(src_head_off + 2));
+    while (cur_off | cur_seg) != 0 {
+        let cur = far_flat(cur_off, cur_seg);
+        let next_off = mem.r16(cur);
+        let next_seg = mem.r16(cur + 2);
+
+        let mut found = false;
+        let mut active_off = mem.r16(seg4057(0x131));
+        let mut active_seg = mem.r16(seg4057(0x133));
+        while (active_off | active_seg) != 0 {
+            let active = far_flat(active_off, active_seg);
+            if mem.r16(active + cmp_field_off) == cur_off
+                && mem.r16(active + cmp_field_off + 2) == cur_seg
+            {
+                found = true;
+                break;
+            }
+            active_off = mem.r16(active);
+            active_seg = mem.r16(active + 2);
+        }
+
+        if !found {
+            if mem.r16(seg513b(src_head_off)) == cur_off
+                && mem.r16(seg513b(src_head_off + 2)) == cur_seg
+            {
+                mem.w16(seg513b(src_head_off), next_off);
+                mem.w16(seg513b(src_head_off + 2), next_seg);
+                if (next_off | next_seg) != 0 {
+                    let next = far_flat(next_off, next_seg);
+                    mem.w16(next + 6, 0);
+                    mem.w16(next + 4, 0);
+                }
+            } else {
+                let prev_off = mem.r16(cur + 4);
+                let prev_seg = mem.r16(cur + 6);
+                if (next_off | next_seg) != 0 {
+                    let next = far_flat(next_off, next_seg);
+                    mem.w16(next + 6, prev_seg);
+                    mem.w16(next + 4, prev_off);
+                }
+                let prev = far_flat(prev_off, prev_seg);
+                mem.w16(prev + 2, next_seg);
+                mem.w16(prev, next_off);
+            }
+
+            let src_count = mem.r16(seg513b(src_count_off));
+            mem.w16(seg513b(src_count_off), src_count.wrapping_sub(1));
+
+            let dst_off = mem.r16(seg513b(dst_head_off));
+            let dst_seg = mem.r16(seg513b(dst_head_off + 2));
+            mem.w16(cur + 2, dst_seg);
+            mem.w16(cur, dst_off);
+            if (dst_off | dst_seg) != 0 {
+                let dst = far_flat(dst_off, dst_seg);
+                mem.w16(dst + 6, cur_seg);
+                mem.w16(dst + 4, cur_off);
+            }
+            mem.w16(seg513b(dst_head_off + 2), cur_seg);
+            mem.w16(seg513b(dst_head_off), cur_off);
+            let dst_count = mem.r16(seg513b(dst_count_off));
+            mem.w16(seg513b(dst_count_off), dst_count.wrapping_add(1));
+        }
+
+        cur_off = next_off;
+        cur_seg = next_seg;
+    }
+    0
+}
+
+/// `0x33fdb` — move source-list nodes from `513b:0x1d4` to `513b:0x1d0` unless
+/// an active node in the `4057:0x131` list references them through field `+0x16`.
+pub fn sub_33fdb(mem: &mut Mem) -> i16 {
+    sub_requeue_by_pointer(mem, 0x1d4, 0x1b6, 0x1d0, 0x1dc, 0x16)
+}
+
+/// `0x34107` — sibling of [`sub_33fdb`], using source/destination slots
+/// `0x1cc`/`0x1c2` and active-node reference field `+0x12`.
+pub fn sub_34107(mem: &mut Mem) -> i16 {
+    sub_requeue_by_pointer(mem, 0x1cc, 0x1b2, 0x1c2, 0x1da, 0x12)
+}
+
+/// `0x34233` — sibling of [`sub_33fdb`], using source/destination slots
+/// `0x1c8`/`0x1be` and active-node reference field `+0x0e`.
+pub fn sub_34233(mem: &mut Mem) -> i16 {
+    sub_requeue_by_pointer(mem, 0x1c8, 0x1e, 0x1be, 0x1d8, 0x0e)
+}
+
+/// `0x0bac8` — detach a map-cell record from its linked list, update the
+/// per-tile pointer table at `40ac:0x12`, and clear the supplied record's prev
+/// link. The scan skips records whose word `+0xc` has bit 0 set.
+pub fn sub_0bac8(mem: &mut Mem, target: usize, row: i16, col: i16) -> i16 {
+    let mut cur = target;
+    while cur != 0 && (mem.r16(cur + 0x0c) & 1) != 0 {
+        cur = mem.r_far(cur);
+    }
+
+    let target_prev_off = mem.r16(target + 4);
+    let target_prev_seg = mem.r16(target + 6);
+    if (target_prev_off | target_prev_seg) != 0 {
+        let cur_next_off = mem.r16(cur);
+        let cur_next_seg = mem.r16(cur + 2);
+        let target_prev = far_flat(target_prev_off, target_prev_seg);
+        mem.w16(target_prev + 2, cur_next_seg);
+        mem.w16(target_prev, cur_next_off);
+    }
+
+    let cur_next_off = mem.r16(cur);
+    let cur_next_seg = mem.r16(cur + 2);
+    if (cur_next_off | cur_next_seg) != 0 {
+        let next = far_flat(cur_next_off, cur_next_seg);
+        mem.w16(next + 6, target_prev_seg);
+        mem.w16(next + 4, target_prev_off);
+    }
+
+    let grid = mem.r_far(seg4057(0x108));
+    let cell = grid
+        .wrapping_add((row as u16 as usize).wrapping_mul(0x190))
+        .wrapping_add((col as u16 as usize).wrapping_mul(8));
+    let tile = mem.r16(cell + 4);
+    let slot = mem
+        .r_far(seg40ac(0x12))
+        .wrapping_add(usize::from(tile).wrapping_mul(4));
+    let (target_off, target_seg) = flat_to_far(target);
+    if mem.r16(slot) == target_off && mem.r16(slot + 2) == target_seg {
+        mem.w16(slot + 2, cur_next_seg);
+        mem.w16(slot, cur_next_off);
+        if (cur_next_off | cur_next_seg) == 0 {
+            mem.w16(cell + 4, 0);
+        }
+    }
+
+    mem.w16(cur + 2, 0);
+    mem.w16(cur, 0);
+    mem.w16(target + 6, 0);
+    mem.w16(target + 4, 0);
+    0
+}
+
+/// `0x33f57` — walk a far-pointer chain, marking each unmarked node (`+0xc !=
+/// 0x80`) and moving it to the head at `513b:0x1c8`. The original stops before
+/// the first already-marked node, fixes old-head back-links, and increments
+/// `513b:0x1e` for every inserted node. Returns 0.
+pub fn sub_33f57(mem: &mut Mem, node_off: u16, node_seg: u16) -> i16 {
+    let mut off = node_off;
+    let mut seg = node_seg;
+    loop {
+        if (off | seg) == 0 {
+            return 0;
+        }
+        let node = far_flat(off, seg);
+        if mem.r16(node + 0x0c) == 0x80 {
+            return 0;
+        }
+
+        let next_off = mem.r16(node);
+        let next_seg = mem.r16(node + 2);
+        mem.w16(node + 0x0c, 0x80);
+
+        let old_off = mem.r16(seg513b(0x1c8));
+        let old_seg = mem.r16(seg513b(0x1ca));
+        mem.w16(node + 2, old_seg);
+        mem.w16(node, old_off);
+        if (old_off | old_seg) != 0 {
+            let old = far_flat(old_off, old_seg);
+            mem.w16(old + 6, seg);
+            mem.w16(old + 4, off);
+        }
+
+        mem.w16(seg513b(0x1ca), seg);
+        mem.w16(seg513b(0x1c8), off);
+        mem.w16(node + 6, 0);
+        mem.w16(node + 4, 0);
+        let count = mem.r16(seg513b(0x1e));
+        mem.w16(seg513b(0x1e), count.wrapping_add(1));
+
+        off = next_off;
+        seg = next_seg;
+    }
+}
+
+/// `0x34554` — remove `node` from a doubly-linked list and, if the far-pointer
+/// slot at `head_slot` currently points at that node, replace it with
+/// `node.next`. Clears `node.next`/`node.prev`. Returns 0.
+pub fn sub_34554(
+    mem: &mut Mem,
+    head_slot_off: u16,
+    head_slot_seg: u16,
+    node_off: u16,
+    node_seg: u16,
+) -> i16 {
+    let node = far_flat(node_off, node_seg);
+    let prev_off = mem.r16(node + 4);
+    let prev_seg = mem.r16(node + 6);
+    if (prev_off | prev_seg) != 0 {
+        let prev = far_flat(prev_off, prev_seg);
+        mem.w16(prev + 2, mem.r16(node + 2));
+        mem.w16(prev, mem.r16(node));
+    }
+
+    let next_off = mem.r16(node);
+    let next_seg = mem.r16(node + 2);
+    if (next_off | next_seg) != 0 {
+        let next = far_flat(next_off, next_seg);
+        mem.w16(next + 6, prev_seg);
+        mem.w16(next + 4, prev_off);
+    }
+
+    let head_slot = far_flat(head_slot_off, head_slot_seg);
+    if mem.r16(head_slot + 2) == node_seg && mem.r16(head_slot) == node_off {
+        mem.w16(head_slot + 2, next_seg);
+        mem.w16(head_slot, next_off);
+    }
+
+    mem.w16(node + 2, 0);
+    mem.w16(node, 0);
+    mem.w16(node + 6, 0);
+    mem.w16(node + 4, 0);
+    0
+}
+
+/// `0x1593a` — remove a node from the list whose head lives at `4057:0x13f`.
+/// Patches neighboring next/prev links, advances the global head when removing
+/// it, clears the node links, and returns 0.
+pub fn sub_1593a(mem: &mut Mem, node_off: u16, node_seg: u16) -> i16 {
+    let node = far_flat(node_off, node_seg);
+    let prev_off = mem.r16(node + 4);
+    let prev_seg = mem.r16(node + 6);
+    if (prev_off | prev_seg) != 0 {
+        let prev = far_flat(prev_off, prev_seg);
+        mem.w16(prev + 2, mem.r16(node + 2));
+        mem.w16(prev, mem.r16(node));
+    }
+
+    if mem.r16(seg4057(0x141)) == node_seg && mem.r16(seg4057(0x13f)) == node_off {
+        mem.w16(seg4057(0x141), mem.r16(node + 2));
+        mem.w16(seg4057(0x13f), mem.r16(node));
+    }
+
+    let next_off = mem.r16(node);
+    let next_seg = mem.r16(node + 2);
+    if (next_off | next_seg) != 0 {
+        let next = far_flat(next_off, next_seg);
+        mem.w16(next + 6, prev_seg);
+        mem.w16(next + 4, prev_off);
+    }
+
+    mem.w16(node + 6, 0);
+    mem.w16(node + 4, 0);
+    mem.w16(node + 2, 0);
+    mem.w16(node, 0);
+    0
+}
+
+/// `0x35af6` — collect the target object plus up to 23 list nodes whose
+/// `+0xc/+0xe` reference points at it. Each collected node has `+0x10/+0x12`
+/// cleared and its far pointer is written into the `516d:0x1a8` table, followed
+/// by a null terminator. Returns the number of collected pointers.
+pub fn sub_35af6(mem: &mut Mem, target_off: u16, target_seg: u16) -> i16 {
+    fn store(mem: &mut Mem, idx: u16, off: u16, seg: u16) {
+        let slot = seg516d(0x1a8 + usize::from(idx) * 4);
+        mem.w16(slot + 2, seg);
+        mem.w16(slot, off);
+    }
+
+    let mut si: u16 = 0;
+    store(mem, si, target_off, target_seg);
+    si = si.wrapping_add(1);
+    let target = far_flat(target_off, target_seg);
+    mem.w16(target + 0x12, 0);
+    mem.w16(target + 0x10, 0);
+
+    let mut off = mem.r16(seg4057(0x13f));
+    let mut seg = mem.r16(seg4057(0x141));
+    while (off | seg) != 0 {
+        let node = far_flat(off, seg);
+        if mem.r16(node + 0x0e) == target_seg && mem.r16(node + 0x0c) == target_off {
+            store(mem, si, off, seg);
+            si = si.wrapping_add(1);
+            mem.w16(node + 0x12, 0);
+            mem.w16(node + 0x10, 0);
+        }
+        if si == 0x18 {
+            break;
+        }
+        let next_off = mem.r16(node);
+        let next_seg = mem.r16(node + 2);
+        off = next_off;
+        seg = next_seg;
+    }
+
+    store(mem, si, 0, 0);
+    si as i16
+}
+
+/// `0x3ed72` — DOS environment-style lookup. Given a null-terminated key,
+/// searches the far-pointer table referenced by `3fe3:0x71` for `KEY=value` and
+/// returns a flat pointer to the first byte after `=`, or 0 if not found.
+pub fn sub_3ed72(mem: &Mem, key_off: u16, key_seg: u16) -> usize {
+    if (key_off | key_seg) == 0 {
+        return 0;
+    }
+    let key = far_flat(key_off, key_seg);
+    let first = mem.r8(key);
+    let mut len = 0usize;
+    while mem.r8(key + len) != 0 {
+        len += 1;
+    }
+    if len == 0 {
+        return 0;
+    }
+
+    let mut table_off = mem.r16(seg3fe3(0x71));
+    let table_seg = mem.r16(seg3fe3(0x73));
+    if (table_off | table_seg) == 0 {
+        return 0;
+    }
+    loop {
+        let entry_slot = far_flat(table_off, table_seg);
+        let cand_off = mem.r16(entry_slot);
+        let cand_seg = mem.r16(entry_slot + 2);
+        if (cand_off | cand_seg) == 0 {
+            return 0;
+        }
+        let cand = far_flat(cand_off, cand_seg);
+        let cand_first = mem.r8(cand);
+        if cand_first == 0 {
+            return 0;
+        }
+        if cand_first == first && mem.r8(cand + len) == b'=' {
+            let mut equal = true;
+            for i in 0..len {
+                if mem.r8(key + i) != mem.r8(cand + i) {
+                    equal = false;
+                    break;
+                }
+            }
+            if equal {
+                return cand + len + 1;
+            }
+        }
+        table_off = table_off.wrapping_add(4);
+    }
+}
+
+/// `0x23760` — cell effect score. Looks up a cell's object-list bucket through
+/// `4057:0x108` and the `40ac:0x12` table, adds the first list node's `+0x12`
+/// whose code at `+0x8` is `0x25`, then adds a depth bonus based on `4057:0x120`.
+pub fn sub_23760(mem: &Mem, row: u16, col: u16) -> u16 {
+    let grid = mem.r_far(seg4057(0x108));
+    let cell = grid
+        .wrapping_add(usize::from(row.wrapping_mul(0x190)))
+        .wrapping_add(usize::from(col.wrapping_mul(8)));
+    let bucket = mem.r16(cell + 4).wrapping_mul(4);
+
+    let table_base_off = mem.r16(seg40ac(0x12));
+    let table_base_seg = mem.r16(seg40ac(0x14));
+    let entry = far_flat(table_base_off.wrapping_add(bucket), table_base_seg);
+    let mut off = mem.r16(entry);
+    let mut seg = mem.r16(entry + 2);
+    let mut si: u16 = 0;
+    while (off | seg) != 0 {
+        let node = far_flat(off, seg);
+        if mem.r16(node + 8) == 0x25 {
+            si = si.wrapping_add(mem.r16(node + 0x12));
+            break;
+        }
+        off = mem.r16(node);
+        seg = mem.r16(node + 2);
+    }
+
+    let depth = mem.r16(seg4057(0x120)) as i16;
+    if depth < 7 {
+        si = si.wrapping_add(0x64);
+    } else if depth < 0x0c {
+        si = si.wrapping_add(0x4b);
+    } else if depth < 0x11 {
+        si = si.wrapping_add(0x32);
+    } else {
+        si = si.wrapping_add(0x19);
+    }
+    si
 }
 
 #[cfg(test)]
