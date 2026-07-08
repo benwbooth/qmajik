@@ -1,3 +1,16 @@
+## Item-name output-diff: mechanism PROVEN (Task #31 progress)
+
+Located + drove the item-name/description builder (0x0d5f5 = 0d01:05e5): it
+builds the display name into a fixed buffer at 40ae:0x42ea (flat 0x44dca) and
+returns a far ptr to it. tools/probe_itemname.py sets an item (kind at +0x12,
+child effects at +0x14) and reads the captured name. WORKS - produced real names
+across kinds: corpse, ickey fungus, cactus, floor, wall, paneled door, downstairs,
+upstairs, broken stick, pile of rubble, touch stone, Garnet gem, copper coin,
+trap, ... So the presentation output-diff is buildable (not just play-tested):
+a full pass would sweep all kinds + material/enchant/condition child effects and
+diff against the port's Item::display_name. Mechanism proven; full comparison is
+a multi-turn build (map ~100 kinds + child-effect variants to port items).
+
 ## Orchestrator/presentation scenario-diff: attempted, findings
 
 Attempted the melee-orchestrator scenario-diff (0x2ade5): it GATES damage on
