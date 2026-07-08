@@ -639,21 +639,29 @@ def listsearch_gen(lcg):
     return {"n": n, "keys": keys, "target": keys[pick] if pick < n else 50}
 
 
-def listsearch_setup(inp):
+def listsearch_setup(inp, key_off=0xE):
     writes = []
     for i in range(inp["n"]):
         node = LIST_BASE + i * 0x100
         nxt_off, nxt_seg = (((i + 1) * 0x100), 0x6200) if i + 1 < inp["n"] else (0, 0)
-        writes += _w16(node, nxt_off) + _w16(node + 2, nxt_seg) + _w16(node + 0xE, inp["keys"][i])
+        writes += _w16(node, nxt_off) + _w16(node + 2, nxt_seg) + _w16(node + key_off, inp["keys"][i])
     return writes
 
 
-def listsearch_original(orc, inp):
+def listsearch_original_at(orc, inp, flat, key_off):
     orc.reset()
-    for off, byte in listsearch_setup(inp):
+    for off, byte in listsearch_setup(inp, key_off):
         orc.w8(off, byte)
-    ax, dx = orc.call_far(0x6863, [0x0000, 0x6200, inp["target"] & 0xFFFF], cs=0x41D)
+    ax, dx = orc.call_far(flat, [0x0000, 0x6200, inp["target"] & 0xFFFF], cs=0x41D)
     return [dx * 16 + ax]
+
+
+def listsearch_original(orc, inp):
+    return listsearch_original_at(orc, inp, 0x6863, 0xE)
+
+
+def listsearch8_original(orc, inp):
+    return listsearch_original_at(orc, inp, 0x6818, 0x8)
 
 
 # --- 0xd5d1 zero-fill count bytes (self-contained WRITE) ---
@@ -755,6 +763,17 @@ DESCRIPTORS = [
             "writes": listsearch_setup(inp),
         },
         "run_original": listsearch_original,
+    },
+    {
+        "name": "linked-list search by +0x8 (0x6818) [1:1 parity/mem, far-ptr ret]",
+        "parity": True,
+        "gen": listsearch_gen,
+        "mem_row": lambda inp: {
+            "fn": "sub_6818",
+            "args": [LIST_BASE, inp["target"] & 0xFFFF],
+            "writes": listsearch_setup(inp, 0x8),
+        },
+        "run_original": listsearch8_original,
     },
     {
         "name": "zero-fill count bytes (0xd5d1) [1:1 parity/mem, WRITE]",

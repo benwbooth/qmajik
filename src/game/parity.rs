@@ -93,6 +93,7 @@ pub fn run(name: &str, mem: &mut Mem, args: &[i64]) -> Option<i64> {
         "sub_b980" => sub_b980(mem, args[0] as i16, args[1] as i16) as i64,
         "sub_6863" => sub_6863(mem, args[0] as usize, args[1] as i16) as i64,
         "sub_d5d1" => sub_d5d1(mem, args[0] as u16, args[1] as u16, args[2] as i16) as i64,
+        "sub_6818" => sub_6818(mem, args[0] as usize, args[1] as i16) as i64,
         _ => return None,
     })
 }
@@ -170,6 +171,19 @@ pub fn sub_6863(mem: &Mem, head_flat: usize, key: i16) -> usize {
     let mut ptr = head_flat;
     while ptr != 0 {
         if mem.r16(ptr + 0xe) == key as u16 {
+            return ptr;
+        }
+        ptr = mem.r_far(ptr);
+    }
+    0
+}
+
+/// `0x6818` — linked-list search by field `+0x8` (cf. [`sub_6863`], `+0xe`).
+/// Returns the flat address of the first node with `[node+0x8] == key`, else 0.
+pub fn sub_6818(mem: &Mem, head_flat: usize, key: i16) -> usize {
+    let mut ptr = head_flat;
+    while ptr != 0 {
+        if mem.r16(ptr + 0x8) == key as u16 {
             return ptr;
         }
         ptr = mem.r_far(ptr);
