@@ -9,7 +9,8 @@
 //! `difftest.py` descriptor (e.g. `[return, new_seed]`).
 
 use crate::game::combat::{
-    resolve_attack_turn_delay_divisor, AttackTurnDelayItem, AttackTurnDelayLoadout,
+    melee_hit_chance_breakdown, resolve_attack_turn_delay_divisor, AttackTurnDelayItem,
+    AttackTurnDelayLoadout, MeleeAttackLoadout, MeleeHitAttemptContext,
 };
 use crate::game::rng::{one_to_inclusive, Rng};
 
@@ -64,6 +65,32 @@ pub fn dispatch(name: &str, a: &[u64]) -> Vec<u64> {
             let children = a[2..].chunks_exact(2).map(|c| (c[0] as u16, c[1] as i16));
             let sum = crate::game::runtime::effect_score_child_sum(base, code, children);
             vec![sum.max(3) as u64]
+        }
+        // Melee hit-chance clamped threshold (`34f9:00dd` / 0x3506D):
+        // (to_hit, atk_combat, def_combat, def_status) -> clamped threshold.
+        // Empty loadout, mutually visible, no vulnerability/avoidance/flag30.
+        "hit_threshold" => {
+            let ctx = MeleeHitAttemptContext {
+                attacker_record_index: 0,
+                attacker_is_current_actor: false,
+                defender_flags_2d: 0,
+                defender_flags_30: 0,
+                defender_turn_delay: 0,
+                defender_vulnerability: None,
+                attacker_to_hit_score: a[0] as i16,
+                attack_loadout: MeleeAttackLoadout {
+                    primary_hand: None,
+                    secondary_hand: None,
+                },
+                attacker_combat_power_score: a[1] as i16,
+                defender_combat_power_score: a[2] as i16,
+                defender_status_hit_modifier_score: a[3] as i16,
+                combatants_visible_to_each_other: true,
+                defender_visible_to_current_actor: true,
+                defender_avoidance_effect_magnitude: None,
+            };
+            let bd = melee_hit_chance_breakdown(&ctx);
+            vec![bd.clamped_hit_threshold as u64]
         }
         _ => Vec::new(),
     }

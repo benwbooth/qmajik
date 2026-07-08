@@ -51,6 +51,23 @@ big combat orchestrators (each covers many inline helpers at once):
 
 Each is a focused ~1-hour adapter; done with fresh context, one per turn.
 
+### Hit-attempt (0x3506D) — fully mapped, port side built, original side pending
+
+- Port `portrun.rs "hit_threshold"` (built): builds `MeleeHitAttemptContext`
+  from (to_hit, atk_combat, def_combat, def_status), empty loadout, visible,
+  no vuln/avoidance/flag30 → returns `clamped_hit_threshold`.
+- effect_score arg order (verified): `push base; push code; push actor_seg;
+  push actor_off` → at stub entry code=[sp+8], actor=[sp+6]*16+[sp+4].
+- Skip-branch: `find_child(0x4b)` found → si=91; else `find_child(0x4a)` found
+  → si=91; else compute. Stub find_child → 0 (both null) for the compute path.
+- Threshold accumulates in si: to_hit(0x408) + item(0x41d:1753→stub 0) +
+  atk(0x41e attacker) − def(0x41e defender) + status(0x411 defender) + unseen
+  (0x14 if visibility 0x41d:0xea1 returns 0) − avoidance. Clamp: ≤5→6, >95→95.
+- Predicate: `hit iff one_to(100) < clamped_threshold`. Pin T by: stub one_to
+  → R; original hits at R=T−1, misses at R=T.
+- Remaining: stub effect_score (key by actor+code), find_child→0, 0x41d:1753→0,
+  0x41d:0xea1→visible, one_to→R; set up attacker/defender actors; diff.
+
 ## Process to verify one function
 
 1. Pick the next target from `function-census.md` (highest in-degree first).
