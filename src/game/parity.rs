@@ -2445,6 +2445,62 @@ pub fn sub_0b9b3(mem: &mut Mem, row: i16, col: i16) -> i16 {
     0
 }
 
+/// `0x07f04` — carve a random rectangle around `(row,col)`: clear each cell
+/// via [`sub_0b9b3`], and with low probability (when depth allows) paint
+/// interior cells type `8` via [`sub_0ba4e`]. Uses [`sub_3f00e`] for RNG.
+/// Returns 1 if any cleared cell had type `2`, else 0.
+pub fn sub_07f04(mem: &mut Mem, row: i16, col: i16) -> i16 {
+    let r0 = sub_3f00e(mem) as i16;
+    let depth = mem.r16(seg4057(0x120)) as i16;
+    let flag = if (r0 % 0x1e) < depth { 1i16 } else { 0 };
+
+    let mut hi_row = (sub_3f00e(mem) as i16 % 7) + row + 2;
+    if hi_row >= 0x62 {
+        hi_row = 0x62;
+    }
+    let mut lo_row = row + (-2i16) - (sub_3f00e(mem) as i16 % 7);
+    if lo_row <= 0 {
+        lo_row = 1;
+    }
+
+    let mut hi_col = (sub_3f00e(mem) as i16 % 7) + col + 2;
+    if hi_col >= 0x30 {
+        hi_col = 0x30;
+    }
+    let mut lo_col = col + (-2i16) - (sub_3f00e(mem) as i16 % 7);
+    if lo_col <= 0 {
+        lo_col = 1;
+    }
+
+    let mut saw_type2 = 0i16;
+    let mut si = lo_row;
+    while si <= hi_row {
+        let mut di = lo_col;
+        while di <= hi_col {
+            let grid = mem.r_far(seg4057(0x108));
+            let cell = grid
+                .wrapping_add((si as u16 as usize).wrapping_mul(0x190))
+                .wrapping_add((di as u16 as usize) * 8);
+            if mem.r16(cell + 6) == 2 {
+                saw_type2 = 1;
+            }
+            sub_0b9b3(mem, si, di);
+            if flag == 1
+                && si > lo_row
+                && si < hi_row
+                && di > lo_col
+                && di < hi_col
+                && (sub_3f00e(mem) as i16 % 0xa) < 1
+            {
+                sub_0ba4e(mem, si, di, 8);
+            }
+            di = di.wrapping_add(1);
+        }
+        si = si.wrapping_add(1);
+    }
+    saw_type2
+}
+
 
 /// `0x23760` — cell effect score. Looks up a cell's object-list bucket through
 /// `4057:0x108` and the `40ac:0x12` table, adds the first list node's `+0x12`
