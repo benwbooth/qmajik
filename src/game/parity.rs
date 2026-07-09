@@ -2840,31 +2840,33 @@ pub fn sub_08de5(mem: &mut Mem, row: i16, col: i16) -> i16 {
                 if mem.r16(cell + 6) != 2 {
                     sub_0b9b3(mem, rr, cc);
                 }
+            }
 
-                if flag_extra != 0 {
-                    let mut painted = 0i16;
-                    while painted < 2 {
-                        let mut dir = sub_07a53(mem, 9) as i16;
+            // Extra neighbor paints run for every in-bounds cell when enabled
+            // (not only on-shape cells) — matches fall-through to 0x8f9d.
+            if flag_extra != 0 {
+                let mut painted = 0i16;
+                while painted < 2 {
+                    let mut dir = sub_07a53(mem, 9) as i16;
+                    while dir == 5 {
+                        dir = sub_07a53(mem, 9) as i16;
+                    }
+                    loop {
+                        let bx = (dir as u16).wrapping_mul(2);
+                        let nc = (mem.r16(seg4057(0x10 + usize::from(bx))) as i16)
+                            .wrapping_add(cc);
+                        let nr = (mem.r16(seg4057(0x24 + usize::from(bx))) as i16)
+                            .wrapping_add(rr);
+                        if sub_09854(nr, nc) != 0 {
+                            sub_0b9b3(mem, nr, nc);
+                            break;
+                        }
+                        dir = sub_07a53(mem, 9) as i16;
                         while dir == 5 {
                             dir = sub_07a53(mem, 9) as i16;
                         }
-                        loop {
-                            let bx = (dir as u16).wrapping_mul(2);
-                            let nc = (mem.r16(seg4057(0x10 + usize::from(bx))) as i16)
-                                .wrapping_add(cc);
-                            let nr = (mem.r16(seg4057(0x24 + usize::from(bx))) as i16)
-                                .wrapping_add(rr);
-                            if sub_09854(nr, nc) != 0 {
-                                sub_0b9b3(mem, nr, nc);
-                                break;
-                            }
-                            dir = sub_07a53(mem, 9) as i16;
-                            while dir == 5 {
-                                dir = sub_07a53(mem, 9) as i16;
-                            }
-                        }
-                        painted = painted.wrapping_add(1);
                     }
+                    painted = painted.wrapping_add(1);
                 }
             }
 
