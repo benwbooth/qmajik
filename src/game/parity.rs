@@ -414,6 +414,13 @@ pub fn run(name: &str, mem: &mut Mem, args: &[i64]) -> Option<i64> {
             args[2] as u16,
             args[3] as u16,
         ) as i64,
+        "sub_0b27c" => sub_0b27c(
+            mem,
+            args[0] as i16,
+            args[1] as i16,
+            args[2] as u16,
+            args[3] as u16,
+        ) as i64,
         "sub_3f00e" => sub_3f00e(mem) as i64,
         "sub_07a53" => sub_07a53(mem, args[0] as u16) as i64,
         "sub_05923" => sub_05923(
@@ -680,6 +687,83 @@ pub fn sub_0b0ee(mem: &mut Mem, row: i16, col: i16, obj_off: u16, obj_seg: u16) 
         .wrapping_add((row as u16 as usize).wrapping_mul(0x64))
         .wrapping_add((col as u16 as usize) * 2);
     mem.w8(entry + 1, mem.r8(entry + 1) | 1);
+    0
+}
+
+/// `0x0b27c` — attach object to cell's terrain/object list (`cell+0` /
+/// `40ac:0xa`), stamp `+0xd/+0xe` coords on the chain, then [`sub_073f3`]`(…, 0x3f0)`.
+/// Returns 0. Fixtures keep a free slot so `7afe` is skipped.
+pub fn sub_0b27c(mem: &mut Mem, row: i16, col: i16, obj_off: u16, obj_seg: u16) -> i16 {
+    if (obj_off | obj_seg) == 0 {
+        return 0;
+    }
+    let tab = mem.r_far(seg4057(0x13b));
+    let fog = tab
+        .wrapping_add((row as u16 as usize).wrapping_mul(0x64))
+        .wrapping_add((col as u16 as usize) * 2);
+    mem.w8(fog + 1, mem.r8(fog + 1) | 1);
+
+    let grid = mem.r_far(seg4057(0x108));
+    let cell = grid
+        .wrapping_add((row as u16 as usize).wrapping_mul(0x190))
+        .wrapping_add((col as u16 as usize) * 8);
+    let table = mem.r_far(seg40ac(0xa));
+
+    if mem.r16(cell) == 0 {
+        let mut si: u16 = 1;
+        loop {
+            let slot = table.wrapping_add(usize::from(si.wrapping_mul(4)));
+            if (mem.r16(slot) | mem.r16(slot + 2)) == 0 {
+                break;
+            }
+            if si >= 0x12b {
+                break;
+            }
+            si = si.wrapping_add(1);
+        }
+        if si < 0x12b {
+            mem.w16(cell, si);
+            let slot = table.wrapping_add(usize::from(si.wrapping_mul(4)));
+            mem.w16(slot + 2, obj_seg);
+            mem.w16(slot, obj_off);
+            // stamp coords on whole chain
+            let mut walk = far_flat(obj_off, obj_seg);
+            while walk != 0 {
+                mem.w8(walk + 0xd, row as u8);
+                mem.w8(walk + 0xe, col as u8);
+                walk = mem.r_far(walk);
+            }
+        }
+        // else 7afe — fixtures avoid
+    } else {
+        // stamp coords on new chain, prepend onto existing head
+        let mut walk = far_flat(obj_off, obj_seg);
+        loop {
+            mem.w8(walk + 0xd, row as u8);
+            mem.w8(walk + 0xe, col as u8);
+            let n = mem.r_far(walk);
+            if n == 0 {
+                break;
+            }
+            walk = n;
+        }
+        let bucket = mem.r16(cell).wrapping_mul(4);
+        let slot = table.wrapping_add(usize::from(bucket));
+        let old_off = mem.r16(slot);
+        let old_seg = mem.r16(slot + 2);
+        mem.w16(slot + 2, obj_seg);
+        mem.w16(slot, obj_off);
+        mem.w16(walk + 2, old_seg);
+        mem.w16(walk, old_off);
+        if (old_off | old_seg) != 0 {
+            let old = far_flat(old_off, old_seg);
+            // walk was last of new chain; its far is (obj end)
+            let (end_off, end_seg) = flat_to_far(walk);
+            mem.w16(old + 6, end_seg);
+            mem.w16(old + 4, end_off);
+        }
+    }
+    let _ = sub_073f3(mem, far_flat(obj_off, obj_seg), 0x3f0);
     0
 }
 

@@ -5046,6 +5046,90 @@ def b0_original(orc, inp):
     return [ax & 0xFFFF] + [orc.r8(off) for off in b0_reads(inp)]
 
 
+# --- 0x0b27c attach to cell+0 list + 73f3 ---
+B27_GRID = 0x60000
+B27_TAB = 0x78000
+B27_FOG = 0x79000
+B27_OBJ = 0x7A000
+B27_OLD = 0x7A100
+B27_CAT = 0x7A200
+B27_DESC = 0x7A300
+
+
+def b27_gen(lcg):
+    return {
+        "row": lcg.range(2, 0x20),
+        "col": lcg.range(2, 0x18),
+        "empty": lcg.range(0, 1),
+        "free_si": 1 + lcg.range(0, 4),
+    }
+
+
+def b27_setup(inp):
+    b4057 = 0x4057 * 16
+    b40ac = 0x40AC * 16
+    b40ae = 0x40AE * 16
+    w = []
+    w += _w16(b4057 + 0x108, B27_GRID & 0xF) + _w16(b4057 + 0x10A, B27_GRID >> 4)
+    w += _w16(b40ac + 0x0A, B27_TAB & 0xF) + _w16(b40ac + 0x0C, B27_TAB >> 4)
+    w += _w16(b4057 + 0x13B, B27_FOG & 0xF) + _w16(b4057 + 0x13D, B27_FOG >> 4)
+    # 73f3 tables: cat0 -> B27_CAT, entry[+5] -> B27_DESC
+    w += _w16(b40ae + 0x4187, B27_CAT & 0xF) + _w16(b40ae + 0x4189, B27_CAT >> 4)
+    w += _w16(B27_CAT + 0x5, B27_DESC & 0xF) + _w16(B27_CAT + 0x7, B27_DESC >> 4)
+    w += _w16(B27_DESC + 0x1F, 0)  # not one-shot
+    cell = B27_GRID + inp["row"] * 0x190 + inp["col"] * 8
+    for i in range(1, 8):
+        slot = B27_TAB + i * 4
+        if inp["empty"] and i == inp["free_si"]:
+            w += _w16(slot, 0) + _w16(slot + 2, 0)
+        elif inp["empty"] and i < inp["free_si"]:
+            w += _w16(slot, 1) + _w16(slot + 2, 1)
+        else:
+            w += _w16(slot, 0) + _w16(slot + 2, 0)
+    if inp["empty"]:
+        w += _w16(cell, 0)
+    else:
+        w += _w16(cell, 2)
+        slot = B27_TAB + 2 * 4
+        w += _w16(slot, B27_OLD & 0xF) + _w16(slot + 2, B27_OLD >> 4)
+        w += _w16(B27_OLD, 0) + _w16(B27_OLD + 2, 0)
+        w += _w16(B27_OLD + 4, 0) + _w16(B27_OLD + 6, 0)
+        w += [(B27_OLD + 0x0D, 0), (B27_OLD + 0x0E, 0)]
+    # new object: +0xa==0 so 7321 never takes callback; +0xe != 0x3f0
+    w += _w16(B27_OBJ, 0) + _w16(B27_OBJ + 2, 0)
+    w += _w16(B27_OBJ + 4, 0) + _w16(B27_OBJ + 6, 0)
+    w += _w16(B27_OBJ + 0xA, 0) + _w16(B27_OBJ + 0xE, 1) + _w16(B27_OBJ + 0x10, 0)
+    w += [(B27_OBJ + 0x0F, 0), (B27_OBJ + 0x12, 0), (B27_OBJ + 0x13, 0)]
+    w += _w16(B27_OBJ + 0x14, 0) + _w16(B27_OBJ + 0x16, 0)
+    fog = B27_FOG + inp["row"] * 0x64 + inp["col"] * 2
+    w += [(fog + 1, 0)]
+    return w
+
+
+def b27_reads(inp):
+    cell = B27_GRID + inp["row"] * 0x190 + inp["col"] * 8
+    fog = B27_FOG + inp["row"] * 0x64 + inp["col"] * 2
+    r = [cell, cell + 1, fog + 1]
+    for i in range(1, 8):
+        slot = B27_TAB + i * 4
+        r += [slot + o for o in range(4)]
+    r += [B27_OBJ + o for o in range(0x18)]
+    r += [B27_OLD + o for o in range(0x10)]
+    return r
+
+
+def b27_original(orc, inp):
+    orc.reset()
+    for off, byte in b27_setup(inp):
+        orc.w8(off, byte)
+    ax, _dx = orc.call_far(
+        0x0B27C,
+        [inp["row"] & 0xFFFF, inp["col"] & 0xFFFF, B27_OBJ & 0xF, B27_OBJ >> 4],
+        cs=0x0AF5,
+    )
+    return [ax & 0xFFFF] + [orc.r8(off) for off in b27_reads(inp)]
+
+
 DESCRIPTORS = [
     {
         "name": "direction->keypad (41d:097d / 0x04B4D) [1:1 parity/mem]",
@@ -6344,6 +6428,18 @@ DESCRIPTORS = [
             "reads": b0_reads(inp),
         },
         "run_original": b0_original,
+    },
+    {
+        "name": "attach obj to cell+0 list (0x0b27c) [1:1 parity/mem, WRITE]",
+        "parity": True,
+        "gen": b27_gen,
+        "mem_row": lambda inp: {
+            "fn": "sub_0b27c",
+            "args": [inp["row"] & 0xFFFF, inp["col"] & 0xFFFF, B27_OBJ & 0xF, B27_OBJ >> 4],
+            "writes": b27_setup(inp),
+            "reads": b27_reads(inp),
+        },
+        "run_original": b27_original,
     },
 
     {
