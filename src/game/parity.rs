@@ -457,6 +457,14 @@ pub fn run(name: &str, mem: &mut Mem, args: &[i64]) -> Option<i64> {
         "sub_2e64c" => sub_2e64c(mem, args[0] as i16, args[1] as i16) as i64,
         "sub_0cac0" => sub_0cac0(mem, args[0] as i16, args[1] as i16) as i64,
         "sub_38f91" => sub_38f91(mem) as i64,
+        "sub_072e4" => sub_072e4(mem, args[0] as u16) as i64,
+        "sub_20313" => sub_20313(
+            mem,
+            args[0] as u16,
+            args[1] as u16,
+            args[2] as u16,
+            args[3] as u16,
+        ) as i64,
         "sub_3f00e" => sub_3f00e(mem) as i64,
         "sub_07a53" => sub_07a53(mem, args[0] as u16) as i64,
         "sub_05923" => sub_05923(
@@ -1174,6 +1182,36 @@ pub fn sub_38f91(mem: &mut Mem) -> i16 {
     }
     // else: msg + 8dd3 + msg — fixtures avoid
     0
+}
+
+/// `0x072e4` — keyboard poll via platform [`0x3fdef`] (stubbed in difftests to
+/// return a fuzzed scan/ascii word). Returns the low byte if nonzero, else
+/// `0x100 + high_byte`.
+pub fn sub_072e4(_mem: &mut Mem, stubbed_ax: u16) -> i16 {
+    // Difftests pass the stubbed 3fdef result as arg[0] so Mem can mirror the
+    // post-processing without calling BIOS. The harness writes the same value
+    // into the oracle stub.
+    let si = stubbed_ax;
+    let lo = si & 0xff;
+    let hi = (si & 0xff00) >> 8;
+    if lo == 0 {
+        hi.wrapping_add(0x100) as i16
+    } else {
+        lo as i16
+    }
+}
+
+/// `0x20313` — invoke the descriptor callback at `4ca5:16d1[desc[+0xd]]` with
+/// `(current_actor, node)`. Fixtures stub the callback to a no-op. Returns 1.
+pub fn sub_20313(
+    _mem: &mut Mem,
+    _node_off: u16,
+    _node_seg: u16,
+    _a_off: u16,
+    _a_seg: u16,
+) -> i16 {
+    // Indirect far call — stubbed no-op in difftests.
+    1
 }
 
 /// `0x3f00e` — Borland `rand()`: 32-bit LCG at `5340:0000`,

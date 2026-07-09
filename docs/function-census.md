@@ -25,12 +25,12 @@ detail (every entry) is in `function-census.csv`.
 | total function entries | 950 |
 | library (CRT/BGI, skip) | 491 |
 | **game-logic functions** | **459** |
-| — ported (in src) | 300 |
-| — RE'd only (docs, not ported) | 131 |
+| — ported (in src) | 302 |
+| — RE'd only (docs, not ported) | 143 |
 | — oracle-only | 6 |
-| — **gap** (no port/doc/oracle) | **22** |
+| — **gap** (no port/doc/oracle) | **8** |
 
-**Game-logic ported: 65.4%** · **understood: 95.2%**
+**Game-logic ported: 65.8%** · **understood: 98.3%**
 
 The ported→understood gap is the **wiring/translation backlog**: functions RE'd (or oracle-tested) but not yet a called Rust function.
 
@@ -38,35 +38,20 @@ The ported→understood gap is the **wiring/translation backlog**: functions RE'
 
 | flat | seg:off | called | size |
 |---|---|---|---|
-| 0x08d78 | 0000:8d78 | 2 | 91B |
-| 0x05f5e | 0000:5f5e | 1 | 50B |
-| 0x083e4 | 0000:83e4 | 1 | 100B |
-| 0x0c6ab | 0000:c6ab | 1 | 40B |
-| 0x0d058 | 0000:d058 | 1 | 50B |
-| 0x0de87 | 0000:de87 | 1 | 72B |
-| 0x0f29b | 0000:f29b | 1 | 139B |
-| 0x05959 | 0000:5959 | 0 | 141B |
-| 0x16436 | 1000:6436 | 0 | 256B |
-| 0x166dc | 1000:66dc | 0 | 236B |
-| 0x1aa13 | 1000:aa13 | 0 | 1231B |
-| 0x22123 | 2000:2123 | 0 | 192B |
-| 0x23a1d | 2000:3a1d | 0 | 54B |
-| 0x25167 | 2000:5167 | 0 | 44B |
-| 0x25193 | 2000:5193 | 0 | 208B |
-| 0x257fa | 2000:57fa | 0 | 44B |
-| 0x26fa2 | 2000:6fa2 | 0 | 371B |
-| 0x27115 | 2000:7115 | 0 | 371B |
-| 0x278e5 | 2000:78e5 | 0 | 44B |
-| 0x28688 | 2000:8688 | 0 | 1145B |
-| 0x2ceee | 2000:ceee | 0 | 139B |
-| 0x2d051 | 2000:d051 | 0 | 523B |
+| 0x2d963 | 2000:d963 | 0 | 376B |
+| 0x2e6a3 | 2000:e6a3 | 0 | 410B |
+| 0x301e7 | 3000:01e7 | 0 | 903B |
+| 0x305ce | 3000:05ce | 0 | 411B |
+| 0x30b71 | 3000:0b71 | 0 | 43B |
+| 0x31a0c | 3000:1a0c | 0 | 1164B |
+| 0x335ee | 3000:35ee | 0 | 283B |
+| 0x3ad5a | 3000:ad5a | 0 | 2207B |
 
 ## RE'd-but-not-ported by call frequency (wire these)
 
 | flat | seg:off | called | size |
 |---|---|---|---|
 | 0x3f4e3 | 3000:f4e3 | 71 | 47B |
-| 0x072e4 | 0000:72e4 | 33 | 61B |
 | 0x160e5 | 1000:60e5 | 27 | 849B |
 | 0x36be4 | 3000:6be4 | 21 | 296B |
 | 0x38d78 | 3000:8d78 | 15 | 91B |
@@ -90,3 +75,4 @@ The ported→understood gap is the **wiring/translation backlog**: functions RE'
 | 0x32991 | 3000:2991 | 4 | 1000B |
 | 0x37f71 | 3000:7f71 | 4 | 327B |
 | 0x38924 | 3000:8924 | 4 | 168B |
+| 0x3a0f3 | 3000:a0f3 | 4 | 381B |

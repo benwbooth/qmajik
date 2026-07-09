@@ -5603,6 +5603,58 @@ def f91_original(orc, inp):
     return [ax & 0xFFFF]
 
 
+def k72_gen(lcg):
+    return {"key": lcg.range(0, 0x1FF)}
+
+
+def k72_original(orc, inp):
+    orc.reset()
+
+    def kbd(_o):
+        orc.uc.reg_write(UC_X86_REG_AX, inp["key"] & 0xFFFF)
+
+    orc.stub_far(0x3FDE, 0x000F, kbd)
+    ax, _dx = orc.call_far(0x072E4, [], cs=0x41D)
+    return [ax & 0xFFFF]
+
+
+# --- 0x20313: descriptor callback dispatch (callback stubbed no-op) ---
+H313_NODE = 0x80000
+H313_CB = 0x80100  # stub target flat
+
+
+def h313_gen(lcg):
+    return {"key": lcg.range(0, 5)}
+
+
+def h313_setup(inp):
+    b4057 = 0x4057 * 16
+    b4ca5 = 0x4CA5 * 16
+    w = []
+    w += _w16(b4057 + 0x135, 0x100) + _w16(b4057 + 0x137, 0x7000)  # dummy actor
+    w += _w16(H313_NODE + 0x8, inp["key"] & 0x7FFF)
+    # descriptor at DS:4ca5 + key*0x21: word +0xd = callback index 0
+    desc_off = (inp["key"] & 0x7FFF) * 0x21
+    w += _w16(b4ca5 + desc_off + 0x0D, 0)
+    # callback table entry 0 at 4ca5:16d1 -> H313_CB
+    w += _w16(b4ca5 + 0x16D1, H313_CB & 0xF) + _w16(b4ca5 + 0x16D3, H313_CB >> 4)
+    return w
+
+
+def h313_original(orc, inp):
+    orc.reset()
+    orc.stub_far(H313_CB >> 4, H313_CB & 0xF, lambda _o: None)
+    for off, byte in h313_setup(inp):
+        orc.w8(off, byte)
+    # args: (actor_off, actor_seg, node_off, node_seg) — node is at bp+0xa
+    ax, _dx = orc.call_far(
+        0x20313,
+        [0x0100, 0x7000, H313_NODE & 0xF, H313_NODE >> 4],
+        cs=0x2031,
+    )
+    return [ax & 0xFFFF]
+
+
 DESCRIPTORS = [
     {
         "name": "direction->keypad (41d:097d / 0x04B4D) [1:1 parity/mem]",
@@ -5783,6 +5835,27 @@ DESCRIPTORS = [
             "writes": f91_setup(inp),
         },
         "run_original": f91_original,
+    },
+    {
+        "name": "keyboard poll post-process (0x072e4) [1:1 parity/mem]",
+        "parity": True,
+        "gen": k72_gen,
+        "mem_row": lambda inp: {
+            "fn": "sub_072e4",
+            "args": [inp["key"] & 0xFFFF],
+        },
+        "run_original": k72_original,
+    },
+    {
+        "name": "descriptor callback dispatch (0x20313) [1:1 parity/mem]",
+        "parity": True,
+        "gen": h313_gen,
+        "mem_row": lambda inp: {
+            "fn": "sub_20313",
+            "args": [0x0100, 0x7000, H313_NODE & 0xF, H313_NODE >> 4],
+            "writes": h313_setup(inp),
+        },
+        "run_original": h313_original,
     },
     {
         "name": "zero-fill count bytes (0xd5d1) [1:1 parity/mem, WRITE]",
