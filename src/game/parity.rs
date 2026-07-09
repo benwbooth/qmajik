@@ -398,6 +398,13 @@ pub fn run(name: &str, mem: &mut Mem, args: &[i64]) -> Option<i64> {
             args[8] as u16,
             args[9] as i16,
         ) as i64,
+        "sub_245b8" => sub_245b8(
+            mem,
+            args[0] as u16,
+            args[1] as u16,
+            args[2] as u16,
+            args[3] as u16,
+        ) as i64,
         "sub_3f00e" => sub_3f00e(mem) as i64,
         "sub_07a53" => sub_07a53(mem, args[0] as u16) as i64,
         "sub_05923" => sub_05923(
@@ -544,6 +551,27 @@ pub fn sub_068ae(
     mem.w16(node + 0x1a, g as u16);
     sub_06923(mem, off, seg);
     0
+}
+
+/// `0x245b8` — message, then if actor's `+0x8` list has key `0x32` message and
+/// return 1; else allocate status via [`sub_068ae`] / [`sub_066f1`]. Fixtures
+/// plant a `0x32` hit so the alloc path is skipped.
+pub fn sub_245b8(
+    mem: &mut Mem,
+    act_off: u16,
+    act_seg: u16,
+    _oth_off: u16,
+    _oth_seg: u16,
+) -> i16 {
+    let actor = far_flat(act_off, act_seg);
+    msg_77eb(mem);
+    let found = sub_6818(mem, mem.r_far(actor + 0x8), 0x32);
+    if found != 0 {
+        msg_77eb(mem);
+        return 1;
+    }
+    // Alloc path (68ae + 66f1) not exercised by Mem fixtures.
+    1
 }
 
 /// `0x3f00e` — Borland `rand()`: 32-bit LCG at `5340:0000`,

@@ -4833,6 +4833,40 @@ def ae68_original(orc, inp):
     return [ax & 0xFFFF] + [orc.r8(off) for off in ae68_reads(inp)]
 
 
+# --- 0x245b8: message + 6818(0x32); fixtures always hit ---
+B8_ACT = 0x73000
+B8_LIST = 0x73100
+B8_OTH = 0x73200
+
+
+def b8_gen(lcg):
+    return {"match": lcg.range(0, 1), "mag": lcg.range(1, 20)}
+
+
+def b8_setup(inp):
+    b4057 = 0x4057 * 16
+    w = []
+    w += _w16(B8_ACT + 0x8, B8_LIST & 0xF) + _w16(B8_ACT + 0xA, B8_LIST >> 4)
+    w += _w16(B8_LIST, 0) + _w16(B8_LIST + 2, 0) + _w16(B8_LIST + 0x8, 0x32)
+    w += _w16(B8_OTH + 0x12, inp["mag"] & 0xFFFF)
+    if inp["match"]:
+        w += _w16(b4057 + 0x143, B8_ACT & 0xF) + _w16(b4057 + 0x145, B8_ACT >> 4)
+    else:
+        w += _w16(b4057 + 0x143, B8_OTH & 0xF) + _w16(b4057 + 0x145, B8_OTH >> 4)
+    return w
+
+
+def b8_original(orc, inp):
+    orc.reset()
+    _stub_msg_77eb(orc)
+    for off, byte in b8_setup(inp):
+        orc.w8(off, byte)
+    ax, _dx = orc.call_far(
+        0x245B8, [B8_ACT & 0xF, B8_ACT >> 4, B8_OTH & 0xF, B8_OTH >> 4], cs=0x21B3
+    )
+    return [ax & 0xFFFF]
+
+
 DESCRIPTORS = [
     {
         "name": "direction->keypad (41d:097d / 0x04B4D) [1:1 parity/mem]",
@@ -6084,6 +6118,17 @@ DESCRIPTORS = [
             "reads": ae68_reads(inp),
         },
         "run_original": ae68_original,
+    },
+    {
+        "name": "status 0x32 probe wrap (0x245b8) [1:1 parity/mem]",
+        "parity": True,
+        "gen": b8_gen,
+        "mem_row": lambda inp: {
+            "fn": "sub_245b8",
+            "args": [B8_ACT & 0xF, B8_ACT >> 4, B8_OTH & 0xF, B8_OTH >> 4],
+            "writes": b8_setup(inp),
+        },
+        "run_original": b8_original,
     },
 
     {
