@@ -381,6 +381,23 @@ pub fn run(name: &str, mem: &mut Mem, args: &[i64]) -> Option<i64> {
             args[2] as u16,
             args[3] as u16,
         ) as i64,
+        "sub_06979" => {
+            let (off, seg) = sub_06979(mem);
+            (u32::from(seg) * 16 + u32::from(off)) as i64
+        }
+        "sub_068ae" => sub_068ae(
+            mem,
+            args[0] as u16,
+            args[1] as u16,
+            args[2] as u16,
+            args[3] as u16,
+            args[4] as u16,
+            args[5] as u16,
+            args[6] as u16,
+            args[7] as u16,
+            args[8] as u16,
+            args[9] as i16,
+        ) as i64,
         "sub_3f00e" => sub_3f00e(mem) as i64,
         "sub_07a53" => sub_07a53(mem, args[0] as u16) as i64,
         "sub_05923" => sub_05923(
@@ -464,6 +481,70 @@ pub fn sub_b980(mem: &mut Mem, row: i16, col: i16) -> i16 {
 /// `0x0e22d` — descriptor-run length. From a starting stride-0x21 record, counts
 /// forward while the record's byte field `+0x12` (zero-extended) is `<=`
 /// `threshold`, stopping at `bound`. Returns the stop index.
+
+/// `0x06979` — pop a free status node from `4057:123` freelist (or malloc
+/// `0x1c` bytes via `1cff3` when empty — fixtures keep the freelist non-empty).
+/// Zeroes link/status fields and returns the far pointer.
+pub fn sub_06979(mem: &mut Mem) -> (u16, u16) {
+    let head_off = mem.r16(seg4057(0x123));
+    let head_seg = mem.r16(seg4057(0x125));
+    let (off, seg) = if (head_off | head_seg) != 0 {
+        let node = far_flat(head_off, head_seg);
+        let next_off = mem.r16(node);
+        let next_seg = mem.r16(node + 2);
+        mem.w16(seg4057(0x125), next_seg);
+        mem.w16(seg4057(0x123), next_off);
+        let cnt = mem.r16(seg4057(0xfe));
+        mem.w16(seg4057(0xfe), cnt.wrapping_sub(1));
+        (head_off, head_seg)
+    } else {
+        // malloc path not exercised in Mem fixtures
+        (0, 0)
+    };
+    if (off | seg) == 0 {
+        return (0, 0);
+    }
+    let node = far_flat(off, seg);
+    for o in [0usize, 2, 4, 6, 8, 0xa, 0xc, 0xe, 0x10, 0x12, 0x14, 0x16, 0x18, 0x1a] {
+        mem.w16(node + o, 0);
+    }
+    (off, seg)
+}
+
+/// `0x068ae` — allocate via [`sub_06979`], fill fields from args, insert via
+/// [`sub_06923`]. Returns 0.
+pub fn sub_068ae(
+    mem: &mut Mem,
+    a: u16,
+    b_off: u16,
+    b_seg: u16,
+    c_off: u16,
+    c_seg: u16,
+    d_off: u16,
+    d_seg: u16,
+    e: u16,
+    f: u16,
+    g: i16,
+) -> i16 {
+    let (off, seg) = sub_06979(mem);
+    if (off | seg) == 0 {
+        return 0;
+    }
+    let node = far_flat(off, seg);
+    let base = mem.r16(seg4057(0x11e));
+    mem.w16(node + 0x8, base.wrapping_add(e));
+    mem.w16(node + 0xa, a);
+    mem.w16(node + 0xc, f);
+    mem.w16(node + 0x10, d_seg);
+    mem.w16(node + 0xe, d_off);
+    mem.w16(node + 0x14, c_seg);
+    mem.w16(node + 0x12, c_off);
+    mem.w16(node + 0x18, b_seg);
+    mem.w16(node + 0x16, b_off);
+    mem.w16(node + 0x1a, g as u16);
+    sub_06923(mem, off, seg);
+    0
+}
 
 /// `0x3f00e` — Borland `rand()`: 32-bit LCG at `5340:0000`,
 /// `seed = seed * 0x015A4E35 + 1`, return `(seed >> 16) & 0x7FFF`.

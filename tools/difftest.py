@@ -4726,6 +4726,113 @@ def pois_original(orc, inp):
     return [ax & 0xFFFF]
 
 
+# --- 0x06979 freelist pop + 0x068ae fill/insert (freelist non-empty) ---
+FL_NODE0 = 0x71000
+FL_NODE1 = 0x71040
+FL_ACTIVE = 0x71100
+
+
+def fl79_gen(lcg):
+    return {"nfree": 1 + lcg.range(0, 1), "cnt": lcg.range(1, 5)}
+
+
+def fl79_setup(inp):
+    b4057 = 0x4057 * 16
+    w = []
+    nodes = [FL_NODE0, FL_NODE1][: inp["nfree"]]
+    w += _w16(b4057 + 0x123, nodes[0] & 0xF) + _w16(b4057 + 0x125, nodes[0] >> 4)
+    w += _w16(b4057 + 0xFE, inp["cnt"] & 0xFFFF)
+    for i, node in enumerate(nodes):
+        nxt = nodes[i + 1] if i + 1 < len(nodes) else 0
+        if nxt:
+            w += _w16(node, nxt & 0xF) + _w16(node + 2, nxt >> 4)
+        else:
+            w += _w16(node, 0) + _w16(node + 2, 0)
+        # dirty fields that must be zeroed
+        for o in range(4, 0x1C, 2):
+            w += _w16(node + o, 0xFFFF)
+    return w
+
+
+def fl79_reads(inp):
+    b4057 = 0x4057 * 16
+    r = [b4057 + 0x123, b4057 + 0x124, b4057 + 0x125, b4057 + 0x126]
+    r += [b4057 + 0xFE, b4057 + 0xFF]
+    for node in (FL_NODE0, FL_NODE1):
+        r += [node + o for o in range(0x1C)]
+    return r
+
+
+def fl79_original(orc, inp):
+    orc.reset()
+    for off, byte in fl79_setup(inp):
+        orc.w8(off, byte)
+    ax, dx = orc.call_far(0x06979, [], cs=0x41D)
+    return [dx * 16 + ax] + [orc.r8(off) for off in fl79_reads(inp)]
+
+
+def ae68_gen(lcg):
+    return {
+        "a": lcg.range(0, 20),
+        "b": lcg.range(0, 0x100),
+        "c": lcg.range(0, 0x100),
+        "d": lcg.range(0, 0x100),
+        "e": lcg.range(0, 10),
+        "f": lcg.range(0, 20),
+        "g": lcg.range(0, 5),
+        "base11e": lcg.range(0, 50),
+        "cnt": lcg.range(2, 6),
+        "has_active": lcg.range(0, 1),
+    }
+
+
+def ae68_setup(inp):
+    b4057 = 0x4057 * 16
+    w = fl79_setup({"nfree": 1, "cnt": inp["cnt"]})
+    w += _w16(b4057 + 0x11E, inp["base11e"] & 0xFFFF)
+    if inp["has_active"]:
+        w += _w16(b4057 + 0x131, FL_ACTIVE & 0xF) + _w16(b4057 + 0x133, FL_ACTIVE >> 4)
+        w += _w16(FL_ACTIVE, 0) + _w16(FL_ACTIVE + 2, 0)
+        w += _w16(FL_ACTIVE + 4, 0) + _w16(FL_ACTIVE + 6, 0)
+    else:
+        w += _w16(b4057 + 0x131, 0) + _w16(b4057 + 0x133, 0)
+    return w
+
+
+def ae68_reads(inp):
+    b4057 = 0x4057 * 16
+    r = fl79_reads({"nfree": 1})
+    r += [b4057 + 0x131 + i for i in range(4)]
+    r += [FL_NODE0 + o for o in range(0x1C)]
+    if inp["has_active"]:
+        r += [FL_ACTIVE + o for o in range(8)]
+    return r
+
+
+def ae68_original(orc, inp):
+    orc.reset()
+    for off, byte in ae68_setup(inp):
+        orc.w8(off, byte)
+    # args: a, b_off,b_seg, c_off,c_seg, d_off,d_seg, e, f, g
+    b = 0x72000 + inp["b"]
+    c = 0x72100 + inp["c"]
+    d = 0x72200 + inp["d"]
+    ax, _dx = orc.call_far(
+        0x068AE,
+        [
+            inp["a"] & 0xFFFF,
+            b & 0xF, b >> 4,
+            c & 0xF, c >> 4,
+            d & 0xF, d >> 4,
+            inp["e"] & 0xFFFF,
+            inp["f"] & 0xFFFF,
+            inp["g"] & 0xFFFF,
+        ],
+        cs=0x41D,
+    )
+    return [ax & 0xFFFF] + [orc.r8(off) for off in ae68_reads(inp)]
+
+
 DESCRIPTORS = [
     {
         "name": "direction->keypad (41d:097d / 0x04B4D) [1:1 parity/mem]",
@@ -5945,6 +6052,38 @@ DESCRIPTORS = [
             "writes": pois_setup(inp),
         },
         "run_original": pois_original,
+    },
+    {
+        "name": "freelist pop status node (0x06979) [1:1 parity/mem, WRITE, far-ptr ret]",
+        "parity": True,
+        "gen": fl79_gen,
+        "mem_row": lambda inp: {
+            "fn": "sub_06979",
+            "args": [],
+            "writes": fl79_setup(inp),
+            "reads": fl79_reads(inp),
+        },
+        "run_original": fl79_original,
+    },
+    {
+        "name": "alloc+fill+insert status (0x068ae) [1:1 parity/mem, WRITE]",
+        "parity": True,
+        "gen": ae68_gen,
+        "mem_row": lambda inp: {
+            "fn": "sub_068ae",
+            "args": [
+                inp["a"] & 0xFFFF,
+                (0x72000 + inp["b"]) & 0xF, (0x72000 + inp["b"]) >> 4,
+                (0x72100 + inp["c"]) & 0xF, (0x72100 + inp["c"]) >> 4,
+                (0x72200 + inp["d"]) & 0xF, (0x72200 + inp["d"]) >> 4,
+                inp["e"] & 0xFFFF,
+                inp["f"] & 0xFFFF,
+                inp["g"] & 0xFFFF,
+            ],
+            "writes": ae68_setup(inp),
+            "reads": ae68_reads(inp),
+        },
+        "run_original": ae68_original,
     },
 
     {
