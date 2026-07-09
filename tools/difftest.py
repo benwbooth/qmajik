@@ -4119,6 +4119,26 @@ def los_original(orc, inp):
     return [dx * 16 + ax]
 
 
+def los52_setup(inp):
+    # Reuse LOS grid/actors; also set actor[+0x2b/+0x2c] = src coords.
+    w = los_setup(inp)
+    w += [(LOS_SRC_ACT + 0x2B, inp["sr"] & 0xFF), (LOS_SRC_ACT + 0x2C, inp["sc"] & 0xFF)]
+    return w
+
+
+def los52_original(orc, inp):
+    orc.reset()
+    for off, byte in los52_setup(inp):
+        orc.w8(off, byte)
+    ax, _dx = orc.call_far(
+        0x052F8,
+        [LOS_SRC_ACT & 0xF, LOS_SRC_ACT >> 4,
+         (inp["sr"] + inp["dr"]) & 0xFFFF, (inp["sc"] + inp["dc"]) & 0xFFFF],
+        cs=0x41D,
+    )
+    return [ax & 0xFFFF]
+
+
 DESCRIPTORS = [
     {
         "name": "direction->keypad (41d:097d / 0x04B4D) [1:1 parity/mem]",
@@ -5150,6 +5170,18 @@ DESCRIPTORS = [
             "writes": los_setup(inp),
         },
         "run_original": los_original,
+    },
+    {
+        "name": "LOS clear check (0x052f8) [1:1 parity/mem]",
+        "parity": True,
+        "gen": los_gen,
+        "mem_row": lambda inp: {
+            "fn": "sub_052f8",
+            "args": [LOS_SRC_ACT & 0xF, LOS_SRC_ACT >> 4,
+                     (inp["sr"] + inp["dr"]) & 0xFFFF, (inp["sc"] + inp["dc"]) & 0xFFFF],
+            "writes": los52_setup(inp),
+        },
+        "run_original": los52_original,
     },
 
     {

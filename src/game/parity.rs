@@ -309,6 +309,13 @@ pub fn run(name: &str, mem: &mut Mem, args: &[i64]) -> Option<i64> {
             args[2] as i16,
             args[3] as i16,
         ) as i64,
+        "sub_052f8" => sub_052f8(
+            mem,
+            args[0] as u16,
+            args[1] as u16,
+            args[2] as i16,
+            args[3] as i16,
+        ) as i64,
         "sub_3f00e" => sub_3f00e(mem) as i64,
         "sub_07a53" => sub_07a53(mem, args[0] as u16) as i64,
         "sub_05923" => sub_05923(
@@ -3366,6 +3373,142 @@ pub fn sub_05071(
         return 0;
     }
     dst_actor
+}
+
+/// Shared Bresenham-style step used by [`sub_05071`] / [`sub_052f8`].
+fn los_step(mode: i16, row: &mut i16, col: &mut i16, sx: i16, sy: i16, abs_r: i16, abs_c: i16, cross: i16) {
+    match mode {
+        1 => {
+            *row = row.wrapping_add(sx);
+            *col = col.wrapping_add(sy);
+        }
+        2 => {
+            *col = col.wrapping_add(sy);
+        }
+        4 => {
+            *row = row.wrapping_add(sx);
+        }
+        8 => {
+            *col = col.wrapping_add(sy);
+            let prod = (abs_r as u16).wrapping_mul(*col as u16);
+            let num = (cross as u16).wrapping_sub(prod) as i16;
+            let den = (abs_c as u16).wrapping_mul(0xffff) as i16;
+            if den != 0 {
+                *row = num / den;
+            }
+        }
+        0x10 => {
+            *row = row.wrapping_add(sx);
+            let prod = (abs_c as u16).wrapping_mul(*row as u16);
+            let num = (prod as i16).wrapping_add(cross);
+            if abs_r != 0 {
+                *col = num / abs_r;
+            }
+        }
+        _ => {}
+    }
+}
+
+fn los_pick_mode(abs_r: i16, abs_c: i16) -> i16 {
+    let mut mode = 0i16;
+    if abs_r == abs_c {
+        mode = 1;
+    }
+    if abs_c > abs_r {
+        mode = 8;
+    }
+    if abs_r > abs_c {
+        mode = 0x10;
+    }
+    if abs_r == 0 {
+        mode = 2;
+    }
+    if abs_c == 0 {
+        mode = 4;
+    }
+    mode
+}
+
+/// `0x052f8` — LOS clear check from `actor[+0x2b/+0x2c]` toward `(dst_row,dst_col)`.
+/// Returns 1 if the walk reaches the destination without being blocked by a
+/// `0x45c` object/terrain marker or type `3`/`8` (unless actor has skip bit);
+/// else 0. Requires [`sub_09854`] in-bounds and [`sub_23760`] score ≥ threshold
+/// from [`sub_34f95`].
+pub fn sub_052f8(mem: &mut Mem, actor_off: u16, actor_seg: u16, dst_row: i16, dst_col: i16) -> i16 {
+    let actor = far_flat(actor_off, actor_seg);
+    let mut row = i16::from(mem.r8(actor + 0x2b));
+    let mut col = i16::from(mem.r8(actor + 0x2c));
+    if sub_09854(row, col) == 0 {
+        return 0;
+    }
+    let abs_dr = (dst_row.wrapping_sub(row)).unsigned_abs() as i16;
+    let abs_dc = (dst_col.wrapping_sub(col)).unsigned_abs() as i16;
+    if abs_dr > 0xc || abs_dc > 0xc {
+        return 0;
+    }
+    if (mem.r8(actor + 0x30) & 0x80) != 0 {
+        return 0;
+    }
+    let threshold = (0x64i16).wrapping_sub(sub_34f95(mem, actor_off, actor_seg));
+    if (sub_23760(mem, dst_row as u16, dst_col as u16) as i16) < threshold {
+        return 0;
+    }
+    let skip_block = (mem.r8(actor + 0x2d) & 0x8) != 0;
+
+    let mut dr = dst_row.wrapping_sub(row);
+    let mut dc = dst_col.wrapping_sub(col);
+    let sx: i16 = if dr > 0 { 1 } else { -1 };
+    let sy: i16 = if dc > 0 { 1 } else { -1 };
+    let mut abs_r = dr.unsigned_abs() as i16;
+    let mut abs_c = dc.unsigned_abs() as i16;
+    let mode = los_pick_mode(abs_r, abs_c);
+    let cross = {
+        let t = (dc as u16).wrapping_mul(row as u16);
+        let neg = t.wrapping_mul(0xffff);
+        neg.wrapping_add((dr as u16).wrapping_mul(col as u16)) as i16
+    };
+    abs_r = dr;
+    abs_c = dc;
+
+    let grid = mem.r_far(seg4057(0x108));
+    loop {
+        if dr == 0 && dc == 0 {
+            break;
+        }
+        los_step(mode, &mut row, &mut col, sx, sy, abs_r, abs_c, cross);
+        dr = dst_row.wrapping_sub(row);
+        dc = dst_col.wrapping_sub(col);
+
+        let cell = grid
+            .wrapping_add((row as u16 as usize).wrapping_mul(0x190))
+            .wrapping_add((col as u16 as usize) * 8);
+
+        // Object list via cell+4 / 40ac:0x12 — block on 0x45c unless skip.
+        let obj_bucket = (mem.r16(cell + 4) as u16).wrapping_mul(4);
+        let obj_head = mem.r_far(mem.r_far(seg40ac(0x12)).wrapping_add(usize::from(obj_bucket)));
+        if sub_6818(mem, obj_head, 0x45c) != 0 && !skip_block {
+            return if dr == 0 && dc == 0 { 1 } else { 0 };
+        }
+
+        // Terrain chain via cell+0 / 40ac:0xa
+        let terr_bucket = (mem.r16(cell) as u16).wrapping_mul(4);
+        let mut cur = mem.r_far(mem.r_far(seg40ac(0xa)).wrapping_add(usize::from(terr_bucket)));
+        while cur != 0 {
+            let nested = mem.r_far(cur + 0x14);
+            if sub_6818(mem, nested, 0x45c) != 0 {
+                if sub_6818(mem, nested, 0x55) == 0 && !skip_block {
+                    return if dr == 0 && dc == 0 { 1 } else { 0 };
+                }
+            }
+            cur = mem.r_far(cur);
+        }
+
+        let typ = mem.r16(cell + 6) as i16;
+        if (typ == 3 && !skip_block) || typ == 8 {
+            return if dr == 0 && dc == 0 { 1 } else { 0 };
+        }
+    }
+    1
 }
 
 /// `0x0aea5` — pick a random terrain/paint code via `one_to(5)` and store it at
