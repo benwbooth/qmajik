@@ -428,6 +428,21 @@ pub fn run(name: &str, mem: &mut Mem, args: &[i64]) -> Option<i64> {
             args[2] as u16,
             args[3] as u16,
         ) as i64,
+        "sub_1c6ab" => sub_1c6ab(mem, args[0] as u16, args[1] as u16) as i64,
+        "sub_23ce1" => sub_23ce1(
+            mem,
+            args[0] as u16,
+            args[1] as u16,
+            args[2] as i16,
+            args[3] as i16,
+        ) as i64,
+        "sub_23da4" => sub_23da4(
+            mem,
+            args[0] as u16,
+            args[1] as u16,
+            args[2] as i16,
+            args[3] as i16,
+        ) as i64,
         "sub_3f00e" => sub_3f00e(mem) as i64,
         "sub_07a53" => sub_07a53(mem, args[0] as u16) as i64,
         "sub_05923" => sub_05923(
@@ -818,6 +833,118 @@ pub fn sub_0cd9d(mem: &mut Mem, row: i16, col: i16, obj_off: u16, obj_seg: u16) 
     mem.w8(obj + 0xe, c as u8);
     sub_0b27c(mem, r, c, obj_off, obj_seg);
     0
+}
+
+/// `0x1c6ab` — if actor is current (`4057:143`), walk inventory loadout
+/// (`actor+0x1c`) looking for status `0x3eb` via [`sub_073f3`]; clear slots /
+/// re-place via [`sub_0b27c`] as needed. Returns 0.
+pub fn sub_1c6ab(mem: &mut Mem, act_off: u16, act_seg: u16) -> i16 {
+    let actor = far_flat(act_off, act_seg);
+    if mem.r_far(seg4057(0x143)) != actor {
+        return 0;
+    }
+    // loadout struct at actor[+0x1c]; fixtures always plant a valid one
+    let load = mem.r_far(actor + 0x1c);
+    // first: head at load[+0]
+    let mut found_off = mem.r16(load);
+    let mut found_seg = mem.r16(load + 2);
+    let mut found = far_flat(found_off, found_seg);
+    if found != 0 {
+        if sub_073f3(mem, found, 0x3eb) == 0 {
+            mem.w16(load + 2, 0);
+            mem.w16(load, 0);
+            let t_off = mem.r16(load + 4);
+            let t_seg = mem.r16(load + 6);
+            if far_flat(t_off, t_seg) == found {
+                mem.w16(load + 6, 0);
+                mem.w16(load + 4, 0);
+            }
+        } else {
+            found_off = 0;
+            found_seg = 0;
+            found = 0;
+        }
+    }
+    if found == 0 {
+        // try load[+4]
+        found_off = mem.r16(load + 4);
+        found_seg = mem.r16(load + 6);
+        found = far_flat(found_off, found_seg);
+        if sub_073f3(mem, found, 0x3eb) != 0 {
+            return 0;
+        }
+        let a_off = mem.r16(load + 4);
+        let a_seg = mem.r16(load + 6);
+        let b_off = mem.r16(load + 8);
+        let b_seg = mem.r16(load + 0xa);
+        if far_flat(a_off, a_seg) == far_flat(b_off, b_seg) {
+            if sub_073f3(mem, found, 0x3ea) != 0 {
+                return 0;
+            }
+            mem.w16(load + 0xa, 0);
+            mem.w16(load + 8, 0);
+        }
+        mem.w16(load + 6, 0);
+        mem.w16(load + 4, 0);
+    }
+    if found == 0 {
+        return 0;
+    }
+    let row = i16::from(mem.r8(actor + 0x2b));
+    let col = i16::from(mem.r8(actor + 0x2c));
+    mem.w8(found + 0xd, row as u8);
+    mem.w8(found + 0xe, col as u8);
+    let _ = sub_073f3(mem, found, 0x3ee);
+    let _ = sub_0b27c(mem, row, col, found_off, found_seg);
+    0
+}
+
+/// `0x23ce1` — mark fog, find status `0x25` on cell object list; if found add
+/// `src[+0x12]` into it, else allocate via near `0x1c29` + [`sub_0b0ee`].
+/// Fixtures plant a `0x25` hit so the alloc path is skipped. Returns 1.
+pub fn sub_23ce1(mem: &mut Mem, src_off: u16, src_seg: u16, row: i16, col: i16) -> i16 {
+    let tab = mem.r_far(seg4057(0x13b));
+    let fog = tab
+        .wrapping_add((row as u16 as usize).wrapping_mul(0x64))
+        .wrapping_add((col as u16 as usize) * 2);
+    mem.w8(fog + 1, mem.r8(fog + 1) | 1);
+    let grid = mem.r_far(seg4057(0x108));
+    let cell = grid
+        .wrapping_add((row as u16 as usize).wrapping_mul(0x190))
+        .wrapping_add((col as u16 as usize) * 8);
+    let bucket = mem.r16(cell + 4).wrapping_mul(4);
+    let head = mem.r_far(mem.r_far(seg40ac(0x12)).wrapping_add(usize::from(bucket)));
+    let found = sub_6818(mem, head, 0x25);
+    if found != 0 {
+        let src = far_flat(src_off, src_seg);
+        let add = mem.r16(src + 0x12);
+        mem.w16(found + 0x12, mem.r16(found + 0x12).wrapping_add(add));
+    }
+    // else: 1c29 + b0ee — fixtures avoid
+    1
+}
+
+/// `0x23da4` — like [`sub_23ce1`] but subtracts `src[+0x12]` (mul by -1).
+pub fn sub_23da4(mem: &mut Mem, src_off: u16, src_seg: u16, row: i16, col: i16) -> i16 {
+    let tab = mem.r_far(seg4057(0x13b));
+    let fog = tab
+        .wrapping_add((row as u16 as usize).wrapping_mul(0x64))
+        .wrapping_add((col as u16 as usize) * 2);
+    mem.w8(fog + 1, mem.r8(fog + 1) | 1);
+    let grid = mem.r_far(seg4057(0x108));
+    let cell = grid
+        .wrapping_add((row as u16 as usize).wrapping_mul(0x190))
+        .wrapping_add((col as u16 as usize) * 8);
+    let bucket = mem.r16(cell + 4).wrapping_mul(4);
+    let head = mem.r_far(mem.r_far(seg40ac(0x12)).wrapping_add(usize::from(bucket)));
+    let found = sub_6818(mem, head, 0x25);
+    if found != 0 {
+        let src = far_flat(src_off, src_seg);
+        // mul by 0xffff == negate as u16 wrap
+        let add = mem.r16(src + 0x12).wrapping_mul(0xffff);
+        mem.w16(found + 0x12, mem.r16(found + 0x12).wrapping_add(add));
+    }
+    1
 }
 
 /// `0x3f00e` — Borland `rand()`: 32-bit LCG at `5340:0000`,

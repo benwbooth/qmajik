@@ -5161,6 +5161,139 @@ def cd9d_original(orc, inp):
     return [ax & 0xFFFF] + [orc.r8(off) for off in cd9d_reads(inp)]
 
 
+# --- 0x1c6ab: drop loadout item with status 0x3eb via b27c ---
+C6_ACT = 0x7B000
+C6_LOAD = 0x7B100
+C6_OBJ = 0x7B200
+
+
+def c6_gen(lcg):
+    return {
+        "row": 2 + lcg.range(0, 0x18),
+        "col": 2 + lcg.range(0, 0x14),
+        "slot": lcg.range(0, 1),  # 0=load[+0], 1=load[+4]
+        "same_slot": lcg.range(0, 1),  # for slot1: load[+4]==load[+8]
+        "is_current": lcg.range(0, 1),
+        "empty": 1,
+        "free_si": 1 + lcg.range(0, 3),
+    }
+
+
+def c6_setup(inp):
+    b4057 = 0x4057 * 16
+    # reuse b27 grid/tab/fog/cat for the place path
+    w = b27_setup({**inp, "empty": 1, "row": inp["row"], "col": inp["col"]})
+    # actor + loadout
+    w += _w16(C6_ACT + 0x1C, C6_LOAD & 0xF) + _w16(C6_ACT + 0x1E, C6_LOAD >> 4)
+    w += [(C6_ACT + 0x2B, inp["row"] & 0xFF), (C6_ACT + 0x2C, inp["col"] & 0xFF)]
+    # clear loadout slots
+    for o in range(0, 0x0C, 2):
+        w += _w16(C6_LOAD + o, 0)
+    # object ready for 73f3 (+0xa==0) and b27c
+    w += _w16(C6_OBJ, 0) + _w16(C6_OBJ + 2, 0)
+    w += _w16(C6_OBJ + 4, 0) + _w16(C6_OBJ + 6, 0)
+    w += _w16(C6_OBJ + 0xA, 0) + _w16(C6_OBJ + 0xE, 1) + _w16(C6_OBJ + 0x10, 0)
+    w += [(C6_OBJ + 0x0F, 0), (C6_OBJ + 0x12, 0), (C6_OBJ + 0x13, 0)]
+    w += _w16(C6_OBJ + 0x14, 0) + _w16(C6_OBJ + 0x16, 0)
+    if inp["slot"] == 0:
+        w += _w16(C6_LOAD, C6_OBJ & 0xF) + _w16(C6_LOAD + 2, C6_OBJ >> 4)
+        if inp["same_slot"]:
+            w += _w16(C6_LOAD + 4, C6_OBJ & 0xF) + _w16(C6_LOAD + 6, C6_OBJ >> 4)
+    else:
+        w += _w16(C6_LOAD + 4, C6_OBJ & 0xF) + _w16(C6_LOAD + 6, C6_OBJ >> 4)
+        if inp["same_slot"]:
+            w += _w16(C6_LOAD + 8, C6_OBJ & 0xF) + _w16(C6_LOAD + 0xA, C6_OBJ >> 4)
+    if inp["is_current"]:
+        w += _w16(b4057 + 0x143, C6_ACT & 0xF) + _w16(b4057 + 0x145, C6_ACT >> 4)
+    else:
+        w += _w16(b4057 + 0x143, (C6_ACT + 0x40) & 0xF) + _w16(
+            b4057 + 0x145, (C6_ACT + 0x40) >> 4
+        )
+    return w
+
+
+def c6_reads(inp):
+    r = b27_reads(inp)
+    r += [C6_LOAD + o for o in range(0x0C)]
+    r += [C6_OBJ + o for o in range(0x18)]
+    r += [C6_ACT + 0x2B, C6_ACT + 0x2C]
+    return r
+
+
+def c6_original(orc, inp):
+    orc.reset()
+    for off, byte in c6_setup(inp):
+        orc.w8(off, byte)
+    ax, _dx = orc.call_far(
+        0x1C6AB, [C6_ACT & 0xF, C6_ACT >> 4], cs=0x1BBC
+    )
+    return [ax & 0xFFFF] + [orc.r8(off) for off in c6_reads(inp)]
+
+
+# --- 0x23ce1 / 0x23da4: fog + add/sub status 0x25 magnitude (hit path only) ---
+CE_SRC = 0x7C000
+CE_NODE = 0x7C100
+CE_GRID = 0x60000
+CE_TAB = 0x75000
+CE_FOG = 0x76000
+
+
+def ce_gen(lcg):
+    return {
+        "row": 2 + lcg.range(0, 0x18),
+        "col": 2 + lcg.range(0, 0x14),
+        "mag": 1 + lcg.range(0, 40),
+        "bucket": 1 + lcg.range(0, 4),
+        "fog0": lcg.range(0, 3),
+    }
+
+
+def ce_setup(inp):
+    b4057 = 0x4057 * 16
+    b40ac = 0x40AC * 16
+    w = []
+    w += _w16(b4057 + 0x108, CE_GRID & 0xF) + _w16(b4057 + 0x10A, CE_GRID >> 4)
+    w += _w16(b40ac + 0x12, CE_TAB & 0xF) + _w16(b40ac + 0x14, CE_TAB >> 4)
+    w += _w16(b4057 + 0x13B, CE_FOG & 0xF) + _w16(b4057 + 0x13D, CE_FOG >> 4)
+    cell = CE_GRID + inp["row"] * 0x190 + inp["col"] * 8
+    w += _w16(cell + 4, inp["bucket"])
+    slot = CE_TAB + inp["bucket"] * 4
+    w += _w16(slot, CE_NODE & 0xF) + _w16(slot + 2, CE_NODE >> 4)
+    # node: +0x8 == 0x25 so 6818 hits; +0x12 magnitude accumulator
+    w += _w16(CE_NODE, 0) + _w16(CE_NODE + 2, 0)
+    w += _w16(CE_NODE + 0x8, 0x25)
+    w += _w16(CE_NODE + 0x12, 0x10)
+    w += _w16(CE_SRC + 0x12, inp["mag"] & 0xFFFF)
+    fog = CE_FOG + inp["row"] * 0x64 + inp["col"] * 2
+    w += [(fog + 1, inp["fog0"] & 0xFF)]
+    return w
+
+
+def ce_reads(inp):
+    fog = CE_FOG + inp["row"] * 0x64 + inp["col"] * 2
+    return [fog + 1, CE_NODE + 0x12, CE_NODE + 0x13]
+
+
+def ce_original_at(orc, inp, flat):
+    orc.reset()
+    for off, byte in ce_setup(inp):
+        orc.w8(off, byte)
+    ax, _dx = orc.call_far(
+        flat,
+        [CE_SRC & 0xF, CE_SRC >> 4, inp["row"] & 0xFFFF, inp["col"] & 0xFFFF],
+        cs=0x21B3,
+    )
+    return [ax & 0xFFFF] + [orc.r8(off) for off in ce_reads(inp)]
+
+
+def ce_original(orc, inp):
+    return ce_original_at(orc, inp, 0x23CE1)
+
+
+def da_original(orc, inp):
+    return ce_original_at(orc, inp, 0x23DA4)
+
+
 DESCRIPTORS = [
     {
         "name": "direction->keypad (41d:097d / 0x04B4D) [1:1 parity/mem]",
@@ -6483,6 +6616,42 @@ DESCRIPTORS = [
             "reads": cd9d_reads(inp),
         },
         "run_original": cd9d_original,
+    },
+    {
+        "name": "drop loadout 0x3eb via b27c (0x1c6ab) [1:1 parity/mem, WRITE]",
+        "parity": True,
+        "gen": c6_gen,
+        "mem_row": lambda inp: {
+            "fn": "sub_1c6ab",
+            "args": [C6_ACT & 0xF, C6_ACT >> 4],
+            "writes": c6_setup(inp),
+            "reads": c6_reads(inp),
+        },
+        "run_original": c6_original,
+    },
+    {
+        "name": "fog+add status 0x25 (0x23ce1) [1:1 parity/mem, WRITE]",
+        "parity": True,
+        "gen": ce_gen,
+        "mem_row": lambda inp: {
+            "fn": "sub_23ce1",
+            "args": [CE_SRC & 0xF, CE_SRC >> 4, inp["row"] & 0xFFFF, inp["col"] & 0xFFFF],
+            "writes": ce_setup(inp),
+            "reads": ce_reads(inp),
+        },
+        "run_original": ce_original,
+    },
+    {
+        "name": "fog+sub status 0x25 (0x23da4) [1:1 parity/mem, WRITE]",
+        "parity": True,
+        "gen": ce_gen,
+        "mem_row": lambda inp: {
+            "fn": "sub_23da4",
+            "args": [CE_SRC & 0xF, CE_SRC >> 4, inp["row"] & 0xFFFF, inp["col"] & 0xFFFF],
+            "writes": ce_setup(inp),
+            "reads": ce_reads(inp),
+        },
+        "run_original": da_original,
     },
 
     {

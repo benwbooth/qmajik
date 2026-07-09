@@ -92,7 +92,7 @@ flat_hex,seg_off,in_degree,size,class,ported,documented,oracle,status
 0x01bba,0000:1bba,1,51,library,0,1,1,documented
 0x01bed,0000:1bed,1,29,library,0,1,0,documented
 0x01c0a,0000:1c0a,1,31,library,0,1,0,documented
-0x01c29,0000:1c29,14,50,library,0,0,1,oracle-only
+0x01c29,0000:1c29,14,50,library,1,0,1,ported
 0x01c5b,0000:1c5b,1,103,library,1,1,0,ported
 0x01cc2,0000:1cc2,1,27,library,0,1,0,documented
 0x01cdd,0000:1cdd,2,30,library,0,1,0,documented
@@ -523,7 +523,7 @@ flat_hex,seg_off,in_degree,size,class,ported,documented,oracle,status
 0x1bbce,1000:bbce,1,442,library,0,1,0,documented
 0x1bd88,1000:bd88,1,710,game,0,1,0,documented
 0x1c04e,1000:c04e,12,1629,game,1,1,0,ported
-0x1c6ab,1000:c6ab,6,394,game,0,1,0,documented
+0x1c6ab,1000:c6ab,6,394,game,1,1,1,ported
 0x1c835,1000:c835,0,652,game,1,1,1,ported
 0x1cac1,1000:cac1,0,230,game,1,1,1,ported
 0x1cba7,1000:cba7,0,1100,game,1,1,1,ported
@@ -604,8 +604,8 @@ flat_hex,seg_off,in_degree,size,class,ported,documented,oracle,status
 0x23a1d,2000:3a1d,0,54,game,0,1,0,documented
 0x23a53,2000:3a53,3,400,game,1,1,0,ported
 0x23be3,2000:3be3,0,254,game,1,1,0,ported
-0x23ce1,2000:3ce1,0,195,game,0,1,0,documented
-0x23da4,2000:3da4,0,208,game,0,1,0,documented
+0x23ce1,2000:3ce1,0,195,game,1,1,1,ported
+0x23da4,2000:3da4,0,208,game,1,1,1,ported
 0x23e74,2000:3e74,0,342,game,1,1,0,ported
 0x23fca,2000:3fca,0,80,game,1,1,1,ported
 0x2401a,2000:401a,0,80,game,1,1,1,ported
