@@ -4972,6 +4972,80 @@ def b9c_original(orc, inp):
     return [ax & 0xFFFF] + [orc.r8(off) for off in b9c_reads(inp)]
 
 
+# --- 0x0b0ee attach object to cell bucket ---
+B0_GRID = 0x60000
+B0_TAB = 0x75000
+B0_FOG = 0x76000
+B0_OBJ = 0x77000
+B0_OLD = 0x77100
+
+
+def b0_gen(lcg):
+    return {
+        "row": lcg.range(2, 0x20),
+        "col": lcg.range(2, 0x18),
+        "empty": lcg.range(0, 1),
+        "free_si": 1 + lcg.range(0, 5),
+    }
+
+
+def b0_setup(inp):
+    b4057 = 0x4057 * 16
+    b40ac = 0x40AC * 16
+    w = []
+    w += _w16(b4057 + 0x108, B0_GRID & 0xF) + _w16(b4057 + 0x10A, B0_GRID >> 4)
+    w += _w16(b40ac + 0x12, B0_TAB & 0xF) + _w16(b40ac + 0x14, B0_TAB >> 4)
+    w += _w16(b4057 + 0x13B, B0_FOG & 0xF) + _w16(b4057 + 0x13D, B0_FOG >> 4)
+    cell = B0_GRID + inp["row"] * 0x190 + inp["col"] * 8
+    # clear a few table slots; plant free at free_si
+    for i in range(1, 8):
+        slot = B0_TAB + i * 4
+        if inp["empty"] and i == inp["free_si"]:
+            w += _w16(slot, 0) + _w16(slot + 2, 0)
+        elif inp["empty"] and i < inp["free_si"]:
+            w += _w16(slot, 1) + _w16(slot + 2, 1)  # occupied sentinel
+        else:
+            w += _w16(slot, 0) + _w16(slot + 2, 0)
+    if inp["empty"]:
+        w += _w16(cell + 4, 0)
+    else:
+        w += _w16(cell + 4, 2)
+        slot = B0_TAB + 2 * 4
+        w += _w16(slot, B0_OLD & 0xF) + _w16(slot + 2, B0_OLD >> 4)
+        w += _w16(B0_OLD, 0) + _w16(B0_OLD + 2, 0)
+        w += _w16(B0_OLD + 4, 0) + _w16(B0_OLD + 6, 0)
+    # new object: single node
+    w += _w16(B0_OBJ, 0) + _w16(B0_OBJ + 2, 0)
+    w += _w16(B0_OBJ + 4, 0) + _w16(B0_OBJ + 6, 0)
+    fog = B0_FOG + inp["row"] * 0x64 + inp["col"] * 2
+    w += [(fog + 1, 0)]
+    return w
+
+
+def b0_reads(inp):
+    cell = B0_GRID + inp["row"] * 0x190 + inp["col"] * 8
+    fog = B0_FOG + inp["row"] * 0x64 + inp["col"] * 2
+    r = [cell + 4, cell + 5, fog + 1]
+    for i in range(1, 8):
+        slot = B0_TAB + i * 4
+        r += [slot + o for o in range(4)]
+    r += [B0_OBJ + o for o in range(8)]
+    r += [B0_OLD + o for o in range(8)]
+    return r
+
+
+def b0_original(orc, inp):
+    orc.reset()
+    for off, byte in b0_setup(inp):
+        orc.w8(off, byte)
+    ax, _dx = orc.call_far(
+        0x0B0EE,
+        [inp["row"] & 0xFFFF, inp["col"] & 0xFFFF, B0_OBJ & 0xF, B0_OBJ >> 4],
+        cs=0x0AF5,
+    )
+    return [ax & 0xFFFF] + [orc.r8(off) for off in b0_reads(inp)]
+
+
 DESCRIPTORS = [
     {
         "name": "direction->keypad (41d:097d / 0x04B4D) [1:1 parity/mem]",
@@ -6258,6 +6332,18 @@ DESCRIPTORS = [
             "reads": b9c_reads(inp),
         },
         "run_original": b9c_original,
+    },
+    {
+        "name": "attach obj to cell bucket (0x0b0ee) [1:1 parity/mem, WRITE]",
+        "parity": True,
+        "gen": b0_gen,
+        "mem_row": lambda inp: {
+            "fn": "sub_0b0ee",
+            "args": [inp["row"] & 0xFFFF, inp["col"] & 0xFFFF, B0_OBJ & 0xF, B0_OBJ >> 4],
+            "writes": b0_setup(inp),
+            "reads": b0_reads(inp),
+        },
+        "run_original": b0_original,
     },
 
     {

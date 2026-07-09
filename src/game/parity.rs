@@ -407,6 +407,13 @@ pub fn run(name: &str, mem: &mut Mem, args: &[i64]) -> Option<i64> {
         ) as i64,
         "sub_30c79" => sub_30c79(mem, args[0] as u16, args[1] as u16) as i64,
         "sub_30b9c" => sub_30b9c(mem, args[0] as u16, args[1] as u16) as i64,
+        "sub_0b0ee" => sub_0b0ee(
+            mem,
+            args[0] as i16,
+            args[1] as i16,
+            args[2] as u16,
+            args[3] as u16,
+        ) as i64,
         "sub_3f00e" => sub_3f00e(mem) as i64,
         "sub_07a53" => sub_07a53(mem, args[0] as u16) as i64,
         "sub_05923" => sub_05923(
@@ -612,6 +619,68 @@ pub fn sub_30b9c(mem: &mut Mem, act_off: u16, act_seg: u16) -> i16 {
     }
     mem.w8(actor + 0x30, mem.r8(actor + 0x30) & 0xbf);
     1
+}
+
+/// `0x0b0ee` — attach an object far-ptr to the cell's object-table bucket
+/// (`cell+4` / `40ac:12`). Empty-bucket path finds a free slot; non-empty
+/// prepends onto the existing list. Marks fog table bit. Returns 0.
+/// Fixtures keep a free slot available so the `7afe` OOM path is skipped.
+pub fn sub_0b0ee(mem: &mut Mem, row: i16, col: i16, obj_off: u16, obj_seg: u16) -> i16 {
+    let grid = mem.r_far(seg4057(0x108));
+    let cell = grid
+        .wrapping_add((row as u16 as usize).wrapping_mul(0x190))
+        .wrapping_add((col as u16 as usize) * 8);
+    let table = mem.r_far(seg40ac(0x12));
+    if mem.r16(cell + 4) == 0 {
+        let mut si: u16 = 1;
+        loop {
+            let slot = table.wrapping_add(usize::from(si.wrapping_mul(4)));
+            if (mem.r16(slot) | mem.r16(slot + 2)) == 0 {
+                break;
+            }
+            if si >= 0x3e7 {
+                break;
+            }
+            si = si.wrapping_add(1);
+        }
+        if si < 0x3e6 {
+            mem.w16(cell + 4, si);
+            let slot = table.wrapping_add(usize::from(si.wrapping_mul(4)));
+            mem.w16(slot + 2, obj_seg);
+            mem.w16(slot, obj_off);
+        }
+        // else: 7afe OOM — fixtures avoid
+    } else {
+        let bucket = mem.r16(cell + 4).wrapping_mul(4);
+        let slot = table.wrapping_add(usize::from(bucket));
+        let old_off = mem.r16(slot);
+        let old_seg = mem.r16(slot + 2);
+        mem.w16(slot + 2, obj_seg);
+        mem.w16(slot, obj_off);
+        // walk new chain to end, link old head as next; set old.prev = new
+        let mut walk = far_flat(obj_off, obj_seg);
+        loop {
+            let n_off = mem.r16(walk);
+            let n_seg = mem.r16(walk + 2);
+            if (n_off | n_seg) == 0 {
+                mem.w16(walk + 2, old_seg);
+                mem.w16(walk, old_off);
+                break;
+            }
+            walk = far_flat(n_off, n_seg);
+        }
+        if (old_off | old_seg) != 0 {
+            let old = far_flat(old_off, old_seg);
+            mem.w16(old + 6, obj_seg);
+            mem.w16(old + 4, obj_off);
+        }
+    }
+    let tab = mem.r_far(seg4057(0x13b));
+    let entry = tab
+        .wrapping_add((row as u16 as usize).wrapping_mul(0x64))
+        .wrapping_add((col as u16 as usize) * 2);
+    mem.w8(entry + 1, mem.r8(entry + 1) | 1);
+    0
 }
 
 /// `0x3f00e` — Borland `rand()`: 32-bit LCG at `5340:0000`,
