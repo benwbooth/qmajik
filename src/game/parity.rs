@@ -421,6 +421,13 @@ pub fn run(name: &str, mem: &mut Mem, args: &[i64]) -> Option<i64> {
             args[2] as u16,
             args[3] as u16,
         ) as i64,
+        "sub_0cd9d" => sub_0cd9d(
+            mem,
+            args[0] as i16,
+            args[1] as i16,
+            args[2] as u16,
+            args[3] as u16,
+        ) as i64,
         "sub_3f00e" => sub_3f00e(mem) as i64,
         "sub_07a53" => sub_07a53(mem, args[0] as u16) as i64,
         "sub_05923" => sub_05923(
@@ -764,6 +771,52 @@ pub fn sub_0b27c(mem: &mut Mem, row: i16, col: i16, obj_off: u16, obj_seg: u16) 
         }
     }
     let _ = sub_073f3(mem, far_flat(obj_off, obj_seg), 0x3f0);
+    0
+}
+
+/// `0x0cd9d` — place object at `(row,col)` (or random in-bounds type-2 cell
+/// without a `0x45c` child) via [`sub_0b27c`]. Returns 0. Fixtures pass
+/// non-zero coords so the random search is skipped.
+pub fn sub_0cd9d(mem: &mut Mem, row: i16, col: i16, obj_off: u16, obj_seg: u16) -> i16 {
+    if (obj_off | obj_seg) == 0 {
+        return 0;
+    }
+    let (mut r, mut c) = (row, col);
+    if r == 0 || c == 0 {
+        // random search: one_to(0x63)/one_to(0x31), require 9854 + cell+6==2
+        // and no 0x45c in object list. Fixtures avoid this path.
+        loop {
+            r = sub_07a53(mem, 0x63) as i16;
+            c = sub_07a53(mem, 0x31) as i16;
+            if sub_09854(r, c) == 0 {
+                continue;
+            }
+            let grid = mem.r_far(seg4057(0x108));
+            let cell = grid
+                .wrapping_add((r as u16 as usize).wrapping_mul(0x190))
+                .wrapping_add((c as u16 as usize) * 8);
+            if mem.r16(cell + 6) != 2 {
+                continue;
+            }
+            let bucket = mem.r16(cell).wrapping_mul(4);
+            let mut cur = mem.r_far(mem.r_far(seg40ac(0xa)).wrapping_add(usize::from(bucket)));
+            let mut hit = false;
+            while cur != 0 {
+                if sub_6818(mem, mem.r_far(cur + 0x14), 0x45c) != 0 {
+                    hit = true;
+                    break;
+                }
+                cur = mem.r_far(cur);
+            }
+            if !hit {
+                break;
+            }
+        }
+    }
+    let obj = far_flat(obj_off, obj_seg);
+    mem.w8(obj + 0xd, r as u8);
+    mem.w8(obj + 0xe, c as u8);
+    sub_0b27c(mem, r, c, obj_off, obj_seg);
     0
 }
 

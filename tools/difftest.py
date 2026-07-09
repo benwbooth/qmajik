@@ -5130,6 +5130,37 @@ def b27_original(orc, inp):
     return [ax & 0xFFFF] + [orc.r8(off) for off in b27_reads(inp)]
 
 
+# --- 0x0cd9d place via b27c (explicit coords) ---
+def cd9d_gen(lcg):
+    return {
+        "row": 1 + lcg.range(1, 0x20),
+        "col": 1 + lcg.range(1, 0x18),
+        "empty": 1,
+        "free_si": 1 + lcg.range(0, 3),
+    }
+
+
+def cd9d_setup(inp):
+    # reuse b27 fixtures; ensure empty cell+0
+    return b27_setup({**inp, "empty": 1})
+
+
+def cd9d_reads(inp):
+    return b27_reads(inp)
+
+
+def cd9d_original(orc, inp):
+    orc.reset()
+    for off, byte in cd9d_setup(inp):
+        orc.w8(off, byte)
+    ax, _dx = orc.call_far(
+        0x0CD9D,
+        [inp["row"] & 0xFFFF, inp["col"] & 0xFFFF, B27_OBJ & 0xF, B27_OBJ >> 4],
+        cs=0x0AF5,
+    )
+    return [ax & 0xFFFF] + [orc.r8(off) for off in cd9d_reads(inp)]
+
+
 DESCRIPTORS = [
     {
         "name": "direction->keypad (41d:097d / 0x04B4D) [1:1 parity/mem]",
@@ -6440,6 +6471,18 @@ DESCRIPTORS = [
             "reads": b27_reads(inp),
         },
         "run_original": b27_original,
+    },
+    {
+        "name": "place obj via b27c (0x0cd9d) [1:1 parity/mem, WRITE]",
+        "parity": True,
+        "gen": cd9d_gen,
+        "mem_row": lambda inp: {
+            "fn": "sub_0cd9d",
+            "args": [inp["row"] & 0xFFFF, inp["col"] & 0xFFFF, B27_OBJ & 0xF, B27_OBJ >> 4],
+            "writes": cd9d_setup(inp),
+            "reads": cd9d_reads(inp),
+        },
+        "run_original": cd9d_original,
     },
 
     {
