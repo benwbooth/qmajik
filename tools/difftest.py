@@ -3854,6 +3854,72 @@ def ad7_original(orc, inp):
     return [ax & 0xFFFF] + [orc.r8(off) for off in ad7_reads(inp)]
 
 
+# --- 0x0c5b3 directional neighbor type probe ---
+C5B3_GRID = 0x77000
+
+
+def c5b3_gen(lcg):
+    dirs = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]
+    return {"row": lcg.range(2, 0x50), "col": lcg.range(2, 0x28),
+            "dir": dirs[lcg.range(0, len(dirs) - 1)],
+            "want": lcg.range(0, 12),
+            "plant": lcg.range(0, 4),  # 0=none, 1=want on strip, 2=type8, 3=both elsewhere
+            "which": lcg.range(0, 5)}
+
+
+def c5b3_setup(inp):
+    b4057 = 0x4057 * 16
+    w = []
+    w += _w16(b4057 + 0x108, C5B3_GRID & 0xF) + _w16(b4057 + 0x10A, C5B3_GRID >> 4)
+    # keypad dir deltas (same as load image / 08bca fixtures)
+    drows = [0, -1, 0, 1, -1, 0, 1, -1, 0, 1]
+    dcols = [0, 1, 1, 1, 0, 0, 0, -1, -1, -1]
+    for i in range(10):
+        w += _w16(b4057 + 0x24 + i * 2, drows[i] & 0xFFFF)
+        w += _w16(b4057 + 0x10 + i * 2, dcols[i] & 0xFFFF)
+    # zero a window of cell+6 around (row,col)
+    for dr in range(-4, 5):
+        for dc in range(-4, 5):
+            r, c = inp["row"] + dr, inp["col"] + dc
+            if 0 <= r <= 0x63 and 0 <= c <= 0x31:
+                cell = C5B3_GRID + r * 0x190 + c * 8
+                w += _w16(cell + 6, 0)
+    # plant a hit
+    drow = drows[inp["dir"]] * 2
+    dcol = dcols[inp["dir"]] * 2
+    candidates = [
+        (inp["row"] - 1, inp["col"] + dcol),
+        (inp["row"], inp["col"] + dcol),
+        (inp["row"] + 1, inp["col"] + dcol),
+        (inp["row"] + drow, inp["col"] - 1),
+        (inp["row"] + drow, inp["col"]),
+        (inp["row"] + drow, inp["col"] + 1),
+    ]
+    if inp["plant"] in (1, 2) and candidates:
+        r, c = candidates[inp["which"] % len(candidates)]
+        if 0 <= r <= 0x63 and 0 <= c <= 0x31:
+            cell = C5B3_GRID + r * 0x190 + c * 8
+            val = inp["want"] if inp["plant"] == 1 else 8
+            w += _w16(cell + 6, val)
+    elif inp["plant"] == 3:
+        # plant far away — should not hit for most dirs
+        cell = C5B3_GRID + 1 * 0x190 + 1 * 8
+        w += _w16(cell + 6, inp["want"])
+    return w
+
+
+def c5b3_original(orc, inp):
+    orc.reset()
+    for off, byte in c5b3_setup(inp):
+        orc.w8(off, byte)
+    ax, _dx = orc.call_far(
+        0x0C5B3,
+        [inp["row"] & 0xFFFF, inp["col"] & 0xFFFF, inp["dir"] & 0xFFFF, inp["want"] & 0xFFFF],
+        cs=0x0AF5,
+    )
+    return [ax & 0xFFFF]
+
+
 DESCRIPTORS = [
     {
         "name": "direction->keypad (41d:097d / 0x04B4D) [1:1 parity/mem]",
@@ -4839,6 +4905,18 @@ DESCRIPTORS = [
             "reads": ad7_reads(inp),
         },
         "run_original": ad7_original,
+    },
+    {
+        "name": "directional neighbor type probe (0x0c5b3) [1:1 parity/mem]",
+        "parity": True,
+        "gen": c5b3_gen,
+        "mem_row": lambda inp: {
+            "fn": "sub_0c5b3",
+            "args": [inp["row"] & 0xFFFF, inp["col"] & 0xFFFF,
+                     inp["dir"] & 0xFFFF, inp["want"] & 0xFFFF],
+            "writes": c5b3_setup(inp),
+        },
+        "run_original": c5b3_original,
     },
 
     {

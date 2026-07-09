@@ -287,6 +287,13 @@ pub fn run(name: &str, mem: &mut Mem, args: &[i64]) -> Option<i64> {
             args[3] as u16,
         ) as i64,
         "sub_3eff6" => sub_3eff6(mem, args[0] as u16) as i64,
+        "sub_0c5b3" => sub_0c5b3(
+            mem,
+            args[0] as i16,
+            args[1] as i16,
+            args[2] as i16,
+            args[3] as i16,
+        ) as i64,
         "sub_3f00e" => sub_3f00e(mem) as i64,
         "sub_07a53" => sub_07a53(mem, args[0] as u16) as i64,
         "sub_05923" => sub_05923(
@@ -3070,6 +3077,66 @@ pub fn sub_15ad7(
     mem.w16(target + 0x6, 0);
     mem.w16(target + 0x4, 0);
     0
+}
+
+/// `0x0c5b3` — directional neighbor type probe. Reads step deltas from
+/// `4057:0x24`/`0x10` (indexed by `dir`, then doubled). Returns 1 if any probed
+/// cell's word `+0x6` equals `want` or `8`:
+/// - dirs `{1,3,7,9}`: column strip at `col+dcol` (rows `row±1,row`) and row
+///   strip at `row+drow` (cols `col±1,col`)
+/// - dirs `{2,8}`: column strip only
+/// - dirs `{4,6}`: row strip only
+/// - else: 0
+pub fn sub_0c5b3(mem: &Mem, row: i16, col: i16, dir: i16, want: i16) -> i16 {
+    let bx = (dir as u16 as usize).wrapping_mul(2);
+    let drow = (mem.r16(seg4057(0x24 + bx)) as i16).wrapping_mul(2);
+    let dcol = (mem.r16(seg4057(0x10 + bx)) as i16).wrapping_mul(2);
+    let grid = mem.r_far(seg4057(0x108));
+
+    let cell_type = |r: i16, c: i16| -> i16 {
+        let cell = grid
+            .wrapping_add((r as u16 as usize).wrapping_mul(0x190))
+            .wrapping_add((c as u16 as usize) * 8);
+        mem.r16(cell + 6) as i16
+    };
+    let hit = |r: i16, c: i16| -> bool {
+        let t = cell_type(r, c);
+        t == want || t == 8
+    };
+
+    let col_strip = || -> bool {
+        let c = col.wrapping_add(dcol);
+        hit(row.wrapping_sub(1), c) || hit(row, c) || hit(row.wrapping_add(1), c)
+    };
+    let row_strip = || -> bool {
+        let r = row.wrapping_add(drow);
+        hit(r, col.wrapping_sub(1)) || hit(r, col) || hit(r, col.wrapping_add(1))
+    };
+
+    match dir {
+        1 | 3 | 7 | 9 => {
+            if col_strip() || row_strip() {
+                1
+            } else {
+                0
+            }
+        }
+        2 | 8 => {
+            if col_strip() {
+                1
+            } else {
+                0
+            }
+        }
+        4 | 6 => {
+            if row_strip() {
+                1
+            } else {
+                0
+            }
+        }
+        _ => 0,
+    }
 }
 
 /// `0x0aea5` — pick a random terrain/paint code via `one_to(5)` and store it at
