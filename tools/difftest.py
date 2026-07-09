@@ -3096,6 +3096,60 @@ def mem_scramble_original(orc, inp):
     return [ax & 0xFFFF] + [orc.r8(off) for off in mem_scramble_reads(inp)]
 
 
+
+# --- 0x07f04 random rectangle clear/paint ---
+# Reuse C382 grid; seed RNG at 5340:0.
+
+
+def f704_gen(lcg):
+    return {"row": lcg.range(5, 0x50), "col": lcg.range(5, 0x28),
+            "seed_lo": lcg.range(0, 0xFFFF), "seed_hi": lcg.range(0, 0x7FFF),
+            "depth": lcg.range(0, 0x20), "typ": lcg.range(0, 5)}
+
+
+def f704_setup(inp):
+    b4057 = 0x4057 * 16
+    b40ac = 0x40AC * 16
+    b5340 = 0x5340 * 16
+    w = []
+    w += _w16(b4057 + 0x108, 0x0000) + _w16(b4057 + 0x10A, 0x7100)
+    w += _w16(b40ac + 0x0A, 0x0800) + _w16(b40ac + 0x0C, 0x7100)
+    w += _w16(b4057 + 0x120, inp["depth"])
+    w += _w16(b5340 + 0, inp["seed_lo"]) + _w16(b5340 + 2, inp["seed_hi"])
+    # seed a window of cells around (row,col)
+    for dr in range(-8, 9):
+        for dc in range(-8, 9):
+            r = inp["row"] + dr
+            c = inp["col"] + dc
+            if 0 <= r <= 0x63 and 0 <= c <= 0x31:
+                cell = C382_GRID + r * 0x190 + c * 8
+                w += _w16(cell, 0)
+                w += _w16(cell + 6, 2 if (dr == 0 and dc == 0 and inp["typ"] == 2) else inp["typ"])
+    w += _w16(C382_TABLE + 0, 0) + _w16(C382_TABLE + 2, 0)
+    return w
+
+
+def f704_reads(inp):
+    b5340 = 0x5340 * 16
+    r = [b5340 + o for o in range(4)]
+    for dr in range(-8, 9):
+        for dc in range(-8, 9):
+            rr = inp["row"] + dr
+            cc = inp["col"] + dc
+            if 0 <= rr <= 0x63 and 0 <= cc <= 0x31:
+                cell = C382_GRID + rr * 0x190 + cc * 8
+                r += [cell + 6, cell + 7]
+    return r
+
+
+def f704_original(orc, inp):
+    orc.reset()
+    for off, byte in f704_setup(inp):
+        orc.w8(off, byte)
+    ax, _dx = orc.call_far(0x07F04, [inp["row"] & 0xFFFF, inp["col"] & 0xFFFF], cs=0x07F0)
+    return [ax & 0xFFFF] + [orc.r8(off) for off in f704_reads(inp)]
+
+
 DESCRIPTORS = [
     {
         "name": "direction->keypad (41d:097d / 0x04B4D) [1:1 parity/mem]",
@@ -3895,6 +3949,19 @@ DESCRIPTORS = [
             "reads": h35f_reads(inp),
         },
         "run_original": h35f_original,
+    },
+
+    {
+        "name": "random rect clear/paint (0x07f04) [1:1 parity/mem, WRITE]",
+        "parity": True,
+        "gen": f704_gen,
+        "mem_row": lambda inp: {
+            "fn": "sub_07f04",
+            "args": [inp["row"] & 0xFFFF, inp["col"] & 0xFFFF],
+            "writes": f704_setup(inp),
+            "reads": f704_reads(inp),
+        },
+        "run_original": f704_original,
     },
 
     {

@@ -255,6 +255,7 @@ pub fn run(name: &str, mem: &mut Mem, args: &[i64]) -> Option<i64> {
             args[5] as u16,
         ) as i64,
         "sub_3435f" => sub_3435f(mem) as i64,
+        "sub_07f04" => sub_07f04(mem, args[0] as i16, args[1] as i16) as i64,
         "sub_3f00e" => sub_3f00e(mem) as i64,
         "sub_07a53" => sub_07a53(mem, args[0] as u16) as i64,
         "sub_05923" => sub_05923(
