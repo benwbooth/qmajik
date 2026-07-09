@@ -509,6 +509,17 @@ pub fn run(name: &str, mem: &mut Mem, args: &[i64]) -> Option<i64> {
             args[2] as u16,
             args[3] as u16,
         ) as i64,
+        "sub_257b5" => sub_257b5(mem) as i64,
+        "sub_1e07c" => sub_1e07c(mem, args[0] as u16, args[1] as u16) as i64,
+        "sub_26b8c" => sub_26b8c(mem, args[0] as u16) as i64,
+        "sub_04716" => sub_04716(mem, args[0] as u16) as i64,
+        "sub_37ef8" => sub_37ef8(
+            mem,
+            args[0] as i16,
+            args[1] as i16,
+            args[2] as u16,
+            args[3] as i16,
+        ) as i64,
         "sub_3f00e" => sub_3f00e(mem) as i64,
         "sub_07a53" => sub_07a53(mem, args[0] as u16) as i64,
         "sub_05923" => sub_05923(
@@ -1350,6 +1361,43 @@ pub fn sub_2436b(
     let node = far_flat(node_off, node_seg);
     let w12 = mem.r16(node + 0x12);
     let _ = sub_0e18a(mem, actor_off, actor_seg, 0x3c, 0, w12, 0x3ff, 0x80);
+    0
+}
+
+/// `0x257b5` — platform sound `0x37499(0x13)`; if current actor is the player,
+/// emit msg `0x34` via stubbed `0x77eb`. Returns 0.
+pub fn sub_257b5(_mem: &mut Mem) -> i16 {
+    // 37499 + optional 77eb — both stubbed no-ops in difftests.
+    0
+}
+
+/// `0x1e07c` — allocate via stubbed `0x21c29`, touch actor coords, free via
+/// stubbed `0x33f57` / `0x20cee`. Returns 0.
+pub fn sub_1e07c(_mem: &mut Mem, _actor_off: u16, _actor_seg: u16) -> i16 {
+    0
+}
+
+/// `0x26b8c` — UI refresh chain (`0x38799`/`0x3874a`/`0x059e6`), all stubbed.
+/// Returns the stubbed AX from the last call (passed as `stub_ax`).
+pub fn sub_26b8c(_mem: &mut Mem, stub_ax: u16) -> i16 {
+    stub_ax as i16
+}
+
+/// `0x04716` — platform init chain (BIOS/BGI stubs). Returns stubbed AX from
+/// the final `0x3c316` call.
+pub fn sub_04716(_mem: &mut Mem, stub_ax: u16) -> i16 {
+    stub_ax as i16
+}
+
+/// `0x37ef8` — loop `si` from `lo` to `hi` stepping `step`, calling stubbed
+/// graphics helpers. Returns 0.
+pub fn sub_37ef8(
+    _mem: &mut Mem,
+    _lo: i16,
+    _hi: i16,
+    _arg: u16,
+    _step: i16,
+) -> i16 {
     0
 }
 

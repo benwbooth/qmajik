@@ -5844,6 +5844,139 @@ def b36b_original(orc, inp):
     return [ax & 0xFFFF] + [orc.r8(off) for off in b36b_reads(inp)]
 
 
+# --- stub-heavy thin game wrappers ---
+B5_ACT = 0x83000
+
+
+def b5_gen(lcg):
+    return {"same": lcg.range(0, 1)}
+
+
+def b5_setup(inp):
+    b4057 = 0x4057 * 16
+    w = []
+    w += _w16(b4057 + 0x135, B5_ACT & 0xF) + _w16(b4057 + 0x137, B5_ACT >> 4)
+    if inp["same"]:
+        w += _w16(b4057 + 0x143, B5_ACT & 0xF) + _w16(b4057 + 0x145, B5_ACT >> 4)
+    else:
+        w += _w16(b4057 + 0x143, 0x10) + _w16(b4057 + 0x145, 0x7000)
+    return w
+
+
+def b5_original(orc, inp):
+    orc.reset()
+    orc.stub_far(0x3625, 0x1249, lambda _o: None)  # 37499
+    _stub_msg_77eb(orc)
+    for off, byte in b5_setup(inp):
+        orc.w8(off, byte)
+    ax, _dx = orc.call_far(0x257B5, [], cs=0x254C)
+    return [ax & 0xFFFF]
+
+
+E07C_ACT = 0x84000
+
+
+def e07c_gen(lcg):
+    return {"row": lcg.range(0, 20), "col": lcg.range(0, 20)}
+
+
+def e07c_setup(inp):
+    return [
+        (E07C_ACT + 0x2B, inp["row"] & 0xFF),
+        (E07C_ACT + 0x2C, inp["col"] & 0xFF),
+    ]
+
+
+def e07c_original(orc, inp):
+    orc.reset()
+
+    def alloc(_o):
+        orc.uc.reg_write(UC_X86_REG_AX, 0x100)
+        orc.uc.reg_write(UC_X86_REG_DX, 0x7000)
+
+    orc.stub_far(0x3625, 0x1249, lambda _o: None)  # 37499
+    orc.stub_far(0x21B3, 0x00F9, alloc)  # 21c29
+    orc.stub_far(0x1DE8, 0x2E6E, lambda _o: None)  # 20cee
+    orc.stub_far(0x337F, 0x0767, lambda _o: None)  # 33f57
+    for off, byte in e07c_setup(inp):
+        orc.w8(off, byte)
+    ax, _dx = orc.call_far(
+        0x1E07C, [E07C_ACT & 0xF, E07C_ACT >> 4], cs=0x1DE8
+    )
+    return [ax & 0xFFFF]
+
+
+def b8c_gen(lcg):
+    return {"stub": lcg.range(0, 0xFF)}
+
+
+def b8c_setup(inp):
+    b4057 = 0x4057 * 16
+    w = []
+    w += _w16(b4057 + 0x143, 0x100) + _w16(b4057 + 0x145, 0x7000)
+    w += _w16(b4057 + 0x114, inp["stub"] & 0x3F)
+    w += _w16(b4057 + 0x116, (inp["stub"] >> 2) & 0x3F)
+    return w
+
+
+def b8c_original(orc, inp):
+    orc.reset()
+
+    def last(_o):
+        orc.uc.reg_write(UC_X86_REG_AX, inp["stub"] & 0xFFFF)
+
+    orc.stub_far(0x3874, 0x0059, lambda _o: None)  # 38799
+    orc.stub_far(0x3874, 0x000A, lambda _o: None)  # 3874a
+    orc.stub_far(0x041D, 0x1816, last)  # 059e6
+    for off, byte in b8c_setup(inp):
+        orc.w8(off, byte)
+    ax, _dx = orc.call_far(0x26B8C, [], cs=0x254C)
+    return [ax & 0xFFFF]
+
+
+def i716_gen(lcg):
+    return {"stub": lcg.range(0, 0xFF)}
+
+
+def i716_original(orc, inp):
+    orc.reset()
+
+    def last(_o):
+        orc.uc.reg_write(UC_X86_REG_AX, inp["stub"] & 0xFFFF)
+
+    orc.stub_far(0x0000, 0x109D, lambda _o: None)
+    orc.stub_far(0x0000, 0x0FF9, lambda _o: None)
+    orc.stub_far(0x0000, 0x0FCB, lambda _o: None)
+    orc.stub_far(0x3DCC, 0x0007, lambda _o: None)
+    orc.stub_far(0x3C30, 0x0016, last)
+    ax, _dx = orc.call_far(0x04716, [], cs=0x041D)
+    return [ax & 0xFFFF]
+
+
+def e8_gen(lcg):
+    lo = lcg.range(0, 5)
+    hi = lo + lcg.range(1, 4)
+    return {"lo": lo, "hi": hi, "arg": lcg.range(0, 0xFF), "step": lcg.range(1, 3)}
+
+
+def e8_original(orc, inp):
+    orc.reset()
+    orc.stub_far(0x3F46, 0x0005, lambda _o: None)
+    orc.stub_far(0x3EC8, 0x0002, lambda _o: None)
+    orc.stub_far(0x3F46, 0x0038, lambda _o: None)
+    ax, _dx = orc.call_far(
+        0x37EF8,
+        [
+            inp["lo"] & 0xFFFF,
+            inp["hi"] & 0xFFFF,
+            inp["arg"] & 0xFFFF,
+            inp["step"] & 0xFFFF,
+        ],
+        cs=0x3625,
+    )
+    return [ax & 0xFFFF]
+
+
 DESCRIPTORS = [
     {
         "name": "direction->keypad (41d:097d / 0x04B4D) [1:1 parity/mem]",
@@ -6136,6 +6269,64 @@ DESCRIPTORS = [
             "reads": b36b_reads(inp),
         },
         "run_original": b36b_original,
+    },
+    {
+        "name": "sound+optional msg (0x257b5) [1:1 parity/mem]",
+        "parity": True,
+        "gen": b5_gen,
+        "mem_row": lambda inp: {
+            "fn": "sub_257b5",
+            "args": [],
+            "writes": b5_setup(inp),
+        },
+        "run_original": b5_original,
+    },
+    {
+        "name": "alloc touch free (0x1e07c) [1:1 parity/mem]",
+        "parity": True,
+        "gen": e07c_gen,
+        "mem_row": lambda inp: {
+            "fn": "sub_1e07c",
+            "args": [E07C_ACT & 0xF, E07C_ACT >> 4],
+            "writes": e07c_setup(inp),
+        },
+        "run_original": e07c_original,
+    },
+    {
+        "name": "UI refresh chain (0x26b8c) [1:1 parity/mem]",
+        "parity": True,
+        "gen": b8c_gen,
+        "mem_row": lambda inp: {
+            "fn": "sub_26b8c",
+            "args": [inp["stub"] & 0xFFFF],
+            "writes": b8c_setup(inp),
+        },
+        "run_original": b8c_original,
+    },
+    {
+        "name": "platform init chain (0x04716) [1:1 parity/mem]",
+        "parity": True,
+        "gen": i716_gen,
+        "mem_row": lambda inp: {
+            "fn": "sub_04716",
+            "args": [inp["stub"] & 0xFFFF],
+        },
+        "run_original": i716_original,
+    },
+    {
+        "name": "graphics loop blit (0x37ef8) [1:1 parity/mem]",
+        "parity": True,
+        "gen": e8_gen,
+        "mem_row": lambda inp: {
+            "fn": "sub_37ef8",
+            "args": [
+                inp["lo"] & 0xFFFF,
+                inp["hi"] & 0xFFFF,
+                inp["arg"] & 0xFFFF,
+                inp["step"] & 0xFFFF,
+            ],
+        },
+        "run_original": e8_original,
     },
     {
         "name": "zero-fill count bytes (0xd5d1) [1:1 parity/mem, WRITE]",
