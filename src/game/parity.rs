@@ -258,6 +258,7 @@ pub fn run(name: &str, mem: &mut Mem, args: &[i64]) -> Option<i64> {
         "sub_07f04" => sub_07f04(mem, args[0] as i16, args[1] as i16) as i64,
         "sub_09854" => sub_09854(args[0] as i16, args[1] as i16) as i64,
         "sub_08063" => sub_08063(mem, args[0] as i16, args[1] as i16) as i64,
+        "sub_0869b" => sub_0869b(mem, args[0] as i16, args[1] as i16) as i64,
         "sub_3f00e" => sub_3f00e(mem) as i64,
         "sub_07a53" => sub_07a53(mem, args[0] as u16) as i64,
         "sub_05923" => sub_05923(
@@ -2562,6 +2563,71 @@ pub fn sub_08063(mem: &mut Mem, row: i16, col: i16) -> i16 {
         si = si.wrapping_add(1);
     }
     // Original's type-8 paint phase is dead after the loop (si > radius).
+    saw_type2
+}
+
+/// `0x0869b` — clear a random rectangle around `(row,col)` via [`sub_0b9b3`]
+/// on in-bounds cells, then shrink the rect with [`sub_07a53`] and paint the
+/// inner rect type `8` via [`sub_0ba4e`]. Returns 1 if any cleared cell had
+/// type `2`.
+pub fn sub_0869b(mem: &mut Mem, row: i16, col: i16) -> i16 {
+    let mut hi_row = (sub_3f00e(mem) as i16 % 6) + row + 2;
+    let mut lo_row = row + (-2i16) - (sub_3f00e(mem) as i16 % 6);
+    let mut hi_col = (sub_3f00e(mem) as i16 % 6) + col + 2;
+    let mut lo_col = col + (-2i16) - (sub_3f00e(mem) as i16 % 6);
+
+    let mut saw_type2 = 0i16;
+    let mut si = lo_row;
+    while si <= hi_row {
+        let mut di = lo_col;
+        while di <= hi_col {
+            if sub_09854(si, di) != 0 {
+                let grid = mem.r_far(seg4057(0x108));
+                let cell = grid
+                    .wrapping_add((si as u16 as usize).wrapping_mul(0x190))
+                    .wrapping_add((di as u16 as usize) * 8);
+                if mem.r16(cell + 6) == 2 {
+                    saw_type2 = 1;
+                }
+                sub_0b9b3(mem, si, di);
+            }
+            di = di.wrapping_add(1);
+        }
+        si = si.wrapping_add(1);
+    }
+
+    // Shrink: hi_row -= one_to(hi_row - row) + 1? 
+    // ax = hi_row - row; one_to(ax); dx = hi_row - ax; dx--; hi_row = dx
+    let span = (hi_row - row) as u16;
+    let pick = sub_07a53(mem, span) as i16;
+    hi_row = hi_row - pick - 1;
+
+    // lo_row = row - one_to(row - lo_row) + 1
+    let span = (row - lo_row) as u16;
+    let pick = sub_07a53(mem, span) as i16;
+    lo_row = row - pick + 1;
+
+    // hi_col = col + one_to(hi_col - col) - 1
+    let span = (hi_col - col) as u16;
+    let pick = sub_07a53(mem, span) as i16;
+    hi_col = col + pick - 1;
+
+    // lo_col = col - one_to(col - lo_col) + 1
+    let span = (col - lo_col) as u16;
+    let pick = sub_07a53(mem, span) as i16;
+    lo_col = col - pick + 1;
+
+    si = lo_row;
+    while si <= hi_row {
+        let mut di = lo_col;
+        while di <= hi_col {
+            if sub_09854(si, di) != 0 {
+                sub_0ba4e(mem, si, di, 8);
+            }
+            di = di.wrapping_add(1);
+        }
+        si = si.wrapping_add(1);
+    }
     saw_type2
 }
 
