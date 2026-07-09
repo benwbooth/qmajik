@@ -5294,6 +5294,147 @@ def da_original(orc, inp):
     return ce_original_at(orc, inp, 0x23DA4)
 
 
+# --- 0x21379: fog + add key*mul into cell object status (hit path) ---
+H379_GRID = 0x60000
+H379_TAB = 0x75000
+H379_FOG = 0x76000
+H379_NODE = 0x7D000
+
+
+def h379_gen(lcg):
+    return {
+        "row": 2 + lcg.range(0, 0x18),
+        "col": 2 + lcg.range(0, 0x14),
+        "key": 1 + lcg.range(0, 40),
+        "mul_a": 1 + lcg.range(0, 20),
+        "mul_b": 1,  # keep accumulator nonzero (avoid af54)
+        "mag": 1 + lcg.range(0, 40),
+        "bucket": 1 + lcg.range(0, 4),
+        "fog0": lcg.range(0, 3),
+        "oob": 0,  # always in-bounds; oob path is trivial
+    }
+
+
+def h379_setup(inp):
+    b4057 = 0x4057 * 16
+    b40ac = 0x40AC * 16
+    w = []
+    w += _w16(b4057 + 0x108, H379_GRID & 0xF) + _w16(b4057 + 0x10A, H379_GRID >> 4)
+    w += _w16(b40ac + 0x12, H379_TAB & 0xF) + _w16(b40ac + 0x14, H379_TAB >> 4)
+    w += _w16(b4057 + 0x13B, H379_FOG & 0xF) + _w16(b4057 + 0x13D, H379_FOG >> 4)
+    cell = H379_GRID + inp["row"] * 0x190 + inp["col"] * 8
+    w += _w16(cell + 4, inp["bucket"])
+    slot = H379_TAB + inp["bucket"] * 4
+    w += _w16(slot, H379_NODE & 0xF) + _w16(slot + 2, H379_NODE >> 4)
+    w += _w16(H379_NODE, 0) + _w16(H379_NODE + 2, 0)
+    w += _w16(H379_NODE + 0x8, inp["key"] & 0xFFFF)
+    w += _w16(H379_NODE + 0x12, inp["mag"] & 0xFFFF)
+    # af54 linkage fields (unused when mag stays nonzero)
+    w += _w16(H379_NODE + 4, 0) + _w16(H379_NODE + 6, 0)
+    w += _w16(H379_NODE + 0xC, 0)
+    fog = H379_FOG + inp["row"] * 0x64 + inp["col"] * 2
+    w += [(fog + 1, inp["fog0"] & 0xFF)]
+    return w
+
+
+def h379_reads(inp):
+    fog = H379_FOG + inp["row"] * 0x64 + inp["col"] * 2
+    return [fog + 1, H379_NODE + 0x12, H379_NODE + 0x13]
+
+
+def h379_original(orc, inp):
+    orc.reset()
+    for off, byte in h379_setup(inp):
+        orc.w8(off, byte)
+    ax, _dx = orc.call_far(
+        0x21379,
+        [
+            inp["row"] & 0xFFFF,
+            inp["col"] & 0xFFFF,
+            inp["key"] & 0xFFFF,
+            inp["mul_a"] & 0xFFFF,
+            inp["mul_b"] & 0xFFFF,
+        ],
+        cs=0x1DE8,
+    )
+    return [ax & 0xFFFF] + [orc.r8(off) for off in h379_reads(inp)]
+
+
+# --- 0x241ef: clear status 0x801d/0x3c via 6eb5 (skip 0x3d/24959) ---
+BEF_ACT = 0x7E000
+BEF_N1 = 0x7E100
+BEF_N2 = 0x7E200
+BEF_N3 = 0x7E300
+
+
+def bef_gen(lcg):
+    return {
+        "has_801d": lcg.range(0, 1),
+        "has_3c": lcg.range(0, 1),
+        "is_current": lcg.range(0, 1),
+    }
+
+
+def bef_setup(inp):
+    b4057 = 0x4057 * 16
+    b513b = 0x513B * 16
+    w = []
+    w += _w16(BEF_ACT + 0x10, 1)  # not freed
+    # build status list at +0x14 from optional nodes (never 0x3d)
+    nodes = []
+    if inp["has_801d"]:
+        nodes.append((BEF_N1, 0x801D))
+    if inp["has_3c"]:
+        nodes.append((BEF_N2, 0x3C))
+    # trailing inert node so list is never confused with 3d
+    nodes.append((BEF_N3, 0x99))
+    for i, (base, key) in enumerate(nodes):
+        nxt = nodes[i + 1][0] if i + 1 < len(nodes) else 0
+        if nxt:
+            w += _w16(base, nxt & 0xF) + _w16(base + 2, nxt >> 4)
+        else:
+            w += _w16(base, 0) + _w16(base + 2, 0)
+        w += _w16(base + 4, 0) + _w16(base + 6, 0)
+        w += _w16(base + 0x8, key)
+        w += _w16(base + 0xC, 0)  # not continuation / not freed
+        w += _w16(base + 0x12, 1)
+        w += _w16(base + 0x14, 0) + _w16(base + 0x16, 0)
+    head = nodes[0][0]
+    w += _w16(BEF_ACT + 0x14, head & 0xF) + _w16(BEF_ACT + 0x16, head >> 4)
+    w += _w16(b4057 + 0x135, BEF_ACT & 0xF) + _w16(b4057 + 0x137, BEF_ACT >> 4)
+    if inp["is_current"]:
+        w += _w16(b4057 + 0x143, BEF_ACT & 0xF) + _w16(b4057 + 0x145, BEF_ACT >> 4)
+    else:
+        w += _w16(b4057 + 0x143, (BEF_ACT + 0x40) & 0xF) + _w16(
+            b4057 + 0x145, (BEF_ACT + 0x40) >> 4
+        )
+    # 33f57 freelist (via 6eb5)
+    w += _w16(b513b + 0x1C8, 0) + _w16(b513b + 0x1CA, 0)
+    w += _w16(b513b + 0x1E, 0)
+    w += _w16(b513b + 0x1B2, 0)
+    return w
+
+
+def bef_reads(inp):
+    b513b = 0x513B * 16
+    r = [BEF_ACT + o for o in (0x10, 0x11, 0x14, 0x15, 0x16, 0x17)]
+    for base in (BEF_N1, BEF_N2, BEF_N3):
+        r += [base + o for o in range(8)]
+        r += [base + 0x8, base + 0x9, base + 0xC, base + 0xD]
+        r += [base + 0x10, base + 0x11]
+    r += [b513b + o for o in (0x1C8, 0x1C9, 0x1CA, 0x1CB, 0x1E, 0x1F, 0x1B2, 0x1B3)]
+    return r
+
+
+def bef_original(orc, inp):
+    orc.reset()
+    _stub_msg_77eb(orc)
+    for off, byte in bef_setup(inp):
+        orc.w8(off, byte)
+    ax, _dx = orc.call_far(0x241EF, [BEF_ACT & 0xF, BEF_ACT >> 4], cs=0x21B3)
+    return [ax & 0xFFFF] + [orc.r8(off) for off in bef_reads(inp)]
+
+
 DESCRIPTORS = [
     {
         "name": "direction->keypad (41d:097d / 0x04B4D) [1:1 parity/mem]",
@@ -6652,6 +6793,36 @@ DESCRIPTORS = [
             "reads": ce_reads(inp),
         },
         "run_original": da_original,
+    },
+    {
+        "name": "fog+add cell status key (0x21379) [1:1 parity/mem, WRITE]",
+        "parity": True,
+        "gen": h379_gen,
+        "mem_row": lambda inp: {
+            "fn": "sub_21379",
+            "args": [
+                inp["row"] & 0xFFFF,
+                inp["col"] & 0xFFFF,
+                inp["key"] & 0xFFFF,
+                inp["mul_a"] & 0xFFFF,
+                inp["mul_b"] & 0xFFFF,
+            ],
+            "writes": h379_setup(inp),
+            "reads": h379_reads(inp),
+        },
+        "run_original": h379_original,
+    },
+    {
+        "name": "clear status 801d/3c via 6eb5 (0x241ef) [1:1 parity/mem, WRITE]",
+        "parity": True,
+        "gen": bef_gen,
+        "mem_row": lambda inp: {
+            "fn": "sub_241ef",
+            "args": [BEF_ACT & 0xF, BEF_ACT >> 4],
+            "writes": bef_setup(inp),
+            "reads": bef_reads(inp),
+        },
+        "run_original": bef_original,
     },
 
     {

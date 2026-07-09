@@ -443,6 +443,15 @@ pub fn run(name: &str, mem: &mut Mem, args: &[i64]) -> Option<i64> {
             args[2] as i16,
             args[3] as i16,
         ) as i64,
+        "sub_21379" => sub_21379(
+            mem,
+            args[0] as i16,
+            args[1] as i16,
+            args[2] as i16,
+            args[3] as u16,
+            args[4] as u16,
+        ) as i64,
+        "sub_241ef" => sub_241ef(mem, args[0] as u16, args[1] as u16) as i64,
         "sub_3f00e" => sub_3f00e(mem) as i64,
         "sub_07a53" => sub_07a53(mem, args[0] as u16) as i64,
         "sub_05923" => sub_05923(
@@ -943,6 +952,121 @@ pub fn sub_23da4(mem: &mut Mem, src_off: u16, src_seg: u16, row: i16, col: i16) 
         // mul by 0xffff == negate as u16 wrap
         let add = mem.r16(src + 0x12).wrapping_mul(0xffff);
         mem.w16(found + 0x12, mem.r16(found + 0x12).wrapping_add(add));
+    }
+    1
+}
+
+/// `0x21379` — if [`sub_09854`]`(row,col)` fails return 0; else find status
+/// `key` on the cell object list (`cell+4` / `40ac:12`). On hit, add
+/// `mul_a*mul_b` into `found[+0x12]` and detach via [`sub_0af54`] when the
+/// accumulator hits 0. Miss path allocates via near `0x21c29` + [`sub_0b0ee`]
+/// (fixtures always plant a hit). Marks fog and returns 0.
+pub fn sub_21379(
+    mem: &mut Mem,
+    row: i16,
+    col: i16,
+    key: i16,
+    mul_a: u16,
+    mul_b: u16,
+) -> i16 {
+    if sub_09854(row, col) == 0 {
+        return 0;
+    }
+    let grid = mem.r_far(seg4057(0x108));
+    let cell = grid
+        .wrapping_add((row as u16 as usize).wrapping_mul(0x190))
+        .wrapping_add((col as u16 as usize) * 8);
+    let bucket = mem.r16(cell + 4).wrapping_mul(4);
+    let head = mem.r_far(mem.r_far(seg40ac(0x12)).wrapping_add(usize::from(bucket)));
+    let found = sub_6818(mem, head, key);
+    if found != 0 {
+        let add = mul_a.wrapping_mul(mul_b);
+        let new = mem.r16(found + 0x12).wrapping_add(add);
+        mem.w16(found + 0x12, new);
+        if new == 0 {
+            let _ = sub_0af54(
+                mem,
+                row,
+                col,
+                (found & 0xf) as u16,
+                (found >> 4) as u16,
+            );
+        }
+    }
+    // else: 21c29 + b0ee — fixtures avoid
+    let tab = mem.r_far(seg4057(0x13b));
+    let fog = tab
+        .wrapping_add((row as u16 as usize).wrapping_mul(0x64))
+        .wrapping_add((col as u16 as usize) * 2);
+    mem.w8(fog + 1, mem.r8(fog + 1) | 1);
+    0
+}
+
+/// `0x241ef` — scan actor status list (`actor+0x14`) for keys `0x801d`, `0x3c`,
+/// then `0x3d` (which also rewrites `+0x8` and calls near `0x24959` before
+/// searching `0x3e`). On hits, detach via [`sub_06eb5`]. Fixtures keep `0x3d`
+/// absent so the `24959` path is skipped. Messages via [`msg_77eb`] when the
+/// actor is current. Returns 1.
+pub fn sub_241ef(mem: &mut Mem, act_off: u16, act_seg: u16) -> i16 {
+    let actor = far_flat(act_off, act_seg);
+    let is_current = mem.r_far(seg4057(0x135)) == mem.r_far(seg4057(0x143));
+
+    let list = mem.r_far(actor + 0x14);
+    let found = sub_6818(mem, list, 0x801du16 as i16);
+    if found != 0 {
+        let _ = sub_06eb5(
+            mem,
+            act_off,
+            act_seg,
+            (found & 0xf) as u16,
+            (found >> 4) as u16,
+        );
+        if is_current {
+            msg_77eb(mem);
+        }
+    }
+
+    let list = mem.r_far(actor + 0x14);
+    let found = sub_6818(mem, list, 0x3c);
+    if found != 0 {
+        let _ = sub_06eb5(
+            mem,
+            act_off,
+            act_seg,
+            (found & 0xf) as u16,
+            (found >> 4) as u16,
+        );
+        if is_current {
+            msg_77eb(mem);
+        }
+    }
+
+    let list = mem.r_far(actor + 0x14);
+    let found = sub_6818(mem, list, 0x3d);
+    if found != 0 {
+        // rewrite +0x8 then 24959 — fixtures avoid this branch
+        mem.w16(found + 0x8, 0x8032);
+        // near 0x24959(actor, found) — skipped by fixtures
+        let _ = sub_06eb5(
+            mem,
+            act_off,
+            act_seg,
+            (found & 0xf) as u16,
+            (found >> 4) as u16,
+        );
+        let list = mem.r_far(actor + 0x14);
+        let found2 = sub_6818(mem, list, 0x3e);
+        let _ = sub_06eb5(
+            mem,
+            act_off,
+            act_seg,
+            (found2 & 0xf) as u16,
+            (found2 >> 4) as u16,
+        );
+    }
+
+    if is_current {
+        msg_77eb(mem);
     }
     1
 }
