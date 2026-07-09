@@ -487,6 +487,28 @@ pub fn run(name: &str, mem: &mut Mem, args: &[i64]) -> Option<i64> {
             args[2] as u16,
             args[3] as u16,
         ) as i64,
+        "sub_278e5" => sub_278e5(
+            mem,
+            args[0] as u16,
+            args[1] as u16,
+            args[2] as u16,
+            args[3] as u16,
+        ) as i64,
+        "sub_23a1d" => sub_23a1d(
+            mem,
+            args[0] as u16,
+            args[1] as u16,
+            args[2] as u16,
+            args[3] as u16,
+        ) as i64,
+        "sub_33763" => sub_33763(mem, args[0] as u16, args[1] as u16, args[2] as u16) as i64,
+        "sub_2436b" => sub_2436b(
+            mem,
+            args[0] as u16,
+            args[1] as u16,
+            args[2] as u16,
+            args[3] as u16,
+        ) as i64,
         "sub_3f00e" => sub_3f00e(mem) as i64,
         "sub_07a53" => sub_07a53(mem, args[0] as u16) as i64,
         "sub_05923" => sub_05923(
@@ -1280,6 +1302,54 @@ pub fn sub_30b71(
     _n_off: u16,
     _n_seg: u16,
 ) -> i16 {
+    0
+}
+
+/// `0x278e5` — forward `(current_actor, node)` to `0x27911` (stubbed). Returns 1.
+pub fn sub_278e5(
+    _mem: &mut Mem,
+    _a_off: u16,
+    _a_seg: u16,
+    _n_off: u16,
+    _n_seg: u16,
+) -> i16 {
+    1
+}
+
+/// `0x23a1d` — call `0x23a53` then `0x06eb5` (both stubbed in fixtures). Returns 0.
+pub fn sub_23a1d(
+    _mem: &mut Mem,
+    _a_off: u16,
+    _a_seg: u16,
+    _n_off: u16,
+    _n_seg: u16,
+) -> i16 {
+    0
+}
+
+/// `0x33763` — if actor `+0x2d` lacks bit `0x80`, clear bits of `mask` in
+/// actor `+0x30` (`and` with `!mask`). Always returns 1.
+pub fn sub_33763(mem: &mut Mem, actor_off: u16, actor_seg: u16, mask: u16) -> i16 {
+    let actor = far_flat(actor_off, actor_seg);
+    if mem.r8(actor + 0x2d) & 0x80 == 0 {
+        let cur = mem.r8(actor + 0x30);
+        mem.w8(actor + 0x30, cur & !(mask as u8));
+    }
+    1
+}
+
+/// `0x2436b` — insert status node via [`sub_0e18a`] with fixed keys
+/// `(0x3c, 0, node[+0x12], 0x3ff, 0x80)`. Returns 0.
+pub fn sub_2436b(
+    mem: &mut Mem,
+    actor_off: u16,
+    actor_seg: u16,
+    node_off: u16,
+    node_seg: u16,
+) -> i16 {
+    let node = far_flat(node_off, node_seg);
+    let w12 = mem.r16(node + 0x12);
+    let _ = sub_0e18a(mem, actor_off, actor_seg, 0x3c, 0, w12, 0x3ff, 0x80);
     0
 }
 

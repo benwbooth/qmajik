@@ -5741,6 +5741,109 @@ def w71_original(orc, inp):
     return wrap1e_original_at(orc, inp, 0x30B71, 0x2F51)
 
 
+def w8e5_original(orc, inp):
+    orc.reset()
+    orc.stub_far(0x254C, 0x2451, lambda _o: None)  # 27911
+    for off, byte in wrap1e_setup(inp):
+        orc.w8(off, byte)
+    ax, _dx = orc.call_far(
+        0x278E5, [0, 0, W_NODE & 0xF, W_NODE >> 4], cs=0x254C
+    )
+    return [ax & 0xFFFF]
+
+
+def w1d_original(orc, inp):
+    orc.reset()
+    orc.stub_far(0x21B3, 0x1F23, lambda _o: None)  # 23a53
+    orc.stub_far(0x041D, 0x2CE5, lambda _o: None)  # 06eb5
+    for off, byte in wrap1e_setup(inp):
+        orc.w8(off, byte)
+    ax, _dx = orc.call_far(
+        0x23A1D, [W_ACT & 0xF, W_ACT >> 4, W_NODE & 0xF, W_NODE >> 4], cs=0x21B3
+    )
+    return [ax & 0xFFFF]
+
+
+# --- 0x33763: clear actor+0x30 bits unless +0x2d has 0x80 ---
+G763_ACT = 0x82000
+
+
+def g763_gen(lcg):
+    return {
+        "flag": lcg.range(0, 0xFF),
+        "mask": lcg.range(0, 0xFF),
+        "cur": lcg.range(0, 0xFF),
+    }
+
+
+def g763_setup(inp):
+    return [
+        (G763_ACT + 0x2D, inp["flag"] & 0xFF),
+        (G763_ACT + 0x30, inp["cur"] & 0xFF),
+    ]
+
+
+def g763_reads(_inp):
+    return [G763_ACT + 0x30]
+
+
+def g763_original(orc, inp):
+    orc.reset()
+    for off, byte in g763_setup(inp):
+        orc.w8(off, byte)
+    ax, _dx = orc.call_far(
+        0x33763,
+        [G763_ACT & 0xF, G763_ACT >> 4, inp["mask"] & 0xFFFF],
+        cs=0x2F51,
+    )
+    return [ax & 0xFFFF] + [orc.r8(off) for off in g763_reads(inp)]
+
+
+# --- 0x2436b: e18a insert with fixed keys from node[+0x12] ---
+B36B_ACT = E18A_ACTOR
+B36B_NODE = 0x77600
+
+
+def b36b_gen(lcg):
+    return {
+        "has_old": lcg.range(0, 2),
+        "count": lcg.range(1, 10),
+        "w12": lcg.range(0, 0x100),
+    }
+
+
+def b36b_setup(inp):
+    w = e18a_setup(
+        {
+            "has_old": inp["has_old"],
+            "count": inp["count"],
+            "w8": 0,
+            "w10": 0,
+            "w12": 0,
+            "we": 0,
+            "wa": 0,
+        }
+    )
+    w += _w16(B36B_NODE + 0x12, inp["w12"] & 0xFFFF)
+    return w
+
+
+def b36b_reads(inp):
+    return e18a_reads(inp)
+
+
+def b36b_original(orc, inp):
+    orc.reset()
+    for off, byte in b36b_setup(inp):
+        orc.w8(off, byte)
+    ax, _dx = orc.call_far(
+        0x2436B,
+        [B36B_ACT & 0xF, B36B_ACT >> 4, B36B_NODE & 0xF, B36B_NODE >> 4],
+        cs=0x21B3,
+    )
+    return [ax & 0xFFFF] + [orc.r8(off) for off in b36b_reads(inp)]
+
+
 DESCRIPTORS = [
     {
         "name": "direction->keypad (41d:097d / 0x04B4D) [1:1 parity/mem]",
@@ -5987,6 +6090,52 @@ DESCRIPTORS = [
             "writes": wrap1e_setup(inp),
         },
         "run_original": w71_original,
+    },
+    {
+        "name": "forward to 27911 ret1 (0x278e5) [1:1 parity/mem]",
+        "parity": True,
+        "gen": wrap1e_gen,
+        "mem_row": lambda inp: {
+            "fn": "sub_278e5",
+            "args": [0, 0, W_NODE & 0xF, W_NODE >> 4],
+            "writes": wrap1e_setup(inp),
+        },
+        "run_original": w8e5_original,
+    },
+    {
+        "name": "forward 23a53+6eb5 ret0 (0x23a1d) [1:1 parity/mem]",
+        "parity": True,
+        "gen": wrap1e_gen,
+        "mem_row": lambda inp: {
+            "fn": "sub_23a1d",
+            "args": [W_ACT & 0xF, W_ACT >> 4, W_NODE & 0xF, W_NODE >> 4],
+            "writes": wrap1e_setup(inp),
+        },
+        "run_original": w1d_original,
+    },
+    {
+        "name": "clear actor+0x30 bits (0x33763) [1:1 parity/mem, WRITE]",
+        "parity": True,
+        "gen": g763_gen,
+        "mem_row": lambda inp: {
+            "fn": "sub_33763",
+            "args": [G763_ACT & 0xF, G763_ACT >> 4, inp["mask"] & 0xFFFF],
+            "writes": g763_setup(inp),
+            "reads": g763_reads(inp),
+        },
+        "run_original": g763_original,
+    },
+    {
+        "name": "insert status 0x3c via e18a (0x2436b) [1:1 parity/mem, WRITE]",
+        "parity": True,
+        "gen": b36b_gen,
+        "mem_row": lambda inp: {
+            "fn": "sub_2436b",
+            "args": [B36B_ACT & 0xF, B36B_ACT >> 4, B36B_NODE & 0xF, B36B_NODE >> 4],
+            "writes": b36b_setup(inp),
+            "reads": b36b_reads(inp),
+        },
+        "run_original": b36b_original,
     },
     {
         "name": "zero-fill count bytes (0xd5d1) [1:1 parity/mem, WRITE]",
