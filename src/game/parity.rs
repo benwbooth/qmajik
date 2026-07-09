@@ -465,6 +465,28 @@ pub fn run(name: &str, mem: &mut Mem, args: &[i64]) -> Option<i64> {
             args[2] as u16,
             args[3] as u16,
         ) as i64,
+        "sub_38d78" => sub_38d78(mem, args[0] as u16) as i64,
+        "sub_25167" => sub_25167(
+            mem,
+            args[0] as u16,
+            args[1] as u16,
+            args[2] as u16,
+            args[3] as u16,
+        ) as i64,
+        "sub_257fa" => sub_257fa(
+            mem,
+            args[0] as u16,
+            args[1] as u16,
+            args[2] as u16,
+            args[3] as u16,
+        ) as i64,
+        "sub_30b71" => sub_30b71(
+            mem,
+            args[0] as u16,
+            args[1] as u16,
+            args[2] as u16,
+            args[3] as u16,
+        ) as i64,
         "sub_3f00e" => sub_3f00e(mem) as i64,
         "sub_07a53" => sub_07a53(mem, args[0] as u16) as i64,
         "sub_05923" => sub_05923(
@@ -1212,6 +1234,53 @@ pub fn sub_20313(
 ) -> i16 {
     // Indirect far call — stubbed no-op in difftests.
     1
+}
+
+/// `0x38d78` — poll keyboard via [`sub_072e4`] (stubbed key as `key`); unless
+/// ESC (`0x1b`) store the low byte at `4057:60` and call platform blit
+/// `0x370a5` (no-op in Mem). Cursor far-calls `0:120b`/`0:1216` are unused
+/// once blit is stubbed. Returns the key code.
+pub fn sub_38d78(mem: &mut Mem, key: u16) -> i16 {
+    let key_i = sub_072e4(mem, key);
+    if key_i != 0x1b {
+        mem.w8(seg4057(0x60), key_i as u8);
+        // 370a5(5194:99d, si, di, 4057:60) — platform; no-op in Mem
+    }
+    key_i
+}
+
+/// `0x25167` — forward `(current_actor, node)` to near `0x1e9f1` (stubbed).
+/// Returns 1.
+pub fn sub_25167(
+    _mem: &mut Mem,
+    _a_off: u16,
+    _a_seg: u16,
+    _n_off: u16,
+    _n_seg: u16,
+) -> i16 {
+    1
+}
+
+/// `0x257fa` — same shape as [`sub_25167`]; returns 1.
+pub fn sub_257fa(
+    _mem: &mut Mem,
+    _a_off: u16,
+    _a_seg: u16,
+    _n_off: u16,
+    _n_seg: u16,
+) -> i16 {
+    1
+}
+
+/// `0x30b71` — same shape as [`sub_25167`]; returns 0.
+pub fn sub_30b71(
+    _mem: &mut Mem,
+    _a_off: u16,
+    _a_seg: u16,
+    _n_off: u16,
+    _n_seg: u16,
+) -> i16 {
+    0
 }
 
 /// `0x3f00e` — Borland `rand()`: 32-bit LCG at `5340:0000`,

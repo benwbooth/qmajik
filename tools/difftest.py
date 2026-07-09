@@ -5655,6 +5655,92 @@ def h313_original(orc, inp):
     return [ax & 0xFFFF]
 
 
+# --- 0x38d78: keyboard poll + optional text blit (370a5 stubbed) ---
+def d78_gen(lcg):
+    return {
+        "key": lcg.range(0, 0x1FF),
+        "cx": lcg.range(0, 40),
+        "cy": lcg.range(0, 20),
+    }
+
+
+def d78_setup(inp):
+    b4057 = 0x4057 * 16
+    b5194 = 0x5194 * 16
+    w = []
+    w += [(b4057 + 0x60, 0)]
+    w += _w16(b5194 + 0x99D, 1)  # blit mode arg (unused when stubbed)
+    return w
+
+
+def d78_reads(_inp):
+    b4057 = 0x4057 * 16
+    return [b4057 + 0x60]
+
+
+def d78_original(orc, inp):
+    orc.reset()
+
+    def kbd(_o):
+        orc.uc.reg_write(UC_X86_REG_AX, inp["key"] & 0xFFFF)
+
+    def cursor_x(_o):
+        orc.uc.reg_write(UC_X86_REG_AX, inp["cx"] & 0xFFFF)
+
+    def cursor_y(_o):
+        orc.uc.reg_write(UC_X86_REG_AX, inp["cy"] & 0xFFFF)
+
+    def blit(_o):
+        return None
+
+    orc.stub_far(0x0000, 0x1216, cursor_y)
+    orc.stub_far(0x0000, 0x120B, cursor_x)
+    orc.stub_far(0x3FDE, 0x000F, kbd)  # 072e4 -> 3fdef
+    orc.stub_far(0x3625, 0x0E55, blit)  # 370a5
+    for off, byte in d78_setup(inp):
+        orc.w8(off, byte)
+    ax, _dx = orc.call_far(0x38D78, [], cs=0x3000)
+    return [ax & 0xFFFF] + [orc.r8(off) for off in d78_reads(inp)]
+
+
+# --- thin 1e9f1 wrappers: 25167/257fa return 1, 30b71 returns 0 ---
+W_ACT = 0x81000
+W_NODE = 0x81100
+
+
+def wrap1e_gen(lcg):
+    return {"pad": lcg.range(0, 3)}
+
+
+def wrap1e_setup(_inp):
+    b4057 = 0x4057 * 16
+    return _w16(b4057 + 0x135, W_ACT & 0xF) + _w16(b4057 + 0x137, W_ACT >> 4)
+
+
+def wrap1e_original_at(orc, inp, flat, cs):
+    orc.reset()
+    orc.stub_far(0x1DE8, 0x0B71, lambda _o: None)  # 1e9f1
+    for off, byte in wrap1e_setup(inp):
+        orc.w8(off, byte)
+    # wrappers only consume bp+0xa/0xc (node); actor comes from 4057:135/137
+    ax, _dx = orc.call_far(
+        flat, [0, 0, W_NODE & 0xF, W_NODE >> 4], cs=cs
+    )
+    return [ax & 0xFFFF]
+
+
+def w167_original(orc, inp):
+    return wrap1e_original_at(orc, inp, 0x25167, 0x21B3)
+
+
+def w7fa_original(orc, inp):
+    return wrap1e_original_at(orc, inp, 0x257FA, 0x254C)
+
+
+def w71_original(orc, inp):
+    return wrap1e_original_at(orc, inp, 0x30B71, 0x2F51)
+
+
 DESCRIPTORS = [
     {
         "name": "direction->keypad (41d:097d / 0x04B4D) [1:1 parity/mem]",
@@ -5856,6 +5942,51 @@ DESCRIPTORS = [
             "writes": h313_setup(inp),
         },
         "run_original": h313_original,
+    },
+    {
+        "name": "keyboard poll + blit (0x38d78) [1:1 parity/mem, WRITE]",
+        "parity": True,
+        "gen": d78_gen,
+        "mem_row": lambda inp: {
+            "fn": "sub_38d78",
+            "args": [inp["key"] & 0xFFFF],
+            "writes": d78_setup(inp),
+            "reads": d78_reads(inp),
+        },
+        "run_original": d78_original,
+    },
+    {
+        "name": "forward to 1e9f1 ret1 (0x25167) [1:1 parity/mem]",
+        "parity": True,
+        "gen": wrap1e_gen,
+        "mem_row": lambda inp: {
+            "fn": "sub_25167",
+            "args": [0, 0, W_NODE & 0xF, W_NODE >> 4],
+            "writes": wrap1e_setup(inp),
+        },
+        "run_original": w167_original,
+    },
+    {
+        "name": "forward to 1e9f1 ret1 (0x257fa) [1:1 parity/mem]",
+        "parity": True,
+        "gen": wrap1e_gen,
+        "mem_row": lambda inp: {
+            "fn": "sub_257fa",
+            "args": [0, 0, W_NODE & 0xF, W_NODE >> 4],
+            "writes": wrap1e_setup(inp),
+        },
+        "run_original": w7fa_original,
+    },
+    {
+        "name": "forward to 1e9f1 ret0 (0x30b71) [1:1 parity/mem]",
+        "parity": True,
+        "gen": wrap1e_gen,
+        "mem_row": lambda inp: {
+            "fn": "sub_30b71",
+            "args": [0, 0, W_NODE & 0xF, W_NODE >> 4],
+            "writes": wrap1e_setup(inp),
+        },
+        "run_original": w71_original,
     },
     {
         "name": "zero-fill count bytes (0xd5d1) [1:1 parity/mem, WRITE]",
