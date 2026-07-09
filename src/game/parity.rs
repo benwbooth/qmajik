@@ -3479,6 +3479,11 @@ pub fn sub_052f8(mem: &mut Mem, actor_off: u16, actor_seg: u16, dst_row: i16, ds
         dr = dst_row.wrapping_sub(row);
         dc = dst_col.wrapping_sub(col);
 
+        // Out-of-map intermediate cells are a hard fail (except landing on dst).
+        if row < 0 || row > 0x63 || col < 0 || col > 0x31 {
+            return 0;
+        }
+
         let cell = grid
             .wrapping_add((row as u16 as usize).wrapping_mul(0x190))
             .wrapping_add((col as u16 as usize) * 8);

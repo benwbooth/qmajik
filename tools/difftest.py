@@ -4018,13 +4018,14 @@ def f95_original(orc, inp):
 
 
 # --- 0x05071 LOS actor probe (fixture-constrained) ---
-LOS_GRID = 0x79000
-LOS_ACTTAB = 0x79800
-LOS_OBJTAB = 0x79A00
-LOS_SRC_ACT = 0x7A000
-LOS_DST_ACT = 0x7A100
-LOS_DESC = 0x7A200
-LOS_LIST = 0x7A300  # empty child list for 34f95/2dff6
+# Grid is 100*0x190 bytes (~0x9a40); keep actors/tables well clear of it.
+LOS_GRID = 0x60000
+LOS_ACTTAB = 0x6A000
+LOS_OBJTAB = 0x6A200
+LOS_SRC_ACT = 0x6B000
+LOS_DST_ACT = 0x6B100
+LOS_DESC = 0x6B200
+LOS_LIST = 0x6B300  # empty child list for 34f95/2dff6
 
 
 def los_gen(lcg):
@@ -4073,12 +4074,13 @@ def los_setup(inp):
     w += _w16(LOS_ACTTAB + 8, LOS_DST_ACT & 0xF) + _w16(LOS_ACTTAB + 10, LOS_DST_ACT >> 4)
     sr, sc = inp["sr"], inp["sc"]
     dr, dc = inp["dr"], inp["dc"]
-    # clear a window of cells
-    for r in range(min(sr, sr + dr) - 1, max(sr, sr + dr) + 2):
-        for c in range(min(sc, sc + dc) - 1, max(sc, sc + dc) + 2):
-            if 0 <= r <= 0x63 and 0 <= c <= 0x31:
-                cell = LOS_GRID + r * 0x190 + c * 8
-                w += _w16(cell, 0) + _w16(cell + 2, 0) + _w16(cell + 4, 0) + _w16(cell + 6, 1)
+    # clear a generous window of cells around the path
+    r0, r1 = min(sr, sr + dr) - 2, max(sr, sr + dr) + 3
+    c0, c1 = min(sc, sc + dc) - 2, max(sc, sc + dc) + 3
+    for r in range(max(0, r0), min(0x64, r1)):
+        for c in range(max(0, c0), min(0x32, c1)):
+            cell = LOS_GRID + r * 0x190 + c * 8
+            w += _w16(cell, 0) + _w16(cell + 2, 0) + _w16(cell + 4, 0) + _w16(cell + 6, 1)
     # plant src actor bucket=1, dst bucket=2 (same cell => same actor)
     src_cell = LOS_GRID + sr * 0x190 + sc * 8
     w += _w16(src_cell + 2, 1)
