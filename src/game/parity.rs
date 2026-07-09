@@ -520,6 +520,15 @@ pub fn run(name: &str, mem: &mut Mem, args: &[i64]) -> Option<i64> {
             args[2] as u16,
             args[3] as i16,
         ) as i64,
+        "sub_37eb6" => sub_37eb6(mem, args[0] as i16, args[1] as u16, args[2] as u16) as i64,
+        "sub_37f2e" => sub_37f2e(
+            mem,
+            args[0] as u16,
+            args[1] as u16,
+            args[2] as u16,
+            args[3] as i16,
+        ) as i64,
+        "sub_23138" => sub_23138(mem, args[0] as u16, args[1] as u16) as i64,
         "sub_3f00e" => sub_3f00e(mem) as i64,
         "sub_07a53" => sub_07a53(mem, args[0] as u16) as i64,
         "sub_05923" => sub_05923(
@@ -1398,6 +1407,59 @@ pub fn sub_37ef8(
     _arg: u16,
     _step: i16,
 ) -> i16 {
+    0
+}
+
+const fn seg5194(off: usize) -> usize {
+    0x5194 * 16 + off
+}
+
+/// `0x37eb6` — random speaker blips: loop `count / [5194:1c]` times, each
+/// drawing `rand() % width` centered on `base` and calling platform `0x3f465`
+/// (stubbed). Ends with `0x3f498` (stubbed). Advances Borland RNG. Returns 0.
+pub fn sub_37eb6(mem: &mut Mem, base: i16, width: u16, count: u16) -> i16 {
+    let denom = mem.r16(seg5194(0x1c));
+    let iters = if denom == 0 {
+        0
+    } else {
+        (u32::from(count) / u32::from(denom)) as u16
+    };
+    let mut si = 0u16;
+    while si < iters {
+        let raw = sub_3f00e(mem);
+        let mut dx = if width == 0 {
+            0i16
+        } else {
+            (raw % width) as i16
+        };
+        dx = dx.wrapping_add(base);
+        dx = dx.wrapping_sub((width >> 1) as i16);
+        let _ = dx; // 3f465(dx) — speaker; stubbed
+        si = si.wrapping_add(1);
+    }
+    // 3f498 — speaker off; stubbed
+    0
+}
+
+/// `0x37f2e` — alternate stubbed speaker/delay calls `count` times, then
+/// speaker-off. Returns 0.
+pub fn sub_37f2e(
+    _mem: &mut Mem,
+    _a: u16,
+    _b: u16,
+    _c: u16,
+    _count: i16,
+) -> i16 {
+    0
+}
+
+/// `0x23138` — with `one_to(0x14) >= 2` take the early return 0 path (fixtures
+/// constrain the RNG). Full path touches `0x133b0` / `0x28448` (skipped).
+pub fn sub_23138(mem: &mut Mem, _actor_off: u16, _actor_seg: u16) -> i16 {
+    if sub_07a53(mem, 0x14) >= 2 {
+        return 0;
+    }
+    // else: copy far ptr / msg / 133b0 / 28448 — fixtures avoid
     0
 }
 

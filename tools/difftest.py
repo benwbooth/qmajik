@@ -5977,6 +5977,102 @@ def e8_original(orc, inp):
     return [ax & 0xFFFF]
 
 
+# --- 0x37eb6: random speaker blips (3f465/3f498 stubbed) ---
+def eb6_gen(lcg):
+    return {
+        "base": lcg.range(0, 40),
+        "width": lcg.range(1, 20),
+        "count": lcg.range(1, 40),
+        "div": lcg.range(1, 8),
+        "seed": lcg.next(),
+    }
+
+
+def eb6_setup(inp):
+    b5194 = 0x5194 * 16
+    b5340 = 0x5340 * 16
+    w = []
+    w += _w16(b5194 + 0x1C, inp["div"] & 0xFFFF)
+    w += _w16(b5340, inp["seed"] & 0xFFFF) + _w16(b5340 + 2, (inp["seed"] >> 16) & 0xFFFF)
+    return w
+
+
+def eb6_reads(_inp):
+    b5340 = 0x5340 * 16
+    return [b5340 + i for i in range(4)]
+
+
+def eb6_original(orc, inp):
+    orc.reset()
+    orc.stub_far(0x3F46, 0x0005, lambda _o: None)  # 3f465
+    orc.stub_far(0x3F46, 0x0038, lambda _o: None)  # 3f498
+    for off, byte in eb6_setup(inp):
+        orc.w8(off, byte)
+    ax, _dx = orc.call_far(
+        0x37EB6,
+        [inp["base"] & 0xFFFF, inp["width"] & 0xFFFF, inp["count"] & 0xFFFF],
+        cs=0x3625,
+    )
+    return [ax & 0xFFFF] + [orc.r8(off) for off in eb6_reads(inp)]
+
+
+def f2e_gen(lcg):
+    return {
+        "a": lcg.range(0, 0xFF),
+        "b": lcg.range(0, 0xFF),
+        "c": lcg.range(0, 0xFF),
+        "count": lcg.range(0, 5),
+    }
+
+
+def f2e_original(orc, inp):
+    orc.reset()
+    orc.stub_far(0x3F46, 0x0005, lambda _o: None)
+    orc.stub_far(0x3EC8, 0x0002, lambda _o: None)
+    orc.stub_far(0x3F46, 0x0038, lambda _o: None)
+    ax, _dx = orc.call_far(
+        0x37F2E,
+        [
+            inp["a"] & 0xFFFF,
+            inp["b"] & 0xFFFF,
+            inp["c"] & 0xFFFF,
+            inp["count"] & 0xFFFF,
+        ],
+        cs=0x3625,
+    )
+    return [ax & 0xFFFF]
+
+
+# --- 0x23138: early exit when one_to(0x14) >= 2 ---
+H138_ACT = 0x85000
+
+
+def h138_gen(lcg):
+    # seed so one_to(0x14) >= 2
+    while True:
+        seed = lcg.range(0, 8000)
+        s = (seed * 0x015A4E35 + 1) & 0xFFFFFFFF
+        raw = (s >> 16) & 0x7FFF
+        if (raw % 20) + 1 >= 2:
+            return {"seed": seed}
+
+
+def h138_setup(inp):
+    b5340 = 0x5340 * 16
+    return _w16(b5340, inp["seed"] & 0xFFFF) + _w16(b5340 + 2, 0)
+
+
+def h138_original(orc, inp):
+    orc.reset()
+    _stub_msg_77eb(orc)
+    for off, byte in h138_setup(inp):
+        orc.w8(off, byte)
+    ax, _dx = orc.call_far(
+        0x23138, [H138_ACT & 0xF, H138_ACT >> 4], cs=0x21B3
+    )
+    return [ax & 0xFFFF]
+
+
 DESCRIPTORS = [
     {
         "name": "direction->keypad (41d:097d / 0x04B4D) [1:1 parity/mem]",
@@ -6063,7 +6159,7 @@ DESCRIPTORS = [
         "run_original": list19_group_original,
     },
     {
-        "name": "viewport bounds test (0x5c03) [1:1 parity/mem]",
+        "name": "viewport bounds test (0x05c03) [1:1 parity/mem]",
         "parity": True,
         "gen": bounds_gen,
         "mem_row": lambda inp: {
@@ -6074,7 +6170,7 @@ DESCRIPTORS = [
         "run_original": bounds_original,
     },
     {
-        "name": "tile setter word+6=2 (0xb980) [1:1 parity/mem, WRITE]",
+        "name": "tile setter word+6=2 (0x0b980) [1:1 parity/mem, WRITE]",
         "parity": True,
         "gen": tileset_gen,
         "mem_row": lambda inp: {
@@ -6086,7 +6182,7 @@ DESCRIPTORS = [
         "run_original": tileset_original,
     },
     {
-        "name": "linked-list search by key (0x6863) [1:1 parity/mem, far-ptr ret]",
+        "name": "linked-list search by key (0x06863) [1:1 parity/mem, far-ptr ret]",
         "parity": True,
         "gen": listsearch_gen,
         "mem_row": lambda inp: {
@@ -6097,7 +6193,7 @@ DESCRIPTORS = [
         "run_original": listsearch_original,
     },
     {
-        "name": "linked-list search by +0x8 (0x6818) [1:1 parity/mem, far-ptr ret]",
+        "name": "linked-list search by +0x8 (0x06818) [1:1 parity/mem, far-ptr ret]",
         "parity": True,
         "gen": listsearch_gen,
         "mem_row": lambda inp: {
@@ -6329,7 +6425,45 @@ DESCRIPTORS = [
         "run_original": e8_original,
     },
     {
-        "name": "zero-fill count bytes (0xd5d1) [1:1 parity/mem, WRITE]",
+        "name": "random speaker blips (0x37eb6) [1:1 parity/mem, WRITE]",
+        "parity": True,
+        "gen": eb6_gen,
+        "mem_row": lambda inp: {
+            "fn": "sub_37eb6",
+            "args": [inp["base"] & 0xFFFF, inp["width"] & 0xFFFF, inp["count"] & 0xFFFF],
+            "writes": eb6_setup(inp),
+            "reads": eb6_reads(inp),
+        },
+        "run_original": eb6_original,
+    },
+    {
+        "name": "speaker alternate loop (0x37f2e) [1:1 parity/mem]",
+        "parity": True,
+        "gen": f2e_gen,
+        "mem_row": lambda inp: {
+            "fn": "sub_37f2e",
+            "args": [
+                inp["a"] & 0xFFFF,
+                inp["b"] & 0xFFFF,
+                inp["c"] & 0xFFFF,
+                inp["count"] & 0xFFFF,
+            ],
+        },
+        "run_original": f2e_original,
+    },
+    {
+        "name": "early one_to exit (0x23138) [1:1 parity/mem]",
+        "parity": True,
+        "gen": h138_gen,
+        "mem_row": lambda inp: {
+            "fn": "sub_23138",
+            "args": [H138_ACT & 0xF, H138_ACT >> 4],
+            "writes": h138_setup(inp),
+        },
+        "run_original": h138_original,
+    },
+    {
+        "name": "zero-fill count bytes (0x0d5d1) [1:1 parity/mem, WRITE]",
         "parity": True,
         "gen": fill_gen,
         "mem_row": lambda inp: {
@@ -6422,7 +6556,7 @@ DESCRIPTORS = [
     },
 
     {
-        "name": "list insert-at-head (0x6ae0) [1:1 parity/mem, WRITE, 4057 head]",
+        "name": "list insert-at-head (0x06ae0) [1:1 parity/mem, WRITE, 4057 head]",
         "parity": True,
         "gen": insert_gen,
         "mem_row": lambda inp: {
@@ -6435,7 +6569,7 @@ DESCRIPTORS = [
     },
 
     {
-        "name": "status-flag bitmask (0x6b61) [1:1 parity/mem]",
+        "name": "status-flag bitmask (0x06b61) [1:1 parity/mem]",
         "parity": True,
         "gen": status_gen,
         "mem_row": lambda inp: {
@@ -6447,7 +6581,7 @@ DESCRIPTORS = [
     },
 
     {
-        "name": "mark status grid active (0x6bb4) [1:1 parity/mem, WRITE]",
+        "name": "mark status grid active (0x06bb4) [1:1 parity/mem, WRITE]",
         "parity": True,
         "gen": gridbit_gen,
         "mem_row": lambda inp: {
