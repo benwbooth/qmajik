@@ -4017,6 +4017,108 @@ def f95_original(orc, inp):
     return [ax & 0xFFFF]
 
 
+# --- 0x05071 LOS actor probe (fixture-constrained) ---
+LOS_GRID = 0x79000
+LOS_ACTTAB = 0x79800
+LOS_OBJTAB = 0x79A00
+LOS_SRC_ACT = 0x7A000
+LOS_DST_ACT = 0x7A100
+LOS_DESC = 0x7A200
+LOS_LIST = 0x7A300  # empty child list for 34f95/2dff6
+
+
+def los_gen(lcg):
+    # keep distances small and destinations in-bounds (1..0x62 / 1..0x30)
+    sr = lcg.range(8, 0x38)
+    sc = lcg.range(8, 0x20)
+    mode = lcg.range(0, 3)  # 0=same, 1=horiz, 2=vert, 3=diag
+    if mode == 0:
+        dr, dc = 0, 0
+    elif mode == 1:
+        dc = lcg.range(1, 6) * (1 if lcg.range(0, 1) else -1)
+        dr = 0
+    elif mode == 2:
+        dr = lcg.range(1, 6) * (1 if lcg.range(0, 1) else -1)
+        dc = 0
+    else:
+        s = lcg.range(1, 5)
+        dr = s * (1 if lcg.range(0, 1) else -1)
+        dc = s * (1 if lcg.range(0, 1) else -1)
+    # clamp destination into map
+    if not (1 <= sr + dr <= 0x62):
+        dr = -dr
+    if not (1 <= sc + dc <= 0x30):
+        dc = -dc
+    return {"sr": sr, "sc": sc, "dr": dr, "dc": dc,
+            "skip": 1,  # always set +0x2d bit3 to skip cc06
+            "desc": lcg.range(0x50, 0x70),  # high -> low threshold
+            "has_dst": lcg.range(0, 5) != 0,
+            "dst_flag": lcg.range(0, 1),
+            "src_flag40": lcg.range(0, 1)}
+
+
+def los_setup(inp):
+    b4057 = 0x4057 * 16
+    b40ac = 0x40AC * 16
+    w = []
+    w += _w16(b4057 + 0x108, LOS_GRID & 0xF) + _w16(b4057 + 0x10A, LOS_GRID >> 4)
+    w += _w16(b40ac + 0x0E, LOS_ACTTAB & 0xF) + _w16(b40ac + 0x10, LOS_ACTTAB >> 4)
+    w += _w16(b40ac + 0x12, LOS_OBJTAB & 0xF) + _w16(b40ac + 0x14, LOS_OBJTAB >> 4)
+    w += _w16(b40ac + 0x0A, LOS_OBJTAB & 0xF) + _w16(b40ac + 0x0C, LOS_OBJTAB >> 4)
+    # empty object table bucket 0
+    w += _w16(LOS_OBJTAB, 0) + _w16(LOS_OBJTAB + 2, 0)
+    # actor table: bucket 1 -> src, bucket 2 -> dst
+    w += _w16(LOS_ACTTAB + 0, 0) + _w16(LOS_ACTTAB + 2, 0)
+    w += _w16(LOS_ACTTAB + 4, LOS_SRC_ACT & 0xF) + _w16(LOS_ACTTAB + 6, LOS_SRC_ACT >> 4)
+    w += _w16(LOS_ACTTAB + 8, LOS_DST_ACT & 0xF) + _w16(LOS_ACTTAB + 10, LOS_DST_ACT >> 4)
+    sr, sc = inp["sr"], inp["sc"]
+    dr, dc = inp["dr"], inp["dc"]
+    # clear a window of cells
+    for r in range(min(sr, sr + dr) - 1, max(sr, sr + dr) + 2):
+        for c in range(min(sc, sc + dc) - 1, max(sc, sc + dc) + 2):
+            if 0 <= r <= 0x63 and 0 <= c <= 0x31:
+                cell = LOS_GRID + r * 0x190 + c * 8
+                w += _w16(cell, 0) + _w16(cell + 2, 0) + _w16(cell + 4, 0) + _w16(cell + 6, 1)
+    # plant src actor bucket=1, dst bucket=2 (same cell => same actor)
+    src_cell = LOS_GRID + sr * 0x190 + sc * 8
+    w += _w16(src_cell + 2, 1)
+    if (dr, dc) != (0, 0) and inp["has_dst"]:
+        dst_cell = LOS_GRID + (sr + dr) * 0x190 + (sc + dc) * 8
+        w += _w16(dst_cell + 2, 2)
+    elif (dr, dc) == (0, 0):
+        # destination is source; keep bucket 1
+        pass
+    # src actor
+    fl = 0x08 if inp["skip"] else 0
+    if inp["src_flag40"]:
+        fl |= 0x40
+    w += [(LOS_SRC_ACT + 0x2D, fl), (LOS_SRC_ACT + 0x30, 0)]
+    w += _w16(LOS_SRC_ACT + 0x8, 0) + _w16(LOS_SRC_ACT + 0xA, 0)
+    w += _w16(LOS_SRC_ACT + 0x14, LOS_DESC & 0xF) + _w16(LOS_SRC_ACT + 0x16, LOS_DESC >> 4)
+    w += _w16(LOS_SRC_ACT + 0x1C, 0) + _w16(LOS_SRC_ACT + 0x1E, 0)
+    w += [(LOS_DESC + 0x1A, inp["desc"] & 0xFF)]
+    # dst actor (also used when same-cell)
+    dfl = 0x20 if inp["dst_flag"] else 0
+    w += [(LOS_DST_ACT + 0x2D, dfl)]
+    # when same cell, dst_actor lookup uses bucket 1 = SRC_ACT; mirror flags onto src
+    if (dr, dc) == (0, 0) and inp["dst_flag"]:
+        w += [(LOS_SRC_ACT + 0x2D, fl | 0x20)]
+    return w
+
+
+def los_original(orc, inp):
+    orc.reset()
+    for off, byte in los_setup(inp):
+        orc.w8(off, byte)
+    ax, dx = orc.call_far(
+        0x05071,
+        [inp["sr"] & 0xFFFF, inp["sc"] & 0xFFFF,
+         (inp["sr"] + inp["dr"]) & 0xFFFF, (inp["sc"] + inp["dc"]) & 0xFFFF],
+        cs=0x41D,
+    )
+    return [dx * 16 + ax]
+
+
 DESCRIPTORS = [
     {
         "name": "direction->keypad (41d:097d / 0x04B4D) [1:1 parity/mem]",
@@ -5036,6 +5138,18 @@ DESCRIPTORS = [
             "writes": dff_setup(inp),
         },
         "run_original": f95_original,
+    },
+    {
+        "name": "LOS actor probe (0x05071) [1:1 parity/mem, far-ptr ret]",
+        "parity": True,
+        "gen": los_gen,
+        "mem_row": lambda inp: {
+            "fn": "sub_05071",
+            "args": [inp["sr"] & 0xFFFF, inp["sc"] & 0xFFFF,
+                     (inp["sr"] + inp["dr"]) & 0xFFFF, (inp["sc"] + inp["dc"]) & 0xFFFF],
+            "writes": los_setup(inp),
+        },
+        "run_original": los_original,
     },
 
     {
