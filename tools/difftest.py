@@ -3738,6 +3738,122 @@ def deff_original(orc, inp):
     return [ax & 0xFFFF] + [orc.r8(off) for off in deff_reads(inp)]
 
 
+# --- 0x3eff6 srand(seed) ---
+def srand_gen(lcg):
+    return {"seed": lcg.range(0, 0xFFFF), "old_lo": lcg.range(0, 0xFFFF),
+            "old_hi": lcg.range(0, 0xFFFF)}
+
+
+def srand_setup(inp):
+    b = 0x5340 * 16
+    return _w16(b, inp["old_lo"]) + _w16(b + 2, inp["old_hi"])
+
+
+def srand_reads(_inp):
+    b = 0x5340 * 16
+    return [b + o for o in range(4)]
+
+
+def srand_original(orc, inp):
+    orc.reset()
+    for off, byte in srand_setup(inp):
+        orc.w8(off, byte)
+    ax, _dx = orc.call_far(0x3EFF6, [inp["seed"] & 0xFFFF], cs=0x3EFF)
+    return [ax & 0xFFFF] + [orc.r8(off) for off in srand_reads(inp)]
+
+
+# --- 0x15ad7 find/unlink target in owner[+0x18] list (via 73f3) ---
+AD7_OWNER = 0x76000
+AD7_TGT = 0x76100
+AD7_PREV = 0x76200
+AD7_NEXT = 0x76300
+AD7_CAT = 0x76400
+AD7_DESC = 0x76500
+
+
+def ad7_gen(lcg):
+    return {"mode": lcg.range(0, 4),  # 0=null tgt, 1=miss, 2=hit mid, 3=hit head
+            "b2b": lcg.range(0, 0xFF), "b2c": lcg.range(0, 0xFF),
+            "one_shot": lcg.range(0, 2),
+            "flag10": lcg.range(0, 2)}
+
+
+def ad7_setup(inp):
+    b40ae = 0x40AE * 16
+    w = []
+    mode = inp["mode"]
+    # owner fields
+    w += [(AD7_OWNER + 0x2B, inp["b2b"] & 0xFF), (AD7_OWNER + 0x2C, inp["b2c"] & 0xFF)]
+    # cat/desc tables for 73f3 + one_shot gate (cat=0,entry=0,desc=0)
+    w += _w16(b40ae + 0x4187, AD7_CAT & 0xF) + _w16(b40ae + 0x4189, AD7_CAT >> 4)
+    w += _w16(AD7_CAT + 0x5, AD7_DESC & 0xF) + _w16(AD7_CAT + 0x7, AD7_DESC >> 4)
+    w += _w16(AD7_DESC + 0x1F, 0x8000 if inp["one_shot"] else 0)
+
+    if mode == 0:
+        # null target — owner head irrelevant
+        w += _w16(AD7_OWNER + 0x18, 0) + _w16(AD7_OWNER + 0x1A, 0)
+        return w
+
+    # target node: +0xa=0 so 73f3 is inert; +0xf/+0x12/+0x13 = 0
+    w += _w16(AD7_TGT + 0xA, 0)
+    w += [(AD7_TGT + 0x0F, 0), (AD7_TGT + 0x12, 0), (AD7_TGT + 0x13, 0)]
+    w += _w16(AD7_TGT + 0x10, inp["flag10"])
+    w += _w16(AD7_TGT + 0x14, 0) + _w16(AD7_TGT + 0x16, 0)
+    w += [(AD7_TGT + 0x0D, 0xAA), (AD7_TGT + 0x0E, 0xBB)]
+
+    if mode == 1:
+        # miss: list is PREV only
+        w += _w16(AD7_OWNER + 0x18, AD7_PREV & 0xF) + _w16(AD7_OWNER + 0x1A, AD7_PREV >> 4)
+        w += _w16(AD7_PREV, 0) + _w16(AD7_PREV + 2, 0)
+        return w
+
+    # hit: PREV <-> TGT <-> NEXT  (or TGT as head)
+    if mode == 3:
+        # target is head
+        w += _w16(AD7_OWNER + 0x18, AD7_TGT & 0xF) + _w16(AD7_OWNER + 0x1A, AD7_TGT >> 4)
+        w += _w16(AD7_TGT + 0x4, 0) + _w16(AD7_TGT + 0x6, 0)
+    else:
+        w += _w16(AD7_OWNER + 0x18, AD7_PREV & 0xF) + _w16(AD7_OWNER + 0x1A, AD7_PREV >> 4)
+        w += _w16(AD7_PREV, AD7_TGT & 0xF) + _w16(AD7_PREV + 2, AD7_TGT >> 4)
+        w += _w16(AD7_PREV + 0x4, 0) + _w16(AD7_PREV + 0x6, 0)
+        w += _w16(AD7_TGT + 0x4, AD7_PREV & 0xF) + _w16(AD7_TGT + 0x6, AD7_PREV >> 4)
+
+    # next link (optional)
+    has_next = mode != 1
+    if has_next:
+        w += _w16(AD7_TGT, AD7_NEXT & 0xF) + _w16(AD7_TGT + 2, AD7_NEXT >> 4)
+        w += _w16(AD7_NEXT, 0) + _w16(AD7_NEXT + 2, 0)
+        w += _w16(AD7_NEXT + 0x4, AD7_TGT & 0xF) + _w16(AD7_NEXT + 0x6, AD7_TGT >> 4)
+        # next flags: no 0x10 so one_shot walk stops; no bit0
+        w += _w16(AD7_NEXT + 0x10, 0)
+        w += [(AD7_NEXT + 0x0D, 0x11), (AD7_NEXT + 0x0E, 0x22)]
+    else:
+        w += _w16(AD7_TGT, 0) + _w16(AD7_TGT + 2, 0)
+    return w
+
+
+def ad7_args(inp):
+    if inp["mode"] == 0:
+        return [AD7_OWNER & 0xF, AD7_OWNER >> 4, 0, 0]
+    return [AD7_OWNER & 0xF, AD7_OWNER >> 4, AD7_TGT & 0xF, AD7_TGT >> 4]
+
+
+def ad7_reads(inp):
+    r = [AD7_OWNER + o for o in (0x18, 0x19, 0x1A, 0x1B, 0x2B, 0x2C)]
+    r += [AD7_TGT + o for o in (0, 1, 2, 3, 4, 5, 6, 7, 0x0D, 0x0E, 0x10, 0x11)]
+    r += [AD7_PREV + o for o in range(8)]
+    r += [AD7_NEXT + o for o in (0, 1, 2, 3, 4, 5, 6, 7, 0x0D, 0x0E)]
+    return r
+
+
+def ad7_original(orc, inp):
+    orc.reset()
+    for off, byte in ad7_setup(inp):
+        orc.w8(off, byte)
+    ax, _dx = orc.call_far(0x15AD7, [a & 0xFFFF for a in ad7_args(inp)], cs=0x127B)
+    return [ax & 0xFFFF] + [orc.r8(off) for off in ad7_reads(inp)]
+
+
 DESCRIPTORS = [
     {
         "name": "direction->keypad (41d:097d / 0x04B4D) [1:1 parity/mem]",
@@ -4699,6 +4815,30 @@ DESCRIPTORS = [
             "reads": deff_reads(inp),
         },
         "run_original": deff_original,
+    },
+    {
+        "name": "srand seed write (0x3eff6) [1:1 parity/mem, WRITE]",
+        "parity": True,
+        "gen": srand_gen,
+        "mem_row": lambda inp: {
+            "fn": "sub_3eff6",
+            "args": [inp["seed"] & 0xFFFF],
+            "writes": srand_setup(inp),
+            "reads": srand_reads(inp),
+        },
+        "run_original": srand_original,
+    },
+    {
+        "name": "find/unlink via 73f3 (0x15ad7) [1:1 parity/mem, WRITE]",
+        "parity": True,
+        "gen": ad7_gen,
+        "mem_row": lambda inp: {
+            "fn": "sub_15ad7",
+            "args": ad7_args(inp),
+            "writes": ad7_setup(inp),
+            "reads": ad7_reads(inp),
+        },
+        "run_original": ad7_original,
     },
 
     {

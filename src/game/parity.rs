@@ -279,6 +279,14 @@ pub fn run(name: &str, mem: &mut Mem, args: &[i64]) -> Option<i64> {
         "sub_074be" => sub_074be(mem, args[0] as usize, args[1] as i16) as i64,
         "sub_073f3" => sub_073f3(mem, args[0] as usize, args[1] as i16) as i64,
         "sub_0deff" => sub_0deff(mem, args[0] as i16, args[1] as i16) as i64,
+        "sub_15ad7" => sub_15ad7(
+            mem,
+            args[0] as u16,
+            args[1] as u16,
+            args[2] as u16,
+            args[3] as u16,
+        ) as i64,
+        "sub_3eff6" => sub_3eff6(mem, args[0] as u16) as i64,
         "sub_3f00e" => sub_3f00e(mem) as i64,
         "sub_07a53" => sub_07a53(mem, args[0] as u16) as i64,
         "sub_05923" => sub_05923(
@@ -373,6 +381,14 @@ pub fn sub_3f00e(mem: &mut Mem) -> u16 {
     mem.w16(seg5340(0), seed as u16);
     mem.w16(seg5340(2), (seed >> 16) as u16);
     ((seed >> 16) & 0x7fff) as u16
+}
+
+/// `0x3eff6` — Borland `srand(seed)`: write `seed` to `5340:0`, zero `5340:2`.
+/// Returns `seed` (AX left as the argument).
+pub fn sub_3eff6(mem: &mut Mem, seed: u16) -> u16 {
+    mem.w16(seg5340(2), 0);
+    mem.w16(seg5340(0), seed);
+    seed
 }
 
 /// `0x07a53` — `one_to(limit)`: if `limit == 0` return 1; else
@@ -2930,6 +2946,130 @@ pub fn sub_0deff(mem: &mut Mem, row: i16, col: i16) -> i16 {
     let typ = mem.r16(cell + 6);
     let entry = 0x40ae * 16 + 0x40cc + usize::from(typ.wrapping_mul(0xb));
     u16::from(mem.r8(entry)) as i16
+}
+
+/// `0x15ad7` — find `target` in the list headed at `owner[+0x18]`, copy
+/// `owner[+0x2b/+0x2c]` into the match's `+0xd/+0xe`, call [`sub_073f3`] with
+/// key `0x3f0`, then optionally walk/propagate those bytes along the chain
+/// (gated by descriptor `+0x1f` bit `0x8000`), and finally unlink `target`
+/// from the doubly-linked list / owner head. Returns 0 on success, 1 if
+/// `target` is null or not found. (Difftests keep `+0xa==0` so `73f3` is a
+/// no-op walk.)
+pub fn sub_15ad7(
+    mem: &mut Mem,
+    owner_off: u16,
+    owner_seg: u16,
+    target_off: u16,
+    target_seg: u16,
+) -> i16 {
+    if (target_off | target_seg) == 0 {
+        return 1;
+    }
+    let owner = far_flat(owner_off, owner_seg);
+    let target = far_flat(target_off, target_seg);
+
+    // Find target in owner[+0x18] chain.
+    let mut cur = mem.r_far(owner + 0x18);
+    while cur != 0 {
+        let (coff, cseg) = flat_to_far(cur);
+        if coff == target_off && cseg == target_seg {
+            break;
+        }
+        cur = mem.r_far(cur);
+    }
+    if cur == 0 {
+        return 1;
+    }
+
+    // Copy owner bytes into match.
+    let b2b = mem.r8(owner + 0x2b);
+    let b2c = mem.r8(owner + 0x2c);
+    mem.w8(cur + 0xd, b2b);
+    mem.w8(cur + 0xe, b2c);
+
+    let _ = sub_073f3(mem, target, 0x3f0);
+
+    // Descriptor one-shot gate from target's cat/entry/desc.
+    let cat = usize::from(mem.r8(target + 0x13));
+    let entry_idx = usize::from(mem.r8(target + 0x12));
+    let desc_idx = usize::from(mem.r8(target + 0x0f));
+    let entry_base = mem
+        .r_far(0x40ae * 16 + 0x4187 + cat * 4)
+        .wrapping_add(entry_idx * 0x0b);
+    let desc_base = mem.r_far(entry_base + 0x05).wrapping_add(desc_idx * 0x21);
+    let one_shot = (mem.r16(desc_base + 0x1f) & 0x8000) != 0;
+
+    if one_shot {
+        // 5bf6/5bb8/5bc6: while next exists and next[+0x10]&0x10, advance+copy;
+        // once bit0 is set on the new cur, keep advancing without re-checking 0x10.
+        'outer: loop {
+            let next = mem.r_far(cur);
+            if next == 0 {
+                break;
+            }
+            if (mem.r16(next + 0x10) & 0x10) == 0 {
+                break;
+            }
+            cur = next;
+            mem.w8(cur + 0xd, b2b);
+            mem.w8(cur + 0xe, b2c);
+            while (mem.r16(cur + 0x10) & 1) != 0 {
+                let next = mem.r_far(cur);
+                if next == 0 {
+                    break 'outer;
+                }
+                cur = next;
+                mem.w8(cur + 0xd, b2b);
+                mem.w8(cur + 0xe, b2c);
+            }
+        }
+    } else {
+        // 5c2c: while cur[+0x10]&1, advance and copy.
+        while (mem.r16(cur + 0x10) & 1) != 0 {
+            let next = mem.r_far(cur);
+            if next == 0 {
+                break;
+            }
+            cur = next;
+            mem.w8(cur + 0xd, b2b);
+            mem.w8(cur + 0xe, b2c);
+        }
+    }
+
+    // If owner head == target, advance head to cur's next (after walk, cur may
+    // have moved — asm uses bp-0xc which is the walked position).
+    let head_off = mem.r16(owner + 0x18);
+    let head_seg = mem.r16(owner + 0x1a);
+    if head_off == target_off && head_seg == target_seg {
+        let nxt_off = mem.r16(cur);
+        let nxt_seg = mem.r16(cur + 2);
+        mem.w16(owner + 0x1a, nxt_seg);
+        mem.w16(owner + 0x18, nxt_off);
+    }
+
+    // Unlink target from doubly-linked list via +0x4/+0x6 prev and +0 next.
+    // Note: asm uses bp+0xa (original target) for prev/next splice, and
+    // bp-0xc (walked cur) for the "next of cur" side in the head update above
+    // and for zeroing cur's +0/+2. For prev splice it uses target's +0x4.
+    if (mem.r16(target + 0x4) | mem.r16(target + 0x6)) != 0 {
+        let prev = mem.r_far(target + 0x4);
+        let nxt_off = mem.r16(cur);
+        let nxt_seg = mem.r16(cur + 2);
+        mem.w16(prev + 2, nxt_seg);
+        mem.w16(prev, nxt_off);
+    }
+    if (mem.r16(cur) | mem.r16(cur + 2)) != 0 {
+        let next = mem.r_far(cur);
+        let prev_off = mem.r16(target + 0x4);
+        let prev_seg = mem.r16(target + 0x6);
+        mem.w16(next + 0x6, prev_seg);
+        mem.w16(next + 0x4, prev_off);
+    }
+    mem.w16(cur + 2, 0);
+    mem.w16(cur, 0);
+    mem.w16(target + 0x6, 0);
+    mem.w16(target + 0x4, 0);
+    0
 }
 
 /// `0x0aea5` — pick a random terrain/paint code via `one_to(5)` and store it at
