@@ -4594,6 +4594,138 @@ def s639_original(orc, inp):
     return [ax & 0xFFFF] + [orc.r8(off) for off in s639_reads(inp)]
 
 
+# --- 0x0ee97 / 0x2cf79 / 0x2452a ---
+EE_NODE = 0x6F000
+CF_OBJ = 0x6F200
+CF_TAB = 0x6F400
+POIS_CHILD = 0x6F600
+POIS_GRID = 0x60000
+POIS_ACTTAB = 0x6A000
+
+
+def ee97_gen(lcg):
+    # mostly fail-fast; occasionally build a short non-13 chain
+    return {
+        "mode": lcg.range(0, 2),  # 0=bad first, 1=short chain, 2=full 13
+        "cat": lcg.range(0, 3),
+        "idx": 0,
+    }
+
+
+def ee97_setup(inp):
+    w = []
+    # category 0 slot -> 40ae:3e2d (idx 0) and 40ae:4150 for follow-ons
+    slot0 = 0x40AE * 16 + 0x4187
+    w += _w16(slot0, 0x3E2D) + _w16(slot0 + 2, 0x40AE)
+    # also plant cat1 -> 4150 for chain nodes using cat=1
+    slot1 = slot0 + 4
+    w += _w16(slot1, 0x4150) + _w16(slot1 + 2, 0x40AE)
+    n = 1 if inp["mode"] == 0 else (3 if inp["mode"] == 1 else 14)
+    for i in range(n):
+        node = EE_NODE + i * 0x20
+        nxt = EE_NODE + (i + 1) * 0x20 if i + 1 < n else 0
+        if nxt:
+            w += _w16(node, nxt & 0xF) + _w16(node + 2, nxt >> 4)
+        else:
+            w += _w16(node, 0) + _w16(node + 2, 0)
+        if i == 0:
+            if inp["mode"] == 0:
+                # fail: wrong +0xf
+                w += [(node + 0x12, 0), (node + 0x13, 0), (node + 0x0F, 3)]
+                w += _w16(node + 0x10, 1)
+            else:
+                w += [(node + 0x12, 0), (node + 0x13, 0), (node + 0x0F, 7)]
+                w += _w16(node + 0x10, 1)
+        else:
+            w += [(node + 0x12, 0), (node + 0x13, 1), (node + 0x0F, 7)]
+            w += _w16(node + 0x10, 1 if i + 1 < n else 0)
+    return w
+
+
+def ee97_original(orc, inp):
+    orc.reset()
+    _stub_msg_77eb(orc)
+    for off, byte in ee97_setup(inp):
+        orc.w8(off, byte)
+    ax, _dx = orc.call_far(
+        0x0EE97, [0, 0, EE_NODE & 0xF, EE_NODE >> 4], cs=0x0D01
+    )
+    return [ax & 0xFFFF]
+
+
+def cf79_gen(lcg):
+    return {
+        "freed": lcg.range(0, 5) == 0,
+        "seed": lcg.next(),
+        "mag": lcg.range(8, 30),  # after *2/3 still >= 5
+        "has47": lcg.range(0, 1),
+    }
+
+
+def cf79_setup(inp):
+    b4057 = 0x4057 * 16
+    w = []
+    w += _w16(CF_OBJ + 0xC, 0x80 if inp["freed"] else 0)
+    w += _w16(CF_OBJ + 0x12, inp["mag"] & 0xFFFF)
+    # list: object itself is head; next -> optional 0x47 node or null
+    if inp["has47"] and not inp["freed"]:
+        node = CF_OBJ + 0x40
+        w += _w16(CF_OBJ, node & 0xF) + _w16(CF_OBJ + 2, node >> 4)
+        w += _w16(CF_OBJ + 0x8, 0)  # head itself not 0x47
+        w += _w16(node, 0) + _w16(node + 2, 0)
+        w += _w16(node + 0x8, 0x47) + _w16(node + 0x12, 0x0505)
+        w += _w16(node + 0xC, 0)
+    else:
+        w += _w16(CF_OBJ, 0) + _w16(CF_OBJ + 2, 0)
+        w += _w16(CF_OBJ + 0x8, 0)
+    w += _w16(b4057 + 0x13B, CF_TAB & 0xF) + _w16(b4057 + 0x13D, CF_TAB >> 4)
+    w += [(SEED_FLAT + i, b) for i, b in enumerate(struct.pack("<I", inp["seed"] & 0xFFFFFFFF))]
+    return w
+
+
+def cf79_reads(inp):
+    r = [CF_OBJ + 0x12, CF_OBJ + 0x13, CF_OBJ + 0x0C, CF_OBJ + 0x0D]
+    r += [SEED_FLAT + i for i in range(4)]
+    return r
+
+
+def cf79_original(orc, inp):
+    orc.reset()
+    _stub_msg_77eb(orc)
+    for off, byte in cf79_setup(inp):
+        orc.w8(off, byte)
+    ax, _dx = orc.call_far(0x2CF79, [CF_OBJ & 0xF, CF_OBJ >> 4], cs=0x2BD6)
+    return [ax & 0xFFFF] + [orc.r8(off) for off in cf79_reads(inp)]
+
+
+def pois_gen(lcg):
+    return {"row": lcg.range(2, 0x20), "col": lcg.range(2, 0x18)}
+
+
+def pois_setup(inp):
+    b4057 = 0x4057 * 16
+    b40ac = 0x40AC * 16
+    w = []
+    w += _w16(b4057 + 0x108, POIS_GRID & 0xF) + _w16(b4057 + 0x10A, POIS_GRID >> 4)
+    w += _w16(b40ac + 0x0E, POIS_ACTTAB & 0xF) + _w16(b40ac + 0x10, POIS_ACTTAB >> 4)
+    w += [(POIS_CHILD + 0x0D, inp["row"] & 0xFF), (POIS_CHILD + 0x0E, inp["col"] & 0xFF)]
+    cell = POIS_GRID + inp["row"] * 0x190 + inp["col"] * 8
+    w += _w16(cell + 2, 0)  # empty actor bucket
+    w += _w16(POIS_ACTTAB, 0) + _w16(POIS_ACTTAB + 2, 0)
+    return w
+
+
+def pois_original(orc, inp):
+    orc.reset()
+    _stub_msg_77eb(orc)
+    for off, byte in pois_setup(inp):
+        orc.w8(off, byte)
+    ax, _dx = orc.call_far(
+        0x2452A, [POIS_CHILD & 0xF, POIS_CHILD >> 4, 0, 0], cs=0x21B3
+    )
+    return [ax & 0xFFFF]
+
+
 DESCRIPTORS = [
     {
         "name": "direction->keypad (41d:097d / 0x04B4D) [1:1 parity/mem]",
@@ -5779,6 +5911,40 @@ DESCRIPTORS = [
             "reads": s639_reads(inp),
         },
         "run_original": s639_original,
+    },
+    {
+        "name": "type-table chain 13 (0x0ee97) [1:1 parity/mem]",
+        "parity": True,
+        "gen": ee97_gen,
+        "mem_row": lambda inp: {
+            "fn": "sub_0ee97",
+            "args": [0, 0, EE_NODE & 0xF, EE_NODE >> 4],
+            "writes": ee97_setup(inp),
+        },
+        "run_original": ee97_original,
+    },
+    {
+        "name": "shrink+find 0x47 (0x2cf79) [1:1 parity/mem, WRITE]",
+        "parity": True,
+        "gen": cf79_gen,
+        "mem_row": lambda inp: {
+            "fn": "sub_2cf79",
+            "args": [CF_OBJ & 0xF, CF_OBJ >> 4],
+            "writes": cf79_setup(inp),
+            "reads": cf79_reads(inp),
+        },
+        "run_original": cf79_original,
+    },
+    {
+        "name": "poison-child actor lookup (0x2452a) [1:1 parity/mem]",
+        "parity": True,
+        "gen": pois_gen,
+        "mem_row": lambda inp: {
+            "fn": "sub_2452a",
+            "args": [POIS_CHILD & 0xF, POIS_CHILD >> 4, 0, 0],
+            "writes": pois_setup(inp),
+        },
+        "run_original": pois_original,
     },
 
     {

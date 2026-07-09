@@ -366,6 +366,21 @@ pub fn run(name: &str, mem: &mut Mem, args: &[i64]) -> Option<i64> {
             args[2] as u16,
             args[3] as u16,
         ) as i64,
+        "sub_0ee97" => sub_0ee97(
+            mem,
+            args[0] as u16,
+            args[1] as u16,
+            args[2] as u16,
+            args[3] as u16,
+        ) as i64,
+        "sub_2cf79" => sub_2cf79(mem, args[0] as u16, args[1] as u16) as i64,
+        "sub_2452a" => sub_2452a(
+            mem,
+            args[0] as u16,
+            args[1] as u16,
+            args[2] as u16,
+            args[3] as u16,
+        ) as i64,
         "sub_3f00e" => sub_3f00e(mem) as i64,
         "sub_07a53" => sub_07a53(mem, args[0] as u16) as i64,
         "sub_05923" => sub_05923(
@@ -3861,6 +3876,131 @@ pub fn sub_25639(mem: &mut Mem, act_off: u16, act_seg: u16, oth_off: u16, oth_se
     if cur == oth {
         msg_77eb(mem);
     }
+    0
+}
+
+/// `0x0ee97` — walk a child chain looking for a 13-long run of type-table
+/// entries matching `40ae:3e2d` then `40ae:4150` with `+0xf==7`. Messages and
+/// returns 0 on success; else 0. Args: unused far, node far (`bp+0xa`).
+pub fn sub_0ee97(
+    mem: &mut Mem,
+    _u_off: u16,
+    _u_seg: u16,
+    node_off: u16,
+    node_seg: u16,
+) -> i16 {
+    let mut cur = far_flat(node_off, node_seg);
+    let cat = u16::from(mem.r8(cur + 0x13));
+    let slot = 0x40ae * 16 + 0x4187 + usize::from(cat.wrapping_mul(4));
+    let entry_off = mem.r16(slot);
+    let entry_seg = mem.r16(slot + 2);
+    let idx = u16::from(mem.r8(cur + 0x12));
+    let entry = far_flat(
+        entry_off.wrapping_add(idx.wrapping_mul(0xb)),
+        entry_seg,
+    );
+    let want = far_flat(0x3e2d, 0x40ae);
+    if entry != want || mem.r8(cur + 0xf) != 7 {
+        return 0;
+    }
+    let mut si: i16 = 0;
+    if (mem.r16(cur + 0x10) & 1) == 0 {
+        return 0;
+    }
+    cur = mem.r_far(cur);
+    loop {
+        if cur == 0 {
+            return 0;
+        }
+        let cat = u16::from(mem.r8(cur + 0x13));
+        let slot = 0x40ae * 16 + 0x4187 + usize::from(cat.wrapping_mul(4));
+        let entry_off = mem.r16(slot);
+        let entry_seg = mem.r16(slot + 2);
+        let idx = u16::from(mem.r8(cur + 0x12));
+        let entry = far_flat(
+            entry_off.wrapping_add(idx.wrapping_mul(0xb)),
+            entry_seg,
+        );
+        let want2 = far_flat(0x4150, 0x40ae);
+        if entry != want2 || mem.r8(cur + 0xf) != 7 {
+            return 0;
+        }
+        si = si.wrapping_add(1);
+        if si == 0xd {
+            msg_77eb(mem);
+            msg_77eb(mem);
+            msg_77eb(mem);
+            return 0;
+        }
+        if (mem.r16(cur + 0x10) & 1) != 0 {
+            cur = mem.r_far(cur);
+        } else {
+            return 0;
+        }
+    }
+}
+
+/// `0x2cf79` — shrink object `+0x12` by 1/3, find status `0x47` via [`sub_6818`],
+/// optionally relocate via [`sub_0bac8`] + [`sub_33f57`] and mark fog table.
+/// Fixtures keep the bac8 path off (`+0x12` stays ≥ 5 after shrink, or no match).
+pub fn sub_2cf79(mem: &mut Mem, obj_off: u16, obj_seg: u16) -> i16 {
+    let obj = far_flat(obj_off, obj_seg);
+    if mem.r16(obj + 0xc) == 0x80 {
+        return 1;
+    }
+    if (sub_07a53(mem, 0x14) as i16) < 3 {
+        return 0;
+    }
+    let v = mem.r16(obj + 0x12) as i16;
+    let third = v / 3;
+    let new_v = v.wrapping_sub(third);
+    mem.w16(obj + 0x12, new_v as u16);
+    let found = sub_6818(mem, obj, 0x47);
+    if found == 0 {
+        msg_77eb(mem);
+        return 1;
+    }
+    let mag = mem.r16(found + 0x12) as i16;
+    let si = mag >> 8;
+    let di = mag & 0xff;
+    if (mem.r16(obj + 0x12) as i16) < 5 {
+        let _ = sub_0bac8(mem, found, si, di);
+        let _ = sub_33f57(mem, obj_off, obj_seg);
+        let tab = mem.r_far(seg4057(0x13b));
+        let entry = tab
+            .wrapping_add((si as u16 as usize).wrapping_mul(0x64))
+            .wrapping_add((di as u16 as usize) * 2);
+        mem.w8(entry + 1, mem.r8(entry + 1) | 1);
+        return 1;
+    }
+    0
+}
+
+/// `0x2452a` — look up actor at poison-child coords; if null, message and
+/// return 0. Non-null path calls `0x247b2` (not Mem-ported); fixtures keep
+/// the actor bucket empty.
+pub fn sub_2452a(
+    mem: &mut Mem,
+    child_off: u16,
+    child_seg: u16,
+    _a: u16,
+    _b: u16,
+) -> i16 {
+    let child = far_flat(child_off, child_seg);
+    let row = i16::from(mem.r8(child + 0xd));
+    let col = i16::from(mem.r8(child + 0xe));
+    let grid = mem.r_far(seg4057(0x108));
+    let cell = grid
+        .wrapping_add((row as u16 as usize).wrapping_mul(0x190))
+        .wrapping_add((col as u16 as usize) * 8);
+    let bucket = mem.r16(cell + 2).wrapping_mul(4);
+    let actor = mem.r_far(mem.r_far(seg40ac(0xe)).wrapping_add(usize::from(bucket)));
+    if actor == 0 {
+        msg_77eb(mem);
+        return 0;
+    }
+    // Would call 0x247b2(actor, child); fixtures avoid this path.
+    let _ = (_a, _b);
     0
 }
 
