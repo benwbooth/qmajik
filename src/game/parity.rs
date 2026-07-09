@@ -269,6 +269,7 @@ pub fn run(name: &str, mem: &mut Mem, args: &[i64]) -> Option<i64> {
         "sub_087e9" => sub_087e9(mem, args[0] as i16, args[1] as i16) as i64,
         "sub_0aea5" => sub_0aea5(mem) as i64,
         "sub_0fc12" => sub_0fc12(mem, args[0] as usize, args[1] as usize) as i64,
+        "sub_08de5" => sub_08de5(mem, args[0] as i16, args[1] as i16) as i64,
         "sub_3f00e" => sub_3f00e(mem) as i64,
         "sub_07a53" => sub_07a53(mem, args[0] as u16) as i64,
         "sub_05923" => sub_05923(
@@ -2774,6 +2775,104 @@ pub fn sub_0aea5(mem: &mut Mem) -> i16 {
     mem.w8(0x40ae * 16 + 0x40e2, code);
     mem.w16(seg4057(0xa), u16::from(code));
     0
+}
+
+/// `0x08de5` — carve a random diamond/axis blob around `(row,col)`. Radius is
+/// `one_to(5)+4`. `flag_axis` (from `one_to(0x14)`) selects diagonal vs
+/// axis-aligned cells; `flag_extra` optionally paints two random neighbor
+/// cells. Clears via [`sub_0b9b3`]. Returns 1 if any visited cell had type `2`.
+pub fn sub_08de5(mem: &mut Mem, row: i16, col: i16) -> i16 {
+    let flag_axis = if (sub_07a53(mem, 0x14) as i16) < 0xb {
+        0i16
+    } else {
+        1
+    };
+    let flag_extra = if (sub_07a53(mem, 0x14) as i16) < 0xb {
+        0i16
+    } else {
+        1
+    };
+    let mut saw_type2 = 0i16;
+    let radius = (sub_07a53(mem, 5) as i16) + 4;
+    let mut si = radius.wrapping_mul(-1);
+    while si < radius {
+        let mut di = radius.wrapping_mul(-1);
+        while di < radius {
+            // Near-center (|si|<2 && |di|<2): mark/clear without bounds gate.
+            if di < 2 && di > -2 && si < 2 && si > -2 {
+                let rr = row.wrapping_add(si);
+                let cc = col.wrapping_add(di);
+                let grid = mem.r_far(seg4057(0x108));
+                let cell = grid
+                    .wrapping_add((rr as u16 as usize).wrapping_mul(0x190))
+                    .wrapping_add((cc as u16 as usize) * 8);
+                if mem.r16(cell + 6) == 2 {
+                    saw_type2 = 1;
+                }
+                if mem.r16(cell + 6) != 2 {
+                    sub_0b9b3(mem, rr, cc);
+                }
+            }
+
+            let rr = row.wrapping_add(si);
+            let cc = col.wrapping_add(di);
+            if sub_09854(rr, cc) == 0 {
+                di = di.wrapping_add(1);
+                continue;
+            }
+
+            let on_shape = if flag_axis == 0 {
+                let abs_si = if si < 0 { si.wrapping_neg() } else { si };
+                let abs_di = if di < 0 { di.wrapping_neg() } else { di };
+                abs_si == abs_di
+            } else {
+                si == 0 || di == 0
+            };
+
+            if on_shape {
+                let grid = mem.r_far(seg4057(0x108));
+                let cell = grid
+                    .wrapping_add((rr as u16 as usize).wrapping_mul(0x190))
+                    .wrapping_add((cc as u16 as usize) * 8);
+                if mem.r16(cell + 6) == 2 {
+                    saw_type2 = 1;
+                }
+                if mem.r16(cell + 6) != 2 {
+                    sub_0b9b3(mem, rr, cc);
+                }
+
+                if flag_extra != 0 {
+                    let mut painted = 0i16;
+                    while painted < 2 {
+                        let mut dir = sub_07a53(mem, 9) as i16;
+                        while dir == 5 {
+                            dir = sub_07a53(mem, 9) as i16;
+                        }
+                        loop {
+                            let bx = (dir as u16).wrapping_mul(2);
+                            let nc = (mem.r16(seg4057(0x10 + usize::from(bx))) as i16)
+                                .wrapping_add(cc);
+                            let nr = (mem.r16(seg4057(0x24 + usize::from(bx))) as i16)
+                                .wrapping_add(rr);
+                            if sub_09854(nr, nc) != 0 {
+                                sub_0b9b3(mem, nr, nc);
+                                break;
+                            }
+                            dir = sub_07a53(mem, 9) as i16;
+                            while dir == 5 {
+                                dir = sub_07a53(mem, 9) as i16;
+                            }
+                        }
+                        painted = painted.wrapping_add(1);
+                    }
+                }
+            }
+
+            di = di.wrapping_add(1);
+        }
+        si = si.wrapping_add(1);
+    }
+    saw_type2
 }
 
 /// `0x0fc12` — search near `(*row_ptr,*col_ptr)` for a cell whose word `+0`
