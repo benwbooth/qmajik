@@ -277,6 +277,8 @@ pub fn run(name: &str, mem: &mut Mem, args: &[i64]) -> Option<i64> {
             args[2] as usize,
         ) as i64,
         "sub_074be" => sub_074be(mem, args[0] as usize, args[1] as i16) as i64,
+        "sub_073f3" => sub_073f3(mem, args[0] as usize, args[1] as i16) as i64,
+        "sub_0deff" => sub_0deff(mem, args[0] as i16, args[1] as i16) as i64,
         "sub_3f00e" => sub_3f00e(mem) as i64,
         "sub_07a53" => sub_07a53(mem, args[0] as u16) as i64,
         "sub_05923" => sub_05923(
@@ -2808,6 +2810,126 @@ pub fn sub_074be(mem: &mut Mem, head: usize, key: i16) -> i16 {
     let cb_arg = mem.r_far(head + 0x8);
     let _ = sub_07321(mem, head, key, cb_arg);
     0
+}
+
+/// `0x073f3` — walk a singly-linked node list, calling [`sub_07321`] on each
+/// with `cb_arg = node[+0x14]`. Stops early when `7321` returns nonzero, when
+/// `node[+0x10] == 0x80`, when the descriptor word `+0x1f` has bit `0x8000`
+/// (one-shot), or when `node[+0x10]` lacks bit 0. Returns the last `7321`
+/// result (0 when fixtures keep `+0xa == 0`).
+pub fn sub_073f3(mem: &mut Mem, mut head: usize, key: i16) -> i16 {
+    if head == 0 {
+        return 0;
+    }
+    let cat = usize::from(mem.r8(head + 0x13));
+    let entry_idx = usize::from(mem.r8(head + 0x12));
+    let desc_idx = usize::from(mem.r8(head + 0x0f));
+    let entry_base = mem
+        .r_far(0x40ae * 16 + 0x4187 + cat * 4)
+        .wrapping_add(entry_idx * 0x0b);
+    let desc_base = mem.r_far(entry_base + 0x05).wrapping_add(desc_idx * 0x21);
+    let one_shot = (mem.r16(desc_base + 0x1f) & 0x8000) != 0;
+
+    let mut si: i16 = 0;
+    while head != 0 {
+        let cb_arg = mem.r_far(head + 0x14);
+        si = sub_07321(mem, head, key, cb_arg);
+        if mem.r16(head + 0x10) == 0x80 || one_shot || (mem.r16(head + 0x10) & 1) == 0 {
+            break;
+        }
+        head = mem.r_far(head);
+    }
+    si
+}
+
+/// `0x0deff` — resolve a display/terrain code for cell `(row, col)`.
+///
+/// Paths (fixture-constrained in difftests):
+/// - actor at `4057:0x143` with `+0x2d & 0x10` → `one_to(0x3a) + 0x40`
+/// - object-list hit via cell`+4` / `40ac:0x12` + [`sub_6863`]`(…, 0x413)`
+/// - actor-list hit via cell`+2` / `40ac:0xe`
+/// - terrain-chain walk via cell`+0` / `40ac:0xa` + category table
+/// - else byte at `40ae:0x40cc + cell[+6]*0xb`
+pub fn sub_0deff(mem: &mut Mem, row: i16, col: i16) -> i16 {
+    let actor = mem.r_far(seg4057(0x143));
+    if actor != 0 && (mem.r8(actor + 0x2d) & 0x10) != 0 {
+        return (sub_07a53(mem, 0x3a) as i16).wrapping_add(0x40);
+    }
+
+    let grid = mem.r_far(seg4057(0x108));
+    let cell = grid
+        .wrapping_add((row as u16 as usize).wrapping_mul(0x190))
+        .wrapping_add((col as u16 as usize) * 8);
+
+    // Object list via cell+4 / 40ac:0x12
+    let obj_bucket = (mem.r16(cell + 4) as u16).wrapping_mul(4);
+    let obj_head = mem.r_far(mem.r_far(seg40ac(0x12)).wrapping_add(usize::from(obj_bucket)));
+    let found = sub_6863(mem, obj_head, 0x413);
+    if found != 0 {
+        let code = mem.r16(found + 0x12);
+        if code == 0xfa {
+            return u16::from(mem.r8(0x40ae * 16 + 0x40e2)) as i16;
+        }
+        return code as i16;
+    }
+
+    // Actor list via cell+2 / 40ac:0xe
+    let act_bucket = (mem.r16(cell + 2) as u16).wrapping_mul(4);
+    let act_head = mem.r_far(mem.r_far(seg40ac(0xe)).wrapping_add(usize::from(act_bucket)));
+    if act_head != 0 {
+        // si = [+0x2e] unless (flag 0x20 set AND global actor lacks 0x40).
+        let gated = (mem.r8(act_head + 0x2d) & 0x20) != 0
+            && (actor == 0 || (mem.r8(actor + 0x2d) & 0x40) == 0);
+        let mut si: i16 = if gated {
+            0
+        } else {
+            i16::from(mem.r8(act_head + 0x2e))
+        };
+        let nested = sub_6863(mem, mem.r_far(act_head + 0x8), 0x413);
+        if nested != 0 && si != 0 {
+            let code = mem.r16(nested + 0x12);
+            si = if code == 0xfa {
+                u16::from(mem.r8(0x40ae * 16 + 0x40e2)) as i16
+            } else {
+                code as i16
+            };
+        }
+        if si != 0 {
+            return si;
+        }
+    }
+
+    // Terrain object chain via cell+0 / 40ac:0xa
+    let terr_bucket = (mem.r16(cell) as u16).wrapping_mul(4);
+    let mut cur = mem.r_far(mem.r_far(seg40ac(0xa)).wrapping_add(usize::from(terr_bucket)));
+    while cur != 0 {
+        if (mem.r16(cur + 0x10) & 0x10) == 0 {
+            let found = sub_6863(mem, mem.r_far(cur + 0x14), 0x413);
+            if found != 0 {
+                let code = mem.r16(found + 0x12);
+                // Non-0xfa: return immediately. 0xfa falls through to 6818/category
+                // (si is assigned in the original but unused for the return).
+                if code != 0xfa {
+                    return code as i16;
+                }
+            }
+        }
+        let found8 = sub_6818(mem, mem.r_far(cur + 0x14), 0x55);
+        if found8 == 0 && (mem.r16(cur + 0x10) & 0x10) == 0 {
+            let cat = usize::from(mem.r8(cur + 0x13));
+            let entry_idx = usize::from(mem.r8(cur + 0x12));
+            let entry = mem
+                .r_far(0x40ae * 16 + 0x4187 + cat * 4)
+                .wrapping_add(entry_idx * 0x0b);
+            return u16::from(mem.r8(entry)) as i16;
+        }
+        cur = mem.r_far(cur);
+    }
+
+    // Fallback: type table at 40ae:0x40cc
+    let typ = mem.r16(cell + 6);
+    let entry = 0x40ae * 16 + 0x40cc + usize::from(typ.wrapping_mul(0xb));
+    u16::from(mem.r8(entry)) as i16
 }
 
 /// `0x0aea5` — pick a random terrain/paint code via `one_to(5)` and store it at

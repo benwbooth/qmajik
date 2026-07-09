@@ -3584,6 +3584,160 @@ def t74be_original(orc, inp):
     return [ax & 0xFFFF]
 
 
+# --- 0x073f3 list walk calling 7321 (fixture: +0xa==0, synthetic cat/desc) ---
+T73F3_CAT = 0x65000   # category far-ptr table target (one entry)
+T73F3_DESC = 0x65100  # descriptor records
+
+
+def t73f3_gen(lcg):
+    return {"key": lcg.range(1, 20), "match_at": lcg.range(0, 3),
+            "flag_b": [0, 1, 0x80][lcg.range(0, 2)],
+            "flag_c": [0, 1, 0x80][lcg.range(0, 2)],
+            "one_shot": lcg.range(0, 2),
+            "n_link": lcg.range(1, 3),  # how many nodes to chain (1..3)
+            "link_bit": lcg.range(0, 2)}  # node[+0x10] bit0 for continuing
+
+
+def t73f3_setup(inp):
+    # Reuse A->B->C tree for 7321; add cat=0, entry=0, desc=0 fields + tables.
+    w = t7321_setup(inp)
+    nodes = [T7321_A, T7321_B, T7321_C][: inp["n_link"]]
+    # terminate list after n_link nodes (singly-linked via +0)
+    for i, n in enumerate(nodes):
+        if i + 1 < len(nodes):
+            nxt = nodes[i + 1]
+            w += _w16(n, nxt & 0xF) + _w16(n + 2, nxt >> 4)
+        else:
+            w += _w16(n, 0) + _w16(n + 2, 0)
+        w += [(n + 0x0F, 0)]  # desc_idx
+        w += [(n + 0x12, 0)]  # entry_idx
+        w += [(n + 0x13, 0)]  # cat
+        # +0x10: bit0 continues walk; never 0x80
+        flag10 = 1 if (inp["link_bit"] and i + 1 < len(nodes)) else 0
+        w += _w16(n + 0x10, flag10)
+        # +0x14 cb_arg = null (unused; +0xa==0)
+        w += _w16(n + 0x14, 0) + _w16(n + 0x16, 0)
+    # 40ae:4187[0] -> T73F3_CAT; entry[+0x5] -> T73F3_DESC; desc[+0x1f] one_shot
+    b40ae = 0x40AE * 16
+    w += _w16(b40ae + 0x4187, T73F3_CAT & 0xF) + _w16(b40ae + 0x4189, T73F3_CAT >> 4)
+    w += _w16(T73F3_CAT + 0x5, T73F3_DESC & 0xF) + _w16(T73F3_CAT + 0x7, T73F3_DESC >> 4)
+    w += _w16(T73F3_DESC + 0x1F, 0x8000 if inp["one_shot"] else 0)
+    return w
+
+
+def t73f3_original(orc, inp):
+    orc.reset()
+    for off, byte in t73f3_setup(inp):
+        orc.w8(off, byte)
+    ax, _dx = orc.call_far(
+        0x073F3,
+        [T7321_A & 0xF, T7321_A >> 4, inp["key"] & 0xFFFF],
+        cs=0x41D,
+    )
+    return [ax & 0xFFFF]
+
+
+# --- 0x0deff cell display/terrain code (fixture-constrained paths) ---
+DEFF_GRID = 0x74000
+DEFF_OBJTAB = 0x74800
+DEFF_ACTTAB = 0x74A00
+DEFF_TERRTAB = 0x74C00
+DEFF_ACTOR = 0x75000
+DEFF_OBJ = 0x75100
+DEFF_NEST = 0x75200
+DEFF_TERR = 0x75300
+DEFF_CAT = 0x75400
+
+
+def deff_gen(lcg):
+    # modes: 0=actor early-out, 1=type-table fallback, 2=obj-list hit,
+    #        3=obj-list 0xfa, 4=actor-list hit, 5=terrain category
+    return {"mode": lcg.range(0, 5), "row": lcg.range(0, 8), "col": lcg.range(0, 8),
+            "typ": lcg.range(0, 6), "code": lcg.range(1, 0x40),
+            "seed_lo": lcg.range(0, 0xFFFF), "seed_hi": lcg.range(0, 0x7FFF),
+            "fa_byte": lcg.range(0xF0, 0xFF), "cat_byte": lcg.range(1, 0x30),
+            "act_code": lcg.range(1, 0x50)}
+
+
+def deff_setup(inp):
+    b4057 = 0x4057 * 16
+    b40ac = 0x40AC * 16
+    b40ae = 0x40AE * 16
+    b5340 = 0x5340 * 16
+    mode = inp["mode"]
+    w = []
+    w += _w16(b4057 + 0x108, DEFF_GRID & 0xF) + _w16(b4057 + 0x10A, DEFF_GRID >> 4)
+    w += _w16(b40ac + 0x12, DEFF_OBJTAB & 0xF) + _w16(b40ac + 0x14, DEFF_OBJTAB >> 4)
+    w += _w16(b40ac + 0x0E, DEFF_ACTTAB & 0xF) + _w16(b40ac + 0x10, DEFF_ACTTAB >> 4)
+    w += _w16(b40ac + 0x0A, DEFF_TERRTAB & 0xF) + _w16(b40ac + 0x0C, DEFF_TERRTAB >> 4)
+    w += _w16(b5340 + 0, inp["seed_lo"]) + _w16(b5340 + 2, inp["seed_hi"])
+    # empty bucket 0 for all three tables by default
+    w += _w16(DEFF_OBJTAB, 0) + _w16(DEFF_OBJTAB + 2, 0)
+    w += _w16(DEFF_ACTTAB, 0) + _w16(DEFF_ACTTAB + 2, 0)
+    w += _w16(DEFF_TERRTAB, 0) + _w16(DEFF_TERRTAB + 2, 0)
+    cell = DEFF_GRID + inp["row"] * 0x190 + inp["col"] * 8
+    w += _w16(cell, 0) + _w16(cell + 2, 0) + _w16(cell + 4, 0)
+    w += _w16(cell + 6, inp["typ"])
+    # type table byte
+    typ_entry = b40ae + 0x40CC + inp["typ"] * 0xB
+    w += [(typ_entry, inp["code"] & 0xFF)]
+    w += [(b40ae + 0x40E2, inp["fa_byte"] & 0xFF)]
+
+    if mode == 0:
+        # actor early-out
+        w += _w16(b4057 + 0x143, DEFF_ACTOR & 0xF) + _w16(b4057 + 0x145, DEFF_ACTOR >> 4)
+        w += [(DEFF_ACTOR + 0x2D, 0x10)]
+    else:
+        w += _w16(b4057 + 0x143, DEFF_ACTOR & 0xF) + _w16(b4057 + 0x145, DEFF_ACTOR >> 4)
+        w += [(DEFF_ACTOR + 0x2D, 0x00)]
+
+    if mode == 2 or mode == 3:
+        # object list hit at bucket 0
+        w += _w16(DEFF_OBJTAB, DEFF_OBJ & 0xF) + _w16(DEFF_OBJTAB + 2, DEFF_OBJ >> 4)
+        w += _w16(DEFF_OBJ, 0) + _w16(DEFF_OBJ + 2, 0)
+        w += _w16(DEFF_OBJ + 0xE, 0x413)
+        code = 0xFA if mode == 3 else inp["code"]
+        w += _w16(DEFF_OBJ + 0x12, code)
+
+    if mode == 4:
+        # actor-list path: cell+2 bucket 0 -> DEFF_ACTOR-like node with nested 413
+        w += _w16(DEFF_ACTTAB, DEFF_ACTOR & 0xF) + _w16(DEFF_ACTTAB + 2, DEFF_ACTOR >> 4)
+        # reuse DEFF_ACTOR as the cell actor node (flag 0x20 clear so +0x2e loads)
+        w += [(DEFF_ACTOR + 0x2D, 0x00), (DEFF_ACTOR + 0x2E, inp["act_code"] & 0xFF)]
+        w += _w16(DEFF_ACTOR + 0x8, DEFF_NEST & 0xF) + _w16(DEFF_ACTOR + 0xA, DEFF_NEST >> 4)
+        w += _w16(DEFF_NEST, 0) + _w16(DEFF_NEST + 2, 0)
+        w += _w16(DEFF_NEST + 0xE, 0x413)
+        w += _w16(DEFF_NEST + 0x12, inp["code"])
+
+    if mode == 5:
+        # terrain chain: category return (no 413/55 hits, bit0x10 clear)
+        w += _w16(DEFF_TERRTAB, DEFF_TERR & 0xF) + _w16(DEFF_TERRTAB + 2, DEFF_TERR >> 4)
+        w += _w16(DEFF_TERR, 0) + _w16(DEFF_TERR + 2, 0)
+        w += _w16(DEFF_TERR + 0x10, 0)
+        w += _w16(DEFF_TERR + 0x14, 0) + _w16(DEFF_TERR + 0x16, 0)  # empty nested
+        w += [(DEFF_TERR + 0x12, 0), (DEFF_TERR + 0x13, 0)]
+        w += _w16(b40ae + 0x4187, DEFF_CAT & 0xF) + _w16(b40ae + 0x4189, DEFF_CAT >> 4)
+        w += [(DEFF_CAT, inp["cat_byte"] & 0xFF)]
+    return w
+
+
+def deff_reads(inp):
+    b5340 = 0x5340 * 16
+    return [b5340 + o for o in range(4)]
+
+
+def deff_original(orc, inp):
+    orc.reset()
+    for off, byte in deff_setup(inp):
+        orc.w8(off, byte)
+    ax, _dx = orc.call_far(
+        0x0DEFF,
+        [inp["row"] & 0xFFFF, inp["col"] & 0xFFFF],
+        cs=0x0D01,
+    )
+    return [ax & 0xFFFF] + [orc.r8(off) for off in deff_reads(inp)]
+
+
 DESCRIPTORS = [
     {
         "name": "direction->keypad (41d:097d / 0x04B4D) [1:1 parity/mem]",
@@ -4522,6 +4676,29 @@ DESCRIPTORS = [
             "writes": t74be_setup(inp),
         },
         "run_original": t74be_original,
+    },
+    {
+        "name": "list walk via 7321 (0x073f3) [1:1 parity/mem]",
+        "parity": True,
+        "gen": t73f3_gen,
+        "mem_row": lambda inp: {
+            "fn": "sub_073f3",
+            "args": [T7321_A, inp["key"] & 0xFFFF],
+            "writes": t73f3_setup(inp),
+        },
+        "run_original": t73f3_original,
+    },
+    {
+        "name": "cell display/terrain code (0x0deff) [1:1 parity/mem]",
+        "parity": True,
+        "gen": deff_gen,
+        "mem_row": lambda inp: {
+            "fn": "sub_0deff",
+            "args": [inp["row"] & 0xFFFF, inp["col"] & 0xFFFF],
+            "writes": deff_setup(inp),
+            "reads": deff_reads(inp),
+        },
+        "run_original": deff_original,
     },
 
     {
