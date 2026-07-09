@@ -256,6 +256,8 @@ pub fn run(name: &str, mem: &mut Mem, args: &[i64]) -> Option<i64> {
         ) as i64,
         "sub_3435f" => sub_3435f(mem) as i64,
         "sub_07f04" => sub_07f04(mem, args[0] as i16, args[1] as i16) as i64,
+        "sub_09854" => sub_09854(args[0] as i16, args[1] as i16) as i64,
+        "sub_08063" => sub_08063(mem, args[0] as i16, args[1] as i16) as i64,
         "sub_3f00e" => sub_3f00e(mem) as i64,
         "sub_07a53" => sub_07a53(mem, args[0] as u16) as i64,
         "sub_05923" => sub_05923(
@@ -2499,6 +2501,67 @@ pub fn sub_07f04(mem: &mut Mem, row: i16, col: i16) -> i16 {
         }
         si = si.wrapping_add(1);
     }
+    saw_type2
+}
+
+/// `0x09854` — map in-bounds test: returns 1 iff `1 <= row <= 0x62` and
+/// `1 <= col <= 0x30`, else 0. (Library helper used by circle/room carvers.)
+pub fn sub_09854(row: i16, col: i16) -> i16 {
+    if col > 0x30 || col < 1 || row > 0x62 || row < 1 {
+        0
+    } else {
+        1
+    }
+}
+
+/// `0x08063` — clear a random-radius disk around `(row,col)` via [`sub_0b9b3`]
+/// on in-bounds cells ([`sub_09854`]). Radius is `rand%6+4` or `rand%10+10`.
+/// Returns 1 if any cleared cell had type `2`. (A trailing type-8 paint
+/// phase exists in the original but is unreachable after the disk loop.)
+pub fn sub_08063(mem: &mut Mem, row: i16, col: i16) -> i16 {
+    let r0 = sub_3f00e(mem) as i16;
+    let radius = if (r0 % 0x14) < 0x13 {
+        (sub_3f00e(mem) as i16 % 6) + 4
+    } else {
+        let t = sub_3f00e(mem) as i16 % 0xa;
+        t + 0xa
+    };
+
+    let depth = mem.r16(seg4057(0x120)) as i16;
+    let _flag = if (sub_3f00e(mem) as i16 % 0x1e) < depth {
+        1i16
+    } else {
+        0
+    };
+
+    let mut saw_type2 = 0i16;
+    let mut si = 0i16;
+    while si <= radius {
+        let mut di = 0i16;
+        while di <= radius {
+            let dist = (si as i32) * (si as i32) + (di as i32) * (di as i32);
+            let lim = (radius as i32) * (radius as i32);
+            if dist <= lim {
+                for (dr, dc) in [(si, di), (-si, di), (si, -di), (-si, -di)] {
+                    let rr = row.wrapping_add(dr);
+                    let cc = col.wrapping_add(dc);
+                    if sub_09854(rr, cc) != 0 {
+                        let grid = mem.r_far(seg4057(0x108));
+                        let cell = grid
+                            .wrapping_add((rr as u16 as usize).wrapping_mul(0x190))
+                            .wrapping_add((cc as u16 as usize) * 8);
+                        if mem.r16(cell + 6) == 2 {
+                            saw_type2 = 1;
+                        }
+                        sub_0b9b3(mem, rr, cc);
+                    }
+                }
+            }
+            di = di.wrapping_add(1);
+        }
+        si = si.wrapping_add(1);
+    }
+    // Original's type-8 paint phase is dead after the loop (si > radius).
     saw_type2
 }
 

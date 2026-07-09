@@ -3150,6 +3150,73 @@ def f704_original(orc, inp):
     return [ax & 0xFFFF] + [orc.r8(off) for off in f704_reads(inp)]
 
 
+
+# --- 0x09854 in-bounds test ---
+
+
+def b854_gen(lcg):
+    return {"row": lcg.range(-2, 0x70), "col": lcg.range(-2, 0x40)}
+
+
+def b854_original(orc, inp):
+    orc.reset()
+    ax, _dx = orc.call_far(0x09854, [inp["row"] & 0xFFFF, inp["col"] & 0xFFFF], cs=0x0985)
+    return [ax & 0xFFFF]
+
+
+# --- 0x08063 random disk clear ---
+
+
+def d063_gen(lcg):
+    return {"row": lcg.range(8, 0x50), "col": lcg.range(8, 0x28),
+            "seed_lo": lcg.range(0, 0xFFFF), "seed_hi": lcg.range(0, 0x7FFF),
+            "depth": lcg.range(0, 0x20), "typ": lcg.range(0, 4)}
+
+
+def d063_setup(inp):
+    b4057 = 0x4057 * 16
+    b40ac = 0x40AC * 16
+    b5340 = 0x5340 * 16
+    w = []
+    w += _w16(b4057 + 0x108, 0x0000) + _w16(b4057 + 0x10A, 0x7100)
+    w += _w16(b40ac + 0x0A, 0x0800) + _w16(b40ac + 0x0C, 0x7100)
+    w += _w16(b4057 + 0x120, inp["depth"])
+    w += _w16(b5340 + 0, inp["seed_lo"]) + _w16(b5340 + 2, inp["seed_hi"])
+    # seed a window large enough for radius up to ~20
+    for dr in range(-22, 23):
+        for dc in range(-22, 23):
+            r = inp["row"] + dr
+            c = inp["col"] + dc
+            if 0 <= r <= 0x63 and 0 <= c <= 0x31:
+                cell = C382_GRID + r * 0x190 + c * 8
+                w += _w16(cell, 0)
+                typ = 2 if (dr == 0 and dc == 0 and inp["typ"] == 2) else inp["typ"]
+                w += _w16(cell + 6, typ)
+    w += _w16(C382_TABLE + 0, 0) + _w16(C382_TABLE + 2, 0)
+    return w
+
+
+def d063_reads(inp):
+    b5340 = 0x5340 * 16
+    r = [b5340 + o for o in range(4)]
+    for dr in range(-22, 23):
+        for dc in range(-22, 23):
+            rr = inp["row"] + dr
+            cc = inp["col"] + dc
+            if 0 <= rr <= 0x63 and 0 <= cc <= 0x31:
+                cell = C382_GRID + rr * 0x190 + cc * 8
+                r += [cell + 6, cell + 7]
+    return r
+
+
+def d063_original(orc, inp):
+    orc.reset()
+    for off, byte in d063_setup(inp):
+        orc.w8(off, byte)
+    ax, _dx = orc.call_far(0x08063, [inp["row"] & 0xFFFF, inp["col"] & 0xFFFF], cs=0x0806)
+    return [ax & 0xFFFF] + [orc.r8(off) for off in d063_reads(inp)]
+
+
 DESCRIPTORS = [
     {
         "name": "direction->keypad (41d:097d / 0x04B4D) [1:1 parity/mem]",
@@ -3962,6 +4029,31 @@ DESCRIPTORS = [
             "reads": f704_reads(inp),
         },
         "run_original": f704_original,
+    },
+
+    {
+        "name": "map in-bounds test (0x09854) [1:1 parity/mem]",
+        "parity": True,
+        "gen": b854_gen,
+        "mem_row": lambda inp: {
+            "fn": "sub_09854",
+            "args": [inp["row"] & 0xFFFF, inp["col"] & 0xFFFF],
+            "writes": [],
+            "reads": [],
+        },
+        "run_original": b854_original,
+    },
+    {
+        "name": "random disk clear (0x08063) [1:1 parity/mem, WRITE]",
+        "parity": True,
+        "gen": d063_gen,
+        "mem_row": lambda inp: {
+            "fn": "sub_08063",
+            "args": [inp["row"] & 0xFFFF, inp["col"] & 0xFFFF],
+            "writes": d063_setup(inp),
+            "reads": d063_reads(inp),
+        },
+        "run_original": d063_original,
     },
 
     {
