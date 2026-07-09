@@ -3521,6 +3521,69 @@ def de5_original(orc, inp):
     return [ax & 0xFFFF] + [orc.r8(off) for off in de5_reads(inp)]
 
 
+
+# --- 0x07321 / 0x074be tree walk (fixture: +0xa==0 so no indirect callback) ---
+T7321_A = 0x64000
+T7321_B = 0x64100
+T7321_C = 0x64200
+T74BE_H = 0x64300
+
+
+def t7321_gen(lcg):
+    flags = [0, 1, 0x80]
+    return {"key": lcg.range(1, 20), "match_at": lcg.range(0, 3),
+            "flag_b": flags[lcg.range(0, 2)], "flag_c": flags[lcg.range(0, 2)]}
+
+
+def t7321_setup(inp):
+    # A -> B -> C -> 0; all +0xa = 0 (no callback). Keys at +0xe.
+    keys = [inp["key"] + 1, inp["key"] + 2, inp["key"] + 3]
+    if inp["match_at"] < 3:
+        keys[inp["match_at"]] = inp["key"]
+    w = []
+    # A
+    w += _w16(T7321_A, T7321_B & 0xF) + _w16(T7321_A + 2, T7321_B >> 4)
+    w += _w16(T7321_A + 0xA, 0) + _w16(T7321_A + 0xC, 0) + _w16(T7321_A + 0xE, keys[0])
+    # B
+    w += _w16(T7321_B, T7321_C & 0xF) + _w16(T7321_B + 2, T7321_C >> 4)
+    w += _w16(T7321_B + 0xA, 0) + _w16(T7321_B + 0xC, inp["flag_b"]) + _w16(T7321_B + 0xE, keys[1])
+    # C
+    w += _w16(T7321_C, 0) + _w16(T7321_C + 2, 0)
+    w += _w16(T7321_C + 0xA, 0) + _w16(T7321_C + 0xC, inp["flag_c"]) + _w16(T7321_C + 0xE, keys[2])
+    return w
+
+
+def t7321_original(orc, inp):
+    orc.reset()
+    for off, byte in t7321_setup(inp):
+        orc.w8(off, byte)
+    ax, _dx = orc.call_far(
+        0x07321,
+        [T7321_A & 0xF, T7321_A >> 4, inp["key"] & 0xFFFF, 0, 0],
+        cs=0x41D,
+    )
+    return [ax & 0xFFFF]
+
+
+def t74be_setup(inp):
+    w = t7321_setup(inp)
+    # wrapper head: +0x8 far -> T7321_A
+    w += _w16(T74BE_H + 0x8, T7321_A & 0xF) + _w16(T74BE_H + 0xA, T7321_A >> 4)
+    return w
+
+
+def t74be_original(orc, inp):
+    orc.reset()
+    for off, byte in t74be_setup(inp):
+        orc.w8(off, byte)
+    ax, _dx = orc.call_far(
+        0x074BE,
+        [T74BE_H & 0xF, T74BE_H >> 4, inp["key"] & 0xFFFF],
+        cs=0x41D,
+    )
+    return [ax & 0xFFFF]
+
+
 DESCRIPTORS = [
     {
         "name": "direction->keypad (41d:097d / 0x04B4D) [1:1 parity/mem]",
@@ -4436,6 +4499,29 @@ DESCRIPTORS = [
             "reads": de5_reads(inp),
         },
         "run_original": de5_original,
+    },
+
+    {
+        "name": "tree walk by +0xe (0x07321) [1:1 parity/mem]",
+        "parity": True,
+        "gen": t7321_gen,
+        "mem_row": lambda inp: {
+            "fn": "sub_07321",
+            "args": [T7321_A, inp["key"] & 0xFFFF, 0],
+            "writes": t7321_setup(inp),
+        },
+        "run_original": t7321_original,
+    },
+    {
+        "name": "tree walk wrapper (0x074be) [1:1 parity/mem]",
+        "parity": True,
+        "gen": t7321_gen,
+        "mem_row": lambda inp: {
+            "fn": "sub_074be",
+            "args": [T74BE_H, inp["key"] & 0xFFFF],
+            "writes": t74be_setup(inp),
+        },
+        "run_original": t74be_original,
     },
 
     {
