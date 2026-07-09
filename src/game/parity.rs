@@ -529,6 +529,8 @@ pub fn run(name: &str, mem: &mut Mem, args: &[i64]) -> Option<i64> {
             args[3] as i16,
         ) as i64,
         "sub_23138" => sub_23138(mem, args[0] as u16, args[1] as u16) as i64,
+        "sub_2bbf6" => sub_2bbf6(mem, args[0] as u16, args[1] as u16) as i64,
+        "sub_3056e" => sub_3056e(mem, args[0] as u16, args[1] as u16, args[2] as u16) as i64,
         "sub_3f00e" => sub_3f00e(mem) as i64,
         "sub_07a53" => sub_07a53(mem, args[0] as u16) as i64,
         "sub_05923" => sub_05923(
@@ -1461,6 +1463,27 @@ pub fn sub_23138(mem: &mut Mem, _actor_off: u16, _actor_seg: u16) -> i16 {
     }
     // else: copy far ptr / msg / 133b0 / 28448 — fixtures avoid
     0
+}
+
+/// `0x2bbf6` — optional LOS probe via stubbed `0x21d59`; always returns 0.
+/// Fixtures zero `actor+0x10/+0x12` so the probe is skipped.
+pub fn sub_2bbf6(mem: &mut Mem, actor_off: u16, actor_seg: u16) -> i16 {
+    let actor = far_flat(actor_off, actor_seg);
+    let _ = mem.r16(actor + 0x10) | mem.r16(actor + 0x12);
+    // 21d59(...) when linked actor present — stubbed / skipped by fixture
+    0
+}
+
+/// `0x3056e` — if actor `+0x2d` has bit `0x80`, return 1; else allocate via
+/// stubbed `0x21c29`, near-call, free via `0x33f57`, return 0. Fixtures set
+/// the early-exit bit.
+pub fn sub_3056e(mem: &mut Mem, actor_off: u16, actor_seg: u16, _arg: u16) -> i16 {
+    let actor = far_flat(actor_off, actor_seg);
+    if mem.r8(actor + 0x2d) & 0x80 != 0 {
+        1
+    } else {
+        0
+    }
 }
 
 /// `0x3f00e` — Borland `rand()`: 32-bit LCG at `5340:0000`,

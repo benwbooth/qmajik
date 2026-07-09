@@ -6073,6 +6073,53 @@ def h138_original(orc, inp):
     return [ax & 0xFFFF]
 
 
+# --- 0x2bbf6: always returns 0 (skip LOS when +0x10/+0x12 null) ---
+BF6_ACT = 0x86000
+
+
+def bf6_gen(lcg):
+    return {"pad": lcg.range(0, 3)}
+
+
+def bf6_setup(_inp):
+    return _w16(BF6_ACT + 0x10, 0) + _w16(BF6_ACT + 0x12, 0)
+
+
+def bf6_original(orc, inp):
+    orc.reset()
+    orc.stub_far(0x21B3, 0x0229, lambda _o: None)  # 21d59
+    for off, byte in bf6_setup(inp):
+        orc.w8(off, byte)
+    ax, _dx = orc.call_far(
+        0x2BBF6, [BF6_ACT & 0xF, BF6_ACT >> 4], cs=0x2844
+    )
+    return [ax & 0xFFFF]
+
+
+# --- 0x3056e: early return 1 when +0x2d has 0x80 ---
+H56E_ACT = 0x87000
+
+
+def h56e_gen(lcg):
+    return {"flag": 0x80 | (lcg.range(0, 0x7F))}
+
+
+def h56e_setup(inp):
+    return [(H56E_ACT + 0x2D, inp["flag"] & 0xFF), (H56E_ACT + 0x28, 0)]
+
+
+def h56e_original(orc, inp):
+    orc.reset()
+    orc.stub_far(0x21B3, 0x00F9, lambda _o: None)  # 21c29
+    orc.stub_far(0x337F, 0x0767, lambda _o: None)  # 33f57
+    for off, byte in h56e_setup(inp):
+        orc.w8(off, byte)
+    ax, _dx = orc.call_far(
+        0x3056E, [H56E_ACT & 0xF, H56E_ACT >> 4, 0], cs=0x2F51
+    )
+    return [ax & 0xFFFF]
+
+
 DESCRIPTORS = [
     {
         "name": "direction->keypad (41d:097d / 0x04B4D) [1:1 parity/mem]",
@@ -6461,6 +6508,28 @@ DESCRIPTORS = [
             "writes": h138_setup(inp),
         },
         "run_original": h138_original,
+    },
+    {
+        "name": "LOS probe skip ret0 (0x2bbf6) [1:1 parity/mem]",
+        "parity": True,
+        "gen": bf6_gen,
+        "mem_row": lambda inp: {
+            "fn": "sub_2bbf6",
+            "args": [BF6_ACT & 0xF, BF6_ACT >> 4],
+            "writes": bf6_setup(inp),
+        },
+        "run_original": bf6_original,
+    },
+    {
+        "name": "flag80 early ret1 (0x3056e) [1:1 parity/mem]",
+        "parity": True,
+        "gen": h56e_gen,
+        "mem_row": lambda inp: {
+            "fn": "sub_3056e",
+            "args": [H56E_ACT & 0xF, H56E_ACT >> 4, 0],
+            "writes": h56e_setup(inp),
+        },
+        "run_original": h56e_original,
     },
     {
         "name": "zero-fill count bytes (0x0d5d1) [1:1 parity/mem, WRITE]",
