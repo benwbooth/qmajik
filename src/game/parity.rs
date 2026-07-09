@@ -405,6 +405,8 @@ pub fn run(name: &str, mem: &mut Mem, args: &[i64]) -> Option<i64> {
             args[2] as u16,
             args[3] as u16,
         ) as i64,
+        "sub_30c79" => sub_30c79(mem, args[0] as u16, args[1] as u16) as i64,
+        "sub_30b9c" => sub_30b9c(mem, args[0] as u16, args[1] as u16) as i64,
         "sub_3f00e" => sub_3f00e(mem) as i64,
         "sub_07a53" => sub_07a53(mem, args[0] as u16) as i64,
         "sub_05923" => sub_05923(
@@ -571,6 +573,44 @@ pub fn sub_245b8(
         return 1;
     }
     // Alloc path (68ae + 66f1) not exercised by Mem fixtures.
+    1
+}
+
+/// `0x30c79` — message, add [`sub_2df97`] into actor `+0x24`, return 1.
+pub fn sub_30c79(mem: &mut Mem, act_off: u16, act_seg: u16) -> i16 {
+    msg_77eb(mem);
+    let actor = far_flat(act_off, act_seg);
+    let cost = sub_2df97(mem, act_off, act_seg) as u16;
+    mem.w16(actor + 0x24, mem.r16(actor + 0x24).wrapping_add(cost));
+    1
+}
+
+/// `0x30b9c` — walk cell object list at actor coords; if status `0x82`/`0x93`
+/// found, call [`sub_30c79`]/[`sub_30fed`] and return 0. Else clear actor
+/// `+0x30` bit `0x40` and return 1. Fixtures keep the list free of those keys.
+pub fn sub_30b9c(mem: &mut Mem, act_off: u16, act_seg: u16) -> i16 {
+    let actor = far_flat(act_off, act_seg);
+    let row = i16::from(mem.r8(actor + 0x2b));
+    let col = i16::from(mem.r8(actor + 0x2c));
+    let grid = mem.r_far(seg4057(0x108));
+    let cell = grid
+        .wrapping_add((row as u16 as usize).wrapping_mul(0x190))
+        .wrapping_add((col as u16 as usize) * 8);
+    let bucket = mem.r16(cell).wrapping_mul(4);
+    let mut cur = mem.r_far(mem.r_far(seg40ac(0xa)).wrapping_add(usize::from(bucket)));
+    while cur != 0 {
+        let child = mem.r_far(cur + 0x14);
+        if sub_6818(mem, child, 0x82) != 0 {
+            let _ = sub_30c79(mem, act_off, act_seg);
+            return 0;
+        }
+        if sub_6818(mem, child, 0x93) != 0 {
+            let _ = sub_30fed(mem, act_off, act_seg);
+            return 0;
+        }
+        cur = mem.r_far(cur);
+    }
+    mem.w8(actor + 0x30, mem.r8(actor + 0x30) & 0xbf);
     1
 }
 

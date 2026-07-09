@@ -4867,6 +4867,111 @@ def b8_original(orc, inp):
     return [ax & 0xFFFF]
 
 
+# --- 0x30c79 / 0x30b9c ---
+C79_ACT = 0x74000
+C79_DESC = 0x74100
+C79_LIST = 0x74200
+B9C_GRID = 0x60000
+B9C_OBJTAB = 0x6A200
+B9C_OBJ = 0x74300
+
+
+def c79_gen(lcg):
+    return {
+        "base": lcg.range(0, 8),
+        "is_current": lcg.range(0, 1),
+        "n_list": lcg.range(0, 2),
+        "vals": [lcg.range(0, 6) for _ in range(2)],
+        "match_at": lcg.range(0, 1),
+        "ctr": lcg.range(0, 20),
+    }
+
+
+def c79_setup(inp):
+    b4057 = 0x4057 * 16
+    w = []
+    w += _w16(C79_ACT + 0x14, C79_DESC & 0xF) + _w16(C79_ACT + 0x16, C79_DESC >> 4)
+    w += _w16(C79_ACT + 0x8, C79_LIST & 0xF) + _w16(C79_ACT + 0xA, C79_LIST >> 4)
+    w += _w16(C79_ACT + 0x1C, 0) + _w16(C79_ACT + 0x1E, 0)
+    w += [(C79_DESC + 0x19, inp["base"] & 0xFF)]
+    w += _w16(C79_ACT + 0x24, inp["ctr"] & 0xFFFF)
+    for i in range(2):
+        node = C79_LIST + i * 0x20
+        if i < inp["n_list"]:
+            nxt = C79_LIST + (i + 1) * 0x20 if i + 1 < inp["n_list"] else 0
+            if nxt:
+                w += _w16(node, nxt & 0xF) + _w16(node + 2, nxt >> 4)
+            else:
+                w += _w16(node, 0) + _w16(node + 2, 0)
+            key = 0x418 if i == inp["match_at"] else 0x419 + i
+            w += _w16(node + 0xA, 0) + _w16(node + 0xE, key) + _w16(node + 0x12, inp["vals"][i])
+        else:
+            w += _w16(node, 0) + _w16(node + 2, 0)
+    if inp["is_current"]:
+        w += _w16(b4057 + 0x143, C79_ACT & 0xF) + _w16(b4057 + 0x145, C79_ACT >> 4)
+    else:
+        w += _w16(b4057 + 0x143, (C79_ACT + 0x40) & 0xF) + _w16(
+            b4057 + 0x145, (C79_ACT + 0x40) >> 4
+        )
+    return w
+
+
+def c79_reads(inp):
+    return [C79_ACT + 0x24, C79_ACT + 0x25]
+
+
+def c79_original(orc, inp):
+    orc.reset()
+    _stub_msg_77eb(orc)
+    for off, byte in c79_setup(inp):
+        orc.w8(off, byte)
+    ax, _dx = orc.call_far(0x30C79, [C79_ACT & 0xF, C79_ACT >> 4])
+    return [ax & 0xFFFF] + [orc.r8(off) for off in c79_reads(inp)]
+
+
+def b9c_gen(lcg):
+    return {
+        "row": lcg.range(2, 0x20),
+        "col": lcg.range(2, 0x18),
+        "flag": 0x40 | (lcg.range(0, 0x3F)),
+        "n_obj": lcg.range(0, 2),
+    }
+
+
+def b9c_setup(inp):
+    b4057 = 0x4057 * 16
+    b40ac = 0x40AC * 16
+    w = []
+    w += _w16(b4057 + 0x108, B9C_GRID & 0xF) + _w16(b4057 + 0x10A, B9C_GRID >> 4)
+    w += _w16(b40ac + 0x0A, B9C_OBJTAB & 0xF) + _w16(b40ac + 0x0C, B9C_OBJTAB >> 4)
+    w += [(C79_ACT + 0x2B, inp["row"] & 0xFF), (C79_ACT + 0x2C, inp["col"] & 0xFF)]
+    w += [(C79_ACT + 0x30, inp["flag"] & 0xFF)]
+    cell = B9C_GRID + inp["row"] * 0x190 + inp["col"] * 8
+    if inp["n_obj"]:
+        w += _w16(cell, 1)  # bucket 1
+        w += _w16(B9C_OBJTAB + 4, B9C_OBJ & 0xF) + _w16(B9C_OBJTAB + 6, B9C_OBJ >> 4)
+        w += _w16(B9C_OBJ, 0) + _w16(B9C_OBJ + 2, 0)
+        # empty child list at +0x14 (no 0x82/0x93)
+        w += _w16(B9C_OBJ + 0x14, 0) + _w16(B9C_OBJ + 0x16, 0)
+    else:
+        w += _w16(cell, 0)
+        w += _w16(B9C_OBJTAB, 0) + _w16(B9C_OBJTAB + 2, 0)
+    return w
+
+
+def b9c_reads(inp):
+    return [C79_ACT + 0x30]
+
+
+def b9c_original(orc, inp):
+    orc.reset()
+    _stub_msg_77eb(orc)
+    for off, byte in b9c_setup(inp):
+        orc.w8(off, byte)
+    ax, _dx = orc.call_far(0x30B9C, [C79_ACT & 0xF, C79_ACT >> 4])
+    return [ax & 0xFFFF] + [orc.r8(off) for off in b9c_reads(inp)]
+
+
 DESCRIPTORS = [
     {
         "name": "direction->keypad (41d:097d / 0x04B4D) [1:1 parity/mem]",
@@ -6129,6 +6234,30 @@ DESCRIPTORS = [
             "writes": b8_setup(inp),
         },
         "run_original": b8_original,
+    },
+    {
+        "name": "msg+add turn-delay (0x30c79) [1:1 parity/mem, WRITE]",
+        "parity": True,
+        "gen": c79_gen,
+        "mem_row": lambda inp: {
+            "fn": "sub_30c79",
+            "args": [C79_ACT & 0xF, C79_ACT >> 4],
+            "writes": c79_setup(inp),
+            "reads": c79_reads(inp),
+        },
+        "run_original": c79_original,
+    },
+    {
+        "name": "cell status 82/93 walk (0x30b9c) [1:1 parity/mem, WRITE]",
+        "parity": True,
+        "gen": b9c_gen,
+        "mem_row": lambda inp: {
+            "fn": "sub_30b9c",
+            "args": [C79_ACT & 0xF, C79_ACT >> 4],
+            "writes": b9c_setup(inp),
+            "reads": b9c_reads(inp),
+        },
+        "run_original": b9c_original,
     },
 
     {
