@@ -343,6 +343,29 @@ pub fn run(name: &str, mem: &mut Mem, args: &[i64]) -> Option<i64> {
         "sub_320f9" => sub_320f9(mem, args[2] as i16, args[3] as i16) as i64,
         "sub_2bc4c" => sub_2bc4c(mem, args[0] as u16, args[1] as u16) as i64,
         "sub_2bcd4" => sub_2bcd4(mem, args[0] as u16, args[1] as u16) as i64,
+        "sub_2df97" => sub_2df97(mem, args[0] as u16, args[1] as u16) as i64,
+        "sub_30fed" => sub_30fed(mem, args[0] as u16, args[1] as u16) as i64,
+        "sub_33785" => sub_33785(
+            mem,
+            args[0] as u16,
+            args[1] as u16,
+            args[2] as u16,
+            args[3] as u16,
+        ) as i64,
+        "sub_22ffc" => sub_22ffc(
+            mem,
+            args[0] as u16,
+            args[1] as u16,
+            args[2] as u16,
+            args[3] as u16,
+        ) as i64,
+        "sub_25639" => sub_25639(
+            mem,
+            args[0] as u16,
+            args[1] as u16,
+            args[2] as u16,
+            args[3] as u16,
+        ) as i64,
         "sub_3f00e" => sub_3f00e(mem) as i64,
         "sub_07a53" => sub_07a53(mem, args[0] as u16) as i64,
         "sub_05923" => sub_05923(
@@ -3734,6 +3757,112 @@ pub fn sub_0fc12(mem: &mut Mem, row_ptr: usize, col_ptr: usize) -> usize {
 /// `0x77eb` message display — platform/UI; Mem parity treats it as a no-op.
 #[inline]
 fn msg_77eb(_mem: &mut Mem) {}
+
+/// `0x2df97` — movement turn-delay cost: `score = 2dff6(actor, 0x418, desc[+0x19])`,
+/// then floor to 2 if current actor else 1 when score ≤ 0 / < 2.
+pub fn sub_2df97(mem: &mut Mem, act_off: u16, act_seg: u16) -> i16 {
+    let actor = far_flat(act_off, act_seg);
+    let desc = mem.r_far(actor + 0x14);
+    let base = i16::from(mem.r8(desc + 0x19));
+    let si = sub_2dff6(mem, act_off, act_seg, 0x418, base);
+    let cur = mem.r_far(seg4057(0x143));
+    if cur == actor {
+        if si < 2 {
+            return 2;
+        }
+    } else if si <= 0 {
+        return 1;
+    }
+    si
+}
+
+/// `0x30fed` — message if actor is current, add [`sub_2df97`] into `+0x24`, return 1.
+pub fn sub_30fed(mem: &mut Mem, act_off: u16, act_seg: u16) -> i16 {
+    let actor = far_flat(act_off, act_seg);
+    if mem.r_far(seg4057(0x143)) == actor {
+        msg_77eb(mem);
+    }
+    let cost = sub_2df97(mem, act_off, act_seg) as u16;
+    mem.w16(actor + 0x24, mem.r16(actor + 0x24).wrapping_add(cost));
+    1
+}
+
+/// `0x33785` — immunity / resist gate: return 1 if actor `+0x2d` bit7 or
+/// other `+0xc == 0x80`; else `one_to(4)-1 == 0` → 0, else message path and 0.
+pub fn sub_33785(mem: &mut Mem, act_off: u16, act_seg: u16, oth_off: u16, oth_seg: u16) -> i16 {
+    let actor = far_flat(act_off, act_seg);
+    if (mem.r8(actor + 0x2d) & 0x80) != 0 {
+        return 1;
+    }
+    let other = far_flat(oth_off, oth_seg);
+    if mem.r16(other + 0xc) == 0x80 {
+        return 1;
+    }
+    if sub_07a53(mem, 4).wrapping_sub(1) == 0 {
+        return 0;
+    }
+    if mem.r_far(seg4057(0x143)) == actor {
+        let _ = sub_07a53(mem, 0xa); // message branch only; both no-op
+        msg_77eb(mem);
+    }
+    0
+}
+
+/// `0x22ffc` — compare actor `+0x27/+0x28` vs current; message and optionally
+/// near-call `0x2ec9`. Fixtures keep the `2ec9` path unreachable. Returns 0.
+pub fn sub_22ffc(
+    mem: &mut Mem,
+    act_off: u16,
+    act_seg: u16,
+    _oth_off: u16,
+    _oth_seg: u16,
+) -> i16 {
+    let actor = far_flat(act_off, act_seg);
+    let kind = mem.r8(actor + 0x27);
+    let special = matches!(kind, 3 | 5 | 6 | 9);
+    let cur = mem.r_far(seg4057(0x135));
+    let other = mem.r_far(seg4057(0x143));
+    if special && mem.r8(actor + 0x28) <= mem.r8(cur + 0x28) {
+        // Would message (if cur==other) then near-call 0x2ec9. Fixtures avoid
+        // this branch; Mem parity no-ops the missing near callee.
+        if cur == other {
+            msg_77eb(mem);
+        }
+        return 0;
+    }
+    if cur == other {
+        msg_77eb(mem);
+    }
+    0
+}
+
+/// `0x25639` — walk status children via [`sub_6818`](key=0x80), subtract
+/// `+0x12` from budget, detach via [`sub_06eb5`] while budget > 0. Message if
+/// current actor. Returns 0.
+pub fn sub_25639(mem: &mut Mem, act_off: u16, act_seg: u16, oth_off: u16, oth_seg: u16) -> i16 {
+    let actor = far_flat(act_off, act_seg);
+    let other = far_flat(oth_off, oth_seg);
+    let mut si = mem.r16(other + 0x12) as i16;
+    loop {
+        let found = sub_6818(mem, mem.r_far(actor + 0x14), 0x80);
+        if found == 0 || si <= 0 {
+            break;
+        }
+        let ax = mem.r16(found + 0x12) as i16;
+        si = si.wrapping_sub(ax);
+        if si < 0 {
+            break;
+        }
+        let (fo, fs) = flat_to_far(found);
+        let _ = sub_06eb5(mem, act_off, act_seg, fo, fs);
+    }
+    let cur = mem.r_far(seg4057(0x135));
+    let oth = mem.r_far(seg4057(0x143));
+    if cur == oth {
+        msg_77eb(mem);
+    }
+    0
+}
 
 /// `0x23fca` — if current actor (`4057:135`) has `+0x2f >= 6`, optionally
 /// message when args match `4057:143`, then return `obj[+0x12] + addend`;

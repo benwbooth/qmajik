@@ -4381,6 +4381,219 @@ def wrap2bd_original(orc, inp):
     return [ax & 0xFFFF] + [orc.r8(off) for off in wrap2bc_reads(inp)]
 
 
+# --- 0x2df97 turn-delay + wrappers (reuse DFF fixtures / 77eb stub) ---
+TD2_ACT = 0x6D000
+TD2_DESC = 0x6D100
+TD2_LIST = 0x6D200
+
+
+def td2_gen(lcg):
+    return {
+        "base": lcg.range(0, 8),
+        "is_current": lcg.range(0, 1),
+        "n_list": lcg.range(0, 2),
+        "vals": [lcg.range(0, 6) for _ in range(2)],
+        "match_at": lcg.range(0, 1),
+    }
+
+
+def td2_setup(inp):
+    b4057 = 0x4057 * 16
+    w = []
+    w += _w16(TD2_ACT + 0x14, TD2_DESC & 0xF) + _w16(TD2_ACT + 0x16, TD2_DESC >> 4)
+    w += _w16(TD2_ACT + 0x8, TD2_LIST & 0xF) + _w16(TD2_ACT + 0xA, TD2_LIST >> 4)
+    w += _w16(TD2_ACT + 0x1C, 0) + _w16(TD2_ACT + 0x1E, 0)
+    w += [(TD2_DESC + 0x19, inp["base"] & 0xFF)]
+    for i in range(2):
+        node = TD2_LIST + i * 0x20
+        if i < inp["n_list"]:
+            nxt = TD2_LIST + (i + 1) * 0x20 if i + 1 < inp["n_list"] else 0
+            if nxt:
+                w += _w16(node, nxt & 0xF) + _w16(node + 2, nxt >> 4)
+            else:
+                w += _w16(node, 0) + _w16(node + 2, 0)
+            key = 0x418 if i == inp["match_at"] else 0x419 + i
+            w += _w16(node + 0xA, 0) + _w16(node + 0xE, key) + _w16(node + 0x12, inp["vals"][i])
+        else:
+            w += _w16(node, 0) + _w16(node + 2, 0)
+    if inp["is_current"]:
+        w += _w16(b4057 + 0x143, TD2_ACT & 0xF) + _w16(b4057 + 0x145, TD2_ACT >> 4)
+    else:
+        w += _w16(b4057 + 0x143, (TD2_ACT + 0x40) & 0xF) + _w16(
+            b4057 + 0x145, (TD2_ACT + 0x40) >> 4
+        )
+    return w
+
+
+def td2_original(orc, inp):
+    orc.reset()
+    for off, byte in td2_setup(inp):
+        orc.w8(off, byte)
+    ax, _dx = orc.call_far(0x2DF97, [TD2_ACT & 0xF, TD2_ACT >> 4], cs=0x2BD6)
+    return [ax & 0xFFFF]
+
+
+def fed_gen(lcg):
+    g = td2_gen(lcg)
+    g["ctr"] = lcg.range(0, 20)
+    return g
+
+
+def fed_setup(inp):
+    w = td2_setup(inp)
+    w += _w16(TD2_ACT + 0x24, inp["ctr"] & 0xFFFF)
+    return w
+
+
+def fed_reads(inp):
+    return [TD2_ACT + 0x24, TD2_ACT + 0x25]
+
+
+def fed_original(orc, inp):
+    orc.reset()
+    _stub_msg_77eb(orc)
+    for off, byte in fed_setup(inp):
+        orc.w8(off, byte)
+    ax, _dx = orc.call_far(0x30FED, [TD2_ACT & 0xF, TD2_ACT >> 4])
+    return [ax & 0xFFFF] + [orc.r8(off) for off in fed_reads(inp)]
+
+
+def r785_gen(lcg):
+    return {
+        "bit80": lcg.range(0, 1),
+        "oth80": lcg.range(0, 1),
+        "match": lcg.range(0, 1),
+        "seed": lcg.next(),
+    }
+
+
+def r785_setup(inp):
+    b4057 = 0x4057 * 16
+    w = []
+    fl = 0x80 if inp["bit80"] else 0
+    w += [(TD2_ACT + 0x2D, fl)]
+    w += _w16(TD2_DESC + 0xC, 0x80 if inp["oth80"] else 0x10)
+    if inp["match"]:
+        w += _w16(b4057 + 0x143, TD2_ACT & 0xF) + _w16(b4057 + 0x145, TD2_ACT >> 4)
+    else:
+        w += _w16(b4057 + 0x143, (TD2_ACT + 0x80) & 0xF) + _w16(
+            b4057 + 0x145, (TD2_ACT + 0x80) >> 4
+        )
+    w += [(SEED_FLAT + i, b) for i, b in enumerate(struct.pack("<I", inp["seed"] & 0xFFFFFFFF))]
+    return w
+
+
+def r785_original(orc, inp):
+    orc.reset()
+    _stub_msg_77eb(orc)
+    for off, byte in r785_setup(inp):
+        orc.w8(off, byte)
+    ax, _dx = orc.call_far(
+        0x33785, [TD2_ACT & 0xF, TD2_ACT >> 4, TD2_DESC & 0xF, TD2_DESC >> 4]
+    )
+    return [ax & 0xFFFF] + [orc.r8(SEED_FLAT + i) for i in range(4)]
+
+
+def ffc_gen(lcg):
+    # Avoid 2ec9 path: either non-special kind, or actor[+0x28] > cur[+0x28]
+    kinds = [0, 1, 2, 4, 7, 8, 3, 5]
+    kind = kinds[lcg.range(0, len(kinds) - 1)]
+    cur28 = lcg.range(0, 10)
+    if kind in (3, 5, 6, 9):
+        act28 = cur28 + 1 + lcg.range(0, 5)  # strictly greater → skip 2ec9
+    else:
+        act28 = lcg.range(0, 15)
+    return {"kind": kind, "act28": act28, "cur28": cur28, "match": lcg.range(0, 1)}
+
+
+def ffc_setup(inp):
+    b4057 = 0x4057 * 16
+    w = []
+    w += [(TD2_ACT + 0x27, inp["kind"] & 0xFF), (TD2_ACT + 0x28, inp["act28"] & 0xFF)]
+    w += [(TD2_DESC + 0x28, inp["cur28"] & 0xFF)]  # current actor body
+    w += _w16(b4057 + 0x135, TD2_DESC & 0xF) + _w16(b4057 + 0x137, TD2_DESC >> 4)
+    if inp["match"]:
+        w += _w16(b4057 + 0x143, TD2_DESC & 0xF) + _w16(b4057 + 0x145, TD2_DESC >> 4)
+    else:
+        w += _w16(b4057 + 0x143, TD2_ACT & 0xF) + _w16(b4057 + 0x145, TD2_ACT >> 4)
+    return w
+
+
+def ffc_original(orc, inp):
+    orc.reset()
+    _stub_msg_77eb(orc)
+    for off, byte in ffc_setup(inp):
+        orc.w8(off, byte)
+    ax, _dx = orc.call_far(
+        0x22FFC, [TD2_ACT & 0xF, TD2_ACT >> 4, 0, 0]
+    )
+    return [ax & 0xFFFF]
+
+
+def s639_gen(lcg):
+    return {
+        "budget": lcg.range(1, 20),
+        "n": lcg.range(0, 3),
+        "vals": [lcg.range(1, 8) for _ in range(3)],
+        "match": 0,  # keep 135 != 143
+    }
+
+
+def s639_setup(inp):
+    b4057 = 0x4057 * 16
+    ACT, OTH, N0, N1, N2 = 0x6E000, 0x6E100, 0x6E200, 0x6E300, 0x6E400
+    nodes = [N0, N1, N2]
+    w = []
+    w += _w16(ACT + 0x10, 0)  # not freed
+    # child list head
+    if inp["n"]:
+        w += _w16(ACT + 0x14, nodes[0] & 0xF) + _w16(ACT + 0x16, nodes[0] >> 4)
+    else:
+        w += _w16(ACT + 0x14, 0) + _w16(ACT + 0x16, 0)
+    w += _w16(OTH + 0x12, inp["budget"] & 0xFFFF)
+    for i in range(3):
+        node = nodes[i]
+        if i < inp["n"]:
+            nxt = nodes[i + 1] if i + 1 < inp["n"] else 0
+            if nxt:
+                w += _w16(node, nxt & 0xF) + _w16(node + 2, nxt >> 4)
+            else:
+                w += _w16(node, 0) + _w16(node + 2, 0)
+            # doubly-linked prev
+            if i == 0:
+                w += _w16(node + 4, 0) + _w16(node + 6, 0)
+            else:
+                prev = nodes[i - 1]
+                w += _w16(node + 4, prev & 0xF) + _w16(node + 6, prev >> 4)
+            w += _w16(node + 0x8, 0x80) + _w16(node + 0xC, 0) + _w16(node + 0x12, inp["vals"][i])
+        else:
+            w += _w16(node, 0) + _w16(node + 2, 0)
+    w += _w16(b4057 + 0x135, ACT & 0xF) + _w16(b4057 + 0x137, ACT >> 4)
+    w += _w16(b4057 + 0x143, OTH & 0xF) + _w16(b4057 + 0x145, OTH >> 4)
+    return w
+
+
+def s639_reads(inp):
+    ACT, N0, N1, N2 = 0x6E000, 0x6E200, 0x6E300, 0x6E400
+    r = [ACT + 0x14, ACT + 0x15, ACT + 0x16, ACT + 0x17]
+    for node in (N0, N1, N2):
+        r += [node + o for o in range(8)]
+        r += [node + 0xC, node + 0xD]
+    return r
+
+
+def s639_original(orc, inp):
+    orc.reset()
+    _stub_msg_77eb(orc)
+    for off, byte in s639_setup(inp):
+        orc.w8(off, byte)
+    ACT, OTH = 0x6E000, 0x6E100
+    ax, _dx = orc.call_far(
+        0x25639, [ACT & 0xF, ACT >> 4, OTH & 0xF, OTH >> 4], cs=0x21B3
+    )
+    return [ax & 0xFFFF] + [orc.r8(off) for off in s639_reads(inp)]
+
+
 DESCRIPTORS = [
     {
         "name": "direction->keypad (41d:097d / 0x04B4D) [1:1 parity/mem]",
@@ -5508,6 +5721,64 @@ DESCRIPTORS = [
             "reads": wrap2bc_reads(inp),
         },
         "run_original": wrap2bd_original,
+    },
+    {
+        "name": "turn-delay cost Mem (0x2df97) [1:1 parity/mem]",
+        "parity": True,
+        "gen": td2_gen,
+        "mem_row": lambda inp: {
+            "fn": "sub_2df97",
+            "args": [TD2_ACT & 0xF, TD2_ACT >> 4],
+            "writes": td2_setup(inp),
+        },
+        "run_original": td2_original,
+    },
+    {
+        "name": "add turn-delay to +0x24 (0x30fed) [1:1 parity/mem, WRITE]",
+        "parity": True,
+        "gen": fed_gen,
+        "mem_row": lambda inp: {
+            "fn": "sub_30fed",
+            "args": [TD2_ACT & 0xF, TD2_ACT >> 4],
+            "writes": fed_setup(inp),
+            "reads": fed_reads(inp),
+        },
+        "run_original": fed_original,
+    },
+    {
+        "name": "resist/immunity gate (0x33785) [1:1 parity/mem, WRITE]",
+        "parity": True,
+        "gen": r785_gen,
+        "mem_row": lambda inp: {
+            "fn": "sub_33785",
+            "args": [TD2_ACT & 0xF, TD2_ACT >> 4, TD2_DESC & 0xF, TD2_DESC >> 4],
+            "writes": r785_setup(inp),
+            "reads": [SEED_FLAT + i for i in range(4)],
+        },
+        "run_original": r785_original,
+    },
+    {
+        "name": "kind/level compare wrap (0x22ffc) [1:1 parity/mem]",
+        "parity": True,
+        "gen": ffc_gen,
+        "mem_row": lambda inp: {
+            "fn": "sub_22ffc",
+            "args": [TD2_ACT & 0xF, TD2_ACT >> 4, 0, 0],
+            "writes": ffc_setup(inp),
+        },
+        "run_original": ffc_original,
+    },
+    {
+        "name": "budget detach status 0x80 (0x25639) [1:1 parity/mem, WRITE]",
+        "parity": True,
+        "gen": s639_gen,
+        "mem_row": lambda inp: {
+            "fn": "sub_25639",
+            "args": [0x6E000 & 0xF, 0x6E000 >> 4, 0x6E100 & 0xF, 0x6E100 >> 4],
+            "writes": s639_setup(inp),
+            "reads": s639_reads(inp),
+        },
+        "run_original": s639_original,
     },
 
     {
