@@ -316,6 +316,33 @@ pub fn run(name: &str, mem: &mut Mem, args: &[i64]) -> Option<i64> {
             args[2] as i16,
             args[3] as i16,
         ) as i64,
+        "sub_23fca" => (sub_23fca(
+            mem,
+            args[0] as u16,
+            args[1] as u16,
+            args[2] as u16,
+            args[3] as u16,
+            args[4] as i16,
+        ) as u16) as i64,
+        "sub_2401a" => (sub_2401a(
+            mem,
+            args[0] as u16,
+            args[1] as u16,
+            args[2] as u16,
+            args[3] as u16,
+            args[4] as i16,
+        ) as u16) as i64,
+        "sub_27be5" => sub_27be5(mem, args[0] as u16, args[1] as u16) as i64,
+        "sub_321c3" => sub_321c3(
+            mem,
+            args[0] as u16,
+            args[1] as u16,
+            args[2] as u16,
+            args[3] as u16,
+        ) as i64,
+        "sub_320f9" => sub_320f9(mem, args[2] as i16, args[3] as i16) as i64,
+        "sub_2bc4c" => sub_2bc4c(mem, args[0] as u16, args[1] as u16) as i64,
+        "sub_2bcd4" => sub_2bcd4(mem, args[0] as u16, args[1] as u16) as i64,
         "sub_3f00e" => sub_3f00e(mem) as i64,
         "sub_07a53" => sub_07a53(mem, args[0] as u16) as i64,
         "sub_05923" => sub_05923(
@@ -3703,6 +3730,176 @@ pub fn sub_0fc12(mem: &mut Mem, row_ptr: usize, col_ptr: usize) -> usize {
     }
 }
 
+
+/// `0x77eb` message display — platform/UI; Mem parity treats it as a no-op.
+#[inline]
+fn msg_77eb(_mem: &mut Mem) {}
+
+/// `0x23fca` — if current actor (`4057:135`) has `+0x2f >= 6`, optionally
+/// message when args match `4057:143`, then return `obj[+0x12] + addend`;
+/// else return `addend`. Message via [`msg_77eb`] (no-op).
+pub fn sub_23fca(
+    mem: &mut Mem,
+    act_off: u16,
+    act_seg: u16,
+    obj_off: u16,
+    obj_seg: u16,
+    addend: i16,
+) -> i16 {
+    let cur = mem.r_far(seg4057(0x135));
+    if mem.r8(cur + 0x2f) < 6 {
+        return addend;
+    }
+    let cur_other = mem.r_far(seg4057(0x143));
+    if cur_other == far_flat(act_off, act_seg) {
+        msg_77eb(mem);
+    }
+    let obj = far_flat(obj_off, obj_seg);
+    (mem.r16(obj + 0x12) as i16).wrapping_add(addend)
+}
+
+/// `0x2401a` — like [`sub_23fca`] but gate is `+0x2f <= 3` (ja skips).
+pub fn sub_2401a(
+    mem: &mut Mem,
+    act_off: u16,
+    act_seg: u16,
+    obj_off: u16,
+    obj_seg: u16,
+    addend: i16,
+) -> i16 {
+    let cur = mem.r_far(seg4057(0x135));
+    if mem.r8(cur + 0x2f) > 3 {
+        return addend;
+    }
+    let cur_other = mem.r_far(seg4057(0x143));
+    if cur_other == far_flat(act_off, act_seg) {
+        msg_77eb(mem);
+    }
+    let obj = far_flat(obj_off, obj_seg);
+    (mem.r16(obj + 0x12) as i16).wrapping_add(addend)
+}
+
+/// `0x27be5` — clear actor `+0x30` bit `0x80` with a message; return 1 if the
+/// bit was set, else 0. Message via [`msg_77eb`] (no-op).
+pub fn sub_27be5(mem: &mut Mem, act_off: u16, act_seg: u16) -> i16 {
+    let actor = far_flat(act_off, act_seg);
+    let cur = mem.r_far(seg4057(0x143));
+    if (mem.r8(actor + 0x30) & 0x80) != 0 {
+        // message path differs when args match 4057:143; both are no-ops here
+        let _ = cur == actor;
+        msg_77eb(mem);
+        mem.w8(actor + 0x30, mem.r8(actor + 0x30) & 0x7f);
+        1
+    } else {
+        let _ = cur == actor;
+        msg_77eb(mem);
+        0
+    }
+}
+
+/// `0x321c3` — accumulate `desc_a[+0x13] += (desc_a[+0x12] * other[+0x12]) as i16 / 0x1e`
+/// (asm does unsigned `mul` then `cwd`/`idiv`, so only the low 16 bits matter),
+/// clamp to `desc_a[+0x12]`, message if actor matches `4057:143`. Returns 0.
+pub fn sub_321c3(mem: &mut Mem, act_off: u16, act_seg: u16, other_off: u16, other_seg: u16) -> i16 {
+    let actor = far_flat(act_off, act_seg);
+    let desc_a = mem.r_far(actor + 0x14);
+    let other = far_flat(other_off, other_seg);
+    let ax = u16::from(mem.r8(desc_a + 0x12));
+    // mul then cwd: high word discarded; idiv uses sign-extended low word
+    let product_lo = ax.wrapping_mul(mem.r16(other + 0x12));
+    let quot = (product_lo as i16) / 0x1e;
+    let sum = mem.r8(desc_a + 0x13).wrapping_add(quot as u8);
+    mem.w8(desc_a + 0x13, sum);
+    let cap = mem.r8(desc_a + 0x12);
+    let al = mem.r8(desc_a + 0x13);
+    let out = if al > cap { cap } else { al };
+    mem.w8(desc_a + 0x13, out);
+    let cur = mem.r_far(seg4057(0x143));
+    if cur == actor {
+        msg_77eb(mem);
+    }
+    0
+}
+
+/// `0x320f9` — if grid cell `(row,col)` has `+6 == 2`, set it to 3, or a bit on
+/// the `4057:13b` table, and if current==other actor call [`sub_052f8`] (message
+/// on success). Always returns 0.
+pub fn sub_320f9(mem: &mut Mem, row: i16, col: i16) -> i16 {
+    let grid = mem.r_far(seg4057(0x108));
+    let cell = grid
+        .wrapping_add((row as u16 as usize).wrapping_mul(0x190))
+        .wrapping_add((col as u16 as usize) * 8);
+    if mem.r16(cell + 6) != 2 {
+        return 0;
+    }
+    mem.w16(cell + 6, 3);
+    let tab = mem.r_far(seg4057(0x13b));
+    let entry = tab
+        .wrapping_add((row as u16 as usize).wrapping_mul(0x64))
+        .wrapping_add((col as u16 as usize) * 2);
+    mem.w8(entry + 1, mem.r8(entry + 1) | 1);
+    let a = mem.r_far(seg4057(0x135));
+    let b = mem.r_far(seg4057(0x143));
+    if a == b {
+        let (off, seg) = flat_to_far(a);
+        if sub_052f8(mem, off, seg, row, col) != 0 {
+            msg_77eb(mem);
+        }
+    }
+    0
+}
+
+/// `0x2bc4c` — set actor `+0x30` bit `0x10` (or return 0 if already set), probe
+/// LOS via [`sub_05071`] between `4057:143` and `4057:135`, message on hit,
+/// inc `+0x24`, return 1.
+pub fn sub_2bc4c(mem: &mut Mem, act_off: u16, act_seg: u16) -> i16 {
+    let actor = far_flat(act_off, act_seg);
+    if (mem.r8(actor + 0x30) & 0x10) != 0 {
+        return 0;
+    }
+    mem.w8(actor + 0x30, mem.r8(actor + 0x30) | 0x10);
+    let a = mem.r_far(seg4057(0x135));
+    let b = mem.r_far(seg4057(0x143));
+    let hit = sub_05071(
+        mem,
+        i16::from(mem.r8(b + 0x2b)),
+        i16::from(mem.r8(b + 0x2c)),
+        i16::from(mem.r8(a + 0x2b)),
+        i16::from(mem.r8(a + 0x2c)),
+    );
+    if hit != 0 {
+        msg_77eb(mem);
+    }
+    mem.w16(actor + 0x24, mem.r16(actor + 0x24).wrapping_add(1));
+    1
+}
+
+/// `0x2bcd4` — clear actor `+0x30` bit `0x10` when set and `one_to(0x14) >= 0x10`,
+/// then LOS-probe like [`sub_2bc4c`]. Returns 0 if gate fails.
+pub fn sub_2bcd4(mem: &mut Mem, act_off: u16, act_seg: u16) -> i16 {
+    let actor = far_flat(act_off, act_seg);
+    if (mem.r8(actor + 0x30) & 0x10) == 0 {
+        return 0;
+    }
+    if (sub_07a53(mem, 0x14) as i16) < 0x10 {
+        return 0;
+    }
+    mem.w8(actor + 0x30, mem.r8(actor + 0x30) & 0xef);
+    let a = mem.r_far(seg4057(0x135));
+    let b = mem.r_far(seg4057(0x143));
+    let hit = sub_05071(
+        mem,
+        i16::from(mem.r8(b + 0x2b)),
+        i16::from(mem.r8(b + 0x2c)),
+        i16::from(mem.r8(a + 0x2b)),
+        i16::from(mem.r8(a + 0x2c)),
+    );
+    if hit != 0 {
+        msg_77eb(mem);
+    }
+    mem.w16(actor + 0x24, mem.r16(actor + 0x24).wrapping_add(1));
+    1
+}
 
 /// `0x23760` — cell effect score. Looks up a cell's object-list bucket through
 /// `4057:0x108` and the `40ac:0x12` table, adds the first list node's `+0x12`

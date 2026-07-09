@@ -4141,6 +4141,246 @@ def los52_original(orc, inp):
     return [ax & 0xFFFF]
 
 
+# --- small message/LOS wrappers (0x77eb stubbed as no-op) ---
+WRAP_ACT = 0x6C000
+WRAP_OBJ = 0x6C100
+WRAP_DESC = 0x6C200
+WRAP_OTHER = 0x6C300
+WRAP_GRID = 0x60000
+WRAP_TAB13B = 0x6C400
+
+
+def _stub_msg_77eb(orc):
+    orc.stub_far(0x074E, 0x030B, lambda _o: None)
+
+
+def wrap23_gen(lcg):
+    return {
+        "lvl": lcg.range(0, 10),
+        "match": lcg.range(0, 1),
+        "add": lcg.range(-20, 40),
+        "obj12": lcg.range(0, 0x80),
+    }
+
+
+def wrap23_setup(inp, gate_ge6=True):
+    b4057 = 0x4057 * 16
+    w = []
+    w += _w16(b4057 + 0x135, WRAP_ACT & 0xF) + _w16(b4057 + 0x137, WRAP_ACT >> 4)
+    if inp["match"]:
+        w += _w16(b4057 + 0x143, WRAP_ACT & 0xF) + _w16(b4057 + 0x145, WRAP_ACT >> 4)
+    else:
+        w += _w16(b4057 + 0x143, (WRAP_ACT + 0x40) & 0xF) + _w16(
+            b4057 + 0x145, (WRAP_ACT + 0x40) >> 4
+        )
+    w += [(WRAP_ACT + 0x2F, inp["lvl"] & 0xFF)]
+    w += _w16(WRAP_OBJ + 0x12, inp["obj12"] & 0xFFFF)
+    return w
+
+
+def wrap23_original(orc, inp):
+    orc.reset()
+    _stub_msg_77eb(orc)
+    for off, byte in wrap23_setup(inp):
+        orc.w8(off, byte)
+    ax, _dx = orc.call_far(
+        0x23FCA,
+        [WRAP_ACT & 0xF, WRAP_ACT >> 4, WRAP_OBJ & 0xF, WRAP_OBJ >> 4, inp["add"] & 0xFFFF],
+    )
+    return [ax & 0xFFFF]
+
+
+def wrap24_original(orc, inp):
+    orc.reset()
+    _stub_msg_77eb(orc)
+    for off, byte in wrap23_setup(inp):
+        orc.w8(off, byte)
+    ax, _dx = orc.call_far(
+        0x2401A,
+        [WRAP_ACT & 0xF, WRAP_ACT >> 4, WRAP_OBJ & 0xF, WRAP_OBJ >> 4, inp["add"] & 0xFFFF],
+    )
+    return [ax & 0xFFFF]
+
+
+def wrap27_gen(lcg):
+    return {"bit80": lcg.range(0, 1), "match": lcg.range(0, 1)}
+
+
+def wrap27_setup(inp):
+    b4057 = 0x4057 * 16
+    w = []
+    if inp["match"]:
+        w += _w16(b4057 + 0x143, WRAP_ACT & 0xF) + _w16(b4057 + 0x145, WRAP_ACT >> 4)
+    else:
+        w += _w16(b4057 + 0x143, (WRAP_ACT + 0x80) & 0xF) + _w16(
+            b4057 + 0x145, (WRAP_ACT + 0x80) >> 4
+        )
+    fl = 0x80 if inp["bit80"] else 0x01
+    w += [(WRAP_ACT + 0x30, fl)]
+    return w
+
+
+def wrap27_reads(inp):
+    return [WRAP_ACT + 0x30]
+
+
+def wrap27_original(orc, inp):
+    orc.reset()
+    _stub_msg_77eb(orc)
+    for off, byte in wrap27_setup(inp):
+        orc.w8(off, byte)
+    ax, _dx = orc.call_far(0x27BE5, [WRAP_ACT & 0xF, WRAP_ACT >> 4])
+    return [ax & 0xFFFF] + [orc.r8(off) for off in wrap27_reads(inp)]
+
+
+def wrap321_gen(lcg):
+    return {
+        "a12": lcg.range(1, 40),
+        "a13": lcg.range(0, 20),
+        "b12": lcg.range(0, 60),
+        "match": lcg.range(0, 1),
+    }
+
+
+def wrap321_setup(inp):
+    b4057 = 0x4057 * 16
+    w = []
+    w += _w16(WRAP_ACT + 0x14, WRAP_DESC & 0xF) + _w16(WRAP_ACT + 0x16, WRAP_DESC >> 4)
+    w += [(WRAP_DESC + 0x12, inp["a12"] & 0xFF), (WRAP_DESC + 0x13, inp["a13"] & 0xFF)]
+    w += _w16(WRAP_OTHER + 0x12, inp["b12"] & 0xFFFF)
+    if inp["match"]:
+        w += _w16(b4057 + 0x143, WRAP_ACT & 0xF) + _w16(b4057 + 0x145, WRAP_ACT >> 4)
+    else:
+        w += _w16(b4057 + 0x143, (WRAP_ACT + 0x40) & 0xF) + _w16(
+            b4057 + 0x145, (WRAP_ACT + 0x40) >> 4
+        )
+    return w
+
+
+def wrap321_reads(inp):
+    return [WRAP_DESC + 0x13]
+
+
+def wrap321_original(orc, inp):
+    orc.reset()
+    _stub_msg_77eb(orc)
+    for off, byte in wrap321_setup(inp):
+        orc.w8(off, byte)
+    ax, _dx = orc.call_far(
+        0x321C3,
+        [WRAP_ACT & 0xF, WRAP_ACT >> 4, WRAP_OTHER & 0xF, WRAP_OTHER >> 4],
+    )
+    return [ax & 0xFFFF] + [orc.r8(off) for off in wrap321_reads(inp)]
+
+
+def wrap320_gen(lcg):
+    return {
+        "row": lcg.range(2, 0x20),
+        "col": lcg.range(2, 0x18),
+        "cell6": 2 if lcg.range(0, 2) else lcg.range(0, 5),
+        "same": 0,  # keep 135 != 143 so 52f8 is skipped
+    }
+
+
+def wrap320_setup(inp):
+    b4057 = 0x4057 * 16
+    w = []
+    w += _w16(b4057 + 0x108, WRAP_GRID & 0xF) + _w16(b4057 + 0x10A, WRAP_GRID >> 4)
+    w += _w16(b4057 + 0x13B, WRAP_TAB13B & 0xF) + _w16(b4057 + 0x13D, WRAP_TAB13B >> 4)
+    # distinct current/other actors
+    w += _w16(b4057 + 0x135, WRAP_ACT & 0xF) + _w16(b4057 + 0x137, WRAP_ACT >> 4)
+    w += _w16(b4057 + 0x143, (WRAP_ACT + 0x80) & 0xF) + _w16(
+        b4057 + 0x145, (WRAP_ACT + 0x80) >> 4
+    )
+    cell = WRAP_GRID + inp["row"] * 0x190 + inp["col"] * 8
+    w += _w16(cell + 6, inp["cell6"] & 0xFFFF)
+    entry = WRAP_TAB13B + inp["row"] * 0x64 + inp["col"] * 2
+    w += [(entry + 1, 0)]
+    return w
+
+
+def wrap320_reads(inp):
+    cell = WRAP_GRID + inp["row"] * 0x190 + inp["col"] * 8
+    entry = WRAP_TAB13B + inp["row"] * 0x64 + inp["col"] * 2
+    return [cell + 6, cell + 7, entry + 1]
+
+
+def wrap320_original(orc, inp):
+    orc.reset()
+    _stub_msg_77eb(orc)
+    for off, byte in wrap320_setup(inp):
+        orc.w8(off, byte)
+    # far args: unused, unused, row (bp+0xa), col (bp+0xc)
+    ax, _dx = orc.call_far(
+        0x320F9, [0, 0, inp["row"] & 0xFFFF, inp["col"] & 0xFFFF]
+    )
+    return [ax & 0xFFFF] + [orc.r8(off) for off in wrap320_reads(inp)]
+
+
+def wrap2bc_gen(lcg):
+    return {
+        "flag": lcg.range(0, 1),  # bit 0x10 already set?
+        "ctr": lcg.range(0, 5),
+        "sr": lcg.range(2, 0x10),
+        "sc": lcg.range(2, 0x10),
+        "dr": lcg.range(2, 0x10),
+        "dc": lcg.range(2, 0x10),
+    }
+
+
+def wrap2bc_setup(inp):
+    b4057 = 0x4057 * 16
+    w = []
+    # 135 / 143 actors with coords; empty grid actor bucket so 5071 returns 0
+    w += _w16(b4057 + 0x135, WRAP_ACT & 0xF) + _w16(b4057 + 0x137, WRAP_ACT >> 4)
+    w += _w16(b4057 + 0x143, WRAP_OTHER & 0xF) + _w16(b4057 + 0x145, WRAP_OTHER >> 4)
+    w += _w16(b4057 + 0x108, WRAP_GRID & 0xF) + _w16(b4057 + 0x10A, WRAP_GRID >> 4)
+    w += [(WRAP_ACT + 0x2B, inp["dr"] & 0xFF), (WRAP_ACT + 0x2C, inp["dc"] & 0xFF)]
+    w += [(WRAP_OTHER + 0x2B, inp["sr"] & 0xFF), (WRAP_OTHER + 0x2C, inp["sc"] & 0xFF)]
+    fl = 0x10 if inp["flag"] else 0
+    w += [(WRAP_ACT + 0x30, fl)]
+    w += _w16(WRAP_ACT + 0x24, inp["ctr"] & 0xFFFF)
+    # clear src cell actor bucket
+    cell = WRAP_GRID + inp["sr"] * 0x190 + inp["sc"] * 8
+    w += _w16(cell + 2, 0)
+    return w
+
+
+def wrap2bc_reads(inp):
+    return [WRAP_ACT + 0x30, WRAP_ACT + 0x24, WRAP_ACT + 0x25]
+
+
+def wrap2bc_original(orc, inp):
+    orc.reset()
+    _stub_msg_77eb(orc)
+    for off, byte in wrap2bc_setup(inp):
+        orc.w8(off, byte)
+    ax, _dx = orc.call_far(0x2BC4C, [WRAP_ACT & 0xF, WRAP_ACT >> 4])
+    return [ax & 0xFFFF] + [orc.r8(off) for off in wrap2bc_reads(inp)]
+
+
+def wrap2bd_gen(lcg):
+    g = wrap2bc_gen(lcg)
+    g["flag"] = 1  # must have bit set to proceed past first gate
+    g["seed"] = lcg.next()
+    return g
+
+
+def wrap2bd_setup(inp):
+    w = wrap2bc_setup(inp)
+    w += [(SEED_FLAT + i, b) for i, b in enumerate(struct.pack("<I", inp["seed"] & 0xFFFFFFFF))]
+    return w
+
+
+def wrap2bd_original(orc, inp):
+    orc.reset()
+    _stub_msg_77eb(orc)
+    for off, byte in wrap2bd_setup(inp):
+        orc.w8(off, byte)
+    ax, _dx = orc.call_far(0x2BCD4, [WRAP_ACT & 0xF, WRAP_ACT >> 4])
+    return [ax & 0xFFFF] + [orc.r8(off) for off in wrap2bc_reads(inp)]
+
+
 DESCRIPTORS = [
     {
         "name": "direction->keypad (41d:097d / 0x04B4D) [1:1 parity/mem]",
@@ -5184,6 +5424,90 @@ DESCRIPTORS = [
             "writes": los52_setup(inp),
         },
         "run_original": los52_original,
+    },
+    {
+        "name": "level>=6 addend wrap (0x23fca) [1:1 parity/mem]",
+        "parity": True,
+        "gen": wrap23_gen,
+        "mem_row": lambda inp: {
+            "fn": "sub_23fca",
+            "args": [WRAP_ACT & 0xF, WRAP_ACT >> 4, WRAP_OBJ & 0xF, WRAP_OBJ >> 4,
+                     inp["add"] & 0xFFFF],
+            "writes": wrap23_setup(inp),
+        },
+        "run_original": wrap23_original,
+    },
+    {
+        "name": "level<=3 addend wrap (0x2401a) [1:1 parity/mem]",
+        "parity": True,
+        "gen": wrap23_gen,
+        "mem_row": lambda inp: {
+            "fn": "sub_2401a",
+            "args": [WRAP_ACT & 0xF, WRAP_ACT >> 4, WRAP_OBJ & 0xF, WRAP_OBJ >> 4,
+                     inp["add"] & 0xFFFF],
+            "writes": wrap23_setup(inp),
+        },
+        "run_original": wrap24_original,
+    },
+    {
+        "name": "clear +0x30 bit80 (0x27be5) [1:1 parity/mem, WRITE]",
+        "parity": True,
+        "gen": wrap27_gen,
+        "mem_row": lambda inp: {
+            "fn": "sub_27be5",
+            "args": [WRAP_ACT & 0xF, WRAP_ACT >> 4],
+            "writes": wrap27_setup(inp),
+            "reads": wrap27_reads(inp),
+        },
+        "run_original": wrap27_original,
+    },
+    {
+        "name": "desc +0x13 accumulate (0x321c3) [1:1 parity/mem, WRITE]",
+        "parity": True,
+        "gen": wrap321_gen,
+        "mem_row": lambda inp: {
+            "fn": "sub_321c3",
+            "args": [WRAP_ACT & 0xF, WRAP_ACT >> 4, WRAP_OTHER & 0xF, WRAP_OTHER >> 4],
+            "writes": wrap321_setup(inp),
+            "reads": wrap321_reads(inp),
+        },
+        "run_original": wrap321_original,
+    },
+    {
+        "name": "cell+6==2 promote (0x320f9) [1:1 parity/mem, WRITE]",
+        "parity": True,
+        "gen": wrap320_gen,
+        "mem_row": lambda inp: {
+            "fn": "sub_320f9",
+            "args": [0, 0, inp["row"] & 0xFFFF, inp["col"] & 0xFFFF],
+            "writes": wrap320_setup(inp),
+            "reads": wrap320_reads(inp),
+        },
+        "run_original": wrap320_original,
+    },
+    {
+        "name": "set +0x30 bit10 + LOS (0x2bc4c) [1:1 parity/mem, WRITE]",
+        "parity": True,
+        "gen": wrap2bc_gen,
+        "mem_row": lambda inp: {
+            "fn": "sub_2bc4c",
+            "args": [WRAP_ACT & 0xF, WRAP_ACT >> 4],
+            "writes": wrap2bc_setup(inp),
+            "reads": wrap2bc_reads(inp),
+        },
+        "run_original": wrap2bc_original,
+    },
+    {
+        "name": "clear +0x30 bit10 + LOS (0x2bcd4) [1:1 parity/mem, WRITE]",
+        "parity": True,
+        "gen": wrap2bd_gen,
+        "mem_row": lambda inp: {
+            "fn": "sub_2bcd4",
+            "args": [WRAP_ACT & 0xF, WRAP_ACT >> 4],
+            "writes": wrap2bd_setup(inp),
+            "reads": wrap2bc_reads(inp),
+        },
+        "run_original": wrap2bd_original,
     },
 
     {
