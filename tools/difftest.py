@@ -3365,6 +3365,105 @@ def ray_original(orc, inp):
     return [ax & 0xFFFF] + [orc.r8(off) for off in ray_reads(inp)]
 
 
+
+# --- 0x0aea5 random terrain code pick (writes 40ae:40e2 + 4057:0xa) ---
+
+
+def aea5_gen(lcg):
+    return {"seed_lo": lcg.range(0, 0xFFFF), "seed_hi": lcg.range(0, 0x7FFF)}
+
+
+def aea5_setup(inp):
+    b5340 = 0x5340 * 16
+    b4057 = 0x4057 * 16
+    b40ae = 0x40AE * 16
+    w = []
+    w += _w16(b5340 + 0, inp["seed_lo"]) + _w16(b5340 + 2, inp["seed_hi"])
+    w += [(b40ae + 0x40E2, 0x00)]
+    w += _w16(b4057 + 0x0A, 0)
+    return w
+
+
+def aea5_reads(inp):
+    b5340 = 0x5340 * 16
+    b4057 = 0x4057 * 16
+    b40ae = 0x40AE * 16
+    return [b5340 + o for o in range(4)] + [b40ae + 0x40E2, b4057 + 0x0A, b4057 + 0x0B]
+
+
+def aea5_original(orc, inp):
+    orc.reset()
+    for off, byte in aea5_setup(inp):
+        orc.w8(off, byte)
+    ax, _dx = orc.call_far(0x0AEA5, [], cs=0x074E)
+    return [ax & 0xFFFF] + [orc.r8(off) for off in aea5_reads(inp)]
+
+
+# --- 0x0fc12 nearby cell far-ptr lookup ---
+FC12_ROW = 0x72000
+FC12_COL = 0x72010
+FC12_OBJ = 0x73000  # far ptr payload for nonempty table slots
+
+
+def fc12_gen(lcg):
+    return {"row": lcg.range(8, 0x50), "col": lcg.range(8, 0x28),
+            "seed_lo": lcg.range(0, 0xFFFF), "seed_hi": lcg.range(0, 0x7FFF),
+            "hit_idx": lcg.range(1, 8), "miss_dense": lcg.range(0, 2)}
+
+
+def fc12_setup(inp):
+    b4057 = 0x4057 * 16
+    b40ac = 0x40AC * 16
+    b5340 = 0x5340 * 16
+    w = []
+    w += _w16(b4057 + 0x108, 0x0000) + _w16(b4057 + 0x10A, 0x7100)
+    # 40ac:0xa -> table at 7100:0800 = C382_TABLE
+    w += _w16(b40ac + 0x0A, 0x0800) + _w16(b40ac + 0x0C, 0x7100)
+    w += _w16(b5340 + 0, inp["seed_lo"]) + _w16(b5340 + 2, inp["seed_hi"])
+    w += _w16(FC12_ROW, inp["row"]) + _w16(FC12_COL, inp["col"])
+    # zero table slots 0..15; optionally plant a hit at hit_idx
+    for i in range(16):
+        slot = C382_TABLE + i * 4
+        if i == inp["hit_idx"]:
+            w += _w16(slot, FC12_OBJ & 0xF) + _w16(slot + 2, FC12_OBJ >> 4)
+        else:
+            w += _w16(slot, 0) + _w16(slot + 2, 0)
+    # seed a window of cells; most index 0 (empty), a few index hit_idx
+    for dr in range(-18, 19):
+        for dc in range(-18, 19):
+            r = inp["row"] + dr
+            c = inp["col"] + dc
+            if 0 <= r <= 0x63 and 0 <= c <= 0x31:
+                cell = C382_GRID + r * 0x190 + c * 8
+                # plant hits near center so search finds something
+                if abs(dr) + abs(dc) <= 4 and (dr + dc) % 3 == 0:
+                    w += _w16(cell, inp["hit_idx"])
+                elif inp["miss_dense"] and (dr + dc) % 5 == 0:
+                    w += _w16(cell, 0)  # empty
+                else:
+                    w += _w16(cell, 0)
+                w += _w16(cell + 6, 1)
+    return w
+
+
+def fc12_reads(inp):
+    b5340 = 0x5340 * 16
+    return [b5340 + o for o in range(4)]
+
+
+def fc12_original(orc, inp):
+    orc.reset()
+    for off, byte in fc12_setup(inp):
+        orc.w8(off, byte)
+    # args: far row ptr, far col ptr
+    ax, dx = orc.call_far(
+        0x0FC12,
+        [FC12_ROW & 0xF, FC12_ROW >> 4, FC12_COL & 0xF, FC12_COL >> 4],
+        cs=0x0D01,
+    )
+    return [dx * 16 + ax] + [orc.r8(off) for off in fc12_reads(inp)]
+
+
 DESCRIPTORS = [
     {
         "name": "direction->keypad (41d:097d / 0x04B4D) [1:1 parity/mem]",
@@ -4242,6 +4341,31 @@ DESCRIPTORS = [
             "reads": ray_reads(inp),
         },
         "run_original": ray_original,
+    },
+
+    {
+        "name": "random terrain code pick (0x0aea5) [1:1 parity/mem, WRITE]",
+        "parity": True,
+        "gen": aea5_gen,
+        "mem_row": lambda inp: {
+            "fn": "sub_0aea5",
+            "args": [],
+            "writes": aea5_setup(inp),
+            "reads": aea5_reads(inp),
+        },
+        "run_original": aea5_original,
+    },
+    {
+        "name": "nearby cell far-ptr lookup (0x0fc12) [1:1 parity/mem, far-ptr ret]",
+        "parity": True,
+        "gen": fc12_gen,
+        "mem_row": lambda inp: {
+            "fn": "sub_0fc12",
+            "args": [FC12_ROW, FC12_COL],
+            "writes": fc12_setup(inp),
+            "reads": fc12_reads(inp),
+        },
+        "run_original": fc12_original,
     },
 
     {

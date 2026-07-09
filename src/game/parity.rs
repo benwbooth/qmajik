@@ -267,6 +267,8 @@ pub fn run(name: &str, mem: &mut Mem, args: &[i64]) -> Option<i64> {
             args[3] as i16,
         ) as i64,
         "sub_087e9" => sub_087e9(mem, args[0] as i16, args[1] as i16) as i64,
+        "sub_0aea5" => sub_0aea5(mem) as i64,
+        "sub_0fc12" => sub_0fc12(mem, args[0] as usize, args[1] as usize) as i64,
         "sub_3f00e" => sub_3f00e(mem) as i64,
         "sub_07a53" => sub_07a53(mem, args[0] as u16) as i64,
         "sub_05923" => sub_05923(
@@ -2751,6 +2753,93 @@ pub fn sub_087e9(mem: &mut Mem, row: i16, col: i16) -> i16 {
         si = si.wrapping_add(1);
     }
     saw_type2
+}
+
+/// `0x0aea5` — pick a random terrain/paint code via `one_to(5)` and store it at
+/// `40ae:0x40e2` (and zero-extended at `4057:0xa`). Codes: `0xfa/f2/f3/f4/f5`
+/// for rolls 1..5. Returns 0.
+pub fn sub_0aea5(mem: &mut Mem) -> i16 {
+    let roll = sub_07a53(mem, 5);
+    let idx = roll.wrapping_sub(1);
+    if idx > 4 {
+        return 0;
+    }
+    let code: u8 = match idx {
+        0 => 0xfa,
+        1 => 0xf2,
+        2 => 0xf3,
+        3 => 0xf4,
+        _ => 0xf5,
+    };
+    mem.w8(0x40ae * 16 + 0x40e2, code);
+    mem.w16(seg4057(0xa), u16::from(code));
+    0
+}
+
+/// `0x0fc12` — search near `(*row_ptr,*col_ptr)` for a cell whose word `+0`
+/// indexes a nonzero far pointer in the `40ac:0xa` table. Radius `si` starts
+/// at 2 and grows by 2 (up to 0x10) after 0x10 empty retries. Offset within
+/// the diamond is `si - one_to(2*si-1)`. Returns the far pointer as a flat
+/// address (`seg*16+off`), or 0.
+pub fn sub_0fc12(mem: &mut Mem, row_ptr: usize, col_ptr: usize) -> usize {
+    let base_row = mem.r16(row_ptr) as i16;
+    let base_col = mem.r16(col_ptr) as i16;
+    let mut si: i16 = 2;
+    let mut retries: i16;
+
+    // Prologue: sample until in-bounds, then enter the check with retries=0.
+    let (mut di, mut dx) = loop {
+        let lim = ((si as u16) << 1).wrapping_sub(1);
+        let di = si
+            .wrapping_sub(sub_07a53(mem, lim) as i16)
+            .wrapping_add(base_row);
+        let dx = si
+            .wrapping_sub(sub_07a53(mem, lim) as i16)
+            .wrapping_add(base_col);
+        if sub_09854(di, dx) != 0 {
+            break (di, dx);
+        }
+    };
+    retries = 0;
+
+    loop {
+        let grid = mem.r_far(seg4057(0x108));
+        let cell = grid
+            .wrapping_add((di as u16 as usize).wrapping_mul(0x190))
+            .wrapping_add((dx as u16 as usize) * 8);
+        let idx = (mem.r16(cell) as u16).wrapping_mul(4);
+        let table = mem.r_far(seg40ac(0xa));
+        let entry = table.wrapping_add(usize::from(idx));
+        let off = mem.r16(entry);
+        let seg = mem.r16(entry + 2);
+        if (off | seg) != 0 {
+            return far_flat(off, seg);
+        }
+        if si >= 0x10 {
+            return 0;
+        }
+        // empty + room to grow/retry (0xfc6b)
+        if retries >= 0x10 {
+            si = si.wrapping_add(2);
+            retries = 0;
+            // fall through and re-check the same (di,dx) once
+            continue;
+        }
+        // resample at current si until in-bounds, then count a retry
+        loop {
+            let lim = ((si as u16) << 1).wrapping_sub(1);
+            di = si
+                .wrapping_sub(sub_07a53(mem, lim) as i16)
+                .wrapping_add(base_row);
+            dx = si
+                .wrapping_sub(sub_07a53(mem, lim) as i16)
+                .wrapping_add(base_col);
+            if sub_09854(di, dx) != 0 {
+                break;
+            }
+        }
+        retries = retries.wrapping_add(1);
+    }
 }
 
 
