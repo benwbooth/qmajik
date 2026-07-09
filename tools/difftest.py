@@ -3270,6 +3270,101 @@ def r69b_original(orc, inp):
     return [ax & 0xFFFF] + [orc.r8(off) for off in r69b_reads(inp)]
 
 
+
+# --- 0x087e9 elliptical/random disk clear (sibling of 08063) ---
+
+
+def e7e9_gen(lcg):
+    return {"row": lcg.range(8, 0x50), "col": lcg.range(8, 0x28),
+            "seed_lo": lcg.range(0, 0xFFFF), "seed_hi": lcg.range(0, 0x7FFF),
+            "depth": lcg.range(0, 0x20), "typ": lcg.range(0, 4)}
+
+
+def e7e9_setup(inp):
+    return d063_setup(inp)  # same grid/RNG fixture shape
+
+
+def e7e9_reads(inp):
+    return d063_reads(inp)
+
+
+def e7e9_original(orc, inp):
+    orc.reset()
+    for off, byte in e7e9_setup(inp):
+        orc.w8(off, byte)
+    # CS=0x074E so near call to 0x7a53 lands
+    ax, _dx = orc.call_far(0x087E9, [inp["row"] & 0xFFFF, inp["col"] & 0xFFFF], cs=0x074E)
+    return [ax & 0xFFFF] + [orc.r8(off) for off in e7e9_reads(inp)]
+
+
+
+# --- 0x08bca directional ray clear ---
+# Seed 409f remap as identity; 4057 dir deltas for 8 dirs.
+
+
+def ray_gen(lcg):
+    return {"row": lcg.range(10, 0x40), "col": lcg.range(10, 0x20),
+            "dir": lcg.range(0, 8), "len": lcg.range(0, 6),
+            "seed_lo": lcg.range(0, 0xFFFF), "seed_hi": lcg.range(0, 0x7FFF),
+            "depth": lcg.range(0, 0x10), "typ": lcg.range(0, 4)}
+
+
+def ray_setup(inp):
+    b4057 = 0x4057 * 16
+    b40ac = 0x40AC * 16
+    b409f = 0x409F * 16
+    b5340 = 0x5340 * 16
+    w = []
+    w += _w16(b4057 + 0x108, 0x0000) + _w16(b4057 + 0x10A, 0x7100)
+    w += _w16(b40ac + 0x0A, 0x0800) + _w16(b40ac + 0x0C, 0x7100)
+    w += _w16(b4057 + 0x120, inp["depth"])
+    w += _w16(b5340 + 0, inp["seed_lo"]) + _w16(b5340 + 2, inp["seed_hi"])
+    # identity remap 409f[i]=i
+    for i in range(9):
+        w += _w16(b409f + i * 2, i)
+    # 8 direction deltas (N,NE,E,SE,S,SW,W,NW-ish)
+    deltas = [( -1, 0), (-1, 1), (0, 1), (1, 1), (1, 0), (1, -1), (0, -1), (-1, -1)]
+    for i, (dy, dx) in enumerate(deltas):
+        w += _w16(b4057 + 0x24 + i * 2, dy & 0xFFFF)
+        w += _w16(b4057 + 0x10 + i * 2, dx & 0xFFFF)
+    for dr in range(-20, 21):
+        for dc in range(-20, 21):
+            r = inp["row"] + dr
+            c = inp["col"] + dc
+            if 0 <= r <= 0x63 and 0 <= c <= 0x31:
+                cell = C382_GRID + r * 0x190 + c * 8
+                w += _w16(cell, 0)
+                typ = 2 if (dr == 0 and dc == 0 and inp["typ"] == 2) else inp["typ"]
+                w += _w16(cell + 6, typ)
+    w += _w16(C382_TABLE + 0, 0) + _w16(C382_TABLE + 2, 0)
+    return w
+
+
+def ray_reads(inp):
+    b5340 = 0x5340 * 16
+    r = [b5340 + o for o in range(4)]
+    for dr in range(-20, 21):
+        for dc in range(-20, 21):
+            rr = inp["row"] + dr
+            cc = inp["col"] + dc
+            if 0 <= rr <= 0x63 and 0 <= cc <= 0x31:
+                cell = C382_GRID + rr * 0x190 + cc * 8
+                r += [cell + 6, cell + 7]
+    return r
+
+
+def ray_original(orc, inp):
+    orc.reset()
+    for off, byte in ray_setup(inp):
+        orc.w8(off, byte)
+    ax, _dx = orc.call_far(
+        0x08BCA,
+        [inp["row"] & 0xFFFF, inp["col"] & 0xFFFF, inp["dir"] & 0xFFFF, inp["len"] & 0xFFFF],
+        cs=0x074E,
+    )
+    return [ax & 0xFFFF] + [orc.r8(off) for off in ray_reads(inp)]
+
+
 DESCRIPTORS = [
     {
         "name": "direction->keypad (41d:097d / 0x04B4D) [1:1 parity/mem]",
@@ -4120,6 +4215,33 @@ DESCRIPTORS = [
             "reads": r69b_reads(inp),
         },
         "run_original": r69b_original,
+    },
+
+    {
+        "name": "random ellipse disk clear (0x087e9) [1:1 parity/mem, WRITE]",
+        "parity": True,
+        "gen": e7e9_gen,
+        "mem_row": lambda inp: {
+            "fn": "sub_087e9",
+            "args": [inp["row"] & 0xFFFF, inp["col"] & 0xFFFF],
+            "writes": e7e9_setup(inp),
+            "reads": e7e9_reads(inp),
+        },
+        "run_original": e7e9_original,
+    },
+
+    {
+        "name": "directional ray clear (0x08bca) [1:1 parity/mem, WRITE]",
+        "parity": True,
+        "gen": ray_gen,
+        "mem_row": lambda inp: {
+            "fn": "sub_08bca",
+            "args": [inp["row"] & 0xFFFF, inp["col"] & 0xFFFF,
+                     inp["dir"] & 0xFFFF, inp["len"] & 0xFFFF],
+            "writes": ray_setup(inp),
+            "reads": ray_reads(inp),
+        },
+        "run_original": ray_original,
     },
 
     {

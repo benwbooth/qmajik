@@ -259,6 +259,14 @@ pub fn run(name: &str, mem: &mut Mem, args: &[i64]) -> Option<i64> {
         "sub_09854" => sub_09854(args[0] as i16, args[1] as i16) as i64,
         "sub_08063" => sub_08063(mem, args[0] as i16, args[1] as i16) as i64,
         "sub_0869b" => sub_0869b(mem, args[0] as i16, args[1] as i16) as i64,
+        "sub_08bca" => sub_08bca(
+            mem,
+            args[0] as i16,
+            args[1] as i16,
+            args[2] as i16,
+            args[3] as i16,
+        ) as i64,
+        "sub_087e9" => sub_087e9(mem, args[0] as i16, args[1] as i16) as i64,
         "sub_3f00e" => sub_3f00e(mem) as i64,
         "sub_07a53" => sub_07a53(mem, args[0] as u16) as i64,
         "sub_05923" => sub_05923(
@@ -2623,6 +2631,120 @@ pub fn sub_0869b(mem: &mut Mem, row: i16, col: i16) -> i16 {
         while di <= hi_col {
             if sub_09854(si, di) != 0 {
                 sub_0ba4e(mem, si, di, 8);
+            }
+            di = di.wrapping_add(1);
+        }
+        si = si.wrapping_add(1);
+    }
+    saw_type2
+}
+
+/// `0x08bca` — clear a directional ray from `(row,col)`. `dir==0` picks
+/// `one_to(0x12)/2`; `len==0` picks random length/steps via `one_to(0xa)+0xa`.
+/// Direction index is remapped through `409f:0` then stepped using
+/// `4057:0x24`/`0x10` deltas. Clears non-type-2 cells via [`sub_0b9b3`].
+/// Returns 1 if any visited cell had type `2`.
+pub fn sub_08bca(mem: &mut Mem, row: i16, col: i16, mut dir: i16, len: i16) -> i16 {
+    let mut saw_type2 = 0i16;
+    if dir == 0 {
+        dir = (sub_07a53(mem, 0x12) as i16) / 2;
+    }
+    let mut cur_row = row;
+    let mut cur_col = col;
+    let (length, max_steps) = if len == 0 {
+        (
+            (sub_07a53(mem, 0xa) as i16) + 0xa,
+            (sub_07a53(mem, 0xa) as i16) + 0xa,
+        )
+    } else {
+        (len.wrapping_mul(2), len)
+    };
+
+    let mapped = mem.r16(0x409f * 16 + usize::from((dir as u16).wrapping_mul(2))) as i16;
+
+    if sub_09854(cur_row, cur_col) != 0 {
+        let grid = mem.r_far(seg4057(0x108));
+        let cell = grid
+            .wrapping_add((cur_row as u16 as usize).wrapping_mul(0x190))
+            .wrapping_add((cur_col as u16 as usize) * 8);
+        if mem.r16(cell + 6) == 2 {
+            saw_type2 = 1;
+        } else {
+            sub_0b9b3(mem, cur_row, cur_col);
+        }
+    }
+
+    let mut step_i = 0i16;
+    while step_i < max_steps {
+        let mut remain = length - step_i.wrapping_mul(2);
+        let bx = (mapped as u16).wrapping_mul(2);
+        let mut si = (mem.r16(seg4057(0x24 + usize::from(bx))) as i16).wrapping_add(cur_row);
+        let mut di = (mem.r16(seg4057(0x10 + usize::from(bx))) as i16).wrapping_add(cur_col);
+        while remain > 0 {
+            if sub_09854(si, di) != 0 {
+                let grid = mem.r_far(seg4057(0x108));
+                let cell = grid
+                    .wrapping_add((si as u16 as usize).wrapping_mul(0x190))
+                    .wrapping_add((di as u16 as usize) * 8);
+                if mem.r16(cell + 6) == 2 {
+                    saw_type2 = 1;
+                } else {
+                    sub_0b9b3(mem, si, di);
+                }
+            }
+            let bx = (mapped as u16).wrapping_mul(2);
+            si = si.wrapping_add(mem.r16(seg4057(0x24 + usize::from(bx))) as i16);
+            di = di.wrapping_add(mem.r16(seg4057(0x10 + usize::from(bx))) as i16);
+            remain = remain.wrapping_sub(2);
+        }
+        let bx = (dir as u16).wrapping_mul(2);
+        cur_row = cur_row.wrapping_add(mem.r16(seg4057(0x24 + usize::from(bx))) as i16);
+        cur_col = cur_col.wrapping_add(mem.r16(seg4057(0x10 + usize::from(bx))) as i16);
+        if sub_09854(cur_row, cur_col) == 0 {
+            break;
+        }
+        step_i = step_i.wrapping_add(1);
+    }
+    saw_type2
+}
+
+/// `0x087e9` — clear a random elliptical disk around `(row,col)` via
+/// [`sub_0b9b3`] on in-bounds cells. Radius is `rand%4+3`; horizontal span
+/// is `one_to(3)+2` times the radius. Returns 1 if any cleared cell had type
+/// `2`. (Trailing type-8 paint phase is unreachable after the disk loop.)
+pub fn sub_087e9(mem: &mut Mem, row: i16, col: i16) -> i16 {
+    let radius = (sub_3f00e(mem) as i16 % 4) + 3;
+    let depth = mem.r16(seg4057(0x120)) as i16;
+    let _flag = if (sub_3f00e(mem) as i16 % 0x1e) < depth {
+        1i16
+    } else {
+        0
+    };
+    let aspect = (sub_07a53(mem, 3) as i16) + 2;
+    let di_limit = aspect.wrapping_mul(radius);
+
+    let mut saw_type2 = 0i16;
+    let mut si = 0i16;
+    while si <= radius {
+        let mut di = 0i16;
+        while di <= di_limit {
+            let dist = (si as i32) * (si as i32) + (di as i32) * (di as i32);
+            let lim = (radius as i32) * (radius as i32);
+            if dist <= lim {
+                for (dr, dc) in [(si, di), (-si, di), (si, -di), (-si, -di)] {
+                    let rr = row.wrapping_add(dr);
+                    let cc = col.wrapping_add(dc);
+                    if sub_09854(rr, cc) != 0 {
+                        let grid = mem.r_far(seg4057(0x108));
+                        let cell = grid
+                            .wrapping_add((rr as u16 as usize).wrapping_mul(0x190))
+                            .wrapping_add((cc as u16 as usize) * 8);
+                        if mem.r16(cell + 6) == 2 {
+                            saw_type2 = 1;
+                        }
+                        sub_0b9b3(mem, rr, cc);
+                    }
+                }
             }
             di = di.wrapping_add(1);
         }
