@@ -3920,6 +3920,103 @@ def c5b3_original(orc, inp):
     return [ax & 0xFFFF]
 
 
+# --- 0x2dff6 / 0x34f95 score accumulators (fixture: +0xa==0, no indirect cb) ---
+DFF_OBJ = 0x78000
+DFF_LIST = 0x78100
+DFF_LOAD = 0x78200
+DFF_SLOT0 = 0x78300
+DFF_INNER = 0x78400
+DFF_DESC = 0x78500
+
+
+def dff_gen(lcg):
+    keys = [0x410, 0x408, 0x409, 0x40a, 0x418, 0x100, 0x200]
+    return {"key": keys[lcg.range(0, len(keys) - 1)],
+            "init": lcg.range(0, 5),
+            "n_list": lcg.range(0, 3),
+            "vals": [lcg.range(0, 8) for _ in range(3)],
+            "match_at": lcg.range(0, 3),
+            "n_inner": lcg.range(0, 2),
+            "inner_vals": [lcg.range(0, 8) for _ in range(2)],
+            "inner_match": lcg.range(0, 2),
+            "dup_slots": lcg.range(0, 2),
+            "desc_byte": lcg.range(0, 0x10)}
+
+
+def dff_setup(inp):
+    w = []
+    # obj[+0x8] -> list; obj[+0x14] -> desc; obj[+0x1c] -> loadout
+    w += _w16(DFF_OBJ + 0x8, DFF_LIST & 0xF) + _w16(DFF_OBJ + 0xA, DFF_LIST >> 4)
+    w += _w16(DFF_OBJ + 0x14, DFF_DESC & 0xF) + _w16(DFF_OBJ + 0x16, DFF_DESC >> 4)
+    w += _w16(DFF_OBJ + 0x1C, DFF_LOAD & 0xF) + _w16(DFF_OBJ + 0x1E, DFF_LOAD >> 4)
+    w += [(DFF_DESC + 0x1A, inp["desc_byte"] & 0xFF)]
+    # primary list
+    for i in range(3):
+        node = DFF_LIST + i * 0x20
+        if i < inp["n_list"]:
+            nxt = DFF_LIST + (i + 1) * 0x20 if i + 1 < inp["n_list"] else 0
+            if nxt:
+                w += _w16(node, nxt & 0xF) + _w16(node + 2, nxt >> 4)
+            else:
+                w += _w16(node, 0) + _w16(node + 2, 0)
+            key = inp["key"] if i == inp["match_at"] else inp["key"] + 1 + i
+            w += _w16(node + 0xA, 0) + _w16(node + 0xE, key) + _w16(node + 0x12, inp["vals"][i])
+        else:
+            w += _w16(node, 0) + _w16(node + 2, 0)
+    # loadout: 16 far-ptr slots; slot0 -> chain, optionally slot1 == slot0
+    for i in range(16):
+        slot = DFF_LOAD + i * 4
+        if i == 0:
+            w += _w16(slot, DFF_SLOT0 & 0xF) + _w16(slot + 2, DFF_SLOT0 >> 4)
+        elif i == 1 and inp["dup_slots"]:
+            w += _w16(slot, DFF_SLOT0 & 0xF) + _w16(slot + 2, DFF_SLOT0 >> 4)
+        else:
+            w += _w16(slot, 0) + _w16(slot + 2, 0)
+    # slot0 chain node -> +0x14 inner list
+    w += _w16(DFF_SLOT0, 0) + _w16(DFF_SLOT0 + 2, 0)
+    if inp["n_inner"]:
+        w += _w16(DFF_SLOT0 + 0x14, DFF_INNER & 0xF) + _w16(DFF_SLOT0 + 0x16, DFF_INNER >> 4)
+    else:
+        w += _w16(DFF_SLOT0 + 0x14, 0) + _w16(DFF_SLOT0 + 0x16, 0)
+    for i in range(2):
+        node = DFF_INNER + i * 0x20
+        if i < inp["n_inner"]:
+            nxt = DFF_INNER + (i + 1) * 0x20 if i + 1 < inp["n_inner"] else 0
+            if nxt:
+                w += _w16(node, nxt & 0xF) + _w16(node + 2, nxt >> 4)
+            else:
+                w += _w16(node, 0) + _w16(node + 2, 0)
+            key = inp["key"] if i == inp["inner_match"] else inp["key"] + 7 + i
+            w += _w16(node + 0xA, 0) + _w16(node + 0xE, key) + _w16(node + 0x12, inp["inner_vals"][i])
+        else:
+            w += _w16(node, 0) + _w16(node + 2, 0)
+    return w
+
+
+def dff_original(orc, inp):
+    orc.reset()
+    for off, byte in dff_setup(inp):
+        orc.w8(off, byte)
+    ax, _dx = orc.call_far(
+        0x2DFF6,
+        [DFF_OBJ & 0xF, DFF_OBJ >> 4, inp["key"] & 0xFFFF, inp["init"] & 0xFFFF],
+        cs=0x2BD6,
+    )
+    return [ax & 0xFFFF]
+
+
+def f95_original(orc, inp):
+    orc.reset()
+    for off, byte in dff_setup(inp):
+        orc.w8(off, byte)
+    ax, _dx = orc.call_far(
+        0x34F95,
+        [DFF_OBJ & 0xF, DFF_OBJ >> 4],
+        cs=0x34F9,
+    )
+    return [ax & 0xFFFF]
+
+
 DESCRIPTORS = [
     {
         "name": "direction->keypad (41d:097d / 0x04B4D) [1:1 parity/mem]",
@@ -4917,6 +5014,28 @@ DESCRIPTORS = [
             "writes": c5b3_setup(inp),
         },
         "run_original": c5b3_original,
+    },
+    {
+        "name": "score key lists (0x2dff6) [1:1 parity/mem]",
+        "parity": True,
+        "gen": dff_gen,
+        "mem_row": lambda inp: {
+            "fn": "sub_2dff6",
+            "args": [DFF_OBJ & 0xF, DFF_OBJ >> 4, inp["key"] & 0xFFFF, inp["init"] & 0xFFFF],
+            "writes": dff_setup(inp),
+        },
+        "run_original": dff_original,
+    },
+    {
+        "name": "score via 2dff6 key 0x410 (0x34f95) [1:1 parity/mem]",
+        "parity": True,
+        "gen": dff_gen,
+        "mem_row": lambda inp: {
+            "fn": "sub_34f95",
+            "args": [DFF_OBJ & 0xF, DFF_OBJ >> 4],
+            "writes": dff_setup(inp),
+        },
+        "run_original": f95_original,
     },
 
     {

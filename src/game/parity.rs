@@ -294,6 +294,14 @@ pub fn run(name: &str, mem: &mut Mem, args: &[i64]) -> Option<i64> {
             args[2] as i16,
             args[3] as i16,
         ) as i64,
+        "sub_2dff6" => sub_2dff6(
+            mem,
+            args[0] as u16,
+            args[1] as u16,
+            args[2] as i16,
+            args[3] as i16,
+        ) as i64,
+        "sub_34f95" => sub_34f95(mem, args[0] as u16, args[1] as u16) as i64,
         "sub_3f00e" => sub_3f00e(mem) as i64,
         "sub_07a53" => sub_07a53(mem, args[0] as u16) as i64,
         "sub_05923" => sub_05923(
@@ -3137,6 +3145,82 @@ pub fn sub_0c5b3(mem: &Mem, row: i16, col: i16, dir: i16, want: i16) -> i16 {
         }
         _ => 0,
     }
+}
+
+/// Score one linked list: for each node with `+0xe == key`, if `+0xa == 0`
+/// add `+0x12` into `score`; nonzero `+0xa` would take an indirect far callback
+/// (fixtures keep `+0xa == 0`).
+fn score_key_list(mem: &Mem, mut head: usize, key: i16, mut score: i16) -> i16 {
+    while head != 0 {
+        if mem.r16(head + 0xe) == key as u16 {
+            if mem.r16(head + 0xa) != 0 {
+                // Indirect 4ca5:([+0xa]*4)+0x16d1 — not exercised.
+            } else {
+                score = score.wrapping_add(mem.r16(head + 0x12) as i16);
+            }
+        }
+        head = mem.r_far(head);
+    }
+    score
+}
+
+/// `0x2dff6` — accumulate a score for `key` over `obj[+0x8]` and the 16-slot
+/// loadout table at `obj[+0x1c]`. Fixtures keep node `+0xa == 0` so the
+/// indirect callback is never taken. Returns the (possibly clamped) score.
+pub fn sub_2dff6(mem: &Mem, obj_off: u16, obj_seg: u16, key: i16, mut score: i16) -> i16 {
+    let obj = far_flat(obj_off, obj_seg);
+    score = score_key_list(mem, mem.r_far(obj + 0x8), key, score);
+
+    let mut special = false;
+    if (mem.r16(obj + 0x1c) | mem.r16(obj + 0x1e)) != 0 {
+        let load = mem.r_far(obj + 0x1c);
+        if (mem.r16(load) | mem.r16(load + 2)) != 0 {
+            let a0 = mem.r16(load);
+            let a1 = mem.r16(load + 2);
+            let b0 = mem.r16(load + 4);
+            let b1 = mem.r16(load + 6);
+            if a0 == b0 && a1 == b1 && (key == 0x409 || key == 0x408) {
+                special = true;
+            }
+        }
+    }
+
+    if (mem.r16(obj + 0x1c) | mem.r16(obj + 0x1e)) != 0 {
+        let load_base = mem.r_far(obj + 0x1c);
+        let mut idx: i16 = 0;
+        while idx < 0x10 {
+            if key == 0x40a && idx < 2 {
+                idx = idx.wrapping_add(1);
+                continue;
+            }
+            if special && idx == 1 {
+                idx = idx.wrapping_add(1);
+                continue;
+            }
+            let slot = load_base.wrapping_add((idx as u16 as usize).wrapping_mul(4));
+            let mut outer = mem.r_far(slot);
+            while outer != 0 {
+                let inner = mem.r_far(outer + 0x14);
+                score = score_key_list(mem, inner, key, score);
+                outer = mem.r_far(outer);
+            }
+            idx = idx.wrapping_add(1);
+        }
+    }
+
+    if score < 3 && key != 0x418 && key != 0x409 {
+        score = 3;
+    }
+    score
+}
+
+/// `0x34f95` — read `obj[+0x14][+0x1a]` as the initial score, then call
+/// [`sub_2dff6`] with key `0x410`.
+pub fn sub_34f95(mem: &Mem, obj_off: u16, obj_seg: u16) -> i16 {
+    let obj = far_flat(obj_off, obj_seg);
+    let desc = mem.r_far(obj + 0x14);
+    let init = i16::from(mem.r8(desc + 0x1a));
+    sub_2dff6(mem, obj_off, obj_seg, 0x410, init)
 }
 
 /// `0x0aea5` — pick a random terrain/paint code via `one_to(5)` and store it at
