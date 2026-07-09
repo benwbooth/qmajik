@@ -25,12 +25,12 @@ detail (every entry) is in `function-census.csv`.
 | total function entries | 950 |
 | library (CRT/BGI, skip) | 491 |
 | **game-logic functions** | **459** |
-| — ported (in src) | 296 |
+| — ported (in src) | 300 |
 | — RE'd only (docs, not ported) | 131 |
-| — oracle-only | 8 |
-| — **gap** (no port/doc/oracle) | **24** |
+| — oracle-only | 6 |
+| — **gap** (no port/doc/oracle) | **22** |
 
-**Game-logic ported: 64.5%** · **understood: 94.8%**
+**Game-logic ported: 65.4%** · **understood: 95.2%**
 
 The ported→understood gap is the **wiring/translation backlog**: functions RE'd (or oracle-tested) but not yet a called Rust function.
 
@@ -39,7 +39,6 @@ The ported→understood gap is the **wiring/translation backlog**: functions RE'
 | flat | seg:off | called | size |
 |---|---|---|---|
 | 0x08d78 | 0000:8d78 | 2 | 91B |
-| 0x0cac0 | 0000:cac0 | 2 | 325B |
 | 0x05f5e | 0000:5f5e | 1 | 50B |
 | 0x083e4 | 0000:83e4 | 1 | 100B |
 | 0x0c6ab | 0000:c6ab | 1 | 40B |
@@ -47,7 +46,6 @@ The ported→understood gap is the **wiring/translation backlog**: functions RE'
 | 0x0de87 | 0000:de87 | 1 | 72B |
 | 0x0f29b | 0000:f29b | 1 | 139B |
 | 0x05959 | 0000:5959 | 0 | 141B |
-| 0x0e21f | 0000:e21f | 0 | 14B |
 | 0x16436 | 1000:6436 | 0 | 256B |
 | 0x166dc | 1000:66dc | 0 | 236B |
 | 0x1aa13 | 1000:aa13 | 0 | 1231B |

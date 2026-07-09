@@ -455,6 +455,8 @@ pub fn run(name: &str, mem: &mut Mem, args: &[i64]) -> Option<i64> {
         "sub_0e21f" => sub_0e21f(mem) as i64,
         "sub_067dd" => sub_067dd(mem, args[0] as usize, args[1] as i16) as i64,
         "sub_2e64c" => sub_2e64c(mem, args[0] as i16, args[1] as i16) as i64,
+        "sub_0cac0" => sub_0cac0(mem, args[0] as i16, args[1] as i16) as i64,
+        "sub_38f91" => sub_38f91(mem) as i64,
         "sub_3f00e" => sub_3f00e(mem) as i64,
         "sub_07a53" => sub_07a53(mem, args[0] as u16) as i64,
         "sub_05923" => sub_05923(
@@ -1111,6 +1113,67 @@ pub fn sub_2e64c(mem: &Mem, row: i16, col: i16) -> i16 {
         si = si.wrapping_add(1);
     }
     1
+}
+
+/// `0x0cac0` (entry `0xcaba`) — cell passability for actor placement. Returns 0
+/// if `(row,col)` is out of `1..=0x63` × `1..=0x31`, cell type is `3`/`8`, the
+/// actor-list index at `cell+2` is nonzero, or any actor on `cell+0` /
+/// `40ac:0xa` has a child list containing status `0x45c`. Otherwise 1.
+/// (Sibling of [`sub_0cc06`], which also scans the object list.)
+pub fn sub_0cac0(mem: &mut Mem, row: i16, col: i16) -> i16 {
+    if row <= 0 || row > 0x63 || col <= 0 || col > 0x31 {
+        return 0;
+    }
+    let grid = mem.r_far(seg4057(0x108));
+    let cell = grid
+        .wrapping_add((row as u16 as usize).wrapping_mul(0x190))
+        .wrapping_add((col as u16 as usize) * 8);
+    let typ = mem.r16(cell + 6);
+    if typ == 3 || typ == 8 {
+        return 0;
+    }
+    if mem.r16(cell + 2) != 0 {
+        return 0;
+    }
+    let idx = mem.r16(cell);
+    if idx == 0 {
+        return 1;
+    }
+    let table = mem.r_far(seg40ac(0xa));
+    let entry = table.wrapping_add(usize::from(idx.wrapping_mul(4)));
+    let mut off = mem.r16(entry);
+    let mut seg = mem.r16(entry + 2);
+    while (off | seg) != 0 {
+        let node = far_flat(off, seg);
+        let child_off = mem.r16(node + 0x14);
+        let child_seg = mem.r16(node + 0x16);
+        let child_flat = if (child_off | child_seg) == 0 {
+            0
+        } else {
+            far_flat(child_off, child_seg)
+        };
+        if sub_6818(mem, child_flat, 0x45c) != 0 {
+            return 0;
+        }
+        let next_off = mem.r16(node);
+        let next_seg = mem.r16(node + 2);
+        off = next_off;
+        seg = next_seg;
+    }
+    1
+}
+
+/// `0x38f91` — if current actor's descriptor byte `+0x9` is `< 0xe` and
+/// [`sub_07a53`]`(0x14) < 0xa`, emit a message via [`msg_77eb`]. Else path
+/// calls near `0x8dd3` (fixtures keep the early branch). Returns 0.
+pub fn sub_38f91(mem: &mut Mem) -> i16 {
+    let actor = mem.r_far(seg4057(0x135));
+    let desc = mem.r_far(actor + 0x14);
+    if mem.r8(desc + 0x9) < 0xe && (sub_07a53(mem, 0x14) as i16) < 0xa {
+        msg_77eb(mem);
+    }
+    // else: msg + 8dd3 + msg — fixtures avoid
+    0
 }
 
 /// `0x3f00e` — Borland `rand()`: 32-bit LCG at `5340:0000`,

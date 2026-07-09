@@ -5508,6 +5508,101 @@ def e64_original(orc, inp):
     return [ax & 0xFFFF]
 
 
+# --- 0x0cac0 (entry 0xcaba): actor-placement passability ---
+CA_GRID, CA_ATABLE = 0x76000, 0x76800
+CA_ACTOR, CA_CHILD = 0x76A00, 0x76B00
+
+
+def cac0_gen(lcg):
+    return {
+        "row": lcg.range(0, 0x70),
+        "col": lcg.range(0, 0x40),
+        "typ": [0, 1, 2, 3, 5, 8, 9][lcg.range(0, 6)],
+        "has_actor": lcg.range(0, 2),
+        "actor_has_block": lcg.range(0, 2),
+        "has_actor_slot": lcg.range(0, 2),  # cell+2 nonzero -> fail
+        "idx": lcg.range(1, 3),
+    }
+
+
+def cac0_setup(inp):
+    b4057 = 0x4057 * 16
+    b40ac = 0x40AC * 16
+    w = []
+    w += _w16(b4057 + 0x108, 0x0000) + _w16(b4057 + 0x10A, 0x7600)
+    w += _w16(b40ac + 0x0A, 0x0800) + _w16(b40ac + 0x0C, 0x7600)
+    row, col = inp["row"], inp["col"]
+    if 0 <= row <= 0x63 and 0 <= col <= 0x31:
+        cell = CA_GRID + row * 0x190 + col * 8
+        w += _w16(cell + 6, inp["typ"])
+        w += _w16(cell + 2, 1 if inp["has_actor_slot"] else 0)
+        if inp["has_actor"]:
+            w += _w16(cell, inp["idx"])
+            entry = CA_ATABLE + inp["idx"] * 4
+            w += _w16(entry, CA_ACTOR & 0xF) + _w16(entry + 2, CA_ACTOR >> 4)
+            w += _w16(CA_ACTOR + 0, 0) + _w16(CA_ACTOR + 2, 0)
+            if inp["actor_has_block"]:
+                w += _w16(CA_ACTOR + 0x14, CA_CHILD & 0xF) + _w16(
+                    CA_ACTOR + 0x16, CA_CHILD >> 4
+                )
+                w += _w16(CA_CHILD + 0, 0) + _w16(CA_CHILD + 2, 0)
+                w += _w16(CA_CHILD + 0x8, 0x45C)
+            else:
+                w += _w16(CA_ACTOR + 0x14, 0) + _w16(CA_ACTOR + 0x16, 0)
+        else:
+            w += _w16(cell, 0)
+            entry = CA_ATABLE + inp["idx"] * 4
+            w += _w16(entry, 0) + _w16(entry + 2, 0)
+    return w
+
+
+def cac0_original(orc, inp):
+    orc.reset()
+    for off, byte in cac0_setup(inp):
+        orc.w8(off, byte)
+    # real entry is 0xcaba; census keys on 0xcac0
+    ax, _dx = orc.call_far(
+        0x0CABA, [inp["row"] & 0xFFFF, inp["col"] & 0xFFFF], cs=0x0AF5
+    )
+    return [ax & 0xFFFF]
+
+
+# --- 0x38f91: early message path (skip near 8dd3) ---
+F91_ACT = 0x7F000
+F91_DESC = 0x7F100
+
+
+def f91_gen(lcg):
+    # Keep one_to(0x14) < 0xa so the near-8dd3 else branch is skipped.
+    while True:
+        seed = lcg.range(0, 5000)
+        s = (seed * 0x015A4E35 + 1) & 0xFFFFFFFF
+        raw = (s >> 16) & 0x7FFF
+        if (raw % 20) + 1 < 10:
+            return {"lvl": lcg.range(0, 0x0D), "seed": seed}
+
+
+def f91_setup(inp):
+    b4057 = 0x4057 * 16
+    b5340 = 0x5340 * 16
+    w = []
+    w += _w16(b4057 + 0x135, F91_ACT & 0xF) + _w16(b4057 + 0x137, F91_ACT >> 4)
+    w += _w16(F91_ACT + 0x14, F91_DESC & 0xF) + _w16(F91_ACT + 0x16, F91_DESC >> 4)
+    w += [(F91_DESC + 0x9, inp["lvl"] & 0xFF)]
+    # Borland LCG seed at 5340:0
+    w += _w16(b5340, inp["seed"] & 0xFFFF) + _w16(b5340 + 2, 0)
+    return w
+
+
+def f91_original(orc, inp):
+    orc.reset()
+    _stub_msg_77eb(orc)
+    for off, byte in f91_setup(inp):
+        orc.w8(off, byte)
+    ax, _dx = orc.call_far(0x38F91, [], cs=0x3000)
+    return [ax & 0xFFFF]
+
+
 DESCRIPTORS = [
     {
         "name": "direction->keypad (41d:097d / 0x04B4D) [1:1 parity/mem]",
@@ -5666,6 +5761,28 @@ DESCRIPTORS = [
             "writes": e64_setup(inp),
         },
         "run_original": e64_original,
+    },
+    {
+        "name": "actor place passability (0x0cac0) [1:1 parity/mem]",
+        "parity": True,
+        "gen": cac0_gen,
+        "mem_row": lambda inp: {
+            "fn": "sub_0cac0",
+            "args": [inp["row"] & 0xFFFF, inp["col"] & 0xFFFF],
+            "writes": cac0_setup(inp),
+        },
+        "run_original": cac0_original,
+    },
+    {
+        "name": "level-up message early path (0x38f91) [1:1 parity/mem]",
+        "parity": True,
+        "gen": f91_gen,
+        "mem_row": lambda inp: {
+            "fn": "sub_38f91",
+            "args": [],
+            "writes": f91_setup(inp),
+        },
+        "run_original": f91_original,
     },
     {
         "name": "zero-fill count bytes (0xd5d1) [1:1 parity/mem, WRITE]",

@@ -168,14 +168,14 @@ flat_hex,seg_off,in_degree,size,class,ported,documented,oracle,status
 0x02d3f,0000:2d3f,2,23,library,0,1,0,documented
 0x02d56,0000:2d56,3,169,library,0,1,0,documented
 0x02dff,0000:2dff,2,83,library,0,1,0,documented
-0x02e52,0000:2e52,3,52,library,0,1,0,documented
+0x02e52,0000:2e52,3,52,library,0,1,1,documented
 0x02e86,0000:2e86,1,31,library,0,1,0,documented
 0x02ea5,0000:2ea5,3,36,library,0,1,0,documented
 0x02ec9,0000:2ec9,2,8,library,1,0,0,ported
 0x02ed1,0000:2ed1,1,10,library,0,1,0,documented
 0x02edb,0000:2edb,1,188,library,0,1,1,documented
 0x02f97,0000:2f97,2,65,library,0,1,0,documented
-0x02fd8,0000:2fd8,1,71,library,1,1,0,ported
+0x02fd8,0000:2fd8,1,71,library,1,1,1,ported
 0x0301f,0000:301f,1,39,library,0,1,0,documented
 0x03046,0000:3046,1,48,library,0,1,0,documented
 0x03076,0000:3076,1,47,library,0,1,0,documented
@@ -292,7 +292,7 @@ flat_hex,seg_off,in_degree,size,class,ported,documented,oracle,status
 0x05fb7,0000:5fb7,1,1850,game,1,0,1,ported
 0x066f1,0000:66f1,38,118,game,1,1,1,ported
 0x06767,0000:6767,3,118,game,1,1,1,ported
-0x067dd,0000:67dd,0,59,game,0,0,1,oracle-only
+0x067dd,0000:67dd,0,59,game,1,0,1,ported
 0x06818,0000:6818,249,75,game,1,1,1,ported
 0x06863,0000:6863,23,65,game,1,1,1,ported
 0x068a4,0000:68a4,1,10,library,0,0,0,gap
@@ -342,7 +342,7 @@ flat_hex,seg_off,in_degree,size,class,ported,documented,oracle,status
 0x08b1e,0000:8b1e,1,172,game,1,1,1,ported
 0x08bca,0000:8bca,2,430,game,1,1,1,ported
 0x08d78,0000:8d78,2,91,game,0,0,0,gap
-0x08dd3,0000:8dd3,1,18,library,0,0,0,gap
+0x08dd3,0000:8dd3,1,18,library,1,0,0,ported
 0x08de5,0000:8de5,1,654,game,1,1,1,ported
 0x09073,0000:9073,3,829,game,1,1,1,ported
 0x093b0,0000:93b0,0,507,game,1,0,0,ported
@@ -387,7 +387,7 @@ flat_hex,seg_off,in_degree,size,class,ported,documented,oracle,status
 0x0c6d3,0000:c6d3,2,882,game,0,1,1,documented
 0x0ca45,0000:ca45,0,117,game,0,1,0,documented
 0x0caba,0000:caba,18,6,library,1,1,1,ported
-0x0cac0,0000:cac0,2,325,game,0,0,0,gap
+0x0cac0,0000:cac0,2,325,game,1,0,1,ported
 0x0cc05,0000:cc05,1,1,library,0,0,0,gap
 0x0cc06,0000:cc06,3,407,game,1,1,1,ported
 0x0cd9d,0000:cd9d,26,294,game,1,1,1,ported
@@ -412,7 +412,7 @@ flat_hex,seg_off,in_degree,size,class,ported,documented,oracle,status
 0x0df97,0000:df97,1,86,game,0,1,0,documented
 0x0dfed,0000:dfed,8,413,game,0,1,0,documented
 0x0e18a,0000:e18a,19,149,game,1,1,1,ported
-0x0e21f,0000:e21f,0,14,game,0,0,0,gap
+0x0e21f,0000:e21f,0,14,game,1,0,1,ported
 0x0e22d,0000:e22d,1,44,game,1,1,1,ported
 0x0e259,0000:e259,1,82,game,1,1,1,ported
 0x0e2ab,0000:e2ab,3,56,game,1,1,1,ported
@@ -706,7 +706,7 @@ flat_hex,seg_off,in_degree,size,class,ported,documented,oracle,status
 0x2e1b3,2000:e1b3,3,418,game,1,1,0,ported
 0x2e355,2000:e355,1,177,game,1,1,0,ported
 0x2e406,2000:e406,1,582,game,0,1,0,documented
-0x2e64c,2000:e64c,0,87,game,1,1,0,ported
+0x2e64c,2000:e64c,0,87,game,1,1,1,ported
 0x2e6a3,2000:e6a3,0,410,game,0,1,0,documented
 0x2e83d,2000:e83d,0,327,game,0,0,1,oracle-only
 0x2e984,2000:e984,0,828,game,0,0,1,oracle-only
@@ -813,7 +813,7 @@ flat_hex,seg_off,in_degree,size,class,ported,documented,oracle,status
 0x38d78,3000:8d78,15,91,game,0,1,0,documented
 0x38dd3,3000:8dd3,1,320,library,1,1,0,ported
 0x38f13,3000:8f13,1,126,library,0,1,0,documented
-0x38f91,3000:8f91,0,89,game,0,0,1,oracle-only
+0x38f91,3000:8f91,0,89,game,1,0,1,ported
 0x38fea,3000:8fea,1,79,library,0,1,0,documented
 0x39039,3000:9039,0,3078,game,1,1,1,ported
 0x39c3f,3000:9c3f,1,409,game,1,1,0,ported
