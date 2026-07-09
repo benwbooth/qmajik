@@ -452,6 +452,9 @@ pub fn run(name: &str, mem: &mut Mem, args: &[i64]) -> Option<i64> {
             args[4] as u16,
         ) as i64,
         "sub_241ef" => sub_241ef(mem, args[0] as u16, args[1] as u16) as i64,
+        "sub_0e21f" => sub_0e21f(mem) as i64,
+        "sub_067dd" => sub_067dd(mem, args[0] as usize, args[1] as i16) as i64,
+        "sub_2e64c" => sub_2e64c(mem, args[0] as i16, args[1] as i16) as i64,
         "sub_3f00e" => sub_3f00e(mem) as i64,
         "sub_07a53" => sub_07a53(mem, args[0] as u16) as i64,
         "sub_05923" => sub_05923(
@@ -1067,6 +1070,45 @@ pub fn sub_241ef(mem: &mut Mem, act_off: u16, act_seg: u16) -> i16 {
 
     if is_current {
         msg_77eb(mem);
+    }
+    1
+}
+
+/// `0x0e21f` — stub that always returns 0 (empty body after DS setup).
+pub fn sub_0e21f(_mem: &mut Mem) -> i16 {
+    0
+}
+
+/// `0x067dd` — linked-list search by field `+0xf` (byte, zero-extended).
+/// Returns the flat address of the first node with `[node+0xf] == key`, else 0.
+/// (Sibling of [`sub_6818`] / [`sub_6863`].)
+pub fn sub_067dd(mem: &Mem, mut head: usize, key: i16) -> usize {
+    while head != 0 {
+        if i16::from(mem.r8(head + 0xf)) == key {
+            return head;
+        }
+        head = mem.r_far(head);
+    }
+    0
+}
+
+/// `0x2e64c` — return 1 iff every cell in the 3×3 neighborhood of `(row,col)`
+/// (offsets `si,di ∈ {-1,0,1}`) has type `cell[+6] == 3`; else 0.
+pub fn sub_2e64c(mem: &Mem, row: i16, col: i16) -> i16 {
+    let grid = mem.r_far(seg4057(0x108));
+    let mut si: i16 = -1;
+    while si < 2 {
+        let mut di: i16 = -1;
+        while di < 2 {
+            let cell = grid
+                .wrapping_add((row.wrapping_add(si) as u16 as usize).wrapping_mul(0x190))
+                .wrapping_add((col.wrapping_add(di) as u16 as usize) * 8);
+            if mem.r16(cell + 6) != 3 {
+                return 0;
+            }
+            di = di.wrapping_add(1);
+        }
+        si = si.wrapping_add(1);
     }
     1
 }

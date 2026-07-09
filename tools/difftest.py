@@ -919,6 +919,32 @@ def listsearch8_original(orc, inp):
     return listsearch_original_at(orc, inp, 0x6818, 0x8)
 
 
+def listsearch_f_setup(inp):
+    # key at +0xf is a byte; reuse listsearch keys truncated to 0..255
+    writes = []
+    for i in range(inp["n"]):
+        node = LIST_BASE + i * 0x100
+        nxt_off, nxt_seg = (((i + 1) * 0x100), 0x6200) if i + 1 < inp["n"] else (0, 0)
+        writes += _w16(node, nxt_off) + _w16(node + 2, nxt_seg)
+        writes += [(node + 0xF, inp["keys"][i] & 0xFF)]
+    return writes
+
+
+def listsearch_f_gen(lcg):
+    n = lcg.range(1, 5)
+    keys = [lcg.range(1, 20) for _ in range(n)]
+    pick = lcg.range(0, n)
+    return {"n": n, "keys": keys, "target": keys[pick] if pick < n else 50}
+
+
+def listsearch_f_original(orc, inp):
+    orc.reset()
+    for off, byte in listsearch_f_setup(inp):
+        orc.w8(off, byte)
+    ax, dx = orc.call_far(0x067DD, [0x0000, 0x6200, inp["target"] & 0xFFFF], cs=0x41D)
+    return [dx * 16 + ax]
+
+
 # --- 0xd5d1 zero-fill count bytes (self-contained WRITE) ---
 FILL_BASE = 0x62000
 
@@ -5435,6 +5461,53 @@ def bef_original(orc, inp):
     return [ax & 0xFFFF] + [orc.r8(off) for off in bef_reads(inp)]
 
 
+# --- 0x0e21f: always-zero stub ---
+def e21f_gen(_lcg):
+    return {}
+
+
+def e21f_original(orc, _inp):
+    orc.reset()
+    ax, _dx = orc.call_far(0x0E21F, [], cs=0x0E21)
+    return [ax & 0xFFFF]
+
+
+# --- 0x2e64c: 3x3 neighborhood all type-3 ---
+E64_GRID = 0x60000
+
+
+def e64_gen(lcg):
+    return {
+        "row": 5 + lcg.range(0, 0x20),
+        "col": 5 + lcg.range(0, 0x18),
+        "break_at": lcg.range(0, 9),  # which of 9 cells is not type 3 (9=all type3)
+        "other": 1 + lcg.range(0, 7),  # non-3 type when breaking
+    }
+
+
+def e64_setup(inp):
+    b4057 = 0x4057 * 16
+    w = _w16(b4057 + 0x108, E64_GRID & 0xF) + _w16(b4057 + 0x10A, E64_GRID >> 4)
+    idx = 0
+    for si in (-1, 0, 1):
+        for di in (-1, 0, 1):
+            cell = E64_GRID + (inp["row"] + si) * 0x190 + (inp["col"] + di) * 8
+            typ = inp["other"] if idx == inp["break_at"] else 3
+            w += _w16(cell + 6, typ)
+            idx += 1
+    return w
+
+
+def e64_original(orc, inp):
+    orc.reset()
+    for off, byte in e64_setup(inp):
+        orc.w8(off, byte)
+    ax, _dx = orc.call_far(
+        0x2E64C, [inp["row"] & 0xFFFF, inp["col"] & 0xFFFF], cs=0x2E64
+    )
+    return [ax & 0xFFFF]
+
+
 DESCRIPTORS = [
     {
         "name": "direction->keypad (41d:097d / 0x04B4D) [1:1 parity/mem]",
@@ -5564,6 +5637,35 @@ DESCRIPTORS = [
             "writes": listsearch_setup(inp, 0x8),
         },
         "run_original": listsearch8_original,
+    },
+    {
+        "name": "linked-list search by +0xf (0x067dd) [1:1 parity/mem, far-ptr ret]",
+        "parity": True,
+        "gen": listsearch_f_gen,
+        "mem_row": lambda inp: {
+            "fn": "sub_067dd",
+            "args": [LIST_BASE, inp["target"] & 0xFFFF],
+            "writes": listsearch_f_setup(inp),
+        },
+        "run_original": listsearch_f_original,
+    },
+    {
+        "name": "always-zero stub (0x0e21f) [1:1 parity/mem]",
+        "parity": True,
+        "gen": e21f_gen,
+        "mem_row": lambda inp: {"fn": "sub_0e21f", "args": []},
+        "run_original": e21f_original,
+    },
+    {
+        "name": "3x3 all type-3 probe (0x2e64c) [1:1 parity/mem]",
+        "parity": True,
+        "gen": e64_gen,
+        "mem_row": lambda inp: {
+            "fn": "sub_2e64c",
+            "args": [inp["row"] & 0xFFFF, inp["col"] & 0xFFFF],
+            "writes": e64_setup(inp),
+        },
+        "run_original": e64_original,
     },
     {
         "name": "zero-fill count bytes (0xd5d1) [1:1 parity/mem, WRITE]",
