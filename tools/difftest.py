@@ -2839,6 +2839,263 @@ def ins_06767_original(orc, inp):
     return [((dx & 0xFFFF) << 4) + (ax & 0xFFFF)] + [orc.r8(off) for off in ins_reads(inp, 0x14)]
 
 
+
+# --- 0x356f4 harvest refs onto out-slot (via 3441c/34484) ---
+H_HEAD_SLOT, H_OUT_SLOT = 0x78000, 0x78010
+H_ACTOR = 0x78100
+H_NODE0, H_NODE1, H_NODE2 = 0x78200, 0x78300, 0x78400
+H_ARR = 0x78500  # 16 far-ptr slots
+H_SUB = 0x78600  # one sub-list node for array path
+
+
+def h356_gen(lcg):
+    return {"mode": lcg.range(0, 5),  # 0 null actor, 1 no matches, 2 one +0x16 match,
+            # 3 two matches, 4 array path, 5 +0x18 path
+            "n_head": lcg.range(1, 3)}
+
+
+def h356_args(inp):
+    if inp["mode"] == 0:
+        return [H_HEAD_SLOT & 0xF, H_HEAD_SLOT >> 4,
+                H_OUT_SLOT & 0xF, H_OUT_SLOT >> 4, 0, 0]
+    return [H_HEAD_SLOT & 0xF, H_HEAD_SLOT >> 4,
+            H_OUT_SLOT & 0xF, H_OUT_SLOT >> 4,
+            H_ACTOR & 0xF, H_ACTOR >> 4]
+
+
+def h356_setup(inp):
+    w = []
+    mode = inp["mode"]
+    # out slot empty
+    w += _w16(H_OUT_SLOT, 0) + _w16(H_OUT_SLOT + 2, 0)
+    # actor
+    w += _w16(H_ACTOR + 0x18, 0) + _w16(H_ACTOR + 0x1a, 0)
+    w += _w16(H_ACTOR + 0x1c, 0) + _w16(H_ACTOR + 0x1e, 0)
+    # build head list
+    nodes = [H_NODE0, H_NODE1, H_NODE2][: inp["n_head"]]
+    for i, node in enumerate(nodes):
+        nxt = nodes[i + 1] if i + 1 < len(nodes) else 0
+        prv = nodes[i - 1] if i > 0 else 0
+        w += _w16(node + 0, (nxt & 0xF) if nxt else 0)
+        w += _w16(node + 2, (nxt >> 4) if nxt else 0)
+        w += _w16(node + 4, (prv & 0xF) if prv else 0)
+        w += _w16(node + 6, (prv >> 4) if prv else 0)
+        # default: no match pointers
+        w += _w16(node + 0x16, 0) + _w16(node + 0x18, 0)
+        w += _w16(node + 0x12, 0) + _w16(node + 0x14, 0)
+        w += _w16(node + 0x0e, 0) + _w16(node + 0x10, 0)
+    if mode in (2, 3) and nodes:
+        # node0 references actor at +0x16
+        w += _w16(nodes[0] + 0x16, H_ACTOR & 0xF) + _w16(nodes[0] + 0x18, H_ACTOR >> 4)
+        if mode == 3 and len(nodes) > 1:
+            w += _w16(nodes[1] + 0x16, H_ACTOR & 0xF) + _w16(nodes[1] + 0x18, H_ACTOR >> 4)
+    if mode == 4:
+        # actor+0x1c -> 16-slot array; slot0 -> H_SUB; head node0 refs H_SUB at +0x12
+        w += _w16(H_ACTOR + 0x1c, H_ARR & 0xF) + _w16(H_ACTOR + 0x1e, H_ARR >> 4)
+        for i in range(16):
+            slot = H_ARR + i * 4
+            if i == 0:
+                w += _w16(slot, H_SUB & 0xF) + _w16(slot + 2, H_SUB >> 4)
+            else:
+                w += _w16(slot, 0) + _w16(slot + 2, 0)
+        w += _w16(H_SUB + 0, 0) + _w16(H_SUB + 2, 0)
+        w += _w16(H_SUB + 4, 0) + _w16(H_SUB + 6, 0)
+        if nodes:
+            w += _w16(nodes[0] + 0x12, H_SUB & 0xF) + _w16(nodes[0] + 0x14, H_SUB >> 4)
+    if mode == 5:
+        w += _w16(H_ACTOR + 0x18, H_SUB & 0xF) + _w16(H_ACTOR + 0x1a, H_SUB >> 4)
+        w += _w16(H_SUB + 0, 0) + _w16(H_SUB + 2, 0)
+        w += _w16(H_SUB + 4, 0) + _w16(H_SUB + 6, 0)
+        if nodes:
+            w += _w16(nodes[0] + 0x12, H_SUB & 0xF) + _w16(nodes[0] + 0x14, H_SUB >> 4)
+    # head slot
+    if nodes:
+        w += _w16(H_HEAD_SLOT, nodes[0] & 0xF) + _w16(H_HEAD_SLOT + 2, nodes[0] >> 4)
+    else:
+        w += _w16(H_HEAD_SLOT, 0) + _w16(H_HEAD_SLOT + 2, 0)
+    return w
+
+
+def h356_reads(inp):
+    r = [H_HEAD_SLOT + o for o in range(4)]
+    r += [H_OUT_SLOT + o for o in range(4)]
+    for base in (H_NODE0, H_NODE1, H_NODE2, H_SUB):
+        r += [base + o for o in list(range(8)) + [0x12, 0x13, 0x14, 0x15, 0x16, 0x17, 0x18, 0x19]]
+    r += [H_ACTOR + o for o in (0x18, 0x19, 0x1a, 0x1b, 0x1c, 0x1d, 0x1e, 0x1f)]
+    for i in range(16):
+        r += [H_ARR + i * 4 + o for o in range(4)]
+    return r
+
+
+def h356_original(orc, inp):
+    orc.reset()
+    for off, byte in h356_setup(inp):
+        orc.w8(off, byte)
+    args = h356_args(inp)
+    ax, _dx = orc.call_far(0x356F4, [a & 0xFFFF for a in args], cs=0x34F9)
+    return [ax & 0xFFFF] + [orc.r8(off) for off in h356_reads(inp)]
+
+
+# --- 0x3435f rebuild active list via 356f4 + 6a3c + requeues ---
+# Uses scratch at 0x7800:0 matching the Rust port.
+
+
+def h35f_gen(lcg):
+    return {"n_table": lcg.range(0, 3), "n_active": lcg.range(0, 2),
+            "harvest": lcg.range(0, 2)}
+
+
+def h35f_setup(inp):
+    b4057 = 0x4057 * 16
+    b513b = 0x513B * 16
+    b516d = 0x516D * 16
+    w = []
+    # clear scratch out-slot used by Rust port
+    w += _w16(0x78000, 0) + _w16(0x78002, 0)
+    # table at 516d:0x1a8
+    for i in range(4):
+        slot = b516d + 0x1A8 + i * 4
+        if i < inp["n_table"]:
+            w += _w16(slot, H_ACTOR & 0xF) + _w16(slot + 2, H_ACTOR >> 4)
+        else:
+            w += _w16(slot, 0) + _w16(slot + 2, 0)
+    # actor with no child arrays
+    w += _w16(H_ACTOR + 0x18, 0) + _w16(H_ACTOR + 0x1a, 0)
+    w += _w16(H_ACTOR + 0x1c, 0) + _w16(H_ACTOR + 0x1e, 0)
+    # active list at 4057:0x131
+    if inp["n_active"]:
+        w += _w16(H_NODE0 + 0, 0) + _w16(H_NODE0 + 2, 0)
+        w += _w16(H_NODE0 + 4, 0) + _w16(H_NODE0 + 6, 0)
+        w += _w16(H_NODE0 + 0x16, 0) + _w16(H_NODE0 + 0x18, 0)
+        if inp["harvest"] and inp["n_table"]:
+            w += _w16(H_NODE0 + 0x16, H_ACTOR & 0xF) + _w16(H_NODE0 + 0x18, H_ACTOR >> 4)
+        w += _w16(b4057 + 0x131, H_NODE0 & 0xF) + _w16(b4057 + 0x133, H_NODE0 >> 4)
+    else:
+        w += _w16(b4057 + 0x131, 0) + _w16(b4057 + 0x133, 0)
+    # 6a3c destination list 4057:0x123 empty
+    w += _w16(b4057 + 0x123, 0) + _w16(b4057 + 0x125, 0)
+    w += _w16(b4057 + 0xfe, 0)
+    # requeue source lists empty
+    for off in (0x1D4, 0x1D0, 0x1CC, 0x1C2, 0x1C8, 0x1BE):
+        w += _w16(b513b + off, 0) + _w16(b513b + off + 2, 0)
+    for off in (0x1B6, 0x1DC, 0x1B2, 0x1DA, 0x1E, 0x1D8):
+        w += _w16(b513b + off, 0)
+    return w
+
+
+def h35f_reads(inp):
+    b4057 = 0x4057 * 16
+    b513b = 0x513B * 16
+    b516d = 0x516D * 16
+    # Do not read Rust scratch 0x78000 — original keeps the harvest list on SS.
+    r = [b4057 + o for o in (0x131, 0x132, 0x133, 0x134, 0x123, 0x124, 0x125, 0x126, 0xfe, 0xff)]
+    r += [H_NODE0 + o for o in list(range(8)) + [0x16, 0x17, 0x18, 0x19]]
+    r += [H_ACTOR + o for o in (0x18, 0x19, 0x1a, 0x1b, 0x1c, 0x1d, 0x1e, 0x1f)]
+    for i in range(4):
+        r += [b516d + 0x1A8 + i * 4 + o for o in range(4)]
+    r += [b513b + o for o in (0x1D4, 0x1D5, 0x1D6, 0x1D7, 0x1D0, 0x1D1, 0x1D2, 0x1D3,
+         0x1CC, 0x1CD, 0x1CE, 0x1CF, 0x1C2, 0x1C3, 0x1C4, 0x1C5,
+         0x1C8, 0x1C9, 0x1CA, 0x1CB, 0x1BE, 0x1BF, 0x1C0, 0x1C1)]
+    return r
+
+
+def h35f_original(orc, inp):
+    orc.reset()
+    for off, byte in h35f_setup(inp):
+        orc.w8(off, byte)
+    # CS=0x337f so near calls to 33fdb/34107/34233 land correctly
+    ax, _dx = orc.call_far(0x3435F, [], cs=0x337F)
+    return [ax & 0xFFFF] + [orc.r8(off) for off in h35f_reads(inp)]
+
+
+
+# --- Mem parity for RNG chain: 0x3f00e / 0x07a53 / 0x05923 / 0x0decf ---
+
+def mem_rand_gen(lcg):
+    return {"seed": lcg.next()}
+
+
+def mem_rand_setup(inp):
+    import struct
+    return [(SEED_FLAT + i, b) for i, b in enumerate(struct.pack("<I", inp["seed"] & 0xFFFFFFFF))]
+
+
+def mem_rand_reads(_inp):
+    return [SEED_FLAT + i for i in range(4)]
+
+
+def mem_rand_original(orc, inp):
+    orc.reset()
+    for off, byte in mem_rand_setup(inp):
+        orc.w8(off, byte)
+    ax, _dx = orc.call_far(0x3F00E, [], cs=0x3EFF)
+    return [ax & 0xFFFF] + [orc.r8(off) for off in mem_rand_reads(inp)]
+
+
+def mem_one_to_gen(lcg):
+    return {"seed": lcg.next(), "limit": lcg.range(0, 0x200)}
+
+
+def mem_one_to_original(orc, inp):
+    orc.reset()
+    for off, byte in mem_rand_setup(inp):
+        orc.w8(off, byte)
+    ax, _dx = orc.call_far(0x7A53, [inp["limit"] & 0xFFFF], cs=0x074E)
+    return [ax & 0xFFFF] + [orc.r8(off) for off in mem_rand_reads(inp)]
+
+
+def mem_rollsum_gen(lcg):
+    return {"base": lcg.range(0, 50), "count": lcg.range(0, 8),
+            "limit": lcg.range(0, 20), "seed": lcg.next()}
+
+
+def mem_rollsum_original(orc, inp):
+    orc.reset()
+    for off, byte in mem_rand_setup(inp):
+        orc.w8(off, byte)
+    ax, _dx = orc.call_far(
+        0x05923,
+        [inp["base"] & 0xFFFF, inp["count"] & 0xFFFF, inp["limit"] & 0xFFFF],
+        cs=0x0592,
+    )
+    return [ax & 0xFFFF] + [orc.r8(off) for off in mem_rand_reads(inp)]
+
+
+SCRAMBLE_BUF = 0x78000
+
+
+def mem_scramble_gen(lcg):
+    n = lcg.range(0, 12)
+    chars = [lcg.range(0x41, 0x5A) for _ in range(n)]
+    return {"seed": lcg.next(), "chars": chars}
+
+
+def mem_scramble_setup(inp):
+    w = mem_rand_setup(inp)
+    for i, c in enumerate(inp["chars"]):
+        w.append((SCRAMBLE_BUF + i, c & 0xFF))
+    w.append((SCRAMBLE_BUF + len(inp["chars"]), 0))
+    # pad a few trailing bytes
+    for i in range(len(inp["chars"]) + 1, len(inp["chars"]) + 4):
+        w.append((SCRAMBLE_BUF + i, 0xFF))
+    return w
+
+
+def mem_scramble_reads(inp):
+    r = mem_rand_reads(inp)
+    for i in range(len(inp["chars"]) + 4):
+        r.append(SCRAMBLE_BUF + i)
+    return r
+
+
+def mem_scramble_original(orc, inp):
+    orc.reset()
+    for off, byte in mem_scramble_setup(inp):
+        orc.w8(off, byte)
+    ax, _dx = orc.call_far(0x0DECF, [SCRAMBLE_BUF & 0xF, SCRAMBLE_BUF >> 4], cs=0x0DEC)
+    return [ax & 0xFFFF] + [orc.r8(off) for off in mem_scramble_reads(inp)]
+
+
 DESCRIPTORS = [
     {
         "name": "direction->keypad (41d:097d / 0x04B4D) [1:1 parity/mem]",
@@ -3564,6 +3821,80 @@ DESCRIPTORS = [
             "reads": ins_reads(inp, 0x14),
         },
         "run_original": ins_06767_original,
+    },
+
+    {
+        "name": "borland rand Mem (0x3f00e) [1:1 parity/mem, WRITE]",
+        "parity": True,
+        "gen": mem_rand_gen,
+        "mem_row": lambda inp: {
+            "fn": "sub_3f00e",
+            "args": [],
+            "writes": mem_rand_setup(inp),
+            "reads": mem_rand_reads(inp),
+        },
+        "run_original": mem_rand_original,
+    },
+    {
+        "name": "one_to Mem (0x07a53) [1:1 parity/mem, WRITE]",
+        "parity": True,
+        "gen": mem_one_to_gen,
+        "mem_row": lambda inp: {
+            "fn": "sub_07a53",
+            "args": [inp["limit"] & 0xFFFF],
+            "writes": mem_rand_setup(inp),
+            "reads": mem_rand_reads(inp),
+        },
+        "run_original": mem_one_to_original,
+    },
+    {
+        "name": "dice/sum roll Mem (0x05923) [1:1 parity/mem, WRITE]",
+        "parity": True,
+        "gen": mem_rollsum_gen,
+        "mem_row": lambda inp: {
+            "fn": "sub_05923",
+            "args": [inp["base"] & 0xFFFF, inp["count"] & 0xFFFF, inp["limit"] & 0xFFFF],
+            "writes": mem_rand_setup(inp),
+            "reads": mem_rand_reads(inp),
+        },
+        "run_original": mem_rollsum_original,
+    },
+    {
+        "name": "scramble text Mem (0x0decf) [1:1 parity/mem, WRITE]",
+        "parity": True,
+        "gen": mem_scramble_gen,
+        "mem_row": lambda inp: {
+            "fn": "sub_0decf",
+            "args": [SCRAMBLE_BUF & 0xF, SCRAMBLE_BUF >> 4],
+            "writes": mem_scramble_setup(inp),
+            "reads": mem_scramble_reads(inp),
+        },
+        "run_original": mem_scramble_original,
+    },
+
+    {
+        "name": "harvest refs to out-slot (0x356f4) [1:1 parity/mem, WRITE]",
+        "parity": True,
+        "gen": h356_gen,
+        "mem_row": lambda inp: {
+            "fn": "sub_356f4",
+            "args": h356_args(inp),
+            "writes": h356_setup(inp),
+            "reads": h356_reads(inp),
+        },
+        "run_original": h356_original,
+    },
+    {
+        "name": "rebuild active via harvest (0x3435f) [1:1 parity/mem, WRITE]",
+        "parity": True,
+        "gen": h35f_gen,
+        "mem_row": lambda inp: {
+            "fn": "sub_3435f",
+            "args": [],
+            "writes": h35f_setup(inp),
+            "reads": h35f_reads(inp),
+        },
+        "run_original": h35f_original,
     },
 
     {

@@ -245,6 +245,25 @@ pub fn run(name: &str, mem: &mut Mem, args: &[i64]) -> Option<i64> {
             args[5] as u16,
             args[6] as u16,
         ) as i64,
+        "sub_356f4" => sub_356f4(
+            mem,
+            args[0] as u16,
+            args[1] as u16,
+            args[2] as u16,
+            args[3] as u16,
+            args[4] as u16,
+            args[5] as u16,
+        ) as i64,
+        "sub_3435f" => sub_3435f(mem) as i64,
+        "sub_3f00e" => sub_3f00e(mem) as i64,
+        "sub_07a53" => sub_07a53(mem, args[0] as u16) as i64,
+        "sub_05923" => sub_05923(
+            mem,
+            args[0] as u16,
+            args[1] as i16,
+            args[2] as u16,
+        ) as i64,
+        "sub_0decf" => sub_0decf(mem, args[0] as u16, args[1] as u16) as i64,
         _ => return None,
     })
 }
@@ -260,6 +279,10 @@ const fn seg40ac(off: usize) -> usize {
 
 const fn seg4a14(off: usize) -> usize {
     0x4a14 * 16 + off
+}
+
+const fn seg5340(off: usize) -> usize {
+    0x5340 * 16 + off
 }
 
 const fn seg513b(off: usize) -> usize {
@@ -315,6 +338,61 @@ pub fn sub_b980(mem: &mut Mem, row: i16, col: i16) -> i16 {
 /// `0x0e22d` — descriptor-run length. From a starting stride-0x21 record, counts
 /// forward while the record's byte field `+0x12` (zero-extended) is `<=`
 /// `threshold`, stopping at `bound`. Returns the stop index.
+
+/// `0x3f00e` — Borland `rand()`: 32-bit LCG at `5340:0000`,
+/// `seed = seed * 0x015A4E35 + 1`, return `(seed >> 16) & 0x7FFF`.
+pub fn sub_3f00e(mem: &mut Mem) -> u16 {
+    let lo = mem.r16(seg5340(0));
+    let hi = mem.r16(seg5340(2));
+    let mut seed = u32::from(lo) | (u32::from(hi) << 16);
+    seed = seed.wrapping_mul(0x015A_4E35).wrapping_add(1);
+    mem.w16(seg5340(0), seed as u16);
+    mem.w16(seg5340(2), (seed >> 16) as u16);
+    ((seed >> 16) & 0x7fff) as u16
+}
+
+/// `0x07a53` — `one_to(limit)`: if `limit == 0` return 1; else
+/// `rand() % limit + 1` via [`sub_3f00e`]. (Library helper; Mem-ported so
+/// game callers can share the seed.)
+pub fn sub_07a53(mem: &mut Mem, limit: u16) -> u16 {
+    if limit == 0 {
+        return 1;
+    }
+    let raw = sub_3f00e(mem);
+    (raw % limit).wrapping_add(1)
+}
+
+/// `0x05923` — `base + sum(count rolls of one_to(limit))`; if `limit == 0`
+/// returns `base` unchanged. Uses [`sub_07a53`].
+pub fn sub_05923(mem: &mut Mem, base: u16, count: i16, limit: u16) -> u16 {
+    if limit == 0 {
+        return base;
+    }
+    let mut total = 0u16;
+    let mut si = 0i16;
+    while si < count {
+        total = total.wrapping_add(sub_07a53(mem, limit));
+        si = si.wrapping_add(1);
+    }
+    base.wrapping_add(total)
+}
+
+/// `0x0decf` — scramble a C string in place: for each byte until `\\0`,
+/// replace with `one_to(0x3a) + 0x40` via [`sub_07a53`]. Returns 0.
+pub fn sub_0decf(mem: &mut Mem, buf_off: u16, buf_seg: u16) -> i16 {
+    let mut si = 0u16;
+    loop {
+        let addr = far_flat(buf_off.wrapping_add(si), buf_seg);
+        if mem.r8(addr) == 0 {
+            break;
+        }
+        let roll = sub_07a53(mem, 0x3a) as u8;
+        mem.w8(addr, roll.wrapping_add(0x40));
+        si = si.wrapping_add(1);
+    }
+    0
+}
+
 pub fn sub_0e22d(mem: &Mem, record_flat: usize, threshold: i16, bound: i16) -> i16 {
     let mut si: i16 = 0;
     loop {
@@ -1665,6 +1743,158 @@ pub fn sub_344ec(
         target_seg,
         0x0e,
     )
+}
+
+fn prepend_to_slot(mem: &mut Mem, slot_off: u16, slot_seg: u16, node_off: u16, node_seg: u16) {
+    let slot = far_flat(slot_off, slot_seg);
+    let node = far_flat(node_off, node_seg);
+    let old_off = mem.r16(slot);
+    let old_seg = mem.r16(slot + 2);
+    if (old_off | old_seg) != 0 {
+        mem.w16(node + 2, old_seg);
+        mem.w16(node, old_off);
+        let old = far_flat(old_off, old_seg);
+        mem.w16(old + 6, node_seg);
+        mem.w16(old + 4, node_off);
+    }
+    mem.w16(slot + 2, node_seg);
+    mem.w16(slot, node_off);
+}
+
+/// `0x356f4` — harvest nodes that reference `actor` out of the list headed by
+/// `head_slot`, prepending each hit onto `out_slot`. First drains matches via
+/// [`sub_3441c`] (`+0x16` slot). Then, if `actor+0x1c` is a 16-slot far-ptr
+/// array, walks each sub-list draining via [`sub_34484`] (`+0x12`). Finally
+/// walks `actor+0x18` the same way. Returns 0. Null actor is a no-op.
+pub fn sub_356f4(
+    mem: &mut Mem,
+    head_slot_off: u16,
+    head_slot_seg: u16,
+    out_slot_off: u16,
+    out_slot_seg: u16,
+    actor_off: u16,
+    actor_seg: u16,
+) -> i16 {
+    if (actor_off | actor_seg) == 0 {
+        return 0;
+    }
+
+    loop {
+        let hit = sub_3441c(mem, head_slot_off, head_slot_seg, actor_off, actor_seg);
+        if hit == 0 {
+            break;
+        }
+        let hit_off = (hit & 0xF) as u16;
+        let hit_seg = (hit >> 4) as u16;
+        prepend_to_slot(mem, out_slot_off, out_slot_seg, hit_off, hit_seg);
+    }
+
+    let actor = far_flat(actor_off, actor_seg);
+    let arr_off = mem.r16(actor + 0x1c);
+    let arr_seg = mem.r16(actor + 0x1e);
+    if (arr_off | arr_seg) != 0 {
+        let mut slot_off = arr_off;
+        for _ in 0..0x10 {
+            let slot = far_flat(slot_off, arr_seg);
+            let mut cur_off = mem.r16(slot);
+            let mut cur_seg = mem.r16(slot + 2);
+            while (cur_off | cur_seg) != 0 {
+                let cur = far_flat(cur_off, cur_seg);
+                let next_off = mem.r16(cur);
+                let next_seg = mem.r16(cur + 2);
+                loop {
+                    let hit = sub_34484(mem, head_slot_off, head_slot_seg, cur_off, cur_seg);
+                    if hit == 0 {
+                        break;
+                    }
+                    let hit_off = (hit & 0xF) as u16;
+                    let hit_seg = (hit >> 4) as u16;
+                    prepend_to_slot(mem, out_slot_off, out_slot_seg, hit_off, hit_seg);
+                }
+                cur_off = next_off;
+                cur_seg = next_seg;
+            }
+            slot_off = slot_off.wrapping_add(4);
+        }
+    }
+
+    let mut cur_off = mem.r16(actor + 0x18);
+    let mut cur_seg = mem.r16(actor + 0x1a);
+    while (cur_off | cur_seg) != 0 {
+        let cur = far_flat(cur_off, cur_seg);
+        let next_off = mem.r16(cur);
+        let next_seg = mem.r16(cur + 2);
+        loop {
+            let hit = sub_34484(mem, head_slot_off, head_slot_seg, cur_off, cur_seg);
+            if hit == 0 {
+                break;
+            }
+            let hit_off = (hit & 0xF) as u16;
+            let hit_seg = (hit >> 4) as u16;
+            prepend_to_slot(mem, out_slot_off, out_slot_seg, hit_off, hit_seg);
+        }
+        cur_off = next_off;
+        cur_seg = next_seg;
+    }
+    0
+}
+
+/// `0x3435f` — for each non-null far ptr in the `516d:0x1a8` table, call
+/// [`sub_356f4`] to harvest referencing nodes from `4057:0x131` onto a local
+/// list. Then walk the remaining `4057:0x131` list calling [`sub_06a3c`]
+/// (move to `4057:0x123`), replace `4057:0x131` with the harvested local
+/// list, and run [`sub_33fdb`], [`sub_34107`], [`sub_34233`]. Returns 0.
+pub fn sub_3435f(mem: &mut Mem) -> i16 {
+    // Local harvested list lives in Mem at a scratch far ptr we synthesize
+    // via a fixed scratch slot in segment 513b unused by the free lists —
+    // but the original uses SS locals. For Mem parity we use a dedicated
+    // scratch at flat 0x78000 (seg 0x7800:0).
+    const SCRATCH_OFF: u16 = 0;
+    const SCRATCH_SEG: u16 = 0x7800;
+    let scratch = far_flat(SCRATCH_OFF, SCRATCH_SEG);
+    mem.w16(scratch, 0);
+    mem.w16(scratch + 2, 0);
+
+    let mut si = 0u16;
+    loop {
+        let entry = far_flat(0x1a8u16.wrapping_add(si.wrapping_mul(4)), 0x516d);
+        let actor_off = mem.r16(entry);
+        let actor_seg = mem.r16(entry + 2);
+        si = si.wrapping_add(1);
+        if (actor_off | actor_seg) == 0 {
+            break;
+        }
+        sub_356f4(
+            mem,
+            0x131,
+            0x4057,
+            SCRATCH_OFF,
+            SCRATCH_SEG,
+            actor_off,
+            actor_seg,
+        );
+    }
+
+    let mut cur_off = mem.r16(seg4057(0x131));
+    let mut cur_seg = mem.r16(seg4057(0x133));
+    while (cur_off | cur_seg) != 0 {
+        let cur = far_flat(cur_off, cur_seg);
+        let next_off = mem.r16(cur);
+        let next_seg = mem.r16(cur + 2);
+        sub_06a3c(mem, 0x131, 0x4057, cur_off, cur_seg);
+        cur_off = next_off;
+        cur_seg = next_seg;
+    }
+
+    let harvested_off = mem.r16(scratch);
+    let harvested_seg = mem.r16(scratch + 2);
+    mem.w16(seg4057(0x133), harvested_seg);
+    mem.w16(seg4057(0x131), harvested_off);
+
+    sub_33fdb(mem);
+    sub_34107(mem);
+    sub_34233(mem);
+    0
 }
 
 /// `0x06a3c` — unlink `node` from the list headed by `head_slot` (same splice
