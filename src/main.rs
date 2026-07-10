@@ -310,6 +310,9 @@ fn run() -> Result<(), Box<dyn Error>> {
             let mut seed = 0u32;
             let mut grid_rows: Vec<Vec<u16>> = Vec::new();
             let mut captured: Vec<(bool, u8, u8, i16, u8, u8, u8, u8)> = Vec::new();
+            // effect lines attach the ORIGINAL's child-effect chains (the
+            // creature-AI drivers) to the seeded actors.
+            let mut captured_effects: Vec<(usize, u16, u16, u16, u16, i16)> = Vec::new();
             for line in text.lines() {
                 let mut it = line.splitn(2, ' ');
                 match (it.next(), it.next()) {
@@ -329,6 +332,20 @@ fn run() -> Result<(), Box<dyn Error>> {
                                 f[5] as u8,
                                 f[6] as u8,
                                 f[7] as u8,
+                            ));
+                        }
+                    }
+                    (Some("effect"), Some(v)) => {
+                        // actor_index,kind,callback,flags,code,param,magnitude
+                        let f: Vec<i64> = v.split(',').map(|t| t.parse().unwrap_or(0)).collect();
+                        if f.len() >= 7 {
+                            captured_effects.push((
+                                f[0] as usize,
+                                f[1] as u16,
+                                f[2] as u16,
+                                f[4] as u16,
+                                f[5] as u16,
+                                f[6] as i16,
                             ));
                         }
                     }
@@ -375,6 +392,28 @@ fn run() -> Result<(), Box<dyn Error>> {
                     a.state_flags = s2d;
                     a.status_flags = s30;
                     game.actors.push(a);
+                }
+            }
+            // Attach the captured child-effect chains: captured actor index i
+            // maps to game.actors[i] (player replaced in place at 0, others
+            // pushed in scheduler order).
+            for (actor_index, kind, callback, code, param, magnitude) in captured_effects {
+                if let Some(actor) = game.actors.get_mut(actor_index) {
+                    actor
+                        .child_effects
+                        .push(qmajik::game::runtime::ChildEffect {
+                            kind,
+                            callback_selector: callback,
+                            pending_target_record_index: None,
+                            active_target_record_index: None,
+                            code,
+                            parameter: param,
+                            magnitude,
+                            record_id: 0,
+                            status_companion: None,
+                            state_flags_to_clear: 0,
+                            status_flags_to_clear: 0,
+                        });
                 }
             }
             game.floor_items.clear();
