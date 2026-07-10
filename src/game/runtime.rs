@@ -10004,12 +10004,13 @@ impl Game {
     }
 
     fn creature_turns(&mut self, player_delay: u16) {
-        // Player's due-turn regen happens once when their action spends the delay.
-        self.apply_scheduler_regen_for_actor(self.player);
         let next_player_tick = self.world_tick.wrapping_add(player_delay);
         self.actors[self.player].sched_next = next_player_tick;
-        while self.world_tick != next_player_tick {
-            self.world_tick = self.world_tick.wrapping_add(1);
+        loop {
+            // Creatures due at the CURRENT subtick act first — including the
+            // player's own subtick (the 0x4747 sweep processes every due
+            // list node at [bp+6]; the player's move and same-subtick
+            // creatures share it).
             // Per world-tick hazards (poison/fire/frost/famine/…) — once per
             // sub-tick, matching the DOS scheduler cadence.
             self.tick_effects();
@@ -10029,6 +10030,15 @@ impl Game {
                     // opening 10,10 pair belongs to the first due creature,
                     // not the player).
                     self.apply_scheduler_regen_for_actor(i);
+                    #[cfg(debug_assertions)]
+                    if std::env::var("LOCKSTEP_DEBUG").is_ok() {
+                        eprintln!(
+                            "due actor {i} tick {}: state={:#x} effects={}",
+                            self.world_tick,
+                            self.actors[i].state_flags,
+                            self.actors[i].child_effects.len()
+                        );
+                    }
                     let status_delay = self.creature_act(i);
                     let d = status_delay.unwrap_or_else(|| self.actors[i].move_delay.max(1) as u16);
                     self.actors[i].sched_next = self.world_tick.wrapping_add(d);
@@ -10037,7 +10047,16 @@ impl Game {
                     return;
                 }
             }
+            if self.world_tick == next_player_tick {
+                break;
+            }
+            self.world_tick = self.world_tick.wrapping_add(1);
         }
+        // The player's regen pair fires at ITS due processing — after the
+        // sweep reaches the player's next subtick, BEFORE the input wait
+        // (the original regens then blocks on the keyboard; a captured RNG
+        // cursor is therefore post-regen).
+        self.apply_scheduler_regen_for_actor(self.player);
     }
 
     /// The per-turn status-effect tick: regen the player's magic energy (scheduler
