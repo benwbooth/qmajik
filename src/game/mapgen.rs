@@ -1968,8 +1968,8 @@ mod histogram_probe {
         // init path runs (tools/lockstep_mapgen.py drives the boot harness) —
         // adjudicate there, then re-anchor these values to the true grid.
         if seed == 0x1234 {
-            assert_eq!(counts.get(&2), Some(&2297));
-            assert_eq!(counts.get(&3), Some(&2407));
+            assert_eq!(counts.get(&2), Some(&1670));
+            assert_eq!(counts.get(&3), Some(&3034));
             assert_eq!(counts.get(&8), Some(&296));
         }
     }

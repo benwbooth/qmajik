@@ -10836,6 +10836,45 @@ impl Game {
             }
         }
 
+        // Per-turn AI callback 165 (`0x1d2a3`, decoded from the lockstep draw
+        // trace): persistent-direction WANDER. The effect's word_12 (port:
+        // magnitude) holds a keypad direction; out-of-range or center-5
+        // re-rolls `one_to(9)` until != 5; the step executor (`127b:0c00`)
+        // attempts the move — failure bumps the delay and ends the action;
+        // success rolls `one_to(100)` and only < 0x15 (20%) continues into
+        // the target-seek logic below.
+        if let Some(effect_index) = self.actors[i]
+            .child_effects
+            .iter()
+            .position(|effect| effect.callback_selector == 165)
+        {
+            let mut wander_dir = self.actors[i].child_effects[effect_index].magnitude;
+            if !(1..=9).contains(&wander_dir) || wander_dir == 5 {
+                loop {
+                    wander_dir = self.rng.one_to(9) as i16;
+                    if wander_dir != 5 {
+                        break;
+                    }
+                }
+                self.actors[i].child_effects[effect_index].magnitude = wander_dir;
+            }
+            if let Some(direction) = Direction::from_keypad(wander_dir as u8) {
+                let movement = self.try_move_actor_in_direction(i, direction);
+                if movement.applied_turn_delay.is_some() {
+                    if self.rng.one_to(100) >= 0x15 {
+                        self.apply_scheduler_regen_for_actor(i);
+                        return Some(self.actors[i].move_delay.max(1) as u16);
+                    }
+                    // 20%: fall through into the target-seek below.
+                } else {
+                    // Failed step: the original bumps `+0x24` and ends the
+                    // creature's action for this turn.
+                    self.apply_scheduler_regen_for_actor(i);
+                    return Some(self.actors[i].move_delay.max(1) as u16);
+                }
+            }
+        }
+
         if let Some(effect_index) = self.confused_random_step_child_effect_index(i) {
             let mut rng = self.rng.clone();
             let activation_roll = rng.one_to(20);
