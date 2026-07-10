@@ -632,19 +632,18 @@ def boot_to_game(seed=None, max_stages=40, stage_insns=400_000_000):
         in_game = g.r16(0x40570 + 0x120) != 0 and g.r16(0x40570 + 0x145) != 0
         print(f"  boot stage {stage}: {outcome} at {g.where()} "
               f"in_game={in_game} mapgen_seed={g.seed_at_mapgen}", flush=True)
+        if in_game:
+            # The level exists the moment depth + player go live; the play
+            # loop redraws between keyboard polls, so waiting for a "clean"
+            # input idle costs billions of instructions for nothing.
+            return g
         if outcome == "idle-at-keyboard":
-            if in_game:
-                return g
             if seed is not None:
                 g.w16(0x53400, seed & 0xFFFF)
                 g.w16(0x53402, (seed >> 16) & 0xFFFF)
             g.push_keys(["s"])
             g.idle_polls = 0
-        elif outcome == "count-limit":
-            if in_game and not g.keys:
-                # busy redraw loop while waiting for input still counts
-                continue
-        else:
+        elif outcome != "count-limit":
             raise RuntimeError(f"boot failed: {outcome} at {g.where()}")
     raise RuntimeError(f"never reached in-game state; last at {g.where()}")
 

@@ -52,7 +52,8 @@ def main():
     # -- C: lockstep milestones (flip to True as they land)
     lockstep = [
         ("boot original to in-game under Unicorn", True),
-        ("mapgen grid adjudicated vs real init", False),
+        ("mapgen grid adjudicated vs real init", True),
+        ("mapgen grid MATCHES real init (0 diff cells)", False),
         ("per-turn state-vector differ running", False),
         ("movement/melee scenarios lockstep-clean", False),
         ("full scripted session lockstep-clean", False),
