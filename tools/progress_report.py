@@ -1,0 +1,98 @@
+#!/usr/bin/env python3
+"""The honest progress dashboard — run after every work cycle.
+
+100% is defined as ALL of:
+  A. Every reachable game-logic function has a full typed port (CSV full).
+  B. Every portable leaf/formula is BINARY-verified (difftest that executes
+     the original in Unicorn — model tests count separately, they are not
+     verification).
+  C. The orchestrators (movement/melee/turn/cast/mapgen) pass LOCKSTEP
+     scenario diffs against the booted original (per-turn state vector).
+  D. Presentation: frame/blit-placement oracle passes; audio event stream
+     matches the recorded original stream.
+
+Run: python3 tools/progress_report.py
+"""
+import csv
+import os
+import re
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+
+
+def bar(label, num, den, note=""):
+    pct = 100 * num // max(1, den)
+    filled = pct * 30 // 100
+    print(f"  {label:<34} [{'#' * filled}{'.' * (30 - filled)}] "
+          f"{num}/{den} = {pct}%  {note}")
+
+
+def main():
+    # -- A: typed port depth from parity-symbols.csv
+    rows = list(csv.DictReader(open(os.path.join(ROOT, "docs/parity-symbols.csv"))))
+    full = [r for r in rows if r["port_depth"] == "full"]
+    extract = [r for r in rows if r["port_depth"] == "extract"]
+    platform = [r for r in rows if r["port_depth"] == "platform"]
+    game_logic = len(rows) - len(platform)
+
+    # -- B: difftest descriptors, oracle vs model, distinct flat addresses
+    src = open(os.path.join(ROOT, "tools/difftest.py")).read()
+    body = src[src.index("DESCRIPTORS = ["):]
+    descriptors = re.findall(r'\{\s*\n\s*"name": "([^"]+)".*?\n    \},', body, re.S)
+    oracle_addrs, model_addrs = set(), set()
+    for block_match in re.finditer(r'\{(\s*\n\s*"name": "([^"]+)".*?)\n    \},', body, re.S):
+        block, name = block_match.group(1), block_match.group(2)
+        addrs = set(re.findall(r"0x[0-9a-fA-F]{4,5}", name))
+        if '"model": True' in block:
+            model_addrs |= addrs
+        else:
+            oracle_addrs |= addrs
+    model_addrs -= oracle_addrs
+
+    # -- C: lockstep milestones (flip to True as they land)
+    lockstep = [
+        ("boot original to in-game under Unicorn", True),
+        ("mapgen grid adjudicated vs real init", False),
+        ("per-turn state-vector differ running", False),
+        ("movement/melee scenarios lockstep-clean", False),
+        ("full scripted session lockstep-clean", False),
+    ]
+    # -- D: presentation milestones
+    presentation = [
+        ("asset decode vs .TIF oracles", True),
+        ("map objects blit as sprites (not text)", True),
+        ("blit-placement oracle vs booted original", False),
+        ("frame pixel-diff vs booted original", False),
+        ("audio event stream diff vs original", False),
+    ]
+
+    print("QMAJIK FAITHFUL-PORT PROGRESS (honest: verified means vs the binary)")
+    print("A. Typed port coverage")
+    bar("full typed ports", len(full), game_logic,
+        f"(+{len(extract)} extract = started, not done)")
+    print("B. Binary verification (leaves/formulas)")
+    bar("fns with ORACLE difftest", len(oracle_addrs), game_logic,
+        f"(+{len(model_addrs)} model-only fns = NOT verification)")
+    print("C. Lockstep (orchestrators/whole-game)")
+    done = sum(1 for _, d in lockstep if d)
+    bar("lockstep milestones", done, len(lockstep))
+    for name, d in lockstep:
+        print(f"      [{'x' if d else ' '}] {name}")
+    print("D. Presentation/audio")
+    done = sum(1 for _, d in presentation if d)
+    bar("presentation milestones", done, len(presentation))
+    for name, d in presentation:
+        print(f"      [{'x' if d else ' '}] {name}")
+    weights = (
+        len(full) / max(1, game_logic),
+        len(oracle_addrs) / max(1, game_logic),
+        sum(1 for _, d in lockstep if d) / len(lockstep),
+        sum(1 for _, d in presentation if d) / len(presentation),
+    )
+    overall = sum(weights) / len(weights) * 100
+    print(f"OVERALL (equal-weight A-D): {overall:.0f}%   "
+          f"({len(descriptors)} difftest descriptors total)")
+
+
+if __name__ == "__main__":
+    main()
