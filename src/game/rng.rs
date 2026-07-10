@@ -31,7 +31,7 @@ impl Rng {
 
     /// A `1..=limit` roll (`one_to_inclusive` over a fresh raw value).
     pub fn one_to(&mut self, limit: u16) -> u16 {
-        #[cfg(test)]
+        #[cfg(debug_assertions)]
         if let Ok(path) = std::env::var("QMAJIK_RNGLOG") {
             use std::io::Write;
             let mut f = std::fs::OpenOptions::new()

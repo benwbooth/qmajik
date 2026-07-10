@@ -756,13 +756,20 @@ def main():
             lines.append(
                 f'{{"turn":0,"key":"-","px":{px},"py":{py},"hp":{hp},"rng":{rng},"actors":{actors}}}'
             )
-            key_list = keys_arg.split(",") if "," in keys_arg else list(keys_arg)
+            g.trace_draws = True  # per-turn caller-annotated draw log
+            key_list = [k for k in keys_arg.split(",") if k]
             for turn, key in enumerate(key_list):
                 if key not in KEY_WORDS:
                     continue
+                g.draw_log.clear()
                 g.push_keys([key])
                 g.idle_polls = 0
                 outcome = g.run(2_000_000_000)
+                draws = os.environ.get("TURN_DRAWLOG")
+                if draws:
+                    with open(f"{draws}.turn{turn + 1}", "w") as f:
+                        for limit, s, caller in g.draw_log:
+                            f.write(f"{limit},{s:#010x},{caller:#07x}\n")
                 px, py, hp, rng, actors = vector()
                 lines.append(
                     f'{{"turn":{turn + 1},"key":"{key}","px":{px},"py":{py},"hp":{hp},"rng":{rng},"actors":{actors}}}'
