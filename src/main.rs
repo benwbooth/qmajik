@@ -307,12 +307,36 @@ fn run() -> Result<(), Box<dyn Error>> {
             let path = args.next().ok_or("lockstep-state <state.txt> <keys>")?;
             let keys = args.next().unwrap_or_default();
             let text = fs::read_to_string(path)?;
+            // One `actor` sidecar line: the ORIGINAL's actor record fields
+            // the differ seeds (offsets per the decoded record layout).
+            struct CapturedActor {
+                is_player: bool,
+                x: u8,
+                y: u8,
+                /// `+0x10` — DAMAGE-TAKEN in the original (0 when healthy),
+                /// not current hp.
+                damage_taken: i16,
+                actor_type: u8,
+                sprite: u8,
+                state_flags: u8,
+                status_flags: u8,
+                save_stat: u8,
+                potency_stat: u8,
+            }
+            // One `effect` sidecar line: a child-effect record from the
+            // actor's `+0x08` chain (the creature-AI drivers).
+            struct CapturedEffect {
+                actor_index: usize,
+                kind: u16,
+                callback: u16,
+                code: u16,
+                param: u16,
+                magnitude: i16,
+            }
             let mut seed = 0u32;
             let mut grid_rows: Vec<Vec<u16>> = Vec::new();
-            let mut captured: Vec<(bool, u8, u8, i16, u8, u8, u8, u8)> = Vec::new();
-            // effect lines attach the ORIGINAL's child-effect chains (the
-            // creature-AI drivers) to the seeded actors.
-            let mut captured_effects: Vec<(usize, u16, u16, u16, u16, i16)> = Vec::new();
+            let mut captured: Vec<CapturedActor> = Vec::new();
+            let mut captured_effects: Vec<CapturedEffect> = Vec::new();
             for line in text.lines() {
                 let mut it = line.splitn(2, ' ');
                 match (it.next(), it.next()) {
@@ -323,30 +347,32 @@ fn run() -> Result<(), Box<dyn Error>> {
                     (Some("actor"), Some(v)) => {
                         let f: Vec<i32> = v.split(',').map(|t| t.parse().unwrap_or(0)).collect();
                         if f.len() >= 8 {
-                            captured.push((
-                                f[0] != 0,
-                                f[1] as u8,
-                                f[2] as u8,
-                                f[3] as i16,
-                                f[4] as u8,
-                                f[5] as u8,
-                                f[6] as u8,
-                                f[7] as u8,
-                            ));
+                            captured.push(CapturedActor {
+                                is_player: f[0] != 0,
+                                x: f[1] as u8,
+                                y: f[2] as u8,
+                                damage_taken: f[3] as i16,
+                                actor_type: f[4] as u8,
+                                sprite: f[5] as u8,
+                                state_flags: f[6] as u8,
+                                status_flags: f[7] as u8,
+                                save_stat: f.get(8).copied().unwrap_or(0) as u8,
+                                potency_stat: f.get(9).copied().unwrap_or(0) as u8,
+                            });
                         }
                     }
                     (Some("effect"), Some(v)) => {
                         // actor_index,kind,callback,flags,code,param,magnitude
                         let f: Vec<i64> = v.split(',').map(|t| t.parse().unwrap_or(0)).collect();
                         if f.len() >= 7 {
-                            captured_effects.push((
-                                f[0] as usize,
-                                f[1] as u16,
-                                f[2] as u16,
-                                f[4] as u16,
-                                f[5] as u16,
-                                f[6] as i16,
-                            ));
+                            captured_effects.push(CapturedEffect {
+                                actor_index: f[0] as usize,
+                                kind: f[1] as u16,
+                                callback: f[2] as u16,
+                                code: f[4] as u16,
+                                param: f[5] as u16,
+                                magnitude: f[6] as i16,
+                            });
                         }
                     }
                     _ => {}
@@ -369,51 +395,57 @@ fn run() -> Result<(), Box<dyn Error>> {
             // keeps the generated class internals; pos/hp/type/flags come
             // from the capture — the diffable core).
             game.actors.truncate(1);
-            for (is_player, x, y, hp, typ, sprite, s2d, s30) in captured {
-                // The captured +0x10 is DAMAGE-TAKEN (0 on healthy actors),
-                // not current hp — overwriting the port's current-hp field
-                // with 0 made the seeded player read as dead (player_step's
-                // hit_points<=0 early-out). Keep generated/typed hp until
-                // the damage-vs-max semantics are ported; positions and RNG
-                // remain the hard diff fields.
-                if is_player {
+            for actor in captured {
+                // The captured `damage_taken` (+0x10) is 0 on healthy actors —
+                // never write it into the port's current-hp field (a seeded
+                // player with hp 0 read as dead and player_step early-outed).
+                // Keep generated/typed hp until the damage-vs-max semantics
+                // are ported; positions and RNG remain the hard diff fields.
+                if actor.is_player {
                     let p = game.player;
-                    game.actors[p].x = x;
-                    game.actors[p].y = y;
-                    if hp > 0 {
-                        game.actors[p].hit_points = hp;
+                    game.actors[p].x = actor.x;
+                    game.actors[p].y = actor.y;
+                    if actor.damage_taken > 0 {
+                        game.actors[p].hit_points = actor.damage_taken;
                     }
-                    game.actors[p].sprite_index = sprite;
+                    game.actors[p].sprite_index = actor.sprite;
                     // The captured effect chain REPLACES the generated one —
                     // otherwise the generated hunger/famine children tick
                     // draws the original doesn't make (lockstep-attributed
                     // to tick_effects' famine path).
                     game.actors[p].child_effects.clear();
                 } else {
-                    let mut a = qmajik::game::runtime::ActorRecord::at(x, y, typ);
-                    a.hit_points = if hp > 0 { hp } else { 8 };
+                    let mut a =
+                        qmajik::game::runtime::ActorRecord::at(actor.x, actor.y, actor.actor_type);
+                    a.hit_points = if actor.damage_taken > 0 {
+                        actor.damage_taken
+                    } else {
+                        8
+                    };
                     a.max_hit_points = a.hit_points;
-                    a.sprite_index = sprite;
-                    a.state_flags = s2d;
-                    a.status_flags = s30;
+                    a.sprite_index = actor.sprite;
+                    a.state_flags = actor.state_flags;
+                    a.status_flags = actor.status_flags;
+                    a.save_stat = actor.save_stat;
+                    a.potency_stat = actor.potency_stat;
                     game.actors.push(a);
                 }
             }
             // Attach the captured child-effect chains: captured actor index i
             // maps to game.actors[i] (player replaced in place at 0, others
             // pushed in scheduler order).
-            for (actor_index, kind, callback, code, param, magnitude) in captured_effects {
-                if let Some(actor) = game.actors.get_mut(actor_index) {
+            for effect in captured_effects {
+                if let Some(actor) = game.actors.get_mut(effect.actor_index) {
                     actor
                         .child_effects
                         .push(qmajik::game::runtime::ChildEffect {
-                            kind,
-                            callback_selector: callback,
+                            kind: effect.kind,
+                            callback_selector: effect.callback,
                             pending_target_record_index: None,
                             active_target_record_index: None,
-                            code,
-                            parameter: param,
-                            magnitude,
+                            code: effect.code,
+                            parameter: effect.param,
+                            magnitude: effect.magnitude,
                             record_id: 0,
                             status_companion: None,
                             state_flags_to_clear: 0,
