@@ -297,6 +297,109 @@ fn run() -> Result<(), Box<dyn Error>> {
                 sprites.len()
             );
         }
+        "lockstep-state" => {
+            // Per-turn differ seeded from the ORIGINAL's captured post-mapgen
+            // state (emu_boot --capture-state -> the .txt sidecar): terrain,
+            // actors, and RNG cursor come from the booted binary, so turn
+            // diffing does not depend on draw-exact mapgen. Limitations (to
+            // capture later): tile objects/floor items and the player's
+            // class loadout are not yet in the capture.
+            let path = args.next().ok_or("lockstep-state <state.txt> <keys>")?;
+            let keys = args.next().unwrap_or_default();
+            let text = fs::read_to_string(path)?;
+            let mut seed = 0u32;
+            let mut grid_rows: Vec<Vec<u16>> = Vec::new();
+            let mut captured: Vec<(bool, u8, u8, i16, u8, u8, u8, u8)> = Vec::new();
+            for line in text.lines() {
+                let mut it = line.splitn(2, ' ');
+                match (it.next(), it.next()) {
+                    (Some("seed"), Some(v)) => seed = v.trim().parse()?,
+                    (Some("grid"), Some(v)) => {
+                        grid_rows.push(v.split(',').map(|t| t.parse().unwrap_or(0)).collect())
+                    }
+                    (Some("actor"), Some(v)) => {
+                        let f: Vec<i32> = v.split(',').map(|t| t.parse().unwrap_or(0)).collect();
+                        if f.len() >= 8 {
+                            captured.push((
+                                f[0] != 0,
+                                f[1] as u8,
+                                f[2] as u8,
+                                f[3] as i16,
+                                f[4] as u8,
+                                f[5] as u8,
+                                f[6] as u8,
+                                f[7] as u8,
+                            ));
+                        }
+                    }
+                    _ => {}
+                }
+            }
+            let mut game = qmajik::game::runtime::Game::new_level(0x1234);
+            // Terrain: overwrite every cell with the captured grid.
+            for (x, row) in grid_rows.iter().enumerate() {
+                for (y, &w6) in row.iter().enumerate() {
+                    game.map.set_tile_word6(
+                        qmajik::game::map::Position {
+                            x: x as u16,
+                            y: y as u16,
+                        },
+                        w6,
+                    );
+                }
+            }
+            // Actors: replace everything with the captured records (player
+            // keeps the generated class internals; pos/hp/type/flags come
+            // from the capture — the diffable core).
+            game.actors.truncate(1);
+            for (is_player, x, y, hp, typ, sprite, s2d, s30) in captured {
+                if is_player {
+                    let p = game.player;
+                    game.actors[p].x = x;
+                    game.actors[p].y = y;
+                    game.actors[p].hit_points = hp;
+                    game.actors[p].sprite_index = sprite;
+                } else {
+                    let mut a = qmajik::game::runtime::ActorRecord::at(x, y, typ);
+                    a.hit_points = hp;
+                    a.max_hit_points = hp;
+                    a.sprite_index = sprite;
+                    a.state_flags = s2d;
+                    a.status_flags = s30;
+                    game.actors.push(a);
+                }
+            }
+            game.floor_items.clear();
+            game.rng = qmajik::game::rng::Rng::new(seed);
+            let emit = |game: &qmajik::game::runtime::Game, turn: usize, key: char| {
+                let p = game.player();
+                let actors: Vec<String> = game
+                    .actors
+                    .iter()
+                    .map(|a| format!("[{},{},{}]", a.x, a.y, a.hit_points))
+                    .collect();
+                println!(
+                    "{{\"turn\":{turn},\"key\":\"{key}\",\"px\":{},\"py\":{},\"hp\":{},\"rng\":{},\"actors\":[{}]}}",
+                    p.x, p.y, p.hit_points, game.rng.state(), actors.join(",")
+                );
+            };
+            emit(&game, 0, '-');
+            for (turn, key) in keys.chars().enumerate() {
+                let (dx, dy) = match key {
+                    'h' => (-1, 0),
+                    'l' => (1, 0),
+                    'k' => (0, -1),
+                    'j' => (0, 1),
+                    'y' => (-1, -1),
+                    'u' => (1, -1),
+                    'b' => (-1, 1),
+                    'n' => (1, 1),
+                    _ => continue,
+                };
+                game.player_step(dx, dy);
+                emit(&game, turn + 1, key);
+            }
+        }
         "lockstep" => {
             // Per-turn state vector for the lockstep differ: seed + key string
             // in, one JSON line of observable state per turn out. The original
