@@ -1719,22 +1719,13 @@ impl ActorRecord {
     /// A bare actor at `(x, y)` of the given type — used to seed the player and
     /// creatures before their type-specific attributes are rolled.
     pub fn at(x: u8, y: u8, actor_type: u8) -> Self {
-        // Every actor is created with the kind-0x59 FAMINE meter at 0x190
-        // (`0x29F2A`: create {kind 0x59, param 0, magnitude 0x190, code
-        // 0x3fe} and link) — hunger is universal, not pet-only.
-        let famine = ChildEffect {
-            kind: ACTOR_DEATH_TAMED_STANDOFF_EFFECT_KIND,
-            callback_selector: 118,
-            pending_target_record_index: None,
-            active_target_record_index: None,
-            code: 0x03fe,
-            parameter: 0,
-            magnitude: 0x190,
-            record_id: 0,
-            status_companion: None,
-            state_flags_to_clear: 0,
-            status_flags_to_clear: 0,
-        };
+        // NO famine child at creation: the booted original's post-mapgen
+        // capture (lockstep_state_1234) shows ZERO kind-0x59 children on any
+        // actor — player included (its +0x08 chain holds a single kind-0x50
+        // child). The earlier "hunger is universal, attached at creation"
+        // reading of `0x29F2A` was wrong; the famine meter is attached later
+        // by a trigger still to be located (0x29F2A's real caller —
+        // task #42 follow-up).
         Self {
             actor_type,
             actor_variant: 0,
@@ -1773,7 +1764,7 @@ impl ActorRecord {
             active_target_record_index: None,
             pending_tamed_target_record_index: None,
             allied: false,
-            child_effects: vec![famine],
+            child_effects: Vec::new(),
             effect_head: None,
             inventory_head: None,
             loadout_head: None,
@@ -14850,8 +14841,10 @@ mod tests {
         game.actors.push(c);
         let mut direction_rolls = 0;
 
-        // effect index 1: the universal famine meter occupies index 0.
-        let delay = game.apply_confused_random_step_child_effect(1, 1, 1, || {
+        // effect index 0: actors are created with NO children (the famine
+        // meter is not attached at creation — verified against the booted
+        // original's capture).
+        let delay = game.apply_confused_random_step_child_effect(1, 0, 1, || {
             direction_rolls += 1;
             Direction::Right.keypad() as u16
         });
@@ -16229,7 +16222,7 @@ mod tests {
 
         // effect index 1: the universal famine meter occupies index 0.
         let delay = game
-            .apply_running_away_status_child_effect(1, 1, 1)
+            .apply_running_away_status_child_effect(1, 0, 1)
             .expect("selector 140 consumes turn");
 
         assert_eq!(delay, 5);
