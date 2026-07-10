@@ -733,31 +733,48 @@ def main():
             player_off = g.r16(0x40570 + 0x143)
             player_seg = g.r16(0x40570 + 0x145)
             player_flat = player_seg * 16 + player_off
+            # Creature enumeration exactly as the populator does it (asm
+            # 0xd0e4-0xd128): cell word0 slot -> [40ac:0x0a] table + slot*4
+            # far ptr -> walk the +0 next-chain; creature records have
+            # +0x13 == 9 (group) / +0x12 == 4 (record).
             actors = []
             seen = set()
+            tab = g.r16(0x40AC0 + 0x0A) + g.r16(0x40AC0 + 0x0C) * 16
+            def add_record(flat):
+                if flat in seen or not (0 < flat < 0x100000 - 0x40):
+                    return
+                seen.add(flat)
+                rec = g.rbytes(flat, 0x40)
+                actors.append(
+                    {
+                        "flat": flat,
+                        "is_player": flat == player_flat,
+                        "x": rec[0x2B],
+                        "y": rec[0x2C],
+                        "hp": int.from_bytes(rec[0x10:0x12], "little", signed=True),
+                        "type": rec[0x26],
+                        "sprite": rec[0x2E],
+                        "state_2d": rec[0x2D],
+                        "status_30": rec[0x30],
+                        "raw": rec.hex(),
+                    }
+                )
+            add_record(player_flat)
             for x in range(100):
                 for y in range(50):
                     cell = base + x * 0x190 + y * 8
-                    aoff = g.r16(cell + 2)
-                    aseg = g.r16(cell + 4)
-                    flat = aseg * 16 + aoff
-                    if flat and flat not in seen and flat < 0x100000 - 0x40:
-                        seen.add(flat)
-                        rec = g.rbytes(flat, 0x40)
-                        actors.append(
-                            {
-                                "flat": flat,
-                                "is_player": flat == player_flat,
-                                "x": rec[0x2B],
-                                "y": rec[0x2C],
-                                "hp": int.from_bytes(rec[0x10:0x12], "little", signed=True),
-                                "type": rec[0x26],
-                                "sprite": rec[0x2E],
-                                "state_2d": rec[0x2D],
-                                "status_30": rec[0x30],
-                                "raw": rec.hex(),
-                            }
-                        )
+                    slot = g.r16(cell)
+                    if not slot:
+                        continue
+                    p = tab + slot * 4
+                    node = g.r16(p) + g.r16(p + 2) * 16
+                    hops = 0
+                    while 0 < node < 0x100000 - 0x40 and hops < 32:
+                        hops += 1
+                        rec = g.rbytes(node, 0x21)
+                        if rec[0x13] == 9:
+                            add_record(node)
+                        node = g.r16(node) + g.r16(node + 2) * 16
             state = {
                 "mapgen_seed": g.seed_at_mapgen,
                 "rng_seed": g.r16(0x53402) << 16 | g.r16(0x53400),
