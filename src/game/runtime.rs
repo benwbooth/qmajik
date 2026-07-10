@@ -2122,39 +2122,31 @@ impl Game {
         // feature hits / relocation landings, `0d01:172c` star centers):
         // the original spawns objects at these tiles during generation —
         // restored here through the same spawn tables as the floor items.
-        // The tile populator's decoded split (`0xD0B5`): `one_to(20) >= 16`
-        // (25%) spawns a CREATURE (the group-9/item-4 record via
-        // `17b6(9, 4, -1)` — group 9 is the creature table, glyph '@');
-        // otherwise an item.
+        // Kind-0 populate events arrive PRE-GATED: the populator `0xd01d`
+        // now runs INLINE in mapgen (terrain gates, the `3->6` write, and the
+        // `one_to(0x14)` exit roll are consumed mid-generation, matching the
+        // original's RNG stream). Every kind-0 event here IS a spawn.
         for event in populate_events {
-            if event.x < 0 || event.y < 0 {
+            if event.x < 0 || event.y < 0 || event.kind != 0 {
                 continue;
             }
             let (x, y) = (event.x as u8, event.y as u8);
-            // `one_to(20) < 16` (75%) EXITS WITHOUT SPAWNING (`0xD1BD` is
-            // the populator's return-0) — only 25% of populate events
-            // place anything. The inner splits (depth < 6 gate at 0xD12A,
-            // one_to(20) vs 0xf at 0xD130 selecting 0xD13F/0xD162/0xD186)
-            // refine WHAT spawns — pinned for the next read.
-            if game.rng.one_to(20) >= 16 {
-                // THE ORIGINAL'S OVERFLOW BUG (oracle-traced, `0xE876`):
-                // the spawner computes `variant = base + depth*0x21` with
-                // no bounds clamp, so at the shipped depth 75 the group-9
-                // record-4 lookup overruns into the item tables and
-                // deterministically copies the LANTERN record's bytes as
-                // the creature template. The faithful spawn is that fixed
-                // pseudo-creature (name `lantern`, the record's 50 word as
-                // its hp), not a random monster.
-                let mut m = ActorRecord::at(x, y, 0);
-                m.custom_name = Some("lantern".to_string());
-                m.sprite_index = b'~'; // the lantern's item glyph class
-                m.state_flags |= ACTOR_STATE_ASLEEP; // inert bytes: never awake
-                m.move_delay = 1;
-                m.hit_points = 50; // the record's +0x10 word
-                m.max_hit_points = 50;
-                m.save_stat = 1;
-                game.actors.push(m);
-            }
+            // THE ORIGINAL'S OVERFLOW BUG (oracle-traced, `0xE876`):
+            // the spawner computes `variant = base + depth*0x21` with
+            // no bounds clamp, so at the shipped depth 75 the group-9
+            // record-4 lookup overruns into the item tables and
+            // deterministically copies the LANTERN record's bytes as
+            // the creature template (no RNG draws). The faithful spawn is
+            // that fixed pseudo-creature, not a random monster.
+            let mut m = ActorRecord::at(x, y, 0);
+            m.custom_name = Some("lantern".to_string());
+            m.sprite_index = b'~'; // the lantern's item glyph class
+            m.state_flags |= ACTOR_STATE_ASLEEP; // inert bytes: never awake
+            m.move_delay = 1;
+            m.hit_points = 50; // the record's +0x10 word
+            m.max_hit_points = 50;
+            m.save_stat = 1;
+            game.actors.push(m);
         }
 
         game

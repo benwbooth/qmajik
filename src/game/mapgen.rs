@@ -189,6 +189,64 @@ pub struct LevelGenOutcome {
     pub famine_paint_code: Option<u8>,
 }
 
+/// INLINE tile populator `0d01:000d` (`0xd01d`) — decoded 2026-07-10 from the
+/// asm and adjudicated against the real-init grid: the original calls this
+/// MID-GENERATION at every populate site, so its terrain write and RNG draws
+/// interleave with the carve. Deferring them (the old PopulateEvent-then-roll-
+/// in-new_level scheme) drifted the stream: 1582/5000 cells diverged.
+///
+/// The tree (asm `0xd01d..0xd1bd`):
+///   - bounds `09854` fail or `word6 == 8` → return, no draws
+///   - `word6 == 3` → write material `6` (`0xd0a9`), NO draw
+///   - `depth > 0x28`: `one_to(0x14) < 0x10` → return (75% exit at depth 75)
+///   - a group-9/record-4 creature already on the tile chain → return, no draw
+///   - `depth < 6`: second `one_to(0x14)` picks the `17b6(9,4,..,0)` vs
+///     `..,2)` variant; `depth >= 6` calls `17b6(9,4,-1,depth,-1,-1)` — at the
+///     shipped depth 75 that is the deterministic lantern-overflow copy
+///     (no draws), placed at the given coords (`0af5:1e4d` given-position
+///     path, no draws).
+/// Events pushed here are PRE-GATED: new_level materializes them without
+/// rolling again.
+fn populate_tile(
+    map: &mut GameMap,
+    rng: &mut Rng,
+    populate: &mut Vec<PopulateEvent>,
+    x: i16,
+    y: i16,
+    depth: u16,
+) {
+    if !in_bounds(x as i32, y as i32) {
+        return;
+    }
+    let w6 = word6_at(map, x, y);
+    if w6 == HARD_WALL {
+        return;
+    }
+    if w6 == WALL {
+        map.set_tile_word6(
+            Position {
+                x: x as u16,
+                y: y as u16,
+            },
+            FLOOR_MATERIAL,
+        );
+    }
+    if depth > 0x28 && rng.one_to(0x14) < 0x10 {
+        return;
+    }
+    // Creature 9/4 already on the tile: only earlier populate spawns put one
+    // there mid-generation — a prior pre-gated kind-0 event at this tile.
+    if populate.iter().any(|e| e.kind == 0 && e.x == x && e.y == y) {
+        return;
+    }
+    if depth < 6 {
+        // `0xd130`: variant roll (unreached at the shipped depth 75, kept
+        // faithful for other depths). Both variants spawn.
+        let _variant_roll = rng.one_to(0x14);
+    }
+    populate.push(PopulateEvent { x, y, kind: 0 });
+}
+
 pub fn region_walk(
     map: &mut GameMap,
     word0_table: &[Option<usize>],
@@ -274,9 +332,9 @@ pub fn region_walk(
                 6000
             };
             if rng.one_to(band) < 2 {
-                // The feature hit spawns an object at the carved tile
-                // (`0x92EE` -> `0d01:000d`, skipped for room-6 tiles).
-                populate.push(PopulateEvent { x, y, kind: 0 });
+                // The feature hit calls the populator INLINE
+                // (`0x92EE` -> `0d01:000d`).
+                populate_tile(map, rng, populate, x, y, map_size_param);
             }
             // The TURN roll (`0x9329`): `rand % 10 <= 2` (30%) re-rolls the
             // direction; otherwise the walk continues straight.
