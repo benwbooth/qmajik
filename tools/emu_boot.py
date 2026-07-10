@@ -716,6 +716,64 @@ def main():
                 json.dump(blob, f)
             print(f"descriptor segments dumped to {out}")
             return
+        elif a == "--capture-state":
+            # Full post-mapgen state for the per-turn lockstep differ: the
+            # terrain grid, every on-map actor record (via each tile cell's
+            # +2 actor far ptr — the slot death-cleanup zeroes), the player
+            # pointer, RNG seed, and depth. The Rust side seeds a Game from
+            # this (lockstep --from-state), so turn diffing does NOT wait on
+            # draw-exact mapgen.
+            out = args.pop(0)
+            g = boot_to_game(seed=0x1234)
+            base = grid_flat(g)
+            grid = [
+                [g.r16(base + x * 0x190 + y * 8 + 6) for y in range(50)]
+                for x in range(100)
+            ]
+            player_off = g.r16(0x40570 + 0x143)
+            player_seg = g.r16(0x40570 + 0x145)
+            player_flat = player_seg * 16 + player_off
+            actors = []
+            seen = set()
+            for x in range(100):
+                for y in range(50):
+                    cell = base + x * 0x190 + y * 8
+                    aoff = g.r16(cell + 2)
+                    aseg = g.r16(cell + 4)
+                    flat = aseg * 16 + aoff
+                    if flat and flat not in seen and flat < 0x100000 - 0x40:
+                        seen.add(flat)
+                        rec = g.rbytes(flat, 0x40)
+                        actors.append(
+                            {
+                                "flat": flat,
+                                "is_player": flat == player_flat,
+                                "x": rec[0x2B],
+                                "y": rec[0x2C],
+                                "hp": int.from_bytes(rec[0x10:0x12], "little", signed=True),
+                                "type": rec[0x26],
+                                "sprite": rec[0x2E],
+                                "state_2d": rec[0x2D],
+                                "status_30": rec[0x30],
+                                "raw": rec.hex(),
+                            }
+                        )
+            state = {
+                "mapgen_seed": g.seed_at_mapgen,
+                "rng_seed": g.r16(0x53402) << 16 | g.r16(0x53400),
+                "depth": g.r16(0x40570 + 0x120),
+                "player_flat": player_flat,
+                "grid": grid,
+                "actors": actors,
+            }
+            import json
+            with open(out, "w") as f:
+                json.dump(state, f)
+            print(
+                f"state captured: {len(actors)} actors, player at flat "
+                f"{player_flat:#x}, rng {state['rng_seed']:#010x} -> {out}"
+            )
+            return
         elif a == "--capture-map":
             seed = int(args.pop(0), 0)
             out = args.pop(0) if args else None
