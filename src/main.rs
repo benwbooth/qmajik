@@ -353,16 +353,24 @@ fn run() -> Result<(), Box<dyn Error>> {
             // from the capture — the diffable core).
             game.actors.truncate(1);
             for (is_player, x, y, hp, typ, sprite, s2d, s30) in captured {
+                // The captured +0x10 is DAMAGE-TAKEN (0 on healthy actors),
+                // not current hp — overwriting the port's current-hp field
+                // with 0 made the seeded player read as dead (player_step's
+                // hit_points<=0 early-out). Keep generated/typed hp until
+                // the damage-vs-max semantics are ported; positions and RNG
+                // remain the hard diff fields.
                 if is_player {
                     let p = game.player;
                     game.actors[p].x = x;
                     game.actors[p].y = y;
-                    game.actors[p].hit_points = hp;
+                    if hp > 0 {
+                        game.actors[p].hit_points = hp;
+                    }
                     game.actors[p].sprite_index = sprite;
                 } else {
                     let mut a = qmajik::game::runtime::ActorRecord::at(x, y, typ);
-                    a.hit_points = hp;
-                    a.max_hit_points = hp;
+                    a.hit_points = if hp > 0 { hp } else { 8 };
+                    a.max_hit_points = a.hit_points;
                     a.sprite_index = sprite;
                     a.state_flags = s2d;
                     a.status_flags = s30;
@@ -396,7 +404,15 @@ fn run() -> Result<(), Box<dyn Error>> {
                     'n' => (1, 1),
                     _ => continue,
                 };
-                game.player_step(dx, dy);
+                let step = game.player_step(dx, dy);
+                if std::env::var("LOCKSTEP_DEBUG").is_ok() {
+                    eprintln!(
+                        "turn {} ({key}): acted={} msg={:?}",
+                        turn + 1,
+                        step.acted,
+                        step.message
+                    );
+                }
                 emit(&game, turn + 1, key);
             }
         }
