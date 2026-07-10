@@ -10239,6 +10239,10 @@ impl Game {
             })
             .map(|(index, _)| index)
             .collect();
+        #[cfg(debug_assertions)]
+        if !famine_holders.is_empty() && std::env::var("LOCKSTEP_DEBUG").is_ok() {
+            eprintln!("famine holders: {famine_holders:?}");
+        }
         for holder in famine_holders {
             let meter = {
                 let actor = &mut self.actors[holder];

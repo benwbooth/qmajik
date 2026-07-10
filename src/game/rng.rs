@@ -43,24 +43,24 @@ impl Rng {
             // trace so the sequences diff line-for-line; the caller column
             // names the port function for each draw (the original side logs
             // the asm call site).
-            let caller = std::backtrace::Backtrace::force_capture()
-                .to_string()
-                .lines()
-                .filter_map(|l| {
-                    let l = l.trim();
-                    l.strip_prefix(|c: char| c.is_ascii_digit())
-                        .map(|_| l)
-                        .or(Some(l))
-                })
-                .find_map(|l| {
-                    let idx = l.find("qmajik::game::")?;
+            let bt = std::backtrace::Backtrace::force_capture().to_string();
+            let mut caller = String::new();
+            let mut lines = bt.lines().peekable();
+            while let Some(l) = lines.next() {
+                if let Some(idx) = l.find("qmajik::game::") {
                     let rest = &l[idx + 14..];
                     if rest.starts_with("rng") {
-                        return None;
+                        continue;
                     }
-                    Some(rest.trim_end_matches(char::is_numeric).to_string())
-                })
-                .unwrap_or_default();
+                    caller = rest.trim_end_matches(char::is_numeric).to_string();
+                    if let Some(at) = lines.peek().and_then(|n| n.trim().strip_prefix("at ")) {
+                        // keep only file:line, drop the leading path noise
+                        let short = at.rsplit('/').next().unwrap_or(at);
+                        caller = format!("{caller}@{short}");
+                    }
+                    break;
+                }
+            }
             writeln!(f, "{},{:#010x},{}", limit, self.state(), caller).unwrap();
         }
         one_to_inclusive(limit, self.next_raw())

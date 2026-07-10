@@ -384,6 +384,11 @@ fn run() -> Result<(), Box<dyn Error>> {
                         game.actors[p].hit_points = hp;
                     }
                     game.actors[p].sprite_index = sprite;
+                    // The captured effect chain REPLACES the generated one —
+                    // otherwise the generated hunger/famine children tick
+                    // draws the original doesn't make (lockstep-attributed
+                    // to tick_effects' famine path).
+                    game.actors[p].child_effects.clear();
                 } else {
                     let mut a = qmajik::game::runtime::ActorRecord::at(x, y, typ);
                     a.hit_points = if hp > 0 { hp } else { 8 };
