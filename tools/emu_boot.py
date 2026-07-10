@@ -58,6 +58,8 @@ KEY_WORDS = {
     "s": 0x1F73, "e": 0x1265, "h": 0x2368, "j": 0x246A, "k": 0x256B,
     "l": 0x266C, "y": 0x1579, "u": 0x1675, "b": 0x3062, "n": 0x316E,
     "esc": 0x011B, "enter": 0x1C0D, "space": 0x3920,
+    "up": 0x4800, "down": 0x5000, "left": 0x4B00, "right": 0x4D00,
+    "home": 0x4700, "pgup": 0x4900, "end": 0x4F00, "pgdn": 0x5100,
     "1": 0x0231, "2": 0x0332, "3": 0x0433, "4": 0x0534, "5": 0x0635,
     "6": 0x0736, "7": 0x0837, "8": 0x0938, "9": 0x0A39, "0": 0x0B30,
 }
@@ -715,6 +717,64 @@ def main():
             with open(out, "w") as f:
                 json.dump(blob, f)
             print(f"descriptor segments dumped to {out}")
+            return
+        elif a == "--lockstep":
+            # Original-side per-turn stepper: boot to in-game, stub the
+            # heavyweight blit (0x0aea5) and print service (074e:030b) so a
+            # turn costs millions not billions of instructions, then per move
+            # key: feed it, run to the next input wait, emit the state
+            # vector as one JSON line (same shape as the Rust
+            # `lockstep-state` output — tools/lockstep_turns.py diffs them).
+            keys_arg = args.pop(0)
+            out = args.pop(0)
+            g = boot_to_game(seed=0x1234)
+            g._far_stub(0x0AEA5, lambda gg: None)   # main viewport blit
+            g._far_stub(0x77EB, lambda gg: None)    # print service 074e:030b
+            g._far_stub(0x37899, lambda gg: None)   # sound selector 3625:1249
+
+            def vector():
+                player = g.r16(0x40570 + 0x143) + g.r16(0x40570 + 0x145) * 16
+                actors = []
+                node = g.r16(0x40570 + 0x13F) + g.r16(0x40570 + 0x141) * 16
+                hops = 0
+                px = py = phdmg = 0
+                out_actors = []
+                while 0 < node < 0x100000 - 0x40 and hops < 512:
+                    hops += 1
+                    rec = g.rbytes(node, 0x40)
+                    x, y = rec[0x2B], rec[0x2C]
+                    hp = int.from_bytes(rec[0x10:0x12], "little", signed=True)
+                    out_actors.append([x, y, hp])
+                    if node == player:
+                        px, py, phdmg = x, y, hp
+                    node = g.r16(node) + g.r16(node + 2) * 16
+                rng = g.r16(0x53402) << 16 | g.r16(0x53400)
+                return px, py, phdmg, rng, out_actors
+
+            lines = []
+            px, py, hp, rng, actors = vector()
+            lines.append(
+                f'{{"turn":0,"key":"-","px":{px},"py":{py},"hp":{hp},"rng":{rng},"actors":{actors}}}'
+            )
+            key_list = keys_arg.split(",") if "," in keys_arg else list(keys_arg)
+            for turn, key in enumerate(key_list):
+                if key not in KEY_WORDS:
+                    continue
+                g.push_keys([key])
+                g.idle_polls = 0
+                outcome = g.run(2_000_000_000)
+                px, py, hp, rng, actors = vector()
+                lines.append(
+                    f'{{"turn":{turn + 1},"key":"{key}","px":{px},"py":{py},"hp":{hp},"rng":{rng},"actors":{actors}}}'
+                )
+                print(
+                    f"  turn {turn + 1} ({key}): {outcome} at {g.where()} "
+                    f"keysleft={len(g.keys)} player ({px},{py}) rng {rng:#010x}",
+                    flush=True,
+                )
+            with open(out, "w") as f:
+                f.write("\n".join(lines) + "\n")
+            print(f"lockstep vectors written to {out}")
             return
         elif a == "--capture-state":
             # Full post-mapgen state for the per-turn lockstep differ: the

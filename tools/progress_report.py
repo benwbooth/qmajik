@@ -54,7 +54,7 @@ def main():
         ("boot original to in-game under Unicorn", True),
         ("mapgen grid adjudicated vs real init", True),
         ("mapgen grid MATCHES real init (0 diff cells)", False),
-        ("per-turn state-vector differ running", False),
+        ("per-turn state-vector differ running", True),
         ("movement/melee scenarios lockstep-clean", False),
         ("full scripted session lockstep-clean", False),
     ]
