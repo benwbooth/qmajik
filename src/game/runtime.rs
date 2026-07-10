@@ -13092,8 +13092,20 @@ mod tests {
             }
             // Invariants: positions on-map, HP never NaN/overflow, player index valid.
             assert!(game.player < game.actors.len());
-            for a in &game.actors {
-                assert!((a.x as u16) < MAP_WIDTH && (a.y as u16) < MAP_HEIGHT);
+            for (ai, a) in game.actors.iter().enumerate() {
+                if a.x == 0xff && a.y == 0xff {
+                    // The death cleanup parks corpses off-map (the original
+                    // zeroes the cell's actor pointer; the record's coords
+                    // are stamped 0xff) — a valid state, not an escape.
+                    continue;
+                }
+                assert!(
+                    (a.x as u16) < MAP_WIDTH && (a.y as u16) < MAP_HEIGHT,
+                    "actor {ai} ({:?}) off-map at ({}, {})",
+                    a.custom_name,
+                    a.x,
+                    a.y
+                );
             }
             if game.player().hit_points <= 0 || game.won {
                 break; // dead or won — a valid terminal state
