@@ -297,6 +297,51 @@ fn run() -> Result<(), Box<dyn Error>> {
                 sprites.len()
             );
         }
+        "lockstep" => {
+            // Per-turn state vector for the lockstep differ: seed + key string
+            // in, one JSON line of observable state per turn out. The original
+            // side (tools/emu_boot.py) emits the same vector from the booted
+            // binary; tools diff them turn by turn.
+            let seed = args
+                .next()
+                .map(|s| u32::from_str_radix(s.trim_start_matches("0x"), 16))
+                .transpose()?
+                .unwrap_or(0x1234);
+            let keys = args.next().unwrap_or_default();
+            let mut game = qmajik::game::runtime::Game::new_populated_level(seed);
+            let state = |game: &qmajik::game::runtime::Game, turn: usize, key: char| {
+                let p = game.player();
+                let actors: Vec<String> = game
+                    .actors
+                    .iter()
+                    .map(|a| format!("[{},{},{},{}]", a.x, a.y, a.hit_points, a.sprite_index))
+                    .collect();
+                println!(
+                    "{{\"turn\":{turn},\"key\":\"{key}\",\"px\":{},\"py\":{},\"hp\":{},\"rng\":{},\"actors\":[{}]}}",
+                    p.x,
+                    p.y,
+                    p.hit_points,
+                    game.rng.state(),
+                    actors.join(",")
+                );
+            };
+            state(&game, 0, '-');
+            for (turn, key) in keys.chars().enumerate() {
+                let (dx, dy) = match key {
+                    'h' => (-1, 0),
+                    'l' => (1, 0),
+                    'k' => (0, -1),
+                    'j' => (0, 1),
+                    'y' => (-1, -1),
+                    'u' => (1, -1),
+                    'b' => (-1, 1),
+                    'n' => (1, 1),
+                    _ => continue,
+                };
+                game.player_step(dx, dy);
+                state(&game, turn + 1, key);
+            }
+        }
         "render-game" => {
             // Headless play-frame dump: a real generated level with floor
             // items staged adjacent to the player — the visual check that map

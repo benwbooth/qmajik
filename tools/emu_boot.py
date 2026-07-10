@@ -109,7 +109,8 @@ class BootedGame:
         # spin loops costs hundreds of millions of instructions. Their ARGS
         # are the audio/timing oracle stream, so record them.
         self.audio_log = []
-        self._far_stub(0x3EC82, lambda g: g.audio_log.append(("delay", g._stack_arg(0))))
+        self.tick_frac = 0.0
+        self._far_stub(0x3EC82, self._stub_delay)
         self._far_stub(0x3F465, lambda g: g.audio_log.append(("sound", g._stack_arg(0))))
         self._far_stub(0x3F498, lambda g: g.audio_log.append(("nosound", 0)))
         # Some loops poll the BIOS keyboard buffer words (0040:001A head /
@@ -477,6 +478,19 @@ class BootedGame:
 
     def _int_33(self, ah, al):
         self._set(UC_X86_REG_AX, 0)          # no mouse
+
+    def _stub_delay(self, g):
+        # Skipping delay(ms) must still ADVANCE TIME: attract/animation loops
+        # run `while (clock() < deadline)`, so a no-op delay would make the
+        # intro effectively endless. 18.2 BIOS ticks per second.
+        ms = self._stack_arg(0)
+        self.audio_log.append(("delay", ms))
+        self.tick_frac += ms * 18.2 / 1000.0
+        whole = int(self.tick_frac)
+        if whole:
+            self.tick_frac -= whole
+            self.ticks += whole
+            self.uc.mem_write(0x46C, struct.pack("<I", self.ticks))
 
     def _stack_arg(self, n):
         """Word arg n of the far call currently stubbed (ss:sp+4+2n)."""
