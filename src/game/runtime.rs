@@ -10023,6 +10023,12 @@ impl Game {
                 let due =
                     self.actors[i].sched_next == 0 || self.actors[i].sched_next == self.world_tick;
                 if due {
+                    // The scheduler's regen pair (`0x4776`/`0x4801`) rolls
+                    // at the TOP of a due actor's processing — before the
+                    // chain callbacks — per the 0x4747 decode (the trace's
+                    // opening 10,10 pair belongs to the first due creature,
+                    // not the player).
+                    self.apply_scheduler_regen_for_actor(i);
                     let status_delay = self.creature_act(i);
                     let d = status_delay.unwrap_or_else(|| self.actors[i].move_delay.max(1) as u16);
                     self.actors[i].sched_next = self.world_tick.wrapping_add(d);
@@ -10770,7 +10776,6 @@ impl Game {
             .iter()
             .any(|effect| effect.code == 0x0414 && effect.callback_selector == 139)
         {
-            self.apply_scheduler_regen_for_actor(i);
             return Some(self.actors[i].move_delay.max(1) as u16);
         }
         // Faction targeting: a summoned ally fights the nearest hostile monster; a
@@ -10827,7 +10832,6 @@ impl Game {
         if let Some(effect_index) = self.running_away_child_effect_index(i) {
             let recovery_roll = self.rng.one_to(10);
             let delay = self.apply_running_away_status_child_effect(i, effect_index, recovery_roll);
-            self.apply_scheduler_regen_for_actor(i);
             return delay;
         }
 
@@ -10843,7 +10847,6 @@ impl Game {
             );
             self.rng = rng;
             if direction_delay.is_some() {
-                self.apply_scheduler_regen_for_actor(i);
                 return direction_delay;
             }
         }
@@ -10913,7 +10916,6 @@ impl Game {
             child_index += 1;
         }
         if turn_spent {
-            self.apply_scheduler_regen_for_actor(i);
             return Some(self.actors[i].move_delay.max(1) as u16);
         }
 
@@ -10929,18 +10931,14 @@ impl Game {
             );
             self.rng = rng;
             if direction_delay.is_some() {
-                self.apply_scheduler_regen_for_actor(i);
                 return direction_delay;
             }
         } else if self.actors[i].state_flags & ACTOR_STATE_CONFUSED_HALLUCINATING != 0 {
             // Some status templates only set the shared hallucination/confusion
             // state bit. Keep those actors from taking a normal tactical action
             // until their status child has been identified and wired explicitly.
-            self.apply_scheduler_regen_for_actor(i);
             return Some(self.rng.one_to(15));
         }
-
-        self.apply_scheduler_regen_for_actor(i);
 
         // Awake: melee when adjacent, ranged-cast at distance, else pursue — unless
         // immobile (mold/venus-flytrap: melee-only ability set, RE-confirmed).

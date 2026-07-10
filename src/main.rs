@@ -322,6 +322,10 @@ fn run() -> Result<(), Box<dyn Error>> {
                 status_flags: u8,
                 save_stat: u8,
                 potency_stat: u8,
+                /// `+0x24` — the scheduler's absolute due-time in subticks
+                /// (actors act when it equals the swept subtick; costs
+                /// accumulate into it).
+                sched_due: u16,
             }
             // One `effect` sidecar line: a child-effect record from the
             // actor's `+0x08` chain (the creature-AI drivers).
@@ -358,6 +362,7 @@ fn run() -> Result<(), Box<dyn Error>> {
                                 status_flags: f[7] as u8,
                                 save_stat: f.get(8).copied().unwrap_or(0) as u8,
                                 potency_stat: f.get(9).copied().unwrap_or(0) as u8,
+                                sched_due: f.get(10).copied().unwrap_or(0) as u16,
                             });
                         }
                     }
@@ -409,6 +414,10 @@ fn run() -> Result<(), Box<dyn Error>> {
                         game.actors[p].hit_points = actor.damage_taken;
                     }
                     game.actors[p].sprite_index = actor.sprite;
+                    game.actors[p].sched_next = actor.sched_due;
+                    // The sweep base: the player's due-time is the current
+                    // subtick when the capture was taken.
+                    game.world_tick = actor.sched_due;
                     // The captured effect chain REPLACES the generated one —
                     // otherwise the generated hunger/famine children tick
                     // draws the original doesn't make (lockstep-attributed
@@ -428,6 +437,7 @@ fn run() -> Result<(), Box<dyn Error>> {
                     a.status_flags = actor.status_flags;
                     a.save_stat = actor.save_stat;
                     a.potency_stat = actor.potency_stat;
+                    a.sched_next = actor.sched_due;
                     game.actors.push(a);
                 }
             }
