@@ -113,6 +113,16 @@ class BootedGame:
         self._far_stub(0x3EC82, self._stub_delay)
         self._far_stub(0x3F465, lambda g: g.audio_log.append(("sound", g._stack_arg(0))))
         self._far_stub(0x3F498, lambda g: g.audio_log.append(("nosound", 0)))
+        # The game's speaker noise/sweep helpers loop internally over port
+        # writes AND call rand() per iteration — hundreds of millions of
+        # emulated instructions in the intro alone. Stubbed for boot/mapgen
+        # capture (the seed is re-injected at the menu and recorded at 0x9e77
+        # entry, so their RNG draws don't matter here). REVISIT for per-turn
+        # lockstep: in-game calls consume game RNG the port must mirror.
+        self._far_stub(0x37EB6, lambda g: g.audio_log.append(
+            ("noise", g._stack_arg(0), g._stack_arg(1))))
+        self._far_stub(0x37F2E, lambda g: g.audio_log.append(
+            ("sweep", g._stack_arg(0), g._stack_arg(1))))
         # Some loops poll the BIOS keyboard buffer words (0040:001A head /
         # 0040:001C tail) directly instead of INT 16. Mirror the scripted
         # queue into the BDA on reads; consuming by advancing the head
@@ -198,8 +208,6 @@ class BootedGame:
         self.keys.extend(names)
 
     def _pop_key(self):
-        if not self.keys:
-            raise IdleAtKeyboard()
         name = self.keys.pop(0)
         return KEY_WORDS[name] if isinstance(name, str) else name
 
@@ -451,8 +459,24 @@ class BootedGame:
     def _int_12(self, ah, al):
         self._set(UC_X86_REG_AX, 640)
 
+    def _go_idle(self, rewind_int=False):
+        """Stop the emulator cleanly at an input wait. The INTR hook fires
+        with IP already PAST the `int` instruction (verified: int16 at
+        3fde:0031 reports 0033), so a blocking read must REWIND 2 bytes —
+        resume then re-executes the int with the newly queued key. Raising a
+        Python exception here instead corrupts the resume (the read is
+        skipped and the game continues with garbage AX)."""
+        if rewind_int:
+            ip = self._reg(UC_X86_REG_IP)
+            self._set(UC_X86_REG_IP, (ip - 2) & 0xFFFF)
+        self.idle = True
+        self.uc.emu_stop()
+
     def _int_16(self, ah, al):
         if ah in (0x00, 0x10):               # blocking read
+            if not self.keys:
+                self._go_idle(rewind_int=True)
+                return
             self.idle_polls = 0
             self._set(UC_X86_REG_AX, self._pop_key())
         elif ah in (0x01, 0x11):             # status
@@ -464,7 +488,7 @@ class BootedGame:
             else:
                 self.idle_polls += 1
                 if self.idle_polls > 50_000:
-                    raise IdleAtKeyboard()
+                    self._go_idle()
                 self._set_zf(True)
         elif ah == 0x02:                     # shift flags
             self._set(UC_X86_REG_AX, ax_keep_ah(ah, 0))
@@ -529,7 +553,7 @@ class BootedGame:
             uc.mem_write(0x41C, struct.pack("<H", 0x1E))
             self.idle_polls += 1
             if self.idle_polls > 200_000:
-                raise IdleAtKeyboard()
+                self._go_idle()
 
     def _on_kbd_buf_write(self, uc, _access, _addr, _size, value, _user):
         # The game consumed the buffered key by advancing the head pointer.
@@ -571,11 +595,10 @@ class BootedGame:
 
     def run(self, max_insns=500_000_000):
         start = self._reg(UC_X86_REG_CS) * 16 + self._reg(UC_X86_REG_IP)
+        self.idle = False
         try:
             self.uc.emu_start(start, MEM_SIZE, count=max_insns)
-            return "count-limit"
-        except IdleAtKeyboard:
-            return "idle-at-keyboard"
+            return "idle-at-keyboard" if self.idle else "count-limit"
         except DosExit as e:
             return f"dos-exit({e.code})"
         except Exception as e:
@@ -604,9 +627,11 @@ def boot_to_game(seed=None, max_stages=40, stage_insns=400_000_000):
     sits between the intro's RNG consumption and the level generator).
     Returns the BootedGame idling in-game at the keyboard."""
     g = BootedGame(keys=[])
-    for _ in range(max_stages):
+    for stage in range(max_stages):
         outcome = g.run(stage_insns)
         in_game = g.r16(0x40570 + 0x120) != 0 and g.r16(0x40570 + 0x145) != 0
+        print(f"  boot stage {stage}: {outcome} at {g.where()} "
+              f"in_game={in_game} mapgen_seed={g.seed_at_mapgen}", flush=True)
         if outcome == "idle-at-keyboard":
             if in_game:
                 return g
