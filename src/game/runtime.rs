@@ -10119,7 +10119,12 @@ impl Game {
             let fire_mag = self.actors[actor_index]
                 .child_effects
                 .iter()
-                .find(|effect| effect.kind == 0x8012)
+                // Discriminate by the per-turn CALLBACK (cb104), not kind
+                // alone: creatures carry innate kind-0x8012 fire PROPERTY
+                // children (callback 168/169 upkeep) that must not burn —
+                // the lockstep draw trace caught the port coining one_to(2)
+                // per creature per turn on them.
+                .find(|effect| effect.kind == 0x8012 && effect.callback_selector == 104)
                 .map(|effect| effect.magnitude);
             if let Some(mag) = fire_mag {
                 if self.rng.one_to(2) == 1 {
@@ -10142,7 +10147,7 @@ impl Game {
             let frost_idx = self.actors[actor_index]
                 .child_effects
                 .iter()
-                .position(|effect| effect.kind == 0x8010);
+                .position(|effect| effect.kind == 0x8010 && effect.callback_selector == 45);
             if let Some(frost_idx) = frost_idx {
                 let mag = self.actors[actor_index].child_effects[frost_idx].magnitude;
                 if self.rng.one_to(10) < 6 {
