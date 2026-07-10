@@ -536,16 +536,25 @@ pub fn dispatch(name: &str, a: &[u64]) -> Vec<u64> {
                 a[2] as u8,
             ))]
         }
-        // Non-player turn-cost message (`0x126c8` head):
-        // (is_player, seed) -> (apply_cost, emit_message, new_seed).
+        // Non-player turn-cost message (cb170 `0x126c8` tail):
+        // (is_player, seed, cost) -> (dos_return, cost_added_to_24, emit_message, new_seed).
+        // `cost` stands in for the stubbed turn-cost callee `2bd6:2237`.
         "plan_non_player_turn_cost_message" => {
+            let is_player = a[0] != 0;
             let mut rng = Rng::new(a[1] as u32);
-            let plan = crate::game::movement::plan_non_player_turn_cost_message(
-                a[0] != 0,
-                rng.one_to(0x14),
-            );
+            let cost = a[2] as u64;
+            // `0x126c8`: the player path exits at `0x1270d` BEFORE both the
+            // cost callee and the `one_to(0x14)` roll — the roll must not be
+            // consumed for the player, or the RNG stream desyncs.
+            let plan = if is_player {
+                crate::game::movement::plan_non_player_turn_cost_message(true, 0)
+            } else {
+                let roll = rng.one_to(0x14);
+                crate::game::movement::plan_non_player_turn_cost_message(false, roll)
+            };
             vec![
-                u64::from(plan.apply_turn_cost),
+                1, // `0x1275f`: the routine always returns 1
+                if plan.apply_turn_cost { cost } else { 0 },
                 u64::from(plan.emit_message),
                 rng.state() as u64,
             ]

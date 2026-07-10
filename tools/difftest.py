@@ -3857,18 +3857,40 @@ def item_effect_original(orc, inp):
     return [1]
 
 
-# --- 0x126c8 non-player turn-cost message ---
+# --- cb170 0x126c8 non-player turn-cost message (dispatch slot 170 @ 0x4e3c9) ---
 def non_player_cost_gen(lcg):
-    return {"is_player": lcg.range(0, 1), "seed": lcg.next()}
+    return {
+        "is_player": lcg.range(0, 1),
+        "seed": lcg.next(),
+        "cost": lcg.range(1, 9),
+    }
 
 
 def non_player_cost_original(orc, inp):
+    """Execute the REAL 0x126c8 with its three boundaries stubbed:
+    near 0x123fb (encounter fill — spawn subsystem, separately verified),
+    far 2bd6:2237 (turn-delay cost -> a generated fixed value), and
+    far 041d:2a22 (message printer -> sets a marker byte).
+    Diffs the routine's own body: arg marshaling, current-vs-player gate,
+    +0x24 cost accumulation, the CONDITIONAL one_to(0x14) roll, return 1."""
     orc.reset()
+    ACTOR = 0x62000
+    MARKER = 0x7F000
+    cost = inp["cost"]
+    orc.stub_near(0x123FB, lambda o: o.uc.reg_write(UC_X86_REG_AX, 0))
+    orc.stub_far(0x2BD6, 0x2237, lambda o: o.uc.reg_write(UC_X86_REG_AX, cost))
+    orc.stub_far(0x041D, 0x2A22, lambda o: o.w8(MARKER, 1))
+    orc.zero(ACTOR, 0x40)
+    orc.w8(MARKER, 0)
+    # current-actor far ptr [4057:0x135/0x137] -> ACTOR
+    orc.w16(0x40570 + 0x135, 0x0000)
+    orc.w16(0x40570 + 0x137, 0x6200)
+    # player far ptr [4057:0x143/0x145]
+    orc.w16(0x40570 + 0x143, 0x0000 if inp["is_player"] else 0x0100)
+    orc.w16(0x40570 + 0x145, 0x6200)
     orc.wbytes(SEED_FLAT, struct.pack("<I", inp["seed"]))
-    if inp["is_player"]:
-        return [0, 0, r32(orc, SEED_FLAT)]
-    ax, _dx = orc.call_far(0x07A53, [0x14], cs=0x074E)
-    return [1, 1 if (ax & 0xFFFF) < 5 else 0, r32(orc, SEED_FLAT)]
+    ax, _dx = orc.call_far(0x126C8, [0x0000, 0x6200, 0, 0], cs=0x1000)
+    return [ax & 0xFFFF, orc.r16(ACTOR + 0x24), orc.r8(MARKER), r32(orc, SEED_FLAT)]
 
 
 # --- 0x22063 score-word ×10 scale ---
@@ -10100,10 +10122,10 @@ DESCRIPTORS = [
         "model": True,
     },
     {
-        "name": "non-player turn cost message (0x126c8)",
+        "name": "cb170 non-player turn cost message (0x126c8)",
         "port_fn": "plan_non_player_turn_cost_message",
         "gen": non_player_cost_gen,
-        "port_args": lambda inp: [inp["is_player"], inp["seed"]],
+        "port_args": lambda inp: [inp["is_player"], inp["seed"], inp["cost"]],
         "run_original": non_player_cost_original,
     },
     {

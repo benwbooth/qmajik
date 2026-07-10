@@ -143,7 +143,7 @@ flat_hex,semantic_name,module,status,port_depth,notes
 0x1222f,actor_effect_roll_continues,spawn,verified,full,spawn::actor_effect_roll_continues
 0x12324,plan_effect_flag_from_roll,spawn,verified,full,spawn::plan_effect_flag_from_roll
 0x123fb,plan_encounter_fill_count_from_negative_arg,spawn,verified,full,"spawn::plan_encounter_fill_count_from_negative_arg; min(depth/6, 0x32-list_len) (0f48:2f7b)"
-0x126c8,plan_non_player_turn_cost_message,movement,verified,full,non-player cost+message plan
+0x126c8,plan_non_player_turn_cost_message,movement,verified,extract,cb170 (slot 170 @ 0x4e3c9): gate+cost+message tail binary-verified 3000/3000 (conditional one_to(0x14)); live path effect_spell_summon still INVENTED — needs faithful 0x123fb encounter-fill body
 0x1293a,menu_display_area_clear,platform,typed,platform,selectable menu text-grid clear (BGI mode==2 delegate); out of game-logic accuracy scope
 0x129b6,menu_text_backdrop_capture,platform,typed,platform,selectable menu text-backdrop capture (BGI mode==2 no-op); out of game-logic accuracy scope
 0x12a74,menu_text_backdrop_restore,platform,typed,platform,selectable menu backdrop restore (BGI/text); out of game-logic accuracy scope
