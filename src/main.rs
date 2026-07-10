@@ -297,6 +297,47 @@ fn run() -> Result<(), Box<dyn Error>> {
                 sprites.len()
             );
         }
+        "render-game" => {
+            // Headless play-frame dump: a real generated level with floor
+            // items staged adjacent to the player — the visual check that map
+            // objects blit as pic-mask sprites (never as text glyphs).
+            let source_dir = args
+                .next()
+                .unwrap_or_else(|| "original/game/qmajik".to_owned());
+            let out = args
+                .next()
+                .unwrap_or_else(|| "analysis/images/game-frame.png".to_owned());
+            let mut session = qmajik::game::session::Session::load(&source_dir)?;
+            session.stage = qmajik::game::session::Stage::Play;
+            let (px, py) = (
+                session.game.player().x as i32,
+                session.game.player().y as i32,
+            );
+            let deltas = [(1i32, 0i32), (-1, 0), (0, 1), (0, -1), (1, 1), (-1, -1)];
+            for (slot, (dx, dy)) in deltas.iter().enumerate() {
+                if let Some(entry) = session.game.floor_items.get_mut(slot) {
+                    entry.0 = (px + dx) as u8;
+                    entry.1 = (py + dy) as u8;
+                }
+            }
+            for tile_seen in session.game.seen_tiles.iter_mut() {
+                *tile_seen = true;
+            }
+            let (w, h) = (
+                qmajik::game::session::SCREEN_W,
+                qmajik::game::session::SCREEN_H,
+            );
+            let mut fb = Framebuffer::new(w, h);
+            fb.clear(EGA_PALETTE[0]);
+            session.render(&mut fb);
+            write_rgba_png_file(&out, fb.width, fb.height, &fb.pixels)?;
+            println!(
+                "{out}  {}x{}  items={}",
+                w,
+                h,
+                session.game.floor_items.len()
+            );
+        }
         "export-audio" => {
             let output_dir = args.next().unwrap_or_else(|| "analysis/audio".to_owned());
             fs::create_dir_all(&output_dir)?;

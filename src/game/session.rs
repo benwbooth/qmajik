@@ -475,10 +475,12 @@ impl Session {
                 fb.draw_text(cxp, cyp, &(glyph as char).to_string(), WHITE);
             }
         }
-        // Floor items and remains, drawn as their decoded glyph (`=` ring,
-        // `|` weapon, `[` armor, `*` gem, `^` trap, `%` remains, …). The busy
-        // EGA floor stipple hides a bare glyph, so each item's cell is first
-        // cleared to black — a slain monster's drops are then unmistakable.
+        // Floor items and remains: like every map object, the item's `+0x2e`
+        // display code (`=` ring, `|` weapon, `[` armor, `*` gem, `^` trap,
+        // `%` remains, …) is remapped through the DOS renderer's `[5194:0x24]`
+        // table to an EGAPIC pic-mask sprite and blitted — the codes are
+        // internal, never drawn as text. Under hallucination the rolled letter
+        // goes through the SAME table, so items hallucinate as creatures.
         for (ix, iy, item) in &self.game.floor_items {
             let (col, row) = (*ix as i32 - ox, *iy as i32 - oy);
             if col >= 0
@@ -489,24 +491,14 @@ impl Session {
             {
                 let cxp = self.layout.origin_x + col * self.layout.tile_width as i32;
                 let cyp = self.layout.origin_y + row * self.layout.tile_height as i32;
-                // Clear the cell so the glyph reads against the stipple.
-                for dy in 0..self.layout.tile_height as i32 {
-                    for dx in 0..self.layout.tile_width as i32 {
-                        fb.set_pixel(cxp + dx, cyp + dy, EGA_PALETTE[0]);
-                    }
-                }
                 let glyph = if hallucinating {
-                    hallucination_glyph(*ix as i32, *iy as i32, frame)
+                    hallucination_glyph(*ix as i32, *iy as i32, frame) as u8
                 } else {
-                    item.glyph as char
+                    item.glyph
                 };
-                // Items in a warm colour, traps in red — legible on black.
-                let color = if item.glyph == b'^' {
-                    EGA_PALETTE[12]
-                } else {
-                    EGA_PALETTE[14]
-                };
-                fb.draw_text(cxp, cyp, &glyph.to_string(), color);
+                if let Some(sprite) = self.sprites.get(actor_pic_mask_index(glyph)) {
+                    blit_pic_sprite(fb, &self.layout, sprite, cxp, cyp);
+                }
             }
         }
         // Every live actor as its composited pic sprite (actor `+0x2e` display code
@@ -524,31 +516,19 @@ impl Session {
             }
             let ax_px = self.layout.origin_x + col * self.layout.tile_width as i32;
             let ay_px = self.layout.origin_y + row * self.layout.tile_height as i32;
-            if hallucinating {
-                let glyph = hallucination_glyph(a.x as i32, a.y as i32, frame);
-                fb.draw_text(ax_px, ay_px, &glyph.to_string(), WHITE);
-                continue;
-            }
-            let Some(sprite) = self.sprites.get(actor_pic_mask_index(a.sprite_index)) else {
+            // Under hallucination the rolled letter (`one_to(0x3a)+0x40`) is a
+            // DISPLAY CODE like any other: it goes through the `[5194:0x24]`
+            // remap and blits whatever creature sprite the letter maps to —
+            // the original never draws text glyphs on the map.
+            let display_code = if hallucinating {
+                hallucination_glyph(a.x as i32, a.y as i32, frame) as u8
+            } else {
+                a.sprite_index
+            };
+            let Some(sprite) = self.sprites.get(actor_pic_mask_index(display_code)) else {
                 continue;
             };
-            // Actor sprites are drawn on an OPAQUE BLACK background (the original
-            // blits the pic tile with a solid black backdrop, not transparently
-            // over the terrain): unset sprite pixels paint black, not skipped.
-            // The cell is [0x98b]=20 wide — the sprite's stride pads to
-            // 24; the original never draws the 4 padding columns. The
-            // VGA cell is 23 tall with the 16-row sprite at its top —
-            // 7 rows of headroom below (the original's spacing).
-            let draw_w = (sprite.width as u32).min(self.layout.tile_width) as u16;
-            for sy in 0..sprite.height {
-                for sx in 0..draw_w {
-                    let color = sprite
-                        .pixel(sx, sy)
-                        .map(|c| EGA_PALETTE[c as usize])
-                        .unwrap_or(EGA_PALETTE[0]);
-                    fb.set_pixel(ax_px + sx as i32, ay_px + sy as i32, color);
-                }
-            }
+            blit_pic_sprite(fb, &self.layout, sprite, ax_px, ay_px);
         }
         // HUD: vitals top-left; the message log scrolls over the last
         // three lines at the bottom (the original's text area).
@@ -1280,6 +1260,32 @@ const ACTOR_PIC_MASK: [u8; 256] = [
 /// DOS `[5194:0x24]` table (`ACTOR_PIC_MASK`). Player (`0x46`) → 25, `0x49` → 28.
 fn actor_pic_mask_index(sprite_code: u8) -> usize {
     ACTOR_PIC_MASK[sprite_code as usize] as usize
+}
+
+/// Blit a pic-mask sprite (actor or floor object) on an OPAQUE BLACK background
+/// — the original blits the pic tile with a solid black backdrop, not
+/// transparently over the terrain: unset sprite pixels paint black, not
+/// skipped. The cell is `[0x98b]`=20 wide — the sprite's stride pads to 24; the
+/// original never draws the 4 padding columns. The VGA cell is 23 tall with the
+/// 16-row sprite at its top — 7 rows of headroom below (the original's
+/// spacing).
+fn blit_pic_sprite(
+    fb: &mut Framebuffer,
+    layout: &ViewportLayout,
+    sprite: &PicSprite,
+    x_px: i32,
+    y_px: i32,
+) {
+    let draw_w = (sprite.width as u32).min(layout.tile_width) as u16;
+    for sy in 0..sprite.height {
+        for sx in 0..draw_w {
+            let color = sprite
+                .pixel(sx, sy)
+                .map(|c| EGA_PALETTE[c as usize])
+                .unwrap_or(EGA_PALETTE[0]);
+            fb.set_pixel(x_px + sx as i32, y_px + sy as i32, color);
+        }
+    }
 }
 
 /// Deterministic stand-in for the original's `one_to(0x3a)+0x40` hallucination
