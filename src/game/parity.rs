@@ -266,12 +266,7 @@ pub fn run(name: &str, mem: &mut Mem, args: &[i64]) -> Option<i64> {
         "sub_0aea5" => sub_0aea5(mem) as i64,
         "sub_0fc12" => sub_0fc12(mem, args[0] as usize, args[1] as usize) as i64,
         "sub_08de5" => sub_08de5(mem, args[0] as i16, args[1] as i16) as i64,
-        "sub_07321" => sub_07321(
-            mem,
-            args[0] as usize,
-            args[1] as i16,
-            args[2] as usize,
-        ) as i64,
+        "sub_07321" => sub_07321(mem, args[0] as usize, args[1] as i16, args[2] as usize) as i64,
         "sub_074be" => sub_074be(mem, args[0] as usize, args[1] as i16) as i64,
         "sub_073f3" => sub_073f3(mem, args[0] as usize, args[1] as i16) as i64,
         "sub_0deff" => sub_0deff(mem, args[0] as i16, args[1] as i16) as i64,
@@ -312,22 +307,26 @@ pub fn run(name: &str, mem: &mut Mem, args: &[i64]) -> Option<i64> {
             args[2] as i16,
             args[3] as i16,
         ) as i64,
-        "sub_23fca" => (sub_23fca(
-            mem,
-            args[0] as u16,
-            args[1] as u16,
-            args[2] as u16,
-            args[3] as u16,
-            args[4] as i16,
-        ) as u16) as i64,
-        "sub_2401a" => (sub_2401a(
-            mem,
-            args[0] as u16,
-            args[1] as u16,
-            args[2] as u16,
-            args[3] as u16,
-            args[4] as i16,
-        ) as u16) as i64,
+        "sub_23fca" => {
+            (sub_23fca(
+                mem,
+                args[0] as u16,
+                args[1] as u16,
+                args[2] as u16,
+                args[3] as u16,
+                args[4] as i16,
+            ) as u16) as i64
+        }
+        "sub_2401a" => {
+            (sub_2401a(
+                mem,
+                args[0] as u16,
+                args[1] as u16,
+                args[2] as u16,
+                args[3] as u16,
+                args[4] as i16,
+            ) as u16) as i64
+        }
         "sub_27be5" => sub_27be5(mem, args[0] as u16, args[1] as u16) as i64,
         "sub_321c3" => sub_321c3(
             mem,
@@ -529,12 +528,7 @@ pub fn run(name: &str, mem: &mut Mem, args: &[i64]) -> Option<i64> {
         "sub_3056e" => sub_3056e(mem, args[0] as u16, args[1] as u16, args[2] as u16) as i64,
         "sub_3f00e" => sub_3f00e(mem) as i64,
         "sub_07a53" => sub_07a53(mem, args[0] as u16) as i64,
-        "sub_05923" => sub_05923(
-            mem,
-            args[0] as u16,
-            args[1] as i16,
-            args[2] as u16,
-        ) as i64,
+        "sub_05923" => sub_05923(mem, args[0] as u16, args[1] as i16, args[2] as u16) as i64,
         "sub_0decf" => sub_0decf(mem, args[0] as u16, args[1] as u16) as i64,
         _ => return None,
     })
@@ -634,7 +628,9 @@ pub fn sub_06979(mem: &mut Mem) -> (u16, u16) {
         return (0, 0);
     }
     let node = far_flat(off, seg);
-    for o in [0usize, 2, 4, 6, 8, 0xa, 0xc, 0xe, 0x10, 0x12, 0x14, 0x16, 0x18, 0x1a] {
+    for o in [
+        0usize, 2, 4, 6, 8, 0xa, 0xc, 0xe, 0x10, 0x12, 0x14, 0x16, 0x18, 0x1a,
+    ] {
         mem.w16(node + o, 0);
     }
     (off, seg)
@@ -678,13 +674,7 @@ pub fn sub_068ae(
 /// `0x245b8` — message, then if actor's `+0x8` list has key `0x32` message and
 /// return 1; else allocate status via [`sub_068ae`] / [`sub_066f1`]. Fixtures
 /// plant a `0x32` hit so the alloc path is skipped.
-pub fn sub_245b8(
-    mem: &mut Mem,
-    act_off: u16,
-    act_seg: u16,
-    _oth_off: u16,
-    _oth_seg: u16,
-) -> i16 {
+pub fn sub_245b8(mem: &mut Mem, act_off: u16, act_seg: u16, _oth_off: u16, _oth_seg: u16) -> i16 {
     let actor = far_flat(act_off, act_seg);
     msg_77eb(mem);
     let found = sub_6818(mem, mem.r_far(actor + 0x8), 0x32);
@@ -1036,14 +1026,7 @@ pub fn sub_23da4(mem: &mut Mem, src_off: u16, src_seg: u16, row: i16, col: i16) 
 /// `mul_a*mul_b` into `found[+0x12]` and detach via [`sub_0af54`] when the
 /// accumulator hits 0. Miss path allocates via near `0x21c29` + [`sub_0b0ee`]
 /// (fixtures always plant a hit). Marks fog and returns 0.
-pub fn sub_21379(
-    mem: &mut Mem,
-    row: i16,
-    col: i16,
-    key: i16,
-    mul_a: u16,
-    mul_b: u16,
-) -> i16 {
+pub fn sub_21379(mem: &mut Mem, row: i16, col: i16, key: i16, mul_a: u16, mul_b: u16) -> i16 {
     if sub_09854(row, col) == 0 {
         return 0;
     }
@@ -1059,13 +1042,7 @@ pub fn sub_21379(
         let new = mem.r16(found + 0x12).wrapping_add(add);
         mem.w16(found + 0x12, new);
         if new == 0 {
-            let _ = sub_0af54(
-                mem,
-                row,
-                col,
-                (found & 0xf) as u16,
-                (found >> 4) as u16,
-            );
+            let _ = sub_0af54(mem, row, col, (found & 0xf) as u16, (found >> 4) as u16);
         }
     }
     // else: 21c29 + b0ee — fixtures avoid
@@ -1265,13 +1242,7 @@ pub fn sub_072e4(_mem: &mut Mem, stubbed_ax: u16) -> i16 {
 
 /// `0x20313` — invoke the descriptor callback at `4ca5:16d1[desc[+0xd]]` with
 /// `(current_actor, node)`. Fixtures stub the callback to a no-op. Returns 1.
-pub fn sub_20313(
-    _mem: &mut Mem,
-    _node_off: u16,
-    _node_seg: u16,
-    _a_off: u16,
-    _a_seg: u16,
-) -> i16 {
+pub fn sub_20313(_mem: &mut Mem, _node_off: u16, _node_seg: u16, _a_off: u16, _a_seg: u16) -> i16 {
     // Indirect far call — stubbed no-op in difftests.
     1
 }
@@ -1291,57 +1262,27 @@ pub fn sub_38d78(mem: &mut Mem, key: u16) -> i16 {
 
 /// `0x25167` — forward `(current_actor, node)` to near `0x1e9f1` (stubbed).
 /// Returns 1.
-pub fn sub_25167(
-    _mem: &mut Mem,
-    _a_off: u16,
-    _a_seg: u16,
-    _n_off: u16,
-    _n_seg: u16,
-) -> i16 {
+pub fn sub_25167(_mem: &mut Mem, _a_off: u16, _a_seg: u16, _n_off: u16, _n_seg: u16) -> i16 {
     1
 }
 
 /// `0x257fa` — same shape as [`sub_25167`]; returns 1.
-pub fn sub_257fa(
-    _mem: &mut Mem,
-    _a_off: u16,
-    _a_seg: u16,
-    _n_off: u16,
-    _n_seg: u16,
-) -> i16 {
+pub fn sub_257fa(_mem: &mut Mem, _a_off: u16, _a_seg: u16, _n_off: u16, _n_seg: u16) -> i16 {
     1
 }
 
 /// `0x30b71` — same shape as [`sub_25167`]; returns 0.
-pub fn sub_30b71(
-    _mem: &mut Mem,
-    _a_off: u16,
-    _a_seg: u16,
-    _n_off: u16,
-    _n_seg: u16,
-) -> i16 {
+pub fn sub_30b71(_mem: &mut Mem, _a_off: u16, _a_seg: u16, _n_off: u16, _n_seg: u16) -> i16 {
     0
 }
 
 /// `0x278e5` — forward `(current_actor, node)` to `0x27911` (stubbed). Returns 1.
-pub fn sub_278e5(
-    _mem: &mut Mem,
-    _a_off: u16,
-    _a_seg: u16,
-    _n_off: u16,
-    _n_seg: u16,
-) -> i16 {
+pub fn sub_278e5(_mem: &mut Mem, _a_off: u16, _a_seg: u16, _n_off: u16, _n_seg: u16) -> i16 {
     1
 }
 
 /// `0x23a1d` — call `0x23a53` then `0x06eb5` (both stubbed in fixtures). Returns 0.
-pub fn sub_23a1d(
-    _mem: &mut Mem,
-    _a_off: u16,
-    _a_seg: u16,
-    _n_off: u16,
-    _n_seg: u16,
-) -> i16 {
+pub fn sub_23a1d(_mem: &mut Mem, _a_off: u16, _a_seg: u16, _n_off: u16, _n_seg: u16) -> i16 {
     0
 }
 
@@ -1398,13 +1339,7 @@ pub fn sub_04716(_mem: &mut Mem, stub_ax: u16) -> i16 {
 
 /// `0x37ef8` — loop `si` from `lo` to `hi` stepping `step`, calling stubbed
 /// graphics helpers. Returns 0.
-pub fn sub_37ef8(
-    _mem: &mut Mem,
-    _lo: i16,
-    _hi: i16,
-    _arg: u16,
-    _step: i16,
-) -> i16 {
+pub fn sub_37ef8(_mem: &mut Mem, _lo: i16, _hi: i16, _arg: u16, _step: i16) -> i16 {
     0
 }
 
@@ -1441,13 +1376,7 @@ pub fn sub_37eb6(mem: &mut Mem, base: i16, width: u16, count: u16) -> i16 {
 
 /// `0x37f2e` — alternate stubbed speaker/delay calls `count` times, then
 /// speaker-off. Returns 0.
-pub fn sub_37f2e(
-    _mem: &mut Mem,
-    _a: u16,
-    _b: u16,
-    _c: u16,
-    _count: i16,
-) -> i16 {
+pub fn sub_37f2e(_mem: &mut Mem, _a: u16, _b: u16, _c: u16, _count: i16) -> i16 {
     0
 }
 
@@ -3306,13 +3235,7 @@ pub fn sub_0cc06(mem: &mut Mem, row: i16, col: i16) -> i16 {
 /// [`sub_33f57`], and set dirty bit 0 on the `4057:0x13b` overlay cell.
 /// Args: row, col, node far ptr. Returns 1 always (including null/already-freed
 /// early exits).
-pub fn sub_0af54(
-    mem: &mut Mem,
-    row: i16,
-    col: i16,
-    node_off: u16,
-    node_seg: u16,
-) -> i16 {
+pub fn sub_0af54(mem: &mut Mem, row: i16, col: i16, node_off: u16, node_seg: u16) -> i16 {
     if (node_off | node_seg) == 0 {
         return 1;
     }
@@ -3659,7 +3582,7 @@ pub fn sub_0869b(mem: &mut Mem, row: i16, col: i16) -> i16 {
         si = si.wrapping_add(1);
     }
 
-    // Shrink: hi_row -= one_to(hi_row - row) + 1? 
+    // Shrink: hi_row -= one_to(hi_row - row) + 1?
     // ax = hi_row - row; one_to(ax); dx = hi_row - ax; dx--; hi_row = dx
     let span = (hi_row - row) as u16;
     let pick = sub_07a53(mem, span) as i16;
@@ -3906,7 +3829,10 @@ pub fn sub_0deff(mem: &mut Mem, row: i16, col: i16) -> i16 {
 
     // Object list via cell+4 / 40ac:0x12
     let obj_bucket = (mem.r16(cell + 4) as u16).wrapping_mul(4);
-    let obj_head = mem.r_far(mem.r_far(seg40ac(0x12)).wrapping_add(usize::from(obj_bucket)));
+    let obj_head = mem.r_far(
+        mem.r_far(seg40ac(0x12))
+            .wrapping_add(usize::from(obj_bucket)),
+    );
     let found = sub_6863(mem, obj_head, 0x413);
     if found != 0 {
         let code = mem.r16(found + 0x12);
@@ -3918,7 +3844,10 @@ pub fn sub_0deff(mem: &mut Mem, row: i16, col: i16) -> i16 {
 
     // Actor list via cell+2 / 40ac:0xe
     let act_bucket = (mem.r16(cell + 2) as u16).wrapping_mul(4);
-    let act_head = mem.r_far(mem.r_far(seg40ac(0xe)).wrapping_add(usize::from(act_bucket)));
+    let act_head = mem.r_far(
+        mem.r_far(seg40ac(0xe))
+            .wrapping_add(usize::from(act_bucket)),
+    );
     if act_head != 0 {
         // si = [+0x2e] unless (flag 0x20 set AND global actor lacks 0x40).
         let gated = (mem.r8(act_head + 0x2d) & 0x20) != 0
@@ -3944,7 +3873,10 @@ pub fn sub_0deff(mem: &mut Mem, row: i16, col: i16) -> i16 {
 
     // Terrain object chain via cell+0 / 40ac:0xa
     let terr_bucket = (mem.r16(cell) as u16).wrapping_mul(4);
-    let mut cur = mem.r_far(mem.r_far(seg40ac(0xa)).wrapping_add(usize::from(terr_bucket)));
+    let mut cur = mem.r_far(
+        mem.r_far(seg40ac(0xa))
+            .wrapping_add(usize::from(terr_bucket)),
+    );
     while cur != 0 {
         if (mem.r16(cur + 0x10) & 0x10) == 0 {
             let found = sub_6863(mem, mem.r_far(cur + 0x14), 0x413);
@@ -4239,19 +4171,16 @@ pub fn sub_34f95(mem: &Mem, obj_off: u16, obj_seg: u16) -> i16 {
 /// `(dst_row,dst_col)`. Returns the flat far pointer of the destination cell's
 /// actor if the walk reaches it and [`sub_23760`] score clears the threshold
 /// from [`sub_34f95`]; else 0. (Far-pointer return.)
-pub fn sub_05071(
-    mem: &mut Mem,
-    src_row: i16,
-    src_col: i16,
-    dst_row: i16,
-    dst_col: i16,
-) -> usize {
+pub fn sub_05071(mem: &mut Mem, src_row: i16, src_col: i16, dst_row: i16, dst_col: i16) -> usize {
     let grid = mem.r_far(seg4057(0x108));
     let src_cell = grid
         .wrapping_add((src_row as u16 as usize).wrapping_mul(0x190))
         .wrapping_add((src_col as u16 as usize) * 8);
     let act_bucket = (mem.r16(src_cell + 2) as u16).wrapping_mul(4);
-    let actor = mem.r_far(mem.r_far(seg40ac(0xe)).wrapping_add(usize::from(act_bucket)));
+    let actor = mem.r_far(
+        mem.r_far(seg40ac(0xe))
+            .wrapping_add(usize::from(act_bucket)),
+    );
     if actor == 0 {
         return 0;
     }
@@ -4342,8 +4271,7 @@ pub fn sub_05071(
             _ => {}
         }
 
-        if !skip_block && sub_0cc06(mem, row, col) == 0 && (row != dst_row || col != dst_col)
-        {
+        if !skip_block && sub_0cc06(mem, row, col) == 0 && (row != dst_row || col != dst_col) {
             return 0;
         }
 
@@ -4359,7 +4287,10 @@ pub fn sub_05071(
         .wrapping_add((row as u16 as usize).wrapping_mul(0x190))
         .wrapping_add((col as u16 as usize) * 8);
     let dst_bucket = (mem.r16(dst_cell + 2) as u16).wrapping_mul(4);
-    let dst_actor = mem.r_far(mem.r_far(seg40ac(0xe)).wrapping_add(usize::from(dst_bucket)));
+    let dst_actor = mem.r_far(
+        mem.r_far(seg40ac(0xe))
+            .wrapping_add(usize::from(dst_bucket)),
+    );
     if dst_actor == 0 {
         return 0;
     }
@@ -4374,7 +4305,16 @@ pub fn sub_05071(
 }
 
 /// Shared Bresenham-style step used by [`sub_05071`] / [`sub_052f8`].
-fn los_step(mode: i16, row: &mut i16, col: &mut i16, sx: i16, sy: i16, abs_r: i16, abs_c: i16, cross: i16) {
+fn los_step(
+    mode: i16,
+    row: &mut i16,
+    col: &mut i16,
+    sx: i16,
+    sy: i16,
+    abs_r: i16,
+    abs_c: i16,
+    cross: i16,
+) {
     match mode {
         1 => {
             *row = row.wrapping_add(sx);
@@ -4488,14 +4428,20 @@ pub fn sub_052f8(mem: &mut Mem, actor_off: u16, actor_seg: u16, dst_row: i16, ds
 
         // Object list via cell+4 / 40ac:0x12 — block on 0x45c unless skip.
         let obj_bucket = (mem.r16(cell + 4) as u16).wrapping_mul(4);
-        let obj_head = mem.r_far(mem.r_far(seg40ac(0x12)).wrapping_add(usize::from(obj_bucket)));
+        let obj_head = mem.r_far(
+            mem.r_far(seg40ac(0x12))
+                .wrapping_add(usize::from(obj_bucket)),
+        );
         if sub_6818(mem, obj_head, 0x45c) != 0 && !skip_block {
             return if dr == 0 && dc == 0 { 1 } else { 0 };
         }
 
         // Terrain chain via cell+0 / 40ac:0xa
         let terr_bucket = (mem.r16(cell) as u16).wrapping_mul(4);
-        let mut cur = mem.r_far(mem.r_far(seg40ac(0xa)).wrapping_add(usize::from(terr_bucket)));
+        let mut cur = mem.r_far(
+            mem.r_far(seg40ac(0xa))
+                .wrapping_add(usize::from(terr_bucket)),
+        );
         while cur != 0 {
             let nested = mem.r_far(cur + 0x14);
             if sub_6818(mem, nested, 0x45c) != 0 {
@@ -4611,10 +4557,8 @@ pub fn sub_08de5(mem: &mut Mem, row: i16, col: i16) -> i16 {
                     }
                     loop {
                         let bx = (dir as u16).wrapping_mul(2);
-                        let nc = (mem.r16(seg4057(0x10 + usize::from(bx))) as i16)
-                            .wrapping_add(cc);
-                        let nr = (mem.r16(seg4057(0x24 + usize::from(bx))) as i16)
-                            .wrapping_add(rr);
+                        let nc = (mem.r16(seg4057(0x10 + usize::from(bx))) as i16).wrapping_add(cc);
+                        let nr = (mem.r16(seg4057(0x24 + usize::from(bx))) as i16).wrapping_add(rr);
                         if sub_09854(nr, nc) != 0 {
                             sub_0b9b3(mem, nr, nc);
                             break;
@@ -4701,7 +4645,6 @@ pub fn sub_0fc12(mem: &mut Mem, row_ptr: usize, col_ptr: usize) -> usize {
     }
 }
 
-
 /// `0x77eb` message display — platform/UI; Mem parity treats it as a no-op.
 #[inline]
 fn msg_77eb(_mem: &mut Mem) {}
@@ -4758,13 +4701,7 @@ pub fn sub_33785(mem: &mut Mem, act_off: u16, act_seg: u16, oth_off: u16, oth_se
 
 /// `0x22ffc` — compare actor `+0x27/+0x28` vs current; message and optionally
 /// near-call `0x2ec9`. Fixtures keep the `2ec9` path unreachable. Returns 0.
-pub fn sub_22ffc(
-    mem: &mut Mem,
-    act_off: u16,
-    act_seg: u16,
-    _oth_off: u16,
-    _oth_seg: u16,
-) -> i16 {
+pub fn sub_22ffc(mem: &mut Mem, act_off: u16, act_seg: u16, _oth_off: u16, _oth_seg: u16) -> i16 {
     let actor = far_flat(act_off, act_seg);
     let kind = mem.r8(actor + 0x27);
     let special = matches!(kind, 3 | 5 | 6 | 9);
@@ -4815,23 +4752,14 @@ pub fn sub_25639(mem: &mut Mem, act_off: u16, act_seg: u16, oth_off: u16, oth_se
 /// `0x0ee97` — walk a child chain looking for a 13-long run of type-table
 /// entries matching `40ae:3e2d` then `40ae:4150` with `+0xf==7`. Messages and
 /// returns 0 on success; else 0. Args: unused far, node far (`bp+0xa`).
-pub fn sub_0ee97(
-    mem: &mut Mem,
-    _u_off: u16,
-    _u_seg: u16,
-    node_off: u16,
-    node_seg: u16,
-) -> i16 {
+pub fn sub_0ee97(mem: &mut Mem, _u_off: u16, _u_seg: u16, node_off: u16, node_seg: u16) -> i16 {
     let mut cur = far_flat(node_off, node_seg);
     let cat = u16::from(mem.r8(cur + 0x13));
     let slot = 0x40ae * 16 + 0x4187 + usize::from(cat.wrapping_mul(4));
     let entry_off = mem.r16(slot);
     let entry_seg = mem.r16(slot + 2);
     let idx = u16::from(mem.r8(cur + 0x12));
-    let entry = far_flat(
-        entry_off.wrapping_add(idx.wrapping_mul(0xb)),
-        entry_seg,
-    );
+    let entry = far_flat(entry_off.wrapping_add(idx.wrapping_mul(0xb)), entry_seg);
     let want = far_flat(0x3e2d, 0x40ae);
     if entry != want || mem.r8(cur + 0xf) != 7 {
         return 0;
@@ -4850,10 +4778,7 @@ pub fn sub_0ee97(
         let entry_off = mem.r16(slot);
         let entry_seg = mem.r16(slot + 2);
         let idx = u16::from(mem.r8(cur + 0x12));
-        let entry = far_flat(
-            entry_off.wrapping_add(idx.wrapping_mul(0xb)),
-            entry_seg,
-        );
+        let entry = far_flat(entry_off.wrapping_add(idx.wrapping_mul(0xb)), entry_seg);
         let want2 = far_flat(0x4150, 0x40ae);
         if entry != want2 || mem.r8(cur + 0xf) != 7 {
             return 0;
@@ -4912,13 +4837,7 @@ pub fn sub_2cf79(mem: &mut Mem, obj_off: u16, obj_seg: u16) -> i16 {
 /// `0x2452a` — look up actor at poison-child coords; if null, message and
 /// return 0. Non-null path calls `0x247b2` (not Mem-ported); fixtures keep
 /// the actor bucket empty.
-pub fn sub_2452a(
-    mem: &mut Mem,
-    child_off: u16,
-    child_seg: u16,
-    _a: u16,
-    _b: u16,
-) -> i16 {
+pub fn sub_2452a(mem: &mut Mem, child_off: u16, child_seg: u16, _a: u16, _b: u16) -> i16 {
     let child = far_flat(child_off, child_seg);
     let row = i16::from(mem.r8(child + 0xd));
     let col = i16::from(mem.r8(child + 0xe));

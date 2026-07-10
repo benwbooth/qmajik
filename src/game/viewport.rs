@@ -105,7 +105,8 @@ pub const VIEWPORT_FOLLOW_ORIGIN_Y_BIAS: i16 = 8;
 /// callee returned 0): write `4057:0x114`/`0x116` from object map bytes
 /// `+0x2b`/`+0x2c` minus the biases above, then clamp. Returns `(left, top)`.
 pub fn viewport_origin_from_actor(object_map_x: u8, object_map_y: u8) -> (i16, i16) {
-    let left = clamp_viewport_left((object_map_x as i16).wrapping_sub(VIEWPORT_FOLLOW_ORIGIN_X_BIAS));
+    let left =
+        clamp_viewport_left((object_map_x as i16).wrapping_sub(VIEWPORT_FOLLOW_ORIGIN_X_BIAS));
     let top = clamp_viewport_top((object_map_y as i16).wrapping_sub(VIEWPORT_FOLLOW_ORIGIN_Y_BIAS));
     (left, top)
 }

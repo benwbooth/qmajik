@@ -388,11 +388,8 @@ pub fn resolve_tile_display_code(
     }
 
     if let (Some(glyph), Some(flags)) = (input.empty_object_glyph, input.empty_object_flags_2d) {
-        let gated = flags & 0x20 != 0
-            && input
-                .actor_flags_2d
-                .map(|f| f & 0x40 == 0)
-                .unwrap_or(true);
+        let gated =
+            flags & 0x20 != 0 && input.actor_flags_2d.map(|f| f & 0x40 == 0).unwrap_or(true);
         let mut si = if gated { 0u16 } else { u16::from(glyph) };
         if let Some(nested) = input.empty_object_nested_display_code {
             if si != 0 {
@@ -1147,7 +1144,10 @@ mod tests {
         );
         assert_eq!(slots[1], Some(20));
         assert!(mark_aux_dirty(&mut map, pos));
-        assert_ne!(map.aux_cells()[GameMap::tile_index(pos).unwrap()].flags & AUX_FLAG_01, 0);
+        assert_ne!(
+            map.aux_cells()[GameMap::tile_index(pos).unwrap()].flags & AUX_FLAG_01,
+            0
+        );
     }
 
     #[test]

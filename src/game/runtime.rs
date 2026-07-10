@@ -65,16 +65,16 @@ use crate::game::map::{GameMap, Position, MAP_HEIGHT, MAP_WIDTH};
 use crate::game::mapgen::{generate_level, line_of_sight_with_extra_block, passable, HARD_WALL};
 use crate::game::monsters::{MonsterVariant, MONSTER_FAMILIES};
 use crate::game::movement::{
-    actor_direction_toward_target, calculate_carried_load_score,
-    finish_blocked_direct_actor_movement, finish_current_actor_occupied_actor_interaction,
-    finish_successful_direct_actor_movement, plan_actor_tile_entry,
-    plan_airborne_actor_push_off_gate, plan_directional_actor_step, plan_encumbrance_collapse_gate,
-    plan_occupied_actor_movement_gate, clamp_stat_recovery, plan_actor_flagged_update,
-    actor_proximity_gate, plan_asleep_wake_attempt, stat_recovery_delta,
-    stat_recovery_roll_continues, ActorEquipmentLoadout, AsleepWakeAttempt,
-    ActorFlaggedUpdateDecision, ActorMapPosition, ActorStatusFlags30, ActorTileEntryDecision,
-    ActorTileEntryObjectRecord, ActorTurnDelay, AirbornePushOffDecision, AirbornePushOffMessage,
-    CarriedLoadItemRecord, CurrentActorOccupiedActorInteractionContext, EncumbranceCollapseMessage,
+    actor_direction_toward_target, actor_proximity_gate, calculate_carried_load_score,
+    clamp_stat_recovery, finish_blocked_direct_actor_movement,
+    finish_current_actor_occupied_actor_interaction, finish_successful_direct_actor_movement,
+    plan_actor_flagged_update, plan_actor_tile_entry, plan_airborne_actor_push_off_gate,
+    plan_asleep_wake_attempt, plan_directional_actor_step, plan_encumbrance_collapse_gate,
+    plan_occupied_actor_movement_gate, stat_recovery_delta, stat_recovery_roll_continues,
+    ActorEquipmentLoadout, ActorFlaggedUpdateDecision, ActorMapPosition, ActorStatusFlags30,
+    ActorTileEntryDecision, ActorTileEntryObjectRecord, ActorTurnDelay, AirbornePushOffDecision,
+    AirbornePushOffMessage, AsleepWakeAttempt, CarriedLoadItemRecord,
+    CurrentActorOccupiedActorInteractionContext, EncumbranceCollapseMessage,
     EncumbranceMovementDecision, OccupiedActorMovementContext, OccupiedActorMovementMessage,
     ACTOR_FLAGGED_UPDATE_FLAG, CARRIED_LOAD_EFFECT_SCORE_CODE, EQUIPMENT_LOAD_SLOT_COUNT,
     ITEM_WEIGHT_EFFECT_CODE, PHYSICAL_CAPACITY_EFFECT_SCORE_CODE,
@@ -3279,8 +3279,8 @@ impl Game {
                 source_actor: self.player,
                 status_child_record_id: record_id,
                 decrement: 0,
-                    reschedule_interval: 0,
-                });
+                reschedule_interval: 0,
+            });
             let sense = descriptor.status_name.unwrap_or("");
             message.push_str("  ");
             message.push_str(&format!("you are sensitive to {sense}"));
@@ -3816,8 +3816,8 @@ impl Game {
                 source_actor: target,
                 status_child_record_id: record_id,
                 decrement: 0,
-                    reschedule_interval: 0,
-                });
+                reschedule_interval: 0,
+            });
         }
         if target == self.player {
             format!("{STATUS_APPLIED_TO_YOU_PREFIX}{name}")
@@ -4058,8 +4058,8 @@ impl Game {
             source_actor: victim,
             status_child_record_id: record_id,
             decrement: 0,
-                    reschedule_interval: 0,
-                });
+            reschedule_interval: 0,
+        });
         format!("{announcement}  the {victim_name} obeys!")
     }
 
@@ -5032,9 +5032,7 @@ impl Game {
             // cb21 (`0x22063`) / cb25 (`0x23A53`): illumination — attach a
             // light-aura child (code 0x3f0, callback 115). Original deals no
             // damage; magnitude is `(m/10+1)*25`.
-            ADVENTURE_EFFECT_CALLBACK_LIGHT_BURST_SELECTOR | 21 => {
-                self.effect_light_aura_scroll(m)
-            }
+            ADVENTURE_EFFECT_CALLBACK_LIGHT_BURST_SELECTOR | 21 => self.effect_light_aura_scroll(m),
             35 => self.effect_spell_bolt(die, m), // cb35 elemental bolt
             36 => self.effect_spell_hex(die, m),  // cb36 hex/curse
             84 => self.effect_spell_steal(),      // cb84 thief steal
@@ -8307,8 +8305,8 @@ impl Game {
             source_actor: self.player,
             status_child_record_id: record_id,
             decrement: 0,
-                    reschedule_interval: 0,
-                });
+            reschedule_interval: 0,
+        });
         "you see the light".to_string()
     }
 
@@ -9141,8 +9139,8 @@ impl Game {
                         source_actor: defender,
                         status_child_record_id: record_id,
                         decrement: 0,
-                    reschedule_interval: 0,
-                });
+                        reschedule_interval: 0,
+                    });
                     weapon_messages.push(if defender_is_player {
                         "you are poisoned".to_string()
                     } else {
@@ -11201,13 +11199,7 @@ impl Game {
     /// (honoring source `+0x2d & 0x8` bypass), destination actor present, and
     /// destination score ≥ `100 - source_line_of_sight`. Returns the destination
     /// actor index, or `None` when the probe fails.
-    pub fn actor_line_of_sight_probe(
-        &self,
-        sx: i32,
-        sy: i32,
-        dx: i32,
-        dy: i32,
-    ) -> Option<usize> {
+    pub fn actor_line_of_sight_probe(&self, sx: i32, sy: i32, dx: i32, dy: i32) -> Option<usize> {
         let source = self.actor_at(sx, sy)?;
         let src = &self.actors[source];
         if src.status_flags & 0x80 != 0 {
@@ -11426,7 +11418,8 @@ mod tests {
         let (px, py) = (game.player().x as i32, game.player().y as i32);
         let mx = px + 2;
         let my = py;
-        game.map.set_tile_word6(Position::new(mx as u16, my as u16), FLOOR);
+        game.map
+            .set_tile_word6(Position::new(mx as u16, my as u16), FLOOR);
         game.map
             .set_tile_word6(Position::new((mx - 1) as u16, my as u16), FLOOR);
         let mut monster = ActorRecord::at(mx as u8, my as u8, CREATURE_ACTOR_TYPE);
@@ -11450,10 +11443,7 @@ mod tests {
         });
         game.actors.push(monster);
         let monster_index = game.actors.len() - 1;
-        let before = (
-            game.actors[monster_index].x,
-            game.actors[monster_index].y,
-        );
+        let before = (game.actors[monster_index].x, game.actors[monster_index].y);
         // Multiple seeds: charm activation is gated by one_to(20).
         let mut stepped = false;
         for seed in 1..80u32 {
@@ -11461,10 +11451,7 @@ mod tests {
             game.actors[monster_index].x = before.0;
             game.actors[monster_index].y = before.1;
             let _ = game.creature_act(monster_index);
-            let after = (
-                game.actors[monster_index].x,
-                game.actors[monster_index].y,
-            );
+            let after = (game.actors[monster_index].x, game.actors[monster_index].y);
             if after != before {
                 stepped = true;
                 break;
@@ -11524,7 +11511,8 @@ mod tests {
         let (px, py) = (game.player().x as i32, game.player().y as i32);
         let tx = px + 1;
         let ty = py;
-        game.map.set_tile_word6(Position::new(tx as u16, ty as u16), FLOOR);
+        game.map
+            .set_tile_word6(Position::new(tx as u16, ty as u16), FLOOR);
         let mut ward = Item::from_definition(1, 0, ITEM_GROUPS[1][0], 1);
         ward.child_effects.push(StackableItemChildEffectRecord {
             next_child_effect_record: None,
@@ -11567,7 +11555,10 @@ mod tests {
         assert!(aura.is_some(), "light-aura child must be attached");
         assert_eq!(aura.unwrap().magnitude, (20 / 10 + 1) * 25);
         for (i, hp) in hp_before.iter().enumerate() {
-            assert_eq!(game.actors[i].hit_points, *hp, "no damage from light scroll");
+            assert_eq!(
+                game.actors[i].hit_points, *hp,
+                "no damage from light scroll"
+            );
         }
     }
 
@@ -11587,7 +11578,10 @@ mod tests {
             .iter()
             .enumerate()
             .flat_map(|(kind, group)| {
-                group.iter().enumerate().map(move |(variant, def)| (kind, variant, *def))
+                group
+                    .iter()
+                    .enumerate()
+                    .map(move |(variant, def)| (kind, variant, *def))
             })
             .find(|(_, _, def)| def.use_kind == ItemUse::Wield && def.combat_value > 0)
             .expect("wieldable weapon");
@@ -11607,8 +11601,10 @@ mod tests {
         let (px, py) = (game.player().x as i32, game.player().y as i32);
         assert!(game.line_of_sight(px, py, px, py));
         // Wall between viewer and far cell should block.
-        game.map.set_tile_word6(Position::new((px + 1) as u16, py as u16), HARD_WALL);
-        game.map.set_tile_word6(Position::new((px + 2) as u16, py as u16), FLOOR);
+        game.map
+            .set_tile_word6(Position::new((px + 1) as u16, py as u16), HARD_WALL);
+        game.map
+            .set_tile_word6(Position::new((px + 2) as u16, py as u16), FLOOR);
         assert!(!game.line_of_sight(px, py, px + 2, py));
         // Destination wall itself remains visible.
         assert!(game.line_of_sight(px, py, px + 1, py));
@@ -11644,7 +11640,8 @@ mod tests {
         // Place a monster adjacent, aiming at the player tile.
         let mx = px + 1;
         let my = py;
-        game.map.set_tile_word6(Position::new(mx as u16, my as u16), FLOOR);
+        game.map
+            .set_tile_word6(Position::new(mx as u16, my as u16), FLOOR);
         let mut monster = ActorRecord::at(mx as u8, my as u8, CREATURE_ACTOR_TYPE);
         monster.move_delay = 5;
         monster.active_target_record_index = Some(game.player);
@@ -11653,7 +11650,10 @@ mod tests {
         let outcome = game.try_move_actor_in_direction(monster_index, Direction::Left);
         assert!(!outcome.moved);
         assert_eq!(
-            (game.actors[monster_index].x as i32, game.actors[monster_index].y as i32),
+            (
+                game.actors[monster_index].x as i32,
+                game.actors[monster_index].y as i32
+            ),
             (mx, my)
         );
     }
@@ -11731,6 +11731,16 @@ mod tests {
             .find(|&(dx, dy)| game.tile_enterable(px + dx, py + dy))
     }
 
+    /// A generated level with every populate-spawned actor removed, so a test's
+    /// pushed creature is deterministically `actors[1]` regardless of how the
+    /// level generator's RNG consumption evolves. Scenario tests that stage
+    /// their own single creature must use this instead of `Game::new_level`.
+    fn lone_level(seed: u32) -> Game {
+        let mut game = Game::new_level(seed);
+        game.actors.truncate(game.player + 1);
+        game
+    }
+
     fn open_position_for_direction(game: &Game, direction: Direction) -> Option<(i32, i32)> {
         let delta = direction.map_delta();
         for y in 1..(MAP_HEIGHT as i32 - 1) {
@@ -11802,7 +11812,7 @@ mod tests {
 
     #[test]
     fn bump_attack_eventually_slays_adjacent_creature() {
-        let mut game = Game::new_level(0x1234);
+        let mut game = lone_level(0x1234);
         let (dx, dy) = open_dir(&game).expect("an open neighbour");
         let (px, py) = (game.player().x as i32, game.player().y as i32);
         // A 1-hp creature on the target tile; any connecting hit kills it.
@@ -12174,18 +12184,9 @@ mod tests {
 
     #[test]
     fn plan_item_quantity_collective_word_matches_0d5f5_roll_thresholds() {
-        assert_eq!(
-            plan_item_quantity_collective_word(0x14, 0x3c),
-            "bunch of"
-        );
-        assert_eq!(
-            plan_item_quantity_collective_word(0x15, 0x14),
-            "group of"
-        );
-        assert_eq!(
-            plan_item_quantity_collective_word(0x15, 0x15),
-            "pile of"
-        );
+        assert_eq!(plan_item_quantity_collective_word(0x14, 0x3c), "bunch of");
+        assert_eq!(plan_item_quantity_collective_word(0x15, 0x14), "group of");
+        assert_eq!(plan_item_quantity_collective_word(0x15, 0x15), "pile of");
         assert_eq!(
             ITEM_QUANTITY_COLLECTIVE_ROLL_LIMIT, 0x3c,
             "original rolls one_to(0x3c)"
@@ -14148,7 +14149,7 @@ mod tests {
 
     #[test]
     fn hex_sets_timed_hallucination_child_not_attack_debuff() {
-        let mut game = Game::new_level(0x1234);
+        let mut game = lone_level(0x1234);
         let (dx, dy) = open_dir(&game).expect("an open neighbour");
         let (px, py) = (game.player().x as i32, game.player().y as i32);
         game.actors[game.player].save_stat = 20;
@@ -14210,14 +14211,14 @@ mod tests {
                 source_actor: 1,
                 status_child_record_id: effect.record_id,
                 decrement: 0,
-                    reschedule_interval: 0,
-                }]
+                reschedule_interval: 0,
+            }]
         );
     }
 
     #[test]
     fn cb36_charm_descriptor_uses_effect_code_and_charmed_callback() {
-        let mut game = Game::new_level(0x1234);
+        let mut game = lone_level(0x1234);
         let (dx, dy) = open_dir(&game).expect("an open neighbour");
         let (px, py) = (game.player().x as i32, game.player().y as i32);
         game.actors[game.player].save_stat = 20;
@@ -14261,14 +14262,14 @@ mod tests {
                 source_actor: 1,
                 status_child_record_id: effect.record_id,
                 decrement: 0,
-                    reschedule_interval: 0,
-                }]
+                reschedule_interval: 0,
+            }]
         );
     }
 
     #[test]
     fn cb36_no_duplicate_child_returns_before_status_and_damage_tail() {
-        let mut game = Game::new_level(0x1234);
+        let mut game = lone_level(0x1234);
         let (dx, dy) = open_dir(&game).expect("an open neighbour");
         let (px, py) = (game.player().x as i32, game.player().y as i32);
         let mut c = ActorRecord::at((px + dx) as u8, (py + dy) as u8, CREATURE_ACTOR_TYPE);
@@ -14757,7 +14758,7 @@ mod tests {
 
     #[test]
     fn hallucination_bit_without_selector_keeps_delay_fallback() {
-        let mut game = Game::new_level(0x1234);
+        let mut game = lone_level(0x1234);
         let (dx, dy) = open_dir(&game).expect("an open neighbour");
         let (px, py) = (game.player().x as i32, game.player().y as i32);
         let mut c = ActorRecord::at((px + dx) as u8, (py + dy) as u8, CREATURE_ACTOR_TYPE);
@@ -14779,7 +14780,7 @@ mod tests {
 
     #[test]
     fn selector_80_target_refresh_updates_child_links_without_spending_turn() {
-        let mut game = Game::new_level(0x1234);
+        let mut game = lone_level(0x1234);
         let mut c = ActorRecord::at(game.player().x, game.player().y, CREATURE_ACTOR_TYPE);
         c.child_effects.push(ChildEffect {
             kind: COMMAND_CONFUSION_CHILD_EFFECT_KIND,
@@ -14829,7 +14830,7 @@ mod tests {
 
     #[test]
     fn selector_80_activation_miss_leaves_actor_for_normal_turn() {
-        let mut game = Game::new_level(0x1234);
+        let mut game = lone_level(0x1234);
         let (px, py) = (game.player().x, game.player().y);
         let mut c = ActorRecord::at(px, py, CREATURE_ACTOR_TYPE);
         c.child_effects.push(ChildEffect {
@@ -14867,7 +14868,7 @@ mod tests {
 
     #[test]
     fn selector_80_creature_turn_random_steps_on_trigger() {
-        let mut game = Game::new_level(0x1234);
+        let mut game = lone_level(0x1234);
         let direction = Direction::DownRight;
         let (x, y) = open_position_for_direction(&game, direction).expect("open down-right step");
         let delta = direction.map_delta();
@@ -15209,7 +15210,10 @@ mod tests {
                 break;
             }
         }
-        assert!(fired, "lich should cast at mid-range with LOS on some seeds");
+        assert!(
+            fired,
+            "lich should cast at mid-range with LOS on some seeds"
+        );
     }
 
     #[test]
@@ -15932,7 +15936,7 @@ mod tests {
 
     #[test]
     fn selector_78_cure_blindness_monster_path_preserves_other_status_flags() {
-        let mut game = Game::new_level(0x1234);
+        let mut game = lone_level(0x1234);
         let mut c = ActorRecord::at(game.player().x, game.player().y, CREATURE_ACTOR_TYPE);
         c.status_flags = ACTOR_STATUS_BLIND | 0x20;
         game.actors.push(c);
@@ -15945,7 +15949,7 @@ mod tests {
 
     #[test]
     fn selector_93_fear_attaches_running_away_child_effect() {
-        let mut game = Game::new_level(0x1234);
+        let mut game = lone_level(0x1234);
         let (dx, dy) = open_dir(&game).expect("an open neighbour");
         let direction = Direction::from_delta(dx as i16, dy as i16).expect("keypad direction");
         let (px, py) = (game.player().x as i32, game.player().y as i32);
@@ -15973,7 +15977,7 @@ mod tests {
 
     #[test]
     fn selector_93_fear_resisted_by_stronger_gated_actor() {
-        let mut game = Game::new_level(0x1234);
+        let mut game = lone_level(0x1234);
         let (dx, dy) = open_dir(&game).expect("an open neighbour");
         let (px, py) = (game.player().x as i32, game.player().y as i32);
         game.actors[game.player].save_stat = 10;
@@ -16011,7 +16015,7 @@ mod tests {
 
     #[test]
     fn selector_66_visible_monster_regenerates_with_original_message_gate() {
-        let mut game = Game::new_level(0x1234);
+        let mut game = lone_level(0x1234);
         let (dx, dy) = open_dir(&game).expect("an open neighbour");
         let (px, py) = (game.player().x as i32, game.player().y as i32);
         let mut c = ActorRecord::at((px + dx) as u8, (py + dy) as u8, CREATURE_ACTOR_TYPE);
@@ -16150,7 +16154,7 @@ mod tests {
 
     #[test]
     fn selector_140_running_away_status_moves_then_recovers() {
-        let mut game = Game::new_level(0x1234);
+        let mut game = lone_level(0x1234);
         let direction = Direction::Right;
         let (x, y) = open_position_for_direction(&game, direction).expect("open right step");
         let delta = direction.map_delta();
@@ -16189,7 +16193,7 @@ mod tests {
 
     #[test]
     fn selector_140_creature_turn_runs_instead_of_meleeing() {
-        let mut game = Game::new_level(0x1234);
+        let mut game = lone_level(0x1234);
         let (dx, dy, direction) =
             open_player_adjacent_runaway_direction(&game).expect("open adjacent fleeing lane");
         let (px, py) = (game.player().x as i32, game.player().y as i32);
@@ -16237,7 +16241,7 @@ mod tests {
 
     #[test]
     fn selector_143_timed_status_decay_uses_original_divisor() {
-        let mut game = Game::new_level(0x1234);
+        let mut game = lone_level(0x1234);
         let mut c = ActorRecord::at(game.player().x, game.player().y, CREATURE_ACTOR_TYPE);
         c.child_effects.push(ChildEffect {
             kind: 0x003c,

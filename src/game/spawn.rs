@@ -1171,7 +1171,9 @@ where
     // `bp-0x1c` is both the seed budget and the loop attempt limit.
     let seed_budget = encounter_actor_generation_attempt_limit(depth_arg, famine);
     let initial_kind = if mode == 1 {
-        Some(roll_initial_encounter_actor_kind_excluding_reserved(one_to_limit))
+        Some(roll_initial_encounter_actor_kind_excluding_reserved(
+            one_to_limit,
+        ))
     } else {
         None
     };
@@ -2295,10 +2297,7 @@ pub fn plan_empty_tile_encounter_placement(
         }),
         placement: Some(encounter_actor_placement_call(
             0,
-            EncounterActorMapPosition {
-                x: map_x,
-                y: map_y,
-            },
+            EncounterActorMapPosition { x: map_x, y: map_y },
         )),
     }
 }
@@ -2313,10 +2312,7 @@ pub const ENCOUNTER_FILL_ACTOR_LIST_CAPACITY: i16 = 0x32;
 /// The original counts the global actor list (`4057:013f`), computes
 /// `remaining = 0x32 - count`, then takes `min(depth / 6, remaining)` with
 /// toward-zero idiv. A non-positive result skips the fill loop.
-pub fn plan_encounter_fill_count_from_negative_arg(
-    depth_arg: i16,
-    actor_list_length: i16,
-) -> i16 {
+pub fn plan_encounter_fill_count_from_negative_arg(depth_arg: i16, actor_list_length: i16) -> i16 {
     let remaining = ENCOUNTER_FILL_ACTOR_LIST_CAPACITY.wrapping_sub(actor_list_length);
     let from_depth = depth_arg / 6;
     let count = if from_depth < remaining {
@@ -3685,9 +3681,8 @@ mod tests {
         assert_eq!(famine.attempt_limit, 0x14);
 
         let mut rolls = [2u16, 7].into_iter();
-        let with_kind = plan_encounter_actor_generation_setup(5, 1, false, |_| {
-            rolls.next().unwrap_or(7)
-        });
+        let with_kind =
+            plan_encounter_actor_generation_setup(5, 1, false, |_| rolls.next().unwrap_or(7));
         assert!(with_kind.initial_kind.is_some());
         assert_eq!(with_kind.initial_kind.unwrap().actor_kind, 6); // 7-1
     }
@@ -7920,14 +7915,11 @@ mod tests {
     #[test]
     fn plan_actor_service_alternate_equipment_spawn_matches_11de2() {
         assert!(plan_actor_service_alternate_equipment_spawn(10, 0x33, 1).is_none());
-        let plan = plan_actor_service_alternate_equipment_spawn(10, 0x32, 1)
-            .expect("gate roll < 0x33");
+        let plan =
+            plan_actor_service_alternate_equipment_spawn(10, 0x32, 1).expect("gate roll < 0x33");
         assert_eq!(plan.family_selector_arg_06, -1);
         assert_eq!(plan.category_index_arg_08, 2);
-        assert_eq!(
-            plan_actor_service_equipment_attach_magnitude(10),
-            4
-        );
+        assert_eq!(plan_actor_service_equipment_attach_magnitude(10), 4);
         assert_eq!(plan_actor_service_equipment_attach_magnitude(2), 1);
     }
 }

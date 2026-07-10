@@ -191,7 +191,8 @@ pub fn dispatch(name: &str, a: &[u64]) -> Vec<u64> {
                 a[4] as i16,
                 a[5] as i16,
             );
-            let hit = crate::game::viewport::viewport_contains_map_tile(vp, a[0] as i16, a[1] as i16);
+            let hit =
+                crate::game::viewport::viewport_contains_map_tile(vp, a[0] as i16, a[1] as i16);
             vec![u64::from(hit)]
         }
         // Adventure-object viewport predicate (`0x05bb1`): same window check on
@@ -204,9 +205,7 @@ pub fn dispatch(name: &str, a: &[u64]) -> Vec<u64> {
                 a[5] as i16,
             );
             let hit = crate::game::viewport::viewport_contains_adventure_object(
-                vp,
-                a[0] as u8,
-                a[1] as u8,
+                vp, a[0] as u8, a[1] as u8,
             );
             vec![u64::from(hit)]
         }
@@ -216,9 +215,8 @@ pub fn dispatch(name: &str, a: &[u64]) -> Vec<u64> {
         "plan_random_step" => {
             let should_move = a[0] != 0;
             let mut rng = Rng::new(a[1] as u32);
-            let plan = crate::game::movement::plan_random_step_movement(should_move, || {
-                rng.one_to(9)
-            });
+            let plan =
+                crate::game::movement::plan_random_step_movement(should_move, || rng.one_to(9));
             let dir = plan
                 .direct_movement_call
                 .map(|c| c.keypad_direction)
@@ -243,8 +241,10 @@ pub fn dispatch(name: &str, a: &[u64]) -> Vec<u64> {
         }
         // Centered roll (`0x07a8d`): (base, range, raw) -> centered value.
         "centered_roll" => {
-            vec![crate::game::rng::centered_roll(a[0] as i16, a[1] as i16, a[2] as u16) as u16
-                as u64]
+            vec![
+                crate::game::rng::centered_roll(a[0] as i16, a[1] as i16, a[2] as u16) as u16
+                    as u64,
+            ]
         }
         // In-place text scramble (`0x0decf`): (seed, then bytes..., 0 terminator
         // implied by arg count). Returns (0, new_seed, scrambled bytes...).
@@ -254,7 +254,11 @@ pub fn dispatch(name: &str, a: &[u64]) -> Vec<u64> {
             buf.push(0);
             crate::game::rng::scramble_text_in_place(&mut buf, || rng.next_raw());
             let mut out = vec![0u64, rng.state() as u64];
-            out.extend(buf.iter().take(buf.len().saturating_sub(1)).map(|&b| b as u64));
+            out.extend(
+                buf.iter()
+                    .take(buf.len().saturating_sub(1))
+                    .map(|&b| b as u64),
+            );
             out
         }
         // Project+clamp map target (`0x2d8e4`): (base_x, base_y, dx, dy, scale)
@@ -418,7 +422,10 @@ pub fn dispatch(name: &str, a: &[u64]) -> Vec<u64> {
                 a[1] != 0,
                 a[2] as u16,
             );
-            vec![u64::from(matches!(gate, PairedRecordSentinelGate::EarlyReturn))]
+            vec![u64::from(matches!(
+                gate,
+                PairedRecordSentinelGate::EarlyReturn
+            ))]
         }
         // Multi-category spawn planner (`0x0e73c`): (requested_count, seed,
         // then category_count table of 8 words) -> (n, n×(cat,var), new_seed).
@@ -456,21 +463,14 @@ pub fn dispatch(name: &str, a: &[u64]) -> Vec<u64> {
         // (flag30, byte28, ax, ay, px, py) -> 1 if past early skip.
         "actor_proximity_gate" => {
             vec![u64::from(crate::game::movement::actor_proximity_gate(
-                a[0] as u8,
-                a[1] as u8,
-                a[2] as u8,
-                a[3] as u8,
-                a[4] as u8,
-                a[5] as u8,
+                a[0] as u8, a[1] as u8, a[2] as u8, a[3] as u8, a[4] as u8, a[5] as u8,
             ))]
         }
         // Viewport follow origin (`0x0570a` invisible path):
         // (object_x, object_y) -> (left, top) after bias+clamp.
         "viewport_origin_from_actor" => {
-            let (left, top) = crate::game::viewport::viewport_origin_from_actor(
-                a[0] as u8,
-                a[1] as u8,
-            );
+            let (left, top) =
+                crate::game::viewport::viewport_origin_from_actor(a[0] as u8, a[1] as u8);
             vec![left as u16 as u64, top as u16 as u64]
         }
         // Spawn depth budget (`0x1214b` head): (depth) -> budget.
@@ -553,16 +553,18 @@ pub fn dispatch(name: &str, a: &[u64]) -> Vec<u64> {
         // Score-word ×10 scale (`0x22063` / `0x22123`):
         // (is_player, word12) -> scaled.
         "scale_actor_score_word_x10_if_not_player" => {
-            vec![crate::game::movement::scale_actor_score_word_x10_if_not_player(
-                a[0] != 0,
-                a[1] as u16,
-            ) as u64]
+            vec![
+                crate::game::movement::scale_actor_score_word_x10_if_not_player(
+                    a[0] != 0,
+                    a[1] as u16,
+                ) as u64,
+            ]
         }
         // Actor-class damage path (`0x21f41` head): (byte27) -> 1 if damage path.
         "actor_class_takes_damage_path" => {
-            vec![u64::from(crate::game::movement::actor_class_takes_damage_path(
-                a[0] as u8,
-            ))]
+            vec![u64::from(
+                crate::game::movement::actor_class_takes_damage_path(a[0] as u8),
+            )]
         }
         // Paired-charge sentinel (`0x30101` head):
         // (paired_word_0c, actor_flags_2d) -> 1 if continues.
@@ -581,8 +583,7 @@ pub fn dispatch(name: &str, a: &[u64]) -> Vec<u64> {
         }
         // Linked-item damage (`0x2e355` formula): (byte_2a, linked_word12) -> dmg.
         "linked_item_damage" => {
-            vec![crate::game::movement::linked_item_damage(a[0] as u8, a[1] as u16)
-                as u16 as u64]
+            vec![crate::game::movement::linked_item_damage(a[0] as u8, a[1] as u16) as u16 as u64]
         }
         // Mapgen branch picker (`0x0ade3` head): (seed) -> (branch, new_seed)
         // branch 0=famine, 1=region, 2=large.
@@ -600,9 +601,9 @@ pub fn dispatch(name: &str, a: &[u64]) -> Vec<u64> {
         }
         // Terrain code-3 rewrite gate (`0x31fef`): (word6) -> 1 if continues.
         "terrain_code3_rewrite_continues" => {
-            vec![u64::from(crate::game::movement::terrain_code3_rewrite_continues(
-                a[0] as u16,
-            ))]
+            vec![u64::from(
+                crate::game::movement::terrain_code3_rewrite_continues(a[0] as u16),
+            )]
         }
         // Terrain code-3 spawn roll (`0x31fef`): (seed) -> (spawn, new_seed).
         "terrain_code3_spawn_triggers" => {
@@ -612,14 +613,13 @@ pub fn dispatch(name: &str, a: &[u64]) -> Vec<u64> {
         }
         // Service score-word range (`0x1cac1`): (word12) -> 1 if in range.
         "service_score_word_in_range" => {
-            vec![u64::from(crate::game::movement::service_score_word_in_range(
-                a[0] as i16,
-            ))]
+            vec![u64::from(
+                crate::game::movement::service_score_word_in_range(a[0] as i16),
+            )]
         }
         // Item table amount (`0x21a89`): (word12, table_byte3) -> amount.
         "item_table_amount" => {
-            vec![crate::game::movement::item_table_amount(a[0] as i16, a[1] as u8)
-                as u16 as u64]
+            vec![crate::game::movement::item_table_amount(a[0] as i16, a[1] as u8) as u16 as u64]
         }
         // Service id from item type (`0x277e9`): (item_type) -> service_id.
         "service_id_for_item_type" => {
@@ -644,8 +644,7 @@ pub fn dispatch(name: &str, a: &[u64]) -> Vec<u64> {
         }
         // Dual charge amounts (`0x256e6`): (word12) -> (first, second).
         "plan_dual_charge_amounts" => {
-            let (first, second) =
-                crate::game::movement::plan_dual_charge_amounts(a[0] as i16);
+            let (first, second) = crate::game::movement::plan_dual_charge_amounts(a[0] as i16);
             vec![first as u16 as u64, second as u16 as u64]
         }
         // Item class effect gate (`0x23814`): (item_type, class) -> 1 if applies.
@@ -661,9 +660,9 @@ pub fn dispatch(name: &str, a: &[u64]) -> Vec<u64> {
         }
         // Stat recovery roll (`0x04747`): (roll) -> 1 if continues.
         "stat_recovery_roll_continues" => {
-            vec![u64::from(crate::game::movement::stat_recovery_roll_continues(
-                a[0] as u16,
-            ))]
+            vec![u64::from(
+                crate::game::movement::stat_recovery_roll_continues(a[0] as u16),
+            )]
         }
         // Stat recovery delta (`0x04747`): (stat_byte) -> delta.
         "stat_recovery_delta" => {
@@ -671,11 +670,10 @@ pub fn dispatch(name: &str, a: &[u64]) -> Vec<u64> {
         }
         // Clamp recovered stat (`0x04747`): (current, delta, max) -> clamped.
         "clamp_stat_recovery" => {
-            vec![crate::game::movement::clamp_stat_recovery(
-                a[0] as i16,
-                a[1] as i16,
-                a[2] as i16,
-            ) as u16 as u64]
+            vec![
+                crate::game::movement::clamp_stat_recovery(a[0] as i16, a[1] as i16, a[2] as i16)
+                    as u16 as u64,
+            ]
         }
         // Clear-effects prologue (`0x25ae4`):
         // (hidden, has_pair, has_paired, paired_0c) -> 1 if continues.
@@ -691,8 +689,7 @@ pub fn dispatch(name: &str, a: &[u64]) -> Vec<u64> {
         }
         // Quarter charge (`0x221e3`): (word12) -> word12/4+1.
         "plan_quarter_charge_amount" => {
-            vec![crate::game::movement::plan_quarter_charge_amount(a[0] as i16)
-                as u16 as u64]
+            vec![crate::game::movement::plan_quarter_charge_amount(a[0] as i16) as u16 as u64]
         }
         // Duration x30 (`0x221e3`): (word12) -> word12*0x1e+0x1e.
         "plan_scaled_duration_x30" => {
@@ -720,36 +717,43 @@ pub fn dispatch(name: &str, a: &[u64]) -> Vec<u64> {
         }
         // Charge transfer remainder (`0x246ac`): (remaining, child) -> remainder.
         "charge_transfer_remainder" => {
-            vec![crate::game::movement::charge_transfer_remainder(a[0] as i16, a[1] as i16)
-                as u16 as u64]
+            vec![
+                crate::game::movement::charge_transfer_remainder(a[0] as i16, a[1] as i16) as u16
+                    as u64,
+            ]
         }
         // Display mode (`0x1293a`): (mode) -> 1 if == 2.
         "display_mode_is_two" => {
-            vec![u64::from(crate::game::movement::display_mode_is_two(a[0] as u16))]
+            vec![u64::from(crate::game::movement::display_mode_is_two(
+                a[0] as u16,
+            ))]
         }
         // Teleport distance (`0x25193`): (ox, oy, x, y) -> 1 if far enough.
         "teleport_candidate_far_enough" => {
-            vec![u64::from(crate::game::movement::teleport_candidate_far_enough(
-                a[0] as i16,
-                a[1] as i16,
-                a[2] as i16,
-                a[3] as i16,
-            ))]
+            vec![u64::from(
+                crate::game::movement::teleport_candidate_far_enough(
+                    a[0] as i16,
+                    a[1] as i16,
+                    a[2] as i16,
+                    a[3] as i16,
+                ),
+            )]
         }
         // Linked record type (`0x1721d`): (seg, off, byte_0f) -> 1 if match.
         "linked_record_is_target_type" => {
-            vec![u64::from(crate::game::movement::linked_record_is_target_type(
-                a[0] as u16,
-                a[1] as u16,
-                a[2] as u8,
-            ))]
+            vec![u64::from(
+                crate::game::movement::linked_record_is_target_type(
+                    a[0] as u16,
+                    a[1] as u16,
+                    a[2] as u8,
+                ),
+            )]
         }
         "plan_neg_fifth_charge" => {
             vec![crate::game::movement::plan_neg_fifth_charge(a[0] as i16) as u16 as u64]
         }
         "plan_scaled_duration_x20_plus_30" => {
-            vec![crate::game::movement::plan_scaled_duration_x20_plus_30(a[0] as i16)
-                as u16 as u64]
+            vec![crate::game::movement::plan_scaled_duration_x20_plus_30(a[0] as i16) as u16 as u64]
         }
         "plan_negated_charge" => {
             vec![crate::game::movement::plan_negated_charge(a[0] as i16) as u16 as u64]
@@ -777,8 +781,9 @@ pub fn dispatch(name: &str, a: &[u64]) -> Vec<u64> {
             vec![crate::game::movement::item_table_row_offset(a[0] as u16) as u64]
         }
         "plan_ui_column_width" => {
-            vec![crate::game::movement::plan_ui_column_width(a[0] as i16, a[1] as i16)
-                as u16 as u64]
+            vec![
+                crate::game::movement::plan_ui_column_width(a[0] as i16, a[1] as i16) as u16 as u64,
+            ]
         }
         "plan_status_word_div20" => {
             vec![crate::game::movement::plan_status_word_div20(a[0] as i16) as u16 as u64]
@@ -787,9 +792,9 @@ pub fn dispatch(name: &str, a: &[u64]) -> Vec<u64> {
             vec![crate::game::movement::plan_scaled_duration_x3(a[0] as i16) as u16 as u64]
         }
         "effect_roll_lt11_continues" => {
-            vec![u64::from(crate::game::movement::effect_roll_lt11_continues(
-                a[0] as u16,
-            ))]
+            vec![u64::from(
+                crate::game::movement::effect_roll_lt11_continues(a[0] as u16),
+            )]
         }
         "actor_class_transform_continues" => {
             vec![u64::from(
@@ -801,19 +806,23 @@ pub fn dispatch(name: &str, a: &[u64]) -> Vec<u64> {
             )]
         }
         "paired_effect_roll_continues" => {
-            vec![u64::from(crate::game::movement::paired_effect_roll_continues(
-                a[0] != 0,
-                a[1] as u16,
-                a[2] as u16,
-            ))]
+            vec![u64::from(
+                crate::game::movement::paired_effect_roll_continues(
+                    a[0] != 0,
+                    a[1] as u16,
+                    a[2] as u16,
+                ),
+            )]
         }
         "item_type_is_message_variant" => {
-            vec![u64::from(crate::game::movement::item_type_is_message_variant(
-                a[0] as u16,
-            ))]
+            vec![u64::from(
+                crate::game::movement::item_type_is_message_variant(a[0] as u16),
+            )]
         }
         "actor_class_is_five" => {
-            vec![u64::from(crate::game::movement::actor_class_is_five(a[0] as u8))]
+            vec![u64::from(crate::game::movement::actor_class_is_five(
+                a[0] as u8,
+            ))]
         }
         "far_ptr_is_nonzero" => {
             vec![u64::from(crate::game::movement::far_ptr_is_nonzero(
@@ -836,21 +845,24 @@ pub fn dispatch(name: &str, a: &[u64]) -> Vec<u64> {
             vec![crate::game::movement::plan_score_percent_base(a[0] as i16) as u16 as u64]
         }
         "plan_score_percent_adjusted" => {
-            vec![crate::game::movement::plan_score_percent_adjusted(
-                a[0] as i16,
-                a[1] as i16,
-            ) as u16 as u64]
+            vec![
+                crate::game::movement::plan_score_percent_adjusted(a[0] as i16, a[1] as i16) as u16
+                    as u64,
+            ]
         }
         "plan_ui_row_y" => {
-            vec![crate::game::movement::plan_ui_row_y(a[0] as i16, a[1] as i16, a[2] as i16)
-                as u16 as u64]
+            vec![
+                crate::game::movement::plan_ui_row_y(a[0] as i16, a[1] as i16, a[2] as i16) as u16
+                    as u64,
+            ]
         }
         "plan_ui_col_x" => {
-            vec![crate::game::movement::plan_ui_col_x(a[0] as i16, a[1] as i16)
-                as u16 as u64]
+            vec![crate::game::movement::plan_ui_col_x(a[0] as i16, a[1] as i16) as u16 as u64]
         }
         "text_attr_is_special" => {
-            vec![u64::from(crate::game::movement::text_attr_is_special(a[0] as u8))]
+            vec![u64::from(crate::game::movement::text_attr_is_special(
+                a[0] as u8,
+            ))]
         }
         "far_ptrs_equal" => {
             vec![u64::from(crate::game::movement::far_ptrs_equal(
@@ -867,16 +879,19 @@ pub fn dispatch(name: &str, a: &[u64]) -> Vec<u64> {
             vec![crate::game::movement::plan_service_entry_offset(a[0] as u16) as u64]
         }
         "actor_is_hidden" => {
-            vec![u64::from(crate::game::movement::actor_is_hidden(a[0] as u8))]
-        }
-        "tile_object_far_ptr_present" => {
-            vec![u64::from(crate::game::movement::tile_object_far_ptr_present(
-                a[0] as u16,
-                a[1] as u16,
+            vec![u64::from(crate::game::movement::actor_is_hidden(
+                a[0] as u8,
             ))]
         }
+        "tile_object_far_ptr_present" => {
+            vec![u64::from(
+                crate::game::movement::tile_object_far_ptr_present(a[0] as u16, a[1] as u16),
+            )]
+        }
         "display_mode_is_one" => {
-            vec![u64::from(crate::game::movement::display_mode_is_one(a[0] as u16))]
+            vec![u64::from(crate::game::movement::display_mode_is_one(
+                a[0] as u16,
+            ))]
         }
         "linked_entry_type_matches" => {
             vec![u64::from(crate::game::movement::linked_entry_type_matches(
@@ -885,30 +900,32 @@ pub fn dispatch(name: &str, a: &[u64]) -> Vec<u64> {
             ))]
         }
         "linked_entry_charge_is_zero" => {
-            vec![u64::from(crate::game::movement::linked_entry_charge_is_zero(
+            vec![u64::from(
+                crate::game::movement::linked_entry_charge_is_zero(a[0] as u16),
+            )]
+        }
+        "alloc_stack_nonempty" => {
+            vec![u64::from(crate::game::movement::alloc_stack_nonempty(
                 a[0] as u16,
             ))]
         }
-        "alloc_stack_nonempty" => {
-            vec![u64::from(crate::game::movement::alloc_stack_nonempty(a[0] as u16))]
-        }
         "terrain_code_is_two" => {
-            vec![u64::from(crate::game::movement::terrain_code_is_two(a[0] as u16))]
+            vec![u64::from(crate::game::movement::terrain_code_is_two(
+                a[0] as u16,
+            ))]
         }
         "plan_depth_spawn_threshold" => {
             vec![crate::game::movement::plan_depth_spawn_threshold(a[0] as i16) as u16 as u64]
         }
         "player_flag4_message_applies" => {
-            vec![u64::from(crate::game::movement::player_flag4_message_applies(
-                a[0] != 0,
-                a[1] as u8,
-            ))]
+            vec![u64::from(
+                crate::game::movement::player_flag4_message_applies(a[0] != 0, a[1] as u8),
+            )]
         }
         "tile_effect_far_ptr_present" => {
-            vec![u64::from(crate::game::movement::tile_effect_far_ptr_present(
-                a[0] as u16,
-                a[1] as u16,
-            ))]
+            vec![u64::from(
+                crate::game::movement::tile_effect_far_ptr_present(a[0] as u16, a[1] as u16),
+            )]
         }
         "effect_roll_lt8_continues" => {
             vec![u64::from(crate::game::movement::effect_roll_lt8_continues(
@@ -921,13 +938,12 @@ pub fn dispatch(name: &str, a: &[u64]) -> Vec<u64> {
             ))]
         }
         "plan_ui_y_scaled" => {
-            vec![crate::game::movement::plan_ui_y_scaled(a[0] as i16, a[1] as i16)
-                as u16 as u64]
+            vec![crate::game::movement::plan_ui_y_scaled(a[0] as i16, a[1] as i16) as u16 as u64]
         }
         "linked_record_word_a_is_zero" => {
-            vec![u64::from(crate::game::movement::linked_record_word_a_is_zero(
-                a[0] as u16,
-            ))]
+            vec![u64::from(
+                crate::game::movement::linked_record_word_a_is_zero(a[0] as u16),
+            )]
         }
         "ui_panel_flag_nonzero" => {
             vec![u64::from(crate::game::movement::ui_panel_flag_nonzero(
@@ -938,18 +954,16 @@ pub fn dispatch(name: &str, a: &[u64]) -> Vec<u64> {
             vec![u64::from(crate::game::movement::key_is_space(a[0] as u16))]
         }
         "plan_ui_panel_y" => {
-            vec![crate::game::movement::plan_ui_panel_y(
-                a[0] as i16,
-                a[1] as i16,
-                a[2] as i16,
-            ) as u16 as u64]
+            vec![
+                crate::game::movement::plan_ui_panel_y(a[0] as i16, a[1] as i16, a[2] as i16) as u16
+                    as u64,
+            ]
         }
         "plan_ui_base_x20" => {
             vec![crate::game::movement::plan_ui_base_x20(a[0] as i16) as u16 as u64]
         }
         "plan_ui_half_row_y" => {
-            vec![crate::game::movement::plan_ui_half_row_y(a[0] as i16, a[1] as i16)
-                as u16 as u64]
+            vec![crate::game::movement::plan_ui_half_row_y(a[0] as i16, a[1] as i16) as u16 as u64]
         }
         "plan_placement_roll_plus2" => {
             vec![crate::game::movement::plan_placement_roll_plus2(a[0] as u16) as u64]
@@ -960,19 +974,29 @@ pub fn dispatch(name: &str, a: &[u64]) -> Vec<u64> {
             ))]
         }
         "actor_flag2d_bit1" => {
-            vec![u64::from(crate::game::movement::actor_flag2d_bit1(a[0] as u8))]
+            vec![u64::from(crate::game::movement::actor_flag2d_bit1(
+                a[0] as u8,
+            ))]
         }
         "actor_flag30_bit4" => {
-            vec![u64::from(crate::game::movement::actor_flag30_bit4(a[0] as u8))]
+            vec![u64::from(crate::game::movement::actor_flag30_bit4(
+                a[0] as u8,
+            ))]
         }
         "actor_flag30_bit2" => {
-            vec![u64::from(crate::game::movement::actor_flag30_bit2(a[0] as u8))]
+            vec![u64::from(crate::game::movement::actor_flag30_bit2(
+                a[0] as u8,
+            ))]
         }
         "actor_flag30_bit7" => {
-            vec![u64::from(crate::game::movement::actor_flag30_bit7(a[0] as u8))]
+            vec![u64::from(crate::game::movement::actor_flag30_bit7(
+                a[0] as u8,
+            ))]
         }
         "actor_flag30_bit5" => {
-            vec![u64::from(crate::game::movement::actor_flag30_bit5(a[0] as u8))]
+            vec![u64::from(crate::game::movement::actor_flag30_bit5(
+                a[0] as u8,
+            ))]
         }
         "spawn_count_arg_nonzero" => {
             vec![u64::from(crate::game::movement::spawn_count_arg_nonzero(
@@ -980,15 +1004,18 @@ pub fn dispatch(name: &str, a: &[u64]) -> Vec<u64> {
             ))]
         }
         "plan_spawn_budget_from_depth" => {
-            vec![crate::game::movement::plan_spawn_budget_from_depth(a[0] as i16)
-                as u16 as u64]
+            vec![crate::game::movement::plan_spawn_budget_from_depth(a[0] as i16) as u16 as u64]
         }
         "plan_depth_arg_or_default" => {
-            vec![crate::game::movement::plan_depth_arg_or_default(a[0] as i16, a[1] as i16)
-                as u16 as u64]
+            vec![
+                crate::game::movement::plan_depth_arg_or_default(a[0] as i16, a[1] as i16) as u16
+                    as u64,
+            ]
         }
         "depth_at_least_30" => {
-            vec![u64::from(crate::game::movement::depth_at_least_30(a[0] as i16))]
+            vec![u64::from(crate::game::movement::depth_at_least_30(
+                a[0] as i16,
+            ))]
         }
         "clamp_depth_1_to_30" => {
             vec![crate::game::movement::clamp_depth_1_to_30(a[0] as i16) as u16 as u64]
@@ -997,15 +1024,15 @@ pub fn dispatch(name: &str, a: &[u64]) -> Vec<u64> {
             vec![crate::game::movement::plan_spawn_seed_from_arg(a[0] as i16) as u16 as u64]
         }
         "plan_spawn_seed_famine_clamp" => {
-            vec![crate::game::movement::plan_spawn_seed_famine_clamp(
-                a[0] as i16,
-                a[1] != 0,
-            ) as u16 as u64]
+            vec![
+                crate::game::movement::plan_spawn_seed_famine_clamp(a[0] as i16, a[1] != 0) as u16
+                    as u64,
+            ]
         }
         "mapgen_roll_branch_in_range" => {
-            vec![u64::from(crate::game::movement::mapgen_roll_branch_in_range(
-                a[0] as u16,
-            ))]
+            vec![u64::from(
+                crate::game::movement::mapgen_roll_branch_in_range(a[0] as u16),
+            )]
         }
         "effect_roll_lt2_continues" => {
             vec![u64::from(crate::game::movement::effect_roll_lt2_continues(
@@ -1013,7 +1040,9 @@ pub fn dispatch(name: &str, a: &[u64]) -> Vec<u64> {
             ))]
         }
         "service_flag_bit1" => {
-            vec![u64::from(crate::game::movement::service_flag_bit1(a[0] as u16))]
+            vec![u64::from(crate::game::movement::service_flag_bit1(
+                a[0] as u16,
+            ))]
         }
         "service_flag_bits3_4" => {
             vec![u64::from(crate::game::movement::service_flag_bits3_4(
@@ -1042,13 +1071,19 @@ pub fn dispatch(name: &str, a: &[u64]) -> Vec<u64> {
             ))]
         }
         "actor_flag2d_bit4" => {
-            vec![u64::from(crate::game::movement::actor_flag2d_bit4(a[0] as u8))]
+            vec![u64::from(crate::game::movement::actor_flag2d_bit4(
+                a[0] as u8,
+            ))]
         }
         "actor_flag2d_bit5" => {
-            vec![u64::from(crate::game::movement::actor_flag2d_bit5(a[0] as u8))]
+            vec![u64::from(crate::game::movement::actor_flag2d_bit5(
+                a[0] as u8,
+            ))]
         }
         "actor_flag2d_bit6" => {
-            vec![u64::from(crate::game::movement::actor_flag2d_bit6(a[0] as u8))]
+            vec![u64::from(crate::game::movement::actor_flag2d_bit6(
+                a[0] as u8,
+            ))]
         }
         "plan_odd_even_service_id" => {
             vec![crate::game::movement::plan_odd_even_service_id(a[0] as u16) as u64]
@@ -1059,7 +1094,9 @@ pub fn dispatch(name: &str, a: &[u64]) -> Vec<u64> {
             ))]
         }
         "dir_index_is_five" => {
-            vec![u64::from(crate::game::movement::dir_index_is_five(a[0] as u16))]
+            vec![u64::from(crate::game::movement::dir_index_is_five(
+                a[0] as u16,
+            ))]
         }
         "abs_delta_at_least" => {
             vec![u64::from(crate::game::movement::abs_delta_at_least(
@@ -1077,7 +1114,9 @@ pub fn dispatch(name: &str, a: &[u64]) -> Vec<u64> {
             vec![u64::from(crate::game::movement::byte_is_zero(a[0] as u8))]
         }
         "slot_index_below_40" => {
-            vec![u64::from(crate::game::movement::slot_index_below_40(a[0] as u16))]
+            vec![u64::from(crate::game::movement::slot_index_below_40(
+                a[0] as u16,
+            ))]
         }
         "charge_word_positive" => {
             vec![u64::from(crate::game::movement::charge_word_positive(
@@ -1098,15 +1137,17 @@ pub fn dispatch(name: &str, a: &[u64]) -> Vec<u64> {
             vec![u64::from(crate::game::movement::arg_above_40(a[0] as i16))]
         }
         "effect_roll_lt16_continues" => {
-            vec![u64::from(crate::game::movement::effect_roll_lt16_continues(
-                a[0] as u16,
-            ))]
+            vec![u64::from(
+                crate::game::movement::effect_roll_lt16_continues(a[0] as u16),
+            )]
         }
         "tile_flag_bit1" => {
             vec![u64::from(crate::game::movement::tile_flag_bit1(a[0] as u8))]
         }
         "actor_flag2d_bit2" => {
-            vec![u64::from(crate::game::movement::actor_flag2d_bit2(a[0] as u8))]
+            vec![u64::from(crate::game::movement::actor_flag2d_bit2(
+                a[0] as u8,
+            ))]
         }
         "signed_delta_below_two" => {
             vec![u64::from(crate::game::movement::signed_delta_below_two(
@@ -1128,7 +1169,9 @@ pub fn dispatch(name: &str, a: &[u64]) -> Vec<u64> {
             ))]
         }
         "byte_is_space_code" => {
-            vec![u64::from(crate::game::movement::byte_is_space_code(a[0] as u8))]
+            vec![u64::from(crate::game::movement::byte_is_space_code(
+                a[0] as u8,
+            ))]
         }
         "actor_class_byte_is_zero" => {
             vec![u64::from(crate::game::movement::actor_class_byte_is_zero(
@@ -1136,21 +1179,27 @@ pub fn dispatch(name: &str, a: &[u64]) -> Vec<u64> {
             ))]
         }
         "actor_class_in_special_set" => {
-            vec![u64::from(crate::game::movement::actor_class_in_special_set(
-                a[0] as u8,
-            ))]
+            vec![u64::from(
+                crate::game::movement::actor_class_in_special_set(a[0] as u8),
+            )]
         }
         "arg_nonnegative" => {
-            vec![u64::from(crate::game::movement::arg_nonnegative(a[0] as i16))]
+            vec![u64::from(crate::game::movement::arg_nonnegative(
+                a[0] as i16,
+            ))]
         }
         "key_is_yes" => {
             vec![u64::from(crate::game::movement::key_is_yes(a[0] as u16))]
         }
         "menu_flag_nonzero" => {
-            vec![u64::from(crate::game::movement::menu_flag_nonzero(a[0] as u16))]
+            vec![u64::from(crate::game::movement::menu_flag_nonzero(
+                a[0] as u16,
+            ))]
         }
         "arg_at_most_20" => {
-            vec![u64::from(crate::game::movement::arg_at_most_20(a[0] as u16))]
+            vec![u64::from(crate::game::movement::arg_at_most_20(
+                a[0] as u16,
+            ))]
         }
         "linked_type_is_eleven" => {
             vec![u64::from(crate::game::movement::linked_type_is_eleven(
@@ -1173,19 +1222,29 @@ pub fn dispatch(name: &str, a: &[u64]) -> Vec<u64> {
             ))]
         }
         "amount_is_four" => {
-            vec![u64::from(crate::game::movement::amount_is_four(a[0] as i16))]
+            vec![u64::from(crate::game::movement::amount_is_four(
+                a[0] as i16,
+            ))]
         }
         "record_flag_bit4" => {
-            vec![u64::from(crate::game::movement::record_flag_bit4(a[0] as u16))]
+            vec![u64::from(crate::game::movement::record_flag_bit4(
+                a[0] as u16,
+            ))]
         }
         "item_type_is_804f" => {
-            vec![u64::from(crate::game::movement::item_type_is_804f(a[0] as u16))]
+            vec![u64::from(crate::game::movement::item_type_is_804f(
+                a[0] as u16,
+            ))]
         }
         "item_type_is_8051" => {
-            vec![u64::from(crate::game::movement::item_type_is_8051(a[0] as u16))]
+            vec![u64::from(crate::game::movement::item_type_is_8051(
+                a[0] as u16,
+            ))]
         }
         "table_word_is_ff" => {
-            vec![u64::from(crate::game::movement::table_word_is_ff(a[0] as u16))]
+            vec![u64::from(crate::game::movement::table_word_is_ff(
+                a[0] as u16,
+            ))]
         }
         "counter_below_50000" => {
             vec![u64::from(crate::game::movement::counter_below_50000(
@@ -1203,8 +1262,7 @@ pub fn dispatch(name: &str, a: &[u64]) -> Vec<u64> {
             ))]
         }
         "plan_ui_table_offset" => {
-            vec![crate::game::movement::plan_ui_table_offset(a[0] as u16, a[1] as u16)
-                as u64]
+            vec![crate::game::movement::plan_ui_table_offset(a[0] as u16, a[1] as u16) as u64]
         }
         "plan_slot_stride6" => {
             vec![crate::game::movement::plan_slot_stride6(a[0] as u16) as u64]
@@ -1215,18 +1273,16 @@ pub fn dispatch(name: &str, a: &[u64]) -> Vec<u64> {
             ))]
         }
         "clamp_charge_nonnegative" => {
-            vec![crate::game::movement::clamp_charge_nonnegative(a[0] as i16)
-                as u16 as u64]
+            vec![crate::game::movement::clamp_charge_nonnegative(a[0] as i16) as u16 as u64]
         }
         "effect_roll_ge13_continues" => {
-            vec![u64::from(crate::game::movement::effect_roll_ge13_continues(
-                a[0] as u16,
-            ))]
+            vec![u64::from(
+                crate::game::movement::effect_roll_ge13_continues(a[0] as u16),
+            )]
         }
         "bytes_equal" => {
             vec![u64::from(crate::game::movement::bytes_equal(
-                a[0] as u8,
-                a[1] as u8,
+                a[0] as u8, a[1] as u8,
             ))]
         }
         "signed_delta_nonzero" => {
@@ -1251,7 +1307,9 @@ pub fn dispatch(name: &str, a: &[u64]) -> Vec<u64> {
             vec![crate::game::movement::plan_service_row_stride11(a[0] as u16) as u64]
         }
         "record_flag_bit14" => {
-            vec![u64::from(crate::game::movement::record_flag_bit14(a[0] as u16))]
+            vec![u64::from(crate::game::movement::record_flag_bit14(
+                a[0] as u16,
+            ))]
         }
         "signed_ge" => {
             vec![u64::from(crate::game::movement::signed_ge(
@@ -1260,10 +1318,14 @@ pub fn dispatch(name: &str, a: &[u64]) -> Vec<u64> {
             ))]
         }
         "word_is_minus_one" => {
-            vec![u64::from(crate::game::movement::word_is_minus_one(a[0] as u16))]
+            vec![u64::from(crate::game::movement::word_is_minus_one(
+                a[0] as u16,
+            ))]
         }
         "word_is_nonzero" => {
-            vec![u64::from(crate::game::movement::word_is_nonzero(a[0] as u16))]
+            vec![u64::from(crate::game::movement::word_is_nonzero(
+                a[0] as u16,
+            ))]
         }
         "plan_ui_y_times3" => {
             vec![crate::game::movement::plan_ui_y_times3(a[0] as i16) as u16 as u64]
@@ -1272,12 +1334,10 @@ pub fn dispatch(name: &str, a: &[u64]) -> Vec<u64> {
             vec![crate::game::movement::plan_ptr_table_index4(a[0] as u16) as u64]
         }
         "plan_rect_extent" => {
-            vec![crate::game::movement::plan_rect_extent(a[0] as i16, a[1] as i16)
-                as u16 as u64]
+            vec![crate::game::movement::plan_rect_extent(a[0] as i16, a[1] as i16) as u16 as u64]
         }
         "plan_span_length" => {
-            vec![crate::game::movement::plan_span_length(a[0] as i16, a[1] as i16)
-                as u16 as u64]
+            vec![crate::game::movement::plan_span_length(a[0] as i16, a[1] as i16) as u16 as u64]
         }
         "index_at_most" => {
             vec![u64::from(crate::game::movement::index_at_most(
@@ -1341,11 +1401,12 @@ pub fn dispatch(name: &str, a: &[u64]) -> Vec<u64> {
             ))]
         }
         "plan_day_index_times24" => {
-            vec![crate::game::movement::plan_day_index_times24(a[0] as u16, a[1] as u8)
-                as u64]
+            vec![crate::game::movement::plan_day_index_times24(a[0] as u16, a[1] as u8) as u64]
         }
         "bios_key_mode_is_one" => {
-            vec![u64::from(crate::game::movement::bios_key_mode_is_one(a[0] as u8))]
+            vec![u64::from(crate::game::movement::bios_key_mode_is_one(
+                a[0] as u8,
+            ))]
         }
         _ => Vec::new(),
     }

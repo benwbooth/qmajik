@@ -457,7 +457,10 @@ pub struct NonPlayerTurnCostPlan {
 }
 
 /// Translation of the post-spawn non-player branch of `126c8`.
-pub fn plan_non_player_turn_cost_message(is_player: bool, roll_1_to_14: u16) -> NonPlayerTurnCostPlan {
+pub fn plan_non_player_turn_cost_message(
+    is_player: bool,
+    roll_1_to_14: u16,
+) -> NonPlayerTurnCostPlan {
     if is_player {
         return NonPlayerTurnCostPlan {
             apply_turn_cost: false,
@@ -687,9 +690,7 @@ pub fn actor_clear_effects_prologue_continues(
     has_paired: bool,
     paired_word_0c: u16,
 ) -> bool {
-    !actor_hidden
-        && actor_has_pair
-        && (!has_paired || paired_word_0c != 0x80)
+    !actor_hidden && actor_has_pair && (!has_paired || paired_word_0c != 0x80)
 }
 
 /// Charge amount planned by `221e3`: `word12 / 4 + 1`.
@@ -708,7 +709,12 @@ pub fn plan_scaled_duration_x10(word_12: i16) -> i16 {
 }
 
 /// Player-match gate of `2346e`: actor far pointer equals the current player.
-pub fn actor_is_current_player(actor_off: u16, actor_seg: u16, player_off: u16, player_seg: u16) -> bool {
+pub fn actor_is_current_player(
+    actor_off: u16,
+    actor_seg: u16,
+    player_off: u16,
+    player_seg: u16,
+) -> bool {
     actor_off == player_off && actor_seg == player_seg
 }
 
@@ -823,11 +829,7 @@ pub fn actor_class_transform_continues(class_byte: u8, target: u8, roll: u16) ->
 
 /// Early continue gate of `2cb66`: skip when actor hidden or paired `+0xc`
 /// is `0x80`; then continue unless `one_to(4) == 1`.
-pub fn paired_effect_roll_continues(
-    actor_hidden: bool,
-    paired_word_0c: u16,
-    roll: u16,
-) -> bool {
+pub fn paired_effect_roll_continues(actor_hidden: bool, paired_word_0c: u16, roll: u16) -> bool {
     !actor_hidden && paired_word_0c != 0x80 && roll != 1
 }
 
@@ -968,7 +970,11 @@ pub fn actor_flag2d_bit6(flags_2d: u8) -> bool {
 
 /// Odd/even service pick of `0efaf`: odd → `7`, even → `8`.
 pub fn plan_odd_even_service_id(arg: u16) -> u16 {
-    if arg & 1 != 0 { 7 } else { 8 }
+    if arg & 1 != 0 {
+        7
+    } else {
+        8
+    }
 }
 
 /// Signed index gate of `123fb`: `si < 0`.
@@ -1050,9 +1056,7 @@ where
 /// Carry-capacity formula from monster weigh/inspect `1d126`:
 /// `physical_capacity_score(0x0406) * 10 + 0x32`.
 pub const fn plan_monster_carry_capacity_lbs(physical_capacity_score: u16) -> u16 {
-    physical_capacity_score
-        .wrapping_mul(10)
-        .wrapping_add(0x32)
+    physical_capacity_score.wrapping_mul(10).wrapping_add(0x32)
 }
 
 /// Messages from monster weigh/inspect `1d126` after the cursor-pick UI.
@@ -1234,7 +1238,11 @@ pub const fn plan_descriptor_callback_table_index(item_type_word_08: u16) -> u16
 
 /// Abs-delta gate of `1aa13` / teleport family: `|a| >= thresh`.
 pub fn abs_delta_at_least(delta: i16, thresh: i16) -> bool {
-    let a = if delta < 0 { delta.wrapping_neg() } else { delta };
+    let a = if delta < 0 {
+        delta.wrapping_neg()
+    } else {
+        delta
+    };
     a >= thresh
 }
 
@@ -1302,7 +1310,11 @@ pub fn arg_is_four(arg: u16) -> bool {
 
 /// Sign pick of `1f531`: positive delta → `1`, else `-1`.
 pub fn plan_delta_sign_unit(delta: i16) -> i16 {
-    if delta > 0 { 1 } else { -1 }
+    if delta > 0 {
+        1
+    } else {
+        -1
+    }
 }
 
 /// Item-type mask of `1fbb8` / `20071`: `type & 0x7fff`.
@@ -1389,17 +1401,12 @@ pub fn effect_roll_ge2_continues(roll: u16) -> bool {
 
 /// Quantity decay of `2d051`: `word12 - word12/3 - 1` (signed DOS `idiv`).
 pub fn plan_quantity_decay_minus_third_minus1(word12: i16) -> i16 {
-    word12
-        .wrapping_sub(word12.wrapping_div(3))
-        .wrapping_sub(1)
+    word12.wrapping_sub(word12.wrapping_div(3)).wrapping_sub(1)
 }
 
 /// Entry of wound/decay processor `2d051`: skip when arg `+0xc == 0x80`, else
 /// require `one_to(20) >= 2`, then decay quantity and search kind-`0x47`.
-pub const fn plan_wound_decay_2d051_entry(
-    arg_word0c_sentinel: bool,
-    roll_one_to_20: u16,
-) -> bool {
+pub const fn plan_wound_decay_2d051_entry(arg_word0c_sentinel: bool, roll_one_to_20: u16) -> bool {
     !arg_word0c_sentinel && roll_one_to_20 >= 2
 }
 
@@ -1450,7 +1457,9 @@ pub fn ui_table_entry_nonzero(word: u16) -> bool {
 
 /// UI stride of `385c1`: `panel * 0x1e + index * 0xa`.
 pub fn plan_ui_table_offset(panel: u16, index: u16) -> u16 {
-    panel.wrapping_mul(0x1e).wrapping_add(index.wrapping_mul(0xa))
+    panel
+        .wrapping_mul(0x1e)
+        .wrapping_add(index.wrapping_mul(0xa))
 }
 
 /// Slot stride of `3ad5a`: `index * 6`.
@@ -1465,7 +1474,11 @@ pub fn slot_index_below_nine(index: u16) -> bool {
 
 /// Charge clamp of `3ad5a`: negative → `0`.
 pub fn clamp_charge_nonnegative(charge: i16) -> i16 {
-    if charge < 0 { 0 } else { charge }
+    if charge < 0 {
+        0
+    } else {
+        charge
+    }
 }
 
 /// Roll gate of `3baa9`: continue when `one_to(0x14) >= 0xd`.
@@ -1485,7 +1498,10 @@ pub fn signed_delta_nonzero(delta: i16) -> bool {
 
 /// Viewport scale of `05f90`: `(coord - origin + 1) * tile_scale`.
 pub fn plan_viewport_scaled_delta(coord: i16, origin: i16, tile_scale: i16) -> i16 {
-    coord.wrapping_sub(origin).wrapping_add(1).wrapping_mul(tile_scale)
+    coord
+        .wrapping_sub(origin)
+        .wrapping_add(1)
+        .wrapping_mul(tile_scale)
 }
 
 /// Loop bound of `05fb7`: counter `< limit`.
@@ -1642,10 +1658,7 @@ pub fn plan_depth_spawn_threshold(depth: i16) -> i16 {
 }
 
 /// Player-flag gate of `14974`: current player and `+0x30 & 0x4`.
-pub fn player_flag4_message_applies(
-    is_player: bool,
-    actor_flags_30: u8,
-) -> bool {
+pub fn player_flag4_message_applies(is_player: bool, actor_flags_30: u8) -> bool {
     is_player && actor_flags_30 & 0x4 != 0
 }
 
@@ -1777,12 +1790,20 @@ pub fn clamp_depth_1_to_30(depth: i16) -> i16 {
 /// Spawn-budget seed of `0fd1e`: `arg * 2 + 8`, then clamp to `0x1e`.
 pub fn plan_spawn_seed_from_arg(arg: i16) -> i16 {
     let v = arg.wrapping_mul(2).wrapping_add(8);
-    if v > 0x1e { 0x1e } else { v }
+    if v > 0x1e {
+        0x1e
+    } else {
+        v
+    }
 }
 
 /// Famine clamp of `0fd1e`: when famine flag set, also clamp seed to `0x14`.
 pub fn plan_spawn_seed_famine_clamp(seed: i16, famine: bool) -> i16 {
-    if famine && seed > 0x14 { 0x14 } else { seed }
+    if famine && seed > 0x14 {
+        0x14
+    } else {
+        seed
+    }
 }
 
 /// Mapgen branch of `09e77`: `one_to(4) - 1` is in `0..=3`.
@@ -3875,10 +3896,7 @@ pub enum PlayerTileObjectLookDecision {
     /// Exactly one countable object; prefix depends on airborne/flying flags.
     /// Stand path may also raise the throne y/n prompt when the object's
     /// descriptor table entry is the throne template (`DS:0x3f56`).
-    DescribeSingle {
-        hover: bool,
-        throne_prompt: bool,
-    },
+    DescribeSingle { hover: bool, throne_prompt: bool },
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -4000,8 +4018,12 @@ pub fn count_player_tile_look_objects(
             continue;
         };
         let effect_head = child_effect_heads.get(idx).copied().flatten();
-        if find_first_by_primary_word(child_effects, effect_head, PLAYER_TILE_LOOK_SKIP_EFFECT_KIND)
-            .is_none()
+        if find_first_by_primary_word(
+            child_effects,
+            effect_head,
+            PLAYER_TILE_LOOK_SKIP_EFFECT_KIND,
+        )
+        .is_none()
         {
             counted.push(idx);
         }
@@ -4087,10 +4109,8 @@ mod tests {
     fn plan_random_directional_burst_plans_four_remapped_steps() {
         let mut fives = [3u16].into_iter();
         let mut nines = [5u16, 5, 2].into_iter();
-        let plan = plan_random_directional_burst(
-            || fives.next().unwrap(),
-            || nines.next().unwrap(),
-        );
+        let plan =
+            plan_random_directional_burst(|| fives.next().unwrap(), || nines.next().unwrap());
         assert_eq!(plan.burst_length, 8); // 3+5
         assert_eq!(plan.step_directions, [2, 6, 8, 4]);
     }
@@ -4353,11 +4373,19 @@ mod tests {
 
     #[test]
     fn actor_clear_effects_prologue_matches_25ae4() {
-        assert!(!actor_clear_effects_prologue_continues(true, true, false, 0));
-        assert!(!actor_clear_effects_prologue_continues(false, false, false, 0));
-        assert!(!actor_clear_effects_prologue_continues(false, true, true, 0x80));
+        assert!(!actor_clear_effects_prologue_continues(
+            true, true, false, 0
+        ));
+        assert!(!actor_clear_effects_prologue_continues(
+            false, false, false, 0
+        ));
+        assert!(!actor_clear_effects_prologue_continues(
+            false, true, true, 0x80
+        ));
         assert!(actor_clear_effects_prologue_continues(false, true, true, 0));
-        assert!(actor_clear_effects_prologue_continues(false, true, false, 0x80));
+        assert!(actor_clear_effects_prologue_continues(
+            false, true, false, 0x80
+        ));
     }
 
     #[test]
@@ -4589,7 +4617,10 @@ mod tests {
             WhichDirectionDecision::RandomKeypadExcludingCenter
         );
         let mut rolls = [5u16, 5, 8].into_iter();
-        assert_eq!(plan_random_keypad_excluding_center(|| rolls.next().unwrap()), 8);
+        assert_eq!(
+            plan_random_keypad_excluding_center(|| rolls.next().unwrap()),
+            8
+        );
         assert_eq!(plan_monster_carry_capacity_lbs(10), 150);
         assert_eq!(
             plan_monster_weigh_inspect(false, true, 40, 10).decision,
@@ -4780,7 +4811,10 @@ mod tests {
         assert!(!platform_alt_dispatch(1, 1));
         assert!(!platform_alt_dispatch(0, 0));
         assert_eq!(plan_speaker_pit_divisor(0x12), None);
-        assert_eq!(plan_speaker_pit_divisor(0x13), Some((0x0012_34DD / 0x13) as u16));
+        assert_eq!(
+            plan_speaker_pit_divisor(0x13),
+            Some((0x0012_34DD / 0x13) as u16)
+        );
         assert_eq!(speaker_port_mask_off(0xff), 0xfc);
         assert_eq!(clear_byte_zero(), 0);
         assert_eq!(plan_const_one(), 1);
@@ -7522,11 +7556,8 @@ mod tests {
             },
         ];
         // Object 0 has skip effect → not counted; object 1 has no 0x55 → counted.
-        let counted = count_player_tile_look_objects(
-            &[Some(0), Some(1)],
-            &[Some(0), Some(1)],
-            &effects,
-        );
+        let counted =
+            count_player_tile_look_objects(&[Some(0), Some(1)], &[Some(0), Some(1)], &effects);
         assert_eq!(counted, vec![1]);
     }
 }

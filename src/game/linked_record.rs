@@ -527,7 +527,11 @@ pub fn find_child_tree_callback_candidate(
         }
 
         head = match child {
-            Some(c) if records.get(c).is_some_and(|r| r.word_0c != LINKED_RECORD_FREED_SENTINEL) => {
+            Some(c)
+                if records
+                    .get(c)
+                    .is_some_and(|r| r.word_0c != LINKED_RECORD_FREED_SENTINEL) =>
+            {
                 Some(c)
             }
             _ => scan,
@@ -1016,18 +1020,15 @@ mod tests {
 
     #[test]
     fn clear_reference_fields_and_prepend_clears_and_counts() {
-        let mut records = [
-            span_record(None, 0),
-            {
-                let mut r = span_record(None, 0);
-                r.word_0e = 0x45c;
-                r.word_10 = 1;
-                r.pointer_16 = Some(9);
-                r.pointer_12 = Some(8);
-                r.pointer_0e = Some(7);
-                r
-            },
-        ];
+        let mut records = [span_record(None, 0), {
+            let mut r = span_record(None, 0);
+            r.word_0e = 0x45c;
+            r.word_10 = 1;
+            r.pointer_16 = Some(9);
+            r.pointer_12 = Some(8);
+            r.pointer_0e = Some(7);
+            r
+        }];
         let mut head = None;
         let mut count = 0u16;
 
@@ -1117,14 +1118,11 @@ mod tests {
 
     #[test]
     fn allocate_fill_and_prepend_linked_record_from_free_list() {
-        let mut records = vec![
-            span_record(None, 0),
-            {
-                let mut r = span_record(Some(0), 0);
-                r.word_08 = 1;
-                r
-            },
-        ];
+        let mut records = vec![span_record(None, 0), {
+            let mut r = span_record(Some(0), 0);
+            r.word_08 = 1;
+            r
+        }];
         let mut free_head = Some(1);
         let mut free_count = 1;
         let mut list_head = None;
@@ -1305,13 +1303,25 @@ mod tests {
         }];
         let mut head = Some(0);
         assert!(walk_and_detach_linked_continuation_span(
-            false, 0, &mut head, &mut records, Some(0)
+            false,
+            0,
+            &mut head,
+            &mut records,
+            Some(0)
         ));
         assert!(!walk_and_detach_linked_continuation_span(
-            true, 0, &mut head, &mut records, None
+            true,
+            0,
+            &mut head,
+            &mut records,
+            None
         ));
         assert!(!walk_and_detach_linked_continuation_span(
-            true, 0, &mut head, &mut records, Some(0)
+            true,
+            0,
+            &mut head,
+            &mut records,
+            Some(0)
         ));
         assert_eq!(head, Some(1));
     }
@@ -1410,14 +1420,14 @@ mod tests {
             next: Some(99),
             previous: None,
             word_08: 1,
-                word_0a: 0,
-                word_0c: 0,
+            word_0a: 0,
+            word_0c: 0,
             word_0e: 2,
             word_10: 0,
             pointer_16: None,
             pointer_12: None,
             pointer_0e: None,
-                word_1a: 0,
+            word_1a: 0,
         }];
 
         assert_eq!(find_first_by_primary_word(&records, Some(0), 3), None);
@@ -1428,14 +1438,14 @@ mod tests {
             next,
             previous: None,
             word_08: 0,
-                word_0a: 0,
-                word_0c: 0,
+            word_0a: 0,
+            word_0c: 0,
             word_0e: 0,
             word_10,
             pointer_16: None,
             pointer_12: None,
             pointer_0e: None,
-                word_1a: 0,
+            word_1a: 0,
         }
     }
 
@@ -1588,14 +1598,20 @@ mod tests {
             },
         ];
         let mut head = Some(0);
-        assert_eq!(unlink_record_from_global_list(&mut records, &mut head, 1), 0);
+        assert_eq!(
+            unlink_record_from_global_list(&mut records, &mut head, 1),
+            0
+        );
         assert_eq!(head, Some(0));
         assert_eq!(records[0].next, Some(2));
         assert_eq!(records[2].previous, Some(0));
         assert_eq!(records[1].next, None);
         assert_eq!(records[1].previous, None);
 
-        assert_eq!(unlink_record_from_global_list(&mut records, &mut head, 0), 0);
+        assert_eq!(
+            unlink_record_from_global_list(&mut records, &mut head, 0),
+            0
+        );
         assert_eq!(head, Some(2));
         assert_eq!(records[2].previous, None);
     }
@@ -1674,14 +1690,14 @@ mod tests {
             next,
             previous,
             word_08: 0,
-                word_0a: 0,
-                word_0c: 0,
+            word_0a: 0,
+            word_0c: 0,
             word_0e: 0,
             word_10: 0,
             pointer_16: key,
             pointer_12: None,
             pointer_0e: None,
-                word_1a: 0,
+            word_1a: 0,
         }
     }
 
@@ -1713,7 +1729,7 @@ mod tests {
             next: Some(2),
             pointer_12: Some(77),
             pointer_0e: Some(88),
-                word_1a: 0,
+            word_1a: 0,
             ..LinkedRecord::default()
         };
         node1.previous = Some(0);

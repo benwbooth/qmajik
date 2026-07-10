@@ -69,8 +69,7 @@ pub const TAKE_OFF_SELECTION_PROMPT: &str = "Take off what?";
 pub const TAKE_OFF_PUT_HANDS_IN_PACK_MESSAGE: &str = "(P)ut things in your hand in the pack";
 pub const TAKE_OFF_YOU_TAKE_OFF_PREFIX: &str = "You take off the";
 pub const DROP_COMMAND_BLOCKED_DOS_RETURN: i16 = 0;
-pub const DROP_COMMAND_NO_HANDS_MESSAGE: &str =
-    "You cannot drop anything, having no hands!";
+pub const DROP_COMMAND_NO_HANDS_MESSAGE: &str = "You cannot drop anything, having no hands!";
 pub const DROP_COMMAND_MUST_TAKE_OFF_PREFIX: &str = "You must take off the";
 pub const DROP_COMMAND_MUST_TAKE_OFF_SUFFIX: &str = " first";
 pub const DROP_COMMAND_NOTHING_DROPPED_MESSAGE: &str = "nothing dropped";
@@ -721,9 +720,8 @@ pub const LOADOUT_SLOT_TABLE_CHAINS: [u16; 14] =
 
 /// Extended slot-offset table covering the chain targets used by `14e65`
 /// (indices `0..=0xd`).
-pub const LOADOUT_SLOT_TABLE_OFFSETS: [u16; 14] = [
-    0x0a, 0x0e, 0x0f, 4, 5, 6, 7, 8, 2, 3, 0x0b, 0x0c, 0x0d, 9,
-];
+pub const LOADOUT_SLOT_TABLE_OFFSETS: [u16; 14] =
+    [0x0a, 0x0e, 0x0f, 4, 5, 6, 7, 8, 2, 3, 0x0b, 0x0c, 0x0d, 9];
 
 /// Resolve a descriptor category bit (`0..=9`) to its loadout slot offset via the
 /// decoded `26b5` slot table. Returns `None` for a bit index outside `0..=9`.
@@ -3132,7 +3130,10 @@ const fn drop_blocked_outcome(
 /// [`crate::game::runtime::Game::drop_item`].
 pub const fn plan_drop_command_entry(context: DropCommandEntryContext) -> DropCommandEntryOutcome {
     if !context.equipment_block_present {
-        return drop_blocked_outcome(DropCommandEntryDecision::NoHands, DropCommandMessage::NoHands);
+        return drop_blocked_outcome(
+            DropCommandEntryDecision::NoHands,
+            DropCommandMessage::NoHands,
+        );
     }
 
     match context.item_selection {
@@ -5666,8 +5667,7 @@ mod tests {
         let mut head = Some(0usize);
         let mut effects = vec![stackable_item_child_effect(None, None, 0x2a)];
 
-        let new =
-            allocate_and_prepend_status_effect(&mut head, &mut effects, 0x38, 0, 5, 0, 13);
+        let new = allocate_and_prepend_status_effect(&mut head, &mut effects, 0x38, 0, 5, 0, 13);
 
         assert_eq!(new, 1);
         assert_eq!(head, Some(1));
