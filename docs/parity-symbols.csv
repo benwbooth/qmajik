@@ -193,7 +193,7 @@ flat_hex,semantic_name,module,status,port_depth,notes
 0x1cac1,food_abuse_wear_off,runtime,verified,full,food-abuse wear-off (1cac1); the effects of food abuse wear off — live hunger path
 0x1cba7,hunger_status_tick,runtime,verified,full,hunger status tick (1cba7); starve/famished/weak/hungry bands
 0x1d126,plan_monster_weigh_inspect,movement,verified,full,movement::plan_monster_weigh_inspect + carry capacity (1d126); LOS + 127b:4018 weight
-0x1d2a3,monster_cast_ability,runtime,verified,full,Mem twin of 0x1182f Game::monster_cast_ability
+0x1d2a3,creature_wander_ai_step_callback,runtime,verified,extract,per-turn effect callback 165: persistent-direction wander (word_12 dir; one_to(9) reroll !=5; executor 127b:0c00=0x13bb0; +0x24 bump on fail; one_to(100)<0x15 into target-seek) — decoded 2026-07-10 from draw-trace + asm; prior 'monster_cast_ability' name was WRONG; port implementation pending in creature_act (task #42)
 0x1d430,deltas_within_one,movement,verified,full,"movement::deltas_within_one adjacent gate (1d430); |dx|,|dy| <= 1"
 0x1d70f,pray,runtime,verified,full,Game::pray altar/kneel (0x1d70f); piety boon/wrath
 0x1dcea,invoke_command,runtime,verified,full,Invoke (i)tem/(a)bility (0x1dcea); Game::invoke_item + pray
