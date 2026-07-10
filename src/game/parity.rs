@@ -3658,7 +3658,13 @@ pub fn sub_08bca(mem: &mut Mem, row: i16, col: i16, mut dir: i16, len: i16) -> i
         let bx = (mapped as u16).wrapping_mul(2);
         let mut si = (mem.r16(seg4057(0x24 + usize::from(bx))) as i16).wrapping_add(cur_row);
         let mut di = (mem.r16(seg4057(0x10 + usize::from(bx))) as i16).wrapping_add(cur_col);
-        while remain > 0 {
+        // Inner ray (`0x8d8b`): `sub [bp-0x4],2; jng exit` runs BEFORE each
+        // body, so the ray touches floor((remain-1)/2) cells, not remain/2.
+        loop {
+            remain = remain.wrapping_sub(2);
+            if remain <= 0 {
+                break;
+            }
             if sub_09854(si, di) != 0 {
                 let grid = mem.r_far(seg4057(0x108));
                 let cell = grid
@@ -3673,7 +3679,6 @@ pub fn sub_08bca(mem: &mut Mem, row: i16, col: i16, mut dir: i16, len: i16) -> i
             let bx = (mapped as u16).wrapping_mul(2);
             si = si.wrapping_add(mem.r16(seg4057(0x24 + usize::from(bx))) as i16);
             di = di.wrapping_add(mem.r16(seg4057(0x10 + usize::from(bx))) as i16);
-            remain = remain.wrapping_sub(2);
         }
         let bx = (dir as u16).wrapping_mul(2);
         cur_row = cur_row.wrapping_add(mem.r16(seg4057(0x24 + usize::from(bx))) as i16);
