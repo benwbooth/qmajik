@@ -10777,40 +10777,12 @@ impl Game {
         let (px, py) = (self.actors[target].x as i32, self.actors[target].y as i32);
         let dist2 = (px - cx).pow(2) + (py - cy).pow(2);
 
-        // Asleep (`+0x2d & 0x02`): perceive/wake (`0x4c8b`), never act this tick.
-        // (Allies are always awake.) Gate uses `actor_proximity_gate` then
-        // [`plan_asleep_wake_attempt`] (random-near / close-LOS).
-        if !allied && self.actors[i].state_flags & ACTOR_STATE_ASLEEP != 0 {
-            let actor = &self.actors[i];
-            let target_actor = &self.actors[target];
-            let in_perception = actor_proximity_gate(
-                actor.status_flags,
-                actor.save_stat,
-                actor.x,
-                actor.y,
-                target_actor.x,
-                target_actor.y,
-            );
-            // Same unsigned low-16 squared distance as the proximity gate / `04c8b`.
-            let dx = i16::from(target_actor.x).wrapping_sub(i16::from(actor.x)) as u16;
-            let dy = i16::from(target_actor.y).wrapping_sub(i16::from(actor.y)) as u16;
-            let dist_sq = dx.wrapping_mul(dx).wrapping_add(dy.wrapping_mul(dy));
-            let wake = if in_perception {
-                plan_asleep_wake_attempt(true, dist_sq, self.rng.one_to(0x28))
-            } else {
-                AsleepWakeAttempt::None
-            };
-            let wake_now = match wake {
-                AsleepWakeAttempt::RandomNear => true,
-                AsleepWakeAttempt::CloseLos => self.line_of_sight(px, py, cx, cy),
-                AsleepWakeAttempt::None => false,
-            };
-            if wake_now {
-                self.actors[i].state_flags =
-                    (self.actors[i].state_flags & !ACTOR_STATE_ASLEEP) | ACTOR_STATE_AWAKE;
-            }
-            return None;
-        }
+        // NOTE (lockstep trace, 2026-07-10): the asleep wake/perception check
+        // (`0x4c8b`) is NOT a pre-gate — it fires as the cb79 CHAIN callback,
+        // AFTER the wander rolls, and asleep creatures still run their chain
+        // (the trace's first creature is state 0x2 asleep and rolls
+        // one_to(9), one_to(100), THEN one_to(0x28)). The wake logic lives in
+        // the chain loop's cb79 arm below.
 
         if let Some(effect_index) = self.running_away_child_effect_index(i) {
             let recovery_roll = self.rng.one_to(10);
@@ -10879,12 +10851,16 @@ impl Game {
                         }
                     }
                 }
-                // 79: perception probe — the `0x4c8b` body fires from this
-                // callback (the trace's one_to(0x28) at 0x4d0b): the
-                // proximity gate then the wake/notice roll.
+                // 79: the `0x4c8b` perception/wake callback (the trace's
+                // one_to(0x28) at 0x4d0b): the proximity gate, then the
+                // wake attempt — random-near or close-LOS — clearing the
+                // asleep bit on success.
                 79 => {
                     let target_actor = &self.actors[target];
                     let actor = &self.actors[i];
+                    let dx = i16::from(target_actor.x).wrapping_sub(i16::from(actor.x)) as u16;
+                    let dy = i16::from(target_actor.y).wrapping_sub(i16::from(actor.y)) as u16;
+                    let dist_sq = dx.wrapping_mul(dx).wrapping_add(dy.wrapping_mul(dy));
                     if actor_proximity_gate(
                         actor.status_flags,
                         actor.save_stat,
@@ -10893,7 +10869,18 @@ impl Game {
                         target_actor.x,
                         target_actor.y,
                     ) {
-                        let _notice_roll = self.rng.one_to(0x28);
+                        let asleep = self.actors[i].state_flags & ACTOR_STATE_ASLEEP != 0;
+                        let wake = plan_asleep_wake_attempt(asleep, dist_sq, self.rng.one_to(0x28));
+                        let wake_now = match wake {
+                            AsleepWakeAttempt::RandomNear => true,
+                            AsleepWakeAttempt::CloseLos => self.line_of_sight(px, py, cx, cy),
+                            AsleepWakeAttempt::None => false,
+                        };
+                        if wake_now {
+                            self.actors[i].state_flags = (self.actors[i].state_flags
+                                & !ACTOR_STATE_ASLEEP)
+                                | ACTOR_STATE_AWAKE;
+                        }
                     }
                 }
                 _ => {}
