@@ -244,6 +244,23 @@ fn populate_tile(
         // faithful for other depths). Both variants spawn.
         let _variant_roll = rng.one_to(0x14);
     }
+    // `17b6(9, 4, -1, depth, -1, -1)` draw model, verified against the
+    // booted original's draw trace at depth 75 (per spawn: 4, 8, 30, 1, 6
+    // after the gate; the record itself is the deterministic
+    // lantern-overflow copy — see the 0xE876 note in new_level). The
+    // category roll (`one_to(8) - 1`) rejects 5 and 6 (spawn.rs profile).
+    // Full-body 17b6 semantics land with the object-subsystem port; the
+    // stream consumption is what mapgen fidelity requires here.
+    let _group_roll = rng.one_to(4);
+    loop {
+        let category = rng.one_to(8) - 1;
+        if category <= 4 || category == 7 {
+            break;
+        }
+    }
+    let _magnitude_roll = rng.one_to(30);
+    let _unit_roll = rng.one_to(1);
+    let _variant_pick = rng.one_to(6);
     populate.push(PopulateEvent { x, y, kind: 0 });
 }
 
@@ -297,11 +314,14 @@ pub fn region_walk(
                     }
                 }
                 // The landing does NOT carve; with count_param == 0 the
-                // original spawns an object at the landing (`0d01:000d`,
-                // whose internal draws are the object subsystem's — modeled
-                // separately). The walk itself consumes nothing more here:
-                // control returns to the loop tail without a direction
-                // re-roll (`0x9275 -> 0x938E`).
+                // original calls the populator at the landing (`0x922e`:
+                // cmp [bp+8],0 -> `0x9237` tile!=6 gate -> `0x926d`
+                // 0d01:000d) — its draws are consumed HERE, mid-walk.
+                // Control then returns to the loop tail without a
+                // direction re-roll (`0x9275 -> 0x938e`).
+                if count_param == 0 && word6_at(map, x, y) != FLOOR_MATERIAL {
+                    populate_tile(map, rng, populate, x, y, map_size_param);
+                }
             }
         } else {
             // Clear: advance and carve floor.
