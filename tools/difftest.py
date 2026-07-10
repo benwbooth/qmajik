@@ -3943,11 +3943,11 @@ def linked_dmg_original(orc, inp):
 
 
 # --- 0x0ade3 mapgen branch picker ---
-def mapgen_branch_gen(lcg):
+def mapgen_seed_branch_gen(lcg):
     return {"seed": lcg.next()}
 
 
-def mapgen_branch_original(orc, inp):
+def mapgen_seed_branch_original(orc, inp):
     orc.reset()
     orc.wbytes(SEED_FLAT, struct.pack("<I", inp["seed"]))
     ax, _dx = orc.call_far(0x07A53, [0x14], cs=0x074E)
@@ -9943,6 +9943,7 @@ DESCRIPTORS = [
             inp["height"] & 0xFFFF,
         ],
         "run_original": viewport_extent_original,
+        "model": True,
     },
     {
         "name": "random region seeds (0x0ad6c)",
@@ -9961,6 +9962,7 @@ DESCRIPTORS = [
             inp["counter"] & 0xFFFF,
         ],
         "run_original": scroll_limit_original,
+        "model": True,
     },
     {
         "name": "area effect positions (0x099e4)",
@@ -9975,6 +9977,7 @@ DESCRIPTORS = [
         "gen": word2_service_gen,
         "port_args": lambda inp: [inp["word2"], inp["has_target"]],
         "run_original": word2_service_original,
+        "model": True,
     },
     {
         "name": "random directional burst (0x08b1e)",
@@ -10021,6 +10024,7 @@ DESCRIPTORS = [
             inp["py"],
         ],
         "run_original": proximity_gate_original,
+        "model": True,
     },
     {
         "name": "viewport origin from actor (0x0570a)",
@@ -10028,6 +10032,7 @@ DESCRIPTORS = [
         "gen": viewport_origin_gen,
         "port_args": lambda inp: [inp["ox"], inp["oy"]],
         "run_original": viewport_origin_original,
+        "model": True,
     },
     {
         "name": "spawn depth budget (0x1214b)",
@@ -10035,6 +10040,7 @@ DESCRIPTORS = [
         "gen": spawn_depth_budget_gen,
         "port_args": lambda inp: [inp["depth"] & 0xFFFF],
         "run_original": spawn_depth_budget_original,
+        "model": True,
     },
     {
         "name": "effect flag from roll (0x12324)",
@@ -10065,6 +10071,7 @@ DESCRIPTORS = [
             inp["ay"],
         ],
         "run_original": target_pos_original,
+        "model": True,
     },
     {
         "name": "player match message gate (0x22b22)",
@@ -10090,6 +10097,7 @@ DESCRIPTORS = [
             inp["byte_27"],
         ],
         "run_original": item_effect_original,
+        "model": True,
     },
     {
         "name": "non-player turn cost message (0x126c8)",
@@ -10104,6 +10112,7 @@ DESCRIPTORS = [
         "gen": score_scale_gen,
         "port_args": lambda inp: [inp["is_player"], inp["word12"] & 0xFFFF],
         "run_original": score_scale_original,
+        "model": True,
     },
     {
         "name": "actor class damage path (0x21f41)",
@@ -10111,6 +10120,7 @@ DESCRIPTORS = [
         "gen": actor_class_gen,
         "port_args": lambda inp: [inp["byte27"]],
         "run_original": actor_class_original,
+        "model": True,
     },
     {
         "name": "paired charge sentinel (0x30101)",
@@ -10118,6 +10128,7 @@ DESCRIPTORS = [
         "gen": paired_charge_gen,
         "port_args": lambda inp: [inp["word_0c"] & 0xFFFF, inp["flags_2d"]],
         "run_original": paired_charge_original,
+        "model": True,
     },
     {
         "name": "random item type (0x335ee)",
@@ -10132,13 +10143,14 @@ DESCRIPTORS = [
         "gen": linked_dmg_gen,
         "port_args": lambda inp: [inp["byte_2a"], inp["word12"] & 0xFFFF],
         "run_original": linked_dmg_original,
+        "model": True,
     },
     {
         "name": "mapgen branch (0x0ade3)",
         "port_fn": "plan_mapgen_branch",
-        "gen": mapgen_branch_gen,
+        "gen": mapgen_seed_branch_gen,
         "port_args": lambda inp: [inp["seed"]],
-        "run_original": mapgen_branch_original,
+        "run_original": mapgen_seed_branch_original,
     },
     {
         "name": "terrain code3 rewrite (0x31fef)",
@@ -10146,6 +10158,7 @@ DESCRIPTORS = [
         "gen": terrain_code3_gen,
         "port_args": lambda inp: [inp["word6"] & 0xFFFF],
         "run_original": terrain_code3_original,
+        "model": True,
     },
     {
         "name": "terrain code3 spawn (0x31fef)",
@@ -10160,6 +10173,7 @@ DESCRIPTORS = [
         "gen": service_score_gen,
         "port_args": lambda inp: [inp["word12"] & 0xFFFF],
         "run_original": service_score_original,
+        "model": True,
     },
     {
         "name": "item table amount (0x21a89)",
@@ -10167,6 +10181,7 @@ DESCRIPTORS = [
         "gen": item_amount_gen,
         "port_args": lambda inp: [inp["word12"] & 0xFFFF, inp["byte3"]],
         "run_original": item_amount_original,
+        "model": True,
     },
     {
         "name": "service id for item type (0x277e9)",
@@ -10174,6 +10189,7 @@ DESCRIPTORS = [
         "gen": service_id_gen,
         "port_args": lambda inp: [inp["item_type"] & 0xFFFF],
         "run_original": service_id_original,
+        "model": True,
     },
     {
         "name": "service hp damage (0x277e9)",
@@ -10181,6 +10197,7 @@ DESCRIPTORS = [
         "gen": service_hp_gen,
         "port_args": lambda inp: [inp["hp"] & 0xFFFF],
         "run_original": service_hp_original,
+        "model": True,
     },
     {
         "name": "actor service prologue (0x23be3)",
@@ -10194,6 +10211,7 @@ DESCRIPTORS = [
             inp["b0e"],
         ],
         "run_original": actor_svc_original,
+        "model": True,
     },
     {
         "name": "dual charge amounts (0x256e6)",
@@ -10201,6 +10219,7 @@ DESCRIPTORS = [
         "gen": dual_charge_gen,
         "port_args": lambda inp: [inp["word12"] & 0xFFFF],
         "run_original": dual_charge_original,
+        "model": True,
     },
     {
         "name": "item class effect applies (0x23814)",
@@ -10208,6 +10227,7 @@ DESCRIPTORS = [
         "gen": item_class_gen,
         "port_args": lambda inp: [inp["item_type"] & 0xFFFF, inp["actor_class"]],
         "run_original": item_class_original,
+        "model": True,
     },
     {
         "name": "stat drain ticks (0x224f0)",
@@ -10215,6 +10235,7 @@ DESCRIPTORS = [
         "gen": drain_ticks_gen,
         "port_args": lambda inp: [inp["word12"] & 0xFFFF],
         "run_original": drain_ticks_original,
+        "model": True,
     },
     {
         "name": "stat recovery roll (0x04747)",
@@ -10222,6 +10243,7 @@ DESCRIPTORS = [
         "gen": recovery_roll_gen,
         "port_args": lambda inp: [inp["roll"] & 0xFFFF],
         "run_original": recovery_roll_original,
+        "model": True,
     },
     {
         "name": "stat recovery delta (0x04747)",
@@ -10229,6 +10251,7 @@ DESCRIPTORS = [
         "gen": recovery_delta_gen,
         "port_args": lambda inp: [inp["stat_byte"]],
         "run_original": recovery_delta_original,
+        "model": True,
     },
     {
         "name": "clamp stat recovery (0x04747)",
@@ -10240,6 +10263,7 @@ DESCRIPTORS = [
             inp["max"] & 0xFFFF,
         ],
         "run_original": clamp_recovery_original,
+        "model": True,
     },
     {
         "name": "clear effects prologue (0x25ae4)",
@@ -10252,6 +10276,7 @@ DESCRIPTORS = [
             inp["paired_0c"] & 0xFFFF,
         ],
         "run_original": clear_fx_original,
+        "model": True,
     },
     {
         "name": "quarter charge amount (0x221e3)",
@@ -10259,6 +10284,7 @@ DESCRIPTORS = [
         "gen": quarter_charge_gen,
         "port_args": lambda inp: [inp["word12"] & 0xFFFF],
         "run_original": quarter_charge_original,
+        "model": True,
     },
     {
         "name": "scaled duration x30 (0x221e3)",
@@ -10266,6 +10292,7 @@ DESCRIPTORS = [
         "gen": dur_x30_gen,
         "port_args": lambda inp: [inp["word12"] & 0xFFFF],
         "run_original": dur_x30_original,
+        "model": True,
     },
     {
         "name": "scaled duration x10 (0x254c9)",
@@ -10273,6 +10300,7 @@ DESCRIPTORS = [
         "gen": dur_x10_gen,
         "port_args": lambda inp: [inp["word12"] & 0xFFFF],
         "run_original": dur_x10_original,
+        "model": True,
     },
     {
         "name": "actor is current player (0x2346e)",
@@ -10285,6 +10313,7 @@ DESCRIPTORS = [
             inp["p_seg"] & 0xFFFF,
         ],
         "run_original": player_match_original,
+        "model": True,
     },
     {
         "name": "charge transfer exceeds (0x246ac)",
@@ -10292,6 +10321,7 @@ DESCRIPTORS = [
         "gen": xfer_gen,
         "port_args": lambda inp: [inp["remaining"] & 0xFFFF, inp["child"] & 0xFFFF],
         "run_original": xfer_exceeds_original,
+        "model": True,
     },
     {
         "name": "charge transfer remainder (0x246ac)",
@@ -10299,6 +10329,7 @@ DESCRIPTORS = [
         "gen": xfer_gen,
         "port_args": lambda inp: [inp["remaining"] & 0xFFFF, inp["child"] & 0xFFFF],
         "run_original": xfer_remain_original,
+        "model": True,
     },
     {
         "name": "display mode is two (0x1293a)",
@@ -10306,6 +10337,7 @@ DESCRIPTORS = [
         "gen": mode_two_gen,
         "port_args": lambda inp: [inp["mode"] & 0xFFFF],
         "run_original": mode_two_original,
+        "model": True,
     },
     {
         "name": "teleport candidate far enough (0x25193)",
@@ -10318,6 +10350,7 @@ DESCRIPTORS = [
             inp["y"] & 0xFFFF,
         ],
         "run_original": teleport_original,
+        "model": True,
     },
     {
         "name": "linked record is target type (0x1721d)",
@@ -10325,6 +10358,7 @@ DESCRIPTORS = [
         "gen": linked_type_gen,
         "port_args": lambda inp: [inp["seg"] & 0xFFFF, inp["off"] & 0xFFFF, inp["b0f"]],
         "run_original": linked_type_original,
+        "model": True,
     },
     {
         "name": "neg fifth charge (0x22631)",
@@ -10332,6 +10366,7 @@ DESCRIPTORS = [
         "gen": word12_gen,
         "port_args": lambda inp: [inp["word12"] & 0xFFFF],
         "run_original": neg_fifth_original,
+        "model": True,
     },
     {
         "name": "scaled duration x20+30 (0x22631)",
@@ -10339,6 +10374,7 @@ DESCRIPTORS = [
         "gen": word12_gen,
         "port_args": lambda inp: [inp["word12"] & 0xFFFF],
         "run_original": dur_x20_30_original,
+        "model": True,
     },
     {
         "name": "negated charge (0x22631)",
@@ -10346,6 +10382,7 @@ DESCRIPTORS = [
         "gen": word12_gen,
         "port_args": lambda inp: [inp["word12"] & 0xFFFF],
         "run_original": neg_charge_original,
+        "model": True,
     },
     {
         "name": "tenth times 25 (0x23a53)",
@@ -10353,6 +10390,7 @@ DESCRIPTORS = [
         "gen": word12_gen,
         "port_args": lambda inp: [inp["word12"] & 0xFFFF],
         "run_original": tenth_x25_original,
+        "model": True,
     },
     {
         "name": "neg double charge (0x2406a)",
@@ -10360,6 +10398,7 @@ DESCRIPTORS = [
         "gen": word12_gen,
         "port_args": lambda inp: [inp["word12"] & 0xFFFF],
         "run_original": neg_double_original,
+        "model": True,
     },
     {
         "name": "scaled duration x6 (0x2406a)",
@@ -10367,6 +10406,7 @@ DESCRIPTORS = [
         "gen": word12_gen,
         "port_args": lambda inp: [inp["word12"] & 0xFFFF],
         "run_original": dur_x6_original,
+        "model": True,
     },
     {
         "name": "effect roll lt4 (0x22d53)",
@@ -10374,6 +10414,7 @@ DESCRIPTORS = [
         "gen": roll_lt4_gen,
         "port_args": lambda inp: [inp["roll"] & 0xFFFF],
         "run_original": roll_lt4_original,
+        "model": True,
     },
     {
         "name": "actor word10 not sentinel (0x2bd6b)",
@@ -10381,6 +10422,7 @@ DESCRIPTORS = [
         "gen": word10_gen,
         "port_args": lambda inp: [inp["word10"] & 0xFFFF],
         "run_original": word10_original,
+        "model": True,
     },
     {
         "name": "item table row offset (0x23956)",
@@ -10388,6 +10430,7 @@ DESCRIPTORS = [
         "gen": item_row_gen,
         "port_args": lambda inp: [inp["item_type"] & 0xFFFF],
         "run_original": item_row_original,
+        "model": True,
     },
     {
         "name": "ui column width (0x38883)",
@@ -10395,6 +10438,7 @@ DESCRIPTORS = [
         "gen": ui_col_gen,
         "port_args": lambda inp: [inp["tile_h"] & 0xFFFF, inp["scale"] & 0xFFFF],
         "run_original": ui_col_original,
+        "model": True,
     },
     {
         "name": "status word div20 (0x3c223)",
@@ -10402,6 +10446,7 @@ DESCRIPTORS = [
         "gen": status_div20_gen,
         "port_args": lambda inp: [inp["word"] & 0xFFFF],
         "run_original": status_div20_original,
+        "model": True,
     },
     {
         "name": "scaled duration x3 (0x24c58)",
@@ -10409,6 +10454,7 @@ DESCRIPTORS = [
         "gen": dur_x3_gen,
         "port_args": lambda inp: [inp["word12"] & 0xFFFF],
         "run_original": dur_x3_original,
+        "model": True,
     },
     {
         "name": "effect roll lt11 (0x22353)",
@@ -10416,6 +10462,7 @@ DESCRIPTORS = [
         "gen": roll_lt11_gen,
         "port_args": lambda inp: [inp["roll"] & 0xFFFF],
         "run_original": roll_lt11_original,
+        "model": True,
     },
     {
         "name": "actor class transform (0x26fa2)",
@@ -10423,6 +10470,7 @@ DESCRIPTORS = [
         "gen": transform_gen,
         "port_args": lambda inp: [inp["class_byte"], inp["target"], inp["roll"] & 0xFFFF],
         "run_original": transform_original,
+        "model": True,
     },
     {
         "name": "paired effect roll (0x2cb66)",
@@ -10434,6 +10482,7 @@ DESCRIPTORS = [
             inp["roll"] & 0xFFFF,
         ],
         "run_original": paired_fx_original,
+        "model": True,
     },
     {
         "name": "item type message variant (0x22ba3)",
@@ -10441,6 +10490,7 @@ DESCRIPTORS = [
         "gen": msg_type_gen,
         "port_args": lambda inp: [inp["item_type"] & 0xFFFF],
         "run_original": msg_type_original,
+        "model": True,
     },
     {
         "name": "actor class is five (0x3c12e)",
@@ -10448,6 +10498,7 @@ DESCRIPTORS = [
         "gen": class5_gen,
         "port_args": lambda inp: [inp["class_byte"]],
         "run_original": class5_original,
+        "model": True,
     },
     {
         "name": "far ptr nonzero (0x0d1c6)",
@@ -10455,6 +10506,7 @@ DESCRIPTORS = [
         "gen": far_ptr_gen,
         "port_args": lambda inp: [inp["off"] & 0xFFFF, inp["seg"] & 0xFFFF],
         "run_original": far_ptr_original,
+        "model": True,
     },
     {
         "name": "placement coords nonzero (0x0cec3)",
@@ -10462,6 +10514,7 @@ DESCRIPTORS = [
         "gen": place_xy_gen,
         "port_args": lambda inp: [inp["x"] & 0xFFFF, inp["y"] & 0xFFFF],
         "run_original": place_xy_original,
+        "model": True,
     },
     {
         "name": "text input key control (0x38c72)",
@@ -10469,6 +10522,7 @@ DESCRIPTORS = [
         "gen": key_ctrl_gen,
         "port_args": lambda inp: [inp["key"] & 0xFFFF],
         "run_original": key_ctrl_original,
+        "model": True,
     },
     {
         "name": "score percent base (0x2e1b3)",
@@ -10476,6 +10530,7 @@ DESCRIPTORS = [
         "gen": score_base_gen,
         "port_args": lambda inp: [inp["score"] & 0xFFFF],
         "run_original": score_base_original,
+        "model": True,
     },
     {
         "name": "score percent adjusted (0x2e1b3)",
@@ -10483,6 +10538,7 @@ DESCRIPTORS = [
         "gen": score_adj_gen,
         "port_args": lambda inp: [inp["base"] & 0xFFFF, inp["res"] & 0xFFFF],
         "run_original": score_adj_original,
+        "model": True,
     },
     {
         "name": "ui row y (0x074e7)",
@@ -10494,6 +10550,7 @@ DESCRIPTORS = [
             inp["row"] & 0xFFFF,
         ],
         "run_original": ui_row_original,
+        "model": True,
     },
     {
         "name": "ui col x (0x074e7)",
@@ -10501,6 +10558,7 @@ DESCRIPTORS = [
         "gen": ui_col_x_gen,
         "port_args": lambda inp: [inp["tile_w"] & 0xFFFF, inp["col"] & 0xFFFF],
         "run_original": ui_col_x_original,
+        "model": True,
     },
     {
         "name": "text attr is special (0x370a5)",
@@ -10508,6 +10566,7 @@ DESCRIPTORS = [
         "gen": text_attr_gen,
         "port_args": lambda inp: [inp["attr"]],
         "run_original": text_attr_original,
+        "model": True,
     },
     {
         "name": "far ptrs equal (0x2f514)",
@@ -10520,6 +10579,7 @@ DESCRIPTORS = [
             inp["b_seg"] & 0xFFFF,
         ],
         "run_original": far_eq_original,
+        "model": True,
     },
     {
         "name": "service table row (0x27707)",
@@ -10527,6 +10587,7 @@ DESCRIPTORS = [
         "gen": svc_row_gen,
         "port_args": lambda inp: [inp["index"] & 0xFFFF],
         "run_original": svc_row_original,
+        "model": True,
     },
     {
         "name": "service entry offset (0x27707)",
@@ -10534,6 +10595,7 @@ DESCRIPTORS = [
         "gen": svc_row_gen,
         "port_args": lambda inp: [inp["index"] & 0xFFFF],
         "run_original": svc_entry_original,
+        "model": True,
     },
     {
         "name": "actor is hidden (0x28448)",
@@ -10541,6 +10603,7 @@ DESCRIPTORS = [
         "gen": hidden_gen,
         "port_args": lambda inp: [inp["flags"]],
         "run_original": hidden_original,
+        "model": True,
     },
     {
         "name": "tile object far ptr present (0x095ab)",
@@ -10548,6 +10611,7 @@ DESCRIPTORS = [
         "gen": far_ptr_gen,
         "port_args": lambda inp: [inp["off"] & 0xFFFF, inp["seg"] & 0xFFFF],
         "run_original": far_ptr_original,
+        "model": True,
     },
     {
         "name": "display mode is one (0x36be4)",
@@ -10555,6 +10619,7 @@ DESCRIPTORS = [
         "gen": mode_one_gen,
         "port_args": lambda inp: [inp["mode"] & 0xFFFF],
         "run_original": mode_one_original,
+        "model": True,
     },
     {
         "name": "linked entry type matches (0x0706e)",
@@ -10562,6 +10627,7 @@ DESCRIPTORS = [
         "gen": entry_type_gen,
         "port_args": lambda inp: [inp["entry"] & 0xFFFF, inp["sought"] & 0xFFFF],
         "run_original": entry_type_original,
+        "model": True,
     },
     {
         "name": "linked entry charge zero (0x0706e)",
@@ -10569,6 +10635,7 @@ DESCRIPTORS = [
         "gen": entry_charge_gen,
         "port_args": lambda inp: [inp["word0c"] & 0xFFFF],
         "run_original": entry_charge_original,
+        "model": True,
     },
     {
         "name": "alloc stack nonempty (0x33c14)",
@@ -10576,6 +10643,7 @@ DESCRIPTORS = [
         "gen": stack_ne_gen,
         "port_args": lambda inp: [inp["count"] & 0xFFFF],
         "run_original": stack_ne_original,
+        "model": True,
     },
     {
         "name": "terrain code is two (0x09b0d)",
@@ -10583,6 +10651,7 @@ DESCRIPTORS = [
         "gen": terrain2_gen,
         "port_args": lambda inp: [inp["word6"] & 0xFFFF],
         "run_original": terrain2_original,
+        "model": True,
     },
     {
         "name": "depth spawn threshold (0x0e3be)",
@@ -10590,6 +10659,7 @@ DESCRIPTORS = [
         "gen": depth_thr_gen,
         "port_args": lambda inp: [inp["depth"] & 0xFFFF],
         "run_original": depth_thr_original,
+        "model": True,
     },
     {
         "name": "player flag4 message (0x14974)",
@@ -10597,6 +10667,7 @@ DESCRIPTORS = [
         "gen": flag4_gen,
         "port_args": lambda inp: [inp["is_player"], inp["flags30"]],
         "run_original": flag4_original,
+        "model": True,
     },
     {
         "name": "tile effect far ptr present (0x23e74)",
@@ -10604,6 +10675,7 @@ DESCRIPTORS = [
         "gen": far_ptr_gen,
         "port_args": lambda inp: [inp["off"] & 0xFFFF, inp["seg"] & 0xFFFF],
         "run_original": far_ptr_original,
+        "model": True,
     },
     {
         "name": "effect roll lt8 (0x05e06)",
@@ -10611,6 +10683,7 @@ DESCRIPTORS = [
         "gen": roll_lt8_gen,
         "port_args": lambda inp: [inp["roll"] & 0xFFFF],
         "run_original": roll_lt8_original,
+        "model": True,
     },
     {
         "name": "key gt escape continues (0x05e06)",
@@ -10618,6 +10691,7 @@ DESCRIPTORS = [
         "gen": key_gt_esc_gen,
         "port_args": lambda inp: [inp["key"] & 0xFFFF],
         "run_original": key_gt_esc_original,
+        "model": True,
     },
     {
         "name": "ui y scaled (0x37343)",
@@ -10625,6 +10699,7 @@ DESCRIPTORS = [
         "gen": ui_y_scaled_gen,
         "port_args": lambda inp: [inp["tile_h"] & 0xFFFF, inp["scale"] & 0xFFFF],
         "run_original": ui_y_scaled_original,
+        "model": True,
     },
     {
         "name": "linked record word a zero (0x17974)",
@@ -10632,6 +10707,7 @@ DESCRIPTORS = [
         "gen": word_a_zero_gen,
         "port_args": lambda inp: [inp["word0a"] & 0xFFFF],
         "run_original": word_a_zero_original,
+        "model": True,
     },
     {
         "name": "display mode is two (0x37f71)",
@@ -10639,6 +10715,7 @@ DESCRIPTORS = [
         "gen": mode_two_gen,
         "port_args": lambda inp: [inp["mode"] & 0xFFFF],
         "run_original": mode_two_original,
+        "model": True,
     },
     {
         "name": "display mode is two (0x380b8)",
@@ -10646,6 +10723,7 @@ DESCRIPTORS = [
         "gen": mode_two_gen,
         "port_args": lambda inp: [inp["mode"] & 0xFFFF],
         "run_original": mode_two_original,
+        "model": True,
     },
     {
         "name": "ui panel flag nonzero (0x0757e)",
@@ -10653,6 +10731,7 @@ DESCRIPTORS = [
         "gen": panel_flag_gen,
         "port_args": lambda inp: [inp["flag"] & 0xFFFF],
         "run_original": panel_flag_original,
+        "model": True,
     },
     {
         "name": "key is space (0x0757e)",
@@ -10660,6 +10739,7 @@ DESCRIPTORS = [
         "gen": key_space_gen,
         "port_args": lambda inp: [inp["key"] & 0xFFFF],
         "run_original": key_space_original,
+        "model": True,
     },
     {
         "name": "ui panel y (0x0757e)",
@@ -10671,6 +10751,7 @@ DESCRIPTORS = [
             inp["tile_h"] & 0xFFFF,
         ],
         "run_original": panel_y_original,
+        "model": True,
     },
     {
         "name": "ui base x20 (0x05c40)",
@@ -10678,6 +10759,7 @@ DESCRIPTORS = [
         "gen": base_x20_gen,
         "port_args": lambda inp: [inp["base"] & 0xFFFF],
         "run_original": base_x20_original,
+        "model": True,
     },
     {
         "name": "ui half row y (0x05c40)",
@@ -10685,6 +10767,7 @@ DESCRIPTORS = [
         "gen": half_row_y_gen,
         "port_args": lambda inp: [inp["tile_h"] & 0xFFFF, inp["row"] & 0xFFFF],
         "run_original": half_row_y_original,
+        "model": True,
     },
     {
         "name": "placement roll plus2 (0x09c9f)",
@@ -10692,6 +10775,7 @@ DESCRIPTORS = [
         "gen": place_plus2_gen,
         "port_args": lambda inp: [inp["roll"] & 0xFFFF],
         "run_original": place_plus2_original,
+        "model": True,
     },
     {
         "name": "tile object id nonzero (0x0b478)",
@@ -10699,6 +10783,7 @@ DESCRIPTORS = [
         "gen": tile_obj_nz_gen,
         "port_args": lambda inp: [inp["word2"] & 0xFFFF],
         "run_original": tile_obj_nz_original,
+        "model": True,
     },
     {
         "name": "actor is hidden (0x115b0)",
@@ -10706,6 +10791,7 @@ DESCRIPTORS = [
         "gen": hidden_gen,
         "port_args": lambda inp: [inp["flags"]],
         "run_original": hidden_original,
+        "model": True,
     },
     {
         "name": "actor is current player (0x17aa8)",
@@ -10718,6 +10804,7 @@ DESCRIPTORS = [
             inp["p_seg"] & 0xFFFF,
         ],
         "run_original": player_match_original,
+        "model": True,
     },
     {
         "name": "actor is current player (0x2d963)",
@@ -10730,6 +10817,7 @@ DESCRIPTORS = [
             inp["p_seg"] & 0xFFFF,
         ],
         "run_original": player_match_original,
+        "model": True,
     },
     {
         "name": "display mode is two (0x12a74)",
@@ -10737,6 +10825,7 @@ DESCRIPTORS = [
         "gen": mode_two_gen,
         "port_args": lambda inp: [inp["mode"] & 0xFFFF],
         "run_original": mode_two_original,
+        "model": True,
     },
     {
         "name": "actor is hidden (0x10ecb)",
@@ -10744,6 +10833,7 @@ DESCRIPTORS = [
         "gen": hidden_gen,
         "port_args": lambda inp: [inp["flags"]],
         "run_original": hidden_original,
+        "model": True,
     },
     {
         "name": "actor flag2d bit1 (0x1182f)",
@@ -10751,6 +10841,7 @@ DESCRIPTORS = [
         "gen": flag2d_bit1_gen,
         "port_args": lambda inp: [inp["flags"]],
         "run_original": flag2d_bit1_original,
+        "model": True,
     },
     {
         "name": "actor flag30 bit4 (0x133b0)",
@@ -10758,6 +10849,7 @@ DESCRIPTORS = [
         "gen": flag30_bit4_gen,
         "port_args": lambda inp: [inp["flags"]],
         "run_original": flag30_bit4_original,
+        "model": True,
     },
     {
         "name": "actor flag30 bit4 (0x18a57)",
@@ -10765,6 +10857,7 @@ DESCRIPTORS = [
         "gen": flag30_bit4_gen,
         "port_args": lambda inp: [inp["flags"]],
         "run_original": flag30_bit4_original,
+        "model": True,
     },
     {
         "name": "actor flag30 bit2 (0x14ac6)",
@@ -10772,6 +10865,7 @@ DESCRIPTORS = [
         "gen": flag30_bit2_gen,
         "port_args": lambda inp: [inp["flags"]],
         "run_original": flag30_bit2_original,
+        "model": True,
     },
     {
         "name": "actor flag30 bit7 (0x14ac6)",
@@ -10779,6 +10873,7 @@ DESCRIPTORS = [
         "gen": flag30_bit7_gen,
         "port_args": lambda inp: [inp["flags"]],
         "run_original": flag30_bit7_original,
+        "model": True,
     },
     {
         "name": "actor flag30 bit5 (0x18a57)",
@@ -10786,6 +10881,7 @@ DESCRIPTORS = [
         "gen": flag30_bit5_gen,
         "port_args": lambda inp: [inp["flags"]],
         "run_original": flag30_bit5_original,
+        "model": True,
     },
     {
         "name": "spawn count arg nonzero (0x09073)",
@@ -10793,6 +10889,7 @@ DESCRIPTORS = [
         "gen": spawn_arg_nz_gen,
         "port_args": lambda inp: [inp["arg"] & 0xFFFF],
         "run_original": spawn_arg_nz_original,
+        "model": True,
     },
     {
         "name": "spawn budget from depth (0x09073)",
@@ -10800,6 +10897,7 @@ DESCRIPTORS = [
         "gen": spawn_budget_gen,
         "port_args": lambda inp: [inp["depth"] & 0xFFFF],
         "run_original": spawn_budget_original,
+        "model": True,
     },
     {
         "name": "depth arg or default (0x1009d)",
@@ -10807,6 +10905,7 @@ DESCRIPTORS = [
         "gen": depth_arg_gen,
         "port_args": lambda inp: [inp["arg"] & 0xFFFF, inp["depth"] & 0xFFFF],
         "run_original": depth_arg_original,
+        "model": True,
     },
     {
         "name": "depth at least 30 (0x1009d)",
@@ -10814,6 +10913,7 @@ DESCRIPTORS = [
         "gen": depth_ge30_gen,
         "port_args": lambda inp: [inp["value"] & 0xFFFF],
         "run_original": depth_ge30_original,
+        "model": True,
     },
     {
         "name": "far ptr nonzero (0x0bfcb)",
@@ -10821,6 +10921,7 @@ DESCRIPTORS = [
         "gen": far_ptr_gen,
         "port_args": lambda inp: [inp["off"] & 0xFFFF, inp["seg"] & 0xFFFF],
         "run_original": far_ptr_original,
+        "model": True,
     },
     {
         "name": "far ptr nonzero (0x1140c)",
@@ -10828,6 +10929,7 @@ DESCRIPTORS = [
         "gen": far_ptr_gen,
         "port_args": lambda inp: [inp["off"] & 0xFFFF, inp["seg"] & 0xFFFF],
         "run_original": far_ptr_original,
+        "model": True,
     },
     {
         "name": "far ptr nonzero (0x1704a)",
@@ -10835,6 +10937,7 @@ DESCRIPTORS = [
         "gen": far_ptr_gen,
         "port_args": lambda inp: [inp["off"] & 0xFFFF, inp["seg"] & 0xFFFF],
         "run_original": far_ptr_original,
+        "model": True,
     },
     {
         "name": "far ptr nonzero (0x0f326)",
@@ -10842,6 +10945,7 @@ DESCRIPTORS = [
         "gen": far_ptr_gen,
         "port_args": lambda inp: [inp["off"] & 0xFFFF, inp["seg"] & 0xFFFF],
         "run_original": far_ptr_original,
+        "model": True,
     },
 
     {
@@ -10850,6 +10954,7 @@ DESCRIPTORS = [
         "gen": far_ptr_gen,
         "port_args": lambda inp: [inp["off"] & 0xFFFF, inp["seg"] & 0xFFFF],
         "run_original": far_ptr_original,
+        "model": True,
     },
     {
         "name": "actor flag30 bit2 (0x14003)",
@@ -10857,6 +10962,7 @@ DESCRIPTORS = [
         "gen": flag30_bit2_gen,
         "port_args": lambda inp: [inp["flags"]],
         "run_original": flag30_bit2_original,
+        "model": True,
     },
     {
         "name": "actor flag30 bit2 (0x14f3f)",
@@ -10864,6 +10970,7 @@ DESCRIPTORS = [
         "gen": flag30_bit2_gen,
         "port_args": lambda inp: [inp["flags"]],
         "run_original": flag30_bit2_original,
+        "model": True,
     },
     {
         "name": "actor flag30 bit2 (0x15579)",
@@ -10871,6 +10978,7 @@ DESCRIPTORS = [
         "gen": flag30_bit2_gen,
         "port_args": lambda inp: [inp["flags"]],
         "run_original": flag30_bit2_original,
+        "model": True,
     },
     {
         "name": "actor flag30 bit4 (0x17c06)",
@@ -10878,6 +10986,7 @@ DESCRIPTORS = [
         "gen": flag30_bit4_gen,
         "port_args": lambda inp: [inp["flags"]],
         "run_original": flag30_bit4_original,
+        "model": True,
     },
     {
         "name": "actor flag30 bit2 (0x187b7)",
@@ -10885,6 +10994,7 @@ DESCRIPTORS = [
         "gen": flag30_bit2_gen,
         "port_args": lambda inp: [inp["flags"]],
         "run_original": flag30_bit2_original,
+        "model": True,
     },
     {
         "name": "actor flag30 bit2 (0x1900a)",
@@ -10892,6 +11002,7 @@ DESCRIPTORS = [
         "gen": flag30_bit2_gen,
         "port_args": lambda inp: [inp["flags"]],
         "run_original": flag30_bit2_original,
+        "model": True,
     },
     {
         "name": "actor flag30 bit2 (0x19e89)",
@@ -10899,6 +11010,7 @@ DESCRIPTORS = [
         "gen": flag30_bit2_gen,
         "port_args": lambda inp: [inp["flags"]],
         "run_original": flag30_bit2_original,
+        "model": True,
     },
     {
         "name": "actor flag30 bit4 (0x1a168)",
@@ -10906,6 +11018,7 @@ DESCRIPTORS = [
         "gen": flag30_bit4_gen,
         "port_args": lambda inp: [inp["flags"]],
         "run_original": flag30_bit4_original,
+        "model": True,
     },
     {
         "name": "actor flag30 bit4 (0x1a471)",
@@ -10913,6 +11026,7 @@ DESCRIPTORS = [
         "gen": flag30_bit4_gen,
         "port_args": lambda inp: [inp["flags"]],
         "run_original": flag30_bit4_original,
+        "model": True,
     },
     {
         "name": "far ptr nonzero (0x1b3aa)",
@@ -10920,6 +11034,7 @@ DESCRIPTORS = [
         "gen": far_ptr_gen,
         "port_args": lambda inp: [inp["off"] & 0xFFFF, inp["seg"] & 0xFFFF],
         "run_original": far_ptr_original,
+        "model": True,
     },
     {
         "name": "actor flag2d bit1 (0x1d2a3)",
@@ -10927,6 +11042,7 @@ DESCRIPTORS = [
         "gen": flag2d_bit1_gen,
         "port_args": lambda inp: [inp["flags"]],
         "run_original": flag2d_bit1_original,
+        "model": True,
     },
     {
         "name": "actor flag30 bit2 (0x1d70f)",
@@ -10934,6 +11050,7 @@ DESCRIPTORS = [
         "gen": flag30_bit2_gen,
         "port_args": lambda inp: [inp["flags"]],
         "run_original": flag30_bit2_original,
+        "model": True,
     },
     {
         "name": "actor flag30 bit2 (0x1dcea)",
@@ -10941,6 +11058,7 @@ DESCRIPTORS = [
         "gen": flag30_bit2_gen,
         "port_args": lambda inp: [inp["flags"]],
         "run_original": flag30_bit2_original,
+        "model": True,
     },
     {
         "name": "actor is hidden (0x1fe4c)",
@@ -10948,6 +11066,7 @@ DESCRIPTORS = [
         "gen": hidden_gen,
         "port_args": lambda inp: [inp["flags"]],
         "run_original": hidden_original,
+        "model": True,
     },
     {
         "name": "far ptr nonzero (0x26176)",
@@ -10955,6 +11074,7 @@ DESCRIPTORS = [
         "gen": far_ptr_gen,
         "port_args": lambda inp: [inp["off"] & 0xFFFF, inp["seg"] & 0xFFFF],
         "run_original": far_ptr_original,
+        "model": True,
     },
     {
         "name": "actor flag30 bit2 (0x27c6d)",
@@ -10962,6 +11082,7 @@ DESCRIPTORS = [
         "gen": flag30_bit2_gen,
         "port_args": lambda inp: [inp["flags"]],
         "run_original": flag30_bit2_original,
+        "model": True,
     },
     {
         "name": "far ptr nonzero (0x28176)",
@@ -10969,6 +11090,7 @@ DESCRIPTORS = [
         "gen": far_ptr_gen,
         "port_args": lambda inp: [inp["off"] & 0xFFFF, inp["seg"] & 0xFFFF],
         "run_original": far_ptr_original,
+        "model": True,
     },
     {
         "name": "actor flag30 bit4 (0x28688)",
@@ -10976,6 +11098,7 @@ DESCRIPTORS = [
         "gen": flag30_bit4_gen,
         "port_args": lambda inp: [inp["flags"]],
         "run_original": flag30_bit4_original,
+        "model": True,
     },
     {
         "name": "far ptr nonzero (0x2c5b0)",
@@ -10983,6 +11106,7 @@ DESCRIPTORS = [
         "gen": far_ptr_gen,
         "port_args": lambda inp: [inp["off"] & 0xFFFF, inp["seg"] & 0xFFFF],
         "run_original": far_ptr_original,
+        "model": True,
     },
     {
         "name": "actor is hidden (0x2c8bc)",
@@ -10990,6 +11114,7 @@ DESCRIPTORS = [
         "gen": hidden_gen,
         "port_args": lambda inp: [inp["flags"]],
         "run_original": hidden_original,
+        "model": True,
     },
     {
         "name": "actor is hidden (0x2d368)",
@@ -10997,6 +11122,7 @@ DESCRIPTORS = [
         "gen": hidden_gen,
         "port_args": lambda inp: [inp["flags"]],
         "run_original": hidden_original,
+        "model": True,
     },
     {
         "name": "actor is hidden (0x2fc35)",
@@ -11004,6 +11130,7 @@ DESCRIPTORS = [
         "gen": hidden_gen,
         "port_args": lambda inp: [inp["flags"]],
         "run_original": hidden_original,
+        "model": True,
     },
     {
         "name": "far ptr nonzero (0x32255)",
@@ -11011,6 +11138,7 @@ DESCRIPTORS = [
         "gen": far_ptr_gen,
         "port_args": lambda inp: [inp["off"] & 0xFFFF, inp["seg"] & 0xFFFF],
         "run_original": far_ptr_original,
+        "model": True,
     },
     {
         "name": "far ptr nonzero (0x3a270)",
@@ -11018,6 +11146,7 @@ DESCRIPTORS = [
         "gen": far_ptr_gen,
         "port_args": lambda inp: [inp["off"] & 0xFFFF, inp["seg"] & 0xFFFF],
         "run_original": far_ptr_original,
+        "model": True,
     },
 
     {
@@ -11026,6 +11155,7 @@ DESCRIPTORS = [
         "gen": far_ptr_gen,
         "port_args": lambda inp: [inp["off"] & 0xFFFF, inp["seg"] & 0xFFFF],
         "run_original": far_ptr_original,
+        "model": True,
     },
     {
         "name": "far ptr nonzero (0x143f3)",
@@ -11033,6 +11163,7 @@ DESCRIPTORS = [
         "gen": far_ptr_gen,
         "port_args": lambda inp: [inp["off"] & 0xFFFF, inp["seg"] & 0xFFFF],
         "run_original": far_ptr_original,
+        "model": True,
     },
     {
         "name": "far ptr nonzero (0x14773)",
@@ -11040,6 +11171,7 @@ DESCRIPTORS = [
         "gen": far_ptr_gen,
         "port_args": lambda inp: [inp["off"] & 0xFFFF, inp["seg"] & 0xFFFF],
         "run_original": far_ptr_original,
+        "model": True,
     },
     {
         "name": "far ptr nonzero (0x160e5)",
@@ -11047,6 +11179,7 @@ DESCRIPTORS = [
         "gen": far_ptr_gen,
         "port_args": lambda inp: [inp["off"] & 0xFFFF, inp["seg"] & 0xFFFF],
         "run_original": far_ptr_original,
+        "model": True,
     },
     {
         "name": "far ptr nonzero (0x1692d)",
@@ -11054,6 +11187,7 @@ DESCRIPTORS = [
         "gen": far_ptr_gen,
         "port_args": lambda inp: [inp["off"] & 0xFFFF, inp["seg"] & 0xFFFF],
         "run_original": far_ptr_original,
+        "model": True,
     },
     {
         "name": "far ptr nonzero (0x25c15)",
@@ -11061,6 +11195,7 @@ DESCRIPTORS = [
         "gen": far_ptr_gen,
         "port_args": lambda inp: [inp["off"] & 0xFFFF, inp["seg"] & 0xFFFF],
         "run_original": far_ptr_original,
+        "model": True,
     },
     {
         "name": "far ptr nonzero (0x28b44)",
@@ -11068,6 +11203,7 @@ DESCRIPTORS = [
         "gen": far_ptr_gen,
         "port_args": lambda inp: [inp["off"] & 0xFFFF, inp["seg"] & 0xFFFF],
         "run_original": far_ptr_original,
+        "model": True,
     },
     {
         "name": "far ptr nonzero (0x2b079)",
@@ -11075,6 +11211,7 @@ DESCRIPTORS = [
         "gen": far_ptr_gen,
         "port_args": lambda inp: [inp["off"] & 0xFFFF, inp["seg"] & 0xFFFF],
         "run_original": far_ptr_original,
+        "model": True,
     },
     {
         "name": "far ptr nonzero (0x313b4)",
@@ -11082,6 +11219,7 @@ DESCRIPTORS = [
         "gen": far_ptr_gen,
         "port_args": lambda inp: [inp["off"] & 0xFFFF, inp["seg"] & 0xFFFF],
         "run_original": far_ptr_original,
+        "model": True,
     },
     {
         "name": "far ptr nonzero (0x31a0c)",
@@ -11089,6 +11227,7 @@ DESCRIPTORS = [
         "gen": far_ptr_gen,
         "port_args": lambda inp: [inp["off"] & 0xFFFF, inp["seg"] & 0xFFFF],
         "run_original": far_ptr_original,
+        "model": True,
     },
 
     {
@@ -11097,6 +11236,7 @@ DESCRIPTORS = [
         "gen": mapgen_branch_gen,
         "port_args": lambda inp: [inp["roll"] & 0xFFFF],
         "run_original": mapgen_branch_original,
+        "model": True,
     },
     {
         "name": "effect roll lt2 (0x0aad5)",
@@ -11104,6 +11244,7 @@ DESCRIPTORS = [
         "gen": roll_lt2_gen,
         "port_args": lambda inp: [inp["roll"] & 0xFFFF],
         "run_original": roll_lt2_original,
+        "model": True,
     },
     {
         "name": "tile flag row offset (0x0bc21)",
@@ -11111,6 +11252,7 @@ DESCRIPTORS = [
         "gen": tile_row_gen,
         "port_args": lambda inp: [inp["row"] & 0xFFFF],
         "run_original": tile_flag_row_original,
+        "model": True,
     },
     {
         "name": "tile map row offset (0x0bc21)",
@@ -11118,6 +11260,7 @@ DESCRIPTORS = [
         "gen": tile_row_gen,
         "port_args": lambda inp: [inp["row"] & 0xFFFF],
         "run_original": tile_map_row_original,
+        "model": True,
     },
     {
         "name": "clamp depth 1 to 30 (0x0e7c6)",
@@ -11125,6 +11268,7 @@ DESCRIPTORS = [
         "gen": clamp_depth_gen,
         "port_args": lambda inp: [inp["depth"] & 0xFFFF],
         "run_original": clamp_depth_original,
+        "model": True,
     },
     {
         "name": "spawn seed from arg (0x0fd1e)",
@@ -11132,6 +11276,7 @@ DESCRIPTORS = [
         "gen": spawn_seed_gen,
         "port_args": lambda inp: [inp["arg"] & 0xFFFF],
         "run_original": spawn_seed_original,
+        "model": True,
     },
     {
         "name": "spawn seed famine clamp (0x0fd1e)",
@@ -11139,6 +11284,7 @@ DESCRIPTORS = [
         "gen": famine_clamp_gen,
         "port_args": lambda inp: [inp["seed"] & 0xFFFF, inp["famine"]],
         "run_original": famine_clamp_original,
+        "model": True,
     },
     {
         "name": "service flag bit1 (0x11de2)",
@@ -11146,6 +11292,7 @@ DESCRIPTORS = [
         "gen": svc_flag_bit1_gen,
         "port_args": lambda inp: [inp["word2e"] & 0xFFFF],
         "run_original": svc_flag_bit1_original,
+        "model": True,
     },
     {
         "name": "effect roll lt11 (0x11de2)",
@@ -11153,6 +11300,7 @@ DESCRIPTORS = [
         "gen": roll_lt11_gen,
         "port_args": lambda inp: [inp["roll"] & 0xFFFF],
         "run_original": roll_lt11_original,
+        "model": True,
     },
     {
         "name": "dialog ready flag (0x12c03)",
@@ -11160,6 +11308,7 @@ DESCRIPTORS = [
         "gen": dialog_ready_gen,
         "port_args": lambda inp: [inp["flag"] & 0xFFFF],
         "run_original": dialog_ready_original,
+        "model": True,
     },
     {
         "name": "dialog ready flag (0x1301f)",
@@ -11167,6 +11316,7 @@ DESCRIPTORS = [
         "gen": dialog_ready_gen,
         "port_args": lambda inp: [inp["flag"] & 0xFFFF],
         "run_original": dialog_ready_original,
+        "model": True,
     },
     {
         "name": "service flag bits3_4 (0x17368)",
@@ -11174,6 +11324,7 @@ DESCRIPTORS = [
         "gen": svc_flag_bits34_gen,
         "port_args": lambda inp: [inp["word2e"] & 0xFFFF],
         "run_original": svc_flag_bits34_original,
+        "model": True,
     },
 
     {
@@ -11182,6 +11333,7 @@ DESCRIPTORS = [
         "gen": terrain2_gen,
         "port_args": lambda inp: [inp["word6"] & 0xFFFF],
         "run_original": terrain2_original,
+        "model": True,
     },
     {
         "name": "terrain code is eight (0x0c6ab)",
@@ -11189,6 +11341,7 @@ DESCRIPTORS = [
         "gen": terrain8_gen,
         "port_args": lambda inp: [inp["word6"] & 0xFFFF],
         "run_original": terrain8_original,
+        "model": True,
     },
     {
         "name": "terrain code is eight (0x0c6d3)",
@@ -11196,6 +11349,7 @@ DESCRIPTORS = [
         "gen": terrain8_gen,
         "port_args": lambda inp: [inp["word6"] & 0xFFFF],
         "run_original": terrain8_original,
+        "model": True,
     },
     {
         "name": "terrain code is eight (0x0d058)",
@@ -11203,6 +11357,7 @@ DESCRIPTORS = [
         "gen": terrain8_gen,
         "port_args": lambda inp: [inp["word6"] & 0xFFFF],
         "run_original": terrain8_original,
+        "model": True,
     },
     {
         "name": "far ptr nonzero (0x0d25c)",
@@ -11210,6 +11365,7 @@ DESCRIPTORS = [
         "gen": far_ptr_gen,
         "port_args": lambda inp: [inp["off"] & 0xFFFF, inp["seg"] & 0xFFFF],
         "run_original": far_ptr_original,
+        "model": True,
     },
     {
         "name": "actor flag2d bit4 (0x0de87)",
@@ -11217,6 +11373,7 @@ DESCRIPTORS = [
         "gen": flag2d_bit4_gen,
         "port_args": lambda inp: [inp["flags"]],
         "run_original": flag2d_bit4_original,
+        "model": True,
     },
     {
         "name": "actor flag2d bit5 (0x0df97)",
@@ -11224,6 +11381,7 @@ DESCRIPTORS = [
         "gen": flag2d_bit5_gen,
         "port_args": lambda inp: [inp["flags"]],
         "run_original": flag2d_bit5_original,
+        "model": True,
     },
     {
         "name": "actor flag2d bit6 (0x0dfed)",
@@ -11231,6 +11389,7 @@ DESCRIPTORS = [
         "gen": flag2d_bit6_gen,
         "port_args": lambda inp: [inp["flags"]],
         "run_original": flag2d_bit6_original,
+        "model": True,
     },
     {
         "name": "actor is current player (0x13bf1)",
@@ -11243,6 +11402,7 @@ DESCRIPTORS = [
             inp["p_seg"] & 0xFFFF,
         ],
         "run_original": player_match_original,
+        "model": True,
     },
     {
         "name": "actor is current player (0x1aee2)",
@@ -11255,6 +11415,7 @@ DESCRIPTORS = [
             inp["p_seg"] & 0xFFFF,
         ],
         "run_original": player_match_original,
+        "model": True,
     },
     {
         "name": "actor is current player (0x1ded9)",
@@ -11267,6 +11428,7 @@ DESCRIPTORS = [
             inp["p_seg"] & 0xFFFF,
         ],
         "run_original": player_match_original,
+        "model": True,
     },
     {
         "name": "dialog ready flag (0x1bd88)",
@@ -11274,6 +11436,7 @@ DESCRIPTORS = [
         "gen": dialog_ready_gen,
         "port_args": lambda inp: [inp["flag"] & 0xFFFF],
         "run_original": dialog_ready_original,
+        "model": True,
     },
     {
         "name": "key gt escape continues (0x1e0e4)",
@@ -11281,6 +11444,7 @@ DESCRIPTORS = [
         "gen": key_gt_esc_gen,
         "port_args": lambda inp: [inp["key"] & 0xFFFF],
         "run_original": key_gt_esc_original,
+        "model": True,
     },
     {
         "name": "actor is current player (0x1e9f1)",
@@ -11293,6 +11457,7 @@ DESCRIPTORS = [
             inp["p_seg"] & 0xFFFF,
         ],
         "run_original": player_match_original,
+        "model": True,
     },
     {
         "name": "actor is current player (0x227ac)",
@@ -11305,6 +11470,7 @@ DESCRIPTORS = [
             inp["p_seg"] & 0xFFFF,
         ],
         "run_original": player_match_original,
+        "model": True,
     },
     {
         "name": "terrain code is two (0x2354d)",
@@ -11312,6 +11478,7 @@ DESCRIPTORS = [
         "gen": terrain2_gen,
         "port_args": lambda inp: [inp["word6"] & 0xFFFF],
         "run_original": terrain2_original,
+        "model": True,
     },
     {
         "name": "actor is current player (0x24dfc)",
@@ -11324,6 +11491,7 @@ DESCRIPTORS = [
             inp["p_seg"] & 0xFFFF,
         ],
         "run_original": player_match_original,
+        "model": True,
     },
     {
         "name": "actor is current player (0x25263)",
@@ -11336,6 +11504,7 @@ DESCRIPTORS = [
             inp["p_seg"] & 0xFFFF,
         ],
         "run_original": player_match_original,
+        "model": True,
     },
     {
         "name": "actor is current player (0x25826)",
@@ -11348,6 +11517,7 @@ DESCRIPTORS = [
             inp["p_seg"] & 0xFFFF,
         ],
         "run_original": player_match_original,
+        "model": True,
     },
     {
         "name": "actor is current player (0x2aa27)",
@@ -11360,6 +11530,7 @@ DESCRIPTORS = [
             inp["p_seg"] & 0xFFFF,
         ],
         "run_original": player_match_original,
+        "model": True,
     },
     {
         "name": "actor is current player (0x2ef9a)",
@@ -11372,6 +11543,7 @@ DESCRIPTORS = [
             inp["p_seg"] & 0xFFFF,
         ],
         "run_original": player_match_original,
+        "model": True,
     },
     {
         "name": "terrain code is three (0x0d058)",
@@ -11379,6 +11551,7 @@ DESCRIPTORS = [
         "gen": terrain3_gen,
         "port_args": lambda inp: [inp["word6"] & 0xFFFF],
         "run_original": terrain3_original,
+        "model": True,
     },
 
     {
@@ -11387,6 +11560,7 @@ DESCRIPTORS = [
         "gen": arg_above40_gen,
         "port_args": lambda inp: [inp["arg"] & 0xFFFF],
         "run_original": arg_above40_original,
+        "model": True,
     },
     {
         "name": "effect roll lt16 (0x0d08a)",
@@ -11394,6 +11568,7 @@ DESCRIPTORS = [
         "gen": roll_lt16_gen,
         "port_args": lambda inp: [inp["roll"] & 0xFFFF],
         "run_original": roll_lt16_original,
+        "model": True,
     },
     {
         "name": "odd even service id (0x0efaf)",
@@ -11401,6 +11576,7 @@ DESCRIPTORS = [
         "gen": odd_even_svc_gen,
         "port_args": lambda inp: [inp["arg"] & 0xFFFF],
         "run_original": odd_even_svc_original,
+        "model": True,
     },
     {
         "name": "signed index negative (0x123fb)",
@@ -11408,6 +11584,7 @@ DESCRIPTORS = [
         "gen": signed_neg_gen,
         "port_args": lambda inp: [inp["index"] & 0xFFFF],
         "run_original": signed_neg_original,
+        "model": True,
     },
     {
         "name": "dir index is five (0x17f28)",
@@ -11415,6 +11592,7 @@ DESCRIPTORS = [
         "gen": dir5_gen,
         "port_args": lambda inp: [inp["index"] & 0xFFFF],
         "run_original": dir5_original,
+        "model": True,
     },
     {
         "name": "far ptr nonzero (0x180b1)",
@@ -11422,6 +11600,7 @@ DESCRIPTORS = [
         "gen": far_ptr_gen,
         "port_args": lambda inp: [inp["off"] & 0xFFFF, inp["seg"] & 0xFFFF],
         "run_original": far_ptr_original,
+        "model": True,
     },
     {
         "name": "far ptr nonzero (0x18526)",
@@ -11429,6 +11608,7 @@ DESCRIPTORS = [
         "gen": far_ptr_gen,
         "port_args": lambda inp: [inp["off"] & 0xFFFF, inp["seg"] & 0xFFFF],
         "run_original": far_ptr_original,
+        "model": True,
     },
     {
         "name": "far ptr nonzero (0x194a4)",
@@ -11436,6 +11616,7 @@ DESCRIPTORS = [
         "gen": far_ptr_gen,
         "port_args": lambda inp: [inp["off"] & 0xFFFF, inp["seg"] & 0xFFFF],
         "run_original": far_ptr_original,
+        "model": True,
     },
     {
         "name": "abs delta at least (0x1aa13)",
@@ -11443,6 +11624,7 @@ DESCRIPTORS = [
         "gen": abs_delta_gen,
         "port_args": lambda inp: [inp["delta"] & 0xFFFF, inp["thresh"] & 0xFFFF],
         "run_original": abs_delta_original,
+        "model": True,
     },
     {
         "name": "byte is zero (0x1b626)",
@@ -11450,6 +11632,7 @@ DESCRIPTORS = [
         "gen": byte_zero_gen,
         "port_args": lambda inp: [inp["value"]],
         "run_original": byte_zero_original,
+        "model": True,
     },
     {
         "name": "slot index below 40 (0x1b626)",
@@ -11457,6 +11640,7 @@ DESCRIPTORS = [
         "gen": slot40_gen,
         "port_args": lambda inp: [inp["index"] & 0xFFFF],
         "run_original": slot40_original,
+        "model": True,
     },
     {
         "name": "byte is zero (0x1b8a2)",
@@ -11464,6 +11648,7 @@ DESCRIPTORS = [
         "gen": byte_zero_gen,
         "port_args": lambda inp: [inp["value"]],
         "run_original": byte_zero_original,
+        "model": True,
     },
     {
         "name": "far ptr nonzero (0x1c04e)",
@@ -11471,6 +11656,7 @@ DESCRIPTORS = [
         "gen": far_ptr_gen,
         "port_args": lambda inp: [inp["off"] & 0xFFFF, inp["seg"] & 0xFFFF],
         "run_original": far_ptr_original,
+        "model": True,
     },
     {
         "name": "charge word positive (0x1cba7)",
@@ -11478,6 +11664,7 @@ DESCRIPTORS = [
         "gen": charge_pos_gen,
         "port_args": lambda inp: [inp["word12"] & 0xFFFF],
         "run_original": charge_pos_original,
+        "model": True,
     },
     {
         "name": "charge word below 10 (0x1cba7)",
@@ -11485,6 +11672,7 @@ DESCRIPTORS = [
         "gen": charge_lt10_gen,
         "port_args": lambda inp: [inp["word12"] & 0xFFFF],
         "run_original": charge_lt10_original,
+        "model": True,
     },
     {
         "name": "effect roll lt9 (0x1cba7)",
@@ -11492,6 +11680,7 @@ DESCRIPTORS = [
         "gen": roll_lt9_gen,
         "port_args": lambda inp: [inp["roll"] & 0xFFFF],
         "run_original": roll_lt9_original,
+        "model": True,
     },
     {
         "name": "far ptr nonzero (0x1d126)",
@@ -11499,6 +11688,7 @@ DESCRIPTORS = [
         "gen": far_ptr_gen,
         "port_args": lambda inp: [inp["off"] & 0xFFFF, inp["seg"] & 0xFFFF],
         "run_original": far_ptr_original,
+        "model": True,
     },
     {
         "name": "deltas within one (0x1d430)",
@@ -11506,6 +11696,7 @@ DESCRIPTORS = [
         "gen": deltas_one_gen,
         "port_args": lambda inp: [inp["dx"] & 0xFFFF, inp["dy"] & 0xFFFF],
         "run_original": deltas_one_original,
+        "model": True,
     },
 
     {
@@ -11514,6 +11705,7 @@ DESCRIPTORS = [
         "gen": slot40_gen,
         "port_args": lambda inp: [inp["index"] & 0xFFFF],
         "run_original": slot40_original,
+        "model": True,
     },
     {
         "name": "far ptr nonzero (0x08d78)",
@@ -11521,6 +11713,7 @@ DESCRIPTORS = [
         "gen": far_ptr_gen,
         "port_args": lambda inp: [inp["off"] & 0xFFFF, inp["seg"] & 0xFFFF],
         "run_original": far_ptr_original,
+        "model": True,
     },
     {
         "name": "actor is current player (0x1f0a9)",
@@ -11533,6 +11726,7 @@ DESCRIPTORS = [
             inp["p_seg"] & 0xFFFF,
         ],
         "run_original": player_match_original,
+        "model": True,
     },
     {
         "name": "actor is current player (0x1f3b3)",
@@ -11545,6 +11739,7 @@ DESCRIPTORS = [
             inp["p_seg"] & 0xFFFF,
         ],
         "run_original": player_match_original,
+        "model": True,
     },
     {
         "name": "actor is current player (0x21558)",
@@ -11557,6 +11752,7 @@ DESCRIPTORS = [
             inp["p_seg"] & 0xFFFF,
         ],
         "run_original": player_match_original,
+        "model": True,
     },
     {
         "name": "far ptr nonzero (0x21d59)",
@@ -11564,6 +11760,7 @@ DESCRIPTORS = [
         "gen": far_ptr_gen,
         "port_args": lambda inp: [inp["off"] & 0xFFFF, inp["seg"] & 0xFFFF],
         "run_original": far_ptr_original,
+        "model": True,
     },
     {
         "name": "far ptr nonzero (0x27911)",
@@ -11571,6 +11768,7 @@ DESCRIPTORS = [
         "gen": far_ptr_gen,
         "port_args": lambda inp: [inp["off"] & 0xFFFF, inp["seg"] & 0xFFFF],
         "run_original": far_ptr_original,
+        "model": True,
     },
     {
         "name": "actor is current player (0x2ade5)",
@@ -11583,6 +11781,7 @@ DESCRIPTORS = [
             inp["p_seg"] & 0xFFFF,
         ],
         "run_original": player_match_original,
+        "model": True,
     },
     {
         "name": "far ptr nonzero (0x2dbd5)",
@@ -11590,6 +11789,7 @@ DESCRIPTORS = [
         "gen": far_ptr_gen,
         "port_args": lambda inp: [inp["off"] & 0xFFFF, inp["seg"] & 0xFFFF],
         "run_original": far_ptr_original,
+        "model": True,
     },
     {
         "name": "far ptr nonzero (0x2ddad)",
@@ -11597,6 +11797,7 @@ DESCRIPTORS = [
         "gen": far_ptr_gen,
         "port_args": lambda inp: [inp["off"] & 0xFFFF, inp["seg"] & 0xFFFF],
         "run_original": far_ptr_original,
+        "model": True,
     },
     {
         "name": "actor is current player (0x2f61c)",
@@ -11609,6 +11810,7 @@ DESCRIPTORS = [
             inp["p_seg"] & 0xFFFF,
         ],
         "run_original": player_match_original,
+        "model": True,
     },
     {
         "name": "actor is current player (0x31034)",
@@ -11621,6 +11823,7 @@ DESCRIPTORS = [
             inp["p_seg"] & 0xFFFF,
         ],
         "run_original": player_match_original,
+        "model": True,
     },
     {
         "name": "far ptr nonzero (0x32447)",
@@ -11628,6 +11831,7 @@ DESCRIPTORS = [
         "gen": far_ptr_gen,
         "port_args": lambda inp: [inp["off"] & 0xFFFF, inp["seg"] & 0xFFFF],
         "run_original": far_ptr_original,
+        "model": True,
     },
     {
         "name": "far ptr nonzero (0x35da3)",
@@ -11635,6 +11839,7 @@ DESCRIPTORS = [
         "gen": far_ptr_gen,
         "port_args": lambda inp: [inp["off"] & 0xFFFF, inp["seg"] & 0xFFFF],
         "run_original": far_ptr_original,
+        "model": True,
     },
     {
         "name": "far ptr nonzero (0x368a4)",
@@ -11642,6 +11847,7 @@ DESCRIPTORS = [
         "gen": far_ptr_gen,
         "port_args": lambda inp: [inp["off"] & 0xFFFF, inp["seg"] & 0xFFFF],
         "run_original": far_ptr_original,
+        "model": True,
     },
     {
         "name": "far ptr nonzero (0x39c3f)",
@@ -11649,6 +11855,7 @@ DESCRIPTORS = [
         "gen": far_ptr_gen,
         "port_args": lambda inp: [inp["off"] & 0xFFFF, inp["seg"] & 0xFFFF],
         "run_original": far_ptr_original,
+        "model": True,
     },
     {
         "name": "far ptr nonzero (0x3ef16)",
@@ -11656,6 +11863,7 @@ DESCRIPTORS = [
         "gen": far_ptr_gen,
         "port_args": lambda inp: [inp["off"] & 0xFFFF, inp["seg"] & 0xFFFF],
         "run_original": far_ptr_original,
+        "model": True,
     },
 
     {
@@ -11664,6 +11872,7 @@ DESCRIPTORS = [
         "gen": tile_row_gen,
         "port_args": lambda inp: [inp["row"] & 0xFFFF],
         "run_original": tile_map_row_original,
+        "model": True,
     },
     {
         "name": "tile map row offset (0x1e4e9)",
@@ -11671,6 +11880,7 @@ DESCRIPTORS = [
         "gen": tile_row_gen,
         "port_args": lambda inp: [inp["row"] & 0xFFFF],
         "run_original": tile_map_row_original,
+        "model": True,
     },
     {
         "name": "delta sign unit (0x1f531)",
@@ -11678,6 +11888,7 @@ DESCRIPTORS = [
         "gen": delta_sign_gen,
         "port_args": lambda inp: [inp["delta"] & 0xFFFF],
         "run_original": delta_sign_original,
+        "model": True,
     },
     {
         "name": "actor word10 not sentinel (0x1fbb8)",
@@ -11685,6 +11896,7 @@ DESCRIPTORS = [
         "gen": word10_gen,
         "port_args": lambda inp: [inp["word10"] & 0xFFFF],
         "run_original": word10_original,
+        "model": True,
     },
     {
         "name": "item type clear high bit (0x1fbb8)",
@@ -11692,6 +11904,7 @@ DESCRIPTORS = [
         "gen": item_clear_hi_gen,
         "port_args": lambda inp: [inp["item_type"] & 0xFFFF],
         "run_original": item_clear_hi_original,
+        "model": True,
     },
     {
         "name": "tile flag bit1 (0x20071)",
@@ -11699,6 +11912,7 @@ DESCRIPTORS = [
         "gen": tile_flag_bit1_gen,
         "port_args": lambda inp: [inp["flags"]],
         "run_original": tile_flag_bit1_original,
+        "model": True,
     },
     {
         "name": "item type clear high bit (0x20071)",
@@ -11706,6 +11920,7 @@ DESCRIPTORS = [
         "gen": item_clear_hi_gen,
         "port_args": lambda inp: [inp["item_type"] & 0xFFFF],
         "run_original": item_clear_hi_original,
+        "model": True,
     },
     {
         "name": "arg is four (0x20cee)",
@@ -11713,6 +11928,7 @@ DESCRIPTORS = [
         "gen": arg4_gen,
         "port_args": lambda inp: [inp["arg"] & 0xFFFF],
         "run_original": arg4_original,
+        "model": True,
     },
     {
         "name": "signed delta below two (0x26bf8)",
@@ -11720,6 +11936,7 @@ DESCRIPTORS = [
         "gen": delta_lt2_gen,
         "port_args": lambda inp: [inp["delta"] & 0xFFFF],
         "run_original": delta_lt2_original,
+        "model": True,
     },
     {
         "name": "actor is current player (0x2e406)",
@@ -11732,6 +11949,7 @@ DESCRIPTORS = [
             inp["p_seg"] & 0xFFFF,
         ],
         "run_original": player_match_original,
+        "model": True,
     },
     {
         "name": "actor flag2d bit2 (0x2e406)",
@@ -11739,6 +11957,7 @@ DESCRIPTORS = [
         "gen": flag2d_bit2_gen,
         "port_args": lambda inp: [inp["flags"]],
         "run_original": flag2d_bit2_original,
+        "model": True,
     },
     {
         "name": "far ptr nonzero (0x2e83d)",
@@ -11746,6 +11965,7 @@ DESCRIPTORS = [
         "gen": far_ptr_gen,
         "port_args": lambda inp: [inp["off"] & 0xFFFF, inp["seg"] & 0xFFFF],
         "run_original": far_ptr_original,
+        "model": True,
     },
 
     {
@@ -11754,6 +11974,7 @@ DESCRIPTORS = [
         "gen": far_ptr_gen,
         "port_args": lambda inp: [inp["off"] & 0xFFFF, inp["seg"] & 0xFFFF],
         "run_original": far_ptr_original,
+        "model": True,
     },
     {
         "name": "amount is four (0x20fef)",
@@ -11761,6 +11982,7 @@ DESCRIPTORS = [
         "gen": amount4_gen,
         "port_args": lambda inp: [inp["amount"] & 0xFFFF],
         "run_original": amount4_original,
+        "model": True,
     },
     {
         "name": "item type clear high bit (0x20fef)",
@@ -11768,6 +11990,7 @@ DESCRIPTORS = [
         "gen": item_clear_hi_gen,
         "port_args": lambda inp: [inp["item_type"] & 0xFFFF],
         "run_original": item_clear_hi_original,
+        "model": True,
     },
     {
         "name": "actor is current player (0x23249)",
@@ -11780,6 +12003,7 @@ DESCRIPTORS = [
             inp["p_seg"] & 0xFFFF,
         ],
         "run_original": player_match_original,
+        "model": True,
     },
     {
         "name": "far ptr nonzero (0x28d4f)",
@@ -11787,6 +12011,7 @@ DESCRIPTORS = [
         "gen": far_ptr_gen,
         "port_args": lambda inp: [inp["off"] & 0xFFFF, inp["seg"] & 0xFFFF],
         "run_original": far_ptr_original,
+        "model": True,
     },
     {
         "name": "arg nonnegative (0x2a636)",
@@ -11794,6 +12019,7 @@ DESCRIPTORS = [
         "gen": arg_nn_gen,
         "port_args": lambda inp: [inp["arg"] & 0xFFFF],
         "run_original": arg_nn_original,
+        "model": True,
     },
     {
         "name": "actor class byte zero (0x2a636)",
@@ -11801,6 +12027,7 @@ DESCRIPTORS = [
         "gen": class_zero_gen,
         "port_args": lambda inp: [inp["class_byte"]],
         "run_original": class_zero_original,
+        "model": True,
     },
     {
         "name": "actor class special set (0x2a636)",
@@ -11808,6 +12035,7 @@ DESCRIPTORS = [
         "gen": class_special_gen,
         "port_args": lambda inp: [inp["class_byte"]],
         "run_original": class_special_original,
+        "model": True,
     },
     {
         "name": "word not sentinel 80 (0x2bea9)",
@@ -11815,6 +12043,7 @@ DESCRIPTORS = [
         "gen": word_not80_gen,
         "port_args": lambda inp: [inp["word"] & 0xFFFF],
         "run_original": word_not80_original,
+        "model": True,
     },
     {
         "name": "effect roll lt4 from ten (0x2bea9)",
@@ -11822,6 +12051,7 @@ DESCRIPTORS = [
         "gen": roll_lt4_ten_gen,
         "port_args": lambda inp: [inp["roll"] & 0xFFFF],
         "run_original": roll_lt4_ten_original,
+        "model": True,
     },
     {
         "name": "word not sentinel 80 (0x2d051)",
@@ -11829,6 +12059,7 @@ DESCRIPTORS = [
         "gen": word_not80_gen,
         "port_args": lambda inp: [inp["word"] & 0xFFFF],
         "run_original": word_not80_original,
+        "model": True,
     },
     {
         "name": "effect roll ge2 (0x2d051)",
@@ -11836,6 +12067,7 @@ DESCRIPTORS = [
         "gen": roll_ge2_gen,
         "port_args": lambda inp: [inp["roll"] & 0xFFFF],
         "run_original": roll_ge2_original,
+        "model": True,
     },
     {
         "name": "word not sentinel 80 (0x2d73f)",
@@ -11843,6 +12075,7 @@ DESCRIPTORS = [
         "gen": word_not80_gen,
         "port_args": lambda inp: [inp["word"] & 0xFFFF],
         "run_original": word_not80_original,
+        "model": True,
     },
     {
         "name": "byte is zero (0x2d73f)",
@@ -11850,6 +12083,7 @@ DESCRIPTORS = [
         "gen": byte_zero_gen,
         "port_args": lambda inp: [inp["value"]],
         "run_original": byte_zero_original,
+        "model": True,
     },
     {
         "name": "byte is space code (0x2e6a3)",
@@ -11857,6 +12091,7 @@ DESCRIPTORS = [
         "gen": space_code_gen,
         "port_args": lambda inp: [inp["value"]],
         "run_original": space_code_original,
+        "model": True,
     },
     {
         "name": "actor is current player (0x2f267)",
@@ -11869,6 +12104,7 @@ DESCRIPTORS = [
             inp["p_seg"] & 0xFFFF,
         ],
         "run_original": player_match_original,
+        "model": True,
     },
     {
         "name": "word not sentinel 80 (0x301e7)",
@@ -11876,6 +12112,7 @@ DESCRIPTORS = [
         "gen": word_not80_gen,
         "port_args": lambda inp: [inp["word"] & 0xFFFF],
         "run_original": word_not80_original,
+        "model": True,
     },
     {
         "name": "linked type is eleven (0x32991)",
@@ -11883,6 +12120,7 @@ DESCRIPTORS = [
         "gen": type11_gen,
         "port_args": lambda inp: [inp["word8"] & 0xFFFF],
         "run_original": type11_original,
+        "model": True,
     },
     {
         "name": "charge word nonzero (0x32991)",
@@ -11890,6 +12128,7 @@ DESCRIPTORS = [
         "gen": charge_nz_gen,
         "port_args": lambda inp: [inp["word12"] & 0xFFFF],
         "run_original": charge_nz_original,
+        "model": True,
     },
     {
         "name": "key is yes (0x36d0c)",
@@ -11897,6 +12136,7 @@ DESCRIPTORS = [
         "gen": key_yes_gen,
         "port_args": lambda inp: [inp["key"] & 0xFFFF],
         "run_original": key_yes_original,
+        "model": True,
     },
     {
         "name": "key gt escape continues (0x36d0c)",
@@ -11904,6 +12144,7 @@ DESCRIPTORS = [
         "gen": key_gt_esc_gen,
         "port_args": lambda inp: [inp["key"] & 0xFFFF],
         "run_original": key_gt_esc_original,
+        "model": True,
     },
     {
         "name": "menu flag nonzero (0x37499)",
@@ -11911,6 +12152,7 @@ DESCRIPTORS = [
         "gen": menu_flag_gen,
         "port_args": lambda inp: [inp["flag"] & 0xFFFF],
         "run_original": menu_flag_original,
+        "model": True,
     },
     {
         "name": "arg at most 20 (0x37499)",
@@ -11918,6 +12160,7 @@ DESCRIPTORS = [
         "gen": arg_le20_gen,
         "port_args": lambda inp: [inp["arg"] & 0xFFFF],
         "run_original": arg_le20_original,
+        "model": True,
     },
 
     {
@@ -11926,6 +12169,7 @@ DESCRIPTORS = [
         "gen": table_ff_gen,
         "port_args": lambda inp: [inp["word"] & 0xFFFF],
         "run_original": table_ff_original,
+        "model": True,
     },
     {
         "name": "signed delta nonzero (0x21775)",
@@ -11933,6 +12177,7 @@ DESCRIPTORS = [
         "gen": signed_nz_gen,
         "port_args": lambda inp: [inp["delta"] & 0xFFFF],
         "run_original": signed_nz_original,
+        "model": True,
     },
     {
         "name": "tile map row offset (0x2e984)",
@@ -11940,6 +12185,7 @@ DESCRIPTORS = [
         "gen": tile_row_gen,
         "port_args": lambda inp: [inp["row"] & 0xFFFF],
         "run_original": tile_map_row_original,
+        "model": True,
     },
     {
         "name": "record flag bit4 (0x2e984)",
@@ -11947,6 +12193,7 @@ DESCRIPTORS = [
         "gen": record_flag4_gen,
         "port_args": lambda inp: [inp["word10"] & 0xFFFF],
         "run_original": record_flag4_original,
+        "model": True,
     },
     {
         "name": "tile map row offset (0x2ecc0)",
@@ -11954,6 +12201,7 @@ DESCRIPTORS = [
         "gen": tile_row_gen,
         "port_args": lambda inp: [inp["row"] & 0xFFFF],
         "run_original": tile_map_row_original,
+        "model": True,
     },
     {
         "name": "tile map row offset (0x305ce)",
@@ -11961,6 +12209,7 @@ DESCRIPTORS = [
         "gen": tile_row_gen,
         "port_args": lambda inp: [inp["row"] & 0xFFFF],
         "run_original": tile_map_row_original,
+        "model": True,
     },
     {
         "name": "far ptr nonzero (0x305ce)",
@@ -11968,6 +12217,7 @@ DESCRIPTORS = [
         "gen": far_ptr_gen,
         "port_args": lambda inp: [inp["off"] & 0xFFFF, inp["seg"] & 0xFFFF],
         "run_original": far_ptr_original,
+        "model": True,
     },
     {
         "name": "tile map row offset (0x30769)",
@@ -11975,6 +12225,7 @@ DESCRIPTORS = [
         "gen": tile_row_gen,
         "port_args": lambda inp: [inp["row"] & 0xFFFF],
         "run_original": tile_map_row_original,
+        "model": True,
     },
     {
         "name": "item type is 804f (0x3094c)",
@@ -11982,6 +12233,7 @@ DESCRIPTORS = [
         "gen": item804f_gen,
         "port_args": lambda inp: [inp["item_type"] & 0xFFFF],
         "run_original": item804f_original,
+        "model": True,
     },
     {
         "name": "item type is 8051 (0x3094c)",
@@ -11989,6 +12241,7 @@ DESCRIPTORS = [
         "gen": item8051_gen,
         "port_args": lambda inp: [inp["item_type"] & 0xFFFF],
         "run_original": item8051_original,
+        "model": True,
     },
     {
         "name": "item type clear high bit (0x3094c)",
@@ -11996,6 +12249,7 @@ DESCRIPTORS = [
         "gen": item_clear_hi_gen,
         "port_args": lambda inp: [inp["item_type"] & 0xFFFF],
         "run_original": item_clear_hi_original,
+        "model": True,
     },
     {
         "name": "counter below 50000 (0x3625b)",
@@ -12003,6 +12257,7 @@ DESCRIPTORS = [
         "gen": counter50k_gen,
         "port_args": lambda inp: [inp["count"] & 0xFFFF],
         "run_original": counter50k_original,
+        "model": True,
     },
     {
         "name": "timing delta below 20 (0x3625b)",
@@ -12010,6 +12265,7 @@ DESCRIPTORS = [
         "gen": timing20_gen,
         "port_args": lambda inp: [inp["delta"] & 0xFFFF],
         "run_original": timing20_original,
+        "model": True,
     },
     {
         "name": "ui table offset (0x385c1)",
@@ -12017,6 +12273,7 @@ DESCRIPTORS = [
         "gen": ui_table_off_gen,
         "port_args": lambda inp: [inp["panel"] & 0xFFFF, inp["index"] & 0xFFFF],
         "run_original": ui_table_off_original,
+        "model": True,
     },
     {
         "name": "ui table entry nonzero (0x385c1)",
@@ -12024,6 +12281,7 @@ DESCRIPTORS = [
         "gen": ui_entry_nz_gen,
         "port_args": lambda inp: [inp["word"] & 0xFFFF],
         "run_original": ui_entry_nz_original,
+        "model": True,
     },
     {
         "name": "slot stride6 (0x3ad5a)",
@@ -12031,6 +12289,7 @@ DESCRIPTORS = [
         "gen": slot6_gen,
         "port_args": lambda inp: [inp["index"] & 0xFFFF],
         "run_original": slot6_original,
+        "model": True,
     },
     {
         "name": "slot index below nine (0x3ad5a)",
@@ -12038,6 +12297,7 @@ DESCRIPTORS = [
         "gen": slot9_gen,
         "port_args": lambda inp: [inp["index"] & 0xFFFF],
         "run_original": slot9_original,
+        "model": True,
     },
     {
         "name": "clamp charge nonnegative (0x3ad5a)",
@@ -12045,6 +12305,7 @@ DESCRIPTORS = [
         "gen": clamp_charge_gen,
         "port_args": lambda inp: [inp["charge"] & 0xFFFF],
         "run_original": clamp_charge_original,
+        "model": True,
     },
     {
         "name": "bytes equal (0x3baa9)",
@@ -12052,6 +12313,7 @@ DESCRIPTORS = [
         "gen": bytes_eq_gen,
         "port_args": lambda inp: [inp["a"], inp["b"]],
         "run_original": bytes_eq_original,
+        "model": True,
     },
     {
         "name": "effect roll ge13 (0x3baa9)",
@@ -12059,6 +12321,7 @@ DESCRIPTORS = [
         "gen": roll_ge13_gen,
         "port_args": lambda inp: [inp["roll"] & 0xFFFF],
         "run_original": roll_ge13_original,
+        "model": True,
     },
 
     {
@@ -12071,6 +12334,7 @@ DESCRIPTORS = [
             inp["tile_scale"] & 0xFFFF,
         ],
         "run_original": viewport_scaled_original,
+        "model": True,
     },
     {
         "name": "counter below limit (0x05fb7)",
@@ -12078,6 +12342,7 @@ DESCRIPTORS = [
         "gen": counter_limit_gen,
         "port_args": lambda inp: [inp["counter"] & 0xFFFF, inp["limit"] & 0xFFFF],
         "run_original": counter_limit_original,
+        "model": True,
     },
     {
         "name": "viewport scaled delta (0x05fb7)",
@@ -12089,6 +12354,7 @@ DESCRIPTORS = [
             inp["tile_scale"] & 0xFFFF,
         ],
         "run_original": viewport_scaled_original,
+        "model": True,
     },
     {
         "name": "tile map row offset (0x27eec)",
@@ -12096,6 +12362,7 @@ DESCRIPTORS = [
         "gen": tile_row_gen,
         "port_args": lambda inp: [inp["row"] & 0xFFFF],
         "run_original": tile_map_row_original,
+        "model": True,
     },
     {
         "name": "word is nonzero (0x2911e)",
@@ -12103,6 +12370,7 @@ DESCRIPTORS = [
         "gen": word_nz_gen,
         "port_args": lambda inp: [inp["word"] & 0xFFFF],
         "run_original": word_nz_original,
+        "model": True,
     },
     {
         "name": "service row stride11 (0x2b4d9)",
@@ -12110,6 +12378,7 @@ DESCRIPTORS = [
         "gen": svc_row11_gen,
         "port_args": lambda inp: [inp["index"] & 0xFFFF],
         "run_original": svc_row11_original,
+        "model": True,
     },
     {
         "name": "record flag bit14 (0x2b4d9)",
@@ -12117,6 +12386,7 @@ DESCRIPTORS = [
         "gen": record_flag14_gen,
         "port_args": lambda inp: [inp["word1f"] & 0xFFFF],
         "run_original": record_flag14_original,
+        "model": True,
     },
     {
         "name": "service row stride11 (0x2b933)",
@@ -12124,6 +12394,7 @@ DESCRIPTORS = [
         "gen": svc_row11_gen,
         "port_args": lambda inp: [inp["index"] & 0xFFFF],
         "run_original": svc_row11_original,
+        "model": True,
     },
     {
         "name": "signed ge (0x30ca8)",
@@ -12131,6 +12402,7 @@ DESCRIPTORS = [
         "gen": signed_ge_gen,
         "port_args": lambda inp: [inp["lhs"] & 0xFFFF, inp["rhs"] & 0xFFFF],
         "run_original": signed_ge_original,
+        "model": True,
     },
     {
         "name": "tile map row offset (0x3120a)",
@@ -12138,6 +12410,7 @@ DESCRIPTORS = [
         "gen": tile_row_gen,
         "port_args": lambda inp: [inp["row"] & 0xFFFF],
         "run_original": tile_map_row_original,
+        "model": True,
     },
     {
         "name": "far ptr nonzero (0x3120a)",
@@ -12145,6 +12418,7 @@ DESCRIPTORS = [
         "gen": far_ptr_gen,
         "port_args": lambda inp: [inp["off"] & 0xFFFF, inp["seg"] & 0xFFFF],
         "run_original": far_ptr_original,
+        "model": True,
     },
     {
         "name": "item table amount (0x34693)",
@@ -12152,6 +12426,7 @@ DESCRIPTORS = [
         "gen": item_amount_gen,
         "port_args": lambda inp: [inp["word12"] & 0xFFFF, inp["byte3"]],
         "run_original": item_amount_original,
+        "model": True,
     },
     {
         "name": "word is minus one (0x383d6)",
@@ -12159,6 +12434,7 @@ DESCRIPTORS = [
         "gen": minus_one_gen,
         "port_args": lambda inp: [inp["word"] & 0xFFFF],
         "run_original": minus_one_original,
+        "model": True,
     },
     {
         "name": "ui y scaled (0x39dd8)",
@@ -12166,6 +12442,7 @@ DESCRIPTORS = [
         "gen": ui_y_scaled_gen,
         "port_args": lambda inp: [inp["tile_h"] & 0xFFFF, inp["scale"] & 0xFFFF],
         "run_original": ui_y_scaled_original,
+        "model": True,
     },
     {
         "name": "ui y times3 (0x3a0f3)",
@@ -12173,6 +12450,7 @@ DESCRIPTORS = [
         "gen": ui_y3_gen,
         "port_args": lambda inp: [inp["tile_h"] & 0xFFFF],
         "run_original": ui_y3_original,
+        "model": True,
     },
     {
         "name": "slot stride6 (0x3b5f9)",
@@ -12180,6 +12458,7 @@ DESCRIPTORS = [
         "gen": slot6_gen,
         "port_args": lambda inp: [inp["index"] & 0xFFFF],
         "run_original": slot6_original,
+        "model": True,
     },
     {
         "name": "actor class special set (0x3b5f9)",
@@ -12187,6 +12466,7 @@ DESCRIPTORS = [
         "gen": class_special_gen,
         "port_args": lambda inp: [inp["class_byte"]],
         "run_original": class_special_original,
+        "model": True,
     },
 
     {
@@ -12195,6 +12475,7 @@ DESCRIPTORS = [
         "gen": index_m1_gen,
         "port_args": lambda inp: [inp["index"] & 0xFFFF],
         "run_original": index_m1_original,
+        "model": True,
     },
     {
         "name": "word is nonzero (0x27288)",
@@ -12202,6 +12483,7 @@ DESCRIPTORS = [
         "gen": word_nz_gen,
         "port_args": lambda inp: [inp["word"] & 0xFFFF],
         "run_original": word_nz_original,
+        "model": True,
     },
     {
         "name": "word is zero (0x292d2)",
@@ -12209,6 +12491,7 @@ DESCRIPTORS = [
         "gen": word_zero_gen,
         "port_args": lambda inp: [inp["word"] & 0xFFFF],
         "run_original": word_zero_original,
+        "model": True,
     },
     {
         "name": "ptr table index4 (0x35ba7)",
@@ -12216,6 +12499,7 @@ DESCRIPTORS = [
         "gen": ptr4_gen,
         "port_args": lambda inp: [inp["index"] & 0xFFFF],
         "run_original": ptr4_original,
+        "model": True,
     },
     {
         "name": "ptr table index4 (0x35c52)",
@@ -12223,6 +12507,7 @@ DESCRIPTORS = [
         "gen": ptr4_gen,
         "port_args": lambda inp: [inp["index"] & 0xFFFF],
         "run_original": ptr4_original,
+        "model": True,
     },
     {
         "name": "rect extent (0x3719d)",
@@ -12230,6 +12515,7 @@ DESCRIPTORS = [
         "gen": rect_extent_gen,
         "port_args": lambda inp: [inp["hi"] & 0xFFFF, inp["lo"] & 0xFFFF],
         "run_original": rect_extent_original,
+        "model": True,
     },
     {
         "name": "panel size 12x30 (0x381fa)",
@@ -12237,6 +12523,7 @@ DESCRIPTORS = [
         "gen": panel_12x30_gen,
         "port_args": lambda inp: [],
         "run_original": panel_12x30_original,
+        "model": True,
     },
     {
         "name": "cursor adjusted (0x3edf1)",
@@ -12244,6 +12531,7 @@ DESCRIPTORS = [
         "gen": cursor_adj_gen,
         "port_args": lambda inp: [inp["coord"], inp["origin"]],
         "run_original": cursor_adj_original,
+        "model": True,
     },
     {
         "name": "span length (0x3eed1)",
@@ -12251,6 +12539,7 @@ DESCRIPTORS = [
         "gen": span_len_gen,
         "port_args": lambda inp: [inp["start"] & 0xFFFF, inp["end"] & 0xFFFF],
         "run_original": span_len_original,
+        "model": True,
     },
     {
         "name": "index at most (0x3eed1)",
@@ -12258,6 +12547,7 @@ DESCRIPTORS = [
         "gen": index_at_most_gen,
         "port_args": lambda inp: [inp["index"] & 0xFFFF, inp["limit"] & 0xFFFF],
         "run_original": index_at_most_original,
+        "model": True,
     },
 
     {
@@ -12266,6 +12556,7 @@ DESCRIPTORS = [
         "gen": dos_ah_const_gen,
         "port_args": lambda inp: [],
         "run_original": dos_ah_get_date_original,
+        "model": True,
     },
     {
         "name": "dos get time ah (0x3ed55)",
@@ -12273,6 +12564,7 @@ DESCRIPTORS = [
         "gen": dos_ah_const_gen,
         "port_args": lambda inp: [],
         "run_original": dos_ah_get_time_original,
+        "model": True,
     },
     {
         "name": "platform alt dispatch (0x3f380)",
@@ -12280,6 +12572,7 @@ DESCRIPTORS = [
         "gen": alt_dispatch_gen,
         "port_args": lambda inp: [inp["flag9"] & 0xFF, inp["word_f"] & 0xFFFF],
         "run_original": alt_dispatch_original,
+        "model": True,
     },
     {
         "name": "dos set date ah (0x3f42d)",
@@ -12287,6 +12580,7 @@ DESCRIPTORS = [
         "gen": dos_ah_const_gen,
         "port_args": lambda inp: [],
         "run_original": dos_ah_set_date_original,
+        "model": True,
     },
     {
         "name": "dos set time ah (0x3f449)",
@@ -12294,6 +12588,7 @@ DESCRIPTORS = [
         "gen": dos_ah_const_gen,
         "port_args": lambda inp: [],
         "run_original": dos_ah_set_time_original,
+        "model": True,
     },
     {
         "name": "speaker pit divisor (0x3f465)",
@@ -12301,6 +12596,7 @@ DESCRIPTORS = [
         "gen": speaker_pit_gen,
         "port_args": lambda inp: [inp["freq"] & 0xFFFF],
         "run_original": speaker_pit_original,
+        "model": True,
     },
     {
         "name": "speaker port mask off (0x3f498)",
@@ -12308,6 +12604,7 @@ DESCRIPTORS = [
         "gen": speaker_mask_gen,
         "port_args": lambda inp: [inp["port"] & 0xFF],
         "run_original": speaker_mask_original,
+        "model": True,
     },
     {
         "name": "clear byte zero (0x3f4e3)",
@@ -12315,6 +12612,7 @@ DESCRIPTORS = [
         "gen": clear_byte_zero_gen,
         "port_args": lambda inp: [],
         "run_original": clear_byte_zero_original,
+        "model": True,
     },
     {
         "name": "far ptr nonzero (0x3f58b)",
@@ -12322,6 +12620,7 @@ DESCRIPTORS = [
         "gen": far_ptr_nz_gen,
         "port_args": lambda inp: [inp["off"] & 0xFFFF, inp["seg"] & 0xFFFF],
         "run_original": far_ptr_nz_original,
+        "model": True,
     },
     {
         "name": "const one (0x3f624)",
@@ -12329,6 +12628,7 @@ DESCRIPTORS = [
         "gen": const_one_gen,
         "port_args": lambda inp: [],
         "run_original": const_one_original,
+        "model": True,
     },
     {
         "name": "date year bias (0x3f645)",
@@ -12336,6 +12636,7 @@ DESCRIPTORS = [
         "gen": year_bias_gen,
         "port_args": lambda inp: [inp["year"] & 0xFFFF],
         "run_original": year_bias_original,
+        "model": True,
     },
     {
         "name": "leap day adjust (0x3f645)",
@@ -12343,6 +12644,7 @@ DESCRIPTORS = [
         "gen": leap_day_gen,
         "port_args": lambda inp: [inp["month"] & 0xFF, inp["year"] & 0xFFFF],
         "run_original": leap_day_original,
+        "model": True,
     },
     {
         "name": "day index times24 (0x3f645)",
@@ -12350,6 +12652,7 @@ DESCRIPTORS = [
         "gen": day24_gen,
         "port_args": lambda inp: [inp["day_index"] & 0xFFFF, inp["hour"] & 0xFF],
         "run_original": day24_original,
+        "model": True,
     },
     {
         "name": "bios key mode is one (0x3fdef)",
@@ -12357,6 +12660,7 @@ DESCRIPTORS = [
         "gen": bios_key_mode_gen,
         "port_args": lambda inp: [inp["mode"] & 0xFF],
         "run_original": bios_key_mode_original,
+        "model": True,
     },
 
     {
@@ -13092,6 +13396,14 @@ def run_port_mem_batch(rows):
 
 
 def test_descriptor(orc, d, n, seed):
+    """Returns (count, mismatches, ran_binary).
+
+    ran_binary is True iff run_original actually executed the original binary
+    (made at least one call_far). A descriptor that never does is a MODEL test:
+    the port is compared against a hand-written restatement, not the machine —
+    that is a self-check, not verification. Model descriptors must carry an
+    explicit "model": True so they can't be counted as binary-verified.
+    """
     lcg = LCG(seed)
     inputs = [d["gen"](lcg) for _ in range(n)]
     if d.get("parity"):
@@ -13100,14 +13412,25 @@ def test_descriptor(orc, d, n, seed):
         port_rows = [(d["port_fn"], d["port_args"](inp)) for inp in inputs]
         port_out = run_port_batch(port_rows)
     mismatches = []
-    for i, inp in enumerate(inputs):
-        orig = d["run_original"](orc, inp)
-        got = port_out[i]
-        if orig != got:
-            mismatches.append((inp, orig, got))
-            if len(mismatches) >= 5:
-                break
-    return len(inputs), mismatches
+    calls = {"n": 0}
+    real_call_far = orc.call_far
+
+    def counting_call_far(*args, **kwargs):
+        calls["n"] += 1
+        return real_call_far(*args, **kwargs)
+
+    orc.call_far = counting_call_far
+    try:
+        for i, inp in enumerate(inputs):
+            orig = d["run_original"](orc, inp)
+            got = port_out[i]
+            if orig != got:
+                mismatches.append((inp, orig, got))
+                if len(mismatches) >= 5:
+                    break
+    finally:
+        orc.call_far = real_call_far
+    return len(inputs), mismatches, calls["n"] > 0
 
 
 def main():
@@ -13119,19 +13442,47 @@ def main():
     filt = os.environ.get("DIFF_FILTER", "").strip().lower()
     orc = Oracle()
     all_ok = True
+    binary_ok = model_ok = 0
+    unlabeled_models = []
+    stale_labels = []
     for d in DESCRIPTORS:
         if filt and filt not in d["name"].lower():
             continue
         print(f"... {d['name']} (N={n})", flush=True)
-        count, mismatches = test_descriptor(orc, d, n, seed=0xC0FFEE)
+        count, mismatches, ran_binary = test_descriptor(orc, d, n, seed=0xC0FFEE)
+        tag = "" if ran_binary else " [model]"
+        if not ran_binary and not d.get("model"):
+            unlabeled_models.append(d["name"])
+        if ran_binary and d.get("model"):
+            stale_labels.append(d["name"])
         if mismatches:
             all_ok = False
-            print(f"FAIL  {d['name']}: {len(mismatches)}+ / {count} mismatch", flush=True)
+            print(f"FAIL{tag}  {d['name']}: {len(mismatches)}+ / {count} mismatch", flush=True)
             for inp, orig, got in mismatches:
                 print(f"    input={inp}  original={orig}  port={got}", flush=True)
         else:
-            print(f"OK    {d['name']}: {count}/{count} match", flush=True)
+            if ran_binary:
+                binary_ok += 1
+            else:
+                model_ok += 1
+            print(f"OK{tag}    {d['name']}: {count}/{count} match", flush=True)
     print(flush=True)
+    print(f"binary-verified OK: {binary_ok}   model-checked OK: {model_ok} "
+          f"(model = run_original never executes the binary; NOT verification)",
+          flush=True)
+    if unlabeled_models:
+        all_ok = False
+        print(f"LINT: {len(unlabeled_models)} model descriptor(s) missing an explicit "
+              f'"model": True — upgrade them to call the binary or label them:',
+              flush=True)
+        for name in unlabeled_models:
+            print(f"    {name}", flush=True)
+    if stale_labels:
+        all_ok = False
+        print(f'LINT: {len(stale_labels)} descriptor(s) labeled "model" but they DO '
+              f"execute the binary — drop the stale label:", flush=True)
+        for name in stale_labels:
+            print(f"    {name}", flush=True)
     print("RESULT:", "ALL OK" if all_ok else "MISMATCH — port diverges from original", flush=True)
     return 0 if all_ok else 1
 
