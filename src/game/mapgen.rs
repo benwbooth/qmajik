@@ -1737,8 +1737,14 @@ mod histogram_probe {
 
     #[test]
     fn mapgen_histogram_probe() {
+        // RUST_MAPSEED overrides the seed (tools/lockstep_mapgen.py drives
+        // this with the seed recorded at the ORIGINAL's 0x9e77 entry).
+        let seed = std::env::var("RUST_MAPSEED")
+            .ok()
+            .and_then(|s| u32::from_str_radix(s.trim_start_matches("0x"), 16).ok())
+            .unwrap_or(0x1234);
         let mut map = crate::game::map::GameMap::new();
-        let mut rng = Rng::new(0x1234);
+        let mut rng = Rng::new(seed);
         let mut word0_table = vec![None; 5000];
         let _populate = generate_map(&mut map, &mut word0_table, &mut rng, 75);
         // (floor-write order instrumentation lives in set_tile paths when
@@ -1753,7 +1759,7 @@ mod histogram_probe {
                 *counts.entry(w).or_insert(0usize) += 1;
             }
         }
-        eprintln!("RUST MAP HISTOGRAM seed 0x1234 depth 75: {counts:?}");
+        eprintln!("RUST MAP HISTOGRAM seed {seed:#x} depth 75: {counts:?}");
         if let Ok(path) = std::env::var("RUST_MAPOUT") {
             use std::io::Write;
             let mut f = std::fs::File::create(path).unwrap();
@@ -1780,10 +1786,12 @@ mod histogram_probe {
         //     record allocator, so this environment is unproven too.
         //   - this port: floor=1763.
         // Real ground truth needs mapgen captured AFTER the original's own
-        // init path runs (the lockstep bootstrap) — adjudicate there, then
-        // re-anchor these values to the true grid.
-        assert_eq!(counts.get(&2), Some(&1763));
-        assert_eq!(counts.get(&3), Some(&2941));
-        assert_eq!(counts.get(&8), Some(&296));
+        // init path runs (tools/lockstep_mapgen.py drives the boot harness) —
+        // adjudicate there, then re-anchor these values to the true grid.
+        if seed == 0x1234 {
+            assert_eq!(counts.get(&2), Some(&1763));
+            assert_eq!(counts.get(&3), Some(&2941));
+            assert_eq!(counts.get(&8), Some(&296));
+        }
     }
 }

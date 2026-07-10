@@ -118,6 +118,11 @@ class BootedGame:
         # pointer pops the queue.
         uc.hook_add(UC_HOOK_MEM_READ, self._on_kbd_buf_read, None, 0x41A, 0x41D)
         uc.hook_add(UC_HOOK_MEM_WRITE, self._on_kbd_buf_write, None, 0x41A, 0x41B)
+        # Record the RNG seed dword at map-generator entry (0x9e77): the
+        # port-side comparison must seed its Rng with EXACTLY this value —
+        # whatever the game rolled between menu and mapgen no longer matters.
+        self.seed_at_mapgen = None
+        uc.hook_add(UC_HOOK_CODE, self._on_mapgen_entry, None, 0x9E77, 0x9E77)
         # entry state (MZ header: entry 0000:0000, stack 5345:00e6)
         uc.reg_write(UC_X86_REG_CS, 0x0000)
         uc.reg_write(UC_X86_REG_IP, 0x0000)
@@ -494,6 +499,9 @@ class BootedGame:
 
         self.uc.hook_add(UC_HOOK_CODE, hook, None, flat, flat)
 
+    def _on_mapgen_entry(self, uc, _address, _size, _user):
+        self.seed_at_mapgen = self.r16(0x53402) << 16 | self.r16(0x53400)
+
     def _on_kbd_buf_read(self, uc, _access, _addr, _size, _value, _user):
         if self.keys:
             key = self.keys[0]
@@ -575,6 +583,45 @@ def ax_keep_ah(ah, al):
     return ((ah & 0xFF) << 8) | (al & 0xFF)
 
 
+def boot_to_game(seed=None, max_stages=40, stage_insns=400_000_000):
+    """Boot to the in-game state: feed 's' at every input wait; when `seed` is
+    given, (re)write the RNG dword at each pre-game wait so level generation
+    draws from it (the last write before mapgen wins — the menu keypress wait
+    sits between the intro's RNG consumption and the level generator).
+    Returns the BootedGame idling in-game at the keyboard."""
+    g = BootedGame(keys=[])
+    for _ in range(max_stages):
+        outcome = g.run(stage_insns)
+        in_game = g.r16(0x40570 + 0x120) != 0 and g.r16(0x40570 + 0x145) != 0
+        if outcome == "idle-at-keyboard":
+            if in_game:
+                return g
+            if seed is not None:
+                g.w16(0x53400, seed & 0xFFFF)
+                g.w16(0x53402, (seed >> 16) & 0xFFFF)
+            g.push_keys(["s"])
+            g.idle_polls = 0
+        elif outcome == "count-limit":
+            if in_game and not g.keys:
+                # busy redraw loop while waiting for input still counts
+                continue
+        else:
+            raise RuntimeError(f"boot failed: {outcome} at {g.where()}")
+    raise RuntimeError(f"never reached in-game state; last at {g.where()}")
+
+
+def grid_flat(g):
+    return g.r16(0x40570 + 0x10A) * 16 + g.r16(0x40570 + 0x108)
+
+
+def dump_grid(g, path):
+    base = grid_flat(g)
+    with open(path, "w") as f:
+        for x in range(100):
+            row = [str(g.r16(base + x * 0x190 + y * 8 + 6)) for y in range(50)]
+            f.write(",".join(row) + "\n")
+
+
 def main():
     keys = []
     max_insns = 500_000_000
@@ -588,6 +635,25 @@ def main():
             max_insns = int(args.pop(0))
         elif a == "--trace-int":
             trace = True
+        elif a == "--capture-map":
+            seed = int(args.pop(0), 0)
+            out = args.pop(0) if args else None
+            g = boot_to_game(seed=seed)
+            base = grid_flat(g)
+            from collections import Counter
+            c = Counter(
+                g.r16(base + x * 0x190 + y * 8 + 6)
+                for x in range(100)
+                for y in range(50)
+            )
+            print(f"REAL-INIT map histogram seed={seed:#x}: {dict(sorted(c.items()))}")
+            print(f"seed at 0x9e77 mapgen entry: {g.seed_at_mapgen:#010x}"
+                  if g.seed_at_mapgen is not None else "mapgen entry never hit")
+            print(f"player ptr: {g.r16(0x40570 + 0x145):04x}:{g.r16(0x40570 + 0x143):04x}")
+            if out:
+                dump_grid(g, out)
+                print(f"grid written to {out}")
+            return
     game = BootedGame(keys=keys, trace_int=trace)
     if os.environ.get("BOOT_TRAIL"):
         game.enable_trace()
