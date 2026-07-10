@@ -554,7 +554,10 @@ class BootedGame:
         sp = self._reg(UC_X86_REG_SP)
         limit = self.r16(ss * 16 + sp + 4)
         seed = self.r16(0x53402) << 16 | self.r16(0x53400)
-        self.draw_log.append((limit, seed))
+        # caller: far return addr on the stack -> flat call site
+        ret_ip = self.r16(ss * 16 + sp)
+        ret_cs = self.r16(ss * 16 + sp + 2)
+        self.draw_log.append((limit, seed, ret_cs * 16 + ret_ip))
 
     def _on_kbd_buf_read(self, uc, _access, _addr, _size, _value, _user):
         if self.keys:
@@ -697,38 +700,21 @@ def main():
             # embedded as an oracle resource for spawn_17b6_draws.
             out = args.pop(0)
             g = boot_to_game(seed=0x1234)
-            blob = {}
-            for group in range(12):
-                base = 0x40AE0 + 0x4187 + group * 4
-                off = g.r16(base)
-                seg = g.r16(base + 2)
-                flat = seg * 16 + off
-                if flat == 0:
-                    continue
-                count = 16  # rows are stride 0xb; capture generously
-                blob[group] = {
-                    "flat": flat,
-                    "rows": g.rbytes(flat, count * 0xB).hex(),
-                }
-                # follow each row's +5 far ptr to its variant table (0x21
-                # stride, capture 40 rows) and +9 count word
-                subs = []
-                for r in range(count):
-                    p = flat + r * 0xB
-                    soff = g.r16(p + 5)
-                    sseg = g.r16(p + 7)
-                    sflat = sseg * 16 + soff
-                    if 0 < sflat < 0x100000 - 40 * 0x21:
-                        subs.append(
-                            {"flat": sflat, "rows": g.rbytes(sflat, 40 * 0x21).hex()}
-                        )
-                    else:
-                        subs.append(None)
-                blob[group]["subs"] = subs
+            # The 17b6 allocator's data all lives in the runtime-built 40ae
+            # segment (the 0x4187 group tables, variant sub-tables, and the
+            # +0x15/+0x19 chain lists) plus the 4ca5 creature-table segment.
+            # Capture both segments whole — partial captures kept missing
+            # chain targets.
+            blob = {
+                "segments": [
+                    {"flat": 0x40AE0, "bytes": g.rbytes(0x40AE0, 0x10000).hex()},
+                    {"flat": 0x4CA50, "bytes": g.rbytes(0x4CA50, 0x8000).hex()},
+                ]
+            }
             import json
             with open(out, "w") as f:
                 json.dump(blob, f)
-            print(f"descriptor tables dumped to {out}")
+            print(f"descriptor segments dumped to {out}")
             return
         elif a == "--capture-map":
             seed = int(args.pop(0), 0)
@@ -751,8 +737,8 @@ def main():
             draws = os.environ.get("DRAWLOG")
             if draws:
                 with open(draws, "w") as f:
-                    for limit, s in g.draw_log:
-                        f.write(f"{limit},{s:#010x}\n")
+                    for limit, s, caller in g.draw_log:
+                        f.write(f"{limit},{s:#010x},{caller:#07x}\n")
                 print(f"{len(g.draw_log)} one_to draws logged to {draws}")
             return
     game = BootedGame(keys=keys, trace_int=trace)

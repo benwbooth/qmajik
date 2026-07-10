@@ -244,24 +244,125 @@ fn populate_tile(
         // faithful for other depths). Both variants spawn.
         let _variant_roll = rng.one_to(0x14);
     }
-    // `17b6(9, 4, -1, depth, -1, -1)` draw model, verified against the
-    // booted original's draw trace at depth 75 (per spawn: 4, 8, 30, 1, 6
-    // after the gate; the record itself is the deterministic
-    // lantern-overflow copy — see the 0xE876 note in new_level). The
-    // category roll (`one_to(8) - 1`) rejects 5 and 6 (spawn.rs profile).
-    // Full-body 17b6 semantics land with the object-subsystem port; the
-    // stream consumption is what mapgen fidelity requires here.
-    let _group_roll = rng.one_to(4);
-    loop {
-        let category = rng.one_to(8) - 1;
-        if category <= 4 || category == 7 {
+    spawn_17b6_draws(rng, 9, 4, depth as i16);
+    populate.push(PopulateEvent { x, y, kind: 0 });
+}
+
+/// The runtime-built descriptor tables `[40ae:group*4 + 0x4187]` (and every
+/// row's `+5` variant table), captured ONCE from the booted original
+/// (`emu_boot --dump-tables`) — they do not exist in the static load image.
+/// Loaded into a parity `Mem` at their original flat addresses so the
+/// ALREADY-VERIFIED table readers (`sub_0e22d`, `sub_0e259`, …) drive every
+/// table-derived roll limit.
+fn descriptor_mem() -> &'static crate::game::parity::Mem {
+    use std::sync::OnceLock;
+    static MEM: OnceLock<crate::game::parity::Mem> = OnceLock::new();
+    MEM.get_or_init(|| {
+        let mut mem = crate::game::parity::Mem::new();
+        let blob = include_bytes!("../../analysis/oracle/descriptor_tables.bin");
+        let mut at = 0usize;
+        while at + 8 <= blob.len() {
+            let flat = u32::from_le_bytes(blob[at..at + 4].try_into().unwrap()) as usize;
+            let len = u32::from_le_bytes(blob[at + 4..at + 8].try_into().unwrap()) as usize;
+            at += 8;
+            for (i, &b) in blob[at..at + len].iter().enumerate() {
+                mem.w8(flat + i, b);
+            }
+            at += len;
+        }
+        mem
+    })
+}
+
+/// RNG-draw model of the object/creature allocator `0d01:17b6` (flat
+/// `0xe7c6`), translated from the asm (see task notes; control flow decoded
+/// 2026-07-10). Consumes exactly the draws the original consumes so the
+/// mapgen stream stays aligned; record materialization stays in `new_level`
+/// (at the shipped depth the group-9/record-4 result is the deterministic
+/// lantern-overflow copy).
+fn spawn_17b6_draws(rng: &mut Rng, group: u16, record: i16, level: i16) {
+    use crate::game::parity::{sub_0e22d, sub_0e259};
+    let mem = descriptor_mem();
+    let clamped_level = level.clamp(1, 0x1e);
+    // record == -1 would draw the category via one_to(sub_0e2ab(group));
+    // populate passes record=4 explicitly (no draw).
+    let table = mem.r_far(0x40AE0 + 0x4187 + usize::from(group) * 4);
+    let row = table + (record as usize) * 0xB;
+    let sub = mem.r_far(row + 5);
+    let max = mem.r16(row + 9) as i16;
+    // variant = one_to(sub_0e22d(sub, level, max)) - 1  (arg3 == -1 path)
+    let eligible = sub_0e22d(mem, sub, clamped_level, max);
+    if eligible < 1 {
+        return;
+    }
+    let variant = (rng.one_to(eligible as u16) - 1) as usize;
+    let mut vrow = sub + variant * 0x21;
+    // Per-row loop (0xe896..0xed32): walk the variant's descriptor chain.
+    let mut guard = 0;
+    while vrow != 0 && guard < 32 {
+        guard += 1;
+        let flags_1f = mem.r16(vrow + 0x1F);
+        if flags_1f & 0x200 != 0 {
+            // roll_sum(41d:1753) over the row's spec (0xe955): base row[+4],
+            // count row[+6]... the trace shows this fires per hit-dice row.
+            let count = mem.r8(vrow + 0x6) as u16;
+            let die = mem.r8(vrow + 0x8) as u16;
+            for _ in 0..count.min(16) {
+                let _ = rng.one_to(die.max(1));
+            }
+        }
+        // arg5 == -1 path (0xe98a): si2 = sub_0e259(vrow); one_to(si2)-1
+        let count2 = sub_0e259(mem, vrow);
+        if count2 != 0 {
+            let _ = rng.one_to(count2 as u16);
+        }
+        // stat +0xa (0xe9de): one_to(clamped level) added on top of the base.
+        let _ = rng.one_to(clamped_level as u16);
+        // +0x15 chain grant (0xe9f2): entry = chain[arg5] with the populate
+        // call's arg5 == -1 — the original faithfully reads the word BEFORE
+        // the list (`bx += arg5*2`); the captured whole-segment bytes make
+        // that read real. row2 = 40ae:(entry<<4)+0xa; roll_sum(row2[+0xc],
+        // row2[+0x8], row2[+0xa]).
+        let chain = mem.r_far(vrow + 0x15);
+        if chain != 0 {
+            let entry = mem.r16(chain.wrapping_sub(2)) as usize;
+            let row2 = 0x40AE0 + ((entry << 4) & 0xFFFF) + 0xA;
+            let n = mem.r16(row2 + 0x8);
+            let die = mem.r16(row2 + 0xA);
+            for _ in 0..n.min(16) {
+                let _ = rng.one_to(die.max(1));
+            }
+        }
+        if flags_1f & 0x800 != 0 {
+            // charge roll: roll_sum(0, flags&0xff, 4)
+            for _ in 0..(flags_1f & 0xFF).min(16) {
+                let _ = rng.one_to(4);
+            }
+        }
+        if (4..=6).contains(&group) {
+            break; // groups 4-6 skip the ability grants (0xeab2 -> 0xed28)
+        }
+        if flags_1f & 0x200 != 0 && rng.one_to(0x14) < 0xE {
+            let half = (clamped_level / 2).max(1) as u16;
+            let _ = rng.one_to(half);
+            if rng.one_to(0x14) >= 0xB {
+                // continue to further grants
+            } else {
+                break; // 0xeb29 -> tail
+            }
+        }
+        let flags_1d = mem.r16(vrow + 0x1D);
+        if flags_1d & 0x400 != 0 && rng.one_to(0x14) < 0xE {
+            let _ = rng.one_to(3);
+        }
+        // chain advance: the loop continues while the variant-row's next
+        // far ptr (+0 in the 0x21 row footprint per 0xed1f) is non-null.
+        let next = mem.r_far(vrow);
+        if next == vrow {
             break;
         }
+        vrow = next;
     }
-    let _magnitude_roll = rng.one_to(30);
-    let _unit_roll = rng.one_to(1);
-    let _variant_pick = rng.one_to(6);
-    populate.push(PopulateEvent { x, y, kind: 0 });
 }
 
 pub fn region_walk(
