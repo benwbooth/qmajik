@@ -39,10 +39,29 @@ impl Rng {
                 .append(true)
                 .open(path)
                 .unwrap();
-            // (limit, pre-draw state) — same line format as the emu_boot
-            // draw trace, so the two sequences diff line-for-line to locate
-            // the first divergent RNG consumption.
-            writeln!(f, "{},{:#010x}", limit, self.state()).unwrap();
+            // (limit, pre-draw state[, caller]) — mirrors the emu_boot draw
+            // trace so the sequences diff line-for-line; the caller column
+            // names the port function for each draw (the original side logs
+            // the asm call site).
+            let caller = std::backtrace::Backtrace::force_capture()
+                .to_string()
+                .lines()
+                .filter_map(|l| {
+                    let l = l.trim();
+                    l.strip_prefix(|c: char| c.is_ascii_digit())
+                        .map(|_| l)
+                        .or(Some(l))
+                })
+                .find_map(|l| {
+                    let idx = l.find("qmajik::game::")?;
+                    let rest = &l[idx + 14..];
+                    if rest.starts_with("rng") {
+                        return None;
+                    }
+                    Some(rest.trim_end_matches(char::is_numeric).to_string())
+                })
+                .unwrap_or_default();
+            writeln!(f, "{},{:#010x},{}", limit, self.state(), caller).unwrap();
         }
         one_to_inclusive(limit, self.next_raw())
     }
