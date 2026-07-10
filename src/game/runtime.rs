@@ -10836,43 +10836,73 @@ impl Game {
             }
         }
 
-        // Per-turn AI callback 165 (`0x1d2a3`, decoded from the lockstep draw
-        // trace): persistent-direction WANDER. The effect's word_12 (port:
-        // magnitude) holds a keypad direction; out-of-range or center-5
-        // re-rolls `one_to(9)` until != 5; the step executor (`127b:0c00`)
-        // attempts the move — failure bumps the delay and ends the action;
-        // success rolls `one_to(100)` and only < 0x15 (20%) continues into
-        // the target-seek logic below.
-        if let Some(effect_index) = self.actors[i]
-            .child_effects
-            .iter()
-            .position(|effect| effect.callback_selector == 165)
-        {
-            let mut wander_dir = self.actors[i].child_effects[effect_index].magnitude;
-            if !(1..=9).contains(&wander_dir) || wander_dir == 5 {
-                loop {
-                    wander_dir = self.rng.one_to(9) as i16;
-                    if wander_dir != 5 {
-                        break;
+        // The original's actor-turn CONTROL phase (`0x48bd..0x4959`): every
+        // child's per-turn callback fires IN CHAIN ORDER through the
+        // `[4ca5:0x16d1]` table, and a nonzero return does NOT stop the
+        // chain — the dispatcher continues to the next child (verified: the
+        // wander callback's 80% branch is a bare `return 1` at 0x1d428, and
+        // the trace shows the NEXT child's perception roll right after).
+        // The turn ends after the chain completes (regen pair), when any
+        // callback spent it.
+        let mut turn_spent = false;
+        let mut child_index = 0;
+        while child_index < self.actors[i].child_effects.len() {
+            match self.actors[i].child_effects[child_index].callback_selector {
+                // 165 (`0x1d2a3`): persistent-direction WANDER. word_12
+                // (port: magnitude) holds a keypad direction; invalid or
+                // center-5 re-rolls `one_to(9)` until != 5; the step
+                // executor (`127b:0c00`) attempts the move — failure bumps
+                // the delay; success rolls `one_to(100)`, >= 0x15 (80%)
+                // returns 1 (turn spent, chain continues), < 0x15 falls
+                // into the seek logic.
+                165 if !turn_spent => {
+                    let mut wander_dir = self.actors[i].child_effects[child_index].magnitude;
+                    if !(1..=9).contains(&wander_dir) || wander_dir == 5 {
+                        loop {
+                            wander_dir = self.rng.one_to(9) as i16;
+                            if wander_dir != 5 {
+                                break;
+                            }
+                        }
+                        self.actors[i].child_effects[child_index].magnitude = wander_dir;
+                    }
+                    if let Some(direction) = Direction::from_keypad(wander_dir as u8) {
+                        let movement = self.try_move_actor_in_direction(i, direction);
+                        if movement.applied_turn_delay.is_some() {
+                            if self.rng.one_to(100) >= 0x15 {
+                                turn_spent = true;
+                            }
+                            // < 0x15 (20%): seek logic — modeled by the
+                            // chase below when the turn is not spent.
+                        } else {
+                            turn_spent = true;
+                        }
                     }
                 }
-                self.actors[i].child_effects[effect_index].magnitude = wander_dir;
-            }
-            if let Some(direction) = Direction::from_keypad(wander_dir as u8) {
-                let movement = self.try_move_actor_in_direction(i, direction);
-                if movement.applied_turn_delay.is_some() {
-                    if self.rng.one_to(100) >= 0x15 {
-                        self.apply_scheduler_regen_for_actor(i);
-                        return Some(self.actors[i].move_delay.max(1) as u16);
+                // 79: perception probe — the `0x4c8b` body fires from this
+                // callback (the trace's one_to(0x28) at 0x4d0b): the
+                // proximity gate then the wake/notice roll.
+                79 => {
+                    let target_actor = &self.actors[target];
+                    let actor = &self.actors[i];
+                    if actor_proximity_gate(
+                        actor.status_flags,
+                        actor.save_stat,
+                        actor.x,
+                        actor.y,
+                        target_actor.x,
+                        target_actor.y,
+                    ) {
+                        let _notice_roll = self.rng.one_to(0x28);
                     }
-                    // 20%: fall through into the target-seek below.
-                } else {
-                    // Failed step: the original bumps `+0x24` and ends the
-                    // creature's action for this turn.
-                    self.apply_scheduler_regen_for_actor(i);
-                    return Some(self.actors[i].move_delay.max(1) as u16);
                 }
+                _ => {}
             }
+            child_index += 1;
+        }
+        if turn_spent {
+            self.apply_scheduler_regen_for_actor(i);
+            return Some(self.actors[i].move_delay.max(1) as u16);
         }
 
         if let Some(effect_index) = self.confused_random_step_child_effect_index(i) {
