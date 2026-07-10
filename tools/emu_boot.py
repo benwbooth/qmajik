@@ -812,6 +812,30 @@ def main():
                 hops += 1
                 seen.add(node)
                 rec = g.rbytes(node, 0x40)
+                # The actor's child-effect chain (+0x08 far ptr): these
+                # records DRIVE the creature AI (per-turn callbacks through
+                # [4ca5:0x16d1]) — bare actors act differently. Layout:
+                # next +0/+2, kind +8, callback +a, flags +c, code +e,
+                # param +0x10, magnitude +0x12.
+                effects = []
+                enode = g.r16(node + 0x08) + g.r16(node + 0x0A) * 16
+                ehops = 0
+                while 0 < enode < 0x100000 - 0x20 and ehops < 64:
+                    ehops += 1
+                    e = g.rbytes(enode, 0x14)
+                    effects.append(
+                        {
+                            "kind": int.from_bytes(e[0x8:0xA], "little"),
+                            "callback": int.from_bytes(e[0xA:0xC], "little"),
+                            "flags": int.from_bytes(e[0xC:0xE], "little"),
+                            "code": int.from_bytes(e[0xE:0x10], "little"),
+                            "param": int.from_bytes(e[0x10:0x12], "little"),
+                            "magnitude": int.from_bytes(
+                                e[0x12:0x14], "little", signed=True
+                            ),
+                        }
+                    )
+                    enode = g.r16(enode) + g.r16(enode + 2) * 16
                 actors.append(
                     {
                         "flat": node,
@@ -823,6 +847,7 @@ def main():
                         "sprite": rec[0x2E],
                         "state_2d": rec[0x2D],
                         "status_30": rec[0x30],
+                        "effects": effects,
                         "raw": rec.hex(),
                     }
                 )
