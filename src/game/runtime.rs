@@ -10716,6 +10716,46 @@ impl Game {
     /// controls, commands, then the tactical action (melee when adjacent, bank
     /// abilities via `monster_cast_ability` per the variant ability banks, or
     /// pursuit) — the former "pursue + melee only" boundary is closed.
+    /// The `0x4c8b` perception/wake probe as called from the wander seek
+    /// path: proximity gate (`actor_proximity_gate`), then the wake attempt
+    /// (`plan_asleep_wake_attempt` — random-near / close-LOS), clearing the
+    /// asleep bit on success.
+    fn asleep_perception_probe(
+        &mut self,
+        i: usize,
+        target: usize,
+        px: i32,
+        py: i32,
+        cx: i32,
+        cy: i32,
+    ) {
+        let target_actor = &self.actors[target];
+        let actor = &self.actors[i];
+        let dx = i16::from(target_actor.x).wrapping_sub(i16::from(actor.x)) as u16;
+        let dy = i16::from(target_actor.y).wrapping_sub(i16::from(actor.y)) as u16;
+        let dist_sq = dx.wrapping_mul(dx).wrapping_add(dy.wrapping_mul(dy));
+        if actor_proximity_gate(
+            actor.status_flags,
+            actor.save_stat,
+            actor.x,
+            actor.y,
+            target_actor.x,
+            target_actor.y,
+        ) {
+            let asleep = self.actors[i].state_flags & ACTOR_STATE_ASLEEP != 0;
+            let wake = plan_asleep_wake_attempt(asleep, dist_sq, self.rng.one_to(0x28));
+            let wake_now = match wake {
+                AsleepWakeAttempt::RandomNear => true,
+                AsleepWakeAttempt::CloseLos => self.line_of_sight(px, py, cx, cy),
+                AsleepWakeAttempt::None => false,
+            };
+            if wake_now {
+                self.actors[i].state_flags =
+                    (self.actors[i].state_flags & !ACTOR_STATE_ASLEEP) | ACTOR_STATE_AWAKE;
+            }
+        }
+    }
+
     fn creature_act(&mut self, i: usize) -> Option<u16> {
         // The decoded actor-turn order (`041d:0577`, `0x48BD`..`0x49BC`):
         // kind-0x3fe CONTROL children (charmed/confused random steps, handled
@@ -10843,46 +10883,31 @@ impl Game {
                         if movement.applied_turn_delay.is_some() {
                             if self.rng.one_to(100) >= 0x15 {
                                 turn_spent = true;
+                            } else {
+                                // SEEK (`0x1d364..0x1d428`, the 20% branch —
+                                // NOT a separate callback; the trace's
+                                // 40-then-9 run belongs to THIS invocation):
+                                // the `0x4c8b` perception probe (gate + wake
+                                // roll), then with both target pairs null a
+                                // ONE-SHOT `one_to(9)` random step — result
+                                // 5 bumped to 6, not rerolled (`0x1d3c1`).
+                                self.asleep_perception_probe(i, target, px, py, cx, cy);
+                                let mut seek_dir = self.rng.one_to(9) as i16;
+                                if seek_dir == 5 {
+                                    seek_dir = 6;
+                                }
+                                if let Some(direction) = Direction::from_keypad(seek_dir as u8) {
+                                    self.try_move_actor_in_direction(i, direction);
+                                }
+                                turn_spent = true;
                             }
-                            // < 0x15 (20%): seek logic — modeled by the
-                            // chase below when the turn is not spent.
                         } else {
                             turn_spent = true;
                         }
                     }
                 }
-                // 79: the `0x4c8b` perception/wake callback (the trace's
-                // one_to(0x28) at 0x4d0b): the proximity gate, then the
-                // wake attempt — random-near or close-LOS — clearing the
-                // asleep bit on success.
-                79 => {
-                    let target_actor = &self.actors[target];
-                    let actor = &self.actors[i];
-                    let dx = i16::from(target_actor.x).wrapping_sub(i16::from(actor.x)) as u16;
-                    let dy = i16::from(target_actor.y).wrapping_sub(i16::from(actor.y)) as u16;
-                    let dist_sq = dx.wrapping_mul(dx).wrapping_add(dy.wrapping_mul(dy));
-                    if actor_proximity_gate(
-                        actor.status_flags,
-                        actor.save_stat,
-                        actor.x,
-                        actor.y,
-                        target_actor.x,
-                        target_actor.y,
-                    ) {
-                        let asleep = self.actors[i].state_flags & ACTOR_STATE_ASLEEP != 0;
-                        let wake = plan_asleep_wake_attempt(asleep, dist_sq, self.rng.one_to(0x28));
-                        let wake_now = match wake {
-                            AsleepWakeAttempt::RandomNear => true,
-                            AsleepWakeAttempt::CloseLos => self.line_of_sight(px, py, cx, cy),
-                            AsleepWakeAttempt::None => false,
-                        };
-                        if wake_now {
-                            self.actors[i].state_flags = (self.actors[i].state_flags
-                                & !ACTOR_STATE_ASLEEP)
-                                | ACTOR_STATE_AWAKE;
-                        }
-                    }
-                }
+                // 79 (`0x28688`): silent in the lockstep trace — no rolls;
+                // its real handler is a later translation target.
                 _ => {}
             }
             child_index += 1;
@@ -10893,6 +10918,7 @@ impl Game {
         }
 
         if let Some(effect_index) = self.confused_random_step_child_effect_index(i) {
+            // (fall through to control children when the chain spent nothing)
             let mut rng = self.rng.clone();
             let activation_roll = rng.one_to(20);
             let direction_delay = self.apply_confused_random_step_child_effect(
