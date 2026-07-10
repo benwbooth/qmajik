@@ -133,7 +133,10 @@ class BootedGame:
         # port-side comparison must seed its Rng with EXACTLY this value —
         # whatever the game rolled between menu and mapgen no longer matters.
         self.seed_at_mapgen = None
+        self.trace_draws = False
+        self.draw_log = []
         uc.hook_add(UC_HOOK_CODE, self._on_mapgen_entry, None, 0x9E77, 0x9E77)
+        uc.hook_add(UC_HOOK_CODE, self._on_one_to_entry, None, 0x7A53, 0x7A53)
         # entry state (MZ header: entry 0000:0000, stack 5345:00e6)
         uc.reg_write(UC_X86_REG_CS, 0x0000)
         uc.reg_write(UC_X86_REG_IP, 0x0000)
@@ -539,6 +542,19 @@ class BootedGame:
 
     def _on_mapgen_entry(self, uc, _address, _size, _user):
         self.seed_at_mapgen = self.r16(0x53402) << 16 | self.r16(0x53400)
+        self.trace_draws = True
+
+    def _on_one_to_entry(self, uc, _address, _size, _user):
+        # one_to(limit) at 074e:0573 (flat 0x7a53): record (limit, pre-seed)
+        # once mapgen has started — the draw trace that pinpoints the first
+        # divergent RNG consumption between original and port.
+        if not self.trace_draws:
+            return
+        ss = self._reg(UC_X86_REG_SS)
+        sp = self._reg(UC_X86_REG_SP)
+        limit = self.r16(ss * 16 + sp + 4)
+        seed = self.r16(0x53402) << 16 | self.r16(0x53400)
+        self.draw_log.append((limit, seed))
 
     def _on_kbd_buf_read(self, uc, _access, _addr, _size, _value, _user):
         if self.keys:
@@ -691,6 +707,12 @@ def main():
             if out:
                 dump_grid(g, out)
                 print(f"grid written to {out}")
+            draws = os.environ.get("DRAWLOG")
+            if draws:
+                with open(draws, "w") as f:
+                    for limit, s in g.draw_log:
+                        f.write(f"{limit},{s:#010x}\n")
+                print(f"{len(g.draw_log)} one_to draws logged to {draws}")
             return
     game = BootedGame(keys=keys, trace_int=trace)
     if os.environ.get("BOOT_TRAIL"):
