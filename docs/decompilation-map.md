@@ -2074,6 +2074,9 @@ translation.
   viewport-window predicates for explicit map tiles and positioned adventure
   object bytes `+2b/+2c`, preserving the lower-inclusive/upper-exclusive
   comparisons used by `05c03` and `05bb1`.
+- `qmajik::game::viewport::viewport_map_extent`: translation of the pure extent
+  prologue of `059e6` — map origin plus viewport width/height, capped at
+  `0x63`/`0x31`.
 - `qmajik::game::linked_record::{find_first_by_primary_word,
   find_first_by_effect_word}`: translations of linked-list search helpers `06818`
   and `06863` using offset-named fields until the owning record type is fully

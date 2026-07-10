@@ -115,7 +115,6 @@ pub fn run(name: &str, mem: &mut Mem, args: &[i64]) -> Option<i64> {
         ) as i64,
         "sub_3f5ec" => sub_3f5ec(mem, args[0] as usize, args[1] as usize, args[2] as u16) as i64,
         "sub_0565b" => sub_0565b(mem) as i64,
-        "sub_05bb1" => sub_05bb1(mem, args[0] as usize) as i64,
         "sub_06923" => sub_06923(mem, args[0] as u16, args[1] as u16) as i64,
         "sub_6ae0" => sub_6ae0(mem, args[0] as u16, args[1] as u16) as i64,
         "sub_6b61" => sub_6b61(mem, args[0] as u16, args[1] as u16) as i64,
@@ -141,9 +140,6 @@ pub fn run(name: &str, mem: &mut Mem, args: &[i64]) -> Option<i64> {
         "sub_35af6" => sub_35af6(mem, args[0] as u16, args[1] as u16) as i64,
         "sub_3ed72" => sub_3ed72(mem, args[0] as u16, args[1] as u16) as i64,
         "sub_23760" => sub_23760(mem, args[0] as u16, args[1] as u16) as i64,
-        "sub_056b0" => sub_056b0(mem, args[0] as i16) as i64,
-        "sub_056dd" => sub_056dd(mem, args[0] as i16) as i64,
-        "sub_04b4d" => sub_04b4d(mem, args[0] as i16, args[1] as i16) as i64,
         "sub_3441c" => sub_3441c(
             mem,
             args[0] as u16,
@@ -1810,33 +1806,6 @@ pub fn sub_0565b(mem: &mut Mem) -> i16 {
     0
 }
 
-/// `0x05bb1` — actor on-screen visibility test. Reads bytes `+0x2b` (x) and
-/// `+0x2c` (y), zero-extended, from the far-ptr actor arg (`off`, `seg`).
-/// Returns 1 iff x in `[left, left+width)` and y in `[top, top+height)`, where
-/// left/width/top/height are the `4057` globals `+0x114`/`+0x0e`/`+0x116`/`+0x0c`.
-/// (`jl`/`jnl` are signed.)
-pub fn sub_05bb1(mem: &Mem, obj_flat: usize) -> i16 {
-    let x = i16::from(mem.r8(obj_flat + 0x2b));
-    let y = i16::from(mem.r8(obj_flat + 0x2c));
-    let left = mem.r16(seg4057(0x114)) as i16;
-    let width = mem.r16(seg4057(0x0e)) as i16;
-    let top = mem.r16(seg4057(0x116)) as i16;
-    let height = mem.r16(seg4057(0x0c)) as i16;
-    if x < left {
-        return 0;
-    }
-    if x >= left.wrapping_add(width) {
-        return 0;
-    }
-    if y < top {
-        return 0;
-    }
-    if y >= top.wrapping_add(height) {
-        return 0;
-    }
-    1
-}
-
 /// `0x06923` — insert a node at the head of the doubly-linked list whose head
 /// far pointer lives at `4057:0x131` (off) / `4057:0x133` (seg). Node layout:
 /// next far ptr at `+0`/`+2`, prev far ptr at `+4`/`+6`. Sets `node.next` = old
@@ -2758,63 +2727,6 @@ pub fn sub_3ed72(mem: &Mem, key_off: u16, key_seg: u16) -> usize {
         }
         table_off = table_off.wrapping_add(4);
     }
-}
-
-/// `0x056b0` — clamp a signed value into `[0, 0x22]` (viewport top).
-pub fn sub_056b0(_mem: &Mem, v: i16) -> i16 {
-    let mut si = v;
-    if si < 0 {
-        si = 0;
-    }
-    if si > 0x22 {
-        si = 0x22;
-    }
-    si
-}
-
-/// `0x056dd` — clamp a signed value into `[0, 0x4c]` (viewport left).
-pub fn sub_056dd(_mem: &Mem, v: i16) -> i16 {
-    let mut si = v;
-    if si < 0 {
-        si = 0;
-    }
-    if si > 0x4c {
-        si = 0x4c;
-    }
-    si
-}
-
-/// `0x04b4d` — map signed `(dx, dy)` to a keypad direction 1..9 by matching
-/// against the `4057:+0x24` (dx) / `+0x10` (dy) tables. Returns the matching
-/// index, or 0 if none (including the center `5`). Sign of each component is
-/// reduced to ±1 (or 0) before the table scan.
-pub fn sub_04b4d(mem: &Mem, dx: i16, dy: i16) -> i16 {
-    fn sign_ratio(v: i16) -> i16 {
-        if v == 0 {
-            return 0;
-        }
-        let divisor = if v < 0 { v.wrapping_neg() } else { v };
-        v.wrapping_div(divisor)
-    }
-
-    let sx = sign_ratio(dx);
-    let sy = sign_ratio(dy);
-    let mut si: i16 = 1;
-    while si < 0xa {
-        let mut di: i16 = 1;
-        while di < 0xa {
-            let tdx = mem.r16(seg4057(0x24 + (si as usize) * 2)) as i16;
-            if tdx == sx {
-                let tdy = mem.r16(seg4057(0x10 + (di as usize) * 2)) as i16;
-                if tdy == sy && si == di && si != 5 {
-                    return si;
-                }
-            }
-            di += 1;
-        }
-        si += 1;
-    }
-    0
 }
 
 /// Shared body for `0x3441c` / `0x34484` / `0x344ec`: walk the list headed by

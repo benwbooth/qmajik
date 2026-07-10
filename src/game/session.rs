@@ -12,7 +12,7 @@ use std::{fs, path::Path};
 #[cfg(all(feature = "graphics", feature = "sound"))]
 use crate::game::items::ItemUse;
 use crate::game::map::{GameMap, Position, MAP_HEIGHT, MAP_WIDTH};
-use crate::game::mapgen::{line_of_sight, terrain_tile_index};
+use crate::game::mapgen::terrain_tile_index;
 use crate::game::render::{render_terrain_viewport, Framebuffer, ViewportLayout, EGA_PALETTE};
 use crate::game::runtime::{
     CastCommandStep, CastPrompt, CastPromptOption, CastPromptPayload, CastPromptStep, Game,
@@ -440,7 +440,7 @@ impl Session {
         let hallucinating = self.game.player_is_hallucinating();
         let visible = |x: i32, y: i32| {
             if player_can_see {
-                line_of_sight(&self.game.map, px, py, x, y)
+                self.game.line_of_sight(px, py, x, y)
             } else {
                 x == px && y == py
             }

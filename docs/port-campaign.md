@@ -1,3 +1,11 @@
+## Porting standard (current)
+
+**Semantic typed ports are the primary path.** See
+[`porting-standard.md`](porting-standard.md): named Rust APIs + typed state;
+flat `Mem` / `sub_XXXXX` only as an optional oracle bridge. Progress is tracked
+by flat address in difftest names and [`parity-symbols.csv`](parity-symbols.csv),
+not by growing Mem twins toward 410/410.
+
 ## ★★ VERIFICATION COMPLETE — machine-checked partition of all 459 functions
 
 tools/verification_completeness.py PROVES the verification is total. Every

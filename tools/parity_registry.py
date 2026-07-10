@@ -1,20 +1,20 @@
 #!/usr/bin/env python3
-"""1:1 FUNCTION PARITY registry + tracker.
+"""Typed-port coverage registry + tracker.
 
-Hard requirement (goal): every reachable original function must have a dedicated
-1:1 Rust counterpart that can be INDIVIDUALLY execution-diffed against the
-original. Re-decomposition is banned for verifiable code because it destroys the
-diff target. This tool is the source of truth for parity progress:
+Goal: every reachable game-logic original has a **named typed Rust port**.
+Accuracy-done means `port_depth=full` (end-to-end body), not a thin extract.
+Flat addresses stay in docs / difftest titles for tracking only.
+See docs/porting-standard.md.
 
-  - Enumerates every REACHABLE game-logic function (dead code excluded - it never
-    runs, so it needs no counterpart; listed separately).
-  - Marks which have a 1:1 difftest wired (portrun.rs arm + difftest.py descriptor
-    keyed by the original flat address).
-  - Reports the parity gap: reachable functions still lacking a 1:1 diff.
+Wiring inventory (legacy):
+  - tools/difftest.py has a descriptor whose name contains its flat address, OR
+  - docs/parity-symbols.csv lists it with status `ported` / `verified` / `typed`.
 
-A function is PARITY-COMPLETE when tools/difftest.py has a descriptor whose name
-contains its flat address (0xXXXXX) AND that descriptor passes. This tool checks
-wiring; difftest.py checks correctness.
+Accuracy depth (primary metric):
+  - `full`     — end-to-end typed port + unit tests and/or scenario oracle
+  - `extract`  — typed gate/formula only; parent body incomplete
+  - `platform` — DOS/BIOS/BGI stub (out of game-logic accuracy scope)
+  - `gap`      — reachable game-logic with no full port yet
 
 Run: python3 tools/parity_registry.py
 """
@@ -55,19 +55,71 @@ game = set(int(r['flat_hex'], 16) for r in rows)
 reachable = sorted(game & reach)
 dead = sorted(game - reach)
 
-# which reachable functions have a 1:1 difftest descriptor (keyed by flat addr)?
 difftest = open(os.path.join(ROOT, "tools/difftest.py")).read().lower()
-def has_parity(fn):
+
+symbols = {}
+sym_path = os.path.join(ROOT, "docs/parity-symbols.csv")
+if os.path.exists(sym_path):
+    for r in csv.DictReader(open(sym_path)):
+        try:
+            flat = int(r["flat_hex"], 16)
+        except (KeyError, ValueError):
+            continue
+        symbols[flat] = r
+
+def has_difftest(fn):
     return f"0x{fn:05x}" in difftest or f"0x{fn:04x}" in difftest
 
-done = [f for f in reachable if has_parity(f)]
-todo = [f for f in reachable if not has_parity(f)]
-print(f"REACHABLE game-logic functions (need 1:1 parity): {len(reachable)}")
-print(f"  1:1 difftest wired:   {len(done)}")
-print(f"  parity GAP (to do):   {len(todo)}")
+def has_symbol(fn):
+    row = symbols.get(fn)
+    if not row:
+        return False
+    return row.get("status", "").lower() in ("ported", "verified", "typed")
+
+def port_depth(fn):
+    row = symbols.get(fn)
+    if not row:
+        return None
+    d = (row.get("port_depth") or "").strip().lower()
+    if d in ("full", "extract", "platform"):
+        return d
+    # Legacy rows without port_depth: treat as extract unless platform-ish.
+    if fn >= 0x3ed00:
+        return "platform"
+    return "extract"
+
+def is_wired(fn):
+    return has_difftest(fn) or has_symbol(fn)
+
+wired = [f for f in reachable if is_wired(f)]
+unwired = [f for f in reachable if not is_wired(f)]
+typed = [f for f in wired if has_symbol(f) and symbols[f].get("module") not in ("parity", "")]
+mem_only = [f for f in wired if has_difftest(f) and not has_symbol(f)]
+
+full = [f for f in reachable if port_depth(f) == "full"]
+extract = [f for f in reachable if port_depth(f) == "extract"]
+platform = [f for f in reachable if port_depth(f) == "platform"]
+# Accuracy gap: reachable game-logic that is not full and not platform.
+accuracy_gap = [f for f in reachable if port_depth(f) not in ("full", "platform")]
+
+print(f"REACHABLE game-logic functions: {len(reachable)}")
+print(f"ACCURACY (port_depth):")
+print(f"  full:                          {len(full)}")
+print(f"  extract (not accuracy-done):   {len(extract)}")
+print(f"  platform (stubbed, N/A):       {len(platform)}")
+print(f"  gap (no full port yet):        {len(accuracy_gap)}")
+print(f"  accuracy = {len(full)}/{len(reachable) - len(platform)} game-logic "
+      f"({100 * len(full) // max(1, len(reachable) - len(platform))}%)")
+print(f"WIRING inventory (not the finish line):")
+print(f"  wired (difftest and/or symbols): {len(wired)}")
+print(f"  unwired:                         {len(unwired)}")
+print(f"  symbols with typed module:       {len(typed)}")
+print(f"  difftest-only (often Mem twins): {len(mem_only)}")
 print(f"DEAD (excluded, never runs): {len(dead)}")
-print(f"\nparity = {len(done)}/{len(reachable)} = {100*len(done)//max(1,len(reachable))}%")
-if todo:
-    print("next 20 to translate 1:1 (by ascending addr):")
-    for f in todo[:20]:
-        print(f"  0x{f:05x}")
+print("standard: docs/porting-standard.md (full end-to-end ports; extracts ≠ done)")
+if accuracy_gap:
+    print("next 20 accuracy gaps (by ascending addr):")
+    for f in accuracy_gap[:20]:
+        d = port_depth(f) or "gap"
+        name = symbols[f]["semantic_name"] if f in symbols else "-"
+        print(f"  0x{f:05x}  [{d}]  {name}")

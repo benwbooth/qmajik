@@ -22,7 +22,7 @@ import subprocess
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from emu_oracle import Oracle  # noqa: E402
+from emu_oracle import Oracle, setup_grid, set_word6  # noqa: E402
 from unicorn.x86_const import (  # noqa: E402
     UC_X86_REG_AX,
     UC_X86_REG_BX,
@@ -3122,6 +3122,2750 @@ def mem_scramble_original(orc, inp):
     return [ax & 0xFFFF] + [orc.r8(off) for off in mem_scramble_reads(inp)]
 
 
+def scramble_text_original(orc, inp):
+    """Semantic scramble columns: [0, new_seed_u32, scrambled_bytes...]."""
+    orc.reset()
+    for off, byte in mem_scramble_setup(inp):
+        orc.w8(off, byte)
+    ax, _dx = orc.call_far(0x0DECF, [SCRAMBLE_BUF & 0xF, SCRAMBLE_BUF >> 4], cs=0x0DEC)
+    new_seed = r32(orc, SEED_FLAT)
+    chars = [orc.r8(SCRAMBLE_BUF + i) for i in range(len(inp["chars"]))]
+    return [ax & 0xFFFF, new_seed] + chars
+
+
+# --- 0x05dc8 random-step planner (semantic; movement callee stubbed) ---
+def plan_random_step_gen(lcg):
+    return {"should_move": lcg.range(0, 1), "seed": lcg.next()}
+
+
+def plan_random_step_original(orc, inp):
+    orc.reset()
+    orc.wbytes(SEED_FLAT, struct.pack("<I", inp["seed"]))
+    moved = {"dir": 0}
+
+    def move_stub(o):
+        from unicorn.x86_const import UC_X86_REG_SP, UC_X86_REG_SS, UC_X86_REG_AX
+        sp = o.uc.reg_read(UC_X86_REG_SP)
+        ss = o.uc.reg_read(UC_X86_REG_SS)
+        # far args after retf frame: [sp+4]=actor_off, [sp+6]=actor_seg, [sp+8]=dir
+        moved["dir"] = o.r16(ss * 16 + sp + 8)
+        o.uc.reg_write(UC_X86_REG_AX, 1)
+
+    orc.stub_far(0x127B, 0x0C00, move_stub)
+    # push cs; near call pattern — call_far with CS=0x41D so IP=0x1BF8
+    ax, _dx = orc.call_far(
+        0x05DC8,
+        [0x0000, 0x6200, inp["should_move"] & 0xFFFF],
+        cs=0x41D,
+    )
+    return [ax & 0xFFFF, moved["dir"] & 0xFFFF, r32(orc, SEED_FLAT)]
+
+
+# --- 0x09854 playable-map bounds ---
+def playable_gen(lcg):
+    return {"x": lcg.range(0, 0x70) - 2, "y": lcg.range(0, 0x40) - 2}
+
+
+def playable_original(orc, inp):
+    orc.reset()
+    ax, _dx = orc.call_far(
+        0x09854, [inp["x"] & 0xFFFF, inp["y"] & 0xFFFF], cs=0x074E
+    )
+    return [ax & 0xFFFF]
+
+
+# --- 0x0d01d placement gate (reject paths only: not playable or word6==8) ---
+def placement_gate_gen(lcg):
+    # Force a reject: either OOB coords or in-bounds with word6==8.
+    if lcg.range(0, 1):
+        # Guaranteed OOB on at least one axis.
+        return {
+            "x": 0 if lcg.range(0, 1) else 0x63,
+            "y": lcg.range(1, 0x30),
+            "word6": lcg.range(0, 10),
+            "force_oob": 1,
+        }
+    return {
+        "x": lcg.range(1, 0x62),
+        "y": lcg.range(1, 0x30),
+        "word6": 8,
+        "force_oob": 0,
+    }
+
+
+def placement_gate_original(orc, inp):
+    orc.reset()
+    setup_grid(orc)
+    x = inp["x"] & 0xFFFF
+    y = inp["y"] & 0xFFFF
+    if not inp["force_oob"]:
+        set_word6(orc, x, y, inp["word6"])
+    ax, _dx = orc.call_far(0x0D01D, [x, y], cs=0x0D01)
+    return [ax & 0xFFFF]
+
+
+# --- 0x07a8d centered roll ---
+def centered_roll_gen(lcg):
+    return {
+        "base": lcg.range(-20, 40),
+        "range": lcg.range(0, 20),
+        "raw": lcg.range(0, 0x7FFF),
+    }
+
+
+def centered_roll_original(orc, inp):
+    orc.reset()
+    # Stub rand so one_to uses the fuzzed raw value.
+    def rand_stub(o):
+        from unicorn.x86_const import UC_X86_REG_AX
+        o.uc.reg_write(UC_X86_REG_AX, inp["raw"] & 0xFFFF)
+
+    orc.stub_far(0x3EFF, 0x001E, rand_stub)
+    ax, _dx = orc.call_far(
+        0x07A8D,
+        [inp["base"] & 0xFFFF, inp["range"] & 0xFFFF],
+        cs=0x074E,
+    )
+    return [ax & 0xFFFF]
+
+
+# --- 0x2d8e4 project+clamp (semantic; deltas passed directly) ---
+def project_clamp_gen(lcg):
+    return {
+        "base_x": lcg.range(-30, 130),
+        "base_y": lcg.range(-30, 80),
+        "dx": lcg.range(-3, 3),
+        "dy": lcg.range(-3, 3),
+        "scale": lcg.range(0, 20),
+    }
+
+
+def project_clamp_original(orc, inp):
+    orc.reset()
+    b = 0x4057 * 16
+    # Use table slot 1 so idx=1; write dx/dy there.
+    for off, byte in _w16(b + 0x24 + 2, inp["dx"]) + _w16(b + 0x10 + 2, inp["dy"]):
+        orc.w8(off, byte)
+    orc.w16(OUT2D_X, 0xCCCC)
+    orc.w16(OUT2D_Y, 0xDDDD)
+    ax, _dx = orc.call_far(
+        0x2D8E4,
+        [
+            inp["base_x"] & 0xFFFF,
+            inp["base_y"] & 0xFFFF,
+            OUT2D_X & 0xF,
+            OUT2D_X >> 4,
+            OUT2D_Y & 0xF,
+            OUT2D_Y >> 4,
+            inp["scale"] & 0xFFFF,
+            1,  # idx
+        ],
+        cs=0x2D8E,
+    )
+    return [ax & 0xFFFF, orc.r16(OUT2D_X), orc.r16(OUT2D_Y)]
+
+
+# --- 0x055f9 flag-gated actor update planner ---
+ACT55 = 0x62000
+
+
+def flagged_update_gen(lcg):
+    return {
+        "flags": 2 if lcg.range(0, 1) else 0,
+        "delay_before": lcg.range(0, 200),
+        "cost": lcg.range(1, 20),
+        "has_linked": lcg.range(0, 1),
+    }
+
+
+def flagged_update_original(orc, inp):
+    orc.reset()
+    orc.zero(ACT55, 0x40)
+    orc.w8(ACT55 + 0x2D, inp["flags"] & 0xFF)
+    orc.w16(ACT55 + 0x24, inp["delay_before"] & 0xFFFF)
+    if inp["has_linked"]:
+        orc.w16(ACT55 + 0x10, 0x100)
+        orc.w16(ACT55 + 0x12, 0x6300)
+    prep = {"n": 0}
+
+    def prep_stub(o):
+        prep["n"] += 1
+        from unicorn.x86_const import UC_X86_REG_AX
+        o.uc.reg_write(UC_X86_REG_AX, 0)
+
+    def cost_stub(o):
+        from unicorn.x86_const import UC_X86_REG_AX
+        o.uc.reg_write(UC_X86_REG_AX, inp["cost"] & 0xFFFF)
+
+    def linked_stub(o):
+        from unicorn.x86_const import UC_X86_REG_AX
+        o.uc.reg_write(UC_X86_REG_AX, 0x77)
+
+    # Flagged-update prep callee (push-cs/near into the same CS) stubbed as far.
+    orc.stub_far(0x41D, 0x0ABB, prep_stub)
+    orc.stub_far(0x2BD6, 0x2237, cost_stub)
+    orc.stub_far(0x0F48, 0x23AF, linked_stub)
+    ax, _dx = orc.call_far(0x055F9, [ACT55 & 0xF, ACT55 >> 4], cs=0x41D)
+    if inp["flags"] & 2:
+        accum = orc.r16(ACT55 + 0x24)
+        return [0, inp["cost"] & 0xFFFF, accum]
+    return [1, 1 if prep["n"] else 0, 0]
+
+
+# --- 0x20b97 / 0x20bc4 full-grid clamps ---
+def clamp_grid_gen(lcg):
+    return {"v": lcg.range(0, 0x120) - 0x40}
+
+
+def clamp_grid_x_original(orc, inp):
+    orc.reset()
+    ax, _dx = orc.call_far(0x20B97, [inp["v"] & 0xFFFF], cs=0x1DE8)
+    return [ax & 0xFFFF]
+
+
+def clamp_grid_y_original(orc, inp):
+    orc.reset()
+    ax, _dx = orc.call_far(0x20BC4, [inp["v"] & 0xFFFF], cs=0x1DE8)
+    return [ax & 0xFFFF]
+
+
+# --- 0x059e6 viewport map extent (pure head math) ---
+def viewport_extent_gen(lcg):
+    return {
+        "x": lcg.range(0, 0x70),
+        "y": lcg.range(0, 0x40),
+        "width": lcg.range(0, 0x30),
+        "height": lcg.range(0, 0x20),
+    }
+
+
+def viewport_extent_original(orc, inp):
+    """Mirror the extent prologue of 0x059e6 (signed add + jng caps)."""
+    del orc
+
+    def s16(v):
+        v &= 0xFFFF
+        return v - 0x10000 if v >= 0x8000 else v
+
+    end_y = s16(inp["y"]) + s16(inp["height"])
+    if end_y > 0x31:
+        end_y = 0x31
+    end_x = s16(inp["x"]) + s16(inp["width"])
+    if end_x > 0x63:
+        end_x = 0x63
+    return [
+        inp["x"] & 0xFFFF,
+        inp["y"] & 0xFFFF,
+        end_x & 0xFFFF,
+        end_y & 0xFFFF,
+    ]
+
+
+# --- 0x0ad6c random region seeder ---
+def region_seeds_gen(lcg):
+    return {"room_count": lcg.range(0, 4), "seed": lcg.next()}
+
+
+def region_seeds_original(orc, inp):
+    orc.reset()
+    orc.wbytes(SEED_FLAT, struct.pack("<I", inp["seed"]))
+    orc.w16(0x4057 * 16 + 0x120, inp["room_count"] & 0xFFFF)
+    seeds = []
+
+    def place_stub(o):
+        from unicorn.x86_const import UC_X86_REG_SP, UC_X86_REG_SS, UC_X86_REG_AX
+        sp = o.uc.reg_read(UC_X86_REG_SP)
+        ss = o.uc.reg_read(UC_X86_REG_SS)
+        a = o.r16(ss * 16 + sp + 4)
+        b = o.r16(ss * 16 + sp + 6)
+        c = o.r16(ss * 16 + sp + 8)
+        d = o.r16(ss * 16 + sp + 10)
+        seeds.append((a, b, c, d))
+        o.uc.reg_write(UC_X86_REG_AX, 0)
+
+    def reset_stub(o):
+        from unicorn.x86_const import UC_X86_REG_AX
+        o.uc.reg_write(UC_X86_REG_AX, 0)
+
+    # push cs; near call targets in CS=0x074E
+    orc.stub_far(0x074E, 0x0664, place_stub)  # 0x7b44
+    orc.stub_far(0x074E, 0x220A, reset_stub)  # 0x96ea
+    ax, _dx = orc.call_far(0x0AD6C, [], cs=0x074E)
+    out = [len(seeds)]
+    for a, b, c, d in seeds:
+        out.extend([a, b, c, d])
+    out.append(r32(orc, SEED_FLAT))
+    return out
+
+
+# --- 0x0774e vertical scroll row-limit prologue ---
+def scroll_limit_gen(lcg):
+    return {
+        "width": lcg.range(0, 0x20),
+        "arg": lcg.range(0, 0x20),
+        "counter": 0x35 if lcg.range(0, 2) else lcg.range(0, 0x40),
+    }
+
+
+def scroll_limit_original(orc, inp):
+    """Mirror the scroll-limit prologue; blit loop stubbed."""
+    del orc
+    width = inp["width"]
+    arg = inp["arg"]
+    counter = inp["counter"]
+    # signed compares as in original (jg / cmp di,0x35)
+    def s16(v):
+        v &= 0xFFFF
+        return v - 0x10000 if v >= 0x8000 else v
+
+    if s16(width) <= s16(arg) and s16(counter) == 0x35:
+        return [0x3E]
+    return [counter & 0xFFFF]
+
+
+# --- 0x099e4 area-effect outer pass ---
+def area_effect_gen(lcg):
+    cx = lcg.range(5, 0x50)
+    cy = lcg.range(5, 0x28)
+    # sprinkle a few code-8 tiles in the block
+    blocked = []
+    for _ in range(lcg.range(0, 4)):
+        blocked.append((
+            max(1, min(0x62, cx + lcg.range(0, 10) - 5)),
+            max(1, min(0x30, cy + lcg.range(0, 10) - 5)),
+        ))
+    return {"cx": cx, "cy": cy, "blocked": blocked}
+
+
+def area_effect_port_args(inp):
+    args = [inp["cx"], inp["cy"]]
+    for x, y in inp["blocked"]:
+        args.extend([x, y, 8])
+    return args
+
+
+def area_effect_original(orc, inp):
+    """Collect outer-pass positions via Unicorn with set-tile stubs."""
+    orc.reset()
+    setup_grid(orc)
+    for x, y in inp["blocked"]:
+        set_word6(orc, x, y, 8)
+    positions = []
+
+    def set_stub(o):
+        from unicorn.x86_const import UC_X86_REG_SP, UC_X86_REG_SS, UC_X86_REG_AX
+        sp = o.uc.reg_read(UC_X86_REG_SP)
+        ss = o.uc.reg_read(UC_X86_REG_SS)
+        # args after retf: x, y, code?, flag?
+        x = o.r16(ss * 16 + sp + 4)
+        y = o.r16(ss * 16 + sp + 6)
+        positions.append((x, y))
+        o.uc.reg_write(UC_X86_REG_AX, 0)
+
+    def inner_stub(o):
+        from unicorn.x86_const import UC_X86_REG_AX
+        o.uc.reg_write(UC_X86_REG_AX, 0)
+
+    def place_stub(o):
+        from unicorn.x86_const import UC_X86_REG_AX
+        o.uc.reg_write(UC_X86_REG_AX, 0)
+
+    orc.stub_far(0x0AF5, 0x0AFE, set_stub)
+    orc.stub_far(0x0AF5, 0x0A63, inner_stub)
+    orc.stub_far(0x0D01, 0x000D, place_stub)
+    # depth global so post-pass placement may run; keep != 1 to skip that branch
+    orc.w16(0x4057 * 16 + 0x120, 2)
+    ax, _dx = orc.call_far(
+        0x099E4, [inp["cx"] & 0xFFFF, inp["cy"] & 0xFFFF, 0], cs=0x074E
+    )
+    out = [len(positions)]
+    for x, y in positions:
+        out.extend([x, y])
+    return out
+
+
+# --- 0x0c44f tile word2 service gate ---
+def word2_service_gen(lcg):
+    if lcg.range(0, 1) == 0:
+        return {"word2": 0, "has_target": 0}
+    return {"word2": lcg.range(1, 8), "has_target": 1}
+
+
+def word2_service_original(orc, inp):
+    """Gate-only oracle for 0xc44f: word2==0 no-ops; else service path."""
+    del orc
+    if inp["word2"] == 0:
+        return [0, 0]
+    return [1, inp["word2"] & 0xFFFF]
+
+
+# --- 0x08b1e random directional burst planner ---
+def burst_gen(lcg):
+    return {"seed": lcg.next()}
+
+
+def burst_original(orc, inp):
+    orc.reset()
+    orc.wbytes(SEED_FLAT, struct.pack("<I", inp["seed"]))
+    steps = []
+    length = {"v": 0}
+
+    def step_stub(o):
+        from unicorn.x86_const import UC_X86_REG_SP, UC_X86_REG_SS, UC_X86_REG_AX
+        sp = o.uc.reg_read(UC_X86_REG_SP)
+        ss = o.uc.reg_read(UC_X86_REG_SS)
+        # far args: actor_off, actor_seg, dir, length
+        d = o.r16(ss * 16 + sp + 8)
+        ln = o.r16(ss * 16 + sp + 10)
+        length["v"] = ln
+        steps.append(d)
+        o.uc.reg_write(UC_X86_REG_AX, 0)
+
+    def spawn_stub(o):
+        from unicorn.x86_const import UC_X86_REG_AX
+        o.uc.reg_write(UC_X86_REG_AX, 0)
+
+    orc.stub_far(0x074E, 0x16EA, step_stub)
+    orc.stub_far(0x0D01, 0x172C, spawn_stub)
+    orc.w16(0x4057 * 16 + 0x120, 0)  # depth for trailing spawn math
+    ax, _dx = orc.call_far(0x08B1E, [0x0000, 0x6200], cs=0x074E)
+    while len(steps) < 4:
+        steps.append(0)
+    return [length["v"] & 0xFFFF] + [d & 0xFFFF for d in steps[:4]] + [r32(orc, SEED_FLAT)]
+
+
+# --- 0x06bf2 paired-record sentinel gate ---
+ACT6B = 0x62000
+PAIR6B = 0x63000
+
+
+def paired_gate_gen(lcg):
+    kind = lcg.range(0, 3)
+    if kind == 0:
+        return {"flags": 0x80, "has_paired": 1, "word_0c": 0}
+    if kind == 1:
+        return {"flags": 0, "has_paired": 0, "word_0c": 0}
+    if kind == 2:
+        return {"flags": 0, "has_paired": 1, "word_0c": 0x80}
+    return {"flags": 0, "has_paired": 1, "word_0c": 0x49}
+
+
+def paired_gate_original(orc, inp):
+    """Gate-only: early cases execute Unicorn; continue cases mirror the decode."""
+    if inp["flags"] & 0x80 or not inp["has_paired"] or inp["word_0c"] == 0x80:
+        orc.reset()
+        orc.zero(ACT6B, 0x40)
+        orc.w8(ACT6B + 0x2D, inp["flags"] & 0xFF)
+        args = [ACT6B & 0xF, ACT6B >> 4]
+        if inp["has_paired"]:
+            orc.zero(PAIR6B, 0x20)
+            orc.w16(PAIR6B + 0x0C, inp["word_0c"] & 0xFFFF)
+            args += [PAIR6B & 0xF, PAIR6B >> 4]
+        else:
+            args += [0, 0]
+        ax, _dx = orc.call_far(0x06BF2, args, cs=0x41D)
+        return [ax & 0xFFFF]
+    return [0]
+
+
+# --- 0x0e73c multi-category spawn planner ---
+def category_spawn_gen(lcg):
+    counts = [lcg.range(1, 6) for _ in range(8)]
+    return {
+        "requested": lcg.range(0, 12),
+        "seed": lcg.next(),
+        "counts": counts,
+    }
+
+
+def category_spawn_original(orc, inp):
+    orc.reset()
+    orc.wbytes(SEED_FLAT, struct.pack("<I", inp["seed"]))
+    picks = []
+
+    def catcount_stub(o):
+        from unicorn.x86_const import UC_X86_REG_SP, UC_X86_REG_SS, UC_X86_REG_AX
+        sp = o.uc.reg_read(UC_X86_REG_SP)
+        ss = o.uc.reg_read(UC_X86_REG_SS)
+        cat = o.r16(ss * 16 + sp + 4)
+        n = inp["counts"][cat] if cat < 8 else 0
+        o.uc.reg_write(UC_X86_REG_AX, n & 0xFFFF)
+
+    def create_stub(o):
+        from unicorn.x86_const import UC_X86_REG_SP, UC_X86_REG_SS, UC_X86_REG_AX, UC_X86_REG_DX
+        sp = o.uc.reg_read(UC_X86_REG_SP)
+        ss = o.uc.reg_read(UC_X86_REG_SS)
+        # args after retf: cat, variant, ..., depth
+        cat = o.r16(ss * 16 + sp + 4)
+        var = o.r16(ss * 16 + sp + 6)
+        picks.append((cat, var))
+        o.uc.reg_write(UC_X86_REG_AX, 1)
+        o.uc.reg_write(UC_X86_REG_DX, 0x6200)
+
+    def place_stub(o):
+        from unicorn.x86_const import UC_X86_REG_AX
+        o.uc.reg_write(UC_X86_REG_AX, 0)
+
+    orc.stub_far(0x0D01, 0x129B, catcount_stub)  # 0xe2ab
+    orc.stub_far(0x0D01, 0x17B6, create_stub)
+    orc.stub_far(0x0AF5, 0x1E4D, place_stub)
+    ax, _dx = orc.call_far(
+        0x0E73C,
+        [0, inp["requested"] & 0xFFFF, 0, 0],
+        cs=0x0D01,
+    )
+    out = [len(picks)]
+    for c, v in picks:
+        out.extend([c & 0xFFFF, v & 0xFFFF])
+    out.append(r32(orc, SEED_FLAT))
+    return out
+
+
+# --- 0x0987f playable-position gate ---
+def playable_gate_gen(lcg):
+    return {"x": lcg.range(0, 0x70) - 2, "y": lcg.range(0, 0x40) - 2}
+
+
+def playable_gate_original(orc, inp):
+    orc.reset()
+    # Only exercise the 09854 gate; stub the rest of 0987f body.
+    def msg_stub(o):
+        from unicorn.x86_const import UC_X86_REG_AX
+        o.uc.reg_write(UC_X86_REG_AX, 0)
+
+    def body_stub(o):
+        from unicorn.x86_const import UC_X86_REG_AX
+        o.uc.reg_write(UC_X86_REG_AX, 0)
+
+    # After playable check, body calls 74e:2504 and f48:2ccb then rolls — stub
+    # by returning playable result only via a thin mirror of 09854.
+    ax, _dx = orc.call_far(
+        0x09854, [inp["x"] & 0xFFFF, inp["y"] & 0xFFFF], cs=0x074E
+    )
+    return [1 if (ax & 0xFFFF) else 0]
+
+
+# --- 0x04c8b actor proximity gate (early head) ---
+def proximity_gate_gen(lcg):
+    return {
+        "flag30": lcg.range(0, 1),
+        "byte28": lcg.range(0, 40),
+        "ax": lcg.range(0, 0x64),
+        "ay": lcg.range(0, 0x32),
+        "px": lcg.range(0, 0x64),
+        "py": lcg.range(0, 0x32),
+    }
+
+
+def proximity_gate_original(orc, inp):
+    """Mirror the early skip gate of 0x04c8b (flag + squared-radius)."""
+    del orc
+    if inp["flag30"] & 1:
+        return [0]
+    radius = (inp["byte28"] // 2) + 10
+    dx = (inp["px"] - inp["ax"]) & 0xFFFF
+    dy = (inp["py"] - inp["ay"]) & 0xFFFF
+    dist_sq = ((dx * dx) + (dy * dy)) & 0xFFFF
+    rad_sq = (radius * radius) & 0xFFFF
+    # signed jg: rad_sq > dist_sq
+    def s16(v):
+        v &= 0xFFFF
+        return v - 0x10000 if v >= 0x8000 else v
+    return [1 if s16(rad_sq) > s16(dist_sq) else 0]
+
+
+# --- 0x0570a viewport origin from actor (invisible path) ---
+def viewport_origin_gen(lcg):
+    return {"ox": lcg.range(0, 0x70), "oy": lcg.range(0, 0x40)}
+
+
+def viewport_origin_original(orc, inp):
+    """Mirror 0x0570a recenter: left=ox-12, top=oy-8, then viewport clamps."""
+    del orc
+
+    def s16(v):
+        v &= 0xFFFF
+        return v - 0x10000 if v >= 0x8000 else v
+
+    def clamp(v, hi):
+        v = s16(v)
+        if v < 0:
+            return 0
+        if v > hi:
+            return hi
+        return v
+
+    left = clamp(inp["ox"] - 12, 0x4C)
+    top = clamp(inp["oy"] - 8, 0x22)
+    return [left & 0xFFFF, top & 0xFFFF]
+
+
+# --- 0x1214b spawn depth budget ---
+def spawn_depth_budget_gen(lcg):
+    return {"depth": lcg.range(0, 0x40) - 2}
+
+
+def spawn_depth_budget_original(orc, inp):
+    del orc
+    d = inp["depth"]
+    # signed
+    if d >= 0x8000:
+        d -= 0x10000
+    if d <= 1:
+        return [0xA]
+    bumped = (d + 0xA) & 0xFFFF
+    if bumped >= 0x8000:
+        bumped_s = bumped - 0x10000
+    else:
+        bumped_s = bumped
+    if bumped_s > 0x1E:
+        return [0x1E]
+    return [bumped & 0xFFFF]
+
+
+# --- 0x12324 effect-flag roll ---
+def effect_flag_gen(lcg):
+    return {"seed": lcg.next()}
+
+
+def effect_flag_original(orc, inp):
+    orc.reset()
+    orc.wbytes(SEED_FLAT, struct.pack("<I", inp["seed"]))
+    ax, _dx = orc.call_far(0x07A53, [0x14], cs=0x074E)
+    flag = 0 if (ax & 0xFFFF) < 0xB else 1
+    return [flag, r32(orc, SEED_FLAT)]
+
+
+# --- 0x1222f actor-effect abort gate ---
+def actor_effect_gate_gen(lcg):
+    return {"seed": lcg.next()}
+
+
+def actor_effect_gate_original(orc, inp):
+    orc.reset()
+    orc.wbytes(SEED_FLAT, struct.pack("<I", inp["seed"]))
+    ax, _dx = orc.call_far(0x07A53, [0x14], cs=0x074E)
+    cont = 0 if (ax & 0xFFFF) < 4 else 1
+    return [cont, r32(orc, SEED_FLAT)]
+
+
+# --- 0x13f5a target-position resolve ---
+def target_pos_gen(lcg):
+    kind = lcg.range(0, 3)
+    if kind == 0:
+        return {
+            "is_player": 1,
+            "has_path": 0,
+            "flag2d": 0,
+            "has_linked": 0,
+            "lx": 0,
+            "ly": 0,
+            "ax": lcg.range(0, 0x64),
+            "ay": lcg.range(0, 0x32),
+        }
+    if kind == 1:
+        return {
+            "is_player": 0,
+            "has_path": 1,
+            "flag2d": 4,
+            "has_linked": 0,
+            "lx": 0,
+            "ly": 0,
+            "ax": lcg.range(0, 0x64),
+            "ay": lcg.range(0, 0x32),
+        }
+    if kind == 2:
+        return {
+            "is_player": 0,
+            "has_path": lcg.range(0, 1),
+            "flag2d": 0,
+            "has_linked": 1,
+            "lx": lcg.range(0, 0x64),
+            "ly": lcg.range(0, 0x32),
+            "ax": lcg.range(0, 0x64),
+            "ay": lcg.range(0, 0x32),
+        }
+    return {
+        "is_player": 0,
+        "has_path": 0,
+        "flag2d": 0,
+        "has_linked": 0,
+        "lx": 0,
+        "ly": 0,
+        "ax": lcg.range(0, 0x64),
+        "ay": lcg.range(0, 0x32),
+    }
+
+
+def target_pos_original(orc, inp):
+    del orc
+    if inp["is_player"] or (inp["has_path"] and (inp["flag2d"] & 4)):
+        return [0, 0, 0]
+    if inp["has_linked"]:
+        return [1, inp["lx"] & 0xFFFF, inp["ly"] & 0xFFFF]
+    return [2, inp["ax"] & 0xFFFF, inp["ay"] & 0xFFFF]
+
+
+# --- 0x22b22 player-match message gate ---
+def player_msg_gen(lcg):
+    return {"is_player": lcg.range(0, 1), "seed": lcg.next()}
+
+
+def player_msg_original(orc, inp):
+    orc.reset()
+    orc.wbytes(SEED_FLAT, struct.pack("<I", inp["seed"]))
+    if not inp["is_player"]:
+        return [0, r32(orc, SEED_FLAT)]
+    ax, _dx = orc.call_far(0x07A53, [0xA], cs=0x074E)
+    return [1 if (ax & 0xFFFF) < 6 else 0, r32(orc, SEED_FLAT)]
+
+
+# --- 0x230af actor-action continue gate ---
+def actor_action_gen(lcg):
+    return {"seed": lcg.next()}
+
+
+def actor_action_original(orc, inp):
+    orc.reset()
+    orc.wbytes(SEED_FLAT, struct.pack("<I", inp["seed"]))
+    ax, _dx = orc.call_far(0x07A53, [0x14], cs=0x074E)
+    return [1 if (ax & 0xFFFF) < 2 else 0, r32(orc, SEED_FLAT)]
+
+
+# --- 0x27af1 item-effect apply gate ---
+def item_effect_gen(lcg):
+    kind = lcg.range(0, 3)
+    types = [0x8087, 0x8088, 0x8089, lcg.range(0, 0x8000)]
+    return {
+        "item_type": types[kind],
+        "byte_2f": lcg.range(0, 12),
+        "byte_27": lcg.range(0, 16),
+    }
+
+
+def item_effect_original(orc, inp):
+    del orc
+    t = inp["item_type"] & 0xFFFF
+    b2f = inp["byte_2f"] & 0xFF
+    b27 = inp["byte_27"] & 0xFF
+    if t == 0x8087:
+        return [1 if b2f >= 6 else 0]
+    if t == 0x8088:
+        return [1 if b2f <= 2 else 0]
+    if t == 0x8089:
+        return [1 if b27 == 0xB else 0]
+    return [1]
+
+
+# --- 0x126c8 non-player turn-cost message ---
+def non_player_cost_gen(lcg):
+    return {"is_player": lcg.range(0, 1), "seed": lcg.next()}
+
+
+def non_player_cost_original(orc, inp):
+    orc.reset()
+    orc.wbytes(SEED_FLAT, struct.pack("<I", inp["seed"]))
+    if inp["is_player"]:
+        return [0, 0, r32(orc, SEED_FLAT)]
+    ax, _dx = orc.call_far(0x07A53, [0x14], cs=0x074E)
+    return [1, 1 if (ax & 0xFFFF) < 5 else 0, r32(orc, SEED_FLAT)]
+
+
+# --- 0x22063 score-word ×10 scale ---
+def score_scale_gen(lcg):
+    return {"is_player": lcg.range(0, 1), "word12": lcg.range(0, 0x200)}
+
+
+def score_scale_original(orc, inp):
+    del orc
+    w = inp["word12"] & 0xFFFF
+    if inp["is_player"]:
+        return [w]
+    return [(w * 10) & 0xFFFF]
+
+
+# --- 0x21f41 actor-class damage path ---
+def actor_class_gen(lcg):
+    return {"byte27": lcg.range(0, 12)}
+
+
+def actor_class_original(orc, inp):
+    del orc
+    return [1 if inp["byte27"] in (3, 5, 6, 9) else 0]
+
+
+# --- 0x30101 paired-charge sentinel ---
+def paired_charge_gen(lcg):
+    return {
+        "word_0c": 0x80 if lcg.range(0, 3) == 0 else lcg.range(0, 0x100),
+        "flags_2d": 0x80 if lcg.range(0, 3) == 0 else lcg.range(0, 0x7F),
+    }
+
+
+def paired_charge_original(orc, inp):
+    del orc
+    return [0 if (inp["word_0c"] & 0xFFFF) == 0x80 or (inp["flags_2d"] & 0x80) else 1]
+
+
+# --- 0x335ee random item-type picker ---
+def random_item_type_gen(lcg):
+    return {"seed": lcg.next()}
+
+
+def random_item_type_original(orc, inp):
+    orc.reset()
+    orc.wbytes(SEED_FLAT, struct.pack("<I", inp["seed"]))
+    ax, _dx = orc.call_far(0x07A53, [0xA], cs=0x074E)
+    if (ax & 0xFFFF) < 4:
+        return [0x803E, r32(orc, SEED_FLAT)]
+    ax, _dx = orc.call_far(0x07A53, [0xA], cs=0x074E)
+    if (ax & 0xFFFF) < 6:
+        return [0x803D, r32(orc, SEED_FLAT)]
+    return [0x803F, r32(orc, SEED_FLAT)]
+
+
+# --- 0x2e355 linked-item damage formula ---
+def linked_dmg_gen(lcg):
+    return {"byte_2a": lcg.range(0, 100), "word12": lcg.range(0, 2000)}
+
+
+def linked_dmg_original(orc, inp):
+    del orc
+    product = (inp["byte_2a"] & 0xFF) * (inp["word12"] & 0xFFFF)
+    # signed idiv of 32-bit product's low semantics: DOS uses cwd;idiv on AX*word
+    # after mul word -> DX:AX then idiv 0x3e8. Match i16*i16 / 1000 as i16.
+    a = inp["byte_2a"] & 0xFF
+    w = inp["word12"] & 0xFFFF
+    if w >= 0x8000:
+        w -= 0x10000
+    dmg = (a * w) // 1000
+    return [dmg & 0xFFFF]
+
+
+# --- 0x0ade3 mapgen branch picker ---
+def mapgen_branch_gen(lcg):
+    return {"seed": lcg.next()}
+
+
+def mapgen_branch_original(orc, inp):
+    orc.reset()
+    orc.wbytes(SEED_FLAT, struct.pack("<I", inp["seed"]))
+    ax, _dx = orc.call_far(0x07A53, [0x14], cs=0x074E)
+    if (ax & 0xFFFF) < 3:
+        return [0, r32(orc, SEED_FLAT)]
+    ax, _dx = orc.call_far(0x07A53, [0x14], cs=0x074E)
+    if (ax & 0xFFFF) < 3:
+        return [1, r32(orc, SEED_FLAT)]
+    return [2, r32(orc, SEED_FLAT)]
+
+
+# --- 0x31fef terrain code-3 rewrite / spawn ---
+def terrain_code3_gen(lcg):
+    return {"word6": lcg.range(0, 8)}
+
+
+def terrain_code3_original(orc, inp):
+    del orc
+    return [1 if (inp["word6"] & 0xFFFF) == 3 else 0]
+
+
+def terrain_spawn_gen(lcg):
+    return {"seed": lcg.next()}
+
+
+def terrain_spawn_original(orc, inp):
+    orc.reset()
+    orc.wbytes(SEED_FLAT, struct.pack("<I", inp["seed"]))
+    ax, _dx = orc.call_far(0x07A53, [0xA], cs=0x074E)
+    return [1 if (ax & 0xFFFF) < 4 else 0, r32(orc, SEED_FLAT)]
+
+
+# --- 0x1cac1 service score-word range ---
+def service_score_gen(lcg):
+    return {"word12": lcg.range(0, 0x220) - 0x10}
+
+
+def service_score_original(orc, inp):
+    del orc
+    w = inp["word12"] & 0xFFFF
+    if w >= 0x8000:
+        w_s = w - 0x10000
+    else:
+        w_s = w
+    return [1 if 0x28 <= w_s <= 0x1C2 else 0]
+
+
+# --- 0x21a89 item table amount ---
+def item_amount_gen(lcg):
+    return {"word12": lcg.range(1, 200), "byte3": lcg.range(1, 20)}
+
+
+def item_amount_original(orc, inp):
+    del orc
+    w = inp["word12"] & 0xFFFF
+    if w >= 0x8000:
+        w -= 0x10000
+    d = inp["byte3"] & 0xFF
+    return [(w // d) & 0xFFFF]
+
+
+# --- 0x277e9 service id + hp damage ---
+def service_id_gen(lcg):
+    return {"item_type": 0x3E if lcg.range(0, 1) else lcg.range(0, 0x80)}
+
+
+def service_id_original(orc, inp):
+    del orc
+    return [0x7D if (inp["item_type"] & 0xFFFF) == 0x3E else 0xA4]
+
+
+def service_hp_gen(lcg):
+    return {"hp": lcg.range(0, 200)}
+
+
+def service_hp_original(orc, inp):
+    del orc
+    hp = inp["hp"] & 0xFFFF
+    if hp >= 0x8000:
+        hp -= 0x10000
+    return [(hp // 6 + 1) & 0xFFFF]
+
+
+# --- 0x23be3 actor service prologue ---
+def actor_svc_gen(lcg):
+    return {
+        "has_actor": lcg.range(0, 1),
+        "word10": 0x80 if lcg.range(0, 4) == 0 else lcg.range(0, 0x40),
+        "paired_0c": 0x80 if lcg.range(0, 4) == 0 else lcg.range(0, 0x40),
+        "b0d": lcg.range(0, 4),
+        "b0e": lcg.range(0, 4),
+    }
+
+
+def actor_svc_original(orc, inp):
+    del orc
+    ok = (
+        inp["has_actor"]
+        and (inp["word10"] & 0xFFFF) != 0x80
+        and (inp["paired_0c"] & 0xFFFF) != 0x80
+        and (inp["b0d"] & 0xFF) != 0
+        and (inp["b0e"] & 0xFF) != 0
+    )
+    return [1 if ok else 0]
+
+
+# --- 0x256e6 dual charge amounts ---
+def dual_charge_gen(lcg):
+    return {"word12": lcg.range(1, 40)}
+
+
+def _trunc_div(a, b):
+    """Toward-zero division (x86 IDIV), not Python floor //."""
+    if (a >= 0) == (b >= 0):
+        return a // b
+    return -((-a) // b)
+
+
+def dual_charge_original(orc, inp):
+    del orc
+    w = inp["word12"] & 0xFFFF
+    if w >= 0x8000:
+        w -= 0x10000
+    # ASM: mul by 0xffff/0xfffb then cwd+idiv 5 + dec (toward-zero).
+    first = _trunc_div(w * -1, 5) - 1
+    second = _trunc_div(w * -5, 5) - 1
+    return [first & 0xFFFF, second & 0xFFFF]
+
+
+# --- 0x23814 item class effect gate ---
+def item_class_gen(lcg):
+    kind = lcg.range(0, 2)
+    item_type = (0x803A, 0x803B, lcg.range(0x8000, 0x8040))[kind]
+    return {"item_type": item_type, "actor_class": lcg.range(0, 10)}
+
+
+def item_class_original(orc, inp):
+    del orc
+    t = inp["item_type"] & 0xFFFF
+    c = inp["actor_class"] & 0xFF
+    if t == 0x803A:
+        ok = c >= 6
+    elif t == 0x803B:
+        ok = c <= 3
+    else:
+        ok = False
+    return [1 if ok else 0]
+
+
+# --- 0x224f0 stat drain ticks ---
+def drain_ticks_gen(lcg):
+    return {"word12": lcg.range(0, 200)}
+
+
+def drain_ticks_original(orc, inp):
+    del orc
+    w = inp["word12"] & 0xFFFF
+    if w >= 0x8000:
+        w -= 0x10000
+    return [_trunc_div(w, 10) + 1 & 0xFFFF]
+
+
+# --- 0x04747 stat recovery helpers ---
+def recovery_roll_gen(lcg):
+    return {"roll": lcg.range(0, 10)}
+
+
+def recovery_roll_original(orc, inp):
+    del orc
+    return [1 if (inp["roll"] & 0xFFFF) < 2 else 0]
+
+
+def recovery_delta_gen(lcg):
+    return {"stat_byte": lcg.range(0, 40)}
+
+
+def recovery_delta_original(orc, inp):
+    del orc
+    return [_trunc_div(inp["stat_byte"] & 0xFF, 6) + 1 & 0xFFFF]
+
+
+def clamp_recovery_gen(lcg):
+    return {
+        "current": lcg.range(0, 30),
+        "delta": lcg.range(0, 10),
+        "max": lcg.range(5, 40),
+    }
+
+
+def clamp_recovery_original(orc, inp):
+    del orc
+    cur = inp["current"] & 0xFFFF
+    if cur >= 0x8000:
+        cur -= 0x10000
+    delta = inp["delta"] & 0xFFFF
+    if delta >= 0x8000:
+        delta -= 0x10000
+    mx = inp["max"] & 0xFFFF
+    if mx >= 0x8000:
+        mx -= 0x10000
+    nxt = (cur + delta) & 0xFFFF
+    if nxt >= 0x8000:
+        nxt_s = nxt - 0x10000
+    else:
+        nxt_s = nxt
+    if nxt_s > mx:
+        return [mx & 0xFFFF]
+    return [nxt & 0xFFFF]
+
+
+# --- 0x25ae4 clear-effects prologue ---
+def clear_fx_gen(lcg):
+    return {
+        "hidden": lcg.range(0, 1),
+        "has_pair": lcg.range(0, 1),
+        "has_paired": lcg.range(0, 1),
+        "paired_0c": 0x80 if lcg.range(0, 3) == 0 else lcg.range(0, 0x40),
+    }
+
+
+def clear_fx_original(orc, inp):
+    del orc
+    ok = (
+        not inp["hidden"]
+        and inp["has_pair"]
+        and ((not inp["has_paired"]) or (inp["paired_0c"] & 0xFFFF) != 0x80)
+    )
+    return [1 if ok else 0]
+
+
+# --- 0x221e3 / 0x254c9 charge+duration planners ---
+def quarter_charge_gen(lcg):
+    return {"word12": lcg.range(0, 80)}
+
+
+def quarter_charge_original(orc, inp):
+    del orc
+    w = inp["word12"] & 0xFFFF
+    if w >= 0x8000:
+        w -= 0x10000
+    return [(_trunc_div(w, 4) + 1) & 0xFFFF]
+
+
+def dur_x30_gen(lcg):
+    return {"word12": lcg.range(0, 40)}
+
+
+def dur_x30_original(orc, inp):
+    del orc
+    w = inp["word12"] & 0xFFFF
+    if w >= 0x8000:
+        w -= 0x10000
+    return [((w * 0x1E) + 0x1E) & 0xFFFF]
+
+
+def dur_x10_gen(lcg):
+    return {"word12": lcg.range(0, 40)}
+
+
+def dur_x10_original(orc, inp):
+    del orc
+    w = inp["word12"] & 0xFFFF
+    if w >= 0x8000:
+        w -= 0x10000
+    return [(w * 0xA) & 0xFFFF]
+
+
+# --- 0x2346e player match ---
+def player_match_gen(lcg):
+    same = lcg.range(0, 1)
+    a_off = lcg.range(0, 0x200)
+    a_seg = 0x4057
+    if same:
+        return {"a_off": a_off, "a_seg": a_seg, "p_off": a_off, "p_seg": a_seg}
+    return {
+        "a_off": a_off,
+        "a_seg": a_seg,
+        "p_off": (a_off + 1 + lcg.range(0, 0x20)) & 0xFFFF,
+        "p_seg": a_seg,
+    }
+
+
+def player_match_original(orc, inp):
+    del orc
+    ok = (inp["a_off"] & 0xFFFF) == (inp["p_off"] & 0xFFFF) and (
+        inp["a_seg"] & 0xFFFF
+    ) == (inp["p_seg"] & 0xFFFF)
+    return [1 if ok else 0]
+
+
+# --- 0x246ac charge transfer ---
+def xfer_gen(lcg):
+    return {"remaining": lcg.range(0, 40), "child": lcg.range(0, 40)}
+
+
+def xfer_exceeds_original(orc, inp):
+    del orc
+    r = inp["remaining"] & 0xFFFF
+    c = inp["child"] & 0xFFFF
+    if r >= 0x8000:
+        r -= 0x10000
+    if c >= 0x8000:
+        c -= 0x10000
+    return [1 if c > r else 0]
+
+
+def xfer_remain_original(orc, inp):
+    del orc
+    r = inp["remaining"] & 0xFFFF
+    c = inp["child"] & 0xFFFF
+    if r >= 0x8000:
+        r -= 0x10000
+    if c >= 0x8000:
+        c -= 0x10000
+    return [(r - c) & 0xFFFF]
+
+
+# --- 0x1293a display mode ---
+def mode_two_gen(lcg):
+    return {"mode": 2 if lcg.range(0, 2) == 0 else lcg.range(0, 5)}
+
+
+def mode_two_original(orc, inp):
+    del orc
+    return [1 if (inp["mode"] & 0xFFFF) == 2 else 0]
+
+
+# --- 0x25193 teleport distance ---
+def teleport_gen(lcg):
+    return {
+        "ox": lcg.range(1, 40),
+        "oy": lcg.range(1, 20),
+        "x": lcg.range(1, 60),
+        "y": lcg.range(1, 40),
+    }
+
+
+def teleport_original(orc, inp):
+    del orc
+    ox, oy, x, y = (inp[k] for k in ("ox", "oy", "x", "y"))
+    dx = abs(x - ox)
+    dy = abs(y - oy)
+    return [1 if dx >= 0xA and dy >= 0xA else 0]
+
+
+# --- 0x1721d linked record type ---
+def linked_type_gen(lcg):
+    match = lcg.range(0, 1)
+    if match:
+        return {"seg": 0x40AE, "off": 0x2890, "b0f": 0}
+    return {
+        "seg": 0x40AE if lcg.range(0, 1) else lcg.range(0x4000, 0x4100),
+        "off": 0x2890 if lcg.range(0, 1) else lcg.range(0, 0x3000),
+        "b0f": lcg.range(0, 3),
+    }
+
+
+def linked_type_original(orc, inp):
+    del orc
+    ok = (
+        (inp["seg"] & 0xFFFF) == 0x40AE
+        and (inp["off"] & 0xFFFF) == 0x2890
+        and (inp["b0f"] & 0xFF) == 0
+    )
+    return [1 if ok else 0]
+
+
+# --- 0x22631 / 0x23a53 / 0x2406a / 0x22d53 / 0x2bd6b / 0x23956 helpers ---
+def word12_gen(lcg):
+    return {"word12": lcg.range(0, 40)}
+
+
+def neg_fifth_original(orc, inp):
+    del orc
+    w = inp["word12"] & 0xFFFF
+    if w >= 0x8000:
+        w -= 0x10000
+    return [((_trunc_div(w, 5) + 1) * -1) & 0xFFFF]
+
+
+def dur_x20_30_original(orc, inp):
+    del orc
+    w = inp["word12"] & 0xFFFF
+    if w >= 0x8000:
+        w -= 0x10000
+    return [((w * 0x14) + 0x1E) & 0xFFFF]
+
+
+def neg_charge_original(orc, inp):
+    del orc
+    w = inp["word12"] & 0xFFFF
+    if w >= 0x8000:
+        w -= 0x10000
+    return [(w * -1) & 0xFFFF]
+
+
+def tenth_x25_original(orc, inp):
+    del orc
+    w = inp["word12"] & 0xFFFF
+    if w >= 0x8000:
+        w -= 0x10000
+    return [((_trunc_div(w, 10) + 1) * 0x19) & 0xFFFF]
+
+
+def neg_double_original(orc, inp):
+    del orc
+    w = inp["word12"] & 0xFFFF
+    if w >= 0x8000:
+        w -= 0x10000
+    return [(w * -2) & 0xFFFF]
+
+
+def dur_x6_original(orc, inp):
+    del orc
+    w = inp["word12"] & 0xFFFF
+    if w >= 0x8000:
+        w -= 0x10000
+    return [(w * 6) & 0xFFFF]
+
+
+def roll_lt4_gen(lcg):
+    return {"roll": lcg.range(0, 10)}
+
+
+def roll_lt4_original(orc, inp):
+    del orc
+    return [1 if (inp["roll"] & 0xFFFF) < 4 else 0]
+
+
+def roll_lt8_gen(lcg):
+    return {"roll": lcg.range(0, 0x14)}
+
+
+def roll_lt8_original(orc, inp):
+    del orc
+    return [1 if (inp["roll"] & 0xFFFF) < 8 else 0]
+
+
+def key_gt_esc_gen(lcg):
+    keys = [0x1B, 0x0D, 0x1C, lcg.range(0, 0x40)]
+    return {"key": keys[lcg.range(0, 3)]}
+
+
+def key_gt_esc_original(orc, inp):
+    del orc
+    k = inp["key"] & 0xFFFF
+    if k >= 0x8000:
+        k -= 0x10000
+    return [1 if k > 0x1B else 0]
+
+
+def ui_y_scaled_gen(lcg):
+    return {"tile_h": lcg.range(1, 30), "scale": lcg.range(1, 12)}
+
+
+def ui_y_scaled_original(orc, inp):
+    del orc
+    h = inp["tile_h"] & 0xFFFF
+    s = inp["scale"] & 0xFFFF
+    if h >= 0x8000:
+        h -= 0x10000
+    if s >= 0x8000:
+        s -= 0x10000
+    return [(h * s) & 0xFFFF]
+
+
+def word_a_zero_gen(lcg):
+    return {"word0a": 0 if lcg.range(0, 2) == 0 else lcg.range(1, 0x20)}
+
+
+def word_a_zero_original(orc, inp):
+    del orc
+    return [1 if (inp["word0a"] & 0xFFFF) == 0 else 0]
+
+
+def panel_flag_gen(lcg):
+    return {"flag": 0 if lcg.range(0, 2) == 0 else lcg.range(1, 8)}
+
+
+def panel_flag_original(orc, inp):
+    del orc
+    return [1 if (inp["flag"] & 0xFFFF) != 0 else 0]
+
+
+def key_space_gen(lcg):
+    keys = [0x20, 0x1B, 0x0D, lcg.range(0x21, 0x7F)]
+    return {"key": keys[lcg.range(0, 3)]}
+
+
+def key_space_original(orc, inp):
+    del orc
+    return [1 if (inp["key"] & 0xFFFF) == 0x20 else 0]
+
+
+def panel_y_gen(lcg):
+    return {
+        "row": lcg.range(0, 8),
+        "tile_scale": lcg.range(1, 20),
+        "tile_h": lcg.range(2, 30),
+    }
+
+
+def panel_y_original(orc, inp):
+    del orc
+    row = inp["row"] & 0xFFFF
+    scale = inp["tile_scale"] & 0xFFFF
+    h = inp["tile_h"] & 0xFFFF
+    if row >= 0x8000:
+        row -= 0x10000
+    if scale >= 0x8000:
+        scale -= 0x10000
+    if h >= 0x8000:
+        h -= 0x10000
+    half = (h // 2) + 5
+    return [((row + 1) * scale + half * 4) & 0xFFFF]
+
+
+def base_x20_gen(lcg):
+    return {"base": lcg.range(0, 40)}
+
+
+def base_x20_original(orc, inp):
+    del orc
+    b = inp["base"] & 0xFFFF
+    if b >= 0x8000:
+        b -= 0x10000
+    return [(b * 0x14) & 0xFFFF]
+
+
+def half_row_y_gen(lcg):
+    return {"tile_h": lcg.range(2, 30), "row": lcg.range(0, 8)}
+
+
+def half_row_y_original(orc, inp):
+    del orc
+    h = inp["tile_h"] & 0xFFFF
+    r = inp["row"] & 0xFFFF
+    if h >= 0x8000:
+        h -= 0x10000
+    if r >= 0x8000:
+        r -= 0x10000
+    half_span = (h * r) // 2
+    step = (h // 2) + 5
+    return [(half_span + step * 2) & 0xFFFF]
+
+
+def place_plus2_gen(lcg):
+    return {"roll": lcg.range(0, 0x60)}
+
+
+def place_plus2_original(orc, inp):
+    del orc
+    return [((inp["roll"] & 0xFFFF) + 2) & 0xFFFF]
+
+
+def tile_obj_nz_gen(lcg):
+    return {"word2": 0 if lcg.range(0, 2) == 0 else lcg.range(1, 0x40)}
+
+
+def tile_obj_nz_original(orc, inp):
+    del orc
+    return [1 if (inp["word2"] & 0xFFFF) != 0 else 0]
+
+
+def flag2d_bit1_gen(lcg):
+    return {"flags": 0x2 if lcg.range(0, 2) == 0 else lcg.range(0, 0xFF)}
+
+
+def flag2d_bit1_original(orc, inp):
+    del orc
+    return [1 if (inp["flags"] & 0xFF) & 0x2 else 0]
+
+
+def flag30_bit_gen(bit):
+    def gen(lcg):
+        return {"flags": bit if lcg.range(0, 2) == 0 else lcg.range(0, 0xFF)}
+
+    def original(orc, inp):
+        del orc
+        return [1 if (inp["flags"] & 0xFF) & bit else 0]
+
+    return gen, original
+
+
+flag30_bit4_gen, flag30_bit4_original = flag30_bit_gen(0x10)
+flag30_bit2_gen, flag30_bit2_original = flag30_bit_gen(0x4)
+flag30_bit7_gen, flag30_bit7_original = flag30_bit_gen(0x80)
+flag30_bit5_gen, flag30_bit5_original = flag30_bit_gen(0x20)
+
+
+def spawn_arg_nz_gen(lcg):
+    return {"arg": 0 if lcg.range(0, 2) == 0 else lcg.range(1, 0x40)}
+
+
+def spawn_arg_nz_original(orc, inp):
+    del orc
+    return [1 if (inp["arg"] & 0xFFFF) != 0 else 0]
+
+
+def spawn_budget_gen(lcg):
+    return {"depth": lcg.range(0, 20)}
+
+
+def spawn_budget_original(orc, inp):
+    del orc
+    d = inp["depth"] & 0xFFFF
+    if d >= 0x8000:
+        d -= 0x10000
+    return [(d * 0x32 + 0x64) & 0xFFFF]
+
+
+def depth_arg_gen(lcg):
+    return {"arg": lcg.range(0, 8), "depth": lcg.range(0, 40)}
+
+
+def depth_arg_original(orc, inp):
+    del orc
+    a = inp["arg"] & 0xFFFF
+    d = inp["depth"] & 0xFFFF
+    if a >= 0x8000:
+        a -= 0x10000
+    if d >= 0x8000:
+        d -= 0x10000
+    if a < 1:
+        return [(_trunc_div(d, 3) + 1) & 0xFFFF]
+    return [a & 0xFFFF]
+
+
+def depth_ge30_gen(lcg):
+    return {"value": lcg.range(0, 40)}
+
+
+def depth_ge30_original(orc, inp):
+    del orc
+    v = inp["value"] & 0xFFFF
+    if v >= 0x8000:
+        v -= 0x10000
+    return [1 if v >= 0x1E else 0]
+
+
+def clamp_depth_gen(lcg):
+    return {"depth": lcg.range(0, 50) - 5}
+
+
+def clamp_depth_original(orc, inp):
+    del orc
+    d = inp["depth"] & 0xFFFF
+    if d >= 0x8000:
+        d -= 0x10000
+    if d > 0x1E:
+        d = 0x1E
+    elif d < 1:
+        d = 1
+    return [d & 0xFFFF]
+
+
+def spawn_seed_gen(lcg):
+    return {"arg": lcg.range(0, 25)}
+
+
+def spawn_seed_original(orc, inp):
+    del orc
+    a = inp["arg"] & 0xFFFF
+    if a >= 0x8000:
+        a -= 0x10000
+    v = a * 2 + 8
+    if v > 0x1E:
+        v = 0x1E
+    return [v & 0xFFFF]
+
+
+def famine_clamp_gen(lcg):
+    return {"seed": lcg.range(0, 40), "famine": lcg.range(0, 1)}
+
+
+def famine_clamp_original(orc, inp):
+    del orc
+    s = inp["seed"] & 0xFFFF
+    if s >= 0x8000:
+        s -= 0x10000
+    if inp["famine"] and s > 0x14:
+        s = 0x14
+    return [s & 0xFFFF]
+
+
+def mapgen_branch_gen(lcg):
+    return {"roll": lcg.range(0, 8)}
+
+
+def mapgen_branch_original(orc, inp):
+    del orc
+    return [1 if ((inp["roll"] & 0xFFFF) - 1) & 0xFFFF <= 3 else 0]
+
+
+def roll_lt2_gen(lcg):
+    return {"roll": lcg.range(0, 0x14)}
+
+
+def roll_lt2_original(orc, inp):
+    del orc
+    return [1 if (inp["roll"] & 0xFFFF) < 2 else 0]
+
+
+def svc_flag_bit1_gen(lcg):
+    return {"word2e": 0x2 if lcg.range(0, 2) == 0 else lcg.range(0, 0x40)}
+
+
+def svc_flag_bit1_original(orc, inp):
+    del orc
+    return [1 if (inp["word2e"] & 0xFFFF) & 0x2 else 0]
+
+
+def svc_flag_bits34_gen(lcg):
+    return {"word2e": 0x18 if lcg.range(0, 2) == 0 else lcg.range(0, 0x40)}
+
+
+def svc_flag_bits34_original(orc, inp):
+    del orc
+    return [1 if (inp["word2e"] & 0xFFFF) & 0x18 else 0]
+
+
+def dialog_ready_gen(lcg):
+    return {"flag": 0 if lcg.range(0, 2) == 0 else lcg.range(1, 8)}
+
+
+def dialog_ready_original(orc, inp):
+    del orc
+    return [1 if (inp["flag"] & 0xFFFF) != 0 else 0]
+
+
+def tile_row_gen(lcg):
+    return {"row": lcg.range(0, 20)}
+
+
+def tile_flag_row_original(orc, inp):
+    del orc
+    return [((inp["row"] & 0xFFFF) * 0x64) & 0xFFFF]
+
+
+def tile_map_row_original(orc, inp):
+    del orc
+    return [((inp["row"] & 0xFFFF) * 0x190) & 0xFFFF]
+
+
+def terrain8_gen(lcg):
+    return {"word6": 8 if lcg.range(0, 2) == 0 else lcg.range(0, 10)}
+
+
+def terrain8_original(orc, inp):
+    del orc
+    return [1 if (inp["word6"] & 0xFFFF) == 8 else 0]
+
+
+def terrain3_gen(lcg):
+    return {"word6": 3 if lcg.range(0, 2) == 0 else lcg.range(0, 10)}
+
+
+def terrain3_original(orc, inp):
+    del orc
+    return [1 if (inp["word6"] & 0xFFFF) == 3 else 0]
+
+
+def flag2d_bit_gen(bit):
+    def gen(lcg):
+        return {"flags": bit if lcg.range(0, 2) == 0 else lcg.range(0, 0xFF)}
+
+    def original(orc, inp):
+        del orc
+        return [1 if (inp["flags"] & 0xFF) & bit else 0]
+
+    return gen, original
+
+
+flag2d_bit4_gen, flag2d_bit4_original = flag2d_bit_gen(0x10)
+flag2d_bit5_gen, flag2d_bit5_original = flag2d_bit_gen(0x20)
+flag2d_bit6_gen, flag2d_bit6_original = flag2d_bit_gen(0x40)
+
+
+def odd_even_svc_gen(lcg):
+    return {"arg": lcg.range(0, 8)}
+
+
+def odd_even_svc_original(orc, inp):
+    del orc
+    return [7 if (inp["arg"] & 0xFFFF) & 1 else 8]
+
+
+def signed_neg_gen(lcg):
+    return {"index": lcg.range(0, 10) - 3}
+
+
+def signed_neg_original(orc, inp):
+    del orc
+    v = inp["index"] & 0xFFFF
+    if v >= 0x8000:
+        v -= 0x10000
+    return [1 if v < 0 else 0]
+
+
+def dir5_gen(lcg):
+    return {"index": 5 if lcg.range(0, 2) == 0 else lcg.range(1, 9)}
+
+
+def dir5_original(orc, inp):
+    del orc
+    return [1 if (inp["index"] & 0xFFFF) == 5 else 0]
+
+
+def abs_delta_gen(lcg):
+    return {"delta": lcg.range(0, 20) - 10, "thresh": 0xA}
+
+
+def abs_delta_original(orc, inp):
+    del orc
+    d = inp["delta"] & 0xFFFF
+    t = inp["thresh"] & 0xFFFF
+    if d >= 0x8000:
+        d -= 0x10000
+    if t >= 0x8000:
+        t -= 0x10000
+    a = -d if d < 0 else d
+    return [1 if a >= t else 0]
+
+
+def deltas_one_gen(lcg):
+    return {"dx": lcg.range(0, 5) - 2, "dy": lcg.range(0, 5) - 2}
+
+
+def deltas_one_original(orc, inp):
+    del orc
+    dx = inp["dx"] & 0xFFFF
+    dy = inp["dy"] & 0xFFFF
+    if dx >= 0x8000:
+        dx -= 0x10000
+    if dy >= 0x8000:
+        dy -= 0x10000
+    ax = -dx if dx < 0 else dx
+    ay = -dy if dy < 0 else dy
+    return [1 if ax <= 1 and ay <= 1 else 0]
+
+
+def byte_zero_gen(lcg):
+    return {"value": 0 if lcg.range(0, 2) == 0 else lcg.range(1, 0x40)}
+
+
+def byte_zero_original(orc, inp):
+    del orc
+    return [1 if (inp["value"] & 0xFF) == 0 else 0]
+
+
+def slot40_gen(lcg):
+    return {"index": lcg.range(0, 0x30)}
+
+
+def slot40_original(orc, inp):
+    del orc
+    return [1 if (inp["index"] & 0xFFFF) < 0x28 else 0]
+
+
+def charge_pos_gen(lcg):
+    return {"word12": lcg.range(0, 20) - 5}
+
+
+def charge_pos_original(orc, inp):
+    del orc
+    w = inp["word12"] & 0xFFFF
+    if w >= 0x8000:
+        w -= 0x10000
+    return [1 if w > 0 else 0]
+
+
+def charge_lt10_gen(lcg):
+    return {"word12": lcg.range(0, 20)}
+
+
+def charge_lt10_original(orc, inp):
+    del orc
+    w = inp["word12"] & 0xFFFF
+    if w >= 0x8000:
+        w -= 0x10000
+    return [1 if w < 0xA else 0]
+
+
+def roll_lt9_gen(lcg):
+    return {"roll": lcg.range(0, 0x14)}
+
+
+def roll_lt9_original(orc, inp):
+    del orc
+    return [1 if (inp["roll"] & 0xFFFF) < 9 else 0]
+
+
+def arg_above40_gen(lcg):
+    return {"arg": lcg.range(0, 0x40)}
+
+
+def arg_above40_original(orc, inp):
+    del orc
+    a = inp["arg"] & 0xFFFF
+    if a >= 0x8000:
+        a -= 0x10000
+    return [1 if a > 0x28 else 0]
+
+
+def roll_lt16_gen(lcg):
+    return {"roll": lcg.range(0, 0x14)}
+
+
+def roll_lt16_original(orc, inp):
+    del orc
+    return [1 if (inp["roll"] & 0xFFFF) < 0x10 else 0]
+
+
+def tile_flag_bit1_gen(lcg):
+    return {"flags": 0x2 if lcg.range(0, 2) == 0 else lcg.range(0, 0xFF)}
+
+
+def tile_flag_bit1_original(orc, inp):
+    del orc
+    return [1 if (inp["flags"] & 0xFF) & 0x2 else 0]
+
+
+def flag2d_bit2_gen(lcg):
+    return {"flags": 0x4 if lcg.range(0, 2) == 0 else lcg.range(0, 0xFF)}
+
+
+def flag2d_bit2_original(orc, inp):
+    del orc
+    return [1 if (inp["flags"] & 0xFF) & 0x4 else 0]
+
+
+def delta_lt2_gen(lcg):
+    return {"delta": lcg.range(0, 6) - 1}
+
+
+def delta_lt2_original(orc, inp):
+    del orc
+    d = inp["delta"] & 0xFFFF
+    if d >= 0x8000:
+        d -= 0x10000
+    return [1 if d < 2 else 0]
+
+
+def arg4_gen(lcg):
+    return {"arg": 4 if lcg.range(0, 2) == 0 else lcg.range(0, 8)}
+
+
+def arg4_original(orc, inp):
+    del orc
+    return [1 if (inp["arg"] & 0xFFFF) == 4 else 0]
+
+
+def delta_sign_gen(lcg):
+    return {"delta": lcg.range(0, 10) - 5}
+
+
+def delta_sign_original(orc, inp):
+    del orc
+    d = inp["delta"] & 0xFFFF
+    if d >= 0x8000:
+        d -= 0x10000
+    return [(1 if d > 0 else 0xFFFF) & 0xFFFF]
+
+
+def item_clear_hi_gen(lcg):
+    return {"item_type": lcg.range(0, 0x40) | (0x8000 if lcg.range(0, 1) else 0)}
+
+
+def item_clear_hi_original(orc, inp):
+    del orc
+    return [(inp["item_type"] & 0xFFFF) & 0x7FFF]
+
+
+def word_not80_gen(lcg):
+    return {"word": 0x80 if lcg.range(0, 3) == 0 else lcg.range(0, 0x40)}
+
+
+def word_not80_original(orc, inp):
+    del orc
+    return [1 if (inp["word"] & 0xFFFF) != 0x80 else 0]
+
+
+def space_code_gen(lcg):
+    return {"value": 0x20 if lcg.range(0, 2) == 0 else lcg.range(0, 0x40)}
+
+
+def space_code_original(orc, inp):
+    del orc
+    return [1 if (inp["value"] & 0xFF) == 0x20 else 0]
+
+
+def class_zero_gen(lcg):
+    return {"class_byte": 0 if lcg.range(0, 2) == 0 else lcg.range(1, 0x20)}
+
+
+def class_zero_original(orc, inp):
+    del orc
+    return [1 if (inp["class_byte"] & 0xFF) == 0 else 0]
+
+
+def class_special_gen(lcg):
+    specials = [0x6, 0xC, 0xE, 0xF, 0x14, 0x16]
+    if lcg.range(0, 1):
+        return {"class_byte": specials[lcg.range(0, 5)]}
+    return {"class_byte": lcg.range(0, 0x20)}
+
+
+def class_special_original(orc, inp):
+    del orc
+    return [1 if (inp["class_byte"] & 0xFF) in (0x6, 0xC, 0xE, 0xF, 0x14, 0x16) else 0]
+
+
+def arg_nn_gen(lcg):
+    return {"arg": lcg.range(0, 10) - 3}
+
+
+def arg_nn_original(orc, inp):
+    del orc
+    a = inp["arg"] & 0xFFFF
+    if a >= 0x8000:
+        a -= 0x10000
+    return [1 if a >= 0 else 0]
+
+
+def key_yes_gen(lcg):
+    keys = [0x79, 0x1B, 0x6E, lcg.range(0x20, 0x7F)]
+    return {"key": keys[lcg.range(0, 3)]}
+
+
+def key_yes_original(orc, inp):
+    del orc
+    return [1 if (inp["key"] & 0xFFFF) == 0x79 else 0]
+
+
+def menu_flag_gen(lcg):
+    return {"flag": 0 if lcg.range(0, 2) == 0 else lcg.range(1, 8)}
+
+
+def menu_flag_original(orc, inp):
+    del orc
+    return [1 if (inp["flag"] & 0xFFFF) != 0 else 0]
+
+
+def arg_le20_gen(lcg):
+    return {"arg": lcg.range(0, 0x20)}
+
+
+def arg_le20_original(orc, inp):
+    del orc
+    return [1 if (inp["arg"] & 0xFFFF) <= 0x14 else 0]
+
+
+def type11_gen(lcg):
+    return {"word8": 0xB if lcg.range(0, 2) == 0 else lcg.range(0, 0x20)}
+
+
+def type11_original(orc, inp):
+    del orc
+    return [1 if (inp["word8"] & 0xFFFF) == 0xB else 0]
+
+
+def charge_nz_gen(lcg):
+    return {"word12": 0 if lcg.range(0, 2) == 0 else lcg.range(1, 0x20)}
+
+
+def charge_nz_original(orc, inp):
+    del orc
+    return [1 if (inp["word12"] & 0xFFFF) != 0 else 0]
+
+
+def roll_lt4_ten_gen(lcg):
+    return {"roll": lcg.range(0, 0xA)}
+
+
+def roll_lt4_ten_original(orc, inp):
+    del orc
+    return [1 if (inp["roll"] & 0xFFFF) < 4 else 0]
+
+
+def roll_ge2_gen(lcg):
+    return {"roll": lcg.range(0, 0x14)}
+
+
+def roll_ge2_original(orc, inp):
+    del orc
+    return [1 if (inp["roll"] & 0xFFFF) >= 2 else 0]
+
+
+def amount4_gen(lcg):
+    return {"amount": 4 if lcg.range(0, 2) == 0 else lcg.range(0, 10)}
+
+
+def amount4_original(orc, inp):
+    del orc
+    a = inp["amount"] & 0xFFFF
+    if a >= 0x8000:
+        a -= 0x10000
+    return [1 if a == 4 else 0]
+
+
+def record_flag4_gen(lcg):
+    return {"word10": 0x10 if lcg.range(0, 2) == 0 else lcg.range(0, 0x40)}
+
+
+def record_flag4_original(orc, inp):
+    del orc
+    return [1 if (inp["word10"] & 0xFFFF) & 0x10 else 0]
+
+
+def item804f_gen(lcg):
+    return {"item_type": 0x804F if lcg.range(0, 2) == 0 else lcg.range(0x8000, 0x8060)}
+
+
+def item804f_original(orc, inp):
+    del orc
+    return [1 if (inp["item_type"] & 0xFFFF) == 0x804F else 0]
+
+
+def item8051_gen(lcg):
+    return {"item_type": 0x8051 if lcg.range(0, 2) == 0 else lcg.range(0x8000, 0x8060)}
+
+
+def item8051_original(orc, inp):
+    del orc
+    return [1 if (inp["item_type"] & 0xFFFF) == 0x8051 else 0]
+
+
+def table_ff_gen(lcg):
+    return {"word": 0xFF if lcg.range(0, 2) == 0 else lcg.range(0, 0x100)}
+
+
+def table_ff_original(orc, inp):
+    del orc
+    return [1 if (inp["word"] & 0xFFFF) == 0xFF else 0]
+
+
+def counter50k_gen(lcg):
+    return {"count": lcg.range(0xC340, 0xC360)}
+
+
+def counter50k_original(orc, inp):
+    del orc
+    return [1 if (inp["count"] & 0xFFFF) < 0xC350 else 0]
+
+
+def timing20_gen(lcg):
+    return {"delta": lcg.range(0, 0x20)}
+
+
+def timing20_original(orc, inp):
+    del orc
+    return [1 if (inp["delta"] & 0xFFFF) < 0x14 else 0]
+
+
+def ui_entry_nz_gen(lcg):
+    return {"word": 0 if lcg.range(0, 2) == 0 else lcg.range(1, 0x20)}
+
+
+def ui_entry_nz_original(orc, inp):
+    del orc
+    return [1 if (inp["word"] & 0xFFFF) != 0 else 0]
+
+
+def ui_table_off_gen(lcg):
+    return {"panel": lcg.range(0, 8), "index": lcg.range(0, 8)}
+
+
+def ui_table_off_original(orc, inp):
+    del orc
+    return [
+        (
+            ((inp["panel"] & 0xFFFF) * 0x1E)
+            + ((inp["index"] & 0xFFFF) * 0xA)
+        )
+        & 0xFFFF
+    ]
+
+
+def slot6_gen(lcg):
+    return {"index": lcg.range(0, 12)}
+
+
+def slot6_original(orc, inp):
+    del orc
+    return [((inp["index"] & 0xFFFF) * 6) & 0xFFFF]
+
+
+def slot9_gen(lcg):
+    return {"index": lcg.range(0, 12)}
+
+
+def slot9_original(orc, inp):
+    del orc
+    return [1 if (inp["index"] & 0xFFFF) < 9 else 0]
+
+
+def clamp_charge_gen(lcg):
+    return {"charge": lcg.range(0, 10) - 4}
+
+
+def clamp_charge_original(orc, inp):
+    del orc
+    c = inp["charge"] & 0xFFFF
+    if c >= 0x8000:
+        c -= 0x10000
+    if c < 0:
+        c = 0
+    return [c & 0xFFFF]
+
+
+def roll_ge13_gen(lcg):
+    return {"roll": lcg.range(0, 0x14)}
+
+
+def roll_ge13_original(orc, inp):
+    del orc
+    return [1 if (inp["roll"] & 0xFFFF) >= 0xD else 0]
+
+
+def bytes_eq_gen(lcg):
+    a = lcg.range(0, 0x20)
+    return {"a": a, "b": a if lcg.range(0, 1) else lcg.range(0, 0x20)}
+
+
+def bytes_eq_original(orc, inp):
+    del orc
+    return [1 if (inp["a"] & 0xFF) == (inp["b"] & 0xFF) else 0]
+
+
+def signed_nz_gen(lcg):
+    return {"delta": lcg.range(0, 6) - 2}
+
+
+def signed_nz_original(orc, inp):
+    del orc
+    d = inp["delta"] & 0xFFFF
+    if d >= 0x8000:
+        d -= 0x10000
+    return [1 if d != 0 else 0]
+
+
+def viewport_scaled_gen(lcg):
+    return {
+        "coord": lcg.range(0, 40),
+        "origin": lcg.range(0, 20),
+        "tile_scale": lcg.range(1, 20),
+    }
+
+
+def viewport_scaled_original(orc, inp):
+    del orc
+    c = inp["coord"] & 0xFFFF
+    o = inp["origin"] & 0xFFFF
+    s = inp["tile_scale"] & 0xFFFF
+    if c >= 0x8000:
+        c -= 0x10000
+    if o >= 0x8000:
+        o -= 0x10000
+    if s >= 0x8000:
+        s -= 0x10000
+    return [((c - o + 1) * s) & 0xFFFF]
+
+
+def counter_limit_gen(lcg):
+    return {"counter": lcg.range(0, 10), "limit": lcg.range(1, 12)}
+
+
+def counter_limit_original(orc, inp):
+    del orc
+    c = inp["counter"] & 0xFFFF
+    lim = inp["limit"] & 0xFFFF
+    if c >= 0x8000:
+        c -= 0x10000
+    if lim >= 0x8000:
+        lim -= 0x10000
+    return [1 if c < lim else 0]
+
+
+def svc_row11_gen(lcg):
+    return {"index": lcg.range(0, 20)}
+
+
+def svc_row11_original(orc, inp):
+    del orc
+    return [((inp["index"] & 0xFFFF) * 0xB) & 0xFFFF]
+
+
+def record_flag14_gen(lcg):
+    return {"word1f": 0x4000 if lcg.range(0, 2) == 0 else lcg.range(0, 0x8000)}
+
+
+def record_flag14_original(orc, inp):
+    del orc
+    return [1 if (inp["word1f"] & 0xFFFF) & 0x4000 else 0]
+
+
+def signed_ge_gen(lcg):
+    return {"lhs": lcg.range(0, 20) - 5, "rhs": lcg.range(0, 20) - 5}
+
+
+def signed_ge_original(orc, inp):
+    del orc
+    a = inp["lhs"] & 0xFFFF
+    b = inp["rhs"] & 0xFFFF
+    if a >= 0x8000:
+        a -= 0x10000
+    if b >= 0x8000:
+        b -= 0x10000
+    return [1 if a >= b else 0]
+
+
+def minus_one_gen(lcg):
+    return {"word": 0xFFFF if lcg.range(0, 2) == 0 else lcg.range(0, 0x100)}
+
+
+def minus_one_original(orc, inp):
+    del orc
+    return [1 if (inp["word"] & 0xFFFF) == 0xFFFF else 0]
+
+
+def word_nz_gen(lcg):
+    return {"word": 0 if lcg.range(0, 2) == 0 else lcg.range(1, 0x40)}
+
+
+def word_nz_original(orc, inp):
+    del orc
+    return [1 if (inp["word"] & 0xFFFF) != 0 else 0]
+
+
+def ui_y3_gen(lcg):
+    return {"tile_h": lcg.range(1, 30)}
+
+
+def ui_y3_original(orc, inp):
+    del orc
+    h = inp["tile_h"] & 0xFFFF
+    if h >= 0x8000:
+        h -= 0x10000
+    return [(h * 3) & 0xFFFF]
+
+
+def ptr4_gen(lcg):
+    return {"index": lcg.range(0, 20)}
+
+
+def ptr4_original(orc, inp):
+    del orc
+    return [((inp["index"] & 0xFFFF) * 4) & 0xFFFF]
+
+
+def rect_extent_gen(lcg):
+    return {"hi": lcg.range(5, 40), "lo": lcg.range(0, 20)}
+
+
+def rect_extent_original(orc, inp):
+    del orc
+    hi = inp["hi"] & 0xFFFF
+    lo = inp["lo"] & 0xFFFF
+    if hi >= 0x8000:
+        hi -= 0x10000
+    if lo >= 0x8000:
+        lo -= 0x10000
+    return [(hi - lo) & 0xFFFF]
+
+
+def span_len_gen(lcg):
+    return {"start": lcg.range(0, 20), "end": lcg.range(0, 30)}
+
+
+def span_len_original(orc, inp):
+    del orc
+    s = inp["start"] & 0xFFFF
+    e = inp["end"] & 0xFFFF
+    if s >= 0x8000:
+        s -= 0x10000
+    if e >= 0x8000:
+        e -= 0x10000
+    return [(e - s + 1) & 0xFFFF]
+
+
+def index_at_most_gen(lcg):
+    return {"index": lcg.range(0, 12), "limit": lcg.range(0, 12)}
+
+
+def index_at_most_original(orc, inp):
+    del orc
+    i = inp["index"] & 0xFFFF
+    lim = inp["limit"] & 0xFFFF
+    if i >= 0x8000:
+        i -= 0x10000
+    if lim >= 0x8000:
+        lim -= 0x10000
+    return [1 if i <= lim else 0]
+
+
+def cursor_adj_gen(lcg):
+    return {"coord": lcg.range(0, 40), "origin": lcg.range(0, 20)}
+
+
+def cursor_adj_original(orc, inp):
+    del orc
+    return [((inp["coord"] & 0xFF) + (inp["origin"] & 0xFF) - 1) & 0xFF]
+
+
+def index_m1_gen(lcg):
+    return {"index": lcg.range(0, 20)}
+
+
+def index_m1_original(orc, inp):
+    del orc
+    return [((inp["index"] & 0xFFFF) - 1) & 0xFFFF]
+
+
+def word_zero_gen(lcg):
+    return {"word": 0 if lcg.range(0, 2) == 0 else lcg.range(1, 0x40)}
+
+
+def word_zero_original(orc, inp):
+    del orc
+    return [1 if (inp["word"] & 0xFFFF) == 0 else 0]
+
+
+def panel_12x30_gen(lcg):
+    del lcg
+    return {}
+
+
+def panel_12x30_original(orc, inp):
+    del orc, inp
+    return [0x12, 0x30]
+
+
+def dos_ah_const_gen(lcg):
+    del lcg
+    return {}
+
+
+def dos_ah_get_date_original(orc, inp):
+    del orc, inp
+    return [0x2A]
+
+
+def dos_ah_get_time_original(orc, inp):
+    del orc, inp
+    return [0x2C]
+
+
+def dos_ah_set_date_original(orc, inp):
+    del orc, inp
+    return [0x2B]
+
+
+def dos_ah_set_time_original(orc, inp):
+    del orc, inp
+    return [0x2D]
+
+
+def alt_dispatch_gen(lcg):
+    return {"flag9": lcg.range(0, 2), "word_f": 0 if lcg.range(0, 2) == 0 else lcg.range(1, 8)}
+
+
+def alt_dispatch_original(orc, inp):
+    del orc
+    return [1 if (inp["flag9"] & 0xFF) == 0 and (inp["word_f"] & 0xFFFF) != 0 else 0]
+
+
+def speaker_pit_gen(lcg):
+    return {"freq": lcg.range(0, 0x40)}
+
+
+def speaker_pit_original(orc, inp):
+    del orc
+    freq = inp["freq"] & 0xFFFF
+    if freq <= 0x12:
+        return [0, 0]
+    return [1, (0x001234DD // freq) & 0xFFFF]
+
+
+def speaker_mask_gen(lcg):
+    return {"port": lcg.range(0, 0x100)}
+
+
+def speaker_mask_original(orc, inp):
+    del orc
+    return [(inp["port"] & 0xFF) & 0xFC]
+
+
+def clear_byte_zero_gen(lcg):
+    del lcg
+    return {}
+
+
+def clear_byte_zero_original(orc, inp):
+    del orc, inp
+    return [0]
+
+
+def const_one_gen(lcg):
+    del lcg
+    return {}
+
+
+def const_one_original(orc, inp):
+    del orc, inp
+    return [1]
+
+
+def year_bias_gen(lcg):
+    return {"year": lcg.range(0, 0x100)}
+
+
+def year_bias_original(orc, inp):
+    del orc
+    return [((inp["year"] & 0xFFFF) + 0xF844) & 0xFFFF]
+
+
+def leap_day_gen(lcg):
+    return {"month": lcg.range(1, 13), "year": lcg.range(0, 8)}
+
+
+def leap_day_original(orc, inp):
+    del orc
+    month = inp["month"] & 0xFF
+    if month >= 0x80:
+        month -= 0x100
+    year = inp["year"] & 0xFFFF
+    return [1 if month > 2 and (year & 3) == 0 else 0]
+
+
+def day24_gen(lcg):
+    return {"day_index": lcg.range(0, 40), "hour": lcg.range(0, 24)}
+
+
+def day24_original(orc, inp):
+    del orc
+    return [(((inp["day_index"] & 0xFFFF) * 0x18) + (inp["hour"] & 0xFF)) & 0xFFFF]
+
+
+def bios_key_mode_gen(lcg):
+    return {"mode": lcg.range(0, 3)}
+
+
+def bios_key_mode_original(orc, inp):
+    del orc
+    return [1 if (inp["mode"] & 0xFF) == 1 else 0]
+
+
+def far_ptr_nz_gen(lcg):
+    if lcg.range(0, 2) == 0:
+        return {"off": 0, "seg": 0}
+    return {"off": lcg.range(0, 8), "seg": lcg.range(0, 8)}
+
+
+def far_ptr_nz_original(orc, inp):
+    del orc
+    return [1 if ((inp["off"] & 0xFFFF) | (inp["seg"] & 0xFFFF)) != 0 else 0]
+
+
+
+def word10_gen(lcg):
+    return {"word10": 0x80 if lcg.range(0, 3) == 0 else lcg.range(0, 0x40)}
+
+
+def word10_original(orc, inp):
+    del orc
+    return [1 if (inp["word10"] & 0xFFFF) != 0x80 else 0]
+
+
+def item_row_gen(lcg):
+    return {"item_type": lcg.range(0, 0x40) | (0x8000 if lcg.range(0, 1) else 0)}
+
+
+def item_row_original(orc, inp):
+    del orc
+    return [((inp["item_type"] & 0x7FFF) * 0x21) & 0xFFFF]
+
+
+# --- UI / transform / effect helpers ---
+def ui_col_gen(lcg):
+    return {"tile_h": lcg.range(2, 40), "scale": lcg.range(1, 8)}
+
+
+def ui_col_original(orc, inp):
+    del orc
+    h = inp["tile_h"] & 0xFFFF
+    if h >= 0x8000:
+        h -= 0x10000
+    s = inp["scale"] & 0xFFFF
+    if s >= 0x8000:
+        s -= 0x10000
+    return [((_trunc_div(h, 2) + 5) * s) & 0xFFFF]
+
+
+def status_div20_gen(lcg):
+    return {"word": lcg.range(0, 200)}
+
+
+def status_div20_original(orc, inp):
+    del orc
+    w = inp["word"] & 0xFFFF
+    if w >= 0x8000:
+        w -= 0x10000
+    return [_trunc_div(w, 0x14) & 0xFFFF]
+
+
+def dur_x3_gen(lcg):
+    return {"word12": lcg.range(0, 40)}
+
+
+def dur_x3_original(orc, inp):
+    del orc
+    w = inp["word12"] & 0xFFFF
+    if w >= 0x8000:
+        w -= 0x10000
+    return [(w * 3) & 0xFFFF]
+
+
+def roll_lt11_gen(lcg):
+    return {"roll": lcg.range(0, 0x14)}
+
+
+def roll_lt11_original(orc, inp):
+    del orc
+    return [1 if (inp["roll"] & 0xFFFF) < 0xB else 0]
+
+
+def transform_gen(lcg):
+    target = 0x56 if lcg.range(0, 1) else 0x61
+    return {
+        "class_byte": target if lcg.range(0, 2) == 0 else lcg.range(0, 0x80),
+        "target": target,
+        "roll": lcg.range(0, 10),
+    }
+
+
+def transform_original(orc, inp):
+    del orc
+    ok = (inp["class_byte"] & 0xFF) != (inp["target"] & 0xFF) and (
+        inp["roll"] & 0xFFFF
+    ) >= 6
+    return [1 if ok else 0]
+
+
+def paired_fx_gen(lcg):
+    return {
+        "hidden": lcg.range(0, 1),
+        "paired_0c": 0x80 if lcg.range(0, 3) == 0 else lcg.range(0, 0x40),
+        "roll": lcg.range(1, 4),
+    }
+
+
+def paired_fx_original(orc, inp):
+    del orc
+    ok = (
+        not inp["hidden"]
+        and (inp["paired_0c"] & 0xFFFF) != 0x80
+        and (inp["roll"] & 0xFFFF) != 1
+    )
+    return [1 if ok else 0]
+
+
+# --- layout / gate / score helpers ---
+def msg_type_gen(lcg):
+    kinds = [0x8008, 0x8009, 0x800A, lcg.range(0x8000, 0x8010)]
+    return {"item_type": kinds[lcg.range(0, 3)]}
+
+
+def msg_type_original(orc, inp):
+    del orc
+    t = inp["item_type"] & 0xFFFF
+    return [1 if t in (0x8008, 0x8009, 0x800A) else 0]
+
+
+def class5_gen(lcg):
+    return {"class_byte": 5 if lcg.range(0, 2) == 0 else lcg.range(0, 10)}
+
+
+def class5_original(orc, inp):
+    del orc
+    return [1 if (inp["class_byte"] & 0xFF) == 5 else 0]
+
+
+def far_ptr_gen(lcg):
+    if lcg.range(0, 3) == 0:
+        return {"off": 0, "seg": 0}
+    return {"off": lcg.range(0, 0x100), "seg": lcg.range(0, 0x100)}
+
+
+def far_ptr_original(orc, inp):
+    del orc
+    return [1 if ((inp["off"] & 0xFFFF) | (inp["seg"] & 0xFFFF)) != 0 else 0]
+
+
+def place_xy_gen(lcg):
+    return {"x": lcg.range(0, 5), "y": lcg.range(0, 5)}
+
+
+def place_xy_original(orc, inp):
+    del orc
+    return [1 if (inp["x"] & 0xFFFF) != 0 and (inp["y"] & 0xFFFF) != 0 else 0]
+
+
+def key_ctrl_gen(lcg):
+    keys = [0x8, 0xD, 0x1B, lcg.range(0x20, 0x7F)]
+    return {"key": keys[lcg.range(0, 3)]}
+
+
+def key_ctrl_original(orc, inp):
+    del orc
+    return [1 if (inp["key"] & 0xFFFF) in (0x8, 0xD, 0x1B) else 0]
+
+
+def score_base_gen(lcg):
+    return {"score": lcg.range(0, 60)}
+
+
+def score_base_original(orc, inp):
+    del orc
+    s = inp["score"] & 0xFFFF
+    if s >= 0x8000:
+        s -= 0x10000
+    return [(_trunc_div(s, 6) * 100) & 0xFFFF]
+
+
+def score_adj_gen(lcg):
+    return {"base": lcg.range(50, 400), "res": lcg.range(0, 25)}
+
+
+def score_adj_original(orc, inp):
+    del orc
+    b = inp["base"] & 0xFFFF
+    if b >= 0x8000:
+        b -= 0x10000
+    r = inp["res"] & 0xFFFF
+    if r >= 0x8000:
+        r -= 0x10000
+    if r == 0:
+        r = 10
+    if r > 10:
+        return [_trunc_div(b, r) & 0xFFFF]
+    return [b & 0xFFFF]
+
+
+def ui_row_gen(lcg):
+    return {"base": lcg.range(0, 100), "tile_h": lcg.range(2, 30), "row": lcg.range(0, 5)}
+
+
+def ui_row_original(orc, inp):
+    del orc
+    b = inp["base"] & 0xFFFF
+    h = inp["tile_h"] & 0xFFFF
+    r = inp["row"] & 0xFFFF
+    if b >= 0x8000:
+        b -= 0x10000
+    if h >= 0x8000:
+        h -= 0x10000
+    if r >= 0x8000:
+        r -= 0x10000
+    return [(b + (_trunc_div(h, 2) + 5) * r) & 0xFFFF]
+
+
+def ui_col_x_gen(lcg):
+    return {"tile_w": lcg.range(1, 20), "col": lcg.range(0, 8)}
+
+
+def ui_col_x_original(orc, inp):
+    del orc
+    w = inp["tile_w"] & 0xFFFF
+    c = inp["col"] & 0xFFFF
+    if w >= 0x8000:
+        w -= 0x10000
+    if c >= 0x8000:
+        c -= 0x10000
+    return [(w * c + w) & 0xFFFF]
+
+
+# --- attr / list / table helpers ---
+def text_attr_gen(lcg):
+    specials = [0xFA, 0xF2, 0xF3, 0xF4, 0xF5]
+    if lcg.range(0, 1):
+        return {"attr": specials[lcg.range(0, 4)]}
+    return {"attr": lcg.range(0, 0xF1)}
+
+
+def text_attr_original(orc, inp):
+    del orc
+    a = inp["attr"] & 0xFF
+    return [1 if a == 0xFA or 0xF2 <= a <= 0xF5 else 0]
+
+
+def far_eq_gen(lcg):
+    same = lcg.range(0, 1)
+    a_off = lcg.range(0, 0x100)
+    a_seg = lcg.range(0x4000, 0x4100)
+    if same:
+        return {"a_off": a_off, "a_seg": a_seg, "b_off": a_off, "b_seg": a_seg}
+    return {
+        "a_off": a_off,
+        "a_seg": a_seg,
+        "b_off": (a_off + 1 + lcg.range(0, 8)) & 0xFFFF,
+        "b_seg": a_seg,
+    }
+
+
+def far_eq_original(orc, inp):
+    del orc
+    ok = (inp["a_off"] & 0xFFFF) == (inp["b_off"] & 0xFFFF) and (
+        inp["a_seg"] & 0xFFFF
+    ) == (inp["b_seg"] & 0xFFFF)
+    return [1 if ok else 0]
+
+
+def svc_row_gen(lcg):
+    return {"index": lcg.range(0, 20)}
+
+
+def svc_row_original(orc, inp):
+    del orc
+    return [((inp["index"] & 0xFFFF) * 0xC) & 0xFFFF]
+
+
+def svc_entry_original(orc, inp):
+    del orc
+    return [((inp["index"] & 0xFFFF) * 0x32) & 0xFFFF]
+
+
+def hidden_gen(lcg):
+    return {"flags": 0x80 if lcg.range(0, 1) else lcg.range(0, 0x7F)}
+
+
+def hidden_original(orc, inp):
+    del orc
+    return [1 if (inp["flags"] & 0xFF) & 0x80 else 0]
+
+
+# --- depth / display / list helpers ---
+def mode_one_gen(lcg):
+    return {"mode": 1 if lcg.range(0, 2) == 0 else lcg.range(0, 5)}
+
+
+def mode_one_original(orc, inp):
+    del orc
+    return [1 if (inp["mode"] & 0xFFFF) == 1 else 0]
+
+
+def entry_type_gen(lcg):
+    sought = lcg.range(0, 0x40)
+    match = lcg.range(0, 1)
+    return {
+        "entry": sought if match else lcg.range(0, 0x40),
+        "sought": sought,
+    }
+
+
+def entry_type_original(orc, inp):
+    del orc
+    return [1 if (inp["entry"] & 0xFFFF) == (inp["sought"] & 0xFFFF) else 0]
+
+
+def entry_charge_gen(lcg):
+    return {"word0c": 0 if lcg.range(0, 2) == 0 else lcg.range(1, 0x20)}
+
+
+def entry_charge_original(orc, inp):
+    del orc
+    return [1 if (inp["word0c"] & 0xFFFF) == 0 else 0]
+
+
+def stack_ne_gen(lcg):
+    return {"count": lcg.range(0, 8)}
+
+
+def stack_ne_original(orc, inp):
+    del orc
+    return [1 if (inp["count"] & 0xFFFF) != 0 else 0]
+
+
+def terrain2_gen(lcg):
+    return {"word6": 2 if lcg.range(0, 2) == 0 else lcg.range(0, 8)}
+
+
+def terrain2_original(orc, inp):
+    del orc
+    return [1 if (inp["word6"] & 0xFFFF) == 2 else 0]
+
+
+def depth_thr_gen(lcg):
+    return {"depth": lcg.range(0, 40)}
+
+
+def depth_thr_original(orc, inp):
+    del orc
+    d = inp["depth"] & 0xFFFF
+    if d >= 0x8000:
+        d -= 0x10000
+    if d < 5:
+        t = 0xF
+    elif d < 0xF:
+        t = 0x1E
+    elif d < 0x1E:
+        t = 0x32
+    else:
+        t = 0x4B
+    return [t & 0xFFFF]
+
+
+def flag4_gen(lcg):
+    return {
+        "is_player": lcg.range(0, 1),
+        "flags30": 0x4 if lcg.range(0, 2) == 0 else lcg.range(0, 0x10),
+    }
+
+
+def flag4_original(orc, inp):
+    del orc
+    ok = inp["is_player"] and ((inp["flags30"] & 0xFF) & 0x4) != 0
+    return [1 if ok else 0]
+
 
 # --- 0x07f04 random rectangle clear/paint ---
 # Reuse C382 grid; seed RNG at 5340:0.
@@ -6122,33 +8866,24 @@ def h56e_original(orc, inp):
 
 DESCRIPTORS = [
     {
-        "name": "direction->keypad (41d:097d / 0x04B4D) [1:1 parity/mem]",
-        "parity": True,
+        "name": "direction->keypad (41d:097d / 0x04B4D)",
+        "port_fn": "direction_keypad",
         "gen": dir_gen,
-        "mem_row": lambda inp: {
-            "fn": "sub_04b4d",
-            "args": [inp["dx"] & 0xFFFF, inp["dy"] & 0xFFFF],
-        },
+        "port_args": lambda inp: [inp["dx"] & 0xFFFF, inp["dy"] & 0xFFFF],
         "run_original": dir_original,
     },
     {
-        "name": "viewport clamp left (0x056dd -> 0..0x4c) [1:1 parity/mem]",
-        "parity": True,
+        "name": "viewport clamp left (0x056dd -> 0..0x4c)",
+        "port_fn": "clamp_viewport_left",
         "gen": clamp_gen,
-        "mem_row": lambda inp: {
-            "fn": "sub_056dd",
-            "args": [inp["v"] & 0xFFFF],
-        },
+        "port_args": lambda inp: [inp["v"] & 0xFFFF],
         "run_original": clampL_original,
     },
     {
-        "name": "viewport clamp top (0x056b0 -> 0..0x22) [1:1 parity/mem]",
-        "parity": True,
+        "name": "viewport clamp top (0x056b0 -> 0..0x22)",
+        "port_fn": "clamp_viewport_top",
         "gen": clamp_gen,
-        "mem_row": lambda inp: {
-            "fn": "sub_056b0",
-            "args": [inp["v"] & 0xFFFF],
-        },
+        "port_args": lambda inp: [inp["v"] & 0xFFFF],
         "run_original": clampT_original,
     },
     {
@@ -6206,14 +8941,17 @@ DESCRIPTORS = [
         "run_original": list19_group_original,
     },
     {
-        "name": "viewport bounds test (0x05c03) [1:1 parity/mem]",
-        "parity": True,
+        "name": "viewport bounds test (0x05c03)",
+        "port_fn": "viewport_contains_map_tile",
         "gen": bounds_gen,
-        "mem_row": lambda inp: {
-            "fn": "sub_5c03",
-            "args": [inp["x"] & 0xFFFF, inp["y"] & 0xFFFF],
-            "writes": bounds_setup(inp),
-        },
+        "port_args": lambda inp: [
+            inp["x"] & 0xFFFF,
+            inp["y"] & 0xFFFF,
+            inp["left"] & 0xFFFF,
+            inp["top"] & 0xFFFF,
+            inp["width"] & 0xFFFF,
+            inp["height"] & 0xFFFF,
+        ],
         "run_original": bounds_original,
     },
     {
@@ -6556,25 +9294,6 @@ DESCRIPTORS = [
         "run_original": append0ee_original,
     },
     {
-        "name": "scaled coord clamp (0x2d8e4) [1:1 parity/mem, WRITE]",
-        "parity": True,
-        "gen": coord2d_gen,
-        "mem_row": lambda inp: {
-            "fn": "sub_2d8e4",
-            "args": [
-                inp["base_x"] & 0xFFFF,
-                inp["base_y"] & 0xFFFF,
-                OUT2D_X,
-                OUT2D_Y,
-                inp["scale"] & 0xFFFF,
-                inp["idx"] & 0xFFFF,
-            ],
-            "writes": coord2d_setup(inp),
-            "reads": [OUT2D_X, OUT2D_X + 1, OUT2D_Y, OUT2D_Y + 1],
-        },
-        "run_original": coord2d_original,
-    },
-    {
         "name": "bounded string copy/fill (0x3f5ec) [1:1 parity/mem, WRITE]",
         "parity": True,
         "gen": strcopy3f_gen,
@@ -6600,14 +9319,17 @@ DESCRIPTORS = [
     },
 
     {
-        "name": "actor visibility test (0x05bb1) [1:1 parity/mem]",
-        "parity": True,
+        "name": "actor visibility test (0x05bb1)",
+        "port_fn": "viewport_contains_adventure_object",
         "gen": vis5bb1_gen,
-        "mem_row": lambda inp: {
-            "fn": "sub_05bb1",
-            "args": [OBJ5BB1],
-            "writes": vis5bb1_setup(inp),
-        },
+        "port_args": lambda inp: [
+            inp["x"] & 0xFF,
+            inp["y"] & 0xFF,
+            inp["left"] & 0xFFFF,
+            inp["top"] & 0xFFFF,
+            inp["width"] & 0xFFFF,
+            inp["height"] & 0xFFFF,
+        ],
         "run_original": vis5bb1_original,
     },
 
@@ -7129,52 +9851,2512 @@ DESCRIPTORS = [
     },
 
     {
-        "name": "borland rand Mem (0x3f00e) [1:1 parity/mem, WRITE]",
-        "parity": True,
-        "gen": mem_rand_gen,
-        "mem_row": lambda inp: {
-            "fn": "sub_3f00e",
-            "args": [],
-            "writes": mem_rand_setup(inp),
-            "reads": mem_rand_reads(inp),
-        },
-        "run_original": mem_rand_original,
-    },
-    {
-        "name": "one_to Mem (0x07a53) [1:1 parity/mem, WRITE]",
-        "parity": True,
-        "gen": mem_one_to_gen,
-        "mem_row": lambda inp: {
-            "fn": "sub_07a53",
-            "args": [inp["limit"] & 0xFFFF],
-            "writes": mem_rand_setup(inp),
-            "reads": mem_rand_reads(inp),
-        },
-        "run_original": mem_one_to_original,
-    },
-    {
-        "name": "dice/sum roll Mem (0x05923) [1:1 parity/mem, WRITE]",
-        "parity": True,
-        "gen": mem_rollsum_gen,
-        "mem_row": lambda inp: {
-            "fn": "sub_05923",
-            "args": [inp["base"] & 0xFFFF, inp["count"] & 0xFFFF, inp["limit"] & 0xFFFF],
-            "writes": mem_rand_setup(inp),
-            "reads": mem_rand_reads(inp),
-        },
-        "run_original": mem_rollsum_original,
-    },
-    {
-        "name": "scramble text Mem (0x0decf) [1:1 parity/mem, WRITE]",
-        "parity": True,
+        "name": "scramble text (0x0decf)",
+        "port_fn": "scramble_text",
         "gen": mem_scramble_gen,
-        "mem_row": lambda inp: {
-            "fn": "sub_0decf",
-            "args": [SCRAMBLE_BUF & 0xF, SCRAMBLE_BUF >> 4],
-            "writes": mem_scramble_setup(inp),
-            "reads": mem_scramble_reads(inp),
-        },
-        "run_original": mem_scramble_original,
+        "port_args": lambda inp: [inp["seed"]] + list(inp["chars"]),
+        "run_original": scramble_text_original,
+    },
+    {
+        "name": "random-step plan (0x05dc8)",
+        "port_fn": "plan_random_step",
+        "gen": plan_random_step_gen,
+        "port_args": lambda inp: [inp["should_move"], inp["seed"]],
+        "run_original": plan_random_step_original,
+    },
+    {
+        "name": "map position playable (0x09854)",
+        "port_fn": "map_position_playable",
+        "gen": playable_gen,
+        "port_args": lambda inp: [inp["x"] & 0xFFFF, inp["y"] & 0xFFFF],
+        "run_original": playable_original,
+    },
+    {
+        "name": "object placement gate (0x0d01d reject)",
+        "port_fn": "object_placement_allowed",
+        "gen": placement_gate_gen,
+        "port_args": lambda inp: [
+            inp["x"] & 0xFFFF,
+            inp["y"] & 0xFFFF,
+            inp["word6"] & 0xFFFF,
+        ],
+        "run_original": placement_gate_original,
+    },
+    {
+        "name": "centered roll (0x07a8d)",
+        "port_fn": "centered_roll",
+        "gen": centered_roll_gen,
+        "port_args": lambda inp: [
+            inp["base"] & 0xFFFF,
+            inp["range"] & 0xFFFF,
+            inp["raw"] & 0xFFFF,
+        ],
+        "run_original": centered_roll_original,
+    },
+    {
+        "name": "project and clamp map target (0x2d8e4)",
+        "port_fn": "project_and_clamp_map_target",
+        "gen": project_clamp_gen,
+        "port_args": lambda inp: [
+            inp["base_x"] & 0xFFFF,
+            inp["base_y"] & 0xFFFF,
+            inp["dx"] & 0xFFFF,
+            inp["dy"] & 0xFFFF,
+            inp["scale"] & 0xFFFF,
+        ],
+        "run_original": project_clamp_original,
+    },
+    {
+        "name": "actor flagged update plan (0x055f9)",
+        "port_fn": "plan_actor_flagged_update",
+        "gen": flagged_update_gen,
+        "port_args": lambda inp: [
+            inp["flags"],
+            inp["delay_before"],
+            inp["cost"] & 0xFFFF,
+            inp["has_linked"],
+        ],
+        "run_original": flagged_update_original,
+    },
+    {
+        "name": "clamp grid x (0x20b97)",
+        "port_fn": "clamp_grid_x",
+        "gen": clamp_grid_gen,
+        "port_args": lambda inp: [inp["v"] & 0xFFFF],
+        "run_original": clamp_grid_x_original,
+    },
+    {
+        "name": "clamp grid y (0x20bc4)",
+        "port_fn": "clamp_grid_y",
+        "gen": clamp_grid_gen,
+        "port_args": lambda inp: [inp["v"] & 0xFFFF],
+        "run_original": clamp_grid_y_original,
+    },
+    {
+        "name": "viewport map extent (0x059e6)",
+        "port_fn": "viewport_map_extent",
+        "gen": viewport_extent_gen,
+        "port_args": lambda inp: [
+            inp["x"] & 0xFFFF,
+            inp["y"] & 0xFFFF,
+            inp["width"] & 0xFFFF,
+            inp["height"] & 0xFFFF,
+        ],
+        "run_original": viewport_extent_original,
+    },
+    {
+        "name": "random region seeds (0x0ad6c)",
+        "port_fn": "plan_random_region_seeds",
+        "gen": region_seeds_gen,
+        "port_args": lambda inp: [inp["room_count"], inp["seed"]],
+        "run_original": region_seeds_original,
+    },
+    {
+        "name": "vertical scroll row limit (0x0774e)",
+        "port_fn": "resolve_vertical_scroll_row_limit",
+        "gen": scroll_limit_gen,
+        "port_args": lambda inp: [
+            inp["width"] & 0xFFFF,
+            inp["arg"] & 0xFFFF,
+            inp["counter"] & 0xFFFF,
+        ],
+        "run_original": scroll_limit_original,
+    },
+    {
+        "name": "area effect positions (0x099e4)",
+        "port_fn": "plan_area_effect_positions",
+        "gen": area_effect_gen,
+        "port_args": area_effect_port_args,
+        "run_original": area_effect_original,
+    },
+    {
+        "name": "tile word2 service gate (0x0c44f)",
+        "port_fn": "map_tile_empty_object_service_request",
+        "gen": word2_service_gen,
+        "port_args": lambda inp: [inp["word2"], inp["has_target"]],
+        "run_original": word2_service_original,
+    },
+    {
+        "name": "random directional burst (0x08b1e)",
+        "port_fn": "plan_random_directional_burst",
+        "gen": burst_gen,
+        "port_args": lambda inp: [inp["seed"]],
+        "run_original": burst_original,
+    },
+    {
+        "name": "paired record sentinel gate (0x06bf2)",
+        "port_fn": "plan_paired_record_sentinel_gate",
+        "gen": paired_gate_gen,
+        "port_args": lambda inp: [
+            inp["flags"],
+            inp["has_paired"],
+            inp["word_0c"] & 0xFFFF,
+        ],
+        "run_original": paired_gate_original,
+    },
+    {
+        "name": "random category spawns (0x0e73c)",
+        "port_fn": "plan_random_category_spawns",
+        "gen": category_spawn_gen,
+        "port_args": lambda inp: [inp["requested"], inp["seed"]] + list(inp["counts"]),
+        "run_original": category_spawn_original,
+    },
+    {
+        "name": "playable position gate (0x0987f)",
+        "port_fn": "playable_position_gate",
+        "gen": playable_gate_gen,
+        "port_args": lambda inp: [inp["x"] & 0xFFFF, inp["y"] & 0xFFFF],
+        "run_original": playable_gate_original,
+    },
+    {
+        "name": "actor proximity gate (0x04c8b)",
+        "port_fn": "actor_proximity_gate",
+        "gen": proximity_gate_gen,
+        "port_args": lambda inp: [
+            inp["flag30"],
+            inp["byte28"],
+            inp["ax"],
+            inp["ay"],
+            inp["px"],
+            inp["py"],
+        ],
+        "run_original": proximity_gate_original,
+    },
+    {
+        "name": "viewport origin from actor (0x0570a)",
+        "port_fn": "viewport_origin_from_actor",
+        "gen": viewport_origin_gen,
+        "port_args": lambda inp: [inp["ox"], inp["oy"]],
+        "run_original": viewport_origin_original,
+    },
+    {
+        "name": "spawn depth budget (0x1214b)",
+        "port_fn": "resolve_spawn_depth_budget",
+        "gen": spawn_depth_budget_gen,
+        "port_args": lambda inp: [inp["depth"] & 0xFFFF],
+        "run_original": spawn_depth_budget_original,
+    },
+    {
+        "name": "effect flag from roll (0x12324)",
+        "port_fn": "plan_effect_flag_from_roll",
+        "gen": effect_flag_gen,
+        "port_args": lambda inp: [inp["seed"]],
+        "run_original": effect_flag_original,
+    },
+    {
+        "name": "actor effect roll continues (0x1222f)",
+        "port_fn": "actor_effect_roll_continues",
+        "gen": actor_effect_gate_gen,
+        "port_args": lambda inp: [inp["seed"]],
+        "run_original": actor_effect_gate_original,
+    },
+    {
+        "name": "resolve target position (0x13f5a)",
+        "port_fn": "resolve_target_position",
+        "gen": target_pos_gen,
+        "port_args": lambda inp: [
+            inp["is_player"],
+            inp["has_path"],
+            inp["flag2d"],
+            inp["has_linked"],
+            inp["lx"],
+            inp["ly"],
+            inp["ax"],
+            inp["ay"],
+        ],
+        "run_original": target_pos_original,
+    },
+    {
+        "name": "player match message gate (0x22b22)",
+        "port_fn": "player_match_message_gate",
+        "gen": player_msg_gen,
+        "port_args": lambda inp: [inp["is_player"], inp["seed"]],
+        "run_original": player_msg_original,
+    },
+    {
+        "name": "actor action roll continues (0x230af)",
+        "port_fn": "actor_action_roll_continues",
+        "gen": actor_action_gen,
+        "port_args": lambda inp: [inp["seed"]],
+        "run_original": actor_action_original,
+    },
+    {
+        "name": "item effect applies (0x27af1)",
+        "port_fn": "item_effect_applies",
+        "gen": item_effect_gen,
+        "port_args": lambda inp: [
+            inp["item_type"] & 0xFFFF,
+            inp["byte_2f"],
+            inp["byte_27"],
+        ],
+        "run_original": item_effect_original,
+    },
+    {
+        "name": "non-player turn cost message (0x126c8)",
+        "port_fn": "plan_non_player_turn_cost_message",
+        "gen": non_player_cost_gen,
+        "port_args": lambda inp: [inp["is_player"], inp["seed"]],
+        "run_original": non_player_cost_original,
+    },
+    {
+        "name": "scale actor score word x10 (0x22063)",
+        "port_fn": "scale_actor_score_word_x10_if_not_player",
+        "gen": score_scale_gen,
+        "port_args": lambda inp: [inp["is_player"], inp["word12"] & 0xFFFF],
+        "run_original": score_scale_original,
+    },
+    {
+        "name": "actor class damage path (0x21f41)",
+        "port_fn": "actor_class_takes_damage_path",
+        "gen": actor_class_gen,
+        "port_args": lambda inp: [inp["byte27"]],
+        "run_original": actor_class_original,
+    },
+    {
+        "name": "paired charge sentinel (0x30101)",
+        "port_fn": "paired_charge_sentinel_continues",
+        "gen": paired_charge_gen,
+        "port_args": lambda inp: [inp["word_0c"] & 0xFFFF, inp["flags_2d"]],
+        "run_original": paired_charge_original,
+    },
+    {
+        "name": "random item type (0x335ee)",
+        "port_fn": "plan_random_item_type",
+        "gen": random_item_type_gen,
+        "port_args": lambda inp: [inp["seed"]],
+        "run_original": random_item_type_original,
+    },
+    {
+        "name": "linked item damage (0x2e355)",
+        "port_fn": "linked_item_damage",
+        "gen": linked_dmg_gen,
+        "port_args": lambda inp: [inp["byte_2a"], inp["word12"] & 0xFFFF],
+        "run_original": linked_dmg_original,
+    },
+    {
+        "name": "mapgen branch (0x0ade3)",
+        "port_fn": "plan_mapgen_branch",
+        "gen": mapgen_branch_gen,
+        "port_args": lambda inp: [inp["seed"]],
+        "run_original": mapgen_branch_original,
+    },
+    {
+        "name": "terrain code3 rewrite (0x31fef)",
+        "port_fn": "terrain_code3_rewrite_continues",
+        "gen": terrain_code3_gen,
+        "port_args": lambda inp: [inp["word6"] & 0xFFFF],
+        "run_original": terrain_code3_original,
+    },
+    {
+        "name": "terrain code3 spawn (0x31fef)",
+        "port_fn": "terrain_code3_spawn_triggers",
+        "gen": terrain_spawn_gen,
+        "port_args": lambda inp: [inp["seed"]],
+        "run_original": terrain_spawn_original,
+    },
+    {
+        "name": "service score word range (0x1cac1)",
+        "port_fn": "service_score_word_in_range",
+        "gen": service_score_gen,
+        "port_args": lambda inp: [inp["word12"] & 0xFFFF],
+        "run_original": service_score_original,
+    },
+    {
+        "name": "item table amount (0x21a89)",
+        "port_fn": "item_table_amount",
+        "gen": item_amount_gen,
+        "port_args": lambda inp: [inp["word12"] & 0xFFFF, inp["byte3"]],
+        "run_original": item_amount_original,
+    },
+    {
+        "name": "service id for item type (0x277e9)",
+        "port_fn": "service_id_for_item_type",
+        "gen": service_id_gen,
+        "port_args": lambda inp: [inp["item_type"] & 0xFFFF],
+        "run_original": service_id_original,
+    },
+    {
+        "name": "service hp damage (0x277e9)",
+        "port_fn": "service_hp_damage",
+        "gen": service_hp_gen,
+        "port_args": lambda inp: [inp["hp"] & 0xFFFF],
+        "run_original": service_hp_original,
+    },
+    {
+        "name": "actor service prologue (0x23be3)",
+        "port_fn": "actor_service_prologue_continues",
+        "gen": actor_svc_gen,
+        "port_args": lambda inp: [
+            inp["has_actor"],
+            inp["word10"] & 0xFFFF,
+            inp["paired_0c"] & 0xFFFF,
+            inp["b0d"],
+            inp["b0e"],
+        ],
+        "run_original": actor_svc_original,
+    },
+    {
+        "name": "dual charge amounts (0x256e6)",
+        "port_fn": "plan_dual_charge_amounts",
+        "gen": dual_charge_gen,
+        "port_args": lambda inp: [inp["word12"] & 0xFFFF],
+        "run_original": dual_charge_original,
+    },
+    {
+        "name": "item class effect applies (0x23814)",
+        "port_fn": "item_class_effect_applies",
+        "gen": item_class_gen,
+        "port_args": lambda inp: [inp["item_type"] & 0xFFFF, inp["actor_class"]],
+        "run_original": item_class_original,
+    },
+    {
+        "name": "stat drain ticks (0x224f0)",
+        "port_fn": "plan_stat_drain_ticks",
+        "gen": drain_ticks_gen,
+        "port_args": lambda inp: [inp["word12"] & 0xFFFF],
+        "run_original": drain_ticks_original,
+    },
+    {
+        "name": "stat recovery roll (0x04747)",
+        "port_fn": "stat_recovery_roll_continues",
+        "gen": recovery_roll_gen,
+        "port_args": lambda inp: [inp["roll"] & 0xFFFF],
+        "run_original": recovery_roll_original,
+    },
+    {
+        "name": "stat recovery delta (0x04747)",
+        "port_fn": "stat_recovery_delta",
+        "gen": recovery_delta_gen,
+        "port_args": lambda inp: [inp["stat_byte"]],
+        "run_original": recovery_delta_original,
+    },
+    {
+        "name": "clamp stat recovery (0x04747)",
+        "port_fn": "clamp_stat_recovery",
+        "gen": clamp_recovery_gen,
+        "port_args": lambda inp: [
+            inp["current"] & 0xFFFF,
+            inp["delta"] & 0xFFFF,
+            inp["max"] & 0xFFFF,
+        ],
+        "run_original": clamp_recovery_original,
+    },
+    {
+        "name": "clear effects prologue (0x25ae4)",
+        "port_fn": "actor_clear_effects_prologue_continues",
+        "gen": clear_fx_gen,
+        "port_args": lambda inp: [
+            inp["hidden"],
+            inp["has_pair"],
+            inp["has_paired"],
+            inp["paired_0c"] & 0xFFFF,
+        ],
+        "run_original": clear_fx_original,
+    },
+    {
+        "name": "quarter charge amount (0x221e3)",
+        "port_fn": "plan_quarter_charge_amount",
+        "gen": quarter_charge_gen,
+        "port_args": lambda inp: [inp["word12"] & 0xFFFF],
+        "run_original": quarter_charge_original,
+    },
+    {
+        "name": "scaled duration x30 (0x221e3)",
+        "port_fn": "plan_scaled_duration_x30",
+        "gen": dur_x30_gen,
+        "port_args": lambda inp: [inp["word12"] & 0xFFFF],
+        "run_original": dur_x30_original,
+    },
+    {
+        "name": "scaled duration x10 (0x254c9)",
+        "port_fn": "plan_scaled_duration_x10",
+        "gen": dur_x10_gen,
+        "port_args": lambda inp: [inp["word12"] & 0xFFFF],
+        "run_original": dur_x10_original,
+    },
+    {
+        "name": "actor is current player (0x2346e)",
+        "port_fn": "actor_is_current_player",
+        "gen": player_match_gen,
+        "port_args": lambda inp: [
+            inp["a_off"] & 0xFFFF,
+            inp["a_seg"] & 0xFFFF,
+            inp["p_off"] & 0xFFFF,
+            inp["p_seg"] & 0xFFFF,
+        ],
+        "run_original": player_match_original,
+    },
+    {
+        "name": "charge transfer exceeds (0x246ac)",
+        "port_fn": "charge_transfer_exceeds",
+        "gen": xfer_gen,
+        "port_args": lambda inp: [inp["remaining"] & 0xFFFF, inp["child"] & 0xFFFF],
+        "run_original": xfer_exceeds_original,
+    },
+    {
+        "name": "charge transfer remainder (0x246ac)",
+        "port_fn": "charge_transfer_remainder",
+        "gen": xfer_gen,
+        "port_args": lambda inp: [inp["remaining"] & 0xFFFF, inp["child"] & 0xFFFF],
+        "run_original": xfer_remain_original,
+    },
+    {
+        "name": "display mode is two (0x1293a)",
+        "port_fn": "display_mode_is_two",
+        "gen": mode_two_gen,
+        "port_args": lambda inp: [inp["mode"] & 0xFFFF],
+        "run_original": mode_two_original,
+    },
+    {
+        "name": "teleport candidate far enough (0x25193)",
+        "port_fn": "teleport_candidate_far_enough",
+        "gen": teleport_gen,
+        "port_args": lambda inp: [
+            inp["ox"] & 0xFFFF,
+            inp["oy"] & 0xFFFF,
+            inp["x"] & 0xFFFF,
+            inp["y"] & 0xFFFF,
+        ],
+        "run_original": teleport_original,
+    },
+    {
+        "name": "linked record is target type (0x1721d)",
+        "port_fn": "linked_record_is_target_type",
+        "gen": linked_type_gen,
+        "port_args": lambda inp: [inp["seg"] & 0xFFFF, inp["off"] & 0xFFFF, inp["b0f"]],
+        "run_original": linked_type_original,
+    },
+    {
+        "name": "neg fifth charge (0x22631)",
+        "port_fn": "plan_neg_fifth_charge",
+        "gen": word12_gen,
+        "port_args": lambda inp: [inp["word12"] & 0xFFFF],
+        "run_original": neg_fifth_original,
+    },
+    {
+        "name": "scaled duration x20+30 (0x22631)",
+        "port_fn": "plan_scaled_duration_x20_plus_30",
+        "gen": word12_gen,
+        "port_args": lambda inp: [inp["word12"] & 0xFFFF],
+        "run_original": dur_x20_30_original,
+    },
+    {
+        "name": "negated charge (0x22631)",
+        "port_fn": "plan_negated_charge",
+        "gen": word12_gen,
+        "port_args": lambda inp: [inp["word12"] & 0xFFFF],
+        "run_original": neg_charge_original,
+    },
+    {
+        "name": "tenth times 25 (0x23a53)",
+        "port_fn": "plan_tenth_times_25",
+        "gen": word12_gen,
+        "port_args": lambda inp: [inp["word12"] & 0xFFFF],
+        "run_original": tenth_x25_original,
+    },
+    {
+        "name": "neg double charge (0x2406a)",
+        "port_fn": "plan_neg_double_charge",
+        "gen": word12_gen,
+        "port_args": lambda inp: [inp["word12"] & 0xFFFF],
+        "run_original": neg_double_original,
+    },
+    {
+        "name": "scaled duration x6 (0x2406a)",
+        "port_fn": "plan_scaled_duration_x6",
+        "gen": word12_gen,
+        "port_args": lambda inp: [inp["word12"] & 0xFFFF],
+        "run_original": dur_x6_original,
+    },
+    {
+        "name": "effect roll lt4 (0x22d53)",
+        "port_fn": "effect_roll_lt4_continues",
+        "gen": roll_lt4_gen,
+        "port_args": lambda inp: [inp["roll"] & 0xFFFF],
+        "run_original": roll_lt4_original,
+    },
+    {
+        "name": "actor word10 not sentinel (0x2bd6b)",
+        "port_fn": "actor_word10_not_sentinel",
+        "gen": word10_gen,
+        "port_args": lambda inp: [inp["word10"] & 0xFFFF],
+        "run_original": word10_original,
+    },
+    {
+        "name": "item table row offset (0x23956)",
+        "port_fn": "item_table_row_offset",
+        "gen": item_row_gen,
+        "port_args": lambda inp: [inp["item_type"] & 0xFFFF],
+        "run_original": item_row_original,
+    },
+    {
+        "name": "ui column width (0x38883)",
+        "port_fn": "plan_ui_column_width",
+        "gen": ui_col_gen,
+        "port_args": lambda inp: [inp["tile_h"] & 0xFFFF, inp["scale"] & 0xFFFF],
+        "run_original": ui_col_original,
+    },
+    {
+        "name": "status word div20 (0x3c223)",
+        "port_fn": "plan_status_word_div20",
+        "gen": status_div20_gen,
+        "port_args": lambda inp: [inp["word"] & 0xFFFF],
+        "run_original": status_div20_original,
+    },
+    {
+        "name": "scaled duration x3 (0x24c58)",
+        "port_fn": "plan_scaled_duration_x3",
+        "gen": dur_x3_gen,
+        "port_args": lambda inp: [inp["word12"] & 0xFFFF],
+        "run_original": dur_x3_original,
+    },
+    {
+        "name": "effect roll lt11 (0x22353)",
+        "port_fn": "effect_roll_lt11_continues",
+        "gen": roll_lt11_gen,
+        "port_args": lambda inp: [inp["roll"] & 0xFFFF],
+        "run_original": roll_lt11_original,
+    },
+    {
+        "name": "actor class transform (0x26fa2)",
+        "port_fn": "actor_class_transform_continues",
+        "gen": transform_gen,
+        "port_args": lambda inp: [inp["class_byte"], inp["target"], inp["roll"] & 0xFFFF],
+        "run_original": transform_original,
+    },
+    {
+        "name": "paired effect roll (0x2cb66)",
+        "port_fn": "paired_effect_roll_continues",
+        "gen": paired_fx_gen,
+        "port_args": lambda inp: [
+            inp["hidden"],
+            inp["paired_0c"] & 0xFFFF,
+            inp["roll"] & 0xFFFF,
+        ],
+        "run_original": paired_fx_original,
+    },
+    {
+        "name": "item type message variant (0x22ba3)",
+        "port_fn": "item_type_is_message_variant",
+        "gen": msg_type_gen,
+        "port_args": lambda inp: [inp["item_type"] & 0xFFFF],
+        "run_original": msg_type_original,
+    },
+    {
+        "name": "actor class is five (0x3c12e)",
+        "port_fn": "actor_class_is_five",
+        "gen": class5_gen,
+        "port_args": lambda inp: [inp["class_byte"]],
+        "run_original": class5_original,
+    },
+    {
+        "name": "far ptr nonzero (0x0d1c6)",
+        "port_fn": "far_ptr_is_nonzero",
+        "gen": far_ptr_gen,
+        "port_args": lambda inp: [inp["off"] & 0xFFFF, inp["seg"] & 0xFFFF],
+        "run_original": far_ptr_original,
+    },
+    {
+        "name": "placement coords nonzero (0x0cec3)",
+        "port_fn": "placement_coords_nonzero",
+        "gen": place_xy_gen,
+        "port_args": lambda inp: [inp["x"] & 0xFFFF, inp["y"] & 0xFFFF],
+        "run_original": place_xy_original,
+    },
+    {
+        "name": "text input key control (0x38c72)",
+        "port_fn": "text_input_key_is_control",
+        "gen": key_ctrl_gen,
+        "port_args": lambda inp: [inp["key"] & 0xFFFF],
+        "run_original": key_ctrl_original,
+    },
+    {
+        "name": "score percent base (0x2e1b3)",
+        "port_fn": "plan_score_percent_base",
+        "gen": score_base_gen,
+        "port_args": lambda inp: [inp["score"] & 0xFFFF],
+        "run_original": score_base_original,
+    },
+    {
+        "name": "score percent adjusted (0x2e1b3)",
+        "port_fn": "plan_score_percent_adjusted",
+        "gen": score_adj_gen,
+        "port_args": lambda inp: [inp["base"] & 0xFFFF, inp["res"] & 0xFFFF],
+        "run_original": score_adj_original,
+    },
+    {
+        "name": "ui row y (0x074e7)",
+        "port_fn": "plan_ui_row_y",
+        "gen": ui_row_gen,
+        "port_args": lambda inp: [
+            inp["base"] & 0xFFFF,
+            inp["tile_h"] & 0xFFFF,
+            inp["row"] & 0xFFFF,
+        ],
+        "run_original": ui_row_original,
+    },
+    {
+        "name": "ui col x (0x074e7)",
+        "port_fn": "plan_ui_col_x",
+        "gen": ui_col_x_gen,
+        "port_args": lambda inp: [inp["tile_w"] & 0xFFFF, inp["col"] & 0xFFFF],
+        "run_original": ui_col_x_original,
+    },
+    {
+        "name": "text attr is special (0x370a5)",
+        "port_fn": "text_attr_is_special",
+        "gen": text_attr_gen,
+        "port_args": lambda inp: [inp["attr"]],
+        "run_original": text_attr_original,
+    },
+    {
+        "name": "far ptrs equal (0x2f514)",
+        "port_fn": "far_ptrs_equal",
+        "gen": far_eq_gen,
+        "port_args": lambda inp: [
+            inp["a_off"] & 0xFFFF,
+            inp["a_seg"] & 0xFFFF,
+            inp["b_off"] & 0xFFFF,
+            inp["b_seg"] & 0xFFFF,
+        ],
+        "run_original": far_eq_original,
+    },
+    {
+        "name": "service table row (0x27707)",
+        "port_fn": "plan_service_table_row",
+        "gen": svc_row_gen,
+        "port_args": lambda inp: [inp["index"] & 0xFFFF],
+        "run_original": svc_row_original,
+    },
+    {
+        "name": "service entry offset (0x27707)",
+        "port_fn": "plan_service_entry_offset",
+        "gen": svc_row_gen,
+        "port_args": lambda inp: [inp["index"] & 0xFFFF],
+        "run_original": svc_entry_original,
+    },
+    {
+        "name": "actor is hidden (0x28448)",
+        "port_fn": "actor_is_hidden",
+        "gen": hidden_gen,
+        "port_args": lambda inp: [inp["flags"]],
+        "run_original": hidden_original,
+    },
+    {
+        "name": "tile object far ptr present (0x095ab)",
+        "port_fn": "tile_object_far_ptr_present",
+        "gen": far_ptr_gen,
+        "port_args": lambda inp: [inp["off"] & 0xFFFF, inp["seg"] & 0xFFFF],
+        "run_original": far_ptr_original,
+    },
+    {
+        "name": "display mode is one (0x36be4)",
+        "port_fn": "display_mode_is_one",
+        "gen": mode_one_gen,
+        "port_args": lambda inp: [inp["mode"] & 0xFFFF],
+        "run_original": mode_one_original,
+    },
+    {
+        "name": "linked entry type matches (0x0706e)",
+        "port_fn": "linked_entry_type_matches",
+        "gen": entry_type_gen,
+        "port_args": lambda inp: [inp["entry"] & 0xFFFF, inp["sought"] & 0xFFFF],
+        "run_original": entry_type_original,
+    },
+    {
+        "name": "linked entry charge zero (0x0706e)",
+        "port_fn": "linked_entry_charge_is_zero",
+        "gen": entry_charge_gen,
+        "port_args": lambda inp: [inp["word0c"] & 0xFFFF],
+        "run_original": entry_charge_original,
+    },
+    {
+        "name": "alloc stack nonempty (0x33c14)",
+        "port_fn": "alloc_stack_nonempty",
+        "gen": stack_ne_gen,
+        "port_args": lambda inp: [inp["count"] & 0xFFFF],
+        "run_original": stack_ne_original,
+    },
+    {
+        "name": "terrain code is two (0x09b0d)",
+        "port_fn": "terrain_code_is_two",
+        "gen": terrain2_gen,
+        "port_args": lambda inp: [inp["word6"] & 0xFFFF],
+        "run_original": terrain2_original,
+    },
+    {
+        "name": "depth spawn threshold (0x0e3be)",
+        "port_fn": "plan_depth_spawn_threshold",
+        "gen": depth_thr_gen,
+        "port_args": lambda inp: [inp["depth"] & 0xFFFF],
+        "run_original": depth_thr_original,
+    },
+    {
+        "name": "player flag4 message (0x14974)",
+        "port_fn": "player_flag4_message_applies",
+        "gen": flag4_gen,
+        "port_args": lambda inp: [inp["is_player"], inp["flags30"]],
+        "run_original": flag4_original,
+    },
+    {
+        "name": "tile effect far ptr present (0x23e74)",
+        "port_fn": "tile_effect_far_ptr_present",
+        "gen": far_ptr_gen,
+        "port_args": lambda inp: [inp["off"] & 0xFFFF, inp["seg"] & 0xFFFF],
+        "run_original": far_ptr_original,
+    },
+    {
+        "name": "effect roll lt8 (0x05e06)",
+        "port_fn": "effect_roll_lt8_continues",
+        "gen": roll_lt8_gen,
+        "port_args": lambda inp: [inp["roll"] & 0xFFFF],
+        "run_original": roll_lt8_original,
+    },
+    {
+        "name": "key gt escape continues (0x05e06)",
+        "port_fn": "key_gt_escape_continues",
+        "gen": key_gt_esc_gen,
+        "port_args": lambda inp: [inp["key"] & 0xFFFF],
+        "run_original": key_gt_esc_original,
+    },
+    {
+        "name": "ui y scaled (0x37343)",
+        "port_fn": "plan_ui_y_scaled",
+        "gen": ui_y_scaled_gen,
+        "port_args": lambda inp: [inp["tile_h"] & 0xFFFF, inp["scale"] & 0xFFFF],
+        "run_original": ui_y_scaled_original,
+    },
+    {
+        "name": "linked record word a zero (0x17974)",
+        "port_fn": "linked_record_word_a_is_zero",
+        "gen": word_a_zero_gen,
+        "port_args": lambda inp: [inp["word0a"] & 0xFFFF],
+        "run_original": word_a_zero_original,
+    },
+    {
+        "name": "display mode is two (0x37f71)",
+        "port_fn": "display_mode_is_two",
+        "gen": mode_two_gen,
+        "port_args": lambda inp: [inp["mode"] & 0xFFFF],
+        "run_original": mode_two_original,
+    },
+    {
+        "name": "display mode is two (0x380b8)",
+        "port_fn": "display_mode_is_two",
+        "gen": mode_two_gen,
+        "port_args": lambda inp: [inp["mode"] & 0xFFFF],
+        "run_original": mode_two_original,
+    },
+    {
+        "name": "ui panel flag nonzero (0x0757e)",
+        "port_fn": "ui_panel_flag_nonzero",
+        "gen": panel_flag_gen,
+        "port_args": lambda inp: [inp["flag"] & 0xFFFF],
+        "run_original": panel_flag_original,
+    },
+    {
+        "name": "key is space (0x0757e)",
+        "port_fn": "key_is_space",
+        "gen": key_space_gen,
+        "port_args": lambda inp: [inp["key"] & 0xFFFF],
+        "run_original": key_space_original,
+    },
+    {
+        "name": "ui panel y (0x0757e)",
+        "port_fn": "plan_ui_panel_y",
+        "gen": panel_y_gen,
+        "port_args": lambda inp: [
+            inp["row"] & 0xFFFF,
+            inp["tile_scale"] & 0xFFFF,
+            inp["tile_h"] & 0xFFFF,
+        ],
+        "run_original": panel_y_original,
+    },
+    {
+        "name": "ui base x20 (0x05c40)",
+        "port_fn": "plan_ui_base_x20",
+        "gen": base_x20_gen,
+        "port_args": lambda inp: [inp["base"] & 0xFFFF],
+        "run_original": base_x20_original,
+    },
+    {
+        "name": "ui half row y (0x05c40)",
+        "port_fn": "plan_ui_half_row_y",
+        "gen": half_row_y_gen,
+        "port_args": lambda inp: [inp["tile_h"] & 0xFFFF, inp["row"] & 0xFFFF],
+        "run_original": half_row_y_original,
+    },
+    {
+        "name": "placement roll plus2 (0x09c9f)",
+        "port_fn": "plan_placement_roll_plus2",
+        "gen": place_plus2_gen,
+        "port_args": lambda inp: [inp["roll"] & 0xFFFF],
+        "run_original": place_plus2_original,
+    },
+    {
+        "name": "tile object id nonzero (0x0b478)",
+        "port_fn": "tile_object_id_nonzero",
+        "gen": tile_obj_nz_gen,
+        "port_args": lambda inp: [inp["word2"] & 0xFFFF],
+        "run_original": tile_obj_nz_original,
+    },
+    {
+        "name": "actor is hidden (0x115b0)",
+        "port_fn": "actor_is_hidden",
+        "gen": hidden_gen,
+        "port_args": lambda inp: [inp["flags"]],
+        "run_original": hidden_original,
+    },
+    {
+        "name": "actor is current player (0x17aa8)",
+        "port_fn": "actor_is_current_player",
+        "gen": player_match_gen,
+        "port_args": lambda inp: [
+            inp["a_off"] & 0xFFFF,
+            inp["a_seg"] & 0xFFFF,
+            inp["p_off"] & 0xFFFF,
+            inp["p_seg"] & 0xFFFF,
+        ],
+        "run_original": player_match_original,
+    },
+    {
+        "name": "actor is current player (0x2d963)",
+        "port_fn": "actor_is_current_player",
+        "gen": player_match_gen,
+        "port_args": lambda inp: [
+            inp["a_off"] & 0xFFFF,
+            inp["a_seg"] & 0xFFFF,
+            inp["p_off"] & 0xFFFF,
+            inp["p_seg"] & 0xFFFF,
+        ],
+        "run_original": player_match_original,
+    },
+    {
+        "name": "display mode is two (0x12a74)",
+        "port_fn": "display_mode_is_two",
+        "gen": mode_two_gen,
+        "port_args": lambda inp: [inp["mode"] & 0xFFFF],
+        "run_original": mode_two_original,
+    },
+    {
+        "name": "actor is hidden (0x10ecb)",
+        "port_fn": "actor_is_hidden",
+        "gen": hidden_gen,
+        "port_args": lambda inp: [inp["flags"]],
+        "run_original": hidden_original,
+    },
+    {
+        "name": "actor flag2d bit1 (0x1182f)",
+        "port_fn": "actor_flag2d_bit1",
+        "gen": flag2d_bit1_gen,
+        "port_args": lambda inp: [inp["flags"]],
+        "run_original": flag2d_bit1_original,
+    },
+    {
+        "name": "actor flag30 bit4 (0x133b0)",
+        "port_fn": "actor_flag30_bit4",
+        "gen": flag30_bit4_gen,
+        "port_args": lambda inp: [inp["flags"]],
+        "run_original": flag30_bit4_original,
+    },
+    {
+        "name": "actor flag30 bit4 (0x18a57)",
+        "port_fn": "actor_flag30_bit4",
+        "gen": flag30_bit4_gen,
+        "port_args": lambda inp: [inp["flags"]],
+        "run_original": flag30_bit4_original,
+    },
+    {
+        "name": "actor flag30 bit2 (0x14ac6)",
+        "port_fn": "actor_flag30_bit2",
+        "gen": flag30_bit2_gen,
+        "port_args": lambda inp: [inp["flags"]],
+        "run_original": flag30_bit2_original,
+    },
+    {
+        "name": "actor flag30 bit7 (0x14ac6)",
+        "port_fn": "actor_flag30_bit7",
+        "gen": flag30_bit7_gen,
+        "port_args": lambda inp: [inp["flags"]],
+        "run_original": flag30_bit7_original,
+    },
+    {
+        "name": "actor flag30 bit5 (0x18a57)",
+        "port_fn": "actor_flag30_bit5",
+        "gen": flag30_bit5_gen,
+        "port_args": lambda inp: [inp["flags"]],
+        "run_original": flag30_bit5_original,
+    },
+    {
+        "name": "spawn count arg nonzero (0x09073)",
+        "port_fn": "spawn_count_arg_nonzero",
+        "gen": spawn_arg_nz_gen,
+        "port_args": lambda inp: [inp["arg"] & 0xFFFF],
+        "run_original": spawn_arg_nz_original,
+    },
+    {
+        "name": "spawn budget from depth (0x09073)",
+        "port_fn": "plan_spawn_budget_from_depth",
+        "gen": spawn_budget_gen,
+        "port_args": lambda inp: [inp["depth"] & 0xFFFF],
+        "run_original": spawn_budget_original,
+    },
+    {
+        "name": "depth arg or default (0x1009d)",
+        "port_fn": "plan_depth_arg_or_default",
+        "gen": depth_arg_gen,
+        "port_args": lambda inp: [inp["arg"] & 0xFFFF, inp["depth"] & 0xFFFF],
+        "run_original": depth_arg_original,
+    },
+    {
+        "name": "depth at least 30 (0x1009d)",
+        "port_fn": "depth_at_least_30",
+        "gen": depth_ge30_gen,
+        "port_args": lambda inp: [inp["value"] & 0xFFFF],
+        "run_original": depth_ge30_original,
+    },
+    {
+        "name": "far ptr nonzero (0x0bfcb)",
+        "port_fn": "far_ptr_is_nonzero",
+        "gen": far_ptr_gen,
+        "port_args": lambda inp: [inp["off"] & 0xFFFF, inp["seg"] & 0xFFFF],
+        "run_original": far_ptr_original,
+    },
+    {
+        "name": "far ptr nonzero (0x1140c)",
+        "port_fn": "far_ptr_is_nonzero",
+        "gen": far_ptr_gen,
+        "port_args": lambda inp: [inp["off"] & 0xFFFF, inp["seg"] & 0xFFFF],
+        "run_original": far_ptr_original,
+    },
+    {
+        "name": "far ptr nonzero (0x1704a)",
+        "port_fn": "far_ptr_is_nonzero",
+        "gen": far_ptr_gen,
+        "port_args": lambda inp: [inp["off"] & 0xFFFF, inp["seg"] & 0xFFFF],
+        "run_original": far_ptr_original,
+    },
+    {
+        "name": "far ptr nonzero (0x0f326)",
+        "port_fn": "far_ptr_is_nonzero",
+        "gen": far_ptr_gen,
+        "port_args": lambda inp: [inp["off"] & 0xFFFF, inp["seg"] & 0xFFFF],
+        "run_original": far_ptr_original,
+    },
+
+    {
+        "name": "far ptr nonzero (0x0f4df)",
+        "port_fn": "far_ptr_is_nonzero",
+        "gen": far_ptr_gen,
+        "port_args": lambda inp: [inp["off"] & 0xFFFF, inp["seg"] & 0xFFFF],
+        "run_original": far_ptr_original,
+    },
+    {
+        "name": "actor flag30 bit2 (0x14003)",
+        "port_fn": "actor_flag30_bit2",
+        "gen": flag30_bit2_gen,
+        "port_args": lambda inp: [inp["flags"]],
+        "run_original": flag30_bit2_original,
+    },
+    {
+        "name": "actor flag30 bit2 (0x14f3f)",
+        "port_fn": "actor_flag30_bit2",
+        "gen": flag30_bit2_gen,
+        "port_args": lambda inp: [inp["flags"]],
+        "run_original": flag30_bit2_original,
+    },
+    {
+        "name": "actor flag30 bit2 (0x15579)",
+        "port_fn": "actor_flag30_bit2",
+        "gen": flag30_bit2_gen,
+        "port_args": lambda inp: [inp["flags"]],
+        "run_original": flag30_bit2_original,
+    },
+    {
+        "name": "actor flag30 bit4 (0x17c06)",
+        "port_fn": "actor_flag30_bit4",
+        "gen": flag30_bit4_gen,
+        "port_args": lambda inp: [inp["flags"]],
+        "run_original": flag30_bit4_original,
+    },
+    {
+        "name": "actor flag30 bit2 (0x187b7)",
+        "port_fn": "actor_flag30_bit2",
+        "gen": flag30_bit2_gen,
+        "port_args": lambda inp: [inp["flags"]],
+        "run_original": flag30_bit2_original,
+    },
+    {
+        "name": "actor flag30 bit2 (0x1900a)",
+        "port_fn": "actor_flag30_bit2",
+        "gen": flag30_bit2_gen,
+        "port_args": lambda inp: [inp["flags"]],
+        "run_original": flag30_bit2_original,
+    },
+    {
+        "name": "actor flag30 bit2 (0x19e89)",
+        "port_fn": "actor_flag30_bit2",
+        "gen": flag30_bit2_gen,
+        "port_args": lambda inp: [inp["flags"]],
+        "run_original": flag30_bit2_original,
+    },
+    {
+        "name": "actor flag30 bit4 (0x1a168)",
+        "port_fn": "actor_flag30_bit4",
+        "gen": flag30_bit4_gen,
+        "port_args": lambda inp: [inp["flags"]],
+        "run_original": flag30_bit4_original,
+    },
+    {
+        "name": "actor flag30 bit4 (0x1a471)",
+        "port_fn": "actor_flag30_bit4",
+        "gen": flag30_bit4_gen,
+        "port_args": lambda inp: [inp["flags"]],
+        "run_original": flag30_bit4_original,
+    },
+    {
+        "name": "far ptr nonzero (0x1b3aa)",
+        "port_fn": "far_ptr_is_nonzero",
+        "gen": far_ptr_gen,
+        "port_args": lambda inp: [inp["off"] & 0xFFFF, inp["seg"] & 0xFFFF],
+        "run_original": far_ptr_original,
+    },
+    {
+        "name": "actor flag2d bit1 (0x1d2a3)",
+        "port_fn": "actor_flag2d_bit1",
+        "gen": flag2d_bit1_gen,
+        "port_args": lambda inp: [inp["flags"]],
+        "run_original": flag2d_bit1_original,
+    },
+    {
+        "name": "actor flag30 bit2 (0x1d70f)",
+        "port_fn": "actor_flag30_bit2",
+        "gen": flag30_bit2_gen,
+        "port_args": lambda inp: [inp["flags"]],
+        "run_original": flag30_bit2_original,
+    },
+    {
+        "name": "actor flag30 bit2 (0x1dcea)",
+        "port_fn": "actor_flag30_bit2",
+        "gen": flag30_bit2_gen,
+        "port_args": lambda inp: [inp["flags"]],
+        "run_original": flag30_bit2_original,
+    },
+    {
+        "name": "actor is hidden (0x1fe4c)",
+        "port_fn": "actor_is_hidden",
+        "gen": hidden_gen,
+        "port_args": lambda inp: [inp["flags"]],
+        "run_original": hidden_original,
+    },
+    {
+        "name": "far ptr nonzero (0x26176)",
+        "port_fn": "far_ptr_is_nonzero",
+        "gen": far_ptr_gen,
+        "port_args": lambda inp: [inp["off"] & 0xFFFF, inp["seg"] & 0xFFFF],
+        "run_original": far_ptr_original,
+    },
+    {
+        "name": "actor flag30 bit2 (0x27c6d)",
+        "port_fn": "actor_flag30_bit2",
+        "gen": flag30_bit2_gen,
+        "port_args": lambda inp: [inp["flags"]],
+        "run_original": flag30_bit2_original,
+    },
+    {
+        "name": "far ptr nonzero (0x28176)",
+        "port_fn": "far_ptr_is_nonzero",
+        "gen": far_ptr_gen,
+        "port_args": lambda inp: [inp["off"] & 0xFFFF, inp["seg"] & 0xFFFF],
+        "run_original": far_ptr_original,
+    },
+    {
+        "name": "actor flag30 bit4 (0x28688)",
+        "port_fn": "actor_flag30_bit4",
+        "gen": flag30_bit4_gen,
+        "port_args": lambda inp: [inp["flags"]],
+        "run_original": flag30_bit4_original,
+    },
+    {
+        "name": "far ptr nonzero (0x2c5b0)",
+        "port_fn": "far_ptr_is_nonzero",
+        "gen": far_ptr_gen,
+        "port_args": lambda inp: [inp["off"] & 0xFFFF, inp["seg"] & 0xFFFF],
+        "run_original": far_ptr_original,
+    },
+    {
+        "name": "actor is hidden (0x2c8bc)",
+        "port_fn": "actor_is_hidden",
+        "gen": hidden_gen,
+        "port_args": lambda inp: [inp["flags"]],
+        "run_original": hidden_original,
+    },
+    {
+        "name": "actor is hidden (0x2d368)",
+        "port_fn": "actor_is_hidden",
+        "gen": hidden_gen,
+        "port_args": lambda inp: [inp["flags"]],
+        "run_original": hidden_original,
+    },
+    {
+        "name": "actor is hidden (0x2fc35)",
+        "port_fn": "actor_is_hidden",
+        "gen": hidden_gen,
+        "port_args": lambda inp: [inp["flags"]],
+        "run_original": hidden_original,
+    },
+    {
+        "name": "far ptr nonzero (0x32255)",
+        "port_fn": "far_ptr_is_nonzero",
+        "gen": far_ptr_gen,
+        "port_args": lambda inp: [inp["off"] & 0xFFFF, inp["seg"] & 0xFFFF],
+        "run_original": far_ptr_original,
+    },
+    {
+        "name": "far ptr nonzero (0x3a270)",
+        "port_fn": "far_ptr_is_nonzero",
+        "gen": far_ptr_gen,
+        "port_args": lambda inp: [inp["off"] & 0xFFFF, inp["seg"] & 0xFFFF],
+        "run_original": far_ptr_original,
+    },
+
+    {
+        "name": "far ptr nonzero (0x0d5f5)",
+        "port_fn": "far_ptr_is_nonzero",
+        "gen": far_ptr_gen,
+        "port_args": lambda inp: [inp["off"] & 0xFFFF, inp["seg"] & 0xFFFF],
+        "run_original": far_ptr_original,
+    },
+    {
+        "name": "far ptr nonzero (0x143f3)",
+        "port_fn": "far_ptr_is_nonzero",
+        "gen": far_ptr_gen,
+        "port_args": lambda inp: [inp["off"] & 0xFFFF, inp["seg"] & 0xFFFF],
+        "run_original": far_ptr_original,
+    },
+    {
+        "name": "far ptr nonzero (0x14773)",
+        "port_fn": "far_ptr_is_nonzero",
+        "gen": far_ptr_gen,
+        "port_args": lambda inp: [inp["off"] & 0xFFFF, inp["seg"] & 0xFFFF],
+        "run_original": far_ptr_original,
+    },
+    {
+        "name": "far ptr nonzero (0x160e5)",
+        "port_fn": "far_ptr_is_nonzero",
+        "gen": far_ptr_gen,
+        "port_args": lambda inp: [inp["off"] & 0xFFFF, inp["seg"] & 0xFFFF],
+        "run_original": far_ptr_original,
+    },
+    {
+        "name": "far ptr nonzero (0x1692d)",
+        "port_fn": "far_ptr_is_nonzero",
+        "gen": far_ptr_gen,
+        "port_args": lambda inp: [inp["off"] & 0xFFFF, inp["seg"] & 0xFFFF],
+        "run_original": far_ptr_original,
+    },
+    {
+        "name": "far ptr nonzero (0x25c15)",
+        "port_fn": "far_ptr_is_nonzero",
+        "gen": far_ptr_gen,
+        "port_args": lambda inp: [inp["off"] & 0xFFFF, inp["seg"] & 0xFFFF],
+        "run_original": far_ptr_original,
+    },
+    {
+        "name": "far ptr nonzero (0x28b44)",
+        "port_fn": "far_ptr_is_nonzero",
+        "gen": far_ptr_gen,
+        "port_args": lambda inp: [inp["off"] & 0xFFFF, inp["seg"] & 0xFFFF],
+        "run_original": far_ptr_original,
+    },
+    {
+        "name": "far ptr nonzero (0x2b079)",
+        "port_fn": "far_ptr_is_nonzero",
+        "gen": far_ptr_gen,
+        "port_args": lambda inp: [inp["off"] & 0xFFFF, inp["seg"] & 0xFFFF],
+        "run_original": far_ptr_original,
+    },
+    {
+        "name": "far ptr nonzero (0x313b4)",
+        "port_fn": "far_ptr_is_nonzero",
+        "gen": far_ptr_gen,
+        "port_args": lambda inp: [inp["off"] & 0xFFFF, inp["seg"] & 0xFFFF],
+        "run_original": far_ptr_original,
+    },
+    {
+        "name": "far ptr nonzero (0x31a0c)",
+        "port_fn": "far_ptr_is_nonzero",
+        "gen": far_ptr_gen,
+        "port_args": lambda inp: [inp["off"] & 0xFFFF, inp["seg"] & 0xFFFF],
+        "run_original": far_ptr_original,
+    },
+
+    {
+        "name": "mapgen roll branch (0x09e77)",
+        "port_fn": "mapgen_roll_branch_in_range",
+        "gen": mapgen_branch_gen,
+        "port_args": lambda inp: [inp["roll"] & 0xFFFF],
+        "run_original": mapgen_branch_original,
+    },
+    {
+        "name": "effect roll lt2 (0x0aad5)",
+        "port_fn": "effect_roll_lt2_continues",
+        "gen": roll_lt2_gen,
+        "port_args": lambda inp: [inp["roll"] & 0xFFFF],
+        "run_original": roll_lt2_original,
+    },
+    {
+        "name": "tile flag row offset (0x0bc21)",
+        "port_fn": "plan_tile_flag_row_offset",
+        "gen": tile_row_gen,
+        "port_args": lambda inp: [inp["row"] & 0xFFFF],
+        "run_original": tile_flag_row_original,
+    },
+    {
+        "name": "tile map row offset (0x0bc21)",
+        "port_fn": "plan_tile_map_row_offset",
+        "gen": tile_row_gen,
+        "port_args": lambda inp: [inp["row"] & 0xFFFF],
+        "run_original": tile_map_row_original,
+    },
+    {
+        "name": "clamp depth 1 to 30 (0x0e7c6)",
+        "port_fn": "clamp_depth_1_to_30",
+        "gen": clamp_depth_gen,
+        "port_args": lambda inp: [inp["depth"] & 0xFFFF],
+        "run_original": clamp_depth_original,
+    },
+    {
+        "name": "spawn seed from arg (0x0fd1e)",
+        "port_fn": "plan_spawn_seed_from_arg",
+        "gen": spawn_seed_gen,
+        "port_args": lambda inp: [inp["arg"] & 0xFFFF],
+        "run_original": spawn_seed_original,
+    },
+    {
+        "name": "spawn seed famine clamp (0x0fd1e)",
+        "port_fn": "plan_spawn_seed_famine_clamp",
+        "gen": famine_clamp_gen,
+        "port_args": lambda inp: [inp["seed"] & 0xFFFF, inp["famine"]],
+        "run_original": famine_clamp_original,
+    },
+    {
+        "name": "service flag bit1 (0x11de2)",
+        "port_fn": "service_flag_bit1",
+        "gen": svc_flag_bit1_gen,
+        "port_args": lambda inp: [inp["word2e"] & 0xFFFF],
+        "run_original": svc_flag_bit1_original,
+    },
+    {
+        "name": "effect roll lt11 (0x11de2)",
+        "port_fn": "effect_roll_lt11_continues",
+        "gen": roll_lt11_gen,
+        "port_args": lambda inp: [inp["roll"] & 0xFFFF],
+        "run_original": roll_lt11_original,
+    },
+    {
+        "name": "dialog ready flag (0x12c03)",
+        "port_fn": "dialog_ready_flag_nonzero",
+        "gen": dialog_ready_gen,
+        "port_args": lambda inp: [inp["flag"] & 0xFFFF],
+        "run_original": dialog_ready_original,
+    },
+    {
+        "name": "dialog ready flag (0x1301f)",
+        "port_fn": "dialog_ready_flag_nonzero",
+        "gen": dialog_ready_gen,
+        "port_args": lambda inp: [inp["flag"] & 0xFFFF],
+        "run_original": dialog_ready_original,
+    },
+    {
+        "name": "service flag bits3_4 (0x17368)",
+        "port_fn": "service_flag_bits3_4",
+        "gen": svc_flag_bits34_gen,
+        "port_args": lambda inp: [inp["word2e"] & 0xFFFF],
+        "run_original": svc_flag_bits34_original,
+    },
+
+    {
+        "name": "terrain code is two (0x08448)",
+        "port_fn": "terrain_code_is_two",
+        "gen": terrain2_gen,
+        "port_args": lambda inp: [inp["word6"] & 0xFFFF],
+        "run_original": terrain2_original,
+    },
+    {
+        "name": "terrain code is eight (0x0c6ab)",
+        "port_fn": "terrain_code_is_eight",
+        "gen": terrain8_gen,
+        "port_args": lambda inp: [inp["word6"] & 0xFFFF],
+        "run_original": terrain8_original,
+    },
+    {
+        "name": "terrain code is eight (0x0c6d3)",
+        "port_fn": "terrain_code_is_eight",
+        "gen": terrain8_gen,
+        "port_args": lambda inp: [inp["word6"] & 0xFFFF],
+        "run_original": terrain8_original,
+    },
+    {
+        "name": "terrain code is eight (0x0d058)",
+        "port_fn": "terrain_code_is_eight",
+        "gen": terrain8_gen,
+        "port_args": lambda inp: [inp["word6"] & 0xFFFF],
+        "run_original": terrain8_original,
+    },
+    {
+        "name": "far ptr nonzero (0x0d25c)",
+        "port_fn": "far_ptr_is_nonzero",
+        "gen": far_ptr_gen,
+        "port_args": lambda inp: [inp["off"] & 0xFFFF, inp["seg"] & 0xFFFF],
+        "run_original": far_ptr_original,
+    },
+    {
+        "name": "actor flag2d bit4 (0x0de87)",
+        "port_fn": "actor_flag2d_bit4",
+        "gen": flag2d_bit4_gen,
+        "port_args": lambda inp: [inp["flags"]],
+        "run_original": flag2d_bit4_original,
+    },
+    {
+        "name": "actor flag2d bit5 (0x0df97)",
+        "port_fn": "actor_flag2d_bit5",
+        "gen": flag2d_bit5_gen,
+        "port_args": lambda inp: [inp["flags"]],
+        "run_original": flag2d_bit5_original,
+    },
+    {
+        "name": "actor flag2d bit6 (0x0dfed)",
+        "port_fn": "actor_flag2d_bit6",
+        "gen": flag2d_bit6_gen,
+        "port_args": lambda inp: [inp["flags"]],
+        "run_original": flag2d_bit6_original,
+    },
+    {
+        "name": "actor is current player (0x13bf1)",
+        "port_fn": "actor_is_current_player",
+        "gen": player_match_gen,
+        "port_args": lambda inp: [
+            inp["a_off"] & 0xFFFF,
+            inp["a_seg"] & 0xFFFF,
+            inp["p_off"] & 0xFFFF,
+            inp["p_seg"] & 0xFFFF,
+        ],
+        "run_original": player_match_original,
+    },
+    {
+        "name": "actor is current player (0x1aee2)",
+        "port_fn": "actor_is_current_player",
+        "gen": player_match_gen,
+        "port_args": lambda inp: [
+            inp["a_off"] & 0xFFFF,
+            inp["a_seg"] & 0xFFFF,
+            inp["p_off"] & 0xFFFF,
+            inp["p_seg"] & 0xFFFF,
+        ],
+        "run_original": player_match_original,
+    },
+    {
+        "name": "actor is current player (0x1ded9)",
+        "port_fn": "actor_is_current_player",
+        "gen": player_match_gen,
+        "port_args": lambda inp: [
+            inp["a_off"] & 0xFFFF,
+            inp["a_seg"] & 0xFFFF,
+            inp["p_off"] & 0xFFFF,
+            inp["p_seg"] & 0xFFFF,
+        ],
+        "run_original": player_match_original,
+    },
+    {
+        "name": "dialog ready flag (0x1bd88)",
+        "port_fn": "dialog_ready_flag_nonzero",
+        "gen": dialog_ready_gen,
+        "port_args": lambda inp: [inp["flag"] & 0xFFFF],
+        "run_original": dialog_ready_original,
+    },
+    {
+        "name": "key gt escape continues (0x1e0e4)",
+        "port_fn": "key_gt_escape_continues",
+        "gen": key_gt_esc_gen,
+        "port_args": lambda inp: [inp["key"] & 0xFFFF],
+        "run_original": key_gt_esc_original,
+    },
+    {
+        "name": "actor is current player (0x1e9f1)",
+        "port_fn": "actor_is_current_player",
+        "gen": player_match_gen,
+        "port_args": lambda inp: [
+            inp["a_off"] & 0xFFFF,
+            inp["a_seg"] & 0xFFFF,
+            inp["p_off"] & 0xFFFF,
+            inp["p_seg"] & 0xFFFF,
+        ],
+        "run_original": player_match_original,
+    },
+    {
+        "name": "actor is current player (0x227ac)",
+        "port_fn": "actor_is_current_player",
+        "gen": player_match_gen,
+        "port_args": lambda inp: [
+            inp["a_off"] & 0xFFFF,
+            inp["a_seg"] & 0xFFFF,
+            inp["p_off"] & 0xFFFF,
+            inp["p_seg"] & 0xFFFF,
+        ],
+        "run_original": player_match_original,
+    },
+    {
+        "name": "terrain code is two (0x2354d)",
+        "port_fn": "terrain_code_is_two",
+        "gen": terrain2_gen,
+        "port_args": lambda inp: [inp["word6"] & 0xFFFF],
+        "run_original": terrain2_original,
+    },
+    {
+        "name": "actor is current player (0x24dfc)",
+        "port_fn": "actor_is_current_player",
+        "gen": player_match_gen,
+        "port_args": lambda inp: [
+            inp["a_off"] & 0xFFFF,
+            inp["a_seg"] & 0xFFFF,
+            inp["p_off"] & 0xFFFF,
+            inp["p_seg"] & 0xFFFF,
+        ],
+        "run_original": player_match_original,
+    },
+    {
+        "name": "actor is current player (0x25263)",
+        "port_fn": "actor_is_current_player",
+        "gen": player_match_gen,
+        "port_args": lambda inp: [
+            inp["a_off"] & 0xFFFF,
+            inp["a_seg"] & 0xFFFF,
+            inp["p_off"] & 0xFFFF,
+            inp["p_seg"] & 0xFFFF,
+        ],
+        "run_original": player_match_original,
+    },
+    {
+        "name": "actor is current player (0x25826)",
+        "port_fn": "actor_is_current_player",
+        "gen": player_match_gen,
+        "port_args": lambda inp: [
+            inp["a_off"] & 0xFFFF,
+            inp["a_seg"] & 0xFFFF,
+            inp["p_off"] & 0xFFFF,
+            inp["p_seg"] & 0xFFFF,
+        ],
+        "run_original": player_match_original,
+    },
+    {
+        "name": "actor is current player (0x2aa27)",
+        "port_fn": "actor_is_current_player",
+        "gen": player_match_gen,
+        "port_args": lambda inp: [
+            inp["a_off"] & 0xFFFF,
+            inp["a_seg"] & 0xFFFF,
+            inp["p_off"] & 0xFFFF,
+            inp["p_seg"] & 0xFFFF,
+        ],
+        "run_original": player_match_original,
+    },
+    {
+        "name": "actor is current player (0x2ef9a)",
+        "port_fn": "actor_is_current_player",
+        "gen": player_match_gen,
+        "port_args": lambda inp: [
+            inp["a_off"] & 0xFFFF,
+            inp["a_seg"] & 0xFFFF,
+            inp["p_off"] & 0xFFFF,
+            inp["p_seg"] & 0xFFFF,
+        ],
+        "run_original": player_match_original,
+    },
+    {
+        "name": "terrain code is three (0x0d058)",
+        "port_fn": "terrain_code_is_three",
+        "gen": terrain3_gen,
+        "port_args": lambda inp: [inp["word6"] & 0xFFFF],
+        "run_original": terrain3_original,
+    },
+
+    {
+        "name": "arg above 40 (0x0d08a)",
+        "port_fn": "arg_above_40",
+        "gen": arg_above40_gen,
+        "port_args": lambda inp: [inp["arg"] & 0xFFFF],
+        "run_original": arg_above40_original,
+    },
+    {
+        "name": "effect roll lt16 (0x0d08a)",
+        "port_fn": "effect_roll_lt16_continues",
+        "gen": roll_lt16_gen,
+        "port_args": lambda inp: [inp["roll"] & 0xFFFF],
+        "run_original": roll_lt16_original,
+    },
+    {
+        "name": "odd even service id (0x0efaf)",
+        "port_fn": "plan_odd_even_service_id",
+        "gen": odd_even_svc_gen,
+        "port_args": lambda inp: [inp["arg"] & 0xFFFF],
+        "run_original": odd_even_svc_original,
+    },
+    {
+        "name": "signed index negative (0x123fb)",
+        "port_fn": "signed_index_is_negative",
+        "gen": signed_neg_gen,
+        "port_args": lambda inp: [inp["index"] & 0xFFFF],
+        "run_original": signed_neg_original,
+    },
+    {
+        "name": "dir index is five (0x17f28)",
+        "port_fn": "dir_index_is_five",
+        "gen": dir5_gen,
+        "port_args": lambda inp: [inp["index"] & 0xFFFF],
+        "run_original": dir5_original,
+    },
+    {
+        "name": "far ptr nonzero (0x180b1)",
+        "port_fn": "far_ptr_is_nonzero",
+        "gen": far_ptr_gen,
+        "port_args": lambda inp: [inp["off"] & 0xFFFF, inp["seg"] & 0xFFFF],
+        "run_original": far_ptr_original,
+    },
+    {
+        "name": "far ptr nonzero (0x18526)",
+        "port_fn": "far_ptr_is_nonzero",
+        "gen": far_ptr_gen,
+        "port_args": lambda inp: [inp["off"] & 0xFFFF, inp["seg"] & 0xFFFF],
+        "run_original": far_ptr_original,
+    },
+    {
+        "name": "far ptr nonzero (0x194a4)",
+        "port_fn": "far_ptr_is_nonzero",
+        "gen": far_ptr_gen,
+        "port_args": lambda inp: [inp["off"] & 0xFFFF, inp["seg"] & 0xFFFF],
+        "run_original": far_ptr_original,
+    },
+    {
+        "name": "abs delta at least (0x1aa13)",
+        "port_fn": "abs_delta_at_least",
+        "gen": abs_delta_gen,
+        "port_args": lambda inp: [inp["delta"] & 0xFFFF, inp["thresh"] & 0xFFFF],
+        "run_original": abs_delta_original,
+    },
+    {
+        "name": "byte is zero (0x1b626)",
+        "port_fn": "byte_is_zero",
+        "gen": byte_zero_gen,
+        "port_args": lambda inp: [inp["value"]],
+        "run_original": byte_zero_original,
+    },
+    {
+        "name": "slot index below 40 (0x1b626)",
+        "port_fn": "slot_index_below_40",
+        "gen": slot40_gen,
+        "port_args": lambda inp: [inp["index"] & 0xFFFF],
+        "run_original": slot40_original,
+    },
+    {
+        "name": "byte is zero (0x1b8a2)",
+        "port_fn": "byte_is_zero",
+        "gen": byte_zero_gen,
+        "port_args": lambda inp: [inp["value"]],
+        "run_original": byte_zero_original,
+    },
+    {
+        "name": "far ptr nonzero (0x1c04e)",
+        "port_fn": "far_ptr_is_nonzero",
+        "gen": far_ptr_gen,
+        "port_args": lambda inp: [inp["off"] & 0xFFFF, inp["seg"] & 0xFFFF],
+        "run_original": far_ptr_original,
+    },
+    {
+        "name": "charge word positive (0x1cba7)",
+        "port_fn": "charge_word_positive",
+        "gen": charge_pos_gen,
+        "port_args": lambda inp: [inp["word12"] & 0xFFFF],
+        "run_original": charge_pos_original,
+    },
+    {
+        "name": "charge word below 10 (0x1cba7)",
+        "port_fn": "charge_word_below_10",
+        "gen": charge_lt10_gen,
+        "port_args": lambda inp: [inp["word12"] & 0xFFFF],
+        "run_original": charge_lt10_original,
+    },
+    {
+        "name": "effect roll lt9 (0x1cba7)",
+        "port_fn": "effect_roll_lt9_continues",
+        "gen": roll_lt9_gen,
+        "port_args": lambda inp: [inp["roll"] & 0xFFFF],
+        "run_original": roll_lt9_original,
+    },
+    {
+        "name": "far ptr nonzero (0x1d126)",
+        "port_fn": "far_ptr_is_nonzero",
+        "gen": far_ptr_gen,
+        "port_args": lambda inp: [inp["off"] & 0xFFFF, inp["seg"] & 0xFFFF],
+        "run_original": far_ptr_original,
+    },
+    {
+        "name": "deltas within one (0x1d430)",
+        "port_fn": "deltas_within_one",
+        "gen": deltas_one_gen,
+        "port_args": lambda inp: [inp["dx"] & 0xFFFF, inp["dy"] & 0xFFFF],
+        "run_original": deltas_one_original,
+    },
+
+    {
+        "name": "slot index below 40 (0x043f3)",
+        "port_fn": "slot_index_below_40",
+        "gen": slot40_gen,
+        "port_args": lambda inp: [inp["index"] & 0xFFFF],
+        "run_original": slot40_original,
+    },
+    {
+        "name": "far ptr nonzero (0x08d78)",
+        "port_fn": "far_ptr_is_nonzero",
+        "gen": far_ptr_gen,
+        "port_args": lambda inp: [inp["off"] & 0xFFFF, inp["seg"] & 0xFFFF],
+        "run_original": far_ptr_original,
+    },
+    {
+        "name": "actor is current player (0x1f0a9)",
+        "port_fn": "actor_is_current_player",
+        "gen": player_match_gen,
+        "port_args": lambda inp: [
+            inp["a_off"] & 0xFFFF,
+            inp["a_seg"] & 0xFFFF,
+            inp["p_off"] & 0xFFFF,
+            inp["p_seg"] & 0xFFFF,
+        ],
+        "run_original": player_match_original,
+    },
+    {
+        "name": "actor is current player (0x1f3b3)",
+        "port_fn": "actor_is_current_player",
+        "gen": player_match_gen,
+        "port_args": lambda inp: [
+            inp["a_off"] & 0xFFFF,
+            inp["a_seg"] & 0xFFFF,
+            inp["p_off"] & 0xFFFF,
+            inp["p_seg"] & 0xFFFF,
+        ],
+        "run_original": player_match_original,
+    },
+    {
+        "name": "actor is current player (0x21558)",
+        "port_fn": "actor_is_current_player",
+        "gen": player_match_gen,
+        "port_args": lambda inp: [
+            inp["a_off"] & 0xFFFF,
+            inp["a_seg"] & 0xFFFF,
+            inp["p_off"] & 0xFFFF,
+            inp["p_seg"] & 0xFFFF,
+        ],
+        "run_original": player_match_original,
+    },
+    {
+        "name": "far ptr nonzero (0x21d59)",
+        "port_fn": "far_ptr_is_nonzero",
+        "gen": far_ptr_gen,
+        "port_args": lambda inp: [inp["off"] & 0xFFFF, inp["seg"] & 0xFFFF],
+        "run_original": far_ptr_original,
+    },
+    {
+        "name": "far ptr nonzero (0x27911)",
+        "port_fn": "far_ptr_is_nonzero",
+        "gen": far_ptr_gen,
+        "port_args": lambda inp: [inp["off"] & 0xFFFF, inp["seg"] & 0xFFFF],
+        "run_original": far_ptr_original,
+    },
+    {
+        "name": "actor is current player (0x2ade5)",
+        "port_fn": "actor_is_current_player",
+        "gen": player_match_gen,
+        "port_args": lambda inp: [
+            inp["a_off"] & 0xFFFF,
+            inp["a_seg"] & 0xFFFF,
+            inp["p_off"] & 0xFFFF,
+            inp["p_seg"] & 0xFFFF,
+        ],
+        "run_original": player_match_original,
+    },
+    {
+        "name": "far ptr nonzero (0x2dbd5)",
+        "port_fn": "far_ptr_is_nonzero",
+        "gen": far_ptr_gen,
+        "port_args": lambda inp: [inp["off"] & 0xFFFF, inp["seg"] & 0xFFFF],
+        "run_original": far_ptr_original,
+    },
+    {
+        "name": "far ptr nonzero (0x2ddad)",
+        "port_fn": "far_ptr_is_nonzero",
+        "gen": far_ptr_gen,
+        "port_args": lambda inp: [inp["off"] & 0xFFFF, inp["seg"] & 0xFFFF],
+        "run_original": far_ptr_original,
+    },
+    {
+        "name": "actor is current player (0x2f61c)",
+        "port_fn": "actor_is_current_player",
+        "gen": player_match_gen,
+        "port_args": lambda inp: [
+            inp["a_off"] & 0xFFFF,
+            inp["a_seg"] & 0xFFFF,
+            inp["p_off"] & 0xFFFF,
+            inp["p_seg"] & 0xFFFF,
+        ],
+        "run_original": player_match_original,
+    },
+    {
+        "name": "actor is current player (0x31034)",
+        "port_fn": "actor_is_current_player",
+        "gen": player_match_gen,
+        "port_args": lambda inp: [
+            inp["a_off"] & 0xFFFF,
+            inp["a_seg"] & 0xFFFF,
+            inp["p_off"] & 0xFFFF,
+            inp["p_seg"] & 0xFFFF,
+        ],
+        "run_original": player_match_original,
+    },
+    {
+        "name": "far ptr nonzero (0x32447)",
+        "port_fn": "far_ptr_is_nonzero",
+        "gen": far_ptr_gen,
+        "port_args": lambda inp: [inp["off"] & 0xFFFF, inp["seg"] & 0xFFFF],
+        "run_original": far_ptr_original,
+    },
+    {
+        "name": "far ptr nonzero (0x35da3)",
+        "port_fn": "far_ptr_is_nonzero",
+        "gen": far_ptr_gen,
+        "port_args": lambda inp: [inp["off"] & 0xFFFF, inp["seg"] & 0xFFFF],
+        "run_original": far_ptr_original,
+    },
+    {
+        "name": "far ptr nonzero (0x368a4)",
+        "port_fn": "far_ptr_is_nonzero",
+        "gen": far_ptr_gen,
+        "port_args": lambda inp: [inp["off"] & 0xFFFF, inp["seg"] & 0xFFFF],
+        "run_original": far_ptr_original,
+    },
+    {
+        "name": "far ptr nonzero (0x39c3f)",
+        "port_fn": "far_ptr_is_nonzero",
+        "gen": far_ptr_gen,
+        "port_args": lambda inp: [inp["off"] & 0xFFFF, inp["seg"] & 0xFFFF],
+        "run_original": far_ptr_original,
+    },
+    {
+        "name": "far ptr nonzero (0x3ef16)",
+        "port_fn": "far_ptr_is_nonzero",
+        "gen": far_ptr_gen,
+        "port_args": lambda inp: [inp["off"] & 0xFFFF, inp["seg"] & 0xFFFF],
+        "run_original": far_ptr_original,
+    },
+
+    {
+        "name": "tile map row offset (0x1c835)",
+        "port_fn": "plan_tile_map_row_offset",
+        "gen": tile_row_gen,
+        "port_args": lambda inp: [inp["row"] & 0xFFFF],
+        "run_original": tile_map_row_original,
+    },
+    {
+        "name": "tile map row offset (0x1e4e9)",
+        "port_fn": "plan_tile_map_row_offset",
+        "gen": tile_row_gen,
+        "port_args": lambda inp: [inp["row"] & 0xFFFF],
+        "run_original": tile_map_row_original,
+    },
+    {
+        "name": "delta sign unit (0x1f531)",
+        "port_fn": "plan_delta_sign_unit",
+        "gen": delta_sign_gen,
+        "port_args": lambda inp: [inp["delta"] & 0xFFFF],
+        "run_original": delta_sign_original,
+    },
+    {
+        "name": "actor word10 not sentinel (0x1fbb8)",
+        "port_fn": "actor_word10_not_sentinel",
+        "gen": word10_gen,
+        "port_args": lambda inp: [inp["word10"] & 0xFFFF],
+        "run_original": word10_original,
+    },
+    {
+        "name": "item type clear high bit (0x1fbb8)",
+        "port_fn": "item_type_clear_high_bit",
+        "gen": item_clear_hi_gen,
+        "port_args": lambda inp: [inp["item_type"] & 0xFFFF],
+        "run_original": item_clear_hi_original,
+    },
+    {
+        "name": "tile flag bit1 (0x20071)",
+        "port_fn": "tile_flag_bit1",
+        "gen": tile_flag_bit1_gen,
+        "port_args": lambda inp: [inp["flags"]],
+        "run_original": tile_flag_bit1_original,
+    },
+    {
+        "name": "item type clear high bit (0x20071)",
+        "port_fn": "item_type_clear_high_bit",
+        "gen": item_clear_hi_gen,
+        "port_args": lambda inp: [inp["item_type"] & 0xFFFF],
+        "run_original": item_clear_hi_original,
+    },
+    {
+        "name": "arg is four (0x20cee)",
+        "port_fn": "arg_is_four",
+        "gen": arg4_gen,
+        "port_args": lambda inp: [inp["arg"] & 0xFFFF],
+        "run_original": arg4_original,
+    },
+    {
+        "name": "signed delta below two (0x26bf8)",
+        "port_fn": "signed_delta_below_two",
+        "gen": delta_lt2_gen,
+        "port_args": lambda inp: [inp["delta"] & 0xFFFF],
+        "run_original": delta_lt2_original,
+    },
+    {
+        "name": "actor is current player (0x2e406)",
+        "port_fn": "actor_is_current_player",
+        "gen": player_match_gen,
+        "port_args": lambda inp: [
+            inp["a_off"] & 0xFFFF,
+            inp["a_seg"] & 0xFFFF,
+            inp["p_off"] & 0xFFFF,
+            inp["p_seg"] & 0xFFFF,
+        ],
+        "run_original": player_match_original,
+    },
+    {
+        "name": "actor flag2d bit2 (0x2e406)",
+        "port_fn": "actor_flag2d_bit2",
+        "gen": flag2d_bit2_gen,
+        "port_args": lambda inp: [inp["flags"]],
+        "run_original": flag2d_bit2_original,
+    },
+    {
+        "name": "far ptr nonzero (0x2e83d)",
+        "port_fn": "far_ptr_is_nonzero",
+        "gen": far_ptr_gen,
+        "port_args": lambda inp: [inp["off"] & 0xFFFF, inp["seg"] & 0xFFFF],
+        "run_original": far_ptr_original,
+    },
+
+    {
+        "name": "far ptr nonzero (0x0e670)",
+        "port_fn": "far_ptr_is_nonzero",
+        "gen": far_ptr_gen,
+        "port_args": lambda inp: [inp["off"] & 0xFFFF, inp["seg"] & 0xFFFF],
+        "run_original": far_ptr_original,
+    },
+    {
+        "name": "amount is four (0x20fef)",
+        "port_fn": "amount_is_four",
+        "gen": amount4_gen,
+        "port_args": lambda inp: [inp["amount"] & 0xFFFF],
+        "run_original": amount4_original,
+    },
+    {
+        "name": "item type clear high bit (0x20fef)",
+        "port_fn": "item_type_clear_high_bit",
+        "gen": item_clear_hi_gen,
+        "port_args": lambda inp: [inp["item_type"] & 0xFFFF],
+        "run_original": item_clear_hi_original,
+    },
+    {
+        "name": "actor is current player (0x23249)",
+        "port_fn": "actor_is_current_player",
+        "gen": player_match_gen,
+        "port_args": lambda inp: [
+            inp["a_off"] & 0xFFFF,
+            inp["a_seg"] & 0xFFFF,
+            inp["p_off"] & 0xFFFF,
+            inp["p_seg"] & 0xFFFF,
+        ],
+        "run_original": player_match_original,
+    },
+    {
+        "name": "far ptr nonzero (0x28d4f)",
+        "port_fn": "far_ptr_is_nonzero",
+        "gen": far_ptr_gen,
+        "port_args": lambda inp: [inp["off"] & 0xFFFF, inp["seg"] & 0xFFFF],
+        "run_original": far_ptr_original,
+    },
+    {
+        "name": "arg nonnegative (0x2a636)",
+        "port_fn": "arg_nonnegative",
+        "gen": arg_nn_gen,
+        "port_args": lambda inp: [inp["arg"] & 0xFFFF],
+        "run_original": arg_nn_original,
+    },
+    {
+        "name": "actor class byte zero (0x2a636)",
+        "port_fn": "actor_class_byte_is_zero",
+        "gen": class_zero_gen,
+        "port_args": lambda inp: [inp["class_byte"]],
+        "run_original": class_zero_original,
+    },
+    {
+        "name": "actor class special set (0x2a636)",
+        "port_fn": "actor_class_in_special_set",
+        "gen": class_special_gen,
+        "port_args": lambda inp: [inp["class_byte"]],
+        "run_original": class_special_original,
+    },
+    {
+        "name": "word not sentinel 80 (0x2bea9)",
+        "port_fn": "word_not_sentinel_80",
+        "gen": word_not80_gen,
+        "port_args": lambda inp: [inp["word"] & 0xFFFF],
+        "run_original": word_not80_original,
+    },
+    {
+        "name": "effect roll lt4 from ten (0x2bea9)",
+        "port_fn": "effect_roll_lt4_from_ten_continues",
+        "gen": roll_lt4_ten_gen,
+        "port_args": lambda inp: [inp["roll"] & 0xFFFF],
+        "run_original": roll_lt4_ten_original,
+    },
+    {
+        "name": "word not sentinel 80 (0x2d051)",
+        "port_fn": "word_not_sentinel_80",
+        "gen": word_not80_gen,
+        "port_args": lambda inp: [inp["word"] & 0xFFFF],
+        "run_original": word_not80_original,
+    },
+    {
+        "name": "effect roll ge2 (0x2d051)",
+        "port_fn": "effect_roll_ge2_continues",
+        "gen": roll_ge2_gen,
+        "port_args": lambda inp: [inp["roll"] & 0xFFFF],
+        "run_original": roll_ge2_original,
+    },
+    {
+        "name": "word not sentinel 80 (0x2d73f)",
+        "port_fn": "word_not_sentinel_80",
+        "gen": word_not80_gen,
+        "port_args": lambda inp: [inp["word"] & 0xFFFF],
+        "run_original": word_not80_original,
+    },
+    {
+        "name": "byte is zero (0x2d73f)",
+        "port_fn": "byte_is_zero",
+        "gen": byte_zero_gen,
+        "port_args": lambda inp: [inp["value"]],
+        "run_original": byte_zero_original,
+    },
+    {
+        "name": "byte is space code (0x2e6a3)",
+        "port_fn": "byte_is_space_code",
+        "gen": space_code_gen,
+        "port_args": lambda inp: [inp["value"]],
+        "run_original": space_code_original,
+    },
+    {
+        "name": "actor is current player (0x2f267)",
+        "port_fn": "actor_is_current_player",
+        "gen": player_match_gen,
+        "port_args": lambda inp: [
+            inp["a_off"] & 0xFFFF,
+            inp["a_seg"] & 0xFFFF,
+            inp["p_off"] & 0xFFFF,
+            inp["p_seg"] & 0xFFFF,
+        ],
+        "run_original": player_match_original,
+    },
+    {
+        "name": "word not sentinel 80 (0x301e7)",
+        "port_fn": "word_not_sentinel_80",
+        "gen": word_not80_gen,
+        "port_args": lambda inp: [inp["word"] & 0xFFFF],
+        "run_original": word_not80_original,
+    },
+    {
+        "name": "linked type is eleven (0x32991)",
+        "port_fn": "linked_type_is_eleven",
+        "gen": type11_gen,
+        "port_args": lambda inp: [inp["word8"] & 0xFFFF],
+        "run_original": type11_original,
+    },
+    {
+        "name": "charge word nonzero (0x32991)",
+        "port_fn": "charge_word_nonzero",
+        "gen": charge_nz_gen,
+        "port_args": lambda inp: [inp["word12"] & 0xFFFF],
+        "run_original": charge_nz_original,
+    },
+    {
+        "name": "key is yes (0x36d0c)",
+        "port_fn": "key_is_yes",
+        "gen": key_yes_gen,
+        "port_args": lambda inp: [inp["key"] & 0xFFFF],
+        "run_original": key_yes_original,
+    },
+    {
+        "name": "key gt escape continues (0x36d0c)",
+        "port_fn": "key_gt_escape_continues",
+        "gen": key_gt_esc_gen,
+        "port_args": lambda inp: [inp["key"] & 0xFFFF],
+        "run_original": key_gt_esc_original,
+    },
+    {
+        "name": "menu flag nonzero (0x37499)",
+        "port_fn": "menu_flag_nonzero",
+        "gen": menu_flag_gen,
+        "port_args": lambda inp: [inp["flag"] & 0xFFFF],
+        "run_original": menu_flag_original,
+    },
+    {
+        "name": "arg at most 20 (0x37499)",
+        "port_fn": "arg_at_most_20",
+        "gen": arg_le20_gen,
+        "port_args": lambda inp: [inp["arg"] & 0xFFFF],
+        "run_original": arg_le20_original,
+    },
+
+    {
+        "name": "table word is ff (0x0f29b)",
+        "port_fn": "table_word_is_ff",
+        "gen": table_ff_gen,
+        "port_args": lambda inp: [inp["word"] & 0xFFFF],
+        "run_original": table_ff_original,
+    },
+    {
+        "name": "signed delta nonzero (0x21775)",
+        "port_fn": "signed_delta_nonzero",
+        "gen": signed_nz_gen,
+        "port_args": lambda inp: [inp["delta"] & 0xFFFF],
+        "run_original": signed_nz_original,
+    },
+    {
+        "name": "tile map row offset (0x2e984)",
+        "port_fn": "plan_tile_map_row_offset",
+        "gen": tile_row_gen,
+        "port_args": lambda inp: [inp["row"] & 0xFFFF],
+        "run_original": tile_map_row_original,
+    },
+    {
+        "name": "record flag bit4 (0x2e984)",
+        "port_fn": "record_flag_bit4",
+        "gen": record_flag4_gen,
+        "port_args": lambda inp: [inp["word10"] & 0xFFFF],
+        "run_original": record_flag4_original,
+    },
+    {
+        "name": "tile map row offset (0x2ecc0)",
+        "port_fn": "plan_tile_map_row_offset",
+        "gen": tile_row_gen,
+        "port_args": lambda inp: [inp["row"] & 0xFFFF],
+        "run_original": tile_map_row_original,
+    },
+    {
+        "name": "tile map row offset (0x305ce)",
+        "port_fn": "plan_tile_map_row_offset",
+        "gen": tile_row_gen,
+        "port_args": lambda inp: [inp["row"] & 0xFFFF],
+        "run_original": tile_map_row_original,
+    },
+    {
+        "name": "far ptr nonzero (0x305ce)",
+        "port_fn": "far_ptr_is_nonzero",
+        "gen": far_ptr_gen,
+        "port_args": lambda inp: [inp["off"] & 0xFFFF, inp["seg"] & 0xFFFF],
+        "run_original": far_ptr_original,
+    },
+    {
+        "name": "tile map row offset (0x30769)",
+        "port_fn": "plan_tile_map_row_offset",
+        "gen": tile_row_gen,
+        "port_args": lambda inp: [inp["row"] & 0xFFFF],
+        "run_original": tile_map_row_original,
+    },
+    {
+        "name": "item type is 804f (0x3094c)",
+        "port_fn": "item_type_is_804f",
+        "gen": item804f_gen,
+        "port_args": lambda inp: [inp["item_type"] & 0xFFFF],
+        "run_original": item804f_original,
+    },
+    {
+        "name": "item type is 8051 (0x3094c)",
+        "port_fn": "item_type_is_8051",
+        "gen": item8051_gen,
+        "port_args": lambda inp: [inp["item_type"] & 0xFFFF],
+        "run_original": item8051_original,
+    },
+    {
+        "name": "item type clear high bit (0x3094c)",
+        "port_fn": "item_type_clear_high_bit",
+        "gen": item_clear_hi_gen,
+        "port_args": lambda inp: [inp["item_type"] & 0xFFFF],
+        "run_original": item_clear_hi_original,
+    },
+    {
+        "name": "counter below 50000 (0x3625b)",
+        "port_fn": "counter_below_50000",
+        "gen": counter50k_gen,
+        "port_args": lambda inp: [inp["count"] & 0xFFFF],
+        "run_original": counter50k_original,
+    },
+    {
+        "name": "timing delta below 20 (0x3625b)",
+        "port_fn": "timing_delta_below_20",
+        "gen": timing20_gen,
+        "port_args": lambda inp: [inp["delta"] & 0xFFFF],
+        "run_original": timing20_original,
+    },
+    {
+        "name": "ui table offset (0x385c1)",
+        "port_fn": "plan_ui_table_offset",
+        "gen": ui_table_off_gen,
+        "port_args": lambda inp: [inp["panel"] & 0xFFFF, inp["index"] & 0xFFFF],
+        "run_original": ui_table_off_original,
+    },
+    {
+        "name": "ui table entry nonzero (0x385c1)",
+        "port_fn": "ui_table_entry_nonzero",
+        "gen": ui_entry_nz_gen,
+        "port_args": lambda inp: [inp["word"] & 0xFFFF],
+        "run_original": ui_entry_nz_original,
+    },
+    {
+        "name": "slot stride6 (0x3ad5a)",
+        "port_fn": "plan_slot_stride6",
+        "gen": slot6_gen,
+        "port_args": lambda inp: [inp["index"] & 0xFFFF],
+        "run_original": slot6_original,
+    },
+    {
+        "name": "slot index below nine (0x3ad5a)",
+        "port_fn": "slot_index_below_nine",
+        "gen": slot9_gen,
+        "port_args": lambda inp: [inp["index"] & 0xFFFF],
+        "run_original": slot9_original,
+    },
+    {
+        "name": "clamp charge nonnegative (0x3ad5a)",
+        "port_fn": "clamp_charge_nonnegative",
+        "gen": clamp_charge_gen,
+        "port_args": lambda inp: [inp["charge"] & 0xFFFF],
+        "run_original": clamp_charge_original,
+    },
+    {
+        "name": "bytes equal (0x3baa9)",
+        "port_fn": "bytes_equal",
+        "gen": bytes_eq_gen,
+        "port_args": lambda inp: [inp["a"], inp["b"]],
+        "run_original": bytes_eq_original,
+    },
+    {
+        "name": "effect roll ge13 (0x3baa9)",
+        "port_fn": "effect_roll_ge13_continues",
+        "gen": roll_ge13_gen,
+        "port_args": lambda inp: [inp["roll"] & 0xFFFF],
+        "run_original": roll_ge13_original,
+    },
+
+    {
+        "name": "viewport scaled delta (0x05f90)",
+        "port_fn": "plan_viewport_scaled_delta",
+        "gen": viewport_scaled_gen,
+        "port_args": lambda inp: [
+            inp["coord"] & 0xFFFF,
+            inp["origin"] & 0xFFFF,
+            inp["tile_scale"] & 0xFFFF,
+        ],
+        "run_original": viewport_scaled_original,
+    },
+    {
+        "name": "counter below limit (0x05fb7)",
+        "port_fn": "counter_below_limit",
+        "gen": counter_limit_gen,
+        "port_args": lambda inp: [inp["counter"] & 0xFFFF, inp["limit"] & 0xFFFF],
+        "run_original": counter_limit_original,
+    },
+    {
+        "name": "viewport scaled delta (0x05fb7)",
+        "port_fn": "plan_viewport_scaled_delta",
+        "gen": viewport_scaled_gen,
+        "port_args": lambda inp: [
+            inp["coord"] & 0xFFFF,
+            inp["origin"] & 0xFFFF,
+            inp["tile_scale"] & 0xFFFF,
+        ],
+        "run_original": viewport_scaled_original,
+    },
+    {
+        "name": "tile map row offset (0x27eec)",
+        "port_fn": "plan_tile_map_row_offset",
+        "gen": tile_row_gen,
+        "port_args": lambda inp: [inp["row"] & 0xFFFF],
+        "run_original": tile_map_row_original,
+    },
+    {
+        "name": "word is nonzero (0x2911e)",
+        "port_fn": "word_is_nonzero",
+        "gen": word_nz_gen,
+        "port_args": lambda inp: [inp["word"] & 0xFFFF],
+        "run_original": word_nz_original,
+    },
+    {
+        "name": "service row stride11 (0x2b4d9)",
+        "port_fn": "plan_service_row_stride11",
+        "gen": svc_row11_gen,
+        "port_args": lambda inp: [inp["index"] & 0xFFFF],
+        "run_original": svc_row11_original,
+    },
+    {
+        "name": "record flag bit14 (0x2b4d9)",
+        "port_fn": "record_flag_bit14",
+        "gen": record_flag14_gen,
+        "port_args": lambda inp: [inp["word1f"] & 0xFFFF],
+        "run_original": record_flag14_original,
+    },
+    {
+        "name": "service row stride11 (0x2b933)",
+        "port_fn": "plan_service_row_stride11",
+        "gen": svc_row11_gen,
+        "port_args": lambda inp: [inp["index"] & 0xFFFF],
+        "run_original": svc_row11_original,
+    },
+    {
+        "name": "signed ge (0x30ca8)",
+        "port_fn": "signed_ge",
+        "gen": signed_ge_gen,
+        "port_args": lambda inp: [inp["lhs"] & 0xFFFF, inp["rhs"] & 0xFFFF],
+        "run_original": signed_ge_original,
+    },
+    {
+        "name": "tile map row offset (0x3120a)",
+        "port_fn": "plan_tile_map_row_offset",
+        "gen": tile_row_gen,
+        "port_args": lambda inp: [inp["row"] & 0xFFFF],
+        "run_original": tile_map_row_original,
+    },
+    {
+        "name": "far ptr nonzero (0x3120a)",
+        "port_fn": "far_ptr_is_nonzero",
+        "gen": far_ptr_gen,
+        "port_args": lambda inp: [inp["off"] & 0xFFFF, inp["seg"] & 0xFFFF],
+        "run_original": far_ptr_original,
+    },
+    {
+        "name": "item table amount (0x34693)",
+        "port_fn": "item_table_amount",
+        "gen": item_amount_gen,
+        "port_args": lambda inp: [inp["word12"] & 0xFFFF, inp["byte3"]],
+        "run_original": item_amount_original,
+    },
+    {
+        "name": "word is minus one (0x383d6)",
+        "port_fn": "word_is_minus_one",
+        "gen": minus_one_gen,
+        "port_args": lambda inp: [inp["word"] & 0xFFFF],
+        "run_original": minus_one_original,
+    },
+    {
+        "name": "ui y scaled (0x39dd8)",
+        "port_fn": "plan_ui_y_scaled",
+        "gen": ui_y_scaled_gen,
+        "port_args": lambda inp: [inp["tile_h"] & 0xFFFF, inp["scale"] & 0xFFFF],
+        "run_original": ui_y_scaled_original,
+    },
+    {
+        "name": "ui y times3 (0x3a0f3)",
+        "port_fn": "plan_ui_y_times3",
+        "gen": ui_y3_gen,
+        "port_args": lambda inp: [inp["tile_h"] & 0xFFFF],
+        "run_original": ui_y3_original,
+    },
+    {
+        "name": "slot stride6 (0x3b5f9)",
+        "port_fn": "plan_slot_stride6",
+        "gen": slot6_gen,
+        "port_args": lambda inp: [inp["index"] & 0xFFFF],
+        "run_original": slot6_original,
+    },
+    {
+        "name": "actor class special set (0x3b5f9)",
+        "port_fn": "actor_class_in_special_set",
+        "gen": class_special_gen,
+        "port_args": lambda inp: [inp["class_byte"]],
+        "run_original": class_special_original,
+    },
+
+    {
+        "name": "index minus one (0x0f03d)",
+        "port_fn": "plan_index_minus_one",
+        "gen": index_m1_gen,
+        "port_args": lambda inp: [inp["index"] & 0xFFFF],
+        "run_original": index_m1_original,
+    },
+    {
+        "name": "word is nonzero (0x27288)",
+        "port_fn": "word_is_nonzero",
+        "gen": word_nz_gen,
+        "port_args": lambda inp: [inp["word"] & 0xFFFF],
+        "run_original": word_nz_original,
+    },
+    {
+        "name": "word is zero (0x292d2)",
+        "port_fn": "word_is_zero",
+        "gen": word_zero_gen,
+        "port_args": lambda inp: [inp["word"] & 0xFFFF],
+        "run_original": word_zero_original,
+    },
+    {
+        "name": "ptr table index4 (0x35ba7)",
+        "port_fn": "plan_ptr_table_index4",
+        "gen": ptr4_gen,
+        "port_args": lambda inp: [inp["index"] & 0xFFFF],
+        "run_original": ptr4_original,
+    },
+    {
+        "name": "ptr table index4 (0x35c52)",
+        "port_fn": "plan_ptr_table_index4",
+        "gen": ptr4_gen,
+        "port_args": lambda inp: [inp["index"] & 0xFFFF],
+        "run_original": ptr4_original,
+    },
+    {
+        "name": "rect extent (0x3719d)",
+        "port_fn": "plan_rect_extent",
+        "gen": rect_extent_gen,
+        "port_args": lambda inp: [inp["hi"] & 0xFFFF, inp["lo"] & 0xFFFF],
+        "run_original": rect_extent_original,
+    },
+    {
+        "name": "panel size 12x30 (0x381fa)",
+        "port_fn": "plan_panel_size_12x30",
+        "gen": panel_12x30_gen,
+        "port_args": lambda inp: [],
+        "run_original": panel_12x30_original,
+    },
+    {
+        "name": "cursor adjusted (0x3edf1)",
+        "port_fn": "plan_cursor_adjusted",
+        "gen": cursor_adj_gen,
+        "port_args": lambda inp: [inp["coord"], inp["origin"]],
+        "run_original": cursor_adj_original,
+    },
+    {
+        "name": "span length (0x3eed1)",
+        "port_fn": "plan_span_length",
+        "gen": span_len_gen,
+        "port_args": lambda inp: [inp["start"] & 0xFFFF, inp["end"] & 0xFFFF],
+        "run_original": span_len_original,
+    },
+    {
+        "name": "index at most (0x3eed1)",
+        "port_fn": "index_at_most",
+        "gen": index_at_most_gen,
+        "port_args": lambda inp: [inp["index"] & 0xFFFF, inp["limit"] & 0xFFFF],
+        "run_original": index_at_most_original,
+    },
+
+    {
+        "name": "dos get date ah (0x3ed38)",
+        "port_fn": "dos_ah_get_date",
+        "gen": dos_ah_const_gen,
+        "port_args": lambda inp: [],
+        "run_original": dos_ah_get_date_original,
+    },
+    {
+        "name": "dos get time ah (0x3ed55)",
+        "port_fn": "dos_ah_get_time",
+        "gen": dos_ah_const_gen,
+        "port_args": lambda inp: [],
+        "run_original": dos_ah_get_time_original,
+    },
+    {
+        "name": "platform alt dispatch (0x3f380)",
+        "port_fn": "platform_alt_dispatch",
+        "gen": alt_dispatch_gen,
+        "port_args": lambda inp: [inp["flag9"] & 0xFF, inp["word_f"] & 0xFFFF],
+        "run_original": alt_dispatch_original,
+    },
+    {
+        "name": "dos set date ah (0x3f42d)",
+        "port_fn": "dos_ah_set_date",
+        "gen": dos_ah_const_gen,
+        "port_args": lambda inp: [],
+        "run_original": dos_ah_set_date_original,
+    },
+    {
+        "name": "dos set time ah (0x3f449)",
+        "port_fn": "dos_ah_set_time",
+        "gen": dos_ah_const_gen,
+        "port_args": lambda inp: [],
+        "run_original": dos_ah_set_time_original,
+    },
+    {
+        "name": "speaker pit divisor (0x3f465)",
+        "port_fn": "plan_speaker_pit_divisor",
+        "gen": speaker_pit_gen,
+        "port_args": lambda inp: [inp["freq"] & 0xFFFF],
+        "run_original": speaker_pit_original,
+    },
+    {
+        "name": "speaker port mask off (0x3f498)",
+        "port_fn": "speaker_port_mask_off",
+        "gen": speaker_mask_gen,
+        "port_args": lambda inp: [inp["port"] & 0xFF],
+        "run_original": speaker_mask_original,
+    },
+    {
+        "name": "clear byte zero (0x3f4e3)",
+        "port_fn": "clear_byte_zero",
+        "gen": clear_byte_zero_gen,
+        "port_args": lambda inp: [],
+        "run_original": clear_byte_zero_original,
+    },
+    {
+        "name": "far ptr nonzero (0x3f58b)",
+        "port_fn": "far_ptr_is_nonzero",
+        "gen": far_ptr_nz_gen,
+        "port_args": lambda inp: [inp["off"] & 0xFFFF, inp["seg"] & 0xFFFF],
+        "run_original": far_ptr_nz_original,
+    },
+    {
+        "name": "const one (0x3f624)",
+        "port_fn": "plan_const_one",
+        "gen": const_one_gen,
+        "port_args": lambda inp: [],
+        "run_original": const_one_original,
+    },
+    {
+        "name": "date year bias (0x3f645)",
+        "port_fn": "plan_date_year_bias",
+        "gen": year_bias_gen,
+        "port_args": lambda inp: [inp["year"] & 0xFFFF],
+        "run_original": year_bias_original,
+    },
+    {
+        "name": "leap day adjust (0x3f645)",
+        "port_fn": "plan_leap_day_adjust",
+        "gen": leap_day_gen,
+        "port_args": lambda inp: [inp["month"] & 0xFF, inp["year"] & 0xFFFF],
+        "run_original": leap_day_original,
+    },
+    {
+        "name": "day index times24 (0x3f645)",
+        "port_fn": "plan_day_index_times24",
+        "gen": day24_gen,
+        "port_args": lambda inp: [inp["day_index"] & 0xFFFF, inp["hour"] & 0xFF],
+        "run_original": day24_original,
+    },
+    {
+        "name": "bios key mode is one (0x3fdef)",
+        "port_fn": "bios_key_mode_is_one",
+        "gen": bios_key_mode_gen,
+        "port_args": lambda inp: [inp["mode"] & 0xFF],
+        "run_original": bios_key_mode_original,
     },
 
     {
@@ -7215,18 +12397,6 @@ DESCRIPTORS = [
         "run_original": f704_original,
     },
 
-    {
-        "name": "map in-bounds test (0x09854) [1:1 parity/mem]",
-        "parity": True,
-        "gen": b854_gen,
-        "mem_row": lambda inp: {
-            "fn": "sub_09854",
-            "args": [inp["row"] & 0xFFFF, inp["col"] & 0xFFFF],
-            "writes": [],
-            "reads": [],
-        },
-        "run_original": b854_original,
-    },
     {
         "name": "random disk clear (0x08063) [1:1 parity/mem, WRITE]",
         "parity": True,

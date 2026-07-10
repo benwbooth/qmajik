@@ -3818,6 +3818,32 @@ pub fn object_lists_allow_intermediate_trace(
         && !trace_list_contains_record_kind(records, word4_head, TRACE_BLOCKER_MARKER_ID)
 }
 
+/// Translation of actor-placement passability `0xcac0`: in intermediate-trace
+/// bounds, terrain not `3`/`8`, empty `word2`, and no `0x45c` marker in any
+/// word0-chain child's list. Matches [`tile_allows_strict_intermediate_trace`].
+pub fn actor_placement_tile_passable(
+    position: TracePoint,
+    tile: TileCell,
+    records: &[TraceListRecord],
+    word0_head: Option<usize>,
+) -> bool {
+    tile_allows_strict_intermediate_trace(position, tile, records, word0_head)
+}
+
+/// Translation of LOS/blocker passability `0xcc06`: in intermediate-trace
+/// bounds, terrain not `3`/`8`, no `0x45c` in word0 children's lists, and no
+/// `0x45c` on the word4 feature chain. Does not require empty `word2`.
+pub fn los_tile_passable(
+    position: TracePoint,
+    tile: TileCell,
+    records: &[TraceListRecord],
+    word0_head: Option<usize>,
+    word4_head: Option<usize>,
+) -> bool {
+    tile_allows_basic_intermediate_trace(position, tile)
+        && object_lists_allow_intermediate_trace(records, word0_head, word4_head)
+}
+
 pub fn word0_child_trace_blocker_without_exception(
     records: &[TraceListRecord],
     word0_head: Option<usize>,
@@ -4209,6 +4235,8 @@ pub fn place_map_tile_object_chain(
     target: Option<usize>,
     position: TracePoint,
 ) -> MapTileWord0ObjectChainPlacementOutcome {
+    // Typed body of tile object-chain attach `0xb27c` (word0 / `40ac:000a` table,
+    // slot limit `0x12b`, coord stamp, aux dirty, render key `0x3f0`).
     let table_result = place_record(tile, aux, word0_table, records, target, position);
     let message = match table_result {
         PlacementTableResult::SlotFull => {
@@ -4317,6 +4345,8 @@ pub fn place_map_tile_empty_object(
     related: Option<EmptyPlacementRelatedRecords>,
     position: TracePoint,
 ) -> MapTileWord2EmptyObjectPlacementOutcome {
+    // Typed body of tile empty-object attach `0xb478` (word2 / `40ac:000e`
+    // table, slot limit `0x41`, aux dirty, coord stamp, render key `0x3f0`).
     let table_result = place_empty_record(tile, aux, word2_table, records, target, position);
     if table_result == PlacementTableResult::NoTarget {
         return MapTileWord2EmptyObjectPlacementOutcome {
@@ -4380,6 +4410,96 @@ pub fn propagate_empty_record_related_positions(
     };
 
     [first, second]
+}
+
+/// Outcome of the word0 object-chain removal helper `0xbc21` (singleton head).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum MapTileObjectRemovalMessage {
+    /// Tile word0 table head was null (`message 0x1a`).
+    Word0HeadNull,
+    /// Walked the chain without finding `target` (`message 0x1f`).
+    TargetNotOnChain,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct MapTileObjectRemovalResult {
+    pub position: TracePoint,
+    pub word0_slot: usize,
+    pub cleared_singleton_head: bool,
+    pub target_coordinates_cleared: bool,
+    pub message: Option<MapTileObjectRemovalMessage>,
+}
+
+/// Translation of the singleton word0-head removal path in `0xbc21`.
+///
+/// Marks aux dirty, emits render `0x3ee`, then when the tile's word0 table head
+/// equals `target` and that record's next is null, clears the table slot, tile
+/// `word0`, and target `+0d/+0e`. Multi-node splice / descriptor walks remain
+/// for a follow-up deepen; callers that need the full body still use the Mem
+/// twin until that lands.
+pub fn remove_map_tile_object_singleton(
+    tile: &mut TileCell,
+    aux: &mut AuxCell,
+    word0_table: &mut [Option<usize>],
+    records: &mut [PositionTargetRecord],
+    target: usize,
+) -> Option<MapTileObjectRemovalResult> {
+    let target_record = records.get(target)?;
+    let position = TracePoint::new(
+        target_record.byte_0d_x as i16,
+        target_record.byte_0e_y as i16,
+    );
+    let word0_slot = tile.word0 as usize;
+    mark_placement_aux_cell(aux);
+
+    let head = word0_table.get(word0_slot).copied().flatten();
+    if head.is_none() {
+        return Some(MapTileObjectRemovalResult {
+            position,
+            word0_slot,
+            cleared_singleton_head: false,
+            target_coordinates_cleared: false,
+            message: Some(MapTileObjectRemovalMessage::Word0HeadNull),
+        });
+    }
+
+    if head != Some(target) {
+        return Some(MapTileObjectRemovalResult {
+            position,
+            word0_slot,
+            cleared_singleton_head: false,
+            target_coordinates_cleared: false,
+            message: Some(MapTileObjectRemovalMessage::TargetNotOnChain),
+        });
+    }
+
+    let next = records.get(target)?.next;
+    if next.is_some() {
+        // Multi-node splice path — not yet typed; leave state unchanged.
+        return Some(MapTileObjectRemovalResult {
+            position,
+            word0_slot,
+            cleared_singleton_head: false,
+            target_coordinates_cleared: false,
+            message: Some(MapTileObjectRemovalMessage::TargetNotOnChain),
+        });
+    }
+
+    if let Some(table_slot) = word0_table.get_mut(word0_slot) {
+        *table_slot = None;
+    }
+    tile.word0 = 0;
+    let target_record = records.get_mut(target)?;
+    target_record.byte_0d_x = 0;
+    target_record.byte_0e_y = 0;
+
+    Some(MapTileObjectRemovalResult {
+        position,
+        word0_slot,
+        cleared_singleton_head: true,
+        target_coordinates_cleared: true,
+        message: None,
+    })
 }
 
 pub fn remove_empty_record(
@@ -4812,6 +4932,8 @@ where
     F: FnMut(u16) -> u16,
     H: FnMut(usize) -> Option<u16>,
 {
+    // Typed body of random tile mutation / object place `0xd01d`
+    // (playable + not hard-wall, soft-wall→6, depth gates, spawn 4/9).
     if !prepare_tile_for_random_mutation(position, tile) {
         return None;
     }
@@ -9660,6 +9782,32 @@ mod tests {
     }
 
     #[test]
+    fn actor_placement_and_los_passable_match_strict_and_object_list_helpers() {
+        let open = TileCell {
+            word6: 2,
+            ..TileCell::default()
+        };
+        let pos = TracePoint::new(10, 10);
+        assert!(actor_placement_tile_passable(pos, open, &[], None));
+        assert!(los_tile_passable(pos, open, &[], None, None));
+
+        let wall = TileCell {
+            word6: TILE_WORD6_BLOCKED_3,
+            ..TileCell::default()
+        };
+        assert!(!actor_placement_tile_passable(pos, wall, &[], None));
+        assert!(!los_tile_passable(pos, wall, &[], None, None));
+
+        let occupied = TileCell {
+            word6: 2,
+            word2: 1,
+            ..TileCell::default()
+        };
+        assert!(!actor_placement_tile_passable(pos, occupied, &[], None));
+        assert!(los_tile_passable(pos, occupied, &[], None, None));
+    }
+
+    #[test]
     fn strict_intermediate_trace_matches_original_extra_checks() {
         let records = [
             TraceListRecord {
@@ -11307,6 +11455,44 @@ mod tests {
         assert_eq!(word2_table[7], None);
         assert_eq!(records[0].byte_2b_x, 0);
         assert_eq!(records[0].byte_2c_y, 0);
+    }
+
+    #[test]
+    fn remove_map_tile_object_singleton_clears_matching_word0_head() {
+        let mut tile = TileCell {
+            word0: 3,
+            ..TileCell::default()
+        };
+        let mut aux = AuxCell::default();
+        let mut word0_table = vec![None; 0x12c];
+        word0_table[3] = Some(0);
+        let mut records = [PositionTargetRecord {
+            byte_0d_x: 5,
+            byte_0e_y: 6,
+            ..PositionTargetRecord::default()
+        }];
+
+        assert_eq!(
+            remove_map_tile_object_singleton(
+                &mut tile,
+                &mut aux,
+                &mut word0_table,
+                &mut records,
+                0,
+            ),
+            Some(MapTileObjectRemovalResult {
+                position: TracePoint::new(5, 6),
+                word0_slot: 3,
+                cleared_singleton_head: true,
+                target_coordinates_cleared: true,
+                message: None,
+            })
+        );
+        assert_eq!(aux.flags & AUX_FLAG_01, AUX_FLAG_01);
+        assert_eq!(tile.word0, 0);
+        assert_eq!(word0_table[3], None);
+        assert_eq!(records[0].byte_0d_x, 0);
+        assert_eq!(records[0].byte_0e_y, 0);
     }
 
     #[test]
