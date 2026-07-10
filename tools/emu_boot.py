@@ -689,6 +689,47 @@ def main():
             max_insns = int(args.pop(0))
         elif a == "--trace-int":
             trace = True
+        elif a == "--dump-tables":
+            # Dump the runtime-built descriptor tables that 17b6 reads:
+            # [40ae: group*4 + 0x4187] -> stride-0xb rows; each row's far ptr
+            # at +5 -> stride-0x21 variant descriptor rows (chained via
+            # +0x15/+0x17 sub-lists). Captured once from the booted game and
+            # embedded as an oracle resource for spawn_17b6_draws.
+            out = args.pop(0)
+            g = boot_to_game(seed=0x1234)
+            blob = {}
+            for group in range(12):
+                base = 0x40AE0 + 0x4187 + group * 4
+                off = g.r16(base)
+                seg = g.r16(base + 2)
+                flat = seg * 16 + off
+                if flat == 0:
+                    continue
+                count = 16  # rows are stride 0xb; capture generously
+                blob[group] = {
+                    "flat": flat,
+                    "rows": g.rbytes(flat, count * 0xB).hex(),
+                }
+                # follow each row's +5 far ptr to its variant table (0x21
+                # stride, capture 40 rows) and +9 count word
+                subs = []
+                for r in range(count):
+                    p = flat + r * 0xB
+                    soff = g.r16(p + 5)
+                    sseg = g.r16(p + 7)
+                    sflat = sseg * 16 + soff
+                    if 0 < sflat < 0x100000 - 40 * 0x21:
+                        subs.append(
+                            {"flat": sflat, "rows": g.rbytes(sflat, 40 * 0x21).hex()}
+                        )
+                    else:
+                        subs.append(None)
+                blob[group]["subs"] = subs
+            import json
+            with open(out, "w") as f:
+                json.dump(blob, f)
+            print(f"descriptor tables dumped to {out}")
+            return
         elif a == "--capture-map":
             seed = int(args.pop(0), 0)
             out = args.pop(0) if args else None
