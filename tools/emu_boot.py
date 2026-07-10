@@ -1,0 +1,604 @@
+#!/usr/bin/env python3
+"""Whole-program boot harness for MAJIK.EXE under Unicorn.
+
+Runs the ORIGINAL from its MZ entry point (0000:0000 in the relocated-at-0
+load image) with a minimal DOS/BIOS underneath:
+  - INT 21h: file I/O against the real resource dir, memory alloc, console
+    writes (captured), get/set vector, time/date (deterministic).
+  - INT 10h/11h/12h/16h/1Ah: video stubs (calls recorded), equipment,
+    memory size, scripted keyboard queue, deterministic timer.
+  - Port I/O recorded (PC-speaker 0x42/0x43/0x61 stream = the audio oracle).
+
+The point: let the game initialize ITS OWN runtime segments (record pools,
+descriptor tables, 4057 globals), so mapgen/turn state can be captured as
+ground truth instead of synthesizing environments per function. This is the
+foundation of the lockstep differ (original vs Rust Game, per-turn state
+vector diff).
+
+Usage:
+  nix-shell -p 'python3.withPackages(ps: [ps.unicorn])' --run \\
+    'python3 tools/emu_boot.py [--keys s,h,j,k] [--max N] [--trace-int]'
+"""
+import os
+import struct
+import sys
+
+from unicorn import (
+    Uc,
+    UC_ARCH_X86,
+    UC_MODE_16,
+    UC_HOOK_INTR,
+    UC_HOOK_INSN,
+    UC_HOOK_MEM_READ,
+    UC_HOOK_MEM_WRITE,
+)
+from unicorn.unicorn_const import UC_HOOK_CODE
+from unicorn.x86_const import (
+    UC_X86_REG_AX, UC_X86_REG_BX, UC_X86_REG_CX, UC_X86_REG_DX,
+    UC_X86_REG_SI, UC_X86_REG_DI, UC_X86_REG_BP, UC_X86_REG_SP,
+    UC_X86_REG_CS, UC_X86_REG_DS, UC_X86_REG_ES, UC_X86_REG_SS,
+    UC_X86_REG_IP, UC_X86_REG_EFLAGS,
+    UC_X86_INS_IN, UC_X86_INS_OUT,
+)
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+IMAGE = os.path.join(ROOT, "analysis/disasm/majik/raw/majik_load.bin")
+GAME_DIR = os.path.join(ROOT, "original/game/qmajik")
+
+MEM_SIZE = 0x110000
+PSP_SEG = 0x6000
+ENV_SEG = 0x7000
+ALLOC_BASE_SEG = 0x6200      # DOS AH=48 bump allocator
+VEC_SEG = 0xF100             # synthetic IVT targets (one iret per vector)
+CF = 0x0001
+ZF = 0x0040
+
+# BIOS scancode+ascii words for the keys the game reads (INT 16h AH=0).
+KEY_WORDS = {
+    "s": 0x1F73, "e": 0x1265, "h": 0x2368, "j": 0x246A, "k": 0x256B,
+    "l": 0x266C, "y": 0x1579, "u": 0x1675, "b": 0x3062, "n": 0x316E,
+    "esc": 0x011B, "enter": 0x1C0D, "space": 0x3920,
+    "1": 0x0231, "2": 0x0332, "3": 0x0433, "4": 0x0534, "5": 0x0635,
+    "6": 0x0736, "7": 0x0837, "8": 0x0938, "9": 0x0A39, "0": 0x0B30,
+}
+
+
+class IdleAtKeyboard(Exception):
+    """The game is blocked reading the keyboard and the script queue is empty."""
+
+
+class DosExit(Exception):
+    def __init__(self, code):
+        self.code = code
+
+
+class BootedGame:
+    def __init__(self, game_dir=GAME_DIR, keys=(), trace_int=False):
+        self.game_dir = game_dir
+        self.keys = list(keys)
+        self.trace_int = trace_int
+        self.files = {}
+        self.created = {}
+        self.next_handle = 5
+        self.alloc_seg = ALLOC_BASE_SEG
+        self.console = bytearray()
+        self.int10_calls = []
+        self.port_log = []
+        self.vectors = {}
+        self.idle_polls = 0
+        self.insn_count = 0
+        self.ticks = 0
+        self.tick_reads = 0
+
+        with open(IMAGE, "rb") as f:
+            self.image = f.read()
+        uc = self.uc = Uc(UC_ARCH_X86, UC_MODE_16)
+        uc.mem_map(0, MEM_SIZE)
+        uc.mem_write(0, self.image)
+        self._setup_ivt()
+        self._setup_psp_env()
+        self._setup_bda()
+        uc.hook_add(UC_HOOK_INTR, self._on_intr)
+        uc.hook_add(UC_HOOK_INSN, self._on_in, None, 1, 0, UC_X86_INS_IN)
+        uc.hook_add(UC_HOOK_INSN, self._on_out, None, 1, 0, UC_X86_INS_OUT)
+        # Borland delay()/clock() poll the BIOS tick dword at 0040:006C in a
+        # tight loop. Advance it on every read so time flows deterministically
+        # with execution instead of never.
+        uc.hook_add(UC_HOOK_MEM_READ, self._on_tick_read, None, 0x46C, 0x46F)
+        # Skip the Borland timing/speaker bodies wholesale — emulating their
+        # spin loops costs hundreds of millions of instructions. Their ARGS
+        # are the audio/timing oracle stream, so record them.
+        self.audio_log = []
+        self._far_stub(0x3EC82, lambda g: g.audio_log.append(("delay", g._stack_arg(0))))
+        self._far_stub(0x3F465, lambda g: g.audio_log.append(("sound", g._stack_arg(0))))
+        self._far_stub(0x3F498, lambda g: g.audio_log.append(("nosound", 0)))
+        # Some loops poll the BIOS keyboard buffer words (0040:001A head /
+        # 0040:001C tail) directly instead of INT 16. Mirror the scripted
+        # queue into the BDA on reads; consuming by advancing the head
+        # pointer pops the queue.
+        uc.hook_add(UC_HOOK_MEM_READ, self._on_kbd_buf_read, None, 0x41A, 0x41D)
+        uc.hook_add(UC_HOOK_MEM_WRITE, self._on_kbd_buf_write, None, 0x41A, 0x41B)
+        # entry state (MZ header: entry 0000:0000, stack 5345:00e6)
+        uc.reg_write(UC_X86_REG_CS, 0x0000)
+        uc.reg_write(UC_X86_REG_IP, 0x0000)
+        uc.reg_write(UC_X86_REG_SS, 0x5345)
+        uc.reg_write(UC_X86_REG_SP, 0x00E6)
+        uc.reg_write(UC_X86_REG_DS, PSP_SEG)
+        uc.reg_write(UC_X86_REG_ES, PSP_SEG)
+        uc.reg_write(UC_X86_REG_AX, 0)
+
+    # -- memory helpers (flat) --
+    def r8(self, flat):
+        return self.uc.mem_read(flat, 1)[0]
+
+    def r16(self, flat):
+        return struct.unpack("<H", self.uc.mem_read(flat, 2))[0]
+
+    def w8(self, flat, v):
+        self.uc.mem_write(flat, bytes([v & 0xFF]))
+
+    def w16(self, flat, v):
+        self.uc.mem_write(flat, struct.pack("<H", v & 0xFFFF))
+
+    def rbytes(self, flat, n):
+        return bytes(self.uc.mem_read(flat, n))
+
+    def _reg(self, r):
+        return self.uc.reg_read(r)
+
+    def _set(self, r, v):
+        self.uc.reg_write(r, v)
+
+    def _set_cf(self, on):
+        fl = self._reg(UC_X86_REG_EFLAGS)
+        self._set(UC_X86_REG_EFLAGS, (fl | CF) if on else (fl & ~CF))
+
+    def _set_zf(self, on):
+        fl = self._reg(UC_X86_REG_EFLAGS)
+        self._set(UC_X86_REG_EFLAGS, (fl | ZF) if on else (fl & ~ZF))
+
+    # -- environment --
+    def _setup_ivt(self):
+        # NO IVT at 0: the relocated-at-0 load image OCCUPIES flat 0 (the MZ
+        # entry is 0000:0000), so the interrupt vector table cannot live there.
+        # Software interrupts are handled entirely by the UC_HOOK_INTR hook.
+        # Programs that getvect+chain call the returned pointer directly, so
+        # AH=0x35 hands out VEC_SEG:n*4 where an `iret` sits (safe page).
+        for n in range(256):
+            self.uc.mem_write(VEC_SEG * 16 + n * 4, b"\xcf")  # iret
+
+    def _setup_psp_env(self):
+        psp = PSP_SEG * 16
+        self.uc.mem_write(psp, b"\xcd\x20")            # int 20h
+        self.w16(psp + 0x02, 0xA000)                   # top of memory
+        self.w16(psp + 0x2C, ENV_SEG)                  # environment segment
+        self.uc.mem_write(psp + 0x80, b"\x00\x0d")     # empty command tail
+        env = ENV_SEG * 16
+        block = b"PATH=C:\\\x00" + b"\x00" + b"\x01\x00" + b"C:\\MAJIK.EXE\x00"
+        self.uc.mem_write(env, block)
+
+    def _setup_bda(self):
+        # BIOS data area basics: equipment word, memory size, video mode 3,
+        # 80 columns, keyboard buffer empty at 0x1E.
+        self.w16(0x410, 0x0021)
+        self.w16(0x413, 640)
+        self.w8(0x449, 0x03)
+        self.w16(0x44A, 80)
+        self.w16(0x41A, 0x1E)
+        self.w16(0x41C, 0x1E)
+
+    # -- keyboard scripting --
+    def push_keys(self, names):
+        self.keys.extend(names)
+
+    def _pop_key(self):
+        if not self.keys:
+            raise IdleAtKeyboard()
+        name = self.keys.pop(0)
+        return KEY_WORDS[name] if isinstance(name, str) else name
+
+    # -- interrupt dispatch --
+    def _on_intr(self, uc, intno, _user):
+        ax = self._reg(UC_X86_REG_AX)
+        ah, al = (ax >> 8) & 0xFF, ax & 0xFF
+        if self.trace_int:
+            ip = self._reg(UC_X86_REG_IP)
+            cs = self._reg(UC_X86_REG_CS)
+            print(f"int {intno:02x} ah={ah:02x} al={al:02x} @ {cs:04x}:{ip:04x}")
+        handler = getattr(self, f"_int_{intno:02x}", None)
+        if handler is None:
+            self._set_cf(True)
+            return
+        handler(ah, al)
+
+    def _int_20(self, ah, al):
+        raise DosExit(0)
+
+    def _int_21(self, ah, al):
+        ax = ((ah & 0xFF) << 8) | (al & 0xFF)
+        if ah == 0x30:                       # DOS version
+            self._set(UC_X86_REG_AX, 0x0005)
+            self._set(UC_X86_REG_BX, 0)
+            self._set(UC_X86_REG_CX, 0)
+        elif ah == 0x4A:                     # resize memory block
+            self._set_cf(False)
+        elif ah == 0x48:                     # allocate BX paragraphs
+            bx = self._reg(UC_X86_REG_BX)
+            seg = self.alloc_seg
+            if (seg + bx) * 16 >= 0x9F000:
+                self._set_cf(True)
+                self._set(UC_X86_REG_AX, 8)  # insufficient memory
+                self._set(UC_X86_REG_BX, max(0, (0x9F00 - seg)))
+            else:
+                self.alloc_seg = seg + bx
+                self._set(UC_X86_REG_AX, seg)
+                self._set_cf(False)
+        elif ah == 0x49:                     # free
+            self._set_cf(False)
+        elif ah == 0x35:                     # get vector
+            n = al
+            seg, off = self.vectors.get(n, (VEC_SEG, n * 4))
+            self._set(UC_X86_REG_ES, seg)
+            self._set(UC_X86_REG_BX, off)
+        elif ah == 0x25:                     # set vector
+            ds = self._reg(UC_X86_REG_DS)
+            dx = self._reg(UC_X86_REG_DX)
+            self.vectors[al] = (ds, dx)
+        elif ah == 0x3D:                     # open file
+            self._file_open()
+        elif ah == 0x3C:                     # create file (in-memory)
+            self._file_create()
+        elif ah == 0x43:                     # file attributes
+            if al == 0:
+                ds = self._reg(UC_X86_REG_DS)
+                dx = self._reg(UC_X86_REG_DX)
+                path = self._asciiz(ds * 16 + dx)
+                if self._resolve(path) or path.replace("\\", "/").split("/")[-1].lower() in self.created:
+                    self._set(UC_X86_REG_CX, 0x20)
+                    self._set_cf(False)
+                else:
+                    self._set(UC_X86_REG_AX, 2)
+                    self._set_cf(True)
+            else:
+                self._set_cf(False)
+        elif ah == 0x41:                     # unlink
+            ds = self._reg(UC_X86_REG_DS)
+            dx = self._reg(UC_X86_REG_DX)
+            path = self._asciiz(ds * 16 + dx)
+            self.created.pop(path.replace("\\", "/").split("/")[-1].lower(), None)
+            self._set_cf(False)
+        elif ah == 0x3F:                     # read
+            self._file_read()
+        elif ah == 0x40:                     # write
+            self._file_write()
+        elif ah == 0x42:                     # lseek
+            self._file_seek(al)
+        elif ah == 0x3E:                     # close
+            bx = self._reg(UC_X86_REG_BX)
+            self.files.pop(bx, None)
+            self._set_cf(False)
+        elif ah == 0x44:                     # ioctl
+            if al == 0:
+                bx = self._reg(UC_X86_REG_BX)
+                self._set(UC_X86_REG_DX, 0x80D3 if bx < 3 else 0x0002)
+                self._set_cf(False)
+            else:
+                self._set(UC_X86_REG_AX, 0)
+                self._set_cf(False)
+        elif ah == 0x19:                     # current drive
+            self._set(UC_X86_REG_AX, (ax & 0xFF00) | 2)
+        elif ah == 0x0E:                     # set drive
+            self._set(UC_X86_REG_AX, (ax & 0xFF00) | 26)
+        elif ah == 0x47:                     # getcwd -> root
+            ds = self._reg(UC_X86_REG_DS)
+            si = self._reg(UC_X86_REG_SI)
+            self.w8(ds * 16 + si, 0)
+            self._set_cf(False)
+        elif ah == 0x2C:                     # get time (deterministic)
+            self._set(UC_X86_REG_CX, 0x0C00)  # 12:00
+            self._set(UC_X86_REG_DX, 0x0000)  # 00.00s
+        elif ah == 0x2A:                     # get date (deterministic)
+            self._set(UC_X86_REG_CX, 1991)
+            self._set(UC_X86_REG_DX, 0x0101)
+            self._set(UC_X86_REG_AX, (ax & 0xFF00) | 2)
+        elif ah == 0x09:                     # print $-terminated
+            ds = self._reg(UC_X86_REG_DS)
+            dx = self._reg(UC_X86_REG_DX)
+            s = bytearray()
+            p = ds * 16 + dx
+            while len(s) < 4096:
+                c = self.r8(p + len(s))
+                if c == ord("$"):
+                    break
+                s.append(c)
+            self.console += s
+        elif ah == 0x4C:                     # exit
+            raise DosExit(al)
+        else:
+            if self.trace_int:
+                print(f"  (unhandled 21/{ah:02x})")
+            self._set_cf(True)
+            self._set(UC_X86_REG_AX, 1)
+
+    # -- INT 21h file services --
+    def _asciiz(self, flat):
+        out = bytearray()
+        while len(out) < 128:
+            c = self.r8(flat + len(out))
+            if c == 0:
+                break
+            out.append(c)
+        return out.decode("ascii", "replace")
+
+    def _resolve(self, dos_path):
+        name = dos_path.replace("\\", "/").split("/")[-1].lower()
+        for f in os.listdir(self.game_dir):
+            if f.lower() == name:
+                return os.path.join(self.game_dir, f)
+        return None
+
+    def _file_open(self):
+        ds = self._reg(UC_X86_REG_DS)
+        dx = self._reg(UC_X86_REG_DX)
+        path = self._asciiz(ds * 16 + dx)
+        name = path.replace("\\", "/").split("/")[-1].lower()
+        real = self._resolve(path)
+        if self.trace_int:
+            print(f"  open {path!r} -> {real}")
+        if real is None and name not in self.created:
+            self._set_cf(True)
+            self._set(UC_X86_REG_AX, 2)  # file not found
+            return
+        h = self.next_handle
+        self.next_handle += 1
+        data = self.created[name] if real is None else open(real, "rb").read()
+        self.files[h] = [bytearray(data), 0, name]
+        self._set(UC_X86_REG_AX, h)
+        self._set_cf(False)
+
+    def _file_create(self):
+        ds = self._reg(UC_X86_REG_DS)
+        dx = self._reg(UC_X86_REG_DX)
+        path = self._asciiz(ds * 16 + dx)
+        name = path.replace("\\", "/").split("/")[-1].lower()
+        if self.trace_int:
+            print(f"  create {path!r}")
+        self.created[name] = bytearray()
+        h = self.next_handle
+        self.next_handle += 1
+        self.files[h] = [self.created[name], 0, name]
+        self._set(UC_X86_REG_AX, h)
+        self._set_cf(False)
+
+    def _file_read(self):
+        bx = self._reg(UC_X86_REG_BX)
+        cx = self._reg(UC_X86_REG_CX)
+        ds = self._reg(UC_X86_REG_DS)
+        dx = self._reg(UC_X86_REG_DX)
+        if bx not in self.files:
+            self._set_cf(True)
+            self._set(UC_X86_REG_AX, 6)
+            return
+        data, pos = self.files[bx][0], self.files[bx][1]
+        chunk = data[pos:pos + cx]
+        self.uc.mem_write(ds * 16 + dx, bytes(chunk))
+        self.files[bx][1] = pos + len(chunk)
+        self._set(UC_X86_REG_AX, len(chunk))
+        self._set_cf(False)
+
+    def _file_write(self):
+        bx = self._reg(UC_X86_REG_BX)
+        cx = self._reg(UC_X86_REG_CX)
+        ds = self._reg(UC_X86_REG_DS)
+        dx = self._reg(UC_X86_REG_DX)
+        if bx in (1, 2):
+            self.console += self.rbytes(ds * 16 + dx, cx)
+        elif bx in self.files:
+            entry = self.files[bx]
+            data, pos = entry[0], entry[1]
+            chunk = self.rbytes(ds * 16 + dx, cx)
+            if pos > len(data):
+                data.extend(b"\x00" * (pos - len(data)))
+            data[pos:pos + cx] = chunk
+            entry[1] = pos + cx
+            # keep the created-file backing store in sync
+            if len(entry) > 2 and entry[2] in self.created:
+                self.created[entry[2]] = data
+        self._set(UC_X86_REG_AX, cx)
+        self._set_cf(False)
+
+    def _file_seek(self, whence):
+        bx = self._reg(UC_X86_REG_BX)
+        cx = self._reg(UC_X86_REG_CX)
+        dx = self._reg(UC_X86_REG_DX)
+        if bx not in self.files:
+            self._set_cf(True)
+            self._set(UC_X86_REG_AX, 6)
+            return
+        data, pos = self.files[bx][0], self.files[bx][1]
+        offset = (cx << 16) | dx
+        if whence == 1:
+            offset += pos
+        elif whence == 2:
+            offset += len(data)
+        self.files[bx][1] = offset
+        self._set(UC_X86_REG_AX, offset & 0xFFFF)
+        self._set(UC_X86_REG_DX, (offset >> 16) & 0xFFFF)
+        self._set_cf(False)
+
+    # -- BIOS --
+    def _int_10(self, ah, al):
+        self.int10_calls.append((ah, al))
+        if ah == 0x0F:                       # get mode
+            self._set(UC_X86_REG_AX, 0x5003)
+            self._set(UC_X86_REG_BX, 0)
+        elif ah == 0x1A:                     # display combination -> VGA color
+            self._set(UC_X86_REG_AX, 0x1A1A)
+            self._set(UC_X86_REG_BX, 0x0808)
+        elif ah == 0x12:                     # EGA alternate select
+            self._set(UC_X86_REG_BX, 0x0003)
+            self._set(UC_X86_REG_CX, 0x0009)
+
+    def _int_11(self, ah, al):
+        self._set(UC_X86_REG_AX, 0x0021)
+
+    def _int_12(self, ah, al):
+        self._set(UC_X86_REG_AX, 640)
+
+    def _int_16(self, ah, al):
+        if ah in (0x00, 0x10):               # blocking read
+            self.idle_polls = 0
+            self._set(UC_X86_REG_AX, self._pop_key())
+        elif ah in (0x01, 0x11):             # status
+            if self.keys:
+                key = self.keys[0]
+                word = KEY_WORDS[key] if isinstance(key, str) else key
+                self._set(UC_X86_REG_AX, word)
+                self._set_zf(False)
+            else:
+                self.idle_polls += 1
+                if self.idle_polls > 50_000:
+                    raise IdleAtKeyboard()
+                self._set_zf(True)
+        elif ah == 0x02:                     # shift flags
+            self._set(UC_X86_REG_AX, ax_keep_ah(ah, 0))
+
+    def _int_1a(self, ah, al):
+        if ah == 0:
+            self.ticks += 1
+            self._set(UC_X86_REG_CX, (self.ticks >> 16) & 0xFFFF)
+            self._set(UC_X86_REG_DX, self.ticks & 0xFFFF)
+            self._set(UC_X86_REG_AX, 0)
+
+    def _int_33(self, ah, al):
+        self._set(UC_X86_REG_AX, 0)          # no mouse
+
+    def _stack_arg(self, n):
+        """Word arg n of the far call currently stubbed (ss:sp+4+2n)."""
+        ss = self._reg(UC_X86_REG_SS)
+        sp = self._reg(UC_X86_REG_SP)
+        return self.r16(ss * 16 + sp + 4 + 2 * n)
+
+    def _far_stub(self, flat, fn):
+        """Replace the far function at `flat`: run fn(self), then retf."""
+
+        def hook(uc, _address, _size, _user):
+            fn(self)
+            ss = self._reg(UC_X86_REG_SS)
+            sp = self._reg(UC_X86_REG_SP)
+            ip = self.r16(ss * 16 + sp)
+            cs = self.r16(ss * 16 + sp + 2)
+            self._set(UC_X86_REG_SP, (sp + 4) & 0xFFFF)
+            self._set(UC_X86_REG_CS, cs)
+            self._set(UC_X86_REG_IP, ip)
+
+        self.uc.hook_add(UC_HOOK_CODE, hook, None, flat, flat)
+
+    def _on_kbd_buf_read(self, uc, _access, _addr, _size, _value, _user):
+        if self.keys:
+            key = self.keys[0]
+            word = KEY_WORDS[key] if isinstance(key, str) else key
+            uc.mem_write(0x41E, struct.pack("<H", word))
+            uc.mem_write(0x41A, struct.pack("<H", 0x1E))
+            uc.mem_write(0x41C, struct.pack("<H", 0x20))
+            self.idle_polls = 0
+        else:
+            uc.mem_write(0x41A, struct.pack("<H", 0x1E))
+            uc.mem_write(0x41C, struct.pack("<H", 0x1E))
+            self.idle_polls += 1
+            if self.idle_polls > 200_000:
+                raise IdleAtKeyboard()
+
+    def _on_kbd_buf_write(self, uc, _access, _addr, _size, value, _user):
+        # The game consumed the buffered key by advancing the head pointer.
+        if self.keys and value != 0x1E:
+            self.keys.pop(0)
+            self.idle_polls = 0
+
+    def _on_tick_read(self, uc, _access, _addr, _size, _value, _user):
+        # Advance the tick every 64th read: Borland delay() CALIBRATES by
+        # counting polls between tick changes — a change on every read yields
+        # a calibration constant of 0 ("uncalibrated"), so delay() would
+        # recalibrate forever. 64 polls/tick calibrates to ~1 loop/ms.
+        self.tick_reads += 1
+        if self.tick_reads % 64 == 0:
+            self.ticks += 1
+            uc.mem_write(0x46C, struct.pack("<I", self.ticks))
+
+    # -- port I/O --
+    def _on_in(self, uc, port, size, _user):
+        self.port_log.append(("in", port, None))
+        if port == 0x61:
+            return 0x30
+        if port == 0x60:
+            return 0
+        return 0xFF
+
+    def _on_out(self, uc, port, size, value, _user):
+        self.port_log.append(("out", port, value))
+
+    # -- run --
+    def enable_trace(self, depth=32):
+        from collections import deque
+        self.trail = deque(maxlen=depth)
+
+        def hook(uc, address, size, _user):
+            self.trail.append((address, bytes(uc.mem_read(address, min(size, 8)))))
+
+        self.uc.hook_add(UC_HOOK_CODE, hook)
+
+    def run(self, max_insns=500_000_000):
+        start = self._reg(UC_X86_REG_CS) * 16 + self._reg(UC_X86_REG_IP)
+        try:
+            self.uc.emu_start(start, MEM_SIZE, count=max_insns)
+            return "count-limit"
+        except IdleAtKeyboard:
+            return "idle-at-keyboard"
+        except DosExit as e:
+            return f"dos-exit({e.code})"
+        except Exception as e:
+            if getattr(self, "trail", None):
+                for addr, raw in self.trail:
+                    print(f"  trail {addr:#07x}: {raw.hex()}")
+            return f"fault({e}) at {self.where()}"
+
+    def resume(self, max_insns=500_000_000):
+        return self.run(max_insns)
+
+    def where(self):
+        cs = self._reg(UC_X86_REG_CS)
+        ip = self._reg(UC_X86_REG_IP)
+        return f"{cs:04x}:{ip:04x} (flat {cs * 16 + ip:#x})"
+
+
+def ax_keep_ah(ah, al):
+    return ((ah & 0xFF) << 8) | (al & 0xFF)
+
+
+def main():
+    keys = []
+    max_insns = 500_000_000
+    trace = False
+    args = sys.argv[1:]
+    while args:
+        a = args.pop(0)
+        if a == "--keys":
+            keys = args.pop(0).split(",")
+        elif a == "--max":
+            max_insns = int(args.pop(0))
+        elif a == "--trace-int":
+            trace = True
+    game = BootedGame(keys=keys, trace_int=trace)
+    if os.environ.get("BOOT_TRAIL"):
+        game.enable_trace()
+    outcome = game.run(max_insns)
+    print(f"outcome: {outcome} at {game.where()}")
+    print(f"console: {bytes(game.console)[:400]!r}")
+    print(f"int10 calls: {len(game.int10_calls)}  port writes: {len(game.port_log)}")
+    print(f"rng seed @0x53400: {game.r16(0x53400):#06x}{game.r16(0x53402):04x}")
+    print(f"depth [4057:0x120]: {game.r16(0x40570 + 0x120)}")
+    print(f"grid ptr [4057:0x108]: {game.r16(0x40570 + 0x10a):04x}:{game.r16(0x40570 + 0x108):04x}")
+
+
+if __name__ == "__main__":
+    main()
