@@ -10793,10 +10793,11 @@ impl Game {
             AsleepWakeAttempt::CloseLos => self.line_of_sight(px, py, cx, cy),
             AsleepWakeAttempt::None => false,
         };
-        if wake_now && asleep {
-            self.actors[i].state_flags =
-                (self.actors[i].state_flags & !ACTOR_STATE_ASLEEP) | ACTOR_STATE_AWAKE;
-        }
+        // The WAKE mutation happens only via the 0x4d99 mode-1 call, which
+        // requires the actor's +0x10 link (its +0x2d&0x80 clear) — absent on
+        // all capture-seeded actors, so the probe never wakes them here.
+        // (The link-present wake lands with the link model.)
+        let _ = asleep;
         if asleep {
             return wake_now;
         }
