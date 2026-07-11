@@ -1100,7 +1100,12 @@ def main():
                 a2 = g.r16(st + 6)
                 a3 = g.r16(st + 8)
                 a4 = g.r16(st + 10)
-                hits.append((ret, a1, a2, a3, a4))
+                # dump the (a3:a4) far-ptr arg as a record when plausible
+                rec = ""
+                p = a3 + a4 * 16
+                if 0 < p < 0x100000 - 0x40:
+                    rec = g.rbytes(p, 0x40).hex()
+                hits.append((ret, a1, a2, a3, a4, rec))
 
             g.uc.hook_add(UC_HOOK_CODE, on_code, begin=flat, end=flat)
             for key in keys_arg.split(","):
@@ -1110,8 +1115,10 @@ def main():
                 g.idle_polls = 0
                 g.run(2_000_000_000)
                 print(f"key {key}: {len(hits)} entries")
-                for ret, a1, a2, a3, a4 in hits:
+                for ret, a1, a2, a3, a4, rec in hits:
                     print(f"  ret {ret:#07x} args {a1:#06x} {a2:#06x} {a3:#06x} {a4:#06x}")
+                    if rec:
+                        print(f"    arg34-rec {rec}")
                 hits.clear()
             return
         elif a == "--capture-objects":
