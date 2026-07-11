@@ -1657,6 +1657,9 @@ pub struct ActorRecord {
     /// `+0x2f` — the activity/behavior state byte (the `0x4c8b` awake tail
     /// checks it against the player's in a compatibility table).
     pub activity_state: u8,
+    /// The `+0x10/+0x12` target pair as a boolean (set by the aggro path's
+    /// `0x33709` tail; the wander's probe-fail branch tests it — 0x1d38c).
+    pub target_acquired: bool,
     /// Status flag byte (`+0x30`).
     pub status_flags: u8,
     /// Hit points; the actor dies when this goes below zero.
@@ -1741,6 +1744,7 @@ impl ActorRecord {
             state_flags: 0,
             sprite_index: 0x46,
             activity_state: 0,
+            target_acquired: false,
             status_flags: 0,
             hit_points: 1,
             max_hit_points: 1,
@@ -10827,7 +10831,8 @@ impl Game {
                     let old_2d = self.actors[i].state_flags;
                     self.actors[i].state_flags =
                         (old_2d | ACTOR_STATE_AWAKE) & !(0x04 | ACTOR_STATE_ASLEEP);
-                    let _ = occ; // target pair +0xc/+0xe: port model TBD
+                    self.actors[i].target_acquired = true; // 0x33709 tail sets the pair
+                    let _ = occ;
                     if old_2d & 0x04 != 0 && self.actors[i].hit_points >= 0 {
                         self.asleep_perception_probe(i, target, px, py, cx, cy);
                     }
@@ -10968,6 +10973,19 @@ impl Game {
                     //   (0x1d37f, 41d:0xabb): nonzero -> the has-target
                     //   path (0xd399); zero -> the ONE-SHOT one_to(9)
                     //   (5 bumped to 6, 0x1d3b5) random step.
+                    // ASLEEP HEAD (`0x1d2a3..0x1d2f4`): an asleep actor
+                    // never reaches the direction path — with a null target
+                    // pair it fires the 0x4c8b probe (a wake notice on
+                    // success), then the compulsion upkeep (0x28448) and
+                    // returns 1.
+                    if self.actors[i].state_flags & ACTOR_STATE_ASLEEP != 0 {
+                        if !self.actors[i].target_acquired {
+                            let _ = self.asleep_perception_probe(i, target, px, py, cx, cy);
+                        }
+                        turn_spent = true;
+                        child_index += 1;
+                        continue;
+                    }
                     let mut wander_dir = self.actors[i].child_effects[child_index].magnitude;
                     if !(1..=9).contains(&wander_dir) || wander_dir == 5 {
                         loop {
@@ -10988,22 +11006,48 @@ impl Game {
                             // creatures — the probe decides.
                             let perceived = self.asleep_perception_probe(i, target, px, py, cx, cy);
                             if !perceived {
-                                let mut seek_dir = self.rng.one_to(9) as i16;
-                                if seek_dir == 5 {
-                                    seek_dir = 6;
-                                }
-                                // The one-shot step (0x1d3ca) applies the
-                                // delta DIRECTLY — no executor, no coin, no
-                                // further draws (trace: nothing between this
-                                // 9 and the next actor's regen).
-                                if let Some(direction) = Direction::from_keypad(seek_dir as u8) {
-                                    let delta = direction.map_delta();
-                                    let (nx, ny) = (cx + delta.dx as i32, cy + delta.dy as i32);
-                                    if self.tile_enterable(nx, ny)
-                                        && self.actor_at(nx, ny).is_none()
-                                    {
-                                        self.actors[i].x = nx as u8;
-                                        self.actors[i].y = ny as u8;
+                                if self.actors[i].target_acquired {
+                                    // Probe-fail with the +0x10 pair set
+                                    // (0x1d399): message, then return — NO
+                                    // random step.
+                                } else {
+                                    // The DIRECTION RE-PICK loop (0x1d3b5..
+                                    // 0x1d423, si=1..9): roll one_to(9)
+                                    // (5 bumped to 6); SUCCESS = the dest
+                                    // terrain is floor-2 (NO occupancy or
+                                    // enterable gates) — then PERSIST the
+                                    // direction into the child's word_12
+                                    // for next turn. It does NOT move.
+                                    let mut attempts = 1;
+                                    while attempts < 10 {
+                                        let mut seek_dir = self.rng.one_to(9) as i16;
+                                        if seek_dir == 5 {
+                                            seek_dir = 6;
+                                        }
+                                        let mut floorward = false;
+                                        if let Some(direction) =
+                                            Direction::from_keypad(seek_dir as u8)
+                                        {
+                                            let delta = direction.map_delta();
+                                            let (nx, ny) =
+                                                (cx + delta.dx as i32, cy + delta.dy as i32);
+                                            if nx >= 0 && ny >= 0 {
+                                                let w6 = self
+                                                    .map
+                                                    .tile_cell(Position {
+                                                        x: nx as u16,
+                                                        y: ny as u16,
+                                                    })
+                                                    .map(|c| c.word6);
+                                                floorward = w6 == Some(2);
+                                            }
+                                        }
+                                        if floorward {
+                                            self.actors[i].child_effects[child_index].magnitude =
+                                                seek_dir;
+                                            break;
+                                        }
+                                        attempts += 1;
                                     }
                                 }
                             }

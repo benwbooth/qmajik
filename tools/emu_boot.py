@@ -571,7 +571,8 @@ class BootedGame:
             r_cs = self.r16(frame + 4)
             chain.append(r_cs * 16 + r_ip)
             bp = self.r16(frame)
-        self.draw_log.append((limit, seed, ret_cs * 16 + ret_ip, chain))
+        current_actor = self.r16(0x40570 + 0x135) + self.r16(0x40570 + 0x137) * 16
+        self.draw_log.append((limit, seed, ret_cs * 16 + ret_ip, chain, current_actor))
 
     def _on_kbd_buf_read(self, uc, _access, _addr, _size, _value, _user):
         if self.keys:
@@ -615,6 +616,42 @@ class BootedGame:
 
     def _on_out(self, uc, port, size, value, _user):
         self.port_log.append(("out", port, value))
+
+
+    def call_far(self, flat, args=(), cs=None, max_insns=5_000_000):
+        """Call a far function in the CURRENT booted state (regs saved and
+        restored). Args are C-style words pushed right-to-left; returns AX.
+        A sentinel far-return at F200:0 stops execution."""
+        regs = [UC_X86_REG_AX, UC_X86_REG_BX, UC_X86_REG_CX, UC_X86_REG_DX,
+                UC_X86_REG_SI, UC_X86_REG_DI, UC_X86_REG_BP, UC_X86_REG_SP,
+                UC_X86_REG_CS, UC_X86_REG_DS, UC_X86_REG_ES, UC_X86_REG_SS,
+                UC_X86_REG_IP]
+        saved = [self._reg(r) for r in regs]
+        SENT_CS, SENT_IP = 0xF200, 0x0000
+        self.uc.mem_write(SENT_CS * 16 + SENT_IP, b"\xf4")  # hlt
+        ss = self._reg(UC_X86_REG_SS)
+        sp = self._reg(UC_X86_REG_SP) - 0x100  # scratch below current stack
+        for a in reversed(args):
+            sp -= 2
+            self.w16(ss * 16 + sp, a & 0xFFFF)
+        sp -= 2
+        self.w16(ss * 16 + sp, SENT_CS)
+        sp -= 2
+        self.w16(ss * 16 + sp, SENT_IP)
+        # (far return: ip pushed last)
+        self._set(UC_X86_REG_SP, sp)
+        use_cs = cs if cs is not None else flat >> 4
+        self._set(UC_X86_REG_CS, use_cs)
+        self._set(UC_X86_REG_IP, flat - use_cs * 16)
+        try:
+            self.uc.emu_start(flat, MEM_SIZE, count=max_insns)
+        except Exception:
+            pass
+        ax = self._reg(UC_X86_REG_AX)
+        dx = self._reg(UC_X86_REG_DX)
+        for r, v in zip(regs, saved):
+            self._set(r, v)
+        return ax, dx
 
     # -- run --
     def enable_trace(self, depth=32):
@@ -780,9 +817,9 @@ def main():
                 draws = os.environ.get("TURN_DRAWLOG")
                 if draws:
                     with open(f"{draws}.turn{turn + 1}", "w") as f:
-                        for limit, s, caller, chain in g.draw_log:
+                        for limit, s, caller, chain, actor in g.draw_log:
                             frames = ";".join(f"{c:#07x}" for c in chain)
-                            f.write(f"{limit},{s:#010x},{caller:#07x},{frames}\n")
+                            f.write(f"{limit},{s:#010x},{caller:#07x},{frames},{actor:#07x}\n")
                 px, py, hp, rng, actors = vector()
                 lines.append(
                     f'{{"turn":{turn + 1},"key":"{key}","px":{px},"py":{py},"hp":{hp},"rng":{rng},"actors":{actors}}}'
@@ -795,6 +832,16 @@ def main():
             with open(out, "w") as f:
                 f.write("\n".join(lines) + "\n")
             print(f"lockstep vectors written to {out}")
+            return
+        elif a == "--call-probe":
+            # Surgical single-function lockstep: boot to in-game, call the
+            # REAL 0x5071 perception probe with the given (sx,sy,dx,dy) and
+            # print AX/DX — compare against the port probe on the seeded
+            # Game for the same geometry.
+            sx, sy, dx, dy = (int(v, 0) for v in args.pop(0).split(","))
+            g = boot_to_game(seed=0x1234)
+            ax, dxr = g.call_far(0x5071, [sx, sy, dx, dy], cs=0x41D)
+            print(f"0x5071({sx},{sy},{dx},{dy}) -> ax={ax:#06x} dx={dxr:#06x}")
             return
         elif a == "--capture-state":
             # Full post-mapgen state for the per-turn lockstep differ: the
@@ -911,9 +958,9 @@ def main():
             draws = os.environ.get("DRAWLOG")
             if draws:
                 with open(draws, "w") as f:
-                    for limit, s, caller, chain in g.draw_log:
+                    for limit, s, caller, chain, actor in g.draw_log:
                         frames = ";".join(f"{c:#07x}" for c in chain)
-                        f.write(f"{limit},{s:#010x},{caller:#07x},{frames}\n")
+                        f.write(f"{limit},{s:#010x},{caller:#07x},{frames},{actor:#07x}\n")
                 print(f"{len(g.draw_log)} one_to draws logged to {draws}")
             return
     game = BootedGame(keys=keys, trace_int=trace)
