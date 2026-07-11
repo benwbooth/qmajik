@@ -923,10 +923,18 @@ def main():
             lines.append(
                 f'{{"turn":0,"key":"-","px":{px},"py":{py},"hp":{phdmg},"rng":{rng},"actors":{actors}}}'
             )
+            g.trace_draws = True
             for turn, key in enumerate(k for k in keys_arg.split(",") if k in KEY_WORDS):
+                g.draw_log.clear()
                 g.push_keys([key])
                 g.idle_polls = 0
                 outcome = g.run(2_000_000_000)
+                draws = os.environ.get("TURN_DRAWLOG")
+                if draws:
+                    with open(f"{draws}.turn{turn + 1}", "w") as f:
+                        for limit, s, caller, chain, actor in g.draw_log:
+                            frames = ";".join(f"{c:#07x}" for c in chain)
+                            f.write(f"{limit},{s:#010x},{caller:#07x},{frames},{actor:#07x}\n")
                 px, py, phdmg, rng, actors = vector()
                 lines.append(
                     f'{{"turn":{turn + 1},"key":"{key}","px":{px},"py":{py},"hp":{phdmg},"rng":{rng},"actors":{actors}}}'
@@ -1057,6 +1065,32 @@ def main():
                         row.append("1" if ax == 0 else "0")  # nonzero = blocked
                     f.write("".join(row) + "\n")
             print(f"passability grid written to {out}")
+            return
+        elif a == "--capture-objects":
+            # Dump every cell's word0 OBJECT CHAIN (traps, items, markers):
+            # per node, cell coords + raw 0x20 bytes. Feeds the sidecar's
+            # object layer (the trap-teleport/mapgen-0-diff wall).
+            snap_or_out = args.pop(0)
+            if snap_or_out.endswith(".snap"):
+                g = load_snapshot(snap_or_out)
+                out = args.pop(0)
+            else:
+                g = boot_to_game(seed=0x1234)
+                out = snap_or_out
+            base = grid_flat(g)
+            n = 0
+            with open(out, "w") as f:
+                for x in range(100):
+                    for y in range(50):
+                        cell = base + x * 0x190 + y * 8
+                        node = g.r16(cell) + g.r16(cell + 2) * 16
+                        hops = 0
+                        while 0 < node < 0x100000 - 0x20 and hops < 32:
+                            hops += 1
+                            f.write(f"{x},{y},{node:#x},{g.rbytes(node, 0x20).hex()}\n")
+                            n += 1
+                            node = g.r16(node) + g.r16(node + 2) * 16
+            print(f"{n} object nodes written to {out}")
             return
         elif a == "--dump-cell":
             x, y = (int(v, 0) for v in args.pop(0).split(","))
