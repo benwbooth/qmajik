@@ -6270,14 +6270,26 @@ impl Game {
             }
             return line;
         }
-        if let Some((_, _, it)) = self
+        // The original's look strings (`0x4bfb5..0x4c148`): one item ->
+        // `you see a %s`; a pile -> `you see the following:` + the list.
+        let here: Vec<&Item> = self
             .floor_items
             .iter()
-            .find(|&&(x, y, _)| x as i32 == px && y as i32 == py)
-        {
-            return format!("there is a {} here", it.display_name());
+            .filter(|&&(x, y, _)| x as i32 == px && y as i32 == py)
+            .map(|(_, _, it)| it)
+            .collect();
+        match here.len() {
+            0 => "you see the floor".to_string(),
+            1 => format!("you see a {}", here[0].display_name()),
+            _ => {
+                let mut line = "you see the following:".to_string();
+                for it in here {
+                    line.push_str("  ");
+                    line.push_str(&it.display_name());
+                }
+                line
+            }
         }
-        "you see the floor".to_string()
     }
 
     /// (W) weight check: how much the player is carrying.
