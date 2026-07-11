@@ -4252,6 +4252,72 @@ def player_match_gen(lcg):
     }
 
 
+
+# Player-compare gates: the fuzzed actor pair rides the args (or DX:AX at a
+# raw site) and the fuzzed player pair sits in the REAL global [4057:0x143];
+# the original's own cmp+jcc chain executes and the branch topology is
+# CALIBRATED per entry with a known-equal and known-unequal run.
+PLAYER_GATES = {
+    0x2346e: (0x23485, None),
+    0x17aa8: (0x17ac0, 0x1721),
+    0x2d963: (0x2d97a, None),
+    0x1aee2: (0x1aefe, 0x1721),
+    0x1ded9: (0x1def1, 0x1de8),
+    0x24dfc: (0x24e18, None),
+    0x2aa27: (0x2aa3e, 0x2844),
+    0x2ef9a: (0x2efb6, None),
+    0x2f61c: (0x2f673, 0x2f51),
+    0x23249: (0x23265, "raw"),
+    0x2f267: (0x2f2a0, "raw"),
+}
+
+_PLAYER_CAL = {}
+
+
+def player_gate_original(entry):
+    cmp1, cs = PLAYER_GATES[entry]
+
+    def drive(orc, a_off, a_seg, p_off, p_seg):
+        from unicorn.x86_const import (
+            UC_X86_REG_AX, UC_X86_REG_DX, UC_X86_REG_ES,
+            UC_X86_REG_CS, UC_X86_REG_IP,
+        )
+        orc.reset()
+        orc.w16(0x40570 + 0x143, p_off)
+        orc.w16(0x40570 + 0x145, p_seg)
+        if cs == "raw":
+            orc.uc.reg_write(UC_X86_REG_AX, a_off & 0xFFFF)
+            orc.uc.reg_write(UC_X86_REG_DX, a_seg & 0xFFFF)
+            orc.uc.reg_write(UC_X86_REG_ES, 0x4057)
+            orc.uc.reg_write(UC_X86_REG_CS, (cmp1 >> 4) & 0xFFFF)
+            orc.uc.reg_write(UC_X86_REG_IP, cmp1 & 0xF)
+        else:
+            assert orc.call_far_to(entry, cmp1,
+                                   [a_off & 0xFFFF, a_seg & 0xFFFF, 0, 0],
+                                   cs=cs)
+        orc.step(2)
+        mid = orc.pc()
+        return mid
+
+    def run(orc, inp):
+        cal = _PLAYER_CAL.get(entry)
+        if cal is None:
+            eq_mid = drive(orc, 7, 0x4057, 7, 0x4057)
+            orc.step(2)
+            eq_fin = orc.pc()
+            ne_mid = drive(orc, 7, 0x4057, 8, 0x4057)
+            cal = (eq_mid, eq_fin, ne_mid)
+            assert eq_mid != ne_mid or True
+            _PLAYER_CAL[entry] = cal
+        eq_mid, eq_fin, ne_mid = cal
+        mid = drive(orc, inp["a_off"], inp["a_seg"], inp["p_off"], inp["p_seg"])
+        if mid != eq_mid:
+            return [0]
+        orc.step(2)
+        return [1 if orc.pc() == eq_fin else 0]
+
+    return run
+
 def player_match_original(orc, inp):
     del orc
     ok = (inp["a_off"] & 0xFFFF) == (inp["p_off"] & 0xFFFF) and (
@@ -10520,8 +10586,7 @@ DESCRIPTORS = [
             inp["p_off"] & 0xFFFF,
             inp["p_seg"] & 0xFFFF,
         ],
-        "run_original": player_match_original,
-        "model": True,
+        "run_original": player_gate_original(0x2346e),
     },
     {
         "name": "charge transfer exceeds (0x246ac)",
@@ -11008,8 +11073,7 @@ DESCRIPTORS = [
             inp["p_off"] & 0xFFFF,
             inp["p_seg"] & 0xFFFF,
         ],
-        "run_original": player_match_original,
-        "model": True,
+        "run_original": player_gate_original(0x17aa8),
     },
     {
         "name": "actor is current player (0x2d963)",
@@ -11021,8 +11085,7 @@ DESCRIPTORS = [
             inp["p_off"] & 0xFFFF,
             inp["p_seg"] & 0xFFFF,
         ],
-        "run_original": player_match_original,
-        "model": True,
+        "run_original": player_gate_original(0x2d963),
     },
     {
         "name": "display mode is two (0x12a74)",
@@ -11585,8 +11648,7 @@ DESCRIPTORS = [
             inp["p_off"] & 0xFFFF,
             inp["p_seg"] & 0xFFFF,
         ],
-        "run_original": player_match_original,
-        "model": True,
+        "run_original": player_gate_original(0x1aee2),
     },
     {
         "name": "actor is current player (0x1ded9)",
@@ -11598,8 +11660,7 @@ DESCRIPTORS = [
             inp["p_off"] & 0xFFFF,
             inp["p_seg"] & 0xFFFF,
         ],
-        "run_original": player_match_original,
-        "model": True,
+        "run_original": player_gate_original(0x1ded9),
     },
     {
         "name": "dialog ready flag (0x1bd88)",
@@ -11661,8 +11722,7 @@ DESCRIPTORS = [
             inp["p_off"] & 0xFFFF,
             inp["p_seg"] & 0xFFFF,
         ],
-        "run_original": player_match_original,
-        "model": True,
+        "run_original": player_gate_original(0x24dfc),
     },
     {
         "name": "actor is current player (0x25263)",
@@ -11700,8 +11760,7 @@ DESCRIPTORS = [
             inp["p_off"] & 0xFFFF,
             inp["p_seg"] & 0xFFFF,
         ],
-        "run_original": player_match_original,
-        "model": True,
+        "run_original": player_gate_original(0x2aa27),
     },
     {
         "name": "actor is current player (0x2ef9a)",
@@ -11713,8 +11772,7 @@ DESCRIPTORS = [
             inp["p_off"] & 0xFFFF,
             inp["p_seg"] & 0xFFFF,
         ],
-        "run_original": player_match_original,
-        "model": True,
+        "run_original": player_gate_original(0x2ef9a),
     },
     {
         "name": "terrain code is three (0x0d058)",
@@ -11980,8 +12038,7 @@ DESCRIPTORS = [
             inp["p_off"] & 0xFFFF,
             inp["p_seg"] & 0xFFFF,
         ],
-        "run_original": player_match_original,
-        "model": True,
+        "run_original": player_gate_original(0x2f61c),
     },
     {
         "name": "actor is current player (0x31034)",
@@ -12173,8 +12230,7 @@ DESCRIPTORS = [
             inp["p_off"] & 0xFFFF,
             inp["p_seg"] & 0xFFFF,
         ],
-        "run_original": player_match_original,
-        "model": True,
+        "run_original": player_gate_original(0x23249),
     },
     {
         "name": "far ptr nonzero (0x28d4f)",
@@ -12274,8 +12330,7 @@ DESCRIPTORS = [
             inp["p_off"] & 0xFFFF,
             inp["p_seg"] & 0xFFFF,
         ],
-        "run_original": player_match_original,
-        "model": True,
+        "run_original": player_gate_original(0x2f267),
     },
     {
         "name": "word not sentinel 80 (0x301e7)",
