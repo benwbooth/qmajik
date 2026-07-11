@@ -1355,7 +1355,9 @@ pub fn run(source_dir: impl AsRef<Path>, scale: u32) -> Result<(), String> {
     // drone (selector 0x12=18) LOOPED gaplessly until a key is pressed.
     // One sink, in sequence: the speaker is single-voice — the slash
     // and screech finish BEFORE the low-note drone begins.
-    audio.play_sequence_then_loop_notes(&[13, 7], &crate::game::mml::title_drone_notes());
+    // Title audio, DATA-EXACT from the booted original's event capture
+    // (trills + calls + staircase + burst, then the 40/100 Hz drone loop).
+    audio.play_title_intro();
 
     'game: loop {
         session.sync_log();

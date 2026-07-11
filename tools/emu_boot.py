@@ -124,7 +124,8 @@ class BootedGame:
         self._far_stub(0x37EB6, lambda g: g.audio_log.append(
             ("noise", g._stack_arg(0), g._stack_arg(1), g._stack_arg(2))))
         self._far_stub(0x37F2E, lambda g: g.audio_log.append(
-            ("sweep", g._stack_arg(0), g._stack_arg(1), g._stack_arg(2))))
+            ("alt", g._stack_arg(0), g._stack_arg(1), g._stack_arg(2),
+             g._stack_arg(3))))
         # Some loops poll the BIOS keyboard buffer words (0040:001A head /
         # 0040:001C tail) directly instead of INT 16. Mirror the scripted
         # queue into the BDA on reads; consuming by advancing the head

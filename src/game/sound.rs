@@ -523,6 +523,85 @@ fn append_tone_sweep(
     }
 }
 
+/// The `0x37f2e` two-tone alternator: `count` pairs of (a, b) tones at
+/// `delay_ms` each, ended by the fn's own nosound.
+fn append_alternator(
+    events: &mut Vec<PcSpeakerEvent>,
+    freq_a: u16,
+    freq_b: u16,
+    delay_ms: u16,
+    count: u16,
+) {
+    for _ in 0..count {
+        events.push(PcSpeakerEvent::Tone {
+            pit_divisor: freq_a,
+            delay_units: delay_ms,
+        });
+        events.push(PcSpeakerEvent::Tone {
+            pit_divisor: freq_b,
+            delay_units: delay_ms,
+        });
+    }
+    events.push(PcSpeakerEvent::Silence);
+}
+
+/// The title INTRO one-shot, DATA-EXACT from the booted original's audio
+/// event capture (the 0x3f465/0x37eb6/0x37f2e stub log, 2026-07-11):
+/// two fast high trills (35x 9500/10000 Hz then 35x 9000/9500 Hz, 10 ms),
+/// two slow two-tone calls (2x 2000/5000 Hz, 4x 6000/9000 Hz, 50 ms), a
+/// 25-step rising staircase (6000..6960 Hz, +40 Hz per 5 ms), and a high
+/// noise burst (7000 +/- 125, 18000 iterations).
+pub fn title_intro_events() -> Vec<PcSpeakerEvent> {
+    let mut events = vec![PcSpeakerEvent::Delay { delay_units: 1 }];
+    append_alternator(&mut events, 9500, 10000, 10, 35);
+    append_alternator(&mut events, 9000, 9500, 10, 35);
+    events.push(PcSpeakerEvent::Silence);
+    append_alternator(&mut events, 2000, 5000, 50, 2);
+    append_alternator(&mut events, 6000, 9000, 50, 4);
+    for step in 0..25u16 {
+        events.push(PcSpeakerEvent::Tone {
+            pit_divisor: 6000 + step * 40,
+            delay_units: 5,
+        });
+    }
+    events.push(PcSpeakerEvent::Silence);
+    events.push(PcSpeakerEvent::CenteredNoise {
+        center_divisor: 7000,
+        divisor_span: 250,
+        duration: PcSpeakerDuration::Fixed { units: 18_000 },
+    });
+    events.push(PcSpeakerEvent::Silence);
+    events
+}
+
+/// One period of the title key-wait DRONE (capture-derived, 12 events):
+/// low 40/100 Hz noise phrases alternating in a 2+9 pattern.
+pub fn title_drone_loop_events() -> Vec<PcSpeakerEvent> {
+    let mut events = Vec::new();
+    let phrases: [(u16, u32); 11] = [
+        (40, 42_000),
+        (100, 42_000),
+        (40, 30_000),
+        (40, 30_000),
+        (40, 30_000),
+        (100, 30_000),
+        (100, 30_000),
+        (100, 30_000),
+        (40, 30_000),
+        (40, 30_000),
+        (40, 30_000),
+    ];
+    for (center, units) in phrases {
+        events.push(PcSpeakerEvent::CenteredNoise {
+            center_divisor: center,
+            divisor_span: 4,
+            duration: PcSpeakerDuration::Fixed { units },
+        });
+    }
+    events.push(PcSpeakerEvent::Silence);
+    events
+}
+
 fn push_silence(events: &mut Vec<PcSpeakerEvent>) {
     if !matches!(events.last(), Some(PcSpeakerEvent::Silence)) {
         events.push(PcSpeakerEvent::Silence);
