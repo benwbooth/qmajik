@@ -725,11 +725,13 @@ fn corridor_carve(
     y2: i32,
     sentinel: u16,
     level: u16,
-) {
+) -> Vec<PopulateEvent> {
+    let mut populate = Vec::new();
     if !in_bounds(x1, y1) || !in_bounds(x2, y2) {
-        return;
+        return populate;
     }
-    let widen_enabled = rng.one_to(20) == 1;
+    // Entry widen roll (`0x7b86`): one_to(0x14) < 2 enables per-step widening.
+    let widen_enabled = rng.one_to(20) < 2;
     let door_limit = if level < 10 {
         200
     } else if level < 20 {
@@ -739,26 +741,41 @@ fn corridor_carve(
     };
     let (mut sx, mut sy) = (x1, y1);
     let mut carving = false;
+    // The carve's ONE-SHOT populate anchor (`[bp-0x8/-0x6]`, init 0).
+    let (mut px, mut py) = (0i32, 0i32);
     let mut dxr = x2 - sx;
     let mut dyr = y2 - sy;
     while dxr != 0 || dyr != 0 {
-        // Begin carving on the first soft wall met.
+        // 1. Pinch populate (`0x7be3`): the FIRST pinch tile while carving
+        //    runs the tile populator; its position is saved.
+        if is_pinch(map, sx, sy) && carving && (px, py) == (0, 0) {
+            populate_tile(map, word0_table, rng, &mut populate, sx as i16, sy as i16, level);
+            px = sx;
+            py = sy;
+        }
+        // 2. Sentinel exit (`0x7c1c`): reaching the sentinel while carving
+        //    re-populates the SAVED pinch position (a (0,0) anchor bounds-
+        //    fails inside the populator: no draws) and ends the carve.
+        #[cfg(test)]
+        if std::env::var("QMAJIK_SEEDLOG").is_ok() {
+            eprintln!("RUST carve step ({sx},{sy}) w6={} carving={carving}", word6_of(map, sx, sy));
+        }
+        if carving && sentinel != 0 && word6_of(map, sx, sy) == sentinel {
+            populate_tile(map, word0_table, rng, &mut populate, px as i16, py as i16, level);
+            return populate;
+        }
+        // 3. Begin carving on the first soft wall met (`0x7c69`).
         if !carving && word6_of(map, sx, sy) == WALL {
             carving = true;
         }
-        // Stop when reaching a tile equal to the sentinel (once carving).
-        if carving && sentinel != 0 && word6_of(map, sx, sy) == sentinel {
-            return;
+        // 4. Door drop (`0x7c98`): per carving step, one_to(door_limit) < 2
+        //    on a soft-wall pinch runs the populator at the tile.
+        if carving && rng.one_to(door_limit) < 2 {
+            if word6_of(map, sx, sy) == WALL && is_pinch(map, sx, sy) {
+                populate_tile(map, word0_table, rng, &mut populate, sx as i16, sy as i16, level);
+            }
         }
-        // Door at a wall pinch (boundary — the RNG roll is replayed for sync).
-        if carving
-            && rng.one_to(door_limit) == 1
-            && word6_of(map, sx, sy) == WALL
-            && is_pinch(map, sx, sy)
-        {
-            // 0d01:0d door drop — object subsystem boundary.
-        }
-        // Carve the spine as floor.
+        // 5. Carve the spine as floor (`0xaf5:0a30`).
         if carving {
             map.set_tile_word6(
                 Position {
@@ -768,7 +785,9 @@ fn corridor_carve(
                 FLOOR,
             );
         }
-        // Widen: two random in-bounds neighbours become room material 6.
+        // 6. Widen (`0x7d0a`): every carving step when enabled — two
+        //    neighbours, direction rerolled on 5 AND out-of-bounds
+        //    candidates (`0x7d37`), material-6 write.
         if widen_enabled && carving {
             for _ in 0..2 {
                 loop {
@@ -794,6 +813,7 @@ fn corridor_carve(
         dxr = x2 - sx;
         dyr = y2 - sy;
     }
+    populate
 }
 
 /// Shared Euclidean disk fill (`si*si + di*di <= r*r`, four symmetric quadrants,
@@ -1144,7 +1164,8 @@ fn place_macro_grid_features(
             if std::env::var("QMAJIK_SEEDLOG").is_ok() {
                 eprintln!("RUST feature entry seed {}", rng.state());
             }
-            let overlapped = match rng.one_to(9) {
+            let feature = rng.one_to(9);
+            let overlapped = match feature {
                 1 => feature_rect(map, word0_table, rng, ax, ay, depth),
                 2 => feature_disk1(map, word0_table, rng, ax, ay, depth),
                 3 => feature_disk_with_core(map, word0_table, rng, ax, ay),
@@ -1161,44 +1182,94 @@ fn place_macro_grid_features(
                     // creature subsystem attach is deferred via PopulateEvent)
                     // above depth 7, else `0x8063`.
                     if depth > 7 {
-                        place_monster_lair(map, word0_table, rng, ax as i16, ay as i16, depth, populate);
-                        true
+                        // `0x99db`: the lair returns 0 — never "placed".
+                        place_monster_lair(map, word0_table, rng, ax as i16, ay as i16, depth, populate)
                     } else {
                         feature_disk1(map, word0_table, rng, ax, ay, depth)
                     }
                 }
             };
             placed[si][di] = overlapped;
+            #[cfg(test)]
+            if std::env::var("QMAJIK_SEEDLOG").is_ok() {
+                eprintln!("RUST feature cell ({},{}) anchor ({ax},{ay}) roll={feature} overlapped={overlapped}", si, di);
+            }
         }
     }
 
-    // Fallback: if no feature reported overlapping a corridor, connect each alive
-    // cell to a random existing-floor tile.
+    #[cfg(test)]
+    if let Ok(path) = std::env::var("QMAJIK_GRIDDUMP") {
+        use std::io::Write;
+        let mut f = std::fs::File::create(path).unwrap();
+        for x in 0..100u16 {
+            let row: Vec<String> = (0..50u16)
+                .map(|y| word6_of(map, x as i32, y as i32).to_string())
+                .collect();
+            writeln!(f, "{}", row.join(",")).unwrap();
+        }
+    }
+    // PASS A (`0xa34d`, gated on the `0xa2f1` scan finding NO alive&&placed
+    // cell): connect the FIRST alive cell in scan order to a random
+    // existing-floor tile (raw%0x60+2 / raw%0x2e+2 until word6 == 2), mark
+    // it placed, and STOP (`0xa41c` exits the pass after one carve).
     let any_placed = (0..5).any(|si| (0..8).any(|di| alive[si][di] && placed[si][di]));
     if !any_placed {
-        for si in 0..5usize {
+        'pass_a: for si in 0..5usize {
             for di in 0..8usize {
                 if !alive[si][di] {
                     continue;
                 }
                 let (ax, ay) = anchor[si][di];
-                for _ in 0..256 {
+                loop {
                     let sx = (rng.next_raw() % 0x60) as i32 + 2;
                     let sy = (rng.next_raw() % 0x2e) as i32 + 2;
                     if word6_of(map, sx, sy) == FLOOR {
-                        corridor_carve(map, word0_table, rng, ax, ay, sx, sy, FLOOR, depth);
+                        let ev = corridor_carve(map, word0_table, rng, ax, ay, sx, sy, FLOOR, depth);
+                        populate.extend(ev);
                         break;
                     }
                 }
                 placed[si][di] = true;
+                break 'pass_a;
             }
         }
     }
-
-    // NOTE: the original (`0xA343`) runs its connector fallback ONLY when
-    // no cell has both flags (nothing touched the corridor) — there is no
-    // unconditional per-isolated-cell connector pass (the previous pass
-    // here was unfaithful and is removed; timeline-verified).
+    // PASS B (`0xa436`, UNCONDITIONAL): every alive && !placed (isolated)
+    // cell carves from the NEAREST alive&&placed cell's anchor to its own
+    // (Manhattan distance over the anchor arrays, `0xa4a4..0xa5b8`; ties
+    // keep the earlier candidate; the isolated cell does NOT become
+    // placed — later isolated cells never target it).
+    for si in 0..5usize {
+        for di in 0..8usize {
+            if !alive[si][di] || placed[si][di] {
+                continue;
+            }
+            let (cx, cy) = anchor[si][di];
+            let mut best: Option<(i32, (i32, i32))> = None;
+            for sj in 0..5usize {
+                for dj in 0..8usize {
+                    if !alive[sj][dj] || !placed[sj][dj] {
+                        continue;
+                    }
+                    let (bx, by) = anchor[sj][dj];
+                    let d = (bx - cx).abs() + (by - cy).abs();
+                    if best.map(|(bd, _)| d < bd).unwrap_or(true) {
+                        best = Some((d, (bx, by)));
+                    }
+                }
+            }
+            if let Some((_, (bx, by))) = best {
+                #[cfg(test)]
+                if std::env::var("QMAJIK_SEEDLOG").is_ok() {
+                    eprintln!("RUST passB carve ({cx},{cy}) -> ({bx},{by})");
+                }
+                // `0xa5ea` push order: carve(ax[cur], ay[cur], ax[best],
+                // ay[best], 2) — FROM the isolated cell TO the best.
+                let ev = corridor_carve(map, word0_table, rng, cx, cy, bx, by, FLOOR, depth);
+                populate.extend(ev);
+            }
+        }
+    }
 }
 
 /// Faithful translation of the master level generator `09e77` (in progress). It
@@ -1629,7 +1700,33 @@ pub fn place_monster_lair(
 ) -> bool {
     let playable = crate::game::map::playable_position_gate(ax as u16, ay as u16);
     // Out-of-bounds emits message `0xd4` then continues (same as DOS).
-    // `0x74e:2504` (tile prepare, draw-free) precedes the guard.
+    // `0x74e:0x2504` = `0x99e4`, the LAIR ROOM painter (draw-free; REFUTED
+    // as a boundary — the 351-cell connector-entry diff): an 11x11
+    // soft-wall(3) shell then a 9x9 material-6 room, each write gated on
+    // `0x9854` bounds and skipping hard-wall(8) cells.
+    for sx in (ax - 5)..=(ax + 5) {
+        for sy in (ay - 5)..=(ay + 5) {
+            if in_bounds(sx as i32, sy as i32) && word6_of(map, sx as i32, sy as i32) != HARD_WALL
+            {
+                map.set_tile_word6_after_cleanup(
+                    Position {
+                        x: sx as u16,
+                        y: sy as u16,
+                    },
+                    WALL,
+                    word0_table,
+                );
+            }
+        }
+    }
+    for sx in (ax - 4)..=(ax + 4) {
+        for sy in (ay - 4)..=(ay + 4) {
+            if in_bounds(sx as i32, sy as i32) && word6_of(map, sx as i32, sy as i32) != HARD_WALL
+            {
+                set_floor_material(map, word0_table, sx as i32, sy as i32);
+            }
+        }
+    }
     // The DEEP GUARD (`0xf48:2ccb` = `0x1214b` — REFUTED as a boundary):
     // the real `0x1009d` allocator at kind 0 / variant 0x11 / level
     // min(depth+10, 30); its internal draws (stream-derived, level-scaled):
@@ -1679,7 +1776,10 @@ pub fn place_monster_lair(
             kind: POPULATE_MONSTER_LAIR,
         });
     }
-    playable
+    // `0x99db`: the lair ALWAYS returns 0 — it never reports a corridor
+    // overlap (the placed flag stays clear; refuted the `playable` return).
+    let _ = playable;
+    false
 }
 
 /// Faithful translation of the post-normalize floor scatter `09b0d`.
@@ -2168,6 +2268,15 @@ mod histogram_probe {
         if seed == 0x1234 {
             assert_eq!(counts.get(&2), Some(&2346));
             assert_eq!(counts.get(&3), Some(&2358));
+            assert_eq!(counts.get(&8), Some(&296));
+        }
+        // GROUND TRUTH: the real-init mapgen seed (menu seed 0x1234 boots
+        // to mapgen-entry seed 0xd8644c03); tools/lockstep_mapgen.py
+        // reports 0 differing cells against the booted original
+        // (2026-07-11 — the lair room painter closed the last gap).
+        if seed == 0xd864_4c03 {
+            assert_eq!(counts.get(&2), Some(&1352));
+            assert_eq!(counts.get(&3), Some(&3352));
             assert_eq!(counts.get(&8), Some(&296));
         }
     }
