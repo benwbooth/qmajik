@@ -11330,6 +11330,42 @@ impl Game {
         }
     }
 
+    /// Raw `0xCABA` terrain verdict (no live-actor overlay) — the flee
+    /// scan's cell gate (`0xaf5:0x1b6a` has NO occupancy check).
+    fn lockstep_terrain_blocked(&self, x: i32, y: i32) -> bool {
+        if !(0..100).contains(&x) || !(0..50).contains(&y) {
+            return true;
+        }
+        match &self.lockstep_passability {
+            Some(grid) => grid[(x * 50 + y) as usize] == 1,
+            None => true,
+        }
+    }
+
+    /// The dest-CELL visibility probe (`0x41d:0x1128` = `0x52f8`): the
+    /// record-sourced variant of the 0x5071 probe with a cell (not an
+    /// actor) destination — dist caps 0xc, the octant LOS walk, and the
+    /// light-vs-perception gate on the destination cell.
+    fn record_sees_cell(&self, t: usize, x: i32, y: i32) -> bool {
+        let (sx, sy) = (self.actors[t].x as i32, self.actors[t].y as i32);
+        if (x - sx).abs() > 0x0c || (y - sy).abs() > 0x0c {
+            return false;
+        }
+        if !self.line_of_sight(sx, sy, x, y) {
+            return false;
+        }
+        if let Some(light) = &self.lockstep_cell_light {
+            let need = 100 - self.actors[t].perception_score;
+            if !(0..100).contains(&x) || !(0..50).contains(&y) {
+                return false;
+            }
+            if light[(x * 50 + y) as usize] < need {
+                return false;
+            }
+        }
+        true
+    }
+
     /// The step executor's due cost for a completed move: the player
     /// pays `turn_delay_cost / speed_divisor + 1` (`0x1387e`); every other
     /// actor pays the full `turn_delay_cost` (`0x13be3`) — the split is
@@ -11663,35 +11699,46 @@ impl Game {
                 1
             }
             51 => {
-                // cb51 flee (0x28b44): move AWAY from the target through
-                // the step machinery (the [26] oracle: the pick then the
-                // stealth sprint reveal — the hidden flee-er sprints).
+                // cb51 (`0x28b44`, disassembled): the FLEE card. With the
+                // +0x10 pair present and the target SEEING the actor (the
+                // 0x5071 probe, source=target), scan keypad dirs 1..9 skip 5
+                // in TABLE ORDER and take the FIRST 0xCABA-passable cell the
+                // target CANNOT see (`0x41d:0x1128` = 0x52f8, the dest-cell
+                // probe); no such cell (or no LOS) -> the away-from-target
+                // signum direction (`0x41d:0x97d`); null pair -> away from
+                // the player. Then the move executor (2844:0cde -> 127b:0xc00
+                // — a hidden flee-er sprints).
                 let (cx, cy) = (self.actors[i].x as i32, self.actors[i].y as i32);
                 let (px, py) = (
                     self.actors[_target].x as i32,
                     self.actors[_target].y as i32,
                 );
-                // The flee scans keypad dirs 1..9 (0x28b9d loop),
-                // picking a valid escape (max distance from the target
-                // over passable first cells; ties -> lowest keypad).
-                let mut best: Option<(i32, Direction)> = None;
-                for kp in 1..=9u8 {
-                    if kp == 5 {
-                        continue;
-                    }
-                    if let Some(d) = Direction::from_keypad(kp) {
+                let mut dir: Option<Direction> = None;
+                if self.actors[i].target_acquired
+                    && self.actor_line_of_sight_probe(px, py, cx, cy).is_some()
+                {
+                    for kp in [1u8, 2, 3, 4, 6, 7, 8, 9] {
+                        let Some(d) = Direction::from_keypad(kp) else {
+                            continue;
+                        };
                         let dl = d.map_delta();
                         let (nx, ny) = (cx + dl.dx as i32, cy + dl.dy as i32);
-                        if self.lockstep_cell_blocked(nx, ny) {
+                        if self.lockstep_terrain_blocked(nx, ny) {
                             continue;
                         }
-                        let dist = (nx - px).abs().max((ny - py).abs());
-                        if best.map(|(bd, _)| dist > bd).unwrap_or(true) {
-                            best = Some((dist, d));
+                        if !self.record_sees_cell(_target, nx, ny) {
+                            dir = Some(d);
+                            break;
                         }
                     }
                 }
-                if let Some((_, d)) = best {
+                let dir = dir.or_else(|| {
+                    Direction::from_delta(
+                        (cx - px).signum() as i16,
+                        (cy - py).signum() as i16,
+                    )
+                });
+                if let Some(d) = dir {
                     let _ = self.ai_step(i, _target, px, py, cx, cy, d);
                 }
                 1
