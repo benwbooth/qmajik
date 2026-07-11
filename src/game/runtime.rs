@@ -1936,6 +1936,10 @@ pub struct Game {
     /// The player's last step delta — the momentum ('shudders and
     /// continues on') direction.
     pub last_player_step: (i32, i32),
+    /// The player's position at the last screen redraw (input wait) — the
+    /// probe's dest cell-score (`0x21D60`) reads the DISPLAYED state, so
+    /// cells the player hasn't been drawn seeing score unseen.
+    pub last_drawn_player_pos: (i32, i32),
     /// The IVT bytes (flat `0:0x2b` / `0:0x2c`) the tactics engine reads as
     /// coordinates through a NULL target pair (`0x11952`) — captured as the
     /// sidecar's `nulltarget` line.
@@ -2114,6 +2118,7 @@ impl Game {
             lockstep_fov: None,
             lockstep_object_block: None,
             last_player_step: (0, 0),
+            last_drawn_player_pos: (-1, -1),
             null_target_junk: (0, 0),
             piety: 0,
             cal_sub_tick: 0,
@@ -9630,6 +9635,8 @@ impl Game {
         // the position check below (blocked steps carry no momentum).
         self.last_player_step = (0, 0);
         let momentum_origin = (px, py);
+        // The screen was last drawn at the input wait with the player HERE.
+        self.last_drawn_player_pos = (px, py);
 
         // Bump-to-attack a creature on the target tile.
         if let Some(target) = self.actor_at(tx, ty) {
@@ -12361,8 +12368,21 @@ impl Game {
         let dst = &self.actors[dest];
         let threshold =
             crate::game::trace::line_of_sight_destination_score_threshold(src.line_of_sight);
-        // Destination map score is not yet a live Game field; use the actor's
-        // line_of_sight score as the typed stand-in matching body `+0x1a`.
+        // The dest CELL score (`0x21D60` via 0x52c5) reads the DISPLAYED
+        // visibility: a cell the player has not been drawn seeing scores
+        // unseen (the pulled player at (49,22) fails actor-8's probe).
+        // Model: the cell passes when visible from the last-drawn player
+        // position (LOS + sight radius); the stand-in threshold keeps the
+        // typed comparison for same-cell targets.
+        let (ldx, ldy) = self.last_drawn_player_pos;
+        let drawn_visible = (ldx, ldy) == (dx, dy)
+            || (ldx >= 0
+                && (dx - ldx).abs() <= 7
+                && (dy - ldy).abs() <= 7
+                && self.line_of_sight(ldx, ldy, dx, dy));
+        if !drawn_visible {
+            return None;
+        }
         if dst.line_of_sight < threshold {
             return None;
         }
