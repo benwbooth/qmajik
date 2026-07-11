@@ -11568,8 +11568,38 @@ impl Game {
     /// loop marks it used and re-picks); else set status 0x10, an
     /// 'it hides' message when the player has LOS, +1 due (`0x2bcca`).
     fn hide_card(&mut self, i: usize) -> u16 {
+        // The hide status applies through the cb36 applier, which ROLLS
+        // the diced magnitude (`0x2f8a9`): 1 + (level/7 + 1) x one_to(8)
+        // — level = the caster's kind-126 child magnitude (the oracle's
+        // five one_to(8) draws at m=29). The rolled value is the status
+        // duration scale; draw-parity requires the rolls.
         if self.actors[i].status_flags & 0x10 != 0 {
             return 0;
+        }
+        // The applier dice flow through the SWEEP dispatch (frames
+        // 0x2f8ae <- 0x2021c): they roll only when the hiding actor is in
+        // the player's visible area (the route's near-player hide rolls;
+        // the 4-key walk's distant hides don't).
+        let (plx, ply) = (
+            self.actors[self.player].x as i32,
+            self.actors[self.player].y as i32,
+        );
+        let (hx, hy) = (self.actors[i].x as i32, self.actors[i].y as i32);
+        let seen = (hx - plx).abs() <= 7
+            && (hy - ply).abs() <= 7
+            && self.line_of_sight(plx, ply, hx, hy);
+        if seen {
+            let level = self.actors[i]
+                .child_effects
+                .iter()
+                .find(|e| e.kind == 126)
+                .map(|e| e.magnitude)
+                .unwrap_or(0);
+            let count = (level / 7 + 1).max(1);
+            let mut _rolled = 1i16;
+            for _ in 0..count {
+                _rolled += self.rng.one_to(8) as i16;
+            }
         }
         self.actors[i].status_flags |= 0x10;
         self.actors[i].sched_next = self.actors[i].sched_next.wrapping_add(1);
