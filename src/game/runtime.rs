@@ -11571,6 +11571,10 @@ impl Game {
                     let _ = self.rng.next_raw();
                 }
                 let desc = self.actors[i].child_effects[effect_index].kind & 0x7fff;
+                // cb35's live trace: the VICTIM is the TARGET (the
+                // player, who resists to 0 in the oracle) — not the
+                // caster; the caster's 8 damage is the separate shudder
+                // strain. m = the caster's level (kind-126 magnitude).
                 if let Some(t) = actor_status_effect_template_by_descriptor_index(desc as i16) {
                     let level = self.actors[i]
                         .child_effects
@@ -11578,7 +11582,7 @@ impl Game {
                         .find(|e| e.kind == 126)
                         .map(|e| e.magnitude)
                         .unwrap_or(0);
-                    let _ = self.effect_bolt_impact(t, i, level);
+                    let _ = self.effect_bolt_impact(t, _target, level);
                 }
                 1
             }
