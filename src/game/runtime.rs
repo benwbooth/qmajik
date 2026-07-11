@@ -10153,7 +10153,16 @@ impl Game {
                         );
                     }
                     let due_before = self.actors[i].sched_next;
+                    let pos_before = (self.actors[i].x, self.actors[i].y);
                     let status_delay = self.creature_act(i);
+                    // The chase pull rides the REDRAW sweep after a
+                    // position change (the oracle's pull lands right
+                    // after #8's t15 move, before #12's pick).
+                    if (self.actors[i].x, self.actors[i].y) != pos_before {
+                        if let Some((pi, pt)) = self.pending_pull.take() {
+                            self.apply_chase_pull(pi, pt);
+                        }
+                    }
                     // Each action path adds its own cost to the due
                     // (`+0x24`): the wander fail bump (+1, 0x1d347), the
                     // move executor (cost/speed_div + 1, 0x1387e), the
@@ -11817,15 +11826,6 @@ impl Game {
     }
 
     fn creature_act(&mut self, i: usize) -> Option<u16> {
-        // A recorded chase pull applies at the chaser's NEXT act (the
-        // oracle's pull lands between actor-8's act and #12's second act
-        // — i.e., at #10's second due, not at phase end).
-        if let Some((pi, pt)) = self.pending_pull {
-            if pi == i {
-                self.pending_pull = None;
-                self.apply_chase_pull(pi, pt);
-            }
-        }
         // The decoded actor-turn order (`041d:0577`, `0x48BD`..`0x49BC`):
         // kind-0x3fe CONTROL children (charmed/confused random steps, handled
         // below through their callback checks) fire first; then a kind-0x414

@@ -1096,17 +1096,27 @@ def main():
             calls = []
             pending = []
 
+            lo, hi = 0, 0x100000
+            if args and args[0].startswith("--caller="):
+                spec = args.pop(0).split("=", 1)[1]
+                lo, hi = (int(v, 0) for v in spec.split(","))
+
             def on_entry(uc, address, size, user):
                 sp = g._reg(UC_X86_REG_SP)
                 ss = g._reg(UC_X86_REG_SS)
                 st = ss * 16 + sp
-                pending.append([g.r16(st + 4), g.r16(st + 6),
+                ret = g.r16(st) + g.r16(st + 2) * 16
+                if not (lo <= ret < hi):
+                    pending.append(None)
+                    return
+                pending.append([ret, g.r16(st + 4), g.r16(st + 6),
                                 g.r16(st + 8), g.r16(st + 10)])
 
             def on_ret(uc, address, size, user):
                 ax = g._reg(UC_X86_REG_AX)
-                a = pending.pop() if pending else ["?"] * 4
-                calls.append((a, ax))
+                a = pending.pop() if pending else None
+                if a is not None:
+                    calls.append((a, ax))
 
             g.uc.hook_add(UC_HOOK_CODE, on_entry, begin=entry, end=entry)
             g.uc.hook_add(UC_HOOK_CODE, on_ret, begin=retpc, end=retpc)
@@ -1118,7 +1128,7 @@ def main():
                 g.run(2_000_000_000)
                 print(f"key {key}: {len(calls)} calls")
                 for a, ax in calls:
-                    print(f"  args {a} -> ax={ax:#06x}")
+                    print(f"  ret {a[0]:#07x} args {a[1:]} -> ax={ax:#06x}")
                 calls.clear()
             return
         elif a == "--trace-fn":
