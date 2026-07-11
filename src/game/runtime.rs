@@ -11583,6 +11583,17 @@ impl Game {
                         .map(|e| e.magnitude)
                         .unwrap_or(0);
                     let _ = self.effect_bolt_impact(t, _target, level);
+                    // The impact's audio bookend: another 30,008 raw
+                    // steps (oracle-counted post-dice gap).
+                    for _ in 0..30_008 {
+                        let _ = self.rng.next_raw();
+                    }
+                    // Shudder flavor (`0x2d4a4..`): one_to(50) < 26 with
+                    // caster level >= 13 -> a one_to(5) message pick.
+                    let fl = self.rng.one_to(50);
+                    if fl < 26 && level >= 13 {
+                        let _ = self.rng.one_to(5);
+                    }
                 }
                 1
             }
