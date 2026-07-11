@@ -53,7 +53,7 @@ def main():
     lockstep = [
         ("boot original to in-game under Unicorn", True),
         ("mapgen grid adjudicated vs real init", True),
-        ("mapgen grid MATCHES real init (0 diff cells)", False),
+        ("mapgen grid MATCHES real init (0 diff cells)", True),
         ("per-turn state-vector differ running", True),
         ("turn-1 creature sweep draw-exact (136/136)", True),
         ("4-move walk: FULL state-exact (pos+rng+35 actors, 5/5 turns)", True),
