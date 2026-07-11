@@ -259,6 +259,46 @@ fn populate_tile(
 /// value `usize::MAX` is cleared when the runtime materializes the events.
 pub const GENERATION_OBJECT_MARKER: usize = usize::MAX;
 
+/// `0d01:172c` (flat `0xE73C`) — the PACK FILLER at star centers and famine
+/// boxes: `count` (>8 -> 1) records; per record the GROUP is `one_to(8)-1`
+/// rerolled until <= 4 or == 7 (`0xe759..0xe76e`), the CATEGORY is
+/// `one_to(sub_0e2ab(group))-1` (`0xe770..0xe77d`), then the `0x17b6`
+/// spawner at `level`; a null record RETRIES the slot (`0xe7a0` dec di);
+/// each success places the record on the tile (`0xaf5:1e4d` — word0 live).
+#[allow(clippy::too_many_arguments)]
+fn pack_fill_draws(
+    map: &mut GameMap,
+    word0_table: &mut [Option<usize>],
+    rng: &mut Rng,
+    level: i16,
+    count: i16,
+    x: i16,
+    y: i16,
+    populate: &mut Vec<PopulateEvent>,
+    kind: u8,
+) {
+    let count = if count > 8 { 1 } else { count };
+    let mem = descriptor_mem();
+    let mut spawned = 0i16;
+    let mut guard = 0;
+    while spawned < count && guard < 256 {
+        guard += 1;
+        let group = loop {
+            let g = rng.one_to(8) as i16 - 1;
+            if g <= 4 || g == 7 {
+                break g;
+            }
+        };
+        let cats = crate::game::parity::sub_0e2ab(mem, group as u16);
+        let cat = (rng.one_to(cats.max(0) as u16) - 1) as i16;
+        if spawn_17b6_draws(rng, group as u16, cat, level) {
+            mark_generation_object(map, word0_table, x, y);
+            populate.push(PopulateEvent { x, y, kind });
+            spawned += 1;
+        }
+    }
+}
+
 fn mark_generation_object(
     map: &mut GameMap,
     word0_table: &mut [Option<usize>],
@@ -371,6 +411,14 @@ fn spawn_17b6_draws(rng: &mut Rng, group: u16, record: i16, level: i16) -> bool 
             for _ in 0..n.min(64) {
                 let _ = rng.one_to(sides);
             }
+        }
+    }
+    if flags_1f & 0x800 != 0 {
+        // `0xea60..0xea9b`: the charge roll_sum(0, flags&0xff, 4) feeding
+        // the kind-0xa attach — count draws of one_to(4).
+        let n = flags_1f & 0xFF;
+        for _ in 0..n.min(64) {
+            let _ = rng.one_to(4);
         }
     }
     // `0xeab2`: groups 4..6 jump to the loop exit (`0xed28`) — no ability
@@ -1016,6 +1064,7 @@ fn thick_tunnel(
     rng: &mut Rng,
     ax: i32,
     ay: i32,
+    depth: u16,
     populate: &mut Vec<PopulateEvent>,
 ) -> bool {
     let mut overlapped = false;
@@ -1030,13 +1079,19 @@ fn thick_tunnel(
         overlapped |= wedge(map, word0_table, rng, ax, ay, dir as i32, length);
         dir = RING[RING[dir] as usize] as usize; // 90° CW
     }
-    // The star's center placement (`0x8B95`: `0d01:172c(cx, cy,
-    // depth/0x14+1, depth)`).
-    populate.push(PopulateEvent {
-        x: ax as i16,
-        y: ay as i16,
-        kind: 1,
-    });
+    // The star's center placement (`0x8B95`): `0d01:172c(level=depth+2,
+    // count=depth/0x14+1, cx, cy)` — the pack fill runs IN-STREAM.
+    pack_fill_draws(
+        map,
+        word0_table,
+        rng,
+        depth as i16 + 2,
+        depth as i16 / 0x14 + 1,
+        ax as i16,
+        ay as i16,
+        populate,
+        1,
+    );
     overlapped
 }
 
@@ -1093,7 +1148,7 @@ fn place_macro_grid_features(
                 // The original's kind jump table ([cs:0x2c38], verified from
                 // the binary): kind 7 -> 0x8b1e (4-armed star) and kind 8 ->
                 // 0x87e9 (small disk) — the previous arms were swapped.
-                7 => thick_tunnel(map, word0_table, rng, ax, ay, populate),
+                7 => thick_tunnel(map, word0_table, rng, ax, ay, depth, populate),
                 8 => feature_disk2(map, word0_table, rng, ax, ay, depth),
                 _ => {
                     // roll 9: `0x987f` monster lair (writes NO terrain — the
@@ -1292,6 +1347,7 @@ pub fn famine_small_box(
     rng: &mut Rng,
     ax: i16,
     ay: i16,
+    depth: u16,
     populate: &mut Vec<PopulateEvent>,
 ) {
     let mut placed = false;
@@ -1324,11 +1380,18 @@ pub fn famine_small_box(
             kind: POPULATE_FAMINE_FALLBACK_27,
         });
     }
-    populate.push(PopulateEvent {
-        x: ax + 3,
-        y: ay + 3,
-        kind: 1, // star center (`0d01:172c`)
-    });
+    // `0xac25..0xac47`: `0d01:172c(level=depth, count=depth/5+1, ax+3, ay+3)`.
+    pack_fill_draws(
+        map,
+        word0_table,
+        rng,
+        depth as i16,
+        depth as i16 / 5 + 1,
+        ax + 3,
+        ay + 3,
+        populate,
+        1,
+    );
 }
 
 /// Translation of the alternate famine box `0xa79d`: iterates
@@ -1390,6 +1453,7 @@ pub fn famine_region_driver(
     map: &mut GameMap,
     word0_table: &mut [Option<usize>],
     rng: &mut Rng,
+    depth: u16,
     populate: &mut Vec<PopulateEvent>,
 ) {
     border_fill(map, word0_table);
@@ -1400,7 +1464,7 @@ pub fn famine_region_driver(
             if rng.one_to(0xa) < 6 && si <= 7 {
                 famine_room_box(map, word0_table, rng, si * 10 + 5, di * 10 + 5, populate);
                 if rng.one_to(0x14) < 8 {
-                    famine_small_box(map, word0_table, rng, si * 10 + 7, di * 10 + 7, populate);
+                    famine_small_box(map, word0_table, rng, si * 10 + 7, di * 10 + 7, depth, populate);
                     if rng.one_to(0x14) < 0xd {
                         famine_small_box(
                             map,
@@ -1408,6 +1472,7 @@ pub fn famine_region_driver(
                             rng,
                             (si + 1) * 10 + 7,
                             di * 10 + 7,
+                            depth,
                             populate,
                         );
                     }
@@ -1417,7 +1482,7 @@ pub fn famine_region_driver(
                     famine_alt_box(map, word0_table, rng, si * 10 + 5, di * 10 + 5, populate);
                 }
                 if rng.one_to(0x14) < 8 {
-                    famine_small_box(map, word0_table, rng, si * 10 + 7, di * 10 + 7, populate);
+                    famine_small_box(map, word0_table, rng, si * 10 + 7, di * 10 + 7, depth, populate);
                 }
             }
             si += 1;
@@ -1458,7 +1523,7 @@ pub fn generate_level(
             famine_paint_code = Some(0xfa);
             fill_grid_wall(map, word0_table);
             fill_all_tiles_terrain_2(map);
-            famine_region_driver(map, word0_table, rng, &mut populate);
+            famine_region_driver(map, word0_table, rng, depth, &mut populate);
         }
         MapgenBranch::RegionSeeds => {
             fill_grid_wall(map, word0_table);
@@ -2056,8 +2121,8 @@ mod histogram_probe {
         // {2:1352, 3:3352, 8:296}; the differ is at 1535 diff cells
         // (from 1899), first stream fork at draw 63 (0xebfd, arg6<0 path).
         if seed == 0x1234 {
-            assert_eq!(counts.get(&2), Some(&1953));
-            assert_eq!(counts.get(&3), Some(&2751));
+            assert_eq!(counts.get(&2), Some(&2346));
+            assert_eq!(counts.get(&3), Some(&2358));
             assert_eq!(counts.get(&8), Some(&296));
         }
     }

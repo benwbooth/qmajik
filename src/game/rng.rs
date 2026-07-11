@@ -63,6 +63,11 @@ impl Rng {
             }
             writeln!(f, "{},{:#010x},{}", limit, self.state(), caller).unwrap();
         }
+        // The original's limit-0 early-out (`0x7a5f..0x7a68`): ax=1 with
+        // NO rand() step — a limit-0 call must not consume a raw draw.
+        if limit == 0 {
+            return 1;
+        }
         one_to_inclusive(limit, self.next_raw())
     }
 }
