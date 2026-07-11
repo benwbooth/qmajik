@@ -845,6 +845,39 @@ def main():
             ax, dxr = g.call_far(flat, fargs, cs=cs)
             print(f"call {flat:#x} cs={cs:#x} args={fargs} -> ax={ax:#06x} dx={dxr:#06x}")
             return
+        elif a == "--watch-cell":
+            # Catch who mutates a map cell: write-watch the 8-byte cell
+            # record at (x,y) across a lockstep run, attributing each
+            # write to its PC.
+            x, y = (int(v, 0) for v in args.pop(0).split(","))
+            keys_arg = args.pop(0)
+            g = boot_to_game(seed=0x1234)
+            g._far_stub(0x0AEA5, lambda gg: None)
+            g._far_stub(0x77EB, lambda gg: None)
+            g._far_stub(0x37899, lambda gg: None)
+            base = grid_flat(g)
+            cell = base + x * 0x190 + y * 8
+            writes = []
+
+            def on_write(uc, access, address, size, value, user):
+                cs = uc.reg_read(UC_X86_REG_CS)
+                ip = uc.reg_read(UC_X86_REG_IP)
+                writes.append((address - cell, cs * 16 + ip, value))
+
+            from unicorn.unicorn_const import UC_HOOK_MEM_WRITE
+            g.uc.hook_add(UC_HOOK_MEM_WRITE, on_write,
+                          begin=cell, end=cell + 7)
+            for key in keys_arg.split(","):
+                if key not in KEY_WORDS:
+                    continue
+                g.push_keys([key])
+                g.idle_polls = 0
+                g.run(2_000_000_000)
+                print(f"key {key}: cell={g.rbytes(cell, 8).hex()} writes:")
+                for off, pc, val in writes:
+                    print(f"  +{off:#04x} @{pc:#07x} <- {val:#x}")
+                writes.clear()
+            return
         elif a == "--watch-due":
             # Decisive due-protocol probe: hook every memory WRITE to one
             # actor's +0x24 due word across a lockstep turn, attributing

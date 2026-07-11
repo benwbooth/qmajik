@@ -11714,6 +11714,12 @@ impl Game {
                             self.actors[i].sched_next = self.actors[i].sched_next.wrapping_add(1);
                         }
                         let done = stepped && self.rng.one_to(100) >= 0x15;
+                        // The original reads the actor's +0x2b/+0x2c LIVE
+                        // after the step (0x1d3ca) — a successful move
+                        // shifts the probe and re-pick origin (the cell
+                        // watch on (59,21) proved no mutation; the stale
+                        // act-start coords were the fork).
+                        let (cx, cy) = (self.actors[i].x as i32, self.actors[i].y as i32);
                         if done {
                             turn_spent = true;
                         } else {
@@ -11769,6 +11775,14 @@ impl Game {
                                                     .map(|c| c.word6);
                                                 floorward = w6 == Some(2);
                                             }
+                                        }
+                                        #[cfg(debug_assertions)]
+                                        if std::env::var("LOCKSTEP_DEBUG").is_ok() {
+                                            eprintln!(
+                                                "re-pick actor={i} dir={seek_dir} dest=({},{}) floorward={floorward}",
+                                                cx + Direction::from_keypad(seek_dir as u8).map(|d| d.map_delta().dx as i32).unwrap_or(0),
+                                                cy + Direction::from_keypad(seek_dir as u8).map(|d| d.map_delta().dy as i32).unwrap_or(0),
+                                            );
                                         }
                                         if floorward {
                                             self.actors[i].child_effects[child_index].magnitude =
