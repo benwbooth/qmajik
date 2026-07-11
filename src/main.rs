@@ -326,6 +326,8 @@ fn run() -> Result<(), Box<dyn Error>> {
                 /// (actors act when it equals the swept subtick; costs
                 /// accumulate into it).
                 sched_due: u16,
+                /// `+0x2f` — activity/behavior state.
+                activity_state: u8,
             }
             // One `effect` sidecar line: a child-effect record from the
             // actor's `+0x08` chain (the creature-AI drivers).
@@ -363,6 +365,7 @@ fn run() -> Result<(), Box<dyn Error>> {
                                 save_stat: f.get(8).copied().unwrap_or(0) as u8,
                                 potency_stat: f.get(9).copied().unwrap_or(0) as u8,
                                 sched_due: f.get(10).copied().unwrap_or(0) as u16,
+                                activity_state: f.get(11).copied().unwrap_or(0) as u8,
                             });
                         }
                     }
@@ -415,6 +418,7 @@ fn run() -> Result<(), Box<dyn Error>> {
                     }
                     game.actors[p].sprite_index = actor.sprite;
                     game.actors[p].sched_next = actor.sched_due;
+                    game.actors[p].activity_state = actor.activity_state;
                     // The sweep base: the player's due-time is the current
                     // subtick when the capture was taken.
                     game.world_tick = actor.sched_due;
@@ -438,6 +442,7 @@ fn run() -> Result<(), Box<dyn Error>> {
                     a.save_stat = actor.save_stat;
                     a.potency_stat = actor.potency_stat;
                     a.sched_next = actor.sched_due;
+                    a.activity_state = actor.activity_state;
                     game.actors.push(a);
                 }
             }

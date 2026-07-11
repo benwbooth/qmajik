@@ -1654,6 +1654,9 @@ pub struct ActorRecord {
     pub state_flags: u8,
     /// Sprite/glyph index for map rendering (`+0x2e`).
     pub sprite_index: u8,
+    /// `+0x2f` — the activity/behavior state byte (the `0x4c8b` awake tail
+    /// checks it against the player's in a compatibility table).
+    pub activity_state: u8,
     /// Status flag byte (`+0x30`).
     pub status_flags: u8,
     /// Hit points; the actor dies when this goes below zero.
@@ -1737,6 +1740,7 @@ impl ActorRecord {
             y,
             state_flags: 0,
             sprite_index: 0x46,
+            activity_state: 0,
             status_flags: 0,
             hit_points: 1,
             max_hit_points: 1,
@@ -10780,7 +10784,20 @@ impl Game {
             self.actors[i].state_flags =
                 (self.actors[i].state_flags & !ACTOR_STATE_ASLEEP) | ACTOR_STATE_AWAKE;
         }
-        wake_now
+        if asleep {
+            return wake_now;
+        }
+        // AWAKE tail (`0x4f28..0x5068`): the activity-state (+0x2f)
+        // compatibility table against the player's, then the LOS probe
+        // (`0x5071`); success acquires the target and returns nonzero,
+        // every other path returns 0 (`0x5068`: xor ax,ax).
+        let a2f = self.actors[i].activity_state;
+        let p2f = self.actors[self.player].activity_state;
+        let compatible = matches!(a2f, 7 | 8 | 4 | 5)
+            || (a2f == 0 && p2f > 5)
+            || (a2f == 6 && p2f < 3)
+            || a2f == 2;
+        compatible && self.actor_line_of_sight_probe(cx, cy, px, py).is_some()
     }
 
     /// One AI step (the shared shell of the wander executor `0x133b0` branch
