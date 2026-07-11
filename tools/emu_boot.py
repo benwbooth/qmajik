@@ -892,6 +892,7 @@ def main():
             snap = args.pop(0)
             keys_arg = args.pop(0)
             out = args.pop(0)
+            end_snap = args.pop(0) if args else None
             g = load_snapshot(snap)
             g._far_stub(0x0AEA5, lambda gg: None)
             g._far_stub(0x77EB, lambda gg: None)
@@ -931,9 +932,18 @@ def main():
                     f'{{"turn":{turn + 1},"key":"{key}","px":{px},"py":{py},"hp":{phdmg},"rng":{rng},"actors":{actors}}}'
                 )
                 print(f"  turn {turn + 1} ({key}): {outcome} player ({px},{py}) rng {rng:#010x}", flush=True)
+                # Kill-proof: persist the vectors and a resumable snapshot
+                # after EVERY turn (snapshot cost ~1s vs ~40s/turn).
+                with open(out, "w") as f:
+                    f.write("\n".join(lines) + "\n")
+                if end_snap:
+                    save_snapshot(g, end_snap)
             with open(out, "w") as f:
                 f.write("\n".join(lines) + "\n")
             print(f"lockstep vectors written to {out}")
+            if end_snap:
+                save_snapshot(g, end_snap)
+                print(f"end-state snapshot saved to {end_snap}")
             return
         elif a == "--watch-cell":
             # Catch who mutates a map cell: write-watch the 8-byte cell
