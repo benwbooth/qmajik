@@ -11563,6 +11563,13 @@ impl Game {
         let cb = self.actors[i].child_effects[effect_index].callback_selector;
         match cb {
             135 if i != _target => {
+                // The cast's sound/animation loop drains the raw generator
+                // (oracle: EXACTLY 30,010 steps between the pick and the
+                // impact dice — per-iteration rand() in the audio effect).
+                // Count oracle-measured; consumer-fn provenance pinned.
+                for _ in 0..30_010 {
+                    let _ = self.rng.next_raw();
+                }
                 let desc = self.actors[i].child_effects[effect_index].kind & 0x7fff;
                 if let Some(t) = actor_status_effect_template_by_descriptor_index(desc as i16) {
                     let level = self.actors[i]
