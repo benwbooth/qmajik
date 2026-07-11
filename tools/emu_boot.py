@@ -833,6 +833,24 @@ def main():
                 f.write("\n".join(lines) + "\n")
             print(f"lockstep vectors written to {out}")
             return
+        elif a == "--call":
+            # Generic in-state call: boot to in-game, call any far function
+            # with word args, print AX/DX. Also dumps a cell's 8 bytes when
+            # the target looks like a coordinate probe (--dump-cell x,y).
+            spec = args.pop(0).split(",")
+            flat, cs = int(spec[0], 0), int(spec[1], 0)
+            fargs = [int(v, 0) for v in spec[2:]]
+            g = boot_to_game(seed=0x1234)
+            ax, dxr = g.call_far(flat, fargs, cs=cs)
+            print(f"call {flat:#x} cs={cs:#x} args={fargs} -> ax={ax:#06x} dx={dxr:#06x}")
+            return
+        elif a == "--dump-cell":
+            x, y = (int(v, 0) for v in args.pop(0).split(","))
+            g = boot_to_game(seed=0x1234)
+            base = grid_flat(g)
+            cell = base + x * 0x190 + y * 8
+            print(f"cell({x},{y}) bytes: {g.rbytes(cell, 8).hex()}")
+            return
         elif a == "--call-probe":
             # Surgical single-function lockstep: boot to in-game, call the
             # REAL 0x5071 perception probe with the given (sx,sy,dx,dy) and
