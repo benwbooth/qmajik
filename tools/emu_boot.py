@@ -869,6 +869,9 @@ def main():
                           begin=due_addr, end=due_addr + 1)
             g.uc.hook_add(UC_HOOK_MEM_WRITE, on_write,
                           begin=node_arg + 0x2b, end=node_arg + 0x2c)
+            # +0x2d state flags (wake/asleep transitions)
+            g.uc.hook_add(UC_HOOK_MEM_WRITE, on_write,
+                          begin=node_arg + 0x2d, end=node_arg + 0x2d)
             for key in keys_arg.split(","):
                 if key not in KEY_WORDS:
                     continue

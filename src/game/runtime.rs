@@ -11003,12 +11003,13 @@ impl Game {
         match self.actor_at(dest_x, dest_y) {
             Some(occ) if occ != self.player => {
                 if self.rng.one_to(10) < 7 {
-                    let old_2d = self.actors[i].state_flags;
-                    self.actors[i].state_flags =
+                    // 0x33709 (mode-1 flag setter) acts on the BUMPED
+                    // OCCUPANT, not the mover — the +0x2d watch on
+                    // 0x73ea6 caught its wake (0x33729/0x3372e/0x33733
+                    // writes) when a neighbor stepped into it.
+                    let old_2d = self.actors[occ].state_flags;
+                    self.actors[occ].state_flags =
                         (old_2d | ACTOR_STATE_AWAKE) & !(0x04 | ACTOR_STATE_ASLEEP);
-                    // 0x33709 is a pure +0x2d flag setter (verified: its tail
-                    // returns 0 without touching the target pair).
-                    let _ = occ;
                     if old_2d & 0x04 != 0 && self.actors[i].hit_points >= 0 {
                         self.asleep_perception_probe(i, target, px, py, cx, cy);
                     }
