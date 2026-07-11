@@ -10784,18 +10784,29 @@ impl Game {
             return false;
         }
         let asleep = self.actors[i].state_flags & ACTOR_STATE_ASLEEP != 0;
-        let wake = plan_asleep_wake_attempt(asleep, dist_sq, self.rng.one_to(0x28));
+        // The branch CHECKS are asleep-independent (0x4c8b rolls and
+        // compares before consulting +0x2d&2); pass `true` so the plan
+        // evaluates them, and use `asleep` only for the state mutation.
+        let wake = plan_asleep_wake_attempt(true, dist_sq, self.rng.one_to(0x28));
         let wake_now = match wake {
             AsleepWakeAttempt::RandomNear => true,
             AsleepWakeAttempt::CloseLos => self.line_of_sight(px, py, cx, cy),
             AsleepWakeAttempt::None => false,
         };
-        if wake_now {
+        if wake_now && asleep {
             self.actors[i].state_flags =
                 (self.actors[i].state_flags & !ACTOR_STATE_ASLEEP) | ACTOR_STATE_AWAKE;
         }
         if asleep {
             return wake_now;
+        }
+        // The roll-check branches (RandomNear / CloseLos regions) are taken
+        // regardless of asleep — an AWAKE actor passing them returns nonzero
+        // (actor#10's no-re-pick proves it); the asleep bit only picks the
+        // wake side effects. Recompute the branch with the same roll result
+        // semantics.
+        if wake_now {
+            return true;
         }
         // AWAKE tail (`0x4f28..0x5068`): the activity-state (+0x2f)
         // compatibility table against the player's, then the LOS probe
@@ -10837,7 +10848,8 @@ impl Game {
                     let old_2d = self.actors[i].state_flags;
                     self.actors[i].state_flags =
                         (old_2d | ACTOR_STATE_AWAKE) & !(0x04 | ACTOR_STATE_ASLEEP);
-                    self.actors[i].target_acquired = true; // 0x33709 tail sets the pair
+                    // 0x33709 is a pure +0x2d flag setter (verified: its tail
+                    // returns 0 without touching the target pair).
                     let _ = occ;
                     if old_2d & 0x04 != 0 && self.actors[i].hit_points >= 0 {
                         self.asleep_perception_probe(i, target, px, py, cx, cy);
