@@ -690,6 +690,41 @@ def ax_keep_ah(ah, al):
     return ((ah & 0xFF) << 8) | (al & 0xFF)
 
 
+X86_REGS = [UC_X86_REG_AX, UC_X86_REG_BX, UC_X86_REG_CX, UC_X86_REG_DX,
+            UC_X86_REG_SI, UC_X86_REG_DI, UC_X86_REG_BP, UC_X86_REG_SP,
+            UC_X86_REG_IP, UC_X86_REG_CS, UC_X86_REG_DS, UC_X86_REG_ES,
+            UC_X86_REG_SS, UC_X86_REG_EFLAGS]
+
+
+def save_snapshot(g, path):
+    """Persist a booted game: full 1.1MB memory + registers + harness
+    counters. Restoring skips the multi-minute DOS boot for every capture."""
+    import pickle
+    state = {
+        "mem": bytes(g.uc.mem_read(0, MEM_SIZE)),
+        "regs": [g.uc.reg_read(r) for r in X86_REGS],
+        "py": {k: getattr(g, k) for k in
+               ("idle_polls", "insn_count", "ticks", "tick_reads",
+                "tick_frac", "keys", "in_game", "mapgen_seed")
+               if hasattr(g, k)},
+    }
+    with open(path, "wb") as f:
+        pickle.dump(state, f, protocol=4)
+
+
+def load_snapshot(path):
+    import pickle
+    with open(path, "rb") as f:
+        state = pickle.load(f)
+    g = BootedGame()
+    g.uc.mem_write(0, state["mem"])
+    for r, v in zip(X86_REGS, state["regs"]):
+        g.uc.reg_write(r, v)
+    for k, v in state["py"].items():
+        setattr(g, k, v)
+    return g
+
+
 def boot_to_game(seed=None, max_stages=40, stage_insns=400_000_000):
     """Boot to the in-game state: feed 's' at every input wait; when `seed` is
     given, (re)write the RNG dword at each pre-game wait so level generation
@@ -844,6 +879,61 @@ def main():
             g = boot_to_game(seed=0x1234)
             ax, dxr = g.call_far(flat, fargs, cs=cs)
             print(f"call {flat:#x} cs={cs:#x} args={fargs} -> ax={ax:#06x} dx={dxr:#06x}")
+            return
+        elif a == "--snapshot":
+            # Boot to in-game once and persist the state; later runs restore
+            # in seconds (--lockstep-from) instead of re-booting.
+            out = args.pop(0)
+            g = boot_to_game(seed=0x1234)
+            save_snapshot(g, out)
+            print(f"snapshot saved to {out}")
+            return
+        elif a == "--lockstep-from":
+            snap = args.pop(0)
+            keys_arg = args.pop(0)
+            out = args.pop(0)
+            g = load_snapshot(snap)
+            g._far_stub(0x0AEA5, lambda gg: None)
+            g._far_stub(0x77EB, lambda gg: None)
+            g._far_stub(0x37899, lambda gg: None)
+            lines = []
+
+            def vector():
+                player = g.r16(0x40570 + 0x143) + g.r16(0x40570 + 0x145) * 16
+                actors = []
+                node = g.r16(0x40570 + 0x13F) + g.r16(0x40570 + 0x141) * 16
+                hops = 0
+                px = py = phdmg = 0
+                out_actors = []
+                while 0 < node < 0x100000 - 0x40 and hops < 512:
+                    hops += 1
+                    rec = g.rbytes(node, 0x40)
+                    x, y = rec[0x2B], rec[0x2C]
+                    hp = int.from_bytes(rec[0x10:0x12], "little", signed=True)
+                    due = int.from_bytes(rec[0x24:0x26], "little")
+                    out_actors.append([x, y, hp, due])
+                    if node == player:
+                        px, py, phdmg = x, y, hp
+                    node = g.r16(node) + g.r16(node + 2) * 16
+                rng = g.r16(0x53402) << 16 | g.r16(0x53400)
+                return px, py, phdmg, rng, out_actors
+
+            px, py, phdmg, rng, actors = vector()
+            lines.append(
+                f'{{"turn":0,"key":"-","px":{px},"py":{py},"hp":{phdmg},"rng":{rng},"actors":{actors}}}'
+            )
+            for turn, key in enumerate(k for k in keys_arg.split(",") if k in KEY_WORDS):
+                g.push_keys([key])
+                g.idle_polls = 0
+                outcome = g.run(2_000_000_000)
+                px, py, phdmg, rng, actors = vector()
+                lines.append(
+                    f'{{"turn":{turn + 1},"key":"{key}","px":{px},"py":{py},"hp":{phdmg},"rng":{rng},"actors":{actors}}}'
+                )
+                print(f"  turn {turn + 1} ({key}): {outcome} player ({px},{py}) rng {rng:#010x}", flush=True)
+            with open(out, "w") as f:
+                f.write("\n".join(lines) + "\n")
+            print(f"lockstep vectors written to {out}")
             return
         elif a == "--watch-cell":
             # Catch who mutates a map cell: write-watch the 8-byte cell
