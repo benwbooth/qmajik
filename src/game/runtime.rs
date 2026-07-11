@@ -11490,7 +11490,7 @@ impl Game {
                 .iter()
                 .map(|&e| self.actors[i].child_effects[e].callback_selector)
                 .collect();
-            eprintln!("candidates actor={i} mask-cbs={cbs:?}");
+            eprintln!("candidates actor={i} mask={mask:#x} mask-cbs={cbs:?}");
         }
         let count = candidates.len() as u16;
         let mut used = vec![false; candidates.len()];
