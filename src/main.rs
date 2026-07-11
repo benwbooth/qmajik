@@ -557,6 +557,7 @@ fn run() -> Result<(), Box<dyn Error>> {
                     if actor.descriptor_current_hp > 0 {
                         a.hit_points = actor.descriptor_current_hp as i16
                             - actor.damage_taken.max(0);
+                        a.max_hit_points = actor.descriptor_max_hp as i16;
                     }
                     a.pursuit_range_class = actor.pursuit_range_class;
                     a.tactics_loadout_present = actor.has_loadout;

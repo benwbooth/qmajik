@@ -1028,6 +1028,9 @@ def main():
             # +0x30 status flags (pull/off-balance bits)
             g.uc.hook_add(UC_HOOK_MEM_WRITE, on_write,
                           begin=node_arg + 0x30, end=node_arg + 0x30)
+            # +0x10/+0x12 target pair (acquire lifecycle)
+            g.uc.hook_add(UC_HOOK_MEM_WRITE, on_write,
+                          begin=node_arg + 0x10, end=node_arg + 0x13)
             for key in keys_arg.split(","):
                 if key not in KEY_WORDS:
                     continue
