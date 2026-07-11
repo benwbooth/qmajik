@@ -4271,6 +4271,122 @@ PLAYER_GATES = {
     0x2f267: (0x2f2a0, "raw"),
 }
 
+# Unified expression/predicate gates: run (or raw-position) to the key
+# instruction, inject the fuzzed value at the live operand, execute the
+# REAL instructions. Predicates classify the branch against PCs calibrated
+# with model-1/model-0 inputs; values read AX after the expression.
+# (kind, stop_pc, op_kind, op_arg, steps, cs_or_raw, input_key)
+GEN_GATES = {
+    ("tile map row offset", 0xbc21): ("value", 0xbc78, "ax", 0x0, 2, 0xaf5, "row"),
+    ("tile map row offset", 0x1c835): ("value", 0x1c84a, "ax", 0x0, 2, None, "row"),
+    ("tile map row offset", 0x1e4e9): ("value", 0x1e503, "ax", 0x0, 2, 0x1de8, "row"),
+    ("tile map row offset", 0x2e984): ("value", 0x2e9a4, "ax", 0x0, 2, None, "row"),
+    ("tile map row offset", 0x2ecc0): ("value", 0x2ecd6, "ax", 0x0, 2, None, "row"),
+    ("tile map row offset", 0x305ce): ("value", 0x305e4, "ax", 0x0, 2, None, "row"),
+    ("tile map row offset", 0x30769): ("value", 0x3077f, "ax", 0x0, 2, None, "row"),
+    ("tile map row offset", 0x27eec): ("value", 0x27f02, "ax", 0x0, 2, 0x254c, "row"),
+    ("tile map row offset", 0x3120a): ("value", 0x31220, "ax", 0x0, 2, None, "row"),
+    ("item type clear high bit", 0x1fbb8): ("value", 0x1fbf1, "ax", 0x0, 1, None, "item_type"),
+    ("item type clear high bit", 0x20071): ("value", 0x2008c, "ax", 0x0, 1, 0x1de8, "item_type"),
+    ("item type clear high bit", 0x20fef): ("value", 0x21009, "ax", 0x0, 1, None, "item_type"),
+    ("display mode is two", 0x1293a): ("pred", 0x1294a, "esg", 0x971, 2, 0x127b, "mode"),
+    ("display mode is two", 0x37f71): ("pred", 0x37f7d, "dsg", 0x971, 2, 0x3625, "mode"),
+    ("display mode is two", 0x380b8): ("pred", 0x380c4, "dsg", 0x971, 2, 0x3625, "mode"),
+    ("display mode is two", 0x12a74): ("pred", 0x12a84, "esg", 0x971, 2, 0x127b, "mode"),
+    ("terrain code is two", 0x8448): ("pred", 0x8482, "esbx", 0x6, 2, "raw", "word6"),
+    ("terrain code is two", 0x2354d): ("pred", 0x2357e, "esbx", 0x6, 2, None, "word6"),
+    ("terrain code is eight", 0xc6ab): ("pred", 0xc6b1, "esbx", 0x6, 2, "raw", "word6"),
+    ("terrain code is eight", 0xc6d3): ("pred", 0xc6db, "esbx", 0x6, 2, "raw", "word6"),
+    ("terrain code is eight", 0xd058): ("pred", 0xd05e, "esbx", 0x6, 2, "raw", "word6"),
+    ("terrain code is three", 0xd058): ("pred", 0xd085, "esbx", 0x6, 2, "raw", "word6"),
+    ("word not sentinel 80", 0x2bea9): ("pred", 0x2beb9, "esbx", 0x10, 2, None, "word"),
+    ("word not sentinel 80", 0x2d051): ("pred", 0x2d062, "esbx", 0xc, 2, None, "word"),
+    ("word not sentinel 80", 0x2d73f): ("pred", 0x2d750, "esbx", 0x10, 2, None, "word"),
+    ("word not sentinel 80", 0x301e7): ("pred", 0x301f8, "esbx", 0xc, 2, None, "word"),
+    ("key gt escape continues", 0x5e06): ("pred", 0x5e3a, "ax", 0x0, 2, 0x41d, "key"),
+    ("dialog ready flag", 0x12c03): ("pred", 0x12c11, "dsg", 0xec4, 2, 0x127b, "flag"),
+    ("dialog ready flag", 0x1301f): ("pred", 0x13032, "dsg", 0xec4, 2, 0x127b, "flag"),
+    ("dialog ready flag", 0x1bd88): ("pred", 0x1bd9b, "esg", 0xec4, 2, 0x1bbc, "flag"),
+}
+
+_GEN_CAL = {}
+
+
+def gen_gate_original(fam, entry, model_fn, sample_gen):
+    kind, stop, opk, oparg, steps, cs, key = GEN_GATES[(fam, entry)]
+
+    def position(orc, value):
+        from unicorn.x86_const import (
+            UC_X86_REG_AX, UC_X86_REG_BX, UC_X86_REG_ES, UC_X86_REG_DS,
+            UC_X86_REG_CS, UC_X86_REG_IP,
+        )
+        orc.reset()
+        orc.zero(FARPTR_REC, 0x60)
+        rec_off, rec_seg = FARPTR_REC & 0xF, FARPTR_REC >> 4
+        if cs == "raw":
+            orc.uc.reg_write(UC_X86_REG_ES, rec_seg)
+            orc.uc.reg_write(UC_X86_REG_BX, rec_off)
+            orc.uc.reg_write(UC_X86_REG_CS, (stop >> 4) & 0xFFFF)
+            orc.uc.reg_write(UC_X86_REG_IP, stop & 0xF)
+        else:
+            orc.w16(0x40570 + 0x143, rec_off)
+            orc.w16(0x40570 + 0x145, rec_seg)
+            reached = orc.call_far_to(entry, stop,
+                                      [rec_off, rec_seg, rec_off, rec_seg, 0, 0],
+                                      cs=cs)
+            if not reached:
+                # Coordinate-arg fns bounds-check the args: retry with a
+                # small in-range pair.
+                orc.reset()
+                orc.zero(FARPTR_REC, 0x60)
+                assert orc.call_far_to(entry, stop, [1, 1, 0, 0, 0, 0], cs=cs)
+        v = value & 0xFFFF
+        if opk == "ax":
+            orc.uc.reg_write(UC_X86_REG_AX, v)
+        elif opk == "esbx":
+            orc.w16(orc.reg(UC_X86_REG_ES) * 16
+                    + ((orc.reg(UC_X86_REG_BX) + oparg) & 0xFFFF), v)
+        elif opk == "esg":
+            orc.w16(orc.reg(UC_X86_REG_ES) * 16 + oparg, v)
+        elif opk == "dsg":
+            orc.w16(orc.reg(UC_X86_REG_DS) * 16 + oparg, v)
+        orc.step(steps)
+
+    def run(orc, inp):
+        from unicorn.x86_const import UC_X86_REG_AX
+        if kind == "value":
+            position(orc, inp[key])
+            return [orc.reg(UC_X86_REG_AX)]
+        cal = _GEN_CAL.get((fam, entry))
+        if cal is None:
+            lcg = LCG(0xBEEF)
+            v1 = v0 = None
+            for _ in range(200):
+                cand = sample_gen(lcg)
+                r = model_fn(None, cand)[0]
+                if r == 1 and v1 is None:
+                    v1 = cand[key]
+                if r == 0 and v0 is None:
+                    v0 = cand[key]
+                if v1 is not None and v0 is not None:
+                    break
+            assert v1 is not None and v0 is not None
+            position(orc, v1)
+            pc1 = orc.pc()
+            position(orc, v0)
+            pc0 = orc.pc()
+            assert pc1 != pc0, (fam, hex(entry))
+            cal = (pc1, pc0)
+            _GEN_CAL[(fam, entry)] = cal
+        pc1, pc0 = cal
+        position(orc, inp[key])
+        got = orc.pc()
+        assert got in (pc1, pc0), (fam, hex(entry), hex(got))
+        return [1 if got == pc1 else 0]
+
+    return run
+
+
 _PLAYER_CAL = {}
 
 
@@ -10622,8 +10738,7 @@ DESCRIPTORS = [
         "port_fn": "display_mode_is_two",
         "gen": mode_two_gen,
         "port_args": lambda inp: [inp["mode"] & 0xFFFF],
-        "run_original": mode_two_original,
-        "model": True,
+        "run_original": gen_gate_original("display mode is two", 0x1293a, mode_two_original, mode_two_gen),
     },
     {
         "name": "teleport candidate far enough (0x25193)",
@@ -10974,8 +11089,7 @@ DESCRIPTORS = [
         "port_fn": "key_gt_escape_continues",
         "gen": key_gt_esc_gen,
         "port_args": lambda inp: [inp["key"] & 0xFFFF],
-        "run_original": key_gt_esc_original,
-        "model": True,
+        "run_original": gen_gate_original("key gt escape continues", 0x5e06, key_gt_esc_original, key_gt_esc_gen),
     },
     {
         "name": "ui y scaled (0x37343)",
@@ -10998,16 +11112,14 @@ DESCRIPTORS = [
         "port_fn": "display_mode_is_two",
         "gen": mode_two_gen,
         "port_args": lambda inp: [inp["mode"] & 0xFFFF],
-        "run_original": mode_two_original,
-        "model": True,
+        "run_original": gen_gate_original("display mode is two", 0x37f71, mode_two_original, mode_two_gen),
     },
     {
         "name": "display mode is two (0x380b8)",
         "port_fn": "display_mode_is_two",
         "gen": mode_two_gen,
         "port_args": lambda inp: [inp["mode"] & 0xFFFF],
-        "run_original": mode_two_original,
-        "model": True,
+        "run_original": gen_gate_original("display mode is two", 0x380b8, mode_two_original, mode_two_gen),
     },
     {
         "name": "ui panel flag nonzero (0x0757e)",
@@ -11105,8 +11217,7 @@ DESCRIPTORS = [
         "port_fn": "display_mode_is_two",
         "gen": mode_two_gen,
         "port_args": lambda inp: [inp["mode"] & 0xFFFF],
-        "run_original": mode_two_original,
-        "model": True,
+        "run_original": gen_gate_original("display mode is two", 0x12a74, mode_two_original, mode_two_gen),
     },
     {
         "name": "actor is hidden (0x10ecb)",
@@ -11505,8 +11616,7 @@ DESCRIPTORS = [
         "port_fn": "plan_tile_map_row_offset",
         "gen": tile_row_gen,
         "port_args": lambda inp: [inp["row"] & 0xFFFF],
-        "run_original": tile_map_row_original,
-        "model": True,
+        "run_original": gen_gate_original("tile map row offset", 0xbc21, tile_map_row_original, tile_row_gen),
     },
     {
         "name": "clamp depth 1 to 30 (0x0e7c6)",
@@ -11553,16 +11663,14 @@ DESCRIPTORS = [
         "port_fn": "dialog_ready_flag_nonzero",
         "gen": dialog_ready_gen,
         "port_args": lambda inp: [inp["flag"] & 0xFFFF],
-        "run_original": dialog_ready_original,
-        "model": True,
+        "run_original": gen_gate_original("dialog ready flag", 0x12c03, dialog_ready_original, dialog_ready_gen),
     },
     {
         "name": "dialog ready flag (0x1301f)",
         "port_fn": "dialog_ready_flag_nonzero",
         "gen": dialog_ready_gen,
         "port_args": lambda inp: [inp["flag"] & 0xFFFF],
-        "run_original": dialog_ready_original,
-        "model": True,
+        "run_original": gen_gate_original("dialog ready flag", 0x1301f, dialog_ready_original, dialog_ready_gen),
     },
     {
         "name": "service flag bits3_4 (0x17368)",
@@ -11578,32 +11686,28 @@ DESCRIPTORS = [
         "port_fn": "terrain_code_is_two",
         "gen": terrain2_gen,
         "port_args": lambda inp: [inp["word6"] & 0xFFFF],
-        "run_original": terrain2_original,
-        "model": True,
+        "run_original": gen_gate_original("terrain code is two", 0x8448, terrain2_original, terrain2_gen),
     },
     {
         "name": "terrain code is eight (0x0c6ab)",
         "port_fn": "terrain_code_is_eight",
         "gen": terrain8_gen,
         "port_args": lambda inp: [inp["word6"] & 0xFFFF],
-        "run_original": terrain8_original,
-        "model": True,
+        "run_original": gen_gate_original("terrain code is eight", 0xc6ab, terrain8_original, terrain8_gen),
     },
     {
         "name": "terrain code is eight (0x0c6d3)",
         "port_fn": "terrain_code_is_eight",
         "gen": terrain8_gen,
         "port_args": lambda inp: [inp["word6"] & 0xFFFF],
-        "run_original": terrain8_original,
-        "model": True,
+        "run_original": gen_gate_original("terrain code is eight", 0xc6d3, terrain8_original, terrain8_gen),
     },
     {
         "name": "terrain code is eight (0x0d058)",
         "port_fn": "terrain_code_is_eight",
         "gen": terrain8_gen,
         "port_args": lambda inp: [inp["word6"] & 0xFFFF],
-        "run_original": terrain8_original,
-        "model": True,
+        "run_original": gen_gate_original("terrain code is eight", 0xd058, terrain8_original, terrain8_gen),
     },
     {
         "name": "far ptr nonzero (0x0d25c)",
@@ -11676,8 +11780,7 @@ DESCRIPTORS = [
         "port_fn": "dialog_ready_flag_nonzero",
         "gen": dialog_ready_gen,
         "port_args": lambda inp: [inp["flag"] & 0xFFFF],
-        "run_original": dialog_ready_original,
-        "model": True,
+        "run_original": gen_gate_original("dialog ready flag", 0x1bd88, dialog_ready_original, dialog_ready_gen),
     },
     {
         "name": "key gt escape continues (0x1e0e4)",
@@ -11718,8 +11821,7 @@ DESCRIPTORS = [
         "port_fn": "terrain_code_is_two",
         "gen": terrain2_gen,
         "port_args": lambda inp: [inp["word6"] & 0xFFFF],
-        "run_original": terrain2_original,
-        "model": True,
+        "run_original": gen_gate_original("terrain code is two", 0x2354d, terrain2_original, terrain2_gen),
     },
     {
         "name": "actor is current player (0x24dfc)",
@@ -11788,8 +11890,7 @@ DESCRIPTORS = [
         "port_fn": "terrain_code_is_three",
         "gen": terrain3_gen,
         "port_args": lambda inp: [inp["word6"] & 0xFFFF],
-        "run_original": terrain3_original,
-        "model": True,
+        "run_original": gen_gate_original("terrain code is three", 0xd058, terrain3_original, terrain3_gen),
     },
 
     {
@@ -12108,16 +12209,14 @@ DESCRIPTORS = [
         "port_fn": "plan_tile_map_row_offset",
         "gen": tile_row_gen,
         "port_args": lambda inp: [inp["row"] & 0xFFFF],
-        "run_original": tile_map_row_original,
-        "model": True,
+        "run_original": gen_gate_original("tile map row offset", 0x1c835, tile_map_row_original, tile_row_gen),
     },
     {
         "name": "tile map row offset (0x1e4e9)",
         "port_fn": "plan_tile_map_row_offset",
         "gen": tile_row_gen,
         "port_args": lambda inp: [inp["row"] & 0xFFFF],
-        "run_original": tile_map_row_original,
-        "model": True,
+        "run_original": gen_gate_original("tile map row offset", 0x1e4e9, tile_map_row_original, tile_row_gen),
     },
     {
         "name": "delta sign unit (0x1f531)",
@@ -12140,8 +12239,7 @@ DESCRIPTORS = [
         "port_fn": "item_type_clear_high_bit",
         "gen": item_clear_hi_gen,
         "port_args": lambda inp: [inp["item_type"] & 0xFFFF],
-        "run_original": item_clear_hi_original,
-        "model": True,
+        "run_original": gen_gate_original("item type clear high bit", 0x1fbb8, item_clear_hi_original, item_clear_hi_gen),
     },
     {
         "name": "tile flag bit1 (0x20071)",
@@ -12156,8 +12254,7 @@ DESCRIPTORS = [
         "port_fn": "item_type_clear_high_bit",
         "gen": item_clear_hi_gen,
         "port_args": lambda inp: [inp["item_type"] & 0xFFFF],
-        "run_original": item_clear_hi_original,
-        "model": True,
+        "run_original": gen_gate_original("item type clear high bit", 0x20071, item_clear_hi_original, item_clear_hi_gen),
     },
     {
         "name": "arg is four (0x20cee)",
@@ -12224,8 +12321,7 @@ DESCRIPTORS = [
         "port_fn": "item_type_clear_high_bit",
         "gen": item_clear_hi_gen,
         "port_args": lambda inp: [inp["item_type"] & 0xFFFF],
-        "run_original": item_clear_hi_original,
-        "model": True,
+        "run_original": gen_gate_original("item type clear high bit", 0x20fef, item_clear_hi_original, item_clear_hi_gen),
     },
     {
         "name": "actor is current player (0x23249)",
@@ -12276,8 +12372,7 @@ DESCRIPTORS = [
         "port_fn": "word_not_sentinel_80",
         "gen": word_not80_gen,
         "port_args": lambda inp: [inp["word"] & 0xFFFF],
-        "run_original": word_not80_original,
-        "model": True,
+        "run_original": gen_gate_original("word not sentinel 80", 0x2bea9, word_not80_original, word_not80_gen),
     },
     {
         "name": "effect roll lt4 from ten (0x2bea9)",
@@ -12292,8 +12387,7 @@ DESCRIPTORS = [
         "port_fn": "word_not_sentinel_80",
         "gen": word_not80_gen,
         "port_args": lambda inp: [inp["word"] & 0xFFFF],
-        "run_original": word_not80_original,
-        "model": True,
+        "run_original": gen_gate_original("word not sentinel 80", 0x2d051, word_not80_original, word_not80_gen),
     },
     {
         "name": "effect roll ge2 (0x2d051)",
@@ -12308,8 +12402,7 @@ DESCRIPTORS = [
         "port_fn": "word_not_sentinel_80",
         "gen": word_not80_gen,
         "port_args": lambda inp: [inp["word"] & 0xFFFF],
-        "run_original": word_not80_original,
-        "model": True,
+        "run_original": gen_gate_original("word not sentinel 80", 0x2d73f, word_not80_original, word_not80_gen),
     },
     {
         "name": "byte is zero (0x2d73f)",
@@ -12344,8 +12437,7 @@ DESCRIPTORS = [
         "port_fn": "word_not_sentinel_80",
         "gen": word_not80_gen,
         "port_args": lambda inp: [inp["word"] & 0xFFFF],
-        "run_original": word_not80_original,
-        "model": True,
+        "run_original": gen_gate_original("word not sentinel 80", 0x301e7, word_not80_original, word_not80_gen),
     },
     {
         "name": "linked type is eleven (0x32991)",
@@ -12417,8 +12509,7 @@ DESCRIPTORS = [
         "port_fn": "plan_tile_map_row_offset",
         "gen": tile_row_gen,
         "port_args": lambda inp: [inp["row"] & 0xFFFF],
-        "run_original": tile_map_row_original,
-        "model": True,
+        "run_original": gen_gate_original("tile map row offset", 0x2e984, tile_map_row_original, tile_row_gen),
     },
     {
         "name": "record flag bit4 (0x2e984)",
@@ -12433,16 +12524,14 @@ DESCRIPTORS = [
         "port_fn": "plan_tile_map_row_offset",
         "gen": tile_row_gen,
         "port_args": lambda inp: [inp["row"] & 0xFFFF],
-        "run_original": tile_map_row_original,
-        "model": True,
+        "run_original": gen_gate_original("tile map row offset", 0x2ecc0, tile_map_row_original, tile_row_gen),
     },
     {
         "name": "tile map row offset (0x305ce)",
         "port_fn": "plan_tile_map_row_offset",
         "gen": tile_row_gen,
         "port_args": lambda inp: [inp["row"] & 0xFFFF],
-        "run_original": tile_map_row_original,
-        "model": True,
+        "run_original": gen_gate_original("tile map row offset", 0x305ce, tile_map_row_original, tile_row_gen),
     },
     {
         "name": "far ptr nonzero (0x305ce)",
@@ -12457,8 +12546,7 @@ DESCRIPTORS = [
         "port_fn": "plan_tile_map_row_offset",
         "gen": tile_row_gen,
         "port_args": lambda inp: [inp["row"] & 0xFFFF],
-        "run_original": tile_map_row_original,
-        "model": True,
+        "run_original": gen_gate_original("tile map row offset", 0x30769, tile_map_row_original, tile_row_gen),
     },
     {
         "name": "item type is 804f (0x3094c)",
@@ -12594,8 +12682,7 @@ DESCRIPTORS = [
         "port_fn": "plan_tile_map_row_offset",
         "gen": tile_row_gen,
         "port_args": lambda inp: [inp["row"] & 0xFFFF],
-        "run_original": tile_map_row_original,
-        "model": True,
+        "run_original": gen_gate_original("tile map row offset", 0x27eec, tile_map_row_original, tile_row_gen),
     },
     {
         "name": "word is nonzero (0x2911e)",
@@ -12642,8 +12729,7 @@ DESCRIPTORS = [
         "port_fn": "plan_tile_map_row_offset",
         "gen": tile_row_gen,
         "port_args": lambda inp: [inp["row"] & 0xFFFF],
-        "run_original": tile_map_row_original,
-        "model": True,
+        "run_original": gen_gate_original("tile map row offset", 0x3120a, tile_map_row_original, tile_row_gen),
     },
     {
         "name": "far ptr nonzero (0x3120a)",
