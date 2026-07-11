@@ -1047,6 +1047,19 @@ impl Session {
                 }
                 self.drain_sound_effects(Vec::new())
             }
+            CastPromptPayload::SummonFill {
+                callback,
+                cast_level,
+                target,
+            } => {
+                let outcome = self.game.apply_summon_fill(callback, cast_level, target);
+                self.status = outcome.message;
+                self.stage = Stage::Play;
+                if self.game.player().hit_points <= 0 {
+                    self.enter_death();
+                }
+                self.drain_sound_effects(Vec::new())
+            }
             CastPromptPayload::Bolt {
                 descriptor_index,
                 cast_level,

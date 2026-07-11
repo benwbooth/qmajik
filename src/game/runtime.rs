@@ -1486,6 +1486,13 @@ pub enum CastPromptPayload {
         cast_level: i16,
         target: usize,
     },
+    /// A summon-fill aim: the monster the crosshair picked (`0x123fb`
+    /// player head — the pack spawns around it and inherits it as target).
+    SummonFill {
+        callback: u16,
+        cast_level: i16,
+        target: usize,
+    },
     /// A cloud/area landing point: the actor's tile the crosshair aimed at.
     Area {
         descriptor_index: u16,
@@ -3377,6 +3384,23 @@ impl Game {
                 }
             }
         }
+        // cb88/cb170 summon fills aim the crosshair at a MONSTER — the
+        // `0x123fb` player head reads the picked cell's actor slot and
+        // aborts with 'no monster there!' (`DS:0x43e5`) on an empty cell;
+        // the option list only offers occupied cells, so the empty pick
+        // maps to the no-visible-monster case.
+        if matches!(descriptor.effect_callback_selector, 88 | 170) {
+            self.queued_status_messages.push(message);
+            match self.summon_fill_prompt(descriptor.effect_callback_selector, cast_level) {
+                Some(prompt) => return CastCommandStep::Prompt(prompt),
+                None => {
+                    self.creature_turns(1);
+                    return CastCommandStep::Blocked(CommandOutcome::blocked(
+                        "no monster there!",
+                    ));
+                }
+            }
+        }
         // cb135 bolts and cb137 lines aim the crosshair at completion
         // (`0x1F0DB`/`0x1F3E5`); the projectile flies from the caster — a bolt
         // strikes the first blocker, a line applies its effect at every tile
@@ -5124,8 +5148,6 @@ impl Game {
             35 => self.effect_spell_bolt(die, m), // cb35 elemental bolt
             36 => self.effect_spell_hex(die, m),  // cb36 hex/curse
             84 => self.effect_spell_steal(),      // cb84 thief steal
-            88 => self.effect_spell_summon(m, 3), // cb88 undead → skeletons
-            170 => self.effect_spell_summon(m, 2), // cb170 beasts → rats
             45 => {
                 // cb45 EXACT (static read `0x2C359`): damage =
                 // mag - mag/4 - 1 (10->7, 20->14, 30->22, all three
@@ -5908,55 +5930,249 @@ impl Game {
     /// cb88/cb170 summon (`0x12324`/`0x126C8`): spawn `clamp(M/6, 1, ..)` creatures of
     /// the given family as the player's ALLIES near the player — they fight hostile
     /// monsters (see [`Self::creature_act`] faction logic).
-    fn effect_spell_summon(&mut self, m: i16, family: usize) -> String {
-        let count = (m / 6).clamp(1, 8);
-        let (px, py) = (
-            self.actors[self.player].x as i32,
-            self.actors[self.player].y as i32,
-        );
-        let variant = MONSTER_FAMILIES[family].variants[0];
-        let mut summoned = 0;
+    /// The summon aim prompt (the `0x1c04e` crosshair pick): visible
+    /// monsters only — the original pick lands on a cell and `0x123fb`
+    /// requires an actor there.
+    fn summon_fill_prompt(&self, callback: u16, cast_level: i16) -> Option<CastPrompt> {
+        let options: Vec<CastPromptOption> = self
+            .actors
+            .iter()
+            .enumerate()
+            .filter(|(index, actor)| {
+                *index != self.player
+                    && actor.hit_points >= 0
+                    && actor.state_flags & ACTOR_STATE_INACTIVE == 0
+                    && self.actor_visible_to_player(*index)
+            })
+            .map(|(index, _)| CastPromptOption {
+                payload: CastPromptPayload::SummonFill {
+                    callback,
+                    cast_level,
+                    target: index,
+                },
+                label: format!("the {}", self.actor_display_name(index)),
+            })
+            .collect();
+        (!options.is_empty()).then_some(CastPrompt {
+            step: CastPromptStep::Bolt,
+            prompt: "at what?",
+            options,
+        })
+    }
+
+    /// The player summon cast completing at an aimed monster. `0x123fb`
+    /// head (`0x124b0..`): the aimed actor becomes the player's acquired
+    /// target (+0x10 pair write at `0x12567`); cb88 (`0x12324`) rolls its
+    /// variant (`one_to(0x14) < 0xb` -> skeleton 0, else zombie 1) while
+    /// cb170 (`0x126c8`) passes variant -1 (factory-rolled). The card's
+    /// cost/self-removal tail (`0x1270f..`, one_to(0x14) < 5) belongs to
+    /// the card record — the player-cast card identity is untraced; the
+    /// needle surfaces it.
+    pub fn apply_summon_fill(
+        &mut self,
+        callback: u16,
+        cast_level: i16,
+        target: usize,
+    ) -> CommandOutcome {
+        let (tx, ty) = (self.actors[target].x as i32, self.actors[target].y as i32);
+        self.actors[self.player].active_target_record_index = Some(target);
+        self.actors[self.player].target_acquired = true;
+        let (kind, variant) = if callback == 88 {
+            let v = if self.rng.one_to(0x14) < 0xb { 0 } else { 1 };
+            (3i16, v as i16)
+        } else {
+            (2i16, -1i16)
+        };
+        let spawned =
+            self.encounter_fill(kind, variant, cast_level, -1, tx, ty, Some(target), true);
+        self.creature_turns(1);
+        if spawned == 0 {
+            CommandOutcome::acted("nothing happens")
+        } else {
+            CommandOutcome::acted("")
+        }
+    }
+
+    /// `0x123fb` — the ENCOUNTER FILL (the summon cards' spawn engine).
+    /// count < 0 derives `min(50 - live chain, m/6)`
+    /// (`plan_encounter_fill_count_from_negative_arg`); 0 -> no spawn
+    /// (returns 0). Per spawn: the `0x1009d` factory at power `m`
+    /// (`0x12593`); `one_to(100) < 0x33` strips the newborn's kind-0x8095
+    /// card (`0x125b4`); sound 0xd (`0x125f6`); control mode 1 = AWAKE
+    /// (`0x2f51:0x41f9` = `0x33709`); due = clock + 2 (`0x12617`); the
+    /// TARGET pair copies the caster's (`0x12629` — summons fight the
+    /// caster's target); the `0xfb23` ring search places it near (x, y);
+    /// the record PREPENDS to the scheduler chain head (`0x12654..`) — it
+    /// acts ahead of the player in the walk.
+    fn encounter_fill(
+        &mut self,
+        kind: i16,
+        variant: i16,
+        m: i16,
+        count: i16,
+        x: i32,
+        y: i32,
+        caster_target: Option<usize>,
+        allied_to_player: bool,
+    ) -> u16 {
+        let count = if count < 0 {
+            let live = self.actors.iter().filter(|a| a.hit_points >= 0).count() as i16;
+            let derived =
+                crate::game::spawn::plan_encounter_fill_count_from_negative_arg(m, live);
+            if derived <= 0 {
+                return 0;
+            }
+            derived
+        } else {
+            count
+        };
+        let mut caster_target = caster_target;
         for _ in 0..count {
-            // Find the nearest open tile around the player (spiral out to radius 3).
-            let mut placed = None;
-            'find: for r in 1..=3i32 {
-                for dy in -r..=r {
-                    for dx in -r..=r {
-                        if dx.abs() != r && dy.abs() != r {
-                            continue; // ring only
-                        }
-                        if self.tile_enterable(px + dx, py + dy) {
-                            placed = Some((px + dx, py + dy));
-                            break 'find;
-                        }
-                    }
+            let Some(mut rec) = self.build_encounter_fill_actor(kind, variant, m) else {
+                continue;
+            };
+            if self.rng.one_to(100) < 0x33 {
+                if let Some(pos) = rec.child_effects.iter().position(|c| c.kind == 0x8095) {
+                    rec.child_effects.remove(pos);
                 }
             }
-            let Some((x, y)) = placed else { break };
-            let mut ally = ActorRecord::at(x as u8, y as u8, family as u8);
-            ally.allied = true;
-            ally.state_flags = ACTOR_STATE_AWAKE;
-            ally.sprite_index = variant.glyph;
-            let mut hp = variant.base_hp as i16;
-            for _ in 0..variant.hit_dice {
-                hp += self.rng.one_to(variant.hit_die.max(1) as u16) as i16;
+            self.queued_sound_selectors.push(0xd);
+            rec.state_flags =
+                (rec.state_flags | ACTOR_STATE_AWAKE) & !(ACTOR_STATE_ASLEEP | 0x4);
+            rec.sched_next = self.world_tick.wrapping_add(2);
+            if let Some(t) = caster_target {
+                rec.active_target_record_index = Some(t);
+                rec.target_acquired = true;
             }
-            ally.hit_points = hp;
-            ally.max_hit_points = hp;
-            apply_monster_body_effect_scores(&mut ally, variant, false, 0);
-            ally.move_delay = variant.move_delay.max(1);
-            ally.sched_next = self.world_tick;
-            self.actors.push(ally);
-            summoned += 1;
+            rec.allied = allied_to_player;
+            let (fx, fy) = self.encounter_fill_placement(x, y);
+            rec.x = fx.clamp(0, 99) as u8;
+            rec.y = fy.clamp(0, 49) as u8;
+            self.insert_actor_at_walk_head(rec);
+            if let Some(t) = caster_target.as_mut() {
+                *t += 1;
+            }
         }
-        if summoned > 0 {
-            let kind = if family == 3 { "the undead" } else { "beasts" };
-            format!("you feel the air displace  you summon {summoned} {kind} to your aid!")
+        1
+    }
+
+    /// The `0x1009d` factory with EXPLICIT kind/variant (the fill path:
+    /// kind from the card, variant -1 = depth-bucketed roll, power depth
+    /// from the cast magnitude). Mirrors the level populator's record
+    /// build minus the position roll (placement is the fill's `0xfb23`).
+    fn build_encounter_fill_actor(
+        &mut self,
+        kind_arg: i16,
+        variant_arg: i16,
+        power_arg: i16,
+    ) -> Option<ActorRecord> {
+        let kind = if kind_arg < 0 {
+            (self.rng.one_to(22) - 1) as usize
         } else {
-            // No original summon-failure string — the spell is silent
-            // when nothing spawns.
-            String::new()
+            kind_arg as usize
+        };
+        let depth = if power_arg >= 1 { power_arg } else { self.depth };
+        let bucket = depth / 3 + 1;
+        let family = MONSTER_FAMILIES.get(kind)?;
+        let vcount = family
+            .variants
+            .iter()
+            .take_while(|v| v.min_depth as i16 <= bucket)
+            .count();
+        let variant = if variant_arg < 0 {
+            if vcount == 0 {
+                return None;
+            }
+            (self.rng.one_to(vcount as u16) - 1) as usize
+        } else {
+            variant_arg as usize
+        };
+        let mv = *family.variants.get(variant)?;
+        let mut rec = ActorRecord::at(0, 0, kind as u8);
+        rec.actor_variant = variant as u8;
+        rec.sprite_index = mv.glyph;
+        if self.rng.one_to(0x14) < 0x0b {
+            rec.state_flags |= ACTOR_STATE_AWAKE;
+        } else {
+            rec.state_flags |= ACTOR_STATE_ASLEEP;
         }
+        rec.move_delay = mv.move_delay.max(1);
+        let power: i16 = if mv.scaled_profile {
+            if kind == 0 {
+                bucket
+            } else {
+                self.rng.one_to(4) as i16 + bucket - 1
+            }
+        } else {
+            mv.min_depth as i16 + self.rng.one_to(5) as i16 - 1
+        }
+        .min(30);
+        let hp_dice_bonus = if mv.scaled_profile { power / 10 } else { 0 };
+        let mut hp = mv.base_hp as i16;
+        if mv.hit_die > 0 {
+            for _ in 0..(mv.hit_dice as i16 + hp_dice_bonus) {
+                hp += self.rng.one_to(mv.hit_die) as i16;
+            }
+        }
+        rec.hit_points = hp;
+        rec.max_hit_points = hp;
+        apply_monster_body_effect_scores(&mut rec, mv, mv.scaled_profile, power as u8);
+        rec.save_stat = power.clamp(0, 255) as u8;
+        Some(rec)
+    }
+
+    /// `0xfb23` — the fill's placement search: (x, y) itself when
+    /// passable (`0xCABA`); else expanding rings (si = 2, 4, .. < 0x41),
+    /// up to 0x20 candidates per ring, each `(x + si - one_to(2*si-1),
+    /// y + si - one_to(2*si-1))`; the last candidate stands when every
+    /// ring exhausts.
+    fn encounter_fill_placement(&mut self, x: i32, y: i32) -> (i32, i32) {
+        if self.tile_enterable(x, y) {
+            return (x, y);
+        }
+        let (mut cx, mut cy) = (x, y);
+        let mut ring = 2i32;
+        while ring < 0x41 {
+            for _ in 0..0x20 {
+                let dx = ring - self.rng.one_to((2 * ring - 1) as u16) as i32;
+                let dy = ring - self.rng.one_to((2 * ring - 1) as u16) as i32;
+                cx = x + dx;
+                cy = y + dy;
+                if self.tile_enterable(cx, cy) {
+                    return (cx, cy);
+                }
+            }
+            ring += 2;
+        }
+        (cx, cy)
+    }
+
+    /// `0x12654..0x1269c` — prepend a record at the scheduler chain head
+    /// [4057:0x13f]. The port's walk order is the actors vec, so the
+    /// newborn inserts at index 0 and every stored actor index shifts.
+    fn insert_actor_at_walk_head(&mut self, rec: ActorRecord) -> usize {
+        self.actors.insert(0, rec);
+        self.player += 1;
+        if let Some((chaser, target, tick)) = self.pending_pull {
+            self.pending_pull = Some((chaser + 1, target + 1, tick));
+        }
+        for event in &mut self.scheduled_events {
+            event.source_actor += 1;
+        }
+        for actor in &mut self.actors {
+            if let Some(t) = actor.active_target_record_index.as_mut() {
+                *t += 1;
+            }
+            for child in &mut actor.child_effects {
+                if let Some(t) = child.pending_target_record_index.as_mut() {
+                    *t += 1;
+                }
+                if let Some(t) = child.active_target_record_index.as_mut() {
+                    *t += 1;
+                }
+            }
+        }
+        0
     }
 
     /// (x) examine: describe what occupies or borders the player's tile.
