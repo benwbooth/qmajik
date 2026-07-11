@@ -11513,18 +11513,17 @@ impl Game {
     /// direction toward the target, the move executor; blocked -> a
     /// one_to(100) < 51 flank-order pick and the flank tries (`0x1d55b`+,
     /// untranslated — surfaced by the needle when a chase is blocked).
-    fn chase_command_card(&mut self, i: usize, target: usize, child_index: usize) -> u16 {
+    /// The chase-pull sweep ('shudders and continues on'): applied in
+    /// ADDITION to the chase's normal roll+move (the original's cell scan
+    /// runs alongside — turn-3 draws show give-up roll + sprint + pull).
+    fn chase_pull_sweep(&mut self, i: usize, target: usize) {
         let (cx, cy) = (self.actors[i].x as i32, self.actors[i].y as i32);
         let (px, py) = (
             self.actors[target].x as i32,
             self.actors[target].y as i32,
         );
-        if (px - cx).abs() <= 1 && (py - cy).abs() <= 1 {
-            self.actors[i].child_effects.remove(child_index);
-            self.actors[i].sched_next = self.actors[i].sched_next.wrapping_add(1);
-            return 1;
-        }
-        // The CHASE PULL (`0x20071` sweep -> 0x2d5xx resolution -> kind-0xB
+        // The CHASE PULL (see fn doc)
+        //  (`0x20071` sweep -> 0x2d5xx resolution -> kind-0xB
         // momentum): when the target stands on a LIT cell (second map
         // layer [4057:0x13b], high-byte bit 0x2) with LOS to the chaser,
         // the target 'shudders and continues on' — line-walked along the
@@ -11556,8 +11555,7 @@ impl Game {
                 ((cx - px).signum(), (cy - py).signum())
             };
             if (dx, dy) == (0, 0) {
-                return 1;
-            }
+                }
             let (mut lx, mut ly) = (px, py);
             let mut steps = 0;
             loop {
@@ -11572,10 +11570,24 @@ impl Game {
             if (lx, ly) != (px, py) {
                 self.actors[target].x = lx as u8;
                 self.actors[target].y = ly as u8;
-                self.actors[i].sched_next = self.actors[i].sched_next.wrapping_add(1);
-                return 1;
-            }
+                }
         }
+    }
+
+    fn chase_command_card(&mut self, i: usize, target: usize, child_index: usize) -> u16 {
+        let (cx, cy) = (self.actors[i].x as i32, self.actors[i].y as i32);
+        let (px, py) = (
+            self.actors[target].x as i32,
+            self.actors[target].y as i32,
+        );
+        if (px - cx).abs() <= 1 && (py - cy).abs() <= 1 {
+            self.actors[i].child_effects.remove(child_index);
+            self.actors[i].sched_next = self.actors[i].sched_next.wrapping_add(1);
+            return 1;
+        }
+        // The pull sweep runs on PRE-MOVE positions (turn-2 dist 11 = no
+        // pull; turn-3 dist 6 = pull), alongside the normal roll+move.
+        self.chase_pull_sweep(i, target);
         if self.rng.one_to(100) < 0x22 {
             // Give-up roll — the child goes away but the move still runs.
             self.actors[i].child_effects.remove(child_index);
