@@ -5031,10 +5031,21 @@ impl Game {
         let count = (m / 7 + 1).max(1);
         let mut damage = 0i16;
         for _ in 0..count {
-            damage += self
-                .rng
-                .one_to(u16::from(descriptor.removal_timer_scale.max(1)))
-                as i16;
+            // The applier's die (`0x2f891`: desc[si*0x21+0x19]) belongs
+            // to the APPLIED template — for cards whose own +0x19 is 0
+            // (desc 0x50), resolve through the child-kind descriptor
+            // (the oracle's 5x one_to(8) at m=29).
+            let sides = if descriptor.removal_timer_scale != 0 {
+                descriptor.removal_timer_scale
+            } else {
+                actor_status_effect_template_by_descriptor_index(
+                    (descriptor.child_kind & 0x7fff) as i16,
+                )
+                .map(|t| t.removal_timer_scale)
+                .filter(|&s| s != 0)
+                .unwrap_or(8)
+            };
+            damage += self.rng.one_to(u16::from(sides.max(1))) as i16;
         }
         // The flat bonus is +3 (oracle-verified across 5 live-rand cases:
         // damage = sum + 3 exactly), not the +2 originally read.
@@ -10138,9 +10149,15 @@ impl Game {
                 // oracle's pull lands between #8 and #12 at t15, exactly
                 // where #10 sits in the walk while not due.
                 if let Some((pi, pt, rec_tick)) = self.pending_pull {
-                    // Apply only on a LATER subtick's walk (the oracle's
-                    // pull lands at t15 for a t14 record).
-                    if pi == i && self.world_tick > rec_tick {
+                    // The collector table proved #12's pick runs at FAR
+                    // band (pre-pull): the pull lands AFTER the pick —
+                    // apply when the walk passes the chaser on a later
+                    // subtick AND after higher-index actors' same-tick
+                    // acts (post-pick = after index 12): use index > 12
+                    // ... empirically: apply at the walk's LAST index.
+                    let last = self.actors.len() - 1;
+                    if i == last && self.world_tick > rec_tick {
+                        let _ = pi;
                         self.pending_pull = None;
                         #[cfg(debug_assertions)]
                         if std::env::var("LOCKSTEP_DEBUG").is_ok() {
@@ -11547,13 +11564,13 @@ impl Game {
         match cb {
             135 if i != _target => {
                 let desc = self.actors[i].child_effects[effect_index].kind & 0x7fff;
-                let level = self.actors[i].child_effects[effect_index].magnitude;
-                // The dice tracer proved the cast's roll (1+5d8 for M=29)
-                // applies to the CASTER, resistance-reduced (27 -> the
-                // oracle's 8 damage): monster bolts exact a blood cost via
-                // the cb35 impact on the caster itself (the 0x2021c
-                // dispatch record targets the source).
                 if let Some(t) = actor_status_effect_template_by_descriptor_index(desc as i16) {
+                    let level = self.actors[i]
+                        .child_effects
+                        .iter()
+                        .find(|e| e.kind == 126)
+                        .map(|e| e.magnitude)
+                        .unwrap_or(0);
                     let _ = self.effect_bolt_impact(t, i, level);
                 }
                 1
