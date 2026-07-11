@@ -5930,6 +5930,10 @@ def far_ptr_original(orc, inp):
 # when the prologue makes NEAR calls (the Borland stack probe) so they
 # resolve; found from far-call sites (127b:1c43 / 127b:1fc3).
 FARPTR_GATES = {
+    0x180b1: (0x180e3, "dx", 0, 0x180e5, "jnz", 0x180e7, 0x1721),
+    0x18526: (0x18558, "dx", 0, 0x1855a, "jnz", 0x1855c, 0x1721),
+    0x35da3: (0x35dc8, "dx", 0, 0x35dca, "jnz", 0x35dcc, 0x34f9),
+
     0xd1c6: (0xd1d6, "bp", 0x8, 0xd1d9, "jnz", 0xd1db),
     0x143f3: (0x14412, "esbx", 0x1e, 0x14416, "jnz", 0x14418, 0x127b),
     0x14773: (0x1478e, "esbx", 0x1e, 0x14792, "jnz", 0x14794, 0x127b),
@@ -6032,6 +6036,11 @@ GATE_PROLOGUE_STUBS = [
     (0x3625, 0x1249, 0, 0),
     (0x127B, 0x17AA, 0, 0),
     (0x074E, 0x0573, 1, 0),
+    # the record-list resolver (041d:2648) — its DX:AX result feeds gates
+    # that the runner injects anyway
+    (0x041D, 0x2648, 0, 0),
+    # the cursor-pick UI (1bbc:048e) — interactive, must not run
+    (0x1BBC, 0x048E, 0, 0),
 ]
 
 
@@ -6058,6 +6067,7 @@ def farptr_gate_original(entry):
             UC_X86_REG_BP, UC_X86_REG_SS,
         )
         orc.reset()
+        install_gate_stubs(orc)
         orc.zero(FARPTR_REC, 0x60)
         rec_off, rec_seg = FARPTR_REC & 0xF, FARPTR_REC >> 4
         assert orc.call_far_to(entry, or_pc,
@@ -11974,16 +11984,14 @@ DESCRIPTORS = [
         "port_fn": "far_ptr_is_nonzero",
         "gen": far_ptr_gen,
         "port_args": lambda inp: [inp["off"] & 0xFFFF, inp["seg"] & 0xFFFF],
-        "run_original": far_ptr_original,
-        "model": True,
+        "run_original": farptr_gate_original(0x180b1),
     },
     {
         "name": "far ptr nonzero (0x18526)",
         "port_fn": "far_ptr_is_nonzero",
         "gen": far_ptr_gen,
         "port_args": lambda inp: [inp["off"] & 0xFFFF, inp["seg"] & 0xFFFF],
-        "run_original": far_ptr_original,
-        "model": True,
+        "run_original": farptr_gate_original(0x18526),
     },
     {
         "name": "far ptr nonzero (0x194a4)",
@@ -12208,8 +12216,7 @@ DESCRIPTORS = [
         "port_fn": "far_ptr_is_nonzero",
         "gen": far_ptr_gen,
         "port_args": lambda inp: [inp["off"] & 0xFFFF, inp["seg"] & 0xFFFF],
-        "run_original": far_ptr_original,
-        "model": True,
+        "run_original": farptr_gate_original(0x35da3),
     },
     {
         "name": "far ptr nonzero (0x368a4)",
