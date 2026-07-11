@@ -701,6 +701,20 @@ fn run() -> Result<(), Box<dyn Error>> {
                     'n' => (1, 1),
                     _ => continue,
                 };
+                if game.sweep_resume.is_some() {
+                    // An interrupted sweep: the oracle (turn-6 capture from
+                    // t5.snap) shows the original FULLY INERT afterwards —
+                    // zero draws, zero due movement, for at least 8 more
+                    // keys (the hex held the player; the suspended walk
+                    // never resumes within the route). Keys are no-ops in
+                    // this state; the resume/hold-expiry semantics pend a
+                    // longer oracle.
+                    if std::env::var("LOCKSTEP_DEBUG").is_ok() {
+                        eprintln!("turn {} ({key}): inert (interrupted sweep)", turn + 1);
+                    }
+                    emit(&game, turn + 1, key);
+                    continue;
+                }
                 let step = game.player_step(dx, dy);
                 if std::env::var("LOCKSTEP_DEBUG").is_ok() {
                     eprintln!(

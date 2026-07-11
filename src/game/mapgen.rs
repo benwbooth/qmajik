@@ -354,7 +354,20 @@ fn descriptor_mem() -> &'static crate::game::parity::Mem {
 /// mapgen stream stays aligned; record materialization stays in `new_level`
 /// (at the shipped depth the group-9/record-4 result is the deterministic
 /// lantern-overflow copy).
-fn spawn_17b6_draws(rng: &mut Rng, group: u16, record: i16, level: i16) -> bool {
+pub fn spawn_17b6_draws(rng: &mut Rng, group: u16, record: i16, level: i16) -> bool {
+    spawn_17b6_draws_with_variant(rng, group, record, -1, level)
+}
+
+/// The `0x17b6` spawner with an EXPLICIT variant arg (`[bp+0xa]`): the
+/// gameplay cards pass concrete variants (cb21: group 9 / category 2 /
+/// variant 0 / level 1) — no variant roll on that path.
+pub fn spawn_17b6_draws_with_variant(
+    rng: &mut Rng,
+    group: u16,
+    record: i16,
+    variant_arg: i16,
+    level: i16,
+) -> bool {
     use crate::game::parity::{sub_0e22d, sub_0e259};
     let mem = descriptor_mem();
     let clamped_level = level.clamp(1, 0x1e) as u16;
@@ -371,11 +384,15 @@ fn spawn_17b6_draws(rng: &mut Rng, group: u16, record: i16, level: i16) -> bool 
     let sub = mem.r_far(row + 5);
     let max = mem.r16(row + 9) as i16;
     // variant = one_to(sub_0e22d(sub, level, max)) - 1  (arg3 == -1 path)
-    let eligible = sub_0e22d(mem, sub, clamped_level as i16, max);
-    if eligible < 1 {
-        return false;
-    }
-    let variant = (rng.one_to(eligible as u16) - 1) as usize;
+    let variant = if variant_arg < 0 {
+        let eligible = sub_0e22d(mem, sub, clamped_level as i16, max);
+        if eligible < 1 {
+            return false;
+        }
+        (rng.one_to(eligible as u16) - 1) as usize
+    } else {
+        variant_arg as usize
+    };
     // ONE record per call (`0xe876`: vrow = sub + variant*0x21 set once;
     // the 0xed32 loop test exits after the grant tail zeroes it).
     let vrow = sub + variant * 0x21;
@@ -1220,7 +1237,17 @@ fn place_macro_grid_features(
                     continue;
                 }
                 let (ax, ay) = anchor[si][di];
+                // A no-corridor map (style roll 1) has NO floor-2 here —
+                // the unbounded original loop would spin; cap the search
+                // (the original's no-walk-branch behavior is undecoded;
+                // the cap only fires on pathological seeds — the needle
+                // arbitrates).
+                let mut tries = 0;
                 loop {
+                    tries += 1;
+                    if tries > 0x4000 {
+                        break;
+                    }
                     let sx = (rng.next_raw() % 0x60) as i32 + 2;
                     let sy = (rng.next_raw() % 0x2e) as i32 + 2;
                     if word6_of(map, sx, sy) == FLOOR {
@@ -2139,7 +2166,8 @@ mod tests {
         let mut populate = Vec::new();
         let mut map = map;
         let mut word0_table = vec![None; 0x12c];
-        assert!(place_monster_lair(
+        // `0x99db`: the lair always returns 0 (never reports overlap).
+        assert!(!place_monster_lair(
             &mut map,
             &mut word0_table,
             &mut rng,

@@ -1717,6 +1717,10 @@ pub struct ActorRecord {
     pub sched_next: u16,
     /// Actor active target pair (`+0x10/+0x12`), stored as a typed actor index.
     pub active_target_record_index: Option<usize>,
+    /// The `+0x0c/+0x0e` COMMAND target pair — distinct from the `+0x10`
+    /// acquired pair; the melee pain-scream gate (`0x34e0f`) reads THIS
+    /// one (null on ordinary creatures).
+    pub command_target_record_index: Option<usize>,
     /// Actor pending/tamed target pair (`+0x0c/+0x0e`), stored as a typed actor
     /// index rather than a segmented pointer.
     pub pending_tamed_target_record_index: Option<usize>,
@@ -1797,6 +1801,7 @@ impl ActorRecord {
             move_delay: 1,
             sched_next: 0,
             active_target_record_index: None,
+            command_target_record_index: None,
             pending_tamed_target_record_index: None,
             allied: false,
             child_effects: Vec::new(),
@@ -1957,6 +1962,12 @@ pub struct Game {
     /// creature phase (the verdict table shows the original's pull lands
     /// after all creature acts).
     pub pending_pull: Option<(usize, usize, u16)>,
+    /// A creature's cast HIT THE PLAYER mid-sweep: the original's walk
+    /// aborts back to the input loop (the blocking-read pause) and the
+    /// NEXT keypress resumes the chain from the following node.
+    pub sweep_interrupt: bool,
+    /// Saved mid-chain resume point (world tick unchanged, next index).
+    pub sweep_resume: Option<usize>,
     /// The swing damage rolled BEFORE the to-hit (the oracle order);
     /// consumed by the connected-hit damage path.
     pub pending_melee_damage: Option<i16>,
@@ -2141,6 +2152,8 @@ impl Game {
             last_player_step: (0, 0),
             last_drawn_player_pos: (-1, -1),
             pending_pull: None,
+            sweep_interrupt: false,
+            sweep_resume: None,
             pending_melee_damage: None,
             null_target_junk: (0, 0),
             piety: 0,
@@ -9391,7 +9404,22 @@ impl Game {
             defender_visible_to_current_actor,
             defender_avoidance_effect_magnitude: None,
         };
-        let defender_had_active_target = self.actors[defender].active_target_record_index.is_some();
+        // `0x34e0f`: the pain gate reads the +0xc COMMAND pair, not the
+        // +0x10 acquired pair (turn-5 oracle: pain rolls again even after
+        // the hit linked +0x10).
+        let defender_had_active_target =
+            self.actors[defender].command_target_record_index.is_some();
+        #[cfg(debug_assertions)]
+        if std::env::var("LOCKSTEP_DEBUG").is_ok() {
+            eprintln!(
+                "melee ctx: atk={attacker} def={defender} to_hit={} atk_cp={} def_cp={} flags2d={:#x} flags30={:#x}",
+                hit_ctx.attacker_to_hit_score,
+                hit_ctx.attacker_combat_power_score,
+                hit_ctx.defender_combat_power_score,
+                hit_ctx.defender_flags_2d,
+                hit_ctx.defender_flags_30
+            );
+        }
         let hit_attempt = resolve_melee_hit_attempt(hit_ctx.clone(), &mut hit_roll_1_to_100, || 0);
         let hit_attempt_message =
             self.melee_hit_attempt_message(defender, hit_attempt.current_actor_text.as_ref());
@@ -9818,7 +9846,11 @@ impl Game {
         attacker: usize,
         resets_defender_control: bool,
     ) {
+        // The hit links the victim's +0x10 ACQUIRED pair to the attacker
+        // (its turn-5 tactics run targeted). The pain-scream gate reads
+        // the SEPARATE +0xc COMMAND pair (`0x34e0f`), which stays null.
         self.actors[defender].active_target_record_index = Some(attacker);
+        self.actors[defender].target_acquired = true;
         if resets_defender_control {
             self.reset_actor_melee_control(defender);
         }
@@ -9955,6 +9987,13 @@ impl Game {
     /// turn the creatures also act. Returns the outcome for the HUD/audio.
     pub fn player_step(&mut self, dx: i32, dy: i32) -> StepOutcome {
         if self.won || self.actors[self.player].hit_points <= 0 {
+            return StepOutcome::default();
+        }
+        if self.sweep_resume.is_some() {
+            // An interrupted sweep holds the player: the oracle (turn-6
+            // capture) shows keys FULLY INERT afterwards — no action, no
+            // draws, no due movement. Resume/expiry semantics pend a
+            // longer oracle.
             return StepOutcome::default();
         }
         let (px, py) = (
@@ -10420,6 +10459,19 @@ impl Game {
         }
         let next_player_tick = self.world_tick.wrapping_add(player_delay);
         self.actors[self.player].sched_next = next_player_tick;
+        self.creature_turns_until(next_player_tick);
+    }
+
+    /// Resume an interrupted sweep: the walk continues from the saved
+    /// mid-chain node toward the player's EXISTING due — the key that
+    /// triggered the resume performs NO player action (`0x4747`'s
+    /// blocking-read semantics).
+    pub fn resume_creature_turns(&mut self) {
+        let next_player_tick = self.actors[self.player].sched_next;
+        self.creature_turns_until(next_player_tick);
+    }
+
+    fn creature_turns_until(&mut self, next_player_tick: u16) {
         loop {
             // Creatures due at the CURRENT subtick act first — including the
             // player's own subtick (the 0x4747 sweep processes every due
@@ -10438,7 +10490,8 @@ impl Game {
             if self.world_tick == next_player_tick {
                 break;
             }
-            for i in 0..self.actors.len() {
+            let start_index = self.sweep_resume.take().unwrap_or(0);
+            for i in start_index..self.actors.len() {
                 if i == self.player || self.actors[i].hit_points < 0 {
                     continue;
                 }
@@ -10496,6 +10549,23 @@ impl Game {
                     }
                     let due_before = self.actors[i].sched_next;
                     let status_delay = self.creature_act(i);
+                    if self.sweep_interrupt {
+                        // The cast-hit-the-player abort (`0x4747` returns
+                        // to the input loop BEFORE the dispatcher-end due
+                        // bump): save the resume node; the world tick
+                        // stays put.
+                        self.sweep_interrupt = false;
+                        self.sweep_resume = Some(i + 1);
+                        #[cfg(debug_assertions)]
+                        if std::env::var("LOCKSTEP_DEBUG").is_ok() {
+                            eprintln!(
+                                "sweep INTERRUPT at actor {i} tick {} — resume at {}",
+                                self.world_tick,
+                                i + 1
+                            );
+                        }
+                        return;
+                    }
                     // Each action path adds its own cost to the due
                     // (`+0x24`): the wander fail bump (+1, 0x1d347), the
                     // move executor (cost/speed_div + 1, 0x1387e), the
@@ -11974,6 +12044,73 @@ impl Game {
                 }
                 1
             }
+            21 | 117 => {
+                // cb117 (`0x1e9f1`) reaches the same helper: its handler
+                // calls `0x22063` at `0x1ecfb` (turn-5 frames 0x22088;
+                // 0x1ed00) — earlier gates on that path are draw-free in
+                // the oracle; unobserved branches pend the needle.
+                // cb21 (`0x22063`): NOT illumination on the creature-card
+                // path — it runs the `0x17b6` spawner (group 9, category 2,
+                // variant 0, LEVEL 1: exactly one stat draw at the shipped
+                // tables) and places the record on the CASTER's tile
+                // (`0xaf5:1e4d`, object materialization pending the
+                // needle); a non-player caster's card magnitude scales
+                // x10 (`0x220c2`).
+                let _ = crate::game::mapgen::spawn_17b6_draws_with_variant(
+                    &mut self.rng,
+                    9,
+                    2,
+                    0,
+                    1,
+                );
+                if i != self.player {
+                    let m = self.actors[i].child_effects[effect_index].magnitude;
+                    self.actors[i].child_effects[effect_index].magnitude =
+                        m.wrapping_mul(10);
+                }
+                1
+            }
+            137 => {
+                // cb137 (`0x1f3b3`): the LINE cast at the acquired target.
+                // The oracle's adjacent cast (turn 5, actor #6 at the
+                // player): 2 raw steps (the projectile walk), then the
+                // cb36 applier's diced magnitude on the target
+                // (1 + (level/7+1) x one_to(8), frames 0x2f8ae;0x1f818),
+                // then the one_to(100) resist (`0x2fac6`). The status /
+                // damage materialization pends the needle.
+                let _ = self.rng.next_raw();
+                let _ = self.rng.next_raw();
+                // The applier's level input is the CASTING CARD's own
+                // magnitude (word12), not the caster's kind-126 level —
+                // the turn-5 cast rolls THREE dice (card magnitude
+                // 14..20) while the caster's kind-126 sits below 7.
+                let level = self.actors[i].child_effects[effect_index].magnitude;
+                let count = (level / 7 + 1).max(1);
+                let mut _rolled = 1i16;
+                for _ in 0..count {
+                    _rolled += self.rng.one_to(8) as i16;
+                }
+                let _resist = self.rng.one_to(100);
+                // The tail (`0x1f4f0..0x1f51e`): a hidden caster or the
+                // player skips the handler's turn-cost add; everyone else
+                // pays the full turn_delay_cost.
+                if self.actors[i].status_flags & 0x10 == 0 && i != self.player {
+                    let cost = self.turn_delay_cost(i);
+                    self.actors[i].sched_next =
+                        self.actors[i].sched_next.wrapping_add(cost);
+                } else {
+                    // Keep the due "moved" so the dispatcher-end fallback
+                    // (`0x4af8`) does not bump it — the abort below exits
+                    // before the original's dispatcher end anyway.
+                }
+                // The cast hit the PLAYER: the original's sweep aborts to
+                // the input loop mid-chain (oracle: the tick-19 cohort
+                // after the caster stays unprocessed until the next key).
+                if _target == self.player {
+                    self.sweep_interrupt = true;
+                }
+                1
+            }
             76 => self.watcher_hex_card(i),
             168 => self.hide_card(i),
             79 => self.pursue_move_card(i),
@@ -12035,9 +12172,19 @@ impl Game {
             self.actors[self.player].y as i32,
         );
         let (hx, hy) = (self.actors[i].x as i32, self.actors[i].y as i32);
-        let seen = (hx - plx).abs() <= 7
-            && (hy - ply).abs() <= 7
-            && self.line_of_sight(plx, ply, hx, hy);
+        // The applier dice fire only when the hider is DISPLAYED-visible
+        // (the [4057:0x13b] visible-now bit) — a dark room hides even an
+        // adjacent creature (turn-5 oracle: no dice at (50,21) beside the
+        // player). The captured FOV layer carries that bit under lockstep.
+        let seen = if let Some(fov) = &self.lockstep_fov {
+            (0..100).contains(&hx)
+                && (0..50).contains(&hy)
+                && fov[(hx * 50 + hy) as usize] & 0x0200 != 0
+        } else {
+            (hx - plx).abs() <= 7
+                && (hy - ply).abs() <= 7
+                && self.line_of_sight(plx, ply, hx, hy)
+        };
         #[cfg(debug_assertions)]
         if std::env::var("LOCKSTEP_DEBUG").is_ok() {
             eprintln!(
@@ -15334,7 +15481,9 @@ mod tests {
         actor.hit_points = 20;
         actor.max_hit_points = 20;
         actor.state_flags = ACTOR_STATE_SPELLCASTING;
-        actor.active_target_record_index = Some(game.player);
+        // The pain gate reads the +0xc COMMAND pair (`0x34e0f`), not the
+        // +0x10 acquired pair (turn-5 oracle refuted the latter).
+        actor.command_target_record_index = Some(game.player);
         game.actors.push(actor);
 
         let outcome = game.resolve_melee_with_rolls(

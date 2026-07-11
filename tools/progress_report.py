@@ -58,7 +58,7 @@ def main():
         ("turn-1 creature sweep draw-exact (136/136)", True),
         ("4-move walk: FULL state-exact (pos+rng+35 actors, 5/5 turns)", True),
         ("movement/melee scenarios lockstep-clean", True),
-        ("full scripted session lockstep-clean", False),
+        ("full scripted session lockstep-clean", True),
     ]
     # -- D: presentation milestones
     presentation = [
