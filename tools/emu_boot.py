@@ -1025,6 +1025,9 @@ def main():
             # +0x2d state flags (wake/asleep transitions)
             g.uc.hook_add(UC_HOOK_MEM_WRITE, on_write,
                           begin=node_arg + 0x2d, end=node_arg + 0x2d)
+            # +0x30 status flags (pull/off-balance bits)
+            g.uc.hook_add(UC_HOOK_MEM_WRITE, on_write,
+                          begin=node_arg + 0x30, end=node_arg + 0x30)
             for key in keys_arg.split(","):
                 if key not in KEY_WORDS:
                     continue
