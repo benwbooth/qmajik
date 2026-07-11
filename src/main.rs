@@ -356,6 +356,8 @@ fn run() -> Result<(), Box<dyn Error>> {
             let mut null_target_junk = (0u8, 0u8);
             let mut grid_rows: Vec<Vec<u16>> = Vec::new();
             let mut fov_rows: Vec<Vec<u16>> = Vec::new();
+            let mut obj_slots: std::collections::HashMap<usize, Vec<u8>> = std::collections::HashMap::new();
+            let mut word0_rows: Vec<Vec<u16>> = Vec::new();
             let mut captured: Vec<CapturedActor> = Vec::new();
             let mut captured_effects: Vec<CapturedEffect> = Vec::new();
             let mut pass_rows: Vec<Vec<u8>> = Vec::new();
@@ -372,6 +374,23 @@ fn run() -> Result<(), Box<dyn Error>> {
                     }
                     (Some("grid"), Some(v)) => {
                         grid_rows.push(v.split(',').map(|t| t.parse().unwrap_or(0)).collect())
+                    }
+                    (Some("objslot"), Some(v)) => {
+                        let mut it2 = v.splitn(2, ',');
+                        if let (Some(slot), Some(hex)) = (it2.next(), it2.next()) {
+                            let slot: usize = slot.trim().parse().unwrap_or(0);
+                            let bytes: Vec<u8> = (0..hex.trim().len() / 2)
+                                .map(|k| u8::from_str_radix(&hex.trim()[k * 2..k * 2 + 2], 16).unwrap_or(0))
+                                .collect();
+                            obj_slots.insert(slot, bytes);
+                        }
+                    }
+                    (Some("word0"), Some(v)) => {
+                        word0_rows.push(
+                            v.split(',')
+                                .map(|t| t.trim().parse().unwrap_or(0))
+                                .collect::<Vec<u16>>(),
+                        )
                     }
                     (Some("fov"), Some(v)) => {
                         fov_rows.push(
@@ -554,6 +573,39 @@ fn run() -> Result<(), Box<dyn Error>> {
                 game.lockstep_object_block = Some(mask);
             }
             game.floor_items.clear();
+            // Seed the captured floor items: cell word0 = slot into the
+            // [40ac:0x0a] object registry (record: condition +0xa, state
+            // +0xb, quantity +0xc, kind/variant ~+0xd/+0xe, descriptor
+            // +0xf, flags +0x10 — the documented item byte layout).
+            if word0_rows.len() == 100 {
+                for x in 0..100usize {
+                    for y in 0..50usize {
+                        let slot = word0_rows[x][y] as usize;
+                        if slot == 0 {
+                            continue;
+                        }
+                        if let Some(b) = obj_slots.get(&slot) {
+                            let item = qmajik::game::runtime::Item {
+                                kind: b[0xd],
+                                variant: b[0xe],
+                                descriptor_index: b[0xf],
+                                glyph: 0,
+                                name: String::new(),
+                                condition: b[0xa],
+                                state: b[0xb],
+                                quantity: b[0xc],
+                                inventory_flags: u16::from_le_bytes([b[0x10], b[0x11]]),
+                                magnitude: 0,
+                                child_effect_head: None,
+                                child_effects: Vec::new(),
+                                actor_death_drop_marker: None,
+                                spellbook: None,
+                            };
+                            game.floor_items.push((x as u8, y as u8, item));
+                        }
+                    }
+                }
+            }
             game.rng = qmajik::game::rng::Rng::new(seed);
             let emit = |game: &qmajik::game::runtime::Game, turn: usize, key: char| {
                 let p = game.player();
