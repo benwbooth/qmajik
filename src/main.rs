@@ -509,6 +509,8 @@ fn run() -> Result<(), Box<dyn Error>> {
                     // The +0x24 increment base: descriptor cost byte (the
                     // current-actor minimum 2 applies at resolve time).
                     game.actors[p].move_delay = actor.turn_cost.max(1);
+                    game.actors[p].descriptor_max_hp = actor.descriptor_max_hp;
+                    game.actors[p].descriptor_current_hp = actor.descriptor_current_hp;
                     // The sweep base: the player's due-time is the current
                     // subtick when the capture was taken.
                     game.world_tick = actor.sched_due;

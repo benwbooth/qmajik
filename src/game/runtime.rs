@@ -10145,8 +10145,9 @@ impl Game {
                         #[cfg(debug_assertions)]
                         if std::env::var("LOCKSTEP_DEBUG").is_ok() {
                             eprintln!(
-                                "pull-apply tick={} chaser={pi} from ({},{})",
-                                self.world_tick, self.actors[pt].x, self.actors[pt].y
+                                "pull-apply tick={} chaser={pi} from ({},{}) dir={:?}",
+                                self.world_tick, self.actors[pt].x, self.actors[pt].y,
+                                self.last_player_step
                             );
                         }
                         self.apply_chase_pull(pi, pt);
