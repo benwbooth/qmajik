@@ -1949,7 +1949,7 @@ pub struct Game {
     /// A chase pull recorded during the sweep, applied at END of the
     /// creature phase (the verdict table shows the original's pull lands
     /// after all creature acts).
-    pub pending_pull: Option<(usize, usize)>,
+    pub pending_pull: Option<(usize, usize, u16)>,
     /// The IVT bytes (flat `0:0x2b` / `0:0x2c`) the tactics engine reads as
     /// coordinates through a NULL target pair (`0x11952`) — captured as the
     /// sidecar's `nulltarget` line.
@@ -10137,10 +10137,26 @@ impl Game {
                 // REACHES the chaser's chain position (due or not) — the
                 // oracle's pull lands between #8 and #12 at t15, exactly
                 // where #10 sits in the walk while not due.
-                if let Some((pi, pt)) = self.pending_pull {
-                    if pi == i {
+                if let Some((pi, pt, rec_tick)) = self.pending_pull {
+                    // Apply only on a LATER subtick's walk (the oracle's
+                    // pull lands at t15 for a t14 record).
+                    if pi == i && self.world_tick > rec_tick {
                         self.pending_pull = None;
+                        #[cfg(debug_assertions)]
+                        if std::env::var("LOCKSTEP_DEBUG").is_ok() {
+                            eprintln!(
+                                "pull-apply tick={} chaser={pi} from ({},{})",
+                                self.world_tick, self.actors[pt].x, self.actors[pt].y
+                            );
+                        }
                         self.apply_chase_pull(pi, pt);
+                        #[cfg(debug_assertions)]
+                        if std::env::var("LOCKSTEP_DEBUG").is_ok() {
+                            eprintln!(
+                                "pull-apply landed ({},{})",
+                                self.actors[pt].x, self.actors[pt].y
+                            );
+                        }
                     }
                 }
                 // Due this tick? (sched_next 0 = never scheduled → act now.)
@@ -11722,7 +11738,7 @@ impl Game {
             && self.line_of_sight(cx, cy, px, py)
             && self.pending_pull.is_none()
         {
-            self.pending_pull = Some((i, target));
+            self.pending_pull = Some((i, target, self.world_tick));
         }
     }
 
@@ -11766,16 +11782,25 @@ impl Game {
             };
             if (dx, dy) == (0, 0) {
                 }
+            // The momentum line-walk TUNNELS blocked cells (the 0x32991
+            // projection: (43,28)+6*NE=(49,22) THROUGH the (44,27) wall);
+            // it lands on the final in-budget cell, falling back to the
+            // last passable one.
             let (mut lx, mut ly) = (px, py);
+            let (mut lastp_x, mut lastp_y) = (px, py);
             let mut steps = 0;
-            loop {
-                let (nx, ny) = (lx + dx, ly + dy);
-                if steps >= budget || self.lockstep_cell_blocked(nx, ny) {
-                    break;
-                }
-                lx = nx;
-                ly = ny;
+            while steps < budget {
+                lx += dx;
+                ly += dy;
                 steps += 1;
+                if !self.lockstep_cell_blocked(lx, ly) {
+                    lastp_x = lx;
+                    lastp_y = ly;
+                }
+            }
+            if self.lockstep_cell_blocked(lx, ly) {
+                lx = lastp_x;
+                ly = lastp_y;
             }
             if (lx, ly) != (px, py) {
                 self.actors[target].x = lx as u8;
