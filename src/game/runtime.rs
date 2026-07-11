@@ -10753,13 +10753,13 @@ impl Game {
         py: i32,
         cx: i32,
         cy: i32,
-    ) {
+    ) -> bool {
         let target_actor = &self.actors[target];
         let actor = &self.actors[i];
         let dx = i16::from(target_actor.x).wrapping_sub(i16::from(actor.x)) as u16;
         let dy = i16::from(target_actor.y).wrapping_sub(i16::from(actor.y)) as u16;
         let dist_sq = dx.wrapping_mul(dx).wrapping_add(dy.wrapping_mul(dy));
-        if actor_proximity_gate(
+        if !actor_proximity_gate(
             actor.status_flags,
             actor.save_stat,
             actor.x,
@@ -10767,18 +10767,20 @@ impl Game {
             target_actor.x,
             target_actor.y,
         ) {
-            let asleep = self.actors[i].state_flags & ACTOR_STATE_ASLEEP != 0;
-            let wake = plan_asleep_wake_attempt(asleep, dist_sq, self.rng.one_to(0x28));
-            let wake_now = match wake {
-                AsleepWakeAttempt::RandomNear => true,
-                AsleepWakeAttempt::CloseLos => self.line_of_sight(px, py, cx, cy),
-                AsleepWakeAttempt::None => false,
-            };
-            if wake_now {
-                self.actors[i].state_flags =
-                    (self.actors[i].state_flags & !ACTOR_STATE_ASLEEP) | ACTOR_STATE_AWAKE;
-            }
+            return false;
         }
+        let asleep = self.actors[i].state_flags & ACTOR_STATE_ASLEEP != 0;
+        let wake = plan_asleep_wake_attempt(asleep, dist_sq, self.rng.one_to(0x28));
+        let wake_now = match wake {
+            AsleepWakeAttempt::RandomNear => true,
+            AsleepWakeAttempt::CloseLos => self.line_of_sight(px, py, cx, cy),
+            AsleepWakeAttempt::None => false,
+        };
+        if wake_now {
+            self.actors[i].state_flags =
+                (self.actors[i].state_flags & !ACTOR_STATE_ASLEEP) | ACTOR_STATE_AWAKE;
+        }
+        wake_now
     }
 
     /// One AI step (the shared shell of the wander executor `0x133b0` branch
@@ -10937,6 +10939,18 @@ impl Game {
                 // returns 1 (turn spent, chain continues), < 0x15 falls
                 // into the seek logic.
                 165 if !turn_spent => {
+                    // Callback 165 (`0x1d2a3`), flow verified by the
+                    // frame-chained draw trace:
+                    //   dir validate/reroll one_to(9)-while-5 (0x1d316);
+                    //   si = step executor 0x133b0 (its 60% coin rolls
+                    //     INSIDE on occupied tiles — ai_step);
+                    //   si==0 -> +0x24 delay bump (0x1d347);
+                    //   si!=0 && one_to(100) >= 0x15 -> turn spent (0xd428);
+                    //   otherwise (failed OR the 20%): with both target
+                    //   pairs null, call the 0x4c8b probe DIRECTLY
+                    //   (0x1d37f, 41d:0xabb): nonzero -> the has-target
+                    //   path (0xd399); zero -> the ONE-SHOT one_to(9)
+                    //   (5 bumped to 6, 0x1d3b5) random step.
                     let mut wander_dir = self.actors[i].child_effects[child_index].magnitude;
                     if !(1..=9).contains(&wander_dir) || wander_dir == 5 {
                         loop {
@@ -10948,53 +10962,28 @@ impl Game {
                         self.actors[i].child_effects[child_index].magnitude = wander_dir;
                     }
                     if let Some(direction) = Direction::from_keypad(wander_dir as u8) {
-                        // Step executor `0x133b0` (branch 0x1367c/0x136ea,
-                        // decoded from asm): dest from the direction tables;
-                        // dest OCCUPANT via the cell word2 chain:
-                        //   - occupied by a CREATURE: one_to(10) < 7 (60%)
-                        //     -> mode-1 state set (`0x33709`: wake self,
-                        //     clear asleep/aggro) + acquire the occupant as
-                        //     target; gated on old +0x2d&4 and LOS to the
-                        //     player; a notice message; turn ends. >= 7 ->
-                        //     blocked.
-                        //   - occupied by the PLAYER (self != player):
-                        //     blocked (0x13805 is the player's own path;
-                        //     creature attacks flow via target-seek).
-                        //   - empty: passability (0af5:1b6a) then move.
-                        let (stepped, spent) = self.ai_step(i, target, px, py, cx, cy, direction);
-                        if spent {
+                        let (stepped, _spent) = self.ai_step(i, target, px, py, cx, cy, direction);
+                        let done = stepped && self.rng.one_to(100) >= 0x15;
+                        if done {
                             turn_spent = true;
-                        }
-                        let stepped = stepped;
-                        if stepped {
-                            if self.rng.one_to(100) >= 0x15 {
-                                turn_spent = true;
-                            } else {
-                                // SEEK (`0x1d364..0x1d428`, the 20% branch —
-                                // NOT a separate callback; the trace's
-                                // 40-then-9 run belongs to THIS invocation):
-                                // the `0x4c8b` perception probe (gate + wake
-                                // roll), then with both target pairs null a
-                                // ONE-SHOT `one_to(9)` random step — result
-                                // 5 bumped to 6, not rerolled (`0x1d3c1`).
-                                #[cfg(debug_assertions)]
-                                if std::env::var("LOCKSTEP_DEBUG").is_ok() {
-                                    eprintln!("probe site SEEK actor {i}");
-                                }
-                                self.asleep_perception_probe(i, target, px, py, cx, cy);
+                        } else {
+                            // target pairs (+0xc / +0x10) are null on seeded
+                            // creatures — the probe decides.
+                            let perceived = self.asleep_perception_probe(i, target, px, py, cx, cy);
+                            if !perceived {
                                 let mut seek_dir = self.rng.one_to(9) as i16;
                                 if seek_dir == 5 {
                                     seek_dir = 6;
                                 }
                                 if let Some(direction) = Direction::from_keypad(seek_dir as u8) {
-                                    self.try_move_actor_in_direction(i, direction);
+                                    let _ = self.ai_step(i, target, px, py, cx, cy, direction);
                                 }
-                                turn_spent = true;
                             }
+                            turn_spent = true;
                         }
                     }
                 }
-                // 79 (`0x28688`): the perception upkeep — rolls the `0x4c8b`
+                // 79 (`0x28688`)                // 79 (`0x28688`): the perception upkeep — rolls the `0x4c8b`
                 // probe (proximity gate + one_to(0x28)) each turn; for awake
                 // actors the wake plan is a no-op but the draw is consumed
                 // (trace [13] for creature 6, awake, in range).
