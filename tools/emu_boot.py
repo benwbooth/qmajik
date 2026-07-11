@@ -1082,6 +1082,45 @@ def main():
                     f.write("".join(row) + "\n")
             print(f"passability grid written to {out}")
             return
+        elif a == "--trace-ret":
+            # Table a function's behavior: log (args) at entry and AX at
+            # its retf — fit rules from data instead of static reads.
+            snap = args.pop(0)
+            entry = int(args.pop(0), 0)
+            retpc = int(args.pop(0), 0)
+            keys_arg = args.pop(0)
+            g = load_snapshot(snap)
+            g._far_stub(0x0AEA5, lambda gg: None)
+            g._far_stub(0x77EB, lambda gg: None)
+            g._far_stub(0x37899, lambda gg: None)
+            calls = []
+            pending = []
+
+            def on_entry(uc, address, size, user):
+                sp = g._reg(UC_X86_REG_SP)
+                ss = g._reg(UC_X86_REG_SS)
+                st = ss * 16 + sp
+                pending.append([g.r16(st + 4), g.r16(st + 6),
+                                g.r16(st + 8), g.r16(st + 10)])
+
+            def on_ret(uc, address, size, user):
+                ax = g._reg(UC_X86_REG_AX)
+                a = pending.pop() if pending else ["?"] * 4
+                calls.append((a, ax))
+
+            g.uc.hook_add(UC_HOOK_CODE, on_entry, begin=entry, end=entry)
+            g.uc.hook_add(UC_HOOK_CODE, on_ret, begin=retpc, end=retpc)
+            for key in keys_arg.split(","):
+                if key not in KEY_WORDS:
+                    continue
+                g.push_keys([key])
+                g.idle_polls = 0
+                g.run(2_000_000_000)
+                print(f"key {key}: {len(calls)} calls")
+                for a, ax in calls:
+                    print(f"  args {a} -> ax={ax:#06x}")
+                calls.clear()
+            return
         elif a == "--trace-fn":
             # Log every ENTRY to a flat address during a lockstep run:
             # BP-chain return addrs + (dx,ax)-style first stack args.
