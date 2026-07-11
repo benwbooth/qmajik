@@ -793,7 +793,8 @@ def main():
                     rec = g.rbytes(node, 0x40)
                     x, y = rec[0x2B], rec[0x2C]
                     hp = int.from_bytes(rec[0x10:0x12], "little", signed=True)
-                    out_actors.append([x, y, hp])
+                    due = int.from_bytes(rec[0x24:0x26], "little")
+                    out_actors.append([x, y, hp, due])
                     if node == player:
                         px, py, phdmg = x, y, hp
                     node = g.r16(node) + g.r16(node + 2) * 16

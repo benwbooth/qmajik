@@ -10911,6 +10911,47 @@ impl Game {
     ) -> (bool, bool) {
         let delta = direction.map_delta();
         let (dest_x, dest_y) = (cx + delta.dx as i32, cy + delta.dy as i32);
+        if self.actors[i].status_flags & 0x10 != 0 {
+            // A HIDDEN mover (`0x133c1`) goes through the stealth-move
+            // variant (`0x127b:0x1441` = 0x13bf1): the move, then a
+            // one_to(20) < 11 reveal roll checking LOS to the player
+            // (`0x13e76`). Occupied-dest semantics differ from the open
+            // executor and are untranslated (debug-surfaced).
+            if self.actor_at(dest_x, dest_y).is_some() {
+                #[cfg(debug_assertions)]
+                if std::env::var("LOCKSTEP_DEBUG").is_ok() {
+                    eprintln!("ai_step: hidden mover onto occupied dest (actor {i}) — untranslated");
+                }
+                return (false, true);
+            }
+            let blocked = if let Some(grid) = &self.lockstep_passability {
+                !(0..100).contains(&dest_x)
+                    || !(0..50).contains(&dest_y)
+                    || grid[(dest_x * 50 + dest_y) as usize] == 1
+            } else {
+                true
+            };
+            if blocked {
+                return (false, true);
+            }
+            self.actors[i].x = dest_x as u8;
+            self.actors[i].y = dest_y as u8;
+            let cost = self.turn_delay_cost(i) / self.move_speed_divisor(i) + 1;
+            self.actors[i].sched_next = self.actors[i].sched_next.wrapping_add(cost);
+            let reveal = self.rng.one_to(20);
+            if reveal < 11 {
+                // The reveal check (`0x13e85`+): LOS to the player clears
+                // the hidden bit (pending byte-level verify of the action).
+                let (plx, ply) = (
+                    self.actors[self.player].x as i32,
+                    self.actors[self.player].y as i32,
+                );
+                if self.line_of_sight(dest_x, dest_y, plx, ply) {
+                    self.actors[i].status_flags &= !0x10;
+                }
+            }
+            return (true, false);
+        }
         match self.actor_at(dest_x, dest_y) {
             Some(occ) if occ != self.player => {
                 if self.rng.one_to(10) < 7 {
@@ -11260,6 +11301,9 @@ impl Game {
         let cb = self.actors[i].child_effects[effect_index].callback_selector;
         match cb {
             76 => self.watcher_hex_card(i),
+            168 => self.hide_card(i),
+            79 => self.pursue_move_card(i),
+            12 => self.melee_strike_card(i, _target),
             _ => {
                 #[cfg(debug_assertions)]
                 if std::env::var("LOCKSTEP_DEBUG").is_ok() {
@@ -11290,6 +11334,111 @@ impl Game {
             if !self.actors[i].child_effects.iter().any(|e| e.kind == 0x88) {
                 // kind-0x88 attach (0x41d:0x2521) — applier untranslated;
                 // state-only, the needle arbitrates its draws.
+            }
+        }
+        1
+    }
+
+    /// cb168 (`0x2bc4c`): the HIDE card. Already hidden -> 0 (the pick
+    /// loop marks it used and re-picks); else set status 0x10, an
+    /// 'it hides' message when the player has LOS, +1 due (`0x2bcca`).
+    fn hide_card(&mut self, i: usize) -> u16 {
+        if self.actors[i].status_flags & 0x10 != 0 {
+            return 0;
+        }
+        self.actors[i].status_flags |= 0x10;
+        self.actors[i].sched_next = self.actors[i].sched_next.wrapping_add(1);
+        1
+    }
+
+    /// cb79 (`0x28688`): the PURSUE-MOVE card. Fleeing/hidden (status
+    /// 0x30) -> 0 (`0x28824` tail); kind-0x97 -> the compulsion upkeep;
+    /// kind-0x89 -> a one_to(9)-reroll random direction, else toward the
+    /// linked target; then the move machinery (`0x28829`+, untranslated —
+    /// the hidden gate is what turn-2 exercises).
+    fn pursue_move_card(&mut self, i: usize) -> u16 {
+        if self.actors[i].status_flags & 0x30 != 0 {
+            return 0;
+        }
+        if self.actors[i].child_effects.iter().any(|e| e.kind == 0x97) {
+            self.creature_compulsion_upkeep(i);
+            return 1;
+        }
+        #[cfg(debug_assertions)]
+        if std::env::var("LOCKSTEP_DEBUG").is_ok() {
+            eprintln!("pursue_move_card: move path reached (actor {i}) — untranslated");
+        }
+        1
+    }
+
+    /// cb12 (`0x28605`): the MELEE-STRIKE card. A kind-0x89 (confused)
+    /// actor goes through the pursue executor (`2844:06c1`); else with a
+    /// linked target it attaches the CHASE command child (kind 0x1a,
+    /// code 0x414, callback 166) to itself (`0x41d:0x2521`) and runs the
+    /// chase body inline (`0x1bbc:0x1870`); no target -> 0.
+    fn melee_strike_card(&mut self, i: usize, target: usize) -> u16 {
+        if self.actors[i].child_effects.iter().any(|e| e.kind == 0x89) {
+            #[cfg(debug_assertions)]
+            if std::env::var("LOCKSTEP_DEBUG").is_ok() {
+                eprintln!("melee_strike_card: kind-0x89 pursue path (actor {i}) — untranslated");
+            }
+            return 1;
+        }
+        if !self.actors[i].target_acquired {
+            return 0;
+        }
+        self.actors[i].child_effects.push(ChildEffect {
+            kind: 0x1a,
+            callback_selector: 166,
+            pending_target_record_index: None,
+            active_target_record_index: None,
+            code: 0x0414,
+            parameter: 0,
+            magnitude: 0,
+            record_id: 0,
+            status_companion: None,
+            state_flags_to_clear: 0,
+            status_flags_to_clear: 0,
+        });
+        let child_index = self.actors[i].child_effects.len() - 1;
+        self.chase_command_card(i, target, child_index)
+    }
+
+    /// cb166 (`0x1d430`): the CHASE command child (kind 0x1a, code 0x414 —
+    /// dispatched per-turn by the 0x414 pass after cb12 attaches it).
+    /// Adjacent to the target -> the child removes itself, +1 due; else a
+    /// one_to(100) < 34 give-up roll removes it (the move still runs),
+    /// direction toward the target, the move executor; blocked -> a
+    /// one_to(100) < 51 flank-order pick and the flank tries (`0x1d55b`+,
+    /// untranslated — surfaced by the needle when a chase is blocked).
+    fn chase_command_card(&mut self, i: usize, target: usize, child_index: usize) -> u16 {
+        let (cx, cy) = (self.actors[i].x as i32, self.actors[i].y as i32);
+        let (px, py) = (
+            self.actors[target].x as i32,
+            self.actors[target].y as i32,
+        );
+        if (px - cx).abs() <= 1 && (py - cy).abs() <= 1 {
+            self.actors[i].child_effects.remove(child_index);
+            self.actors[i].sched_next = self.actors[i].sched_next.wrapping_add(1);
+            return 1;
+        }
+        if self.rng.one_to(100) < 0x22 {
+            // Give-up roll — the child goes away but the move still runs.
+            self.actors[i].child_effects.remove(child_index);
+        }
+        let source = ActorMapPosition::new(cx as i16, cy as i16);
+        let dest = ActorMapPosition::new(px as i16, py as i16);
+        if let Some(direction) = actor_direction_toward_target(source, dest) {
+            let (stepped, _spent) = self.ai_step(i, target, px, py, cx, cy, direction);
+            if stepped {
+                return 1;
+            }
+            // Blocked: the flank-order pick (`0x1d4f1`) then the flank
+            // tries — untranslated beyond the roll.
+            let _flank_order = self.rng.one_to(100) < 0x33;
+            #[cfg(debug_assertions)]
+            if std::env::var("LOCKSTEP_DEBUG").is_ok() {
+                eprintln!("chase_command_card: flank tries reached (actor {i}) — untranslated");
             }
         }
         1
@@ -11414,6 +11563,13 @@ impl Game {
                 // the delay; success rolls `one_to(100)`, >= 0x15 (80%)
                 // returns 1 (turn spent, chain continues), < 0x15 falls
                 // into the seek logic.
+                // 166 (`0x1d430`): the CHASE command child cb12 attached —
+                // fires per-turn through the 0x414 pass.
+                166 if !turn_spent => {
+                    let _ = self.chase_command_card(i, target, child_index);
+                    turn_spent = true;
+                    break;
+                }
                 165 if !turn_spent => {
                     // Callback 165 (`0x1d2a3`), flow verified by the
                     // frame-chained draw trace:
