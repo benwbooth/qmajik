@@ -1946,6 +1946,10 @@ pub struct Game {
     /// probe's dest cell-score (`0x21D60`) reads the DISPLAYED state, so
     /// cells the player hasn't been drawn seeing score unseen.
     pub last_drawn_player_pos: (i32, i32),
+    /// A chase pull recorded during the sweep, applied at END of the
+    /// creature phase (the verdict table shows the original's pull lands
+    /// after all creature acts).
+    pub pending_pull: Option<(usize, usize)>,
     /// The IVT bytes (flat `0:0x2b` / `0:0x2c`) the tactics engine reads as
     /// coordinates through a NULL target pair (`0x11952`) — captured as the
     /// sidecar's `nulltarget` line.
@@ -2126,6 +2130,7 @@ impl Game {
             lockstep_cell_light: None,
             last_player_step: (0, 0),
             last_drawn_player_pos: (-1, -1),
+            pending_pull: None,
             null_target_junk: (0, 0),
             piety: 0,
             cal_sub_tick: 0,
@@ -10154,6 +10159,9 @@ impl Game {
             }
             self.world_tick = self.world_tick.wrapping_add(1);
         }
+        if let Some((pi, pt)) = self.pending_pull.take() {
+            self.apply_chase_pull(pi, pt);
+        }
         // The player's regen pair fires at ITS due processing — after the
         // sweep reaches the player's next subtick, BEFORE the input wait
         // (the original regens then blocks on the keyboard; a captured RNG
@@ -11589,6 +11597,31 @@ impl Game {
     /// ADDITION to the chase's normal roll+move (the original's cell scan
     /// runs alongside — turn-3 draws show give-up roll + sprint + pull).
     fn chase_pull_sweep(&mut self, i: usize, target: usize) {
+        // GATES evaluate at sweep time (pre-move positions); the pull
+        // itself applies at the end of the creature phase.
+        let (cx, cy) = (self.actors[i].x as i32, self.actors[i].y as i32);
+        let (px, py) = (
+            self.actors[target].x as i32,
+            self.actors[target].y as i32,
+        );
+        let lit = target == self.player
+            || self
+                .lockstep_fov
+                .as_ref()
+                .map(|f| f[(px * 50 + py) as usize] & 0x0200 != 0)
+                .unwrap_or(false);
+        let budget = (self.actors[target].descriptor_current_hp as i32 / 7).max(0);
+        let dist = (cx - px).abs().max((cy - py).abs());
+        if lit
+            && dist - 1 <= budget
+            && self.line_of_sight(cx, cy, px, py)
+            && self.pending_pull.is_none()
+        {
+            self.pending_pull = Some((i, target));
+        }
+    }
+
+    fn apply_chase_pull(&mut self, i: usize, target: usize) {
         let (cx, cy) = (self.actors[i].x as i32, self.actors[i].y as i32);
         let (px, py) = (
             self.actors[target].x as i32,
