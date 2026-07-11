@@ -95,10 +95,11 @@ use crate::game::trace::{
     clear_blindness_status_effect, confused_random_step_effect, decay_timed_status_effect,
     fear_turn_away_effect, regenerate_actor_hit_points_effect,
     restore_magic_energy_from_effect_magnitude, running_away_fear_effect,
-    running_away_status_effect, ClearBlindnessStatusMessage, ConfusedActorTargetLinks,
-    FearTurnAwayAffectedActor, FearTurnAwayMessage, HitPointRegenerationMessage, MagicEnergyPool,
-    MagicEnergyRestoreMessage, RegeneratingActorHitPoints, RunningAwayFearChildEffectCall,
-    TracePoint, ADVENTURE_EFFECT_CALLBACK_CHARMED_RANDOM_STEP_SELECTOR,
+    running_away_status_effect, tile_allows_strict_intermediate_trace, ClearBlindnessStatusMessage,
+    ConfusedActorTargetLinks, FearTurnAwayAffectedActor, FearTurnAwayMessage,
+    HitPointRegenerationMessage, MagicEnergyPool, MagicEnergyRestoreMessage,
+    RegeneratingActorHitPoints, RunningAwayFearChildEffectCall, TracePoint,
+    ADVENTURE_EFFECT_CALLBACK_CHARMED_RANDOM_STEP_SELECTOR,
     ADVENTURE_EFFECT_CALLBACK_CLEAR_BLINDNESS_SELECTOR,
     ADVENTURE_EFFECT_CALLBACK_CONFUSED_RANDOM_STEP_SELECTOR,
     ADVENTURE_EFFECT_CALLBACK_DECAY_TIMED_STATUS_SELECTOR,
@@ -10841,7 +10842,27 @@ impl Game {
             }
             Some(_) => (false, true),
             None => {
-                if self.tile_enterable(dest_x, dest_y) {
+                // The executor's empty path gates on 0xCABA (0af5:1b6a)
+                // — the strict intermediate-trace check (word6 gates +
+                // word2 empty + 0x45c markers), NOT the tile-entry plan.
+                let passable = dest_x >= 0
+                    && dest_y >= 0
+                    && self
+                        .map
+                        .tile_cell(Position {
+                            x: dest_x as u16,
+                            y: dest_y as u16,
+                        })
+                        .map(|tile| {
+                            tile_allows_strict_intermediate_trace(
+                                TracePoint::new(dest_x as i16, dest_y as i16),
+                                *tile,
+                                &[],
+                                None,
+                            )
+                        })
+                        .unwrap_or(false);
+                if passable {
                     self.actors[i].x = dest_x as u8;
                     self.actors[i].y = dest_y as u8;
                     (true, false)
