@@ -10975,8 +10975,19 @@ impl Game {
                                 if seek_dir == 5 {
                                     seek_dir = 6;
                                 }
+                                // The one-shot step (0x1d3ca) applies the
+                                // delta DIRECTLY — no executor, no coin, no
+                                // further draws (trace: nothing between this
+                                // 9 and the next actor's regen).
                                 if let Some(direction) = Direction::from_keypad(seek_dir as u8) {
-                                    let _ = self.ai_step(i, target, px, py, cx, cy, direction);
+                                    let delta = direction.map_delta();
+                                    let (nx, ny) = (cx + delta.dx as i32, cy + delta.dy as i32);
+                                    if self.tile_enterable(nx, ny)
+                                        && self.actor_at(nx, ny).is_none()
+                                    {
+                                        self.actors[i].x = nx as u8;
+                                        self.actors[i].y = ny as u8;
+                                    }
                                 }
                             }
                             turn_spent = true;
