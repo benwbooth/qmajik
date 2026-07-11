@@ -11868,24 +11868,6 @@ impl Game {
                 self.actors[target].x = lx as u8;
                 self.actors[target].y = ly as u8;
                 }
-            // Shudder flavor (`0x2d4a4..0x2d4e4`): one_to(50) < 26 with
-            // level >= 13 picks one of five formatted messages via
-            // one_to(5) — state-free but draw-consuming.
-            let flavor = self.rng.one_to(50);
-            let level = self
-                .actors
-                .get(target)
-                .map(|a| {
-                    a.child_effects
-                        .iter()
-                        .find(|e| e.kind == 126)
-                        .map(|e| e.magnitude)
-                        .unwrap_or(0)
-                })
-                .unwrap_or(0);
-            if flavor < 26 && level >= 13 {
-                let _pick = self.rng.one_to(5);
-            }
         }
     }
 
