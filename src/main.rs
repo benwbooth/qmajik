@@ -359,6 +359,7 @@ fn run() -> Result<(), Box<dyn Error>> {
             let mut obj_slots: std::collections::HashMap<usize, Vec<u8>> = std::collections::HashMap::new();
             let mut word0_rows: Vec<Vec<u16>> = Vec::new();
             let mut room_rows: Vec<Vec<u16>> = Vec::new();
+            let mut score_rows: Vec<Vec<i16>> = Vec::new();
             let mut perceptions: std::collections::HashMap<usize, i16> = std::collections::HashMap::new();
             let mut room_lights: std::collections::HashMap<usize, i16> = std::collections::HashMap::new();
             let mut captured: Vec<CapturedActor> = Vec::new();
@@ -419,6 +420,13 @@ fn run() -> Result<(), Box<dyn Error>> {
                                 p.trim().parse::<i16>().unwrap_or(0),
                             );
                         }
+                    }
+                    (Some("score"), Some(v)) => {
+                        score_rows.push(
+                            v.split(",")
+                                .map(|t| t.trim().parse().unwrap_or(0))
+                                .collect::<Vec<i16>>(),
+                        )
                     }
                     (Some("fov"), Some(v)) => {
                         fov_rows.push(
@@ -594,7 +602,11 @@ fn run() -> Result<(), Box<dyn Error>> {
                     game.actors[*idx].perception_score = *p;
                 }
             }
-            if room_rows.len() == 100 {
+            if score_rows.len() == 100 {
+                // The LIVE 0x23760 per-cell score (captures the darkness
+                // rooms the roomlight model missed).
+                game.lockstep_cell_light = Some(score_rows.into_iter().flatten().collect());
+            } else if room_rows.len() == 100 {
                 // Per-cell LIGHT (0x23760): room's first kind-0x25 child
                 // magnitude + depth ambient (depth 75 -> +0x19 = 25).
                 let mut light = vec![0i16; 5000];
