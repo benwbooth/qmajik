@@ -939,9 +939,12 @@ def main():
                 # famine, turn scheduling).
                 effects = walk_effect_chain(0x08)
                 effects14 = walk_effect_chain(0x14)
+                dptr = g.r16(node + 0x14) + g.r16(node + 0x16) * 16
+                desc_cost = g.r8(dptr + 0x19) if 0 < dptr < 0x100000 - 0x20 else 0
                 actors.append(
                     {
                         "flat": node,
+                        "desc_cost": desc_cost,
                         "is_player": node == player_flat,
                         "x": rec[0x2B],
                         "y": rec[0x2C],

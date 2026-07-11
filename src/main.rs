@@ -328,6 +328,10 @@ fn run() -> Result<(), Box<dyn Error>> {
                 sched_due: u16,
                 /// `+0x2f` — activity/behavior state.
                 activity_state: u8,
+                /// The descriptor's base turn cost (byte `+0x19` via the
+                /// actor's `+0x14` descriptor pointer) — the per-action
+                /// `+0x24` increment.
+                turn_cost: u8,
             }
             // One `effect` sidecar line: a child-effect record from the
             // actor's `+0x08` chain (the creature-AI drivers).
@@ -367,6 +371,7 @@ fn run() -> Result<(), Box<dyn Error>> {
                                 potency_stat: f.get(9).copied().unwrap_or(0) as u8,
                                 sched_due: f.get(10).copied().unwrap_or(0) as u16,
                                 activity_state: f.get(11).copied().unwrap_or(0) as u8,
+                                turn_cost: f.get(12).copied().unwrap_or(1) as u8,
                             });
                         }
                     }
@@ -447,6 +452,7 @@ fn run() -> Result<(), Box<dyn Error>> {
                     a.potency_stat = actor.potency_stat;
                     a.sched_next = actor.sched_due;
                     a.activity_state = actor.activity_state;
+                    a.move_delay = actor.turn_cost.max(1);
                     game.actors.push(a);
                 }
             }
