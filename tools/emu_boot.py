@@ -1002,7 +1002,19 @@ def main():
             def on_write(uc, access, address, size, value, user):
                 cs = uc.reg_read(UC_X86_REG_CS)
                 ip = uc.reg_read(UC_X86_REG_IP)
-                writes.append((address - node_arg, cs * 16 + ip, value))
+                # BP-frame chain: caller attribution for mid-fn writes
+                bp = g._reg(UC_X86_REG_BP)
+                ss = g._reg(UC_X86_REG_SS)
+                chain = []
+                for _ in range(3):
+                    st = ss * 16 + bp
+                    ret = g.r16(st + 2) + g.r16(st + 4) * 16
+                    chain.append(ret)
+                    nbp = g.r16(st)
+                    if not (0 < nbp < 0xFFFE) or nbp <= bp:
+                        break
+                    bp = nbp
+                writes.append((address - node_arg, cs * 16 + ip, value, chain))
 
             from unicorn.unicorn_const import UC_HOOK_MEM_WRITE
             # watch due (+0x24..0x25) AND coordinates (+0x2b/+0x2c)
@@ -1021,8 +1033,9 @@ def main():
                 g.run(2_000_000_000)
                 print(f"key {key}: due={g.r16(due_addr)} "
                       f"pos=({g.r8(node_arg+0x2b)},{g.r8(node_arg+0x2c)}) writes:")
-                for off, pc, val in writes:
-                    print(f"  +{off:#04x} @{pc:#07x} <- {val}")
+                for off, pc, val, chain in writes:
+                    frames = ";".join(f"{c:#07x}" for c in chain)
+                    print(f"  +{off:#04x} @{pc:#07x} <- {val} frames {frames}")
                 writes.clear()
             return
         elif a == "--capture-costs":
