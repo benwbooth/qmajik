@@ -5749,6 +5749,75 @@ FARPTR_GATES = {
 
 FARPTR_REC = 0x66000
 
+# Actor flag-byte gates: run the real prologue to the `test byte
+# [es:bx+disp],mask`, inject the fuzzed flag byte at the live ES:BX+disp,
+# execute the REAL test+jcc, read the branch.
+FLAG_GATES = {
+    ("actor is hidden", 0x28448): (0x28457, 0x2d, 0x2845c, "jz", 0x2845e, 0x2844),
+    ("actor is hidden", 0x115b0): (0x115bf, 0x2d, 0x115c4, "jz", 0x115c6, 0xf48),
+    ("actor is hidden", 0x10ecb): (0x10edb, 0x2d, 0x10ee0, "jz", 0x10ee2, 0xf48),
+    ("actor flag2d bit1", 0x1182f): (0x11840, 0x2d, 0x11845, "jz", 0x11847, 0xf48),
+    ("actor flag30 bit4", 0x133b0): (0x133c1, 0x30, 0x133c6, "jz", 0x133c8, 0x127b),
+    ("actor flag30 bit4", 0x18a57): (0x18a68, 0x30, 0x18a6d, "jz", 0x18a6f, 0x1721),
+    ("actor flag30 bit2", 0x14ac6): (0x14ad5, 0x30, 0x14ada, "jz", 0x14adc, 0x127b),
+    ("actor flag30 bit2", 0x14003): (0x1402a, 0x30, 0x1402f, "jz", 0x14031, 0x127b),
+    ("actor flag30 bit2", 0x14f3f): (0x14f67, 0x30, 0x14f6c, "jz", 0x14f6e, 0x127b),
+    ("actor flag30 bit2", 0x15579): (0x155a1, 0x30, 0x155a6, "jz", 0x155a8, 0x127b),
+    ("actor flag30 bit4", 0x17c06): (0x17c17, 0x30, 0x17c1c, "jz", 0x17c1e, 0x1721),
+    ("actor flag30 bit2", 0x187b7): (0x187de, 0x30, 0x187e3, "jz", 0x187e5, 0x1721),
+    ("actor flag30 bit2", 0x1900a): (0x19033, 0x30, 0x19038, "jz", 0x1903a, 0x1721),
+    ("actor flag30 bit2", 0x19e89): (0x19eb2, 0x30, 0x19eb7, "jz", 0x19eb9, 0x1721),
+    ("actor flag30 bit4", 0x1a168): (0x1a179, 0x30, 0x1a17e, "jz", 0x1a180, 0x1721),
+    ("actor flag2d bit1", 0x1d2a3): (0x1d2b1, 0x2d, 0x1d2b6, "jz", 0x1d2b8),
+    ("actor flag30 bit2", 0x1d70f): (0x1d736, 0x30, 0x1d73b, "jz", 0x1d73d, 0x1bbc),
+    ("actor flag30 bit2", 0x1dcea): (0x1dd13, 0x30, 0x1dd18, "jz", 0x1dd1a, 0x1bbc),
+    ("actor is hidden", 0x1fe4c): (0x1fe5d, 0x2d, 0x1fe62, "jz", 0x1fe64),
+    ("actor flag30 bit2", 0x27c6d): (0x27c9a, 0x30, 0x27c9f, "jz", 0x27ca1),
+    ("actor is hidden", 0x2c8bc): (0x2c8cd, 0x2d, 0x2c8d2, "jz", 0x2c8d4),
+    ("actor is hidden", 0x2d368): (0x2d379, 0x2d, 0x2d37e, "jz", 0x2d380),
+    ("actor is hidden", 0x2fc35): (0x2fc46, 0x2d, 0x2fc4b, "jnz", 0x2fc4d, 0x2f51),
+    ("actor flag2d bit4", 0xde87): (0xde8e, 0x2d, 0xde93, "jnz", 0xde95),
+    ("actor flag2d bit5", 0xdf97): (0xdfe3, 0x2d, 0xdfe8, "jz", 0xdfea, "raw"),
+    ("actor flag2d bit6", 0xdfed): (0xdff4, 0x2d, 0xdff9, "jz", 0xdffb, "raw"),
+}
+
+
+def flag_gate_original(name, entry):
+    spec = FLAG_GATES[(name, entry)]
+    test_pc, disp, jcc_pc, sense, fall = spec[:5]
+    cs = spec[5] if len(spec) > 5 else None
+
+    def run(orc, inp):
+        from unicorn.x86_const import UC_X86_REG_BX, UC_X86_REG_ES
+        orc.reset()
+        orc.zero(FARPTR_REC, 0x60)
+        rec_off, rec_seg = FARPTR_REC & 0xF, FARPTR_REC >> 4
+        if cs == "raw":
+            # Mid-function gate site: execute the REAL test+jcc pair
+            # directly with ES:BX aimed at the scratch record.
+            from unicorn.x86_const import UC_X86_REG_CS, UC_X86_REG_IP
+            orc.uc.reg_write(UC_X86_REG_ES, rec_seg)
+            orc.uc.reg_write(UC_X86_REG_BX, rec_off)
+            orc.uc.reg_write(UC_X86_REG_CS, (test_pc >> 4) & 0xFFFF)
+            orc.uc.reg_write(UC_X86_REG_IP, test_pc & 0xF)
+        else:
+            # The player-global pre-gate (e.g. 0x14003 compares the arg
+            # against [4057:0x143]): aim it at the scratch record.
+            orc.w16(0x40570 + 0x143, rec_off)
+            orc.w16(0x40570 + 0x145, rec_seg)
+            assert orc.call_far_to(entry, test_pc,
+                                   [rec_off, rec_seg, rec_off, rec_seg, 0, 0],
+                                   cs=cs)
+        addr = orc.reg(UC_X86_REG_ES) * 16 + ((orc.reg(UC_X86_REG_BX) + disp) & 0xFFFF)
+        orc.w8(addr, inp["flags"] & 0xFF)
+        orc.step(2)
+        taken = orc.pc() != fall
+        bit_set = taken if sense == "jnz" else not taken
+        return [1 if bit_set else 0]
+
+    return run
+
+
 
 def farptr_gate_original(entry):
     spec = FARPTR_GATES[entry]
@@ -10740,8 +10809,7 @@ DESCRIPTORS = [
         "port_fn": "actor_is_hidden",
         "gen": hidden_gen,
         "port_args": lambda inp: [inp["flags"]],
-        "run_original": hidden_original,
-        "model": True,
+        "run_original": flag_gate_original("actor is hidden", 0x28448),
     },
     {
         "name": "tile object far ptr present (0x095ab)",
@@ -10928,8 +10996,7 @@ DESCRIPTORS = [
         "port_fn": "actor_is_hidden",
         "gen": hidden_gen,
         "port_args": lambda inp: [inp["flags"]],
-        "run_original": hidden_original,
-        "model": True,
+        "run_original": flag_gate_original("actor is hidden", 0x115b0),
     },
     {
         "name": "actor is current player (0x17aa8)",
@@ -10970,40 +11037,35 @@ DESCRIPTORS = [
         "port_fn": "actor_is_hidden",
         "gen": hidden_gen,
         "port_args": lambda inp: [inp["flags"]],
-        "run_original": hidden_original,
-        "model": True,
+        "run_original": flag_gate_original("actor is hidden", 0x10ecb),
     },
     {
         "name": "actor flag2d bit1 (0x1182f)",
         "port_fn": "actor_flag2d_bit1",
         "gen": flag2d_bit1_gen,
         "port_args": lambda inp: [inp["flags"]],
-        "run_original": flag2d_bit1_original,
-        "model": True,
+        "run_original": flag_gate_original("actor flag2d bit1", 0x1182f),
     },
     {
         "name": "actor flag30 bit4 (0x133b0)",
         "port_fn": "actor_flag30_bit4",
         "gen": flag30_bit4_gen,
         "port_args": lambda inp: [inp["flags"]],
-        "run_original": flag30_bit4_original,
-        "model": True,
+        "run_original": flag_gate_original("actor flag30 bit4", 0x133b0),
     },
     {
         "name": "actor flag30 bit4 (0x18a57)",
         "port_fn": "actor_flag30_bit4",
         "gen": flag30_bit4_gen,
         "port_args": lambda inp: [inp["flags"]],
-        "run_original": flag30_bit4_original,
-        "model": True,
+        "run_original": flag_gate_original("actor flag30 bit4", 0x18a57),
     },
     {
         "name": "actor flag30 bit2 (0x14ac6)",
         "port_fn": "actor_flag30_bit2",
         "gen": flag30_bit2_gen,
         "port_args": lambda inp: [inp["flags"]],
-        "run_original": flag30_bit2_original,
-        "model": True,
+        "run_original": flag_gate_original("actor flag30 bit2", 0x14ac6),
     },
     {
         "name": "actor flag30 bit7 (0x14ac6)",
@@ -11098,64 +11160,56 @@ DESCRIPTORS = [
         "port_fn": "actor_flag30_bit2",
         "gen": flag30_bit2_gen,
         "port_args": lambda inp: [inp["flags"]],
-        "run_original": flag30_bit2_original,
-        "model": True,
+        "run_original": flag_gate_original("actor flag30 bit2", 0x14003),
     },
     {
         "name": "actor flag30 bit2 (0x14f3f)",
         "port_fn": "actor_flag30_bit2",
         "gen": flag30_bit2_gen,
         "port_args": lambda inp: [inp["flags"]],
-        "run_original": flag30_bit2_original,
-        "model": True,
+        "run_original": flag_gate_original("actor flag30 bit2", 0x14f3f),
     },
     {
         "name": "actor flag30 bit2 (0x15579)",
         "port_fn": "actor_flag30_bit2",
         "gen": flag30_bit2_gen,
         "port_args": lambda inp: [inp["flags"]],
-        "run_original": flag30_bit2_original,
-        "model": True,
+        "run_original": flag_gate_original("actor flag30 bit2", 0x15579),
     },
     {
         "name": "actor flag30 bit4 (0x17c06)",
         "port_fn": "actor_flag30_bit4",
         "gen": flag30_bit4_gen,
         "port_args": lambda inp: [inp["flags"]],
-        "run_original": flag30_bit4_original,
-        "model": True,
+        "run_original": flag_gate_original("actor flag30 bit4", 0x17c06),
     },
     {
         "name": "actor flag30 bit2 (0x187b7)",
         "port_fn": "actor_flag30_bit2",
         "gen": flag30_bit2_gen,
         "port_args": lambda inp: [inp["flags"]],
-        "run_original": flag30_bit2_original,
-        "model": True,
+        "run_original": flag_gate_original("actor flag30 bit2", 0x187b7),
     },
     {
         "name": "actor flag30 bit2 (0x1900a)",
         "port_fn": "actor_flag30_bit2",
         "gen": flag30_bit2_gen,
         "port_args": lambda inp: [inp["flags"]],
-        "run_original": flag30_bit2_original,
-        "model": True,
+        "run_original": flag_gate_original("actor flag30 bit2", 0x1900a),
     },
     {
         "name": "actor flag30 bit2 (0x19e89)",
         "port_fn": "actor_flag30_bit2",
         "gen": flag30_bit2_gen,
         "port_args": lambda inp: [inp["flags"]],
-        "run_original": flag30_bit2_original,
-        "model": True,
+        "run_original": flag_gate_original("actor flag30 bit2", 0x19e89),
     },
     {
         "name": "actor flag30 bit4 (0x1a168)",
         "port_fn": "actor_flag30_bit4",
         "gen": flag30_bit4_gen,
         "port_args": lambda inp: [inp["flags"]],
-        "run_original": flag30_bit4_original,
-        "model": True,
+        "run_original": flag_gate_original("actor flag30 bit4", 0x1a168),
     },
     {
         "name": "actor flag30 bit4 (0x1a471)",
@@ -11177,32 +11231,28 @@ DESCRIPTORS = [
         "port_fn": "actor_flag2d_bit1",
         "gen": flag2d_bit1_gen,
         "port_args": lambda inp: [inp["flags"]],
-        "run_original": flag2d_bit1_original,
-        "model": True,
+        "run_original": flag_gate_original("actor flag2d bit1", 0x1d2a3),
     },
     {
         "name": "actor flag30 bit2 (0x1d70f)",
         "port_fn": "actor_flag30_bit2",
         "gen": flag30_bit2_gen,
         "port_args": lambda inp: [inp["flags"]],
-        "run_original": flag30_bit2_original,
-        "model": True,
+        "run_original": flag_gate_original("actor flag30 bit2", 0x1d70f),
     },
     {
         "name": "actor flag30 bit2 (0x1dcea)",
         "port_fn": "actor_flag30_bit2",
         "gen": flag30_bit2_gen,
         "port_args": lambda inp: [inp["flags"]],
-        "run_original": flag30_bit2_original,
-        "model": True,
+        "run_original": flag_gate_original("actor flag30 bit2", 0x1dcea),
     },
     {
         "name": "actor is hidden (0x1fe4c)",
         "port_fn": "actor_is_hidden",
         "gen": hidden_gen,
         "port_args": lambda inp: [inp["flags"]],
-        "run_original": hidden_original,
-        "model": True,
+        "run_original": flag_gate_original("actor is hidden", 0x1fe4c),
     },
     {
         "name": "far ptr nonzero (0x26176)",
@@ -11217,8 +11267,7 @@ DESCRIPTORS = [
         "port_fn": "actor_flag30_bit2",
         "gen": flag30_bit2_gen,
         "port_args": lambda inp: [inp["flags"]],
-        "run_original": flag30_bit2_original,
-        "model": True,
+        "run_original": flag_gate_original("actor flag30 bit2", 0x27c6d),
     },
     {
         "name": "far ptr nonzero (0x28176)",
@@ -11249,24 +11298,21 @@ DESCRIPTORS = [
         "port_fn": "actor_is_hidden",
         "gen": hidden_gen,
         "port_args": lambda inp: [inp["flags"]],
-        "run_original": hidden_original,
-        "model": True,
+        "run_original": flag_gate_original("actor is hidden", 0x2c8bc),
     },
     {
         "name": "actor is hidden (0x2d368)",
         "port_fn": "actor_is_hidden",
         "gen": hidden_gen,
         "port_args": lambda inp: [inp["flags"]],
-        "run_original": hidden_original,
-        "model": True,
+        "run_original": flag_gate_original("actor is hidden", 0x2d368),
     },
     {
         "name": "actor is hidden (0x2fc35)",
         "port_fn": "actor_is_hidden",
         "gen": hidden_gen,
         "port_args": lambda inp: [inp["flags"]],
-        "run_original": hidden_original,
-        "model": True,
+        "run_original": flag_gate_original("actor is hidden", 0x2fc35),
     },
     {
         "name": "far ptr nonzero (0x32255)",
@@ -11500,24 +11546,21 @@ DESCRIPTORS = [
         "port_fn": "actor_flag2d_bit4",
         "gen": flag2d_bit4_gen,
         "port_args": lambda inp: [inp["flags"]],
-        "run_original": flag2d_bit4_original,
-        "model": True,
+        "run_original": flag_gate_original("actor flag2d bit4", 0xde87),
     },
     {
         "name": "actor flag2d bit5 (0x0df97)",
         "port_fn": "actor_flag2d_bit5",
         "gen": flag2d_bit5_gen,
         "port_args": lambda inp: [inp["flags"]],
-        "run_original": flag2d_bit5_original,
-        "model": True,
+        "run_original": flag_gate_original("actor flag2d bit5", 0xdf97),
     },
     {
         "name": "actor flag2d bit6 (0x0dfed)",
         "port_fn": "actor_flag2d_bit6",
         "gen": flag2d_bit6_gen,
         "port_args": lambda inp: [inp["flags"]],
-        "run_original": flag2d_bit6_original,
-        "model": True,
+        "run_original": flag_gate_original("actor flag2d bit6", 0xdfed),
     },
     {
         "name": "actor is current player (0x13bf1)",
@@ -13540,8 +13583,15 @@ def test_descriptor(orc, d, n, seed):
         calls["n"] += 1
         return real_call_far_to(*args, **kwargs)
 
+    real_step = orc.step
+
+    def counting_step(*args, **kwargs):
+        calls["n"] += 1
+        return real_step(*args, **kwargs)
+
     orc.call_far = counting_call_far
     orc.call_far_to = counting_call_far_to
+    orc.step = counting_step
     try:
         for i, inp in enumerate(inputs):
             orig = d["run_original"](orc, inp)
@@ -13553,6 +13603,7 @@ def test_descriptor(orc, d, n, seed):
     finally:
         orc.call_far = real_call_far
         orc.call_far_to = real_call_far_to
+        orc.step = real_step
     return len(inputs), mismatches, calls["n"] > 0
 
 
