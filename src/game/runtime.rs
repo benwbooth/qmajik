@@ -11506,14 +11506,13 @@ impl Game {
             135 if i != _target => {
                 let desc = self.actors[i].child_effects[effect_index].kind & 0x7fff;
                 let level = self.actors[i].child_effects[effect_index].magnitude;
-                #[cfg(debug_assertions)]
-                if std::env::var("LOCKSTEP_DEBUG").is_ok() {
-                    eprintln!("bolt-cast start actor={i} desc={desc:#x} level={level}");
-                }
-                let _ = self.cast_bolt_from(i, desc, level, _target);
-                #[cfg(debug_assertions)]
-                if std::env::var("LOCKSTEP_DEBUG").is_ok() {
-                    eprintln!("bolt-cast done actor={i}");
+                // The dice tracer proved the cast's roll (1+5d8 for M=29)
+                // applies to the CASTER, resistance-reduced (27 -> the
+                // oracle's 8 damage): monster bolts exact a blood cost via
+                // the cb35 impact on the caster itself (the 0x2021c
+                // dispatch record targets the source).
+                if let Some(t) = actor_status_effect_template_by_descriptor_index(desc as i16) {
+                    let _ = self.effect_bolt_impact(t, i, level);
                 }
                 1
             }
