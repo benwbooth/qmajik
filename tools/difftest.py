@@ -5811,6 +5811,13 @@ FARPTR_GATES = {
     0x2b079: (0x2b090, "esbx", 0xe, 0x2b094, "jnz", 0x2b096),
     0x313b4: (0x313c9, "esbx", 0x1e, 0x313cd, "jnz", 0x313cf),
     0x3a270: (0x3a285, "esbx", 0x1e, 0x3a289, "jnz", 0x3a28b),
+    0xbfcb: (0xc033, "esbx", 0x1e, 0xc037, "jnz", 0xc039, 0xaf5),
+    0x1140c: (0x1147b, "esbx", 0x1e, 0x1147f, "jnz", 0x11481, 0xf48),
+    0x2c5b0: (0x2c610, "bpneg", 0x2, 0x2c613, "jnz", 0x2c615),
+    0x31a0c: (0x31a41, "esbx", 0x12, 0x31a45, "jnz", 0x31a47),
+    0x2e83d: (0x2e88d, "bpneg", 0x2, 0x2e890, "jnz", 0x2e892),
+    0xe670: (0xe699, "bpneg", 0xe, 0xe69c, "jz", 0xe69e),
+    0x3120a: (0x31288, "bpneg", 0x6, 0x3128b, "jnz", 0x3128d),
 }
 
 FARPTR_REC = 0x66000
@@ -5902,11 +5909,17 @@ def farptr_gate_original(entry):
                                [rec_off, rec_seg, rec_off, rec_seg, 0, 0],
                                cs=cs)
         orc.uc.reg_write(UC_X86_REG_AX, inp["off"] & 0xFFFF)
-        if kind == "esbx":
-            addr = orc.reg(UC_X86_REG_ES) * 16 + ((orc.reg(UC_X86_REG_BX) + disp) & 0xFFFF)
+        if kind == "dx":
+            from unicorn.x86_const import UC_X86_REG_DX
+            orc.uc.reg_write(UC_X86_REG_DX, inp["seg"] & 0xFFFF)
         else:
-            addr = orc.reg(UC_X86_REG_SS) * 16 + ((orc.reg(UC_X86_REG_BP) + disp) & 0xFFFF)
-        orc.w16(addr, inp["seg"] & 0xFFFF)
+            if kind == "esbx":
+                addr = orc.reg(UC_X86_REG_ES) * 16 + ((orc.reg(UC_X86_REG_BX) + disp) & 0xFFFF)
+            elif kind == "bpneg":
+                addr = orc.reg(UC_X86_REG_SS) * 16 + ((orc.reg(UC_X86_REG_BP) - disp) & 0xFFFF)
+            else:
+                addr = orc.reg(UC_X86_REG_SS) * 16 + ((orc.reg(UC_X86_REG_BP) + disp) & 0xFFFF)
+            orc.w16(addr, inp["seg"] & 0xFFFF)
         orc.step(2)
         taken = orc.pc() != fall
         nonzero = taken if sense == "jnz" else not taken
@@ -11183,16 +11196,14 @@ DESCRIPTORS = [
         "port_fn": "far_ptr_is_nonzero",
         "gen": far_ptr_gen,
         "port_args": lambda inp: [inp["off"] & 0xFFFF, inp["seg"] & 0xFFFF],
-        "run_original": far_ptr_original,
-        "model": True,
+        "run_original": farptr_gate_original(0xbfcb),
     },
     {
         "name": "far ptr nonzero (0x1140c)",
         "port_fn": "far_ptr_is_nonzero",
         "gen": far_ptr_gen,
         "port_args": lambda inp: [inp["off"] & 0xFFFF, inp["seg"] & 0xFFFF],
-        "run_original": far_ptr_original,
-        "model": True,
+        "run_original": farptr_gate_original(0x1140c),
     },
     {
         "name": "far ptr nonzero (0x1704a)",
@@ -11353,8 +11364,7 @@ DESCRIPTORS = [
         "port_fn": "far_ptr_is_nonzero",
         "gen": far_ptr_gen,
         "port_args": lambda inp: [inp["off"] & 0xFFFF, inp["seg"] & 0xFFFF],
-        "run_original": far_ptr_original,
-        "model": True,
+        "run_original": farptr_gate_original(0x2c5b0),
     },
     {
         "name": "actor is hidden (0x2c8bc)",
@@ -11463,8 +11473,7 @@ DESCRIPTORS = [
         "port_fn": "far_ptr_is_nonzero",
         "gen": far_ptr_gen,
         "port_args": lambda inp: [inp["off"] & 0xFFFF, inp["seg"] & 0xFFFF],
-        "run_original": far_ptr_original,
-        "model": True,
+        "run_original": farptr_gate_original(0x31a0c),
     },
 
     {
@@ -12192,8 +12201,7 @@ DESCRIPTORS = [
         "port_fn": "far_ptr_is_nonzero",
         "gen": far_ptr_gen,
         "port_args": lambda inp: [inp["off"] & 0xFFFF, inp["seg"] & 0xFFFF],
-        "run_original": far_ptr_original,
-        "model": True,
+        "run_original": farptr_gate_original(0x2e83d),
     },
 
     {
@@ -12201,8 +12209,7 @@ DESCRIPTORS = [
         "port_fn": "far_ptr_is_nonzero",
         "gen": far_ptr_gen,
         "port_args": lambda inp: [inp["off"] & 0xFFFF, inp["seg"] & 0xFFFF],
-        "run_original": far_ptr_original,
-        "model": True,
+        "run_original": farptr_gate_original(0xe670),
     },
     {
         "name": "amount is four (0x20fef)",
@@ -12643,8 +12650,7 @@ DESCRIPTORS = [
         "port_fn": "far_ptr_is_nonzero",
         "gen": far_ptr_gen,
         "port_args": lambda inp: [inp["off"] & 0xFFFF, inp["seg"] & 0xFFFF],
-        "run_original": far_ptr_original,
-        "model": True,
+        "run_original": farptr_gate_original(0x3120a),
     },
     {
         "name": "item table amount (0x34693)",
