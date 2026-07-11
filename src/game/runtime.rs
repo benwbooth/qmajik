@@ -11772,7 +11772,11 @@ impl Game {
         // budget: no pull (route turn 2, ~10 cells, stayed put).
         let budget = (self.actors[target].descriptor_current_hp as i32 / 7).max(0);
         let dist = (cx - px).abs().max((cy - py).abs());
-        if lit && dist - 1 <= budget && self.line_of_sight(cx, cy, px, py) {
+        // Gates were evaluated at RECORD time; the apply runs the walk
+        // unconditionally (the chaser's t15 LOS is irrelevant — the
+        // momentum is already committed).
+        let _ = (lit, dist, cx, cy);
+        {
             // ' continues on': the momentum direction is the TARGET'S
             // OWN last movement, not toward the chaser — the route pull
             // ran (43,28)+6*NE=(49,22) along the player's pgup line.
