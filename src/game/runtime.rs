@@ -1950,6 +1950,9 @@ pub struct Game {
     /// creature phase (the verdict table shows the original's pull lands
     /// after all creature acts).
     pub pending_pull: Option<(usize, usize, u16)>,
+    /// The swing damage rolled BEFORE the to-hit (the oracle order);
+    /// consumed by the connected-hit damage path.
+    pub pending_melee_damage: Option<i16>,
     /// The IVT bytes (flat `0:0x2b` / `0:0x2c`) the tactics engine reads as
     /// coordinates through a NULL target pair (`0x11952`) — captured as the
     /// sidecar's `nulltarget` line.
@@ -2131,6 +2134,7 @@ impl Game {
             last_player_step: (0, 0),
             last_drawn_player_pos: (-1, -1),
             pending_pull: None,
+            pending_melee_damage: None,
             null_target_junk: (0, 0),
             piety: 0,
             cal_sub_tick: 0,
@@ -9038,12 +9042,15 @@ impl Game {
         // (turn-4 oracle: 5x one_to(2) via the dice fn from the executor's
         // melee path, BEFORE the to-hit d100) — pre-roll for draw parity
         // (value plumbing follows the needle).
+        let lockstep = self.lockstep_passability.is_some();
         {
             let loadout = self.melee_attack_loadout_for(attacker);
             // 150 raw steps precede the swing (oracle-counted: the
             // bump/keypress plumbing before the weapon dice).
-            for _ in 0..150 {
-                let _ = self.rng.next_raw();
+            if lockstep {
+                for _ in 0..150 {
+                    let _ = self.rng.next_raw();
+                }
             }
             let dice = loadout.primary_hand.and_then(|w| {
                 self.player_loadout.item_records.get(w.record_index).and_then(|o| o.as_ref()).and_then(|it| {
@@ -9058,6 +9065,9 @@ impl Game {
                 })
             })
             .or_else(|| {
+                if !lockstep {
+                    return None;
+                }
                 // The lockstep player has no equipped record (the +0x18
                 // inventory child is not seeded into player_loadout) —
                 // the starting weapon still swings 5d2 (turn-4 oracle).
@@ -9065,9 +9075,11 @@ impl Game {
                     .then_some(DescriptorDamageDice { base: 1, count: 5, limit: 2 })
             });
             if let Some(dice) = dice {
+                let mut rolled = i16::try_from(dice.base).unwrap_or(0);
                 for _ in 0..dice.count.max(1) {
-                    let _ = self.rng.one_to(dice.limit.max(1));
+                    rolled += self.rng.one_to(dice.limit.max(1)) as i16;
                 }
+                self.pending_melee_damage = Some(rolled);
             }
         }
         let rng = std::cell::RefCell::new(self.rng.clone());
@@ -9081,10 +9093,12 @@ impl Game {
                 // dice call precede the pain roll on a connected
                 // hit (turn-4 oracle: one_to(5)@0x5946 between the
                 // to-hit and the one_to(20)@0x34e25).
-                for _ in 0..10 {
-                    let _ = rng.borrow_mut().next_raw();
+                if lockstep {
+                    for _ in 0..10 {
+                        let _ = rng.borrow_mut().next_raw();
+                    }
+                    let _ = rng.borrow_mut().one_to(5);
                 }
-                let _ = rng.borrow_mut().one_to(5);
                 rng.borrow_mut()
                     .one_to(CONNECTED_MELEE_PAIN_SCREAM_ROLL_LIMIT)
             },
@@ -9171,10 +9185,11 @@ impl Game {
         let mut weapon_messages = self.apply_connected_melee_weapon_corrosion(attacker);
         // Weapon corrosion runs before descriptor damage; a weapon that crumbles on
         // this hit no longer reaches the connected-hit weapon descriptor path.
+        let pre_rolled_damage = self.pending_melee_damage.take();
         let atk_dmg = self.effect_score(
             attacker,
             MELEE_DAMAGE_ATTACK_DAMAGE_EFFECT_CODE,
-            self.actors[attacker].attack_damage,
+            pre_rolled_damage.unwrap_or(self.actors[attacker].attack_damage),
         );
         let def_absorb = self.effect_score(
             defender,
