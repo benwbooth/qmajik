@@ -11016,8 +11016,21 @@ impl Game {
         // evaluates them, and use `asleep` only for the state mutation.
         let wake = plan_asleep_wake_attempt(true, dist_sq, self.rng.one_to(0x28));
         let wake_now = match wake {
-            AsleepWakeAttempt::RandomNear => true,
-            AsleepWakeAttempt::CloseLos => self.line_of_sight(px, py, cx, cy),
+            // RandomNear also fails into darkness (the [30] oracle: #11
+            // never wakes onto the pulled player in room 3).
+            AsleepWakeAttempt::RandomNear => self
+                .lockstep_cell_light
+                .as_ref()
+                .map(|l| {
+                    (0..100).contains(&px)
+                        && (0..50).contains(&py)
+                        && i32::from(l[(px * 50 + py) as usize])
+                            >= i32::from(100 - self.actors[i].perception_score)
+                })
+                .unwrap_or(true),
+            // CloseLos runs the FULL 0x5071 probe (darkness rooms fail
+            // the dest gate — the [30] oracle: no wake into room 3).
+            AsleepWakeAttempt::CloseLos => self.actor_line_of_sight_probe(cx, cy, px, py).is_some(),
             AsleepWakeAttempt::None => false,
         };
         // The WAKE mutation happens only via the 0x4d99 mode-1 call, which
