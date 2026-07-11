@@ -940,11 +940,24 @@ def main():
                 effects = walk_effect_chain(0x08)
                 effects14 = walk_effect_chain(0x14)
                 dptr = g.r16(node + 0x14) + g.r16(node + 0x16) * 16
-                desc_cost = g.r8(dptr + 0x19) if 0 < dptr < 0x100000 - 0x20 else 0
+                desc_ok = 0 < dptr < 0x100000 - 0x20
+                desc_cost = g.r8(dptr + 0x19) if desc_ok else 0
                 actors.append(
                     {
                         "flat": node,
                         "desc_cost": desc_cost,
+                        # Tactic classifier `0x1170e` inputs: descriptor words
+                        # +0xe (band span) and +0x10 (band level).
+                        "desc_max_hp": g.r16(dptr + 0xE) if desc_ok else 0,
+                        "desc_current_hp": g.r16(dptr + 0x10) if desc_ok else 0,
+                        # Pursuit-range class (desc byte +0x3): tactics gives
+                        # up beyond 25/50 tiles for classes <=0xa / <=0xf.
+                        "desc_pursuit_class": g.r8(dptr + 0x3) if desc_ok else 0,
+                        # Desc byte +0x7: the move-speed stat the executor's
+                        # cost divisor (0x3547a) bands into 1..5.
+                        "desc_speed": g.r8(dptr + 0x7) if desc_ok else 0,
+                        # +0x1c/+0x1e pair (the at-feet pickup gate in 0x1182f).
+                        "has_inventory": (g.r16(node + 0x1C) | g.r16(node + 0x1E)) != 0,
                         "is_player": node == player_flat,
                         "x": rec[0x2B],
                         "y": rec[0x2C],
@@ -964,6 +977,10 @@ def main():
                 "rng_seed": g.r16(0x53402) << 16 | g.r16(0x53400),
                 "depth": g.r16(0x40570 + 0x120),
                 "player_flat": player_flat,
+                # Bytes the tactics engine reads through a NULL target pair
+                # (flat 0:0x2b / 0:0x2c) -- deterministic IVT junk.
+                "null_target_x": g.r8(0x2B),
+                "null_target_y": g.r8(0x2C),
                 "grid": grid,
                 "actors": actors,
             }

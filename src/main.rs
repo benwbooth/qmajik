@@ -332,6 +332,15 @@ fn run() -> Result<(), Box<dyn Error>> {
                 /// actor's `+0x14` descriptor pointer) — the per-action
                 /// `+0x24` increment.
                 turn_cost: u8,
+                /// Tactic-classifier inputs: descriptor words `+0x0e`/`+0x10`.
+                descriptor_max_hp: u16,
+                descriptor_current_hp: u16,
+                /// Descriptor byte `+0x03` (pursuit give-up range class).
+                pursuit_range_class: u8,
+                /// `+0x1c/+0x1e` loadout-head presence (at-feet pickup gate).
+                has_loadout: bool,
+                /// Descriptor byte `+0x07` (move-speed stat, divisor bands).
+                move_speed_stat: u8,
             }
             // One `effect` sidecar line: a child-effect record from the
             // actor's `+0x08` chain (the creature-AI drivers).
@@ -344,6 +353,7 @@ fn run() -> Result<(), Box<dyn Error>> {
                 magnitude: i16,
             }
             let mut seed = 0u32;
+            let mut null_target_junk = (0u8, 0u8);
             let mut grid_rows: Vec<Vec<u16>> = Vec::new();
             let mut captured: Vec<CapturedActor> = Vec::new();
             let mut captured_effects: Vec<CapturedEffect> = Vec::new();
@@ -352,6 +362,13 @@ fn run() -> Result<(), Box<dyn Error>> {
                 let mut it = line.splitn(2, ' ');
                 match (it.next(), it.next()) {
                     (Some("seed"), Some(v)) => seed = v.trim().parse()?,
+                    (Some("nulltarget"), Some(v)) => {
+                        let f: Vec<u8> = v
+                            .split(',')
+                            .map(|t| t.trim().parse().unwrap_or(0))
+                            .collect();
+                        null_target_junk = (f[0], *f.get(1).unwrap_or(&0));
+                    }
                     (Some("grid"), Some(v)) => {
                         grid_rows.push(v.split(',').map(|t| t.parse().unwrap_or(0)).collect())
                     }
@@ -372,6 +389,11 @@ fn run() -> Result<(), Box<dyn Error>> {
                                 sched_due: f.get(10).copied().unwrap_or(0) as u16,
                                 activity_state: f.get(11).copied().unwrap_or(0) as u8,
                                 turn_cost: f.get(12).copied().unwrap_or(1) as u8,
+                                descriptor_max_hp: f.get(13).copied().unwrap_or(0) as u16,
+                                descriptor_current_hp: f.get(14).copied().unwrap_or(0) as u16,
+                                pursuit_range_class: f.get(15).copied().unwrap_or(0) as u8,
+                                has_loadout: f.get(16).copied().unwrap_or(0) != 0,
+                                move_speed_stat: f.get(17).copied().unwrap_or(0) as u8,
                             });
                         }
                     }
@@ -396,6 +418,7 @@ fn run() -> Result<(), Box<dyn Error>> {
                 }
             }
             let mut game = qmajik::game::runtime::Game::new_level(0x1234);
+            game.null_target_junk = null_target_junk;
             // Terrain: overwrite every cell with the captured grid.
             for (x, row) in grid_rows.iter().enumerate() {
                 for (y, &w6) in row.iter().enumerate() {
@@ -438,6 +461,10 @@ fn run() -> Result<(), Box<dyn Error>> {
                     // otherwise the generated hunger/famine children tick
                     // draws the original doesn't make (lockstep-attributed
                     // to tick_effects' famine path).
+                    game.actors[p].descriptor_max_hp = actor.descriptor_max_hp;
+                    game.actors[p].descriptor_current_hp = actor.descriptor_current_hp;
+                    game.actors[p].pursuit_range_class = actor.pursuit_range_class;
+                    game.actors[p].tactics_loadout_present = actor.has_loadout;
                     game.actors[p].child_effects.clear();
                 } else {
                     let mut a =
@@ -456,6 +483,11 @@ fn run() -> Result<(), Box<dyn Error>> {
                     a.sched_next = actor.sched_due;
                     a.activity_state = actor.activity_state;
                     a.move_delay = actor.turn_cost.max(1);
+                    a.descriptor_max_hp = actor.descriptor_max_hp;
+                    a.descriptor_current_hp = actor.descriptor_current_hp;
+                    a.pursuit_range_class = actor.pursuit_range_class;
+                    a.tactics_loadout_present = actor.has_loadout;
+                    a.move_speed_stat = actor.move_speed_stat;
                     game.actors.push(a);
                 }
             }

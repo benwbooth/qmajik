@@ -1720,6 +1720,21 @@ pub struct ActorRecord {
     pub effect_head: Option<usize>,
     pub inventory_head: Option<usize>,
     pub loadout_head: Option<usize>,
+    /// Descriptor words `+0x0e` (max hp) and `+0x10` (current hp) — proven
+    /// by the upkeep regen (`0x28448`: +0x10 += con/6+1 clamped to +0x0e).
+    /// The tactic classifier (`0x1170e`) reads them as a WOUND-SEVERITY
+    /// band: which fifth of max the current hp sits in (fresh: 0).
+    pub descriptor_max_hp: u16,
+    pub descriptor_current_hp: u16,
+    /// Descriptor byte `+0x03`: the tactics engine gives up pursuit beyond
+    /// 25 tiles when this is <= 0x0a, beyond 50 when <= 0x0f.
+    pub pursuit_range_class: u8,
+    /// Captured `+0x1c/+0x1e` loadout-head presence (the at-feet pickup gate
+    /// in `0x1182f`) for lockstep-seeded actors without a typed loadout.
+    pub tactics_loadout_present: bool,
+    /// Descriptor byte `+0x07` — the move-speed stat the executor's cost
+    /// divisor (`0x3547a`) bands into 1..5.
+    pub move_speed_stat: u8,
 }
 
 impl ActorRecord {
@@ -1777,6 +1792,11 @@ impl ActorRecord {
             effect_head: None,
             inventory_head: None,
             loadout_head: None,
+            descriptor_max_hp: 0,
+            descriptor_current_hp: 0,
+            pursuit_range_class: 0,
+            tactics_loadout_present: false,
+            move_speed_stat: 0,
         }
     }
 
@@ -1906,6 +1926,10 @@ pub struct Game {
     /// verdicts (x*50+y; 1 = blocked). Present only when seeded from a
     /// capture; stands in for the unported word0 object-chain blockers.
     pub lockstep_passability: Option<Vec<u8>>,
+    /// The IVT bytes (flat `0:0x2b` / `0:0x2c`) the tactics engine reads as
+    /// coordinates through a NULL target pair (`0x11952`) — captured as the
+    /// sidecar's `nulltarget` line.
+    pub null_target_junk: (u8, u8),
     /// Piety toward the class deity (the prayer system's favor state; the
     /// original's exact storage is the task-#21 decode).
     pub piety: i16,
@@ -2077,6 +2101,7 @@ impl Game {
             player_loadout: PlayerLoadout::new(),
             world_tick: 0,
             lockstep_passability: None,
+            null_target_junk: (0, 0),
             piety: 0,
             cal_sub_tick: 0,
             cal_hour: 0,
@@ -10034,6 +10059,14 @@ impl Game {
             self.tick_effects();
             self.calendar_tick();
             self.pump_scheduled_events();
+            // The player sits at the scheduler chain HEAD: when the sweep
+            // reaches its subtick, the player acts (regen + the input wait)
+            // BEFORE any same-subtick creature — those creatures run at the
+            // start of the NEXT turn's sweep instead (the 0x4747 list
+            // resumes mid-chain after the blocking key read).
+            if self.world_tick == next_player_tick {
+                break;
+            }
             for i in 0..self.actors.len() {
                 if i == self.player || self.actors[i].hit_points < 0 {
                     continue;
@@ -10057,16 +10090,24 @@ impl Game {
                             self.actors[i].child_effects.len()
                         );
                     }
+                    let due_before = self.actors[i].sched_next;
                     let status_delay = self.creature_act(i);
-                    let d = status_delay.unwrap_or_else(|| self.actors[i].move_delay.max(1) as u16);
-                    self.actors[i].sched_next = self.world_tick.wrapping_add(d);
+                    // Each action path adds its own cost to the due
+                    // (`+0x24`): the wander fail bump (+1, 0x1d347), the
+                    // move executor (cost/speed_div + 1, 0x1387e), the
+                    // asleep upkeep (2x cost, 0x285d0), the tactics
+                    // no-candidates add (0x11c92), the cards' own heads.
+                    // The dispatcher's end (`0x4af8`) bumps by the returned
+                    // cost ONLY when the due never moved.
+                    if self.actors[i].sched_next == due_before {
+                        let d =
+                            status_delay.unwrap_or_else(|| self.actors[i].move_delay.max(1) as u16);
+                        self.actors[i].sched_next = self.world_tick.wrapping_add(d);
+                    }
                 }
                 if self.actors[self.player].hit_points <= 0 {
                     return;
                 }
-            }
-            if self.world_tick == next_player_tick {
-                break;
             }
             self.world_tick = self.world_tick.wrapping_add(1);
         }
@@ -10075,6 +10116,16 @@ impl Game {
         // (the original regens then blocks on the keyboard; a captured RNG
         // cursor is therefore post-regen).
         self.apply_scheduler_regen_for_actor(self.player);
+        // The player handler's head (`0x5e06` at 0x5e1b): a one_to(20)
+        // encumbrance gate — under 8, a turn_delay_cost > 27 forces the
+        // drop-something prompt (cost 2 with no 0x418 children: inert).
+        let encumbrance_gate = self.rng.one_to(20);
+        if encumbrance_gate < 8 && self.turn_delay_cost(self.player) > 0x1b {
+            #[cfg(debug_assertions)]
+            if std::env::var("LOCKSTEP_DEBUG").is_ok() {
+                eprintln!("player encumbrance prompt reached (untranslated)");
+            }
+        }
     }
 
     /// The per-turn status-effect tick: regen the player's magic energy (scheduler
@@ -10811,6 +10862,11 @@ impl Game {
         // wake side effects. Recompute the branch with the same roll result
         // semantics.
         if wake_now {
+            // An AWAKE actor passing the roll branches also ACQUIRES the
+            // +0x10 target link (actor 0x74070's pass-1 probe at 0x1d384
+            // left its pair set — pass 2 skips the 0x5641 probe).
+            self.actors[i].target_acquired = true;
+            self.actors[i].active_target_record_index = Some(target);
             return true;
         }
         // AWAKE tail (`0x4f28..0x5068`): the activity-state (+0x2f)
@@ -10823,7 +10879,15 @@ impl Game {
             || (a2f == 0 && p2f > 5)
             || (a2f == 6 && p2f < 3)
             || a2f == 2;
-        compatible && self.actor_line_of_sight_probe(cx, cy, px, py).is_some()
+        let acquired = compatible && self.actor_line_of_sight_probe(cx, cy, px, py).is_some();
+        if acquired {
+            // Success ACQUIRES the target — the +0x10/+0x12 pair is written,
+            // so a later pass this turn (the tactics tail `0x55f9`) skips
+            // its 0x5641 probe (actor 0x74070's traced second pass).
+            self.actors[i].target_acquired = true;
+            self.actors[i].active_target_record_index = Some(target);
+        }
+        acquired
     }
 
     /// One AI step (the shared shell of the wander executor `0x133b0` branch
@@ -10876,6 +10940,10 @@ impl Game {
                     } else {
                         self.actors[i].x = dest_x as u8;
                         self.actors[i].y = dest_y as u8;
+                        // The executor's move cost (`0x1387e`):
+                        // turn_delay_cost / speed_divisor + 1.
+                        let cost = self.turn_delay_cost(i) / self.move_speed_divisor(i) + 1;
+                        self.actors[i].sched_next = self.actors[i].sched_next.wrapping_add(cost);
                         (true, false)
                     };
                 }
@@ -10899,12 +10967,332 @@ impl Game {
                 if passable {
                     self.actors[i].x = dest_x as u8;
                     self.actors[i].y = dest_y as u8;
+                    let cost = self.turn_delay_cost(i) / self.move_speed_divisor(i) + 1;
+                    self.actors[i].sched_next = self.actors[i].sched_next.wrapping_add(cost);
                     (true, false)
                 } else {
                     (false, true)
                 }
             }
         }
+    }
+
+    /// `turn_delay_cost` (`0x2bd6:0x2237` = `0x2df97`): the descriptor's
+    /// base cost byte `+0x19` adjusted by code-0x418 modifier children
+    /// (haste/slow; a child with a callback REPLACES the running value),
+    /// then min 2 for the player, min 1 for creatures.
+    fn turn_delay_cost(&self, i: usize) -> u16 {
+        let mut cost = self.actors[i].move_delay as i16;
+        for effect in &self.actors[i].child_effects {
+            if effect.code == 0x0418 {
+                if effect.callback_selector != 0 {
+                    // The callback variant (`0x2e043`) replaces the value —
+                    // untranslated; none exist in the lockstep capture.
+                    #[cfg(debug_assertions)]
+                    if std::env::var("LOCKSTEP_DEBUG").is_ok() {
+                        eprintln!("turn_delay_cost: 0x418 callback child (actor {i})");
+                    }
+                } else {
+                    cost = cost.wrapping_add(effect.magnitude);
+                }
+            }
+        }
+        if i == self.player {
+            cost.max(2) as u16
+        } else {
+            cost.max(1) as u16
+        }
+    }
+
+    /// The move-speed divisor (`0x34f9:0x4ea` = `0x3547a`): descriptor
+    /// byte `+0x07` adjusted by code-0x41e children, banded <11 -> 1,
+    /// <18 -> 2, <25 -> 3, <32 -> 4, else 5. (The loadout-encumbrance walk
+    /// after the banding is untranslated — every capture creature has a
+    /// null loadout.)
+    fn move_speed_divisor(&self, i: usize) -> u16 {
+        let mut speed = self.actors[i].move_speed_stat as i16;
+        for effect in &self.actors[i].child_effects {
+            if effect.code == 0x041e && effect.callback_selector == 0 {
+                speed = speed.wrapping_add(effect.magnitude);
+            }
+        }
+        match speed {
+            i16::MIN..=10 => 1,
+            11..=17 => 2,
+            18..=24 => 3,
+            25..=31 => 4,
+            _ => 5,
+        }
+    }
+
+    /// The compulsion/asleep upkeep (`0x2844:0x8` = `0x28448`, creature
+    /// branch): remove a kind-0x97 child if present, then add DOUBLE the
+    /// turn cost to the actor's due (`0x285d0`: shl 1). (The player branch
+    /// — the one_to(20) desc-hp regen — fires from the player path, not
+    /// here.)
+    fn creature_compulsion_upkeep(&mut self, i: usize) {
+        if self.actors[i].state_flags & 0x80 != 0 {
+            return; // hidden actors skip (`0x28457`)
+        }
+        if let Some(pos) = self.actors[i]
+            .child_effects
+            .iter()
+            .position(|e| e.kind == 0x97)
+        {
+            self.actors[i].child_effects.remove(pos);
+        }
+        let cost = self.turn_delay_cost(i).wrapping_mul(2);
+        self.actors[i].sched_next = self.actors[i].sched_next.wrapping_add(cost);
+    }
+
+    /// The tactic classifier `0x1170e` — the WOUND-SEVERITY band: split the
+    /// descriptor max hp (`+0x0e`) into fifths and return which fifth the
+    /// current hp (`+0x10`) sits in (0..=4; unwounded -> 0 = fight direct,
+    /// deeper wounds shift toward the caster/flee masks).
+    fn creature_tactic_class(&self, i: usize) -> u16 {
+        let span = self.actors[i].descriptor_max_hp as i16;
+        let level = self.actors[i].descriptor_current_hp as i16;
+        let fifth = (span / 5) as u16;
+        for band in 0u16..5 {
+            let hi = span.wrapping_sub(fifth.wrapping_mul(band) as i16);
+            if hi < level {
+                continue;
+            }
+            let lo = span.wrapping_sub(fifth.wrapping_mul(band + 1) as i16);
+            if lo > level {
+                continue;
+            }
+            return band;
+        }
+        0
+    }
+
+    /// The spell-candidate collector (`0x11d39`, `0xf48:0x28b9`): children
+    /// on the `+0x08` chain whose kind word has bit 0x8000 (a castable
+    /// tactic card) and whose parameter mask covers every bit of `mask`,
+    /// capped at 20 slots.
+    fn collect_spell_candidates(&self, i: usize, mask: u16) -> Vec<usize> {
+        self.actors[i]
+            .child_effects
+            .iter()
+            .enumerate()
+            .filter(|(_, e)| e.kind & 0x8000 != 0 && e.parameter & mask == mask)
+            .map(|(index, _)| index)
+            .take(20)
+            .collect()
+    }
+
+    /// The distance band bit ORed into a spell mask (`0x11a59` and its
+    /// twins): beyond 5 tiles -> 0x4 (far); closer than 2 -> 0x8
+    /// (adjacent); else 0x800 (mid).
+    fn spell_range_mask_bit(dist: i32) -> u16 {
+        if dist > 5 {
+            0x4
+        } else if dist < 2 {
+            0x8
+        } else {
+            0x800
+        }
+    }
+
+    /// The creature tactics engine `0x1182f` (`0xf48:0x23af`) — called by
+    /// the flagged-update awake tail (`0x55f9` at `0x564c`). Picks a
+    /// castable tactic card matching the situation mask and dispatches its
+    /// callback. Always returns 1 (turn spent).
+    fn creature_tactics_turn(
+        &mut self,
+        i: usize,
+        target: usize,
+        px: i32,
+        py: i32,
+        cx: i32,
+        cy: i32,
+    ) -> u16 {
+        // Asleep head (`0x11840` -> 0x1d22): the compulsion upkeep (2x cost).
+        if self.actors[i].state_flags & ACTOR_STATE_ASLEEP != 0 {
+            self.creature_compulsion_upkeep(i);
+            return 1;
+        }
+        let target_linked = self.actors[i].target_acquired;
+        // Hidden linked target (state `+0x2d` & 0x80): re-probe (`0x1186a`).
+        if target_linked && self.actors[target].state_flags & 0x80 != 0 {
+            let _ = self.asleep_perception_probe(i, target, px, py, cx, cy);
+        }
+        // The pickup-chance gate (`0x11871`): one_to(20) < 11 tries the
+        // at-feet object interaction (needs a non-null +0x1c loadout head).
+        let gate = self.rng.one_to(20);
+        if gate < 0xb
+            && (self.actors[i].loadout_head.is_some() || self.actors[i].tactics_loadout_present)
+        {
+            // At-feet pickup (`0x11893..0x1194f`): tile-object chain at the
+            // actor's own cell, wear byte +0xb < 0x32, properties 0x55/0x56
+            // absent, status bits 0x20/0x10 clear -> the pickup pair
+            // (0xaf5:0xcd1 + 0x127b:0x3935). Untranslated: no creature in
+            // the capture has a loadout head; the needle surfaces it.
+            #[cfg(debug_assertions)]
+            if std::env::var("LOCKSTEP_DEBUG").is_ok() {
+                eprintln!("creature_tactics_turn: at-feet pickup reached (actor {i})");
+            }
+        }
+        // Chebyshev distance to the linked target (`0x11952`); through a
+        // NULL pair the original reads IVT bytes 0:0x2b/0x2c.
+        let (tx, ty) = if target_linked {
+            (px, py)
+        } else {
+            (
+                self.null_target_junk.0 as i32,
+                self.null_target_junk.1 as i32,
+            )
+        };
+        let dist = (cx - tx).abs().max((cy - ty).abs());
+        let class = self.creature_tactic_class(i);
+        if !target_linked {
+            // No-target tail (`0x11c2d`): classes 3/4 still look for a
+            // mask-0x40 card; everything else only matches mask-0x8000
+            // (self/anywhere) cards.
+            let mask = if class == 3 || class == 4 {
+                0x40 | Self::spell_range_mask_bit(dist)
+            } else {
+                0x8000
+            };
+            return self.cast_from_candidates(i, target, mask);
+        }
+        // Pursuit-range gate (`0x119ca`): give up on far targets.
+        let pursuit = self.actors[i].pursuit_range_class;
+        if (pursuit <= 0x0a && dist > 0x19) || (pursuit <= 0x0f && dist > 0x32) {
+            // `0x119db` -> 0x1d22: the compulsion upkeep, return 1.
+            self.creature_compulsion_upkeep(i);
+            return 1;
+        }
+        match class {
+            0 | 1 => self.cast_melee_class(i, target, px, py, cx, cy, dist),
+            2 | 3 => {
+                // Caster morale roll (`0x11b4a`): one_to(100) >= 75 fights
+                // like class 0/1; below it prefers mask-0x40 cards.
+                if self.rng.one_to(100) >= 0x4b {
+                    self.cast_melee_class(i, target, px, py, cx, cy, dist)
+                } else {
+                    let mask = 0x40 | Self::spell_range_mask_bit(dist);
+                    self.cast_from_candidates(i, target, mask)
+                }
+            }
+            // Class 4 (`0x11b44` -> 0x1d1c): the compulsion upkeep.
+            _ => {
+                self.creature_compulsion_upkeep(i);
+                1
+            }
+        }
+    }
+
+    /// The class-0/1 mask build (`0x11a18`): LOS -> direct (bit 1) vs
+    /// indirect (bit 0x80) cards, plus the range band; an adjacent
+    /// out-of-LOS actor has a one_to(100) > 80 chance to fight direct
+    /// anyway.
+    fn cast_melee_class(
+        &mut self,
+        i: usize,
+        target: usize,
+        px: i32,
+        py: i32,
+        cx: i32,
+        cy: i32,
+        dist: i32,
+    ) -> u16 {
+        let has_los = self.line_of_sight(cx, cy, px, py);
+        let mut mask: u16 = if has_los { 1 } else { 0x80 };
+        mask |= Self::spell_range_mask_bit(dist);
+        if mask & 0x8 != 0 {
+            // The roll is consumed before the 0x80 test (`0x11a7b`).
+            let roll = self.rng.one_to(100);
+            if roll > 0x50 && mask & 0x80 != 0 {
+                mask = (mask | 1) & !0x80;
+            }
+        }
+        self.cast_from_candidates(i, target, mask)
+    }
+
+    /// The shared card-pick loop (`0x11aa9` / `0x11b8c` / `0x11c5d`):
+    /// one_to(count) re-rolls past used slots, dispatches the picked card's
+    /// callback, and stops at the first nonzero result (or after `count`
+    /// zero-returning picks). No castable card (`0x11c92`) adds the actor's
+    /// turn cost directly to its due.
+    fn cast_from_candidates(&mut self, i: usize, target: usize, mask: u16) -> u16 {
+        let candidates = self.collect_spell_candidates(i, mask);
+        if candidates.is_empty() {
+            let cost = self.turn_delay_cost(i);
+            self.actors[i].sched_next = self.actors[i].sched_next.wrapping_add(cost);
+            return 1;
+        }
+        let count = candidates.len() as u16;
+        let mut used = vec![false; candidates.len()];
+        let mut cast_result = 0u16;
+        let mut attempts = 0u16;
+        loop {
+            let slot = (self.rng.one_to(count) - 1) as usize;
+            if used[slot] {
+                continue; // fresh re-roll on a used slot (`0x11acc`)
+            }
+            let effect_index = candidates[slot];
+            if self.actors[i].child_effects[effect_index].callback_selector != 0 {
+                cast_result = self.cast_spell_child(i, effect_index, target);
+            }
+            if cast_result != 0 || count == 1 {
+                break;
+            }
+            used[slot] = true;
+            attempts += 1;
+            if attempts == count {
+                break;
+            }
+        }
+        // `0x11d1c`: the compulsion upkeep when nothing cast, then 1.
+        if cast_result == 0 {
+            self.creature_compulsion_upkeep(i);
+        }
+        1
+    }
+
+    /// Dispatch a picked tactic card's callback (`[4ca5:0x16d1]`, the
+    /// (actor, arg, record) shape). cb76 is translated; other card
+    /// callbacks surface through the lockstep needle before translation
+    /// (stubbed to the observed no-draw turn-spent result).
+    fn cast_spell_child(&mut self, i: usize, effect_index: usize, _target: usize) -> u16 {
+        let cb = self.actors[i].child_effects[effect_index].callback_selector;
+        match cb {
+            76 => self.watcher_hex_card(i),
+            _ => {
+                #[cfg(debug_assertions)]
+                if std::env::var("LOCKSTEP_DEBUG").is_ok() {
+                    eprintln!("cast_spell_child: untranslated card cb{cb} (actor {i})");
+                }
+                1
+            }
+        }
+    }
+
+    /// cb76 (`0x28d4f`): the type-0x11 watcher's hex card. Adds the
+    /// actor's turn cost to its due, then: with LOS to the player and
+    /// within 5 tiles on both axes, sets player status bit 0x4 and (absent
+    /// a kind-0x88 child on itself) attaches one; the out-of-range branch
+    /// works through the player's `+0x18` chain (untranslated tail — no
+    /// RNG on the traced paths). Return value pending the `0x29114` tail
+    /// read; 1 matches the traced single-pick behavior.
+    fn watcher_hex_card(&mut self, i: usize) -> u16 {
+        let cost = self.turn_delay_cost(i);
+        self.actors[i].sched_next = self.actors[i].sched_next.wrapping_add(cost);
+        let (cx, cy) = (self.actors[i].x as i32, self.actors[i].y as i32);
+        let (px, py) = (
+            self.actors[self.player].x as i32,
+            self.actors[self.player].y as i32,
+        );
+        if self.line_of_sight(cx, cy, px, py) && (cx - px).abs() < 5 && (cy - py).abs() < 5 {
+            self.actors[self.player].status_flags |= 0x4;
+            if !self.actors[i].child_effects.iter().any(|e| e.kind == 0x88) {
+                // kind-0x88 attach (0x41d:0x2521) — applier untranslated;
+                // state-only, the needle arbitrates its draws.
+            }
+        }
+        1
     }
 
     fn creature_act(&mut self, i: usize) -> Option<u16> {
@@ -11007,6 +11395,17 @@ impl Game {
         let mut turn_spent = false;
         let mut child_index = 0;
         while child_index < self.actors[i].child_effects.len() {
+            // The dispatcher's chain passes select by CODE, not callback:
+            // code-0x3fe control children first (`0x48bd`, none in the
+            // lockstep capture — the charm/confuse handlers above model
+            // them), then code-0x414 command/wander children (`0x4a58`),
+            // each pass stopping at the first nonzero return. Castable
+            // cards (code 0x3f3, kind bit 0x8000) NEVER dispatch here —
+            // they fire from the tactics engine's pick loop only.
+            if self.actors[i].child_effects[child_index].code != 0x0414 {
+                child_index += 1;
+                continue;
+            }
             match self.actors[i].child_effects[child_index].callback_selector {
                 // 165 (`0x1d2a3`): persistent-direction WANDER. word_12
                 // (port: magnitude) holds a keypad direction; invalid or
@@ -11037,6 +11436,9 @@ impl Game {
                         if !self.actors[i].target_acquired {
                             let _ = self.asleep_perception_probe(i, target, px, py, cx, cy);
                         }
+                        // The asleep head ends with the compulsion upkeep
+                        // (`0x28448`): kind-0x97 removal + DOUBLE turn cost.
+                        self.creature_compulsion_upkeep(i);
                         turn_spent = true;
                         child_index += 1;
                         continue;
@@ -11053,6 +11455,10 @@ impl Game {
                     }
                     if let Some(direction) = Direction::from_keypad(wander_dir as u8) {
                         let (stepped, _spent) = self.ai_step(i, target, px, py, cx, cy, direction);
+                        if !stepped {
+                            // Executor returned 0: the +1 due bump (`0x1d347`).
+                            self.actors[i].sched_next = self.actors[i].sched_next.wrapping_add(1);
+                        }
                         let done = stepped && self.rng.one_to(100) >= 0x15;
                         if done {
                             turn_spent = true;
@@ -11060,12 +11466,25 @@ impl Game {
                             // target pairs (+0xc / +0x10) are null on seeded
                             // creatures — the probe decides.
                             let perceived = self.asleep_perception_probe(i, target, px, py, cx, cy);
-                            if !perceived {
-                                if self.actors[i].target_acquired {
-                                    // Probe-fail with the +0x10 pair set
-                                    // (0x1d399): message, then return — NO
-                                    // random step.
-                                } else {
+                            #[cfg(debug_assertions)]
+                            if std::env::var("LOCKSTEP_DEBUG").is_ok() {
+                                eprintln!(
+                                    "wander-probe actor={i} perceived={perceived} acquired={}",
+                                    self.actors[i].target_acquired
+                                );
+                            }
+                            if perceived || self.actors[i].target_acquired {
+                                // The has-target path (0x1d399): the wander
+                                // card REMOVES ITSELF (0x41d:0x2a22 = 0x6bf2
+                                // remove_status_child) — wandering ends once
+                                // the +0x10 target link is set, so the next
+                                // pass falls through to the tactics tail.
+                                self.actors[i].child_effects.remove(child_index);
+                                turn_spent = true;
+                                break;
+                            }
+                            {
+                                {
                                     // The DIRECTION RE-PICK loop (0x1d3b5..
                                     // 0x1d423, si=1..9): roll one_to(9)
                                     // (5 bumped to 6); SUCCESS = the dest
@@ -11110,78 +11529,46 @@ impl Game {
                         }
                     }
                 }
-                // 79 (`0x28688`)                // 79 (`0x28688`): the perception upkeep — rolls the `0x4c8b`
-                // probe (proximity gate + one_to(0x28)) each turn; for awake
-                // actors the wake plan is a no-op but the draw is consumed
-                // (trace [13] for creature 6, awake, in range).
-                // Asleep actors skip it (their probe fires inside the
-                // wander-seek instead — trace: creature 2 asleep probes once
-                // at [4], creature 6 awake probes at [13]).
-                // 117 (`0x1e9f1` -> ... -> 0x1182f, the real
-                // monster_cast_ability): the caster-AI action. The trace
-                // shows exactly one one_to(20)@0x1187a per turn for these
-                // actors (the cast-chance gate; no cast fired this turn).
-                // The full 0x1182f body translates when a cast actually
-                // fires in a scenario.
-                117 if !turn_spent => {
-                    let _cast_gate = self.rng.one_to(20);
-                    turn_spent = true;
-                }
-                // 76 (`0x28d4f` -> 0x1182f): the type-0x11 '@' casters'
-                // action — the cast-chance gate then a one_to(1) pick
-                // (single-entry spell bank). Full 0x1182f semantics land
-                // with its body translation.
-                76 if !turn_spent => {
-                    let _cast_gate = self.rng.one_to(20);
-                    let _pick = self.rng.one_to(1);
-                    turn_spent = true;
-                }
-                // 79 (`0x28688`): the PURSUE-MOVE per-turn callback — gates
-                // on status +0x30 & 0x30; a kind-0x97 child branch; else a
-                // kind-0x89 child selects a one_to(9)-reroll random
-                // direction, else it moves toward the +0x10 linked target
-                // (whose move path can probe `0x4c8b` — the trace's [13] for
-                // creature 6). Full translation pending (task #42); no-op
-                // until then so the draw stream isn't polluted by a wrong
-                // model.
-                // 79 (`0x28688`): PURSUE-MOVE — direction from a kind-0x89
-                // child (`one_to(9)` reroll-while-5) else toward the linked
-                // target; then the shared AI step. (The handler's kind-0x97
-                // branch and post-step tail are still untranslated — the
-                // needle arbitrates.)
-                79 if !turn_spent && self.actors[i].status_flags & 0x30 == 0 => {
-                    let pursue_dir = if self.actors[i]
-                        .child_effects
-                        .iter()
-                        .any(|effect| effect.kind == 0x89)
-                    {
-                        loop {
-                            let d = self.rng.one_to(9) as i16;
-                            if d != 5 {
-                                break d;
-                            }
-                        }
-                    } else {
-                        actor_direction_toward_target(
-                            ActorMapPosition::new(cx as i16, cy as i16),
-                            ActorMapPosition::new(px as i16, py as i16),
-                        )
-                        .map(|d| d.keypad() as i16)
-                        .unwrap_or(0)
-                    };
-                    if let Some(direction) = Direction::from_keypad(pursue_dir as u8) {
-                        let (_stepped, spent) = self.ai_step(i, target, px, py, cx, cy, direction);
-                        if spent {
-                            turn_spent = true;
-                        }
-                    }
-                }
                 _ => {}
             }
             child_index += 1;
         }
         if turn_spent {
             return Some(self.actors[i].move_delay.max(1) as u16);
+        }
+        // The dispatcher's tactical tail (`0x4a0f` -> `0x55f9`) runs ONLY
+        // when no chain callback spent the turn:
+        //   asleep -> the 0x4c8b probe (0x5612) + turn cost, return;
+        //   awake -> the probe when the +0x10 pair is null (0x5641), then
+        //   ALWAYS the tactics engine `0x1182f` (the 0x564c far call),
+        //   whose result ends the turn.
+        {
+            let asleep = self.actors[i].state_flags & ACTOR_STATE_ASLEEP != 0;
+            if asleep {
+                let _ = self.asleep_perception_probe(i, target, px, py, cx, cy);
+                // `0x5617`: turn_delay_cost added to the due directly.
+                let cost = self.turn_delay_cost(i);
+                self.actors[i].sched_next = self.actors[i].sched_next.wrapping_add(cost);
+                return Some(0);
+            }
+            if !self.actors[i].target_acquired {
+                #[cfg(debug_assertions)]
+                if std::env::var("LOCKSTEP_DEBUG").is_ok() {
+                    eprintln!(
+                        "tail-probe actor={i} state={:#x}",
+                        self.actors[i].state_flags
+                    );
+                }
+                let _ = self.asleep_perception_probe(i, target, px, py, cx, cy);
+            }
+            // Faithful tail, lockstep-gated until the tactic-card callbacks
+            // (pursue-move cb79, melee cb12/51, bolt cb135, ...) are
+            // translated — outside lockstep the legacy chase model below
+            // keeps the game playable.
+            if self.lockstep_passability.is_some() {
+                let _spent = self.creature_tactics_turn(i, target, px, py, cx, cy);
+                return Some(self.actors[i].move_delay.max(1) as u16);
+            }
         }
 
         if let Some(effect_index) = self.confused_random_step_child_effect_index(i) {
