@@ -10180,9 +10180,6 @@ impl Game {
             }
             self.world_tick = self.world_tick.wrapping_add(1);
         }
-        if let Some((pi, pt)) = self.pending_pull.take() {
-            self.apply_chase_pull(pi, pt);
-        }
         // The player's regen pair fires at ITS due processing — after the
         // sweep reaches the player's next subtick, BEFORE the input wait
         // (the original regens then blocks on the keyboard; a captured RNG
@@ -11810,6 +11807,15 @@ impl Game {
     }
 
     fn creature_act(&mut self, i: usize) -> Option<u16> {
+        // A recorded chase pull applies at the chaser's NEXT act (the
+        // oracle's pull lands between actor-8's act and #12's second act
+        // — i.e., at #10's second due, not at phase end).
+        if let Some((pi, pt)) = self.pending_pull {
+            if pi == i {
+                self.pending_pull = None;
+                self.apply_chase_pull(pi, pt);
+            }
+        }
         // The decoded actor-turn order (`041d:0577`, `0x48BD`..`0x49BC`):
         // kind-0x3fe CONTROL children (charmed/confused random steps, handled
         // below through their callback checks) fire first; then a kind-0x414
