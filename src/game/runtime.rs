@@ -9832,7 +9832,15 @@ impl Game {
                 // The player's melee swing plays the attack sound regardless of the
                 // creatures' retaliation.
                 let attack_timing = self.player_melee_attack_timing(melee.hit);
-                self.creature_turns(attack_timing.turn_delay);
+                // The oracle's attack turn spans the player's normal
+                // cost (2 subticks; the port's unmapped kind-0x18 weapon
+                // timing yields 1) — lockstep uses the move-cost floor.
+                let delay = if self.lockstep_passability.is_some() {
+                    attack_timing.turn_delay.max(self.normal_player_turn_delay())
+                } else {
+                    attack_timing.turn_delay
+                };
+                self.creature_turns(delay);
                 let mut sound_selectors = vec![SOUND_MELEE];
                 if let Some(selector) = attack_timing.connected_hit_sound_selector {
                     sound_selectors.push(selector);
