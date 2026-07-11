@@ -11100,6 +11100,16 @@ impl Game {
                 // Asleep actors skip it (their probe fires inside the
                 // wander-seek instead — trace: creature 2 asleep probes once
                 // at [4], creature 6 awake probes at [13]).
+                // 117 (`0x1e9f1` -> ... -> 0x1182f, the real
+                // monster_cast_ability): the caster-AI action. The trace
+                // shows exactly one one_to(20)@0x1187a per turn for these
+                // actors (the cast-chance gate; no cast fired this turn).
+                // The full 0x1182f body translates when a cast actually
+                // fires in a scenario.
+                117 if !turn_spent => {
+                    let _cast_gate = self.rng.one_to(20);
+                    turn_spent = true;
+                }
                 // 79 (`0x28688`): the PURSUE-MOVE per-turn callback — gates
                 // on status +0x30 & 0x30; a kind-0x97 child branch; else a
                 // kind-0x89 child selects a one_to(9)-reroll random
