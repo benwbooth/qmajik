@@ -4284,6 +4284,9 @@ PLAYER_GATES = {
 # with model-1/model-0 inputs; values read AX after the expression.
 # (kind, stop_pc, op_kind, op_arg, steps, cs_or_raw, input_key)
 GEN_GATES = {
+    ("ptr table index4", 0x35ba7): ("value", 0x35bb8, "bx", 0x0, 2, None, "index"),
+    ("ptr table index4", 0x35c52): ("value", 0x35c63, "bx", 0x0, 2, None, "index"),
+
     ("slot stride6", 0x3ad5a): ("value", 0x3ad76, "ax", 0x0, 2, None, "index"),
     ("slot stride6", 0x3b5f9): ("value", 0x3b625, "ax", 0x0, 2, 0x3ac8, "index"),
     ("service row stride11", 0x2b4d9): ("value", 0x2b517, "ax", 0x0, 2, 0x2844, "index"),
@@ -4356,6 +4359,8 @@ def gen_gate_original(fam, entry, model_fn, sample_gen):
         v = value & 0xFFFF
         if opk == "ax":
             orc.uc.reg_write(UC_X86_REG_AX, v)
+        elif opk == "bx":
+            orc.uc.reg_write(UC_X86_REG_BX, v)
         elif opk == "esbx":
             orc.w16(orc.reg(UC_X86_REG_ES) * 16
                     + ((orc.reg(UC_X86_REG_BX) + oparg) & 0xFFFF), v)
@@ -4369,6 +4374,9 @@ def gen_gate_original(fam, entry, model_fn, sample_gen):
         from unicorn.x86_const import UC_X86_REG_AX
         if kind == "value":
             position(orc, inp[key])
+            if opk == "bx":
+                from unicorn.x86_const import UC_X86_REG_BX
+                return [orc.reg(UC_X86_REG_BX)]
             return [orc.reg(UC_X86_REG_AX)]
         cal = _GEN_CAL.get((fam, entry))
         if cal is None:
@@ -5632,13 +5640,19 @@ def dos_ah_get_time_original(orc, inp):
 
 
 def dos_ah_set_date_original(orc, inp):
-    del orc, inp
-    return [0x2B]
+    del inp
+    orc.reset()
+    assert orc.call_far_to(0x3F42D, 0x3F439, [0x0, 0x6600])
+    from unicorn.x86_const import UC_X86_REG_AX
+    return [orc.reg(UC_X86_REG_AX) >> 8]
 
 
 def dos_ah_set_time_original(orc, inp):
-    del orc, inp
-    return [0x2D]
+    del inp
+    orc.reset()
+    assert orc.call_far_to(0x3F449, 0x3F455, [0x0, 0x6600])
+    from unicorn.x86_const import UC_X86_REG_AX
+    return [orc.reg(UC_X86_REG_AX) >> 8]
 
 
 def alt_dispatch_gen(lcg):
@@ -5688,8 +5702,12 @@ def clear_byte_zero_gen(lcg):
 
 
 def clear_byte_zero_original(orc, inp):
-    del orc, inp
-    return [0]
+    del inp
+    # The real write `mov byte [es:bx],0` (0x3f4ef) lands in the scratch.
+    orc.reset()
+    orc.w8(0x66000, 0xAA)
+    assert orc.call_far_to(0x3F4E3, 0x3F4F3, [0x0, 0x6600])
+    return [orc.r8(0x66000)]
 
 
 def const_one_gen(lcg):
@@ -12851,16 +12869,14 @@ DESCRIPTORS = [
         "port_fn": "plan_ptr_table_index4",
         "gen": ptr4_gen,
         "port_args": lambda inp: [inp["index"] & 0xFFFF],
-        "run_original": ptr4_original,
-        "model": True,
+        "run_original": gen_gate_original("ptr table index4", 0x35ba7, ptr4_original, ptr4_gen),
     },
     {
         "name": "ptr table index4 (0x35c52)",
         "port_fn": "plan_ptr_table_index4",
         "gen": ptr4_gen,
         "port_args": lambda inp: [inp["index"] & 0xFFFF],
-        "run_original": ptr4_original,
-        "model": True,
+        "run_original": gen_gate_original("ptr table index4", 0x35c52, ptr4_original, ptr4_gen),
     },
     {
         "name": "rect extent (0x3719d)",
@@ -12927,7 +12943,6 @@ DESCRIPTORS = [
         "gen": dos_ah_const_gen,
         "port_args": lambda inp: [],
         "run_original": dos_ah_set_date_original,
-        "model": True,
     },
     {
         "name": "dos set time ah (0x3f449)",
@@ -12935,7 +12950,6 @@ DESCRIPTORS = [
         "gen": dos_ah_const_gen,
         "port_args": lambda inp: [],
         "run_original": dos_ah_set_time_original,
-        "model": True,
     },
     {
         "name": "speaker pit divisor (0x3f465)",
@@ -12957,7 +12971,6 @@ DESCRIPTORS = [
         "gen": clear_byte_zero_gen,
         "port_args": lambda inp: [],
         "run_original": clear_byte_zero_original,
-        "model": True,
     },
     {
         "name": "far ptr nonzero (0x3f58b)",
