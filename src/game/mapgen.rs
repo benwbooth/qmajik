@@ -303,34 +303,42 @@ fn spawn_17b6_draws(rng: &mut Rng, group: u16, record: i16, level: i16) {
         guard += 1;
         let flags_1f = mem.r16(vrow + 0x1F);
         if flags_1f & 0x200 != 0 {
-            // roll_sum(41d:1753) over the row's spec (0xe955): base row[+4],
-            // count row[+6]... the trace shows this fires per hit-dice row.
-            let count = mem.r8(vrow + 0x6) as u16;
-            let die = mem.r8(vrow + 0x8) as u16;
-            for _ in 0..count.min(16) {
-                let _ = rng.one_to(die.max(1));
+            // roll_sum(41d:1753) over the row's spec (`0xe955` push order
+            // +6, +4, +8 -> roll(base=vrow[+8], count=vrow[+4],
+            // sides=vrow[+6])); `one_to(0)` draws nothing (`0x7a63`).
+            let count = mem.r16(vrow + 0x4);
+            let sides = mem.r16(vrow + 0x6);
+            if sides != 0 {
+                for _ in 0..count.min(64) {
+                    let _ = rng.one_to(sides);
+                }
             }
         }
-        // arg5 == -1 path (0xe98a): si2 = sub_0e259(vrow); one_to(si2)-1
+        // arg5 rewrite (`0xe98a..0xe9b2`, callers pass -1): si2 =
+        // sub_0e259(vrow); nonzero -> arg5 = (one_to(si2) - 1) * 2, else 0.
         let count2 = sub_0e259(mem, vrow);
-        if count2 != 0 {
-            let _ = rng.one_to(count2 as u16);
-        }
-        // stat +0xa (0xe9de): one_to(clamped level) added on top of the base.
+        let arg5 = if count2 != 0 {
+            ((rng.one_to(count2 as u16) - 1) * 2) as usize
+        } else {
+            0
+        };
+        // stat +0xa (`0xe9de`): one_to(rec[+0x8]) — the record's +0x8 is the
+        // CLAMPED LEVEL (`0xe912` mov [rec+0x8],di).
         let _ = rng.one_to(clamped_level as u16);
-        // +0x15 chain grant (0xe9f2): entry = chain[arg5] with the populate
-        // call's arg5 == -1 — the original faithfully reads the word BEFORE
-        // the list (`bx += arg5*2`); the captured whole-segment bytes make
-        // that read real. row2 = 40ae:(entry<<4)+0xa; roll_sum(row2[+0xc],
-        // row2[+0x8], row2[+0xa]).
+        // +0x15 chain grant (`0xe9f2`): bx = chain + arg5*2 (`0xea09` reads
+        // [bp+0xe] then shl — arg5 is already doubled, so the byte offset is
+        // arg5*2); entry = [bx]; row2 = 40ae:(entry<<4)+0xa;
+        // roll(base=row2[+0xc], count=row2[+0x8], sides=row2[+0xa]).
         let chain = mem.r_far(vrow + 0x15);
         if chain != 0 {
-            let entry = mem.r16(chain.wrapping_sub(2)) as usize;
+            let entry = mem.r16(chain + arg5 * 2) as usize;
             let row2 = 0x40AE0 + ((entry << 4) & 0xFFFF) + 0xA;
             let n = mem.r16(row2 + 0x8);
-            let die = mem.r16(row2 + 0xA);
-            for _ in 0..n.min(16) {
-                let _ = rng.one_to(die.max(1));
+            let sides = mem.r16(row2 + 0xA);
+            if sides != 0 {
+                for _ in 0..n.min(64) {
+                    let _ = rng.one_to(sides);
+                }
             }
         }
         if flags_1f & 0x800 != 0 {
@@ -1967,9 +1975,15 @@ mod histogram_probe {
         // Real ground truth needs mapgen captured AFTER the original's own
         // init path runs (tools/lockstep_mapgen.py drives the boot harness) —
         // adjudicate there, then re-anchor these values to the true grid.
+        // Regression pin of THIS PORT's stream (not ground truth): updated
+        // 2026-07-11 after the spawn-shim decode fixes (hit-dice fields
+        // count=vrow[+4]/sides=vrow[+6], the arg5 slot roll feeding the
+        // +0x15 chain grant). True target = the lockstep grid
+        // {2:1352, 3:3352, 8:296}; the differ is at 1535 diff cells
+        // (from 1899), first stream fork at draw 63 (0xebfd, arg6<0 path).
         if seed == 0x1234 {
-            assert_eq!(counts.get(&2), Some(&1670));
-            assert_eq!(counts.get(&3), Some(&3034));
+            assert_eq!(counts.get(&2), Some(&2384));
+            assert_eq!(counts.get(&3), Some(&2320));
             assert_eq!(counts.get(&8), Some(&296));
         }
     }
