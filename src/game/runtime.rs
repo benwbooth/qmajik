@@ -1933,6 +1933,8 @@ pub struct Game {
     /// (word6 not 3/8) without a standing actor = a floor OBJECT (`0xCC06`
     /// blocks rays on cell word0 objects).
     pub lockstep_object_block: Option<Vec<u8>>,
+    /// Per-cell light (`0x23760`): room light-source + depth ambient.
+    pub lockstep_cell_light: Option<Vec<i16>>,
     /// The player's last step delta — the momentum ('shudders and
     /// continues on') direction.
     pub last_player_step: (i32, i32),
@@ -2117,6 +2119,7 @@ impl Game {
             lockstep_passability: None,
             lockstep_fov: None,
             lockstep_object_block: None,
+            lockstep_cell_light: None,
             last_player_step: (0, 0),
             last_drawn_player_pos: (-1, -1),
             null_target_junk: (0, 0),
@@ -12374,18 +12377,20 @@ impl Game {
         // Model: the cell passes when visible from the last-drawn player
         // position (LOS + sight radius); the stand-in threshold keeps the
         // typed comparison for same-cell targets.
-        let (ldx, ldy) = self.last_drawn_player_pos;
-        let drawn_visible = ldx < 0
-            || (ldx, ldy) == (dx, dy)
-            || (ldx >= 0
-                && (dx - ldx).abs() <= 7
-                && (dy - ldy).abs() <= 7
-                && self.line_of_sight(ldx, ldy, dx, dy));
-        if !drawn_visible {
-            return None;
-        }
-        if dst.line_of_sight < threshold {
-            return None;
+        {
+            let (ldx, ldy) = self.last_drawn_player_pos;
+            let drawn_visible = ldx < 0
+                || (ldx, ldy) == (dx, dy)
+                || (ldx >= 0
+                    && (dx - ldx).abs() <= 7
+                    && (dy - ldy).abs() <= 7
+                    && self.line_of_sight(ldx, ldy, dx, dy));
+            if !drawn_visible {
+                return None;
+            }
+            if dst.line_of_sight < threshold {
+                return None;
+            }
         }
         if dst.state_flags & 0x20 != 0 && src.state_flags & 0x40 == 0 {
             return None;

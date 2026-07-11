@@ -358,6 +358,8 @@ fn run() -> Result<(), Box<dyn Error>> {
             let mut fov_rows: Vec<Vec<u16>> = Vec::new();
             let mut obj_slots: std::collections::HashMap<usize, Vec<u8>> = std::collections::HashMap::new();
             let mut word0_rows: Vec<Vec<u16>> = Vec::new();
+            let mut room_rows: Vec<Vec<u16>> = Vec::new();
+            let mut room_lights: std::collections::HashMap<usize, i16> = std::collections::HashMap::new();
             let mut captured: Vec<CapturedActor> = Vec::new();
             let mut captured_effects: Vec<CapturedEffect> = Vec::new();
             let mut pass_rows: Vec<Vec<u8>> = Vec::new();
@@ -391,6 +393,22 @@ fn run() -> Result<(), Box<dyn Error>> {
                                 .map(|t| t.trim().parse().unwrap_or(0))
                                 .collect::<Vec<u16>>(),
                         )
+                    }
+                    (Some("room"), Some(v)) => {
+                        room_rows.push(
+                            v.split(',')
+                                .map(|t| t.trim().parse().unwrap_or(0))
+                                .collect::<Vec<u16>>(),
+                        )
+                    }
+                    (Some("roomlight"), Some(v)) => {
+                        let mut it2 = v.splitn(2, ',');
+                        if let (Some(s), Some(l)) = (it2.next(), it2.next()) {
+                            room_lights.insert(
+                                s.trim().parse::<usize>().unwrap_or(0),
+                                l.trim().parse::<i16>().unwrap_or(0),
+                            );
+                        }
                     }
                     (Some("fov"), Some(v)) => {
                         fov_rows.push(
@@ -550,6 +568,19 @@ fn run() -> Result<(), Box<dyn Error>> {
                     pass[a.x as usize * 50 + a.y as usize] = 0;
                 }
                 game.lockstep_passability = Some(pass);
+            }
+            if room_rows.len() == 100 {
+                // Per-cell LIGHT (0x23760): room's first kind-0x25 child
+                // magnitude + depth ambient (depth 75 -> +0x19 = 25).
+                let mut light = vec![0i16; 5000];
+                for x in 0..100usize {
+                    for y in 0..50usize {
+                        let slot = room_rows[x][y] as usize;
+                        let base = room_lights.get(&slot).copied().unwrap_or(0);
+                        light[x * 50 + y] = base + 25;
+                    }
+                }
+                game.lockstep_cell_light = Some(light);
             }
             if fov_rows.len() == 100 {
                 game.lockstep_fov = Some(fov_rows.into_iter().flatten().collect());
