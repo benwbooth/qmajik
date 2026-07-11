@@ -12375,7 +12375,8 @@ impl Game {
         // position (LOS + sight radius); the stand-in threshold keeps the
         // typed comparison for same-cell targets.
         let (ldx, ldy) = self.last_drawn_player_pos;
-        let drawn_visible = (ldx, ldy) == (dx, dy)
+        let drawn_visible = ldx < 0
+            || (ldx, ldy) == (dx, dy)
             || (ldx >= 0
                 && (dx - ldx).abs() <= 7
                 && (dy - ldy).abs() <= 7
