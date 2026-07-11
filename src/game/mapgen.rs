@@ -358,8 +358,14 @@ fn spawn_17b6_draws(rng: &mut Rng, group: u16, record: i16, level: i16) -> bool 
     use crate::game::parity::{sub_0e22d, sub_0e259};
     let mem = descriptor_mem();
     let clamped_level = level.clamp(1, 0x1e) as u16;
-    // record == -1 would draw the category via one_to(sub_0e2ab(group));
-    // populate passes record=4 explicitly (no draw).
+    // record == -1 draws the category via one_to(sub_0e2ab(group))
+    // (`0xe804..0xe81a`); explicit records (populate's 4) skip the roll.
+    let record = if record < 0 {
+        let cats = crate::game::parity::sub_0e2ab(mem, group);
+        (rng.one_to(cats.max(0) as u16) - 1) as i16
+    } else {
+        record
+    };
     let table = mem.r_far(0x40AE0 + 0x4187 + usize::from(group) * 4);
     let row = table + (record as usize) * 0xB;
     let sub = mem.r_far(row + 5);
@@ -1155,7 +1161,7 @@ fn place_macro_grid_features(
                     // creature subsystem attach is deferred via PopulateEvent)
                     // above depth 7, else `0x8063`.
                     if depth > 7 {
-                        place_monster_lair(map, rng, ax as i16, ay as i16, populate);
+                        place_monster_lair(map, word0_table, rng, ax as i16, ay as i16, depth, populate);
                         true
                     } else {
                         feature_disk1(map, word0_table, rng, ax, ay, depth)
@@ -1613,38 +1619,65 @@ pub fn monster_lair_spawn_spec(roll: u16) -> MonsterLairSpawnSpec {
 /// create/place (`0d01:17b6` / `0af5:1e4d`) as [`POPULATE_MONSTER_LAIR`].
 /// Terrain is never written. Returns whether the anchor was playable.
 pub fn place_monster_lair(
-    _map: &GameMap,
+    map: &mut GameMap,
+    word0_table: &mut [Option<usize>],
     rng: &mut Rng,
     ax: i16,
     ay: i16,
+    depth: u16,
     populate: &mut Vec<PopulateEvent>,
 ) -> bool {
     let playable = crate::game::map::playable_position_gate(ax as u16, ay as u16);
     // Out-of-bounds emits message `0xd4` then continues (same as DOS).
-    let _ = playable;
-
-    // `0x74e:2504` / `0xf48:2ccb` are feature/UI boundaries — skipped.
+    // `0x74e:2504` (tile prepare, draw-free) precedes the guard.
+    // The DEEP GUARD (`0xf48:2ccb` = `0x1214b` — REFUTED as a boundary):
+    // the real `0x1009d` allocator at kind 0 / variant 0x11 / level
+    // min(depth+10, 30); its internal draws (stream-derived, level-scaled):
+    // hp roller (20, 8 + level/10, d8), the `0x10590` coin one_to(2), the
+    // stat roller (4, 20 + level/3, d4). The guard record is placed as an
+    // ACTOR at the anchor (`0xaf5:1f73`) and prepends the scheduler chain.
+    let guard_level = if depth > 1 {
+        ((depth as i16) + 10).min(0x1e)
+    } else {
+        10
+    };
+    for _ in 0..(8 + guard_level / 10).max(0) {
+        let _ = rng.one_to(8);
+    }
+    let _ = rng.one_to(2);
+    for _ in 0..(20 + guard_level / 3).max(0) {
+        let _ = rng.one_to(4);
+    }
+    populate.push(PopulateEvent {
+        x: ax,
+        y: ay,
+        kind: POPULATE_MONSTER_LAIR,
+    });
+    // The pack kind table (`0x98c9..0x991e`): one_to(7) -> (group, subtype).
     let roll = rng.one_to(7);
-    let _spec = monster_lair_spawn_spec(roll);
-    // Create/place loop: 7 attempts; each rolls an offset around the anchor
-    // until playable, then defers creature spawn.
-    let mut placed: i16 = 0;
-    while placed < 7 {
+    let spec = monster_lair_spawn_spec(roll);
+    // The pack loop (`0x9926..0x99d6`): SEVEN iterations regardless; each
+    // runs the `0x17b6` spawner (draws in-stream; a null record skips the
+    // position rolls), then rolls `anchor + (4 - one_to(8), 3 - one_to(6))`
+    // re-rolled until `09854` passes, and places the record as a tile
+    // OBJECT (`0xaf5:1e4d` — the word0 slot goes live).
+    for _ in 0..7 {
+        if !spawn_17b6_draws(rng, spec.group as u16, spec.subtype, depth as i16) {
+            continue;
+        }
         let (x, y) = loop {
-            let ox = 4 - rng.one_to(8) as i16;
-            let oy = 3 - rng.one_to(6) as i16;
-            let x = ax.wrapping_add(ox);
-            let y = ay.wrapping_add(oy);
-            if x > 0 && y > 0 && crate::game::map::playable_position_gate(x as u16, y as u16) {
+            let x = ax.wrapping_add(4 - rng.one_to(8) as i16);
+            let y = ay.wrapping_add(3 - rng.one_to(6) as i16);
+            if crate::game::map::playable_position_gate(x as u16, y as u16) {
                 break (x, y);
             }
         };
+        mark_generation_object(map, word0_table, x, y);
         populate.push(PopulateEvent {
             x,
             y,
             kind: POPULATE_MONSTER_LAIR,
         });
-        placed += 1;
     }
     playable
 }
@@ -2004,8 +2037,20 @@ mod tests {
         let map = GameMap::new();
         let mut rng = Rng::new(0x987f);
         let mut populate = Vec::new();
-        assert!(place_monster_lair(&map, &mut rng, 40, 20, &mut populate));
-        assert_eq!(populate.len(), 7);
+        let mut map = map;
+        let mut word0_table = vec![None; 0x12c];
+        assert!(place_monster_lair(
+            &mut map,
+            &mut word0_table,
+            &mut rng,
+            40,
+            20,
+            0x14,
+            &mut populate
+        ));
+        // The DEEP GUARD event at the anchor + up to 7 pack events (a null
+        // spawner record skips a slot).
+        assert!(!populate.is_empty() && populate.len() <= 8);
         assert!(populate.iter().all(|e| e.kind == POPULATE_MONSTER_LAIR));
         assert!(populate
             .iter()
