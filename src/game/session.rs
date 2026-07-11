@@ -341,10 +341,15 @@ impl Session {
     /// waits for ESC, not on a blank screen.
     pub fn enter_death(&mut self) {
         self.sync_log();
+        // The death handler (`0x10f01..0x10f2f`): print the death line,
+        // play sound selector 0x14 (the death jingle), then the ESC-wait
+        // (every other key reprints 'press escape key!').
         let line = "you are dead, hit <esc> to exit game".to_string();
         if self.message_log.last() != Some(&line) {
-            self.message_log.push(line);
+            self.message_log.push(line.clone());
         }
+        self.status = line;
+        self.game.queued_sound_selectors_mut().push(0x14);
         self.stage = Stage::Dead;
     }
 
@@ -1422,7 +1427,24 @@ pub fn run(source_dir: impl AsRef<Path>, scale: u32) -> Result<(), String> {
                         match c {
                             '.' => play_effects(&mut audio, session.wait_turn()), // rest one turn
                             '?' => session.stage = Stage::Help,
-                            'i' | 'e' => session.stage = Stage::Inventory,
+                            'i' => session.stage = Stage::Inventory,
+                            'e' => {
+                                // `(e)quipment list` (`0x4b9f2`): the WORN
+                                // items, distinct from the pack inventory;
+                                // 'not wearing anything' when empty.
+                                // (Equipping a carried item is 'w'ear.)
+                                let worn = session.game.player_loadout.equipped_items();
+                                if worn.is_empty() {
+                                    session.status = "not wearing anything".to_string();
+                                } else {
+                                    let mut line = "Equipment:".to_string();
+                                    for item in worn {
+                                        line.push_str("  ");
+                                        line.push_str(&item.display_name());
+                                    }
+                                    session.status = line;
+                                }
+                            }
                             'S' => session.stage = Stage::Status,
                             'Q' => {
                                 // `Really Quit?(y/n)` (`0x40997`).
@@ -1745,7 +1767,10 @@ pub fn run(source_dir: impl AsRef<Path>, scale: u32) -> Result<(), String> {
                 // The death screen's ESC-wait (`0x10ecb`).
                 (Stage::Dead, Input::Cancel) => session.stage = Stage::GameOver,
                 (Stage::Dead, Input::Key('\u{1b}')) => session.stage = Stage::GameOver,
-                (Stage::Dead, _) => {}
+                (Stage::Dead, _) => {
+                    // `0x10f19`: any other key reprints the escape prompt.
+                    session.status = "press escape key!".to_string();
+                }
                 (Stage::DirectionWait('Q'), input) => {
                     // The quit confirm: y quits, anything else returns.
                     if matches!(input, Input::Key('y') | Input::Key('Y')) {
@@ -1905,6 +1930,65 @@ mod tests {
             }
         }
         assert!(ink, "the drop glyph must paint visible ink on its cell");
+    }
+
+    #[test]
+    fn death_reaches_dead_stage_even_after_a_sweep_interrupt() {
+        // The user-reported live path: an enemy CAST interrupts the sweep
+        // (the held-player state), then the killer connects — the Dead
+        // stage must still be reached.
+        use crate::game::runtime::{ActorRecord, ChildEffect, CREATURE_ACTOR_TYPE};
+        let Ok(mut session) = Session::load("original/game/qmajik") else {
+            return;
+        };
+        session.stage = Stage::Play;
+        let (px, py) = (session.game.player().x, session.game.player().y);
+        // A caster whose cb137 card will interrupt.
+        let caster_index = session.game.actors.len();
+        let mut caster = ActorRecord::at(px.wrapping_add(1), py, CREATURE_ACTOR_TYPE);
+        caster.hit_points = 9000;
+        caster.max_hit_points = 9000;
+        caster.move_delay = 1;
+        caster.state_flags = 0x1;
+        caster.target_acquired = true;
+        caster.active_target_record_index = Some(session.game.player);
+        caster.child_effects.push(ChildEffect {
+            kind: 0x8000 | 0x50,
+            callback_selector: 137,
+            pending_target_record_index: None,
+            active_target_record_index: None,
+            code: 0x3f3,
+            parameter: 0,
+            magnitude: 20,
+            record_id: 0,
+            status_companion: None,
+            state_flags_to_clear: 0,
+            status_flags_to_clear: 0,
+        });
+        session.game.actors.push(caster);
+        let _ = caster_index;
+        // A brutal melee killer.
+        let mut killer = ActorRecord::at(px, py.wrapping_add(1), CREATURE_ACTOR_TYPE);
+        killer.hit_points = 9000;
+        killer.max_hit_points = 9000;
+        killer.to_hit = 300;
+        killer.attack_damage = 9000;
+        killer.move_delay = 1;
+        killer.state_flags = 0x1;
+        killer.active_target_record_index = Some(session.game.player);
+        session.game.actors.push(killer);
+        for _ in 0..200 {
+            let _ = session.try_step(1, 0);
+            if matches!(session.stage, Stage::Dead) {
+                break;
+            }
+        }
+        assert!(
+            matches!(session.stage, Stage::Dead),
+            "player hp {} stage {:?} — death must reach the Dead stage",
+            session.game.player().hit_points,
+            session.stage
+        );
     }
 
     #[test]

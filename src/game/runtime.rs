@@ -12984,6 +12984,10 @@ impl Game {
     }
 
     /// Drain original PC-speaker selectors queued by runtime side effects.
+    pub fn queued_sound_selectors_mut(&mut self) -> &mut Vec<u16> {
+        &mut self.queued_sound_selectors
+    }
+
     pub fn take_queued_sound_selectors(&mut self) -> Vec<u16> {
         std::mem::take(&mut self.queued_sound_selectors)
     }
