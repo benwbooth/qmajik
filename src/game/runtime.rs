@@ -4155,17 +4155,29 @@ impl Game {
         cast_level: i16,
         target: usize,
     ) -> CommandOutcome {
+        self.cast_bolt_from(self.player, descriptor_index, cast_level, target)
+    }
+
+    /// The shared bolt tail (`0xF3AC`): both the player command and the
+    /// cb135 monster cast run this line-trace + dice + damage flow.
+    pub fn cast_bolt_from(
+        &mut self,
+        caster: usize,
+        descriptor_index: u16,
+        cast_level: i16,
+        target: usize,
+    ) -> CommandOutcome {
         let Some(descriptor) =
             actor_status_effect_template_by_descriptor_index(descriptor_index as i16)
         else {
             return CommandOutcome::blocked("none");
         };
-        let power = i16::from(self.actors[self.player].save_stat);
-        let skill = self.effect_score(self.player, 0x041b, 0);
+        let power = i16::from(self.actors[caster].save_stat);
+        let skill = self.effect_score(caster, 0x041b, 0);
         let range = (i32::from(skill) * 10 + i32::from(power) * 5).max(10);
         let (mut x, mut y) = (
-            self.actors[self.player].x as i32,
-            self.actors[self.player].y as i32,
+            self.actors[caster].x as i32,
+            self.actors[caster].y as i32,
         );
         let (tx, ty) = (self.actors[target].x as i32, self.actors[target].y as i32);
         let mut impact_actor = None;
