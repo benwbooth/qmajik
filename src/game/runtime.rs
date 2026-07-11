@@ -11100,106 +11100,64 @@ impl Game {
             // movers step into occupied cells; the original's turn-2 chase
             // moves onto a creature's cell). Then the one_to(20) < 11
             // reveal roll checking LOS to the player (`0x13e76`).
-            // The move is a 4-ITERATION SPRINT (`[bp-0x6]` counter,
-            // `cmp ..,4` at 0x13e3d): per iteration the CURRENT cell is
-            // 0xCABA-probed (0x13c22) — passable commits it as the
-            // last-good landing spot — then the position advances one
-            // cell along the direction tables regardless (0x13c99),
-            // tunneling THROUGH impassable cells. After 4 steps, an
-            // impassable final cell reverts to the last-good one
-            // (0x13e46..0x13e56). Replays #10's observed 4/3/4-cell
-            // through-wall moves exactly. (The mid-loop word6==3 /
-            // first-iteration gates (0x13cec..0x13d8c) drew nothing in
-            // the observed turns and are pending decode.)
-
+            // THE SPRINT (rebuilt to the traced 0xCC06 gate tables):
+            // per advance, an OPAQUE cell (wall 3 / water 8 / object)
+            // triggers the mid path: at the FIRST advance -> silent fail
+            // (the 4-key turn-4 oracle: no roll, the flank follows); at a
+            // LATER advance -> the one_to(20) noise roll then LAND at the
+            // last-good cell (t14: 3 clear + wall = roll + land (46,27)).
+            // Clear cells tunnel; the 4-cap exit lands on the final cell
+            // (reverting to last-good if opaque) and rolls the reveal.
             let (mut sx, mut sy) = (cx, cy);
             let (mut lgx, mut lgy) = (cx, cy);
-            if self.lockstep_passability.is_some() {
-                for step in 0..4 {
-                    if !self.lockstep_cell_blocked(sx, sy) {
-                        lgx = sx;
-                        lgy = sy;
-                    }
-                    sx += delta.dx as i32;
-                    sy += delta.dy as i32;
-                    // Sneak-noise mid-roll (`0x13d34`): on an advanced cell
-                    // that is neither wall mass (word6==3) nor occupied,
-                    // one_to(20) < 11 -> LOS -> rustle sound (state-free,
-                    // draw-consuming).
-                    let adv_w6 = (sx >= 0 && sy >= 0)
-                        .then(|| {
-                            self.map
-                                .tile_cell(Position {
-                                    x: sx as u16,
-                                    y: sy as u16,
-                                })
-                                .map(|c| c.word6)
-                        })
-                        .flatten();
-                    let occupied = self
-                        .actors
-                        .iter()
-                        .any(|a| a.hit_points >= 0 && (a.x as i32, a.y as i32) == (sx, sy));
-                    let (plx0, ply0) = (
-                        self.actors[self.player].x as i32,
-                        self.actors[self.player].y as i32,
-                    );
-                    // The 0x1cb6 gate skips cells the player can't sense —
-                    // approximated as adjacency (all oracle cases agree:
-                    // turn-3's (49,23) beside the player rolls; distant
-                    // tunnel cells never do).
-                    let near_player = (sx - plx0).abs() <= 1 && (sy - ply0).abs() <= 1;
-                    if adv_w6 != Some(3) && !occupied && near_player
-                        && (0..100).contains(&sx) && (0..50).contains(&sy)
-                    {
-                        let noise = self.rng.one_to(20);
-                        if noise < 11 {
-                            let (plx, ply) = (
-                                self.actors[self.player].x as i32,
-                                self.actors[self.player].y as i32,
-                            );
-                            if self.line_of_sight(sx, sy, plx, ply) {
-                                // HEARD (`0x13d8c`): place at last-good,
-                                // pay full cost, END the sprint (no
-                                // further advances, no final reveal).
-                                self.queued_sound_selectors.push(10);
-                                self.actors[i].x = lgx as u8;
-                                self.actors[i].y = lgy as u8;
-                                let cost = self.turn_delay_cost(i);
-                                self.actors[i].sched_next =
-                                    self.actors[i].sched_next.wrapping_add(cost);
-                                let moved = (lgx, lgy) != (cx, cy);
-                                return (moved, true);
-                            }
-                        }
-                    }
-                    // First-advance mid gate (`0x13d11`, counter==0):
-                    // a blocked REAL-WALL cell (word6 == 3) ABORTS the
-                    // whole move — the sprint tunnels object-blocked
-                    // floor (word6 2) but cannot enter wall mass head-on
-                    // (turn-4 oracle: (45,28) w6=3 -> abort -> flank S).
-                    if step == 0 && self.lockstep_cell_blocked(sx, sy) {
-                        let w6 = (sx >= 0 && sy >= 0)
-                            .then(|| {
-                                self.map
-                                    .tile_cell(Position {
-                                        x: sx as u16,
-                                        y: sy as u16,
-                                    })
-                                    .map(|c| c.word6)
-                            })
-                            .flatten();
-                        if w6 == Some(3) {
-                            return (false, true);
-                        }
-                    }
+            if self.lockstep_passability.is_none() {
+                return (false, true);
+            }
+            let mut mid_stopped = false;
+            for step in 0..4 {
+                if !self.lockstep_cell_blocked(sx, sy) {
+                    lgx = sx;
+                    lgy = sy;
                 }
-                if self.lockstep_cell_blocked(sx, sy) {
+                sx += delta.dx as i32;
+                sy += delta.dy as i32;
+                let w6 = (sx >= 0 && sy >= 0 && sx < 100 && sy < 50)
+                    .then(|| {
+                        self.map
+                            .tile_cell(Position {
+                                x: sx as u16,
+                                y: sy as u16,
+                            })
+                            .map(|c| c.word6)
+                    })
+                    .flatten();
+                let opaque = !(0..100).contains(&sx)
+                    || !(0..50).contains(&sy)
+                    || w6 == Some(3)
+                    || w6 == Some(8);
+                if opaque {
+                    if step == 0 {
+                        return (false, true);
+                    }
+                    let noise = self.rng.one_to(20);
+                    if noise < 11 {
+                        let (plx, ply) = (
+                            self.actors[self.player].x as i32,
+                            self.actors[self.player].y as i32,
+                        );
+                        if self.line_of_sight(lgx, lgy, plx, ply) {
+                            self.queued_sound_selectors.push(10);
+                        }
+                    }
                     sx = lgx;
                     sy = lgy;
+                    mid_stopped = true;
+                    break;
                 }
-            } else {
-                return (false, true);
+            }
+            if !mid_stopped && self.lockstep_cell_blocked(sx, sy) {
+                sx = lgx;
+                sy = lgy;
             }
             if (sx, sy) == (cx, cy) {
                 // No passable cell within reach — the placement is a
@@ -11212,6 +11170,9 @@ impl Game {
             // (`0x13dbd`/`0x13f4c`) — no divisor.
             let cost = self.turn_delay_cost(i);
             self.actors[i].sched_next = self.actors[i].sched_next.wrapping_add(cost);
+            if mid_stopped {
+                return ((sx, sy) != (cx, cy), false);
+            }
             let reveal = self.rng.one_to(20);
             if reveal < 11 {
                 // The reveal check (`0x13e85`+): LOS to the player — the
@@ -11689,8 +11650,27 @@ impl Game {
                     self.actors[_target].x as i32,
                     self.actors[_target].y as i32,
                 );
-                let (dx, dy) = ((cx - px).signum(), (cy - py).signum());
-                if let Some(d) = Direction::from_delta(dx as i16, dy as i16) {
+                // The flee scans keypad dirs 1..9 (0x28b9d loop),
+                // picking a valid escape (max distance from the target
+                // over passable first cells; ties -> lowest keypad).
+                let mut best: Option<(i32, Direction)> = None;
+                for kp in 1..=9u8 {
+                    if kp == 5 {
+                        continue;
+                    }
+                    if let Some(d) = Direction::from_keypad(kp) {
+                        let dl = d.map_delta();
+                        let (nx, ny) = (cx + dl.dx as i32, cy + dl.dy as i32);
+                        if self.lockstep_cell_blocked(nx, ny) {
+                            continue;
+                        }
+                        let dist = (nx - px).abs().max((ny - py).abs());
+                        if best.map(|(bd, _)| dist > bd).unwrap_or(true) {
+                            best = Some((dist, d));
+                        }
+                    }
+                }
+                if let Some((_, d)) = best {
                     let _ = self.ai_step(i, _target, px, py, cx, cy, d);
                 }
                 1
