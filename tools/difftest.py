@@ -4277,6 +4277,11 @@ PLAYER_GATES = {
 # with model-1/model-0 inputs; values read AX after the expression.
 # (kind, stop_pc, op_kind, op_arg, steps, cs_or_raw, input_key)
 GEN_GATES = {
+    ("slot stride6", 0x3ad5a): ("value", 0x3ad76, "ax", 0x0, 2, None, "index"),
+    ("slot stride6", 0x3b5f9): ("value", 0x3b625, "ax", 0x0, 2, 0x3ac8, "index"),
+    ("service row stride11", 0x2b4d9): ("value", 0x2b517, "ax", 0x0, 2, 0x2844, "index"),
+    ("service row stride11", 0x2b933): ("value", 0x2b964, "ax", 0x0, 2, 0x2844, "index"),
+    ("tenth times 25", 0x23a53): ("value", 0x23a77, "ax", 0x0, 6, 0x21b3, "word12"),
     ("tile map row offset", 0xbc21): ("value", 0xbc78, "ax", 0x0, 2, 0xaf5, "row"),
     ("tile map row offset", 0x1c835): ("value", 0x1c84a, "ax", 0x0, 2, None, "row"),
     ("tile map row offset", 0x1e4e9): ("value", 0x1e503, "ax", 0x0, 2, 0x1de8, "row"),
@@ -10790,8 +10795,7 @@ DESCRIPTORS = [
         "port_fn": "plan_tenth_times_25",
         "gen": word12_gen,
         "port_args": lambda inp: [inp["word12"] & 0xFFFF],
-        "run_original": tenth_x25_original,
-        "model": True,
+        "run_original": gen_gate_original("tenth times 25", 0x23a53, tenth_x25_original, word12_gen),
     },
     {
         "name": "neg double charge (0x2406a)",
@@ -12609,8 +12613,7 @@ DESCRIPTORS = [
         "port_fn": "plan_slot_stride6",
         "gen": slot6_gen,
         "port_args": lambda inp: [inp["index"] & 0xFFFF],
-        "run_original": slot6_original,
-        "model": True,
+        "run_original": gen_gate_original("slot stride6", 0x3ad5a, slot6_original, slot6_gen),
     },
     {
         "name": "slot index below nine (0x3ad5a)",
@@ -12697,8 +12700,7 @@ DESCRIPTORS = [
         "port_fn": "plan_service_row_stride11",
         "gen": svc_row11_gen,
         "port_args": lambda inp: [inp["index"] & 0xFFFF],
-        "run_original": svc_row11_original,
-        "model": True,
+        "run_original": gen_gate_original("service row stride11", 0x2b4d9, svc_row11_original, svc_row11_gen),
     },
     {
         "name": "record flag bit14 (0x2b4d9)",
@@ -12713,8 +12715,7 @@ DESCRIPTORS = [
         "port_fn": "plan_service_row_stride11",
         "gen": svc_row11_gen,
         "port_args": lambda inp: [inp["index"] & 0xFFFF],
-        "run_original": svc_row11_original,
-        "model": True,
+        "run_original": gen_gate_original("service row stride11", 0x2b933, svc_row11_original, svc_row11_gen),
     },
     {
         "name": "signed ge (0x30ca8)",
@@ -12775,8 +12776,7 @@ DESCRIPTORS = [
         "port_fn": "plan_slot_stride6",
         "gen": slot6_gen,
         "port_args": lambda inp: [inp["index"] & 0xFFFF],
-        "run_original": slot6_original,
-        "model": True,
+        "run_original": gen_gate_original("slot stride6", 0x3b5f9, slot6_original, slot6_gen),
     },
     {
         "name": "actor class special set (0x3b5f9)",
