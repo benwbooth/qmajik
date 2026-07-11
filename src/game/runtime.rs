@@ -12343,6 +12343,7 @@ impl Game {
         if !clear {
             return None;
         }
+
         let dest = self.actor_at(dx, dy)?;
         let dst = &self.actors[dest];
         let threshold =
