@@ -11680,6 +11680,21 @@ impl Game {
                 }
                 1
             }
+            51 => {
+                // cb51 flee (0x28b44): move AWAY from the target through
+                // the step machinery (the [26] oracle: the pick then the
+                // stealth sprint reveal — the hidden flee-er sprints).
+                let (cx, cy) = (self.actors[i].x as i32, self.actors[i].y as i32);
+                let (px, py) = (
+                    self.actors[_target].x as i32,
+                    self.actors[_target].y as i32,
+                );
+                let (dx, dy) = ((cx - px).signum(), (cy - py).signum());
+                if let Some(d) = Direction::from_delta(dx as i16, dy as i16) {
+                    let _ = self.ai_step(i, _target, px, py, cx, cy, d);
+                }
+                1
+            }
             76 => self.watcher_hex_card(i),
             168 => self.hide_card(i),
             79 => self.pursue_move_card(i),
