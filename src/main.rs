@@ -542,6 +542,14 @@ fn run() -> Result<(), Box<dyn Error>> {
                     a.move_delay = actor.turn_cost.max(1);
                     a.descriptor_max_hp = actor.descriptor_max_hp;
                     a.descriptor_current_hp = actor.descriptor_current_hp;
+                    // A creature's live hp = descriptor current hp minus
+                    // damage taken (the +0x10 field; 0 when healthy) —
+                    // class-template hp is far too small (first-hit kills
+                    // where the oracle's exchange continues).
+                    if actor.descriptor_current_hp > 0 {
+                        a.hit_points = actor.descriptor_current_hp as i16
+                            - actor.damage_taken.max(0);
+                    }
                     a.pursuit_range_class = actor.pursuit_range_class;
                     a.tactics_loadout_present = actor.has_loadout;
                     a.move_speed_stat = actor.move_speed_stat;
