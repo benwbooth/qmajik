@@ -11486,6 +11486,7 @@ impl Game {
             168 => self.hide_card(i),
             79 => self.pursue_move_card(i),
             12 => self.melee_strike_card(i, _target),
+
             _ => {
                 #[cfg(debug_assertions)]
                 if std::env::var("LOCKSTEP_DEBUG").is_ok() {
