@@ -1299,6 +1299,94 @@ fn place_macro_grid_features(
     }
 }
 
+/// The style-roll-1 generator (`0x93b0`, jump-table entry `0x9eb4` —
+/// REFUTED the old "roll 1 = no walk" reading): the RIVER TUNNELER.
+/// Carves floor from the left edge (1, 25); total steps `depth*30 + 10`
+/// (each segment turn also costs a step). Segments alternate between the
+/// ESCAPE direction (starts 6 = east; a wall hit rotates it through the
+/// successor ring `[409f:0x2e]` = [5,6,9,8,3,1,7,2,1,4] and aborts the
+/// segment) and a RANDOM direction (`one_to(81) % 9`, 0 = stand still).
+/// The first segment's direction is `(one_to(18) % 3) * 3` ∈ {0,3,6};
+/// segment length is `one_to(20) % depth + 1`. Each carved step first
+/// rolls the populate gate (`one_to(100/200/6000 by depth tier) < 2` on a
+/// non-material-6 cell -> the inline `0xd01d` populator), then carves
+/// floor(2) (`0xaf5:0a30`).
+fn river_tunneler(
+    map: &mut GameMap,
+    word0_table: &mut [Option<usize>],
+    rng: &mut Rng,
+    depth: u16,
+    populate: &mut Vec<PopulateEvent>,
+) {
+    const NEXT: [usize; 10] = [5, 6, 9, 8, 3, 1, 7, 2, 1, 4];
+    let depth_i = depth.max(1) as i32;
+    let total = depth_i * 0x1e + 0xa;
+    let (mut x, mut y) = (1i32, 0x19i32);
+    if y > 0 && y < 0x32 {
+        map.set_tile_word6(
+            Position {
+                x: x as u16,
+                y: y as u16,
+            },
+            FLOOR,
+        );
+    }
+    let mut dir = ((rng.one_to(0x12) as i32 % 3) * 3) as usize;
+    // `0x9427`: idiv depth, then `inc ax` — the QUOTIENT + 1 (at depth 75
+    // every segment is a single step).
+    let mut seg_len = rng.one_to(0x14) as i32 / depth_i + 1;
+    let mut escape: usize = 6;
+    let mut phase_take_escape = true;
+    let mut steps = 0i32;
+    while steps < total {
+        let mut seg = 0i32;
+        while seg < seg_len {
+            let ny = y + KEYPAD_DY[dir] as i32;
+            let nx = x + KEYPAD_DX[dir] as i32;
+            if ny == 0 || ny == 0x31 || nx == 0 || nx == 0x63 {
+                // Wall sentinel (`0x9472..0x9487`): rotate the escape
+                // direction and abort the segment (no step charge here;
+                // the segment-end turn charges one below).
+                escape = NEXT[escape];
+                break;
+            }
+            y = ny;
+            x = nx;
+            if y > 0 && y < 0x32 && x > 0 && x < 0x64 {
+                let limit = if depth < 0xa {
+                    100
+                } else if depth < 0x14 {
+                    200
+                } else {
+                    0x1770
+                };
+                if rng.one_to(limit) < 2 && word6_of(map, x, y) != FLOOR_MATERIAL {
+                    populate_tile(map, word0_table, rng, populate, x as i16, y as i16, depth);
+                }
+                map.set_tile_word6(
+                    Position {
+                        x: x as u16,
+                        y: y as u16,
+                    },
+                    FLOOR,
+                );
+            }
+            steps += 1;
+            seg += 1;
+        }
+        // Segment end (`0x9552..0x9594`): alternate escape/random.
+        if phase_take_escape {
+            phase_take_escape = false;
+            dir = escape;
+        } else {
+            phase_take_escape = true;
+            dir = (rng.one_to(0x51) as usize) % 9;
+        }
+        seg_len = rng.one_to(0x14) as i32 / depth_i + 1;
+        steps += 1;
+    }
+}
+
 /// Faithful translation of the master level generator `09e77` (in progress). It
 /// fills the hard-wall border (`097c6` → [`border_fill`]), rolls `one_to(4)` and
 /// dispatches through `09e77`'s jump table to select a corridor style — roll 1 =
@@ -1322,7 +1410,10 @@ pub fn generate_map(
     // before 09e77 carves through it; sequence it here for a self-contained cave.
     fill_grid_wall(map, word0_table);
     border_fill(map, word0_table);
-    // one_to(4) -> jump table [cs:0x29cc]: roll 1 = no walk, 2/3/4 = style 1/2/3.
+    // one_to(4) -> jump table [cs:0x29cc] (raw words {0x29d4,0x29da,
+    // 0x29e9,0x29f8} -> flat {0x9eb4,0x9eba,0x9ec9,0x9ed8}): roll 1 = the
+    // RIVER TUNNELER `0x93b0` (the old "no walk" reading was refuted by
+    // the 0x5678 seed), rolls 2/3/4 = walk styles 1/2/3.
     let style = match rng.one_to(4) {
         2 => 1,
         3 => 2,
@@ -1334,6 +1425,8 @@ pub fn generate_map(
         // whose presence the later teleport rejections must see (refuted
         // the earlier no-mutation snapshot — the 60-raw fork at draw 251).
         region_walk(map, word0_table, rng, style, 0, map_size_param, &mut populate);
+    } else {
+        river_tunneler(map, word0_table, rng, map_size_param, &mut populate);
     }
     // The macro-grid feature layer (rooms/disks/wedges/blobs/tunnels + connectors)
     // — the level richness. `map_size_param` stands in for the dungeon depth.
