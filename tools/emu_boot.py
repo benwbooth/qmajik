@@ -556,10 +556,22 @@ class BootedGame:
         sp = self._reg(UC_X86_REG_SP)
         limit = self.r16(ss * 16 + sp + 4)
         seed = self.r16(0x53402) << 16 | self.r16(0x53400)
-        # caller: far return addr on the stack -> flat call site
+        # caller: far return addr on the stack -> flat call site; plus the
+        # BP-chain walk for two more frames (push bp/mov bp,sp prologues:
+        # [bp]=old bp, [bp+2]=ret ip, [bp+4]=ret cs for far callers).
         ret_ip = self.r16(ss * 16 + sp)
         ret_cs = self.r16(ss * 16 + sp + 2)
-        self.draw_log.append((limit, seed, ret_cs * 16 + ret_ip))
+        chain = []
+        bp = self._reg(UC_X86_REG_BP)
+        for _ in range(2):
+            if not (0 < bp < 0xFFF0):
+                break
+            frame = ss * 16 + bp
+            r_ip = self.r16(frame + 2)
+            r_cs = self.r16(frame + 4)
+            chain.append(r_cs * 16 + r_ip)
+            bp = self.r16(frame)
+        self.draw_log.append((limit, seed, ret_cs * 16 + ret_ip, chain))
 
     def _on_kbd_buf_read(self, uc, _access, _addr, _size, _value, _user):
         if self.keys:
@@ -768,8 +780,9 @@ def main():
                 draws = os.environ.get("TURN_DRAWLOG")
                 if draws:
                     with open(f"{draws}.turn{turn + 1}", "w") as f:
-                        for limit, s, caller in g.draw_log:
-                            f.write(f"{limit},{s:#010x},{caller:#07x}\n")
+                        for limit, s, caller, chain in g.draw_log:
+                            frames = ";".join(f"{c:#07x}" for c in chain)
+                            f.write(f"{limit},{s:#010x},{caller:#07x},{frames}\n")
                 px, py, hp, rng, actors = vector()
                 lines.append(
                     f'{{"turn":{turn + 1},"key":"{key}","px":{px},"py":{py},"hp":{hp},"rng":{rng},"actors":{actors}}}'
@@ -898,8 +911,9 @@ def main():
             draws = os.environ.get("DRAWLOG")
             if draws:
                 with open(draws, "w") as f:
-                    for limit, s, caller in g.draw_log:
-                        f.write(f"{limit},{s:#010x},{caller:#07x}\n")
+                    for limit, s, caller, chain in g.draw_log:
+                        frames = ";".join(f"{c:#07x}" for c in chain)
+                        f.write(f"{limit},{s:#010x},{caller:#07x},{frames}\n")
                 print(f"{len(g.draw_log)} one_to draws logged to {draws}")
             return
     game = BootedGame(keys=keys, trace_int=trace)
