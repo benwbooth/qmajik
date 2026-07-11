@@ -11467,6 +11467,14 @@ impl Game {
             self.actors[i].sched_next = self.actors[i].sched_next.wrapping_add(cost);
             return 1;
         }
+        #[cfg(debug_assertions)]
+        if std::env::var("LOCKSTEP_DEBUG").is_ok() {
+            let cbs: Vec<u16> = candidates
+                .iter()
+                .map(|&e| self.actors[i].child_effects[e].callback_selector)
+                .collect();
+            eprintln!("candidates actor={i} mask-cbs={cbs:?}");
+        }
         let count = candidates.len() as u16;
         let mut used = vec![false; candidates.len()];
         let mut cast_result = 0u16;
@@ -11604,7 +11612,9 @@ impl Game {
         if !self.actors[i].target_acquired {
             return 0;
         }
-        self.actors[i].child_effects.push(ChildEffect {
+        // `0x41d:0x2521` (the 0x66f1 attach) PREPENDS at the +0x08 head —
+        // candidate enumeration order depends on it.
+        self.actors[i].child_effects.insert(0, ChildEffect {
             kind: 0x1a,
             callback_selector: 166,
             pending_target_record_index: None,
@@ -11617,8 +11627,7 @@ impl Game {
             state_flags_to_clear: 0,
             status_flags_to_clear: 0,
         });
-        let child_index = self.actors[i].child_effects.len() - 1;
-        self.chase_command_card(i, target, child_index)
+        self.chase_command_card(i, target, 0)
     }
 
     /// cb166 (`0x1d430`): the CHASE command child (kind 0x1a, code 0x414 —
