@@ -11588,6 +11588,13 @@ impl Game {
         let seen = (hx - plx).abs() <= 7
             && (hy - ply).abs() <= 7
             && self.line_of_sight(plx, ply, hx, hy);
+        #[cfg(debug_assertions)]
+        if std::env::var("LOCKSTEP_DEBUG").is_ok() {
+            eprintln!(
+                "hide-seen actor={i} at ({hx},{hy}) player ({plx},{ply}) seen={seen} los={}",
+                self.line_of_sight(plx, ply, hx, hy)
+            );
+        }
         if seen {
             let level = self.actors[i]
                 .child_effects
