@@ -179,6 +179,13 @@ class Oracle:
             pass
         return self.pc() == stop
 
+    def step(self, n=1):
+        """Execute exactly n instructions from the current PC."""
+        try:
+            self.uc.emu_start(self.pc(), 0x10FFFF, count=n)
+        except UcError:
+            pass
+
     def pc(self):
         return (self.uc.reg_read(UC_X86_REG_CS) * 16
                 + self.uc.reg_read(UC_X86_REG_IP)) & 0xFFFFF
