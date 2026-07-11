@@ -1066,6 +1066,41 @@ def main():
                     f.write("".join(row) + "\n")
             print(f"passability grid written to {out}")
             return
+        elif a == "--trace-fn":
+            # Log every ENTRY to a flat address during a lockstep run:
+            # BP-chain return addrs + (dx,ax)-style first stack args.
+            snap = args.pop(0)
+            flat = int(args.pop(0), 0)
+            keys_arg = args.pop(0)
+            g = load_snapshot(snap)
+            g._far_stub(0x0AEA5, lambda gg: None)
+            g._far_stub(0x77EB, lambda gg: None)
+            g._far_stub(0x37899, lambda gg: None)
+            hits = []
+
+            def on_code(uc, address, size, user):
+                sp = g._reg(UC_X86_REG_SP)
+                ss = g._reg(UC_X86_REG_SS)
+                st = ss * 16 + sp
+                ret = g.r16(st) + g.r16(st + 2) * 16
+                a1 = g.r16(st + 4)
+                a2 = g.r16(st + 6)
+                a3 = g.r16(st + 8)
+                a4 = g.r16(st + 10)
+                hits.append((ret, a1, a2, a3, a4))
+
+            g.uc.hook_add(UC_HOOK_CODE, on_code, begin=flat, end=flat)
+            for key in keys_arg.split(","):
+                if key not in KEY_WORDS:
+                    continue
+                g.push_keys([key])
+                g.idle_polls = 0
+                g.run(2_000_000_000)
+                print(f"key {key}: {len(hits)} entries")
+                for ret, a1, a2, a3, a4 in hits:
+                    print(f"  ret {ret:#07x} args {a1:#06x} {a2:#06x} {a3:#06x} {a4:#06x}")
+                hits.clear()
+            return
         elif a == "--capture-objects":
             # Dump every cell's word0 OBJECT CHAIN (traps, items, markers):
             # per node, cell coords + raw 0x20 bytes. Feeds the sidecar's
