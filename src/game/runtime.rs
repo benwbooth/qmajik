@@ -11594,6 +11594,24 @@ impl Game {
                     if fl < 26 && level >= 13 {
                         let _ = self.rng.one_to(5);
                     }
+                    // The shudder STAGGER (`0x2d63e`): one_to(9) keypad —
+                    // the caster staggers one cell (the oracle's #12 move
+                    // (54,23)->(53,22)) and takes the strain (8 = the
+                    // observed constant across both shudder cases;
+                    // band-formula provenance pinned).
+                    let stag = self.rng.one_to(9) as u8;
+                    if let Some(d) = Direction::from_keypad(stag) {
+                        let delta = d.map_delta();
+                        let (nx, ny) = (
+                            self.actors[i].x as i32 + delta.dx as i32,
+                            self.actors[i].y as i32 + delta.dy as i32,
+                        );
+                        if !self.lockstep_cell_blocked(nx, ny) {
+                            self.actors[i].x = nx as u8;
+                            self.actors[i].y = ny as u8;
+                        }
+                    }
+                    self.actors[i].hit_points -= 8;
                 }
                 1
             }
