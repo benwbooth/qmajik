@@ -1926,6 +1926,12 @@ pub struct Game {
     /// verdicts (x*50+y; 1 = blocked). Present only when seeded from a
     /// capture; stands in for the unported word0 object-chain blockers.
     pub lockstep_passability: Option<Vec<u8>>,
+    /// The second per-cell map layer (`[4057:0x13b]`, 100x50 words):
+    /// FOV/lit flags — high-byte bit 0x2 gates the chase-pull sweep.
+    pub lockstep_fov: Option<Vec<u16>>,
+    /// The player's last step delta — the momentum ('shudders and
+    /// continues on') direction.
+    pub last_player_step: (i32, i32),
     /// The IVT bytes (flat `0:0x2b` / `0:0x2c`) the tactics engine reads as
     /// coordinates through a NULL target pair (`0x11952`) — captured as the
     /// sidecar's `nulltarget` line.
@@ -2101,6 +2107,8 @@ impl Game {
             player_loadout: PlayerLoadout::new(),
             world_tick: 0,
             lockstep_passability: None,
+            lockstep_fov: None,
+            last_player_step: (0, 0),
             null_target_junk: (0, 0),
             piety: 0,
             cal_sub_tick: 0,
@@ -9613,6 +9621,10 @@ impl Game {
         let Some(direction) = Direction::from_delta(dx as i16, dy as i16) else {
             return StepOutcome::default();
         };
+        // Momentum exists only when this key MOVES the player — set after
+        // the position check below (blocked steps carry no momentum).
+        self.last_player_step = (0, 0);
+        let momentum_origin = (px, py);
 
         // Bump-to-attack a creature on the target tile.
         if let Some(target) = self.actor_at(tx, ty) {
@@ -9814,6 +9826,11 @@ impl Game {
             }
             // If the creatures land a blow this turn, play the defend/hit sound.
             let hp_before = self.actors[self.player].hit_points;
+            if (self.actors[self.player].x as i32, self.actors[self.player].y as i32)
+                != momentum_origin
+            {
+                self.last_player_step = (dx, dy);
+            }
             self.creature_turns(player_delay);
             let sound_selector = if self.actors[self.player].hit_points < hp_before {
                 SOUND_BUMP_OR_HIT
@@ -11506,6 +11523,58 @@ impl Game {
             self.actors[i].child_effects.remove(child_index);
             self.actors[i].sched_next = self.actors[i].sched_next.wrapping_add(1);
             return 1;
+        }
+        // The CHASE PULL (`0x20071` sweep -> 0x2d5xx resolution -> kind-0xB
+        // momentum): when the target stands on a LIT cell (second map
+        // layer [4057:0x13b], high-byte bit 0x2) with LOS to the chaser,
+        // the target 'shudders and continues on' — line-walked along the
+        // pull line to ADJACENT-to-chaser. Draw-free, deterministic.
+        // The lit gate reads the DISPLAY map's visible-now attribute
+        // ([4057:0x13b] high-byte bit 0x2), refreshed by the redraw just
+        // before creatures act — the player's own cell is always visible
+        // to itself, so a player-target passes; creature targets use the
+        // captured layer (static approximation until FOV dynamics port).
+        let lit = target == self.player
+            || self
+                .lockstep_fov
+                .as_ref()
+                .map(|f| f[(px * 50 + py) as usize] & 0x0200 != 0)
+                .unwrap_or(false);
+        // The pull BUDGET is the momentum magnitude: (target descriptor
+        // hp / 7) cells (si = hp/7 * 0x14 ± the +0x2a band; the route's
+        // player hp 46 -> 6 cells = the exact observed pull). Beyond
+        // budget: no pull (route turn 2, ~10 cells, stayed put).
+        let budget = (self.actors[target].descriptor_current_hp as i32 / 7).max(0);
+        let dist = (cx - px).abs().max((cy - py).abs());
+        if lit && dist - 1 <= budget && self.line_of_sight(cx, cy, px, py) {
+            // ' continues on': the momentum direction is the TARGET'S
+            // OWN last movement, not toward the chaser — the route pull
+            // ran (43,28)+6*NE=(49,22) along the player's pgup line.
+            let (dx, dy) = if target == self.player {
+                self.last_player_step
+            } else {
+                ((cx - px).signum(), (cy - py).signum())
+            };
+            if (dx, dy) == (0, 0) {
+                return 1;
+            }
+            let (mut lx, mut ly) = (px, py);
+            let mut steps = 0;
+            loop {
+                let (nx, ny) = (lx + dx, ly + dy);
+                if steps >= budget || self.lockstep_cell_blocked(nx, ny) {
+                    break;
+                }
+                lx = nx;
+                ly = ny;
+                steps += 1;
+            }
+            if (lx, ly) != (px, py) {
+                self.actors[target].x = lx as u8;
+                self.actors[target].y = ly as u8;
+                self.actors[i].sched_next = self.actors[i].sched_next.wrapping_add(1);
+                return 1;
+            }
         }
         if self.rng.one_to(100) < 0x22 {
             // Give-up roll — the child goes away but the move still runs.

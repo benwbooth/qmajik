@@ -355,6 +355,7 @@ fn run() -> Result<(), Box<dyn Error>> {
             let mut seed = 0u32;
             let mut null_target_junk = (0u8, 0u8);
             let mut grid_rows: Vec<Vec<u16>> = Vec::new();
+            let mut fov_rows: Vec<Vec<u16>> = Vec::new();
             let mut captured: Vec<CapturedActor> = Vec::new();
             let mut captured_effects: Vec<CapturedEffect> = Vec::new();
             let mut pass_rows: Vec<Vec<u8>> = Vec::new();
@@ -371,6 +372,13 @@ fn run() -> Result<(), Box<dyn Error>> {
                     }
                     (Some("grid"), Some(v)) => {
                         grid_rows.push(v.split(',').map(|t| t.parse().unwrap_or(0)).collect())
+                    }
+                    (Some("fov"), Some(v)) => {
+                        fov_rows.push(
+                            v.split(',')
+                                .map(|t| t.trim().parse().unwrap_or(0))
+                                .collect::<Vec<u16>>(),
+                        )
                     }
                     (Some("actor"), Some(v)) => {
                         let f: Vec<i32> = v.split(',').map(|t| t.parse().unwrap_or(0)).collect();
@@ -523,6 +531,9 @@ fn run() -> Result<(), Box<dyn Error>> {
                     pass[a.x as usize * 50 + a.y as usize] = 0;
                 }
                 game.lockstep_passability = Some(pass);
+            }
+            if fov_rows.len() == 100 {
+                game.lockstep_fov = Some(fov_rows.into_iter().flatten().collect());
             }
             game.floor_items.clear();
             game.rng = qmajik::game::rng::Rng::new(seed);
