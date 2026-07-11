@@ -523,7 +523,7 @@ fn run() -> Result<(), Box<dyn Error>> {
                 let actors: Vec<String> = game
                     .actors
                     .iter()
-                    .map(|a| format!("[{},{},{}]", a.x, a.y, a.hit_points))
+                    .map(|a| format!("[{},{},{},{}]", a.x, a.y, a.hit_points, a.sched_next))
                     .collect();
                 println!(
                     "{{\"turn\":{turn},\"key\":\"{key}\",\"px\":{},\"py\":{},\"hp\":{},\"rng\":{},\"actors\":[{}]}}",

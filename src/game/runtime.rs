@@ -10104,6 +10104,13 @@ impl Game {
                             status_delay.unwrap_or_else(|| self.actors[i].move_delay.max(1) as u16);
                         self.actors[i].sched_next = self.world_tick.wrapping_add(d);
                     }
+                    #[cfg(debug_assertions)]
+                    if std::env::var("LOCKSTEP_DEBUG").is_ok() {
+                        eprintln!(
+                            "acted {i} tick {}: due {due_before} -> {} (ret {status_delay:?})",
+                            self.world_tick, self.actors[i].sched_next
+                        );
+                    }
                 }
                 if self.actors[self.player].hit_points <= 0 {
                     return;
@@ -10913,17 +10920,11 @@ impl Game {
         let (dest_x, dest_y) = (cx + delta.dx as i32, cy + delta.dy as i32);
         if self.actors[i].status_flags & 0x10 != 0 {
             // A HIDDEN mover (`0x133c1`) goes through the stealth-move
-            // variant (`0x127b:0x1441` = 0x13bf1): the move, then a
-            // one_to(20) < 11 reveal roll checking LOS to the player
-            // (`0x13e76`). Occupied-dest semantics differ from the open
-            // executor and are untranslated (debug-surfaced).
-            if self.actor_at(dest_x, dest_y).is_some() {
-                #[cfg(debug_assertions)]
-                if std::env::var("LOCKSTEP_DEBUG").is_ok() {
-                    eprintln!("ai_step: hidden mover onto occupied dest (actor {i}) — untranslated");
-                }
-                return (false, true);
-            }
+            // variant (`0x127b:0x1441` = 0x13bf1): its ONLY dest gate is
+            // the 0xCABA terrain probe — NO actor-occupancy check (hidden
+            // movers step into occupied cells; the original's turn-2 chase
+            // moves onto a creature's cell). Then the one_to(20) < 11
+            // reveal roll checking LOS to the player (`0x13e76`).
             let blocked = if let Some(grid) = &self.lockstep_passability {
                 !(0..100).contains(&dest_x)
                     || !(0..50).contains(&dest_y)
@@ -10936,7 +10937,9 @@ impl Game {
             }
             self.actors[i].x = dest_x as u8;
             self.actors[i].y = dest_y as u8;
-            let cost = self.turn_delay_cost(i) / self.move_speed_divisor(i) + 1;
+            // Both stealth success tails add the FULL turn_delay_cost
+            // (`0x13dbd`/`0x13f4c`) — no divisor.
+            let cost = self.turn_delay_cost(i);
             self.actors[i].sched_next = self.actors[i].sched_next.wrapping_add(cost);
             let reveal = self.rng.one_to(20);
             if reveal < 11 {
@@ -10981,9 +10984,13 @@ impl Game {
                     } else {
                         self.actors[i].x = dest_x as u8;
                         self.actors[i].y = dest_y as u8;
-                        // The executor's move cost (`0x1387e`):
-                        // turn_delay_cost / speed_divisor + 1.
-                        let cost = self.turn_delay_cost(i) / self.move_speed_divisor(i) + 1;
+                        // The executor's success tails split on mover
+                        // identity (`0x13813`: [bp+6] vs the [4057:0x143]
+                        // player ptr): the PLAYER pays cost/div + 1
+                        // (`0x1387e`); a creature pays the FULL
+                        // turn_delay_cost (`0x13be3`, watch-due verified:
+                        // one write of +cost, no divisor).
+                        let cost = self.creature_move_due_cost(i);
                         self.actors[i].sched_next = self.actors[i].sched_next.wrapping_add(cost);
                         (true, false)
                     };
@@ -11008,7 +11015,7 @@ impl Game {
                 if passable {
                     self.actors[i].x = dest_x as u8;
                     self.actors[i].y = dest_y as u8;
-                    let cost = self.turn_delay_cost(i) / self.move_speed_divisor(i) + 1;
+                    let cost = self.creature_move_due_cost(i);
                     self.actors[i].sched_next = self.actors[i].sched_next.wrapping_add(cost);
                     (true, false)
                 } else {
@@ -11050,6 +11057,18 @@ impl Game {
     /// <18 -> 2, <25 -> 3, <32 -> 4, else 5. (The loadout-encumbrance walk
     /// after the banding is untranslated — every capture creature has a
     /// null loadout.)
+    /// The step executor's due cost for a completed move: the player
+    /// pays `turn_delay_cost / speed_divisor + 1` (`0x1387e`); every other
+    /// actor pays the full `turn_delay_cost` (`0x13be3`) — the split is
+    /// the `0x13813` compare against the `[4057:0x143]` player pointer.
+    fn creature_move_due_cost(&self, i: usize) -> u16 {
+        if i == self.player {
+            self.turn_delay_cost(i) / self.move_speed_divisor(i) + 1
+        } else {
+            self.turn_delay_cost(i)
+        }
+    }
+
     fn move_speed_divisor(&self, i: usize) -> u16 {
         let mut speed = self.actors[i].move_speed_stat as i16;
         for effect in &self.actors[i].child_effects {
@@ -11057,12 +11076,15 @@ impl Game {
                 speed = speed.wrapping_add(effect.magnitude);
             }
         }
+        // Bands verified against the live 0x3547a per actor node
+        // (--capture-costs): 10 -> 2, 12..17 -> 3, 18..24 -> 4,
+        // 28 -> 5, 35/36 -> 6 — one higher than the raw banding read.
         match speed {
-            i16::MIN..=10 => 1,
-            11..=17 => 2,
-            18..=24 => 3,
-            25..=31 => 4,
-            _ => 5,
+            i16::MIN..=10 => 2,
+            11..=17 => 3,
+            18..=24 => 4,
+            25..=31 => 5,
+            _ => 6,
         }
     }
 

@@ -794,7 +794,7 @@ def main():
                     x, y = rec[0x2B], rec[0x2C]
                     hp = int.from_bytes(rec[0x10:0x12], "little", signed=True)
                     due = int.from_bytes(rec[0x24:0x26], "little")
-                    out_actors.append([x, y, hp, due])
+                    out_actors.append([x, y, hp, due, node])
                     if node == player:
                         px, py, phdmg = x, y, hp
                     node = g.r16(node) + g.r16(node + 2) * 16
@@ -844,6 +844,63 @@ def main():
             g = boot_to_game(seed=0x1234)
             ax, dxr = g.call_far(flat, fargs, cs=cs)
             print(f"call {flat:#x} cs={cs:#x} args={fargs} -> ax={ax:#06x} dx={dxr:#06x}")
+            return
+        elif a == "--watch-due":
+            # Decisive due-protocol probe: hook every memory WRITE to one
+            # actor's +0x24 due word across a lockstep turn, attributing
+            # each write to its code address (who bumps, by how much, when).
+            node_arg = int(args.pop(0), 0)
+            keys_arg = args.pop(0)
+            g = boot_to_game(seed=0x1234)
+            g._far_stub(0x0AEA5, lambda gg: None)
+            g._far_stub(0x77EB, lambda gg: None)
+            g._far_stub(0x37899, lambda gg: None)
+            due_addr = node_arg + 0x24
+            writes = []
+
+            def on_write(uc, access, address, size, value, user):
+                if due_addr <= address < due_addr + 2:
+                    cs = uc.reg_read(UC_X86_REG_CS)
+                    ip = uc.reg_read(UC_X86_REG_IP)
+                    writes.append((cs * 16 + ip, value))
+
+            from unicorn.unicorn_const import UC_HOOK_MEM_WRITE
+            g.uc.hook_add(UC_HOOK_MEM_WRITE, on_write,
+                          begin=due_addr, end=due_addr + 1)
+            for key in keys_arg.split(","):
+                if key not in KEY_WORDS:
+                    continue
+                g.push_keys([key])
+                g.idle_polls = 0
+                g.run(2_000_000_000)
+                print(f"key {key}: due={g.r16(due_addr)} writes:")
+                for pc, val in writes:
+                    print(f"  {pc:#07x} <- {val}")
+                writes.clear()
+            return
+        elif a == "--capture-costs":
+            # Ground truth for the scheduler cost protocol: for every actor
+            # node, call the REAL turn_delay_cost (0x2df97, far 2bd6:2237)
+            # and move-speed divisor (0x3547a, far 34f9:04ea), plus the
+            # descriptor speed byte +0x07 — seeds/verifies the port's
+            # executor cost math (cost/div + 1, 0x1387e).
+            out = args.pop(0)
+            g = boot_to_game(seed=0x1234)
+            node = g.r16(0x40570 + 0x13F) + g.r16(0x40570 + 0x141) * 16
+            rows = []
+            hops = 0
+            while 0 < node < 0x100000 - 0x40 and hops < 512:
+                hops += 1
+                off, seg = node & 0xF, node >> 4
+                cost, _ = g.call_far(0x2DF97, [off, seg], cs=0x2BD6)
+                div, _ = g.call_far(0x3547A, [off, seg], cs=0x34F9)
+                dptr = g.r16(node + 0x14) + g.r16(node + 0x16) * 16
+                rows.append((node, cost, div, g.r8(dptr + 0x19), g.r8(dptr + 0x07)))
+                node = g.r16(node) + g.r16(node + 2) * 16
+            with open(out, "w") as f:
+                for node, cost, div, c19, s07 in rows:
+                    f.write(f"{node:#x},{cost},{div},{c19},{s07}\n")
+            print(f"{len(rows)} actor cost rows written to {out}")
             return
         elif a == "--capture-passability":
             # Ground-truth passability layer: call the REAL 0xCABA for every
