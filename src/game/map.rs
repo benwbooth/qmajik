@@ -133,6 +133,14 @@ impl GameMap {
         Self::tile_index(position).map(|index| &self.tile_cells[index])
     }
 
+    pub fn set_tile_word0(&mut self, position: Position, value: u16) -> bool {
+        let Some(index) = Self::tile_index(position) else {
+            return false;
+        };
+        self.tile_cells[index].word0 = value;
+        true
+    }
+
     pub fn set_tile_word6(&mut self, position: Position, value: u16) -> bool {
         let Some(index) = Self::tile_index(position) else {
             return false;

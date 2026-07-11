@@ -2202,6 +2202,21 @@ impl Game {
                 continue;
             }
             let (x, y) = (event.x as u8, event.y as u8);
+            // Clear the generation-time word0 marker: the materialized
+            // record below replaces the in-stream presence mark.
+            let position = Position {
+                x: x as u16,
+                y: y as u16,
+            };
+            if let Some(slot) = game.map.tile_cell(position).map(|c| c.word0 as usize) {
+                if slot != 0
+                    && game.word0_table.get(slot).copied().flatten()
+                        == Some(crate::game::mapgen::GENERATION_OBJECT_MARKER)
+                {
+                    game.word0_table[slot] = None;
+                    game.map.set_tile_word0(position, 0);
+                }
+            }
             // THE ORIGINAL'S OVERFLOW BUG (oracle-traced, `0xE876`):
             // the spawner computes `variant = base + depth*0x21` with
             // no bounds clamp, so at the shipped depth 75 the group-9

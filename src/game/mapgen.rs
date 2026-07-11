@@ -209,6 +209,7 @@ pub struct LevelGenOutcome {
 /// rolling again.
 fn populate_tile(
     map: &mut GameMap,
+    word0_table: &mut [Option<usize>],
     rng: &mut Rng,
     populate: &mut Vec<PopulateEvent>,
     x: i16,
@@ -244,8 +245,41 @@ fn populate_tile(
         // faithful for other depths). Both variants spawn.
         let _variant_roll = rng.one_to(0x14);
     }
-    spawn_17b6_draws(rng, 9, 4, depth as i16);
-    populate.push(PopulateEvent { x, y, kind: 0 });
+    if spawn_17b6_draws(rng, 9, 4, depth as i16) {
+        // `0xd1a5..0xd1b5`: a nonzero record is PLACED on the tile through
+        // the object attach (`0af5:1e4d`) — the cell's word0 slot goes live
+        // and the walk's teleport rejection (`0x9212..0x922c`) sees it.
+        mark_generation_object(map, word0_table, x, y);
+        populate.push(PopulateEvent { x, y, kind: 0 });
+    }
+}
+
+/// Generation-time object presence: allocate a word0 slot for a populate
+/// drop so the in-stream rejections see the tile as occupied. The marker
+/// value `usize::MAX` is cleared when the runtime materializes the events.
+pub const GENERATION_OBJECT_MARKER: usize = usize::MAX;
+
+fn mark_generation_object(
+    map: &mut GameMap,
+    word0_table: &mut [Option<usize>],
+    x: i16,
+    y: i16,
+) {
+    let position = Position {
+        x: x as u16,
+        y: y as u16,
+    };
+    if map
+        .tile_cell(position)
+        .map(|c| c.word0 != 0)
+        .unwrap_or(true)
+    {
+        return;
+    }
+    if let Some(free) = (1..word0_table.len()).find(|&i| word0_table[i].is_none()) {
+        word0_table[free] = Some(GENERATION_OBJECT_MARKER);
+        map.set_tile_word0(position, free as u16);
+    }
 }
 
 /// The runtime-built descriptor tables `[40ae:group*4 + 0x4187]` (and every
@@ -280,10 +314,10 @@ fn descriptor_mem() -> &'static crate::game::parity::Mem {
 /// mapgen stream stays aligned; record materialization stays in `new_level`
 /// (at the shipped depth the group-9/record-4 result is the deterministic
 /// lantern-overflow copy).
-fn spawn_17b6_draws(rng: &mut Rng, group: u16, record: i16, level: i16) {
+fn spawn_17b6_draws(rng: &mut Rng, group: u16, record: i16, level: i16) -> bool {
     use crate::game::parity::{sub_0e22d, sub_0e259};
     let mem = descriptor_mem();
-    let clamped_level = level.clamp(1, 0x1e);
+    let clamped_level = level.clamp(1, 0x1e) as u16;
     // record == -1 would draw the category via one_to(sub_0e2ab(group));
     // populate passes record=4 explicitly (no draw).
     let table = mem.r_far(0x40AE0 + 0x4187 + usize::from(group) * 4);
@@ -291,91 +325,131 @@ fn spawn_17b6_draws(rng: &mut Rng, group: u16, record: i16, level: i16) {
     let sub = mem.r_far(row + 5);
     let max = mem.r16(row + 9) as i16;
     // variant = one_to(sub_0e22d(sub, level, max)) - 1  (arg3 == -1 path)
-    let eligible = sub_0e22d(mem, sub, clamped_level, max);
+    let eligible = sub_0e22d(mem, sub, clamped_level as i16, max);
     if eligible < 1 {
-        return;
+        return false;
     }
     let variant = (rng.one_to(eligible as u16) - 1) as usize;
-    let mut vrow = sub + variant * 0x21;
-    // Per-row loop (0xe896..0xed32): walk the variant's descriptor chain.
-    let mut guard = 0;
-    while vrow != 0 && guard < 32 {
-        guard += 1;
-        let flags_1f = mem.r16(vrow + 0x1F);
-        if flags_1f & 0x200 != 0 {
-            // roll_sum(41d:1753) over the row's spec (`0xe955` push order
-            // +6, +4, +8 -> roll(base=vrow[+8], count=vrow[+4],
-            // sides=vrow[+6])); `one_to(0)` draws nothing (`0x7a63`).
-            let count = mem.r16(vrow + 0x4);
-            let sides = mem.r16(vrow + 0x6);
-            if sides != 0 {
-                for _ in 0..count.min(64) {
-                    let _ = rng.one_to(sides);
-                }
+    // ONE record per call (`0xe876`: vrow = sub + variant*0x21 set once;
+    // the 0xed32 loop test exits after the grant tail zeroes it).
+    let vrow = sub + variant * 0x21;
+    let flags_1f = mem.r16(vrow + 0x1F);
+    if flags_1f & 0x200 != 0 {
+        // roll_sum over the row's spec (`0xe955` push order +6, +4, +8 ->
+        // roll(base=vrow[+8], count=vrow[+4], sides=vrow[+6]));
+        // `one_to(0)` draws nothing (`0x7a63`).
+        let count = mem.r16(vrow + 0x4);
+        let sides = mem.r16(vrow + 0x6);
+        if sides != 0 {
+            for _ in 0..count.min(64) {
+                let _ = rng.one_to(sides);
             }
         }
-        // arg5 rewrite (`0xe98a..0xe9b2`, callers pass -1): si2 =
-        // sub_0e259(vrow); nonzero -> arg5 = (one_to(si2) - 1) * 2, else 0.
-        let count2 = sub_0e259(mem, vrow);
-        let arg5 = if count2 != 0 {
-            ((rng.one_to(count2 as u16) - 1) * 2) as usize
-        } else {
-            0
-        };
-        // stat +0xa (`0xe9de`): one_to(rec[+0x8]) — the record's +0x8 is the
-        // CLAMPED LEVEL (`0xe912` mov [rec+0x8],di).
-        let _ = rng.one_to(clamped_level as u16);
-        // +0x15 chain grant (`0xe9f2`): bx = chain + arg5*2 (`0xea09` reads
-        // [bp+0xe] then shl — arg5 is already doubled, so the byte offset is
-        // arg5*2); entry = [bx]; row2 = 40ae:(entry<<4)+0xa;
-        // roll(base=row2[+0xc], count=row2[+0x8], sides=row2[+0xa]).
-        let chain = mem.r_far(vrow + 0x15);
-        if chain != 0 {
-            let entry = mem.r16(chain + arg5 * 2) as usize;
-            let row2 = 0x40AE0 + ((entry << 4) & 0xFFFF) + 0xA;
-            let n = mem.r16(row2 + 0x8);
-            let sides = mem.r16(row2 + 0xA);
-            if sides != 0 {
-                for _ in 0..n.min(64) {
-                    let _ = rng.one_to(sides);
-                }
+    }
+    // arg5 rewrite (`0xe98a..0xe9b2`, callers pass -1): si2 =
+    // sub_0e259(vrow); nonzero -> arg5 = (one_to(si2) - 1) * 2, else 0.
+    let count2 = sub_0e259(mem, vrow);
+    let arg5 = if count2 != 0 {
+        ((rng.one_to(count2 as u16) - 1) * 2) as usize
+    } else {
+        0
+    };
+    // stat +0xa (`0xe9de`): one_to(rec[+0x8]) — the record's +0x8 is the
+    // CLAMPED LEVEL (`0xe912` mov [rec+0x8],di).
+    let _ = rng.one_to(clamped_level);
+    // +0x15 chain grant (`0xe9f2`): bx = chain + arg5*2 (`0xea09` reads
+    // [bp+0xe] then shl — arg5 is already doubled, so the byte offset is
+    // arg5*2); entry = [bx]; row2 = 40ae:(entry<<4)+0xa;
+    // roll(base=row2[+0xc], count=row2[+0x8], sides=row2[+0xa]).
+    let chain = mem.r_far(vrow + 0x15);
+    if chain != 0 {
+        let entry = mem.r16(chain + arg5 * 2) as usize;
+        let row2 = 0x40AE0 + ((entry << 4) & 0xFFFF) + 0xA;
+        let n = mem.r16(row2 + 0x8);
+        let sides = mem.r16(row2 + 0xA);
+        if sides != 0 {
+            for _ in 0..n.min(64) {
+                let _ = rng.one_to(sides);
             }
         }
-        if flags_1f & 0x800 != 0 {
-            // charge roll: roll_sum(0, flags&0xff, 4)
-            for _ in 0..(flags_1f & 0xFF).min(16) {
-                let _ = rng.one_to(4);
+    }
+    // `0xeab2`: groups 4..6 jump to the loop exit (`0xed28`) — no ability
+    // grants, no card pick.
+    if (4..=6).contains(&group) {
+        return true;
+    }
+    let level_i = clamped_level as i16;
+    if flags_1f & 0x200 != 0 {
+        // `0xeac1..0xeb29`: gate one_to(0x14) < 0xe -> the kind-0x9b grant
+        // (magnitude roll one_to(level/4) ONLY at level >= 3), then the
+        // one_to(0x14) < 0xb early END of the whole builder.
+        if rng.one_to(0x14) < 0xE {
+            if level_i >= 3 {
+                let _ = rng.one_to((level_i / 4).max(1) as u16);
+            }
+            if rng.one_to(0x14) < 0xB {
+                return true;
             }
         }
-        if (4..=6).contains(&group) {
-            break; // groups 4-6 skip the ability grants (0xeab2 -> 0xed28)
-        }
-        if flags_1f & 0x200 != 0 && rng.one_to(0x14) < 0xE {
-            let half = (clamped_level / 2).max(1) as u16;
-            let _ = rng.one_to(half);
-            if rng.one_to(0x14) >= 0xB {
-                // continue to further grants
-            } else {
-                break; // 0xeb29 -> tail
+    }
+    let flags_1d = mem.r16(vrow + 0x1D);
+    if flags_1d & 0x400 != 0 {
+        // `0xeb2c..0xebd7`: gate one_to(0x14) < 0xe -> kind-0x99 grant
+        // (one_to(3) + level/3, doubled — one draw, level >= 3 only),
+        // kind-0x9a grant (one_to(level/3), level >= 3 only), then the
+        // one_to(0x14) < 0xb early END.
+        if rng.one_to(0x14) < 0xE {
+            if level_i >= 3 {
+                let _ = rng.one_to(3);
+            }
+            if level_i >= 3 {
+                let _ = rng.one_to((level_i / 3).max(1) as u16);
+            }
+            if rng.one_to(0x14) < 0xB {
+                return true;
             }
         }
-        let flags_1d = mem.r16(vrow + 0x1D);
-        if flags_1d & 0x400 != 0 && rng.one_to(0x14) < 0xE {
-            let _ = rng.one_to(3);
-        }
-        // chain advance: the loop continues while the variant-row's next
-        // far ptr (+0 in the 0x21 row footprint per 0xed1f) is non-null.
-        let next = mem.r_far(vrow);
-        if next == vrow {
+    }
+    // `0xebda` (arg6 always -1 at this gate — live-traced): the castable
+    // CARD-GROUP pick. si = eligible level-gated groups in the +0x19 chain
+    // (`0xe2e3`); zero -> end; else one_to(si) picks the group (`0xebfd`);
+    // the grant loop itself (`0xec11..0xed0d`) is draw-free.
+    let groups = card_groups_eligible(mem, vrow, level_i);
+    if groups != 0 {
+        let _ = rng.one_to(groups as u16);
+    }
+    true
+}
+
+/// `0xe2e3` — count the level-eligible card GROUPS in the variant row's
+/// +0x19 chain: word entries in 0-separated groups; each group's FIRST
+/// entry indexes a 10-byte row at `40ae:0x676` whose word +0x6 is the
+/// level requirement; the walk stops at the first group over the level.
+fn card_groups_eligible(mem: &crate::game::parity::Mem, vrow: usize, level: i16) -> usize {
+    let chain = mem.r_far(vrow + 0x19);
+    if chain == 0 || mem.r16(chain) == 0 {
+        return 0;
+    }
+    let mut ptr = chain;
+    let mut count = 0usize;
+    while mem.r16(ptr) != 0 {
+        let entry = mem.r16(ptr) as usize;
+        let row3 = 0x40AE0 + 0x676 + entry * 0xA;
+        if mem.r16(row3 + 0x6) as i16 > level {
             break;
         }
-        vrow = next;
+        count += 1;
+        while mem.r16(ptr) != 0 {
+            ptr += 2;
+        }
+        ptr += 2;
     }
+    count
 }
 
 pub fn region_walk(
     map: &mut GameMap,
-    word0_table: &[Option<usize>],
+    word0_table: &mut [Option<usize>],
     rng: &mut Rng,
     style: u16,
     count_param: u16,
@@ -429,7 +503,7 @@ pub fn region_walk(
                 // Control then returns to the loop tail without a
                 // direction re-roll (`0x9275 -> 0x938e`).
                 if count_param == 0 && word6_at(map, x, y) != FLOOR_MATERIAL {
-                    populate_tile(map, rng, populate, x, y, map_size_param);
+                    populate_tile(map, word0_table, rng, populate, x, y, map_size_param);
                 }
             }
         } else {
@@ -463,7 +537,7 @@ pub fn region_walk(
             if rng.one_to(band) < 2 {
                 // The feature hit calls the populator INLINE
                 // (`0x92EE` -> `0d01:000d`).
-                populate_tile(map, rng, populate, x, y, map_size_param);
+                populate_tile(map, word0_table, rng, populate, x, y, map_size_param);
             }
             // The TURN roll (`0x9329`): `rand % 10 <= 2` (30%) re-rolls the
             // direction; otherwise the walk continues straight.
@@ -1097,10 +1171,10 @@ pub fn generate_map(
         _ => 0,
     };
     if style != 0 {
-        // Snapshot the word0 table for the walk's teleport object-chain check
-        // (the walk does not mutate it).
-        let snapshot = word0_table.to_vec();
-        region_walk(map, &snapshot, rng, style, 0, map_size_param, &mut populate);
+        // The walk MUTATES the table: its populate drops attach objects
+        // whose presence the later teleport rejections must see (refuted
+        // the earlier no-mutation snapshot — the 60-raw fork at draw 251).
+        region_walk(map, word0_table, rng, style, 0, map_size_param, &mut populate);
     }
     // The macro-grid feature layer (rooms/disks/wedges/blobs/tunnels + connectors)
     // — the level richness. `map_size_param` stands in for the dungeon depth.
@@ -1721,7 +1795,7 @@ mod tests {
         // Walk carves floor (2) starting from (50,25).
         region_walk(
             &mut map,
-            &word0_table,
+            &mut word0_table,
             &mut rng,
             3,
             600,
@@ -1982,8 +2056,8 @@ mod histogram_probe {
         // {2:1352, 3:3352, 8:296}; the differ is at 1535 diff cells
         // (from 1899), first stream fork at draw 63 (0xebfd, arg6<0 path).
         if seed == 0x1234 {
-            assert_eq!(counts.get(&2), Some(&2384));
-            assert_eq!(counts.get(&3), Some(&2320));
+            assert_eq!(counts.get(&2), Some(&1953));
+            assert_eq!(counts.get(&3), Some(&2751));
             assert_eq!(counts.get(&8), Some(&296));
         }
     }
