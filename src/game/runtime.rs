@@ -10781,6 +10781,53 @@ impl Game {
         }
     }
 
+    /// One AI step (the shared shell of the wander executor `0x133b0` branch
+    /// `0x1367c` and the pursue-move `0x28688` tail): resolve the destination
+    /// by `direction`, then:
+    ///   - occupied by a CREATURE: `one_to(10) < 7` (60%) aggro — mode-1
+    ///     state set (`0x33709`: wake, clear asleep/aggro) and, gated on the
+    ///     old flag-4, the rolling perception probe; the turn is spent.
+    ///   - occupied by the PLAYER (self != player): blocked, turn spent.
+    ///   - empty: enterable -> move (returns stepped=true), else blocked.
+    /// Returns (stepped, turn_spent).
+    fn ai_step(
+        &mut self,
+        i: usize,
+        target: usize,
+        px: i32,
+        py: i32,
+        cx: i32,
+        cy: i32,
+        direction: Direction,
+    ) -> (bool, bool) {
+        let delta = direction.map_delta();
+        let (dest_x, dest_y) = (cx + delta.dx as i32, cy + delta.dy as i32);
+        match self.actor_at(dest_x, dest_y) {
+            Some(occ) if occ != self.player => {
+                if self.rng.one_to(10) < 7 {
+                    let old_2d = self.actors[i].state_flags;
+                    self.actors[i].state_flags =
+                        (old_2d | ACTOR_STATE_AWAKE) & !(0x04 | ACTOR_STATE_ASLEEP);
+                    let _ = occ; // target pair +0xc/+0xe: port model TBD
+                    if old_2d & 0x04 != 0 && self.actors[i].hit_points >= 0 {
+                        self.asleep_perception_probe(i, target, px, py, cx, cy);
+                    }
+                }
+                (false, true)
+            }
+            Some(_) => (false, true),
+            None => {
+                if self.tile_enterable(dest_x, dest_y) {
+                    self.actors[i].x = dest_x as u8;
+                    self.actors[i].y = dest_y as u8;
+                    (true, false)
+                } else {
+                    (false, true)
+                }
+            }
+        }
+    }
+
     fn creature_act(&mut self, i: usize) -> Option<u16> {
         // The decoded actor-turn order (`041d:0577`, `0x48BD`..`0x49BC`):
         // kind-0x3fe CONTROL children (charmed/confused random steps, handled
@@ -10914,49 +10961,11 @@ impl Game {
                         //     blocked (0x13805 is the player's own path;
                         //     creature attacks flow via target-seek).
                         //   - empty: passability (0af5:1b6a) then move.
-                        let delta = direction.map_delta();
-                        let (dest_x, dest_y) = (cx + delta.dx as i32, cy + delta.dy as i32);
-                        let occupant = self.actor_at(dest_x, dest_y);
-                        let stepped = match occupant {
-                            Some(occ) if occ != self.player => {
-                                if self.rng.one_to(10) < 7 {
-                                    // `0x33709` mode 1 on self + target pair.
-                                    let old_2d = self.actors[i].state_flags;
-                                    self.actors[i].state_flags =
-                                        (old_2d | ACTOR_STATE_AWAKE) & !(0x04 | ACTOR_STATE_ASLEEP);
-                                    let _ = occ; // target pair: +0xc/+0xe (port model TBD)
-                                    if old_2d & 0x04 != 0 && self.actors[i].hit_points >= 0 {
-                                        // The LOS probe (`0x5071` flow) rolls
-                                        // the `0x4c8b` perception internally —
-                                        // the trace's one_to(0x28)@0x4d0b.
-                                        #[cfg(debug_assertions)]
-                                        if std::env::var("LOCKSTEP_DEBUG").is_ok() {
-                                            eprintln!("probe site AGGRO actor {i}");
-                                        }
-                                        self.asleep_perception_probe(i, target, px, py, cx, cy);
-                                        // notice message (print service,
-                                        // string ds:0x14cf) — creature-side,
-                                        // no player-visible line modeled yet.
-                                    }
-                                }
-                                turn_spent = true;
-                                false
-                            }
-                            Some(_) => {
-                                turn_spent = true;
-                                false
-                            }
-                            None => {
-                                if self.tile_enterable(dest_x, dest_y) {
-                                    self.actors[i].x = dest_x as u8;
-                                    self.actors[i].y = dest_y as u8;
-                                    true
-                                } else {
-                                    turn_spent = true;
-                                    false
-                                }
-                            }
-                        };
+                        let (stepped, spent) = self.ai_step(i, target, px, py, cx, cy, direction);
+                        if spent {
+                            turn_spent = true;
+                        }
+                        let stepped = stepped;
                         if stepped {
                             if self.rng.one_to(100) >= 0x15 {
                                 turn_spent = true;
@@ -11000,6 +11009,38 @@ impl Game {
                 // creature 6). Full translation pending (task #42); no-op
                 // until then so the draw stream isn't polluted by a wrong
                 // model.
+                // 79 (`0x28688`): PURSUE-MOVE — direction from a kind-0x89
+                // child (`one_to(9)` reroll-while-5) else toward the linked
+                // target; then the shared AI step. (The handler's kind-0x97
+                // branch and post-step tail are still untranslated — the
+                // needle arbitrates.)
+                79 if !turn_spent && self.actors[i].status_flags & 0x30 == 0 => {
+                    let pursue_dir = if self.actors[i]
+                        .child_effects
+                        .iter()
+                        .any(|effect| effect.kind == 0x89)
+                    {
+                        loop {
+                            let d = self.rng.one_to(9) as i16;
+                            if d != 5 {
+                                break d;
+                            }
+                        }
+                    } else {
+                        actor_direction_toward_target(
+                            ActorMapPosition::new(cx as i16, cy as i16),
+                            ActorMapPosition::new(px as i16, py as i16),
+                        )
+                        .map(|d| d.keypad() as i16)
+                        .unwrap_or(0)
+                    };
+                    if let Some(direction) = Direction::from_keypad(pursue_dir as u8) {
+                        let (_stepped, spent) = self.ai_step(i, target, px, py, cx, cy, direction);
+                        if spent {
+                            turn_spent = true;
+                        }
+                    }
+                }
                 _ => {}
             }
             child_index += 1;
