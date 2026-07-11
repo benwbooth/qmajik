@@ -11056,7 +11056,17 @@ impl Game {
                                 self.actors[self.player].y as i32,
                             );
                             if self.line_of_sight(sx, sy, plx, ply) {
+                                // HEARD (`0x13d8c`): place at last-good,
+                                // pay full cost, END the sprint (no
+                                // further advances, no final reveal).
                                 self.queued_sound_selectors.push(10);
+                                self.actors[i].x = lgx as u8;
+                                self.actors[i].y = lgy as u8;
+                                let cost = self.turn_delay_cost(i);
+                                self.actors[i].sched_next =
+                                    self.actors[i].sched_next.wrapping_add(cost);
+                                let moved = (lgx, lgy) != (cx, cy);
+                                return (moved, true);
                             }
                         }
                     }
