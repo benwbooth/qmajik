@@ -11122,6 +11122,15 @@ impl Game {
                     let _cast_gate = self.rng.one_to(20);
                     turn_spent = true;
                 }
+                // 76 (`0x28d4f` -> 0x1182f): the type-0x11 '@' casters'
+                // action — the cast-chance gate then a one_to(1) pick
+                // (single-entry spell bank). Full 0x1182f semantics land
+                // with its body translation.
+                76 if !turn_spent => {
+                    let _cast_gate = self.rng.one_to(20);
+                    let _pick = self.rng.one_to(1);
+                    turn_spent = true;
+                }
                 // 79 (`0x28688`): the PURSUE-MOVE per-turn callback — gates
                 // on status +0x30 & 0x30; a kind-0x97 child branch; else a
                 // kind-0x89 child selects a one_to(9)-reroll random
