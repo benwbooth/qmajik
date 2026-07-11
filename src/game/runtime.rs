@@ -10885,6 +10885,10 @@ impl Game {
         // (actor#10's no-re-pick proves it); the asleep bit only picks the
         // wake side effects. Recompute the branch with the same roll result
         // semantics.
+        #[cfg(debug_assertions)]
+        if std::env::var("LOCKSTEP_DEBUG").is_ok() {
+            eprintln!("probe-roll actor={i} dist_sq={dist_sq} wake_now={wake_now}");
+        }
         if wake_now {
             // An AWAKE actor passing the roll branches also ACQUIRES the
             // +0x10 target link (actor 0x74070's pass-1 probe at 0x1d384
@@ -10904,6 +10908,12 @@ impl Game {
             || (a2f == 6 && p2f < 3)
             || a2f == 2;
         let acquired = compatible && self.actor_line_of_sight_probe(cx, cy, px, py).is_some();
+        #[cfg(debug_assertions)]
+        if std::env::var("LOCKSTEP_DEBUG").is_ok() {
+            eprintln!(
+                "probe-verdict actor={i} a2f={a2f} p2f={p2f} compat={compatible} acq={acquired}"
+            );
+        }
         if acquired {
             // Success ACQUIRES the target — the +0x10/+0x12 pair is written,
             // so a later pass this turn (the tactics tail `0x55f9`) skips
