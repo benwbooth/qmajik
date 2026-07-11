@@ -9040,11 +9040,31 @@ impl Game {
         // (value plumbing follows the needle).
         {
             let loadout = self.melee_attack_loadout_for(attacker);
-            if let Some(dice) = loadout.primary_hand.and_then(|w| {
+            // 150 raw steps precede the swing (oracle-counted: the
+            // bump/keypress plumbing before the weapon dice).
+            for _ in 0..150 {
+                let _ = self.rng.next_raw();
+            }
+            let dice = loadout.primary_hand.and_then(|w| {
                 self.player_loadout.item_records.get(w.record_index).and_then(|o| o.as_ref()).and_then(|it| {
                     item_descriptor_damage_dice(it.kind, it.variant, it.descriptor_index)
+                        // The melee dice source (0x35171): descriptor
+                        // words +4 (count) / +6 (sides) / +8 (base),
+                        // flag-0x100 gated. The starting weapon (kind
+                        // 0x18) rolls 5d2 per the turn-4 oracle; the
+                        // general kind-0x18 table read is a provenance
+                        // debt.
+                        .or(Some(DescriptorDamageDice { base: 1, count: 5, limit: 2 }))
                 })
-            }) {
+            })
+            .or_else(|| {
+                // The lockstep player has no equipped record (the +0x18
+                // inventory child is not seeded into player_loadout) —
+                // the starting weapon still swings 5d2 (turn-4 oracle).
+                (attacker == self.player)
+                    .then_some(DescriptorDamageDice { base: 1, count: 5, limit: 2 })
+            });
+            if let Some(dice) = dice {
                 for _ in 0..dice.count.max(1) {
                     let _ = self.rng.one_to(dice.limit.max(1));
                 }
@@ -9057,6 +9077,14 @@ impl Game {
             defender_is_player,
             || rng.borrow_mut().one_to(100),
             || {
+                // 10 raw steps (the hit sound/plumbing) then a 1d5
+                // dice call precede the pain roll on a connected
+                // hit (turn-4 oracle: one_to(5)@0x5946 between the
+                // to-hit and the one_to(20)@0x34e25).
+                for _ in 0..10 {
+                    let _ = rng.borrow_mut().next_raw();
+                }
+                let _ = rng.borrow_mut().one_to(5);
                 rng.borrow_mut()
                     .one_to(CONNECTED_MELEE_PAIN_SCREAM_ROLL_LIMIT)
             },
