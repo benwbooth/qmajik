@@ -535,6 +535,24 @@ fn run() -> Result<(), Box<dyn Error>> {
             if fov_rows.len() == 100 {
                 game.lockstep_fov = Some(fov_rows.into_iter().flatten().collect());
             }
+            if let Some(pass) = &game.lockstep_passability {
+                // Sight-blocking objects: CABA-blocked floor cells (word6
+                // not 3/8) with no captured actor standing there.
+                let mut mask = vec![0u8; 5000];
+                for x in 0..100usize {
+                    for y in 0..50usize {
+                        let w6 = grid_rows[x][y];
+                        let occupied = game
+                            .actors
+                            .iter()
+                            .any(|a| (a.x as usize, a.y as usize) == (x, y));
+                        if pass[x * 50 + y] == 1 && w6 != 3 && w6 != 8 && !occupied {
+                            mask[x * 50 + y] = 1;
+                        }
+                    }
+                }
+                game.lockstep_object_block = Some(mask);
+            }
             game.floor_items.clear();
             game.rng = qmajik::game::rng::Rng::new(seed);
             let emit = |game: &qmajik::game::runtime::Game, turn: usize, key: char| {

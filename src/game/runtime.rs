@@ -1929,6 +1929,10 @@ pub struct Game {
     /// The second per-cell map layer (`[4057:0x13b]`, 100x50 words):
     /// FOV/lit flags — high-byte bit 0x2 gates the chase-pull sweep.
     pub lockstep_fov: Option<Vec<u16>>,
+    /// Sight-blocking object cells derived at load: 0xCABA-blocked floor
+    /// (word6 not 3/8) without a standing actor = a floor OBJECT (`0xCC06`
+    /// blocks rays on cell word0 objects).
+    pub lockstep_object_block: Option<Vec<u8>>,
     /// The player's last step delta — the momentum ('shudders and
     /// continues on') direction.
     pub last_player_step: (i32, i32),
@@ -2108,6 +2112,7 @@ impl Game {
             world_tick: 0,
             lockstep_passability: None,
             lockstep_fov: None,
+            lockstep_object_block: None,
             last_player_step: (0, 0),
             null_target_junk: (0, 0),
             piety: 0,
@@ -12316,7 +12321,15 @@ impl Game {
                         .child_effects
                         .iter()
                         .any(|effect| effect.effect_code == 0x045c)
-            })
+            }) || self
+                .lockstep_object_block
+                .as_ref()
+                .map(|m| {
+                    (0..100).contains(&(tx as i32))
+                        && (0..50).contains(&(ty as i32))
+                        && m[(tx as i32 * 50 + ty as i32) as usize] == 1
+                })
+                .unwrap_or(false)
         })
     }
 
