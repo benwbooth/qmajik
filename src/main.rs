@@ -359,6 +359,7 @@ fn run() -> Result<(), Box<dyn Error>> {
             let mut obj_slots: std::collections::HashMap<usize, Vec<u8>> = std::collections::HashMap::new();
             let mut word0_rows: Vec<Vec<u16>> = Vec::new();
             let mut room_rows: Vec<Vec<u16>> = Vec::new();
+            let mut perceptions: std::collections::HashMap<usize, i16> = std::collections::HashMap::new();
             let mut room_lights: std::collections::HashMap<usize, i16> = std::collections::HashMap::new();
             let mut captured: Vec<CapturedActor> = Vec::new();
             let mut captured_effects: Vec<CapturedEffect> = Vec::new();
@@ -407,6 +408,15 @@ fn run() -> Result<(), Box<dyn Error>> {
                             room_lights.insert(
                                 s.trim().parse::<usize>().unwrap_or(0),
                                 l.trim().parse::<i16>().unwrap_or(0),
+                            );
+                        }
+                    }
+                    (Some("perception"), Some(v)) => {
+                        let mut it2 = v.splitn(2, ',');
+                        if let (Some(s), Some(p)) = (it2.next(), it2.next()) {
+                            perceptions.insert(
+                                s.trim().parse::<usize>().unwrap_or(0),
+                                p.trim().parse::<i16>().unwrap_or(0),
                             );
                         }
                     }
@@ -568,6 +578,11 @@ fn run() -> Result<(), Box<dyn Error>> {
                     pass[a.x as usize * 50 + a.y as usize] = 0;
                 }
                 game.lockstep_passability = Some(pass);
+            }
+            for (idx, p) in &perceptions {
+                if *idx < game.actors.len() {
+                    game.actors[*idx].perception_score = *p;
+                }
             }
             if room_rows.len() == 100 {
                 // Per-cell LIGHT (0x23760): room's first kind-0x25 child

@@ -1658,6 +1658,9 @@ pub struct ActorRecord {
     /// `+0x2f` — the activity/behavior state byte (the `0x4c8b` awake tail
     /// checks it against the player's in a compatibility table).
     pub activity_state: u8,
+    /// Perception score (`0x34F95` live capture) — the probe's light
+    /// threshold is `100 - perception`.
+    pub perception_score: i16,
     /// The `+0x10/+0x12` target pair as a boolean (set by the aggro path's
     /// `0x33709` tail; the wander's probe-fail branch tests it — 0x1d38c).
     pub target_acquired: bool,
@@ -1760,6 +1763,7 @@ impl ActorRecord {
             state_flags: 0,
             sprite_index: 0x46,
             activity_state: 0,
+            perception_score: 100,
             target_acquired: false,
             status_flags: 0,
             hit_points: 1,
@@ -12377,7 +12381,15 @@ impl Game {
         // Model: the cell passes when visible from the last-drawn player
         // position (LOS + sight radius); the stand-in threshold keeps the
         // typed comparison for same-cell targets.
-        {
+        if let Some(light) = &self.lockstep_cell_light {
+            // The exact gate (`0x5111..0x511a` + `0x52cc`): the dest cell's
+            // light must reach `100 - source perception` (0x34F95).
+            let need = 100 - self.actors[source].perception_score;
+            let cell = (dx * 50 + dy) as usize;
+            if !(0..100).contains(&dx) || !(0..50).contains(&dy) || light[cell] < need {
+                return None;
+            }
+        } else {
             let (ldx, ldy) = self.last_drawn_player_pos;
             let drawn_visible = ldx < 0
                 || (ldx, ldy) == (dx, dy)
