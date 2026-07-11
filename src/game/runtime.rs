@@ -10133,6 +10133,16 @@ impl Game {
                 if i == self.player || self.actors[i].hit_points < 0 {
                     continue;
                 }
+                // A recorded chase pull applies when the sweep's walk
+                // REACHES the chaser's chain position (due or not) — the
+                // oracle's pull lands between #8 and #12 at t15, exactly
+                // where #10 sits in the walk while not due.
+                if let Some((pi, pt)) = self.pending_pull {
+                    if pi == i {
+                        self.pending_pull = None;
+                        self.apply_chase_pull(pi, pt);
+                    }
+                }
                 // Due this tick? (sched_next 0 = never scheduled → act now.)
                 let due =
                     self.actors[i].sched_next == 0 || self.actors[i].sched_next == self.world_tick;
@@ -10153,16 +10163,7 @@ impl Game {
                         );
                     }
                     let due_before = self.actors[i].sched_next;
-                    let pos_before = (self.actors[i].x, self.actors[i].y);
                     let status_delay = self.creature_act(i);
-                    // The chase pull rides the REDRAW sweep after a
-                    // position change (the oracle's pull lands right
-                    // after #8's t15 move, before #12's pick).
-                    if (self.actors[i].x, self.actors[i].y) != pos_before {
-                        if let Some((pi, pt)) = self.pending_pull.take() {
-                            self.apply_chase_pull(pi, pt);
-                        }
-                    }
                     // Each action path adds its own cost to the due
                     // (`+0x24`): the wander fail bump (+1, 0x1d347), the
                     // move executor (cost/speed_div + 1, 0x1387e), the
@@ -11709,6 +11710,13 @@ impl Game {
                 .unwrap_or(false);
         let budget = (self.actors[target].descriptor_current_hp as i32 / 7).max(0);
         let dist = (cx - px).abs().max((cy - py).abs());
+        #[cfg(debug_assertions)]
+        if std::env::var("LOCKSTEP_DEBUG").is_ok() {
+            eprintln!(
+                "pull-gate chaser={i} at ({cx},{cy}) target ({px},{py}) lit={lit} dist={dist} budget={budget} los={}",
+                self.line_of_sight(cx, cy, px, py)
+            );
+        }
         if lit
             && dist - 1 <= budget
             && self.line_of_sight(cx, cy, px, py)
