@@ -10901,8 +10901,63 @@ impl Game {
                         self.actors[i].child_effects[child_index].magnitude = wander_dir;
                     }
                     if let Some(direction) = Direction::from_keypad(wander_dir as u8) {
-                        let movement = self.try_move_actor_in_direction(i, direction);
-                        if movement.applied_turn_delay.is_some() {
+                        // Step executor `0x133b0` (branch 0x1367c/0x136ea,
+                        // decoded from asm): dest from the direction tables;
+                        // dest OCCUPANT via the cell word2 chain:
+                        //   - occupied by a CREATURE: one_to(10) < 7 (60%)
+                        //     -> mode-1 state set (`0x33709`: wake self,
+                        //     clear asleep/aggro) + acquire the occupant as
+                        //     target; gated on old +0x2d&4 and LOS to the
+                        //     player; a notice message; turn ends. >= 7 ->
+                        //     blocked.
+                        //   - occupied by the PLAYER (self != player):
+                        //     blocked (0x13805 is the player's own path;
+                        //     creature attacks flow via target-seek).
+                        //   - empty: passability (0af5:1b6a) then move.
+                        let delta = direction.map_delta();
+                        let (dest_x, dest_y) = (cx + delta.dx as i32, cy + delta.dy as i32);
+                        let occupant = self.actor_at(dest_x, dest_y);
+                        let stepped = match occupant {
+                            Some(occ) if occ != self.player => {
+                                if self.rng.one_to(10) < 7 {
+                                    // `0x33709` mode 1 on self + target pair.
+                                    let old_2d = self.actors[i].state_flags;
+                                    self.actors[i].state_flags =
+                                        (old_2d | ACTOR_STATE_AWAKE) & !(0x04 | ACTOR_STATE_ASLEEP);
+                                    let _ = occ; // target pair: +0xc/+0xe (port model TBD)
+                                    if old_2d & 0x04 != 0 && self.actors[i].hit_points >= 0 {
+                                        // The LOS probe (`0x5071` flow) rolls
+                                        // the `0x4c8b` perception internally —
+                                        // the trace's one_to(0x28)@0x4d0b.
+                                        #[cfg(debug_assertions)]
+                                        if std::env::var("LOCKSTEP_DEBUG").is_ok() {
+                                            eprintln!("probe site AGGRO actor {i}");
+                                        }
+                                        self.asleep_perception_probe(i, target, px, py, cx, cy);
+                                        // notice message (print service,
+                                        // string ds:0x14cf) — creature-side,
+                                        // no player-visible line modeled yet.
+                                    }
+                                }
+                                turn_spent = true;
+                                false
+                            }
+                            Some(_) => {
+                                turn_spent = true;
+                                false
+                            }
+                            None => {
+                                if self.tile_enterable(dest_x, dest_y) {
+                                    self.actors[i].x = dest_x as u8;
+                                    self.actors[i].y = dest_y as u8;
+                                    true
+                                } else {
+                                    turn_spent = true;
+                                    false
+                                }
+                            }
+                        };
+                        if stepped {
                             if self.rng.one_to(100) >= 0x15 {
                                 turn_spent = true;
                             } else {
@@ -10913,6 +10968,10 @@ impl Game {
                                 // roll), then with both target pairs null a
                                 // ONE-SHOT `one_to(9)` random step — result
                                 // 5 bumped to 6, not rerolled (`0x1d3c1`).
+                                #[cfg(debug_assertions)]
+                                if std::env::var("LOCKSTEP_DEBUG").is_ok() {
+                                    eprintln!("probe site SEEK actor {i}");
+                                }
                                 self.asleep_perception_probe(i, target, px, py, cx, cy);
                                 let mut seek_dir = self.rng.one_to(9) as i16;
                                 if seek_dir == 5 {
@@ -10923,13 +10982,24 @@ impl Game {
                                 }
                                 turn_spent = true;
                             }
-                        } else {
-                            turn_spent = true;
                         }
                     }
                 }
-                // 79 (`0x28688`): silent in the lockstep trace — no rolls;
-                // its real handler is a later translation target.
+                // 79 (`0x28688`): the perception upkeep — rolls the `0x4c8b`
+                // probe (proximity gate + one_to(0x28)) each turn; for awake
+                // actors the wake plan is a no-op but the draw is consumed
+                // (trace [13] for creature 6, awake, in range).
+                // Asleep actors skip it (their probe fires inside the
+                // wander-seek instead — trace: creature 2 asleep probes once
+                // at [4], creature 6 awake probes at [13]).
+                // 79 (`0x28688`): the PURSUE-MOVE per-turn callback — gates
+                // on status +0x30 & 0x30; a kind-0x97 child branch; else a
+                // kind-0x89 child selects a one_to(9)-reroll random
+                // direction, else it moves toward the +0x10 linked target
+                // (whose move path can probe `0x4c8b` — the trace's [13] for
+                // creature 6). Full translation pending (task #42); no-op
+                // until then so the draw stream isn't polluted by a wrong
+                // model.
                 _ => {}
             }
             child_index += 1;
