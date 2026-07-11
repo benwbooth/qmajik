@@ -11486,7 +11486,10 @@ impl Game {
             #[cfg(debug_assertions)]
             if std::env::var("LOCKSTEP_DEBUG").is_ok() {
                 eprintln!("creature_tactics_turn: at-feet pickup reached (actor {i})");
-            }
+                // The pickup CONSUMES the act (the [14] oracle: gate then
+            // straight to the next actor — no cast follows).
+            return 1;
+        }
         }
         // Chebyshev distance to the linked target (`0x11952`); through a
         // NULL pair the original reads IVT bytes 0:0x2b/0x2c.
