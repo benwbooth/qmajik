@@ -5001,6 +5001,13 @@ impl Game {
         victim: usize,
         m: i16,
     ) -> String {
+        #[cfg(debug_assertions)]
+        if std::env::var("LOCKSTEP_DEBUG").is_ok() {
+            eprintln!(
+                "bolt-impact victim={victim} m={m} dice={}",
+                m / 7 + 1,
+            );
+        }
         let name = descriptor.spell_name.unwrap_or("").trim_start().to_string();
         let victim_name = self.actor_display_name(victim);
         // Aggro (`0x2F7CC`): an untargeted victim turns on the caster.
