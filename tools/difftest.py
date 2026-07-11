@@ -4258,6 +4258,13 @@ def player_match_gen(lcg):
 # the original's own cmp+jcc chain executes and the branch topology is
 # CALIBRATED per entry with a known-equal and known-unequal run.
 PLAYER_GATES = {
+    0x1e9f1: (0x1ea26, 0x1de8),
+    0x25826: (0x2585a, 0x254c),
+    0x2ade5: (0x2ae2f, 0x2844),
+    0x1f0a9: (0x1f105, 0x1de8),
+    0x1f3b3: (0x1f40f, 0x1de8),
+    0x21558: (0x215b4, 0x1de8),
+
     0x2346e: (0x23485, None),
     0x17aa8: (0x17ac0, 0x1721),
     0x2d963: (0x2d97a, None),
@@ -4326,6 +4333,7 @@ def gen_gate_original(fam, entry, model_fn, sample_gen):
             UC_X86_REG_CS, UC_X86_REG_IP,
         )
         orc.reset()
+        install_gate_stubs(orc)
         orc.zero(FARPTR_REC, 0x60)
         rec_off, rec_seg = FARPTR_REC & 0xF, FARPTR_REC >> 4
         if cs == "raw":
@@ -4404,6 +4412,7 @@ def player_gate_original(entry):
             UC_X86_REG_CS, UC_X86_REG_IP,
         )
         orc.reset()
+        install_gate_stubs(orc)
         orc.w16(0x40570 + 0x143, p_off)
         orc.w16(0x40570 + 0x145, p_seg)
         if cs == "raw":
@@ -5984,6 +5993,7 @@ def flag_gate_original(name, entry):
     def run(orc, inp):
         from unicorn.x86_const import UC_X86_REG_BX, UC_X86_REG_ES
         orc.reset()
+        install_gate_stubs(orc)
         orc.zero(FARPTR_REC, 0x60)
         rec_off, rec_seg = FARPTR_REC & 0xF, FARPTR_REC >> 4
         if cs == "raw":
@@ -6011,6 +6021,30 @@ def flag_gate_original(name, entry):
 
     return run
 
+
+
+# Draw-free helpers stubbed while driving prologues to their gates: the
+# print service (074e:030b), the sound dispatch (3625:1249), the target
+# resolver (127b:17aa), and one_to (074e:0573 -> ax=1; the injected gate
+# operand makes the roll value irrelevant).
+GATE_PROLOGUE_STUBS = [
+    (0x074E, 0x030B, 0, 0),
+    (0x3625, 0x1249, 0, 0),
+    (0x127B, 0x17AA, 0, 0),
+    (0x074E, 0x0573, 1, 0),
+]
+
+
+def install_gate_stubs(orc):
+    from unicorn.x86_const import UC_X86_REG_AX, UC_X86_REG_DX
+
+    for seg, off, ax, dx in GATE_PROLOGUE_STUBS:
+        def mk(ax=ax, dx=dx):
+            def fn(o):
+                o.uc.reg_write(UC_X86_REG_AX, ax)
+                o.uc.reg_write(UC_X86_REG_DX, dx)
+            return fn
+        orc.stub_far(seg, off, mk())
 
 
 def farptr_gate_original(entry):
@@ -11804,8 +11838,7 @@ DESCRIPTORS = [
             inp["p_off"] & 0xFFFF,
             inp["p_seg"] & 0xFFFF,
         ],
-        "run_original": player_match_original,
-        "model": True,
+        "run_original": player_gate_original(0x1e9f1),
     },
     {
         "name": "actor is current player (0x227ac)",
@@ -11862,8 +11895,7 @@ DESCRIPTORS = [
             inp["p_off"] & 0xFFFF,
             inp["p_seg"] & 0xFFFF,
         ],
-        "run_original": player_match_original,
-        "model": True,
+        "run_original": player_gate_original(0x25826),
     },
     {
         "name": "actor is current player (0x2aa27)",
@@ -12068,8 +12100,7 @@ DESCRIPTORS = [
             inp["p_off"] & 0xFFFF,
             inp["p_seg"] & 0xFFFF,
         ],
-        "run_original": player_match_original,
-        "model": True,
+        "run_original": player_gate_original(0x1f0a9),
     },
     {
         "name": "actor is current player (0x1f3b3)",
@@ -12081,8 +12112,7 @@ DESCRIPTORS = [
             inp["p_off"] & 0xFFFF,
             inp["p_seg"] & 0xFFFF,
         ],
-        "run_original": player_match_original,
-        "model": True,
+        "run_original": player_gate_original(0x1f3b3),
     },
     {
         "name": "actor is current player (0x21558)",
@@ -12094,8 +12124,7 @@ DESCRIPTORS = [
             inp["p_off"] & 0xFFFF,
             inp["p_seg"] & 0xFFFF,
         ],
-        "run_original": player_match_original,
-        "model": True,
+        "run_original": player_gate_original(0x21558),
     },
     {
         "name": "far ptr nonzero (0x21d59)",
@@ -12123,8 +12152,7 @@ DESCRIPTORS = [
             inp["p_off"] & 0xFFFF,
             inp["p_seg"] & 0xFFFF,
         ],
-        "run_original": player_match_original,
-        "model": True,
+        "run_original": player_gate_original(0x2ade5),
     },
     {
         "name": "far ptr nonzero (0x2dbd5)",
