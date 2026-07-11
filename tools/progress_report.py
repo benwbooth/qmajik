@@ -56,7 +56,7 @@ def main():
         ("mapgen grid MATCHES real init (0 diff cells)", False),
         ("per-turn state-vector differ running", True),
         ("turn-1 creature sweep draw-exact (136/136)", True),
-        ("4-move walk scenario: pos exact 5/5, rng 4/5", True),
+        ("4-move walk: FULL state-exact (pos+rng+35 actors, 5/5 turns)", True),
         ("movement/melee scenarios lockstep-clean", False),
         ("full scripted session lockstep-clean", False),
     ]

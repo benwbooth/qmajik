@@ -10925,18 +10925,63 @@ impl Game {
             // movers step into occupied cells; the original's turn-2 chase
             // moves onto a creature's cell). Then the one_to(20) < 11
             // reveal roll checking LOS to the player (`0x13e76`).
-            let blocked = if let Some(grid) = &self.lockstep_passability {
-                !(0..100).contains(&dest_x)
-                    || !(0..50).contains(&dest_y)
-                    || grid[(dest_x * 50 + dest_y) as usize] == 1
+            // The move is a 4-ITERATION SPRINT (`[bp-0x6]` counter,
+            // `cmp ..,4` at 0x13e3d): per iteration the CURRENT cell is
+            // 0xCABA-probed (0x13c22) — passable commits it as the
+            // last-good landing spot — then the position advances one
+            // cell along the direction tables regardless (0x13c99),
+            // tunneling THROUGH impassable cells. After 4 steps, an
+            // impassable final cell reverts to the last-good one
+            // (0x13e46..0x13e56). Replays #10's observed 4/3/4-cell
+            // through-wall moves exactly. (The mid-loop word6==3 /
+            // first-iteration gates (0x13cec..0x13d8c) drew nothing in
+            // the observed turns and are pending decode.)
+
+            let (mut sx, mut sy) = (cx, cy);
+            let (mut lgx, mut lgy) = (cx, cy);
+            if self.lockstep_passability.is_some() {
+                for step in 0..4 {
+                    if !self.lockstep_cell_blocked(sx, sy) {
+                        lgx = sx;
+                        lgy = sy;
+                    }
+                    sx += delta.dx as i32;
+                    sy += delta.dy as i32;
+                    // First-advance mid gate (`0x13d11`, counter==0):
+                    // a blocked REAL-WALL cell (word6 == 3) ABORTS the
+                    // whole move — the sprint tunnels object-blocked
+                    // floor (word6 2) but cannot enter wall mass head-on
+                    // (turn-4 oracle: (45,28) w6=3 -> abort -> flank S).
+                    if step == 0 && self.lockstep_cell_blocked(sx, sy) {
+                        let w6 = (sx >= 0 && sy >= 0)
+                            .then(|| {
+                                self.map
+                                    .tile_cell(Position {
+                                        x: sx as u16,
+                                        y: sy as u16,
+                                    })
+                                    .map(|c| c.word6)
+                            })
+                            .flatten();
+                        if w6 == Some(3) {
+                            return (false, true);
+                        }
+                    }
+                }
+                if self.lockstep_cell_blocked(sx, sy) {
+                    sx = lgx;
+                    sy = lgy;
+                }
             } else {
-                true
-            };
-            if blocked {
                 return (false, true);
             }
-            self.actors[i].x = dest_x as u8;
-            self.actors[i].y = dest_y as u8;
+            if (sx, sy) == (cx, cy) {
+                // No passable cell within reach — the placement is a
+                // no-op; the tail still pays and reveals below.
+            }
+            self.actors[i].x = sx as u8;
+            self.actors[i].y = sy as u8;
+            let (dest_x, dest_y) = (sx, sy);
             // Both stealth success tails add the FULL turn_delay_cost
             // (`0x13dbd`/`0x13f4c`) — no divisor.
             let cost = self.turn_delay_cost(i);
@@ -10975,10 +11020,8 @@ impl Game {
                 // The executor's empty path gates on 0xCABA (0af5:1b6a)
                 // — the strict intermediate-trace check (word6 gates +
                 // word2 empty + 0x45c markers), NOT the tile-entry plan.
-                if let Some(grid) = &self.lockstep_passability {
-                    let blocked = !(0..100).contains(&dest_x)
-                        || !(0..50).contains(&dest_y)
-                        || grid[(dest_x * 50 + dest_y) as usize] == 1;
+                if self.lockstep_passability.is_some() {
+                    let blocked = self.lockstep_cell_blocked(dest_x, dest_y);
                     return if blocked {
                         (false, true)
                     } else {
@@ -11057,6 +11100,25 @@ impl Game {
     /// <18 -> 2, <25 -> 3, <32 -> 4, else 5. (The loadout-encumbrance walk
     /// after the banding is untranslated — every capture creature has a
     /// null loadout.)
+    /// Live `0xCABA` verdict for lockstep: captured terrain grid (actor
+    /// cells cleaned at load) plus a dynamic live-actor overlay — the
+    /// original's probe counts standing actors as blockers.
+    fn lockstep_cell_blocked(&self, x: i32, y: i32) -> bool {
+        if !(0..100).contains(&x) || !(0..50).contains(&y) {
+            return true;
+        }
+        match &self.lockstep_passability {
+            Some(grid) => {
+                grid[(x * 50 + y) as usize] == 1
+                    || self
+                        .actors
+                        .iter()
+                        .any(|a| a.hit_points >= 0 && (a.x as i32, a.y as i32) == (x, y))
+            }
+            None => true,
+        }
+    }
+
     /// The step executor's due cost for a completed move: the player
     /// pays `turn_delay_cost / speed_divisor + 1` (`0x1387e`); every other
     /// actor pays the full `turn_delay_cost` (`0x13be3`) — the split is
@@ -11455,12 +11517,25 @@ impl Game {
             if stepped {
                 return 1;
             }
-            // Blocked: the flank-order pick (`0x1d4f1`) then the flank
-            // tries — untranslated beyond the roll.
-            let _flank_order = self.rng.one_to(100) < 0x33;
-            #[cfg(debug_assertions)]
-            if std::env::var("LOCKSTEP_DEBUG").is_ok() {
-                eprintln!("chase_command_card: flank tries reached (actor {i}) — untranslated");
+            // Blocked: the flank ladder (`0x1d4f1`): one_to(100) < 0x33
+            // tries the CCW rotation of the direction first, else CW
+            // (keypad tables [4057:0x3a]/[0x38]), then the other one.
+            const CW: [u8; 10] = [0, 2, 3, 6, 1, 5, 9, 4, 7, 8];
+            const CCW: [u8; 10] = [0, 4, 1, 2, 7, 5, 3, 8, 9, 6];
+            let kp = direction.keypad() as usize;
+            let ccw_first = self.rng.one_to(100) < 0x33;
+            let order = if ccw_first {
+                [CCW[kp], CW[kp]]
+            } else {
+                [CW[kp], CCW[kp]]
+            };
+            for flank_kp in order {
+                if let Some(fd) = Direction::from_keypad(flank_kp) {
+                    let (fstepped, _) = self.ai_step(i, target, px, py, cx, cy, fd);
+                    if fstepped {
+                        return 1;
+                    }
+                }
             }
         }
         1

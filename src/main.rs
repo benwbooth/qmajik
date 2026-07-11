@@ -514,7 +514,15 @@ fn run() -> Result<(), Box<dyn Error>> {
                 }
             }
             if pass_rows.len() == 100 {
-                game.lockstep_passability = Some(pass_rows.into_iter().flatten().collect());
+                let mut pass: Vec<u8> = pass_rows.into_iter().flatten().collect();
+                // The 0xCABA capture ran with actors placed and the live
+                // probe COUNTS actors — clear the cells under captured
+                // actor positions back to terrain (the live-actor overlay
+                // in `lockstep_cell_blocked` re-adds occupancy dynamically).
+                for a in &game.actors {
+                    pass[a.x as usize * 50 + a.y as usize] = 0;
+                }
+                game.lockstep_passability = Some(pass);
             }
             game.floor_items.clear();
             game.rng = qmajik::game::rng::Rng::new(seed);

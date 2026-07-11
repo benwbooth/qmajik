@@ -859,23 +859,26 @@ def main():
             writes = []
 
             def on_write(uc, access, address, size, value, user):
-                if due_addr <= address < due_addr + 2:
-                    cs = uc.reg_read(UC_X86_REG_CS)
-                    ip = uc.reg_read(UC_X86_REG_IP)
-                    writes.append((cs * 16 + ip, value))
+                cs = uc.reg_read(UC_X86_REG_CS)
+                ip = uc.reg_read(UC_X86_REG_IP)
+                writes.append((address - node_arg, cs * 16 + ip, value))
 
             from unicorn.unicorn_const import UC_HOOK_MEM_WRITE
+            # watch due (+0x24..0x25) AND coordinates (+0x2b/+0x2c)
             g.uc.hook_add(UC_HOOK_MEM_WRITE, on_write,
                           begin=due_addr, end=due_addr + 1)
+            g.uc.hook_add(UC_HOOK_MEM_WRITE, on_write,
+                          begin=node_arg + 0x2b, end=node_arg + 0x2c)
             for key in keys_arg.split(","):
                 if key not in KEY_WORDS:
                     continue
                 g.push_keys([key])
                 g.idle_polls = 0
                 g.run(2_000_000_000)
-                print(f"key {key}: due={g.r16(due_addr)} writes:")
-                for pc, val in writes:
-                    print(f"  {pc:#07x} <- {val}")
+                print(f"key {key}: due={g.r16(due_addr)} "
+                      f"pos=({g.r8(node_arg+0x2b)},{g.r8(node_arg+0x2c)}) writes:")
+                for off, pc, val in writes:
+                    print(f"  +{off:#04x} @{pc:#07x} <- {val}")
                 writes.clear()
             return
         elif a == "--capture-costs":
