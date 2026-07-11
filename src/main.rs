@@ -343,6 +343,7 @@ fn run() -> Result<(), Box<dyn Error>> {
             let mut grid_rows: Vec<Vec<u16>> = Vec::new();
             let mut captured: Vec<CapturedActor> = Vec::new();
             let mut captured_effects: Vec<CapturedEffect> = Vec::new();
+            let mut pass_rows: Vec<Vec<u8>> = Vec::new();
             for line in text.lines() {
                 let mut it = line.splitn(2, ' ');
                 match (it.next(), it.next()) {
@@ -368,6 +369,9 @@ fn run() -> Result<(), Box<dyn Error>> {
                                 activity_state: f.get(11).copied().unwrap_or(0) as u8,
                             });
                         }
+                    }
+                    (Some("pass"), Some(v)) => {
+                        pass_rows.push(v.trim().bytes().map(|b| (b == b'1') as u8).collect());
                     }
                     (Some("effect"), Some(v)) => {
                         // actor_index,kind,callback,flags,code,param,magnitude
@@ -467,6 +471,9 @@ fn run() -> Result<(), Box<dyn Error>> {
                             status_flags_to_clear: 0,
                         });
                 }
+            }
+            if pass_rows.len() == 100 {
+                game.lockstep_passability = Some(pass_rows.into_iter().flatten().collect());
             }
             game.floor_items.clear();
             game.rng = qmajik::game::rng::Rng::new(seed);

@@ -1902,6 +1902,10 @@ pub struct Game {
     /// The global turn tick (`[4057:0x11e]`) — the scheduler acts each actor on the
     /// tick matching its `sched_next`, pacing fast vs slow monsters.
     pub world_tick: u16,
+    /// Lockstep-only: the booted original's per-cell 0xCABA passability
+    /// verdicts (x*50+y; 1 = blocked). Present only when seeded from a
+    /// capture; stands in for the unported word0 object-chain blockers.
+    pub lockstep_passability: Option<Vec<u8>>,
     /// Piety toward the class deity (the prayer system's favor state; the
     /// original's exact storage is the task-#21 decode).
     pub piety: i16,
@@ -2072,6 +2076,7 @@ impl Game {
             inventory: Vec::new(),
             player_loadout: PlayerLoadout::new(),
             world_tick: 0,
+            lockstep_passability: None,
             piety: 0,
             cal_sub_tick: 0,
             cal_hour: 0,
@@ -10845,6 +10850,18 @@ impl Game {
                 // The executor's empty path gates on 0xCABA (0af5:1b6a)
                 // — the strict intermediate-trace check (word6 gates +
                 // word2 empty + 0x45c markers), NOT the tile-entry plan.
+                if let Some(grid) = &self.lockstep_passability {
+                    let blocked = !(0..100).contains(&dest_x)
+                        || !(0..50).contains(&dest_y)
+                        || grid[(dest_x * 50 + dest_y) as usize] == 1;
+                    return if blocked {
+                        (false, true)
+                    } else {
+                        self.actors[i].x = dest_x as u8;
+                        self.actors[i].y = dest_y as u8;
+                        (true, false)
+                    };
+                }
                 let passable = dest_x >= 0
                     && dest_y >= 0
                     && self

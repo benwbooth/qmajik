@@ -844,6 +844,23 @@ def main():
             ax, dxr = g.call_far(flat, fargs, cs=cs)
             print(f"call {flat:#x} cs={cs:#x} args={fargs} -> ax={ax:#06x} dx={dxr:#06x}")
             return
+        elif a == "--capture-passability":
+            # Ground-truth passability layer: call the REAL 0xCABA for every
+            # cell in-state; emit a 100x50 0/1 grid. Seeds the port's
+            # lockstep ai_step until the word0 object-chain subsystem is
+            # ported (the chains carry the 0x45c blocker markers the
+            # captured word6 grid can't express).
+            out = args.pop(0)
+            g = boot_to_game(seed=0x1234)
+            with open(out, "w") as f:
+                for x in range(100):
+                    row = []
+                    for y in range(50):
+                        ax, _ = g.call_far(0xCABA, [x, y], cs=0xAF5)
+                        row.append("1" if ax == 0 else "0")  # nonzero = blocked
+                    f.write("".join(row) + "\n")
+            print(f"passability grid written to {out}")
+            return
         elif a == "--dump-cell":
             x, y = (int(v, 0) for v in args.pop(0).split(","))
             g = boot_to_game(seed=0x1234)
