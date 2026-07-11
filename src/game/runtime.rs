@@ -9034,6 +9034,22 @@ impl Game {
         defender: usize,
         defender_is_player: bool,
     ) -> RuntimeMeleeOutcome {
+        // The original's swing rolls the WEAPON DAMAGE DICE first
+        // (turn-4 oracle: 5x one_to(2) via the dice fn from the executor's
+        // melee path, BEFORE the to-hit d100) — pre-roll for draw parity
+        // (value plumbing follows the needle).
+        {
+            let loadout = self.melee_attack_loadout_for(attacker);
+            if let Some(dice) = loadout.primary_hand.and_then(|w| {
+                self.player_loadout.item_records.get(w.record_index).and_then(|o| o.as_ref()).and_then(|it| {
+                    item_descriptor_damage_dice(it.kind, it.variant, it.descriptor_index)
+                })
+            }) {
+                for _ in 0..dice.count.max(1) {
+                    let _ = self.rng.one_to(dice.limit.max(1));
+                }
+            }
+        }
         let rng = std::cell::RefCell::new(self.rng.clone());
         let outcome = self.resolve_melee_with_rolls(
             attacker,
