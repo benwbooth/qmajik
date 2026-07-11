@@ -10018,6 +10018,10 @@ impl Game {
     }
 
     fn creature_turns(&mut self, player_delay: u16) {
+        #[cfg(debug_assertions)]
+        if std::env::var("LOCKSTEP_DEBUG").is_ok() {
+            eprintln!("creature_turns(player_delay={player_delay})");
+        }
         let next_player_tick = self.world_tick.wrapping_add(player_delay);
         self.actors[self.player].sched_next = next_player_tick;
         loop {
