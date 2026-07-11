@@ -4262,7 +4262,9 @@ impl Game {
             message = line_reports.join("  ");
         }
         // Completion tail (`0x17A6F`): one extra tick.
-        self.creature_turns(1);
+        if caster == self.player {
+            self.creature_turns(1);
+        }
         CommandOutcome {
             acted: false,
             message,
@@ -11494,6 +11496,20 @@ impl Game {
     fn cast_spell_child(&mut self, i: usize, effect_index: usize, _target: usize) -> u16 {
         let cb = self.actors[i].child_effects[effect_index].callback_selector;
         match cb {
+            135 if i != _target => {
+                let desc = self.actors[i].child_effects[effect_index].kind & 0x7fff;
+                let level = self.actors[i].child_effects[effect_index].magnitude;
+                #[cfg(debug_assertions)]
+                if std::env::var("LOCKSTEP_DEBUG").is_ok() {
+                    eprintln!("bolt-cast start actor={i} desc={desc:#x} level={level}");
+                }
+                let _ = self.cast_bolt_from(i, desc, level, _target);
+                #[cfg(debug_assertions)]
+                if std::env::var("LOCKSTEP_DEBUG").is_ok() {
+                    eprintln!("bolt-cast done actor={i}");
+                }
+                1
+            }
             76 => self.watcher_hex_card(i),
             168 => self.hide_card(i),
             79 => self.pursue_move_card(i),
@@ -16409,6 +16425,20 @@ mod tests {
     }
 
     #[test]
+    #[test]
+    fn cast_bolt_from_terminates_for_monster_geometry() {
+        let mut game = Game::new_level(0x7777);
+        let (px, py) = (game.player().x, game.player().y);
+        let mut m = ActorRecord::at(px.saturating_add(9), py.saturating_sub(5), 5);
+        m.state_flags = ACTOR_STATE_AWAKE;
+        m.save_stat = 24;
+        game.actors.push(m);
+        let caster = game.actors.len() - 1;
+        for desc in [0x50u16, 0x37, 0x26, 0x2c] {
+            let _ = game.cast_bolt_from(caster, desc, 25, game.player);
+        }
+    }
+
     fn monster_cast_ability_fires_at_mid_range_with_los() {
         let mut game = Game::new_level(0x7777);
         let (px, py) = (game.player().x as i32, game.player().y as i32);
