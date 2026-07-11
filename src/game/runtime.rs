@@ -11555,7 +11555,10 @@ impl Game {
         cy: i32,
         dist: i32,
     ) -> u16 {
-        let has_los = self.line_of_sight(cx, cy, px, py);
+        // The mask LOS is the FULL probe (0x41d:0xea1 = 0x5071 with its
+        // dest gates) — plain map LOS over-passes (actor 4 at [15]:
+        // orig zero candidates, port three).
+        let has_los = self.actor_line_of_sight_probe(cx, cy, px, py).is_some();
         let mut mask: u16 = if has_los { 1 } else { 0x80 };
         mask |= Self::spell_range_mask_bit(dist);
         if mask & 0x8 != 0 {
