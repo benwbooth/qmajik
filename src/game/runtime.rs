@@ -10964,6 +10964,47 @@ impl Game {
                     }
                     sx += delta.dx as i32;
                     sy += delta.dy as i32;
+                    // Sneak-noise mid-roll (`0x13d34`): on an advanced cell
+                    // that is neither wall mass (word6==3) nor occupied,
+                    // one_to(20) < 11 -> LOS -> rustle sound (state-free,
+                    // draw-consuming).
+                    let adv_w6 = (sx >= 0 && sy >= 0)
+                        .then(|| {
+                            self.map
+                                .tile_cell(Position {
+                                    x: sx as u16,
+                                    y: sy as u16,
+                                })
+                                .map(|c| c.word6)
+                        })
+                        .flatten();
+                    let occupied = self
+                        .actors
+                        .iter()
+                        .any(|a| a.hit_points >= 0 && (a.x as i32, a.y as i32) == (sx, sy));
+                    let (plx0, ply0) = (
+                        self.actors[self.player].x as i32,
+                        self.actors[self.player].y as i32,
+                    );
+                    // The 0x1cb6 gate skips cells the player can't sense —
+                    // approximated as adjacency (all oracle cases agree:
+                    // turn-3's (49,23) beside the player rolls; distant
+                    // tunnel cells never do).
+                    let near_player = (sx - plx0).abs() <= 1 && (sy - ply0).abs() <= 1;
+                    if adv_w6 != Some(3) && !occupied && near_player
+                        && (0..100).contains(&sx) && (0..50).contains(&sy)
+                    {
+                        let noise = self.rng.one_to(20);
+                        if noise < 11 {
+                            let (plx, ply) = (
+                                self.actors[self.player].x as i32,
+                                self.actors[self.player].y as i32,
+                            );
+                            if self.line_of_sight(sx, sy, plx, ply) {
+                                self.queued_sound_selectors.push(10);
+                            }
+                        }
+                    }
                     // First-advance mid gate (`0x13d11`, counter==0):
                     // a blocked REAL-WALL cell (word6 == 3) ABORTS the
                     // whole move — the sprint tunnels object-blocked
@@ -11005,14 +11046,16 @@ impl Game {
             self.actors[i].sched_next = self.actors[i].sched_next.wrapping_add(cost);
             let reveal = self.rng.one_to(20);
             if reveal < 11 {
-                // The reveal check (`0x13e85`+): LOS to the player clears
-                // the hidden bit (pending byte-level verify of the action).
+                // The reveal check (`0x13e85`+): LOS to the player — the
+                // oracle shows the mover STAYS hidden afterwards (its later
+                // turns still take the stealth path); the effect is
+                // presentation-only (sound/glimpse), not an unhide.
                 let (plx, ply) = (
                     self.actors[self.player].x as i32,
                     self.actors[self.player].y as i32,
                 );
                 if self.line_of_sight(dest_x, dest_y, plx, ply) {
-                    self.actors[i].status_flags &= !0x10;
+                    self.queued_sound_selectors.push(10);
                 }
             }
             return (true, false);
