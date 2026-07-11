@@ -22,7 +22,10 @@ from unicorn import (
     UC_ARCH_X86,
     UC_MODE_16,
     UC_HOOK_CODE,
+    UC_HOOK_INSN,
+    UcError,
 )
+from unicorn.x86_const import UC_X86_INS_IN, UC_X86_INS_OUT
 from unicorn.x86_const import (
     UC_X86_REG_AX, UC_X86_REG_BX, UC_X86_REG_CX, UC_X86_REG_DX,
     UC_X86_REG_SI, UC_X86_REG_DI, UC_X86_REG_BP, UC_X86_REG_SP,
@@ -117,6 +120,71 @@ class Oracle:
 
         self.uc.hook_add(UC_HOOK_CODE, _hook)
         self._hook_installed = True
+
+    # -- port I/O hooks (IN supplies values, OUT records writes) --
+    def hook_io(self, in_values=None, out_log=None):
+        """in_values: {port: byte} supplied to IN; out_log: list receiving
+        (port, value) for every OUT. Valid until the next reset()."""
+        in_values = in_values or {}
+
+        def _in(_uc, port, _size, _user=None):
+            return in_values.get(port, 0)
+
+        def _out(_uc, port, _size, value, _user=None):
+            if out_log is not None:
+                out_log.append((port, value))
+
+        self.uc.hook_add(UC_HOOK_INSN, _in, None, 1, 0, UC_X86_INS_IN)
+        self.uc.hook_add(UC_HOOK_INSN, _out, None, 1, 0, UC_X86_INS_OUT)
+
+    # -- run the ORIGINAL instructions from fn entry until a stop PC --
+    def call_far_to(self, flat, stop, args=(), max_insns=2_000_000, cs=None):
+        """Set up the same far-call frame as call_far but stop when execution
+        reaches flat address `stop` (before executing it). Returns True when
+        the stop was reached (False = the fn returned/halted first). Read
+        registers/memory afterwards for the outputs."""
+        uc = self.uc
+        self._install_hook()
+        sp = STACK_TOP
+        ss = STACK_SEG
+
+        def push(v):
+            nonlocal sp
+            sp = (sp - 2) & 0xFFFF
+            uc.mem_write(ss * 16 + sp, struct.pack("<H", v & 0xFFFF))
+
+        for a in reversed(list(args)):
+            push(a)
+        push(RET_CS)
+        push(RET_IP)
+        uc.reg_write(UC_X86_REG_SS, ss)
+        uc.reg_write(UC_X86_REG_SP, sp)
+        uc.reg_write(UC_X86_REG_BP, 0)
+        if cs is None:
+            cs = (flat >> 4) & 0xFFFF
+        ip = flat - cs * 16
+        uc.reg_write(UC_X86_REG_CS, cs)
+        uc.reg_write(UC_X86_REG_IP, ip)
+        try:
+            uc.emu_start(flat, stop, count=max_insns)
+        except UcError:
+            pass
+        return self.pc() == stop
+
+    def resume_to(self, stop, max_insns=2_000_000):
+        """Continue a call_far_to run from the current PC to another stop."""
+        try:
+            self.uc.emu_start(self.pc(), stop, count=max_insns)
+        except UcError:
+            pass
+        return self.pc() == stop
+
+    def pc(self):
+        return (self.uc.reg_read(UC_X86_REG_CS) * 16
+                + self.uc.reg_read(UC_X86_REG_IP)) & 0xFFFFF
+
+    def reg(self, const):
+        return self.uc.reg_read(const) & 0xFFFF
 
     # -- call a far (retf) function with C-style word args; returns AX (and DX) --
     def call_far(self, flat, args=(), max_insns=2_000_000, cs=None):

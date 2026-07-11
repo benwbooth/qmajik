@@ -5340,14 +5340,12 @@ def span_len_gen(lcg):
 
 
 def span_len_original(orc, inp):
-    del orc
-    s = inp["start"] & 0xFFFF
-    e = inp["end"] & 0xFFFF
-    if s >= 0x8000:
-        s -= 0x10000
-    if e >= 0x8000:
-        e -= 0x10000
-    return [(e - s + 1) & 0xFFFF]
+    # Real prologue: di = [bp+0xa] - [bp+6] + 1 (stop at 0x3EEE6).
+    orc.reset()
+    assert orc.call_far_to(0x3EED1, 0x3EEE6,
+                           [inp["start"] & 0xFFFF, 0, inp["end"] & 0xFFFF])
+    from unicorn.x86_const import UC_X86_REG_DI
+    return [orc.reg(UC_X86_REG_DI)]
 
 
 def index_at_most_gen(lcg):
@@ -5355,14 +5353,13 @@ def index_at_most_gen(lcg):
 
 
 def index_at_most_original(orc, inp):
-    del orc
-    i = inp["index"] & 0xFFFF
-    lim = inp["limit"] & 0xFFFF
-    if i >= 0x8000:
-        i -= 0x10000
-    if lim >= 0x8000:
-        lim -= 0x10000
-    return [1 if i <= lim else 0]
+    # The loop guard `cmp si,[bp+0xc]; jng body` (0x3EF07): entered = the
+    # body PC 0x3EEE8 is reached; not entered = the fn returns first.
+    orc.reset()
+    entered = orc.call_far_to(
+        0x3EED1, 0x3EEE8,
+        [0, inp["index"] & 0xFFFF, 0, inp["limit"] & 0xFFFF])
+    return [1 if entered else 0]
 
 
 def cursor_adj_gen(lcg):
@@ -5370,8 +5367,15 @@ def cursor_adj_gen(lcg):
 
 
 def cursor_adj_original(orc, inp):
-    del orc
-    return [((inp["coord"] & 0xFF) + (inp["origin"] & 0xFF) - 1) & 0xFF]
+    # Real row math: [bp-2] = coord - 1 + origin byte [0x533E1] (stop 0x3EE11).
+    orc.reset()
+    orc.w8(0x533E1, inp["origin"] & 0xFF)
+    orc.w8(0x533E0, 0)
+    assert orc.call_far_to(0x3EDF1, 0x3EE11, [0, inp["coord"] & 0xFF])
+    from unicorn.x86_const import UC_X86_REG_BP, UC_X86_REG_SS
+    bp = orc.reg(UC_X86_REG_BP)
+    ss = orc.reg(UC_X86_REG_SS)
+    return [orc.r8(ss * 16 + ((bp - 2) & 0xFFFF))]
 
 
 def index_m1_gen(lcg):
@@ -5398,8 +5402,15 @@ def panel_12x30_gen(lcg):
 
 
 def panel_12x30_original(orc, inp):
-    del orc, inp
-    return [0x12, 0x30]
+    del inp
+    # Real writes [DS:0x128]=0x12, [DS:0x12c]=0x30 (DS=0x5194); the leading
+    # far call (0x0:0xf28) is stubbed; stop before the second (0x3821A).
+    orc.reset()
+    orc.stub_far(0x0, 0xF28, lambda o: None)
+    orc.w16(0x51940 + 0x128, 0)
+    orc.w16(0x51940 + 0x12C, 0)
+    assert orc.call_far_to(0x381FA, 0x3821A, [])
+    return [orc.r16(0x51940 + 0x128), orc.r16(0x51940 + 0x12C)]
 
 
 def dos_ah_const_gen(lcg):
@@ -5408,13 +5419,20 @@ def dos_ah_const_gen(lcg):
 
 
 def dos_ah_get_date_original(orc, inp):
-    del orc, inp
-    return [0x2A]
+    del inp
+    # Run the real prologue up to the `int 0x21` (0x3ED43) and read AH.
+    orc.reset()
+    assert orc.call_far_to(0x3ED38, 0x3ED43, [0x0, 0x6600])
+    from unicorn.x86_const import UC_X86_REG_AX
+    return [orc.reg(UC_X86_REG_AX) >> 8]
 
 
 def dos_ah_get_time_original(orc, inp):
-    del orc, inp
-    return [0x2C]
+    del inp
+    orc.reset()
+    assert orc.call_far_to(0x3ED55, 0x3ED60, [0x0, 0x6600])
+    from unicorn.x86_const import UC_X86_REG_AX
+    return [orc.reg(UC_X86_REG_AX) >> 8]
 
 
 def dos_ah_set_date_original(orc, inp):
@@ -5441,11 +5459,16 @@ def speaker_pit_gen(lcg):
 
 
 def speaker_pit_original(orc, inp):
-    del orc
-    freq = inp["freq"] & 0xFFFF
-    if freq <= 0x12:
+    # Full real run with port-I/O hooks: the PIT divisor reaches the
+    # speaker as two OUTs to port 0x42 (lo then hi).
+    orc.reset()
+    outs = []
+    orc.hook_io({0x61: 0}, outs)
+    orc.call_far(0x3F465, [inp["freq"] & 0xFFFF])
+    data = [v for p, v in outs if p == 0x42]
+    if len(data) < 2:
         return [0, 0]
-    return [1, (0x001234DD // freq) & 0xFFFF]
+    return [1, (data[0] | (data[1] << 8)) & 0xFFFF]
 
 
 def speaker_mask_gen(lcg):
@@ -5453,8 +5476,14 @@ def speaker_mask_gen(lcg):
 
 
 def speaker_mask_original(orc, inp):
-    del orc
-    return [(inp["port"] & 0xFF) & 0xFC]
+    # Full real run: IN supplies the fuzzed port state; the OUT to 0x61
+    # carries the masked value.
+    orc.reset()
+    outs = []
+    orc.hook_io({0x61: inp["port"] & 0xFF}, outs)
+    orc.call_far(0x3F498, [])
+    data = [v for p, v in outs if p == 0x61]
+    return [data[-1] if data else -1]
 
 
 def clear_byte_zero_gen(lcg):
@@ -5473,17 +5502,45 @@ def const_one_gen(lcg):
 
 
 def const_one_original(orc, inp):
-    del orc, inp
-    return [1]
+    del inp
+    # The real fn pushes (1, 0, 0, arg) for the far helper: stop at the
+    # call (0x3F638) and read the first-pushed word (sp+6).
+    orc.reset()
+    assert orc.call_far_to(0x3F624, 0x3F638, [0])
+    from unicorn.x86_const import UC_X86_REG_SP, UC_X86_REG_SS
+    sp = orc.reg(UC_X86_REG_SP)
+    ss = orc.reg(UC_X86_REG_SS)
+    return [orc.r16(ss * 16 + ((sp + 6) & 0xFFFF))]
 
 
 def year_bias_gen(lcg):
     return {"year": lcg.range(0, 0x100)}
 
 
+DATE_STRUCT, TIME_STRUCT = 0x66000, 0x66010
+
+
+def _date_call_to(orc, inp, stop):
+    """Drive the real 0x3f645 date-to-hours fn to `stop` with a crafted
+    date struct (word0=year, byte2=day, byte3=month) + time struct."""
+    orc.reset()
+    orc.stub_far(0x3F9C, 0x4, lambda o: None)
+    orc.zero(DATE_STRUCT, 0x10)
+    orc.zero(TIME_STRUCT, 0x10)
+    orc.w16(DATE_STRUCT, inp.get("year", 0) & 0xFFFF)
+    orc.w8(DATE_STRUCT + 2, inp.get("day", 1) & 0xFF)
+    orc.w8(DATE_STRUCT + 3, inp.get("month", 1) & 0xFF)
+    orc.w8(TIME_STRUCT + 1, inp.get("hour", 0) & 0xFF)
+    return orc.call_far_to(
+        0x3F645, stop,
+        [DATE_STRUCT & 0xF, DATE_STRUCT >> 4, TIME_STRUCT & 0xF, TIME_STRUCT >> 4])
+
+
 def year_bias_original(orc, inp):
-    del orc
-    return [((inp["year"] & 0xFFFF) + 0xF844) & 0xFFFF]
+    # Real `si = year + 0xf844` (stop 0x3F67D), read SI.
+    assert _date_call_to(orc, inp, 0x3F67D)
+    from unicorn.x86_const import UC_X86_REG_SI
+    return [orc.reg(UC_X86_REG_SI)]
 
 
 def leap_day_gen(lcg):
@@ -5491,12 +5548,13 @@ def leap_day_gen(lcg):
 
 
 def leap_day_original(orc, inp):
-    del orc
-    month = inp["month"] & 0xFF
-    if month >= 0x80:
-        month -= 0x100
-    year = inp["year"] & 0xFFFF
-    return [1 if month > 2 and (year & 3) == 0 else 0]
+    # Real leap gate (0x3F6E1..0x3F6F5): di increments when month > 2 and
+    # (year & 3) == 0 — read DI before and after the gate.
+    assert _date_call_to(orc, inp, 0x3F6E1)
+    from unicorn.x86_const import UC_X86_REG_DI
+    before = orc.reg(UC_X86_REG_DI)
+    assert orc.resume_to(0x3F6F6)
+    return [(orc.reg(UC_X86_REG_DI) - before) & 0xFFFF]
 
 
 def day24_gen(lcg):
@@ -5504,8 +5562,13 @@ def day24_gen(lcg):
 
 
 def day24_original(orc, inp):
-    del orc
-    return [(((inp["day_index"] & 0xFFFF) * 0x18) + (inp["hour"] & 0xFF)) & 0xFFFF]
+    # Real `ax = di*0x18 + hour` (0x3F6F6..0x3F708): inject the fuzzed
+    # day index into DI at the expression head, run it, read AX.
+    assert _date_call_to(orc, inp, 0x3F6F6)
+    from unicorn.x86_const import UC_X86_REG_AX, UC_X86_REG_DI
+    orc.uc.reg_write(UC_X86_REG_DI, inp["day_index"] & 0xFFFF)
+    assert orc.resume_to(0x3F708)
+    return [orc.reg(UC_X86_REG_AX)]
 
 
 def bios_key_mode_gen(lcg):
@@ -12545,7 +12608,6 @@ DESCRIPTORS = [
         "gen": panel_12x30_gen,
         "port_args": lambda inp: [],
         "run_original": panel_12x30_original,
-        "model": True,
     },
     {
         "name": "cursor adjusted (0x3edf1)",
@@ -12553,7 +12615,6 @@ DESCRIPTORS = [
         "gen": cursor_adj_gen,
         "port_args": lambda inp: [inp["coord"], inp["origin"]],
         "run_original": cursor_adj_original,
-        "model": True,
     },
     {
         "name": "span length (0x3eed1)",
@@ -12561,7 +12622,6 @@ DESCRIPTORS = [
         "gen": span_len_gen,
         "port_args": lambda inp: [inp["start"] & 0xFFFF, inp["end"] & 0xFFFF],
         "run_original": span_len_original,
-        "model": True,
     },
     {
         "name": "index at most (0x3eed1)",
@@ -12569,7 +12629,6 @@ DESCRIPTORS = [
         "gen": index_at_most_gen,
         "port_args": lambda inp: [inp["index"] & 0xFFFF, inp["limit"] & 0xFFFF],
         "run_original": index_at_most_original,
-        "model": True,
     },
 
     {
@@ -12578,7 +12637,6 @@ DESCRIPTORS = [
         "gen": dos_ah_const_gen,
         "port_args": lambda inp: [],
         "run_original": dos_ah_get_date_original,
-        "model": True,
     },
     {
         "name": "dos get time ah (0x3ed55)",
@@ -12586,7 +12644,6 @@ DESCRIPTORS = [
         "gen": dos_ah_const_gen,
         "port_args": lambda inp: [],
         "run_original": dos_ah_get_time_original,
-        "model": True,
     },
     {
         "name": "platform alt dispatch (0x3f380)",
@@ -12618,7 +12675,6 @@ DESCRIPTORS = [
         "gen": speaker_pit_gen,
         "port_args": lambda inp: [inp["freq"] & 0xFFFF],
         "run_original": speaker_pit_original,
-        "model": True,
     },
     {
         "name": "speaker port mask off (0x3f498)",
@@ -12626,7 +12682,6 @@ DESCRIPTORS = [
         "gen": speaker_mask_gen,
         "port_args": lambda inp: [inp["port"] & 0xFF],
         "run_original": speaker_mask_original,
-        "model": True,
     },
     {
         "name": "clear byte zero (0x3f4e3)",
@@ -12650,7 +12705,6 @@ DESCRIPTORS = [
         "gen": const_one_gen,
         "port_args": lambda inp: [],
         "run_original": const_one_original,
-        "model": True,
     },
     {
         "name": "date year bias (0x3f645)",
@@ -12658,7 +12712,6 @@ DESCRIPTORS = [
         "gen": year_bias_gen,
         "port_args": lambda inp: [inp["year"] & 0xFFFF],
         "run_original": year_bias_original,
-        "model": True,
     },
     {
         "name": "leap day adjust (0x3f645)",
@@ -12666,7 +12719,6 @@ DESCRIPTORS = [
         "gen": leap_day_gen,
         "port_args": lambda inp: [inp["month"] & 0xFF, inp["year"] & 0xFFFF],
         "run_original": leap_day_original,
-        "model": True,
     },
     {
         "name": "day index times24 (0x3f645)",
@@ -12674,7 +12726,6 @@ DESCRIPTORS = [
         "gen": day24_gen,
         "port_args": lambda inp: [inp["day_index"] & 0xFFFF, inp["hour"] & 0xFF],
         "run_original": day24_original,
-        "model": True,
     },
     {
         "name": "bios key mode is one (0x3fdef)",
@@ -13436,12 +13487,18 @@ def test_descriptor(orc, d, n, seed):
     mismatches = []
     calls = {"n": 0}
     real_call_far = orc.call_far
+    real_call_far_to = orc.call_far_to
 
     def counting_call_far(*args, **kwargs):
         calls["n"] += 1
         return real_call_far(*args, **kwargs)
 
+    def counting_call_far_to(*args, **kwargs):
+        calls["n"] += 1
+        return real_call_far_to(*args, **kwargs)
+
     orc.call_far = counting_call_far
+    orc.call_far_to = counting_call_far_to
     try:
         for i, inp in enumerate(inputs):
             orig = d["run_original"](orc, inp)
@@ -13452,6 +13509,7 @@ def test_descriptor(orc, d, n, seed):
                     break
     finally:
         orc.call_far = real_call_far
+        orc.call_far_to = real_call_far_to
     return len(inputs), mismatches, calls["n"] > 0
 
 
