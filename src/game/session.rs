@@ -1034,6 +1034,15 @@ impl Session {
                 self.stage = Stage::Play;
                 self.drain_sound_effects(Vec::new())
             }
+            CastPromptPayload::FastenPin {
+                pin_index,
+                garment_order,
+            } => {
+                let message = self.game.fasten_pin_at(pin_index, garment_order);
+                self.status = message;
+                self.stage = Stage::Play;
+                self.drain_sound_effects(Vec::new())
+            }
             CastPromptPayload::WearItem { index } => {
                 let message = self.game.wear_item_at(index);
                 self.status = message;

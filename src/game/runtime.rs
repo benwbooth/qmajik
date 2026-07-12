@@ -728,6 +728,8 @@ fn item_condition_from_magnitude(magnitude: i16) -> u8 {
 /// corrosion/breakage slices that mutate a single equipped item.
 #[derive(Debug, Clone)]
 pub struct PlayerLoadout {
+    /// Per-pin garment targets (equip-order indices) — see [`Self::pins_on`].
+    pin_targets: Vec<usize>,
     item_records: Vec<Option<Item>>,
     slots: [Option<usize>; LOADOUT_ITEM_SLOT_COUNT],
     equip_order: Vec<usize>,
@@ -737,6 +739,7 @@ impl Default for PlayerLoadout {
     fn default() -> Self {
         Self {
             item_records: Vec::new(),
+            pin_targets: Vec::new(),
             slots: [None; LOADOUT_ITEM_SLOT_COUNT],
             equip_order: Vec::new(),
         }
@@ -766,6 +769,21 @@ impl PlayerLoadout {
             }
         }
         indices
+    }
+
+    /// Fastened-pin ledger (`0x5226`): one entry per pin, holding the
+    /// equip-order position of the garment it fastens to — the chain the
+    /// original appends the pin record onto. Capacity 8 per garment
+    /// (`0x150ae`: count > 7 refuses).
+    pub fn pins_on(&self, garment_order: usize) -> usize {
+        self.pin_targets
+            .iter()
+            .filter(|&&g| g == garment_order)
+            .count()
+    }
+
+    pub fn record_pin(&mut self, garment_order: usize) {
+        self.pin_targets.push(garment_order);
     }
 
     /// Take the item occupying `slot` out of the loadout (the two-handed
@@ -1824,6 +1842,12 @@ pub enum CastPromptPayload {
     /// The throw command's `throw what?` answer.
     ThrowItem {
         index: usize,
+    },
+    /// The wear pin path's `Fasten it to what? ` answer (`0x4d93`):
+    /// the chosen worn garment (by equip order) the pin fastens onto.
+    FastenPin {
+        pin_index: usize,
+        garment_order: usize,
     },
     /// The wear command's `Which one: ` answer (the generic selector at
     /// `0x4c5d0`).
@@ -8776,6 +8800,34 @@ impl Game {
         mem.r16(t2 + usize::from(item.descriptor_index) * 0x21 + 0x1F) & 0x4000 != 0
     }
 
+    /// Fasten a jewelry pin onto the chosen worn garment (the
+    /// `Fasten it to what? ` answer, `0x4d93`): the per-garment chain
+    /// holds at most 8 pins (`0x150ae` counts > 7 -> `0x16f3`).
+    pub fn fasten_pin_at(&mut self, pin_index: usize, garment_order: usize) -> String {
+        if pin_index >= self.inventory.len() {
+            return "Nothing chosen.".to_string();
+        }
+        if self.player_loadout.pins_on(garment_order) > 7 {
+            return "no room for more pins!".to_string();
+        }
+        let power = self.effect_score(self.player, 0x041e, self.actors[self.player].combat_power);
+        if self.rng.one_to(100) as i16 > power * 6 {
+            let item = self.inventory.remove(pin_index);
+            let (px, py) = (self.actors[self.player].x, self.actors[self.player].y);
+            self.floor_items.push((px, py, item));
+            self.creature_turns(self.actors[self.player].move_delay.max(1) as u16);
+            return "your hands twitch".to_string();
+        }
+        let item = self.inventory.remove(pin_index);
+        let mut msg = format!("You put on the {}", item.display_name());
+        if item_has_callback(&item, 160) {
+            msg.push_str("  it welds itself on, you are cursed!");
+        }
+        self.inventory.extend(self.player_loadout.equip(item, &[]));
+        self.player_loadout.record_pin(garment_order);
+        msg
+    }
+
     /// Wear the chosen inventory item (the `Which one: ` selection) —
     /// the `0x14f3f` garment path.
     pub fn wear_item_at(&mut self, index: usize) -> String {
@@ -8799,8 +8851,10 @@ impl Game {
             // occupies NO loadout slot, so any number of same-type
             // jewelry pieces wear together (Ben's live session: three
             // rings + necklace at once). Fastened = equipped with an
-            // empty slot list; the per-garment 8-pin capacity arrives
-            // with the fasten-target prompt.
+            // empty slot list. The fasten-target prompt (`0x4d93`)
+            // dispatches through fasten_pin_at, which enforces the
+            // 8-pin per-garment capacity; this direct path serves the
+            // single-garment shortcut.
             let power =
                 self.effect_score(self.player, 0x041e, self.actors[self.player].combat_power);
             if self.rng.one_to(100) as i16 > power * 6 {
