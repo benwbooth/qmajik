@@ -768,6 +768,20 @@ impl PlayerLoadout {
         indices
     }
 
+    /// Take the item occupying `slot` out of the loadout (the two-handed
+    /// grab's off-hand displace, `0x53ae`): unlink its record from every
+    /// slot it fills and hand it back.
+    pub fn take_slot_item(&mut self, slot: PlayerLoadoutSlot) -> Option<Item> {
+        let index = self.slots[slot.index()]?;
+        for slot_ref in &mut self.slots {
+            if *slot_ref == Some(index) {
+                *slot_ref = None;
+            }
+        }
+        self.equip_order.retain(|ordered| *ordered != index);
+        self.item_records.get_mut(index).and_then(Option::take)
+    }
+
     /// Any of the given slots already filled (`0x4e65` returns negative:
     /// the wear command REFUSES with 'remove the one you are wearing
     /// first!' — the original never auto-swaps garments).
@@ -8759,6 +8773,39 @@ impl Game {
         // fasten to worn garments instead — the pin path's chain
         // capacity is the session prompt's follow-up, pending.)
         let slots = item_loadout_slots(&self.inventory[index]);
+        // THE TWO-HANDED GRAB (`0x53ae`, vrow +0x1d & 0x100 == the
+        // both-hands slot mapping): a free primary hand with an occupied
+        // off-hand DISPLACES the off-hand item to the pack ('the X goes
+        // in the pack.', `[DS:0xc]`) after the curse gates — only a
+        // conflict on the remaining slots refuses (`0x170a`).
+        let mut displaced_note = String::new();
+        if slots.contains(&PlayerLoadoutSlot::RightHand)
+            && slots.contains(&PlayerLoadoutSlot::LeftHand)
+            && !self
+                .player_loadout
+                .any_slot_occupied(&[PlayerLoadoutSlot::RightHand])
+            && self
+                .player_loadout
+                .any_slot_occupied(&[PlayerLoadoutSlot::LeftHand])
+        {
+            if let Some(held) = self.player_loadout.take_slot_item(PlayerLoadoutSlot::LeftHand) {
+                if item_has_callback(&held, 160)
+                    || [120u16, 121, 124, 125]
+                        .iter()
+                        .any(|&cb| item_has_callback(&held, cb))
+                {
+                    // `0x3eb` curse gate: the held item refuses to leave —
+                    // the attempt costs the turn and aborts (`0x53ef`).
+                    let slots_back = item_loadout_slots(&held);
+                    self.inventory
+                        .extend(self.player_loadout.equip(held, &slots_back));
+                    self.creature_turns(self.actors[self.player].move_delay.max(1) as u16);
+                    return "it's cursed and can't be removed".to_string();
+                }
+                displaced_note = format!("  the {} goes in the pack.", held.display_name());
+                self.inventory.push(held);
+            }
+        }
         if self.player_loadout.any_slot_occupied(&slots) {
             return "remove the one you are wearing first!".to_string();
         }
@@ -8777,7 +8824,7 @@ impl Game {
         // Tail (`0x54ec`): 'You put on the' + the composed name; the item's
         // 0x3e9 status cards activate through the loadout's effect-score
         // contribution; the weld-curse child announces on equip.
-        let mut msg = format!("You put on the {}", item.display_name());
+        let mut msg = format!("You put on the {}{displaced_note}", item.display_name());
         if item_has_callback(&item, 160) {
             msg.push_str("  it welds itself on, you are cursed!");
         }
