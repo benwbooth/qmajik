@@ -8758,6 +8758,24 @@ impl Game {
         self.actors[self.player].status_flags & ACTOR_STATUS_HAND_ITEM_BLOCK != 0
     }
 
+    /// The item's stride-33 descriptor row flag word `+0x1f` bit 0x4000 —
+    /// the wear command's PIN split (`0x15052`): set = jewelry pin
+    /// (fastens onto a worn garment), clear = garment (slot equip).
+    fn item_is_pin(item: &Item) -> bool {
+        let mem = crate::game::mapgen::descriptor_mem();
+        let t1 = 0x40AE0usize + 0x4187 + usize::from(item.kind) * 4;
+        let tbl = mem.r_far(t1);
+        if tbl == 0 {
+            return false;
+        }
+        let rec = tbl + usize::from(item.variant) * 0xB;
+        let t2 = mem.r_far(rec + 5);
+        if t2 == 0 {
+            return false;
+        }
+        mem.r16(t2 + usize::from(item.descriptor_index) * 0x21 + 0x1F) & 0x4000 != 0
+    }
+
     /// Wear the chosen inventory item (the `Which one: ` selection) —
     /// the `0x14f3f` garment path.
     pub fn wear_item_at(&mut self, index: usize) -> String {
@@ -8767,6 +8785,16 @@ impl Game {
         }
         if item_loadout_slots(&self.inventory[index]).is_empty() {
             return "you cannot wear that".to_string();
+        }
+        // THE PIN SPLIT (`0x15052`): a jewelry pin fastens onto a WORN
+        // garment (`0x4d93` target prompt) — with nothing worn it refuses
+        // (`0x16da`). The fasten prompt + 8-pin chain capacity are the
+        // pending interactive step; a worn garment present falls through
+        // to the slot equip meanwhile.
+        if Self::item_is_pin(&self.inventory[index])
+            && self.player_loadout.equipped_items().is_empty()
+        {
+            return "nothing to fasten it to!".to_string();
         }
         // `0x4e65` slot resolve: an OCCUPIED garment slot refuses
         // (`0x170a`) — the original never auto-swaps. (Jewelry pins
