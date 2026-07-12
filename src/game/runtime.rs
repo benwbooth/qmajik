@@ -9542,6 +9542,10 @@ impl Game {
                             });
                         }
                     }
+                } else if meter > 0x258 {
+                    // `0x1C934`: past 600 the eater CHOKES (0xd9 player /
+                    // 0xc7-family other) — the meal gives nothing.
+                    overfeed_message = Some("you choke over your food".to_string());
                 } else if meter > 0x1f4 {
                     overfeed_message = Some("you are bloated from self-indulgence".to_string());
                 }
