@@ -129,6 +129,13 @@ ox = g.r16(0x40570 + 0x114)
 oy = g.r16(0x40570 + 0x116)
 g.call_far(0x59E6, [ox, oy, 1], cs=0x41D, max_insns=300_000_000)
 
+# force the OSD right panel: the location line (0x38799) + the five-field
+# walker (0x3874A) on the player record (task #7 whole-screen oracle).
+p_off = g.r16(0x40570 + 0x143)
+p_seg = g.r16(0x40570 + 0x145)
+g.call_far(0x38799, [p_off, p_seg], cs=0x3874, max_insns=100_000_000)
+g.call_far(0x3874A, [p_off, p_seg], cs=0x3874, max_insns=100_000_000)
+
 # compose: EGA 16-color palette (mode 0x12 default)
 PAL = [(0,0,0),(0,0,170),(0,170,0),(0,170,170),(170,0,0),(170,0,170),
        (170,85,0),(170,170,170),(85,85,85),(85,85,255),(85,255,85),
