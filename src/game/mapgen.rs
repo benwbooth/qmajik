@@ -327,7 +327,7 @@ fn mark_generation_object(map: &mut GameMap, word0_table: &mut [Option<usize>], 
 /// Loaded into a parity `Mem` at their original flat addresses so the
 /// ALREADY-VERIFIED table readers (`sub_0e22d`, `sub_0e259`, …) drive every
 /// table-derived roll limit.
-fn descriptor_mem() -> &'static crate::game::parity::Mem {
+pub(crate) fn descriptor_mem() -> &'static crate::game::parity::Mem {
     use std::sync::OnceLock;
     static MEM: OnceLock<crate::game::parity::Mem> = OnceLock::new();
     MEM.get_or_init(|| {

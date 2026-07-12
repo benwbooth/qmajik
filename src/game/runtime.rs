@@ -391,8 +391,43 @@ impl Item {
         Some(format!("group of {magnitude}"))
     }
 
+    /// The stride-33 status/effect-name table (`4ca5` segment base
+    /// `0x4CA50`, name offset word at entry +5; strings carry their
+    /// LEADING SPACE). Resolves both the `of L{mag}` effect names and
+    /// the kind-0x1c prefixes (entry 0x34 = " cursed'", 0x87 =
+    /// " slay evil") — verified live against 111 in-state composed
+    /// names (analysis/oracle/names_1234.json).
+    fn effect_table_name(entry: u16) -> Option<String> {
+        let mem = crate::game::mapgen::descriptor_mem();
+        let base = 0x4CA50usize;
+        let off = mem.r16(base + usize::from(entry) * 33 + 5) as usize;
+        if off == 0 {
+            return None;
+        }
+        let mut out = Vec::new();
+        for i in 0..48 {
+            let c = mem.r8(base + off + i);
+            if c == 0 {
+                break;
+            }
+            out.push(c);
+        }
+        (!out.is_empty()).then(|| String::from_utf8_lossy(&out).into_owned())
+    }
+
     pub fn display_name(&self) -> String {
         let mut parts: Vec<String> = Vec::new();
+        // The kind-0x1c PREFIX child: its CODE indexes the stride-33
+        // name table (" cursed'" wedding ring, " slay evil" battle axe —
+        // concat-hook traces show the prefix emitted before the base).
+        if let Some(prefix) = self
+            .child_effects
+            .iter()
+            .find(|c| c.effect_kind == 0x001c)
+            .and_then(|c| Self::effect_table_name(c.effect_code))
+        {
+            parts.push(prefix.trim_start().to_string());
+        }
         if self.has_child_effect_kind(ITEM_BURNING_DISPLAY_EFFECT_KIND) {
             parts.push("burning".to_string());
         }
@@ -415,8 +450,36 @@ impl Item {
         }
         parts.push(self.name.clone());
         let mut name = parts.join(" ");
+        // The enchant suffix `' of' + ' L' + itoa(mag) + <table name>`:
+        // the first grant card (kind bit 0x8000) whose code is a status
+        // or castable grant (0x3e9/0x3ea/0x3fc); the name resolves from
+        // the card kind's low byte through the stride-33 table (0x8075 ->
+        // " succuming" — the binary's own spelling; 0x802E -> " silence").
+        if let Some(card) = self.child_effects.iter().find(|c| {
+            c.effect_kind & 0x8000 != 0 && matches!(c.effect_code, 0x03e9 | 0x03ea | 0x03fc)
+        }) {
+            if let Some(effect) = Self::effect_table_name(card.effect_kind & 0xff) {
+                name.push_str(&format!(" of L{}{effect}", card.effect_magnitude));
+            }
+        }
+        // The `+N` enchant bonuses: kinds 0x99, then 0x9a, then 0x9b in
+        // FIXED KIND ORDER (the axe's chain is 0x9a-first but prints
+        // "+24 +7" = the 0x99 magnitude first; the crown's kind-0x40a
+        // companion child prints nothing).
+        for kind in [0x0099u16, 0x009a, 0x009b] {
+            for child in &self.child_effects {
+                if child.effect_kind == kind {
+                    name.push_str(&format!(" +{}", child.effect_magnitude));
+                }
+            }
+        }
         if let Some(suffix) = self.charge_count_display_suffix() {
             name.push_str(&suffix);
+        }
+        // The shop-stock suffix: item flags bit 0x4 (every ", unpaid"
+        // specimen reads flags 0xc vs the paid doors' 0x8).
+        if self.inventory_flags & 0x4 != 0 {
+            name.push_str(", unpaid");
         }
         name
     }
@@ -19167,6 +19230,60 @@ mod es_check {
             g.effect_score(g.player, 0x0409, g.player().attack_damage),
             base,
             "two-handed weapon damage is applied once by connected-melee descriptor handling"
+        );
+    }
+    #[test]
+    #[ignore = "the acceptance differ works and exposes FOUR deeper gaps \
+beyond the name arms: (1) port grant-card mags uniformly 30 (clamped-level \
+model) vs the oracle's rolled 24..29; (2) floor-item SET drift vs the \
+registry; (3) quantity names include counts ('bunch of 10 steel \
+shurikens'); (4) cursed' over-applied. Un-ignore as each lands."]
+    fn floor_item_names_match_0d5f5_oracle() {
+        // The name-builder totality acceptance: the ORIGINAL's composed
+        // name for every map-registry item (0d01:05e5 called in-state,
+        // tools/scenario_names.py -> analysis/oracle/names_1234.json)
+        // vs the port's display_name over the live seed-0x1234 level,
+        // compared as multisets.
+        let fixture = include_str!("../../analysis/oracle/names_1234.json");
+        let mut want: Vec<String> = Vec::new();
+        let mut in_slot_row = false;
+        let mut pending: Option<String> = None;
+        for line in fixture.lines() {
+            let t = line.trim();
+            if let Some(rest) = t.strip_prefix("\"name\": \"") {
+                pending = Some(
+                    rest.trim_end_matches("\",")
+                        .trim_end_matches('\"')
+                        .to_string(),
+                );
+            }
+            if t.starts_with("\"where\": \"slot") {
+                in_slot_row = true;
+            }
+            if t.starts_with('}') {
+                if in_slot_row {
+                    if let Some(name) = pending.take() {
+                        want.push(name.trim().to_string());
+                    }
+                }
+                in_slot_row = false;
+                pending = None;
+            }
+        }
+        assert_eq!(want.len(), 94, "fixture slot rows");
+        let game = Game::new_populated_level(0x1234);
+        let mut got: Vec<String> = game
+            .floor_items
+            .iter()
+            .map(|(_x, _y, item)| item.display_name())
+            .collect();
+        want.sort();
+        got.sort();
+        let missing: Vec<_> = want.iter().filter(|w| !got.contains(w)).collect();
+        let extra: Vec<_> = got.iter().filter(|g| !want.contains(g)).collect();
+        assert!(
+            missing.is_empty() && extra.is_empty(),
+            "name multiset diverges from the 0d5f5 oracle:\n missing {missing:#?}\n extra {extra:#?}"
         );
     }
 }
