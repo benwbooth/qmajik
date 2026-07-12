@@ -2856,12 +2856,25 @@ impl Game {
                 if game.teleport_destination_valid(px_, py_) {
                     cell = Some((px_ as u8, py_ as u8));
                 } else {
-                    for _ in 0..0x20 {
-                        let nx = px_ + 2 - game.rng.one_to(3) as i32;
-                        let ny = py_ + 2 - game.rng.one_to(3) as i32;
+                    // Expanding rings (`0xFBB4..0xFBCF`): 32 attempts per
+                    // ring, then si += 2 (die one_to(2*si-1): 3, 7, 11,
+                    // ...), give up at si >= 0x41.
+                    let mut si: i32 = 2;
+                    let mut tries = 0;
+                    while si < 0x41 {
+                        let nx = px_ + si - game.rng.one_to((si * 2 - 1) as u16) as i32;
+                        let ny = py_ + si - game.rng.one_to((si * 2 - 1) as u16) as i32;
                         if game.teleport_destination_valid(nx, ny) {
                             cell = Some((nx as u8, ny as u8));
                             break;
+                        }
+                        tries += 1;
+                        // The growth check runs at the loop TOP (`0xFB7F`
+                        // cmp >= 0x20 before the pair): the 33rd pair still
+                        // rolls at the old ring.
+                        if tries > 0x20 {
+                            tries = 0;
+                            si += 2;
                         }
                     }
                 }
