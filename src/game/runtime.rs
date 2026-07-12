@@ -12337,6 +12337,41 @@ impl Game {
             eprintln!("famine holders: {famine_holders:?}");
         }
         for holder in famine_holders {
+            // 'it eats the' (`0x4faaf`): a hungry TAME standing on food
+            // eats it — meter refill by the food's value, the announce
+            // when visible. (Trigger threshold provisional pending the
+            // AI-eat read; the meter/holder context is verified.)
+            if holder != self.player && self.actors[holder].allied {
+                let hungry = self.actors[holder]
+                    .child_effects
+                    .iter()
+                    .find(|effect| effect.kind == ACTOR_DEATH_TAMED_STANDOFF_EFFECT_KIND)
+                    .is_some_and(|effect| effect.magnitude < 0x64);
+                if hungry {
+                    let (hx, hy) = (self.actors[holder].x, self.actors[holder].y);
+                    if let Some(fi) = self.floor_items.iter().position(|&(x, y, ref item)| {
+                        (x, y) == (hx, hy)
+                            && item
+                                .definition()
+                                .map(|d| d.category & 0x4000 != 0)
+                                .unwrap_or(false)
+                    }) {
+                        let (_, _, food) = self.floor_items.remove(fi);
+                        let grant = i16::from(food.magnitude.max(10));
+                        if let Some(effect) = self.actors[holder]
+                            .child_effects
+                            .iter_mut()
+                            .find(|effect| effect.kind == ACTOR_DEATH_TAMED_STANDOFF_EFFECT_KIND)
+                        {
+                            effect.magnitude = effect.magnitude.saturating_add(grant);
+                        }
+                        if self.actor_visible_to_player(holder) {
+                            self.queued_status_messages
+                                .push(format!("it eats the {}", food.display_name()));
+                        }
+                    }
+                }
+            }
             let meter = {
                 let actor = &mut self.actors[holder];
                 let effect = actor
