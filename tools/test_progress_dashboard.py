@@ -1,0 +1,51 @@
+#!/usr/bin/env python3
+"""Tests for the repository-backed progress dashboard index."""
+
+from __future__ import annotations
+
+import json
+import unittest
+
+from progress_dashboard import DashboardIndex, ROOT
+
+
+class DashboardIndexTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls) -> None:
+        cls.index = DashboardIndex(ROOT)
+
+    def test_summary_uses_real_binary_and_honest_metric_names(self) -> None:
+        summary = self.index.summary()
+        self.assertEqual(summary["binary"]["load_image_bytes"], 341_067)
+        self.assertEqual(summary["metrics"]["game_functions"], 459)
+        self.assertIn("citation_ported", summary["metrics"])
+        self.assertGreater(summary["metrics"]["coverage_block_entries"], 0)
+        self.assertEqual(len(summary["warnings"]), 3)
+
+    def test_melee_function_links_assembly_coverage_and_rust(self) -> None:
+        detail = self.index.function_detail(0x3506D)
+        self.assertIsNotNone(detail)
+        assert detail is not None
+        self.assertEqual(detail["semantic_name"], "melee_hit_attempt")
+        self.assertTrue(detail["assembly"])
+        self.assertTrue(detail["coverage_hit"])
+        self.assertTrue(detail["coverage_scenarios"])
+        symbols = {mapping["symbol"] for mapping in detail["source_mappings"]}
+        self.assertIn("resolve_melee_hit_attempt", symbols)
+        self.assertTrue(
+            any(mapping["path"] == "src/game/combat.rs" for mapping in detail["source_mappings"])
+        )
+
+    def test_function_filtering_can_find_dark_citation_gaps(self) -> None:
+        rows = self.index.function_list(status="gap", coverage="dark")
+        self.assertTrue(rows)
+        self.assertTrue(all(row["citation_status"] == "gap" for row in rows))
+        self.assertTrue(all(not row["coverage_hit"] for row in rows))
+
+    def test_summary_and_detail_are_json_serializable(self) -> None:
+        json.dumps(self.index.summary())
+        json.dumps(self.index.function_detail(0x3506D))
+
+
+if __name__ == "__main__":
+    unittest.main()

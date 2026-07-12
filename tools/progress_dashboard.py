@@ -1,0 +1,625 @@
+#!/usr/bin/env python3
+"""Local QMajik reverse-engineering progress dashboard.
+
+The dashboard is deliberately read-only.  It indexes the checked-in census,
+semantic symbol ledger, raw ndisasm listing, original-code coverage dumps, Rust
+source citations, and Git metadata.  Its metrics describe those artifacts; they
+do not promote citation presence into an equivalence claim.
+
+Run from anywhere:
+
+    python3 tools/progress_dashboard.py
+
+Then open http://127.0.0.1:8765/.
+"""
+
+from __future__ import annotations
+
+import argparse
+import bisect
+import csv
+import hashlib
+import json
+import mimetypes
+import re
+import subprocess
+from dataclasses import dataclass
+from http import HTTPStatus
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+from typing import Any
+from urllib.parse import parse_qs, urlparse
+
+
+ROOT = Path(__file__).resolve().parent.parent
+STATIC_DIR = Path(__file__).resolve().parent / "dashboard"
+
+ASM_LINE_RE = re.compile(
+    r"^(?P<address>[0-9A-Fa-f]{8})\s{2}(?P<bytes>[0-9A-Fa-f]+)\s+(?P<instruction>.*)$"
+)
+RUST_FN_RE = re.compile(
+    r"^\s*(?:pub(?:\([^)]*\))?\s+)?(?:async\s+)?(?:const\s+)?fn\s+([A-Za-z_][A-Za-z0-9_]*)"
+)
+FLAT_CITATION_RE = re.compile(r"\b0x([0-9A-Fa-f]{4,5})\b")
+SEGMENT_CITATION_RE = re.compile(r"\b([0-9A-Fa-f]{4}):(?:0x)?([0-9A-Fa-f]{1,4})\b")
+DIRECT_TARGET_RE = re.compile(r"\b(?:call|j[a-z]+)\s+(?:word\s+)?0x([0-9A-Fa-f]+)\b")
+FAR_TARGET_RE = re.compile(
+    r"\b(?:call|j[a-z]+)\s+word\s+0x([0-9A-Fa-f]+):word\s+0x([0-9A-Fa-f]+)"
+)
+
+
+@dataclass(frozen=True)
+class SourceDefinition:
+    path: str
+    line: int
+    name: str
+
+
+@dataclass(frozen=True)
+class SourceCitation:
+    path: str
+    line: int
+    text: str
+
+
+def _git(root: Path, *args: str) -> str:
+    completed = subprocess.run(
+        ["git", *args],
+        cwd=root,
+        text=True,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.DEVNULL,
+        check=False,
+    )
+    return completed.stdout.strip() if completed.returncode == 0 else ""
+
+
+def _percent(numerator: int, denominator: int) -> float:
+    return round(100.0 * numerator / denominator, 1) if denominator else 0.0
+
+
+def _normalise_symbol(value: str) -> str:
+    value = re.sub(r"[^a-z0-9]+", "_", value.lower()).strip("_")
+    prefixes = (
+        "plan_",
+        "resolve_",
+        "calculate_",
+        "apply_",
+        "finish_",
+        "runtime_",
+        "original_",
+        "game_",
+    )
+    changed = True
+    while changed:
+        changed = False
+        for prefix in prefixes:
+            if value.startswith(prefix):
+                value = value[len(prefix) :]
+                changed = True
+    return value
+
+
+class DashboardIndex:
+    """Read-only materialized view of the repository analysis artifacts."""
+
+    def __init__(self, root: Path = ROOT) -> None:
+        self.root = root.resolve()
+        self.refresh()
+
+    def refresh(self) -> None:
+        self.metadata = self._load_json("analysis/disasm/majik/meta/mz-header.json")
+        self.functions = self._load_functions()
+        self.function_by_address = {row["address"]: row for row in self.functions}
+        self.parity = self._load_parity()
+        self.source_lines, self.definitions, self.citations = self._load_rust_sources()
+        self.asm_lines = self._load_assembly()
+        self.asm_addresses = [line["address"] for line in self.asm_lines]
+        self.coverage, self.coverage_addresses = self._load_coverage()
+        self.scenario_coverage = self._load_scenario_coverage()
+        self._mapping_cache: dict[int, list[dict[str, Any]]] = {}
+        self._detail_cache: dict[int, dict[str, Any]] = {}
+        self.git = self._load_git_summary()
+        self._decorate_functions()
+
+    def _load_json(self, relative: str) -> dict[str, Any]:
+        return json.loads((self.root / relative).read_text(encoding="utf-8"))
+
+    def _load_functions(self) -> list[dict[str, Any]]:
+        rows: list[dict[str, Any]] = []
+        path = self.root / "docs/function-census.csv"
+        with path.open(newline="", encoding="utf-8") as handle:
+            for raw in csv.DictReader(handle):
+                address = int(raw["flat_hex"], 16)
+                rows.append(
+                    {
+                        "address": address,
+                        "flat_hex": f"0x{address:05x}",
+                        "seg_off": raw["seg_off"],
+                        "in_degree": int(raw["in_degree"]),
+                        "size": int(raw["size"]),
+                        "class": raw["class"],
+                        "citation_ported": raw["ported"] == "1",
+                        "citation_documented": raw["documented"] == "1",
+                        "citation_oracle": raw["oracle"] == "1",
+                        "citation_status": raw["status"],
+                    }
+                )
+        rows.sort(key=lambda row: row["address"])
+        return rows
+
+    def _load_parity(self) -> dict[int, dict[str, str]]:
+        result: dict[int, dict[str, str]] = {}
+        path = self.root / "docs/parity-symbols.csv"
+        with path.open(newline="", encoding="utf-8") as handle:
+            for raw in csv.DictReader(handle):
+                try:
+                    address = int(raw["flat_hex"], 16)
+                except (KeyError, ValueError):
+                    continue
+                result[address] = dict(raw)
+        return result
+
+    def _load_rust_sources(
+        self,
+    ) -> tuple[
+        dict[str, list[str]],
+        list[SourceDefinition],
+        dict[int, list[SourceCitation]],
+    ]:
+        files: dict[str, list[str]] = {}
+        definitions: list[SourceDefinition] = []
+        citations: dict[int, list[SourceCitation]] = {}
+        for path in sorted((self.root / "src").rglob("*.rs")):
+            relative = path.relative_to(self.root).as_posix()
+            lines = path.read_text(encoding="utf-8", errors="replace").splitlines()
+            files[relative] = lines
+            for line_number, line in enumerate(lines, 1):
+                fn_match = RUST_FN_RE.match(line)
+                if fn_match:
+                    definitions.append(SourceDefinition(relative, line_number, fn_match.group(1)))
+
+                comment_at = line.find("//")
+                if comment_at < 0:
+                    continue
+                comment = line[comment_at:]
+                found: set[int] = set()
+                for match in FLAT_CITATION_RE.finditer(comment):
+                    found.add(int(match.group(1), 16))
+                for match in SEGMENT_CITATION_RE.finditer(comment):
+                    found.add(int(match.group(1), 16) * 16 + int(match.group(2), 16))
+                for address in found:
+                    citations.setdefault(address, []).append(
+                        SourceCitation(relative, line_number, comment.strip())
+                    )
+        return files, definitions, citations
+
+    def _load_assembly(self) -> list[dict[str, Any]]:
+        lines: list[dict[str, Any]] = []
+        path = self.root / "analysis/disasm/majik/raw/majik.ndisasm.asm"
+        for raw in path.read_text(encoding="utf-8", errors="replace").splitlines():
+            match = ASM_LINE_RE.match(raw)
+            if not match:
+                continue
+            instruction = match.group("instruction").strip()
+            target: int | None = None
+            far = FAR_TARGET_RE.search(instruction)
+            if far:
+                target = int(far.group(1), 16) * 16 + int(far.group(2), 16)
+            else:
+                direct = DIRECT_TARGET_RE.search(instruction)
+                if direct:
+                    target = int(direct.group(1), 16)
+            lines.append(
+                {
+                    "address": int(match.group("address"), 16),
+                    "bytes": match.group("bytes"),
+                    "instruction": instruction,
+                    "target": target,
+                }
+            )
+        return lines
+
+    @staticmethod
+    def _read_coverage_file(path: Path) -> list[int]:
+        addresses: set[int] = set()
+        if not path.exists():
+            return []
+        for raw in path.read_text(encoding="utf-8", errors="replace").splitlines():
+            raw = raw.strip()
+            if not raw:
+                continue
+            try:
+                addresses.add(int(raw, 0))
+            except ValueError:
+                continue
+        return sorted(addresses)
+
+    def _load_coverage(self) -> tuple[set[int], list[int]]:
+        addresses = self._read_coverage_file(
+            self.root / "analysis/coverage/oracle_suite_blocks.txt"
+        )
+        return set(addresses), addresses
+
+    def _load_scenario_coverage(self) -> dict[str, list[int]]:
+        result: dict[str, list[int]] = {}
+        coverage_root = self.root / "analysis/coverage"
+        for directory in (coverage_root / "suite", coverage_root / "cbcall"):
+            if not directory.exists():
+                continue
+            for path in sorted(directory.glob("*.txt")):
+                addresses = self._read_coverage_file(path)
+                if addresses:
+                    result[f"{directory.name}/{path.stem}"] = addresses
+        return result
+
+    def _load_git_summary(self) -> dict[str, Any]:
+        dirty_output = _git(self.root, "status", "--porcelain")
+        return {
+            "branch": _git(self.root, "branch", "--show-current") or "detached",
+            "commit": _git(self.root, "rev-parse", "HEAD"),
+            "commit_short": _git(self.root, "rev-parse", "--short=12", "HEAD"),
+            "dirty": bool(dirty_output),
+            "dirty_paths": [line[3:] for line in dirty_output.splitlines() if len(line) > 3],
+        }
+
+    def _range_has_coverage(self, start: int, end: int) -> bool:
+        index = bisect.bisect_left(self.coverage_addresses, start)
+        return index < len(self.coverage_addresses) and self.coverage_addresses[index] < end
+
+    def _scenario_names(self, start: int, end: int) -> list[str]:
+        names: list[str] = []
+        for name, addresses in self.scenario_coverage.items():
+            index = bisect.bisect_left(addresses, start)
+            if index < len(addresses) and addresses[index] < end:
+                names.append(name)
+        return names
+
+    def _decorate_functions(self) -> None:
+        for row in self.functions:
+            address = row["address"]
+            end = address + row["size"]
+            parity = self.parity.get(address, {})
+            row["semantic_name"] = parity.get("semantic_name") or f"sub_{address:05x}"
+            row["module"] = parity.get("module") or "unassigned"
+            row["port_status"] = parity.get("status") or "unmapped"
+            row["port_depth"] = parity.get("port_depth") or ""
+            row["notes"] = parity.get("notes") or ""
+            row["coverage_hit"] = self._range_has_coverage(address, end)
+            row["scenario_count"] = len(self._scenario_names(address, end))
+
+    def _definition_score(
+        self,
+        definition: SourceDefinition,
+        semantic_name: str,
+        module: str,
+        citations: list[SourceCitation],
+    ) -> int:
+        wanted = _normalise_symbol(semantic_name)
+        actual = _normalise_symbol(definition.name)
+        score = 0
+        if definition.name == semantic_name:
+            score += 160
+        if actual == wanted and wanted:
+            score += 120
+        if wanted and (wanted in actual or actual in wanted):
+            score += 70
+        wanted_tokens = {token for token in wanted.split("_") if len(token) > 2}
+        actual_tokens = {token for token in actual.split("_") if len(token) > 2}
+        score += 8 * len(wanted_tokens & actual_tokens)
+        if Path(definition.path).stem == module:
+            score += 45
+        for citation in citations:
+            if citation.path == definition.path:
+                distance = abs(citation.line - definition.line)
+                if distance <= 12:
+                    score += 80 - distance * 4
+                elif distance <= 60:
+                    score += 15
+        if definition.name.startswith(("resolve_", "plan_", "calculate_")):
+            score += 5
+        return score
+
+    def _source_snippet(self, definition: SourceDefinition) -> dict[str, Any]:
+        lines = self.source_lines[definition.path]
+        start_index = definition.line - 1
+        depth = 0
+        opened = False
+        end_index = min(len(lines), start_index + 220)
+        for index in range(start_index, end_index):
+            line = lines[index]
+            depth += line.count("{")
+            if "{" in line:
+                opened = True
+            depth -= line.count("}")
+            if opened and depth <= 0:
+                end_index = index + 1
+                break
+        return {
+            "path": definition.path,
+            "line": definition.line,
+            "symbol": definition.name,
+            "start_line": definition.line,
+            "end_line": end_index,
+            "source": "\n".join(lines[start_index:end_index]),
+            "git": self._git_for_path(definition.path),
+        }
+
+    def _git_for_path(self, relative: str) -> dict[str, Any]:
+        output = _git(
+            self.root,
+            "log",
+            "-1",
+            "--format=%H%x09%h%x09%an%x09%aI%x09%s",
+            "--",
+            relative,
+        )
+        fields = output.split("\t", 4) if output else []
+        status = _git(self.root, "status", "--porcelain", "--", relative)
+        return {
+            "commit": fields[0] if len(fields) > 0 else "",
+            "commit_short": fields[1] if len(fields) > 1 else "",
+            "author": fields[2] if len(fields) > 2 else "",
+            "date": fields[3] if len(fields) > 3 else "",
+            "subject": fields[4] if len(fields) > 4 else "",
+            "dirty": bool(status),
+        }
+
+    def source_mappings(self, address: int) -> list[dict[str, Any]]:
+        cached = self._mapping_cache.get(address)
+        if cached is not None:
+            return cached
+        parity = self.parity.get(address, {})
+        semantic_name = parity.get("semantic_name") or f"sub_{address:05x}"
+        module = parity.get("module") or ""
+        citations = self.citations.get(address, [])
+        scored: list[tuple[int, SourceDefinition]] = []
+        for definition in self.definitions:
+            score = self._definition_score(definition, semantic_name, module, citations)
+            if score >= 25:
+                scored.append((score, definition))
+        scored.sort(key=lambda item: (-item[0], len(item[1].name), item[1].path, item[1].line))
+
+        seen: set[tuple[str, int]] = set()
+        mappings: list[dict[str, Any]] = []
+        for score, definition in scored:
+            key = (definition.path, definition.line)
+            if key in seen:
+                continue
+            seen.add(key)
+            mapping = self._source_snippet(definition)
+            mapping["score"] = score
+            mapping["citations"] = [
+                {"line": citation.line, "text": citation.text}
+                for citation in citations
+                if citation.path == definition.path
+            ]
+            mappings.append(mapping)
+            if len(mappings) >= 6:
+                break
+        self._mapping_cache[address] = mappings
+        return mappings
+
+    def _assembly_for(self, start: int, end: int) -> list[dict[str, Any]]:
+        lo = bisect.bisect_left(self.asm_addresses, start)
+        hi = bisect.bisect_left(self.asm_addresses, end)
+        rows: list[dict[str, Any]] = []
+        for line in self.asm_lines[lo:hi]:
+            item = dict(line)
+            item["address_hex"] = f"{line['address']:08X}"
+            item["covered"] = line["address"] in self.coverage
+            item["target_known"] = line["target"] in self.function_by_address
+            rows.append(item)
+        return rows
+
+    def summary(self) -> dict[str, Any]:
+        game = [row for row in self.functions if row["class"] == "game"]
+        parity_rows = [row for row in game if row["address"] in self.parity]
+        citation_ported = sum(row["citation_ported"] for row in game)
+        citation_documented = sum(row["citation_documented"] for row in game)
+        citation_oracle = sum(row["citation_oracle"] for row in game)
+        hit = sum(row["coverage_hit"] for row in game)
+        gaps = sum(row["citation_status"] == "gap" for row in game)
+        full = sum(row["port_depth"] == "full" for row in parity_rows)
+        platform = sum(row["port_depth"] == "platform" for row in parity_rows)
+        load_bytes = int(self.metadata["header"]["load_image_bytes"])
+        listing_path = self.root / "analysis/disasm/majik/raw/majik.ndisasm.asm"
+        return {
+            "project": "QMajik",
+            "binary": {
+                "name": "MAJIK.EXE",
+                "sha256": self.metadata["sha256"],
+                "file_bytes": self.metadata["file_bytes"],
+                "load_image_bytes": load_bytes,
+                "listing_present": listing_path.exists(),
+            },
+            "git": self.git,
+            "metrics": {
+                "game_functions": len(game),
+                "citation_ported": citation_ported,
+                "citation_ported_percent": _percent(citation_ported, len(game)),
+                "citation_documented": citation_documented,
+                "citation_oracle": citation_oracle,
+                "citation_gaps": gaps,
+                "semantic_symbols": len(parity_rows),
+                "semantic_symbols_percent": _percent(len(parity_rows), len(game)),
+                "full_depth_symbols": full,
+                "platform_symbols": platform,
+                "coverage_hit_functions": hit,
+                "coverage_hit_percent": _percent(hit, len(game)),
+                "coverage_block_entries": len(self.coverage),
+                "coverage_scenarios": len(self.scenario_coverage),
+            },
+            "warnings": [
+                "Function boundaries and game/library classes come from a heuristic census.",
+                "Ported/documented/oracle states are citation-derived, not equivalence proof.",
+                "Coverage files contain executed original block-entry addresses, not full instruction coverage.",
+            ],
+        }
+
+    def function_list(
+        self,
+        *,
+        query: str = "",
+        status: str = "",
+        module: str = "",
+        coverage: str = "",
+        include_library: bool = False,
+    ) -> list[dict[str, Any]]:
+        query = query.lower().strip()
+        rows: list[dict[str, Any]] = []
+        for row in self.functions:
+            if not include_library and row["class"] != "game":
+                continue
+            if query and query not in " ".join(
+                (row["flat_hex"], row["seg_off"], row["semantic_name"], row["module"])
+            ).lower():
+                continue
+            if status and row["citation_status"] != status and row["port_status"] != status:
+                continue
+            if module and row["module"] != module:
+                continue
+            if coverage == "hit" and not row["coverage_hit"]:
+                continue
+            if coverage == "dark" and row["coverage_hit"]:
+                continue
+            rows.append(dict(row))
+        return rows
+
+    def function_detail(self, address: int) -> dict[str, Any] | None:
+        cached = self._detail_cache.get(address)
+        if cached is not None:
+            return cached
+        row = self.function_by_address.get(address)
+        if row is None:
+            return None
+        end = address + row["size"]
+        scenarios = self._scenario_names(address, end)
+        asm = self._assembly_for(address, end)
+        detail = {
+            **dict(row),
+            "end": end,
+            "end_hex": f"0x{end:05x}",
+            "assembly": asm,
+            "assembly_instruction_count": len(asm),
+            "covered_block_entries": sum(line["covered"] for line in asm),
+            "coverage_scenarios": scenarios,
+            "source_mappings": self.source_mappings(address),
+            "source_citations": [
+                {"path": citation.path, "line": citation.line, "text": citation.text}
+                for citation in self.citations.get(address, [])
+            ],
+        }
+        self._detail_cache[address] = detail
+        return detail
+
+
+class DashboardHandler(BaseHTTPRequestHandler):
+    server: "DashboardServer"
+
+    def log_message(self, fmt: str, *args: object) -> None:
+        print(f"{self.address_string()} - {fmt % args}")
+
+    def _json(self, payload: Any, status: HTTPStatus = HTTPStatus.OK) -> None:
+        body = json.dumps(payload, separators=(",", ":"), ensure_ascii=False).encode("utf-8")
+        self.send_response(status)
+        self.send_header("Content-Type", "application/json; charset=utf-8")
+        self.send_header("Cache-Control", "no-store")
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
+    def _static(self, relative: str) -> None:
+        path = (STATIC_DIR / relative).resolve()
+        if STATIC_DIR.resolve() not in path.parents or not path.is_file():
+            self.send_error(HTTPStatus.NOT_FOUND)
+            return
+        body = path.read_bytes()
+        content_type = mimetypes.guess_type(path.name)[0] or "application/octet-stream"
+        self.send_response(HTTPStatus.OK)
+        self.send_header("Content-Type", f"{content_type}; charset=utf-8")
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
+    def do_GET(self) -> None:  # noqa: N802 - BaseHTTPRequestHandler API
+        parsed = urlparse(self.path)
+        if parsed.path == "/":
+            self._static("index.html")
+            return
+        if parsed.path in ("/dashboard.css", "/dashboard.js"):
+            self._static(parsed.path.lstrip("/"))
+            return
+        if parsed.path == "/api/summary":
+            self._json(self.server.index.summary())
+            return
+        if parsed.path == "/api/functions":
+            query = parse_qs(parsed.query)
+            self._json(
+                self.server.index.function_list(
+                    query=query.get("q", [""])[0],
+                    status=query.get("status", [""])[0],
+                    module=query.get("module", [""])[0],
+                    coverage=query.get("coverage", [""])[0],
+                    include_library=query.get("library", ["0"])[0] == "1",
+                )
+            )
+            return
+        if parsed.path.startswith("/api/functions/"):
+            raw_address = parsed.path.rsplit("/", 1)[-1]
+            try:
+                address = int(raw_address, 0)
+            except ValueError:
+                self._json({"error": "invalid address"}, HTTPStatus.BAD_REQUEST)
+                return
+            detail = self.server.index.function_detail(address)
+            if detail is None:
+                self._json({"error": "function not found"}, HTTPStatus.NOT_FOUND)
+            else:
+                self._json(detail)
+            return
+        self.send_error(HTTPStatus.NOT_FOUND)
+
+    def do_POST(self) -> None:  # noqa: N802 - BaseHTTPRequestHandler API
+        if urlparse(self.path).path != "/api/refresh":
+            self.send_error(HTTPStatus.NOT_FOUND)
+            return
+        self.server.index.refresh()
+        self._json(self.server.index.summary())
+
+
+class DashboardServer(ThreadingHTTPServer):
+    def __init__(self, address: tuple[str, int], index: DashboardIndex) -> None:
+        self.index = index
+        super().__init__(address, DashboardHandler)
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--host", default="127.0.0.1")
+    parser.add_argument("--port", type=int, default=8765)
+    parser.add_argument(
+        "--summary",
+        action="store_true",
+        help="print the indexed summary as JSON instead of starting the server",
+    )
+    args = parser.parse_args()
+
+    index = DashboardIndex(ROOT)
+    if args.summary:
+        print(json.dumps(index.summary(), indent=2))
+        return
+
+    server = DashboardServer((args.host, args.port), index)
+    print(f"QMajik progress dashboard: http://{args.host}:{args.port}/")
+    print("Press Ctrl-C to stop.")
+    try:
+        server.serve_forever()
+    except KeyboardInterrupt:
+        pass
+    finally:
+        server.server_close()
+
+
+if __name__ == "__main__":
+    main()

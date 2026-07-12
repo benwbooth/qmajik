@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>QMajik Port Progress</title>
+    <link rel="stylesheet" href="/dashboard.css" />
+  </head>
+  <body>
+    <header class="topbar">
+      <div>
+        <h1>QMajik Port Progress</h1>
+        <div id="build-meta" class="muted">Loading repository state…</div>
+      </div>
+      <button id="refresh" type="button">Refresh index</button>
+    </header>
+
+    <section id="metrics" class="metrics" aria-label="Progress metrics"></section>
+    <section id="warnings" class="warnings" aria-label="Metric caveats"></section>
+
+    <main class="workspace">
+      <aside class="function-panel">
+        <div class="filters">
+          <input id="search" type="search" placeholder="Address, name, module…" />
+          <div class="filter-row">
+            <select id="status-filter" aria-label="Citation status">
+              <option value="">All citation states</option>
+              <option value="ported">Cited in Rust</option>
+              <option value="documented">Documented</option>
+              <option value="oracle-only">Oracle only</option>
+              <option value="gap">Citation gap</option>
+            </select>
+            <select id="coverage-filter" aria-label="Coverage state">
+              <option value="">All coverage</option>
+              <option value="hit">Executed</option>
+              <option value="dark">Not executed</option>
+            </select>
+          </div>
+        </div>
+        <div id="function-count" class="panel-caption"></div>
+        <div id="function-list" class="function-list" role="listbox"></div>
+      </aside>
+
+      <section class="detail-panel">
+        <div id="empty-detail" class="empty-state">
+          Select a function to inspect its original assembly, mapped Rust, coverage, and Git history.
+        </div>
+        <div id="detail" hidden>
+          <div class="function-header">
+            <div>
+              <h2 id="function-title"></h2>
+              <div id="function-address" class="mono muted"></div>
+            </div>
+            <div id="function-badges" class="badges"></div>
+          </div>
+
+          <div id="function-summary" class="function-summary"></div>
+
+          <div class="source-grid">
+            <section class="source-pane">
+              <div class="source-toolbar">
+                <strong>Original MAJIK.EXE assembly</strong>
+                <span id="asm-caption" class="muted"></span>
+              </div>
+              <div id="asm-source" class="source-view asm-source" tabindex="0"></div>
+            </section>
+            <section class="source-pane">
+              <div class="source-toolbar">
+                <strong>Rust mapping</strong>
+                <select id="mapping-select" aria-label="Rust mapping"></select>
+              </div>
+              <div id="rust-git" class="git-strip"></div>
+              <pre id="rust-source" class="source-view rust-source" tabindex="0"></pre>
+            </section>
+          </div>
+
+          <div class="lower-grid">
+            <section class="info-card">
+              <h3>Coverage scenarios</h3>
+              <div id="coverage-scenarios"></div>
+            </section>
+            <section class="info-card">
+              <h3>Evidence and caveats</h3>
+              <div id="evidence"></div>
+            </section>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <script src="/dashboard.js" type="module"></script>
+  </body>
+</html>

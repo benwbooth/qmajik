@@ -2320,8 +2320,12 @@ pub fn run(source_dir: impl AsRef<Path>, scale: u32) -> Result<(), String> {
                                 }
                                 (
                                     format!(
-                                        "Sound is {}. Toggle Pictures? (y/n)",
-                                        if session.opt_sound { "ON" } else { "OFF" }
+                                        "{}Toggle Pictures? (y/n)",
+                                        if session.opt_sound {
+                                            "Sound is ON. "
+                                        } else {
+                                            "Sound is OFF. "
+                                        }
                                     ),
                                     7,
                                 )
@@ -2331,8 +2335,12 @@ pub fn run(source_dir: impl AsRef<Path>, scale: u32) -> Result<(), String> {
                                     session.opt_pictures = !session.opt_pictures;
                                 }
                                 session.status = format!(
-                                    "Pictures are {}. option set done",
-                                    if session.opt_pictures { "ON" } else { "OFF" }
+                                    "{}option set done",
+                                    if session.opt_pictures {
+                                        "Pictures are ON. "
+                                    } else {
+                                        "Pictures are OFF. "
+                                    }
                                 );
                                 session.stage = Stage::Play;
                                 continue;
