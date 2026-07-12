@@ -991,13 +991,14 @@ fn run() -> Result<(), Box<dyn Error>> {
                             })
                             .collect();
                         format!(
-                            "{{\"x\":{},\"y\":{},\"hp\":{},\"due\":{},\"type\":{},\"glyph\":{},\"ch\":[{}]}}",
+                            "{{\"x\":{},\"y\":{},\"hp\":{},\"due\":{},\"type\":{},\"glyph\":{},\"link\":{},\"ch\":[{}]}}",
                             a.x,
                             a.y,
                             a.hit_points,
                             a.sched_next,
                             a.actor_type,
                             a.sprite_index,
+                            a.active_target_record_index.map(|t| t as i64).unwrap_or(-1),
                             children.join(",")
                         )
                     })

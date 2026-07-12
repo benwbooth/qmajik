@@ -52,6 +52,15 @@ def far(flat):
 
 def snapshot_state():
     player = far(DS + 0x143)
+    # two passes: node -> walk index first, so +0x10 target links resolve
+    order = []
+    node = far(DS + 0x13F)
+    seen = set()
+    while 0 < node < 0x100000 - 0x40 and node not in seen and len(seen) < 512:
+        seen.add(node)
+        order.append(node)
+        node = far(node)
+    index_of = {n: i for i, n in enumerate(order)}
     actors = []
     node = far(DS + 0x13F)
     seen = set()
@@ -69,6 +78,8 @@ def snapshot_state():
             "f30": g.r8(node + 0x30),
             # the +0xc COMMAND-TARGET pair (who this actor is chasing)
             "tgt": far(node + 0x0C),
+            # the +0x10 ACTIVE-TARGET link, resolved to a walk index (-1 = null)
+            "link": index_of.get(far(node + 0x10), -1),
             "props": chain(far(node + 0x08)),
             "sched": chain(far(node + 0x14)),
         })
