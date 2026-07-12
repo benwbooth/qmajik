@@ -1147,6 +1147,12 @@ impl Session {
                 self.stage = Stage::Play;
                 self.drain_sound_effects(Vec::new())
             }
+            CastPromptPayload::OperateDirection { dx, dy } => {
+                let outcome = self.game.operate_at(dx, dy);
+                self.status = outcome.message;
+                self.stage = Stage::Play;
+                self.drain_sound_effects(Vec::new())
+            }
             CastPromptPayload::DisarmDirection { dx, dy } => {
                 let message = self.game.disarm_trap_at(dx, dy);
                 self.status = message;
@@ -1954,8 +1960,13 @@ pub fn run(source_dir: impl AsRef<Path>, scale: u32) -> Result<(), String> {
                             // Commands acting on features absent from this single
                             // fixed level — recognized with a faithful reply.
                             'o' => {
-                                let outcome = session.game.operate_command();
-                                session.status = outcome.message;
+                                // `0x4bccf`: the operate AIMS — 'operate
+                                // what?' + 'arrows to indicate direction
+                                // or <esc>'.
+                                session.status =
+                                    "operate what?  arrows to indicate direction or <esc>"
+                                        .to_string();
+                                session.stage = Stage::DirectionWait('o');
                             }
                             'B' | 'k' => {
                                 // `Bash what?` / `Kick what?` (`0x4be1e` /
@@ -2301,6 +2312,7 @@ pub fn run(source_dir: impl AsRef<Path>, scale: u32) -> Result<(), String> {
                         let payload = match action {
                             'j' => Some(CastPromptPayload::JumpDirection { dx, dy }),
                             'D' => Some(CastPromptPayload::DisarmDirection { dx, dy }),
+                            'o' => Some(CastPromptPayload::OperateDirection { dx, dy }),
                             'B' | 'k' => Some(CastPromptPayload::StrikeDirection {
                                 dx,
                                 dy,

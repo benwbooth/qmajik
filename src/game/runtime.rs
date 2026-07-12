@@ -1909,6 +1909,12 @@ pub enum CastPromptPayload {
     ThrowItem {
         index: usize,
     },
+    /// The operate command's `operate what?` direction answer
+    /// (`0x4bccf`).
+    OperateDirection {
+        dx: i32,
+        dy: i32,
+    },
     /// The disarm command's `disarm what trap?` direction answer
     /// (`0x4c1b3`).
     DisarmDirection {
@@ -8274,6 +8280,32 @@ impl Game {
     /// no luck`, `0x31a/0x33c`), otherwise `it is locked` + `it will not
     /// unlock!` (`0x2cd/0x306`); open/close toggles the state child with
     /// `you open the X` / `you close the X` (`0x360/0x371`).
+    /// The aimed operate (`operate what?` -> a direction, `0x4bccf` flow):
+    /// gates ("can't operate things while flying!" 0x4bc18, 'you have no
+    /// hands!' 0x4bd9b), then the aimed cell — a monster there blocks
+    /// ('the monster is in the way!' 0x4bc3b).
+    pub fn operate_at(&mut self, dx: i32, dy: i32) -> CommandOutcome {
+        if self.player_status_flag_0x10() {
+            return CommandOutcome::blocked("can't operate things while flying!");
+        }
+        if !self.player_has_hands() {
+            return CommandOutcome::blocked("you have no hands!");
+        }
+        let (tx, ty) = (
+            self.actors[self.player].x as i32 + dx,
+            self.actors[self.player].y as i32 + dy,
+        );
+        if self.actors.iter().enumerate().any(|(j, a)| {
+            j != self.player
+                && a.hit_points > 0
+                && i32::from(a.x) == tx
+                && i32::from(a.y) == ty
+        }) {
+            return CommandOutcome::blocked("the monster is in the way!");
+        }
+        self.operate_command()
+    }
+
     pub fn operate_command(&mut self) -> CommandOutcome {
         let (px, py) = (self.actors[self.player].x, self.actors[self.player].y);
         let target = self.floor_items.iter().position(|&(x, y, ref item)| {
