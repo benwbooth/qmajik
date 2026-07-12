@@ -968,6 +968,18 @@ impl Session {
                 self.name_target = Some(actor);
                 self.name_target_is_actor = true;
                 self.name_buffer.clear();
+                if self
+                    .game
+                    .actors
+                    .get(actor)
+                    .is_some_and(|a| a.custom_name.is_some())
+                {
+                    // `0x4c4d4`: an already-named target asks first.
+                    self.status =
+                        "(c)hange name or (d)elete name, <esc> ".to_string();
+                    self.stage = Stage::NamePick(2);
+                    return Vec::new();
+                }
                 // `0x4c4fb` + the echo `0x4c507`.
                 self.status = "what name?   changing monster's name".to_string();
                 self.stage = Stage::NameEntry;
@@ -2342,6 +2354,17 @@ pub fn run(source_dir: impl AsRef<Path>, scale: u32) -> Result<(), String> {
                 }
                 (Stage::NamePick(step), Input::Key(c)) => {
                     if c == '\x1b' {
+                        session.stage = Stage::Play;
+                    } else if step == 2 && (c == 'c' || c == 'C') {
+                        session.status = "what name?   changing monster's name".to_string();
+                        session.stage = Stage::NameEntry;
+                    } else if step == 2 && (c == 'd' || c == 'D') {
+                        if let Some(actor) = session.name_target.take() {
+                            if let Some(a) = session.game.actors.get_mut(actor) {
+                                a.custom_name = None;
+                            }
+                        }
+                        session.status = String::new();
                         session.stage = Stage::Play;
                     } else if step == 0 && (c == 'm' || c == 'M') {
                         let options: Vec<CastPromptOption> = session
