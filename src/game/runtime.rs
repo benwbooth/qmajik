@@ -7425,11 +7425,7 @@ impl Game {
             // (SPECIE/TYPE/LEVEL/ALIGNMENT/CONDITION).
             format!("ALIGNMENT: {}", {
                 let nibble = variant_alignment_nibble(a.actor_type, a.actor_variant);
-                match nibble {
-                    0..=2 => "good",
-                    3..=5 => "neutral",
-                    _ => "evil",
-                }
+                Self::alignment_name(nibble)
             }),
             "              CUR/MAX".to_string(),
             format!("strength:     {}", a.base_strength),
@@ -7455,6 +7451,22 @@ impl Game {
             format!("seeing:       {}", a.line_of_sight),
             "  any key to continue".to_string(),
         ])
+    }
+
+    /// The NINE alignment names (`0x49e8e..0x49efc`): the nibble 0..8
+    /// indexes lawful/neutral/chaotic x good/neutral/evil directly.
+    pub fn alignment_name(nibble: u8) -> &'static str {
+        match nibble {
+            0 => "lawful good",
+            1 => "neutral good",
+            2 => "chaotic good",
+            3 => "lawful neutral",
+            4 => "neutral neutral",
+            5 => "chaotic neutral",
+            6 => "lawful evil",
+            7 => "neutral evil",
+            _ => "chaotic evil",
+        }
     }
 
     /// The player's alignment as its display name (the nibble bands).
