@@ -8399,8 +8399,10 @@ impl Game {
         coins.quantity = 1;
         self.inventory.push(coins);
         self.creature_turns(self.actors[self.player].move_delay.max(1) as u16);
+        // `0x50622`: the buyer's offer precedes the sale.
         format!(
-            ". Sell? (y/n)  here's your change!  ({} coins)",
+            "I will pay {}. Sell? (y/n)  here's your change!  ({} coins)",
+            value.max(1),
             value.max(1)
         )
     }
