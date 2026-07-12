@@ -775,15 +775,22 @@ impl PlayerLoadout {
     /// equip-order position of the garment it fastens to — the chain the
     /// original appends the pin record onto. Capacity 8 per garment
     /// (`0x150ae`: count > 7 refuses).
-    pub fn pins_on(&self, garment_order: usize) -> usize {
+    pub fn pins_on(&self, garment_record: usize) -> usize {
         self.pin_targets
             .iter()
-            .filter(|&&g| g == garment_order)
+            .filter(|&&g| g == garment_record)
             .count()
     }
 
-    pub fn record_pin(&mut self, garment_order: usize) {
-        self.pin_targets.push(garment_order);
+    pub fn record_pin(&mut self, garment_record: usize) {
+        self.pin_targets.push(garment_record);
+    }
+
+    /// The STABLE record index behind `equipped_items()[position]` — the
+    /// fasten prompt answers by display position; the pin ledger keys by
+    /// record so later takeoffs don't shift the targets.
+    pub fn record_index_at_order(&self, position: usize) -> Option<usize> {
+        self.occupied_record_indices().into_iter().nth(position)
     }
 
     /// Take the item occupying `slot` out of the loadout (the two-handed
@@ -8807,7 +8814,10 @@ impl Game {
         if pin_index >= self.inventory.len() {
             return "Nothing chosen.".to_string();
         }
-        if self.player_loadout.pins_on(garment_order) > 7 {
+        let Some(garment_record) = self.player_loadout.record_index_at_order(garment_order) else {
+            return "Nothing chosen.".to_string();
+        };
+        if self.player_loadout.pins_on(garment_record) > 7 {
             return "no room for more pins!".to_string();
         }
         let power = self.effect_score(self.player, 0x041e, self.actors[self.player].combat_power);
@@ -8824,7 +8834,7 @@ impl Game {
             msg.push_str("  it welds itself on, you are cursed!");
         }
         self.inventory.extend(self.player_loadout.equip(item, &[]));
-        self.player_loadout.record_pin(garment_order);
+        self.player_loadout.record_pin(garment_record);
         msg
     }
 
