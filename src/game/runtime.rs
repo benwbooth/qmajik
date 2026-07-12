@@ -9002,6 +9002,10 @@ impl Game {
     /// the pack (`0x03f0` trigger + move to `+0x18`); its `effect_score` contribution
     /// stops automatically once it leaves the loadout.
     pub fn takeoff_item(&mut self) -> String {
+        // Remove entry gate 3 (`0x3a2b2`): the +0x30&0x10 flying bit.
+        if self.player_status_flag_0x10() {
+            return "too hard to rummage in pack while flying ".to_string();
+        }
         // The cursed-equipment removal gates (cb120/121/124/125 and the
         // welded cb160): a cursed worn item refuses to come off
         // ("it's cursed and can't be removed" — string 0x40a9e).
