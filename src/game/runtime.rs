@@ -984,6 +984,42 @@ pub const ACTOR_STATE_SPELLCASTING: u8 = 0x04;
 /// Actor state flag byte (`+0x2d`): hallucination/confusion status. The original
 /// uses this bit to randomize rendered actor glyphs/text and to interrupt actions.
 pub const ACTOR_STATE_CONFUSED_HALLUCINATING: u8 = 0x10;
+
+/// Viewport dimensions in cells (`[4057:0x0e]`/`[4057:0x0c]`) — the
+/// `0x5c03` on-screen test bounds.
+pub const VIEWPORT_COLS: i32 = 25;
+pub const VIEWPORT_ROWS: i32 = 16;
+
+/// One screen-cell draw from the event-driven display engine: place
+/// (`0xb478`) draws the arriving actor's display code; vacate (`0xbfcb`)
+/// redraws what remains underneath via the resolver `0xdeff`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct DisplayDrawEvent {
+    pub place: bool,
+    pub x: u8,
+    pub y: u8,
+    pub glyph: u8,
+}
+
+/// The terrain type-table glyph (`40ae:40cc + word6*0xb`, first byte),
+/// LIVE values — the VGA init patches the floor entry from the load
+/// image's `0xfa` to `0xf4` (captured in the booted snapshot): floor 2 →
+/// `0xf4`, walls 3/8 → the solid block `0xdb`, stairs 5/6 → `>`/`<`,
+/// rubble 0/1/7/9 → `,`/`;`/`:`/`0x82`.
+pub fn terrain_type_table_glyph(word6: u16) -> u8 {
+    match word6 {
+        0 => 0x2c,
+        1 => 0x3b,
+        2 => 0xf4,
+        3 | 8 => 0xdb,
+        4 => 0xcd,
+        5 => 0x3e,
+        6 => 0x3c,
+        7 => 0x3a,
+        9 => 0x82,
+        _ => 0,
+    }
+}
 /// Actor state flag byte (`+0x2d`): inactive/dead/sentinel record.
 pub const ACTOR_STATE_INACTIVE: u8 = 0x80;
 
@@ -2024,6 +2060,17 @@ pub struct Game {
     /// positions like any other screen content, persisting until the tile is
     /// seen live again.
     pub detection_snapshots: Vec<(u8, u8, u8)>,
+    /// The game-active display gate (`[4057:0x6c]`): actor place/vacate
+    /// draws happen only once gameplay has begun — placements during
+    /// generation/populate never draw (the original's first frame shows
+    /// only the player).
+    pub display_active: bool,
+    /// Screen-cell draws emitted by the event-driven display engine
+    /// (place `0xb478` / vacate `0xbfcb` draw tails). The original never
+    /// sweeps the viewport: cells appear only when an actor arrives or
+    /// leaves under the player's display gate. Drained by the session
+    /// renderer / the draw-log oracle.
+    pub display_draw_log: Vec<DisplayDrawEvent>,
     /// Tile-effect objects (the `tile +0x4` → `40ac:0x12` chains): silence
     /// fields (kind `0x98`) and the like, as `(x, y, kind, magnitude)`.
     pub tile_effects: Vec<(u8, u8, u16, i16)>,
@@ -2171,6 +2218,8 @@ impl Game {
             queued_status_messages: Vec::new(),
             seen_tiles: vec![false; MAP_WIDTH as usize * MAP_HEIGHT as usize],
             detection_snapshots: Vec::new(),
+            display_active: false,
+            display_draw_log: Vec::new(),
             tile_effects: Vec::new(),
             pending_standoff_victim: None,
             pending_controlled_teleport: false,
@@ -4074,8 +4123,7 @@ impl Game {
             let y = self.rng.one_to(0x31) as i32;
             if self.teleport_placement_valid(x, y) {
                 let old = (self.actors[victim].x, self.actors[victim].y);
-                self.actors[victim].x = x as u8;
-                self.actors[victim].y = y as u8;
+                self.move_actor_display(victim, x as u8, y as u8);
                 self.queued_sound_selectors.push(13);
                 // `0xC03C`: an uncontrolled teleport SCATTERS the victim's
                 // equipped loadout — each item takes the old position and is
@@ -6076,7 +6124,10 @@ impl Game {
             let (fx, fy) = self.encounter_fill_placement(x, y);
             rec.x = fx.clamp(0, 99) as u8;
             rec.y = fy.clamp(0, 49) as u8;
-            self.insert_actor_at_walk_head(rec);
+            let inserted = self.insert_actor_at_walk_head(rec);
+            // The summon lands via the attach `0xb478`: its place draw
+            // fires if the player sees the fill cell.
+            self.display_place_actor(inserted);
             if let Some(t) = caster_target.as_mut() {
                 *t += 1;
             }
@@ -7528,8 +7579,7 @@ impl Game {
             travelled += 1;
         }
         if travelled > 0 {
-            self.actors[player].x = cx as u8;
-            self.actors[player].y = cy as u8;
+            self.move_actor_display(player, cx as u8, cy as u8);
             self.note_player_vision();
         }
         if travelled >= 2 {
@@ -8038,6 +8088,9 @@ impl Game {
         // it no longer blocks movement, melee targeting, or the drops
         // beneath it.
         if defeated_actor != self.player {
+            // The vacate draw (`0xbfcb` from the death unlink): the corpse
+            // cell redraws its remains/floor if the player sees it.
+            self.display_vacate_actor(defeated_actor);
             self.actors[defeated_actor].x = 0xff;
             self.actors[defeated_actor].y = 0xff;
         }
@@ -11238,8 +11291,11 @@ impl Game {
                 || actor_movement_turn_delay,
             );
 
-            self.actors[actor_index].x = outcome.placement.destination.x as u8;
-            self.actors[actor_index].y = outcome.placement.destination.y as u8;
+            self.move_actor_display(
+                actor_index,
+                outcome.placement.destination.x as u8,
+                outcome.placement.destination.y as u8,
+            );
 
             return RuntimeDirectActorMovementOutcome {
                 moved: true,
@@ -11278,8 +11334,11 @@ impl Game {
             self.tile_enterable(attempt.destination.x as i32, attempt.destination.y as i32)
         });
         if let Some(step) = outcome.successful_step {
-            self.actors[actor_index].x = step.destination.x as u8;
-            self.actors[actor_index].y = step.destination.y as u8;
+            self.move_actor_display(
+                actor_index,
+                step.destination.x as u8,
+                step.destination.y as u8,
+            );
         }
     }
 
@@ -11497,8 +11556,7 @@ impl Game {
                 // No passable cell within reach — the placement is a
                 // no-op; the tail still pays and reveals below.
             }
-            self.actors[i].x = sx as u8;
-            self.actors[i].y = sy as u8;
+            self.move_actor_display(i, sx as u8, sy as u8);
             let (dest_x, dest_y) = (sx, sy);
             // Both stealth success tails add the FULL turn_delay_cost
             // (`0x13dbd`/`0x13f4c`) — no divisor.
@@ -11549,8 +11607,7 @@ impl Game {
                     return if blocked {
                         (false, true)
                     } else {
-                        self.actors[i].x = dest_x as u8;
-                        self.actors[i].y = dest_y as u8;
+                        self.move_actor_display(i, dest_x as u8, dest_y as u8);
                         // The executor's success tails split on mover
                         // identity (`0x13813`: [bp+6] vs the [4057:0x143]
                         // player ptr): the PLAYER pays cost/div + 1
@@ -11580,8 +11637,7 @@ impl Game {
                         })
                         .unwrap_or(false);
                 if passable {
-                    self.actors[i].x = dest_x as u8;
-                    self.actors[i].y = dest_y as u8;
+                    self.move_actor_display(i, dest_x as u8, dest_y as u8);
                     let cost = self.creature_move_due_cost(i);
                     self.actors[i].sched_next = self.actors[i].sched_next.wrapping_add(cost);
                     (true, false)
@@ -11710,6 +11766,141 @@ impl Game {
             return false;
         }
         true
+    }
+
+    /// The player-centered viewport origin (`[4057:0x114/0x116]`, the
+    /// `0x570a` recenter math): player position minus the follow biases,
+    /// clamped to the map.
+    pub fn viewport_origin(&self) -> (i16, i16) {
+        crate::game::viewport::viewport_origin_from_actor(
+            self.actors[self.player].x,
+            self.actors[self.player].y,
+        )
+    }
+
+    /// The on-screen test `0x5c03`: origin ≤ x < origin + viewport dims
+    /// (`[4057:0x0e]`/`[4057:0x0c]` = 25×16 cells).
+    fn display_cell_in_viewport(&self, x: i32, y: i32) -> bool {
+        let (ox, oy) = self.viewport_origin();
+        let (ox, oy) = (ox as i32, oy as i32);
+        x >= ox && x < ox + VIEWPORT_COLS && y >= oy && y < oy + VIEWPORT_ROWS
+    }
+
+    /// The shared draw condition of both display tails: game active
+    /// (`[4057:0x6c]`), the player display gate (`0x52f8`/`0x5071`:
+    /// blind flag, radius 12, LOS, light vs 100−perception), and the
+    /// cell on screen (`0x5c03`).
+    fn display_draw_gate(&self, x: i32, y: i32) -> bool {
+        self.display_active
+            && self.player_can_see()
+            && self.player_sees_cell(x, y)
+            && self.display_cell_in_viewport(x, y)
+    }
+
+    /// Begin the event-driven display: sets the game-active gate
+    /// (`[4057:0x6c]`) and draws the player's own placement — the boot
+    /// sequence places the player via `0xb478` after the gate is set, so
+    /// the original's first in-game frame shows exactly one actor draw.
+    pub fn display_begin(&mut self) {
+        self.display_active = true;
+        self.display_place_actor(self.player);
+    }
+
+    /// The place draw tail (`0xb478`, from `0xb646`): when the player
+    /// sees the arrival cell, the actor's `+0x2e` display code (or a
+    /// `one_to(0x3a)+0x40` random letter while the player hallucinates)
+    /// is drawn there and stamped into the display grid.
+    fn display_place_actor(&mut self, i: usize) {
+        let (x, y) = (self.actors[i].x as i32, self.actors[i].y as i32);
+        if !self.display_draw_gate(x, y) {
+            return;
+        }
+        let glyph = if self.player_is_hallucinating() {
+            (self.rng.one_to(0x3a) as u8).wrapping_add(0x40)
+        } else {
+            self.actors[i].sprite_index
+        };
+        self.display_write_cell(x, y, glyph, true);
+    }
+
+    /// The vacate draw tail (`0xbfcb`, from `0xc237`): when the player
+    /// sees the departure cell, what remains there (resolver `0xdeff`:
+    /// floor items by category glyph, else the terrain type-table glyph)
+    /// is redrawn and stamped into the display grid.
+    fn display_vacate_actor(&mut self, i: usize) {
+        let (x, y) = (self.actors[i].x as i32, self.actors[i].y as i32);
+        if !(0..100).contains(&x) || !(0..50).contains(&y) {
+            return;
+        }
+        if !self.display_draw_gate(x, y) {
+            return;
+        }
+        let glyph = self.tile_underdraw_glyph(x, y, i);
+        self.display_write_cell(x, y, glyph, false);
+    }
+
+    /// Move an actor with the original's relocation shape: vacate the old
+    /// cell (`0xbfcb`), assign, place at the new one (`0xb478`) — each
+    /// tail drawing only under the player display gate.
+    fn move_actor_display(&mut self, i: usize, nx: u8, ny: u8) {
+        self.display_vacate_actor(i);
+        self.actors[i].x = nx;
+        self.actors[i].y = ny;
+        self.display_place_actor(i);
+    }
+
+    fn display_write_cell(&mut self, x: i32, y: i32, glyph: u8, place: bool) {
+        if let Some(index) = crate::game::map::GameMap::tile_index(Position {
+            x: x as u16,
+            y: y as u16,
+        }) {
+            self.map.aux_cells_mut()[index].glyph = glyph;
+        }
+        self.display_draw_log.push(DisplayDrawEvent {
+            place,
+            x: x as u8,
+            y: y as u8,
+            glyph,
+        });
+    }
+
+    /// Live assembly of the tile display-code resolver `0xdeff` inputs
+    /// for a vacated cell: the first other live actor still standing
+    /// there, the first floor item's category glyph, else the terrain
+    /// type-table byte (`40ae:40cc + word6*0xb`).
+    fn tile_underdraw_glyph(&mut self, x: i32, y: i32, vacating: usize) -> u8 {
+        let other = (0..self.actors.len()).find(|&j| {
+            j != vacating
+                && self.actors[j].hit_points >= 0
+                && self.actors[j].x as i32 == x
+                && self.actors[j].y as i32 == y
+        });
+        let item_glyph = self
+            .floor_items
+            .iter()
+            .find(|(ix, iy, _)| *ix as i32 == x && *iy as i32 == y)
+            .map(|(_, _, item)| item.glyph);
+        let word6 = crate::game::map::GameMap::tile_index(Position {
+            x: x as u16,
+            y: y as u16,
+        })
+        .map(|index| self.map.tile_cells()[index].word6)
+        .unwrap_or(crate::game::mapgen::WALL);
+        let input = crate::game::map::TileDisplayResolveInput {
+            actor_flags_2d: Some(self.actors[self.player].state_flags),
+            feature_display_code: None,
+            empty_object_glyph: other.map(|j| self.actors[j].sprite_index),
+            empty_object_flags_2d: other.map(|j| self.actors[j].state_flags),
+            empty_object_nested_display_code: None,
+            word0_display_code: None,
+            word0_category_glyph: item_glyph,
+            terrain_type_glyph: terrain_type_table_glyph(word6),
+            // `[40ae:40e2]` live: the VGA init rewrites the load image's
+            // 0xfa to 0xf4 — floors draw the 0xf4 tile (captured at boot).
+            fa_replacement: 0xf4,
+        };
+        let rng = &mut self.rng;
+        crate::game::map::resolve_tile_display_code(input, || rng.one_to(0x3a)) as u8
     }
 
     /// The step executor's due cost for a completed move: the player
@@ -12036,8 +12227,7 @@ impl Game {
                             self.actors[i].y as i32 + delta.dy as i32,
                         );
                         if !self.lockstep_cell_blocked(nx, ny) {
-                            self.actors[i].x = nx as u8;
-                            self.actors[i].y = ny as u8;
+                            self.move_actor_display(i, nx as u8, ny as u8);
                         }
                     }
                     self.actors[i].hit_points -= 8;
@@ -12416,9 +12606,8 @@ impl Game {
                 ly = lastp_y;
             }
             if (lx, ly) != (px, py) {
-                self.actors[target].x = lx as u8;
-                self.actors[target].y = ly as u8;
-                }
+                self.move_actor_display(target, lx as u8, ly as u8);
+            }
         }
     }
 

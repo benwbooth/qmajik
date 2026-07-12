@@ -365,6 +365,11 @@ fn run() -> Result<(), Box<dyn Error>> {
             let mut captured: Vec<CapturedActor> = Vec::new();
             let mut captured_effects: Vec<CapturedEffect> = Vec::new();
             let mut pass_rows: Vec<Vec<u8>> = Vec::new();
+            // Per-cell display codes from the REAL resolver `0xdeff` called
+            // in the booted original (word0-occupied cells only): the objects'
+            // nested `0x413` display children aren't otherwise in the capture.
+            let mut cell_disp: std::collections::HashMap<(u8, u8), u8> =
+                std::collections::HashMap::new();
             for line in text.lines() {
                 let mut it = line.splitn(2, ' ');
                 match (it.next(), it.next()) {
@@ -434,6 +439,12 @@ fn run() -> Result<(), Box<dyn Error>> {
                                 .map(|t| t.trim().parse().unwrap_or(0))
                                 .collect::<Vec<u16>>(),
                         )
+                    }
+                    (Some("celldisp"), Some(v)) => {
+                        let f: Vec<u16> = v.split(',').map(|t| t.trim().parse().unwrap_or(0)).collect();
+                        if f.len() == 3 {
+                            cell_disp.insert((f[0] as u8, f[1] as u8), f[2] as u8);
+                        }
                     }
                     (Some("actor"), Some(v)) => {
                         let f: Vec<i32> = v.split(',').map(|t| t.parse().unwrap_or(0)).collect();
@@ -658,7 +669,13 @@ fn run() -> Result<(), Box<dyn Error>> {
                                 kind: b[0xd],
                                 variant: b[0xe],
                                 descriptor_index: b[0xf],
-                                glyph: 0,
+                                // The cell's display code from the REAL `0xdeff`
+                                // (celldisp sidecar rows) — doors/gratings draw
+                                // through their nested `0x413` children.
+                                glyph: cell_disp
+                                    .get(&(x as u8, y as u8))
+                                    .copied()
+                                    .unwrap_or(0),
                                 name: String::new(),
                                 condition: b[0xa],
                                 state: b[0xb],
@@ -723,6 +740,24 @@ fn run() -> Result<(), Box<dyn Error>> {
                     p.x, p.y, p.hit_points, game.rng.state(), actors.join(",")
                 );
             };
+            let draw_log = std::env::var("QMAJIK_DRAWLOG").is_ok();
+            let drain_draws = |game: &mut qmajik::game::runtime::Game, turn: usize| {
+                for ev in std::mem::take(&mut game.display_draw_log) {
+                    println!(
+                        "draw {turn} {} {},{} {:#04x}",
+                        if ev.place { "place" } else { "vacate" },
+                        ev.x,
+                        ev.y,
+                        ev.glyph
+                    );
+                }
+            };
+            if draw_log {
+                // The boot placement draw (`0xb478` after `[4057:0x6c]` is
+                // set): the original's first frame shows only the player.
+                game.display_begin();
+                drain_draws(&mut game, 0);
+            }
             emit(&game, 0, '-');
             for (turn, key) in keys.chars().enumerate() {
                 let (dx, dy) = match key {
@@ -758,6 +793,9 @@ fn run() -> Result<(), Box<dyn Error>> {
                         step.acted,
                         step.message
                     );
+                }
+                if draw_log {
+                    drain_draws(&mut game, turn + 1);
                 }
                 emit(&game, turn + 1, key);
             }
