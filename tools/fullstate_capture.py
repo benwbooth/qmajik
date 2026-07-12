@@ -67,6 +67,8 @@ def snapshot_state():
             "glyph": g.r8(node + 0x2E),
             "f2d": g.r8(node + 0x2D),
             "f30": g.r8(node + 0x30),
+            # the +0xc COMMAND-TARGET pair (who this actor is chasing)
+            "tgt": far(node + 0x0C),
             "props": chain(far(node + 0x08)),
             "sched": chain(far(node + 0x14)),
         })

@@ -11575,7 +11575,11 @@ impl Game {
             }
             let mut mid_stopped = false;
             for step in 0..4 {
-                if !self.lockstep_cell_blocked(sx, sy) {
+                // Hidden movers ignore occupancy ENTIRELY — last-good
+                // tracking uses the terrain-only probe (the draw-log diff:
+                // actor 10's flank landed on an actor-adjacent cell the
+                // occupancy overlay rejected).
+                if !self.lockstep_terrain_blocked(sx, sy) {
                     lgx = sx;
                     lgy = sy;
                 }
@@ -11615,7 +11619,7 @@ impl Game {
                     break;
                 }
             }
-            if !mid_stopped && self.lockstep_cell_blocked(sx, sy) {
+            if !mid_stopped && self.lockstep_terrain_blocked(sx, sy) {
                 sx = lgx;
                 sy = lgy;
             }
