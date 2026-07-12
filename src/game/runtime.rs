@@ -4724,6 +4724,44 @@ impl Game {
             5 => self.effect_command_spell(descriptor, target, m),
             // cb34 phase door dispatches the SAME shared random relocation
             // (`0af5:107b`) as the uncontrolled teleport.
+            // cb42 on a TOUCHED actor (`0x2D45B` non-player branch): the
+            // damage lands, then the announce — a CLEAR ray to the player
+            // shows 'the {name}  blood spurts from ...'; a BLOCKED ray
+            // still reaches you: 'you are splashed with blood and gore!'
+            // (`0x50c1b`).
+            42 if target != self.player => {
+                let resist = self.actors[target]
+                    .child_effects
+                    .iter()
+                    .find(|effect| effect.kind == 0x001d)
+                    .map(|effect| effect.magnitude.min(0x5a))
+                    .unwrap_or(0);
+                let force = (i32::from(m) * i32::from(100 - resist) / 100).max(0);
+                if force > 0 {
+                    self.actors[target].hit_points -= force as i16;
+                    let name = self.actor_display_name(target);
+                    let mut msg = format!("the {name}  blood spurts from ");
+                    if (self.rng.one_to(0x32) as i16) < 0x1a && force >= 0xd {
+                        let pick = self.rng.one_to(5) as usize;
+                        msg.push_str(["ears", "eyes", "nose", "mouth", "orifices"][pick - 1]);
+                    }
+                    let (px, py) = (
+                        i32::from(self.actors[self.player].x),
+                        i32::from(self.actors[self.player].y),
+                    );
+                    let (vx, vy) = (
+                        i32::from(self.actors[target].x),
+                        i32::from(self.actors[target].y),
+                    );
+                    if self.actor_line_of_sight_probe(vx, vy, px, py).is_some() {
+                        msg
+                    } else {
+                        "you are splashed with blood and gore!".to_string()
+                    }
+                } else {
+                    String::new()
+                }
+            }
             26 | 34 => self.effect_teleport_actor(target),
             52 => self.effect_tame_monster(target),
             1 => self.effect_bless_curse(target, m, true),
