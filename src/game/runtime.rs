@@ -8191,8 +8191,10 @@ impl Game {
             let variant = (self.rng.one_to(group.len() as u16) - 1) as usize;
             let def = group[variant];
             let item = Item::from_definition(kind, variant as u8, def, magnitude);
-            // `0x508ce`: the steal names its take.
-            append_status_message(&mut message, &format!("you steal a {}", item.display_name()));
+            // `0x503da` — the flow's own line (screen-verified); the
+            // named 'you steal a' (0x508ce) belongs to another site
+            // (pinned).
+            append_status_message(&mut message, "you steal something!");
             self.inventory.push(item);
         } else {
             append_status_message(&mut message, "but it caught you in the attempt");
