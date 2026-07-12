@@ -4682,7 +4682,14 @@ impl Game {
             self.pending_controlled_teleport = false;
             "sorry...".to_string()
         } else {
-            self.effect_teleport_actor(self.player)
+            // 'Woweee!' (`0x4fec4`): the controlled landing's own
+            // exclamation precedes the relocation report.
+            let moved = self.effect_teleport_actor(self.player);
+            if moved.is_empty() {
+                "Woweee!".to_string()
+            } else {
+                format!("Woweee!  {moved}")
+            }
         };
         self.creature_turns(1);
         CommandOutcome {
