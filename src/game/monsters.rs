@@ -764,7 +764,7 @@ const MOLD_1: [MonsterVariant; 9] = [
     },
     MonsterVariant {
         glyph: 0x6d,
-        min_depth: 25,
+        min_depth: 10,
         name: "spores",
         base_hp: 8,
         hit_dice: 2,
@@ -1656,7 +1656,7 @@ const VAMPIREBAT_5: [MonsterVariant; 8] = [
 const WRAITH_6: [MonsterVariant; 8] = [
     MonsterVariant {
         glyph: 0x57,
-        min_depth: 25,
+        min_depth: 10,
         name: "wraith",
         base_hp: 15,
         hit_dice: 5,
@@ -2418,7 +2418,7 @@ const WILLOWISP_9: [MonsterVariant; 8] = [
     },
     MonsterVariant {
         glyph: 0xe8,
-        min_depth: 22,
+        min_depth: 17,
         name: "Ghost",
         base_hp: 20,
         hit_dice: 4,
@@ -4005,7 +4005,7 @@ const FROG_15: [MonsterVariant; 10] = [
     },
     MonsterVariant {
         glyph: 0x66,
-        min_depth: 24,
+        min_depth: 20,
         name: "giant flying vampire frog",
         base_hp: 10,
         hit_dice: 7,

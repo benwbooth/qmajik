@@ -2818,11 +2818,12 @@ impl Game {
             // Body/effect-score bases + the allocator's power scaling.
             apply_monster_body_effect_scores(&mut m, mv, mv.scaled_profile, power as u8);
             m.save_stat = power.clamp(0, 255) as u8; // actor +0x28 power/level (perception)
-            // The allocator's STAT ROLLER (in-state probes at levels
-            // 21..40: count == the CLAMPED level exactly — 21->21 ...
-            // 30->30, 35/40->30): roll_sum(_, level.min(30), d4) — draws
-            // only; the port's stats come from the body-score tables.
-            for _ in 0..power.min(30).max(0) {
+            // The allocator's STAT ROLLER: count == the BUCKET (depth/3+1,
+            // clamped 30) — CONSTANT per depth (all seven boot monsters
+            // draw exactly 26 d4s regardless of family/power; the in-state
+            // probes' count==level reflected the level arg BEING the
+            // bucket on that path).
+            for _ in 0..bucket.min(30).max(0) {
                 let _ = game.rng.one_to(4);
             }
             // Control state (`+0x2d`, one_to(20)<11 awake) rolls AFTER the
@@ -2833,7 +2834,12 @@ impl Game {
                 m.state_flags |= ACTOR_STATE_ASLEEP;
             }
             m.move_delay = mv.move_delay.max(1); // body +0x19 speed
-            // Post-control roll (trace: one_to(10)@0x0ffec per monster).
+            // SCALED-profile monsters roll one_to(45) after control (the
+            // trace fires 0x0fe99 for exactly the scaled variants — a
+            // caster/special pick), then every monster's one_to(10)@0x0ffec.
+            if mv.scaled_profile {
+                let _ = game.rng.one_to(45);
+            }
             let _ = game.rng.one_to(10);
             // Placement (0x0cf22/0x0cf2e): one_to(99)/one_to(49) with the
             // same floor acceptance as items, then the tail one_to(3).
