@@ -8983,9 +8983,10 @@ impl Game {
             .iter()
             .position(|&(x, y, ref it)| it.kind == 8 && x as i32 == px && y as i32 == py)
         {
-            let (_, _, trap) = self.floor_items.remove(k);
+            let (_, _, _trap) = self.floor_items.remove(k);
             self.creature_turns(self.actors[self.player].move_delay.max(1) as u16);
-            format!("you attempt to disarm it!  you disarm the {}", trap.name)
+            // `0x4c1d4` + `0x4c1ee` — both lines unnamed in the binary.
+            "you attempt to disarm it!  you disarm it!".to_string()
         } else {
             "disarm nothing".to_string()
         }
