@@ -55,6 +55,8 @@ This first slice provides:
 - a byte-total linear map from `0x00000` through `0x5344b`, rendered in
   `0x1000`-byte rows;
 - clickable candidate spans that open the ASM/Rust comparison;
+- a clickable per-function static call graph with callers, callees, unresolved
+  direct targets, and indirect-call counts;
 - explicit CRT/BGI, game-candidate, data, citation-gap, and unknown colors;
 - filterable game-function navigation;
 - semantic names and modules from the parity ledger;

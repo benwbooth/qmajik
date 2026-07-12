@@ -302,6 +302,21 @@ h3 { font-size: 14px; margin-bottom: 8px; }
 .warning-text { color: var(--yellow); }
 .danger-text { color: var(--red); }
 
+.call-graph-card { margin-top: 9px; min-height: 245px; overflow: hidden; }
+.call-graph-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; }
+.call-graph { width: 100%; min-height: 180px; overflow-x: auto; }
+.call-graph svg { display: block; width: 100%; min-width: 820px; height: auto; }
+.graph-edge { stroke: #536579; stroke-width: 1.5; fill: none; opacity: .8; }
+.graph-node { cursor: pointer; }
+.graph-node rect { fill: #222c38; stroke: #536579; stroke-width: 1; rx: 5px; }
+.graph-node:hover rect, .graph-node:focus rect { stroke: #fff; stroke-width: 2; }
+.graph-node.root rect { fill: #294b65; stroke: var(--accent); stroke-width: 2; }
+.graph-node.covered rect { stroke: var(--green); }
+.graph-node text { fill: var(--text); font: 11px "JetBrains Mono", "Cascadia Code", monospace; pointer-events: none; }
+.graph-node .graph-subtitle { fill: var(--muted); font-size: 9px; }
+.graph-column-label { fill: var(--muted); font: 10px system-ui, sans-serif; text-transform: uppercase; }
+.call-graph-unresolved { display: flex; flex-wrap: wrap; gap: 6px 14px; color: var(--muted); font-size: 11px; }
+
 @media (max-width: 1050px) {
   body { overflow: auto; display: block; }
   .metrics { grid-template-columns: repeat(3, 1fr); }

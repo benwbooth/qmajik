@@ -110,11 +110,19 @@ class DashboardIndex:
     def refresh(self) -> None:
         self.metadata = self._load_json("analysis/disasm/majik/meta/mz-header.json")
         self.functions = self._load_functions()
+        self.function_addresses = [row["address"] for row in self.functions]
         self.function_by_address = {row["address"]: row for row in self.functions}
         self.parity = self._load_parity()
         self.source_lines, self.definitions, self.citations = self._load_rust_sources()
         self.asm_lines = self._load_assembly()
         self.asm_addresses = [line["address"] for line in self.asm_lines]
+        (
+            self.call_edges,
+            self.reverse_call_edges,
+            self.call_edge_sites,
+            self.unresolved_direct_calls,
+            self.indirect_call_counts,
+        ) = self._build_static_call_graph()
         self.coverage, self.coverage_addresses = self._load_coverage()
         self.scenario_coverage = self._load_scenario_coverage()
         self._mapping_cache: dict[int, list[dict[str, Any]]] = {}
@@ -203,6 +211,7 @@ class DashboardIndex:
             if not match:
                 continue
             instruction = match.group("instruction").strip()
+            mnemonic = instruction.split(None, 1)[0].lower() if instruction else ""
             target: int | None = None
             far = FAR_TARGET_RE.search(instruction)
             if far:
@@ -216,10 +225,63 @@ class DashboardIndex:
                     "address": int(match.group("address"), 16),
                     "bytes": match.group("bytes"),
                     "instruction": instruction,
+                    "mnemonic": mnemonic,
+                    "is_call": mnemonic == "call",
                     "target": target,
                 }
             )
         return lines
+
+    def _function_containing(self, address: int) -> dict[str, Any] | None:
+        index = bisect.bisect_right(self.function_addresses, address) - 1
+        if index < 0:
+            return None
+        row = self.functions[index]
+        end = min(row["address"] + row["size"], DATA_REGION_START)
+        return row if row["address"] <= address < end else None
+
+    def _build_static_call_graph(
+        self,
+    ) -> tuple[
+        dict[int, set[int]],
+        dict[int, set[int]],
+        dict[tuple[int, int], list[int]],
+        dict[int, set[int]],
+        dict[int, int],
+    ]:
+        """Build a conservative graph from directly decoded CALL instructions.
+
+        The source extents and target entry points are census-derived. Calls in
+        the coarse data region are ignored. Direct targets that are not exact
+        census entries and calls without an immediate target remain explicit.
+        """
+        edges: dict[int, set[int]] = {}
+        reverse: dict[int, set[int]] = {}
+        sites: dict[tuple[int, int], list[int]] = {}
+        unresolved: dict[int, set[int]] = {}
+        indirect: dict[int, int] = {}
+
+        for line in self.asm_lines:
+            if line["address"] >= DATA_REGION_START:
+                break
+            if not line["is_call"]:
+                continue
+            source_row = self._function_containing(line["address"])
+            if source_row is None:
+                continue
+            source = source_row["address"]
+            target = line["target"]
+            if target is None:
+                indirect[source] = indirect.get(source, 0) + 1
+                continue
+            target_row = self.function_by_address.get(target)
+            if target_row is None or target >= DATA_REGION_START:
+                unresolved.setdefault(source, set()).add(target)
+                continue
+            edges.setdefault(source, set()).add(target)
+            reverse.setdefault(target, set()).add(source)
+            sites.setdefault((source, target), []).append(line["address"])
+        return edges, reverse, sites, unresolved, indirect
 
     @staticmethod
     def _read_coverage_file(path: Path) -> list[int]:
@@ -454,6 +516,45 @@ class DashboardIndex:
             "git": self._git_for_path(definition.path),
         }
 
+    def _graph_node(self, address: int) -> dict[str, Any]:
+        row = self.function_by_address[address]
+        return {
+            "address": address,
+            "flat_hex": row["flat_hex"],
+            "seg_off": row["seg_off"],
+            "semantic_name": row["semantic_name"],
+            "module": row["module"],
+            "class": row["class"],
+            "citation_status": row["citation_status"],
+            "coverage_hit": row["coverage_hit"],
+        }
+
+    def call_graph_for(self, address: int) -> dict[str, Any]:
+        callers = []
+        for caller in sorted(self.reverse_call_edges.get(address, set())):
+            node = self._graph_node(caller)
+            node["site_count"] = len(self.call_edge_sites.get((caller, address), []))
+            callers.append(node)
+        callees = []
+        for callee in sorted(self.call_edges.get(address, set())):
+            node = self._graph_node(callee)
+            node["site_count"] = len(self.call_edge_sites.get((address, callee), []))
+            callees.append(node)
+        return {
+            "root": self._graph_node(address),
+            "callers": callers,
+            "callees": callees,
+            "unresolved_direct_targets": [
+                f"0x{target:05x}" for target in sorted(self.unresolved_direct_calls.get(address, set()))
+            ],
+            "indirect_call_sites": self.indirect_call_counts.get(address, 0),
+            "warnings": [
+                "Edges come only from direct CALL instructions decoded below 0x44000.",
+                "Function boundaries and target entry points come from the heuristic census.",
+                "Indirect calls remain unresolved and are not drawn as edges.",
+            ],
+        }
+
     def _git_for_path(self, relative: str) -> dict[str, Any]:
         output = _git(
             self.root,
@@ -559,6 +660,11 @@ class DashboardIndex:
                 "coverage_block_entries": len(self.coverage),
                 "coverage_scenarios": len(self.scenario_coverage),
                 "address_map_sections": len(self.map_sections),
+                "static_call_edges": sum(len(targets) for targets in self.call_edges.values()),
+                "unresolved_direct_call_targets": sum(
+                    len(targets) for targets in self.unresolved_direct_calls.values()
+                ),
+                "indirect_call_sites": sum(self.indirect_call_counts.values()),
             },
             "warnings": [
                 "Function boundaries and game/library classes come from a heuristic census.",
@@ -646,6 +752,7 @@ class DashboardIndex:
                 {"path": citation.path, "line": citation.line, "text": citation.text}
                 for citation in self.citations.get(address, [])
             ],
+            "call_graph": self.call_graph_for(address),
         }
         self._detail_cache[address] = detail
         return detail

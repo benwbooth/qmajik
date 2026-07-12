@@ -260,6 +260,72 @@ function renderMappings(detail) {
   renderMapping(0);
 }
 
+function graphLabel(node) {
+  const full = `${node.flat_hex} ${node.semantic_name}`;
+  return full.length > 35 ? `${full.slice(0, 32)}…` : full;
+}
+
+function graphNodeSvg(node, x, y, nodeClass = "") {
+  const subtitle = `${node.module} · ${node.site_count || 0} site${node.site_count === 1 ? "" : "s"}`;
+  return `<g class="graph-node ${node.coverage_hit ? "covered" : ""} ${nodeClass}"
+             data-address="${node.address}" tabindex="0" role="button"
+             aria-label="Open ${escapeHtml(node.semantic_name)}">
+    <rect x="${x}" y="${y}" width="250" height="38"></rect>
+    <text x="${x + 9}" y="${y + 15}">${escapeHtml(graphLabel(node))}</text>
+    <text class="graph-subtitle" x="${x + 9}" y="${y + 30}">${escapeHtml(subtitle)}</text>
+  </g>`;
+}
+
+function renderCallGraph(detail) {
+  const graph = detail.call_graph;
+  const maxNodes = 18;
+  const callers = graph.callers.slice(0, maxNodes);
+  const callees = graph.callees.slice(0, maxNodes);
+  const rows = Math.max(callers.length, callees.length, 1);
+  const height = Math.max(180, rows * 47 + 48);
+  const centerY = Math.round(height / 2 - 19);
+  const leftX = 20;
+  const centerX = 375;
+  const rightX = 730;
+  const positions = (nodes) => nodes.map((node, index) => ({
+    node,
+    y: 32 + index * ((height - 76) / Math.max(1, nodes.length - 1)),
+  }));
+  const callerPositions = positions(callers);
+  const calleePositions = positions(callees);
+  const edges = [
+    ...callerPositions.map(({ y }) => `<path class="graph-edge" d="M ${leftX + 250} ${y + 19} C 320 ${y + 19}, 330 ${centerY + 19}, ${centerX} ${centerY + 19}"></path>`),
+    ...calleePositions.map(({ y }) => `<path class="graph-edge" d="M ${centerX + 250} ${centerY + 19} C 670 ${centerY + 19}, 680 ${y + 19}, ${rightX} ${y + 19}"></path>`),
+  ].join("");
+  $("#call-graph").innerHTML = `<svg viewBox="0 0 1000 ${height}" aria-label="Static call graph">
+    <text class="graph-column-label" x="${leftX}" y="14">Callers</text>
+    <text class="graph-column-label" x="${centerX}" y="14">Selected</text>
+    <text class="graph-column-label" x="${rightX}" y="14">Callees</text>
+    ${edges}
+    ${callerPositions.map(({ node, y }) => graphNodeSvg(node, leftX, y)).join("")}
+    ${graphNodeSvg(graph.root, centerX, centerY, "root")}
+    ${calleePositions.map(({ node, y }) => graphNodeSvg(node, rightX, y)).join("")}
+  </svg>`;
+  $("#call-graph-counts").textContent = `${graph.callers.length} callers · ${graph.callees.length} callees`;
+  const truncated = [];
+  if (graph.callers.length > maxNodes) truncated.push(`${graph.callers.length - maxNodes} more callers`);
+  if (graph.callees.length > maxNodes) truncated.push(`${graph.callees.length - maxNodes} more callees`);
+  const unresolved = [
+    graph.unresolved_direct_targets.length ? `${graph.unresolved_direct_targets.length} unresolved direct target(s): ${graph.unresolved_direct_targets.join(", ")}` : "No unresolved direct targets",
+    `${graph.indirect_call_sites} indirect call site(s)`,
+    ...truncated,
+    "Boundaries and edges are heuristic static-analysis evidence.",
+  ];
+  $("#call-graph-unresolved").innerHTML = unresolved.map((text) => `<span>${escapeHtml(text)}</span>`).join("");
+  document.querySelectorAll(".graph-node:not(.root)").forEach((node) => {
+    const open = () => selectFunction(Number(node.dataset.address));
+    node.addEventListener("click", open);
+    node.addEventListener("keydown", (event) => {
+      if (event.key === "Enter" || event.key === " ") open();
+    });
+  });
+}
+
 function badge(label, color) {
   return `<span class="badge ${color}">${escapeHtml(label)}</span>`;
 }
@@ -285,6 +351,7 @@ function renderDetail(detail) {
   ].join("");
   renderAsm(detail);
   renderMappings(detail);
+  renderCallGraph(detail);
 
   $("#coverage-scenarios").innerHTML = detail.coverage_scenarios.length
     ? `<div class="chip-list">${detail.coverage_scenarios.map((name) => `<span class="chip">${escapeHtml(name)}</span>`).join("")}</div>`

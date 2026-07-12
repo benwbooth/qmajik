@@ -70,6 +70,17 @@ class DashboardIndexTests(unittest.TestCase):
         self.assertTrue(melee["rust_mapping_claim"])
         self.assertEqual(melee["name"], "melee_hit_attempt")
 
+    def test_static_call_graph_is_bidirectional_and_exposes_unknowns(self) -> None:
+        summary = self.index.summary()["metrics"]
+        self.assertGreater(summary["static_call_edges"], 0)
+        graph = self.index.call_graph_for(0x3506D)
+        self.assertEqual(graph["root"]["semantic_name"], "melee_hit_attempt")
+        self.assertTrue(graph["callers"])
+        self.assertTrue(graph["callees"])
+        for callee in graph["callees"]:
+            reverse = self.index.call_graph_for(callee["address"])
+            self.assertIn(0x3506D, {node["address"] for node in reverse["callers"]})
+
 
 if __name__ == "__main__":
     unittest.main()

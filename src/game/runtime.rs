@@ -12441,6 +12441,47 @@ impl Game {
     /// NOT count down here — their removal is event-driven through the scheduled
     /// queue ([`Self::pump_scheduled_events`]), matching the original.
     fn tick_effects(&mut self) {
+        // THE STANDING SMOKE HAZARD (cb15's tile records, kind 0x8013,
+        // per-turn cb18 — deterministic mag/4, draw-free): every live
+        // actor on a smoke tile chokes; the player reads the choke line,
+        // a visible monster 'the {name} is enveloped in smoke' (`0x50ad2`)
+        // or, hurt badly, ' is gasping and choking' (`0x50bb1`).
+        let smoke_hits: Vec<(usize, u16)> = self
+            .actors
+            .iter()
+            .enumerate()
+            .filter(|(_, actor)| {
+                actor.hit_points >= 0 && actor.state_flags & ACTOR_STATE_INACTIVE == 0
+            })
+            .filter_map(|(index, actor)| {
+                self.tile_effects
+                    .iter()
+                    .find(|&&(x, y, kind, _)| {
+                        (x, y) == (actor.x, actor.y) && kind == 0x8013
+                    })
+                    .map(|&(_, _, _, mag)| (index, mag as u16))
+            })
+            .collect();
+        for (victim, mag) in smoke_hits {
+            let dmg = (mag as i16 / 4).max(1);
+            self.actors[victim].hit_points -= dmg;
+            if victim == self.player {
+                self.queued_status_messages
+                    .push("the smoke makes you cough".to_string());
+            } else if self.actor_visible_to_player(victim) {
+                let name = self.actor_display_name(victim);
+                if self.actors[victim].hit_points < self.actors[victim].max_hit_points / 4 {
+                    self.queued_status_messages
+                        .push(format!("the {name} is gasping and choking"));
+                } else {
+                    self.queued_status_messages
+                        .push(format!("the {name} is enveloped in smoke"));
+                }
+            }
+            if self.actors[victim].hit_points < 0 && victim != self.player {
+                let _ = self.resolve_actor_death(self.player, victim);
+            }
+        }
         // The actor-turn scheduler's regen (`0x4776`/`0x4801`): each actor,
         // on its due turn, rolls `one_to(10) < 2` (10%) to regain
         // `constitution/6 + 1` hit points, and an independent 10% roll to
