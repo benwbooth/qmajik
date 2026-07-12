@@ -7302,6 +7302,17 @@ impl Game {
             "MONSTER STATUS".to_string(),
             format!("SPECIE:    {}", self.actor_display_name(t)),
             format!("LEVEL:     {}", a.actor_variant + 1),
+            // 'ALIGNMENT: %s' (module string 0x1041) between LEVEL and
+            // the stat table, per the 0x5194 string-table row order
+            // (SPECIE/TYPE/LEVEL/ALIGNMENT/CONDITION).
+            format!("ALIGNMENT: {}", {
+                let nibble = variant_alignment_nibble(a.actor_type, a.actor_variant);
+                match nibble {
+                    0..=2 => "good",
+                    3..=5 => "neutral",
+                    _ => "evil",
+                }
+            }),
             "              CUR/MAX".to_string(),
             format!("strength:     {}", a.base_strength),
             format!("dexterity:    {}", a.base_dexterity),
