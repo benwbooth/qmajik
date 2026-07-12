@@ -8802,6 +8802,32 @@ impl Game {
         self.floor_items.push((x, y, item));
     }
 
+    /// The OSD right panel's seven lines (module 0x3874, read complete):
+    /// row 1 location — depth 1 'Royal City' / 2 'City Sewers' / else
+    /// 'DunLev %d' (fn 0x38799 switching on [4057:0x120]); rows 2-6 via
+    /// the walker 0x3874A — 'HPS:%d' (stats word +0x10), 'EPS:%lu'
+    /// (stats dword +0x14), 'LEV:%d' (actor byte +0x28 = save_stat),
+    /// 'AC:%d' (= the 0x40a effect score), 'MANA:%d' (stats byte +0x13);
+    /// row 7 'TIME:%u' (fn 0x38C3F, the world tick).
+    pub fn osd_panel_lines(&self) -> Vec<String> {
+        let player = &self.actors[self.player];
+        let location = match self.depth {
+            1 => "Royal City".to_string(),
+            2 => "City Sewers".to_string(),
+            depth => format!("DunLev {depth}"),
+        };
+        let ac = self.effect_score(self.player, 0x040a, 0);
+        vec![
+            location,
+            format!("HPS:{}", player.hit_points),
+            format!("EPS:{}", self.experience),
+            format!("LEV:{}", player.save_stat),
+            format!("AC:{ac}"),
+            format!("MANA:{}", player.magic_energy),
+            format!("TIME:{}", self.world_tick),
+        ]
+    }
+
     /// The player's `+0x30 & 0x4` bit — the wear command's entry gate 1
     /// (`0x14f67`): set while adjacent to a shopkeeper, it draws the
     /// 'Hey! NO horsing around near my shop!' rebuke (`[DS:0x14]`).
