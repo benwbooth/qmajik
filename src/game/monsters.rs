@@ -3244,7 +3244,7 @@ const DRACOLIZARD_11: [MonsterVariant; 23] = [
         min_depth: 25,
         name: "gold dragon",
         base_hp: 25,
-        hit_dice: 17,
+        hit_dice: 18,
         hit_die: 8,
         phys: 22,
         combat: 30,
