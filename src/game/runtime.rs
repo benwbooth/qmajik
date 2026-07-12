@@ -11969,6 +11969,10 @@ impl Game {
                     .collect();
                 match here.len() {
                     0 => {}
+                    _ if !self.player_can_see() => {
+                        // `0x45c01`: unable to see, you stumble.
+                        append_status_message(&mut message, "You stumble over something");
+                    }
                     1 => {
                         let flying = self.actors[self.player].status_flags
                             & ACTOR_STATUS_HAND_ITEM_BLOCK
