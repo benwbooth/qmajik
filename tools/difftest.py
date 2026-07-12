@@ -4338,6 +4338,15 @@ GEN_GATES = {
     ("score percent base", 0x2e1b3): ("value", 0x2E1E6, "ax", 0x0, 6, "raw", "score"),
     # The calendar sub-tick read [es:0x62] feeding the /20 hour fraction.
     ("status word div20", 0x3c223): ("value", 0x3C27E, "esg", 0x62, 4, "raw", "word"),
+    # Table strides (AX inject after the mov ax,si/di copies).
+    ("item table row offset", 0x23956): ("value", 0x2397F, "ax", 0x0, 2, "raw", "item_type"),
+    ("service table row", 0x27707): ("value", 0x27737, "ax", 0x0, 2, "raw", "index"),
+    ("service entry offset", 0x27707): ("value", 0x2775C, "ax", 0x0, 2, "raw", "index"),
+    # one_to result predicates (inject AX at the live cmp).
+    ("effect roll lt4", 0x22d53): ("pred", 0x22D7B, "ax", 0x0, 2, "raw", "roll"),
+    ("effect roll lt11", 0x22353): ("pred", 0x22366, "ax", 0x0, 2, "raw", "roll"),
+    ("effect roll lt11", 0x11de2): ("pred", 0x11E46, "ax", 0x0, 2, "raw", "roll"),
+    ("actor class is five", 0x3c12e): ("pred", 0x3C150, "esbx", 0x27, 2, "raw", "class_byte"),
 }
 
 _GEN_CAL = {}
@@ -10888,8 +10897,7 @@ DESCRIPTORS = [
         "port_fn": "effect_roll_lt4_continues",
         "gen": roll_lt4_gen,
         "port_args": lambda inp: [inp["roll"] & 0xFFFF],
-        "run_original": roll_lt4_original,
-        "model": True,
+        "run_original": gen_gate_original("effect roll lt4", 0x22d53, roll_lt4_original, roll_lt4_gen),
     },
     {
         "name": "actor word10 not sentinel (0x2bd6b)",
@@ -10904,8 +10912,7 @@ DESCRIPTORS = [
         "port_fn": "item_table_row_offset",
         "gen": item_row_gen,
         "port_args": lambda inp: [inp["item_type"] & 0xFFFF],
-        "run_original": item_row_original,
-        "model": True,
+        "run_original": gen_gate_original("item table row offset", 0x23956, item_row_original, item_row_gen),
     },
     {
         "name": "ui column width (0x38883)",
@@ -10934,8 +10941,7 @@ DESCRIPTORS = [
         "port_fn": "effect_roll_lt11_continues",
         "gen": roll_lt11_gen,
         "port_args": lambda inp: [inp["roll"] & 0xFFFF],
-        "run_original": roll_lt11_original,
-        "model": True,
+        "run_original": gen_gate_original("effect roll lt11", 0x22353, roll_lt11_original, roll_lt11_gen),
     },
     {
         "name": "actor class transform (0x26fa2)",
@@ -10970,8 +10976,7 @@ DESCRIPTORS = [
         "port_fn": "actor_class_is_five",
         "gen": class5_gen,
         "port_args": lambda inp: [inp["class_byte"]],
-        "run_original": class5_original,
-        "model": True,
+        "run_original": gen_gate_original("actor class is five", 0x3c12e, class5_original, class5_gen),
     },
     {
         "name": "far ptr nonzero (0x0d1c6)",
@@ -11057,16 +11062,14 @@ DESCRIPTORS = [
         "port_fn": "plan_service_table_row",
         "gen": svc_row_gen,
         "port_args": lambda inp: [inp["index"] & 0xFFFF],
-        "run_original": svc_row_original,
-        "model": True,
+        "run_original": gen_gate_original("service table row", 0x27707, svc_row_original, svc_row_gen),
     },
     {
         "name": "service entry offset (0x27707)",
         "port_fn": "plan_service_entry_offset",
         "gen": svc_row_gen,
         "port_args": lambda inp: [inp["index"] & 0xFFFF],
-        "run_original": svc_entry_original,
-        "model": True,
+        "run_original": gen_gate_original("service entry offset", 0x27707, svc_entry_original, svc_row_gen),
     },
     {
         "name": "actor is hidden (0x28448)",
@@ -11726,8 +11729,7 @@ DESCRIPTORS = [
         "port_fn": "effect_roll_lt11_continues",
         "gen": roll_lt11_gen,
         "port_args": lambda inp: [inp["roll"] & 0xFFFF],
-        "run_original": roll_lt11_original,
-        "model": True,
+        "run_original": gen_gate_original("effect roll lt11", 0x11de2, roll_lt11_original, roll_lt11_gen),
     },
     {
         "name": "dialog ready flag (0x12c03)",
