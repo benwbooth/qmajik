@@ -5945,6 +5945,13 @@ impl Game {
                 STATUS_REMOVAL_NORMAL_EVENT_SELECTOR => {
                     self.fire_status_removal_event(event.source_actor, event.status_child_record_id)
                 }
+                // cb173 via the event pump (fuzz-t43 caller probe: the
+                // scatter's ret 0x07119 = the scheduled-event dispatcher;
+                // cb76's marked path schedules it, no persistent child).
+                173 => {
+                    self.hazard_scatter_cast();
+                    None
+                }
                 STATUS_EXTENSION_EVENT_SELECTOR => self.fire_status_extension_event(
                     event.source_actor,
                     event.status_child_record_id,
@@ -12792,6 +12799,20 @@ impl Game {
                 // kind-0x88 attach (0x41d:0x2521) — applier untranslated;
                 // state-only, the needle arbitrates its draws.
             }
+        } else if self.actors[i].child_effects.iter().any(|e| e.kind == 0x88) {
+            // The marked-watcher else path (`0x28e5a` ladder): a caster
+            // that already carries its kind-0x88 mark SCHEDULES the
+            // cb173 hazard scatter (event records 041d:26de; the pump
+            // dispatches it this turn — fuzz-t43 caller probe). The
+            // ladder's cursed-inventory message branches pend the needle.
+            self.scheduled_events.push(ScheduledStatusEvent {
+                fire_tick: self.world_tick,
+                selector: 173,
+                source_actor: i,
+                status_child_record_id: 0,
+                decrement: 0,
+                reschedule_interval: 0,
+            });
         }
         1
     }
