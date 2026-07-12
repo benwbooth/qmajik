@@ -486,13 +486,19 @@ impl Item {
         // The kind-0x1c PREFIX child: its CODE indexes the stride-33
         // name table (" cursed'" wedding ring, " slay evil" battle axe —
         // concat-hook traces show the prefix emitted before the base).
-        if let Some(prefix) = self
-            .child_effects
-            .iter()
-            .find(|c| c.effect_kind == 0x001c)
-            .and_then(|c| Self::effect_table_name(c.effect_code))
-        {
-            parts.push(prefix.trim_start().to_string());
+        // IDENTIFICATION GATE (fixture: pack items flags 0xa show the
+        // cursed'/of-L/+N parts; floor/shop items 0x8/0xc hide them —
+        // bit 0x2 = identified).
+        let identified = self.inventory_flags & 0x2 != 0;
+        if identified {
+            if let Some(prefix) = self
+                .child_effects
+                .iter()
+                .find(|c| c.effect_kind == 0x001c)
+                .and_then(|c| Self::effect_table_name(c.effect_code))
+            {
+                parts.push(prefix.trim_start().to_string());
+            }
         }
         if self.has_child_effect_kind(ITEM_BURNING_DISPLAY_EFFECT_KIND) {
             parts.push("burning".to_string());
@@ -521,7 +527,7 @@ impl Item {
         // or castable grant (0x3e9/0x3ea/0x3fc); the name resolves from
         // the card kind's low byte through the stride-33 table (0x8075 ->
         // " succuming" — the binary's own spelling; 0x802E -> " silence").
-        if let Some(card) = self.child_effects.iter().find(|c| {
+        if let Some(card) = self.child_effects.iter().filter(|_| identified).find(|c| {
             c.effect_kind & 0x8000 != 0 && matches!(c.effect_code, 0x03e9 | 0x03ea | 0x03fc)
         }) {
             if let Some(effect) = Self::effect_table_name(card.effect_kind & 0xff) {
@@ -532,10 +538,12 @@ impl Item {
         // FIXED KIND ORDER (the axe's chain is 0x9a-first but prints
         // "+24 +7" = the 0x99 magnitude first; the crown's kind-0x40a
         // companion child prints nothing).
-        for kind in [0x0099u16, 0x009a, 0x009b] {
-            for child in &self.child_effects {
-                if child.effect_kind == kind {
-                    name.push_str(&format!(" +{}", child.effect_magnitude));
+        if identified {
+            for kind in [0x0099u16, 0x009a, 0x009b] {
+                for child in &self.child_effects {
+                    if child.effect_kind == kind {
+                        name.push_str(&format!(" +{}", child.effect_magnitude));
+                    }
                 }
             }
         }
