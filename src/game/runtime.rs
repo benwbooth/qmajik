@@ -9768,8 +9768,8 @@ impl Game {
     }
 
     /// cb94 cure poison on an arbitrary touched actor (`0x246AC` semantics on
-    /// the target instead of the drinker). Non-player targets report nothing —
-    /// the monster-branch text is undecoded.
+    /// the target instead of the drinker). Curing another announces
+    /// 'it is cured' (`0x4f6c8`).
     fn effect_cure_poison_on(&mut self, target: usize, m: i16) -> String {
         let is_player = target == self.player;
         let actor = &mut self.actors[target];
@@ -9810,7 +9810,9 @@ impl Game {
                     return "you are cured!".to_string();
                 }
             }
-            String::new()
+            // `0x4f6c8`: curing another announces it (the old
+            // 'undecoded monster branch' note resolved by the string).
+            "it is cured".to_string()
         } else if is_player {
             "you feel fine".to_string()
         } else {
