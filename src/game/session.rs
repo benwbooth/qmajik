@@ -346,7 +346,8 @@ impl Session {
             }
         }
         if self.game.inventory.len() > 20 {
-            fb.draw_text(60, 452, "<SPACE> next pg, - prev pg,", YELLOW);
+            // `0x4c5e8` verbatim.
+            fb.draw_text(60, 452, ", <SPACE> next page, - previous page,", YELLOW);
         }
         fb.draw_text(320, 452, "any key to return", WHITE);
     }
