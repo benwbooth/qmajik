@@ -15109,6 +15109,12 @@ impl Game {
                 }
             }
             13 => {
+                // ' more afraid' (`0x4f7b1`): a repeat fear on an
+                // already-afraid target deepens it.
+                let already_afraid = self.actors[target]
+                    .child_effects
+                    .iter()
+                    .any(|effect| effect.kind == FEAR_STATUS_EFFECT_WORD_08);
                 let record_id = self.next_child_record_id;
                 self.next_child_record_id += 1;
                 self.actors[target].child_effects.push(ChildEffect {
@@ -15134,7 +15140,16 @@ impl Game {
                     decrement: 0,
                     reschedule_interval: 0,
                 });
-                if target == self.player {
+                if already_afraid {
+                    if target == self.player {
+                        "you are more afraid".to_string()
+                    } else if self.actor_visible_to_player(target) {
+                        let name = self.actor_display_name(target);
+                        format!("the {name} is more afraid")
+                    } else {
+                        String::new()
+                    }
+                } else if target == self.player {
                     // The fear outcomes (`0x22ec9`'s register pair): the
                     // panicked run or the held ground.
                     if self.rng.one_to(2) == 1 {
