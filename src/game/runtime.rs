@@ -10626,12 +10626,12 @@ impl Game {
             // sub-tick, matching the DOS scheduler cadence.
             self.tick_effects();
             self.calendar_tick();
-            self.pump_scheduled_events();
             // The player sits at the scheduler chain HEAD: when the sweep
             // reaches its subtick, the player acts (regen + the input wait)
             // BEFORE any same-subtick creature — those creatures run at the
             // start of the NEXT turn's sweep instead (the 0x4747 list
             // resumes mid-chain after the blocking key read).
+            self.pump_scheduled_events();
             if self.world_tick == next_player_tick {
                 break;
             }
