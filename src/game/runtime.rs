@@ -9148,6 +9148,25 @@ impl Game {
                 return "it's cursed and can't be removed".to_string();
             }
         }
+        // THE LAYERING REFUSAL (`0x3a75f`, slots 6/7): removing body
+        // armor with outerwear still on refuses, naming the blocker —
+        // 'You will have to remove the {outer} first'.
+        let occupies_body = self
+            .player_loadout
+            .slot_item(PlayerLoadoutSlot::BodyArmor)
+            .is_some_and(|(idx, _)| idx == record_index);
+        if occupies_body {
+            if let Some((outer_idx, outer)) =
+                self.player_loadout.slot_item(PlayerLoadoutSlot::Outerwear)
+            {
+                if outer_idx != record_index {
+                    return format!(
+                        "You will have to remove the {} first",
+                        outer.display_name()
+                    );
+                }
+            }
+        }
         let Some(item) = self.player_loadout.take_record(record_index) else {
             return "nothing removed".to_string();
         };
