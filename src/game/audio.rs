@@ -31,7 +31,13 @@ pub const UNIT_SECONDS: f32 = 0.001;
 /// so this folds that divide into the raw per-iteration cost (0.00003 s)
 /// — models keep the binary's RAW duration arguments and this is the one
 /// playback calibration knob for noise texture/length.
-pub const NOISE_ITERATION_SECONDS: f32 = 0.000_005;
+/// Per-iteration wall time of the original's CPU-bound noise loop
+/// (`0x37EB6`: rand + div + Borland sound() per step, no delay call —
+/// duration is MACHINE-SPEED dependent, calibration word [5194:0x1c]).
+/// 10 microseconds matches Ben's DOSBox reference (his live report: the
+/// intro drone ran ~2x slower than the port's previous 5 microsecond
+/// assumption).
+pub const NOISE_ITERATION_SECONDS: f32 = 0.000_010;
 /// Hard cap on a single effect's rendered length. The `Interruptible*Sequence`
 /// effects loop until a keypress; without input they run indefinitely, so a
 /// one-shot render is clamped here.
