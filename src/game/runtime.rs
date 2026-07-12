@@ -3824,7 +3824,8 @@ impl Game {
         }
         CastCommandStep::Prompt(CastPrompt {
             step: CastPromptStep::Page,
-            prompt: "which page?",
+            // `0x510c5` — capitalized in the binary.
+            prompt: "Which page?",
             options: book
                 .pages
                 .iter()
@@ -19282,7 +19283,7 @@ mod tests {
             panic!("expected page prompt, got {step:?}");
         };
         assert_eq!(pages.step, CastPromptStep::Page);
-        assert_eq!(pages.prompt, "which page?");
+        assert_eq!(pages.prompt, "Which page?");
         assert_eq!(pages.options.len(), SPELLBOOK_PAGE_COUNT);
         assert_eq!(pages.options[0].label, "level 1 spells");
 
