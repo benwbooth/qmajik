@@ -6534,7 +6534,13 @@ impl Game {
                 let force = (i32::from(m) * i32::from(100 - resist) / 100).max(0);
                 if force > 0 {
                     self.actors[self.player].hit_points -= force as i16;
-                    "you are seized tightly!".to_string()
+                    // `0x2F213`: the message splits on whether the victim
+                    // MOVED (2f51:3481 relocation follows the damage) —
+                    // 'an unseen hand throws you across the room!' when
+                    // relocated, '...shakes you around' when held. The
+                    // port doesn't yet model the relocation, so the held
+                    // line is the faithful branch (throw pinned).
+                    "an unseen hand shakes you around".to_string()
                 } else {
                     String::new()
                 }
