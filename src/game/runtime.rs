@@ -11957,7 +11957,8 @@ impl Game {
                     let dmg = fire_tick_damage(mag, resistance, actor_index == self.player);
                     self.actors[actor_index].hit_points -= dmg;
                     if actor_index == self.player && dmg > 0 {
-                        self.calendar_messages.push("you are on fire".to_string());
+                        // `0x2c2c0` (DS 50a4:0x3e).
+                        self.calendar_messages.push("you are burned".to_string());
                     }
                 }
             }
