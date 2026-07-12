@@ -109,7 +109,13 @@ def main():
         # blank-node canonicalization (31), registry-slot universe
         # alignment (102 item children) -> E5's work list.
         ("per-turn FULL record-graph differ (actors+items+children)", True),
-        ("scripted session full-state clean", False),
+        # BOTH scripted walks (4-key pgdn + 8-key with blocked moves)
+        # are FULL-STATE CLEAN: every actor field, child multiset, and
+        # item child across the record graph, all turns
+        # (tools/fullstate_diff.py). The road there decoded: jostle wake,
+        # actor +0x10 = the target pair, and the flank ladder's
+        # ALTERNATING EXPANDING rotations (step-executor probe).
+        ("scripted session full-state clean", True),
         ("fuzzed sessions (100+ random keys) full-state clean", False),
     ]
     # -- F: original-code coverage accounting

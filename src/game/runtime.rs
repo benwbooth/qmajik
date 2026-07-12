@@ -12981,20 +12981,14 @@ impl Game {
 
     fn chase_command_card(&mut self, i: usize, target: usize, child_index: usize) -> u16 {
         let (cx, cy) = (self.actors[i].x as i32, self.actors[i].y as i32);
-        // The chase geometry dereferences the ACTOR's +0x10 target link
-        // (`0x1d441`; the same pair the melee hit sets — NOT the tactic's
-        // player fallback); a NULL link reads the IVT junk coordinates
-        // (`0x11952` through the null pair) — the "wander" is a chase of
-        // that phantom cell.
-        let (px, py) = match self.actors[i].active_target_record_index {
-            Some(t) if t < self.actors.len() => {
-                (self.actors[t].x as i32, self.actors[t].y as i32)
-            }
-            _ => (
-                self.null_target_junk.0 as i32,
-                self.null_target_junk.1 as i32,
-            ),
-        };
+        // Chase geometry: the step-executor probe (t5/t6, actor 10)
+        // shows PLAYER-directed primaries (keypad 1 from both cells) —
+        // the caller's target stands; the earlier phantom-link theory
+        // produced the right t5 cell by ladder coincidence.
+        let (px, py) = (
+            self.actors[target].x as i32,
+            self.actors[target].y as i32,
+        );
         if (px - cx).abs() <= 1 && (py - cy).abs() <= 1 {
             self.actors[i].child_effects.remove(child_index);
             self.actors[i].sched_next = self.actors[i].sched_next.wrapping_add(1);
@@ -13014,23 +13008,29 @@ impl Game {
             if stepped {
                 return 1;
             }
-            // Blocked: the flank ladder (`0x1d4f1`): one_to(100) < 0x33
-            // tries the CCW rotation of the direction first, else CW
-            // (keypad tables [4057:0x3a]/[0x38]), then the other one.
+            // Blocked: the flank ladder (`0x1d4f1`) — ALTERNATING
+            // EXPANDING rotations from the primary (the step-executor
+            // probe: t6 tries [1, 4, 2, 7, 3] = kp, R(kp), L(kp), R2,
+            // L2, ...): the one_to(100) < 0x33 roll picks which rotation
+            // table leads each pair (keypad tables [4057:0x3a]/[0x38]).
             const CW: [u8; 10] = [0, 2, 3, 6, 1, 5, 9, 4, 7, 8];
             const CCW: [u8; 10] = [0, 4, 1, 2, 7, 5, 3, 8, 9, 6];
             let kp = direction.keypad() as usize;
             let ccw_first = self.rng.one_to(100) < 0x33;
-            let order = if ccw_first {
-                [CCW[kp], CW[kp]]
-            } else {
-                [CW[kp], CCW[kp]]
-            };
-            for flank_kp in order {
-                if let Some(fd) = Direction::from_keypad(flank_kp) {
-                    let (fstepped, _) = self.ai_step(i, target, px, py, cx, cy, fd);
-                    if fstepped {
-                        return 1;
+            let (lead, trail) = if ccw_first { (CCW, CW) } else { (CW, CCW) };
+            let (mut ka, mut kb) = (kp, kp);
+            'ladder: for _ in 0..4 {
+                ka = lead[ka] as usize;
+                kb = trail[kb] as usize;
+                for flank_kp in [ka as u8, kb as u8] {
+                    if flank_kp == 0 || flank_kp as usize == kp {
+                        continue;
+                    }
+                    if let Some(fd) = Direction::from_keypad(flank_kp) {
+                        let (fstepped, _) = self.ai_step(i, target, px, py, cx, cy, fd);
+                        if fstepped {
+                            break 'ladder;
+                        }
                     }
                 }
             }
