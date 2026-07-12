@@ -3696,6 +3696,16 @@ impl Game {
         {
             return Some(CAST_COMMAND_CONFUSED_MESSAGE);
         }
+        // THE DARKNESS GATE (`0x173cb`): the player's own cell light
+        // (21b3:1c30) must reach 100 - perception (34f9:5) — the same
+        // rule the render fog uses; failing it refuses with 0x4ba25.
+        let (px, py) = (
+            i32::from(self.actors[self.player].x),
+            i32::from(self.actors[self.player].y),
+        );
+        if !self.player_sees_cell(px, py) {
+            return Some("too dark to read the spellbook!");
+        }
         None
     }
 
