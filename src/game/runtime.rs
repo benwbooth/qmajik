@@ -2812,6 +2812,11 @@ impl Game {
                 // eligible — no roll; in-state probes at powers 10..30).
                 let variant = vcount - 1;
                 let mv = family.variants[variant];
+                let form_count =
+                    crate::game::mapgen::monster_form_count(pkind, variant, pack_level);
+                if form_count > 0 {
+                    let _ = game.rng.one_to(form_count as u16);
+                }
                 // The allocator then rolls the variant's OWN power at the
                 // pack level (fixed: md + one_to(5) - 1; scaled: its roll).
                 let pw = if mv.scaled_profile {
@@ -2932,9 +2937,13 @@ impl Game {
             }
             let variant = (game.rng.one_to(vcount as u16) - 1) as usize;
             let mv = family.variants[variant];
-            // Trace order (init draws [3488+]): kind -> variant -> POWER
-            // (the allocator's one_to(5)/one_to(4) at 0x1070d/0x1030f) ->
-            // hp/stat dice -> control -> PLACEMENT LAST.
+            // Trace order (init draws [3488+]): kind -> variant -> [FORM
+            // pick one_to(count)@0x102ca for form-carrying variants] ->
+            // POWER -> hp/stat dice -> control -> PLACEMENT LAST.
+            let form_count = crate::game::mapgen::monster_form_count(kind, variant, bucket);
+            if form_count > 0 {
+                let _ = game.rng.one_to(form_count as u16);
+            }
             let power: i16 = if mv.scaled_profile {
                 if kind == 0 {
                     bucket

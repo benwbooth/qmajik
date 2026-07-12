@@ -659,6 +659,41 @@ fn card_groups_eligible(mem: &crate::game::parity::Mem, vrow: usize, level: i16)
     count
 }
 
+/// The monster FORM counter (`0xfad1`): a variant row (family table at
+/// `45d5:0x3144 + kind*12` -> variants base, stride 0x32) may carry a
+/// FORM sub-table (far ptr at row+4): 5-byte form rows whose byte +4 is
+/// a LEVEL GATE; the count walks word entries until 0 or the first gate
+/// exceeding the level. The populator rolls one_to(count) before the
+/// scaled power for form-carrying variants.
+pub(crate) fn monster_form_count(kind: usize, variant: usize, level: i16) -> usize {
+    let mem = descriptor_mem();
+    let fam = 0x45D50 + 0x3144 + kind * 12;
+    let variants = mem.r_far(fam);
+    if variants == 0 {
+        return 0;
+    }
+    let row = variants + variant * 0x32;
+    let forms = mem.r_far(row + 4);
+    if forms == 0 {
+        return 0;
+    }
+    let mut count = 0usize;
+    let mut ptr = forms;
+    for _ in 0..64 {
+        let entry = mem.r16(ptr) as usize;
+        if entry == 0 {
+            break;
+        }
+        let gate = mem.r8(0x45D50 + entry * 5 + 4) as i16;
+        if gate > level {
+            break;
+        }
+        count += 1;
+        ptr += 2;
+    }
+    count
+}
+
 /// A child record granted to a spawned item by the card-grant loop
 /// (`0xec11..0xed0d`) — the field mapping is the creator `0x21c29`'s
 /// verbatim arg order: row w2 → callback, w4 → code, magnitude rolled
