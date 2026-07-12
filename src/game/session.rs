@@ -2066,10 +2066,16 @@ pub fn run(source_dir: impl AsRef<Path>, scale: u32) -> Result<(), String> {
                                 });
                                 session.stage = Stage::CastMenu;
                             }
-                            '<' | '>' => {
+                            '<' => {
                                 // `4057:043d`: the stairs never work —
                                 // the single-level design speaks.
                                 session.status = "these stairs are broken!".to_string();
+                            }
+                            '>' => {
+                                // `0x406b7`: descending from the fixed
+                                // depth answers with the depth notice.
+                                session.status =
+                                    "you are deep in the dungeon".to_string();
                             }
                             'C' => {
                                 // The key table proves 'C' real: its
