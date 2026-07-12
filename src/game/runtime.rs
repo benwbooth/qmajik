@@ -9762,7 +9762,8 @@ impl Game {
         if target == self.player {
             "you feel better".to_string()
         } else {
-            String::new()
+            // `0x4f173`: healing another announces its relief.
+            "it feels better".to_string()
         }
     }
 
