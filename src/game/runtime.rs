@@ -7234,6 +7234,14 @@ impl Game {
             self.creature_turns(self.actors[player].move_delay.max(1) as u16);
             return CommandOutcome::acted(message);
         }
+        // Kicking an OBJECT (door/chest): 'you kick it!' (`0x4befd`).
+        if let Some(_obj) = self.floor_items.iter().position(|&(x, y, ref item)| {
+            i32::from(x) == tx && i32::from(y) == ty && matches!(item.glyph, 0x26 | 0x7b | 0xcd)
+        }) {
+            self.queued_sound_selectors.push(5);
+            self.creature_turns(self.actors[player].move_delay.max(1) as u16);
+            return CommandOutcome::acted("you kick it!".to_string());
+        }
         if !self.tile_enterable(tx, ty) {
             let dmg = self.rng.one_to(4) as i16;
             self.actors[player].hit_points -= dmg;
