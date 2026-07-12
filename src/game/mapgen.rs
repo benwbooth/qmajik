@@ -518,6 +518,84 @@ fn card_groups_eligible(mem: &crate::game::parity::Mem, vrow: usize, level: i16)
     count
 }
 
+/// A child record granted to a spawned item by the card-grant loop
+/// (`0xec11..0xed0d`) — the field mapping is the creator `0x21c29`'s
+/// verbatim arg order: row w2 → callback, w4 → code, magnitude rolled
+/// (row w0 bit15) or fixed w6, param from the card descriptor
+/// (`4ca5[card*0x21 + 0xb]`) only for rolled-magnitude cards.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct GrantedItemChild {
+    pub kind: u16,
+    pub callback: u16,
+    pub code: u16,
+    pub param: u16,
+    pub magnitude: i16,
+}
+
+/// The DRAW-FREE card-grant loop (`0xec11..0xed0d`): walk the picked
+/// group's linked card rows at `40ae:0x676` and build the children the
+/// original attaches to the item's `+0x14` chain — the port previously
+/// consumed the pick draw and DISCARDED these (the cursed-items gap:
+/// rows with callback 120/121/124/125 are the cursed-equipment removal
+/// gates; 0x413 rows are display codes; 0x41c rows are spellbooks).
+/// `group_index` is the zero-based eligible group picked by
+/// `one_to(groups)`; `rolled_magnitude` is the builder's arg-5 roll.
+pub fn card_grant_children(
+    mem: &crate::game::parity::Mem,
+    vrow: usize,
+    group_index: usize,
+    rolled_magnitude: i16,
+) -> Vec<GrantedItemChild> {
+    let chain = mem.r_far(vrow + 0x19);
+    if chain == 0 {
+        return Vec::new();
+    }
+    // Skip to the picked 0-separated group (the pick loop `0xebfd`
+    // advances the same way card_groups_eligible walks).
+    let mut ptr = chain;
+    for _ in 0..group_index {
+        while mem.r16(ptr) != 0 {
+            ptr += 2;
+        }
+        ptr += 2;
+    }
+    let mut children = Vec::new();
+    let mut entry = mem.r16(ptr) as usize;
+    if entry == 0 {
+        return children;
+    }
+    // The loop follows each row's +0x8 next index (a linked list).
+    loop {
+        let row = 0x40AE0 + 0x676 + entry * 0xA;
+        let w0 = mem.r16(row);
+        let card = (w0 & 0x7FFF) as usize;
+        let rolled = w0 & 0x8000 != 0;
+        let magnitude = if rolled {
+            rolled_magnitude
+        } else {
+            mem.r16(row + 0x6) as i16
+        };
+        let param = if rolled {
+            mem.r16(0x4CA50 + card * 0x21 + 0xB)
+        } else {
+            0
+        };
+        children.push(GrantedItemChild {
+            kind: w0,
+            callback: mem.r16(row + 0x2),
+            code: mem.r16(row + 0x4),
+            param,
+            magnitude,
+        });
+        let next = mem.r16(row + 0x8) as usize;
+        if next == 0 {
+            break;
+        }
+        entry = next;
+    }
+    children
+}
+
 pub fn region_walk(
     map: &mut GameMap,
     word0_table: &mut [Option<usize>],
@@ -2072,6 +2150,60 @@ pub fn walk_step_blocked(map: &GameMap, x: i16, y: i16, direction: u16, code: u1
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn card_grant_children_decodes_the_cursed_item_row() {
+        // Row 1 of the REAL table (tools/dump_card_grants.py): card 66,
+        // callback 0x78 = cb120 (the cursed-equipment removal gate),
+        // code 0x3ed, fixed magnitude 1, no next row.
+        let mut mem = crate::game::parity::Mem::new();
+        let row1 = 0x40AE0 + 0x676 + 10;
+        for (off, w) in [(0usize, 66u16), (2, 0x78), (4, 0x3ed), (6, 1), (8, 0)] {
+            mem.w8(row1 + off, (w & 0xff) as u8);
+            mem.w8(row1 + off + 1, (w >> 8) as u8);
+        }
+        let chain = 0x60000;
+        mem.w8(chain, 1); // entry -> row 1
+        let vrow = 0x61000;
+        // +0x19 far ptr -> chain (off, seg with seg*16+off = chain)
+        mem.w8(vrow + 0x19, 0);
+        mem.w8(vrow + 0x1a, 0);
+        mem.w8(vrow + 0x1b, 0);
+        mem.w8(vrow + 0x1c, 0x60);
+        let children = card_grant_children(&mem, vrow, 0, 7);
+        assert_eq!(
+            children,
+            vec![GrantedItemChild {
+                kind: 66,
+                callback: 0x78,
+                code: 0x3ed,
+                param: 0,
+                magnitude: 1,
+            }]
+        );
+
+        // A rolled-magnitude card (bit15): magnitude comes from the roll
+        // and param from the card descriptor (+0xb) — write card 5's
+        // descriptor default too.
+        for (off, w) in [(0usize, 0x8005u16), (2, 0x6e), (4, 0x3e9), (6, 22), (8, 0)] {
+            mem.w8(row1 + off, (w & 0xff) as u8);
+            mem.w8(row1 + off + 1, (w >> 8) as u8);
+        }
+        let card5 = 0x4CA50 + 5 * 0x21 + 0xB;
+        mem.w8(card5, 9);
+        mem.w8(card5 + 1, 0);
+        let children = card_grant_children(&mem, vrow, 0, 7);
+        assert_eq!(
+            children,
+            vec![GrantedItemChild {
+                kind: 0x8005,
+                callback: 0x6e,
+                code: 0x3e9,
+                param: 9,
+                magnitude: 7,
+            }]
+        );
+    }
+
     use super::*;
 
     fn code_at(map: &GameMap, x: u16, y: u16) -> u16 {
