@@ -6372,14 +6372,25 @@ impl Game {
                 "the smoke makes you cough".to_string()
             }
             19 => {
-                // cb19 verified: acid deals mag/2 (hp 30->25 at mag 10).
+                // cb19 verified: acid deals mag/2 (hp 30->25 at mag 10);
+                // the announce is 'the acid burns you' (`0x50b0d`), and a
+                // pack item may CORRODE (`0x50b3f` — one_to(10)==1,
+                // provisional trigger).
                 self.actors[self.player].hit_points -= (m / 2).max(1);
-                "you are surrounded by acid".to_string()
+                if !self.inventory.is_empty() && self.rng.one_to(10) == 1 {
+                    let idx = (self.rng.one_to(self.inventory.len() as u16) - 1) as usize;
+                    let name = self.inventory[idx].display_name();
+                    let corroded = self.inventory.remove(idx);
+                    drop(corroded);
+                    return format!("the acid burns you  A {name} in your pack corrodes!");
+                }
+                "the acid burns you".to_string()
             }
             20 => {
                 // cb20 verified: fumes deal mag/3 (hp 30->27 at mag 10).
                 self.actors[self.player].hit_points -= (m / 3).max(1);
-                "you are surrounded by noxious fumes".to_string()
+                // `0x50b73`.
+                "the stink makes you choke".to_string()
             }
             29 | 31 => {
                 // cb29/31 item cursing: the last carried item turns
