@@ -1041,6 +1041,10 @@ fn run() -> Result<(), Box<dyn Error>> {
                 full_lines.push(emit_full(&game));
             }
             let draw_log = std::env::var("QMAJIK_DRAWLOG").is_ok();
+            // The display engine ALWAYS runs (the original's origin
+            // scrolls regardless of any capture): the level timers'
+            // scatter rolls viewport cells from [0x114/0x116], so a
+            // stale origin silently forks the cell picks (fuzz t43).
             let drain_draws = |game: &mut qmajik::game::runtime::Game, turn: usize| {
                 for ev in std::mem::take(&mut game.display_draw_log) {
                     println!(
@@ -1052,7 +1056,7 @@ fn run() -> Result<(), Box<dyn Error>> {
                     );
                 }
             };
-            if draw_log {
+            {
                 // The boot placement draw (`0xb478` after `[4057:0x6c]` is
                 // set): the original's first frame shows only the player.
                 game.display_begin();
@@ -1111,14 +1115,14 @@ fn run() -> Result<(), Box<dyn Error>> {
                         step.message
                     );
                 }
+                // The original's per-key display tail: the move handler's
+                // scroll check (`0x570a` margin page-jump + repaint), then
+                // the NEXT player-turn-start FOV update (`0x20bf1`) —
+                // which runs before the following input read, so its
+                // reveals land in this key's draw bucket.
+                game.display_scroll_check(dx, dy);
+                game.display_vision_sweep();
                 if draw_log {
-                    // The original's per-key display tail: the move handler's
-                    // scroll check (`0x570a` margin page-jump + repaint), then
-                    // the NEXT player-turn-start FOV update (`0x20bf1`) —
-                    // which runs before the following input read, so its
-                    // reveals land in this key's draw bucket.
-                    game.display_scroll_check(dx, dy);
-                    game.display_vision_sweep();
                     drain_draws(&mut game, turn + 1);
                 }
                 if full_state.is_some() {

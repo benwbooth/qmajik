@@ -12761,6 +12761,12 @@ impl Game {
     /// until word6 == 2; the effect child lands on that tile.
     fn hazard_scatter_cast(&mut self) {
         self.queued_sound_selectors.push(14);
+        // The synchronous sound effect drains the raw generator — the
+        // fuzz-t43 seed gap is EXACTLY 30,008 raws (the same audio
+        // bookend constant as cb135's impact drain).
+        for _ in 0..30_008 {
+            let _ = self.rng.next_raw();
+        }
         let card: u16 = if self.rng.one_to(10) < 4 {
             0x803e
         } else if self.rng.one_to(10) < 6 {
@@ -12785,6 +12791,16 @@ impl Game {
                     .unwrap_or(false);
             if floor {
                 self.tile_effects.push((x as u8, y as u8, card, strength));
+                // The placed card's TWO effect entries run the cb36
+                // status applier (frames 0x2f8ae, roller probe at t43:
+                // roll_sum(1, mag/7+1, 8) twice) with the UNDIVIDED
+                // magnitude base depth/4+1.
+                let mag_base = self.depth / 4 + 1;
+                for _ in 0..2 {
+                    for _ in 0..(mag_base / 7 + 1) {
+                        let _ = self.rng.one_to(8);
+                    }
+                }
                 break;
             }
         }
