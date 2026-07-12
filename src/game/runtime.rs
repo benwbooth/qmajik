@@ -11778,6 +11778,17 @@ impl Game {
                         .actors
                         .iter()
                         .any(|a| a.hit_points >= 0 && (a.x as i32, a.y as i32) == (x, y))
+                    // Scattered level-timer hazards carry the code-0x45e
+                    // BLOCKER marker (the card rows' w4) — 0xCABA counts
+                    // them (fuzz t43: the fresh hazard at (48,26) silently
+                    // failed the original's wander step).
+                    || self
+                        .tile_effects
+                        .iter()
+                        .any(|&(ex, ey, kind, _)| {
+                            (ex as i32, ey as i32) == (x, y)
+                                && matches!(kind, 0x803d | 0x803e | 0x803f)
+                        })
             }
             None => true,
         }
