@@ -1053,6 +1053,12 @@ impl Session {
                 self.stage = Stage::Play;
                 self.drain_sound_effects(Vec::new())
             }
+            CastPromptPayload::TakeoffItem { order } => {
+                let message = self.game.takeoff_item_at(order);
+                self.status = message;
+                self.stage = Stage::Play;
+                self.drain_sound_effects(Vec::new())
+            }
             CastPromptPayload::FastenPin {
                 pin_index,
                 garment_order,
@@ -1628,7 +1634,37 @@ pub fn run(source_dir: impl AsRef<Path>, scale: u32) -> Result<(), String> {
                                     session.stage = Stage::CastMenu;
                                 }
                             }
-                            'T' => play_effects(&mut audio, session.act(|g| g.takeoff_item())),
+                            'T' => {
+                                // `0x15579`: shop-proximity gate, then the
+                                // worn-item picker 'Take off what?'
+                                // (127b:489a mask 0x3ff + cs:0x2c03).
+                                if session.game.player_status_flag_0x04() {
+                                    session.status =
+                                        "Hey! NO horsing around near my shop!".to_string();
+                                } else {
+                                    let options: Vec<CastPromptOption> = session
+                                        .game
+                                        .player_loadout
+                                        .equipped_items()
+                                        .iter()
+                                        .enumerate()
+                                        .map(|(order, item)| CastPromptOption {
+                                            payload: CastPromptPayload::TakeoffItem { order },
+                                            label: item.display_name(),
+                                        })
+                                        .collect();
+                                    if options.is_empty() {
+                                        session.status = "nothing removed".to_string();
+                                    } else {
+                                        session.cast_menu = Some(CastPrompt {
+                                            step: CastPromptStep::Touch,
+                                            prompt: "Take off what?",
+                                            options,
+                                        });
+                                        session.stage = Stage::CastMenu;
+                                    }
+                                }
+                            }
                             'q' => {
                                 play_effects(
                                     &mut audio,

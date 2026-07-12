@@ -730,7 +730,8 @@ fn item_condition_from_magnitude(magnitude: i16) -> u8 {
 pub struct PlayerLoadout {
     /// Per-pin (garment record, pin record) pairs — see [`Self::pins_on`].
     pin_targets: Vec<(usize, usize)>,
-    item_records: Vec<Option<Item>>,
+    // (item_records made pub(crate) below via the field declaration)
+    pub(crate) item_records: Vec<Option<Item>>,
     slots: [Option<usize>; LOADOUT_ITEM_SLOT_COUNT],
     equip_order: Vec<usize>,
 }
@@ -814,6 +815,18 @@ impl PlayerLoadout {
     /// record so later takeoffs don't shift the targets.
     pub fn record_index_at_order(&self, position: usize) -> Option<usize> {
         self.occupied_record_indices().into_iter().nth(position)
+    }
+
+    /// Take a specific record out of the loadout (the `Take off what?`
+    /// selection): unlink it from every slot and the equip order.
+    pub fn take_record(&mut self, record_index: usize) -> Option<Item> {
+        for slot_ref in &mut self.slots {
+            if *slot_ref == Some(record_index) {
+                *slot_ref = None;
+            }
+        }
+        self.equip_order.retain(|ordered| *ordered != record_index);
+        self.item_records.get_mut(record_index).and_then(Option::take)
     }
 
     /// Take the item occupying `slot` out of the loadout (the two-handed
@@ -1876,6 +1889,11 @@ pub enum CastPromptPayload {
     /// The throw command's `throw what?` answer.
     ThrowItem {
         index: usize,
+    },
+    /// The takeoff command's `Take off what?` answer (`0x15579`): the
+    /// chosen worn item by equip order.
+    TakeoffItem {
+        order: usize,
     },
     /// The wear pin path's `Fasten it to what? ` answer (`0x4d93`):
     /// the chosen worn garment (by equip order) the pin fastens onto.
@@ -9038,6 +9056,38 @@ impl Game {
     /// The `takeoff` command (`T`): unequip the most recently worn item back into
     /// the pack (`0x03f0` trigger + move to `+0x18`); its `effect_score` contribution
     /// stops automatically once it leaves the loadout.
+    /// Take off the CHOSEN worn item (the `Take off what?` answer —
+    /// the original selects via the worn-item picker `127b:489a` +
+    /// `cs:0x2c03`, mask 0x3ff; never "most recent").
+    pub fn takeoff_item_at(&mut self, order: usize) -> String {
+        if self.player_status_flag_0x10() {
+            return "too hard to rummage in pack while flying ".to_string();
+        }
+        let Some(record_index) = self.player_loadout.record_index_at_order(order) else {
+            return "nothing removed".to_string();
+        };
+        if let Some(item) = self.player_loadout.item_records.get(record_index).and_then(Option::as_ref) {
+            if item_has_callback(item, 160)
+                || [120u16, 121, 124, 125]
+                    .iter()
+                    .any(|&cb| item_has_callback(item, cb))
+            {
+                return "it's cursed and can't be removed".to_string();
+            }
+        }
+        let Some(item) = self.player_loadout.take_record(record_index) else {
+            return "nothing removed".to_string();
+        };
+        let mut msg = format!("takes off the {}", item.display_name());
+        for pin in self.player_loadout.shed_pins(record_index) {
+            msg.push_str(&format!("  the {} goes in the pack.", pin.display_name()));
+            self.inventory.push(pin);
+        }
+        self.inventory.push(item);
+        self.creature_turns(self.actors[self.player].move_delay.max(1) as u16);
+        msg
+    }
+
     pub fn takeoff_item(&mut self) -> String {
         // Remove entry gate 3 (`0x3a2b2`): the +0x30&0x10 flying bit.
         if self.player_status_flag_0x10() {
