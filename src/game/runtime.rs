@@ -7653,6 +7653,8 @@ impl Game {
         // is a kind-0x98 noise at the yeller's tile — each idle nearby
         // monster rolls one_to(20) >= 11 to notice and wakes to hunt.
         let (yx, yy) = (self.actors[self.player].x, self.actors[self.player].y);
+        // The bellow announce (`0x508f5`) precedes the noise.
+        self.queued_status_messages.push("you bellow!".to_string());
         for idx in 0..self.actors.len() {
             if idx == self.player || self.actors[idx].hit_points <= 0 {
                 continue;
@@ -7663,9 +7665,19 @@ impl Game {
                 && self.actors[idx].active_target_record_index.is_none()
                 && self.rng.one_to(20) >= 11
             {
+                let was_asleep = self.actors[idx].state_flags & ACTOR_STATE_ASLEEP != 0;
                 self.actors[idx].state_flags &= !ACTOR_STATE_ASLEEP;
                 self.actors[idx].state_flags |= ACTOR_STATE_AWAKE;
                 self.actors[idx].active_target_record_index = Some(self.player);
+                if was_asleep && self.player_sees_cell(
+                    i32::from(self.actors[idx].x),
+                    i32::from(self.actors[idx].y),
+                ) {
+                    // `0x508fe`.
+                    let name = self.actor_display_name(idx);
+                    self.queued_status_messages
+                        .push(format!("the {name} wakes up!!"));
+                }
             }
         }
         if self.player_is_confused() {
