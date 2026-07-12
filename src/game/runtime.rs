@@ -2827,7 +2827,14 @@ impl Game {
                 let mut m = ActorRecord::at(0, 0, pkind as u8);
                 m.actor_variant = variant as u8;
                 m.sprite_index = mv.glyph;
-                let hp_dice_bonus = if mv.scaled_profile { pw / 10 } else { 0 };
+                // The scaled mate's hp bonus derives from the PACK LEVEL
+                // (trace [4386]: 6 d8s = hit_dice 5 + 18/10 at the decayed
+                // level 18), not its own rolled power.
+                let hp_dice_bonus = if mv.scaled_profile {
+                    pack_level / 10
+                } else {
+                    0
+                };
                 let mut hp = mv.base_hp as i16;
                 if mv.hit_die > 0 {
                     for _ in 0..(mv.hit_dice as i16 + hp_dice_bonus) {
