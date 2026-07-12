@@ -3817,7 +3817,7 @@ impl Game {
             || (caster_bits & VARIANT_PROFILE_CASTS_DIVINE != 0 && book.class_flags & 0x40 != 0)
             || (caster_bits & VARIANT_PROFILE_CASTS_ARCANE != 0 && book.class_flags & 0x80 != 0);
         if !class_ok {
-            return CastCommandStep::Blocked(CommandOutcome::blocked("can't read this spellbook!"));
+            return CastCommandStep::Blocked(CommandOutcome::blocked("cannot read this spellbook!"));
         }
         if book.pages.is_empty() {
             return CastCommandStep::Blocked(CommandOutcome::blocked("no pages in spellbook!"));
@@ -20159,7 +20159,7 @@ mod tests {
         game.inventory.push(book);
         assert_eq!(
             game.cast_spell_open(),
-            CastCommandStep::Blocked(CommandOutcome::blocked("can't read this spellbook!"))
+            CastCommandStep::Blocked(CommandOutcome::blocked("cannot read this spellbook!"))
         );
     }
 
