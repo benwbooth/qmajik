@@ -4322,6 +4322,18 @@ GEN_GATES = {
     ("dialog ready flag", 0x12c03): ("pred", 0x12c11, "dsg", 0xec4, 2, 0x127b, "flag"),
     ("dialog ready flag", 0x1301f): ("pred", 0x13032, "dsg", 0xec4, 2, 0x127b, "flag"),
     ("dialog ready flag", 0x1bd88): ("pred", 0x1bd9b, "esg", 0xec4, 2, 0x1bbc, "flag"),
+
+    # Child-effect magnitude arithmetic (record +0x12), raw-mode injection
+    # at the `mov ax,[es:bx+0x12]` read sites.
+    ("quarter charge amount", 0x221e3): ("value", 0x221F9, "esbx", 0x12, 5, "raw", "word12"),
+    ("scaled duration x30", 0x221e3): ("value", 0x22233, "esbx", 0x12, 4, "raw", "word12"),
+    ("neg fifth charge", 0x22631): ("value", 0x22647, "esbx", 0x12, 7, "raw", "word12"),
+    ("scaled duration x20+30", 0x22631): ("value", 0x22686, "esbx", 0x12, 4, "raw", "word12"),
+    ("negated charge", 0x22631): ("value", 0x226B6, "esbx", 0x12, 3, "raw", "word12"),
+    ("neg double charge", 0x2406a): ("value", 0x2409C, "esbx", 0x12, 3, "raw", "word12"),
+    ("scaled duration x6", 0x2406a): ("value", 0x240E3, "esbx", 0x12, 3, "raw", "word12"),
+    ("scaled duration x10", 0x254c9): ("value", 0x25543, "esbx", 0x12, 3, "raw", "word12"),
+    ("scaled duration x3", 0x24c58): ("value", 0x24CAA, "esbx", 0x12, 3, "raw", "word12"),
 }
 
 _GEN_CAL = {}
@@ -10753,24 +10765,21 @@ DESCRIPTORS = [
         "port_fn": "plan_quarter_charge_amount",
         "gen": quarter_charge_gen,
         "port_args": lambda inp: [inp["word12"] & 0xFFFF],
-        "run_original": quarter_charge_original,
-        "model": True,
+        "run_original": gen_gate_original("quarter charge amount", 0x221e3, quarter_charge_original, quarter_charge_gen),
     },
     {
         "name": "scaled duration x30 (0x221e3)",
         "port_fn": "plan_scaled_duration_x30",
         "gen": dur_x30_gen,
         "port_args": lambda inp: [inp["word12"] & 0xFFFF],
-        "run_original": dur_x30_original,
-        "model": True,
+        "run_original": gen_gate_original("scaled duration x30", 0x221e3, dur_x30_original, dur_x30_gen),
     },
     {
         "name": "scaled duration x10 (0x254c9)",
         "port_fn": "plan_scaled_duration_x10",
         "gen": dur_x10_gen,
         "port_args": lambda inp: [inp["word12"] & 0xFFFF],
-        "run_original": dur_x10_original,
-        "model": True,
+        "run_original": gen_gate_original("scaled duration x10", 0x254c9, dur_x10_original, dur_x10_gen),
     },
     {
         "name": "actor is current player (0x2346e)",
@@ -10833,24 +10842,21 @@ DESCRIPTORS = [
         "port_fn": "plan_neg_fifth_charge",
         "gen": word12_gen,
         "port_args": lambda inp: [inp["word12"] & 0xFFFF],
-        "run_original": neg_fifth_original,
-        "model": True,
+        "run_original": gen_gate_original("neg fifth charge", 0x22631, neg_fifth_original, word12_gen),
     },
     {
         "name": "scaled duration x20+30 (0x22631)",
         "port_fn": "plan_scaled_duration_x20_plus_30",
         "gen": word12_gen,
         "port_args": lambda inp: [inp["word12"] & 0xFFFF],
-        "run_original": dur_x20_30_original,
-        "model": True,
+        "run_original": gen_gate_original("scaled duration x20+30", 0x22631, dur_x20_30_original, word12_gen),
     },
     {
         "name": "negated charge (0x22631)",
         "port_fn": "plan_negated_charge",
         "gen": word12_gen,
         "port_args": lambda inp: [inp["word12"] & 0xFFFF],
-        "run_original": neg_charge_original,
-        "model": True,
+        "run_original": gen_gate_original("negated charge", 0x22631, neg_charge_original, word12_gen),
     },
     {
         "name": "tenth times 25 (0x23a53)",
@@ -10864,16 +10870,14 @@ DESCRIPTORS = [
         "port_fn": "plan_neg_double_charge",
         "gen": word12_gen,
         "port_args": lambda inp: [inp["word12"] & 0xFFFF],
-        "run_original": neg_double_original,
-        "model": True,
+        "run_original": gen_gate_original("neg double charge", 0x2406a, neg_double_original, word12_gen),
     },
     {
         "name": "scaled duration x6 (0x2406a)",
         "port_fn": "plan_scaled_duration_x6",
         "gen": word12_gen,
         "port_args": lambda inp: [inp["word12"] & 0xFFFF],
-        "run_original": dur_x6_original,
-        "model": True,
+        "run_original": gen_gate_original("scaled duration x6", 0x2406a, dur_x6_original, word12_gen),
     },
     {
         "name": "effect roll lt4 (0x22d53)",
@@ -10920,8 +10924,7 @@ DESCRIPTORS = [
         "port_fn": "plan_scaled_duration_x3",
         "gen": dur_x3_gen,
         "port_args": lambda inp: [inp["word12"] & 0xFFFF],
-        "run_original": dur_x3_original,
-        "model": True,
+        "run_original": gen_gate_original("scaled duration x3", 0x24c58, dur_x3_original, dur_x3_gen),
     },
     {
         "name": "effect roll lt11 (0x22353)",
