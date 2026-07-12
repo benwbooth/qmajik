@@ -728,8 +728,8 @@ fn item_condition_from_magnitude(magnitude: i16) -> u8 {
 /// corrosion/breakage slices that mutate a single equipped item.
 #[derive(Debug, Clone)]
 pub struct PlayerLoadout {
-    /// Per-pin garment targets (equip-order indices) — see [`Self::pins_on`].
-    pin_targets: Vec<usize>,
+    /// Per-pin (garment record, pin record) pairs — see [`Self::pins_on`].
+    pin_targets: Vec<(usize, usize)>,
     item_records: Vec<Option<Item>>,
     slots: [Option<usize>; LOADOUT_ITEM_SLOT_COUNT],
     equip_order: Vec<usize>,
@@ -778,12 +778,35 @@ impl PlayerLoadout {
     pub fn pins_on(&self, garment_record: usize) -> usize {
         self.pin_targets
             .iter()
-            .filter(|&&g| g == garment_record)
+            .filter(|&&(g, _)| g == garment_record)
             .count()
     }
 
-    pub fn record_pin(&mut self, garment_record: usize) {
-        self.pin_targets.push(garment_record);
+    /// Fasten a pin (`0x5226`): slotless equip + the ledger pair, so a
+    /// later garment takeoff can SHED its pins by name (`0x3a663`).
+    pub fn fasten(&mut self, item: Item, garment_record: usize) {
+        let pin_record = self.item_records.len();
+        let _ = self.equip(item, &[]);
+        self.pin_targets.push((garment_record, pin_record));
+    }
+
+    /// Detach and return every pin fastened to `garment_record` — the
+    /// remove command's shed loop ('the {pin} goes in the pack.').
+    pub fn shed_pins(&mut self, garment_record: usize) -> Vec<Item> {
+        let mut shed = Vec::new();
+        let targets: Vec<(usize, usize)> = self.pin_targets.clone();
+        self.pin_targets
+            .retain(|&(g, _)| g != garment_record);
+        for (g, pin_record) in targets {
+            if g != garment_record {
+                continue;
+            }
+            self.equip_order.retain(|ordered| *ordered != pin_record);
+            if let Some(item) = self.item_records.get_mut(pin_record).and_then(Option::take) {
+                shed.push(item);
+            }
+        }
+        shed
     }
 
     /// The STABLE record index behind `equipped_items()[position]` — the
@@ -897,6 +920,10 @@ impl PlayerLoadout {
     }
 
     fn takeoff_most_recent(&mut self) -> Option<Item> {
+        self.takeoff_most_recent_with_index().map(|(_, item)| item)
+    }
+
+    fn takeoff_most_recent_with_index(&mut self) -> Option<(usize, Item)> {
         while let Some(record_index) = self.equip_order.pop() {
             if !self.slots.iter().any(|slot| *slot == Some(record_index)) {
                 continue;
@@ -911,7 +938,7 @@ impl PlayerLoadout {
                 .get_mut(record_index)
                 .and_then(Option::take)
             {
-                return Some(item);
+                return Some((record_index, item));
             }
         }
         None
@@ -8833,8 +8860,7 @@ impl Game {
         if item_has_callback(&item, 160) {
             msg.push_str("  it welds itself on, you are cursed!");
         }
-        self.inventory.extend(self.player_loadout.equip(item, &[]));
-        self.player_loadout.record_pin(garment_record);
+        self.player_loadout.fasten(item, garment_record);
         msg
     }
 
@@ -8988,12 +9014,18 @@ impl Game {
                 return "it's cursed and can't be removed".to_string();
             }
         }
-        if let Some(item) = self.player_loadout.takeoff_most_recent() {
+        if let Some((record_index, item)) = self.player_loadout.takeoff_most_recent_with_index() {
             // 'Take off what?' precedes; 'takes off the' echoes. The
             // original's success path (`0x3ac31`) stamps the actor's
             // coordinates into the record, applies the 0x3ec removal
             // cards, and charges the turn.
-            let msg = format!("Take off what?  takes off the {}", item.display_name());
+            let mut msg = format!("Take off what?  takes off the {}", item.display_name());
+            // PIN SHEDDING (`0x3a663`): the garment's fastened pins fall
+            // back to the pack one by one, each announced.
+            for pin in self.player_loadout.shed_pins(record_index) {
+                msg.push_str(&format!("  the {} goes in the pack.", pin.display_name()));
+                self.inventory.push(pin);
+            }
             self.inventory.push(item);
             self.creature_turns(self.actors[self.player].move_delay.max(1) as u16);
             msg
