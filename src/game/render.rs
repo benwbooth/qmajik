@@ -62,6 +62,63 @@ impl Framebuffer {
         }
     }
 
+    /// Encode the RGBA buffer as an uncompressed-zlib PNG — the port
+    /// side of the whole-screen pixel oracle (task #7): dumped frames
+    /// diff against `tools/vga_frame.py` captures via
+    /// `tools/frame_diff.py`.
+    pub fn to_png(&self) -> Vec<u8> {
+        fn chunk(tag: &[u8; 4], body: &[u8]) -> Vec<u8> {
+            let mut out = Vec::new();
+            out.extend_from_slice(&(body.len() as u32).to_be_bytes());
+            out.extend_from_slice(tag);
+            out.extend_from_slice(body);
+            let mut crc = 0xFFFF_FFFFu32;
+            for &byte in tag.iter().chain(body) {
+                crc ^= byte as u32;
+                for _ in 0..8 {
+                    crc = if crc & 1 != 0 {
+                        (crc >> 1) ^ 0xEDB8_8320
+                    } else {
+                        crc >> 1
+                    };
+                }
+            }
+            out.extend_from_slice(&(!crc).to_be_bytes());
+            out
+        }
+        let mut raw = Vec::new();
+        for y in 0..self.height as usize {
+            raw.push(0u8); // filter none
+            let row = &self.pixels[y * self.width as usize * 4..][..self.width as usize * 4];
+            raw.extend_from_slice(row);
+        }
+        // stored-deflate zlib stream
+        let mut z = vec![0x78, 0x01];
+        let mut adler = (1u32, 0u32);
+        for chunk_bytes in raw.chunks(0xFFFF) {
+            let last = chunk_bytes.as_ptr() as usize + chunk_bytes.len()
+                == raw.as_ptr() as usize + raw.len();
+            z.push(if last { 1 } else { 0 });
+            z.extend_from_slice(&(chunk_bytes.len() as u16).to_le_bytes());
+            z.extend_from_slice(&(!(chunk_bytes.len() as u16)).to_le_bytes());
+            z.extend_from_slice(chunk_bytes);
+        }
+        for &byte in &raw {
+            adler.0 = (adler.0 + byte as u32) % 65521;
+            adler.1 = (adler.1 + adler.0) % 65521;
+        }
+        z.extend_from_slice(&((adler.1 << 16) | adler.0).to_be_bytes());
+        let mut ihdr = Vec::new();
+        ihdr.extend_from_slice(&self.width.to_be_bytes());
+        ihdr.extend_from_slice(&self.height.to_be_bytes());
+        ihdr.extend_from_slice(&[8, 6, 0, 0, 0]); // 8-bit RGBA
+        let mut png = b"\x89PNG\r\n\x1a\n".to_vec();
+        png.extend(chunk(b"IHDR", &ihdr));
+        png.extend(chunk(b"IDAT", &z));
+        png.extend(chunk(b"IEND", &[]));
+        png
+    }
+
     /// Wrap an existing RGBA buffer (e.g. a decoded `.EGA` image) as a
     /// framebuffer. Panics if `pixels.len() != width * height * 4`.
     pub fn from_rgba(width: u32, height: u32, pixels: Vec<u8>) -> Self {
@@ -324,5 +381,22 @@ mod tests {
         );
         assert_eq!(&fb.pixels[0..4], &DEFAULT_SPRITE_COLOR); // masked pixel drawn
         assert_eq!(&fb.pixels[4..8], &EGA_PALETTE[4]); // unmasked -> terrain shows
+    }
+}
+
+#[cfg(test)]
+mod png_tests {
+    use super::*;
+
+    #[test]
+    fn to_png_roundtrips_header_and_size() {
+        let mut fb = Framebuffer::new(8, 4);
+        fb.clear([1, 2, 3, 255]);
+        let png = fb.to_png();
+        assert_eq!(&png[..8], b"\x89PNG\r\n\x1a\n");
+        // IHDR width/height at fixed offsets 16/20
+        assert_eq!(u32::from_be_bytes(png[16..20].try_into().unwrap()), 8);
+        assert_eq!(u32::from_be_bytes(png[20..24].try_into().unwrap()), 4);
+        assert_eq!(&png[png.len() - 8..png.len() - 4], b"IEND");
     }
 }
