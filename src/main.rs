@@ -1108,14 +1108,6 @@ fn run() -> Result<(), Box<dyn Error>> {
                     continue;
                 }
                 let step = game.player_step(dx, dy);
-                if std::env::var("LOCKSTEP_DEBUG").is_ok() {
-                    eprintln!(
-                        "turn {} ({key}): acted={} msg={:?}",
-                        turn + 1,
-                        step.acted,
-                        step.message
-                    );
-                }
                 // The original's per-key display tail: the move handler's
                 // scroll check (`0x570a` margin page-jump + repaint), then
                 // the NEXT player-turn-start FOV update (`0x20bf1`) —
@@ -1123,6 +1115,15 @@ fn run() -> Result<(), Box<dyn Error>> {
                 // reveals land in this key's draw bucket.
                 game.display_scroll_check(dx, dy);
                 game.display_vision_sweep();
+                if std::env::var("LOCKSTEP_DEBUG").is_ok() {
+                    eprintln!(
+                        "turn {} ({key}): acted={} origin={:?} msg={:?}",
+                        turn + 1,
+                        step.acted,
+                        game.display_origin,
+                        step.message
+                    );
+                }
                 if draw_log {
                     drain_draws(&mut game, turn + 1);
                 }

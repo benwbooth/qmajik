@@ -11524,10 +11524,18 @@ impl Game {
         // every other path returns 0 (`0x5068`: xor ax,ax).
         let a2f = self.actors[i].activity_state;
         let p2f = self.actors[self.player].activity_state;
-        let compatible = matches!(a2f, 7 | 8 | 4 | 5)
-            || (a2f == 0 && p2f > 5)
-            || (a2f == 6 && p2f < 3)
-            || a2f == 2;
+        let compatible = match a2f {
+            7 | 8 | 4 | 5 => true,
+            // d==0 with player <= 5 falls through the remaining checks
+            // and fails them (0x4f44..0x4f54, unsigned ja).
+            0 => p2f > 5,
+            6 => p2f < 3,
+            // Disposition 2 is hostile 80% per probe: one_to(20) >= 5
+            // (0x4f83 draw, 0x4f8c jnl signed). The ==5 test at 0x4f75
+            // is dead code (matched by the arm above).
+            2 => i32::from(self.rng.one_to(20)) >= 5,
+            _ => false,
+        };
         let acquired = compatible && self.actor_line_of_sight_probe(cx, cy, px, py).is_some();
         #[cfg(debug_assertions)]
         if std::env::var("LOCKSTEP_DEBUG").is_ok() {
