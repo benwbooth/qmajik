@@ -7194,6 +7194,14 @@ impl Game {
 
     /// (x) examine: describe what occupies or borders the player's tile.
     pub fn examine_location(&self) -> String {
+        // The examine gates (`0x4bf7b`/`0x4bf8a`): blindness refuses;
+        // hallucination gazes at the colors instead.
+        if !self.player_can_see() {
+            return "you are blind!".to_string();
+        }
+        if self.player_is_hallucinating() {
+            return "you gaze at the pretty colors for a while!".to_string();
+        }
         let (px, py) = (
             self.actors[self.player].x as i32,
             self.actors[self.player].y as i32,
