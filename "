@@ -1,0 +1,15 @@
+793:        self.status = "none".to_string();
+1028:                        self.status = "nothing to give".to_string();
+1487:        'n' => "name",
+1718:                                    session.status = "not wearing anything".to_string();
+1797:                                    session.status = "nothing in your pack!".to_string();
+1804:                                    session.status = "no applicable objects".to_string();
+1839:                                            "not wearing anything!".to_string();
+1941:                                    session.status = "nothing in pack".to_string();
+2043:                                    session.status = "no monster here".to_string();
+2097:                                    session.status = "name what? ".to_string();
+2101:                                        prompt: "name what? ",
+2127:                                        session.status = format!("named: {name}");
+2131:                                    session.status = format!("named: {name}");
+2141:                        session.status = format!("name: {}", session.name_buffer);
+2203:                        session.status = "nothing taken".to_string();

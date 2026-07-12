@@ -949,6 +949,8 @@ impl Session {
                 self.name_target = Some(index);
                 self.name_target_is_actor = false;
                 self.name_buffer.clear();
+                // `0x4c4fb` + the echo `0x4c57b`.
+                self.status = "what name?   changing item's name".to_string();
                 self.stage = Stage::NameEntry;
                 Vec::new()
             }
@@ -956,6 +958,8 @@ impl Session {
                 self.name_target = Some(actor);
                 self.name_target_is_actor = true;
                 self.name_buffer.clear();
+                // `0x4c4fb` + the echo `0x4c507`.
+                self.status = "what name?   changing monster's name".to_string();
                 self.stage = Stage::NameEntry;
                 Vec::new()
             }
@@ -2094,11 +2098,15 @@ pub fn run(source_dir: impl AsRef<Path>, scale: u32) -> Result<(), String> {
                                     });
                                 }
                                 if options.is_empty() {
-                                    session.status = "name what? ".to_string();
+                                    // `0x4c480` — the command's own prompt.
+                                    session.status =
+                                        "name (m)onster, (i)tem, <esc> ".to_string();
                                 } else {
                                     session.cast_menu = Some(CastPrompt {
                                         step: CastPromptStep::Touch,
-                                        prompt: "name what? ",
+                                        // `0x4c480`; the typed-entry line is
+                                        // 'what name? ' (`0x4c4fb`).
+                                        prompt: "name (m)onster, (i)tem, <esc> ",
                                         options,
                                         list_shown: false,
                                     });
