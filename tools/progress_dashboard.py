@@ -18,7 +18,6 @@ from __future__ import annotations
 import argparse
 import bisect
 import csv
-import hashlib
 import json
 import mimetypes
 import re
@@ -71,7 +70,7 @@ def _git(root: Path, *args: str) -> str:
         stderr=subprocess.DEVNULL,
         check=False,
     )
-    return completed.stdout.strip() if completed.returncode == 0 else ""
+    return completed.stdout.rstrip("\n") if completed.returncode == 0 else ""
 
 
 def _percent(numerator: int, denominator: int) -> float:

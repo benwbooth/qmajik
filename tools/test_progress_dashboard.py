@@ -6,7 +6,7 @@ from __future__ import annotations
 import json
 import unittest
 
-from progress_dashboard import DashboardIndex, ROOT
+from tools.progress_dashboard import DashboardIndex, ROOT
 
 
 class DashboardIndexTests(unittest.TestCase):

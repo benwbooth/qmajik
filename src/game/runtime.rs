@@ -8435,11 +8435,28 @@ impl Game {
     /// prays to the class deity; the response follows the piety tier —
     /// the tier state and sacrifice/boon/wrath mechanics are the pinned
     /// deeper decode (task #21).
+    /// The NINE gods (`0x52c29..0x52c57`, one per alignment nibble —
+    /// 'ROdin' is the binary's own casing).
+    pub fn god_name(nibble: u8) -> &'static str {
+        match nibble {
+            0 => "ROdin",
+            1 => "Zeus",
+            2 => "Freya",
+            3 => "Crom",
+            4 => "Gaia",
+            5 => "Frigga",
+            6 => "Apollo",
+            7 => "Mars",
+            _ => "Loki",
+        }
+    }
+
     pub fn pray(&mut self) -> String {
-        let deity = variant_alignment_nibble(
+        let deity_nibble = variant_alignment_nibble(
             self.actors[self.player].actor_type,
             self.actors[self.player].actor_variant,
         );
+        let deity = Self::god_name(deity_nibble);
         self.creature_turns(self.actors[self.player].move_delay.max(1) as u16);
         // The boon/wrath dispatch: deep displeasure summons the minion
         // (`MY MINION WILL CRUSH YOUR LIFE!!!`); exalted favor grants the
@@ -8450,7 +8467,7 @@ impl Game {
             let (px, py) = (self.actors[self.player].x, self.actors[self.player].y);
             self.spawn_wrath_minion(px, py);
             return format!(
-                "you kneel and pray to deity {deity}  a voice booms                   YOU HAVE OFFENDED ME FOR THE LAST TIME!!!!                   MY MINION WILL CRUSH YOUR LIFE!!!"
+                "you kneel and pray to {deity}  a voice booms:                   YOU HAVE OFFENDED ME FOR THE LAST TIME!!!!                   MY MINION WILL CRUSH YOUR LIFE!!!"
             );
         }
         if self.piety >= 60 {
@@ -8458,7 +8475,7 @@ impl Game {
             if self.actors[self.player].status_flags & 0x80 != 0 {
                 self.actors[self.player].status_flags &= !0x80;
                 return format!(
-                    "you kneel and pray to deity {deity}  a voice booms                       I HEAR YOU, OH PIOUS SOUL  you can see again!"
+                    "you kneel and pray to {deity}  a voice booms:                       I HEAR YOU, OH PIOUS SOUL  you can see again!"
                 );
             }
             let magnitude = self.rng.one_to(20) as i16;
@@ -8468,7 +8485,7 @@ impl Game {
             self.inventory
                 .push(Item::from_definition(7, variant as u8, def, magnitude));
             return format!(
-                "you kneel and pray to deity {deity}  a voice booms                   I HEAR YOU, OH PIOUS SOUL  YOU ARE GRANTED A BOON!!                   TAKE THE TREASURE I GRANT THEE!  ...and, from out of nowhere,..."
+                "you kneel and pray to {deity}  a voice booms:                   I HEAR YOU, OH PIOUS SOUL  YOU ARE GRANTED A BOON!!                   TAKE THE TREASURE I GRANT THEE!  ...and, from out of nowhere,..."
             );
         }
         // The tier-readout strings prove UNREACHABLE in the binary (the
@@ -8476,7 +8493,7 @@ impl Game {
         // string); the shipped kneel prints without a tier line. The
         // piety value stays internal for the boon/wrath thresholds,
         // whose strings ARE wired.
-        format!("you kneel and pray to deity {deity}")
+        format!("you kneel and pray to {deity}")
     }
 
     /// The wrath minion (`MY MINION WILL CRUSH YOUR LIFE!!!`): a hostile
