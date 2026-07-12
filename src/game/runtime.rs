@@ -11384,6 +11384,38 @@ impl Game {
                                 .unwrap_or(3);
                             message = if code == 4 || code == 5 {
                                 "The door is closed!".to_string()
+                            } else if self
+                                .player_loadout
+                                .slot_item(PlayerLoadoutSlot::RightHand)
+                                .is_some_and(|(_, item)| item.name == "shovel")
+                            {
+                                // THE DIG (`0x13a25`, tool = the tools
+                                // record's desc-3 SHOVEL wielded): sound 4,
+                                // 'you start digging through the wall'
+                                // (0x14ed); one_to(100) vs the 0x406 score
+                                // digs through (0x1510, the wall carves)
+                                // or tires (0x1529).
+                                self.queued_sound_selectors.push(4);
+                                let strength = self.effect_score(
+                                    self.player,
+                                    0x0406,
+                                    self.actors[self.player].combat_power,
+                                );
+                                let roll = self.rng.one_to(100) as i16;
+                                if roll <= strength {
+                                    self.map.set_tile_word6(
+                                        Position {
+                                            x: tx as u16,
+                                            y: ty as u16,
+                                        },
+                                        2,
+                                    );
+                                    "you start digging through the wall  you dig through the wall"
+                                        .to_string()
+                                } else {
+                                    "you start digging through the wall  digging is a tiring task, don't you think?"
+                                        .to_string()
+                                }
                             } else {
                                 "You run into the wall!".to_string()
                             };
