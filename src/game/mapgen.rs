@@ -473,6 +473,8 @@ fn spawn_17b6_body(
     if std::env::var("QMAJIK_SPAWNLOG").is_ok() {
         eprintln!("SPAWN {group} {record} {level}");
     }
+    #[cfg(debug_assertions)]
+    let log_fields = std::env::var("QMAJIK_SPAWNFIELDS").is_ok();
     let mem = descriptor_mem();
     let clamped_level = level.clamp(1, 0x1e) as u16;
     // record == -1 draws the category via one_to(sub_0e2ab(group))
@@ -508,6 +510,15 @@ fn spawn_17b6_body(
         pk.clamped_level = clamped_level as i16;
     }
     let flags_1f = mem.r16(vrow + 0x1F);
+    #[cfg(debug_assertions)]
+    if log_fields {
+        eprintln!(
+            "FIELDS g{group} r{record} v{variant} flags1f={flags_1f:#x} c4={} c6={} c8={}",
+            mem.r16(vrow + 0x4),
+            mem.r16(vrow + 0x6),
+            mem.r16(vrow + 0x8)
+        );
+    }
     if flags_1f & 0x200 != 0 {
         // roll_sum over the row's spec (`0xe955` push order +6, +4, +8 ->
         // roll(base=vrow[+8], count=vrow[+4], sides=vrow[+6]));
