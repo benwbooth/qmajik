@@ -7397,7 +7397,8 @@ impl Game {
         let result = self.apply_spell_effect(selector, 0, magnitude);
         self.creature_turns(self.actors[self.player].move_delay.max(1) as u16);
         if result.is_empty() {
-            format!("Invoke {name}")
+            // `0x5135d`: an invoke with no visible effect.
+            format!("Invoke {name} — nothing happens!")
         } else {
             format!("Invoke {name} — {result}")
         }
