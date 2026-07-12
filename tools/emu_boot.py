@@ -101,6 +101,21 @@ class BootedGame:
         self._setup_psp_env()
         self._setup_bda()
         uc.hook_add(UC_HOOK_INTR, self._on_intr)
+        # QMAJIK_COVERAGE=<file>: record executed basic-block starts
+        # (flat addresses), appended at exit — axis F's raw signal.
+        cov_path = os.environ.get("QMAJIK_COVERAGE")
+        if cov_path:
+            from unicorn import UC_HOOK_BLOCK
+            self._coverage = set()
+            uc.hook_add(UC_HOOK_BLOCK,
+                        lambda _uc, addr, _sz, _u: self._coverage.add(addr))
+            import atexit
+
+            def _dump(path=cov_path, cov=self._coverage):
+                with open(path, "a") as f:
+                    for a in sorted(cov):
+                        f.write(f"{a:#x}\n")
+            atexit.register(_dump)
         uc.hook_add(UC_HOOK_INSN, self._on_in, None, 1, 0, UC_X86_INS_IN)
         uc.hook_add(UC_HOOK_INSN, self._on_out, None, 1, 0, UC_X86_INS_OUT)
         # Borland delay()/clock() poll the BIOS tick dword at 0040:006C in a

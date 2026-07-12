@@ -51,6 +51,19 @@ class Oracle:
 
     def reset(self):
         self.uc = Uc(UC_ARCH_X86, UC_MODE_16)
+        cov_path = __import__("os").environ.get("QMAJIK_COVERAGE")
+        if cov_path:
+            from unicorn import UC_HOOK_BLOCK
+            self._coverage = set()
+            self.uc.hook_add(UC_HOOK_BLOCK,
+                             lambda _uc, addr, _sz, _u: self._coverage.add(addr))
+            import atexit
+
+            def _dump(path=cov_path, cov=self._coverage):
+                with open(path, "a") as f:
+                    for a in sorted(cov):
+                        f.write(f"{a:#x}\n")
+            atexit.register(_dump)
         self.uc.mem_map(0, MEM_SIZE)
         self.uc.mem_write(0, self.image)
         # A halt-ish sentinel at the far-return address so a stray run there stops.

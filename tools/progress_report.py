@@ -108,8 +108,15 @@ def main():
     ]
     # -- F: original-code coverage accounting
     coverage = [
-        ("basic-block coverage of MAJIK.EXE measured across the oracle suite", False),
-        ("dark-region inventory (unexercised subsystems enumerated)", False),
+        # QMAJIK_COVERAGE block hooks in emu_boot + emu_oracle;
+        # tools/coverage_report.py: boot + 8-key session + full difftest
+        # suite union = 5433 blocks, 374/424 census functions executed
+        # (analysis/coverage/oracle_suite_blocks.txt).
+        ("basic-block coverage of MAJIK.EXE measured across the oracle suite", True),
+        # 50 unexecuted census functions, named + spans: parley (0x1364!
+        # a whole conversation subsystem), noxious fumes, spell endowment,
+        # trap_spring, options menu, spoiled food, famine boxes, ...
+        ("dark-region inventory (unexercised subsystems enumerated)", True),
         ("coverage-driven scenarios close the top dark regions", False),
     ]
 
