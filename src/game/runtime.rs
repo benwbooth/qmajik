@@ -12579,6 +12579,15 @@ impl Game {
             // its 0x5641 probe (actor 0x74070's traced second pass).
             self.actors[i].target_acquired = true;
             self.actors[i].active_target_record_index = Some(target);
+            // The acquire ANNOUNCEMENT (`0x500b`): 'the ' (0x1b9) + the
+            // actor's name (f48:5f) + ' sees you.' (0x1be) — printed on
+            // the clear-ray re-check (the same endpoints the probe just
+            // passed) when the acquired target is the player.
+            if target == self.player {
+                let name = self.actor_display_name(i);
+                self.queued_status_messages
+                    .push(format!("the {name} sees you."));
+            }
         }
         acquired
     }
