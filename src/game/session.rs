@@ -432,6 +432,64 @@ impl Session {
     }
 
     /// Compose the current frame into `fb`: terrain viewport, every live actor as
+    /// The pixel oracle's port side: render a game's DISPLAY GRID (the
+    /// aux glyph memory the original's repaint `0x59e6` paints from)
+    /// through the tileset/sprites at the sticky origin — the faithful
+    /// counterpart of the VGA-plane frame from tools/vga_frame.py.
+    /// Glyph dispatch mirrors `0x36f9c`: space skips (black), the floor
+    /// shimmer code `0xf4` draws the animated floor tile at `frame`,
+    /// walls `0xdb` the wall tile; everything else goes through the
+    /// `[5194:0x24]` pic remap and blits as a sprite.
+    pub fn render_display_frame(
+        &self,
+        fb: &mut Framebuffer,
+        game: &crate::game::runtime::Game,
+        frame: usize,
+    ) {
+        use crate::game::map::{GameMap, Position};
+        use crate::game::mapgen::{FLOOR_TILE_FRAMES, WALL_TILE};
+        fb.clear(EGA_PALETTE[0]);
+        let (ox, oy) = game.display_origin;
+        for col in 0..self.layout.cols as i32 {
+            for row in 0..self.layout.rows as i32 {
+                let (wx, wy) = (ox as i32 + col, oy as i32 + row);
+                if !(0..100).contains(&wx) || !(0..50).contains(&wy) {
+                    continue;
+                }
+                let index = match GameMap::tile_index(Position {
+                    x: wx as u16,
+                    y: wy as u16,
+                }) {
+                    Some(index) => index,
+                    None => continue,
+                };
+                let glyph = game.map.aux_cells()[index].glyph;
+                if glyph == b' ' {
+                    continue;
+                }
+                let cxp = self.layout.origin_x + col * self.layout.tile_width as i32;
+                let cyp = self.layout.origin_y + row * self.layout.tile_height as i32;
+                match glyph {
+                    0xf4 => {
+                        if let Some(tile) = self.tiles.get(frame % FLOOR_TILE_FRAMES) {
+                            fb.blit_terrain(cxp, cyp, tile, &EGA_PALETTE);
+                        }
+                    }
+                    0xdb => {
+                        if let Some(tile) = self.tiles.get(WALL_TILE) {
+                            fb.blit_terrain(cxp, cyp, tile, &EGA_PALETTE);
+                        }
+                    }
+                    _ => {
+                        if let Some(sprite) = self.sprites.get(actor_pic_mask_index(glyph)) {
+                            blit_pic_sprite(fb, &self.layout, sprite, cxp, cyp);
+                        }
+                    }
+                }
+            }
+        }
+    }
+
     /// a sprite, then the HUD (HP / gems / status line).
     pub fn render(&self, fb: &mut Framebuffer) {
         let (ox, oy) = self.viewport_origin();

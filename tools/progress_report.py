@@ -69,7 +69,12 @@ def main():
         # 0x59e6) is EXACT vs the booted original over an 8-key script
         # (132 draws: kind/cell/glyph/order), suite green.
         ("blit-placement oracle vs booted original", True),
-        ("frame pixel-diff vs booted original", False),
+        # tools/vga_frame.py (write-mode-2 plane model over Unicorn) vs
+        # the port's render_display_frame (QMAJIK_RENDER_DISP): the full
+        # 25x16-cell viewport is PIXEL-EXACT (400/400 cells) at boot AND
+        # after the 4-key walk (tools/frame_diff.py) — caught the wrong
+        # sprite sheet (VGAPIC ships; the EGAPIC fallback was 16px tall).
+        ("frame pixel-diff vs booted original", True),
         # tools/audiolog_diff.py: the port's 21 sound-selector models vs
         # the REAL dispatch 0x3625:0x1249 called per selector under the
         # audio stubs — all 21 event-exact (alt/noise/tone/delay/silence

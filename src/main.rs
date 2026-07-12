@@ -852,6 +852,55 @@ fn run() -> Result<(), Box<dyn Error>> {
                     p.x, p.y, p.hit_points, game.rng.state(), actors.join(",")
                 );
             };
+            if let Ok(out) = std::env::var("QMAJIK_RENDER_DISP") {
+                // The pixel oracle's port side: seed the captured display
+                // grid + origins, optionally play keys through the display
+                // engine, then render the grid through the tileset —
+                // compared pixel-for-pixel against tools/vga_frame.py.
+                game.display_begin();
+                if disp_rows.len() == 100 {
+                    for x in 0..100usize {
+                        for y in 0..50usize {
+                            let w = disp_rows[x][y];
+                            let cell = &mut game.map.aux_cells_mut()[x * 50 + y];
+                            cell.glyph = (w & 0xff) as u8;
+                            cell.flags = (w >> 8) as u8;
+                        }
+                    }
+                }
+                if let Some((ox, oy, pox, poy)) = disp_origin {
+                    game.display_origin = (ox, oy);
+                    game.display_prev_origin = (pox, poy);
+                }
+                for key in keys.chars() {
+                    let (dx, dy) = match key {
+                        'h' => (-1, 0),
+                        'l' => (1, 0),
+                        'k' => (0, -1),
+                        'j' => (0, 1),
+                        'y' => (-1, -1),
+                        'u' => (1, -1),
+                        'b' => (-1, 1),
+                        'n' => (1, 1),
+                        _ => continue,
+                    };
+                    game.player_step(dx, dy);
+                    game.display_scroll_check(dx, dy);
+                    game.display_vision_sweep();
+                }
+                let frame: usize = std::env::var("QMAJIK_SHIMMER_FRAME")
+                    .ok()
+                    .and_then(|v| v.parse().ok())
+                    .unwrap_or(0);
+                let session =
+                    qmajik::game::session::Session::load("original/game/qmajik")?;
+                let (w, h) = session.screen_size();
+                let mut fb = Framebuffer::new(w, h);
+                session.render_display_frame(&mut fb, &game, frame);
+                write_rgba_png_file(&out, fb.width, fb.height, &fb.pixels)?;
+                println!("display frame written to {out}");
+                return Ok(());
+            }
             let draw_log = std::env::var("QMAJIK_DRAWLOG").is_ok();
             let drain_draws = |game: &mut qmajik::game::runtime::Game, turn: usize| {
                 for ev in std::mem::take(&mut game.display_draw_log) {
