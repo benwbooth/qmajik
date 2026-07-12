@@ -12462,6 +12462,40 @@ impl Game {
                     .map(|&(_, _, _, mag)| (index, mag as u16))
             })
             .collect();
+        // THE STINK CLOUDS (entry 0xaf: kind 0x8030 -> cb20 mag/3,
+        // draw-free): 'the stink makes you choke' / a visible monster
+        // ' is gasping and choking' (`0x50bb1`).
+        let stink_hits: Vec<(usize, u16)> = self
+            .actors
+            .iter()
+            .enumerate()
+            .filter(|(_, actor)| {
+                actor.hit_points >= 0 && actor.state_flags & ACTOR_STATE_INACTIVE == 0
+            })
+            .filter_map(|(index, actor)| {
+                self.tile_effects
+                    .iter()
+                    .find(|&&(x, y, kind, _)| {
+                        (x, y) == (actor.x, actor.y) && kind == 0x8030
+                    })
+                    .map(|&(_, _, _, mag)| (index, mag as u16))
+            })
+            .collect();
+        for (victim, mag) in stink_hits {
+            let dmg = (mag as i16 / 3).max(1);
+            self.actors[victim].hit_points -= dmg;
+            if victim == self.player {
+                self.queued_status_messages
+                    .push("the stink makes you choke".to_string());
+            } else if self.actor_visible_to_player(victim) {
+                let name = self.actor_display_name(victim);
+                self.queued_status_messages
+                    .push(format!("the {name} is gasping and choking"));
+            }
+            if self.actors[victim].hit_points < 0 && victim != self.player {
+                let _ = self.resolve_actor_death(self.player, victim);
+            }
+        }
         // THE ACID POOLS (entries 0x49/0x4b: tile records kind 0x802f,
         // per-turn cb19 — mag/2, draw-free): the player 'the acid burns
         // you'; a visible monster 'the {name} is burned by acid'
