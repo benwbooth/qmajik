@@ -343,11 +343,21 @@ pub fn item_descriptor_variant_count(kind: u8, variant: u8) -> u8 {
     count.min(u8::MAX as usize) as u8
 }
 
-/// General carried/placed item groups indexed by kind 1..=8. Index 0 stays empty
-/// here; death-remains group-0 data is exposed separately as
-/// [`DEATH_REMAINS_ITEM_DEFS`].
-pub const ITEM_GROUPS: [&[ItemDef]; 9] = [
-    &[],
+/// General carried/placed item groups indexed by kind 0..=9 (the original's
+/// `40ae:4187` far-ptr table has TEN groups). Group 0 record 0 is the
+/// death-remains row (also exposed as [`DEATH_REMAINS_ITEM_DEFS`]); group 9
+/// holds the map fixtures: fungi, plants, floor/wall records, DOORS (r4),
+/// down features (r5: downstairs..manhole cover), up features (r6), junk
+/// (r7), and rubble (r9) — dumped by `tools/dump_group9.py`.
+pub const ITEM_GROUPS: [&[ItemDef]; 10] = [
+    &[ItemDef {
+        glyph: 0x2c,
+        name: "corpse",
+        value: 0,
+        category: 0x4000,
+        use_kind: ItemUse::Eat,
+        combat_value: 0,
+    }],
     &[
         // kind 1
         ItemDef {
@@ -1059,6 +1069,18 @@ pub const ITEM_GROUPS: [&[ItemDef]; 9] = [
             use_kind: ItemUse::Misc,
             combat_value: 0,
         },
+    ],
+    &[
+        ItemDef { glyph: 0x2c, name: "ickey fungus", value: 0, category: 0x4000, use_kind: ItemUse::Eat, combat_value: 0 },
+        ItemDef { glyph: 0x3b, name: "cactus", value: 0, category: 0x4000, use_kind: ItemUse::Eat, combat_value: 0 },
+        ItemDef { glyph: 0xfa, name: "floor", value: 0, category: 0, use_kind: ItemUse::Misc, combat_value: 0 },
+        ItemDef { glyph: 0xdb, name: "wall", value: 0, category: 0, use_kind: ItemUse::Misc, combat_value: 0 },
+        ItemDef { glyph: 0xcd, name: "paneled door", value: 0, category: 0, use_kind: ItemUse::Misc, combat_value: 0 },
+        ItemDef { glyph: 0x3e, name: "downstairs", value: 0, category: 0, use_kind: ItemUse::Misc, combat_value: 0 },
+        ItemDef { glyph: 0x3c, name: "upstairs", value: 0, category: 0, use_kind: ItemUse::Misc, combat_value: 0 },
+        ItemDef { glyph: 0x3a, name: "broken stick", value: 0, category: 0, use_kind: ItemUse::Misc, combat_value: 0 },
+        ItemDef { glyph: 0xdb, name: "wall", value: 0, category: 0, use_kind: ItemUse::Misc, combat_value: 0 },
+        ItemDef { glyph: 0x82, name: "pile of rubble", value: 0, category: 0, use_kind: ItemUse::Misc, combat_value: 0 },
     ],
 ];
 

@@ -196,6 +196,7 @@ impl GameMap {
         }
         let word0_service_update =
             if map_tile_object_chain_head(&self.tile_cells[index], word0_table).is_some() {
+                crate::game::mapgen::purge_pending_drops_at(position.x, position.y);
                 clear_map_tile_object_chain(&mut self.tile_cells[index], word0_table)
             } else {
                 None

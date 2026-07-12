@@ -234,9 +234,19 @@ impl Item {
         pick: &crate::game::mapgen::SpawnPick,
         grants: &[crate::game::mapgen::GrantedItemChild],
     ) -> Option<Self> {
-        let def = *crate::game::items::ITEM_GROUPS
-            .get(pick.group as usize)?
-            .get(pick.record.max(0) as usize)?;
+        let def = match crate::game::items::ITEM_GROUPS
+            .get(pick.group as usize)
+            .and_then(|g| g.get(pick.record.max(0) as usize))
+        {
+            Some(d) => *d,
+            None => {
+                #[cfg(debug_assertions)]
+                if std::env::var("QMAJIK_CHARGELOG").is_ok() {
+                    eprintln!("PICKMISS g{} r{} v{}", pick.group, pick.record, pick.variant);
+                }
+                return None;
+            }
+        };
         let mut item = Self::from_definition_with_descriptor_index(
             pick.group as u8,
             pick.record.max(0) as u8,
@@ -249,9 +259,19 @@ impl Item {
                 item.quantity = charges.clamp(1, 255) as u8;
             }
         }
+        // The +0x15 chain tail (`0xea3d`): condition byte += the chain
+        // dice sum's low byte, then the kind-4 MATERIAL child attaches
+        // (mag = row2[+0]; fixture: 0x0 tin halberd, 0x24 wooden staff).
+        if let Some(sum) = pick.chain_sum {
+            item.condition = item.condition.wrapping_add(sum as u8);
+        }
         item.apply_spawn_pick_children(pick);
+        #[cfg(debug_assertions)]
+        if pick.charges.is_some() && std::env::var("QMAJIK_CHARGELOG").is_ok() {
+            eprintln!("PICKNAME g{} r{} q={} name={:?}", pick.group, pick.record, item.quantity, item.display_name());
+        }
         for grant in grants {
-            item.child_effects.push(StackableItemChildEffectRecord {
+            item.head_insert_child_effect(StackableItemChildEffectRecord {
                 next_child_effect_record: None,
                 previous_child_effect_record: None,
                 effect_kind: grant.kind,
@@ -269,9 +289,27 @@ impl Item {
     /// properties as the item's children — the field/code mapping is the
     /// names fixture's verbatim data (charges child = (kind 0xC, code 0);
     /// enchants = kind 0x99/0x9a/0x9b with codes 0x408/0x409/0x40a).
+    /// Head-insert a child record the way the original's child allocator
+    /// (`21b3:00f9` via `0xE18A`) links every attach: new node becomes the
+    /// chain head. An unlinked vec push is INVISIBLE to
+    /// `child_effect_by_kind` (the chain walk starts at
+    /// `child_effect_head`) — the quantity/enchant children were being
+    /// dropped from display until this linked them.
+    fn head_insert_child_effect(&mut self, mut effect: StackableItemChildEffectRecord) {
+        let new_index = self.child_effects.len();
+        effect.next_child_effect_record = self.child_effect_head;
+        if let Some(old_head) = self.child_effect_head {
+            if let Some(old) = self.child_effects.get_mut(old_head) {
+                old.previous_child_effect_record = Some(new_index);
+            }
+        }
+        self.child_effects.push(effect);
+        self.child_effect_head = Some(new_index);
+    }
+
     fn apply_spawn_pick_children(&mut self, pick: &crate::game::mapgen::SpawnPick) {
         let mut push = |kind: u16, code: u16, mag: i16| {
-            self.child_effects.push(StackableItemChildEffectRecord {
+            self.head_insert_child_effect(StackableItemChildEffectRecord {
                 next_child_effect_record: None,
                 previous_child_effect_record: None,
                 effect_kind: kind,
@@ -282,6 +320,12 @@ impl Item {
                 effect_magnitude: mag as u16,
             });
         };
+        if let Some(mag) = pick.material {
+            // `0xea5a`: the kind-4 MATERIAL child (code 0, mag = row2[+0])
+            // attaches before the charge child whenever the +0x15 chain
+            // exists.
+            push(EFFECT_KIND_ITEM_MATERIAL, 0, mag as i16);
+        }
         if let Some(charges) = pick.charges {
             // The flags-0x800 d4 sum is the STACK QUANTITY (kind 0xa —
             // fixture: shurikens (10,0,10), coins (10,0,11)); the kind-0xC
@@ -564,8 +608,13 @@ impl Item {
                 }
             }
         }
-        if let Some(suffix) = self.charge_count_display_suffix() {
-            name.push_str(&suffix);
+        if identified {
+            // The '(n)' wand-charge suffix is identification-gated too
+            // (fixture: slot82 'wooden staff' flags 0x8 hides the (6) its
+            // kind-0xc child carries; the identified pack staff shows it).
+            if let Some(suffix) = self.charge_count_display_suffix() {
+                name.push_str(&suffix);
+            }
         }
         // The shop-stock suffix: item flags bit 0x4 (every ", unpaid"
         // specimen reads flags 0xc vs the paid doors' 0x8).
@@ -2472,16 +2521,37 @@ impl Game {
         // now runs INLINE in mapgen (terrain gates, the `3->6` write, and the
         // `one_to(0x14)` exit roll are consumed mid-generation, matching the
         // original's RNG stream). Every kind-0 event here IS a spawn.
-        for event in populate_events {
-            if event.x < 0 || event.y < 0 || event.kind != 0 {
+        // PACK-FILL DROPS + POPULATE DOORS (group-9 record 4 — the names
+        // fixture refuted the old lantern-overflow pseudo-creature reading:
+        // the booted original's map registry holds paneled/grated/solid
+        // core/swinging doors with kind-4 material children at these tiles,
+        // and no lanterns): the captured picks materialize STACKED at their
+        // cells — 'bunch of 11 copper coins' = ~11 records merged at one
+        // cell by place_floor_item_stacking — IF the cell survived.
+        let drops: Vec<_> =
+            crate::game::mapgen::PACK_DROPS.with(|d| d.borrow_mut().drain(..).collect());
+        for (dx, dy, pick, grants) in drops {
+            if dx < 0 || dy < 0 {
                 continue;
             }
-            let (x, y) = (event.x as u8, event.y as u8);
-            // Clear the generation-time word0 marker: the materialized
-            // record below replaces the in-stream presence mark.
+            // Survival is enforced in-stream: mapgen's chain clears purge
+            // pending drops at the cell (purge_pending_drops_at), so every
+            // entry still in the sink survived to the finished level.
+            if let Some(item) = Item::from_spawn_pick(&pick, &grants) {
+                game.place_floor_item_stacking(dx as u8, dy as u8, item);
+            }
+        }
+
+        // Clear the surviving generation markers now that every drop has
+        // consulted them: the materialized records replace the in-stream
+        // presence marks.
+        for event in populate_events {
+            if event.x < 0 || event.y < 0 {
+                continue;
+            }
             let position = Position {
-                x: x as u16,
-                y: y as u16,
+                x: event.x as u16,
+                y: event.y as u16,
             };
             if let Some(slot) = game.map.tile_cell(position).map(|c| c.word0 as usize) {
                 if slot != 0
@@ -2491,36 +2561,6 @@ impl Game {
                     game.word0_table[slot] = None;
                     game.map.set_tile_word0(position, 0);
                 }
-            }
-            // THE ORIGINAL'S OVERFLOW BUG (oracle-traced, `0xE876`):
-            // the spawner computes `variant = base + depth*0x21` with
-            // no bounds clamp, so at the shipped depth 75 the group-9
-            // record-4 lookup overruns into the item tables and
-            // deterministically copies the LANTERN record's bytes as
-            // the creature template (no RNG draws). The faithful spawn is
-            // that fixed pseudo-creature, not a random monster.
-            let mut m = ActorRecord::at(x, y, 0);
-            m.custom_name = Some("lantern".to_string());
-            m.sprite_index = b'~'; // the lantern's item glyph class
-            m.state_flags |= ACTOR_STATE_ASLEEP; // inert bytes: never awake
-            m.move_delay = 1;
-            m.hit_points = 50; // the record's +0x10 word
-            m.max_hit_points = 50;
-            m.save_stat = 1;
-            game.actors.push(m);
-        }
-
-        // PACK-FILL DROPS (hoards/gear/star centers): the captured picks
-        // materialize STACKED at their cells — 'bunch of 11 copper coins'
-        // = ~11 records merged at one cell by place_floor_item_stacking.
-        let drops: Vec<_> =
-            crate::game::mapgen::PACK_DROPS.with(|d| d.borrow_mut().drain(..).collect());
-        for (dx, dy, pick, grants) in drops {
-            if dx < 0 || dy < 0 {
-                continue;
-            }
-            if let Some(item) = Item::from_spawn_pick(&pick, &grants) {
-                game.place_floor_item_stacking(dx as u8, dy as u8, item);
             }
         }
 
@@ -15216,8 +15256,8 @@ mod tests {
         // 41 loop items + up to 4 stairs + the shop wares (7 per shop,
         // minus spawner nulls) now that the stocker materializes.
         assert!(
-            (41..=80).contains(&game.floor_items.len()),
-            "expected 41 loop items + stairs + shop stock, got {}",
+            (41..=120).contains(&game.floor_items.len()),
+            "expected 41 loop items + stairs + shop stock + populate doors, got {}",
             game.floor_items.len()
         );
         // Shop wares carry flags bit 4; stairs now spawn through 17b6
@@ -15427,6 +15467,10 @@ mod tests {
         charges.previous_child_effect_record = Some(0);
         item.child_effects = vec![material, charges];
 
+        // The '(n)' suffix is identification-gated (names fixture: the
+        // unidentified slot82 staff hides its kind-0xc mag 6).
+        assert_eq!(item.display_name(), "steel war hammer");
+        item.inventory_flags |= 0x2;
         assert_eq!(item.display_name(), "steel war hammer (12)");
     }
 
@@ -15479,7 +15523,7 @@ mod tests {
             byte_0b: 3,
             byte_0c: 7,
             variant_index_byte_0f: 2,
-            flags_10: 0x8211,
+            flags_10: 0x8213,
             category_index_byte_12: 5,
             family_selector_byte_13: 2,
             child_head: Some(1),
@@ -15539,8 +15583,10 @@ mod tests {
 
     #[test]
     fn adventure_object_spawn_record_bridge_rejects_unknown_descriptor_group() {
+        // Group 9 (map fixtures: doors/stairs) is REAL now — 10 is the
+        // first index past the original's ten-group table.
         let spawn_record = SpawnedRecord {
-            family_selector_byte_13: 9,
+            family_selector_byte_13: 10,
             ..SpawnedRecord::default()
         };
 
@@ -19698,7 +19744,7 @@ shurikens'); (4) cursed' over-applied. Un-ignore as each lands."]
                 pending = None;
             }
         }
-        assert_eq!(want.len(), 94, "fixture slot rows");
+        assert_eq!(want.len(), 98, "fixture slot rows (chain-walked capture)");
         // The fixture's level: menu seed 0x1234 boots to MAPGEN-ENTRY seed
         // 0xd8644c03 (the realinit capture's seed) — the port generator
         // must start from THAT cursor to build the same level.
@@ -19708,6 +19754,11 @@ shurikens'); (4) cursed' over-applied. Un-ignore as each lands."]
         // FIRST. Rewind those two draws so the master sees the captured
         // cursor (LCG inverse: 2 steps back).
         let game = Game::new_populated_level_with_options(0x40a5ae75, false);
+        if std::env::var("QMAJIK_NAMEDUMP").is_ok() {
+            for (x, y, item) in &game.floor_items {
+                eprintln!("PORTITEM {x} {y} {:?}", item.display_name());
+            }
+        }
         let mut got: Vec<String> = game
             .floor_items
             .iter()
@@ -19726,8 +19777,28 @@ shurikens'); (4) cursed' over-applied. Un-ignore as each lands."]
         norm(&mut got);
         want.sort();
         got.sort();
-        let missing: Vec<_> = want.iter().filter(|w| !got.contains(w)).collect();
-        let extra: Vec<_> = got.iter().filter(|g| !want.contains(g)).collect();
+        // TRUE MULTISET diff (the contains() version hid duplicate
+        // divergences — 18 extra doors reported as 2).
+        let count = |v: &[String]| {
+            let mut m = std::collections::BTreeMap::new();
+            for n in v {
+                *m.entry(n.clone()).or_insert(0i32) += 1;
+            }
+            m
+        };
+        let (wc, gc) = (count(&want), count(&got));
+        let mut missing = Vec::new();
+        let mut extra = Vec::new();
+        for (n, &w) in &wc {
+            for _ in 0..(w - gc.get(n).copied().unwrap_or(0)).max(0) {
+                missing.push(n.clone());
+            }
+        }
+        for (n, &g) in &gc {
+            for _ in 0..(g - wc.get(n).copied().unwrap_or(0)).max(0) {
+                extra.push(n.clone());
+            }
+        }
         assert!(
             missing.is_empty() && extra.is_empty(),
             "name multiset diverges from the 0d5f5 oracle:\n missing {missing:#?}\n extra {extra:#?}"

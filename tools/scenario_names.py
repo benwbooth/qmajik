@@ -79,9 +79,15 @@ for x in range(100):
         if s:
             slots.add(s)
 for slot in sorted(slots):
+    # Walk the FULL sibling chain (next ptr at +0x0) — cells CHAIN records
+    # (the 0af5:1e4d attach head-inserts); the first fixture capture only
+    # took chain heads and undercounted stacks/chained wares.
     rec = far(tab + slot * 4)
-    if rec:
+    hops = 0
+    while 0 < rec < 0x100000 - 0x20 and hops < 24:
+        hops += 1
         rows.append(item_row(rec, f"slot{slot}"))
+        rec = far(rec)
 
 json.dump(rows, open(sys.argv[2], "w"), indent=1)
 print(f"{len(rows)} item names captured")

@@ -267,12 +267,20 @@ fn populate_tile(
         // faithful for other depths). Both variants spawn.
         let _variant_roll = rng.one_to(0x14);
     }
-    if spawn_17b6_draws(rng, 9, 4, depth as i16) {
+    let (placed_ok, pick, grants) = spawn_17b6_pick(rng, 9, 4, -1, depth as i16);
+    if placed_ok {
         // `0xd1a5..0xd1b5`: a nonzero record is PLACED on the tile through
         // the object attach (`0af5:1e4d`) — the cell's word0 slot goes live
         // and the walk's teleport rejection (`0x9212..0x922c`) sees it.
+        // Group-9 record 4 = the DOOR row (variants paneled/grated/solid
+        // core/swinging + the kind-4 material child) — the names fixture
+        // shows the real records; the old lantern-overflow reading of this
+        // spawn was wrong.
         mark_generation_object(map, word0_table, x, y);
         populate.push(PopulateEvent { x, y, kind: 0 });
+        if let Some(pick) = pick {
+            PACK_DROPS.with(|d| d.borrow_mut().push((x, y, pick, grants)));
+        }
     }
 }
 
@@ -342,6 +350,18 @@ fn mark_generation_object(map: &mut GameMap, word0_table: &mut [Option<usize>], 
         word0_table[free] = Some(GENERATION_OBJECT_MARKER);
         map.set_tile_word0(position, free as u16);
     }
+}
+
+/// Generation-time record DESTRUCTION: when a carve/normalize clears a
+/// cell's object chain (`0xb9b3` / `0af5:0afe`), every record attached
+/// there SO FAR dies with it — purge the pending drop sink at the cell.
+/// Records attached after the clear (later sink entries) survive; this
+/// keeps the sink time-faithful to the original's in-stream attach order.
+pub(crate) fn purge_pending_drops_at(x: u16, y: u16) {
+    PACK_DROPS.with(|d| {
+        d.borrow_mut()
+            .retain(|(dx, dy, _, _)| *dx != x as i16 || *dy != y as i16)
+    });
 }
 
 /// The runtime-built descriptor tables `[40ae:group*4 + 0x4187]` (and every
@@ -437,6 +457,13 @@ pub struct SpawnPick {
     pub dice_sum: i32,
     /// `0xea60`: the charge roll_sum (flags&0xff draws of d4).
     pub charges: Option<i32>,
+    /// `0xea3d`: `add [item+0xa], al` — the +0x15 chain dice sum's LOW
+    /// BYTE adds to the item condition byte.
+    pub chain_sum: Option<i32>,
+    /// `0xea4f..0xea5a`: the kind-4 MATERIAL child attach
+    /// `0xe18a(item, 4, 0, row2[+0], 0, 0)` — mag is the word at the
+    /// chain row2 base (`40ae:(entry<<4)+0xa`).
+    pub material: Option<u16>,
     /// `0xeac1`: kind-0x9b enchant magnitude (one_to(level/4)).
     pub enchant_9b: Option<i16>,
     /// `0xeb2c`: kind-0x99 magnitude ((one_to(3) + level/3) * 2).
@@ -569,15 +596,24 @@ fn spawn_17b6_body(
         let row2 = 0x40AE0 + ((entry << 4) & 0xFFFF) + 0xA;
         let n = mem.r16(row2 + 0x8);
         let sides = mem.r16(row2 + 0xA);
+        let mut sum = mem.r16(row2 + 0xC) as i32;
         if sides != 0 {
             for _ in 0..n.min(64) {
-                let _ = rng.one_to(sides);
+                sum += rng.one_to(sides) as i32;
             }
+        }
+        if let Some(pk) = pick.as_mut() {
+            pk.chain_sum = Some(sum);
+            pk.material = Some(mem.r16(row2));
         }
     }
     if flags_1f & 0x800 != 0 {
         // `0xea60..0xea9b`: the charge roll_sum(0, flags&0xff, 4) feeding
         // the kind-0xa attach — count draws of one_to(4).
+        #[cfg(debug_assertions)]
+        if std::env::var("QMAJIK_CHARGELOG").is_ok() {
+            eprintln!("CHARGE g{group} r{record} flags={flags_1f:#x} n={}", flags_1f & 0xFF);
+        }
         let n = flags_1f & 0xFF;
         let mut charges = 0i32;
         for _ in 0..n.min(64) {
@@ -992,6 +1028,7 @@ fn set_floor_material(
         let tile = &mut map.tile_cells_mut()[index];
         if map_tile_object_chain_head(tile, word0_table).is_some() {
             let _ = clear_map_tile_object_chain(tile, word0_table);
+            purge_pending_drops_at(pos.x, pos.y);
         }
     }
     if was_floor {

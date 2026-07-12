@@ -6,7 +6,16 @@
 //! descriptor row's `+0x00` far pointer.
 
 pub(super) const ITEM_DESCRIPTOR_NAMES: &[&[&[&str]]] = &[
-    &[],
+    &[&[
+        "corpse",
+        "bloody stump",
+        "rotted corpse",
+        "eyeball",
+        "ripped up arm",
+        "monster leg",
+        "torn up monster part",
+        "burnt monster tail",
+    ]],
     &[
         &[
             "jeweled ring",
@@ -478,4 +487,17 @@ pub(super) const ITEM_DESCRIPTOR_NAMES: &[&[&[&str]]] = &[
         ],
     ],
     &[&["trap", "trap"]],
+    // group 9: map fixtures (tools/dump_group9.py, table flat 0x44BAC)
+    &[
+        &["ickey fungus", "blue fungus", "grey fungus", "spotted fungus", "yellow fungus"],
+        &["cactus", "palmtree fragment", "branch of leaves", "peyote button", "sprig of poison ivy", "jimsonweed"],
+        &["floor", "room floor"],
+        &["wall", "boundry wall", "low wall"],
+        &["paneled door", "grated door", "solid core door", "swinging door"],
+        &["downstairs", "winding staircase down", "tunnel down", "manhole cover"],
+        &["upstairs", "winding staircase up", "tunnel up", "manhole cover"],
+        &["broken stick", "filthy rag", "empty bag", "beer can", "pile of coffee grounds", "cigarette butt", "dusty bone", "broken crockery", "pile of garbage", "yellow snowball"],
+        &["wall", "boundry wall", "low wall"],
+        &["pile of rubble", "pile of bricks"],
+    ],
 ];
