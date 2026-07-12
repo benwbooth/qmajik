@@ -4398,6 +4398,12 @@ GEN_GATES = {
     ("tile object far ptr present", 0x095ab): ("pred", 0x9601, "esbxd", 0x0, 3, "raw", ("off", "seg")),
     ("tile effect far ptr present", 0x23e74): ("pred", 0x23EB9, "esbxd", 0x0, 3, "raw", ("off", "seg")),
     ("far ptr nonzero", 0x0d25c): ("pred", 0xD2F3, "esbxd", 0x0, 3, "raw", ("off", "seg")),
+    # Player-pair compares (stop at the seg cmp; pl4 injects both pairs).
+    ("actor is current player", 0x13bf1): ("pred", 0x13C41, "pl4", 0x6, 4, "raw", ("a_off", "a_seg", "p_off", "p_seg")),
+    ("actor is current player", 0x227ac): ("pred", 0x227D5, "pl4", 0x6, 4, "raw", ("a_off", "a_seg", "p_off", "p_seg")),
+    ("actor is current player", 0x25263): ("pred", 0x252A9, "pl4", 0x6, 4, "raw", ("a_off", "a_seg", "p_off", "p_seg")),
+    ("actor is current player", 0x31034): ("pred", 0x31084, "pl4", 0x6, 4, "raw", ("a_off", "a_seg", "p_off", "p_seg")),
+    ("actor is current player", 0x2e406): ("pred", 0x2E44B, "pl4", 0xa, 4, "raw", ("a_off", "a_seg", "p_off", "p_seg")),
 }
 
 _GEN_CAL = {}
@@ -4465,6 +4471,18 @@ def gen_gate_original(fam, entry, model_fn, sample_gen):
             bp = orc.reg(UC_X86_REG_BP)
             orc.w16(base + ((bp + oparg) & 0xFFFF), lo & 0xFFFF)
             orc.w16(base + ((bp + oparg + 2) & 0xFFFF), hi & 0xFFFF)
+        elif opk == "pl4":
+            # Player-pair compare `mov dx,[0x145]; mov ax,[0x143]; cmp
+            # dx,[bp+o+2]; jnz; cmp ax,[bp+o]`: inject the stack pair and
+            # override the just-loaded player pair in DX:AX.
+            from unicorn.x86_const import UC_X86_REG_DX, UC_X86_REG_SS, UC_X86_REG_BP
+            a_off, a_seg, p_off, p_seg = value
+            base = orc.reg(UC_X86_REG_SS) * 16
+            bp = orc.reg(UC_X86_REG_BP)
+            orc.w16(base + ((bp + oparg) & 0xFFFF), a_off & 0xFFFF)
+            orc.w16(base + ((bp + oparg + 2) & 0xFFFF), a_seg & 0xFFFF)
+            orc.uc.reg_write(UC_X86_REG_AX, p_off & 0xFFFF)
+            orc.uc.reg_write(UC_X86_REG_DX, p_seg & 0xFFFF)
         elif opk == "esbxd":
             # Far-pointer pair in a record: words at ES:BX+oparg / +2.
             lo, hi = value
@@ -6039,6 +6057,17 @@ def class5_gen(lcg):
 def class5_original(orc, inp):
     del orc
     return [1 if (inp["class_byte"] & 0xFF) == 5 else 0]
+
+
+def player_match_seg_gen(lcg):
+    # Pair-compare gate sites branch twice (seg then off); keeping the
+    # non-match samples seg-differing gives a single no-match path so the
+    # two-PC classifier applies (the off-only-differs variant is covered
+    # by the port unit tests).
+    a_off = lcg.range(0, 0x200)
+    if lcg.range(0, 2) == 0:
+        return {"a_off": a_off, "a_seg": 0x4057, "p_off": a_off, "p_seg": 0x2b3c}
+    return {"a_off": a_off, "a_seg": 0x4057, "p_off": a_off, "p_seg": 0x4057}
 
 
 def far_off_gen(lcg):
@@ -11892,15 +11921,14 @@ DESCRIPTORS = [
     {
         "name": "actor is current player (0x13bf1)",
         "port_fn": "actor_is_current_player",
-        "gen": player_match_gen,
+        "gen": player_match_seg_gen,
         "port_args": lambda inp: [
             inp["a_off"] & 0xFFFF,
             inp["a_seg"] & 0xFFFF,
             inp["p_off"] & 0xFFFF,
             inp["p_seg"] & 0xFFFF,
         ],
-        "run_original": player_match_original,
-        "model": True,
+        "run_original": gen_gate_original("actor is current player", 0x13bf1, player_match_original, player_match_seg_gen),
     },
     {
         "name": "actor is current player (0x1aee2)",
@@ -11956,15 +11984,14 @@ DESCRIPTORS = [
     {
         "name": "actor is current player (0x227ac)",
         "port_fn": "actor_is_current_player",
-        "gen": player_match_gen,
+        "gen": player_match_seg_gen,
         "port_args": lambda inp: [
             inp["a_off"] & 0xFFFF,
             inp["a_seg"] & 0xFFFF,
             inp["p_off"] & 0xFFFF,
             inp["p_seg"] & 0xFFFF,
         ],
-        "run_original": player_match_original,
-        "model": True,
+        "run_original": gen_gate_original("actor is current player", 0x227ac, player_match_original, player_match_seg_gen),
     },
     {
         "name": "terrain code is two (0x2354d)",
@@ -11988,15 +12015,14 @@ DESCRIPTORS = [
     {
         "name": "actor is current player (0x25263)",
         "port_fn": "actor_is_current_player",
-        "gen": player_match_gen,
+        "gen": player_match_seg_gen,
         "port_args": lambda inp: [
             inp["a_off"] & 0xFFFF,
             inp["a_seg"] & 0xFFFF,
             inp["p_off"] & 0xFFFF,
             inp["p_seg"] & 0xFFFF,
         ],
-        "run_original": player_match_original,
-        "model": True,
+        "run_original": gen_gate_original("actor is current player", 0x25263, player_match_original, player_match_seg_gen),
     },
     {
         "name": "actor is current player (0x25826)",
@@ -12283,15 +12309,14 @@ DESCRIPTORS = [
     {
         "name": "actor is current player (0x31034)",
         "port_fn": "actor_is_current_player",
-        "gen": player_match_gen,
+        "gen": player_match_seg_gen,
         "port_args": lambda inp: [
             inp["a_off"] & 0xFFFF,
             inp["a_seg"] & 0xFFFF,
             inp["p_off"] & 0xFFFF,
             inp["p_seg"] & 0xFFFF,
         ],
-        "run_original": player_match_original,
-        "model": True,
+        "run_original": gen_gate_original("actor is current player", 0x31034, player_match_original, player_match_seg_gen),
     },
     {
         "name": "far ptr nonzero (0x32447)",
@@ -12398,15 +12423,14 @@ DESCRIPTORS = [
     {
         "name": "actor is current player (0x2e406)",
         "port_fn": "actor_is_current_player",
-        "gen": player_match_gen,
+        "gen": player_match_seg_gen,
         "port_args": lambda inp: [
             inp["a_off"] & 0xFFFF,
             inp["a_seg"] & 0xFFFF,
             inp["p_off"] & 0xFFFF,
             inp["p_seg"] & 0xFFFF,
         ],
-        "run_original": player_match_original,
-        "model": True,
+        "run_original": gen_gate_original("actor is current player", 0x2e406, player_match_original, player_match_seg_gen),
     },
     {
         "name": "actor flag2d bit2 (0x2e406)",
