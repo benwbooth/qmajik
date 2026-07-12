@@ -3085,6 +3085,22 @@ impl Game {
             spawned += 1;
         }
 
+        // SECOND PACK_DROPS DRAIN: the completion hoards fire DURING the
+        // monster phase (0xFF70, the last mate's spawn) — after new_level's
+        // drain — so their picks sit in the sink here. The names fixture's
+        // slot order confirms: the hoard items (slots 89/90) precede the
+        // fixed stairs (91-94).
+        let hoard_drops: Vec<_> =
+            crate::game::mapgen::PACK_DROPS.with(|d| d.borrow_mut().drain(..).collect());
+        for (dx, dy, pick, grants) in hoard_drops {
+            if dx < 0 || dy < 0 {
+                continue;
+            }
+            if let Some(item) = Item::from_spawn_pick(&pick, &grants) {
+                game.place_floor_item_stacking(dx as u8, dy as u8, item);
+            }
+        }
+
         // FIXED FEATURES — `0xa6d9` places 4 kind-9 objects (2 upstairs variant 6,
         // 2 downstairs variant 5) at random tiles. Decorative on this single fixed
         // level (there is no descent), but faithful to the level layout.
@@ -19707,11 +19723,6 @@ mod es_check {
         );
     }
     #[test]
-    #[ignore = "the acceptance differ works and exposes FOUR deeper gaps \
-beyond the name arms: (1) port grant-card mags uniformly 30 (clamped-level \
-model) vs the oracle's rolled 24..29; (2) floor-item SET drift vs the \
-registry; (3) quantity names include counts ('bunch of 10 steel \
-shurikens'); (4) cursed' over-applied. Un-ignore as each lands."]
     fn floor_item_names_match_0d5f5_oracle() {
         // The name-builder totality acceptance: the ORIGINAL's composed
         // name for every map-registry item (0d01:05e5 called in-state,
