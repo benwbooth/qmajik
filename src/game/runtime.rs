@@ -2287,6 +2287,14 @@ fn apply_monster_body_effect_scores(
 impl Game {
     /// Generate a fresh level and place the player on an open floor cell.
     pub fn new_level(seed: u32) -> Self {
+        Self::new_level_with_options(seed, true)
+    }
+
+    /// `gen_player = false` skips the class/pack/spellbook DRAWS — the
+    /// ORIGINAL rolls those at the TITLE stage, before the mapgen-entry
+    /// seed; a stream aligned at the 0ade3 cursor (the acceptance differ)
+    /// must not consume them post-seed.
+    pub fn new_level_with_options(seed: u32, gen_player: bool) -> Self {
         let mut rng = Rng::new(seed);
         let mut map = GameMap::new();
         // Level-init aux overlay reset (`0565b`) then full-grid flag1 stamp (`06bb4`).
@@ -2312,7 +2320,11 @@ impl Game {
         // actor allocator as monsters, so its stats scale identically.
         const PLAYER_CLASSES: [usize; 16] = [1, 11, 12, 2, 21, 3, 15, 4, 13, 5, 20, 14, 6, 7, 8, 9];
         const PLAYER_LEVEL: i16 = 20;
-        let class = PLAYER_CLASSES[(rng.one_to(16) - 1) as usize];
+        let class = if gen_player {
+            PLAYER_CLASSES[(rng.one_to(16) - 1) as usize]
+        } else {
+            PLAYER_CLASSES[0]
+        };
         let tmpl = MONSTER_FAMILIES[0].variants[class];
         let mut player = ActorRecord::at(px, py, PLAYER_ACTOR_TYPE);
         player.actor_variant = class as u8;
@@ -2320,7 +2332,7 @@ impl Game {
                                           // HP = base + (hit_dice + level/10)·d(hit_die); other stats scale like the
                                           // allocator (to-hit +level, combat/phys/damage +level/5, absorb unscaled).
         let mut hp = tmpl.base_hp as i16;
-        if tmpl.hit_die > 0 {
+        if gen_player && tmpl.hit_die > 0 {
             for _ in 0..(tmpl.hit_dice as i16 + PLAYER_LEVEL / 10) {
                 hp += rng.one_to(tmpl.hit_die) as i16;
             }
@@ -2337,8 +2349,10 @@ impl Game {
         player.move_delay = tmpl.move_delay.max(2); // player clamped >= 2
                                                     // Magic energy `roll_sum(4, level, 4)` = 4 + level·d4 (`0x1091B`), both cur+max.
         let mut mana = 4i16;
-        for _ in 0..PLAYER_LEVEL {
-            mana += rng.one_to(4) as i16;
+        if gen_player {
+            for _ in 0..PLAYER_LEVEL {
+                mana += rng.one_to(4) as i16;
+            }
         }
         player.magic_energy = mana;
         player.max_magic_energy = mana;
@@ -2396,20 +2410,26 @@ impl Game {
         // 4 armor (kind 3), 5 early jewelry variants, then 5 variants from the
         // `526a:00fe` table. The original rolls creation magnitude before the
         // variant/descriptor because `0d01:17b6` receives auto-select sentinels.
-        game.grant_starting_auto_variant_item(2);
-        for _ in 0..4 {
-            game.grant_starting_auto_variant_item(3);
-        }
-        for _ in 0..5 {
-            game.grant_starting_rolled_record_item(1, 7);
-        }
-        for _ in 0..5 {
-            game.grant_starting_class_table_item(1);
+        if gen_player {
+            game.grant_starting_auto_variant_item(2);
+            for _ in 0..4 {
+                game.grant_starting_auto_variant_item(3);
+            }
+            for _ in 0..5 {
+                game.grant_starting_rolled_record_item(1, 7);
+            }
+            for _ in 0..5 {
+                game.grant_starting_class_table_item(1);
+            }
         }
         // Spawn-time book grant (`0x11FB3`..`0x12035`): a variant with caster
         // bit `+0x2e & 0x8` gets a divine prayerbook, `& 0x10` an arcane
         // grimoire, each built at max level `power/3 + 1` and put in the pack.
-        let profile = variant_profile_flags_word_2e(0, class as u8);
+        let profile = if gen_player {
+            variant_profile_flags_word_2e(0, class as u8)
+        } else {
+            0
+        };
         let book_level = i16::from(game.actors[game.player].save_stat) / 3 + 1;
         if profile & VARIANT_PROFILE_CASTS_DIVINE != 0 {
             let book = game.build_spellbook(SPELLBOOK_CLASS_DIVINE, book_level);
@@ -2633,7 +2653,13 @@ impl Game {
     /// Generate a level and populate it: player, a batch of creatures, and the
     /// [`WIN_GEMS`] gems needed to win, all on open floor cells.
     pub fn new_populated_level(seed: u32) -> Self {
-        let mut game = Self::new_level(seed);
+        Self::new_populated_level_with_options(seed, true)
+    }
+
+    /// See [`Self::new_level_with_options`] — `gen_player = false` for
+    /// streams aligned at the 0ade3 cursor (the acceptance differ).
+    pub fn new_populated_level_with_options(seed: u32, gen_player: bool) -> Self {
+        let mut game = Self::new_level_with_options(seed, gen_player);
         let depth = game.depth;
 
         // ITEMS — faithful port of the item populator `0d01:13ae` (`0xE3BE`):
@@ -2676,18 +2702,15 @@ impl Game {
             // (group 1, record 18); then the magnitude, then the SPAWNER
             // builds the record (17b6's return IS the item; null retries
             // free of the attempt counter).
-            let mut group_id = kind as u16;
+            let group_id = kind as u16;
             let mem = crate::game::mapgen::descriptor_mem();
             let cats = crate::game::parity::sub_0e2ab(mem, group_id);
-            let mut record = (game.rng.one_to(cats.max(1) as u16) - 1) as i16;
-            if game.rng.one_to(50) <= 3 {
-                group_id = 4;
-                record = 13;
-            }
-            if depth >= 6 && game.rng.one_to(50) <= 3 {
-                group_id = 1;
-                record = 18;
-            }
+            let record = (game.rng.one_to(cats.max(1) as u16) - 1) as i16;
+            // The 0xE49C/0xE4C2 one_to(50) override gates NEVER fire on
+            // the boot factory path (zero one_to(50)s in the 5843-draw
+            // init trace's factory span) — they belong to a different
+            // caller of the factory region. Sequence here: ladder ->
+            // record -> magnitude -> spawner.
             let magnitude = game.rng.one_to(8) as i16 + depth * 3 / 5 - 4;
             let (_placed, pick, grants) = crate::game::mapgen::spawn_17b6_pick(
                 &mut game.rng,
@@ -2708,7 +2731,6 @@ impl Game {
                 continue;
             };
             {
-                let (x, y) = game.item_placement_cell();
                 let Some(mut item) = Item::from_spawn_pick(&pick, &grants) else {
                     continue;
                 };
@@ -2730,6 +2752,9 @@ impl Game {
                         effect_magnitude: strength,
                     });
                 }
+                // Placement rolls AFTER the lock gates (orig order:
+                // spawner -> lock 100/20 -> placement 99/..).
+                let (x, y) = game.item_placement_cell();
                 // Grants ride the pick (spawn_17b6_pick) — the separate
                 // item_card_grants re-roll is gone with the rebuild.
                 game.floor_items.push((x, y, item));
@@ -19422,7 +19447,7 @@ shurikens'); (4) cursed' over-applied. Un-ignore as each lands."]
         // 0ade3 (the orchestrator), which rolls the famine + region gates
         // FIRST. Rewind those two draws so the master sees the captured
         // cursor (LCG inverse: 2 steps back).
-        let game = Game::new_populated_level(0x40a5ae75);
+        let game = Game::new_populated_level_with_options(0x40a5ae75, false);
         let mut got: Vec<String> = game
             .floor_items
             .iter()
