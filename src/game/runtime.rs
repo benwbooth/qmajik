@@ -2689,7 +2689,12 @@ impl Game {
             _ => 75,
         };
         let item_attempts = (depth * 8 + 10).min(41);
-        for _ in 0..item_attempts {
+        // `0xE518`: a spawner-null DECREMENTS the attempt counter — nulls
+        // are free retries; the loop runs until item_attempts PLACEMENTS.
+        let mut placed_count = 0;
+        let mut guard = 0;
+        while placed_count < item_attempts && guard < 4096 {
+            guard += 1;
             let kind: u8 = if game.rng.one_to(100) as i16 >= threshold {
                 let r = game.rng.one_to(6);
                 if r == 1 {
@@ -2734,6 +2739,7 @@ impl Game {
             let Some(pick) = pick else {
                 continue;
             };
+            placed_count += 1;
             let Some(def) = ITEM_GROUPS
                 .get(pick.group as usize)
                 .and_then(|g| g.get(pick.record.max(0) as usize))
@@ -2773,15 +2779,16 @@ impl Game {
         // FIXED FEATURES — `0xa6d9` places 4 kind-9 objects (2 upstairs variant 6,
         // 2 downstairs variant 5) at random tiles. Decorative on this single fixed
         // level (there is no descent), but faithful to the level layout.
-        for (glyph, name) in [
-            (b'<', "upstairs"),
-            (b'<', "upstairs"),
-            (b'>', "downstairs"),
-            (b'>', "downstairs"),
-        ] {
-            if let Some((x, y)) = game.random_open_cell() {
-                game.floor_items
-                    .push((x, y, Item::plain(9, 0, glyph, name, 0)));
+        // Byte-read 0xA6E9..0xA6F8: each stair goes THROUGH THE SPAWNER —
+        // 17b6(group 9, record 6 upstairs / 5 downstairs, -1, depth) — the
+        // census's four level-75 fixed-feature calls (rets 0xa6fd..0xa77e).
+        for record in [6i16, 6, 5, 5] {
+            let (_placed, pick, grants) =
+                crate::game::mapgen::spawn_17b6_pick(&mut game.rng, 9, record, -1, depth);
+            if let (Some(pick), Some((x, y))) = (pick, game.random_open_cell()) {
+                if let Some(item) = Item::from_spawn_pick(&pick, &grants) {
+                    game.floor_items.push((x, y, item));
+                }
             }
         }
 
@@ -14857,7 +14864,13 @@ mod tests {
         // task-#22 refinements are the stacking distribution and the
         // depth>6 spawner-delegation rolls.
         let game = Game::new_populated_level(0x1234);
-        assert_eq!(game.floor_items.len(), 45, "41 loop items + 4 stairs");
+        // The byte-read loop places 41 items (nulls retry free, `0xE518`);
+        // stairs also spawn through 17b6 and may null — allow 41..=45.
+        assert!(
+            (41..=45).contains(&game.floor_items.len()),
+            "expected 41 loop items + up to 4 stairs, got {}",
+            game.floor_items.len()
+        );
         let loop_items = game
             .floor_items
             .iter()
