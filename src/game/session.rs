@@ -73,6 +73,9 @@ pub enum Stage {
     /// The get command's `How many? [0 - %d] ` typed-count line
     /// (`0x3A270`, composer 3f4a:43) for stacked pack items.
     GetQuantity { index: usize, max: u16, typed: u16 },
+    /// The cast command's `Cast at what level? [%d - %d]` typed-count
+    /// line (`0x4bb4b`) — fires when the spellcast default option is OFF.
+    CastLevel { inventory: usize, page: usize, spell: usize, max: i16, typed: i16 },
     /// The `name` command's typed-entry line (`name what? `).
     NameEntry,
     /// End screen after the player quits or dies.
@@ -832,6 +835,20 @@ impl Session {
                 page,
                 spell,
             } => {
+                if !self.opt_spellcast_default {
+                    // `0x4bb4b`: the level question precedes the cast when
+                    // the spellcast default is OFF.
+                    let max = i16::from(self.game.actors[self.game.player].save_stat).min(30);
+                    self.status = format!("Cast at what level? [1 - {max}] ");
+                    self.stage = Stage::CastLevel {
+                        inventory,
+                        page,
+                        spell,
+                        max,
+                        typed: 0,
+                    };
+                    return self.drain_sound_effects(Vec::new());
+                }
                 let step = self.game.cast_select_spell(inventory, page, spell);
                 self.apply_cast_step(step)
             }
@@ -1610,6 +1627,7 @@ pub fn run(source_dir: impl AsRef<Path>, scale: u32) -> Result<(), String> {
             Stage::DirectionWait(_) => session.render(&mut fb),
             Stage::OptionsPrompt(_) => session.render(&mut fb),
             Stage::GetQuantity { .. } => session.render(&mut fb),
+            Stage::CastLevel { .. } => session.render(&mut fb),
             Stage::GameOver => session.render_game_over(&mut fb),
         }
         // THE WHOLE-SCREEN ORACLE'S PORT SIDE (task #7): dump each
@@ -2128,6 +2146,28 @@ pub fn run(source_dir: impl AsRef<Path>, scale: u32) -> Result<(), String> {
                 (Stage::Dead, _) => {
                     // `0x10f19`: any other key reprints the escape prompt.
                     session.status = "press escape key!".to_string();
+                }
+                (Stage::CastLevel { inventory, page, spell, max, typed }, Input::Key(c)) => {
+                    if c == '\x1b' {
+                        session.status = "Nothing chosen.".to_string();
+                        session.stage = Stage::Play;
+                    } else if c == '\r' || c == '\n' {
+                        let level = typed.clamp(1, max);
+                        if typed > 30 {
+                            // `0x4bb69`.
+                            session.status = "level must be 30 or less".to_string();
+                            session.stage = Stage::CastLevel { inventory, page, spell, max, typed: 0 };
+                        } else {
+                            session.game.cast_level_override = Some(level);
+                            let step = session.game.cast_select_spell(inventory, page, spell);
+                            let effects = session.apply_cast_step(step);
+                            play_effects(&mut audio, effects);
+                        }
+                    } else if let Some(d) = c.to_digit(10) {
+                        let typed = typed.saturating_mul(10).saturating_add(d as i16);
+                        session.status = format!("Cast at what level? [1 - {max}] {typed}");
+                        session.stage = Stage::CastLevel { inventory, page, spell, max, typed };
+                    }
                 }
                 (Stage::GetQuantity { index, max, typed }, Input::Key(c)) => {
                     if c == '\x1b' {

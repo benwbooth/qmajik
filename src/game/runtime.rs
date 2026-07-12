@@ -2362,6 +2362,9 @@ pub struct Game {
     pub cal_sub_tick: u16,
     pub cal_hour: u16,
     pub cal_day: u16,
+    /// The cast command's chosen level (the 'Cast at what level?'
+    /// answer, `0x4bb4b`) — consumed by the next spell cast.
+    pub cast_level_override: Option<i16>,
     pub cal_month: u16,
     pub cal_year: u16,
     /// Calendar messages emitted by the tick, drained into the status line.
@@ -2585,6 +2588,7 @@ impl Game {
             cal_sub_tick: 0,
             cal_hour: 0,
             cal_day: 0,
+            cast_level_override: None,
             cal_month: 0,
             cal_year: 0,
             calendar_messages: Vec::new(),
@@ -3875,7 +3879,15 @@ impl Game {
         let name = descriptor.spell_name.unwrap_or("").trim_start().to_string();
         self.queued_sound_selectors.push(CAST_BEGIN_SOUND_SELECTOR);
         let mut message = format!("begin casting {name}");
-        let cast_level = i16::from(self.actors[self.player].save_stat);
+        // 'Cast at what level? [%d - %d]' (0x4bb4b): with the spellcast
+        // default OFF the player chooses the level (<= 30, 0x4bb69 —
+        // 'level must be 30 or less'); the default-ON path casts at the
+        // save_stat level.
+        let cast_level = self
+            .cast_level_override
+            .take()
+            .map(|l| l.clamp(1, 30))
+            .unwrap_or_else(|| i16::from(self.actors[self.player].save_stat));
 
         self.creature_turns(u16::from(descriptor.cast_time).max(1));
         if self.actors[self.player].hit_points <= 0 {
