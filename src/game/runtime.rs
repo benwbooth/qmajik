@@ -4138,7 +4138,15 @@ impl Game {
                 .take(24)
                 .collect();
             for follower in followers {
+                // `0x4fed6`: the observer's line — a visible follower
+                // 'the {name} disappears!' as it relocates.
+                let visible = self.actor_visible_to_player(follower);
+                let name = self.actor_display_name(follower);
                 let moved = self.effect_teleport_actor(follower);
+                if visible && !moved.is_empty() {
+                    report.push_str("  ");
+                    report.push_str(&format!("the {name} disappears!"));
+                }
                 if !moved.is_empty() {
                     report.push_str("  ");
                     report.push_str(&moved);
