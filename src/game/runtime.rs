@@ -9124,6 +9124,9 @@ impl Game {
         let name = self.actor_display_name(t);
         let (tx, ty) = (tx as u8, ty as u8);
         self.actors[t].hit_points -= dmg;
+        // `0x4c3f6`: a glass item (potion/bottle) SHATTERS on impact —
+        // consumed rather than landing.
+        let shatters = Self::item_use(&item) == ItemUse::Quaff;
         // `nice toss` prints on EVERY successful whole-item throw.
         let msg = if self.actors[t].hit_points < 0 {
             let death = self.resolve_actor_death(self.player, t);
@@ -9132,9 +9135,15 @@ impl Game {
                 death,
             )
         } else {
-            format!("nice toss  you throw the {iname} at the {name} ({dmg} dmg)")
+            if shatters {
+                format!("nice toss  you throw the {iname} at the {name}  it shatters!!!")
+            } else {
+                format!("nice toss  you throw the {iname} at the {name} ({dmg} dmg)")
+            }
         };
-        self.floor_items.push((tx, ty, item)); // the thrown item lands there
+        if !shatters {
+            self.floor_items.push((tx, ty, item)); // the thrown item lands there
+        }
         self.creature_turns(self.actors[self.player].move_delay.max(1) as u16);
         msg
     }
