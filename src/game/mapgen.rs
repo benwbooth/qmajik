@@ -358,6 +358,24 @@ pub fn spawn_17b6_draws(rng: &mut Rng, group: u16, record: i16, level: i16) -> b
     spawn_17b6_draws_with_variant(rng, group, record, -1, level)
 }
 
+/// The `0x17b6` spawner WITH the granted card children materialized
+/// (the cursed-items fix): identical draws to
+/// [`spawn_17b6_draws_with_variant`], but the card-group pick's result
+/// feeds [`card_grant_children`] with the builder's DI = the CLAMPED
+/// LEVEL (`mov di,[bp+0xc]` at `0xe7d4`, clamped 1..=0x1e at
+/// `0xe7d7..0xe7f1`) instead of being discarded.
+pub fn spawn_17b6_with_grants(
+    rng: &mut Rng,
+    group: u16,
+    record: i16,
+    variant_arg: i16,
+    level: i16,
+) -> (bool, Vec<GrantedItemChild>) {
+    let mut grants = Vec::new();
+    let placed = spawn_17b6_body(rng, group, record, variant_arg, level, Some(&mut grants));
+    (placed, grants)
+}
+
 /// The `0x17b6` spawner with an EXPLICIT variant arg (`[bp+0xa]`): the
 /// gameplay cards pass concrete variants (cb21: group 9 / category 2 /
 /// variant 0 / level 1) — no variant roll on that path.
@@ -367,6 +385,17 @@ pub fn spawn_17b6_draws_with_variant(
     record: i16,
     variant_arg: i16,
     level: i16,
+) -> bool {
+    spawn_17b6_body(rng, group, record, variant_arg, level, None)
+}
+
+fn spawn_17b6_body(
+    rng: &mut Rng,
+    group: u16,
+    record: i16,
+    variant_arg: i16,
+    level: i16,
+    mut grants: Option<&mut Vec<GrantedItemChild>>,
 ) -> bool {
     use crate::game::parity::{sub_0e22d, sub_0e259};
     let mem = descriptor_mem();
@@ -487,7 +516,16 @@ pub fn spawn_17b6_draws_with_variant(
     // the grant loop itself (`0xec11..0xed0d`) is draw-free.
     let groups = card_groups_eligible(mem, vrow, level_i);
     if groups != 0 {
-        let _ = rng.one_to(groups as u16);
+        let pick = rng.one_to(groups as u16);
+        if let Some(sink) = grants.as_mut() {
+            // DI at the grant loop = the clamped level (`0xe7d4`+clamps).
+            sink.extend(card_grant_children(
+                mem,
+                vrow,
+                (pick - 1) as usize,
+                clamped_level as i16,
+            ));
+        }
     }
     true
 }
@@ -594,6 +632,37 @@ pub fn card_grant_children(
         entry = next;
     }
     children
+}
+
+/// Card grants for a LIVE item at descriptor coordinates
+/// (group/category/item — the 3-level lookup of the descriptor table):
+/// counts the level-eligible card groups on the item's variant row,
+/// rolls the original's `one_to(groups)` pick, and returns the granted
+/// children (the builder tail `0xebda..0xed0d` with DI = clamped level).
+pub fn item_card_grants(
+    rng: &mut Rng,
+    group: u8,
+    category: usize,
+    item_index: u8,
+    level: i16,
+) -> Vec<GrantedItemChild> {
+    let mem = descriptor_mem();
+    let table = mem.r_far(0x40AE0 + 0x4187 + usize::from(group) * 4);
+    if table == 0 {
+        return Vec::new();
+    }
+    let sub = mem.r_far(table + category * 0xB + 5);
+    if sub == 0 {
+        return Vec::new();
+    }
+    let vrow = sub + usize::from(item_index) * 0x21;
+    let clamped = level.clamp(1, 0x1E);
+    let groups = card_groups_eligible(mem, vrow, clamped);
+    if groups == 0 {
+        return Vec::new();
+    }
+    let pick = rng.one_to(groups as u16);
+    card_grant_children(mem, vrow, (pick - 1) as usize, clamped)
 }
 
 pub fn region_walk(

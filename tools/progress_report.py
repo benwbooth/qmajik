@@ -86,7 +86,12 @@ def main():
     # RNG-draw parity can hide dropped state)
     full_state = [
         ("item/child-effect chains decoded into the state capture", False),
-        ("item grant children MATERIALIZED at spawn (cursed items fixed)", False),
+        # mapgen.rs card_grant_children + item_card_grants (DI = clamped
+        # level, cited 0xe7d4) attach the picked group's children at live
+        # item creation; probe test: cursed items (cb120/121/124/125)
+        # exist across a 5-seed sweep. Suite green, draw/mapgen oracles
+        # unchanged.
+        ("item grant children MATERIALIZED at spawn (cursed items fixed)", True),
         ("curse behaviors wired to item children + session scenarios", False),
         ("per-turn FULL record-graph differ (actors+items+children)", False),
         ("scripted session full-state clean", False),

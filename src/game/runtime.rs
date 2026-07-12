@@ -2603,6 +2603,29 @@ impl Game {
                         effect_magnitude: strength,
                     });
                 }
+                // The builder tail's CARD GRANTS (`0xebda..0xed0d`) —
+                // previously discarded (the cursed-items gap): the picked
+                // group's children attach to the item (cursed rows carry
+                // the cb120/121/124/125 removal-gate callbacks; others
+                // are spellbooks, wand charges, display codes).
+                for grant in crate::game::mapgen::item_card_grants(
+                    &mut game.rng,
+                    kind,
+                    variant,
+                    descriptor_index,
+                    depth,
+                ) {
+                    item.child_effects.push(StackableItemChildEffectRecord {
+                        next_child_effect_record: None,
+                        previous_child_effect_record: None,
+                        effect_kind: grant.kind,
+                        callback_selector: grant.callback,
+                        effect_flags: 0,
+                        effect_code: grant.code,
+                        effect_parameter: grant.param,
+                        effect_magnitude: grant.magnitude as u16,
+                    });
+                }
                 game.floor_items.push((x, y, item));
             }
         }
@@ -14545,6 +14568,31 @@ mod tests {
             .iter()
             .filter(|item| item.spellbook.is_none())
             .all(|item| (23..=30).contains(&item.magnitude)));
+    }
+
+    #[test]
+    fn live_items_receive_card_grant_children() {
+        // The cursed-items fix: across seeds, generated levels must
+        // produce items carrying granted children — including at least
+        // one cursed item (removal-gate callbacks 120/121/124/125)
+        // somewhere in the seed sweep.
+        let mut granted = 0usize;
+        let mut cursed = 0usize;
+        for seed in [0x1234u32, 0x5678, 0xd864_4c03, 0xbeef, 0x42] {
+            let game = Game::new_populated_level(seed);
+            for (_, _, item) in &game.floor_items {
+                if !item.child_effects.is_empty() {
+                    granted += 1;
+                }
+                if item.child_effects.iter().any(|c| {
+                    matches!(c.callback_selector, 120 | 121 | 124 | 125)
+                }) {
+                    cursed += 1;
+                }
+            }
+        }
+        assert!(granted > 0, "no items received grant children");
+        assert!(cursed > 0, "no cursed items across the seed sweep");
     }
 
     #[test]
