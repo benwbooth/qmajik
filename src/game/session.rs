@@ -184,7 +184,8 @@ impl Session {
             logo: ega("MAJLOGO.EGA"),
             dragon: ega("DRAG1.EGA"),
             dragon2: ega("DRAG2.EGA"),
-            status: String::new(),
+            // `0x409c6`: the play screen's idle hint line.
+            status: "? for help".to_string(),
             cast_menu: None,
             message_log: Vec::new(),
             pan: (0, 0),
