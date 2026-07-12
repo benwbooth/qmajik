@@ -4952,6 +4952,23 @@ impl Game {
                 }
                 return format!("the {victim_name} vanishes!");
             }
+            // 'you feel the air displace' (`0x4fd64`): an UNSEEN monster
+            // relocating right next to the player is felt, not seen.
+            let (px, py) = (
+                i32::from(self.actors[self.player].x),
+                i32::from(self.actors[self.player].y),
+            );
+            let (vx, vy) = (
+                i32::from(self.actors[victim].x),
+                i32::from(self.actors[victim].y),
+            );
+            if victim != self.player
+                && (px - vx).abs() <= 1
+                && (py - vy).abs() <= 1
+                && !self.actor_visible_to_player(victim)
+            {
+                return "you feel the air displace".to_string();
+            }
         }
         String::new()
     }
