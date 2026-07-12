@@ -1053,6 +1053,12 @@ impl Session {
                 self.stage = Stage::Play;
                 self.drain_sound_effects(Vec::new())
             }
+            CastPromptPayload::GetItem { index } => {
+                let message = self.game.get_from_pack_at(index);
+                self.status = message;
+                self.stage = Stage::Play;
+                self.drain_sound_effects(Vec::new())
+            }
             CastPromptPayload::TakeoffItem { order } => {
                 let message = self.game.takeoff_item_at(order);
                 self.status = message;
@@ -1742,10 +1748,32 @@ pub fn run(source_dir: impl AsRef<Path>, scale: u32) -> Result<(), String> {
                                 play_effects(&mut audio, session.act(|g| g.put_item()));
                             }
                             'g' => {
-                                // `(g)et from pack` — the container take
-                                // (`taking item out of container`
-                                // `0x4c36a`; `nothing picked` `0x4c34d`).
-                                play_effects(&mut audio, session.act(|g| g.get_from_pack()));
+                                // `0x3A270`: gates, then the pack picker
+                                // 'Get what from pack?' (127b:453).
+                                if session.game.player_status_flag_0x10() {
+                                    session.status =
+                                        "too hard to rummage in pack while flying "
+                                            .to_string();
+                                } else if session.game.inventory.is_empty() {
+                                    session.status = "nothing in pack".to_string();
+                                } else {
+                                    let options: Vec<CastPromptOption> = session
+                                        .game
+                                        .inventory
+                                        .iter()
+                                        .enumerate()
+                                        .map(|(index, item)| CastPromptOption {
+                                            payload: CastPromptPayload::GetItem { index },
+                                            label: item.display_name(),
+                                        })
+                                        .collect();
+                                    session.cast_menu = Some(CastPrompt {
+                                        step: CastPromptStep::Touch,
+                                        prompt: "Get what from pack?",
+                                        options,
+                                    });
+                                    session.stage = Stage::CastMenu;
+                                }
                             }
                             // Commands acting on features absent from this single
                             // fixed level — recognized with a faithful reply.

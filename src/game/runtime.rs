@@ -1895,6 +1895,11 @@ pub enum CastPromptPayload {
     TakeoffItem {
         order: usize,
     },
+    /// The get command's `Get what from pack?` answer (`0x3A270`): the
+    /// chosen pack item.
+    GetItem {
+        index: usize,
+    },
     /// The wear pin path's `Fasten it to what? ` answer (`0x4d93`):
     /// the chosen worn garment (by equip order) the pin fastens onto.
     FastenPin {
@@ -7404,6 +7409,29 @@ impl Game {
         self.inventory
             .extend(self.player_loadout.equip(item, &slots));
         format!("Get what from pack?  you get the {name}")
+    }
+
+    /// Get the CHOSEN pack item into the hands (the `Get what from pack?`
+    /// answer, `0x3A270`) — the original selects via 127b:453; stacks get
+    /// the `How many? [0 - %d]` quantity prompt (pinned).
+    pub fn get_from_pack_at(&mut self, index: usize) -> String {
+        self.creature_turns(self.actors[self.player].move_delay.max(1) as u16);
+        if self.actors[self.player].status_flags & 0x10 != 0 {
+            return "too hard to rummage in pack while flying ".to_string();
+        }
+        if index >= self.inventory.len() {
+            return "nothing in pack".to_string();
+        }
+        let item = self.inventory.remove(index);
+        let name = item.display_name();
+        let slots = item_loadout_slots(&item);
+        if slots.is_empty() {
+            self.inventory.insert(index, item);
+            return "nothing taken".to_string();
+        }
+        self.inventory
+            .extend(self.player_loadout.equip(item, &slots));
+        format!("you get the {name}")
     }
 
     /// The put command (`127b:35d5`, driven live): stow an item — the
