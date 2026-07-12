@@ -676,6 +676,41 @@ fn run() -> Result<(), Box<dyn Error>> {
                 }
             }
             game.rng = qmajik::game::rng::Rng::new(seed);
+            if std::env::var("QMAJIK_RENDER_FRAME").is_ok() {
+                // The display-frame oracle: what the FIRST redraw would put
+                // on screen — each viewport cell through the display gate
+                // (`0x52f8`: radius 12 + LOS + light vs 100-perception),
+                // actor sprite over terrain. Compared against the captured
+                // blit list of the booted original.
+                let p = game.player();
+                let (px, py) = (p.x as i32, p.y as i32);
+                let (cols, rows) = (25i32, 16i32);
+                let ox = (px - cols / 2).clamp(0, 100 - cols);
+                let oy = (py - rows / 2).clamp(0, 50 - rows);
+                println!("origin {ox},{oy}");
+                for row in 0..rows {
+                    for col in 0..cols {
+                        let (x, y) = (ox + col, oy + row);
+                        let visible = (x == px && y == py) || game.player_sees_cell(x, y);
+                        if !visible {
+                            continue;
+                        }
+                        if let Some(i) = game
+                            .actors
+                            .iter()
+                            .position(|a| a.hit_points >= 0 && (a.x as i32, a.y as i32) == (x, y))
+                        {
+                            println!("cell {col},{row} actor:{}", game.actors[i].sprite_index);
+                        } else if let Some(cell) = game
+                            .map
+                            .tile_cell(qmajik::game::map::Position::new(x as u16, y as u16))
+                        {
+                            println!("cell {col},{row} terrain:{}", cell.word6);
+                        }
+                    }
+                }
+                return Ok(());
+            }
             let emit = |game: &qmajik::game::runtime::Game, turn: usize, key: char| {
                 let p = game.player();
                 let actors: Vec<String> = game
