@@ -5648,9 +5648,10 @@ impl Game {
         }
         Ok(CastPrompt {
             step: CastPromptStep::Book,
-            prompt: "which book?",
+            // `0x512a6`.
+            prompt: "copy to which book?",
             options,
-        list_shown: false,
+            list_shown: false,
         })
     }
 
