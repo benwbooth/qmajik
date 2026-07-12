@@ -55,6 +55,11 @@ pub struct TileWord6SetResult {
 pub struct GameMap {
     tile_cells: Vec<TileCell>,
     aux_cells: Vec<AuxCell>,
+    /// Per-cell room kind-0x25 light-child magnitude (the `0x9c9f`
+    /// darkener's accumulation; 0 = no room child). The original stores
+    /// these on per-cell room records ([40ac:0x12] via `word4`); the sum
+    /// with the depth ambient is the `0x23760` cell light score.
+    pub room_light: Vec<i16>,
 }
 
 impl Position {
@@ -85,6 +90,7 @@ impl GameMap {
         Self {
             tile_cells: vec![TileCell::default(); cell_count],
             aux_cells: vec![AuxCell::default(); cell_count],
+            room_light: vec![0; cell_count],
         }
     }
 

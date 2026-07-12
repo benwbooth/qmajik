@@ -445,7 +445,11 @@ impl Session {
         let hallucinating = self.game.player_is_hallucinating();
         let visible = |x: i32, y: i32| {
             if player_can_see {
-                self.game.line_of_sight(px, py, x, y)
+                // The aux-grid write gate (`0xc228` -> `0x52f8`): radius 12
+                // + LOS + the cell light score vs 100 - perception — a
+                // DARKENED room draws black even in line of sight (the
+                // original's first frame shows only the player).
+                (x == px && y == py) || self.game.player_sees_cell(x, y)
             } else {
                 x == px && y == py
             }

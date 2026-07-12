@@ -1951,7 +1951,7 @@ pub fn place_floor_scatter_objects(
 /// still material `6`. Object alloc/attach (`21b3:00f9` / `0af5:019e`) and the
 /// `+0x12` magnitude subtract (`(depth/0xa)*0x78`) are the object boundary.
 pub fn place_room_treasures(
-    map: &GameMap,
+    map: &mut GameMap,
     rng: &mut Rng,
     depth: u16,
     populate: &mut Vec<PopulateEvent>,
@@ -1986,8 +1986,17 @@ pub fn place_room_treasures(
             if !in_bounds(x as i32, y as i32) {
                 continue;
             }
-            // Object find-or-alloc + attach (`0x25`) is the object subsystem —
-            // emit a populate event so the runtime can materialize it.
+            // The DARKENER (`0x9e18..0x9e2f`): find-or-attach the cell's
+            // room kind-0x25 child (`041d:2648` / `21b3:f9x` / `0af5:019e`
+            // — per-CELL room records) and subtract `(depth/10) * 0x78`
+            // from its magnitude. The cell light score (`0x23760`) is this
+            // value + the depth ambient.
+            if let Some(index) = GameMap::tile_index(Position {
+                x: x as u16,
+                y: y as u16,
+            }) {
+                map.room_light[index] -= (depth as i16 / 10) * 0x78;
+            }
             populate.push(PopulateEvent {
                 x,
                 y,
@@ -2189,7 +2198,8 @@ mod tests {
         }
         let mut rng = Rng::new(0x9c9f);
         let mut populate = Vec::new();
-        place_room_treasures(&map, &mut rng, 0x28, &mut populate);
+        let mut map = map;
+        place_room_treasures(&mut map, &mut rng, 0x28, &mut populate);
         // depth 0x28 -> depth/20+1 = 3 outer, 9 inner each => 27 events.
         assert_eq!(populate.len(), 27);
         assert!(populate.iter().all(|e| e.kind == POPULATE_ROOM_TREASURE));
@@ -2399,6 +2409,36 @@ mod histogram_probe {
             assert_eq!(counts.get(&2), Some(&1352));
             assert_eq!(counts.get(&3), Some(&3352));
             assert_eq!(counts.get(&8), Some(&296));
+        }
+        // LIGHT ORACLE: the computed per-cell score (room_light + depth-75
+        // ambient 25) must match the sidecar's captured `score` rows (the
+        // live 0x23760 outputs) — same seed, same darkener marks.
+        if seed == 0xd864_4c03 {
+            let sidecar = std::fs::read_to_string("analysis/oracle/lockstep_state_1234.txt")
+                .expect("sidecar");
+            let rows: Vec<Vec<i16>> = sidecar
+                .lines()
+                .filter_map(|l| l.strip_prefix("score "))
+                .map(|l| l.split(',').map(|v| v.trim().parse().unwrap()).collect())
+                .collect();
+            assert_eq!(rows.len(), 100, "score rows");
+            let mut bad = 0;
+            for x in 0..100usize {
+                for y in 0..50usize {
+                    let index = x * 50 + y;
+                    let computed = map.room_light[index] + 25;
+                    if computed != rows[x][y] {
+                        if bad < 6 {
+                            eprintln!(
+                                "light mismatch ({x},{y}): computed {computed} oracle {}",
+                                rows[x][y]
+                            );
+                        }
+                        bad += 1;
+                    }
+                }
+            }
+            assert_eq!(bad, 0, "{bad} light cells mismatch the captured 0x23760 scores");
         }
     }
 }

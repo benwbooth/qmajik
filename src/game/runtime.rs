@@ -11655,6 +11655,41 @@ impl Game {
         }
     }
 
+    /// The cell light score (`0x21b3:0x1c30` = `0x23760`): the cell's
+    /// room kind-0x25 child magnitude plus the depth-tiered ambient
+    /// (<7 -> 100, <12 -> 75, <17 -> 50, else 25).
+    pub fn cell_light_score(&self, x: i32, y: i32) -> i16 {
+        if let Some(light) = &self.lockstep_cell_light {
+            if (0..100).contains(&x) && (0..50).contains(&y) {
+                return light[(x * 50 + y) as usize];
+            }
+            return 0;
+        }
+        let room = crate::game::map::GameMap::tile_index(Position {
+            x: x.max(0) as u16,
+            y: y.max(0) as u16,
+        })
+        .map(|index| self.map.room_light[index])
+        .unwrap_or(0);
+        let ambient = if self.depth < 7 {
+            100
+        } else if self.depth < 12 {
+            75
+        } else if self.depth < 17 {
+            50
+        } else {
+            25
+        };
+        room + ambient
+    }
+
+    /// The player's display gate for a cell — the aux-grid write condition
+    /// (`0xc228` -> `0x52f8`): radius 12, LOS, and the cell light score
+    /// against `100 - perception`.
+    pub fn player_sees_cell(&self, x: i32, y: i32) -> bool {
+        self.record_sees_cell(self.player, x, y)
+    }
+
     /// The dest-CELL visibility probe (`0x41d:0x1128` = `0x52f8`): the
     /// record-sourced variant of the 0x5071 probe with a cell (not an
     /// actor) destination — dist caps 0xc, the octant LOS walk, and the
@@ -11667,14 +11702,12 @@ impl Game {
         if !self.line_of_sight(sx, sy, x, y) {
             return false;
         }
-        if let Some(light) = &self.lockstep_cell_light {
-            let need = 100 - self.actors[t].perception_score;
-            if !(0..100).contains(&x) || !(0..50).contains(&y) {
-                return false;
-            }
-            if light[(x * 50 + y) as usize] < need {
-                return false;
-            }
+        let need = 100 - self.actors[t].perception_score;
+        if !(0..100).contains(&x) || !(0..50).contains(&y) {
+            return false;
+        }
+        if self.cell_light_score(x, y) < need {
+            return false;
         }
         true
     }
