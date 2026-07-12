@@ -7161,6 +7161,32 @@ impl Game {
             self.creature_turns(self.actors[player].move_delay.max(1) as u16);
             return CommandOutcome::acted(message);
         }
+        // Bashing an OBJECT (door/chest, now real records): 'you bash
+        // with your shield!' (`0x4be29` — the object variant, no 'it');
+        // a locked one may give with 'you break the lock!' (`0x4be87`).
+        if let Some(obj) = self.floor_items.iter().position(|&(x, y, ref item)| {
+            i32::from(x) == tx && i32::from(y) == ty && matches!(item.glyph, 0x26 | 0x7b | 0xcd)
+        }) {
+            let mut message = if has_shield {
+                "you bash with your shield!".to_string()
+            } else {
+                "you bash it!".to_string()
+            };
+            self.queued_sound_selectors.push(5);
+            let locked = self.floor_items[obj]
+                .2
+                .child_effects
+                .iter()
+                .position(|effect| effect.effect_kind == 0x0055);
+            if let Some(lock_idx) = locked {
+                if self.rng.one_to(2) == 1 {
+                    self.floor_items[obj].2.child_effects.remove(lock_idx);
+                    append_status_message(&mut message, "you break the lock!");
+                }
+            }
+            self.creature_turns(self.actors[player].move_delay.max(1) as u16);
+            return CommandOutcome::acted(message);
+        }
         if !self.tile_enterable(tx, ty) {
             // Bashing the wall: `one_to(8)` self damage.
             let dmg = self.rng.one_to(8) as i16;
