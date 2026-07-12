@@ -12479,7 +12479,30 @@ impl Game {
         // The branch CHECKS are asleep-independent (0x4c8b rolls and
         // compares before consulting +0x2d&2); pass `true` so the plan
         // evaluates them, and use `asleep` only for the state mutation.
-        let wake = plan_asleep_wake_attempt(true, dist_sq, self.rng.one_to(0x28));
+        let probe_roll = self.rng.one_to(0x28);
+        let wake = plan_asleep_wake_attempt(true, dist_sq, probe_roll);
+        // THE HEARING ARM (`0x4d1f`, asleep-gated: roll < 2 && dist² <=
+        // 100): with a clear ray to the player (`041d:ea1` at 0x4ea5) a
+        // FLYING player makes no footsteps ('it cannot hear your feet',
+        // 0x406ef); otherwise 'your footsteps awoke the monster'
+        // (0x40708) and the wake lands (`2f51:41f9` mode 1). Reuses the
+        // probe roll — no extra draws.
+        if asleep
+            && probe_roll < 2
+            && dist_sq <= 100
+            && target == self.player
+            && self.actor_line_of_sight_probe(cx, cy, px, py).is_some()
+        {
+            if self.actors[self.player].status_flags & ACTOR_STATUS_HAND_ITEM_BLOCK != 0 {
+                self.queued_status_messages
+                    .push("it cannot hear your feet".to_string());
+            } else {
+                self.queued_status_messages
+                    .push("your footsteps awoke the monster".to_string());
+                self.actors[i].state_flags &= !ACTOR_STATE_ASLEEP;
+                self.actors[i].state_flags |= ACTOR_STATE_AWAKE;
+            }
+        }
         let wake_now = match wake {
             // RandomNear also fails into darkness (the [30] oracle: #11
             // never wakes onto the pulled player in room 3).
