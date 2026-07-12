@@ -2739,7 +2739,11 @@ impl Game {
                 // `one_to(20)` roll selects its MAGNITUDE — < 11 -> 250
                 // (0xfa), else 219 (0xdb) — and the child kind is 0x55
                 // (not 0x57), code 0x413.
-                if matches!(def.glyph, 0x26 | 0x7b) && (game.rng.one_to(100) as i16) < depth {
+                // Empirically (the 5843-draw trace): the lock's one_to(100)
+                // rolls for EVERY factory item (41/41), not just chest
+                // glyphs; the one_to(20) magnitude follows iff the roll
+                // < depth (29/41 at depth 75).
+                if (game.rng.one_to(100) as i16) < depth {
                     let strength = if game.rng.one_to(20) < 11 { 250 } else { 219 };
                     item.child_effects.push(StackableItemChildEffectRecord {
                         next_child_effect_record: None,
