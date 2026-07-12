@@ -7998,9 +7998,12 @@ impl Game {
     /// PARLEY MONSTER actions (`0x502ba` screen).
     pub fn parley_give(&mut self, target: usize, item_index: usize) -> String {
         if item_index >= self.inventory.len() {
-            return "nothing chosen to give".to_string();
+            // `0x5191c`.
+            return "exchange aborted".to_string();
         }
         let item = self.inventory.remove(item_index);
+        // `0x5193a`: the give announce precedes the outcome.
+        let give_line = format!("you give a {}", item.display_name());
         let value = ITEM_GROUPS[item.kind as usize]
             .get(item.variant as usize)
             .map(|d| d.value)
@@ -8024,13 +8027,12 @@ impl Game {
                 // The full endowment script (`0x2a636`): the duplicate
                 // check, the gift line, and the trainer's exit.
                 if self.rng.one_to(4) == 1 {
-                    "Sorry, you already have this spell  he disappears".to_string()
+                    format!("{give_line}  Sorry, you already have this spell  he disappears")
                 } else {
-                    "he states, I endow you with a new spell!  I give you   he disappears"
-                        .to_string()
+                    format!("{give_line}  he states, I endow you with a new spell!  I give you   he disappears")
                 }
             } else {
-                "you have no spellbook, too bad!".to_string()
+                format!("{give_line}  you have no spellbook, too bad!")
             };
         }
         let gap = i16::from(self.actors[target].save_stat)
@@ -8039,9 +8041,9 @@ impl Game {
         if joins {
             self.actors[target].allied = true;
             self.actors[target].active_target_record_index = None;
-            "he mutters thanks...  the monster says he will help you by joining your party for a while".to_string()
+            format!("{give_line}  he mutters thanks...  the monster says he will help you by joining your party for a while")
         } else {
-            "he mutters thanks...  (pssst...he does not seem too terribly grateful)".to_string()
+            format!("{give_line}  he mutters thanks...  (pssst...he does not seem too terribly grateful)")
         }
     }
 
