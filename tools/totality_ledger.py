@@ -94,7 +94,7 @@ def table_served_offsets(img):
     # 1. The stride-33 status/effect-name table at 0x4CA50 (name offset
     #    word at entry+5, string in the same segment) — effect_table_name.
     base = 0x4CA50
-    for entry in range(0x200):
+    for entry in range(0x400):
         pos = base + entry * 33 + 5
         if pos + 2 > len(img):
             break
