@@ -2022,7 +2022,8 @@ pub fn run(source_dir: impl AsRef<Path>, scale: u32) -> Result<(), String> {
                                     })
                                     .collect();
                                 if options.is_empty() {
-                                    session.status = "no one here will parley".to_string();
+                                    // `0x501e0`.
+                                    session.status = "no monster here".to_string();
                                 } else {
                                     session.cast_menu = Some(CastPrompt {
                                         step: CastPromptStep::Touch,
