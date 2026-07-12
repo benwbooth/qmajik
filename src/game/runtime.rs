@@ -8120,7 +8120,9 @@ impl Game {
             self.actors[target].active_target_record_index = None;
             // The shopkeeper greets (`0x50044`, screen-verified).
             if self.actors[target].actor_type == 0x11 {
-                format!("the {name} will parley!  Welcome to my Shoppe!")
+                // The keeper's dialogue line (`0x502c9`, gated on the
+                // type-0x11 branch's [bp-0x60]=8 > 5 at `0x294D2`).
+                format!("the {name} will parley!  Welcome to my Shoppe!  ain't I cute?")
             } else {
                 format!("the {name} will parley!")
             }
