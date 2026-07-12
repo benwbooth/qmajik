@@ -641,6 +641,14 @@ impl Session {
         for (row, line) in self.message_log[tail_start..].iter().enumerate() {
             fb.draw_text(4, log_base + row as i32 * 12, line, WHITE);
         }
+        // THE OSD RIGHT PANEL (module 0x3874 read, task #4): the seven
+        // lines — location/DunLev, HPS, EPS, LEV, AC, MANA, TIME — draw
+        // right of the viewport, one per row like the original's
+        // row-2..row-8 text rows.
+        let panel_x = (self.layout.cols as i32) * self.layout.tile_width as i32 + 8;
+        for (row, line) in self.game.osd_panel_lines().iter().enumerate() {
+            fb.draw_text(panel_x, 24 + row as i32 * 16, line, WHITE);
+        }
         // The animator layer (the 1de8 class, blueprint `0x1fbb8`):
         // effect flashes draw at their target when on-screen and in
         // sight — the original's viewport + LOS gates exactly.
