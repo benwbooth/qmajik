@@ -461,7 +461,7 @@ impl Session {
         }
         // Two seam styles: `append_status_message` joins with two
         // spaces; the melee report joins with an em-dash.
-        let lines: Vec<String> = self
+        let mut lines: Vec<String> = self
             .status
             .split("  ")
             .flat_map(|part| part.split(" — "))
@@ -469,6 +469,11 @@ impl Session {
             .filter(|line| !line.is_empty())
             .map(str::to_string)
             .collect();
+        // `0x40a87`: a long turn's message chain paginates — the
+        // original's more-prompt joins the overflow.
+        if lines.len() > 5 {
+            lines.insert(5, "<spacebar for more>".to_string());
+        }
         if self.message_log.len() >= lines.len()
             && self.message_log[self.message_log.len() - lines.len()..] == lines[..]
         {
