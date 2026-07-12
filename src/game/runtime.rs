@@ -3311,6 +3311,11 @@ impl Game {
             if self.inventory.len() > 0x31 {
                 return "your pack is full, it falls to the ground".to_string();
             }
+            // "It's too big!" (`0x4c35c`): map fixtures (kind 9 — doors,
+            // stairs, thrones) never fit in the pack.
+            if self.floor_items[i].2.kind == 9 {
+                return "It's too big!".to_string();
+            }
             let (_, _, item) = self.floor_items.remove(i);
             // `0x4c3b5`: 'you pick up a' + the name.
             let mut msg = format!("you pick up a {}", item.display_name());
