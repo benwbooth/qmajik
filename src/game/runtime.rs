@@ -8989,12 +8989,17 @@ impl Game {
             }
         }
         if let Some(item) = self.player_loadout.takeoff_most_recent() {
-            // 'Take off what?' precedes; 'takes off the' echoes.
+            // 'Take off what?' precedes; 'takes off the' echoes. The
+            // original's success path (`0x3ac31`) stamps the actor's
+            // coordinates into the record, applies the 0x3ec removal
+            // cards, and charges the turn.
             let msg = format!("Take off what?  takes off the {}", item.display_name());
             self.inventory.push(item);
+            self.creature_turns(self.actors[self.player].move_delay.max(1) as u16);
             msg
         } else {
-            "not wearing anything!".to_string()
+            // The remove helper's ret-0 print (`0x3ac77`, string 0x529).
+            "nothing removed".to_string()
         }
     }
 
