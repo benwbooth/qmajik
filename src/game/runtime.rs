@@ -2097,6 +2097,11 @@ pub struct Game {
     pub tile_effects: Vec<(u8, u8, u16, i16)>,
     /// A just-tamed monster awaiting the `enter standoff distance` answer.
     pub pending_standoff_victim: Option<usize>,
+    /// Watchers whose cb76 card carries its kind-0x88 hex mark (the
+    /// original stores it on the CARD's sub-chain; per-actor is
+    /// equivalent for single-card watchers — the full-state differ
+    /// arbitrates).
+    pub watcher_hex_marks: std::collections::HashSet<usize>,
     /// A self-teleport by a caster holding the kind-0x8a control child,
     /// awaiting the `teleport to where?` aim.
     pub pending_controlled_teleport: bool,
@@ -2246,6 +2251,7 @@ impl Game {
             display_draw_log: Vec::new(),
             tile_effects: Vec::new(),
             pending_standoff_victim: None,
+            watcher_hex_marks: std::collections::HashSet::new(),
             pending_controlled_teleport: false,
         };
         // Starting equipment carried in the pack (`0x39F6B`+): 1 weapon (kind 2),
@@ -12795,24 +12801,11 @@ impl Game {
         );
         if self.line_of_sight(cx, cy, px, py) && (cx - px).abs() < 5 && (cy - py).abs() < 5 {
             self.actors[self.player].status_flags |= 0x4;
-            if !self.actors[i].child_effects.iter().any(|e| e.kind == 0x88) {
-                // kind-0x88 attach (0x41d:0x2521) — applier untranslated;
-                // state-only, the needle arbitrates its draws.
+            if !self.watcher_hex_marks.contains(&i) {
+                // kind-0x88 attach (0x41d:0x2521) onto the CARD's
+                // sub-chain — modeled as the per-actor mark.
+                self.watcher_hex_marks.insert(i);
             }
-        } else if self.actors[i].child_effects.iter().any(|e| e.kind == 0x88) {
-            // The marked-watcher else path (`0x28e5a` ladder): a caster
-            // that already carries its kind-0x88 mark SCHEDULES the
-            // cb173 hazard scatter (event records 041d:26de; the pump
-            // dispatches it this turn — fuzz-t43 caller probe). The
-            // ladder's cursed-inventory message branches pend the needle.
-            self.scheduled_events.push(ScheduledStatusEvent {
-                fire_tick: self.world_tick,
-                selector: 173,
-                source_actor: i,
-                status_child_record_id: 0,
-                decrement: 0,
-                reschedule_interval: 0,
-            });
         }
         1
     }

@@ -434,6 +434,10 @@ fn run() -> Result<(), Box<dyn Error>> {
             let mut disp_origin: Option<(i16, i16, i16, i16)> = None;
             // The REAL 0xcc06 ray-opacity verdicts per cell (1 = blocks).
             let mut sight_rows: Vec<Vec<u8>> = Vec::new();
+            // The scheduled-event queue at capture (head [4057:0x131]):
+            // level timers like the selector-173 hazard scatter every 95
+            // ticks — state the differ found missing at fuzz t43.
+            let mut sched_events: Vec<(u16, u16, u16, i32)> = Vec::new();
             // Item +0x14 child chains (objchild slot,kind,cb,code,param,mag)
             // — walked from the booted original's records.
             let mut obj_children: std::collections::HashMap<usize, Vec<[u16; 5]>> =
@@ -529,6 +533,12 @@ fn run() -> Result<(), Box<dyn Error>> {
                                 .entry(f[0] as usize)
                                 .or_default()
                                 .push([f[1], f[2], f[3], f[4], f[5]]);
+                        }
+                    }
+                    (Some("schedevent"), Some(v)) => {
+                        let f: Vec<i32> = v.split(',').map(|t| t.trim().parse().unwrap_or(0)).collect();
+                        if f.len() == 4 {
+                            sched_events.push((f[0] as u16, f[1] as u16, f[2] as u16, f[3]));
                         }
                     }
                     (Some("sight"), Some(v)) => {
@@ -853,6 +863,16 @@ fn run() -> Result<(), Box<dyn Error>> {
                         }
                     }
                 }
+            }
+            for (fire, interval, sel, src) in &sched_events {
+                game.scheduled_events.push(qmajik::game::runtime::ScheduledStatusEvent {
+                    fire_tick: *fire,
+                    selector: *sel,
+                    source_actor: (*src).max(0) as usize,
+                    status_child_record_id: 0,
+                    decrement: 0,
+                    reschedule_interval: *interval,
+                });
             }
             game.rng = qmajik::game::rng::Rng::new(seed);
             if std::env::var("QMAJIK_RENDER_FRAME").is_ok() {
