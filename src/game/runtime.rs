@@ -9636,6 +9636,11 @@ impl Game {
             .iter()
             .position(|it| Self::item_use(it) == use_kind)
         else {
+            // The zap command's own empty answer is 'no wand' (`0x51202`);
+            // the other use-family commands compose the verb form.
+            if use_kind == ItemUse::Zap {
+                return CommandOutcome::blocked("no wand");
+            }
             return CommandOutcome::blocked(format!("you have nothing to {verb}"));
         };
         let item = self.inventory.remove(i);
