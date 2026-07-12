@@ -828,7 +828,24 @@ fn run() -> Result<(), Box<dyn Error>> {
                                     inventory_flags: 0,
                                     magnitude: 0,
                                     child_effect_head: None,
-                                    child_effects: Vec::new(),
+                                    child_effects: obj_children
+                                        .get(&slot)
+                                        .map(|children| {
+                                            children
+                                                .iter()
+                                                .map(|c| qmajik::game::item_action::StackableItemChildEffectRecord {
+                                                    next_child_effect_record: None,
+                                                    previous_child_effect_record: None,
+                                                    effect_kind: c[0],
+                                                    callback_selector: c[1],
+                                                    effect_flags: 0,
+                                                    effect_code: c[2],
+                                                    effect_parameter: c[3],
+                                                    effect_magnitude: c[4],
+                                                })
+                                                .collect()
+                                        })
+                                        .unwrap_or_default(),
                                     actor_death_drop_marker: None,
                                     spellbook: None,
                                 },

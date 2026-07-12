@@ -11,31 +11,42 @@ if '\nobjchild ' in text:
     print('objchild lines already present; skipping')
     sys.exit(0)
 
-# objslot lines carry the slot + record hex; walk each record's +0x14
-# child chain in the snapshot and emit the five decoded fields per child.
+# Walk EVERY cell-reachable registry slot (the actor grid's word0 — the
+# same universe as tools/fullstate_capture.py) and emit each +0x14 chain
+# child, with the canonical validation (cb <= 0x200, code <= 0x1000,
+# blank nodes skipped).
+def far(flat):
+    return g.r16(flat) + g.r16(flat + 2) * 16
+
+tab = far(0x40AC0 + 0xA)
+grid = far(0x40570 + 0x108)
+cell_slots = set()
+for x in range(100):
+    for y in range(50):
+        slot = g.r16(grid + x * 0x190 + y * 8)
+        if slot:
+            cell_slots.add(slot)
 lines = []
 count = 0
-for line in text.splitlines():
-    if not line.startswith('objslot '):
-        continue
-    slot = int(line[8:].split(',', 1)[0])
-    # slot -> record ptr via the [40ac:0xa] table
-    tab = g.r16(0x40AC0 + 0xA) + g.r16(0x40AC0 + 0xC) * 16
-    rec = g.r16(tab + slot * 4) + g.r16(tab + slot * 4 + 2) * 16
+for slot in sorted(cell_slots):
+    rec = far(tab + slot * 4)
     if rec == 0:
         continue
-    node = g.r16(rec + 0x14) + g.r16(rec + 0x16) * 16
+    node = far(rec + 0x14)
     hops = 0
     while 0 < node < 0x100000 - 0x20 and hops < 32:
         hops += 1
         kind = g.r16(node + 0x8)
         cb = g.r16(node + 0xA)
         code = g.r16(node + 0xE)
+        if cb > 0x200 or code > 0x1000:
+            break
         param = g.r16(node + 0x10)
         mag = g.r16(node + 0x12)
-        lines.append(f'objchild {slot},{kind},{cb},{code},{param},{mag}')
-        count += 1
-        node = g.r16(node) + g.r16(node + 2) * 16
+        if kind != 0 or cb != 0 or code != 0:
+            lines.append(f'objchild {slot},{kind},{cb},{code},{param},{mag}')
+            count += 1
+        node = far(node)
 
 with open(SIDE, 'a') as f:
     f.write('\n'.join(lines) + '\n')

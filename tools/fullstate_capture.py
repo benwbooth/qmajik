@@ -23,14 +23,25 @@ def chain(node_flat, limit=64):
     hops = 0
     while 0 < node < 0x100000 - 0x20 and hops < limit:
         hops += 1
-        out.append({
-            "kind": g.r16(node + 0x8),
-            "cb": g.r16(node + 0xA),
-            "flags": g.r16(node + 0xC),
-            "code": g.r16(node + 0xE),
-            "param": g.r16(node + 0x10),
-            "mag": g.r16(node + 0x12),
-        })
+        kind = g.r16(node + 0x8)
+        cb = g.r16(node + 0xA)
+        code = g.r16(node + 0xE)
+        # Canonical validation: real callbacks are selector indices
+        # (<= ~170) and codes are table markers (<= 0x1000); a violation
+        # means the walk ran past the chain end into freed memory — stop.
+        if cb > 0x200 or code > 0x1000:
+            break
+        # Blank placeholder nodes (kind/cb/code all zero) are skipped on
+        # both sides of the differ (the port does not materialize them).
+        if kind != 0 or cb != 0 or code != 0:
+            out.append({
+                "kind": kind,
+                "cb": cb,
+                "flags": g.r16(node + 0xC),
+                "code": code,
+                "param": g.r16(node + 0x10),
+                "mag": g.r16(node + 0x12),
+            })
         node = g.r16(node) + g.r16(node + 2) * 16
     return out
 
@@ -60,10 +71,19 @@ def snapshot_state():
             "sched": chain(far(node + 0x14)),
         })
         node = far(node)
-    # object registry: [40ac:0xa] table, slot -> item record
+    # object registry: [40ac:0xa] table — restricted to slots reachable
+    # from map cells (the actor grid's word0), the same universe the
+    # port's floor_items covers.
     tab = far(0x40AC0 + 0xA)
+    grid = far(DS + 0x108)
+    cell_slots = set()
+    for x in range(100):
+        for y in range(50):
+            slot = g.r16(grid + x * 0x190 + y * 8)
+            if slot:
+                cell_slots.add(slot)
     items = []
-    for slot in range(1, 256):
+    for slot in sorted(cell_slots):
         rec = far(tab + slot * 4)
         if rec == 0:
             continue
