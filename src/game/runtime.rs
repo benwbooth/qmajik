@@ -3294,6 +3294,11 @@ impl Game {
             .iter()
             .position(|&(x, y, _)| x == px && y == py)
         {
+            // THE PACK CAPACITY (`0x162e2`): the pack-chain walk refuses
+            // past 0x31 records — the 50th+ item 'falls to the ground'.
+            if self.inventory.len() > 0x31 {
+                return "your pack is full, it falls to the ground".to_string();
+            }
             let (_, _, item) = self.floor_items.remove(i);
             let mut msg = format!("you pick up the {}", item.display_name());
             // The win counter (`0xee97`, oracle-verified at exactly 13):
