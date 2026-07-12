@@ -3312,7 +3312,8 @@ impl Game {
                 return "your pack is full, it falls to the ground".to_string();
             }
             let (_, _, item) = self.floor_items.remove(i);
-            let mut msg = format!("you pick up the {}", item.display_name());
+            // `0x4c3b5`: 'you pick up a' + the name.
+            let mut msg = format!("you pick up a {}", item.display_name());
             // The win counter (`0xee97`, oracle-verified at exactly 13):
             // gems are ordinary group-7 valuables (variant 1, glyph '*',
             // value 11) that arrive ONLY through the item tables — the
@@ -3331,7 +3332,8 @@ impl Game {
             }
             msg
         } else {
-            "there is nothing here to pick up".to_string()
+            // `0x4c326`.
+            "nothing to pick up here!".to_string()
         }
     }
 
