@@ -3345,9 +3345,21 @@ impl Game {
             if self.floor_items[i].2.kind == 9 {
                 return "It's too big!".to_string();
             }
+            // 'taking item out of container' (`0x4c36a`): an OPEN chest
+            // at the cell means the take comes from inside it.
+            let from_container = self.floor_items.iter().enumerate().any(|(j, &(x, y, ref it))| {
+                j != i
+                    && (x, y) == (self.floor_items[i].0, self.floor_items[i].1)
+                    && matches!(it.glyph, 0x26 | 0x7b)
+                    && it.state & 1 != 0
+            });
             let (_, _, item) = self.floor_items.remove(i);
             // `0x4c3b5`: 'you pick up a' + the name.
-            let mut msg = format!("you pick up a {}", item.display_name());
+            let mut msg = if from_container {
+                format!("taking item out of container  you pick up a {}", item.display_name())
+            } else {
+                format!("you pick up a {}", item.display_name())
+            };
             // The win counter (`0xee97`, oracle-verified at exactly 13):
             // gems are ordinary group-7 valuables (variant 1, glyph '*',
             // value 11) that arrive ONLY through the item tables — the
