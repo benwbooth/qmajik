@@ -122,6 +122,7 @@ g.uc.hook_add(UC_HOOK_MEM_WRITE, hook_write, begin=0xA0000, end=0xA0000 + PLANE_
 
 for key in KEYS:
     g.keys = [key]
+    g.idle_polls = 0
     g.run(400_000_000)
 
 # force the full-window repaint from the display grid: 0x41d:0x1816(ox, oy, 1)
