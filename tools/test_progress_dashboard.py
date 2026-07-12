@@ -61,6 +61,7 @@ class DashboardIndexTests(unittest.TestCase):
         self.assertEqual(data["kind"], "data")
         self.assertEqual(data["start"], 0x44000)
         self.assertEqual(data["end"], 0x5344B)
+        self.assertEqual(data["coverage_conflicts"], [0x4AD6E])
         melee = next(
             section
             for section in assembly_map["sections"]

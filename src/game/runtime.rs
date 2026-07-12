@@ -8835,6 +8835,8 @@ impl Game {
                 state_flags_to_clear: 0,
                 status_flags_to_clear: 0,
             });
+            // `0x4c241`: the strain announces itself.
+            append_status_message(&mut message, "you are tired, better wait");
         }
         let dexterity = self.effect_score(player, 0x041e, self.actors[player].combat_power);
         let load = i32::from(self.runtime_carried_load_score(player));

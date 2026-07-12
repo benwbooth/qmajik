@@ -366,6 +366,9 @@ class DashboardIndex:
 
         append_unknown(cursor, code_end)
         if code_end < image_end:
+            data_coverage_hits = [
+                address for address in self.coverage_addresses if code_end <= address < image_end
+            ]
             sections.append(
                 {
                     "id": f"data-{code_end:05x}",
@@ -373,11 +376,15 @@ class DashboardIndex:
                     "end": image_end,
                     "size": image_end - code_end,
                     "kind": "data",
-                    "class": "data-region",
-                    "name": "embedded data, strings, and tables",
+                    "class": "coarse-data-region",
+                    "name": "embedded data, strings, tables, and unresolved ranges",
                     "module": "original-data",
-                    "status": "data boundary; internal tables not yet partitioned",
-                    "coverage_hit": self._range_has_coverage(code_end, image_end),
+                    "status": (
+                        "coarse data boundary; "
+                        f"{len(data_coverage_hits)} captured in-image execution address(es) conflict"
+                    ),
+                    "coverage_hit": bool(data_coverage_hits),
+                    "coverage_conflicts": data_coverage_hits,
                     "rust_mapping_claim": False,
                     "function_address": None,
                 }
@@ -565,6 +572,11 @@ class DashboardIndex:
         byte_totals: dict[str, int] = {}
         for section in self.map_sections:
             byte_totals[section["kind"]] = byte_totals.get(section["kind"], 0) + section["size"]
+        data_conflicts = [
+            address
+            for section in self.map_sections
+            for address in section.get("coverage_conflicts", [])
+        ]
         return {
             "start": 0,
             "end": image_end,
@@ -573,9 +585,11 @@ class DashboardIndex:
             "data_boundary": DATA_REGION_START,
             "sections": self.map_sections,
             "byte_totals": byte_totals,
+            "data_region_coverage_conflicts": data_conflicts,
             "warnings": [
                 "Candidate function boundaries below 0x44000 come from the heuristic census.",
                 "The 0x44000 data boundary is coarse; tables and strings inside it are not yet split.",
+                "Captured execution inside the coarse data region is surfaced as a classification conflict.",
                 "A Rust link claim means a ledger row or source citation exists, not that equivalence is proven.",
             ],
         }
