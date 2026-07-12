@@ -2789,9 +2789,13 @@ impl Game {
             if pack_left > 0 {
                 pack_left -= 1;
                 let (pkind, ppower, ppx, ppy) = pack.unwrap();
+                // The pack level is MUTABLE PACK STATE (`0xFEFA` writes
+                // [bp-0x1a] back): a gate<5 reduction PERSISTS for all
+                // later mates (trace: 28,28,... -> 22 -> 18 -> 15 -> 13).
                 let mut pack_level = ppower;
                 if game.rng.one_to(10) < 5 {
                     pack_level = pack_level - pack_level / 4 + 1;
+                    pack = Some((pkind, pack_level, ppx, ppy));
                 }
                 let pw = pack_level;
                 let family = &MONSTER_FAMILIES[pkind];
