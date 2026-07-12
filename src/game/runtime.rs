@@ -2697,44 +2697,48 @@ impl Game {
             } else {
                 2
             };
-            let group = ITEM_GROUPS[kind as usize];
-            if group.is_empty() {
-                continue;
+            // `0xE47E..0xE4D9` byte-read: record = one_to(sub_0e2ab(group))-1
+            // (the REAL category count), then the two IDENTITY OVERRIDES
+            // (previously misread as lantern pseudo-spawns): one_to(50)<=3
+            // -> (group 4, record 13); depth>=6 && one_to(50)<=3 ->
+            // (group 1, record 18); then the magnitude, then the SPAWNER
+            // builds the record (17b6's return IS the item; null retries
+            // free of the attempt counter).
+            let mut group_id = kind as u16;
+            let mem = crate::game::mapgen::descriptor_mem();
+            let cats = crate::game::parity::sub_0e2ab(mem, group_id);
+            let mut record = (game.rng.one_to(cats.max(1) as u16) - 1) as i16;
+            if game.rng.one_to(50) <= 3 {
+                group_id = 4;
+                record = 13;
             }
-            let variant = (game.rng.one_to(group.len() as u16) - 1) as usize;
-            let def = group[variant];
+            if depth >= 6 && game.rng.one_to(50) <= 3 {
+                group_id = 1;
+                record = 18;
+            }
             let magnitude = game.rng.one_to(8) as i16 + depth * 3 / 5 - 4;
-            let descriptor_index = game.roll_item_descriptor_index(kind, variant as u8);
-            // The depth>6 special gates (`0xE49C`/`0xE4C2`): two
-            // one_to(50)<=3 rolls whose bodies delegate to the spawner
-            // (mode -1) — at the shipped depth the delegation hits the
-            // same variant overflow; modeled as the overflow pseudo-spawn.
-            if depth > 6 {
-                for _ in 0..2 {
-                    if game.rng.one_to(50) <= 3 {
-                        if let Some((sx, sy)) = game.random_open_cell() {
-                            let mut m = ActorRecord::at(sx, sy, 0);
-                            m.custom_name = Some("lantern".to_string());
-                            m.sprite_index = b'~';
-                            m.state_flags |= ACTOR_STATE_ASLEEP;
-                            m.move_delay = 1;
-                            m.hit_points = 50;
-                            m.max_hit_points = 50;
-                            m.save_stat = 1;
-                            game.actors.push(m);
-                        }
-                    }
-                }
-            }
+            let (_placed, pick, grants) = crate::game::mapgen::spawn_17b6_pick(
+                &mut game.rng,
+                group_id,
+                record,
+                -1,
+                magnitude,
+            );
+            let Some(pick) = pick else {
+                continue;
+            };
+            let Some(def) = ITEM_GROUPS
+                .get(pick.group as usize)
+                .and_then(|g| g.get(pick.record.max(0) as usize))
+                .copied()
+            else {
+                continue;
+            };
             {
                 let (x, y) = game.item_placement_cell();
-                let mut item = Item::from_definition_with_descriptor_index(
-                    kind,
-                    variant as u8,
-                    descriptor_index,
-                    def,
-                    magnitude,
-                );
+                let Some(mut item) = Item::from_spawn_pick(&pick, &grants) else {
+                    continue;
+                };
                 // Corrected by the raw read (`0xE644..0xE65D`): the
                 // `one_to(100)` vs depth gates the lock's EXISTENCE; the
                 // `one_to(20)` roll selects its MAGNITUDE — < 11 -> 250
@@ -2753,33 +2757,8 @@ impl Game {
                         effect_magnitude: strength,
                     });
                 }
-                // The builder tail's CARD GRANTS (`0xebda..0xed0d`) —
-                // previously discarded (the cursed-items gap): the picked
-                // group's children attach to the item (cursed rows carry
-                // the cb120/121/124/125 removal-gate callbacks; others
-                // are spellbooks, wand charges, display codes).
-                // `0xE4F1..0xE506` (byte-confirmed): the factory passes
-                // one_to(8) + depth*3/5 - 4 — THE ITEM'S MAGNITUDE — as
-                // the spawner level; the grants' DI derives from it, not
-                // from raw depth.
-                for grant in crate::game::mapgen::item_card_grants(
-                    &mut game.rng,
-                    kind,
-                    variant,
-                    descriptor_index,
-                    magnitude,
-                ) {
-                    item.child_effects.push(StackableItemChildEffectRecord {
-                        next_child_effect_record: None,
-                        previous_child_effect_record: None,
-                        effect_kind: grant.kind,
-                        callback_selector: grant.callback,
-                        effect_flags: 0,
-                        effect_code: grant.code,
-                        effect_parameter: grant.param,
-                        effect_magnitude: grant.magnitude as u16,
-                    });
-                }
+                // Grants ride the pick (spawn_17b6_pick) — the separate
+                // item_card_grants re-roll is gone with the rebuild.
                 game.floor_items.push((x, y, item));
             }
         }
