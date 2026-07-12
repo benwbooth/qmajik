@@ -8053,14 +8053,15 @@ impl Game {
             self.effect_score(self.player, 0x041e, self.actors[self.player].combat_power);
         let mut message = "you attempt to steal!".to_string();
         if (self.rng.one_to(100) as i16) <= dexterity * 3 {
-            append_status_message(&mut message, "you steal something!");
             let magnitude = self.rng.one_to(8) as i16;
             let kind = 7u8;
             let group = ITEM_GROUPS[kind as usize];
             let variant = (self.rng.one_to(group.len() as u16) - 1) as usize;
             let def = group[variant];
-            self.inventory
-                .push(Item::from_definition(kind, variant as u8, def, magnitude));
+            let item = Item::from_definition(kind, variant as u8, def, magnitude);
+            // `0x508ce`: the steal names its take.
+            append_status_message(&mut message, &format!("you steal a {}", item.display_name()));
+            self.inventory.push(item);
         } else {
             append_status_message(&mut message, "but it caught you in the attempt");
             // The shopkeeper escalation (`0x28d4f`'s theft lines): a
