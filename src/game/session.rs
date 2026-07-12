@@ -823,6 +823,12 @@ impl Session {
             .map(|offset| offset as usize)
             .filter(|offset| *offset < menu.options.len())
         else {
+            // `0x506cd`: the parley action menu rebukes a non-letter;
+            // the generic selectors stay silent.
+            if menu.prompt == "monster will parley!" {
+                self.status =
+                    "you must enter the option letter!  hit any key to continue!".to_string();
+            }
             return Vec::new();
         };
         let payload = menu.options[index].payload;
