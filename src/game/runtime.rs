@@ -7411,6 +7411,51 @@ impl Game {
         format!("Get what from pack?  you get the {name}")
     }
 
+    /// Split `count` off a stacked pack item (the `How many? [0 - %d]`
+    /// answer, `0x3A270`): the kind-0xa quantity child and the quantity
+    /// byte both split; taking the whole stack moves the record.
+    pub fn get_stack_from_pack(&mut self, index: usize, count: u16) -> String {
+        if index >= self.inventory.len() {
+            return "nothing in pack".to_string();
+        }
+        let have = u16::from(self.inventory[index].quantity);
+        if count == 0 {
+            return "nothing taken".to_string();
+        }
+        if count >= have {
+            return self.get_from_pack_at(index);
+        }
+        // Split: reduce the pack record, hand a copy carrying `count`.
+        let mut taken = self.inventory[index].clone();
+        {
+            let rest = &mut self.inventory[index];
+            rest.quantity = (have - count) as u8;
+            if let Some(child) = rest
+                .child_effects
+                .iter_mut()
+                .find(|c| c.effect_kind == ITEM_QUANTITY_DISPLAY_EFFECT_KIND)
+            {
+                child.effect_magnitude = have - count;
+            }
+        }
+        taken.quantity = count as u8;
+        if let Some(child) = taken
+            .child_effects
+            .iter_mut()
+            .find(|c| c.effect_kind == ITEM_QUANTITY_DISPLAY_EFFECT_KIND)
+        {
+            child.effect_magnitude = count;
+        }
+        let name = taken.display_name();
+        let slots = item_loadout_slots(&taken);
+        self.creature_turns(self.actors[self.player].move_delay.max(1) as u16);
+        if slots.is_empty() {
+            return "nothing taken".to_string();
+        }
+        self.inventory.extend(self.player_loadout.equip(taken, &slots));
+        format!("you get the {name}")
+    }
+
     /// Get the CHOSEN pack item into the hands (the `Get what from pack?`
     /// answer, `0x3A270`) — the original selects via 127b:453; stacks get
     /// the `How many? [0 - %d]` quantity prompt (pinned).

@@ -66,6 +66,9 @@ pub enum Stage {
     /// message screen -> flashrate -> dwellrate -> spellcast -> sound ->
     /// pictures -> 'option set done'.
     OptionsPrompt(u8),
+    /// The get command's `How many? [0 - %d] ` typed-count line
+    /// (`0x3A270`, composer 3f4a:43) for stacked pack items.
+    GetQuantity { index: usize, max: u16, typed: u16 },
     /// The `name` command's typed-entry line (`name what? `).
     NameEntry,
     /// End screen after the player quits or dies.
@@ -1054,6 +1057,22 @@ impl Session {
                 self.drain_sound_effects(Vec::new())
             }
             CastPromptPayload::GetItem { index } => {
+                let quantity = self
+                    .game
+                    .inventory
+                    .get(index)
+                    .map(|item| u16::from(item.quantity))
+                    .unwrap_or(0);
+                if quantity > 1 {
+                    // `0x3A270`: stacks prompt 'How many? [0 - %d] '.
+                    self.status = format!("How many? [0 - {quantity}] ");
+                    self.stage = Stage::GetQuantity {
+                        index,
+                        max: quantity,
+                        typed: 0,
+                    };
+                    return self.drain_sound_effects(Vec::new());
+                }
                 let message = self.game.get_from_pack_at(index);
                 self.status = message;
                 self.stage = Stage::Play;
@@ -1517,6 +1536,7 @@ pub fn run(source_dir: impl AsRef<Path>, scale: u32) -> Result<(), String> {
             // The direction wait draws the play screen with its prompt.
             Stage::DirectionWait(_) => session.render(&mut fb),
             Stage::OptionsPrompt(_) => session.render(&mut fb),
+            Stage::GetQuantity { .. } => session.render(&mut fb),
             Stage::GameOver => session.render_game_over(&mut fb),
         }
         display.present(&fb)?;
@@ -1981,6 +2001,20 @@ pub fn run(source_dir: impl AsRef<Path>, scale: u32) -> Result<(), String> {
                 (Stage::Dead, _) => {
                     // `0x10f19`: any other key reprints the escape prompt.
                     session.status = "press escape key!".to_string();
+                }
+                (Stage::GetQuantity { index, max, typed }, Input::Key(c)) => {
+                    if c == '\x1b' {
+                        session.status = "nothing taken".to_string();
+                        session.stage = Stage::Play;
+                    } else if c == '\r' || c == '\n' {
+                        let take = typed.min(max);
+                        session.status = session.game.get_stack_from_pack(index, take);
+                        session.stage = Stage::Play;
+                    } else if let Some(d) = c.to_digit(10) {
+                        let typed = (typed.saturating_mul(10)).saturating_add(d as u16);
+                        session.status = format!("How many? [0 - {max}] {typed}");
+                        session.stage = Stage::GetQuantity { index, max, typed };
+                    }
                 }
                 (Stage::OptionsPrompt(step), Input::Key(c)) => {
                     // `0x36D0C`: ESC exits anywhere; 'y' applies the step's
