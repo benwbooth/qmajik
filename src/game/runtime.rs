@@ -7803,7 +7803,14 @@ impl Game {
             return "no one can hear you above the silence!".to_string();
         }
         let Some(target) = self.nearest_hostile_to(self.player) else {
-            return "s yells that he needs a target!".to_string();
+            // `0x4f8fb`: 'the %s yells that he needs a target!' — the
+            // TAME yells back (the ally named, not a bare fragment).
+            let name = if ally < self.actors.len() {
+                self.actor_display_name(ally)
+            } else {
+                "monster".to_string()
+            };
+            return format!("the {name} yells that he needs a target!");
         };
         if ally < self.actors.len() && self.actors[ally].allied {
             self.actors[ally].active_target_record_index = Some(target);
