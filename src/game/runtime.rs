@@ -6514,6 +6514,11 @@ impl Game {
                     }
                     // (A failed roll prints the line as-is, trailing
                     // space and all — the original's own quirk at 0xd543.)
+                    // The tail split (`0x2D706`): MOVED -> 'you are thrown
+                    // across the room!' (0x201); held -> 'you are slammed
+                    // against the ceiling!' (0x221). No relocation modeled
+                    // yet -> the held branch (the throw pinned with cb68's).
+                    msg.push_str("  you are slammed against the ceiling!");
                     msg
                 } else {
                     String::new()
