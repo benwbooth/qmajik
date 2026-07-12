@@ -8493,7 +8493,16 @@ impl Game {
         // string); the shipped kneel prints without a tier line. The
         // piety value stays internal for the boon/wrath thresholds,
         // whose strings ARE wired.
-        format!("you kneel and pray to {deity}")
+        // The mood report (`0x52c63..0x52c9c`): the deity's disposition
+        // by piety band (bands provisional pending the 0x3B5F9 tail read).
+        let mood = if self.piety < -10 {
+            " irate"
+        } else if self.piety < 0 {
+            " concerned about your lack of piety"
+        } else {
+            " mostly pleased"
+        };
+        format!("you kneel and pray to {deity}  {deity} is{mood}")
     }
 
     /// The wrath minion (`MY MINION WILL CRUSH YOUR LIFE!!!`): a hostile
