@@ -13310,9 +13310,15 @@ impl Game {
                         if done {
                             turn_spent = true;
                         } else {
-                            // target pairs (+0xc / +0x10) are null on seeded
-                            // creatures — the probe decides.
-                            let perceived = self.asleep_perception_probe(i, target, px, py, cx, cy);
+                            // Re-evaluate (0x1d364..0x1d3ad): a set +0x10
+                            // target SKIPS the probe (0x1d371 gates the call
+                            // on the pair being null — no one_to(40) draw)
+                            // and goes straight to removal (0x1d38c).
+                            let perceived = if self.actors[i].target_acquired {
+                                true
+                            } else {
+                                self.asleep_perception_probe(i, target, px, py, cx, cy)
+                            };
                             #[cfg(debug_assertions)]
                             if std::env::var("LOCKSTEP_DEBUG").is_ok() {
                                 eprintln!(
