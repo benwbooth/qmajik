@@ -85,7 +85,11 @@ def main():
     # wholesale, not projections — set after the cursed-items gap showed
     # RNG-draw parity can hide dropped state)
     full_state = [
-        ("item/child-effect chains decoded into the state capture", False),
+        # tools/objchild_capture.py walks every objslot record's +0x14
+        # chain in the booted snapshot (217 children incl. a REAL cursed
+        # item: slot 1 carries removal-gate cb121) -> sidecar objchild
+        # rows -> seeded into floor_items' child_effects by the CLI.
+        ("item/child-effect chains decoded into the state capture", True),
         # mapgen.rs card_grant_children + item_card_grants (DI = clamped
         # level, cited 0xe7d4) attach the picked group's children at live
         # item creation; probe test: cursed items (cb120/121/124/125)

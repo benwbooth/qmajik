@@ -434,6 +434,10 @@ fn run() -> Result<(), Box<dyn Error>> {
             let mut disp_origin: Option<(i16, i16, i16, i16)> = None;
             // The REAL 0xcc06 ray-opacity verdicts per cell (1 = blocks).
             let mut sight_rows: Vec<Vec<u8>> = Vec::new();
+            // Item +0x14 child chains (objchild slot,kind,cb,code,param,mag)
+            // — walked from the booted original's records.
+            let mut obj_children: std::collections::HashMap<usize, Vec<[u16; 5]>> =
+                std::collections::HashMap::new();
             for line in text.lines() {
                 let mut it = line.splitn(2, ' ');
                 match (it.next(), it.next()) {
@@ -516,6 +520,16 @@ fn run() -> Result<(), Box<dyn Error>> {
                                 .map(|t| t.trim().parse().unwrap_or(0))
                                 .collect::<Vec<u16>>(),
                         )
+                    }
+                    (Some("objchild"), Some(v)) => {
+                        let f: Vec<u16> =
+                            v.split(',').map(|t| t.trim().parse().unwrap_or(0)).collect();
+                        if f.len() == 6 {
+                            obj_children
+                                .entry(f[0] as usize)
+                                .or_default()
+                                .push([f[1], f[2], f[3], f[4], f[5]]);
+                        }
                     }
                     (Some("sight"), Some(v)) => {
                         sight_rows.push(
@@ -770,7 +784,26 @@ fn run() -> Result<(), Box<dyn Error>> {
                                 inventory_flags: u16::from_le_bytes([b[0x10], b[0x11]]),
                                 magnitude: 0,
                                 child_effect_head: None,
-                                child_effects: Vec::new(),
+                                // The captured +0x14 chain: kind/cb/code/param/mag
+                                // per child — the full-state differ's item layer.
+                                child_effects: obj_children
+                                    .get(&slot)
+                                    .map(|children| {
+                                        children
+                                            .iter()
+                                            .map(|c| qmajik::game::item_action::StackableItemChildEffectRecord {
+                                                next_child_effect_record: None,
+                                                previous_child_effect_record: None,
+                                                effect_kind: c[0],
+                                                callback_selector: c[1],
+                                                effect_flags: 0,
+                                                effect_code: c[2],
+                                                effect_parameter: c[3],
+                                                effect_magnitude: c[4],
+                                            })
+                                            .collect()
+                                    })
+                                    .unwrap_or_default(),
                                 actor_death_drop_marker: None,
                                 spellbook: None,
                             };
