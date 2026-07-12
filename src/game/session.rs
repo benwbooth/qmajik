@@ -667,9 +667,12 @@ impl Session {
         // lines — location/DunLev, HPS, EPS, LEV, AC, MANA, TIME — draw
         // right of the viewport, one per row like the original's
         // row-2..row-8 text rows.
-        let panel_x = (self.layout.cols as i32) * self.layout.tile_width as i32 + 8;
+        // Exact original geometry (snapshot dump): text column
+        // [4057:0xe]+[5194:0xe] = 26 at 23px/char -> x 598; rows from
+        // row 2 at [5194:0x98b] = 20px; color [5194:0x99d] = 15 white.
+        let panel_x = 26 * 23;
         for (row, line) in self.game.osd_panel_lines().iter().enumerate() {
-            fb.draw_text(panel_x, 24 + row as i32 * 16, line, WHITE);
+            fb.draw_text(panel_x, (row as i32 + 2) * 20, line, WHITE);
         }
         // The animator layer (the 1de8 class, blueprint `0x1fbb8`):
         // effect flashes draw at their target when on-screen and in
