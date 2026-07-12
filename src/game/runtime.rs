@@ -244,6 +244,21 @@ impl Item {
             def,
             pick.clamped_level,
         );
+        // The stack QUANTITY: the flags-0x200 dice sum becomes the
+        // kind-0xa child (fixture: shurikens (10,0,10), coins (10,0,11)).
+        if pick.dice_sum > 1 {
+            item.quantity = pick.dice_sum.clamp(1, 255) as u8;
+            item.child_effects.push(StackableItemChildEffectRecord {
+                next_child_effect_record: None,
+                previous_child_effect_record: None,
+                effect_kind: ITEM_QUANTITY_DISPLAY_EFFECT_KIND,
+                callback_selector: 0,
+                effect_flags: 0,
+                effect_code: 0,
+                effect_parameter: 0,
+                effect_magnitude: pick.dice_sum as u16,
+            });
+        }
         item.apply_spawn_pick_children(pick);
         for grant in grants {
             item.child_effects.push(StackableItemChildEffectRecord {
