@@ -8730,6 +8730,13 @@ impl Game {
         self.floor_items.push((x, y, item));
     }
 
+    /// The player's `+0x30 & 0x10` flying/hand-block bit — the wear
+    /// command's entry gate 3 (`0x14f9f`, 'cannot wear things while
+    /// flying!') shares it with the cast command's `0x17470` gate.
+    pub fn player_status_flag_0x10(&self) -> bool {
+        self.actors[self.player].status_flags & ACTOR_STATUS_HAND_ITEM_BLOCK != 0
+    }
+
     /// Wear the chosen inventory item (the `Which one: ` selection) —
     /// the `0x14f3f` garment path.
     pub fn wear_item_at(&mut self, index: usize) -> String {

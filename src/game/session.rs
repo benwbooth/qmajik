@@ -1537,6 +1537,11 @@ pub fn run(source_dir: impl AsRef<Path>, scale: u32) -> Result<(), String> {
                                 if session.game.inventory.is_empty() {
                                     // Entry gate 2 (`0x14f8b`): empty pack.
                                     session.status = "nothing in your pack!".to_string();
+                                } else if session.game.player_status_flag_0x10() {
+                                    // Entry gate 3 (`0x14f9f`): the +0x30&0x10
+                                    // flying bit blocks wearing (`0x16b9`).
+                                    session.status =
+                                        "cannot wear things while flying!".to_string();
                                 } else if options.is_empty() {
                                     session.status = "no applicable objects".to_string();
                                 } else {
