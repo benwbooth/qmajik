@@ -81,6 +81,23 @@ def main():
         # structure; random tone runs bounds-checked), suite green.
         ("audio event stream diff vs original", True),
     ]
+    # -- E: FULL-STATE lockstep (the post-100% goal: compare state
+    # wholesale, not projections — set after the cursed-items gap showed
+    # RNG-draw parity can hide dropped state)
+    full_state = [
+        ("item/child-effect chains decoded into the state capture", False),
+        ("item grant children MATERIALIZED at spawn (cursed items fixed)", False),
+        ("curse behaviors wired to item children + session scenarios", False),
+        ("per-turn FULL record-graph differ (actors+items+children)", False),
+        ("scripted session full-state clean", False),
+        ("fuzzed sessions (100+ random keys) full-state clean", False),
+    ]
+    # -- F: original-code coverage accounting
+    coverage = [
+        ("basic-block coverage of MAJIK.EXE measured across the oracle suite", False),
+        ("dark-region inventory (unexercised subsystems enumerated)", False),
+        ("coverage-driven scenarios close the top dark regions", False),
+    ]
 
     print("QMAJIK FAITHFUL-PORT PROGRESS (honest: verified means vs the binary)")
     print("A. Typed port coverage")
@@ -99,14 +116,26 @@ def main():
     bar("presentation milestones", done, len(presentation))
     for name, d in presentation:
         print(f"      [{'x' if d else ' '}] {name}")
+    print("E. FULL-STATE lockstep (compare state wholesale, not projections)")
+    done = sum(1 for _, d in full_state if d)
+    bar("full-state milestones", done, len(full_state))
+    for name, d in full_state:
+        print(f"      [{'x' if d else ' '}] {name}")
+    print("F. Original-code coverage accounting")
+    done = sum(1 for _, d in coverage if d)
+    bar("coverage milestones", done, len(coverage))
+    for name, d in coverage:
+        print(f"      [{'x' if d else ' '}] {name}")
     weights = (
         len(full) / max(1, game_logic),
-        len(oracle_addrs) / max(1, game_logic),
+        min(1.0, len(oracle_addrs) / max(1, game_logic)),
         sum(1 for _, d in lockstep if d) / len(lockstep),
         sum(1 for _, d in presentation if d) / len(presentation),
+        sum(1 for _, d in full_state if d) / len(full_state),
+        sum(1 for _, d in coverage if d) / len(coverage),
     )
     overall = sum(weights) / len(weights) * 100
-    print(f"OVERALL (equal-weight A-D): {overall:.0f}%   "
+    print(f"OVERALL (equal-weight A-F): {overall:.0f}%   "
           f"({len(descriptors)} difftest descriptors total)")
 
 
