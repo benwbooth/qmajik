@@ -1569,6 +1569,7 @@ pub fn run(source_dir: impl AsRef<Path>, scale: u32) -> Result<(), String> {
     // (trills + calls + staircase + burst, then the 40/100 Hz drone loop).
     audio.play_title_intro();
 
+    let mut frame_counter: u32 = 0;
     'game: loop {
         session.sync_log();
         match session.stage {
@@ -1589,6 +1590,14 @@ pub fn run(source_dir: impl AsRef<Path>, scale: u32) -> Result<(), String> {
             Stage::OptionsPrompt(_) => session.render(&mut fb),
             Stage::GetQuantity { .. } => session.render(&mut fb),
             Stage::GameOver => session.render_game_over(&mut fb),
+        }
+        // THE WHOLE-SCREEN ORACLE'S PORT SIDE (task #7): dump each
+        // rendered frame as PNG when QMAJIK_FRAMEDUMP names a directory —
+        // frame_diff.py compares them against vga_frame.py captures.
+        if let Ok(dir) = std::env::var("QMAJIK_FRAMEDUMP") {
+            let path = format!("{dir}/frame_{frame_counter:05}.png");
+            let _ = std::fs::write(path, fb.to_png());
+            frame_counter += 1;
         }
         display.present(&fb)?;
 
