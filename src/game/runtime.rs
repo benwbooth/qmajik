@@ -7628,6 +7628,20 @@ impl Game {
             self.inventory.insert(index, item);
             return "nothing taken".to_string();
         }
+        // ' requires two hands' (`0x4c387`): a both-hands item refuses
+        // while either hand is occupied.
+        if slots.contains(&PlayerLoadoutSlot::RightHand)
+            && slots.contains(&PlayerLoadoutSlot::LeftHand)
+            && (self
+                .player_loadout
+                .any_slot_occupied(&[PlayerLoadoutSlot::RightHand])
+                || self
+                    .player_loadout
+                    .any_slot_occupied(&[PlayerLoadoutSlot::LeftHand]))
+        {
+            self.inventory.insert(index, item);
+            return format!("the {name} requires two hands");
+        }
         self.inventory
             .extend(self.player_loadout.equip(item, &slots));
         format!("you get the {name}")
