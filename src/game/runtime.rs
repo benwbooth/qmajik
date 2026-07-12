@@ -8791,10 +8791,32 @@ impl Game {
         // (`0x16da`). The fasten prompt + 8-pin chain capacity are the
         // pending interactive step; a worn garment present falls through
         // to the slot equip meanwhile.
-        if Self::item_is_pin(&self.inventory[index])
-            && self.player_loadout.equipped_items().is_empty()
-        {
-            return "nothing to fasten it to!".to_string();
+        if Self::item_is_pin(&self.inventory[index]) {
+            if self.player_loadout.equipped_items().is_empty() {
+                return "nothing to fasten it to!".to_string();
+            }
+            // A pin FASTENS onto a worn garment's chain (`0x5226`) — it
+            // occupies NO loadout slot, so any number of same-type
+            // jewelry pieces wear together (Ben's live session: three
+            // rings + necklace at once). Fastened = equipped with an
+            // empty slot list; the per-garment 8-pin capacity arrives
+            // with the fasten-target prompt.
+            let power =
+                self.effect_score(self.player, 0x041e, self.actors[self.player].combat_power);
+            if self.rng.one_to(100) as i16 > power * 6 {
+                let item = self.inventory.remove(index);
+                let (px, py) = (self.actors[self.player].x, self.actors[self.player].y);
+                self.floor_items.push((px, py, item));
+                self.creature_turns(self.actors[self.player].move_delay.max(1) as u16);
+                return "your hands twitch".to_string();
+            }
+            let item = self.inventory.remove(index);
+            let mut msg = format!("You put on the {}", item.display_name());
+            if item_has_callback(&item, 160) {
+                msg.push_str("  it welds itself on, you are cursed!");
+            }
+            self.inventory.extend(self.player_loadout.equip(item, &[]));
+            return msg;
         }
         // `0x4e65` slot resolve: an OCCUPIED garment slot refuses
         // (`0x170a`) — the original never auto-swaps. (Jewelry pins
