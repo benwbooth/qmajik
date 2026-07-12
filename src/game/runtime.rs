@@ -11427,6 +11427,10 @@ impl Game {
                             // immersed') documented; visible waders
                             // announce below.
                             self.actors[self.player].hit_points -= 4;
+                            if self.actors[self.player].hit_points <= 0 {
+                                // `0x50862`.
+                                append_status_message(&mut message, "you drown!");
+                            }
                         }
                         if self.rng.one_to(10) == 1 {
                             if let Some(item) = self.inventory.pop() {
