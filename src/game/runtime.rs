@@ -19332,7 +19332,12 @@ shurikens'); (4) cursed' over-applied. Un-ignore as each lands."]
         // The fixture's level: menu seed 0x1234 boots to MAPGEN-ENTRY seed
         // 0xd8644c03 (the realinit capture's seed) — the port generator
         // must start from THAT cursor to build the same level.
-        let game = Game::new_populated_level(0xd8644c03);
+        // 0xd8644c03 is the seed AT 0x9e77 (the MASTER's entry, captured
+        // by the realinit hook) — but new_populated_level's seed enters at
+        // 0ade3 (the orchestrator), which rolls the famine + region gates
+        // FIRST. Rewind those two draws so the master sees the captured
+        // cursor (LCG inverse: 2 steps back).
+        let game = Game::new_populated_level(0x40a5ae75);
         let mut got: Vec<String> = game
             .floor_items
             .iter()

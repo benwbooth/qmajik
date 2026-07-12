@@ -810,6 +810,10 @@ pub fn region_walk(
                 // Control then returns to the loop tail without a
                 // direction re-roll (`0x9275 -> 0x938e`).
                 if count_param == 0 && word6_at(map, x, y) != FLOOR_MATERIAL {
+                    #[cfg(debug_assertions)]
+                    if std::env::var("QMAJIK_WALKDEBUG").is_ok() {
+                        eprintln!("WALK landing {x} {y}");
+                    }
                     populate_tile(map, word0_table, rng, populate, x, y, map_size_param);
                 }
             }
@@ -1692,6 +1696,10 @@ pub fn generate_map(
         4 => 3,
         _ => 0,
     };
+    #[cfg(debug_assertions)]
+    if std::env::var("QMAJIK_WALKDEBUG").is_ok() {
+        eprintln!("WALK dispatch style={style}");
+    }
     if style != 0 {
         // The walk MUTATES the table: its populate drops attach objects
         // whose presence the later teleport rejections must see (refuted
