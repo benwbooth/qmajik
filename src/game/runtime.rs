@@ -12551,41 +12551,7 @@ impl Game {
         let cb = self.actors[i].child_effects[effect_index].callback_selector;
         match cb {
             173 => {
-                // cb173 (`0x335ee`, draw-log verified at fuzz t43): the
-                // hazard scatter — sound 14; card pick one_to(10)<4 ->
-                // 0x3e else one_to(10)<6 -> 0x3d else 0x3f; strength =
-                // (depth/4+1)/6 (card divisor +0x3 = 6 for all three);
-                // then random VIEWPORT cells (one_to(24)/one_to(16) +
-                // origin [0x114/0x116] - 1) rerolled until word6 == 2;
-                // the effect child lands on that tile.
-                self.queued_sound_selectors.push(14);
-                let card: u16 = if self.rng.one_to(10) < 4 {
-                    0x803e
-                } else if self.rng.one_to(10) < 6 {
-                    0x803d
-                } else {
-                    0x803f
-                };
-                let strength = (self.depth / 4 + 1) / 6;
-                let (ox, oy) = self.display_origin;
-                loop {
-                    let x = self.rng.one_to(24) as i32 + ox as i32 - 1;
-                    let y = self.rng.one_to(16) as i32 + oy as i32 - 1;
-                    let floor = (0..100).contains(&x)
-                        && (0..50).contains(&y)
-                        && self
-                            .map
-                            .tile_cell(Position {
-                                x: x as u16,
-                                y: y as u16,
-                            })
-                            .map(|c| c.word6 == 2)
-                            .unwrap_or(false);
-                    if floor {
-                        self.tile_effects.push((x as u8, y as u8, card, strength));
-                        break;
-                    }
-                }
+                self.hazard_scatter_cast();
                 1
             }
             135 if i != _target => {
@@ -12774,9 +12740,47 @@ impl Game {
     /// works through the player's `+0x18` chain (untranslated tail — no
     /// RNG on the traced paths). Return value pending the `0x29114` tail
     /// read; 1 matches the traced single-pick behavior.
+    /// cb173 (`0x335ee`, draw-log verified at fuzz t43): the hazard
+    /// scatter — sound 14; card pick one_to(10)<4 -> 0x3e else
+    /// one_to(10)<6 -> 0x3d else 0x3f; strength = (depth/4+1)/6 (card
+    /// divisor +0x3 = 6 for all three); then random VIEWPORT cells
+    /// (one_to(24)/one_to(16) + origin [0x114/0x116] - 1) rerolled
+    /// until word6 == 2; the effect child lands on that tile.
+    fn hazard_scatter_cast(&mut self) {
+        self.queued_sound_selectors.push(14);
+        let card: u16 = if self.rng.one_to(10) < 4 {
+            0x803e
+        } else if self.rng.one_to(10) < 6 {
+            0x803d
+        } else {
+            0x803f
+        };
+        let strength = (self.depth / 4 + 1) / 6;
+        let (ox, oy) = self.display_origin;
+        loop {
+            let x = self.rng.one_to(24) as i32 + ox as i32 - 1;
+            let y = self.rng.one_to(16) as i32 + oy as i32 - 1;
+            let floor = (0..100).contains(&x)
+                && (0..50).contains(&y)
+                && self
+                    .map
+                    .tile_cell(Position {
+                        x: x as u16,
+                        y: y as u16,
+                    })
+                    .map(|c| c.word6 == 2)
+                    .unwrap_or(false);
+            if floor {
+                self.tile_effects.push((x as u8, y as u8, card, strength));
+                break;
+            }
+        }
+    }
+
     fn watcher_hex_card(&mut self, i: usize) -> u16 {
         let cost = self.turn_delay_cost(i);
         self.actors[i].sched_next = self.actors[i].sched_next.wrapping_add(cost);
+
         let (cx, cy) = (self.actors[i].x as i32, self.actors[i].y as i32);
         let (px, py) = (
             self.actors[self.player].x as i32,
