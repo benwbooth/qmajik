@@ -186,6 +186,10 @@ thread_local! {
     /// anchor here; generate_level drains it into LevelGenOutcome.
     static SHOP_STOCK: std::cell::RefCell<Vec<(i16, i16, SpawnPick, Vec<GrantedItemChild>)>> =
         const { std::cell::RefCell::new(Vec::new()) };
+    /// pack_fill drops (hoards/gear/star centers): the picks land STACKED
+    /// at one cell — the coin/arrow 'bunch of N' stacks.
+    pub(crate) static PACK_DROPS: std::cell::RefCell<Vec<(i16, i16, SpawnPick, Vec<GrantedItemChild>)>> =
+        const { std::cell::RefCell::new(Vec::new()) };
     static SHOP_KEEPERS: std::cell::RefCell<Vec<(i16, i16, i16)>> =
         const { std::cell::RefCell::new(Vec::new()) };
 }
@@ -309,9 +313,14 @@ pub(crate) fn pack_fill_draws(
         };
         let cats = crate::game::parity::sub_0e2ab(mem, group as u16);
         let cat = (rng.one_to(cats.max(0) as u16) - 1) as i16;
-        if spawn_17b6_draws(rng, group as u16, cat, level) {
+        let (placed_ok, pick, grants) =
+            spawn_17b6_pick(rng, group as u16, cat, -1, level);
+        if placed_ok {
             mark_generation_object(map, word0_table, x, y);
             populate.push(PopulateEvent { x, y, kind });
+            if let Some(pick) = pick {
+                PACK_DROPS.with(|d| d.borrow_mut().push((x, y, pick, grants)));
+            }
             spawned += 1;
         }
     }

@@ -2510,6 +2510,20 @@ impl Game {
             game.actors.push(m);
         }
 
+        // PACK-FILL DROPS (hoards/gear/star centers): the captured picks
+        // materialize STACKED at their cells — 'bunch of 11 copper coins'
+        // = ~11 records merged at one cell by place_floor_item_stacking.
+        let drops: Vec<_> =
+            crate::game::mapgen::PACK_DROPS.with(|d| d.borrow_mut().drain(..).collect());
+        for (dx, dy, pick, grants) in drops {
+            if dx < 0 || dy < 0 {
+                continue;
+            }
+            if let Some(item) = Item::from_spawn_pick(&pick, &grants) {
+                game.place_floor_item_stacking(dx as u8, dy as u8, item);
+            }
+        }
+
         // SHOP MATERIALIZATION (task #8 — the stocker 0x987f was the
         // 'monster lair' misread): each pick becomes a shelved ware with
         // the unpaid mark (flags |= 4, the ', unpaid' name gate); each
