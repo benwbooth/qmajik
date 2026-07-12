@@ -4429,6 +4429,34 @@ impl Game {
                     "item is too high level".to_string()
                 }
             }
+            // Sub-cb 40 REMOVE CURSE on the touched item (the spell
+            // descriptor entry 0x35: cb117 + item sub-cb 0x28): a curse
+            // child (weld cb160 / the cb120-125 family / the kind-0x1c
+            // cursed' prefix) strips on success — 'item is uncursed'
+            // (`0x4f81e`); a failed strip reads 'item is still cursed'
+            // (`0x4f82f`).
+            40 => {
+                let Some(item) = self.inventory.get_mut(inventory_index) else {
+                    return CommandOutcome::blocked("none");
+                };
+                let cursed = |item: &Item| {
+                    item.child_effects.iter().any(|c| {
+                        matches!(c.callback_selector, 120 | 121 | 124 | 125 | 160)
+                            || (c.effect_kind == 0x001c && c.effect_code == 0x34)
+                    })
+                };
+                if !cursed(item) {
+                    "item is uncursed".to_string()
+                } else if self.rng.one_to(100) as i16 <= cast_level * 3 {
+                    item.child_effects.retain(|c| {
+                        !(matches!(c.callback_selector, 120 | 121 | 124 | 125 | 160)
+                            || (c.effect_kind == 0x001c && c.effect_code == 0x34))
+                    });
+                    "item is uncursed".to_string()
+                } else {
+                    "item is still cursed".to_string()
+                }
+            }
             14 => {
                 let Some(item) = self.inventory.get_mut(inventory_index) else {
                     return CommandOutcome::blocked("none");
