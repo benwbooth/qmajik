@@ -4350,6 +4350,17 @@ GEN_GATES = {
     ("actor word10 not sentinel", 0x2bd6b): ("pred", 0x2BD7A, "esbx", 0x10, 2, "raw", "word10"),
     ("actor word10 not sentinel", 0x1fbb8): ("pred", 0x1FBC9, "esbx", 0x10, 2, "raw", "word10"),
     ("display mode is one", 0x36be4): ("pred", 0x36C0D, "dsg", 0x971, 2, 0x3625, "mode"),
+    # one_to-result predicates (AX inject at the cmp after 0x74e:0x573 returns).
+    ("effect roll lt8", 0x05e06): ("pred", 0x5E25, "ax", 0x0, 2, "raw", "roll"),
+    ("effect roll lt2", 0x0aad5): ("pred", 0xAB18, "ax", 0x0, 2, "raw", "roll"),
+    ("effect roll lt16", 0x0d08a): ("pred", 0xD0BF, "ax", 0x0, 2, "raw", "roll"),
+    ("effect roll lt9", 0x1cba7): ("pred", 0x1CBCF, "ax", 0x0, 2, "raw", "roll"),
+    ("effect roll ge2", 0x2d051): ("pred", 0x2D077, "ax", 0x0, 2, "raw", "roll"),
+    ("effect roll ge13", 0x3baa9): ("pred", 0x3BAE9, "ax", 0x0, 2, "raw", "roll"),
+    ("stat recovery roll", 0x04747): ("pred", 0x4780, "ax", 0x0, 2, "raw", "roll"),
+    # Magnitude-word predicates at the [es:bx+0x12] compares.
+    ("charge word positive", 0x1cba7): ("pred", 0x1CBBE, "esbx", 0x12, 2, "raw", "word12"),
+    ("charge word below 10", 0x1cba7): ("pred", 0x1CBE1, "esbx", 0x12, 2, "raw", "word12"),
 }
 
 _GEN_CAL = {}
@@ -10740,8 +10751,7 @@ DESCRIPTORS = [
         "port_fn": "stat_recovery_roll_continues",
         "gen": recovery_roll_gen,
         "port_args": lambda inp: [inp["roll"] & 0xFFFF],
-        "run_original": recovery_roll_original,
-        "model": True,
+        "run_original": gen_gate_original("stat recovery roll", 0x04747, recovery_roll_original, recovery_roll_gen),
     },
     {
         "name": "stat recovery delta (0x04747)",
@@ -11156,8 +11166,7 @@ DESCRIPTORS = [
         "port_fn": "effect_roll_lt8_continues",
         "gen": roll_lt8_gen,
         "port_args": lambda inp: [inp["roll"] & 0xFFFF],
-        "run_original": roll_lt8_original,
-        "model": True,
+        "run_original": gen_gate_original("effect roll lt8", 0x05e06, roll_lt8_original, roll_lt8_gen),
     },
     {
         "name": "key gt escape continues (0x05e06)",
@@ -11675,8 +11684,7 @@ DESCRIPTORS = [
         "port_fn": "effect_roll_lt2_continues",
         "gen": roll_lt2_gen,
         "port_args": lambda inp: [inp["roll"] & 0xFFFF],
-        "run_original": roll_lt2_original,
-        "model": True,
+        "run_original": gen_gate_original("effect roll lt2", 0x0aad5, roll_lt2_original, roll_lt2_gen),
     },
     {
         "name": "tile flag row offset (0x0bc21)",
@@ -11978,8 +11986,7 @@ DESCRIPTORS = [
         "port_fn": "effect_roll_lt16_continues",
         "gen": roll_lt16_gen,
         "port_args": lambda inp: [inp["roll"] & 0xFFFF],
-        "run_original": roll_lt16_original,
-        "model": True,
+        "run_original": gen_gate_original("effect roll lt16", 0x0d08a, roll_lt16_original, roll_lt16_gen),
     },
     {
         "name": "odd even service id (0x0efaf)",
@@ -12072,24 +12079,21 @@ DESCRIPTORS = [
         "port_fn": "charge_word_positive",
         "gen": charge_pos_gen,
         "port_args": lambda inp: [inp["word12"] & 0xFFFF],
-        "run_original": charge_pos_original,
-        "model": True,
+        "run_original": gen_gate_original("charge word positive", 0x1cba7, charge_pos_original, charge_pos_gen),
     },
     {
         "name": "charge word below 10 (0x1cba7)",
         "port_fn": "charge_word_below_10",
         "gen": charge_lt10_gen,
         "port_args": lambda inp: [inp["word12"] & 0xFFFF],
-        "run_original": charge_lt10_original,
-        "model": True,
+        "run_original": gen_gate_original("charge word below 10", 0x1cba7, charge_lt10_original, charge_lt10_gen),
     },
     {
         "name": "effect roll lt9 (0x1cba7)",
         "port_fn": "effect_roll_lt9_continues",
         "gen": roll_lt9_gen,
         "port_args": lambda inp: [inp["roll"] & 0xFFFF],
-        "run_original": roll_lt9_original,
-        "model": True,
+        "run_original": gen_gate_original("effect roll lt9", 0x1cba7, roll_lt9_original, roll_lt9_gen),
     },
     {
         "name": "far ptr nonzero (0x1d126)",
@@ -12458,8 +12462,7 @@ DESCRIPTORS = [
         "port_fn": "effect_roll_ge2_continues",
         "gen": roll_ge2_gen,
         "port_args": lambda inp: [inp["roll"] & 0xFFFF],
-        "run_original": roll_ge2_original,
-        "model": True,
+        "run_original": gen_gate_original("effect roll ge2", 0x2d051, roll_ge2_original, roll_ge2_gen),
     },
     {
         "name": "word not sentinel 80 (0x2d73f)",
@@ -12704,8 +12707,7 @@ DESCRIPTORS = [
         "port_fn": "effect_roll_ge13_continues",
         "gen": roll_ge13_gen,
         "port_args": lambda inp: [inp["roll"] & 0xFFFF],
-        "run_original": roll_ge13_original,
-        "model": True,
+        "run_original": gen_gate_original("effect roll ge13", 0x3baa9, roll_ge13_original, roll_ge13_gen),
     },
 
     {
