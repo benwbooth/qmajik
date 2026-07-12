@@ -13426,6 +13426,23 @@ impl Game {
         self.actors[i].x = nx;
         self.actors[i].y = ny;
         self.display_place_actor(i);
+        // The monster-side pool splash (`0x4f4dc`): stepping into water
+        // (word6 6) announces when the player can see the cell.
+        if i != self.player
+            && self
+                .map
+                .tile_cell(Position {
+                    x: nx as u16,
+                    y: ny as u16,
+                })
+                .map(|cell| cell.word6)
+                == Some(6)
+            && self.player_sees_cell(i32::from(nx), i32::from(ny))
+        {
+            let name = self.actor_display_name(i);
+            self.queued_status_messages
+                .push(format!("the {name} is splashed"));
+        }
     }
 
     fn display_write_cell(&mut self, x: i32, y: i32, glyph: u8, place: bool) {
