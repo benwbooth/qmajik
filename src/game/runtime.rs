@@ -2861,22 +2861,23 @@ impl Game {
                     m.state_flags |= ACTOR_STATE_ASLEEP;
                 }
                 m.move_delay = mv.move_delay.max(1);
-                // GEAR/TREASURE (control roll == 1, 5%: the factory's
-                // pack-fill entry 0x0e759 — group reroll ladder + category
-                // + spawner — drops at the mate's tile, level = its power,
-                // count = power/3+1).
-                if control_roll == 1 {
-                    let mut gear_word0: Vec<Option<usize>> = vec![None; 0x12c];
-                    let mut gear_populate = Vec::new();
+                // THE PACK'S COMPLETION HOARD (`0xFF70..0xFF9E`): fires
+                // during the LAST mate's spawn, BEFORE its placement walk —
+                // pack_fill at the primary's cell, level = the primary's
+                // stored power (a pack truncated by the attempts cap never
+                // completes and drops nothing — pack 2 in the trace).
+                if pack_left == 0 {
+                    let mut hoard_word0: Vec<Option<usize>> = vec![None; 0x12c];
+                    let mut hoard_populate = Vec::new();
                     crate::game::mapgen::pack_fill_draws(
                         &mut game.map,
-                        &mut gear_word0,
+                        &mut hoard_word0,
                         &mut game.rng,
                         ppower,
                         ppower / 3 + 1,
                         ppx as i16,
                         ppy as i16,
-                        &mut gear_populate,
+                        &mut hoard_populate,
                         1,
                     );
                 }
@@ -3014,9 +3015,45 @@ impl Game {
         for record in [6i16, 6, 5, 5] {
             let (_placed, pick, grants) =
                 crate::game::mapgen::spawn_17b6_pick(&mut game.rng, 9, record, -1, depth);
-            if let (Some(pick), Some((x, y))) = (pick, game.random_open_cell()) {
+            if let Some(pick) = pick {
+                // Placement via the item cell roll (one_to(99)/one_to(49),
+                // trace [5595]) — not random_open_cell.
+                let (x, y) = game.item_placement_cell();
                 if let Some(item) = Item::from_spawn_pick(&pick, &grants) {
                     game.floor_items.push((x, y, item));
+                }
+            }
+        }
+
+        // THE PLAYER'S FINAL PLACEMENT (trace [5652..5661]: five
+        // one_to(99)/one_to(49) pairs at the monster-placement helper
+        // 0x0cf22 — the original positions the player LAST, rerolling
+        // cells occupied by actors or non-floor).
+        {
+            let mut guard = 0;
+            while guard < 4096 {
+                guard += 1;
+                let x = game.rng.one_to(0x63) as i32;
+                let y = game.rng.one_to(0x31) as i32;
+                if !crate::game::map::playable_position_gate(x as u16, y as u16) {
+                    continue;
+                }
+                let floor = game
+                    .map
+                    .tile_cell(Position {
+                        x: x as u16,
+                        y: y as u16,
+                    })
+                    .map(|c| c.word6 == 2)
+                    .unwrap_or(false);
+                let occupied = game
+                    .actors
+                    .iter()
+                    .any(|a| (a.x as i32, a.y as i32) == (x, y));
+                if floor && !occupied {
+                    game.actors[game.player].x = x as u8;
+                    game.actors[game.player].y = y as u8;
+                    break;
                 }
             }
         }
