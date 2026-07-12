@@ -175,6 +175,13 @@ def main():
         # (whitespace-normalized, case-sensitive).
         needle = s.strip()
         ok = (len(needle) >= 4 and needle in corpus) or off in served
+        if not ok and re.search(r"%l?[sdux]", needle):
+            # A C format string claims when every literal fragment (>= 4
+            # chars after splitting on the specifiers) appears in the
+            # port source — the port composes the same text with Rust
+            # formatting ('the%s disappears!' -> 'disappears!').
+            frags = [f for f in re.split(r"%l?[sdux]", needle) if len(f.strip()) >= 4]
+            ok = bool(frags) and all(f.strip() in corpus for f in frags)
         if ok:
             claimed += 1
         else:
