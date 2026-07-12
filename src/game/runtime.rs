@@ -9852,7 +9852,13 @@ impl Game {
             .iter()
             .any(|effect| effect.kind == FEAR_STATUS_EFFECT_WORD_08);
         if !is_player {
-            return String::new();
+            // `0x4f3d0`: the freed panicker's announce.
+            return if still_afraid {
+                String::new()
+            } else {
+                let name = self.actor_display_name(target);
+                format!("the {name} has regained control over it's feet")
+            };
         }
         if still_afraid {
             "you are less afraid".to_string()
