@@ -59,10 +59,30 @@ def table_served_offsets(img):
     (40ae:4187), and the monster family/variant/form names (0x45D50)."""
     import struct
 
+    # Pointer data comes from the RUNTIME-built tables (the embed file) —
+    # the static image's far pointers are unrelocated; the embed mirrors
+    # the booted flat layout at the same addresses.
+    emb = {}
+    try:
+        raw = open(os.path.join(ROOT, "analysis/oracle/descriptor_tables.bin"), "rb").read()
+        i = 0
+        while i < len(raw):
+            flat, ln = struct.unpack_from("<II", raw, i)
+            emb[(flat, flat + ln)] = raw[i + 8:i + 8 + ln]
+            i += 8 + ln
+    except OSError:
+        pass
+
+    def rd(off, n):
+        for (lo, hi), blob in emb.items():
+            if lo <= off and off + n <= hi:
+                return blob[off - lo:off - lo + n]
+        if off + n <= len(img):
+            return img[off:off + n]
+        return b"\x00" * n
+
     def far(off):
-        if off + 4 > len(img):
-            return 0
-        o, sg = struct.unpack_from("<HH", img, off)
+        o, sg = struct.unpack_from("<HH", rd(off, 4), 0)
         return sg * 16 + o
 
     served = set()
@@ -78,7 +98,7 @@ def table_served_offsets(img):
         pos = base + entry * 33 + 5
         if pos + 2 > len(img):
             break
-        off = struct.unpack_from("<H", img, pos)[0]
+        off = struct.unpack_from("<H", rd(pos, 2), 0)[0]
         if 0 < off < 0x8000:
             claim(base + off)
 
@@ -93,7 +113,7 @@ def table_served_offsets(img):
         for r in range(16):
             rec = tbl + r * 0x0B
             t2 = far(rec + 5)
-            count = struct.unpack_from("<H", img, rec + 9)[0] if rec + 11 <= len(img) else 0
+            count = struct.unpack_from("<H", rd(rec + 9, 2), 0)[0]
             if not (0x40000 < t2 < len(img)) or not (0 < count <= 40):
                 break
             for v in range(count):
@@ -111,12 +131,17 @@ def table_served_offsets(img):
             vrow = vtbl + v * 0x32
             nm = far(vrow)
             if not (0x40000 < nm < len(img)):
-                break
+                continue
             claim(nm)
             forms = far(vrow + 4)
             if 0x40000 < forms < len(img):
+                # WORD entries indexing the 5-byte form rows at
+                # 0x45D50 + entry*5 (far name ptr + level gate byte).
                 for f in range(8):
-                    claim(far(forms + f * 5))
+                    entry = struct.unpack_from("<H", rd(forms + f * 2, 2), 0)[0]
+                    if not (0 < entry < 0x1000):
+                        break
+                    claim(far(0x45D50 + entry * 5))
 
     return served
 
