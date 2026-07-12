@@ -18,9 +18,17 @@ function escapeHtml(value) {
 }
 
 async function api(path, options) {
-  const response = await fetch(path, options);
-  if (!response.ok) throw new Error(`${response.status} ${response.statusText}`);
-  return response.json();
+  try {
+    const response = await fetch(path, options);
+    if (!response.ok) throw new Error(`${response.status} ${response.statusText}`);
+    $("#connection-status").hidden = true;
+    return response.json();
+  } catch (error) {
+    const status = $("#connection-status");
+    status.textContent = "Dashboard server is unavailable. Restart tools/progress_dashboard.py, then click Refresh index.";
+    status.hidden = false;
+    throw error;
+  }
 }
 
 function metric(label, value, detail, percent = null) {
@@ -165,7 +173,12 @@ async function loadFunctions() {
   if (q) params.set("q", q);
   if (status) params.set("status", status);
   if (coverage) params.set("coverage", coverage);
-  state.functions = await api(`/api/functions?${params}`);
+  try {
+    state.functions = await api(`/api/functions?${params}`);
+  } catch (error) {
+    console.error(error);
+    return;
+  }
   renderFunctionList();
 }
 
@@ -289,7 +302,12 @@ function renderDetail(detail) {
 async function selectFunction(address) {
   state.selectedAddress = address;
   renderFunctionList();
-  state.detail = await api(`/api/functions/${address}`);
+  try {
+    state.detail = await api(`/api/functions/${address}`);
+  } catch (error) {
+    console.error(error);
+    return;
+  }
   renderDetail(state.detail);
   setActiveView("explorer");
   history.replaceState(null, "", `#${state.detail.flat_hex}`);
@@ -302,6 +320,8 @@ async function refresh() {
     renderAssemblyMap(await api("/api/map"));
     await loadFunctions();
     if (state.selectedAddress) await selectFunction(state.selectedAddress);
+  } catch (error) {
+    console.error(error);
   } finally {
     $("#refresh").disabled = false;
   }

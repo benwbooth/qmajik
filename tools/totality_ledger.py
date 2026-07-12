@@ -101,6 +101,14 @@ def table_served_offsets(img):
         off = struct.unpack_from("<H", rd(pos, 2), 0)[0]
         if 0 < off < 0x8000:
             claim(base + off)
+        # The +0x1b/+0x1d far pair = the STATUS ADJECTIVE the port's
+        # status templates serve (decode_status_descriptor reads it from
+        # the static image, where this table's far ptrs are valid).
+        adj_off = struct.unpack_from("<H", img, base + entry * 33 + 0x1B)[0]
+        adj_seg = struct.unpack_from("<H", img, base + entry * 33 + 0x1D)[0]
+        adj = adj_seg * 16 + adj_off
+        if 0x40000 < adj < len(img):
+            claim(adj)
 
     # 2. The ten item groups (T1 = 40ae:4187): stride-11 records ->
     #    +5 variant tables -> stride-33 rows -> +0 far name pointers —

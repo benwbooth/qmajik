@@ -68,6 +68,15 @@ h3 { font-size: 14px; margin-bottom: 8px; }
 .view-tabs button { border: 0; background: transparent; }
 .view-tabs button.active { background: #284158; color: #fff; }
 
+.connection-status {
+  flex: 0 0 auto;
+  padding: 8px 13px;
+  border-bottom: 1px solid #913d47;
+  background: #4b2027;
+  color: #ffd9dc;
+  font-weight: 600;
+}
+
 .metrics {
   flex: 0 0 auto;
   min-height: 86px;
