@@ -12,13 +12,48 @@
         <h1>QMajik Port Progress</h1>
         <div id="build-meta" class="muted">Loading repository state…</div>
       </div>
-      <button id="refresh" type="button">Refresh index</button>
+      <div class="top-actions">
+        <nav class="view-tabs" aria-label="Dashboard view">
+          <button id="map-tab" class="active" type="button">Assembly map</button>
+          <button id="explorer-tab" type="button">Function explorer</button>
+        </nav>
+        <button id="refresh" type="button">Refresh index</button>
+      </div>
     </header>
 
     <section id="metrics" class="metrics" aria-label="Progress metrics"></section>
     <section id="warnings" class="warnings" aria-label="Metric caveats"></section>
 
-    <main class="workspace">
+    <section id="map-view" class="map-view">
+      <div class="map-layout">
+        <div class="map-main">
+          <div class="map-heading">
+            <div>
+              <h2>Complete MAJIK.EXE load-image map</h2>
+              <p class="muted">Every byte from <span class="mono">0x00000</span> through <span class="mono">0x5344b</span> appears exactly once. Each row spans <span class="mono">0x1000</span> bytes.</p>
+            </div>
+            <div id="map-total" class="mono"></div>
+          </div>
+          <div class="map-legend" aria-label="Assembly map legend">
+            <span><i class="legend-swatch game-rust-cited"></i> Rust cited</span>
+            <span><i class="legend-swatch game-documented"></i> Documented/oracle</span>
+            <span><i class="legend-swatch game-gap"></i> Citation gap</span>
+            <span><i class="legend-swatch library"></i> CRT/BGI candidate</span>
+            <span><i class="legend-swatch data"></i> Data region</span>
+            <span><i class="legend-swatch unclassified"></i> Unclassified</span>
+            <span><i class="coverage-key"></i> Captured execution</span>
+          </div>
+          <div id="assembly-map" class="assembly-map" aria-label="Complete assembly address map"></div>
+        </div>
+        <aside id="map-inspector" class="map-inspector">
+          <h3>Map section</h3>
+          <p class="muted">Select any span to inspect its address range. Function spans open the side-by-side ASM/Rust explorer.</p>
+          <div id="map-section-detail"></div>
+        </aside>
+      </div>
+    </section>
+
+    <main id="explorer-view" class="workspace" hidden>
       <aside class="function-panel">
         <div class="filters">
           <input id="search" type="search" placeholder="Address, name, module…" />

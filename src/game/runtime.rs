@@ -7815,7 +7815,8 @@ impl Game {
             return "nothing taken".to_string();
         }
         self.inventory.extend(self.player_loadout.equip(taken, &slots));
-        format!("you get the {name}")
+        // `0x52bb0`: the take announces itself.
+        format!("the {name} is taken from the pack.")
     }
 
     /// Get the CHOSEN pack item into the hands (the `Get what from pack?`
@@ -7848,11 +7849,13 @@ impl Game {
                     .any_slot_occupied(&[PlayerLoadoutSlot::LeftHand]))
         {
             self.inventory.insert(index, item);
-            return format!("the {name} requires two hands");
+            // `0x52b58` — with the module's period.
+            return format!("the {name} requires two hands.");
         }
         self.inventory
             .extend(self.player_loadout.equip(item, &slots));
-        format!("you get the {name}")
+        // `0x52bb0`: the take announces itself.
+        format!("the {name} is taken from the pack.")
     }
 
     /// The put command (`127b:35d5`, driven live): stow an item — the

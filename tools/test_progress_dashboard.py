@@ -46,6 +46,29 @@ class DashboardIndexTests(unittest.TestCase):
         json.dumps(self.index.summary())
         json.dumps(self.index.function_detail(0x3506D))
 
+    def test_address_map_covers_every_load_image_byte_exactly_once(self) -> None:
+        assembly_map = self.index.assembly_map()
+        sections = assembly_map["sections"]
+        self.assertEqual(sections[0]["start"], 0)
+        self.assertEqual(sections[-1]["end"], 341_067)
+        self.assertEqual(sum(section["size"] for section in sections), 341_067)
+        for left, right in zip(sections, sections[1:]):
+            self.assertEqual(left["end"], right["start"])
+
+    def test_address_map_clips_candidates_at_data_boundary(self) -> None:
+        assembly_map = self.index.assembly_map()
+        data = assembly_map["sections"][-1]
+        self.assertEqual(data["kind"], "data")
+        self.assertEqual(data["start"], 0x44000)
+        self.assertEqual(data["end"], 0x5344B)
+        melee = next(
+            section
+            for section in assembly_map["sections"]
+            if section.get("function_address") == 0x3506D
+        )
+        self.assertTrue(melee["rust_mapping_claim"])
+        self.assertEqual(melee["name"], "melee_hit_attempt")
+
 
 if __name__ == "__main__":
     unittest.main()

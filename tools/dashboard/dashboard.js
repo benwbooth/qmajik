@@ -1,6 +1,7 @@
 const state = {
   summary: null,
   functions: [],
+  assemblyMap: null,
   selectedAddress: null,
   detail: null,
 };
@@ -54,6 +55,81 @@ function renderSummary(summary) {
     metric("Citation gaps", m.citation_gaps, `${m.coverage_block_entries} covered block entries`),
   ].join("");
   $("#warnings").textContent = `Metric caveats: ${summary.warnings.join("  •  ")}`;
+}
+
+function setActiveView(view) {
+  const mapActive = view === "map";
+  $("#map-view").hidden = !mapActive;
+  $("#explorer-view").hidden = mapActive;
+  $("#map-tab").classList.toggle("active", mapActive);
+  $("#explorer-tab").classList.toggle("active", !mapActive);
+  if (mapActive) history.replaceState(null, "", "#map");
+}
+
+function sectionTitle(section) {
+  return `${section.name} · 0x${section.start.toString(16).padStart(5, "0")}–0x${section.end.toString(16).padStart(5, "0")} · ${section.size}B`;
+}
+
+function inspectMapSection(section) {
+  const detail = $("#map-section-detail");
+  const canOpen = section.function_address !== null;
+  detail.innerHTML = `
+    <div class="map-section-name">${escapeHtml(section.name)}</div>
+    <dl class="map-section-grid">
+      <dt>Range</dt><dd class="mono">0x${section.start.toString(16).padStart(5, "0")}–0x${section.end.toString(16).padStart(5, "0")}</dd>
+      <dt>Bytes</dt><dd>${section.size.toLocaleString()}</dd>
+      <dt>Class</dt><dd>${escapeHtml(section.class)}</dd>
+      <dt>Status</dt><dd>${escapeHtml(section.status)}</dd>
+      <dt>Module</dt><dd>${escapeHtml(section.module)}</dd>
+      <dt>Coverage</dt><dd>${section.coverage_hit ? "captured execution" : "no captured execution"}</dd>
+      <dt>Rust link</dt><dd>${section.rust_mapping_claim ? "claimed by ledger/citation" : "none recorded"}</dd>
+    </dl>
+    ${canOpen ? `<button id="map-open-section" class="map-open-button" type="button">Open ASM ↔ Rust comparison</button>` : `<p class="warning-text">This span has no function-level Rust mapping yet.</p>`}`;
+  if (canOpen) {
+    $("#map-open-section").addEventListener("click", () => selectFunction(section.function_address));
+  }
+}
+
+function renderAssemblyMap(assemblyMap) {
+  state.assemblyMap = assemblyMap;
+  $("#map-total").textContent = `${assemblyMap.size.toLocaleString()} bytes · ${assemblyMap.sections.length} sections`;
+  const rowBytes = assemblyMap.row_bytes;
+  const rows = [];
+  for (let rowStart = 0; rowStart < assemblyMap.end; rowStart += rowBytes) {
+    const rowEnd = Math.min(rowStart + rowBytes, assemblyMap.end);
+    const fragments = [];
+    for (let index = 0; index < assemblyMap.sections.length; index += 1) {
+      const section = assemblyMap.sections[index];
+      const start = Math.max(section.start, rowStart);
+      const end = Math.min(section.end, rowEnd);
+      if (start >= end) continue;
+      const left = ((start - rowStart) / rowBytes) * 100;
+      const width = ((end - start) / rowBytes) * 100;
+      fragments.push(`<button type="button"
+        class="map-block ${escapeHtml(section.kind)} ${section.coverage_hit ? "covered" : ""}"
+        style="left:${left}%;width:${width}%"
+        data-section="${index}"
+        title="${escapeHtml(sectionTitle(section))}"></button>`);
+    }
+    const unused = rowEnd - rowStart < rowBytes
+      ? `<span class="map-unused" style="left:${((rowEnd - rowStart) / rowBytes) * 100}%;right:0"></span>`
+      : "";
+    rows.push(`<div class="map-row">
+      <span class="map-row-label">${rowStart.toString(16).padStart(5, "0")}</span>
+      <div class="map-track">${fragments.join("")}${unused}</div>
+    </div>`);
+  }
+  $("#assembly-map").innerHTML = rows.join("");
+  document.querySelectorAll(".map-block").forEach((block) => {
+    const section = assemblyMap.sections[Number(block.dataset.section)];
+    block.addEventListener("mouseenter", () => inspectMapSection(section));
+    block.addEventListener("focus", () => inspectMapSection(section));
+    block.addEventListener("click", () => {
+      inspectMapSection(section);
+      if (section.function_address !== null) selectFunction(section.function_address);
+    });
+  });
+  inspectMapSection(assemblyMap.sections.find((section) => section.function_address === 0x3506d) || assemblyMap.sections[0]);
 }
 
 function statusClass(fn) {
@@ -215,6 +291,7 @@ async function selectFunction(address) {
   renderFunctionList();
   state.detail = await api(`/api/functions/${address}`);
   renderDetail(state.detail);
+  setActiveView("explorer");
   history.replaceState(null, "", `#${state.detail.flat_hex}`);
 }
 
@@ -222,6 +299,7 @@ async function refresh() {
   $("#refresh").disabled = true;
   try {
     renderSummary(await api("/api/refresh", { method: "POST" }));
+    renderAssemblyMap(await api("/api/map"));
     await loadFunctions();
     if (state.selectedAddress) await selectFunction(state.selectedAddress);
   } finally {
@@ -231,15 +309,13 @@ async function refresh() {
 
 async function initialise() {
   renderSummary(await api("/api/summary"));
+  renderAssemblyMap(await api("/api/map"));
   await loadFunctions();
 
   let initial = null;
   if (/^#0x[0-9a-f]+$/i.test(location.hash)) initial = Number.parseInt(location.hash.slice(1), 16);
-  if (!initial) {
-    const preferred = state.functions.find((fn) => fn.flat_hex === "0x3506d");
-    initial = preferred?.address || state.functions[0]?.address;
-  }
   if (initial) await selectFunction(initial);
+  else setActiveView("map");
 }
 
 let searchTimer = null;
@@ -250,6 +326,8 @@ $("#search").addEventListener("input", () => {
 $("#status-filter").addEventListener("change", loadFunctions);
 $("#coverage-filter").addEventListener("change", loadFunctions);
 $("#refresh").addEventListener("click", refresh);
+$("#map-tab").addEventListener("click", () => setActiveView("map"));
+$("#explorer-tab").addEventListener("click", () => setActiveView("explorer"));
 
 initialise().catch((error) => {
   console.error(error);

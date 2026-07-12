@@ -52,6 +52,10 @@ reviewer can distinguish a mapping claim from actual execution coverage.
 
 This first slice provides:
 
+- a byte-total linear map from `0x00000` through `0x5344b`, rendered in
+  `0x1000`-byte rows;
+- clickable candidate spans that open the ASM/Rust comparison;
+- explicit CRT/BGI, game-candidate, data, citation-gap, and unknown colors;
 - filterable game-function navigation;
 - semantic names and modules from the parity ledger;
 - side-by-side original assembly and candidate Rust functions;
@@ -64,3 +68,9 @@ The next data-model slice should replace the heuristic candidate extents with a
 range-classification and evidence database. The UI and API are intentionally
 separate from that future index, so the same dashboard can consume stronger
 facts without being rewritten.
+
+The current map clips function candidates at the census' coarse `0x44000` data
+boundary. It does not claim that the candidate boundaries below that address or
+the internal structure of the data region are proven. Its invariant is narrower
+and machine-tested: every byte in the load image appears exactly once, and every
+unknown or coarsely classified span remains visible.

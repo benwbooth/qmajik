@@ -32,6 +32,7 @@ from urllib.parse import parse_qs, urlparse
 
 ROOT = Path(__file__).resolve().parent.parent
 STATIC_DIR = Path(__file__).resolve().parent / "dashboard"
+DATA_REGION_START = 0x44000
 
 ASM_LINE_RE = re.compile(
     r"^(?P<address>[0-9A-Fa-f]{8})\s{2}(?P<bytes>[0-9A-Fa-f]+)\s+(?P<instruction>.*)$"
@@ -120,6 +121,7 @@ class DashboardIndex:
         self._detail_cache: dict[int, dict[str, Any]] = {}
         self.git = self._load_git_summary()
         self._decorate_functions()
+        self.map_sections = self._build_map_sections()
 
     def _load_json(self, relative: str) -> dict[str, Any]:
         return json.loads((self.root / relative).read_text(encoding="utf-8"))
@@ -287,6 +289,107 @@ class DashboardIndex:
             row["coverage_hit"] = self._range_has_coverage(address, end)
             row["scenario_count"] = len(self._scenario_names(address, end))
 
+    def _build_map_sections(self) -> list[dict[str, Any]]:
+        """Partition the complete load image into non-overlapping map sections.
+
+        Candidate extents are accepted only below the census' documented data
+        boundary.  Gaps remain explicit instead of being silently attached to a
+        neighbouring function.  The data tail is kept as a first-class section
+        rather than displaying ndisasm's data-as-instructions decode as code.
+        """
+        image_end = int(self.metadata["header"]["load_image_bytes"])
+        code_end = min(DATA_REGION_START, image_end)
+        sections: list[dict[str, Any]] = []
+        cursor = 0
+
+        def append_unknown(start: int, end: int) -> None:
+            if start >= end:
+                return
+            sections.append(
+                {
+                    "id": f"unknown-{start:05x}",
+                    "start": start,
+                    "end": end,
+                    "size": end - start,
+                    "kind": "unclassified",
+                    "class": "unclassified",
+                    "name": f"unclassified_{start:05x}",
+                    "module": "unassigned",
+                    "status": "unknown",
+                    "coverage_hit": self._range_has_coverage(start, end),
+                    "rust_mapping_claim": False,
+                    "function_address": None,
+                }
+            )
+
+        for row in self.functions:
+            start = row["address"]
+            if start >= code_end:
+                break
+            end = min(start + row["size"], code_end)
+            if end <= cursor:
+                continue
+            if start > cursor:
+                append_unknown(cursor, start)
+            start = max(start, cursor)
+            parity_present = row["address"] in self.parity
+            if row["class"] == "library":
+                kind = "library"
+            elif row["citation_status"] == "gap":
+                kind = "game-gap"
+            elif row["citation_ported"]:
+                kind = "game-rust-cited"
+            elif row["citation_documented"] or row["citation_oracle"]:
+                kind = "game-documented"
+            else:
+                kind = "game-candidate"
+            sections.append(
+                {
+                    "id": f"function-{row['address']:05x}",
+                    "start": start,
+                    "end": end,
+                    "size": end - start,
+                    "kind": kind,
+                    "class": row["class"],
+                    "name": row["semantic_name"],
+                    "module": row["module"],
+                    "status": row["citation_status"],
+                    "port_depth": row["port_depth"],
+                    "coverage_hit": self._range_has_coverage(start, end),
+                    "rust_mapping_claim": row["citation_ported"] or parity_present,
+                    "function_address": row["address"],
+                    "flat_hex": row["flat_hex"],
+                    "seg_off": row["seg_off"],
+                }
+            )
+            cursor = end
+
+        append_unknown(cursor, code_end)
+        if code_end < image_end:
+            sections.append(
+                {
+                    "id": f"data-{code_end:05x}",
+                    "start": code_end,
+                    "end": image_end,
+                    "size": image_end - code_end,
+                    "kind": "data",
+                    "class": "data-region",
+                    "name": "embedded data, strings, and tables",
+                    "module": "original-data",
+                    "status": "data boundary; internal tables not yet partitioned",
+                    "coverage_hit": self._range_has_coverage(code_end, image_end),
+                    "rust_mapping_claim": False,
+                    "function_address": None,
+                }
+            )
+
+        assert sections, "address map must not be empty"
+        assert sections[0]["start"] == 0, "address map must start at zero"
+        assert sections[-1]["end"] == image_end, "address map must cover the load image"
+        for left, right in zip(sections, sections[1:]):
+            assert left["end"] == right["start"], "address map must be gapless"
+        return sections
+
     def _definition_score(
         self,
         definition: SourceDefinition,
@@ -448,11 +551,32 @@ class DashboardIndex:
                 "coverage_hit_percent": _percent(hit, len(game)),
                 "coverage_block_entries": len(self.coverage),
                 "coverage_scenarios": len(self.scenario_coverage),
+                "address_map_sections": len(self.map_sections),
             },
             "warnings": [
                 "Function boundaries and game/library classes come from a heuristic census.",
                 "Ported/documented/oracle states are citation-derived, not equivalence proof.",
                 "Coverage files contain executed original block-entry addresses, not full instruction coverage.",
+            ],
+        }
+
+    def assembly_map(self) -> dict[str, Any]:
+        image_end = int(self.metadata["header"]["load_image_bytes"])
+        byte_totals: dict[str, int] = {}
+        for section in self.map_sections:
+            byte_totals[section["kind"]] = byte_totals.get(section["kind"], 0) + section["size"]
+        return {
+            "start": 0,
+            "end": image_end,
+            "size": image_end,
+            "row_bytes": 0x1000,
+            "data_boundary": DATA_REGION_START,
+            "sections": self.map_sections,
+            "byte_totals": byte_totals,
+            "warnings": [
+                "Candidate function boundaries below 0x44000 come from the heuristic census.",
+                "The 0x44000 data boundary is coarse; tables and strings inside it are not yet split.",
+                "A Rust link claim means a ledger row or source citation exists, not that equivalence is proven.",
             ],
         }
 
@@ -551,6 +675,9 @@ class DashboardHandler(BaseHTTPRequestHandler):
             return
         if parsed.path == "/api/summary":
             self._json(self.server.index.summary())
+            return
+        if parsed.path == "/api/map":
+            self._json(self.server.index.assembly_map())
             return
         if parsed.path == "/api/functions":
             query = parse_qs(parsed.query)
