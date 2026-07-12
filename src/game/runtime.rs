@@ -2686,12 +2686,16 @@ impl Game {
                 // group's children attach to the item (cursed rows carry
                 // the cb120/121/124/125 removal-gate callbacks; others
                 // are spellbooks, wand charges, display codes).
+                // `0xE4F1..0xE506` (byte-confirmed): the factory passes
+                // one_to(8) + depth*3/5 - 4 — THE ITEM'S MAGNITUDE — as
+                // the spawner level; the grants' DI derives from it, not
+                // from raw depth.
                 for grant in crate::game::mapgen::item_card_grants(
                     &mut game.rng,
                     kind,
                     variant,
                     descriptor_index,
-                    depth,
+                    magnitude,
                 ) {
                     item.child_effects.push(StackableItemChildEffectRecord {
                         next_child_effect_record: None,
