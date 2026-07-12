@@ -216,6 +216,10 @@ fn populate_tile(
     y: i16,
     depth: u16,
 ) {
+    #[cfg(debug_assertions)]
+    if std::env::var("QMAJIK_PTDEBUG").is_ok() {
+        eprintln!("PT {x} {y} {depth} {:#010x}", rng.state());
+    }
     if !in_bounds(x as i32, y as i32) {
         return;
     }
@@ -1853,6 +1857,11 @@ pub fn famine_region_driver(
                         );
                     }
                 }
+                // `0xacf8`: the room branch increments si BEFORE the loop
+                // tail's own increment — a 0x13-wide room box consumes TWO
+                // macro-grid columns (the populate ledger: from box 2 on,
+                // every original x sat exactly 10 right of the port's).
+                si += 1;
             } else {
                 if rng.one_to(0x14) < 0x10 {
                     famine_alt_box(map, word0_table, rng, si * 10 + 5, di * 10 + 5, populate);
@@ -2684,11 +2693,6 @@ mod histogram_probe {
         }
     }
     #[test]
-    #[ignore = "prefix 1300/1806 draw-exact after the per-arm box rewrite; \
-the remaining divergence is populate_tile's dedup semantics (the original \
-walks the tile's LIVE chain for a 9/4 record; the port's kind-0 event-list \
-check misfires where famine boxes overlap) — instrument 0xD01D entries \
-next, then un-ignore"]
     fn famine_region_driver_matches_0ac58_grid_oracle() {
         use crate::game::map::fill_all_tiles_terrain_2;
         use crate::game::rng::Rng;

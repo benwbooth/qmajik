@@ -136,7 +136,17 @@ def main():
         # a whole conversation subsystem), noxious fumes, spell endowment,
         # trap_spring, options menu, spoiled food, famine boxes, ...
         ("dark-region inventory (unexercised subsystems enumerated)", True),
-        ("coverage-driven scenarios close the top dark regions", False),
+        # 424/424 census functions execute across the union: the
+        # scenario_cbcall harness (15 dark dispatch callbacks in-state via
+        # the game's own allocator + table entry), scenario_directcall
+        # (helpers, UI fns with queued keys, the famine driver with a
+        # pinned-seed whole-grid oracle), and the suite/ per-check dumps.
+        # The famine scenario caught and fixed three real bugs: per-arm
+        # edge rolls (corners twice), populate_tile's literal level args
+        # 0x29/0x27 (misread as object kinds), and the room box's TWO-
+        # column si skip — grid + 1806-draw stream now byte-exact
+        # (famine_region_driver_matches_0ac58_grid_oracle).
+        ("coverage-driven scenarios close the top dark regions", True),
     ]
 
     print("QMAJIK FAITHFUL-PORT PROGRESS (honest: verified means vs the binary)")
