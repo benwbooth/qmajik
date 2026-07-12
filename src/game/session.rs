@@ -252,46 +252,54 @@ impl Session {
         fb.clear(EGA_PALETTE[0]);
         fb.draw_text(200, 12, "MAJIK Command Summary", YELLOW);
         const CMDS: &[&str] = &[
-            "arrowkeys/1-9 - take a step",
-            "(.) wait",
+            // VERBATIM from the binary's help block (0x4075b..0x40942,
+            // in table order).
+            "arrowkeys - take a step",
+            "(Q)uit",
             "(p)ickup",
-            "(g)et from pack",
-            "(P)ut in pack",
+            "(c)ast",
             "(i)nventory list",
+            "(P)ut in pack",
+            "(g)et from pack",
+            "(w)ear",
+            "(T)akeoff",
+            "(q)uaff",
+            "(z)ap",
+            "(E)at",
+            "(r)un",
+            "(.)wait",
+            "(?)help",
+            "(o)perate Item(door/chest/etc)",
+            "(shift arrows) move Map",
+            "(INSERT KEY) center screen",
+            "(Y)ell at Tamed",
+            "(O)ption selection",
             "(e)quipment list",
             "(d)rop",
             "(t)hrow",
-            "(z)ap wand",
-            "(R)ead scroll",
-            "(q)uaff",
-            "(E)at",
-            "(w)ear",
-            "(T)ake off",
-            "(c)ast spell",
-            "(o)perate item (door/chest)",
+            "e(x)amine location",
             "(s)earch",
             "(B)ash",
+            "(>) go downstairs",
+            "(<) go upstairs",
+            "(H)old parley",
+            "(D)isarm trap",
             "(k)ick",
             "(j)ump",
-            "(D)isarm trap",
-            "(x) examine location",
-            "(n)ame monster or item",
-            "(H)old parley",
-            "(Y)ell at tamed",
-            "(C)ommune with gods",
+            "(n)ame Monster or Item",
+            "(C)ommune with Gods",
             "(W)eight check",
-            "(S)tatus screen",
-            "(O)ption selection",
-            "(?) help",
-            "(Q)uit",
+            "(S)tatus Screen",
         ];
         for (i, cmd) in CMDS.iter().enumerate() {
-            let col = i / 16;
-            let row = i % 16;
+            let col = i / 18;
+            let row = i % 18;
             let x = 24 + col as i32 * 320;
-            let y = 48 + row as i32 * 24;
+            let y = 44 + row as i32 * 22;
             fb.draw_text(x, y, cmd, WHITE);
         }
+        // The original's continue footer (`0x40739`).
+        fb.draw_text(180, 440, " - strike <RETURN> to continue - ", WHITE);
         fb.draw_text(220, 452, "any key to return", WHITE);
     }
 
