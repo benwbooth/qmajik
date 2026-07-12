@@ -2818,11 +2818,11 @@ impl Game {
             // Body/effect-score bases + the allocator's power scaling.
             apply_monster_body_effect_scores(&mut m, mv, mv.scaled_profile, power as u8);
             m.save_stat = power.clamp(0, 255) as u8; // actor +0x28 power/level (perception)
-            // The allocator's STAT ROLLER (trace: 26 d4s after the hp d8s
-            // for the first monster = 20 + power/3 at the rolled power):
-            // roll_sum(4, 20 + power/3, d4) — draws only; the port's stats
-            // come from the body-score tables.
-            for _ in 0..(20 + power / 3).max(0) {
+            // The allocator's STAT ROLLER (in-state probes at levels
+            // 21..40: count == the CLAMPED level exactly — 21->21 ...
+            // 30->30, 35/40->30): roll_sum(_, level.min(30), d4) — draws
+            // only; the port's stats come from the body-score tables.
+            for _ in 0..power.min(30).max(0) {
                 let _ = game.rng.one_to(4);
             }
             // Control state (`+0x2d`, one_to(20)<11 awake) rolls AFTER the
@@ -2833,13 +2833,13 @@ impl Game {
                 m.state_flags |= ACTOR_STATE_ASLEEP;
             }
             m.move_delay = mv.move_delay.max(1); // body +0x19 speed
-            // Placement LAST (0x0cf22), then the tail one_to(3)@0x0fb59.
-            let Some((x, y)) = game.random_open_cell() else {
-                continue;
-            };
+            // Post-control roll (trace: one_to(10)@0x0ffec per monster).
+            let _ = game.rng.one_to(10);
+            // Placement (0x0cf22/0x0cf2e): one_to(99)/one_to(49) with the
+            // same floor acceptance as items, then the tail one_to(3).
+            let (x, y) = game.item_placement_cell();
             m.x = x;
             m.y = y;
-            let _ = game.rng.one_to(3);
             game.actors.push(m);
         }
 
