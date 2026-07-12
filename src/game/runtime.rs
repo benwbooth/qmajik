@@ -12550,6 +12550,44 @@ impl Game {
     fn cast_spell_child(&mut self, i: usize, effect_index: usize, _target: usize) -> u16 {
         let cb = self.actors[i].child_effects[effect_index].callback_selector;
         match cb {
+            173 => {
+                // cb173 (`0x335ee`, draw-log verified at fuzz t43): the
+                // hazard scatter — sound 14; card pick one_to(10)<4 ->
+                // 0x3e else one_to(10)<6 -> 0x3d else 0x3f; strength =
+                // (depth/4+1)/6 (card divisor +0x3 = 6 for all three);
+                // then random VIEWPORT cells (one_to(24)/one_to(16) +
+                // origin [0x114/0x116] - 1) rerolled until word6 == 2;
+                // the effect child lands on that tile.
+                self.queued_sound_selectors.push(14);
+                let card: u16 = if self.rng.one_to(10) < 4 {
+                    0x803e
+                } else if self.rng.one_to(10) < 6 {
+                    0x803d
+                } else {
+                    0x803f
+                };
+                let strength = (self.depth / 4 + 1) / 6;
+                let (ox, oy) = self.display_origin;
+                loop {
+                    let x = self.rng.one_to(24) as i32 + ox as i32 - 1;
+                    let y = self.rng.one_to(16) as i32 + oy as i32 - 1;
+                    let floor = (0..100).contains(&x)
+                        && (0..50).contains(&y)
+                        && self
+                            .map
+                            .tile_cell(Position {
+                                x: x as u16,
+                                y: y as u16,
+                            })
+                            .map(|c| c.word6 == 2)
+                            .unwrap_or(false);
+                    if floor {
+                        self.tile_effects.push((x as u8, y as u8, card, strength));
+                        break;
+                    }
+                }
+                1
+            }
             135 if i != _target => {
                 // The cast's sound/animation loop drains the raw generator
                 // (oracle: EXACTLY 30,010 steps between the pick and the

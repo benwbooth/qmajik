@@ -104,11 +104,20 @@ def snapshot_state():
             "actors": actors, "items": items}
 
 
+# Incremental JSONL (one turn per line): survives mid-run death and
+# shows progress; the differ accepts either format.
+out_f = open(OUT + ".jsonl", "w")
 turns = [snapshot_state()]
-for key in KEYS:
+out_f.write(json.dumps(turns[0]) + "\n")
+out_f.flush()
+for n, key in enumerate(KEYS, 1):
     g.keys = [key]
     g.run(400_000_000)
     turns.append(snapshot_state())
+    out_f.write(json.dumps(turns[-1]) + "\n")
+    out_f.flush()
+    print(f"turn {n}/{len(KEYS)} done", flush=True)
+out_f.close()
 
 json.dump(turns, open(OUT, "w"))
 t0 = turns[0]
