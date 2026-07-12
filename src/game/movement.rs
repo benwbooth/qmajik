@@ -1303,9 +1303,10 @@ pub fn signed_delta_below_two(delta: i16) -> bool {
     delta < 2
 }
 
-/// Radius/arg gate of `20cee`: `arg == 4`.
-pub fn arg_is_four(arg: u16) -> bool {
-    arg == 4
+/// Radius/arg gate of `20cee`: `arg > 4` (`cmp [bp+0xa],0x4; jng` —
+/// oracle-corrected from the misread `== 4`).
+pub fn arg_above_four(arg: u16) -> bool {
+    arg > 4
 }
 
 /// Sign pick of `1f531`: positive delta → `1`, else `-1`.
@@ -1410,9 +1411,10 @@ pub const fn plan_wound_decay_2d051_entry(arg_word0c_sentinel: bool, roll_one_to
     !arg_word0c_sentinel && roll_one_to_20 >= 2
 }
 
-/// Amount-eq gate of `20fef`: computed amount `== 4`.
-pub fn amount_is_four(amount: i16) -> bool {
-    amount == 4
+/// Amount gate of `20fef`: computed amount `> 4` (`cmp [bp-0x14],0x4;
+/// jng` — oracle-corrected from the misread `== 4`).
+pub fn amount_above_four(amount: i16) -> bool {
+    amount > 4
 }
 
 /// BIOS-key mode of `3fdef`: mode byte `== 1` (skipped as platform; kept for twins).
@@ -1771,9 +1773,10 @@ pub fn plan_depth_arg_or_default(arg: i16, depth: i16) -> i16 {
     }
 }
 
-/// Depth cap gate of `1009d` / `0fd1e`: value `>= 0x1e`.
-pub fn depth_at_least_30(value: i16) -> bool {
-    value >= 0x1e
+/// Depth cap gate of `1009d` / `0fd1e`: value STRICTLY `> 0x1e`
+/// (`cmp ax,0x1e; jng` — oracle-corrected: 30 itself takes the low path).
+pub fn depth_above_30(value: i16) -> bool {
+    value > 0x1e
 }
 
 /// Depth clamp of `0e7c6`: force into `1..=0x1e`.
@@ -4551,8 +4554,9 @@ mod tests {
         assert_eq!(plan_spawn_budget_from_depth(2), 0x64 + 0x64);
         assert_eq!(plan_depth_arg_or_default(0, 9), 4);
         assert_eq!(plan_depth_arg_or_default(5, 9), 5);
-        assert!(depth_at_least_30(0x1e));
-        assert!(!depth_at_least_30(0x1d));
+        assert!(!depth_above_30(0x1e));
+        assert!(depth_above_30(0x1f));
+        assert!(!depth_above_30(0x1d));
     }
 
     #[test]
@@ -4712,7 +4716,8 @@ mod tests {
         assert!(actor_flag2d_bit2(0x4));
         assert!(signed_delta_below_two(1));
         assert!(!signed_delta_below_two(2));
-        assert!(arg_is_four(4));
+        assert!(!arg_above_four(4));
+        assert!(arg_above_four(5));
         assert_eq!(plan_delta_sign_unit(5), 1);
         assert_eq!(plan_delta_sign_unit(-3), -1);
         assert_eq!(item_type_clear_high_bit(0x8005), 5);
@@ -4748,7 +4753,8 @@ mod tests {
         assert!(plan_wound_decay_2d051_entry(false, 2));
         assert!(!plan_wound_decay_2d051_entry(true, 2));
         assert!(!plan_wound_decay_2d051_entry(false, 1));
-        assert!(amount_is_four(4));
+        assert!(!amount_above_four(4));
+        assert!(amount_above_four(5));
     }
 
     #[test]

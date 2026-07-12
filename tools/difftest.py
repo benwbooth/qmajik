@@ -4361,6 +4361,16 @@ GEN_GATES = {
     # Magnitude-word predicates at the [es:bx+0x12] compares.
     ("charge word positive", 0x1cba7): ("pred", 0x1CBBE, "esbx", 0x12, 2, "raw", "word12"),
     ("charge word below 10", 0x1cba7): ("pred", 0x1CBE1, "esbx", 0x12, 2, "raw", "word12"),
+    ("depth above 30", 0x1009d): ("pred", 0x100C9, "ax", 0x0, 2, "raw", "value"),
+    ("arg above four", 0x20cee): ("pred", 0x20D44, "ssbp", 0xa, 2, "raw", "arg"),
+    ("amount above four", 0x20fef): ("pred", 0x21048, "ssbp", 0xFFEC, 2, "raw", "amount"),
+    ("counter below 50000", 0x3625b): ("pred", 0x36279, "si", 0x0, 2, "raw", "count"),
+    ("byte is space code", 0x2e6a3): ("pred", 0x2E6D0, "esbx", 0x0, 2, "raw", "value"),
+    ("table word is ff", 0x0f29b): ("pred", 0xF2D0, "esbx", 0xb4, 2, "raw", "word"),
+    ("slot index below nine", 0x3ad5a): ("pred", 0x3ADB2, "si", 0x0, 2, "raw", "index"),
+    ("dir index is five", 0x17f28): ("pred", 0x17F3C, "si", 0x0, 2, "raw", "index"),
+    ("ui base x20", 0x05c40): ("value", 0x5C6C, "ax", 0x0, 2, "raw", "base"),
+    ("index minus one", 0x0f03d): ("value", 0xF062, "ax", 0x0, 1, "raw", "index"),
 }
 
 _GEN_CAL = {}
@@ -4407,6 +4417,13 @@ def gen_gate_original(fam, entry, model_fn, sample_gen):
             orc.w16(orc.reg(UC_X86_REG_ES) * 16 + oparg, v)
         elif opk == "dsg":
             orc.w16(orc.reg(UC_X86_REG_DS) * 16 + oparg, v)
+        elif opk == "si":
+            from unicorn.x86_const import UC_X86_REG_SI
+            orc.uc.reg_write(UC_X86_REG_SI, v)
+        elif opk == "ssbp":
+            from unicorn.x86_const import UC_X86_REG_SS, UC_X86_REG_BP
+            orc.w16(orc.reg(UC_X86_REG_SS) * 16
+                    + ((orc.reg(UC_X86_REG_BP) + oparg) & 0xFFFF), v)
         orc.step(steps)
 
     def run(orc, inp):
@@ -4850,7 +4867,7 @@ def depth_ge30_original(orc, inp):
     v = inp["value"] & 0xFFFF
     if v >= 0x8000:
         v -= 0x10000
-    return [1 if v >= 0x1E else 0]
+    return [1 if v > 0x1E else 0]
 
 
 def clamp_depth_gen(lcg):
@@ -5162,7 +5179,10 @@ def arg4_gen(lcg):
 
 def arg4_original(orc, inp):
     del orc
-    return [1 if (inp["arg"] & 0xFFFF) == 4 else 0]
+    a = inp["arg"] & 0xFFFF
+    if a >= 0x8000:
+        a -= 0x10000
+    return [1 if a > 4 else 0]
 
 
 def delta_sign_gen(lcg):
@@ -5310,7 +5330,7 @@ def amount4_original(orc, inp):
     a = inp["amount"] & 0xFFFF
     if a >= 0x8000:
         a -= 0x10000
-    return [1 if a == 4 else 0]
+    return [1 if a > 4 else 0]
 
 
 def record_flag4_gen(lcg):
@@ -11238,8 +11258,7 @@ DESCRIPTORS = [
         "port_fn": "plan_ui_base_x20",
         "gen": base_x20_gen,
         "port_args": lambda inp: [inp["base"] & 0xFFFF],
-        "run_original": base_x20_original,
-        "model": True,
+        "run_original": gen_gate_original("ui base x20", 0x05c40, base_x20_original, base_x20_gen),
     },
     {
         "name": "ui half row y (0x05c40)",
@@ -11379,12 +11398,11 @@ DESCRIPTORS = [
         "model": True,
     },
     {
-        "name": "depth at least 30 (0x1009d)",
-        "port_fn": "depth_at_least_30",
+        "name": "depth above 30 (0x1009d)",
+        "port_fn": "depth_above_30",
         "gen": depth_ge30_gen,
         "port_args": lambda inp: [inp["value"] & 0xFFFF],
-        "run_original": depth_ge30_original,
-        "model": True,
+        "run_original": gen_gate_original("depth above 30", 0x1009d, depth_ge30_original, depth_ge30_gen),
     },
     {
         "name": "far ptr nonzero (0x0bfcb)",
@@ -12009,8 +12027,7 @@ DESCRIPTORS = [
         "port_fn": "dir_index_is_five",
         "gen": dir5_gen,
         "port_args": lambda inp: [inp["index"] & 0xFFFF],
-        "run_original": dir5_original,
-        "model": True,
+        "run_original": gen_gate_original("dir index is five", 0x17f28, dir5_original, dir5_gen),
     },
     {
         "name": "far ptr nonzero (0x180b1)",
@@ -12325,12 +12342,11 @@ DESCRIPTORS = [
         "run_original": gen_gate_original("item type clear high bit", 0x20071, item_clear_hi_original, item_clear_hi_gen),
     },
     {
-        "name": "arg is four (0x20cee)",
-        "port_fn": "arg_is_four",
+        "name": "arg above four (0x20cee)",
+        "port_fn": "arg_above_four",
         "gen": arg4_gen,
         "port_args": lambda inp: [inp["arg"] & 0xFFFF],
-        "run_original": arg4_original,
-        "model": True,
+        "run_original": gen_gate_original("arg above four", 0x20cee, arg4_original, arg4_gen),
     },
     {
         "name": "signed delta below two (0x26bf8)",
@@ -12377,12 +12393,11 @@ DESCRIPTORS = [
         "run_original": farptr_gate_original(0xe670),
     },
     {
-        "name": "amount is four (0x20fef)",
-        "port_fn": "amount_is_four",
+        "name": "amount above four (0x20fef)",
+        "port_fn": "amount_above_four",
         "gen": amount4_gen,
         "port_args": lambda inp: [inp["amount"] & 0xFFFF],
-        "run_original": amount4_original,
-        "model": True,
+        "run_original": gen_gate_original("amount above four", 0x20fef, amount4_original, amount4_gen),
     },
     {
         "name": "item type clear high bit (0x20fef)",
@@ -12484,8 +12499,7 @@ DESCRIPTORS = [
         "port_fn": "byte_is_space_code",
         "gen": space_code_gen,
         "port_args": lambda inp: [inp["value"]],
-        "run_original": space_code_original,
-        "model": True,
+        "run_original": gen_gate_original("byte is space code", 0x2e6a3, space_code_original, space_code_gen),
     },
     {
         "name": "actor is current player (0x2f267)",
@@ -12560,8 +12574,7 @@ DESCRIPTORS = [
         "port_fn": "table_word_is_ff",
         "gen": table_ff_gen,
         "port_args": lambda inp: [inp["word"] & 0xFFFF],
-        "run_original": table_ff_original,
-        "model": True,
+        "run_original": gen_gate_original("table word is ff", 0x0f29b, table_ff_original, table_ff_gen),
     },
     {
         "name": "signed delta nonzero (0x21775)",
@@ -12644,8 +12657,7 @@ DESCRIPTORS = [
         "port_fn": "counter_below_50000",
         "gen": counter50k_gen,
         "port_args": lambda inp: [inp["count"] & 0xFFFF],
-        "run_original": counter50k_original,
-        "model": True,
+        "run_original": gen_gate_original("counter below 50000", 0x3625b, counter50k_original, counter50k_gen),
     },
     {
         "name": "timing delta below 20 (0x3625b)",
@@ -12683,8 +12695,7 @@ DESCRIPTORS = [
         "port_fn": "slot_index_below_nine",
         "gen": slot9_gen,
         "port_args": lambda inp: [inp["index"] & 0xFFFF],
-        "run_original": slot9_original,
-        "model": True,
+        "run_original": gen_gate_original("slot index below nine", 0x3ad5a, slot9_original, slot9_gen),
     },
     {
         "name": "clamp charge nonnegative (0x3ad5a)",
@@ -12854,8 +12865,7 @@ DESCRIPTORS = [
         "port_fn": "plan_index_minus_one",
         "gen": index_m1_gen,
         "port_args": lambda inp: [inp["index"] & 0xFFFF],
-        "run_original": index_m1_original,
-        "model": True,
+        "run_original": gen_gate_original("index minus one", 0x0f03d, index_m1_original, index_m1_gen),
     },
     {
         "name": "word is nonzero (0x27288)",
