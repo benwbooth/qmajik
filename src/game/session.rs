@@ -1147,6 +1147,12 @@ impl Session {
                 self.stage = Stage::Play;
                 self.drain_sound_effects(Vec::new())
             }
+            CastPromptPayload::DisarmDirection { dx, dy } => {
+                let message = self.game.disarm_trap_at(dx, dy);
+                self.status = message;
+                self.stage = Stage::Play;
+                self.drain_sound_effects(Vec::new())
+            }
             CastPromptPayload::TakeoffItem { order } => {
                 let message = self.game.takeoff_item_at(order);
                 self.status = message;
@@ -1887,7 +1893,12 @@ pub fn run(source_dir: impl AsRef<Path>, scale: u32) -> Result<(), String> {
                                 let effects = session.open_cast_menu();
                                 play_effects(&mut audio, effects);
                             }
-                            'D' => play_effects(&mut audio, session.act(|g| g.disarm_trap())),
+                            'D' => {
+                                // `0x4c1b3`: the disarm AIMS — a direction
+                                // prompt precedes.
+                                session.status = "disarm what trap?".to_string();
+                                session.stage = Stage::DirectionWait('D');
+                            }
                             's' => play_effects(&mut audio, session.act(|g| g.search_area())),
                             // Free info commands (no turn spent).
                             'x' => {
@@ -2284,6 +2295,7 @@ pub fn run(source_dir: impl AsRef<Path>, scale: u32) -> Result<(), String> {
                     if let Some((dx, dy)) = dir {
                         let payload = match action {
                             'j' => Some(CastPromptPayload::JumpDirection { dx, dy }),
+                            'D' => Some(CastPromptPayload::DisarmDirection { dx, dy }),
                             'B' | 'k' => Some(CastPromptPayload::StrikeDirection {
                                 dx,
                                 dy,

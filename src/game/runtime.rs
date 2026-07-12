@@ -1909,6 +1909,12 @@ pub enum CastPromptPayload {
     ThrowItem {
         index: usize,
     },
+    /// The disarm command's `disarm what trap?` direction answer
+    /// (`0x4c1b3`).
+    DisarmDirection {
+        dx: i32,
+        dy: i32,
+    },
     /// The takeoff command's `Take off what?` answer (`0x15579`): the
     /// chosen worn item by equip order.
     TakeoffItem {
@@ -8481,6 +8487,33 @@ impl Game {
             format!("you disarm the {}", trap.name)
         } else {
             "nothing to disarm".to_string()
+        }
+    }
+
+    /// The aimed disarm (`disarm what trap?` -> a movement key, `0x4c1b3`
+    /// flow): 'disarm nothing' (0x4c1c5) with no trap at the aimed cell;
+    /// 'you attempt to disarm it!' (0x4c1d4) precedes the removal.
+    pub fn disarm_trap_at(&mut self, dx: i32, dy: i32) -> String {
+        if self.actors[self.player].status_flags & 0x10 != 0 {
+            return "can't disarm traps while flying!".to_string();
+        }
+        if self.player_is_confused() {
+            return "too confused to disarm!".to_string();
+        }
+        let (px, py) = (
+            self.actors[self.player].x as i32 + dx,
+            self.actors[self.player].y as i32 + dy,
+        );
+        if let Some(k) = self
+            .floor_items
+            .iter()
+            .position(|&(x, y, ref it)| it.kind == 8 && x as i32 == px && y as i32 == py)
+        {
+            let (_, _, trap) = self.floor_items.remove(k);
+            self.creature_turns(self.actors[self.player].move_delay.max(1) as u16);
+            format!("you attempt to disarm it!  you disarm the {}", trap.name)
+        } else {
+            "disarm nothing".to_string()
         }
     }
 
