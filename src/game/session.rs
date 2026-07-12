@@ -40,6 +40,10 @@ const LIGHTBLUE: [u8; 4] = [0x55, 0x55, 0xff, 0xff];
 pub enum Stage {
     /// Title art: dragon(s) + `MAJIK` logo below, with the intro jingle.
     Title,
+    /// The SECOND intro screen (module 0x5194 strings 0xcb5..0xd1c —
+    /// the author/copyright card Ben reported missing): MAJIK (c) /
+    /// all rights reserved / NEUROSPORT (tm) / address / HIT ANY KEY.
+    AuthorScreen,
     /// The white-on-light-blue main menu (`(s)tart` / `<ESC> out of game`).
     Menu,
     /// The `?` command-summary help screen.
@@ -210,6 +214,23 @@ impl Session {
             fb.draw_text(120, 300, "QUICK MAJIK", YELLOW);
         }
         fb.draw_text(232, 452, "press any key", WHITE);
+    }
+
+    /// The author/copyright card (`0x5194` strings `0xcb5..0xd1c`), the
+    /// intro's SECOND screen.
+    pub fn render_author_screen(&self, fb: &mut Framebuffer) {
+        fb.clear(EGA_PALETTE[0]);
+        let lines = [
+            "  MAJIK (c) copyright 1990/1991",
+            "  all rights reserved",
+            "  NEUROSPORT (tm)",
+            "  4206 Scott Dr.",
+            "  Rowlett, TX",
+        ];
+        for (row, line) in lines.iter().enumerate() {
+            fb.draw_text(180, 140 + row as i32 * 24, line, WHITE);
+        }
+        fb.draw_text(200, 320, "HIT ANY KEY TO CONTINUE", YELLOW);
     }
 
     /// The main menu — white text on a light-blue background (`setbkcolor(9)` +
@@ -1548,6 +1569,7 @@ pub fn run(source_dir: impl AsRef<Path>, scale: u32) -> Result<(), String> {
         session.sync_log();
         match session.stage {
             Stage::Title => session.render_title(&mut fb),
+            Stage::AuthorScreen => session.render_author_screen(&mut fb),
             Stage::Menu => session.render_menu(&mut fb),
             Stage::Help => session.render_help(&mut fb),
             Stage::Inventory => session.render_inventory(&mut fb),
@@ -1572,8 +1594,11 @@ pub fn run(source_dir: impl AsRef<Path>, scale: u32) -> Result<(), String> {
                 // Title art: any key stops the drone and advances to the menu.
                 (Stage::Title, _) => {
                     audio.stop_loop();
-                    session.stage = Stage::Menu;
+                    // The intro's SECOND screen (the author card) sits
+                    // between the title art and the menu.
+                    session.stage = Stage::AuthorScreen;
                 }
+                (Stage::AuthorScreen, _) => session.stage = Stage::Menu,
                 // Menu: (s)tart plays, ESC leaves to the goodbye screen.
                 (Stage::Menu, Input::Key('s')) | (Stage::Menu, Input::Confirm) => {
                     // The original seeds its RNG from the BIOS clock at
