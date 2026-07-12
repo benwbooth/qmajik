@@ -321,7 +321,9 @@ impl Session {
             }
             y += 10;
         }
-        fb.draw_text(60, y, "you are carrying:", YELLOW);
+        // The original's pack header (`0x4b8da` 'Pack: ' / `0x4b958`
+        // 'In pack').
+        fb.draw_text(60, y, "Pack: ", YELLOW);
         y += 24;
         if self.game.inventory.is_empty() {
             fb.draw_text(80, y, "(nothing)", WHITE);
