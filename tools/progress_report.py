@@ -92,7 +92,12 @@ def main():
         # exist across a 5-seed sweep. Suite green, draw/mapgen oracles
         # unchanged.
         ("item grant children MATERIALIZED at spawn (cursed items fixed)", True),
-        ("curse behaviors wired to item children + session scenarios", False),
+        # wear fires the cb160 weld; takeoff blocked by cb160/120/121/
+        # 124/125 children ("it's cursed and can't be removed"); scenario
+        # test covers wear->weld->blocked-takeoff. The temple UNCURSE
+        # service (pay-gold prompt at 0x2a3c6, tests item flags +0x10
+        # bit 4) is an undecoded SHOP-subsystem gap -> tracked by axis F.
+        ("curse behaviors wired to item children + session scenarios", True),
         ("per-turn FULL record-graph differ (actors+items+children)", False),
         ("scripted session full-state clean", False),
         ("fuzzed sessions (100+ random keys) full-state clean", False),

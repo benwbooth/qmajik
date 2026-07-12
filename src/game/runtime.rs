@@ -435,6 +435,15 @@ impl Item {
     }
 }
 
+/// Does the item carry a granted child with this callback selector?
+/// (The card grants attach curse/weld behaviors as children — cb160
+/// weld-on-equip, cb120/121/124/125 removal gates.)
+fn item_has_callback(item: &Item, callback: u16) -> bool {
+    item.child_effects
+        .iter()
+        .any(|child| child.callback_selector == callback)
+}
+
 /// Recovered from the quantity-word branch in `0d01:05e5` (`0xd5f5`).
 ///
 /// Two independent `one_to(0x3c)` rolls are compared against `0x15`: first roll
@@ -8179,7 +8188,12 @@ impl Game {
         } else {
             "put on"
         };
-        let msg = format!("you {verb} the {}", item.display_name());
+        let mut msg = format!("you {verb} the {}", item.display_name());
+        // cb160 (`0x257b5`): the weld-curse fires ON EQUIP when the item
+        // carries the granted child.
+        if item_has_callback(&item, 160) {
+            msg.push_str("  it welds itself on, you are cursed!");
+        }
         let slots = item_loadout_slots(&item);
         self.inventory
             .extend(self.player_loadout.equip(item, &slots));
@@ -8198,7 +8212,10 @@ impl Game {
             } else {
                 "put on"
             };
-            let msg = format!("you {verb} the {}", item.display_name());
+            let mut msg = format!("you {verb} the {}", item.display_name());
+            if item_has_callback(&item, 160) {
+                msg.push_str("  it welds itself on, you are cursed!");
+            }
             let slots = item_loadout_slots(&item);
             self.inventory
                 .extend(self.player_loadout.equip(item, &slots));
@@ -8212,6 +8229,18 @@ impl Game {
     /// the pack (`0x03f0` trigger + move to `+0x18`); its `effect_score` contribution
     /// stops automatically once it leaves the loadout.
     pub fn takeoff_item(&mut self) -> String {
+        // The cursed-equipment removal gates (cb120/121/124/125 and the
+        // welded cb160): a cursed worn item refuses to come off
+        // ("it's cursed and can't be removed" — string 0x40a9e).
+        if let Some(item) = self.player_loadout.equipped_items().last() {
+            if item_has_callback(item, 160)
+                || [120u16, 121, 124, 125]
+                    .iter()
+                    .any(|&cb| item_has_callback(item, cb))
+            {
+                return "it's cursed and can't be removed".to_string();
+            }
+        }
         if let Some(item) = self.player_loadout.takeoff_most_recent() {
             // 'Take off what?' precedes; 'takes off the' echoes.
             let msg = format!("Take off what?  takes off the {}", item.display_name());
@@ -14568,6 +14597,35 @@ mod tests {
             .iter()
             .filter(|item| item.spellbook.is_none())
             .all(|item| (23..=30).contains(&item.magnitude)));
+    }
+
+    #[test]
+    fn cursed_item_welds_on_wear_and_blocks_takeoff() {
+        // The cursed-items scenario (E3): wearing an item that carries a
+        // granted weld/removal-gate child fires the weld message; taking
+        // it off is blocked with the original's string.
+        let mut game = Game::new_populated_level(0x1234);
+        let mut item = Item::plain(5, 0, b'[', "iron armor", 0);
+        item.child_effects.push(
+            crate::game::item_action::StackableItemChildEffectRecord {
+                next_child_effect_record: None,
+                previous_child_effect_record: None,
+                effect_kind: 66,
+                callback_selector: 160,
+                effect_flags: 0,
+                effect_code: 0x3ed,
+                effect_parameter: 0,
+                effect_magnitude: 1,
+            },
+        );
+        game.inventory.insert(0, item);
+        let msg = game.wear_item_at(0);
+        assert!(
+            msg.contains("it welds itself on, you are cursed!"),
+            "wear message missing the weld: {msg}"
+        );
+        let msg = game.takeoff_item();
+        assert_eq!(msg, "it's cursed and can't be removed");
     }
 
     #[test]
