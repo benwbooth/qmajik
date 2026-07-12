@@ -4347,6 +4347,9 @@ GEN_GATES = {
     ("effect roll lt11", 0x22353): ("pred", 0x22366, "ax", 0x0, 2, "raw", "roll"),
     ("effect roll lt11", 0x11de2): ("pred", 0x11E46, "ax", 0x0, 2, "raw", "roll"),
     ("actor class is five", 0x3c12e): ("pred", 0x3C150, "esbx", 0x27, 2, "raw", "class_byte"),
+    ("actor word10 not sentinel", 0x2bd6b): ("pred", 0x2BD7A, "esbx", 0x10, 2, "raw", "word10"),
+    ("actor word10 not sentinel", 0x1fbb8): ("pred", 0x1FBC9, "esbx", 0x10, 2, "raw", "word10"),
+    ("display mode is one", 0x36be4): ("pred", 0x36C0D, "dsg", 0x971, 2, 0x3625, "mode"),
 }
 
 _GEN_CAL = {}
@@ -10904,8 +10907,7 @@ DESCRIPTORS = [
         "port_fn": "actor_word10_not_sentinel",
         "gen": word10_gen,
         "port_args": lambda inp: [inp["word10"] & 0xFFFF],
-        "run_original": word10_original,
-        "model": True,
+        "run_original": gen_gate_original("actor word10 not sentinel", 0x2bd6b, word10_original, word10_gen),
     },
     {
         "name": "item table row offset (0x23956)",
@@ -11091,8 +11093,7 @@ DESCRIPTORS = [
         "port_fn": "display_mode_is_one",
         "gen": mode_one_gen,
         "port_args": lambda inp: [inp["mode"] & 0xFFFF],
-        "run_original": mode_one_original,
-        "model": True,
+        "run_original": gen_gate_original("display mode is one", 0x36be4, mode_one_original, mode_one_gen),
     },
     {
         "name": "linked entry type matches (0x0706e)",
@@ -12295,8 +12296,7 @@ DESCRIPTORS = [
         "port_fn": "actor_word10_not_sentinel",
         "gen": word10_gen,
         "port_args": lambda inp: [inp["word10"] & 0xFFFF],
-        "run_original": word10_original,
-        "model": True,
+        "run_original": gen_gate_original("actor word10 not sentinel", 0x1fbb8, word10_original, word10_gen),
     },
     {
         "name": "item type clear high bit (0x1fbb8)",
