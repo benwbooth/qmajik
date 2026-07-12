@@ -180,13 +180,27 @@ pub const POPULATE_FLOOR_SCATTER: u8 = 5;
 /// Populate kind for monster-lair spawn `0987f` (creature create + place).
 pub const POPULATE_MONSTER_LAIR: u8 = 6;
 
+thread_local! {
+    /// Shop-stock sink (task #8): place_monster_lair (the SHOP STOCKER,
+    /// 0x987f) records each stocked pick + shelf cell and the keeper
+    /// anchor here; generate_level drains it into LevelGenOutcome.
+    static SHOP_STOCK: std::cell::RefCell<Vec<(i16, i16, SpawnPick, Vec<GrantedItemChild>)>> =
+        const { std::cell::RefCell::new(Vec::new()) };
+    static SHOP_KEEPERS: std::cell::RefCell<Vec<(i16, i16, i16)>> =
+        const { std::cell::RefCell::new(Vec::new()) };
+}
+
 /// Outcome of the level-generation orchestrator `0ade3`.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone)]
 pub struct LevelGenOutcome {
     pub branch: crate::game::movement::MapgenBranch,
     pub populate: Vec<PopulateEvent>,
     /// Paint code stamped on the famine path (`0xfa` → `4057:000a`).
     pub famine_paint_code: Option<u8>,
+    /// Shop wares: (shelf_x, shelf_y, the spawner pick, its grants).
+    pub shop_stock: Vec<(i16, i16, SpawnPick, Vec<GrantedItemChild>)>,
+    /// Shopkeeper spawns: (x, y, level) — townsfolk 0x11.
+    pub shop_keepers: Vec<(i16, i16, i16)>,
 }
 
 /// INLINE tile populator `0d01:000d` (`0xd01d`) — decoded 2026-07-10 from the
@@ -401,7 +415,7 @@ pub fn spawn_17b6_draws_with_variant(
 /// record/variant/properties - live materialization then re-spawned
 /// independently (census: orig 134 calls at levels {20,24-29,42-49,75,77}
 /// vs port 44 at {20,22}). Materializers consume this instead.
-#[derive(Debug, Default, Clone)]
+#[derive(Debug, Default, Clone, PartialEq)]
 pub struct SpawnPick {
     pub group: u16,
     pub record: i16,
@@ -2000,6 +2014,8 @@ pub fn generate_level(
     rng: &mut Rng,
     depth: u16,
 ) -> LevelGenOutcome {
+    SHOP_STOCK.with(|st| st.borrow_mut().clear());
+    SHOP_KEEPERS.with(|k| k.borrow_mut().clear());
     use crate::game::map::fill_all_tiles_terrain_2;
     use crate::game::movement::{plan_mapgen_branch, MapgenBranch};
 
@@ -2053,6 +2069,8 @@ pub fn generate_level(
         branch,
         populate,
         famine_paint_code,
+        shop_stock: SHOP_STOCK.with(|st| st.borrow_mut().drain(..).collect()),
+        shop_keepers: SHOP_KEEPERS.with(|k| k.borrow_mut().drain(..).collect()),
     }
 }
 
@@ -2162,6 +2180,7 @@ pub fn place_monster_lair(
         y: ay,
         kind: POPULATE_MONSTER_LAIR,
     });
+    SHOP_KEEPERS.with(|k| k.borrow_mut().push((ax, ay, guard_level)));
     // The pack kind table (`0x98c9..0x991e`): one_to(7) -> (group, subtype).
     let roll = rng.one_to(7);
     let spec = monster_lair_spawn_spec(roll);
@@ -2171,7 +2190,9 @@ pub fn place_monster_lair(
     // re-rolled until `09854` passes, and places the record as a tile
     // OBJECT (`0xaf5:1e4d` — the word0 slot goes live).
     for _ in 0..7 {
-        if !spawn_17b6_draws(rng, spec.group as u16, spec.subtype, depth as i16) {
+        let (placed, pick, grants) =
+            spawn_17b6_pick(rng, spec.group as u16, spec.subtype, -1, depth as i16);
+        if !placed {
             continue;
         }
         let (x, y) = loop {
@@ -2187,6 +2208,9 @@ pub fn place_monster_lair(
             y,
             kind: POPULATE_MONSTER_LAIR,
         });
+        if let Some(pick) = pick {
+            SHOP_STOCK.with(|st| st.borrow_mut().push((x, y, pick, grants)));
+        }
     }
     // `0x99db`: the lair ALWAYS returns 0 — it never reports a corridor
     // overlap (the placed flag stays clear; refuted the `playable` return).

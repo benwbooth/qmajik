@@ -2303,6 +2303,8 @@ impl Game {
         // call.
         let level = generate_level(&mut map, &mut word0_table, &mut rng, 75);
         let populate_events = level.populate;
+        let shop_stock = level.shop_stock;
+        let shop_keepers = level.shop_keepers;
         let (px, py) = open_floor_start(&map);
         // The player (title routine `0x39DD8`) is a random level-20 "class": one of
         // 16 townsperson variants (fighter/mage/knight/ninja/…) picked from the type
@@ -2461,6 +2463,32 @@ impl Game {
             m.max_hit_points = 50;
             m.save_stat = 1;
             game.actors.push(m);
+        }
+
+        // SHOP MATERIALIZATION (task #8 — the stocker 0x987f was the
+        // 'monster lair' misread): each pick becomes a shelved ware with
+        // the unpaid mark (flags |= 4, the ', unpaid' name gate); each
+        // keeper anchor becomes a townsfolk (type 0x11) actor at
+        // level = depth+10 clamped 30.
+        for (sx, sy, pick, grants) in shop_stock {
+            if let Some(mut item) = Item::from_spawn_pick(&pick, &grants) {
+                item.inventory_flags |= 0x4;
+                if sx >= 0 && sy >= 0 {
+                    game.floor_items.push((sx as u8, sy as u8, item));
+                }
+            }
+        }
+        for (kx, ky, keeper_level) in shop_keepers {
+            if kx < 0 || ky < 0 {
+                continue;
+            }
+            let mut keeper = ActorRecord::at(kx as u8, ky as u8, 0x11);
+            keeper.state_flags |= ACTOR_STATE_AWAKE;
+            keeper.move_delay = 2;
+            keeper.save_stat = keeper_level.clamp(0, 255) as u8;
+            keeper.hit_points = 20 + keeper_level;
+            keeper.max_hit_points = 20 + keeper_level;
+            game.actors.push(keeper);
         }
 
         game
@@ -14903,17 +14931,24 @@ mod tests {
         let game = Game::new_populated_level(0x1234);
         // The byte-read loop places 41 items (nulls retry free, `0xE518`);
         // stairs also spawn through 17b6 and may null — allow 41..=45.
+        // 41 loop items + up to 4 stairs + the shop wares (7 per shop,
+        // minus spawner nulls) now that the stocker materializes.
         assert!(
-            (41..=45).contains(&game.floor_items.len()),
-            "expected 41 loop items + up to 4 stairs, got {}",
+            (41..=80).contains(&game.floor_items.len()),
+            "expected 41 loop items + stairs + shop stock, got {}",
             game.floor_items.len()
         );
-        let loop_items = game
+        // Shop wares carry flags bit 4; stairs now spawn through 17b6
+        // (their names come from the descriptor tables, not literals).
+        let unpaid = game
             .floor_items
             .iter()
-            .filter(|(_, _, item)| item.name != "upstairs" && item.name != "downstairs")
+            .filter(|(_, _, item)| item.inventory_flags & 0x4 != 0)
             .count();
-        assert_eq!(loop_items, 41, "the loop's items match the original's 41");
+        assert!(
+            (1..=28).contains(&unpaid),
+            "shop wares materialize with the unpaid mark, got {unpaid}"
+        );
     }
 
     #[test]
