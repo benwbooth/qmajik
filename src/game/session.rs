@@ -1154,6 +1154,12 @@ impl Session {
                 self.stage = Stage::Play;
                 self.drain_sound_effects(Vec::new())
             }
+            CastPromptPayload::PickupItem { floor_index } => {
+                let message = self.game.pickup_at(floor_index);
+                self.status = message;
+                self.stage = Stage::Play;
+                self.drain_sound_effects(Vec::new())
+            }
             CastPromptPayload::OperateDirection { dx, dy } => {
                 let outcome = self.game.operate_at(dx, dy);
                 self.status = outcome.message;
@@ -1774,7 +1780,36 @@ pub fn run(source_dir: impl AsRef<Path>, scale: u32) -> Result<(), String> {
                             }
                             // Item commands; blocked command-entry gates do not
                             // advance the creature scheduler.
-                            'p' => play_effects(&mut audio, session.act(|g| g.pickup())),
+                            'p' => {
+                                // `0x4c33f`: multiple items at the cell
+                                // prompt 'Pick up what?'.
+                                let (px, py) = (
+                                    session.game.player().x,
+                                    session.game.player().y,
+                                );
+                                let here: Vec<CastPromptOption> = session
+                                    .game
+                                    .floor_items
+                                    .iter()
+                                    .enumerate()
+                                    .filter(|&(_, &(x, y, _))| x == px && y == py)
+                                    .map(|(floor_index, (_, _, item))| CastPromptOption {
+                                        payload: CastPromptPayload::PickupItem { floor_index },
+                                        label: item.display_name(),
+                                    })
+                                    .collect();
+                                if here.len() > 1 {
+                                    session.cast_menu = Some(CastPrompt {
+                                        step: CastPromptStep::Touch,
+                                        prompt: "Pick up what?",
+                                        options: here,
+                                        list_shown: false,
+                                    });
+                                    session.stage = Stage::CastMenu;
+                                } else {
+                                    play_effects(&mut audio, session.act(|g| g.pickup()));
+                                }
+                            }
                             'd' => play_effects(&mut audio, session.act(|g| g.drop_item())),
                             'w' => {
                                 // The generic selector (`0x4c5d0`):

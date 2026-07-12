@@ -1909,6 +1909,11 @@ pub enum CastPromptPayload {
     ThrowItem {
         index: usize,
     },
+    /// The pickup command's `Pick up what?` answer (`0x4c33f`): the
+    /// chosen floor item at the player's cell.
+    PickupItem {
+        floor_index: usize,
+    },
     /// The operate command's `operate what?` direction answer
     /// (`0x4bccf`).
     OperateDirection {
@@ -3299,12 +3304,36 @@ impl Game {
 
     /// The `pickup` command (`p`): take an item on the player's tile into the
     /// inventory. Returns a status message.
+    /// Pick up the CHOSEN floor item (the `Pick up what?` answer,
+    /// `0x4c33f`).
+    pub fn pickup_at(&mut self, floor_index: usize) -> String {
+        let (px, py) = (self.actors[self.player].x, self.actors[self.player].y);
+        if self
+            .floor_items
+            .get(floor_index)
+            .is_some_and(|&(x, y, _)| x == px && y == py)
+        {
+            self.pickup_index(floor_index)
+        } else {
+            // `0x4c34d`.
+            "nothing picked".to_string()
+        }
+    }
+
     pub fn pickup(&mut self) -> String {
         let (px, py) = (self.actors[self.player].x, self.actors[self.player].y);
         if let Some(i) = self
             .floor_items
             .iter()
             .position(|&(x, y, _)| x == px && y == py)
+        {
+            return self.pickup_index(i);
+        }
+        // `0x4c326`.
+        "nothing to pick up here!".to_string()
+    }
+
+    fn pickup_index(&mut self, i: usize) -> String {
         {
             // THE PACK CAPACITY (`0x162e2`): the pack-chain walk refuses
             // past 0x31 records — the 50th+ item 'falls to the ground'.
@@ -3336,9 +3365,6 @@ impl Game {
                 }
             }
             msg
-        } else {
-            // `0x4c326`.
-            "nothing to pick up here!".to_string()
         }
     }
 
