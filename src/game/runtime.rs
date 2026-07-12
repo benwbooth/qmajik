@@ -2870,6 +2870,8 @@ impl Game {
                 };
                 m.x = x;
                 m.y = y;
+                // The packmate tail one_to(10)@0x0ffec (same as primaries).
+                let _ = game.rng.one_to(10);
                 game.actors.push(m);
                 spawned += 1;
                 if pack_left == 0 {
