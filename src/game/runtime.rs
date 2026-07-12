@@ -12250,13 +12250,37 @@ impl Game {
                     let _ = self.resolve_actor_death(self.player, holder);
                 }
             } else if meter < 0x28 {
-                if self.rng.one_to(20) < 11 {
+                // `0x1CD4C`: cmp roll, 0xb; jnl print — the message fires
+                // on roll >= 11 (the earlier < 11 gate was inverted).
+                if self.rng.one_to(20) >= 11 {
                     if holder == self.player {
                         self.queued_status_messages
                             .push("you are famished".to_string());
-                    } else if self.actor_visible_to_player(holder) {
+                    } else if self.actors[holder].allied {
                         self.queued_status_messages
                             .push("your tame monster is famished".to_string());
+                    }
+                }
+            } else if meter < 0x3c {
+                // `0x1CED2`: the very-hungry band, roll >= 0x11 (20%).
+                if self.rng.one_to(20) >= 0x11 {
+                    if holder == self.player {
+                        self.queued_status_messages
+                            .push("you are very hungry".to_string());
+                    } else if self.actors[holder].allied {
+                        self.queued_status_messages
+                            .push("your tame monster is very hungry".to_string());
+                    }
+                }
+            } else if meter < 0x64 {
+                // `0x1CF58`: the hungry band, roll >= 0x11.
+                if self.rng.one_to(20) >= 0x11 {
+                    if holder == self.player {
+                        self.queued_status_messages
+                            .push("you are hungry".to_string());
+                    } else if self.actors[holder].allied {
+                        self.queued_status_messages
+                            .push("tame monster is hungry".to_string());
                     }
                 }
                 // The weak-from-hunger roll (`0x1CDD6`): `one_to(20) < 16`
