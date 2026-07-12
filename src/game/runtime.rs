@@ -768,6 +768,13 @@ impl PlayerLoadout {
         indices
     }
 
+    /// Any of the given slots already filled (`0x4e65` returns negative:
+    /// the wear command REFUSES with 'remove the one you are wearing
+    /// first!' — the original never auto-swaps garments).
+    pub fn any_slot_occupied(&self, slots: &[PlayerLoadoutSlot]) -> bool {
+        slots.iter().any(|slot| self.slots[slot.index()].is_some())
+    }
+
     pub fn equipped_items(&self) -> Vec<&Item> {
         self.occupied_record_indices()
             .into_iter()
@@ -8723,27 +8730,43 @@ impl Game {
         self.floor_items.push((x, y, item));
     }
 
-    /// Wear the chosen inventory item (the `Which one: ` selection).
+    /// Wear the chosen inventory item (the `Which one: ` selection) —
+    /// the `0x14f3f` garment path.
     pub fn wear_item_at(&mut self, index: usize) -> String {
         if index >= self.inventory.len() {
-            return "no applicable objects".to_string();
+            // Picker returned null (`[DS:0x10]`).
+            return "Nothing chosen.".to_string();
         }
         if item_loadout_slots(&self.inventory[index]).is_empty() {
             return "you cannot wear that".to_string();
         }
+        // `0x4e65` slot resolve: an OCCUPIED garment slot refuses
+        // (`0x170a`) — the original never auto-swaps. (Jewelry pins
+        // fasten to worn garments instead — the pin path's chain
+        // capacity is the session prompt's follow-up, pending.)
+        let slots = item_loadout_slots(&self.inventory[index]);
+        if self.player_loadout.any_slot_occupied(&slots) {
+            return "remove the one you are wearing first!".to_string();
+        }
+        // The dexterity fumble (`0x152b2`): one_to(100) > 6 * score(0x41e)
+        // drops the garment at the player's feet ('your hands twitch',
+        // `0x1562`) — the attempt still costs the turn (`127b:3327`).
+        let power = self.effect_score(self.player, 0x041e, self.actors[self.player].combat_power);
+        if self.rng.one_to(100) as i16 > power * 6 {
+            let item = self.inventory.remove(index);
+            let (px, py) = (self.actors[self.player].x, self.actors[self.player].y);
+            self.floor_items.push((px, py, item));
+            self.creature_turns(self.actors[self.player].move_delay.max(1) as u16);
+            return "your hands twitch".to_string();
+        }
         let item = self.inventory.remove(index);
-        let verb = if Self::item_use(&item) == ItemUse::Wield {
-            "wield"
-        } else {
-            "put on"
-        };
-        let mut msg = format!("you {verb} the {}", item.display_name());
-        // cb160 (`0x257b5`): the weld-curse fires ON EQUIP when the item
-        // carries the granted child.
+        // Tail (`0x54ec`): 'You put on the' + the composed name; the item's
+        // 0x3e9 status cards activate through the loadout's effect-score
+        // contribution; the weld-curse child announces on equip.
+        let mut msg = format!("You put on the {}", item.display_name());
         if item_has_callback(&item, 160) {
             msg.push_str("  it welds itself on, you are cursed!");
         }
-        let slots = item_loadout_slots(&item);
         self.inventory
             .extend(self.player_loadout.equip(item, &slots));
         msg

@@ -1534,7 +1534,10 @@ pub fn run(source_dir: impl AsRef<Path>, scale: u32) -> Result<(), String> {
                                         label: item.display_name(),
                                     })
                                     .collect();
-                                if options.is_empty() {
+                                if session.game.inventory.is_empty() {
+                                    // Entry gate 2 (`0x14f8b`): empty pack.
+                                    session.status = "nothing in your pack!".to_string();
+                                } else if options.is_empty() {
                                     session.status = "no applicable objects".to_string();
                                 } else {
                                     session.cast_menu = Some(CastPrompt {
