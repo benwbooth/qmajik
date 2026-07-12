@@ -6461,7 +6461,22 @@ impl Game {
                 let force = (i32::from(m) * i32::from(100 - resist) / 100).max(0);
                 if force > 0 {
                     self.actors[self.player].hit_points -= force as i16;
-                    "you are thrown across the room!".to_string()
+                    // The EXACT announce (`0x2D402..0x2D4E4`): sound 0xe +
+                    // 'KA-BLAM!!' (0x1c7), then 'blood spurts from your '
+                    // (0x1b4 + 0x1d1); one_to(0x32) < 0x1a AND force >= 0xd
+                    // appends a one_to(5)-picked orifice (the DS:0x6 table:
+                    // ears/eyes/nose/mouth/orifices).
+                    self.queued_sound_selectors.push(0xe);
+                    let mut msg = "KA-BLAM!!  blood spurts from your ".to_string();
+                    if (self.rng.one_to(0x32) as i16) < 0x1a && force >= 0xd {
+                        let pick = self.rng.one_to(5) as usize;
+                        msg.push_str(
+                            ["ears", "eyes", "nose", "mouth", "orifices"][pick - 1],
+                        );
+                    }
+                    // (A failed roll prints the line as-is, trailing
+                    // space and all — the original's own quirk at 0xd543.)
+                    msg
                 } else {
                     String::new()
                 }
