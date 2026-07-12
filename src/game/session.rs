@@ -754,6 +754,14 @@ impl Session {
             self.stage = Stage::Play;
             return Vec::new();
         };
+        if key == '?' {
+            // `?` reveals the option list (the original's selector shows
+            // only the prompt line until then).
+            if let Some(menu) = self.cast_menu.as_mut() {
+                menu.list_shown = true;
+            }
+            return Vec::new();
+        }
         let Some(index) = (key as u32)
             .checked_sub('a' as u32)
             .map(|offset| offset as usize)
@@ -936,6 +944,7 @@ impl Session {
                                 label: "c - credit check".to_string(),
                             },
                         ],
+                    list_shown: false,
                     });
                     self.stage = Stage::CastMenu;
                 } else {
@@ -963,6 +972,7 @@ impl Session {
                             step: CastPromptStep::Touch,
                             prompt: "give what?",
                             options,
+                        list_shown: false,
                         });
                         self.stage = Stage::CastMenu;
                     }
@@ -1039,6 +1049,7 @@ impl Session {
                         step: CastPromptStep::Touch,
                         prompt: "sacrifice an item?",
                         options,
+                    list_shown: false,
                     });
                     self.stage = Stage::CastMenu;
                 }
@@ -1125,6 +1136,7 @@ impl Session {
                                 label,
                             })
                             .collect(),
+                    list_shown: false,
                     });
                     self.stage = Stage::CastMenu;
                     return self.drain_sound_effects(Vec::new());
@@ -1267,11 +1279,16 @@ impl Session {
             return;
         };
         fb.draw_text(60, 20, menu.prompt, YELLOW);
-        let mut y = 44;
-        for (index, option) in menu.options.iter().enumerate() {
-            let letter = (b'a' + (index as u8 % 26)) as char;
-            fb.draw_text(60, y, &format!("{letter}) {}", option.label), WHITE);
-            y += 18;
+        // The original's selector shows NO option list until `?` (Ben's
+        // live session: 'wear shows no menu unless ?'); letters answer
+        // directly either way.
+        if menu.list_shown {
+            let mut y = 44;
+            for (index, option) in menu.options.iter().enumerate() {
+                let letter = (b'a' + (index as u8 % 26)) as char;
+                fb.draw_text(60, y, &format!("{letter}) {}", option.label), WHITE);
+                y += 18;
+            }
         }
         fb.draw_text(220, 452, "<esc> to abort", WHITE);
     }
@@ -1656,6 +1673,7 @@ pub fn run(source_dir: impl AsRef<Path>, scale: u32) -> Result<(), String> {
                                         step: CastPromptStep::Touch,
                                         prompt: "Which one: ",
                                         options,
+                                        list_shown: false,
                                     });
                                     session.stage = Stage::CastMenu;
                                 }
@@ -1686,6 +1704,7 @@ pub fn run(source_dir: impl AsRef<Path>, scale: u32) -> Result<(), String> {
                                             step: CastPromptStep::Touch,
                                             prompt: "Take off what?",
                                             options,
+                                        list_shown: false,
                                         });
                                         session.stage = Stage::CastMenu;
                                     }
@@ -1739,6 +1758,7 @@ pub fn run(source_dir: impl AsRef<Path>, scale: u32) -> Result<(), String> {
                                         step: CastPromptStep::Touch,
                                         prompt: "throw what?",
                                         options,
+                                        list_shown: false,
                                     });
                                     session.stage = Stage::CastMenu;
                                 }
@@ -1791,6 +1811,7 @@ pub fn run(source_dir: impl AsRef<Path>, scale: u32) -> Result<(), String> {
                                         step: CastPromptStep::Touch,
                                         prompt: "Get what from pack?",
                                         options,
+                                        list_shown: false,
                                     });
                                     session.stage = Stage::CastMenu;
                                 }
@@ -1842,6 +1863,7 @@ pub fn run(source_dir: impl AsRef<Path>, scale: u32) -> Result<(), String> {
                                     step: CastPromptStep::Touch,
                                     prompt: "Invoke (i)tem or (a)bility or <ESC>? ",
                                     options,
+                                list_shown: false,
                                 });
                                 session.stage = Stage::CastMenu;
                             }
@@ -1875,6 +1897,7 @@ pub fn run(source_dir: impl AsRef<Path>, scale: u32) -> Result<(), String> {
                                         step: CastPromptStep::Touch,
                                         prompt: "select monster to parley",
                                         options,
+                                        list_shown: false,
                                     });
                                     session.stage = Stage::CastMenu;
                                 }
@@ -1896,6 +1919,7 @@ pub fn run(source_dir: impl AsRef<Path>, scale: u32) -> Result<(), String> {
                                         step: CastPromptStep::Touch,
                                         prompt: "yell at who?",
                                         options,
+                                        list_shown: false,
                                     });
                                     session.stage = Stage::CastMenu;
                                 }
@@ -1927,6 +1951,7 @@ pub fn run(source_dir: impl AsRef<Path>, scale: u32) -> Result<(), String> {
                                         step: CastPromptStep::Touch,
                                         prompt: "name what? ",
                                         options,
+                                        list_shown: false,
                                     });
                                     session.stage = Stage::CastMenu;
                                 }

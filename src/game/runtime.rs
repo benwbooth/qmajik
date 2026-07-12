@@ -1967,6 +1967,10 @@ pub struct CastPrompt {
     pub step: CastPromptStep,
     pub prompt: &'static str,
     pub options: Vec<CastPromptOption>,
+    /// The original's selector shows NO option list until `?` is
+    /// pressed (Ben's live session: 'wear shows no menu unless ?');
+    /// letters answer directly either way.
+    pub list_shown: bool,
 }
 
 /// One step of the cast command: either finished (blocked or resolved) or a
@@ -3693,6 +3697,7 @@ impl Game {
                         label: self.inventory[index].name.clone(),
                     })
                     .collect(),
+            list_shown: false,
             }),
         }
     }
@@ -3739,6 +3744,7 @@ impl Game {
                         .to_string(),
                 })
                 .collect(),
+        list_shown: false,
         })
     }
 
@@ -3796,6 +3802,7 @@ impl Game {
                     .unwrap_or_default(),
                 })
                 .collect(),
+        list_shown: false,
         })
     }
 
@@ -3937,6 +3944,7 @@ impl Game {
                 step: CastPromptStep::Touch,
                 prompt: "what object?",
                 options,
+            list_shown: false,
             });
         }
         // cb111 transcription (`0x1FE4C` animation + sub-cb 163 `0x32DEA`):
@@ -3975,6 +3983,7 @@ impl Game {
                 step: CastPromptStep::Spell,
                 prompt: "which spell?",
                 options,
+            list_shown: false,
             });
         }
         // cb111 weave (`sub-cb 83, 0x313B4`): pick a held GEM (`no gem in
@@ -4003,6 +4012,7 @@ impl Game {
                 step: CastPromptStep::Touch,
                 prompt: "which gem? ",
                 options: gems,
+            list_shown: false,
             });
         }
         // cb157 teleport group (`0x28176`): gather the caster's group — every
@@ -4095,6 +4105,7 @@ impl Game {
                         label: definition.name.to_string(),
                     })
                     .collect(),
+            list_shown: false,
             });
         }
         // cb136 clouds aim the crosshair too (`0x2159A`): the projectile
@@ -4202,6 +4213,7 @@ impl Game {
             step: CastPromptStep::Touch,
             prompt: "touch what?",
             options,
+            list_shown: false,
         }
     }
 
@@ -4272,6 +4284,7 @@ impl Game {
             step: CastPromptStep::Touch,
             prompt: "touch item on (f)loor or in your (e)quipment? <esc>",
             options,
+        list_shown: false,
         })
     }
 
@@ -4450,6 +4463,7 @@ impl Game {
             step: CastPromptStep::Touch,
             prompt: "teleport to where? (hit any key)",
             options,
+        list_shown: false,
         })
     }
 
@@ -4708,6 +4722,7 @@ impl Game {
                     label: distance.to_string(),
                 })
                 .collect(),
+        list_shown: false,
         })
     }
 
@@ -4891,6 +4906,7 @@ impl Game {
             step: CastPromptStep::Bolt,
             prompt: "touch what?",
             options,
+        list_shown: false,
         })
     }
 
@@ -5052,6 +5068,7 @@ impl Game {
             step: CastPromptStep::Bolt,
             prompt: "touch what?",
             options,
+        list_shown: false,
         })
     }
 
@@ -5469,6 +5486,7 @@ impl Game {
             step: CastPromptStep::Book,
             prompt: "which book?",
             options,
+        list_shown: false,
         })
     }
 
@@ -5581,6 +5599,7 @@ impl Game {
             step: CastPromptStep::Spell,
             prompt: "which spell?",
             options,
+        list_shown: false,
         })
     }
 
@@ -5640,6 +5659,7 @@ impl Game {
             step: CastPromptStep::Touch,
             prompt: "move where?",
             options,
+            list_shown: false,
         }
     }
 
@@ -6691,6 +6711,7 @@ impl Game {
             step: CastPromptStep::Bolt,
             prompt: "at what?",
             options,
+        list_shown: false,
         })
     }
 
