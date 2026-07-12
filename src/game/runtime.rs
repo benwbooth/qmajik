@@ -12834,6 +12834,39 @@ impl Game {
                         self.actors[ai].child_effects.retain(|c| c.code != 0x414);
                     }
                 }
+                // The effect also materializes on the CELL'S OBJECT when
+                // one is present: the hazard grant pair HEAD-INSERTED on
+                // its child chain — (kind 0x8012, cb 104, flags 1, code
+                // 0x3f1, mag depth/4+1) + the blank companion (fuzz t90:
+                // floor slot 12 gains exactly these two).
+                for (ix, iy, item) in self.floor_items.iter_mut() {
+                    if (i32::from(*ix), i32::from(*iy)) == (x, y) {
+                        let blank = StackableItemChildEffectRecord {
+                            next_child_effect_record: None,
+                            previous_child_effect_record: None,
+                            effect_kind: 0x8012,
+                            callback_selector: 0,
+                            effect_flags: 0,
+                            effect_code: 0,
+                            effect_parameter: 0,
+                            effect_magnitude: mag_base as u16,
+                        };
+                        item.child_effects.insert(0, blank);
+                        item.child_effects.insert(
+                            0,
+                            StackableItemChildEffectRecord {
+                                next_child_effect_record: None,
+                                previous_child_effect_record: None,
+                                effect_kind: 0x8012,
+                                callback_selector: 104,
+                                effect_flags: 1,
+                                effect_code: 0x3f1,
+                                effect_parameter: 0,
+                                effect_magnitude: mag_base as u16,
+                            },
+                        );
+                    }
+                }
                 break;
             }
         }
