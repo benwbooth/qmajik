@@ -4724,6 +4724,23 @@ impl Game {
             5 => self.effect_command_spell(descriptor, target, m),
             // cb34 phase door dispatches the SAME shared random relocation
             // (`0af5:107b`) as the uncontrolled teleport.
+            // cb33 on a TOUCHED monster: the polymorph takes the new
+            // form; the announce is the fixed wolf line (`0x4fc0e`,
+            // ' turns into a wolf!').
+            33 if target != self.player => {
+                let kind = (m.max(1) as usize - 1).min(MONSTER_FAMILIES.len() - 1);
+                if let Some(definition) = MONSTER_FAMILIES.get(kind) {
+                    if let Some(variant) = definition.variants.first().copied() {
+                        let actor = &mut self.actors[target];
+                        actor.hit_points = variant.base_hp as i16;
+                        actor.sprite_index = variant.glyph;
+                        actor.actor_type = (kind + 1) as u8;
+                        actor.actor_variant = 0;
+                    }
+                }
+                let name = self.actor_display_name(target);
+                format!("the {name} turns into a wolf!")
+            }
             // cb42 on a TOUCHED actor (`0x2D45B` non-player branch): the
             // damage lands, then the announce — a CLEAR ray to the player
             // shows 'the {name}  blood spurts from ...'; a BLOCKED ray
