@@ -3321,6 +3321,17 @@ impl Game {
     }
 
     pub fn pickup(&mut self) -> String {
+        // The entry gates (`0x4c29f`/`0x4c2bc`/`0x4c2e1`): hands, then
+        // flying, then levitation keep you off the ground.
+        if !self.player_has_hands() {
+            return "can't pick up without hands!".to_string();
+        }
+        if self.actors[self.player].status_flags & ACTOR_STATUS_HAND_ITEM_BLOCK != 0 {
+            return "can't touch the ground while flying!".to_string();
+        }
+        if self.actors[self.player].status_flags & 0x40 != 0 {
+            return "can't touch the ground while levitated".to_string();
+        }
         let (px, py) = (self.actors[self.player].x, self.actors[self.player].y);
         if let Some(i) = self
             .floor_items
