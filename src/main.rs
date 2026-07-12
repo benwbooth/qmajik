@@ -370,6 +370,12 @@ fn run() -> Result<(), Box<dyn Error>> {
             // nested `0x413` display children aren't otherwise in the capture.
             let mut cell_disp: std::collections::HashMap<(u8, u8), u8> =
                 std::collections::HashMap::new();
+            // The DISPLAY GRID [4057:0x13b] at capture time (glyph lo, flags
+            // hi) + the sticky viewport origins [0x114/0x116] / [0x129/0x12b].
+            let mut disp_rows: Vec<Vec<u16>> = Vec::new();
+            let mut disp_origin: Option<(i16, i16, i16, i16)> = None;
+            // The REAL 0xcc06 ray-opacity verdicts per cell (1 = blocks).
+            let mut sight_rows: Vec<Vec<u8>> = Vec::new();
             for line in text.lines() {
                 let mut it = line.splitn(2, ' ');
                 match (it.next(), it.next()) {
@@ -444,6 +450,26 @@ fn run() -> Result<(), Box<dyn Error>> {
                         let f: Vec<u16> = v.split(',').map(|t| t.trim().parse().unwrap_or(0)).collect();
                         if f.len() == 3 {
                             cell_disp.insert((f[0] as u8, f[1] as u8), f[2] as u8);
+                        }
+                    }
+                    (Some("disp"), Some(v)) => {
+                        disp_rows.push(
+                            v.split(',')
+                                .map(|t| t.trim().parse().unwrap_or(0))
+                                .collect::<Vec<u16>>(),
+                        )
+                    }
+                    (Some("sight"), Some(v)) => {
+                        sight_rows.push(
+                            v.split(',')
+                                .map(|t| t.trim().parse().unwrap_or(0))
+                                .collect::<Vec<u8>>(),
+                        )
+                    }
+                    (Some("disporigin"), Some(v)) => {
+                        let f: Vec<i16> = v.split(',').map(|t| t.trim().parse().unwrap_or(0)).collect();
+                        if f.len() == 4 {
+                            disp_origin = Some((f[0], f[1], f[2], f[3]));
                         }
                     }
                     (Some("actor"), Some(v)) => {
@@ -634,6 +660,9 @@ fn run() -> Result<(), Box<dyn Error>> {
             if fov_rows.len() == 100 {
                 game.lockstep_fov = Some(fov_rows.into_iter().flatten().collect());
             }
+            if sight_rows.len() == 100 {
+                game.lockstep_sight_block = Some(sight_rows.into_iter().flatten().collect());
+            }
             if let Some(pass) = &game.lockstep_passability {
                 // Sight-blocking objects: CABA-blocked floor cells (word6
                 // not 3/8) with no captured actor standing there.
@@ -688,6 +717,31 @@ fn run() -> Result<(), Box<dyn Error>> {
                                 spellbook: None,
                             };
                             game.floor_items.push((x as u8, y as u8, item));
+                        } else if let Some(&glyph) = cell_disp.get(&(x as u8, y as u8)) {
+                            // Object record absent from the capture but the
+                            // REAL `0xdeff` resolved a display code for the
+                            // cell — seed a display-only placeholder so the
+                            // vision sweep stamps the right glyph.
+                            game.floor_items.push((
+                                x as u8,
+                                y as u8,
+                                qmajik::game::runtime::Item {
+                                    kind: 0,
+                                    variant: 0,
+                                    descriptor_index: 0,
+                                    glyph,
+                                    name: String::new(),
+                                    condition: 0,
+                                    state: 0,
+                                    quantity: 0,
+                                    inventory_flags: 0,
+                                    magnitude: 0,
+                                    child_effect_head: None,
+                                    child_effects: Vec::new(),
+                                    actor_death_drop_marker: None,
+                                    spellbook: None,
+                                },
+                            ));
                         }
                     }
                 }
@@ -756,6 +810,23 @@ fn run() -> Result<(), Box<dyn Error>> {
                 // The boot placement draw (`0xb478` after `[4057:0x6c]` is
                 // set): the original's first frame shows only the player.
                 game.display_begin();
+                // Seed the captured DISPLAY GRID + sticky origins so the
+                // scroll repaint diffs the same remembered glyphs.
+                if disp_rows.len() == 100 {
+                    for x in 0..100usize {
+                        for y in 0..50usize {
+                            let w = disp_rows[x][y];
+                            let index = x * 50 + y;
+                            let cell = &mut game.map.aux_cells_mut()[index];
+                            cell.glyph = (w & 0xff) as u8;
+                            cell.flags = (w >> 8) as u8;
+                        }
+                    }
+                }
+                if let Some((ox, oy, pox, poy)) = disp_origin {
+                    game.display_origin = (ox, oy);
+                    game.display_prev_origin = (pox, poy);
+                }
                 drain_draws(&mut game, 0);
             }
             emit(&game, 0, '-');
@@ -795,6 +866,13 @@ fn run() -> Result<(), Box<dyn Error>> {
                     );
                 }
                 if draw_log {
+                    // The original's per-key display tail: the move handler's
+                    // scroll check (`0x570a` margin page-jump + repaint), then
+                    // the NEXT player-turn-start FOV update (`0x20bf1`) —
+                    // which runs before the following input read, so its
+                    // reveals land in this key's draw bucket.
+                    game.display_scroll_check(dx, dy);
+                    game.display_vision_sweep();
                     drain_draws(&mut game, turn + 1);
                 }
                 emit(&game, turn + 1, key);

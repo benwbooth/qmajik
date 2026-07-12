@@ -10,13 +10,13 @@ Port side:
     QMAJIK_DRAWLOG=1 cargo run --no-default-features -- lockstep-state \
         analysis/oracle/lockstep_state_1234.txt <keys>
 
-Known-unmodeled original draws are EXCLUDED here (each is a pinned TODO):
+Excluded original draws (not glyph placements):
   - HUD/status text (pixels outside the viewport rect)
   - the idle-loop player-cell blink (consecutive duplicate draws)
-  - the scroll repaint flood (0x570a margin scroll -> 0x59E6 stored-glyph
-    repaint) -- the port's viewport scroll model is not yet implemented;
-    repaint draws are reported as MISSING but flagged `scroll` when they
-    follow a key that moved the player into the scroll margin.
+The move draws (place 0xb478 / vacate 0xbfcb), the FOV reveal draws
+(ray walker 0x20357 via the explicit-coords text entry 0x370a5), and the
+scroll repaint flood (0x570a margin scroll -> 0x59e6 stored-glyph diff)
+are ALL modeled and compared.
 """
 import json
 import subprocess
@@ -79,12 +79,17 @@ for k in sorted(orig):
     while (o_trim and this_player_draw and o_trim[-1] == this_player_draw
            and o_trim.count(this_player_draw) > 1):
         o_trim.pop()
-    prev_player_draw = this_player_draw
+    # A key with no port draws (blocked move) keeps the previous player
+    # draw as the blink signature; the trailing blink is then the ONLY
+    # occurrence, so strip it too.
+    if this_player_draw is None:
+        while o_trim and o_trim[-1] == prev_player_draw:
+            o_trim.pop()
+    else:
+        prev_player_draw = this_player_draw
     matched = min(len(o_trim), len(p))
     prefix_ok = o_trim[:matched] == p[:matched]
-    status = 'OK' if (prefix_ok and len(o_trim) == len(p)) else (
-        'PREFIX-OK (original has extra draws: scroll repaint unmodeled)'
-        if prefix_ok and len(o_trim) > len(p) else 'MISMATCH')
+    status = 'OK' if (prefix_ok and len(o_trim) == len(p)) else 'MISMATCH'
     if status == 'MISMATCH':
         fails += 1
     print(f'key {k}: orig {len(o_trim)} port {len(p)} -> {status}')
@@ -95,5 +100,5 @@ for k in sorted(orig):
             mark = ' ' if a == b else '!'
             print(f'  {mark} orig={a} port={b}')
 
-print('FAILED' if fails else 'PASS (move draws exact; scroll repaint pending)')
+print('FAILED' if fails else 'PASS (draw-event stream exact)')
 sys.exit(1 if fails else 0)

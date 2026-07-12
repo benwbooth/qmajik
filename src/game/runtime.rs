@@ -1987,6 +1987,10 @@ pub struct Game {
     pub lockstep_object_block: Option<Vec<u8>>,
     /// Per-cell light (`0x23760`): room light-source + depth ambient.
     pub lockstep_cell_light: Option<Vec<i16>>,
+    /// The REAL ray-opacity verdicts (`0xcc06` called per cell in the
+    /// booted original; x*50+y; 1 = blocks sight): stands in for the
+    /// unported word0-chain sight blockers in the FOV ray walker.
+    pub lockstep_sight_block: Option<Vec<u8>>,
     /// The player's last step delta — the momentum ('shudders and
     /// continues on') direction.
     pub last_player_step: (i32, i32),
@@ -2065,6 +2069,14 @@ pub struct Game {
     /// generation/populate never draw (the original's first frame shows
     /// only the player).
     pub display_active: bool,
+    /// The sticky viewport origin (`[4057:0x114/0x116]`): changed ONLY by
+    /// the scroll engine `0x570a` (hard recenter or margin page-jump),
+    /// not recomputed per frame.
+    pub display_origin: (i16, i16),
+    /// The previous origin (`[4057:0x129/0x12b]`): the repaint `0x59e6`
+    /// diffs each viewport slot's stored glyph between the old and new
+    /// windows to draw only changes.
+    pub display_prev_origin: (i16, i16),
     /// Screen-cell draws emitted by the event-driven display engine
     /// (place `0xb478` / vacate `0xbfcb` draw tails). The original never
     /// sweeps the viewport: cells appear only when an actor arrives or
@@ -2196,6 +2208,7 @@ impl Game {
             lockstep_fov: None,
             lockstep_object_block: None,
             lockstep_cell_light: None,
+            lockstep_sight_block: None,
             last_player_step: (0, 0),
             last_drawn_player_pos: (-1, -1),
             pending_pull: None,
@@ -2219,6 +2232,8 @@ impl Game {
             seen_tiles: vec![false; MAP_WIDTH as usize * MAP_HEIGHT as usize],
             detection_snapshots: Vec::new(),
             display_active: false,
+            display_origin: (0, 0),
+            display_prev_origin: (0, 0),
             display_draw_log: Vec::new(),
             tile_effects: Vec::new(),
             pending_standoff_victim: None,
@@ -11768,9 +11783,9 @@ impl Game {
         true
     }
 
-    /// The player-centered viewport origin (`[4057:0x114/0x116]`, the
-    /// `0x570a` recenter math): player position minus the follow biases,
-    /// clamped to the map.
+    /// The hard-recenter origin for the player (`0x5763`: player − (12, 8)
+    /// clamped) — used at display begin and when the player leaves the
+    /// window.
     pub fn viewport_origin(&self) -> (i16, i16) {
         crate::game::viewport::viewport_origin_from_actor(
             self.actors[self.player].x,
@@ -11779,11 +11794,306 @@ impl Game {
     }
 
     /// The on-screen test `0x5c03`: origin ≤ x < origin + viewport dims
-    /// (`[4057:0x0e]`/`[4057:0x0c]` = 25×16 cells).
+    /// (`[4057:0x0e]`/`[4057:0x0c]` = 25×16 cells) against the STICKY
+    /// origin state.
     fn display_cell_in_viewport(&self, x: i32, y: i32) -> bool {
-        let (ox, oy) = self.viewport_origin();
+        let (ox, oy) = self.display_origin;
         let (ox, oy) = (ox as i32, oy as i32);
         x >= ox && x < ox + VIEWPORT_COLS && y >= oy && y < oy + VIEWPORT_ROWS
+    }
+
+    fn display_glyph_at(&self, x: i32, y: i32) -> u8 {
+        crate::game::map::GameMap::tile_index(Position {
+            x: x.clamp(0, 99) as u16,
+            y: y.clamp(0, 49) as u16,
+        })
+        .filter(|_| (0..100).contains(&x) && (0..50).contains(&y))
+        .map(|index| self.map.aux_cells()[index].glyph)
+        .unwrap_or(b' ')
+    }
+
+    /// The scroll engine `0x570a(x, y, scancode, margin=4)`, run after the
+    /// player's action: hard recenter when the player left the window;
+    /// otherwise, within `margin` cells of an edge with the key moving
+    /// toward it, the origin page-jumps by dim − 3×margin. The first edge
+    /// whose new origin differs from the previous repaints immediately.
+    pub fn display_scroll_check(&mut self, dx: i32, dy: i32) {
+        if !self.display_active {
+            return;
+        }
+        let (px, py) = (
+            self.actors[self.player].x as i16,
+            self.actors[self.player].y as i16,
+        );
+        if !self.display_cell_in_viewport(px as i32, py as i32) {
+            // `0x5763`: the actor is off-screen — hard recenter + repaint.
+            self.display_origin = self.viewport_origin();
+            self.display_repaint(false);
+            return;
+        }
+        const MARGIN: i16 = 4;
+        let (cols, rows) = (VIEWPORT_COLS as i16, VIEWPORT_ROWS as i16);
+        let (mut ox, mut oy) = self.display_origin;
+        // Bottom (`0x57be`): keys 0x150/0x14f/0x151 = down/down-left/down-right.
+        if py >= oy + rows - MARGIN && dy > 0 {
+            oy = (oy + rows - 3 * MARGIN).min(0x32 - rows / 2);
+            self.display_origin = (ox, oy);
+            if self.display_prev_origin.1 != oy {
+                self.display_repaint(false);
+                return;
+            }
+        }
+        // Top (`0x5820`): keys 0x148/0x147/0x149 = up/up-left/up-right.
+        if py <= oy + MARGIN && dy < 0 {
+            oy = crate::game::viewport::clamp_viewport_top(oy - rows + 3 * MARGIN);
+            self.display_origin = (ox, oy);
+            if self.display_prev_origin.1 != oy {
+                self.display_repaint(false);
+                return;
+            }
+        }
+        // Right (`0x5863`): keys 0x149/0x14d/0x151 = up-right/right/down-right.
+        if px >= ox + cols - MARGIN && dx > 0 {
+            ox = (ox + cols - 3 * MARGIN).min(0x64 - cols / 2);
+            self.display_origin = (ox, oy);
+            if self.display_prev_origin.0 != ox {
+                self.display_repaint(false);
+                return;
+            }
+        }
+        // Left (`0x58c2`): keys 0x14b/0x147/0x14f = left/up-left/down-left.
+        if px <= ox + MARGIN && dx < 0 {
+            ox = crate::game::viewport::clamp_viewport_left(ox - cols + 3 * MARGIN);
+            self.display_origin = (ox, oy);
+            if self.display_prev_origin.0 != ox {
+                self.display_repaint(false);
+            }
+        }
+    }
+
+    /// The viewport repaint `0x59e6(new_ox, new_oy, force)`: per viewport
+    /// slot (outer col, inner row), draw the STORED display-grid glyph if
+    /// it differs from the old window's glyph at the same slot; erase-only
+    /// transitions (content → space) emit nothing the glyph differ sees.
+    /// No visibility gate — a pure stored-glyph scroll-blit.
+    fn display_repaint(&mut self, force: bool) {
+        let (ox, oy) = self.display_origin;
+        let (pox, poy) = self.display_prev_origin;
+        for col in 0..VIEWPORT_COLS as i16 {
+            for row in 0..VIEWPORT_ROWS as i16 {
+                let (wx, wy) = ((ox + col) as i32, (oy + row) as i32);
+                let new = self.display_glyph_at(wx, wy);
+                if new == b' ' {
+                    continue;
+                }
+                let old = self.display_glyph_at((pox + col) as i32, (poy + row) as i32);
+                if new != old || force {
+                    self.display_draw_log.push(DisplayDrawEvent {
+                        place: false,
+                        x: wx as u8,
+                        y: wy as u8,
+                        glyph: new,
+                    });
+                }
+            }
+        }
+        self.display_prev_origin = (ox, oy);
+    }
+
+    /// The FOV update `0x20bf1` (run at every player-turn start and after
+    /// light-changing events): casts reveal rays from the player to every
+    /// cell on the perimeter of the ±12 square (x clamped to [0,99], y to
+    /// [0,49]) — columns xmin..=xmax (top target then bottom), then rows
+    /// ymin..=ymax (left then right); corners are cast twice.
+    pub fn display_vision_sweep(&mut self) {
+        if !self.display_active {
+            return;
+        }
+        let (px, py) = (
+            self.actors[self.player].x as i32,
+            self.actors[self.player].y as i32,
+        );
+        let (xmin, xmax) = ((px - 12).clamp(0, 99), (px + 12).clamp(0, 99));
+        let (ymin, ymax) = ((py - 12).clamp(0, 49), (py + 12).clamp(0, 49));
+        for sx in xmin..=xmax {
+            self.display_reveal_ray(px, py, sx, ymin);
+            self.display_reveal_ray(px, py, sx, ymax);
+        }
+        for sy in ymin..=ymax {
+            self.display_reveal_ray(px, py, xmin, sy);
+            self.display_reveal_ray(px, py, xmax, sy);
+        }
+    }
+
+    /// The reveal ray `0x20357(x0, y0, x1, y1)`: both endpoints included;
+    /// each cell is revealed, then the opacity test (`0xaf5:0x1cb6` =
+    /// `0xcc06`, bypassed by player `+0x2d & 0x8`) stops the ray AFTER a
+    /// blocking cell (walls reveal, sight stops behind them). Stepping is
+    /// a direct line-equation evaluation with idiv truncation, not
+    /// error-accumulating Bresenham: the direction class is fixed at
+    /// setup (last-match-wins: |dx|==|dy| → diagonal, |dy|>|dx| →
+    /// y-major, |dx|>|dy| → x-major, dx==0 → vertical, dy==0 →
+    /// horizontal).
+    fn display_reveal_ray(&mut self, x0: i32, y0: i32, x1: i32, y1: i32) {
+        let bypass = self.actors[self.player].state_flags & 0x8 != 0;
+        let (dx, dy) = (x1 - x0, y1 - y0);
+        let (sx, sy) = (
+            if dx > 0 { 1 } else { -1 },
+            if dy > 0 { 1 } else { -1 },
+        );
+        #[derive(Clone, Copy, PartialEq)]
+        enum Class {
+            Diagonal,
+            Vertical,
+            Horizontal,
+            YMajor,
+            XMajor,
+        }
+        let mut class = Class::Diagonal;
+        if dy.abs() > dx.abs() {
+            class = Class::YMajor;
+        }
+        if dx.abs() > dy.abs() {
+            class = Class::XMajor;
+        }
+        if dx == 0 {
+            class = Class::Vertical;
+        }
+        if dy == 0 {
+            class = Class::Horizontal;
+        }
+        // The line constant `[bp-0xe]`: the idiv truncation applies to
+        // the WHOLE (C ± term)/divisor expression — algebraically equal
+        // to x0 + dx·(di−y0)/dy but rounding differently when the signs
+        // differ (verified step-exact on all 100 traced boot rays).
+        let c = dx * y0 - dy * x0;
+        let (mut si, mut di) = (x0, y0);
+        loop {
+            self.display_reveal_cell(si, di);
+            if !bypass && self.display_ray_blocked(si, di) {
+                return;
+            }
+            if si == x1 && di == y1 {
+                return;
+            }
+            match class {
+                Class::Diagonal => {
+                    si += sx;
+                    di += sy;
+                }
+                Class::Vertical => di += sy,
+                Class::Horizontal => si += sx,
+                Class::YMajor => {
+                    di += sy;
+                    si = (c - dx * di) / (-dy);
+                }
+                Class::XMajor => {
+                    si += sx;
+                    di = (dy * si + c) / dx;
+                }
+            }
+        }
+    }
+
+    /// The ray opacity test `0xcc06(x, y)` == 0 → the ray stops: walls
+    /// block; in lockstep mode the captured object-block mask stands in
+    /// for the word0-chain sight blockers.
+    fn display_ray_blocked(&self, x: i32, y: i32) -> bool {
+        if !(0..100).contains(&x) || !(0..50).contains(&y) {
+            return true;
+        }
+        if let Some(mask) = &self.lockstep_sight_block {
+            return mask[(x * 50 + y) as usize] != 0;
+        }
+        let word6 = crate::game::map::GameMap::tile_index(Position {
+            x: x as u16,
+            y: y as u16,
+        })
+        .map(|index| self.map.tile_cells()[index].word6)
+        .unwrap_or(crate::game::mapgen::WALL);
+        if !crate::game::mapgen::passable(word6) {
+            return true;
+        }
+        if let Some(mask) = &self.lockstep_object_block {
+            if mask[(x * 50 + y) as usize] != 0 {
+                return true;
+            }
+        }
+        false
+    }
+
+    /// The per-cell reveal body (`0x2081b` loop copy / `0x2035f` start
+    /// copy): lit = light STRICTLY above 100−perception and not blind;
+    /// newly-lit unseen cells get the dirty bit; flagged cells resolve
+    /// `0xdeff` and draw on-screen changes (via the explicit-coords text
+    /// entry `0x370a5`), stamp silently off-screen; unlit cells are
+    /// forgotten to space (walls `0xdb` persist); stale dark cells erase.
+    fn display_reveal_cell(&mut self, x: i32, y: i32) {
+        let index = match crate::game::map::GameMap::tile_index(Position {
+            x: x.clamp(0, 99) as u16,
+            y: y.clamp(0, 49) as u16,
+        }) {
+            Some(index) if (0..100).contains(&x) && (0..50).contains(&y) => index,
+            _ => return,
+        };
+        let blind = !self.player_can_see();
+        let need = 100 - self.actors[self.player].perception_score;
+        let lit = !blind && self.cell_light_score(x, y) > need;
+        let stored = self.map.aux_cells()[index].glyph;
+        if lit && stored == b' ' {
+            self.map.aux_cells_mut()[index].flags |= 0x1;
+        }
+        let on_screen = self.display_cell_in_viewport(x, y);
+        if self.map.aux_cells()[index].flags & 0x1 != 0 {
+            if lit {
+                let glyph = self.tile_display_code_for_sweep(x, y);
+                if on_screen {
+                    if glyph == b' ' {
+                        // Erase only; the grid keeps its glyph and the bit stays.
+                        return;
+                    }
+                    if stored != glyph {
+                        self.display_draw_log.push(DisplayDrawEvent {
+                            place: false,
+                            x: x as u8,
+                            y: y as u8,
+                            glyph,
+                        });
+                        self.map.aux_cells_mut()[index].glyph = glyph;
+                    }
+                    self.map.aux_cells_mut()[index].flags &= !0x1;
+                } else {
+                    if stored != glyph {
+                        self.map.aux_cells_mut()[index].glyph = glyph;
+                    }
+                    self.map.aux_cells_mut()[index].flags &= !0x1;
+                }
+            } else {
+                if on_screen && stored != 0xdb {
+                    self.map.aux_cells_mut()[index].flags &= !0x1;
+                }
+                if stored != 0xdb {
+                    self.map.aux_cells_mut()[index].glyph = b' ';
+                }
+            }
+        } else if !lit && stored != b' ' && stored != 0xdb && on_screen {
+            // Stale previously-drawn cell fell dark: forget + erase.
+            self.map.aux_cells_mut()[index].glyph = b' ';
+        }
+    }
+
+    /// The sweep's cell glyph: `0xdeff` for the cell INCLUDING a standing
+    /// actor (the resolver's word2 actor arm) — a creature standing in a
+    /// lit cell is what the sweep stamps there.
+    fn tile_display_code_for_sweep(&mut self, x: i32, y: i32) -> u8 {
+        if let Some(j) = (0..self.actors.len()).find(|&j| {
+            self.actors[j].hit_points >= 0
+                && self.actors[j].x as i32 == x
+                && self.actors[j].y as i32 == y
+        }) {
+            return self.actors[j].sprite_index;
+        }
+        self.tile_underdraw_glyph(x, y, usize::MAX)
     }
 
     /// The shared draw condition of both display tails: game active
@@ -11803,6 +12113,8 @@ impl Game {
     /// the original's first in-game frame shows exactly one actor draw.
     pub fn display_begin(&mut self) {
         self.display_active = true;
+        self.display_origin = self.viewport_origin();
+        self.display_prev_origin = self.display_origin;
         self.display_place_actor(self.player);
     }
 

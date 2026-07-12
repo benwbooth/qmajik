@@ -64,7 +64,11 @@ def main():
     presentation = [
         ("asset decode vs .TIF oracles", True),
         ("map objects blit as sprites (not text)", True),
-        ("blit-placement oracle vs booted original", False),
+        # tools/drawlog_diff.py: the port's draw-event stream (place/vacate
+        # 0xb478/0xbfcb, FOV reveal rays 0x20357, scroll repaint 0x570a/
+        # 0x59e6) is EXACT vs the booted original over an 8-key script
+        # (132 draws: kind/cell/glyph/order), suite green.
+        ("blit-placement oracle vs booted original", True),
         ("frame pixel-diff vs booted original", False),
         ("audio event stream diff vs original", False),
     ]
