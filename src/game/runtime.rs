@@ -7540,6 +7540,10 @@ impl Game {
     /// refusals name the two failures.
     pub fn put_item(&mut self) -> String {
         self.creature_turns(self.actors[self.player].move_delay.max(1) as u16);
+        // The hands gate (`0x4b8e1`).
+        if !self.player_has_hands() {
+            return "having no hands, you can't put items in a pack!".to_string();
+        }
         if self.inventory.is_empty() {
             return "no place to put it".to_string();
         }
