@@ -2294,7 +2294,14 @@ impl Game {
         map.set_all_aux_flag1();
         let mut word0_table = vec![None; 0x12c];
         // Level orchestrator `0ade3` (famine / region-seed / large mapgen).
-        let level = generate_level(&mut map, &mut word0_table, &mut rng, 0x14);
+        // The depth argument is the GAME depth (75 — the [4057:0x120]
+        // global at mapgen time): the byte-exact realinit/histogram
+        // oracles run generate_map(.., 75), and the spawner census's
+        // 71-call level-75 band comes from the populate sites receiving
+        // it. The old 0x14 here generated the LIVE level at depth 20 —
+        // a wiring bug the oracles never saw because they bypassed this
+        // call.
+        let level = generate_level(&mut map, &mut word0_table, &mut rng, 75);
         let populate_events = level.populate;
         let (px, py) = open_floor_start(&map);
         // The player (title routine `0x39DD8`) is a random level-20 "class": one of
