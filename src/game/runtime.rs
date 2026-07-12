@@ -8785,7 +8785,7 @@ impl Game {
     /// The item's stride-33 descriptor row flag word `+0x1f` bit 0x4000 —
     /// the wear command's PIN split (`0x15052`): set = jewelry pin
     /// (fastens onto a worn garment), clear = garment (slot equip).
-    fn item_is_pin(item: &Item) -> bool {
+    pub fn item_is_pin(item: &Item) -> bool {
         let mem = crate::game::mapgen::descriptor_mem();
         let t1 = 0x40AE0usize + 0x4187 + usize::from(item.kind) * 4;
         let tbl = mem.r_far(t1);

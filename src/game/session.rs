@@ -1044,7 +1044,46 @@ impl Session {
                 self.drain_sound_effects(Vec::new())
             }
             CastPromptPayload::WearItem { index } => {
-                let message = self.game.wear_item_at(index);
+                // THE PIN FLOW (`0x4d93`): a jewelry pin with worn
+                // garments prompts 'Fasten it to what? ' over them;
+                // exactly one garment fastens directly (the prompt's
+                // single-candidate shortcut).
+                let is_pin = self
+                    .game
+                    .inventory
+                    .get(index)
+                    .is_some_and(Game::item_is_pin);
+                let garments: Vec<String> = self
+                    .game
+                    .player_loadout
+                    .equipped_items()
+                    .iter()
+                    .map(|item| item.display_name())
+                    .collect();
+                if is_pin && garments.len() > 1 {
+                    self.cast_menu = Some(CastPrompt {
+                        step: CastPromptStep::Touch,
+                        prompt: "Fasten it to what? ",
+                        options: garments
+                            .into_iter()
+                            .enumerate()
+                            .map(|(garment_order, label)| CastPromptOption {
+                                payload: CastPromptPayload::FastenPin {
+                                    pin_index: index,
+                                    garment_order,
+                                },
+                                label,
+                            })
+                            .collect(),
+                    });
+                    self.stage = Stage::CastMenu;
+                    return self.drain_sound_effects(Vec::new());
+                }
+                let message = if is_pin && garments.len() == 1 {
+                    self.game.fasten_pin_at(index, 0)
+                } else {
+                    self.game.wear_item_at(index)
+                };
                 self.status = message;
                 self.stage = Stage::Play;
                 self.drain_sound_effects(Vec::new())
