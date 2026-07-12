@@ -8451,6 +8451,55 @@ impl Game {
         }
     }
 
+    /// The RUMOR table (RUMORS.H, shipped ciphered): count header +
+    /// one rumor per line; the cipher is rot13 with a case flip —
+    /// uppercase +0x2d, lowercase -13 wrapping through `{` ("qB{'G rnG
+    /// LryyBJ F{BJ" -> "don't eat yellow snow").
+    pub fn rumors() -> &'static [String] {
+        use std::sync::OnceLock;
+        static RUMORS: OnceLock<Vec<String>> = OnceLock::new();
+        RUMORS.get_or_init(|| {
+            let raw = include_str!("../../original/game/qmajik/RUMORS.H");
+            raw.lines()
+                .skip(1)
+                .map(|line| {
+                    line.chars()
+                        .map(|ch| {
+                            let c = ch as u32;
+                            if (0x41..=0x5A).contains(&c) {
+                                char::from_u32(c + 0x2D).unwrap_or(ch)
+                            } else if (0x61..=0x7B).contains(&c) {
+                                let mut d = c - 13;
+                                if d < 0x61 {
+                                    d += 26;
+                                }
+                                char::from_u32(d).unwrap_or(ch)
+                            } else {
+                                ch
+                            }
+                        })
+                        .collect()
+                })
+                .filter(|line: &String| !line.trim().is_empty())
+                .collect()
+        })
+    }
+
+    /// Read a rumor (`0x52859..0x52889`): a decode roll reveals a random
+    /// rumor ('you decode it, it says:'), fails to 'it is unintelligable',
+    /// or finds none ('no rumors today').
+    pub fn read_rumor(&mut self) -> String {
+        let rumors = Self::rumors();
+        if rumors.is_empty() {
+            return "no rumors today".to_string();
+        }
+        if self.rng.one_to(4) == 1 {
+            return "it is unintelligable".to_string();
+        }
+        let pick = (self.rng.one_to(rumors.len() as u16) - 1) as usize;
+        format!("you decode it, it says: {}", rumors[pick])
+    }
+
     pub fn pray(&mut self) -> String {
         let deity_nibble = variant_alignment_nibble(
             self.actors[self.player].actor_type,
@@ -9812,6 +9861,15 @@ impl Game {
                     overfeed_message = Some("you are bloated from self-indulgence".to_string());
                 }
             }
+        }
+        // Reading a plain parchment/page (no effect children) reads a
+        // RUMOR (`0x52859..`: RUMORS.H, decoded rot13-caseflip).
+        if use_kind == ItemUse::Read
+            && item.child_effects.is_empty()
+            && matches!(item.name.as_str(), "parchment" | "page" | "scroll")
+        {
+            let rumor = self.read_rumor();
+            return CommandOutcome::acted(format!("you {verb} the {name} — {rumor}"));
         }
         let effect = self.dispatch_item_effect_callbacks(&item);
         let message = if let Some(overfeed) = overfeed_message {
