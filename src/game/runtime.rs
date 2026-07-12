@@ -2817,14 +2817,12 @@ impl Game {
                 if form_count > 0 {
                     let _ = game.rng.one_to(form_count as u16);
                 }
-                // The allocator then rolls the variant's OWN power at the
-                // pack level (fixed: md + one_to(5) - 1; scaled: its roll).
+                // The mate's power (the allocator's +0x28 write, byte-read
+                // 0x10306..0x10340): scaled = one_to(4) + PACK LEVEL - 1
+                // (not the bucket); fixed = md + one_to(5) - 1; clamp 30.
+                // Every packmate hp/d4 sample fits this exactly.
                 let pw = if mv.scaled_profile {
-                    if pkind == 0 {
-                        bucket
-                    } else {
-                        game.rng.one_to(4) as i16 + bucket - 1
-                    }
+                    game.rng.one_to(4) as i16 + pack_level - 1
                 } else {
                     mv.min_depth as i16 + game.rng.one_to(5) as i16 - 1
                 }
@@ -2835,11 +2833,10 @@ impl Game {
                 // The scaled mate's hp bonus derives from the PACK LEVEL
                 // (trace [4386]: 6 d8s = hit_dice 5 + 18/10 at the decayed
                 // level 18), not its own rolled power.
-                let hp_dice_bonus = if mv.scaled_profile {
-                    pack_level / 10
-                } else {
-                    0
-                };
+                // The hp bonus = the mate's OWN +0x28 (pw) / 10 — the
+                // [4386] pack_level reading also fit its sample; pw/10
+                // fits all.
+                let hp_dice_bonus = if mv.scaled_profile { pw / 10 } else { 0 };
                 let mut hp = mv.base_hp as i16;
                 if mv.hit_die > 0 {
                     for _ in 0..(mv.hit_dice as i16 + hp_dice_bonus) {
