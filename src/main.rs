@@ -934,6 +934,75 @@ fn run() -> Result<(), Box<dyn Error>> {
                 println!("display frame written to {out}");
                 return Ok(());
             }
+            let full_state = std::env::var("QMAJIK_FULLSTATE").ok();
+            let emit_full = |game: &qmajik::game::runtime::Game| -> String {
+                // Canonical full-state (one JSON object per turn): every
+                // actor's fields + child effects and every floor item's
+                // fields + children — the E-axis differ's port side.
+                let actors: Vec<String> = game
+                    .actors
+                    .iter()
+                    .map(|a| {
+                        let children: Vec<String> = a
+                            .child_effects
+                            .iter()
+                            .map(|c| {
+                                format!(
+                                    "[{},{},{},{},{}]",
+                                    c.kind, c.callback_selector, c.code, c.parameter, c.magnitude
+                                )
+                            })
+                            .collect();
+                        format!(
+                            "{{\"x\":{},\"y\":{},\"hp\":{},\"due\":{},\"type\":{},\"glyph\":{},\"ch\":[{}]}}",
+                            a.x,
+                            a.y,
+                            a.hit_points,
+                            a.sched_next,
+                            a.actor_type,
+                            a.sprite_index,
+                            children.join(",")
+                        )
+                    })
+                    .collect();
+                let items: Vec<String> = game
+                    .floor_items
+                    .iter()
+                    .map(|(x, y, item)| {
+                        let children: Vec<String> = item
+                            .child_effects
+                            .iter()
+                            .map(|c| {
+                                format!(
+                                    "[{},{},{},{},{}]",
+                                    c.effect_kind,
+                                    c.callback_selector,
+                                    c.effect_code,
+                                    c.effect_parameter,
+                                    c.effect_magnitude
+                                )
+                            })
+                            .collect();
+                        format!(
+                            "{{\"x\":{x},\"y\":{y},\"kind\":{},\"qty\":{},\"flags\":{},\"ch\":[{}]}}",
+                            item.kind,
+                            item.quantity,
+                            item.inventory_flags,
+                            children.join(",")
+                        )
+                    })
+                    .collect();
+                format!(
+                    "{{\"rng\":{},\"actors\":[{}],\"items\":[{}]}}",
+                    game.rng.state(),
+                    actors.join(","),
+                    items.join(",")
+                )
+            };
+            let mut full_lines: Vec<String> = Vec::new();
+            if full_state.is_some() {
+                full_lines.push(emit_full(&game));
+            }
             let draw_log = std::env::var("QMAJIK_DRAWLOG").is_ok();
             let drain_draws = |game: &mut qmajik::game::runtime::Game, turn: usize| {
                 for ev in std::mem::take(&mut game.display_draw_log) {
@@ -1015,7 +1084,14 @@ fn run() -> Result<(), Box<dyn Error>> {
                     game.display_vision_sweep();
                     drain_draws(&mut game, turn + 1);
                 }
+                if full_state.is_some() {
+                    full_lines.push(emit_full(&game));
+                }
                 emit(&game, turn + 1, key);
+            }
+            if let Some(path) = full_state {
+                fs::write(&path, format!("[{}]", full_lines.join(",\n")))?;
+                eprintln!("full-state written to {path}");
             }
         }
         "lockstep" => {

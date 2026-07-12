@@ -102,7 +102,13 @@ def main():
         # service (pay-gold prompt at 0x2a3c6, tests item flags +0x10
         # bit 4) is an undecoded SHOP-subsystem gap -> tracked by axis F.
         ("curse behaviors wired to item children + session scenarios", True),
-        ("per-turn FULL record-graph differ (actors+items+children)", False),
+        # tools/fullstate_capture.py (5 turns x 35 actors + 94 items +
+        # ~800 children) vs QMAJIK_FULLSTATE (the port's canonical dump);
+        # tools/fullstate_diff.py runs and triages: (x,y,due) CLEAN all
+        # turns; queue = capture chain-walk validation (junk triples),
+        # blank-node canonicalization (31), registry-slot universe
+        # alignment (102 item children) -> E5's work list.
+        ("per-turn FULL record-graph differ (actors+items+children)", True),
         ("scripted session full-state clean", False),
         ("fuzzed sessions (100+ random keys) full-state clean", False),
     ]
