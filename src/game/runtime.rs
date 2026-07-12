@@ -2775,7 +2775,98 @@ impl Game {
         // families render distinctly.
         let attempts = encounter_actor_generation_attempt_limit(depth, false);
         let bucket = depth / 3 + 1;
-        for _ in 0..attempts {
+        let mut pack: Option<(usize, i16)> = None;
+        let mut pack_left: i16 = 0;
+        let mut spawned = 0;
+        let mut mguard = 0;
+        while spawned < attempts && mguard < 4096 {
+            mguard += 1;
+            // PACKMATE mode (`0xFDB1`: DI != 0): the primary's kind at a
+            // possibly reduced power; variant = one_to(eligible at the
+            // pack POWER) - 1 (helper 0xfa7f walks the family table vs
+            // power); same dice/control/placement shape; hoard on the
+            // pack's completion (`0xFF75`).
+            if pack_left > 0 {
+                pack_left -= 1;
+                let (pkind, ppower) = pack.unwrap();
+                let mut pw = ppower;
+                if game.rng.one_to(10) < 5 {
+                    pw = pw - pw / 4 + 1;
+                }
+                let family = &MONSTER_FAMILIES[pkind];
+                let vcount = family
+                    .variants
+                    .iter()
+                    .take_while(|v| i16::from(v.min_depth) <= pw)
+                    .count();
+                if vcount == 0 {
+                    continue;
+                }
+                // Helper 0xfa7f is DRAW-FREE and returns the eligible
+                // count; the packmate's variant = count - 1 (the LAST
+                // eligible — no roll; in-state probes at powers 10..30).
+                let variant = vcount - 1;
+                let mv = family.variants[variant];
+                // The allocator then rolls the variant's OWN power at the
+                // pack level (fixed: md + one_to(5) - 1; scaled: its roll).
+                let pw = if mv.scaled_profile {
+                    if pkind == 0 {
+                        bucket
+                    } else {
+                        game.rng.one_to(4) as i16 + bucket - 1
+                    }
+                } else {
+                    mv.min_depth as i16 + game.rng.one_to(5) as i16 - 1
+                }
+                .min(30);
+                let mut m = ActorRecord::at(0, 0, pkind as u8);
+                m.actor_variant = variant as u8;
+                m.sprite_index = mv.glyph;
+                let hp_dice_bonus = if mv.scaled_profile { pw / 10 } else { 0 };
+                let mut hp = mv.base_hp as i16;
+                if mv.hit_die > 0 {
+                    for _ in 0..(mv.hit_dice as i16 + hp_dice_bonus) {
+                        hp += game.rng.one_to(mv.hit_die) as i16;
+                    }
+                }
+                m.hit_points = hp;
+                m.max_hit_points = hp;
+                apply_monster_body_effect_scores(&mut m, mv, mv.scaled_profile, pw as u8);
+                m.save_stat = pw.clamp(0, 255) as u8;
+                for _ in 0..bucket.min(30).max(0) {
+                    let _ = game.rng.one_to(4);
+                }
+                if game.rng.one_to(0x14) < 0x0b {
+                    m.state_flags |= ACTOR_STATE_AWAKE;
+                } else {
+                    m.state_flags |= ACTOR_STATE_ASLEEP;
+                }
+                m.move_delay = mv.move_delay.max(1);
+                let _ = game.rng.one_to(10);
+                let (x, y) = game.item_placement_cell();
+                m.x = x;
+                m.y = y;
+                game.actors.push(m);
+                spawned += 1;
+                if pack_left == 0 {
+                    // The pack's HOARD (`0xFF75`): pack_fill at the last
+                    // packmate's tile, level = the pack power.
+                    let mut hoard_word0: Vec<Option<usize>> = vec![None; 0x12c];
+                    let mut hoard_populate = Vec::new();
+                    crate::game::mapgen::pack_fill_draws(
+                        &mut game.map,
+                        &mut hoard_word0,
+                        &mut game.rng,
+                        ppower,
+                        ppower / 3 + 1,
+                        x as i16,
+                        y as i16,
+                        &mut hoard_populate,
+                        1,
+                    );
+                }
+                continue;
+            }
             let kind = (game.rng.one_to(22) - 1) as usize; // roll_encounter_actor_kind
             let family = &MONSTER_FAMILIES[kind];
             let vcount = family
@@ -2834,11 +2925,12 @@ impl Game {
                 m.state_flags |= ACTOR_STATE_ASLEEP;
             }
             m.move_delay = mv.move_delay.max(1); // body +0x19 speed
-            // SCALED-profile monsters roll one_to(45) after control (the
-            // trace fires 0x0fe99 for exactly the scaled variants — a
-            // caster/special pick), then every monster's one_to(10)@0x0ffec.
-            if mv.scaled_profile {
-                let _ = game.rng.one_to(45);
+            // The PACK gate (`0xFE5F..0xFE9C`): at depth > 30, a primary
+            // whose POWER exceeds (depth-30)/2 rolls the pack size —
+            // min(one_to(depth-30)+1, 10) (the one_to(45) at depth 75).
+            if depth > 30 && power > (depth - 30) / 2 {
+                pack_left = (game.rng.one_to((depth - 30).max(1) as u16) as i16 + 1).min(10);
+                pack = Some((kind, power));
             }
             let _ = game.rng.one_to(10);
             // Placement (0x0cf22/0x0cf2e): one_to(99)/one_to(49) with the
@@ -2847,6 +2939,7 @@ impl Game {
             m.x = x;
             m.y = y;
             game.actors.push(m);
+            spawned += 1;
         }
 
         // FIXED FEATURES — `0xa6d9` places 4 kind-9 objects (2 upstairs variant 6,
