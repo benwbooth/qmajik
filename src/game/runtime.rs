@@ -2392,10 +2392,10 @@ impl Game {
             game.grant_starting_auto_variant_item(3);
         }
         for _ in 0..5 {
-            game.grant_starting_item_from_variant_pool(1, STARTING_EARLY_JEWELRY_VARIANTS);
+            game.grant_starting_rolled_record_item(1, 7);
         }
         for _ in 0..5 {
-            game.grant_starting_item_from_variant_pool(1, STARTING_LATE_JEWELRY_VARIANTS);
+            game.grant_starting_class_table_item(1);
         }
         // Spawn-time book grant (`0x11FB3`..`0x12035`): a variant with caster
         // bit `+0x2e & 0x8` gets a divine prayerbook, `& 0x10` an arcane
@@ -2558,28 +2558,36 @@ impl Game {
         }
     }
 
-    fn grant_starting_item_from_variant_pool(&mut self, kind: u8, variants: &[u8]) {
-        if variants.is_empty() {
-            return;
+    /// Pack site 3 (`0x3a00e`, byte-read): level = 0x1f - one_to(8)
+    /// FIRST, then record = one_to(7) RAW (pushed unadjusted), then
+    /// 17b6(group 1, record, -1, level).
+    fn grant_starting_rolled_record_item(&mut self, group: u16, record_die: u16) {
+        let level = 0x1f - self.rng.one_to(8) as i16;
+        let record = self.rng.one_to(record_die) as i16;
+        let (_placed, pick, grants) =
+            crate::game::mapgen::spawn_17b6_pick(&mut self.rng, group, record, -1, level);
+        if let Some(pick) = pick {
+            if let Some(item) = Item::from_spawn_pick(&pick, &grants) {
+                self.inventory.push(item);
+            }
         }
-        let magnitude = 0x1f - self.rng.one_to(8) as i16;
-        let variant = variants[(self.rng.one_to(variants.len() as u16) - 1) as usize];
-        let Some(def) = ITEM_GROUPS
-            .get(kind as usize)
-            .and_then(|group| group.get(variant as usize))
-            .copied()
-        else {
-            return;
-        };
-        let descriptor_index = self.roll_item_descriptor_index(kind, variant);
-        self.inventory
-            .push(Item::from_definition_with_descriptor_index(
-                kind,
-                variant,
-                descriptor_index,
-                def,
-                magnitude,
-            ));
+    }
+
+    /// Pack site 4 (`0x3a060`, byte-read): level = 0x1f - one_to(8)
+    /// FIRST, then record = the class-init word table at [0xfe +
+    /// one_to(10)*2] (DS 0x526a, extracted): rolls 1..10 map to records
+    /// [8, 9, 10, 14, 16, 22, 24, 29, 30, 0].
+    fn grant_starting_class_table_item(&mut self, group: u16) {
+        const SITE4_RECORDS: [i16; 10] = [8, 9, 10, 14, 16, 22, 24, 29, 30, 0];
+        let level = 0x1f - self.rng.one_to(8) as i16;
+        let record = SITE4_RECORDS[(self.rng.one_to(10) - 1) as usize];
+        let (_placed, pick, grants) =
+            crate::game::mapgen::spawn_17b6_pick(&mut self.rng, group, record, -1, level);
+        if let Some(pick) = pick {
+            if let Some(item) = Item::from_spawn_pick(&pick, &grants) {
+                self.inventory.push(item);
+            }
+        }
     }
 
     fn roll_item_descriptor_index(&mut self, kind: u8, variant: u8) -> u8 {
@@ -14901,22 +14909,18 @@ mod tests {
         assert_eq!(game.inventory[0].kind, 2);
         assert!(game.inventory[1..5].iter().all(|item| item.kind == 3));
 
-        let early_variants: std::collections::BTreeSet<u8> =
-            STARTING_EARLY_JEWELRY_VARIANTS.iter().copied().collect();
-        let late_variants: std::collections::BTreeSet<u8> =
-            STARTING_LATE_JEWELRY_VARIANTS.iter().copied().collect();
-        assert!(game.inventory[5..10].iter().all(|item| {
-            item.kind == 1
-                && early_variants.contains(&item.variant)
-                && item_descriptor_name(item.kind, item.variant, item.descriptor_index)
-                    .is_some_and(|name| name == item.name)
-        }));
-        assert!(game.inventory[10..15].iter().all(|item| {
-            item.kind == 1
-                && late_variants.contains(&item.variant)
-                && item_descriptor_name(item.kind, item.variant, item.descriptor_index)
-                    .is_some_and(|name| name == item.name)
-        }));
+        // Byte-read pack sites 3/4 (0x3a00e/0x3a060): site-3 records are
+        // one_to(7) raw (1..=7); site-4 records come from the class-init
+        // word table [8,9,10,14,16,22,24,29,30,0].
+        let site4: std::collections::BTreeSet<u8> = [8u8, 9, 10, 14, 16, 22, 24, 29, 30, 0]
+            .into_iter()
+            .collect();
+        assert!(game.inventory[5..10]
+            .iter()
+            .all(|item| { item.kind == 1 && (1..=7).contains(&item.variant) }));
+        assert!(game.inventory[10..15]
+            .iter()
+            .all(|item| { item.kind == 1 && site4.contains(&item.variant) }));
         assert!(game
             .inventory
             .iter()
