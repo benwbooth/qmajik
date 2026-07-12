@@ -2636,6 +2636,106 @@ impl Game {
         let mut game = Self::new_level(seed);
         let depth = game.depth;
 
+        // ITEMS — faithful port of the item populator `0d01:13ae` (`0xE3BE`):
+        // `min(depth*8+10, 41)` attempts. Each rolls a rarity `one_to(100)` against
+        // a depth threshold `T` (15/30/50/75): `>= T` picks a COMMON kind
+        // `{1,4,5,6,7,8}` (`r=one_to(6); r==1?1:r+2`); `< T` picks a RARE kind
+        // `{1,2,3}` (mostly 1). Variant `one_to(group_len)-1`; magnitude
+        // `one_to(8)+depth*3/5-4`. Placed on a random floor tile.
+        let threshold: i16 = match depth {
+            d if d < 5 => 15,
+            d if d < 15 => 30,
+            d if d < 30 => 50,
+            _ => 75,
+        };
+        let item_attempts = (depth * 8 + 10).min(41);
+        // `0xE518`: a spawner-null DECREMENTS the attempt counter — nulls
+        // are free retries; the loop runs until item_attempts PLACEMENTS.
+        let mut placed_count = 0;
+        let mut guard = 0;
+        while placed_count < item_attempts && guard < 4096 {
+            guard += 1;
+            let kind: u8 = if game.rng.one_to(100) as i16 >= threshold {
+                let r = game.rng.one_to(6);
+                if r == 1 {
+                    1
+                } else {
+                    (r + 2) as u8
+                }
+            } else if game.rng.one_to(100) < 75 {
+                1
+            } else if game.rng.one_to(100) >= 51 {
+                3
+            } else {
+                2
+            };
+            // `0xE47E..0xE4D9` byte-read: record = one_to(sub_0e2ab(group))-1
+            // (the REAL category count), then the two IDENTITY OVERRIDES
+            // (previously misread as lantern pseudo-spawns): one_to(50)<=3
+            // -> (group 4, record 13); depth>=6 && one_to(50)<=3 ->
+            // (group 1, record 18); then the magnitude, then the SPAWNER
+            // builds the record (17b6's return IS the item; null retries
+            // free of the attempt counter).
+            let mut group_id = kind as u16;
+            let mem = crate::game::mapgen::descriptor_mem();
+            let cats = crate::game::parity::sub_0e2ab(mem, group_id);
+            let mut record = (game.rng.one_to(cats.max(1) as u16) - 1) as i16;
+            if game.rng.one_to(50) <= 3 {
+                group_id = 4;
+                record = 13;
+            }
+            if depth >= 6 && game.rng.one_to(50) <= 3 {
+                group_id = 1;
+                record = 18;
+            }
+            let magnitude = game.rng.one_to(8) as i16 + depth * 3 / 5 - 4;
+            let (_placed, pick, grants) = crate::game::mapgen::spawn_17b6_pick(
+                &mut game.rng,
+                group_id,
+                record,
+                -1,
+                magnitude,
+            );
+            let Some(pick) = pick else {
+                continue;
+            };
+            placed_count += 1;
+            let Some(def) = ITEM_GROUPS
+                .get(pick.group as usize)
+                .and_then(|g| g.get(pick.record.max(0) as usize))
+                .copied()
+            else {
+                continue;
+            };
+            {
+                let (x, y) = game.item_placement_cell();
+                let Some(mut item) = Item::from_spawn_pick(&pick, &grants) else {
+                    continue;
+                };
+                // Corrected by the raw read (`0xE644..0xE65D`): the
+                // `one_to(100)` vs depth gates the lock's EXISTENCE; the
+                // `one_to(20)` roll selects its MAGNITUDE — < 11 -> 250
+                // (0xfa), else 219 (0xdb) — and the child kind is 0x55
+                // (not 0x57), code 0x413.
+                if matches!(def.glyph, 0x26 | 0x7b) && (game.rng.one_to(100) as i16) < depth {
+                    let strength = if game.rng.one_to(20) < 11 { 250 } else { 219 };
+                    item.child_effects.push(StackableItemChildEffectRecord {
+                        next_child_effect_record: None,
+                        previous_child_effect_record: None,
+                        effect_kind: 0x0055,
+                        callback_selector: 0,
+                        effect_flags: 0,
+                        effect_code: 0x0413,
+                        effect_parameter: 0,
+                        effect_magnitude: strength,
+                    });
+                }
+                // Grants ride the pick (spawn_17b6_pick) — the separate
+                // item_card_grants re-roll is gone with the rebuild.
+                game.floor_items.push((x, y, item));
+            }
+        }
+
         // MONSTERS — faithful port of the monster populator `0f48:089e` (`0xFD1E`):
         // `min(depth*2+8, 30)` attempts, each a random family (`kind = one_to(22)-1`,
         // no exclusion on the level-population path), a depth-bucketed variant
@@ -2738,106 +2838,6 @@ impl Game {
                 } else {
                     i16::MAX
                 };
-            }
-        }
-
-        // ITEMS — faithful port of the item populator `0d01:13ae` (`0xE3BE`):
-        // `min(depth*8+10, 41)` attempts. Each rolls a rarity `one_to(100)` against
-        // a depth threshold `T` (15/30/50/75): `>= T` picks a COMMON kind
-        // `{1,4,5,6,7,8}` (`r=one_to(6); r==1?1:r+2`); `< T` picks a RARE kind
-        // `{1,2,3}` (mostly 1). Variant `one_to(group_len)-1`; magnitude
-        // `one_to(8)+depth*3/5-4`. Placed on a random floor tile.
-        let threshold: i16 = match depth {
-            d if d < 5 => 15,
-            d if d < 15 => 30,
-            d if d < 30 => 50,
-            _ => 75,
-        };
-        let item_attempts = (depth * 8 + 10).min(41);
-        // `0xE518`: a spawner-null DECREMENTS the attempt counter — nulls
-        // are free retries; the loop runs until item_attempts PLACEMENTS.
-        let mut placed_count = 0;
-        let mut guard = 0;
-        while placed_count < item_attempts && guard < 4096 {
-            guard += 1;
-            let kind: u8 = if game.rng.one_to(100) as i16 >= threshold {
-                let r = game.rng.one_to(6);
-                if r == 1 {
-                    1
-                } else {
-                    (r + 2) as u8
-                }
-            } else if game.rng.one_to(100) < 75 {
-                1
-            } else if game.rng.one_to(100) >= 51 {
-                3
-            } else {
-                2
-            };
-            // `0xE47E..0xE4D9` byte-read: record = one_to(sub_0e2ab(group))-1
-            // (the REAL category count), then the two IDENTITY OVERRIDES
-            // (previously misread as lantern pseudo-spawns): one_to(50)<=3
-            // -> (group 4, record 13); depth>=6 && one_to(50)<=3 ->
-            // (group 1, record 18); then the magnitude, then the SPAWNER
-            // builds the record (17b6's return IS the item; null retries
-            // free of the attempt counter).
-            let mut group_id = kind as u16;
-            let mem = crate::game::mapgen::descriptor_mem();
-            let cats = crate::game::parity::sub_0e2ab(mem, group_id);
-            let mut record = (game.rng.one_to(cats.max(1) as u16) - 1) as i16;
-            if game.rng.one_to(50) <= 3 {
-                group_id = 4;
-                record = 13;
-            }
-            if depth >= 6 && game.rng.one_to(50) <= 3 {
-                group_id = 1;
-                record = 18;
-            }
-            let magnitude = game.rng.one_to(8) as i16 + depth * 3 / 5 - 4;
-            let (_placed, pick, grants) = crate::game::mapgen::spawn_17b6_pick(
-                &mut game.rng,
-                group_id,
-                record,
-                -1,
-                magnitude,
-            );
-            let Some(pick) = pick else {
-                continue;
-            };
-            placed_count += 1;
-            let Some(def) = ITEM_GROUPS
-                .get(pick.group as usize)
-                .and_then(|g| g.get(pick.record.max(0) as usize))
-                .copied()
-            else {
-                continue;
-            };
-            {
-                let (x, y) = game.item_placement_cell();
-                let Some(mut item) = Item::from_spawn_pick(&pick, &grants) else {
-                    continue;
-                };
-                // Corrected by the raw read (`0xE644..0xE65D`): the
-                // `one_to(100)` vs depth gates the lock's EXISTENCE; the
-                // `one_to(20)` roll selects its MAGNITUDE — < 11 -> 250
-                // (0xfa), else 219 (0xdb) — and the child kind is 0x55
-                // (not 0x57), code 0x413.
-                if matches!(def.glyph, 0x26 | 0x7b) && (game.rng.one_to(100) as i16) < depth {
-                    let strength = if game.rng.one_to(20) < 11 { 250 } else { 219 };
-                    item.child_effects.push(StackableItemChildEffectRecord {
-                        next_child_effect_record: None,
-                        previous_child_effect_record: None,
-                        effect_kind: 0x0055,
-                        callback_selector: 0,
-                        effect_flags: 0,
-                        effect_code: 0x0413,
-                        effect_parameter: 0,
-                        effect_magnitude: strength,
-                    });
-                }
-                // Grants ride the pick (spawn_17b6_pick) — the separate
-                // item_card_grants re-roll is gone with the rebuild.
-                game.floor_items.push((x, y, item));
             }
         }
 
