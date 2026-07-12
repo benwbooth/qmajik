@@ -414,12 +414,15 @@ fn run() -> Result<(), Box<dyn Error>> {
             let mut null_target_junk = (0u8, 0u8);
             let mut grid_rows: Vec<Vec<u16>> = Vec::new();
             let mut fov_rows: Vec<Vec<u16>> = Vec::new();
-            let mut obj_slots: std::collections::HashMap<usize, Vec<u8>> = std::collections::HashMap::new();
+            let mut obj_slots: std::collections::HashMap<usize, Vec<u8>> =
+                std::collections::HashMap::new();
             let mut word0_rows: Vec<Vec<u16>> = Vec::new();
             let mut room_rows: Vec<Vec<u16>> = Vec::new();
             let mut score_rows: Vec<Vec<i16>> = Vec::new();
-            let mut perceptions: std::collections::HashMap<usize, i16> = std::collections::HashMap::new();
-            let mut room_lights: std::collections::HashMap<usize, i16> = std::collections::HashMap::new();
+            let mut perceptions: std::collections::HashMap<usize, i16> =
+                std::collections::HashMap::new();
+            let mut room_lights: std::collections::HashMap<usize, i16> =
+                std::collections::HashMap::new();
             let mut captured: Vec<CapturedActor> = Vec::new();
             let mut captured_effects: Vec<CapturedEffect> = Vec::new();
             let mut pass_rows: Vec<Vec<u8>> = Vec::new();
@@ -461,25 +464,24 @@ fn run() -> Result<(), Box<dyn Error>> {
                         if let (Some(slot), Some(hex)) = (it2.next(), it2.next()) {
                             let slot: usize = slot.trim().parse().unwrap_or(0);
                             let bytes: Vec<u8> = (0..hex.trim().len() / 2)
-                                .map(|k| u8::from_str_radix(&hex.trim()[k * 2..k * 2 + 2], 16).unwrap_or(0))
+                                .map(|k| {
+                                    u8::from_str_radix(&hex.trim()[k * 2..k * 2 + 2], 16)
+                                        .unwrap_or(0)
+                                })
                                 .collect();
                             obj_slots.insert(slot, bytes);
                         }
                     }
-                    (Some("word0"), Some(v)) => {
-                        word0_rows.push(
-                            v.split(',')
-                                .map(|t| t.trim().parse().unwrap_or(0))
-                                .collect::<Vec<u16>>(),
-                        )
-                    }
-                    (Some("room"), Some(v)) => {
-                        room_rows.push(
-                            v.split(',')
-                                .map(|t| t.trim().parse().unwrap_or(0))
-                                .collect::<Vec<u16>>(),
-                        )
-                    }
+                    (Some("word0"), Some(v)) => word0_rows.push(
+                        v.split(',')
+                            .map(|t| t.trim().parse().unwrap_or(0))
+                            .collect::<Vec<u16>>(),
+                    ),
+                    (Some("room"), Some(v)) => room_rows.push(
+                        v.split(',')
+                            .map(|t| t.trim().parse().unwrap_or(0))
+                            .collect::<Vec<u16>>(),
+                    ),
                     (Some("roomlight"), Some(v)) => {
                         let mut it2 = v.splitn(2, ',');
                         if let (Some(s), Some(l)) = (it2.next(), it2.next()) {
@@ -498,36 +500,35 @@ fn run() -> Result<(), Box<dyn Error>> {
                             );
                         }
                     }
-                    (Some("score"), Some(v)) => {
-                        score_rows.push(
-                            v.split(",")
-                                .map(|t| t.trim().parse().unwrap_or(0))
-                                .collect::<Vec<i16>>(),
-                        )
-                    }
-                    (Some("fov"), Some(v)) => {
-                        fov_rows.push(
-                            v.split(',')
-                                .map(|t| t.trim().parse().unwrap_or(0))
-                                .collect::<Vec<u16>>(),
-                        )
-                    }
+                    (Some("score"), Some(v)) => score_rows.push(
+                        v.split(",")
+                            .map(|t| t.trim().parse().unwrap_or(0))
+                            .collect::<Vec<i16>>(),
+                    ),
+                    (Some("fov"), Some(v)) => fov_rows.push(
+                        v.split(',')
+                            .map(|t| t.trim().parse().unwrap_or(0))
+                            .collect::<Vec<u16>>(),
+                    ),
                     (Some("celldisp"), Some(v)) => {
-                        let f: Vec<u16> = v.split(',').map(|t| t.trim().parse().unwrap_or(0)).collect();
+                        let f: Vec<u16> = v
+                            .split(',')
+                            .map(|t| t.trim().parse().unwrap_or(0))
+                            .collect();
                         if f.len() == 3 {
                             cell_disp.insert((f[0] as u8, f[1] as u8), f[2] as u8);
                         }
                     }
-                    (Some("disp"), Some(v)) => {
-                        disp_rows.push(
-                            v.split(',')
-                                .map(|t| t.trim().parse().unwrap_or(0))
-                                .collect::<Vec<u16>>(),
-                        )
-                    }
+                    (Some("disp"), Some(v)) => disp_rows.push(
+                        v.split(',')
+                            .map(|t| t.trim().parse().unwrap_or(0))
+                            .collect::<Vec<u16>>(),
+                    ),
                     (Some("objchild"), Some(v)) => {
-                        let f: Vec<u16> =
-                            v.split(',').map(|t| t.trim().parse().unwrap_or(0)).collect();
+                        let f: Vec<u16> = v
+                            .split(',')
+                            .map(|t| t.trim().parse().unwrap_or(0))
+                            .collect();
                         if f.len() == 6 {
                             obj_children
                                 .entry(f[0] as usize)
@@ -536,20 +537,24 @@ fn run() -> Result<(), Box<dyn Error>> {
                         }
                     }
                     (Some("schedevent"), Some(v)) => {
-                        let f: Vec<i32> = v.split(',').map(|t| t.trim().parse().unwrap_or(0)).collect();
+                        let f: Vec<i32> = v
+                            .split(',')
+                            .map(|t| t.trim().parse().unwrap_or(0))
+                            .collect();
                         if f.len() == 4 {
                             sched_events.push((f[0] as u16, f[1] as u16, f[2] as u16, f[3]));
                         }
                     }
-                    (Some("sight"), Some(v)) => {
-                        sight_rows.push(
-                            v.split(',')
-                                .map(|t| t.trim().parse().unwrap_or(0))
-                                .collect::<Vec<u8>>(),
-                        )
-                    }
+                    (Some("sight"), Some(v)) => sight_rows.push(
+                        v.split(',')
+                            .map(|t| t.trim().parse().unwrap_or(0))
+                            .collect::<Vec<u8>>(),
+                    ),
                     (Some("disporigin"), Some(v)) => {
-                        let f: Vec<i16> = v.split(',').map(|t| t.trim().parse().unwrap_or(0)).collect();
+                        let f: Vec<i16> = v
+                            .split(',')
+                            .map(|t| t.trim().parse().unwrap_or(0))
+                            .collect();
                         if f.len() == 4 {
                             disp_origin = Some((f[0], f[1], f[2], f[3]));
                         }
@@ -674,8 +679,8 @@ fn run() -> Result<(), Box<dyn Error>> {
                     // class-template hp is far too small (first-hit kills
                     // where the oracle's exchange continues).
                     if actor.descriptor_current_hp > 0 {
-                        a.hit_points = actor.descriptor_current_hp as i16
-                            - actor.damage_taken.max(0);
+                        a.hit_points =
+                            actor.descriptor_current_hp as i16 - actor.damage_taken.max(0);
                         a.max_hit_points = actor.descriptor_max_hp as i16;
                     }
                     a.pursuit_range_class = actor.pursuit_range_class;
@@ -865,14 +870,15 @@ fn run() -> Result<(), Box<dyn Error>> {
                 }
             }
             for (fire, interval, sel, src) in &sched_events {
-                game.scheduled_events.push(qmajik::game::runtime::ScheduledStatusEvent {
-                    fire_tick: *fire,
-                    selector: *sel,
-                    source_actor: (*src).max(0) as usize,
-                    status_child_record_id: 0,
-                    decrement: 0,
-                    reschedule_interval: *interval,
-                });
+                game.scheduled_events
+                    .push(qmajik::game::runtime::ScheduledStatusEvent {
+                        fire_tick: *fire,
+                        selector: *sel,
+                        source_actor: (*src).max(0) as usize,
+                        status_child_record_id: 0,
+                        decrement: 0,
+                        reschedule_interval: *interval,
+                    });
             }
             game.rng = qmajik::game::rng::Rng::new(seed);
             if std::env::var("QMAJIK_RENDER_FRAME").is_ok() {
@@ -962,8 +968,7 @@ fn run() -> Result<(), Box<dyn Error>> {
                     .ok()
                     .and_then(|v| v.parse().ok())
                     .unwrap_or(0);
-                let session =
-                    qmajik::game::session::Session::load("original/game/qmajik")?;
+                let session = qmajik::game::session::Session::load("original/game/qmajik")?;
                 let (w, h) = session.screen_size();
                 let mut fb = Framebuffer::new(w, h);
                 session.render_display_frame(&mut fb, &game, frame);

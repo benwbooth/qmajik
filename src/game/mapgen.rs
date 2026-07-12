@@ -299,12 +299,7 @@ fn pack_fill_draws(
     }
 }
 
-fn mark_generation_object(
-    map: &mut GameMap,
-    word0_table: &mut [Option<usize>],
-    x: i16,
-    y: i16,
-) {
+fn mark_generation_object(map: &mut GameMap, word0_table: &mut [Option<usize>], x: i16, y: i16) {
     let position = Position {
         x: x as u16,
         y: y as u16,
@@ -913,7 +908,15 @@ fn corridor_carve(
         // 1. Pinch populate (`0x7be3`): the FIRST pinch tile while carving
         //    runs the tile populator; its position is saved.
         if is_pinch(map, sx, sy) && carving && (px, py) == (0, 0) {
-            populate_tile(map, word0_table, rng, &mut populate, sx as i16, sy as i16, level);
+            populate_tile(
+                map,
+                word0_table,
+                rng,
+                &mut populate,
+                sx as i16,
+                sy as i16,
+                level,
+            );
             px = sx;
             py = sy;
         }
@@ -922,10 +925,21 @@ fn corridor_carve(
         //    fails inside the populator: no draws) and ends the carve.
         #[cfg(test)]
         if std::env::var("QMAJIK_SEEDLOG").is_ok() {
-            eprintln!("RUST carve step ({sx},{sy}) w6={} carving={carving}", word6_of(map, sx, sy));
+            eprintln!(
+                "RUST carve step ({sx},{sy}) w6={} carving={carving}",
+                word6_of(map, sx, sy)
+            );
         }
         if carving && sentinel != 0 && word6_of(map, sx, sy) == sentinel {
-            populate_tile(map, word0_table, rng, &mut populate, px as i16, py as i16, level);
+            populate_tile(
+                map,
+                word0_table,
+                rng,
+                &mut populate,
+                px as i16,
+                py as i16,
+                level,
+            );
             return populate;
         }
         // 3. Begin carving on the first soft wall met (`0x7c69`).
@@ -936,7 +950,15 @@ fn corridor_carve(
         //    on a soft-wall pinch runs the populator at the tile.
         if carving && rng.one_to(door_limit) < 2 {
             if word6_of(map, sx, sy) == WALL && is_pinch(map, sx, sy) {
-                populate_tile(map, word0_table, rng, &mut populate, sx as i16, sy as i16, level);
+                populate_tile(
+                    map,
+                    word0_table,
+                    rng,
+                    &mut populate,
+                    sx as i16,
+                    sy as i16,
+                    level,
+                );
             }
         }
         // 5. Carve the spine as floor (`0xaf5:0a30`).
@@ -1347,7 +1369,15 @@ fn place_macro_grid_features(
                     // above depth 7, else `0x8063`.
                     if depth > 7 {
                         // `0x99db`: the lair returns 0 — never "placed".
-                        place_monster_lair(map, word0_table, rng, ax as i16, ay as i16, depth, populate)
+                        place_monster_lair(
+                            map,
+                            word0_table,
+                            rng,
+                            ax as i16,
+                            ay as i16,
+                            depth,
+                            populate,
+                        )
                     } else {
                         feature_disk1(map, word0_table, rng, ax, ay, depth)
                     }
@@ -1398,7 +1428,8 @@ fn place_macro_grid_features(
                     let sx = (rng.next_raw() % 0x60) as i32 + 2;
                     let sy = (rng.next_raw() % 0x2e) as i32 + 2;
                     if word6_of(map, sx, sy) == FLOOR {
-                        let ev = corridor_carve(map, word0_table, rng, ax, ay, sx, sy, FLOOR, depth);
+                        let ev =
+                            corridor_carve(map, word0_table, rng, ax, ay, sx, sy, FLOOR, depth);
                         populate.extend(ev);
                         break;
                     }
@@ -1571,7 +1602,15 @@ pub fn generate_map(
         // The walk MUTATES the table: its populate drops attach objects
         // whose presence the later teleport rejections must see (refuted
         // the earlier no-mutation snapshot — the 60-raw fork at draw 251).
-        region_walk(map, word0_table, rng, style, 0, map_size_param, &mut populate);
+        region_walk(
+            map,
+            word0_table,
+            rng,
+            style,
+            0,
+            map_size_param,
+            &mut populate,
+        );
     } else {
         river_tunneler(map, word0_table, rng, map_size_param, &mut populate);
     }
@@ -1598,13 +1637,12 @@ pub fn generate_map(
 /// Edge-wall write shared by famine box fillers `0xa939` / `0xaad5` / `0xa79d`:
 /// set `word6 = 3` via [`GameMap::set_tile_word6_after_cleanup`], then with
 /// `one_to(0x14) < 2` emit a populate event of `object_kind`.
-fn famine_edge_cell(
+fn famine_edge_arm(
     map: &mut GameMap,
     word0_table: &mut [Option<usize>],
     rng: &mut Rng,
     x: i16,
     y: i16,
-    object_kind: u8,
     populate: &mut Vec<PopulateEvent>,
 ) -> bool {
     let _ = map.set_tile_word6_after_cleanup(
@@ -1616,11 +1654,11 @@ fn famine_edge_cell(
         word0_table,
     );
     if rng.one_to(0x14) < 2 {
-        populate.push(PopulateEvent {
-            x,
-            y,
-            kind: object_kind,
-        });
+        // `0d01:000d` INLINE with the literal `0x29` as its level/depth
+        // argument (the disasm pushes 0x29, not an object kind — at level
+        // 41 the populate tree's `> 0x28` gate rolls one_to(20) < 16 and
+        // usually exits, occasionally spawning through 17b6(9,4,-1,41)).
+        populate_tile(map, word0_table, rng, populate, x, y, 0x29);
         true
     } else {
         false
@@ -1641,41 +1679,36 @@ pub fn famine_room_box(
     ay: i16,
     populate: &mut Vec<PopulateEvent>,
 ) {
+    // `0xa939`: column-major scan; EACH matching edge condition is its own
+    // arm (wall write + one_to(20) roll + populate_tile on < 2) in code
+    // order si==ax+1 / di==ay+1 / di==ay+9 / si==ax+0x13 — corners run TWO
+    // arms (the 0x5678 grid-oracle trace: 9+19+19+9 = 56 edge rolls, not
+    // the 52 of a deduped rectangle scan).
     let mut placed = false;
     let mut si = ax + 1;
     while si <= ax + 0x13 {
         let mut di = ay + 1;
         while di <= ay + 9 {
-            let on_edge = si == ax + 1 || di == ay + 1 || di == ay + 9 || si == ax + 0x13;
-            if on_edge
-                && famine_edge_cell(
-                    map,
-                    word0_table,
-                    rng,
-                    si,
-                    di,
-                    POPULATE_FAMINE_EDGE_29,
-                    populate,
-                )
-            {
-                placed = true;
+            for hit in [si == ax + 1, di == ay + 1, di == ay + 9, si == ax + 0x13] {
+                if hit && famine_edge_arm(map, word0_table, rng, si, di, populate) {
+                    placed = true;
+                }
             }
             di += 1;
         }
         si += 1;
     }
     if !placed {
+        // `0xaa68..0xaac9`: four populate_tile(x, y, 0x27) calls — the
+        // literal 0x27 is the LEVEL argument (39: no >0x28 gate, spawns
+        // through 17b6(9,4,-1,39)).
         for (x, y) in [
             (ax + 1, ay + 5),
             (ax + 0x13, ay + 5),
             (ax + 0xa, ay + 1),
             (ax + 0xa, ay + 9),
         ] {
-            populate.push(PopulateEvent {
-                x,
-                y,
-                kind: POPULATE_FAMINE_FALLBACK_27,
-            });
+            populate_tile(map, word0_table, rng, populate, x, y, 0x27);
         }
     }
 }
@@ -1694,35 +1727,25 @@ pub fn famine_small_box(
     depth: u16,
     populate: &mut Vec<PopulateEvent>,
 ) {
+    // `0xaad5`: per-arm edges in code order si==ax+1 / di==ay+1 /
+    // si==ax+5 / di==ay+5 (note the si-arm third, unlike the room box).
     let mut placed = false;
     let mut si = ax + 1;
     while si <= ax + 5 {
         let mut di = ay + 1;
         while di <= ay + 5 {
-            let on_edge = si == ax + 1 || di == ay + 1 || di == ay + 5 || si == ax + 5;
-            if on_edge
-                && famine_edge_cell(
-                    map,
-                    word0_table,
-                    rng,
-                    si,
-                    di,
-                    POPULATE_FAMINE_EDGE_29,
-                    populate,
-                )
-            {
-                placed = true;
+            for hit in [si == ax + 1, di == ay + 1, si == ax + 5, di == ay + 5] {
+                if hit && famine_edge_arm(map, word0_table, rng, si, di, populate) {
+                    placed = true;
+                }
             }
             di += 1;
         }
         si += 1;
     }
     if !placed {
-        populate.push(PopulateEvent {
-            x: ax + 3,
-            y: ay + 5,
-            kind: POPULATE_FAMINE_FALLBACK_27,
-        });
+        // `0xac04..`: populate_tile(ax+3, ay+5, 0x27) inline.
+        populate_tile(map, word0_table, rng, populate, ax + 3, ay + 5, 0x27);
     }
     // `0xac25..0xac47`: `0d01:172c(level=depth, count=depth/5+1, ax+3, ay+3)`.
     pack_fill_draws(
@@ -1749,24 +1772,29 @@ pub fn famine_alt_box(
     ay: i16,
     populate: &mut Vec<PopulateEvent>,
 ) {
+    // `0xa79d`: per-arm edges in code order si==ax+1 / di==ay+1 /
+    // si==ax+9 / di==ay+9; each success is populate_tile(x, y, 0x27) —
+    // the alt box passes LEVEL 0x27 on the edge arms too (0xa7e5 etc.).
     let mut placed = false;
     let mut si = ax + 1;
     while si <= ax + 9 {
         let mut di = ay + 1;
         while di <= ay + 9 {
-            let on_edge = si == ax + 1 || di == ay + 1 || di == ay + 9 || si == ax + 9;
-            if on_edge
-                && famine_edge_cell(
-                    map,
-                    word0_table,
-                    rng,
-                    si,
-                    di,
-                    POPULATE_FAMINE_FALLBACK_27,
-                    populate,
-                )
-            {
-                placed = true;
+            for hit in [si == ax + 1, di == ay + 1, si == ax + 9, di == ay + 9] {
+                if hit {
+                    let _ = map.set_tile_word6_after_cleanup(
+                        Position {
+                            x: si as u16,
+                            y: di as u16,
+                        },
+                        WALL,
+                        word0_table,
+                    );
+                    if rng.one_to(0x14) < 2 {
+                        populate_tile(map, word0_table, rng, populate, si, di, 0x27);
+                        placed = true;
+                    }
+                }
             }
             di += 1;
         }
@@ -1779,11 +1807,7 @@ pub fn famine_alt_box(
             (ax + 5, ay + 1),
             (ax + 5, ay + 9),
         ] {
-            populate.push(PopulateEvent {
-                x,
-                y,
-                kind: POPULATE_FAMINE_FALLBACK_27,
-            });
+            populate_tile(map, word0_table, rng, populate, x, y, 0x27);
         }
     }
 }
@@ -1808,7 +1832,15 @@ pub fn famine_region_driver(
             if rng.one_to(0xa) < 6 && si <= 7 {
                 famine_room_box(map, word0_table, rng, si * 10 + 5, di * 10 + 5, populate);
                 if rng.one_to(0x14) < 8 {
-                    famine_small_box(map, word0_table, rng, si * 10 + 7, di * 10 + 7, depth, populate);
+                    famine_small_box(
+                        map,
+                        word0_table,
+                        rng,
+                        si * 10 + 7,
+                        di * 10 + 7,
+                        depth,
+                        populate,
+                    );
                     if rng.one_to(0x14) < 0xd {
                         famine_small_box(
                             map,
@@ -1826,7 +1858,15 @@ pub fn famine_region_driver(
                     famine_alt_box(map, word0_table, rng, si * 10 + 5, di * 10 + 5, populate);
                 }
                 if rng.one_to(0x14) < 8 {
-                    famine_small_box(map, word0_table, rng, si * 10 + 7, di * 10 + 7, depth, populate);
+                    famine_small_box(
+                        map,
+                        word0_table,
+                        rng,
+                        si * 10 + 7,
+                        di * 10 + 7,
+                        depth,
+                        populate,
+                    );
                 }
             }
             si += 1;
@@ -1973,8 +2013,7 @@ pub fn place_monster_lair(
     // `0x9854` bounds and skipping hard-wall(8) cells.
     for sx in (ax - 5)..=(ax + 5) {
         for sy in (ay - 5)..=(ay + 5) {
-            if in_bounds(sx as i32, sy as i32) && word6_of(map, sx as i32, sy as i32) != HARD_WALL
-            {
+            if in_bounds(sx as i32, sy as i32) && word6_of(map, sx as i32, sy as i32) != HARD_WALL {
                 map.set_tile_word6_after_cleanup(
                     Position {
                         x: sx as u16,
@@ -1988,8 +2027,7 @@ pub fn place_monster_lair(
     }
     for sx in (ax - 4)..=(ax + 4) {
         for sy in (ay - 4)..=(ay + 4) {
-            if in_bounds(sx as i32, sy as i32) && word6_of(map, sx as i32, sy as i32) != HARD_WALL
-            {
+            if in_bounds(sx as i32, sy as i32) && word6_of(map, sx as i32, sy as i32) != HARD_WALL {
                 set_floor_material(map, word0_table, sx as i32, sy as i32);
             }
         }
@@ -2639,7 +2677,56 @@ mod histogram_probe {
                     }
                 }
             }
-            assert_eq!(bad, 0, "{bad} light cells mismatch the captured 0x23760 scores");
+            assert_eq!(
+                bad, 0,
+                "{bad} light cells mismatch the captured 0x23760 scores"
+            );
         }
+    }
+    #[test]
+    #[ignore = "prefix 1300/1806 draw-exact after the per-arm box rewrite; \
+the remaining divergence is populate_tile's dedup semantics (the original \
+walks the tile's LIVE chain for a 9/4 record; the port's kind-0 event-list \
+check misfires where famine boxes overlap) — instrument 0xD01D entries \
+next, then un-ignore"]
+    fn famine_region_driver_matches_0ac58_grid_oracle() {
+        use crate::game::map::fill_all_tiles_terrain_2;
+        use crate::game::rng::Rng;
+        // The in-state oracle (tools/scenario_directcall.py famine_driver):
+        // in the booted original, fill_all_tiles_terrain_2 (0x096b7), pin
+        // the RNG dword to 0x5678, run the famine driver 0x0ac58, dump the
+        // whole word6 grid. The port must reproduce every cell.
+        let oracle = include_str!("../../analysis/oracle/famine_driver_5678.csv");
+        let mut map = GameMap::new();
+        fill_all_tiles_terrain_2(&mut map);
+        let mut word0_table = vec![None; 0x12c];
+        let mut rng = Rng::new(0x5678);
+        let mut populate = Vec::new();
+        famine_region_driver(&mut map, &mut word0_table, &mut rng, 75, &mut populate);
+        assert_eq!(
+            rng.state(),
+            0xeaafa9c2,
+            "draw-count/structure mismatch vs the oracle run"
+        );
+        let mut bad = 0;
+        for (x, line) in oracle.lines().enumerate() {
+            for (y, v) in line.split(',').enumerate() {
+                let want: u16 = v.parse().unwrap();
+                let got = map
+                    .tile_cell(Position {
+                        x: x as u16,
+                        y: y as u16,
+                    })
+                    .unwrap()
+                    .word6;
+                if got != want {
+                    bad += 1;
+                }
+            }
+        }
+        assert_eq!(
+            bad, 0,
+            "famine grid diverges from the 0x0ac58 oracle in {bad} cells"
+        );
     }
 }

@@ -116,7 +116,14 @@ def main():
         # actor +0x10 = the target pair, and the flank ladder's
         # ALTERNATING EXPANDING rotations (step-executor probe).
         ("scripted session full-state clean", True),
-        ("fuzzed sessions (100+ random keys) full-state clean", False),
+        # The 100-random-key fuzz session (fuzz_keys 1234, all directions
+        # + diagonals) is FULL-STATE EXACT on all 101 captured turns
+        # (tools/fullstate_diff.py vs the resumable orig capture; overlap
+        # turns 76-91 of the two independent orig runs matched exactly).
+        # The road there decoded: per-actor turn costs, the scatter's
+        # paired_effect_apply entry gates + the periodic (interval-10)
+        # cb104 followup pump event, and the t90 boundary regen order.
+        ("fuzzed sessions (100+ random keys) full-state clean", True),
     ]
     # -- F: original-code coverage accounting
     coverage = [

@@ -3525,9 +3525,7 @@ impl Game {
                 Some(prompt) => return CastCommandStep::Prompt(prompt),
                 None => {
                     self.creature_turns(1);
-                    return CastCommandStep::Blocked(CommandOutcome::blocked(
-                        "no monster there!",
-                    ));
+                    return CastCommandStep::Blocked(CommandOutcome::blocked("no monster there!"));
                 }
             }
         }
@@ -4332,10 +4330,7 @@ impl Game {
         let power = i16::from(self.actors[caster].save_stat);
         let skill = self.effect_score(caster, 0x041b, 0);
         let range = (i32::from(skill) * 10 + i32::from(power) * 5).max(10);
-        let (mut x, mut y) = (
-            self.actors[caster].x as i32,
-            self.actors[caster].y as i32,
-        );
+        let (mut x, mut y) = (self.actors[caster].x as i32, self.actors[caster].y as i32);
         let (tx, ty) = (self.actors[target].x as i32, self.actors[target].y as i32);
         let mut impact_actor = None;
         let mut line_victims: Vec<usize> = Vec::new();
@@ -5160,10 +5155,7 @@ impl Game {
     ) -> String {
         #[cfg(debug_assertions)]
         if std::env::var("LOCKSTEP_DEBUG").is_ok() {
-            eprintln!(
-                "bolt-impact victim={victim} m={m} dice={}",
-                m / 7 + 1,
-            );
+            eprintln!("bolt-impact victim={victim} m={m} dice={}", m / 7 + 1,);
         }
         let name = descriptor.spell_name.unwrap_or("").trim_start().to_string();
         let victim_name = self.actor_display_name(victim);
@@ -6164,8 +6156,7 @@ impl Game {
     ) -> u16 {
         let count = if count < 0 {
             let live = self.actors.iter().filter(|a| a.hit_points >= 0).count() as i16;
-            let derived =
-                crate::game::spawn::plan_encounter_fill_count_from_negative_arg(m, live);
+            let derived = crate::game::spawn::plan_encounter_fill_count_from_negative_arg(m, live);
             if derived <= 0 {
                 return 0;
             }
@@ -6184,8 +6175,7 @@ impl Game {
                 }
             }
             self.queued_sound_selectors.push(0xd);
-            rec.state_flags =
-                (rec.state_flags | ACTOR_STATE_AWAKE) & !(ACTOR_STATE_ASLEEP | 0x4);
+            rec.state_flags = (rec.state_flags | ACTOR_STATE_AWAKE) & !(ACTOR_STATE_ASLEEP | 0x4);
             rec.sched_next = self.world_tick.wrapping_add(2);
             if let Some(t) = caster_target {
                 rec.active_target_record_index = Some(t);
@@ -6221,7 +6211,11 @@ impl Game {
         } else {
             kind_arg as usize
         };
-        let depth = if power_arg >= 1 { power_arg } else { self.depth };
+        let depth = if power_arg >= 1 {
+            power_arg
+        } else {
+            self.depth
+        };
         let bucket = depth / 3 + 1;
         let family = MONSTER_FAMILIES.get(kind)?;
         let vcount = family
@@ -9452,28 +9446,41 @@ impl Game {
                     let _ = self.rng.next_raw();
                 }
             }
-            let dice = loadout.primary_hand.and_then(|w| {
-                self.player_loadout.item_records.get(w.record_index).and_then(|o| o.as_ref()).and_then(|it| {
-                    item_descriptor_damage_dice(it.kind, it.variant, it.descriptor_index)
-                        // The melee dice source (0x35171): descriptor
-                        // words +4 (count) / +6 (sides) / +8 (base),
-                        // flag-0x100 gated. The starting weapon (kind
-                        // 0x18) rolls 5d2 per the turn-4 oracle; the
-                        // general kind-0x18 table read is a provenance
-                        // debt.
-                        .or(Some(DescriptorDamageDice { base: 1, count: 5, limit: 2 }))
+            let dice = loadout
+                .primary_hand
+                .and_then(|w| {
+                    self.player_loadout
+                        .item_records
+                        .get(w.record_index)
+                        .and_then(|o| o.as_ref())
+                        .and_then(|it| {
+                            item_descriptor_damage_dice(it.kind, it.variant, it.descriptor_index)
+                                // The melee dice source (0x35171): descriptor
+                                // words +4 (count) / +6 (sides) / +8 (base),
+                                // flag-0x100 gated. The starting weapon (kind
+                                // 0x18) rolls 5d2 per the turn-4 oracle; the
+                                // general kind-0x18 table read is a provenance
+                                // debt.
+                                .or(Some(DescriptorDamageDice {
+                                    base: 1,
+                                    count: 5,
+                                    limit: 2,
+                                }))
+                        })
                 })
-            })
-            .or_else(|| {
-                if !lockstep {
-                    return None;
-                }
-                // The lockstep player has no equipped record (the +0x18
-                // inventory child is not seeded into player_loadout) —
-                // the starting weapon still swings 5d2 (turn-4 oracle).
-                (attacker == self.player)
-                    .then_some(DescriptorDamageDice { base: 1, count: 5, limit: 2 })
-            });
+                .or_else(|| {
+                    if !lockstep {
+                        return None;
+                    }
+                    // The lockstep player has no equipped record (the +0x18
+                    // inventory child is not seeded into player_loadout) —
+                    // the starting weapon still swings 5d2 (turn-4 oracle).
+                    (attacker == self.player).then_some(DescriptorDamageDice {
+                        base: 1,
+                        count: 5,
+                        limit: 2,
+                    })
+                });
             if let Some(dice) = dice {
                 let mut rolled = i16::try_from(dice.base).unwrap_or(0);
                 for _ in 0..dice.count.max(1) {
@@ -10262,7 +10269,9 @@ impl Game {
                 // cost (2 subticks; the port's unmapped kind-0x18 weapon
                 // timing yields 1) — lockstep uses the move-cost floor.
                 let delay = if self.lockstep_passability.is_some() {
-                    attack_timing.turn_delay.max(self.normal_player_turn_delay())
+                    attack_timing
+                        .turn_delay
+                        .max(self.normal_player_turn_delay())
                 } else {
                     attack_timing.turn_delay
                 };
@@ -10375,8 +10384,10 @@ impl Game {
             }
             // If the creatures land a blow this turn, play the defend/hit sound.
             let hp_before = self.actors[self.player].hit_points;
-            if (self.actors[self.player].x as i32, self.actors[self.player].y as i32)
-                != momentum_origin
+            if (
+                self.actors[self.player].x as i32,
+                self.actors[self.player].y as i32,
+            ) != momentum_origin
             {
                 self.last_player_step = (dx, dy);
             }
@@ -10670,7 +10681,9 @@ impl Game {
                         if std::env::var("LOCKSTEP_DEBUG").is_ok() {
                             eprintln!(
                                 "pull-apply tick={} chaser={pi} from ({},{}) dir={:?}",
-                                self.world_tick, self.actors[pt].x, self.actors[pt].y,
+                                self.world_tick,
+                                self.actors[pt].x,
+                                self.actors[pt].y,
                                 self.last_player_step
                             );
                         }
@@ -12045,10 +12058,7 @@ impl Game {
     fn display_reveal_ray(&mut self, x0: i32, y0: i32, x1: i32, y1: i32) {
         let bypass = self.actors[self.player].state_flags & 0x8 != 0;
         let (dx, dy) = (x1 - x0, y1 - y0);
-        let (sx, sy) = (
-            if dx > 0 { 1 } else { -1 },
-            if dy > 0 { 1 } else { -1 },
-        );
+        let (sx, sy) = (if dx > 0 { 1 } else { -1 }, if dy > 0 { 1 } else { -1 });
         #[derive(Clone, Copy, PartialEq)]
         enum Class {
             Diagonal,
@@ -12462,9 +12472,9 @@ impl Game {
             if std::env::var("LOCKSTEP_DEBUG").is_ok() {
                 eprintln!("creature_tactics_turn: at-feet pickup reached (actor {i})");
                 // The pickup CONSUMES the act (the [14] oracle: gate then
-            // straight to the next actor — no cast follows).
-            return 1;
-        }
+                // straight to the next actor — no cast follows).
+                return 1;
+            }
         }
         // Chebyshev distance to the linked target (`0x11952`); through a
         // NULL pair the original reads IVT bytes 0:0x2b/0x2c.
@@ -12669,10 +12679,7 @@ impl Game {
                 // the player. Then the move executor (2844:0cde -> 127b:0xc00
                 // — a hidden flee-er sprints).
                 let (cx, cy) = (self.actors[i].x as i32, self.actors[i].y as i32);
-                let (px, py) = (
-                    self.actors[_target].x as i32,
-                    self.actors[_target].y as i32,
-                );
+                let (px, py) = (self.actors[_target].x as i32, self.actors[_target].y as i32);
                 let mut dir: Option<Direction> = None;
                 if self.actors[i].target_acquired
                     && self.actor_line_of_sight_probe(px, py, cx, cy).is_some()
@@ -12693,10 +12700,7 @@ impl Game {
                     }
                 }
                 let dir = dir.or_else(|| {
-                    Direction::from_delta(
-                        (cx - px).signum() as i16,
-                        (cy - py).signum() as i16,
-                    )
+                    Direction::from_delta((cx - px).signum() as i16, (cy - py).signum() as i16)
                 });
                 if let Some(d) = dir {
                     let _ = self.ai_step(i, _target, px, py, cx, cy, d);
@@ -12715,17 +12719,11 @@ impl Game {
                 // (`0xaf5:1e4d`, object materialization pending the
                 // needle); a non-player caster's card magnitude scales
                 // x10 (`0x220c2`).
-                let _ = crate::game::mapgen::spawn_17b6_draws_with_variant(
-                    &mut self.rng,
-                    9,
-                    2,
-                    0,
-                    1,
-                );
+                let _ =
+                    crate::game::mapgen::spawn_17b6_draws_with_variant(&mut self.rng, 9, 2, 0, 1);
                 if i != self.player {
                     let m = self.actors[i].child_effects[effect_index].magnitude;
-                    self.actors[i].child_effects[effect_index].magnitude =
-                        m.wrapping_mul(10);
+                    self.actors[i].child_effects[effect_index].magnitude = m.wrapping_mul(10);
                 }
                 1
             }
@@ -12755,8 +12753,7 @@ impl Game {
                 // pays the full turn_delay_cost.
                 if self.actors[i].status_flags & 0x10 == 0 && i != self.player {
                     let cost = self.turn_delay_cost(i);
-                    self.actors[i].sched_next =
-                        self.actors[i].sched_next.wrapping_add(cost);
+                    self.actors[i].sched_next = self.actors[i].sched_next.wrapping_add(cost);
                 } else {
                     // Keep the due "moved" so the dispatcher-end fallback
                     // (`0x4af8`) does not bump it — the abort below exits
@@ -12902,13 +12899,17 @@ impl Game {
                 if object_hit {
                     let _ = self.rng.one_to(10);
                     let _ = self.rng.one_to(10);
+                    // PERIODIC: first fire one tick after materialization,
+                    // then every 10 (fuzz t91 fire at tick 191 and t96 at
+                    // 201, with t93/tick-196 silent — the same pump chain
+                    // 0x1fe07;0x07209 both times).
                     self.schedule_status_event(ScheduledStatusEvent {
                         fire_tick: self.world_tick.wrapping_add(1),
                         selector: 104,
                         source_actor: 0,
                         status_child_record_id: 0,
                         decrement: 0,
-                        reschedule_interval: 0,
+                        reschedule_interval: 10,
                     });
                 }
                 break;
@@ -12966,9 +12967,7 @@ impl Game {
                 && (0..50).contains(&hy)
                 && fov[(hx * 50 + hy) as usize] & 0x0200 != 0
         } else {
-            (hx - plx).abs() <= 7
-                && (hy - ply).abs() <= 7
-                && self.line_of_sight(plx, ply, hx, hy)
+            (hx - plx).abs() <= 7 && (hy - ply).abs() <= 7 && self.line_of_sight(plx, ply, hx, hy)
         };
         #[cfg(debug_assertions)]
         if std::env::var("LOCKSTEP_DEBUG").is_ok() {
@@ -13033,19 +13032,22 @@ impl Game {
         }
         // `0x41d:0x2521` (the 0x66f1 attach) PREPENDS at the +0x08 head —
         // candidate enumeration order depends on it.
-        self.actors[i].child_effects.insert(0, ChildEffect {
-            kind: 0x1a,
-            callback_selector: 166,
-            pending_target_record_index: None,
-            active_target_record_index: None,
-            code: 0x0414,
-            parameter: 0,
-            magnitude: 0,
-            record_id: 0,
-            status_companion: None,
-            state_flags_to_clear: 0,
-            status_flags_to_clear: 0,
-        });
+        self.actors[i].child_effects.insert(
+            0,
+            ChildEffect {
+                kind: 0x1a,
+                callback_selector: 166,
+                pending_target_record_index: None,
+                active_target_record_index: None,
+                code: 0x0414,
+                parameter: 0,
+                magnitude: 0,
+                record_id: 0,
+                status_companion: None,
+                state_flags_to_clear: 0,
+                status_flags_to_clear: 0,
+            },
+        );
         self.chase_command_card(i, target, 0)
     }
 
@@ -13063,10 +13065,7 @@ impl Game {
         // GATES evaluate at sweep time (pre-move positions); the pull
         // itself applies at the end of the creature phase.
         let (cx, cy) = (self.actors[i].x as i32, self.actors[i].y as i32);
-        let (px, py) = (
-            self.actors[target].x as i32,
-            self.actors[target].y as i32,
-        );
+        let (px, py) = (self.actors[target].x as i32, self.actors[target].y as i32);
         let lit = target == self.player
             || self
                 .lockstep_fov
@@ -13093,10 +13092,7 @@ impl Game {
 
     fn apply_chase_pull(&mut self, i: usize, target: usize) {
         let (cx, cy) = (self.actors[i].x as i32, self.actors[i].y as i32);
-        let (px, py) = (
-            self.actors[target].x as i32,
-            self.actors[target].y as i32,
-        );
+        let (px, py) = (self.actors[target].x as i32, self.actors[target].y as i32);
         // The CHASE PULL (see fn doc)
         //  (`0x20071` sweep -> 0x2d5xx resolution -> kind-0xB
         // momentum): when the target stands on a LIT cell (second map
@@ -13133,8 +13129,7 @@ impl Game {
             } else {
                 ((cx - px).signum(), (cy - py).signum())
             };
-            if (dx, dy) == (0, 0) {
-                }
+            if (dx, dy) == (0, 0) {}
             // The momentum line-walk TUNNELS blocked cells (the 0x32991
             // projection: (43,28)+6*NE=(49,22) THROUGH the (44,27) wall);
             // it lands on the final in-budget cell, falling back to the
@@ -13167,10 +13162,7 @@ impl Game {
         // shows PLAYER-directed primaries (keypad 1 from both cells) —
         // the caller's target stands; the earlier phantom-link theory
         // produced the right t5 cell by ladder coincidence.
-        let (px, py) = (
-            self.actors[target].x as i32,
-            self.actors[target].y as i32,
-        );
+        let (px, py) = (self.actors[target].x as i32, self.actors[target].y as i32);
         if (px - cx).abs() <= 1 && (py - cy).abs() <= 1 {
             self.actors[i].child_effects.remove(child_index);
             self.actors[i].sched_next = self.actors[i].sched_next.wrapping_add(1);
@@ -14808,8 +14800,8 @@ mod tests {
         // it off is blocked with the original's string.
         let mut game = Game::new_populated_level(0x1234);
         let mut item = Item::plain(5, 0, b'[', "iron armor", 0);
-        item.child_effects.push(
-            crate::game::item_action::StackableItemChildEffectRecord {
+        item.child_effects
+            .push(crate::game::item_action::StackableItemChildEffectRecord {
                 next_child_effect_record: None,
                 previous_child_effect_record: None,
                 effect_kind: 66,
@@ -14818,8 +14810,7 @@ mod tests {
                 effect_code: 0x3ed,
                 effect_parameter: 0,
                 effect_magnitude: 1,
-            },
-        );
+            });
         game.inventory.insert(0, item);
         let msg = game.wear_item_at(0);
         assert!(
@@ -14844,9 +14835,11 @@ mod tests {
                 if !item.child_effects.is_empty() {
                     granted += 1;
                 }
-                if item.child_effects.iter().any(|c| {
-                    matches!(c.callback_selector, 120 | 121 | 124 | 125)
-                }) {
+                if item
+                    .child_effects
+                    .iter()
+                    .any(|c| matches!(c.callback_selector, 120 | 121 | 124 | 125))
+                {
                     cursed += 1;
                 }
             }

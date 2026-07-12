@@ -1169,7 +1169,9 @@ pub fn dispatch(name: &str, a: &[u64]) -> Vec<u64> {
             ))]
         }
         "arg_above_four" => {
-            vec![u64::from(crate::game::movement::arg_above_four(a[0] as u16))]
+            vec![u64::from(crate::game::movement::arg_above_four(
+                a[0] as u16,
+            ))]
         }
         "plan_delta_sign_unit" => {
             vec![crate::game::movement::plan_delta_sign_unit(a[0] as i16) as u16 as u64]
