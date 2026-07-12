@@ -7813,6 +7813,32 @@ impl Game {
             return format!("the {name} yells that he needs a target!");
         };
         if ally < self.actors.len() && self.actors[ally].allied {
+            // The tame-side gates (`0x4f920`/`0x4f967`/`0x4f9bf`): the
+            // silence field at the TAME's tile, its confusion, then its
+            // own line of sight to the ordered target.
+            let (ax_, ay_) = (self.actors[ally].x, self.actors[ally].y);
+            if self
+                .tile_effects
+                .iter()
+                .any(|&(x, y, kind, _)| (x, y) == (ax_, ay_) && kind == 0x0098)
+            {
+                return "he can't hear you above the silence!".to_string();
+            }
+            if self.actors[ally].state_flags & ACTOR_STATE_CONFUSED_HALLUCINATING != 0 {
+                return "he's too confused".to_string();
+            }
+            let (tx_, ty_) = (self.actors[target].x, self.actors[target].y);
+            if self
+                .actor_line_of_sight_probe(
+                    i32::from(ax_),
+                    i32::from(ay_),
+                    i32::from(tx_),
+                    i32::from(ty_),
+                )
+                .is_none()
+            {
+                return "can't see 'em boss!".to_string();
+            }
             self.actors[ally].active_target_record_index = Some(target);
             self.creature_turns(self.actors[self.player].move_delay.max(1) as u16);
             format!("you yell — the {} obeys!", self.actor_display_name(ally))
