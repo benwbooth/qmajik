@@ -7624,6 +7624,21 @@ impl Game {
     /// The MONSTER STATUS sheet (`0x5290c`, the `0x39039` printer): the
     /// stat table with CUR/MAX (`%s:%s %d/%d`, labels `0x528a1..`) for
     /// the adjacent monster, when the Knowledge gate passes.
+    /// Any live monster adjacent to the player (the monster-status
+    /// command's target gate, `0x529a6`).
+    pub fn has_adjacent_monster(&self) -> bool {
+        let (px, py) = (
+            self.actors[self.player].x as i32,
+            self.actors[self.player].y as i32,
+        );
+        (0..self.actors.len()).any(|j| {
+            j != self.player
+                && self.actors[j].hit_points >= 0
+                && (self.actors[j].x as i32 - px).abs() <= 1
+                && (self.actors[j].y as i32 - py).abs() <= 1
+        })
+    }
+
     pub fn examine_monster_sheet(&self) -> Option<Vec<String>> {
         let (px, py) = (
             self.actors[self.player].x as i32,

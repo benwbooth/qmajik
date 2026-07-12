@@ -1961,6 +1961,10 @@ pub fn run(source_dir: impl AsRef<Path>, scale: u32) -> Result<(), String> {
                                 if let Some(lines) = session.game.examine_monster_sheet() {
                                     session.sheet_lines = lines;
                                     session.stage = Stage::MonsterSheet;
+                                } else if !session.game.has_adjacent_monster() {
+                                    // `0x529a6`.
+                                    session.status =
+                                        "can't see a monster there!".to_string();
                                 } else {
                                     session.status = session.game.examine_location();
                                 }
