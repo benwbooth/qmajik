@@ -225,6 +225,37 @@ impl Item {
         }
     }
 
+    /// Task #8 stage 2: apply a [`crate::game::mapgen::SpawnPick`]'s rolled
+    /// properties as the item's children — the field/code mapping is the
+    /// names fixture's verbatim data (charges child = (kind 0xC, code 0);
+    /// enchants = kind 0x99/0x9a/0x9b with codes 0x408/0x409/0x40a).
+    fn apply_spawn_pick_children(&mut self, pick: &crate::game::mapgen::SpawnPick) {
+        let mut push = |kind: u16, code: u16, mag: i16| {
+            self.child_effects.push(StackableItemChildEffectRecord {
+                next_child_effect_record: None,
+                previous_child_effect_record: None,
+                effect_kind: kind,
+                callback_selector: 0,
+                effect_flags: 0,
+                effect_code: code,
+                effect_parameter: 0,
+                effect_magnitude: mag as u16,
+            });
+        };
+        if let Some(charges) = pick.charges {
+            push(0x000C, 0, charges as i16);
+        }
+        if let Some(mag) = pick.enchant_99 {
+            push(0x0099, 0x0408, mag);
+        }
+        if let Some(mag) = pick.enchant_9a {
+            push(0x009A, 0x0409, mag);
+        }
+        if let Some(mag) = pick.enchant_9b {
+            push(0x009B, 0x040A, mag);
+        }
+    }
+
     fn plain(kind: u8, variant: u8, glyph: u8, name: impl Into<String>, magnitude: i16) -> Self {
         Self {
             kind,
