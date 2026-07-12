@@ -70,7 +70,11 @@ def main():
         # (132 draws: kind/cell/glyph/order), suite green.
         ("blit-placement oracle vs booted original", True),
         ("frame pixel-diff vs booted original", False),
-        ("audio event stream diff vs original", False),
+        # tools/audiolog_diff.py: the port's 21 sound-selector models vs
+        # the REAL dispatch 0x3625:0x1249 called per selector under the
+        # audio stubs — all 21 event-exact (alt/noise/tone/delay/silence
+        # structure; random tone runs bounds-checked), suite green.
+        ("audio event stream diff vs original", True),
     ]
 
     print("QMAJIK FAITHFUL-PORT PROGRESS (honest: verified means vs the binary)")

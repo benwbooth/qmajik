@@ -150,6 +150,64 @@ fn run() -> Result<(), Box<dyn Error>> {
                 );
             }
         }
+        "sound-events" => {
+            // The audio oracle's port side: each selector's modeled event
+            // list in the emulator capture's primitive language —
+            // tools/audiolog_diff.py compares it against the REAL sound
+            // dispatch (`0x3625:0x1249`) called per selector under the
+            // audio stubs.
+            use qmajik::game::sound::{
+                sound_selector_events, PcSpeakerDuration, PcSpeakerEvent, PcSpeakerRepeat,
+            };
+            for selector in 0..=20u16 {
+                let Some(events) = sound_selector_events(selector) else {
+                    println!("sel {selector} UNMODELED");
+                    continue;
+                };
+                for ev in events {
+                    let line = match ev {
+                        PcSpeakerEvent::CenteredNoise {
+                            center_divisor,
+                            divisor_span,
+                            duration,
+                        } => match duration {
+                            PcSpeakerDuration::Fixed { units } => {
+                                format!("noise {center_divisor} {divisor_span} {units}")
+                            }
+                            PcSpeakerDuration::RandomOffset {
+                                base_units,
+                                offset_modulus,
+                            } => format!(
+                                "noise-rand-center {center_divisor} {divisor_span} {base_units} {offset_modulus}"
+                            ),
+                        },
+                        PcSpeakerEvent::RandomToneRun {
+                            base_divisor,
+                            divisor_span,
+                            repeats,
+                            delay_units,
+                        } => match repeats {
+                            PcSpeakerRepeat::Fixed { count } => format!(
+                                "tone-run {base_divisor} {divisor_span} {count} {}",
+                                delay_units.map(i64::from).unwrap_or(-1)
+                            ),
+                            PcSpeakerRepeat::DurationScaled { units } => format!(
+                                "tone-run-scaled {base_divisor} {divisor_span} {units} {}",
+                                delay_units.map(i64::from).unwrap_or(-1)
+                            ),
+                        },
+                        PcSpeakerEvent::Tone {
+                            pit_divisor,
+                            delay_units,
+                        } => format!("tone {pit_divisor} {delay_units}"),
+                        PcSpeakerEvent::Delay { delay_units } => format!("delay {delay_units}"),
+                        PcSpeakerEvent::StopIfInputPending => "stop-if-input".to_owned(),
+                        PcSpeakerEvent::Silence => "nosound".to_owned(),
+                    };
+                    println!("sel {selector} {line}");
+                }
+            }
+        }
         "render-title" => {
             let source_dir = args
                 .next()
