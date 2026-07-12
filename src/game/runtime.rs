@@ -8199,10 +8199,17 @@ impl Game {
             append_status_message(&mut message, "you steal something!");
             self.inventory.push(item);
         } else {
-            append_status_message(&mut message, "but it caught you in the attempt");
+            // The fail pair (`0x29B5C` read): 'you fail', then a
+            // one_to(0x14) < 7 chance 'it may have seen you try it' —
+            // only a SEEN attempt escalates.
+            append_status_message(&mut message, "you fail");
+            let seen = self.rng.one_to(0x14) < 7;
+            if seen {
+                append_status_message(&mut message, "it may have seen you try it");
+            }
             // The shopkeeper escalation (`0x28d4f`'s theft lines): a
             // caught thief in the shoppe summons the law.
-            if self.actors[target].actor_type == 0x11 {
+            if seen && self.actors[target].actor_type == 0x11 {
                 append_status_message(&mut message, ", you have not paid yet!");
                 append_status_message(&mut message, "one more step and I call the guards!!");
                 append_status_message(&mut message, "You thief!! Guards! Guards!!");
