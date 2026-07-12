@@ -11954,6 +11954,37 @@ impl Game {
                     append_status_message(&mut message, &effect);
                 }
             }
+            // The STEP-ONTO announces (`0x45c01..0x45c54`): landing on a
+            // cell with items — one item: 'You stand on a {item}' ('You
+            // hover over a' when flying); several: 'You see a pile of
+            // stuff'; a throne asks 'sit on the throne? (y/n)' (the sit
+            // flow pinned).
+            {
+                let (nx, ny) = (self.actors[self.player].x, self.actors[self.player].y);
+                let here: Vec<String> = self
+                    .floor_items
+                    .iter()
+                    .filter(|&&(x, y, _)| (x, y) == (nx, ny))
+                    .map(|(_, _, item)| item.display_name())
+                    .collect();
+                match here.len() {
+                    0 => {}
+                    1 => {
+                        let flying = self.actors[self.player].status_flags
+                            & ACTOR_STATUS_HAND_ITEM_BLOCK
+                            != 0;
+                        let verb = if flying {
+                            "You hover over a"
+                        } else {
+                            "You stand on a"
+                        };
+                        append_status_message(&mut message, &format!("{verb} {}", here[0]));
+                    }
+                    _ => {
+                        append_status_message(&mut message, "You see a pile of stuff");
+                    }
+                }
+            }
             // If the creatures land a blow this turn, play the defend/hit sound.
             let hp_before = self.actors[self.player].hit_points;
             if (
