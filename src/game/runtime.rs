@@ -2775,7 +2775,7 @@ impl Game {
         // families render distinctly.
         let attempts = encounter_actor_generation_attempt_limit(depth, false);
         let bucket = depth / 3 + 1;
-        let mut pack: Option<(usize, i16)> = None;
+        let mut pack: Option<(usize, i16, u8, u8)> = None;
         let mut pack_left: i16 = 0;
         let mut spawned = 0;
         let mut mguard = 0;
@@ -2788,7 +2788,7 @@ impl Game {
             // pack's completion (`0xFF75`).
             if pack_left > 0 {
                 pack_left -= 1;
-                let (pkind, ppower) = pack.unwrap();
+                let (pkind, ppower, ppx, ppy) = pack.unwrap();
                 let mut pack_level = ppower;
                 if game.rng.one_to(10) < 5 {
                     pack_level = pack_level - pack_level / 4 + 1;
@@ -2847,8 +2847,27 @@ impl Game {
                     m.state_flags |= ACTOR_STATE_ASLEEP;
                 }
                 m.move_delay = mv.move_delay.max(1);
-                let _ = game.rng.one_to(10);
-                let (x, y) = game.item_placement_cell();
+                // NEAR-PRIMARY placement (`0xFB3D..0xFBB9`): the primary's
+                // own cell if the teleport validator passes (draw-free);
+                // else up to 32 attempts of (±1, ±1) offsets — si stays 2,
+                // offset = 2 - one_to(3) per axis.
+                let (px_, py_) = (ppx as i32, ppy as i32);
+                let mut cell = None;
+                if game.teleport_destination_valid(px_, py_) {
+                    cell = Some((px_ as u8, py_ as u8));
+                } else {
+                    for _ in 0..0x20 {
+                        let nx = px_ + 2 - game.rng.one_to(3) as i32;
+                        let ny = py_ + 2 - game.rng.one_to(3) as i32;
+                        if game.teleport_destination_valid(nx, ny) {
+                            cell = Some((nx as u8, ny as u8));
+                            break;
+                        }
+                    }
+                }
+                let Some((x, y)) = cell else {
+                    continue;
+                };
                 m.x = x;
                 m.y = y;
                 game.actors.push(m);
@@ -2933,9 +2952,10 @@ impl Game {
             // The PACK gate (`0xFE5F..0xFE9C`): at depth > 30, a primary
             // whose POWER exceeds (depth-30)/2 rolls the pack size —
             // min(one_to(depth-30)+1, 10) (the one_to(45) at depth 75).
-            if depth > 30 && power > (depth - 30) / 2 {
+            let pack_started = depth > 30 && power > (depth - 30) / 2;
+            if pack_started {
                 pack_left = (game.rng.one_to((depth - 30).max(1) as u16) as i16 + 1).min(10);
-                pack = Some((kind, power));
+                pack = Some((kind, power, 0, 0));
             }
             let _ = game.rng.one_to(10);
             // Placement (0x0cf22/0x0cf2e): one_to(99)/one_to(49) with the
@@ -2943,6 +2963,9 @@ impl Game {
             let (x, y) = game.item_placement_cell();
             m.x = x;
             m.y = y;
+            if pack_started {
+                pack = Some((kind, power, x, y));
+            }
             game.actors.push(m);
             spawned += 1;
         }
