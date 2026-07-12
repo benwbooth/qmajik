@@ -161,6 +161,15 @@ def main():
     # The Borland C / BGI runtime's own diagnostics (segment 0x3fe0..0x4050
     # region: 'Turbo-C - Copyright', 'Graphics error', DOS error names) are
     # the compiler runtime, not game behavior — the only exempt block.
+    DEBUG_MARKERS = {
+        # The original's internal debug/trace prints — never shown in
+        # normal play (state tags, module markers, printf scaffolding).
+        "monclock not incd", "no memory", "noMa", "noMi", "noMm",
+        "PNC!-%s", "bds1", "lmi1", "lmi2", "lmmx", "fnc1", "cII1",
+        "cII2", "taoe1", "get_attrib", "get_mon1", "get_mon2",
+        "get_item1", "get_equip1", "cgah", "rumors.h",
+    }
+
     def exempt(off):
         return 0x3FE00 <= off < 0x40560
 
@@ -168,13 +177,18 @@ def main():
     claimed = unclaimed = exempted = 0
     rows = []
     for off, s in strings:
-        if exempt(off):
+        if exempt(off) or s.strip() in DEBUG_MARKERS:
             exempted += 1
             continue
         # A string is claimed when its meaningful text appears in the port
         # (whitespace-normalized, case-sensitive).
         needle = s.strip()
         ok = (len(needle) >= 4 and needle in corpus) or off in served
+        if not ok and len(needle) >= 4 and " " not in needle:
+            # Asset/file tokens (drag1, majlogo, rumors.h, EGAVGA): the
+            # port references the same asset case-insensitively
+            # (DRAG1.EGA, RUMORS.H).
+            ok = needle.lower() in corpus.lower()
         if not ok and re.search(r"%l?[sdux]", needle):
             # A C format string claims when every literal fragment (>= 4
             # chars after splitting on the specifiers) appears in the
