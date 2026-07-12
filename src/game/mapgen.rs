@@ -371,7 +371,15 @@ pub fn spawn_17b6_with_grants(
     level: i16,
 ) -> (bool, Vec<GrantedItemChild>) {
     let mut grants = Vec::new();
-    let placed = spawn_17b6_body(rng, group, record, variant_arg, level, Some(&mut grants));
+    let placed = spawn_17b6_body(
+        rng,
+        group,
+        record,
+        variant_arg,
+        level,
+        Some(&mut grants),
+        None,
+    );
     (placed, grants)
 }
 
@@ -385,7 +393,56 @@ pub fn spawn_17b6_draws_with_variant(
     variant_arg: i16,
     level: i16,
 ) -> bool {
-    spawn_17b6_body(rng, group, record, variant_arg, level, None)
+    spawn_17b6_body(rng, group, record, variant_arg, level, None, None)
+}
+
+/// The spawner's PICKED OUTCOME (task #8): `spawn_17b6_draws` consumes
+/// the rolls byte-exactly but used to RETURN BOOL, discarding the picked
+/// record/variant/properties - live materialization then re-spawned
+/// independently (census: orig 134 calls at levels {20,24-29,42-49,75,77}
+/// vs port 44 at {20,22}). Materializers consume this instead.
+#[derive(Debug, Default, Clone)]
+pub struct SpawnPick {
+    pub group: u16,
+    pub record: i16,
+    pub variant: usize,
+    /// The 0x21-stride variant row (flat address in descriptor memory).
+    pub vrow: usize,
+    /// `0xe9de`: the +0xa stat roll one_to(clamped_level).
+    pub stat_roll: u16,
+    /// `0xe955`: the flags-0x200 dice roll_sum (base + count d(sides)).
+    pub dice_sum: i32,
+    /// `0xea60`: the charge roll_sum (flags&0xff draws of d4).
+    pub charges: Option<i32>,
+    /// `0xeac1`: kind-0x9b enchant magnitude (one_to(level/4)).
+    pub enchant_9b: Option<i16>,
+    /// `0xeb2c`: kind-0x99 magnitude ((one_to(3) + level/3) * 2).
+    pub enchant_99: Option<i16>,
+    /// kind-0x9a magnitude (one_to(level/3)).
+    pub enchant_9a: Option<i16>,
+    pub clamped_level: i16,
+}
+
+/// [`spawn_17b6_draws`] returning the full pick + grants.
+pub fn spawn_17b6_pick(
+    rng: &mut Rng,
+    group: u16,
+    record: i16,
+    variant_arg: i16,
+    level: i16,
+) -> (bool, Option<SpawnPick>, Vec<GrantedItemChild>) {
+    let mut grants = Vec::new();
+    let mut pick = SpawnPick::default();
+    let placed = spawn_17b6_body(
+        rng,
+        group,
+        record,
+        variant_arg,
+        level,
+        Some(&mut grants),
+        Some(&mut pick),
+    );
+    (placed, placed.then_some(pick), grants)
 }
 
 fn spawn_17b6_body(
@@ -395,6 +452,7 @@ fn spawn_17b6_body(
     variant_arg: i16,
     level: i16,
     mut grants: Option<&mut Vec<GrantedItemChild>>,
+    mut pick: Option<&mut SpawnPick>,
 ) -> bool {
     use crate::game::parity::{sub_0e22d, sub_0e259};
     #[cfg(debug_assertions)]
@@ -428,6 +486,13 @@ fn spawn_17b6_body(
     // ONE record per call (`0xe876`: vrow = sub + variant*0x21 set once;
     // the 0xed32 loop test exits after the grant tail zeroes it).
     let vrow = sub + variant * 0x21;
+    if let Some(pk) = pick.as_mut() {
+        pk.group = group;
+        pk.record = record;
+        pk.variant = variant;
+        pk.vrow = vrow;
+        pk.clamped_level = clamped_level as i16;
+    }
     let flags_1f = mem.r16(vrow + 0x1F);
     if flags_1f & 0x200 != 0 {
         // roll_sum over the row's spec (`0xe955` push order +6, +4, +8 ->
@@ -435,10 +500,15 @@ fn spawn_17b6_body(
         // `one_to(0)` draws nothing (`0x7a63`).
         let count = mem.r16(vrow + 0x4);
         let sides = mem.r16(vrow + 0x6);
+        let base = mem.r16(vrow + 0x8) as i32;
+        let mut sum = base;
         if sides != 0 {
             for _ in 0..count.min(64) {
-                let _ = rng.one_to(sides);
+                sum += rng.one_to(sides) as i32;
             }
+        }
+        if let Some(pk) = pick.as_mut() {
+            pk.dice_sum = sum;
         }
     }
     // arg5 rewrite (`0xe98a..0xe9b2`, callers pass -1): si2 =
@@ -451,7 +521,10 @@ fn spawn_17b6_body(
     };
     // stat +0xa (`0xe9de`): one_to(rec[+0x8]) — the record's +0x8 is the
     // CLAMPED LEVEL (`0xe912` mov [rec+0x8],di).
-    let _ = rng.one_to(clamped_level);
+    let stat_roll = rng.one_to(clamped_level);
+    if let Some(pk) = pick.as_mut() {
+        pk.stat_roll = stat_roll;
+    }
     // +0x15 chain grant (`0xe9f2`): bx = chain + arg5*2 (`0xea09` reads
     // [bp+0xe] then shl — arg5 is already doubled, so the byte offset is
     // arg5*2); entry = [bx]; row2 = 40ae:(entry<<4)+0xa;
@@ -472,8 +545,12 @@ fn spawn_17b6_body(
         // `0xea60..0xea9b`: the charge roll_sum(0, flags&0xff, 4) feeding
         // the kind-0xa attach — count draws of one_to(4).
         let n = flags_1f & 0xFF;
+        let mut charges = 0i32;
         for _ in 0..n.min(64) {
-            let _ = rng.one_to(4);
+            charges += rng.one_to(4) as i32;
+        }
+        if let Some(pk) = pick.as_mut() {
+            pk.charges = Some(charges);
         }
     }
     // `0xeab2`: groups 4..6 jump to the loop exit (`0xed28`) — no ability
@@ -488,7 +565,10 @@ fn spawn_17b6_body(
         // one_to(0x14) < 0xb early END of the whole builder.
         if rng.one_to(0x14) < 0xE {
             if level_i >= 3 {
-                let _ = rng.one_to((level_i / 4).max(1) as u16);
+                let mag = rng.one_to((level_i / 4).max(1) as u16) as i16;
+                if let Some(pk) = pick.as_mut() {
+                    pk.enchant_9b = Some(mag);
+                }
             }
             if rng.one_to(0x14) < 0xB {
                 return true;
@@ -503,10 +583,16 @@ fn spawn_17b6_body(
         // one_to(0x14) < 0xb early END.
         if rng.one_to(0x14) < 0xE {
             if level_i >= 3 {
-                let _ = rng.one_to(3);
+                let mag = (rng.one_to(3) as i16 + level_i / 3) * 2;
+                if let Some(pk) = pick.as_mut() {
+                    pk.enchant_99 = Some(mag);
+                }
             }
             if level_i >= 3 {
-                let _ = rng.one_to((level_i / 3).max(1) as u16);
+                let mag = rng.one_to((level_i / 3).max(1) as u16) as i16;
+                if let Some(pk) = pick.as_mut() {
+                    pk.enchant_9a = Some(mag);
+                }
             }
             if rng.one_to(0x14) < 0xB {
                 return true;
