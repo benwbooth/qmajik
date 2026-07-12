@@ -2786,7 +2786,7 @@ impl Game {
                 let (x, y) = game.item_placement_cell();
                 // Grants ride the pick (spawn_17b6_pick) — the separate
                 // item_card_grants re-roll is gone with the rebuild.
-                game.floor_items.push((x, y, item));
+                game.place_floor_item_stacking(x, y, item);
             }
         }
 
@@ -3045,7 +3045,7 @@ impl Game {
                 // trace [5595]) — not random_open_cell.
                 let (x, y) = game.item_placement_cell();
                 if let Some(item) = Item::from_spawn_pick(&pick, &grants) {
-                    game.floor_items.push((x, y, item));
+                    game.place_floor_item_stacking(x, y, item);
                 }
             }
         }
@@ -8613,6 +8613,44 @@ impl Game {
     /// Is the inventory item wearable/wieldable (has loadout slots)?
     pub fn item_is_wearable(item: &Item) -> bool {
         !item_loadout_slots(item).is_empty()
+    }
+
+    /// STACK MERGING at placement (the original's 41-items-onto-29-cells
+    /// behavior): a same-cell placement of the same (kind, variant,
+    /// descriptor) accumulates into one record — the quantity bumps and
+    /// the kind-0xa child tracks the count ('bunch of 11 copper coins' =
+    /// 11 merged placements).
+    fn place_floor_item_stacking(&mut self, x: u8, y: u8, item: Item) {
+        if let Some((_, _, existing)) = self.floor_items.iter_mut().find(|(ix, iy, it)| {
+            *ix == x
+                && *iy == y
+                && it.kind == item.kind
+                && it.variant == item.variant
+                && it.descriptor_index == item.descriptor_index
+        }) {
+            existing.quantity = existing.quantity.saturating_add(item.quantity.max(1));
+            let q = existing.quantity as u16;
+            if let Some(child) = existing
+                .child_effects
+                .iter_mut()
+                .find(|c| c.effect_kind == ITEM_QUANTITY_DISPLAY_EFFECT_KIND)
+            {
+                child.effect_magnitude = q;
+            } else {
+                existing.child_effects.push(StackableItemChildEffectRecord {
+                    next_child_effect_record: None,
+                    previous_child_effect_record: None,
+                    effect_kind: ITEM_QUANTITY_DISPLAY_EFFECT_KIND,
+                    callback_selector: 0,
+                    effect_flags: 0,
+                    effect_code: 0,
+                    effect_parameter: 0,
+                    effect_magnitude: q,
+                });
+            }
+            return;
+        }
+        self.floor_items.push((x, y, item));
     }
 
     /// Wear the chosen inventory item (the `Which one: ` selection).
