@@ -16,7 +16,7 @@ use crate::game::mapgen::terrain_tile_index;
 use crate::game::render::{render_terrain_viewport, Framebuffer, ViewportLayout, EGA_PALETTE};
 use crate::game::runtime::{
     CastCommandStep, CastPrompt, CastPromptOption, CastPromptPayload, CastPromptStep, Game,
-    WIN_GEMS,
+    PlayerLoadoutSlot, WIN_GEMS,
 };
 use crate::game::sound::OriginalSoundEffect;
 use crate::original::adventure_object_tables::AdventureObjectOriginalSpawnTables;
@@ -1685,10 +1685,45 @@ pub fn run(source_dir: impl AsRef<Path>, scale: u32) -> Result<(), String> {
                                 if worn.is_empty() {
                                     session.status = "not wearing anything".to_string();
                                 } else {
+                                    // Labeled with the original's slot-name
+                                    // table (0x4b42f: 'shield arm', 'belt',
+                                    // 'left wrist', 'right ring finger', ...).
                                     let mut line = "Equipment:".to_string();
+                                    let mut named: Vec<usize> = Vec::new();
+                                    for slot in [
+                                        PlayerLoadoutSlot::RightHand,
+                                        PlayerLoadoutSlot::LeftHand,
+                                        PlayerLoadoutSlot::ShieldArm,
+                                        PlayerLoadoutSlot::Waist,
+                                        PlayerLoadoutSlot::Head,
+                                        PlayerLoadoutSlot::Neck,
+                                        PlayerLoadoutSlot::Hands,
+                                        PlayerLoadoutSlot::Feet,
+                                        PlayerLoadoutSlot::Wrist,
+                                        PlayerLoadoutSlot::Ring,
+                                        PlayerLoadoutSlot::BodyArmor,
+                                        PlayerLoadoutSlot::Outerwear,
+                                    ] {
+                                        if let Some((idx, item)) =
+                                            session.game.player_loadout.slot_item(slot)
+                                        {
+                                            if named.contains(&idx) {
+                                                continue;
+                                            }
+                                            named.push(idx);
+                                            line.push_str(&format!(
+                                                "  {}: {}",
+                                                slot.display_name(),
+                                                item.display_name()
+                                            ));
+                                        }
+                                    }
+                                    // Slotless (fastened pins) follow unlabeled.
                                     for item in worn {
-                                        line.push_str("  ");
-                                        line.push_str(&item.display_name());
+                                        if !line.contains(&item.display_name()) {
+                                            line.push_str("  ");
+                                            line.push_str(&item.display_name());
+                                        }
                                     }
                                     session.status = line;
                                 }

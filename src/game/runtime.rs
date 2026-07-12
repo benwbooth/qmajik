@@ -996,6 +996,25 @@ pub enum PlayerLoadoutSlot {
 }
 
 impl PlayerLoadoutSlot {
+    /// The original's slot-name table (`0x4b42f..`): 'shield arm',
+    /// 'belt', the wrist/finger pairs — the equipment list labels.
+    pub const fn display_name(self) -> &'static str {
+        match self {
+            Self::RightHand => "right hand",
+            Self::LeftHand => "left hand",
+            Self::ShieldArm => "shield arm",
+            Self::Waist => "belt",
+            Self::Head => "head",
+            Self::Neck => "neck",
+            Self::Hands => "hands",
+            Self::Feet => "feet",
+            Self::Wrist => "right wrist",
+            Self::Ring => "right ring finger",
+            Self::BodyArmor => "body",
+            Self::Outerwear => "cloak",
+        }
+    }
+
     pub const fn index(self) -> usize {
         match self {
             Self::RightHand => 0,
