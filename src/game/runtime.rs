@@ -5958,6 +5958,17 @@ impl Game {
                     self.hazard_scatter_cast();
                     None
                 }
+                // The scatter's one-shot followup: paired_effect_apply
+                // (`0x2bea9`) of the materialized cb104 grant on the cell
+                // object — two one_to(10) entry gates (fuzz t91; both
+                // failed there, so the success path is a pending decode —
+                // the full-state differ flags it when a fuzz stream rolls
+                // < 4).
+                104 => {
+                    let _ = self.rng.one_to(10);
+                    let _ = self.rng.one_to(10);
+                    None
+                }
                 STATUS_EXTENSION_EVENT_SELECTOR => self.fire_status_extension_event(
                     event.source_actor,
                     event.status_child_record_id,
@@ -11179,6 +11190,13 @@ impl Game {
         if self.actors[actor_index].hit_points <= 0
             || self.actors[actor_index].state_flags & ACTOR_STATE_INACTIVE != 0
         {
+            #[cfg(debug_assertions)]
+            if std::env::var("LOCKSTEP_DEBUG").is_ok() {
+                eprintln!(
+                    "regen GATED actor={actor_index} hp={} flags={:#x}",
+                    self.actors[actor_index].hit_points, self.actors[actor_index].state_flags
+                );
+            }
             return;
         }
         if stat_recovery_roll_continues(self.rng.one_to(10)) {
@@ -12839,8 +12857,10 @@ impl Game {
                 // its child chain — (kind 0x8012, cb 104, flags 1, code
                 // 0x3f1, mag depth/4+1) + the blank companion (fuzz t90:
                 // floor slot 12 gains exactly these two).
+                let mut object_hit = false;
                 for (ix, iy, item) in self.floor_items.iter_mut() {
                     if (i32::from(*ix), i32::from(*iy)) == (x, y) {
+                        object_hit = true;
                         let blank = StackableItemChildEffectRecord {
                             next_child_effect_record: None,
                             previous_child_effect_record: None,
@@ -12866,6 +12886,30 @@ impl Game {
                             },
                         );
                     }
+                }
+                // The materialization runs paired_effect_apply (`0x2bea9`)
+                // on (cell object, scatter card): each of the card's two
+                // grant entries rolls its own gate — for card 0x803e a
+                // one_to(10) at `0x2bee9`/`0x2c0ed` (fuzz t90: both >= 4,
+                // no extra application, exactly two draws; args captured
+                // by the 0x2bea9 stack hook — pair0 = floor slot 12's
+                // record, pair1 = the kind-0x803e mag-19 card). It then
+                // schedules a ONE-SHOT pump event that re-applies the
+                // materialized cb104 GRANT to the same object on the next
+                // world tick (fuzz t91: 0x2bea9 fires once from the pump
+                // chain 0x1fe07;0x07209 with pair1 = the cb104 child;
+                // t92+ silent) — modeled by the pump's selector-104 arm.
+                if object_hit {
+                    let _ = self.rng.one_to(10);
+                    let _ = self.rng.one_to(10);
+                    self.schedule_status_event(ScheduledStatusEvent {
+                        fire_tick: self.world_tick.wrapping_add(1),
+                        selector: 104,
+                        source_actor: 0,
+                        status_child_record_id: 0,
+                        decrement: 0,
+                        reschedule_interval: 0,
+                    });
                 }
                 break;
             }
