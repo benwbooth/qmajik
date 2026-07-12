@@ -454,7 +454,12 @@ impl Item {
         if magnitude <= 1 {
             return None;
         }
-        Some(format!("group of {magnitude}"))
+        // The collective WORD (bunch/group/pile) is DISPLAY-TIME RANDOM in
+        // the original (two one_to(0x3c) rolls per composition — names are
+        // genuinely non-deterministic); the count and plural are the
+        // deterministic parts. 'bunch of' pending the rng threading; the
+        // acceptance differ normalizes the word.
+        Some(format!("bunch of {magnitude}"))
     }
 
     /// The stride-33 status/effect-name table (`4ca5` segment base
@@ -520,7 +525,11 @@ impl Item {
         if let Some(material) = self.material_display_name() {
             parts.push(material.to_string());
         }
-        parts.push(self.name.clone());
+        if self.quantity_collective_display_prefix().is_some() && !self.name.ends_with('s') {
+            parts.push(format!("{}s", self.name));
+        } else {
+            parts.push(self.name.clone());
+        }
         let mut name = parts.join(" ");
         // The enchant suffix `' of' + ' L' + itoa(mag) + <table name>`:
         // the first grant card (kind bit 0x8000) whose code is a status
@@ -15384,7 +15393,10 @@ mod tests {
         material.previous_child_effect_record = Some(0);
         item.child_effects = vec![quantity, material];
 
-        assert_eq!(item.display_name(), "group of 7 silver war hammer");
+        // The collective word is display-random in the original; the port
+        // emits 'bunch of' pending rng threading, and PLURALIZES the noun
+        // (fixture: 'bunch of 10 steel shurikens').
+        assert_eq!(item.display_name(), "bunch of 7 silver war hammers");
     }
 
     #[test]
@@ -19641,6 +19653,17 @@ shurikens'); (4) cursed' over-applied. Un-ignore as each lands."]
             .iter()
             .map(|(_x, _y, item)| item.display_name())
             .collect();
+        let norm = |v: &mut Vec<String>| {
+            for n in v.iter_mut() {
+                for w in ["bunch of ", "group of ", "pile of "] {
+                    if let Some(i) = n.find(w) {
+                        n.replace_range(i..i + w.len(), "Nof ");
+                    }
+                }
+            }
+        };
+        norm(&mut want);
+        norm(&mut got);
         want.sort();
         got.sort();
         let missing: Vec<_> = want.iter().filter(|w| !got.contains(w)).collect();
