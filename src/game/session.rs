@@ -2107,7 +2107,9 @@ pub fn run(source_dir: impl AsRef<Path>, scale: u32) -> Result<(), String> {
                                 } else {
                                     session.cast_menu = Some(CastPrompt {
                                         step: CastPromptStep::Touch,
-                                        prompt: "yell at who?",
+                                        // `0x4f9ea`: the command doubles as
+                                        // the all-clear question.
+                                        prompt: "clear all tamed monsters' targets? (y/n)",
                                         options,
                                         list_shown: false,
                                     });
