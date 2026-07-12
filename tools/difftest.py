@@ -4415,6 +4415,13 @@ GEN_GATES = {
     ("actor flag30 bit4", 0x28688): ("pred", 0x286A3, "esbx", 0x30, 2, "raw", "flags"),
     ("tile object id nonzero", 0x0b478): ("pred", 0xB4C4, "esbx", 0x2, 2, "raw", "word2"),
     ("key not escape continues", 0x1e0e4): ("pred", 0x1E106, "ax", 0x0, 2, "raw", "key"),
+    ("linked record word a zero", 0x17974): ("pred", 0x179CA, "esbx", 0xa, 2, "raw", "word0a"),
+    ("service flag bits3_4", 0x17368): ("pred", 0x173AA, "esbx", 0x2e, 2, "raw", "word2e"),
+    ("menu flag nonzero", 0x37499): ("pred", 0x374A3, "dsg", 0x18, 2, "raw", "flag"),
+    ("linked type is eleven", 0x32991): ("pred", 0x329C5, "esbx", 0x8, 2, "raw", "word8"),
+    ("slot index below 40", 0x043f3): ("pred", 0x4436, "si", 0x0, 2, "raw", "index"),
+    ("ui panel flag nonzero", 0x0757e): ("pred", 0x758E, "esg", 0x16, 2, "raw", "flag"),
+    ("odd even service id", 0x0efaf): ("value", 0xEFF6, "ssbp", 0x6, 4, "raw", "arg"),
 }
 
 _GEN_CAL = {}
@@ -11314,8 +11321,7 @@ DESCRIPTORS = [
         "port_fn": "linked_record_word_a_is_zero",
         "gen": word_a_zero_gen,
         "port_args": lambda inp: [inp["word0a"] & 0xFFFF],
-        "run_original": word_a_zero_original,
-        "model": True,
+        "run_original": gen_gate_original("linked record word a zero", 0x17974, word_a_zero_original, word_a_zero_gen),
     },
     {
         "name": "display mode is two (0x37f71)",
@@ -11336,8 +11342,7 @@ DESCRIPTORS = [
         "port_fn": "ui_panel_flag_nonzero",
         "gen": panel_flag_gen,
         "port_args": lambda inp: [inp["flag"] & 0xFFFF],
-        "run_original": panel_flag_original,
-        "model": True,
+        "run_original": gen_gate_original("ui panel flag nonzero", 0x0757e, panel_flag_original, panel_flag_gen),
     },
     {
         "name": "key is space (0x0757e)",
@@ -11874,8 +11879,7 @@ DESCRIPTORS = [
         "port_fn": "service_flag_bits3_4",
         "gen": svc_flag_bits34_gen,
         "port_args": lambda inp: [inp["word2e"] & 0xFFFF],
-        "run_original": svc_flag_bits34_original,
-        "model": True,
+        "run_original": gen_gate_original("service flag bits3_4", 0x17368, svc_flag_bits34_original, svc_flag_bits34_gen),
     },
 
     {
@@ -12103,8 +12107,7 @@ DESCRIPTORS = [
         "port_fn": "plan_odd_even_service_id",
         "gen": odd_even_svc_gen,
         "port_args": lambda inp: [inp["arg"] & 0xFFFF],
-        "run_original": odd_even_svc_original,
-        "model": True,
+        "run_original": gen_gate_original("odd even service id", 0x0efaf, odd_even_svc_original, odd_even_svc_gen),
     },
     {
         "name": "signed index negative (0x123fb)",
@@ -12221,8 +12224,7 @@ DESCRIPTORS = [
         "port_fn": "slot_index_below_40",
         "gen": slot40_gen,
         "port_args": lambda inp: [inp["index"] & 0xFFFF],
-        "run_original": slot40_original,
-        "model": True,
+        "run_original": gen_gate_original("slot index below 40", 0x043f3, slot40_original, slot40_gen),
     },
     {
         "name": "far ptr nonzero (0x08d78)",
@@ -12599,8 +12601,7 @@ DESCRIPTORS = [
         "port_fn": "linked_type_is_eleven",
         "gen": type11_gen,
         "port_args": lambda inp: [inp["word8"] & 0xFFFF],
-        "run_original": type11_original,
-        "model": True,
+        "run_original": gen_gate_original("linked type is eleven", 0x32991, type11_original, type11_gen),
     },
     {
         "name": "charge word nonzero (0x32991)",
@@ -12631,8 +12632,7 @@ DESCRIPTORS = [
         "port_fn": "menu_flag_nonzero",
         "gen": menu_flag_gen,
         "port_args": lambda inp: [inp["flag"] & 0xFFFF],
-        "run_original": menu_flag_original,
-        "model": True,
+        "run_original": gen_gate_original("menu flag nonzero", 0x37499, menu_flag_original, menu_flag_gen),
     },
     {
         "name": "arg at most 20 (0x37499)",
