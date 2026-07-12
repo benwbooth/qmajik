@@ -1367,7 +1367,8 @@ impl Session {
                 y += 18;
             }
         }
-        fb.draw_text(220, 452, "<esc> to abort", WHITE);
+        // `0x4c618` verbatim.
+        fb.draw_text(180, 452, "arrows to pick, Enter to select or <esc>", WHITE);
     }
 
     /// The `.` wait command: pass a turn (creatures act), then check for death.
