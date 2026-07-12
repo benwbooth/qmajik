@@ -7110,6 +7110,17 @@ impl Game {
             if flags & 0x10 != 0 {
                 line.push_str("  it is flying!");
             }
+            // The MOOD lines (`0x4efa8`/`0x4efd6`): a feared examinee
+            // 'considers running away'; a player-targeting one 'looks
+            // aggressive'.
+            if a.child_effects
+                .iter()
+                .any(|effect| effect.kind == FEAR_STATUS_EFFECT_WORD_08)
+            {
+                line.push_str("  it considers running away");
+            } else if a.active_target_record_index == Some(self.player) {
+                line.push_str("  it looks aggressive");
+            }
             match a.active_target_record_index {
                 Some(target) if target == self.player => line.push_str("  it is after you!"),
                 Some(target) => {
