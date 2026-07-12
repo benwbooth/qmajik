@@ -993,7 +993,8 @@ impl Session {
                     // The PARLEY MONSTER action screen.
                     self.cast_menu = Some(CastPrompt {
                         step: CastPromptStep::Touch,
-                        prompt: "PARLEY MONSTER — Select action",
+                        // `0x502a5` — the screen's own header line.
+                        prompt: "monster will parley!",
                         // The original menu (`0x50136..0x501b6`): eight
                         // actions with these exact labels.
                         options: vec![
