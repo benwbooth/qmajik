@@ -8730,6 +8730,13 @@ impl Game {
         self.floor_items.push((x, y, item));
     }
 
+    /// The player's `+0x30 & 0x4` bit — the wear command's entry gate 1
+    /// (`0x14f67`): set while adjacent to a shopkeeper, it draws the
+    /// 'Hey! NO horsing around near my shop!' rebuke (`[DS:0x14]`).
+    pub fn player_status_flag_0x04(&self) -> bool {
+        self.actors[self.player].status_flags & ACTOR_STATUS_CURRENT_ACTOR_NOTICE != 0
+    }
+
     /// The player's `+0x30 & 0x10` flying/hand-block bit — the wear
     /// command's entry gate 3 (`0x14f9f`, 'cannot wear things while
     /// flying!') shares it with the cast command's `0x17470` gate.

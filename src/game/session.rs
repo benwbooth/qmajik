@@ -1534,7 +1534,14 @@ pub fn run(source_dir: impl AsRef<Path>, scale: u32) -> Result<(), String> {
                                         label: item.display_name(),
                                     })
                                     .collect();
-                                if session.game.inventory.is_empty() {
+                                if session.game.player_status_flag_0x04() {
+                                    // Entry gate 1 (`0x14f67`): the player's
+                                    // +0x30&0x4 bit (set near a shopkeeper)
+                                    // blocks wearing with the shop rebuke
+                                    // (`[DS:0x14]`).
+                                    session.status =
+                                        "Hey! NO horsing around near my shop!".to_string();
+                                } else if session.game.inventory.is_empty() {
                                     // Entry gate 2 (`0x14f8b`): empty pack.
                                     session.status = "nothing in your pack!".to_string();
                                 } else if session.game.player_status_flag_0x10() {
