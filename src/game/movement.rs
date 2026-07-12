@@ -1679,6 +1679,12 @@ pub fn key_gt_escape_continues(key: u16) -> bool {
     (key as i16) > 0x1b
 }
 
+/// Key gate of `1e0e4`: any key EXCEPT escape continues (`cmp ax,0x1b;
+/// jnz` — oracle-corrected from the shared `> 0x1b` misframing).
+pub fn key_not_escape_continues(key: u16) -> bool {
+    key != 0x1b
+}
+
 /// UI Y offset of `37343`: `tile_h * scale`.
 pub fn plan_ui_y_scaled(tile_h: i16, scale: i16) -> i16 {
     tile_h.wrapping_mul(scale)

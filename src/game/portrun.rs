@@ -941,6 +941,11 @@ pub fn dispatch(name: &str, a: &[u64]) -> Vec<u64> {
                 a[0] as u16,
             ))]
         }
+        "key_not_escape_continues" => {
+            vec![u64::from(crate::game::movement::key_not_escape_continues(
+                a[0] as u16,
+            ))]
+        }
         "key_gt_escape_continues" => {
             vec![u64::from(crate::game::movement::key_gt_escape_continues(
                 a[0] as u16,

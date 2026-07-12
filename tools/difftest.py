@@ -4404,6 +4404,17 @@ GEN_GATES = {
     ("actor is current player", 0x25263): ("pred", 0x252A9, "pl4", 0x6, 4, "raw", ("a_off", "a_seg", "p_off", "p_seg")),
     ("actor is current player", 0x31034): ("pred", 0x31084, "pl4", 0x6, 4, "raw", ("a_off", "a_seg", "p_off", "p_seg")),
     ("actor is current player", 0x2e406): ("pred", 0x2E44B, "pl4", 0xa, 4, "raw", ("a_off", "a_seg", "p_off", "p_seg")),
+
+    ("byte is zero", 0x1b626): ("pred", 0x1B648, "esbx", 0x0, 2, "raw", "value"),
+    ("byte is zero", 0x1b8a2): ("pred", 0x1B8C4, "esbx", 0x0, 2, "raw", "value"),
+    ("word is nonzero", 0x27288): ("pred", 0x272F9, "ax", 0x0, 2, "raw", "word"),
+    ("word is minus one", 0x383d6): ("pred", 0x3842E, "ax", 0x0, 2, "raw", "word"),
+    ("signed delta below two", 0x26bf8): ("pred", 0x26C2B, "ax", 0x0, 2, "raw", "delta"),
+    ("terrain code is two", 0x09b0d): ("pred", 0x9B58, "esbx", 0x6, 2, "raw", "word6"),
+    ("actor flag30 bit4", 0x1a471): ("pred", 0x1A49E, "esbx", 0x30, 2, "raw", "flags"),
+    ("actor flag30 bit4", 0x28688): ("pred", 0x286A3, "esbx", 0x30, 2, "raw", "flags"),
+    ("tile object id nonzero", 0x0b478): ("pred", 0xB4C4, "esbx", 0x2, 2, "raw", "word2"),
+    ("key not escape continues", 0x1e0e4): ("pred", 0x1E106, "ax", 0x0, 2, "raw", "key"),
 }
 
 _GEN_CAL = {}
@@ -4737,6 +4748,15 @@ def roll_lt8_gen(lcg):
 def roll_lt8_original(orc, inp):
     del orc
     return [1 if (inp["roll"] & 0xFFFF) < 8 else 0]
+
+
+def key_not_esc_gen(lcg):
+    return {"key": [0x0D, 0x1B, 0x20, 0x71][lcg.range(0, 3)]}
+
+
+def key_not_esc_original(orc, inp):
+    del orc
+    return [1 if (inp["key"] & 0xFFFF) != 0x1B else 0]
 
 
 def key_gt_esc_gen(lcg):
@@ -11242,8 +11262,7 @@ DESCRIPTORS = [
         "port_fn": "terrain_code_is_two",
         "gen": terrain2_gen,
         "port_args": lambda inp: [inp["word6"] & 0xFFFF],
-        "run_original": terrain2_original,
-        "model": True,
+        "run_original": gen_gate_original("terrain code is two", 0x09b0d, terrain2_original, terrain2_gen),
     },
     {
         "name": "depth spawn threshold (0x0e3be)",
@@ -11368,8 +11387,7 @@ DESCRIPTORS = [
         "port_fn": "tile_object_id_nonzero",
         "gen": tile_obj_nz_gen,
         "port_args": lambda inp: [inp["word2"] & 0xFFFF],
-        "run_original": tile_obj_nz_original,
-        "model": True,
+        "run_original": gen_gate_original("tile object id nonzero", 0x0b478, tile_obj_nz_original, tile_obj_nz_gen),
     },
     {
         "name": "actor is hidden (0x115b0)",
@@ -11589,8 +11607,7 @@ DESCRIPTORS = [
         "port_fn": "actor_flag30_bit4",
         "gen": flag30_bit4_gen,
         "port_args": lambda inp: [inp["flags"]],
-        "run_original": flag30_bit4_original,
-        "model": True,
+        "run_original": gen_gate_original("actor flag30 bit4", 0x1a471, flag30_bit4_original, flag30_bit4_gen),
     },
     {
         "name": "far ptr nonzero (0x1b3aa)",
@@ -11653,8 +11670,7 @@ DESCRIPTORS = [
         "port_fn": "actor_flag30_bit4",
         "gen": flag30_bit4_gen,
         "port_args": lambda inp: [inp["flags"]],
-        "run_original": flag30_bit4_original,
-        "model": True,
+        "run_original": gen_gate_original("actor flag30 bit4", 0x28688, flag30_bit4_original, flag30_bit4_gen),
     },
     {
         "name": "far ptr nonzero (0x2c5b0)",
@@ -11962,12 +11978,11 @@ DESCRIPTORS = [
         "run_original": gen_gate_original("dialog ready flag", 0x1bd88, dialog_ready_original, dialog_ready_gen),
     },
     {
-        "name": "key gt escape continues (0x1e0e4)",
-        "port_fn": "key_gt_escape_continues",
-        "gen": key_gt_esc_gen,
+        "name": "key not escape continues (0x1e0e4)",
+        "port_fn": "key_not_escape_continues",
+        "gen": key_not_esc_gen,
         "port_args": lambda inp: [inp["key"] & 0xFFFF],
-        "run_original": key_gt_esc_original,
-        "model": True,
+        "run_original": gen_gate_original("key not escape continues", 0x1e0e4, key_not_esc_original, key_not_esc_gen),
     },
     {
         "name": "actor is current player (0x1e9f1)",
@@ -12140,8 +12155,7 @@ DESCRIPTORS = [
         "port_fn": "byte_is_zero",
         "gen": byte_zero_gen,
         "port_args": lambda inp: [inp["value"]],
-        "run_original": byte_zero_original,
-        "model": True,
+        "run_original": gen_gate_original("byte is zero", 0x1b626, byte_zero_original, byte_zero_gen),
     },
     {
         "name": "slot index below 40 (0x1b626)",
@@ -12156,8 +12170,7 @@ DESCRIPTORS = [
         "port_fn": "byte_is_zero",
         "gen": byte_zero_gen,
         "port_args": lambda inp: [inp["value"]],
-        "run_original": byte_zero_original,
-        "model": True,
+        "run_original": gen_gate_original("byte is zero", 0x1b8a2, byte_zero_original, byte_zero_gen),
     },
     {
         "name": "far ptr nonzero (0x1c04e)",
@@ -12417,8 +12430,7 @@ DESCRIPTORS = [
         "port_fn": "signed_delta_below_two",
         "gen": delta_lt2_gen,
         "port_args": lambda inp: [inp["delta"] & 0xFFFF],
-        "run_original": delta_lt2_original,
-        "model": True,
+        "run_original": gen_gate_original("signed delta below two", 0x26bf8, delta_lt2_original, delta_lt2_gen),
     },
     {
         "name": "actor is current player (0x2e406)",
@@ -12886,8 +12898,7 @@ DESCRIPTORS = [
         "port_fn": "word_is_minus_one",
         "gen": minus_one_gen,
         "port_args": lambda inp: [inp["word"] & 0xFFFF],
-        "run_original": minus_one_original,
-        "model": True,
+        "run_original": gen_gate_original("word is minus one", 0x383d6, minus_one_original, minus_one_gen),
     },
     {
         "name": "ui y scaled (0x39dd8)",
@@ -12933,8 +12944,7 @@ DESCRIPTORS = [
         "port_fn": "word_is_nonzero",
         "gen": word_nz_gen,
         "port_args": lambda inp: [inp["word"] & 0xFFFF],
-        "run_original": word_nz_original,
-        "model": True,
+        "run_original": gen_gate_original("word is nonzero", 0x27288, word_nz_original, word_nz_gen),
     },
     {
         "name": "word is zero (0x292d2)",
