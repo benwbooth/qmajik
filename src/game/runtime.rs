@@ -11510,14 +11510,16 @@ impl Game {
         if std::env::var("LOCKSTEP_DEBUG").is_ok() {
             eprintln!("probe-roll actor={i} dist_sq={dist_sq} wake_now={wake_now}");
         }
-        if wake_now {
-            // An AWAKE actor passing the roll branches also ACQUIRES the
-            // +0x10 target link (actor 0x74070's pass-1 probe at 0x1d384
-            // left its pair set — pass 2 skips the 0x5641 probe).
-            self.actors[i].target_acquired = true;
-            self.actors[i].active_target_record_index = Some(target);
-            return true;
-        }
+        // For an AWAKE actor the hearing arm is a no-op — it is
+        // asleep-gated at `0x4d1f` (the decode: roll < 2 && dist² <= 100
+        // && +0x2d&0x2) and even for the asleep it only wakes, never
+        // returns 1 (the sole ret-1 is the hostile acquire at `0x5063`).
+        // (Fuzz t43 actor 13: roll < 2 at dist² 85 while its ray to the
+        // player is wall-blocked — the original returned 0; the earlier
+        // early-acquire here forked the tactics into a cast pick. The
+        // old actor-0x74070 pass-1 trace is equally explained by the
+        // ladder acquire below: a2f 4 with clear LOS.)
+        let _ = wake_now;
         // AWAKE tail (`0x4f28..0x5068`): the activity-state (+0x2f)
         // compatibility table against the player's, then the LOS probe
         // (`0x5071`); success acquires the target and returns nonzero,
@@ -12810,14 +12812,26 @@ impl Game {
                     .unwrap_or(false);
             if floor {
                 self.tile_effects.push((x as u8, y as u8, card, strength));
-                // The placed card's TWO effect entries run the cb36
-                // status applier (frames 0x2f8ae, roller probe at t43:
-                // roll_sum(1, mag/7+1, 8) twice) with the UNDIVIDED
-                // magnitude base depth/4+1.
+                // The applier is PER ACTOR IN RADIUS `strength` of the
+                // hazard cell (fuzz t43: exactly walk 11 at d²=5 and walk
+                // 13 at d²=5 rolled — 2 actors x 3 dice; walk 10 at d²=20
+                // rolled nothing): roll_sum(mag_base/7+1, d8) each, and
+                // the actor's code-0x414 COMMAND CARD is revoked —
+                // unlinked and parked flags=0x80 on the suspended list at
+                // [0x513b0+0x1c8] via 0x6bf2 + 0x33f57 (the t38..t45
+                // captures show the loss is durable; the sweep then falls
+                // to the default AI 0x55f9 for those actors).
                 let mag_base = self.depth / 4 + 1;
-                for _ in 0..2 {
-                    for _ in 0..(mag_base / 7 + 1) {
-                        let _ = self.rng.one_to(8);
+                let dice = mag_base / 7 + 1;
+                let r2 = i32::from(strength) * i32::from(strength);
+                for ai in 0..self.actors.len() {
+                    let dx = i32::from(self.actors[ai].x) - x;
+                    let dy = i32::from(self.actors[ai].y) - y;
+                    if dx * dx + dy * dy <= r2 {
+                        for _ in 0..dice {
+                            let _ = self.rng.one_to(8);
+                        }
+                        self.actors[ai].child_effects.retain(|c| c.code != 0x414);
                     }
                 }
                 break;
