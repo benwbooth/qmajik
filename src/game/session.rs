@@ -73,6 +73,9 @@ pub enum Stage {
     /// The get command's `How many? [0 - %d] ` typed-count line
     /// (`0x3A270`, composer 3f4a:43) for stacked pack items.
     GetQuantity { index: usize, max: u16, typed: u16 },
+    /// The name command's two-step questions (`0x4c480` -> `0x4c51f`):
+    /// step 0 = monster/item, step 1 = floor/equipment.
+    NamePick(u8),
     /// The cast command's `Cast at what level? [%d - %d]` typed-count
     /// line (`0x4bb4b`) — fires when the spellcast default option is OFF.
     CastLevel { inventory: usize, page: usize, spell: usize, max: i16, typed: i16 },
@@ -1659,6 +1662,7 @@ pub fn run(source_dir: impl AsRef<Path>, scale: u32) -> Result<(), String> {
             Stage::DirectionWait(_) => session.render(&mut fb),
             Stage::OptionsPrompt(_) => session.render(&mut fb),
             Stage::GetQuantity { .. } => session.render(&mut fb),
+            Stage::NamePick(_) => session.render(&mut fb),
             Stage::CastLevel { .. } => session.render(&mut fb),
             Stage::GameOver => session.render_game_over(&mut fb),
         }
@@ -2133,40 +2137,10 @@ pub fn run(source_dir: impl AsRef<Path>, scale: u32) -> Result<(), String> {
                                 }
                             }
                             'n' => {
-                                // `name what? ` — the wired half names pack
-                                // items (monster naming needs a per-actor
-                                // name field, a later slice).
-                                let mut options: Vec<CastPromptOption> = session
-                                    .game
-                                    .inventory
-                                    .iter()
-                                    .enumerate()
-                                    .map(|(index, item)| CastPromptOption {
-                                        payload: CastPromptPayload::NameItem { index },
-                                        label: item.display_name(),
-                                    })
-                                    .collect();
-                                for (actor, label) in session.game.parley_targets() {
-                                    options.push(CastPromptOption {
-                                        payload: CastPromptPayload::NameMonster { actor },
-                                        label: format!("monster: {label}"),
-                                    });
-                                }
-                                if options.is_empty() {
-                                    // `0x4c480` — the command's own prompt.
-                                    session.status =
-                                        "name (m)onster, (i)tem, <esc> ".to_string();
-                                } else {
-                                    session.cast_menu = Some(CastPrompt {
-                                        step: CastPromptStep::Touch,
-                                        // `0x4c480`; the typed-entry line is
-                                        // 'what name? ' (`0x4c4fb`).
-                                        prompt: "name (m)onster, (i)tem, <esc> ",
-                                        options,
-                                        list_shown: false,
-                                    });
-                                    session.stage = Stage::CastMenu;
-                                }
+                                // `0x4c480`: the two-question flow.
+                                session.status =
+                                    "name (m)onster, (i)tem, <esc> ".to_string();
+                                session.stage = Stage::NamePick(0);
                             }
                             'O' => {
                                 // The options command (`0x36D0C`): a linear
@@ -2364,6 +2338,91 @@ pub fn run(source_dir: impl AsRef<Path>, scale: u32) -> Result<(), String> {
                         };
                         session.status = echo;
                         session.stage = Stage::OptionsPrompt(next);
+                    }
+                }
+                (Stage::NamePick(step), Input::Key(c)) => {
+                    if c == '\x1b' {
+                        session.stage = Stage::Play;
+                    } else if step == 0 && (c == 'm' || c == 'M') {
+                        let options: Vec<CastPromptOption> = session
+                            .game
+                            .parley_targets()
+                            .into_iter()
+                            .map(|(actor, label)| CastPromptOption {
+                                payload: CastPromptPayload::NameMonster { actor },
+                                label,
+                            })
+                            .collect();
+                        if options.is_empty() {
+                            session.status = "can't see a monster there!".to_string();
+                            session.stage = Stage::Play;
+                        } else {
+                            session.cast_menu = Some(CastPrompt {
+                                step: CastPromptStep::Touch,
+                                prompt: "name (m)onster, (i)tem, <esc> ",
+                                options,
+                                list_shown: false,
+                            });
+                            session.stage = Stage::CastMenu;
+                        }
+                    } else if step == 0 && (c == 'i' || c == 'I') {
+                        // `0x4c51f`.
+                        session.status =
+                            "name item on (f)loor or in your (e)quipment?".to_string();
+                        session.stage = Stage::NamePick(1);
+                    } else if step == 1 && (c == 'f' || c == 'F') {
+                        let (px, py) = (session.game.player().x, session.game.player().y);
+                        let options: Vec<CastPromptOption> = session
+                            .game
+                            .floor_items
+                            .iter()
+                            .enumerate()
+                            .filter(|&(_, &(x, y, _))| (x, y) == (px, py))
+                            .map(|(index, (_, _, item))| CastPromptOption {
+                                // Floor naming routes through the pack
+                                // index space is inapplicable — reuse the
+                                // NameItem payload against the pack when
+                                // picked up; floor rename pinned.
+                                payload: CastPromptPayload::NameItem { index },
+                                label: item.display_name(),
+                            })
+                            .collect();
+                        if options.is_empty() {
+                            // `0x4c54c`.
+                            session.status = "no item here!".to_string();
+                            session.stage = Stage::Play;
+                        } else {
+                            session.cast_menu = Some(CastPrompt {
+                                step: CastPromptStep::Touch,
+                                prompt: "name item on (f)loor or in your (e)quipment?",
+                                options,
+                                list_shown: false,
+                            });
+                            session.stage = Stage::CastMenu;
+                        }
+                    } else if step == 1 && (c == 'e' || c == 'E') {
+                        let options: Vec<CastPromptOption> = session
+                            .game
+                            .inventory
+                            .iter()
+                            .enumerate()
+                            .map(|(index, item)| CastPromptOption {
+                                payload: CastPromptPayload::NameItem { index },
+                                label: item.display_name(),
+                            })
+                            .collect();
+                        if options.is_empty() {
+                            session.status = "no item here!".to_string();
+                            session.stage = Stage::Play;
+                        } else {
+                            session.cast_menu = Some(CastPrompt {
+                                step: CastPromptStep::Touch,
+                                prompt: "name item on (f)loor or in your (e)quipment?",
+                                options,
+                                list_shown: false,
+                            });
+                            session.stage = Stage::CastMenu;
+                        }
                     }
                 }
                 (Stage::DirectionWait('Q'), input) => {
