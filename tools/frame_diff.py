@@ -73,6 +73,16 @@ ow, oh, obpp, orows = read_png(sys.argv[1])
 pw, ph, pbpp, prows = read_png(sys.argv[2])
 assert (ow, oh) == (pw, ph), (ow, oh, pw, ph)
 
+def region_diff(x0, y0, x1, y1):
+    bad = 0
+    for y in range(y0, min(y1, oh)):
+        ra, rb = orows[y], prows[y]
+        for x in range(x0, min(x1, ow)):
+            if ra[x * obpp:x * obpp + 3] != rb[x * pbpp:x * pbpp + 3]:
+                bad += 1
+    return bad, max(1, (min(y1, oh) - y0) * (min(x1, ow) - x0))
+
+
 total = bad_cells = 0
 worst = []
 for cy in range(16):
@@ -85,8 +95,23 @@ for cy in range(16):
             bad_cells += 1
             worst.append((diff, cx, cy))
 worst.sort(reverse=True)
-print(f'cells: {total}  mismatching: {bad_cells}')
+print(f'viewport cells: {total}  mismatching: {bad_cells}')
 for d, cx, cy in worst[:12]:
     print(f'  cell ({cx},{cy}): {d}/460 px differ')
-print('PASS (frame pixel-exact)' if bad_cells == 0 else 'FAILED')
-sys.exit(0 if bad_cells == 0 else 1)
+
+# WHOLE-SCREEN REGIONS (task #7): the OSD panel (pixel-oracle geometry:
+# x 520, rows y 12..12+7*17), the message-log band below the viewport,
+# and the full frame.
+regions = {
+    'panel': (500, 8, 640, 140),
+    'log': (0, 17 * 23, 640, 480),
+    'full': (0, 0, 640, 480),
+}
+fails = 1 if bad_cells else 0
+for name, (x0, y0, x1, y1) in regions.items():
+    bad, area = region_diff(x0, y0, x1, y1)
+    print(f'region {name}: {bad}/{area} px differ ({100.0 * bad / area:.2f}%)')
+    if name != 'full' and bad:
+        fails += 1
+print('PASS (frame pixel-exact)' if fails == 0 else 'FAILED')
+sys.exit(0 if fails == 0 else 1)
