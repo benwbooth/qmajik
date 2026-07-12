@@ -270,7 +270,7 @@ pub const GENERATION_OBJECT_MARKER: usize = usize::MAX;
 /// spawner at `level`; a null record RETRIES the slot (`0xe7a0` dec di);
 /// each success places the record on the tile (`0xaf5:1e4d` — word0 live).
 #[allow(clippy::too_many_arguments)]
-fn pack_fill_draws(
+pub(crate) fn pack_fill_draws(
     map: &mut GameMap,
     word0_table: &mut [Option<usize>],
     rng: &mut Rng,

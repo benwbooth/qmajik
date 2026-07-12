@@ -2618,6 +2618,17 @@ impl Game {
         // families render distinctly.
         let attempts = encounter_actor_generation_attempt_limit(depth, false);
         let bucket = depth / 3 + 1;
+        // The HOARD countdown (`0xFE88..0xFEA9`): when the populator's raw
+        // arg (depth*2+8, UNCAPPED) exceeds 30, di = min(one_to(arg-30)+1,
+        // 10); each spawned monster decrements it and at ZERO the game
+        // drops a floor hoard at the monster's tile — pack_fill(x, y,
+        // level = the monster's power, count = power/3+1) — then reseeds.
+        let hoard_arg = depth * 2 + 8;
+        let mut hoard_countdown: i16 = if hoard_arg > 30 {
+            (game.rng.one_to((hoard_arg - 30) as u16) as i16 + 1).min(10)
+        } else {
+            i16::MAX
+        };
         for _ in 0..attempts {
             let kind = (game.rng.one_to(22) - 1) as usize; // roll_encounter_actor_kind
             let family = &MONSTER_FAMILIES[kind];
@@ -2673,7 +2684,33 @@ impl Game {
             // Body/effect-score bases + the allocator's power scaling.
             apply_monster_body_effect_scores(&mut m, mv, mv.scaled_profile, power as u8);
             m.save_stat = power.clamp(0, 255) as u8; // actor +0x28 power/level (perception)
+            let (hx, hy) = (m.x, m.y);
             game.actors.push(m);
+            hoard_countdown -= 1;
+            if hoard_countdown == 0 {
+                let mut populate = Vec::new();
+                let mut hoard_word0: Vec<Option<usize>> = vec![None; 0x12c];
+                crate::game::mapgen::pack_fill_draws(
+                    &mut game.map,
+                    &mut hoard_word0,
+                    &mut game.rng,
+                    power,
+                    power / 3 + 1,
+                    hx as i16,
+                    hy as i16,
+                    &mut populate,
+                    1,
+                );
+                // Draw-parity now; the hoard events' MATERIALIZATION
+                // (kind-1 populate -> floor items, like the 2428 loop)
+                // is the pinned next step — the census counts draws.
+                let _ = populate;
+                hoard_countdown = if hoard_arg > 30 {
+                    (game.rng.one_to((hoard_arg - 30) as u16) as i16 + 1).min(10)
+                } else {
+                    i16::MAX
+                };
+            }
         }
 
         // ITEMS — faithful port of the item populator `0d01:13ae` (`0xE3BE`):
