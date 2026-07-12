@@ -7312,7 +7312,10 @@ impl Game {
             0 => "you see the floor".to_string(),
             1 => format!("you see a {}", here[0].display_name()),
             _ => {
-                let mut line = "you see the following:".to_string();
+                // `0x4c0d7`: the pile view's transition line (the
+                // original gates it on message-screen type 2; the port's
+                // single mode shows it with the list).
+                let mut line = "hit any key to see the items  you see the following:".to_string();
                 for it in here {
                     line.push_str("  ");
                     line.push_str(&it.display_name());
