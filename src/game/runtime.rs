@@ -7036,6 +7036,28 @@ impl Game {
             }
             if a.state_flags & ACTOR_STATE_ASLEEP != 0 {
                 line.push_str("  it is sleepy");
+            } else if a.state_flags & ACTOR_STATE_AWAKE != 0 {
+                // `0x4c007`.
+                line.push_str("  alert!");
+            }
+            // The target-visibility line (`0x4c051`/`0x4c068`): the LOS
+            // probe from the examined actor to its acquired target.
+            if let Some(target) = a.active_target_record_index {
+                if let Some(tgt) = self.actors.get(target) {
+                    let visible = self
+                        .actor_line_of_sight_probe(
+                            a.x as i32,
+                            a.y as i32,
+                            tgt.x as i32,
+                            tgt.y as i32,
+                        )
+                        .is_some();
+                    line.push_str(if visible {
+                        "  it can see its target!"
+                    } else {
+                        "  it can't see its target!"
+                    });
+                }
             }
             let famine = a
                 .child_effects
