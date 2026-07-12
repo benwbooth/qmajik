@@ -2634,3 +2634,19 @@ mod tests {
         assert!(session.game.take_queued_sound_selectors().is_empty());
     }
 }
+
+#[cfg(test)]
+mod frame_oracle_tests {
+    /// First sampled-frame comparison (task #7): render the pinned-seed
+    /// boot frame headlessly and dump it for frame_diff.py against the
+    /// vga_frame.py capture. Run explicitly:
+    /// `cargo test -- --ignored dump_pinned_boot_frame`.
+    #[test]
+    #[ignore = "writes a PNG for the external frame_diff harness"]
+    fn dump_pinned_boot_frame() {
+        let png = super::render_play_frame_png("original/game/qmajik", 0x40a5ae75)
+            .expect("headless render");
+        let dir = std::env::var("QMAJIK_FRAMEDUMP").unwrap_or_else(|_| ".".into());
+        std::fs::write(format!("{dir}/port_boot_frame.png"), png).expect("write");
+    }
+}
