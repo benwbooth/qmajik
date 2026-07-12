@@ -62,6 +62,10 @@ pub enum Stage {
     /// The cast command's selection prompts (`which book?` / `which page?` /
     /// `which spell?`).
     CastMenu,
+    /// The options command's y/n prompt chain (`0x36D0C`, key 'O'):
+    /// message screen -> flashrate -> dwellrate -> spellcast -> sound ->
+    /// pictures -> 'option set done'.
+    OptionsPrompt(u8),
     /// The `name` command's typed-entry line (`name what? `).
     NameEntry,
     /// End screen after the player quits or dies.
@@ -75,6 +79,15 @@ pub struct Session {
     /// Stage::NameEntry. `name_target_is_actor` selects monster vs item.
     pub name_target: Option<usize>,
     pub name_target_is_actor: bool,
+    /// Options state (`0x36D0C`: [5194:0x16] message screen type,
+    /// [5194:0x10] flashrate, dwellrate, spellcast default, sound,
+    /// pictures).
+    pub opt_message_screen: bool,
+    pub opt_flashrate: u16,
+    pub opt_dwellrate: u16,
+    pub opt_spellcast_default: bool,
+    pub opt_sound: bool,
+    pub opt_pictures: bool,
     pub name_buffer: String,
     /// The live game: generated level + actor store + player.
     pub game: Game,
@@ -147,6 +160,12 @@ impl Session {
             stage: Stage::Title,
             name_target: None,
             name_target_is_actor: false,
+            opt_message_screen: false,
+            opt_flashrate: 1000,
+            opt_dwellrate: 1000,
+            opt_spellcast_default: false,
+            opt_sound: true,
+            opt_pictures: true,
             name_buffer: String::new(),
             game,
             tiles,
@@ -1485,6 +1504,7 @@ pub fn run(source_dir: impl AsRef<Path>, scale: u32) -> Result<(), String> {
             Stage::Dead => session.render_dead(&mut fb),
             // The direction wait draws the play screen with its prompt.
             Stage::DirectionWait(_) => session.render(&mut fb),
+            Stage::OptionsPrompt(_) => session.render(&mut fb),
             Stage::GameOver => session.render_game_over(&mut fb),
         }
         display.present(&fb)?;
@@ -1828,11 +1848,11 @@ pub fn run(source_dir: impl AsRef<Path>, scale: u32) -> Result<(), String> {
                                 }
                             }
                             'O' => {
-                                // The options screen (`3625:abc`): the
-                                // letter prompt and the continue line —
-                                // the queue's last two strings.
-                                session.status = "you must enter the option letter!                                                    hit any key to continue!"
-                                    .to_string();
+                                // The options command (`0x36D0C`): a linear
+                                // y/n prompt chain over the six settings.
+                                session.status =
+                                    "toggle message screen type? (y/n)".to_string();
+                                session.stage = Stage::OptionsPrompt(0);
                             }
                             other => session.status = command_name(other),
                         }
@@ -1897,6 +1917,89 @@ pub fn run(source_dir: impl AsRef<Path>, scale: u32) -> Result<(), String> {
                 (Stage::Dead, _) => {
                     // `0x10f19`: any other key reprints the escape prompt.
                     session.status = "press escape key!".to_string();
+                }
+                (Stage::OptionsPrompt(step), Input::Key(c)) => {
+                    // `0x36D0C`: ESC exits anywhere; 'y' applies the step's
+                    // toggle/echo; other keys answer 'no' and advance.
+                    if c == '\x1b' {
+                        session.stage = Stage::Play;
+                    } else {
+                        let yes = c == 'y';
+                        let (echo, next) = match step {
+                            0 => {
+                                if yes {
+                                    session.opt_message_screen = !session.opt_message_screen;
+                                }
+                                ("set flashrate? (y/n)".to_string(), 1)
+                            }
+                            1 => {
+                                if yes {
+                                    (
+                                        format!(
+                                            "flashrate is {}  upkey for slower, downkey for faster flash <esc>",
+                                            session.opt_flashrate
+                                        ),
+                                        2,
+                                    )
+                                } else {
+                                    ("set dwellrate? (y/n)".to_string(), 2)
+                                }
+                            }
+                            2 => ("set dwellrate? (y/n)".to_string(), 3),
+                            3 => {
+                                if yes {
+                                    (
+                                        format!(
+                                            "dwellrate is {}  upkey for longer, downkey for shorter dwell <esc>",
+                                            session.opt_dwellrate
+                                        ),
+                                        4,
+                                    )
+                                } else {
+                                    ("toggle spellcast option? (y/n)".to_string(), 4)
+                                }
+                            }
+                            4 => ("toggle spellcast option? (y/n)".to_string(), 5),
+                            5 => {
+                                if yes {
+                                    session.opt_spellcast_default =
+                                        !session.opt_spellcast_default;
+                                }
+                                (
+                                    format!(
+                                        "default spellcast level is {}  Toggle Sound? (y/n)",
+                                        if session.opt_spellcast_default { "ON" } else { "OFF" }
+                                    ),
+                                    6,
+                                )
+                            }
+                            6 => {
+                                if yes {
+                                    session.opt_sound = !session.opt_sound;
+                                }
+                                (
+                                    format!(
+                                        "Sound is {}. Toggle Pictures? (y/n)",
+                                        if session.opt_sound { "ON" } else { "OFF" }
+                                    ),
+                                    7,
+                                )
+                            }
+                            _ => {
+                                if yes {
+                                    session.opt_pictures = !session.opt_pictures;
+                                }
+                                session.status = format!(
+                                    "Pictures are {}. option set done",
+                                    if session.opt_pictures { "ON" } else { "OFF" }
+                                );
+                                session.stage = Stage::Play;
+                                continue;
+                            }
+                        };
+                        session.status = echo;
+                        session.stage = Stage::OptionsPrompt(next);
+                    }
                 }
                 (Stage::DirectionWait('Q'), input) => {
                     // The quit confirm: y quits, anything else returns.
@@ -1966,6 +2069,12 @@ mod tests {
             stage: Stage::Play,
             name_target: None,
             name_target_is_actor: false,
+            opt_message_screen: false,
+            opt_flashrate: 1000,
+            opt_dwellrate: 1000,
+            opt_spellcast_default: false,
+            opt_sound: true,
+            opt_pictures: true,
             name_buffer: String::new(),
             game: Game::new_populated_level(0x1234),
             tiles: Vec::new(),
@@ -2298,6 +2407,12 @@ mod tests {
             stage: Stage::Play,
             name_target: None,
             name_target_is_actor: false,
+            opt_message_screen: false,
+            opt_flashrate: 1000,
+            opt_dwellrate: 1000,
+            opt_spellcast_default: false,
+            opt_sound: true,
+            opt_pictures: true,
             name_buffer: String::new(),
             game: Game::new_level(0x1234),
             tiles: Vec::new(),
