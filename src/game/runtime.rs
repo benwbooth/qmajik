@@ -2789,10 +2789,11 @@ impl Game {
             if pack_left > 0 {
                 pack_left -= 1;
                 let (pkind, ppower) = pack.unwrap();
-                let mut pw = ppower;
+                let mut pack_level = ppower;
                 if game.rng.one_to(10) < 5 {
-                    pw = pw - pw / 4 + 1;
+                    pack_level = pack_level - pack_level / 4 + 1;
                 }
+                let pw = pack_level;
                 let family = &MONSTER_FAMILIES[pkind];
                 let vcount = family
                     .variants
@@ -2833,7 +2834,11 @@ impl Game {
                 m.max_hit_points = hp;
                 apply_monster_body_effect_scores(&mut m, mv, mv.scaled_profile, pw as u8);
                 m.save_stat = pw.clamp(0, 255) as u8;
-                for _ in 0..bucket.min(30).max(0) {
+                // The allocator's d4 count == its LEVEL ARG (clamped 30):
+                // the pack passes the PRIMARY'S POWER as the level
+                // (packmate 1: 28 d4s == the (15,5) primary's power 28;
+                // primaries pass the bucket).
+                for _ in 0..pack_level.min(30).max(0) {
                     let _ = game.rng.one_to(4);
                 }
                 if game.rng.one_to(0x14) < 0x0b {
