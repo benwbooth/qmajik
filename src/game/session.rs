@@ -430,6 +430,7 @@ impl Session {
         fb.draw_text(152, 200, "by NEUROSPORT", WHITE);
         fb.draw_text(120, 225, "see readme.doc for details on how to", WHITE);
         fb.draw_text(136, 250, "order the advanced player version", WHITE);
+        fb.draw_text(224, 300, "any key to exit", WHITE);
     }
 
     /// Top-left map cell of the viewport, keeping the player roughly centred and
