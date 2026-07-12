@@ -36,6 +36,22 @@ impl Direction {
         self as u8
     }
 
+    /// Inverse of [`Self::keypad`]: 1-based keypad code → direction (5 and
+    /// out-of-range are `None`).
+    pub const fn from_keypad(keypad: u8) -> Option<Self> {
+        Some(match keypad {
+            1 => Self::DownLeft,
+            2 => Self::Down,
+            3 => Self::DownRight,
+            4 => Self::Left,
+            6 => Self::Right,
+            7 => Self::UpLeft,
+            8 => Self::Up,
+            9 => Self::UpRight,
+            _ => return None,
+        })
+    }
+
     pub const fn map_delta(self) -> MapStepDelta {
         match self {
             Self::DownLeft => MapStepDelta { dx: -1, dy: 1 },

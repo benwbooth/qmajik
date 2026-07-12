@@ -25,12 +25,12 @@ detail (every entry) is in `function-census.csv`.
 | total function entries | 950 |
 | library (CRT/BGI, skip) | 491 |
 | **game-logic functions** | **459** |
-| — ported (in src) | 252 |
-| — RE'd only (docs, not ported) | 169 |
-| — oracle-only | 9 |
-| — **gap** (no port/doc/oracle) | **29** |
+| — ported (in src) | 319 |
+| — RE'd only (docs, not ported) | 116 |
+| — oracle-only | 6 |
+| — **gap** (no port/doc/oracle) | **18** |
 
-**Game-logic ported: 54.9%** · **understood: 93.7%**
+**Game-logic ported: 69.5%** · **understood: 96.1%**
 
 The ported→understood gap is the **wiring/translation backlog**: functions RE'd (or oracle-tested) but not yet a called Rust function.
 
@@ -39,7 +39,6 @@ The ported→understood gap is the **wiring/translation backlog**: functions RE'
 | flat | seg:off | called | size |
 |---|---|---|---|
 | 0x08d78 | 0000:8d78 | 2 | 91B |
-| 0x0cac0 | 0000:cac0 | 2 | 325B |
 | 0x05f5e | 0000:5f5e | 1 | 50B |
 | 0x083e4 | 0000:83e4 | 1 | 100B |
 | 0x0c6ab | 0000:c6ab | 1 | 40B |
@@ -47,25 +46,15 @@ The ported→understood gap is the **wiring/translation backlog**: functions RE'
 | 0x0de87 | 0000:de87 | 1 | 72B |
 | 0x0f29b | 0000:f29b | 1 | 139B |
 | 0x05959 | 0000:5959 | 0 | 141B |
-| 0x0e21f | 0000:e21f | 0 | 14B |
 | 0x16436 | 1000:6436 | 0 | 256B |
 | 0x166dc | 1000:66dc | 0 | 236B |
 | 0x1aa13 | 1000:aa13 | 0 | 1231B |
-| 0x22063 | 2000:2063 | 0 | 192B |
 | 0x22123 | 2000:2123 | 0 | 192B |
-| 0x23a1d | 2000:3a1d | 0 | 54B |
-| 0x2452a | 2000:452a | 0 | 142B |
-| 0x25167 | 2000:5167 | 0 | 44B |
 | 0x25193 | 2000:5193 | 0 | 208B |
-| 0x257fa | 2000:57fa | 0 | 44B |
-| 0x26e2f | 2000:6e2f | 0 | 371B |
 | 0x26fa2 | 2000:6fa2 | 0 | 371B |
 | 0x27115 | 2000:7115 | 0 | 371B |
-| 0x278e5 | 2000:78e5 | 0 | 44B |
 | 0x28688 | 2000:8688 | 0 | 1145B |
-| 0x2bc4c | 2000:bc4c | 0 | 136B |
 | 0x2ceee | 2000:ceee | 0 | 139B |
-| 0x2cf79 | 2000:cf79 | 0 | 216B |
 | 0x2d051 | 2000:d051 | 0 | 523B |
 
 ## RE'd-but-not-ported by call frequency (wire these)
@@ -73,27 +62,27 @@ The ported→understood gap is the **wiring/translation backlog**: functions RE'
 | flat | seg:off | called | size |
 |---|---|---|---|
 | 0x3f4e3 | 3000:f4e3 | 71 | 47B |
-| 0x072e4 | 0000:72e4 | 33 | 61B |
 | 0x160e5 | 1000:60e5 | 27 | 849B |
 | 0x36be4 | 3000:6be4 | 21 | 296B |
-| 0x0e18a | 0000:e18a | 19 | 149B |
-| 0x38d78 | 3000:8d78 | 15 | 91B |
 | 0x2bd6b | 2000:bd6b | 14 | 318B |
 | 0x0570a | 0000:570a | 12 | 284B |
-| 0x3f498 | 3000:f498 | 12 | 14B |
-| 0x0deff | 0000:deff | 11 | 144B |
-| 0x33eae | 3000:3eae | 11 | 169B |
 | 0x3719d | 3000:719d | 11 | 354B |
 | 0x38883 | 3000:8883 | 11 | 161B |
-| 0x056dd | 0000:56dd | 10 | 23B |
-| 0x05bb1 | 0000:5bb1 | 10 | 82B |
-| 0x0d5d1 | 0000:d5d1 | 9 | 36B |
-| 0x0b27c | 0000:b27c | 8 | 508B |
 | 0x0dfed | 0000:dfed | 8 | 413B |
 | 0x143f3 | 1000:43f3 | 8 | 896B |
-| 0x21d59 | 2000:1d59 | 8 | 488B |
-| 0x370a5 | 3000:70a5 | 8 | 248B |
 | 0x38c72 | 3000:8c72 | 8 | 262B |
 | 0x0b478 | 0000:b478 | 7 | 1288B |
-| 0x23760 | 2000:3760 | 7 | 180B |
-| 0x37f2e | 3000:7f2e | 7 | 67B |
+| 0x1b3aa | 1000:b3aa | 5 | 511B |
+| 0x074e7 | 0000:74e7 | 4 | 137B |
+| 0x32991 | 3000:2991 | 4 | 1000B |
+| 0x37f71 | 3000:7f71 | 4 | 327B |
+| 0x38924 | 3000:8924 | 4 | 168B |
+| 0x3a0f3 | 3000:a0f3 | 4 | 381B |
+| 0x0d1c6 | 0000:d1c6 | 3 | 150B |
+| 0x380b8 | 3000:80b8 | 3 | 322B |
+| 0x389cc | 3000:89cc | 3 | 162B |
+| 0x38b28 | 3000:8b28 | 3 | 167B |
+| 0x3f380 | 3000:f380 | 3 | 80B |
+| 0x3f3d0 | 3000:f3d0 | 3 | 93B |
+| 0x0757e | 0000:757e | 2 | 464B |
+| 0x0c6d3 | 0000:c6d3 | 2 | 882B |

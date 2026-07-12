@@ -31,6 +31,43 @@ impl Rng {
 
     /// A `1..=limit` roll (`one_to_inclusive` over a fresh raw value).
     pub fn one_to(&mut self, limit: u16) -> u16 {
+        #[cfg(debug_assertions)]
+        if let Ok(path) = std::env::var("QMAJIK_RNGLOG") {
+            use std::io::Write;
+            let mut f = std::fs::OpenOptions::new()
+                .create(true)
+                .append(true)
+                .open(path)
+                .unwrap();
+            // (limit, pre-draw state[, caller]) — mirrors the emu_boot draw
+            // trace so the sequences diff line-for-line; the caller column
+            // names the port function for each draw (the original side logs
+            // the asm call site).
+            let bt = std::backtrace::Backtrace::force_capture().to_string();
+            let mut caller = String::new();
+            let mut lines = bt.lines().peekable();
+            while let Some(l) = lines.next() {
+                if let Some(idx) = l.find("qmajik::game::") {
+                    let rest = &l[idx + 14..];
+                    if rest.starts_with("rng") {
+                        continue;
+                    }
+                    caller = rest.trim_end_matches(char::is_numeric).to_string();
+                    if let Some(at) = lines.peek().and_then(|n| n.trim().strip_prefix("at ")) {
+                        // keep only file:line, drop the leading path noise
+                        let short = at.rsplit('/').next().unwrap_or(at);
+                        caller = format!("{caller}@{short}");
+                    }
+                    break;
+                }
+            }
+            writeln!(f, "{},{:#010x},{}", limit, self.state(), caller).unwrap();
+        }
+        // The original's limit-0 early-out (`0x7a5f..0x7a68`): ax=1 with
+        // NO rand() step — a limit-0 call must not consume a raw draw.
+        if limit == 0 {
+            return 1;
+        }
         one_to_inclusive(limit, self.next_raw())
     }
 }

@@ -725,6 +725,80 @@ pub struct AdventureObjectSpawnRequest {
     pub child_group_arg_10: i16,
 }
 
+/// Recovered service-table flags at descriptor word `+0x2e` for `0f48:2962`
+/// (`0x11de2`): bit `0x2` selects the primary equipment branch, `0x8`/`0x10`
+/// gate the follow-on `0d01:1f9f` attach helpers.
+pub const ACTOR_SERVICE_EQUIPMENT_PRIMARY_FLAG: u16 = 0x0002;
+pub const ACTOR_SERVICE_EQUIPMENT_ATTACH_FLAG_8: u16 = 0x0008;
+pub const ACTOR_SERVICE_EQUIPMENT_ATTACH_FLAG_10: u16 = 0x0010;
+
+/// Primary equipment-spawn gate of `0x11de2`: continue when service word
+/// `+0x2e & 0x2` is set and `one_to(0x14) < 0xb`.
+pub fn actor_service_equipment_primary_gate(service_flags_2e: u16, roll_1_to_14: u16) -> bool {
+    service_flags_2e & ACTOR_SERVICE_EQUIPMENT_PRIMARY_FLAG != 0 && roll_1_to_14 < 0xb
+}
+
+/// Depth-scaled chance used by both equipment branches in `0x11de2`:
+/// `one_to(100) < (depth / 5) + 1` (toward-zero idiv).
+pub fn actor_service_equipment_depth_chance(depth: i16, roll_1_to_100: u16) -> bool {
+    let threshold = (depth / 5).wrapping_add(1);
+    (roll_1_to_100 as i16) < threshold
+}
+
+/// Planned adventure-object spawn for the primary (`+0x2e & 0x2`) branch of
+/// `0x11de2`. Family is always `8`; category is `2` when the depth chance hits,
+/// otherwise `5`. Auto variant/effect/child-group (`-1`).
+pub fn plan_actor_service_primary_equipment_spawn(
+    depth: i16,
+    roll_1_to_100: u16,
+) -> AdventureObjectSpawnRequest {
+    let category = if actor_service_equipment_depth_chance(depth, roll_1_to_100) {
+        2
+    } else {
+        5
+    };
+    AdventureObjectSpawnRequest {
+        family_selector_arg_06: 8,
+        category_index_arg_08: category,
+        variant_index_arg_0a: -1,
+        depth_arg_0c: depth,
+        effect_word_arg_0e: -1,
+        child_group_arg_10: -1,
+    }
+}
+
+/// Alternate equipment branch of `0x11de2` (when primary flag clear): first
+/// `one_to(100) < 0x33`, then the same depth chance; family is auto (`-1`) and
+/// category is `2`/`5` as in the primary branch.
+pub fn plan_actor_service_alternate_equipment_spawn(
+    depth: i16,
+    roll_1_to_100_gate: u16,
+    roll_1_to_100_depth: u16,
+) -> Option<AdventureObjectSpawnRequest> {
+    if roll_1_to_100_gate >= 0x33 {
+        return None;
+    }
+    let category = if actor_service_equipment_depth_chance(depth, roll_1_to_100_depth) {
+        2
+    } else {
+        5
+    };
+    Some(AdventureObjectSpawnRequest {
+        family_selector_arg_06: -1,
+        category_index_arg_08: category,
+        variant_index_arg_0a: -1,
+        depth_arg_0c: depth,
+        effect_word_arg_0e: -1,
+        child_group_arg_10: -1,
+    })
+}
+
+/// Follow-on attach magnitude for service flags `0x8` / `0x10` in `0x11de2`:
+/// `(depth / 3) + 1` (toward-zero idiv), passed to `0d01:1f9f`.
+pub fn plan_actor_service_equipment_attach_magnitude(depth: i16) -> i16 {
+    (depth / 3).wrapping_add(1)
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum AdventureObjectDescriptorOutcome {
     SkippedBySelector,
@@ -786,6 +860,8 @@ pub const fn clamp_spawn_depth(depth: i16) -> i16 {
     }
 }
 
+/// Translation of spawn category counter `0xe2ab`: count stride-0xb category
+/// records until sentinel byte `+00` is zero.
 pub fn spawn_category_count(categories: &[SpawnCategoryRecord<'_>]) -> usize {
     categories
         .iter()
@@ -793,11 +869,197 @@ pub fn spawn_category_count(categories: &[SpawnCategoryRecord<'_>]) -> usize {
         .count()
 }
 
+/// Translation of the zero-delimited spawn word-list counter `0xe259`.
+/// Counts nonzero words in `words`, treating a lone `0` as a group separator
+/// (skipped) and stopping when a `0` begins a group. An empty/null list
+/// returns `0`.
+pub fn count_spawn_word_list(words: &[u16]) -> usize {
+    if words.is_empty() {
+        return 0;
+    }
+    let mut i = 0usize;
+    let mut count = 0usize;
+    while i < words.len() && words[i] != 0 {
+        i += 1;
+        count += 1;
+        if i < words.len() && words[i] == 0 {
+            i += 1;
+        }
+    }
+    count
+}
+
+/// Requested spawn count above this is forced to `1` by the multi-spawn helper
+/// `0e73c`.
+pub const RANDOM_CATEGORY_SPAWN_COUNT_CAP: i16 = 8;
+
+/// One planned spawn from the multi-category helper `0e73c`: category index
+/// (`one_to(8) - 1`, accepting `0..=4` or `7`) and variant index
+/// (`one_to(category_count) - 1`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct RandomCategorySpawnPick {
+    pub category_index: u16,
+    pub variant_index: u16,
+}
+
+/// Depth-banded spawn threshold of `0xe3be` (also
+/// [`crate::game::movement::plan_depth_spawn_threshold`]).
+pub fn depth_banded_spawn_threshold(depth: i16) -> i16 {
+    crate::game::movement::plan_depth_spawn_threshold(depth)
+}
+
+/// One planned spawn from the depth-banded encounter helper `0xe3be`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct DepthBandedSpawnPick {
+    pub category: u16,
+    pub variant_index: u16,
+}
+
+/// Translation of the category/variant pick inside `0xe3be` (`0xe424..0xe4d9`).
+///
+/// When `one_to(100) < threshold`: if `one_to(100) < 0x4b` use category `1`,
+/// else if `one_to(100) < 0x33` use `2`, else `3`. Otherwise roll
+/// `one_to(6)+2` and use that as category unless it equals `3` (then `1`).
+/// Depth `< 6` may override to category `4`/variant `0xd` or category `1`/
+/// variant `0x12` when `one_to(0x32) < 3`. Variant is otherwise
+/// `one_to(category_count) - 1`. Create/place (`0d01:17b6`) is the boundary.
+pub fn plan_depth_banded_spawn_pick(
+    depth: i16,
+    threshold: i16,
+    mut one_to_100: impl FnMut() -> u16,
+    mut one_to_6: impl FnMut() -> u16,
+    mut one_to_50: impl FnMut() -> u16,
+    mut category_count: impl FnMut(u16) -> u16,
+    mut one_to_count: impl FnMut(u16) -> u16,
+) -> DepthBandedSpawnPick {
+    let mut category: u16;
+    if (one_to_100() as i16) < threshold {
+        if one_to_100() < 0x4b {
+            category = 1;
+        } else if one_to_100() < 0x33 {
+            category = 2;
+        } else {
+            category = 3;
+        }
+    } else {
+        let rolled = one_to_6().wrapping_add(2);
+        category = if rolled == 3 { 1 } else { rolled };
+    }
+
+    let mut variant = one_to_count(category_count(category)).wrapping_sub(1);
+
+    if depth < 6 && one_to_50() < 3 {
+        category = 4;
+        variant = 0xd;
+    } else if depth < 6 && one_to_50() < 3 {
+        category = 1;
+        variant = 0x12;
+    }
+
+    DepthBandedSpawnPick {
+        category,
+        variant_index: variant,
+    }
+}
+
+/// Iteration limit for the depth-banded encounter loop `0xe3be`:
+/// `min((budget << 3) + 0xa, 0x28)`.
+pub fn depth_banded_spawn_attempt_limit(budget: i16) -> i16 {
+    let raw = (budget << 3).wrapping_add(0xa);
+    if raw > 0x28 {
+        0x28
+    } else {
+        raw
+    }
+}
+
+/// Translation of the spawn-planning core of `0e73c`. Caps `requested_count`
+/// at [`RANDOM_CATEGORY_SPAWN_COUNT_CAP`] (values `> 8` become `1`), then for
+/// each of `requested_count` iterations rolls a category via `one_to(8) - 1`
+/// (rerolling while the result is `5` or `6`), asks `category_count` for that
+/// category (`0e2ab`), rolls `one_to(count) - 1` as the variant index, and
+/// records the pick. Create/place callees (`0d01:17b6`, `0af5:1e4d`) are
+/// boundaries — failed creates simply omit a pick here when
+/// `category_count` returns `0` (so `one_to(0)` yields `1` and `variant=0`).
+pub fn plan_random_category_spawns(
+    requested_count: i16,
+    mut roll_1_to_8: impl FnMut() -> u16,
+    mut category_count: impl FnMut(u16) -> u16,
+    mut roll_1_to_count: impl FnMut(u16) -> u16,
+) -> Vec<RandomCategorySpawnPick> {
+    let count = if requested_count > RANDOM_CATEGORY_SPAWN_COUNT_CAP {
+        1
+    } else {
+        requested_count.max(0)
+    };
+
+    let mut picks = Vec::new();
+    let mut i = 0i16;
+    while i < count {
+        let category = loop {
+            let raw = roll_1_to_8().wrapping_sub(1);
+            if raw <= 4 || raw == 7 {
+                break raw;
+            }
+        };
+        let n = category_count(category);
+        let variant = roll_1_to_count(n).wrapping_sub(1);
+        picks.push(RandomCategorySpawnPick {
+            category_index: category,
+            variant_index: variant,
+        });
+        i = i.wrapping_add(1);
+    }
+    picks
+}
+
+/// Depth budget used when spawning the depth-scaled actor helper `1214b`:
+/// if `depth <= 1` use `10`, else `min(depth + 10, 0x1e)`.
+pub const SPAWN_DEPTH_BUDGET_FLOOR: i16 = 0xa;
+pub const SPAWN_DEPTH_BUDGET_CAP: i16 = 0x1e;
+
+/// Translation of the depth-budget prologue of `1214b`.
+pub fn resolve_spawn_depth_budget(depth: i16) -> i16 {
+    if depth <= 1 {
+        SPAWN_DEPTH_BUDGET_FLOOR
+    } else {
+        let bumped = depth.wrapping_add(SPAWN_DEPTH_BUDGET_FLOOR);
+        if bumped > SPAWN_DEPTH_BUDGET_CAP {
+            SPAWN_DEPTH_BUDGET_CAP
+        } else {
+            bumped
+        }
+    }
+}
+
+/// Roll threshold for the effect-flag prologue of `12324`: `one_to(0x14) < 0xb`
+/// → flag `0`, else flag `1`.
+pub const EFFECT_FLAG_ROLL_LIMIT: u16 = 0x14;
+pub const EFFECT_FLAG_ROLL_THRESHOLD: u16 = 0xb;
+
+/// Translation of the effect-flag roll at the head of `12324`.
+pub fn plan_effect_flag_from_roll(roll_1_to_14: u16) -> u16 {
+    u16::from(roll_1_to_14 >= EFFECT_FLAG_ROLL_THRESHOLD)
+}
+
+/// Early abort threshold for the actor-effect helper `1222f`:
+/// `one_to(0x14) < 4` → return `0` without applying the effect.
+pub const ACTOR_EFFECT_ABORT_ROLL_LIMIT: u16 = 0x14;
+pub const ACTOR_EFFECT_ABORT_THRESHOLD: u16 = 4;
+
+/// Translation of the early abort gate of `1222f`. Returns `true` when the
+/// routine should continue past the roll gate.
+pub fn actor_effect_roll_continues(roll_1_to_14: u16) -> bool {
+    roll_1_to_14 >= ACTOR_EFFECT_ABORT_THRESHOLD
+}
+
 pub fn spawn_variant_count_for_depth(
     variants: &[SpawnVariantRecord],
     variant_limit: usize,
     depth: i16,
 ) -> usize {
+    // Typed body of spawn variant counter `0xe22d`: count while
+    // `minimum_depth_byte_12 <= depth` and `count < variant_limit`.
     let mut count = 0;
     while count < variant_limit {
         let Some(variant) = variants.get(count) else {
@@ -878,6 +1140,47 @@ pub fn encounter_actor_generation_attempt_limit(
         ENCOUNTER_ACTOR_GENERATION_RESTRICTED_ATTEMPT_LIMIT
     } else {
         attempts
+    }
+}
+
+/// Setup outcome of the encounter actor generation flow `0xfd1e`.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct EncounterActorGenerationSetup {
+    /// Depth budget after `arg*2+8` clamp and optional famine clamp to `0x14`.
+    pub seed_budget: i16,
+    /// Attempt cap from [`encounter_actor_generation_attempt_limit`].
+    pub attempt_limit: i16,
+    /// Initial actor-kind roll when `mode == 1` (excludes reserved kinds).
+    pub initial_kind: Option<EncounterActorKindRollOutcome>,
+}
+
+/// Translation of the setup prologue of encounter generation `0xfd1e`
+/// (`0xfd48..0xfda9`): seed/attempt budget (`depth*2+8`, clamp `0x1e`, famine
+/// clamp `0x14`) and optional initial kind roll. The allocation/control/
+/// placement loop body is composed from the existing `roll_*` / `plan_*` /
+/// `resolve_encounter_actor_*` helpers.
+pub fn plan_encounter_actor_generation_setup<F>(
+    depth_arg: i16,
+    mode: i16,
+    famine: bool,
+    one_to_limit: F,
+) -> EncounterActorGenerationSetup
+where
+    F: FnMut(u16) -> u16,
+{
+    // `bp-0x1c` is both the seed budget and the loop attempt limit.
+    let seed_budget = encounter_actor_generation_attempt_limit(depth_arg, famine);
+    let initial_kind = if mode == 1 {
+        Some(roll_initial_encounter_actor_kind_excluding_reserved(
+            one_to_limit,
+        ))
+    } else {
+        None
+    };
+    EncounterActorGenerationSetup {
+        seed_budget,
+        attempt_limit: seed_budget,
+        initial_kind,
     }
 }
 
@@ -1954,6 +2257,74 @@ pub fn splice_encounter_actor_chain_at_head(
         old_encounter_head,
         updated_old_head_previous,
     })
+}
+
+/// Recovered empty-tile encounter placement gate of `0f48:2bbc` (`0x1203c`).
+///
+/// When the map cell's word2 object slot is already occupied the original
+/// returns without allocating. Otherwise it calls the encounter allocator
+/// `0f48:0c1d` with fixed actor kind `0x16`, auto variant/subtype (`-1`), and
+/// auto power depth (`-1`), then schedules/splices/places that actor at
+/// `(map_x, map_y)`.
+pub const EMPTY_TILE_ENCOUNTER_ACTOR_KIND: i16 = 0x16;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct EmptyTileEncounterPlacementPlan {
+    pub skipped_occupied_tile: bool,
+    pub spawn_request: Option<EncounterActorSpawnRequest>,
+    pub placement: Option<EncounterActorPlacementCall>,
+}
+
+pub fn plan_empty_tile_encounter_placement(
+    map_x: i16,
+    map_y: i16,
+    tile_word2_object_present: bool,
+) -> EmptyTileEncounterPlacementPlan {
+    if tile_word2_object_present {
+        return EmptyTileEncounterPlacementPlan {
+            skipped_occupied_tile: true,
+            spawn_request: None,
+            placement: None,
+        };
+    }
+    EmptyTileEncounterPlacementPlan {
+        skipped_occupied_tile: false,
+        spawn_request: Some(EncounterActorSpawnRequest {
+            actor_kind: EMPTY_TILE_ENCOUNTER_ACTOR_KIND,
+            variant_index: -1,
+            subtype_index: -1,
+            power_depth: -1,
+        }),
+        placement: Some(encounter_actor_placement_call(
+            0,
+            EncounterActorMapPosition { x: map_x, y: map_y },
+        )),
+    }
+}
+
+/// Soft actor-list capacity used by the encounter fill helper `0x123fb`
+/// (`0x32` − current list length).
+pub const ENCOUNTER_FILL_ACTOR_LIST_CAPACITY: i16 = 0x32;
+
+/// Recovered fill-count planner from `0f48:2f7b` (`0x123fb`) when the caller
+/// passes a negative spawn-count argument.
+///
+/// The original counts the global actor list (`4057:013f`), computes
+/// `remaining = 0x32 - count`, then takes `min(depth / 6, remaining)` with
+/// toward-zero idiv. A non-positive result skips the fill loop.
+pub fn plan_encounter_fill_count_from_negative_arg(depth_arg: i16, actor_list_length: i16) -> i16 {
+    let remaining = ENCOUNTER_FILL_ACTOR_LIST_CAPACITY.wrapping_sub(actor_list_length);
+    let from_depth = depth_arg / 6;
+    let count = if from_depth < remaining {
+        from_depth
+    } else {
+        remaining
+    };
+    if count > 0 {
+        count
+    } else {
+        0
+    }
 }
 
 pub fn resolve_spawn_table_selection(
@@ -3183,6 +3554,15 @@ mod tests {
     }
 
     #[test]
+    fn count_spawn_word_list_matches_0e259() {
+        assert_eq!(count_spawn_word_list(&[]), 0);
+        assert_eq!(count_spawn_word_list(&[0]), 0);
+        assert_eq!(count_spawn_word_list(&[1, 2, 0, 3, 0]), 3);
+        assert_eq!(count_spawn_word_list(&[5, 0, 0]), 1);
+        assert_eq!(count_spawn_word_list(&[1, 2, 3]), 3);
+    }
+
+    #[test]
     fn spawn_variant_count_for_depth_matches_original_limit_and_threshold() {
         assert_eq!(spawn_variant_count_for_depth(&VARIANTS, 4, 0), 0);
         assert_eq!(spawn_variant_count_for_depth(&VARIANTS, 4, 1), 1);
@@ -3287,6 +3667,24 @@ mod tests {
         assert_eq!(encounter_actor_generation_attempt_limit(30, true), 20);
 
         assert_eq!(encounter_actor_generation_attempt_limit(-5, false), -2);
+    }
+
+    #[test]
+    fn plan_encounter_actor_generation_setup_matches_0fd1e_prologue() {
+        let setup = plan_encounter_actor_generation_setup(5, 0, false, |_| 1);
+        assert_eq!(setup.seed_budget, 0x12); // 5*2+8
+        assert_eq!(setup.attempt_limit, 0x12);
+        assert!(setup.initial_kind.is_none());
+
+        let famine = plan_encounter_actor_generation_setup(20, 0, true, |_| 1);
+        assert_eq!(famine.seed_budget, 0x14); // 20*2+8=0x30 → 0x1e → famine 0x14
+        assert_eq!(famine.attempt_limit, 0x14);
+
+        let mut rolls = [2u16, 7].into_iter();
+        let with_kind =
+            plan_encounter_actor_generation_setup(5, 1, false, |_| rolls.next().unwrap_or(7));
+        assert!(with_kind.initial_kind.is_some());
+        assert_eq!(with_kind.initial_kind.unwrap().actor_kind, 6); // 7-1
     }
 
     #[test]
@@ -5034,6 +5432,40 @@ mod tests {
             None
         );
         assert_eq!(invalid_head, Some(0));
+    }
+
+    #[test]
+    fn plan_empty_tile_encounter_placement_matches_1203c() {
+        let skipped = plan_empty_tile_encounter_placement(3, 4, true);
+        assert!(skipped.skipped_occupied_tile);
+        assert!(skipped.spawn_request.is_none());
+
+        let plan = plan_empty_tile_encounter_placement(3, 4, false);
+        assert!(!plan.skipped_occupied_tile);
+        assert_eq!(
+            plan.spawn_request,
+            Some(EncounterActorSpawnRequest {
+                actor_kind: EMPTY_TILE_ENCOUNTER_ACTOR_KIND,
+                variant_index: -1,
+                subtype_index: -1,
+                power_depth: -1,
+            })
+        );
+        assert_eq!(
+            plan.placement,
+            Some(EncounterActorPlacementCall {
+                actor_record_index: 0,
+                position: EncounterActorMapPosition { x: 3, y: 4 },
+            })
+        );
+    }
+
+    #[test]
+    fn plan_encounter_fill_count_from_negative_arg_matches_123fb() {
+        assert_eq!(plan_encounter_fill_count_from_negative_arg(30, 0), 5);
+        assert_eq!(plan_encounter_fill_count_from_negative_arg(30, 0x2e), 4);
+        assert_eq!(plan_encounter_fill_count_from_negative_arg(5, 0), 0);
+        assert_eq!(plan_encounter_fill_count_from_negative_arg(12, 0x32), 0);
     }
 
     #[test]
@@ -7360,5 +7792,134 @@ mod tests {
             ),
             None
         );
+    }
+
+    #[test]
+    fn plan_random_category_spawns_caps_count_and_filters_categories() {
+        // one_to(8)-1 rejects 5 and 6 (rolls 6 and 7); roll 3 -> category 2.
+        let mut eights = [6u16, 7, 3].into_iter();
+        let mut counts_calls = 0;
+        let picks = plan_random_category_spawns(
+            9, // >8 -> forced to 1
+            || eights.next().unwrap(),
+            |cat| {
+                counts_calls += 1;
+                assert_eq!(cat, 2);
+                4
+            },
+            |n| {
+                assert_eq!(n, 4);
+                2
+            },
+        );
+        assert_eq!(counts_calls, 1);
+        assert_eq!(
+            picks,
+            vec![RandomCategorySpawnPick {
+                category_index: 2,
+                variant_index: 1, // 2-1
+            }]
+        );
+    }
+
+    #[test]
+    fn depth_banded_spawn_threshold_and_attempt_limit_match_0e3be() {
+        assert_eq!(depth_banded_spawn_threshold(4), 0xf);
+        assert_eq!(depth_banded_spawn_threshold(10), 0x1e);
+        assert_eq!(depth_banded_spawn_threshold(20), 0x32);
+        assert_eq!(depth_banded_spawn_threshold(30), 0x4b);
+        assert_eq!(depth_banded_spawn_attempt_limit(0), 0xa);
+        assert_eq!(depth_banded_spawn_attempt_limit(1), 0x12);
+        assert_eq!(depth_banded_spawn_attempt_limit(4), 0x28); // clamped
+    }
+
+    #[test]
+    fn plan_depth_banded_spawn_pick_uses_threshold_branch() {
+        // one_to(100) < threshold → second roll < 0x4b → category 1.
+        let mut hundreds = [10u16, 20].into_iter();
+        let pick = plan_depth_banded_spawn_pick(
+            10, // depth >= 6 → no override
+            0x1e,
+            || hundreds.next().unwrap(),
+            || panic!("one_to(6) unused"),
+            || panic!("one_to(50) unused"),
+            |cat| {
+                assert_eq!(cat, 1);
+                5
+            },
+            |n| {
+                assert_eq!(n, 5);
+                3
+            },
+        );
+        assert_eq!(
+            pick,
+            DepthBandedSpawnPick {
+                category: 1,
+                variant_index: 2
+            }
+        );
+    }
+
+    #[test]
+    fn resolve_spawn_depth_budget_matches_1214b() {
+        assert_eq!(resolve_spawn_depth_budget(0), 0xa);
+        assert_eq!(resolve_spawn_depth_budget(1), 0xa);
+        assert_eq!(resolve_spawn_depth_budget(2), 0xc);
+        assert_eq!(resolve_spawn_depth_budget(0x14), 0x1e);
+        assert_eq!(resolve_spawn_depth_budget(0x20), 0x1e);
+    }
+
+    #[test]
+    fn plan_effect_flag_from_roll_matches_12324() {
+        assert_eq!(plan_effect_flag_from_roll(1), 0);
+        assert_eq!(plan_effect_flag_from_roll(0xa), 0);
+        assert_eq!(plan_effect_flag_from_roll(0xb), 1);
+        assert_eq!(plan_effect_flag_from_roll(0x14), 1);
+    }
+
+    #[test]
+    fn actor_effect_roll_continues_matches_1222f() {
+        assert!(!actor_effect_roll_continues(1));
+        assert!(!actor_effect_roll_continues(3));
+        assert!(actor_effect_roll_continues(4));
+        assert!(actor_effect_roll_continues(0x14));
+    }
+
+    #[test]
+    fn actor_service_equipment_primary_gate_matches_11de2() {
+        assert!(!actor_service_equipment_primary_gate(0, 1));
+        assert!(!actor_service_equipment_primary_gate(0x2, 0xb));
+        assert!(actor_service_equipment_primary_gate(0x2, 0xa));
+    }
+
+    #[test]
+    fn plan_actor_service_primary_equipment_spawn_matches_11de2() {
+        assert_eq!(
+            plan_actor_service_primary_equipment_spawn(10, 1),
+            AdventureObjectSpawnRequest {
+                family_selector_arg_06: 8,
+                category_index_arg_08: 2,
+                variant_index_arg_0a: -1,
+                depth_arg_0c: 10,
+                effect_word_arg_0e: -1,
+                child_group_arg_10: -1,
+            }
+        );
+        assert_eq!(
+            plan_actor_service_primary_equipment_spawn(10, 3).category_index_arg_08,
+            5
+        );
+    }
+
+    #[test]
+    fn plan_actor_service_alternate_equipment_spawn_matches_11de2() {
+        assert!(plan_actor_service_alternate_equipment_spawn(10, 0x33, 1).is_none());
+        let plan =
+            plan_actor_service_alternate_equipment_spawn(10, 0x32, 1).expect("gate roll < 0x33");
+        assert_eq!(plan.family_selector_arg_06, -1);
+        assert_eq!(plan.category_index_arg_08, 2);
+        assert_eq!(plan_actor_service_equipment_attach_magnitude(10), 4);
+        assert_eq!(plan_actor_service_equipment_attach_magnitude(2), 1);
     }
 }

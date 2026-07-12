@@ -55,6 +55,11 @@ pub struct TileWord6SetResult {
 pub struct GameMap {
     tile_cells: Vec<TileCell>,
     aux_cells: Vec<AuxCell>,
+    /// Per-cell room kind-0x25 light-child magnitude (the `0x9c9f`
+    /// darkener's accumulation; 0 = no room child). The original stores
+    /// these on per-cell room records ([40ac:0x12] via `word4`); the sum
+    /// with the depth ambient is the `0x23760` cell light score.
+    pub room_light: Vec<i16>,
 }
 
 impl Position {
@@ -85,6 +90,7 @@ impl GameMap {
         Self {
             tile_cells: vec![TileCell::default(); cell_count],
             aux_cells: vec![AuxCell::default(); cell_count],
+            room_light: vec![0; cell_count],
         }
     }
 
@@ -131,6 +137,14 @@ impl GameMap {
 
     pub fn tile_cell(&self, position: Position) -> Option<&TileCell> {
         Self::tile_index(position).map(|index| &self.tile_cells[index])
+    }
+
+    pub fn set_tile_word0(&mut self, position: Position, value: u16) -> bool {
+        let Some(index) = Self::tile_index(position) else {
+            return false;
+        };
+        self.tile_cells[index].word0 = value;
+        true
     }
 
     pub fn set_tile_word6(&mut self, position: Position, value: u16) -> bool {
@@ -259,6 +273,15 @@ pub fn object_placement_allowed(is_playable: bool, tile_word6: u16) -> bool {
     is_playable && tile_word6 != OBJECT_PLACEMENT_BLOCK_CODE
 }
 
+/// Translation of the bounds gate at the head of `0987f`: the position is
+/// processed only when [`Position::is_playable`] (`09854`) succeeds. Out-of-
+/// bounds paths emit message `0xd4` then continue; in-bounds paths skip that
+/// message. Returns whether the playable check passed.
+/// Full body is [`crate::game::mapgen::place_monster_lair`].
+pub fn playable_position_gate(x: u16, y: u16) -> bool {
+    Position::new(x, y).is_playable()
+}
+
 /// Translation of the given-position gate in the actor placement routine
 /// `0af5:1f73`. The supplied `(given_x, given_y)` is used only when both are
 /// non-zero and the target tile is empty (`word2 == 0`); otherwise the routine
@@ -299,24 +322,188 @@ pub fn resolve_placement_position(
     }
 }
 
-/// Half-extent of the 11x11 block scanned by the area-effect helper `099f4`
-/// (`center-5 ..= center+5` on both axes).
+/// Translation of the position picker inside object place `0xcd9d`. When both
+/// given coords are non-zero it uses them; otherwise it rolls
+/// `one_to(0x63)`/`one_to(0x31)` until the tile is playable, `word6 == 2`, and
+/// `no_blocker` reports no `0x45c` marker on the word0 actor chain. The caller
+/// then stamps coords and attaches via [`place_map_tile_object_chain`] /
+/// `0xb27c`.
+pub fn resolve_object_placement_position(
+    given_x: i16,
+    given_y: i16,
+    mut roll_x: impl FnMut() -> u16,
+    mut roll_y: impl FnMut() -> u16,
+    is_playable: impl Fn(u16, u16) -> bool,
+    tile_word6: impl Fn(u16, u16) -> u16,
+    no_blocker: impl Fn(u16, u16) -> bool,
+) -> (u16, u16) {
+    if given_x != 0 && given_y != 0 {
+        return (given_x as u16, given_y as u16);
+    }
+
+    loop {
+        let x = roll_x();
+        let y = roll_y();
+        if !is_playable(x, y) {
+            continue;
+        }
+        if tile_word6(x, y) != 2 {
+            continue;
+        }
+        if !no_blocker(x, y) {
+            continue;
+        }
+        return (x, y);
+    }
+}
+
+/// Inputs for the tile display-code resolver `0xdeff`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct TileDisplayResolveInput {
+    /// Current actor `+0x2d` flags (from `4057:0143`); `None` if no actor.
+    pub actor_flags_2d: Option<u8>,
+    /// Feature-list head via tile `word4` / `40ac:0012` with marker `0x413`.
+    pub feature_display_code: Option<u16>,
+    /// Empty-object / actor-list head via tile `word2` / `40ac:000e`.
+    pub empty_object_glyph: Option<u8>,
+    pub empty_object_flags_2d: Option<u8>,
+    pub empty_object_nested_display_code: Option<u16>,
+    /// First word0-chain record (via `40ac:000a`) with `+0x10 & 0x10 == 0` and
+    /// a nested `0x413` marker whose code is not `0xfa`.
+    pub word0_display_code: Option<u16>,
+    /// Category-table lead byte when word0 falls through to `0x55`/`category`.
+    pub word0_category_glyph: Option<u8>,
+    /// Terrain type-table byte at `40ae:40cc + word6*0xb`.
+    pub terrain_type_glyph: u8,
+    /// Replacement glyph for display code `0xfa` (`40ae:40e2`).
+    pub fa_replacement: u8,
+}
+
+/// Translation of the tile display-code resolver `0xdeff`.
+///
+/// Priority: actor shimmer (`+0x2d & 0x10` → `one_to(0x3a)+0x40`), feature list
+/// `0x413` code, empty-object glyph (gated by defender `+0x2d & 0x20` vs actor
+/// `+0x2d & 0x40`), word0 nested `0x413` / category glyph, else terrain type
+/// table. Code `0xfa` is rewritten via `fa_replacement`.
+pub fn resolve_tile_display_code(
+    input: TileDisplayResolveInput,
+    mut shimmer_roll: impl FnMut() -> u16,
+) -> u16 {
+    if input.actor_flags_2d.map(|f| f & 0x10 != 0).unwrap_or(false) {
+        return shimmer_roll().wrapping_add(0x40);
+    }
+
+    if let Some(code) = input.feature_display_code {
+        return if code == 0xfa {
+            u16::from(input.fa_replacement)
+        } else {
+            code
+        };
+    }
+
+    if let (Some(glyph), Some(flags)) = (input.empty_object_glyph, input.empty_object_flags_2d) {
+        let gated =
+            flags & 0x20 != 0 && input.actor_flags_2d.map(|f| f & 0x40 == 0).unwrap_or(true);
+        let mut si = if gated { 0u16 } else { u16::from(glyph) };
+        if let Some(nested) = input.empty_object_nested_display_code {
+            if si != 0 {
+                si = if nested == 0xfa {
+                    u16::from(input.fa_replacement)
+                } else {
+                    nested
+                };
+            }
+        }
+        if si != 0 {
+            return si;
+        }
+    }
+
+    if let Some(code) = input.word0_display_code {
+        if code != 0xfa {
+            return code;
+        }
+    }
+    if let Some(glyph) = input.word0_category_glyph {
+        return u16::from(glyph);
+    }
+
+    u16::from(input.terrain_type_glyph)
+}
+
+/// Outcome of empty-object placement position resolve `0xcec3`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum EmptyObjectPlacementResolve {
+    /// Given coords were nonzero and `word2 == 0` — attach immediately via `0xb478`.
+    UseGiven { x: u16, y: u16 },
+    /// Rolled a playable floor-2 empty tile with no `0x45c` blocker.
+    Rolled { x: u16, y: u16 },
+}
+
+/// Translation of the position picker inside empty-object place `0xcec3`.
+/// When both given coords are nonzero and `given_word2 == 0`, returns
+/// [`EmptyObjectPlacementResolve::UseGiven`]. Otherwise rolls
+/// `one_to(0x63)`/`one_to(0x31)` until playable, `word6 == 2`, `word2 == 0`,
+/// and `no_blocker`. The caller attaches via [`place_map_tile_empty_object`] /
+/// `0xb478`.
+pub fn resolve_empty_object_placement_position(
+    given_x: i16,
+    given_y: i16,
+    given_word2: u16,
+    mut roll_x: impl FnMut() -> u16,
+    mut roll_y: impl FnMut() -> u16,
+    is_playable: impl Fn(u16, u16) -> bool,
+    tile_word6: impl Fn(u16, u16) -> u16,
+    tile_word2: impl Fn(u16, u16) -> u16,
+    no_blocker: impl Fn(u16, u16) -> bool,
+) -> EmptyObjectPlacementResolve {
+    if given_x != 0 && given_y != 0 && given_word2 == 0 {
+        return EmptyObjectPlacementResolve::UseGiven {
+            x: given_x as u16,
+            y: given_y as u16,
+        };
+    }
+
+    loop {
+        let x = roll_x();
+        let y = roll_y();
+        if !is_playable(x, y) {
+            continue;
+        }
+        if tile_word6(x, y) != 2 {
+            continue;
+        }
+        if tile_word2(x, y) != 0 {
+            continue;
+        }
+        if !no_blocker(x, y) {
+            continue;
+        }
+        return EmptyObjectPlacementResolve::Rolled { x, y };
+    }
+}
+
+/// Half-extent of the outer 11x11 block scanned by the area-effect helper
+/// `099e4` (`center-5 ..= center+5` on both axes).
 pub const AREA_EFFECT_RADIUS: i16 = 5;
-/// Terrain code an area-effect tile must NOT hold to be affected (`099f4`).
+/// Half-extent of the inner 9x9 follow-up pass in `099e4`.
+pub const AREA_EFFECT_INNER_RADIUS: i16 = 4;
+/// Terrain code an area-effect tile must NOT hold to be affected (`099e4`).
 pub const AREA_EFFECT_SKIP_CODE: u16 = 8;
 
-/// Translation of the area-effect helper `099f4`. Over the 11x11 block around
-/// `center` (x-major, `center-5 ..= center+5`), it collects every tile that
-/// passes the playable-bounds check `09854` and whose `word6` is not the skip
-/// code `8` — the tiles the DOS routine then sets via `0af5:0afe` (boundary).
-/// Returns those positions in DOS visitation order.
-pub fn plan_area_effect_positions(map: &GameMap, center: Position) -> Vec<Position> {
+/// Collect playable, non-code-8 tiles in the inclusive square
+/// `center ± radius` (x-major), matching the visitation order of `099e4`.
+pub fn plan_area_effect_positions_with_radius(
+    map: &GameMap,
+    center: Position,
+    radius: i16,
+) -> Vec<Position> {
     let mut positions = Vec::new();
     let cx = center.x as i16;
     let cy = center.y as i16;
 
-    for x in (cx - AREA_EFFECT_RADIUS)..=(cx + AREA_EFFECT_RADIUS) {
-        for y in (cy - AREA_EFFECT_RADIUS)..=(cy + AREA_EFFECT_RADIUS) {
+    for x in (cx - radius)..=(cx + radius) {
+        for y in (cy - radius)..=(cy + radius) {
             if x < 0 || y < 0 {
                 continue;
             }
@@ -333,6 +520,19 @@ pub fn plan_area_effect_positions(map: &GameMap, center: Position) -> Vec<Positi
     }
 
     positions
+}
+
+/// Translation of the outer pass of the area-effect helper `099e4` (also
+/// documented historically as `099f4`). Over the 11x11 block around `center`
+/// it collects every tile that passes `09854` and whose `word6` is not `8` —
+/// the tiles the DOS routine then sets via `0af5:0afe` (boundary).
+pub fn plan_area_effect_positions(map: &GameMap, center: Position) -> Vec<Position> {
+    plan_area_effect_positions_with_radius(map, center, AREA_EFFECT_RADIUS)
+}
+
+/// Inner follow-up pass of `099e4` (`center ± 4`), feeding `0af5:0a63`.
+pub fn plan_area_effect_inner_positions(map: &GameMap, center: Position) -> Vec<Position> {
+    plan_area_effect_positions_with_radius(map, center, AREA_EFFECT_INNER_RADIUS)
 }
 
 /// Extra regions seeded beyond the room count by the map-generation region
@@ -391,6 +591,59 @@ pub const TILE_FEATURE_SLOT_LIMIT: usize = 0x3e6;
 /// routine reports table-full as an error). Slot `0` means "no slot assigned".
 pub fn find_free_tile_feature_slot(slot_table: &[Option<usize>]) -> Option<usize> {
     (1..TILE_FEATURE_SLOT_LIMIT).find(|&slot| matches!(slot_table.get(slot), Some(None)))
+}
+
+/// Outcome of attaching an object onto a tile's feature-slot chain (`0xb0ee`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum AttachTileFeatureObject {
+    /// Empty bucket: assigned a free slot and stored the object as its head.
+    AssignedSlot { slot: usize },
+    /// Non-empty bucket: prepended `object` onto the existing chain head.
+    Prepended { slot: usize, previous_head: usize },
+    /// No free slot in `1..0x3e6` (DOS OOM path).
+    TableFull,
+    /// Out-of-range tile.
+    OutOfBounds,
+}
+
+/// Translation of tile feature-object attach `0xb0ee` without the fog dirty bit
+/// (callers can OR [`AUX_FLAG_01`] separately). Empty `tile.word4` allocates via
+/// [`find_free_tile_feature_slot`]; otherwise prepends onto the existing head.
+pub fn attach_tile_feature_object(
+    map: &mut GameMap,
+    position: Position,
+    slot_table: &mut [Option<usize>],
+    object: usize,
+) -> AttachTileFeatureObject {
+    let Some(index) = GameMap::tile_index(position) else {
+        return AttachTileFeatureObject::OutOfBounds;
+    };
+    let tile = &mut map.tile_cells_mut()[index];
+    if tile.word4 == 0 {
+        let Some(slot) = find_free_tile_feature_slot(slot_table) else {
+            return AttachTileFeatureObject::TableFull;
+        };
+        tile.word4 = slot as u16;
+        slot_table[slot] = Some(object);
+        return AttachTileFeatureObject::AssignedSlot { slot };
+    }
+    let slot = tile.word4 as usize;
+    let previous_head = slot_table.get(slot).copied().flatten();
+    slot_table[slot] = Some(object);
+    AttachTileFeatureObject::Prepended {
+        slot,
+        previous_head: previous_head.unwrap_or(object),
+    }
+}
+
+/// Mark aux overlay flag bit 0 at `position` — the dirty stamp shared by
+/// `0xb0ee` / `0xb27c` after attaching an object.
+pub fn mark_aux_dirty(map: &mut GameMap, position: Position) -> bool {
+    let Some(index) = GameMap::tile_index(position) else {
+        return false;
+    };
+    map.aux_cells_mut()[index].flags |= AUX_FLAG_01;
+    true
 }
 
 /// Full-grid coordinate clamp maxima: x `0..=0x63` (`20b97`), y `0..=0x31`
@@ -615,6 +868,12 @@ pub fn fill_all_tiles_terrain_2(map: &mut GameMap) {
     }
 }
 
+/// Translation of the single-tile floor write `0xb980`: set `word6 = 2` at
+/// `(x, y)`. Returns whether the position was in-bounds (DOS always returns 0).
+pub fn set_tile_terrain_floor(map: &mut GameMap, position: Position) -> bool {
+    map.set_tile_word6(position, 2)
+}
+
 /// Terrain codes for the playable-area reset `09757`: `word6 == 8` becomes `3`.
 pub const TERRAIN_PLAYABLE_RESET_FROM_CODE: u16 = 8;
 pub const TERRAIN_PLAYABLE_RESET_TO_CODE: u16 = 3;
@@ -691,6 +950,16 @@ mod tests {
     }
 
     #[test]
+    fn playable_position_gate_matches_playable_bounds() {
+        assert!(playable_position_gate(1, 1));
+        assert!(playable_position_gate(0x62, 0x30));
+        assert!(!playable_position_gate(0, 1));
+        assert!(!playable_position_gate(1, 0));
+        assert!(!playable_position_gate(0x63, 1));
+        assert!(!playable_position_gate(1, 0x31));
+    }
+
+    #[test]
     fn placement_can_use_given_position_requires_nonzero_and_empty_tile() {
         assert!(placement_can_use_given_position(10, 20, 0)); // nonzero + empty
         assert!(!placement_can_use_given_position(0, 20, 0)); // zero x
@@ -727,6 +996,96 @@ mod tests {
             |x, y| Position::new(x, y).is_playable(),
         );
         assert_eq!(pos, (50, 25));
+    }
+
+    #[test]
+    fn resolve_tile_display_code_prefers_shimmer_then_feature_then_terrain() {
+        let base = TileDisplayResolveInput {
+            actor_flags_2d: Some(0x10),
+            feature_display_code: Some(0x41),
+            empty_object_glyph: Some(b'@'),
+            empty_object_flags_2d: Some(0),
+            empty_object_nested_display_code: None,
+            word0_display_code: Some(0x20),
+            word0_category_glyph: None,
+            terrain_type_glyph: 0xfa,
+            fa_replacement: 0x2e,
+        };
+        assert_eq!(resolve_tile_display_code(base, || 5), 0x45);
+
+        let mut no_shimmer = base;
+        no_shimmer.actor_flags_2d = Some(0);
+        assert_eq!(resolve_tile_display_code(no_shimmer, || 5), 0x41);
+
+        no_shimmer.feature_display_code = Some(0xfa);
+        assert_eq!(resolve_tile_display_code(no_shimmer, || 5), 0x2e);
+
+        no_shimmer.feature_display_code = None;
+        no_shimmer.empty_object_glyph = None;
+        no_shimmer.word0_display_code = None;
+        assert_eq!(resolve_tile_display_code(no_shimmer, || 5), 0xfa);
+    }
+
+    #[test]
+    fn resolve_object_placement_position_requires_floor_and_no_blocker() {
+        assert_eq!(
+            resolve_object_placement_position(7, 8, || 1, || 1, |_, _| true, |_, _| 2, |_, _| true),
+            (7, 8)
+        );
+        let xs = [10u16, 20];
+        let ys = [10u16, 20];
+        let mut xi = 0;
+        let mut yi = 0;
+        let pos = resolve_object_placement_position(
+            0,
+            0,
+            || {
+                let v = xs[xi.min(xs.len() - 1)];
+                xi += 1;
+                v
+            },
+            || {
+                let v = ys[yi.min(ys.len() - 1)];
+                yi += 1;
+                v
+            },
+            |x, y| Position::new(x, y).is_playable(),
+            |x, _| if x == 10 { 3 } else { 2 },
+            |x, _| x != 10,
+        );
+        assert_eq!(pos, (20, 20));
+    }
+
+    #[test]
+    fn resolve_empty_object_placement_position_prefers_given_or_rolls() {
+        assert_eq!(
+            resolve_empty_object_placement_position(
+                4,
+                5,
+                0,
+                || 1,
+                || 1,
+                |_, _| true,
+                |_, _| 2,
+                |_, _| 0,
+                |_, _| true,
+            ),
+            EmptyObjectPlacementResolve::UseGiven { x: 4, y: 5 }
+        );
+        assert_eq!(
+            resolve_empty_object_placement_position(
+                4,
+                5,
+                1, // occupied given tile → fall through to roll
+                || 30,
+                || 20,
+                |x, y| Position::new(x, y).is_playable(),
+                |_, _| 2,
+                |_, _| 0,
+                |_, _| true,
+            ),
+            EmptyObjectPlacementResolve::Rolled { x: 30, y: 20 }
+        );
     }
 
     #[test]
@@ -775,6 +1134,34 @@ mod tests {
         // Fully occupied within range -> None.
         let full: Vec<Option<usize>> = (0..TILE_FEATURE_SLOT_LIMIT + 1).map(|i| Some(i)).collect();
         assert_eq!(find_free_tile_feature_slot(&full), None);
+    }
+
+    #[test]
+    fn attach_tile_feature_object_assigns_and_prepends() {
+        let mut map = GameMap::new();
+        let mut slots = vec![None; 16];
+        let pos = Position::new(3, 4);
+
+        assert_eq!(
+            attach_tile_feature_object(&mut map, pos, &mut slots, 10),
+            AttachTileFeatureObject::AssignedSlot { slot: 1 }
+        );
+        assert_eq!(map.tile_cell(pos).unwrap().word4, 1);
+        assert_eq!(slots[1], Some(10));
+
+        assert_eq!(
+            attach_tile_feature_object(&mut map, pos, &mut slots, 20),
+            AttachTileFeatureObject::Prepended {
+                slot: 1,
+                previous_head: 10
+            }
+        );
+        assert_eq!(slots[1], Some(20));
+        assert!(mark_aux_dirty(&mut map, pos));
+        assert_ne!(
+            map.aux_cells()[GameMap::tile_index(pos).unwrap()].flags & AUX_FLAG_01,
+            0
+        );
     }
 
     #[test]
@@ -916,6 +1303,19 @@ mod tests {
         fill_all_tiles_terrain_2(&mut map);
 
         assert!(map.tile_cells().iter().all(|c| c.word6 == 2));
+    }
+
+    #[test]
+    fn set_tile_terrain_floor_writes_word6_two() {
+        let mut map = GameMap::new();
+        let pos = Position::new(12, 8);
+        map.set_tile_word6(pos, 6);
+        assert!(set_tile_terrain_floor(&mut map, pos));
+        assert_eq!(map.tile_cell(pos).unwrap().word6, 2);
+        assert!(!set_tile_terrain_floor(
+            &mut map,
+            Position::new(MAP_WIDTH, 0)
+        ));
     }
 
     #[test]

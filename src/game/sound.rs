@@ -217,6 +217,9 @@ fn alarm_sweep_with_rumble_events() -> Vec<PcSpeakerEvent> {
     append_alternating_tone_pair(&mut events, 2_000, 5_000, 50, 2);
     append_alternating_tone_pair(&mut events, 6_000, 9_000, 50, 4);
     append_tone_sweep(&mut events, 6_000, 7_000, 5, 40);
+    // The staircase ends with nosound BEFORE the closing static
+    // (selector-7 capture: ..., 6960, nosound, noise, nosound).
+    push_silence(&mut events);
     append_centered_noise(&mut events, 7_000, 250, fixed_duration(18_000));
     push_silence(&mut events);
     events
@@ -225,8 +228,14 @@ fn alarm_sweep_with_rumble_events() -> Vec<PcSpeakerEvent> {
 fn short_rising_sweep_events() -> Vec<PcSpeakerEvent> {
     let mut events = Vec::new();
     append_tone_sweep(&mut events, 500, 1_000, 10, 100);
-    append_tone_sweep(&mut events, 1_000, 1_200, 20, 50);
+    // Each ramp closes with its own nosound (selector-8 capture:
+    // 500..900, nosound, 1000..1150, nosound, nosound).
     push_silence(&mut events);
+    append_tone_sweep(&mut events, 1_000, 1_200, 20, 50);
+    // The dispatcher double-closes: the selector routine's nosound plus
+    // the shared epilogue's (push_silence dedupes, so push directly).
+    push_silence(&mut events);
+    events.push(PcSpeakerEvent::Silence);
     events
 }
 
@@ -315,13 +324,18 @@ fn short_rumble_trap_sweep_events() -> Vec<PcSpeakerEvent> {
 }
 
 fn three_rising_chirps_events() -> Vec<PcSpeakerEvent> {
+    // Each chirp closes with nosound before the inter-chirp gap; the
+    // final chirp double-closes (selector-16 capture).
     let mut events = Vec::new();
     append_tone_sweep(&mut events, 60, 100, 10, 10);
+    push_silence(&mut events);
     events.push(PcSpeakerEvent::Delay { delay_units: 20 });
     append_tone_sweep(&mut events, 60, 200, 10, 10);
+    push_silence(&mut events);
     events.push(PcSpeakerEvent::Delay { delay_units: 20 });
     append_tone_sweep(&mut events, 60, 300, 10, 10);
     push_silence(&mut events);
+    events.push(PcSpeakerEvent::Silence);
     events
 }
 
@@ -339,25 +353,23 @@ fn triple_low_drone_events() -> Vec<PcSpeakerEvent> {
 }
 
 fn interruptible_alarm_pulse_sequence_events() -> Vec<PcSpeakerEvent> {
-    // The title low-note drone (sound-service selector 0x12). The `0x1c66` noise
-    // primitive runs `dur / [5194:0x1c]` iterations, where `[0x1c]` is the runtime
-    // CPU-speed calibration (~1..0x14). Using the raw `dur` (42000/30000) makes
-    // each note ~1.3 s — far too slow. Scale by a representative calibration so the
-    // blocks read as distinct alternating ~40/~100 Hz low notes.
-    const CAL: u32 = 6;
+    // The title low-note drone (sound-service selector 0x12), RAW capture
+    // values — the CPU-speed calibration divide (`dur / [5194:0x1c]`) is
+    // applied uniformly by the playback conversion (audio.rs
+    // NOISE_ITERATION_SECONDS), not baked per selector.
     let mut events = Vec::new();
-    append_centered_noise(&mut events, 40, 4, fixed_duration(42_000 / CAL));
-    append_centered_noise(&mut events, 100, 4, fixed_duration(42_000 / CAL));
+    append_centered_noise(&mut events, 40, 4, fixed_duration(42_000));
+    append_centered_noise(&mut events, 100, 4, fixed_duration(42_000));
     for _ in 0..3 {
-        append_centered_noise(&mut events, 40, 4, fixed_duration(30_000 / CAL));
+        append_centered_noise(&mut events, 40, 4, fixed_duration(30_000));
     }
     events.push(PcSpeakerEvent::StopIfInputPending);
     for _ in 0..3 {
-        append_centered_noise(&mut events, 100, 4, fixed_duration(30_000 / CAL));
+        append_centered_noise(&mut events, 100, 4, fixed_duration(30_000));
     }
     events.push(PcSpeakerEvent::StopIfInputPending);
     for _ in 0..3 {
-        append_centered_noise(&mut events, 40, 4, fixed_duration(30_000 / CAL));
+        append_centered_noise(&mut events, 40, 4, fixed_duration(30_000));
     }
     push_silence(&mut events);
     events
@@ -521,6 +533,85 @@ fn append_tone_sweep(
         });
         pit_divisor += step;
     }
+}
+
+/// The `0x37f2e` two-tone alternator: `count` pairs of (a, b) tones at
+/// `delay_ms` each, ended by the fn's own nosound.
+fn append_alternator(
+    events: &mut Vec<PcSpeakerEvent>,
+    freq_a: u16,
+    freq_b: u16,
+    delay_ms: u16,
+    count: u16,
+) {
+    for _ in 0..count {
+        events.push(PcSpeakerEvent::Tone {
+            pit_divisor: freq_a,
+            delay_units: delay_ms,
+        });
+        events.push(PcSpeakerEvent::Tone {
+            pit_divisor: freq_b,
+            delay_units: delay_ms,
+        });
+    }
+    events.push(PcSpeakerEvent::Silence);
+}
+
+/// The title INTRO one-shot, DATA-EXACT from the booted original's audio
+/// event capture (the 0x3f465/0x37eb6/0x37f2e stub log, 2026-07-11):
+/// two fast high trills (35x 9500/10000 Hz then 35x 9000/9500 Hz, 10 ms),
+/// two slow two-tone calls (2x 2000/5000 Hz, 4x 6000/9000 Hz, 50 ms), a
+/// 25-step rising staircase (6000..6960 Hz, +40 Hz per 5 ms), and a high
+/// noise burst (7000 +/- 125, 18000 iterations).
+pub fn title_intro_events() -> Vec<PcSpeakerEvent> {
+    let mut events = vec![PcSpeakerEvent::Delay { delay_units: 1 }];
+    append_alternator(&mut events, 9500, 10000, 10, 35);
+    append_alternator(&mut events, 9000, 9500, 10, 35);
+    events.push(PcSpeakerEvent::Silence);
+    append_alternator(&mut events, 2000, 5000, 50, 2);
+    append_alternator(&mut events, 6000, 9000, 50, 4);
+    for step in 0..25u16 {
+        events.push(PcSpeakerEvent::Tone {
+            pit_divisor: 6000 + step * 40,
+            delay_units: 5,
+        });
+    }
+    events.push(PcSpeakerEvent::Silence);
+    events.push(PcSpeakerEvent::CenteredNoise {
+        center_divisor: 7000,
+        divisor_span: 250,
+        duration: PcSpeakerDuration::Fixed { units: 18_000 },
+    });
+    events.push(PcSpeakerEvent::Silence);
+    events
+}
+
+/// One period of the title key-wait DRONE (capture-derived, 12 events):
+/// low 40/100 Hz noise phrases alternating in a 2+9 pattern.
+pub fn title_drone_loop_events() -> Vec<PcSpeakerEvent> {
+    let mut events = Vec::new();
+    let phrases: [(u16, u32); 11] = [
+        (40, 42_000),
+        (100, 42_000),
+        (40, 30_000),
+        (40, 30_000),
+        (40, 30_000),
+        (100, 30_000),
+        (100, 30_000),
+        (100, 30_000),
+        (40, 30_000),
+        (40, 30_000),
+        (40, 30_000),
+    ];
+    for (center, units) in phrases {
+        events.push(PcSpeakerEvent::CenteredNoise {
+            center_divisor: center,
+            divisor_span: 4,
+            duration: PcSpeakerDuration::Fixed { units },
+        });
+    }
+    events.push(PcSpeakerEvent::Silence);
+    events
 }
 
 fn push_silence(events: &mut Vec<PcSpeakerEvent>) {
@@ -714,7 +805,7 @@ mod tests {
         let events =
             sound_selector_events(OriginalSoundEffect::AlarmSweepWithRumble.selector()).unwrap();
 
-        assert_eq!(events.len(), 39);
+        assert_eq!(events.len(), 40);
         assert_eq!(
             &events[..4],
             [
@@ -743,6 +834,9 @@ mod tests {
                     pit_divisor: 6_960,
                     delay_units: 5,
                 },
+                // The staircase's own nosound precedes the closing static
+                // (selector-7 capture — verified by tools/audiolog_diff.py).
+                PcSpeakerEvent::Silence,
                 centered_noise(7_000, 250, fixed_duration(18_000)),
                 PcSpeakerEvent::Silence,
             ]

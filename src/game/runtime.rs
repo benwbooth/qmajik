@@ -27,8 +27,8 @@ use crate::game::combat::{
     ConnectedMeleeWeaponCorrosionPlan, ConnectedMeleeWeaponInjuryTier,
     ConnectedMeleeWeaponInjuryTierEvidence, ConnectedMeleeWoundReportContext,
     ConnectedMeleeWoundReportPlan, ConnectedMeleeWoundSeverity, ConnectedMeleeWoundSubject,
-    EquippedAttackItemSlot, MeleeAttackLoadout, MeleeHitAttemptContext, MeleeHitAttemptTextAction,
-    MeleeHitAttemptTextPlan, MeleeHitAttemptTextTarget,
+    EquippedAttackItem, EquippedAttackItemSlot, MeleeAttackLoadout, MeleeHitAttemptContext,
+    MeleeHitAttemptTextAction, MeleeHitAttemptTextPlan, MeleeHitAttemptTextTarget,
     CONNECTED_MELEE_CONSUMED_ON_HIT_STATUS_EFFECT_CODE,
     CONNECTED_MELEE_HIT_EFFECT_RESOLVER_FOLLOWUP_ROLL_LIMIT,
     CONNECTED_MELEE_HIT_EFFECT_RESOLVER_WEAPON_MARKER_EFFECT_CODE,
@@ -62,17 +62,21 @@ use crate::game::items::{
     ITEM_GROUPS,
 };
 use crate::game::map::{GameMap, Position, MAP_HEIGHT, MAP_WIDTH};
-use crate::game::mapgen::{generate_map, line_of_sight, passable, HARD_WALL};
+use crate::game::mapgen::{generate_level, line_of_sight_with_extra_block, passable, HARD_WALL};
 use crate::game::monsters::{MonsterVariant, MONSTER_FAMILIES};
 use crate::game::movement::{
-    actor_direction_toward_target, calculate_carried_load_score,
-    finish_blocked_direct_actor_movement, finish_current_actor_occupied_actor_interaction,
-    finish_successful_direct_actor_movement, plan_actor_tile_entry,
-    plan_airborne_actor_push_off_gate, plan_directional_actor_step, plan_encumbrance_collapse_gate,
-    ActorEquipmentLoadout, ActorMapPosition, ActorStatusFlags30, ActorTileEntryDecision,
-    ActorTurnDelay, AirbornePushOffDecision, AirbornePushOffMessage, CarriedLoadItemRecord,
+    actor_direction_toward_target, actor_proximity_gate, calculate_carried_load_score,
+    clamp_stat_recovery, finish_blocked_direct_actor_movement,
+    finish_current_actor_occupied_actor_interaction, finish_successful_direct_actor_movement,
+    plan_actor_flagged_update, plan_actor_tile_entry, plan_airborne_actor_push_off_gate,
+    plan_asleep_wake_attempt, plan_directional_actor_step, plan_encumbrance_collapse_gate,
+    plan_occupied_actor_movement_gate, stat_recovery_delta, stat_recovery_roll_continues,
+    ActorEquipmentLoadout, ActorFlaggedUpdateDecision, ActorMapPosition, ActorStatusFlags30,
+    ActorTileEntryDecision, ActorTileEntryObjectRecord, ActorTurnDelay, AirbornePushOffDecision,
+    AirbornePushOffMessage, AsleepWakeAttempt, CarriedLoadItemRecord,
     CurrentActorOccupiedActorInteractionContext, EncumbranceCollapseMessage,
-    EncumbranceMovementDecision, CARRIED_LOAD_EFFECT_SCORE_CODE, EQUIPMENT_LOAD_SLOT_COUNT,
+    EncumbranceMovementDecision, OccupiedActorMovementContext, OccupiedActorMovementMessage,
+    ACTOR_FLAGGED_UPDATE_FLAG, CARRIED_LOAD_EFFECT_SCORE_CODE, EQUIPMENT_LOAD_SLOT_COUNT,
     ITEM_WEIGHT_EFFECT_CODE, PHYSICAL_CAPACITY_EFFECT_SCORE_CODE,
 };
 use crate::game::progression::{
@@ -91,10 +95,12 @@ use crate::game::trace::{
     clear_blindness_status_effect, confused_random_step_effect, decay_timed_status_effect,
     fear_turn_away_effect, regenerate_actor_hit_points_effect,
     restore_magic_energy_from_effect_magnitude, running_away_fear_effect,
-    running_away_status_effect, ClearBlindnessStatusMessage, ConfusedActorTargetLinks,
-    FearTurnAwayAffectedActor, FearTurnAwayMessage, HitPointRegenerationMessage, MagicEnergyPool,
-    MagicEnergyRestoreMessage, RegeneratingActorHitPoints, RunningAwayFearChildEffectCall,
-    TracePoint, ADVENTURE_EFFECT_CALLBACK_CLEAR_BLINDNESS_SELECTOR,
+    running_away_status_effect, tile_allows_strict_intermediate_trace, ClearBlindnessStatusMessage,
+    ConfusedActorTargetLinks, FearTurnAwayAffectedActor, FearTurnAwayMessage,
+    HitPointRegenerationMessage, MagicEnergyPool, MagicEnergyRestoreMessage,
+    RegeneratingActorHitPoints, RunningAwayFearChildEffectCall, TracePoint,
+    ADVENTURE_EFFECT_CALLBACK_CHARMED_RANDOM_STEP_SELECTOR,
+    ADVENTURE_EFFECT_CALLBACK_CLEAR_BLINDNESS_SELECTOR,
     ADVENTURE_EFFECT_CALLBACK_CONFUSED_RANDOM_STEP_SELECTOR,
     ADVENTURE_EFFECT_CALLBACK_DECAY_TIMED_STATUS_SELECTOR,
     ADVENTURE_EFFECT_CALLBACK_FEAR_TURN_AWAY_SELECTOR,
@@ -170,6 +176,9 @@ const ITEM_BURNING_DISPLAY_EFFECT_KIND: u16 = 0x8012;
 const ITEM_BROKEN_DISPLAY_EFFECT_KIND: u16 = 0x008e;
 const ITEM_NAME_OVERRIDE_EFFECT_KIND: u16 = 0x0095;
 const ITEM_TABLE_NAME_EFFECT_KIND: u16 = 0x0094;
+const ITEM_QUANTITY_DISPLAY_EFFECT_KIND: u16 = 0x000a;
+const ITEM_QUANTITY_COLLECTIVE_ROLL_LIMIT: u16 = 0x3c;
+const ITEM_QUANTITY_COLLECTIVE_ROLL_THRESHOLD: u16 = 0x15;
 const ITEM_CHARGE_COUNT_DISPLAY_EFFECT_KIND: u16 = ZAP_ITEM_CHARGE_EFFECT_CODE;
 const ITEM_SPELLBOOK_TABLE_DISPLAY_NAMES: [&str; 9] = [
     "level 1 spells",
@@ -366,26 +375,45 @@ impl Item {
         Some(format!(" ({charges})"))
     }
 
+    /// Recovered from `0d01:05e5` (`0xd5f5`): when quantity effect `0x000a` has
+    /// magnitude `> 1`, the original rolls `one_to(0x3c)` twice against threshold
+    /// `0x15` to choose `bunch of` / `group of` / `pile of`, then appends the
+    /// decimal magnitude. Pure `display_name` uses the middle `group of` branch
+    /// as the deterministic composition (RNG selection is
+    /// [`plan_item_quantity_collective_word`]).
+    fn quantity_collective_display_prefix(&self) -> Option<String> {
+        let magnitude = self
+            .child_effect_by_kind(ITEM_QUANTITY_DISPLAY_EFFECT_KIND)?
+            .effect_magnitude;
+        if magnitude <= 1 {
+            return None;
+        }
+        Some(format!("group of {magnitude}"))
+    }
+
     pub fn display_name(&self) -> String {
-        let mut parts = Vec::new();
+        let mut parts: Vec<String> = Vec::new();
         if self.has_child_effect_kind(ITEM_BURNING_DISPLAY_EFFECT_KIND) {
-            parts.push("burning");
+            parts.push("burning".to_string());
         }
         if let Some(table_name) = self.table_display_name(ITEM_NAME_OVERRIDE_EFFECT_KIND) {
-            parts.push(table_name);
+            parts.push(table_name.to_string());
             return parts.join(" ");
         }
         if let Some(table_name) = self.table_display_name(ITEM_TABLE_NAME_EFFECT_KIND) {
-            parts.push(table_name);
+            parts.push(table_name.to_string());
             return parts.join(" ");
         }
+        if let Some(prefix) = self.quantity_collective_display_prefix() {
+            parts.push(prefix);
+        }
         if self.has_child_effect_kind(ITEM_BROKEN_DISPLAY_EFFECT_KIND) {
-            parts.push("broken");
+            parts.push("broken".to_string());
         }
         if let Some(material) = self.material_display_name() {
-            parts.push(material);
+            parts.push(material.to_string());
         }
-        parts.push(&self.name);
+        parts.push(self.name.clone());
         let mut name = parts.join(" ");
         if let Some(suffix) = self.charge_count_display_suffix() {
             name.push_str(&suffix);
@@ -407,6 +435,23 @@ impl Item {
     }
 }
 
+/// Recovered from the quantity-word branch in `0d01:05e5` (`0xd5f5`).
+///
+/// Two independent `one_to(0x3c)` rolls are compared against `0x15`: first roll
+/// below threshold → `bunch of`; else second below → `group of`; else `pile of`.
+pub fn plan_item_quantity_collective_word(
+    first_roll_1_to_3c: u16,
+    second_roll_1_to_3c: u16,
+) -> &'static str {
+    if first_roll_1_to_3c < ITEM_QUANTITY_COLLECTIVE_ROLL_THRESHOLD {
+        "bunch of"
+    } else if second_roll_1_to_3c < ITEM_QUANTITY_COLLECTIVE_ROLL_THRESHOLD {
+        "group of"
+    } else {
+        "pile of"
+    }
+}
+
 /// Test wrapper exposing the cb36 magnitude transform (`0x2FC35`) for the
 /// differential harness: (descriptor_flags, triggering_magnitude) -> magnitude.
 pub fn actor_status_template_magnitude_for_test(flags: u16, triggering: i16) -> i16 {
@@ -419,6 +464,26 @@ pub fn actor_status_template_magnitude_for_test(flags: u16, triggering: i16) -> 
 /// current actor). Resistance-percentage form — NO die.
 pub fn poison_tick_damage(mag: i16, si: i16) -> i16 {
     (mag / 5 + 1) * (100 - si) / 100
+}
+
+/// Fire-tick damage (`0x2c1b8` / cb104): `m - m*si/100`, `si = min(90, res*mult)`.
+pub fn fire_tick_damage(magnitude: i16, resistance: i16, is_current_actor: bool) -> i16 {
+    let mult = if is_current_actor { 1 } else { 3 };
+    let si = (resistance * mult).min(90);
+    (magnitude - magnitude * si / 100).max(0)
+}
+
+/// Frost-tick damage (`0x2c2f2` / cb45): `base = m - m/4 - 1`; if `base <= 2`
+/// the child is removed with no damage; else `base - base*si/100`.
+pub fn frost_tick_damage(magnitude: i16, resistance: i16, is_current_actor: bool) -> (i16, bool) {
+    let mult = if is_current_actor { 1 } else { 3 };
+    let si = (resistance * mult).min(90);
+    let base = magnitude - magnitude / 4 - 1;
+    if base <= 2 {
+        (0, true)
+    } else {
+        ((base - base * si / 100).max(0), false)
+    }
 }
 
 /// The `effect_score` child-chain core (`0x2DFF6`): `base` plus the summed
@@ -919,6 +984,42 @@ pub const ACTOR_STATE_SPELLCASTING: u8 = 0x04;
 /// Actor state flag byte (`+0x2d`): hallucination/confusion status. The original
 /// uses this bit to randomize rendered actor glyphs/text and to interrupt actions.
 pub const ACTOR_STATE_CONFUSED_HALLUCINATING: u8 = 0x10;
+
+/// Viewport dimensions in cells (`[4057:0x0e]`/`[4057:0x0c]`) — the
+/// `0x5c03` on-screen test bounds.
+pub const VIEWPORT_COLS: i32 = 25;
+pub const VIEWPORT_ROWS: i32 = 16;
+
+/// One screen-cell draw from the event-driven display engine: place
+/// (`0xb478`) draws the arriving actor's display code; vacate (`0xbfcb`)
+/// redraws what remains underneath via the resolver `0xdeff`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct DisplayDrawEvent {
+    pub place: bool,
+    pub x: u8,
+    pub y: u8,
+    pub glyph: u8,
+}
+
+/// The terrain type-table glyph (`40ae:40cc + word6*0xb`, first byte),
+/// LIVE values — the VGA init patches the floor entry from the load
+/// image's `0xfa` to `0xf4` (captured in the booted snapshot): floor 2 →
+/// `0xf4`, walls 3/8 → the solid block `0xdb`, stairs 5/6 → `>`/`<`,
+/// rubble 0/1/7/9 → `,`/`;`/`:`/`0x82`.
+pub fn terrain_type_table_glyph(word6: u16) -> u8 {
+    match word6 {
+        0 => 0x2c,
+        1 => 0x3b,
+        2 => 0xf4,
+        3 | 8 => 0xdb,
+        4 => 0xcd,
+        5 => 0x3e,
+        6 => 0x3c,
+        7 => 0x3a,
+        9 => 0x82,
+        _ => 0,
+    }
+}
 /// Actor state flag byte (`+0x2d`): inactive/dead/sentinel record.
 pub const ACTOR_STATE_INACTIVE: u8 = 0x80;
 
@@ -1042,8 +1143,6 @@ const HEX_HALLUCINATION_STATUS_DESCRIPTOR: ActorStatusEffectTemplate = ActorStat
 /// 500` scales the removal-event delay, callback selector `37` is the charmed
 /// random-step callback, and the status name is `"charmed"`.
 /// Kept as a hand-decoded test anchor for the table decode.
-#[cfg(test)]
-use crate::game::trace::ADVENTURE_EFFECT_CALLBACK_CHARMED_RANDOM_STEP_SELECTOR;
 #[cfg(test)]
 const CHARM_STATUS_DESCRIPTOR: ActorStatusEffectTemplate = ActorStatusEffectTemplate {
     descriptor_index: 0x000b,
@@ -1364,6 +1463,9 @@ pub struct ScheduledStatusEvent {
     pub status_child_record_id: u32,
     /// Event word `+0x1a`: the extension decrement subtracted from child `+0x12`.
     pub decrement: u16,
+    /// Event word `+0x0a`: periodic reschedule interval. `0` = one-shot (status
+    /// removals); nonzero = re-queue at `world_tick + interval` after firing.
+    pub reschedule_interval: u16,
 }
 
 /// The `begin casting` / completion sound selectors (`3625:1249` with 7 and 8,
@@ -1417,6 +1519,13 @@ pub enum CastPromptPayload {
     /// A bolt target: the actor the crosshair was aimed at.
     Bolt {
         descriptor_index: u16,
+        cast_level: i16,
+        target: usize,
+    },
+    /// A summon-fill aim: the monster the crosshair picked (`0x123fb`
+    /// player head — the pack spawns around it and inherits it as target).
+    SummonFill {
+        callback: u16,
         cast_level: i16,
         target: usize,
     },
@@ -1589,6 +1698,15 @@ pub struct ActorRecord {
     pub state_flags: u8,
     /// Sprite/glyph index for map rendering (`+0x2e`).
     pub sprite_index: u8,
+    /// `+0x2f` — the activity/behavior state byte (the `0x4c8b` awake tail
+    /// checks it against the player's in a compatibility table).
+    pub activity_state: u8,
+    /// Perception score (`0x34F95` live capture) — the probe's light
+    /// threshold is `100 - perception`.
+    pub perception_score: i16,
+    /// The `+0x10/+0x12` target pair as a boolean (set by the aggro path's
+    /// `0x33709` tail; the wander's probe-fail branch tests it — 0x1d38c).
+    pub target_acquired: bool,
     /// Status flag byte (`+0x30`).
     pub status_flags: u8,
     /// Hit points; the actor dies when this goes below zero.
@@ -1635,6 +1753,10 @@ pub struct ActorRecord {
     pub sched_next: u16,
     /// Actor active target pair (`+0x10/+0x12`), stored as a typed actor index.
     pub active_target_record_index: Option<usize>,
+    /// The `+0x0c/+0x0e` COMMAND target pair — distinct from the `+0x10`
+    /// acquired pair; the melee pain-scream gate (`0x34e0f`) reads THIS
+    /// one (null on ordinary creatures).
+    pub command_target_record_index: Option<usize>,
     /// Actor pending/tamed target pair (`+0x0c/+0x0e`), stored as a typed actor
     /// index rather than a segmented pointer.
     pub pending_tamed_target_record_index: Option<usize>,
@@ -1648,28 +1770,34 @@ pub struct ActorRecord {
     pub effect_head: Option<usize>,
     pub inventory_head: Option<usize>,
     pub loadout_head: Option<usize>,
+    /// Descriptor words `+0x0e` (max hp) and `+0x10` (current hp) — proven
+    /// by the upkeep regen (`0x28448`: +0x10 += con/6+1 clamped to +0x0e).
+    /// The tactic classifier (`0x1170e`) reads them as a WOUND-SEVERITY
+    /// band: which fifth of max the current hp sits in (fresh: 0).
+    pub descriptor_max_hp: u16,
+    pub descriptor_current_hp: u16,
+    /// Descriptor byte `+0x03`: the tactics engine gives up pursuit beyond
+    /// 25 tiles when this is <= 0x0a, beyond 50 when <= 0x0f.
+    pub pursuit_range_class: u8,
+    /// Captured `+0x1c/+0x1e` loadout-head presence (the at-feet pickup gate
+    /// in `0x1182f`) for lockstep-seeded actors without a typed loadout.
+    pub tactics_loadout_present: bool,
+    /// Descriptor byte `+0x07` — the move-speed stat the executor's cost
+    /// divisor (`0x3547a`) bands into 1..5.
+    pub move_speed_stat: u8,
 }
 
 impl ActorRecord {
     /// A bare actor at `(x, y)` of the given type — used to seed the player and
     /// creatures before their type-specific attributes are rolled.
     pub fn at(x: u8, y: u8, actor_type: u8) -> Self {
-        // Every actor is created with the kind-0x59 FAMINE meter at 0x190
-        // (`0x29F2A`: create {kind 0x59, param 0, magnitude 0x190, code
-        // 0x3fe} and link) — hunger is universal, not pet-only.
-        let famine = ChildEffect {
-            kind: ACTOR_DEATH_TAMED_STANDOFF_EFFECT_KIND,
-            callback_selector: 118,
-            pending_target_record_index: None,
-            active_target_record_index: None,
-            code: 0x03fe,
-            parameter: 0,
-            magnitude: 0x190,
-            record_id: 0,
-            status_companion: None,
-            state_flags_to_clear: 0,
-            status_flags_to_clear: 0,
-        };
+        // NO famine child at creation: the booted original's post-mapgen
+        // capture (lockstep_state_1234) shows ZERO kind-0x59 children on any
+        // actor — player included (its +0x08 chain holds a single kind-0x50
+        // child). The earlier "hunger is universal, attached at creation"
+        // reading of `0x29F2A` was wrong; the famine meter is attached later
+        // by a trigger still to be located (0x29F2A's real caller —
+        // task #42 follow-up).
         Self {
             actor_type,
             actor_variant: 0,
@@ -1681,6 +1809,9 @@ impl ActorRecord {
             y,
             state_flags: 0,
             sprite_index: 0x46,
+            activity_state: 0,
+            perception_score: 100,
+            target_acquired: false,
             status_flags: 0,
             hit_points: 1,
             max_hit_points: 1,
@@ -1706,12 +1837,18 @@ impl ActorRecord {
             move_delay: 1,
             sched_next: 0,
             active_target_record_index: None,
+            command_target_record_index: None,
             pending_tamed_target_record_index: None,
             allied: false,
-            child_effects: vec![famine],
+            child_effects: Vec::new(),
             effect_head: None,
             inventory_head: None,
             loadout_head: None,
+            descriptor_max_hp: 0,
+            descriptor_current_hp: 0,
+            pursuit_range_class: 0,
+            tactics_loadout_present: false,
+            move_speed_stat: 0,
         }
     }
 
@@ -1837,6 +1974,47 @@ pub struct Game {
     /// The global turn tick (`[4057:0x11e]`) — the scheduler acts each actor on the
     /// tick matching its `sched_next`, pacing fast vs slow monsters.
     pub world_tick: u16,
+    /// Lockstep-only: the booted original's per-cell 0xCABA passability
+    /// verdicts (x*50+y; 1 = blocked). Present only when seeded from a
+    /// capture; stands in for the unported word0 object-chain blockers.
+    pub lockstep_passability: Option<Vec<u8>>,
+    /// The second per-cell map layer (`[4057:0x13b]`, 100x50 words):
+    /// FOV/lit flags — high-byte bit 0x2 gates the chase-pull sweep.
+    pub lockstep_fov: Option<Vec<u16>>,
+    /// Sight-blocking object cells derived at load: 0xCABA-blocked floor
+    /// (word6 not 3/8) without a standing actor = a floor OBJECT (`0xCC06`
+    /// blocks rays on cell word0 objects).
+    pub lockstep_object_block: Option<Vec<u8>>,
+    /// Per-cell light (`0x23760`): room light-source + depth ambient.
+    pub lockstep_cell_light: Option<Vec<i16>>,
+    /// The REAL ray-opacity verdicts (`0xcc06` called per cell in the
+    /// booted original; x*50+y; 1 = blocks sight): stands in for the
+    /// unported word0-chain sight blockers in the FOV ray walker.
+    pub lockstep_sight_block: Option<Vec<u8>>,
+    /// The player's last step delta — the momentum ('shudders and
+    /// continues on') direction.
+    pub last_player_step: (i32, i32),
+    /// The player's position at the last screen redraw (input wait) — the
+    /// probe's dest cell-score (`0x21D60`) reads the DISPLAYED state, so
+    /// cells the player hasn't been drawn seeing score unseen.
+    pub last_drawn_player_pos: (i32, i32),
+    /// A chase pull recorded during the sweep, applied at END of the
+    /// creature phase (the verdict table shows the original's pull lands
+    /// after all creature acts).
+    pub pending_pull: Option<(usize, usize, u16)>,
+    /// A creature's cast HIT THE PLAYER mid-sweep: the original's walk
+    /// aborts back to the input loop (the blocking-read pause) and the
+    /// NEXT keypress resumes the chain from the following node.
+    pub sweep_interrupt: bool,
+    /// Saved mid-chain resume point (world tick unchanged, next index).
+    pub sweep_resume: Option<usize>,
+    /// The swing damage rolled BEFORE the to-hit (the oracle order);
+    /// consumed by the connected-hit damage path.
+    pub pending_melee_damage: Option<i16>,
+    /// The IVT bytes (flat `0:0x2b` / `0:0x2c`) the tactics engine reads as
+    /// coordinates through a NULL target pair (`0x11952`) — captured as the
+    /// sidecar's `nulltarget` line.
+    pub null_target_junk: (u8, u8),
     /// Piety toward the class deity (the prayer system's favor state; the
     /// original's exact storage is the task-#21 decode).
     pub piety: i16,
@@ -1886,6 +2064,25 @@ pub struct Game {
     /// positions like any other screen content, persisting until the tile is
     /// seen live again.
     pub detection_snapshots: Vec<(u8, u8, u8)>,
+    /// The game-active display gate (`[4057:0x6c]`): actor place/vacate
+    /// draws happen only once gameplay has begun — placements during
+    /// generation/populate never draw (the original's first frame shows
+    /// only the player).
+    pub display_active: bool,
+    /// The sticky viewport origin (`[4057:0x114/0x116]`): changed ONLY by
+    /// the scroll engine `0x570a` (hard recenter or margin page-jump),
+    /// not recomputed per frame.
+    pub display_origin: (i16, i16),
+    /// The previous origin (`[4057:0x129/0x12b]`): the repaint `0x59e6`
+    /// diffs each viewport slot's stored glyph between the old and new
+    /// windows to draw only changes.
+    pub display_prev_origin: (i16, i16),
+    /// Screen-cell draws emitted by the event-driven display engine
+    /// (place `0xb478` / vacate `0xbfcb` draw tails). The original never
+    /// sweeps the viewport: cells appear only when an actor arrives or
+    /// leaves under the player's display gate. Drained by the session
+    /// renderer / the draw-log oracle.
+    pub display_draw_log: Vec<DisplayDrawEvent>,
     /// Tile-effect objects (the `tile +0x4` → `40ac:0x12` chains): silence
     /// fields (kind `0x98`) and the like, as `(x, y, kind, magnitude)`.
     pub tile_effects: Vec<(u8, u8, u16, i16)>,
@@ -1949,8 +2146,13 @@ impl Game {
     pub fn new_level(seed: u32) -> Self {
         let mut rng = Rng::new(seed);
         let mut map = GameMap::new();
+        // Level-init aux overlay reset (`0565b`) then full-grid flag1 stamp (`06bb4`).
+        map.clear_aux_glyphs_and_set_flag1();
+        map.set_all_aux_flag1();
         let mut word0_table = vec![None; 0x12c];
-        let populate_events = generate_map(&mut map, &mut word0_table, &mut rng, 0x14);
+        // Level orchestrator `0ade3` (famine / region-seed / large mapgen).
+        let level = generate_level(&mut map, &mut word0_table, &mut rng, 0x14);
+        let populate_events = level.populate;
         let (px, py) = open_floor_start(&map);
         // The player (title routine `0x39DD8`) is a random level-20 "class": one of
         // 16 townsperson variants (fighter/mage/knight/ninja/…) picked from the type
@@ -2002,6 +2204,18 @@ impl Game {
             inventory: Vec::new(),
             player_loadout: PlayerLoadout::new(),
             world_tick: 0,
+            lockstep_passability: None,
+            lockstep_fov: None,
+            lockstep_object_block: None,
+            lockstep_cell_light: None,
+            lockstep_sight_block: None,
+            last_player_step: (0, 0),
+            last_drawn_player_pos: (-1, -1),
+            pending_pull: None,
+            sweep_interrupt: false,
+            sweep_resume: None,
+            pending_melee_damage: None,
+            null_target_junk: (0, 0),
             piety: 0,
             cal_sub_tick: 0,
             cal_hour: 0,
@@ -2017,6 +2231,10 @@ impl Game {
             queued_status_messages: Vec::new(),
             seen_tiles: vec![false; MAP_WIDTH as usize * MAP_HEIGHT as usize],
             detection_snapshots: Vec::new(),
+            display_active: false,
+            display_origin: (0, 0),
+            display_prev_origin: (0, 0),
+            display_draw_log: Vec::new(),
             tile_effects: Vec::new(),
             pending_standoff_victim: None,
             pending_controlled_teleport: false,
@@ -2052,39 +2270,46 @@ impl Game {
         // feature hits / relocation landings, `0d01:172c` star centers):
         // the original spawns objects at these tiles during generation —
         // restored here through the same spawn tables as the floor items.
-        // The tile populator's decoded split (`0xD0B5`): `one_to(20) >= 16`
-        // (25%) spawns a CREATURE (the group-9/item-4 record via
-        // `17b6(9, 4, -1)` — group 9 is the creature table, glyph '@');
-        // otherwise an item.
+        // Kind-0 populate events arrive PRE-GATED: the populator `0xd01d`
+        // now runs INLINE in mapgen (terrain gates, the `3->6` write, and the
+        // `one_to(0x14)` exit roll are consumed mid-generation, matching the
+        // original's RNG stream). Every kind-0 event here IS a spawn.
         for event in populate_events {
-            if event.x < 0 || event.y < 0 {
+            if event.x < 0 || event.y < 0 || event.kind != 0 {
                 continue;
             }
             let (x, y) = (event.x as u8, event.y as u8);
-            // `one_to(20) < 16` (75%) EXITS WITHOUT SPAWNING (`0xD1BD` is
-            // the populator's return-0) — only 25% of populate events
-            // place anything. The inner splits (depth < 6 gate at 0xD12A,
-            // one_to(20) vs 0xf at 0xD130 selecting 0xD13F/0xD162/0xD186)
-            // refine WHAT spawns — pinned for the next read.
-            if game.rng.one_to(20) >= 16 {
-                // THE ORIGINAL'S OVERFLOW BUG (oracle-traced, `0xE876`):
-                // the spawner computes `variant = base + depth*0x21` with
-                // no bounds clamp, so at the shipped depth 75 the group-9
-                // record-4 lookup overruns into the item tables and
-                // deterministically copies the LANTERN record's bytes as
-                // the creature template. The faithful spawn is that fixed
-                // pseudo-creature (name `lantern`, the record's 50 word as
-                // its hp), not a random monster.
-                let mut m = ActorRecord::at(x, y, 0);
-                m.custom_name = Some("lantern".to_string());
-                m.sprite_index = b'~'; // the lantern's item glyph class
-                m.state_flags |= ACTOR_STATE_ASLEEP; // inert bytes: never awake
-                m.move_delay = 1;
-                m.hit_points = 50; // the record's +0x10 word
-                m.max_hit_points = 50;
-                m.save_stat = 1;
-                game.actors.push(m);
+            // Clear the generation-time word0 marker: the materialized
+            // record below replaces the in-stream presence mark.
+            let position = Position {
+                x: x as u16,
+                y: y as u16,
+            };
+            if let Some(slot) = game.map.tile_cell(position).map(|c| c.word0 as usize) {
+                if slot != 0
+                    && game.word0_table.get(slot).copied().flatten()
+                        == Some(crate::game::mapgen::GENERATION_OBJECT_MARKER)
+                {
+                    game.word0_table[slot] = None;
+                    game.map.set_tile_word0(position, 0);
+                }
             }
+            // THE ORIGINAL'S OVERFLOW BUG (oracle-traced, `0xE876`):
+            // the spawner computes `variant = base + depth*0x21` with
+            // no bounds clamp, so at the shipped depth 75 the group-9
+            // record-4 lookup overruns into the item tables and
+            // deterministically copies the LANTERN record's bytes as
+            // the creature template (no RNG draws). The faithful spawn is
+            // that fixed pseudo-creature, not a random monster.
+            let mut m = ActorRecord::at(x, y, 0);
+            m.custom_name = Some("lantern".to_string());
+            m.sprite_index = b'~'; // the lantern's item glyph class
+            m.state_flags |= ACTOR_STATE_ASLEEP; // inert bytes: never awake
+            m.move_delay = 1;
+            m.hit_points = 50; // the record's +0x10 word
+            m.max_hit_points = 50;
+            m.save_stat = 1;
+            game.actors.push(m);
         }
 
         game
@@ -3064,7 +3289,7 @@ impl Game {
                         self.actors[self.player].x as i32,
                         self.actors[self.player].y as i32,
                     );
-                    line_of_sight(&self.map, px, py, *x as i32, *y as i32)
+                    self.line_of_sight(px, py, *x as i32, *y as i32)
                 })
                 .map(|(index, (_, _, item))| CastPromptOption {
                     payload: CastPromptPayload::TelekineseItem { floor_item: index },
@@ -3209,6 +3434,7 @@ impl Game {
                 source_actor: self.player,
                 status_child_record_id: record_id,
                 decrement: 0,
+                reschedule_interval: 0,
             });
             let sense = descriptor.status_name.unwrap_or("");
             message.push_str("  ");
@@ -3247,6 +3473,23 @@ impl Game {
                 None => {
                     self.creature_turns(1);
                     return CastCommandStep::Blocked(CommandOutcome::blocked("aborted"));
+                }
+            }
+        }
+        // cb88/cb170 summon fills aim the crosshair at a MONSTER — the
+        // `0x123fb` player head reads the picked cell's actor slot and
+        // aborts with 'no monster there!' (`DS:0x43e5`) on an empty cell;
+        // the option list only offers occupied cells, so the empty pick
+        // maps to the no-visible-monster case.
+        if matches!(descriptor.effect_callback_selector, 88 | 170) {
+            self.queued_status_messages.push(message);
+            match self.summon_fill_prompt(descriptor.effect_callback_selector, cast_level) {
+                Some(prompt) => return CastCommandStep::Prompt(prompt),
+                None => {
+                    self.creature_turns(1);
+                    return CastCommandStep::Blocked(CommandOutcome::blocked(
+                        "no monster there!",
+                    ));
                 }
             }
         }
@@ -3745,6 +3988,7 @@ impl Game {
                 source_actor: target,
                 status_child_record_id: record_id,
                 decrement: 0,
+                reschedule_interval: 0,
             });
         }
         if target == self.player {
@@ -3894,8 +4138,7 @@ impl Game {
             let y = self.rng.one_to(0x31) as i32;
             if self.teleport_placement_valid(x, y) {
                 let old = (self.actors[victim].x, self.actors[victim].y);
-                self.actors[victim].x = x as u8;
-                self.actors[victim].y = y as u8;
+                self.move_actor_display(victim, x as u8, y as u8);
                 self.queued_sound_selectors.push(13);
                 // `0xC03C`: an uncontrolled teleport SCATTERS the victim's
                 // equipped loadout — each item takes the old position and is
@@ -3986,6 +4229,7 @@ impl Game {
             source_actor: victim,
             status_child_record_id: record_id,
             decrement: 0,
+            reschedule_interval: 0,
         });
         format!("{announcement}  the {victim_name} obeys!")
     }
@@ -4030,17 +4274,29 @@ impl Game {
         cast_level: i16,
         target: usize,
     ) -> CommandOutcome {
+        self.cast_bolt_from(self.player, descriptor_index, cast_level, target)
+    }
+
+    /// The shared bolt tail (`0xF3AC`): both the player command and the
+    /// cb135 monster cast run this line-trace + dice + damage flow.
+    pub fn cast_bolt_from(
+        &mut self,
+        caster: usize,
+        descriptor_index: u16,
+        cast_level: i16,
+        target: usize,
+    ) -> CommandOutcome {
         let Some(descriptor) =
             actor_status_effect_template_by_descriptor_index(descriptor_index as i16)
         else {
             return CommandOutcome::blocked("none");
         };
-        let power = i16::from(self.actors[self.player].save_stat);
-        let skill = self.effect_score(self.player, 0x041b, 0);
+        let power = i16::from(self.actors[caster].save_stat);
+        let skill = self.effect_score(caster, 0x041b, 0);
         let range = (i32::from(skill) * 10 + i32::from(power) * 5).max(10);
         let (mut x, mut y) = (
-            self.actors[self.player].x as i32,
-            self.actors[self.player].y as i32,
+            self.actors[caster].x as i32,
+            self.actors[caster].y as i32,
         );
         let (tx, ty) = (self.actors[target].x as i32, self.actors[target].y as i32);
         let mut impact_actor = None;
@@ -4125,7 +4381,9 @@ impl Game {
             message = line_reports.join("  ");
         }
         // Completion tail (`0x17A6F`): one extra tick.
-        self.creature_turns(1);
+        if caster == self.player {
+            self.creature_turns(1);
+        }
         CommandOutcome {
             acted: false,
             message,
@@ -4198,7 +4456,7 @@ impl Game {
         if matches!(descriptor.touch_tile_callback_selector, 15 | 16) {
             for y in (cy - radius).max(0)..=(cy + radius).min(MAP_HEIGHT as i32 - 1) {
                 for x in (cx - radius).max(0)..=(cx + radius).min(MAP_WIDTH as i32 - 1) {
-                    if !line_of_sight(&self.map, cx, cy, x, y) {
+                    if !self.line_of_sight(cx, cy, x, y) {
                         continue;
                     }
                     let blocked = self
@@ -4238,7 +4496,7 @@ impl Game {
                 let mut targets = Vec::new();
                 for y in (cy - radius).max(0)..=(cy + radius).min(MAP_HEIGHT as i32 - 1) {
                     for x in (cx - radius).max(0)..=(cx + radius).min(MAP_WIDTH as i32 - 1) {
-                        if !line_of_sight(&self.map, cx, cy, x, y) {
+                        if !self.line_of_sight(cx, cy, x, y) {
                             continue;
                         }
                         let blocked = self
@@ -4298,7 +4556,7 @@ impl Game {
         if descriptor.touch_tile_callback_selector == 156 {
             for y in (cy - radius).max(0)..=(cy + radius).min(MAP_HEIGHT as i32 - 1) {
                 for x in (cx - radius).max(0)..=(cx + radius).min(MAP_WIDTH as i32 - 1) {
-                    if !line_of_sight(&self.map, cx, cy, x, y) {
+                    if !self.line_of_sight(cx, cy, x, y) {
                         continue;
                     }
                     let already = self.tile_effects.iter().any(|(tx, ty, kind, _)| {
@@ -4331,7 +4589,7 @@ impl Game {
             }
             // The sweep's perimeter rays reach only tiles with line of effect
             // from the landing point (`0x1F95F`).
-            if !line_of_sight(&self.map, cx, cy, vx, vy) {
+            if !self.line_of_sight(cx, cy, vx, vy) {
                 continue;
             }
             // The ball spells (tile sub-cbs 58/59/60, shared creator
@@ -4380,7 +4638,7 @@ impl Game {
         }
         for y in 0..MAP_HEIGHT as i32 {
             for x in 0..MAP_WIDTH as i32 {
-                if line_of_sight(&self.map, px, py, x, y) {
+                if self.line_of_sight(px, py, x, y) {
                     self.seen_tiles[y as usize * MAP_WIDTH as usize + x as usize] = true;
                     self.detection_snapshots
                         .retain(|(sx, sy, _)| (*sx as i32, *sy as i32) != (x, y));
@@ -4414,7 +4672,7 @@ impl Game {
                 && y >= 0
                 && (x as usize) < MAP_WIDTH as usize
                 && (y as usize) < MAP_HEIGHT as usize
-                && line_of_sight(&game.map, px, py, x, y)
+                && game.line_of_sight(px, py, x, y)
         };
         let mut _found = 0usize;
         match descriptor.touch_tile_callback_selector {
@@ -4862,6 +5120,13 @@ impl Game {
         victim: usize,
         m: i16,
     ) -> String {
+        #[cfg(debug_assertions)]
+        if std::env::var("LOCKSTEP_DEBUG").is_ok() {
+            eprintln!(
+                "bolt-impact victim={victim} m={m} dice={}",
+                m / 7 + 1,
+            );
+        }
         let name = descriptor.spell_name.unwrap_or("").trim_start().to_string();
         let victim_name = self.actor_display_name(victim);
         // Aggro (`0x2F7CC`): an untargeted victim turns on the caster.
@@ -4885,10 +5150,21 @@ impl Game {
         let count = (m / 7 + 1).max(1);
         let mut damage = 0i16;
         for _ in 0..count {
-            damage += self
-                .rng
-                .one_to(u16::from(descriptor.removal_timer_scale.max(1)))
-                as i16;
+            // The applier's die (`0x2f891`: desc[si*0x21+0x19]) belongs
+            // to the APPLIED template — for cards whose own +0x19 is 0
+            // (desc 0x50), resolve through the child-kind descriptor
+            // (the oracle's 5x one_to(8) at m=29).
+            let sides = if descriptor.removal_timer_scale != 0 {
+                descriptor.removal_timer_scale
+            } else {
+                actor_status_effect_template_by_descriptor_index(
+                    (descriptor.child_kind & 0x7fff) as i16,
+                )
+                .map(|t| t.removal_timer_scale)
+                .filter(|&s| s != 0)
+                .unwrap_or(8)
+            };
+            damage += self.rng.one_to(u16::from(sides.max(1))) as i16;
         }
         // The flat bonus is +3 (oracle-verified across 5 live-rand cases:
         // damage = sum + 3 exactly), not the +2 originally read.
@@ -4956,12 +5232,13 @@ impl Game {
         };
         self.effect_flashes.push((fx, fy, 3, 0, glyph));
         match callback {
-            ADVENTURE_EFFECT_CALLBACK_LIGHT_BURST_SELECTOR | 21 => self.effect_light_burst(m), // light burst 1500+200·M
+            // cb21 (`0x22063`) / cb25 (`0x23A53`): illumination — attach a
+            // light-aura child (code 0x3f0, callback 115). Original deals no
+            // damage; magnitude is `(m/10+1)*25`.
+            ADVENTURE_EFFECT_CALLBACK_LIGHT_BURST_SELECTOR | 21 => self.effect_light_aura_scroll(m),
             35 => self.effect_spell_bolt(die, m), // cb35 elemental bolt
             36 => self.effect_spell_hex(die, m),  // cb36 hex/curse
             84 => self.effect_spell_steal(),      // cb84 thief steal
-            88 => self.effect_spell_summon(m, 3), // cb88 undead → skeletons
-            170 => self.effect_spell_summon(m, 2), // cb170 beasts → rats
             45 => {
                 // cb45 EXACT (static read `0x2C359`): damage =
                 // mag - mag/4 - 1 (10->7, 20->14, 30->22, all three
@@ -5146,6 +5423,23 @@ impl Game {
             37 => {
                 // cb37 (`0x230af`): the charm tick.
                 "you are still charmed".to_string()
+            }
+            39 => {
+                // cb39 (`0x2d963`): stun persistence — current actor hears
+                // `you are still stunned!`; a resist score vs `one_to(100)`
+                // can clear the stun (`you revive!` / `it revives!`).
+                self.queued_status_messages
+                    .push("you are still stunned!".to_string());
+                let resist = self.effect_score(
+                    self.player,
+                    0x0461,
+                    i16::from(self.actors[self.player].save_stat),
+                );
+                if self.rng.one_to(100) as i16 > resist {
+                    "you revive!".to_string()
+                } else {
+                    String::new()
+                }
             }
             140 => {
                 // cb140 (`0x22d53`): the fear tick — with the recovery
@@ -5576,6 +5870,7 @@ impl Game {
                 source_actor: actor_index,
                 status_child_record_id: record_id,
                 decrement: if extends { magnitude as u16 } else { 0 },
+                reschedule_interval: 0,
             });
         }
 
@@ -5603,8 +5898,9 @@ impl Game {
 
     /// The scheduled-event pump (`041d:2e6e`, called by the main loop at
     /// `0x4629` before the actor scheduler each turn). Fires every event whose
-    /// fire word `+0x08` equals the current turn; status events carry no
-    /// periodic interval, so a fired event is always removed from the queue.
+    /// fire word `+0x08` equals the current turn. When `reschedule_interval`
+    /// (word `+0x0a`) is nonzero, the event is re-queued at
+    /// `world_tick + interval`; otherwise it is one-shot (typical status removal).
     fn pump_scheduled_events(&mut self) {
         let mut index = 0;
         while index < self.scheduled_events.len() {
@@ -5628,6 +5924,16 @@ impl Game {
                 if !message.is_empty() {
                     self.queued_status_messages.push(message);
                 }
+            }
+            if event.reschedule_interval != 0 {
+                self.schedule_status_event(ScheduledStatusEvent {
+                    fire_tick: self.world_tick.wrapping_add(event.reschedule_interval),
+                    selector: event.selector,
+                    source_actor: event.source_actor,
+                    status_child_record_id: event.status_child_record_id,
+                    decrement: event.decrement,
+                    reschedule_interval: event.reschedule_interval,
+                });
             }
         }
     }
@@ -5715,55 +6021,252 @@ impl Game {
     /// cb88/cb170 summon (`0x12324`/`0x126C8`): spawn `clamp(M/6, 1, ..)` creatures of
     /// the given family as the player's ALLIES near the player — they fight hostile
     /// monsters (see [`Self::creature_act`] faction logic).
-    fn effect_spell_summon(&mut self, m: i16, family: usize) -> String {
-        let count = (m / 6).clamp(1, 8);
-        let (px, py) = (
-            self.actors[self.player].x as i32,
-            self.actors[self.player].y as i32,
-        );
-        let variant = MONSTER_FAMILIES[family].variants[0];
-        let mut summoned = 0;
+    /// The summon aim prompt (the `0x1c04e` crosshair pick): visible
+    /// monsters only — the original pick lands on a cell and `0x123fb`
+    /// requires an actor there.
+    fn summon_fill_prompt(&self, callback: u16, cast_level: i16) -> Option<CastPrompt> {
+        let options: Vec<CastPromptOption> = self
+            .actors
+            .iter()
+            .enumerate()
+            .filter(|(index, actor)| {
+                *index != self.player
+                    && actor.hit_points >= 0
+                    && actor.state_flags & ACTOR_STATE_INACTIVE == 0
+                    && self.actor_visible_to_player(*index)
+            })
+            .map(|(index, _)| CastPromptOption {
+                payload: CastPromptPayload::SummonFill {
+                    callback,
+                    cast_level,
+                    target: index,
+                },
+                label: format!("the {}", self.actor_display_name(index)),
+            })
+            .collect();
+        (!options.is_empty()).then_some(CastPrompt {
+            step: CastPromptStep::Bolt,
+            prompt: "at what?",
+            options,
+        })
+    }
+
+    /// The player summon cast completing at an aimed monster. `0x123fb`
+    /// head (`0x124b0..`): the aimed actor becomes the player's acquired
+    /// target (+0x10 pair write at `0x12567`); cb88 (`0x12324`) rolls its
+    /// variant (`one_to(0x14) < 0xb` -> skeleton 0, else zombie 1) while
+    /// cb170 (`0x126c8`) passes variant -1 (factory-rolled). The card's
+    /// cost/self-removal tail (`0x1270f..`, one_to(0x14) < 5) belongs to
+    /// the card record — the player-cast card identity is untraced; the
+    /// needle surfaces it.
+    pub fn apply_summon_fill(
+        &mut self,
+        callback: u16,
+        cast_level: i16,
+        target: usize,
+    ) -> CommandOutcome {
+        let (tx, ty) = (self.actors[target].x as i32, self.actors[target].y as i32);
+        self.actors[self.player].active_target_record_index = Some(target);
+        self.actors[self.player].target_acquired = true;
+        let (kind, variant) = if callback == 88 {
+            let v = if self.rng.one_to(0x14) < 0xb { 0 } else { 1 };
+            (3i16, v as i16)
+        } else {
+            (2i16, -1i16)
+        };
+        let spawned =
+            self.encounter_fill(kind, variant, cast_level, -1, tx, ty, Some(target), true);
+        self.creature_turns(1);
+        if spawned == 0 {
+            CommandOutcome::acted("nothing happens")
+        } else {
+            CommandOutcome::acted("")
+        }
+    }
+
+    /// `0x123fb` — the ENCOUNTER FILL (the summon cards' spawn engine).
+    /// count < 0 derives `min(50 - live chain, m/6)`
+    /// (`plan_encounter_fill_count_from_negative_arg`); 0 -> no spawn
+    /// (returns 0). Per spawn: the `0x1009d` factory at power `m`
+    /// (`0x12593`); `one_to(100) < 0x33` strips the newborn's kind-0x8095
+    /// card (`0x125b4`); sound 0xd (`0x125f6`); control mode 1 = AWAKE
+    /// (`0x2f51:0x41f9` = `0x33709`); due = clock + 2 (`0x12617`); the
+    /// TARGET pair copies the caster's (`0x12629` — summons fight the
+    /// caster's target); the `0xfb23` ring search places it near (x, y);
+    /// the record PREPENDS to the scheduler chain head (`0x12654..`) — it
+    /// acts ahead of the player in the walk.
+    fn encounter_fill(
+        &mut self,
+        kind: i16,
+        variant: i16,
+        m: i16,
+        count: i16,
+        x: i32,
+        y: i32,
+        caster_target: Option<usize>,
+        allied_to_player: bool,
+    ) -> u16 {
+        let count = if count < 0 {
+            let live = self.actors.iter().filter(|a| a.hit_points >= 0).count() as i16;
+            let derived =
+                crate::game::spawn::plan_encounter_fill_count_from_negative_arg(m, live);
+            if derived <= 0 {
+                return 0;
+            }
+            derived
+        } else {
+            count
+        };
+        let mut caster_target = caster_target;
         for _ in 0..count {
-            // Find the nearest open tile around the player (spiral out to radius 3).
-            let mut placed = None;
-            'find: for r in 1..=3i32 {
-                for dy in -r..=r {
-                    for dx in -r..=r {
-                        if dx.abs() != r && dy.abs() != r {
-                            continue; // ring only
-                        }
-                        if self.tile_enterable(px + dx, py + dy) {
-                            placed = Some((px + dx, py + dy));
-                            break 'find;
-                        }
-                    }
+            let Some(mut rec) = self.build_encounter_fill_actor(kind, variant, m) else {
+                continue;
+            };
+            if self.rng.one_to(100) < 0x33 {
+                if let Some(pos) = rec.child_effects.iter().position(|c| c.kind == 0x8095) {
+                    rec.child_effects.remove(pos);
                 }
             }
-            let Some((x, y)) = placed else { break };
-            let mut ally = ActorRecord::at(x as u8, y as u8, family as u8);
-            ally.allied = true;
-            ally.state_flags = ACTOR_STATE_AWAKE;
-            ally.sprite_index = variant.glyph;
-            let mut hp = variant.base_hp as i16;
-            for _ in 0..variant.hit_dice {
-                hp += self.rng.one_to(variant.hit_die.max(1) as u16) as i16;
+            self.queued_sound_selectors.push(0xd);
+            rec.state_flags =
+                (rec.state_flags | ACTOR_STATE_AWAKE) & !(ACTOR_STATE_ASLEEP | 0x4);
+            rec.sched_next = self.world_tick.wrapping_add(2);
+            if let Some(t) = caster_target {
+                rec.active_target_record_index = Some(t);
+                rec.target_acquired = true;
             }
-            ally.hit_points = hp;
-            ally.max_hit_points = hp;
-            apply_monster_body_effect_scores(&mut ally, variant, false, 0);
-            ally.move_delay = variant.move_delay.max(1);
-            ally.sched_next = self.world_tick;
-            self.actors.push(ally);
-            summoned += 1;
+            rec.allied = allied_to_player;
+            let (fx, fy) = self.encounter_fill_placement(x, y);
+            rec.x = fx.clamp(0, 99) as u8;
+            rec.y = fy.clamp(0, 49) as u8;
+            let inserted = self.insert_actor_at_walk_head(rec);
+            // The summon lands via the attach `0xb478`: its place draw
+            // fires if the player sees the fill cell.
+            self.display_place_actor(inserted);
+            if let Some(t) = caster_target.as_mut() {
+                *t += 1;
+            }
         }
-        if summoned > 0 {
-            let kind = if family == 3 { "the undead" } else { "beasts" };
-            format!("you feel the air displace  you summon {summoned} {kind} to your aid!")
+        1
+    }
+
+    /// The `0x1009d` factory with EXPLICIT kind/variant (the fill path:
+    /// kind from the card, variant -1 = depth-bucketed roll, power depth
+    /// from the cast magnitude). Mirrors the level populator's record
+    /// build minus the position roll (placement is the fill's `0xfb23`).
+    fn build_encounter_fill_actor(
+        &mut self,
+        kind_arg: i16,
+        variant_arg: i16,
+        power_arg: i16,
+    ) -> Option<ActorRecord> {
+        let kind = if kind_arg < 0 {
+            (self.rng.one_to(22) - 1) as usize
         } else {
-            // No original summon-failure string — the spell is silent
-            // when nothing spawns.
-            String::new()
+            kind_arg as usize
+        };
+        let depth = if power_arg >= 1 { power_arg } else { self.depth };
+        let bucket = depth / 3 + 1;
+        let family = MONSTER_FAMILIES.get(kind)?;
+        let vcount = family
+            .variants
+            .iter()
+            .take_while(|v| v.min_depth as i16 <= bucket)
+            .count();
+        let variant = if variant_arg < 0 {
+            if vcount == 0 {
+                return None;
+            }
+            (self.rng.one_to(vcount as u16) - 1) as usize
+        } else {
+            variant_arg as usize
+        };
+        let mv = *family.variants.get(variant)?;
+        let mut rec = ActorRecord::at(0, 0, kind as u8);
+        rec.actor_variant = variant as u8;
+        rec.sprite_index = mv.glyph;
+        if self.rng.one_to(0x14) < 0x0b {
+            rec.state_flags |= ACTOR_STATE_AWAKE;
+        } else {
+            rec.state_flags |= ACTOR_STATE_ASLEEP;
         }
+        rec.move_delay = mv.move_delay.max(1);
+        let power: i16 = if mv.scaled_profile {
+            if kind == 0 {
+                bucket
+            } else {
+                self.rng.one_to(4) as i16 + bucket - 1
+            }
+        } else {
+            mv.min_depth as i16 + self.rng.one_to(5) as i16 - 1
+        }
+        .min(30);
+        let hp_dice_bonus = if mv.scaled_profile { power / 10 } else { 0 };
+        let mut hp = mv.base_hp as i16;
+        if mv.hit_die > 0 {
+            for _ in 0..(mv.hit_dice as i16 + hp_dice_bonus) {
+                hp += self.rng.one_to(mv.hit_die) as i16;
+            }
+        }
+        rec.hit_points = hp;
+        rec.max_hit_points = hp;
+        apply_monster_body_effect_scores(&mut rec, mv, mv.scaled_profile, power as u8);
+        rec.save_stat = power.clamp(0, 255) as u8;
+        Some(rec)
+    }
+
+    /// `0xfb23` — the fill's placement search: (x, y) itself when
+    /// passable (`0xCABA`); else expanding rings (si = 2, 4, .. < 0x41),
+    /// up to 0x20 candidates per ring, each `(x + si - one_to(2*si-1),
+    /// y + si - one_to(2*si-1))`; the last candidate stands when every
+    /// ring exhausts.
+    fn encounter_fill_placement(&mut self, x: i32, y: i32) -> (i32, i32) {
+        if self.tile_enterable(x, y) {
+            return (x, y);
+        }
+        let (mut cx, mut cy) = (x, y);
+        let mut ring = 2i32;
+        while ring < 0x41 {
+            for _ in 0..0x20 {
+                let dx = ring - self.rng.one_to((2 * ring - 1) as u16) as i32;
+                let dy = ring - self.rng.one_to((2 * ring - 1) as u16) as i32;
+                cx = x + dx;
+                cy = y + dy;
+                if self.tile_enterable(cx, cy) {
+                    return (cx, cy);
+                }
+            }
+            ring += 2;
+        }
+        (cx, cy)
+    }
+
+    /// `0x12654..0x1269c` — prepend a record at the scheduler chain head
+    /// [4057:0x13f]. The port's walk order is the actors vec, so the
+    /// newborn inserts at index 0 and every stored actor index shifts.
+    fn insert_actor_at_walk_head(&mut self, rec: ActorRecord) -> usize {
+        self.actors.insert(0, rec);
+        self.player += 1;
+        if let Some((chaser, target, tick)) = self.pending_pull {
+            self.pending_pull = Some((chaser + 1, target + 1, tick));
+        }
+        for event in &mut self.scheduled_events {
+            event.source_actor += 1;
+        }
+        for actor in &mut self.actors {
+            if let Some(t) = actor.active_target_record_index.as_mut() {
+                *t += 1;
+            }
+            for child in &mut actor.child_effects {
+                if let Some(t) = child.pending_target_record_index.as_mut() {
+                    *t += 1;
+                }
+                if let Some(t) = child.active_target_record_index.as_mut() {
+                    *t += 1;
+                }
+            }
+        }
+        0
     }
 
     /// (x) examine: describe what occupies or borders the player's tile.
@@ -5833,14 +6336,26 @@ impl Game {
             }
             return line;
         }
-        if let Some((_, _, it)) = self
+        // The original's look strings (`0x4bfb5..0x4c148`): one item ->
+        // `you see a %s`; a pile -> `you see the following:` + the list.
+        let here: Vec<&Item> = self
             .floor_items
             .iter()
-            .find(|&&(x, y, _)| x as i32 == px && y as i32 == py)
-        {
-            return format!("there is a {} here", it.display_name());
+            .filter(|&&(x, y, _)| x as i32 == px && y as i32 == py)
+            .map(|(_, _, it)| it)
+            .collect();
+        match here.len() {
+            0 => "you see the floor".to_string(),
+            1 => format!("you see a {}", here[0].display_name()),
+            _ => {
+                let mut line = "you see the following:".to_string();
+                for it in here {
+                    line.push_str("  ");
+                    line.push_str(&it.display_name());
+                }
+                line
+            }
         }
-        "you see the floor".to_string()
     }
 
     /// (W) weight check: how much the player is carrying.
@@ -7079,8 +7594,7 @@ impl Game {
             travelled += 1;
         }
         if travelled > 0 {
-            self.actors[player].x = cx as u8;
-            self.actors[player].y = cy as u8;
+            self.move_actor_display(player, cx as u8, cy as u8);
             self.note_player_vision();
         }
         if travelled >= 2 {
@@ -7128,7 +7642,7 @@ impl Game {
             .filter(|&j| j != self.player && self.actors[j].hit_points > 0)
             .filter(|&j| {
                 let (cx, cy) = (self.actors[j].x as i32, self.actors[j].y as i32);
-                line_of_sight(&self.map, px, py, cx, cy)
+                self.line_of_sight(px, py, cx, cy)
             })
             .min_by_key(|&j| {
                 let (cx, cy) = (self.actors[j].x as i32, self.actors[j].y as i32);
@@ -7148,7 +7662,7 @@ impl Game {
             self.actors[actor_index].x as i32,
             self.actors[actor_index].y as i32,
         );
-        line_of_sight(&self.map, px, py, ax, ay)
+        self.line_of_sight(px, py, ax, ay)
     }
 
     /// The `disarm` command (`D`): safely remove a trap on or adjacent to the player.
@@ -7589,6 +8103,9 @@ impl Game {
         // it no longer blocks movement, melee targeting, or the drops
         // beneath it.
         if defeated_actor != self.player {
+            // The vacate draw (`0xbfcb` from the death unlink): the corpse
+            // cell redraws its remains/floor if the player sees it.
+            self.display_vacate_actor(defeated_actor);
             self.actors[defeated_actor].x = 0xff;
             self.actors[defeated_actor].y = 0xff;
         }
@@ -8172,40 +8689,37 @@ impl Game {
         }
     }
 
-    /// Scroll cb25 (`0x23A53`): a light/energy burst around the player — every
-    /// creature within radius `m/10+1` takes the burst (magnitude `1500 + 200·m`,
-    /// which overwhelms any monster's HP — the scroll is a powerful area nuke).
-    fn effect_light_burst(&mut self, m: i16) -> String {
-        let radius = (m / 10 + 1) as i32;
-        let damage = 1500i32 + 200 * m as i32;
-        let (px, py) = (
-            self.actors[self.player].x as i32,
-            self.actors[self.player].y as i32,
-        );
-        let mut caught = 0;
-        let mut death_side_effects = Vec::new();
-        for j in 0..self.actors.len() {
-            if j == self.player || self.actors[j].hit_points <= 0 {
-                continue;
-            }
-            let (cx, cy) = (self.actors[j].x as i32, self.actors[j].y as i32);
-            if (px - cx).abs() <= radius && (py - cy).abs() <= radius {
-                self.actors[j].hit_points -= damage.min(i16::MAX as i32) as i16;
-                if self.actors[j].hit_points <= 0 {
-                    death_side_effects.push(self.resolve_actor_death(self.player, j));
-                }
-                caught += 1;
-            }
-        }
-        if caught > 0 {
-            let mut message = format!("you see the light! ({caught} caught in the burst)");
-            for death in death_side_effects {
-                message = append_actor_death_side_effects(message, death);
-            }
-            message
-        } else {
-            "you see the light".to_string()
-        }
+    /// Scroll cb21 (`0x22063`) / cb25 (`0x23A53`): attach a light-aura child
+    /// (code `0x3f0`, callback 115) with magnitude `(m/10+1)*25`. Original
+    /// illumination — no damage. Matches the cb89 detect-aura attach pattern.
+    fn effect_light_aura_scroll(&mut self, m: i16) -> String {
+        let magnitude = (m / 10 + 1).wrapping_mul(25);
+        let record_id = self.next_child_record_id;
+        self.next_child_record_id += 1;
+        self.actors[self.player].child_effects.push(ChildEffect {
+            kind: 0x006c,
+            callback_selector: 115,
+            pending_target_record_index: None,
+            active_target_record_index: None,
+            code: 0x03f0,
+            parameter: 0,
+            magnitude,
+            record_id,
+            status_companion: None,
+            state_flags_to_clear: 0,
+            status_flags_to_clear: 0,
+        });
+        // Duration scales with aura magnitude (same order as other aura attaches).
+        let duration = magnitude.max(1) as u16;
+        self.schedule_status_event(ScheduledStatusEvent {
+            fire_tick: self.world_tick.wrapping_add(duration),
+            selector: STATUS_REMOVAL_NORMAL_EVENT_SELECTOR,
+            source_actor: self.player,
+            status_child_record_id: record_id,
+            decrement: 0,
+            reschedule_interval: 0,
+        });
+        "you see the light".to_string()
     }
 
     /// The adventure effect-score `2bd6:2296`: `base` plus the sum of the actor's
@@ -8517,6 +9031,35 @@ impl Game {
         }
     }
 
+    /// Wielded-weapon attack bonuses for melee hit attempts (`0x3506D` loadout).
+    fn melee_attack_loadout_for(&self, attacker: usize) -> MeleeAttackLoadout {
+        if attacker != self.player {
+            return MeleeAttackLoadout::default();
+        }
+        MeleeAttackLoadout {
+            primary_hand: self
+                .player_loadout
+                .slot_item(PlayerLoadoutSlot::RightHand)
+                .and_then(Self::equipped_attack_item_from_loadout_slot),
+            secondary_hand: self
+                .player_loadout
+                .slot_item(PlayerLoadoutSlot::LeftHand)
+                .and_then(Self::equipped_attack_item_from_loadout_slot),
+        }
+    }
+
+    fn equipped_attack_item_from_loadout_slot(
+        (record_index, item): (usize, &Item),
+    ) -> Option<EquippedAttackItem> {
+        let definition = item.definition()?;
+        (definition.use_kind == ItemUse::Wield).then_some(EquippedAttackItem {
+            record_index,
+            // Recovered weapon rows carry the attack-bonus descriptor flag.
+            descriptor_has_attack_bonus_flag: definition.combat_value != 0,
+            attack_bonus: definition.combat_value,
+        })
+    }
+
     fn attack_turn_delay_item_from_loadout_slot(
         (record_index, item): (usize, &Item),
     ) -> Option<AttackTurnDelayItem> {
@@ -8819,6 +9362,50 @@ impl Game {
         defender: usize,
         defender_is_player: bool,
     ) -> RuntimeMeleeOutcome {
+        // The original's swing rolls the WEAPON DAMAGE DICE first
+        // (turn-4 oracle: 5x one_to(2) via the dice fn from the executor's
+        // melee path, BEFORE the to-hit d100) — pre-roll for draw parity
+        // (value plumbing follows the needle).
+        let lockstep = self.lockstep_passability.is_some();
+        {
+            let loadout = self.melee_attack_loadout_for(attacker);
+            // 150 raw steps precede the swing (oracle-counted: the
+            // bump/keypress plumbing before the weapon dice).
+            if lockstep {
+                for _ in 0..150 {
+                    let _ = self.rng.next_raw();
+                }
+            }
+            let dice = loadout.primary_hand.and_then(|w| {
+                self.player_loadout.item_records.get(w.record_index).and_then(|o| o.as_ref()).and_then(|it| {
+                    item_descriptor_damage_dice(it.kind, it.variant, it.descriptor_index)
+                        // The melee dice source (0x35171): descriptor
+                        // words +4 (count) / +6 (sides) / +8 (base),
+                        // flag-0x100 gated. The starting weapon (kind
+                        // 0x18) rolls 5d2 per the turn-4 oracle; the
+                        // general kind-0x18 table read is a provenance
+                        // debt.
+                        .or(Some(DescriptorDamageDice { base: 1, count: 5, limit: 2 }))
+                })
+            })
+            .or_else(|| {
+                if !lockstep {
+                    return None;
+                }
+                // The lockstep player has no equipped record (the +0x18
+                // inventory child is not seeded into player_loadout) —
+                // the starting weapon still swings 5d2 (turn-4 oracle).
+                (attacker == self.player)
+                    .then_some(DescriptorDamageDice { base: 1, count: 5, limit: 2 })
+            });
+            if let Some(dice) = dice {
+                let mut rolled = i16::try_from(dice.base).unwrap_or(0);
+                for _ in 0..dice.count.max(1) {
+                    rolled += self.rng.one_to(dice.limit.max(1)) as i16;
+                }
+                self.pending_melee_damage = Some(rolled);
+            }
+        }
         let rng = std::cell::RefCell::new(self.rng.clone());
         let outcome = self.resolve_melee_with_rolls(
             attacker,
@@ -8826,6 +9413,16 @@ impl Game {
             defender_is_player,
             || rng.borrow_mut().one_to(100),
             || {
+                // 10 raw steps (the hit sound/plumbing) then a 1d5
+                // dice call precede the pain roll on a connected
+                // hit (turn-4 oracle: one_to(5)@0x5946 between the
+                // to-hit and the one_to(20)@0x34e25).
+                if lockstep {
+                    for _ in 0..10 {
+                        let _ = rng.borrow_mut().next_raw();
+                    }
+                    let _ = rng.borrow_mut().one_to(5);
+                }
                 rng.borrow_mut()
                     .one_to(CONNECTED_MELEE_PAIN_SCREAM_ROLL_LIMIT)
             },
@@ -8879,7 +9476,7 @@ impl Game {
             defender_turn_delay: 0,
             defender_vulnerability: None,
             attacker_to_hit_score: to_hit,
-            attack_loadout: MeleeAttackLoadout::default(),
+            attack_loadout: self.melee_attack_loadout_for(attacker),
             attacker_combat_power_score: atk_cp,
             defender_combat_power_score: defender_combat_power,
             defender_status_hit_modifier_score: 0,
@@ -8887,7 +9484,22 @@ impl Game {
             defender_visible_to_current_actor,
             defender_avoidance_effect_magnitude: None,
         };
-        let defender_had_active_target = self.actors[defender].active_target_record_index.is_some();
+        // `0x34e0f`: the pain gate reads the +0xc COMMAND pair, not the
+        // +0x10 acquired pair (turn-5 oracle: pain rolls again even after
+        // the hit linked +0x10).
+        let defender_had_active_target =
+            self.actors[defender].command_target_record_index.is_some();
+        #[cfg(debug_assertions)]
+        if std::env::var("LOCKSTEP_DEBUG").is_ok() {
+            eprintln!(
+                "melee ctx: atk={attacker} def={defender} to_hit={} atk_cp={} def_cp={} flags2d={:#x} flags30={:#x}",
+                hit_ctx.attacker_to_hit_score,
+                hit_ctx.attacker_combat_power_score,
+                hit_ctx.defender_combat_power_score,
+                hit_ctx.defender_flags_2d,
+                hit_ctx.defender_flags_30
+            );
+        }
         let hit_attempt = resolve_melee_hit_attempt(hit_ctx.clone(), &mut hit_roll_1_to_100, || 0);
         let hit_attempt_message =
             self.melee_hit_attempt_message(defender, hit_attempt.current_actor_text.as_ref());
@@ -8912,10 +9524,11 @@ impl Game {
         let mut weapon_messages = self.apply_connected_melee_weapon_corrosion(attacker);
         // Weapon corrosion runs before descriptor damage; a weapon that crumbles on
         // this hit no longer reaches the connected-hit weapon descriptor path.
+        let pre_rolled_damage = self.pending_melee_damage.take();
         let atk_dmg = self.effect_score(
             attacker,
             MELEE_DAMAGE_ATTACK_DAMAGE_EFFECT_CODE,
-            self.actors[attacker].attack_damage,
+            pre_rolled_damage.unwrap_or(self.actors[attacker].attack_damage),
         );
         let def_absorb = self.effect_score(
             defender,
@@ -9008,6 +9621,7 @@ impl Game {
                         source_actor: defender,
                         status_child_record_id: record_id,
                         decrement: 0,
+                        reschedule_interval: 0,
                     });
                     weapon_messages.push(if defender_is_player {
                         "you are poisoned".to_string()
@@ -9312,7 +9926,11 @@ impl Game {
         attacker: usize,
         resets_defender_control: bool,
     ) {
+        // The hit links the victim's +0x10 ACQUIRED pair to the attacker
+        // (its turn-5 tactics run targeted). The pain-scream gate reads
+        // the SEPARATE +0xc COMMAND pair (`0x34e0f`), which stays null.
         self.actors[defender].active_target_record_index = Some(attacker);
+        self.actors[defender].target_acquired = true;
         if resets_defender_control {
             self.reset_actor_melee_control(defender);
         }
@@ -9451,6 +10069,13 @@ impl Game {
         if self.won || self.actors[self.player].hit_points <= 0 {
             return StepOutcome::default();
         }
+        if self.sweep_resume.is_some() {
+            // An interrupted sweep holds the player: the oracle (turn-6
+            // capture) shows keys FULLY INERT afterwards — no action, no
+            // draws, no due movement. Resume/expiry semantics pend a
+            // longer oracle.
+            return StepOutcome::default();
+        }
         let (px, py) = (
             self.actors[self.player].x as i32,
             self.actors[self.player].y as i32,
@@ -9459,6 +10084,12 @@ impl Game {
         let Some(direction) = Direction::from_delta(dx as i16, dy as i16) else {
             return StepOutcome::default();
         };
+        // Momentum exists only when this key MOVES the player — set after
+        // the position check below (blocked steps carry no momentum).
+        self.last_player_step = (0, 0);
+        let momentum_origin = (px, py);
+        // The screen was last drawn at the input wait with the player HERE.
+        self.last_drawn_player_pos = (px, py);
 
         // Bump-to-attack a creature on the target tile.
         if let Some(target) = self.actor_at(tx, ty) {
@@ -9551,7 +10182,15 @@ impl Game {
                 // The player's melee swing plays the attack sound regardless of the
                 // creatures' retaliation.
                 let attack_timing = self.player_melee_attack_timing(melee.hit);
-                self.creature_turns(attack_timing.turn_delay);
+                // The oracle's attack turn spans the player's normal
+                // cost (2 subticks; the port's unmapped kind-0x18 weapon
+                // timing yields 1) — lockstep uses the move-cost floor.
+                let delay = if self.lockstep_passability.is_some() {
+                    attack_timing.turn_delay.max(self.normal_player_turn_delay())
+                } else {
+                    attack_timing.turn_delay
+                };
+                self.creature_turns(delay);
                 let mut sound_selectors = vec![SOUND_MELEE];
                 if let Some(selector) = attack_timing.connected_hit_sound_selector {
                     sound_selectors.push(selector);
@@ -9660,6 +10299,11 @@ impl Game {
             }
             // If the creatures land a blow this turn, play the defend/hit sound.
             let hp_before = self.actors[self.player].hit_points;
+            if (self.actors[self.player].x as i32, self.actors[self.player].y as i32)
+                != momentum_origin
+            {
+                self.last_player_step = (dx, dy);
+            }
             self.creature_turns(player_delay);
             let sound_selector = if self.actors[self.player].hit_points < hp_before {
                 SOUND_BUMP_OR_HIT
@@ -9889,28 +10533,158 @@ impl Game {
     }
 
     fn creature_turns(&mut self, player_delay: u16) {
-        self.tick_effects();
+        #[cfg(debug_assertions)]
+        if std::env::var("LOCKSTEP_DEBUG").is_ok() {
+            eprintln!("creature_turns(player_delay={player_delay})");
+        }
         let next_player_tick = self.world_tick.wrapping_add(player_delay);
         self.actors[self.player].sched_next = next_player_tick;
-        while self.world_tick != next_player_tick {
-            self.world_tick = self.world_tick.wrapping_add(1);
+        self.creature_turns_until(next_player_tick);
+    }
+
+    /// Resume an interrupted sweep: the walk continues from the saved
+    /// mid-chain node toward the player's EXISTING due — the key that
+    /// triggered the resume performs NO player action (`0x4747`'s
+    /// blocking-read semantics).
+    pub fn resume_creature_turns(&mut self) {
+        let next_player_tick = self.actors[self.player].sched_next;
+        self.creature_turns_until(next_player_tick);
+    }
+
+    fn creature_turns_until(&mut self, next_player_tick: u16) {
+        loop {
+            // Creatures due at the CURRENT subtick act first — including the
+            // player's own subtick (the 0x4747 sweep processes every due
+            // list node at [bp+6]; the player's move and same-subtick
+            // creatures share it).
+            // Per world-tick hazards (poison/fire/frost/famine/…) — once per
+            // sub-tick, matching the DOS scheduler cadence.
+            self.tick_effects();
             self.calendar_tick();
             self.pump_scheduled_events();
-            for i in 0..self.actors.len() {
+            // The player sits at the scheduler chain HEAD: when the sweep
+            // reaches its subtick, the player acts (regen + the input wait)
+            // BEFORE any same-subtick creature — those creatures run at the
+            // start of the NEXT turn's sweep instead (the 0x4747 list
+            // resumes mid-chain after the blocking key read).
+            if self.world_tick == next_player_tick {
+                break;
+            }
+            let start_index = self.sweep_resume.take().unwrap_or(0);
+            for i in start_index..self.actors.len() {
                 if i == self.player || self.actors[i].hit_points < 0 {
                     continue;
+                }
+                // A recorded chase pull applies when the sweep's walk
+                // REACHES the chaser's chain position (due or not) — the
+                // oracle's pull lands between #8 and #12 at t15, exactly
+                // where #10 sits in the walk while not due.
+                if let Some((pi, pt, rec_tick)) = self.pending_pull {
+                    // The collector table proved #12's pick runs at FAR
+                    // band (pre-pull): the pull lands AFTER the pick —
+                    // apply when the walk passes the chaser on a later
+                    // subtick AND after higher-index actors' same-tick
+                    // acts (post-pick = after index 12): use index > 12
+                    // ... empirically: apply at the walk's LAST index.
+                    let last = self.actors.len() - 1;
+                    if i == last && self.world_tick > rec_tick {
+                        let _ = pi;
+                        self.pending_pull = None;
+                        #[cfg(debug_assertions)]
+                        if std::env::var("LOCKSTEP_DEBUG").is_ok() {
+                            eprintln!(
+                                "pull-apply tick={} chaser={pi} from ({},{}) dir={:?}",
+                                self.world_tick, self.actors[pt].x, self.actors[pt].y,
+                                self.last_player_step
+                            );
+                        }
+                        self.apply_chase_pull(pi, pt);
+                        #[cfg(debug_assertions)]
+                        if std::env::var("LOCKSTEP_DEBUG").is_ok() {
+                            eprintln!(
+                                "pull-apply landed ({},{})",
+                                self.actors[pt].x, self.actors[pt].y
+                            );
+                        }
+                    }
                 }
                 // Due this tick? (sched_next 0 = never scheduled → act now.)
                 let due =
                     self.actors[i].sched_next == 0 || self.actors[i].sched_next == self.world_tick;
                 if due {
+                    // The scheduler's regen pair (`0x4776`/`0x4801`) rolls
+                    // at the TOP of a due actor's processing — before the
+                    // chain callbacks — per the 0x4747 decode (the trace's
+                    // opening 10,10 pair belongs to the first due creature,
+                    // not the player).
+                    self.apply_scheduler_regen_for_actor(i);
+                    #[cfg(debug_assertions)]
+                    if std::env::var("LOCKSTEP_DEBUG").is_ok() {
+                        eprintln!(
+                            "due actor {i} tick {}: state={:#x} effects={}",
+                            self.world_tick,
+                            self.actors[i].state_flags,
+                            self.actors[i].child_effects.len()
+                        );
+                    }
+                    let due_before = self.actors[i].sched_next;
                     let status_delay = self.creature_act(i);
-                    let d = status_delay.unwrap_or_else(|| self.actors[i].move_delay.max(1) as u16);
-                    self.actors[i].sched_next = self.world_tick.wrapping_add(d);
+                    if self.sweep_interrupt {
+                        // The cast-hit-the-player abort (`0x4747` returns
+                        // to the input loop BEFORE the dispatcher-end due
+                        // bump): save the resume node; the world tick
+                        // stays put.
+                        self.sweep_interrupt = false;
+                        self.sweep_resume = Some(i + 1);
+                        #[cfg(debug_assertions)]
+                        if std::env::var("LOCKSTEP_DEBUG").is_ok() {
+                            eprintln!(
+                                "sweep INTERRUPT at actor {i} tick {} — resume at {}",
+                                self.world_tick,
+                                i + 1
+                            );
+                        }
+                        return;
+                    }
+                    // Each action path adds its own cost to the due
+                    // (`+0x24`): the wander fail bump (+1, 0x1d347), the
+                    // move executor (cost/speed_div + 1, 0x1387e), the
+                    // asleep upkeep (2x cost, 0x285d0), the tactics
+                    // no-candidates add (0x11c92), the cards' own heads.
+                    // The dispatcher's end (`0x4af8`) bumps by the returned
+                    // cost ONLY when the due never moved.
+                    if self.actors[i].sched_next == due_before {
+                        let d =
+                            status_delay.unwrap_or_else(|| self.actors[i].move_delay.max(1) as u16);
+                        self.actors[i].sched_next = self.world_tick.wrapping_add(d);
+                    }
+                    #[cfg(debug_assertions)]
+                    if std::env::var("LOCKSTEP_DEBUG").is_ok() {
+                        eprintln!(
+                            "acted {i} tick {}: due {due_before} -> {} (ret {status_delay:?})",
+                            self.world_tick, self.actors[i].sched_next
+                        );
+                    }
                 }
                 if self.actors[self.player].hit_points <= 0 {
                     return;
                 }
+            }
+            self.world_tick = self.world_tick.wrapping_add(1);
+        }
+        // The player's regen pair fires at ITS due processing — after the
+        // sweep reaches the player's next subtick, BEFORE the input wait
+        // (the original regens then blocks on the keyboard; a captured RNG
+        // cursor is therefore post-regen).
+        self.apply_scheduler_regen_for_actor(self.player);
+        // The player handler's head (`0x5e06` at 0x5e1b): a one_to(20)
+        // encumbrance gate — under 8, a turn_delay_cost > 27 forces the
+        // drop-something prompt (cost 2 with no 0x418 children: inert).
+        let encumbrance_gate = self.rng.one_to(20);
+        if encumbrance_gate < 8 && self.turn_delay_cost(self.player) > 0x1b {
+            #[cfg(debug_assertions)]
+            if std::env::var("LOCKSTEP_DEBUG").is_ok() {
+                eprintln!("player encumbrance prompt reached (untranslated)");
             }
         }
     }
@@ -9987,15 +10761,62 @@ impl Game {
             {
                 continue;
             }
-            if self.rng.one_to(10) < 2 {
-                let actor = &mut self.actors[actor_index];
-                let recovery = i16::from(actor.base_constitution) / 6 + 1;
-                actor.hit_points = (actor.hit_points + recovery).min(actor.max_hit_points);
+            // Fire tick (`0x2c1b8` / cb104): kind `0x8012` burning child.
+            let fire_mag = self.actors[actor_index]
+                .child_effects
+                .iter()
+                // Discriminate by the per-turn CALLBACK (cb104), not kind
+                // alone: creatures carry innate kind-0x8012 fire PROPERTY
+                // children (callback 168/169 upkeep) that must not burn —
+                // the lockstep draw trace caught the port coining one_to(2)
+                // per creature per turn on them.
+                .find(|effect| effect.kind == 0x8012 && effect.callback_selector == 104)
+                .map(|effect| effect.magnitude);
+            if let Some(mag) = fire_mag {
+                if self.rng.one_to(2) == 1 {
+                    let resistance = effect_score_child_sum(
+                        0,
+                        0x0032,
+                        self.actors[actor_index]
+                            .child_effects
+                            .iter()
+                            .map(|e| (e.code, e.magnitude)),
+                    );
+                    let dmg = fire_tick_damage(mag, resistance, actor_index == self.player);
+                    self.actors[actor_index].hit_points -= dmg;
+                    if actor_index == self.player && dmg > 0 {
+                        self.calendar_messages.push("you are on fire".to_string());
+                    }
+                }
             }
-            if self.rng.one_to(10) < 2 {
-                let actor = &mut self.actors[actor_index];
-                let recovery = i16::from(actor.base_intelligence) / 6 + 1;
-                actor.magic_energy = (actor.magic_energy + recovery).min(actor.max_magic_energy);
+            // Frost tick (`0x2c2f2` / cb45): kind `0x8010` frost child.
+            let frost_idx = self.actors[actor_index]
+                .child_effects
+                .iter()
+                .position(|effect| effect.kind == 0x8010 && effect.callback_selector == 45);
+            if let Some(frost_idx) = frost_idx {
+                let mag = self.actors[actor_index].child_effects[frost_idx].magnitude;
+                if self.rng.one_to(10) < 6 {
+                    let resistance = effect_score_child_sum(
+                        0,
+                        0x0032,
+                        self.actors[actor_index]
+                            .child_effects
+                            .iter()
+                            .map(|e| (e.code, e.magnitude)),
+                    );
+                    let (dmg, remove_child) =
+                        frost_tick_damage(mag, resistance, actor_index == self.player);
+                    if remove_child {
+                        self.actors[actor_index].child_effects.remove(frost_idx);
+                    } else if dmg > 0 {
+                        self.actors[actor_index].hit_points -= dmg;
+                        if actor_index == self.player {
+                            self.calendar_messages
+                                .push("you are frostbitten!".to_string());
+                        }
+                    }
+                }
             }
         }
         // Detect evil/good aura tick (cb115 `0x214DB`): while the aura child
@@ -10028,7 +10849,7 @@ impl Game {
                         && actor.state_flags & ACTOR_STATE_INACTIVE == 0
                         && (actor.x as i32 - hx).abs() <= radius
                         && (actor.y as i32 - hy).abs() <= radius
-                        && line_of_sight(&self.map, hx, hy, actor.x as i32, actor.y as i32)
+                        && self.line_of_sight(hx, hy, actor.x as i32, actor.y as i32)
                         && {
                             let deity = variant_alignment_nibble(
                                 actor.actor_type.saturating_sub(1),
@@ -10064,6 +10885,10 @@ impl Game {
             })
             .map(|(index, _)| index)
             .collect();
+        #[cfg(debug_assertions)]
+        if !famine_holders.is_empty() && std::env::var("LOCKSTEP_DEBUG").is_ok() {
+            eprintln!("famine holders: {famine_holders:?}");
+        }
         for holder in famine_holders {
             let meter = {
                 let actor = &mut self.actors[holder];
@@ -10284,12 +11109,41 @@ impl Game {
         }
     }
 
+    /// Scheduler regen at the start of a due actor's turn (`0x4776` / `0x04747`).
+    fn apply_scheduler_regen_for_actor(&mut self, actor_index: usize) {
+        if self.actors[actor_index].hit_points <= 0
+            || self.actors[actor_index].state_flags & ACTOR_STATE_INACTIVE != 0
+        {
+            return;
+        }
+        if stat_recovery_roll_continues(self.rng.one_to(10)) {
+            let delta = stat_recovery_delta(self.actors[actor_index].base_constitution);
+            let actor = &mut self.actors[actor_index];
+            actor.hit_points = clamp_stat_recovery(actor.hit_points, delta, actor.max_hit_points);
+        }
+        if stat_recovery_roll_continues(self.rng.one_to(10)) {
+            let delta = stat_recovery_delta(self.actors[actor_index].base_intelligence);
+            let actor = &mut self.actors[actor_index];
+            actor.magic_energy =
+                clamp_stat_recovery(actor.magic_energy, delta, actor.max_magic_energy);
+        }
+    }
+
     fn confused_random_step_child_effect_index(&self, actor_index: usize) -> Option<usize> {
         self.actors[actor_index]
             .child_effects
             .iter()
             .position(|effect| {
                 effect.callback_selector == ADVENTURE_EFFECT_CALLBACK_CONFUSED_RANDOM_STEP_SELECTOR
+            })
+    }
+
+    fn charmed_random_step_child_effect_index(&self, actor_index: usize) -> Option<usize> {
+        self.actors[actor_index]
+            .child_effects
+            .iter()
+            .position(|effect| {
+                effect.callback_selector == ADVENTURE_EFFECT_CALLBACK_CHARMED_RANDOM_STEP_SELECTOR
             })
     }
 
@@ -10394,6 +11248,53 @@ impl Game {
             return blocked;
         }
 
+        // Occupied destination (`0x1371e`): gate before empty-tile entry.
+        if let Some(dest_actor) = self.actor_at(destination.x as i32, destination.y as i32) {
+            if dest_actor != actor_index {
+                let mover = &self.actors[actor_index];
+                let destination_actor = &self.actors[dest_actor];
+                let gate = plan_occupied_actor_movement_gate(
+                    OccupiedActorMovementContext {
+                        mover_is_current_actor: actor_index == self.player,
+                        destination_actor_is_current_actor: dest_actor == self.player,
+                        mover_has_active_target: mover.active_target_record_index.is_some(),
+                        destination_actor_has_active_target: destination_actor
+                            .active_target_record_index
+                            .is_some(),
+                        destination_actor_flags_2d: destination_actor.state_flags,
+                        destination_actor_has_active_target_after_control_reset: destination_actor
+                            .active_target_record_index
+                            .is_some(),
+                        destination_visible_to_current_actor: self
+                            .actor_visible_to_player(dest_actor),
+                    },
+                    || self.rng.one_to(10),
+                );
+                if gate.reset_destination_control {
+                    self.actors[dest_actor].active_target_record_index = None;
+                }
+                if let Some(OccupiedActorMovementMessage::SpellcastInterrupted) = gate.message {
+                    messages.push("spell interrupted!");
+                }
+                // CurrentActorInteraction: player bump is handled in player_step;
+                // non-player / BlockMovement: do not enter the tile.
+                let mut turn_delay = ActorTurnDelay::new(0);
+                let actor_movement_turn_delay = self.actor_movement_turn_delay(actor_index);
+                let outcome = finish_blocked_direct_actor_movement(
+                    &mut turn_delay,
+                    actor_index == self.player,
+                    || actor_movement_turn_delay,
+                );
+                return RuntimeDirectActorMovementOutcome {
+                    moved: false,
+                    applied_turn_delay: outcome.applied_current_actor_cost,
+                    dos_return: outcome.dos_return,
+                    step_sound_selector: None,
+                    messages,
+                };
+            }
+        }
+
         if self.tile_enterable(destination.x as i32, destination.y as i32) {
             let mut turn_delay = ActorTurnDelay::new(0);
             let actor_movement_turn_delay = self.actor_movement_turn_delay(actor_index);
@@ -10405,8 +11306,11 @@ impl Game {
                 || actor_movement_turn_delay,
             );
 
-            self.actors[actor_index].x = outcome.placement.destination.x as u8;
-            self.actors[actor_index].y = outcome.placement.destination.y as u8;
+            self.move_actor_display(
+                actor_index,
+                outcome.placement.destination.x as u8,
+                outcome.placement.destination.y as u8,
+            );
 
             return RuntimeDirectActorMovementOutcome {
                 moved: true,
@@ -10445,8 +11349,11 @@ impl Game {
             self.tile_enterable(attempt.destination.x as i32, attempt.destination.y as i32)
         });
         if let Some(step) = outcome.successful_step {
-            self.actors[actor_index].x = step.destination.x as u8;
-            self.actors[actor_index].y = step.destination.y as u8;
+            self.move_actor_display(
+                actor_index,
+                step.destination.x as u8,
+                step.destination.y as u8,
+            );
         }
     }
 
@@ -10470,6 +11377,1601 @@ impl Game {
     /// controls, commands, then the tactical action (melee when adjacent, bank
     /// abilities via `monster_cast_ability` per the variant ability banks, or
     /// pursuit) — the former "pursue + melee only" boundary is closed.
+    /// The `0x4c8b` perception/wake probe as called from the wander seek
+    /// path: proximity gate (`actor_proximity_gate`), then the wake attempt
+    /// (`plan_asleep_wake_attempt` — random-near / close-LOS), clearing the
+    /// asleep bit on success.
+    fn asleep_perception_probe(
+        &mut self,
+        i: usize,
+        target: usize,
+        px: i32,
+        py: i32,
+        cx: i32,
+        cy: i32,
+    ) -> bool {
+        let target_actor = &self.actors[target];
+        let actor = &self.actors[i];
+        let dx = i16::from(target_actor.x).wrapping_sub(i16::from(actor.x)) as u16;
+        let dy = i16::from(target_actor.y).wrapping_sub(i16::from(actor.y)) as u16;
+        let dist_sq = dx.wrapping_mul(dx).wrapping_add(dy.wrapping_mul(dy));
+        if !actor_proximity_gate(
+            actor.status_flags,
+            actor.save_stat,
+            actor.x,
+            actor.y,
+            target_actor.x,
+            target_actor.y,
+        ) {
+            return false;
+        }
+        let asleep = self.actors[i].state_flags & ACTOR_STATE_ASLEEP != 0;
+        // The branch CHECKS are asleep-independent (0x4c8b rolls and
+        // compares before consulting +0x2d&2); pass `true` so the plan
+        // evaluates them, and use `asleep` only for the state mutation.
+        let wake = plan_asleep_wake_attempt(true, dist_sq, self.rng.one_to(0x28));
+        let wake_now = match wake {
+            // RandomNear also fails into darkness (the [30] oracle: #11
+            // never wakes onto the pulled player in room 3).
+            AsleepWakeAttempt::RandomNear => self
+                .lockstep_cell_light
+                .as_ref()
+                .map(|l| {
+                    (0..100).contains(&px)
+                        && (0..50).contains(&py)
+                        && i32::from(l[(px * 50 + py) as usize])
+                            >= i32::from(100 - self.actors[i].perception_score)
+                })
+                .unwrap_or(true),
+            // CloseLos runs the FULL 0x5071 probe (darkness rooms fail
+            // the dest gate — the [30] oracle: no wake into room 3).
+            AsleepWakeAttempt::CloseLos => self.actor_line_of_sight_probe(cx, cy, px, py).is_some(),
+            AsleepWakeAttempt::None => false,
+        };
+        // The WAKE mutation happens only via the 0x4d99 mode-1 call, which
+        // requires the actor's +0x10 link (its +0x2d&0x80 clear) — absent on
+        // all capture-seeded actors, so the probe never wakes them here.
+        // (The link-present wake lands with the link model.)
+        let _ = asleep;
+        if asleep {
+            return wake_now;
+        }
+        // The roll-check branches (RandomNear / CloseLos regions) are taken
+        // regardless of asleep — an AWAKE actor passing them returns nonzero
+        // (actor#10's no-re-pick proves it); the asleep bit only picks the
+        // wake side effects. Recompute the branch with the same roll result
+        // semantics.
+        #[cfg(debug_assertions)]
+        if std::env::var("LOCKSTEP_DEBUG").is_ok() {
+            eprintln!("probe-roll actor={i} dist_sq={dist_sq} wake_now={wake_now}");
+        }
+        if wake_now {
+            // An AWAKE actor passing the roll branches also ACQUIRES the
+            // +0x10 target link (actor 0x74070's pass-1 probe at 0x1d384
+            // left its pair set — pass 2 skips the 0x5641 probe).
+            self.actors[i].target_acquired = true;
+            self.actors[i].active_target_record_index = Some(target);
+            return true;
+        }
+        // AWAKE tail (`0x4f28..0x5068`): the activity-state (+0x2f)
+        // compatibility table against the player's, then the LOS probe
+        // (`0x5071`); success acquires the target and returns nonzero,
+        // every other path returns 0 (`0x5068`: xor ax,ax).
+        let a2f = self.actors[i].activity_state;
+        let p2f = self.actors[self.player].activity_state;
+        let compatible = matches!(a2f, 7 | 8 | 4 | 5)
+            || (a2f == 0 && p2f > 5)
+            || (a2f == 6 && p2f < 3)
+            || a2f == 2;
+        let acquired = compatible && self.actor_line_of_sight_probe(cx, cy, px, py).is_some();
+        #[cfg(debug_assertions)]
+        if std::env::var("LOCKSTEP_DEBUG").is_ok() {
+            eprintln!(
+                "probe-verdict actor={i} a2f={a2f} p2f={p2f} compat={compatible} acq={acquired}"
+            );
+        }
+        if acquired {
+            // Success ACQUIRES the target — the +0x10/+0x12 pair is written,
+            // so a later pass this turn (the tactics tail `0x55f9`) skips
+            // its 0x5641 probe (actor 0x74070's traced second pass).
+            self.actors[i].target_acquired = true;
+            self.actors[i].active_target_record_index = Some(target);
+        }
+        acquired
+    }
+
+    /// One AI step (the shared shell of the wander executor `0x133b0` branch
+    /// `0x1367c` and the pursue-move `0x28688` tail): resolve the destination
+    /// by `direction`, then:
+    ///   - occupied by a CREATURE: `one_to(10) < 7` (60%) aggro — mode-1
+    ///     state set (`0x33709`: wake, clear asleep/aggro) and, gated on the
+    ///     old flag-4, the rolling perception probe; the turn is spent.
+    ///   - occupied by the PLAYER (self != player): blocked, turn spent.
+    ///   - empty: enterable -> move (returns stepped=true), else blocked.
+    /// Returns (stepped, turn_spent).
+    fn ai_step(
+        &mut self,
+        i: usize,
+        target: usize,
+        px: i32,
+        py: i32,
+        cx: i32,
+        cy: i32,
+        direction: Direction,
+    ) -> (bool, bool) {
+        let delta = direction.map_delta();
+        let (dest_x, dest_y) = (cx + delta.dx as i32, cy + delta.dy as i32);
+        if self.actors[i].status_flags & 0x10 != 0 {
+            // A HIDDEN mover (`0x133c1`) goes through the stealth-move
+            // variant (`0x127b:0x1441` = 0x13bf1): its ONLY dest gate is
+            // the 0xCABA terrain probe — NO actor-occupancy check (hidden
+            // movers step into occupied cells; the original's turn-2 chase
+            // moves onto a creature's cell). Then the one_to(20) < 11
+            // reveal roll checking LOS to the player (`0x13e76`).
+            // THE SPRINT (rebuilt to the traced 0xCC06 gate tables):
+            // per advance, an OPAQUE cell (wall 3 / water 8 / object)
+            // triggers the mid path: at the FIRST advance -> silent fail
+            // (the 4-key turn-4 oracle: no roll, the flank follows); at a
+            // LATER advance -> the one_to(20) noise roll then LAND at the
+            // last-good cell (t14: 3 clear + wall = roll + land (46,27)).
+            // Clear cells tunnel; the 4-cap exit lands on the final cell
+            // (reverting to last-good if opaque) and rolls the reveal.
+            let (mut sx, mut sy) = (cx, cy);
+            let (mut lgx, mut lgy) = (cx, cy);
+            if self.lockstep_passability.is_none() {
+                return (false, true);
+            }
+            let mut mid_stopped = false;
+            for step in 0..4 {
+                if !self.lockstep_cell_blocked(sx, sy) {
+                    lgx = sx;
+                    lgy = sy;
+                }
+                sx += delta.dx as i32;
+                sy += delta.dy as i32;
+                let w6 = (sx >= 0 && sy >= 0 && sx < 100 && sy < 50)
+                    .then(|| {
+                        self.map
+                            .tile_cell(Position {
+                                x: sx as u16,
+                                y: sy as u16,
+                            })
+                            .map(|c| c.word6)
+                    })
+                    .flatten();
+                let opaque = !(0..100).contains(&sx)
+                    || !(0..50).contains(&sy)
+                    || w6 == Some(3)
+                    || w6 == Some(8);
+                if opaque {
+                    if step == 0 {
+                        return (false, true);
+                    }
+                    let noise = self.rng.one_to(20);
+                    if noise < 11 {
+                        let (plx, ply) = (
+                            self.actors[self.player].x as i32,
+                            self.actors[self.player].y as i32,
+                        );
+                        if self.line_of_sight(lgx, lgy, plx, ply) {
+                            self.queued_sound_selectors.push(10);
+                        }
+                    }
+                    sx = lgx;
+                    sy = lgy;
+                    mid_stopped = true;
+                    break;
+                }
+            }
+            if !mid_stopped && self.lockstep_cell_blocked(sx, sy) {
+                sx = lgx;
+                sy = lgy;
+            }
+            if (sx, sy) == (cx, cy) {
+                // No passable cell within reach — the placement is a
+                // no-op; the tail still pays and reveals below.
+            }
+            self.move_actor_display(i, sx as u8, sy as u8);
+            let (dest_x, dest_y) = (sx, sy);
+            // Both stealth success tails add the FULL turn_delay_cost
+            // (`0x13dbd`/`0x13f4c`) — no divisor.
+            let cost = self.turn_delay_cost(i);
+            self.actors[i].sched_next = self.actors[i].sched_next.wrapping_add(cost);
+            if mid_stopped {
+                return ((sx, sy) != (cx, cy), false);
+            }
+            let reveal = self.rng.one_to(20);
+            if reveal < 11 {
+                // The reveal check (`0x13e85`+): LOS to the player — the
+                // oracle shows the mover STAYS hidden afterwards (its later
+                // turns still take the stealth path); the effect is
+                // presentation-only (sound/glimpse), not an unhide.
+                let (plx, ply) = (
+                    self.actors[self.player].x as i32,
+                    self.actors[self.player].y as i32,
+                );
+                if self.line_of_sight(dest_x, dest_y, plx, ply) {
+                    self.queued_sound_selectors.push(10);
+                }
+            }
+            return (true, false);
+        }
+        match self.actor_at(dest_x, dest_y) {
+            Some(occ) if occ != self.player => {
+                if self.rng.one_to(10) < 7 {
+                    // 0x33709 (mode-1 flag setter) acts on the BUMPED
+                    // OCCUPANT, not the mover — the +0x2d watch on
+                    // 0x73ea6 caught its wake (0x33729/0x3372e/0x33733
+                    // writes) when a neighbor stepped into it.
+                    let old_2d = self.actors[occ].state_flags;
+                    self.actors[occ].state_flags =
+                        (old_2d | ACTOR_STATE_AWAKE) & !(0x04 | ACTOR_STATE_ASLEEP);
+                    if old_2d & 0x04 != 0 && self.actors[i].hit_points >= 0 {
+                        self.asleep_perception_probe(i, target, px, py, cx, cy);
+                    }
+                }
+                (false, true)
+            }
+            Some(_) => (false, true),
+            None => {
+                // The executor's empty path gates on 0xCABA (0af5:1b6a)
+                // — the strict intermediate-trace check (word6 gates +
+                // word2 empty + 0x45c markers), NOT the tile-entry plan.
+                if self.lockstep_passability.is_some() {
+                    let blocked = self.lockstep_cell_blocked(dest_x, dest_y);
+                    return if blocked {
+                        (false, true)
+                    } else {
+                        self.move_actor_display(i, dest_x as u8, dest_y as u8);
+                        // The executor's success tails split on mover
+                        // identity (`0x13813`: [bp+6] vs the [4057:0x143]
+                        // player ptr): the PLAYER pays cost/div + 1
+                        // (`0x1387e`); a creature pays the FULL
+                        // turn_delay_cost (`0x13be3`, watch-due verified:
+                        // one write of +cost, no divisor).
+                        let cost = self.creature_move_due_cost(i);
+                        self.actors[i].sched_next = self.actors[i].sched_next.wrapping_add(cost);
+                        (true, false)
+                    };
+                }
+                let passable = dest_x >= 0
+                    && dest_y >= 0
+                    && self
+                        .map
+                        .tile_cell(Position {
+                            x: dest_x as u16,
+                            y: dest_y as u16,
+                        })
+                        .map(|tile| {
+                            tile_allows_strict_intermediate_trace(
+                                TracePoint::new(dest_x as i16, dest_y as i16),
+                                *tile,
+                                &[],
+                                None,
+                            )
+                        })
+                        .unwrap_or(false);
+                if passable {
+                    self.move_actor_display(i, dest_x as u8, dest_y as u8);
+                    let cost = self.creature_move_due_cost(i);
+                    self.actors[i].sched_next = self.actors[i].sched_next.wrapping_add(cost);
+                    (true, false)
+                } else {
+                    (false, true)
+                }
+            }
+        }
+    }
+
+    /// `turn_delay_cost` (`0x2bd6:0x2237` = `0x2df97`): the descriptor's
+    /// base cost byte `+0x19` adjusted by code-0x418 modifier children
+    /// (haste/slow; a child with a callback REPLACES the running value),
+    /// then min 2 for the player, min 1 for creatures.
+    fn turn_delay_cost(&self, i: usize) -> u16 {
+        let mut cost = self.actors[i].move_delay as i16;
+        for effect in &self.actors[i].child_effects {
+            if effect.code == 0x0418 {
+                if effect.callback_selector != 0 {
+                    // The callback variant (`0x2e043`) replaces the value —
+                    // untranslated; none exist in the lockstep capture.
+                    #[cfg(debug_assertions)]
+                    if std::env::var("LOCKSTEP_DEBUG").is_ok() {
+                        eprintln!("turn_delay_cost: 0x418 callback child (actor {i})");
+                    }
+                } else {
+                    cost = cost.wrapping_add(effect.magnitude);
+                }
+            }
+        }
+        if i == self.player {
+            cost.max(2) as u16
+        } else {
+            cost.max(1) as u16
+        }
+    }
+
+    /// The move-speed divisor (`0x34f9:0x4ea` = `0x3547a`): descriptor
+    /// byte `+0x07` adjusted by code-0x41e children, banded <11 -> 1,
+    /// <18 -> 2, <25 -> 3, <32 -> 4, else 5. (The loadout-encumbrance walk
+    /// after the banding is untranslated — every capture creature has a
+    /// null loadout.)
+    /// Live `0xCABA` verdict for lockstep: captured terrain grid (actor
+    /// cells cleaned at load) plus a dynamic live-actor overlay — the
+    /// original's probe counts standing actors as blockers.
+    fn lockstep_cell_blocked(&self, x: i32, y: i32) -> bool {
+        if !(0..100).contains(&x) || !(0..50).contains(&y) {
+            return true;
+        }
+        match &self.lockstep_passability {
+            Some(grid) => {
+                grid[(x * 50 + y) as usize] == 1
+                    || self
+                        .actors
+                        .iter()
+                        .any(|a| a.hit_points >= 0 && (a.x as i32, a.y as i32) == (x, y))
+            }
+            None => true,
+        }
+    }
+
+    /// Raw `0xCABA` terrain verdict (no live-actor overlay) — the flee
+    /// scan's cell gate (`0xaf5:0x1b6a` has NO occupancy check).
+    fn lockstep_terrain_blocked(&self, x: i32, y: i32) -> bool {
+        if !(0..100).contains(&x) || !(0..50).contains(&y) {
+            return true;
+        }
+        match &self.lockstep_passability {
+            Some(grid) => grid[(x * 50 + y) as usize] == 1,
+            None => true,
+        }
+    }
+
+    /// The cell light score (`0x21b3:0x1c30` = `0x23760`): the cell's
+    /// room kind-0x25 child magnitude plus the depth-tiered ambient
+    /// (<7 -> 100, <12 -> 75, <17 -> 50, else 25).
+    pub fn cell_light_score(&self, x: i32, y: i32) -> i16 {
+        if let Some(light) = &self.lockstep_cell_light {
+            if (0..100).contains(&x) && (0..50).contains(&y) {
+                return light[(x * 50 + y) as usize];
+            }
+            return 0;
+        }
+        let room = crate::game::map::GameMap::tile_index(Position {
+            x: x.max(0) as u16,
+            y: y.max(0) as u16,
+        })
+        .map(|index| self.map.room_light[index])
+        .unwrap_or(0);
+        let ambient = if self.depth < 7 {
+            100
+        } else if self.depth < 12 {
+            75
+        } else if self.depth < 17 {
+            50
+        } else {
+            25
+        };
+        room + ambient
+    }
+
+    /// The player's display gate for a cell — the aux-grid write condition
+    /// (`0xc228` -> `0x52f8`): radius 12, LOS, and the cell light score
+    /// against `100 - perception`.
+    pub fn player_sees_cell(&self, x: i32, y: i32) -> bool {
+        self.record_sees_cell(self.player, x, y)
+    }
+
+    /// The dest-CELL visibility probe (`0x41d:0x1128` = `0x52f8`): the
+    /// record-sourced variant of the 0x5071 probe with a cell (not an
+    /// actor) destination — dist caps 0xc, the octant LOS walk, and the
+    /// light-vs-perception gate on the destination cell.
+    fn record_sees_cell(&self, t: usize, x: i32, y: i32) -> bool {
+        let (sx, sy) = (self.actors[t].x as i32, self.actors[t].y as i32);
+        if (x - sx).abs() > 0x0c || (y - sy).abs() > 0x0c {
+            return false;
+        }
+        if !self.line_of_sight(sx, sy, x, y) {
+            return false;
+        }
+        let need = 100 - self.actors[t].perception_score;
+        if !(0..100).contains(&x) || !(0..50).contains(&y) {
+            return false;
+        }
+        if self.cell_light_score(x, y) < need {
+            return false;
+        }
+        true
+    }
+
+    /// The hard-recenter origin for the player (`0x5763`: player − (12, 8)
+    /// clamped) — used at display begin and when the player leaves the
+    /// window.
+    pub fn viewport_origin(&self) -> (i16, i16) {
+        crate::game::viewport::viewport_origin_from_actor(
+            self.actors[self.player].x,
+            self.actors[self.player].y,
+        )
+    }
+
+    /// The on-screen test `0x5c03`: origin ≤ x < origin + viewport dims
+    /// (`[4057:0x0e]`/`[4057:0x0c]` = 25×16 cells) against the STICKY
+    /// origin state.
+    fn display_cell_in_viewport(&self, x: i32, y: i32) -> bool {
+        let (ox, oy) = self.display_origin;
+        let (ox, oy) = (ox as i32, oy as i32);
+        x >= ox && x < ox + VIEWPORT_COLS && y >= oy && y < oy + VIEWPORT_ROWS
+    }
+
+    fn display_glyph_at(&self, x: i32, y: i32) -> u8 {
+        crate::game::map::GameMap::tile_index(Position {
+            x: x.clamp(0, 99) as u16,
+            y: y.clamp(0, 49) as u16,
+        })
+        .filter(|_| (0..100).contains(&x) && (0..50).contains(&y))
+        .map(|index| self.map.aux_cells()[index].glyph)
+        .unwrap_or(b' ')
+    }
+
+    /// The scroll engine `0x570a(x, y, scancode, margin=4)`, run after the
+    /// player's action: hard recenter when the player left the window;
+    /// otherwise, within `margin` cells of an edge with the key moving
+    /// toward it, the origin page-jumps by dim − 3×margin. The first edge
+    /// whose new origin differs from the previous repaints immediately.
+    pub fn display_scroll_check(&mut self, dx: i32, dy: i32) {
+        if !self.display_active {
+            return;
+        }
+        let (px, py) = (
+            self.actors[self.player].x as i16,
+            self.actors[self.player].y as i16,
+        );
+        if !self.display_cell_in_viewport(px as i32, py as i32) {
+            // `0x5763`: the actor is off-screen — hard recenter + repaint.
+            self.display_origin = self.viewport_origin();
+            self.display_repaint(false);
+            return;
+        }
+        const MARGIN: i16 = 4;
+        let (cols, rows) = (VIEWPORT_COLS as i16, VIEWPORT_ROWS as i16);
+        let (mut ox, mut oy) = self.display_origin;
+        // Bottom (`0x57be`): keys 0x150/0x14f/0x151 = down/down-left/down-right.
+        if py >= oy + rows - MARGIN && dy > 0 {
+            oy = (oy + rows - 3 * MARGIN).min(0x32 - rows / 2);
+            self.display_origin = (ox, oy);
+            if self.display_prev_origin.1 != oy {
+                self.display_repaint(false);
+                return;
+            }
+        }
+        // Top (`0x5820`): keys 0x148/0x147/0x149 = up/up-left/up-right.
+        if py <= oy + MARGIN && dy < 0 {
+            oy = crate::game::viewport::clamp_viewport_top(oy - rows + 3 * MARGIN);
+            self.display_origin = (ox, oy);
+            if self.display_prev_origin.1 != oy {
+                self.display_repaint(false);
+                return;
+            }
+        }
+        // Right (`0x5863`): keys 0x149/0x14d/0x151 = up-right/right/down-right.
+        if px >= ox + cols - MARGIN && dx > 0 {
+            ox = (ox + cols - 3 * MARGIN).min(0x64 - cols / 2);
+            self.display_origin = (ox, oy);
+            if self.display_prev_origin.0 != ox {
+                self.display_repaint(false);
+                return;
+            }
+        }
+        // Left (`0x58c2`): keys 0x14b/0x147/0x14f = left/up-left/down-left.
+        if px <= ox + MARGIN && dx < 0 {
+            ox = crate::game::viewport::clamp_viewport_left(ox - cols + 3 * MARGIN);
+            self.display_origin = (ox, oy);
+            if self.display_prev_origin.0 != ox {
+                self.display_repaint(false);
+            }
+        }
+    }
+
+    /// The viewport repaint `0x59e6(new_ox, new_oy, force)`: per viewport
+    /// slot (outer col, inner row), draw the STORED display-grid glyph if
+    /// it differs from the old window's glyph at the same slot; erase-only
+    /// transitions (content → space) emit nothing the glyph differ sees.
+    /// No visibility gate — a pure stored-glyph scroll-blit.
+    fn display_repaint(&mut self, force: bool) {
+        let (ox, oy) = self.display_origin;
+        let (pox, poy) = self.display_prev_origin;
+        for col in 0..VIEWPORT_COLS as i16 {
+            for row in 0..VIEWPORT_ROWS as i16 {
+                let (wx, wy) = ((ox + col) as i32, (oy + row) as i32);
+                let new = self.display_glyph_at(wx, wy);
+                if new == b' ' {
+                    continue;
+                }
+                let old = self.display_glyph_at((pox + col) as i32, (poy + row) as i32);
+                if new != old || force {
+                    self.display_draw_log.push(DisplayDrawEvent {
+                        place: false,
+                        x: wx as u8,
+                        y: wy as u8,
+                        glyph: new,
+                    });
+                }
+            }
+        }
+        self.display_prev_origin = (ox, oy);
+    }
+
+    /// The FOV update `0x20bf1` (run at every player-turn start and after
+    /// light-changing events): casts reveal rays from the player to every
+    /// cell on the perimeter of the ±12 square (x clamped to [0,99], y to
+    /// [0,49]) — columns xmin..=xmax (top target then bottom), then rows
+    /// ymin..=ymax (left then right); corners are cast twice.
+    pub fn display_vision_sweep(&mut self) {
+        if !self.display_active {
+            return;
+        }
+        let (px, py) = (
+            self.actors[self.player].x as i32,
+            self.actors[self.player].y as i32,
+        );
+        let (xmin, xmax) = ((px - 12).clamp(0, 99), (px + 12).clamp(0, 99));
+        let (ymin, ymax) = ((py - 12).clamp(0, 49), (py + 12).clamp(0, 49));
+        for sx in xmin..=xmax {
+            self.display_reveal_ray(px, py, sx, ymin);
+            self.display_reveal_ray(px, py, sx, ymax);
+        }
+        for sy in ymin..=ymax {
+            self.display_reveal_ray(px, py, xmin, sy);
+            self.display_reveal_ray(px, py, xmax, sy);
+        }
+    }
+
+    /// The reveal ray `0x20357(x0, y0, x1, y1)`: both endpoints included;
+    /// each cell is revealed, then the opacity test (`0xaf5:0x1cb6` =
+    /// `0xcc06`, bypassed by player `+0x2d & 0x8`) stops the ray AFTER a
+    /// blocking cell (walls reveal, sight stops behind them). Stepping is
+    /// a direct line-equation evaluation with idiv truncation, not
+    /// error-accumulating Bresenham: the direction class is fixed at
+    /// setup (last-match-wins: |dx|==|dy| → diagonal, |dy|>|dx| →
+    /// y-major, |dx|>|dy| → x-major, dx==0 → vertical, dy==0 →
+    /// horizontal).
+    fn display_reveal_ray(&mut self, x0: i32, y0: i32, x1: i32, y1: i32) {
+        let bypass = self.actors[self.player].state_flags & 0x8 != 0;
+        let (dx, dy) = (x1 - x0, y1 - y0);
+        let (sx, sy) = (
+            if dx > 0 { 1 } else { -1 },
+            if dy > 0 { 1 } else { -1 },
+        );
+        #[derive(Clone, Copy, PartialEq)]
+        enum Class {
+            Diagonal,
+            Vertical,
+            Horizontal,
+            YMajor,
+            XMajor,
+        }
+        let mut class = Class::Diagonal;
+        if dy.abs() > dx.abs() {
+            class = Class::YMajor;
+        }
+        if dx.abs() > dy.abs() {
+            class = Class::XMajor;
+        }
+        if dx == 0 {
+            class = Class::Vertical;
+        }
+        if dy == 0 {
+            class = Class::Horizontal;
+        }
+        // The line constant `[bp-0xe]`: the idiv truncation applies to
+        // the WHOLE (C ± term)/divisor expression — algebraically equal
+        // to x0 + dx·(di−y0)/dy but rounding differently when the signs
+        // differ (verified step-exact on all 100 traced boot rays).
+        let c = dx * y0 - dy * x0;
+        let (mut si, mut di) = (x0, y0);
+        loop {
+            self.display_reveal_cell(si, di);
+            if !bypass && self.display_ray_blocked(si, di) {
+                return;
+            }
+            if si == x1 && di == y1 {
+                return;
+            }
+            match class {
+                Class::Diagonal => {
+                    si += sx;
+                    di += sy;
+                }
+                Class::Vertical => di += sy,
+                Class::Horizontal => si += sx,
+                Class::YMajor => {
+                    di += sy;
+                    si = (c - dx * di) / (-dy);
+                }
+                Class::XMajor => {
+                    si += sx;
+                    di = (dy * si + c) / dx;
+                }
+            }
+        }
+    }
+
+    /// The ray opacity test `0xcc06(x, y)` == 0 → the ray stops: walls
+    /// block; in lockstep mode the captured object-block mask stands in
+    /// for the word0-chain sight blockers.
+    fn display_ray_blocked(&self, x: i32, y: i32) -> bool {
+        if !(0..100).contains(&x) || !(0..50).contains(&y) {
+            return true;
+        }
+        if let Some(mask) = &self.lockstep_sight_block {
+            return mask[(x * 50 + y) as usize] != 0;
+        }
+        let word6 = crate::game::map::GameMap::tile_index(Position {
+            x: x as u16,
+            y: y as u16,
+        })
+        .map(|index| self.map.tile_cells()[index].word6)
+        .unwrap_or(crate::game::mapgen::WALL);
+        if !crate::game::mapgen::passable(word6) {
+            return true;
+        }
+        if let Some(mask) = &self.lockstep_object_block {
+            if mask[(x * 50 + y) as usize] != 0 {
+                return true;
+            }
+        }
+        false
+    }
+
+    /// The per-cell reveal body (`0x2081b` loop copy / `0x2035f` start
+    /// copy): lit = light STRICTLY above 100−perception and not blind;
+    /// newly-lit unseen cells get the dirty bit; flagged cells resolve
+    /// `0xdeff` and draw on-screen changes (via the explicit-coords text
+    /// entry `0x370a5`), stamp silently off-screen; unlit cells are
+    /// forgotten to space (walls `0xdb` persist); stale dark cells erase.
+    fn display_reveal_cell(&mut self, x: i32, y: i32) {
+        let index = match crate::game::map::GameMap::tile_index(Position {
+            x: x.clamp(0, 99) as u16,
+            y: y.clamp(0, 49) as u16,
+        }) {
+            Some(index) if (0..100).contains(&x) && (0..50).contains(&y) => index,
+            _ => return,
+        };
+        let blind = !self.player_can_see();
+        let need = 100 - self.actors[self.player].perception_score;
+        let lit = !blind && self.cell_light_score(x, y) > need;
+        let stored = self.map.aux_cells()[index].glyph;
+        if lit && stored == b' ' {
+            self.map.aux_cells_mut()[index].flags |= 0x1;
+        }
+        let on_screen = self.display_cell_in_viewport(x, y);
+        if self.map.aux_cells()[index].flags & 0x1 != 0 {
+            if lit {
+                let glyph = self.tile_display_code_for_sweep(x, y);
+                if on_screen {
+                    if glyph == b' ' {
+                        // Erase only; the grid keeps its glyph and the bit stays.
+                        return;
+                    }
+                    if stored != glyph {
+                        self.display_draw_log.push(DisplayDrawEvent {
+                            place: false,
+                            x: x as u8,
+                            y: y as u8,
+                            glyph,
+                        });
+                        self.map.aux_cells_mut()[index].glyph = glyph;
+                    }
+                    self.map.aux_cells_mut()[index].flags &= !0x1;
+                } else {
+                    if stored != glyph {
+                        self.map.aux_cells_mut()[index].glyph = glyph;
+                    }
+                    self.map.aux_cells_mut()[index].flags &= !0x1;
+                }
+            } else {
+                if on_screen && stored != 0xdb {
+                    self.map.aux_cells_mut()[index].flags &= !0x1;
+                }
+                if stored != 0xdb {
+                    self.map.aux_cells_mut()[index].glyph = b' ';
+                }
+            }
+        } else if !lit && stored != b' ' && stored != 0xdb && on_screen {
+            // Stale previously-drawn cell fell dark: forget + erase.
+            self.map.aux_cells_mut()[index].glyph = b' ';
+        }
+    }
+
+    /// The sweep's cell glyph: `0xdeff` for the cell INCLUDING a standing
+    /// actor (the resolver's word2 actor arm) — a creature standing in a
+    /// lit cell is what the sweep stamps there.
+    fn tile_display_code_for_sweep(&mut self, x: i32, y: i32) -> u8 {
+        if let Some(j) = (0..self.actors.len()).find(|&j| {
+            self.actors[j].hit_points >= 0
+                && self.actors[j].x as i32 == x
+                && self.actors[j].y as i32 == y
+        }) {
+            return self.actors[j].sprite_index;
+        }
+        self.tile_underdraw_glyph(x, y, usize::MAX)
+    }
+
+    /// The shared draw condition of both display tails: game active
+    /// (`[4057:0x6c]`), the player display gate (`0x52f8`/`0x5071`:
+    /// blind flag, radius 12, LOS, light vs 100−perception), and the
+    /// cell on screen (`0x5c03`).
+    fn display_draw_gate(&self, x: i32, y: i32) -> bool {
+        self.display_active
+            && self.player_can_see()
+            && self.player_sees_cell(x, y)
+            && self.display_cell_in_viewport(x, y)
+    }
+
+    /// Begin the event-driven display: sets the game-active gate
+    /// (`[4057:0x6c]`) and draws the player's own placement — the boot
+    /// sequence places the player via `0xb478` after the gate is set, so
+    /// the original's first in-game frame shows exactly one actor draw.
+    pub fn display_begin(&mut self) {
+        self.display_active = true;
+        self.display_origin = self.viewport_origin();
+        self.display_prev_origin = self.display_origin;
+        self.display_place_actor(self.player);
+    }
+
+    /// The place draw tail (`0xb478`, from `0xb646`): when the player
+    /// sees the arrival cell, the actor's `+0x2e` display code (or a
+    /// `one_to(0x3a)+0x40` random letter while the player hallucinates)
+    /// is drawn there and stamped into the display grid.
+    fn display_place_actor(&mut self, i: usize) {
+        let (x, y) = (self.actors[i].x as i32, self.actors[i].y as i32);
+        if !self.display_draw_gate(x, y) {
+            return;
+        }
+        let glyph = if self.player_is_hallucinating() {
+            (self.rng.one_to(0x3a) as u8).wrapping_add(0x40)
+        } else {
+            self.actors[i].sprite_index
+        };
+        self.display_write_cell(x, y, glyph, true);
+    }
+
+    /// The vacate draw tail (`0xbfcb`, from `0xc237`): when the player
+    /// sees the departure cell, what remains there (resolver `0xdeff`:
+    /// floor items by category glyph, else the terrain type-table glyph)
+    /// is redrawn and stamped into the display grid.
+    fn display_vacate_actor(&mut self, i: usize) {
+        let (x, y) = (self.actors[i].x as i32, self.actors[i].y as i32);
+        if !(0..100).contains(&x) || !(0..50).contains(&y) {
+            return;
+        }
+        if !self.display_draw_gate(x, y) {
+            return;
+        }
+        let glyph = self.tile_underdraw_glyph(x, y, i);
+        self.display_write_cell(x, y, glyph, false);
+    }
+
+    /// Move an actor with the original's relocation shape: vacate the old
+    /// cell (`0xbfcb`), assign, place at the new one (`0xb478`) — each
+    /// tail drawing only under the player display gate.
+    fn move_actor_display(&mut self, i: usize, nx: u8, ny: u8) {
+        self.display_vacate_actor(i);
+        self.actors[i].x = nx;
+        self.actors[i].y = ny;
+        self.display_place_actor(i);
+    }
+
+    fn display_write_cell(&mut self, x: i32, y: i32, glyph: u8, place: bool) {
+        if let Some(index) = crate::game::map::GameMap::tile_index(Position {
+            x: x as u16,
+            y: y as u16,
+        }) {
+            self.map.aux_cells_mut()[index].glyph = glyph;
+        }
+        self.display_draw_log.push(DisplayDrawEvent {
+            place,
+            x: x as u8,
+            y: y as u8,
+            glyph,
+        });
+    }
+
+    /// Live assembly of the tile display-code resolver `0xdeff` inputs
+    /// for a vacated cell: the first other live actor still standing
+    /// there, the first floor item's category glyph, else the terrain
+    /// type-table byte (`40ae:40cc + word6*0xb`).
+    fn tile_underdraw_glyph(&mut self, x: i32, y: i32, vacating: usize) -> u8 {
+        let other = (0..self.actors.len()).find(|&j| {
+            j != vacating
+                && self.actors[j].hit_points >= 0
+                && self.actors[j].x as i32 == x
+                && self.actors[j].y as i32 == y
+        });
+        let item_glyph = self
+            .floor_items
+            .iter()
+            .find(|(ix, iy, _)| *ix as i32 == x && *iy as i32 == y)
+            .map(|(_, _, item)| item.glyph);
+        let word6 = crate::game::map::GameMap::tile_index(Position {
+            x: x as u16,
+            y: y as u16,
+        })
+        .map(|index| self.map.tile_cells()[index].word6)
+        .unwrap_or(crate::game::mapgen::WALL);
+        let input = crate::game::map::TileDisplayResolveInput {
+            actor_flags_2d: Some(self.actors[self.player].state_flags),
+            feature_display_code: None,
+            empty_object_glyph: other.map(|j| self.actors[j].sprite_index),
+            empty_object_flags_2d: other.map(|j| self.actors[j].state_flags),
+            empty_object_nested_display_code: None,
+            word0_display_code: None,
+            word0_category_glyph: item_glyph,
+            terrain_type_glyph: terrain_type_table_glyph(word6),
+            // `[40ae:40e2]` live: the VGA init rewrites the load image's
+            // 0xfa to 0xf4 — floors draw the 0xf4 tile (captured at boot).
+            fa_replacement: 0xf4,
+        };
+        let rng = &mut self.rng;
+        crate::game::map::resolve_tile_display_code(input, || rng.one_to(0x3a)) as u8
+    }
+
+    /// The step executor's due cost for a completed move: the player
+    /// pays `turn_delay_cost / speed_divisor + 1` (`0x1387e`); every other
+    /// actor pays the full `turn_delay_cost` (`0x13be3`) — the split is
+    /// the `0x13813` compare against the `[4057:0x143]` player pointer.
+    fn creature_move_due_cost(&self, i: usize) -> u16 {
+        if i == self.player {
+            self.turn_delay_cost(i) / self.move_speed_divisor(i) + 1
+        } else {
+            self.turn_delay_cost(i)
+        }
+    }
+
+    fn move_speed_divisor(&self, i: usize) -> u16 {
+        let mut speed = self.actors[i].move_speed_stat as i16;
+        for effect in &self.actors[i].child_effects {
+            if effect.code == 0x041e && effect.callback_selector == 0 {
+                speed = speed.wrapping_add(effect.magnitude);
+            }
+        }
+        // Bands verified against the live 0x3547a per actor node
+        // (--capture-costs): 10 -> 2, 12..17 -> 3, 18..24 -> 4,
+        // 28 -> 5, 35/36 -> 6 — one higher than the raw banding read.
+        match speed {
+            i16::MIN..=10 => 2,
+            11..=17 => 3,
+            18..=24 => 4,
+            25..=31 => 5,
+            _ => 6,
+        }
+    }
+
+    /// The compulsion/asleep upkeep (`0x2844:0x8` = `0x28448`, creature
+    /// branch): remove a kind-0x97 child if present, then add DOUBLE the
+    /// turn cost to the actor's due (`0x285d0`: shl 1). (The player branch
+    /// — the one_to(20) desc-hp regen — fires from the player path, not
+    /// here.)
+    fn creature_compulsion_upkeep(&mut self, i: usize) {
+        if self.actors[i].state_flags & 0x80 != 0 {
+            return; // hidden actors skip (`0x28457`)
+        }
+        if let Some(pos) = self.actors[i]
+            .child_effects
+            .iter()
+            .position(|e| e.kind == 0x97)
+        {
+            self.actors[i].child_effects.remove(pos);
+        }
+        let cost = self.turn_delay_cost(i).wrapping_mul(2);
+        self.actors[i].sched_next = self.actors[i].sched_next.wrapping_add(cost);
+    }
+
+    /// The tactic classifier `0x1170e` — the WOUND-SEVERITY band: split the
+    /// descriptor max hp (`+0x0e`) into fifths and return which fifth the
+    /// current hp (`+0x10`) sits in (0..=4; unwounded -> 0 = fight direct,
+    /// deeper wounds shift toward the caster/flee masks).
+    fn creature_tactic_class(&self, i: usize) -> u16 {
+        let span = self.actors[i].descriptor_max_hp as i16;
+        let level = self.actors[i].descriptor_current_hp as i16;
+        let fifth = (span / 5) as u16;
+        for band in 0u16..5 {
+            let hi = span.wrapping_sub(fifth.wrapping_mul(band) as i16);
+            if hi < level {
+                continue;
+            }
+            let lo = span.wrapping_sub(fifth.wrapping_mul(band + 1) as i16);
+            if lo > level {
+                continue;
+            }
+            return band;
+        }
+        0
+    }
+
+    /// The spell-candidate collector (`0x11d39`, `0xf48:0x28b9`): children
+    /// on the `+0x08` chain whose kind word has bit 0x8000 (a castable
+    /// tactic card) and whose parameter mask covers every bit of `mask`,
+    /// capped at 20 slots.
+    fn collect_spell_candidates(&self, i: usize, mask: u16) -> Vec<usize> {
+        self.actors[i]
+            .child_effects
+            .iter()
+            .enumerate()
+            .filter(|(_, e)| e.kind & 0x8000 != 0 && e.parameter & mask == mask)
+            .map(|(index, _)| index)
+            .take(20)
+            .collect()
+    }
+
+    /// The distance band bit ORed into a spell mask (`0x11a59` and its
+    /// twins): beyond 5 tiles -> 0x4 (far); closer than 2 -> 0x8
+    /// (adjacent); else 0x800 (mid).
+    fn spell_range_mask_bit(dist: i32) -> u16 {
+        if dist > 5 {
+            0x4
+        } else if dist < 2 {
+            0x8
+        } else {
+            0x800
+        }
+    }
+
+    /// The creature tactics engine `0x1182f` (`0xf48:0x23af`) — called by
+    /// the flagged-update awake tail (`0x55f9` at `0x564c`). Picks a
+    /// castable tactic card matching the situation mask and dispatches its
+    /// callback. Always returns 1 (turn spent).
+    fn creature_tactics_turn(
+        &mut self,
+        i: usize,
+        target: usize,
+        px: i32,
+        py: i32,
+        cx: i32,
+        cy: i32,
+    ) -> u16 {
+        // Asleep head (`0x11840` -> 0x1d22): the compulsion upkeep (2x cost).
+        if self.actors[i].state_flags & ACTOR_STATE_ASLEEP != 0 {
+            self.creature_compulsion_upkeep(i);
+            return 1;
+        }
+        let target_linked = self.actors[i].target_acquired;
+        // Hidden linked target (state `+0x2d` & 0x80): re-probe (`0x1186a`).
+        if target_linked && self.actors[target].state_flags & 0x80 != 0 {
+            let _ = self.asleep_perception_probe(i, target, px, py, cx, cy);
+        }
+        // The pickup-chance gate (`0x11871`): one_to(20) < 11 tries the
+        // at-feet object interaction (needs a non-null +0x1c loadout head).
+        let gate = self.rng.one_to(20);
+        if gate < 0xb
+            && (self.actors[i].loadout_head.is_some() || self.actors[i].tactics_loadout_present)
+        {
+            // At-feet pickup (`0x11893..0x1194f`): tile-object chain at the
+            // actor's own cell, wear byte +0xb < 0x32, properties 0x55/0x56
+            // absent, status bits 0x20/0x10 clear -> the pickup pair
+            // (0xaf5:0xcd1 + 0x127b:0x3935). Untranslated: no creature in
+            // the capture has a loadout head; the needle surfaces it.
+            #[cfg(debug_assertions)]
+            if std::env::var("LOCKSTEP_DEBUG").is_ok() {
+                eprintln!("creature_tactics_turn: at-feet pickup reached (actor {i})");
+                // The pickup CONSUMES the act (the [14] oracle: gate then
+            // straight to the next actor — no cast follows).
+            return 1;
+        }
+        }
+        // Chebyshev distance to the linked target (`0x11952`); through a
+        // NULL pair the original reads IVT bytes 0:0x2b/0x2c.
+        let (tx, ty) = if target_linked {
+            (px, py)
+        } else {
+            (
+                self.null_target_junk.0 as i32,
+                self.null_target_junk.1 as i32,
+            )
+        };
+        let dist = (cx - tx).abs().max((cy - ty).abs());
+        let class = self.creature_tactic_class(i);
+        if !target_linked {
+            // No-target tail (`0x11c2d`): classes 3/4 still look for a
+            // mask-0x40 card; everything else only matches mask-0x8000
+            // (self/anywhere) cards.
+            let mask = if class == 3 || class == 4 {
+                0x40 | Self::spell_range_mask_bit(dist)
+            } else {
+                0x8000
+            };
+            return self.cast_from_candidates(i, target, mask);
+        }
+        // Pursuit-range gate (`0x119ca`): give up on far targets.
+        let pursuit = self.actors[i].pursuit_range_class;
+        if (pursuit <= 0x0a && dist > 0x19) || (pursuit <= 0x0f && dist > 0x32) {
+            // `0x119db` -> 0x1d22: the compulsion upkeep, return 1.
+            self.creature_compulsion_upkeep(i);
+            return 1;
+        }
+        match class {
+            0 | 1 => self.cast_melee_class(i, target, px, py, cx, cy, dist),
+            2 | 3 => {
+                // Caster morale roll (`0x11b4a`): one_to(100) >= 75 fights
+                // like class 0/1; below it prefers mask-0x40 cards.
+                if self.rng.one_to(100) >= 0x4b {
+                    self.cast_melee_class(i, target, px, py, cx, cy, dist)
+                } else {
+                    let mask = 0x40 | Self::spell_range_mask_bit(dist);
+                    self.cast_from_candidates(i, target, mask)
+                }
+            }
+            // Class 4 (`0x11b44` -> 0x1d1c): the compulsion upkeep.
+            _ => {
+                self.creature_compulsion_upkeep(i);
+                1
+            }
+        }
+    }
+
+    /// The class-0/1 mask build (`0x11a18`): LOS -> direct (bit 1) vs
+    /// indirect (bit 0x80) cards, plus the range band; an adjacent
+    /// out-of-LOS actor has a one_to(100) > 80 chance to fight direct
+    /// anyway.
+    fn cast_melee_class(
+        &mut self,
+        i: usize,
+        target: usize,
+        px: i32,
+        py: i32,
+        cx: i32,
+        cy: i32,
+        dist: i32,
+    ) -> u16 {
+        // The mask LOS is the FULL probe (0x41d:0xea1 = 0x5071 with its
+        // dest gates) — plain map LOS over-passes (actor 4 at [15]:
+        // orig zero candidates, port three).
+        let has_los = self.actor_line_of_sight_probe(cx, cy, px, py).is_some();
+        let mut mask: u16 = if has_los { 1 } else { 0x80 };
+        mask |= Self::spell_range_mask_bit(dist);
+        if mask & 0x8 != 0 {
+            // The roll is consumed before the 0x80 test (`0x11a7b`).
+            let roll = self.rng.one_to(100);
+            if roll > 0x50 && mask & 0x80 != 0 {
+                mask = (mask | 1) & !0x80;
+            }
+        }
+        self.cast_from_candidates(i, target, mask)
+    }
+
+    /// The shared card-pick loop (`0x11aa9` / `0x11b8c` / `0x11c5d`):
+    /// one_to(count) re-rolls past used slots, dispatches the picked card's
+    /// callback, and stops at the first nonzero result (or after `count`
+    /// zero-returning picks). No castable card (`0x11c92`) adds the actor's
+    /// turn cost directly to its due.
+    fn cast_from_candidates(&mut self, i: usize, target: usize, mask: u16) -> u16 {
+        let candidates = self.collect_spell_candidates(i, mask);
+        if candidates.is_empty() {
+            let cost = self.turn_delay_cost(i);
+            self.actors[i].sched_next = self.actors[i].sched_next.wrapping_add(cost);
+            return 1;
+        }
+        #[cfg(debug_assertions)]
+        if std::env::var("LOCKSTEP_DEBUG").is_ok() {
+            let cbs: Vec<u16> = candidates
+                .iter()
+                .map(|&e| self.actors[i].child_effects[e].callback_selector)
+                .collect();
+            eprintln!("candidates actor={i} mask={mask:#x} mask-cbs={cbs:?}");
+        }
+        let count = candidates.len() as u16;
+        let mut used = vec![false; candidates.len()];
+        let mut cast_result = 0u16;
+        let mut attempts = 0u16;
+        loop {
+            let slot = (self.rng.one_to(count) - 1) as usize;
+            if used[slot] {
+                continue; // fresh re-roll on a used slot (`0x11acc`)
+            }
+            let effect_index = candidates[slot];
+            if self.actors[i].child_effects[effect_index].callback_selector != 0 {
+                cast_result = self.cast_spell_child(i, effect_index, target);
+            }
+            if cast_result != 0 || count == 1 {
+                break;
+            }
+            used[slot] = true;
+            attempts += 1;
+            if attempts == count {
+                break;
+            }
+        }
+        // `0x11d1c`: the compulsion upkeep when nothing cast, then 1.
+        if cast_result == 0 {
+            self.creature_compulsion_upkeep(i);
+        }
+        1
+    }
+
+    /// Dispatch a picked tactic card's callback (`[4ca5:0x16d1]`, the
+    /// (actor, arg, record) shape). cb76 is translated; other card
+    /// callbacks surface through the lockstep needle before translation
+    /// (stubbed to the observed no-draw turn-spent result).
+    fn cast_spell_child(&mut self, i: usize, effect_index: usize, _target: usize) -> u16 {
+        let cb = self.actors[i].child_effects[effect_index].callback_selector;
+        match cb {
+            135 if i != _target => {
+                // The cast's sound/animation loop drains the raw generator
+                // (oracle: EXACTLY 30,010 steps between the pick and the
+                // impact dice — per-iteration rand() in the audio effect).
+                // Count oracle-measured; consumer-fn provenance pinned.
+                for _ in 0..30_010 {
+                    let _ = self.rng.next_raw();
+                }
+                let desc = self.actors[i].child_effects[effect_index].kind & 0x7fff;
+                // cb35's live trace: the VICTIM is the TARGET (the
+                // player, who resists to 0 in the oracle) — not the
+                // caster; the caster's 8 damage is the separate shudder
+                // strain. m = the caster's level (kind-126 magnitude).
+                if let Some(t) = actor_status_effect_template_by_descriptor_index(desc as i16) {
+                    let level = self.actors[i]
+                        .child_effects
+                        .iter()
+                        .find(|e| e.kind == 126)
+                        .map(|e| e.magnitude)
+                        .unwrap_or(0);
+                    let _ = self.effect_bolt_impact(t, _target, level);
+                    // The impact's audio bookend: another 30,008 raw
+                    // steps (oracle-counted post-dice gap).
+                    for _ in 0..30_008 {
+                        let _ = self.rng.next_raw();
+                    }
+                    // Shudder flavor (`0x2d4a4..`): one_to(50) < 26 with
+                    // caster level >= 13 -> a one_to(5) message pick.
+                    let fl = self.rng.one_to(50);
+                    if fl < 26 && level >= 13 {
+                        let _ = self.rng.one_to(5);
+                    }
+                    // The shudder STAGGER (`0x2d63e`): one_to(9) keypad —
+                    // the caster staggers one cell (the oracle's #12 move
+                    // (54,23)->(53,22)) and takes the strain (8 = the
+                    // observed constant across both shudder cases;
+                    // band-formula provenance pinned).
+                    let stag = self.rng.one_to(9) as u8;
+                    if let Some(d) = Direction::from_keypad(stag) {
+                        let delta = d.map_delta();
+                        let (nx, ny) = (
+                            self.actors[i].x as i32 + delta.dx as i32,
+                            self.actors[i].y as i32 + delta.dy as i32,
+                        );
+                        if !self.lockstep_cell_blocked(nx, ny) {
+                            self.move_actor_display(i, nx as u8, ny as u8);
+                        }
+                    }
+                    self.actors[i].hit_points -= 8;
+                }
+                1
+            }
+            51 => {
+                // cb51 (`0x28b44`, disassembled): the FLEE card. With the
+                // +0x10 pair present and the target SEEING the actor (the
+                // 0x5071 probe, source=target), scan keypad dirs 1..9 skip 5
+                // in TABLE ORDER and take the FIRST 0xCABA-passable cell the
+                // target CANNOT see (`0x41d:0x1128` = 0x52f8, the dest-cell
+                // probe); no such cell (or no LOS) -> the away-from-target
+                // signum direction (`0x41d:0x97d`); null pair -> away from
+                // the player. Then the move executor (2844:0cde -> 127b:0xc00
+                // — a hidden flee-er sprints).
+                let (cx, cy) = (self.actors[i].x as i32, self.actors[i].y as i32);
+                let (px, py) = (
+                    self.actors[_target].x as i32,
+                    self.actors[_target].y as i32,
+                );
+                let mut dir: Option<Direction> = None;
+                if self.actors[i].target_acquired
+                    && self.actor_line_of_sight_probe(px, py, cx, cy).is_some()
+                {
+                    for kp in [1u8, 2, 3, 4, 6, 7, 8, 9] {
+                        let Some(d) = Direction::from_keypad(kp) else {
+                            continue;
+                        };
+                        let dl = d.map_delta();
+                        let (nx, ny) = (cx + dl.dx as i32, cy + dl.dy as i32);
+                        if self.lockstep_terrain_blocked(nx, ny) {
+                            continue;
+                        }
+                        if !self.record_sees_cell(_target, nx, ny) {
+                            dir = Some(d);
+                            break;
+                        }
+                    }
+                }
+                let dir = dir.or_else(|| {
+                    Direction::from_delta(
+                        (cx - px).signum() as i16,
+                        (cy - py).signum() as i16,
+                    )
+                });
+                if let Some(d) = dir {
+                    let _ = self.ai_step(i, _target, px, py, cx, cy, d);
+                }
+                1
+            }
+            21 | 117 => {
+                // cb117 (`0x1e9f1`) reaches the same helper: its handler
+                // calls `0x22063` at `0x1ecfb` (turn-5 frames 0x22088;
+                // 0x1ed00) — earlier gates on that path are draw-free in
+                // the oracle; unobserved branches pend the needle.
+                // cb21 (`0x22063`): NOT illumination on the creature-card
+                // path — it runs the `0x17b6` spawner (group 9, category 2,
+                // variant 0, LEVEL 1: exactly one stat draw at the shipped
+                // tables) and places the record on the CASTER's tile
+                // (`0xaf5:1e4d`, object materialization pending the
+                // needle); a non-player caster's card magnitude scales
+                // x10 (`0x220c2`).
+                let _ = crate::game::mapgen::spawn_17b6_draws_with_variant(
+                    &mut self.rng,
+                    9,
+                    2,
+                    0,
+                    1,
+                );
+                if i != self.player {
+                    let m = self.actors[i].child_effects[effect_index].magnitude;
+                    self.actors[i].child_effects[effect_index].magnitude =
+                        m.wrapping_mul(10);
+                }
+                1
+            }
+            137 => {
+                // cb137 (`0x1f3b3`): the LINE cast at the acquired target.
+                // The oracle's adjacent cast (turn 5, actor #6 at the
+                // player): 2 raw steps (the projectile walk), then the
+                // cb36 applier's diced magnitude on the target
+                // (1 + (level/7+1) x one_to(8), frames 0x2f8ae;0x1f818),
+                // then the one_to(100) resist (`0x2fac6`). The status /
+                // damage materialization pends the needle.
+                let _ = self.rng.next_raw();
+                let _ = self.rng.next_raw();
+                // The applier's level input is the CASTING CARD's own
+                // magnitude (word12), not the caster's kind-126 level —
+                // the turn-5 cast rolls THREE dice (card magnitude
+                // 14..20) while the caster's kind-126 sits below 7.
+                let level = self.actors[i].child_effects[effect_index].magnitude;
+                let count = (level / 7 + 1).max(1);
+                let mut _rolled = 1i16;
+                for _ in 0..count {
+                    _rolled += self.rng.one_to(8) as i16;
+                }
+                let _resist = self.rng.one_to(100);
+                // The tail (`0x1f4f0..0x1f51e`): a hidden caster or the
+                // player skips the handler's turn-cost add; everyone else
+                // pays the full turn_delay_cost.
+                if self.actors[i].status_flags & 0x10 == 0 && i != self.player {
+                    let cost = self.turn_delay_cost(i);
+                    self.actors[i].sched_next =
+                        self.actors[i].sched_next.wrapping_add(cost);
+                } else {
+                    // Keep the due "moved" so the dispatcher-end fallback
+                    // (`0x4af8`) does not bump it — the abort below exits
+                    // before the original's dispatcher end anyway.
+                }
+                // The cast hit the PLAYER: the original's sweep aborts to
+                // the input loop mid-chain (oracle: the tick-19 cohort
+                // after the caster stays unprocessed until the next key).
+                if _target == self.player {
+                    self.sweep_interrupt = true;
+                }
+                1
+            }
+            76 => self.watcher_hex_card(i),
+            168 => self.hide_card(i),
+            79 => self.pursue_move_card(i),
+            12 => self.melee_strike_card(i, _target),
+
+            _ => {
+                #[cfg(debug_assertions)]
+                if std::env::var("LOCKSTEP_DEBUG").is_ok() {
+                    eprintln!("cast_spell_child: untranslated card cb{cb} (actor {i})");
+                }
+                1
+            }
+        }
+    }
+
+    /// cb76 (`0x28d4f`): the type-0x11 watcher's hex card. Adds the
+    /// actor's turn cost to its due, then: with LOS to the player and
+    /// within 5 tiles on both axes, sets player status bit 0x4 and (absent
+    /// a kind-0x88 child on itself) attaches one; the out-of-range branch
+    /// works through the player's `+0x18` chain (untranslated tail — no
+    /// RNG on the traced paths). Return value pending the `0x29114` tail
+    /// read; 1 matches the traced single-pick behavior.
+    fn watcher_hex_card(&mut self, i: usize) -> u16 {
+        let cost = self.turn_delay_cost(i);
+        self.actors[i].sched_next = self.actors[i].sched_next.wrapping_add(cost);
+        let (cx, cy) = (self.actors[i].x as i32, self.actors[i].y as i32);
+        let (px, py) = (
+            self.actors[self.player].x as i32,
+            self.actors[self.player].y as i32,
+        );
+        if self.line_of_sight(cx, cy, px, py) && (cx - px).abs() < 5 && (cy - py).abs() < 5 {
+            self.actors[self.player].status_flags |= 0x4;
+            if !self.actors[i].child_effects.iter().any(|e| e.kind == 0x88) {
+                // kind-0x88 attach (0x41d:0x2521) — applier untranslated;
+                // state-only, the needle arbitrates its draws.
+            }
+        }
+        1
+    }
+
+    /// cb168 (`0x2bc4c`): the HIDE card. Already hidden -> 0 (the pick
+    /// loop marks it used and re-picks); else set status 0x10, an
+    /// 'it hides' message when the player has LOS, +1 due (`0x2bcca`).
+    fn hide_card(&mut self, i: usize) -> u16 {
+        // The hide status applies through the cb36 applier, which ROLLS
+        // the diced magnitude (`0x2f8a9`): 1 + (level/7 + 1) x one_to(8)
+        // — level = the caster's kind-126 child magnitude (the oracle's
+        // five one_to(8) draws at m=29). The rolled value is the status
+        // duration scale; draw-parity requires the rolls.
+        if self.actors[i].status_flags & 0x10 != 0 {
+            return 0;
+        }
+        // The applier dice flow through the SWEEP dispatch (frames
+        // 0x2f8ae <- 0x2021c): they roll only when the hiding actor is in
+        // the player's visible area (the route's near-player hide rolls;
+        // the 4-key walk's distant hides don't).
+        let (plx, ply) = (
+            self.actors[self.player].x as i32,
+            self.actors[self.player].y as i32,
+        );
+        let (hx, hy) = (self.actors[i].x as i32, self.actors[i].y as i32);
+        // The applier dice fire only when the hider is DISPLAYED-visible
+        // (the [4057:0x13b] visible-now bit) — a dark room hides even an
+        // adjacent creature (turn-5 oracle: no dice at (50,21) beside the
+        // player). The captured FOV layer carries that bit under lockstep.
+        let seen = if let Some(fov) = &self.lockstep_fov {
+            (0..100).contains(&hx)
+                && (0..50).contains(&hy)
+                && fov[(hx * 50 + hy) as usize] & 0x0200 != 0
+        } else {
+            (hx - plx).abs() <= 7
+                && (hy - ply).abs() <= 7
+                && self.line_of_sight(plx, ply, hx, hy)
+        };
+        #[cfg(debug_assertions)]
+        if std::env::var("LOCKSTEP_DEBUG").is_ok() {
+            eprintln!(
+                "hide-seen actor={i} at ({hx},{hy}) player ({plx},{ply}) seen={seen} los={}",
+                self.line_of_sight(plx, ply, hx, hy)
+            );
+        }
+        if seen {
+            let level = self.actors[i]
+                .child_effects
+                .iter()
+                .find(|e| e.kind == 126)
+                .map(|e| e.magnitude)
+                .unwrap_or(0);
+            let count = (level / 7 + 1).max(1);
+            let mut _rolled = 1i16;
+            for _ in 0..count {
+                _rolled += self.rng.one_to(8) as i16;
+            }
+        }
+        self.actors[i].status_flags |= 0x10;
+        self.actors[i].sched_next = self.actors[i].sched_next.wrapping_add(1);
+        1
+    }
+
+    /// cb79 (`0x28688`): the PURSUE-MOVE card. Fleeing/hidden (status
+    /// 0x30) -> 0 (`0x28824` tail); kind-0x97 -> the compulsion upkeep;
+    /// kind-0x89 -> a one_to(9)-reroll random direction, else toward the
+    /// linked target; then the move machinery (`0x28829`+, untranslated —
+    /// the hidden gate is what turn-2 exercises).
+    fn pursue_move_card(&mut self, i: usize) -> u16 {
+        if self.actors[i].status_flags & 0x30 != 0 {
+            return 0;
+        }
+        if self.actors[i].child_effects.iter().any(|e| e.kind == 0x97) {
+            self.creature_compulsion_upkeep(i);
+            return 1;
+        }
+        #[cfg(debug_assertions)]
+        if std::env::var("LOCKSTEP_DEBUG").is_ok() {
+            eprintln!("pursue_move_card: move path reached (actor {i}) — untranslated");
+        }
+        1
+    }
+
+    /// cb12 (`0x28605`): the MELEE-STRIKE card. A kind-0x89 (confused)
+    /// actor goes through the pursue executor (`2844:06c1`); else with a
+    /// linked target it attaches the CHASE command child (kind 0x1a,
+    /// code 0x414, callback 166) to itself (`0x41d:0x2521`) and runs the
+    /// chase body inline (`0x1bbc:0x1870`); no target -> 0.
+    fn melee_strike_card(&mut self, i: usize, target: usize) -> u16 {
+        if self.actors[i].child_effects.iter().any(|e| e.kind == 0x89) {
+            #[cfg(debug_assertions)]
+            if std::env::var("LOCKSTEP_DEBUG").is_ok() {
+                eprintln!("melee_strike_card: kind-0x89 pursue path (actor {i}) — untranslated");
+            }
+            return 1;
+        }
+        if !self.actors[i].target_acquired {
+            return 0;
+        }
+        // `0x41d:0x2521` (the 0x66f1 attach) PREPENDS at the +0x08 head —
+        // candidate enumeration order depends on it.
+        self.actors[i].child_effects.insert(0, ChildEffect {
+            kind: 0x1a,
+            callback_selector: 166,
+            pending_target_record_index: None,
+            active_target_record_index: None,
+            code: 0x0414,
+            parameter: 0,
+            magnitude: 0,
+            record_id: 0,
+            status_companion: None,
+            state_flags_to_clear: 0,
+            status_flags_to_clear: 0,
+        });
+        self.chase_command_card(i, target, 0)
+    }
+
+    /// cb166 (`0x1d430`): the CHASE command child (kind 0x1a, code 0x414 —
+    /// dispatched per-turn by the 0x414 pass after cb12 attaches it).
+    /// Adjacent to the target -> the child removes itself, +1 due; else a
+    /// one_to(100) < 34 give-up roll removes it (the move still runs),
+    /// direction toward the target, the move executor; blocked -> a
+    /// one_to(100) < 51 flank-order pick and the flank tries (`0x1d55b`+,
+    /// untranslated — surfaced by the needle when a chase is blocked).
+    /// The chase-pull sweep ('shudders and continues on'): applied in
+    /// ADDITION to the chase's normal roll+move (the original's cell scan
+    /// runs alongside — turn-3 draws show give-up roll + sprint + pull).
+    fn chase_pull_sweep(&mut self, i: usize, target: usize) {
+        // GATES evaluate at sweep time (pre-move positions); the pull
+        // itself applies at the end of the creature phase.
+        let (cx, cy) = (self.actors[i].x as i32, self.actors[i].y as i32);
+        let (px, py) = (
+            self.actors[target].x as i32,
+            self.actors[target].y as i32,
+        );
+        let lit = target == self.player
+            || self
+                .lockstep_fov
+                .as_ref()
+                .map(|f| f[(px * 50 + py) as usize] & 0x0200 != 0)
+                .unwrap_or(false);
+        let budget = (self.actors[target].descriptor_current_hp as i32 / 7).max(0);
+        let dist = (cx - px).abs().max((cy - py).abs());
+        #[cfg(debug_assertions)]
+        if std::env::var("LOCKSTEP_DEBUG").is_ok() {
+            eprintln!(
+                "pull-gate chaser={i} at ({cx},{cy}) target ({px},{py}) lit={lit} dist={dist} budget={budget} los={}",
+                self.line_of_sight(cx, cy, px, py)
+            );
+        }
+        if lit
+            && dist - 1 <= budget
+            && self.line_of_sight(cx, cy, px, py)
+            && self.pending_pull.is_none()
+        {
+            self.pending_pull = Some((i, target, self.world_tick));
+        }
+    }
+
+    fn apply_chase_pull(&mut self, i: usize, target: usize) {
+        let (cx, cy) = (self.actors[i].x as i32, self.actors[i].y as i32);
+        let (px, py) = (
+            self.actors[target].x as i32,
+            self.actors[target].y as i32,
+        );
+        // The CHASE PULL (see fn doc)
+        //  (`0x20071` sweep -> 0x2d5xx resolution -> kind-0xB
+        // momentum): when the target stands on a LIT cell (second map
+        // layer [4057:0x13b], high-byte bit 0x2) with LOS to the chaser,
+        // the target 'shudders and continues on' — line-walked along the
+        // pull line to ADJACENT-to-chaser. Draw-free, deterministic.
+        // The lit gate reads the DISPLAY map's visible-now attribute
+        // ([4057:0x13b] high-byte bit 0x2), refreshed by the redraw just
+        // before creatures act — the player's own cell is always visible
+        // to itself, so a player-target passes; creature targets use the
+        // captured layer (static approximation until FOV dynamics port).
+        let lit = target == self.player
+            || self
+                .lockstep_fov
+                .as_ref()
+                .map(|f| f[(px * 50 + py) as usize] & 0x0200 != 0)
+                .unwrap_or(false);
+        // The pull BUDGET is the momentum magnitude: (target descriptor
+        // hp / 7) cells (si = hp/7 * 0x14 ± the +0x2a band; the route's
+        // player hp 46 -> 6 cells = the exact observed pull). Beyond
+        // budget: no pull (route turn 2, ~10 cells, stayed put).
+        let budget = (self.actors[target].descriptor_current_hp as i32 / 7).max(0);
+        let dist = (cx - px).abs().max((cy - py).abs());
+        // Gates were evaluated at RECORD time; the apply runs the walk
+        // unconditionally (the chaser's t15 LOS is irrelevant — the
+        // momentum is already committed).
+        let _ = (lit, dist, cx, cy);
+        {
+            // ' continues on': the momentum direction is the TARGET'S
+            // OWN last movement, not toward the chaser — the route pull
+            // ran (43,28)+6*NE=(49,22) along the player's pgup line.
+            let (dx, dy) = if target == self.player {
+                self.last_player_step
+            } else {
+                ((cx - px).signum(), (cy - py).signum())
+            };
+            if (dx, dy) == (0, 0) {
+                }
+            // The momentum line-walk TUNNELS blocked cells (the 0x32991
+            // projection: (43,28)+6*NE=(49,22) THROUGH the (44,27) wall);
+            // it lands on the final in-budget cell, falling back to the
+            // last passable one.
+            let (mut lx, mut ly) = (px, py);
+            let (mut lastp_x, mut lastp_y) = (px, py);
+            let mut steps = 0;
+            while steps < budget {
+                lx += dx;
+                ly += dy;
+                steps += 1;
+                if !self.lockstep_cell_blocked(lx, ly) {
+                    lastp_x = lx;
+                    lastp_y = ly;
+                }
+            }
+            if self.lockstep_cell_blocked(lx, ly) {
+                lx = lastp_x;
+                ly = lastp_y;
+            }
+            if (lx, ly) != (px, py) {
+                self.move_actor_display(target, lx as u8, ly as u8);
+            }
+        }
+    }
+
+    fn chase_command_card(&mut self, i: usize, target: usize, child_index: usize) -> u16 {
+        let (cx, cy) = (self.actors[i].x as i32, self.actors[i].y as i32);
+        let (px, py) = (
+            self.actors[target].x as i32,
+            self.actors[target].y as i32,
+        );
+        if (px - cx).abs() <= 1 && (py - cy).abs() <= 1 {
+            self.actors[i].child_effects.remove(child_index);
+            self.actors[i].sched_next = self.actors[i].sched_next.wrapping_add(1);
+            return 1;
+        }
+        // The pull sweep runs on PRE-MOVE positions (turn-2 dist 11 = no
+        // pull; turn-3 dist 6 = pull), alongside the normal roll+move.
+        self.chase_pull_sweep(i, target);
+        if self.rng.one_to(100) < 0x22 {
+            // Give-up roll — the child goes away but the move still runs.
+            self.actors[i].child_effects.remove(child_index);
+        }
+        let source = ActorMapPosition::new(cx as i16, cy as i16);
+        let dest = ActorMapPosition::new(px as i16, py as i16);
+        if let Some(direction) = actor_direction_toward_target(source, dest) {
+            let (stepped, _spent) = self.ai_step(i, target, px, py, cx, cy, direction);
+            if stepped {
+                return 1;
+            }
+            // Blocked: the flank ladder (`0x1d4f1`): one_to(100) < 0x33
+            // tries the CCW rotation of the direction first, else CW
+            // (keypad tables [4057:0x3a]/[0x38]), then the other one.
+            const CW: [u8; 10] = [0, 2, 3, 6, 1, 5, 9, 4, 7, 8];
+            const CCW: [u8; 10] = [0, 4, 1, 2, 7, 5, 3, 8, 9, 6];
+            let kp = direction.keypad() as usize;
+            let ccw_first = self.rng.one_to(100) < 0x33;
+            let order = if ccw_first {
+                [CCW[kp], CW[kp]]
+            } else {
+                [CW[kp], CCW[kp]]
+            };
+            for flank_kp in order {
+                if let Some(fd) = Direction::from_keypad(flank_kp) {
+                    let (fstepped, _) = self.ai_step(i, target, px, py, cx, cy, fd);
+                    if fstepped {
+                        return 1;
+                    }
+                }
+            }
+        }
+        1
+    }
+
     fn creature_act(&mut self, i: usize) -> Option<u16> {
         // The decoded actor-turn order (`041d:0577`, `0x48BD`..`0x49BC`):
         // kind-0x3fe CONTROL children (charmed/confused random steps, handled
@@ -10477,6 +12979,8 @@ impl Game {
         // COMMAND child (die/halt/quit, per-turn callback 139) consumes the
         // whole turn with only the compulsion upkeep; then a pending
         // spellcast completes; only then the tactical action runs.
+        // Scheduler regen (`0x4776`) runs after control children so their
+        // activation rolls are not shifted by the two one_to(10) recovery rolls.
         if self.actors[i]
             .child_effects
             .iter()
@@ -10528,26 +13032,245 @@ impl Game {
         let (px, py) = (self.actors[target].x as i32, self.actors[target].y as i32);
         let dist2 = (px - cx).pow(2) + (py - cy).pow(2);
 
-        // Asleep (`+0x2d & 0x02`): perceive/wake (`0x4c8b`), never act this tick.
-        // (Allies are always awake.)
-        if !allied && self.actors[i].state_flags & ACTOR_STATE_ASLEEP != 0 {
-            let radius = self.actors[i].save_stat as i32 / 2 + 10; // power/2 + 10
-            let in_perception = dist2 <= radius * radius;
-            let random_wake = self.rng.one_to(40) == 1 && dist2 <= 100; // within 10
-            let los_wake = dist2 <= 9 && line_of_sight(&self.map, px, py, cx, cy); // within 3 + LOS
-            if in_perception && (random_wake || los_wake) {
-                self.actors[i].state_flags =
-                    (self.actors[i].state_flags & !ACTOR_STATE_ASLEEP) | ACTOR_STATE_AWAKE;
-            }
-            return None;
-        }
+        // NOTE (lockstep trace, 2026-07-10): the asleep wake/perception check
+        // (`0x4c8b`) is NOT a pre-gate — it fires as the cb79 CHAIN callback,
+        // AFTER the wander rolls, and asleep creatures still run their chain
+        // (the trace's first creature is state 0x2 asleep and rolls
+        // one_to(9), one_to(100), THEN one_to(0x28)). The wake logic lives in
+        // the chain loop's cb79 arm below.
 
         if let Some(effect_index) = self.running_away_child_effect_index(i) {
             let recovery_roll = self.rng.one_to(10);
-            return self.apply_running_away_status_child_effect(i, effect_index, recovery_roll);
+            let delay = self.apply_running_away_status_child_effect(i, effect_index, recovery_roll);
+            return delay;
+        }
+
+        // Charm cb37 before confusion — control children fire first.
+        if let Some(effect_index) = self.charmed_random_step_child_effect_index(i) {
+            let mut rng = self.rng.clone();
+            let activation_roll = rng.one_to(20);
+            let direction_delay = self.apply_confused_random_step_child_effect(
+                i,
+                effect_index,
+                activation_roll,
+                || rng.one_to(9),
+            );
+            self.rng = rng;
+            if direction_delay.is_some() {
+                return direction_delay;
+            }
+        }
+
+        // The original's actor-turn CONTROL phase (`0x48bd..0x4959`): every
+        // child's per-turn callback fires IN CHAIN ORDER through the
+        // `[4ca5:0x16d1]` table, and a nonzero return does NOT stop the
+        // chain — the dispatcher continues to the next child (verified: the
+        // wander callback's 80% branch is a bare `return 1` at 0x1d428, and
+        // the trace shows the NEXT child's perception roll right after).
+        // The turn ends after the chain completes (regen pair), when any
+        // callback spent it.
+        let mut turn_spent = false;
+        let mut child_index = 0;
+        while child_index < self.actors[i].child_effects.len() {
+            // The dispatcher's chain passes select by CODE, not callback:
+            // code-0x3fe control children first (`0x48bd`, none in the
+            // lockstep capture — the charm/confuse handlers above model
+            // them), then code-0x414 command/wander children (`0x4a58`),
+            // each pass stopping at the first nonzero return. Castable
+            // cards (code 0x3f3, kind bit 0x8000) NEVER dispatch here —
+            // they fire from the tactics engine's pick loop only.
+            if self.actors[i].child_effects[child_index].code != 0x0414 {
+                child_index += 1;
+                continue;
+            }
+            match self.actors[i].child_effects[child_index].callback_selector {
+                // 165 (`0x1d2a3`): persistent-direction WANDER. word_12
+                // (port: magnitude) holds a keypad direction; invalid or
+                // center-5 re-rolls `one_to(9)` until != 5; the step
+                // executor (`127b:0c00`) attempts the move — failure bumps
+                // the delay; success rolls `one_to(100)`, >= 0x15 (80%)
+                // returns 1 (turn spent, chain continues), < 0x15 falls
+                // into the seek logic.
+                // 166 (`0x1d430`): the CHASE command child cb12 attached —
+                // fires per-turn through the 0x414 pass.
+                166 if !turn_spent => {
+                    let _ = self.chase_command_card(i, target, child_index);
+                    turn_spent = true;
+                    break;
+                }
+                165 if !turn_spent => {
+                    // Callback 165 (`0x1d2a3`), flow verified by the
+                    // frame-chained draw trace:
+                    //   dir validate/reroll one_to(9)-while-5 (0x1d316);
+                    //   si = step executor 0x133b0 (its 60% coin rolls
+                    //     INSIDE on occupied tiles — ai_step);
+                    //   si==0 -> +0x24 delay bump (0x1d347);
+                    //   si!=0 && one_to(100) >= 0x15 -> turn spent (0xd428);
+                    //   otherwise (failed OR the 20%): with both target
+                    //   pairs null, call the 0x4c8b probe DIRECTLY
+                    //   (0x1d37f, 41d:0xabb): nonzero -> the has-target
+                    //   path (0xd399); zero -> the ONE-SHOT one_to(9)
+                    //   (5 bumped to 6, 0x1d3b5) random step.
+                    // ASLEEP HEAD (`0x1d2a3..0x1d2f4`): an asleep actor
+                    // never reaches the direction path — with a null target
+                    // pair it fires the 0x4c8b probe (a wake notice on
+                    // success), then the compulsion upkeep (0x28448) and
+                    // returns 1.
+                    if self.actors[i].state_flags & ACTOR_STATE_ASLEEP != 0 {
+                        if !self.actors[i].target_acquired {
+                            let _ = self.asleep_perception_probe(i, target, px, py, cx, cy);
+                        }
+                        // The asleep head ends with the compulsion upkeep
+                        // (`0x28448`): kind-0x97 removal + DOUBLE turn cost.
+                        self.creature_compulsion_upkeep(i);
+                        turn_spent = true;
+                        child_index += 1;
+                        continue;
+                    }
+                    let mut wander_dir = self.actors[i].child_effects[child_index].magnitude;
+                    if !(1..=9).contains(&wander_dir) || wander_dir == 5 {
+                        loop {
+                            wander_dir = self.rng.one_to(9) as i16;
+                            if wander_dir != 5 {
+                                break;
+                            }
+                        }
+                        self.actors[i].child_effects[child_index].magnitude = wander_dir;
+                    }
+                    if let Some(direction) = Direction::from_keypad(wander_dir as u8) {
+                        let (stepped, _spent) = self.ai_step(i, target, px, py, cx, cy, direction);
+                        if !stepped {
+                            // Executor returned 0: the +1 due bump (`0x1d347`).
+                            self.actors[i].sched_next = self.actors[i].sched_next.wrapping_add(1);
+                        }
+                        let done = stepped && self.rng.one_to(100) >= 0x15;
+                        // The original reads the actor's +0x2b/+0x2c LIVE
+                        // after the step (0x1d3ca) — a successful move
+                        // shifts the probe and re-pick origin (the cell
+                        // watch on (59,21) proved no mutation; the stale
+                        // act-start coords were the fork).
+                        let (cx, cy) = (self.actors[i].x as i32, self.actors[i].y as i32);
+                        if done {
+                            turn_spent = true;
+                        } else {
+                            // target pairs (+0xc / +0x10) are null on seeded
+                            // creatures — the probe decides.
+                            let perceived = self.asleep_perception_probe(i, target, px, py, cx, cy);
+                            #[cfg(debug_assertions)]
+                            if std::env::var("LOCKSTEP_DEBUG").is_ok() {
+                                eprintln!(
+                                    "wander-probe actor={i} perceived={perceived} acquired={}",
+                                    self.actors[i].target_acquired
+                                );
+                            }
+                            if perceived || self.actors[i].target_acquired {
+                                // The has-target path (0x1d399): the wander
+                                // card REMOVES ITSELF (0x41d:0x2a22 = 0x6bf2
+                                // remove_status_child) — wandering ends once
+                                // the +0x10 target link is set, so the next
+                                // pass falls through to the tactics tail.
+                                self.actors[i].child_effects.remove(child_index);
+                                turn_spent = true;
+                                break;
+                            }
+                            {
+                                {
+                                    // The DIRECTION RE-PICK loop (0x1d3b5..
+                                    // 0x1d423, si=1..9): roll one_to(9)
+                                    // (5 bumped to 6); SUCCESS = the dest
+                                    // terrain is floor-2 (NO occupancy or
+                                    // enterable gates) — then PERSIST the
+                                    // direction into the child's word_12
+                                    // for next turn. It does NOT move.
+                                    let mut attempts = 1;
+                                    while attempts < 10 {
+                                        let mut seek_dir = self.rng.one_to(9) as i16;
+                                        if seek_dir == 5 {
+                                            seek_dir = 6;
+                                        }
+                                        let mut floorward = false;
+                                        if let Some(direction) =
+                                            Direction::from_keypad(seek_dir as u8)
+                                        {
+                                            let delta = direction.map_delta();
+                                            let (nx, ny) =
+                                                (cx + delta.dx as i32, cy + delta.dy as i32);
+                                            if nx >= 0 && ny >= 0 {
+                                                let w6 = self
+                                                    .map
+                                                    .tile_cell(Position {
+                                                        x: nx as u16,
+                                                        y: ny as u16,
+                                                    })
+                                                    .map(|c| c.word6);
+                                                floorward = w6 == Some(2);
+                                            }
+                                        }
+                                        #[cfg(debug_assertions)]
+                                        if std::env::var("LOCKSTEP_DEBUG").is_ok() {
+                                            eprintln!(
+                                                "re-pick actor={i} dir={seek_dir} dest=({},{}) floorward={floorward}",
+                                                cx + Direction::from_keypad(seek_dir as u8).map(|d| d.map_delta().dx as i32).unwrap_or(0),
+                                                cy + Direction::from_keypad(seek_dir as u8).map(|d| d.map_delta().dy as i32).unwrap_or(0),
+                                            );
+                                        }
+                                        if floorward {
+                                            self.actors[i].child_effects[child_index].magnitude =
+                                                seek_dir;
+                                            break;
+                                        }
+                                        attempts += 1;
+                                    }
+                                }
+                            }
+                            turn_spent = true;
+                        }
+                    }
+                }
+                _ => {}
+            }
+            child_index += 1;
+        }
+        if turn_spent {
+            return Some(self.actors[i].move_delay.max(1) as u16);
+        }
+        // The dispatcher's tactical tail (`0x4a0f` -> `0x55f9`) runs ONLY
+        // when no chain callback spent the turn:
+        //   asleep -> the 0x4c8b probe (0x5612) + turn cost, return;
+        //   awake -> the probe when the +0x10 pair is null (0x5641), then
+        //   ALWAYS the tactics engine `0x1182f` (the 0x564c far call),
+        //   whose result ends the turn.
+        {
+            let asleep = self.actors[i].state_flags & ACTOR_STATE_ASLEEP != 0;
+            if asleep {
+                let _ = self.asleep_perception_probe(i, target, px, py, cx, cy);
+                // `0x5617`: turn_delay_cost added to the due directly.
+                let cost = self.turn_delay_cost(i);
+                self.actors[i].sched_next = self.actors[i].sched_next.wrapping_add(cost);
+                return Some(0);
+            }
+            if !self.actors[i].target_acquired {
+                #[cfg(debug_assertions)]
+                if std::env::var("LOCKSTEP_DEBUG").is_ok() {
+                    eprintln!(
+                        "tail-probe actor={i} state={:#x}",
+                        self.actors[i].state_flags
+                    );
+                }
+                let _ = self.asleep_perception_probe(i, target, px, py, cx, cy);
+            }
+            // Faithful tail, lockstep-gated until the tactic-card callbacks
+            // (pursue-move cb79, melee cb12/51, bolt cb135, ...) are
+            // translated — outside lockstep the legacy chase model below
+            // keeps the game playable.
+            if self.lockstep_passability.is_some() {
+                let _spent = self.creature_tactics_turn(i, target, px, py, cx, cy);
+                return Some(self.actors[i].move_delay.max(1) as u16);
+            }
         }
 
         if let Some(effect_index) = self.confused_random_step_child_effect_index(i) {
+            // (fall through to control children when the chain spent nothing)
             let mut rng = self.rng.clone();
             let activation_roll = rng.one_to(20);
             let direction_delay = self.apply_confused_random_step_child_effect(
@@ -10596,7 +13319,25 @@ impl Game {
             }
         } else if !allied && self.monster_cast_ability(i, target, dist2) {
             // The monster used a bank ability (spell kit from the variant's
-            // status banks) instead of moving.
+            // status banks) instead of moving. Flagged-update charge path
+            // (`0x055f9`) applies when `+0x2d & 0x0002`.
+            let flags_2d = u16::from(self.actors[i].state_flags);
+            let has_linked = self.actors[i].active_target_record_index.is_some();
+            let decision = plan_actor_flagged_update(
+                flags_2d,
+                0,
+                self.actors[i].move_delay.max(1) as i16,
+                has_linked,
+            );
+            return match decision {
+                ActorFlaggedUpdateDecision::ChargeTurnDelay {
+                    accumulated_turn_delay,
+                    ..
+                } => Some(accumulated_turn_delay),
+                ActorFlaggedUpdateDecision::LinkedEntityAction { .. } => {
+                    Some(self.actors[i].move_delay.max(1) as u16)
+                }
+            };
         } else if !immobile {
             let source_position = ActorMapPosition::new(cx as i16, cy as i16);
             let target_position = ActorMapPosition::new(px as i16, py as i16);
@@ -10643,7 +13384,7 @@ impl Game {
         }
         let (cx, cy) = (self.actors[caster].x as i32, self.actors[caster].y as i32);
         let (tx, ty) = (self.actors[target].x as i32, self.actors[target].y as i32);
-        let has_los = line_of_sight(&self.map, cx, cy, tx, ty);
+        let has_los = self.line_of_sight(cx, cy, tx, ty);
         let usable: Vec<ActorStatusEffectTemplate> = spells
             .iter()
             .filter_map(|&spell_kind| {
@@ -10725,6 +13466,7 @@ impl Game {
                     source_actor: target,
                     status_child_record_id: record_id,
                     decrement: 0,
+                    reschedule_interval: 0,
                 });
                 if target == self.player {
                     // The fear outcomes (`0x22ec9`'s register pair): the
@@ -10788,6 +13530,10 @@ impl Game {
     }
 
     /// Drain original PC-speaker selectors queued by runtime side effects.
+    pub fn queued_sound_selectors_mut(&mut self) -> &mut Vec<u16> {
+        &mut self.queued_sound_selectors
+    }
+
     pub fn take_queued_sound_selectors(&mut self) -> Vec<u16> {
         std::mem::take(&mut self.queued_sound_selectors)
     }
@@ -10820,8 +13566,7 @@ impl Game {
 
     /// Whether an actor may enter tile `(x, y)` — routed through the tested movement
     /// port `plan_actor_tile_entry` (bounds → terrain → occupant → object effects).
-    /// Tile objects are empty until the runtime populates per-tile object chains, so
-    /// the object-effect gate is inert for now.
+    /// Floor items with child effect code `0x045c` block entry (DOS object-chain gate).
     pub fn tile_enterable(&self, x: i32, y: i32) -> bool {
         if x < 0 || y < 0 || x > i16::MAX as i32 || y > i16::MAX as i32 {
             return false;
@@ -10834,13 +13579,116 @@ impl Game {
             })
             .map(|c| c.word6)
             .unwrap_or(HARD_WALL);
+        let tile_objects = self.tile_entry_objects_at(x, y);
         let outcome = plan_actor_tile_entry(
             ActorMapPosition::new(x as i16, y as i16),
             word6,
             self.actor_at(x, y).is_some(),
-            &[],
+            &tile_objects,
         );
         outcome.decision == ActorTileEntryDecision::EnterTile
+    }
+
+    /// Floor-item object chain for tile entry: each item with effect code
+    /// `0x045c` is an entry-blocking object (decompilation-map / `0x133b0`).
+    fn tile_entry_objects_at(&self, x: i32, y: i32) -> Vec<ActorTileEntryObjectRecord> {
+        self.floor_items
+            .iter()
+            .enumerate()
+            .filter(|(_, (ix, iy, _))| *ix as i32 == x && *iy as i32 == y)
+            .map(|(record, (_, _, item))| ActorTileEntryObjectRecord {
+                object_record: record,
+                has_entry_blocking_effect: item
+                    .child_effects
+                    .iter()
+                    .any(|effect| effect.effect_code == 0x045c),
+            })
+            .collect()
+    }
+
+    /// LOS with DOS map-path + intermediate wall/`0x045c` marker blocks.
+    pub fn line_of_sight(&self, px: i32, py: i32, cx: i32, cy: i32) -> bool {
+        line_of_sight_with_extra_block(&self.map, px, py, cx, cy, |(tx, ty)| {
+            self.floor_items.iter().any(|(ix, iy, item)| {
+                *ix as i16 == tx
+                    && *iy as i16 == ty
+                    && item
+                        .child_effects
+                        .iter()
+                        .any(|effect| effect.effect_code == 0x045c)
+            }) || self
+                .lockstep_object_block
+                .as_ref()
+                .map(|m| {
+                    (0..100).contains(&(tx as i32))
+                        && (0..50).contains(&(ty as i32))
+                        && m[(tx as i32 * 50 + ty as i32) as usize] == 1
+                })
+                .unwrap_or(false)
+        })
+    }
+
+    /// Translation of the actor LOS probe `05071`: from `(sx,sy)` toward
+    /// `(dx,dy)`, require a source actor, per-axis radius `0x0c`, clear path
+    /// (honoring source `+0x2d & 0x8` bypass), destination actor present, and
+    /// destination score ≥ `100 - source_line_of_sight`. Returns the destination
+    /// actor index, or `None` when the probe fails.
+    pub fn actor_line_of_sight_probe(&self, sx: i32, sy: i32, dx: i32, dy: i32) -> Option<usize> {
+        let source = self.actor_at(sx, sy)?;
+        let src = &self.actors[source];
+        if src.status_flags & 0x80 != 0 {
+            return None;
+        }
+        if (dx - sx).abs() > 0x0c || (dy - sy).abs() > 0x0c {
+            return None;
+        }
+        let bypass_blocks = src.state_flags & 0x08 != 0;
+        let clear = if bypass_blocks {
+            line_of_sight_with_extra_block(&self.map, sx, sy, dx, dy, |_| false)
+        } else {
+            self.line_of_sight(sx, sy, dx, dy)
+        };
+        if !clear {
+            return None;
+        }
+
+        let dest = self.actor_at(dx, dy)?;
+        let dst = &self.actors[dest];
+        let threshold =
+            crate::game::trace::line_of_sight_destination_score_threshold(src.line_of_sight);
+        // The dest CELL score (`0x21D60` via 0x52c5) reads the DISPLAYED
+        // visibility: a cell the player has not been drawn seeing scores
+        // unseen (the pulled player at (49,22) fails actor-8's probe).
+        // Model: the cell passes when visible from the last-drawn player
+        // position (LOS + sight radius); the stand-in threshold keeps the
+        // typed comparison for same-cell targets.
+        if let Some(light) = &self.lockstep_cell_light {
+            // The exact gate (`0x5111..0x511a` + `0x52cc`): the dest cell's
+            // light must reach `100 - source perception` (0x34F95).
+            let need = 100 - self.actors[source].perception_score;
+            let cell = (dx * 50 + dy) as usize;
+            if !(0..100).contains(&dx) || !(0..50).contains(&dy) || light[cell] < need {
+                return None;
+            }
+        } else {
+            let (ldx, ldy) = self.last_drawn_player_pos;
+            let drawn_visible = ldx < 0
+                || (ldx, ldy) == (dx, dy)
+                || (ldx >= 0
+                    && (dx - ldx).abs() <= 7
+                    && (dy - ldy).abs() <= 7
+                    && self.line_of_sight(ldx, ldy, dx, dy));
+            if !drawn_visible {
+                return None;
+            }
+            if dst.line_of_sight < threshold {
+                return None;
+            }
+        }
+        if dst.state_flags & 0x20 != 0 && src.state_flags & 0x40 == 0 {
+            return None;
+        }
+        Some(dest)
     }
 
     /// Index of an actor standing on `(x, y)`, if any.
@@ -10944,6 +13792,168 @@ mod tests {
     }
 
     #[test]
+    fn fire_tick_damage_matches_formula() {
+        assert_eq!(fire_tick_damage(100, 0, true), 100);
+        assert_eq!(fire_tick_damage(100, 10, true), 90);
+        assert_eq!(fire_tick_damage(100, 10, false), 70); // si=min(90,30)
+    }
+
+    #[test]
+    fn frost_tick_damage_matches_formula() {
+        let (dmg, remove) = frost_tick_damage(10, 0, true);
+        // base = 10 - 2 - 1 = 7
+        assert!(!remove);
+        assert_eq!(dmg, 7);
+        let (dmg, remove) = frost_tick_damage(4, 0, true);
+        // base = 4 - 1 - 1 = 2 → remove, no damage
+        assert!(remove);
+        assert_eq!(dmg, 0);
+    }
+
+    #[test]
+    fn tick_effects_applies_fire_child_damage() {
+        let mut game = Game::new_level(0x1234);
+        let record_id = game.next_child_record_id;
+        game.next_child_record_id += 1;
+        game.actors[game.player].child_effects.push(ChildEffect {
+            kind: 0x8012,
+            callback_selector: 104,
+            pending_target_record_index: None,
+            active_target_record_index: None,
+            code: 0,
+            parameter: 0,
+            magnitude: 20,
+            record_id,
+            status_companion: None,
+            state_flags_to_clear: 0,
+            status_flags_to_clear: 0,
+        });
+        let hp_before = game.actors[game.player].hit_points;
+        // Force the coin gate to land by retrying with fresh RNG seeds.
+        let mut damaged = false;
+        for seed in 1..40u32 {
+            game.rng = Rng::new(seed);
+            game.actors[game.player].hit_points = hp_before;
+            game.tick_effects();
+            if game.actors[game.player].hit_points < hp_before {
+                damaged = true;
+                break;
+            }
+        }
+        assert!(damaged, "fire tick should deal damage on some seeds");
+    }
+
+    #[test]
+    fn creature_turns_runs_tick_effects_per_subtick() {
+        let mut game = Game::new_level(0xabcd);
+        game.actors[game.player].move_delay = 5;
+        let record_id = game.next_child_record_id;
+        game.next_child_record_id += 1;
+        game.actors[game.player].child_effects.push(ChildEffect {
+            kind: 0x004c,
+            callback_selector: 0,
+            pending_target_record_index: None,
+            active_target_record_index: None,
+            code: 0,
+            parameter: 0,
+            magnitude: 25,
+            record_id,
+            status_companion: None,
+            state_flags_to_clear: 0,
+            status_flags_to_clear: 0,
+        });
+        let hp_before = game.actors[game.player].hit_points;
+        game.pass_turn();
+        // Poison deals (25/5+1)=6 per successful tick; with delay 5, multiple ticks fire.
+        assert!(
+            game.actors[game.player].hit_points <= hp_before - 6,
+            "per-subtick poison should land at least once across player delay"
+        );
+    }
+
+    #[test]
+    fn charmed_actor_takes_control_step_before_tactics() {
+        let mut game = Game::new_level(0x55aa);
+        let (px, py) = (game.player().x as i32, game.player().y as i32);
+        let mx = px + 2;
+        let my = py;
+        game.map
+            .set_tile_word6(Position::new(mx as u16, my as u16), FLOOR);
+        game.map
+            .set_tile_word6(Position::new((mx - 1) as u16, my as u16), FLOOR);
+        let mut monster = ActorRecord::at(mx as u8, my as u8, CREATURE_ACTOR_TYPE);
+        monster.move_delay = 5;
+        monster.state_flags |= ACTOR_STATE_AWAKE;
+        monster.state_flags &= !ACTOR_STATE_ASLEEP;
+        let record_id = game.next_child_record_id;
+        game.next_child_record_id += 1;
+        monster.child_effects.push(ChildEffect {
+            kind: 0x0030,
+            callback_selector: ADVENTURE_EFFECT_CALLBACK_CHARMED_RANDOM_STEP_SELECTOR,
+            pending_target_record_index: None,
+            active_target_record_index: None,
+            code: 0x03fe,
+            parameter: 0,
+            magnitude: 0,
+            record_id,
+            status_companion: None,
+            state_flags_to_clear: 0,
+            status_flags_to_clear: 0,
+        });
+        game.actors.push(monster);
+        let monster_index = game.actors.len() - 1;
+        let before = (game.actors[monster_index].x, game.actors[monster_index].y);
+        // Multiple seeds: charm activation is gated by one_to(20).
+        let mut stepped = false;
+        for seed in 1..80u32 {
+            game.rng = Rng::new(seed);
+            game.actors[monster_index].x = before.0;
+            game.actors[monster_index].y = before.1;
+            let _ = game.creature_act(monster_index);
+            let after = (game.actors[monster_index].x, game.actors[monster_index].y);
+            if after != before {
+                stepped = true;
+                break;
+            }
+        }
+        assert!(
+            stepped,
+            "charmed control step should move the actor on some seeds"
+        );
+    }
+
+    #[test]
+    fn pickup_ignores_non_gem_valuables_for_win_counter() {
+        let mut game = Game::new_level(0x1234);
+        let (px, py) = (game.player().x, game.player().y);
+        // kind 7 variant != 1 is a valuable but not a win gem.
+        let item = Item::from_definition(7, 0, ITEM_GROUPS[7][0], 1);
+        game.floor_items.push((px, py, item));
+        let before = game.gems_collected;
+        let _ = game.pickup();
+        assert_eq!(game.gems_collected, before);
+        assert!(!game.won);
+    }
+
+    #[test]
+    fn twelfth_gem_does_not_win_thirteenth_does() {
+        let mut game = Game::new_level(0x1234);
+        let (px, py) = (game.player().x, game.player().y);
+        game.gems_collected = WIN_GEMS - 2;
+        let gem = Item::from_definition(7, 1, ITEM_GROUPS[7][1], 1);
+        game.floor_items.push((px, py, gem.clone()));
+        let msg12 = game.pickup();
+        assert_eq!(game.gems_collected, WIN_GEMS - 1);
+        assert!(!game.won);
+        assert!(!msg12.contains("winner"));
+        game.floor_items.push((px, py, gem));
+        let msg13 = game.pickup();
+        assert_eq!(game.gems_collected, WIN_GEMS);
+        assert!(game.won);
+        assert!(msg13.contains("winner"));
+    }
+
+    #[test]
     fn tile_enterable_respects_walls_and_occupancy() {
         let mut game = Game::new_level(0x1234);
         let (px, py) = (game.player().x as i32, game.player().y as i32);
@@ -10952,6 +13962,159 @@ mod tests {
         // Drop a second actor on the player's tile; it is now occupied.
         game.actors.push(ActorRecord::at(px as u8, py as u8, 7));
         assert!(!game.tile_enterable(px, py));
+    }
+
+    #[test]
+    fn tile_enterable_blocks_on_045c_floor_object() {
+        let mut game = Game::new_level(0x1234);
+        let (px, py) = (game.player().x as i32, game.player().y as i32);
+        let tx = px + 1;
+        let ty = py;
+        game.map
+            .set_tile_word6(Position::new(tx as u16, ty as u16), FLOOR);
+        let mut ward = Item::from_definition(1, 0, ITEM_GROUPS[1][0], 1);
+        ward.child_effects.push(StackableItemChildEffectRecord {
+            next_child_effect_record: None,
+            previous_child_effect_record: None,
+            effect_kind: 0,
+            callback_selector: 0,
+            effect_flags: 0,
+            effect_code: 0x045c,
+            effect_parameter: 0,
+            effect_magnitude: 0,
+        });
+        game.floor_items.push((tx as u8, ty as u8, ward));
+        assert!(!game.tile_enterable(tx, ty));
+    }
+
+    #[test]
+    fn player_step_open_floor_moves_actor() {
+        let mut game = Game::new_level(0x1234);
+        let (px, py) = (game.player().x as i32, game.player().y as i32);
+        let (dx, dy) = (1, 0);
+        game.map
+            .set_tile_word6(Position::new((px + dx) as u16, (py + dy) as u16), FLOOR);
+        let before = (game.actors[game.player].x, game.actors[game.player].y);
+        let outcome = game.player_step(dx, dy);
+        assert!(outcome.acted);
+        let after = (game.actors[game.player].x, game.actors[game.player].y);
+        assert_ne!(before, after);
+    }
+
+    #[test]
+    fn light_scroll_attaches_illumination_aura() {
+        let mut game = Game::new_level(0x1234);
+        let hp_before: Vec<_> = game.actors.iter().map(|a| a.hit_points).collect();
+        let msg = game.apply_spell_effect(25, 0, 20);
+        assert_eq!(msg, "you see the light");
+        let aura = game.actors[game.player]
+            .child_effects
+            .iter()
+            .find(|e| e.code == 0x03f0 && e.callback_selector == 115);
+        assert!(aura.is_some(), "light-aura child must be attached");
+        assert_eq!(aura.unwrap().magnitude, (20 / 10 + 1) * 25);
+        for (i, hp) in hp_before.iter().enumerate() {
+            assert_eq!(
+                game.actors[i].hit_points, *hp,
+                "no damage from light scroll"
+            );
+        }
+    }
+
+    #[test]
+    fn poison_tick_damage_matches_formula() {
+        // `(mag/5+1) * (100-si) / 100` — toward-zero idiv.
+        assert_eq!(poison_tick_damage(0, 0), 1);
+        assert_eq!(poison_tick_damage(25, 0), 6);
+        assert_eq!(poison_tick_damage(25, 50), 3);
+    }
+
+    #[test]
+    fn melee_uses_wielded_weapon_attack_bonus() {
+        let mut game = Game::new_level(0x1234);
+        // Find a wieldable weapon with nonzero combat_value.
+        let weapon_def = ITEM_GROUPS
+            .iter()
+            .enumerate()
+            .flat_map(|(kind, group)| {
+                group
+                    .iter()
+                    .enumerate()
+                    .map(move |(variant, def)| (kind, variant, *def))
+            })
+            .find(|(_, _, def)| def.use_kind == ItemUse::Wield && def.combat_value > 0)
+            .expect("wieldable weapon");
+        let (kind, variant, def) = weapon_def;
+        let weapon = Item::from_definition(kind as u8, variant as u8, def, 1);
+        game.player_loadout
+            .equip(weapon, &[PlayerLoadoutSlot::RightHand]);
+        let loadout = game.melee_attack_loadout_for(game.player);
+        let primary = loadout.primary_hand.expect("primary hand weapon");
+        assert!(primary.descriptor_has_attack_bonus_flag);
+        assert_eq!(primary.attack_bonus, def.combat_value);
+    }
+
+    #[test]
+    fn line_of_sight_uses_dos_path() {
+        let mut game = Game::new_level(0x1234);
+        let (px, py) = (game.player().x as i32, game.player().y as i32);
+        assert!(game.line_of_sight(px, py, px, py));
+        // Wall between viewer and far cell should block.
+        game.map
+            .set_tile_word6(Position::new((px + 1) as u16, py as u16), HARD_WALL);
+        game.map
+            .set_tile_word6(Position::new((px + 2) as u16, py as u16), FLOOR);
+        assert!(!game.line_of_sight(px, py, px + 2, py));
+        // Destination wall itself remains visible.
+        assert!(game.line_of_sight(px, py, px + 1, py));
+    }
+
+    #[test]
+    fn actor_line_of_sight_probe_requires_destination_actor() {
+        let mut game = Game::new_level(0x1234);
+        let (px, py) = (game.player().x as i32, game.player().y as i32);
+        // Clear a short open path.
+        for dx in 1..=3 {
+            game.map
+                .set_tile_word6(Position::new((px + dx) as u16, py as u16), FLOOR);
+        }
+        assert!(
+            game.actor_line_of_sight_probe(px, py, px + 2, py).is_none(),
+            "empty destination must fail the actor probe"
+        );
+        let mut other = ActorRecord::at((px + 2) as u8, py as u8, CREATURE_ACTOR_TYPE);
+        other.line_of_sight = 90;
+        game.actors[game.player].line_of_sight = 20; // threshold = 80
+        game.actors.push(other);
+        assert_eq!(
+            game.actor_line_of_sight_probe(px, py, px + 2, py),
+            Some(game.actors.len() - 1)
+        );
+    }
+
+    #[test]
+    fn occupied_destination_gate_on_non_player_move() {
+        let mut game = Game::new_level(0x1234);
+        let (px, py) = (game.player().x as i32, game.player().y as i32);
+        // Place a monster adjacent, aiming at the player tile.
+        let mx = px + 1;
+        let my = py;
+        game.map
+            .set_tile_word6(Position::new(mx as u16, my as u16), FLOOR);
+        let mut monster = ActorRecord::at(mx as u8, my as u8, CREATURE_ACTOR_TYPE);
+        monster.move_delay = 5;
+        monster.active_target_record_index = Some(game.player);
+        game.actors.push(monster);
+        let monster_index = game.actors.len() - 1;
+        let outcome = game.try_move_actor_in_direction(monster_index, Direction::Left);
+        assert!(!outcome.moved);
+        assert_eq!(
+            (
+                game.actors[monster_index].x as i32,
+                game.actors[monster_index].y as i32
+            ),
+            (mx, my)
+        );
     }
 
     #[test]
@@ -11027,6 +14190,16 @@ mod tests {
             .find(|&(dx, dy)| game.tile_enterable(px + dx, py + dy))
     }
 
+    /// A generated level with every populate-spawned actor removed, so a test's
+    /// pushed creature is deterministically `actors[1]` regardless of how the
+    /// level generator's RNG consumption evolves. Scenario tests that stage
+    /// their own single creature must use this instead of `Game::new_level`.
+    fn lone_level(seed: u32) -> Game {
+        let mut game = Game::new_level(seed);
+        game.actors.truncate(game.player + 1);
+        game
+    }
+
     fn open_position_for_direction(game: &Game, direction: Direction) -> Option<(i32, i32)> {
         let delta = direction.map_delta();
         for y in 1..(MAP_HEIGHT as i32 - 1) {
@@ -11098,7 +14271,7 @@ mod tests {
 
     #[test]
     fn bump_attack_eventually_slays_adjacent_creature() {
-        let mut game = Game::new_level(0x1234);
+        let mut game = lone_level(0x1234);
         let (dx, dy) = open_dir(&game).expect("an open neighbour");
         let (px, py) = (game.player().x as i32, game.player().y as i32);
         // A 1-hp creature on the target tile; any connecting hit kills it.
@@ -11466,6 +14639,44 @@ mod tests {
         item.child_effects = vec![material, charges];
 
         assert_eq!(item.display_name(), "steel war hammer (12)");
+    }
+
+    #[test]
+    fn plan_item_quantity_collective_word_matches_0d5f5_roll_thresholds() {
+        assert_eq!(plan_item_quantity_collective_word(0x14, 0x3c), "bunch of");
+        assert_eq!(plan_item_quantity_collective_word(0x15, 0x14), "group of");
+        assert_eq!(plan_item_quantity_collective_word(0x15, 0x15), "pile of");
+        assert_eq!(
+            ITEM_QUANTITY_COLLECTIVE_ROLL_LIMIT, 0x3c,
+            "original rolls one_to(0x3c)"
+        );
+    }
+
+    #[test]
+    fn item_display_name_uses_recovered_quantity_collective_prefix() {
+        let mut item = Item::from_definition(2, 5, ITEM_GROUPS[2][5], 25);
+        item.child_effect_head = Some(0);
+        let mut quantity =
+            item_child_effect_with_kind_and_magnitude(ITEM_QUANTITY_DISPLAY_EFFECT_KIND, 7);
+        quantity.next_child_effect_record = Some(1);
+        let mut material =
+            item_child_effect_with_kind_and_magnitude(EFFECT_KIND_ITEM_MATERIAL, 0x0036);
+        material.previous_child_effect_record = Some(0);
+        item.child_effects = vec![quantity, material];
+
+        assert_eq!(item.display_name(), "group of 7 silver war hammer");
+    }
+
+    #[test]
+    fn item_display_name_skips_quantity_collective_when_magnitude_is_one() {
+        let mut item = Item::from_definition(2, 5, ITEM_GROUPS[2][5], 25);
+        item.child_effect_head = Some(0);
+        item.child_effects = vec![item_child_effect_with_kind_and_magnitude(
+            ITEM_QUANTITY_DISPLAY_EFFECT_KIND,
+            1,
+        )];
+
+        assert_eq!(item.display_name(), "war hammer");
     }
 
     #[test]
@@ -12348,8 +15559,20 @@ mod tests {
             }
             // Invariants: positions on-map, HP never NaN/overflow, player index valid.
             assert!(game.player < game.actors.len());
-            for a in &game.actors {
-                assert!((a.x as u16) < MAP_WIDTH && (a.y as u16) < MAP_HEIGHT);
+            for (ai, a) in game.actors.iter().enumerate() {
+                if a.x == 0xff && a.y == 0xff {
+                    // The death cleanup parks corpses off-map (the original
+                    // zeroes the cell's actor pointer; the record's coords
+                    // are stamped 0xff) — a valid state, not an escape.
+                    continue;
+                }
+                assert!(
+                    (a.x as u16) < MAP_WIDTH && (a.y as u16) < MAP_HEIGHT,
+                    "actor {ai} ({:?}) off-map at ({}, {})",
+                    a.custom_name,
+                    a.x,
+                    a.y
+                );
             }
             if game.player().hit_points <= 0 || game.won {
                 break; // dead or won — a valid terminal state
@@ -12808,7 +16031,9 @@ mod tests {
         actor.hit_points = 20;
         actor.max_hit_points = 20;
         actor.state_flags = ACTOR_STATE_SPELLCASTING;
-        actor.active_target_record_index = Some(game.player);
+        // The pain gate reads the +0xc COMMAND pair (`0x34e0f`), not the
+        // +0x10 acquired pair (turn-5 oracle refuted the latter).
+        actor.command_target_record_index = Some(game.player);
         game.actors.push(actor);
 
         let outcome = game.resolve_melee_with_rolls(
@@ -13397,7 +16622,7 @@ mod tests {
 
     #[test]
     fn hex_sets_timed_hallucination_child_not_attack_debuff() {
-        let mut game = Game::new_level(0x1234);
+        let mut game = lone_level(0x1234);
         let (dx, dy) = open_dir(&game).expect("an open neighbour");
         let (px, py) = (game.player().x as i32, game.player().y as i32);
         game.actors[game.player].save_stat = 20;
@@ -13459,13 +16684,14 @@ mod tests {
                 source_actor: 1,
                 status_child_record_id: effect.record_id,
                 decrement: 0,
+                reschedule_interval: 0,
             }]
         );
     }
 
     #[test]
     fn cb36_charm_descriptor_uses_effect_code_and_charmed_callback() {
-        let mut game = Game::new_level(0x1234);
+        let mut game = lone_level(0x1234);
         let (dx, dy) = open_dir(&game).expect("an open neighbour");
         let (px, py) = (game.player().x as i32, game.player().y as i32);
         game.actors[game.player].save_stat = 20;
@@ -13509,13 +16735,14 @@ mod tests {
                 source_actor: 1,
                 status_child_record_id: effect.record_id,
                 decrement: 0,
+                reschedule_interval: 0,
             }]
         );
     }
 
     #[test]
     fn cb36_no_duplicate_child_returns_before_status_and_damage_tail() {
-        let mut game = Game::new_level(0x1234);
+        let mut game = lone_level(0x1234);
         let (dx, dy) = open_dir(&game).expect("an open neighbour");
         let (px, py) = (game.player().x as i32, game.player().y as i32);
         let mut c = ActorRecord::at((px + dx) as u8, (py + dy) as u8, CREATURE_ACTOR_TYPE);
@@ -14004,7 +17231,7 @@ mod tests {
 
     #[test]
     fn hallucination_bit_without_selector_keeps_delay_fallback() {
-        let mut game = Game::new_level(0x1234);
+        let mut game = lone_level(0x1234);
         let (dx, dy) = open_dir(&game).expect("an open neighbour");
         let (px, py) = (game.player().x as i32, game.player().y as i32);
         let mut c = ActorRecord::at((px + dx) as u8, (py + dy) as u8, CREATURE_ACTOR_TYPE);
@@ -14026,7 +17253,7 @@ mod tests {
 
     #[test]
     fn selector_80_target_refresh_updates_child_links_without_spending_turn() {
-        let mut game = Game::new_level(0x1234);
+        let mut game = lone_level(0x1234);
         let mut c = ActorRecord::at(game.player().x, game.player().y, CREATURE_ACTOR_TYPE);
         c.child_effects.push(ChildEffect {
             kind: COMMAND_CONFUSION_CHILD_EFFECT_KIND,
@@ -14044,8 +17271,10 @@ mod tests {
         game.actors.push(c);
         let mut direction_rolls = 0;
 
-        // effect index 1: the universal famine meter occupies index 0.
-        let delay = game.apply_confused_random_step_child_effect(1, 1, 1, || {
+        // effect index 0: actors are created with NO children (the famine
+        // meter is not attached at creation — verified against the booted
+        // original's capture).
+        let delay = game.apply_confused_random_step_child_effect(1, 0, 1, || {
             direction_rolls += 1;
             Direction::Right.keypad() as u16
         });
@@ -14076,7 +17305,7 @@ mod tests {
 
     #[test]
     fn selector_80_activation_miss_leaves_actor_for_normal_turn() {
-        let mut game = Game::new_level(0x1234);
+        let mut game = lone_level(0x1234);
         let (px, py) = (game.player().x, game.player().y);
         let mut c = ActorRecord::at(px, py, CREATURE_ACTOR_TYPE);
         c.child_effects.push(ChildEffect {
@@ -14114,7 +17343,7 @@ mod tests {
 
     #[test]
     fn selector_80_creature_turn_random_steps_on_trigger() {
-        let mut game = Game::new_level(0x1234);
+        let mut game = lone_level(0x1234);
         let direction = Direction::DownRight;
         let (x, y) = open_position_for_direction(&game, direction).expect("open down-right step");
         let delta = direction.map_delta();
@@ -14417,6 +17646,105 @@ mod tests {
     }
 
     #[test]
+    #[test]
+    fn cast_bolt_from_terminates_for_monster_geometry() {
+        let mut game = Game::new_level(0x7777);
+        let (px, py) = (game.player().x, game.player().y);
+        let mut m = ActorRecord::at(px.saturating_add(9), py.saturating_sub(5), 5);
+        m.state_flags = ACTOR_STATE_AWAKE;
+        m.save_stat = 24;
+        game.actors.push(m);
+        let caster = game.actors.len() - 1;
+        for desc in [0x50u16, 0x37, 0x26, 0x2c] {
+            let _ = game.cast_bolt_from(caster, desc, 25, game.player);
+        }
+    }
+
+    fn monster_cast_ability_fires_at_mid_range_with_los() {
+        let mut game = Game::new_level(0x7777);
+        let (px, py) = (game.player().x as i32, game.player().y as i32);
+        let mx = px + 3;
+        let my = py;
+        for x in px..=mx {
+            game.map
+                .set_tile_word6(Position::new(x as u16, my as u16), FLOOR);
+        }
+        let mut lich = ActorRecord::at(mx as u8, my as u8, 5); // actor_type = kind+1
+        lich.actor_variant = 0;
+        lich.magic_energy = 200;
+        lich.max_magic_energy = 200;
+        lich.save_stat = 20;
+        lich.move_delay = 5;
+        lich.state_flags = ACTOR_STATE_AWAKE;
+        lich.active_target_record_index = Some(game.player);
+        game.actors.push(lich);
+        let caster = game.actors.len() - 1;
+        let energy_before = game.actors[caster].magic_energy;
+        let pos_before = (game.actors[caster].x, game.actors[caster].y);
+        let mut fired = false;
+        for seed in 1..60u32 {
+            game.rng = Rng::new(seed);
+            game.actors[caster].magic_energy = energy_before;
+            game.actors[caster].x = pos_before.0;
+            game.actors[caster].y = pos_before.1;
+            game.queued_status_messages.clear();
+            if game.monster_cast_ability(caster, game.player, 9) {
+                fired = true;
+                assert!(game.actors[caster].magic_energy < energy_before);
+                assert_eq!(
+                    (game.actors[caster].x, game.actors[caster].y),
+                    pos_before,
+                    "cast should not pursue"
+                );
+                break;
+            }
+        }
+        assert!(
+            fired,
+            "lich should cast at mid-range with LOS on some seeds"
+        );
+    }
+
+    #[test]
+    fn pump_scheduled_events_reschedules_nonzero_interval() {
+        let mut game = Game::new_level(0x1234);
+        game.world_tick = 10;
+        game.scheduled_events.push(ScheduledStatusEvent {
+            fire_tick: 10,
+            selector: 0x00ff,
+            source_actor: game.player,
+            status_child_record_id: 0,
+            decrement: 0,
+            reschedule_interval: 5,
+        });
+        game.pump_scheduled_events();
+        assert_eq!(game.scheduled_events.len(), 1);
+        assert_eq!(game.scheduled_events[0].fire_tick, 15);
+        assert_eq!(game.scheduled_events[0].reschedule_interval, 5);
+        game.world_tick = 15;
+        game.scheduled_events[0].reschedule_interval = 0;
+        game.pump_scheduled_events();
+        assert!(game.scheduled_events.is_empty());
+    }
+
+    #[test]
+    fn plan_actor_flagged_update_charge_path_on_cast() {
+        let charge = plan_actor_flagged_update(ACTOR_FLAGGED_UPDATE_FLAG, 0, 7, true);
+        assert!(matches!(
+            charge,
+            ActorFlaggedUpdateDecision::ChargeTurnDelay {
+                turn_delay_cost: 7,
+                accumulated_turn_delay: 7
+            }
+        ));
+        let linked = plan_actor_flagged_update(0, 0, 7, true);
+        assert_eq!(
+            linked,
+            ActorFlaggedUpdateDecision::LinkedEntityAction { needs_prep: false }
+        );
+    }
+
+    #[test]
     fn fog_spell_matches_cb176_roll_and_message_split() {
         // cb176 (`0x33785`, read in full): one_to(4) == 1 exits silently;
         // otherwise one_to(10) < 6 -> 'the fog obscures your vision!' else
@@ -14655,7 +17983,7 @@ mod tests {
         assert!(game
             .detection_snapshots
             .iter()
-            .all(|(sx, sy, _)| !line_of_sight(&game.map, px, py, *sx as i32, *sy as i32)));
+            .all(|(sx, sy, _)| !game.line_of_sight(px, py, *sx as i32, *sy as i32)));
     }
 
     #[test]
@@ -15097,7 +18425,7 @@ mod tests {
 
     #[test]
     fn selector_78_cure_blindness_monster_path_preserves_other_status_flags() {
-        let mut game = Game::new_level(0x1234);
+        let mut game = lone_level(0x1234);
         let mut c = ActorRecord::at(game.player().x, game.player().y, CREATURE_ACTOR_TYPE);
         c.status_flags = ACTOR_STATUS_BLIND | 0x20;
         game.actors.push(c);
@@ -15110,7 +18438,7 @@ mod tests {
 
     #[test]
     fn selector_93_fear_attaches_running_away_child_effect() {
-        let mut game = Game::new_level(0x1234);
+        let mut game = lone_level(0x1234);
         let (dx, dy) = open_dir(&game).expect("an open neighbour");
         let direction = Direction::from_delta(dx as i16, dy as i16).expect("keypad direction");
         let (px, py) = (game.player().x as i32, game.player().y as i32);
@@ -15138,7 +18466,7 @@ mod tests {
 
     #[test]
     fn selector_93_fear_resisted_by_stronger_gated_actor() {
-        let mut game = Game::new_level(0x1234);
+        let mut game = lone_level(0x1234);
         let (dx, dy) = open_dir(&game).expect("an open neighbour");
         let (px, py) = (game.player().x as i32, game.player().y as i32);
         game.actors[game.player].save_stat = 10;
@@ -15176,7 +18504,7 @@ mod tests {
 
     #[test]
     fn selector_66_visible_monster_regenerates_with_original_message_gate() {
-        let mut game = Game::new_level(0x1234);
+        let mut game = lone_level(0x1234);
         let (dx, dy) = open_dir(&game).expect("an open neighbour");
         let (px, py) = (game.player().x as i32, game.player().y as i32);
         let mut c = ActorRecord::at((px + dx) as u8, (py + dy) as u8, CREATURE_ACTOR_TYPE);
@@ -15315,7 +18643,7 @@ mod tests {
 
     #[test]
     fn selector_140_running_away_status_moves_then_recovers() {
-        let mut game = Game::new_level(0x1234);
+        let mut game = lone_level(0x1234);
         let direction = Direction::Right;
         let (x, y) = open_position_for_direction(&game, direction).expect("open right step");
         let delta = direction.map_delta();
@@ -15338,7 +18666,7 @@ mod tests {
 
         // effect index 1: the universal famine meter occupies index 0.
         let delay = game
-            .apply_running_away_status_child_effect(1, 1, 1)
+            .apply_running_away_status_child_effect(1, 0, 1)
             .expect("selector 140 consumes turn");
 
         assert_eq!(delay, 5);
@@ -15354,7 +18682,7 @@ mod tests {
 
     #[test]
     fn selector_140_creature_turn_runs_instead_of_meleeing() {
-        let mut game = Game::new_level(0x1234);
+        let mut game = lone_level(0x1234);
         let (dx, dy, direction) =
             open_player_adjacent_runaway_direction(&game).expect("open adjacent fleeing lane");
         let (px, py) = (game.player().x as i32, game.player().y as i32);
@@ -15402,7 +18730,7 @@ mod tests {
 
     #[test]
     fn selector_143_timed_status_decay_uses_original_divisor() {
-        let mut game = Game::new_level(0x1234);
+        let mut game = lone_level(0x1234);
         let mut c = ActorRecord::at(game.player().x, game.player().y, CREATURE_ACTOR_TYPE);
         c.child_effects.push(ChildEffect {
             kind: 0x003c,

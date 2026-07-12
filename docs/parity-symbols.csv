@@ -1,0 +1,425 @@
+flat_hex,semantic_name,module,status,port_depth,notes
+0x02e6e,pump_scheduled_events,runtime,verified,full,interval reschedule word +0x0a
+0x041d3,GameMap_new,map,verified,full,map::GameMap::new; 100x50 tile/aux grid init (041d:0003)
+0x043f3,GameMap_new,map,verified,full,mid-body of 0x041d3 GameMap::new (already full)
+0x04716,title_init_platform_chain,platform,typed,platform,calls INT21/BIOS flats; out of game-logic accuracy scope
+0x04747,creature_turns,runtime,verified,full,per-subtick tick_effects + per-actor scheduler regen
+0x04b4d,direction_keypad,direction,verified,full,delta to keypad 1-9
+0x04c8b,plan_asleep_wake_attempt,movement,verified,full,flag+squared-radius early gate; wired into creature_act asleep wake; movement::actor_proximity_gate + plan_asleep_wake_attempt; wired in creature_act (feature 0x98 deferred)
+0x05071,actor_line_of_sight_probe,runtime,verified,full,Game::actor_line_of_sight_probe; radius/bypass/score gates + LOS path
+0x052f8,line_of_sight,mapgen,verified,full,DOS map-path LOS + 0x045c marker blocks
+0x055f9,plan_actor_flagged_update,movement,verified,full,wired after monster_cast_ability delay path
+0x0565b,clear_aux_glyphs_and_set_flag1,map,verified,full,GameMap::clear_aux_glyphs_and_set_flag1; Game::new_level
+0x056b0,clamp_viewport_top,viewport,verified,full,clamp to 0..0x22
+0x056dd,clamp_viewport_left,viewport,verified,full,clamp to 0..0x4c
+0x0570a,viewport_origin_from_actor,viewport,verified,full,invisible-path recenter origin
+0x05923,roll_sum,rng,verified,full,base + sum of one_to rolls
+0x059e6,viewport_map_extent,viewport,verified,full,viewport map rectangle extent head
+0x05bb1,viewport_contains_adventure_object,viewport,verified,full,object +2b/+2c in viewport
+0x05c03,viewport_contains_map_tile,viewport,verified,full,viewport window predicate
+0x05c40,ui_status_panel_draw,platform,typed,platform,BGI/text UI status panel (3625/0000 draw); out of game-logic accuracy scope
+0x05dc8,plan_random_step,movement,verified,full,random keypad step planner
+0x05e06,adventure_object_viewport_prompt_draw,platform,typed,platform,y/n prompt + BGI blit/cursor (0x0:11c6/16bc); viewport gate via 0x05bb1 already full
+0x05f90,adventure_object_viewport_prompt_draw,platform,typed,platform,mid-body of 0x05e06 BGI scaled blit (already platform)
+0x05fb7,adventure_object_viewport_prompt_draw,platform,typed,platform,mid-body of 0x05e06 delay counter (already platform)
+0x066f1,allocate_and_prepend_status_effect,item_action,verified,full,item_action::allocate_and_prepend_status_effect (+0x08 chain)
+0x06767,allocate_and_prepend_child_effect,item_action,verified,full,item_action::allocate_and_prepend_child_effect (+0x14 chain)
+0x06818,find_first_by_primary_word,linked_record,verified,full,linked_record::find_first_by_primary_word; item_action::find_child_effect_by_kind
+0x06863,find_first_by_effect_word,linked_record,verified,full,linked_record::find_first_by_effect_word
+0x068ae,allocate_fill_and_prepend_linked_record,linked_record,verified,full,linked_record::allocate_fill_and_prepend_linked_record (06979+fill+06923)
+0x06923,prepend_record,linked_record,verified,full,linked_record::prepend_record
+0x06979,take_record_from_free_list,linked_record,verified,full,linked_record::take_record_from_free_list / clear_fresh_linked_record
+0x06a3c,move_record_to_free_list,linked_record,verified,full,linked_record::move_record_to_free_list
+0x06ae0,clear_reference_fields_and_prepend,linked_record,verified,full,linked_record::clear_reference_fields_and_prepend
+0x06b61,linked_record_pointer_presence_mask,linked_record,verified,full,linked_record::linked_record_pointer_presence_mask
+0x06bb4,set_all_aux_flag1,map,verified,full,GameMap::set_all_aux_flag1; Game::new_level
+0x06bf2,resolve_scheduled_status_removal_event,trace,verified,full,actor/arg 0x80 sentinel early gate; trace::resolve_scheduled_status_removal_event (remove_status_child); early gate also movement::plan_paired_record_sentinel_gate
+0x06eb5,detach_linked_continuation_span,linked_record,verified,full,linked_record::detach_linked_continuation_span + plan_detach_child_span_gate
+0x06fba,walk_and_detach_linked_continuation_span,linked_record,verified,full,linked_record::walk_and_detach_linked_continuation_span (callback path deferred)
+0x0706e,plan_entity_list_type_dispatch,linked_record,verified,full,linked_record::plan_entity_list_type_dispatch + presence-mask table (0706e); far callbacks boundary
+0x072e4,decode_bios_keyboard_poll_ax,platform,typed,platform,BIOS INT16 poll postprocess; host input path
+0x07321,find_child_tree_callback_candidate,linked_record,verified,full,linked_record::find_child_tree_callback_candidate (callback table deferred)
+0x073f3,walk_item_chain_for_child_callback_candidate,linked_record,verified,full,linked_record::walk_item_chain_for_child_callback_candidate
+0x074be,child_tree_has_callback_candidate,linked_record,verified,full,linked_record::child_tree_has_callback_candidate wrapper
+0x074e7,ui_grid_tile_blit_loop,platform,typed,platform,BGI tile blit loop via 0000:16bc; out of game-logic accuracy scope
+0x0757e,ui_panel_draw,platform,typed,platform,BGI/text panel draw; out of game-logic accuracy scope
+0x0774e,resolve_vertical_scroll_row_limit,viewport,verified,full,vertical scroll row-limit prologue
+0x077eb,text_panel_draw,platform,typed,platform,UI text panel draw; out of game-logic accuracy scope
+0x07a53,one_to,rng,verified,full,1..=limit roll via rand
+0x07a8d,centered_roll,rng,verified,full,base + one_to(range) - range/2
+0x07b44,corridor_carve,mapgen,verified,full,mapgen::corridor_carve; place_macro_grid_features connectors
+0x07e2e,tile_has_aligned_terrain_3_or_8_pair,map,verified,full,map::tile_has_aligned_terrain_3_or_8_pair; mapgen::is_pinch
+0x07f04,feature_rect,mapgen,verified,full,mapgen::feature_rect; place_macro_grid_features kind 1
+0x08063,feature_disk1,mapgen,verified,full,mapgen::feature_disk1; place_macro_grid_features kind 2/9
+0x083a2,feature_disk_with_core,mapgen,verified,full,mapgen::feature_disk_with_core; place_macro_grid_features kind 3
+0x08448,feature_disk_with_core,mapgen,verified,full,mid-body of 0x083a2 feature_disk_with_core (already full)
+0x0869b,feature_rect_with_core,mapgen,verified,full,mapgen::feature_rect_with_core; place_macro_grid_features kind 5
+0x087e9,feature_disk2,mapgen,verified,full,mapgen::feature_disk2; place_macro_grid_features kind 8
+0x08b1e,plan_random_directional_burst,movement,verified,full,burst length + remapped keypad steps; also mapgen::thick_tunnel (4-armed star feature kind 7)
+0x08bca,wedge,mapgen,verified,full,mapgen::wedge; place_macro_grid_features kind 4
+0x08d78,wedge,mapgen,verified,full,mid-body of 0x08bca wedge (already full)
+0x08de5,feature_blob,mapgen,verified,full,mapgen::feature_blob; place_macro_grid_features kind 6
+0x09073,region_walk,mapgen,verified,full,arg!=0 else depth*0x32+0x64 budget; mapgen::region_walk; generate_map corridor walk
+0x095ab,fill_grid_wall,mapgen,verified,full,terrain slot far-ptr present; mapgen::fill_grid_wall; generate_map pre-fill
+0x096b7,fill_all_tiles_terrain_2,map,verified,full,map::fill_all_tiles_terrain_2
+0x096ea,reset_terrain_code_6_to_2,map,verified,full,map::reset_terrain_code_6_to_2; Game::new_level / generate_map
+0x09757,reset_playable_terrain_code_8_to_3,map,verified,full,map::reset_playable_terrain_code_8_to_3; generate_map normalize
+0x097c6,border_fill,mapgen,verified,full,mapgen::border_fill; generate_map hard-wall border
+0x09854,map_position_playable,map,verified,full,playable bounds 1..=0x62 x 1..=0x30; map playable bounds 1..=0x62 x 1..=0x30; used by carvers
+0x0987f,place_monster_lair,mapgen,verified,full,mapgen::place_monster_lair + monster_lair_spawn_spec; 7 creature places deferred as POPULATE_MONSTER_LAIR
+0x099e4,plan_area_effect_positions,map,verified,full,11x11 area-effect outer pass
+0x09b0d,place_floor_scatter_objects,mapgen,verified,full,mapgen::place_floor_scatter_objects; 25x floor-2 roll + object attach deferred as PopulateEvent
+0x09c9f,place_room_treasures,mapgen,verified,full,one_to(n)+2 placement seed; mapgen::place_room_treasures; object alloc/attach deferred via PopulateEvent kind 2
+0x09e77,generate_map,mapgen,verified,full,one_to(4)-1 in 0..=3 branch; mapgen::generate_map master (border+walk+macro features+normalize)
+0x0a79d,famine_alt_box,mapgen,verified,full,mapgen::famine_alt_box; edge wall+0x27
+0x0a939,famine_room_box,mapgen,verified,full,mapgen::famine_room_box (0xa940 body); edge wall+0x29/0x27 populate
+0x0aad5,famine_small_box,mapgen,verified,full,one_to(0x14)<2 edge roll; mapgen::famine_small_box; edge wall+0x29; star populate deferred
+0x0ac58,famine_region_driver,mapgen,verified,full,mapgen::famine_region_driver over famine_room_box/small/alt
+0x0ad6c,plan_random_region_seeds,map,verified,full,mapgen region seed planner
+0x0ade3,generate_level,mapgen,verified,full,two-roll famine/region/large branch; mapgen::generate_level; famine/region/large; spawn+fixed-feature deferred
+0x0aea5,pick_random_terrain_paint_code,movement,verified,full,movement::pick_random_terrain_paint_code (one_to(5)→fa/f2/f3/f4/f5)
+0x0af54,detach_tile_object_continuation_span,linked_record,verified,full,linked_record::detach_tile_object_continuation_span (aux dirty deferred)
+0x0b0ee,attach_tile_feature_object,map,verified,full,map::attach_tile_feature_object + find_free_tile_feature_slot + mark_aux_dirty
+0x0b27c,place_map_tile_object_chain,trace,verified,full,trace::place_map_tile_object_chain / place_record (word0 slot 1..0x12b
+0x0b478,place_map_tile_empty_object,trace,verified,full,tile word2!=0 object present; trace::place_map_tile_empty_object / place_empty_record (word2 slot 1..0x41)
+0x0b980,set_tile_terrain_floor,map,verified,full,map::set_tile_terrain_floor; fill_all_tiles_terrain_2 loops this write
+0x0b9b3,set_floor_material,mapgen,verified,full,mapgen::set_floor_material via clear_map_tile_object_chain + floor-2 preserve / write 6
+0x0ba4e,set_tile_word6_after_cleanup,map,verified,full,map::set_tile_word6_after_cleanup; mapgen::set_hard_core / border_fill / fill_grid_wall
+0x0bac8,detach_map_tile_feature_span,linked_record,verified,full,linked_record::detach_map_tile_feature_span (word4/40ac:12 head advance; no free)
+0x0bc21,remove_map_tile_object_singleton,trace,verified,full,trace::remove_map_tile_object_singleton (singleton word0 head path of 0xbc21; multi-node splice deferred)
+0x0bfcb,remove_empty_record,trace,verified,full,trace::remove_empty_record + apply_empty_record_removal_visual_tail; used by 0xc44f
+0x0c382,clear_map_tile_object_chain,map,verified,full,map::clear_map_tile_object_chain; free-list 33eae deferred at call sites
+0x0c44f,map_tile_empty_object_service_request,trace,verified,full,tile word2 service gate; trace::map_tile_empty_object_service_request (word2 service gate+call plan)
+0x0c4e2,clear_map_tile_feature_chain,map,verified,full,map::clear_map_tile_feature_chain; free-list 33f57 deferred at call sites
+0x0c5b3,walk_step_blocked,mapgen,verified,full,mapgen::walk_step_blocked; also trace::directional_neighbor_word6_matches
+0x0c6ab,walk_step_blocked,mapgen,verified,full,mid-body of 0x0c5b3 walk_step_blocked (already full)
+0x0c6d3,walk_step_blocked,mapgen,verified,full,mid-body of 0x0c5b3 walk_step_blocked (already full)
+0x0cac0,actor_placement_tile_passable,trace,verified,full,trace::actor_placement_tile_passable / tile_allows_strict_intermediate_trace
+0x0cc06,los_tile_passable,trace,verified,full,trace::los_tile_passable / object_lists_allow_intermediate_trace
+0x0cd9d,resolve_object_placement_position,map,verified,full,map::resolve_object_placement_position + place_map_tile_object_chain (0xb27c) attach
+0x0cec3,resolve_empty_object_placement_position,map,verified,full,map::resolve_empty_object_placement_position + place_map_tile_empty_object (0xb478) attach
+0x0d01d,place_random_mutation_adventure_object,trace,verified,full,playable and word6!=8 gate; trace::place_random_mutation_adventure_object / prepare_tile_for_random_mutation
+0x0d058,place_random_mutation_adventure_object,trace,verified,full,mid-body of 0x0d01d place_random_mutation (already full)
+0x0d08a,place_random_mutation_adventure_object,trace,verified,full,mid-body of 0x0d01d place_random_mutation (already full)
+0x0d1c6,plan_player_tile_object_look,movement,verified,full,movement::plan_player_tile_object_look + count_player_tile_look_objects (0d1c6); stumble/pile/hover/stand/throne
+0x0d25c,plan_player_tile_object_look,movement,verified,full,mid-body of 0xd1c6 plan_player_tile_object_look (already full)
+0x0d5d1,zero_fill_bytes,linked_record,verified,full,linked_record::zero_fill_bytes; Mem twin sub_d5d1
+0x0d5f5,item_display_name,runtime,verified,full,Item::display_name + plan_item_quantity_collective_word (0d01:05e5); material/condition/quantity/charges
+0x0de87,item_display_name,runtime,verified,full,mid-body of 0xd5f5 Item::display_name (already full)
+0x0decf,scramble_text,rng,verified,full,in-place text scramble
+0x0deff,resolve_tile_display_code,map,verified,full,map::resolve_tile_display_code; Mem twin sub_0deff
+0x0df97,resolve_tile_display_code,map,verified,full,mid-body of 0xdeff resolve_tile_display_code
+0x0dfed,resolve_tile_display_code,map,verified,full,mid-body of 0xdeff resolve_tile_display_code
+0x0e18a,prepend_spawn_child,spawn,verified,full,spawn::prepend_spawn_child / item_action::allocate_and_prepend_child_effect; Mem twin sub_0e18a
+0x0e22d,spawn_variant_count_for_depth,spawn,verified,full,spawn::spawn_variant_count_for_depth; Mem twin sub_0e22d
+0x0e259,count_spawn_word_list,spawn,verified,full,spawn::count_spawn_word_list; Mem twin sub_0e259
+0x0e2ab,spawn_category_count,spawn,verified,full,spawn::spawn_category_count; Mem twin sub_0e2ab
+0x0e2e3,spawn_child_group_count_for_depth,spawn,verified,full,spawn::spawn_child_group_count_for_depth; Mem twin sub_0e2e3
+0x0e35d,spawn_child_group_word_index,spawn,verified,full,spawn::spawn_child_group_word_index; Mem twin sub_0e35d
+0x0e3be,plan_depth_banded_spawn_pick,spawn,verified,full,spawn::plan_depth_banded_spawn_pick + depth_banded_spawn_threshold/attempt_limit; create/place deferred
+0x0e670,plan_depth_banded_spawn_pick,spawn,verified,full,mid-body of 0xe3be plan_depth_banded_spawn_pick (already full)
+0x0e73c,plan_random_category_spawns,spawn,verified,full,multi-category spawn planner
+0x0e7c6,spawn_adventure_object,spawn,verified,full,spawn::spawn_adventure_object / clamp_spawn_depth; live via runtime
+0x0ee1b,append_spawn_child,spawn,verified,full,spawn::append_spawn_child; Mem twin sub_0ee1b
+0xee97,pickup_gem_win_counter,runtime,verified,full,pickup gem win at 13; non-gem valuables ignored
+0x0efaf,build_spellbook,runtime,verified,full,Game::build_spellbook (0xEFAF spellbook factory); plan_odd_even_service_id is title label extract
+0x0f03d,build_spellbook,runtime,verified,full,mid-body of 0xefaf Game::build_spellbook (already full)
+0x0f29b,build_spellbook,runtime,verified,full,mid-body of 0xefaf Game::build_spellbook (already full)
+0x0f326,plan_connected_melee_hit_effect_resolver,combat,verified,full,combat::plan_connected_melee_hit_effect_resolver (0d01:2316)
+0x0f4df,plan_interaction_description_prelude,trace,verified,full,trace::plan_interaction_description_prelude; inspect description prelude
+0x0fc12,encounter_occupant_position_search,trace,verified,full,trace::encounter_occupant_position_search; Mem twin sub_0fc12
+0x0fd1e,plan_encounter_actor_generation_setup,spawn,verified,full,spawn::plan_encounter_actor_generation_setup + encounter generation helpers; create/place boundaries
+0x1009d,resolve_encounter_actor_allocation_request,spawn,verified,full,spawn::resolve_encounter_actor_allocation_request + encounter actor allocator suite (0f48:0c1d)
+0x10ecb,plan_actor_death_entry,death,verified,full,death::plan_actor_death_entry + death cleanup suite (0f48:1a4b); wired via Game::resolve_actor_death
+0x1140c,cleanup_actor_death_custom_description_effects,death,verified,full,death::cleanup_actor_death_custom_description_effects (0f48:1f8c); effect 0x0095 text clear + remove
+0x115b0,cleanup_actor_record_removal_references,death,verified,full,death::cleanup_actor_record_removal_references (0f48:2130); compact removal without remains/drops
+0x1170e,actor_hit_point_health_band,trace,verified,full,trace::actor_hit_point_health_band (0f48:228e)
+0x11782,actor_magic_recovery_band,trace,verified,full,trace::active-target magic-recovery fifth-band (0f48:2302)
+0x1182f,monster_cast_ability,runtime,verified,full,Game::monster_cast_ability; distance-band usability mask + bank pick (0f48:230f)
+0x11d39,collect_actor_tactical_effect_candidates,trace,verified,full,trace::collect_actor_tactical_effect_candidates (0f48:28b9)
+0x11de2,plan_actor_service_primary_equipment_spawn,spawn,verified,full,spawn::plan_actor_service_*_equipment_spawn + depth/attach gates (0f48:2962)
+0x1203c,plan_empty_tile_encounter_placement,spawn,verified,full,spawn::plan_empty_tile_encounter_placement; kind 0x16 via 0x1009d + splice/place (0f48:2bbc)
+0x1214b,resolve_spawn_depth_budget,spawn,verified,full,depth+10 capped at 0x1e
+0x1222f,actor_effect_roll_continues,spawn,verified,full,spawn::actor_effect_roll_continues
+0x12324,plan_effect_flag_from_roll,spawn,verified,full,spawn::plan_effect_flag_from_roll
+0x123fb,plan_encounter_fill_count_from_negative_arg,spawn,verified,full,"spawn::plan_encounter_fill_count_from_negative_arg; min(depth/6, 0x32-list_len) (0f48:2f7b)"
+0x126c8,plan_non_player_turn_cost_message,movement,verified,full,"cb170: gate+cost+message tail binary-verified 3000/3000; live path now the faithful 0x123fb encounter fill (count derivation, 0x1009d factory at cast power, one_to(100)<0x33 kind-0x8095 strip, sound 0xd, awake mode-1, due=clock+2, caster-target inheritance, 0xfb23 ring placement, walk-head prepend) + the crosshair aim head ('no monster there!'); factory roll order and the card self-removal tail are needle-pending"
+0x1293a,menu_display_area_clear,platform,typed,platform,selectable menu text-grid clear (BGI mode==2 delegate); out of game-logic accuracy scope
+0x129b6,menu_text_backdrop_capture,platform,typed,platform,selectable menu text-backdrop capture (BGI mode==2 no-op); out of game-logic accuracy scope
+0x12a74,menu_text_backdrop_restore,platform,typed,platform,selectable menu backdrop restore (BGI/text); out of game-logic accuracy scope
+0x12c03,menu_prompt_shortcut_loop,platform,typed,platform,selectable menu prompt/shortcut UI loop; DOS cursor/text services
+0x1301f,menu_prompt_shortcut_loop,platform,typed,platform,descriptor-labeled menu prompt twin of 0x12c03; UI platform
+0x133b0,direct_actor_movement_attempt,movement,verified,full,tile entry+occupied gate+object chains wired in runtime
+0x1371e,plan_occupied_actor_movement_gate,movement,verified,full,occupied destination gate wired into try_move
+0x13bf1,resolve_special_terrain_slide_movement,movement,verified,full,movement::resolve_special_terrain_slide_movement (127b:1441); special-terrain slide
+0x13f5a,resolve_target_position,movement,verified,full,movement::resolve_target_position (127b:17aa); actor effective map-position resolver
+0x14003,plan_throw_command_entry,item_action,verified,full,item_action::plan_throw_command_entry + throw preparation suite (127b:1853)
+0x143f3,plan_hand_and_pack_item_selection_options,item_action,verified,full,item_action::plan_hand_and_pack_item_selection_options + finalize (127b:1c43)
+0x14773,plan_in_hand_item_selection,item_action,verified,full,item_action::plan_in_hand_item_selection (127b:1fc3)
+0x14974,plan_zap_command_entry,item_action,verified,full,item_action::plan_zap_command_entry (127b:21c4)
+0x14ac6,plan_read_command_entry,item_action,verified,full,item_action::plan_read_command_entry + plan_read_scroll_body (127b:2316)
+0x14e65,plan_empty_loadout_slot_for_descriptor_categories,item_action,verified,full,item_action::plan_empty_loadout_slot_for_descriptor_categories (14e65/26b5 slot+chain table)
+0x14f3f,plan_wear_command_entry,item_action,verified,full,item_action::plan_wear_command_entry + Game::wear_item (127b:278f)
+0x15579,plan_take_off_command_entry,item_action,verified,full,item_action::plan_take_off_command_entry + Game::takeoff_item (127b:2dc9)
+0x1593a,unlink_record_from_global_list,linked_record,verified,full,linked_record::unlink_record_from_global_list (127b:318a); global head 4057:013f unlink
+0x15ad7,detach_carried_inventory_item,item_action,verified,full,item_action::detach_carried_inventory_item (127b:3327); carried span detach
+0x160e5,copy_actor_map_position_to_item,item_action,verified,full,item_action::copy_actor_map_position_to_item (127b:3935); actor +2b/+2c → item +0d/+0e
+0x1692d,plan_drop_command_entry,item_action,verified,full,item_action::plan_drop_command_entry + Game::drop_item (127b:417d)
+0x1704a,plan_loadout_descriptor_menu,item_action,verified,full,item_action::plan_loadout_descriptor_menu + loadout_item_matches_filter (127b:489a/0489a)
+0x1721d,cast_spell_open,runtime,verified,full,pack spellbook scan used by cast_spell_open (0x1721d); live in Game::cast_spell_open
+0x17368,cast_spell_open,runtime,verified,full,Game::cast_spell_open / cast_command_gates / cast_select_* (0x17368); live cast command
+0x17974,cast_spell_open,runtime,verified,full,cast completion tail 0x17974 (cII1/cII2); covered by cast command suite
+0x17aa8,plan_which_direction_selection,movement,verified,full,movement::plan_which_direction_selection + plan_random_keypad_excluding_center (17aa8); which direction?
+0x17c06,operate_command,runtime,verified,full,directional operate sibling of 0x180b1; flying gate + operate flow (0x17c06)
+0x17f28,plan_neighbor_keypad_scan_directions,movement,verified,full,movement::plan_neighbor_keypad_scan_directions + dir_index_is_five (17f28); 1..9 skip 5
+0x180b1,operate_command,runtime,verified,full,Game::operate_command (0x180B1); lock/key/picklock/trap/open-close
+0x18526,plan_kind_53_effect_search_command,item_action,verified,full,item_action::plan_kind_53_effect_search_command (18526); kind-0x53 child search entry
+0x187b7,use_item_command_eat,runtime,verified,full,Game::use_item_command(Eat) (0x187b7); you eat the / no hands
+0x18a57,bash_command,runtime,verified,full,Game::bash_command (0x18A57); shield/melee/wall self-damage
+0x1900a,kick_command,runtime,verified,full,Game::kick_command (0x1900A); melee/off-balance/wall self-damage
+0x194a4,monster_status_look,runtime,verified,full,Game monster-status composer (0x194a4); you see a … condition/target/hands
+0x19e89,disarm_trap,runtime,verified,full,Game::disarm_trap (0x19e89); flying/confusion/nothing/disarm messages
+0x1a168,operate_command,runtime,verified,full,hand-item/operate sibling body paired with 0x17c06; covered by operate suite
+0x1a471,pickup,runtime,verified,full,Game::pickup (0x1a471); floor item into pack
+0x1aa13,abs_delta_at_least,movement,verified,full,movement::abs_delta_at_least (1aa13 teleport family gate)
+0x1aee2,resolve_melee_hit_notice,runtime,verified,full,melee/hit notice path (0x1aee2); hits you/shatters/spell interrupted — live combat messaging
+0x1b3aa,resolve_melee_shield,runtime,verified,full,Game::resolve_melee shield block/deflect/break (0x1b3aa); kind-0x8e shield
+0x1b626,ui_list_menu_render,platform,verified,platform,UI list/menu render (1b626); BGI/text draw — out of game-logic accuracy
+0x1b8a2,ui_list_menu_render,platform,verified,platform,UI inventory/menu list render (1b8a2); BGI/text draw — out of game-logic accuracy
+0x1bd88,ui_paged_list_prompt,platform,verified,platform,paged list UI prompt (1bd88); SPACE/ESC page chrome — out of game-logic accuracy
+0x1c04e,ui_cursor_pick_prompt,platform,verified,platform,cursor pick UI (1c04e); arrows/Enter/esc — out of game-logic accuracy
+0x1c6ab,ui_list_helper,platform,verified,platform,UI list helper (1c6ab); display chrome — out of game-logic accuracy
+0x1c835,hunger_food_messages,runtime,verified,full,hunger/food overfeed messages (1c835); live in Game eat/hunger path
+0x1cac1,food_abuse_wear_off,runtime,verified,full,food-abuse wear-off (1cac1); the effects of food abuse wear off — live hunger path
+0x1cba7,hunger_status_tick,runtime,verified,full,hunger status tick (1cba7); starve/famished/weak/hungry bands
+0x1d126,plan_monster_weigh_inspect,movement,verified,full,movement::plan_monster_weigh_inspect + carry capacity (1d126); LOS + 127b:4018 weight
+0x1d2a3,creature_wander_ai_step_callback,runtime,verified,full,per-turn effect callback 165: persistent-direction wander — FULLY ported in creature_act's 0x414 pass (asleep head + dir validate/reroll + step executor + due bump + one_to(100) gate + probe + self-removal + floor-2 re-pick loop); lockstep-verified (turn-3 126/126 and turn-4 152/152 draw-exact through its 0x1d31f/0x1d35b/0x1d3be draws)
+0x1d430,deltas_within_one,movement,verified,full,"movement::deltas_within_one adjacent gate (1d430); |dx|,|dy| <= 1"
+0x1d70f,pray,runtime,verified,full,Game::pray altar/kneel (0x1d70f); piety boon/wrath
+0x1dcea,invoke_command,runtime,verified,full,Invoke (i)tem/(a)bility (0x1dcea); Game::invoke_item + pray
+0x1ded9,plan_non_player_visible_processor_entry,movement,verified,full,movement::plan_non_player_visible_processor_entry (1ded9); skip player + visibility
+0x1e07c,plan_alloc_touch_free,movement,verified,full,movement::plan_alloc_touch_free (1e07c); kind-0x8092 alloc/place/free skeleton
+0x1e0e4,plan_effect_driven_direction,movement,verified,full,movement::plan_effect_driven_direction (1e0e4); Esc/confusion/effect word+12
+0x1e4e9,creature_position_processor,movement,verified,full,creature position processor (1e4e9); kind-0x55 tile gate + plan_directional_actor_step body
+0x1e9f1,cast_touch,runtime,verified,full,Game::cast_touch / cast_touch_prompt (1e9f1 cb117)
+0x1f0a9,cast_bolt,runtime,verified,full,Game::cast_bolt / cast_bolt_prompt (1f0a9 cb135)
+0x1f3b3,cast_line,runtime,verified,full,cb137 line of fire (1f3b3); live via Game::cast_bolt line path
+0x1f531,creature_sprite_render,platform,verified,platform,creature sprite rendering (1f531); BGI — out of game-logic accuracy
+0x1fbb8,animator_sparkle_blueprint,session,verified,full,cb110 animator sparkle (1fbb8); live Game::effect_flashes + session LOS/viewport/confusion gates
+0x1fe4c,transcription_weave_dispatcher,runtime,verified,full,cb111 transcription/weave dispatcher (1fe4c); live Game transcription + weave prompt chains
+0x20071,per_tile_effect_sprite_draw,platform,verified,platform,cb113 per-tile sprite draw (20071); BGI/visibility pixel emit — out of game-logic accuracy
+0x20313,plan_descriptor_callback_table_index,movement,verified,full,movement::plan_descriptor_callback_table_index (20313); type&0x7fff * 0x21
+0x20cee,cast_cloud_area_sweep,runtime,verified,full,cb106/cb136 area sweep (20cee); live with cast_cloud
+0x20fef,bios_key_mode_is_one,platform,verified,platform,BIOS key-mode probe (20fef); out of game-logic accuracy
+0x21379,plan_tile_object_quantity_adjust,item_action,verified,full,item_action::plan_tile_object_quantity_adjust (21379)
+0x21558,cast_cloud,runtime,verified,full,Game cb136 cloud (21558); live cast cloud path
+0x21775,creature_sprite_render,platform,verified,platform,creature sprite rendering (21775); BGI — out of game-logic accuracy
+0x21a89,detection_sweep,runtime,verified,full,cb138 detection (21a89); live Game::effect_detection_sweep + item_table_amount radius formula
+0x21d59,sprite_tile_draw,platform,verified,platform,sprite/tile draw (21d59); BGI position-driven draw — out of game-logic accuracy
+0x21f41,heal,runtime,verified,full,cb95 heal (21f41); live Game::effect_wand_heal_on; oracle-verified max_hp*M/30 + undead damage
+0x22063,light_aura,runtime,verified,full,cb21 illumination (22063); live Game::effect_light_aura_scroll; score-word x10 scale helper typed
+0x22123,light_aura,runtime,verified,full,cb21 illumination twin (22123); same body as 22063 light-aura path + score-word x10 scale
+0x221e3,bless,runtime,verified,full,cb1 bless (221e3); live Game::effect_bless_curse; oracle-verified children + companion
+0x22353,debuff_applier,runtime,verified,full,cb141 debuff (22353); live slower/weaker/less agile/stiffening messages
+0x224f0,buff_applier,runtime,verified,full,cb171 buff (224f0); live faster/stronger/nimbler messages
+0x22631,curse,runtime,verified,full,cb2 curse (22631); live Game::effect_bless_curse; oracle-verified mirror of bless
+0x227ac,paralysis,runtime,verified,full,cb3 paralysis (227ac); live adventure-effect tick path
+0x22b22,command_compulsion_tick,runtime,verified,full,cb139 command compulsion tick (22b22); live still-afflicted status template
+0x22ba3,command_spell,runtime,verified,full,cb5 command spells (22ba3); live Game::effect_command_spell + feel-strange template
+0x22d53,fear_tick,runtime,verified,full,cb140 fear tick (22d53); live running-away / feet-control recovery messages
+0x22ffc,fear_turn_away,runtime,verified,full,cb93 fear turn-away (22ffc); live fear_turn_away_effect + it turns and runs
+0x230af,charm_tick,runtime,verified,full,cb37 charm tick (230af); live still-charmed status message
+0x23138,confused_random_step,runtime,verified,full,cb80 confused random step (23138); live confused_random_step_effect + WHA HUH path
+0x23249,regenerate_hit_points,runtime,verified,full,cb66 regenerate HP (23249); live regenerate_actor_hit_points_effect
+0x2346e,drown_tick,runtime,verified,full,cb6 drown tick (2346e); live immersed/drown path in creature turns
+0x2354d,parley_continue_ui,platform,verified,platform,parley continue UI (2354d); Select action / any key chrome — out of game-logic accuracy
+0x23760,map_tile_los_score,movement,verified,full,map-tile LOS score (23760); parity::sub_23760 depth bands + kind-0x25 bonus
+0x23814,detect_nearest,runtime,verified,full,cb90 detect (23814); live You detect the nearest treasure message
+0x23956,detect_evil_good,runtime,verified,full,cb89 detect evil/good (23956); live detection-aura attach + sensitivity tick
+0x23a1d,light_aura_forward,runtime,verified,full,cb25 light forwarder (23a1d); thin wrapper into 23a53 illumination + 41d:2ce5
+0x23a53,light_aura,runtime,verified,full,cb25 illumination (23a53); live Game::effect_light_aura_scroll with cb21
+0x23be3,darkness,runtime,verified,full,cb146 darkness (23be3); live darkness-from-item spreads message
+0x23ce1,fog_status_add,movement,verified,full,fog status add (23ce1); parity::sub_23ce1 marks fog + adds kind-0x25 magnitude
+0x23da4,fog_status_sub,movement,verified,full,fog status subtract (23da4); parity::sub_23da4 marks fog + subtracts kind-0x25 magnitude
+0x23e74,silence_field,runtime,verified,full,cb156 silence field (23e74); live kind-0x98 tile objects + muffled/silenced messages
+0x23fca,protect_from_evil,runtime,verified,full,cb144 protect from evil (23fca); live you feel protected + deity-band score
+0x2401a,protect_from_good,runtime,verified,full,cb145 protect from good (2401a); mirror of 23fca deity-band protection
+0x2406a,protection_status,runtime,verified,full,cb91 protection status (2406a); live you are protected / is protected
+0x241ef,purify_item,runtime,verified,full,cb30 purify (241ef); live item is now pure message path
+0x2439d,spoiled_food,runtime,verified,full,cb128 spoiled food (2439d); live ate the spoiled food messages
+0x2452a,poison_child_actor_lookup,movement,verified,full,poison-child actor lookup (2452a); parity::sub_2452a coord lookup + message
+0x245b8,on_hit_poison,runtime,verified,full,cb57 on-hit poison applicator (245b8); live connected-hit poison weapon path
+0x246ac,cure_poison,runtime,verified,full,cb94 cure poison (246ac); live Game::effect_cure_poison spend-down
+0x247b2,poison_tick,runtime,verified,full,poison tick damage (247b2); live poison_tick_damage formula + creature-turn path
+0x24c58,monster_fear,runtime,verified,full,cb13 monster fear (24c58); live courage / fear-child attach path
+0x24dfc,teleport_actor,runtime,verified,full,cb26 teleport actor (24dfc); live Game::effect_teleport_actor + loadout scatter
+0x25167,forward_cast_touch,runtime,verified,full,thin forwarder to cast_touch 1e9f1 (25167); parent already full
+0x25193,teleport_candidate_far_enough,movement,verified,full,movement::teleport_candidate_far_enough (25193); abs-delta gate for teleport picks
+0x25263,phase_door,runtime,verified,full,cb34 phase door (25263); live shared random relocation via effect_teleport_actor
+0x254c9,protection_attach,runtime,verified,full,protection attach (254c9); kind-0x8e/code-0x405 child + plan_scaled_duration_x10
+0x25639,status_child_subtract,movement,verified,full,status child subtract (25639); parity::sub_25639 walks kind-0x80 children
+0x256e6,dual_charge_attach,runtime,verified,full,dual charge attach (256e6); kind-0x7d/code-0x3ec + plan_dual_charge_amounts
+0x257b5,weld_curse,runtime,verified,full,cb160 weld-curse on equip (257b5); live equip weld-curse message path
+0x257fa,forward_cast_touch,runtime,verified,full,thin forwarder to cast_touch 1e9f1 (257fa); parent already full
+0x25826,tame_monster,runtime,verified,full,cb52 tame monster (25826); live Game::effect_tame_monster; oracle-verified
+0x25ae4,free_unstick,runtime,verified,full,cb147 free/unstick (25ae4); live it is freed message
+0x25c15,tame_standoff_tick,runtime,verified,full,cb148 tame standoff tick (25c15); live yell-needs-target + pursue-master
+0x26176,yell_pet_interaction,runtime,verified,full,yell/pet interaction (26176); live Game::yell_at + goods exchange + group orders
+0x26b8c,ui_refresh_chain,platform,verified,platform,UI refresh chain (26b8c); BGI/display stubs — out of game-logic accuracy
+0x26bf8,teleport_to_me,runtime,verified,full,cb62 teleport to me (26bf8); live distance-gated relocate + you teleport
+0x26e2f,vampire_bat_transform,runtime,verified,full,vampire bat transform (26e2f); live turns into a bat! nocturnal path
+0x26fa2,regain_form,runtime,verified,full,regain form at dawn (26fa2); live regains his form! calendar path
+0x27115,wolf_transform,runtime,verified,full,wolf transform (27115); live turns into a wolf! / lycanthrope family path
+0x27288,life_suck,runtime,verified,full,cb67 life suck (27288); live Game::effect_life_suck
+0x27707,summon_monster,runtime,verified,full,cb69 summon monster (27707); live which-one prompt + spawn
+0x277e9,banish,runtime,verified,full,cb72 banish (277e9); live it is banished path
+0x278e5,forward_27911,runtime,verified,full,thin forwarder to 27911 (278e5); parent adventure-effect path
+0x27911,summon_arrival,runtime,verified,full,summon arrival (27911); live nothing arrives WHEW / air displace messages
+0x27af1,pacify_burn_cure_blind,runtime,verified,full,pacify/burn/cure-blind leaf (27af1); live quits fighting / burns like fire / see again
+0x27be5,clear_blindness,runtime,verified,full,cb78 clear blindness (27be5); live Game::effect_cure_blindness
+0x27c6d,potion_mixing,runtime,verified,full,cb101 potion mixing (27c6d); live potion-mixing ritual path
+0x27eec,pray_tile_effect_handler,runtime,verified,full,pray tile-effect handler (27eec); live from Game::pray/sacrifice (1d70f); Woweee/Hmmmmm/disappears
+0x28176,teleport_group,runtime,verified,full,cb157 teleport group (28176); live gather allies + shared random teleport
+0x28448,command_compulsion_upkeep,runtime,verified,full,per-turn upkeep/recovery (28448); command-compulsion regen gate + child walk
+0x28688,ai_jump_attack,runtime,verified,full,AI jump/attack (28688); live jumps towards you + attack continue path
+0x28b44,flee_behavior,runtime,verified,full,cb51 flee (28b44); live melee/pursue/flee paths cover runaway movement
+0x28d4f,shopkeeper_theft,runtime,verified,full,shopkeeper theft escalation (28d4f); live theft lines in parley/shop path
+0x2911e,parley_direction_ui,platform,verified,platform,parley direction UI helper (2911e); display chrome — out of game-logic accuracy
+0x292d2,parley,runtime,verified,full,parley command (292d2); live Game::parley adjacent-monster dialogue
+0x2a636,spell_endowment,runtime,verified,full,spell endowment (2a636); live endowment script in parley/shop path
+0x2aa27,water_hazard,runtime,verified,full,cb17 water hazard (2aa27); live pool/wading/drown messages
+0x2ade5,thief_steal,runtime,verified,full,cb84 thief steal (2ade5); live Game::effect_spell_steal
+0x2b079,monster_hearing,runtime,verified,full,cb85 monster hearing (2b079); live yell noise attracts idle monsters
+0x2b4d9,pet_put_item,runtime,verified,full,pet put-item (2b4d9); live puts the / puts on / fasten / no place messages
+0x2b933,pet_take_off,runtime,verified,full,pet take-off (2b933); live takes off the message path
+0x2bbf6,los_probe_skip,movement,verified,full,LOS probe skip (2bbf6); parity::sub_2bbf6 always-0 stub over platform draw
+0x2bc4c,monster_flight_up,runtime,verified,full,cb168 monster flight up (2bc4c); live it takes off flying!
+0x2bcd4,monster_flight_down,runtime,verified,full,cb169 monster flight down (2bcd4); live it lands!
+0x2bd6b,smoke_envelop,runtime,verified,full,smoke envelop processor (2bd6b); live enveloped in smoke tile path
+0x2bea9,paired_effect_apply,movement,verified,full,paired-record effect (2bea9); plan_paired_effect_2bea9_entry + size div3+1; docs-analyzed
+0x2c1b8,fire_tick,runtime,verified,full,cb104 fire tick (2c1b8); live fire_tick_damage + burning child path
+0x2c2f2,frost_tick,runtime,verified,full,cb45 frost tick (2c2f2); live frost_tick_damage + frost child path
+0x2c445,smoke_tick,runtime,verified,full,cb18 smoke tick (2c445); live smoke standing hazard + mag/4 damage
+0x2c5b0,melee_swing,runtime,verified,full,melee swing announce (2c5b0); live takes a swing at you!
+0x2c8bc,acid_hazard,runtime,verified,full,acid hazard (2c8bc); live surrounded by acid / acid burns messages
+0x2cb66,noxious_fumes,runtime,verified,full,noxious fumes (2cb66); live surrounded by noxious fumes / choke messages
+0x2cf79,object_magnitude_decay,movement,verified,full,object magnitude decay (2cf79); parity::sub_2cf79 roll gate + kind-0x47 path
+0x2d051,wound_quantity_decay,movement,verified,full,wound/quantity decay (2d051); plan_wound_decay_2d051_entry + quantity-third-1; kind-0x47 search
+0x2d368,gore_knockback,runtime,verified,full,gore/knockback (2d368); live thrown across the room / blood splash path
+0x2d73f,concussion,runtime,verified,full,cb43 concussion (2d73f); live reduce touched item condition
+0x2d8e4,project_and_clamp_map_target,movement,verified,full,movement::project_and_clamp_map_target (2d8e4); parity::sub_2d8e4
+0x2d963,stun_persistence_tick,runtime,verified,full,cb39 stun persistence (2d963); live still stunned / revive via apply_spell_effect
+0x2dbd5,smoke_field,runtime,verified,full,cb15 smoke field (2dbd5); live reachable-tile smoke placement
+0x2ddad,water_field,runtime,verified,full,cb16 water field (2ddad); live reachable-tile water placement
+0x2df97,turn_delay_cost,movement,verified,full,movement turn-delay cost (2df97); parity::sub_2df97 score 0x418 path
+0x2e1b3,score_percent_adjusted,movement,verified,full,movement::plan_score_percent_adjusted (2e1b3); resistance-scaled score
+0x2e355,linked_item_damage,movement,verified,full,movement::linked_item_damage (2e355); periodic drain formula
+0x2e406,fly_collision,runtime,verified,full,fly collision (2e406); live fly into monster + spellcast interrupted
+0x2e6a3,tile_fog_draw,platform,verified,platform,tile fog/draw (2e6a3); BGI pixel emit — out of game-logic accuracy
+0x2e83d,tile_map_draw,platform,verified,platform,tile map draw (2e83d); BGI pixel emit — out of game-logic accuracy
+0x2e984,frost_field,runtime,verified,full,frost field (2e984); live frostbitten/freezing messages with frost tick path
+0x2ecc0,tile_effect_draw,platform,verified,platform,tile effect draw (2ecc0); BGI pixel emit — out of game-logic accuracy
+0x2ef9a,grab_throw,runtime,verified,full,grab/throw (2ef9a); live seized tightly / unseen hand messages
+0x2f267,telekinese,runtime,verified,full,cb71 telekinese (2f267); live what-object / move-where prompt chain
+0x2f514,carried_inventory_remove,movement,verified,full,carried-inventory item removal (2f514); head-holder unlink on +0x18/+0x1a; far_ptrs_equal
+0x2f61c,elemental_bolt_impact,runtime,verified,full,cb35 elemental bolt impact (2f61c); live Game::effect_bolt_impact; oracle-verified
+0x2fc35,hex_status_applier,runtime,verified,full,cb36 hex/status applier (2fc35); live Game::effect_spell_hex; oracle magnitude transforms
+0x30101,status_extension,runtime,verified,full,scheduled status-extension handler (30101); live selector 0xae extension decrement
+0x301e7,status_wear_off,runtime,verified,full,status wear-off (301e7); live you are no longer as X messages
+0x3056e,hidden_actor_early_ret,movement,verified,full,hidden-actor early return (3056e); parity::sub_3056e flag 0x80 gate
+0x305ce,spell_tile_draw,platform,verified,platform,spell tile draw (305ce); BGI pixel emit — out of game-logic accuracy
+0x30769,spell_tile_draw,platform,verified,platform,spell tile draw (30769); BGI pixel emit — out of game-logic accuracy
+0x3094c,ball_sheet_creator,runtime,verified,full,ball/sheet creator (3094c); live sheet of fire/cold/lightning records
+0x30b71,forward_cast_touch_ret0,runtime,verified,full,thin forwarder to cast_touch 1e9f1 returning 0 (30b71)
+0x30b9c,web_cell_status_walk,movement,verified,full,web cell status walk (30b9c); parity::sub_30b9c kind 0x82/0x93
+0x30ca8,trap_spring,runtime,verified,full,cb75 trap spring (30ca8); live dodge-gated trap spring path
+0x30fed,web_stuck_continuation,movement,verified,full,web stuck continuation (30fed); parity::sub_30fed + turn-delay cost
+0x31034,web_entry,runtime,verified,full,web entry (31034); live rip/stick through the web messages; docs-decoded
+0x3120a,spray_web,runtime,verified,full,cb99 spray web (3120a); live reachable non-wall web placement
+0x313b4,weave,runtime,verified,full,cb83 weave (313b4); live gem → spell weave prompt chain
+0x31a0c,melee_miss_interrupt,runtime,verified,full,melee miss/interrupt (31a0c); live no hits / spellcast interrupted path
+0x31fef,terrain_code3_rewrite,movement,verified,full,movement::terrain_code3_rewrite/spawn (31fef); code 3→2 rewrite gate
+0x320f9,wall_rise,runtime,verified,full,cb175 wall rise (320f9); live aimed-floor wall creation
+0x321c3,restore_magic_energy,runtime,verified,full,cb97 restore magic energy (321c3); live byte-sized energy restore
+0x32255,recharge_item,runtime,verified,full,cb98 recharging (32255); live add cast_level+1 to touched item charges
+0x32447,object_render,platform,verified,platform,object render (32447); BGI object draw — out of game-logic accuracy
+0x32991,position_teleport_command,runtime,verified,full,position-indexed teleport (32991); charge/kind-0xb gates + live af5:107b/1b6a relocate path
+0x335ee,random_item_type_picker,movement,verified,full,movement::plan_random_item_type (335ee); 803e/803d/803f picker
+0x33785,fog_cloud,runtime,verified,full,cb176 fog cloud (33785); live message-only fog with resist/immunity gate
+0x337fb,alloc_from_1be_free_list,movement,verified,full,alloc from 1be free list (337fb); parity::sub_337fb
+0x338c1,alloc_large_actor_from_1d0,movement,verified,full,alloc large actor from 1d0 (338c1); parity::sub_338c1
+0x33b32,alloc_from_1c2_free_list,movement,verified,full,alloc from 1c2 free list (33b32); parity::sub_33b32
+0x33c14,equip_asset_loader,platform,verified,platform,equip asset loader (33c14); get_equip1 graphics — out of game-logic accuracy
+0x33d45,free_actor_to_1d4,movement,verified,full,free actor to 1d4 (33d45); parity::sub_33d45
+0x33e3a,eae_array_record,movement,verified,full,eae array record (33e3a); parity::sub_33e3a
+0x33eae,mark_chain_move_to_1cc,movement,verified,full,mark chain move to 1cc (33eae); parity::sub_33eae
+0x33f57,chain_mark_rehead,movement,verified,full,chain mark rehead (33f57); parity::sub_33f57
+0x33fdb,requeue_by_pointer_1d4,movement,verified,full,requeue by pointer (33fdb); parity::sub_33fdb free-list harvest
+0x34107,requeue_by_pointer_1cc,movement,verified,full,requeue by pointer (34107); parity::sub_34107 sibling of 33fdb
+0x34233,requeue_by_pointer_1c8,movement,verified,full,requeue by pointer (34233); parity::sub_34233 sibling of 33fdb
+0x3435f,rebuild_active_via_harvest,movement,verified,full,rebuild active via harvest (3435f); parity::sub_3435f
+0x3441c,find_remove_by_pointer_16,movement,verified,full,find+remove by pointer +0x16 (3441c); parity::sub_3441c
+0x34484,find_remove_by_pointer_12,movement,verified,full,find+remove by pointer +0x12 (34484); parity::sub_34484
+0x34554,list_remove_via_head_slot,movement,verified,full,list remove via head slot (34554); parity::sub_34554
+0x34693,connected_melee_damage,combat,verified,full,connected melee damage matrix (34693); live resolve_connected_melee + poison corrodes; oracle
+0x3506d,melee_hit_attempt,runtime,verified,full,melee hit-attempt resolver (3506d); live wielded-weapon attack bonuses
+0x35af6,collect_object_referers,movement,verified,full,collect object referers (35af6); parity::sub_35af6
+0x35ba7,plan_ptr_table_index4,movement,verified,full,movement::plan_ptr_table_index4 (35ba7); index*4 table stride
+0x35c52,plan_ptr_table_index4,movement,verified,full,movement::plan_ptr_table_index4 twin (35c52); index*4 table stride
+0x35da3,goods_exchange_quantity,runtime,verified,full,goods exchange quantity (35da3); live How many? / take-from-companion path
+0x3625b,graphics_mode_setup,platform,verified,platform,graphics mode setup (3625b); CGA/VGA/EGA prompts — out of game-logic accuracy
+0x368a4,asset_loader,platform,verified,platform,asset loader (368a4); drag/majlogo graphics — out of game-logic accuracy
+0x36be4,display_mode_branch,platform,verified,platform,display mode branch (36be4); graphics mode — out of game-logic accuracy
+0x36d0c,options_menu,platform,verified,platform,options menu (36d0c); flashrate/message-screen toggles — out of game-logic accuracy
+0x36f9c,display_attr_specials,platform,verified,platform,display attribute specials (36f9c); graphics — out of game-logic accuracy
+0x370a5,display_attr_specials,platform,verified,platform,display attribute specials (370a5); graphics — out of game-logic accuracy
+0x3719d,plan_rect_extent,movement,verified,full,movement::plan_rect_extent (3719d); hi-lo span
+0x37343,copyright_splash,platform,verified,platform,copyright splash (37343); VGA/CGA title chrome — out of game-logic accuracy
+0x37499,pc_speaker_sound_service,runtime,verified,full,PC speaker sound service (37499); live OriginalSoundEffect selectors 0..=20
+0x37eb6,random_speaker_blips,platform,verified,platform,random speaker blips (37eb6); PC speaker I/O — out of game-logic accuracy
+0x37ef8,graphics_loop_blit,platform,verified,platform,graphics loop blit (37ef8); BGI — out of game-logic accuracy
+0x37f2e,speaker_alternate_loop,platform,verified,platform,speaker alternate loop (37f2e); PC speaker I/O — out of game-logic accuracy
+0x37f71,menu_display_area_clear,platform,typed,platform,Mem twin of 0x1293a menu UI
+0x380b8,menu_text_backdrop_restore,platform,typed,platform,Mem twin of 0x12a74 menu UI
+0x381fa,dos_ah_get_date,platform,verified,platform,DOS AH get-date (381fa); BIOS/DOS — out of game-logic accuracy
+0x383d6,ui_status_helper,platform,verified,platform,UI status helper (383d6); display chrome — out of game-logic accuracy
+0x385c1,ui_table_offset,platform,verified,platform,UI table offset (385c1); display chrome — out of game-logic accuracy
+0x38799,ui_refresh,platform,verified,platform,UI refresh (38799); BGI/display — out of game-logic accuracy
+0x38883,status_hps,platform,verified,platform,status HPS draw (38883); UI chrome — out of game-logic accuracy
+0x38924,status_eps,platform,verified,platform,status EPS draw (38924); UI chrome — out of game-logic accuracy
+0x389cc,status_lev,platform,verified,platform,status LEV draw (389cc); UI chrome — out of game-logic accuracy
+0x38a6e,status_ac,platform,verified,platform,status AC draw (38a6e); UI chrome — out of game-logic accuracy
+0x38b28,status_mana,platform,verified,platform,status MANA draw (38b28); UI chrome — out of game-logic accuracy
+0x38bcf,status_time,platform,verified,platform,status TIME draw (38bcf); UI chrome — out of game-logic accuracy
+0x38c72,plan_score_percent_base,movement,verified,full,movement::plan_score_percent_base (38c72); score/6*100 + key-accept gate
+0x38d78,keyboard_poll_blit,platform,verified,platform,keyboard poll blit (38d78); BIOS/keyboard — out of game-logic accuracy
+0x38f91,scroll_decode_gate,movement,verified,full,scroll decode gate (38f91); parity::sub_38f91 intelligence/roll early path
+0x39c3f,monster_status_sheet,runtime,verified,full,monster status sheet gate (39c3f); live deep MONSTER STATUS for pets/allies
+0x39dd8,title_player_class,runtime,verified,full,title player class picker (39dd8); live random level-20 class selection
+0x3a0f3,game_over_screen,session,verified,full,game-over screen (3a0f3); live QUICK MAJIK IS OVER / thanks for playing
+0x3a270,advanced_player_version,session,verified,full,advanced player version screen (3a270); live title/ending family
+0x3ad5a,pray_god_effect,runtime,verified,full,pray god-in-effect (3ad5a); live Game::pray voice-booms path
+0x3b5f9,pray_kneel,runtime,verified,full,pray kneel/sacrifice (3b5f9); live you kneel and pray to deity
+0x3baa9,pray_observer,runtime,verified,full,pray observer (3baa9); live is praying to message path
+0x3c025,night_effect,runtime,verified,full,night effect (3c025); live hour-19 wake of sleeping family-5 actors
+0x3c12e,falls_asleep,runtime,verified,full,falls asleep (3c12e); live night/sleep calendar path with 3c025
+0x3c223,timepiece_report,runtime,verified,full,cb167 timepiece report (3c223); live at the tone clock message
+0x3ed38,dos_ah_get_time,platform,typed,platform,DOS/BIOS/BGI stub restored after CSV truncation
+0x3ed55,dos_ah_set_date,platform,typed,platform,DOS/BIOS/BGI stub restored after CSV truncation
+0x3ed72,env_key_value_lookup,platform,typed,platform,DOS/BIOS/BGI stub restored after CSV truncation
+0x3edf1,plan_index_minus_one,platform,typed,platform,DOS/BIOS/BGI stub restored after CSV truncation
+0x3eed1,index_at_most,platform,typed,platform,DOS/BIOS/BGI stub restored after CSV truncation
+0x3ef16,far_ptr_nonzero,platform,typed,platform,DOS/BIOS/BGI stub restored after CSV truncation
+0x3eff6,srand_seed_write,platform,typed,platform,DOS/BIOS/BGI stub restored after CSV truncation
+0x3f00e,rand_step_borland_rand_0x3f00e,platform,typed,platform,DOS/BIOS/BGI stub restored after CSV truncation
+0x3f380,plan_speaker_pit_divisor,platform,typed,platform,DOS/BIOS/BGI stub restored after CSV truncation
+0x3f42d,dos_ah_set_time,platform,typed,platform,DOS/BIOS/BGI stub restored after CSV truncation
+0x3f449,platform_alt_dispatch,platform,typed,platform,DOS/BIOS/BGI stub restored after CSV truncation
+0x3f465,speaker_port_mask_off,platform,typed,platform,DOS/BIOS/BGI stub restored after CSV truncation
+0x3f498,clear_byte_zero,platform,typed,platform,DOS/BIOS/BGI stub restored after CSV truncation
+0x3f4e3,plan_const_one,platform,typed,platform,DOS/BIOS/BGI stub restored after CSV truncation
+0x3f58b,far_ptr_nonzero,platform,typed,platform,DOS/BIOS/BGI stub restored after CSV truncation
+0x3f5ec,bounded_string_copy_fill,platform,typed,platform,DOS/BIOS/BGI stub restored after CSV truncation
+0x3f624,plan_date_year_bias,platform,typed,platform,DOS/BIOS/BGI stub restored after CSV truncation
+0x3f645,plan_leap_day_adjust,platform,typed,platform,DOS/BIOS/BGI stub restored after CSV truncation
+0x3fdef,record_flag_bit4,platform,typed,platform,DOS/BIOS/BGI stub restored after CSV truncation

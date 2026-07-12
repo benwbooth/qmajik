@@ -12,7 +12,7 @@ use std::{fs, path::Path};
 #[cfg(all(feature = "graphics", feature = "sound"))]
 use crate::game::items::ItemUse;
 use crate::game::map::{GameMap, Position, MAP_HEIGHT, MAP_WIDTH};
-use crate::game::mapgen::{line_of_sight, terrain_tile_index};
+use crate::game::mapgen::terrain_tile_index;
 use crate::game::render::{render_terrain_viewport, Framebuffer, ViewportLayout, EGA_PALETTE};
 use crate::game::runtime::{
     CastCommandStep, CastPrompt, CastPromptOption, CastPromptPayload, CastPromptStep, Game,
@@ -341,10 +341,15 @@ impl Session {
     /// waits for ESC, not on a blank screen.
     pub fn enter_death(&mut self) {
         self.sync_log();
+        // The death handler (`0x10f01..0x10f2f`): print the death line,
+        // play sound selector 0x14 (the death jingle), then the ESC-wait
+        // (every other key reprints 'press escape key!').
         let line = "you are dead, hit <esc> to exit game".to_string();
         if self.message_log.last() != Some(&line) {
-            self.message_log.push(line);
+            self.message_log.push(line.clone());
         }
+        self.status = line;
+        self.game.queued_sound_selectors_mut().push(0x14);
         self.stage = Stage::Dead;
     }
 
@@ -427,6 +432,64 @@ impl Session {
     }
 
     /// Compose the current frame into `fb`: terrain viewport, every live actor as
+    /// The pixel oracle's port side: render a game's DISPLAY GRID (the
+    /// aux glyph memory the original's repaint `0x59e6` paints from)
+    /// through the tileset/sprites at the sticky origin — the faithful
+    /// counterpart of the VGA-plane frame from tools/vga_frame.py.
+    /// Glyph dispatch mirrors `0x36f9c`: space skips (black), the floor
+    /// shimmer code `0xf4` draws the animated floor tile at `frame`,
+    /// walls `0xdb` the wall tile; everything else goes through the
+    /// `[5194:0x24]` pic remap and blits as a sprite.
+    pub fn render_display_frame(
+        &self,
+        fb: &mut Framebuffer,
+        game: &crate::game::runtime::Game,
+        frame: usize,
+    ) {
+        use crate::game::map::{GameMap, Position};
+        use crate::game::mapgen::{FLOOR_TILE_FRAMES, WALL_TILE};
+        fb.clear(EGA_PALETTE[0]);
+        let (ox, oy) = game.display_origin;
+        for col in 0..self.layout.cols as i32 {
+            for row in 0..self.layout.rows as i32 {
+                let (wx, wy) = (ox as i32 + col, oy as i32 + row);
+                if !(0..100).contains(&wx) || !(0..50).contains(&wy) {
+                    continue;
+                }
+                let index = match GameMap::tile_index(Position {
+                    x: wx as u16,
+                    y: wy as u16,
+                }) {
+                    Some(index) => index,
+                    None => continue,
+                };
+                let glyph = game.map.aux_cells()[index].glyph;
+                if glyph == b' ' {
+                    continue;
+                }
+                let cxp = self.layout.origin_x + col * self.layout.tile_width as i32;
+                let cyp = self.layout.origin_y + row * self.layout.tile_height as i32;
+                match glyph {
+                    0xf4 => {
+                        if let Some(tile) = self.tiles.get(frame % FLOOR_TILE_FRAMES) {
+                            fb.blit_terrain(cxp, cyp, tile, &EGA_PALETTE);
+                        }
+                    }
+                    0xdb => {
+                        if let Some(tile) = self.tiles.get(WALL_TILE) {
+                            fb.blit_terrain(cxp, cyp, tile, &EGA_PALETTE);
+                        }
+                    }
+                    _ => {
+                        if let Some(sprite) = self.sprites.get(actor_pic_mask_index(glyph)) {
+                            blit_pic_sprite(fb, &self.layout, sprite, cxp, cyp);
+                        }
+                    }
+                }
+            }
+        }
+    }
+
     /// a sprite, then the HUD (HP / gems / status line).
     pub fn render(&self, fb: &mut Framebuffer) {
         let (ox, oy) = self.viewport_origin();
@@ -440,7 +503,11 @@ impl Session {
         let hallucinating = self.game.player_is_hallucinating();
         let visible = |x: i32, y: i32| {
             if player_can_see {
-                line_of_sight(&self.game.map, px, py, x, y)
+                // The aux-grid write gate (`0xc228` -> `0x52f8`): radius 12
+                // + LOS + the cell light score vs 100 - perception — a
+                // DARKENED room draws black even in line of sight (the
+                // original's first frame shows only the player).
+                (x == px && y == py) || self.game.player_sees_cell(x, y)
             } else {
                 x == px && y == py
             }
@@ -475,10 +542,12 @@ impl Session {
                 fb.draw_text(cxp, cyp, &(glyph as char).to_string(), WHITE);
             }
         }
-        // Floor items and remains, drawn as their decoded glyph (`=` ring,
-        // `|` weapon, `[` armor, `*` gem, `^` trap, `%` remains, …). The busy
-        // EGA floor stipple hides a bare glyph, so each item's cell is first
-        // cleared to black — a slain monster's drops are then unmistakable.
+        // Floor items and remains: like every map object, the item's `+0x2e`
+        // display code (`=` ring, `|` weapon, `[` armor, `*` gem, `^` trap,
+        // `%` remains, …) is remapped through the DOS renderer's `[5194:0x24]`
+        // table to an EGAPIC pic-mask sprite and blitted — the codes are
+        // internal, never drawn as text. Under hallucination the rolled letter
+        // goes through the SAME table, so items hallucinate as creatures.
         for (ix, iy, item) in &self.game.floor_items {
             let (col, row) = (*ix as i32 - ox, *iy as i32 - oy);
             if col >= 0
@@ -489,24 +558,14 @@ impl Session {
             {
                 let cxp = self.layout.origin_x + col * self.layout.tile_width as i32;
                 let cyp = self.layout.origin_y + row * self.layout.tile_height as i32;
-                // Clear the cell so the glyph reads against the stipple.
-                for dy in 0..self.layout.tile_height as i32 {
-                    for dx in 0..self.layout.tile_width as i32 {
-                        fb.set_pixel(cxp + dx, cyp + dy, EGA_PALETTE[0]);
-                    }
-                }
                 let glyph = if hallucinating {
-                    hallucination_glyph(*ix as i32, *iy as i32, frame)
+                    hallucination_glyph(*ix as i32, *iy as i32, frame) as u8
                 } else {
-                    item.glyph as char
+                    item.glyph
                 };
-                // Items in a warm colour, traps in red — legible on black.
-                let color = if item.glyph == b'^' {
-                    EGA_PALETTE[12]
-                } else {
-                    EGA_PALETTE[14]
-                };
-                fb.draw_text(cxp, cyp, &glyph.to_string(), color);
+                if let Some(sprite) = self.sprites.get(actor_pic_mask_index(glyph)) {
+                    blit_pic_sprite(fb, &self.layout, sprite, cxp, cyp);
+                }
             }
         }
         // Every live actor as its composited pic sprite (actor `+0x2e` display code
@@ -524,31 +583,19 @@ impl Session {
             }
             let ax_px = self.layout.origin_x + col * self.layout.tile_width as i32;
             let ay_px = self.layout.origin_y + row * self.layout.tile_height as i32;
-            if hallucinating {
-                let glyph = hallucination_glyph(a.x as i32, a.y as i32, frame);
-                fb.draw_text(ax_px, ay_px, &glyph.to_string(), WHITE);
-                continue;
-            }
-            let Some(sprite) = self.sprites.get(actor_pic_mask_index(a.sprite_index)) else {
+            // Under hallucination the rolled letter (`one_to(0x3a)+0x40`) is a
+            // DISPLAY CODE like any other: it goes through the `[5194:0x24]`
+            // remap and blits whatever creature sprite the letter maps to —
+            // the original never draws text glyphs on the map.
+            let display_code = if hallucinating {
+                hallucination_glyph(a.x as i32, a.y as i32, frame) as u8
+            } else {
+                a.sprite_index
+            };
+            let Some(sprite) = self.sprites.get(actor_pic_mask_index(display_code)) else {
                 continue;
             };
-            // Actor sprites are drawn on an OPAQUE BLACK background (the original
-            // blits the pic tile with a solid black backdrop, not transparently
-            // over the terrain): unset sprite pixels paint black, not skipped.
-            // The cell is [0x98b]=20 wide — the sprite's stride pads to
-            // 24; the original never draws the 4 padding columns. The
-            // VGA cell is 23 tall with the 16-row sprite at its top —
-            // 7 rows of headroom below (the original's spacing).
-            let draw_w = (sprite.width as u32).min(self.layout.tile_width) as u16;
-            for sy in 0..sprite.height {
-                for sx in 0..draw_w {
-                    let color = sprite
-                        .pixel(sx, sy)
-                        .map(|c| EGA_PALETTE[c as usize])
-                        .unwrap_or(EGA_PALETTE[0]);
-                    fb.set_pixel(ax_px + sx as i32, ay_px + sy as i32, color);
-                }
-            }
+            blit_pic_sprite(fb, &self.layout, sprite, ax_px, ay_px);
         }
         // HUD: vitals top-left; the message log scrolls over the last
         // three lines at the bottom (the original's text area).
@@ -1067,6 +1114,19 @@ impl Session {
                 }
                 self.drain_sound_effects(Vec::new())
             }
+            CastPromptPayload::SummonFill {
+                callback,
+                cast_level,
+                target,
+            } => {
+                let outcome = self.game.apply_summon_fill(callback, cast_level, target);
+                self.status = outcome.message;
+                self.stage = Stage::Play;
+                if self.game.player().hit_points <= 0 {
+                    self.enter_death();
+                }
+                self.drain_sound_effects(Vec::new())
+            }
             CastPromptPayload::Bolt {
                 descriptor_index,
                 cast_level,
@@ -1282,6 +1342,32 @@ fn actor_pic_mask_index(sprite_code: u8) -> usize {
     ACTOR_PIC_MASK[sprite_code as usize] as usize
 }
 
+/// Blit a pic-mask sprite (actor or floor object) on an OPAQUE BLACK background
+/// — the original blits the pic tile with a solid black backdrop, not
+/// transparently over the terrain: unset sprite pixels paint black, not
+/// skipped. The cell is `[0x98b]`=20 wide — the sprite's stride pads to 24; the
+/// original never draws the 4 padding columns. The VGA cell is 23 tall with the
+/// 16-row sprite at its top — 7 rows of headroom below (the original's
+/// spacing).
+fn blit_pic_sprite(
+    fb: &mut Framebuffer,
+    layout: &ViewportLayout,
+    sprite: &PicSprite,
+    x_px: i32,
+    y_px: i32,
+) {
+    let draw_w = (sprite.width as u32).min(layout.tile_width) as u16;
+    for sy in 0..sprite.height {
+        for sx in 0..draw_w {
+            let color = sprite
+                .pixel(sx, sy)
+                .map(|c| EGA_PALETTE[c as usize])
+                .unwrap_or(EGA_PALETTE[0]);
+            fb.set_pixel(x_px + sx as i32, y_px + sy as i32, color);
+        }
+    }
+}
+
 /// Deterministic stand-in for the original's `one_to(0x3a)+0x40` hallucination
 /// glyph roll when rendering under actor state flag `+0x2d & 0x10`.
 fn hallucination_glyph(x: i32, y: i32, frame: usize) -> char {
@@ -1331,7 +1417,9 @@ pub fn run(source_dir: impl AsRef<Path>, scale: u32) -> Result<(), String> {
     // drone (selector 0x12=18) LOOPED gaplessly until a key is pressed.
     // One sink, in sequence: the speaker is single-voice — the slash
     // and screech finish BEFORE the low-note drone begins.
-    audio.play_sequence_then_loop_notes(&[13, 7], &crate::game::mml::title_drone_notes());
+    // Title audio, DATA-EXACT from the booted original's event capture
+    // (trills + calls + staircase + burst, then the 40/100 Hz drone loop).
+    audio.play_title_intro();
 
     'game: loop {
         session.sync_log();
@@ -1403,7 +1491,24 @@ pub fn run(source_dir: impl AsRef<Path>, scale: u32) -> Result<(), String> {
                         match c {
                             '.' => play_effects(&mut audio, session.wait_turn()), // rest one turn
                             '?' => session.stage = Stage::Help,
-                            'i' | 'e' => session.stage = Stage::Inventory,
+                            'i' => session.stage = Stage::Inventory,
+                            'e' => {
+                                // `(e)quipment list` (`0x4b9f2`): the WORN
+                                // items, distinct from the pack inventory;
+                                // 'not wearing anything' when empty.
+                                // (Equipping a carried item is 'w'ear.)
+                                let worn = session.game.player_loadout.equipped_items();
+                                if worn.is_empty() {
+                                    session.status = "not wearing anything".to_string();
+                                } else {
+                                    let mut line = "Equipment:".to_string();
+                                    for item in worn {
+                                        line.push_str("  ");
+                                        line.push_str(&item.display_name());
+                                    }
+                                    session.status = line;
+                                }
+                            }
                             'S' => session.stage = Stage::Status,
                             'Q' => {
                                 // `Really Quit?(y/n)` (`0x40997`).
@@ -1726,7 +1831,10 @@ pub fn run(source_dir: impl AsRef<Path>, scale: u32) -> Result<(), String> {
                 // The death screen's ESC-wait (`0x10ecb`).
                 (Stage::Dead, Input::Cancel) => session.stage = Stage::GameOver,
                 (Stage::Dead, Input::Key('\u{1b}')) => session.stage = Stage::GameOver,
-                (Stage::Dead, _) => {}
+                (Stage::Dead, _) => {
+                    // `0x10f19`: any other key reprints the escape prompt.
+                    session.status = "press escape key!".to_string();
+                }
                 (Stage::DirectionWait('Q'), input) => {
                     // The quit confirm: y quits, anything else returns.
                     if matches!(input, Input::Key('y') | Input::Key('Y')) {
@@ -1886,6 +1994,65 @@ mod tests {
             }
         }
         assert!(ink, "the drop glyph must paint visible ink on its cell");
+    }
+
+    #[test]
+    fn death_reaches_dead_stage_even_after_a_sweep_interrupt() {
+        // The user-reported live path: an enemy CAST interrupts the sweep
+        // (the held-player state), then the killer connects — the Dead
+        // stage must still be reached.
+        use crate::game::runtime::{ActorRecord, ChildEffect, CREATURE_ACTOR_TYPE};
+        let Ok(mut session) = Session::load("original/game/qmajik") else {
+            return;
+        };
+        session.stage = Stage::Play;
+        let (px, py) = (session.game.player().x, session.game.player().y);
+        // A caster whose cb137 card will interrupt.
+        let caster_index = session.game.actors.len();
+        let mut caster = ActorRecord::at(px.wrapping_add(1), py, CREATURE_ACTOR_TYPE);
+        caster.hit_points = 9000;
+        caster.max_hit_points = 9000;
+        caster.move_delay = 1;
+        caster.state_flags = 0x1;
+        caster.target_acquired = true;
+        caster.active_target_record_index = Some(session.game.player);
+        caster.child_effects.push(ChildEffect {
+            kind: 0x8000 | 0x50,
+            callback_selector: 137,
+            pending_target_record_index: None,
+            active_target_record_index: None,
+            code: 0x3f3,
+            parameter: 0,
+            magnitude: 20,
+            record_id: 0,
+            status_companion: None,
+            state_flags_to_clear: 0,
+            status_flags_to_clear: 0,
+        });
+        session.game.actors.push(caster);
+        let _ = caster_index;
+        // A brutal melee killer.
+        let mut killer = ActorRecord::at(px, py.wrapping_add(1), CREATURE_ACTOR_TYPE);
+        killer.hit_points = 9000;
+        killer.max_hit_points = 9000;
+        killer.to_hit = 300;
+        killer.attack_damage = 9000;
+        killer.move_delay = 1;
+        killer.state_flags = 0x1;
+        killer.active_target_record_index = Some(session.game.player);
+        session.game.actors.push(killer);
+        for _ in 0..200 {
+            let _ = session.try_step(1, 0);
+            if matches!(session.stage, Stage::Dead) {
+                break;
+            }
+        }
+        assert!(
+            matches!(session.stage, Stage::Dead),
+            "player hp {} stage {:?} — death must reach the Dead stage",
+            session.game.player().hit_points,
+            session.stage
+        );
     }
 
     #[test]

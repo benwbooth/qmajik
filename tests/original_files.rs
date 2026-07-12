@@ -707,7 +707,11 @@ fn exports_original_resource_sheets_to_pngs() {
             ("cga-hires-terrain.png".to_owned(), 131, 9, 6),
             ("cga-hires-pic-masks.png".to_owned(), 591, 134, 70),
             ("vga-terrain.png".to_owned(), 125, 23, 6),
-            ("vga-pic-masks.png".to_owned(), 1039, 274, 165),
+            // VGA mode loads the shipped VGAPIC (taller sprites for the
+            // 20x23 cell, 167 of them) — the pixel oracle caught the
+            // earlier EGAPIC fallback: the original's player sprite is
+            // top-aligned ~20 rows, not the EGA 16.
+            ("vga-pic-masks.png".to_owned(), 1487, 274, 167),
         ]
     );
     for sheet in &sheets {

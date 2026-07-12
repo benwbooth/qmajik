@@ -13,7 +13,7 @@ const FUNCS = [
 ]
 
 const BATCHES = []
-for (let i = 0; i < FUNCS.length; i += 3) BATCHES.push(FUNCS.slice(i, i + 3))
+for (let i = 0; i < FUNCS.length; i += 6) BATCHES.push(FUNCS.slice(i, i + 6))
 
 const SCHEMA = {
   type: 'object',

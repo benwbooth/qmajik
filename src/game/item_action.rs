@@ -57,6 +57,141 @@ pub const READ_COMMAND_NOTHING_READ_MESSAGE: &str = "Nothing read";
 pub const READ_SCROLL_READ_PREFIX_MESSAGE: &str = "You read the";
 pub const READ_SCROLL_HANDS_TWITCH_MESSAGE: &str = "your hands twitch";
 pub const READ_SCROLL_DISINTEGRATES_MESSAGE: &str = "it disintegrates after being read!";
+pub const WEAR_COMMAND_BLOCKED_DOS_RETURN: i16 = 0;
+pub const WEAR_COMMAND_FLYING_FLAG: u8 = 0x10;
+/// Hand-and-pack selector masks for wear (`127b:1c43` args `0x4000` / `0x03ff`).
+pub const WEAR_ITEM_PRIMARY_MASK: u16 = 0x4000;
+pub const WEAR_ITEM_SECONDARY_MASK: u16 = 0x03ff;
+pub const WEAR_COMMAND_EMPTY_PACK_MESSAGE: &str = "nothing in your pack!";
+pub const WEAR_COMMAND_FLYING_MESSAGE: &str = "cannot wear things while flying!";
+pub const TAKE_OFF_COMMAND_BLOCKED_DOS_RETURN: i16 = 0;
+pub const TAKE_OFF_SELECTION_PROMPT: &str = "Take off what?";
+pub const TAKE_OFF_PUT_HANDS_IN_PACK_MESSAGE: &str = "(P)ut things in your hand in the pack";
+pub const TAKE_OFF_YOU_TAKE_OFF_PREFIX: &str = "You take off the";
+pub const DROP_COMMAND_BLOCKED_DOS_RETURN: i16 = 0;
+pub const DROP_COMMAND_NO_HANDS_MESSAGE: &str = "You cannot drop anything, having no hands!";
+pub const DROP_COMMAND_MUST_TAKE_OFF_PREFIX: &str = "You must take off the";
+pub const DROP_COMMAND_MUST_TAKE_OFF_SUFFIX: &str = " first";
+pub const DROP_COMMAND_NOTHING_DROPPED_MESSAGE: &str = "nothing dropped";
+pub const DROP_COMMAND_YOU_DROPPED_PREFIX: &str = "you dropped";
+pub const DROP_COMMAND_HANDS_TWITCH_MESSAGE: &str = "your hands twitch";
+
+/// Copy actor map bytes `+2b/+2c` into an item/record's position bytes `+0d/+0e`
+/// — the gameplay core of position-copy helper `127b:3935` (`160e5` flat).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ActorItemMapPositionCopy {
+    pub item_x: u8,
+    pub item_y: u8,
+}
+
+pub const fn copy_actor_map_position_to_item(actor_x: u8, actor_y: u8) -> ActorItemMapPositionCopy {
+    ActorItemMapPositionCopy {
+        item_x: actor_x,
+        item_y: actor_y,
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum DropCommandMessage {
+    NoHands,
+    MustTakeOffWornItem,
+    NothingDropped,
+    HandsTwitch,
+    YouDropped,
+}
+
+impl DropCommandMessage {
+    pub const fn text(self) -> Option<&'static str> {
+        match self {
+            Self::NoHands => Some(DROP_COMMAND_NO_HANDS_MESSAGE),
+            Self::MustTakeOffWornItem => Some(DROP_COMMAND_MUST_TAKE_OFF_PREFIX),
+            Self::NothingDropped => Some(DROP_COMMAND_NOTHING_DROPPED_MESSAGE),
+            Self::HandsTwitch => Some(DROP_COMMAND_HANDS_TWITCH_MESSAGE),
+            Self::YouDropped => Some(DROP_COMMAND_YOU_DROPPED_PREFIX),
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum DropCommandItemSelection {
+    Cancelled,
+    Selected { item_record: usize },
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct DropCommandEntryContext {
+    pub equipment_block_present: bool,
+    pub item_selection: DropCommandItemSelection,
+    /// Selected item occupies a worn (non-hand) loadout slot that must be
+    /// removed before drop — original emits `You must take off the … first`.
+    pub selected_item_requires_takeoff: bool,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum DropCommandEntryDecision {
+    NoHands,
+    NothingSelected,
+    MustTakeOffFirst { item_record: usize },
+    ContinueDrop { item_record: usize },
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct DropCommandEntryOutcome {
+    pub decision: DropCommandEntryDecision,
+    pub message: Option<DropCommandMessage>,
+    pub final_dos_return: Option<i16>,
+}
+
+/// One loadout slot considered by descriptor menu builder `127b:489a` (`1704a`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct LoadoutDescriptorMenuSlot {
+    pub item_record: Option<usize>,
+    /// Descriptor word `+1d` category mask for [`loadout_item_matches_filter`].
+    pub descriptor_category_mask: u16,
+    /// Descriptor word `+1f & 0x4000` marks a pin-style secondary append.
+    pub pin_secondary_tag: bool,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct LoadoutDescriptorMenuAppend {
+    pub slot_index: usize,
+    pub item_record: usize,
+    pub pin_label: bool,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct LoadoutDescriptorMenuPlan {
+    pub appended: Vec<LoadoutDescriptorMenuAppend>,
+}
+
+/// Gameplay core of loadout descriptor menu builder `127b:489a` (`1704a` /
+/// `0489a`): walk 16 loadout slots, include each occupied slot whose descriptor
+/// category matches [`loadout_item_matches_filter`], and mark pin-tagged
+/// secondaries (`+1f & 0x4000`).
+pub fn plan_loadout_descriptor_menu(
+    loadout_block_present: bool,
+    filter_mask: u16,
+    slots: &[LoadoutDescriptorMenuSlot; LOADOUT_ITEM_SLOT_COUNT],
+) -> LoadoutDescriptorMenuPlan {
+    let mut appended = Vec::new();
+    if !loadout_block_present {
+        return LoadoutDescriptorMenuPlan { appended };
+    }
+    for (slot_index, slot) in slots.iter().enumerate() {
+        let Some(item_record) = slot.item_record else {
+            continue;
+        };
+        if !loadout_item_matches_filter(slot.descriptor_category_mask, filter_mask) {
+            continue;
+        }
+        appended.push(LoadoutDescriptorMenuAppend {
+            slot_index,
+            item_record,
+            pin_label: slot.pin_secondary_tag,
+        });
+    }
+    LoadoutDescriptorMenuPlan { appended }
+}
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct ItemSelectionDescriptorTags {
@@ -573,11 +708,20 @@ pub fn descriptor_category_mask(record: &[u8]) -> u16 {
 pub const DESCRIPTOR_CATEGORY_MASK: u16 = 0x03ff;
 
 /// Loadout slot offset each descriptor category bit `0..=9` maps to, decoded from
-/// the `26b5` slot table at `4a14:003a` (records `{+0x3a slot_offset, +0x3c
-/// chain}`, stride 4). The chain field (mostly `0`; non-zero for bits 0 and 7)
-/// selects a follow-on category and needs Ph5 validation; the bit→slot mapping is
-/// code-determined.
+/// the `26b5` / `14e65` slot table at `4a14:003a` (records `{+0x3a slot_offset,
+/// +0x3c chain}`, stride 4). The bit→slot mapping is code-determined.
 pub const LOADOUT_CATEGORY_SLOT_OFFSETS: [u16; 10] = [0x0a, 0x0e, 0x0f, 4, 5, 6, 7, 8, 2, 3];
+
+/// Follow-on table indices from the same `4a14:003a` records' `+0x3c` chain
+/// words (indices `0..=0xd`). Non-zero for bits 0 (`0xa`) and 7 (`0xd`); used by
+/// `14e65` when the primary slot is already occupied.
+pub const LOADOUT_SLOT_TABLE_CHAINS: [u16; 14] =
+    [0x0a, 0, 0, 0, 0, 0, 0, 0x0d, 0, 0, 0x0b, 0x0c, 0, 0];
+
+/// Extended slot-offset table covering the chain targets used by `14e65`
+/// (indices `0..=0xd`).
+pub const LOADOUT_SLOT_TABLE_OFFSETS: [u16; 14] =
+    [0x0a, 0x0e, 0x0f, 4, 5, 6, 7, 8, 2, 3, 0x0b, 0x0c, 0x0d, 9];
 
 /// Resolve a descriptor category bit (`0..=9`) to its loadout slot offset via the
 /// decoded `26b5` slot table. Returns `None` for a bit index outside `0..=9`.
@@ -585,6 +729,61 @@ pub fn loadout_category_slot_offset(category_bit: u16) -> Option<u16> {
     LOADOUT_CATEGORY_SLOT_OFFSETS
         .get(category_bit as usize)
         .copied()
+}
+
+/// Outcome of the empty loadout-slot search `14e65` / `0x14e65`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum EmptyLoadoutSlotSearch {
+    /// No matching empty slot among the descriptor's category bits.
+    NoneFound,
+    /// Primary slot occupied and its chain field is zero (`0xffff` DOS return).
+    OccupiedWithoutChain,
+    /// First empty slot offset from the `4a14:003a` table.
+    EmptySlot { slot_offset: u16 },
+}
+
+/// Translation of the empty loadout-slot finder `14e65`.
+///
+/// Walks descriptor category bits `0..=9` (mask `& 0x3ff`). For each set bit it
+/// inspects the actor loadout entry at `table[bit].slot_offset`; an empty entry
+/// returns that offset. An occupied entry with a zero chain returns
+/// [`EmptyLoadoutSlotSearch::OccupiedWithoutChain`]; a non-zero chain retries
+/// against `table[chain]` under the same bit. `loadout_slot_occupied(slot_offset)`
+/// reports whether the actor's loadout block already holds that slot.
+pub fn plan_empty_loadout_slot_for_descriptor_categories<F>(
+    descriptor_category_word: u16,
+    mut loadout_slot_occupied: F,
+) -> EmptyLoadoutSlotSearch
+where
+    F: FnMut(u16) -> bool,
+{
+    let mask = descriptor_category_word & DESCRIPTOR_CATEGORY_MASK;
+    let mut bit = 1u16;
+    let mut index: u16 = 0;
+    while index < 10 {
+        if mask & bit != 0 {
+            let mut cursor = index;
+            loop {
+                let Some(&slot_offset) = LOADOUT_SLOT_TABLE_OFFSETS.get(cursor as usize) else {
+                    break;
+                };
+                if !loadout_slot_occupied(slot_offset) {
+                    return EmptyLoadoutSlotSearch::EmptySlot { slot_offset };
+                }
+                let chain = LOADOUT_SLOT_TABLE_CHAINS
+                    .get(cursor as usize)
+                    .copied()
+                    .unwrap_or(0);
+                if chain == 0 {
+                    return EmptyLoadoutSlotSearch::OccupiedWithoutChain;
+                }
+                cursor = chain;
+            }
+        }
+        bit <<= 1;
+        index += 1;
+    }
+    EmptyLoadoutSlotSearch::NoneFound
 }
 
 /// Translation of the descriptor-category bit iteration in `26b5`. It masks the
@@ -905,6 +1104,44 @@ pub fn find_effect_by_descriptor_field_15(
 ) -> Option<usize> {
     let target_kind = descriptor_record[descriptor_offsets::FIELD_15] as u16;
     find_child_effect_by_kind(child_effect_records, effect_list_head, target_kind)
+}
+
+/// Kind searched by effect-search command `18526` (`41d:2648` over item `+14/+16`).
+pub const KIND_53_EFFECT_SEARCH_KIND: u16 = 0x53;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Kind53EffectSearchDecision {
+    /// No kind-`0x53` child on the selected item — emit the missing-effect notice
+    /// and stop (DOS returns without the follow-on `041d:2ce5` body).
+    MissingEffect,
+    /// Kind-`0x53` effect found — continue into the command body with that record.
+    Continue { effect_record: usize },
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Kind53EffectSearchPlan {
+    pub decision: Kind53EffectSearchDecision,
+}
+
+/// Entry of kind-`0x53` effect-search command `18526`: after mode set
+/// `3625:1249(0)`, search the argument item's child-effect list for kind
+/// [`KIND_53_EFFECT_SEARCH_KIND`].
+pub fn plan_kind_53_effect_search_command(
+    child_effect_records: &[StackableItemChildEffectRecord],
+    effect_list_head: Option<usize>,
+) -> Kind53EffectSearchPlan {
+    match find_child_effect_by_kind(
+        child_effect_records,
+        effect_list_head,
+        KIND_53_EFFECT_SEARCH_KIND,
+    ) {
+        None => Kind53EffectSearchPlan {
+            decision: Kind53EffectSearchDecision::MissingEffect,
+        },
+        Some(effect_record) => Kind53EffectSearchPlan {
+            decision: Kind53EffectSearchDecision::Continue { effect_record },
+        },
+    }
 }
 
 /// Sum of the magnitude words `+0x12` of every effect in a child-effect list
@@ -1248,6 +1485,105 @@ pub enum ReadCommandEntryDecision {
 pub struct ReadCommandEntryOutcome {
     pub decision: ReadCommandEntryDecision,
     pub message: Option<ReadCommandMessage>,
+    pub final_dos_return: Option<i16>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum WearCommandMessage {
+    CurrentActorStatusNotice,
+    EmptyPack,
+    Flying,
+    NothingChosen,
+}
+
+impl WearCommandMessage {
+    pub const fn text(self) -> Option<&'static str> {
+        match self {
+            Self::CurrentActorStatusNotice => None,
+            Self::EmptyPack => Some(WEAR_COMMAND_EMPTY_PACK_MESSAGE),
+            Self::Flying => Some(WEAR_COMMAND_FLYING_MESSAGE),
+            Self::NothingChosen => Some(ITEM_ACTION_NOTHING_CHOSEN_MESSAGE),
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum WearCommandItemSelection {
+    NoApplicableItems,
+    Cancelled,
+    Selected { item_record: usize },
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct WearCommandEntryContext {
+    pub actor_is_current: bool,
+    pub actor_command_flags: u8,
+    pub carried_inventory_present: bool,
+    pub item_selection: WearCommandItemSelection,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum WearCommandEntryDecision {
+    BlockedByCurrentActorStatusNotice,
+    EmptyPack,
+    BlockedByFlying,
+    NoApplicableItems,
+    NothingSelected,
+    ContinueWear { item_record: usize },
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct WearCommandEntryOutcome {
+    pub decision: WearCommandEntryDecision,
+    pub message: Option<WearCommandMessage>,
+    pub final_dos_return: Option<i16>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum TakeOffCommandMessage {
+    CurrentActorStatusNotice,
+    SelectionPrompt,
+    Cancelled,
+    PutHandsInPackHint,
+}
+
+impl TakeOffCommandMessage {
+    pub const fn text(self) -> Option<&'static str> {
+        match self {
+            Self::CurrentActorStatusNotice => None,
+            Self::SelectionPrompt => Some(TAKE_OFF_SELECTION_PROMPT),
+            Self::Cancelled => Some(ITEM_ACTION_NOTHING_CHOSEN_MESSAGE),
+            Self::PutHandsInPackHint => Some(TAKE_OFF_PUT_HANDS_IN_PACK_MESSAGE),
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum TakeOffCommandItemSelection {
+    NoEquippedItems,
+    Cancelled,
+    Selected { item_record: usize },
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct TakeOffCommandEntryContext {
+    pub actor_is_current: bool,
+    pub actor_command_flags: u8,
+    pub item_selection: TakeOffCommandItemSelection,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum TakeOffCommandEntryDecision {
+    BlockedByCurrentActorStatusNotice,
+    NoEquippedItems,
+    NothingSelected,
+    ContinueTakeOff { item_record: usize },
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct TakeOffCommandEntryOutcome {
+    pub decision: TakeOffCommandEntryDecision,
+    pub message: Option<TakeOffCommandMessage>,
     pub final_dos_return: Option<i16>,
 }
 
@@ -2236,6 +2572,61 @@ pub fn initialize_child_effect_record(
     // Effect-flags word `+0x0c` intentionally preserved.
 }
 
+/// Shared allocate-and-prepend body for `066f1` / `06767`: allocate via
+/// [`allocate_child_effect_record`], then link the new record at the head of
+/// `child_effect_head`.
+pub fn allocate_and_prepend_child_effect_on_head(
+    child_effect_head: &mut Option<usize>,
+    child_effect_records: &mut Vec<StackableItemChildEffectRecord>,
+    effect_kind: u16,
+    effect_parameter: u16,
+    effect_magnitude: u16,
+    effect_code: u16,
+    callback_selector: u16,
+) -> usize {
+    let old_head = *child_effect_head;
+
+    let new_record = allocate_child_effect_record(
+        child_effect_records,
+        effect_kind,
+        effect_parameter,
+        effect_magnitude,
+        effect_code,
+        callback_selector,
+    );
+
+    child_effect_records[new_record].next_child_effect_record = old_head;
+    if let Some(old) = old_head {
+        child_effect_records[old].previous_child_effect_record = Some(new_record);
+    }
+    *child_effect_head = Some(new_record);
+
+    new_record
+}
+
+/// Translation of the allocate-and-prepend status-effect helper `066f1`. Same
+/// body as [`allocate_and_prepend_child_effect`], but the caller supplies the
+/// actor/item list head that DOS stores at `+0x08/+0x0a` (status/effect chain).
+pub fn allocate_and_prepend_status_effect(
+    status_effect_head: &mut Option<usize>,
+    child_effect_records: &mut Vec<StackableItemChildEffectRecord>,
+    effect_kind: u16,
+    effect_parameter: u16,
+    effect_magnitude: u16,
+    effect_code: u16,
+    callback_selector: u16,
+) -> usize {
+    allocate_and_prepend_child_effect_on_head(
+        status_effect_head,
+        child_effect_records,
+        effect_kind,
+        effect_parameter,
+        effect_magnitude,
+        effect_code,
+        callback_selector,
+    )
+}
+
 /// Translation of the allocate-and-prepend child-effect helper `06767`. It
 /// allocates a child-effect record (`337f:000b`), initializes it with the five
 /// caller words via `74e:05d3` ([`initialize_child_effect_record`]), then
@@ -2254,25 +2645,15 @@ pub fn allocate_and_prepend_child_effect(
     effect_code: u16,
     callback_selector: u16,
 ) -> usize {
-    let old_head = parent_item.child_effect_head_record;
-
-    let new_record = allocate_child_effect_record(
+    allocate_and_prepend_child_effect_on_head(
+        &mut parent_item.child_effect_head_record,
         child_effect_records,
         effect_kind,
         effect_parameter,
         effect_magnitude,
         effect_code,
         callback_selector,
-    );
-
-    // Prepend: next = old child-effect head (overriding the initializer's clear).
-    child_effect_records[new_record].next_child_effect_record = old_head;
-    if let Some(old) = old_head {
-        child_effect_records[old].previous_child_effect_record = Some(new_record);
-    }
-    parent_item.child_effect_head_record = Some(new_record);
-
-    new_record
+    )
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -2629,6 +3010,152 @@ const fn zap_empty_charge_turn_delay(movement_turn_delay_cost: i16) -> i16 {
 
 const fn zap_accumulated_turn_delay(actor_turn_delay_before: u16, applied_turn_delay: i16) -> u16 {
     actor_turn_delay_before.wrapping_add(applied_turn_delay as u16)
+}
+
+const fn wear_blocked_outcome(
+    decision: WearCommandEntryDecision,
+    message: WearCommandMessage,
+) -> WearCommandEntryOutcome {
+    WearCommandEntryOutcome {
+        decision,
+        message: Some(message),
+        final_dos_return: Some(WEAR_COMMAND_BLOCKED_DOS_RETURN),
+    }
+}
+
+/// Entry gates of wear/put-on `127b:278f` (`14f3f` flat) through hand-and-pack
+/// selection (`127b:1c43` with masks [`WEAR_ITEM_PRIMARY_MASK`] /
+/// [`WEAR_ITEM_SECONDARY_MASK`]). Equip/pin body remains in the live
+/// [`crate::game::runtime::Game::wear_item`] path.
+pub const fn plan_wear_command_entry(context: WearCommandEntryContext) -> WearCommandEntryOutcome {
+    if context.actor_is_current
+        && context.actor_command_flags & ITEM_COMMAND_CURRENT_ACTOR_STATUS_NOTICE_FLAG != 0
+    {
+        return wear_blocked_outcome(
+            WearCommandEntryDecision::BlockedByCurrentActorStatusNotice,
+            WearCommandMessage::CurrentActorStatusNotice,
+        );
+    }
+
+    if !context.carried_inventory_present {
+        return wear_blocked_outcome(
+            WearCommandEntryDecision::EmptyPack,
+            WearCommandMessage::EmptyPack,
+        );
+    }
+
+    if context.actor_command_flags & WEAR_COMMAND_FLYING_FLAG != 0 {
+        return wear_blocked_outcome(
+            WearCommandEntryDecision::BlockedByFlying,
+            WearCommandMessage::Flying,
+        );
+    }
+
+    match context.item_selection {
+        WearCommandItemSelection::NoApplicableItems => WearCommandEntryOutcome {
+            decision: WearCommandEntryDecision::NoApplicableItems,
+            message: None,
+            final_dos_return: Some(WEAR_COMMAND_BLOCKED_DOS_RETURN),
+        },
+        WearCommandItemSelection::Cancelled => wear_blocked_outcome(
+            WearCommandEntryDecision::NothingSelected,
+            WearCommandMessage::NothingChosen,
+        ),
+        WearCommandItemSelection::Selected { item_record } => WearCommandEntryOutcome {
+            decision: WearCommandEntryDecision::ContinueWear { item_record },
+            message: None,
+            final_dos_return: None,
+        },
+    }
+}
+
+const fn take_off_blocked_outcome(
+    decision: TakeOffCommandEntryDecision,
+    message: TakeOffCommandMessage,
+) -> TakeOffCommandEntryOutcome {
+    TakeOffCommandEntryOutcome {
+        decision,
+        message: Some(message),
+        final_dos_return: Some(TAKE_OFF_COMMAND_BLOCKED_DOS_RETURN),
+    }
+}
+
+/// Entry gates of take-off `127b:2dc9` (`15579` flat) through the equipment-list
+/// selector (`127b:489a` / `1704a`) and `Take off what?` menu. Unequip body is
+/// live in [`crate::game::runtime::Game::takeoff_item`].
+pub const fn plan_take_off_command_entry(
+    context: TakeOffCommandEntryContext,
+) -> TakeOffCommandEntryOutcome {
+    if context.actor_is_current
+        && context.actor_command_flags & ITEM_COMMAND_CURRENT_ACTOR_STATUS_NOTICE_FLAG != 0
+    {
+        return take_off_blocked_outcome(
+            TakeOffCommandEntryDecision::BlockedByCurrentActorStatusNotice,
+            TakeOffCommandMessage::CurrentActorStatusNotice,
+        );
+    }
+
+    match context.item_selection {
+        TakeOffCommandItemSelection::NoEquippedItems => TakeOffCommandEntryOutcome {
+            decision: TakeOffCommandEntryDecision::NoEquippedItems,
+            message: None,
+            final_dos_return: Some(TAKE_OFF_COMMAND_BLOCKED_DOS_RETURN),
+        },
+        TakeOffCommandItemSelection::Cancelled => take_off_blocked_outcome(
+            TakeOffCommandEntryDecision::NothingSelected,
+            TakeOffCommandMessage::Cancelled,
+        ),
+        TakeOffCommandItemSelection::Selected { item_record } => TakeOffCommandEntryOutcome {
+            decision: TakeOffCommandEntryDecision::ContinueTakeOff { item_record },
+            message: Some(TakeOffCommandMessage::SelectionPrompt),
+            final_dos_return: None,
+        },
+    }
+}
+
+const fn drop_blocked_outcome(
+    decision: DropCommandEntryDecision,
+    message: DropCommandMessage,
+) -> DropCommandEntryOutcome {
+    DropCommandEntryOutcome {
+        decision,
+        message: Some(message),
+        final_dos_return: Some(DROP_COMMAND_BLOCKED_DOS_RETURN),
+    }
+}
+
+/// Entry gates of drop `127b:417d` (`1692d` flat) through hand-and-pack selection
+/// (`127b:1c43` with zero filters) and the worn-item take-off refusal. Quantity /
+/// container / hand-twitch body remains partially live in
+/// [`crate::game::runtime::Game::drop_item`].
+pub const fn plan_drop_command_entry(context: DropCommandEntryContext) -> DropCommandEntryOutcome {
+    if !context.equipment_block_present {
+        return drop_blocked_outcome(
+            DropCommandEntryDecision::NoHands,
+            DropCommandMessage::NoHands,
+        );
+    }
+
+    match context.item_selection {
+        DropCommandItemSelection::Cancelled => DropCommandEntryOutcome {
+            decision: DropCommandEntryDecision::NothingSelected,
+            message: None,
+            final_dos_return: Some(DROP_COMMAND_BLOCKED_DOS_RETURN),
+        },
+        DropCommandItemSelection::Selected { item_record } => {
+            if context.selected_item_requires_takeoff {
+                return drop_blocked_outcome(
+                    DropCommandEntryDecision::MustTakeOffFirst { item_record },
+                    DropCommandMessage::MustTakeOffWornItem,
+                );
+            }
+            DropCommandEntryOutcome {
+                decision: DropCommandEntryDecision::ContinueDrop { item_record },
+                message: None,
+                final_dos_return: None,
+            }
+        }
+    }
 }
 
 pub const fn plan_read_command_entry(context: ReadCommandEntryContext) -> ReadCommandEntryOutcome {
@@ -4187,6 +4714,27 @@ mod tests {
     }
 
     #[test]
+    fn plan_empty_loadout_slot_for_descriptor_categories_matches_14e65() {
+        assert_eq!(
+            plan_empty_loadout_slot_for_descriptor_categories(0, |_| true),
+            EmptyLoadoutSlotSearch::NoneFound
+        );
+        assert_eq!(
+            plan_empty_loadout_slot_for_descriptor_categories(0x0002, |_| false),
+            EmptyLoadoutSlotSearch::EmptySlot { slot_offset: 0x0e }
+        );
+        assert_eq!(
+            plan_empty_loadout_slot_for_descriptor_categories(0x0002, |_| true),
+            EmptyLoadoutSlotSearch::OccupiedWithoutChain
+        );
+        // Bit 0 primary slot 0xa occupied → chain index 0xa → slot 0xb.
+        assert_eq!(
+            plan_empty_loadout_slot_for_descriptor_categories(0x0001, |slot| slot == 0x0a),
+            EmptyLoadoutSlotSearch::EmptySlot { slot_offset: 0x0b }
+        );
+    }
+
+    #[test]
     fn descriptor_category_mask_reads_field_1d() {
         // 33-byte record with 0x047e at +0x1d (the sample record's category mask).
         let mut record = [0u8; DESCRIPTOR_RECORD_SIZE];
@@ -5115,6 +5663,21 @@ mod tests {
     }
 
     #[test]
+    fn allocate_and_prepend_status_effect_uses_caller_head() {
+        let mut head = Some(0usize);
+        let mut effects = vec![stackable_item_child_effect(None, None, 0x2a)];
+
+        let new = allocate_and_prepend_status_effect(&mut head, &mut effects, 0x38, 0, 5, 0, 13);
+
+        assert_eq!(new, 1);
+        assert_eq!(head, Some(1));
+        assert_eq!(effects[1].effect_kind, 0x38);
+        assert_eq!(effects[1].effect_magnitude, 5);
+        assert_eq!(effects[1].next_child_effect_record, Some(0));
+        assert_eq!(effects[0].previous_child_effect_record, Some(1));
+    }
+
+    #[test]
     fn read_command_exposes_original_flags_and_selection_mask() {
         assert_eq!(READ_SCROLL_ITEM_PRIMARY_MASK, 0x1000);
         assert_eq!(READ_COMMAND_BLIND_FLAG, 0x80);
@@ -5886,6 +6449,208 @@ mod tests {
                 applied_turn_delay: Some(7),
                 accumulated_turn_delay: Some(27),
             }
+        );
+    }
+
+    #[test]
+    fn plan_wear_command_entry_matches_14f3f_gates() {
+        let ready = WearCommandEntryContext {
+            actor_is_current: true,
+            actor_command_flags: 0,
+            carried_inventory_present: true,
+            item_selection: WearCommandItemSelection::Selected { item_record: 3 },
+        };
+        assert_eq!(
+            plan_wear_command_entry(WearCommandEntryContext {
+                actor_command_flags: ITEM_COMMAND_CURRENT_ACTOR_STATUS_NOTICE_FLAG,
+                ..ready
+            })
+            .decision,
+            WearCommandEntryDecision::BlockedByCurrentActorStatusNotice
+        );
+        assert_eq!(
+            plan_wear_command_entry(WearCommandEntryContext {
+                carried_inventory_present: false,
+                ..ready
+            }),
+            WearCommandEntryOutcome {
+                decision: WearCommandEntryDecision::EmptyPack,
+                message: Some(WearCommandMessage::EmptyPack),
+                final_dos_return: Some(WEAR_COMMAND_BLOCKED_DOS_RETURN),
+            }
+        );
+        assert_eq!(
+            plan_wear_command_entry(WearCommandEntryContext {
+                actor_command_flags: WEAR_COMMAND_FLYING_FLAG,
+                ..ready
+            })
+            .message,
+            Some(WearCommandMessage::Flying)
+        );
+        assert_eq!(
+            plan_wear_command_entry(WearCommandEntryContext {
+                item_selection: WearCommandItemSelection::Cancelled,
+                ..ready
+            })
+            .decision,
+            WearCommandEntryDecision::NothingSelected
+        );
+        assert_eq!(
+            plan_wear_command_entry(ready).decision,
+            WearCommandEntryDecision::ContinueWear { item_record: 3 }
+        );
+    }
+
+    #[test]
+    fn plan_take_off_command_entry_matches_15579_gates() {
+        let ready = TakeOffCommandEntryContext {
+            actor_is_current: true,
+            actor_command_flags: 0,
+            item_selection: TakeOffCommandItemSelection::Selected { item_record: 2 },
+        };
+        assert_eq!(
+            plan_take_off_command_entry(TakeOffCommandEntryContext {
+                actor_command_flags: ITEM_COMMAND_CURRENT_ACTOR_STATUS_NOTICE_FLAG,
+                ..ready
+            })
+            .decision,
+            TakeOffCommandEntryDecision::BlockedByCurrentActorStatusNotice
+        );
+        assert_eq!(
+            plan_take_off_command_entry(TakeOffCommandEntryContext {
+                item_selection: TakeOffCommandItemSelection::NoEquippedItems,
+                ..ready
+            })
+            .decision,
+            TakeOffCommandEntryDecision::NoEquippedItems
+        );
+        assert_eq!(
+            plan_take_off_command_entry(ready),
+            TakeOffCommandEntryOutcome {
+                decision: TakeOffCommandEntryDecision::ContinueTakeOff { item_record: 2 },
+                message: Some(TakeOffCommandMessage::SelectionPrompt),
+                final_dos_return: None,
+            }
+        );
+    }
+
+    #[test]
+    fn copy_actor_map_position_to_item_matches_160e5() {
+        assert_eq!(
+            copy_actor_map_position_to_item(0x0c, 0x1a),
+            ActorItemMapPositionCopy {
+                item_x: 0x0c,
+                item_y: 0x1a,
+            }
+        );
+    }
+
+    #[test]
+    fn plan_drop_command_entry_matches_1692d_gates() {
+        let ready = DropCommandEntryContext {
+            equipment_block_present: true,
+            item_selection: DropCommandItemSelection::Selected { item_record: 5 },
+            selected_item_requires_takeoff: false,
+        };
+        assert_eq!(
+            plan_drop_command_entry(DropCommandEntryContext {
+                equipment_block_present: false,
+                ..ready
+            }),
+            DropCommandEntryOutcome {
+                decision: DropCommandEntryDecision::NoHands,
+                message: Some(DropCommandMessage::NoHands),
+                final_dos_return: Some(DROP_COMMAND_BLOCKED_DOS_RETURN),
+            }
+        );
+        assert_eq!(
+            plan_drop_command_entry(DropCommandEntryContext {
+                selected_item_requires_takeoff: true,
+                ..ready
+            })
+            .decision,
+            DropCommandEntryDecision::MustTakeOffFirst { item_record: 5 }
+        );
+        assert_eq!(
+            plan_drop_command_entry(ready).decision,
+            DropCommandEntryDecision::ContinueDrop { item_record: 5 }
+        );
+    }
+
+    #[test]
+    fn plan_loadout_descriptor_menu_matches_1704a_filter() {
+        let mut slots = [LoadoutDescriptorMenuSlot {
+            item_record: None,
+            descriptor_category_mask: 0,
+            pin_secondary_tag: false,
+        }; LOADOUT_ITEM_SLOT_COUNT];
+        slots[0] = LoadoutDescriptorMenuSlot {
+            item_record: Some(10),
+            descriptor_category_mask: 0x0002,
+            pin_secondary_tag: false,
+        };
+        slots[1] = LoadoutDescriptorMenuSlot {
+            item_record: Some(11),
+            descriptor_category_mask: 0x0004,
+            pin_secondary_tag: true,
+        };
+        slots[2] = LoadoutDescriptorMenuSlot {
+            item_record: Some(12),
+            descriptor_category_mask: 0x0008,
+            pin_secondary_tag: false,
+        };
+        let plan = plan_loadout_descriptor_menu(true, 0x0006, &slots);
+        assert_eq!(
+            plan.appended,
+            vec![
+                LoadoutDescriptorMenuAppend {
+                    slot_index: 0,
+                    item_record: 10,
+                    pin_label: false,
+                },
+                LoadoutDescriptorMenuAppend {
+                    slot_index: 1,
+                    item_record: 11,
+                    pin_label: true,
+                },
+            ]
+        );
+        assert!(plan_loadout_descriptor_menu(false, 0, &slots)
+            .appended
+            .is_empty());
+    }
+
+    #[test]
+    fn plan_kind_53_effect_search_command_matches_18526_entry() {
+        let effects = [
+            StackableItemChildEffectRecord {
+                next_child_effect_record: Some(1),
+                previous_child_effect_record: None,
+                effect_kind: 0x10,
+                callback_selector: 0,
+                effect_flags: 0,
+                effect_code: 0,
+                effect_parameter: 0,
+                effect_magnitude: 0,
+            },
+            StackableItemChildEffectRecord {
+                next_child_effect_record: None,
+                previous_child_effect_record: Some(0),
+                effect_kind: KIND_53_EFFECT_SEARCH_KIND,
+                callback_selector: 0,
+                effect_flags: 0,
+                effect_code: 0,
+                effect_parameter: 0,
+                effect_magnitude: 0,
+            },
+        ];
+        assert_eq!(
+            plan_kind_53_effect_search_command(&effects, Some(0)).decision,
+            Kind53EffectSearchDecision::Continue { effect_record: 1 }
+        );
+        assert_eq!(
+            plan_kind_53_effect_search_command(&effects, None).decision,
+            Kind53EffectSearchDecision::MissingEffect
         );
     }
 }

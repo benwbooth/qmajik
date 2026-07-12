@@ -2,3 +2,5 @@
 /analysis/oracle/*.conf
 /analysis/oracle/capture/
 /analysis/oracle/run/
+.claude/
+__pycache__/

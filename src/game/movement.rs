@@ -208,6 +208,1648 @@ pub fn plan_random_step_movement(
     }
 }
 
+/// Burst length base added to `one_to_inclusive(5)` in the directional burst
+/// helper `08b1e` (`6..=10` steps of length).
+pub const DIRECTIONAL_BURST_COUNT_BASE: u16 = 5;
+/// Number of remapped direction applications in `08b1e` (`di < 4`).
+pub const DIRECTIONAL_BURST_STEP_COUNT: usize = 4;
+
+/// Segment `4057:+0x38` keypad remapping table used by `08b1e`: each entry is a
+/// word at `+0x38 + dir*4`. Two successive lookups rotate the keypad direction
+/// between burst steps.
+pub const DIRECTIONAL_BURST_REMAP: [u16; 10] = [0, 2, 3, 6, 1, 5, 9, 4, 7, 8];
+
+/// One double-lookup through [`DIRECTIONAL_BURST_REMAP`] as in `08b1e`.
+pub fn remap_directional_burst_keypad(direction: u16) -> u16 {
+    let mid = DIRECTIONAL_BURST_REMAP
+        .get(direction as usize)
+        .copied()
+        .unwrap_or(0);
+    DIRECTIONAL_BURST_REMAP
+        .get(mid as usize)
+        .copied()
+        .unwrap_or(0)
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct RandomDirectionalBurstPlan {
+    /// `one_to(5) + 5` length argument passed to each step helper.
+    pub burst_length: u16,
+    /// The four keypad directions applied in order (initial + three remaps).
+    pub step_directions: [u16; DIRECTIONAL_BURST_STEP_COUNT],
+}
+
+/// Translation of the random directional burst planner `08b1e`. Rolls a burst
+/// length `one_to_inclusive(5) + 5`, picks a non-center keypad direction
+/// `one_to_inclusive(9)` (rerolling `5`), then plans four step applications
+/// remapping the direction through [`DIRECTIONAL_BURST_REMAP`] between steps.
+/// The per-step action (`074e:16ea`) and the trailing spawn (`0d01:172c`) are
+/// boundaries named by the plan.
+pub fn plan_random_directional_burst(
+    mut roll_1_to_5: impl FnMut() -> u16,
+    mut roll_1_to_9: impl FnMut() -> u16,
+) -> RandomDirectionalBurstPlan {
+    let burst_length = roll_1_to_5().wrapping_add(DIRECTIONAL_BURST_COUNT_BASE);
+    let mut direction = loop {
+        let d = roll_1_to_9();
+        if d != RANDOM_STEP_CENTER_DIRECTION {
+            break d;
+        }
+    };
+    let mut step_directions = [0u16; DIRECTIONAL_BURST_STEP_COUNT];
+    for slot in &mut step_directions {
+        *slot = direction;
+        direction = remap_directional_burst_keypad(direction);
+    }
+    RandomDirectionalBurstPlan {
+        burst_length,
+        step_directions,
+    }
+}
+
+/// Actor / paired-record sentinel bits used by the early gate of `06bf2`.
+pub const PAIRED_RECORD_ACTOR_HIDDEN_FLAG: u16 = 0x0080;
+pub const PAIRED_RECORD_ARG_SENTINEL: u16 = 0x0080;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum PairedRecordSentinelGate {
+    /// Actor `+0x2d & 0x80`, null arg, or arg `+0xc == 0x80` → DOS return `1`.
+    EarlyReturn,
+    /// Continue into the `06bf2` body.
+    Continue,
+}
+
+/// Translation of the early sentinel gate of `06bf2`: returns
+/// [`PairedRecordSentinelGate::EarlyReturn`] when the actor is hidden
+/// (`+0x2d & 0x80`), the paired record far pointer is null, or the paired
+/// record's `+0xc` word equals the `0x80` sentinel.
+pub fn plan_paired_record_sentinel_gate(
+    actor_flags_2d: u16,
+    has_paired_record: bool,
+    paired_word_0c: u16,
+) -> PairedRecordSentinelGate {
+    if actor_flags_2d & PAIRED_RECORD_ACTOR_HIDDEN_FLAG != 0 {
+        return PairedRecordSentinelGate::EarlyReturn;
+    }
+    if !has_paired_record {
+        return PairedRecordSentinelGate::EarlyReturn;
+    }
+    if paired_word_0c == PAIRED_RECORD_ARG_SENTINEL {
+        return PairedRecordSentinelGate::EarlyReturn;
+    }
+    PairedRecordSentinelGate::Continue
+}
+
+/// Proximity radius used by the early gate of `04c8b`:
+/// `radius = actor.byte_28 / 2 + 10`, then require
+/// `dx² + dy² < radius²` (unsigned 16-bit muls, signed compare of products).
+pub fn actor_proximity_radius(byte_28: u8) -> u16 {
+    (u16::from(byte_28) / 2).wrapping_add(10)
+}
+
+/// Translation of the early proximity gate of `04c8b`: skip when flag
+/// `actor[+0x30] & 1` is set, or when squared distance from the player
+/// (`4057:0x143` object `+0x2b/+0x2c`) to the actor is `>= radius²`.
+/// Returns `true` when the routine should continue past the gate.
+pub fn actor_proximity_gate(
+    actor_flag_30: u8,
+    actor_byte_28: u8,
+    actor_x: u8,
+    actor_y: u8,
+    player_x: u8,
+    player_y: u8,
+) -> bool {
+    if actor_flag_30 & 1 != 0 {
+        return false;
+    }
+    let radius = actor_proximity_radius(actor_byte_28);
+    let dx = i16::from(player_x).wrapping_sub(i16::from(actor_x));
+    let dy = i16::from(player_y).wrapping_sub(i16::from(actor_y));
+    // DOS uses unsigned `mul` and keeps only AX (low 16) of each square, then
+    // `add si,ax` (wrapping) and signed `cmp ax,si; jg`.
+    let dx_u = dx as u16;
+    let dy_u = dy as u16;
+    let dist_sq = dx_u
+        .wrapping_mul(dx_u)
+        .wrapping_add(dy_u.wrapping_mul(dy_u));
+    let rad_sq = radius.wrapping_mul(radius);
+    (rad_sq as i16) > (dist_sq as i16)
+}
+
+/// Wake attempt chosen by the body of asleep perception `04c8b` after the
+/// proximity gate. Feature-object / LOS probes (`0x98` lookups) are deferred
+/// to the caller; this returns which wake branch DOS would take from the
+/// distance and RNG rolls alone.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum AsleepWakeAttempt {
+    /// `one_to(0x28) < 2` and `dist_sq <= 0x64` while asleep — near random wake.
+    RandomNear,
+    /// Else `dist_sq <= 9` while asleep — close LOS wake path.
+    CloseLos,
+    /// No wake this tick.
+    None,
+}
+
+/// Translation of the wake-branch picker of `04c8b` (after
+/// [`actor_proximity_gate`]). `dist_sq` is the unsigned low-16 squared distance
+/// already computed for the proximity compare; `roll_one_to_40` is
+/// `one_to(0x28)`. Requires the actor asleep bit (`+0x2d & 2`).
+pub fn plan_asleep_wake_attempt(
+    actor_asleep: bool,
+    dist_sq: u16,
+    roll_one_to_40: u16,
+) -> AsleepWakeAttempt {
+    if !actor_asleep {
+        return AsleepWakeAttempt::None;
+    }
+    if roll_one_to_40 < 2 && (dist_sq as i16) <= 0x64 {
+        return AsleepWakeAttempt::RandomNear;
+    }
+    if (dist_sq as i16) <= 9 {
+        return AsleepWakeAttempt::CloseLos;
+    }
+    AsleepWakeAttempt::None
+}
+
+/// Outcome of the target-position resolve helper `13f5a`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ResolveTargetPosition {
+    /// Forwarded to the player-path helper (`1bbc:048e`).
+    ForwardToPlayerPath,
+    /// Wrote linked-object `+0x2b/+0x2c` into the out slots; DOS return `1`.
+    FromLinkedObject { x: u16, y: u16 },
+    /// Wrote the actor's own `+0x2b/+0x2c`; DOS return `0`.
+    FromActor { x: u16, y: u16 },
+}
+
+/// Translation of the target-position resolve helper `13f5a`.
+///
+/// When the actor far pointer equals the player (`4057:0x143/0x145`), or the
+/// actor has a non-null `+0xc/+0xe` pair with `+0x2d & 4`, the body forwards to
+/// the player-path helper. Else if `+0x10/+0x12` is non-null, copy that linked
+/// object's map bytes; otherwise copy the actor's own map bytes.
+pub fn resolve_target_position(
+    is_player: bool,
+    has_path_pair: bool,
+    flag_2d: u8,
+    linked_object: Option<(u8, u8)>,
+    actor_x: u8,
+    actor_y: u8,
+) -> ResolveTargetPosition {
+    if is_player || (has_path_pair && flag_2d & 4 != 0) {
+        return ResolveTargetPosition::ForwardToPlayerPath;
+    }
+    if let Some((x, y)) = linked_object {
+        return ResolveTargetPosition::FromLinkedObject {
+            x: u16::from(x),
+            y: u16::from(y),
+        };
+    }
+    ResolveTargetPosition::FromActor {
+        x: u16::from(actor_x),
+        y: u16::from(actor_y),
+    }
+}
+
+/// Player-match message gate of `22b22`: when the actor is the player and
+/// `one_to(0xa) < 6`, the routine emits the item message before the shared
+/// cleanup. Returns whether that message path should run.
+pub fn player_match_message_gate(is_player: bool, roll_1_to_a: u16) -> bool {
+    is_player && roll_1_to_a < 6
+}
+
+/// Early abort / continue gate of `230af`: `one_to(0x14) < 2` → continue into
+/// the body (return `1` at the end); otherwise abort with DOS return `0`.
+pub fn actor_action_roll_continues(roll_1_to_14: u16) -> bool {
+    roll_1_to_14 < 2
+}
+
+/// Item type words checked by the early gate of `27af1`.
+pub const ITEM_EFFECT_TYPE_8087: u16 = 0x8087;
+pub const ITEM_EFFECT_TYPE_8088: u16 = 0x8088;
+pub const ITEM_EFFECT_TYPE_8089: u16 = 0x8089;
+
+/// Translation of the early apply/skip gate of `27af1`. Returns `true` when the
+/// routine should continue into the damage/message body (not the bare `return 0`
+/// at `27be0`).
+///
+/// - type `0x8087`: apply only when `actor[+0x2f] >= 6`
+/// - type `0x8088`: apply only when `actor[+0x2f] <= 2`
+/// - type `0x8089`: apply only when `actor[+0x27] == 0xb`
+/// - any other type: apply
+pub fn item_effect_applies(item_type: u16, actor_byte_2f: u8, actor_byte_27: u8) -> bool {
+    match item_type {
+        ITEM_EFFECT_TYPE_8087 => actor_byte_2f >= 6,
+        ITEM_EFFECT_TYPE_8088 => actor_byte_2f <= 2,
+        ITEM_EFFECT_TYPE_8089 => actor_byte_27 == 0xb,
+        _ => true,
+    }
+}
+
+/// Non-player turn-cost / message plan from `126c8` after the spawn callee.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct NonPlayerTurnCostPlan {
+    /// When the focused actor is not the player, add the turn-cost callee result
+    /// into `actor[+0x24]`.
+    pub apply_turn_cost: bool,
+    /// When cost was applied and `one_to(0x14) < 5`, emit the follow-up message.
+    pub emit_message: bool,
+}
+
+/// Translation of the post-spawn non-player branch of `126c8`.
+pub fn plan_non_player_turn_cost_message(
+    is_player: bool,
+    roll_1_to_14: u16,
+) -> NonPlayerTurnCostPlan {
+    if is_player {
+        return NonPlayerTurnCostPlan {
+            apply_turn_cost: false,
+            emit_message: false,
+        };
+    }
+    NonPlayerTurnCostPlan {
+        apply_turn_cost: true,
+        emit_message: roll_1_to_14 < 5,
+    }
+}
+
+/// Score-word scale used by `22063` / `22123` when the focused actor is not the
+/// player: multiply `actor[+0x12]` by 10 around the place/link body, then divide
+/// it back by 10.
+pub fn scale_actor_score_word_x10_if_not_player(is_player: bool, word_12: u16) -> u16 {
+    if is_player {
+        word_12
+    } else {
+        word_12.wrapping_mul(10)
+    }
+}
+
+/// Inverse of [`scale_actor_score_word_x10_if_not_player`] (signed `idiv` by 10).
+pub fn unscale_actor_score_word_x10_if_not_player(is_player: bool, word_12: u16) -> u16 {
+    if is_player {
+        word_12
+    } else {
+        ((word_12 as i16) / 10) as u16
+    }
+}
+
+/// Actor class bytes that take the damage path in `21f41`.
+pub const ACTOR_CLASS_DAMAGE_BYTES: [u8; 4] = [3, 5, 6, 9];
+
+/// Translation of the class gate at the head of `21f41`: classes `3/5/6/9`
+/// take the damage/message path; all others take the heal/cap path.
+pub fn actor_class_takes_damage_path(actor_byte_27: u8) -> bool {
+    ACTOR_CLASS_DAMAGE_BYTES.contains(&actor_byte_27)
+}
+
+/// Translation of the early sentinel gate of `30101`: skip when the paired
+/// record's `+0xc` word equals `0x80`, or the actor's `+0x2d` has the `0x80`
+/// hidden bit. Returns `true` when the body should continue.
+pub fn paired_charge_sentinel_continues(paired_word_0c: u16, actor_flags_2d: u8) -> bool {
+    paired_word_0c != 0x80 && actor_flags_2d & 0x80 == 0
+}
+
+/// Item type words chosen by the random picker prologue of `335ee`.
+pub const RANDOM_ITEM_TYPE_803E: u16 = 0x803e;
+pub const RANDOM_ITEM_TYPE_803D: u16 = 0x803d;
+pub const RANDOM_ITEM_TYPE_803F: u16 = 0x803f;
+
+/// Translation of the two-roll item-type picker at the head of `335ee`:
+/// `one_to(0xa) < 4` → `0x803e`; else `one_to(0xa) < 6` → `0x803d`; else `0x803f`.
+pub fn plan_random_item_type(roll_a: u16, roll_b: u16) -> u16 {
+    if roll_a < 4 {
+        RANDOM_ITEM_TYPE_803E
+    } else if roll_b < 6 {
+        RANDOM_ITEM_TYPE_803D
+    } else {
+        RANDOM_ITEM_TYPE_803F
+    }
+}
+
+/// Translation of the linked-item damage formula in `2e355`: when a linked
+/// record is present, subtract `(actor[+0x2a] * linked[+0x12]) / 1000` from
+/// the actor's HP word (`[+0x14]+0x10`). Returns the signed damage amount
+/// (0 when there is no linked record).
+pub fn linked_item_damage(actor_byte_2a: u8, linked_word_12: u16) -> i16 {
+    let product = i32::from(actor_byte_2a) * i32::from(linked_word_12 as i16);
+    (product / 1000) as i16
+}
+
+/// Mapgen branch chosen by the two-roll prologue of `0ade3`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum MapgenBranch {
+    /// First `one_to(0x14) < 3` → famine/special path (`0xfa` marker).
+    Famine,
+    /// Else second `one_to(0x14) < 3` → region-seed path.
+    RegionSeeds,
+    /// Else → large mapgen path.
+    LargeMapgen,
+}
+
+/// Translation of the random terrain/paint code picker `0aea5`. Rolls
+/// `one_to(5)` and maps 1..=5 → paint codes `0xfa/f2/f3/f4/f5`. Returns
+/// `None` when the roll is outside 1..=5 (DOS then leaves the prior code).
+pub fn pick_random_terrain_paint_code(roll_one_to_5: u16) -> Option<u8> {
+    match roll_one_to_5 {
+        1 => Some(0xfa),
+        2 => Some(0xf2),
+        3 => Some(0xf3),
+        4 => Some(0xf4),
+        5 => Some(0xf5),
+        _ => None,
+    }
+}
+
+/// Translation of the branch picker at the head of `0ade3`.
+pub fn plan_mapgen_branch(roll_a: u16, roll_b: u16) -> MapgenBranch {
+    if roll_a < 3 {
+        MapgenBranch::Famine
+    } else if roll_b < 3 {
+        MapgenBranch::RegionSeeds
+    } else {
+        MapgenBranch::LargeMapgen
+    }
+}
+
+/// Translation of the terrain-code gate of `31fef`: only tiles with
+/// `word6 == 3` continue; those are rewritten to `2`. Returns whether the
+/// body should continue past the gate.
+pub fn terrain_code3_rewrite_continues(tile_word6: u16) -> bool {
+    tile_word6 == 3
+}
+
+/// Spawn-on-rewrite roll of `31fef`: after rewriting code 3→2,
+/// `one_to(0xa) < 4` triggers a category-9 create/place.
+pub fn terrain_code3_spawn_triggers(roll_1_to_a: u16) -> bool {
+    roll_1_to_a < 4
+}
+
+/// Inclusive score-word window checked by `1cac1` after looking up service
+/// record `0x59`: continue only when `word12` is in `0x28..=0x1c2`.
+pub const SERVICE_SCORE_WORD_MIN: i16 = 0x28;
+pub const SERVICE_SCORE_WORD_MAX: i16 = 0x1c2;
+
+/// Translation of the score-word range gate of `1cac1`.
+pub fn service_score_word_in_range(word_12: i16) -> bool {
+    word_12 >= SERVICE_SCORE_WORD_MIN && word_12 <= SERVICE_SCORE_WORD_MAX
+}
+
+/// Translation of the per-item amount formula in `21a89`:
+/// `amount = item.word12 / table[(item.type & 0x7fff) * 0x21 + 3]`.
+pub fn item_table_amount(word_12: i16, table_byte_3: u8) -> i16 {
+    let divisor = i16::from(table_byte_3);
+    if divisor == 0 {
+        // DOS `idiv` by 0 would fault; treat as unreachable — return 0.
+        return 0;
+    }
+    word_12 / divisor
+}
+
+/// Service-id chosen by the type gate of `277e9`: item type `0x3e` → `0x7d`,
+/// otherwise `0xa4`.
+pub fn service_id_for_item_type(item_type: u16) -> u16 {
+    if item_type == 0x3e {
+        0x7d
+    } else {
+        0xa4
+    }
+}
+
+/// HP damage applied by `277e9` after a successful service lookup:
+/// `hp / 6 + 1`.
+pub fn service_hp_damage(hp_word_10: i16) -> i16 {
+    hp_word_10 / 6 + 1
+}
+
+/// Early continue gate of `23be3`: skip when the actor far pointer is null,
+/// actor `+0x10 == 0x80`, paired `+0xc == 0x80`, or actor map bytes `+0xd/+0xe`
+/// are zero.
+pub fn actor_service_prologue_continues(
+    has_actor: bool,
+    actor_word_10: u16,
+    paired_word_0c: u16,
+    actor_byte_0d: u8,
+    actor_byte_0e: u8,
+) -> bool {
+    has_actor
+        && actor_word_10 != 0x80
+        && paired_word_0c != 0x80
+        && actor_byte_0d != 0
+        && actor_byte_0e != 0
+}
+
+/// Charge amounts planned by `256e6` from an item `word12`:
+/// first `word12 * -1 / 5 - 1`, second `word12 * -5 / 5 - 1`.
+pub fn plan_dual_charge_amounts(word_12: i16) -> (i16, i16) {
+    let first = word_12.wrapping_mul(-1) / 5 - 1;
+    let second = word_12.wrapping_mul(-5) / 5 - 1;
+    (first, second)
+}
+
+/// Class/type gate of `23814` for item types `0x803a` / `0x803b`:
+/// `0x803a` applies when actor class `>= 6`, `0x803b` when class `<= 3`.
+pub fn item_class_effect_applies(item_type: u16, actor_class: u8) -> bool {
+    match item_type {
+        0x803a => actor_class >= 6,
+        0x803b => actor_class <= 3,
+        _ => false,
+    }
+}
+
+/// Tick count planned by `224f0` from an item `word12`: `word12 / 10 + 1`.
+pub fn plan_stat_drain_ticks(word_12: i16) -> i16 {
+    word_12 / 10 + 1
+}
+
+/// Recovery roll gate of `04747`: continue when `one_to(0xa) < 2`.
+pub fn stat_recovery_roll_continues(roll: u16) -> bool {
+    roll < 2
+}
+
+/// Recovery delta of `04747`: `stat_byte / 6 + 1`.
+pub fn stat_recovery_delta(stat_byte: u8) -> i16 {
+    i16::from(stat_byte) / 6 + 1
+}
+
+/// Clamp recovered current against max (`04747` word and byte paths).
+pub fn clamp_stat_recovery(current: i16, delta: i16, max: i16) -> i16 {
+    let next = current.wrapping_add(delta);
+    if next > max {
+        max
+    } else {
+        next
+    }
+}
+
+/// Early continue gate of `25ae4`: skip when actor is hidden (`+0x2d & 0x80`),
+/// actor far-pair `+0xc/+0xe` is null, or an optional paired record has
+/// `+0xc == 0x80`.
+pub fn actor_clear_effects_prologue_continues(
+    actor_hidden: bool,
+    actor_has_pair: bool,
+    has_paired: bool,
+    paired_word_0c: u16,
+) -> bool {
+    !actor_hidden && actor_has_pair && (!has_paired || paired_word_0c != 0x80)
+}
+
+/// Charge amount planned by `221e3`: `word12 / 4 + 1`.
+pub fn plan_quarter_charge_amount(word_12: i16) -> i16 {
+    word_12 / 4 + 1
+}
+
+/// Duration planned by `221e3`: `word12 * 0x1e + 0x1e`.
+pub fn plan_scaled_duration_x30(word_12: i16) -> i16 {
+    word_12.wrapping_mul(0x1e).wrapping_add(0x1e)
+}
+
+/// Duration planned by `254c9`: `word12 * 0xa`.
+pub fn plan_scaled_duration_x10(word_12: i16) -> i16 {
+    word_12.wrapping_mul(0xa)
+}
+
+/// Player-match gate of `2346e`: actor far pointer equals the current player.
+pub fn actor_is_current_player(
+    actor_off: u16,
+    actor_seg: u16,
+    player_off: u16,
+    player_seg: u16,
+) -> bool {
+    actor_off == player_off && actor_seg == player_seg
+}
+
+/// Whether a child charge (`246ac`) exceeds the remaining transfer budget.
+pub fn charge_transfer_exceeds(remaining: i16, child_word_12: i16) -> bool {
+    child_word_12 > remaining
+}
+
+/// Remaining transfer budget after consuming a child charge (`246ac`).
+pub fn charge_transfer_remainder(remaining: i16, child_word_12: i16) -> i16 {
+    remaining.wrapping_sub(child_word_12)
+}
+
+/// Display-mode branch of `1293a`: special path when mode word `== 2`.
+pub fn display_mode_is_two(mode_word: u16) -> bool {
+    mode_word == 2
+}
+
+/// Teleport candidate acceptance of `25193`: each axis abs-delta must be
+/// `>= 0xa` from the origin.
+pub fn teleport_candidate_far_enough(origin_x: i16, origin_y: i16, x: i16, y: i16) -> bool {
+    let dx = if x >= origin_x {
+        x - origin_x
+    } else {
+        origin_x - x
+    };
+    let dy = if y >= origin_y {
+        y - origin_y
+    } else {
+        origin_y - y
+    };
+    dx >= 0xa && dy >= 0xa
+}
+
+/// Linked-record match gate of `1721d`: far pointer is `40ae:2890` and
+/// `byte+0xf == 0`.
+pub fn linked_record_is_target_type(seg: u16, off: u16, byte_0f: u8) -> bool {
+    seg == 0x40ae && off == 0x2890 && byte_0f == 0
+}
+
+/// Negative fifth-charge of `22631`: `-(word12 / 5 + 1)`.
+pub fn plan_neg_fifth_charge(word_12: i16) -> i16 {
+    (word_12 / 5 + 1).wrapping_mul(-1)
+}
+
+/// Duration of `22631`: `word12 * 0x14 + 0x1e`.
+pub fn plan_scaled_duration_x20_plus_30(word_12: i16) -> i16 {
+    word_12.wrapping_mul(0x14).wrapping_add(0x1e)
+}
+
+/// Negated charge of `22631` / similar: `word12 * -1`.
+pub fn plan_negated_charge(word_12: i16) -> i16 {
+    word_12.wrapping_mul(-1)
+}
+
+/// Scaled amount of `23a53`: `(word12 / 10 + 1) * 0x19`.
+pub fn plan_tenth_times_25(word_12: i16) -> i16 {
+    (word_12 / 10 + 1).wrapping_mul(0x19)
+}
+
+/// Double-negated charge of `2406a`: `word12 * -2`.
+pub fn plan_neg_double_charge(word_12: i16) -> i16 {
+    word_12.wrapping_mul(-2)
+}
+
+/// Duration of `2406a`: `word12 * 6`.
+pub fn plan_scaled_duration_x6(word_12: i16) -> i16 {
+    word_12.wrapping_mul(6)
+}
+
+/// Roll gate of `22d53`: continue when `one_to(0xa) < 4`.
+pub fn effect_roll_lt4_continues(roll: u16) -> bool {
+    roll < 4
+}
+
+/// Prologue gate of `2bd6b`: skip when actor `+0x10 == 0x80`.
+pub fn actor_word10_not_sentinel(actor_word_10: u16) -> bool {
+    actor_word_10 != 0x80
+}
+
+/// Item-table index of `23956` / `2406a`: `(type & 0x7fff) * 0x21`.
+pub fn item_table_row_offset(item_type: u16) -> u16 {
+    (item_type & 0x7fff).wrapping_mul(0x21)
+}
+
+/// Shared UI column-width formula of the `38883`/`38924`/`389cc`/`38b28`/
+/// `38bcf` family: `(tile_h / 2 + 5) * scale`.
+pub fn plan_ui_column_width(tile_h: i16, scale: i16) -> i16 {
+    (tile_h / 2 + 5).wrapping_mul(scale)
+}
+
+/// Status-word divisor used by `3c223`: `word / 0x14`.
+pub fn plan_status_word_div20(word: i16) -> i16 {
+    word / 0x14
+}
+
+/// Duration of `24c58`: `word12 * 3`.
+pub fn plan_scaled_duration_x3(word_12: i16) -> i16 {
+    word_12.wrapping_mul(3)
+}
+
+/// Roll gate of `22353`: continue when `one_to(0x14) < 0xb`.
+pub fn effect_roll_lt11_continues(roll: u16) -> bool {
+    roll < 0xb
+}
+
+/// Transform prologue of `26fa2`/`27115`: continue when the actor class byte
+/// is not already `target` and `one_to(0xa) >= 6`.
+pub fn actor_class_transform_continues(class_byte: u8, target: u8, roll: u16) -> bool {
+    class_byte != target && roll >= 6
+}
+
+/// Early continue gate of `2cb66`: skip when actor hidden or paired `+0xc`
+/// is `0x80`; then continue unless `one_to(4) == 1`.
+pub fn paired_effect_roll_continues(actor_hidden: bool, paired_word_0c: u16, roll: u16) -> bool {
+    !actor_hidden && paired_word_0c != 0x80 && roll != 1
+}
+
+/// Item-type dispatch of `22ba3`: types `0x8008` / `0x8009` / `0x800a`.
+pub fn item_type_is_message_variant(item_type: u16) -> bool {
+    matches!(item_type, 0x8008 | 0x8009 | 0x800a)
+}
+
+/// Actor class gate of `3c12e` / `3c025`: `byte+0x27 == 5`.
+pub fn actor_class_is_five(class_byte: u8) -> bool {
+    class_byte == 5
+}
+
+/// Non-null far-pointer gate used by `0d1c6` / `2439d`.
+pub fn far_ptr_is_nonzero(off: u16, seg: u16) -> bool {
+    off != 0 || seg != 0
+}
+
+/// Placement prologue extract of `0cec3`: both coordinates must be non-zero.
+/// Full body is [`crate::game::map::resolve_empty_object_placement_position`].
+pub fn placement_coords_nonzero(x: i16, y: i16) -> bool {
+    x != 0 && y != 0
+}
+
+/// Key-accept gate of `38c72`: accept Enter (`0xd`), Esc (`0x1b`), or
+/// Backspace (`0x8`).
+pub fn text_input_key_is_control(key: u16) -> bool {
+    matches!(key, 0x8 | 0xd | 0x1b)
+}
+
+/// Score scaling of `2e1b3`: `(score / 6) * 100`.
+pub fn plan_score_percent_base(score: i16) -> i16 {
+    (score / 6).wrapping_mul(100)
+}
+
+/// Resistance divisor clamp of `2e1b3`: `0 → 10`, else keep; then if `> 10`
+/// divide the percent base by it.
+pub fn plan_score_percent_adjusted(percent_base: i16, resistance: i16) -> i16 {
+    let r = if resistance == 0 { 10 } else { resistance };
+    if r > 10 {
+        percent_base / r
+    } else {
+        percent_base
+    }
+}
+
+/// Layout Y offset of `074e7`: `base + (tile_h/2+5) * row`.
+pub fn plan_ui_row_y(base: i16, tile_h: i16, row: i16) -> i16 {
+    base.wrapping_add((tile_h / 2 + 5).wrapping_mul(row))
+}
+
+/// Layout X offset of `074e7`: `tile_w * col + tile_w`.
+pub fn plan_ui_col_x(tile_w: i16, col: i16) -> i16 {
+    tile_w.wrapping_mul(col).wrapping_add(tile_w)
+}
+
+/// Text-attribute specials of `370a5` / `36f9c`: `0xfa` or `0xf2..=0xf5`.
+pub fn text_attr_is_special(attr: u8) -> bool {
+    attr == 0xfa || (0xf2..=0xf5).contains(&attr)
+}
+
+/// Far-pointer equality used by `2f514` list unlink.
+pub fn far_ptrs_equal(a_off: u16, a_seg: u16, b_off: u16, b_seg: u16) -> bool {
+    a_off == b_off && a_seg == b_seg
+}
+
+/// Service-table row stride of `27707`: `index * 0xc`.
+pub fn plan_service_table_row(index: u16) -> u16 {
+    index.wrapping_mul(0xc)
+}
+
+/// Service-entry stride of `27707`: `index * 0x32`.
+pub fn plan_service_entry_offset(index: u16) -> u16 {
+    index.wrapping_mul(0x32)
+}
+
+/// Hidden-actor early skip of `28448`: `+0x2d & 0x80`.
+pub fn actor_is_hidden(flags_2d: u8) -> bool {
+    flags_2d & 0x80 != 0
+}
+
+/// Tile object presence of `095ab` / `1203c`: far pointer at terrain slot
+/// is non-null.
+pub fn tile_object_far_ptr_present(off: u16, seg: u16) -> bool {
+    far_ptr_is_nonzero(off, seg)
+}
+
+/// Display-mode branch of `36be4`: special path when mode word `== 1`.
+pub fn display_mode_is_one(mode_word: u16) -> bool {
+    mode_word == 1
+}
+
+/// Linked-list match of `0706e`: entry `+0x8` equals the sought type word.
+pub fn linked_entry_type_matches(entry_word_08: u16, sought: u16) -> bool {
+    entry_word_08 == sought
+}
+
+/// Empty-charge gate of `0706e`: entry `+0xc == 0`.
+pub fn linked_entry_charge_is_zero(entry_word_0c: u16) -> bool {
+    entry_word_0c == 0
+}
+
+/// Stack non-empty gate of `33c14`: count word `!= 0`.
+pub fn alloc_stack_nonempty(count: u16) -> bool {
+    count != 0
+}
+
+/// Terrain code gate extract of `09b0d` / `08448`: tile `word6 == 2`.
+/// Full body of `09b0d` is [`crate::game::mapgen::place_floor_scatter_objects`].
+pub fn terrain_code_is_two(word6: u16) -> bool {
+    word6 == 2
+}
+
+/// Terrain code gate of `0c6ab` / `0c6d3` / `0d058`: tile `word6 == 8`.
+pub fn terrain_code_is_eight(word6: u16) -> bool {
+    word6 == 8
+}
+
+/// Terrain code gate of `0d058`: tile `word6 == 3`.
+pub fn terrain_code_is_three(word6: u16) -> bool {
+    word6 == 3
+}
+
+/// Actor flag gate of `0de87`: `+0x2d & 0x10`.
+pub fn actor_flag2d_bit4(flags_2d: u8) -> bool {
+    flags_2d & 0x10 != 0
+}
+
+/// Actor flag gate of `0df97`: `+0x2d & 0x20`.
+pub fn actor_flag2d_bit5(flags_2d: u8) -> bool {
+    flags_2d & 0x20 != 0
+}
+
+/// Actor flag gate of `0dfed`: `+0x2d & 0x40`.
+pub fn actor_flag2d_bit6(flags_2d: u8) -> bool {
+    flags_2d & 0x40 != 0
+}
+
+/// Odd/even service pick of `0efaf`: odd → `7`, even → `8`.
+pub fn plan_odd_even_service_id(arg: u16) -> u16 {
+    if arg & 1 != 0 {
+        7
+    } else {
+        8
+    }
+}
+
+/// Signed index gate of `123fb`: `si < 0`.
+pub fn signed_index_is_negative(index: i16) -> bool {
+    index < 0
+}
+
+/// Direction-loop skip of `17f28`: index `== 5`.
+pub fn dir_index_is_five(index: u16) -> bool {
+    index == 5
+}
+
+/// Keypad ring walked by neighbor scan `17f28` (`si = 1..9`, skip center `5`).
+pub const NEIGHBOR_KEYPAD_SCAN_DIRECTIONS: [u16; 8] = [1, 2, 3, 4, 6, 7, 8, 9];
+
+/// Ordered keypad indices visited by `17f28` around the actor map position.
+pub fn plan_neighbor_keypad_scan_directions() -> &'static [u16] {
+    &NEIGHBOR_KEYPAD_SCAN_DIRECTIONS
+}
+
+/// Prompt string emitted by direction helper `17aa8` for the current player.
+pub const WHICH_DIRECTION_PROMPT: &str = "which direction?";
+
+/// Outcomes of direction-selection helper `17aa8` (used by operate/bash/kick).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum WhichDirectionDecision {
+    /// Current player: emit [`WHICH_DIRECTION_PROMPT`] and read a key.
+    PromptPlayer,
+    /// Non-current actor with a linked record at `+10/+12`: compute facing via
+    /// `041d:097d` (boundary) from the two map-x samples.
+    ComputeFromLinkedRecord,
+    /// Non-current actor without that link: roll keypad `1..9` until not `5`.
+    RandomKeypadExcludingCenter,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct WhichDirectionPlan {
+    pub decision: WhichDirectionDecision,
+    pub prompt: Option<&'static str>,
+}
+
+/// Gameplay core of `17aa8`: choose how a direction is obtained for an actor.
+pub const fn plan_which_direction_selection(
+    actor_is_current_player: bool,
+    linked_record_at_plus_10_present: bool,
+) -> WhichDirectionPlan {
+    if actor_is_current_player {
+        return WhichDirectionPlan {
+            decision: WhichDirectionDecision::PromptPlayer,
+            prompt: Some(WHICH_DIRECTION_PROMPT),
+        };
+    }
+    if linked_record_at_plus_10_present {
+        return WhichDirectionPlan {
+            decision: WhichDirectionDecision::ComputeFromLinkedRecord,
+            prompt: None,
+        };
+    }
+    WhichDirectionPlan {
+        decision: WhichDirectionDecision::RandomKeypadExcludingCenter,
+        prompt: None,
+    }
+}
+
+/// Non-current path of `17aa8`: keep rolling `one_to(9)` until the result is not
+/// keypad center `5`.
+pub fn plan_random_keypad_excluding_center<F>(mut one_to_nine: F) -> u16
+where
+    F: FnMut() -> u16,
+{
+    loop {
+        let roll = one_to_nine();
+        if roll != 5 {
+            return roll;
+        }
+    }
+}
+
+/// Carry-capacity formula from monster weigh/inspect `1d126`:
+/// `physical_capacity_score(0x0406) * 10 + 0x32`.
+pub const fn plan_monster_carry_capacity_lbs(physical_capacity_score: u16) -> u16 {
+    physical_capacity_score.wrapping_mul(10).wrapping_add(0x32)
+}
+
+/// Messages from monster weigh/inspect `1d126` after the cursor-pick UI.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum MonsterWeighInspectMessage {
+    CantSeeMonsterThere,
+    HeWeighsLbs,
+    HeCanCarryLbs,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum MonsterWeighInspectDecision {
+    /// Cursor pick cancelled / no tile actor / LOS failed.
+    CantSee,
+    /// Visible tile actor: report carried-load weight and carry capacity.
+    Report {
+        weight_lbs: u16,
+        carry_capacity_lbs: u16,
+    },
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct MonsterWeighInspectPlan {
+    pub decision: MonsterWeighInspectDecision,
+    pub message: MonsterWeighInspectMessage,
+}
+
+/// Gameplay core of monster weigh/inspect `1d126` after the platform cursor
+/// pick (`1c04e`) and tile-word2 actor resolve. `tile_actor_visible` is the
+/// `041d:0ea1` result; `carried_load_score` is `127b:4018` /
+/// [`calculate_carried_load_score`]; `physical_capacity_score` is effect score
+/// `0x0406`.
+pub const fn plan_monster_weigh_inspect(
+    tile_actor_present: bool,
+    tile_actor_visible: bool,
+    carried_load_score: u16,
+    physical_capacity_score: u16,
+) -> MonsterWeighInspectPlan {
+    if !tile_actor_present || !tile_actor_visible {
+        return MonsterWeighInspectPlan {
+            decision: MonsterWeighInspectDecision::CantSee,
+            message: MonsterWeighInspectMessage::CantSeeMonsterThere,
+        };
+    }
+    MonsterWeighInspectPlan {
+        decision: MonsterWeighInspectDecision::Report {
+            weight_lbs: carried_load_score,
+            carry_capacity_lbs: plan_monster_carry_capacity_lbs(physical_capacity_score),
+        },
+        message: MonsterWeighInspectMessage::HeWeighsLbs,
+    }
+}
+
+/// Confusion effect kind searched by creature-step helper `1e0e4`.
+pub const EFFECT_DRIVEN_DIRECTION_CONFUSION_KIND: u16 = 0x0089;
+
+/// Esc key code that interrupts the `1e0e4` service path.
+pub const EFFECT_DRIVEN_DIRECTION_ESC_KEY: u16 = 0x1b;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum EffectDrivenDirectionDecision {
+    /// Service returned Esc — interrupt / turn-delay path.
+    EscInterrupt,
+    /// Confusion effect present — roll keypad excluding center.
+    ConfusedRandomKeypad,
+    /// Use the supplied effect word `+12` as the keypad direction.
+    UseEffectDirection { keypad_direction: u16 },
+}
+
+/// Direction-selection core of creature helper `1e0e4` after the platform
+/// service probes: Esc interrupts; confusion (`0x89`) forces a random keypad
+/// excluding `5`; otherwise the effect's word `+12` is the direction.
+pub fn plan_effect_driven_direction(
+    service_key: Option<u16>,
+    confusion_effect_present: bool,
+    effect_word_12: u16,
+) -> EffectDrivenDirectionDecision {
+    if matches!(service_key, Some(EFFECT_DRIVEN_DIRECTION_ESC_KEY)) {
+        return EffectDrivenDirectionDecision::EscInterrupt;
+    }
+    if confusion_effect_present {
+        return EffectDrivenDirectionDecision::ConfusedRandomKeypad;
+    }
+    EffectDrivenDirectionDecision::UseEffectDirection {
+        keypad_direction: effect_word_12,
+    }
+}
+
+/// Entry gates of non-player creature processor `1ded9`: skip the current
+/// player, then require visibility from the current actor (`041d:1128`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum NonPlayerVisibleProcessorDecision {
+    SkipCurrentPlayer,
+    NotVisible,
+    Continue,
+}
+
+pub const fn plan_non_player_visible_processor_entry(
+    actor_is_current_player: bool,
+    visible_from_current_actor: bool,
+) -> NonPlayerVisibleProcessorDecision {
+    if actor_is_current_player {
+        return NonPlayerVisibleProcessorDecision::SkipCurrentPlayer;
+    }
+    if !visible_from_current_actor {
+        return NonPlayerVisibleProcessorDecision::NotVisible;
+    }
+    NonPlayerVisibleProcessorDecision::Continue
+}
+
+/// Temporary kind allocated by `1e07c` before place/free (`0x8092`).
+pub const ALLOC_TOUCH_FREE_TEMP_KIND: u16 = 0x8092;
+
+/// Sound/mode selector pushed by `1e07c` before allocation (`3625:1249(0x10)`).
+pub const ALLOC_TOUCH_FREE_MODE_SELECTOR: u16 = 0x10;
+
+/// Place-service code used by `1e07c` (`1de8:2e6e` arg `0xc`).
+pub const ALLOC_TOUCH_FREE_PLACE_CODE: u16 = 0xc;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct AllocTouchFreePlan {
+    pub mode_selector: u16,
+    pub temp_kind: u16,
+    pub place_code: u16,
+    /// Actor map bytes `+2b/+2c` passed to the place helper.
+    pub place_at_actor_map_position: bool,
+    pub free_after_place: bool,
+}
+
+/// Gameplay skeleton of alloc/place/free helper `1e07c`.
+pub const fn plan_alloc_touch_free() -> AllocTouchFreePlan {
+    AllocTouchFreePlan {
+        mode_selector: ALLOC_TOUCH_FREE_MODE_SELECTOR,
+        temp_kind: ALLOC_TOUCH_FREE_TEMP_KIND,
+        place_code: ALLOC_TOUCH_FREE_PLACE_CODE,
+        place_at_actor_map_position: true,
+        free_after_place: true,
+    }
+}
+
+/// Kind searched on the actor-tile item chain by creature position processor
+/// `1e4e9` (`41d:2648` over tile word0 → `40ac:000a` list).
+pub const CREATURE_TILE_ITEM_GATE_KIND: u16 = 0x55;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum CreaturePositionProcessorDecision {
+    /// Tile word0 item chain is null — skip.
+    NoTileItemChain,
+    /// Item chain present but no kind-`0x55` child — skip.
+    MissingGateEffect,
+    /// Kind-`0x55` present — continue into the position body.
+    Continue,
+}
+
+/// Entry gates of creature position processor `1e4e9`: require a non-null tile
+/// item-chain head at the actor map position, then a kind-`0x55` effect on that
+/// chain head's child list. The body after this gate is direction-table
+/// pathfinding ([`plan_directional_actor_step`]); ability cadence lives in the
+/// actor-turn scheduler, not here.
+pub const fn plan_creature_position_processor_entry(
+    tile_item_chain_present: bool,
+    gate_effect_kind_55_present: bool,
+) -> CreaturePositionProcessorDecision {
+    if !tile_item_chain_present {
+        return CreaturePositionProcessorDecision::NoTileItemChain;
+    }
+    if !gate_effect_kind_55_present {
+        return CreaturePositionProcessorDecision::MissingGateEffect;
+    }
+    CreaturePositionProcessorDecision::Continue
+}
+
+/// Descriptor index used by callback dispatch `20313`: `item_type & 0x7fff`,
+/// then stride-`0x21` into the descriptor table (same mask as
+/// [`item_type_clear_high_bit`]).
+pub const fn plan_descriptor_callback_table_index(item_type_word_08: u16) -> u16 {
+    item_type_clear_high_bit(item_type_word_08).wrapping_mul(0x21)
+}
+
+/// Abs-delta gate of `1aa13` / teleport family: `|a| >= thresh`.
+pub fn abs_delta_at_least(delta: i16, thresh: i16) -> bool {
+    let a = if delta < 0 {
+        delta.wrapping_neg()
+    } else {
+        delta
+    };
+    a >= thresh
+}
+
+/// Adjacent-axis gate of `1d430`: `|dx| <= 1` and `|dy| <= 1`.
+pub fn deltas_within_one(dx: i16, dy: i16) -> bool {
+    let ax = if dx < 0 { dx.wrapping_neg() } else { dx };
+    let ay = if dy < 0 { dy.wrapping_neg() } else { dy };
+    ax <= 1 && ay <= 1
+}
+
+/// Empty-byte gate of `1b626` / `1b8a2`: `*ptr == 0`.
+pub fn byte_is_zero(value: u8) -> bool {
+    value == 0
+}
+
+/// Slot-count gate of `1b626`: index `< 0x28`.
+pub fn slot_index_below_40(index: u16) -> bool {
+    index < 0x28
+}
+
+/// Charge-positive gate of `1cba7`: signed `word12 > 0`.
+pub fn charge_word_positive(word12: i16) -> bool {
+    word12 > 0
+}
+
+/// Charge-low gate of `1cba7`: signed `word12 < 0xa`.
+pub fn charge_word_below_10(word12: i16) -> bool {
+    word12 < 0xa
+}
+
+/// Roll gate of `1cba7`: continue when `one_to(0x14) < 9`.
+pub fn effect_roll_lt9_continues(roll: u16) -> bool {
+    roll < 9
+}
+
+/// Arg threshold of `0d08a`: `arg > 0x28`.
+pub fn arg_above_40(arg: i16) -> bool {
+    arg > 0x28
+}
+
+/// Roll gate of `0d08a`: continue when `one_to(0x14) < 0x10`.
+pub fn effect_roll_lt16_continues(roll: u16) -> bool {
+    roll < 0x10
+}
+
+/// Tile flag-byte gate of `20071`: `+0x1 & 0x2`.
+pub fn tile_flag_bit1(flags: u8) -> bool {
+    flags & 0x2 != 0
+}
+
+/// Actor flag gate of `2e406`: `+0x2d & 0x4`.
+pub fn actor_flag2d_bit2(flags_2d: u8) -> bool {
+    flags_2d & 0x4 != 0
+}
+
+/// Axis-delta gate of `26bf8`: signed delta `< 2`.
+pub fn signed_delta_below_two(delta: i16) -> bool {
+    delta < 2
+}
+
+/// Radius/arg gate of `20cee`: `arg > 4` (`cmp [bp+0xa],0x4; jng` —
+/// oracle-corrected from the misread `== 4`).
+pub fn arg_above_four(arg: u16) -> bool {
+    arg > 4
+}
+
+/// Sign pick of `1f531`: positive delta → `1`, else `-1`.
+pub fn plan_delta_sign_unit(delta: i16) -> i16 {
+    if delta > 0 {
+        1
+    } else {
+        -1
+    }
+}
+
+/// Item-type mask of `1fbb8` / `20071`: `type & 0x7fff`.
+pub const fn item_type_clear_high_bit(item_type: u16) -> u16 {
+    item_type & 0x7fff
+}
+
+/// Sentinel gate reused for `+0xc` / `+0x10`: word `!= 0x80`.
+pub fn word_not_sentinel_80(word: u16) -> bool {
+    word != 0x80
+}
+
+/// Terrain/flag byte of `2e6a3`: value `== 0x20`.
+pub fn byte_is_space_code(value: u8) -> bool {
+    value == 0x20
+}
+
+/// Class-zero gate of `2a636`: `byte+0x27 == 0`.
+pub fn actor_class_byte_is_zero(class_byte: u8) -> bool {
+    class_byte == 0
+}
+
+/// Class-set gate of `2a636`: types `6/0xc/0xe/0xf/0x14/0x16`.
+pub fn actor_class_in_special_set(class_byte: u8) -> bool {
+    matches!(class_byte, 0x6 | 0xc | 0xe | 0xf | 0x14 | 0x16)
+}
+
+/// Non-negative arg gate of `2a636`: signed `arg >= 0`.
+pub fn arg_nonnegative(arg: i16) -> bool {
+    arg >= 0
+}
+
+/// Yes-key gate of `36d0c`: key `== 0x79` (`'y'`).
+pub fn key_is_yes(key: u16) -> bool {
+    key == 0x79
+}
+
+/// Menu-flag gate of `37499`: word `[0x18] != 0`.
+pub fn menu_flag_nonzero(flag: u16) -> bool {
+    flag != 0
+}
+
+/// Menu-arg gate of `37499`: `arg <= 0x14`.
+pub fn arg_at_most_20(arg: u16) -> bool {
+    arg <= 0x14
+}
+
+/// Linked-type gate of `32991`: word `+0x8 == 0xb`.
+pub fn linked_type_is_eleven(word8: u16) -> bool {
+    word8 == 0xb
+}
+
+/// Charge-nonzero gate of `32991`: word `+0x12 != 0`.
+pub fn charge_word_nonzero(word12: u16) -> bool {
+    word12 != 0
+}
+
+/// Roll gate of `2bea9`: continue when `one_to(0xa) < 4`.
+pub fn effect_roll_lt4_from_ten_continues(roll: u16) -> bool {
+    roll < 4
+}
+
+/// Effect size planned by `2bea9` from argument quantity word `+0x12`:
+/// `quantity / 3 + 1` (signed DOS `idiv`).
+pub fn plan_paired_effect_size_div3_plus1(word12: i16) -> i16 {
+    word12.wrapping_div(3).wrapping_add(1)
+}
+
+/// Entry gates of paired-record effect `2bea9`: both records must be active
+/// (actor `+0x10 != 0x80`, arg `+0x0c != 0x80`), then `one_to(10) < 4` continues
+/// into the visibility/sound/apply body.
+pub const fn plan_paired_effect_2bea9_entry(
+    actor_word10_sentinel: bool,
+    arg_word0c_sentinel: bool,
+    roll_one_to_10: u16,
+) -> bool {
+    !actor_word10_sentinel && !arg_word0c_sentinel && roll_one_to_10 < 4
+}
+
+/// Roll gate of `2d051`: continue when `one_to(0x14) >= 2`.
+pub fn effect_roll_ge2_continues(roll: u16) -> bool {
+    roll >= 2
+}
+
+/// Quantity decay of `2d051`: `word12 - word12/3 - 1` (signed DOS `idiv`).
+pub fn plan_quantity_decay_minus_third_minus1(word12: i16) -> i16 {
+    word12.wrapping_sub(word12.wrapping_div(3)).wrapping_sub(1)
+}
+
+/// Entry of wound/decay processor `2d051`: skip when arg `+0xc == 0x80`, else
+/// require `one_to(20) >= 2`, then decay quantity and search kind-`0x47`.
+pub const fn plan_wound_decay_2d051_entry(arg_word0c_sentinel: bool, roll_one_to_20: u16) -> bool {
+    !arg_word0c_sentinel && roll_one_to_20 >= 2
+}
+
+/// Amount gate of `20fef`: computed amount `> 4` (`cmp [bp-0x14],0x4;
+/// jng` — oracle-corrected from the misread `== 4`).
+pub fn amount_above_four(amount: i16) -> bool {
+    amount > 4
+}
+
+/// BIOS-key mode of `3fdef`: mode byte `== 1` (skipped as platform; kept for twins).
+pub fn bios_key_mode_is_one(mode: u8) -> bool {
+    mode == 1
+}
+
+/// Record flag of `2e984`: word `+0x10 & 0x10`.
+pub fn record_flag_bit4(word_10: u16) -> bool {
+    word_10 & 0x10 != 0
+}
+
+/// Item-type gate of `3094c`: type `== 0x804f`.
+pub fn item_type_is_804f(item_type: u16) -> bool {
+    item_type == 0x804f
+}
+
+/// Item-type gate of `3094c`: type `== 0x8051`.
+pub fn item_type_is_8051(item_type: u16) -> bool {
+    item_type == 0x8051
+}
+
+/// Table-word gate of `0f29b`: word `== 0xff`.
+pub fn table_word_is_ff(word: u16) -> bool {
+    word == 0xff
+}
+
+/// Busy-wait bound of `3625b`: counter `< 0xc350`.
+pub fn counter_below_50000(count: u16) -> bool {
+    count < 0xc350
+}
+
+/// Timing clamp of `3625b`: delta `< 0x14`.
+pub fn timing_delta_below_20(delta: u16) -> bool {
+    delta < 0x14
+}
+
+/// UI table entry of `385c1`: word `!= 0`.
+pub fn ui_table_entry_nonzero(word: u16) -> bool {
+    word != 0
+}
+
+/// UI stride of `385c1`: `panel * 0x1e + index * 0xa`.
+pub fn plan_ui_table_offset(panel: u16, index: u16) -> u16 {
+    panel
+        .wrapping_mul(0x1e)
+        .wrapping_add(index.wrapping_mul(0xa))
+}
+
+/// Slot stride of `3ad5a`: `index * 6`.
+pub fn plan_slot_stride6(index: u16) -> u16 {
+    index.wrapping_mul(6)
+}
+
+/// Slot-loop gate of `3ad5a`: index `< 9`.
+pub fn slot_index_below_nine(index: u16) -> bool {
+    index < 9
+}
+
+/// Charge clamp of `3ad5a`: negative → `0`.
+pub fn clamp_charge_nonnegative(charge: i16) -> i16 {
+    if charge < 0 {
+        0
+    } else {
+        charge
+    }
+}
+
+/// Roll gate of `3baa9`: continue when `one_to(0x14) >= 0xd`.
+pub fn effect_roll_ge13_continues(roll: u16) -> bool {
+    roll >= 0xd
+}
+
+/// Byte-equality gate of `3baa9`: `a == b`.
+pub fn bytes_equal(a: u8, b: u8) -> bool {
+    a == b
+}
+
+/// Signed nonzero gate of `21775`: delta `!= 0`.
+pub fn signed_delta_nonzero(delta: i16) -> bool {
+    delta != 0
+}
+
+/// Viewport scale of `05f90`: `(coord - origin + 1) * tile_scale`.
+pub fn plan_viewport_scaled_delta(coord: i16, origin: i16, tile_scale: i16) -> i16 {
+    coord
+        .wrapping_sub(origin)
+        .wrapping_add(1)
+        .wrapping_mul(tile_scale)
+}
+
+/// Loop bound of `05fb7`: counter `< limit`.
+pub fn counter_below_limit(counter: i16, limit: i16) -> bool {
+    counter < limit
+}
+
+/// Service-row stride of `2b4d9` / `2b933`: `index * 0xb`.
+pub fn plan_service_row_stride11(index: u16) -> u16 {
+    index.wrapping_mul(0xb)
+}
+
+/// Record flag of `2b4d9`: word `+0x1f & 0x4000`.
+pub fn record_flag_bit14(word_1f: u16) -> bool {
+    word_1f & 0x4000 != 0
+}
+
+/// Compare gate of `30ca8`: `lhs >= rhs` (signed).
+pub fn signed_ge(lhs: i16, rhs: i16) -> bool {
+    lhs >= rhs
+}
+
+/// Sentinel word of `383d6`: value `== 0xffff`.
+pub fn word_is_minus_one(word: u16) -> bool {
+    word == 0xffff
+}
+
+/// Nonzero word gate of `2911e`: value `!= 0`.
+pub fn word_is_nonzero(word: u16) -> bool {
+    word != 0
+}
+
+/// UI Y scale of `3a0f3`: `tile_h * 3`.
+pub fn plan_ui_y_times3(tile_h: i16) -> i16 {
+    tile_h.wrapping_mul(3)
+}
+
+/// Pointer-table index of `35ba7` / `35c52`: `index * 4`.
+pub fn plan_ptr_table_index4(index: u16) -> u16 {
+    index.wrapping_mul(4)
+}
+
+/// Rect extent of `3719d`: `hi - lo`.
+pub fn plan_rect_extent(hi: i16, lo: i16) -> i16 {
+    hi.wrapping_sub(lo)
+}
+
+/// Span length of `3eed1`: `end - start + 1`.
+pub fn plan_span_length(start: i16, end: i16) -> i16 {
+    end.wrapping_sub(start).wrapping_add(1)
+}
+
+/// Inclusive loop gate of `3eed1`: `index <= limit`.
+pub fn index_at_most(index: i16, limit: i16) -> bool {
+    index <= limit
+}
+
+/// Cursor adjust of `3edf1`: `coord + origin - 1`.
+pub fn plan_cursor_adjusted(coord: u8, origin: u8) -> u8 {
+    coord.wrapping_add(origin).wrapping_sub(1)
+}
+
+/// Index prelude of `0f03d`: `index - 1`.
+pub fn plan_index_minus_one(index: u16) -> u16 {
+    index.wrapping_sub(1)
+}
+
+/// Zero-init gate of `292d2`: word `== 0`.
+pub fn word_is_zero(word: u16) -> bool {
+    word == 0
+}
+
+/// Panel size constants of `381fa`: width `0x12`, height `0x30`.
+pub fn plan_panel_size_12x30() -> (u16, u16) {
+    (0x12, 0x30)
+}
+
+/// DOS get-date AH of `3ed38`: `0x2a`.
+pub fn dos_ah_get_date() -> u8 {
+    0x2a
+}
+
+/// DOS get-time AH of `3ed55`: `0x2c`.
+pub fn dos_ah_get_time() -> u8 {
+    0x2c
+}
+
+/// DOS set-date AH of `3f42d`: `0x2b`.
+pub fn dos_ah_set_date() -> u8 {
+    0x2b
+}
+
+/// DOS set-time AH of `3f449`: `0x2d`.
+pub fn dos_ah_set_time() -> u8 {
+    0x2d
+}
+
+/// Alt-dispatch gate of `3f380`: `flag9 == 0 && word_f != 0`.
+pub fn platform_alt_dispatch(flag9: u8, word_f: u16) -> bool {
+    flag9 == 0 && word_f != 0
+}
+
+/// PC-speaker PIT divisor of `3f465`: when `freq > 0x12`, `0x1234DD / freq`.
+pub fn plan_speaker_pit_divisor(freq: u16) -> Option<u16> {
+    if freq <= 0x12 {
+        None
+    } else {
+        Some(((0x0012_34DDu32) / u32::from(freq)) as u16)
+    }
+}
+
+/// Speaker-off port mask of `3f498`: `port & 0xfc`.
+pub fn speaker_port_mask_off(port: u8) -> u8 {
+    port & 0xfc
+}
+
+/// Far-byte clear of `3f4e3`: write value is `0`.
+pub fn clear_byte_zero() -> u8 {
+    0
+}
+
+/// Const push of `3f624`: first arg `1`.
+pub fn plan_const_one() -> u16 {
+    1
+}
+
+/// Year bias of `3f645`: `year + 0xf844`.
+pub fn plan_date_year_bias(year: u16) -> u16 {
+    year.wrapping_add(0xf844)
+}
+
+/// Leap-day gate of `3f645`: `month > 2 && (year & 3) == 0`.
+pub fn plan_leap_day_adjust(month: i8, year: u16) -> bool {
+    month > 2 && (year & 3) == 0
+}
+
+/// Day-index scale of `3f645`: `day_index * 0x18 + hour`.
+pub fn plan_day_index_times24(day_index: u16, hour: u8) -> u16 {
+    day_index.wrapping_mul(0x18).wrapping_add(u16::from(hour))
+}
+
+/// Depth-budget thresholds of `0e3be`:
+/// `<5 → 0xf`, `<0xf → 0x1e`, `<0x1e → 0x32`, else `0x4b`.
+pub fn plan_depth_spawn_threshold(depth: i16) -> i16 {
+    if depth < 5 {
+        0xf
+    } else if depth < 0xf {
+        0x1e
+    } else if depth < 0x1e {
+        0x32
+    } else {
+        0x4b
+    }
+}
+
+/// Player-flag gate of `14974`: current player and `+0x30 & 0x4`.
+pub fn player_flag4_message_applies(is_player: bool, actor_flags_30: u8) -> bool {
+    is_player && actor_flags_30 & 0x4 != 0
+}
+
+/// Tile effect-slot presence of `23e74`: far pointer at `+0x4` is non-null.
+pub fn tile_effect_far_ptr_present(off: u16, seg: u16) -> bool {
+    far_ptr_is_nonzero(off, seg)
+}
+
+/// Roll gate of `05e06`: continue when `one_to(0x14) < 8`.
+pub fn effect_roll_lt8_continues(roll: u16) -> bool {
+    roll < 8
+}
+
+/// Prompt-entry gate of `05e06`: signed `key > 0x1b` continues into y/n loop.
+pub fn key_gt_escape_continues(key: u16) -> bool {
+    (key as i16) > 0x1b
+}
+
+/// Key gate of `1e0e4`: any key EXCEPT escape continues (`cmp ax,0x1b;
+/// jnz` — oracle-corrected from the shared `> 0x1b` misframing).
+pub fn key_not_escape_continues(key: u16) -> bool {
+    key != 0x1b
+}
+
+/// UI Y offset of `37343`: `tile_h * scale`.
+pub fn plan_ui_y_scaled(tile_h: i16, scale: i16) -> i16 {
+    tile_h.wrapping_mul(scale)
+}
+
+/// Linked-record charge gate of `17974`: word `+0xa == 0`.
+pub fn linked_record_word_a_is_zero(word_0a: u16) -> bool {
+    word_0a == 0
+}
+
+/// Panel-flag gate of `0757e`: UI word `[0x16] != 0`.
+pub fn ui_panel_flag_nonzero(flag_word: u16) -> bool {
+    flag_word != 0
+}
+
+/// Space-key exit of `0757e`: key code `== 0x20`.
+pub fn key_is_space(key: u16) -> bool {
+    key == 0x20
+}
+
+/// Panel Y of `0757e`: `(row + 1) * tile_scale + ((tile_h / 2) + 5) * 4`.
+pub fn plan_ui_panel_y(row: i16, tile_scale: i16, tile_h: i16) -> i16 {
+    let half = tile_h / 2 + 5;
+    row.wrapping_add(1)
+        .wrapping_mul(tile_scale)
+        .wrapping_add(half.wrapping_mul(4))
+}
+
+/// Status X of `05c40`: `base * 0x14`.
+pub fn plan_ui_base_x20(base: i16) -> i16 {
+    base.wrapping_mul(0x14)
+}
+
+/// Status row Y of `05c40`: `(tile_h * row) / 2 + ((tile_h / 2) + 5) * 2`.
+pub fn plan_ui_half_row_y(tile_h: i16, row: i16) -> i16 {
+    let half_span = tile_h.wrapping_mul(row) / 2;
+    let step = tile_h / 2 + 5;
+    half_span.wrapping_add(step.wrapping_mul(2))
+}
+
+/// Placement seed of `09c9f`: `one_to(n) + 2`.
+pub fn plan_placement_roll_plus2(roll: u16) -> u16 {
+    roll.wrapping_add(2)
+}
+
+/// Tile object-id gate of `0b478`: word `+0x2 != 0`.
+pub fn tile_object_id_nonzero(word2: u16) -> bool {
+    word2 != 0
+}
+
+/// Actor flag gate of `1182f`: `+0x2d & 0x2`.
+pub fn actor_flag2d_bit1(flags_2d: u8) -> bool {
+    flags_2d & 0x2 != 0
+}
+
+/// Actor flag gate of `133b0` / `18a57`: `+0x30 & 0x10`.
+pub fn actor_flag30_bit4(flags_30: u8) -> bool {
+    flags_30 & 0x10 != 0
+}
+
+/// Actor flag gate of `14ac6` / `14003` family: `+0x30 & 0x4`.
+pub fn actor_flag30_bit2(flags_30: u8) -> bool {
+    flags_30 & 0x4 != 0
+}
+
+/// Actor flag gate of `14ac6`: `+0x30 & 0x80`.
+pub fn actor_flag30_bit7(flags_30: u8) -> bool {
+    flags_30 & 0x80 != 0
+}
+
+/// Actor flag gate of `18a57`: `+0x30 & 0x20`.
+pub fn actor_flag30_bit5(flags_30: u8) -> bool {
+    flags_30 & 0x20 != 0
+}
+
+/// Arg override of `09073`: use explicit count when `arg != 0`.
+pub fn spawn_count_arg_nonzero(arg: u16) -> bool {
+    arg != 0
+}
+
+/// Default spawn budget of `09073`: `depth * 0x32 + 0x64`.
+pub fn plan_spawn_budget_from_depth(depth: i16) -> i16 {
+    depth.wrapping_mul(0x32).wrapping_add(0x64)
+}
+
+/// Depth default of `1009d`: when `arg < 1`, use `depth / 3 + 1`.
+pub fn plan_depth_arg_or_default(arg: i16, depth: i16) -> i16 {
+    if arg < 1 {
+        depth / 3 + 1
+    } else {
+        arg
+    }
+}
+
+/// Depth cap gate of `1009d` / `0fd1e`: value STRICTLY `> 0x1e`
+/// (`cmp ax,0x1e; jng` — oracle-corrected: 30 itself takes the low path).
+pub fn depth_above_30(value: i16) -> bool {
+    value > 0x1e
+}
+
+/// Depth clamp of `0e7c6`: force into `1..=0x1e`.
+pub fn clamp_depth_1_to_30(depth: i16) -> i16 {
+    if depth > 0x1e {
+        0x1e
+    } else if depth < 1 {
+        1
+    } else {
+        depth
+    }
+}
+
+/// Spawn-budget seed of `0fd1e`: `arg * 2 + 8`, then clamp to `0x1e`.
+pub fn plan_spawn_seed_from_arg(arg: i16) -> i16 {
+    let v = arg.wrapping_mul(2).wrapping_add(8);
+    if v > 0x1e {
+        0x1e
+    } else {
+        v
+    }
+}
+
+/// Famine clamp of `0fd1e`: when famine flag set, also clamp seed to `0x14`.
+pub fn plan_spawn_seed_famine_clamp(seed: i16, famine: bool) -> i16 {
+    if famine && seed > 0x14 {
+        0x14
+    } else {
+        seed
+    }
+}
+
+/// Mapgen branch of `09e77`: `one_to(4) - 1` is in `0..=3`.
+pub fn mapgen_roll_branch_in_range(roll: u16) -> bool {
+    roll.wrapping_sub(1) <= 3
+}
+
+/// Edge-roll gate of `0aad5`: continue when `one_to(0x14) < 2`.
+pub fn effect_roll_lt2_continues(roll: u16) -> bool {
+    roll < 2
+}
+
+/// Service-table flag of `11de2`: word `+0x2e & 0x2`.
+pub fn service_flag_bit1(word_2e: u16) -> bool {
+    word_2e & 0x2 != 0
+}
+
+/// Service-table flag of `17368`: word `+0x2e & 0x18`.
+pub fn service_flag_bits3_4(word_2e: u16) -> bool {
+    word_2e & 0x18 != 0
+}
+
+/// Dialog-ready gate of `12c03` / `1301f`: word `[0xec4] != 0`.
+pub fn dialog_ready_flag_nonzero(flag: u16) -> bool {
+    flag != 0
+}
+
+/// Tile flag-row offset of `0bc21` / `0b478`: `row * 0x64`.
+pub fn plan_tile_flag_row_offset(row: u16) -> u16 {
+    row.wrapping_mul(0x64)
+}
+
+/// Tile map-row offset of `0bc21`: `row * 0x190`.
+pub fn plan_tile_map_row_offset(row: u16) -> u16 {
+    row.wrapping_mul(0x190)
+}
+
 /// Map-projection clamp bounds from the map-bounds helper `09854`: x `1..=0x62`,
 /// y `1..=0x30`.
 pub const MAP_PROJECTION_X_MAX: i16 = 0x62;
@@ -2231,6 +3873,173 @@ where
     }
 }
 
+/// Child-effect kind that marks a tile-chain record as non-countable for the
+/// player-tile look helper `0d1c6` (`41d:2648` search key `0x55`).
+pub const PLAYER_TILE_LOOK_SKIP_EFFECT_KIND: u16 = 0x55;
+
+/// Actor flag `+30 & 0x20` — dangling/airborne posture used by `0d1c6`.
+pub const PLAYER_TILE_LOOK_AIRBORNE_FLAG: u8 = 0x20;
+
+/// Actor flag `+30 & 0x10` — flying posture used by `0d1c6`.
+pub const PLAYER_TILE_LOOK_FLYING_FLAG: u8 = 0x10;
+
+/// Messages emitted by the player-tile object look helper `0d1c6`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum PlayerTileObjectLookMessage {
+    StumbleOverSomething,
+    SeePileOfStuff,
+    HoverOverItem,
+    StandOnItem,
+    SitOnThronePrompt,
+}
+
+/// Outcomes of `0d1c6` after the current-player / tile-word2 gate.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum PlayerTileObjectLookDecision {
+    /// Null actor, tile source ≠ current player, or zero countable objects.
+    Silent,
+    /// Visibility helper `041d:1128` rejected the tile.
+    Stumble,
+    /// More than one countable object on the tile.
+    Pile,
+    /// Exactly one countable object; prefix depends on airborne/flying flags.
+    /// Stand path may also raise the throne y/n prompt when the object's
+    /// descriptor table entry is the throne template (`DS:0x3f56`).
+    DescribeSingle { hover: bool, throne_prompt: bool },
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct PlayerTileObjectLookPlan {
+    pub decision: PlayerTileObjectLookDecision,
+    pub message: Option<PlayerTileObjectLookMessage>,
+    /// Secondary message after a stand-on description (throne y/n).
+    pub followup_message: Option<PlayerTileObjectLookMessage>,
+    /// When [`PlayerTileObjectLookDecision::DescribeSingle`], the sole counted
+    /// object record index for `0d01:05e5` / [`crate::game::runtime`] name build.
+    pub named_object: Option<usize>,
+    /// `y` accepted on the throne prompt → call adventure-effect `254c:2a2c`.
+    pub invoke_throne_effect: bool,
+}
+
+/// Gameplay core of player-tile object look/inspect `0d1c6` (mid `0d25c`).
+///
+/// Preconditions already applied by the caller:
+/// - actor far pointer non-null
+/// - tile at actor `+0d/+0e` word2 resolves through `[40ac:000e]` to the
+///   **current player** record (global `[4057:0143]/[4057:0145]`)
+///
+/// `countable_object_indices` is the ordered list of chain records that would
+/// increment `si` in the original (records whose child chain lacks effect
+/// kind [`PLAYER_TILE_LOOK_SKIP_EFFECT_KIND`], after continuation-span walks).
+/// `tile_visible` is the first `041d:1128` / `052f8` result. Hover posture
+/// re-calls that helper; pass the second result as `hover_recheck_visible`.
+/// `is_throne_descriptor` is the stand-path compare of the object's stride-11
+/// descriptor row against `DS:0x3f56`. `throne_yes` is `'y'` / `0x79`.
+pub fn plan_player_tile_object_look(
+    countable_object_indices: &[usize],
+    tile_visible: bool,
+    actor_status_flags: u8,
+    hover_recheck_visible: bool,
+    is_throne_descriptor: bool,
+    throne_yes: bool,
+) -> PlayerTileObjectLookPlan {
+    let silent = || PlayerTileObjectLookPlan {
+        decision: PlayerTileObjectLookDecision::Silent,
+        message: None,
+        followup_message: None,
+        named_object: None,
+        invoke_throne_effect: false,
+    };
+
+    let count = countable_object_indices.len();
+    if count == 0 {
+        return silent();
+    }
+
+    if !tile_visible {
+        return PlayerTileObjectLookPlan {
+            decision: PlayerTileObjectLookDecision::Stumble,
+            message: Some(PlayerTileObjectLookMessage::StumbleOverSomething),
+            followup_message: None,
+            named_object: None,
+            invoke_throne_effect: false,
+        };
+    }
+
+    if count > 1 {
+        return PlayerTileObjectLookPlan {
+            decision: PlayerTileObjectLookDecision::Pile,
+            message: Some(PlayerTileObjectLookMessage::SeePileOfStuff),
+            followup_message: None,
+            named_object: None,
+            invoke_throne_effect: false,
+        };
+    }
+
+    let named_object = Some(countable_object_indices[0]);
+    let hover = actor_status_flags & PLAYER_TILE_LOOK_AIRBORNE_FLAG != 0
+        || actor_status_flags & PLAYER_TILE_LOOK_FLYING_FLAG != 0;
+
+    if hover {
+        if !hover_recheck_visible {
+            return silent();
+        }
+        return PlayerTileObjectLookPlan {
+            decision: PlayerTileObjectLookDecision::DescribeSingle {
+                hover: true,
+                throne_prompt: false,
+            },
+            message: Some(PlayerTileObjectLookMessage::HoverOverItem),
+            followup_message: None,
+            named_object,
+            invoke_throne_effect: false,
+        };
+    }
+
+    let throne_prompt = is_throne_descriptor;
+    PlayerTileObjectLookPlan {
+        decision: PlayerTileObjectLookDecision::DescribeSingle {
+            hover: false,
+            throne_prompt,
+        },
+        message: Some(PlayerTileObjectLookMessage::StandOnItem),
+        followup_message: throne_prompt.then_some(PlayerTileObjectLookMessage::SitOnThronePrompt),
+        named_object,
+        invoke_throne_effect: throne_prompt && throne_yes,
+    }
+}
+
+/// Count records in a linked item/object chain the way `0d1c6` increments `si`:
+/// each record whose child-effect list lacks kind `0x55` is countable. Span
+/// continuation (`+10 & 1` / `& 0x10`) and descriptor `+1f & 0x8000` walks are
+/// left to the caller when building `child_effect_heads` / advancing the chain;
+/// this helper only applies the per-record skip-effect gate.
+pub fn count_player_tile_look_objects(
+    chain: &[Option<usize>],
+    child_effect_heads: &[Option<usize>],
+    child_effects: &[crate::game::linked_record::LinkedRecord],
+) -> Vec<usize> {
+    use crate::game::linked_record::find_first_by_primary_word;
+
+    let mut counted = Vec::new();
+    for &maybe_idx in chain {
+        let Some(idx) = maybe_idx else {
+            continue;
+        };
+        let effect_head = child_effect_heads.get(idx).copied().flatten();
+        if find_first_by_primary_word(
+            child_effects,
+            effect_head,
+            PLAYER_TILE_LOOK_SKIP_EFFECT_KIND,
+        )
+        .is_none()
+        {
+            counted.push(idx);
+        }
+    }
+    counted
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -2291,6 +4100,743 @@ mod tests {
                 dos_return: RANDOM_STEP_MOVEMENT_DOS_RETURN,
             }
         );
+    }
+
+    #[test]
+    fn remap_directional_burst_keypad_rotates_cardinals() {
+        assert_eq!(remap_directional_burst_keypad(1), 3);
+        assert_eq!(remap_directional_burst_keypad(2), 6);
+        assert_eq!(remap_directional_burst_keypad(3), 9);
+        assert_eq!(remap_directional_burst_keypad(4), 2);
+        assert_eq!(remap_directional_burst_keypad(6), 8);
+        assert_eq!(remap_directional_burst_keypad(7), 1);
+        assert_eq!(remap_directional_burst_keypad(8), 4);
+        assert_eq!(remap_directional_burst_keypad(9), 7);
+    }
+
+    #[test]
+    fn plan_random_directional_burst_plans_four_remapped_steps() {
+        let mut fives = [3u16].into_iter();
+        let mut nines = [5u16, 5, 2].into_iter();
+        let plan =
+            plan_random_directional_burst(|| fives.next().unwrap(), || nines.next().unwrap());
+        assert_eq!(plan.burst_length, 8); // 3+5
+        assert_eq!(plan.step_directions, [2, 6, 8, 4]);
+    }
+
+    #[test]
+    fn plan_paired_record_sentinel_gate_matches_early_returns() {
+        assert_eq!(
+            plan_paired_record_sentinel_gate(0x80, true, 0),
+            PairedRecordSentinelGate::EarlyReturn
+        );
+        assert_eq!(
+            plan_paired_record_sentinel_gate(0, false, 0),
+            PairedRecordSentinelGate::EarlyReturn
+        );
+        assert_eq!(
+            plan_paired_record_sentinel_gate(0, true, 0x80),
+            PairedRecordSentinelGate::EarlyReturn
+        );
+        assert_eq!(
+            plan_paired_record_sentinel_gate(0, true, 0x49),
+            PairedRecordSentinelGate::Continue
+        );
+    }
+
+    #[test]
+    fn actor_proximity_gate_matches_flag_and_radius() {
+        assert!(!actor_proximity_gate(1, 0, 10, 10, 10, 10));
+        assert!(actor_proximity_gate(0, 0, 10, 10, 10, 10)); // radius 10, dist 0
+        assert!(actor_proximity_gate(0, 0, 10, 10, 15, 10)); // dist 5 < 10
+        assert!(!actor_proximity_gate(0, 0, 10, 10, 20, 10)); // dist 10 >= 10
+        assert_eq!(actor_proximity_radius(20), 20);
+        assert_eq!(actor_proximity_radius(21), 20);
+    }
+
+    #[test]
+    fn plan_asleep_wake_attempt_matches_04c8b_branches() {
+        assert_eq!(
+            plan_asleep_wake_attempt(false, 0, 1),
+            AsleepWakeAttempt::None
+        );
+        assert_eq!(
+            plan_asleep_wake_attempt(true, 0x50, 1),
+            AsleepWakeAttempt::RandomNear
+        );
+        assert_eq!(
+            plan_asleep_wake_attempt(true, 0x65, 1),
+            AsleepWakeAttempt::None
+        );
+        assert_eq!(
+            plan_asleep_wake_attempt(true, 4, 5),
+            AsleepWakeAttempt::CloseLos
+        );
+        assert_eq!(
+            plan_asleep_wake_attempt(true, 0x50, 5),
+            AsleepWakeAttempt::None
+        );
+    }
+
+    #[test]
+    fn resolve_target_position_matches_13f5a_branches() {
+        assert_eq!(
+            resolve_target_position(true, false, 0, None, 1, 2),
+            ResolveTargetPosition::ForwardToPlayerPath
+        );
+        assert_eq!(
+            resolve_target_position(false, true, 4, None, 1, 2),
+            ResolveTargetPosition::ForwardToPlayerPath
+        );
+        assert_eq!(
+            resolve_target_position(false, true, 0, Some((9, 8)), 1, 2),
+            ResolveTargetPosition::FromLinkedObject { x: 9, y: 8 }
+        );
+        assert_eq!(
+            resolve_target_position(false, false, 0, None, 3, 4),
+            ResolveTargetPosition::FromActor { x: 3, y: 4 }
+        );
+    }
+
+    #[test]
+    fn player_match_message_gate_matches_22b22() {
+        assert!(player_match_message_gate(true, 1));
+        assert!(player_match_message_gate(true, 5));
+        assert!(!player_match_message_gate(true, 6));
+        assert!(!player_match_message_gate(false, 1));
+    }
+
+    #[test]
+    fn actor_action_roll_continues_matches_230af() {
+        assert!(actor_action_roll_continues(1));
+        assert!(!actor_action_roll_continues(2));
+        assert!(!actor_action_roll_continues(0x14));
+    }
+
+    #[test]
+    fn item_effect_applies_matches_27af1_type_gates() {
+        assert!(!item_effect_applies(0x8087, 5, 0));
+        assert!(item_effect_applies(0x8087, 6, 0));
+        assert!(item_effect_applies(0x8088, 2, 0));
+        assert!(!item_effect_applies(0x8088, 3, 0));
+        assert!(item_effect_applies(0x8089, 0, 0xb));
+        assert!(!item_effect_applies(0x8089, 0, 0xa));
+        assert!(item_effect_applies(0x1234, 0, 0));
+    }
+
+    #[test]
+    fn plan_non_player_turn_cost_message_matches_126c8() {
+        assert_eq!(
+            plan_non_player_turn_cost_message(true, 1),
+            NonPlayerTurnCostPlan {
+                apply_turn_cost: false,
+                emit_message: false,
+            }
+        );
+        assert_eq!(
+            plan_non_player_turn_cost_message(false, 4),
+            NonPlayerTurnCostPlan {
+                apply_turn_cost: true,
+                emit_message: true,
+            }
+        );
+        assert_eq!(
+            plan_non_player_turn_cost_message(false, 5),
+            NonPlayerTurnCostPlan {
+                apply_turn_cost: true,
+                emit_message: false,
+            }
+        );
+    }
+
+    #[test]
+    fn scale_actor_score_word_x10_matches_22063() {
+        assert_eq!(scale_actor_score_word_x10_if_not_player(true, 7), 7);
+        assert_eq!(scale_actor_score_word_x10_if_not_player(false, 7), 70);
+        assert_eq!(unscale_actor_score_word_x10_if_not_player(false, 70), 7);
+        assert_eq!(unscale_actor_score_word_x10_if_not_player(true, 70), 70);
+    }
+
+    #[test]
+    fn actor_class_takes_damage_path_matches_21f41() {
+        assert!(actor_class_takes_damage_path(3));
+        assert!(actor_class_takes_damage_path(5));
+        assert!(actor_class_takes_damage_path(6));
+        assert!(actor_class_takes_damage_path(9));
+        assert!(!actor_class_takes_damage_path(4));
+        assert!(!actor_class_takes_damage_path(0));
+    }
+
+    #[test]
+    fn paired_charge_sentinel_continues_matches_30101() {
+        assert!(!paired_charge_sentinel_continues(0x80, 0));
+        assert!(!paired_charge_sentinel_continues(0, 0x80));
+        assert!(paired_charge_sentinel_continues(0x49, 0));
+    }
+
+    #[test]
+    fn plan_random_item_type_matches_335ee() {
+        assert_eq!(plan_random_item_type(1, 9), RANDOM_ITEM_TYPE_803E);
+        assert_eq!(plan_random_item_type(4, 5), RANDOM_ITEM_TYPE_803D);
+        assert_eq!(plan_random_item_type(4, 6), RANDOM_ITEM_TYPE_803F);
+    }
+
+    #[test]
+    fn linked_item_damage_matches_2e355() {
+        assert_eq!(linked_item_damage(10, 100), 1);
+        assert_eq!(linked_item_damage(50, 100), 5);
+        assert_eq!(linked_item_damage(0, 1000), 0);
+    }
+
+    #[test]
+    fn plan_mapgen_branch_matches_0ade3() {
+        assert_eq!(plan_mapgen_branch(1, 9), MapgenBranch::Famine);
+        assert_eq!(plan_mapgen_branch(3, 1), MapgenBranch::RegionSeeds);
+        assert_eq!(plan_mapgen_branch(3, 3), MapgenBranch::LargeMapgen);
+    }
+
+    #[test]
+    fn pick_random_terrain_paint_code_matches_0aea5() {
+        assert_eq!(pick_random_terrain_paint_code(1), Some(0xfa));
+        assert_eq!(pick_random_terrain_paint_code(2), Some(0xf2));
+        assert_eq!(pick_random_terrain_paint_code(3), Some(0xf3));
+        assert_eq!(pick_random_terrain_paint_code(4), Some(0xf4));
+        assert_eq!(pick_random_terrain_paint_code(5), Some(0xf5));
+        assert_eq!(pick_random_terrain_paint_code(0), None);
+        assert_eq!(pick_random_terrain_paint_code(6), None);
+    }
+
+    #[test]
+    fn terrain_code3_gates_match_31fef() {
+        assert!(terrain_code3_rewrite_continues(3));
+        assert!(!terrain_code3_rewrite_continues(2));
+        assert!(terrain_code3_spawn_triggers(1));
+        assert!(!terrain_code3_spawn_triggers(4));
+    }
+
+    #[test]
+    fn service_score_word_in_range_matches_1cac1() {
+        assert!(!service_score_word_in_range(0x27));
+        assert!(service_score_word_in_range(0x28));
+        assert!(service_score_word_in_range(0x1c2));
+        assert!(!service_score_word_in_range(0x1c3));
+    }
+
+    #[test]
+    fn item_table_amount_matches_21a89() {
+        assert_eq!(item_table_amount(100, 5), 20);
+        assert_eq!(item_table_amount(7, 3), 2);
+    }
+
+    #[test]
+    fn service_id_and_hp_damage_match_277e9() {
+        assert_eq!(service_id_for_item_type(0x3e), 0x7d);
+        assert_eq!(service_id_for_item_type(0x40), 0xa4);
+        assert_eq!(service_hp_damage(12), 3);
+        assert_eq!(service_hp_damage(5), 1);
+    }
+
+    #[test]
+    fn actor_service_prologue_continues_matches_23be3() {
+        assert!(!actor_service_prologue_continues(false, 0, 0, 1, 1));
+        assert!(!actor_service_prologue_continues(true, 0x80, 0, 1, 1));
+        assert!(!actor_service_prologue_continues(true, 0, 0x80, 1, 1));
+        assert!(!actor_service_prologue_continues(true, 0, 0, 0, 1));
+        assert!(actor_service_prologue_continues(true, 0, 0, 1, 1));
+    }
+
+    #[test]
+    fn plan_dual_charge_amounts_matches_256e6() {
+        // Toward-zero idiv (not floor): 8*-1/5-1 = -1-1 = -2.
+        assert_eq!(plan_dual_charge_amounts(10), (-3, -11));
+        assert_eq!(plan_dual_charge_amounts(5), (-2, -6));
+        assert_eq!(plan_dual_charge_amounts(8), (-2, -9));
+    }
+
+    #[test]
+    fn item_class_effect_applies_matches_23814() {
+        assert!(item_class_effect_applies(0x803a, 6));
+        assert!(!item_class_effect_applies(0x803a, 5));
+        assert!(item_class_effect_applies(0x803b, 3));
+        assert!(!item_class_effect_applies(0x803b, 4));
+        assert!(!item_class_effect_applies(0x803c, 6));
+    }
+
+    #[test]
+    fn plan_stat_drain_ticks_matches_224f0() {
+        assert_eq!(plan_stat_drain_ticks(10), 2);
+        assert_eq!(plan_stat_drain_ticks(25), 3);
+        assert_eq!(plan_stat_drain_ticks(0), 1);
+    }
+
+    #[test]
+    fn stat_recovery_helpers_match_04747() {
+        assert!(stat_recovery_roll_continues(0));
+        assert!(stat_recovery_roll_continues(1));
+        assert!(!stat_recovery_roll_continues(2));
+        assert_eq!(stat_recovery_delta(12), 3);
+        assert_eq!(stat_recovery_delta(5), 1);
+        assert_eq!(clamp_stat_recovery(8, 3, 10), 10);
+        assert_eq!(clamp_stat_recovery(5, 3, 10), 8);
+    }
+
+    #[test]
+    fn actor_clear_effects_prologue_matches_25ae4() {
+        assert!(!actor_clear_effects_prologue_continues(
+            true, true, false, 0
+        ));
+        assert!(!actor_clear_effects_prologue_continues(
+            false, false, false, 0
+        ));
+        assert!(!actor_clear_effects_prologue_continues(
+            false, true, true, 0x80
+        ));
+        assert!(actor_clear_effects_prologue_continues(false, true, true, 0));
+        assert!(actor_clear_effects_prologue_continues(
+            false, true, false, 0x80
+        ));
+    }
+
+    #[test]
+    fn charge_and_duration_planners_match_221e3_254c9() {
+        assert_eq!(plan_quarter_charge_amount(8), 3);
+        assert_eq!(plan_quarter_charge_amount(3), 1);
+        assert_eq!(plan_scaled_duration_x30(2), 90);
+        assert_eq!(plan_scaled_duration_x10(7), 70);
+    }
+
+    #[test]
+    fn actor_is_current_player_matches_2346e() {
+        assert!(actor_is_current_player(0x100, 0x4057, 0x100, 0x4057));
+        assert!(!actor_is_current_player(0x100, 0x4057, 0x200, 0x4057));
+    }
+
+    #[test]
+    fn charge_transfer_helpers_match_246ac() {
+        assert!(charge_transfer_exceeds(5, 6));
+        assert!(!charge_transfer_exceeds(5, 5));
+        assert_eq!(charge_transfer_remainder(10, 3), 7);
+    }
+
+    #[test]
+    fn display_mode_and_teleport_and_linked_match() {
+        assert!(display_mode_is_two(2));
+        assert!(!display_mode_is_two(1));
+        assert!(teleport_candidate_far_enough(10, 10, 25, 25));
+        assert!(!teleport_candidate_far_enough(10, 10, 15, 25));
+        assert!(linked_record_is_target_type(0x40ae, 0x2890, 0));
+        assert!(!linked_record_is_target_type(0x40ae, 0x2890, 1));
+    }
+
+    #[test]
+    fn charge_duration_and_roll_helpers_match_batch() {
+        assert_eq!(plan_neg_fifth_charge(10), -3);
+        assert_eq!(plan_scaled_duration_x20_plus_30(2), 70);
+        assert_eq!(plan_negated_charge(7), -7);
+        assert_eq!(plan_tenth_times_25(10), 50);
+        assert_eq!(plan_neg_double_charge(5), -10);
+        assert_eq!(plan_scaled_duration_x6(4), 24);
+        assert!(effect_roll_lt4_continues(3));
+        assert!(!effect_roll_lt4_continues(4));
+        assert!(actor_word10_not_sentinel(0));
+        assert!(!actor_word10_not_sentinel(0x80));
+        assert_eq!(item_table_row_offset(0x8002), 0x42);
+        assert_eq!(item_table_row_offset(2), 0x42);
+    }
+
+    #[test]
+    fn ui_and_transform_helpers_match_batch() {
+        assert_eq!(plan_ui_column_width(10, 2), 20);
+        assert_eq!(plan_ui_column_width(10, 3), 30);
+        assert_eq!(plan_status_word_div20(40), 2);
+        assert_eq!(plan_scaled_duration_x3(7), 21);
+        assert!(effect_roll_lt11_continues(10));
+        assert!(!effect_roll_lt11_continues(11));
+        assert!(actor_class_transform_continues(0, 0x56, 6));
+        assert!(!actor_class_transform_continues(0x56, 0x56, 9));
+        assert!(!actor_class_transform_continues(0, 0x56, 5));
+        assert!(paired_effect_roll_continues(false, 0, 2));
+        assert!(!paired_effect_roll_continues(true, 0, 2));
+        assert!(!paired_effect_roll_continues(false, 0x80, 2));
+        assert!(!paired_effect_roll_continues(false, 0, 1));
+    }
+
+    #[test]
+    fn layout_gates_and_score_helpers_match_batch() {
+        assert!(item_type_is_message_variant(0x8008));
+        assert!(item_type_is_message_variant(0x800a));
+        assert!(!item_type_is_message_variant(0x800b));
+        assert!(actor_class_is_five(5));
+        assert!(!actor_class_is_five(4));
+        assert!(far_ptr_is_nonzero(1, 0));
+        assert!(!far_ptr_is_nonzero(0, 0));
+        assert!(placement_coords_nonzero(1, 2));
+        assert!(!placement_coords_nonzero(0, 2));
+        assert!(text_input_key_is_control(0xd));
+        assert!(text_input_key_is_control(0x8));
+        assert!(!text_input_key_is_control(0x41));
+        assert_eq!(plan_score_percent_base(12), 200);
+        assert_eq!(plan_score_percent_adjusted(200, 0), 200);
+        assert_eq!(plan_score_percent_adjusted(200, 20), 10);
+        assert_eq!(plan_ui_row_y(100, 10, 2), 120);
+        assert_eq!(plan_ui_col_x(8, 3), 32);
+    }
+
+    #[test]
+    fn attr_list_and_table_helpers_match_batch() {
+        assert!(text_attr_is_special(0xfa));
+        assert!(text_attr_is_special(0xf2));
+        assert!(text_attr_is_special(0xf5));
+        assert!(!text_attr_is_special(0xf1));
+        assert!(far_ptrs_equal(1, 2, 1, 2));
+        assert!(!far_ptrs_equal(1, 2, 1, 3));
+        assert_eq!(plan_service_table_row(3), 0x24);
+        assert_eq!(plan_service_entry_offset(2), 0x64);
+        assert!(actor_is_hidden(0x80));
+        assert!(!actor_is_hidden(0x01));
+        assert!(tile_object_far_ptr_present(1, 0));
+        assert!(!tile_object_far_ptr_present(0, 0));
+    }
+
+    #[test]
+    fn depth_display_and_list_helpers_match_batch() {
+        assert!(display_mode_is_one(1));
+        assert!(!display_mode_is_one(2));
+        assert!(linked_entry_type_matches(0x55, 0x55));
+        assert!(linked_entry_charge_is_zero(0));
+        assert!(!linked_entry_charge_is_zero(1));
+        assert!(alloc_stack_nonempty(3));
+        assert!(!alloc_stack_nonempty(0));
+        assert!(terrain_code_is_two(2));
+        assert!(!terrain_code_is_two(3));
+        assert_eq!(plan_depth_spawn_threshold(4), 0xf);
+        assert_eq!(plan_depth_spawn_threshold(10), 0x1e);
+        assert_eq!(plan_depth_spawn_threshold(20), 0x32);
+        assert_eq!(plan_depth_spawn_threshold(30), 0x4b);
+        assert!(player_flag4_message_applies(true, 0x4));
+        assert!(!player_flag4_message_applies(true, 0));
+        assert!(!player_flag4_message_applies(false, 0x4));
+        assert!(tile_effect_far_ptr_present(1, 0));
+    }
+
+    #[test]
+    fn esc_roll_and_ui_scale_helpers_match_batch() {
+        assert!(effect_roll_lt8_continues(7));
+        assert!(!effect_roll_lt8_continues(8));
+        assert!(!key_gt_escape_continues(0x1b));
+        assert!(!key_gt_escape_continues(0x0d));
+        assert!(key_gt_escape_continues(0x1c));
+        assert_eq!(plan_ui_y_scaled(10, 6), 60);
+        assert_eq!(plan_ui_y_scaled(10, 9), 90);
+        assert!(linked_record_word_a_is_zero(0));
+        assert!(!linked_record_word_a_is_zero(1));
+    }
+
+    #[test]
+    fn panel_status_and_tile_helpers_match_batch() {
+        assert!(ui_panel_flag_nonzero(1));
+        assert!(!ui_panel_flag_nonzero(0));
+        assert!(key_is_space(0x20));
+        assert!(!key_is_space(0x1b));
+        assert_eq!(plan_ui_panel_y(0, 12, 10), 12 + ((10 / 2) + 5) * 4);
+        assert_eq!(plan_ui_base_x20(7), 140);
+        assert_eq!(plan_ui_half_row_y(10, 2), (10 * 2) / 2 + ((10 / 2) + 5) * 2);
+        assert_eq!(plan_placement_roll_plus2(3), 5);
+        assert!(tile_object_id_nonzero(1));
+        assert!(!tile_object_id_nonzero(0));
+    }
+
+    #[test]
+    fn actor_flag_and_spawn_budget_helpers_match_batch() {
+        assert!(actor_flag2d_bit1(0x2));
+        assert!(!actor_flag2d_bit1(0x80));
+        assert!(actor_flag30_bit4(0x10));
+        assert!(!actor_flag30_bit4(0x4));
+        assert!(actor_flag30_bit2(0x4));
+        assert!(actor_flag30_bit7(0x80));
+        assert!(actor_flag30_bit5(0x20));
+        assert!(spawn_count_arg_nonzero(3));
+        assert!(!spawn_count_arg_nonzero(0));
+        assert_eq!(plan_spawn_budget_from_depth(2), 0x64 + 0x64);
+        assert_eq!(plan_depth_arg_or_default(0, 9), 4);
+        assert_eq!(plan_depth_arg_or_default(5, 9), 5);
+        assert!(!depth_above_30(0x1e));
+        assert!(depth_above_30(0x1f));
+        assert!(!depth_above_30(0x1d));
+    }
+
+    #[test]
+    fn clamp_spawn_and_service_flag_helpers_match_batch() {
+        assert_eq!(clamp_depth_1_to_30(0), 1);
+        assert_eq!(clamp_depth_1_to_30(40), 0x1e);
+        assert_eq!(clamp_depth_1_to_30(10), 10);
+        assert_eq!(plan_spawn_seed_from_arg(5), 0x12);
+        assert_eq!(plan_spawn_seed_from_arg(20), 0x1e);
+        assert_eq!(plan_spawn_seed_famine_clamp(0x18, true), 0x14);
+        assert_eq!(plan_spawn_seed_famine_clamp(0x18, false), 0x18);
+        assert!(mapgen_roll_branch_in_range(1));
+        assert!(mapgen_roll_branch_in_range(4));
+        assert!(!mapgen_roll_branch_in_range(5));
+        assert!(effect_roll_lt2_continues(1));
+        assert!(!effect_roll_lt2_continues(2));
+        assert!(service_flag_bit1(0x2));
+        assert!(service_flag_bits3_4(0x8));
+        assert!(!service_flag_bits3_4(0x2));
+        assert!(dialog_ready_flag_nonzero(1));
+        assert!(!dialog_ready_flag_nonzero(0));
+        assert_eq!(plan_tile_flag_row_offset(3), 0x12c);
+        assert_eq!(plan_tile_map_row_offset(2), 0x320);
+    }
+
+    #[test]
+    fn terrain_and_flag2d_extra_helpers_match_batch() {
+        assert!(terrain_code_is_eight(8));
+        assert!(!terrain_code_is_eight(2));
+        assert!(terrain_code_is_three(3));
+        assert!(!terrain_code_is_three(8));
+        assert!(actor_flag2d_bit4(0x10));
+        assert!(actor_flag2d_bit5(0x20));
+        assert!(actor_flag2d_bit6(0x40));
+        assert!(!actor_flag2d_bit4(0x20));
+    }
+
+    #[test]
+    fn odd_even_delta_and_charge_helpers_match_batch() {
+        assert_eq!(plan_odd_even_service_id(1), 7);
+        assert_eq!(plan_odd_even_service_id(2), 8);
+        assert!(signed_index_is_negative(-1));
+        assert!(!signed_index_is_negative(0));
+        assert!(dir_index_is_five(5));
+        assert_eq!(
+            plan_neighbor_keypad_scan_directions(),
+            &[1, 2, 3, 4, 6, 7, 8, 9]
+        );
+        assert_eq!(
+            plan_which_direction_selection(true, false),
+            WhichDirectionPlan {
+                decision: WhichDirectionDecision::PromptPlayer,
+                prompt: Some(WHICH_DIRECTION_PROMPT),
+            }
+        );
+        assert_eq!(
+            plan_which_direction_selection(false, true).decision,
+            WhichDirectionDecision::ComputeFromLinkedRecord
+        );
+        assert_eq!(
+            plan_which_direction_selection(false, false).decision,
+            WhichDirectionDecision::RandomKeypadExcludingCenter
+        );
+        let mut rolls = [5u16, 5, 8].into_iter();
+        assert_eq!(
+            plan_random_keypad_excluding_center(|| rolls.next().unwrap()),
+            8
+        );
+        assert_eq!(plan_monster_carry_capacity_lbs(10), 150);
+        assert_eq!(
+            plan_monster_weigh_inspect(false, true, 40, 10).decision,
+            MonsterWeighInspectDecision::CantSee
+        );
+        assert_eq!(
+            plan_monster_weigh_inspect(true, false, 40, 10).message,
+            MonsterWeighInspectMessage::CantSeeMonsterThere
+        );
+        assert_eq!(
+            plan_monster_weigh_inspect(true, true, 40, 10),
+            MonsterWeighInspectPlan {
+                decision: MonsterWeighInspectDecision::Report {
+                    weight_lbs: 40,
+                    carry_capacity_lbs: 150,
+                },
+                message: MonsterWeighInspectMessage::HeWeighsLbs,
+            }
+        );
+        assert_eq!(
+            plan_effect_driven_direction(Some(0x1b), false, 8),
+            EffectDrivenDirectionDecision::EscInterrupt
+        );
+        assert_eq!(
+            plan_effect_driven_direction(None, true, 8),
+            EffectDrivenDirectionDecision::ConfusedRandomKeypad
+        );
+        assert_eq!(
+            plan_effect_driven_direction(None, false, 6),
+            EffectDrivenDirectionDecision::UseEffectDirection {
+                keypad_direction: 6
+            }
+        );
+        assert_eq!(
+            plan_non_player_visible_processor_entry(true, true),
+            NonPlayerVisibleProcessorDecision::SkipCurrentPlayer
+        );
+        assert_eq!(
+            plan_non_player_visible_processor_entry(false, false),
+            NonPlayerVisibleProcessorDecision::NotVisible
+        );
+        assert_eq!(
+            plan_non_player_visible_processor_entry(false, true),
+            NonPlayerVisibleProcessorDecision::Continue
+        );
+        assert_eq!(
+            plan_alloc_touch_free(),
+            AllocTouchFreePlan {
+                mode_selector: 0x10,
+                temp_kind: 0x8092,
+                place_code: 0xc,
+                place_at_actor_map_position: true,
+                free_after_place: true,
+            }
+        );
+        assert_eq!(plan_descriptor_callback_table_index(0x8005), 5 * 0x21);
+        assert_eq!(
+            plan_creature_position_processor_entry(false, false),
+            CreaturePositionProcessorDecision::NoTileItemChain
+        );
+        assert_eq!(
+            plan_creature_position_processor_entry(true, false),
+            CreaturePositionProcessorDecision::MissingGateEffect
+        );
+        assert_eq!(
+            plan_creature_position_processor_entry(true, true),
+            CreaturePositionProcessorDecision::Continue
+        );
+        assert!(abs_delta_at_least(-10, 0xa));
+        assert!(!abs_delta_at_least(5, 0xa));
+        assert!(deltas_within_one(1, -1));
+        assert!(!deltas_within_one(2, 0));
+        assert!(byte_is_zero(0));
+        assert!(slot_index_below_40(0x27));
+        assert!(!slot_index_below_40(0x28));
+        assert!(charge_word_positive(1));
+        assert!(charge_word_below_10(9));
+        assert!(effect_roll_lt9_continues(8));
+        assert!(!effect_roll_lt9_continues(9));
+        assert!(arg_above_40(0x29));
+        assert!(effect_roll_lt16_continues(0xf));
+        assert!(!effect_roll_lt16_continues(0x10));
+    }
+
+    #[test]
+    fn tile_flag_delta_sign_helpers_match_batch() {
+        assert!(tile_flag_bit1(0x2));
+        assert!(!tile_flag_bit1(0x1));
+        assert!(actor_flag2d_bit2(0x4));
+        assert!(signed_delta_below_two(1));
+        assert!(!signed_delta_below_two(2));
+        assert!(!arg_above_four(4));
+        assert!(arg_above_four(5));
+        assert_eq!(plan_delta_sign_unit(5), 1);
+        assert_eq!(plan_delta_sign_unit(-3), -1);
+        assert_eq!(item_type_clear_high_bit(0x8005), 5);
+    }
+
+    #[test]
+    fn sentinel_class_key_menu_helpers_match_batch() {
+        assert!(word_not_sentinel_80(0));
+        assert!(!word_not_sentinel_80(0x80));
+        assert!(byte_is_space_code(0x20));
+        assert!(actor_class_byte_is_zero(0));
+        assert!(actor_class_in_special_set(0xc));
+        assert!(!actor_class_in_special_set(1));
+        assert!(arg_nonnegative(0));
+        assert!(!arg_nonnegative(-1));
+        assert!(key_is_yes(0x79));
+        assert!(menu_flag_nonzero(1));
+        assert!(arg_at_most_20(0x14));
+        assert!(!arg_at_most_20(0x15));
+        assert!(linked_type_is_eleven(0xb));
+        assert!(charge_word_nonzero(1));
+        assert!(effect_roll_lt4_from_ten_continues(3));
+        assert!(!effect_roll_lt4_from_ten_continues(4));
+        assert_eq!(plan_paired_effect_size_div3_plus1(10), 4);
+        assert_eq!(plan_paired_effect_size_div3_plus1(2), 1);
+        assert!(plan_paired_effect_2bea9_entry(false, false, 3));
+        assert!(!plan_paired_effect_2bea9_entry(true, false, 3));
+        assert!(!plan_paired_effect_2bea9_entry(false, false, 4));
+        assert!(effect_roll_ge2_continues(2));
+        assert!(!effect_roll_ge2_continues(1));
+        assert_eq!(plan_quantity_decay_minus_third_minus1(10), 6);
+        assert_eq!(plan_quantity_decay_minus_third_minus1(3), 1);
+        assert!(plan_wound_decay_2d051_entry(false, 2));
+        assert!(!plan_wound_decay_2d051_entry(true, 2));
+        assert!(!plan_wound_decay_2d051_entry(false, 1));
+        assert!(!amount_above_four(4));
+        assert!(amount_above_four(5));
+    }
+
+    #[test]
+    fn record_item_ui_slot_helpers_match_batch() {
+        assert!(record_flag_bit4(0x10));
+        assert!(!record_flag_bit4(0x20));
+        assert!(item_type_is_804f(0x804f));
+        assert!(item_type_is_8051(0x8051));
+        assert!(table_word_is_ff(0xff));
+        assert!(counter_below_50000(0xc34f));
+        assert!(!counter_below_50000(0xc350));
+        assert!(timing_delta_below_20(0x13));
+        assert!(ui_table_entry_nonzero(1));
+        assert_eq!(plan_ui_table_offset(2, 3), 0x1e * 2 + 0xa * 3);
+        assert_eq!(plan_slot_stride6(4), 24);
+        assert!(slot_index_below_nine(8));
+        assert_eq!(clamp_charge_nonnegative(-3), 0);
+        assert!(effect_roll_ge13_continues(0xd));
+        assert!(!effect_roll_ge13_continues(0xc));
+        assert!(bytes_equal(5, 5));
+        assert!(signed_delta_nonzero(1));
+        assert!(!signed_delta_nonzero(0));
+    }
+
+    #[test]
+    fn viewport_service_compare_helpers_match_batch() {
+        assert_eq!(plan_viewport_scaled_delta(10, 3, 12), (10 - 3 + 1) * 12);
+        assert!(counter_below_limit(2, 5));
+        assert!(!counter_below_limit(5, 5));
+        assert_eq!(plan_service_row_stride11(3), 0x21);
+        assert!(record_flag_bit14(0x4000));
+        assert!(signed_ge(5, 5));
+        assert!(!signed_ge(4, 5));
+        assert!(word_is_minus_one(0xffff));
+        assert!(word_is_nonzero(1));
+        assert_eq!(plan_ui_y_times3(10), 30);
+    }
+
+    #[test]
+    fn ptr_table_rect_span_helpers_match_batch() {
+        assert_eq!(plan_ptr_table_index4(3), 12);
+        assert_eq!(plan_rect_extent(20, 5), 15);
+        assert_eq!(plan_span_length(2, 5), 4);
+        assert!(index_at_most(5, 5));
+        assert!(!index_at_most(6, 5));
+        assert_eq!(plan_cursor_adjusted(3, 2), 4);
+        assert_eq!(plan_index_minus_one(5), 4);
+        assert!(word_is_zero(0));
+        assert!(!word_is_zero(1));
+        assert_eq!(plan_panel_size_12x30(), (0x12, 0x30));
+    }
+
+    #[test]
+    fn platform_stub_helpers_match_batch() {
+        assert_eq!(dos_ah_get_date(), 0x2a);
+        assert_eq!(dos_ah_get_time(), 0x2c);
+        assert_eq!(dos_ah_set_date(), 0x2b);
+        assert_eq!(dos_ah_set_time(), 0x2d);
+        assert!(platform_alt_dispatch(0, 1));
+        assert!(!platform_alt_dispatch(1, 1));
+        assert!(!platform_alt_dispatch(0, 0));
+        assert_eq!(plan_speaker_pit_divisor(0x12), None);
+        assert_eq!(
+            plan_speaker_pit_divisor(0x13),
+            Some((0x0012_34DD / 0x13) as u16)
+        );
+        assert_eq!(speaker_port_mask_off(0xff), 0xfc);
+        assert_eq!(clear_byte_zero(), 0);
+        assert_eq!(plan_const_one(), 1);
+        assert_eq!(plan_date_year_bias(0), 0xf844);
+        assert!(plan_leap_day_adjust(3, 0));
+        assert!(!plan_leap_day_adjust(2, 0));
+        assert!(!plan_leap_day_adjust(3, 1));
+        assert_eq!(plan_day_index_times24(2, 5), 0x18 * 2 + 5);
+        assert!(bios_key_mode_is_one(1));
+        assert!(!bios_key_mode_is_one(0));
     }
 
     #[test]
@@ -4923,5 +7469,107 @@ mod tests {
         assert_eq!(outcome.successful_step, None);
         assert!(outcome.random_step_fallback);
         assert_eq!(outcome.dos_return, DIRECTIONAL_ACTOR_MOVEMENT_DOS_RETURN);
+    }
+
+    #[test]
+    fn plan_player_tile_object_look_matches_0d1c6_branches() {
+        assert_eq!(
+            plan_player_tile_object_look(&[], true, 0, true, false, false).decision,
+            PlayerTileObjectLookDecision::Silent
+        );
+        assert_eq!(
+            plan_player_tile_object_look(&[3], false, 0, true, false, false),
+            PlayerTileObjectLookPlan {
+                decision: PlayerTileObjectLookDecision::Stumble,
+                message: Some(PlayerTileObjectLookMessage::StumbleOverSomething),
+                followup_message: None,
+                named_object: None,
+                invoke_throne_effect: false,
+            }
+        );
+        assert_eq!(
+            plan_player_tile_object_look(&[1, 2], true, 0, true, false, false).message,
+            Some(PlayerTileObjectLookMessage::SeePileOfStuff)
+        );
+        assert_eq!(
+            plan_player_tile_object_look(
+                &[7],
+                true,
+                PLAYER_TILE_LOOK_FLYING_FLAG,
+                true,
+                false,
+                false
+            ),
+            PlayerTileObjectLookPlan {
+                decision: PlayerTileObjectLookDecision::DescribeSingle {
+                    hover: true,
+                    throne_prompt: false,
+                },
+                message: Some(PlayerTileObjectLookMessage::HoverOverItem),
+                followup_message: None,
+                named_object: Some(7),
+                invoke_throne_effect: false,
+            }
+        );
+        assert_eq!(
+            plan_player_tile_object_look(
+                &[7],
+                true,
+                PLAYER_TILE_LOOK_AIRBORNE_FLAG,
+                false,
+                false,
+                false
+            )
+            .decision,
+            PlayerTileObjectLookDecision::Silent
+        );
+        assert_eq!(
+            plan_player_tile_object_look(&[4], true, 0, true, false, false),
+            PlayerTileObjectLookPlan {
+                decision: PlayerTileObjectLookDecision::DescribeSingle {
+                    hover: false,
+                    throne_prompt: false,
+                },
+                message: Some(PlayerTileObjectLookMessage::StandOnItem),
+                followup_message: None,
+                named_object: Some(4),
+                invoke_throne_effect: false,
+            }
+        );
+        assert_eq!(
+            plan_player_tile_object_look(&[4], true, 0, true, true, true),
+            PlayerTileObjectLookPlan {
+                decision: PlayerTileObjectLookDecision::DescribeSingle {
+                    hover: false,
+                    throne_prompt: true,
+                },
+                message: Some(PlayerTileObjectLookMessage::StandOnItem),
+                followup_message: Some(PlayerTileObjectLookMessage::SitOnThronePrompt),
+                named_object: Some(4),
+                invoke_throne_effect: true,
+            }
+        );
+    }
+
+    #[test]
+    fn count_player_tile_look_objects_skips_effect_kind_0x55() {
+        use crate::game::linked_record::LinkedRecord;
+
+        let effects = [
+            LinkedRecord {
+                next: Some(1),
+                word_08: PLAYER_TILE_LOOK_SKIP_EFFECT_KIND,
+                ..LinkedRecord::default()
+            },
+            LinkedRecord {
+                previous: Some(0),
+                word_08: 0x10,
+                ..LinkedRecord::default()
+            },
+        ];
+        // Object 0 has skip effect → not counted; object 1 has no 0x55 → counted.
+        let counted =
+            count_player_tile_look_objects(&[Some(0), Some(1)], &[Some(0), Some(1)], &effects);
+        assert_eq!(counted, vec![1]);
     }
 }

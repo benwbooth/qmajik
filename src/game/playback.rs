@@ -91,6 +91,38 @@ impl SpeakerAudio {
     /// The title sequence on ONE sink (the PC speaker is single-voice
     /// and each original sound BLOCKS): the one-shots play in order and
     /// the drone begins only after they finish, then loops gaplessly.
+    /// The capture-derived title audio: the one-shot intro events, then
+    /// the drone period looped gaplessly (all at the true sample rate —
+    /// the event data is the original's own timing).
+    pub fn play_title_intro(&mut self) {
+        use crate::game::sound::{title_drone_loop_events, title_intro_events};
+        self.stop_loop();
+        let Some((_, handle)) = &self.stream else {
+            return;
+        };
+        let Ok(sink) = Sink::try_new(handle) else {
+            return;
+        };
+        let seed = self.next_seed();
+        let pcm = synthesize_events(&title_intro_events(), seed);
+        if !pcm.is_empty() {
+            sink.append(SamplesBuffer::new(1, SAMPLE_RATE, pcm).convert_samples::<f32>());
+        }
+        let seed = self.next_seed();
+        let mut drone = synthesize_events(&title_drone_loop_events(), seed);
+        while drone.last() == Some(&0) {
+            drone.pop();
+        }
+        if !drone.is_empty() {
+            sink.append(
+                SamplesBuffer::new(1, SAMPLE_RATE, drone)
+                    .convert_samples::<f32>()
+                    .repeat_infinite(),
+            );
+        }
+        self.loop_sink = Some(sink);
+    }
+
     pub fn play_sequence_then_loop_notes(&mut self, selectors: &[u16], notes: &[(f32, f32)]) {
         self.stop_loop();
         let Some((_, handle)) = &self.stream else {
