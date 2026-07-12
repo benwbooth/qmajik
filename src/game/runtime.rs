@@ -2542,22 +2542,20 @@ impl Game {
     /// Create an item of `kind` (random variant) with a rolled creation magnitude
     /// (`0x1f - one_to(8)` = 23..30) and add it to the pack — a starting-loadout grant.
     fn grant_starting_auto_variant_item(&mut self, kind: u8) {
-        let group = ITEM_GROUPS[kind as usize];
-        if group.is_empty() {
-            return;
+        // Pack sites 1/2 (`0x39f89`/`0x39fc3`, byte-read): level =
+        // 0x1f - one_to(8) rolled FIRST, then 17b6(group, -1, -1, level)
+        // — the SPAWNER builds the record (category rolled inside via
+        // sub_0e2ab), and its return attaches to the pack. The old body
+        // rolled its own variant and skipped the spawner entirely, which
+        // is why pack items lacked their enchant cards.
+        let level = 0x1f - self.rng.one_to(8) as i16;
+        let (_placed, pick, grants) =
+            crate::game::mapgen::spawn_17b6_pick(&mut self.rng, kind as u16, -1, -1, level);
+        if let Some(pick) = pick {
+            if let Some(item) = Item::from_spawn_pick(&pick, &grants) {
+                self.inventory.push(item);
+            }
         }
-        let magnitude = 0x1f - self.rng.one_to(8) as i16;
-        let variant = (self.rng.one_to(group.len() as u16) - 1) as usize;
-        let def = group[variant];
-        let descriptor_index = self.roll_item_descriptor_index(kind, variant as u8);
-        self.inventory
-            .push(Item::from_definition_with_descriptor_index(
-                kind,
-                variant as u8,
-                descriptor_index,
-                def,
-                magnitude,
-            ));
     }
 
     fn grant_starting_item_from_variant_pool(&mut self, kind: u8, variants: &[u8]) {
