@@ -1824,7 +1824,11 @@ pub fn run(source_dir: impl AsRef<Path>, scale: u32) -> Result<(), String> {
                                         })
                                         .collect();
                                     if options.is_empty() {
-                                        session.status = "nothing removed".to_string();
+                                        // `0x4f0df` — the takeoff module's
+                                        // own empty answer ('nothing
+                                        // removed' is the get/remove ret-0).
+                                        session.status =
+                                            "not wearing anything!".to_string();
                                     } else {
                                         session.cast_menu = Some(CastPrompt {
                                             step: CastPromptStep::Touch,
