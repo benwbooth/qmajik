@@ -11994,8 +11994,10 @@ impl Game {
     /// year from the calendar block, plus the night/season readouts.
     fn effect_time_report(&mut self) -> String {
         let minutes = self.cal_sub_tick / 0x14;
+        // `0x52f60` + the `%d:%d %d-%d-%d` format (`0x52f83`): the tone
+        // line ends with a colon and the date is dash-joined.
         let mut line = format!(
-            "at the tone, the time and date is {}:{:02} day {} month {} year {}",
+            "at the tone, the time and date is: {}:{} {}-{}-{}",
             self.cal_hour,
             minutes,
             self.cal_day + 1,
