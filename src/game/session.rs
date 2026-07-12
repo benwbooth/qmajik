@@ -2341,12 +2341,19 @@ pub fn run(source_dir: impl AsRef<Path>, scale: u32) -> Result<(), String> {
                     }
                 }
                 (Stage::DirectionWait('Q'), input) => {
-                    // The quit confirm: y quits, anything else returns.
-                    if matches!(input, Input::Key('y') | Input::Key('Y')) {
-                        break 'game;
+                    // The quit confirm: y quits, n returns; any other key
+                    // re-asks with 'please enter y or n' (`0x4bc7d`).
+                    match input {
+                        Input::Key('y') | Input::Key('Y') => break 'game,
+                        Input::Key('n') | Input::Key('N') | Input::Cancel => {
+                            session.status = String::new();
+                            session.stage = Stage::Play;
+                        }
+                        _ => {
+                            session.status =
+                                "please enter y or n  Really Quit?(y/n)".to_string();
+                        }
                     }
-                    session.status = String::new();
-                    session.stage = Stage::Play;
                 }
                 (Stage::DirectionWait(action), input) => {
                     let dir = match input {
