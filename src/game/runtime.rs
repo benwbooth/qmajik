@@ -19271,7 +19271,10 @@ shurikens'); (4) cursed' over-applied. Un-ignore as each lands."]
             }
         }
         assert_eq!(want.len(), 94, "fixture slot rows");
-        let game = Game::new_populated_level(0x1234);
+        // The fixture's level: menu seed 0x1234 boots to MAPGEN-ENTRY seed
+        // 0xd8644c03 (the realinit capture's seed) — the port generator
+        // must start from THAT cursor to build the same level.
+        let game = Game::new_populated_level(0xd8644c03);
         let mut got: Vec<String> = game
             .floor_items
             .iter()

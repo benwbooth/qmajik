@@ -397,6 +397,10 @@ fn spawn_17b6_body(
     mut grants: Option<&mut Vec<GrantedItemChild>>,
 ) -> bool {
     use crate::game::parity::{sub_0e22d, sub_0e259};
+    #[cfg(debug_assertions)]
+    if std::env::var("QMAJIK_SPAWNLOG").is_ok() {
+        eprintln!("SPAWN {group} {record} {level}");
+    }
     let mem = descriptor_mem();
     let clamped_level = level.clamp(1, 0x1e) as u16;
     // record == -1 draws the category via one_to(sub_0e2ab(group))
