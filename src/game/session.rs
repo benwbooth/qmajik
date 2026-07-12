@@ -1541,6 +1541,19 @@ fn terrain_code_at(map: &GameMap, x: i32, y: i32) -> Option<u16> {
 /// Run the interactive session: open a window, render, and step the player until
 /// they quit. Scale enlarges the low-res EGA image. Requires the default
 /// `graphics` + `sound` build (the live window/audio device).
+/// Headless single-frame render at a pinned seed — the port side of the
+/// task-#7 acceptance without a display backend: returns the Play
+/// frame's PNG bytes.
+pub fn render_play_frame_png(source_dir: impl AsRef<Path>, seed: u32) -> Result<Vec<u8>, String> {
+    let mut session = Session::load(source_dir)?;
+    session.game = crate::game::runtime::Game::new_populated_level_with_options(seed, false);
+    session.game.note_player_vision();
+    session.stage = Stage::Play;
+    let mut fb = Framebuffer::new(640, 480);
+    session.render(&mut fb);
+    Ok(fb.to_png())
+}
+
 #[cfg(all(feature = "graphics", feature = "sound"))]
 pub fn run(source_dir: impl AsRef<Path>, scale: u32) -> Result<(), String> {
     use crate::game::display::{Display, Input};
