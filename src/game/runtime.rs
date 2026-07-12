@@ -12981,10 +12981,20 @@ impl Game {
 
     fn chase_command_card(&mut self, i: usize, target: usize, child_index: usize) -> u16 {
         let (cx, cy) = (self.actors[i].x as i32, self.actors[i].y as i32);
-        let (px, py) = (
-            self.actors[target].x as i32,
-            self.actors[target].y as i32,
-        );
+        // The chase geometry dereferences the ACTOR's +0x10 target link
+        // (`0x1d441`; the same pair the melee hit sets — NOT the tactic's
+        // player fallback); a NULL link reads the IVT junk coordinates
+        // (`0x11952` through the null pair) — the "wander" is a chase of
+        // that phantom cell.
+        let (px, py) = match self.actors[i].active_target_record_index {
+            Some(t) if t < self.actors.len() => {
+                (self.actors[t].x as i32, self.actors[t].y as i32)
+            }
+            _ => (
+                self.null_target_junk.0 as i32,
+                self.null_target_junk.1 as i32,
+            ),
+        };
         if (px - cx).abs() <= 1 && (py - cy).abs() <= 1 {
             self.actors[i].child_effects.remove(child_index);
             self.actors[i].sched_next = self.actors[i].sched_next.wrapping_add(1);
