@@ -2775,7 +2775,7 @@ impl Game {
         // families render distinctly.
         let attempts = encounter_actor_generation_attempt_limit(depth, false);
         let bucket = depth / 3 + 1;
-        let mut pack: Option<(usize, i16, u8, u8)> = None;
+        let mut pack: Option<(usize, i16, i16, u8, u8)> = None;
         let mut pack_left: i16 = 0;
         let mut spawned = 0;
         let mut mguard = 0;
@@ -2788,14 +2788,14 @@ impl Game {
             // pack's completion (`0xFF75`).
             if pack_left > 0 {
                 pack_left -= 1;
-                let (pkind, ppower, ppx, ppy) = pack.unwrap();
+                let (pkind, ppower, plevel, ppx, ppy) = pack.unwrap();
                 // The pack level is MUTABLE PACK STATE (`0xFEFA` writes
                 // [bp-0x1a] back): a gate<5 reduction PERSISTS for all
                 // later mates (trace: 28,28,... -> 22 -> 18 -> 15 -> 13).
-                let mut pack_level = ppower;
+                let mut pack_level = plevel;
                 if game.rng.one_to(10) < 5 {
                     pack_level = pack_level - pack_level / 4 + 1;
-                    pack = Some((pkind, pack_level, ppx, ppy));
+                    pack = Some((pkind, ppower, pack_level, ppx, ppy));
                 }
                 let pw = pack_level;
                 let family = &MONSTER_FAMILIES[pkind];
@@ -2852,12 +2852,32 @@ impl Game {
                 for _ in 0..pack_level.min(30).max(0) {
                     let _ = game.rng.one_to(4);
                 }
-                if game.rng.one_to(0x14) < 0x0b {
+                let control_roll = game.rng.one_to(0x14);
+                if control_roll < 0x0b {
                     m.state_flags |= ACTOR_STATE_AWAKE;
                 } else {
                     m.state_flags |= ACTOR_STATE_ASLEEP;
                 }
                 m.move_delay = mv.move_delay.max(1);
+                // GEAR/TREASURE (control roll == 1, 5%: the factory's
+                // pack-fill entry 0x0e759 — group reroll ladder + category
+                // + spawner — drops at the mate's tile, level = its power,
+                // count = power/3+1).
+                if control_roll == 1 {
+                    let mut gear_word0: Vec<Option<usize>> = vec![None; 0x12c];
+                    let mut gear_populate = Vec::new();
+                    crate::game::mapgen::pack_fill_draws(
+                        &mut game.map,
+                        &mut gear_word0,
+                        &mut game.rng,
+                        ppower,
+                        ppower / 3 + 1,
+                        ppx as i16,
+                        ppy as i16,
+                        &mut gear_populate,
+                        1,
+                    );
+                }
                 // NEAR-PRIMARY placement (`0xFB3D..0xFBB9`): the primary's
                 // own cell if the teleport validator passes (draw-free);
                 // else up to 32 attempts of (±1, ±1) offsets — si stays 2,
@@ -2898,23 +2918,6 @@ impl Game {
                 let _ = game.rng.one_to(10);
                 game.actors.push(m);
                 spawned += 1;
-                if pack_left == 0 {
-                    // The pack's HOARD (`0xFF75`): pack_fill at the last
-                    // packmate's tile, level = the pack power.
-                    let mut hoard_word0: Vec<Option<usize>> = vec![None; 0x12c];
-                    let mut hoard_populate = Vec::new();
-                    crate::game::mapgen::pack_fill_draws(
-                        &mut game.map,
-                        &mut hoard_word0,
-                        &mut game.rng,
-                        ppower,
-                        ppower / 3 + 1,
-                        x as i16,
-                        y as i16,
-                        &mut hoard_populate,
-                        1,
-                    );
-                }
                 continue;
             }
             let kind = (game.rng.one_to(22) - 1) as usize; // roll_encounter_actor_kind
@@ -2945,8 +2948,8 @@ impl Game {
             let mut m = ActorRecord::at(0, 0, kind as u8);
             m.actor_variant = variant as u8;
             m.sprite_index = mv.glyph; // +0x2e display code → ACTOR_PIC_MASK
-            // HP = base + (hit_dice + power/10 scaled)·d(hit_die)
-            // (`roll_encounter_actor_hit_points`).
+                                       // HP = base + (hit_dice + power/10 scaled)·d(hit_die)
+                                       // (`roll_encounter_actor_hit_points`).
             let hp_dice_bonus = if mv.scaled_profile { power / 10 } else { 0 };
             let mut hp = mv.base_hp as i16;
             if mv.hit_die > 0 {
@@ -2959,11 +2962,11 @@ impl Game {
             // Body/effect-score bases + the allocator's power scaling.
             apply_monster_body_effect_scores(&mut m, mv, mv.scaled_profile, power as u8);
             m.save_stat = power.clamp(0, 255) as u8; // actor +0x28 power/level (perception)
-            // The allocator's STAT ROLLER: count == the BUCKET (depth/3+1,
-            // clamped 30) — CONSTANT per depth (all seven boot monsters
-            // draw exactly 26 d4s regardless of family/power; the in-state
-            // probes' count==level reflected the level arg BEING the
-            // bucket on that path).
+                                                     // The allocator's STAT ROLLER: count == the BUCKET (depth/3+1,
+                                                     // clamped 30) — CONSTANT per depth (all seven boot monsters
+                                                     // draw exactly 26 d4s regardless of family/power; the in-state
+                                                     // probes' count==level reflected the level arg BEING the
+                                                     // bucket on that path).
             for _ in 0..bucket.min(30).max(0) {
                 let _ = game.rng.one_to(4);
             }
@@ -2975,13 +2978,13 @@ impl Game {
                 m.state_flags |= ACTOR_STATE_ASLEEP;
             }
             m.move_delay = mv.move_delay.max(1); // body +0x19 speed
-            // The PACK gate (`0xFE5F..0xFE9C`): at depth > 30, a primary
-            // whose POWER exceeds (depth-30)/2 rolls the pack size —
-            // min(one_to(depth-30)+1, 10) (the one_to(45) at depth 75).
+                                                 // The PACK gate (`0xFE5F..0xFE9C`): at depth > 30, a primary
+                                                 // whose POWER exceeds (depth-30)/2 rolls the pack size —
+                                                 // min(one_to(depth-30)+1, 10) (the one_to(45) at depth 75).
             let pack_started = depth > 30 && power > (depth - 30) / 2;
             if pack_started {
                 pack_left = (game.rng.one_to((depth - 30).max(1) as u16) as i16 + 1).min(10);
-                pack = Some((kind, power, 0, 0));
+                pack = Some((kind, power, power, 0, 0));
             }
             let _ = game.rng.one_to(10);
             // Placement (0x0cf22/0x0cf2e): one_to(99)/one_to(49) with the
@@ -2990,7 +2993,7 @@ impl Game {
             m.x = x;
             m.y = y;
             if pack_started {
-                pack = Some((kind, power, x, y));
+                pack = Some((kind, power, power, x, y));
             }
             game.actors.push(m);
             spawned += 1;
