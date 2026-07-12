@@ -5079,7 +5079,7 @@ impl Game {
         if self.actors[victim].state_flags & ACTOR_STATE_SPELLCASTING != 0 {
             self.actors[victim].state_flags &= !ACTOR_STATE_SPELLCASTING;
             self.queued_status_messages
-                .push("the spellcast is interrupted".to_string());
+                .push("the spell is interrupted".to_string());
         }
         let record_id = self.next_child_record_id;
         self.next_child_record_id += 1;
