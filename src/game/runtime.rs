@@ -225,6 +225,41 @@ impl Item {
         }
     }
 
+    /// Task #8 stage 2: the single item constructor the ORIGINAL actually
+    /// has — `17b6`'s DX:AX return IS the item record, so every creation
+    /// path builds from the spawner's pick. Identity mapping confirmed:
+    /// port (kind, variant, descriptor_index) == original (group,
+    /// record/category, variant) over ITEM_GROUPS.
+    fn from_spawn_pick(
+        pick: &crate::game::mapgen::SpawnPick,
+        grants: &[crate::game::mapgen::GrantedItemChild],
+    ) -> Option<Self> {
+        let def = *crate::game::items::ITEM_GROUPS
+            .get(pick.group as usize)?
+            .get(pick.record.max(0) as usize)?;
+        let mut item = Self::from_definition_with_descriptor_index(
+            pick.group as u8,
+            pick.record.max(0) as u8,
+            pick.variant as u8,
+            def,
+            pick.clamped_level,
+        );
+        item.apply_spawn_pick_children(pick);
+        for grant in grants {
+            item.child_effects.push(StackableItemChildEffectRecord {
+                next_child_effect_record: None,
+                previous_child_effect_record: None,
+                effect_kind: grant.kind,
+                callback_selector: grant.callback,
+                effect_flags: 0,
+                effect_code: grant.code,
+                effect_parameter: grant.param,
+                effect_magnitude: grant.magnitude as u16,
+            });
+        }
+        Some(item)
+    }
+
     /// Task #8 stage 2: apply a [`crate::game::mapgen::SpawnPick`]'s rolled
     /// properties as the item's children — the field/code mapping is the
     /// names fixture's verbatim data (charges child = (kind 0xC, code 0);
