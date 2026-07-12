@@ -4334,6 +4334,10 @@ GEN_GATES = {
     ("scaled duration x6", 0x2406a): ("value", 0x240E3, "esbx", 0x12, 3, "raw", "word12"),
     ("scaled duration x10", 0x254c9): ("value", 0x25543, "esbx", 0x12, 3, "raw", "word12"),
     ("scaled duration x3", 0x24c58): ("value", 0x24CAA, "esbx", 0x12, 3, "raw", "word12"),
+    # AX injection after the score fetch near-call returns (0x2e1e0).
+    ("score percent base", 0x2e1b3): ("value", 0x2E1E6, "ax", 0x0, 6, "raw", "score"),
+    # The calendar sub-tick read [es:0x62] feeding the /20 hour fraction.
+    ("status word div20", 0x3c223): ("value", 0x3C27E, "esg", 0x62, 4, "raw", "word"),
 }
 
 _GEN_CAL = {}
@@ -10916,8 +10920,7 @@ DESCRIPTORS = [
         "port_fn": "plan_status_word_div20",
         "gen": status_div20_gen,
         "port_args": lambda inp: [inp["word"] & 0xFFFF],
-        "run_original": status_div20_original,
-        "model": True,
+        "run_original": gen_gate_original("status word div20", 0x3c223, status_div20_original, status_div20_gen),
     },
     {
         "name": "scaled duration x3 (0x24c58)",
@@ -10998,8 +11001,7 @@ DESCRIPTORS = [
         "port_fn": "plan_score_percent_base",
         "gen": score_base_gen,
         "port_args": lambda inp: [inp["score"] & 0xFFFF],
-        "run_original": score_base_original,
-        "model": True,
+        "run_original": gen_gate_original("score percent base", 0x2e1b3, score_base_original, score_base_gen),
     },
     {
         "name": "score percent adjusted (0x2e1b3)",
