@@ -53,6 +53,7 @@ class SourceDefinition:
     path: str
     line: int
     name: str
+    is_test: bool = False
 
 
 @dataclass(frozen=True)
@@ -183,10 +184,20 @@ class DashboardIndex:
             relative = path.relative_to(self.root).as_posix()
             lines = path.read_text(encoding="utf-8", errors="replace").splitlines()
             files[relative] = lines
+            test_module_pending = False
+            in_test_module = False
             for line_number, line in enumerate(lines, 1):
+                stripped = line.strip()
+                if stripped == "#[cfg(test)]":
+                    test_module_pending = True
+                elif test_module_pending and re.match(r"mod\s+tests\b", stripped):
+                    in_test_module = True
+                    test_module_pending = False
                 fn_match = RUST_FN_RE.match(line)
                 if fn_match:
-                    definitions.append(SourceDefinition(relative, line_number, fn_match.group(1)))
+                    definitions.append(
+                        SourceDefinition(relative, line_number, fn_match.group(1), in_test_module)
+                    )
 
                 comment_at = line.find("//")
                 if comment_at < 0:
@@ -464,10 +475,12 @@ class DashboardIndex:
         definition: SourceDefinition,
         semantic_name: str,
         module: str,
+        notes: str,
         citations: list[SourceCitation],
     ) -> int:
         wanted = _normalise_symbol(semantic_name)
         actual = _normalise_symbol(definition.name)
+        context = _normalise_symbol(f"{semantic_name} {notes}")
         score = 0
         if definition.name == semantic_name:
             score += 160
@@ -478,6 +491,10 @@ class DashboardIndex:
         wanted_tokens = {token for token in wanted.split("_") if len(token) > 2}
         actual_tokens = {token for token in actual.split("_") if len(token) > 2}
         score += 8 * len(wanted_tokens & actual_tokens)
+        context_tokens = {token for token in context.split("_") if len(token) > 2}
+        score += 10 * len(context_tokens & actual_tokens)
+        if definition.name.startswith("from_") and definition.name[5:] in context_tokens:
+            score += 45
         if Path(definition.path).stem == module:
             score += 45
         for citation in citations:
@@ -489,6 +506,8 @@ class DashboardIndex:
                     score += 15
         if definition.name.startswith(("resolve_", "plan_", "calculate_")):
             score += 5
+        if definition.is_test:
+            score -= 140
         return score
 
     def _source_snippet(self, definition: SourceDefinition) -> dict[str, Any]:
@@ -506,13 +525,25 @@ class DashboardIndex:
             if opened and depth <= 0:
                 end_index = index + 1
                 break
+        source = "\n".join(lines[start_index:end_index])
+        reference_re = re.compile(rf"\b{re.escape(definition.name)}\b")
+        production_references = 0
+        for source_lines in self.source_lines.values():
+            for line in source_lines:
+                if line.strip() == "#[cfg(test)]":
+                    break
+                production_references += len(reference_re.findall(line))
+        production_references = max(0, production_references - 1)
         return {
             "path": definition.path,
             "line": definition.line,
             "symbol": definition.name,
             "start_line": definition.line,
             "end_line": end_index,
-            "source": "\n".join(lines[start_index:end_index]),
+            "line_count": end_index - start_index,
+            "source": source,
+            "is_test": definition.is_test,
+            "production_references": production_references,
             "git": self._git_for_path(definition.path),
         }
 
@@ -582,13 +613,22 @@ class DashboardIndex:
         parity = self.parity.get(address, {})
         semantic_name = parity.get("semantic_name") or f"sub_{address:05x}"
         module = parity.get("module") or ""
+        notes = parity.get("notes") or ""
         citations = self.citations.get(address, [])
         scored: list[tuple[int, SourceDefinition]] = []
         for definition in self.definitions:
-            score = self._definition_score(definition, semantic_name, module, citations)
-            if score >= 25:
+            score = self._definition_score(definition, semantic_name, module, notes, citations)
+            if score >= 20:
                 scored.append((score, definition))
-        scored.sort(key=lambda item: (-item[0], len(item[1].name), item[1].path, item[1].line))
+        scored.sort(
+            key=lambda item: (
+                item[1].is_test,
+                -item[0],
+                len(item[1].name),
+                item[1].path,
+                item[1].line,
+            )
+        )
 
         seen: set[tuple[str, int]] = set()
         mappings: list[dict[str, Any]] = []
@@ -605,8 +645,28 @@ class DashboardIndex:
                 if citation.path == definition.path
             ]
             mappings.append(mapping)
-            if len(mappings) >= 6:
+            production_count = sum(not item["is_test"] for item in mappings)
+            test_count = sum(item["is_test"] for item in mappings)
+            if production_count >= 10 and test_count >= 2:
                 break
+        production = [mapping for mapping in mappings if not mapping["is_test"]]
+        for index, mapping in enumerate(production):
+            actual = _normalise_symbol(mapping["symbol"])
+            wanted = _normalise_symbol(semantic_name)
+            if index == 0:
+                relationship = "primary suggested implementation"
+            elif actual == wanted:
+                relationship = "same-name implementation candidate"
+            elif Path(mapping["path"]).stem == module:
+                relationship = "possible decomposed piece"
+            elif mapping["citations"]:
+                relationship = "address-linked supporting code"
+            else:
+                relationship = "suggested supporting code"
+            mapping["relationship"] = relationship
+        for mapping in mappings:
+            if mapping["is_test"]:
+                mapping["relationship"] = "test-only evidence"
         self._mapping_cache[address] = mappings
         return mappings
 

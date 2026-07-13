@@ -12035,12 +12035,57 @@ impl Game {
                 .position(|&(x, y, ref it)| (x as i32, y as i32) == (tx, ty) && it.kind == 8)
             {
                 let (_, _, trap) = self.floor_items.remove(k);
-                let dmg = trap.magnitude.max(1);
-                self.actors[self.player].hit_points -= dmg;
-                // `0x40a67`: the original's single trap-trigger line,
-                // then the trap's own effect callbacks dispatch (the
-                // pit/boulder/web/gas messages live in those callbacks).
+                // THE PIT RESOLVER (fn 0x30CA8, live-captured on the trap
+                // walk): the save is Borland rand()%100 + trap magnitude
+                // vs the 0x41e dexterity score — a SEPARATE RNG stream
+                // from the verified game LCG (the port mirrors that with
+                // its own side stream seeded from the trap position).
                 append_status_message(&mut message, "A trap went off!");
+                let mut side = (u32::from(trap.magnitude as u16) << 8)
+                    ^ (u32::from(self.actors[self.player].x) << 4)
+                    ^ u32::from(self.actors[self.player].y)
+                    ^ 0x1234_5678;
+                let mut side_rand = move || {
+                    side = side.wrapping_mul(0x015A_4E35).wrapping_add(1);
+                    ((side >> 16) & 0x7FFF) as i16
+                };
+                let dex = self.effect_score(
+                    self.player,
+                    0x041e,
+                    self.actors[self.player].combat_power,
+                );
+                if (side_rand() % 100) + trap.magnitude.max(0) < dex {
+                    append_status_message(&mut message, "you avoid a pit trap");
+                } else {
+                    // The fall chain (`0x30D4B`): sound 6, the fall line,
+                    // spike damage, then the spike extras.
+                    self.queued_sound_selectors.push(6);
+                    append_status_message(&mut message, "you fall into a pit!");
+                    let dmg = trap.magnitude.max(1);
+                    self.actors[self.player].hit_points -= dmg;
+                    append_status_message(&mut message, "you hit spikes at the bottom!");
+                    if side_rand() % 2 == 0 {
+                        append_status_message(&mut message, "you are stunned");
+                    }
+                    if side_rand() % 2 == 0 {
+                        append_status_message(&mut message, "the spikes were poisoned!");
+                        let record_id = self.next_child_record_id;
+                        self.next_child_record_id += 1;
+                        self.actors[self.player].child_effects.push(ChildEffect {
+                            kind: POISON_CHILD_EFFECT_KIND,
+                            callback_selector: 0,
+                            pending_target_record_index: None,
+                            active_target_record_index: None,
+                            code: 0,
+                            parameter: 0,
+                            magnitude: trap.magnitude.max(1),
+                            record_id,
+                            status_companion: None,
+                            state_flags_to_clear: 0,
+                            status_flags_to_clear: 0,
+                        });
+                    }
+                }
                 let effect = self.dispatch_item_effect_callbacks(&trap);
                 if !effect.is_empty() {
                     append_status_message(&mut message, &effect);
