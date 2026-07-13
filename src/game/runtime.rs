@@ -6111,7 +6111,19 @@ impl Game {
             // cb21 (`0x22063`) / cb25 (`0x23A53`): illumination — attach a
             // light-aura child (code 0x3f0, callback 115). Original deals no
             // damage; magnitude is `(m/10+1)*25`.
-            ADVENTURE_EFFECT_CALLBACK_LIGHT_BURST_SELECTOR | 21 => self.effect_light_aura_scroll(m),
+            ADVENTURE_EFFECT_CALLBACK_LIGHT_BURST_SELECTOR | 21 => {
+                let base = self.effect_light_aura_scroll(m);
+                // `0x4f552`: 'you see the light %s' — the template's
+                // adjective fills the kind (die = descriptor index).
+                let name = actor_status_effect_template_by_descriptor_index(die)
+                    .and_then(|t| t.status_name)
+                    .unwrap_or("");
+                if name.is_empty() {
+                    base
+                } else {
+                    format!("you see the light {name}")
+                }
+            }
             35 => self.effect_spell_bolt(die, m), // cb35 elemental bolt
             36 => self.effect_spell_hex(die, m),  // cb36 hex/curse
             84 => self.effect_spell_steal(),      // cb84 thief steal
