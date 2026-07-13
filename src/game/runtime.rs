@@ -15516,7 +15516,8 @@ impl Game {
                 self.calendar_messages
                     .push(format!("the {name} takes a swing at you!"));
                 if melee.hit {
-                    self.calendar_messages.push(format!("the {name} hits you"));
+                    // `0x50e62` — with the binary's bang.
+                    self.calendar_messages.push(format!("the {name} hits you!"));
                     // The connect beep (selector 1) plays for monster
                     // hits too — the same single-voice speaker service.
                     self.queued_sound_selectors.push(1);

@@ -115,6 +115,7 @@ class DashboardIndex:
         self.function_by_address = {row["address"]: row for row in self.functions}
         self.parity = self._load_parity()
         self.source_lines, self.definitions, self.citations = self._load_rust_sources()
+        self.explicit_mappings = self._load_explicit_mappings()
         self.asm_lines = self._load_assembly()
         self.asm_addresses = [line["address"] for line in self.asm_lines]
         (
@@ -168,6 +169,34 @@ class DashboardIndex:
                 except (KeyError, ValueError):
                     continue
                 result[address] = dict(raw)
+        return result
+
+    def _load_explicit_mappings(self) -> dict[int, dict[str, Any]]:
+        """Load reviewed ASM-to-Rust correspondence records.
+
+        This manifest is intentionally separate from the semantic-name ledger.
+        Its presence is the only fact the dashboard counts as a port mapping.
+        """
+        result: dict[int, dict[str, Any]] = {}
+        path = self.root / "analysis/port-map.jsonl"
+        if not path.exists():
+            return result
+        for line_number, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
+            if not line.strip() or line.lstrip().startswith("#"):
+                continue
+            try:
+                raw = json.loads(line)
+                original = raw["original"]
+                address = int(original["function"], 0)
+                start = int(original["start"], 0)
+                end = int(original["end"], 0)
+            except (KeyError, TypeError, ValueError, json.JSONDecodeError) as error:
+                raise ValueError(f"invalid analysis/port-map.jsonl line {line_number}: {error}") from error
+            if address in result:
+                raise ValueError(f"duplicate explicit port mapping for 0x{address:05x}")
+            item = dict(raw)
+            item["original"] = {**original, "address": address, "start_int": start, "end_int": end}
+            result[address] = item
         return result
 
     def _load_rust_sources(
@@ -361,6 +390,7 @@ class DashboardIndex:
             row["notes"] = parity.get("notes") or ""
             row["coverage_hit"] = self._range_has_coverage(address, end)
             row["scenario_count"] = len(self._scenario_names(address, end))
+            row["explicitly_mapped"] = address in self.explicit_mappings
 
     def _build_map_sections(self) -> list[dict[str, Any]]:
         """Partition the complete load image into non-overlapping map sections.
@@ -391,6 +421,7 @@ class DashboardIndex:
                     "status": "unknown",
                     "coverage_hit": self._range_has_coverage(start, end),
                     "rust_mapping_claim": False,
+                    "rust_mapping_suggestion": False,
                     "function_address": None,
                 }
             )
@@ -405,13 +436,15 @@ class DashboardIndex:
             if start > cursor:
                 append_unknown(cursor, start)
             start = max(start, cursor)
-            parity_present = row["address"] in self.parity
+            explicitly_mapped = row["address"] in self.explicit_mappings
             if row["class"] == "library":
                 kind = "library"
+            elif explicitly_mapped:
+                kind = "game-explicit-mapped"
             elif row["citation_status"] == "gap":
                 kind = "game-gap"
             elif row["citation_ported"]:
-                kind = "game-rust-cited"
+                kind = "game-rust-suggested"
             elif row["citation_documented"] or row["citation_oracle"]:
                 kind = "game-documented"
             else:
@@ -429,7 +462,8 @@ class DashboardIndex:
                     "status": row["citation_status"],
                     "port_depth": row["port_depth"],
                     "coverage_hit": self._range_has_coverage(start, end),
-                    "rust_mapping_claim": row["citation_ported"] or parity_present,
+                    "rust_mapping_claim": explicitly_mapped,
+                    "rust_mapping_suggestion": row["citation_ported"],
                     "function_address": row["address"],
                     "flat_hex": row["flat_hex"],
                     "seg_off": row["seg_off"],
@@ -459,6 +493,7 @@ class DashboardIndex:
                     "coverage_hit": bool(data_coverage_hits),
                     "coverage_conflicts": data_coverage_hits,
                     "rust_mapping_claim": False,
+                    "rust_mapping_suggestion": False,
                     "function_address": None,
                 }
             )
@@ -607,6 +642,7 @@ class DashboardIndex:
         }
 
     def source_mappings(self, address: int) -> list[dict[str, Any]]:
+        """Return heuristic candidates, never progress-counted mappings."""
         cached = self._mapping_cache.get(address)
         if cached is not None:
             return cached
@@ -670,6 +706,47 @@ class DashboardIndex:
         self._mapping_cache[address] = mappings
         return mappings
 
+    def explicit_mapping_for(self, address: int) -> dict[str, Any] | None:
+        """Resolve a reviewed manifest record to source snippets."""
+        raw = self.explicit_mappings.get(address)
+        if raw is None:
+            return None
+        resolved = {key: value for key, value in raw.items() if key != "rust"}
+        resolved_rust: list[dict[str, Any]] = []
+        for link in raw.get("rust", []):
+            path = link.get("path", "")
+            display_symbol = link.get("symbol", "")
+            function_name = display_symbol.rsplit("::", 1)[-1]
+            definition = next(
+                (
+                    candidate
+                    for candidate in self.definitions
+                    if candidate.path == path and candidate.name == function_name
+                ),
+                None,
+            )
+            item = dict(link)
+            item["display_symbol"] = display_symbol
+            if definition is None:
+                item.update(
+                    {
+                        "symbol": display_symbol,
+                        "source_missing": True,
+                        "source": "",
+                        "git": self._git_for_path(path) if path else {},
+                    }
+                )
+            else:
+                snippet = self._source_snippet(definition)
+                snippet["symbol"] = display_symbol
+                snippet["source_missing"] = False
+                item.update(snippet)
+                item["display_symbol"] = display_symbol
+            resolved_rust.append(item)
+        resolved["rust"] = resolved_rust
+        resolved["manifest_path"] = "analysis/port-map.jsonl"
+        return resolved
+
     def _assembly_for(self, start: int, end: int) -> list[dict[str, Any]]:
         lo = bisect.bisect_left(self.asm_addresses, start)
         hi = bisect.bisect_left(self.asm_addresses, end)
@@ -685,6 +762,7 @@ class DashboardIndex:
     def summary(self) -> dict[str, Any]:
         game = [row for row in self.functions if row["class"] == "game"]
         parity_rows = [row for row in game if row["address"] in self.parity]
+        explicit = sum(row["address"] in self.explicit_mappings for row in game)
         citation_ported = sum(row["citation_ported"] for row in game)
         citation_documented = sum(row["citation_documented"] for row in game)
         citation_oracle = sum(row["citation_oracle"] for row in game)
@@ -706,6 +784,9 @@ class DashboardIndex:
             "git": self.git,
             "metrics": {
                 "game_functions": len(game),
+                "explicitly_mapped_functions": explicit,
+                "explicitly_mapped_percent": _percent(explicit, len(game)),
+                "unmapped_functions": len(game) - explicit,
                 "citation_ported": citation_ported,
                 "citation_ported_percent": _percent(citation_ported, len(game)),
                 "citation_documented": citation_documented,
@@ -728,7 +809,7 @@ class DashboardIndex:
             },
             "warnings": [
                 "Function boundaries and game/library classes come from a heuristic census.",
-                "Ported/documented/oracle states are citation-derived, not equivalence proof.",
+                "Only reviewed records in analysis/port-map.jsonl count as mapped; name and citation matches are suggestions.",
                 "Coverage files contain executed original block-entry addresses, not full instruction coverage.",
             ],
         }
@@ -756,7 +837,7 @@ class DashboardIndex:
                 "Candidate function boundaries below 0x44000 come from the heuristic census.",
                 "The 0x44000 data boundary is coarse; tables and strings inside it are not yet split.",
                 "Captured execution inside the coarse data region is surfaced as a classification conflict.",
-                "A Rust link claim means a ledger row or source citation exists, not that equivalence is proven.",
+                "Only analysis/port-map.jsonl records are colored as explicitly mapped; Rust citations remain suggestions.",
             ],
         }
 
@@ -807,6 +888,7 @@ class DashboardIndex:
             "assembly_instruction_count": len(asm),
             "covered_block_entries": sum(line["covered"] for line in asm),
             "coverage_scenarios": scenarios,
+            "explicit_mapping": self.explicit_mapping_for(address),
             "source_mappings": self.source_mappings(address),
             "source_citations": [
                 {"path": citation.path, "line": citation.line, "text": citation.text}
