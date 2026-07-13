@@ -7233,6 +7233,17 @@ impl Game {
         if self.player_is_hallucinating() {
             return "you gaze at the pretty colors for a while!".to_string();
         }
+        // The spot-LOS gate (`0x1953E`, 041d:1128): an unlit spot fails —
+        // "you can't see that spot very well" (4ba1:0x549).
+        {
+            let (px, py) = (
+                i32::from(self.actors[self.player].x),
+                i32::from(self.actors[self.player].y),
+            );
+            if !self.player_sees_cell(px, py) {
+                return "you can't see that spot very well".to_string();
+            }
+        }
         let (px, py) = (
             self.actors[self.player].x as i32,
             self.actors[self.player].y as i32,
