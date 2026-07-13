@@ -6277,6 +6277,59 @@ impl Game {
         None
     }
 
+    /// The web entangle (cb130 = `2f51:1b24` = `0x31034`, fully read and
+    /// in-state probed: the boot player on the (53,35) web stuck with
+    /// `+0x30` flag 0x40 set): fired when an actor enters a cell whose
+    /// floor object carries a kind-0x93 (code 0x3f1) web child. The rip
+    /// check is `effect_score(actor, 0x406 strength, stats +0x6) - mag/6 >
+    /// 17` — rip reads 'you rip through the web!' (`0x50fe2`) / LOS-gated
+    /// ' it rips through the web!' (`0x50ffb`) and leaves the web intact;
+    /// stick reads 'you stick to the web!' (`0x51015`) / LOS-gated
+    /// 'the %s is stuck to the web' (`0x5102b`), sets the held flag
+    /// (`+0x30` bit 0x40) and schedules the selector-150 release at
+    /// cellobj+0x8 (30 observed) * 0x32 ticks.
+    fn web_entangle_on_step(&mut self, actor: usize, web_magnitude: i16) -> Option<String> {
+        let strength = self.effect_score(
+            actor,
+            0x0406,
+            i16::from(self.actors[actor].base_strength),
+        );
+        let (px, py) = (
+            i32::from(self.actors[self.player].x),
+            i32::from(self.actors[self.player].y),
+        );
+        let (ax, ay) = (
+            i32::from(self.actors[actor].x),
+            i32::from(self.actors[actor].y),
+        );
+        if strength - web_magnitude / 6 > 17 {
+            if actor == self.player {
+                return Some("you rip through the web!".to_string());
+            }
+            if self.line_of_sight(px, py, ax, ay) {
+                return Some(" it rips through the web!".to_string());
+            }
+            return None;
+        }
+        self.actors[actor].status_flags |= 0x40;
+        self.schedule_status_event(ScheduledStatusEvent {
+            fire_tick: self.world_tick.wrapping_add(30 * 0x32),
+            selector: 150,
+            source_actor: actor,
+            status_child_record_id: 0,
+            decrement: 0x40,
+            reschedule_interval: 0,
+        });
+        if actor == self.player {
+            return Some("you stick to the web!".to_string());
+        }
+        if self.line_of_sight(px, py, ax, ay) {
+            let name = self.actor_display_name(actor);
+            return Some(format!("the {name} is stuck to the web"));
+        }
+        None
+    }
+
     /// The pain reaction (`1de8:0x59` = `0x1DED9`, read after the live
     /// capture placed its caller): nothing for the player; gated on the
     /// dest-cell visibility probe (`041d:0x1128` = `0x52f8`). Subject
@@ -7172,6 +7225,18 @@ impl Game {
                     event.status_child_record_id,
                     event.decrement,
                 ),
+                // cb150 via the pump (`2f51:4253` = `0x33763`): clear the
+                // actor's `+0x30` status bits given in the event arg —
+                // skipped while the actor is suspended (`+0x2d` bit 0x80).
+                // The pit/web resolvers schedule it with mask 0x40 (the
+                // held-in-place release).
+                150 => {
+                    if self.actors[event.source_actor].state_flags & 0x80 == 0 {
+                        self.actors[event.source_actor].status_flags &=
+                            !(event.decrement as u8);
+                    }
+                    None
+                }
                 _ => None,
             };
             if let Some(message) = message {
@@ -12094,6 +12159,30 @@ impl Game {
             self.actors[self.player].x as i32,
             self.actors[self.player].y as i32,
         );
+        // Held in place (`+0x30` bit 0x40, set by the pit/web resolvers):
+        // the step is refused, the stuck tick prints — cb154
+        // ('you are still stuck in the web', `2f51:1add` = `0x30FED`) on a
+        // web cell, cb74 pit-stuck otherwise — and the move-delay cost is
+        // still charged (the cb154 read: `2bd6:2237` into `+0x24`). The
+        // caller-order placement at the step entry is the port's; the
+        // original's dispatch point for cb74/cb154 is not yet read.
+        if self.actors[self.player].status_flags & 0x40 != 0 {
+            let on_web = self.floor_items.iter().any(|&(x, y, ref it)| {
+                (i32::from(x), i32::from(y)) == (px, py)
+                    && it
+                        .child_effects
+                        .iter()
+                        .any(|c| c.effect_kind == 0x0093 && c.effect_code == 0x03f1)
+            });
+            let line = if on_web {
+                "you are still stuck in the web"
+            } else {
+                "you are still stuck in the pit"
+            };
+            self.queued_status_messages.push(line.to_string());
+            self.creature_turns(self.normal_player_turn_delay());
+            return StepOutcome::default();
+        }
         let (tx, ty) = (px + dx, py + dy);
         let Some(direction) = Direction::from_delta(dx as i16, dy as i16) else {
             return StepOutcome::default();
@@ -12338,11 +12427,13 @@ impl Game {
                 .position(|&(x, y, ref it)| (x as i32, y as i32) == (tx, ty) && it.kind == 8)
             {
                 let (_, _, trap) = self.floor_items.remove(k);
-                // THE PIT RESOLVER (fn 0x30CA8, live-captured on the trap
-                // walk): the save is Borland rand()%100 + trap magnitude
-                // vs the 0x41e dexterity score — a SEPARATE RNG stream
-                // from the verified game LCG (the port mirrors that with
-                // its own side stream seeded from the trap position).
+                // THE PIT RESOLVER (cb75, fn 0x30CA8 — fully read and
+                // in-state probed: avoid path, fall/spikes/stun with
+                // si=30, hp -60, flag 0x40). The save is Borland
+                // rand()%100 + trap magnitude vs the 0x41e dexterity
+                // score — a SEPARATE RNG stream from the verified game
+                // LCG (the port mirrors that with its own side stream
+                // seeded from the trap position).
                 append_status_message(&mut message, "A trap went off!");
                 let mut side = (u32::from(trap.magnitude as u16) << 8)
                     ^ (u32::from(self.actors[self.player].x) << 4)
@@ -12360,38 +12451,116 @@ impl Game {
                 if (side_rand() % 100) + trap.magnitude.max(0) < dex {
                     append_status_message(&mut message, "you avoid a pit trap");
                 } else {
-                    // The fall chain (`0x30D4B`): sound 6, the fall line,
-                    // spike damage, then the spike extras.
+                    // The fall ladder (`0x30D4B..0x30FE5`) is DETERMINISTIC
+                    // on the severity si = the cell container's `+0x8` word
+                    // (live-probed 30 on the boot map's floor containers;
+                    // 'si = 30' printed at the 0x30D4B hook), NOT random
+                    // rolls: fall si damage, held flag 0x40 with the
+                    // selector-150 release at si*30 ticks, spikes (si > 5,
+                    // si more damage), stun (si > 10, a 0x801f record at
+                    // mag si), poison (si > 15), boulder (si > 20, si more
+                    // damage), trapkeeper (si > 25).
+                    let si: i16 = 30;
                     self.queued_sound_selectors.push(6);
                     append_status_message(&mut message, "you fall into a pit!");
-                    let dmg = trap.magnitude.max(1);
-                    self.actors[self.player].hit_points -= dmg;
-                    append_status_message(&mut message, "you hit spikes at the bottom!");
-                    if side_rand() % 2 == 0 {
-                        append_status_message(&mut message, "you are stunned");
-                    }
-                    if side_rand() % 2 == 0 {
-                        append_status_message(&mut message, "the spikes were poisoned!");
-                        let record_id = self.next_child_record_id;
-                        self.next_child_record_id += 1;
-                        self.actors[self.player].child_effects.push(ChildEffect {
-                            kind: POISON_CHILD_EFFECT_KIND,
-                            callback_selector: 0,
-                            pending_target_record_index: None,
-                            active_target_record_index: None,
-                            code: 0,
-                            parameter: 0,
-                            magnitude: trap.magnitude.max(1),
-                            record_id,
-                            status_companion: None,
-                            state_flags_to_clear: 0,
-                            status_flags_to_clear: 0,
+                    self.actors[self.player].hit_points -= si;
+                    if self.actors[self.player].hit_points >= 0 {
+                        self.actors[self.player].status_flags |= 0x40;
+                        self.schedule_status_event(ScheduledStatusEvent {
+                            fire_tick: self.world_tick.wrapping_add(si as u16 * 30),
+                            selector: 150,
+                            source_actor: self.player,
+                            status_child_record_id: 0,
+                            decrement: 0x40,
+                            reschedule_interval: 0,
                         });
+                        if si > 5 {
+                            append_status_message(&mut message, "you hit spikes at the bottom!");
+                            self.actors[self.player].hit_points -= si;
+                        }
+                        if si > 10 && self.actors[self.player].hit_points >= 0 {
+                            append_status_message(&mut message, "you are stunned");
+                            if let Some(stun) =
+                                actor_status_effect_template_by_descriptor_index(0x1f)
+                            {
+                                let _ = self.apply_actor_status_effect_template(
+                                    self.player,
+                                    stun,
+                                    si,
+                                );
+                            }
+                        }
+                        if si > 15 && self.actors[self.player].hit_points >= 0 {
+                            append_status_message(&mut message, "the spikes were poisoned!");
+                            let record_id = self.next_child_record_id;
+                            self.next_child_record_id += 1;
+                            self.actors[self.player].child_effects.push(ChildEffect {
+                                kind: POISON_CHILD_EFFECT_KIND,
+                                callback_selector: 0,
+                                pending_target_record_index: None,
+                                active_target_record_index: None,
+                                code: 0,
+                                parameter: 0,
+                                magnitude: si,
+                                record_id,
+                                status_companion: None,
+                                state_flags_to_clear: 0,
+                                status_flags_to_clear: 0,
+                            });
+                        }
+                        if si > 20 && self.actors[self.player].hit_points >= 0 {
+                            append_status_message(&mut message, "a boulder falls on your head!");
+                            self.actors[self.player].hit_points -= si;
+                        }
+                        if si > 25 && self.actors[self.player].hit_points >= 0 {
+                            // 'the trapkeeper arrives!' (`0x50fab`,
+                            // `0x30E96`): a random monster — kind
+                            // one_to(0x16)-1 re-rolled until the factory
+                            // yields — at power si, targeting the player,
+                            // woken, ring-placed at the player's cell.
+                            append_status_message(&mut message, "the trapkeeper arrives!");
+                            let (kx, ky) = (
+                                i32::from(self.actors[self.player].x),
+                                i32::from(self.actors[self.player].y),
+                            );
+                            for _ in 0..16 {
+                                let kind = self.rng.one_to(0x16) as i16 - 1;
+                                if self.encounter_fill(
+                                    kind,
+                                    -1,
+                                    si,
+                                    1,
+                                    kx,
+                                    ky,
+                                    Some(self.player),
+                                    false,
+                                ) > 0
+                                {
+                                    break;
+                                }
+                            }
+                        }
                     }
                 }
                 let effect = self.dispatch_item_effect_callbacks(&trap);
                 if !effect.is_empty() {
                     append_status_message(&mut message, &effect);
+                }
+            }
+            // Stepping onto a web: a floor object here with a kind-0x93
+            // (code 0x3f1, cb130) child fires the entangle resolver.
+            if let Some(web_magnitude) = self.floor_items.iter().find_map(|&(x, y, ref it)| {
+                ((i32::from(x), i32::from(y)) == (tx, ty))
+                    .then(|| {
+                        it.child_effects
+                            .iter()
+                            .find(|c| c.effect_kind == 0x0093 && c.effect_code == 0x03f1)
+                            .map(|c| c.effect_magnitude as i16)
+                    })
+                    .flatten()
+            }) {
+                if let Some(line) = self.web_entangle_on_step(self.player, web_magnitude) {
+                    append_status_message(&mut message, &line);
                 }
             }
             // The STEP-ONTO announces (`0x45c01..0x45c54`): landing on a
