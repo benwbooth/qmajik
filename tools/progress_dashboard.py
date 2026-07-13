@@ -859,7 +859,16 @@ class DashboardIndex:
                 (row["flat_hex"], row["seg_off"], row["semantic_name"], row["module"])
             ).lower():
                 continue
-            if status and row["citation_status"] != status and row["port_status"] != status:
+            if status == "explicitly-mapped" and not row["explicitly_mapped"]:
+                continue
+            if status == "not-explicitly-mapped" and row["explicitly_mapped"]:
+                continue
+            if (
+                status
+                and status not in {"explicitly-mapped", "not-explicitly-mapped"}
+                and row["citation_status"] != status
+                and row["port_status"] != status
+            ):
                 continue
             if module and row["module"] != module:
                 continue

@@ -1177,6 +1177,26 @@ const MELEE_PAIN_SCREAM_MESSAGE: &str = "it screams out in pain!";
 const MELEE_SPELLCAST_INTERRUPTED_MESSAGE: &str = "the spellcast is interrupted!";
 const MELEE_WAKE_MESSAGE: &str = "it wakes up!";
 
+/// The pain-reaction verb table (13 far pointers at `4ca5:0x1999` =
+/// `0x4E3E9`, strings `0x4ef50..0x4f01c`), rolled `one_to(13)` by the
+/// pain composer `1de8:0x59` (= `0x1DED9`). The LOUD entries (rolls
+/// 1/3/6/12, `0x1E047`) additionally emit the wakeup-area noise.
+const PAIN_REACTION_VERBS: [&str; 13] = [
+    " screams in pain",
+    " jerks and twitches",
+    " spins and shrieks",
+    " jumps in anger",
+    " hisses",
+    " growls",
+    " considers running away",
+    " sways back and forth",
+    " looks aggressive",
+    " flinches",
+    " throws a tantrum",
+    " moans in agony",
+    " charges",
+];
+
 fn actor_advancement_message_text(message: ActorAdvancementLevelUpMessage) -> &'static str {
     match message {
         ActorAdvancementLevelUpMessage::HigherLevel => "You are a higher level!",
@@ -5066,15 +5086,45 @@ impl Game {
             _ => "a command is spoken",
         };
         let victim_name = self.actor_display_name(victim);
-        // The resist base is the victim's body `+0x9` stat (intelligence) —
+        // The command resolver (`0x22989`, DS 0x4f0f), now fully read. The
+        // resist base is the victim's body `+0x9` stat (intelligence) —
         // oracle-verified at the 13/14 boundary (tools/oracle_resist_probe.py).
-        if self.effect_score(
+        // Score > 13: the PLAYER victim reads the announcement + 'you ignore
+        // it' (`0x4f2a1`); a monster's ignore line REPLACES the announcement
+        // (`0x229EB` prints only 'the %s ignores the annoying sound').
+        let score = self.effect_score(
             victim,
             0x041b,
             i16::from(self.actors[victim].base_intelligence),
-        ) > 13
-        {
-            return format!("{announcement}  the {victim_name} ignores the annoying sound");
+        );
+        if score > 13 {
+            if victim == self.player {
+                return format!("{announcement}  you ignore it");
+            }
+            return format!("the {victim_name} ignores the annoying sound");
+        }
+        // Score <= 13: the announcement prints (`0x22A2E`); a kind-3
+        // (Undead) victim reads ' shudders and continues on' (`0x4f2cb`).
+        if self.actors[victim].actor_type == 3 {
+            return format!("{announcement}  the {victim_name} shudders and continues on");
+        }
+        // Victims above save level 6 (+0x28, `0x22A8B`) roll the save
+        // (`0x21B3B`: one_to(100) < score + Σ code-0x412 + Σ code-0x40e card
+        // magnitudes) — success reads 'you resist the spell' (`0x4f2e6`) /
+        // 'the %s resists the spell' (`0x4f2fb`).
+        if self.actors[victim].save_stat > 6 {
+            let card_bonus: i16 = self.actors[victim]
+                .child_effects
+                .iter()
+                .filter(|e| e.code == 0x0412 || e.code == 0x040e)
+                .map(|e| e.magnitude)
+                .sum();
+            if (self.rng.one_to(100) as i16) < score + card_bonus {
+                if victim == self.player {
+                    return format!("{announcement}  you resist the spell");
+                }
+                return format!("{announcement}  the {victim_name} resists the spell");
+            }
         }
         if self.actors[victim].state_flags & ACTOR_STATE_SPELLCASTING != 0 {
             self.actors[victim].state_flags &= !ACTOR_STATE_SPELLCASTING;
@@ -5453,6 +5503,75 @@ impl Game {
                 message: reports.join("  "),
             };
         }
+        // The ball explosions (tile sub-cbs 58/59/60 -> the shared resolver
+        // `2f51:143c` = `0x3094C`, fully read after the live capture): sound
+        // 0xe, then FOUR overlapping `1de8:2e6e` sweeps run from the landing
+        // point with si = M / desc +0x03 (uncapped here; the sweep core
+        // `0x20D44` caps kind-index > 5 radii at 5):
+        //   1. the sheet record (0x803e fire / 0x803d cold / 0x803f
+        //      lightning) at mag M, radius si;
+        //   2. re-kinded 0x802a concussion at mag M/2+1, radius si/2+1;
+        //   3. re-kinded 0x801f stun (mag unchanged M/2+1), radius si/2+1;
+        //   4. fireball only: 0x8020 smoke cloud, radius si/7+1; cold ball
+        //      only: 0x8014 freeze, radius si/2+1.
+        if matches!(descriptor.touch_tile_callback_selector, 58 | 59 | 60) {
+            self.queued_sound_selectors.push(0xe);
+            let si = i32::from(cast_level) / i32::from(descriptor.area_radius_divisor.max(1));
+            let sheet_index: i16 = match descriptor.descriptor_index {
+                0x4f => 0x3e, // fireball -> sheet of fire
+                0x51 => 0x3d, // cold ball -> sheet of cold
+                _ => 0x3f,    // lightning ball -> sheet of lightning
+            };
+            let mut sweeps: Vec<(i16, i16, i32)> = vec![
+                (sheet_index, cast_level, si),
+                (0x2a, cast_level / 2 + 1, si / 2 + 1),
+                (0x1f, cast_level / 2 + 1, si / 2 + 1),
+            ];
+            match descriptor.descriptor_index {
+                0x4f => sweeps.push((0x20, cast_level / 2 + 1, si / 7 + 1)),
+                0x51 => sweeps.push((0x14, cast_level / 2 + 1, si / 2 + 1)),
+                _ => {}
+            }
+            for (kind_index, mag, sweep_radius) in sweeps {
+                let Some(swept) =
+                    actor_status_effect_template_by_descriptor_index(kind_index)
+                else {
+                    continue;
+                };
+                let mut r = sweep_radius;
+                if r > 4 && swept.descriptor_index > 5 {
+                    r = 5;
+                }
+                for victim in 0..self.actors.len() {
+                    let actor = &self.actors[victim];
+                    if actor.hit_points < 0 || actor.state_flags & ACTOR_STATE_INACTIVE != 0
+                    {
+                        continue;
+                    }
+                    let (vx, vy) = (actor.x as i32, actor.y as i32);
+                    if (vx - cx).abs() > r || (vy - cy).abs() > r {
+                        continue;
+                    }
+                    // The sweep's perimeter rays reach only tiles with line
+                    // of effect from the landing point (`0x1F95F`).
+                    if !self.line_of_sight(cx, cy, vx, vy) {
+                        continue;
+                    }
+                    if swept.touch_actor_callback_selector != 0 {
+                        let report = self.dispatch_bolt_impact(swept, victim, mag);
+                        if !report.is_empty() {
+                            reports.push(report);
+                        }
+                    }
+                }
+            }
+            // Completion tail (`0x17A6F`): one extra tick.
+            self.creature_turns(1);
+            return CommandOutcome {
+                acted: false,
+                message: reports.join("  "),
+            };
+        }
         for victim in 0..self.actors.len() {
             let actor = &self.actors[victim];
             if actor.hit_points < 0 || actor.state_flags & ACTOR_STATE_INACTIVE != 0 {
@@ -5467,25 +5586,8 @@ impl Game {
             if !self.line_of_sight(cx, cy, vx, vy) {
                 continue;
             }
-            // The ball spells (tile sub-cbs 58/59/60, shared creator
-            // `0x3094C`) build a `sheet of fire/cold/lightning` record
-            // (0x803e/0x803d/0x803f: d8, touch-actor 35, per-element resist)
-            // and run the sweep with IT — immediate area elemental damage.
-            let effect_descriptor = match descriptor.touch_tile_callback_selector {
-                58 | 59 | 60 => {
-                    let sheet_index = match descriptor.descriptor_index {
-                        0x4f => 0x3e, // fireball -> sheet of fire
-                        0x51 => 0x3d, // cold ball -> sheet of cold
-                        0x50 => 0x3f, // lightning ball -> sheet of lightning
-                        other => other,
-                    };
-                    actor_status_effect_template_by_descriptor_index(sheet_index as i16)
-                        .unwrap_or(descriptor)
-                }
-                _ => descriptor,
-            };
-            if effect_descriptor.touch_actor_callback_selector != 0 {
-                let report = self.dispatch_bolt_impact(effect_descriptor, victim, cast_level);
+            if descriptor.touch_actor_callback_selector != 0 {
+                let report = self.dispatch_bolt_impact(descriptor, victim, cast_level);
                 if !report.is_empty() {
                     reports.push(report);
                 }
@@ -5987,12 +6089,20 @@ impl Game {
         }
     }
 
-    /// cb35 elemental hit (`0x2F61C`), the bolt-family impact leaf: victim
-    /// resistance = `effect_score(victim, descriptor +0x15)` (tripled for a
-    /// non-current-actor victim, capped 90); damage = `roll_sum(1, M/7 + 1,
-    /// descriptor +0x19) + 2`, reduced by resistance percent; zero damage
-    /// reads `resists the effect!`; damage subtracts from the victim's body
-    /// current HP, and an untargeted victim acquires the caster as its target.
+    /// cb35 elemental hit (`2f51:010c` = `0x2F61C`, fully read; the reader
+    /// chain live-captured through the `1de8:2e6e` sweep): the hit line
+    /// prints FIRST (sound 0xf) — 'a %s hits you!' (`0x50e60`/`0x50e62`) for
+    /// the player, LOS-gated 'a %s hits the %s!' (`0x50e6d`) for a monster.
+    /// Victim resistance = the RAW sum of the resist-kind children (tripled
+    /// for a non-player victim, capped 90 — oracle-verified,
+    /// tools/oracle_bolt_check.py); damage = `roll_sum(1, M/7 + 1, descriptor
+    /// +0x19) + 2` (net +3 with roll_sum's base 1, oracle-verified); zero
+    /// damage reads 'you resist the effect!' (`0x50e78`) / LOS-gated
+    /// 'the %s resists the effect!' (`0x50e8f`) and still FALLS THROUGH the
+    /// whole tail: the player-only pack burn/burst (`0x2F9C3..0x2FB65`), the
+    /// death check (`0x2FB66`), the sleep wake + LOS-gated 'it wakes up....'
+    /// (`0x2FB87`, `0x50eb1`), the pain reaction (`0x2FBF2` -> `1de8:0x59`),
+    /// and the kind-0x1a CHASE-card removal (`0x2FBF9`).
     fn effect_bolt_impact(
         &mut self,
         descriptor: ActorStatusEffectTemplate,
@@ -6005,6 +6115,25 @@ impl Game {
         }
         let name = descriptor.spell_name.unwrap_or("").trim_start().to_string();
         let victim_name = self.actor_display_name(victim);
+        let (px, py) = (
+            i32::from(self.actors[self.player].x),
+            i32::from(self.actors[self.player].y),
+        );
+        let (vx, vy) = (
+            i32::from(self.actors[victim].x),
+            i32::from(self.actors[victim].y),
+        );
+        let victim_in_ray = self.line_of_sight(px, py, vx, vy);
+        let mut lines: Vec<String> = Vec::new();
+        // The announce precedes the damage (`0x2F67D` player / `0x2F72D`
+        // LOS-gated monster), with sound 0xf.
+        if victim == self.player {
+            self.queued_sound_selectors.push(0xf);
+            lines.push(format!("a {name} hits you!"));
+        } else if victim_in_ray {
+            self.queued_sound_selectors.push(0xf);
+            lines.push(format!("a {name} hits the {victim_name}!"));
+        }
         // Aggro (`0x2F7CC`): an untargeted victim turns on the caster.
         if victim != self.player && self.actors[victim].active_target_record_index.is_none() {
             self.actors[victim].active_target_record_index = Some(self.player);
@@ -6046,27 +6175,201 @@ impl Game {
         // damage = sum + 3 exactly), not the +2 originally read.
         damage += 3;
         damage -= (i32::from(damage) * i32::from(resistance) / 100) as i16;
-        if damage <= 0 {
-            // The resist variants (`0x22989`): 'you ignore it' /
-            // 'you resist the spell' player-side.
+        if damage < 0 {
+            damage = 0;
+        }
+        if damage == 0 {
+            // `0x2F8ED` / `0x2F93B`: the resist line — and the tail still
+            // runs (no early return in the original).
             if victim == self.player {
-                return if self.rng.one_to(2) == 1 {
-                    "you ignore it".to_string()
-                } else {
-                    "you resist the spell".to_string()
-                };
+                lines.push("you resist the effect!".to_string());
+            } else if victim_in_ray {
+                lines.push(format!("the {victim_name} resists the effect!"));
             }
-            return format!("the {victim_name} resists the spell");
         }
         self.actors[victim].hit_points -= damage;
+        // PLAYER-only pack burn (`0x2F9C3`): the fire kinds (`0x2F9E1`:
+        // burning 0x12, fire bolt 0x26, line of fire 0x38, sheet of fire
+        // 0x3e, fireball 0x4f) gate on one_to(100) < M, then each scroll
+        // row in the pack (group-row +5 base ptr == the scroll record
+        // `0x40ae:0x2680`) rolls one_to(100) < 0x22 — the first success is
+        // destroyed. The cold kinds (`0x2FAA6`: freeze 0x14, line of cold
+        // 0x37, sheet of cold 0x3d, cold ball 0x51) do the same over the
+        // potion rows (base `0x40ae:0x2a7f`), 'burst' (`0x50eab`).
+        if victim == self.player {
+            let kind_index = descriptor.descriptor_index;
+            if matches!(kind_index, 0x12 | 0x26 | 0x38 | 0x3e | 0x4f)
+                && (self.rng.one_to(100) as i16) < m
+            {
+                if let Some(line) = self.destroy_pack_item_of_rows(
+                    &[(1, 10), (1, 25), (1, 26), (1, 27), (1, 28), (4, 7)],
+                    "burned",
+                ) {
+                    lines.push(line);
+                }
+            }
+            if matches!(kind_index, 0x14 | 0x37 | 0x3d | 0x51)
+                && (self.rng.one_to(100) as i16) < m
+            {
+                if let Some(line) =
+                    self.destroy_pack_item_of_rows(&[(1, 14), (4, 11)], "burst")
+                {
+                    lines.push(line);
+                }
+            }
+        }
+        // Death (`0x2FB66`) checks AFTER the burn rolls.
         if self.actors[victim].hit_points < 0 {
             let death = self.resolve_actor_death(self.player, victim);
-            return append_actor_death_side_effects(
-                format!("a {name} hits the {victim_name}!"),
-                death,
-            );
+            return append_actor_death_side_effects(lines.join("  "), death);
         }
-        format!("a {name} hits the {victim_name}!")
+        // Sleep wake (`0x2FB87`): the `2f51:41f9` mode-1 wake, then the
+        // LOS-gated 'it wakes up....' (`0x50eb1`).
+        if self.actors[victim].state_flags & ACTOR_STATE_ASLEEP != 0 {
+            self.actors[victim].state_flags = (self.actors[victim].state_flags
+                | ACTOR_STATE_AWAKE)
+                & !(ACTOR_STATE_ASLEEP | 0x4);
+            if victim_in_ray {
+                lines.push("it wakes up....".to_string());
+            }
+        }
+        // The pain reaction (`0x2FBF2`).
+        let pain = self.pain_reaction(victim);
+        if !pain.is_empty() {
+            lines.push(pain);
+        }
+        // CHASE-card removal (`0x2FBF9`): a hit breaks the kind-0x1a
+        // commanded chase (find `041d:2648`, park `041d:2a22`).
+        if let Some(pos) = self.actors[victim]
+            .child_effects
+            .iter()
+            .position(|e| e.kind == 0x1a)
+        {
+            self.actors[victim].child_effects.remove(pos);
+        }
+        lines.join("  ")
+    }
+
+    /// The pack destruction leaf (`2f51:0004` = `0x2F514`): unlink the item
+    /// from the owner's chain and print 'A %s in your pack is %s'
+    /// (`0x50e48`) with the GROUP-ROW base name ('scroll'/'potion') and the
+    /// passed verb. Each candidate row rolls one_to(100) < 0x22; the first
+    /// success is destroyed and the walk stops.
+    fn destroy_pack_item_of_rows(
+        &mut self,
+        rows: &[(u8, u8)],
+        verb: &str,
+    ) -> Option<String> {
+        for index in 0..self.inventory.len() {
+            let item = &self.inventory[index];
+            if !rows.contains(&(item.kind, item.variant)) {
+                continue;
+            }
+            if (self.rng.one_to(100) as i16) < 0x22 {
+                let base_name = ITEM_GROUPS[item.kind as usize]
+                    .get(item.variant as usize)
+                    .map(|d| d.name)
+                    .unwrap_or("scroll");
+                self.inventory.remove(index);
+                return Some(format!("A {base_name} in your pack is {verb}"));
+            }
+        }
+        None
+    }
+
+    /// The pain reaction (`1de8:0x59` = `0x1DED9`, read after the live
+    /// capture placed its caller): nothing for the player; gated on the
+    /// dest-cell visibility probe (`041d:0x1128` = `0x52f8`). Subject
+    /// (`0x1DF2D`): a kind-0x43d child masks the victim as 'The Human'
+    /// (`0x4f01d`) unless the player holds a kind-0x39 child; no ray to the
+    /// victim reads 'It' (`0x4f027`); otherwise 'The ' + the monster-kind
+    /// name (`0x45D50+0x313e` table). Verb: one_to(13) into
+    /// [`PAIN_REACTION_VERBS`]; the loud rolls (1/3/6/12) emit the
+    /// wakeup-area noise (`0x1E07C`).
+    fn pain_reaction(&mut self, victim: usize) -> String {
+        if victim == self.player {
+            return String::new();
+        }
+        let (vx, vy) = (
+            i32::from(self.actors[victim].x),
+            i32::from(self.actors[victim].y),
+        );
+        if !self.player_sees_cell(vx, vy) {
+            return String::new();
+        }
+        let (px, py) = (
+            i32::from(self.actors[self.player].x),
+            i32::from(self.actors[self.player].y),
+        );
+        let subject = if self.actors[victim]
+            .child_effects
+            .iter()
+            .any(|e| e.kind == 0x43d)
+            && !self.actors[self.player]
+                .child_effects
+                .iter()
+                .any(|e| e.kind == 0x39)
+        {
+            "The Human".to_string()
+        } else if !self.line_of_sight(px, py, vx, vy) {
+            "It".to_string()
+        } else {
+            format!("The {}", self.actor_display_name(victim))
+        };
+        let roll = self.rng.one_to(13) as usize;
+        let verb = PAIN_REACTION_VERBS[roll - 1];
+        if matches!(roll, 1 | 3 | 6 | 12) {
+            self.pain_noise(victim);
+        }
+        format!("{subject}{verb}")
+    }
+
+    /// The loud-pain noise (`1de8:0x1fc` = `0x1E07C`): sound 0x10, a
+    /// kind-0x8092 'wakeup area' record (mag 15) swept from the screamer
+    /// with radius arg 12 — the sweep core (`0x20D44`) caps kind-index > 5
+    /// radii at 5, so the noise truly reaches Chebyshev 5. Per cb85 (the
+    /// decoded monster hearing): each reachable idle actor rolls
+    /// one_to(20) >= 11 to notice and wakes to hunt the acting player.
+    fn pain_noise(&mut self, source: usize) {
+        self.queued_sound_selectors.push(0x10);
+        let (sx, sy) = (
+            i32::from(self.actors[source].x),
+            i32::from(self.actors[source].y),
+        );
+        for idx in 0..self.actors.len() {
+            if idx == source || idx == self.player {
+                continue;
+            }
+            if self.actors[idx].hit_points < 0
+                || self.actors[idx].state_flags & ACTOR_STATE_INACTIVE != 0
+            {
+                continue;
+            }
+            let dx = (i32::from(self.actors[idx].x) - sx).abs();
+            let dy = (i32::from(self.actors[idx].y) - sy).abs();
+            if dx.max(dy) > 5 || !self.line_of_sight(sx, sy, i32::from(self.actors[idx].x), i32::from(self.actors[idx].y)) {
+                continue;
+            }
+            if self.actors[idx].active_target_record_index.is_none()
+                && self.rng.one_to(20) >= 11
+            {
+                let was_asleep = self.actors[idx].state_flags & ACTOR_STATE_ASLEEP != 0;
+                self.actors[idx].state_flags = (self.actors[idx].state_flags
+                    | ACTOR_STATE_AWAKE)
+                    & !(ACTOR_STATE_ASLEEP | 0x4);
+                self.actors[idx].active_target_record_index = Some(self.player);
+                if was_asleep
+                    && self.player_sees_cell(
+                        i32::from(self.actors[idx].x),
+                        i32::from(self.actors[idx].y),
+                    )
+                {
+                    let name = self.actor_display_name(idx);
+                    self.queued_status_messages
+                        .push(format!("the {name} wakes up!!"));
+                }
+            }
+        }
     }
 
     /// Dispatch a completed spell through its descriptor callback selector

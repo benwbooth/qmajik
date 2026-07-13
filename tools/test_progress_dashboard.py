@@ -18,6 +18,8 @@ class DashboardIndexTests(unittest.TestCase):
         summary = self.index.summary()
         self.assertEqual(summary["binary"]["load_image_bytes"], 341_067)
         self.assertEqual(summary["metrics"]["game_functions"], 459)
+        self.assertEqual(summary["metrics"]["explicitly_mapped_functions"], 1)
+        self.assertEqual(summary["metrics"]["unmapped_functions"], 458)
         self.assertIn("citation_ported", summary["metrics"])
         self.assertGreater(summary["metrics"]["coverage_block_entries"], 0)
         self.assertEqual(len(summary["warnings"]), 3)
@@ -67,8 +69,27 @@ class DashboardIndexTests(unittest.TestCase):
             for section in assembly_map["sections"]
             if section.get("function_address") == 0x3506D
         )
-        self.assertTrue(melee["rust_mapping_claim"])
+        self.assertFalse(melee["rust_mapping_claim"])
+        self.assertTrue(melee["rust_mapping_suggestion"])
         self.assertEqual(melee["name"], "melee_hit_attempt")
+
+    def test_only_reviewed_manifest_records_count_as_mapped(self) -> None:
+        direction = self.index.function_detail(0x04B4D)
+        assert direction is not None
+        mapping = direction["explicit_mapping"]
+        self.assertIsNotNone(mapping)
+        self.assertEqual(mapping["mapping_kind"], "decomposed")
+        self.assertEqual(mapping["coverage"], "whole original function")
+        self.assertEqual(
+            {piece["symbol"] for piece in mapping["rust"]},
+            {"Direction::from_delta", "sign", "Direction::keypad"},
+        )
+        self.assertTrue(all(piece["source"] for piece in mapping["rust"]))
+
+        parley = self.index.function_detail(0x292D2)
+        assert parley is not None
+        self.assertIsNone(parley["explicit_mapping"])
+        self.assertTrue(parley["source_mappings"])
 
     def test_static_call_graph_is_bidirectional_and_exposes_unknowns(self) -> None:
         summary = self.index.summary()["metrics"]

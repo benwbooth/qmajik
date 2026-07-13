@@ -37,7 +37,8 @@
             <div id="map-total" class="mono"></div>
           </div>
           <div class="map-legend" aria-label="Assembly map legend">
-            <span><i class="legend-swatch game-rust-cited"></i> Rust cited</span>
+            <span><i class="legend-swatch game-explicit-mapped"></i> Reviewed ASM → Rust map</span>
+            <span><i class="legend-swatch game-rust-suggested"></i> Rust citation suggestion</span>
             <span><i class="legend-swatch game-documented"></i> Documented/oracle</span>
             <span><i class="legend-swatch game-gap"></i> Citation gap</span>
             <span><i class="legend-swatch library"></i> CRT/BGI candidate</span>
@@ -60,12 +61,14 @@
         <div class="filters">
           <input id="search" type="search" placeholder="Address, name, module…" />
           <div class="filter-row">
-            <select id="status-filter" aria-label="Citation status">
-              <option value="">All citation states</option>
-              <option value="ported">Cited in Rust</option>
-              <option value="documented">Documented</option>
-              <option value="oracle-only">Oracle only</option>
-              <option value="gap">Citation gap</option>
+            <select id="status-filter" aria-label="Mapping status">
+              <option value="">All mapping states</option>
+              <option value="explicitly-mapped">Reviewed map</option>
+              <option value="not-explicitly-mapped">No reviewed map</option>
+              <option value="ported">Legacy: cited in Rust</option>
+              <option value="documented">Legacy: documented</option>
+              <option value="oracle-only">Legacy: oracle only</option>
+              <option value="gap">Legacy: citation gap</option>
             </select>
             <select id="coverage-filter" aria-label="Coverage state">
               <option value="">All coverage</option>
@@ -93,6 +96,14 @@
 
           <div id="function-summary" class="function-summary"></div>
 
+          <section class="at-a-glance" aria-labelledby="glance-title">
+            <div class="glance-heading">
+              <h3 id="glance-title">What we actually know</h3>
+              <span class="muted">Facts are kept separate from guesses.</span>
+            </div>
+            <div id="progress-checklist" class="progress-checklist"></div>
+          </section>
+
           <div class="source-grid">
             <section class="source-pane">
               <div class="source-toolbar">
@@ -101,13 +112,12 @@
               </div>
               <div id="asm-source" class="source-view asm-source" tabindex="0"></div>
             </section>
-            <section class="source-pane">
+            <section class="source-pane rust-pane">
               <div class="source-toolbar">
-                <strong>Rust mapping</strong>
-                <select id="mapping-select" aria-label="Rust mapping"></select>
+                <strong>Rust correspondence</strong>
+                <span id="rust-map-status" class="muted"></span>
               </div>
-              <div id="rust-git" class="git-strip"></div>
-              <pre id="rust-source" class="source-view rust-source" tabindex="0"></pre>
+              <div id="rust-mappings" class="mapping-list"></div>
             </section>
           </div>
 

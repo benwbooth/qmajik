@@ -55,12 +55,12 @@ function renderSummary(summary) {
 
   const m = summary.metrics;
   $("#metrics").innerHTML = [
-    metric("Original listing", "100%", `${summary.binary.load_image_bytes.toLocaleString()} load-image bytes`, 100),
-    metric("Game candidates", m.game_functions, "heuristic function census"),
-    metric("Semantic symbols", `${m.semantic_symbols_percent}%`, `${m.semantic_symbols}/${m.game_functions} ledger rows`, m.semantic_symbols_percent),
-    metric("Cited in Rust", `${m.citation_ported_percent}%`, `${m.citation_ported}/${m.game_functions}; citation proxy`, m.citation_ported_percent),
-    metric("Dynamically reached", `${m.coverage_hit_percent}%`, `${m.coverage_hit_functions}/${m.game_functions} candidate functions`, m.coverage_hit_percent),
-    metric("Citation gaps", m.citation_gaps, `${m.coverage_block_entries} covered block entries`),
+    metric("Binary bytes listed", "100%", `${summary.binary.load_image_bytes.toLocaleString()} bytes; classification still incomplete`, 100),
+    metric("Possible functions", m.game_functions, "heuristic boundaries, not proven functions"),
+    metric("Named", `${m.semantic_symbols_percent}%`, `${m.semantic_symbols}/${m.game_functions} have semantic ledger names`, m.semantic_symbols_percent),
+    metric("Explicit port map", `${m.explicitly_mapped_percent}%`, `${m.explicitly_mapped_functions}/${m.game_functions} reviewed ASM → Rust records`, m.explicitly_mapped_percent),
+    metric("Seen running", `${m.coverage_hit_percent}%`, `${m.coverage_hit_functions}/${m.game_functions} in captured original runs`, m.coverage_hit_percent),
+    metric("No reviewed map", m.unmapped_functions, "may still have unreviewed Rust suggestions"),
   ].join("");
   $("#warnings").textContent = `Metric caveats: ${summary.warnings.join("  •  ")}`;
 }
@@ -90,7 +90,7 @@ function inspectMapSection(section) {
       <dt>Status</dt><dd>${escapeHtml(section.status)}</dd>
       <dt>Module</dt><dd>${escapeHtml(section.module)}</dd>
       <dt>Coverage</dt><dd>${section.coverage_hit ? "captured execution" : "no captured execution"}</dd>
-      <dt>Rust link</dt><dd>${section.rust_mapping_claim ? "claimed by ledger/citation" : "none recorded"}</dd>
+      <dt>Port map</dt><dd>${section.rust_mapping_claim ? "reviewed ASM → Rust record" : section.rust_mapping_suggestion ? "suggestion only; not counted" : "none recorded"}</dd>
     </dl>
     ${canOpen ? `<button id="map-open-section" class="map-open-button" type="button">Open ASM ↔ Rust comparison</button>` : `<p class="warning-text">This span has no function-level Rust mapping yet.</p>`}`;
   if (canOpen) {
@@ -156,7 +156,7 @@ function renderFunctionList() {
       <span class="mono">${escapeHtml(fn.flat_hex)}</span>
       <span class="function-name">
         <strong>${escapeHtml(fn.semantic_name)}</strong>
-        <span>${escapeHtml(fn.module)} · ${escapeHtml(fn.citation_status)} · ${fn.size}B</span>
+        <span>${escapeHtml(fn.module)} · ${fn.explicitly_mapped ? "reviewed map" : "no reviewed map"} · ${fn.size}B</span>
       </span>
     </button>`).join("");
 
@@ -227,37 +227,88 @@ function highlightRustLine(line) {
   return rendered + (comment ? `<span class="rust-comment">${escapeHtml(comment)}</span>` : "");
 }
 
-function renderMapping(index) {
-  const mappings = state.detail.source_mappings;
-  const mapping = mappings[index];
-  if (!mapping) {
-    $("#rust-source").textContent = "No Rust symbol mapping was found.\n\nThis is not proof that the behavior is absent; the current mapper uses semantic names and address citations.";
-    $("#rust-git").textContent = "No source mapping";
-    return;
-  }
-  $("#rust-source").innerHTML = mapping.source.split("\n").map(highlightRustLine).join("\n");
+function mappingCard(mapping, kind) {
   const git = mapping.git;
-  $("#rust-git").innerHTML = [
-    `<span class="mono">${escapeHtml(mapping.path)}:${mapping.line}</span>`,
-    `<span>${escapeHtml(mapping.symbol)}</span>`,
-    git.commit_short ? `<span>${escapeHtml(git.commit_short)} ${escapeHtml(git.subject)}</span>` : "",
-    git.dirty ? `<span class="danger-text">modified</span>` : "",
-  ].filter(Boolean).join(" · ");
+  const source = mapping.source_missing
+    ? `<div class="mapping-missing">The manifest symbol could not be resolved in the current source tree.</div>`
+    : `<pre class="mapping-source rust-source" tabindex="0">${mapping.source.split("\n").map(highlightRustLine).join("\n")}</pre>`;
+  return `<article class="mapping-card ${kind}">
+    <div class="mapping-card-heading">
+      <div>
+        <strong>${escapeHtml(mapping.display_symbol || mapping.symbol)}</strong>
+        <span class="mapping-relationship">${escapeHtml(mapping.relationship || "possible related code")}</span>
+      </div>
+      <span class="mapping-kind">${kind === "reviewed" ? "REVIEWED LINK" : "SUGGESTION"}</span>
+    </div>
+    <div class="git-strip">${[
+      `<span class="mono">${escapeHtml(mapping.path)}:${mapping.line || "?"}</span>`,
+      mapping.line_count ? `<span>${mapping.line_count} lines</span>` : "",
+      git && git.commit_short ? `<span>${escapeHtml(git.commit_short)} ${escapeHtml(git.subject)}</span>` : "",
+      git && git.dirty ? `<span class="danger-text">modified</span>` : "",
+    ].filter(Boolean).join(" · ")}</div>
+    ${source}
+  </article>`;
 }
 
 function renderMappings(detail) {
-  const select = $("#mapping-select");
-  if (!detail.source_mappings.length) {
-    select.innerHTML = `<option>No mapping found</option>`;
-    select.disabled = true;
+  const explicit = detail.explicit_mapping;
+  const reviewed = explicit ? explicit.rust : [];
+  const reviewedKeys = new Set(reviewed.map((mapping) => `${mapping.path}:${(mapping.display_symbol || mapping.symbol).split("::").at(-1)}`));
+  const productionSuggestions = detail.source_mappings.filter((mapping) =>
+    !mapping.is_test && !reviewedKeys.has(`${mapping.path}:${mapping.symbol}`)
+  );
+  const testSuggestions = detail.source_mappings.filter((mapping) => mapping.is_test);
+  const sections = [];
+
+  if (explicit) {
+    $("#rust-map-status").textContent = `${reviewed.length} reviewed Rust piece${reviewed.length === 1 ? "" : "s"}`;
+    sections.push(`<section class="mapping-group reviewed-group">
+      <div class="mapping-explanation">
+        <strong>One original function → ${reviewed.length} reviewed Rust piece${reviewed.length === 1 ? "" : "s"}</strong>
+        <span>${escapeHtml(explicit.mapping_kind)} · ${escapeHtml(explicit.coverage)} · ${escapeHtml(explicit.status)}</span>
+        <p>${escapeHtml(explicit.notes)}</p>
+      </div>
+      ${reviewed.map((mapping) => mappingCard(mapping, "reviewed")).join("")}
+    </section>`);
   } else {
-    select.disabled = false;
-    select.innerHTML = detail.source_mappings.map((mapping, index) =>
-      `<option value="${index}">${escapeHtml(mapping.path)}:${mapping.line} — ${escapeHtml(mapping.symbol)}</option>`
-    ).join("");
+    $("#rust-map-status").textContent = "no reviewed mapping";
+    sections.push(`<div class="no-reviewed-map">
+      <strong>No audited ASM → Rust mapping exists for this function.</strong>
+      <span>The code below is search output. It does not count as ported and may be incomplete or unrelated.</span>
+    </div>`);
   }
-  select.onchange = () => renderMapping(Number(select.value));
-  renderMapping(0);
+
+  if (productionSuggestions.length) {
+    sections.push(`<section class="mapping-group suggestion-group">
+      <div class="mapping-explanation">
+        <strong>Suggestions to investigate (${productionSuggestions.length})</strong>
+        <span>Found from names, modules, notes, or address comments. These are not progress.</span>
+      </div>
+      ${productionSuggestions.map((mapping) => mappingCard(mapping, "suggested")).join("")}
+    </section>`);
+  } else if (!explicit) {
+    sections.push(`<div class="no-suggestions">No related production Rust functions were suggested either.</div>`);
+  }
+  if (testSuggestions.length) {
+    sections.push(`<div class="test-suggestion-note">${testSuggestions.length} test-only search result${testSuggestions.length === 1 ? "" : "s"} hidden from the implementation list.</div>`);
+  }
+  $("#rust-mappings").innerHTML = sections.join("");
+}
+
+function renderProgressChecklist(detail) {
+  const explicit = detail.explicit_mapping;
+  const item = (stateName, title, text) => `<div class="progress-fact ${stateName}">
+    <span class="fact-icon">${stateName === "yes" ? "✓" : stateName === "no" ? "×" : "?"}</span>
+    <span><strong>${escapeHtml(title)}</strong><small>${escapeHtml(text)}</small></span>
+  </div>`;
+  $("#progress-checklist").innerHTML = [
+    item("yes", "Original span located", `${detail.size} bytes, ${detail.assembly_instruction_count} decoded rows; boundary is heuristic`),
+    item(detail.semantic_name.startsWith("sub_") ? "unknown" : "yes", "Meaning named", detail.semantic_name.startsWith("sub_") ? "No semantic name yet" : `${detail.semantic_name} in the legacy semantic ledger`),
+    item(explicit ? "yes" : "no", "ASM → Rust map reviewed", explicit ? `${explicit.mapping_kind}: ${explicit.rust.length} Rust piece(s)` : "No explicit correspondence record"),
+    item(detail.coverage_hit ? "yes" : "no", "Seen in original execution", detail.coverage_hit ? `${detail.coverage_scenarios.length} captured scenario(s)` : "No captured scenario entered this span"),
+    item("unknown", "Behavior equivalence proved", "Not tracked yet; a mapping record is not proof"),
+    item("unknown", "Used by playable Rust game", "Runtime integration is not tracked yet"),
+  ].join("");
 }
 
 function graphLabel(node) {
@@ -340,7 +391,7 @@ function renderDetail(detail) {
     badge(detail.citation_status, statusClass(detail)),
     detail.port_depth ? badge(`depth: ${detail.port_depth}`, detail.port_depth === "full" ? "purple" : "yellow") : "",
     badge(detail.coverage_hit ? "executed" : "dark", detail.coverage_hit ? "green" : "yellow"),
-    detail.source_mappings.length ? badge(`${detail.source_mappings.length} Rust mapping${detail.source_mappings.length === 1 ? "" : "s"}`, "purple") : badge("unmapped", "red"),
+    detail.explicit_mapping ? badge("reviewed port map", "purple") : badge("no reviewed map", "red"),
   ].join("");
   $("#function-summary").innerHTML = [
     `<span><strong>Module:</strong> ${escapeHtml(detail.module)}</span>`,
@@ -349,6 +400,7 @@ function renderDetail(detail) {
     `<span><strong>Ledger:</strong> ${escapeHtml(detail.port_status || "unmapped")}</span>`,
     detail.notes ? `<span><strong>Notes:</strong> ${escapeHtml(detail.notes)}</span>` : "",
   ].join("");
+  renderProgressChecklist(detail);
   renderAsm(detail);
   renderMappings(detail);
   renderCallGraph(detail);
