@@ -6161,9 +6161,13 @@ impl Game {
                 }
             }
             89 => {
-                // cb89 (`0x23956`): the sensitivity — 'you are
-                // sensitive to %s'.
-                "you are sensitive to magic".to_string()
+                // cb89 (`0x23956`): the sensitivity — 'you are sensitive
+                // to %s' (`0x4f53a`) with the template's adjective (die =
+                // the descriptor index, the cb139 pattern).
+                let name = actor_status_effect_template_by_descriptor_index(die)
+                    .and_then(|t| t.status_name)
+                    .unwrap_or("magic");
+                format!("you are sensitive to {name}")
             }
             90 => {
                 // cb90 (`0x23814`): the detection — 'You detect the %s %s'.
