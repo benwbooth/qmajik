@@ -6338,8 +6338,12 @@ impl Game {
             }
             139 => {
                 // cb139 (`0x22b22`): the generic status tick — 'you are
-                // still %s' (the named-status template).
-                "you are still afflicted".to_string()
+                // still %s' (`0x4f30e`) with the template's own adjective
+                // (die carries the descriptor index).
+                let name = actor_status_effect_template_by_descriptor_index(die)
+                    .and_then(|t| t.status_name)
+                    .unwrap_or("afflicted");
+                format!("you are still {name}")
             }
             2 => {
                 // cb2 (`0x22631`, verified firing): the curse status.
