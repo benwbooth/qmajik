@@ -6792,10 +6792,6 @@ impl Game {
         // A null descriptor message stays silent.
         let name = template.status_name?;
         if actor_index == self.player {
-            if extended_existing {
-                // `0x4f30e`: re-applying an ACTIVE status deepens it.
-                return Some(format!("you are still {name}"));
-            }
             Some(format!("{STATUS_APPLIED_TO_YOU_PREFIX}{name}"))
         } else if self.actor_visible_to_player(actor_index) {
             let monster = self.actor_display_name(actor_index);
