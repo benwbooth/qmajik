@@ -20,7 +20,7 @@ mod bus;
 mod cpu;
 
 pub use bus::{Bus, FlatBus};
-pub use cpu::{Cpu, StepError};
+pub use cpu::{CallEvent, Cpu, StepError};
 
 /// Segment register, in Intel `sreg` encoding order.
 ///

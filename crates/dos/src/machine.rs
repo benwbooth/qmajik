@@ -117,6 +117,13 @@ pub struct Machine {
     pub instructions: u64,
     /// Instructions left before the next timer tick.
     until_next_tick: u64,
+    /// Hold the clock still.
+    ///
+    /// Comparing two implementations of a call means executing one of them
+    /// twice over, which would otherwise let the timer advance during the
+    /// measurement and show up as the two disagreeing about the BIOS tick
+    /// counter. Freezing it puts both runs at the same instant.
+    pub timer_frozen: bool,
 }
 
 impl Machine {
@@ -169,6 +176,7 @@ impl Machine {
             palette_calls: Vec::new(),
             instructions: 0,
             until_next_tick: INSTRUCTIONS_PER_TICK,
+            timer_frozen: false,
         })
     }
 
@@ -201,10 +209,12 @@ impl Machine {
         // Several ports report values derived from elapsed time, so the bus
         // needs to see the same clock the machine runs on.
         self.mem.instructions = self.instructions;
-        self.until_next_tick -= 1;
-        if self.until_next_tick == 0 {
-            self.until_next_tick = INSTRUCTIONS_PER_TICK;
-            self.advance_timer_tick();
+        if !self.timer_frozen {
+            self.until_next_tick -= 1;
+            if self.until_next_tick == 0 {
+                self.until_next_tick = INSTRUCTIONS_PER_TICK;
+                self.advance_timer_tick();
+            }
         }
 
         match self.cpu.step(&mut self.mem) {

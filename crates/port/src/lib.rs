@@ -1,0 +1,55 @@
+//! The Rust port of the original program.
+//!
+//! This crate depends on neither the interpreter nor the DOS layer, which is
+//! what stops segmented addressing reaching game logic: the types simply are
+//! not in scope. Functions here take and return ordinary Rust values, and the
+//! shim that adapts them to the original's register and stack conventions
+//! lives with the machine, not here.
+
+pub mod turbo_c;
+
+/// Which ported function a hook refers to.
+///
+/// An enum rather than a function pointer because the adapting shim needs to
+/// know each function's signature, and that lives in the layer that
+/// understands registers.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum PortId {
+    LongMultiply,
+    Random,
+}
+
+/// A ported function, tied to the original it replaces.
+///
+/// The address is the identity: names are ours and can change, but the offset
+/// is a fact about the binary, checked against its hash before any of this is
+/// installed.
+#[derive(Clone, Copy, Debug)]
+pub struct PortedFunction {
+    pub name: &'static str,
+    /// Offset within the program's load image.
+    pub image_offset: u32,
+    /// Whether the original is entered by a far call, which decides how it
+    /// returns and where any stack arguments sit.
+    pub far: bool,
+    pub id: PortId,
+}
+
+/// Every function that has been ported.
+///
+/// A hook cannot exist without an entry here, so a ported function cannot end
+/// up unreachable -- which is exactly what happened to the previous attempt.
+pub const PORTED: &[PortedFunction] = &[
+    PortedFunction {
+        name: "long_multiply",
+        image_offset: 0x0_3F66,
+        far: true,
+        id: PortId::LongMultiply,
+    },
+    PortedFunction {
+        name: "next_random",
+        image_offset: 0x3_F00E,
+        far: true,
+        id: PortId::Random,
+    },
+];

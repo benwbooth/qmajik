@@ -47,6 +47,13 @@ pub struct Memory {
     /// Diagnostic: record reads from the ROM segment.
     pub watch_rom_reads: bool,
     pub rom_reads: Vec<u32>,
+    /// Records every RAM write as (address, previous, new) while running a
+    /// call that is going to be rewound.
+    journal: Option<Vec<(u32, u8, u8)>>,
+    /// Whether display memory was written since journalling began. Those
+    /// writes go through the adapter's latches rather than RAM, so they cannot
+    /// be rewound and a comparison that ignored them would be worthless.
+    pub touched_video: bool,
     /// Timer channel 2 drives the speaker. Its divisor arrives one byte at a
     /// time, low then high.
     pit_channel2: u16,
@@ -72,18 +79,50 @@ impl Memory {
             ega: Ega::new(),
             watch_rom_reads: std::env::var_os("QMAJIK_WATCH_ROM").is_some(),
             rom_reads: Vec::new(),
+            journal: None,
+            touched_video: false,
             pit_channel2: 0,
             pit_high_byte_next: false,
         }
     }
 
+    /// The single place RAM is modified, so journalling cannot be bypassed.
+    fn store(&mut self, at: u32, value: u8) {
+        let at = (at as usize) & (MEM_SIZE - 1);
+        if let Some(journal) = &mut self.journal {
+            journal.push((at as u32, self.ram[at], value));
+        }
+        self.ram[at] = value;
+    }
+
     pub fn write_bytes(&mut self, at: u32, bytes: &[u8]) {
-        let at = at as usize;
-        self.ram[at..at + bytes.len()].copy_from_slice(bytes);
+        for (i, byte) in bytes.iter().enumerate() {
+            self.store(at + i as u32, *byte);
+        }
     }
 
     pub fn read16(&self, at: u32) -> u16 {
         u16::from_le_bytes([self.ram[at as usize], self.ram[at as usize + 1]])
+    }
+
+    /// Begin recording writes so they can be undone.
+    pub fn begin_journal(&mut self) {
+        self.journal = Some(Vec::new());
+        self.touched_video = false;
+    }
+
+    pub fn take_journal(&mut self) -> Vec<(u32, u8, u8)> {
+        self.journal.take().unwrap_or_default()
+    }
+
+    /// Undo a recorded run, restoring the values that were there before.
+    ///
+    /// Replayed backwards so an address written more than once ends up with
+    /// its earliest value.
+    pub fn rollback(&mut self, journal: &[(u32, u8, u8)]) {
+        for (at, previous, _) in journal.iter().rev() {
+            self.ram[*at as usize] = *previous;
+        }
     }
 
     /// Start recording adapter operations, for tracing one drawing sequence.
@@ -98,7 +137,8 @@ impl Memory {
     }
 
     pub fn write16(&mut self, at: u32, v: u16) {
-        self.ram[at as usize..at as usize + 2].copy_from_slice(&v.to_le_bytes());
+        self.store(at, v as u8);
+        self.store(at + 1, (v >> 8) as u8);
     }
 
     /// The tone the speaker is currently set to, in hertz.
@@ -138,10 +178,11 @@ impl Bus for Memory {
 
     fn write8(&mut self, addr: u32, val: u8) {
         if (video::VIDEO_BASE..video::VIDEO_END).contains(&addr) {
+            self.touched_video = true;
             self.ega.write((addr - video::VIDEO_BASE) as usize, val);
             return;
         }
-        self.ram[(addr as usize) & (MEM_SIZE - 1)] = val;
+        self.store(addr, val);
     }
 
     fn in8(&mut self, port: u16) -> u8 {

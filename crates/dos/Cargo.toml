@@ -7,8 +7,10 @@ license.workspace = true
 description = "The DOS machine around the interpreter: MZ loader, PSP/BDA/IVT, INT shims, virtual clock and disk."
 
 [dependencies]
+port = { path = "../port" }
 video = { path = "../video" }
 x86 = { path = "../x86" }
 
 [dev-dependencies]
+port = { path = "../port" }
 video = { path = "../video" }

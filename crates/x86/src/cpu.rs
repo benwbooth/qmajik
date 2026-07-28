@@ -80,6 +80,18 @@ impl std::fmt::Display for StepError {
 
 impl std::error::Error for StepError {}
 
+/// A call the program made, recorded for analysis.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub struct CallEvent {
+    /// Entry point of the callee.
+    pub target: (u16, u16),
+    /// Where it was called from.
+    pub from: (u16, u16),
+    /// Far calls stack a segment as well as an offset, which changes where a
+    /// hooked implementation finds its arguments.
+    pub far: bool,
+}
+
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub struct Cpu {
     pub gpr: [u16; 8],
@@ -88,6 +100,10 @@ pub struct Cpu {
     pub flags: u16,
     /// Set by HLT. Only an interrupt clears it.
     pub halted: bool,
+    /// Diagnostic: record every call made. Off by default; it costs a push
+    /// per call and unbounded memory.
+    pub log_calls: bool,
+    pub calls: Vec<CallEvent>,
 }
 
 impl Default for Cpu {
@@ -104,6 +120,8 @@ impl Cpu {
             ip: 0,
             flags: normalize_flags(0),
             halted: false,
+            log_calls: false,
+            calls: Vec::new(),
         }
     }
 
@@ -568,6 +586,7 @@ impl Cpu {
                 self.push16(bus, cs);
                 let ip = self.ip;
                 self.push16(bus, ip);
+                self.record_call((seg, off), (cs, entry_ip), true);
                 self.seg[CS] = seg;
                 self.ip = off;
             }
@@ -803,6 +822,8 @@ impl Cpu {
                 let ip = self.ip;
                 self.push16(bus, ip);
                 self.ip = self.ip.wrapping_add(disp);
+                let (cs, target) = (self.seg[CS], self.ip);
+                self.record_call((cs, target), (cs, entry_ip), false);
             }
             0xE9 => {
                 let disp = self.fetch16(bus);
@@ -857,6 +878,8 @@ impl Cpu {
                         let target = self.read_loc(bus, w, loc) as u16;
                         let ip = self.ip;
                         self.push16(bus, ip);
+                        let cs = self.seg[CS];
+                        self.record_call((cs, target), (cs, entry_ip), false);
                         self.ip = target;
                     }
                     3 if w == W::W => {
@@ -867,6 +890,7 @@ impl Cpu {
                             self.push16(bus, cs);
                             let ip = self.ip;
                             self.push16(bus, ip);
+                            self.record_call((seg, off), (cs, entry_ip), true);
                             self.seg[CS] = seg;
                             self.ip = off;
                         }
@@ -908,6 +932,12 @@ impl Cpu {
     }
 
     // ---- helpers ----------------------------------------------------------
+
+    fn record_call(&mut self, target: (u16, u16), from: (u16, u16), far: bool) {
+        if self.log_calls {
+            self.calls.push(CallEvent { target, from, far });
+        }
+    }
 
     fn push_seg<B: Bus>(&mut self, bus: &mut B, s: usize) {
         let v = self.seg[s];
