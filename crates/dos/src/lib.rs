@@ -19,6 +19,7 @@ pub use mz::{load, LoadedImage, MzError, MzHeader};
 pub mod dosapi;
 pub mod machine;
 pub mod memory;
+pub mod rom_font;
 
 pub use machine::{Machine, Stop};
 pub use memory::Memory;

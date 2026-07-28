@@ -44,6 +44,9 @@ pub struct Memory {
     port_61: u8,
     /// The display adapter. Memory at A000 belongs to it, not to RAM.
     pub ega: Ega,
+    /// Diagnostic: record reads from the ROM segment.
+    pub watch_rom_reads: bool,
+    pub rom_reads: Vec<u32>,
     /// Timer channel 2 drives the speaker. Its divisor arrives one byte at a
     /// time, low then high.
     pit_channel2: u16,
@@ -67,6 +70,8 @@ impl Memory {
             instructions: 0,
             port_61: 0,
             ega: Ega::new(),
+            watch_rom_reads: std::env::var_os("QMAJIK_WATCH_ROM").is_some(),
+            rom_reads: Vec::new(),
             pit_channel2: 0,
             pit_high_byte_next: false,
         }
@@ -118,6 +123,11 @@ impl Default for Memory {
 
 impl Bus for Memory {
     fn read8(&mut self, addr: u32) -> u8 {
+        // Diagnostic: note reads from the ROM area, to find where a program
+        // expects the character generator to live.
+        if self.watch_rom_reads && addr >= 0xF_0000 {
+            self.rom_reads.push(addr);
+        }
         // Display memory is not RAM: reading it also loads the adapter's
         // latches, which is the side effect nearly all drawing depends on.
         if (video::VIDEO_BASE..video::VIDEO_END).contains(&addr) {

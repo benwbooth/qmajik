@@ -42,12 +42,14 @@ const TEXT_ROWS: u16 = 25;
 const TEXT_COLUMNS: u16 = 80;
 /// Colour text pages live here; monochrome would be B000.
 const TEXT_BUFFER_SEGMENT: u16 = 0xB800;
-const FONT_BYTES_PER_CHARACTER: u16 = 8;
 /// Where a real BIOS keeps its 8x8 character generator. Nothing reads the
 /// bitmaps yet -- see the AH=11h handler.
-/// Far enough below the top of the segment that the table itself fits.
-const FONT_TABLE_OFFSET: u16 = 0xE000;
-const FONT_TABLE_BYTES: usize = 2048;
+/// Where a PC BIOS keeps its 8x8 character generator.
+///
+/// This is not merely where we choose to answer AH=11h from: the game reads
+/// glyphs out of the ROM area directly, without asking, so the bitmaps must be
+/// at the address hardware would have put them.
+const FONT_TABLE_OFFSET: u16 = 0xFA6E;
 
 /// Why the machine stopped.
 #[derive(Debug)]
@@ -128,16 +130,7 @@ impl Machine {
 
         mem.write_bytes(x86::linear(image_segment, 0), &loaded.image);
 
-        // Diagnostic: a solid block in place of the ROM character generator.
-        // If glyphs that are currently missing turn into blocks, the game is
-        // reading this table and it needs real bitmaps.
-        if std::env::var_os("QMAJIK_FONT_PROBE").is_some() {
-            let at = x86::linear(SHIM_SEGMENT, FONT_TABLE_OFFSET) as usize;
-            for byte in mem.ram[at..at + FONT_TABLE_BYTES].iter_mut() {
-                *byte = 0xFF;
-            }
-        }
-
+        install_rom_font(&mut mem);
         install_interrupt_table(&mut mem);
         install_bios_data_area(&mut mem);
         install_environment(&mut mem);
@@ -521,7 +514,11 @@ impl Machine {
                     // Set one palette register: BL selects it, BH is the value.
                     0x00 => {
                         let index = (bx & 0x0F) as usize;
-                        self.mem.ega.palette[index] = (bx >> 8) as u8 & 0x3F;
+                        let value = (bx >> 8) as u8 & 0x3F;
+                        if std::env::var_os("QMAJIK_TRACE_PALETTE").is_some() {
+                            eprintln!("@{} palette[{index}] = {value:02X}", self.instructions);
+                        }
+                        self.mem.ega.palette[index] = value;
                     }
                     // Set the border colour, which we do not draw.
                     0x01 => {}
@@ -583,7 +580,7 @@ impl Machine {
             // valid; if text ever renders blank, this is where the actual
             // bitmaps would need to go.
             0x11 if self.al() == 0x30 => {
-                self.cpu.gpr[x86_reg::CX] = FONT_BYTES_PER_CHARACTER;
+                self.cpu.gpr[x86_reg::CX] = crate::rom_font::GLYPH_BYTES as u16;
                 let rows_minus_one = TEXT_ROWS - 1;
                 self.cpu.gpr[x86_reg::DX] = (self.cpu.gpr[x86_reg::DX] & 0xFF00) | rows_minus_one;
                 self.cpu.seg[x86_seg::ES] = SHIM_SEGMENT;
@@ -995,6 +992,14 @@ impl Machine {
 
 /// Point every vector at our shim segment, with the vector number as offset so
 /// the handler can tell which one it is.
+/// Put the 8x8 character generator where a BIOS would keep it.
+fn install_rom_font(mem: &mut Memory) {
+    mem.write_bytes(
+        x86::linear(SHIM_SEGMENT, FONT_TABLE_OFFSET),
+        &crate::rom_font::ROM_FONT_8X8,
+    );
+}
+
 fn install_interrupt_table(mem: &mut Memory) {
     for vector in 0u32..256 {
         mem.write16(vector * 4, vector as u16);

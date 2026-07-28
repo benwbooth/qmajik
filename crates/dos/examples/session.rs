@@ -75,6 +75,62 @@ fn main() {
 }
 
 fn save(machine: &dos::Machine, out: &std::path::Path, label: &str) -> usize {
+    if std::env::var_os("QMAJIK_WATCH_ROM").is_some() && label.ends_with("menu") {
+        let reads = &machine.mem.rom_reads;
+        if reads.is_empty() {
+            eprintln!("  no ROM reads");
+        } else {
+            let lo = reads.iter().min().unwrap();
+            let hi = reads.iter().max().unwrap();
+            let distinct: std::collections::BTreeSet<_> = reads.iter().collect();
+            eprintln!(
+                "  ROM reads: {} total, {} distinct, range {lo:05X}..{hi:05X}",
+                reads.len(),
+                distinct.len()
+            );
+            // Group the reads into eight-byte glyph slots relative to the
+            // conventional character-generator base, and report which
+            // characters they correspond to.
+            const BASE: u32 = 0xF_FA6E;
+            let mut chars: std::collections::BTreeSet<u32> = Default::default();
+            for a in &distinct {
+                if **a >= BASE {
+                    chars.insert((**a - BASE) / 8);
+                }
+            }
+            let listed: Vec<String> = chars
+                .iter()
+                .take(24)
+                .map(|c| {
+                    let ch = char::from_u32(*c).filter(|c| c.is_ascii_graphic());
+                    match ch {
+                        Some(ch) => format!("{c:02X}'{ch}'"),
+                        None => format!("{c:02X}"),
+                    }
+                })
+                .collect();
+            eprintln!("  glyph slots relative to FFA6E: {}", listed.join(" "));
+        }
+    }
+    if std::env::var_os("QMAJIK_DUMP_TEXT").is_some() && label.ends_with("menu") {
+        // Print the colour indices around the start of the "(s)tart" line, as
+        // characters, so a glyph drawn in an invisible colour is still visible
+        // here.
+        let pixels = machine.mem.ega.to_indexed(WIDTH, HEIGHT);
+        for y in 44..60 {
+            let row: String = (0..48)
+                .map(|x| {
+                    let v = pixels[y * WIDTH + x];
+                    if v == 0 {
+                        '.'
+                    } else {
+                        std::char::from_digit(v as u32, 16).unwrap()
+                    }
+                })
+                .collect();
+            eprintln!("  y{y:3} {row}");
+        }
+    }
     if std::env::var_os("QMAJIK_TRACE_PLANES").is_some() && label.ends_with("move-k") {
         // How much data actually landed in each plane. A colour that should be
         // white needs bits in all four; only plane 0 populated means the other
