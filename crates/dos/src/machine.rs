@@ -26,12 +26,15 @@ const ENV_SEGMENT: u16 = 0x0700;
 
 const BDA_SEGMENT: u16 = 0x0040;
 
-/// Instructions between timer ticks.
+/// Instructions between timer ticks on the machine being imitated.
 ///
 /// A 4.77 MHz 8088 averages roughly ten cycles an instruction and the timer
-/// fires 18.2 times a second, which lands near here. The value sets the game's
-/// apparent speed, since its delays are all measured against this clock.
-const INSTRUCTIONS_PER_TICK: u64 = 26_000;
+/// fires 18.2 times a second, which lands near here.
+///
+/// Running the interpreter faster than a real 8088 has to scale this with it,
+/// or the clock speeds up too and every timed effect -- sound durations, the
+/// blinking tile, magic animations -- runs short. See `Machine::instructions_per_tick`.
+pub const INSTRUCTIONS_PER_TICK: u64 = 26_000;
 
 /// Text rows in the 80x25 modes the game starts in.
 /// The BIOS keyboard ring buffer, as offsets within the BIOS data area.
@@ -151,6 +154,15 @@ pub struct Machine {
     pub instructions: u64,
     /// Instructions left before the next timer tick.
     until_next_tick: u64,
+    /// Instructions the machine charges for one timer tick.
+    ///
+    /// Deriving the clock from the instruction count keeps a run reproducible
+    /// on any host, but it ties the two rates together: execute instructions
+    /// faster and the clock runs fast as well. A driver that runs the CPU
+    /// quicker than a real 8088 -- to stop a turn-based game feeling sluggish
+    /// -- raises this by the same factor, which keeps the timer at its real
+    /// 18.2 Hz while the game still thinks and draws quickly.
+    pub instructions_per_tick: u64,
     /// Whether ported functions run, and whether they are checked.
     pub port_mode: PortMode,
     pub port_log: PortLog,
@@ -226,6 +238,7 @@ impl Machine {
             palette_calls: Vec::new(),
             instructions: 0,
             until_next_tick: INSTRUCTIONS_PER_TICK,
+            instructions_per_tick: INSTRUCTIONS_PER_TICK,
             timer_frozen: false,
             port_mode: PortMode::default(),
             port_log: PortLog::default(),
@@ -307,7 +320,7 @@ impl Machine {
         if !self.timer_frozen {
             self.until_next_tick -= 1;
             if self.until_next_tick == 0 {
-                self.until_next_tick = INSTRUCTIONS_PER_TICK;
+                self.until_next_tick = self.instructions_per_tick;
                 self.advance_timer_tick();
             }
         }
@@ -330,7 +343,7 @@ impl Machine {
             }
             self.until_next_tick -= 1;
             if self.until_next_tick == 0 {
-                self.until_next_tick = INSTRUCTIONS_PER_TICK;
+                self.until_next_tick = self.instructions_per_tick;
                 self.advance_timer_tick();
             }
         }
@@ -420,7 +433,7 @@ impl Machine {
     /// timer ticks 18.2 times a second, which lands near 26,000 instructions
     /// per tick.
     fn ticks(&self) -> u32 {
-        (self.instructions / INSTRUCTIONS_PER_TICK) as u32
+        (self.instructions / self.instructions_per_tick) as u32
     }
 
     fn int1a(&mut self) -> Option<Stop> {

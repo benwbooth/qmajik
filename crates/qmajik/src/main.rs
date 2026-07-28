@@ -23,9 +23,13 @@ const WINDOW_HEIGHT: u32 = 960;
 /// measured against the timer, so this sets how fast it actually plays.
 const INSTRUCTIONS_PER_SECOND: u64 = 477_000;
 
-/// A period 8088 is authentic but plays sluggishly. The game's delays are all
-/// measured against the timer, so running the clock faster is what makes it
-/// feel right; override with QMAJIK_SPEED.
+/// A period 8088 is authentic but plays sluggishly, so the interpreter runs
+/// this many times faster; override with QMAJIK_SPEED.
+///
+/// Only the thinking and drawing speed up. The timer tick is scaled by the
+/// same factor so it still fires 18.2 times a real second, which is what keeps
+/// sound effects, the blinking tile and magic animations playing at the pace
+/// they were written for.
 const DEFAULT_SPEED: u64 = 4;
 
 /// How often within a frame the speaker is resampled.
@@ -86,6 +90,8 @@ fn main() {
         .and_then(|v| v.parse().ok())
         .unwrap_or(DEFAULT_SPEED);
     let per_frame = INSTRUCTIONS_PER_SECOND * speed / FRAMES_PER_SECOND;
+    // Run the CPU faster without running the clock faster with it.
+    machine.instructions_per_tick = dos::INSTRUCTIONS_PER_TICK * speed;
     let frame_time = Duration::from_nanos(1_000_000_000 / FRAMES_PER_SECOND);
 
     let mut host = match host::Host::new(

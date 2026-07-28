@@ -22,5 +22,5 @@ pub mod machine;
 pub mod memory;
 pub mod rom_font;
 
-pub use machine::{Machine, PortLog, PortMode, Stop};
+pub use machine::{Machine, PortLog, PortMode, Stop, INSTRUCTIONS_PER_TICK};
 pub use memory::Memory;
