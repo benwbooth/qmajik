@@ -128,13 +128,17 @@ def far_immediate(insn):
 
 
 def near_target(insn):
+    """A branch or call target given as a plain address.
+
+    Small targets are rendered without an 0x prefix, so requiring one silently
+    turned `call 3` into an unresolved indirect call. Anything with brackets or
+    a register name simply fails to parse, which is the wanted answer.
+    """
     op = insn.op_str.strip()
-    if op.startswith("0x"):
-        try:
-            return int(op, 16)
-        except ValueError:
-            return None
-    return None
+    try:
+        return int(op, 0)
+    except ValueError:
+        return None
 
 
 def compare_immediate(insn):
@@ -340,7 +344,7 @@ BYTE_REGISTERS = {"al": "ax", "ah": "ax", "bl": "bx", "bh": "bx",
                   "cl": "cx", "ch": "cx", "dl": "dx", "dh": "dx"}
 
 
-def evaluate_block(program, segment, start, budget=512):
+def evaluate_block(program, segment, start, budget=512, until=None):
     """Interpret straight-line code, returning stores whose value is known.
 
     Some function pointers are not stored as constants but computed, and this
@@ -390,6 +394,8 @@ def evaluate_block(program, segment, start, budget=512):
         if not decoded:
             break
         insn = decoded[0]
+        if until is not None and insn.address == until:
+            break
         at += insn.size
         mnemonic, operands = insn.mnemonic, insn.op_str
 
@@ -483,7 +489,7 @@ def evaluate_block(program, segment, start, budget=512):
         else:
             forget(left)
 
-    return stores
+    return stores, known
 
 
 def resolve_global_pointer(program, address):
@@ -669,7 +675,7 @@ def main():
     # the straight-line code that builds them resolves those exactly.
     computed = {}
     for f in list(functions.values()):
-        for where, value in evaluate_block(program, f["segment"], f["offset"]).items():
+        for where, value in evaluate_block(program, f["segment"], f["offset"])[0].items():
             computed.setdefault(where, set()).add(value)
 
     computed_targets = 0
@@ -689,6 +695,85 @@ def main():
                         pending_roots.append((at, (seg, off)))
                         computed_targets += 1
     print(f"computed function pointers: {computed_targets} targets resolved by evaluation")
+
+    while pending_roots:
+        at, (segment, offset) = pending_roots.pop()
+        if at in functions or not (0 <= at < image_len):
+            continue
+        functions[at] = {
+            "segment": segment,
+            "offset": offset,
+            **walk(program, segment, offset),
+        }
+        for target in functions[at]["calls"] | functions[at]["tail_calls"]:
+            target_at = image_offset(*target)
+            if target_at not in functions and 0 <= target_at < image_len:
+                origin.setdefault(target_at, "called")
+                pending_roots.append((target_at, target))
+
+    # Thunks that dispatch through a caller-supplied index.
+    #
+    # A function containing `call [reg + disp]` cannot be resolved on its own,
+    # because the register is a parameter. It can be resolved from its callers:
+    # each sets the register to a constant naming the slot it wants, and the
+    # thunk reads that slot out of its own code segment. That needs constant
+    # propagation across a call rather than within one function.
+    thunk_targets = 0
+    for thunk in list(functions.values()):
+        inner = None
+        for site in thunk["indirect"]:
+            match = _re.match(r"([0-9A-F]{4}) call word ptr \[(\w+) \+ (0x[0-9a-f]+)\]", site)
+            if match:
+                inner = (match.group(2), int(match.group(3), 0))
+                break
+        if inner is None:
+            continue
+        register, displacement = inner
+
+        # Which pointer variables name this thunk, so its callers can be found.
+        thunk_at = image_offset(thunk["segment"], thunk["offset"])
+        pointers = {
+            address
+            for address, targets in resolved_globals.items()
+            if any(image_offset(*t) == thunk_at for t in targets)
+        } | {
+            address
+            for address in computed
+            if address + 2 in computed
+            and any(
+                image_offset(s2, o2) == thunk_at
+                for s2 in computed[address + 2]
+                for o2 in computed[address]
+            )
+        }
+        if not pointers:
+            continue
+
+        for caller in list(functions.values()):
+            for site in caller["indirect"]:
+                match = _re.match(r"([0-9A-F]{4}) lcall \[(0x[0-9a-f]+)\]", site)
+                if not match or int(match.group(2), 0) not in pointers:
+                    continue
+                site_at = int(match.group(1), 16)
+                _, registers = evaluate_block(
+                    program, caller["segment"], caller["offset"], budget=4096, until=site_at
+                )
+                if register not in registers:
+                    continue
+                slot = registers[register] + displacement
+                # The thunk sets its data segment from its own code segment, so
+                # the slot is read from there.
+                source = ((thunk["segment"] - IMAGE_SEGMENT) << 4) + slot
+                if not (0 <= source + 1 < image_len):
+                    continue
+                target = (thunk["segment"], program.word(source))
+                at = image_offset(*target)
+                if 0 <= at < image_len and at not in functions:
+                    origin.setdefault(at, "thunk dispatch")
+                    pending_roots.append((at, target))
+                    thunk_targets += 1
+
+    print(f"thunk dispatch: {thunk_targets} targets resolved across calls")
 
     while pending_roots:
         at, (segment, offset) = pending_roots.pop()

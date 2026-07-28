@@ -1,7 +1,7 @@
 {
  "image_segment": 2064,
  "entry_point": "0810:0000",
- "discovered": 725,
+ "discovered": 782,
  "functions": [
   {
    "entry": "0810:0000",
@@ -1502,6 +1502,760 @@
    "leaf": false
   },
   {
+   "entry": "0A55:00A7",
+   "image_offset": 9463,
+   "instructions": 1,
+   "callers": 0,
+   "callees": [],
+   "indirect_sites": [],
+   "switches": [],
+   "walked_cleanly": true,
+   "incomplete_reason": null,
+   "found_by": "thunk dispatch",
+   "leaf": true
+  },
+  {
+   "entry": "0A55:00B0",
+   "image_offset": 9472,
+   "instructions": 36,
+   "callers": 0,
+   "callees": [
+    "0A55:00F1",
+    "0A55:00FD"
+   ],
+   "indirect_sites": [],
+   "switches": [],
+   "walked_cleanly": true,
+   "incomplete_reason": null,
+   "found_by": "thunk dispatch",
+   "leaf": false
+  },
+  {
+   "entry": "0A55:00F1",
+   "image_offset": 9537,
+   "instructions": 9,
+   "callers": 1,
+   "callees": [],
+   "indirect_sites": [],
+   "switches": [],
+   "walked_cleanly": true,
+   "incomplete_reason": null,
+   "found_by": "called",
+   "leaf": true
+  },
+  {
+   "entry": "0A55:00FD",
+   "image_offset": 9549,
+   "instructions": 5,
+   "callers": 1,
+   "callees": [],
+   "indirect_sites": [],
+   "switches": [],
+   "walked_cleanly": true,
+   "incomplete_reason": null,
+   "found_by": "called",
+   "leaf": true
+  },
+  {
+   "entry": "0A55:010D",
+   "image_offset": 9565,
+   "instructions": 4,
+   "callers": 0,
+   "callees": [
+    "0A55:015C"
+   ],
+   "indirect_sites": [],
+   "switches": [],
+   "walked_cleanly": true,
+   "incomplete_reason": null,
+   "found_by": "thunk dispatch",
+   "leaf": false
+  },
+  {
+   "entry": "0A55:0153",
+   "image_offset": 9635,
+   "instructions": 9,
+   "callers": 0,
+   "callees": [
+    "0A55:015C",
+    "0A55:135D"
+   ],
+   "indirect_sites": [],
+   "switches": [],
+   "walked_cleanly": true,
+   "incomplete_reason": null,
+   "found_by": "thunk dispatch",
+   "leaf": false
+  },
+  {
+   "entry": "0A55:015C",
+   "image_offset": 9644,
+   "instructions": 3,
+   "callers": 4,
+   "callees": [],
+   "indirect_sites": [],
+   "switches": [],
+   "walked_cleanly": true,
+   "incomplete_reason": null,
+   "found_by": "called",
+   "leaf": true
+  },
+  {
+   "entry": "0A55:0165",
+   "image_offset": 9653,
+   "instructions": 7,
+   "callers": 0,
+   "callees": [
+    "0A55:016E",
+    "0A55:0455"
+   ],
+   "indirect_sites": [],
+   "switches": [],
+   "walked_cleanly": true,
+   "incomplete_reason": null,
+   "found_by": "thunk dispatch",
+   "leaf": false
+  },
+  {
+   "entry": "0A55:016E",
+   "image_offset": 9662,
+   "instructions": 7,
+   "callers": 1,
+   "callees": [
+    "0A55:015C"
+   ],
+   "indirect_sites": [],
+   "switches": [],
+   "walked_cleanly": true,
+   "incomplete_reason": null,
+   "found_by": "called",
+   "leaf": false
+  },
+  {
+   "entry": "0A55:0171",
+   "image_offset": 9665,
+   "instructions": 6,
+   "callers": 0,
+   "callees": [
+    "0A55:015C"
+   ],
+   "indirect_sites": [],
+   "switches": [],
+   "walked_cleanly": true,
+   "incomplete_reason": null,
+   "found_by": "thunk dispatch",
+   "leaf": false
+  },
+  {
+   "entry": "0A55:01AB",
+   "image_offset": 9723,
+   "instructions": 6,
+   "callers": 0,
+   "callees": [
+    "0A55:138D"
+   ],
+   "indirect_sites": [],
+   "switches": [],
+   "walked_cleanly": true,
+   "incomplete_reason": null,
+   "found_by": "thunk dispatch",
+   "leaf": false
+  },
+  {
+   "entry": "0A55:01B1",
+   "image_offset": 9729,
+   "instructions": 16,
+   "callers": 0,
+   "callees": [
+    "0A55:1693"
+   ],
+   "indirect_sites": [],
+   "switches": [],
+   "walked_cleanly": true,
+   "incomplete_reason": null,
+   "found_by": "thunk dispatch",
+   "leaf": false
+  },
+  {
+   "entry": "0A55:01D5",
+   "image_offset": 9765,
+   "instructions": 7,
+   "callers": 0,
+   "callees": [],
+   "indirect_sites": [],
+   "switches": [],
+   "walked_cleanly": true,
+   "incomplete_reason": null,
+   "found_by": "thunk dispatch",
+   "leaf": true
+  },
+  {
+   "entry": "0A55:01DF",
+   "image_offset": 9775,
+   "instructions": 54,
+   "callers": 0,
+   "callees": [],
+   "indirect_sites": [
+    "01FD lcall [0x70]"
+   ],
+   "switches": [],
+   "walked_cleanly": true,
+   "incomplete_reason": null,
+   "found_by": "thunk dispatch",
+   "leaf": false
+  },
+  {
+   "entry": "0A55:0269",
+   "image_offset": 9913,
+   "instructions": 31,
+   "callers": 0,
+   "callees": [],
+   "indirect_sites": [
+    "029D lcall [0x70]"
+   ],
+   "switches": [],
+   "walked_cleanly": true,
+   "incomplete_reason": null,
+   "found_by": "thunk dispatch",
+   "leaf": false
+  },
+  {
+   "entry": "0A55:02A9",
+   "image_offset": 9977,
+   "instructions": 4,
+   "callers": 1,
+   "callees": [],
+   "indirect_sites": [
+    "02AF lcall [0x70]"
+   ],
+   "switches": [],
+   "walked_cleanly": true,
+   "incomplete_reason": null,
+   "found_by": "called",
+   "leaf": false
+  },
+  {
+   "entry": "0A55:02B4",
+   "image_offset": 9988,
+   "instructions": 2,
+   "callers": 0,
+   "callees": [],
+   "indirect_sites": [],
+   "switches": [],
+   "walked_cleanly": true,
+   "incomplete_reason": null,
+   "found_by": "thunk dispatch",
+   "leaf": true
+  },
+  {
+   "entry": "0A55:02C3",
+   "image_offset": 10003,
+   "instructions": 6,
+   "callers": 0,
+   "callees": [],
+   "indirect_sites": [],
+   "switches": [],
+   "walked_cleanly": true,
+   "incomplete_reason": null,
+   "found_by": "thunk dispatch",
+   "leaf": true
+  },
+  {
+   "entry": "0A55:02D4",
+   "image_offset": 10020,
+   "instructions": 9,
+   "callers": 1,
+   "callees": [],
+   "indirect_sites": [
+    "02EF lcall [0x70]"
+   ],
+   "switches": [],
+   "walked_cleanly": true,
+   "incomplete_reason": null,
+   "found_by": "called",
+   "leaf": false
+  },
+  {
+   "entry": "0A55:02F4",
+   "image_offset": 10052,
+   "instructions": 4,
+   "callers": 0,
+   "callees": [],
+   "indirect_sites": [],
+   "switches": [],
+   "walked_cleanly": true,
+   "incomplete_reason": null,
+   "found_by": "thunk dispatch",
+   "leaf": true
+  },
+  {
+   "entry": "0A55:0455",
+   "image_offset": 10405,
+   "instructions": 44,
+   "callers": 1,
+   "callees": [
+    "0A55:045C",
+    "0A55:04A0",
+    "0A55:115C"
+   ],
+   "indirect_sites": [
+    "0464 lcall [0x70]"
+   ],
+   "switches": [],
+   "walked_cleanly": true,
+   "incomplete_reason": null,
+   "found_by": "called",
+   "leaf": false
+  },
+  {
+   "entry": "0A55:045C",
+   "image_offset": 10412,
+   "instructions": 5,
+   "callers": 2,
+   "callees": [
+    "0A55:115C"
+   ],
+   "indirect_sites": [
+    "0464 lcall [0x70]"
+   ],
+   "switches": [],
+   "walked_cleanly": true,
+   "incomplete_reason": null,
+   "found_by": "called",
+   "leaf": false
+  },
+  {
+   "entry": "0A55:04A0",
+   "image_offset": 10480,
+   "instructions": 12,
+   "callers": 1,
+   "callees": [
+    "0A55:045C"
+   ],
+   "indirect_sites": [],
+   "switches": [],
+   "walked_cleanly": true,
+   "incomplete_reason": null,
+   "found_by": "called",
+   "leaf": false
+  },
+  {
+   "entry": "0A55:04BD",
+   "image_offset": 10509,
+   "instructions": 7,
+   "callers": 1,
+   "callees": [],
+   "indirect_sites": [],
+   "switches": [],
+   "walked_cleanly": false,
+   "incomplete_reason": "computed jump at 04C9: jmp word ptr [di + 0x4cd]",
+   "found_by": "called",
+   "leaf": false
+  },
+  {
+   "entry": "0A55:115C",
+   "image_offset": 13740,
+   "instructions": 32,
+   "callers": 2,
+   "callees": [
+    "0A55:11B3",
+    "0A55:135D"
+   ],
+   "indirect_sites": [],
+   "switches": [],
+   "walked_cleanly": true,
+   "incomplete_reason": null,
+   "found_by": "called",
+   "leaf": false
+  },
+  {
+   "entry": "0A55:11B3",
+   "image_offset": 13827,
+   "instructions": 97,
+   "callers": 1,
+   "callees": [
+    "0A55:12AD",
+    "0A55:12D9",
+    "0A55:12EE",
+    "0A55:12FF"
+   ],
+   "indirect_sites": [],
+   "switches": [],
+   "walked_cleanly": true,
+   "incomplete_reason": null,
+   "found_by": "called",
+   "leaf": false
+  },
+  {
+   "entry": "0A55:12AD",
+   "image_offset": 14077,
+   "instructions": 17,
+   "callers": 1,
+   "callees": [],
+   "indirect_sites": [],
+   "switches": [],
+   "walked_cleanly": true,
+   "incomplete_reason": null,
+   "found_by": "called",
+   "leaf": true
+  },
+  {
+   "entry": "0A55:12D9",
+   "image_offset": 14121,
+   "instructions": 7,
+   "callers": 1,
+   "callees": [],
+   "indirect_sites": [],
+   "switches": [],
+   "walked_cleanly": true,
+   "incomplete_reason": null,
+   "found_by": "called",
+   "leaf": true
+  },
+  {
+   "entry": "0A55:12EE",
+   "image_offset": 14142,
+   "instructions": 5,
+   "callers": 1,
+   "callees": [],
+   "indirect_sites": [],
+   "switches": [],
+   "walked_cleanly": true,
+   "incomplete_reason": null,
+   "found_by": "called",
+   "leaf": true
+  },
+  {
+   "entry": "0A55:12FF",
+   "image_offset": 14159,
+   "instructions": 5,
+   "callers": 1,
+   "callees": [],
+   "indirect_sites": [],
+   "switches": [],
+   "walked_cleanly": true,
+   "incomplete_reason": null,
+   "found_by": "called",
+   "leaf": true
+  },
+  {
+   "entry": "0A55:135D",
+   "image_offset": 14253,
+   "instructions": 14,
+   "callers": 2,
+   "callees": [],
+   "indirect_sites": [],
+   "switches": [],
+   "walked_cleanly": true,
+   "incomplete_reason": null,
+   "found_by": "called",
+   "leaf": true
+  },
+  {
+   "entry": "0A55:138D",
+   "image_offset": 14301,
+   "instructions": 10,
+   "callers": 1,
+   "callees": [
+    "0A55:14A8",
+    "0A55:14DA"
+   ],
+   "indirect_sites": [],
+   "switches": [],
+   "walked_cleanly": true,
+   "incomplete_reason": null,
+   "found_by": "called",
+   "leaf": false
+  },
+  {
+   "entry": "0A55:13A0",
+   "image_offset": 14320,
+   "instructions": 11,
+   "callers": 0,
+   "callees": [
+    "0A55:13B7"
+   ],
+   "indirect_sites": [
+    "13B0 lcall [0x70]"
+   ],
+   "switches": [],
+   "walked_cleanly": true,
+   "incomplete_reason": null,
+   "found_by": "thunk dispatch",
+   "leaf": false
+  },
+  {
+   "entry": "0A55:13B7",
+   "image_offset": 14343,
+   "instructions": 105,
+   "callers": 1,
+   "callees": [
+    "0A55:13DA",
+    "0A55:148F",
+    "0A55:1592",
+    "0A55:1662",
+    "0A55:1671"
+   ],
+   "indirect_sites": [
+    "13C9 lcall [0x70]",
+    "1463 lcall [0x70]"
+   ],
+   "switches": [],
+   "walked_cleanly": true,
+   "incomplete_reason": null,
+   "found_by": "called",
+   "leaf": false
+  },
+  {
+   "entry": "0A55:13DA",
+   "image_offset": 14378,
+   "instructions": 3,
+   "callers": 1,
+   "callees": [],
+   "indirect_sites": [],
+   "switches": [],
+   "walked_cleanly": true,
+   "incomplete_reason": null,
+   "found_by": "called",
+   "leaf": true
+  },
+  {
+   "entry": "0A55:148F",
+   "image_offset": 14559,
+   "instructions": 10,
+   "callers": 1,
+   "callees": [],
+   "indirect_sites": [],
+   "switches": [],
+   "walked_cleanly": true,
+   "incomplete_reason": null,
+   "found_by": "called",
+   "leaf": true
+  },
+  {
+   "entry": "0A55:14A8",
+   "image_offset": 14584,
+   "instructions": 19,
+   "callers": 1,
+   "callees": [
+    "0A55:150B",
+    "0A55:1532"
+   ],
+   "indirect_sites": [
+    "14D5 lcall [0x70]"
+   ],
+   "switches": [],
+   "walked_cleanly": true,
+   "incomplete_reason": null,
+   "found_by": "called",
+   "leaf": false
+  },
+  {
+   "entry": "0A55:14DA",
+   "image_offset": 14634,
+   "instructions": 54,
+   "callers": 1,
+   "callees": [
+    "0A55:02A9",
+    "0A55:02D4",
+    "0A55:16E6",
+    "0A55:1896"
+   ],
+   "indirect_sites": [
+    "1506 lcall [0x70]"
+   ],
+   "switches": [],
+   "walked_cleanly": true,
+   "incomplete_reason": null,
+   "found_by": "called",
+   "leaf": false
+  },
+  {
+   "entry": "0A55:150B",
+   "image_offset": 14683,
+   "instructions": 14,
+   "callers": 1,
+   "callees": [],
+   "indirect_sites": [],
+   "switches": [],
+   "walked_cleanly": true,
+   "incomplete_reason": null,
+   "found_by": "called",
+   "leaf": true
+  },
+  {
+   "entry": "0A55:1532",
+   "image_offset": 14722,
+   "instructions": 13,
+   "callers": 1,
+   "callees": [],
+   "indirect_sites": [],
+   "switches": [],
+   "walked_cleanly": true,
+   "incomplete_reason": null,
+   "found_by": "called",
+   "leaf": true
+  },
+  {
+   "entry": "0A55:1592",
+   "image_offset": 14818,
+   "instructions": 53,
+   "callers": 1,
+   "callees": [
+    "0A55:1630",
+    "0A55:1671"
+   ],
+   "indirect_sites": [],
+   "switches": [],
+   "walked_cleanly": true,
+   "incomplete_reason": null,
+   "found_by": "called",
+   "leaf": false
+  },
+  {
+   "entry": "0A55:1630",
+   "image_offset": 14976,
+   "instructions": 20,
+   "callers": 1,
+   "callees": [],
+   "indirect_sites": [],
+   "switches": [],
+   "walked_cleanly": true,
+   "incomplete_reason": null,
+   "found_by": "called",
+   "leaf": true
+  },
+  {
+   "entry": "0A55:1662",
+   "image_offset": 15026,
+   "instructions": 6,
+   "callers": 1,
+   "callees": [],
+   "indirect_sites": [],
+   "switches": [],
+   "walked_cleanly": true,
+   "incomplete_reason": null,
+   "found_by": "called",
+   "leaf": true
+  },
+  {
+   "entry": "0A55:1671",
+   "image_offset": 15041,
+   "instructions": 12,
+   "callers": 3,
+   "callees": [],
+   "indirect_sites": [],
+   "switches": [],
+   "walked_cleanly": true,
+   "incomplete_reason": null,
+   "found_by": "called",
+   "leaf": true
+  },
+  {
+   "entry": "0A55:1693",
+   "image_offset": 15075,
+   "instructions": 4,
+   "callers": 1,
+   "callees": [
+    "0A55:169F"
+   ],
+   "indirect_sites": [],
+   "switches": [],
+   "walked_cleanly": true,
+   "incomplete_reason": null,
+   "found_by": "called",
+   "leaf": false
+  },
+  {
+   "entry": "0A55:169F",
+   "image_offset": 15087,
+   "instructions": 31,
+   "callers": 2,
+   "callees": [
+    "0A55:1671"
+   ],
+   "indirect_sites": [],
+   "switches": [],
+   "walked_cleanly": true,
+   "incomplete_reason": null,
+   "found_by": "called",
+   "leaf": false
+  },
+  {
+   "entry": "0A55:16E6",
+   "image_offset": 15158,
+   "instructions": 40,
+   "callers": 1,
+   "callees": [
+    "0A55:04BD",
+    "0A55:177B"
+   ],
+   "indirect_sites": [
+    "17A7 call word ptr [di + 0x17af]"
+   ],
+   "switches": [],
+   "walked_cleanly": false,
+   "incomplete_reason": "computed jump at 172A: jmp word ptr [di + 0x172e]",
+   "found_by": "called",
+   "leaf": false
+  },
+  {
+   "entry": "0A55:177B",
+   "image_offset": 15307,
+   "instructions": 12,
+   "callers": 1,
+   "callees": [],
+   "indirect_sites": [],
+   "switches": [],
+   "walked_cleanly": true,
+   "incomplete_reason": null,
+   "found_by": "called",
+   "leaf": true
+  },
+  {
+   "entry": "0A55:1896",
+   "image_offset": 15590,
+   "instructions": 6,
+   "callers": 1,
+   "callees": [
+    "0A55:169F",
+    "0A55:18A2",
+    "0A55:18D5"
+   ],
+   "indirect_sites": [],
+   "switches": [],
+   "walked_cleanly": true,
+   "incomplete_reason": null,
+   "found_by": "called",
+   "leaf": false
+  },
+  {
+   "entry": "0A55:18A2",
+   "image_offset": 15602,
+   "instructions": 17,
+   "callers": 1,
+   "callees": [],
+   "indirect_sites": [],
+   "switches": [],
+   "walked_cleanly": true,
+   "incomplete_reason": null,
+   "found_by": "called",
+   "leaf": true
+  },
+  {
+   "entry": "0A55:18D5",
+   "image_offset": 15653,
+   "instructions": 15,
+   "callers": 1,
+   "callees": [],
+   "indirect_sites": [],
+   "switches": [],
+   "walked_cleanly": true,
+   "incomplete_reason": null,
+   "found_by": "called",
+   "leaf": true
+  },
+  {
    "entry": "0810:3DA8",
    "image_offset": 15784,
    "instructions": 88,
@@ -2084,7 +2838,7 @@
    "entry": "0C2D:2648",
    "image_offset": 26648,
    "instructions": 33,
-   "callers": 95,
+   "callers": 96,
    "callees": [],
    "indirect_sites": [],
    "switches": [],
@@ -2346,7 +3100,7 @@
    "entry": "0F5E:0007",
    "image_offset": 29927,
    "instructions": 64,
-   "callers": 1,
+   "callers": 2,
    "callees": [
     "0810:16BC"
    ],
@@ -2367,11 +3121,10 @@
     "0810:16BC",
     "0810:220C",
     "0C2D:3114",
+    "0F5E:0007",
     "3E35:0D4C"
    ],
-   "indirect_sites": [
-    "0118 call 7"
-   ],
+   "indirect_sites": [],
    "switches": [],
    "walked_cleanly": true,
    "incomplete_reason": null,
@@ -2479,7 +3232,7 @@
    "entry": "0F5E:0573",
    "image_offset": 31315,
    "instructions": 26,
-   "callers": 126,
+   "callers": 127,
    "callees": [
     "0810:411D",
     "470F:001E"
@@ -3750,6 +4503,22 @@
    "leaf": false
   },
   {
+   "entry": "1758:0006",
+   "image_offset": 62598,
+   "instructions": 36,
+   "callers": 1,
+   "callees": [
+    "0C2D:2648",
+    "0F5E:0573"
+   ],
+   "indirect_sites": [],
+   "switches": [],
+   "walked_cleanly": true,
+   "incomplete_reason": null,
+   "found_by": "called",
+   "leaf": false
+  },
+  {
    "entry": "1758:005F",
    "image_offset": 62687,
    "instructions": 5182,
@@ -3791,6 +4560,7 @@
     "1511:17B6",
     "1511:1E0B",
     "1511:1E87",
+    "1758:0006",
     "1758:005F",
     "1758:042B",
     "1758:0539",
@@ -3848,9 +4618,7 @@
     "475A:0043",
     "47EE:000F"
    ],
-   "indirect_sites": [
-    "036E call 6"
-   ],
+   "indirect_sites": [],
    "switches": [
     {
      "at": "016C",
@@ -5237,6 +6005,19 @@
    "leaf": false
   },
   {
+   "entry": "25F8:0007",
+   "image_offset": 122503,
+   "instructions": 35,
+   "callers": 1,
+   "callees": [],
+   "indirect_sites": [],
+   "switches": [],
+   "walked_cleanly": true,
+   "incomplete_reason": null,
+   "found_by": "called",
+   "leaf": true
+  },
+  {
    "entry": "25F8:0059",
    "image_offset": 122585,
    "instructions": 161,
@@ -5372,6 +6153,7 @@
     "1A8B:0453",
     "1A8B:17AA",
     "1A8B:489A",
+    "25F8:0007",
     "33E6:2237",
     "46BE:0003"
    ],
@@ -5380,7 +6162,6 @@
     "113B lcall [bx + 0x16d1]",
     "1182 lcall [bx + 0x16d1]",
     "0F9B lcall [bx + 0x16d1]",
-    "0FB5 call 7",
     "10B0 lcall [bx + 0x16d1]",
     "0E44 lcall [bx + 0x16d1]",
     "0E7C lcall [bx + 0x16d1]",
@@ -7395,7 +8176,7 @@
    "entry": "3054:0008",
    "image_offset": 164936,
    "instructions": 155,
-   "callers": 8,
+   "callers": 10,
    "callees": [
     "0C2D:2648",
     "0C2D:2A22",
@@ -7448,15 +8229,14 @@
     "23CC:14CA",
     "29C3:00F9",
     "29C3:01CB",
+    "3054:0008",
     "33E6:1B84",
     "33E6:2237",
     "33E6:2296",
     "3761:3481",
     "3E35:1249"
    ],
-   "indirect_sites": [
-    "028C call 8"
-   ],
+   "indirect_sites": [],
    "switches": [],
    "walked_cleanly": true,
    "incomplete_reason": null,
@@ -7542,11 +8322,10 @@
    "instructions": 142,
    "callers": 6,
    "callees": [
-    "1A8B:0C00"
+    "1A8B:0C00",
+    "3054:0008"
    ],
-   "indirect_sites": [
-    "0E48 call 8"
-   ],
+   "indirect_sites": [],
    "switches": [],
    "walked_cleanly": true,
    "incomplete_reason": null,
@@ -8335,7 +9114,7 @@
    "entry": "3761:0004",
    "image_offset": 193812,
    "instructions": 92,
-   "callers": 1,
+   "callers": 2,
    "callees": [
     "0F5E:030B",
     "33E6:000B",
@@ -8366,14 +9145,12 @@
     "23CC:14CA",
     "25F8:0059",
     "33E6:14FC",
+    "3761:0004",
     "3761:41F9",
     "3E35:1249",
     "4084:0143"
    ],
-   "indirect_sites": [
-    "0637 call 4",
-    "0577 call 4"
-   ],
+   "indirect_sites": [],
    "switches": [],
    "walked_cleanly": true,
    "incomplete_reason": null,
@@ -10364,7 +11141,7 @@
    "entry": "443C:0006",
    "image_offset": 246470,
    "instructions": 31,
-   "callers": 13,
+   "callers": 14,
    "callees": [],
    "indirect_sites": [],
    "switches": [],
@@ -10489,16 +11266,30 @@
    "leaf": false
   },
   {
+   "entry": "447D:0003",
+   "image_offset": 247507,
+   "instructions": 82,
+   "callers": 2,
+   "callees": [
+    "449B:0003"
+   ],
+   "indirect_sites": [],
+   "switches": [],
+   "walked_cleanly": true,
+   "incomplete_reason": null,
+   "found_by": "called",
+   "leaf": false
+  },
+  {
    "entry": "447D:00D7",
    "image_offset": 247719,
    "instructions": 33,
    "callers": 1,
    "callees": [
-    "0810:3F45"
+    "0810:3F45",
+    "447D:0003"
    ],
-   "indirect_sites": [
-    "011C call 3"
-   ],
+   "indirect_sites": [],
    "switches": [],
    "walked_cleanly": true,
    "incomplete_reason": null,
@@ -10512,11 +11303,25 @@
    "callers": 2,
    "callees": [
     "0810:3EEA",
-    "0810:3F45"
+    "0810:3F45",
+    "447D:0003"
    ],
-   "indirect_sites": [
-    "01C7 call 3"
+   "indirect_sites": [],
+   "switches": [],
+   "walked_cleanly": true,
+   "incomplete_reason": null,
+   "found_by": "called",
+   "leaf": false
+  },
+  {
+   "entry": "449B:0003",
+   "image_offset": 247987,
+   "instructions": 20,
+   "callers": 1,
+   "callees": [
+    "443C:0006"
    ],
+   "indirect_sites": [],
    "switches": [],
    "walked_cleanly": true,
    "incomplete_reason": null,
@@ -10649,17 +11454,44 @@
    "leaf": false
   },
   {
+   "entry": "44F0:0000",
+   "image_offset": 249344,
+   "instructions": 38,
+   "callers": 1,
+   "callees": [],
+   "indirect_sites": [],
+   "switches": [],
+   "walked_cleanly": true,
+   "incomplete_reason": null,
+   "found_by": "called",
+   "leaf": true
+  },
+  {
    "entry": "44F0:0055",
    "image_offset": 249429,
    "instructions": 55,
    "callers": 1,
    "callees": [
+    "44F0:0000",
     "4597:0002",
     "45CD:0008"
    ],
-   "indirect_sites": [
-    "008A call 0"
+   "indirect_sites": [],
+   "switches": [],
+   "walked_cleanly": true,
+   "incomplete_reason": null,
+   "found_by": "called",
+   "leaf": false
+  },
+  {
+   "entry": "4505:0009",
+   "image_offset": 249689,
+   "instructions": 31,
+   "callers": 2,
+   "callees": [
+    "45CD:0008"
    ],
+   "indirect_sites": [],
    "switches": [],
    "walked_cleanly": true,
    "incomplete_reason": null,
@@ -10672,11 +11504,10 @@
    "instructions": 52,
    "callers": 1,
    "callees": [
+    "4505:0009",
     "4564:0008"
    ],
-   "indirect_sites": [
-    "0066 call 9"
-   ],
+   "indirect_sites": [],
    "switches": [],
    "walked_cleanly": true,
    "incomplete_reason": null,
@@ -10704,15 +11535,14 @@
    "instructions": 126,
    "callers": 2,
    "callees": [
+    "4505:0009",
     "4505:0052",
     "4530:000E",
     "4532:0007",
     "4572:0006",
     "45C5:000B"
    ],
-   "indirect_sites": [
-    "01EF call 9"
-   ],
+   "indirect_sites": [],
    "switches": [],
    "walked_cleanly": true,
    "incomplete_reason": null,
@@ -11118,7 +11948,7 @@
    "entry": "45CD:0008",
    "image_offset": 252888,
    "instructions": 86,
-   "callers": 4,
+   "callers": 5,
    "callees": [
     "4574:000D"
    ],
