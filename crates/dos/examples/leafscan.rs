@@ -1,11 +1,15 @@
-//! Find leaf functions worth porting first.
+//! Record every call the game makes, to check the static analysis against.
 //!
-//! A good first port is a function the game really calls, that calls nothing
-//! itself, and that is short enough to read in one sitting. Rather than guess
-//! at that from a static disassembly with no function boundaries, this plays
-//! the game and records every call. Call targets are function entry points by
-//! definition, and the recording also says whether each was reached by a near
-//! or a far call -- which decides where a replacement finds its arguments.
+//! Discovery is the static call graph's job -- `tools/callgraph.py` walks the
+//! binary from its entry point and recovers pointer tables from relocations,
+//! which finds far more than any one session reaches. This exists to answer
+//! the opposite question: what does static analysis *miss*?
+//!
+//! It writes the entry points it observed to analysis/entrypoints.json, and
+//! `callgraph.py --check-against-session` reports which of them the static
+//! walk never found. Those are functions reached only through a pointer
+//! computed at run time, which no static analysis can resolve -- worth knowing
+//! about rather than assuming away.
 //!
 //!     cargo run -p dos --release --example leafscan
 
