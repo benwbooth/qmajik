@@ -14,6 +14,9 @@
 //!     cargo run -p dos --release --example leafscan
 
 use std::collections::BTreeMap;
+
+/// A call site and the entry point it reached, both as segment and offset.
+type Edge = ((u16, u16), (u16, u16));
 use std::path::PathBuf;
 
 /// Where the program image was loaded, so addresses can be reported as offsets
@@ -51,7 +54,7 @@ fn main() {
 
     // Record the call sites too, so an entry point the static walk never found
     // can be traced back to whatever reached it.
-    let mut edges: BTreeMap<((u16, u16), (u16, u16)), usize> = BTreeMap::new();
+    let mut edges: BTreeMap<Edge, usize> = BTreeMap::new();
     for call in &machine.cpu.calls {
         *edges.entry((call.from, call.target)).or_default() += 1;
     }
