@@ -34,6 +34,14 @@ pub struct PortedFunction {
     /// Whether the original is entered by a far call, which decides how it
     /// returns and where any stack arguments sit.
     pub far: bool,
+    /// Instructions the original consumes, measured by running it.
+    ///
+    /// The machine measures time in instructions, and the game seeds its
+    /// random number generator from that clock, so a port that runs instantly
+    /// does not merely finish sooner -- it changes which dungeon gets
+    /// generated. Charging the port what the original cost keeps the two
+    /// runs comparable.
+    pub instruction_cost: u64,
     pub id: PortId,
 }
 
@@ -46,18 +54,23 @@ pub const PORTED: &[PortedFunction] = &[
         name: "long_multiply",
         image_offset: 0x0_3F66,
         far: true,
+        instruction_cost: 14,
         id: PortId::LongMultiply,
     },
     PortedFunction {
         name: "position_in_bounds",
         image_offset: 0x0_9854,
         far: true,
+        instruction_cost: 17,
         id: PortId::PositionInBounds,
     },
     PortedFunction {
         name: "next_random",
         image_offset: 0x3_F00E,
+        // Includes the multiply helper it calls, which a ported rand no longer
+        // reaches.
         far: true,
+        instruction_cost: 32,
         id: PortId::Random,
     },
 ];

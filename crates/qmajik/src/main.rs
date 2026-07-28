@@ -56,6 +56,20 @@ fn main() {
         }
     };
 
+    // Which implementation runs where a function has been ported.
+    machine.port_mode = match std::env::var("QMAJIK_PORTS").as_deref() {
+        Ok("emulate") => dos::PortMode::Emulate,
+        Ok("verify") => dos::PortMode::Verify,
+        _ => dos::PortMode::Port,
+    };
+    println!("ported functions: {:?} mode", machine.port_mode);
+    for function in port::PORTED {
+        println!(
+            "  {} <- MAJIK+{:#07X}",
+            function.name, function.image_offset
+        );
+    }
+
     let speed: u64 = std::env::var("QMAJIK_SPEED")
         .ok()
         .and_then(|v| v.parse().ok())
@@ -80,8 +94,22 @@ fn main() {
     let mut rgb = vec![0u8; MAX_WIDTH * MAX_HEIGHT * 3];
     let mut shown = (0usize, 0usize);
 
+    let mut reported_divergence = false;
+
     'running: loop {
         let started = Instant::now();
+
+        // In Verify mode a disagreement means the port is wrong, and the run
+        // is no longer trustworthy. Say so once rather than flooding.
+        if !reported_divergence && !machine.divergences.is_empty() {
+            reported_divergence = true;
+            for comparison in &machine.divergences {
+                eprintln!("PORT DIVERGED: {}", comparison.name);
+                for difference in &comparison.differences {
+                    eprintln!("    {difference}");
+                }
+            }
+        }
 
         for event in host.poll() {
             match event {
@@ -144,6 +172,18 @@ fn main() {
         if let Some(remaining) = frame_time.checked_sub(started.elapsed()) {
             std::thread::sleep(remaining);
         }
+    }
+
+    report_ported_calls(&machine);
+}
+
+fn report_ported_calls(machine: &dos::Machine) {
+    if machine.ported_calls.is_empty() {
+        return;
+    }
+    println!("calls that ran as Rust rather than as the original:");
+    for (name, count) in &machine.ported_calls {
+        println!("  {name:<20} {count}");
     }
 }
 

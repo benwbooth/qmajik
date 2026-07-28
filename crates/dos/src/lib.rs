@@ -22,5 +22,5 @@ pub mod machine;
 pub mod memory;
 pub mod rom_font;
 
-pub use machine::{Machine, Stop};
+pub use machine::{Machine, PortMode, Stop};
 pub use memory::Memory;

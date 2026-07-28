@@ -58,6 +58,10 @@ pub fn entry_linear(function: &PortedFunction) -> u32 {
 pub struct Comparison {
     pub name: &'static str,
     pub differences: Vec<String>,
+    /// Instructions the original consumed. A port runs instantly, and the
+    /// machine measures time in instructions, so this is what it has to be
+    /// charged to keep the game's clock honest.
+    pub original_instructions: u64,
 }
 
 impl Comparison {
@@ -190,8 +194,15 @@ impl Machine {
         let was_frozen = self.timer_frozen;
         self.timer_frozen = true;
 
+        // The original has to run as the original, or the hook fires again on
+        // the very function being checked.
+        let was_running_original = self.running_original;
+        self.running_original = true;
+        let before = self.instructions;
         self.mem.begin_journal();
         let returned = self.run_original_to_return(hook.function.far, 200_000);
+        let original_instructions = self.instructions - before;
+        self.running_original = was_running_original;
         let original_cpu = self.cpu.clone();
         let original_writes = self.mem.take_journal();
 
@@ -295,6 +306,7 @@ impl Machine {
         Comparison {
             name: hook.function.name,
             differences,
+            original_instructions,
         }
     }
 }

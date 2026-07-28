@@ -30,6 +30,11 @@ fn main() {
     ));
     let exe = std::fs::read(root.join("MAJIK.EXE")).expect("read MAJIK.EXE");
     let mut machine = dos::Machine::boot(&exe, root).expect("load MAJIK.EXE");
+    machine.port_mode = match std::env::var("QMAJIK_PORTS").as_deref() {
+        Ok("emulate") => dos::PortMode::Emulate,
+        Ok("verify") => dos::PortMode::Verify,
+        _ => dos::PortMode::Port,
+    };
 
     // Enter, then a few likely menu choices. The point is to prove input
     // reaches the game and changes what it draws, not to play well.
@@ -48,13 +53,26 @@ fn main() {
     ];
 
     let mut reported = false;
+    let started_mode = machine.port_mode;
     for (label, key) in script {
         if std::env::var_os("QMAJIK_NOKEYS").is_none() {
             if let Some(key) = key {
                 machine.push_key(key);
             }
         }
-        let stop = machine.run(settle());
+        // Run until the game is genuinely waiting for input rather than for a
+        // fixed number of instructions. A ported function runs instantly where
+        // the original took a few dozen instructions, so at a fixed budget the
+        // ported run is simply further along -- which shows up as a different
+        // picture without anything having actually diverged.
+        let mut stop = machine.run(settle());
+        if std::env::var_os("QMAJIK_SETTLE_TO_INPUT").is_some() {
+            let mut spare = 40;
+            while !matches!(stop, dos::Stop::WaitingForKey) && spare > 0 {
+                stop = machine.run(settle());
+                spare -= 1;
+            }
+        }
         let lit = save(&machine, &out, label);
         println!(
             "{label}: {lit} pixels lit after {} instructions ({stop})",
@@ -67,6 +85,28 @@ fn main() {
         if matches!(stop, dos::Stop::Exited(_) | dos::Stop::Cpu(_)) {
             println!("  stopping: {stop}");
             break;
+        }
+    }
+
+    println!("\nport mode: {started_mode:?}");
+    if machine.ported_calls.is_empty() {
+        println!("  no ported function ran");
+    }
+    for (name, count) in &machine.ported_calls {
+        println!("  {name:<20} {count} calls ran as Rust");
+    }
+    for (name, total) in &machine.instruction_cost {
+        let calls = machine.ported_calls.get(name).copied().unwrap_or(1) as u64;
+        println!(
+            "  {name:<20} original cost {} instructions per call",
+            total / calls.max(1)
+        );
+    }
+    if machine.divergences.is_empty() {
+        println!("  no divergences");
+    } else {
+        for c in &machine.divergences {
+            println!("  DIVERGED {}: {}", c.name, c.differences.join("; "));
         }
     }
 }

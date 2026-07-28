@@ -51,6 +51,20 @@ const TEXT_BUFFER_SEGMENT: u16 = 0xB800;
 /// at the address hardware would have put them.
 const FONT_TABLE_OFFSET: u16 = 0xFA6E;
 
+/// What to do where a ported function replaces the original.
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
+pub enum PortMode {
+    /// Ignore the ports entirely and run the original throughout. This is the
+    /// baseline every other mode is judged against.
+    Emulate,
+    /// Run the port. This is the point of the exercise.
+    #[default]
+    Port,
+    /// Run both over the same state and compare, keeping the port's result.
+    /// Slow, because every ported call is executed twice.
+    Verify,
+}
+
 /// Why the machine stopped.
 #[derive(Debug)]
 pub enum Stop {
@@ -117,6 +131,21 @@ pub struct Machine {
     pub instructions: u64,
     /// Instructions left before the next timer tick.
     until_next_tick: u64,
+    /// Whether ported functions run, and whether they are checked.
+    pub port_mode: PortMode,
+    /// Ported calls made, by function name.
+    pub ported_calls: std::collections::BTreeMap<&'static str, usize>,
+    /// Instructions the originals consumed, by function name, measured while
+    /// verifying. What a port has to be charged so the clock stays honest.
+    pub instruction_cost: std::collections::BTreeMap<&'static str, u64>,
+    /// Divergences seen in Verify mode. Empty is the only acceptable state.
+    pub divergences: Vec<crate::hooks::Comparison>,
+    /// Set while the original is being run for comparison.
+    ///
+    /// Without this the machine would dispatch the hook again the moment it
+    /// re-entered the function it is in the middle of checking, and recurse
+    /// until the stack ran out -- which is exactly what it did.
+    pub(crate) running_original: bool,
     /// Hold the clock still.
     ///
     /// Comparing two implementations of a call means executing one of them
@@ -177,6 +206,11 @@ impl Machine {
             instructions: 0,
             until_next_tick: INSTRUCTIONS_PER_TICK,
             timer_frozen: false,
+            port_mode: PortMode::default(),
+            ported_calls: Default::default(),
+            instruction_cost: Default::default(),
+            divergences: Vec::new(),
+            running_original: false,
         })
     }
 
@@ -205,6 +239,34 @@ impl Machine {
             return self.service(vector);
         }
 
+        // A ported function replaces the original from its entry point. This
+        // has to happen in the machine's own step, not in whatever tool
+        // happens to be driving it, or the ports exist without ever running.
+        if self.port_mode != PortMode::Emulate && !self.running_original {
+            if let Some(hook) = self.hook_here() {
+                let name = hook.function.name;
+                match self.port_mode {
+                    PortMode::Verify => {
+                        let comparison = self.shadow_call(&hook);
+                        let cost = comparison.original_instructions;
+                        *self.instruction_cost.entry(name).or_default() += cost;
+                        if !comparison.agreed() {
+                            self.divergences.push(comparison);
+                        }
+                    }
+                    _ => {
+                        self.run_port(&hook);
+                        // Charge the port what the original would have cost,
+                        // or the machine's clock runs fast and the game seeds
+                        // itself differently.
+                        self.advance_clock(hook.function.instruction_cost);
+                    }
+                }
+                *self.ported_calls.entry(name).or_default() += 1;
+                return None;
+            }
+        }
+
         self.instructions += 1;
         // Several ports report values derived from elapsed time, so the bus
         // needs to see the same clock the machine runs on.
@@ -221,6 +283,25 @@ impl Machine {
             Ok(()) => None,
             Err(e) => Some(Stop::Cpu(e)),
         }
+    }
+
+    /// Account for instructions without executing them.
+    ///
+    /// Used when a ported function stands in for the original: no instructions
+    /// were interpreted, but the same amount of emulated time passed.
+    fn advance_clock(&mut self, instructions: u64) {
+        for _ in 0..instructions {
+            self.instructions += 1;
+            if self.timer_frozen {
+                continue;
+            }
+            self.until_next_tick -= 1;
+            if self.until_next_tick == 0 {
+                self.until_next_tick = INSTRUCTIONS_PER_TICK;
+                self.advance_timer_tick();
+            }
+        }
+        self.mem.instructions = self.instructions;
     }
 
     /// Advance the BIOS tick counter the timer interrupt would normally bump.

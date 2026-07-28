@@ -12,5 +12,6 @@ path = "src/main.rs"
 
 [dependencies]
 dos = { path = "../dos" }
+port = { path = "../port" }
 host = { path = "../host" }
 video = { path = "../video" }
