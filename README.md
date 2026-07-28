@@ -125,17 +125,9 @@ cargo test -p x86 --release conformance -- --nocapture   # the full corpus gate
 
 ### Interpreter conformance
 
-**2,966,551 / 2,966,551** hardware-captured vectors pass across 324 opcode files, comparing
-registers, flags and memory exactly, minus the bits the corpus itself marks undefined.
-
-One gap is exempted, reported on every run and documented at its definition in
-`crates/x86/tests/conformance.rs`: **5,233 IDIV overflow traps** (0.18%) stack a FLAGS word we do
-not reproduce. When IDIV clears the divide core's magnitude pre-check but the sign-corrected
-quotient will not fit, the 8086 traps out of its sign-fixup stage, and by then the shift-subtract
-loop has left FLAGS reflecting wherever it stopped — not any function of the operands. The
-exemption covers *only* those two stacked bytes; the decision to trap, the quotient, the remainder
-and the stacked CS:IP are all still compared. Unsigned DIV reproduces its trap flags exactly, and
-so does IDIV when it bails at the pre-check.
+**2,966,551 / 2,966,551** hardware-captured vectors pass across 324 opcode files, with **no
+exemptions** — registers, flags and memory compared exactly, minus only the bits the corpus itself
+marks undefined for a given opcode.
 
 Behaviour the corpus forced us to get right that a reasonable implementation gets wrong — each one
 pinned by a test in `crates/x86/tests/quirks.rs`:
@@ -150,6 +142,12 @@ pinned by a test in `crates/x86/tests/quirks.rs`:
   both signs, so IDIV can never produce the most negative value.
 - A REP prefix on IDIV negates the quotient. Unsigned DIV is untouched by it.
 - Divide overflow stacks the flags of the pre-check comparison, not the flags on entry.
+- IDIV's *other* overflow path — where the divide core completes but the sign fixup rejects the
+  quotient — stacks the flags of the divide loop's last comparison, carry cleared. Getting this
+  right meant imitating the microcode: `tmpa:tmpc` is one double-width shift register, the
+  accumulator collects the quotient's *complement* because a successful subtraction clears carry,
+  and the trap fires on `NCY` after a final rotate. Structure follows
+  [Ken Shirriff's reverse-engineering of the 8086 divide microcode](https://www.righto.com/2023/04/reverse-engineering-8086-divide-microcode.html).
 
 ## Milestones
 

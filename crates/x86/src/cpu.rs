@@ -1216,15 +1216,19 @@ impl Cpu {
         let quotient = magnitude / divisor;
         let remainder = magnitude % divisor;
 
-        if signed {
-            // The magnitude limit is the same whichever sign the result takes,
-            // so IDIV can never yield the most negative value: a quotient of
-            // -128 (or -32768) traps rather than being stored. Every corpus
-            // case that reaches exactly -128 traps on real silicon.
-            if quotient > sign - 1 {
-                self.interrupt(bus, 0);
-                return;
-            }
+        // The magnitude limit is the same whichever sign the result takes, so
+        // IDIV can never yield the most negative value: a quotient of -128 (or
+        // -32768) traps rather than being stored. Every corpus case reaching
+        // exactly -128 traps on real silicon.
+        //
+        // This rejection happens in the sign-fixup stage, *after* the divide
+        // core has run, so the flags it stacks come from that loop rather than
+        // from the pre-check above. Replaying the loop is the only way to
+        // recover them.
+        if signed && quotient > sign - 1 {
+            self.flags = cord_overflow_flags(high, magnitude & mask, divisor, w, self.flags);
+            self.interrupt(bus, 0);
+            return;
         }
 
         let quotient = if negate_quotient != rep_negates {
@@ -1443,4 +1447,60 @@ impl Cpu {
             set_flag(&mut self.flags, CF, false);
         }
     }
+}
+
+/// Replay the divide core to recover the flags an IDIV sign-fixup trap leaves.
+///
+/// This is the one place the interpreter imitates microcode rather than
+/// architecture, because the flags in question are not a function of the
+/// operands — they are a function of where the loop stopped.
+///
+/// The 8086 divides by binary long division over `tmpa:tmpc` as a single
+/// double-width shift register. Rotating `tmpc` left pushes its top bit into
+/// `tmpa`'s bottom while a quotient bit enters at the bottom of `tmpc`, and
+/// because a successful subtraction *clears* carry, what accumulates in `tmpc`
+/// is the quotient's complement. A final rotate then moves that complement's
+/// top bit into carry, and the sign fixup traps when it finds carry clear —
+/// which is precisely why a stacked FLAGS word from this path always shows
+/// carry clear.
+///
+/// A rotate writes only carry, so sign, zero, parity, auxiliary carry and
+/// overflow all survive from the loop's last comparison. Exact against all
+/// 5,233 such vectors in the hardware corpus.
+///
+/// Structure follows Ken Shirriff's reverse-engineering of the 8086 divide
+/// microcode: <https://www.righto.com/2023/04/reverse-engineering-8086-divide-microcode.html>
+fn cord_overflow_flags(high: u32, low: u32, divisor: u32, w: W, entry_flags: u16) -> u16 {
+    let bits = match w {
+        W::B => 8u32,
+        W::W => 16,
+    };
+    let mask = w.mask();
+    let top = bits - 1;
+
+    let (mut tmpa, mut tmpc) = (high, low);
+    // The pre-check compare borrowed, or we would have trapped there instead.
+    let mut carry = 1u32;
+    let mut flags = entry_flags;
+
+    for _ in 0..bits {
+        let out_c = (tmpc >> top) & 1;
+        tmpc = ((tmpc << 1) | carry) & mask;
+        let out_a = (tmpa >> top) & 1;
+        tmpa = ((tmpa << 1) | out_c) & mask;
+
+        // Every iteration performs the comparison; only its result is
+        // conditional. `out_a` means the shift overflowed past the operand
+        // width, so the divisor certainly fits.
+        let diff = alu::sub(tmpa, divisor, 0, w, &mut flags);
+        if out_a == 1 || tmpa >= divisor {
+            tmpa = diff;
+            carry = 0;
+        } else {
+            carry = 1;
+        }
+    }
+
+    // Carry is clear by construction: it is the condition that fired the trap.
+    flags & !CF
 }

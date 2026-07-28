@@ -332,6 +332,38 @@ fn divide_overflow_stacks_the_precheck_comparison_flags() {
 }
 
 #[test]
+fn idiv_sign_fixup_trap_stacks_the_divide_loop_s_last_comparison() {
+    // The companion to the pre-check case above, and the subtler of the two.
+    // 20803 / 113 = 184, which clears the divide core's magnitude pre-check
+    // (AH=51 < 71) but will not fit in a signed byte. The 8086 only discovers
+    // that in its sign-fixup stage, long after the shift-subtract loop has
+    // been running, so the FLAGS it stacks belong to that loop's last
+    // comparison — sign, zero, parity, auxiliary carry and overflow — with
+    // carry clear, because carry being clear is what triggered the trap.
+    let mut cpu = Cpu::new();
+    let mut bus = FlatBus::new();
+    cpu.seg[1] = 0x1000; // CS
+    cpu.seg[2] = 0x4000; // SS
+    cpu.gpr[4] = 0x0100; // SP
+    cpu.gpr[0] = 0x5143; // AX
+    cpu.set_reg8(3, 0x71); // BL
+
+    for (i, b) in [0xF6, 0xFB].iter().enumerate() {
+        bus.write8(x86::linear(0x1000, i as u16), *b); // idiv bl
+    }
+    cpu.step(&mut bus).expect("step");
+
+    let stacked = bus.read8(x86::linear(0x4000, 0x00FE)) as u16
+        | ((bus.read8(x86::linear(0x4000, 0x00FF)) as u16) << 8);
+    assert_eq!(stacked, x86::normalize_flags(x86::SF | x86::PF));
+    assert_eq!(
+        stacked & x86::CF,
+        0,
+        "the trap fires precisely on carry clear"
+    );
+}
+
+#[test]
 fn unsupported_opcode_reports_where_it_happened() {
     // Silently ignoring an unknown byte is how an emulator produces a game that
     // is subtly wrong. It must stop and say exactly where.

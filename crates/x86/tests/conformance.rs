@@ -135,51 +135,13 @@ struct Failure {
     detail: String,
 }
 
-/// Opcode files whose overflow traps stack a FLAGS word we do not reproduce.
-const IDIV_FILES: &[&str] = &["F6.7", "F7.7"];
-
-/// The one thing this interpreter knowingly does not reproduce.
-///
-/// When IDIV gets past the divide core's magnitude pre-check but the
-/// sign-corrected quotient will not fit, the 8086 raises INT 0 out of its
-/// sign-fixup stage. By then the shift-subtract loop has been running, so the
-/// FLAGS word it stacks reflects wherever that loop happened to stop rather
-/// than any function of the operands. Reproducing it means simulating the
-/// microcode iteration by iteration.
-///
-/// The exemption is deliberately narrow: it skips *only* the two stacked FLAGS
-/// bytes. The decision to trap, the quotient, the remainder, and the stacked CS
-/// and IP are all still compared exactly, as is every other divide form —
-/// unsigned DIV reproduces its trap flags exactly, and so does IDIV when it
-/// bails out at the pre-check.
-///
-/// The count is printed on every run. An emulator that quietly narrows what it
-/// compares is how you end up with something that passes while being wrong.
-fn exempt_stacked_flags(label: &str, init: &Value, fin: &Value) -> Option<[u32; 2]> {
-    if !IDIV_FILES.contains(&label) {
-        return None;
-    }
-    let regs = &init["regs"];
-    let sp0 = reg_of(regs, "sp")?;
-    let sp1 = reg_of(&fin["regs"], "sp")?;
-    // A trap stacks FLAGS, CS and IP, so SP drops by exactly six. Nothing else
-    // in the divide group touches the stack.
-    if sp0.wrapping_sub(sp1) != 6 {
-        return None;
-    }
-    let ss = reg_of(regs, "ss")?;
-    let at = sp0.wrapping_sub(2);
-    Some([x86::linear(ss, at), x86::linear(ss, at.wrapping_add(1))])
-}
-
-/// Run every vector in one opcode file. Returns (ran, exempted, failures).
-fn run_file(path: &Path, label: &str, masks: &FlagMasks) -> (usize, usize, Vec<Failure>) {
+/// Run every vector in one opcode file. Returns (ran, failures).
+fn run_file(path: &Path, masks: &FlagMasks) -> (usize, Vec<Failure>) {
     let tests = read_json_gz(path);
     let tests = tests.as_array().expect("test file is an array");
 
     let mut failures = Vec::new();
     let mut ran = 0;
-    let mut exempted = 0;
 
     for t in tests {
         let bytes: Vec<u8> = t["bytes"]
@@ -244,11 +206,6 @@ fn run_file(path: &Path, label: &str, masks: &FlagMasks) -> (usize, usize, Vec<F
             want_mem.insert(a, v);
         }
 
-        // Addresses whose mismatch is tolerated. Note these are still compared;
-        // a mismatch is only *counted* rather than failed, so the reported gap
-        // is its true size and cases we do reproduce still register as passes.
-        let tolerated = exempt_stacked_flags(label, init, fin);
-
         let before = cpu.clone();
         ran += 1;
 
@@ -305,20 +262,11 @@ fn run_file(path: &Path, label: &str, masks: &FlagMasks) -> (usize, usize, Vec<F
         }
 
         // ---- compare memory ----
-        let mut hit_exemption = false;
         for (&a, &want) in &want_mem {
             let got = bus.read8(a);
-            if got == want {
-                continue;
+            if got != want {
+                problems.push(format!("mem[{a:05X}]: got {got:02X} want {want:02X}"));
             }
-            if tolerated.map(|t| t.contains(&a)).unwrap_or(false) {
-                hit_exemption = true;
-                continue;
-            }
-            problems.push(format!("mem[{a:05X}]: got {got:02X} want {want:02X}"));
-        }
-        if hit_exemption {
-            exempted += 1;
         }
 
         if !problems.is_empty() {
@@ -329,7 +277,7 @@ fn run_file(path: &Path, label: &str, masks: &FlagMasks) -> (usize, usize, Vec<F
         }
     }
 
-    (ran, exempted, failures)
+    (ran, failures)
 }
 
 /// Register indices, mirrored from the crate's internal encoding order.
@@ -394,7 +342,6 @@ fn conformance() {
 
     let mut total_ran = 0usize;
     let mut total_failed = 0usize;
-    let mut total_exempted = 0usize;
     let mut bad_opcodes: Vec<(String, usize, usize, Vec<Failure>)> = Vec::new();
 
     for path in &files {
@@ -403,9 +350,8 @@ fn conformance() {
             .unwrap()
             .to_string_lossy()
             .replace(".json.gz", "");
-        let (ran, exempted, failures) = run_file(path, &label, &masks);
+        let (ran, failures) = run_file(path, &masks);
         total_ran += ran;
-        total_exempted += exempted;
         total_failed += failures.len();
         if !failures.is_empty() {
             bad_opcodes.push((label, ran, failures.len(), failures));
@@ -431,30 +377,5 @@ fn conformance() {
         total_ran,
         files.len()
     );
-    if total_exempted > 0 {
-        eprintln!(
-            "  {total_exempted} IDIV overflow traps stacked a FLAGS word we do not reproduce.\n  \
-             Everything else about them was compared and matched: the decision to trap,\n  \
-             the quotient, the remainder, and the stacked CS:IP. IDIV traps that bail out\n  \
-             at the pre-check reproduce their flags exactly and are not counted here."
-        );
-    }
-    // An exemption that stops matching anything has outlived the behaviour that
-    // justified it and must not linger.
-    if IDIV_FILES.iter().any(|f| {
-        files.iter().any(|p| {
-            p.file_name()
-                .unwrap()
-                .to_string_lossy()
-                .replace(".json.gz", "")
-                == *f
-        })
-    }) {
-        assert!(
-            total_exempted > 0,
-            "the IDIV stacked-FLAGS exemption matched nothing; delete it"
-        );
-    }
-
     assert_eq!(total_failed, 0, "{total_failed} conformance failures");
 }
