@@ -1,6 +1,6 @@
 //! The 8086 core: register file, `mod reg r/m` decoding, and the opcode map.
 
-use crate::alu::{self, has, sext8, set_flag, W};
+use crate::alu::{self, has, set_flag, sext8, W};
 use crate::{linear, normalize_flags, Bus, AF, CF, DF, IF, OF, PF, SF, TF, ZF};
 
 // General-purpose registers, in Intel encoding order, so a `reg` field indexes
@@ -190,6 +190,19 @@ impl Cpu {
         self.write16_at(bus, ss, sp, v);
     }
 
+    /// PUSH from a decoded operand.
+    ///
+    /// The 8086 decrements SP *before* reading the source, which is why
+    /// `push sp` stores the already-decremented value while every later x86
+    /// stores the original. Ordering it correctly here means the quirk falls
+    /// out on its own instead of needing a special case at each call site.
+    fn push_from<B: Bus>(&mut self, bus: &mut B, loc: Loc) {
+        self.gpr[SP] = self.gpr[SP].wrapping_sub(2);
+        let v = self.read_loc(bus, W::W, loc) as u16;
+        let (ss, sp) = (self.seg[SS], self.gpr[SP]);
+        self.write16_at(bus, ss, sp, v);
+    }
+
     fn pop16<B: Bus>(&mut self, bus: &mut B) -> u16 {
         let (ss, sp) = (self.seg[SS], self.gpr[SP]);
         let v = self.read16_at(bus, ss, sp);
@@ -342,7 +355,7 @@ impl Cpu {
         // them onto the row below. Normalising here keeps the map honest
         // instead of duplicating arms.
         let opcode = match opcode {
-            0x60..=0x6F => opcode - 0x10, // alias of the Jcc row
+            0x60..=0x6F => opcode + 0x10, // alias of the Jcc row at 0x70
             0xC0 => 0xC2,
             0xC1 => 0xC3,
             0xC8 => 0xCA,
@@ -363,8 +376,14 @@ impl Cpu {
     ) -> Result<(), StepError> {
         match opcode {
             // ---- ALU rows: ADD OR ADC SBB AND SUB XOR CMP -----------------
-            0x00..=0x05 | 0x08..=0x0D | 0x10..=0x15 | 0x18..=0x1D | 0x20..=0x25 | 0x28..=0x2D
-            | 0x30..=0x35 | 0x38..=0x3D => {
+            0x00..=0x05
+            | 0x08..=0x0D
+            | 0x10..=0x15
+            | 0x18..=0x1D
+            | 0x20..=0x25
+            | 0x28..=0x2D
+            | 0x30..=0x35
+            | 0x38..=0x3D => {
                 let op = opcode >> 3; // which of the eight operations
                 let form = opcode & 7; // direction / width / accumulator form
                 let w = if form & 1 == 0 { W::B } else { W::W };
@@ -436,17 +455,7 @@ impl Cpu {
             }
 
             // ---- PUSH / POP r16 ------------------------------------------
-            0x50..=0x57 => {
-                // PUSH SP stores the value *after* the decrement on an 8086,
-                // unlike every later x86. The vectors check this.
-                let v = self.gpr[(opcode & 7) as usize];
-                self.push16(bus, v);
-                if (opcode & 7) as usize == SP {
-                    let sp = self.gpr[SP];
-                    let ss = self.seg[SS];
-                    self.write16_at(bus, ss, sp, sp);
-                }
-            }
+            0x50..=0x57 => self.push_from(bus, Loc::Reg(opcode & 7)),
             0x58..=0x5F => {
                 let v = self.pop16(bus);
                 self.gpr[(opcode & 7) as usize] = v;
@@ -544,7 +553,11 @@ impl Cpu {
                 self.gpr[AX] = sext8(al);
             }
             0x99 => {
-                self.gpr[DX] = if self.gpr[AX] & 0x8000 != 0 { 0xFFFF } else { 0 };
+                self.gpr[DX] = if self.gpr[AX] & 0x8000 != 0 {
+                    0xFFFF
+                } else {
+                    0
+                };
             }
 
             // ---- far call, flags, string moves ----------------------------
@@ -571,7 +584,8 @@ impl Cpu {
             0x9E => {
                 // SAHF loads only the low byte's arithmetic flags.
                 let ah = self.reg8(4) as u16;
-                self.flags = normalize_flags((self.flags & 0xFF00) | (ah & (CF | PF | AF | ZF | SF)));
+                self.flags =
+                    normalize_flags((self.flags & 0xFF00) | (ah & (CF | PF | AF | ZF | SF)));
             }
             0x9F => {
                 let low = (self.flags & (CF | PF | AF | ZF | SF)) as u8 | 0x02;
@@ -579,7 +593,7 @@ impl Cpu {
             }
 
             // ---- accumulator <-> direct memory -----------------------------
-            0xA0 | 0xA1 | 0xA2 | 0xA3 => {
+            0xA0..=0xA3 => {
                 let w = if opcode & 1 == 0 { W::B } else { W::W };
                 let off = self.fetch16(bus);
                 let seg = self.seg[over.unwrap_or(DS)];
@@ -694,9 +708,17 @@ impl Cpu {
             }
 
             // ---- AAM / AAD / SALC / XLAT ------------------------------------------
+            // The zero test below is the hardware's overflow condition, not a
+            // guard against panicking, so `checked_div` would obscure it.
+            #[allow(clippy::manual_checked_ops)]
             0xD4 => {
                 let base = self.fetch8(bus);
                 if base == 0 {
+                    // AAM is a divide, so a zero base takes the divide's
+                    // overflow path. Its dividend has no high half, leaving the
+                    // pre-check comparison as 0 - 0 — which is the ZF|PF the
+                    // hardware stacks.
+                    alu::sub(0, 0, 0, W::B, &mut self.flags);
                     self.interrupt(bus, 0);
                 } else {
                     let al = self.reg8(0);
@@ -811,7 +833,7 @@ impl Cpu {
             0xF6 | 0xF7 => {
                 let w = if opcode == 0xF6 { W::B } else { W::W };
                 let (op, loc) = self.modrm(bus, over);
-                self.group3(bus, op, loc, w);
+                self.group3(bus, op, loc, w, rep);
             }
 
             // ---- group 4/5: INC DEC CALL JMP PUSH -------------------------------------
@@ -860,10 +882,7 @@ impl Cpu {
                             self.ip = off;
                         }
                     }
-                    6 | 7 if w == W::W => {
-                        let v = self.read_loc(bus, w, loc) as u16;
-                        self.push16(bus, v);
-                    }
+                    6 | 7 if w == W::W => self.push_from(bus, loc),
                     _ => {
                         return Err(StepError::UnsupportedOpcode {
                             cs: self.seg[CS],
@@ -919,13 +938,7 @@ impl Cpu {
     /// Condition codes for the Jcc row, in encoding order.
     fn condition(&self, cc: u8) -> bool {
         let f = self.flags;
-        let (cf, pf, zf, sf, of) = (
-            has(f, CF),
-            has(f, PF),
-            has(f, ZF),
-            has(f, SF),
-            has(f, OF),
-        );
+        let (cf, pf, zf, sf, of) = (has(f, CF), has(f, PF), has(f, ZF), has(f, SF), has(f, OF));
         match cc {
             0x0 => of,
             0x1 => !of,
@@ -1026,12 +1039,21 @@ impl Cpu {
                     let next = (v >> (bits - 2)) & 1;
                     set_flag(&mut self.flags, OF, top ^ next != 0);
                 }
-                // SHL, and its undocumented alias at reg == 6
-                4 | 6 => {
+                // SHL
+                4 => {
                     let c = (v >> (bits - 1)) & 1;
                     v = (v << 1) & mask;
                     set_flag(&mut self.flags, CF, c != 0);
                     set_flag(&mut self.flags, OF, ((v & msb) != 0) ^ (c != 0));
+                    alu::set_szp(&mut self.flags, v, w);
+                }
+                // SETMO / SETMOC: undocumented, and not a shift at all. The
+                // 8086 decodes reg == 6 into a microcode path that forces the
+                // operand to all ones and clears carry and overflow.
+                6 => {
+                    v = mask;
+                    set_flag(&mut self.flags, CF, false);
+                    set_flag(&mut self.flags, OF, false);
                     alu::set_szp(&mut self.flags, v, w);
                 }
                 // SHR
@@ -1056,7 +1078,7 @@ impl Cpu {
         v
     }
 
-    fn group3<B: Bus>(&mut self, bus: &mut B, op: u8, loc: Loc, w: W) {
+    fn group3<B: Bus>(&mut self, bus: &mut B, op: u8, loc: Loc, w: W, rep: Option<Rep>) {
         match op {
             // TEST r/m, imm — reg 1 is an undocumented alias of reg 0.
             0 | 1 => {
@@ -1081,8 +1103,10 @@ impl Cpu {
             }
             4 => self.mul(bus, loc, w, false),
             5 => self.mul(bus, loc, w, true),
-            6 => self.div(bus, loc, w, false),
-            _ => self.div(bus, loc, w, true),
+            6 => self.div(bus, loc, w, false, false),
+            // A repeat prefix on IDIV is undocumented and reaches a microcode
+            // path that negates the quotient. Unsigned DIV is untouched by it.
+            _ => self.div(bus, loc, w, true, rep.is_some()),
         }
     }
 
@@ -1129,69 +1153,110 @@ impl Cpu {
         }
     }
 
-    fn div<B: Bus>(&mut self, bus: &mut B, loc: Loc, w: W, signed: bool) {
+    /// DIV and IDIV.
+    ///
+    /// Overflow is detected the way the hardware does it rather than by
+    /// checking the finished quotient. The 8086 compares the dividend's high
+    /// half against the divisor before dividing at all, and when that
+    /// comparison says the quotient cannot fit it raises INT 0 immediately —
+    /// which is why the FLAGS word such a trap stacks is that comparison's
+    /// result rather than the flags on entry. A zero divisor needs no separate
+    /// case: every high half is `>=` zero, so it takes the same path.
+    ///
+    /// Both rules were derived from, and are exact against, every trapping
+    /// vector in the hardware corpus for DIV and for IDIV's pre-check.
+    fn div<B: Bus>(&mut self, bus: &mut B, loc: Loc, w: W, signed: bool, rep_negates: bool) {
         let src = self.read_loc(bus, w, loc);
+        let bits = match w {
+            W::B => 8u32,
+            W::W => 16,
+        };
+        let mask = w.mask();
+        let sign = w.sign_bit();
+        let (full_mask, full_sign) = match w {
+            W::B => (0xFFFFu32, 0x8000u32),
+            W::W => (0xFFFF_FFFF, 0x8000_0000),
+        };
+
+        let dividend: u32 = match w {
+            W::B => self.gpr[AX] as u32,
+            W::W => ((self.gpr[DX] as u32) << 16) | self.gpr[AX] as u32,
+        };
+
+        // IDIV divides magnitudes and reapplies the signs afterwards, so both
+        // forms share one unsigned core.
+        let (magnitude, divisor, negate_quotient, negate_remainder) = if signed {
+            let neg_dividend = dividend & full_sign != 0;
+            let neg_divisor = src & sign != 0;
+            (
+                if neg_dividend {
+                    dividend.wrapping_neg() & full_mask
+                } else {
+                    dividend
+                },
+                if neg_divisor {
+                    src.wrapping_neg() & mask
+                } else {
+                    src
+                },
+                neg_dividend != neg_divisor,
+                neg_dividend,
+            )
+        } else {
+            (dividend, src, false, false)
+        };
+
+        let high = magnitude >> bits;
+        alu::sub(high, divisor, 0, w, &mut self.flags);
+        if high >= divisor {
+            self.interrupt(bus, 0);
+            return;
+        }
+
+        let quotient = magnitude / divisor;
+        let remainder = magnitude % divisor;
+
+        if signed {
+            // The magnitude limit is the same whichever sign the result takes,
+            // so IDIV can never yield the most negative value: a quotient of
+            // -128 (or -32768) traps rather than being stored. Every corpus
+            // case that reaches exactly -128 traps on real silicon.
+            if quotient > sign - 1 {
+                self.interrupt(bus, 0);
+                return;
+            }
+        }
+
+        let quotient = if negate_quotient != rep_negates {
+            quotient.wrapping_neg() & mask
+        } else {
+            quotient
+        };
+        let remainder = if negate_remainder {
+            remainder.wrapping_neg() & mask
+        } else {
+            remainder
+        };
+
         match w {
             W::B => {
-                let num = self.gpr[AX];
-                if src == 0 {
-                    self.interrupt(bus, 0);
-                    return;
-                }
-                if signed {
-                    let n = num as i16;
-                    let d = src as u8 as i8 as i16;
-                    let q = n.wrapping_div(d);
-                    let r = n.wrapping_rem(d);
-                    if !(-128..=127).contains(&q) {
-                        self.interrupt(bus, 0);
-                        return;
-                    }
-                    self.set_reg8(0, q as u8);
-                    self.set_reg8(4, r as u8);
-                } else {
-                    let q = num / (src as u16);
-                    let r = num % (src as u16);
-                    if q > 0xFF {
-                        self.interrupt(bus, 0);
-                        return;
-                    }
-                    self.set_reg8(0, q as u8);
-                    self.set_reg8(4, r as u8);
-                }
+                self.set_reg8(0, quotient as u8);
+                self.set_reg8(4, remainder as u8);
             }
             W::W => {
-                let num = ((self.gpr[DX] as u32) << 16) | self.gpr[AX] as u32;
-                if src == 0 {
-                    self.interrupt(bus, 0);
-                    return;
-                }
-                if signed {
-                    let n = num as i32;
-                    let d = src as u16 as i16 as i32;
-                    let q = n.wrapping_div(d);
-                    let r = n.wrapping_rem(d);
-                    if !(-32768..=32767).contains(&q) {
-                        self.interrupt(bus, 0);
-                        return;
-                    }
-                    self.gpr[AX] = q as u16;
-                    self.gpr[DX] = r as u16;
-                } else {
-                    let q = num / src;
-                    let r = num % src;
-                    if q > 0xFFFF {
-                        self.interrupt(bus, 0);
-                        return;
-                    }
-                    self.gpr[AX] = q as u16;
-                    self.gpr[DX] = r as u16;
-                }
+                self.gpr[AX] = quotient as u16;
+                self.gpr[DX] = remainder as u16;
             }
         }
     }
 
-    fn string_op<B: Bus>(&mut self, bus: &mut B, opcode: u8, over: Option<usize>, rep: Option<Rep>) {
+    fn string_op<B: Bus>(
+        &mut self,
+        bus: &mut B,
+        opcode: u8,
+        over: Option<usize>,
+        rep: Option<Rep>,
+    ) {
         let w = if opcode & 1 == 0 { W::B } else { W::W };
         let delta = if has(self.flags, DF) {
             (!(w.bytes())).wrapping_add(1) // -1 or -2
@@ -1300,52 +1365,52 @@ impl Cpu {
     // latches the incoming AF and CF before overwriting them.
 
     fn daa(&mut self) {
-        let old_al = self.reg8(0);
-        let old_cf = has(self.flags, CF);
-        let mut al = old_al;
-        let mut cf = false;
-
-        if (al & 0x0F) > 9 || has(self.flags, AF) {
-            let (sum, carry) = al.overflowing_add(6);
-            al = sum;
-            cf = old_cf || carry;
-            set_flag(&mut self.flags, AF, true);
-        } else {
-            set_flag(&mut self.flags, AF, false);
-        }
-
-        if old_al > 0x99 || old_cf {
-            al = al.wrapping_add(0x60);
-            cf = true;
-        }
-
-        self.set_reg8(0, al);
-        set_flag(&mut self.flags, CF, cf);
-        alu::set_szp(&mut self.flags, al as u32, W::B);
+        self.decimal_adjust(false);
     }
 
     fn das(&mut self) {
+        self.decimal_adjust(true);
+    }
+
+    /// DAA and DAS, which differ only in the direction of both corrections.
+    ///
+    /// The published algorithm is subtly wrong about the high correction. It
+    /// gives the condition as `old_AL > 99h OR old_CF`, but hardware shifts
+    /// that threshold to `9Fh` whenever AF arrives set — so `AL = 9Ah..9Fh`
+    /// with AF set is adjusted once, not twice. Carry also turns out to depend
+    /// purely on that threshold test, with no contribution from the low
+    /// correction's carry-out.
+    ///
+    /// Derived from, and exact against, all 1024 reachable `(AL, AF, CF)`
+    /// inputs in the hardware corpus for both opcodes.
+    fn decimal_adjust(&mut self, subtract: bool) {
         let old_al = self.reg8(0);
         let old_cf = has(self.flags, CF);
+        let old_af = has(self.flags, AF);
         let mut al = old_al;
-        let mut cf = false;
 
-        if (al & 0x0F) > 9 || has(self.flags, AF) {
-            let (diff, borrow) = al.overflowing_sub(6);
-            al = diff;
-            cf = old_cf || borrow;
-            set_flag(&mut self.flags, AF, true);
-        } else {
-            set_flag(&mut self.flags, AF, false);
+        let low_correction = (al & 0x0F) > 9 || old_af;
+        if low_correction {
+            al = if subtract {
+                al.wrapping_sub(6)
+            } else {
+                al.wrapping_add(6)
+            };
         }
 
-        if old_al > 0x99 || old_cf {
-            al = al.wrapping_sub(0x60);
-            cf = true;
+        let threshold = if old_af { 0x9F } else { 0x99 };
+        let high_correction = old_cf || old_al > threshold;
+        if high_correction {
+            al = if subtract {
+                al.wrapping_sub(0x60)
+            } else {
+                al.wrapping_add(0x60)
+            };
         }
 
         self.set_reg8(0, al);
-        set_flag(&mut self.flags, CF, cf);
+        set_flag(&mut self.flags, AF, low_correction);
+        set_flag(&mut self.flags, CF, high_correction);
         alu::set_szp(&mut self.flags, al as u32, W::B);
     }
 

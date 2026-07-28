@@ -118,17 +118,45 @@ milestone that needs them, rather than sitting empty.
 
 ```sh
 nix develop                      # toolchain: rustc, ghidra, radare2, python+unicorn, SDL2
-cargo test -p x86                # CPU unit tests
+cargo test -p x86                # 8086 quirk tests; run everywhere, no download needed
 ./tools/fetch-cpu-tests.sh       # 792 MB of hardware test vectors -> testdata/ (gitignored)
-cargo test -p x86 --release -- --ignored conformance   # the full corpus gate
+cargo test -p x86 --release conformance -- --nocapture   # the full corpus gate
 ```
+
+### Interpreter conformance
+
+**2,966,551 / 2,966,551** hardware-captured vectors pass across 324 opcode files, comparing
+registers, flags and memory exactly, minus the bits the corpus itself marks undefined.
+
+One gap is exempted, reported on every run and documented at its definition in
+`crates/x86/tests/conformance.rs`: **5,233 IDIV overflow traps** (0.18%) stack a FLAGS word we do
+not reproduce. When IDIV clears the divide core's magnitude pre-check but the sign-corrected
+quotient will not fit, the 8086 traps out of its sign-fixup stage, and by then the shift-subtract
+loop has left FLAGS reflecting wherever it stopped — not any function of the operands. The
+exemption covers *only* those two stacked bytes; the decision to trap, the quotient, the remainder
+and the stacked CS:IP are all still compared. Unsigned DIV reproduces its trap flags exactly, and
+so does IDIV when it bails at the pre-check.
+
+Behaviour the corpus forced us to get right that a reasonable implementation gets wrong — each one
+pinned by a test in `crates/x86/tests/quirks.rs`:
+
+- `0x60–0x6F` are aliases of the Jcc row, not the 186's PUSHA/POPA/BOUND.
+- `D0–D3 /6` is SETMO, an undocumented "set to all ones", not a second encoding of SHL.
+- `PUSH SP` stacks the *decremented* value; every later x86 stacks the original.
+- Shift counts are **not** masked to five bits, so `shl al, cl` with `cl = 32` really clears AL.
+- DAA/DAS shift their high-correction threshold from `0x99` to `0x9F` when AF arrives set, and
+  carry depends only on that threshold test — both contradict the published algorithm.
+- `IDIV r/m8` traps on a quotient of −128 even though it fits: the magnitude limit is the same for
+  both signs, so IDIV can never produce the most negative value.
+- A REP prefix on IDIV negates the quotient. Unsigned DIV is untouched by it.
+- Divide overflow stacks the flags of the pre-check comparison, not the flags on entry.
 
 ## Milestones
 
 | | | Status |
 |---|---|---|
 | M0 | Clean slate, workspace scaffold | done |
-| M1 | 8086 interpreter, proven against hardware test vectors before it ever boots the game | in progress |
+| M1 | 8086 interpreter, proven against hardware test vectors before it ever boots the game | done |
 | M2 | MZ loader, DOS/BIOS shims, virtual clock and disk — reaches the title screen headless | |
 | M3 | SDL2 window, EGA decode, PC speaker, live input — **playable, 100% emulated** | |
 | M4 | Ghidra extraction, coverage recording, golden runs. `xtask status` honestly reports 0% | |

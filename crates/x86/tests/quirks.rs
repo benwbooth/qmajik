@@ -93,7 +93,10 @@ fn zero_shift_count_touches_no_flags() {
         c.flags |= x86::CF;
     });
     assert_eq!(cpu.reg8(0), 0x80);
-    assert!(cpu.flags & x86::CF != 0, "a zero count changes nothing at all");
+    assert!(
+        cpu.flags & x86::CF != 0,
+        "a zero count changes nothing at all"
+    );
 }
 
 #[test]
@@ -212,6 +215,123 @@ fn divide_by_zero_vectors_through_the_table() {
 }
 
 #[test]
+fn idiv_rejects_the_most_negative_quotient() {
+    // -128 fits in a signed byte, but the 8086 traps on it anyway: its divide
+    // core applies the same magnitude limit whichever sign the result takes,
+    // so IDIV can never actually produce -128. Every corpus case reaching
+    // exactly -128 traps on real silicon.
+    //
+    // 7972 / -62 truncates to -128.
+    let mut cpu = Cpu::new();
+    let mut bus = FlatBus::new();
+    cpu.seg[1] = 0x1000; // CS
+    cpu.seg[2] = 0x4000; // SS
+    cpu.gpr[4] = 0x0100; // SP
+    cpu.gpr[0] = 7972; // AX
+    cpu.set_reg8(3, (-62i8) as u8); // BL
+
+    bus.write8(2, 0x00);
+    bus.write8(3, 0x90); // INT 0 -> 9000:xxxx
+
+    for (i, b) in [0xF6, 0xFB].iter().enumerate() {
+        bus.write8(x86::linear(0x1000, i as u16), *b); // idiv bl
+    }
+    cpu.step(&mut bus).expect("step");
+
+    assert_eq!(
+        cpu.seg[1], 0x9000,
+        "a quotient of -128 must trap, not store"
+    );
+}
+
+#[test]
+fn idiv_accepts_the_quotient_just_inside_the_limit() {
+    // The companion to the above: -127 is fine, so the limit is a real
+    // boundary rather than IDIV being broken.
+    let mut cpu = Cpu::new();
+    let mut bus = FlatBus::new();
+    cpu.seg[1] = 0x1000;
+    cpu.seg[2] = 0x4000;
+    cpu.gpr[4] = 0x0100;
+    cpu.gpr[0] = 127 * 62; // AX
+    cpu.set_reg8(3, (-62i8) as u8); // BL
+
+    for (i, b) in [0xF6, 0xFB].iter().enumerate() {
+        bus.write8(x86::linear(0x1000, i as u16), *b);
+    }
+    cpu.step(&mut bus).expect("step");
+
+    assert_eq!(cpu.seg[1], 0x1000, "must not trap");
+    assert_eq!(cpu.reg8(0) as i8, -127);
+}
+
+#[test]
+fn repeat_prefix_on_idiv_negates_the_quotient() {
+    // Undocumented: a REP/REPNE prefix sends IDIV down a microcode path that
+    // negates the result. Unsigned DIV is untouched by the same prefix.
+    // Turbo C never emits this, but the hardware corpus is unambiguous about
+    // it, so the interpreter should not quietly disagree with real silicon.
+    let mut cpu = Cpu::new();
+    let mut bus = FlatBus::new();
+    cpu.seg[1] = 0x1000;
+    cpu.gpr[0] = 100; // AX
+    cpu.set_reg8(3, 4); // BL
+
+    for (i, b) in [0xF2, 0xF6, 0xFB].iter().enumerate() {
+        bus.write8(x86::linear(0x1000, i as u16), *b); // repne idiv bl
+    }
+    cpu.step(&mut bus).expect("step");
+
+    assert_eq!(
+        cpu.reg8(0) as i8,
+        -25,
+        "100 / 4 = 25, negated by the prefix"
+    );
+}
+
+#[test]
+fn repeat_prefix_leaves_unsigned_div_alone() {
+    let mut cpu = Cpu::new();
+    let mut bus = FlatBus::new();
+    cpu.seg[1] = 0x1000;
+    cpu.gpr[0] = 100;
+    cpu.set_reg8(3, 4);
+
+    for (i, b) in [0xF2, 0xF6, 0xF3].iter().enumerate() {
+        bus.write8(x86::linear(0x1000, i as u16), *b); // repne div bl
+    }
+    cpu.step(&mut bus).expect("step");
+
+    assert_eq!(cpu.reg8(0), 25);
+}
+
+#[test]
+fn divide_overflow_stacks_the_precheck_comparison_flags() {
+    // The 8086 decides a divide will overflow by comparing the dividend's high
+    // half against the divisor *before* dividing, and raises INT 0 straight out
+    // of that comparison — so the FLAGS it stacks are the comparison's result,
+    // not the flags on entry. AH=5E, divisor=1C: 5E-1C = 42, giving PF set and
+    // nothing else.
+    let mut cpu = Cpu::new();
+    let mut bus = FlatBus::new();
+    cpu.seg[1] = 0x1000; // CS
+    cpu.seg[2] = 0x4000; // SS
+    cpu.gpr[4] = 0x0100; // SP
+    cpu.gpr[0] = 0x5E99; // AX
+    cpu.set_reg8(3, 0x1C); // BL
+    cpu.flags = x86::normalize_flags(x86::ZF | x86::AF | x86::OF);
+
+    for (i, b) in [0xF6, 0xF3].iter().enumerate() {
+        bus.write8(x86::linear(0x1000, i as u16), *b); // div bl
+    }
+    cpu.step(&mut bus).expect("step");
+
+    let stacked = bus.read8(x86::linear(0x4000, 0x00FE)) as u16
+        | ((bus.read8(x86::linear(0x4000, 0x00FF)) as u16) << 8);
+    assert_eq!(stacked, x86::normalize_flags(x86::PF));
+}
+
+#[test]
 fn unsupported_opcode_reports_where_it_happened() {
     // Silently ignoring an unknown byte is how an emulator produces a game that
     // is subtly wrong. It must stop and say exactly where.
@@ -227,5 +347,8 @@ fn unsupported_opcode_reports_where_it_happened() {
 
     let err = cpu.step(&mut bus).expect_err("must refuse to guess");
     let text = err.to_string();
-    assert!(text.contains("1234:0056"), "error names the address: {text}");
+    assert!(
+        text.contains("1234:0056"),
+        "error names the address: {text}"
+    );
 }
