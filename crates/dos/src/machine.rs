@@ -51,6 +51,26 @@ const TEXT_BUFFER_SEGMENT: u16 = 0xB800;
 /// at the address hardware would have put them.
 const FONT_TABLE_OFFSET: u16 = 0xFA6E;
 
+/// How much to say about ported calls while they happen.
+///
+/// Seeing the ports run matters: a port that is present but never reached
+/// looks exactly like a port that works. The counts are always kept; this
+/// only decides what gets printed as the game plays.
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
+pub enum PortLog {
+    /// Print nothing during play. The end-of-run tally still appears.
+    #[default]
+    Off,
+    /// One line per call, with arguments and result. Capped per function,
+    /// because the hot ones run hundreds of thousands of times a minute and
+    /// logging every one would both drown the output and slow the game.
+    Calls,
+}
+
+/// How many calls to each ported function get logged in full before the log
+/// falls back to counting them.
+pub const PORT_LOG_LIMIT: usize = 20;
+
 /// What to do where a ported function replaces the original.
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
 pub enum PortMode {
@@ -133,6 +153,7 @@ pub struct Machine {
     until_next_tick: u64,
     /// Whether ported functions run, and whether they are checked.
     pub port_mode: PortMode,
+    pub port_log: PortLog,
     /// Ported calls made, by function name.
     pub ported_calls: std::collections::BTreeMap<&'static str, usize>,
     /// Instructions the originals consumed, by function name, measured while
@@ -207,6 +228,7 @@ impl Machine {
             until_next_tick: INSTRUCTIONS_PER_TICK,
             timer_frozen: false,
             port_mode: PortMode::default(),
+            port_log: PortLog::default(),
             ported_calls: Default::default(),
             instruction_cost: Default::default(),
             divergences: Vec::new(),
@@ -245,6 +267,11 @@ impl Machine {
         if self.port_mode != PortMode::Emulate && !self.running_original {
             if let Some(hook) = self.hook_here() {
                 let name = hook.function.name;
+                // Describe the call before running it: the port returns from
+                // the call, which moves the stack the arguments sit on.
+                let seen = self.ported_calls.get(name).copied().unwrap_or(0);
+                let describing = (self.port_log == PortLog::Calls && seen < PORT_LOG_LIMIT)
+                    .then(|| self.describe_call(&hook));
                 match self.port_mode {
                     PortMode::Verify => {
                         let comparison = self.shadow_call(&hook);
@@ -260,6 +287,12 @@ impl Machine {
                         // or the machine's clock runs fast and the game seeds
                         // itself differently.
                         self.advance_clock(hook.function.instruction_cost);
+                    }
+                }
+                if let Some(call) = describing {
+                    eprintln!("port  {call} = {}", self.describe_result(&hook));
+                    if seen + 1 == PORT_LOG_LIMIT {
+                        eprintln!("port  {name}: counting further calls rather than listing them");
                     }
                 }
                 *self.ported_calls.entry(name).or_default() += 1;

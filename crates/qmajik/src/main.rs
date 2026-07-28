@@ -62,6 +62,17 @@ fn main() {
         Ok("verify") => dos::PortMode::Verify,
         _ => dos::PortMode::Port,
     };
+    // Seeing the ports run is the whole point of the hybrid: a port that is
+    // present but never reached looks exactly like one that works.
+    let tally = match std::env::var("QMAJIK_LOG_PORTS").as_deref() {
+        Ok("calls") => {
+            machine.port_log = dos::PortLog::Calls;
+            false
+        }
+        Ok("tally") => true,
+        _ => false,
+    };
+
     println!("ported functions: {:?} mode", machine.port_mode);
     for function in port::PORTED {
         println!(
@@ -109,6 +120,8 @@ fn main() {
 
     let mut rgb = vec![0u8; MAX_WIDTH * MAX_HEIGHT * 3];
     let mut shown = (0usize, 0usize);
+    let mut last_tally = Instant::now();
+    let mut tallied: std::collections::BTreeMap<&'static str, usize> = Default::default();
 
     let mut reported_divergence = false;
 
@@ -186,6 +199,22 @@ fn main() {
         if let Err(e) = host.present(&rgb[..width * height * 3]) {
             eprintln!("cannot present a frame: {e}");
             break 'running;
+        }
+
+        // A line a second showing what ran as Rust, and how much of it is new
+        // since the last line -- so a function that has stopped being reached
+        // is visible rather than hidden behind a growing total.
+        if tally && last_tally.elapsed() >= Duration::from_secs(1) {
+            last_tally = Instant::now();
+            let mut line = String::new();
+            for (name, total) in &machine.ported_calls {
+                let since = total - tallied.get(name).copied().unwrap_or(0);
+                tallied.insert(name, *total);
+                line.push_str(&format!("  {name} {total} (+{since})"));
+            }
+            if !line.is_empty() {
+                println!("ports:{line}");
+            }
         }
 
         if let Some(remaining) = frame_time.checked_sub(started.elapsed()) {

@@ -128,6 +128,49 @@ impl Machine {
         self.return_from_call(hook.function.far);
     }
 
+    /// The call as it stands, for the log: name and arguments, in the terms
+    /// the original function itself uses.
+    pub fn describe_call(&self, hook: &Hook) -> String {
+        let name = hook.function.name;
+        match hook.function.id {
+            PortId::LongMultiply => {
+                let a = ((self.cpu.gpr[2] as u32) << 16) | self.cpu.gpr[0] as u32;
+                let b = ((self.cpu.gpr[1] as u32) << 16) | self.cpu.gpr[3] as u32;
+                format!("{name}({a}, {b})")
+            }
+            PortId::PositionInBounds => {
+                let x = self.argument(0, hook.function.far) as i16;
+                let y = self.argument(1, hook.function.far) as i16;
+                format!("{name}(x={x}, y={y})")
+            }
+            PortId::Random => {
+                let seed_at = x86::linear(IMAGE_SEGMENT.wrapping_add(0x5340), 0);
+                let seed =
+                    self.mem.read16(seed_at) as u32 | ((self.mem.read16(seed_at + 2) as u32) << 16);
+                format!("{name}(seed={seed:08X})")
+            }
+        }
+    }
+
+    /// What the port returned, read back out of the registers the convention
+    /// puts it in.
+    pub fn describe_result(&self, hook: &Hook) -> String {
+        match hook.function.id {
+            PortId::LongMultiply => {
+                let result = ((self.cpu.gpr[2] as u32) << 16) | self.cpu.gpr[0] as u32;
+                format!("{result}")
+            }
+            PortId::PositionInBounds => {
+                if self.cpu.gpr[0] == 0 {
+                    "outside".into()
+                } else {
+                    "inside".into()
+                }
+            }
+            PortId::Random => format!("{}", self.cpu.gpr[0]),
+        }
+    }
+
     /// A word argument, counted from the first.
     ///
     /// At the moment a hook fires the call has stacked only its return
