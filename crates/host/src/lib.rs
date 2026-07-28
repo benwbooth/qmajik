@@ -6,7 +6,6 @@
 //! game logic later, when drawing code starts being ported.
 
 use std::collections::VecDeque;
-use std::f32::consts::TAU;
 use std::sync::{Arc, Mutex};
 
 use sdl2::audio::{AudioCallback, AudioDevice, AudioSpecDesired};
@@ -24,16 +23,28 @@ pub enum HostEvent {
     Quit,
 }
 
+/// How loud the speaker plays, as a fraction of full scale.
+///
+/// The real thing is a small cone driven square, and piercing. This is quiet
+/// enough not to hurt but loud enough to hear, which matters because the game
+/// asks for tones around ten kilohertz where hearing is least sensitive.
+const SPEAKER_LEVEL: f32 = 0.25;
+
 /// The PC speaker: one square wave, on or off.
 pub struct Speaker {
     pub frequency: f32,
     pub enabled: bool,
+    /// Position within the current cycle, from zero to one.
     phase: f32,
 }
 
 struct SpeakerCallback {
     state: Arc<Mutex<Speaker>>,
     sample_rate: f32,
+    /// However many channels the device actually gave us. A device is free to
+    /// hand back a different layout from the one asked for, and the buffer is
+    /// interleaved, so one frame is this many consecutive samples.
+    channels: usize,
 }
 
 impl AudioCallback for SpeakerCallback {
@@ -47,19 +58,25 @@ impl AudioCallback for SpeakerCallback {
             }
             return;
         }
-        let step = speaker.frequency * TAU / self.sample_rate;
-        // A square wave rather than a sine, because that is what a speaker
-        // driven by a timer output actually produces. Kept quiet: the real
-        // thing is piercing.
-        for sample in out.iter_mut() {
-            *sample = if speaker.phase.sin() >= 0.0 {
-                0.06
+        // Square directly from the phase rather than through a sine. At the
+        // frequencies this game uses there are only about four samples per
+        // cycle, and taking the sign of a sine at that rate throws most of the
+        // waveform away.
+        //
+        // The phase advances once per frame, not once per sample: advancing it
+        // per sample on a stereo device doubles every pitch, which put the
+        // game's ten-kilohertz effects an octave up and out of earshot.
+        let step = speaker.frequency / self.sample_rate;
+        for frame in out.chunks_mut(self.channels) {
+            let level = if speaker.phase < 0.5 {
+                SPEAKER_LEVEL
             } else {
-                -0.06
+                -SPEAKER_LEVEL
             };
+            frame.fill(level);
             speaker.phase += step;
-            if speaker.phase > TAU {
-                speaker.phase -= TAU;
+            if speaker.phase >= 1.0 {
+                speaker.phase -= 1.0;
             }
         }
     }
@@ -113,16 +130,34 @@ impl Host {
             let want = AudioSpecDesired {
                 freq: Some(44_100),
                 channels: Some(1),
-                samples: Some(1024),
+                // A short buffer, because the tone is only sampled between
+                // buffers. The game's effects alternate between two pitches
+                // about every ten milliseconds, and a longer buffer swallows
+                // the alternation and leaves a flat beep.
+                samples: Some(256),
             };
             let state = Arc::clone(&speaker);
             audio
                 .open_playback(None, &want, |spec| SpeakerCallback {
                     state,
                     sample_rate: spec.freq as f32,
+                    channels: spec.channels as usize,
                 })
                 .ok()
         });
+        // SDL will happily open a null backend if it cannot reach a real sound
+        // server, and playback then succeeds while producing silence. Naming
+        // the driver makes that visible instead of leaving it a mystery.
+        if let Ok(audio) = sdl.audio() {
+            match audio.current_audio_driver() {
+                "dummy" | "disk" => eprintln!(
+                    "audio driver is \"{}\", which produces no sound; \
+                     set SDL_AUDIODRIVER to one of the real backends",
+                    audio.current_audio_driver()
+                ),
+                name => eprintln!("audio driver: {name}"),
+            }
+        }
         match &audio {
             Some(device) => device.resume(),
             // Worth saying out loud rather than leaving the user wondering why
@@ -170,6 +205,15 @@ impl Host {
         let mut speaker = self.speaker.lock().unwrap();
         speaker.frequency = frequency;
         speaker.enabled = enabled;
+    }
+
+    /// Play a tone for a moment, to check the audio path independently of the
+    /// game. Useful because the game's own tones sit where hearing is worst,
+    /// so silence there does not distinguish a broken path from a faint one.
+    pub fn test_tone(&mut self, frequency: f32, seconds: f32) {
+        self.set_tone(frequency, true);
+        std::thread::sleep(std::time::Duration::from_secs_f32(seconds));
+        self.set_tone(0.0, false);
     }
 
     /// Drain input, translating it into BIOS keystrokes.

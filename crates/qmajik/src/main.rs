@@ -91,6 +91,22 @@ fn main() {
         }
     };
 
+    if std::env::var_os("QMAJIK_AUDIO_TEST").is_some() {
+        println!("audio check: 440 Hz, then 1 kHz, then the ~9.5 kHz the game itself uses");
+        for hz in [440.0, 1000.0, 9545.0] {
+            println!("  {hz} Hz");
+            host.test_tone(hz, 0.7);
+            std::thread::sleep(std::time::Duration::from_millis(200));
+        }
+    }
+
+    // A time limit, so a run can be scripted and still reach the report at the
+    // end. Without it the only way out is closing the window.
+    let deadline = std::env::var("QMAJIK_SECONDS")
+        .ok()
+        .and_then(|v| v.parse::<u64>().ok())
+        .map(|s| Instant::now() + Duration::from_secs(s));
+
     let mut rgb = vec![0u8; MAX_WIDTH * MAX_HEIGHT * 3];
     let mut shown = (0usize, 0usize);
 
@@ -98,6 +114,9 @@ fn main() {
 
     'running: loop {
         let started = Instant::now();
+        if deadline.is_some_and(|d| started >= d) {
+            break 'running;
+        }
 
         // In Verify mode a disagreement means the port is wrong, and the run
         // is no longer trustworthy. Say so once rather than flooding.

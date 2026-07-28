@@ -21,6 +21,10 @@ mod cpu;
 
 pub use bus::{Bus, FlatBus};
 pub use cpu::{CallEvent, Cpu, StepError};
+// Indices into `Cpu::gpr` and `Cpu::seg`. Those fields are public, so the
+// names for addressing them belong in the public interface too.
+pub use cpu::{AX, BP, BX, CX, DI, DX, SI, SP};
+pub use cpu::{CS, DS, ES, SS};
 
 /// Segment register, in Intel `sreg` encoding order.
 ///
