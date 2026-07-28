@@ -1,0 +1,9 @@
+[package]
+name = "video"
+version = "0.1.0"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+description = "EGA planar display hardware: latches, write modes, and decode to indexed pixels."
+
+[dependencies]

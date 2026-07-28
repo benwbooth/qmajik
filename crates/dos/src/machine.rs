@@ -26,6 +26,27 @@ const ENV_SEGMENT: u16 = 0x0700;
 
 const BDA_SEGMENT: u16 = 0x0040;
 
+/// Instructions between timer ticks.
+///
+/// A 4.77 MHz 8088 averages roughly ten cycles an instruction and the timer
+/// fires 18.2 times a second, which lands near here. The value sets the game's
+/// apparent speed, since its delays are all measured against this clock.
+const INSTRUCTIONS_PER_TICK: u64 = 26_000;
+
+/// Text rows in the 80x25 modes the game starts in.
+/// The BIOS keyboard ring buffer, as offsets within the BIOS data area.
+const KEYBOARD_BUFFER_START: u16 = 0x1E;
+const KEYBOARD_BUFFER_END: u16 = 0x3E;
+
+const TEXT_ROWS: u16 = 25;
+const TEXT_COLUMNS: u16 = 80;
+/// Colour text pages live here; monochrome would be B000.
+const TEXT_BUFFER_SEGMENT: u16 = 0xB800;
+const FONT_BYTES_PER_CHARACTER: u16 = 8;
+/// Where a real BIOS keeps its 8x8 character generator. Nothing reads the
+/// bitmaps yet -- see the AH=11h handler.
+const FONT_TABLE_OFFSET: u16 = 0xFA6E;
+
 /// Why the machine stopped.
 #[derive(Debug)]
 pub enum Stop {
@@ -46,8 +67,9 @@ pub enum Stop {
     },
     /// Ran past the instruction budget without finishing.
     Budget,
-    /// The program asked for a keystroke and the script had none left.
-    OutOfInput,
+    /// Blocked on INT 16h with an empty keyboard buffer. The machine can be
+    /// resumed by queueing a key; nothing has been consumed.
+    WaitingForKey,
 }
 
 impl std::fmt::Display for Stop {
@@ -69,7 +91,7 @@ impl std::fmt::Display for Stop {
                 ax >> 8
             ),
             Stop::Budget => write!(f, "instruction budget exhausted"),
-            Stop::OutOfInput => write!(f, "waiting for a keystroke, but the input script is empty"),
+            Stop::WaitingForKey => write!(f, "waiting for a keystroke"),
         }
     }
 }
@@ -78,16 +100,19 @@ pub struct Machine {
     pub cpu: Cpu,
     pub mem: Memory,
     pub dos: crate::dosapi::Dos,
-    /// Scripted keystrokes, as BIOS scan-code/ASCII words. Keyboard input is
-    /// a script rather than a device so that a run can be replayed exactly.
-    pub keyboard: std::collections::VecDeque<u16>,
     pub video_mode: u8,
+    pub cursor_row: u8,
+    pub cursor_column: u8,
+    /// Where DOS would deliver directory-search results.
+    disk_transfer_address: (u16, u16),
     /// Palette and DAC programming, recorded because it decides what the
     /// captured framebuffer actually looks like.
     pub palette_calls: Vec<(u16, u16)>,
     /// Instructions retired. Also the clock: the timer tick is derived from
     /// this so a run is reproducible regardless of how fast the host is.
     pub instructions: u64,
+    /// Instructions left before the next timer tick.
+    until_next_tick: u64,
 }
 
 impl Machine {
@@ -128,10 +153,13 @@ impl Machine {
             cpu,
             mem,
             dos,
-            keyboard: std::collections::VecDeque::new(),
             video_mode: 0x03,
+            cursor_row: 0,
+            cursor_column: 0,
+            disk_transfer_address: (PSP_SEGMENT, 0x80),
             palette_calls: Vec::new(),
             instructions: 0,
+            until_next_tick: INSTRUCTIONS_PER_TICK,
         })
     }
 
@@ -161,10 +189,33 @@ impl Machine {
         }
 
         self.instructions += 1;
+        // Several ports report values derived from elapsed time, so the bus
+        // needs to see the same clock the machine runs on.
+        self.mem.instructions = self.instructions;
+        self.until_next_tick -= 1;
+        if self.until_next_tick == 0 {
+            self.until_next_tick = INSTRUCTIONS_PER_TICK;
+            self.advance_timer_tick();
+        }
+
         match self.cpu.step(&mut self.mem) {
             Ok(()) => None,
             Err(e) => Some(Stop::Cpu(e)),
         }
+    }
+
+    /// Advance the BIOS tick counter the timer interrupt would normally bump.
+    ///
+    /// This is not optional bookkeeping. Turbo C's `delay()` reads 0040:006C
+    /// directly and spins until the value changes, so a counter that never
+    /// moves hangs the program outright — which is exactly what it did before
+    /// this existed.
+    fn advance_timer_tick(&mut self) {
+        let ticks = self.ticks().wrapping_add(1);
+        self.mem
+            .write16(x86::linear(BDA_SEGMENT, 0x6C), ticks as u16);
+        self.mem
+            .write16(x86::linear(BDA_SEGMENT, 0x6E), (ticks >> 16) as u16);
     }
 
     /// Return from a shimmed interrupt, restoring the flags the INT stacked.
@@ -210,6 +261,11 @@ impl Machine {
                 self.set_ax(kb);
             }
             0x16 => return self.int16(),
+            // Mouse driver. None is installed, which AX=0 reports.
+            0x33 => {
+                self.set_ax(0);
+                self.cpu.gpr[x86_reg::BX] = 0;
+            }
             0x1A => return self.int1a(),
             // The timer and keyboard hardware interrupts. A program that
             // chains them will have replaced the vector, so reaching our shim
@@ -231,7 +287,6 @@ impl Machine {
     /// timer ticks 18.2 times a second, which lands near 26,000 instructions
     /// per tick.
     fn ticks(&self) -> u32 {
-        const INSTRUCTIONS_PER_TICK: u64 = 26_000;
         (self.instructions / INSTRUCTIONS_PER_TICK) as u32
     }
 
@@ -260,19 +315,21 @@ impl Machine {
 
     fn int16(&mut self) -> Option<Stop> {
         match self.ah() {
-            // Wait for a key, or peek at one.
-            0x00 | 0x10 => match self.keyboard.pop_front() {
+            // Wait for a key.
+            0x00 | 0x10 => match self.take_key() {
                 Some(key) => self.set_ax(key),
                 None => {
-                    // Nothing scripted left. Stopping is the honest outcome:
-                    // spinning would look like a hang, and inventing a
-                    // keystroke would corrupt the run.
-                    return Some(Stop::OutOfInput);
+                    // Rewind to re-execute this same INT next time round. The
+                    // program is blocked on input, so the machine should idle
+                    // here rather than invent a keystroke.
+                    self.cpu.seg[x86_seg::CS] = SHIM_SEGMENT;
+                    self.cpu.ip = 0x16;
+                    return Some(Stop::WaitingForKey);
                 }
             },
-            // Is a key available? Zero flag set means no.
+            // Is a key available? The zero flag says no.
             0x01 | 0x11 => {
-                let peek = self.keyboard.front().copied();
+                let peek = self.peek_key();
                 let stacked = self.cpu.gpr[x86_reg::SP].wrapping_add(4);
                 let at = x86::linear(self.cpu.seg[x86_seg::SS], stacked);
                 let mut flags = self.mem.read16(at);
@@ -293,6 +350,61 @@ impl Machine {
         None
     }
 
+    // ---- the BIOS keyboard ring buffer ------------------------------------
+    //
+    // Keys live in the BIOS data area rather than in a side channel, because
+    // programs of this era read the buffer directly at least as often as they
+    // call INT 16h. Maintaining the real structure means both work.
+
+    fn keyboard_head(&self) -> u16 {
+        self.mem.read16(x86::linear(BDA_SEGMENT, 0x1A))
+    }
+
+    fn keyboard_tail(&self) -> u16 {
+        self.mem.read16(x86::linear(BDA_SEGMENT, 0x1C))
+    }
+
+    fn advance(at: u16) -> u16 {
+        let next = at + 2;
+        if next >= KEYBOARD_BUFFER_END {
+            KEYBOARD_BUFFER_START
+        } else {
+            next
+        }
+    }
+
+    /// Queue a keystroke, as a BIOS scan-code/ASCII word.
+    ///
+    /// A full buffer drops the key, exactly as the real BIOS does.
+    pub fn push_key(&mut self, key: u16) {
+        let tail = self.keyboard_tail();
+        let next = Self::advance(tail);
+        if next == self.keyboard_head() {
+            return;
+        }
+        self.mem.write16(x86::linear(BDA_SEGMENT, tail), key);
+        self.mem.write16(x86::linear(BDA_SEGMENT, 0x1C), next);
+    }
+
+    pub fn peek_key(&self) -> Option<u16> {
+        let head = self.keyboard_head();
+        if head == self.keyboard_tail() {
+            return None;
+        }
+        Some(self.mem.read16(x86::linear(BDA_SEGMENT, head)))
+    }
+
+    fn take_key(&mut self) -> Option<u16> {
+        let head = self.keyboard_head();
+        if head == self.keyboard_tail() {
+            return None;
+        }
+        let key = self.mem.read16(x86::linear(BDA_SEGMENT, head));
+        self.mem
+            .write16(x86::linear(BDA_SEGMENT, 0x1A), Self::advance(head));
+        Some(key)
+    }
+
     fn int10(&mut self) -> Option<Stop> {
         match self.ah() {
             // Set video mode.
@@ -301,13 +413,60 @@ impl Machine {
                 self.video_mode = mode;
                 self.mem.ram[x86::linear(BDA_SEGMENT, 0x49) as usize] = mode;
             }
-            // Set cursor position / shape, select page: nothing to model while
-            // the game is in graphics mode.
-            0x01 | 0x02 | 0x05 => {}
-            // Read cursor position.
+            // Set cursor shape, or select the active page: neither matters
+            // once the game is in graphics mode.
+            0x01 | 0x05 => {}
+            // Set cursor position.
+            0x02 => {
+                self.cursor_row = (self.cpu.gpr[x86_reg::DX] >> 8) as u8;
+                self.cursor_column = self.cpu.gpr[x86_reg::DX] as u8;
+            }
+            // Read cursor position and shape.
             0x03 => {
                 self.cpu.gpr[x86_reg::CX] = 0x0607;
-                self.cpu.gpr[x86_reg::DX] = 0;
+                self.cpu.gpr[x86_reg::DX] =
+                    ((self.cursor_row as u16) << 8) | self.cursor_column as u16;
+            }
+            // Read the character and attribute under the cursor. The graphics
+            // library uses this while working out what adapter is fitted.
+            0x08 => {
+                let at = text_cell(self.cursor_row, self.cursor_column);
+                let ch = self.mem.ram[at as usize];
+                let attr = self.mem.ram[at as usize + 1];
+                self.set_ax(((attr as u16) << 8) | ch as u16);
+            }
+            // Write a character, with or without its attribute.
+            0x09 | 0x0A => {
+                let ch = self.al();
+                let attr = (self.cpu.gpr[x86_reg::BX] >> 8) as u8;
+                let count = self.cpu.gpr[x86_reg::CX].max(1);
+                for i in 0..count {
+                    let column = self.cursor_column.saturating_add(i as u8);
+                    if column as u16 >= TEXT_COLUMNS {
+                        break;
+                    }
+                    let at = text_cell(self.cursor_row, column) as usize;
+                    self.mem.ram[at] = ch;
+                    if self.ah() == 0x09 {
+                        self.mem.ram[at + 1] = attr;
+                    }
+                }
+            }
+            // Teletype output: the one that actually advances the cursor.
+            0x0E => {
+                let ch = self.al();
+                self.write_teletype(ch);
+            }
+            // Scroll a window. Only a full-window clear is ever asked for
+            // here, which is what AL=0 means.
+            0x06 | 0x07 => {
+                let blank = ((self.cpu.gpr[x86_reg::BX] >> 8) << 8) | 0x20;
+                for row in 0..TEXT_ROWS {
+                    for column in 0..TEXT_COLUMNS {
+                        let at = text_cell(row as u8, column as u8);
+                        self.mem.write16(at, blank);
+                    }
+                }
             }
             // Get current mode.
             0x0F => {
@@ -320,6 +479,33 @@ impl Machine {
             0x0B | 0x10 => {
                 self.palette_calls
                     .push((self.ax(), self.cpu.gpr[x86_reg::BX]));
+            }
+            // Character generator information.
+            //
+            // The graphics library asks this to size the text screen, and the
+            // one caller in this binary reads DL alone -- it saves and restores
+            // BP around the call, throwing the font pointer away. So the row
+            // count is what has to be right. ES:BP still points somewhere
+            // valid; if text ever renders blank, this is where the actual
+            // bitmaps would need to go.
+            0x11 if self.al() == 0x30 => {
+                self.cpu.gpr[x86_reg::CX] = FONT_BYTES_PER_CHARACTER;
+                let rows_minus_one = TEXT_ROWS - 1;
+                self.cpu.gpr[x86_reg::DX] = (self.cpu.gpr[x86_reg::DX] & 0xFF00) | rows_minus_one;
+                self.cpu.seg[x86_seg::ES] = SHIM_SEGMENT;
+                self.cpu.gpr[x86_reg::BP] = FONT_TABLE_OFFSET;
+            }
+            // EGA/VGA configuration. BL=10h asks what the adapter is.
+            0x12 if (self.cpu.gpr[x86_reg::BX] & 0xFF) == 0x10 => {
+                // BH=0 colour, BL=3 means 256 KB of display memory, and the
+                // feature and switch bytes describe an enhanced colour display.
+                self.cpu.gpr[x86_reg::BX] = 0x0003;
+                self.cpu.gpr[x86_reg::CX] = 0x0009;
+            }
+            // Display combination code: one enhanced colour adapter.
+            0x1A => {
+                self.set_ax(0x1A00);
+                self.cpu.gpr[x86_reg::BX] = 0x0004;
             }
             _ => return Some(self.unimplemented(0x10)),
         }
@@ -559,6 +745,68 @@ impl Machine {
                 }
             }
 
+            // Get or set file attributes. The graphics library uses the query
+            // form to check a driver file is present before loading it.
+            0x43 => {
+                let name = self.dos_string();
+                let exists = self.dos.resolve(&name).is_some();
+                if exists {
+                    // A plain file: no read-only, hidden, system or directory
+                    // bits set.
+                    self.cpu.gpr[x86_reg::CX] = 0;
+                    self.set_result(Ok(()));
+                } else {
+                    self.set_result(Err(crate::dosapi::ERR_FILE_NOT_FOUND));
+                }
+            }
+
+            // IOCTL. Turbo C calls the query form to find out whether a
+            // handle is a file or a character device, which is how `isatty`
+            // is implemented.
+            0x44 => {
+                let handle = self.cpu.gpr[x86_reg::BX];
+                // Bit 7 distinguishes a character device from a disk file. The
+                // three standard handles are the console; everything the game
+                // opens is a file on drive C.
+                let info = if handle <= 2 { 0x80D3 } else { 0x0002 };
+                self.cpu.gpr[x86_reg::DX] = info;
+                self.set_ax(info);
+                self.set_result(Ok(()));
+            }
+
+            // Set the disk transfer address. Nothing consults it yet, but the
+            // value is kept so a later directory search can use it.
+            0x1A => {
+                self.disk_transfer_address = (self.cpu.seg[x86_seg::DS], self.cpu.gpr[x86_reg::DX]);
+            }
+
+            // Character output to stdout.
+            0x02 => {
+                let ch = self.cpu.gpr[x86_reg::DX] as u8;
+                self.dos.console.push(ch);
+            }
+
+            // Print a '$'-terminated string.
+            0x09 => {
+                let at = x86::linear(self.cpu.seg[x86_seg::DS], self.cpu.gpr[x86_reg::DX]);
+                let mut i = at as usize;
+                while i < self.mem.ram.len() && self.mem.ram[i] != b'$' {
+                    self.dos.console.push(self.mem.ram[i]);
+                    i += 1;
+                }
+            }
+
+            // Console input status: never any pending typed input.
+            0x0B => self.set_ax(self.ax() & 0xFF00),
+
+            // Get the current directory into DS:SI. The game only ever works
+            // in its own, so the root is the honest answer.
+            0x47 => {
+                let at = x86::linear(self.cpu.seg[x86_seg::DS], self.cpu.gpr[x86_reg::SI]);
+                self.mem.ram[at as usize] = 0;
+                self.set_result(Ok(()));
+            }
+
             // Terminate with the code in AL.
             0x4C => return Some(Stop::Exited(self.al())),
 
@@ -567,6 +815,39 @@ impl Machine {
 
         self.iret();
         None
+    }
+
+    /// Teletype output, with the cursor movement and scrolling that implies.
+    fn write_teletype(&mut self, ch: u8) {
+        match ch {
+            b'\r' => self.cursor_column = 0,
+            b'\n' => self.cursor_row += 1,
+            0x08 => self.cursor_column = self.cursor_column.saturating_sub(1),
+            _ => {
+                let at = text_cell(self.cursor_row, self.cursor_column) as usize;
+                self.mem.ram[at] = ch;
+                self.cursor_column += 1;
+                if self.cursor_column as u16 >= TEXT_COLUMNS {
+                    self.cursor_column = 0;
+                    self.cursor_row += 1;
+                }
+            }
+        }
+        if self.cursor_row as u16 >= TEXT_ROWS {
+            // Scroll by a line, which for our purposes means moving the text
+            // up and blanking the bottom row.
+            let row_bytes = TEXT_COLUMNS as usize * 2;
+            let base = x86::linear(TEXT_BUFFER_SEGMENT, 0) as usize;
+            let used = row_bytes * TEXT_ROWS as usize;
+            self.mem
+                .ram
+                .copy_within(base + row_bytes..base + used, base);
+            for cell in 0..TEXT_COLUMNS as usize {
+                let at = base + used - row_bytes + cell * 2;
+                self.mem.ram[at] = b' ';
+            }
+            self.cursor_row = (TEXT_ROWS - 1) as u8;
+        }
     }
 
     /// The NUL-terminated path at DS:DX that most file calls take.
@@ -631,6 +912,13 @@ fn install_psp(mem: &mut Memory) {
     mem.ram[base as usize + 0x81] = 0x0D;
 }
 
+/// Linear address of a text-mode cell. Each is a character byte followed by
+/// an attribute byte.
+fn text_cell(row: u8, column: u8) -> u32 {
+    let index = (row as u32) * TEXT_COLUMNS as u32 + column as u32;
+    x86::linear(TEXT_BUFFER_SEGMENT, 0) + index * 2
+}
+
 /// Pack a value below 100 as two binary-coded decimal digits, the way the
 /// real-time clock reports every field.
 fn bcd(v: u8) -> u8 {
@@ -644,6 +932,8 @@ mod x86_reg {
     pub const CX: usize = 1;
     pub const DX: usize = 2;
     pub const SP: usize = 4;
+    pub const BP: usize = 5;
+    pub const SI: usize = 6;
 }
 
 mod x86_seg {

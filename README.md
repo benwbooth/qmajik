@@ -36,12 +36,13 @@ crate graph makes leakage a compile error rather than something a reviewer has t
 
 ```
 x86      -> (nothing)      segments exist here and only here
-dos      -> x86            INT shims take DS:DX etc. — the original-shim layer
-video    -> dos            EGA planar <-> indexed-colour decode
+video    -> (nothing)      EGA planar hardware; no DOS, no game, no host
+dos      -> x86, video     INT shims take DS:DX etc. — the original-shim layer
 state    -> (nothing)      codecs take &[u8] + linear u32. No segments, no DOS.
 port     -> state          cannot name a segment: does not depend on x86 or dos
 host     -> (nothing)      SDL / audio / input. Takes RGB frames, emits events.
 harness  -> x86, dos, state, port
+qmajik   -> dos, host, video    the binary that wires them together
 ```
 
 `crates/port` and `crates/host` do not list `x86` or `dos` in their manifests, so segment types are
@@ -107,13 +108,29 @@ The harness refuses to run against any other hash.
 ## Layout
 
 ```
-crates/x86/    hand-written 8086 interpreter + flat memory bus. No DOS, no game knowledge.
-crates/dos/    MZ loader, PSP/BDA/IVT, INT shims, deterministic clock and disk.
-original/      untouched game files. Ground truth, never modified.
+crates/x86/     hand-written 8086 interpreter + flat memory bus. No DOS, no game knowledge.
+crates/video/   EGA planar hardware: latches, write modes, decode to indexed pixels.
+crates/dos/     MZ loader, PSP/BDA/IVT, INT shims, deterministic clock and disk.
+crates/host/    SDL2 window, keyboard, PC-speaker audio. Knows nothing about DOS.
+crates/qmajik/  the playable binary.
+original/       untouched game files. Ground truth, never modified.
 ```
 
-Remaining crates (`video`, `host`, `state`, `port`, `harness`, `xtask`) are added at the milestone
-that needs them, rather than sitting empty.
+Remaining crates (`state`, `port`, `harness`, `xtask`) are added at the milestone that needs them,
+rather than sitting empty.
+
+### Playing it
+
+```sh
+cargo run --release -p qmajik
+```
+
+Movement is vi-style — `h` `j` `k` `l` — and `s` starts the game from the menu. `QMAJIK_SPEED=4`
+runs it faster than a 4.77 MHz 8088 if the pacing feels slow.
+
+`cargo run --release -p dos --example session -- out/` plays a fixed key script with no display
+attached and writes a screenshot at each step. Everything is deterministic, so the same script
+always produces the same frames — which is the shape the golden-run harness will take.
 
 ### Building out the DOS layer
 
@@ -126,6 +143,7 @@ the order the work happens in and nothing gets silently faked.
 
 ```sh
 nix develop                      # toolchain: rustc, ghidra, radare2, python+unicorn, SDL2
+cargo run --release -p qmajik    # play the game
 cargo test -p x86                # 8086 quirk tests; run everywhere, no download needed
 ./tools/fetch-cpu-tests.sh       # 792 MB of hardware test vectors -> testdata/ (gitignored)
 cargo test -p x86 --release conformance -- --nocapture   # the full corpus gate
@@ -163,8 +181,8 @@ pinned by a test in `crates/x86/tests/quirks.rs`:
 |---|---|---|
 | M0 | Clean slate, workspace scaffold | done |
 | M1 | 8086 interpreter, proven against hardware test vectors before it ever boots the game | done |
-| M2 | MZ loader, DOS/BIOS shims, virtual clock and disk — reaches the title screen headless | in progress |
-| M3 | SDL2 window, EGA decode, PC speaker, live input — **playable, 100% emulated** | |
+| M2 | MZ loader, DOS/BIOS shims, virtual clock and disk — reaches the title screen headless | done |
+| M3 | SDL2 window, EGA decode, PC speaker, live input — **playable, 100% emulated** | done |
 | M4 | Ghidra extraction, coverage recording, golden runs. `xtask status` honestly reports 0% | |
 | M5 | `#[port]` macro, marshal codegen, shadow-differential — proved on 3 leaf functions | |
 | M6+ | Port by dynamic weight, hottest first | |
