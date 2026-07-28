@@ -8,13 +8,14 @@
 use std::path::PathBuf;
 use std::time::{Duration, Instant};
 
-/// EGA mode 10h, which is what the game runs in.
-const SCREEN_WIDTH: usize = 640;
-const SCREEN_HEIGHT: usize = 350;
+/// The largest mode the game uses, which is what the window is sized for.
+/// The picture itself follows whatever mode the game actually selects.
+const MAX_WIDTH: usize = 640;
+const MAX_HEIGHT: usize = 480;
 
-/// 640x350 was displayed on a 4:3 screen, so its pixels are noticeably taller
-/// than they are wide. Scaling both axes equally squashes the picture; the
-/// window is sized to restore the shape the game was drawn for.
+/// These modes were displayed on a 4:3 screen. 640x480 already has square
+/// pixels; 640x350 does not, so the window keeps a 4:3 shape and the picture
+/// is stretched into it rather than scaled by equal factors.
 const WINDOW_WIDTH: u32 = 1280;
 const WINDOW_HEIGHT: u32 = 960;
 
@@ -64,8 +65,8 @@ fn main() {
 
     let mut host = match host::Host::new(
         "Quik Majik Adventure",
-        SCREEN_WIDTH as u32,
-        SCREEN_HEIGHT as u32,
+        MAX_WIDTH as u32,
+        MAX_HEIGHT as u32,
         WINDOW_WIDTH,
         WINDOW_HEIGHT,
     ) {
@@ -76,7 +77,8 @@ fn main() {
         }
     };
 
-    let mut rgb = vec![0u8; SCREEN_WIDTH * SCREEN_HEIGHT * 3];
+    let mut rgb = vec![0u8; MAX_WIDTH * MAX_HEIGHT * 3];
+    let mut shown = (0usize, 0usize);
 
     'running: loop {
         let started = Instant::now();
@@ -116,7 +118,17 @@ fn main() {
             break 'running;
         }
 
-        let pixels = machine.mem.ega.to_indexed(SCREEN_WIDTH, SCREEN_HEIGHT);
+        // The game changes mode as it starts up, so the picture size is not
+        // fixed; follow whatever it selected.
+        let (width, height) = machine.mem.ega.resolution();
+        if (width, height) != shown {
+            shown = (width, height);
+            if let Err(e) = host.resize(width as u32, height as u32) {
+                eprintln!("cannot resize the display: {e}");
+                break 'running;
+            }
+        }
+        let pixels = machine.mem.ega.to_indexed(width, height);
         for (i, pixel) in pixels.iter().enumerate() {
             let attribute = machine.mem.ega.palette[(*pixel & 0x0F) as usize];
             let (r, g, b) = video::attribute_to_rgb(attribute);
@@ -124,7 +136,7 @@ fn main() {
             rgb[i * 3 + 1] = g;
             rgb[i * 3 + 2] = b;
         }
-        if let Err(e) = host.present(&rgb) {
+        if let Err(e) = host.present(&rgb[..width * height * 3]) {
             eprintln!("cannot present a frame: {e}");
             break 'running;
         }

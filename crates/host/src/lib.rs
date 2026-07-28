@@ -142,6 +142,14 @@ impl Host {
         })
     }
 
+    /// Change the size of the picture being shown. The window itself keeps
+    /// its shape; only the source dimensions change.
+    pub fn resize(&mut self, width: u32, height: u32) -> Result<(), String> {
+        self.width = width;
+        self.height = height;
+        Ok(())
+    }
+
     /// Present one frame. `rgb` is `width * height * 3` bytes.
     pub fn present(&mut self, rgb: &[u8]) -> Result<(), String> {
         let mut texture = self

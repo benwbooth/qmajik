@@ -168,6 +168,21 @@ impl Ega {
         }
     }
 
+    /// Visible pixels for the current mode.
+    ///
+    /// The planar layout is the same across these; only the extent differs.
+    pub fn resolution(&self) -> (usize, usize) {
+        match self.mode_number {
+            0x0D => (320, 200),
+            0x0E => (640, 200),
+            0x0F | 0x10 => (640, 350),
+            0x11 | 0x12 => (640, 480),
+            // Text modes have no planar picture to show; report the size the
+            // graphics modes use so callers still have something sane.
+            _ => (640, 350),
+        }
+    }
+
     /// Restore the palette a mode set installs.
     pub fn reset_palette(&mut self) {
         self.palette = DEFAULT_PALETTE;

@@ -430,6 +430,9 @@ impl Machine {
                 let mode = self.al();
                 self.video_mode = mode;
                 self.mem.ram[x86::linear(BDA_SEGMENT, 0x49) as usize] = mode;
+                // The adapter needs to know too: the mode decides how much of
+                // display memory is actually visible.
+                self.mem.ega.mode_number = mode;
                 // Setting a mode reloads the adapter's default palette. That
                 // is not incidental: a program that set its own palette for
                 // one screen and then switches modes expects the standard
@@ -599,10 +602,20 @@ impl Machine {
                 self.cpu.gpr[x86_reg::BX] = 0x0003;
                 self.cpu.gpr[x86_reg::CX] = 0x0009;
             }
-            // Display combination code: one enhanced colour adapter.
+            // Display combination code.
+            //
+            // This call is the standard way a program tells a VGA from
+            // anything older: a pre-VGA BIOS leaves AL alone, so returning AL
+            // = 1Ah is what says the function exists at all. Reporting an EGA
+            // here makes the game load its EGA artwork and settle for the
+            // sixteen-colour 640x350 mode, when it ships VGA artwork and says
+            // on its own title screen that it supports 640x480.
             0x1A => {
-                self.set_ax(0x1A00);
-                self.cpu.gpr[x86_reg::BX] = 0x0004;
+                self.set_ax(0x1A1A);
+                // BL is the active display: 08 is a VGA with an analogue
+                // colour monitor. BH is the inactive one, of which there is
+                // none.
+                self.cpu.gpr[x86_reg::BX] = 0x0008;
             }
             _ => return Some(self.unimplemented(0x10)),
         }

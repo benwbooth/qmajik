@@ -9,9 +9,6 @@
 
 use std::path::PathBuf;
 
-const WIDTH: usize = 640;
-const HEIGHT: usize = 350;
-
 /// Instructions to run between scripted keystrokes: roughly two seconds of
 /// emulated time at the machine's nominal speed.
 const SETTLE: u64 = 1_000_000;
@@ -75,6 +72,48 @@ fn main() {
 }
 
 fn save(machine: &dos::Machine, out: &std::path::Path, label: &str) -> usize {
+    if std::env::var_os("QMAJIK_FIND_TILE").is_some() && label.ends_with("move-k") {
+        // Does the terrain the game loaded still match the file? A tile that
+        // renders as noise but is intact in memory means the blit reads the
+        // wrong place; a tile that is already wrong in memory means the load
+        // path damaged it.
+        let root = std::path::PathBuf::from(concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../../original/game/qmajik"
+        ));
+        let file = std::fs::read(root.join("VGATERR")).expect("read VGATERR");
+        for record in 0..6usize {
+            let at = record * 294;
+            let needle = &file[at + 6..at + 6 + 24];
+            let found = machine
+                .mem
+                .ram
+                .windows(needle.len())
+                .position(|w| w == needle);
+            match found {
+                Some(pos) => eprintln!("  terrain bytes of record {record} intact at {pos:05X}"),
+                None => eprintln!("  terrain bytes of record {record} NOT FOUND in memory"),
+            }
+        }
+    }
+    if std::env::var_os("QMAJIK_PORTS").is_some() && label.ends_with("move-k") {
+        let mut by_port = std::collections::BTreeMap::new();
+        for w in &machine.mem.port_writes {
+            *by_port.entry(w.port).or_insert(0usize) += 1;
+        }
+        eprintln!("  port writes by port: {by_port:04X?}");
+    }
+    if std::env::var_os("QMAJIK_INDICES").is_some() && label.ends_with("move-k") {
+        let pixels = {
+            let (w, h) = machine.mem.ega.resolution();
+            machine.mem.ega.to_indexed(w, h)
+        };
+        let mut used = std::collections::BTreeMap::new();
+        for p in &pixels {
+            *used.entry(*p).or_insert(0usize) += 1;
+        }
+        eprintln!("  indices in use: {used:?}");
+    }
     if std::env::var_os("QMAJIK_WATCH_ROM").is_some() && label.ends_with("menu") {
         let reads = &machine.mem.rom_reads;
         if reads.is_empty() {
@@ -116,11 +155,14 @@ fn save(machine: &dos::Machine, out: &std::path::Path, label: &str) -> usize {
         // Print the colour indices around the start of the "(s)tart" line, as
         // characters, so a glyph drawn in an invisible colour is still visible
         // here.
-        let pixels = machine.mem.ega.to_indexed(WIDTH, HEIGHT);
+        let pixels = {
+            let (w, h) = machine.mem.ega.resolution();
+            machine.mem.ega.to_indexed(w, h)
+        };
         for y in 44..60 {
             let row: String = (0..48)
                 .map(|x| {
-                    let v = pixels[y * WIDTH + x];
+                    let v = pixels[y * machine.mem.ega.resolution().0 + x];
                     if v == 0 {
                         '.'
                     } else {
@@ -151,7 +193,10 @@ fn save(machine: &dos::Machine, out: &std::path::Path, label: &str) -> usize {
             );
         }
     }
-    let pixels = machine.mem.ega.to_indexed(WIDTH, HEIGHT);
+    let pixels = {
+        let (w, h) = machine.mem.ega.resolution();
+        machine.mem.ega.to_indexed(w, h)
+    };
     if std::env::var_os("QMAJIK_TRACE_COLOURS").is_some() {
         let mut used = std::collections::BTreeMap::new();
         for p in &pixels {
@@ -160,7 +205,8 @@ fn save(machine: &dos::Machine, out: &std::path::Path, label: &str) -> usize {
         eprintln!("{label} indices {used:?}");
         eprintln!("{label} palette {:02X?}", machine.mem.ega.palette);
     }
-    let mut ppm = format!("P6\n{WIDTH} {HEIGHT}\n255\n").into_bytes();
+    let (w, h) = machine.mem.ega.resolution();
+    let mut ppm = format!("P6\n{w} {h}\n255\n").into_bytes();
     for p in &pixels {
         let attribute = machine.mem.ega.palette[(*p & 0x0F) as usize];
         let (r, g, b) = video::attribute_to_rgb(attribute);
