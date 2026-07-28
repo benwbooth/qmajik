@@ -153,11 +153,15 @@ impl Machine {
         // AL/AH report whether the drive letters in the FCBs were valid.
         cpu.gpr[x86_reg::AX] = 0;
 
+        // The program's header asks for all available memory, so DOS hands it
+        // everything from its PSP upwards. Turbo C's startup immediately gives
+        // most of it back, and the heap then grows into that space.
         let dos = crate::dosapi::Dos::new(
             game_root,
-            // The heap starts just past the loaded image; Turbo C's startup
-            // immediately resizes this to suit itself.
-            image_segment + (loaded.image.len() / 16 + 1) as u16,
+            crate::dosapi::Block {
+                segment: PSP_SEGMENT,
+                paragraphs: CONVENTIONAL_TOP_SEGMENT - PSP_SEGMENT,
+            },
             CONVENTIONAL_TOP_SEGMENT,
         );
 
@@ -537,7 +541,27 @@ impl Machine {
                     // indices we produce are not the ones it draws with. Until
                     // that is chased down the adapter keeps its power-on
                     // palette, under which the game is at least legible.
-                    0x02 => {}
+                    0x02 => {
+                        if std::env::var_os("QMAJIK_TRACE_PALETTE").is_some() {
+                            // The table is addressed ES:DX. Dump that offset
+                            // through each plausible segment: a wrong ES shows
+                            // up as one of them looking like a sensible
+                            // palette while the others do not.
+                            let dx = self.cpu.gpr[x86_reg::DX];
+                            for (name, seg) in [
+                                ("ES", self.cpu.seg[x86_seg::ES]),
+                                ("DS", self.cpu.seg[x86_seg::DS]),
+                                ("SS", self.cpu.seg[x86_seg::SS]),
+                                ("CS", self.cpu.seg[x86_seg::CS]),
+                            ] {
+                                let at = x86::linear(seg, dx) as usize;
+                                eprintln!(
+                                    "  {name}:{dx:04X} (seg {seg:04X}) -> {:02X?}",
+                                    &self.mem.ram[at..at + 17]
+                                );
+                            }
+                        }
+                    }
                     // Blink/intensity select changes how attribute bit 7 is
                     // read in text mode; nothing in graphics mode depends on
                     // it.
@@ -567,8 +591,14 @@ impl Machine {
             }
             // EGA/VGA configuration. BL=10h asks what the adapter is.
             0x12 if (self.cpu.gpr[x86_reg::BX] & 0xFF) == 0x10 => {
-                // BH=0 colour, BL=3 means 256 KB of display memory, and the
-                // feature and switch bytes describe an enhanced colour display.
+                // BH=0 says a colour display. BL is the memory size, and it
+                // decides which driver BGI selects: 64 KB picks EGA64, whose
+                // 640x350 mode has four colours, while 256 KB picks the
+                // sixteen-colour EGA. The game's own banner offers "EGA HI",
+                // and its artwork and palette are four-colour throughout.
+                // Reporting 64 KB makes BGI choose its four-colour EGA64
+                // driver, and the game rejects that outright and exits, so it
+                // genuinely wants the sixteen-colour card.
                 self.cpu.gpr[x86_reg::BX] = 0x0003;
                 self.cpu.gpr[x86_reg::CX] = 0x0009;
             }
@@ -679,23 +709,25 @@ impl Machine {
                 }
             }
 
-            // Free a block. The bump allocator has nothing to do, and the game
-            // never depends on reuse.
-            0x49 => self.set_result(Ok(())),
+            // Free a block.
+            0x49 => {
+                let block = self.cpu.seg[x86_seg::ES];
+                self.dos.free(block);
+                self.set_result(Ok(()));
+            }
 
-            // Resize the block at ES to BX paragraphs. Turbo C's startup uses
-            // this to give back everything above its own image, which is what
-            // establishes where the heap begins.
+            // Resize the block at ES to BX paragraphs. Turbo C's heap grows by
+            // repeatedly enlarging the program's own block, and it relies on
+            // being refused once something else is in the way.
             0x4A => {
                 let block = self.cpu.seg[x86_seg::ES];
                 let want = self.cpu.gpr[x86_reg::BX];
-                let end = block.wrapping_add(want);
-                if end <= self.dos.top_segment {
-                    self.dos.next_free_segment = end;
-                    self.set_result(Ok(()));
-                } else {
-                    self.cpu.gpr[x86_reg::BX] = self.dos.top_segment.saturating_sub(block);
-                    self.set_result(Err(crate::dosapi::ERR_INSUFFICIENT_MEMORY));
+                match self.dos.resize(block, want) {
+                    Ok(()) => self.set_result(Ok(())),
+                    Err(available) => {
+                        self.cpu.gpr[x86_reg::BX] = available;
+                        self.set_result(Err(crate::dosapi::ERR_INSUFFICIENT_MEMORY));
+                    }
                 }
             }
 
@@ -874,8 +906,34 @@ impl Machine {
                 }
             }
 
-            // Console input status: never any pending typed input.
-            0x0B => self.set_ax(self.ax() & 0xFF00),
+            // Console input status: FF means a key is waiting.
+            0x0B => {
+                let ready = if self.peek_key().is_some() {
+                    0xFF
+                } else {
+                    0x00
+                };
+                self.set_ax((self.ax() & 0xFF00) | ready);
+            }
+
+            // Console input. AH=01 echoes, AH=07 and AH=08 do not; all three
+            // block until a key arrives, which for us means idling here rather
+            // than inventing one.
+            0x01 | 0x07 | 0x08 => match self.take_key() {
+                Some(key) => {
+                    let ascii = key as u8;
+                    self.set_ax((self.ax() & 0xFF00) | ascii as u16);
+                    if self.ah() == 0x01 {
+                        self.dos.console.push(ascii);
+                    }
+                }
+                None => {
+                    // Rewind so the call is retried once a key is queued.
+                    self.cpu.seg[x86_seg::CS] = SHIM_SEGMENT;
+                    self.cpu.ip = 0x21;
+                    return Some(Stop::WaitingForKey);
+                }
+            },
 
             // Get the current directory into DS:SI. The game only ever works
             // in its own, so the root is the honest answer.

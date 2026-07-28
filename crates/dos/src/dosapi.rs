@@ -32,13 +32,31 @@ pub struct OpenFile {
     pub writable: bool,
 }
 
+/// One allocated memory block, as DOS would track it in an MCB chain.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Block {
+    pub segment: u16,
+    pub paragraphs: u16,
+}
+
+impl Block {
+    fn end(&self) -> u16 {
+        self.segment.wrapping_add(self.paragraphs)
+    }
+}
+
 pub struct Dos {
     /// Directory the game's data files are read from.
     pub root: PathBuf,
-    /// Next free paragraph for AH=48h. A bump allocator is enough: the game
-    /// allocates during startup and never frees in a pattern that would
-    /// fragment.
-    pub next_free_segment: u16,
+    /// Every allocated block, kept sorted by address.
+    ///
+    /// A bump allocator is not sufficient here, and getting this wrong is not
+    /// subtle: Turbo C's heap grows by repeatedly enlarging the program's own
+    /// block, and DOS refuses once another allocation is in the way. Allow the
+    /// growth unconditionally and the heap marches straight over whatever was
+    /// allocated above it -- for this game, the graphics driver together with
+    /// its font and the tile images it had already loaded.
+    blocks: Vec<Block>,
     pub top_segment: u16,
     files: HashMap<u16, OpenFile>,
     next_handle: u16,
@@ -51,10 +69,12 @@ pub struct Dos {
 }
 
 impl Dos {
-    pub fn new(root: PathBuf, first_free_segment: u16, top_segment: u16) -> Dos {
+    /// `program` is the block DOS handed the program, which initially covers
+    /// all of memory because its header asks for everything available.
+    pub fn new(root: PathBuf, program: Block, top_segment: u16) -> Dos {
         Dos {
             root,
-            next_free_segment: first_free_segment,
+            blocks: vec![program],
             top_segment,
             files: HashMap::new(),
             next_handle: FIRST_FILE_HANDLE,
@@ -64,18 +84,78 @@ impl Dos {
         }
     }
 
-    /// Paragraphs still available to AH=48h.
-    pub fn free_paragraphs(&self) -> u16 {
-        self.top_segment.saturating_sub(self.next_free_segment)
+    /// The largest run of free paragraphs, which is what DOS reports when an
+    /// allocation cannot be satisfied.
+    pub fn largest_free(&self) -> u16 {
+        let mut best = 0u16;
+        let mut at = 0u16;
+        for block in &self.blocks {
+            if block.segment > at {
+                best = best.max(block.segment - at);
+            }
+            at = at.max(block.end());
+        }
+        if self.top_segment > at {
+            best = best.max(self.top_segment - at);
+        }
+        best
     }
 
+    /// Allocate, taking the first gap large enough.
     pub fn allocate(&mut self, paragraphs: u16) -> Result<u16, u16> {
-        if paragraphs > self.free_paragraphs() {
-            return Err(self.free_paragraphs());
+        if paragraphs == 0 {
+            return Err(self.largest_free());
         }
-        let at = self.next_free_segment;
-        self.next_free_segment += paragraphs;
-        Ok(at)
+        let mut at = 0u16;
+        let mut chosen = None;
+        for block in &self.blocks {
+            if block.segment >= at && block.segment - at >= paragraphs {
+                chosen = Some(at);
+                break;
+            }
+            at = at.max(block.end());
+        }
+        let chosen = match chosen {
+            Some(c) => c,
+            None if self.top_segment.saturating_sub(at) >= paragraphs => at,
+            None => return Err(self.largest_free()),
+        };
+        self.blocks.push(Block {
+            segment: chosen,
+            paragraphs,
+        });
+        self.blocks.sort_by_key(|b| b.segment);
+        Ok(chosen)
+    }
+
+    /// Grow or shrink a block in place.
+    ///
+    /// Growth stops at whatever is allocated next, exactly as DOS does; the
+    /// error carries the largest size that would have fit, which is how a heap
+    /// manager discovers its ceiling.
+    pub fn resize(&mut self, segment: u16, paragraphs: u16) -> Result<(), u16> {
+        let limit = self
+            .blocks
+            .iter()
+            .filter(|b| b.segment > segment)
+            .map(|b| b.segment)
+            .min()
+            .unwrap_or(self.top_segment);
+        let available = limit.saturating_sub(segment);
+        match self.blocks.iter_mut().find(|b| b.segment == segment) {
+            Some(block) => {
+                if paragraphs > available {
+                    return Err(available);
+                }
+                block.paragraphs = paragraphs;
+                Ok(())
+            }
+            None => Err(available),
+        }
+    }
+
+    pub fn free(&mut self, segment: u16) {
+        self.blocks.retain(|b| b.segment != segment);
     }
 
     /// Resolve a DOS path onto the game directory.

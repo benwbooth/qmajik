@@ -81,6 +81,17 @@ impl Memory {
         u16::from_le_bytes([self.ram[at as usize], self.ram[at as usize + 1]])
     }
 
+    /// Start recording adapter operations, for tracing one drawing sequence.
+    pub fn start_ega_log(&mut self, limit: usize) {
+        self.ega.log.clear();
+        self.ega.log_limit = limit;
+        self.ega.logging = true;
+    }
+
+    pub fn stop_ega_log(&mut self) {
+        self.ega.logging = false;
+    }
+
     pub fn write16(&mut self, at: u32, v: u16) {
         self.ram[at as usize..at as usize + 2].copy_from_slice(&v.to_le_bytes());
     }

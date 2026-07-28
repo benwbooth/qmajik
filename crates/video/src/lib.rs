@@ -41,6 +41,30 @@ mod graphics {
     pub const BIT_MASK: u8 = 8;
 }
 
+/// One recorded adapter operation, for tracing a single drawing sequence.
+#[derive(Clone, Debug)]
+pub enum EgaEvent {
+    Port {
+        port: u16,
+        value: u8,
+    },
+    Read {
+        offset: u32,
+        returned: u8,
+        latches: [u8; 4],
+    },
+    Write {
+        offset: u32,
+        cpu: u8,
+        mode: u8,
+        map_mask: u8,
+        enable_set_reset: u8,
+        set_reset: u8,
+        bit_mask: u8,
+        planes_after: [u8; 4],
+    },
+}
+
 /// How a written value is combined with the latched contents.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 enum Operation {
@@ -101,6 +125,12 @@ pub struct Ega {
     /// Diagnostic only: which register combinations drawing actually uses.
     pub trace: bool,
     pub trace_counts: std::collections::BTreeMap<(u8, u8, u8, u8, u8), usize>,
+
+    /// Diagnostic only: a bounded recording of individual operations, for
+    /// following one drawing sequence step by step.
+    pub logging: bool,
+    pub log: Vec<EgaEvent>,
+    pub log_limit: usize,
 }
 
 impl Default for Ega {
@@ -132,6 +162,9 @@ impl Ega {
             mode_number: 0x03,
             trace: std::env::var_os("QMAJIK_TRACE_EGA").is_some(),
             trace_counts: std::collections::BTreeMap::new(),
+            logging: false,
+            log: Vec::new(),
+            log_limit: 4000,
         }
     }
 
@@ -168,7 +201,15 @@ impl Ega {
         }
 
         if self.read_mode() == 0 {
-            self.planes[(self.read_map_select & 3) as usize][offset]
+            let returned = self.planes[(self.read_map_select & 3) as usize][offset];
+            if self.logging && self.log.len() < self.log_limit {
+                self.log.push(EgaEvent::Read {
+                    offset: offset as u32,
+                    returned,
+                    latches: self.latches,
+                });
+            }
+            returned
         } else {
             // Colour compare: each returned bit says whether that pixel
             // matches the reference colour across the planes we care about.
@@ -263,12 +304,42 @@ impl Ega {
                 }
             }
         }
+
+        self.record_write(offset, value);
+    }
+
+    fn record_write(&mut self, offset: usize, cpu: u8) {
+        if !self.logging || self.log.len() >= self.log_limit {
+            return;
+        }
+        let planes_after = [
+            self.planes[0][offset],
+            self.planes[1][offset],
+            self.planes[2][offset],
+            self.planes[3][offset],
+        ];
+        self.log.push(EgaEvent::Write {
+            offset: offset as u32,
+            cpu,
+            mode: self.write_mode(),
+            map_mask: self.map_mask,
+            enable_set_reset: self.enable_set_reset,
+            set_reset: self.set_reset,
+            bit_mask: self.bit_mask,
+            planes_after,
+        });
     }
 
     /// Handle a write to one of the adapter's I/O ports.
     ///
     /// Returns whether the port belonged to this device.
     pub fn write_port(&mut self, port: u16, value: u8) -> bool {
+        if self.logging
+            && self.log.len() < self.log_limit
+            && matches!(port, 0x3C0 | 0x3C4 | 0x3C5 | 0x3CE | 0x3CF)
+        {
+            self.log.push(EgaEvent::Port { port, value });
+        }
         match port {
             0x3C4 => self.sequencer_index = value,
             0x3C5 => {
