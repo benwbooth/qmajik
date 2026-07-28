@@ -12,6 +12,9 @@
    "instructions": 16,
    "walked_cleanly": true,
    "indirect_calls": false,
+   "indirect_sites": [],
+   "incomplete_reason": null,
+   "switches": [],
    "callees": [],
    "tail_jumps": [],
    "leaf": true
@@ -27,6 +30,9 @@
    "instructions": 17,
    "walked_cleanly": true,
    "indirect_calls": false,
+   "indirect_sites": [],
+   "incomplete_reason": null,
+   "switches": [],
    "callees": [
     "0810:3F66"
    ],
@@ -44,6 +50,9 @@
    "instructions": 70,
    "walked_cleanly": true,
    "indirect_calls": false,
+   "indirect_sites": [],
+   "incomplete_reason": null,
+   "switches": [],
    "callees": [],
    "tail_jumps": [],
    "leaf": true
@@ -59,6 +68,9 @@
    "instructions": 26,
    "walked_cleanly": true,
    "indirect_calls": false,
+   "indirect_sites": [],
+   "incomplete_reason": null,
+   "switches": [],
    "callees": [
     "0810:411D",
     "470F:001E"
@@ -77,6 +89,9 @@
    "instructions": 56,
    "walked_cleanly": true,
    "indirect_calls": false,
+   "indirect_sites": [],
+   "incomplete_reason": null,
+   "switches": [],
    "callees": [
     "1305:1432"
    ],
@@ -94,6 +109,9 @@
    "instructions": 461,
    "walked_cleanly": true,
    "indirect_calls": false,
+   "indirect_sites": [],
+   "incomplete_reason": null,
+   "switches": [],
    "callees": [],
    "tail_jumps": [],
    "leaf": true
@@ -109,6 +127,9 @@
    "instructions": 19,
    "walked_cleanly": true,
    "indirect_calls": false,
+   "indirect_sites": [],
+   "incomplete_reason": null,
+   "switches": [],
    "callees": [],
    "tail_jumps": [],
    "leaf": true
@@ -124,6 +145,9 @@
    "instructions": 22,
    "walked_cleanly": true,
    "indirect_calls": false,
+   "indirect_sites": [],
+   "incomplete_reason": null,
+   "switches": [],
    "callees": [],
    "tail_jumps": [],
    "leaf": true
@@ -139,6 +163,9 @@
    "instructions": 67,
    "walked_cleanly": true,
    "indirect_calls": false,
+   "indirect_sites": [],
+   "incomplete_reason": null,
+   "switches": [],
    "callees": [
     "1305:1432"
    ],
@@ -156,6 +183,9 @@
    "instructions": 69,
    "walked_cleanly": true,
    "indirect_calls": false,
+   "indirect_sites": [],
+   "incomplete_reason": null,
+   "switches": [],
    "callees": [],
    "tail_jumps": [],
    "leaf": true
@@ -171,6 +201,9 @@
    "instructions": 162,
    "walked_cleanly": true,
    "indirect_calls": false,
+   "indirect_sites": [],
+   "incomplete_reason": null,
+   "switches": [],
    "callees": [
     "0C2D:2648"
    ],
@@ -188,6 +221,9 @@
    "instructions": 26,
    "walked_cleanly": true,
    "indirect_calls": false,
+   "indirect_sites": [],
+   "incomplete_reason": null,
+   "switches": [],
    "callees": [],
    "tail_jumps": [],
    "leaf": true
@@ -203,6 +239,9 @@
    "instructions": 43,
    "walked_cleanly": true,
    "indirect_calls": false,
+   "indirect_sites": [],
+   "incomplete_reason": null,
+   "switches": [],
    "callees": [
     "0F5E:061E",
     "4449:022D"
@@ -221,6 +260,11 @@
    "instructions": 8,
    "walked_cleanly": false,
    "indirect_calls": true,
+   "indirect_sites": [
+    "0004 call word ptr [si + 0x13]"
+   ],
+   "incomplete_reason": "computed jump at 000A: ljmp cs:[0x70]",
+   "switches": [],
    "callees": [],
    "tail_jumps": [],
    "leaf": false
@@ -236,6 +280,9 @@
    "instructions": 61,
    "walked_cleanly": true,
    "indirect_calls": false,
+   "indirect_sites": [],
+   "incomplete_reason": null,
+   "switches": [],
    "callees": [
     "0F5E:061E",
     "23CC:1433",
@@ -255,6 +302,9 @@
    "instructions": 17,
    "walked_cleanly": true,
    "indirect_calls": false,
+   "indirect_sites": [],
+   "incomplete_reason": null,
+   "switches": [],
    "callees": [],
    "tail_jumps": [],
    "leaf": true
@@ -270,6 +320,9 @@
    "instructions": 3,
    "walked_cleanly": true,
    "indirect_calls": false,
+   "indirect_sites": [],
+   "incomplete_reason": null,
+   "switches": [],
    "callees": [],
    "tail_jumps": [],
    "leaf": true
@@ -285,6 +338,9 @@
    "instructions": 102,
    "walked_cleanly": true,
    "indirect_calls": false,
+   "indirect_sites": [],
+   "incomplete_reason": null,
+   "switches": [],
    "callees": [],
    "tail_jumps": [],
    "leaf": true
@@ -300,6 +356,9 @@
    "instructions": 97,
    "walked_cleanly": true,
    "indirect_calls": false,
+   "indirect_sites": [],
+   "incomplete_reason": null,
+   "switches": [],
    "callees": [
     "4572:0006",
     "4597:0002"
@@ -318,6 +377,9 @@
    "instructions": 20,
    "walked_cleanly": true,
    "indirect_calls": false,
+   "indirect_sites": [],
+   "incomplete_reason": null,
+   "switches": [],
    "callees": [
     "443C:0006"
    ],
@@ -335,6 +397,9 @@
    "instructions": 134,
    "walked_cleanly": true,
    "indirect_calls": false,
+   "indirect_sites": [],
+   "incomplete_reason": null,
+   "switches": [],
    "callees": [
     "0C2D:2648"
    ],
@@ -352,6 +417,9 @@
    "instructions": 6,
    "walked_cleanly": true,
    "indirect_calls": false,
+   "indirect_sites": [],
+   "incomplete_reason": null,
+   "switches": [],
    "callees": [
     "0A55:015C"
    ],
@@ -369,6 +437,9 @@
    "instructions": 53,
    "walked_cleanly": true,
    "indirect_calls": false,
+   "indirect_sites": [],
+   "incomplete_reason": null,
+   "switches": [],
    "callees": [
     "0810:2249"
    ],
@@ -386,6 +457,11 @@
    "instructions": 17,
    "walked_cleanly": true,
    "indirect_calls": true,
+   "indirect_sites": [
+    "2263 lcall [0x231]"
+   ],
+   "incomplete_reason": null,
+   "switches": [],
    "callees": [],
    "tail_jumps": [],
    "leaf": false
@@ -401,6 +477,9 @@
    "instructions": 85,
    "walked_cleanly": true,
    "indirect_calls": false,
+   "indirect_sites": [],
+   "incomplete_reason": null,
+   "switches": [],
    "callees": [
     "3B8F:000B"
    ],
@@ -418,6 +497,9 @@
    "instructions": 29,
    "walked_cleanly": true,
    "indirect_calls": false,
+   "indirect_sites": [],
+   "incomplete_reason": null,
+   "switches": [],
    "callees": [
     "3B8F:000B"
    ],
@@ -435,6 +517,9 @@
    "instructions": 46,
    "walked_cleanly": true,
    "indirect_calls": false,
+   "indirect_sites": [],
+   "incomplete_reason": null,
+   "switches": [],
    "callees": [],
    "tail_jumps": [],
    "leaf": true
@@ -450,6 +535,9 @@
    "instructions": 14,
    "walked_cleanly": true,
    "indirect_calls": false,
+   "indirect_sites": [],
+   "incomplete_reason": null,
+   "switches": [],
    "callees": [],
    "tail_jumps": [],
    "leaf": true
@@ -465,6 +553,9 @@
    "instructions": 33,
    "walked_cleanly": true,
    "indirect_calls": false,
+   "indirect_sites": [],
+   "incomplete_reason": null,
+   "switches": [],
    "callees": [],
    "tail_jumps": [],
    "leaf": true
@@ -480,6 +571,9 @@
    "instructions": 34,
    "walked_cleanly": true,
    "indirect_calls": false,
+   "indirect_sites": [],
+   "incomplete_reason": null,
+   "switches": [],
    "callees": [],
    "tail_jumps": [],
    "leaf": true
@@ -495,6 +589,9 @@
    "instructions": 82,
    "walked_cleanly": true,
    "indirect_calls": false,
+   "indirect_sites": [],
+   "incomplete_reason": null,
+   "switches": [],
    "callees": [
     "449B:0003"
    ],
@@ -512,6 +609,9 @@
    "instructions": 105,
    "walked_cleanly": true,
    "indirect_calls": false,
+   "indirect_sites": [],
+   "incomplete_reason": null,
+   "switches": [],
    "callees": [
     "0810:3F45",
     "4449:0025",
@@ -533,6 +633,11 @@
    "instructions": 62,
    "walked_cleanly": true,
    "indirect_calls": true,
+   "indirect_sites": [
+    "01C7 call 3"
+   ],
+   "incomplete_reason": null,
+   "switches": [],
    "callees": [
     "0810:3EEA",
     "0810:3F45"
@@ -551,6 +656,9 @@
    "instructions": 43,
    "walked_cleanly": true,
    "indirect_calls": false,
+   "indirect_sites": [],
+   "incomplete_reason": null,
+   "switches": [],
    "callees": [
     "447D:0131"
    ],
@@ -568,6 +676,12 @@
    "instructions": 157,
    "walked_cleanly": true,
    "indirect_calls": true,
+   "indirect_sites": [
+    "23E6 lcall es:[bx + 0x16d1]",
+    "22E3 lcall es:[bx + 0x16d1]"
+   ],
+   "incomplete_reason": null,
+   "switches": [],
    "callees": [],
    "tail_jumps": [],
    "leaf": false
@@ -583,6 +697,9 @@
    "instructions": 25,
    "walked_cleanly": true,
    "indirect_calls": false,
+   "indirect_sites": [],
+   "incomplete_reason": null,
+   "switches": [],
    "callees": [],
    "tail_jumps": [],
    "leaf": true
@@ -598,6 +715,9 @@
    "instructions": 241,
    "walked_cleanly": true,
    "indirect_calls": false,
+   "indirect_sites": [],
+   "incomplete_reason": null,
+   "switches": [],
    "callees": [
     "0C2D:2648",
     "0C2D:2693",
@@ -617,6 +737,9 @@
    "instructions": 24,
    "walked_cleanly": true,
    "indirect_calls": false,
+   "indirect_sites": [],
+   "incomplete_reason": null,
+   "switches": [],
    "callees": [
     "33E6:2296"
    ],
@@ -631,9 +754,17 @@
    "calls": 192,
    "callers": 4,
    "far": false,
-   "instructions": 754,
-   "walked_cleanly": false,
+   "instructions": 783,
+   "walked_cleanly": true,
    "indirect_calls": false,
+   "indirect_sites": [],
+   "incomplete_reason": null,
+   "switches": [
+    {
+     "at": "2936",
+     "cases": 16
+    }
+   ],
    "callees": [
     "0810:16BC",
     "0C2D:1A33",
@@ -657,6 +788,9 @@
    "instructions": 44,
    "walked_cleanly": true,
    "indirect_calls": false,
+   "indirect_sites": [],
+   "incomplete_reason": null,
+   "switches": [],
    "callees": [
     "46D8:005D"
    ],
@@ -671,9 +805,17 @@
    "calls": 171,
    "callers": 3,
    "far": true,
-   "instructions": 86,
-   "walked_cleanly": false,
+   "instructions": 94,
+   "walked_cleanly": true,
    "indirect_calls": false,
+   "indirect_sites": [],
+   "incomplete_reason": null,
+   "switches": [
+    {
+     "at": "0EB1",
+     "cases": 4
+    }
+   ],
    "callees": [
     "0810:16BC",
     "0810:1F02",
@@ -694,6 +836,9 @@
    "instructions": 92,
    "walked_cleanly": true,
    "indirect_calls": false,
+   "indirect_sites": [],
+   "incomplete_reason": null,
+   "switches": [],
    "callees": [],
    "tail_jumps": [],
    "leaf": true
@@ -709,6 +854,11 @@
    "instructions": 77,
    "walked_cleanly": true,
    "indirect_calls": true,
+   "indirect_sites": [
+    "31DC lcall es:[bx + 0x16d1]"
+   ],
+   "incomplete_reason": null,
+   "switches": [],
    "callees": [],
    "tail_jumps": [],
    "leaf": false
@@ -724,6 +874,11 @@
    "instructions": 16,
    "walked_cleanly": true,
    "indirect_calls": true,
+   "indirect_sites": [
+    "2203 lcall [0x231]"
+   ],
+   "incomplete_reason": null,
+   "switches": [],
    "callees": [],
    "tail_jumps": [],
    "leaf": false
@@ -739,6 +894,9 @@
    "instructions": 9,
    "walked_cleanly": true,
    "indirect_calls": false,
+   "indirect_sites": [],
+   "incomplete_reason": null,
+   "switches": [],
    "callees": [
     "0A55:015C",
     "0A55:135D"
@@ -757,6 +915,9 @@
    "instructions": 28,
    "walked_cleanly": true,
    "indirect_calls": false,
+   "indirect_sites": [],
+   "incomplete_reason": null,
+   "switches": [],
    "callees": [
     "0F5E:0573"
    ],
@@ -774,6 +935,9 @@
    "instructions": 172,
    "walked_cleanly": true,
    "indirect_calls": false,
+   "indirect_sites": [],
+   "incomplete_reason": null,
+   "switches": [],
    "callees": [
     "0F5E:0573",
     "0F5E:2374",
@@ -794,6 +958,9 @@
    "instructions": 33,
    "walked_cleanly": true,
    "indirect_calls": false,
+   "indirect_sites": [],
+   "incomplete_reason": null,
+   "switches": [],
    "callees": [],
    "tail_jumps": [],
    "leaf": true
@@ -809,6 +976,9 @@
    "instructions": 22,
    "walked_cleanly": true,
    "indirect_calls": false,
+   "indirect_sites": [],
+   "incomplete_reason": null,
+   "switches": [],
    "callees": [],
    "tail_jumps": [],
    "leaf": true
@@ -824,6 +994,9 @@
    "instructions": 34,
    "walked_cleanly": true,
    "indirect_calls": false,
+   "indirect_sites": [],
+   "incomplete_reason": null,
+   "switches": [],
    "callees": [],
    "tail_jumps": [],
    "leaf": true
@@ -839,6 +1012,9 @@
    "instructions": 597,
    "walked_cleanly": true,
    "indirect_calls": false,
+   "indirect_sites": [],
+   "incomplete_reason": null,
+   "switches": [],
    "callees": [
     "0C2D:1753",
     "0C2D:2648",
@@ -867,6 +1043,9 @@
    "instructions": 67,
    "walked_cleanly": true,
    "indirect_calls": false,
+   "indirect_sites": [],
+   "incomplete_reason": null,
+   "switches": [],
    "callees": [
     "0F5E:061E",
     "23CC:1433",
@@ -886,6 +1065,9 @@
    "instructions": 49,
    "walked_cleanly": true,
    "indirect_calls": false,
+   "indirect_sites": [],
+   "incomplete_reason": null,
+   "switches": [],
    "callees": [],
    "tail_jumps": [],
    "leaf": true
@@ -901,6 +1083,9 @@
    "instructions": 83,
    "walked_cleanly": true,
    "indirect_calls": false,
+   "indirect_sites": [],
+   "incomplete_reason": null,
+   "switches": [],
    "callees": [
     "0C2D:3151"
    ],
@@ -918,6 +1103,9 @@
    "instructions": 102,
    "walked_cleanly": true,
    "indirect_calls": false,
+   "indirect_sites": [],
+   "incomplete_reason": null,
+   "switches": [],
    "callees": [],
    "tail_jumps": [],
    "leaf": true
@@ -933,6 +1121,11 @@
    "instructions": 17,
    "walked_cleanly": true,
    "indirect_calls": true,
+   "indirect_sites": [
+    "1D8F lcall [0x231]"
+   ],
+   "incomplete_reason": null,
+   "switches": [],
    "callees": [],
    "tail_jumps": [],
    "leaf": false
@@ -948,6 +1141,9 @@
    "instructions": 7,
    "walked_cleanly": true,
    "indirect_calls": false,
+   "indirect_sites": [],
+   "incomplete_reason": null,
+   "switches": [],
    "callees": [
     "0A55:016E",
     "0A55:0455"
@@ -966,6 +1162,9 @@
    "instructions": 7,
    "walked_cleanly": true,
    "indirect_calls": false,
+   "indirect_sites": [],
+   "incomplete_reason": null,
+   "switches": [],
    "callees": [
     "0A55:015C"
    ],
@@ -983,6 +1182,11 @@
    "instructions": 44,
    "walked_cleanly": true,
    "indirect_calls": true,
+   "indirect_sites": [
+    "0464 lcall [0x70]"
+   ],
+   "incomplete_reason": null,
+   "switches": [],
    "callees": [
     "0A55:045C",
     "0A55:04A0",
@@ -1002,6 +1206,9 @@
    "instructions": 32,
    "walked_cleanly": true,
    "indirect_calls": false,
+   "indirect_sites": [],
+   "incomplete_reason": null,
+   "switches": [],
    "callees": [
     "0A55:11B3",
     "0A55:135D"
@@ -1020,6 +1227,9 @@
    "instructions": 191,
    "walked_cleanly": true,
    "indirect_calls": false,
+   "indirect_sites": [],
+   "incomplete_reason": null,
+   "switches": [],
    "callees": [
     "0C2D:3223",
     "0F5E:061E"
@@ -1038,6 +1248,9 @@
    "instructions": 114,
    "walked_cleanly": true,
    "indirect_calls": false,
+   "indirect_sites": [],
+   "incomplete_reason": null,
+   "switches": [],
    "callees": [
     "0C2D:2648",
     "0F5E:0573",
@@ -1058,6 +1271,9 @@
    "instructions": 42,
    "walked_cleanly": true,
    "indirect_calls": false,
+   "indirect_sites": [],
+   "incomplete_reason": null,
+   "switches": [],
    "callees": [],
    "tail_jumps": [],
    "leaf": true
@@ -1073,6 +1289,9 @@
    "instructions": 4,
    "walked_cleanly": true,
    "indirect_calls": false,
+   "indirect_sites": [],
+   "incomplete_reason": null,
+   "switches": [],
    "callees": [
     "0A55:015C"
    ],
@@ -1090,6 +1309,9 @@
    "instructions": 47,
    "walked_cleanly": true,
    "indirect_calls": false,
+   "indirect_sites": [],
+   "incomplete_reason": null,
+   "switches": [],
    "callees": [
     "3B8F:000B"
    ],
@@ -1107,6 +1329,9 @@
    "instructions": 2,
    "walked_cleanly": true,
    "indirect_calls": false,
+   "indirect_sites": [],
+   "incomplete_reason": null,
+   "switches": [],
    "callees": [],
    "tail_jumps": [],
    "leaf": true
@@ -1122,6 +1347,9 @@
    "instructions": 26,
    "walked_cleanly": true,
    "indirect_calls": false,
+   "indirect_sites": [],
+   "incomplete_reason": null,
+   "switches": [],
    "callees": [],
    "tail_jumps": [],
    "leaf": true
@@ -1137,6 +1365,9 @@
    "instructions": 17,
    "walked_cleanly": true,
    "indirect_calls": false,
+   "indirect_sites": [],
+   "incomplete_reason": null,
+   "switches": [],
    "callees": [
     "0810:1D3B"
    ],
@@ -1154,6 +1385,11 @@
    "instructions": 15,
    "walked_cleanly": true,
    "indirect_calls": true,
+   "indirect_sites": [
+    "1D4F lcall [0x231]"
+   ],
+   "incomplete_reason": null,
+   "switches": [],
    "callees": [],
    "tail_jumps": [],
    "leaf": false
@@ -1169,6 +1405,9 @@
    "instructions": 31,
    "walked_cleanly": true,
    "indirect_calls": false,
+   "indirect_sites": [],
+   "incomplete_reason": null,
+   "switches": [],
    "callees": [],
    "tail_jumps": [],
    "leaf": true
@@ -1184,6 +1423,11 @@
    "instructions": 16,
    "walked_cleanly": true,
    "indirect_calls": true,
+   "indirect_sites": [
+    "1F1A lcall [0x231]"
+   ],
+   "incomplete_reason": null,
+   "switches": [],
    "callees": [],
    "tail_jumps": [],
    "leaf": false
@@ -1199,6 +1443,9 @@
    "instructions": 18,
    "walked_cleanly": true,
    "indirect_calls": false,
+   "indirect_sites": [],
+   "incomplete_reason": null,
+   "switches": [],
    "callees": [
     "0C2D:3151"
    ],
@@ -1216,6 +1463,9 @@
    "instructions": 20,
    "walked_cleanly": true,
    "indirect_calls": false,
+   "indirect_sites": [],
+   "incomplete_reason": null,
+   "switches": [],
    "callees": [
     "443C:0006"
    ],
@@ -1233,6 +1483,9 @@
    "instructions": 461,
    "walked_cleanly": true,
    "indirect_calls": false,
+   "indirect_sites": [],
+   "incomplete_reason": null,
+   "switches": [],
    "callees": [
     "0810:11C6",
     "0810:16BC",
@@ -1259,6 +1512,9 @@
    "instructions": 157,
    "walked_cleanly": true,
    "indirect_calls": false,
+   "indirect_sites": [],
+   "incomplete_reason": null,
+   "switches": [],
    "callees": [
     "0F5E:061E"
    ],
@@ -1276,6 +1532,9 @@
    "instructions": 1003,
    "walked_cleanly": true,
    "indirect_calls": false,
+   "indirect_sites": [],
+   "incomplete_reason": null,
+   "switches": [],
    "callees": [
     "0C2D:1753",
     "0C2D:2521",
@@ -1301,6 +1560,9 @@
    "instructions": 102,
    "walked_cleanly": true,
    "indirect_calls": false,
+   "indirect_sites": [],
+   "incomplete_reason": null,
+   "switches": [],
    "callees": [],
    "tail_jumps": [],
    "leaf": true
@@ -1316,6 +1578,9 @@
    "instructions": 138,
    "walked_cleanly": true,
    "indirect_calls": false,
+   "indirect_sites": [],
+   "incomplete_reason": null,
+   "switches": [],
    "callees": [
     "0C2D:2648",
     "0F5E:0573",
@@ -1336,6 +1601,9 @@
    "instructions": 168,
    "walked_cleanly": true,
    "indirect_calls": false,
+   "indirect_sites": [],
+   "incomplete_reason": null,
+   "switches": [],
    "callees": [
     "0F5E:061E",
     "23CC:1433",
@@ -1355,6 +1623,9 @@
    "instructions": 373,
    "walked_cleanly": true,
    "indirect_calls": false,
+   "indirect_sites": [],
+   "incomplete_reason": null,
+   "switches": [],
    "callees": [
     "0C2D:0EA1",
     "0C2D:2648",
@@ -1379,6 +1650,9 @@
    "instructions": 36,
    "walked_cleanly": true,
    "indirect_calls": false,
+   "indirect_sites": [],
+   "incomplete_reason": null,
+   "switches": [],
    "callees": [],
    "tail_jumps": [],
    "leaf": true
@@ -1394,6 +1668,9 @@
    "instructions": 19,
    "walked_cleanly": true,
    "indirect_calls": false,
+   "indirect_sites": [],
+   "incomplete_reason": null,
+   "switches": [],
    "callees": [],
    "tail_jumps": [],
    "leaf": true
@@ -1409,6 +1686,9 @@
    "instructions": 150,
    "walked_cleanly": true,
    "indirect_calls": false,
+   "indirect_sites": [],
+   "incomplete_reason": null,
+   "switches": [],
    "callees": [
     "0C2D:0ABB",
     "0C2D:2A22",
@@ -1430,6 +1710,12 @@
    "instructions": 26,
    "walked_cleanly": true,
    "indirect_calls": true,
+   "indirect_sites": [
+    "20E4 lcall [0x231]",
+    "20FD lcall [0x231]"
+   ],
+   "incomplete_reason": null,
+   "switches": [],
    "callees": [],
    "tail_jumps": [],
    "leaf": false
@@ -1445,6 +1731,9 @@
    "instructions": 6,
    "walked_cleanly": true,
    "indirect_calls": false,
+   "indirect_sites": [],
+   "incomplete_reason": null,
+   "switches": [],
    "callees": [
     "0A55:138D"
    ],
@@ -1462,6 +1751,9 @@
    "instructions": 10,
    "walked_cleanly": true,
    "indirect_calls": false,
+   "indirect_sites": [],
+   "incomplete_reason": null,
+   "switches": [],
    "callees": [
     "0A55:14A8",
     "0A55:14DA"
@@ -1480,6 +1772,11 @@
    "instructions": 19,
    "walked_cleanly": true,
    "indirect_calls": true,
+   "indirect_sites": [
+    "14D5 lcall [0x70]"
+   ],
+   "incomplete_reason": null,
+   "switches": [],
    "callees": [
     "0A55:150B",
     "0A55:1532"
@@ -1498,6 +1795,11 @@
    "instructions": 54,
    "walked_cleanly": true,
    "indirect_calls": true,
+   "indirect_sites": [
+    "1506 lcall [0x70]"
+   ],
+   "incomplete_reason": null,
+   "switches": [],
    "callees": [
     "0A55:02A9",
     "0A55:02D4",
@@ -1518,6 +1820,9 @@
    "instructions": 14,
    "walked_cleanly": true,
    "indirect_calls": false,
+   "indirect_sites": [],
+   "incomplete_reason": null,
+   "switches": [],
    "callees": [],
    "tail_jumps": [],
    "leaf": true
@@ -1533,6 +1838,9 @@
    "instructions": 13,
    "walked_cleanly": true,
    "indirect_calls": false,
+   "indirect_sites": [],
+   "incomplete_reason": null,
+   "switches": [],
    "callees": [],
    "tail_jumps": [],
    "leaf": true
@@ -1548,6 +1856,11 @@
    "instructions": 23,
    "walked_cleanly": true,
    "indirect_calls": true,
+   "indirect_sites": [
+    "219D lcall [0x231]"
+   ],
+   "incomplete_reason": null,
+   "switches": [],
    "callees": [],
    "tail_jumps": [],
    "leaf": false
@@ -1563,6 +1876,9 @@
    "instructions": 16,
    "walked_cleanly": true,
    "indirect_calls": false,
+   "indirect_sites": [],
+   "incomplete_reason": null,
+   "switches": [],
    "callees": [
     "0A55:1693"
    ],
@@ -1580,6 +1896,9 @@
    "instructions": 30,
    "walked_cleanly": true,
    "indirect_calls": false,
+   "indirect_sites": [],
+   "incomplete_reason": null,
+   "switches": [],
    "callees": [
     "0810:11C6",
     "0810:20D0",
@@ -1599,6 +1918,9 @@
    "instructions": 44,
    "walked_cleanly": true,
    "indirect_calls": false,
+   "indirect_sites": [],
+   "incomplete_reason": null,
+   "switches": [],
    "callees": [],
    "tail_jumps": [],
    "leaf": true
@@ -1611,9 +1933,17 @@
    "calls": 26,
    "callers": 19,
    "far": false,
-   "instructions": 85,
-   "walked_cleanly": false,
+   "instructions": 93,
+   "walked_cleanly": true,
    "indirect_calls": false,
+   "indirect_sites": [],
+   "incomplete_reason": null,
+   "switches": [
+    {
+     "at": "0DA0",
+     "cases": 4
+    }
+   ],
    "callees": [
     "0810:120B",
     "0810:1216",
@@ -1636,6 +1966,9 @@
    "instructions": 38,
    "walked_cleanly": true,
    "indirect_calls": false,
+   "indirect_sites": [],
+   "incomplete_reason": null,
+   "switches": [],
    "callees": [
     "0810:1D75"
    ],
@@ -1650,9 +1983,17 @@
    "calls": 22,
    "callers": 3,
    "far": true,
-   "instructions": 213,
-   "walked_cleanly": false,
+   "instructions": 242,
+   "walked_cleanly": true,
    "indirect_calls": false,
+   "indirect_sites": [],
+   "incomplete_reason": null,
+   "switches": [
+    {
+     "at": "1004",
+     "cases": 16
+    }
+   ],
    "callees": [
     "1305:1CB6",
     "29C3:1C30",
@@ -1672,6 +2013,9 @@
    "instructions": 1,
    "walked_cleanly": true,
    "indirect_calls": false,
+   "indirect_sites": [],
+   "incomplete_reason": null,
+   "switches": [],
    "callees": [],
    "tail_jumps": [],
    "leaf": true
@@ -1687,6 +2031,9 @@
    "instructions": 84,
    "walked_cleanly": true,
    "indirect_calls": false,
+   "indirect_sites": [],
+   "incomplete_reason": null,
+   "switches": [],
    "callees": [
     "3B8F:06BE"
    ],
@@ -1704,6 +2051,9 @@
    "instructions": 792,
    "walked_cleanly": true,
    "indirect_calls": false,
+   "indirect_sites": [],
+   "incomplete_reason": null,
+   "switches": [],
    "callees": [
     "0C2D:0EA1",
     "0C2D:2648",
@@ -1741,6 +2091,9 @@
    "instructions": 54,
    "walked_cleanly": true,
    "indirect_calls": false,
+   "indirect_sites": [],
+   "incomplete_reason": null,
+   "switches": [],
    "callees": [
     "3B8F:0767"
    ],
@@ -1758,6 +2111,9 @@
    "instructions": 104,
    "walked_cleanly": true,
    "indirect_calls": false,
+   "indirect_sites": [],
+   "incomplete_reason": null,
+   "switches": [],
    "callees": [
     "0F5E:030B",
     "0F5E:0573",
@@ -1777,6 +2133,9 @@
    "instructions": 34,
    "walked_cleanly": true,
    "indirect_calls": false,
+   "indirect_sites": [],
+   "incomplete_reason": null,
+   "switches": [],
    "callees": [],
    "tail_jumps": [],
    "leaf": true
@@ -1792,6 +2151,9 @@
    "instructions": 40,
    "walked_cleanly": true,
    "indirect_calls": false,
+   "indirect_sites": [],
+   "incomplete_reason": null,
+   "switches": [],
    "callees": [
     "33E6:2296"
    ],
@@ -1809,6 +2171,9 @@
    "instructions": 6,
    "walked_cleanly": true,
    "indirect_calls": false,
+   "indirect_sites": [],
+   "incomplete_reason": null,
+   "switches": [],
    "callees": [],
    "tail_jumps": [],
    "leaf": true
@@ -1824,6 +2189,9 @@
    "instructions": 23,
    "walked_cleanly": true,
    "indirect_calls": false,
+   "indirect_sites": [],
+   "incomplete_reason": null,
+   "switches": [],
    "callees": [
     "0810:20A0"
    ],
@@ -1841,6 +2209,12 @@
    "instructions": 21,
    "walked_cleanly": true,
    "indirect_calls": true,
+   "indirect_sites": [
+    "20B8 lcall [0x231]",
+    "20C7 lcall [0x231]"
+   ],
+   "incomplete_reason": null,
+   "switches": [],
    "callees": [],
    "tail_jumps": [],
    "leaf": false
@@ -1856,6 +2230,9 @@
    "instructions": 40,
    "walked_cleanly": true,
    "indirect_calls": false,
+   "indirect_sites": [],
+   "incomplete_reason": null,
+   "switches": [],
    "callees": [
     "3B8F:0D64"
    ],
@@ -1873,6 +2250,9 @@
    "instructions": 303,
    "walked_cleanly": true,
    "indirect_calls": false,
+   "indirect_sites": [],
+   "incomplete_reason": null,
+   "switches": [],
    "callees": [
     "0C2D:2648",
     "0C2D:2CE5",
@@ -1897,6 +2277,9 @@
    "instructions": 171,
    "walked_cleanly": true,
    "indirect_calls": false,
+   "indirect_sites": [],
+   "incomplete_reason": null,
+   "switches": [],
    "callees": [
     "0C2D:0EA1",
     "0F5E:030B",
@@ -1919,6 +2302,9 @@
    "instructions": 23,
    "walked_cleanly": true,
    "indirect_calls": false,
+   "indirect_sites": [],
+   "incomplete_reason": null,
+   "switches": [],
    "callees": [],
    "tail_jumps": [],
    "leaf": true
@@ -1931,9 +2317,17 @@
    "calls": 15,
    "callers": 1,
    "far": true,
-   "instructions": 81,
-   "walked_cleanly": false,
+   "instructions": 88,
+   "walked_cleanly": true,
    "indirect_calls": false,
+   "indirect_sites": [],
+   "incomplete_reason": null,
+   "switches": [
+    {
+     "at": "011F",
+     "cases": 1
+    }
+   ],
    "callees": [
     "4608:006D",
     "4608:0076"
@@ -1952,6 +2346,9 @@
    "instructions": 8,
    "walked_cleanly": true,
    "indirect_calls": false,
+   "indirect_sites": [],
+   "incomplete_reason": null,
+   "switches": [],
    "callees": [],
    "tail_jumps": [],
    "leaf": true
@@ -1967,6 +2364,11 @@
    "instructions": 24,
    "walked_cleanly": true,
    "indirect_calls": true,
+   "indirect_sites": [
+    "008B lcall [bp + 0x12]"
+   ],
+   "incomplete_reason": null,
+   "switches": [],
    "callees": [],
    "tail_jumps": [],
    "leaf": false
@@ -1982,6 +2384,9 @@
    "instructions": 25,
    "walked_cleanly": true,
    "indirect_calls": false,
+   "indirect_sites": [],
+   "incomplete_reason": null,
+   "switches": [],
    "callees": [
     "45BB:0006"
    ],
@@ -1999,6 +2404,9 @@
    "instructions": 23,
    "walked_cleanly": true,
    "indirect_calls": false,
+   "indirect_sites": [],
+   "incomplete_reason": null,
+   "switches": [],
    "callees": [
     "4608:0041"
    ],
@@ -2016,6 +2424,9 @@
    "instructions": 37,
    "walked_cleanly": true,
    "indirect_calls": false,
+   "indirect_sites": [],
+   "incomplete_reason": null,
+   "switches": [],
    "callees": [],
    "tail_jumps": [],
    "leaf": true
@@ -2031,6 +2442,9 @@
    "instructions": 18,
    "walked_cleanly": true,
    "indirect_calls": false,
+   "indirect_sites": [],
+   "incomplete_reason": null,
+   "switches": [],
    "callees": [],
    "tail_jumps": [],
    "leaf": true
@@ -2046,6 +2460,9 @@
    "instructions": 42,
    "walked_cleanly": true,
    "indirect_calls": false,
+   "indirect_sites": [],
+   "incomplete_reason": null,
+   "switches": [],
    "callees": [
     "0F5E:05D3",
     "3B8F:000B"
@@ -2064,6 +2481,9 @@
    "instructions": 24,
    "walked_cleanly": true,
    "indirect_calls": false,
+   "indirect_sites": [],
+   "incomplete_reason": null,
+   "switches": [],
    "callees": [],
    "tail_jumps": [],
    "leaf": true
@@ -2079,6 +2499,14 @@
    "instructions": 358,
    "walked_cleanly": true,
    "indirect_calls": true,
+   "indirect_sites": [
+    "08B5 lcall es:[bx + 0x16d1]",
+    "087D lcall es:[bx + 0x16d1]",
+    "07E0 lcall es:[bx + 0x16d1]",
+    "0739 lcall es:[bx + 0x16d1]"
+   ],
+   "incomplete_reason": null,
+   "switches": [],
    "callees": [
     "0C2D:1429",
     "0C2D:1C36",
@@ -2101,13 +2529,24 @@
    "calls": 11,
    "callers": 1,
    "far": true,
-   "instructions": 75,
-   "walked_cleanly": false,
+   "instructions": 153,
+   "walked_cleanly": true,
    "indirect_calls": false,
+   "indirect_sites": [],
+   "incomplete_reason": null,
+   "switches": [
+    {
+     "at": "2F08",
+     "cases": 1
+    }
+   ],
    "callees": [
+    "0C2D:2648",
     "0C2D:286C",
     "0C2D:2991",
-    "0F5E:061E"
+    "0F5E:061E",
+    "1511:0EBF",
+    "23CC:14CA"
    ],
    "tail_jumps": [],
    "leaf": false
@@ -2123,6 +2562,9 @@
    "instructions": 206,
    "walked_cleanly": true,
    "indirect_calls": false,
+   "indirect_sites": [],
+   "incomplete_reason": null,
+   "switches": [],
    "callees": [
     "0F5E:0573",
     "0F5E:2374",
@@ -2142,6 +2584,9 @@
    "instructions": 155,
    "walked_cleanly": true,
    "indirect_calls": false,
+   "indirect_sites": [],
+   "incomplete_reason": null,
+   "switches": [],
    "callees": [
     "0C2D:2648",
     "0C2D:2A22",
@@ -2166,6 +2611,9 @@
    "instructions": 143,
    "walked_cleanly": true,
    "indirect_calls": false,
+   "indirect_sites": [],
+   "incomplete_reason": null,
+   "switches": [],
    "callees": [
     "0F5E:030B",
     "42D8:1191",
@@ -2186,6 +2634,9 @@
    "instructions": 66,
    "walked_cleanly": true,
    "indirect_calls": false,
+   "indirect_sites": [],
+   "incomplete_reason": null,
+   "switches": [],
    "callees": [
     "0810:16BC"
    ],
@@ -2203,6 +2654,9 @@
    "instructions": 68,
    "walked_cleanly": true,
    "indirect_calls": false,
+   "indirect_sites": [],
+   "incomplete_reason": null,
+   "switches": [],
    "callees": [],
    "tail_jumps": [],
    "leaf": true
@@ -2218,6 +2672,9 @@
    "instructions": 31,
    "walked_cleanly": true,
    "indirect_calls": false,
+   "indirect_sites": [],
+   "incomplete_reason": null,
+   "switches": [],
    "callees": [
     "47EE:000F"
    ],
@@ -2235,6 +2692,9 @@
    "instructions": 289,
    "walked_cleanly": true,
    "indirect_calls": false,
+   "indirect_sites": [],
+   "incomplete_reason": null,
+   "switches": [],
    "callees": [
     "0F5E:0573",
     "0F5E:094E",
@@ -2257,6 +2717,9 @@
    "instructions": 8,
    "walked_cleanly": true,
    "indirect_calls": false,
+   "indirect_sites": [],
+   "incomplete_reason": null,
+   "switches": [],
    "callees": [],
    "tail_jumps": [],
    "leaf": true
@@ -2272,6 +2735,9 @@
    "instructions": 178,
    "walked_cleanly": true,
    "indirect_calls": false,
+   "indirect_sites": [],
+   "incomplete_reason": null,
+   "switches": [],
    "callees": [
     "0810:11C6",
     "0F5E:009E",
@@ -2293,6 +2759,9 @@
    "instructions": 12,
    "walked_cleanly": true,
    "indirect_calls": false,
+   "indirect_sites": [],
+   "incomplete_reason": null,
+   "switches": [],
    "callees": [
     "0810:11C6",
     "0810:1D24"
@@ -2311,6 +2780,11 @@
    "instructions": 13,
    "walked_cleanly": true,
    "indirect_calls": true,
+   "indirect_sites": [
+    "1D32 lcall [0x231]"
+   ],
+   "incomplete_reason": null,
+   "switches": [],
    "callees": [],
    "tail_jumps": [],
    "leaf": false
@@ -2323,9 +2797,17 @@
    "calls": 6,
    "callers": 1,
    "far": true,
-   "instructions": 256,
-   "walked_cleanly": false,
+   "instructions": 285,
+   "walked_cleanly": true,
    "indirect_calls": false,
+   "indirect_sites": [],
+   "incomplete_reason": null,
+   "switches": [
+    {
+     "at": "1283",
+     "cases": 16
+    }
+   ],
    "callees": [
     "0C2D:2648",
     "0F5E:2374",
@@ -2346,6 +2828,9 @@
    "instructions": 340,
    "walked_cleanly": true,
    "indirect_calls": false,
+   "indirect_sites": [],
+   "incomplete_reason": null,
+   "switches": [],
    "callees": [
     "0810:11C6",
     "0810:16BC",
@@ -2371,6 +2856,9 @@
    "instructions": 25,
    "walked_cleanly": true,
    "indirect_calls": false,
+   "indirect_sites": [],
+   "incomplete_reason": null,
+   "switches": [],
    "callees": [],
    "tail_jumps": [],
    "leaf": true
@@ -2386,6 +2874,9 @@
    "instructions": 15,
    "walked_cleanly": true,
    "indirect_calls": false,
+   "indirect_sites": [],
+   "incomplete_reason": null,
+   "switches": [],
    "callees": [],
    "tail_jumps": [],
    "leaf": true
@@ -2401,6 +2892,9 @@
    "instructions": 29,
    "walked_cleanly": true,
    "indirect_calls": false,
+   "indirect_sites": [],
+   "incomplete_reason": null,
+   "switches": [],
    "callees": [
     "0810:2032"
    ],
@@ -2418,6 +2912,9 @@
    "instructions": 3,
    "walked_cleanly": true,
    "indirect_calls": false,
+   "indirect_sites": [],
+   "incomplete_reason": null,
+   "switches": [],
    "callees": [],
    "tail_jumps": [],
    "leaf": true
@@ -2433,6 +2930,11 @@
    "instructions": 19,
    "walked_cleanly": true,
    "indirect_calls": true,
+   "indirect_sites": [
+    "2052 lcall [0x231]"
+   ],
+   "incomplete_reason": null,
+   "switches": [],
    "callees": [],
    "tail_jumps": [],
    "leaf": false
@@ -2448,6 +2950,9 @@
    "instructions": 4,
    "walked_cleanly": true,
    "indirect_calls": false,
+   "indirect_sites": [],
+   "incomplete_reason": null,
+   "switches": [],
    "callees": [],
    "tail_jumps": [],
    "leaf": true
@@ -2463,6 +2968,9 @@
    "instructions": 45,
    "walked_cleanly": true,
    "indirect_calls": false,
+   "indirect_sites": [],
+   "incomplete_reason": null,
+   "switches": [],
    "callees": [
     "0C2D:0ABB",
     "1758:23AF",
@@ -2482,6 +2990,9 @@
    "instructions": 32,
    "walked_cleanly": true,
    "indirect_calls": false,
+   "indirect_sites": [],
+   "incomplete_reason": null,
+   "switches": [],
    "callees": [],
    "tail_jumps": [],
    "leaf": true
@@ -2497,6 +3008,9 @@
    "instructions": 240,
    "walked_cleanly": true,
    "indirect_calls": false,
+   "indirect_sites": [],
+   "incomplete_reason": null,
+   "switches": [],
    "callees": [
     "0C2D:29E4",
     "0F5E:030B",
@@ -2519,6 +3033,9 @@
    "instructions": 26,
    "walked_cleanly": true,
    "indirect_calls": false,
+   "indirect_sites": [],
+   "incomplete_reason": null,
+   "switches": [],
    "callees": [],
    "tail_jumps": [],
    "leaf": true
@@ -2534,6 +3051,9 @@
    "instructions": 16,
    "walked_cleanly": true,
    "indirect_calls": false,
+   "indirect_sites": [],
+   "incomplete_reason": null,
+   "switches": [],
    "callees": [
     "4449:022D"
    ],
@@ -2551,6 +3071,9 @@
    "instructions": 153,
    "walked_cleanly": true,
    "indirect_calls": false,
+   "indirect_sites": [],
+   "incomplete_reason": null,
+   "switches": [],
    "callees": [
     "443C:0006",
     "44CD:000F",
@@ -2574,6 +3097,9 @@
    "instructions": 41,
    "walked_cleanly": true,
    "indirect_calls": false,
+   "indirect_sites": [],
+   "incomplete_reason": null,
+   "switches": [],
    "callees": [
     "443C:0006"
    ],
@@ -2591,6 +3117,9 @@
    "instructions": 25,
    "walked_cleanly": true,
    "indirect_calls": false,
+   "indirect_sites": [],
+   "incomplete_reason": null,
+   "switches": [],
    "callees": [
     "443C:0006"
    ],
@@ -2608,6 +3137,9 @@
    "instructions": 28,
    "walked_cleanly": true,
    "indirect_calls": false,
+   "indirect_sites": [],
+   "incomplete_reason": null,
+   "switches": [],
    "callees": [
     "443C:0006",
     "4559:0001"
@@ -2626,6 +3158,9 @@
    "instructions": 24,
    "walked_cleanly": true,
    "indirect_calls": false,
+   "indirect_sites": [],
+   "incomplete_reason": null,
+   "switches": [],
    "callees": [
     "443C:0006"
    ],
@@ -2643,6 +3178,9 @@
    "instructions": 11,
    "walked_cleanly": true,
    "indirect_calls": false,
+   "indirect_sites": [],
+   "incomplete_reason": null,
+   "switches": [],
    "callees": [],
    "tail_jumps": [],
    "leaf": true
@@ -2658,6 +3196,9 @@
    "instructions": 16,
    "walked_cleanly": true,
    "indirect_calls": false,
+   "indirect_sites": [],
+   "incomplete_reason": null,
+   "switches": [],
    "callees": [
     "0810:41B7"
    ],
@@ -2675,6 +3216,11 @@
    "instructions": 15,
    "walked_cleanly": true,
    "indirect_calls": true,
+   "indirect_sites": [
+    "1F33 lcall [0x231]"
+   ],
+   "incomplete_reason": null,
+   "switches": [],
    "callees": [],
    "tail_jumps": [],
    "leaf": false
@@ -2690,6 +3236,11 @@
    "instructions": 28,
    "walked_cleanly": true,
    "indirect_calls": true,
+   "indirect_sites": [
+    "2240 lcall [0x231]"
+   ],
+   "incomplete_reason": null,
+   "switches": [],
    "callees": [],
    "tail_jumps": [],
    "leaf": false
@@ -2705,6 +3256,9 @@
    "instructions": 14,
    "walked_cleanly": true,
    "indirect_calls": false,
+   "indirect_sites": [],
+   "incomplete_reason": null,
+   "switches": [],
    "callees": [],
    "tail_jumps": [],
    "leaf": true
@@ -2720,6 +3274,9 @@
    "instructions": 17,
    "walked_cleanly": true,
    "indirect_calls": false,
+   "indirect_sites": [],
+   "incomplete_reason": null,
+   "switches": [],
    "callees": [],
    "tail_jumps": [],
    "leaf": true
@@ -2735,6 +3292,11 @@
    "instructions": 11,
    "walked_cleanly": true,
    "indirect_calls": true,
+   "indirect_sites": [
+    "13B0 lcall [0x70]"
+   ],
+   "incomplete_reason": null,
+   "switches": [],
    "callees": [
     "0A55:13B7"
    ],
@@ -2752,6 +3314,12 @@
    "instructions": 105,
    "walked_cleanly": true,
    "indirect_calls": true,
+   "indirect_sites": [
+    "13C9 lcall [0x70]",
+    "1463 lcall [0x70]"
+   ],
+   "incomplete_reason": null,
+   "switches": [],
    "callees": [
     "0A55:13DA",
     "0A55:148F",
@@ -2773,6 +3341,9 @@
    "instructions": 63,
    "walked_cleanly": true,
    "indirect_calls": false,
+   "indirect_sites": [],
+   "incomplete_reason": null,
+   "switches": [],
    "callees": [
     "0F5E:0573",
     "1305:1E4D",
@@ -2793,6 +3364,9 @@
    "instructions": 62,
    "walked_cleanly": true,
    "indirect_calls": false,
+   "indirect_sites": [],
+   "incomplete_reason": null,
+   "switches": [],
    "callees": [
     "3761:41F9",
     "3B8F:000B"
@@ -2811,6 +3385,9 @@
    "instructions": 52,
    "walked_cleanly": true,
    "indirect_calls": false,
+   "indirect_sites": [],
+   "incomplete_reason": null,
+   "switches": [],
    "callees": [],
    "tail_jumps": [],
    "leaf": true
@@ -2823,11 +3400,24 @@
    "calls": 4,
    "callers": 1,
    "far": true,
-   "instructions": 271,
-   "walked_cleanly": false,
+   "instructions": 463,
+   "walked_cleanly": true,
    "indirect_calls": true,
+   "indirect_sites": [
+    "285B lcall es:[bx + 0x16d1]",
+    "2680 lcall es:[bx + 0x16d1]",
+    "2763 lcall es:[bx + 0x16d1]"
+   ],
+   "incomplete_reason": null,
+   "switches": [
+    {
+     "at": "2589",
+     "cases": 5
+    }
+   ],
    "callees": [
     "0C2D:0ABB",
+    "0C2D:0EA1",
     "0C2D:2648",
     "0F5E:030B",
     "0F5E:0573",
@@ -2852,6 +3442,9 @@
    "instructions": 68,
    "walked_cleanly": true,
    "indirect_calls": false,
+   "indirect_sites": [],
+   "incomplete_reason": null,
+   "switches": [],
    "callees": [],
    "tail_jumps": [],
    "leaf": true
@@ -2867,6 +3460,9 @@
    "instructions": 21,
    "walked_cleanly": true,
    "indirect_calls": false,
+   "indirect_sites": [],
+   "incomplete_reason": null,
+   "switches": [],
    "callees": [],
    "tail_jumps": [],
    "leaf": true
@@ -2882,6 +3478,9 @@
    "instructions": 24,
    "walked_cleanly": true,
    "indirect_calls": false,
+   "indirect_sites": [],
+   "incomplete_reason": null,
+   "switches": [],
    "callees": [],
    "tail_jumps": [],
    "leaf": true
@@ -2897,6 +3496,9 @@
    "instructions": 24,
    "walked_cleanly": true,
    "indirect_calls": false,
+   "indirect_sites": [],
+   "incomplete_reason": null,
+   "switches": [],
    "callees": [],
    "tail_jumps": [],
    "leaf": true
@@ -2912,6 +3514,9 @@
    "instructions": 142,
    "walked_cleanly": true,
    "indirect_calls": false,
+   "indirect_sites": [],
+   "incomplete_reason": null,
+   "switches": [],
    "callees": [
     "0810:1133",
     "0810:12FD",
@@ -2933,6 +3538,9 @@
    "instructions": 29,
    "walked_cleanly": true,
    "indirect_calls": false,
+   "indirect_sites": [],
+   "incomplete_reason": null,
+   "switches": [],
    "callees": [
     "46D8:0002",
     "4756:0005",
@@ -2952,6 +3560,9 @@
    "instructions": 24,
    "walked_cleanly": true,
    "indirect_calls": false,
+   "indirect_sites": [],
+   "incomplete_reason": null,
+   "switches": [],
    "callees": [
     "0810:1FB3"
    ],
@@ -2969,6 +3580,9 @@
    "instructions": 21,
    "walked_cleanly": true,
    "indirect_calls": false,
+   "indirect_sites": [],
+   "incomplete_reason": null,
+   "switches": [],
    "callees": [
     "0810:1C0A"
    ],
@@ -2986,6 +3600,11 @@
    "instructions": 40,
    "walked_cleanly": true,
    "indirect_calls": true,
+   "indirect_sites": [
+    "1C2D lcall [0x231]"
+   ],
+   "incomplete_reason": null,
+   "switches": [],
    "callees": [
     "0810:1A0B"
    ],
@@ -3003,6 +3622,11 @@
    "instructions": 16,
    "walked_cleanly": true,
    "indirect_calls": true,
+   "indirect_sites": [
+    "1FC9 lcall [0x231]"
+   ],
+   "incomplete_reason": null,
+   "switches": [],
    "callees": [],
    "tail_jumps": [],
    "leaf": false
@@ -3018,6 +3642,9 @@
    "instructions": 41,
    "walked_cleanly": true,
    "indirect_calls": false,
+   "indirect_sites": [],
+   "incomplete_reason": null,
+   "switches": [],
    "callees": [
     "0C2D:2753",
     "0C2D:27A9"
@@ -3036,6 +3663,9 @@
    "instructions": 30,
    "walked_cleanly": true,
    "indirect_calls": false,
+   "indirect_sites": [],
+   "incomplete_reason": null,
+   "switches": [],
    "callees": [],
    "tail_jumps": [],
    "leaf": true
@@ -3051,6 +3681,9 @@
    "instructions": 58,
    "walked_cleanly": true,
    "indirect_calls": false,
+   "indirect_sites": [],
+   "incomplete_reason": null,
+   "switches": [],
    "callees": [
     "0F5E:061E",
     "23CC:1433"
@@ -3069,6 +3702,9 @@
    "instructions": 330,
    "walked_cleanly": true,
    "indirect_calls": false,
+   "indirect_sites": [],
+   "incomplete_reason": null,
+   "switches": [],
    "callees": [
     "0F5E:2374",
     "1305:0A63",
@@ -3089,6 +3725,9 @@
    "instructions": 150,
    "walked_cleanly": true,
    "indirect_calls": false,
+   "indirect_sites": [],
+   "incomplete_reason": null,
+   "switches": [],
    "callees": [
     "0F5E:0573",
     "0F5E:2374",
@@ -3110,6 +3749,9 @@
    "instructions": 153,
    "walked_cleanly": true,
    "indirect_calls": false,
+   "indirect_sites": [],
+   "incomplete_reason": null,
+   "switches": [],
    "callees": [
     "0F5E:0573",
     "0F5E:061E",
@@ -3133,6 +3775,9 @@
    "instructions": 128,
    "walked_cleanly": true,
    "indirect_calls": false,
+   "indirect_sites": [],
+   "incomplete_reason": null,
+   "switches": [],
    "callees": [
     "0F5E:2374",
     "1305:0A63",
@@ -3153,6 +3798,9 @@
    "instructions": 87,
    "walked_cleanly": true,
    "indirect_calls": false,
+   "indirect_sites": [],
+   "incomplete_reason": null,
+   "switches": [],
    "callees": [
     "1305:1F73",
     "1758:0C1D",
@@ -3172,6 +3820,9 @@
    "instructions": 128,
    "walked_cleanly": true,
    "indirect_calls": false,
+   "indirect_sites": [],
+   "incomplete_reason": null,
+   "switches": [],
    "callees": [
     "0810:123F",
     "0810:16BC",
@@ -3199,6 +3850,11 @@
    "instructions": 33,
    "walked_cleanly": true,
    "indirect_calls": true,
+   "indirect_sites": [
+    "011C call 3"
+   ],
+   "incomplete_reason": null,
+   "switches": [],
    "callees": [
     "0810:3F45"
    ],
@@ -3216,6 +3872,9 @@
    "instructions": 101,
    "walked_cleanly": true,
    "indirect_calls": false,
+   "indirect_sites": [],
+   "incomplete_reason": null,
+   "switches": [],
    "callees": [
     "0810:3F45",
     "4449:0025",
@@ -3235,6 +3894,9 @@
    "instructions": 36,
    "walked_cleanly": true,
    "indirect_calls": false,
+   "indirect_sites": [],
+   "incomplete_reason": null,
+   "switches": [],
    "callees": [
     "0810:3EEA",
     "0810:3F45",
@@ -3255,6 +3917,9 @@
    "instructions": 37,
    "walked_cleanly": true,
    "indirect_calls": false,
+   "indirect_sites": [],
+   "incomplete_reason": null,
+   "switches": [],
    "callees": [
     "443C:0006"
    ],
@@ -3272,6 +3937,9 @@
    "instructions": 18,
    "walked_cleanly": true,
    "indirect_calls": false,
+   "indirect_sites": [],
+   "incomplete_reason": null,
+   "switches": [],
    "callees": [],
    "tail_jumps": [],
    "leaf": true
@@ -3287,6 +3955,9 @@
    "instructions": 28,
    "walked_cleanly": true,
    "indirect_calls": false,
+   "indirect_sites": [],
+   "incomplete_reason": null,
+   "switches": [],
    "callees": [],
    "tail_jumps": [],
    "leaf": true
@@ -3302,6 +3973,9 @@
    "instructions": 23,
    "walked_cleanly": true,
    "indirect_calls": false,
+   "indirect_sites": [],
+   "incomplete_reason": null,
+   "switches": [],
    "callees": [
     "46C6:000F"
    ],
@@ -3319,6 +3993,9 @@
    "instructions": 6,
    "walked_cleanly": true,
    "indirect_calls": false,
+   "indirect_sites": [],
+   "incomplete_reason": null,
+   "switches": [],
    "callees": [],
    "tail_jumps": [],
    "leaf": true
@@ -3334,6 +4011,9 @@
    "instructions": 6,
    "walked_cleanly": true,
    "indirect_calls": false,
+   "indirect_sites": [],
+   "incomplete_reason": null,
+   "switches": [],
    "callees": [],
    "tail_jumps": [],
    "leaf": true
@@ -3349,6 +4029,9 @@
    "instructions": 31,
    "walked_cleanly": true,
    "indirect_calls": false,
+   "indirect_sites": [],
+   "incomplete_reason": null,
+   "switches": [],
    "callees": [
     "0810:1BED"
    ],
@@ -3366,6 +4049,9 @@
    "instructions": 180,
    "walked_cleanly": true,
    "indirect_calls": false,
+   "indirect_sites": [],
+   "incomplete_reason": null,
+   "switches": [],
    "callees": [
     "0810:0275",
     "0810:02B3",
@@ -3390,6 +4076,9 @@
    "instructions": 28,
    "walked_cleanly": true,
    "indirect_calls": false,
+   "indirect_sites": [],
+   "incomplete_reason": null,
+   "switches": [],
    "callees": [
     "0810:2157"
    ],
@@ -3407,6 +4096,11 @@
    "instructions": 21,
    "walked_cleanly": true,
    "indirect_calls": true,
+   "indirect_sites": [
+    "1BAB lcall [0x231]"
+   ],
+   "incomplete_reason": null,
+   "switches": [],
    "callees": [
     "0810:1A0B"
    ],
@@ -3424,6 +4118,11 @@
    "instructions": 15,
    "walked_cleanly": true,
    "indirect_calls": true,
+   "indirect_sites": [
+    "1C01 lcall [0x231]"
+   ],
+   "incomplete_reason": null,
+   "switches": [],
    "callees": [],
    "tail_jumps": [],
    "leaf": false
@@ -3439,6 +4138,11 @@
    "instructions": 34,
    "walked_cleanly": true,
    "indirect_calls": true,
+   "indirect_sites": [
+    "214E lcall [0x231]"
+   ],
+   "incomplete_reason": null,
+   "switches": [],
    "callees": [],
    "tail_jumps": [],
    "leaf": false
@@ -3454,6 +4158,11 @@
    "instructions": 18,
    "walked_cleanly": true,
    "indirect_calls": true,
+   "indirect_sites": [
+    "2174 lcall [0x231]"
+   ],
+   "incomplete_reason": null,
+   "switches": [],
    "callees": [],
    "tail_jumps": [],
    "leaf": false
@@ -3469,6 +4178,9 @@
    "instructions": 24,
    "walked_cleanly": true,
    "indirect_calls": false,
+   "indirect_sites": [],
+   "incomplete_reason": null,
+   "switches": [],
    "callees": [],
    "tail_jumps": [],
    "leaf": true
@@ -3484,6 +4196,9 @@
    "instructions": 7,
    "walked_cleanly": true,
    "indirect_calls": false,
+   "indirect_sites": [],
+   "incomplete_reason": null,
+   "switches": [],
    "callees": [],
    "tail_jumps": [],
    "leaf": true
@@ -3499,6 +4214,11 @@
    "instructions": 54,
    "walked_cleanly": true,
    "indirect_calls": true,
+   "indirect_sites": [
+    "01FD lcall [0x70]"
+   ],
+   "incomplete_reason": null,
+   "switches": [],
    "callees": [],
    "tail_jumps": [],
    "leaf": false
@@ -3514,6 +4234,9 @@
    "instructions": 3,
    "walked_cleanly": true,
    "indirect_calls": false,
+   "indirect_sites": [],
+   "incomplete_reason": null,
+   "switches": [],
    "callees": [],
    "tail_jumps": [],
    "leaf": true
@@ -3529,6 +4252,9 @@
    "instructions": 12,
    "walked_cleanly": true,
    "indirect_calls": false,
+   "indirect_sites": [],
+   "incomplete_reason": null,
+   "switches": [],
    "callees": [],
    "tail_jumps": [],
    "leaf": true
@@ -3544,6 +4270,9 @@
    "instructions": 41,
    "walked_cleanly": true,
    "indirect_calls": false,
+   "indirect_sites": [],
+   "incomplete_reason": null,
+   "switches": [],
    "callees": [],
    "tail_jumps": [],
    "leaf": true
@@ -3559,6 +4288,11 @@
    "instructions": 182,
    "walked_cleanly": true,
    "indirect_calls": true,
+   "indirect_sites": [
+    "0118 call 7"
+   ],
+   "incomplete_reason": null,
+   "switches": [],
    "callees": [
     "0810:11C6",
     "0810:16BC",
@@ -3580,6 +4314,9 @@
    "instructions": 349,
    "walked_cleanly": true,
    "indirect_calls": false,
+   "indirect_sites": [],
+   "incomplete_reason": null,
+   "switches": [],
    "callees": [
     "0F5E:2374",
     "1305:0A63",
@@ -3600,6 +4337,9 @@
    "instructions": 75,
    "walked_cleanly": true,
    "indirect_calls": false,
+   "indirect_sites": [],
+   "incomplete_reason": null,
+   "switches": [],
    "callees": [
     "0F5E:0573",
     "0F5E:16EA",
@@ -3619,6 +4359,9 @@
    "instructions": 36,
    "walked_cleanly": true,
    "indirect_calls": false,
+   "indirect_sites": [],
+   "incomplete_reason": null,
+   "switches": [],
    "callees": [],
    "tail_jumps": [],
    "leaf": true
@@ -3634,6 +4377,9 @@
    "instructions": 238,
    "walked_cleanly": true,
    "indirect_calls": false,
+   "indirect_sites": [],
+   "incomplete_reason": null,
+   "switches": [],
    "callees": [
     "0F5E:0573",
     "1511:17B6",
@@ -3655,6 +4401,9 @@
    "instructions": 113,
    "walked_cleanly": true,
    "indirect_calls": false,
+   "indirect_sites": [],
+   "incomplete_reason": null,
+   "switches": [],
    "callees": [
     "25F8:24D7",
     "25F8:2D17",
@@ -3674,6 +4423,9 @@
    "instructions": 31,
    "walked_cleanly": true,
    "indirect_calls": false,
+   "indirect_sites": [],
+   "incomplete_reason": null,
+   "switches": [],
    "callees": [
     "0F5E:0573",
     "3054:0CDE"
@@ -3692,6 +4444,9 @@
    "instructions": 76,
    "walked_cleanly": true,
    "indirect_calls": false,
+   "indirect_sites": [],
+   "incomplete_reason": null,
+   "switches": [],
    "callees": [
     "0F5E:061E",
     "23CC:1433"
@@ -3707,11 +4462,26 @@
    "calls": 2,
    "callers": 2,
    "far": true,
-   "instructions": 22,
-   "walked_cleanly": false,
+   "instructions": 1038,
+   "walked_cleanly": true,
    "indirect_calls": false,
+   "indirect_sites": [],
+   "incomplete_reason": null,
+   "switches": [
+    {
+     "at": "126C",
+     "cases": 21
+    }
+   ],
    "callees": [
-    "4756:0038"
+    "3E35:1C66",
+    "3E35:1CA8",
+    "3E35:1CDE",
+    "46D8:0002",
+    "470F:001E",
+    "4756:0005",
+    "4756:0038",
+    "47EE:000F"
    ],
    "tail_jumps": [],
    "leaf": false
@@ -3727,6 +4497,9 @@
    "instructions": 89,
    "walked_cleanly": true,
    "indirect_calls": false,
+   "indirect_sites": [],
+   "incomplete_reason": null,
+   "switches": [],
    "callees": [
     "0810:11C6",
     "0F5E:026E",
@@ -3747,6 +4520,9 @@
    "instructions": 67,
    "walked_cleanly": true,
    "indirect_calls": false,
+   "indirect_sites": [],
+   "incomplete_reason": null,
+   "switches": [],
    "callees": [
     "0810:11C6",
     "0F5E:026E",
@@ -3767,6 +4543,9 @@
    "instructions": 38,
    "walked_cleanly": true,
    "indirect_calls": false,
+   "indirect_sites": [],
+   "incomplete_reason": null,
+   "switches": [],
    "callees": [
     "0810:120B",
     "0810:1216",
@@ -3787,6 +4566,9 @@
    "instructions": 12,
    "walked_cleanly": true,
    "indirect_calls": false,
+   "indirect_sites": [],
+   "incomplete_reason": null,
+   "switches": [],
    "callees": [
     "4449:0009"
    ],
@@ -3804,6 +4586,9 @@
    "instructions": 26,
    "walked_cleanly": true,
    "indirect_calls": false,
+   "indirect_sites": [],
+   "incomplete_reason": null,
+   "switches": [],
    "callees": [],
    "tail_jumps": [],
    "leaf": true
@@ -3819,6 +4604,9 @@
    "instructions": 24,
    "walked_cleanly": true,
    "indirect_calls": false,
+   "indirect_sites": [],
+   "incomplete_reason": null,
+   "switches": [],
    "callees": [],
    "tail_jumps": [],
    "leaf": true
@@ -3834,6 +4622,9 @@
    "instructions": 2,
    "walked_cleanly": true,
    "indirect_calls": false,
+   "indirect_sites": [],
+   "incomplete_reason": null,
+   "switches": [],
    "callees": [],
    "tail_jumps": [],
    "leaf": true
@@ -3849,6 +4640,9 @@
    "instructions": 18,
    "walked_cleanly": true,
    "indirect_calls": false,
+   "indirect_sites": [],
+   "incomplete_reason": null,
+   "switches": [],
    "callees": [],
    "tail_jumps": [],
    "leaf": true
@@ -3864,6 +4658,9 @@
    "instructions": 16,
    "walked_cleanly": true,
    "indirect_calls": false,
+   "indirect_sites": [],
+   "incomplete_reason": null,
+   "switches": [],
    "callees": [],
    "tail_jumps": [],
    "leaf": true
@@ -3879,6 +4676,9 @@
    "instructions": 4,
    "walked_cleanly": true,
    "indirect_calls": false,
+   "indirect_sites": [],
+   "incomplete_reason": null,
+   "switches": [],
    "callees": [],
    "tail_jumps": [],
    "leaf": true
@@ -3894,6 +4694,9 @@
    "instructions": 35,
    "walked_cleanly": true,
    "indirect_calls": false,
+   "indirect_sites": [],
+   "incomplete_reason": null,
+   "switches": [],
    "callees": [
     "0810:02B3"
    ],
@@ -3911,6 +4714,9 @@
    "instructions": 23,
    "walked_cleanly": true,
    "indirect_calls": false,
+   "indirect_sites": [],
+   "incomplete_reason": null,
+   "switches": [],
    "callees": [
     "0810:02B3"
    ],
@@ -3928,6 +4734,9 @@
    "instructions": 19,
    "walked_cleanly": true,
    "indirect_calls": false,
+   "indirect_sites": [],
+   "incomplete_reason": null,
+   "switches": [],
    "callees": [],
    "tail_jumps": [],
    "leaf": true
@@ -3943,6 +4752,9 @@
    "instructions": 10,
    "walked_cleanly": true,
    "indirect_calls": false,
+   "indirect_sites": [],
+   "incomplete_reason": null,
+   "switches": [],
    "callees": [],
    "tail_jumps": [],
    "leaf": true
@@ -3958,6 +4770,9 @@
    "instructions": 30,
    "walked_cleanly": true,
    "indirect_calls": false,
+   "indirect_sites": [],
+   "incomplete_reason": null,
+   "switches": [],
    "callees": [],
    "tail_jumps": [],
    "leaf": true
@@ -3973,6 +4788,9 @@
    "instructions": 76,
    "walked_cleanly": true,
    "indirect_calls": false,
+   "indirect_sites": [],
+   "incomplete_reason": null,
+   "switches": [],
    "callees": [
     "0810:0216",
     "0810:056F"
@@ -3991,6 +4809,9 @@
    "instructions": 48,
    "walked_cleanly": true,
    "indirect_calls": false,
+   "indirect_sites": [],
+   "incomplete_reason": null,
+   "switches": [],
    "callees": [
     "0810:0275",
     "0810:02BC"
@@ -4009,6 +4830,9 @@
    "instructions": 93,
    "walked_cleanly": true,
    "indirect_calls": false,
+   "indirect_sites": [],
+   "incomplete_reason": null,
+   "switches": [],
    "callees": [
     "0810:0275",
     "0810:02B3",
@@ -4032,6 +4856,9 @@
    "instructions": 107,
    "walked_cleanly": true,
    "indirect_calls": false,
+   "indirect_sites": [],
+   "incomplete_reason": null,
+   "switches": [],
    "callees": [
     "0810:04E3",
     "0810:10B5",
@@ -4063,6 +4890,11 @@
    "instructions": 227,
    "walked_cleanly": true,
    "indirect_calls": true,
+   "indirect_sites": [
+    "0B89 lcall [bx + 0x312]"
+   ],
+   "incomplete_reason": null,
+   "switches": [],
    "callees": [
     "0810:01F7",
     "0810:025A",
@@ -4092,6 +4924,9 @@
    "instructions": 54,
    "walked_cleanly": true,
    "indirect_calls": false,
+   "indirect_sites": [],
+   "incomplete_reason": null,
+   "switches": [],
    "callees": [
     "0810:11C6",
     "0810:1AAD"
@@ -4110,6 +4945,9 @@
    "instructions": 37,
    "walked_cleanly": true,
    "indirect_calls": false,
+   "indirect_sites": [],
+   "incomplete_reason": null,
+   "switches": [],
    "callees": [
     "0810:1BBA",
     "0810:1F23"
@@ -4128,6 +4966,9 @@
    "instructions": 67,
    "walked_cleanly": true,
    "indirect_calls": false,
+   "indirect_sites": [],
+   "incomplete_reason": null,
+   "switches": [],
    "callees": [
     "0810:2017"
    ],
@@ -4145,6 +4986,9 @@
    "instructions": 22,
    "walked_cleanly": true,
    "indirect_calls": false,
+   "indirect_sites": [],
+   "incomplete_reason": null,
+   "switches": [],
    "callees": [],
    "tail_jumps": [],
    "leaf": true
@@ -4160,6 +5004,11 @@
    "instructions": 28,
    "walked_cleanly": true,
    "indirect_calls": true,
+   "indirect_sites": [
+    "1A9C lcall [0x231]"
+   ],
+   "incomplete_reason": null,
+   "switches": [],
    "callees": [],
    "tail_jumps": [],
    "leaf": false
@@ -4175,6 +5024,11 @@
    "instructions": 20,
    "walked_cleanly": true,
    "indirect_calls": true,
+   "indirect_sites": [
+    "1AD0 lcall [0x231]"
+   ],
+   "incomplete_reason": null,
+   "switches": [],
    "callees": [],
    "tail_jumps": [],
    "leaf": false
@@ -4190,6 +5044,12 @@
    "instructions": 21,
    "walked_cleanly": true,
    "indirect_calls": true,
+   "indirect_sites": [
+    "1BD2 lcall [0x231]",
+    "1BE4 lcall [0x231]"
+   ],
+   "incomplete_reason": null,
+   "switches": [],
    "callees": [],
    "tail_jumps": [],
    "leaf": false
@@ -4205,6 +5065,9 @@
    "instructions": 39,
    "walked_cleanly": true,
    "indirect_calls": false,
+   "indirect_sites": [],
+   "incomplete_reason": null,
+   "switches": [],
    "callees": [
     "0810:1CDD"
    ],
@@ -4222,6 +5085,9 @@
    "instructions": 15,
    "walked_cleanly": true,
    "indirect_calls": false,
+   "indirect_sites": [],
+   "incomplete_reason": null,
+   "switches": [],
    "callees": [
     "0810:2296"
    ],
@@ -4239,6 +5105,11 @@
    "instructions": 17,
    "walked_cleanly": true,
    "indirect_calls": true,
+   "indirect_sites": [
+    "1D1B lcall [0x231]"
+   ],
+   "incomplete_reason": null,
+   "switches": [],
    "callees": [
     "0810:1A0E"
    ],
@@ -4256,6 +5127,11 @@
    "instructions": 15,
    "walked_cleanly": true,
    "indirect_calls": true,
+   "indirect_sites": [
+    "1F4E lcall [0x231]"
+   ],
+   "incomplete_reason": null,
+   "switches": [],
    "callees": [],
    "tail_jumps": [],
    "leaf": false
@@ -4271,6 +5147,11 @@
    "instructions": 16,
    "walked_cleanly": true,
    "indirect_calls": true,
+   "indirect_sites": [
+    "1F69 lcall [0x231]"
+   ],
+   "incomplete_reason": null,
+   "switches": [],
    "callees": [],
    "tail_jumps": [],
    "leaf": false
@@ -4286,6 +5167,11 @@
    "instructions": 16,
    "walked_cleanly": true,
    "indirect_calls": true,
+   "indirect_sites": [
+    "1FA7 lcall [0x231]"
+   ],
+   "incomplete_reason": null,
+   "switches": [],
    "callees": [],
    "tail_jumps": [],
    "leaf": false
@@ -4301,6 +5187,11 @@
    "instructions": 15,
    "walked_cleanly": true,
    "indirect_calls": true,
+   "indirect_sites": [
+    "2029 lcall [0x231]"
+   ],
+   "incomplete_reason": null,
+   "switches": [],
    "callees": [],
    "tail_jumps": [],
    "leaf": false
@@ -4316,6 +5207,9 @@
    "instructions": 15,
    "walked_cleanly": true,
    "indirect_calls": false,
+   "indirect_sites": [],
+   "incomplete_reason": null,
+   "switches": [],
    "callees": [
     "0810:22CC"
    ],
@@ -4333,6 +5227,9 @@
    "instructions": 41,
    "walked_cleanly": true,
    "indirect_calls": false,
+   "indirect_sites": [],
+   "incomplete_reason": null,
+   "switches": [],
    "callees": [
     "0810:2333",
     "0810:2351",
@@ -4355,6 +5252,9 @@
    "instructions": 15,
    "walked_cleanly": true,
    "indirect_calls": false,
+   "indirect_sites": [],
+   "incomplete_reason": null,
+   "switches": [],
    "callees": [],
    "tail_jumps": [],
    "leaf": true
@@ -4370,6 +5270,9 @@
    "instructions": 21,
    "walked_cleanly": true,
    "indirect_calls": false,
+   "indirect_sites": [],
+   "incomplete_reason": null,
+   "switches": [],
    "callees": [
     "0810:2391",
     "0810:23A0"
@@ -4388,6 +5291,9 @@
    "instructions": 7,
    "walked_cleanly": true,
    "indirect_calls": false,
+   "indirect_sites": [],
+   "incomplete_reason": null,
+   "switches": [],
    "callees": [],
    "tail_jumps": [],
    "leaf": true
@@ -4403,6 +5309,9 @@
    "instructions": 16,
    "walked_cleanly": true,
    "indirect_calls": false,
+   "indirect_sites": [],
+   "incomplete_reason": null,
+   "switches": [],
    "callees": [],
    "tail_jumps": [],
    "leaf": true
@@ -4418,6 +5327,9 @@
    "instructions": 2,
    "walked_cleanly": true,
    "indirect_calls": false,
+   "indirect_sites": [],
+   "incomplete_reason": null,
+   "switches": [],
    "callees": [],
    "tail_jumps": [],
    "leaf": true
@@ -4433,10 +5345,16 @@
    "instructions": 88,
    "walked_cleanly": false,
    "indirect_calls": false,
+   "indirect_sites": [],
+   "incomplete_reason": "computed jump at 3EA1: ljmp cs:[0x3da0]",
+   "switches": [],
    "callees": [
+    "0810:01AA",
     "0810:3E36"
    ],
-   "tail_jumps": [],
+   "tail_jumps": [
+    "01AA"
+   ],
    "leaf": false
   },
   {
@@ -4448,12 +5366,18 @@
    "callers": 1,
    "far": true,
    "instructions": 27,
-   "walked_cleanly": false,
+   "walked_cleanly": true,
    "indirect_calls": false,
+   "indirect_sites": [],
+   "incomplete_reason": null,
+   "switches": [],
    "callees": [
+    "0810:01AA",
     "4449:0009"
    ],
-   "tail_jumps": [],
+   "tail_jumps": [
+    "01AA"
+   ],
    "leaf": false
   },
   {
@@ -4467,6 +5391,9 @@
    "instructions": 23,
    "walked_cleanly": true,
    "indirect_calls": false,
+   "indirect_sites": [],
+   "incomplete_reason": null,
+   "switches": [],
    "callees": [],
    "tail_jumps": [],
    "leaf": true
@@ -4482,6 +5409,9 @@
    "instructions": 13,
    "walked_cleanly": true,
    "indirect_calls": false,
+   "indirect_sites": [],
+   "incomplete_reason": null,
+   "switches": [],
    "callees": [
     "0810:4003"
    ],
@@ -4499,6 +5429,9 @@
    "instructions": 18,
    "walked_cleanly": true,
    "indirect_calls": false,
+   "indirect_sites": [],
+   "incomplete_reason": null,
+   "switches": [],
    "callees": [
     "0810:4003",
     "0810:4043"
@@ -4517,6 +5450,9 @@
    "instructions": 71,
    "walked_cleanly": true,
    "indirect_calls": false,
+   "indirect_sites": [],
+   "incomplete_reason": null,
+   "switches": [],
    "callees": [
     "0810:3FB1",
     "0810:3FE7",
@@ -4536,6 +5472,9 @@
    "instructions": 36,
    "walked_cleanly": true,
    "indirect_calls": false,
+   "indirect_sites": [],
+   "incomplete_reason": null,
+   "switches": [],
    "callees": [
     "0A55:00F1",
     "0A55:00FD"
@@ -4554,6 +5493,9 @@
    "instructions": 5,
    "walked_cleanly": true,
    "indirect_calls": false,
+   "indirect_sites": [],
+   "incomplete_reason": null,
+   "switches": [],
    "callees": [],
    "tail_jumps": [],
    "leaf": true
@@ -4569,6 +5511,11 @@
    "instructions": 31,
    "walked_cleanly": true,
    "indirect_calls": true,
+   "indirect_sites": [
+    "029D lcall [0x70]"
+   ],
+   "incomplete_reason": null,
+   "switches": [],
    "callees": [],
    "tail_jumps": [],
    "leaf": false
@@ -4584,6 +5531,9 @@
    "instructions": 381,
    "walked_cleanly": true,
    "indirect_calls": false,
+   "indirect_sites": [],
+   "incomplete_reason": null,
+   "switches": [],
    "callees": [
     "0810:0FAE",
     "0810:109D",
@@ -4619,6 +5569,9 @@
    "instructions": 67,
    "walked_cleanly": true,
    "indirect_calls": false,
+   "indirect_sites": [],
+   "incomplete_reason": null,
+   "switches": [],
    "callees": [
     "0810:109D",
     "0C2D:148B",
@@ -4647,6 +5600,9 @@
    "instructions": 24,
    "walked_cleanly": true,
    "indirect_calls": false,
+   "indirect_sites": [],
+   "incomplete_reason": null,
+   "switches": [],
    "callees": [],
    "tail_jumps": [],
    "leaf": true
@@ -4662,6 +5618,9 @@
    "instructions": 24,
    "walked_cleanly": true,
    "indirect_calls": false,
+   "indirect_sites": [],
+   "incomplete_reason": null,
+   "switches": [],
    "callees": [],
    "tail_jumps": [],
    "leaf": true
@@ -4677,6 +5636,9 @@
    "instructions": 180,
    "walked_cleanly": true,
    "indirect_calls": false,
+   "indirect_sites": [],
+   "incomplete_reason": null,
+   "switches": [],
    "callees": [
     "0810:11C6",
     "0810:16BC",
@@ -4694,24 +5656,58 @@
    "calls": 1,
    "callers": 1,
    "far": true,
-   "instructions": 302,
-   "walked_cleanly": false,
+   "instructions": 1603,
+   "walked_cleanly": true,
    "indirect_calls": false,
+   "indirect_sites": [],
+   "incomplete_reason": null,
+   "switches": [
+    {
+     "at": "1EB5",
+     "cases": 2
+    }
+   ],
    "callees": [
+    "0810:0FAE",
+    "0810:109D",
     "0810:11C6",
+    "0810:1532",
     "0810:16BC",
+    "0C2D:0487",
+    "0C2D:0546",
+    "0C2D:0577",
+    "0C2D:148B",
     "0C2D:153A",
+    "0C2D:1753",
     "0C2D:19E1",
+    "0C2D:2521",
     "0C2D:2648",
+    "0C2D:26DE",
+    "0C2D:2E9E",
     "0C2D:3114",
+    "0C2D:B6DB",
+    "0C2D:B901",
     "0F5E:030B",
     "0F5E:0573",
+    "1511:05C1",
+    "1758:2962",
     "25F8:2D71",
     "33E6:2237",
+    "3B8F:00D1",
+    "3B8F:0424",
+    "3E35:000B",
     "3E35:0D4C",
+    "3E35:10AF",
+    "3E35:10F3",
     "4084:000A",
     "4084:048F",
+    "4084:1698",
     "4084:19B3",
+    "42D8:1002",
+    "4449:022D",
+    "46D8:0002",
+    "470F:0006",
+    "4764:004B",
     "47EE:000F"
    ],
    "tail_jumps": [],
@@ -4728,6 +5724,9 @@
    "instructions": 21,
    "walked_cleanly": true,
    "indirect_calls": false,
+   "indirect_sites": [],
+   "incomplete_reason": null,
+   "switches": [],
    "callees": [
     "0F5E:0573"
    ],
@@ -4745,6 +5744,9 @@
    "instructions": 348,
    "walked_cleanly": true,
    "indirect_calls": false,
+   "indirect_sites": [],
+   "incomplete_reason": null,
+   "switches": [],
    "callees": [
     "0F5E:0573",
     "0F5E:2374",
@@ -4766,6 +5768,9 @@
    "instructions": 261,
    "walked_cleanly": true,
    "indirect_calls": false,
+   "indirect_sites": [],
+   "incomplete_reason": null,
+   "switches": [],
    "callees": [
     "0F5E:0573",
     "0F5E:2374",
@@ -4785,6 +5790,9 @@
    "instructions": 322,
    "walked_cleanly": true,
    "indirect_calls": false,
+   "indirect_sites": [],
+   "incomplete_reason": null,
+   "switches": [],
    "callees": [
     "0F5E:0573",
     "1305:0A30",
@@ -4806,6 +5814,9 @@
    "instructions": 115,
    "walked_cleanly": true,
    "indirect_calls": false,
+   "indirect_sites": [],
+   "incomplete_reason": null,
+   "switches": [],
    "callees": [
     "1305:0AFE",
     "1305:1432",
@@ -4827,6 +5838,9 @@
    "instructions": 50,
    "walked_cleanly": true,
    "indirect_calls": false,
+   "indirect_sites": [],
+   "incomplete_reason": null,
+   "switches": [],
    "callees": [],
    "tail_jumps": [],
    "leaf": true
@@ -4842,6 +5856,9 @@
    "instructions": 50,
    "walked_cleanly": true,
    "indirect_calls": false,
+   "indirect_sites": [],
+   "incomplete_reason": null,
+   "switches": [],
    "callees": [],
    "tail_jumps": [],
    "leaf": true
@@ -4857,6 +5874,9 @@
    "instructions": 61,
    "walked_cleanly": true,
    "indirect_calls": false,
+   "indirect_sites": [],
+   "incomplete_reason": null,
+   "switches": [],
    "callees": [
     "1305:0AFE"
    ],
@@ -4874,6 +5894,9 @@
    "instructions": 206,
    "walked_cleanly": true,
    "indirect_calls": false,
+   "indirect_sites": [],
+   "incomplete_reason": null,
+   "switches": [],
    "callees": [
     "0C2D:2648",
     "0F5E:0573",
@@ -4892,16 +5915,39 @@
    "calls": 1,
    "callers": 1,
    "far": false,
-   "instructions": 616,
-   "walked_cleanly": false,
+   "instructions": 831,
+   "walked_cleanly": true,
    "indirect_calls": false,
+   "indirect_sites": [],
+   "incomplete_reason": null,
+   "switches": [
+    {
+     "at": "29C7",
+     "cases": 4
+    },
+    {
+     "at": "2C33",
+     "cases": 9
+    }
+   ],
    "callees": [
     "0F5E:0573",
     "0F5E:05AD",
     "0F5E:0664",
+    "0F5E:0A24",
+    "0F5E:0B83",
+    "0F5E:0EC2",
+    "0F5E:11BB",
+    "0F5E:1309",
+    "0F5E:163E",
+    "0F5E:16EA",
+    "0F5E:1905",
+    "0F5E:1B93",
+    "0F5E:1ED0",
     "0F5E:220A",
     "0F5E:2277",
     "0F5E:22E6",
+    "0F5E:239F",
     "0F5E:262D",
     "0F5E:27BF",
     "470F:001E"
@@ -4920,6 +5966,9 @@
    "instructions": 94,
    "walked_cleanly": true,
    "indirect_calls": false,
+   "indirect_sites": [],
+   "incomplete_reason": null,
+   "switches": [],
    "callees": [
     "1305:1E4D",
     "1511:17B6"
@@ -4938,6 +5987,9 @@
    "instructions": 81,
    "walked_cleanly": true,
    "indirect_calls": false,
+   "indirect_sites": [],
+   "incomplete_reason": null,
+   "switches": [],
    "callees": [
     "0F5E:0573",
     "0F5E:20CB",
@@ -4961,9 +6013,17 @@
    "calls": 1,
    "callers": 1,
    "far": true,
-   "instructions": 25,
-   "walked_cleanly": false,
+   "instructions": 69,
+   "walked_cleanly": true,
    "indirect_calls": false,
+   "indirect_sites": [],
+   "incomplete_reason": null,
+   "switches": [
+    {
+     "at": "39E9",
+     "cases": 5
+    }
+   ],
    "callees": [
     "0F5E:0573"
    ],
@@ -4981,6 +6041,9 @@
    "instructions": 338,
    "walked_cleanly": true,
    "indirect_calls": false,
+   "indirect_sites": [],
+   "incomplete_reason": null,
+   "switches": [],
    "callees": [
     "0F5E:0573",
     "1305:1E4D",
@@ -5003,6 +6066,9 @@
    "instructions": 349,
    "walked_cleanly": true,
    "indirect_calls": false,
+   "indirect_sites": [],
+   "incomplete_reason": null,
+   "switches": [],
    "callees": [
     "0F5E:0573",
     "1305:1F73",
@@ -5027,6 +6093,9 @@
    "instructions": 36,
    "walked_cleanly": true,
    "indirect_calls": false,
+   "indirect_sites": [],
+   "incomplete_reason": null,
+   "switches": [],
    "callees": [
     "0C2D:2648",
     "0C2D:2A22"
@@ -5042,14 +6111,51 @@
    "calls": 1,
    "callers": 1,
    "far": false,
-   "instructions": 104,
-   "walked_cleanly": false,
-   "indirect_calls": false,
+   "instructions": 872,
+   "walked_cleanly": true,
+   "indirect_calls": true,
+   "indirect_sites": [
+    "8E4D lcall [bx + 0x16d1]"
+   ],
+   "incomplete_reason": null,
+   "switches": [
+    {
+     "at": "0983",
+     "cases": 6
+    }
+   ],
    "callees": [
     "0C2D:097D",
+    "0C2D:1128",
+    "0C2D:2648",
+    "0C2D:27A9",
+    "0C2D:2910",
+    "0C2D:2CE5",
     "0C2D:3114",
+    "0C2D:3223",
     "0F5E:030B",
     "0F5E:0573",
+    "0F5E:2374",
+    "1305:0004",
+    "1305:019E",
+    "1305:0CD1",
+    "1758:1A4B",
+    "1A8B:0076",
+    "1A8B:00CB",
+    "1A8B:0453",
+    "1F31:0898",
+    "1F31:AA19",
+    "1F31:AAEB",
+    "23CC:1498",
+    "23CC:14CA",
+    "29C3:00F9",
+    "3054:25E7",
+    "33E6:000B",
+    "33E6:2237",
+    "33E6:2453",
+    "3761:41F9",
+    "3D09:00DD",
+    "3E35:1249",
     "46EF:0001"
    ],
    "tail_jumps": [],
@@ -5066,6 +6172,9 @@
    "instructions": 318,
    "walked_cleanly": true,
    "indirect_calls": false,
+   "indirect_sites": [],
+   "incomplete_reason": null,
+   "switches": [],
    "callees": [
     "0C2D:2521",
     "0C2D:2648",
@@ -5096,6 +6205,9 @@
    "instructions": 76,
    "walked_cleanly": true,
    "indirect_calls": false,
+   "indirect_sites": [],
+   "incomplete_reason": null,
+   "switches": [],
    "callees": [
     "0C2D:286C",
     "3B8F:07EB",
@@ -5117,6 +6229,9 @@
    "instructions": 40,
    "walked_cleanly": true,
    "indirect_calls": false,
+   "indirect_sites": [],
+   "incomplete_reason": null,
+   "switches": [],
    "callees": [
     "3B8F:0D64"
    ],
@@ -5134,6 +6249,9 @@
    "instructions": 147,
    "walked_cleanly": true,
    "indirect_calls": false,
+   "indirect_sites": [],
+   "incomplete_reason": null,
+   "switches": [],
    "callees": [
     "3B8F:0C2C",
     "3B8F:0C94"
@@ -5152,6 +6270,9 @@
    "instructions": 95,
    "walked_cleanly": true,
    "indirect_calls": false,
+   "indirect_sites": [],
+   "incomplete_reason": null,
+   "switches": [],
    "callees": [
     "1305:1F73",
     "3D09:0639",
@@ -5171,6 +6292,9 @@
    "instructions": 32,
    "walked_cleanly": true,
    "indirect_calls": false,
+   "indirect_sites": [],
+   "incomplete_reason": null,
+   "switches": [],
    "callees": [],
    "tail_jumps": [],
    "leaf": true
@@ -5186,6 +6310,9 @@
    "instructions": 539,
    "walked_cleanly": true,
    "indirect_calls": false,
+   "indirect_sites": [],
+   "incomplete_reason": null,
+   "switches": [],
    "callees": [
     "0810:0357",
     "0810:04CD",
@@ -5231,10 +6358,25 @@
    "calls": 1,
    "callers": 1,
    "far": false,
-   "instructions": 21,
-   "walked_cleanly": false,
+   "instructions": 362,
+   "walked_cleanly": true,
    "indirect_calls": false,
-   "callees": [],
+   "indirect_sites": [],
+   "incomplete_reason": null,
+   "switches": [
+    {
+     "at": "0677",
+     "cases": 5
+    }
+   ],
+   "callees": [
+    "0810:0FAE",
+    "0810:123F",
+    "23CC:152B",
+    "3E35:0994",
+    "3E35:0F4D",
+    "3E35:1249"
+   ],
    "tail_jumps": [],
    "leaf": false
   },
@@ -5249,6 +6391,9 @@
    "instructions": 31,
    "walked_cleanly": true,
    "indirect_calls": false,
+   "indirect_sites": [],
+   "incomplete_reason": null,
+   "switches": [],
    "callees": [
     "0810:109D",
     "0C2D:3114",
@@ -5270,6 +6415,9 @@
    "instructions": 144,
    "walked_cleanly": true,
    "indirect_calls": false,
+   "indirect_sites": [],
+   "incomplete_reason": null,
+   "switches": [],
    "callees": [
     "0810:109D",
     "0810:11C6",
@@ -5293,6 +6441,9 @@
    "instructions": 30,
    "walked_cleanly": true,
    "indirect_calls": false,
+   "indirect_sites": [],
+   "incomplete_reason": null,
+   "switches": [],
    "callees": [
     "470F:001E",
     "4756:0005",
@@ -5312,6 +6463,9 @@
    "instructions": 25,
    "walked_cleanly": true,
    "indirect_calls": false,
+   "indirect_sites": [],
+   "incomplete_reason": null,
+   "switches": [],
    "callees": [
     "46D8:0002",
     "4756:0005",
@@ -5331,6 +6485,9 @@
    "instructions": 113,
    "walked_cleanly": true,
    "indirect_calls": false,
+   "indirect_sites": [],
+   "incomplete_reason": null,
+   "switches": [],
    "callees": [
     "0810:0F28",
     "0810:17AB",
@@ -5354,6 +6511,9 @@
    "instructions": 109,
    "walked_cleanly": true,
    "indirect_calls": false,
+   "indirect_sites": [],
+   "incomplete_reason": null,
+   "switches": [],
    "callees": [
     "0810:0F28",
     "0810:17AB",
@@ -5376,6 +6536,9 @@
    "instructions": 210,
    "walked_cleanly": true,
    "indirect_calls": false,
+   "indirect_sites": [],
+   "incomplete_reason": null,
+   "switches": [],
    "callees": [
     "0810:0FCB",
     "0810:0FF9",
@@ -5405,6 +6568,9 @@
    "instructions": 146,
    "walked_cleanly": true,
    "indirect_calls": false,
+   "indirect_sites": [],
+   "incomplete_reason": null,
+   "switches": [],
    "callees": [
     "0810:21EC"
    ],
@@ -5422,6 +6588,9 @@
    "instructions": 34,
    "walked_cleanly": true,
    "indirect_calls": false,
+   "indirect_sites": [],
+   "incomplete_reason": null,
+   "switches": [],
    "callees": [
     "4084:0143",
     "4084:01E4",
@@ -5443,6 +6612,9 @@
    "instructions": 64,
    "walked_cleanly": true,
    "indirect_calls": false,
+   "indirect_sites": [],
+   "incomplete_reason": null,
+   "switches": [],
    "callees": [
     "0810:11C6",
     "0F5E:026E",
@@ -5463,6 +6635,9 @@
    "instructions": 66,
    "walked_cleanly": true,
    "indirect_calls": false,
+   "indirect_sites": [],
+   "incomplete_reason": null,
+   "switches": [],
    "callees": [
     "0810:11C6",
     "0F5E:026E",
@@ -5483,6 +6658,9 @@
    "instructions": 66,
    "walked_cleanly": true,
    "indirect_calls": false,
+   "indirect_sites": [],
+   "incomplete_reason": null,
+   "switches": [],
    "callees": [
     "0810:11C6",
     "0F5E:026E",
@@ -5503,6 +6681,9 @@
    "instructions": 74,
    "walked_cleanly": true,
    "indirect_calls": false,
+   "indirect_sites": [],
+   "incomplete_reason": null,
+   "switches": [],
    "callees": [
     "0810:11C6",
     "0F5E:026E",
@@ -5524,6 +6705,9 @@
    "instructions": 65,
    "walked_cleanly": true,
    "indirect_calls": false,
+   "indirect_sites": [],
+   "incomplete_reason": null,
+   "switches": [],
    "callees": [
     "0810:11C6",
     "0F5E:026E",
@@ -5544,6 +6728,9 @@
    "instructions": 306,
    "walked_cleanly": true,
    "indirect_calls": false,
+   "indirect_sites": [],
+   "incomplete_reason": null,
+   "switches": [],
    "callees": [
     "0810:109D",
     "0810:11C6",
@@ -5575,6 +6762,9 @@
    "instructions": 89,
    "walked_cleanly": true,
    "indirect_calls": false,
+   "indirect_sites": [],
+   "incomplete_reason": null,
+   "switches": [],
    "callees": [
     "0C2D:26DE"
    ],
@@ -5592,6 +6782,9 @@
    "instructions": 41,
    "walked_cleanly": true,
    "indirect_calls": false,
+   "indirect_sites": [],
+   "incomplete_reason": null,
+   "switches": [],
    "callees": [
     "447D:0131"
    ],
@@ -5609,6 +6802,9 @@
    "instructions": 21,
    "walked_cleanly": true,
    "indirect_calls": false,
+   "indirect_sites": [],
+   "incomplete_reason": null,
+   "switches": [],
    "callees": [
     "443C:0006"
    ],
@@ -5626,6 +6822,9 @@
    "instructions": 44,
    "walked_cleanly": true,
    "indirect_calls": false,
+   "indirect_sites": [],
+   "incomplete_reason": null,
+   "switches": [],
    "callees": [
     "46D8:0002"
    ],
@@ -5643,6 +6842,9 @@
    "instructions": 14,
    "walked_cleanly": true,
    "indirect_calls": false,
+   "indirect_sites": [],
+   "incomplete_reason": null,
+   "switches": [],
    "callees": [],
    "tail_jumps": [],
    "leaf": true
@@ -5658,6 +6860,9 @@
    "instructions": 14,
    "walked_cleanly": true,
    "indirect_calls": false,
+   "indirect_sites": [],
+   "incomplete_reason": null,
+   "switches": [],
    "callees": [],
    "tail_jumps": [],
    "leaf": true
@@ -5673,6 +6878,9 @@
    "instructions": 61,
    "walked_cleanly": true,
    "indirect_calls": false,
+   "indirect_sites": [],
+   "incomplete_reason": null,
+   "switches": [],
    "callees": [],
    "tail_jumps": [],
    "leaf": true
@@ -5688,6 +6896,9 @@
    "instructions": 12,
    "walked_cleanly": true,
    "indirect_calls": false,
+   "indirect_sites": [],
+   "incomplete_reason": null,
+   "switches": [],
    "callees": [],
    "tail_jumps": [],
    "leaf": true
@@ -5703,6 +6914,9 @@
    "instructions": 43,
    "walked_cleanly": true,
    "indirect_calls": false,
+   "indirect_sites": [],
+   "incomplete_reason": null,
+   "switches": [],
    "callees": [
     "46E3:0008",
     "46E3:0025",
@@ -5722,6 +6936,9 @@
    "instructions": 129,
    "walked_cleanly": true,
    "indirect_calls": false,
+   "indirect_sites": [],
+   "incomplete_reason": null,
+   "switches": [],
    "callees": [
     "0810:3F66",
     "47AC:0004",
@@ -5741,6 +6958,9 @@
    "instructions": 197,
    "walked_cleanly": true,
    "indirect_calls": false,
+   "indirect_sites": [],
+   "incomplete_reason": null,
+   "switches": [],
    "callees": [
     "0810:3F66",
     "23CC:1498",
@@ -5764,9 +6984,975 @@
    "instructions": 96,
    "walked_cleanly": true,
    "indirect_calls": false,
+   "indirect_sites": [],
+   "incomplete_reason": null,
+   "switches": [],
    "callees": [],
    "tail_jumps": [],
    "leaf": true
   }
- ]
+ ],
+ "dispatch_table": {
+  "reached_by": "lcall es:[bx + 0x16d1] with es = 0x4CA5 + load segment",
+  "index_field": "offset 0x0A of the object, zero meaning no handler",
+  "entry_bytes": 4,
+  "entries": 191,
+  "handlers": [
+   {
+    "index": 0,
+    "target": "0810:0000",
+    "observed": false
+   },
+   {
+    "index": 1,
+    "target": "29C3:06B3",
+    "observed": false
+   },
+   {
+    "index": 2,
+    "target": "29C3:0B01",
+    "observed": false
+   },
+   {
+    "index": 3,
+    "target": "29C3:0C7C",
+    "observed": false
+   },
+   {
+    "index": 4,
+    "target": "0C2D:153A",
+    "observed": false
+   },
+   {
+    "index": 5,
+    "target": "29C3:1073",
+    "observed": false
+   },
+   {
+    "index": 6,
+    "target": "29C3:193E",
+    "observed": false
+   },
+   {
+    "index": 7,
+    "target": "29C3:1A1D",
+    "observed": false
+   },
+   {
+    "index": 8,
+    "target": "33E6:0F87",
+    "observed": false
+   },
+   {
+    "index": 9,
+    "target": "3761:24FC",
+    "observed": false
+   },
+   {
+    "index": 10,
+    "target": "1F31:3803",
+    "observed": false
+   },
+   {
+    "index": 11,
+    "target": "33E6:0850",
+    "observed": false
+   },
+   {
+    "index": 12,
+    "target": "3054:01C5",
+    "observed": false
+   },
+   {
+    "index": 13,
+    "target": "29C3:3128",
+    "observed": false
+   },
+   {
+    "index": 14,
+    "target": "29C3:2976",
+    "observed": false
+   },
+   {
+    "index": 15,
+    "target": "33E6:1E75",
+    "observed": false
+   },
+   {
+    "index": 16,
+    "target": "33E6:204D",
+    "observed": false
+   },
+   {
+    "index": 17,
+    "target": "3054:25E7",
+    "observed": false
+   },
+   {
+    "index": 18,
+    "target": "33E6:06E5",
+    "observed": false
+   },
+   {
+    "index": 19,
+    "target": "33E6:0B5C",
+    "observed": false
+   },
+   {
+    "index": 20,
+    "target": "33E6:0E06",
+    "observed": false
+   },
+   {
+    "index": 21,
+    "target": "29C3:0533",
+    "observed": false
+   },
+   {
+    "index": 22,
+    "target": "29C3:21B1",
+    "observed": false
+   },
+   {
+    "index": 23,
+    "target": "29C3:2274",
+    "observed": false
+   },
+   {
+    "index": 24,
+    "target": "29C3:05F3",
+    "observed": false
+   },
+   {
+    "index": 25,
+    "target": "29C3:1F23",
+    "observed": false
+   },
+   {
+    "index": 26,
+    "target": "29C3:32CC",
+    "observed": false
+   },
+   {
+    "index": 27,
+    "target": "29C3:3663",
+    "observed": false
+   },
+   {
+    "index": 28,
+    "target": "29C3:2F91",
+    "observed": false
+   },
+   {
+    "index": 29,
+    "target": "29C3:2E29",
+    "observed": false
+   },
+   {
+    "index": 30,
+    "target": "29C3:26BF",
+    "observed": false
+   },
+   {
+    "index": 31,
+    "target": "29C3:2F04",
+    "observed": false
+   },
+   {
+    "index": 32,
+    "target": "29C3:283B",
+    "observed": false
+   },
+   {
+    "index": 33,
+    "target": "2D5C:0009",
+    "observed": false
+   },
+   {
+    "index": 34,
+    "target": "29C3:3733",
+    "observed": false
+   },
+   {
+    "index": 35,
+    "target": "3761:010C",
+    "observed": false
+   },
+   {
+    "index": 36,
+    "target": "3761:0725",
+    "observed": false
+   },
+   {
+    "index": 37,
+    "target": "29C3:157F",
+    "observed": false
+   },
+   {
+    "index": 38,
+    "target": "29C3:2C82",
+    "observed": false
+   },
+   {
+    "index": 39,
+    "target": "33E6:1C03",
+    "observed": false
+   },
+   {
+    "index": 40,
+    "target": "2D5C:0179",
+    "observed": false
+   },
+   {
+    "index": 41,
+    "target": "2D5C:0226",
+    "observed": false
+   },
+   {
+    "index": 42,
+    "target": "33E6:1608",
+    "observed": false
+   },
+   {
+    "index": 43,
+    "target": "33E6:19DF",
+    "observed": false
+   },
+   {
+    "index": 44,
+    "target": "33E6:03C5",
+    "observed": false
+   },
+   {
+    "index": 45,
+    "target": "33E6:0592",
+    "observed": false
+   },
+   {
+    "index": 46,
+    "target": "33E6:1089",
+    "observed": false
+   },
+   {
+    "index": 47,
+    "target": "33E6:10F5",
+    "observed": false
+   },
+   {
+    "index": 48,
+    "target": "33E6:2ADD",
+    "observed": false
+   },
+   {
+    "index": 49,
+    "target": "33E6:2943",
+    "observed": false
+   },
+   {
+    "index": 50,
+    "target": "33E6:2C24",
+    "observed": false
+   },
+   {
+    "index": 51,
+    "target": "3054:0704",
+    "observed": false
+   },
+   {
+    "index": 52,
+    "target": "2D5C:0366",
+    "observed": false
+   },
+   {
+    "index": 53,
+    "target": "23CC:0C75",
+    "observed": false
+   },
+   {
+    "index": 54,
+    "target": "3761:10BE",
+    "observed": false
+   },
+   {
+    "index": 55,
+    "target": "2D5C:1713",
+    "observed": false
+   },
+   {
+    "index": 56,
+    "target": "3761:1259",
+    "observed": false
+   },
+   {
+    "index": 57,
+    "target": "29C3:2A88",
+    "observed": false
+   },
+   {
+    "index": 58,
+    "target": "3761:143C",
+    "observed": false
+   },
+   {
+    "index": 59,
+    "target": "3761:143C",
+    "observed": false
+   },
+   {
+    "index": 60,
+    "target": "3761:143C",
+    "observed": false
+   },
+   {
+    "index": 61,
+    "target": "3054:06C1",
+    "observed": true
+   },
+   {
+    "index": 62,
+    "target": "2D5C:1738",
+    "observed": false
+   },
+   {
+    "index": 63,
+    "target": "2D5C:196F",
+    "observed": false
+   },
+   {
+    "index": 64,
+    "target": "2D5C:1AE2",
+    "observed": false
+   },
+   {
+    "index": 65,
+    "target": "2D5C:1C55",
+    "observed": false
+   },
+   {
+    "index": 66,
+    "target": "29C3:1719",
+    "observed": true
+   },
+   {
+    "index": 67,
+    "target": "2D5C:1DC8",
+    "observed": false
+   },
+   {
+    "index": 68,
+    "target": "33E6:323A",
+    "observed": false
+   },
+   {
+    "index": 69,
+    "target": "2D5C:2247",
+    "observed": false
+   },
+   {
+    "index": 70,
+    "target": "2D5C:2451",
+    "observed": false
+   },
+   {
+    "index": 71,
+    "target": "33E6:3507",
+    "observed": false
+   },
+   {
+    "index": 72,
+    "target": "2D5C:2329",
+    "observed": false
+   },
+   {
+    "index": 73,
+    "target": "3761:15E8",
+    "observed": false
+   },
+   {
+    "index": 74,
+    "target": "3761:1661",
+    "observed": false
+   },
+   {
+    "index": 75,
+    "target": "3761:1798",
+    "observed": false
+   },
+   {
+    "index": 76,
+    "target": "3054:090F",
+    "observed": false
+   },
+   {
+    "index": 77,
+    "target": "2D5C:2631",
+    "observed": false
+   },
+   {
+    "index": 78,
+    "target": "2D5C:2725",
+    "observed": false
+   },
+   {
+    "index": 79,
+    "target": "3054:0248",
+    "observed": false
+   },
+   {
+    "index": 80,
+    "target": "29C3:1608",
+    "observed": false
+   },
+   {
+    "index": 81,
+    "target": "29C3:16B8",
+    "observed": false
+   },
+   {
+    "index": 82,
+    "target": "42D8:0E29",
+    "observed": false
+   },
+   {
+    "index": 83,
+    "target": "3761:1EA4",
+    "observed": false
+   },
+   {
+    "index": 84,
+    "target": "3054:29A5",
+    "observed": false
+   },
+   {
+    "index": 85,
+    "target": "3054:2C39",
+    "observed": false
+   },
+   {
+    "index": 86,
+    "target": "3761:2988",
+    "observed": false
+   },
+   {
+    "index": 87,
+    "target": "1758:2DAF",
+    "observed": false
+   },
+   {
+    "index": 88,
+    "target": "1758:2EA4",
+    "observed": false
+   },
+   {
+    "index": 89,
+    "target": "29C3:1E26",
+    "observed": false
+   },
+   {
+    "index": 90,
+    "target": "29C3:1CE4",
+    "observed": false
+   },
+   {
+    "index": 91,
+    "target": "29C3:253A",
+    "observed": false
+   },
+   {
+    "index": 92,
+    "target": "3761:2ADF",
+    "observed": false
+   },
+   {
+    "index": 93,
+    "target": "29C3:14CC",
+    "observed": false
+   },
+   {
+    "index": 94,
+    "target": "29C3:2B7C",
+    "observed": false
+   },
+   {
+    "index": 95,
+    "target": "29C3:0411",
+    "observed": false
+   },
+   {
+    "index": 96,
+    "target": "33E6:2F60",
+    "observed": false
+   },
+   {
+    "index": 97,
+    "target": "3761:2CB3",
+    "observed": false
+   },
+   {
+    "index": 98,
+    "target": "3761:2D45",
+    "observed": false
+   },
+   {
+    "index": 99,
+    "target": "3761:1CFA",
+    "observed": false
+   },
+   {
+    "index": 100,
+    "target": "2D5C:0583",
+    "observed": false
+   },
+   {
+    "index": 101,
+    "target": "2D5C:27AD",
+    "observed": false
+   },
+   {
+    "index": 102,
+    "target": "3761:3869",
+    "observed": false
+   },
+   {
+    "index": 103,
+    "target": "33E6:0149",
+    "observed": false
+   },
+   {
+    "index": 104,
+    "target": "33E6:0458",
+    "observed": false
+   },
+   {
+    "index": 105,
+    "target": "25F8:0264",
+    "observed": false
+   },
+   {
+    "index": 106,
+    "target": "25F8:2E6E",
+    "observed": false
+   },
+   {
+    "index": 107,
+    "target": "25F8:316F",
+    "observed": false
+   },
+   {
+    "index": 108,
+    "target": "25F8:35DE",
+    "observed": false
+   },
+   {
+    "index": 109,
+    "target": "25F8:36AC",
+    "observed": false
+   },
+   {
+    "index": 110,
+    "target": "25F8:1D38",
+    "observed": false
+   },
+   {
+    "index": 111,
+    "target": "25F8:1FCC",
+    "observed": false
+   },
+   {
+    "index": 112,
+    "target": "25F8:1CB2",
+    "observed": false
+   },
+   {
+    "index": 113,
+    "target": "25F8:21F1",
+    "observed": false
+   },
+   {
+    "index": 114,
+    "target": "25F8:2493",
+    "observed": false
+   },
+   {
+    "index": 115,
+    "target": "25F8:365B",
+    "observed": false
+   },
+   {
+    "index": 116,
+    "target": "25F8:362E",
+    "observed": false
+   },
+   {
+    "index": 117,
+    "target": "25F8:0B71",
+    "observed": false
+   },
+   {
+    "index": 118,
+    "target": "23CC:0FE7",
+    "observed": false
+   },
+   {
+    "index": 119,
+    "target": "4084:19B3",
+    "observed": false
+   },
+   {
+    "index": 120,
+    "target": "0F5E:04E7",
+    "observed": false
+   },
+   {
+    "index": 121,
+    "target": "0F5E:050D",
+    "observed": false
+   },
+   {
+    "index": 122,
+    "target": "1511:01B6",
+    "observed": false
+   },
+   {
+    "index": 123,
+    "target": "3761:0CD7",
+    "observed": false
+   },
+   {
+    "index": 124,
+    "target": "0F5E:0533",
+    "observed": false
+   },
+   {
+    "index": 125,
+    "target": "0F5E:054F",
+    "observed": false
+   },
+   {
+    "index": 126,
+    "target": "29C3:3637",
+    "observed": false
+   },
+   {
+    "index": 127,
+    "target": "2D5C:2425",
+    "observed": false
+   },
+   {
+    "index": 128,
+    "target": "29C3:286D",
+    "observed": false
+   },
+   {
+    "index": 129,
+    "target": "29C3:1EED",
+    "observed": false
+   },
+   {
+    "index": 130,
+    "target": "3761:1B24",
+    "observed": false
+   },
+   {
+    "index": 131,
+    "target": "29C3:0154",
+    "observed": false
+   },
+   {
+    "index": 132,
+    "target": "2D5C:033A",
+    "observed": false
+   },
+   {
+    "index": 133,
+    "target": "1F31:0764",
+    "observed": false
+   },
+   {
+    "index": 134,
+    "target": "23CC:0F01",
+    "observed": false
+   },
+   {
+    "index": 135,
+    "target": "25F8:1229",
+    "observed": false
+   },
+   {
+    "index": 136,
+    "target": "25F8:36D8",
+    "observed": false
+   },
+   {
+    "index": 137,
+    "target": "25F8:1533",
+    "observed": false
+   },
+   {
+    "index": 138,
+    "target": "25F8:3C09",
+    "observed": false
+   },
+   {
+    "index": 139,
+    "target": "29C3:0FF2",
+    "observed": false
+   },
+   {
+    "index": 140,
+    "target": "29C3:1223",
+    "observed": false
+   },
+   {
+    "index": 141,
+    "target": "29C3:0823",
+    "observed": false
+   },
+   {
+    "index": 142,
+    "target": "0C2D:2A22",
+    "observed": true
+   },
+   {
+    "index": 143,
+    "target": "29C3:1904",
+    "observed": false
+   },
+   {
+    "index": 144,
+    "target": "29C3:249A",
+    "observed": false
+   },
+   {
+    "index": 145,
+    "target": "29C3:24EA",
+    "observed": false
+   },
+   {
+    "index": 146,
+    "target": "29C3:20B3",
+    "observed": false
+   },
+   {
+    "index": 147,
+    "target": "2D5C:0624",
+    "observed": false
+   },
+   {
+    "index": 148,
+    "target": "2D5C:0755",
+    "observed": false
+   },
+   {
+    "index": 149,
+    "target": "2D5C:0B26",
+    "observed": false
+   },
+   {
+    "index": 150,
+    "target": "3761:4253",
+    "observed": false
+   },
+   {
+    "index": 151,
+    "target": "33E6:1219",
+    "observed": false
+   },
+   {
+    "index": 152,
+    "target": "33E6:12F1",
+    "observed": false
+   },
+   {
+    "index": 153,
+    "target": "3761:1769",
+    "observed": false
+   },
+   {
+    "index": 154,
+    "target": "3761:1ADD",
+    "observed": false
+   },
+   {
+    "index": 155,
+    "target": "42D8:00DA",
+    "observed": false
+   },
+   {
+    "index": 156,
+    "target": "29C3:2344",
+    "observed": false
+   },
+   {
+    "index": 157,
+    "target": "2D5C:2CB6",
+    "observed": false
+   },
+   {
+    "index": 158,
+    "target": "4084:19B3",
+    "observed": false
+   },
+   {
+    "index": 159,
+    "target": "4084:19B3",
+    "observed": false
+   },
+   {
+    "index": 160,
+    "target": "2D5C:02F5",
+    "observed": false
+   },
+   {
+    "index": 161,
+    "target": "4084:0851",
+    "observed": false
+   },
+   {
+    "index": 162,
+    "target": "3761:3CFD",
+    "observed": false
+   },
+   {
+    "index": 163,
+    "target": "3761:38DA",
+    "observed": false
+   },
+   {
+    "index": 164,
+    "target": "29C3:29FA",
+    "observed": false
+   },
+   {
+    "index": 165,
+    "target": "23CC:16E3",
+    "observed": true
+   },
+   {
+    "index": 166,
+    "target": "23CC:1870",
+    "observed": false
+   },
+   {
+    "index": 167,
+    "target": "42D8:15A3",
+    "observed": false
+   },
+   {
+    "index": 168,
+    "target": "3054:380C",
+    "observed": false
+   },
+   {
+    "index": 169,
+    "target": "3054:3894",
+    "observed": false
+   },
+   {
+    "index": 170,
+    "target": "1758:3248",
+    "observed": false
+   },
+   {
+    "index": 171,
+    "target": "29C3:09C0",
+    "observed": false
+   },
+   {
+    "index": 172,
+    "target": "4084:19B3",
+    "observed": false
+   },
+   {
+    "index": 173,
+    "target": "3761:40DE",
+    "observed": false
+   },
+   {
+    "index": 174,
+    "target": "3761:0BF1",
+    "observed": false
+   },
+   {
+    "index": 175,
+    "target": "3761:2BE9",
+    "observed": false
+   },
+   {
+    "index": 176,
+    "target": "3761:4275",
+    "observed": false
+   },
+   {
+    "index": 177,
+    "target": "4084:19B3",
+    "observed": false
+   },
+   {
+    "index": 178,
+    "target": "54B5:2500",
+    "observed": false
+   },
+   {
+    "index": 179,
+    "target": "54B5:2511",
+    "observed": false
+   },
+   {
+    "index": 180,
+    "target": "54B5:2525",
+    "observed": false
+   },
+   {
+    "index": 181,
+    "target": "54B5:2538",
+    "observed": false
+   },
+   {
+    "index": 182,
+    "target": "54B5:2548",
+    "observed": false
+   },
+   {
+    "index": 183,
+    "target": "54B5:2550",
+    "observed": false
+   },
+   {
+    "index": 184,
+    "target": "54B5:2558",
+    "observed": false
+   },
+   {
+    "index": 185,
+    "target": "54B5:2570",
+    "observed": false
+   },
+   {
+    "index": 186,
+    "target": "54B5:2586",
+    "observed": false
+   },
+   {
+    "index": 187,
+    "target": "54B5:2598",
+    "observed": false
+   },
+   {
+    "index": 188,
+    "target": "54B5:25A2",
+    "observed": false
+   },
+   {
+    "index": 189,
+    "target": "54B5:25B4",
+    "observed": false
+   },
+   {
+    "index": 190,
+    "target": "54B5:25C4",
+    "observed": false
+   }
+  ]
+ }
 }
