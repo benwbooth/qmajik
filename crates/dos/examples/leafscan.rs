@@ -74,6 +74,33 @@ fn main() {
         .collect();
     candidates.sort_by_key(|(_, s)| std::cmp::Reverse(s.calls));
 
+    // Write the entry points out so the call-graph tool can walk them. These
+    // are observed facts rather than guesses: the game called every one of
+    // them, so each is definitely a function and definitely reachable.
+    let out = PathBuf::from(concat!(env!("CARGO_MANIFEST_DIR"), "/../../analysis"));
+    std::fs::create_dir_all(&out).expect("create analysis directory");
+    let mut json = String::from("{\n  \"image_segment\": ");
+    json.push_str(&format!("{IMAGE_SEGMENT},\n  \"entry_points\": [\n"));
+    for (i, ((seg, off), site)) in candidates.iter().enumerate() {
+        let file_offset = ((*seg as u32 - IMAGE_SEGMENT as u32) << 4) + *off as u32;
+        json.push_str(&format!(
+            "    {{\"segment\": {seg}, \"offset\": {off}, \"image_offset\": {file_offset}, \
+             \"calls\": {}, \"callers\": {}, \"far\": {}}}{}\n",
+            site.calls,
+            site.callers.len(),
+            site.far,
+            if i + 1 == candidates.len() { "" } else { "," }
+        ));
+    }
+    json.push_str("  ]\n}\n");
+    let path = out.join("entrypoints.json");
+    std::fs::write(&path, json).expect("write entrypoints.json");
+    println!(
+        "\nwrote {} entry points to {}",
+        candidates.len(),
+        path.display()
+    );
+
     println!(
         "\n{:>10}  {:>8} {:>7} {:>5}  file offset",
         "entry", "calls", "callers", "abi"

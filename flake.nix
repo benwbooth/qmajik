@@ -29,7 +29,13 @@
               ghidra
               imagemagick
               nasm
-              python3
+              # capstone drives the static call-graph tool; unicorn is kept as
+              # an independent oracle to differential-test the interpreter
+              # against.
+              (python3.withPackages (ps: [
+                ps.capstone
+                ps.unicorn
+              ]))
               radare2
               rustc
               cargo
