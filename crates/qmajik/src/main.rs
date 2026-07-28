@@ -12,6 +12,12 @@ use std::time::{Duration, Instant};
 const SCREEN_WIDTH: usize = 640;
 const SCREEN_HEIGHT: usize = 350;
 
+/// 640x350 was displayed on a 4:3 screen, so its pixels are noticeably taller
+/// than they are wide. Scaling both axes equally squashes the picture; the
+/// window is sized to restore the shape the game was drawn for.
+const WINDOW_WIDTH: u32 = 1280;
+const WINDOW_HEIGHT: u32 = 960;
+
 /// Instructions a second, matching a 4.77 MHz 8088. The game's delays are all
 /// measured against the timer, so this sets how fast it actually plays.
 const INSTRUCTIONS_PER_SECOND: u64 = 477_000;
@@ -20,6 +26,9 @@ const INSTRUCTIONS_PER_SECOND: u64 = 477_000;
 /// measured against the timer, so running the clock faster is what makes it
 /// feel right; override with QMAJIK_SPEED.
 const DEFAULT_SPEED: u64 = 4;
+
+/// How often within a frame the speaker is resampled.
+const SPEAKER_SLICES_PER_FRAME: u64 = 16;
 const FRAMES_PER_SECOND: u64 = 60;
 
 fn main() {
@@ -57,6 +66,8 @@ fn main() {
         "Quik Majik Adventure",
         SCREEN_WIDTH as u32,
         SCREEN_HEIGHT as u32,
+        WINDOW_WIDTH,
+        WINDOW_HEIGHT,
     ) {
         Ok(h) => h,
         Err(e) => {
@@ -77,18 +88,32 @@ fn main() {
             }
         }
 
-        // Blocked on input is not a failure: present the frame and come back.
-        match machine.run(per_frame) {
-            dos::Stop::Budget | dos::Stop::WaitingForKey => {}
-            stop => {
-                eprintln!("machine stopped: {stop}");
-                eprintln!(
-                    "  at {} after {} instructions",
-                    machine.location(),
-                    machine.instructions
-                );
-                break 'running;
+        // Step in slices rather than a whole frame at once. The game retunes
+        // the timer far faster than the display refreshes, so sampling the
+        // speaker once a frame silences most of what it plays.
+        let slice = per_frame / SPEAKER_SLICES_PER_FRAME;
+        let mut stopped = false;
+        for _ in 0..SPEAKER_SLICES_PER_FRAME {
+            match machine.run(slice) {
+                dos::Stop::Budget | dos::Stop::WaitingForKey => {}
+                stop => {
+                    eprintln!("machine stopped: {stop}");
+                    eprintln!(
+                        "  at {} after {} instructions",
+                        machine.location(),
+                        machine.instructions
+                    );
+                    stopped = true;
+                    break;
+                }
             }
+            host.set_tone(
+                machine.mem.speaker_frequency(),
+                machine.mem.speaker_enabled(),
+            );
+        }
+        if stopped {
+            break 'running;
         }
 
         let pixels = machine.mem.ega.to_indexed(SCREEN_WIDTH, SCREEN_HEIGHT);
@@ -103,11 +128,6 @@ fn main() {
             eprintln!("cannot present a frame: {e}");
             break 'running;
         }
-
-        host.set_tone(
-            machine.mem.speaker_frequency(),
-            machine.mem.speaker_enabled(),
-        );
 
         if let Some(remaining) = frame_time.checked_sub(started.elapsed()) {
             std::thread::sleep(remaining);

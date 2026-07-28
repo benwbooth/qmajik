@@ -45,7 +45,9 @@ const TEXT_BUFFER_SEGMENT: u16 = 0xB800;
 const FONT_BYTES_PER_CHARACTER: u16 = 8;
 /// Where a real BIOS keeps its 8x8 character generator. Nothing reads the
 /// bitmaps yet -- see the AH=11h handler.
-const FONT_TABLE_OFFSET: u16 = 0xFA6E;
+/// Far enough below the top of the segment that the table itself fits.
+const FONT_TABLE_OFFSET: u16 = 0xE000;
+const FONT_TABLE_BYTES: usize = 2048;
 
 /// Why the machine stopped.
 #[derive(Debug)]
@@ -125,6 +127,16 @@ impl Machine {
         let mut cpu = Cpu::new();
 
         mem.write_bytes(x86::linear(image_segment, 0), &loaded.image);
+
+        // Diagnostic: a solid block in place of the ROM character generator.
+        // If glyphs that are currently missing turn into blocks, the game is
+        // reading this table and it needs real bitmaps.
+        if std::env::var_os("QMAJIK_FONT_PROBE").is_some() {
+            let at = x86::linear(SHIM_SEGMENT, FONT_TABLE_OFFSET) as usize;
+            for byte in mem.ram[at..at + FONT_TABLE_BYTES].iter_mut() {
+                *byte = 0xFF;
+            }
+        }
 
         install_interrupt_table(&mut mem);
         install_bios_data_area(&mut mem);
@@ -733,6 +745,14 @@ impl Machine {
                         let start = file.position.min(file.data.len());
                         let end = (start + want).min(file.data.len());
                         let chunk = file.data[start..end].to_vec();
+                        if std::env::var_os("QMAJIK_TRACE_READS").is_some() {
+                            eprintln!(
+                                "read {} @{start} want {want} got {} (size {})",
+                                file.name,
+                                chunk.len(),
+                                file.data.len()
+                            );
+                        }
                         file.position = end;
                         self.mem.write_bytes(dest, &chunk);
                         self.set_ax(chunk.len() as u16);

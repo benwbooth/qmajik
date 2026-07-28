@@ -16,6 +16,13 @@ const HEIGHT: usize = 350;
 /// emulated time at the machine's nominal speed.
 const SETTLE: u64 = 1_000_000;
 
+fn settle() -> u64 {
+    std::env::var("SETTLE")
+        .ok()
+        .and_then(|v| v.parse().ok())
+        .unwrap_or(SETTLE)
+}
+
 fn main() {
     let out = PathBuf::from(std::env::args().nth(1).unwrap_or_else(|| ".".into()));
     std::fs::create_dir_all(&out).expect("create output directory");
@@ -45,10 +52,12 @@ fn main() {
 
     let mut reported = false;
     for (label, key) in script {
-        if let Some(key) = key {
-            machine.push_key(key);
+        if std::env::var_os("QMAJIK_NOKEYS").is_none() {
+            if let Some(key) = key {
+                machine.push_key(key);
+            }
         }
-        let stop = machine.run(SETTLE);
+        let stop = machine.run(settle());
         let lit = save(&machine, &out, label);
         println!(
             "{label}: {lit} pixels lit after {} instructions ({stop})",
@@ -66,6 +75,16 @@ fn main() {
 }
 
 fn save(machine: &dos::Machine, out: &std::path::Path, label: &str) -> usize {
+    if std::env::var_os("QMAJIK_TRACE_PLANES").is_some() && label.ends_with("move-k") {
+        // How much data actually landed in each plane. A colour that should be
+        // white needs bits in all four; only plane 0 populated means the other
+        // three never received their share.
+        for plane in 0..4 {
+            let bytes = &machine.mem.ega.planes[plane];
+            let set: u32 = bytes[..28000].iter().map(|b| b.count_ones()).sum();
+            eprintln!("  plane {plane}: {set} bits set");
+        }
+    }
     if std::env::var_os("QMAJIK_TRACE_EGA").is_some() && label.ends_with("move-k") {
         let mut v: Vec<_> = machine.mem.ega.trace_counts.iter().collect();
         v.sort_by_key(|(_, n)| std::cmp::Reverse(**n));

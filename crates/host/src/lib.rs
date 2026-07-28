@@ -77,15 +77,22 @@ pub struct Host {
 }
 
 impl Host {
-    /// Open a window showing a `width` by `height` indexed-colour display.
+    /// Open a window showing a `width` by `height` display.
     ///
-    /// The window is opened at double size: 640x350 in a modern desktop is
-    /// tiny, and the original pixels were not square anyway.
-    pub fn new(title: &str, width: u32, height: u32) -> Result<Host, String> {
+    /// The window size is given separately because the source pixels are not
+    /// square: an EGA 640x350 picture was shown on a 4:3 screen, so scaling
+    /// both axes equally leaves it visibly squashed.
+    pub fn new(
+        title: &str,
+        width: u32,
+        height: u32,
+        window_width: u32,
+        window_height: u32,
+    ) -> Result<Host, String> {
         let sdl = sdl2::init()?;
         let video = sdl.video()?;
         let window = video
-            .window(title, width * 2, height * 2)
+            .window(title, window_width, window_height)
             .position_centered()
             .resizable()
             .build()
@@ -116,8 +123,11 @@ impl Host {
                 })
                 .ok()
         });
-        if let Some(device) = &audio {
-            device.resume();
+        match &audio {
+            Some(device) => device.resume(),
+            // Worth saying out loud rather than leaving the user wondering why
+            // it is silent.
+            None => eprintln!("no audio device available; the speaker will be silent"),
         }
 
         Ok(Host {
