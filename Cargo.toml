@@ -1,30 +1,22 @@
-[package]
-name = "qmajik"
-version = "0.1.0"
+[workspace]
+resolver = "2"
+members = ["crates/x86"]
+
+[workspace.package]
 edition = "2021"
+rust-version = "1.85"
+license = "MIT"
 
-[features]
-# Graphics (SDL2 window) and sound (rodio PC-speaker) are BUILT IN by default: a
-# plain `cargo build`/`cargo run` produces the playable game. The only reason
-# they're features at all is the `headless` escape hatch below, which lets CI run
-# the ~830 pure-logic tests without dragging in libSDL2/libasound.
-default = ["graphics", "sound"]
-graphics = ["dep:sdl2"]
-sound = ["dep:rodio"]
-# Build the pure-Rust core only (no window/audio device) for headless testing:
-# `cargo test --no-default-features`.
-headless = []
+[workspace.lints.rust]
+# An unimplemented opcode must abort loudly with its address and bytes, never
+# fall through silently. Anything that would let emulation continue past
+# something we do not understand is a correctness hazard, not a warning.
+unused_must_use = "deny"
 
-[dependencies]
-rodio = { version = "0.17", default-features = false, optional = true }
-sdl2 = { version = "0.37", default-features = false, features = [
-    "use-pkgconfig",
-], optional = true }
+[profile.release]
+debug = true
 
-[lib]
-name = "qmajik"
-path = "src/lib.rs"
-
-[[bin]]
-name = "qmajik"
-path = "src/main.rs"
+# Conformance runs chew through ~3.2M test vectors; an unoptimised CPU core
+# makes that a coffee break instead of a keystroke.
+[profile.test]
+opt-level = 2
