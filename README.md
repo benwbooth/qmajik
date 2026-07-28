@@ -108,11 +108,19 @@ The harness refuses to run against any other hash.
 
 ```
 crates/x86/    hand-written 8086 interpreter + flat memory bus. No DOS, no game knowledge.
+crates/dos/    MZ loader, PSP/BDA/IVT, INT shims, deterministic clock and disk.
 original/      untouched game files. Ground truth, never modified.
 ```
 
-Remaining crates (`dos`, `video`, `host`, `state`, `port`, `harness`, `xtask`) are added at the
-milestone that needs them, rather than sitting empty.
+Remaining crates (`video`, `host`, `state`, `port`, `harness`, `xtask`) are added at the milestone
+that needs them, rather than sitting empty.
+
+### Building out the DOS layer
+
+`cargo run -p dos --example boot` runs MAJIK.EXE until it asks for something not yet implemented,
+then reports the call and the address that made it. Implement that call, run again. Because
+unimplemented calls stop the machine rather than returning a plausible value, the binary decides
+the order the work happens in and nothing gets silently faked.
 
 ## Building and testing
 
@@ -155,7 +163,7 @@ pinned by a test in `crates/x86/tests/quirks.rs`:
 |---|---|---|
 | M0 | Clean slate, workspace scaffold | done |
 | M1 | 8086 interpreter, proven against hardware test vectors before it ever boots the game | done |
-| M2 | MZ loader, DOS/BIOS shims, virtual clock and disk — reaches the title screen headless | |
+| M2 | MZ loader, DOS/BIOS shims, virtual clock and disk — reaches the title screen headless | in progress |
 | M3 | SDL2 window, EGA decode, PC speaker, live input — **playable, 100% emulated** | |
 | M4 | Ghidra extraction, coverage recording, golden runs. `xtask status` honestly reports 0% | |
 | M5 | `#[port]` macro, marshal codegen, shadow-differential — proved on 3 leaf functions | |
