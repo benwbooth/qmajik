@@ -6,6 +6,7 @@
 //! shim that adapts them to the original's register and stack conventions
 //! lives with the machine, not here.
 
+pub mod map;
 pub mod turbo_c;
 
 /// Which ported function a hook refers to.
@@ -17,6 +18,7 @@ pub mod turbo_c;
 pub enum PortId {
     LongMultiply,
     Random,
+    PositionInBounds,
 }
 
 /// A ported function, tied to the original it replaces.
@@ -45,6 +47,12 @@ pub const PORTED: &[PortedFunction] = &[
         image_offset: 0x0_3F66,
         far: true,
         id: PortId::LongMultiply,
+    },
+    PortedFunction {
+        name: "position_in_bounds",
+        image_offset: 0x0_9854,
+        far: true,
+        id: PortId::PositionInBounds,
     },
     PortedFunction {
         name: "next_random",

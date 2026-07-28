@@ -44,6 +44,7 @@ fn returns_of(id: PortId) -> Returns {
     match id {
         PortId::LongMultiply => Returns::Long,
         PortId::Random => Returns::Word,
+        PortId::PositionInBounds => Returns::Word,
     }
 }
 
@@ -102,6 +103,11 @@ impl Machine {
                 self.cpu.gpr[0] = result as u16;
                 self.cpu.gpr[2] = (result >> 16) as u16;
             }
+            PortId::PositionInBounds => {
+                let x = self.argument(0, hook.function.far) as i16;
+                let y = self.argument(1, hook.function.far) as i16;
+                self.cpu.gpr[0] = u16::from(port::map::position_in_bounds(x, y));
+            }
             PortId::Random => {
                 // The original reaches its seed through a fixed data segment,
                 // which the linker relocated by the load address.
@@ -116,6 +122,17 @@ impl Machine {
             }
         }
         self.return_from_call(hook.function.far);
+    }
+
+    /// A word argument, counted from the first.
+    ///
+    /// At the moment a hook fires the call has stacked only its return
+    /// address, so the arguments begin just past it -- two bytes for a near
+    /// call, four for a far one.
+    fn argument(&self, index: u16, far: bool) -> u16 {
+        let stacked = if far { 4 } else { 2 };
+        let at = self.cpu.gpr[4].wrapping_add(stacked + index * 2);
+        self.mem.read16(x86::linear(self.cpu.seg[2], at))
     }
 
     /// Pop the return address a call stacked, as the original's RET would.
