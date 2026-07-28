@@ -1,0 +1,83 @@
+//! Where the port has actually got to.
+//!
+//! Two denominators, because they answer different questions and only one of
+//! them is honest about play. The static count is how many functions exist;
+//! the dynamic count is how much of the work a real session does that now runs
+//! as Rust. A port of a rarely-called function moves the first and barely
+//! touches the second.
+//!
+//! Every number here is measured by running the game, not declared.
+//!
+//!     cargo run -p dos --release --example status
+
+use std::path::PathBuf;
+
+/// A scripted session: boot, through the menus, then move around, which is
+/// what exercises the turn logic.
+const SCRIPT: [u16; 12] = [
+    0x1C0D, 0x1C0D, 0x1C0D, 0x1F73, 0x1C0D, 0x1C0D, 0x2368, 0x246A, 0x256B, 0x266C, 0x246A, 0x2368,
+];
+
+fn main() {
+    let root = PathBuf::from(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../../original/game/qmajik"
+    ));
+    let exe = std::fs::read(root.join("MAJIK.EXE")).expect("read MAJIK.EXE");
+    let mut machine = dos::Machine::boot(&exe, root).expect("load MAJIK.EXE");
+    machine.port_mode = dos::PortMode::Port;
+
+    let settle = 1_000_000;
+    machine.run(settle);
+    for key in SCRIPT {
+        machine.push_key(key);
+        machine.run(settle);
+    }
+
+    // What the ports did instead of the original. Each is charged what the
+    // original would have cost, which is what makes this comparable with the
+    // instructions the emulator actually retired.
+    let mut ported_instructions = 0u64;
+    println!("ported functions, on a scripted session:\n");
+    println!(
+        "  {:<20} {:>12} {:>14}",
+        "function", "calls", "instructions"
+    );
+    for function in port::PORTED {
+        let calls = machine
+            .ported_calls
+            .get(function.name)
+            .copied()
+            .unwrap_or(0) as u64;
+        let instructions = calls * function.instruction_cost;
+        ported_instructions += instructions;
+        println!("  {:<20} {calls:>12} {instructions:>14}", function.name);
+    }
+
+    // The emulator counts one per instruction it retires, and a ported call
+    // returns without retiring the original's, so the whole session is the two
+    // added together.
+    let emulated = machine.instructions;
+    let total = emulated + ported_instructions;
+    println!("\n  {:<20} {:>12} {:>14}", "emulated", "", emulated);
+    println!("  {:<20} {:>12} {:>14}", "total", "", total);
+
+    println!(
+        "\ndynamic coverage: {:.4}% of executed instructions ran as Rust",
+        100.0 * ported_instructions as f64 / total as f64
+    );
+
+    let discovered = std::fs::read_to_string(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../../analysis/callgraph.json"
+    ))
+    .ok()
+    .map(|text| text.matches("\"image_offset\"").count());
+    if let Some(discovered) = discovered {
+        println!(
+            "static coverage:  {} of {discovered} discovered functions ported ({:.2}%)",
+            port::PORTED.len(),
+            100.0 * port::PORTED.len() as f64 / discovered as f64
+        );
+    }
+}
