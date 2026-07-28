@@ -49,6 +49,13 @@ fn main() {
         machine.run(settle);
     }
 
+    // Record the call sites too, so an entry point the static walk never found
+    // can be traced back to whatever reached it.
+    let mut edges: BTreeMap<((u16, u16), (u16, u16)), usize> = BTreeMap::new();
+    for call in &machine.cpu.calls {
+        *edges.entry((call.from, call.target)).or_default() += 1;
+    }
+
     let mut sites: BTreeMap<(u16, u16), Site> = BTreeMap::new();
     for call in &machine.cpu.calls {
         let entry = sites.entry(call.target).or_insert_with(|| Site {
@@ -96,7 +103,18 @@ fn main() {
             if i + 1 == candidates.len() { "" } else { "," }
         ));
     }
-    json.push_str("  ]\n}\n");
+    json.push_str("  ],\n  \"edges\": [\n");
+    let mut first = true;
+    for (((fs, fo), (ts, to)), count) in &edges {
+        if !first {
+            json.push_str(",\n");
+        }
+        first = false;
+        json.push_str(&format!(
+            "    {{\"from\": \"{fs:04X}:{fo:04X}\", \"to\": \"{ts:04X}:{to:04X}\", \"count\": {count}}}"
+        ));
+    }
+    json.push_str("\n  ]\n}\n");
     let path = out.join("entrypoints.json");
     std::fs::write(&path, json).expect("write entrypoints.json");
     println!(

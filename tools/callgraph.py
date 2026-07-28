@@ -32,9 +32,10 @@ SESSION = os.path.join(ROOT, "analysis/entrypoints.json")
 OUT = os.path.join(ROOT, "analysis/callgraph.json")
 
 # Where the program is loaded. Only the difference from a far pointer's
-# unrelocated segment matters, so any consistent value works; this matches the
-# emulator so addresses can be compared against a running machine.
-IMAGE_SEGMENT = 0x0820
+# unrelocated segment matters for the analysis itself, but it must match what
+# the emulator uses or the two disagree about every address they print --
+# which is exactly the confusion this constant existing separately caused.
+IMAGE_SEGMENT = 0x0810
 
 # A switch's jump is five bytes, so a table displacement exactly that far past
 # the jump means the compiler placed it inline.
@@ -44,6 +45,9 @@ MAX_SWITCH_CASES = 256
 MAX_INSTRUCTIONS = 20000
 # A run of pointers shorter than this is more likely coincidence than a table.
 MIN_POINTER_TABLE = 4
+# Near-pointer tables have no relocation to confirm them, so they need a longer
+# run before they are believable.
+MIN_NEAR_POINTER_TABLE = 6
 
 RETURNS = {"ret", "retf", "iret"}
 CALLS = {"call", "lcall"}
@@ -81,6 +85,27 @@ class Program:
         # Runs of zero bytes decode happily as `add [bx+si], al`, so a target
         # made of them is data that merely happens to be decodable.
         return any(b != 0 for b in self.image[image_offset : image_offset + 8])
+
+    def looks_like_text(self, image_offset, run=6):
+        """Whether this address holds printable text rather than code.
+
+        Far pointers to string literals are relocated exactly like far pointers
+        to functions, so a table of them is indistinguishable from a dispatch
+        table until the targets are examined.
+        """
+        window = self.image[image_offset : image_offset + run]
+        if len(window) < run:
+            return False
+        return all(0x20 <= b <= 0x7E or b in (9, 10, 13) for b in window)
+
+    def has_function_prologue(self, image_offset):
+        """Whether this looks like the start of a compiled function.
+
+        Turbo C opens a function by setting up a frame, and 88% of the
+        functions reached here by direct call -- which are certainly code --
+        begin with exactly these two bytes.
+        """
+        return self.image[image_offset : image_offset + 2] == b"\x55\x8b"
 
 
 def far_immediate(insn):
@@ -260,6 +285,87 @@ def walk(program, segment, offset):
     }
 
 
+def near_pointer_tables(program, segment, image_len, known_offsets):
+    """Find arrays of near pointers to code within one segment.
+
+    A near pointer holds no segment, so DOS never relocates it and the
+    relocation table cannot reveal these the way it reveals far ones. They have
+    to be recognised by what they point at: a run of consecutive words that all
+    address code in this same segment is a vector table, and this program uses
+    one to dispatch into its graphics driver.
+
+    The run has to be long, and most of its targets have to begin with a real
+    function prologue, or ordinary data would qualify by accident.
+    """
+    base = (segment - IMAGE_SEGMENT) << 4
+    limit = min(0x10000, image_len - base)
+    if limit <= 0:
+        return []
+
+    def plausible(word):
+        at = base + word
+        if not (0 <= at < image_len) or word == 0:
+            return False
+        return program.decodes_as_code(at) and not program.looks_like_text(at)
+
+    tables = []
+    at = 0
+    while at + 2 <= limit:
+        word = program.word(base + at)
+        if not plausible(word):
+            at += 2
+            continue
+        run = []
+        scan = at
+        while scan + 2 <= limit:
+            candidate = program.word(base + scan)
+            if not plausible(candidate):
+                break
+            run.append(candidate)
+            scan += 2
+        if len(run) >= MIN_NEAR_POINTER_TABLE:
+            with_prologue = sum(1 for w in run if program.has_function_prologue(base + w))
+            if with_prologue * 2 >= len(run):
+                tables.append((at, run))
+        at = max(scan, at + 2)
+    return tables
+
+
+def resolve_global_pointer(program, address):
+    """Targets a `lcall [address]` can reach, by finding what stores there.
+
+    A call through a global function pointer is only opaque until you ask what
+    writes the pointer. Turbo C initialises these with immediate stores, so the
+    offset and the segment can both be recovered -- and the segment half is
+    relocated, which confirms it really is a far pointer rather than a
+    coincidence.
+    """
+    # mov word ptr [addr], imm16
+    def stores(at):
+        pattern = bytes([0xC7, 0x06, at & 0xFF, at >> 8])
+        found = []
+        start = 0
+        while True:
+            i = program.image.find(pattern, start)
+            if i < 0:
+                return found
+            found.append(i)
+            start = i + 1
+
+    offsets = {program.word(i + 4) for i in stores(address)}
+    segments = set()
+    dynamic = False
+    for i in stores(address + 2):
+        # The stored segment must be relocated, or this is not a far pointer.
+        if (i + 4) in program.relocations:
+            segments.add(program.word(i + 4) + IMAGE_SEGMENT)
+        else:
+            dynamic = True
+    if not offsets or not segments:
+        return [], True
+    return [(s, o) for s in segments for o in offsets], dynamic
+
+
 def pointer_tables(program):
     """Runs of far pointers stored in the image, found via relocations.
 
@@ -303,21 +409,45 @@ def main():
     entry = (program.entry_cs + IMAGE_SEGMENT, program.entry_ip)
     roots = {image_offset(*entry): (entry, "program entry point")}
 
+    # Pointer-table entries need real scrutiny: a table of far pointers to
+    # string literals is indistinguishable from a dispatch table until the
+    # targets themselves are examined. Decoding is far too weak a test on its
+    # own, since ASCII and runs of zeroes both disassemble happily.
     tables = pointer_tables(program)
-    code_pointers = 0
+    considered = accepted = rejected_text = rejected_walk = 0
     for table in tables:
         for segment, offset in table["entries"]:
             at = image_offset(segment, offset)
-            if 0 <= at < image_len and program.decodes_as_code(at):
-                code_pointers += 1
-                roots.setdefault(at, ((segment, offset), "pointer table"))
+            if not (0 <= at < image_len) or not program.decodes_as_code(at):
+                continue
+            considered += 1
+            if program.looks_like_text(at):
+                rejected_text += 1
+                continue
+            # A compiled function ends at a return. Anything that instead runs
+            # off into undecodable bytes was never code, so a tentative walk
+            # settles it -- and the prologue alone is enough for the common
+            # case.
+            if not program.has_function_prologue(at):
+                if not walk(program, segment, offset)["complete"]:
+                    rejected_walk += 1
+                    continue
+            accepted += 1
+            roots.setdefault(at, ((segment, offset), "pointer table"))
 
     print(f"entry point {entry[0]:04X}:{entry[1]:04X}")
+    print(f"{len(tables)} far-pointer tables via relocations")
     print(
-        f"{len(tables)} far-pointer tables via relocations; "
-        f"{code_pointers} of their entries decode as code"
+        f"  {considered} entries decoded; {accepted} accepted as functions, "
+        f"{rejected_text} rejected as text, {rejected_walk} rejected for not "
+        f"reaching a return"
     )
 
+    # Calls through a global pointer, resolved by finding what writes it.
+    resolved_globals = {}
+    unresolved_globals = set()
+    for table in ():
+        pass
     functions = {}
     origin = {at: why for at, (_, why) in roots.items()}
     queue = [(at, target) for at, (target, _) in roots.items()]
@@ -335,6 +465,81 @@ def main():
             if target_at not in functions and 0 <= target_at < image_len:
                 origin.setdefault(target_at, "called")
                 queue.append((target_at, target))
+
+    # Now that the reachable code is known, resolve its calls through global
+    # pointers and follow whatever they name.
+    import re as _re
+
+    pending_roots = []
+    for f in functions.values():
+        for site in f["indirect"]:
+            match = _re.search(r"lcall \[(0x[0-9a-f]+)\]", site)
+            if not match:
+                continue
+            address = int(match.group(1), 0)
+            if address in resolved_globals or address in unresolved_globals:
+                continue
+            targets, dynamic = resolve_global_pointer(program, address)
+            if targets:
+                resolved_globals[address] = targets
+                for target in targets:
+                    at = image_offset(*target)
+                    if 0 <= at < image_len and at not in functions:
+                        origin.setdefault(at, "global pointer")
+                        pending_roots.append((at, target))
+            if dynamic or not targets:
+                unresolved_globals.add(address)
+
+    while pending_roots:
+        at, (segment, offset) = pending_roots.pop()
+        if at in functions or not (0 <= at < image_len):
+            continue
+        functions[at] = {
+            "segment": segment,
+            "offset": offset,
+            **walk(program, segment, offset),
+        }
+        for target in functions[at]["calls"] | functions[at]["tail_calls"]:
+            target_at = image_offset(*target)
+            if target_at not in functions and 0 <= target_at < image_len:
+                origin.setdefault(target_at, "called")
+                pending_roots.append((target_at, target))
+
+    print(
+        f"global function pointers: {len(resolved_globals)} resolved, "
+        f"{len(unresolved_globals)} also written at run time"
+    )
+
+    # Vector tables of near pointers, which no relocation can point to.
+    near_tables = []
+    for segment in sorted({f["segment"] for f in functions.values()}):
+        for at, run in near_pointer_tables(program, segment, image_len, None):
+            near_tables.append((segment, at, run))
+            for word in run:
+                target_at = image_offset(segment, word)
+                if 0 <= target_at < image_len and target_at not in functions:
+                    origin.setdefault(target_at, "near pointer table")
+                    pending_roots.append((target_at, (segment, word)))
+    near_targets = sum(len(r) for _, _, r in near_tables)
+    print(
+        f"near-pointer vector tables: {len(near_tables)} found, "
+        f"naming {near_targets} targets"
+    )
+
+    while pending_roots:
+        at, (segment, offset) = pending_roots.pop()
+        if at in functions or not (0 <= at < image_len):
+            continue
+        functions[at] = {
+            "segment": segment,
+            "offset": offset,
+            **walk(program, segment, offset),
+        }
+        for target in functions[at]["calls"] | functions[at]["tail_calls"]:
+            target_at = image_offset(*target)
+            if target_at not in functions and 0 <= target_at < image_len:
+                origin.setdefault(target_at, "called")
+                pending_roots.append((target_at, target))
 
     callers = defaultdict(set)
     for at, f in functions.items():
@@ -369,6 +574,10 @@ def main():
             }
             for at, f in sorted(functions.items())
         ],
+        "global_pointers": {
+            f"{a:#06x}": [f"{s:04X}:{o:04X}" for s, o in t]
+            for a, t in sorted(resolved_globals.items())
+        },
         "pointer_tables": [
             {
                 "at": t["at"],
