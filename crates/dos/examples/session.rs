@@ -89,9 +89,9 @@ fn save(machine: &dos::Machine, out: &std::path::Path, label: &str) -> usize {
         let mut v: Vec<_> = machine.mem.ega.trace_counts.iter().collect();
         v.sort_by_key(|(_, n)| std::cmp::Reverse(**n));
         eprintln!("EGA writes by register state:");
-        for ((mode, map, esr, sr, bm), n) in v.iter().take(10) {
+        for ((mode, map, esr, sr, dr), n) in v.iter().take(12) {
             eprintln!(
-                "  mode={mode} mapmask={map:02X} enable_sr={esr:02X} setreset={sr:02X} bitmask={bm:02X} : {n}"
+                "  mode={mode} mapmask={map:02X} enable_sr={esr:02X} setreset={sr:02X} datarotate={dr:02X} (op={}) : {n}", (dr >> 3) & 3
             );
         }
     }

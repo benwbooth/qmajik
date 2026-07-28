@@ -203,7 +203,7 @@ impl Ega {
                 self.map_mask,
                 self.enable_set_reset,
                 self.set_reset,
-                self.bit_mask,
+                self.data_rotate,
             );
             *self.trace_counts.entry(key).or_insert(0) += 1;
         }

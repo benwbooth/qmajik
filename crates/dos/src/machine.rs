@@ -418,6 +418,15 @@ impl Machine {
     }
 
     fn int10(&mut self) -> Option<Stop> {
+        if std::env::var_os("QMAJIK_TRACE_INT10").is_some() {
+            eprintln!(
+                "INT 10h AX={:04X} BX={:04X} CX={:04X} DX={:04X}",
+                self.ax(),
+                self.cpu.gpr[x86_reg::BX],
+                self.cpu.gpr[x86_reg::CX],
+                self.cpu.gpr[x86_reg::DX]
+            );
+        }
         match self.ah() {
             // Set video mode.
             0x00 => {
