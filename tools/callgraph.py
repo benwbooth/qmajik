@@ -331,6 +331,161 @@ def near_pointer_tables(program, segment, image_len, known_offsets):
     return tables
 
 
+# Registers a straight-line evaluation tracks. Anything outside this set makes
+# the value unknown rather than guessed at.
+WORD_REGISTERS = {"ax", "bx", "cx", "dx", "si", "di", "bp"}
+SEGMENT_REGISTERS = {"es", "ds", "ss"}
+# Byte registers matter because a shift count arrives in cl.
+BYTE_REGISTERS = {"al": "ax", "ah": "ax", "bl": "bx", "bh": "bx",
+                  "cl": "cx", "ch": "cx", "dl": "dx", "dh": "dx"}
+
+
+def evaluate_block(program, segment, start, budget=512):
+    """Interpret straight-line code, returning stores whose value is known.
+
+    Some function pointers are not stored as constants but computed, and this
+    program computes one that way to reach its graphics driver. Every input to
+    that computation is static -- immediates, and words read out of initialised
+    data -- so following the arithmetic resolves it exactly, which reading
+    stored pointers alone never could.
+
+    Values are kept as they will be at run time: an immediate or a data word
+    that DOS relocates has the load segment added, so segments compare directly
+    with anything the emulator reports. Any instruction outside the handled set
+    discards whatever it writes, so an unresolved value is dropped rather than
+    guessed.
+    """
+    base = (segment - IMAGE_SEGMENT) << 4
+    known = {}
+    stores = {}
+    at = start
+    stop = start + budget
+
+    def forget(name):
+        """Drop a register and anything that overlaps it.
+
+        Byte registers are halves of word ones, so writing either makes the
+        other's tracked value stale.
+        """
+        known.pop(name, None)
+        if name in BYTE_REGISTERS:
+            known.pop(BYTE_REGISTERS[name], None)
+        else:
+            for byte, word in BYTE_REGISTERS.items():
+                if word == name:
+                    known.pop(byte, None)
+
+    def value_of(text):
+        text = text.strip()
+        if text in known:
+            return known[text]
+        try:
+            return int(text, 0)
+        except ValueError:
+            return None
+
+    while at < stop:
+        addr = base + at
+        decoded = list(program.md.disasm(program.image[addr : addr + 16], at, count=1))
+        if not decoded:
+            break
+        insn = decoded[0]
+        at += insn.size
+        mnemonic, operands = insn.mnemonic, insn.op_str
+
+        if mnemonic in ("ret", "retf", "iret"):
+            break
+
+        if "," not in operands:
+            # Anything that is not a two-operand move or arithmetic may have
+            # side effects this does not model.
+            if mnemonic in ("ret", "retf", "iret"):
+                break
+            if mnemonic in ("push", "pop", "nop"):
+                continue
+            known.clear()
+            continue
+
+        left, right = (part.strip() for part in operands.split(",", 1))
+
+        if mnemonic == "mov":
+            # A store to a fixed address, which is what this is looking for.
+            if left.startswith("word ptr [") and right in known:
+                try:
+                    where = int(left[len("word ptr [") : -1], 0)
+                    stores[where] = known[right]
+                except ValueError:
+                    pass
+                continue
+            # A load from initialised data, possibly through a segment register.
+            if right.startswith("word ptr "):
+                body = right[len("word ptr ") :]
+                data_segment = segment
+                if ":" in body:
+                    sreg, body = body.split(":", 1)
+                    if sreg not in known:
+                        known.pop(left, None)
+                        continue
+                    data_segment = known[sreg]
+                try:
+                    offset = int(body.strip("[]"), 0)
+                except ValueError:
+                    known.pop(left, None)
+                    continue
+                source = ((data_segment - IMAGE_SEGMENT) << 4) + offset
+                if not (0 <= source + 1 < len(program.image)):
+                    forget(left)
+                    continue
+                word = program.word(source)
+                # A relocated data word holds a segment, so it gains the load
+                # address at run time just as an immediate would.
+                if source in program.relocations:
+                    word = (word + IMAGE_SEGMENT) & 0xFFFF
+                forget(left)
+                known[left] = word
+                continue
+            if left in WORD_REGISTERS | SEGMENT_REGISTERS | set(BYTE_REGISTERS):
+                source = value_of(right)
+                if source is None:
+                    forget(left)
+                    continue
+                # An immediate DOS patches is a segment value.
+                if any(
+                    (insn.address + k + base) in program.relocations
+                    for k in range(insn.size)
+                ):
+                    source = (source + IMAGE_SEGMENT) & 0xFFFF
+                forget(left)
+                known[left] = source
+                continue
+            forget(left)
+            continue
+
+        if left not in WORD_REGISTERS or (left not in known and mnemonic != "xor"):
+            forget(left)
+            continue
+
+        if mnemonic == "xor" and left == right:
+            known[left] = 0
+            continue
+        operand = value_of(right)
+        if operand is None:
+            forget(left)
+            continue
+        if mnemonic == "add":
+            known[left] = (known[left] + operand) & 0xFFFF
+        elif mnemonic == "sub":
+            known[left] = (known[left] - operand) & 0xFFFF
+        elif mnemonic == "shr":
+            known[left] = (known[left] >> (operand & 0x1F)) & 0xFFFF
+        elif mnemonic == "shl":
+            known[left] = (known[left] << (operand & 0x1F)) & 0xFFFF
+        else:
+            forget(left)
+
+    return stores
+
+
 def resolve_global_pointer(program, address):
     """Targets a `lcall [address]` can reach, by finding what stores there.
 
@@ -509,6 +664,46 @@ def main():
         f"global function pointers: {len(resolved_globals)} resolved, "
         f"{len(unresolved_globals)} also written at run time"
     )
+
+    # Some pointers are computed rather than stored as constants. Interpreting
+    # the straight-line code that builds them resolves those exactly.
+    computed = {}
+    for f in list(functions.values()):
+        for where, value in evaluate_block(program, f["segment"], f["offset"]).items():
+            computed.setdefault(where, set()).add(value)
+
+    computed_targets = 0
+    for f in list(functions.values()):
+        for site in f["indirect"]:
+            match = _re.search(r"lcall \[(0x[0-9a-f]+)\]", site)
+            if not match:
+                continue
+            address = int(match.group(1), 0)
+            offsets = computed.get(address, set())
+            segments = computed.get(address + 2, set())
+            for seg in segments:
+                for off in offsets:
+                    at = image_offset(seg, off)
+                    if 0 <= at < image_len and at not in functions:
+                        origin.setdefault(at, "computed pointer")
+                        pending_roots.append((at, (seg, off)))
+                        computed_targets += 1
+    print(f"computed function pointers: {computed_targets} targets resolved by evaluation")
+
+    while pending_roots:
+        at, (segment, offset) = pending_roots.pop()
+        if at in functions or not (0 <= at < image_len):
+            continue
+        functions[at] = {
+            "segment": segment,
+            "offset": offset,
+            **walk(program, segment, offset),
+        }
+        for target in functions[at]["calls"] | functions[at]["tail_calls"]:
+            target_at = image_offset(*target)
+            if target_at not in functions and 0 <= target_at < image_len:
+                origin.setdefault(target_at, "called")
+                pending_roots.append((target_at, target))
 
     # Vector tables of near pointers, which no relocation can point to.
     near_tables = []

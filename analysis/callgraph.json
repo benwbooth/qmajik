@@ -1,7 +1,7 @@
 {
  "image_segment": 2064,
  "entry_point": "0810:0000",
- "discovered": 724,
+ "discovered": 725,
  "functions": [
   {
    "entry": "0810:0000",
@@ -1485,6 +1485,21 @@
    "incomplete_reason": null,
    "found_by": "called",
    "leaf": true
+  },
+  {
+   "entry": "0A55:0000",
+   "image_offset": 9296,
+   "instructions": 8,
+   "callers": 0,
+   "callees": [],
+   "indirect_sites": [
+    "0004 call word ptr [si + 0x13]"
+   ],
+   "switches": [],
+   "walked_cleanly": false,
+   "incomplete_reason": "computed jump at 000A: ljmp cs:[0x70]",
+   "found_by": "computed pointer",
+   "leaf": false
   },
   {
    "entry": "0810:3DA8",
