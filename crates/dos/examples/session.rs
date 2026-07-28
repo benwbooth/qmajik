@@ -43,6 +43,7 @@ fn main() {
         ("09-move-k", Some(0x256B)),
     ];
 
+    let mut reported = false;
     for (label, key) in script {
         if let Some(key) = key {
             machine.push_key(key);
@@ -53,6 +54,10 @@ fn main() {
             "{label}: {lit} pixels lit after {} instructions ({stop})",
             machine.instructions
         );
+        if !reported && !machine.palette_calls.is_empty() {
+            reported = true;
+            println!("  INT 10h palette calls: {:04X?}", machine.palette_calls);
+        }
         if matches!(stop, dos::Stop::Exited(_) | dos::Stop::Cpu(_)) {
             println!("  stopping: {stop}");
             break;
@@ -61,7 +66,25 @@ fn main() {
 }
 
 fn save(machine: &dos::Machine, out: &std::path::Path, label: &str) -> usize {
+    if std::env::var_os("QMAJIK_TRACE_EGA").is_some() && label.ends_with("move-k") {
+        let mut v: Vec<_> = machine.mem.ega.trace_counts.iter().collect();
+        v.sort_by_key(|(_, n)| std::cmp::Reverse(**n));
+        eprintln!("EGA writes by register state:");
+        for ((mode, map, esr, sr, bm), n) in v.iter().take(10) {
+            eprintln!(
+                "  mode={mode} mapmask={map:02X} enable_sr={esr:02X} setreset={sr:02X} bitmask={bm:02X} : {n}"
+            );
+        }
+    }
     let pixels = machine.mem.ega.to_indexed(WIDTH, HEIGHT);
+    if std::env::var_os("QMAJIK_TRACE_COLOURS").is_some() {
+        let mut used = std::collections::BTreeMap::new();
+        for p in &pixels {
+            *used.entry(*p).or_insert(0usize) += 1;
+        }
+        eprintln!("{label} indices {used:?}");
+        eprintln!("{label} palette {:02X?}", machine.mem.ega.palette);
+    }
     let mut ppm = format!("P6\n{WIDTH} {HEIGHT}\n255\n").into_bytes();
     for p in &pixels {
         let attribute = machine.mem.ega.palette[(*p & 0x0F) as usize];

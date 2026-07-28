@@ -15,6 +15,11 @@ const SCREEN_HEIGHT: usize = 350;
 /// Instructions a second, matching a 4.77 MHz 8088. The game's delays are all
 /// measured against the timer, so this sets how fast it actually plays.
 const INSTRUCTIONS_PER_SECOND: u64 = 477_000;
+
+/// A period 8088 is authentic but plays sluggishly. The game's delays are all
+/// measured against the timer, so running the clock faster is what makes it
+/// feel right; override with QMAJIK_SPEED.
+const DEFAULT_SPEED: u64 = 4;
 const FRAMES_PER_SECOND: u64 = 60;
 
 fn main() {
@@ -44,7 +49,7 @@ fn main() {
     let speed: u64 = std::env::var("QMAJIK_SPEED")
         .ok()
         .and_then(|v| v.parse().ok())
-        .unwrap_or(1);
+        .unwrap_or(DEFAULT_SPEED);
     let per_frame = INSTRUCTIONS_PER_SECOND * speed / FRAMES_PER_SECOND;
     let frame_time = Duration::from_nanos(1_000_000_000 / FRAMES_PER_SECOND);
 

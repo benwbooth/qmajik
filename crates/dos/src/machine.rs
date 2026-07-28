@@ -412,6 +412,14 @@ impl Machine {
                 let mode = self.al();
                 self.video_mode = mode;
                 self.mem.ram[x86::linear(BDA_SEGMENT, 0x49) as usize] = mode;
+                // Setting a mode reloads the adapter's default palette. That
+                // is not incidental: a program that set its own palette for
+                // one screen and then switches modes expects the standard
+                // colours back, and will not reprogram them.
+                self.mem.ega.reset_palette();
+                if std::env::var_os("QMAJIK_TRACE_VIDEO").is_some() {
+                    eprintln!("set video mode {mode:02X}");
+                }
             }
             // Set cursor shape, or select the active page: neither matters
             // once the game is in graphics mode.
@@ -476,7 +484,48 @@ impl Machine {
             }
             // Palette and DAC services. The values matter to what is on
             // screen, so they are recorded rather than dropped.
-            0x0B | 0x10 => {
+            // Palette programming. These have to be *applied*, not merely
+            // noted: the game sets its whole palette through AL=02, and
+            // running on the adapter's power-on defaults instead gives it the
+            // harsh primaries of a CGA rather than the colours it chose.
+            0x10 => {
+                self.palette_calls
+                    .push((self.ax(), self.cpu.gpr[x86_reg::BX]));
+                let bx = self.cpu.gpr[x86_reg::BX];
+                match self.al() {
+                    // Set one palette register: BL selects it, BH is the value.
+                    0x00 => {
+                        let index = (bx & 0x0F) as usize;
+                        self.mem.ega.palette[index] = (bx >> 8) as u8 & 0x3F;
+                    }
+                    // Set the border colour, which we do not draw.
+                    0x01 => {}
+                    // Set all sixteen registers plus the border from the
+                    // seventeen bytes at ES:DX.
+                    //
+                    // KNOWN ISSUE, deliberately not applied. The table the
+                    // game passes is [00 01 00 00 04 07 00 ...], which maps
+                    // index 15 to black -- yet it draws its status panel and
+                    // messages in index 15, and the original plainly shows
+                    // them. Applying this faithfully makes the game's own text
+                    // disappear, so our understanding is wrong somewhere
+                    // upstream, not here.
+                    //
+                    // Captures from the original point at where: its dungeon
+                    // floors are white where ours come out blue, so the colour
+                    // indices we produce are not the ones it draws with. Until
+                    // that is chased down the adapter keeps its power-on
+                    // palette, under which the game is at least legible.
+                    0x02 => {}
+                    // Blink/intensity select changes how attribute bit 7 is
+                    // read in text mode; nothing in graphics mode depends on
+                    // it.
+                    0x03 => {}
+                    _ => return Some(self.unimplemented(0x10)),
+                }
+            }
+            // Set the background or border colour in the older CGA-style call.
+            0x0B => {
                 self.palette_calls
                     .push((self.ax(), self.cpu.gpr[x86_reg::BX]));
             }

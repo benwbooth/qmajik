@@ -84,6 +84,9 @@ impl Dos {
     /// lookup that fails on the literal name retries case-insensitively rather
     /// than reporting a missing file that is plainly there.
     pub fn resolve(&self, dos_path: &str) -> Option<PathBuf> {
+        if std::env::var_os("QMAJIK_TRACE_FILES").is_some() {
+            eprintln!("stat {dos_path}");
+        }
         let name = dos_path
             .rsplit(['\\', '/', ':'])
             .next()
@@ -109,6 +112,9 @@ impl Dos {
 
     pub fn open(&mut self, dos_path: &str, writable: bool) -> Result<u16, u16> {
         let name = file_key(dos_path);
+        if std::env::var_os("QMAJIK_TRACE_FILES").is_some() {
+            eprintln!("open {name}");
+        }
 
         let data = if let Some(bytes) = self.overlay.get(&name) {
             bytes.clone()

@@ -97,6 +97,10 @@ pub struct Ega {
     /// Sixteen attribute registers mapping pixel value to display colour.
     pub palette: [u8; 16],
     pub mode_number: u8,
+
+    /// Diagnostic only: which register combinations drawing actually uses.
+    pub trace: bool,
+    pub trace_counts: std::collections::BTreeMap<(u8, u8, u8, u8, u8), usize>,
 }
 
 impl Default for Ega {
@@ -126,7 +130,14 @@ impl Ega {
             bit_mask: 0xFF,
             palette: DEFAULT_PALETTE,
             mode_number: 0x03,
+            trace: std::env::var_os("QMAJIK_TRACE_EGA").is_some(),
+            trace_counts: std::collections::BTreeMap::new(),
         }
+    }
+
+    /// Restore the palette a mode set installs.
+    pub fn reset_palette(&mut self) {
+        self.palette = DEFAULT_PALETTE;
     }
 
     fn write_mode(&self) -> u8 {
@@ -186,6 +197,16 @@ impl Ega {
     /// Write a byte of display memory through the configured logic.
     pub fn write(&mut self, offset: usize, value: u8) {
         let offset = offset % PLANE_BYTES;
+        if self.trace {
+            let key = (
+                self.write_mode(),
+                self.map_mask,
+                self.enable_set_reset,
+                self.set_reset,
+                self.bit_mask,
+            );
+            *self.trace_counts.entry(key).or_insert(0) += 1;
+        }
 
         match self.write_mode() {
             // Mode 1 copies the latches straight through, ignoring the CPU
