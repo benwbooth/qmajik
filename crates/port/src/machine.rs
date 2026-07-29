@@ -100,6 +100,16 @@ pub trait Machine {
     fn write_ref(&mut self, at: u32, value: Option<Ref>);
     /// A reference passed as an argument.
     fn ref_arg(&self, index: u16) -> Option<Ref>;
+
+    /// Move a pointer argument along in place, by however many bytes a walk
+    /// consumed.
+    ///
+    /// Some of the original's walks step the caller's own copy of the pointer
+    /// rather than a register, so the argument is left pointing at where the
+    /// walk stopped. That is visible to the caller, so a port has to do it --
+    /// but *how* a pointer moves is the machine's business, which is why the
+    /// port says how far and not how.
+    fn advance_pointer_arg(&mut self, index: u16, bytes: u32);
     /// Return a reference the way the convention returns a pointer.
     fn set_ref_result(&mut self, value: Option<Ref>);
     /// The linear address of the bytes a reference names, for reading fields.

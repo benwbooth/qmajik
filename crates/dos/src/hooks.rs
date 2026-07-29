@@ -196,6 +196,17 @@ impl port::Machine for PortView<'_> {
     fn ref_arg(&self, index: u16) -> Option<port::Ref> {
         pack_ref(self.arg16(index + 1), self.arg16(index))
     }
+    fn advance_pointer_arg(&mut self, index: u16, bytes: u32) {
+        // The original adds to the offset half and leaves the segment alone, so
+        // a long enough walk wraps within the segment rather than moving on to
+        // the next one. Reproduced rather than corrected.
+        let stacked = if self.far { 4 } else { 2 };
+        let at = self.machine.cpu.gpr[4].wrapping_add(stacked + index * 2);
+        let slot = x86::linear(self.machine.cpu.seg[2], at);
+        let moved = self.machine.mem.read16(slot).wrapping_add(bytes as u16);
+        self.machine.mem.write16(slot, moved);
+    }
+
     fn set_ref_result(&mut self, value: Option<port::Ref>) {
         let (segment, offset) = unpack_ref(value);
         // The convention returns a far pointer in DX:AX.

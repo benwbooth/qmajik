@@ -17,6 +17,7 @@ pub mod map;
 pub mod records;
 pub mod rules;
 pub mod speaker;
+pub mod tables;
 pub mod turbo_c;
 pub mod video;
 
@@ -412,6 +413,33 @@ pub const PORTED: &[PortedFunction] = &[
         far: true,
         instruction_cost: 51,
         run: records::append_record_abi,
+        returns: Returns::Word,
+        pops: 0,
+    },
+    PortedFunction {
+        name: "count_entries_within_rank",
+        image_offset: 0x0_E22D,
+        far: true,
+        instruction_cost: 67,
+        run: tables::count_entries_within_rank_abi,
+        returns: Returns::Word,
+        pops: 0,
+    },
+    PortedFunction {
+        name: "count_paired_entries",
+        image_offset: 0x0_E259,
+        far: true,
+        instruction_cost: 53,
+        run: tables::count_paired_entries_abi,
+        returns: Returns::Word,
+        pops: 0,
+    },
+    PortedFunction {
+        name: "count_table_entries",
+        image_offset: 0x0_E2AB,
+        far: true,
+        instruction_cost: 111,
+        run: tables::count_table_entries_abi,
         returns: Returns::Word,
         pops: 0,
     },

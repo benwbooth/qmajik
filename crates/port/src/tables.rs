@@ -1,0 +1,109 @@
+//! Counting entries in the game's tables.
+//!
+//! Each of these walks a table with a fixed stride until it meets a stopping
+//! condition, and returns how many entries it passed. The original steps a far
+//! pointer along by adding to its offset half; here the walk is an index, which
+//! is the same arithmetic without the pointer.
+
+use crate::machine::{signed, Machine, Reg};
+
+/// Where the tables of records live, as a load-image offset, and the stride of
+/// the table that is indexed by a caller's number.
+const INDEXED_TABLES: u32 = 0x4_4C67;
+const INDEXED_TABLE_STRIDE: u32 = 4;
+
+/// Strides of the three tables walked here, as the original's additions spell
+/// them.
+const RANKED_ENTRY_STRIDE: u32 = 0x21;
+const SHORT_ENTRY_STRIDE: u32 = 0xB;
+const PAIR_STRIDE: u32 = 2;
+
+/// The byte within a ranked entry holding its rank.
+const ENTRY_RANK: u32 = 0x12;
+/// Where an entry keeps the table hanging off it.
+const ENTRY_TABLE: u32 = 0x15;
+
+/// Original: MAJIK+0x0E22D (1511:121D), entered by far call, 122 times.
+///
+/// Count entries whose rank is within the given limit, stopping at a maximum.
+///
+/// Both tests are signed and they differ: the rank is compared with `jg`, so an
+/// entry exactly at the limit still counts, while the maximum is compared with
+/// `jl`, so the count stops *before* reaching it. The table is not required to
+/// end -- the maximum is the only thing that guarantees the walk terminates.
+///
+/// It also leaves the caller's pointer argument advanced to where it stopped,
+/// which is not incidental: the original walks that stack slot rather than a
+/// register, and a caller could read it back.
+pub fn count_entries_within_rank_abi(m: &mut dyn Machine) {
+    let Some(table) = m.pointer_arg(0) else {
+        m.set_reg(Reg::Ax, 0);
+        return;
+    };
+    let limit = signed(m.arg16(2));
+    let most = signed(m.arg16(3));
+
+    let mut counted: i16 = 0;
+    loop {
+        let at = table + (counted as u32).wrapping_mul(RANKED_ENTRY_STRIDE);
+        let rank = i16::from(m.read8(at + ENTRY_RANK));
+        if rank > limit || counted >= most {
+            break;
+        }
+        counted += 1;
+    }
+    // The original steps the caller's own copy of the pointer, so it is left
+    // pointing at the entry the walk stopped on.
+    m.advance_pointer_arg(0, (counted as u32).wrapping_mul(RANKED_ENTRY_STRIDE));
+    m.set_reg(Reg::Ax, counted as u16);
+}
+
+/// Original: MAJIK+0x0E259 (1511:1249), entered by far call, 122 times.
+///
+/// Count the entries in the table hanging off an entry.
+///
+/// The table is words, and a zero word ends it -- but the walk skips one word
+/// past a zero and looks again, so a single zero is a separator rather than a
+/// terminator and only a run of them stops the count. An entry with no table at
+/// all counts as none.
+pub fn count_paired_entries_abi(m: &mut dyn Machine) {
+    let Some(entry) = m.pointer_arg(0) else {
+        m.set_reg(Reg::Ax, 0);
+        return;
+    };
+    let Some(mut cursor) = m.read_pointer(entry + ENTRY_TABLE) else {
+        m.set_reg(Reg::Ax, 0);
+        return;
+    };
+
+    let mut counted: u16 = 0;
+    while m.read16(cursor) != 0 {
+        cursor += PAIR_STRIDE;
+        counted += 1;
+        if m.read16(cursor) == 0 {
+            cursor += PAIR_STRIDE;
+        }
+    }
+    m.set_reg(Reg::Ax, counted);
+}
+
+/// Original: MAJIK+0x0E2AB (1511:129B), entered by far call, 64 times from 3
+/// sites.
+///
+/// Count the entries in the numbered table, which ends at the first entry whose
+/// leading byte is zero.
+pub fn count_table_entries_abi(m: &mut dyn Machine) {
+    let which = u32::from(m.arg16(0));
+    let Some(table) =
+        m.read_pointer(m.image(INDEXED_TABLES) + which.wrapping_mul(INDEXED_TABLE_STRIDE))
+    else {
+        m.set_reg(Reg::Ax, 0);
+        return;
+    };
+
+    let mut counted: u16 = 0;
+    while m.read8(table + u32::from(counted).wrapping_mul(SHORT_ENTRY_STRIDE)) != 0 {
+        counted += 1;
+    }
+    m.set_reg(Reg::Ax, counted);
+}
