@@ -1,6 +1,6 @@
 //! The dungeon map.
 
-use crate::shims::machine::{signed, Machine, Reg};
+use crate::shims::machine::{signed, Machine, Ref, Reg};
 
 /// Playable width of the map, from the bounds the original enforces.
 ///
@@ -368,4 +368,196 @@ pub fn wall_the_border_abi(m: &mut dyn Machine) {
         }
     }
     m.set_reg(Reg::Ax, 0);
+}
+
+/// The map, as a grid of eight-byte cells reached through a pointer the game
+/// keeps in one place, and the creature table each cell indexes into.
+const MAP_GRID: u32 = 0x4_0678;
+const CELL_BYTES: u32 = 8;
+const CELL_CREATURE: u32 = 2;
+const CREATURE_TABLE: u32 = 0x4_0ACE;
+const CREATURE_SLOT_BYTES: u32 = 4;
+
+/// Creature flags, in the two bytes that hold them.
+const FLAGS: u32 = 0x2D;
+const SEES_THROUGH_WALLS: u8 = 0x08;
+const CAN_BE_SEEN: u8 = 0x20;
+const SEES_THE_UNSEEABLE: u8 = 0x40;
+const OTHER_FLAGS: u32 = 0x30;
+const CANNOT_SEE: u8 = 0x80;
+
+/// Nothing is looked for beyond this many squares on either axis, so the walk
+/// is bounded before it starts.
+const SIGHT_LIMIT: i16 = 12;
+/// A noticing roll is out of a hundred, and stealth is subtracted from it.
+const OUT_OF: i16 = 100;
+
+/// The two functions the walk leans on: whether a square stops sight, and the
+/// roll that decides whether something is noticed.
+const BLOCKS_SIGHT: u32 = 0x0_CC06;
+const NOTICING_ROLL: u32 = 0x2_3760;
+const STEALTH: u32 = 0x3_4F95;
+
+/// How the walk steps, which depends on the shape of the line. The original
+/// keeps these as a bitmask it switches on, and only ever sets one bit.
+const DIAGONAL: u16 = 1;
+const VERTICAL: u16 = 2;
+const HORIZONTAL: u16 = 4;
+const MOSTLY_VERTICAL: u16 = 8;
+const MOSTLY_HORIZONTAL: u16 = 0x10;
+
+/// Read whichever creature stands on a square, which may be none.
+fn creature_at(m: &mut dyn Machine, row: u16, column: u16) -> Ref {
+    let grid = m.read_ref(m.image(MAP_GRID));
+    let cell =
+        m.bytes_of(grid) + u32::from(row) * u32::from(ROW_STRIDE) + u32::from(column) * CELL_BYTES;
+    let which = m.read16(cell + CELL_CREATURE);
+    let table = m.read_ref(m.image(CREATURE_TABLE));
+    let slot = m.bytes_of(table) + u32::from(which) * CREATURE_SLOT_BYTES;
+    m.read_ref(slot)
+}
+
+/// Original: MAJIK+0x05071 (0C2D:0EA1), entered by far call, from 43 sites.
+///
+/// Whether whoever stands on one square can see whoever stands on another, and
+/// if so, which creature that is -- the answer is the creature itself, or
+/// nothing.
+///
+/// The line between the two squares is walked a square at a time, and anything
+/// that stops sight on the way ends the walk short. Arriving is not enough on
+/// its own: the creature there must then fail a noticing roll against its own
+/// stealth, and must be the kind of thing that can be seen at all -- unless the
+/// watcher is the kind that sees what cannot be.
+///
+/// The walk steps differently depending on the shape of the line. A diagonal
+/// steps both ways at once and a straight line steps one way; anything else
+/// steps along its longer axis and interpolates the other from the cross
+/// product, which is what keeps the line straight without fractions.
+pub fn creature_in_view_abi(m: &mut dyn Machine) {
+    let mut row = m.arg16(0) as i16;
+    let mut column = m.arg16(1) as i16;
+    let target_row = m.arg16(2) as i16;
+    let target_column = m.arg16(3) as i16;
+
+    let nothing = m.null_ref();
+    let watcher = creature_at(m, row as u16, column as u16);
+    if watcher.raw() == nothing.raw() {
+        return answer(m, nothing);
+    }
+    if (target_row - row).abs() > SIGHT_LIMIT || (target_column - column).abs() > SIGHT_LIMIT {
+        return answer(m, nothing);
+    }
+    let at = m.bytes_of(watcher);
+    if m.read8(at + OTHER_FLAGS) & CANNOT_SEE != 0 {
+        return answer(m, nothing);
+    }
+    let ignores_walls = m.read8(at + FLAGS) & SEES_THROUGH_WALLS != 0;
+
+    let stealth = call_at(m, STEALTH, &far_words(watcher)) as i16;
+    let to_notice = OUT_OF - stealth;
+
+    // The shape of the line is settled once, from where the walk starts.
+    let across = target_row - row;
+    let down = target_column - column;
+    let step_row = if across > 0 { 1 } else { -1 };
+    let step_column = if down > 0 { 1 } else { -1 };
+    // Each test overwrites the last, so the final one that holds decides -- a
+    // straight line is classified straight even though it is also "mostly".
+    let mut shape = 0u16;
+    if across.abs() == down.abs() {
+        shape = DIAGONAL;
+    }
+    if down.abs() > across.abs() {
+        shape = MOSTLY_VERTICAL;
+    }
+    if across.abs() > down.abs() {
+        shape = MOSTLY_HORIZONTAL;
+    }
+    if across.abs() == 0 {
+        shape = VERTICAL;
+    }
+    if down.abs() == 0 {
+        shape = HORIZONTAL;
+    }
+    // Held in sixteen bits and allowed to wrap, exactly as the original's
+    // multiplies do -- the line stays straight because both sides wrap alike.
+    let cross = (across as u16)
+        .wrapping_mul(column as u16)
+        .wrapping_sub((down as u16).wrapping_mul(row as u16));
+
+    let mut remaining_across = across;
+    let mut remaining_down = down;
+    while remaining_across != 0 || remaining_down != 0 {
+        match shape {
+            DIAGONAL => {
+                row += step_row;
+                column += step_column;
+            }
+            VERTICAL => column += step_column,
+            HORIZONTAL => row += step_row,
+            MOSTLY_VERTICAL => {
+                column += step_column;
+                let known = (across as u16).wrapping_mul(column as u16);
+                let over = (down as u16).wrapping_mul(0xFFFF) as i16;
+                row = divide(cross.wrapping_sub(known) as i16, over);
+            }
+            MOSTLY_HORIZONTAL => {
+                row += step_row;
+                let known = (down as u16).wrapping_mul(row as u16);
+                column = divide(known.wrapping_add(cross) as i16, across);
+            }
+            _ => {}
+        }
+
+        if !ignores_walls && call_at(m, BLOCKS_SIGHT, &[row as u16, column as u16]) == 0 {
+            // A wall on the far square is what is being looked at, not through.
+            if row != target_row || column != target_column {
+                return answer(m, nothing);
+            }
+        }
+        remaining_across = target_row - row;
+        remaining_down = target_column - column;
+    }
+
+    if row != target_row || column != target_column {
+        return answer(m, nothing);
+    }
+    let seen = creature_at(m, row as u16, column as u16);
+    if seen.raw() == nothing.raw() {
+        return answer(m, nothing);
+    }
+    if (call_at(m, NOTICING_ROLL, &[row as u16, column as u16]) as i16) < to_notice {
+        return answer(m, nothing);
+    }
+    let seen_at = m.bytes_of(seen);
+    if m.read8(seen_at + FLAGS) & CAN_BE_SEEN != 0 && m.read8(at + FLAGS) & SEES_THE_UNSEEABLE == 0
+    {
+        return answer(m, nothing);
+    }
+    answer(m, seen)
+}
+
+/// A far pointer as the pair of words a result is carried in.
+fn answer(m: &mut dyn Machine, pointer: Ref) {
+    let raw = pointer.raw();
+    m.set_reg(Reg::Ax, raw as u16);
+    m.set_reg(Reg::Dx, (raw >> 16) as u16);
+}
+
+fn far_words(pointer: Ref) -> [u16; 2] {
+    let raw = pointer.raw();
+    [raw as u16, (raw >> 16) as u16]
+}
+
+fn call_at(m: &mut dyn Machine, at: u32, arguments: &[u16]) -> u16 {
+    let target = m.ref_at(m.image(at));
+    m.call_with(target, arguments)
+}
+
+/// Sixteen-bit signed division, as `cwd` then `idiv` performs it.
+fn divide(dividend: i16, divisor: i16) -> i16 {
+    if divisor == 0 {
+        return 0;
+    }
+    (i32::from(dividend) / i32::from(divisor)) as i16
 }

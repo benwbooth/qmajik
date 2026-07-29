@@ -1481,4 +1481,13 @@ pub const PORTED: &[PortedFunction] = &[
         returns: Returns::Regs(&[Reg::Ax, Reg::Bx, Reg::Cx, Reg::Dx]),
         pops: 0,
     },
+    PortedFunction {
+        name: "creature_in_view",
+        image_offset: 0x0_5071,
+        far: true,
+        instruction_cost: 132,
+        run: map::creature_in_view_abi,
+        returns: Returns::Long,
+        pops: 0,
+    },
 ];
