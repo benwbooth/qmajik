@@ -1070,15 +1070,6 @@ pub const PORTED: &[PortedFunction] = &[
         pops: 0,
     },
     PortedFunction {
-        name: "align_block",
-        image_offset: 0x0_056F,
-        far: false,
-        instruction_cost: 30,
-        run: turbo_c::align_block_abi,
-        returns: Returns::Word,
-        pops: 10,
-    },
-    PortedFunction {
         name: "elapsed_ticks",
         image_offset: 0x3_EC3A,
         far: true,

@@ -23,6 +23,10 @@ const PHASE: u64 = 1_000_000;
 const TOLERATED: f64 = 0.05;
 
 struct Outcome {
+    /// The mode the game settled on. A port can leave every instruction count
+    /// alone and still send the game into a lesser display mode, which is what
+    /// the alignment shuffle did.
+    mode: (usize, usize),
     keys_consumed: usize,
     speaker_changes: usize,
     pixels_lit: usize,
@@ -44,9 +48,15 @@ fn run(mode: dos::PortMode) -> Outcome {
             machine.push_key(key);
             keys_consumed += 1;
         }
-        let until = machine.instructions + PHASE;
-        while machine.instructions < until {
-            if machine.step().is_some() {
+        // Driven the way the game drives it. Stepping by hand and stopping at
+        // the first Stop treated "waiting for a keystroke" as fatal, which made
+        // this harness report an empty screen for a game that was running
+        // perfectly well -- and it started doing that the moment ported input
+        // began asking to be re-entered rather than blocking.
+        match machine.run(PHASE) {
+            dos::Stop::Budget | dos::Stop::WaitingForKey => {}
+            stop => {
+                eprintln!("{mode:?}: stopped -- {stop} at {}", machine.location());
                 break;
             }
         }
@@ -54,6 +64,7 @@ fn run(mode: dos::PortMode) -> Outcome {
 
     let (width, height) = machine.mem.ega.resolution();
     Outcome {
+        mode: (width, height),
         keys_consumed,
         speaker_changes: machine
             .mem
@@ -80,6 +91,12 @@ fn main() {
         "{:<20} {:>12} {:>12} {:>9}",
         "", "emulated", "ported", "gap"
     );
+    if emulated.mode != ported.mode {
+        println!(
+            "display mode differs: emulated {}x{}, ported {}x{}",
+            emulated.mode.0, emulated.mode.1, ported.mode.0, ported.mode.1
+        );
+    }
     let mut worst: f64 = 0.0;
     for (name, a, b) in [
         (

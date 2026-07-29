@@ -34,7 +34,11 @@ fn run(only: Option<&'static str>) -> (u64, String) {
             }
         }
     }
-    (machine.instructions, note)
+    // The display mode too: a port can leave the instruction count untouched
+    // and still send the game down a different path, which is what adapter
+    // detection does. Reporting only how far it got misses that entirely.
+    let (width, height) = machine.mem.ega.resolution();
+    (machine.instructions, format!("{width}x{height} -- {note}"))
 }
 
 fn main() {

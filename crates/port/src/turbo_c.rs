@@ -475,6 +475,19 @@ pub fn fetch_block_abi(m: &mut dyn Machine) {
 ///
 /// Shuffle a block down so it starts on a paragraph boundary.
 ///
+/// **Not registered as a port, and not yet understood.** It passes the
+/// shadow-differential check on the one call a session makes -- every register,
+/// the whole memory delta, 30 of 30 instructions walked -- and still sends the
+/// game into 640x350 where the original reaches 640x480. So the port is wrong
+/// in a way one call cannot show, or the effect is in something the check does
+/// not compare.
+///
+/// This is the first port to pass the per-call check and fail the aggregate
+/// one, which is exactly what the drift check exists to catch and the reason it
+/// now reports the display mode. Installing it would have been a silent
+/// downgrade of the whole game to a lesser video mode.
+#[allow(dead_code)]
+///
 /// This exists only because memory here is addressed in paragraphs: a block
 /// handed out at an odd offset is moved down to the boundary below it so the
 /// caller can name it by block number alone. Against flat memory there would be
@@ -491,9 +504,8 @@ pub fn align_block_abi(m: &mut dyn Machine) {
     let count = u32::from(m.arg16(0));
     let requested = m.arg16(3);
 
-    let Some(free_at) = m.pointer_arg(1) else {
-        return;
-    };
+    // Not checked for null: the original dereferences whatever it was given.
+    let free_at = m.bytes_of(m.ref_arg(1));
     let total = requested.wrapping_add(m.read16(free_at));
     let past_boundary = total & 0xF;
 
@@ -501,12 +513,12 @@ pub fn align_block_abi(m: &mut dyn Machine) {
     let free = m.read16(free_at).wrapping_sub(past_boundary);
     m.write16(free_at, free);
 
-    if past_boundary == 0 {
-        return;
+    if past_boundary != 0 {
+        let base = m.segment_arg_base(4) + u32::from(total >> 4) * 16;
+        for i in 0..count {
+            let byte = m.read8(base + u32::from(past_boundary) + i);
+            m.write8(base + i, byte);
+        }
     }
-    let base = m.segment_arg_base(4) + u32::from(total >> 4) * 16;
-    for i in 0..count {
-        let byte = m.read8(base + u32::from(past_boundary) + i);
-        m.write8(base + i, byte);
-    }
+    m.set_reg(Reg::Ax, 0);
 }
