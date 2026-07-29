@@ -522,18 +522,33 @@ pub fn draw_recorded(m: &mut dyn Machine, first: u16, second: u16, third: u16) {
 /// so passing nothing asks for something rather than for nothing. Reading the
 /// condition the other way round would invert what every caller gets.
 pub fn draw_rectangle_variant_abi(m: &mut dyn Machine) {
-    dispatch(
+    let v = (m.arg16(0), m.arg16(1), m.arg16(2), m.arg16(3), m.arg16(4));
+    draw_rectangle_variant(m, v.0, v.1, v.2, v.3, v.4);
+}
+
+pub fn draw_rectangle_variant(
+    m: &mut dyn Machine,
+    left: u16,
+    top: u16,
+    right: u16,
+    bottom: u16,
+    flag: u16,
+) {
+    // Raised on the absence of the flag, not its presence.
+    let first = if flag & 0x00FF == 0 {
+        left | 0x8000
+    } else {
+        left
+    };
+    dispatch_values(
         m,
-        &Wrapper {
-            arguments: &[
-                (0, Load::Word(Reg::Ax)),
-                (1, Load::Word(Reg::Bx)),
-                (2, Load::Word(Reg::Cx)),
-                (3, Load::Word(Reg::Dx)),
-            ],
-            raised_unless: Some((4, Reg::Ax, 0x8000)),
-            ..plain(0x38)
-        },
+        0x38,
+        &[
+            (Reg::Ax, first),
+            (Reg::Bx, top),
+            (Reg::Cx, right),
+            (Reg::Dx, bottom),
+        ],
     );
 }
 

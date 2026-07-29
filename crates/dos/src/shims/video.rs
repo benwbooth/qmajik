@@ -481,3 +481,50 @@ pub fn draw_clipped_image_abi(m: &mut dyn Machine) {
     crate::shims::driver::draw_buffer(m, x, y, header, flags);
     m.write16(at + IMAGE_HEIGHT, full_height);
 }
+
+/// Where the drawing window is recorded: near corner, far corner, and a flag.
+const WINDOW_LEFT: u32 = 0x2C7;
+const WINDOW_TOP: u32 = 0x2C9;
+const WINDOW_RIGHT: u32 = 0x2CB;
+const WINDOW_BOTTOM: u32 = 0x2CD;
+const WINDOW_FLAG: u32 = 0x2CF;
+
+/// Original: MAJIK+0x010B5 (0810:10B5), entered by far call.
+///
+/// Set the drawing window: check it, record it, frame it, and go to its origin.
+///
+/// The move afterwards is to nought and nought *in the new window*, which is
+/// the whole reason it is there -- the origin the window just established is
+/// not where the drawing position was, so without the move the next thing drawn
+/// would land relative to the old one.
+///
+/// A refused window changes nothing and leaves the same note the other choosers
+/// leave, so a caller that ignores it keeps drawing in the previous window.
+pub fn set_drawing_window_abi(m: &mut dyn Machine) {
+    let (left, top) = (m.arg16(0), m.arg16(1));
+    let (right, bottom) = (m.arg16(2), m.arg16(3));
+    let flag = m.arg16(4);
+
+    let base = m.image(crate::shims::turbo_c::PROGRAM_DATA);
+    let limits = base + u32::from(m.read16(base + LIMITS_POINTER));
+    let (widest, tallest) = (
+        m.read16(limits + LIMIT_WIDEST),
+        m.read16(limits + LIMIT_TALLEST),
+    );
+
+    if !port::display::window_is_valid(left as i16, top as i16, right, bottom, widest, tallest) {
+        m.write16(base + BAD_STYLE_NOTE, BAD_STYLE);
+        return;
+    }
+    for (offset, value) in [
+        (WINDOW_LEFT, left),
+        (WINDOW_TOP, top),
+        (WINDOW_RIGHT, right),
+        (WINDOW_BOTTOM, bottom),
+        (WINDOW_FLAG, flag),
+    ] {
+        m.write16(base + offset, value);
+    }
+    crate::shims::driver::draw_rectangle_variant(m, left, top, right, bottom, flag);
+    crate::shims::turbo_c::move_to(m, 0, 0);
+}

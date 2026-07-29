@@ -1400,4 +1400,13 @@ pub const PORTED: &[PortedFunction] = &[
         returns: Returns::Regs(&[]),
         pops: 0,
     },
+    PortedFunction {
+        name: "set_drawing_window",
+        image_offset: 0x0_10B5,
+        far: true,
+        instruction_cost: 180,
+        run: video::set_drawing_window_abi,
+        returns: Returns::Regs(&[]),
+        pops: 0,
+    },
 ];

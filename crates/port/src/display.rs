@@ -280,3 +280,53 @@ mod text_setting_tests {
         assert!(!text_settings_are_valid(0, -1));
     }
 }
+
+/// Whether a drawing window is one the driver will accept.
+///
+/// Six checks with three different comparisons, and the mixture is the point.
+/// The near corner must not be negative -- signed, so it has a real lower
+/// bound. The far corner must fit the display -- unsigned, so a negative one is
+/// enormous and refused for that instead. And the far corner must not be before
+/// the near one -- signed again, which is what stops a window being inside out.
+pub fn window_is_valid(
+    left: i16,
+    top: i16,
+    right: u16,
+    bottom: u16,
+    widest: u16,
+    tallest: u16,
+) -> bool {
+    left >= 0
+        && top >= 0
+        && right <= widest
+        && bottom <= tallest
+        && right as i16 >= left
+        && bottom as i16 >= top
+}
+
+#[cfg(test)]
+mod window_tests {
+    use super::*;
+
+    #[test]
+    fn a_window_may_not_be_inside_out() {
+        assert!(window_is_valid(0, 0, 100, 100, 639, 479));
+        assert!(!window_is_valid(100, 0, 50, 100, 639, 479));
+        assert!(!window_is_valid(0, 100, 100, 50, 639, 479));
+    }
+
+    #[test]
+    fn the_near_corner_has_a_lower_bound_and_the_far_one_does_not() {
+        assert!(!window_is_valid(-1, 0, 100, 100, 639, 479));
+        assert!(!window_is_valid(0, -1, 100, 100, 639, 479));
+        // The far corner is compared unsigned against the display, so a
+        // negative there is refused for being huge rather than for being below
+        // nought -- and then never reaches the inside-out test.
+        assert!(!window_is_valid(0, 0, 0xFFFF, 100, 639, 479));
+    }
+
+    #[test]
+    fn a_window_may_be_a_single_point() {
+        assert!(window_is_valid(10, 10, 10, 10, 639, 479));
+    }
+}
