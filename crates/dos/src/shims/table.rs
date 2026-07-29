@@ -1256,4 +1256,13 @@ pub const PORTED: &[PortedFunction] = &[
         returns: Returns::Regs(&[]),
         pops: 0,
     },
+    PortedFunction {
+        name: "set_two_settings",
+        image_offset: 0x0_20A0,
+        far: true,
+        instruction_cost: 331,
+        run: driver::set_two_settings_abi,
+        returns: Returns::Regs(&[]),
+        pops: 0,
+    },
 ];

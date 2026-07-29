@@ -392,3 +392,29 @@ pub fn give_driver_pointer_abi(m: &mut dyn Machine) {
         },
     );
 }
+
+/// Original: MAJIK+0x020A0 (0810:20A0), entered by far call, 17 times.
+///
+/// Set two driver settings, one per dispatch.
+///
+/// The first writes the caller's second argument into one setting and hands
+/// the *other* setting to the driver alongside it -- so the driver is always
+/// told both, whichever one changed. The second writes the first argument and
+/// hands that same value in both halves of AX.
+///
+/// Two dispatches rather than one, so a caller cannot set one without the
+/// other: the pair is the operation.
+pub fn set_two_settings_abi(m: &mut dyn Machine) {
+    let data = m.block_at(m.image(DRIVER_BLOCK));
+    let base = m.bytes_of(data);
+    let (first, second) = (m.arg16(0), m.arg16(1));
+
+    m.write8(base + 0x2B9, second as u8);
+    let paired = m.read8(base + 0x2B8);
+    let both = (u16::from(second as u8) << 8) | u16::from(paired);
+    dispatch_values(m, 0x1E, &[(Reg::Ax, both)]);
+
+    m.write8(base + 0x2BC, first as u8);
+    let doubled = (first & 0x00FF) * 0x0101;
+    dispatch_values(m, 0x20, &[(Reg::Ax, doubled)]);
+}
