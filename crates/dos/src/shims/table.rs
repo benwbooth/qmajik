@@ -1526,4 +1526,13 @@ pub const PORTED: &[PortedFunction] = &[
         returns: Returns::Word,
         pops: 0,
     },
+    PortedFunction {
+        name: "draw_glyph_layers",
+        image_offset: 0x3_85C1,
+        far: true,
+        instruction_cost: 146,
+        run: glyph::draw_glyph_layers_abi,
+        returns: Returns::Word,
+        pops: 0,
+    },
 ];

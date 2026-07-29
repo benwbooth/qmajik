@@ -201,3 +201,103 @@ pub fn choose_rubble_glyph_abi(m: &mut dyn Machine) {
     }
     m.set_reg(Reg::Ax, 0);
 }
+
+/// The glyph table: three layers per kind, each ten bytes, thirty to a kind.
+const KIND_REMAP: u32 = 0x5_1964;
+const LAYER_COLOURS: u32 = 0x5_195E;
+const LAYER_TABLE: u32 = 0x5_1A79;
+const KIND_BYTES: u32 = 0x1E;
+const LAYER_BYTES: u32 = 0x0A;
+const LAYERS: u16 = 3;
+/// Within a layer: whether it is there at all, how wide, how tall, and the bits.
+const LAYER_WIDTH: u32 = 2;
+const LAYER_HEIGHT: u32 = 4;
+const LAYER_BITS: u32 = 6;
+/// The setting that decides whether the layers past the first are drawn -- the
+/// same one the window border bands on.
+const DETAIL: u32 = 0x5_22B1;
+/// Putting a single pixel down.
+const PUT_PIXEL: u32 = 0x0_21EC;
+/// A byte of the bitmap is eight pixels, read from the top bit down.
+const PIXELS_PER_BYTE: i16 = 8;
+const TOP_BIT: u8 = 0x80;
+
+/// Original: MAJIK+0x385C1 (3E35:2371), entered by far call, from 2 sites.
+///
+/// Draw a glyph as up to three one-bit layers, each in its own colour, one over
+/// the other. A layer whose table entry is empty is skipped, and with the
+/// detail setting off only the first is drawn at all.
+///
+/// The bitmap is walked a byte at a time and a byte of zero skips its eight
+/// pixels outright rather than testing them, which is what makes the blank
+/// parts of a glyph cheap. A row ends when the pen reaches the layer's width,
+/// and the bitmap pointer is advanced an extra byte on odd passes -- rows are
+/// stored padded to an even number of bytes.
+///
+/// It draws, so none of its calls can be compared against the original. What
+/// checks it is the aggregate: the ported run lights the same pixels.
+pub fn draw_glyph_layers_abi(m: &mut dyn Machine) {
+    let left = m.arg16(0) as i16;
+    let top = m.arg16(1);
+    let kind = u32::from(m.read8(m.image(KIND_REMAP) + u32::from(m.arg16(2) as u8)));
+
+    let mut row = top;
+    for layer in 0..LAYERS {
+        let entry = m.image(LAYER_TABLE) + kind * KIND_BYTES + u32::from(layer) * LAYER_BYTES;
+        if m.read16(entry) == 0 {
+            continue;
+        }
+        let colour = m.read16(m.image(LAYER_COLOURS) + u32::from(layer) * 2);
+        let width = m.read16(entry + LAYER_WIDTH) as i16;
+        let height = m.read16(entry + LAYER_HEIGHT) as i16;
+        let mut bits = m.bytes_of(m.read_ref(entry + LAYER_BITS));
+
+        let mut pen = left;
+        for _ in 0..height {
+            let mut carry_on = true;
+            let mut pass = 0i16;
+            while carry_on {
+                pass += 1;
+                let byte = m.read8(bits);
+                if byte == 0 {
+                    // Eight blank pixels, skipped without being tested.
+                    bits += 1;
+                    pen += PIXELS_PER_BYTE;
+                    if width + left <= pen {
+                        pen = left;
+                        row = row.wrapping_add(1);
+                        if pass & 1 != 0 {
+                            bits += 1;
+                        }
+                        break;
+                    }
+                    continue;
+                }
+                let mut mask = TOP_BIT;
+                for _ in 0..PIXELS_PER_BYTE {
+                    if m.read8(bits) & mask != 0 {
+                        let target = m.ref_at(m.image(PUT_PIXEL));
+                        m.call_with(target, &[pen as u16, row, colour]);
+                    }
+                    pen += 1;
+                    if width + left <= pen {
+                        pen = left;
+                        row = row.wrapping_add(1);
+                        if pass & 1 != 0 {
+                            bits += 1;
+                        }
+                        carry_on = false;
+                        break;
+                    }
+                    mask >>= 1;
+                }
+                bits += 1;
+            }
+        }
+        row = top;
+        if m.read16(m.image(DETAIL)) == 0 {
+            break;
+        }
+    }
+    m.set_reg(Reg::Ax, 0);
+}
