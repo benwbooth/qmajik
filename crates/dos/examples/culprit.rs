@@ -48,6 +48,63 @@ fn lit(installed: &BTreeSet<&'static str>) -> usize {
         .count()
 }
 
+/// Draw the final screen as text, coarsely, so a message left on it can be read.
+/// The game is in a graphics mode, so anything it says is pixels -- but a
+/// message is still legible at one character per cell.
+fn show(installed: &BTreeSet<&'static str>) {
+    let root = PathBuf::from(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../../original/game/qmajik"
+    ));
+    let exe = std::fs::read(root.join("MAJIK.EXE")).expect("read MAJIK.EXE");
+    let mut machine = dos::Machine::boot(&exe, root).expect("load MAJIK.EXE");
+    machine.port_mode = dos::PortMode::Port;
+    machine.port_filter = Some(installed.clone());
+    let mut ended = String::from("ran out of script");
+    for key in dos::golden::session() {
+        if let Some(key) = key {
+            machine.push_key(key);
+        }
+        match machine.run(1_000_000) {
+            dos::Stop::Budget | dos::Stop::WaitingForKey => {}
+            stop => {
+                ended = format!("{stop} at {}", machine.location());
+                break;
+            }
+        }
+    }
+    let (width, height) = machine.mem.ega.resolution();
+    let pixels = machine.mem.ega.to_indexed(width, height);
+    println!("ended: {ended}");
+    println!("screen {width}x{height}:");
+    // One character per 8x8 cell, which is one character of the game's own font.
+    let (cell_w, cell_h) = (8usize, 8usize);
+    for row in (0..height).step_by(cell_h) {
+        let mut line = String::new();
+        for column in (0..width).step_by(cell_w) {
+            let mut on = 0;
+            for y in row..(row + cell_h).min(height) {
+                for x in column..(column + cell_w).min(width) {
+                    if pixels[y * width + x] != 0 {
+                        on += 1;
+                    }
+                }
+            }
+            line.push(match on {
+                0 => ' ',
+                1..=8 => '.',
+                9..=24 => 'o',
+                25..=48 => 'O',
+                _ => '#',
+            });
+        }
+        if line.trim().is_empty() {
+            continue;
+        }
+        println!("  {}", line.trim_end());
+    }
+}
+
 fn faulty(installed: &BTreeSet<&'static str>) -> bool {
     lit(installed) > MAP_STILL_SHOWING
 }
@@ -67,6 +124,10 @@ fn main() {
                     .expect("no port by that name")
             })
             .collect();
+        if std::env::args().nth(2).is_some_and(|f| f == "show") {
+            show(&set);
+            return;
+        }
         let pixels = lit(&set);
         println!(
             "{named}: {pixels} pixels -- {}",

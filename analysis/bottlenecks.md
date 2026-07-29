@@ -333,3 +333,28 @@ reaching an error or quit path. **Find what prints before the exit.** The screen
 at that point holds 2236 lit pixels, which is very likely a message; reading it
 would probably name the fault outright, and no more hypotheses should be tried
 before that is done.
+
+### What is on screen when it exits: an empty frame
+
+`cargo run -p dos --release --example culprit draw_map_square show` renders the
+final screen as one character per 8x8 cell. It is **an empty window border and
+nothing else**, and the machine reports `program exited with code 0`.
+
+No message, so nothing to read -- but the shape says a great deal. A frame with
+nothing in it is a menu whose contents were never drawn, and a clean exit means
+the game chose to quit. So with this port alone the opening menu renders blank,
+the scripted keys land on whatever item that leaves selected, and one of them is
+Quit. The port is not crashing the game; it is making the game unreadable and the
+script then walks it into quitting.
+
+That also means the earlier readings of 2236 and 3316 pixels are **not measures of
+this port's drawing at all** -- they are the height of a menu frame at the moment
+the game gave up, reached before any map was ever drawn. Comparing them to 52511
+was comparing two unrelated states.
+
+Which raises the question that should have come first: **is a single-port run a
+fair test?** Each port ought to be independently equivalent to the original, so in
+principle yes. But every one of these ports was written, and checked, with the
+whole set installed. If they are only correct together, that is worth knowing
+plainly, and it is the difference between a port that is finished and a port that
+merely passes.
