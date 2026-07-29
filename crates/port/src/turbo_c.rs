@@ -426,3 +426,23 @@ pub fn copy_bytes_abi(m: &mut dyn Machine) {
     }
     m.set_reg(Reg::Cx, 0);
 }
+
+/// Original: MAJIK+0x0033C (0810:033C), entered by near call, from 2 sites.
+///
+/// Copy a block of bytes, destination first.
+///
+/// The third copy in this program and the third argument order: this one takes
+/// destination, source, count on the stack, where one takes its count in CX
+/// and another takes source first. They are separate routines that happen to do
+/// the same thing, and treating any two as the same would swap a copy.
+///
+/// The caller removes the arguments here, unlike the other two.
+pub fn copy_block_abi(m: &mut dyn Machine) {
+    let count = u32::from(m.arg16(4));
+    if let (Some(to), Some(from)) = (m.pointer_arg(0), m.pointer_arg(2)) {
+        for i in 0..count {
+            let byte = m.read8(from + i);
+            m.write8(to + i, byte);
+        }
+    }
+}

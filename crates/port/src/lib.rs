@@ -943,4 +943,13 @@ pub const PORTED: &[PortedFunction] = &[
         returns: Returns::Word,
         pops: 10,
     },
+    PortedFunction {
+        name: "copy_block",
+        image_offset: 0x0_033C,
+        far: false,
+        instruction_cost: 19,
+        run: turbo_c::copy_block_abi,
+        returns: Returns::Regs(&[]),
+        pops: 0,
+    },
 ];
