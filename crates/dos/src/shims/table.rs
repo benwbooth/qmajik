@@ -1625,4 +1625,13 @@ pub const PORTED: &[PortedFunction] = &[
         returns: Returns::Word,
         pops: 0,
     },
+    PortedFunction {
+        name: "fill_view_window",
+        image_offset: 0x1_29B6,
+        far: true,
+        instruction_cost: 2341,
+        run: map::fill_view_window_abi,
+        returns: Returns::Word,
+        pops: 0,
+    },
 ];

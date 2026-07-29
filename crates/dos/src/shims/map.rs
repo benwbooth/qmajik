@@ -840,3 +840,64 @@ pub fn place_on_map_abi(m: &mut dyn Machine) {
     );
     m.set_reg(Reg::Ax, 0);
 }
+
+/// The corner of the map the view is showing.
+const VIEW_TOP: u32 = 0x4_0684;
+const VIEW_LEFT: u32 = 0x4_0686;
+/// The terrain the view is filled from: a hundred bytes a row, two to a square,
+/// of which only the first is read.
+const TERRAIN_TABLE: u32 = 0x4_06AB;
+const TERRAIN_ROW_BYTES: u16 = 0x64;
+const SQUARE_BYTES: u16 = 2;
+/// The buffer the view is built in: forty bytes a row, two to a square.
+const VIEW_BUFFER: u32 = 0x4_B006;
+const VIEW_ROW_BYTES: u16 = 0x28;
+/// How tall the view is, and the last row and column the map has.
+const VIEW_ROWS: u16 = 0x18;
+const LAST_MAP_ROW: i16 = 0x63;
+const LAST_MAP_COLUMN: i16 = 0x31;
+/// Shown where the map does not reach.
+const OFF_MAP: u16 = 0x20;
+/// The style that skips building a view at all.
+const VIEW_STYLE: u32 = 0x5_22B1;
+const STYLE_WITHOUT_VIEW: u16 = 2;
+
+/// Original: MAJIK+0x129B6 (1A8B:0206), entered by far call, from 3 sites, leaf.
+///
+/// Fill the view buffer from the map, one column at a time.
+///
+/// Anywhere the view reaches past the edge of the map gets a space rather than
+/// being left alone, so the buffer never shows what was in it last. Only the first
+/// byte of each square's pair is read, and it is widened to a word on the way in --
+/// the view holds words where the map holds pairs.
+///
+/// One style skips the whole thing, leaving the buffer as it was, which is why the
+/// setting has to be checked before anything is written and not after.
+pub fn fill_view_window_abi(m: &mut dyn Machine) {
+    if m.read16(m.image(VIEW_STYLE)) == STYLE_WITHOUT_VIEW {
+        return m.set_reg(Reg::Ax, 0);
+    }
+    let columns = m.arg16(0) as i16;
+    let terrain = m.read_ref(m.image(TERRAIN_TABLE));
+
+    for column in 0..columns {
+        for row in 0..VIEW_ROWS as i16 {
+            let on_map_row = m.read16(m.image(VIEW_TOP)) as i16 + row;
+            let on_map_column = m.read16(m.image(VIEW_LEFT)) as i16 + column;
+            let into = m.image(VIEW_BUFFER)
+                + u32::from((row as u16).wrapping_mul(VIEW_ROW_BYTES))
+                + u32::from((column as u16).wrapping_mul(SQUARE_BYTES));
+
+            if on_map_row > LAST_MAP_ROW || on_map_column > LAST_MAP_COLUMN {
+                m.write16(into, OFF_MAP);
+                continue;
+            }
+            let from = m.bytes_of(terrain)
+                + u32::from((on_map_row as u16).wrapping_mul(TERRAIN_ROW_BYTES))
+                + u32::from((on_map_column as u16).wrapping_mul(SQUARE_BYTES));
+            let square = u16::from(m.read8(from));
+            m.write16(into, square);
+        }
+    }
+    m.set_reg(Reg::Ax, 0);
+}
