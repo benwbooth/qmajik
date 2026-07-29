@@ -255,3 +255,74 @@ fn call_at(m: &mut dyn Machine, at: u32, arguments: &[u16]) -> u16 {
     let target = m.ref_at(m.image(at));
     m.call_with(target, arguments)
 }
+
+/// The formatter every printing routine funnels into, and the writer this one
+/// hands it. The writer lives six bytes into this function's own code segment,
+/// which is what `push cs; push 6` names -- so it is addressed as an offset
+/// within the paragraph the function starts in, not as a load-image offset.
+const FORMATTER: u32 = 0x3_DFC1;
+const WRITER_BLOCK: u32 = 0x3_F4A0;
+const WRITER_OFFSET: u16 = 6;
+/// Where the varargs begin: past the destination and the format, both of which
+/// are far pointers.
+const FIRST_VARARG: u16 = 4;
+
+/// WITHDRAWN -- wrong, and not installed. See the table: it has no entry.
+///
+/// Two things here are wrong and the harness caught both. The formatter *does*
+/// remove the arguments -- the port's stack pointer ends sixteen bytes low, so
+/// [`Machine::call_leaving_arguments`] is the wrong call for it and the missing
+/// `add sp` must be accounted for some other way. And whatever is handed to it
+/// as a writer is not right: the original produced "vga" where this produced
+/// "%s", so the format string was copied out rather than formatted, and the
+/// port returned into nowhere.
+///
+/// It also stopped the session dead -- 267 compared calls against 25,500 --
+/// which is what a wrong printf does to a program. Left here because the decode
+/// of the argument list is sound and worth keeping; the two mistakes are in how
+/// it is called, not in what it passes.
+///
+/// Original: MAJIK+0x3F4E3 (475A:0043), entered by far call, from 40 sites.
+///
+/// Format into a string.
+///
+/// The destination is emptied first, so a format that writes nothing leaves an
+/// empty string rather than whatever was there. Then the formatter is handed
+/// four things: where the remaining arguments start, the format, the
+/// destination *by reference*, and a routine to write one character with.
+///
+/// The destination goes by reference because the formatter advances it as it
+/// writes; the argument list is not built anywhere, it is simply the address of
+/// the first argument this function did not name. Both are addresses into this
+/// frame, which is why they are taken before anything is pushed.
+///
+/// The formatter removes the arguments itself rather than leaving that to its
+/// caller, which is why nothing here adjusts the stack afterwards.
+pub fn format_into_string_abi(m: &mut dyn Machine) {
+    let destination = m.ref_arg(0);
+    let empty = m.bytes_of(destination);
+    m.write8(empty, 0);
+
+    // Before pushing: pushing moves what these are measured from.
+    let destination_slot = m.argument_address(0);
+    let varargs = m.argument_address(FIRST_VARARG);
+    let frame = (destination_slot.raw() >> 16) as u16;
+    let format_low = m.arg16(2);
+    let format_high = m.arg16(3);
+    let writer = m.ref_within(WRITER_BLOCK, WRITER_OFFSET);
+
+    let target = m.ref_at(m.image(FORMATTER));
+    m.call_leaving_arguments(
+        target,
+        &[
+            varargs.raw() as u16,
+            frame,
+            format_low,
+            format_high,
+            destination_slot.raw() as u16,
+            frame,
+            WRITER_OFFSET,
+            (writer.raw() >> 16) as u16,
+        ],
+    );
+}

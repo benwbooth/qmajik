@@ -244,6 +244,23 @@ pub trait Machine {
     /// with the original that way.
     fn call_with(&mut self, target: Ref, arguments: &[u16]) -> u16;
 
+    /// Call what a pointer names, leaving the arguments for it to remove.
+    ///
+    /// Some of the runtime's own routines clean up their caller's arguments
+    /// instead of the other way round; a caller of one of those pushes and then
+    /// does nothing. Using [`Machine::call_with`] for one would move the stack
+    /// pointer twice.
+    fn call_leaving_arguments(&mut self, target: Ref, arguments: &[u16]) -> u16;
+
+    /// Where an argument sits, rather than what it holds.
+    ///
+    /// Needed by the handful of functions that pass a pointer into their own
+    /// frame: an argument taken by reference so a callee can advance it, or a
+    /// list of further arguments, which is simply the address of the first one
+    /// not named. Take these before pushing anything, since pushing moves the
+    /// stack pointer this is measured from.
+    fn argument_address(&self, index: u16) -> Ref;
+
     /// Somewhere to build a temporary, valid until the port returns.
     ///
     /// The originals build these on their own stack, below the frame, where the

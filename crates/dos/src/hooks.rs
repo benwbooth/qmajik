@@ -337,6 +337,25 @@ impl PortMachine for PortView<'_> {
         self.machine.cpu.gpr[0]
     }
 
+    fn call_leaving_arguments(&mut self, target: Ref, arguments: &[u16]) -> u16 {
+        for value in arguments.iter().rev() {
+            let sp = self.machine.cpu.gpr[4].wrapping_sub(2);
+            self.machine.cpu.gpr[4] = sp;
+            let at = x86::linear(self.machine.cpu.seg[2], sp);
+            self.machine.mem.write16(at, *value);
+        }
+        let (segment, offset) = split_ref(target);
+        self.machine.call_far(segment, offset);
+        // Deliberately no adjustment: the callee has already made it.
+        self.machine.cpu.gpr[0]
+    }
+
+    fn argument_address(&self, index: u16) -> Ref {
+        let stacked = if self.far { 4 } else { 2 };
+        let at = self.machine.cpu.gpr[4].wrapping_add(stacked + index * 2);
+        pack_ref(self.machine.cpu.seg[2], at)
+    }
+
     fn scratch(&mut self, bytes: u16) -> Ref {
         // Far enough below the stack pointer that nothing the call itself
         // pushes can reach it, and inside the region the comparison treats as
