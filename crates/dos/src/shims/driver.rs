@@ -323,13 +323,13 @@ pub fn draw_buffer_abi(m: &mut dyn Machine) {
 /// AX and the second into the low, so the pair arrives as one word with the
 /// arguments in the order they were written and not the order they were passed.
 pub fn driver_two_bytes_abi(m: &mut dyn Machine) {
-    dispatch(
-        m,
-        &Wrapper {
-            arguments: &[(0, Load::HighByte(Reg::Ax)), (1, Load::LowByte(Reg::Ax))],
-            ..plain(0x2A)
-        },
-    );
+    let (high, low) = (m.arg16(0), m.arg16(1));
+    driver_two_bytes(m, high, low);
+}
+
+pub fn driver_two_bytes(m: &mut dyn Machine, high: u16, low: u16) {
+    let packed = ((high & 0x00FF) << 8) | (low & 0x00FF);
+    dispatch_values(m, 0x2A, &[(Reg::Ax, packed)]);
 }
 
 /// Original: MAJIK+0x01FB3 (0810:1FB3), entered by far call, 3 times.

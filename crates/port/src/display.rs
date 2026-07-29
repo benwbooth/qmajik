@@ -251,3 +251,32 @@ mod extent_tests {
         assert_eq!(a.height, 0);
     }
 }
+
+/// The highest text setting, on a range that is checked *signed*.
+pub const LAST_TEXT_SETTING: i16 = 2;
+
+/// Whether a pair of text settings are both in range.
+///
+/// Checked signed, unlike the style and fill ranges, so this one has a lower
+/// bound that can actually be crossed: a negative setting is rejected for being
+/// negative rather than for being enormous. The three range checks in this
+/// program are not the same check with different numbers.
+pub fn text_settings_are_valid(first: i16, second: i16) -> bool {
+    (0..=LAST_TEXT_SETTING).contains(&first) && (0..=LAST_TEXT_SETTING).contains(&second)
+}
+
+#[cfg(test)]
+mod text_setting_tests {
+    use super::*;
+
+    #[test]
+    fn this_range_is_signed_where_the_others_are_not() {
+        assert!(text_settings_are_valid(0, 2));
+        assert!(!text_settings_are_valid(3, 0));
+        // A negative is rejected as negative. The unsigned checks would see
+        // this as far too large -- same answer, different reason, and the
+        // difference shows on any value that is negative but small.
+        assert!(!text_settings_are_valid(-1, 0));
+        assert!(!text_settings_are_valid(0, -1));
+    }
+}

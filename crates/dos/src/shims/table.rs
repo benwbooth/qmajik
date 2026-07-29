@@ -1364,4 +1364,13 @@ pub const PORTED: &[PortedFunction] = &[
         returns: Returns::Regs(&[]),
         pops: 0,
     },
+    PortedFunction {
+        name: "choose_text_placement",
+        image_offset: 0x0_17AB,
+        far: true,
+        instruction_cost: 56,
+        run: video::choose_text_placement_abi,
+        returns: Returns::Regs(&[]),
+        pops: 0,
+    },
 ];

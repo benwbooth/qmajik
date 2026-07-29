@@ -359,3 +359,29 @@ pub fn draw_rectangle_if_it_fits_abi(m: &mut dyn Machine) {
     let base = m.image(crate::shims::turbo_c::PROGRAM_DATA);
     m.write16(base + CLEARED_ON_EVERY_CALL, 0);
 }
+
+/// Where the two text settings are recorded.
+const TEXT_SETTING_FIRST: u32 = 0x2FA;
+const TEXT_SETTING_SECOND: u32 = 0x2FC;
+
+/// Original: MAJIK+0x017AB (0810:17AB), entered by far call, from 6 sites.
+///
+/// Choose how text is placed.
+///
+/// Refused with a note like the other choosers, but the range is checked signed
+/// where theirs are unsigned -- so this one has a lower bound that can actually
+/// be crossed. A negative setting is rejected for being negative rather than
+/// for being enormous.
+pub fn choose_text_placement_abi(m: &mut dyn Machine) {
+    let first = m.arg16(0);
+    let second = m.arg16(1);
+    let base = m.image(crate::shims::turbo_c::PROGRAM_DATA);
+
+    if !port::display::text_settings_are_valid(first as i16, second as i16) {
+        m.write16(base + BAD_STYLE_NOTE, BAD_STYLE);
+        return;
+    }
+    m.write16(base + TEXT_SETTING_FIRST, first);
+    m.write16(base + TEXT_SETTING_SECOND, second);
+    crate::shims::driver::driver_two_bytes(m, first, second);
+}
