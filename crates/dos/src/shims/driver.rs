@@ -459,18 +459,20 @@ pub fn set_two_settings(m: &mut dyn Machine, first: u16, second: u16) {
 /// itself cannot use the whole word, and a position beyond thirty-two thousand
 /// would be read as the flag.
 pub fn draw_flagged_rectangle_abi(m: &mut dyn Machine) {
-    dispatch(
+    let v = (m.arg16(0), m.arg16(1), m.arg16(2), m.arg16(3));
+    draw_flagged_rectangle(m, v.0, v.1, v.2, v.3);
+}
+
+pub fn draw_flagged_rectangle(m: &mut dyn Machine, left: u16, right: u16, top: u16, bottom: u16) {
+    dispatch_values(
         m,
-        &Wrapper {
-            arguments: &[
-                (0, Load::Word(Reg::Ax)),
-                (1, Load::Word(Reg::Bx)),
-                (2, Load::Word(Reg::Cx)),
-                (3, Load::Word(Reg::Dx)),
-            ],
-            raised: Some((Reg::Ax, 0x8000)),
-            ..plain(0x24)
-        },
+        0x24,
+        &[
+            (Reg::Ax, left | 0x8000),
+            (Reg::Bx, right),
+            (Reg::Cx, top),
+            (Reg::Dx, bottom),
+        ],
     );
 }
 

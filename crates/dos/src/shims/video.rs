@@ -330,3 +330,32 @@ pub fn choose_fill_abi(m: &mut dyn Machine) {
     m.write16(base + CHOSEN_FILL_VARIANT, variant);
     crate::shims::driver::draw_recorded(m, fill, argument, variant);
 }
+
+/// Where the driver's size limits are found, and a word cleared on every call.
+const LIMITS_POINTER: u32 = 0x292;
+const LIMIT_WIDEST: u32 = 2;
+const LIMIT_TALLEST: u32 = 4;
+const CLEARED_ON_EVERY_CALL: u32 = 0x2F8;
+
+/// Original: MAJIK+0x019B0 (0810:19B0), entered by far call, from 5 sites.
+///
+/// Draw a rectangle if it fits, and clear a word either way.
+///
+/// The clearing happens on both paths, so it is not a record of having drawn --
+/// whatever it means, a refused rectangle clears it as thoroughly as a drawn
+/// one. Only the drawing is conditional.
+pub fn draw_rectangle_if_it_fits_abi(m: &mut dyn Machine) {
+    let base = m.image(crate::shims::turbo_c::PROGRAM_DATA);
+    let limits = base + u32::from(m.read16(base + LIMITS_POINTER));
+    let (widest, tallest) = (
+        m.read16(limits + LIMIT_WIDEST),
+        m.read16(limits + LIMIT_TALLEST),
+    );
+    let (left, right, top, bottom) = (m.arg16(0), m.arg16(1), m.arg16(2), m.arg16(3));
+
+    if port::display::rectangle_within(left, right, top, bottom, widest, tallest) {
+        crate::shims::driver::draw_flagged_rectangle(m, left, right, top, bottom);
+    }
+    let base = m.image(crate::shims::turbo_c::PROGRAM_DATA);
+    m.write16(base + CLEARED_ON_EVERY_CALL, 0);
+}

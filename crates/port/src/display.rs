@@ -165,3 +165,37 @@ mod fill_tests {
         assert!(!fill_is_valid(0, 4));
     }
 }
+
+/// Whether a rectangle fits inside the driver's limits.
+///
+/// The four arguments are two horizontal coordinates and then two vertical
+/// ones, not two corners: the original tests the first pair against one limit
+/// and the second pair against the other. Reading them as points would compare
+/// a vertical coordinate against a horizontal bound.
+///
+/// Compared unsigned and only against the upper bound -- there is no lower one,
+/// so a coordinate that would be negative is simply enormous and refused.
+pub fn rectangle_within(
+    left: u16,
+    right: u16,
+    top: u16,
+    bottom: u16,
+    widest: u16,
+    tallest: u16,
+) -> bool {
+    left <= widest && right <= widest && top <= tallest && bottom <= tallest
+}
+
+#[cfg(test)]
+mod rectangle_tests {
+    use super::*;
+
+    #[test]
+    fn both_of_each_pair_are_tested_against_their_own_limit() {
+        assert!(rectangle_within(0, 639, 0, 479, 639, 479));
+        assert!(!rectangle_within(0, 640, 0, 479, 639, 479));
+        assert!(!rectangle_within(0, 639, 0, 480, 639, 479));
+        // A vertical coordinate against the horizontal bound would pass here.
+        assert!(!rectangle_within(0, 639, 0, 600, 639, 479));
+    }
+}

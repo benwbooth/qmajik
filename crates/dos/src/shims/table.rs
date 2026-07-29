@@ -1337,4 +1337,13 @@ pub const PORTED: &[PortedFunction] = &[
         returns: Returns::Regs(&[]),
         pops: 0,
     },
+    PortedFunction {
+        name: "draw_rectangle_if_it_fits",
+        image_offset: 0x0_19B0,
+        far: true,
+        instruction_cost: 129,
+        run: video::draw_rectangle_if_it_fits_abi,
+        returns: Returns::Regs(&[]),
+        pops: 0,
+    },
 ];
