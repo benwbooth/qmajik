@@ -1382,4 +1382,13 @@ pub const PORTED: &[PortedFunction] = &[
         returns: Returns::Regs(&[]),
         pops: 0,
     },
+    PortedFunction {
+        name: "draw_rectangle_outline",
+        image_offset: 0x0_133E,
+        far: true,
+        instruction_cost: 5674,
+        run: driver::draw_rectangle_outline_abi,
+        returns: Returns::Regs(&[]),
+        pops: 0,
+    },
 ];

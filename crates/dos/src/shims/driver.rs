@@ -228,18 +228,32 @@ pub fn draw_point_with_byte_abi(m: &mut dyn Machine) {
 ///
 /// Operation twelve, with two points -- a line.
 pub fn draw_line_abi(m: &mut dyn Machine) {
-    dispatch(
+    let v = (m.arg16(0), m.arg16(1), m.arg16(2), m.arg16(3));
+    draw_line(m, v.0, v.1, v.2, v.3);
+}
+
+pub fn draw_line(m: &mut dyn Machine, x1: u16, y1: u16, x2: u16, y2: u16) {
+    dispatch_values(
         m,
-        &Wrapper {
-            arguments: &[
-                (0, Load::Word(Reg::Ax)),
-                (1, Load::Word(Reg::Bx)),
-                (2, Load::Word(Reg::Cx)),
-                (3, Load::Word(Reg::Dx)),
-            ],
-            ..plain(0x0C)
-        },
+        0x0C,
+        &[(Reg::Ax, x1), (Reg::Bx, y1), (Reg::Cx, x2), (Reg::Dx, y2)],
     );
+}
+
+/// Original: MAJIK+0x0133E (0810:133E), entered by far call, 24 times.
+///
+/// Draw a rectangle as four lines: top, right, bottom, left.
+///
+/// An outline and not a fill, and the corners are drawn twice -- each line ends
+/// where the next begins. With a solid style that is invisible; with a pattern
+/// or an inverting mode it is not, because the corner pixels get the operation
+/// applied to them twice.
+pub fn draw_rectangle_outline_abi(m: &mut dyn Machine) {
+    let (left, top, right, bottom) = (m.arg16(0), m.arg16(1), m.arg16(2), m.arg16(3));
+    draw_line(m, left, top, right, top);
+    draw_line(m, right, top, right, bottom);
+    draw_line(m, right, bottom, left, bottom);
+    draw_line(m, left, bottom, left, top);
 }
 
 /// Original: MAJIK+0x01D24 (0810:1D24), entered by far call, 6 times.
