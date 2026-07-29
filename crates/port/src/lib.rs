@@ -961,4 +961,13 @@ pub const PORTED: &[PortedFunction] = &[
         returns: Returns::Regs(&[Reg::Cx]),
         pops: 0,
     },
+    PortedFunction {
+        name: "read_data_file",
+        image_offset: 0x0_0303,
+        far: false,
+        instruction_cost: 20,
+        run: dos::read_data_file_abi,
+        returns: Returns::Word,
+        pops: 8,
+    },
 ];

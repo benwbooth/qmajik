@@ -219,6 +219,13 @@ pub trait Machine {
     /// not. Handles one and two are the console.
     fn dos_write(&mut self, handle: u16, from: u32, count: u16);
 
+    /// Move a file's position, from the start, the current place, or the end.
+    fn dos_seek(&mut self, handle: u16, offset: i32, whence: u8);
+
+    /// Read from a file into memory. A short read is the end of the file and
+    /// not a failure; the count is what says so.
+    fn dos_read(&mut self, handle: u16, into: u32, want: u16);
+
     /// Close an open handle.
     fn dos_close(&mut self, handle: u16);
 

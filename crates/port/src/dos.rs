@@ -4,12 +4,18 @@
 //! which is what lets them outlive the interpreter: when the emulated machine
 //! goes away a write is still a write.
 
-use crate::machine::{Machine, Reg};
+use crate::machine::{Flag, Machine, Reg};
 
 /// Where the runtime keeps the handle it opened, as an offset within whatever
 /// data the caller had addressable. The original does not load a segment of its
 /// own here, so this is read relative to the caller exactly as it is there.
 const DATA_HANDLE: u32 = 0x40B;
+
+/// Where the runtime records that a read failed, and what it records.
+const FAILURE_NOTE: u32 = 0x2AE;
+const READ_FAILED: u16 = 0xFFF4;
+/// Seek from the start of the file.
+const FROM_START: u8 = 0;
 
 /// The standard error handle, which the original writes to as a bare 2.
 const STANDARD_ERROR: u16 = 2;
@@ -119,4 +125,41 @@ pub fn read_key_abi(m: &mut dyn Machine) {
         (key >> 8).wrapping_add(EXTENDED_KEY_BASE)
     };
     m.set_reg(Reg::Ax, decoded);
+}
+
+/// Original: MAJIK+0x00303 (0810:0303), entered by near call, from 2 sites.
+///
+/// Read a stretch of the data file, from a given place.
+///
+/// Answers nought for success and one for failure, which is the opposite way
+/// round from most of this program. On failure it *closes the file* and leaves
+/// a note behind -- so a caller that ignores the answer and tries again will
+/// be reading from a handle that is no longer open, and the second failure will
+/// look like the first.
+///
+/// A short read is not a failure here. The count is not checked at all, so
+/// reading past the end succeeds quietly with less than was asked for.
+pub fn read_data_file_abi(m: &mut dyn Machine) {
+    let handle = m.read16(m.data() + DATA_HANDLE);
+    let offset = i32::from(m.arg16(3));
+    let count = m.arg16(2);
+
+    m.dos_seek(handle, offset, FROM_START);
+    let failed = if m.flag(Flag::Carry) {
+        true
+    } else {
+        let into = m.pointer_arg(0).unwrap_or(0);
+        m.dos_read(handle, into, count);
+        m.flag(Flag::Carry)
+    };
+
+    if failed {
+        m.set_reg(Reg::Ax, (m.reg(Reg::Ax) & 0x00FF) | (CLOSE_REQUEST << 8));
+        m.dos_close(handle);
+        let note = m.data() + FAILURE_NOTE;
+        m.write16(note, READ_FAILED);
+        m.set_reg(Reg::Ax, 1);
+    } else {
+        m.set_reg(Reg::Ax, 0);
+    }
 }

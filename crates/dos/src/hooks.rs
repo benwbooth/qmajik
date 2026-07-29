@@ -300,6 +300,12 @@ impl port::Machine for PortView<'_> {
     fn dos_write(&mut self, handle: u16, from: u32, count: u16) {
         self.machine.dos_write(handle, from, count);
     }
+    fn dos_seek(&mut self, handle: u16, offset: i32, whence: u8) {
+        self.machine.dos_seek(handle, offset, whence);
+    }
+    fn dos_read(&mut self, handle: u16, into: u32, want: u16) {
+        self.machine.dos_read(handle, into, want);
+    }
     fn dos_close(&mut self, handle: u16) {
         self.machine.dos_close(handle);
     }

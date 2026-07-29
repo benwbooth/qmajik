@@ -394,6 +394,50 @@ impl Machine {
 
     /// Close a handle. On success DOS leaves AX as it found it, so this does
     /// too -- the caller sees whatever the request left there.
+    /// Move a file's position. Answers where it ended up.
+    pub fn perform_seek(&mut self, handle: u16, offset: i32, whence: u8) -> Result<u32, u16> {
+        let file = self.dos.file_mut(handle)?;
+        let base = match whence {
+            0 => 0i64,
+            1 => file.position as i64,
+            _ => file.data.len() as i64,
+        };
+        let at = (base + offset as i64).clamp(0, file.data.len() as i64) as usize;
+        file.position = at;
+        Ok(at as u32)
+    }
+
+    /// Read from a file into memory. Answers how many bytes arrived, which is
+    /// short of what was asked for at the end of the file and is not an error.
+    pub fn perform_read(&mut self, handle: u16, into: u32, want: u16) -> Result<u16, u16> {
+        let file = self.dos.file_mut(handle)?;
+        let start = file.position.min(file.data.len());
+        let end = (start + want as usize).min(file.data.len());
+        let chunk = file.data[start..end].to_vec();
+        file.position = end;
+        self.mem.write_bytes(into, &chunk);
+        Ok(chunk.len() as u16)
+    }
+
+    pub fn dos_seek(&mut self, handle: u16, offset: i32, whence: u8) {
+        match self.perform_seek(handle, offset, whence) {
+            Ok(at) => {
+                self.cpu.flags &= !x86::CF;
+                self.set_ax(at as u16);
+                self.cpu.gpr[x86_reg::DX] = (at >> 16) as u16;
+            }
+            Err(code) => {
+                self.cpu.flags |= x86::CF;
+                self.set_ax(code);
+            }
+        }
+    }
+
+    pub fn dos_read(&mut self, handle: u16, into: u32, want: u16) {
+        let outcome = self.perform_read(handle, into, want);
+        self.set_direct_result(outcome);
+    }
+
     pub fn dos_close(&mut self, handle: u16) {
         match self.dos.close(handle) {
             Ok(()) => self.cpu.flags &= !x86::CF,
