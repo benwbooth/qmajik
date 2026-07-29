@@ -226,6 +226,15 @@ pub trait Machine {
     /// What the driver left in its buffer register pair.
     fn buffer(&self) -> Ref;
 
+    /// Somewhere to build a temporary, valid until the port returns.
+    ///
+    /// The originals build these on their own stack, below the frame, where the
+    /// space is dead the moment they return -- which is exactly why the
+    /// comparison already ignores it. A port that needs to hand a buffer to the
+    /// driver gets the same kind of space rather than pretending it does not
+    /// need one.
+    fn scratch(&mut self, bytes: u16) -> Ref;
+
     /// A reference to the start of the block whose number is stored at `at`.
     ///
     /// For the few places that keep a bare block number rather than a whole

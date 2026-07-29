@@ -1409,4 +1409,13 @@ pub const PORTED: &[PortedFunction] = &[
         returns: Returns::Regs(&[]),
         pops: 0,
     },
+    PortedFunction {
+        name: "install_palette",
+        image_offset: 0x0_1586,
+        far: true,
+        instruction_cost: 301,
+        run: video::install_palette_abi,
+        returns: Returns::Regs(&[]),
+        pops: 0,
+    },
 ];

@@ -528,3 +528,63 @@ pub fn set_drawing_window_abi(m: &mut dyn Machine) {
     crate::shims::driver::draw_rectangle_variant(m, left, top, right, bottom, flag);
     crate::shims::turbo_c::move_to(m, 0, 0);
 }
+
+/// The palette as the driver is given it: a length byte, sixteen entries, and a
+/// trailing byte taken from elsewhere.
+const PALETTE_WITH_LENGTH: u32 = 0x2E3;
+const PALETTE_BLOCK_BYTES: u32 = 0x11;
+const PALETTE_TRAILER: u32 = 0x2C3;
+/// Whether a palette may be installed at all.
+const PALETTE_ENABLED: u32 = 0x2C1;
+/// The most entries that will be taken, however many are offered.
+const MOST_PALETTE_ENTRIES: u8 = 0x10;
+
+/// Original: MAJIK+0x01586 (0810:1586), entered by far call.
+///
+/// Install a palette.
+///
+/// Entries are copied only if they are *positive* -- the test is signed against
+/// all-ones -- so an entry with its top bit set leaves the existing colour in
+/// place. That is how a caller says "leave this one alone" without a separate
+/// mechanism, and it means a palette is a set of changes rather than a
+/// replacement.
+///
+/// More entries than sixteen are silently ignored rather than refused, and a
+/// palette whose first entry is the leave-alone marker also skips resetting the
+/// chosen colour -- two different meanings for the same byte, depending where
+/// it sits.
+pub fn install_palette_abi(m: &mut dyn Machine) {
+    let palette = m.ref_arg(0);
+    let base = m.image(crate::shims::turbo_c::PROGRAM_DATA);
+    if m.read16(base + PALETTE_ENABLED) == 0 {
+        return;
+    }
+
+    const LEAVE_ALONE: u8 = 0xFF;
+    let at = m.bytes_of(palette);
+    let count = m.read8(at).min(MOST_PALETTE_ENTRIES);
+    for i in 0..u32::from(count) {
+        let entry = m.read8(at + 1 + i);
+        if entry as i8 > -1 {
+            m.write8(base + PALETTE + i, entry);
+        }
+    }
+    if m.read8(at + 1) != LEAVE_ALONE {
+        m.write8(base + CHOSEN_COLOUR, 0);
+    }
+
+    // The driver is handed a copy with a different trailing byte, so the
+    // palette it sees is not the one that was recorded.
+    let buffer = m.scratch(PALETTE_BLOCK_BYTES as u16 + 1);
+    let into = m.bytes_of(buffer);
+    for i in 0..PALETTE_BLOCK_BYTES {
+        let byte = m.read8(base + PALETTE_WITH_LENGTH + i);
+        m.write8(into + i, byte);
+    }
+    let trailer = m.read8(base + PALETTE_TRAILER);
+    m.write8(into + PALETTE_BLOCK_BYTES, trailer);
+
+    let stepped = m.ref_plus(buffer, 1);
+    m.set_buffer(stepped);
+    crate::shims::driver::dispatch_values(m, 0x1C, &[]);
+}

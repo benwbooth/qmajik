@@ -321,6 +321,16 @@ impl PortMachine for PortView<'_> {
     fn buffer(&self) -> Ref {
         pack_ref(self.machine.cpu.seg[0], self.machine.cpu.gpr[3])
     }
+    fn scratch(&mut self, bytes: u16) -> Ref {
+        // Far enough below the stack pointer that nothing the call itself
+        // pushes can reach it, and inside the region the comparison treats as
+        // dead.
+        const CLEARANCE: u16 = 256;
+        let at = self.machine.cpu.gpr[4]
+            .wrapping_sub(CLEARANCE)
+            .wrapping_sub(bytes);
+        pack_ref(self.machine.cpu.seg[2], at)
+    }
     fn block_at(&self, at: u32) -> Ref {
         pack_ref(self.machine.mem.read16(at), 0)
     }
