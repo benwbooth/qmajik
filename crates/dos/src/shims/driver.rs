@@ -56,6 +56,10 @@ pub struct Wrapper {
     pub fixed: Option<(Reg, u16)>,
     /// Bits set in a register before dispatch, on top of whatever was loaded.
     pub raised: Option<(Reg, u16)>,
+    /// Bits set only when the named argument is nought -- so the flag means
+    /// "the caller did not ask for the other thing" rather than "the caller
+    /// asked for this".
+    pub raised_unless: Option<(u16, Reg, u16)>,
     /// Driver settings written from the low byte of a register.
     pub stores: &'static [(u32, Reg)],
     /// Where the answer comes from, when it is not whatever the driver left in
@@ -75,6 +79,7 @@ pub const fn plain(operation: u16) -> Wrapper {
         reads_setting: None,
         fixed: None,
         raised: None,
+        raised_unless: None,
         stores: &[],
         answers_with: None,
         answers_with_buffer: false,
@@ -146,6 +151,12 @@ pub fn dispatch(m: &mut dyn Machine, wrapper: &Wrapper) {
     if let Some((register, bits)) = wrapper.raised {
         let raised = m.reg(register) | bits;
         m.set_reg(register, raised);
+    }
+    if let Some((index, register, bits)) = wrapper.raised_unless {
+        if m.arg16(index) & 0x00FF == 0 {
+            let raised = m.reg(register) | bits;
+            m.set_reg(register, raised);
+        }
     }
     for (offset, register) in wrapper.stores {
         let value = m.reg(*register) as u8;
@@ -477,4 +488,51 @@ pub fn draw_recorded_abi(m: &mut dyn Machine) {
             ..plain(0x22)
         },
     );
+}
+
+/// Original: MAJIK+0x01AAD (0810:1AAD), entered by far call.
+///
+/// Operation fifty-six over a rectangle, flagged when the caller passes nought.
+///
+/// The flag is raised on the *absence* of the fifth argument, not its presence,
+/// so passing nothing asks for something rather than for nothing. Reading the
+/// condition the other way round would invert what every caller gets.
+pub fn draw_rectangle_variant_abi(m: &mut dyn Machine) {
+    dispatch(
+        m,
+        &Wrapper {
+            arguments: &[
+                (0, Load::Word(Reg::Ax)),
+                (1, Load::Word(Reg::Bx)),
+                (2, Load::Word(Reg::Cx)),
+                (3, Load::Word(Reg::Dx)),
+            ],
+            raised_unless: Some((4, Reg::Ax, 0x8000)),
+            ..plain(0x38)
+        },
+    );
+}
+
+/// Original: MAJIK+0x01BBA (0810:1BBA), entered by far call.
+///
+/// Set a colour, then draw with a fixed setting.
+///
+/// The second setting is written as a bare constant rather than taken from the
+/// caller, so this operation always draws in the same style whatever it is
+/// asked for -- the only thing the caller chooses is the colour and the buffer.
+pub fn draw_fixed_style_abi(m: &mut dyn Machine) {
+    let data = m.block_at(m.image(DRIVER_BLOCK));
+    let base = m.bytes_of(data);
+
+    let colour = m.arg16(2) as u8;
+    m.write8(base + 0x2B9, colour);
+    let paired = m.read8(base + 0x2B8);
+    let both = (u16::from(colour) << 8) | u16::from(paired);
+    dispatch_values(m, 0x1E, &[(Reg::Ax, both)]);
+
+    const FIXED_STYLE: u8 = 0x0C;
+    m.write8(base + 0x2BC, FIXED_STYLE);
+    let buffer = m.ref_arg(0);
+    m.set_buffer(buffer);
+    dispatch_values(m, 0x20, &[(Reg::Ax, 0xFFFF)]);
 }

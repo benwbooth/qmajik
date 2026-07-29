@@ -1283,4 +1283,22 @@ pub const PORTED: &[PortedFunction] = &[
         returns: Returns::Regs(&[]),
         pops: 0,
     },
+    PortedFunction {
+        name: "draw_rectangle_variant",
+        image_offset: 0x0_1AAD,
+        far: true,
+        instruction_cost: 69,
+        run: driver::draw_rectangle_variant_abi,
+        returns: Returns::Regs(&[]),
+        pops: 0,
+    },
+    PortedFunction {
+        name: "draw_fixed_style",
+        image_offset: 0x0_1BBA,
+        far: true,
+        instruction_cost: 400,
+        run: driver::draw_fixed_style_abi,
+        returns: Returns::Regs(&[]),
+        pops: 0,
+    },
 ];
