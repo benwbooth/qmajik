@@ -992,3 +992,89 @@ pub fn make_record_abi(m: &mut dyn Machine) {
     }
     m.set_reg(Reg::Ax, taken);
 }
+
+/// The pool records come from: a list of ones handed back, how many are on it,
+/// and how many have ever been made. A second, separate free list lives at
+/// 0x51578 and belongs to something else -- these are not the same pool.
+const SPARE_RECORDS: u32 = 0x5_156E;
+const SPARE_RECORD_COUNT: u32 = 0x5_1588;
+const RECORDS_EVER_MADE: u32 = 0x5_13D0;
+/// The message about running out, as an offset in the same segment the list is.
+const POOL_EXHAUSTED: u16 = 0x1DE;
+const POOL_SEGMENT: u32 = 0x5_13B0;
+/// Refilling the free list, taking fresh bytes, and giving up.
+const REFILL_POOL: u32 = 0x3_4233;
+const TAKE_BYTES: u32 = 0x1_CFF3;
+const GIVE_UP: u32 = 0x0_7AFE;
+/// A record is twenty bytes, and every one of its ten words is cleared.
+const SPARE_BYTES: u16 = 0x14;
+/// Its two links: what comes next, and what came before.
+const SPARE_NEXT: u32 = 0;
+const SPARE_PREVIOUS: u32 = 4;
+
+/// WITHDRAWN -- not installed. Installing it hangs the run: `drift` and `shadow`
+/// both finish in minutes normally and neither produced anything in ten.
+///
+/// A hang rather than a wrong answer means a loop that does not end, and the
+/// difference from the original is most likely around the refill. The original
+/// tests the list, refills once, tests again, and *falls through to fresh bytes*
+/// if it is still empty. Something in this arrangement instead keeps going round.
+/// That is where to look and it should be measured, not assumed.
+///
+/// Original: MAJIK+0x337FB (3B8F:000B), entered by far call, from 7 sites.
+///
+/// Take a record from the pool, or make a new one.
+///
+/// A record handed back goes on a free list and is preferred to fresh memory, so
+/// a long game does not grow without limit. Only when the list is empty *and*
+/// refilling it does not help are twenty new bytes taken, and those are never
+/// given back -- the allocator underneath has no way to.
+///
+/// Running out is not fatal here. It reports the fact and carries on to clear the
+/// record it did not get, which writes twenty bytes to address zero. That is the
+/// original's behaviour and not an oversight in this port: the game has never run
+/// out, so the path has never mattered.
+pub fn take_record_abi(m: &mut dyn Machine) {
+    let list = m.image(SPARE_RECORDS);
+    if m.read_ref(list).raw() == m.null_ref().raw() {
+        let target = m.ref_at(m.image(REFILL_POOL));
+        m.call_with(target, &[]);
+    }
+
+    let taken = m.read_ref(list);
+    if taken.raw() != m.null_ref().raw() {
+        // Unhook it, and cut the back-link of whatever is now first.
+        let next = m.read_ref(m.bytes_of(taken) + SPARE_NEXT);
+        m.write_ref(list, next);
+        if next.raw() != m.null_ref().raw() {
+            let at = m.bytes_of(next);
+            m.write16(at + SPARE_PREVIOUS, 0);
+            m.write16(at + SPARE_PREVIOUS + 2, 0);
+        }
+        let left = m.read16(m.image(SPARE_RECORD_COUNT)).wrapping_sub(1);
+        m.write16(m.image(SPARE_RECORD_COUNT), left);
+    } else {
+        let target = m.ref_at(m.image(TAKE_BYTES));
+        let low = m.call_with(target, &[SPARE_BYTES]);
+        let high = m.reg(Reg::Dx);
+        if low | high == 0 {
+            let message = m.ref_within(POOL_SEGMENT, POOL_EXHAUSTED);
+            let raw = message.raw();
+            let target = m.ref_at(m.image(GIVE_UP));
+            m.call_with(target, &[raw as u16, (raw >> 16) as u16]);
+        } else {
+            let made = m.read16(m.image(RECORDS_EVER_MADE)).wrapping_add(1);
+            m.write16(m.image(RECORDS_EVER_MADE), made);
+        }
+        m.set_reg(Reg::Ax, low);
+        m.set_reg(Reg::Dx, high);
+    }
+
+    // Whichever way it was obtained, every word of it is cleared.
+    let record = m.ref_in(Reg::Dx, Reg::Ax);
+    let at = m.bytes_of(record);
+    for word in 0..SPARE_BYTES / 2 {
+        m.write16(at + u32::from(word) * 2, 0);
+    }
+    m.set_ref_result(record);
+}
