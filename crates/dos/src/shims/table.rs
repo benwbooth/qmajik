@@ -1508,4 +1508,13 @@ pub const PORTED: &[PortedFunction] = &[
         returns: Returns::Word,
         pops: 0,
     },
+    PortedFunction {
+        name: "in_daylight_saving",
+        image_offset: 0x3_FBEF,
+        far: true,
+        instruction_cost: 96,
+        run: turbo_c::in_daylight_saving_abi,
+        returns: Returns::Word,
+        pops: 0,
+    },
 ];

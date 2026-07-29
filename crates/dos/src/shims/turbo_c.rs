@@ -537,3 +537,103 @@ pub fn realign_buffer_abi(m: &mut dyn Machine) {
     // The caller reads a result it never uses; the original still sets it.
     m.set_reg(Reg::Ax, 0);
 }
+
+/// Cumulative days at the start of each month, counted for a leap year, which
+/// is why a common year has a day taken off past February.
+const MONTH_STARTS: u32 = 0x5_3410;
+/// Days in a common year, and the year the count starts from.
+const YEAR_DAYS: u16 = 365;
+const EPOCH_YEAR: u16 = 1970;
+/// The epoch fell on a Thursday, which is the fourth day.
+const EPOCH_WEEKDAY: u16 = 4;
+const WEEK: u16 = 7;
+/// Years from 1900 to the epoch, which is the form the leap test wants.
+const SINCE_1900: u16 = 70;
+/// The months daylight saving starts and ends in, and the last year the start
+/// was reckoned differently.
+const STARTS_IN: u16 = 4;
+const ENDS_IN: u16 = 10;
+const OLD_RULE_UNTIL: i16 = 0x10;
+const OLD_RULE_SHIFT: u16 = 7;
+/// The transitions happen at two in the morning going in and one coming out.
+const GOING_IN: u8 = 2;
+const COMING_OUT: u8 = 1;
+
+/// UNCHECKED. The one call the session makes it is not compared -- it lands in
+/// the bucket the harness cannot run twice -- so nothing below has been agreed
+/// with the original. It is written from a complete decode and no more.
+///
+/// Original: MAJIK+0x3FBEF (47AC:022F), entered by far call, leaf.
+///
+/// Whether a moment falls inside daylight saving.
+///
+/// Anything between May and September is inside it and anything outside April
+/// to October is not, so only the two transition months need the date working
+/// out. For those, the last Sunday of the month is found by counting days from
+/// the epoch, and the hour decides which side of the changeover the moment
+/// sits: two in the morning going in, one coming out.
+///
+/// The month may be given, or given as zero to be worked out from the day of
+/// the year. Either way the day ends up counted from the start of the year,
+/// through a table that counts February as twenty-nine -- which is why a
+/// common year has a day taken off it.
+pub fn in_daylight_saving_abi(m: &mut dyn Machine) {
+    let year = m.arg16(0);
+    let mut month = m.arg16(1);
+    let mut day = m.arg16(2);
+    let hour = m.arg16(3) as u8;
+    let leap = (year.wrapping_add(SINCE_1900)) & 3 == 0;
+    let month_start =
+        |m: &mut dyn Machine, which: u16| m.read16(m.image(MONTH_STARTS) + u32::from(which) * 2);
+
+    if month == 0 {
+        // Given a day of the year: walk the table until the month contains it.
+        if day >= 0x3B && leap {
+            day -= 1;
+        }
+        month = 0;
+        while month_start(m, month) <= day {
+            month += 1;
+        }
+    } else {
+        // Given a month: fold it back into a day of the year.
+        if month < 3 || !leap {
+            day = day.wrapping_sub(1);
+        }
+        day = day.wrapping_add(month_start(m, month - 1));
+        m.write_arg16(2, day);
+    }
+
+    if month < STARTS_IN || month > ENDS_IN {
+        return m.set_reg(Reg::Ax, 0);
+    }
+    if month != STARTS_IN && month != ENDS_IN {
+        return m.set_reg(Reg::Ax, 1);
+    }
+
+    // The changeover day, as a day of the year. Before 1986 the clocks went
+    // forward a week later than they do now.
+    let mut changeover = if (year as i16) > OLD_RULE_UNTIL || month != STARTS_IN {
+        month_start(m, month)
+    } else {
+        month_start(m, month - 1).wrapping_add(OLD_RULE_SHIFT)
+    };
+    if (year.wrapping_add(EPOCH_YEAR)) & 3 != 0 {
+        changeover = changeover.wrapping_sub(1);
+    }
+    // Which weekday that lands on, kept to sixteen bits exactly as the original
+    // keeps it -- it clears the high half of the multiply before dividing.
+    let leap_days = ((year.wrapping_add(1)) as i16 >> 2) as u16;
+    let counted = YEAR_DAYS
+        .wrapping_mul(year)
+        .wrapping_add(leap_days.wrapping_add(changeover))
+        .wrapping_add(EPOCH_WEEKDAY);
+    changeover = changeover.wrapping_sub(counted % WEEK);
+
+    let inside = if month == STARTS_IN {
+        day > changeover || (day == changeover && hour >= GOING_IN)
+    } else {
+        day < changeover || (day == changeover && hour <= COMING_OUT)
+    };
+    m.set_reg(Reg::Ax, u16::from(inside));
+}
