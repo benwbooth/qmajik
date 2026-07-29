@@ -433,3 +433,62 @@ fn roll_within(m: &mut dyn Machine, faces: i16) -> i16 {
     let drawn = m.call_with(target, &[]) as i16;
     drawn % faces
 }
+
+/// A rare blast reaches much further: one roll in twenty widens it.
+const RARE_FACES: i16 = 0x14;
+const RARE_LANDS: i16 = 0x13;
+const WIDE_FACES: i16 = 0xA;
+const WIDE_LEAST: i16 = 0xA;
+const USUAL_FACES: i16 = 6;
+const USUAL_LEAST: i16 = 4;
+/// The roll density is tested against.
+const DENSITY_FACES: i16 = 0x1E;
+
+/// Original: MAJIK+0x08063 (0F5E:0B83), entered by far call.
+///
+/// Blast a circle whose reach is usually four to nine squares, but one time in
+/// twenty is ten to nineteen instead. Every square within it is drawn as
+/// flash, and solid ground inside it sets the answer without stopping anything.
+///
+/// A second pass exists in the original and cannot run. It is guarded by
+/// `si < reach`, and the loop above it only ends once `si` has passed `reach`,
+/// so the test is false every time it is reached -- it would have scattered
+/// extra effects around the blast at one square in ten. Its roll against the
+/// blast density is still taken before the loops and still moves the shared
+/// generator on, so the port takes it too and then ignores it, exactly as the
+/// original does. Dropping the roll would leave every later roll in the game
+/// one place out.
+pub fn blast_wide_circle_abi(m: &mut dyn Machine) {
+    let row = m.arg16(0) as i16;
+    let column = m.arg16(1) as i16;
+
+    let reach = if roll_within(m, RARE_FACES) >= RARE_LANDS {
+        roll_within(m, WIDE_FACES) + WIDE_LEAST
+    } else {
+        roll_within(m, USUAL_FACES) + USUAL_LEAST
+    };
+    let mut hit_something = false;
+    // Taken and thrown away: see above.
+    let density = m.read16(m.image(BLAST_DENSITY)) as i16;
+    let _would_scatter = roll_within(m, DENSITY_FACES) < density;
+
+    for down in 0..=reach {
+        for across in 0..=reach {
+            if down * down + across * across > reach * reach {
+                continue;
+            }
+            for (r, c) in quadrants(row, column, down, across) {
+                if call_at(m, ON_THE_MAP, &[r as u16, c as u16]) == 0 {
+                    continue;
+                }
+                let grid = m.read_ref(m.image(GRID));
+                let cell = m.bytes_of(grid) + u32::from(r as u16) * 0x190 + u32::from(c as u16) * 8;
+                if m.read16(cell + TERRAIN) == SOLID_TERRAIN {
+                    hit_something = true;
+                }
+                call_at(m, DRAW_SQUARE, &[r as u16, c as u16, FLASH_GLYPH]);
+            }
+        }
+    }
+    m.set_reg(Reg::Ax, u16::from(hit_something));
+}

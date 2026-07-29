@@ -1553,4 +1553,13 @@ pub const PORTED: &[PortedFunction] = &[
         returns: Returns::Word,
         pops: 0,
     },
+    PortedFunction {
+        name: "blast_wide_circle",
+        image_offset: 0x0_8063,
+        far: true,
+        instruction_cost: 25168,
+        run: mapgen::blast_wide_circle_abi,
+        returns: Returns::Word,
+        pops: 0,
+    },
 ];
