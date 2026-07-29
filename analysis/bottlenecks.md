@@ -300,3 +300,32 @@ Also retired by this: the "coupling" around `0x175F`, the near-blank screens fro
 single-port runs, and `culprit.rs`'s hunt for a guilty port. Those were all
 measurements of a partly ported game quitting out of a blank menu, which is a
 consequence of installing a subset and not a defect in any port.
+
+## `0x077EB`: the wrapping message printer, 154 callers
+
+The busiest unported function in the program and the top of the leverage list.
+Partly decoded 2026-07-29; recorded so it is not started from nothing.
+
+It takes a string as a far pointer at `[bp+6]`/`[bp+8]` and a 0x5A-byte local
+buffer at `[bp-0x5A]`.
+
+1. Measures the string with `0x1D0CA` (`23CC:150A`) and compares the width against
+   a limit held at `0x59A4:0x0C`.
+2. If it is too wide, walks *backwards* from that limit looking for a space
+   (`0x20`). On finding one it copies the tail into the local buffer via
+   `0x1D058` (`23CC:1498`), then writes a `0` over the space -- so the string is cut
+   in place at the last space that fits and the remainder is kept for the next
+   line. That is the wrap.
+3. Consults `0x59A4:0x16` and then `0x4867:0x139`, comparing against 4 in one case
+   and 5 in the other, and calls `0x757E` (`cs:0x9E`) when they match. Two similar
+   states with different thresholds -- worth reading carefully rather than
+   assuming they are the same test.
+4. Then computes a position from `0x4867:0x0C`, `0x59A4:0x9A3` and `0x59A4:0x9A9`
+   and carries on past instruction 70.
+
+Callees, all reached through the machine so their port status does not matter:
+`0x1D0CA`, `0x1D058`, `0x757E`.
+
+Note the buffer is a local of 0x5A bytes and its address is passed to `0x1D058`,
+so a port needs [`Machine::scratch`] rather than [`Machine::argument_address`] --
+this one is the function's own workspace, not one of its arguments.
