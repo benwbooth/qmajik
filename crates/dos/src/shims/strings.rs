@@ -4,7 +4,7 @@
 //! register, so every one leaves its arguments advanced to wherever it stopped.
 //! That is visible to the caller, so the ports reproduce it.
 
-use crate::shims::machine::{Machine, Reg};
+use crate::shims::machine::{Machine, Ref, Reg};
 
 /// How many bytes until the terminator.
 fn length(m: &dyn Machine, at: u32) -> u32 {
@@ -389,4 +389,73 @@ pub fn forget_all_names_abi(m: &mut dyn Machine) {
     m.write16(m.image(NAMES_BLOCK) + NAMES_OTHER, 0);
     m.write16(m.image(NAMES_BLOCK) + NAMES_USED, 0);
     m.set_reg(Reg::Ax, 0);
+}
+
+/// The most entries the table holds. Compared as "not greater than", so this
+/// index is still usable and the table takes one more than the number suggests.
+const LAST_NAME_ENTRY: i16 = 0x33;
+/// The templates a new name is built from, as far pointers taken in turn.
+const NAME_TEMPLATES: u32 = 0xDF2;
+const TEMPLATE_STRIDE: u16 = 4;
+/// What goes between the parts of a built name.
+const NAME_SEPARATOR: u16 = 0x13DB;
+/// Adding to the end of a string.
+const APPEND_STRING: u32 = 0x1_D08A;
+
+/// Original: MAJIK+0x1287B (1A8B:00CB), entered by far call, from 11 sites.
+///
+/// Remember a name for something, and build the text it will be shown as.
+///
+/// The entry keeps the two words identifying whatever is being named, and its text
+/// is assembled rather than stored: a template taken from a list in turn, then a
+/// separator, then -- if the caller supplied any -- its own text and a second
+/// separator. The template index advances every time, so successive names come out
+/// differently worded even when nothing else about them differs.
+///
+/// A full table is not an error and not reported: the call simply does nothing and
+/// answers zero, so a player who names more things than there is room for stops
+/// being able to and is never told why.
+pub fn remember_name_abi(m: &mut dyn Machine) {
+    let block = m.image(NAMES_BLOCK);
+    let used = m.read16(block + NAMES_USED) as i16;
+    if used > LAST_NAME_ENTRY {
+        return m.set_reg(Reg::Ax, 0);
+    }
+    let within = u32::from((used as u16).wrapping_mul(NAME_STRIDE));
+    m.write16(block + within + NAME_SECOND_WORD, m.arg16(1));
+    m.write16(block + within + NAME_FIRST_WORD, m.arg16(0));
+
+    // The template to use, and the next caller gets the one after.
+    let turn = m.read16(block + NAMES_OTHER);
+    m.write16(block + NAMES_OTHER, turn.wrapping_add(1));
+    let template =
+        m.read_ref(block + NAME_TEMPLATES + u32::from(turn.wrapping_mul(TEMPLATE_STRIDE)));
+
+    let name = m.ref_within(NAMES_BLOCK, NAMES_TABLE.wrapping_add(within as u16));
+    let separator = m.ref_within(NAMES_BLOCK, NAME_SEPARATOR);
+    join(m, COPY_STRING, name, template);
+    join(m, APPEND_STRING, name, separator);
+
+    let given = m.ref_arg(2);
+    if given.raw() != m.null_ref().raw() {
+        join(m, APPEND_STRING, name, given);
+        join(m, APPEND_STRING, name, separator);
+    }
+    m.write16(block + NAMES_USED, (used + 1) as u16);
+    m.set_reg(Reg::Ax, 0);
+}
+
+/// Copy or append one string to another, both as far pointers.
+fn join(m: &mut dyn Machine, how: u32, to: Ref, from: Ref) {
+    let (to, from) = (to.raw(), from.raw());
+    let target = m.ref_at(m.image(how));
+    m.call_with(
+        target,
+        &[
+            to as u16,
+            (to >> 16) as u16,
+            from as u16,
+            (from >> 16) as u16,
+        ],
+    );
 }

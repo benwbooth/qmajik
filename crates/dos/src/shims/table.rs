@@ -1616,4 +1616,13 @@ pub const PORTED: &[PortedFunction] = &[
         returns: Returns::Word,
         pops: 0,
     },
+    PortedFunction {
+        name: "remember_name",
+        image_offset: 0x1_287B,
+        far: true,
+        instruction_cost: 326,
+        run: strings::remember_name_abi,
+        returns: Returns::Word,
+        pops: 0,
+    },
 ];
