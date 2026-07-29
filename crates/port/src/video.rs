@@ -56,13 +56,21 @@ mod tests {
     }
 }
 
-/// Original: MAJIK+0x04003 (0810:4003), entered by far call, 5 times.
+/// Original: MAJIK+0x04003 (0810:4003).
 ///
-/// Turbo C's `int86` for the video interrupt: forwards whatever it was given.
+/// Turbo C's `int86` for the video interrupt: forwards whatever it was given,
+/// saving BP around the call because the BIOS may destroy it.
 ///
-/// It saves and restores BP around the call, which the BIOS is entitled to
-/// destroy. That is the only reason the function exists -- everything else it
-/// does is pass registers straight through.
+/// **Not registered as a port.** It is reached from twelve far call sites and
+/// five near ones, and the near ones push CS first to fake a far frame -- so
+/// what it returns to depends on how it was entered, and a port has to declare
+/// one convention for all of them. Getting that wrong unbalances the stack
+/// somewhere other than where the mistake is, which is exactly what happened:
+/// the shadow check caught the port returning to a different address entirely.
+///
+/// Left written but uninstalled until the call sites are classified rather than
+/// counted.
+#[allow(dead_code)]
 pub fn bios_video_call_abi(m: &mut dyn Machine) {
     m.bios_video();
 }
@@ -70,6 +78,15 @@ pub fn bios_video_call_abi(m: &mut dyn Machine) {
 /// Original: MAJIK+0x02333 (0810:2333), entered by near call.
 ///
 /// Whether the display is one of the older adapters, answered in carry.
+///
+/// **Not registered as a port.** The request it makes -- AH=12h, return
+/// configuration -- is not implemented by the video handler, which answers with
+/// an unhandled stop. An interrupt would surface that; a port calling the
+/// handler directly gets no result and carries on with whatever was in the
+/// registers, and the shadow check caught it returning to an address made of
+/// leftovers. Ports can reach the video BIOS, but only for requests the handler
+/// actually serves, and nothing checks that yet.
+#[allow(dead_code)]
 ///
 /// It asks the BIOS for its configuration and carries only if *all three*
 /// answers are small: the memory size below twelve, the feature bits at most
