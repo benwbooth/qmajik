@@ -1535,4 +1535,13 @@ pub const PORTED: &[PortedFunction] = &[
         returns: Returns::Word,
         pops: 0,
     },
+    PortedFunction {
+        name: "blast_around",
+        image_offset: 0x0_8DE5,
+        far: true,
+        instruction_cost: 12733,
+        run: mapgen::blast_around_abi,
+        returns: Returns::Word,
+        pops: 0,
+    },
 ];

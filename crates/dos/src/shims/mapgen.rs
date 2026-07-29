@@ -210,3 +210,123 @@ fn clear_or_note(m: &mut dyn Machine, row: i16, column: i16) -> bool {
 fn step(m: &dyn Machine, table: u32, direction: i16) -> i16 {
     signed(m.read16(m.image(table) + (direction as u16 as u32) * 2))
 }
+
+/// The blast: how far it reaches, and the terrain it cannot pass.
+const BLAST_EXTRA: i16 = 4;
+const BLAST_FACES: u16 = 5;
+const COIN_FACES: u16 = 0x14;
+const COIN_LANDS_HIGH: u16 = 0xB;
+const CORE: i16 = 2;
+const SOLID_TERRAIN: u16 = 2;
+/// A spark goes one of the eight ways around; the ninth roll is the middle and
+/// is thrown away.
+const SPARK_FACES: u16 = 9;
+const NO_DIRECTION: u16 = 5;
+const SPARKS_PER_SQUARE: u16 = 2;
+const SPARK_DOWN: u32 = 0x4_0594;
+const SPARK_ACROSS: u32 = 0x4_0580;
+/// What a blasted square is drawn as, and the routines this leans on.
+const BLAST_GLYPH: u32 = 0x4_0690;
+const DRAW_SQUARE: u32 = 0x0_B9B3;
+const ROLL: u32 = 0x0_7A53;
+const ON_THE_MAP: u32 = 0x0_9854;
+const GRID: u32 = 0x4_0678;
+const TERRAIN: u32 = 6;
+
+/// Original: MAJIK+0x08DE5 (0F5E:1905), entered by far call.
+///
+/// Blast the squares around a point, and say whether anything solid was hit.
+///
+/// The shape is rolled rather than fixed. The three by three core always goes;
+/// beyond it one coin decides whether the blast runs out along the diagonals or
+/// along the axes, so it is an X or a cross and never both. A second coin
+/// decides whether each square also throws two sparks into neighbouring
+/// squares, and a spark that would land off the map is rerolled rather than
+/// dropped -- so the count is always two, however long that takes.
+///
+/// Solid ground is not drawn over, but it does set the answer: a caller learns
+/// that the blast reached something without the square changing.
+pub fn blast_around_abi(m: &mut dyn Machine) {
+    let row = m.arg16(0) as i16;
+    let column = m.arg16(1) as i16;
+
+    let coin = |m: &mut dyn Machine| -> bool {
+        let target = m.ref_at(m.image(ROLL));
+        m.call_with(target, &[COIN_FACES]) >= COIN_LANDS_HIGH
+    };
+    let along_the_axes = coin(m);
+    let throws_sparks = coin(m);
+    let reach = {
+        let target = m.ref_at(m.image(ROLL));
+        m.call_with(target, &[BLAST_FACES]) as i16 + BLAST_EXTRA
+    };
+
+    let mut hit_something = false;
+    for down in -reach..reach {
+        for across in -reach..reach {
+            // The core goes whatever the rolled shape is.
+            if down.abs() < CORE && across.abs() < CORE {
+                hit_something |= burn(m, row + down, column + across);
+            }
+            if call_at(
+                m,
+                ON_THE_MAP,
+                &[(row + down) as u16, (column + across) as u16],
+            ) == 0
+            {
+                continue;
+            }
+            // Past the core the shape decides: an X or a cross.
+            let on_the_shape = if along_the_axes {
+                down == 0 || across == 0
+            } else {
+                down.abs() == across.abs()
+            };
+            if on_the_shape {
+                hit_something |= burn(m, row + down, column + across);
+            }
+            if !throws_sparks {
+                continue;
+            }
+            for _ in 0..SPARKS_PER_SQUARE {
+                loop {
+                    let target = m.ref_at(m.image(ROLL));
+                    let way = m.call_with(target, &[SPARK_FACES]);
+                    if way == NO_DIRECTION {
+                        continue;
+                    }
+                    let step = u32::from(way) * 2;
+                    let to_row = row + down + m.read16(m.image(SPARK_DOWN) + step) as i16;
+                    let to_column = column + across + m.read16(m.image(SPARK_ACROSS) + step) as i16;
+                    if call_at(m, ON_THE_MAP, &[to_row as u16, to_column as u16]) == 0 {
+                        continue;
+                    }
+                    draw_blasted(m, to_row, to_column);
+                    break;
+                }
+            }
+        }
+    }
+    m.set_reg(Reg::Ax, u16::from(hit_something));
+}
+
+/// Draw a square as blasted unless it is solid, and say whether it was.
+fn burn(m: &mut dyn Machine, row: i16, column: i16) -> bool {
+    let grid = m.read_ref(m.image(GRID));
+    let cell = m.bytes_of(grid) + u32::from(row as u16) * 0x190 + u32::from(column as u16) * 8;
+    if m.read16(cell + TERRAIN) == SOLID_TERRAIN {
+        return true;
+    }
+    draw_blasted(m, row, column);
+    false
+}
+
+fn draw_blasted(m: &mut dyn Machine, row: i16, column: i16) {
+    let glyph = m.read16(m.image(BLAST_GLYPH));
+    call_at(m, DRAW_SQUARE, &[row as u16, column as u16, glyph]);
+}
+
+fn call_at(m: &mut dyn Machine, at: u32, arguments: &[u16]) -> u16 {
+    let target = m.ref_at(m.image(at));
+    m.call_with(target, arguments)
+}
