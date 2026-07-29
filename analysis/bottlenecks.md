@@ -176,8 +176,19 @@ explain why the `vsprintf` port wrecked the stack: not the argument list, the
 return detection.
 
 **This is a harness fault, not a port fault**, and it undermines every port using
-`call_with`. Fixing it properly means detecting return by the address reached
-rather than by the stack pointer -- push a sentinel return address into a segment
-that cannot be executed, and stop when `CS:IP` arrives there. That is a small
-change and it should come before any further porting, because it may retire
-several of the open bugs at once.
+`call_with`. It is now fixed: `call_far` watches for `CS:IP` arriving at the
+sentinel and leaves the stack pointer wherever the callee left it.
+
+**The fix did not retire any of the open bugs.** Removing
+`draw_string_and_advance` still collapses the screen to 2502 pixels, exactly as
+before, so the prediction above was wrong. The fix is kept because the old
+behaviour is demonstrably incorrect for a callee that removes its own arguments --
+it would run two million instructions rather than return -- and because
+`vsprintf` cannot be ported without it. But it explains none of what is still
+open, and the guesses in this file should be read with that in mind.
+
+What is still unexplained: why the *original* `0x175F`, running among ported
+callers, produces a near-blank screen when the ported one does not. Six
+hypotheses have been wrong. The next attempt should instrument rather than reason
+-- log every call into `0x175F` with its arguments and stack in both
+configurations and diff them, rather than predicting which difference matters.

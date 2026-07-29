@@ -449,17 +449,26 @@ impl Machine {
     /// Run a far call to `segment:offset` and return when it comes back.
     ///
     /// Used by ports that dispatch through a pointer. The return is detected by
-    /// the stack settling rather than by watching for an address, because what
-    /// is called may return through any number of paths -- and the address
-    /// pushed is deliberately one that can never be executed, so a target that
-    /// somehow does not return stops the machine rather than running loose.
+    /// arriving at the address pushed, which is deliberately one that can never
+    /// be executed.
+    ///
+    /// It used to watch for the stack settling back to where it started, which
+    /// is wrong for two shapes this program uses. A callee that removes its
+    /// caller's arguments leaves the stack pointer *above* the mark, so the
+    /// equality never holds and the loop ran two million instructions of
+    /// whatever followed. And two calls that share an argument -- one pushes
+    /// three, takes back two, and the next reads the leftover -- pass through the
+    /// mark while the callee is still running, so it returned early.
+    ///
+    /// Watching the address is right for both, and it deliberately does not touch
+    /// the stack pointer afterwards: wherever the callee left it is the answer,
+    /// including when the callee removed the arguments itself.
     pub fn call_far(&mut self, segment: u16, offset: u16) {
         const NEVER: u16 = 0xFFFF;
         const BUDGET: u64 = 2_000_000;
 
-        let settled = self.cpu.gpr[x86_reg::SP];
         let ss = self.cpu.seg[x86_seg::SS];
-        let sp = settled.wrapping_sub(4);
+        let sp = self.cpu.gpr[x86_reg::SP].wrapping_sub(4);
         self.cpu.gpr[x86_reg::SP] = sp;
         self.mem.write16(x86::linear(ss, sp), NEVER);
         self.mem.write16(x86::linear(ss, sp.wrapping_add(2)), NEVER);
@@ -468,7 +477,7 @@ impl Machine {
         self.cpu.ip = offset;
 
         for _ in 0..BUDGET {
-            if self.cpu.gpr[x86_reg::SP] == settled {
+            if self.cpu.seg[x86_seg::CS] == NEVER && self.cpu.ip == NEVER {
                 return;
             }
             if self.step().is_some() {
