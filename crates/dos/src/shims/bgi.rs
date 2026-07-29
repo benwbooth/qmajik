@@ -630,3 +630,80 @@ fn far_words(pointer: Ref) -> [u16; 2] {
     let raw = pointer.raw();
     [raw as u16, (raw >> 16) as u16]
 }
+
+/// Where the pen is, which the graphics library answers with no arguments at
+/// all -- the original calls these with a half-built argument list beneath them
+/// and they ignore it, which is the only reason that listing makes sense.
+const PEN_TOP: u32 = 0x1216;
+const PEN_LEFT: u32 = 0x120B;
+/// Drawing a stored image, and drawing a glyph as layers.
+const DRAW_IMAGE: u32 = 0x16BC;
+const DRAW_GLYPH_LAYERS: u32 = 0x3_85C1;
+/// Writing text and moving the pen along.
+const DRAW_TEXT: u32 = 0x175F;
+
+/// The glyphs that stand for rubble, and the box the walls are drawn with.
+const RUBBLE: [u8; 5] = [0xFA, 0xF2, 0xF3, 0xF4, 0xF5];
+const BOX_GLYPH: u8 = 0xDB;
+/// The rubble glyph last chosen, offset so it indexes the image table.
+const CHOSEN_RUBBLE: u32 = 0x4_057A;
+const FIRST_INDEXED: u16 = 0xF2;
+const INDEXED_KINDS: u16 = 3;
+const UNINDEXED_KIND: u16 = 4;
+/// Images: four bytes a kind, and the pair the box uses.
+const RUBBLE_IMAGES: u32 = 0x5_22B3;
+const IMAGE_STRIDE: u32 = 4;
+const BOX_IMAGE: u32 = 0x5_22C7;
+/// The colour that means "this is text, not a map square".
+const TEXT_COLOUR: u32 = 0x5_22DD;
+
+/// Original: MAJIK+0x36F9C (3E35:0D4C), entered by far call, from 38 sites.
+///
+/// Draw one square of the map, or a piece of text if the colour says so.
+///
+/// Rubble and walls are drawn from stored images rather than as characters, and
+/// which rubble image is used depends on the glyph chosen for this level -- so
+/// every rubble square on a level looks the same and the next level looks
+/// different. Anything else is drawn as a glyph in layers.
+///
+/// All three go at wherever the pen already is, which is why each asks for the
+/// position rather than being told it.
+pub fn draw_map_square_abi(m: &mut dyn Machine) {
+    let colour = m.arg16(0);
+    if colour == m.read16(m.image(TEXT_COLOUR)) {
+        call_bgi(m, SET_COLOUR, &[colour]);
+        let text = m.ref_arg(1);
+        call_bgi(m, DRAW_TEXT, &far_words(text));
+        return m.set_reg(Reg::Ax, 0);
+    }
+
+    let glyph = m.read8(m.bytes_of(m.ref_arg(1)));
+    let stored = if RUBBLE.contains(&glyph) {
+        let chosen = m.read16(m.image(CHOSEN_RUBBLE)).wrapping_sub(FIRST_INDEXED);
+        let kind = if chosen <= INDEXED_KINDS {
+            chosen
+        } else {
+            UNINDEXED_KIND
+        };
+        Some(m.image(RUBBLE_IMAGES) + u32::from(kind) * IMAGE_STRIDE)
+    } else if glyph == BOX_GLYPH {
+        Some(m.image(BOX_IMAGE))
+    } else {
+        None
+    };
+
+    // Asked in the original's order, because asking is a call.
+    let top = call_bgi(m, PEN_TOP, &[]);
+    let left = call_bgi(m, PEN_LEFT, &[]);
+    match stored {
+        Some(image) => {
+            let low = m.read16(image);
+            let high = m.read16(image + 2);
+            call_bgi(m, DRAW_IMAGE, &[left, top, low, high, 0]);
+        }
+        None => {
+            call_bgi(m, DRAW_GLYPH_LAYERS, &[left, top, u16::from(glyph)]);
+        }
+    }
+    m.set_reg(Reg::Ax, 0);
+}

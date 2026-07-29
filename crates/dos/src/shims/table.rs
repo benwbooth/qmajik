@@ -1571,4 +1571,13 @@ pub const PORTED: &[PortedFunction] = &[
         returns: Returns::Word,
         pops: 0,
     },
+    PortedFunction {
+        name: "draw_map_square",
+        image_offset: 0x3_6F9C,
+        far: true,
+        instruction_cost: 93,
+        run: bgi::draw_map_square_abi,
+        returns: Returns::Word,
+        pops: 0,
+    },
 ];
