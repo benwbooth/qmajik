@@ -431,9 +431,13 @@ pub fn give_driver_pointer_abi(m: &mut dyn Machine) {
 /// Two dispatches rather than one, so a caller cannot set one without the
 /// other: the pair is the operation.
 pub fn set_two_settings_abi(m: &mut dyn Machine) {
+    let (first, second) = (m.arg16(0), m.arg16(1));
+    set_two_settings(m, first, second);
+}
+
+pub fn set_two_settings(m: &mut dyn Machine, first: u16, second: u16) {
     let data = m.block_at(m.image(DRIVER_BLOCK));
     let base = m.bytes_of(data);
-    let (first, second) = (m.arg16(0), m.arg16(1));
 
     m.write8(base + 0x2B9, second as u8);
     let paired = m.read8(base + 0x2B8);
@@ -560,4 +564,16 @@ pub fn draw_string_abi(m: &mut dyn Machine) {
 
     let left = m.reg(Reg::Bx);
     m.set_reg(Reg::Ax, left);
+}
+
+/// Original: MAJIK+0x0109D (0810:109D), entered by far call, 12 times.
+///
+/// Start a fresh drawing: reset the driver, then move to the origin.
+///
+/// The move is to nought and nought rather than to anywhere remembered, so
+/// whatever the current position was is discarded -- this is a beginning and
+/// not a continuation.
+pub fn begin_drawing_abi(m: &mut dyn Machine) {
+    dispatch_values(m, 4, &[]);
+    crate::shims::turbo_c::move_to(m, 0, 0);
 }

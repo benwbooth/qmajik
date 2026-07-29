@@ -272,3 +272,32 @@ pub fn choose_colour_abi(m: &mut dyn Machine) {
     let widened = i16::from(entry as i8) as u16;
     crate::shims::driver::dispatch_values(m, 0x1A, &[(Reg::Bx, widened), (Reg::Ax, 0xFFFF)]);
 }
+
+/// Where the chosen line style is recorded, and what is noted when one is
+/// refused.
+const CHOSEN_STYLE: u32 = 0x2D7;
+const CHOSEN_STYLE_ARGUMENT: u32 = 0x2D9;
+const BAD_STYLE_NOTE: u32 = 0x2AE;
+const BAD_STYLE: u16 = 0xFFF5;
+
+/// Original: MAJIK+0x013B1 (0810:13B1), entered by far call, twice.
+///
+/// Choose a line style.
+///
+/// A style outside the range is refused by leaving a note and changing nothing
+/// -- not the recorded style, not the driver. So a caller that ignores the note
+/// keeps drawing in whatever style was set before, and the refusal is only
+/// visible to a caller that goes looking for it.
+pub fn choose_style_abi(m: &mut dyn Machine) {
+    let requested = m.arg16(0);
+    let argument = m.arg16(1);
+    let base = m.image(crate::shims::turbo_c::PROGRAM_DATA);
+
+    if !port::display::style_is_valid(requested) {
+        m.write16(base + BAD_STYLE_NOTE, BAD_STYLE);
+        return;
+    }
+    m.write16(base + CHOSEN_STYLE, requested);
+    m.write16(base + CHOSEN_STYLE_ARGUMENT, argument);
+    crate::shims::driver::set_two_settings(m, requested, argument);
+}

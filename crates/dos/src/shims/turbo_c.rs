@@ -475,6 +475,10 @@ pub fn align_block_abi(m: &mut dyn Machine) {
 /// recorded.
 pub fn move_to_abi(m: &mut dyn Machine) {
     let (x, y) = (m.arg16(0), m.arg16(1));
+    move_to(m, x, y);
+}
+
+pub fn move_to(m: &mut dyn Machine, x: u16, y: u16) {
     crate::shims::driver::dispatch_values(m, 8, &[(Reg::Ax, x), (Reg::Bx, y)]);
     m.write16(m.image(PROGRAM_DATA + CURRENT_X), x);
     m.write16(m.image(PROGRAM_DATA + CURRENT_Y), y);

@@ -114,3 +114,27 @@ mod colour_tests {
         assert_eq!(choose_colour(0xFFFF), ColourChoice::OutOfRange);
     }
 }
+
+/// The highest line style the driver accepts.
+pub const LAST_STYLE: u16 = 11;
+
+/// Whether a line style is one the driver will take.
+///
+/// Compared unsigned, so a value that looks negative is far too large rather
+/// than below the range -- there is no "less than nought" to reject here.
+pub fn style_is_valid(requested: u16) -> bool {
+    requested <= LAST_STYLE
+}
+
+#[cfg(test)]
+mod style_tests {
+    use super::*;
+
+    #[test]
+    fn the_range_is_unsigned() {
+        assert!(style_is_valid(0));
+        assert!(style_is_valid(11));
+        assert!(!style_is_valid(12));
+        assert!(!style_is_valid(0xFFFF));
+    }
+}

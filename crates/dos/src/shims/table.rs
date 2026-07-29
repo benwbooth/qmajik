@@ -1310,4 +1310,22 @@ pub const PORTED: &[PortedFunction] = &[
         returns: Returns::Word,
         pops: 0,
     },
+    PortedFunction {
+        name: "begin_drawing",
+        image_offset: 0x0_109D,
+        far: true,
+        instruction_cost: 100,
+        run: driver::begin_drawing_abi,
+        returns: Returns::Regs(&[]),
+        pops: 0,
+    },
+    PortedFunction {
+        name: "choose_style",
+        image_offset: 0x0_13B1,
+        far: true,
+        instruction_cost: 352,
+        run: video::choose_style_abi,
+        returns: Returns::Regs(&[]),
+        pops: 0,
+    },
 ];
