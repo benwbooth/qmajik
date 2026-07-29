@@ -1464,6 +1464,15 @@ pub const PORTED: &[PortedFunction] = &[
         pops: 0,
     },
     PortedFunction {
+        name: "draw_window_border",
+        image_offset: 0x3_719D,
+        far: true,
+        instruction_cost: 142,
+        run: bgi::draw_window_border_abi,
+        returns: Returns::Word,
+        pops: 0,
+    },
+    PortedFunction {
         name: "driver_bios_video",
         image_offset: 0x0_4003,
         far: true,
@@ -1471,14 +1480,5 @@ pub const PORTED: &[PortedFunction] = &[
         run: video::driver_bios_video_abi,
         returns: Returns::Regs(&[Reg::Ax, Reg::Bx, Reg::Cx, Reg::Dx]),
         pops: 0,
-    },
-    PortedFunction {
-        name: "realign_buffer",
-        image_offset: 0x0_056F,
-        far: false,
-        instruction_cost: 30,
-        run: turbo_c::realign_buffer_abi,
-        returns: Returns::Word,
-        pops: 10,
     },
 ];

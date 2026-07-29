@@ -179,8 +179,26 @@ fn main() {
     let sizes = static_sizes();
     println!("\nhow much of each original the checked calls covered:");
     let mut thin = Vec::new();
+    let mut never_called: Vec<(&'static str, &'static str)> = Vec::new();
     for function in dos::PORTED {
         let Some(seen) = covered.get(function.name) else {
+            // Not thin: absent. No call of it was ever compared, so nothing
+            // about it has been checked directly -- the failure the whole
+            // harness exists to make visible, and the easiest to mistake for
+            // success. Say which way it escaped, because the four ways differ
+            // enormously in how worrying they are.
+            let why = if blocked.contains_key(function.name) {
+                "waits for input, so it cannot be run twice"
+            } else if drew.contains_key(function.name) {
+                "draws, so the screen cannot be rewound between runs"
+            } else if capped.contains_key(function.name) {
+                "only ran past the per-function check cap"
+            } else if seen.contains_key(function.name) {
+                "only ran inside another port's comparison"
+            } else {
+                "was never reached at all"
+            };
+            never_called.push((function.name, why));
             continue;
         };
         let reached = seen.len();
@@ -202,6 +220,25 @@ fn main() {
             "\n{} port(s) were checked along less than three fifths of the original.\n\
              The rest of each is written from the disassembly and unchecked.",
             thin.len()
+        );
+    }
+    if !never_called.is_empty() {
+        println!(
+            "\n{} of {} port(s) had NO call compared directly:",
+            never_called.len(),
+            dos::PORTED.len()
+        );
+        let mut why_counts: BTreeMap<&'static str, usize> = BTreeMap::new();
+        for (_, why) in &never_called {
+            *why_counts.entry(why).or_default() += 1;
+        }
+        for (why, count) in &why_counts {
+            println!("  {count:>4}  {why}");
+        }
+        println!(
+            "A port in the last group is only as good as the disassembly it was\n\
+             written from. One in the others is exercised but never isolated:\n\
+             a mistake in it shows up as its caller's, if at all."
         );
     }
 

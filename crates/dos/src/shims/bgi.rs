@@ -9,7 +9,7 @@
 //! fixed offsets. The offsets are named here from what the code does with
 //! them; where a name is a guess rather than a deduction, it says so.
 
-use crate::shims::machine::{signed, Flag, Machine, Reg};
+use crate::shims::machine::{signed, Flag, Machine, Ref, Reg};
 
 /// Viewport origin, added to a coordinate to place it on the screen.
 const VIEWPORT_LEFT: u32 = 0x84;
@@ -525,4 +525,108 @@ pub fn set_viewport_abi(m: &mut dyn Machine) {
     if requested & VIEWPORT_UNCLIPPED != 0 {
         reset_clip_to_screen(m);
     }
+}
+
+/// The graphics calls this border is drawn with, as load-image offsets. They
+/// are reached through the machine so it does not matter which are ported.
+const GET_VIEWPORT: u32 = 0x1133;
+const SET_COLOUR: u32 = 0x1F02;
+const SET_FILL_STYLE: u32 = 0x13B1;
+const SET_LINE_STYLE: u32 = 0x12FD;
+const RECTANGLE: u32 = 0x133E;
+
+/// A solid fill, a solid line and a one-pixel line, as the graphics library
+/// numbers them.
+const SOLID_FILL: u16 = 1;
+const SOLID_LINE: u16 = 0;
+const NO_PATTERN: u16 = 0;
+const NORMAL_WIDTH: u16 = 1;
+
+/// The four colours the border is banded in, and the setting that decides
+/// whether the inner four bands are drawn at all.
+const OUTER_COLOUR: u32 = 0x5_22DD;
+const SECOND_COLOUR: u32 = 0x5_22E1;
+const THIRD_COLOUR: u32 = 0x5_22ED;
+const INNER_COLOUR: u32 = 0x5_22DB;
+const BORDER_STYLE: u32 = 0x5_22B1;
+/// The two styles that stop after the outer two bands.
+const PLAIN_STYLES: [u16; 2] = [0, 2];
+
+/// The viewport, as the graphics library reports it: four bounds then a
+/// clipping flag.
+const VIEWPORT_BYTES: u16 = 10;
+
+/// Original: MAJIK+0x3719D (3E35:0F4D), entered by far call, from 10 sites.
+///
+/// Draw a banded border just inside the current viewport.
+///
+/// Each band is a rectangle one pixel further in than the last, so the effect
+/// is a bevelled frame rather than a single line. The outer two bands are
+/// always drawn; the inner four only for styles other than the plain ones, and
+/// those four share two colours between them, a pair of bands each.
+///
+/// The rectangles are placed relative to the viewport rather than the screen --
+/// the viewport is read only for its size, and the bands start at its origin.
+pub fn draw_window_border_abi(m: &mut dyn Machine) {
+    let view = m.scratch(VIEWPORT_BYTES);
+    call_bgi(m, GET_VIEWPORT, &far_words(view));
+    let at = m.bytes_of(view);
+    let left = m.read16(at);
+    let top = m.read16(at + 2);
+    let right = m.read16(at + 4);
+    let bottom = m.read16(at + 6);
+    let width = right.wrapping_sub(left);
+    let height = bottom.wrapping_sub(top);
+
+    let band = |m: &mut dyn Machine, inset: u16| {
+        call_bgi(
+            m,
+            RECTANGLE,
+            &[
+                inset,
+                inset,
+                width.wrapping_sub(inset),
+                height.wrapping_sub(inset),
+            ],
+        );
+    };
+
+    let in_colour = |m: &mut dyn Machine, held: u32| {
+        let colour = m.read16(m.image(held));
+        call_bgi(m, SET_COLOUR, &[colour]);
+        call_bgi(m, SET_FILL_STYLE, &[SOLID_FILL, colour]);
+    };
+
+    in_colour(m, OUTER_COLOUR);
+    call_bgi(m, SET_LINE_STYLE, &[SOLID_LINE, NO_PATTERN, NORMAL_WIDTH]);
+    band(m, 0);
+
+    in_colour(m, SECOND_COLOUR);
+    band(m, 1);
+
+    let style = m.read16(m.image(BORDER_STYLE));
+    if !PLAIN_STYLES.contains(&style) {
+        in_colour(m, THIRD_COLOUR);
+        band(m, 2);
+        band(m, 3);
+
+        in_colour(m, INNER_COLOUR);
+        band(m, 4);
+        band(m, 5);
+    }
+
+    // The callers read a result none of them use; the original still sets it.
+    m.set_reg(Reg::Ax, 0);
+}
+
+/// Call one of the graphics wrappers by its load-image offset.
+fn call_bgi(m: &mut dyn Machine, at: u32, arguments: &[u16]) -> u16 {
+    let target = m.ref_at(m.image(at));
+    m.call_with(target, arguments)
+}
+
+/// A pointer as the two words an argument list carries it in.
+fn far_words(pointer: Ref) -> [u16; 2] {
+    let raw = pointer.raw();
+    [raw as u16, (raw >> 16) as u16]
 }
