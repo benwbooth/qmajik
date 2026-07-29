@@ -637,3 +637,76 @@ pub fn in_daylight_saving_abi(m: &mut dyn Machine) {
     };
     m.set_reg(Reg::Ax, u16::from(inside));
 }
+
+/// The block bytes are handed out of: where the next one starts and how many
+/// are left in it.
+const BLOCK_ARENA: u32 = 0x4_C590;
+const BLOCK_NEXT: u32 = 0;
+const BLOCK_LEFT: u32 = 4;
+/// How much is asked for at a time when the block runs out.
+const BLOCK_BYTES: u16 = 0x1000;
+/// Where the message about running out of memory lives, within the same
+/// segment the block pointer does.
+const NO_MEMORY_MESSAGE: u16 = 0x303;
+/// Asking the heap for a block, and giving up.
+const ALLOCATE: u32 = 0x3_C5BD;
+const GIVE_UP: u32 = 0x0_7AFE;
+
+/// WITHDRAWN -- wrong, and not installed. See the table: it has no entry.
+///
+/// It destroys the stack. The port came back with SP at 0xF256 against the
+/// original's 0x0F80, SS at 0x002B against 0x5B55, and returned into nowhere;
+/// the session fell from 23,314 compared calls to 1,433. The answer it gave was
+/// a pointer with a zero segment, so the block pointer it read was never valid
+/// -- either the arena is not at image 0x4C590, or one of the two calls it makes
+/// does not take its arguments the way this assumes.
+///
+/// The reading of the algorithm below is probably right and is worth keeping.
+/// What is wrong is either the address or a calling convention, and finding out
+/// which needs a working session rather than another guess.
+///
+/// Original: MAJIK+0x1CFF3 (23CC:1433), entered by far call, from 5 sites.
+///
+/// Hand out bytes from a block, taking a new block when this one runs short.
+///
+/// Nothing is ever given back -- there is no matching free, and the block is
+/// only ever bumped forward. Everything allocated this way lasts as long as the
+/// program does, which is why asking for four thousand and ninety-seven bytes
+/// wastes the four thousand and ninety-six still left in the old block: the
+/// remainder is simply abandoned.
+///
+/// Only the offset is bumped, not the segment, so a single block cannot straddle
+/// a segment boundary -- which holds because a block is a sixteenth of the way
+/// a segment reaches.
+///
+/// An odd size is rounded up so everything handed out stays on an even address.
+pub fn take_from_block_abi(m: &mut dyn Machine) {
+    let mut wanted = m.arg16(0);
+    if wanted & 1 != 0 {
+        wanted += 1;
+    }
+    let arena = m.image(BLOCK_ARENA);
+
+    if wanted > m.read16(arena + BLOCK_LEFT) {
+        let target = m.ref_at(m.image(ALLOCATE));
+        let low = m.call_with(target, &[BLOCK_BYTES, 0]);
+        let high = m.reg(Reg::Dx);
+        m.write16(arena + BLOCK_NEXT, low);
+        m.write16(arena + BLOCK_NEXT + 2, high);
+        if low | high == 0 {
+            let message = m.ref_within(BLOCK_ARENA, NO_MEMORY_MESSAGE);
+            let raw = message.raw();
+            let target = m.ref_at(m.image(GIVE_UP));
+            m.call_with(target, &[raw as u16, (raw >> 16) as u16]);
+        }
+        m.write16(arena + BLOCK_LEFT, BLOCK_BYTES);
+    }
+
+    // Answered before the bump: the caller gets where its bytes start.
+    let given = m.read_ref(arena + BLOCK_NEXT);
+    let bumped = m.read16(arena + BLOCK_NEXT).wrapping_add(wanted);
+    m.write16(arena + BLOCK_NEXT, bumped);
+    let left = m.read16(arena + BLOCK_LEFT).wrapping_sub(wanted);
+    m.write16(arena + BLOCK_LEFT, left);
+    m.set_ref_result(given);
+}
