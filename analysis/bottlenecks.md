@@ -187,8 +187,33 @@ it would run two million instructions rather than return -- and because
 `vsprintf` cannot be ported without it. But it explains none of what is still
 open, and the guesses in this file should be read with that in mind.
 
-What is still unexplained: why the *original* `0x175F`, running among ported
-callers, produces a near-blank screen when the ported one does not. Six
-hypotheses have been wrong. The next attempt should instrument rather than reason
--- log every call into `0x175F` with its arguments and stack in both
-configurations and diff them, rather than predicting which difference matters.
+### Instrumenting found the actual symptom: a palette call goes missing
+
+Reading the whole `drift` report rather than the pixel line answers it much
+better than six hypotheses did:
+
+```
+                         emulated       ported       gap
+pixels lit                  52511         2502     95.2%
+palette calls                   5            4     20.0%
+```
+
+**One palette call is missing.** The screen is not misdrawn -- it is drawn and
+then displayed through a palette that was never fully set, which is why it is
+near-black rather than wrong. The pixel count was a symptom two steps removed
+from the cause, and staring at it was the mistake.
+
+The direction is the useful part again: *removing* the port loses the palette
+call, so the original `0x175F` takes a path its ported replacement does not when
+called from `draw_map_square` (`0x36F9C`). Something in how that call is made
+suits the port and not the original.
+
+One consequence of the `call_far` fix worth checking first: `call_with` still adds
+`arguments * 2` to the stack pointer after the call, which assumed `call_far` left
+it settled. It no longer does -- that was the point of the fix -- so for any callee
+that does not balance exactly, the two adjustments now compound. That is a
+plausible cause and, unlike the six guesses above, it is a consequence of a change
+made deliberately rather than a hypothesis about code nobody has read.
+
+Next: log every entry to `0x175F` with its arguments and the stack around it, in
+both configurations, and diff. Do not predict which difference matters.
