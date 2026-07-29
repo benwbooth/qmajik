@@ -789,3 +789,36 @@ pub fn read_key_and_echo_abi(m: &mut dyn Machine) {
     call_bgi(m, DRAW_AT, &[colour, left, top, words[0], words[1]]);
     m.set_reg(Reg::Ax, key);
 }
+
+/// The graphics driver's own segment, as a load-image block, and the three of its
+/// internals this reaches. They are entered by near call, so they are addressed
+/// as offsets within that block rather than as load-image offsets.
+const DRIVER_CODE: u32 = 0x2450;
+const OFFSET_BY_VIEWPORT: u16 = 0x15C;
+const POINT_IS_VISIBLE: u16 = 0x135D;
+const PUT_POINT: u16 = 0x00A3;
+
+/// Original: MAJIK+0x025A3 (0A55:0153), entered by near call, 7,369 times.
+///
+/// Move a point into the viewport and plot it if it is still visible.
+///
+/// The original does not call the plotting step -- it *jumps* to it, so that step's
+/// own `ret` returns to whoever called this. Here it is called and then returned
+/// from, which reaches the same registers and memory by a different route. That
+/// holds only while the plotting step ignores the stack it was entered on, and the
+/// 7,369 calls this gets are what makes the claim worth anything.
+///
+/// The visibility test answers in the carry flag, and answers *set* for visible --
+/// so the plot happens when carry is clear, which reads backwards until you know
+/// the test says "clipped" rather than "keep".
+pub fn plot_point_clipped_abi(m: &mut dyn Machine) {
+    let step = |m: &mut dyn Machine, offset: u16| {
+        let target = m.ref_within(DRIVER_CODE, offset);
+        m.call_near_with(target, &[]);
+    };
+    step(m, OFFSET_BY_VIEWPORT);
+    step(m, POINT_IS_VISIBLE);
+    if !m.flag(Flag::Carry) {
+        step(m, PUT_POINT);
+    }
+}

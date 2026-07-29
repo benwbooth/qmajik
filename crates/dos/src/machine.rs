@@ -448,6 +448,34 @@ impl Machine {
 
     /// Run a far call to `segment:offset` and return when it comes back.
     ///
+    /// Call something entered by *near* call, where only the offset is stacked.
+    ///
+    /// A near callee returns with `ret`, popping two bytes rather than four, so
+    /// [`Machine::call_far`] cannot be used for one: its four-byte sentinel is
+    /// never reached and it spins to its budget instead. The graphics driver's
+    /// internals are all near, so any port reaching one needs this.
+    pub fn call_near(&mut self, segment: u16, offset: u16) {
+        const NEVER: u16 = 0xFFFF;
+        const BUDGET: u64 = 2_000_000;
+
+        let ss = self.cpu.seg[x86_seg::SS];
+        let sp = self.cpu.gpr[x86_reg::SP].wrapping_sub(2);
+        self.cpu.gpr[x86_reg::SP] = sp;
+        self.mem.write16(x86::linear(ss, sp), NEVER);
+
+        self.cpu.seg[x86_seg::CS] = segment;
+        self.cpu.ip = offset;
+
+        for _ in 0..BUDGET {
+            if self.cpu.ip == NEVER {
+                return;
+            }
+            if self.step().is_some() {
+                return;
+            }
+        }
+    }
+
     /// Used by ports that dispatch through a pointer. The return is detected by
     /// arriving at the address pushed, which is deliberately one that can never
     /// be executed.

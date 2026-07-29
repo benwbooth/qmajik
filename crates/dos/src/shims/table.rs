@@ -1634,4 +1634,13 @@ pub const PORTED: &[PortedFunction] = &[
         returns: Returns::Word,
         pops: 0,
     },
+    PortedFunction {
+        name: "plot_point_clipped",
+        image_offset: 0x0_25A3,
+        far: false,
+        instruction_cost: 9,
+        run: bgi::plot_point_clipped_abi,
+        returns: Returns::Regs(&[Reg::Ax, Reg::Bx]),
+        pops: 0,
+    },
 ];

@@ -356,18 +356,18 @@ is the right check for anything input-shaped.
 Established by attempting ports and measuring, not by reading ahead. Each is small;
 together they gate most of what is left, and each was discovered the expensive way.
 
-1. **A near call from a port.** `Machine::call_with` pushes a four-byte return and
-   far-calls. A near callee returns with `ret`, popping only IP, so the sentinel
-   `CS:IP` never matches and `call_far` spins two million instructions before giving
-   up. The BGI internals are near functions, so any port calling one needs this.
-   `0x25A3` (9 instructions, 7,369 calls) is blocked on it alone.
+1. ~~**A near call from a port.**~~ **Done.** `Machine::call_near` stacks two bytes
+   of sentinel and watches IP; `Machine::call_near_with` is the port-facing form.
+   `0x25A3` is ported on top of it. Any port reaching a driver internal now can.
 
-2. **A tail transfer.** `0x25A3` ends by *jumping* into `0x24F3`, whose `ret` then
-   returns to `0x25A3`'s caller. `0x1A0B` is the same shape reduced to three
-   instructions: `push es; push bx; retf`. A port must be able to say "continue
-   there, do not come back". Calling instead is *probably* equivalent when the
-   target ignores the stack, but that is an assumption and the harness cannot
-   currently express the faithful version.
+2. **A tail transfer.** `0x1A0B` is `push es; push bx; retf` -- continue somewhere
+   and do not come back. Still missing. `0x25A3` had the same shape and was ported
+   by *calling* the jump target and then returning, which reaches the same registers
+   and memory by another route; that is sound only while the target ignores the
+   stack it was entered on. It holds there, on the evidence of the screen matching
+   exactly with 7,369 calls going through it. `0x1A0B` jumps through a pointer the
+   caller supplies rather than to a fixed place, so the same trick is a weaker bet
+   and the faithful version is still worth having.
 
 3. **A suspendable call.** A port that calls a blocking read cannot work: blocking
    asks the machine to stop so the driver can deliver a key and resume, and

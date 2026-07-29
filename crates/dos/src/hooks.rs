@@ -365,6 +365,19 @@ impl PortMachine for PortView<'_> {
         self.machine.advance_clock_for(instructions);
     }
 
+    fn call_near_with(&mut self, target: Ref, arguments: &[u16]) -> u16 {
+        for value in arguments.iter().rev() {
+            let sp = self.machine.cpu.gpr[4].wrapping_sub(2);
+            self.machine.cpu.gpr[4] = sp;
+            let at = x86::linear(self.machine.cpu.seg[2], sp);
+            self.machine.mem.write16(at, *value);
+        }
+        let (segment, offset) = split_ref(target);
+        self.machine.call_near(segment, offset);
+        self.machine.cpu.gpr[4] = self.machine.cpu.gpr[4].wrapping_add(arguments.len() as u16 * 2);
+        self.machine.cpu.gpr[0]
+    }
+
     fn scratch(&mut self, bytes: u16) -> Ref {
         // Far enough below the stack pointer that nothing the call itself
         // pushes can reach it, and inside the region the comparison treats as

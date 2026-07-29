@@ -274,6 +274,14 @@ pub trait Machine {
     /// machine's business and changes with the speed setting.
     fn spend_milliseconds(&mut self, milliseconds: u16);
 
+    /// Call something entered by near call, handing it arguments.
+    ///
+    /// The graphics driver's internals return with `ret` rather than `retf`, so
+    /// [`Machine::call_with`] cannot reach them -- it stacks four bytes of return
+    /// address where two are expected. Otherwise the same: arguments go on in
+    /// order and come off afterwards.
+    fn call_near_with(&mut self, target: Ref, arguments: &[u16]) -> u16;
+
     /// Somewhere to build a temporary, valid until the port returns.
     ///
     /// The originals build these on their own stack, below the frame, where the
