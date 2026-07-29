@@ -561,12 +561,7 @@ pub fn draw_fixed_style_abi(m: &mut dyn Machine) {
 /// where it stopped.
 pub fn draw_string_abi(m: &mut dyn Machine) {
     let text = m.ref_arg(0);
-    let at = m.bytes_of(text);
-    let mut length = 0u16;
-    while m.read8(at + u32::from(length)) != 0 {
-        length += 1;
-    }
-
+    let length = text_length(m, m.bytes_of(text));
     m.set_buffer(text);
     dispatch_values(m, 0x28, &[(Reg::Cx, length)]);
 
@@ -584,4 +579,31 @@ pub fn draw_string_abi(m: &mut dyn Machine) {
 pub fn begin_drawing_abi(m: &mut dyn Machine) {
     dispatch_values(m, 4, &[]);
     crate::shims::turbo_c::move_to(m, 0, 0);
+}
+
+/// Measure a string, not counting its terminator.
+fn text_length(m: &dyn Machine, at: u32) -> u16 {
+    let mut length = 0u16;
+    while m.read8(at + u32::from(length)) != 0 {
+        length += 1;
+    }
+    length
+}
+
+/// Original: MAJIK+0x020D0 (0810:20D0), entered by far call, 51 times from 4
+/// sites.
+///
+/// Draw a string at a point: go there, then draw.
+///
+/// Two dispatches, and the move is not the one the port's own move makes -- it
+/// goes straight to the driver without recording the position, so drawing text
+/// somewhere does not leave the drawing position there afterwards.
+pub fn draw_string_at_abi(m: &mut dyn Machine) {
+    let (x, y) = (m.arg16(0), m.arg16(1));
+    dispatch_values(m, 8, &[(Reg::Ax, x), (Reg::Bx, y)]);
+
+    let text = m.ref_arg(2);
+    let length = text_length(m, m.bytes_of(text));
+    m.set_buffer(text);
+    dispatch_values(m, 0x26, &[(Reg::Cx, length)]);
 }
