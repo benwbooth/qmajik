@@ -16,7 +16,6 @@ const CORRIDOR_DIRECTIONS: u32 = 0x4_09F0;
 const ROW_STEPS: u32 = 0x4_0594;
 const COLUMN_STEPS: u32 = 0x4_0580;
 /// The player's level, which every reset position is told.
-const LEVEL: u32 = 0x4_0690;
 
 /// A corridor with no direction picks one from a roll of eighteen halved, and
 /// with no length rolls each of the two from ten and adds ten.
@@ -225,11 +224,11 @@ const NO_DIRECTION: u16 = 5;
 const SPARKS_PER_SQUARE: u16 = 2;
 const SPARK_DOWN: u32 = 0x4_0594;
 const SPARK_ACROSS: u32 = 0x4_0580;
-/// How fiercely a blast burns. Named from how MAJIK+0x08063 uses it: rolled
-/// against a thirty-sided roll, so it is a chance out of thirty and not a
-/// glyph, which is what it looked like from this function alone -- here it is
-/// only ever handed straight to the square drawer.
-const BLAST_DENSITY: u32 = 0x4_0690;
+/// The dungeon level, settled by the status panel formatting it as "DunLev %d"
+/// -- two earlier readings each had it wrong from thinner evidence: a glyph
+/// (it is handed straight to the square drawer in one caller) and a chance out
+/// of thirty (a blast rolls against it, scattering more on deeper levels).
+const DUNGEON_LEVEL: u32 = 0x4_0690;
 const DRAW_SQUARE: u32 = 0x0_B9B3;
 const ROLL: u32 = 0x0_7A53;
 const ON_THE_MAP: u32 = 0x0_9854;
@@ -325,8 +324,8 @@ fn burn(m: &mut dyn Machine, row: i16, column: i16) -> bool {
 }
 
 fn draw_blasted(m: &mut dyn Machine, row: i16, column: i16) {
-    let density = m.read16(m.image(BLAST_DENSITY));
-    call_at(m, DRAW_SQUARE, &[row as u16, column as u16, density]);
+    let level = m.read16(m.image(DUNGEON_LEVEL));
+    call_at(m, DRAW_SQUARE, &[row as u16, column as u16, level]);
 }
 
 fn call_at(m: &mut dyn Machine, at: u32, arguments: &[u16]) -> u16 {
@@ -469,8 +468,8 @@ pub fn blast_wide_circle_abi(m: &mut dyn Machine) {
     };
     let mut hit_something = false;
     // Taken and thrown away: see above.
-    let density = m.read16(m.image(BLAST_DENSITY)) as i16;
-    let _would_scatter = roll_within(m, DENSITY_FACES) < density;
+    let level = m.read16(m.image(DUNGEON_LEVEL)) as i16;
+    let _would_scatter = roll_within(m, DENSITY_FACES) < level;
 
     for down in 0..=reach {
         for across in 0..=reach {
@@ -518,8 +517,8 @@ pub fn blast_close_circle_abi(m: &mut dyn Machine) {
 
     let reach = roll_within(m, CLOSE_FACES) + CLOSE_LEAST;
     let mut hit_something = false;
-    let density = m.read16(m.image(BLAST_DENSITY)) as i16;
-    let _would_scatter = roll_within(m, DENSITY_FACES) < density;
+    let level = m.read16(m.image(DUNGEON_LEVEL)) as i16;
+    let _would_scatter = roll_within(m, DENSITY_FACES) < level;
     let _spread = {
         let target = m.ref_at(m.image(ROLL));
         m.call_with(target, &[SPREAD_FACES]) + SPREAD_LEAST

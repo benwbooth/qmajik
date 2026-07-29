@@ -16,6 +16,7 @@ pub mod glyph;
 pub mod machine;
 pub mod map;
 pub mod mapgen;
+pub mod panel;
 pub mod records;
 pub mod rules;
 pub mod speaker;
