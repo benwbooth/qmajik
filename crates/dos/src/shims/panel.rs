@@ -179,3 +179,20 @@ pub fn panel_time_abi(m: &mut dyn Machine) {
     format_and_print(m, TIME_FORMAT, &[time]);
     m.set_reg(Reg::Ax, 0);
 }
+
+/// The five creature lines, as load-image offsets, in the order they are
+/// refreshed.
+const CREATURE_LINES: [u32; 5] = [0x3_8883, 0x3_8924, 0x3_89CC, 0x3_8A6E, 0x3_8B28];
+
+/// Original: MAJIK+0x3874A (4084:000A), entered by far call, from 11 sites.
+///
+/// Refresh every panel line that depends on the creature: hits, experience,
+/// level, armour and mana, in that order. The place and time lines are not
+/// touched -- they change on their own schedule.
+pub fn refresh_creature_panel_abi(m: &mut dyn Machine) {
+    let creature = m.ref_arg(0).raw();
+    for line in CREATURE_LINES {
+        call_at(m, line, &[creature as u16, (creature >> 16) as u16]);
+    }
+    m.set_reg(Reg::Ax, 0);
+}

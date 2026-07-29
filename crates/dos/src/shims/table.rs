@@ -1770,4 +1770,13 @@ pub const PORTED: &[PortedFunction] = &[
         returns: Returns::Word,
         pops: 0,
     },
+    PortedFunction {
+        name: "refresh_creature_panel",
+        image_offset: 0x3_874A,
+        far: true,
+        instruction_cost: 34,
+        run: panel::refresh_creature_panel_abi,
+        returns: Returns::Word,
+        pops: 0,
+    },
 ];
