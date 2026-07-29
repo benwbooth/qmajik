@@ -1082,3 +1082,108 @@ pub fn take_record_abi(m: &mut dyn Machine) {
     }
     m.set_ref_result(record);
 }
+
+/// Where a holder keeps its equipment: a far pointer to an array of sixteen
+/// slot pointers, null where a slot is empty.
+const HOLDER_SLOTS: u32 = 0x1C;
+const SLOT_COUNT: u16 = 16;
+const SLOT_POINTER_BYTES: u16 = 4;
+/// The three bytes that place an item in the descriptor tables: which class
+/// table, which kind within it (eleven bytes each), and which variant within
+/// the kind's own table (thirty-three bytes each), reached through the pointer
+/// five bytes into the kind entry.
+const ITEM_CLASS: u32 = 0x13;
+const ITEM_KIND: u32 = 0x12;
+const ITEM_VARIANT: u32 = 0xF;
+const CLASS_TABLES: u32 = 0x4_4C67;
+const KIND_ENTRY_BYTES: u16 = 11;
+const KIND_VARIANTS: u32 = 5;
+const VARIANT_BYTES: u16 = 33;
+/// Two words of a variant's descriptor: the categories it belongs to, and the
+/// flag that lists it even when it is inside something else.
+const DESCRIPTOR_CATEGORIES: u32 = 0x1D;
+const DESCRIPTOR_FLAGS: u32 = 0x1F;
+const LISTED_WHEN_CONTAINED: u16 = 0x4000;
+/// The captions, in the same block the name list lives in: one per slot, and a
+/// fixed one for anything listed from inside a container.
+const CAPTION_BLOCK: u32 = 0x4_A140;
+const SLOT_CAPTIONS: u32 = 0x72;
+const CONTAINED_CAPTION: u16 = 0x1898;
+/// Building one display name.
+const REMEMBER_NAME: u32 = 0x1_287B;
+
+/// Original: MAJIK+0x1704A (1A8B:489A), entered by far call, from 3 sites.
+///
+/// Build the list of what a holder is carrying, one display name per line.
+///
+/// Each of the sixteen slots contributes its item under that slot's own caption
+/// -- worn, wielded, and so on -- filtered by category when the caller passes a
+/// mask, unfiltered when it passes zero. Whatever the item heads is walked too:
+/// a thing inside a container is listed under a fixed caption instead of a
+/// slot's, and only if its descriptor says contained things of its sort show.
+///
+/// This is what the line builder at `REMEMBER_NAME` exists for: the "names" it
+/// assembles are the lines of this list.
+pub fn list_carried_items_abi(m: &mut dyn Machine) {
+    let holder = m.ref_arg(0);
+    let filter = m.arg16(2);
+
+    let slots = m.read_ref(m.bytes_of(holder) + HOLDER_SLOTS);
+    if slots.raw() == m.null_ref().raw() {
+        return m.set_reg(Reg::Ax, 0);
+    }
+    for slot in 0..SLOT_COUNT {
+        let entry = m.ref_plus(slots, slot.wrapping_mul(SLOT_POINTER_BYTES));
+        let item = m.read_ref(m.bytes_of(entry));
+        if item.raw() == m.null_ref().raw() {
+            continue;
+        }
+
+        let wanted = filter == 0 || {
+            let descriptor = item_descriptor(m, item);
+            m.read16(m.bytes_of(descriptor) + DESCRIPTOR_CATEGORIES) & filter != 0
+        };
+        if wanted {
+            let caption = m.read_ref(m.image(CAPTION_BLOCK) + SLOT_CAPTIONS + u32::from(slot) * 4);
+            add_line(m, item, caption);
+        }
+
+        let mut contained = m.read_ref(m.bytes_of(item));
+        while contained.raw() != m.null_ref().raw() {
+            let descriptor = item_descriptor(m, contained);
+            if m.read16(m.bytes_of(descriptor) + DESCRIPTOR_FLAGS) & LISTED_WHEN_CONTAINED != 0 {
+                let caption = m.ref_within(CAPTION_BLOCK, CONTAINED_CAPTION);
+                add_line(m, contained, caption);
+            }
+            contained = m.read_ref(m.bytes_of(contained));
+        }
+    }
+    m.set_reg(Reg::Ax, 0);
+}
+
+/// An item's descriptor: class table, then kind, then variant, with each offset
+/// added in sixteen bits the way the original's pointer arithmetic is.
+fn item_descriptor(m: &mut dyn Machine, item: Ref) -> Ref {
+    let at = m.bytes_of(item);
+    let class = u32::from(m.read8(at + ITEM_CLASS));
+    let kinds = m.read_ref(m.image(CLASS_TABLES) + class * 4);
+    let kind = m.ref_plus(
+        kinds,
+        u16::from(m.read8(at + ITEM_KIND)).wrapping_mul(KIND_ENTRY_BYTES),
+    );
+    let variants = m.read_ref(m.bytes_of(kind) + KIND_VARIANTS);
+    m.ref_plus(
+        variants,
+        u16::from(m.read8(at + ITEM_VARIANT)).wrapping_mul(VARIANT_BYTES),
+    )
+}
+
+/// One line of the list: this item, under this caption.
+fn add_line(m: &mut dyn Machine, item: Ref, caption: Ref) {
+    let (i, c) = (item.raw(), caption.raw());
+    let target = m.ref_at(m.image(REMEMBER_NAME));
+    m.call_with(
+        target,
+        &[i as u16, (i >> 16) as u16, c as u16, (c >> 16) as u16],
+    );
+}

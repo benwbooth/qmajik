@@ -356,14 +356,18 @@ const COPY_STRING: u32 = 0x1_D058;
 
 /// Original: MAJIK+0x12826 (1A8B:0076), entered by far call, from 8 sites.
 ///
-/// Forget every name the player has given, and empty the table.
+/// Empty the item list, clearing every line in full.
+///
+/// First read as the player's names being forgotten; MAJIK+0x1704A shows what
+/// the table really is -- the display list the inventory screens build -- so
+/// this is the reset that runs before a list is rebuilt.
 ///
 /// Each entry is cleared in full -- both its words zeroed and its name overwritten
 /// with the default text -- before the count is reset. Clearing the entries first
 /// and the count last matters: the loop reads the count as it goes, so resetting it
 /// early would leave the tail of the table holding old names for whatever fills it
 /// next.
-pub fn forget_all_names_abi(m: &mut dyn Machine) {
+pub fn clear_item_list_abi(m: &mut dyn Machine) {
     let mut entry = 0u16;
     while entry < m.read16(m.image(NAMES_BLOCK) + NAMES_USED) {
         let within = u32::from(entry.wrapping_mul(NAME_STRIDE));
@@ -404,7 +408,11 @@ const APPEND_STRING: u32 = 0x1_D08A;
 
 /// Original: MAJIK+0x1287B (1A8B:00CB), entered by far call, from 11 sites.
 ///
-/// Remember a name for something, and build the text it will be shown as.
+/// Add one line to the item list, building the text it is shown as.
+///
+/// First read as remembering a player-given name; MAJIK+0x1704A shows the
+/// callers are the inventory screens and the "template taken in turn" is the
+/// line's selection letter.
 ///
 /// The entry keeps the two words identifying whatever is being named, and its text
 /// is assembled rather than stored: a template taken from a list in turn, then a
@@ -415,7 +423,7 @@ const APPEND_STRING: u32 = 0x1_D08A;
 /// A full table is not an error and not reported: the call simply does nothing and
 /// answers zero, so a player who names more things than there is room for stops
 /// being able to and is never told why.
-pub fn remember_name_abi(m: &mut dyn Machine) {
+pub fn add_item_line_abi(m: &mut dyn Machine) {
     let block = m.image(NAMES_BLOCK);
     let used = m.read16(block + NAMES_USED) as i16;
     if used > LAST_NAME_ENTRY {
