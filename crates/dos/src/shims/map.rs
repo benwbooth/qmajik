@@ -901,3 +901,124 @@ pub fn fill_view_window_abi(m: &mut dyn Machine) {
     }
     m.set_reg(Reg::Ax, 0);
 }
+
+/// How large the view is, in squares, and where its corner was the last time it
+/// was drawn -- kept so a scroll can redraw only the squares that changed.
+const SHOWN_TOP: u32 = 0x4_0699;
+const SHOWN_LEFT: u32 = 0x4_069B;
+/// The image a square is wiped with before anything is drawn over it.
+const WIPE_IMAGE: u32 = 0x4_0680;
+/// A square's step on each screen axis, in pixels. Rows run *across* the
+/// screen: the row index scales the horizontal step, the column the vertical.
+const STEP_ACROSS: u32 = 0x5_22CB;
+const STEP_DOWN: u32 = 0x5_22E3;
+/// The one-character string a glyph is drawn through -- the same byte the key
+/// echo parks its character in.
+const GLYPH_BLOCK: u32 = 0x4_0570;
+const GLYPH_OFFSET: u16 = 0x60;
+/// What the redraw leans on, all reached through the machine.
+const WIPE_DRAW: u32 = 0x0_16BC;
+const MOVE_PEN: u32 = 0x0_11C6;
+const DRAW_ONE_GLYPH: u32 = 0x3_6F9C;
+const DRAW_BORDER: u32 = 0x3_719D;
+
+/// Original: MAJIK+0x059E6 (0C2D:1816), entered by far call, from 5 sites.
+///
+/// Redraw the view for a new corner, touching only the squares that changed.
+///
+/// The corner the view showed last time is kept in two globals, so each view
+/// cell can be compared: the character it would show now against the character
+/// it was showing before the scroll. A square that would show the same thing is
+/// left alone -- which is what makes scrolling affordable -- unless the caller's
+/// flag forces everything, in which case the border is drawn again too.
+///
+/// A square going blank is wiped but not drawn; one going non-blank is wiped,
+/// the pen is moved onto it, and its glyph is drawn as a one-character string.
+/// Cells past the map's edge are always wiped.
+///
+/// The comparison for a *blank* square skips the bounds check the non-blank
+/// path makes, so it can read past the table's end; the original does exactly
+/// that, and the read is reproduced rather than guarded.
+pub fn redraw_moved_view_abi(m: &mut dyn Machine) {
+    let top = m.arg16(0) as i16;
+    let left = m.arg16(1) as i16;
+    let redraw_all = m.arg16(2) != 0;
+
+    let width = m.read16(m.image(VIEW_WIDTH)) as i16;
+    let height = m.read16(m.image(VIEW_HEIGHT)) as i16;
+    let last_column = (left + width).min(LAST_MAP_COLUMN);
+    let last_row = (top + height).min(LAST_MAP_ROW);
+
+    let terrain = m.read_ref(m.image(TERRAIN_TABLE));
+    let shown_top = m.read16(m.image(SHOWN_TOP)) as i16;
+    let shown_left = m.read16(m.image(SHOWN_LEFT)) as i16;
+
+    for row in 0..height {
+        for column in 0..width {
+            let now_row = top + row;
+            let now_column = left + column;
+            let was_row = shown_top + row;
+            let was_column = shown_left + column;
+
+            let mut glyph_to_draw = None;
+            let wipe = if now_row > last_row || now_column > last_column {
+                true
+            } else {
+                let glyph = terrain_at(m, terrain, now_row, now_column);
+                if u16::from(glyph) == OFF_MAP {
+                    u16::from(terrain_at(m, terrain, was_row, was_column)) != OFF_MAP
+                } else {
+                    let unchanged = was_row <= LAST_MAP_ROW
+                        && was_column <= LAST_MAP_COLUMN
+                        && terrain_at(m, terrain, was_row, was_column) == glyph;
+                    if unchanged && !redraw_all {
+                        false
+                    } else {
+                        glyph_to_draw = Some(glyph);
+                        true
+                    }
+                }
+            };
+            if !wipe {
+                continue;
+            }
+
+            let x = (row as u16)
+                .wrapping_add(1)
+                .wrapping_mul(m.read16(m.image(STEP_ACROSS)));
+            let y = (column as u16)
+                .wrapping_add(1)
+                .wrapping_mul(m.read16(m.image(STEP_DOWN)));
+            let blank = m.read_ref(m.image(WIPE_IMAGE)).raw();
+            call_at(m, WIPE_DRAW, &[x, y, blank as u16, (blank >> 16) as u16, 0]);
+
+            if let Some(glyph) = glyph_to_draw {
+                call_at(m, MOVE_PEN, &[x, y]);
+                let slot = m.image(GLYPH_BLOCK) + u32::from(GLYPH_OFFSET);
+                m.write8(slot, glyph);
+                let text = m.ref_within(GLYPH_BLOCK, GLYPH_OFFSET).raw();
+                call_at(m, DRAW_ONE_GLYPH, &[0, text as u16, (text >> 16) as u16]);
+            }
+        }
+    }
+
+    let top_now = m.read16(m.image(VIEW_TOP));
+    m.write16(m.image(SHOWN_TOP), top_now);
+    let left_now = m.read16(m.image(VIEW_LEFT));
+    m.write16(m.image(SHOWN_LEFT), left_now);
+    if redraw_all {
+        call_at(m, DRAW_BORDER, &[]);
+    }
+    m.set_reg(Reg::Ax, 0);
+}
+
+/// One byte of the terrain table, indexed the way the original indexes it --
+/// with the offset arithmetic done in sixteen bits, so an index past the table
+/// wraps within the segment rather than walking out of it.
+fn terrain_at(m: &mut dyn Machine, terrain: Ref, row: i16, column: i16) -> u8 {
+    let offset = (row as u16)
+        .wrapping_mul(TERRAIN_ROW_BYTES)
+        .wrapping_add((column as u16).wrapping_mul(SQUARE_BYTES));
+    let at = m.ref_plus(terrain, offset);
+    m.read8(m.bytes_of(at))
+}
