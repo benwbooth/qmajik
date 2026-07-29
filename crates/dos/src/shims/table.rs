@@ -1490,4 +1490,13 @@ pub const PORTED: &[PortedFunction] = &[
         returns: Returns::Long,
         pops: 0,
     },
+    PortedFunction {
+        name: "draw_string_and_advance",
+        image_offset: 0x0_175F,
+        far: true,
+        instruction_cost: 30,
+        run: strings::draw_string_and_advance_abi,
+        returns: Returns::Word,
+        pops: 0,
+    },
 ];

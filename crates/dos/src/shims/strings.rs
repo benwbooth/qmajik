@@ -210,3 +210,48 @@ fn copy_through_terminator(m: &mut dyn Machine, from: u32, to: u32) -> u32 {
     }
     len
 }
+
+/// Where the pen sits between one piece of text and the next, and the two
+/// settings that stop it being moved along.
+const PEN_ACROSS: u32 = 0x4_00ED;
+const PEN_DOWN: u32 = 0x4_00EF;
+const HOLD_PEN: [u32; 2] = [0x4_012A, 0x4_0126];
+
+/// The three routines this leans on, by load-image offset.
+const DRAW_STRING_AT: u32 = 0x0_20D0;
+const DRAW_STRING: u32 = 0x0_217D;
+const MOVE_TO: u32 = 0x0_11C6;
+
+/// Original: MAJIK+0x0175F (0810:175F), entered by far call.
+///
+/// Draw a string where the pen is, then move the pen past it, so that the next
+/// string carries on from where this one stopped.
+///
+/// The pen is only moved when both settings are clear. Either one set leaves it
+/// where it was, which is how the same text can be drawn twice in a place --
+/// the caller decides whether writing advances.
+pub fn draw_string_and_advance_abi(m: &mut dyn Machine) {
+    let text = m.ref_arg(0);
+    let raw = text.raw();
+    let across = m.read16(m.image(PEN_ACROSS));
+    let down = m.read16(m.image(PEN_DOWN));
+
+    call_at(
+        m,
+        DRAW_STRING_AT,
+        &[across, down, raw as u16, (raw >> 16) as u16],
+    );
+
+    if HOLD_PEN.iter().any(|held| m.read16(m.image(*held)) != 0) {
+        return;
+    }
+    let width = call_at(m, DRAW_STRING, &[raw as u16, (raw >> 16) as u16, down]);
+    let moved = width.wrapping_add(m.read16(m.image(PEN_ACROSS)));
+    call_at(m, MOVE_TO, &[moved]);
+    m.set_reg(Reg::Ax, moved);
+}
+
+fn call_at(m: &mut dyn Machine, at: u32, arguments: &[u16]) -> u16 {
+    let target = m.ref_at(m.image(at));
+    m.call_with(target, arguments)
+}
