@@ -57,16 +57,19 @@ fn main() {
 
     // Given a name, just report that one -- for asking whether a single port,
     // and which, is enough to show the fault.
-    if let Some(one) = std::env::args().nth(1) {
-        let named: &'static str = all
-            .iter()
-            .copied()
-            .find(|n| *n == one.as_str())
-            .expect("no port by that name");
-        let set: BTreeSet<&'static str> = [named].into_iter().collect();
+    if let Some(named) = std::env::args().nth(1) {
+        let set: BTreeSet<&'static str> = named
+            .split(',')
+            .map(|want| {
+                all.iter()
+                    .copied()
+                    .find(|n| *n == want)
+                    .expect("no port by that name")
+            })
+            .collect();
         let pixels = lit(&set);
         println!(
-            "{named} alone: {pixels} pixels -- {}",
+            "{named}: {pixels} pixels -- {}",
             if pixels > MAP_STILL_SHOWING {
                 "help NOT drawn"
             } else {

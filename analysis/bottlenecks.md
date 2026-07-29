@@ -309,3 +309,27 @@ installed.
 That is the real gap: the ports that draw are the ports that matter most for
 accuracy and the ones the shadow comparison cannot touch. `culprit.rs` is the
 first tool here that can judge them, because it judges by what ends up on screen.
+
+### What the drawing-port failure is not
+
+Measured with `culprit`, each ruled out:
+
+- **not the `0x175F` coupling** -- `draw_map_square,draw_string_and_advance`
+  together still give 2236, as does `draw_window_border,draw_string_and_advance`
+- **not callees being emulated** -- `draw_map_square` with all seven of the
+  functions it calls also ported still gives 2236
+- **not near/far confusion** -- every BGI target it calls (`0x1F02`, `0x133E`,
+  `0x16BC`, `0x21EC`, `0x1216`, `0x120B`, `0x13B1`, `0x12FD`, `0x1133`, `0x20D0`,
+  `0x175F`) is a far function, so `call_with`'s far call is right
+- **not `call_with` in general** -- `blast_around`, `total_effects`,
+  `creature_in_view` and `make_record` all use it and each is correct alone
+- **not the hook mechanism** -- `long_multiply`, `roll_die` and `compare_bytes`
+  are each correct alone
+
+What is left: `draw_map_square` alone makes the program *exit cleanly* (`bisect`
+reports "program exited with code 0"), and the full port set somehow prevents
+that. A clean exit is a decision the game makes, not a crash, so something is
+reaching an error or quit path. **Find what prints before the exit.** The screen
+at that point holds 2236 lit pixels, which is very likely a message; reading it
+would probably name the fault outright, and no more hypotheses should be tried
+before that is done.
