@@ -406,4 +406,13 @@ pub const PORTED: &[PortedFunction] = &[
         returns: Returns::Long,
         pops: 0,
     },
+    PortedFunction {
+        name: "append_record",
+        image_offset: 0x0_EE1B,
+        far: true,
+        instruction_cost: 51,
+        run: records::append_record_abi,
+        returns: Returns::Word,
+        pops: 0,
+    },
 ];

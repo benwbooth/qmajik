@@ -27,6 +27,9 @@ const RECORD_KIND: u32 = 8;
 const RECORD_MAGNITUDE: u32 = 0x12;
 /// A second identifier, searched by its own function.
 const RECORD_TAG: u32 = 0xE;
+/// The backward link, and a word of flags callers set as they attach a record.
+const RECORD_PREVIOUS: u32 = 4;
+const RECORD_FLAGS: u32 = 0xC;
 
 /// Walk a record list from `head`, yielding each record in turn.
 ///
@@ -153,4 +156,46 @@ mod tests {
         assert_eq!(base_difficulty(0), 100);
         assert_eq!(base_difficulty(-1), 100);
     }
+}
+
+/// Original: MAJIK+0x0EE1B (1511:1E0B), entered by far call, 344 times from 7
+/// sites.
+///
+/// Attach a record to the end of a list, setting the given flags on it.
+///
+/// The flags go on before anything else and regardless of where the record
+/// lands, which matters because the empty-list path does not touch them again.
+/// The list is singly linked forwards and the new record also gets a backward
+/// link to what was the tail -- but the first record in a list never gets one,
+/// because nothing precedes it and the empty-list path only writes the head.
+///
+/// Always answers zero. The callers that read the result are reading a constant.
+pub fn append_record_abi(m: &mut dyn Machine) {
+    let slot = m.ref_arg(0);
+    let record = m.ref_arg(2);
+    let flags = m.arg16(4);
+
+    if let Some(record) = record {
+        let at = m.bytes_of(record) + RECORD_FLAGS;
+        let already = m.read16(at);
+        m.write16(at, already | flags);
+    }
+
+    if let Some(slot) = slot {
+        let head_at = m.bytes_of(slot);
+        match m.read_ref(head_at) {
+            // Nothing in the list yet: the record becomes the head, and gets no
+            // backward link because there is nothing behind it.
+            None => m.write_ref(head_at, record),
+            Some(head) => {
+                if let Some(tail) = walk(m, Some(head)).last() {
+                    if let Some(record) = record {
+                        m.write_ref(m.bytes_of(record) + RECORD_PREVIOUS, Some(tail));
+                    }
+                    m.write_ref(m.bytes_of(tail) + RECORD_NEXT, record);
+                }
+            }
+        }
+    }
+    m.set_reg(Reg::Ax, 0);
 }
