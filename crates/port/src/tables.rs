@@ -20,8 +20,26 @@ const PAIR_STRIDE: u32 = 2;
 
 /// The byte within a ranked entry holding its rank.
 const ENTRY_RANK: u32 = 0x12;
-/// Where an entry keeps the table hanging off it.
+/// Where an entry keeps the table hanging off it. There are two of them.
 const ENTRY_TABLE: u32 = 0x15;
+const ENTRY_GROUPED_TABLE: u32 = 0x19;
+
+/// Descriptors, looked up by the numbers a grouped table holds.
+const DESCRIPTORS: u32 = 0x4_1156;
+const DESCRIPTOR_STRIDE: u32 = 10;
+/// The word within a descriptor holding its rank.
+const DESCRIPTOR_RANK: u32 = 6;
+
+/// Step to the end of the group the cursor is in, and past its terminator.
+///
+/// A grouped table is runs of words separated by single zeros. The original
+/// spells this out at each use; it is the same three instructions every time.
+fn skip_group(m: &dyn Machine, cursor: &mut u32) {
+    while m.read16(*cursor) != 0 {
+        *cursor += PAIR_STRIDE;
+    }
+    *cursor += PAIR_STRIDE;
+}
 
 /// Original: MAJIK+0x0E22D (1511:121D), entered by far call, 122 times.
 ///
@@ -106,4 +124,72 @@ pub fn count_table_entries_abi(m: &mut dyn Machine) {
         counted += 1;
     }
     m.set_reg(Reg::Ax, counted);
+}
+
+/// Original: MAJIK+0x0E2E3 (1511:12D3), entered by far call, 108 times.
+///
+/// Count the groups whose first entry ranks within the limit.
+///
+/// Only the first word of each group is looked at -- the rest are skipped
+/// without being examined -- so a group is judged entirely by what it starts
+/// with. And the walk *stops* at the first group that ranks too high rather
+/// than skipping it, so this is a count of the leading run, not of all
+/// qualifying groups. A group that would qualify but sits behind one that does
+/// not is never reached.
+pub fn count_groups_within_rank_abi(m: &mut dyn Machine) {
+    let counted = (|| {
+        let entry = m.pointer_arg(0)?;
+        let mut cursor = m.read_pointer(entry + ENTRY_GROUPED_TABLE)?;
+        let limit = signed(m.arg16(2));
+
+        let mut counted: u16 = 0;
+        while m.read16(cursor) != 0 {
+            let descriptor = m.image(DESCRIPTORS) + u32::from(m.read16(cursor)) * DESCRIPTOR_STRIDE;
+            if signed(m.read16(descriptor + DESCRIPTOR_RANK)) > limit {
+                break;
+            }
+            counted += 1;
+            skip_group(m, &mut cursor);
+        }
+        Some(counted)
+    })()
+    .unwrap_or(0);
+    m.set_reg(Reg::Ax, counted);
+}
+
+/// Original: MAJIK+0x0E35D (1511:134D), entered by far call, 90 times.
+///
+/// Where the numbered group starts, counted in words from the beginning of the
+/// table.
+///
+/// Groups are numbered from one. The terminator between groups is counted as a
+/// word, so the answer is a position in the table as stored rather than a count
+/// of the entries before it. A number past the end answers zero, which is
+/// indistinguishable from the first group -- the original offers no way to tell
+/// those apart, and neither does this.
+pub fn position_of_group_abi(m: &mut dyn Machine) {
+    let position = (|| {
+        let entry = m.pointer_arg(0)?;
+        let mut cursor = m.read_pointer(entry + ENTRY_GROUPED_TABLE)?;
+        let wanted = m.arg16(2);
+
+        let mut position: u16 = 0;
+        let mut group: u16 = 1;
+        while m.read16(cursor) != 0 {
+            if group == wanted {
+                return Some(position);
+            }
+            while m.read16(cursor) != 0 {
+                position += 1;
+                cursor += PAIR_STRIDE;
+            }
+            // The terminator counts too.
+            position += 1;
+            group += 1;
+            cursor += PAIR_STRIDE;
+        }
+        Some(0)
+    })()
+    .unwrap_or(0);
+    m.set_reg(Reg::Ax, position);
 }

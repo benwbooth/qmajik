@@ -443,4 +443,22 @@ pub const PORTED: &[PortedFunction] = &[
         returns: Returns::Word,
         pops: 0,
     },
+    PortedFunction {
+        name: "count_groups_within_rank",
+        image_offset: 0x0_E2E3,
+        far: true,
+        instruction_cost: 379,
+        run: tables::count_groups_within_rank_abi,
+        returns: Returns::Word,
+        pops: 0,
+    },
+    PortedFunction {
+        name: "position_of_group",
+        image_offset: 0x0_E35D,
+        far: true,
+        instruction_cost: 170,
+        run: tables::position_of_group_abi,
+        returns: Returns::Word,
+        pops: 0,
+    },
 ];
