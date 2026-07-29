@@ -1418,4 +1418,13 @@ pub const PORTED: &[PortedFunction] = &[
         returns: Returns::Regs(&[]),
         pops: 0,
     },
+    PortedFunction {
+        name: "text_metrics",
+        image_offset: 0x0_2106,
+        far: true,
+        instruction_cost: 118,
+        run: driver::text_metrics_abi,
+        returns: Returns::Regs(&[]),
+        pops: 0,
+    },
 ];

@@ -668,3 +668,64 @@ pub fn measure_rectangle_abi(m: &mut dyn Machine) {
         ],
     );
 }
+
+/// Where the current font is found in the driver's data, the pair of sizes
+/// within it, and a fallback the special case uses instead.
+const FONT_POINTER: u32 = 0x2B4;
+const FONT_SIZES: u32 = 0x10;
+const FONT_KIND: u32 = 1;
+const FALLBACK_SIZE: u32 = 0x2B2;
+/// The kind of font the special case does *not* apply to.
+const FONT_KIND_EXCLUDED: u8 = 3;
+/// Both sizes are packed into one word with the top bit of each unused.
+const SIZE_MASK: u16 = 0x7F7F;
+
+/// Original: MAJIK+0x02106 (0810:2106), entered by far call, twice.
+///
+/// Work out how large text will be, and tell the driver.
+///
+/// Both dimensions live in one word with the top bit of each byte unused, so
+/// they are masked before being scaled -- a font that set those bits would
+/// otherwise be scaled to something enormous.
+///
+/// The scaling is an eight-bit multiply, which cannot overflow into the high
+/// half, so a large font at a large scale wraps rather than growing. And the
+/// special case throws the scaled width away entirely, substituting the scale
+/// itself and a fallback size -- so for most fonts the answer is not the
+/// product that was just computed.
+pub fn text_metrics_abi(m: &mut dyn Machine) {
+    let data = m.block_at(m.image(DRIVER_BLOCK));
+    let base = m.bytes_of(data);
+    let font = m.read_ref(base + FONT_POINTER);
+    let at = m.bytes_of(font);
+
+    let packed = m.read16(at + FONT_SIZES) & SIZE_MASK;
+    let scale = u16::from(m.arg16(2) as u8);
+    // An eight-bit multiply, so a large font at a large scale wraps rather than
+    // growing past a word.
+    let tall = u16::from((packed >> 8) as u8).wrapping_mul(scale);
+    let mut wide = u16::from(packed as u8).wrapping_mul(scale);
+
+    let first = m.arg16(0) as u8;
+    let second = m.arg16(1) as u8;
+    let requested = (u16::from(second) << 8) | u16::from(first);
+    // The scale sits in the low half of a register whose high half the caller
+    // left there, and the multiply above is too narrow to have disturbed it.
+    let mut other = (m.reg(Reg::Dx) & 0xFF00) | scale;
+
+    if first != 0 && m.read8(at + FONT_KIND) != FONT_KIND_EXCLUDED {
+        wide = scale;
+        other = m.read16(base + FALLBACK_SIZE);
+    }
+
+    dispatch_values(
+        m,
+        0x24,
+        &[
+            (Reg::Ax, requested),
+            (Reg::Bx, wide),
+            (Reg::Cx, tall),
+            (Reg::Dx, other),
+        ],
+    );
+}
