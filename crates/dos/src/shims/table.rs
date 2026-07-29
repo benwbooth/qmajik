@@ -1598,4 +1598,13 @@ pub const PORTED: &[PortedFunction] = &[
         returns: Returns::Regs(&[Reg::Ax, Reg::Bx, Reg::Cx, Reg::Dx]),
         pops: 0,
     },
+    PortedFunction {
+        name: "make_record",
+        image_offset: 0x2_1C29,
+        far: true,
+        instruction_cost: 118,
+        run: records::make_record_abi,
+        returns: Returns::Long,
+        pops: 0,
+    },
 ];

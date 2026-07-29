@@ -951,3 +951,44 @@ pub fn stealth_after_effects_abi(m: &mut dyn Machine) {
     let hidden = total_effects_of(m, holder, EFFECT_STEALTH, base);
     m.set_reg(Reg::Ax, hidden as u16);
 }
+
+/// The allocator every record comes from, which answers a far pointer.
+const TAKE_RECORD: u32 = 0x3_37FB;
+/// The field this constructor fills that nothing else has needed yet.
+const RECORD_STRENGTH: u32 = 0x10;
+/// Both links, as far pointers, cleared together.
+const RECORD_NEXT_LINK: u32 = 0;
+
+/// Original: MAJIK+0x21C29 (29C3:00F9), entered by far call, from 41 sites.
+///
+/// Take a fresh record and fill it in.
+///
+/// Five fields are given and both links are cleared, so the record starts
+/// detached: whoever asked for it decides which list it joins. Nothing else is
+/// touched, so a record carries whatever the allocator left in the rest of it --
+/// which is why callers that need more than these five set them themselves.
+pub fn make_record_abi(m: &mut dyn Machine) {
+    let kind = m.arg16(0);
+    let strength = m.arg16(1);
+    let magnitude = m.arg16(2);
+    let tag = m.arg16(3);
+    let handler = m.arg16(4);
+
+    let target = m.ref_at(m.image(TAKE_RECORD));
+    let taken = m.call_with(target, &[]);
+    // The allocator answers in two halves and the high one is still where it
+    // left it, which is also how this function returns its own answer.
+    let record = m.ref_in(Reg::Dx, Reg::Ax);
+    let at = m.bytes_of(record);
+
+    m.write16(at + RECORD_KIND, kind);
+    m.write16(at + RECORD_STRENGTH, strength);
+    m.write16(at + RECORD_MAGNITUDE, magnitude);
+    m.write16(at + RECORD_TAG, tag);
+    m.write16(at + RECORD_HANDLER, handler);
+    for link in [RECORD_NEXT_LINK, RECORD_PREVIOUS] {
+        m.write16(at + link, 0);
+        m.write16(at + link + 2, 0);
+    }
+    m.set_reg(Reg::Ax, taken);
+}
