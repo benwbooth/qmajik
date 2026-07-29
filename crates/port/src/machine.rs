@@ -177,11 +177,16 @@ pub trait Machine {
 
     /// Make a BIOS video request, the registers standing in for the arguments.
     ///
+    /// Answers false when the handler has no implementation for it. An
+    /// interrupt would surface that as a stop; a port has to be told, because
+    /// otherwise it carries on with whatever the registers happened to hold --
+    /// which is how two ports came to return to addresses made of leftovers.
+    ///
     /// The one call the display adapter is reached through that is not a port
     /// write. Left as a request number rather than named operations because the
     /// program uses it as a passthrough -- one of its functions exists solely to
     /// forward whatever it was handed -- so there is no operation to name.
-    fn bios_video(&mut self);
+    fn bios_video(&mut self) -> bool;
 
     /// Whether a keystroke is waiting, as the console-status request reports it.
     fn key_waiting(&mut self) -> bool;

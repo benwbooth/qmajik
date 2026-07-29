@@ -889,4 +889,22 @@ pub const PORTED: &[PortedFunction] = &[
         returns: Returns::Word,
         pops: 0,
     },
+    PortedFunction {
+        name: "copy_bytes",
+        image_offset: 0x0_41B7,
+        far: true,
+        instruction_cost: 17,
+        run: turbo_c::copy_bytes_abi,
+        returns: Returns::Regs(&[Reg::Cx]),
+        pops: 8,
+    },
+    PortedFunction {
+        name: "centred_roll",
+        image_offset: 0x0_7A8D,
+        far: true,
+        instruction_cost: 103,
+        run: rules::centred_roll_abi,
+        returns: Returns::Word,
+        pops: 0,
+    },
 ];

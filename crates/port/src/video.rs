@@ -75,6 +75,50 @@ pub fn bios_video_call_abi(m: &mut dyn Machine) {
     m.bios_video();
 }
 
+/// The request that names the display, and the answer that means it was
+/// understood.
+const DISPLAY_REQUEST: u16 = 0x1A00;
+const DISPLAY_UNDERSTOOD: u8 = 0x1A;
+/// The displays this test accepts. Two singly and two as a range, exactly as
+/// the original spells them.
+const ACCEPTED_DISPLAYS: [u8; 4] = [7, 8, 0x0B, 0x0C];
+
+/// Original: MAJIK+0x023A0 (0810:23A0), entered by near call, twice.
+///
+/// Whether the display is one this game will draw on, answered in carry.
+///
+/// **Not registered as a port**, and the third to fail the same way. The video
+/// handler is written to run *with* an interrupt frame on the stack: the shim
+/// vectors the interrupt into a synthetic segment, serves it, and then unwinds
+/// as an `IRET` would. A port calling the handler directly leaves the machine
+/// expecting that unwind, so it comes back six bytes out with a segment made of
+/// leftovers -- which is what the check reported, and it reported the same
+/// thing for the two before this.
+///
+/// The fix is not in these three functions. Serving a BIOS request from a port
+/// needs the handler split from its unwinding, the way the DOS calls already
+/// are. Until that is done, nothing that touches the video BIOS is installed.
+#[allow(dead_code)]
+///
+/// The BIOS answers a request it understands by echoing the request number, so
+/// a machine too old to know the question is refused rather than guessed at.
+/// The accepted displays are two singletons and a run of two -- the original
+/// tests them separately and this keeps them a list, because they are four
+/// particular adapters and not a range with a hole in it.
+pub fn display_is_supported_abi(m: &mut dyn Machine) {
+    m.set_reg(Reg::Ax, DISPLAY_REQUEST);
+    if !m.bios_video() {
+        m.set_flag(Flag::Carry, false);
+        return;
+    }
+    let understood = m.reg(Reg::Ax) as u8 == DISPLAY_UNDERSTOOD;
+    let display = m.reg(Reg::Bx) as u8;
+    m.set_flag(
+        Flag::Carry,
+        understood && ACCEPTED_DISPLAYS.contains(&display),
+    );
+}
+
 /// Original: MAJIK+0x02333 (0810:2333), entered by near call.
 ///
 /// Whether the display is one of the older adapters, answered in carry.
@@ -103,7 +147,10 @@ pub fn display_is_old_abi(m: &mut dyn Machine) {
     m.set_reg(Reg::Ax, REQUEST);
     m.set_reg(Reg::Bx, 0xFF00 | RETURN_CONFIGURATION);
     m.set_reg(Reg::Cx, 0x000F);
-    m.bios_video();
+    if !m.bios_video() {
+        m.set_flag(Flag::Carry, false);
+        return;
+    }
 
     let memory = m.reg(Reg::Cx) as u8;
     let features = (m.reg(Reg::Bx) >> 8) as u8;

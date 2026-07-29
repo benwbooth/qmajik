@@ -279,8 +279,8 @@ impl port::Machine for PortView<'_> {
         )
     }
 
-    fn bios_video(&mut self) {
-        self.machine.bios_video_request();
+    fn bios_video(&mut self) -> bool {
+        self.machine.bios_video_request().is_none()
     }
     fn key_waiting(&mut self) -> bool {
         self.machine.peek_key().is_some()

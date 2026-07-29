@@ -209,3 +209,41 @@ mod band_tests {
         assert_eq!(band_of_five(12, 0), 0);
     }
 }
+
+/// Original: MAJIK+0x07A8D (0F5E:05AD), entered by far call.
+///
+/// A roll centred on a value: the base, plus a roll of the spread, less half
+/// the spread.
+///
+/// The halving is truncating and the roll is one-based, so the result leans
+/// *upward* of the base by half a point on an even spread -- a spread of four
+/// gives base minus one to base plus two, not a symmetric range. Correcting
+/// that would shift every value the game derives this way.
+pub fn centred_roll(base: i16, spread: i16, drawn: i16) -> i16 {
+    base.wrapping_add(roll_die(drawn, spread))
+        .wrapping_sub(spread / 2)
+}
+
+pub fn centred_roll_abi(m: &mut dyn Machine) {
+    let base = signed(m.arg16(0));
+    let spread = signed(m.arg16(1));
+    let drawn = if spread == 0 {
+        0
+    } else {
+        let (_, value) = draw_random(m);
+        signed(value)
+    };
+    m.set_reg(Reg::Ax, centred_roll(base, spread, drawn) as u16);
+}
+
+#[cfg(test)]
+mod centred_tests {
+    use super::*;
+
+    #[test]
+    fn an_even_spread_leans_above_the_base() {
+        // Rolls one to four, less two: minus one to plus two.
+        assert_eq!(centred_roll(10, 4, 0), 9);
+        assert_eq!(centred_roll(10, 4, 3), 12);
+    }
+}

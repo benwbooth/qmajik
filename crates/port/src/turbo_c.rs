@@ -406,3 +406,23 @@ pub fn read_state_second_abi(m: &mut dyn Machine) {
     let value = m.read16(m.image(PROGRAM_DATA + STATE_SECOND));
     m.set_reg(Reg::Ax, value);
 }
+
+/// Original: MAJIK+0x041B7 (0810:41B7), entered by far call, 4 times from 3
+/// sites.
+///
+/// Copy a block of bytes.
+///
+/// The count arrives in CX rather than on the stack, which is why the two
+/// pointers are the only arguments removed on the way out. The original copies
+/// words and then the odd byte -- an 8086 economy with no meaning here -- and
+/// leaves CX at nought, which is the only register a caller could notice.
+pub fn copy_bytes_abi(m: &mut dyn Machine) {
+    let count = u32::from(m.reg(Reg::Cx));
+    if let (Some(from), Some(to)) = (m.pointer_arg(0), m.pointer_arg(2)) {
+        for i in 0..count {
+            let byte = m.read8(from + i);
+            m.write8(to + i, byte);
+        }
+    }
+    m.set_reg(Reg::Cx, 0);
+}
