@@ -653,9 +653,14 @@ const NO_MEMORY_MESSAGE: u16 = 0x303;
 const ALLOCATE: u32 = 0x3_C5BD;
 const GIVE_UP: u32 = 0x0_7AFE;
 
-/// WITHDRAWN -- wrong, and not installed. See the table: it has no entry.
+/// WITHDRAWN a second time -- not installed. On the fixed harness it runs the
+/// whole script cleanly *alone*, so the original stack-destruction was the old
+/// call_far fault; but with the full set installed the session reaches a turn
+/// with five messages, the message scroller fires, and the show_message
+/// tail-merge recursion brings the host down. Until that pair is ported as a
+/// unit, this stays out too -- it is the trigger, not the fault.
 ///
-/// It destroys the stack. The port came back with SP at 0xF256 against the
+/// The first withdrawal said it destroys the stack. The port came back with SP at 0xF256 against the
 /// original's 0x0F80, SS at 0x002B against 0x5B55, and returned into nowhere;
 /// the session fell from 23,314 compared calls to 1,433. The answer it gave was
 /// a pointer with a zero segment, so the block pointer it read was never valid

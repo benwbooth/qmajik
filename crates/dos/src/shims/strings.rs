@@ -498,6 +498,19 @@ const SPACE: u8 = 0x20;
 /// The wrap buffer's size, from the original's stack frame.
 const WRAP_BYTES: u16 = 0x5A;
 
+/// WITHDRAWN -- not installed, and it must stay out until 0x757E is ported
+/// with it. The message scroller at 0x757E does not return: it ends by falling
+/// off its own last instruction into 0x77EB, re-running the printer as a
+/// tail-merge. Calling it through call_with therefore re-fires this hook from
+/// inside itself with the sentinel frame as its arguments, and the host
+/// overflows its stack -- found from a core dump whose repeating frames were
+/// exactly show_message, print_line, call_with. The pair is one unit in the
+/// original and has to be ported as one unit or not at all.
+///
+/// The golden script never fills the message area, so every check passed while
+/// the scroll path was a landmine. The trigger in the wild was take_from_block
+/// changing the session enough to reach a five-message turn.
+///
 /// Original: MAJIK+0x077EB (0F5E:030B), entered by far call, from 154 sites --
 /// more than anything else unported had.
 ///
