@@ -161,3 +161,73 @@ fn kind_at(m: &mut dyn Machine, row: u16, column: u16) -> Option<u16> {
 /// The word within a grid entry holding its kind. The same word the marker
 /// writes.
 pub const ENTRY_KIND: u32 = 6;
+
+/// The view window: where it sits on the map, and how large it is. Load-image
+/// offsets.
+const VIEW_ROW: u32 = 0x4_0684;
+const VIEW_COLUMN: u32 = 0x4_0686;
+const VIEW_HEIGHT: u32 = 0x4_057E;
+const VIEW_WIDTH: u32 = 0x4_057C;
+
+/// Original: MAJIK+0x05C03 (0F5E:0723), entered by far call, 212 times from 27
+/// sites -- more call sites than almost anything else.
+///
+/// Whether a position falls inside the part of the map currently on screen.
+///
+/// Both bounds are signed and the far edge is exclusive: the original tests the
+/// near edge with `jl` and the far edge with `jle` against the sum, so a
+/// position exactly on the far edge is outside. Treating it as inclusive would
+/// draw a row that belongs to the next screenful.
+pub fn within_view(row: i16, column: i16, view: ViewWindow) -> bool {
+    (view.row..view.row.wrapping_add(view.height)).contains(&row)
+        && (view.column..view.column.wrapping_add(view.width)).contains(&column)
+}
+
+/// Where the view sits and how big it is.
+#[derive(Clone, Copy, Debug)]
+pub struct ViewWindow {
+    pub row: i16,
+    pub column: i16,
+    pub height: i16,
+    pub width: i16,
+}
+
+pub fn within_view_abi(m: &mut dyn Machine) {
+    let view = ViewWindow {
+        row: signed(m.read16(m.image(VIEW_ROW))),
+        column: signed(m.read16(m.image(VIEW_COLUMN))),
+        height: signed(m.read16(m.image(VIEW_HEIGHT))),
+        width: signed(m.read16(m.image(VIEW_WIDTH))),
+    };
+    let inside = within_view(signed(m.arg16(0)), signed(m.arg16(1)), view);
+    m.set_reg(Reg::Ax, u16::from(inside));
+}
+
+#[cfg(test)]
+mod view_tests {
+    use super::*;
+
+    const VIEW: ViewWindow = ViewWindow {
+        row: 10,
+        column: 20,
+        height: 5,
+        width: 8,
+    };
+
+    #[test]
+    fn the_far_edge_is_outside() {
+        assert!(within_view(10, 20, VIEW));
+        assert!(within_view(14, 27, VIEW));
+        // row + height and column + width both belong to the next screenful.
+        assert!(!within_view(15, 20, VIEW));
+        assert!(!within_view(10, 28, VIEW));
+    }
+
+    #[test]
+    fn positions_before_the_window_are_outside() {
+        assert!(!within_view(9, 20, VIEW));
+        assert!(!within_view(10, 19, VIEW));
+        // Signed, so a negative is before the window rather than far past it.
+        assert!(!within_view(-1, 20, VIEW));
+    }
+}

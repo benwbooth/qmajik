@@ -370,4 +370,22 @@ pub const PORTED: &[PortedFunction] = &[
         returns: Returns::Word,
         pops: 0,
     },
+    PortedFunction {
+        name: "start_sound",
+        image_offset: 0x3_F465,
+        far: true,
+        instruction_cost: 26,
+        run: speaker::start_sound_abi,
+        returns: Returns::Regs(&[]),
+        pops: 0,
+    },
+    PortedFunction {
+        name: "within_view",
+        image_offset: 0x0_5C03,
+        far: true,
+        instruction_cost: 25,
+        run: map::within_view_abi,
+        returns: Returns::Word,
+        pops: 0,
+    },
 ];
