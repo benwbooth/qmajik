@@ -471,6 +471,13 @@ impl Machine {
         self.mem.write16(at + 2, segment);
     }
 
+    /// Open a file named at `name_at`, answering a handle.
+    pub fn dos_open(&mut self, name_at: u32, writable: bool) {
+        let name = crate::dosapi::read_cstr(&self.mem.ram, name_at, 128);
+        let outcome = self.dos.open(&name, writable);
+        self.set_direct_result(outcome);
+    }
+
     pub fn dos_close(&mut self, handle: u16) {
         match self.dos.close(handle) {
             Ok(()) => self.cpu.flags &= !x86::CF,

@@ -14,8 +14,15 @@ const DATA_HANDLE: u32 = 0x40B;
 /// Where the runtime records that a read failed, and what it records.
 const FAILURE_NOTE: u32 = 0x2AE;
 const READ_FAILED: u16 = 0xFFF4;
-/// Seek from the start of the file.
+/// Seek from the start of the file, and from its end.
 const FROM_START: u8 = 0;
+const FROM_END: u8 = 2;
+/// The error this reports when the file will not open at all, as against one
+/// that opens and is unusable.
+const CANNOT_OPEN: u16 = 0xFFFD;
+/// The largest file this will accept: anything at or above it is refused,
+/// because the offsets used to read it are signed words.
+const LARGEST_FILE: u16 = 0x7FFF;
 
 /// The standard error handle, which the original writes to as a bare 2.
 const STANDARD_ERROR: u16 = 2;
@@ -256,4 +263,44 @@ pub fn elapsed_ticks_abi(m: &mut dyn Machine) {
 
     m.set_reg(Reg::Ax, elapsed as u16);
     m.set_reg(Reg::Dx, (elapsed >> 16) as u16);
+}
+
+/// Original: MAJIK+0x002BC (0810:02BC), entered by near call.
+///
+/// Open the data file and report its size.
+///
+/// Four separate things are refused, and only the first is distinguished: a
+/// file that will not open answers a fixed code, while one that is empty, or
+/// longer than a signed word can index, or whose length has any high bits at
+/// all, answers *whatever error code the caller passed in*. So the caller
+/// chooses what its own failure looks like, and cannot tell those three apart.
+///
+/// Every refusal after the open also closes the file, so a caller that retries
+/// is opening it again rather than reusing a handle.
+pub fn open_data_file_abi(m: &mut dyn Machine) {
+    let caller_error = m.arg16(0);
+    let name_at = m.bytes_of(m.ref_arg(3));
+
+    m.dos_open(name_at, false);
+    if m.flag(Flag::Carry) {
+        m.set_reg(Reg::Ax, CANNOT_OPEN);
+        return;
+    }
+    let handle = m.reg(Reg::Ax);
+    m.write16(m.data() + DATA_HANDLE, handle);
+
+    m.dos_seek(handle, 0, FROM_END);
+    let size = m.reg(Reg::Ax);
+    let high = m.reg(Reg::Dx);
+    let usable = !m.flag(Flag::Carry) && size != 0 && high == 0 && size <= LARGEST_FILE;
+
+    if !usable {
+        m.set_reg(Reg::Ax, (m.reg(Reg::Ax) & 0x00FF) | (CLOSE_REQUEST << 8));
+        m.dos_close(handle);
+        m.set_reg(Reg::Ax, caller_error);
+        return;
+    }
+    let into = m.bytes_of(m.ref_arg(1));
+    m.write16(into, size);
+    m.set_reg(Reg::Ax, 0);
 }

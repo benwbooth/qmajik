@@ -226,6 +226,9 @@ pub trait Machine {
     /// not. Handles one and two are the console.
     fn dos_write(&mut self, handle: u16, from: u32, count: u16);
 
+    /// Open a file by name, answering a handle or an error in the carry flag.
+    fn dos_open(&mut self, name_at: u32, writable: bool);
+
     /// Move a file's position, from the start, the current place, or the end.
     fn dos_seek(&mut self, handle: u16, offset: i32, whence: u8);
 

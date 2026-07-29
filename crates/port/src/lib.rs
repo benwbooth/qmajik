@@ -1114,4 +1114,13 @@ pub const PORTED: &[PortedFunction] = &[
         returns: Returns::Word,
         pops: 0,
     },
+    PortedFunction {
+        name: "open_data_file",
+        image_offset: 0x0_02BC,
+        far: false,
+        instruction_cost: 30,
+        run: dos::open_data_file_abi,
+        returns: Returns::Word,
+        pops: 10,
+    },
 ];
