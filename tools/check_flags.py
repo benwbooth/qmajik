@@ -88,6 +88,7 @@ def main():
                 for flag in JUMP_FLAGS[instruction.mnemonic]:
                     needed.setdefault(flag, []).append((at, instruction.mnemonic))
 
+        direct = len(call_sites(image, offset, far))
         missing = set(needed) - provided
         sites = sum(len(v) for v in needed.values())
         if missing:
@@ -98,7 +99,15 @@ def main():
                 for at, mnemonic in needed[flag][:3]:
                     print(f"      {at:#07x}: {mnemonic}")
         else:
-            covered = f"covers {sites} flag-reading call site(s)" if sites else "no caller branches on flags"
+            if sites:
+                covered = f"covers {sites} flag-reading call site(s)"
+            elif direct:
+                covered = f"no caller branches on flags ({direct} call site(s) checked)"
+            else:
+                # Reached only through a pointer table, so there is no call site
+                # to read. Saying "ok" here would be claiming a check that never
+                # ran; the shadow-differential comparison is the only cover.
+                covered = "UNCHECKED -- no direct call site; reached through a pointer table"
             print(f"  {name:<24} {returns:<9} ok -- {covered}")
 
     if problems:

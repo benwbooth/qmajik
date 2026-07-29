@@ -15,6 +15,7 @@ pub mod bgi;
 pub mod machine;
 pub mod map;
 pub mod turbo_c;
+pub mod video;
 
 pub use machine::{Flag, Machine, Reg};
 
@@ -146,5 +147,77 @@ pub const PORTED: &[PortedFunction] = &[
         instruction_cost: 3,
         run: bgi::offset_by_viewport_abi,
         returns: Returns::Regs(&[Reg::Ax, Reg::Bx]),
+    },
+    PortedFunction {
+        name: "driver_vector_noop",
+        image_offset: 0x0_24F7,
+        far: false,
+        instruction_cost: 1,
+        run: bgi::driver_vector_noop_abi,
+        returns: Returns::Regs(&[]),
+    },
+    PortedFunction {
+        name: "set_draw_colour",
+        image_offset: 0x0_2704,
+        far: false,
+        instruction_cost: 2,
+        run: bgi::set_draw_colour_abi,
+        returns: Returns::Regs(&[]),
+    },
+    PortedFunction {
+        name: "set_fill_setting",
+        image_offset: 0x0_2713,
+        far: false,
+        instruction_cost: 4,
+        run: bgi::set_fill_setting_abi,
+        returns: Returns::Regs(&[]),
+    },
+    PortedFunction {
+        name: "set_line_style",
+        image_offset: 0x0_2744,
+        far: false,
+        instruction_cost: 4,
+        run: bgi::set_line_style_abi,
+        returns: Returns::Regs(&[]),
+    },
+    PortedFunction {
+        name: "set_clip_rectangle",
+        image_offset: 0x0_254D,
+        far: false,
+        instruction_cost: 5,
+        run: bgi::set_clip_rectangle_abi,
+        returns: Returns::Regs(&[]),
+    },
+    PortedFunction {
+        name: "set_text_metrics",
+        image_offset: 0x0_382A,
+        far: false,
+        instruction_cost: 3,
+        run: bgi::set_text_metrics_abi,
+        returns: Returns::Regs(&[]),
+    },
+    PortedFunction {
+        name: "advance_scaled_x",
+        image_offset: 0x0_373E,
+        far: false,
+        instruction_cost: 5,
+        run: bgi::advance_scaled_x_abi,
+        returns: Returns::Regs(&[Reg::Ax, Reg::Dx]),
+    },
+    PortedFunction {
+        name: "advance_scaled_y",
+        image_offset: 0x0_374F,
+        far: false,
+        instruction_cost: 5,
+        run: bgi::advance_scaled_y_abi,
+        returns: Returns::Regs(&[Reg::Ax, Reg::Dx]),
+    },
+    PortedFunction {
+        name: "clear_low_byte_and_carry",
+        image_offset: 0x0_23C1,
+        far: false,
+        instruction_cost: 2,
+        run: video::clear_low_byte_and_carry_abi,
+        returns: Returns::Ordering,
     },
 ];

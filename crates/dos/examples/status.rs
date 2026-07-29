@@ -38,6 +38,7 @@ fn main() {
     // original would have cost, which is what makes this comparable with the
     // instructions the emulator actually retired.
     let mut ported_instructions = 0u64;
+    let mut unverified: Vec<&str> = Vec::new();
     println!("ported functions, on a scripted session:\n");
     println!(
         "  {:<20} {:>12} {:>14}",
@@ -51,6 +52,9 @@ fn main() {
             .unwrap_or(0) as u64;
         let instructions = calls * function.instruction_cost;
         ported_instructions += instructions;
+        if calls == 0 {
+            unverified.push(function.name);
+        }
         println!("  {:<20} {calls:>12} {instructions:>14}", function.name);
     }
 
@@ -61,6 +65,17 @@ fn main() {
     let total = emulated + ported_instructions;
     println!("\n  {:<20} {:>12} {:>14}", "emulated", "", emulated);
     println!("  {:<20} {:>12} {:>14}", "total", "", total);
+
+    // A port the session never reaches has not been checked against anything.
+    // It is written, it is installed, and that is all that can be said for it.
+    if !unverified.is_empty() {
+        println!(
+            "\n{} port(s) NOT REACHED by this session, so not verified against \
+             the original:\n  {}",
+            unverified.len(),
+            unverified.join(", ")
+        );
+    }
 
     println!(
         "\ndynamic coverage: {:.4}% of executed instructions ran as Rust",

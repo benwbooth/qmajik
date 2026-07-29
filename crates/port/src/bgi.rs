@@ -31,6 +31,22 @@ const CHARACTER_SIZE: u32 = 0x1384;
 const LINE_HEIGHT: u32 = 0x1386;
 const CHARACTER_HEIGHT: u32 = 0x138C;
 
+/// Current drawing colour.
+const DRAW_COLOUR: u32 = 0x9A;
+/// Fill setting, which the fill vector writes as one word.
+const FILL_SETTING: u32 = 0x90;
+/// Line style, thickness and pattern, written together by one driver vector.
+const LINE_STYLE: u32 = 0x9E;
+const LINE_THICKNESS: u32 = 0x9F;
+const LINE_PATTERN: u32 = 0xA1;
+
+/// Aspect ratio, as a numerator and denominator the stepping helpers scale by.
+const ASPECT_X: u32 = 0x1150;
+const ASPECT_Y: u32 = 0x1152;
+/// The point the stepping helpers move.
+const CURRENT_X: u32 = 0x1154;
+const CURRENT_Y: u32 = 0x1156;
+
 /// Horizontal justification, as the original's comparisons spell it.
 const CENTRED: u8 = 1;
 const RIGHT_JUSTIFIED: u8 = 2;
@@ -195,4 +211,123 @@ mod tests {
     fn clipping_disabled_admits_everything() {
         assert!(clip_point_visible(0xFFFF, 0xFFFF, CLIP, true));
     }
+}
+
+/// Original: MAJIK+0x024F7 (0A55:00A7), entered by near call, 1 instruction,
+/// 21 times.
+///
+/// A driver vector that does nothing. The graphics driver is reached through a
+/// table of entry points and has to fill every slot, so the ones it does not
+/// implement are a bare `ret`. Worth porting rather than skipping precisely
+/// because it is reached: leaving it emulated would leave the table half
+/// ported for no reason.
+pub fn driver_vector_noop_abi(_m: &mut dyn Machine) {}
+
+/// Original: MAJIK+0x02704 (0A55:02B4), entered by near call, 2 instructions,
+/// 64 times.
+///
+/// The driver's colour vector: set the colour subsequent drawing uses.
+pub fn set_draw_colour_abi(m: &mut dyn Machine) {
+    let base = m.data();
+    let colour = m.reg(Reg::Ax);
+    m.write16(base + DRAW_COLOUR, colour);
+}
+
+/// Original: MAJIK+0x02713 (0A55:02C3), entered by near call, 6 instructions,
+/// 18 times.
+///
+/// The driver's fill vector. A pattern of 0xFF means "use the default", which
+/// the original spells as the constant below rather than by consulting
+/// anything -- so the port says it the same way rather than inventing a
+/// meaning for the value.
+pub fn set_fill_setting_abi(m: &mut dyn Machine) {
+    const DEFAULT_FILL: u16 = 0x0C0C;
+    const USE_DEFAULT: u8 = 0xFF;
+
+    let base = m.data();
+    let requested = m.reg(Reg::Ax);
+    let setting = if requested as u8 == USE_DEFAULT {
+        DEFAULT_FILL
+    } else {
+        requested
+    };
+    m.write16(base + FILL_SETTING, setting);
+}
+
+/// Original: MAJIK+0x02744 (0A55:02F4), entered by near call, 4 instructions,
+/// 5 times.
+///
+/// The driver's line-style vector: style in AL, thickness in CL, pattern in BX.
+pub fn set_line_style_abi(m: &mut dyn Machine) {
+    let base = m.data();
+    let (style, thickness, pattern) = (m.reg(Reg::Ax) as u8, m.reg(Reg::Cx) as u8, m.reg(Reg::Bx));
+    m.write8(base + LINE_STYLE, style);
+    m.write8(base + LINE_THICKNESS, thickness);
+    m.write16(base + LINE_PATTERN, pattern);
+}
+
+/// Original: MAJIK+0x0254D (0A55:00FD), entered by near call, 5 instructions.
+///
+/// The driver's clipping vector: the rectangle [`clip_point_visible`] then
+/// tests against, given as left, top, right and bottom in AX, BX, CX and DX.
+pub fn set_clip_rectangle_abi(m: &mut dyn Machine) {
+    let base = m.data();
+    for (offset, value) in [
+        (CLIP_LEFT, m.reg(Reg::Ax)),
+        (CLIP_TOP, m.reg(Reg::Bx)),
+        (CLIP_RIGHT, m.reg(Reg::Cx)),
+        (CLIP_BOTTOM, m.reg(Reg::Dx)),
+    ] {
+        m.write16(base + offset, value);
+    }
+}
+
+/// Original: MAJIK+0x0382A (0A55:13DA), entered by near call, 3 instructions.
+///
+/// Set the character size and line height the two text helpers read.
+pub fn set_text_metrics_abi(m: &mut dyn Machine) {
+    let base = m.data();
+    let (size, height) = (m.reg(Reg::Bx), m.reg(Reg::Cx));
+    m.write16(base + CHARACTER_SIZE, size);
+    m.write16(base + LINE_HEIGHT, height);
+}
+
+/// Scale a distance by the aspect ratio and step the current point by it.
+///
+/// The original is `imul` then `idiv`, which multiplies into a 32-bit
+/// intermediate before dividing, so a product that would not fit in 16 bits is
+/// still divided down correctly. Doing this in `i16` throughout would overflow
+/// where the original does not, so the port widens exactly as the hardware does.
+fn step_aspect(m: &mut dyn Machine, from: u32, by: u32, over: u32, moving: u32) {
+    let base = m.data();
+    let distance = i32::from(signed(m.reg(Reg::Ax)) - signed(m.read16(base + from)));
+    let product = distance * i32::from(signed(m.read16(base + by)));
+    let divisor = i32::from(signed(m.read16(base + over)));
+    // A zero divisor traps on the hardware. Nothing sets these to zero in any
+    // run seen so far, and inventing a result would be worse than leaving the
+    // point where it was.
+    if divisor == 0 {
+        return;
+    }
+    let scaled = (product / divisor) as u16;
+    m.set_reg(Reg::Ax, scaled);
+    m.set_reg(Reg::Dx, (product % divisor) as u16);
+    let moved = m.read16(base + moving).wrapping_add(scaled);
+    m.write16(base + moving, moved);
+}
+
+/// Original: MAJIK+0x0373E (0A55:12EE), entered by near call, 5 instructions.
+///
+/// Never reached in any recorded session, so it is ported but unverified --
+/// `--example status` lists it as such rather than counting it as proven.
+pub fn advance_scaled_x_abi(m: &mut dyn Machine) {
+    step_aspect(m, CURRENT_Y, ASPECT_X, ASPECT_Y, CURRENT_X);
+}
+
+/// Original: MAJIK+0x0374F (0A55:12FF), entered by near call, 5 instructions.
+///
+/// The same step with the axes exchanged. Also never reached in a recorded
+/// session.
+pub fn advance_scaled_y_abi(m: &mut dyn Machine) {
+    step_aspect(m, CURRENT_X, ASPECT_Y, ASPECT_X, CURRENT_Y);
 }
