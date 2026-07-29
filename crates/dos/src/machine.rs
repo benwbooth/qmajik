@@ -478,6 +478,11 @@ impl Machine {
         self.set_direct_result(outcome);
     }
 
+    pub fn dos_open_named(&mut self, name: &str, writable: bool) {
+        let outcome = self.dos.open(name, writable);
+        self.set_direct_result(outcome);
+    }
+
     pub fn dos_close(&mut self, handle: u16) {
         match self.dos.close(handle) {
             Ok(()) => self.cpu.flags &= !x86::CF,

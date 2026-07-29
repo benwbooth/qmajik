@@ -280,11 +280,17 @@ pub fn elapsed_ticks_abi(m: &mut dyn Machine) {
 pub fn open_data_file_abi(m: &mut dyn Machine) {
     let caller_error = m.arg16(0);
     let name_at = m.bytes_of(m.ref_arg(3));
+    let name = m.read_string(name_at);
+    let into = m.bytes_of(m.ref_arg(1));
+    let answer = open_and_size(m, &name, into, caller_error);
+    m.set_reg(Reg::Ax, answer);
+}
 
-    m.dos_open(name_at, false);
+/// Open a named file and record its size, answering nought or an error code.
+pub fn open_and_size(m: &mut dyn Machine, name: &str, into: u32, caller_error: u16) -> u16 {
+    m.dos_open_named(name, false);
     if m.flag(Flag::Carry) {
-        m.set_reg(Reg::Ax, CANNOT_OPEN);
-        return;
+        return CANNOT_OPEN;
     }
     let handle = m.reg(Reg::Ax);
     m.write16(m.data() + DATA_HANDLE, handle);
@@ -297,10 +303,41 @@ pub fn open_data_file_abi(m: &mut dyn Machine) {
     if !usable {
         m.set_reg(Reg::Ax, (m.reg(Reg::Ax) & 0x00FF) | (CLOSE_REQUEST << 8));
         m.dos_close(handle);
-        m.set_reg(Reg::Ax, caller_error);
+        return caller_error;
+    }
+    m.write16(into, size);
+    0
+}
+
+/// Original: MAJIK+0x008DA (0810:08DA), entered by near call, from 2 sites.
+///
+/// Open a data file, trying it with a directory in front of the name and then
+/// without.
+///
+/// The fallback is unconditional -- any failure of the first attempt leads to
+/// the second, not just a missing file -- so a file that exists in the
+/// directory but is empty or too large sends the search to the bare name and
+/// reports on *that* instead. The first failure is discarded entirely.
+///
+/// The size is cleared before either attempt, so a caller that ignores the
+/// answer sees nought rather than whatever was there.
+pub fn open_with_or_without_directory_abi(m: &mut dyn Machine) {
+    let caller_error = m.arg16(0);
+    let into = m.bytes_of(m.ref_arg(1));
+    m.write16(into, 0);
+
+    let name = m.read_string(m.bytes_of(m.ref_arg(3)));
+    let directory = m.read_string(m.bytes_of(m.ref_arg(5)));
+
+    let note_at = m.data() + FAILURE_NOTE;
+    let with = open_and_size(m, &format!("{directory}{name}"), into, caller_error);
+    m.write16(note_at, with);
+    if with == 0 {
+        m.set_reg(Reg::Ax, 0);
         return;
     }
-    let into = m.bytes_of(m.ref_arg(1));
-    m.write16(into, size);
-    m.set_reg(Reg::Ax, 0);
+
+    let without = open_and_size(m, &name, into, caller_error);
+    m.write16(note_at, without);
+    m.set_reg(Reg::Ax, u16::from(without != 0));
 }

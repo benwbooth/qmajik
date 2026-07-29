@@ -306,6 +306,12 @@ impl port::Machine for PortView<'_> {
     fn dos_open(&mut self, name_at: u32, writable: bool) {
         self.machine.dos_open(name_at, writable);
     }
+    fn dos_open_named(&mut self, name: &str, writable: bool) {
+        self.machine.dos_open_named(name, writable);
+    }
+    fn read_string(&self, at: u32) -> String {
+        crate::dosapi::read_cstr(&self.machine.mem.ram, at, 128)
+    }
     fn dos_seek(&mut self, handle: u16, offset: i32, whence: u8) {
         self.machine.dos_seek(handle, offset, whence);
     }

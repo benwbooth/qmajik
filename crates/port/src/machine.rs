@@ -229,6 +229,17 @@ pub trait Machine {
     /// Open a file by name, answering a handle or an error in the carry flag.
     fn dos_open(&mut self, name_at: u32, writable: bool);
 
+    /// Open a file whose name the port has built rather than found in memory.
+    ///
+    /// The original assembles such names in a buffer on its own stack, which is
+    /// gone by the time it returns and so is not part of what it does. Building
+    /// the name here instead of imitating the buffer keeps the port saying what
+    /// it means, and is what the file layer will want when the interpreter goes.
+    fn dos_open_named(&mut self, name: &str, writable: bool);
+
+    /// Read a terminated string out of flat memory.
+    fn read_string(&self, at: u32) -> String;
+
     /// Move a file's position, from the start, the current place, or the end.
     fn dos_seek(&mut self, handle: u16, offset: i32, whence: u8);
 

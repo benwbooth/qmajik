@@ -1123,4 +1123,13 @@ pub const PORTED: &[PortedFunction] = &[
         returns: Returns::Word,
         pops: 10,
     },
+    PortedFunction {
+        name: "open_with_or_without_directory",
+        image_offset: 0x0_08DA,
+        far: false,
+        instruction_cost: 138,
+        run: dos::open_with_or_without_directory_abi,
+        returns: Returns::Word,
+        pops: 14,
+    },
 ];
