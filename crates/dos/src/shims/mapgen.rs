@@ -492,3 +492,56 @@ pub fn blast_wide_circle_abi(m: &mut dyn Machine) {
     }
     m.set_reg(Reg::Ax, u16::from(hit_something));
 }
+
+/// The close blast's reach, and the spread its dead second pass would have used.
+const CLOSE_FACES: i16 = 4;
+const CLOSE_LEAST: i16 = 3;
+const SPREAD_FACES: u16 = 3;
+const SPREAD_LEAST: u16 = 2;
+
+/// Original: MAJIK+0x087E9 (0F5E:1309), entered by far call.
+///
+/// Blast a circle three to six squares across. Every square inside is drawn as
+/// flash and solid ground within it sets the answer.
+///
+/// This carries the same unreachable second pass as [`blast_wide_circle_abi`],
+/// guarded the same way and dead for the same reason, and it rolls one thing
+/// more than that one does: a spread, which only the dead pass ever reads. Both
+/// that roll and the density roll still move the shared generator on, so the
+/// port takes both and uses neither.
+///
+/// Two functions carrying the same dead pass says it was written once and
+/// copied, rather than being a slip in one place.
+pub fn blast_close_circle_abi(m: &mut dyn Machine) {
+    let row = m.arg16(0) as i16;
+    let column = m.arg16(1) as i16;
+
+    let reach = roll_within(m, CLOSE_FACES) + CLOSE_LEAST;
+    let mut hit_something = false;
+    let density = m.read16(m.image(BLAST_DENSITY)) as i16;
+    let _would_scatter = roll_within(m, DENSITY_FACES) < density;
+    let _spread = {
+        let target = m.ref_at(m.image(ROLL));
+        m.call_with(target, &[SPREAD_FACES]) + SPREAD_LEAST
+    };
+
+    for down in 0..=reach {
+        for across in 0..=reach {
+            if down * down + across * across > reach * reach {
+                continue;
+            }
+            for (r, c) in quadrants(row, column, down, across) {
+                if call_at(m, ON_THE_MAP, &[r as u16, c as u16]) == 0 {
+                    continue;
+                }
+                let grid = m.read_ref(m.image(GRID));
+                let cell = m.bytes_of(grid) + u32::from(r as u16) * 0x190 + u32::from(c as u16) * 8;
+                if m.read16(cell + TERRAIN) == SOLID_TERRAIN {
+                    hit_something = true;
+                }
+                call_at(m, DRAW_SQUARE, &[r as u16, c as u16, FLASH_GLYPH]);
+            }
+        }
+    }
+    m.set_reg(Reg::Ax, u16::from(hit_something));
+}
