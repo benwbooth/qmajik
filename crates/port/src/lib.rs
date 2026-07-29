@@ -1151,4 +1151,22 @@ pub const PORTED: &[PortedFunction] = &[
         returns: Returns::Regs(&[]),
         pops: 0,
     },
+    PortedFunction {
+        name: "draw_point_with_byte",
+        image_offset: 0x0_21EC,
+        far: true,
+        instruction_cost: 122,
+        run: driver::draw_point_with_byte_abi,
+        returns: Returns::Regs(&[]),
+        pops: 0,
+    },
+    PortedFunction {
+        name: "draw_line",
+        image_offset: 0x0_1D75,
+        far: true,
+        instruction_cost: 5674,
+        run: driver::draw_line_abi,
+        returns: Returns::Regs(&[]),
+        pops: 0,
+    },
 ];
