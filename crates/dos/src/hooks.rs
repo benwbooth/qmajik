@@ -293,6 +293,9 @@ impl port::Machine for PortView<'_> {
         self.waiting = key.is_none();
         key
     }
+    fn segment_arg_base(&self, index: u16) -> u32 {
+        x86::linear(self.arg16(index), 0)
+    }
     fn segment_base(&self, r: Reg) -> u32 {
         x86::linear(self.machine.cpu.gpr[gpr_index(r)], 0)
     }

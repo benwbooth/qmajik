@@ -203,6 +203,13 @@ pub trait Machine {
     /// original's blocking read amounts to from outside.
     fn take_key(&mut self) -> Option<u16>;
 
+    /// The linear base of the block a *stack argument* names as a segment.
+    ///
+    /// The companion of [`Machine::segment_base`], for the handful of routines
+    /// that are passed a bare block number rather than a whole pointer. The
+    /// shift stays here as it does everywhere else.
+    fn segment_arg_base(&self, index: u16) -> u32;
+
     /// The linear address a register names as a segment.
     ///
     /// For the few routines that take a bare segment rather than a whole

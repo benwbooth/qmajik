@@ -470,3 +470,43 @@ pub fn fetch_block_abi(m: &mut dyn Machine) {
     // count register at nought.
     m.set_reg(Reg::Cx, 0);
 }
+
+/// Original: MAJIK+0x0056F (0810:056F), entered by near call, from 2 sites.
+///
+/// Shuffle a block down so it starts on a paragraph boundary.
+///
+/// This exists only because memory here is addressed in paragraphs: a block
+/// handed out at an odd offset is moved down to the boundary below it so the
+/// caller can name it by block number alone. Against flat memory there would be
+/// nothing to do.
+///
+/// The caller's free-space count is reduced by however far the block moved,
+/// which is the part that matters beyond the copy: the space between the old
+/// start and the new one is not reclaimed, it is written off.
+///
+/// A block already on a boundary is left entirely alone -- not copied to
+/// itself, which would be harmless, but skipped, which is why nothing here
+/// depends on the copy being safe overlapping.
+pub fn align_block_abi(m: &mut dyn Machine) {
+    let count = u32::from(m.arg16(0));
+    let requested = m.arg16(3);
+
+    let Some(free_at) = m.pointer_arg(1) else {
+        return;
+    };
+    let total = requested.wrapping_add(m.read16(free_at));
+    let past_boundary = total & 0xF;
+
+    // The caller loses whatever the move consumed.
+    let free = m.read16(free_at).wrapping_sub(past_boundary);
+    m.write16(free_at, free);
+
+    if past_boundary == 0 {
+        return;
+    }
+    let base = m.segment_arg_base(4) + u32::from(total >> 4) * 16;
+    for i in 0..count {
+        let byte = m.read8(base + u32::from(past_boundary) + i);
+        m.write8(base + i, byte);
+    }
+}
