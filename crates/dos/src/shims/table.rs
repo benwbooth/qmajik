@@ -1373,4 +1373,13 @@ pub const PORTED: &[PortedFunction] = &[
         returns: Returns::Regs(&[]),
         pops: 0,
     },
+    PortedFunction {
+        name: "install_fill_pattern",
+        image_offset: 0x0_1402,
+        far: true,
+        instruction_cost: 475,
+        run: video::install_fill_pattern_abi,
+        returns: Returns::Regs(&[]),
+        pops: 0,
+    },
 ];

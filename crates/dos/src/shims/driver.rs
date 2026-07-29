@@ -8,7 +8,7 @@
 //!
 //! That is why they are a table here rather than thirty functions.
 
-use crate::shims::machine::{Machine, Reg};
+use crate::shims::machine::{Machine, Ref, Reg};
 
 /// Where the driver's data block number is kept, as a load-image offset, and
 /// where the dispatch pointer sits within that block.
@@ -255,14 +255,14 @@ pub fn driver_operation_four_abi(m: &mut dyn Machine) {
 /// Operation fifty-eight with AL cleared, answering from CX rather than AX.
 /// Whatever the driver leaves in AX is discarded.
 pub fn read_driver_value_abi(m: &mut dyn Machine) {
-    dispatch(
-        m,
-        &Wrapper {
-            cleared: Some(Reg::Ax),
-            answers_with: Some(Reg::Cx),
-            ..plain(0x3A)
-        },
-    );
+    let value = read_driver_value(m);
+    m.set_reg(Reg::Ax, value);
+}
+
+pub fn read_driver_value(m: &mut dyn Machine) -> u16 {
+    let cleared = m.reg(Reg::Ax) & 0xFF00;
+    dispatch_values(m, 0x3A, &[(Reg::Ax, cleared)]);
+    m.reg(Reg::Cx)
 }
 
 /// Original: MAJIK+0x02017 (0810:2017), entered by far call.
@@ -533,10 +533,16 @@ pub fn draw_rectangle_variant_abi(m: &mut dyn Machine) {
 /// caller, so this operation always draws in the same style whatever it is
 /// asked for -- the only thing the caller chooses is the colour and the buffer.
 pub fn draw_fixed_style_abi(m: &mut dyn Machine) {
+    let buffer = m.ref_arg(0);
+    let colour = m.arg16(2);
+    draw_fixed_style(m, buffer, colour);
+}
+
+pub fn draw_fixed_style(m: &mut dyn Machine, buffer: Ref, requested: u16) {
     let data = m.block_at(m.image(DRIVER_BLOCK));
     let base = m.bytes_of(data);
 
-    let colour = m.arg16(2) as u8;
+    let colour = requested as u8;
     m.write8(base + 0x2B9, colour);
     let paired = m.read8(base + 0x2B8);
     let both = (u16::from(colour) << 8) | u16::from(paired);
@@ -544,7 +550,6 @@ pub fn draw_fixed_style_abi(m: &mut dyn Machine) {
 
     const FIXED_STYLE: u8 = 0x0C;
     m.write8(base + 0x2BC, FIXED_STYLE);
-    let buffer = m.ref_arg(0);
     m.set_buffer(buffer);
     dispatch_values(m, 0x20, &[(Reg::Ax, 0xFFFF)]);
 }

@@ -385,3 +385,42 @@ pub fn choose_text_placement_abi(m: &mut dyn Machine) {
     m.write16(base + TEXT_SETTING_SECOND, second);
     crate::shims::driver::driver_two_bytes(m, first, second);
 }
+
+/// The style number that means "the pattern the caller supplied", and where
+/// that pattern is kept. Eight bytes, one per row of an eight-by-eight tile.
+const USER_STYLE: u16 = 0x0C;
+const USER_PATTERN: u32 = 0x2DB;
+const USER_PATTERN_BYTES: u32 = 8;
+
+/// Original: MAJIK+0x01402 (0810:1402), entered by far call.
+///
+/// Install a fill pattern of the caller's own.
+///
+/// The colour is checked against what the driver says it supports rather than
+/// against a constant, so this is the one range check in the program that
+/// depends on the hardware. A colour the driver cannot show is refused with the
+/// same note the fixed styles use.
+///
+/// The style is then recorded as the user one whatever was set before, so
+/// installing a pattern also selects it -- there is no way to supply a pattern
+/// without switching to it.
+pub fn install_fill_pattern_abi(m: &mut dyn Machine) {
+    let requested = m.arg16(2);
+    let supported = crate::shims::driver::read_driver_value(m);
+    let base = m.image(crate::shims::turbo_c::PROGRAM_DATA);
+
+    if supported < requested {
+        m.write16(base + BAD_STYLE_NOTE, BAD_STYLE);
+        return;
+    }
+    m.write16(base + CHOSEN_STYLE, USER_STYLE);
+    m.write16(base + CHOSEN_STYLE_ARGUMENT, requested);
+
+    let pattern = m.ref_arg(0);
+    let from = m.bytes_of(pattern);
+    for i in 0..USER_PATTERN_BYTES {
+        let byte = m.read8(from + i);
+        m.write8(base + USER_PATTERN + i, byte);
+    }
+    crate::shims::driver::draw_fixed_style(m, pattern, requested);
+}
