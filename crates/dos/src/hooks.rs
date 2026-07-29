@@ -41,6 +41,14 @@ pub fn entry_linear(function: &PortedFunction) -> u32 {
 #[derive(Clone, Debug)]
 pub struct Comparison {
     pub name: &'static str,
+    /// Offsets within the original that this call actually executed.
+    ///
+    /// A port is checked one call at a time, so a function whose calls all take
+    /// the same path is verified only along that path. The rest is written from
+    /// the disassembly and unchecked -- which is precisely the state the
+    /// previous attempts mistook for done. Collecting what ran makes the gap
+    /// measurable instead of a matter of trust.
+    pub executed: Vec<u32>,
     pub differences: Vec<String>,
     /// Set when the original blocked waiting for input instead of returning.
     ///
@@ -391,7 +399,13 @@ impl Machine {
     ///
     /// Returns false if it did not come back within the budget, which would
     /// mean the entry address is not the function we think it is.
-    fn run_original_to_return(&mut self, far: bool, pops: u16, budget: u64) -> Ran {
+    fn run_original_to_return(
+        &mut self,
+        far: bool,
+        pops: u16,
+        budget: u64,
+        executed: &mut Vec<u32>,
+    ) -> Ran {
         let ss = self.cpu.seg[2];
         let sp = self.cpu.gpr[4];
         let return_ip = self.mem.read16(x86::linear(ss, sp));
@@ -405,7 +419,12 @@ impl Machine {
         // means never seeing the return at all.
         let settled_sp = sp.wrapping_add(if far { 4 } else { 2 }).wrapping_add(pops);
 
+        let image = x86::linear(IMAGE_SEGMENT, 0);
         for _ in 0..budget {
+            let at = x86::linear(self.cpu.seg[1], self.cpu.ip);
+            if at >= image {
+                executed.push(at - image);
+            }
             match self.step() {
                 None => {}
                 Some(crate::machine::Stop::WaitingForKey) => return Ran::Blocked,
@@ -445,7 +464,13 @@ impl Machine {
         let dos_before = self.dos.clone();
         let before = self.instructions;
         self.mem.begin_journal();
-        let ran = self.run_original_to_return(hook.function.far, hook.function.pops, 200_000);
+        let mut executed = Vec::new();
+        let ran = self.run_original_to_return(
+            hook.function.far,
+            hook.function.pops,
+            200_000,
+            &mut executed,
+        );
         let original_instructions = self.instructions - before;
         self.running_original = was_running_original;
         let original_cpu = self.cpu.clone();
@@ -594,6 +619,7 @@ impl Machine {
             } else {
                 differences
             },
+            executed,
             blocked: matches!(ran, Ran::Blocked),
             original_instructions,
         }

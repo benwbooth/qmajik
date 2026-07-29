@@ -12,6 +12,33 @@
 use std::collections::BTreeMap;
 use std::path::PathBuf;
 
+/// How many instructions each function contains, from the call graph.
+fn static_sizes() -> BTreeMap<u32, usize> {
+    let text = std::fs::read_to_string(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../../analysis/callgraph.json"
+    ))
+    .expect("read callgraph.json");
+    let mut sizes = BTreeMap::new();
+    for piece in text.split("\"image_offset\": ").skip(1) {
+        let offset: u32 = match piece.split(|c: char| !c.is_ascii_digit()).next() {
+            Some(digits) => match digits.parse() {
+                Ok(value) => value,
+                Err(_) => continue,
+            },
+            None => continue,
+        };
+        if let Some(rest) = piece.split("\"instructions\": ").nth(1) {
+            if let Some(digits) = rest.split(|c: char| !c.is_ascii_digit()).next() {
+                if let Ok(count) = digits.parse() {
+                    sizes.insert(offset, count);
+                }
+            }
+        }
+    }
+    sizes
+}
+
 fn main() {
     let root = PathBuf::from(concat!(
         env!("CARGO_MANIFEST_DIR"),
@@ -54,6 +81,8 @@ fn main() {
     // checked one.
     let mut seen: BTreeMap<&'static str, usize> = BTreeMap::new();
     let mut capped: BTreeMap<&'static str, usize> = BTreeMap::new();
+    // Which instructions of each original the checked calls actually ran.
+    let mut covered: BTreeMap<&'static str, std::collections::BTreeSet<u32>> = BTreeMap::new();
     const CHECKS_PER_FUNCTION: usize = 3_000;
     let mut diverged: Vec<dos::hooks::Comparison> = Vec::new();
     let budget_per_step = 1_000_000u64;
@@ -82,6 +111,10 @@ fn main() {
                 }
                 *checked.entry(comparison.name).or_default() += 1;
                 *measured.entry(comparison.name).or_default() += comparison.original_instructions;
+                covered
+                    .entry(comparison.name)
+                    .or_default()
+                    .extend(&comparison.executed);
                 if !comparison.agreed() && diverged.len() < 20 {
                     diverged.push(comparison);
                 }
@@ -125,6 +158,41 @@ fn main() {
             "\n{} port(s) charge the clock the wrong amount. A port that replaces a call \
              chain has to be charged for the whole chain, not just its own body.",
             miscosted.len()
+        );
+    }
+
+    // How much of each original the checks actually walked. A port verified
+    // along one path through a function with four is not a verified function.
+    //
+    // Measured against the function's *static* size -- how many instructions it
+    // contains -- and not against what a call costs. A loop costs far more than
+    // it contains, and dividing by the cost made every loop look unvisited.
+    let sizes = static_sizes();
+    println!("\nhow much of each original the checked calls covered:");
+    let mut thin = Vec::new();
+    for function in port::PORTED {
+        let Some(seen) = covered.get(function.name) else {
+            continue;
+        };
+        let reached = seen.len();
+        let Some(total) = sizes.get(&function.image_offset).copied() else {
+            continue;
+        };
+        let total = total.max(reached);
+        let share = 100.0 * reached as f64 / total as f64;
+        if share < 60.0 {
+            thin.push((function.name, reached, total));
+        }
+        println!(
+            "  {:<24} {reached:>4} of {total:<5} {share:>5.0}%",
+            function.name
+        );
+    }
+    if !thin.is_empty() {
+        println!(
+            "\n{} port(s) were checked along less than three fifths of the original.\n\
+             The rest of each is written from the disassembly and unchecked.",
+            thin.len()
         );
     }
 
