@@ -147,6 +147,29 @@ pub fn matching_cell_near_step_abi(m: &mut dyn Machine) {
     m.set_reg(Reg::Ax, u16::from(found));
 }
 
+/// The kinds that count as open on both of these checks. Kind 8 is the same
+/// privileged one [`matching_cell_near_step`] answers to whatever was asked.
+const OPEN_KINDS: [u16; 2] = [3, KIND_ALWAYS_MATCHES];
+
+/// Original: MAJIK+0x07E2E (0F5E:094E), entered by far call, 166 times.
+///
+/// Whether a position has open cells on both sides of either axis.
+///
+/// The original is written as a chain of falls-through rather than two tests,
+/// which hides the shape: if the cell below is not open it goes straight to the
+/// horizontal pair, and if it *is* open but the cell above is not, it goes to
+/// the same place. Either way the horizontal pair gets its own chance, so this
+/// is an `or` of two `and`s and not a single ordered walk.
+pub fn flanked_on_an_axis_abi(m: &mut dyn Machine) {
+    let (row, column) = (m.arg16(0), m.arg16(1));
+
+    let open = |m: &mut dyn Machine, r: u16, c: u16| matches!(kind_at(m, r, c), Some(kind) if OPEN_KINDS.contains(&kind));
+    let vertical = open(m, row.wrapping_add(1), column) && open(m, row.wrapping_sub(1), column);
+    let horizontal = open(m, row, column.wrapping_add(1)) && open(m, row, column.wrapping_sub(1));
+
+    m.set_reg(Reg::Ax, u16::from(vertical || horizontal));
+}
+
 /// The kind stored in a grid cell.
 fn kind_at(m: &mut dyn Machine, row: u16, column: u16) -> Option<u16> {
     let grid = m.read_pointer(m.image(GRID_POINTER))?;

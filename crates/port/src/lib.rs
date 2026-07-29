@@ -524,4 +524,13 @@ pub const PORTED: &[PortedFunction] = &[
         returns: Returns::Word,
         pops: 0,
     },
+    PortedFunction {
+        name: "flanked_on_an_axis",
+        image_offset: 0x0_7E2E,
+        far: true,
+        instruction_cost: 60,
+        run: map::flanked_on_an_axis_abi,
+        returns: Returns::Word,
+        pops: 0,
+    },
 ];
