@@ -223,6 +223,9 @@ pub trait Machine {
     /// port has to hand over a whole pointer rather than an address.
     fn set_buffer(&mut self, value: Ref);
 
+    /// What the driver left in its buffer register pair.
+    fn buffer(&self) -> Ref;
+
     /// A reference to the start of the block whose number is stored at `at`.
     ///
     /// For the few places that keep a bare block number rather than a whole

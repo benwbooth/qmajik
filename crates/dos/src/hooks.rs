@@ -318,6 +318,9 @@ impl port::Machine for PortView<'_> {
         self.machine.cpu.seg[0] = segment;
         self.machine.cpu.gpr[3] = offset;
     }
+    fn buffer(&self) -> port::Ref {
+        pack_ref(self.machine.cpu.seg[0], self.machine.cpu.gpr[3])
+    }
     fn block_at(&self, at: u32) -> port::Ref {
         pack_ref(self.machine.mem.read16(at), 0)
     }

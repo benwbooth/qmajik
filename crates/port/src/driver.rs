@@ -26,9 +26,15 @@ pub enum Load {
     Word(Reg),
     /// The low byte only, leaving the register's high half as it was.
     LowByte(Reg),
+    /// The high byte only.
+    HighByte(Reg),
+    /// The low byte, zero-extended over the whole register.
+    ZeroExtended(Reg),
     /// A pointer into the driver's buffer register pair, advanced by this many
     /// bytes. One wrapper steps past a length byte at the front.
     Buffer(u16),
+    /// A pointer written into the driver's own state rather than a register.
+    StoredPointer(u32),
 }
 
 /// Which registers a wrapper loads from its arguments before dispatching.
@@ -46,9 +52,13 @@ pub struct Wrapper {
     /// one read back into the high byte of AX.
     pub writes_setting: Option<u32>,
     pub reads_setting: Option<u32>,
+    /// A register set to a fixed value before dispatch.
+    pub fixed: Option<(Reg, u16)>,
     /// Where the answer comes from, when it is not whatever the driver left in
     /// AX.
     pub answers_with: Option<Reg>,
+    /// Answered with the whole buffer pointer the driver left behind.
+    pub answers_with_buffer: bool,
 }
 
 /// A wrapper that only dispatches.
@@ -59,7 +69,9 @@ pub const fn plain(operation: u16) -> Wrapper {
         cleared: None,
         writes_setting: None,
         reads_setting: None,
+        fixed: None,
         answers_with: None,
+        answers_with_buffer: false,
     }
 }
 
@@ -83,12 +95,29 @@ pub fn dispatch(m: &mut dyn Machine, wrapper: &Wrapper) {
                 let whole = (m.reg(*register) & 0xFF00) | (value & 0x00FF);
                 m.set_reg(*register, whole);
             }
+            Load::HighByte(register) => {
+                let value = m.arg16(*index);
+                let whole = (m.reg(*register) & 0x00FF) | (value << 8);
+                m.set_reg(*register, whole);
+            }
+            Load::ZeroExtended(register) => {
+                let value = m.arg16(*index) & 0x00FF;
+                m.set_reg(*register, value);
+            }
+            Load::StoredPointer(offset) => {
+                let pointer = m.ref_arg(*index);
+                let at = m.bytes_of(data) + offset;
+                m.write_ref(at, pointer);
+            }
             Load::Buffer(past) => {
                 let pointer = m.ref_arg(*index);
                 let moved = m.ref_plus(pointer, *past);
                 m.set_buffer(moved);
             }
         }
+    }
+    if let Some((register, value)) = wrapper.fixed {
+        m.set_reg(register, value);
     }
     if let Some(register) = wrapper.cleared {
         let whole = m.reg(register) & 0xFF00;
@@ -106,7 +135,10 @@ pub fn dispatch(m: &mut dyn Machine, wrapper: &Wrapper) {
     }
     m.set_reg(Reg::Si, wrapper.operation);
     m.call_through(target, data);
-    if let Some(register) = wrapper.answers_with {
+    if wrapper.answers_with_buffer {
+        let answer = m.buffer();
+        m.set_ref_result(answer);
+    } else if let Some(register) = wrapper.answers_with {
         let value = m.reg(register);
         m.set_reg(Reg::Ax, value);
     }
@@ -237,6 +269,108 @@ pub fn draw_buffer_abi(m: &mut dyn Machine) {
                 (4, Load::LowByte(Reg::Ax)),
             ],
             ..plain(0x36)
+        },
+    );
+}
+
+/// Original: MAJIK+0x01BED (0810:1BED), entered by far call, twice.
+///
+/// Operation forty-two, taking two bytes -- the first into the *high* half of
+/// AX and the second into the low, so the pair arrives as one word with the
+/// arguments in the order they were written and not the order they were passed.
+pub fn driver_two_bytes_abi(m: &mut dyn Machine) {
+    dispatch(
+        m,
+        &Wrapper {
+            arguments: &[(0, Load::HighByte(Reg::Ax)), (1, Load::LowByte(Reg::Ax))],
+            ..plain(0x2A)
+        },
+    );
+}
+
+/// Original: MAJIK+0x01FB3 (0810:1FB3), entered by far call, 3 times.
+///
+/// Operation twenty-six, with a zero-extended byte and AX fixed at all ones --
+/// the constant is part of the request, not a leftover.
+pub fn driver_select_abi(m: &mut dyn Machine) {
+    dispatch(
+        m,
+        &Wrapper {
+            arguments: &[(0, Load::ZeroExtended(Reg::Bx))],
+            fixed: Some((Reg::Ax, 0xFFFF)),
+            ..plain(0x1A)
+        },
+    );
+}
+
+/// Original: MAJIK+0x01F3E (0810:1F3E), entered by far call.
+///
+/// The same query as [`read_driver_value_abi`] -- operation fifty-eight with AL
+/// cleared -- answering from BX instead of CX. One driver call, two wrappers,
+/// two different halves of the answer.
+pub fn read_driver_other_value_abi(m: &mut dyn Machine) {
+    dispatch(
+        m,
+        &Wrapper {
+            cleared: Some(Reg::Ax),
+            answers_with: Some(Reg::Bx),
+            ..plain(0x3A)
+        },
+    );
+}
+
+/// Original: MAJIK+0x01F59 (0810:1F59), entered by far call.
+///
+/// Operation fifty-eight again, this time asked with AL set rather than
+/// cleared, and answering with the whole pointer the driver left behind.
+pub fn read_driver_pointer_abi(m: &mut dyn Machine) {
+    dispatch(
+        m,
+        &Wrapper {
+            fixed: Some((Reg::Ax, 1)),
+            answers_with_buffer: true,
+            ..plain(0x3A)
+        },
+    );
+}
+
+/// Original: MAJIK+0x01F97 (0810:1F97), entered by far call.
+///
+/// Operation nought with AL set, answering from CX.
+///
+/// **Not registered as a port**: it answers two where the original answers
+/// three, so the driver is being asked something subtly different. Not yet
+/// established what.
+#[allow(dead_code)]
+pub fn read_driver_size_abi(m: &mut dyn Machine) {
+    dispatch(
+        m,
+        &Wrapper {
+            fixed: Some((Reg::Ax, 1)),
+            answers_with: Some(Reg::Cx),
+            ..plain(0)
+        },
+    );
+}
+
+/// Original: MAJIK+0x01CFF (0810:1CFF), entered by far call.
+///
+/// Operation two, which puts a pointer into the driver's own state rather than
+/// into a register -- so the driver keeps it after the call rather than being
+/// handed it for the duration of one.
+///
+/// **Not registered as a port.** Installed, it makes the driver write different
+/// bytes than the original does, so something handed over differs -- and since
+/// the pointer goes into the driver's state rather than a register, the
+/// difference shows up in what the driver then does rather than at the boundary.
+/// Which of the two is wrong is not established, so it waits.
+#[allow(dead_code)]
+pub fn give_driver_pointer_abi(m: &mut dyn Machine) {
+    dispatch(
+        m,
+        &Wrapper {
+            arguments: &[(0, Load::StoredPointer(0x6FB))],
+            ..plain(2)
         },
     );
 }
