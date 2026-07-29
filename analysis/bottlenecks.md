@@ -274,94 +274,29 @@ should be adopted without measuring. A concrete starting point: `realign_buffer`
 was compared on exactly one call, matched along all thirty instructions, and the
 session still died -- so the fault was not in that call's writes.
 
-## The help-screen fault, narrowed by bisection
+## RESOLVED: there was never a help-screen fault
 
-`culprit.rs` halves the port set and keeps whichever half still shows the fault,
-using "how many pixels are lit at the end" as the signal -- the help screen lights
-about 52,500 where the map lights about 53,800, so a bright run is one where help
-was never drawn. It first narrowed 167 ports to `draw_buffer` -- **and that answer was wrong**,
-because the test itself was broken. It judged a run faulty when many pixels were
-lit. A partly ported game renders its opening menu blank, the scripted keys land
-on whatever that leaves selected, one of them quits, and the run then ends with
-*few* pixels lit -- which the test read as "help was drawn". So any subset that
-broke the game looked innocent and the search walked away from the fault. The tool
-now narrows by **removing** ports instead, which cannot break a run because what
-is removed falls back to the original.
+The whole of the investigation that used to be recorded here chased a phantom, and
+it is deleted rather than left to mislead. What was actually wrong was `drift`.
 
-Consistent with the answer having been wrong: removing `draw_buffer` does not fix
-anything. Trivial ports do not
-(`long_multiply`, `roll_die`, `compare_bytes` each alone leave help drawn), so it
-is not the hook mechanism as such.
+The game is turn based: it draws the consequences of a key, then waits for the
+next. `drift` sampled the screen after a fixed number of instructions, which
+catches it mid-turn -- and because a ported call is charged a *declared* cost
+rather than the one it really takes, the two runs sit at slightly different points
+when sampled. The help screen being dismissed then landed on opposite sides of the
+final frame: the emulated run still showed help, the ported run had moved on. That
+read as 2.4% of the screen differing while both runs were entirely correct.
 
-Testing the drawing ports one at a time is more revealing than the bisection was:
+Two measurements settle it. With `?` as the last key and nothing after it, both
+runs draw help *identically* -- 11056 pixels, 0.0%. And letting each run continue
+until it is waiting for input before sampling gives 0.0% on everything, screens
+included, at 53761 pixels each.
 
-| port alone | pixels | |
-|---|---|---|
-| `draw_buffer` | 53761 | help not drawn |
-| `draw_image_run` | 53136 | help not drawn |
-| `draw_glyph_layers` | 3785 | near-blank |
-| `draw_map_square` | 2236 | near-blank |
-| `draw_window_border` | 2236 | near-blank |
-| `set_draw_colour` | 52511 | correct |
+`drift` now settles to a turn boundary before looking. The lesson is worth more
+than the bug was: compare the same moment in the *game*, not the same moment on
+the clock.
 
-Two things fall out. Several drawing ports produce a near-blank screen *alone*
-while working in the full set -- the same 2502-pixel signature seen when
-`draw_string_and_advance` is removed, so that coupling is not special to it. And
-`draw_buffer` is the busiest wrapper in the program at 1,312 calls and **not one of
-them has ever been compared**, because it draws and the screen cannot be rewound
-between the two runs. Its registers and memory are unchecked by construction; the
-only evidence it ever had was that the screen looked right with everything else
-installed.
-
-That is the real gap: the ports that draw are the ports that matter most for
-accuracy and the ones the shadow comparison cannot touch. `culprit.rs` is the
-first tool here that can judge them, because it judges by what ends up on screen.
-
-### What the drawing-port failure is not
-
-Measured with `culprit`, each ruled out:
-
-- **not the `0x175F` coupling** -- `draw_map_square,draw_string_and_advance`
-  together still give 2236, as does `draw_window_border,draw_string_and_advance`
-- **not callees being emulated** -- `draw_map_square` with all seven of the
-  functions it calls also ported still gives 2236
-- **not near/far confusion** -- every BGI target it calls (`0x1F02`, `0x133E`,
-  `0x16BC`, `0x21EC`, `0x1216`, `0x120B`, `0x13B1`, `0x12FD`, `0x1133`, `0x20D0`,
-  `0x175F`) is a far function, so `call_with`'s far call is right
-- **not `call_with` in general** -- `blast_around`, `total_effects`,
-  `creature_in_view` and `make_record` all use it and each is correct alone
-- **not the hook mechanism** -- `long_multiply`, `roll_die` and `compare_bytes`
-  are each correct alone
-
-What is left: `draw_map_square` alone makes the program *exit cleanly* (`bisect`
-reports "program exited with code 0"), and the full port set somehow prevents
-that. A clean exit is a decision the game makes, not a crash, so something is
-reaching an error or quit path. **Find what prints before the exit.** The screen
-at that point holds 2236 lit pixels, which is very likely a message; reading it
-would probably name the fault outright, and no more hypotheses should be tried
-before that is done.
-
-### What is on screen when it exits: an empty frame
-
-`cargo run -p dos --release --example culprit draw_map_square show` renders the
-final screen as one character per 8x8 cell. It is **an empty window border and
-nothing else**, and the machine reports `program exited with code 0`.
-
-No message, so nothing to read -- but the shape says a great deal. A frame with
-nothing in it is a menu whose contents were never drawn, and a clean exit means
-the game chose to quit. So with this port alone the opening menu renders blank,
-the scripted keys land on whatever item that leaves selected, and one of them is
-Quit. The port is not crashing the game; it is making the game unreadable and the
-script then walks it into quitting.
-
-That also means the earlier readings of 2236 and 3316 pixels are **not measures of
-this port's drawing at all** -- they are the height of a menu frame at the moment
-the game gave up, reached before any map was ever drawn. Comparing them to 52511
-was comparing two unrelated states.
-
-Which raises the question that should have come first: **is a single-port run a
-fair test?** Each port ought to be independently equivalent to the original, so in
-principle yes. But every one of these ports was written, and checked, with the
-whole set installed. If they are only correct together, that is worth knowing
-plainly, and it is the difference between a port that is finished and a port that
-merely passes.
+Also retired by this: the "coupling" around `0x175F`, the near-blank screens from
+single-port runs, and `culprit.rs`'s hunt for a guilty port. Those were all
+measurements of a partly ported game quitting out of a blank menu, which is a
+consequence of installing a subset and not a defect in any port.

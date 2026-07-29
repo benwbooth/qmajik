@@ -114,6 +114,28 @@ fn main() {
 
     // Given a name, just report that one -- for asking whether a single port,
     // and which, is enough to show the fault.
+    // "-name,name" installs everything except those, which is the only safe
+    // direction: removal falls back to the original and cannot break the run.
+    if let Some(named) = std::env::args().nth(1).filter(|a| a.starts_with('-')) {
+        let dropped: Vec<&str> = named[1..].split(',').collect();
+        let set: BTreeSet<&'static str> = all
+            .iter()
+            .copied()
+            .filter(|n| !dropped.contains(n))
+            .collect();
+        let pixels = lit(&set);
+        println!(
+            "all but {}: {pixels} pixels -- {}",
+            &named[1..],
+            if pixels > MAP_STILL_SHOWING {
+                "help still NOT drawn"
+            } else {
+                "HELP DRAWN -- this clears it"
+            }
+        );
+        return;
+    }
+
     if let Some(named) = std::env::args().nth(1) {
         let set: BTreeSet<&'static str> = named
             .split(',')

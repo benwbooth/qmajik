@@ -18,6 +18,9 @@
 use std::path::PathBuf;
 
 /// How far to run each phase, in charged instructions.
+/// How many phases to allow for the game to come to rest at the end.
+const SETTLE_ROUNDS: usize = 64;
+
 const PHASE: u64 = 1_000_000;
 /// A gap wider than this is worth looking at rather than explaining away.
 const TOLERATED: f64 = 0.05;
@@ -60,6 +63,22 @@ fn run(mode: dos::PortMode) -> Outcome {
                 eprintln!("{mode:?}: stopped -- {stop} at {}", machine.location());
                 break;
             }
+        }
+    }
+
+    // Let it come to rest before looking.
+    //
+    // The game is turn based: it draws the consequences of a key and then waits
+    // for the next one. Sampling after a fixed number of instructions catches it
+    // mid-turn, and since a ported call is charged a declared cost rather than
+    // the one it really takes, the two runs are at slightly different points when
+    // sampled. A screen being dismissed then lands on opposite sides of the last
+    // frame and reads as a large difference while both runs are correct. Running
+    // on until each is waiting for input compares the same moment in the game
+    // instead of the same moment on the clock.
+    for _ in 0..SETTLE_ROUNDS {
+        if matches!(machine.run(PHASE), dos::Stop::WaitingForKey) {
+            break;
         }
     }
 
