@@ -225,8 +225,11 @@ const NO_DIRECTION: u16 = 5;
 const SPARKS_PER_SQUARE: u16 = 2;
 const SPARK_DOWN: u32 = 0x4_0594;
 const SPARK_ACROSS: u32 = 0x4_0580;
-/// What a blasted square is drawn as, and the routines this leans on.
-const BLAST_GLYPH: u32 = 0x4_0690;
+/// How fiercely a blast burns. Named from how MAJIK+0x08063 uses it: rolled
+/// against a thirty-sided roll, so it is a chance out of thirty and not a
+/// glyph, which is what it looked like from this function alone -- here it is
+/// only ever handed straight to the square drawer.
+const BLAST_DENSITY: u32 = 0x4_0690;
 const DRAW_SQUARE: u32 = 0x0_B9B3;
 const ROLL: u32 = 0x0_7A53;
 const ON_THE_MAP: u32 = 0x0_9854;
@@ -322,8 +325,8 @@ fn burn(m: &mut dyn Machine, row: i16, column: i16) -> bool {
 }
 
 fn draw_blasted(m: &mut dyn Machine, row: i16, column: i16) {
-    let glyph = m.read16(m.image(BLAST_GLYPH));
-    call_at(m, DRAW_SQUARE, &[row as u16, column as u16, glyph]);
+    let density = m.read16(m.image(BLAST_DENSITY));
+    call_at(m, DRAW_SQUARE, &[row as u16, column as u16, density]);
 }
 
 fn call_at(m: &mut dyn Machine, at: u32, arguments: &[u16]) -> u16 {
@@ -335,7 +338,8 @@ fn call_at(m: &mut dyn Machine, at: u32, arguments: &[u16]) -> u16 {
 const FLASH_FACES: i16 = 5;
 const FLASH_EXTRA: i16 = 4;
 const INNER_INSET: i16 = 3;
-/// The glyph the flash is drawn with, and the strength the effect carries.
+/// The circular blast passes nothing where the star blast passes its density,
+/// and the strength the effect behind it carries.
 const FLASH_GLYPH: u16 = 0;
 const EFFECT_STRENGTH: u16 = 8;
 const NO_SOURCE: u16 = 0;
