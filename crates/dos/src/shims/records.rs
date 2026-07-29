@@ -1187,3 +1187,74 @@ fn add_line(m: &mut dyn Machine, item: Ref, caption: Ref) {
         &[i as u16, (i >> 16) as u16, c as u16, (c >> 16) as u16],
     );
 }
+
+/// The flag bits the chain walk reads: bit one marks a record the skip cursor
+/// steps over, and a successor whose flags are exactly this is never entered
+/// from its predecessor.
+const SKIPPED_IN_SCAN: u16 = 1;
+const NEVER_ENTERED: u16 = 0x80;
+
+/// Original: MAJIK+0x07321 (0C2D:3151), entered by far call, from 9 sites.
+///
+/// Walk a record chain running the handlers of one tag, and say whether any
+/// answered.
+///
+/// Before each record's handler runs, the walk fixes where it will go next: the
+/// direct successor, or -- when that successor is missing or flagged as never
+/// entered -- a skip cursor that has already stepped over the following run of
+/// skip-flagged records and one more. Fixing the successor first is what makes
+/// the walk survive a handler that deletes the record it was called on.
+///
+/// A record with the wanted tag and a handler has the handler run with the
+/// caller's argument and the record itself; the first nonzero answer ends the
+/// walk with a yes, and a chain walked to its end answers no.
+pub fn any_effect_handles_abi(m: &mut dyn Machine) {
+    let mut current = m.ref_arg(0);
+    let wanted = m.arg16(2);
+    let argument = m.ref_arg(3);
+
+    while current.raw() != m.null_ref().raw() {
+        let at = m.bytes_of(current);
+        let next = m.read_ref(at);
+        let mut skip = next;
+        while skip.raw() != m.null_ref().raw()
+            && m.read16(m.bytes_of(skip) + RECORD_FLAGS) & SKIPPED_IN_SCAN != 0
+        {
+            skip = m.read_ref(m.bytes_of(skip));
+        }
+        if skip.raw() != m.null_ref().raw() {
+            skip = m.read_ref(m.bytes_of(skip));
+        }
+
+        if m.read16(at + RECORD_TAG) == wanted {
+            let handler = m.read16(at + RECORD_HANDLER);
+            if handler != 0 {
+                let slot = m.image(HANDLERS) + u32::from(handler) * HANDLER_STRIDE;
+                let target = m.read_ref(slot);
+                let (a, c) = (argument.raw(), current.raw());
+                let answered = m.call_with(
+                    target,
+                    &[a as u16, (a >> 16) as u16, c as u16, (c >> 16) as u16],
+                );
+                if answered != 0 {
+                    return m.set_reg(Reg::Ax, 1);
+                }
+            }
+        }
+
+        current = if next.raw() != m.null_ref().raw()
+            && m.read16(m.bytes_of(next) + RECORD_FLAGS) != NEVER_ENTERED
+        {
+            next
+        } else {
+            skip
+        };
+        // The original keeps its cursor in its own argument slots, and those
+        // sit in the caller's frame where the comparison can see them -- so the
+        // walk's final position, null included, is part of the behaviour.
+        let raw = current.raw();
+        m.write_arg16(0, raw as u16);
+        m.write_arg16(1, (raw >> 16) as u16);
+    }
+    m.set_reg(Reg::Ax, 0);
+}

@@ -1770,4 +1770,13 @@ pub const PORTED: &[PortedFunction] = &[
         returns: Returns::Word,
         pops: 0,
     },
+    PortedFunction {
+        name: "any_effect_handles",
+        image_offset: 0x0_7321,
+        far: true,
+        instruction_cost: 451,
+        run: records::any_effect_handles_abi,
+        returns: Returns::Word,
+        pops: 0,
+    },
 ];
