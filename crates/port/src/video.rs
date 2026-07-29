@@ -196,3 +196,69 @@ pub fn classify_adapter_abi(m: &mut dyn Machine) {
         m.write8(base + ADAPTER_KIND, KIND_BEST);
     }
 }
+
+/// Where the original video mode and equipment byte are kept so they can be put
+/// back, and the value meaning "nothing saved yet".
+const SAVED_MODE: u32 = 0x6FF;
+const SAVED_EQUIPMENT: u32 = 0x700;
+const NOTHING_SAVED: u8 = 0xFF;
+/// A marker meaning the display is already in a state this game set up.
+const ALREADY_SET_UP: u32 = 0x98;
+const ALREADY_SET_UP_MARK: u8 = 0xA5;
+
+/// The BIOS equipment byte, at the address the BIOS keeps it.
+const EQUIPMENT: u32 = 0x410;
+/// The two bits naming the display type, and the value meaning colour.
+const DISPLAY_TYPE_MASK: u8 = 0xCF;
+const DISPLAY_TYPE_COLOUR: u8 = 0x20;
+
+/// Adapter kinds whose equipment byte is left alone.
+const KINDS_LEFT_ALONE: [u8; 2] = [5, 7];
+
+/// The request that reads the current video mode.
+const READ_MODE: u16 = 0x0F00;
+
+/// Original: MAJIK+0x01A0E (0810:1A0E), entered by near call, from 2 sites.
+///
+/// Remember the display's state so it can be put back, and tell the BIOS the
+/// display is colour.
+///
+/// It refuses to run twice: the saved mode starts as all-ones and anything else
+/// means a save already happened, so a second call does nothing and cannot
+/// overwrite the state it is meant to preserve.
+///
+/// The marker check is the odder half. If the display already carries this
+/// game's own mark, the saved mode is set to nought rather than to whatever the
+/// BIOS reports -- so restoring afterwards puts the display into mode nought
+/// and not back where it started. That is what the original does with a display
+/// it believes it already owns.
+///
+/// Two adapter kinds keep their equipment byte. The rest are told the display
+/// is colour whatever they actually are, which is how a monochrome-reporting
+/// BIOS ends up drawing in colour.
+pub fn save_display_state_abi(m: &mut dyn Machine) {
+    let base = m.data();
+    if m.read8(base + SAVED_MODE) != NOTHING_SAVED {
+        return;
+    }
+    if m.read8(base + ALREADY_SET_UP) == ALREADY_SET_UP_MARK {
+        m.write8(base + SAVED_MODE, 0);
+        return;
+    }
+
+    m.set_reg(Reg::Ax, READ_MODE);
+    m.bios_video();
+    let mode = m.reg(Reg::Ax) as u8;
+    m.write8(base + SAVED_MODE, mode);
+
+    let equipment = m.read8(EQUIPMENT);
+    m.write8(base + SAVED_EQUIPMENT, equipment);
+
+    if KINDS_LEFT_ALONE.contains(&m.read8(base + ADAPTER_KIND)) {
+        return;
+    }
+    m.write8(
+        EQUIPMENT,
+        (equipment & DISPLAY_TYPE_MASK) | DISPLAY_TYPE_COLOUR,
+    );
+}

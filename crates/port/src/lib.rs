@@ -1006,4 +1006,13 @@ pub const PORTED: &[PortedFunction] = &[
         returns: Returns::Long,
         pops: 12,
     },
+    PortedFunction {
+        name: "save_display_state",
+        image_offset: 0x0_1A0E,
+        far: false,
+        instruction_cost: 20,
+        run: video::save_display_state_abi,
+        returns: Returns::Regs(&[]),
+        pops: 0,
+    },
 ];
