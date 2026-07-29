@@ -152,3 +152,32 @@ itself is made.
 This is the thread to pull, and it is more interesting than it looks: whatever it
 is affects every port that calls another through `call_with`, which is most of the
 recent ones.
+
+### The mechanism: `call_far` detects return by watching the stack pointer
+
+`Machine::call_far` (crates/dos/src/machine.rs) pushes a four-byte return address
+that can never be reached, then single-steps until `SP` climbs back to where it
+started. That works only for a callee whose net effect on the stack is exactly
+zero.
+
+It is not a safe assumption in this program. Turbo C leaves arguments for the
+caller to remove, so most functions balance — but the ones that matter here do
+not:
+
+- a callee that removes its caller's arguments (`vsprintf`'s formatter does) ends
+  with `SP` *above* `settled`, which never equals it
+- two calls sharing an argument (`0x175F` does this with `move_to`) pass through
+  `settled` mid-flight, so the loop can return while the callee is still running
+
+Either way it silently runs up to 2,000,000 instructions of whatever follows and
+then returns as if nothing happened. That is a plausible cause of the 2502-pixel
+collapse and of `bisect` reporting `draw_map_square` SHORT, and it would also
+explain why the `vsprintf` port wrecked the stack: not the argument list, the
+return detection.
+
+**This is a harness fault, not a port fault**, and it undermines every port using
+`call_with`. Fixing it properly means detecting return by the address reached
+rather than by the stack pointer -- push a sentinel return address into a segment
+that cannot be executed, and stop when `CS:IP` arrives there. That is a small
+change and it should come before any further porting, because it may retire
+several of the open bugs at once.
