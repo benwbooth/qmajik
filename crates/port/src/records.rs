@@ -654,6 +654,17 @@ pub fn set_position_kind_abi(m: &mut dyn Machine) {
     m.set_reg(Reg::Ax, 0);
 }
 
+/// Write a position's kind without releasing anything.
+///
+/// Distinct from [`set_position_kind`], which empties the position first. The
+/// sweep that marks plain positions uses this: it is changing what the ground
+/// is, not what is standing on it.
+pub fn set_position_kind_directly(m: &mut dyn Machine, row: u16, column: u16, kind: u16) {
+    if let Some(entry) = entry_at(m, row, column) {
+        m.write16(entry + crate::map::ENTRY_KIND, kind);
+    }
+}
+
 /// The kind a grid position currently holds.
 pub fn kind_of_position(m: &dyn Machine, row: u16, column: u16) -> u16 {
     entry_at(m, row, column)

@@ -320,3 +320,30 @@ pub fn blank_screen_abi(m: &mut dyn Machine) {
     }
     m.set_reg(Reg::Ax, 0);
 }
+
+/// The whole grid, as this sweep walks it. Larger than the playable area: the
+/// border rows and columns are swept too.
+const GRID_ROWS: u16 = 100;
+const GRID_COLUMNS: u16 = 50;
+
+/// Original: MAJIK+0x096EA (0F5E:220A), entered by far call, from 3 sites.
+///
+/// Mark every plain position on the map.
+///
+/// Only positions of exactly the plain kind are changed; everything else --
+/// walls, doors, anything already marked -- is passed over. So this marks what
+/// is left rather than everything, and running it twice does nothing the second
+/// time.
+pub fn mark_plain_positions_abi(m: &mut dyn Machine) {
+    const PLAIN: u16 = 6;
+    const MARKED: u16 = 2;
+
+    for row in 0..GRID_ROWS {
+        for column in 0..GRID_COLUMNS {
+            if crate::records::kind_of_position(m, row, column) == PLAIN {
+                crate::records::set_position_kind_directly(m, row, column, MARKED);
+            }
+        }
+    }
+    m.set_reg(Reg::Ax, 0);
+}

@@ -317,3 +317,47 @@ pub fn collect_eligible_records_abi(m: &mut dyn Machine) {
 
     m.set_reg(Reg::Ax, collected);
 }
+
+/// A third family of descriptors, five bytes each with the rank last.
+const SHORT_DESCRIPTORS: u32 = 0x4_5D50;
+const SHORT_DESCRIPTOR_STRIDE: u32 = 5;
+const SHORT_DESCRIPTOR_RANK: u32 = 4;
+/// Where the table of numbers hangs off the thing handed in.
+const HOLDER_NUMBERS: u32 = 4;
+
+/// Original: MAJIK+0x0FAD1 (1758:0651), entered by far call, twice from 3
+/// sites.
+///
+/// Count the leading entries whose descriptor ranks within the limit.
+///
+/// The table holds numbers, not descriptors: each is multiplied out into a
+/// descriptor to find its rank. Two things end the count -- a zero entry, or
+/// the first rank above the limit -- and neither is distinguished in the
+/// answer, so a caller cannot tell a short table from a table that got too
+/// expensive.
+pub fn count_numbered_within_rank_abi(m: &mut dyn Machine) {
+    let counted = (|| {
+        let holder = m.pointer_arg(0)?;
+        let mut cursor = m.read_pointer(holder + HOLDER_NUMBERS)?;
+        let limit = signed(m.arg16(2));
+
+        let mut counted: u16 = 0;
+        loop {
+            let number = m.read16(cursor);
+            if number == 0 {
+                break;
+            }
+            let descriptor =
+                m.image(SHORT_DESCRIPTORS) + u32::from(number) * SHORT_DESCRIPTOR_STRIDE;
+            let rank = i16::from(m.read8(descriptor + SHORT_DESCRIPTOR_RANK));
+            if rank > limit {
+                break;
+            }
+            cursor += PAIR_STRIDE;
+            counted += 1;
+        }
+        Some(counted)
+    })()
+    .unwrap_or(0);
+    m.set_reg(Reg::Ax, counted);
+}

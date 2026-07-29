@@ -1078,4 +1078,22 @@ pub const PORTED: &[PortedFunction] = &[
         returns: Returns::Long,
         pops: 0,
     },
+    PortedFunction {
+        name: "mark_plain_positions",
+        image_offset: 0x0_96EA,
+        far: true,
+        instruction_cost: 99809,
+        run: map::mark_plain_positions_abi,
+        returns: Returns::Word,
+        pops: 0,
+    },
+    PortedFunction {
+        name: "count_numbered_within_rank",
+        image_offset: 0x0_FAD1,
+        far: true,
+        instruction_cost: 71,
+        run: tables::count_numbered_within_rank_abi,
+        returns: Returns::Word,
+        pops: 0,
+    },
 ];
