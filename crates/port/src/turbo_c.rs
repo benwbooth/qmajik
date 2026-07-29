@@ -252,3 +252,47 @@ mod remainder_tests {
         assert_eq!((-7i32).wrapping_rem(-3), -1);
     }
 }
+
+/// Move a pointer by a signed distance, as the two helpers below both do.
+///
+/// Against flat memory this is addition. The original cannot simply add,
+/// because the offset is sixteen bits and the distance is thirty-two, so it
+/// carries the overflow into the segment by hand, folds in the distance's high
+/// half, and then renormalises so that only four bits are left in the offset.
+/// None of that is arithmetic about the data -- it is arithmetic about how a
+/// pointer is written down, which is the machine's business and not the port's.
+fn move_pointer(m: &mut dyn Machine, distance: i32) {
+    let moved = m
+        .ref_in(Reg::Dx, Reg::Ax)
+        .map(|base| m.bytes_of(base))
+        .map(|at| at.wrapping_add(distance as u32))
+        .and_then(|at| m.ref_at(at));
+    m.set_ref_result(moved);
+}
+
+/// The signed distance the pointer helpers take, in CX:BX.
+fn pointer_distance(m: &dyn Machine) -> i32 {
+    ((u32::from(m.reg(Reg::Cx)) << 16) | u32::from(m.reg(Reg::Bx))) as i32
+}
+
+/// Original: MAJIK+0x03EEA (0810:3EEA), entered by far call, 227 times from 5
+/// sites.
+///
+/// Add a signed distance to a pointer. A negative distance is negated and sent
+/// down the subtracting path, which is why the two helpers share a body.
+pub fn advance_pointer_abi(m: &mut dyn Machine) {
+    let distance = pointer_distance(m);
+    move_pointer(m, distance);
+}
+
+/// Original: MAJIK+0x03F17 (0810:3F17), the subtracting entry to the same body.
+///
+/// Not registered as a port: nothing in the binary calls this entry. Turbo C
+/// emits the pair whether or not both halves are used, and this program only
+/// ever adds. Kept because the two entries are one routine and separating them
+/// would make the surviving half look arbitrary.
+#[allow(dead_code)]
+pub fn retreat_pointer_abi(m: &mut dyn Machine) {
+    let distance = pointer_distance(m).wrapping_neg();
+    move_pointer(m, distance);
+}

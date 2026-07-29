@@ -114,6 +114,14 @@ pub trait Machine {
     fn set_ref_result(&mut self, value: Option<Ref>);
     /// The linear address of the bytes a reference names, for reading fields.
     fn bytes_of(&self, value: Ref) -> u32;
+    /// A reference to a given address, in whatever spelling the machine uses.
+    ///
+    /// The pair of [`Machine::bytes_of`] -- together they let a port do pointer
+    /// arithmetic as plain addition on a number, without ever seeing how a
+    /// pointer is written down.
+    fn ref_at(&self, linear: u32) -> Option<Ref>;
+    /// A reference held in a register pair.
+    fn ref_in(&self, segment: Reg, offset: Reg) -> Option<Ref>;
 
     /// Read a hardware port. The speaker and the timer are reached this way and
     /// nowhere else, so a port that drives them has to be able to say so.

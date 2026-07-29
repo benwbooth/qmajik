@@ -461,4 +461,13 @@ pub const PORTED: &[PortedFunction] = &[
         returns: Returns::Word,
         pops: 0,
     },
+    PortedFunction {
+        name: "advance_pointer",
+        image_offset: 0x0_3EEA,
+        far: true,
+        instruction_cost: 14,
+        run: turbo_c::advance_pointer_abi,
+        returns: Returns::Long,
+        pops: 0,
+    },
 ];

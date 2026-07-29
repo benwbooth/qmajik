@@ -218,6 +218,19 @@ impl port::Machine for PortView<'_> {
         x86::linear(segment, offset)
     }
 
+    fn ref_at(&self, linear: u32) -> Option<port::Ref> {
+        // Normalised the way the machine's own pointer arithmetic normalises:
+        // as much as possible in the segment, the last four bits in the offset.
+        let linear = linear & 0xF_FFFF;
+        pack_ref((linear >> 4) as u16, (linear & 0xF) as u16)
+    }
+    fn ref_in(&self, segment: Reg, offset: Reg) -> Option<port::Ref> {
+        pack_ref(
+            self.machine.cpu.gpr[gpr_index(segment)],
+            self.machine.cpu.gpr[gpr_index(offset)],
+        )
+    }
+
     fn port_in(&mut self, port: u16) -> u8 {
         use x86::Bus;
         self.machine.mem.in8(port)
