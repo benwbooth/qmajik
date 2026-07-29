@@ -48,11 +48,11 @@ mod tests {
 }
 
 /// Where the grid's base pointer is stored, as an offset into the load image.
-const GRID_POINTER: u32 = 0x4_0678;
+pub const GRID_POINTER: u32 = 0x4_0678;
 /// Bytes per grid row, and per entry, as the original's multiply and shifts
 /// spell them. Fifty entries to a row.
-const ROW_STRIDE: u16 = 400;
-const ENTRY_STRIDE: u32 = 8;
+pub const ROW_STRIDE: u16 = 400;
+pub const ENTRY_STRIDE: u32 = 8;
 /// The word within an entry that the marker below writes.
 const ENTRY_STATE: u32 = 6;
 

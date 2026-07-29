@@ -14,6 +14,7 @@
 pub mod bgi;
 pub mod machine;
 pub mod map;
+pub mod records;
 pub mod speaker;
 pub mod turbo_c;
 pub mod video;
@@ -333,6 +334,15 @@ pub const PORTED: &[PortedFunction] = &[
         far: true,
         instruction_cost: 22,
         run: map::mark_grid_entry_abi,
+        returns: Returns::Word,
+        pops: 0,
+    },
+    PortedFunction {
+        name: "difficulty_at_position",
+        image_offset: 0x2_3760,
+        far: true,
+        instruction_cost: 40,
+        run: records::difficulty_at_position_abi,
         returns: Returns::Word,
         pops: 0,
     },
