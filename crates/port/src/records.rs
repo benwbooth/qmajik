@@ -440,3 +440,28 @@ pub fn reclaim_second_list_abi(m: &mut dyn Machine) {
 pub fn reclaim_third_list_abi(m: &mut dyn Machine) {
     reclaim(m, &SWEEPS[2].1);
 }
+
+/// The fields a newly prepared record is given, in the order the original
+/// writes them. The arguments do not arrive in field order, which is why this
+/// is a list rather than a run of assignments.
+const PREPARED_FIELDS: [(u16, u32); 5] = [(2, 8), (3, 0x10), (4, 0x12), (5, 0xE), (6, 0xA)];
+
+/// Original: MAJIK+0x07AB3 (0F5E:05D3), entered by far call, 12 times.
+///
+/// Prepare a record: set its five fields and clear both links.
+///
+/// Clearing the links is what makes the record safe to hand to the list
+/// functions -- a prepared record belongs to no list until something attaches
+/// it. Always answers zero.
+pub fn prepare_record_abi(m: &mut dyn Machine) {
+    let record = m.ref_arg(0);
+    let at = m.bytes_of(record);
+
+    for (argument, field) in PREPARED_FIELDS {
+        let value = m.arg16(argument);
+        m.write16(at + field, value);
+    }
+    m.write_ref(at + RECORD_NEXT, m.null_ref());
+    m.write_ref(at + RECORD_PREVIOUS, m.null_ref());
+    m.set_reg(Reg::Ax, 0);
+}

@@ -17,6 +17,7 @@ pub mod map;
 pub mod records;
 pub mod rules;
 pub mod speaker;
+pub mod strings;
 pub mod tables;
 pub mod turbo_c;
 pub mod video;
@@ -548,6 +549,42 @@ pub const PORTED: &[PortedFunction] = &[
         far: true,
         instruction_cost: 30,
         run: records::reclaim_third_list_abi,
+        returns: Returns::Word,
+        pops: 0,
+    },
+    PortedFunction {
+        name: "concatenate",
+        image_offset: 0x1_D08A,
+        far: true,
+        instruction_cost: 68,
+        run: strings::concatenate_abi,
+        returns: Returns::Word,
+        pops: 0,
+    },
+    PortedFunction {
+        name: "string_length",
+        image_offset: 0x1_D0CA,
+        far: true,
+        instruction_cost: 106,
+        run: strings::string_length_abi,
+        returns: Returns::Word,
+        pops: 0,
+    },
+    PortedFunction {
+        name: "strings_differ",
+        image_offset: 0x1_D0EB,
+        far: true,
+        instruction_cost: 27,
+        run: strings::strings_differ_abi,
+        returns: Returns::Word,
+        pops: 0,
+    },
+    PortedFunction {
+        name: "prepare_record",
+        image_offset: 0x0_7AB3,
+        far: true,
+        instruction_cost: 24,
+        run: records::prepare_record_abi,
         returns: Returns::Word,
         pops: 0,
     },

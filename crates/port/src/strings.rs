@@ -1,0 +1,83 @@
+//! The C string routines the program links.
+//!
+//! All of them walk with the caller's own copy of the pointer rather than a
+//! register, so every one leaves its arguments advanced to wherever it stopped.
+//! That is visible to the caller, so the ports reproduce it.
+
+use crate::machine::{Machine, Reg};
+
+/// How many bytes until the terminator.
+fn length(m: &dyn Machine, at: u32) -> u32 {
+    let mut n = 0;
+    while m.read8(at + n) != 0 {
+        n += 1;
+    }
+    n
+}
+
+/// Original: MAJIK+0x1D08A (23CC:14CA), entered by far call, from 65 sites --
+/// the most called-from function in the program after the record search.
+///
+/// `strcat`. Appends the source to the destination and terminates it.
+///
+/// No length is passed and none is checked, so the destination must already
+/// have room; nothing here can tell whether it does. Both arguments are left
+/// advanced -- the destination to its new terminator, the source to its own.
+pub fn concatenate_abi(m: &mut dyn Machine) {
+    if let (Some(destination), Some(source)) = (m.pointer_arg(0), m.pointer_arg(2)) {
+        let already = length(m, destination);
+        let added = length(m, source);
+        for i in 0..added {
+            let byte = m.read8(source + i);
+            m.write8(destination + already + i, byte);
+        }
+        m.write8(destination + already + added, 0);
+
+        m.advance_pointer_arg(0, already + added);
+        m.advance_pointer_arg(2, added);
+    }
+    m.set_reg(Reg::Ax, 0);
+}
+
+/// Original: MAJIK+0x1D0CA (23CC:150A), entered by far call, 13 times from 7
+/// sites.
+///
+/// `strlen`.
+pub fn string_length_abi(m: &mut dyn Machine) {
+    let counted = m.pointer_arg(0).map(|at| length(m, at)).unwrap_or(0);
+    m.advance_pointer_arg(0, counted);
+    m.set_reg(Reg::Ax, counted as u16);
+}
+
+/// Original: MAJIK+0x1D0EB (23CC:152B), entered by far call, 6 times from 4
+/// sites.
+///
+/// Whether two strings differ -- zero when they are the same, one when they are
+/// not.
+///
+/// Not `strcmp`: it answers a truth rather than an ordering, so it cannot be
+/// used to sort. The comparison stops at the *first* string's terminator and
+/// then checks whether the second has ended too, which is what makes a string
+/// and its own prefix count as different rather than equal.
+pub fn strings_differ_abi(m: &mut dyn Machine) {
+    let differ = match (m.pointer_arg(0), m.pointer_arg(2)) {
+        (Some(a), Some(b)) => {
+            let mut i = 0;
+            let differ = loop {
+                if m.read8(a + i) == 0 {
+                    // The first has ended; they differ only if the second has not.
+                    break m.read8(b + i) != 0;
+                }
+                if m.read8(a + i) != m.read8(b + i) {
+                    break true;
+                }
+                i += 1;
+            };
+            m.advance_pointer_arg(0, i);
+            m.advance_pointer_arg(2, i);
+            differ
+        }
+        _ => false,
+    };
+    m.set_reg(Reg::Ax, u16::from(differ));
+}
