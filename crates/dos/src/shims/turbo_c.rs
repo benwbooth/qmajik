@@ -40,7 +40,7 @@ const RANDOM_SEED: u32 = 0x5_3400;
 /// The original reaches it by loading a segment the linker fixed up; that
 /// segment resolves to this offset, so naming the offset says the same thing
 /// without a segment ever appearing.
-const PROGRAM_DATA: u32 = 0x3_FE30;
+pub const PROGRAM_DATA: u32 = 0x3_FE30;
 
 /// A word the runtime hands back to whoever asks for it next, then forgets.
 /// What it holds has not been identified yet -- the two functions below are
@@ -322,25 +322,29 @@ pub fn current_table_entry_abi(m: &mut dyn Machine) {
     m.set_ref_result(entry);
 }
 
-/// Two words of the runtime's state, read by their own accessors.
-const STATE_FIRST: u32 = 0x2BD;
-const STATE_SECOND: u32 = 0x2BF;
+/// Where the current drawing position is kept. Named from what writes it: the
+/// move below records exactly these two words after drawing.
+pub const CURRENT_X: u32 = 0x2BD;
+pub const CURRENT_Y: u32 = 0x2BF;
 
 /// Original: MAJIK+0x0120B (0810:120B), entered by far call, twice from 3
 /// sites.
 ///
-/// Read one word of the runtime's state. It answers in AX alone -- the pair of
-/// these looks like it returns a pointer between them, and it does not: the
-/// two words are pushed as separate arguments by the one caller that uses both.
-pub fn read_state_first_abi(m: &mut dyn Machine) {
-    let value = m.read16(m.image(PROGRAM_DATA + STATE_FIRST));
+/// Read the current drawing position's first coordinate.
+///
+/// The pair of these looks like it returns a pointer between them, and it does
+/// not: they are two coordinates, pushed as separate arguments by the one
+/// caller that uses both. What writes them is the move, which records the point
+/// after asking the driver to go there.
+pub fn read_current_x_abi(m: &mut dyn Machine) {
+    let value = m.read16(m.image(PROGRAM_DATA + CURRENT_X));
     m.set_reg(Reg::Ax, value);
 }
 
 /// Original: MAJIK+0x01216 (0810:1216), entered by far call, twice from 3
 /// sites.
-pub fn read_state_second_abi(m: &mut dyn Machine) {
-    let value = m.read16(m.image(PROGRAM_DATA + STATE_SECOND));
+pub fn read_current_y_abi(m: &mut dyn Machine) {
+    let value = m.read16(m.image(PROGRAM_DATA + CURRENT_Y));
     m.set_reg(Reg::Ax, value);
 }
 
@@ -458,4 +462,20 @@ pub fn align_block_abi(m: &mut dyn Machine) {
         }
     }
     m.set_reg(Reg::Ax, 0);
+}
+
+/// Original: MAJIK+0x011C6 (0810:11C6), entered by far call, 107 times from 43
+/// sites -- more call sites than almost anything else.
+///
+/// Move to a point: ask the driver to go there, then record where it is.
+///
+/// The record happens *after* the driver call and unconditionally, so the
+/// remembered position is where the move was aimed rather than where the driver
+/// managed to go. A driver that clipped the point still leaves the full one
+/// recorded.
+pub fn move_to_abi(m: &mut dyn Machine) {
+    let (x, y) = (m.arg16(0), m.arg16(1));
+    crate::shims::driver::dispatch_values(m, 8, &[(Reg::Ax, x), (Reg::Bx, y)]);
+    m.write16(m.image(PROGRAM_DATA + CURRENT_X), x);
+    m.write16(m.image(PROGRAM_DATA + CURRENT_Y), y);
 }

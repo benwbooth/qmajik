@@ -242,3 +242,33 @@ pub fn save_display_state_abi(m: &mut dyn Machine) {
         (equipment & DISPLAY_TYPE_MASK) | DISPLAY_TYPE_COLOUR,
     );
 }
+
+/// Where the chosen colour and the palette live, as offsets within the
+/// program's own data.
+const CHOSEN_COLOUR: u32 = 0x2BA;
+const PALETTE: u32 = 0x2E4;
+
+/// Original: MAJIK+0x01532 (0810:1532), entered by far call, 3 times.
+///
+/// Choose the drawing colour.
+///
+/// A colour outside the range changes nothing at all -- not the recorded
+/// colour, not the palette entry, and the driver is not told -- so an
+/// out-of-range request is silently the previous colour rather than an error.
+pub fn choose_colour_abi(m: &mut dyn Machine) {
+    let requested = m.arg16(0);
+    let base = m.image(crate::shims::turbo_c::PROGRAM_DATA);
+
+    let entry = match port::display::choose_colour(requested) {
+        port::display::ColourChoice::OutOfRange => return,
+        port::display::ColourChoice::Black => 0,
+        port::display::ColourChoice::FromPalette(n) => m.read8(base + PALETTE + u32::from(n)),
+    };
+    m.write8(base + CHOSEN_COLOUR, requested as u8);
+    m.write8(base + PALETTE, entry);
+
+    // Sign-extended before it is handed on, so a palette entry with its top bit
+    // set reaches the driver as a negative word rather than a large one.
+    let widened = i16::from(entry as i8) as u16;
+    crate::shims::driver::dispatch_values(m, 0x1A, &[(Reg::Bx, widened), (Reg::Ax, 0xFFFF)]);
+}

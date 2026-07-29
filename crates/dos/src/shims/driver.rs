@@ -75,6 +75,24 @@ pub const fn plain(operation: u16) -> Wrapper {
     }
 }
 
+/// Dispatch with values the caller already has, rather than off the stack.
+///
+/// For the wrappers that are reached from another port rather than from the
+/// original's own code.
+pub fn dispatch_values(m: &mut dyn Machine, operation: u16, values: &[(Reg, u16)]) {
+    let data = m.block_at(m.image(DRIVER_BLOCK));
+    let target = m.read_ref(m.bytes_of(data) + DISPATCH);
+    let (si, di) = (m.reg(Reg::Si), m.reg(Reg::Di));
+
+    for (register, value) in values {
+        m.set_reg(*register, *value);
+    }
+    m.set_reg(Reg::Si, operation);
+    m.call_through(target, data);
+    m.set_reg(Reg::Si, si);
+    m.set_reg(Reg::Di, di);
+}
+
 /// Load the arguments into their registers and dispatch to the driver.
 pub fn dispatch(m: &mut dyn Machine, wrapper: &Wrapper) {
     let data = m.block_at(m.image(DRIVER_BLOCK));

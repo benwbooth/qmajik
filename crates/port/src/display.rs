@@ -74,3 +74,43 @@ mod tests {
         }
     }
 }
+
+/// The colours the driver will accept.
+pub const LAST_COLOUR: u16 = 15;
+
+/// What a requested colour resolves to.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum ColourChoice {
+    /// Outside the range the driver accepts. Nothing is changed at all -- not
+    /// the recorded colour, not the palette entry, and the driver is not told.
+    OutOfRange,
+    /// Colour nought resolves to nought without consulting the palette, so a
+    /// palette that maps nought elsewhere is ignored for that one colour.
+    Black,
+    /// Everything else is looked up in the palette by its own number.
+    FromPalette(u16),
+}
+
+/// Resolve a requested colour.
+pub fn choose_colour(requested: u16) -> ColourChoice {
+    match requested {
+        _ if requested > LAST_COLOUR => ColourChoice::OutOfRange,
+        0 => ColourChoice::Black,
+        n => ColourChoice::FromPalette(n),
+    }
+}
+
+#[cfg(test)]
+mod colour_tests {
+    use super::*;
+
+    #[test]
+    fn black_skips_the_palette_and_out_of_range_changes_nothing() {
+        assert_eq!(choose_colour(0), ColourChoice::Black);
+        assert_eq!(choose_colour(1), ColourChoice::FromPalette(1));
+        assert_eq!(choose_colour(15), ColourChoice::FromPalette(15));
+        assert_eq!(choose_colour(16), ColourChoice::OutOfRange);
+        // Unsigned, so a large value is out of range rather than negative.
+        assert_eq!(choose_colour(0xFFFF), ColourChoice::OutOfRange);
+    }
+}
