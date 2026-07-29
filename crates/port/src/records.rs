@@ -10,7 +10,7 @@
 //! record kind is compared against a bare number, and nothing in the code says
 //! what that number stands for.
 
-use crate::machine::{signed, Machine, Reg};
+use crate::machine::{signed, Machine, Ref, Reg};
 use crate::map::{ENTRY_STRIDE, GRID_POINTER, ROW_STRIDE};
 
 /// The word in a grid entry naming which record list belongs to it.
@@ -25,6 +25,51 @@ const RECORD_LIST_STRIDE: u16 = 4;
 const RECORD_NEXT: u32 = 0;
 const RECORD_KIND: u32 = 8;
 const RECORD_MAGNITUDE: u32 = 0x12;
+/// A second identifier, searched by its own function.
+const RECORD_TAG: u32 = 0xE;
+
+/// Walk a record list from `head`, yielding each record in turn.
+///
+/// The original open-codes this walk in every function that needs it, keeping
+/// the cursor in two stack words because a far pointer does not fit in a
+/// register pair it can spare. Here the walk is written once.
+fn walk(m: &dyn Machine, head: Option<Ref>) -> impl Iterator<Item = Ref> + '_ {
+    let mut cursor = head;
+    std::iter::from_fn(move || {
+        let record = cursor?;
+        cursor = m.read_ref(m.bytes_of(record) + RECORD_NEXT);
+        Some(record)
+    })
+}
+
+/// Find the first record in a list whose field at `field` equals `wanted`.
+fn find_by(m: &dyn Machine, head: Option<Ref>, field: u32, wanted: u16) -> Option<Ref> {
+    walk(m, head).find(|record| m.read16(m.bytes_of(*record) + field) == wanted)
+}
+
+/// Original: MAJIK+0x06818 (0C2D:2648), entered by far call, from 96 sites --
+/// the most called-from function in the binary.
+///
+/// Find the record in a list carrying the given kind.
+pub fn find_record_by_kind_abi(m: &mut dyn Machine) {
+    let head = m.ref_arg(0);
+    let wanted = m.arg16(2);
+    let found = find_by(m, head, RECORD_KIND, wanted);
+    m.set_ref_result(found);
+}
+
+/// Original: MAJIK+0x06863 (0C2D:2693), entered by far call, 302 times from 10
+/// sites.
+///
+/// The same search against the other identifier. The original is a second copy
+/// of the same twenty-odd instructions with one offset changed, which is what
+/// happens when the walk cannot be factored out; here the two share it.
+pub fn find_record_by_tag_abi(m: &mut dyn Machine) {
+    let head = m.ref_arg(0);
+    let wanted = m.arg16(2);
+    let found = find_by(m, head, RECORD_TAG, wanted);
+    m.set_ref_result(found);
+}
 
 /// The kind this search is looking for. What it denotes has not been
 /// established -- only that exactly one kind contributes here.
@@ -67,7 +112,7 @@ pub fn base_difficulty(level: i16) -> u16 {
 }
 
 /// What the records at a position add to its difficulty.
-fn contribution_at(m: &mut dyn Machine, row: u16, column: u16) -> u16 {
+fn contribution_at(m: &dyn Machine, row: u16, column: u16) -> u16 {
     let Some(grid) = m.read_pointer(m.image(GRID_POINTER)) else {
         return 0;
     };
@@ -77,14 +122,10 @@ fn contribution_at(m: &mut dyn Machine, row: u16, column: u16) -> u16 {
     let Some(lists) = m.read_pointer(m.image(RECORD_LISTS)) else {
         return 0;
     };
-    let mut record = m.read_pointer(lists + u32::from(list.wrapping_mul(RECORD_LIST_STRIDE)));
-    while let Some(at) = record {
-        if m.read16(at + RECORD_KIND) == KIND_CONTRIBUTES_TO_DIFFICULTY {
-            return m.read16(at + RECORD_MAGNITUDE);
-        }
-        record = m.read_pointer(at + RECORD_NEXT);
-    }
-    0
+    let head = m.read_ref(lists + u32::from(list.wrapping_mul(RECORD_LIST_STRIDE)));
+    find_by(m, head, RECORD_KIND, KIND_CONTRIBUTES_TO_DIFFICULTY)
+        .map(|record| m.read16(m.bytes_of(record) + RECORD_MAGNITUDE))
+        .unwrap_or(0)
 }
 
 #[cfg(test)]

@@ -39,6 +39,36 @@ pub enum Flag {
     Zero,
 }
 
+/// A reference to something the original stores a pointer to.
+///
+/// Opaque on purpose. A port may copy one, compare two, test one for null, and
+/// ask the machine for the bytes it names -- and that is all. It cannot add to
+/// one, take it apart, or construct one from a number, because the type gives
+/// it no way to. That is what lets ports walk the original's own data
+/// structures without segmented addressing reaching them: the representation
+/// stays on the machine's side of the boundary.
+///
+/// It is deliberately the same shape as an arena index will be. When the
+/// records stop being a linked list of far pointers and become a `Vec` with
+/// identifiers, this type is what the identifiers replace, and the code that
+/// walks them does not change.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub struct Ref(u32);
+
+impl Ref {
+    /// Rebuild a reference from what the machine stored. Only the shim has any
+    /// business calling this -- it is how the machine's own spelling of a
+    /// pointer gets carried across the boundary and back unchanged.
+    pub fn from_raw(raw: u32) -> Ref {
+        Ref(raw)
+    }
+
+    /// The machine's spelling, for the shim to write back.
+    pub fn raw(self) -> u32 {
+        self.0
+    }
+}
+
 /// The machine, as a port sees it: registers, flags, and flat memory.
 pub trait Machine {
     fn reg(&self, r: Reg) -> u16;
@@ -63,6 +93,17 @@ pub trait Machine {
 
     /// Read a stored pointer, resolved to a linear address.
     fn read_pointer(&self, at: u32) -> Option<u32>;
+
+    /// Read a stored reference. `None` where the original would find null.
+    fn read_ref(&self, at: u32) -> Option<Ref>;
+    /// Store a reference where the original would store a pointer.
+    fn write_ref(&mut self, at: u32, value: Option<Ref>);
+    /// A reference passed as an argument.
+    fn ref_arg(&self, index: u16) -> Option<Ref>;
+    /// Return a reference the way the convention returns a pointer.
+    fn set_ref_result(&mut self, value: Option<Ref>);
+    /// The linear address of the bytes a reference names, for reading fields.
+    fn bytes_of(&self, value: Ref) -> u32;
 
     /// Read a hardware port. The speaker and the timer are reached this way and
     /// nowhere else, so a port that drives them has to be able to say so.

@@ -20,7 +20,7 @@ pub mod speaker;
 pub mod turbo_c;
 pub mod video;
 
-pub use machine::{Flag, Machine, Reg};
+pub use machine::{Flag, Machine, Ref, Reg};
 
 /// What the caller is entitled to read once the call returns.
 ///
@@ -386,6 +386,24 @@ pub const PORTED: &[PortedFunction] = &[
         instruction_cost: 25,
         run: map::within_view_abi,
         returns: Returns::Word,
+        pops: 0,
+    },
+    PortedFunction {
+        name: "find_record_by_kind",
+        image_offset: 0x0_6818,
+        far: true,
+        instruction_cost: 60,
+        run: records::find_record_by_kind_abi,
+        returns: Returns::Long,
+        pops: 0,
+    },
+    PortedFunction {
+        name: "find_record_by_tag",
+        image_offset: 0x0_6863,
+        far: true,
+        instruction_cost: 51,
+        run: records::find_record_by_tag_abi,
+        returns: Returns::Long,
         pops: 0,
     },
 ];

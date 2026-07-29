@@ -92,6 +92,24 @@ fn reg_name(r: Reg) -> &'static str {
     }
 }
 
+/// Carry a stored pointer across the boundary without letting the port see how
+/// it is spelled. The two halves are kept exactly as the original wrote them,
+/// because a pointer that comes back normalised is not the same bytes -- and
+/// the original compares pointers for equality in places.
+fn pack_ref(segment: u16, offset: u16) -> Option<port::Ref> {
+    (segment != 0 || offset != 0)
+        .then(|| port::Ref::from_raw(u32::from(segment) << 16 | u32::from(offset)))
+}
+
+fn split_ref(value: port::Ref) -> (u16, u16) {
+    let raw = value.raw();
+    ((raw >> 16) as u16, raw as u16)
+}
+
+fn unpack_ref(value: Option<port::Ref>) -> (u16, u16) {
+    value.map(split_ref).unwrap_or((0, 0))
+}
+
 /// The machine as a port sees it: flat addresses, no segments.
 ///
 /// This is the only place segment and offset are turned into a linear address
@@ -163,6 +181,30 @@ impl port::Machine for PortView<'_> {
         let offset = self.machine.mem.read16(at);
         let segment = self.machine.mem.read16(at + 2);
         (offset != 0 || segment != 0).then(|| x86::linear(segment, offset))
+    }
+
+    fn read_ref(&self, at: u32) -> Option<port::Ref> {
+        let offset = self.machine.mem.read16(at);
+        let segment = self.machine.mem.read16(at + 2);
+        pack_ref(segment, offset)
+    }
+    fn write_ref(&mut self, at: u32, value: Option<port::Ref>) {
+        let (segment, offset) = unpack_ref(value);
+        self.machine.mem.write16(at, offset);
+        self.machine.mem.write16(at + 2, segment);
+    }
+    fn ref_arg(&self, index: u16) -> Option<port::Ref> {
+        pack_ref(self.arg16(index + 1), self.arg16(index))
+    }
+    fn set_ref_result(&mut self, value: Option<port::Ref>) {
+        let (segment, offset) = unpack_ref(value);
+        // The convention returns a far pointer in DX:AX.
+        self.machine.cpu.gpr[2] = segment;
+        self.machine.cpu.gpr[0] = offset;
+    }
+    fn bytes_of(&self, value: port::Ref) -> u32 {
+        let (segment, offset) = split_ref(value);
+        x86::linear(segment, offset)
     }
 
     fn port_in(&mut self, port: u16) -> u8 {
