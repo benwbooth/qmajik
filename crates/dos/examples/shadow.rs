@@ -74,6 +74,11 @@ fn main() {
     // for input. Counted rather than ignored: a port whose calls are mostly
     // uncomparable is not mostly verified.
     let mut blocked: BTreeMap<&'static str, usize> = BTreeMap::new();
+    // Calls that drew on the display. Display memory cannot be rewound, so the
+    // port cannot be run against the same starting screen and the call cannot
+    // be compared. These are the least-verified ports in the whole set and
+    // saying how many there are is the only honest thing available.
+    let mut drew: BTreeMap<&'static str, usize> = BTreeMap::new();
     // Every call is compared until a function has been seen this often. The
     // input poll is entered millions of times a session and checking it that
     // many times adds nothing over checking it a few thousand, but the cap is
@@ -107,6 +112,10 @@ fn main() {
                 let comparison = machine.shadow_call(&hook);
                 if comparison.blocked {
                     *blocked.entry(comparison.name).or_default() += 1;
+                    continue;
+                }
+                if comparison.drew {
+                    *drew.entry(comparison.name).or_default() += 1;
                     continue;
                 }
                 *checked.entry(comparison.name).or_default() += 1;
@@ -203,6 +212,18 @@ fn main() {
         );
         for (name, count) in &capped {
             println!("  {name:<24} {count} further calls");
+        }
+    }
+
+    if !drew.is_empty() {
+        let total: usize = drew.values().sum();
+        println!(
+            "\n{total} call(s) could not be compared because the original drew on\n\
+                  the display, which cannot be rewound. These ports are checked by\n\
+                  the drift run and by playing, and not by the per-call comparison:"
+        );
+        for (name, count) in &drew {
+            println!("  {name:<24} {count}");
         }
     }
 

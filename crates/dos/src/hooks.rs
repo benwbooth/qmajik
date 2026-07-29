@@ -50,6 +50,15 @@ pub struct Comparison {
     /// measurable instead of a matter of trust.
     pub executed: Vec<u32>,
     pub differences: Vec<String>,
+    /// Set when the original drew on the display.
+    ///
+    /// Display memory is not rewound -- writes to it go through the adapter's
+    /// latches rather than the journal, so there is nothing to undo them with.
+    /// A call that draws therefore cannot be compared at all: the port would be
+    /// run against a screen the original had already changed. Counted rather
+    /// than reported as a difference, because the port is not what failed.
+    pub drew: bool,
+
     /// Set when the original blocked waiting for input instead of returning.
     ///
     /// Such a call cannot be compared at all: the whole method is to run the
@@ -547,13 +556,7 @@ impl Machine {
         if matches!(ran, Ran::Overran) {
             differences.push("the original did not return within its budget".into());
         }
-        if self.mem.touched_video {
-            // Video writes do not go through the journal, so they cannot be
-            // rewound. Saying so is better than comparing against a state that
-            // was never restored.
-            differences
-                .push("the original wrote to display memory, which cannot be rewound".into());
-        }
+        let drew = self.mem.touched_video;
 
         // Rewind and hand the same state to the port.
         self.mem.rollback(&original_writes);
@@ -682,12 +685,13 @@ impl Machine {
 
         Comparison {
             name: hook.function.name,
-            differences: if matches!(ran, Ran::Blocked) {
+            differences: if matches!(ran, Ran::Blocked) || drew {
                 Vec::new()
             } else {
                 differences
             },
             executed,
+            drew,
             blocked: matches!(ran, Ran::Blocked),
             original_instructions,
         }
