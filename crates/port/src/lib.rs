@@ -533,4 +533,22 @@ pub const PORTED: &[PortedFunction] = &[
         returns: Returns::Word,
         pops: 0,
     },
+    PortedFunction {
+        name: "reclaim_second_list",
+        image_offset: 0x3_3FDB,
+        far: true,
+        instruction_cost: 20,
+        run: records::reclaim_second_list_abi,
+        returns: Returns::Word,
+        pops: 0,
+    },
+    PortedFunction {
+        name: "reclaim_third_list",
+        image_offset: 0x3_4107,
+        far: true,
+        instruction_cost: 30,
+        run: records::reclaim_third_list_abi,
+        returns: Returns::Word,
+        pops: 0,
+    },
 ];

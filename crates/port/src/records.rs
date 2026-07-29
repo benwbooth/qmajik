@@ -36,13 +36,54 @@ const RECORD_STATE: u32 = 0x2D;
 /// The free list, and how many records are on it. Load-image offsets.
 const FREE_LIST: u32 = 0x5_1578;
 const FREE_COUNT: u32 = 0x5_13CE;
-/// The list reclaimed records are moved to, and its count.
-const RECLAIMED_LIST: u32 = 0x5_156E;
-const RECLAIMED_COUNT: u32 = 0x5_1588;
-/// The list whose records may point at a free one, holding it back.
+/// The list whose records may point at one being reclaimed, holding it back.
 const HOLDERS: u32 = 0x4_06A1;
-/// Where a holder keeps the record it refers to.
-const HOLDER_TARGET: u32 = 0xE;
+
+/// One of the three sweeps: which list is being emptied, which is filling, and
+/// which field of a holder pins a record in place.
+///
+/// The original is three copies of the same hundred instructions with these
+/// five numbers changed. They are the whole difference between them.
+struct Sweep {
+    from: u32,
+    from_count: u32,
+    into: u32,
+    into_count: u32,
+    held_by: u32,
+}
+
+const SWEEPS: [(&str, Sweep); 3] = [
+    (
+        "free",
+        Sweep {
+            from: 0x5_1578,
+            from_count: 0x5_13CE,
+            into: 0x5_156E,
+            into_count: 0x5_1588,
+            held_by: 0xE,
+        },
+    ),
+    (
+        "second",
+        Sweep {
+            from: 0x5_1584,
+            from_count: 0x5_1566,
+            into: 0x5_1580,
+            into_count: 0x5_158C,
+            held_by: 0x16,
+        },
+    ),
+    (
+        "third",
+        Sweep {
+            from: 0x5_157C,
+            from_count: 0x5_1562,
+            into: 0x5_1572,
+            into_count: 0x5_158A,
+            held_by: 0x12,
+        },
+    ),
+];
 /// The flag value marking a record as free. The original writes it as a bare
 /// number and compares against the same one.
 const FLAG_FREE: u16 = 0x80;
@@ -360,28 +401,42 @@ fn push_front(m: &mut dyn Machine, head_at: u32, record: Ref) {
 ///
 /// The two counts move together with the lists, which is what makes them
 /// trustworthy as a measure of how many records are in play.
-pub fn reclaim_free_records_abi(m: &mut dyn Machine) {
-    let mut cursor = m.read_ref(m.image(FREE_LIST));
+fn reclaim(m: &mut dyn Machine, sweep: &Sweep) {
+    let mut cursor = m.read_ref(m.image(sweep.from));
 
     while let Some(record) = cursor.non_null() {
         // Read the successor before unlinking, because unlinking overwrites it.
         let next = m.read_ref(m.bytes_of(record) + RECORD_NEXT);
 
         let held = walk(m, m.read_ref(m.image(HOLDERS)))
-            .any(|holder| m.read_ref(m.bytes_of(holder) + HOLDER_TARGET) == record);
+            .any(|holder| m.read_ref(m.bytes_of(holder) + sweep.held_by) == record);
 
         if !held {
-            let free_at = m.image(FREE_LIST);
-            unlink(m, free_at, record);
-            let freed = m.read16(m.image(FREE_COUNT)).wrapping_sub(1);
-            m.write16(m.image(FREE_COUNT), freed);
+            let from = m.image(sweep.from);
+            unlink(m, from, record);
+            let left = m.read16(m.image(sweep.from_count)).wrapping_sub(1);
+            m.write16(m.image(sweep.from_count), left);
 
-            let reclaimed_at = m.image(RECLAIMED_LIST);
-            push_front(m, reclaimed_at, record);
-            let reclaimed = m.read16(m.image(RECLAIMED_COUNT)).wrapping_add(1);
-            m.write16(m.image(RECLAIMED_COUNT), reclaimed);
+            let into = m.image(sweep.into);
+            push_front(m, into, record);
+            let taken = m.read16(m.image(sweep.into_count)).wrapping_add(1);
+            m.write16(m.image(sweep.into_count), taken);
         }
         cursor = next;
     }
     m.set_reg(Reg::Ax, 0);
+}
+
+pub fn reclaim_free_records_abi(m: &mut dyn Machine) {
+    reclaim(m, &SWEEPS[0].1);
+}
+
+/// Original: MAJIK+0x33FDB (3B8F:07EB), entered by far call, 35 times.
+pub fn reclaim_second_list_abi(m: &mut dyn Machine) {
+    reclaim(m, &SWEEPS[1].1);
+}
+
+/// Original: MAJIK+0x34107 (3B8F:0917), entered by far call, 106 times.
+pub fn reclaim_third_list_abi(m: &mut dyn Machine) {
+    reclaim(m, &SWEEPS[2].1);
 }
