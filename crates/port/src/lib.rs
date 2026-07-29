@@ -1060,4 +1060,13 @@ pub const PORTED: &[PortedFunction] = &[
         returns: Returns::Word,
         pops: 0,
     },
+    PortedFunction {
+        name: "set_viewport",
+        image_offset: 0x0_2500,
+        far: false,
+        instruction_cost: 28,
+        run: bgi::set_viewport_abi,
+        returns: Returns::Regs(&[Reg::Ax, Reg::Bx, Reg::Cx, Reg::Dx]),
+        pops: 0,
+    },
 ];

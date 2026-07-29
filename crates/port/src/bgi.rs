@@ -301,6 +301,18 @@ pub fn set_line_style_abi(m: &mut dyn Machine) {
 ///
 /// The driver's clipping vector: the rectangle [`clip_point_visible`] then
 /// tests against, given as left, top, right and bottom in AX, BX, CX and DX.
+pub fn set_clip_rectangle(m: &mut dyn Machine, left: u16, top: u16, right: u16, bottom: u16) {
+    let base = m.data();
+    for (offset, value) in [
+        (CLIP_LEFT, left),
+        (CLIP_TOP, top),
+        (CLIP_RIGHT, right),
+        (CLIP_BOTTOM, bottom),
+    ] {
+        m.write16(base + offset, value);
+    }
+}
+
 pub fn set_clip_rectangle_abi(m: &mut dyn Machine) {
     let base = m.data();
     for (offset, value) in [
@@ -468,25 +480,22 @@ pub fn set_current_position_abi(m: &mut dyn Machine) {
 ///
 /// The far edges come from the screen's own limits rather than from constants,
 /// so this stays correct in whichever mode the driver was initialised for.
-pub fn reset_clip_to_screen_abi(m: &mut dyn Machine) {
+pub fn reset_clip_to_screen(m: &mut dyn Machine) {
     let base = m.data();
     let (right, bottom) = (
         m.read16(base + SCREEN_RIGHT),
         m.read16(base + SCREEN_BOTTOM),
     );
-    for (offset, value) in [
-        (CLIP_LEFT, 0),
-        (CLIP_TOP, 0),
-        (CLIP_RIGHT, right),
-        (CLIP_BOTTOM, bottom),
-    ] {
-        m.write16(base + offset, value);
-    }
+    set_clip_rectangle(m, 0, 0, right, bottom);
     // The original leaves the corners it computed in the registers it used.
     m.set_reg(Reg::Ax, 0);
     m.set_reg(Reg::Bx, 0);
     m.set_reg(Reg::Cx, right);
     m.set_reg(Reg::Dx, bottom);
+}
+
+pub fn reset_clip_to_screen_abi(m: &mut dyn Machine) {
+    reset_clip_to_screen(m);
 }
 
 /// Original: MAJIK+0x025C1 (0A55:0171), entered by near call, 448 times.
@@ -526,4 +535,60 @@ pub fn remember_marked_block_abi(m: &mut dyn Machine) {
         m.write16(base + RECOGNISED_BLOCK, segment);
     }
     m.set_reg(Reg::Si, 0);
+}
+
+/// The bit of the first argument that asks for clipping to be turned off again
+/// once the viewport is set.
+const VIEWPORT_UNCLIPPED: u16 = 0x8000;
+
+/// Original: MAJIK+0x02500 (0A55:00B0), entered by near call.
+///
+/// The driver's viewport vector: set where drawing is placed and what it is
+/// clipped to.
+///
+/// The corners are sorted rather than rejected, so a rectangle given
+/// right-to-left is quietly turned the right way round. But a *negative* corner
+/// or a far edge below one is rejected outright, and rejection does not leave
+/// the old viewport alone -- it opens the clip to the whole screen, so a bad
+/// request is more permissive than a good one.
+///
+/// The top bit of the first argument asks for the clip to be reopened after the
+/// viewport is set, which undoes the rectangle just installed while keeping the
+/// origin. That is how the caller says "place drawing here but do not clip it".
+pub fn set_viewport_abi(m: &mut dyn Machine) {
+    let requested = m.reg(Reg::Ax);
+    let base = m.data();
+    m.write16(base + VIEWPORT_LEFT, 0);
+    m.write16(base + VIEWPORT_TOP, 0);
+
+    // The flag bit is not part of the coordinate.
+    let mut left = requested & !VIEWPORT_UNCLIPPED;
+    let mut right = m.reg(Reg::Cx);
+    let mut top = m.reg(Reg::Bx);
+    let mut bottom = m.reg(Reg::Dx);
+    if left >= right {
+        std::mem::swap(&mut left, &mut right);
+    }
+    if top >= bottom {
+        std::mem::swap(&mut top, &mut bottom);
+    }
+
+    let sensible =
+        signed(left) >= 0 && signed(top) >= 0 && signed(right) >= 1 && signed(bottom) >= 1;
+    if !sensible {
+        reset_clip_to_screen(m);
+        return;
+    }
+
+    m.write16(base + VIEWPORT_LEFT, left);
+    m.write16(base + VIEWPORT_TOP, top);
+    set_clip_rectangle(m, left, top, right, bottom);
+    m.set_reg(Reg::Ax, left);
+    m.set_reg(Reg::Bx, top);
+    m.set_reg(Reg::Cx, right);
+    m.set_reg(Reg::Dx, bottom);
+
+    if requested & VIEWPORT_UNCLIPPED != 0 {
+        reset_clip_to_screen(m);
+    }
 }
