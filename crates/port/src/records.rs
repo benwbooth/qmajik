@@ -658,3 +658,63 @@ pub fn reset_position_abi(m: &mut dyn Machine) {
     }
     m.set_reg(Reg::Ax, 0);
 }
+
+/// The grid's own extent, as this check spells it. Note these are one larger
+/// than the bounds [`crate::map::position_in_bounds`] enforces: that one
+/// describes where the player may stand, this one where the array reaches.
+const LAST_ROW: i16 = 99;
+const LAST_COLUMN: i16 = 49;
+
+/// Kinds nothing may be placed on.
+const KINDS_BLOCKING_PLACEMENT: [u16; 2] = [3, 8];
+/// A word in the entry which, when set, reserves the position.
+const ENTRY_RESERVED: u32 = 2;
+/// A record of this kind anywhere beneath the position blocks placement too.
+const KIND_BLOCKS_PLACEMENT: u16 = 0x45C;
+/// Where a record keeps the list hanging beneath it.
+const RECORD_CONTENTS: u32 = 0x14;
+
+/// Original: MAJIK+0x0CABA (1305:1B6A), entered by far call, 460 times from 12
+/// sites.
+///
+/// Whether a position is free to be occupied.
+///
+/// Four things can refuse it, and the order is the original's: outside the
+/// grid, a blocking kind, a reserved entry, or a blocking record somewhere
+/// beneath. The last is the only one that costs a search -- everything on the
+/// position is examined, and each record's own contents searched for the
+/// blocking kind -- which is why the cheap tests come first.
+///
+/// A position holding records but none of the blocking kind is free. Occupancy
+/// alone does not refuse it.
+pub fn position_is_free_abi(m: &mut dyn Machine) {
+    let (row, column) = (signed(m.arg16(0)), signed(m.arg16(1)));
+
+    let free = (|| {
+        if !(1..=LAST_ROW).contains(&row) || !(1..=LAST_COLUMN).contains(&column) {
+            return false;
+        }
+        let Some(entry) = entry_at(m, row as u16, column as u16) else {
+            return false;
+        };
+        if KINDS_BLOCKING_PLACEMENT.contains(&m.read16(entry + crate::map::ENTRY_KIND)) {
+            return false;
+        }
+        if m.read16(entry + ENTRY_RESERVED) != 0 {
+            return false;
+        }
+        if m.read16(entry + ENTRY_OWNER_LIST) == 0 {
+            return true;
+        }
+        let Some(slot) = owner_slot(m, entry) else {
+            return true;
+        };
+        let head = m.read_ref(slot);
+        !walk(m, head).any(|record| {
+            let contents = m.read_ref(m.bytes_of(record) + RECORD_CONTENTS);
+            find_by(m, contents, RECORD_KIND, KIND_BLOCKS_PLACEMENT).is_some()
+        })
+    })();
+
+    m.set_reg(Reg::Ax, u16::from(free));
+}
