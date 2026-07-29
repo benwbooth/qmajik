@@ -1679,4 +1679,13 @@ pub const PORTED: &[PortedFunction] = &[
         returns: Returns::Word,
         pops: 0,
     },
+    PortedFunction {
+        name: "show_message",
+        image_offset: 0x0_77EB,
+        far: true,
+        instruction_cost: 178,
+        run: strings::show_message_abi,
+        returns: Returns::Word,
+        pops: 0,
+    },
 ];

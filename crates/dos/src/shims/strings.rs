@@ -467,3 +467,116 @@ fn join(m: &mut dyn Machine, how: u32, to: Ref, from: Ref) {
         ],
     );
 }
+
+/// The message area under the view: where a line starts, how wide it may be,
+/// how lines are spaced, which line is next, and the mode that scrolls a line
+/// early.
+const MESSAGE_X: u32 = 0x5_22D3;
+const LINE_LIMIT: u32 = 0x5_194C;
+const CHAR_HEIGHT: u32 = 0x5_22E9;
+const MESSAGE_LINE: u32 = 0x4_06A9;
+const SCROLL_EARLY: u32 = 0x5_1956;
+/// How wide the last printed line came out, kept for whoever asks.
+const LAST_WIDTH: u32 = 0x4_0A04;
+/// The view's extent on the vertical axis and a square's pixel step down it --
+/// the message area begins on the row below the view.
+const VIEW_COLUMNS: u32 = 0x4_057C;
+const STEP_DOWN: u32 = 0x5_22E3;
+/// The colour that routes a draw down the text path.
+const MESSAGE_COLOUR: u32 = 0x5_22DD;
+/// What the printer leans on.
+const MEASURE_STRING: u32 = 0x1_D0CA;
+const SCROLL_MESSAGES: u32 = 0x0_757E;
+const DRAW_TEXT: u32 = 0x3_6F9C;
+/// Lines above this scroll first; one mode scrolls a line early.
+const FULL_AT_LINE: u16 = 5;
+const EARLY_AT_LINE: u16 = 4;
+const SPACE: u8 = 0x20;
+/// The wrap buffer's size, from the original's stack frame.
+const WRAP_BYTES: u16 = 0x5A;
+
+/// Original: MAJIK+0x077EB (0F5E:030B), entered by far call, from 154 sites --
+/// more than anything else unported had.
+///
+/// Show a message under the view, wrapped once at the last space that fits.
+///
+/// A line too wide is cut in place: the tail from the space onward -- space
+/// included, so a wrapped line starts with one -- is copied aside, a zero goes
+/// over the space, and the tail is printed as a second line. There is no loop,
+/// so a tail still too long simply overflows; nothing the game says is that
+/// wide.
+///
+/// The width of whatever was printed last is left in a global, capped just
+/// under the limit for the first line but uncapped for the tail, exactly as
+/// the original leaves it.
+pub fn show_message_abi(m: &mut dyn Machine) {
+    let text = m.ref_arg(0);
+
+    // Standing in for the original's stack buffer; nothing reads it after the
+    // return, so where it lives does not matter, only what is printed from it.
+    let tail = m.scratch(WRAP_BYTES);
+    m.write8(m.bytes_of(tail), 0);
+
+    let width = measure(m, text) as i16;
+    let limit = m.read16(m.image(LINE_LIMIT)) as i16;
+    if width >= limit {
+        let mut cut = limit;
+        while cut > 0 {
+            let at = m.ref_plus(text, cut as u16);
+            if m.read8(m.bytes_of(at)) == SPACE {
+                join(m, COPY_STRING, tail, at);
+                m.write8(m.bytes_of(at), 0);
+                break;
+            }
+            cut -= 1;
+        }
+    }
+
+    print_line(m, text);
+    let printed = measure(m, text) as i16;
+    let capped = if limit > printed { printed } else { limit - 1 };
+    m.write16(m.image(LAST_WIDTH), capped as u16);
+
+    if m.read8(m.bytes_of(tail)) != 0 {
+        print_line(m, tail);
+        let tail_width = measure(m, tail);
+        m.write16(m.image(LAST_WIDTH), tail_width);
+    }
+    m.set_reg(Reg::Ax, 0);
+}
+
+/// Print one line at the next message position, scrolling the area first if it
+/// is full, and count the line as used.
+fn print_line(m: &mut dyn Machine, text: Ref) {
+    let full_at = if m.read16(m.image(SCROLL_EARLY)) != 0 {
+        EARLY_AT_LINE
+    } else {
+        FULL_AT_LINE
+    };
+    if m.read16(m.image(MESSAGE_LINE)) == full_at {
+        let target = m.ref_at(m.image(SCROLL_MESSAGES));
+        m.call_with(target, &[]);
+    }
+
+    let below_view = m
+        .read16(m.image(VIEW_COLUMNS))
+        .wrapping_add(1)
+        .wrapping_mul(m.read16(m.image(STEP_DOWN)));
+    let spacing = (m.read16(m.image(CHAR_HEIGHT)) as i16 / 2 + 5) as u16;
+    let line = m.read16(m.image(MESSAGE_LINE));
+    let y = below_view.wrapping_add(spacing.wrapping_mul(line));
+    let x = m.read16(m.image(MESSAGE_X));
+    call_at(m, MOVE_TO, &[x, y]);
+
+    let colour = m.read16(m.image(MESSAGE_COLOUR));
+    let t = text.raw();
+    call_at(m, DRAW_TEXT, &[colour, t as u16, (t >> 16) as u16]);
+    m.write16(m.image(MESSAGE_LINE), line.wrapping_add(1));
+}
+
+/// How wide a string draws, in pixels.
+fn measure(m: &mut dyn Machine, text: Ref) -> u16 {
+    let raw = text.raw();
+    let target = m.ref_at(m.image(MEASURE_STRING));
+    m.call_with(target, &[raw as u16, (raw >> 16) as u16])
+}
