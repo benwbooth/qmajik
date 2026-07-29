@@ -17,6 +17,16 @@ use port::{Flag, PortedFunction, Reg, Returns};
 /// The load image starts one paragraph block past the PSP.
 pub const IMAGE_SEGMENT: u16 = PSP_SEGMENT + 0x10;
 
+/// How running the original to its return turned out.
+enum Ran {
+    Returned,
+    /// It asked for a keystroke that has not been typed.
+    Blocked,
+    /// It did not come back within the budget, which means the entry address is
+    /// not the function we think it is.
+    Overran,
+}
+
 /// A hook: the port that stands in for the original at this address.
 pub struct Hook {
     pub function: PortedFunction,
@@ -32,6 +42,14 @@ pub fn entry_linear(function: &PortedFunction) -> u32 {
 pub struct Comparison {
     pub name: &'static str,
     pub differences: Vec<String>,
+    /// Set when the original blocked waiting for input instead of returning.
+    ///
+    /// Such a call cannot be compared at all: the whole method is to run the
+    /// original to its return and then run the port over the same state, and a
+    /// blocking read has no return to run to. Reporting it as a divergence
+    /// would be the harness accusing the port of its own limitation, so it is
+    /// counted separately and left uncompared.
+    pub blocked: bool,
     /// Instructions the original consumed. A port runs instantly, and the
     /// machine measures time in instructions, so this is what it has to be
     /// charged to keep the game's clock honest.
@@ -112,6 +130,8 @@ fn split_ref(value: port::Ref) -> (u16, u16) {
 /// whole numbers.
 struct PortView<'a> {
     machine: &'a mut Machine,
+    /// Set when the port asked to be called again rather than returning.
+    waiting: bool,
     /// Whether the original was entered by a far call, which decides where its
     /// stack arguments start.
     far: bool,
@@ -238,6 +258,14 @@ impl port::Machine for PortView<'_> {
     fn key_waiting(&mut self) -> bool {
         self.machine.peek_key().is_some()
     }
+    fn take_key_peek(&mut self) -> u16 {
+        self.machine.peek_key().unwrap_or(0)
+    }
+    fn take_key(&mut self) -> Option<u16> {
+        let key = self.machine.take_key();
+        self.waiting = key.is_none();
+        key
+    }
     fn segment_base(&self, r: Reg) -> u32 {
         x86::linear(self.machine.cpu.gpr[gpr_index(r)], 0)
     }
@@ -283,12 +311,24 @@ impl Machine {
     }
 
     /// Run the port in place of the original and return from the call.
-    pub fn run_port(&mut self, hook: &Hook) {
+    /// Run the port in place of the original.
+    ///
+    /// Answers whether it asked to be called again instead of returning, which
+    /// is how a port that needs to wait for input says so.
+    pub fn run_port(&mut self, hook: &Hook) -> bool {
         let far = hook.function.far;
-        let mut view = PortView { machine: self, far };
+        let mut view = PortView {
+            machine: self,
+            far,
+            waiting: false,
+        };
         (hook.function.run)(&mut view);
-        self.return_from_call(far);
-        self.cpu.gpr[4] = self.cpu.gpr[4].wrapping_add(hook.function.pops);
+        let waiting = view.waiting;
+        if !waiting {
+            self.return_from_call(far);
+            self.cpu.gpr[4] = self.cpu.gpr[4].wrapping_add(hook.function.pops);
+        }
+        waiting
     }
 
     /// One line describing the call, for the log.
@@ -351,7 +391,7 @@ impl Machine {
     ///
     /// Returns false if it did not come back within the budget, which would
     /// mean the entry address is not the function we think it is.
-    fn run_original_to_return(&mut self, far: bool, pops: u16, budget: u64) -> bool {
+    fn run_original_to_return(&mut self, far: bool, pops: u16, budget: u64) -> Ran {
         let ss = self.cpu.seg[2];
         let sp = self.cpu.gpr[4];
         let return_ip = self.mem.read16(x86::linear(ss, sp));
@@ -366,17 +406,19 @@ impl Machine {
         let settled_sp = sp.wrapping_add(if far { 4 } else { 2 }).wrapping_add(pops);
 
         for _ in 0..budget {
-            if self.step().is_some() {
-                return false;
+            match self.step() {
+                None => {}
+                Some(crate::machine::Stop::WaitingForKey) => return Ran::Blocked,
+                Some(_) => return Ran::Overran,
             }
             if self.cpu.ip == return_ip
                 && self.cpu.seg[1] == return_cs
                 && self.cpu.gpr[4] == settled_sp
             {
-                return true;
+                return Ran::Returned;
             }
         }
-        false
+        Ran::Overran
     }
 
     /// Execute one call both ways over the same starting state and compare.
@@ -403,13 +445,13 @@ impl Machine {
         let dos_before = self.dos.clone();
         let before = self.instructions;
         self.mem.begin_journal();
-        let returned = self.run_original_to_return(hook.function.far, hook.function.pops, 200_000);
+        let ran = self.run_original_to_return(hook.function.far, hook.function.pops, 200_000);
         let original_instructions = self.instructions - before;
         self.running_original = was_running_original;
         let original_cpu = self.cpu.clone();
         let original_writes = self.mem.take_journal();
 
-        if !returned {
+        if matches!(ran, Ran::Overran) {
             differences.push("the original did not return within its budget".into());
         }
         if self.mem.touched_video {
@@ -547,7 +589,12 @@ impl Machine {
 
         Comparison {
             name: hook.function.name,
-            differences,
+            differences: if matches!(ran, Ran::Blocked) {
+                Vec::new()
+            } else {
+                differences
+            },
+            blocked: matches!(ran, Ran::Blocked),
             original_instructions,
         }
     }

@@ -54,3 +54,40 @@ pub fn key_waiting_abi(m: &mut dyn Machine) {
     let waiting = m.key_waiting();
     m.set_reg(Reg::Ax, if waiting { 0xFFFF } else { 0 });
 }
+
+/// The request numbers `bioskey` passes straight to the BIOS.
+const READ_KEY: u16 = 0;
+const PEEK_KEY: u16 = 1;
+
+/// Original: MAJIK+0x3FDEF (47EE:000F), entered by far call, 38 times from 7
+/// sites.
+///
+/// Turbo C's `bioskey`. Reads a keystroke, or reports whether one is waiting.
+///
+/// The original brackets the read with saving and restoring the Ctrl-Break
+/// vector, installing a handler that does nothing. That is not incidental to
+/// the game -- it is what stops Ctrl-Break killing it mid-keystroke -- but it
+/// has no effect this side of the boundary: the vector is put back exactly as
+/// it was, and nothing between the two ever runs the handler.
+///
+/// Peeking answers zero when nothing is waiting. Reading has nothing to answer,
+/// so it asks to be entered again once a key arrives rather than pretending one
+/// did.
+pub fn read_bios_key_abi(m: &mut dyn Machine) {
+    match m.arg16(0) & 0xFF {
+        PEEK_KEY => {
+            let waiting = m.key_waiting();
+            let key = if waiting { m.take_key_peek() } else { 0 };
+            m.set_reg(Reg::Ax, key);
+        }
+        READ_KEY => {
+            if let Some(key) = m.take_key() {
+                m.set_reg(Reg::Ax, key);
+            }
+        }
+        // Any other request is the shift-state read, which this program never
+        // makes; answering zero is what the original would do with an empty
+        // buffer and is at least defined.
+        _ => m.set_reg(Reg::Ax, 0),
+    }
+}

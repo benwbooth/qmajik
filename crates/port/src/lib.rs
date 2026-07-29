@@ -789,4 +789,13 @@ pub const PORTED: &[PortedFunction] = &[
         returns: Returns::Word,
         pops: 0,
     },
+    PortedFunction {
+        name: "read_bios_key",
+        image_offset: 0x3_FDEF,
+        far: true,
+        instruction_cost: 37,
+        run: dos::read_bios_key_abi,
+        returns: Returns::Word,
+        pops: 0,
+    },
 ];

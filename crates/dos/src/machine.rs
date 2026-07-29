@@ -302,7 +302,11 @@ impl Machine {
                         }
                     }
                     _ => {
-                        self.run_port(&hook);
+                        if self.run_port(&hook) {
+                            // The port wants a keystroke it has not got. Leave
+                            // the call unmade so it is entered again.
+                            return Some(Stop::WaitingForKey);
+                        }
                         // Charge the port what the original would have cost,
                         // or the machine's clock runs fast and the game seeds
                         // itself differently.
@@ -398,6 +402,12 @@ impl Machine {
                 self.set_ax(code);
             }
         }
+    }
+
+    /// Charge the clock for work a port did instantly. Public so a harness that
+    /// runs ports itself keeps the clock honest.
+    pub fn advance_clock_for(&mut self, instructions: u64) {
+        self.advance_clock(instructions);
     }
 
     fn advance_clock(&mut self, instructions: u64) {
@@ -605,7 +615,7 @@ impl Machine {
         Some(self.mem.read16(x86::linear(BDA_SEGMENT, head)))
     }
 
-    fn take_key(&mut self) -> Option<u16> {
+    pub(crate) fn take_key(&mut self) -> Option<u16> {
         let head = self.keyboard_head();
         if head == self.keyboard_tail() {
             return None;

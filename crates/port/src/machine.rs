@@ -154,6 +154,18 @@ pub trait Machine {
     /// Whether a keystroke is waiting, as the console-status request reports it.
     fn key_waiting(&mut self) -> bool;
 
+    /// The waiting keystroke without consuming it. Zero when none is waiting.
+    fn take_key_peek(&mut self) -> u16;
+
+    /// Take the next keystroke, or ask to be called again when one arrives.
+    ///
+    /// A port cannot block, and pretending to would freeze the machine that is
+    /// meant to be feeding it keys. `None` means the call has not happened:
+    /// nothing is returned, the instruction pointer stays where it was, and the
+    /// function is entered again once a key is queued -- which is what the
+    /// original's blocking read amounts to from outside.
+    fn take_key(&mut self) -> Option<u16>;
+
     /// The linear address a register names as a segment.
     ///
     /// For the few routines that take a bare segment rather than a whole

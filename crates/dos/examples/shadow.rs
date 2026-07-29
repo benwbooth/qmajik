@@ -43,6 +43,18 @@ fn main() {
     // seeds its generator from it, so a port charged too little does not merely
     // finish early, it changes what gets generated.
     let mut measured: BTreeMap<&'static str, u64> = BTreeMap::new();
+    // Calls the harness could not compare because the original blocked waiting
+    // for input. Counted rather than ignored: a port whose calls are mostly
+    // uncomparable is not mostly verified.
+    let mut blocked: BTreeMap<&'static str, usize> = BTreeMap::new();
+    // Every call is compared until a function has been seen this often. The
+    // input poll is entered millions of times a session and checking it that
+    // many times adds nothing over checking it a few thousand, but the cap is
+    // reported rather than left implicit -- a capped function is not a fully
+    // checked one.
+    let mut seen: BTreeMap<&'static str, usize> = BTreeMap::new();
+    let mut capped: BTreeMap<&'static str, usize> = BTreeMap::new();
+    const CHECKS_PER_FUNCTION: usize = 3_000;
     let mut diverged: Vec<dos::hooks::Comparison> = Vec::new();
     let budget_per_step = 1_000_000u64;
 
@@ -54,7 +66,20 @@ fn main() {
         while used < budget_per_step {
             // A hooked entry point is the signal to compare implementations.
             if let Some(hook) = machine.hook_here() {
+                let times = seen.entry(hook.function.name).or_default();
+                *times += 1;
+                if *times > CHECKS_PER_FUNCTION {
+                    *capped.entry(hook.function.name).or_default() += 1;
+                    machine.run_port(&hook);
+                    machine.advance_clock_for(hook.function.instruction_cost);
+                    used += 1;
+                    continue;
+                }
                 let comparison = machine.shadow_call(&hook);
+                if comparison.blocked {
+                    *blocked.entry(comparison.name).or_default() += 1;
+                    continue;
+                }
                 *checked.entry(comparison.name).or_default() += 1;
                 *measured.entry(comparison.name).or_default() += comparison.original_instructions;
                 if !comparison.agreed() && diverged.len() < 20 {
@@ -101,6 +126,26 @@ fn main() {
              chain has to be charged for the whole chain, not just its own body.",
             miscosted.len()
         );
+    }
+
+    if !capped.is_empty() {
+        println!(
+            "\ncalls run without being compared, because the function had already\n\
+                  been checked {CHECKS_PER_FUNCTION} times:"
+        );
+        for (name, count) in &capped {
+            println!("  {name:<24} {count} further calls");
+        }
+    }
+
+    if !blocked.is_empty() {
+        println!(
+            "\ncalls that could not be compared, because the original blocked\n\
+                  waiting for a keystroke that had not been typed:"
+        );
+        for (name, count) in &blocked {
+            println!("  {name:<24} {count}");
+        }
     }
 
     if diverged.is_empty() {
