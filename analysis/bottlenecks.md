@@ -102,3 +102,25 @@ too loose to catch a missing screen and that is worth tightening.
 Note this is a port that *is* wrong and that per-call shadow comparison reports
 as clean, like the three withdrawn ones. The difference is that this one is still
 installed, because it has not been identified.
+
+### A stronger clue: `draw_string_and_advance` cannot be removed
+
+Removing that port and falling back to the original makes the screen far *worse*
+— 2502 pixels against the emulated 52511, near-blank, and `drift` calls it a real
+divergence. Falling back to the original should always be more correct, never
+less. So the ported `0x175F` and the original `0x175F` are **not equivalent**, and
+something else in the port set is relying on the ported behaviour.
+
+The likely relationship: `draw_map_square` (`0x36F9C`) calls `0x175F` for its text
+path. If that call passes something the ported version tolerates and the original
+does not, the pair only works together — which would also explain why `bisect`
+reports `draw_map_square` as SHORT when it is the only port installed.
+
+This also revisits a claim made earlier and committed: that `0x175F`'s odd stack
+handling — one argument pushed, two popped — "does not survive porting". That was
+asserted because the port compared clean. It is now in doubt, and the asymmetry
+is the first thing to re-examine.
+
+Order to work this in: `0x175F`'s stack behaviour first, then how `0x36F9C` calls
+it, then the missing help screen — which may be the same fault seen from the
+other end.
