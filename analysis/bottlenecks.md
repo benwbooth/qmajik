@@ -74,3 +74,31 @@ Two consequences:
 
 Its calibration helper at `0x3ECDD` is a separate entry and also unported, which
 is why `0x3EC82` never appeared on the frontier.
+
+## Open: the help screen is not drawn by the ported build
+
+Found 2026-07-29 by widening the golden script to press the game's own commands.
+
+Pressing `?` makes the two runs disagree: **emulated 52511 pixels, ported 53761**.
+Removing `?` alone makes them identical at 53761 either way, so it is that key and
+nothing else.
+
+The direction is the useful part. 53761 is what the map alone lights, and it is
+the *ported* run that stays there — so the emulated run replaces the map with the
+help screen and the ported run **never draws it**. This is not a rendering
+difference in the help screen; the help screen is absent.
+
+Ruled out by removing each and re-measuring, with no change:
+
+- `draw_window_border` — the obvious suspect, since a bordered window is what a
+  help screen would use and this port had never been reached before
+- `draw_map_square` and `draw_map_square_at`
+
+So something upstream of the drawing is swallowing the key or failing a test that
+decides whether help is shown. `drift` calls it within tolerance and reports the
+run as tracking, which it should not for a whole screen — the 2.4% threshold is
+too loose to catch a missing screen and that is worth tightening.
+
+Note this is a port that *is* wrong and that per-call shadow comparison reports
+as clean, like the three withdrawn ones. The difference is that this one is still
+installed, because it has not been identified.
