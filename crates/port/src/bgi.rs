@@ -66,6 +66,13 @@ const SCALE_Y_DENOMINATOR: u32 = 0x1568;
 const SCALED_WIDTH: u32 = 0x158A;
 const SCALED_HEIGHT: u32 = 0x158C;
 
+/// The screen's own far edges, which the clip reset restores to.
+const SCREEN_RIGHT: u32 = 0x7D;
+const SCREEN_BOTTOM: u32 = 0x7F;
+/// Where the driver remembers the point drawing continues from.
+const CURRENT_POSITION_X: u32 = 0x300;
+const CURRENT_POSITION_Y: u32 = 0x302;
+
 /// Horizontal justification, as the original's comparisons spell it.
 const CENTRED: u8 = 1;
 const RIGHT_JUSTIFIED: u8 = 2;
@@ -435,4 +442,67 @@ pub fn offset_two_by_viewport_abi(m: &mut dyn Machine) {
         m.set_reg(x, moved.0);
         m.set_reg(y, moved.1);
     }
+}
+
+/// Original: MAJIK+0x0255D (0A55:010D), entered by near call, 89 times.
+///
+/// The driver's move vector: remember where drawing continues from, in screen
+/// coordinates. The point arrives in viewport coordinates, so it is moved
+/// first -- what is stored has the viewport already folded in.
+pub fn set_current_position_abi(m: &mut dyn Machine) {
+    offset_by_viewport_abi(m);
+    let base = m.data();
+    let (x, y) = (m.reg(Reg::Ax), m.reg(Reg::Bx));
+    m.write16(base + CURRENT_POSITION_X, x);
+    m.write16(base + CURRENT_POSITION_Y, y);
+}
+
+/// Original: MAJIK+0x02541 (0A55:00F1), entered by near call.
+///
+/// Open the clipping rectangle to the whole screen.
+///
+/// The far edges come from the screen's own limits rather than from constants,
+/// so this stays correct in whichever mode the driver was initialised for.
+pub fn reset_clip_to_screen_abi(m: &mut dyn Machine) {
+    let base = m.data();
+    let (right, bottom) = (
+        m.read16(base + SCREEN_RIGHT),
+        m.read16(base + SCREEN_BOTTOM),
+    );
+    for (offset, value) in [
+        (CLIP_LEFT, 0),
+        (CLIP_TOP, 0),
+        (CLIP_RIGHT, right),
+        (CLIP_BOTTOM, bottom),
+    ] {
+        m.write16(base + offset, value);
+    }
+    // The original leaves the corners it computed in the registers it used.
+    m.set_reg(Reg::Ax, 0);
+    m.set_reg(Reg::Bx, 0);
+    m.set_reg(Reg::Cx, right);
+    m.set_reg(Reg::Dx, bottom);
+}
+
+/// Original: MAJIK+0x025C1 (0A55:0171), entered by near call, 448 times.
+///
+/// Move only the second of two points into screen coordinates, leaving the
+/// first alone.
+///
+/// The original reaches this by entering the two-point helper partway through,
+/// after its first transform has already happened -- so this is the same code
+/// with a different starting line rather than a separate routine. It survives
+/// as its own entry because the driver's table points at it.
+pub fn offset_second_by_viewport_abi(m: &mut dyn Machine) {
+    let base = m.data();
+    let (left, top) = (
+        m.read16(base + VIEWPORT_LEFT),
+        m.read16(base + VIEWPORT_TOP),
+    );
+    let moved = (
+        m.reg(Reg::Cx).wrapping_add(left),
+        m.reg(Reg::Dx).wrapping_add(top),
+    );
+    m.set_reg(Reg::Cx, moved.0);
+    m.set_reg(Reg::Dx, moved.1);
 }
