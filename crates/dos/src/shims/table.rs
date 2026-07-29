@@ -1589,4 +1589,13 @@ pub const PORTED: &[PortedFunction] = &[
         returns: Returns::Word,
         pops: 0,
     },
+    PortedFunction {
+        name: "move_text_cursor",
+        image_offset: 0x3_EDF1,
+        far: true,
+        instruction_cost: 63,
+        run: video::move_text_cursor_abi,
+        returns: Returns::Regs(&[Reg::Ax, Reg::Bx, Reg::Cx, Reg::Dx]),
+        pops: 0,
+    },
 ];

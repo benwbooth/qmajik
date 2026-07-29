@@ -672,3 +672,47 @@ pub fn driver_bios_video_abi(m: &mut dyn Machine) {
     let restored = m.read16(slot);
     m.set_reg(Reg::Bp, restored);
 }
+
+/// The text window the driver keeps, as four bytes: left, top, right, bottom.
+const TEXT_WINDOW: u32 = 0x5_33E0;
+const EDGE_LEFT: u32 = 0;
+const EDGE_TOP: u32 = 1;
+const EDGE_RIGHT: u32 = 2;
+const EDGE_BOTTOM: u32 = 3;
+/// Asking the BIOS to move the cursor, on the first page.
+const SET_CURSOR: u16 = 2;
+const FIRST_PAGE: u16 = 0;
+const BIOS_VIDEO: u32 = 0x0_4003;
+
+/// Original: MAJIK+0x3EDF1 (46EF:0001), entered by far call.
+///
+/// Move the text cursor, counting from the corner of the text window rather
+/// than the corner of the screen.
+///
+/// A position outside the window is dropped rather than clamped or reported --
+/// the cursor simply stays where it was. Everything is done in single bytes and
+/// compared unsigned, so a column of zero wraps to 255 and is dropped by the
+/// same test that catches a column past the right edge.
+pub fn move_text_cursor_abi(m: &mut dyn Machine) {
+    let window = m.image(TEXT_WINDOW);
+    let left = m.read8(window + EDGE_LEFT);
+    let top = m.read8(window + EDGE_TOP);
+    let right = m.read8(window + EDGE_RIGHT);
+    let bottom = m.read8(window + EDGE_BOTTOM);
+
+    let row = (m.arg16(1) as u8).wrapping_sub(1).wrapping_add(top);
+    let column = (m.arg16(0) as u8).wrapping_sub(1).wrapping_add(left);
+    if top > row || bottom < row || left > column || right < column {
+        return;
+    }
+
+    // The original leaves the last byte it compared in AL and clears only the
+    // high half of BX, so the request is built on top of that rather than from
+    // nothing.
+    m.set_reg(Reg::Ax, (SET_CURSOR << 8) | u16::from(right));
+    let page = m.reg(Reg::Bx) & 0x00FF | (FIRST_PAGE << 8);
+    m.set_reg(Reg::Bx, page);
+    m.set_reg(Reg::Dx, (u16::from(row) << 8) | u16::from(column));
+    let target = m.ref_at(m.image(BIOS_VIDEO));
+    m.call_with(target, &[]);
+}
