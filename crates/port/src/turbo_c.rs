@@ -446,3 +446,27 @@ pub fn copy_block_abi(m: &mut dyn Machine) {
         }
     }
 }
+
+/// The block this fetch copies out, and how much of it.
+const FETCHED_BLOCK: u32 = 0x2C7;
+const FETCHED_BYTES: u32 = 10;
+
+/// Original: MAJIK+0x01133 (0810:1133), entered by far call, 4 times.
+///
+/// Hand out a copy of the runtime's ten-byte block.
+///
+/// A copy and not a pointer, so the caller cannot change what it was shown.
+/// The length is fixed in the code rather than passed, which is what makes this
+/// a fetch of one particular thing rather than a general copy.
+pub fn fetch_block_abi(m: &mut dyn Machine) {
+    let from = m.image(PROGRAM_DATA + FETCHED_BLOCK);
+    if let Some(to) = m.pointer_arg(0) {
+        for i in 0..FETCHED_BYTES {
+            let byte = m.read8(from + i);
+            m.write8(to + i, byte);
+        }
+    }
+    // The original reaches the copy through the shared helper, which leaves the
+    // count register at nought.
+    m.set_reg(Reg::Cx, 0);
+}

@@ -952,4 +952,13 @@ pub const PORTED: &[PortedFunction] = &[
         returns: Returns::Regs(&[]),
         pops: 0,
     },
+    PortedFunction {
+        name: "fetch_block",
+        image_offset: 0x0_1133,
+        far: true,
+        instruction_cost: 33,
+        run: turbo_c::fetch_block_abi,
+        returns: Returns::Regs(&[Reg::Cx]),
+        pops: 0,
+    },
 ];
