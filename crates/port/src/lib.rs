@@ -1096,4 +1096,22 @@ pub const PORTED: &[PortedFunction] = &[
         returns: Returns::Word,
         pops: 0,
     },
+    PortedFunction {
+        name: "open_inner_walls",
+        image_offset: 0x0_9757,
+        far: true,
+        instruction_cost: 81841,
+        run: map::open_inner_walls_abi,
+        returns: Returns::Word,
+        pops: 0,
+    },
+    PortedFunction {
+        name: "wall_the_border",
+        image_offset: 0x0_97C6,
+        far: true,
+        instruction_cost: 18769,
+        run: map::wall_the_border_abi,
+        returns: Returns::Word,
+        pops: 0,
+    },
 ];

@@ -326,23 +326,75 @@ pub fn blank_screen_abi(m: &mut dyn Machine) {
 const GRID_ROWS: u16 = 100;
 const GRID_COLUMNS: u16 = 50;
 
+/// The kinds these sweeps deal in.
+const KIND_PLAIN: u16 = 6;
+const KIND_MARKED: u16 = 2;
+const KIND_WALL: u16 = 8;
+const KIND_DOORWAY: u16 = 3;
+
+/// Change every position of one kind into another, over a given extent.
+///
+/// Only positions of exactly the old kind are touched; everything else is
+/// passed over. So a sweep marks what is *left* rather than everything, and
+/// running one twice does nothing the second time.
+fn convert(
+    m: &mut dyn Machine,
+    rows: std::ops::Range<u16>,
+    columns: std::ops::Range<u16>,
+    from: u16,
+    to: u16,
+) {
+    for row in rows {
+        for column in columns.clone() {
+            if crate::records::kind_of_position(m, row, column) == from {
+                crate::records::set_position_kind_directly(m, row, column, to);
+            }
+        }
+    }
+}
+
 /// Original: MAJIK+0x096EA (0F5E:220A), entered by far call, from 3 sites.
 ///
-/// Mark every plain position on the map.
-///
-/// Only positions of exactly the plain kind are changed; everything else --
-/// walls, doors, anything already marked -- is passed over. So this marks what
-/// is left rather than everything, and running it twice does nothing the second
-/// time.
+/// Mark every plain position, over the whole grid including its border.
 pub fn mark_plain_positions_abi(m: &mut dyn Machine) {
-    const PLAIN: u16 = 6;
-    const MARKED: u16 = 2;
+    convert(m, 0..GRID_ROWS, 0..GRID_COLUMNS, KIND_PLAIN, KIND_MARKED);
+    m.set_reg(Reg::Ax, 0);
+}
 
+/// Original: MAJIK+0x09757 (0F5E:2277), entered by far call.
+///
+/// Turn every wall into a doorway -- but only inside the border, which the
+/// bounds exclude at both ends. The border walls are what keep the map closed,
+/// so opening them would let everything out.
+pub fn open_inner_walls_abi(m: &mut dyn Machine) {
+    convert(
+        m,
+        1..GRID_ROWS - 1,
+        1..GRID_COLUMNS - 1,
+        KIND_WALL,
+        KIND_DOORWAY,
+    );
+    m.set_reg(Reg::Ax, 0);
+}
+
+/// Original: MAJIK+0x097C6 (0F5E:22E6), entered by far call, from 2 sites.
+///
+/// Wall the border in.
+///
+/// Both loops run to the *full* extent, so the four corners are written twice
+/// -- once by the column pass and once by the row pass. Harmless here because
+/// the kind written is the same, and worth knowing because it is not a mistake
+/// to tidy: skipping the overlap would change how many times the position's
+/// records are released.
+pub fn wall_the_border_abi(m: &mut dyn Machine) {
     for row in 0..GRID_ROWS {
-        for column in 0..GRID_COLUMNS {
-            if crate::records::kind_of_position(m, row, column) == PLAIN {
-                crate::records::set_position_kind_directly(m, row, column, MARKED);
-            }
+        for column in [0, GRID_COLUMNS - 1] {
+            crate::records::set_position_kind(m, row, column, KIND_WALL);
+        }
+    }
+    for column in 0..GRID_COLUMNS {
+        for row in [0, GRID_ROWS - 1] {
+            crate::records::set_position_kind(m, row, column, KIND_WALL);
         }
     }
     m.set_reg(Reg::Ax, 0);
