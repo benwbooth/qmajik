@@ -662,8 +662,15 @@ const GIVE_UP: u32 = 0x0_7AFE;
 /// does not take its arguments the way this assumes.
 ///
 /// The reading of the algorithm below is probably right and is worth keeping.
-/// What is wrong is either the address or a calling convention, and finding out
-/// which needs a working session rather than another guess.
+///
+/// The likeliest cause, to start from rather than to believe: the port took the
+/// out-of-space branch, the allocation answered zero, and so it called
+/// [`GIVE_UP`] -- which is a function that reports running out of memory and
+/// almost certainly does not come back. That would explain the wrecked stack
+/// and the segment-zero answer together, and it means the first thing to check
+/// is not the arithmetic but whether `ALLOCATE` is really reached by a far call
+/// taking two words. If the allocation is failing in the port and succeeding in
+/// the original, everything after it is a consequence and not a second bug.
 ///
 /// Original: MAJIK+0x1CFF3 (23CC:1433), entered by far call, from 5 sites.
 ///
