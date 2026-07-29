@@ -38,6 +38,20 @@ pub fn long_multiply_abi(m: &mut dyn Machine) {
 /// its place in the file says the same thing without a segment.
 const RANDOM_SEED: u32 = 0x5_3400;
 
+/// The program's own static data, as an offset into the load image.
+///
+/// The original reaches it by loading a segment the linker fixed up; that
+/// segment resolves to this offset, so naming the offset says the same thing
+/// without a segment ever appearing.
+const PROGRAM_DATA: u32 = 0x3_FE30;
+
+/// A word the runtime hands back to whoever asks for it next, then forgets.
+/// What it holds has not been identified yet -- the two functions below are
+/// named for what they do to it, not for a meaning that has not been earned.
+const PENDING_WORD: u32 = 0x2AE;
+const PENDING_READY: u32 = 0x291;
+const PENDING_SOURCE: u32 = 0x298;
+
 /// Original: MAJIK+0x03F45 (0810:3F45), entered by far call, 907 times from
 /// 10 sites.
 ///
@@ -131,4 +145,46 @@ mod tests {
         }
         assert_eq!(got, vec![346, 130, 10982, 1090, 11656]);
     }
+}
+
+/// Original: MAJIK+0x3EFF6 (470F:0006), entered by far call, 12 instructions.
+///
+/// `srand`. Stores the seed [`next_random`] then advances, clearing its upper
+/// half -- so the sequence from a given seed starts where the documented one
+/// does.
+pub fn seed_random_abi(m: &mut dyn Machine) {
+    let at = m.image(RANDOM_SEED);
+    m.write16(at, m.arg16(0));
+    m.write16(at + 2, 0);
+}
+
+/// Original: MAJIK+0x004CD (0810:04CD), entered by far call, 10 instructions.
+///
+/// Take the pending word and clear it, returning what was there. Reading it is
+/// what consumes it, so two reads in a row do not see the same value twice.
+pub fn take_pending_word_abi(m: &mut dyn Machine) {
+    let at = m.image(PROGRAM_DATA + PENDING_WORD);
+    let pending = m.read16(at);
+    m.write16(at, 0);
+    m.set_reg(Reg::Ax, pending);
+}
+
+/// Original: MAJIK+0x00FAE (0810:0FAE), entered by far call, 11 instructions,
+/// 4 times from 4 sites.
+///
+/// Report the pending word's source, marking it exhausted if nothing is ready.
+/// The marker the original writes and returns is the same all-ones value, which
+/// is why it appears twice here rather than being two separate constants.
+pub fn pending_word_source_abi(m: &mut dyn Machine) {
+    const EXHAUSTED: u16 = 0xFFFF;
+
+    let ready = m.read8(m.image(PROGRAM_DATA + PENDING_READY)) != 0;
+    let value = if ready {
+        m.read16(m.image(PROGRAM_DATA + PENDING_SOURCE))
+    } else {
+        let at = m.image(PROGRAM_DATA + PENDING_WORD);
+        m.write16(at, EXHAUSTED);
+        EXHAUSTED
+    };
+    m.set_reg(Reg::Ax, value);
 }

@@ -50,6 +50,22 @@ const CURRENT_Y: u32 = 0x1156;
 const OTHER_X: u32 = 0x1158;
 const OTHER_Y: u32 = 0x115A;
 
+/// The requested text size, and the table of metrics it indexes.
+const TEXT_SIZE: u32 = 0x1388;
+const TEXT_SIZE_TABLE: u32 = 0x1470;
+/// The largest size the table holds; anything above is clamped to it.
+const LARGEST_TEXT_SIZE: u16 = 10;
+
+/// A span in character cells, and the ratios that turn it into pixels.
+const SPAN_END: u32 = 0x157A;
+const SPAN_START: u32 = 0x157C;
+const SCALE_X_NUMERATOR: u32 = 0x1562;
+const SCALE_X_DENOMINATOR: u32 = 0x1564;
+const SCALE_Y_NUMERATOR: u32 = 0x1566;
+const SCALE_Y_DENOMINATOR: u32 = 0x1568;
+const SCALED_WIDTH: u32 = 0x158A;
+const SCALED_HEIGHT: u32 = 0x158C;
+
 /// Horizontal justification, as the original's comparisons spell it.
 const CENTRED: u8 = 1;
 const RIGHT_JUSTIFIED: u8 = 2;
@@ -350,4 +366,52 @@ pub fn swap_current_point_abi(m: &mut dyn Machine) {
     // The original leaves the last value it moved through AX.
     let last = m.read16(base + OTHER_Y);
     m.set_reg(Reg::Ax, last);
+}
+
+/// Original: MAJIK+0x038DF (0A55:148F), entered by near call, 10 instructions.
+///
+/// Look up the metrics for the requested text size, returning the width in BX
+/// and the height in CX.
+///
+/// The table holds one word per size and the two bytes are the two numbers, so
+/// the original ends by splitting a word it already has rather than reading
+/// twice. Sizes above the largest the table holds are clamped rather than
+/// rejected, which is why an absurd size draws as the biggest one.
+pub fn lookup_text_size_abi(m: &mut dyn Machine) {
+    let base = m.data();
+    let size = m.read16(base + TEXT_SIZE).min(LARGEST_TEXT_SIZE);
+    let entry = m.read16(base + TEXT_SIZE_TABLE + u32::from(size) * 2);
+    m.set_reg(Reg::Bx, entry & 0x00FF);
+    m.set_reg(Reg::Cx, entry >> 8);
+}
+
+/// Original: MAJIK+0x03AC1 (0A55:1671), entered by near call, 12 instructions,
+/// twice from 3 sites.
+///
+/// Turn a span in character cells into a size in pixels, by scaling it through
+/// the horizontal and vertical ratios separately.
+///
+/// The original multiplies before it divides, into the 32-bit product `mul`
+/// leaves in DX:AX, so a span that would overflow sixteen bits partway is still
+/// scaled correctly. The port widens the same way rather than rounding early.
+pub fn scale_span_to_pixels_abi(m: &mut dyn Machine) {
+    let base = m.data();
+    let span = u32::from(
+        (m.read8(base + SPAN_END)
+            .wrapping_sub(m.read8(base + SPAN_START))) as u8,
+    );
+
+    for (numerator, denominator, into) in [
+        (SCALE_X_NUMERATOR, SCALE_X_DENOMINATOR, SCALED_WIDTH),
+        (SCALE_Y_NUMERATOR, SCALE_Y_DENOMINATOR, SCALED_HEIGHT),
+    ] {
+        let divisor = u32::from(m.read16(base + denominator));
+        // A zero divisor traps on the hardware, and no run has produced one.
+        if divisor == 0 {
+            return;
+        }
+        let scaled = span * u32::from(m.read16(base + numerator)) / divisor;
+        m.write16(base + into, scaled as u16);
+        m.set_reg(Reg::Ax, scaled as u16);
+    }
 }
