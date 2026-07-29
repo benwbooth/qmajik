@@ -54,6 +54,10 @@ pub struct Wrapper {
     pub reads_setting: Option<u32>,
     /// A register set to a fixed value before dispatch.
     pub fixed: Option<(Reg, u16)>,
+    /// Bits set in a register before dispatch, on top of whatever was loaded.
+    pub raised: Option<(Reg, u16)>,
+    /// Driver settings written from the low byte of a register.
+    pub stores: &'static [(u32, Reg)],
     /// Where the answer comes from, when it is not whatever the driver left in
     /// AX.
     pub answers_with: Option<Reg>,
@@ -70,6 +74,8 @@ pub const fn plain(operation: u16) -> Wrapper {
         writes_setting: None,
         reads_setting: None,
         fixed: None,
+        raised: None,
+        stores: &[],
         answers_with: None,
         answers_with_buffer: false,
     }
@@ -136,6 +142,15 @@ pub fn dispatch(m: &mut dyn Machine, wrapper: &Wrapper) {
     }
     if let Some((register, value)) = wrapper.fixed {
         m.set_reg(register, value);
+    }
+    if let Some((register, bits)) = wrapper.raised {
+        let raised = m.reg(register) | bits;
+        m.set_reg(register, raised);
+    }
+    for (offset, register) in wrapper.stores {
+        let value = m.reg(*register) as u8;
+        let at = m.bytes_of(data) + offset;
+        m.write8(at, value);
     }
     if let Some(register) = wrapper.cleared {
         let whole = m.reg(register) & 0xFF00;
@@ -417,4 +432,49 @@ pub fn set_two_settings_abi(m: &mut dyn Machine) {
     m.write8(base + 0x2BC, first as u8);
     let doubled = (first & 0x00FF) * 0x0101;
     dispatch_values(m, 0x20, &[(Reg::Ax, doubled)]);
+}
+
+/// Original: MAJIK+0x02157 (0810:2157), entered by far call, twice.
+///
+/// Operation thirty-six over a rectangle, with the top bit of the first
+/// coordinate raised.
+///
+/// The bit is set *after* the coordinate is loaded, so it is a flag carried
+/// alongside a coordinate rather than part of it -- which means the coordinate
+/// itself cannot use the whole word, and a position beyond thirty-two thousand
+/// would be read as the flag.
+pub fn draw_flagged_rectangle_abi(m: &mut dyn Machine) {
+    dispatch(
+        m,
+        &Wrapper {
+            arguments: &[
+                (0, Load::Word(Reg::Ax)),
+                (1, Load::Word(Reg::Bx)),
+                (2, Load::Word(Reg::Cx)),
+                (3, Load::Word(Reg::Dx)),
+            ],
+            raised: Some((Reg::Ax, 0x8000)),
+            ..plain(0x24)
+        },
+    );
+}
+
+/// Original: MAJIK+0x02032 (0810:2032), entered by far call, 5 times.
+///
+/// Operation thirty-four, which records two of its arguments in the driver's
+/// own state as well as handing them over -- so the driver keeps them after the
+/// call and the next operation sees them without being told again.
+pub fn draw_recorded_abi(m: &mut dyn Machine) {
+    dispatch(
+        m,
+        &Wrapper {
+            arguments: &[
+                (0, Load::Word(Reg::Ax)),
+                (1, Load::Word(Reg::Bx)),
+                (2, Load::ZeroExtended(Reg::Cx)),
+            ],
+            stores: &[(0x2BB, Reg::Ax), (0x6FA, Reg::Cx)],
+            ..plain(0x22)
+        },
+    );
 }

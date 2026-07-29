@@ -1265,4 +1265,22 @@ pub const PORTED: &[PortedFunction] = &[
         returns: Returns::Regs(&[]),
         pops: 0,
     },
+    PortedFunction {
+        name: "draw_flagged_rectangle",
+        image_offset: 0x0_2157,
+        far: true,
+        instruction_cost: 101,
+        run: driver::draw_flagged_rectangle_abi,
+        returns: Returns::Regs(&[]),
+        pops: 0,
+    },
+    PortedFunction {
+        name: "draw_recorded",
+        image_offset: 0x0_2032,
+        far: true,
+        instruction_cost: 49,
+        run: driver::draw_recorded_abi,
+        returns: Returns::Regs(&[]),
+        pops: 0,
+    },
 ];
