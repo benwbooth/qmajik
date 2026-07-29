@@ -628,14 +628,25 @@ impl Machine {
 
     /// Serve a BIOS video request made by a port rather than by an interrupt.
     ///
-    /// The handler answers in registers throughout, so unlike the DOS calls
-    /// there is no stacked flags word to get wrong -- which is why this one can
-    /// be shared as it stands.
+    /// Deliberately the handler *without* its unwinding. An interrupt reaches
+    /// the handler with a frame on the stack and leaves through an `IRET` that
+    /// removes it; a called function has no such frame, and unwinding one that
+    /// was never pushed takes six bytes off its caller's stack -- which put
+    /// three ports six bytes out with a segment made of leftovers before this
+    /// was noticed. Same fault the DOS calls had, same split.
     pub fn bios_video_request(&mut self) -> Option<Stop> {
-        self.int10()
+        self.int10_body()
     }
 
     fn int10(&mut self) -> Option<Stop> {
+        let stop = self.int10_body();
+        if stop.is_none() {
+            self.iret();
+        }
+        stop
+    }
+
+    fn int10_body(&mut self) -> Option<Stop> {
         if std::env::var_os("QMAJIK_TRACE_INT10").is_some() {
             eprintln!(
                 "INT 10h AX={:04X} BX={:04X} CX={:04X} DX={:04X}",
@@ -840,7 +851,6 @@ impl Machine {
             }
             _ => return Some(self.unimplemented(0x10)),
         }
-        self.iret();
         None
     }
 

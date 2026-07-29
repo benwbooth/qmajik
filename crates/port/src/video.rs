@@ -87,21 +87,9 @@ const ACCEPTED_DISPLAYS: [u8; 4] = [7, 8, 0x0B, 0x0C];
 ///
 /// Whether the display is one this game will draw on, answered in carry.
 ///
-/// **Not registered as a port**, and the third to fail the same way. The video
-/// handler is written to run *with* an interrupt frame on the stack: the shim
-/// vectors the interrupt into a synthetic segment, serves it, and then unwinds
-/// as an `IRET` would. A port calling the handler directly leaves the machine
-/// expecting that unwind, so it comes back six bytes out with a segment made of
-/// leftovers -- which is what the check reported, and it reported the same
-/// thing for the two before this.
-///
-/// The fix is not in these three functions. Serving a BIOS request from a port
-/// needs the handler split from its unwinding, the way the DOS calls already
-/// are. Until that is done, nothing that touches the video BIOS is installed.
-#[allow(dead_code)]
-///
 /// The BIOS answers a request it understands by echoing the request number, so
 /// a machine too old to know the question is refused rather than guessed at.
+///
 /// The accepted displays are two singletons and a run of two -- the original
 /// tests them separately and this keeps them a list, because they are four
 /// particular adapters and not a range with a hole in it.
@@ -123,14 +111,10 @@ pub fn display_is_supported_abi(m: &mut dyn Machine) {
 ///
 /// Whether the display is one of the older adapters, answered in carry.
 ///
-/// **Not registered as a port.** The request it makes -- AH=12h, return
-/// configuration -- is not implemented by the video handler, which answers with
-/// an unhandled stop. An interrupt would surface that; a port calling the
-/// handler directly gets no result and carries on with whatever was in the
-/// registers, and the shadow check caught it returning to an address made of
-/// leftovers. Ports can reach the video BIOS, but only for requests the handler
-/// actually serves, and nothing checks that yet.
-#[allow(dead_code)]
+/// The request it makes -- AH=12h, return configuration -- may not be one the
+/// handler serves. A port is told when that happens and answers no, where an
+/// interrupt would have stopped the machine; the two differ only on a machine
+/// this game does not run on.
 ///
 /// It asks the BIOS for its configuration and carries only if *all three*
 /// answers are small: the memory size below twelve, the feature bits at most

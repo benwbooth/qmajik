@@ -907,4 +907,22 @@ pub const PORTED: &[PortedFunction] = &[
         returns: Returns::Word,
         pops: 0,
     },
+    PortedFunction {
+        name: "display_is_supported",
+        image_offset: 0x0_23A0,
+        far: false,
+        instruction_cost: 10,
+        run: video::display_is_supported_abi,
+        returns: Returns::Carry,
+        pops: 0,
+    },
+    PortedFunction {
+        name: "display_is_old",
+        image_offset: 0x0_2333,
+        far: false,
+        instruction_cost: 13,
+        run: video::display_is_old_abi,
+        returns: Returns::Carry,
+        pops: 0,
+    },
 ];
