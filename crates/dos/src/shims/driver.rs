@@ -536,3 +536,28 @@ pub fn draw_fixed_style_abi(m: &mut dyn Machine) {
     m.set_buffer(buffer);
     dispatch_values(m, 0x20, &[(Reg::Ax, 0xFFFF)]);
 }
+
+/// Original: MAJIK+0x0217D (0810:217D), entered by far call, 50 times from 5
+/// sites.
+///
+/// Draw a string, measuring it first.
+///
+/// The length handed to the driver excludes the terminator, so the driver is
+/// told how many characters to draw rather than how many bytes it was given.
+/// The answer is whatever the driver left in the pointer register, not the
+/// string that went in -- so a driver that advanced past what it drew reports
+/// where it stopped.
+pub fn draw_string_abi(m: &mut dyn Machine) {
+    let text = m.ref_arg(0);
+    let at = m.bytes_of(text);
+    let mut length = 0u16;
+    while m.read8(at + u32::from(length)) != 0 {
+        length += 1;
+    }
+
+    m.set_buffer(text);
+    dispatch_values(m, 0x28, &[(Reg::Cx, length)]);
+
+    let left = m.reg(Reg::Bx);
+    m.set_reg(Reg::Ax, left);
+}

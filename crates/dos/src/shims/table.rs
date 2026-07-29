@@ -1301,4 +1301,13 @@ pub const PORTED: &[PortedFunction] = &[
         returns: Returns::Regs(&[]),
         pops: 0,
     },
+    PortedFunction {
+        name: "draw_string",
+        image_offset: 0x0_217D,
+        far: true,
+        instruction_cost: 50,
+        run: driver::draw_string_abi,
+        returns: Returns::Word,
+        pops: 0,
+    },
 ];
