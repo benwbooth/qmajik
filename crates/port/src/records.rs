@@ -614,7 +614,18 @@ pub fn clear_position_records_abi(m: &mut dyn Machine) {
 /// whether a position is occupied.
 pub fn set_position_kind_abi(m: &mut dyn Machine) {
     let (row, column, kind) = (m.arg16(0), m.arg16(1), m.arg16(2));
+    set_position_kind(m, row, column, kind);
+    m.set_reg(Reg::Ax, 0);
+}
 
+/// The kind a grid position currently holds.
+pub fn kind_of_position(m: &dyn Machine, row: u16, column: u16) -> u16 {
+    entry_at(m, row, column)
+        .map(|entry| m.read16(entry + crate::map::ENTRY_KIND))
+        .unwrap_or(0)
+}
+
+pub fn set_position_kind(m: &mut dyn Machine, row: u16, column: u16, kind: u16) {
     if let Some(entry) = entry_at(m, row, column) {
         let occupied = owner_slot(m, entry).is_some_and(|slot| !m.read_ref(slot).is_null());
         if occupied {
@@ -625,7 +636,6 @@ pub fn set_position_kind_abi(m: &mut dyn Machine) {
             m.write16(entry + crate::map::ENTRY_KIND, kind);
         }
     }
-    m.set_reg(Reg::Ax, 0);
 }
 
 /// Kinds this reset treats specially. A position already marked keeps its mark;
@@ -644,7 +654,11 @@ const KIND_PLAIN: u16 = 6;
 /// the map rather than of its occupant.
 pub fn reset_position_abi(m: &mut dyn Machine) {
     let (row, column) = (m.arg16(0), m.arg16(1));
+    reset_position(m, row, column);
+    m.set_reg(Reg::Ax, 0);
+}
 
+pub fn reset_position(m: &mut dyn Machine, row: u16, column: u16) {
     if let Some(entry) = entry_at(m, row, column) {
         let occupied = owner_slot(m, entry).is_some_and(|slot| !m.read_ref(slot).is_null());
         if occupied {
@@ -656,7 +670,6 @@ pub fn reset_position_abi(m: &mut dyn Machine) {
             }
         }
     }
-    m.set_reg(Reg::Ax, 0);
 }
 
 /// The grid's own extent, as this check spells it. Note these are one larger

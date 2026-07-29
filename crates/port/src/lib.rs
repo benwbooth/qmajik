@@ -15,6 +15,7 @@ pub mod bgi;
 pub mod dos;
 pub mod machine;
 pub mod map;
+pub mod mapgen;
 pub mod records;
 pub mod rules;
 pub mod speaker;
@@ -778,5 +779,14 @@ pub const PORTED: &[PortedFunction] = &[
         returns: Returns::Long,
         // The helper removes all seven of its argument words itself.
         pops: 14,
+    },
+    PortedFunction {
+        name: "carve_room",
+        image_offset: 0x0_869B,
+        far: true,
+        instruction_cost: 10485,
+        run: mapgen::carve_room_abi,
+        returns: Returns::Word,
+        pops: 0,
     },
 ];
