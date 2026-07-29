@@ -586,20 +586,12 @@ const CREATURE_COLUMN: u32 = 0x2C;
 /// Whether a square is on the map at all.
 const IN_BOUNDS: u32 = 0x0_9854;
 
-/// WITHDRAWN -- wrong, and not installed. See the table: it has no entry.
-///
-/// It over-blocks: the original answers that something is visible where this
-/// answers that it is not. Shipped at 22% coverage with a note saying most of
-/// the chain walk and every terrain case was agreed with nothing, and that is
-/// where the fault is -- widening the golden script to press the looking
-/// commands reached it immediately.
-///
-/// The blocker test, the chain walk and the terrain cases all read correctly
-/// against the disassembly on a second pass, so the fault is subtler than a
-/// misread branch. Somewhere it finds something blocking that the original does
-/// not: the candidates are which table `CELL_BLOCKER` indexes, whether the chain
-/// is entered from `CELL_FLOOR` or somewhere else, and whether a null record
-/// answers a property lookup the same way here as there.
+/// Withdrawn once for over-blocking, and the fault was not in the blocking at
+/// all: the original enters its walk at the loop *test*, so a watcher already
+/// standing on the target square answers yes without taking a step. The first
+/// version stepped first -- a watcher looking at its own square walked away and
+/// never arrived. Found by comparing the loop shape against
+/// [`creature_in_view_abi`], whose while-loop tests first and verified clean.
 ///
 /// Original: MAJIK+0x052F8 (0C2D:1128), entered by far call, from 29 sites.
 ///
@@ -669,7 +661,7 @@ pub fn creature_can_see_abi(m: &mut dyn Machine) {
         .wrapping_mul(column as u16)
         .wrapping_sub((down as u16).wrapping_mul(row as u16));
 
-    loop {
+    while row != target_row || column != target_column {
         match shape {
             DIAGONAL => {
                 row += step_row;
@@ -727,9 +719,12 @@ pub fn creature_can_see_abi(m: &mut dyn Machine) {
         }
 
         if arrived {
-            return m.set_reg(Reg::Ax, 1);
+            break;
         }
     }
+    // Arrived, or never had anywhere to go: the watcher's own square is
+    // visible to it without a step being taken.
+    m.set_reg(Reg::Ax, 1)
 }
 
 /// Something stops the line here. That is only a failure if the walk had
