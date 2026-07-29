@@ -232,6 +232,14 @@ pub trait Machine {
     /// The arguments go on the stack in the order the convention wants and are
     /// removed afterwards, so the port passes a list of values and never sees a
     /// stack. What is called may be ported or still emulated.
+    ///
+    /// This cannot express every call the original makes. Where an argument is
+    /// itself the result of a call, Turbo C leaves the arguments already pushed
+    /// where they are, calls, pushes the result on top and only cleans up once
+    /// at the end -- so the inner call runs with the outer call's half-built
+    /// argument list beneath it, and sees part of it as its own. MAJIK+0x36F9C
+    /// does exactly that three deep and cannot be ported through this method;
+    /// it needs pushing, calling and dropping as separate steps.
     fn call_with(&mut self, target: Ref, arguments: &[u16]) -> u16;
 
     /// Somewhere to build a temporary, valid until the port returns.
