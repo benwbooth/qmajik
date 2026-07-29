@@ -222,21 +222,17 @@ const DRAW_STRING_AT: u32 = 0x0_20D0;
 const DRAW_STRING: u32 = 0x0_217D;
 const MOVE_TO: u32 = 0x0_11C6;
 
-/// KNOWN WRONG, still installed -- removing it makes the screen worse, so the
-/// port set has come to depend on it. See analysis/bottlenecks.md.
+/// The pen is moved with *two* coordinates, which took three attempts to see.
 ///
-/// `move_to` at `0x11C6` reads `[bp + 8]`, a *second* argument, and this passes
-/// one. The original does not pass two either: the call before it pushes three
-/// words and pops only two, leaving one on the stack on purpose, and that
-/// leftover *is* the second argument. The asymmetry that was dismissed here as
-/// not surviving the port is load-bearing -- it is how an argument gets from one
-/// call to the next without being pushed twice.
+/// The original never pushes the second one: it hands `0x217D` three words,
+/// takes back two, and leaves the vertical position sitting on the stack for
+/// `move_to` to find as its own second argument. Both calls are then paid for
+/// together by the two pops afterwards, so the stack balances exactly -- three
+/// down, two up, one down, two up.
 ///
-/// Fixing it means passing both words explicitly, which needs working out what
-/// the leftover actually holds: it is the third argument of the `0x217D` call,
-/// the pen's vertical position. Not changed here because this port is currently
-/// holding the text rendering up and a wrong change would be worse than a known
-/// one.
+/// That is why this once looked like a function pushing one argument and popping
+/// two. It is not: it is two calls sharing an argument, and reading it as one
+/// call cost a whole session's worth of wrong conclusions.
 ///
 /// Original: MAJIK+0x0175F (0810:175F), entered by far call.
 ///
@@ -263,7 +259,7 @@ pub fn draw_string_and_advance_abi(m: &mut dyn Machine) {
     }
     let width = call_at(m, DRAW_STRING, &[raw as u16, (raw >> 16) as u16, down]);
     let moved = width.wrapping_add(m.read16(m.image(PEN_ACROSS)));
-    call_at(m, MOVE_TO, &[moved]);
+    call_at(m, MOVE_TO, &[moved, down]);
     m.set_reg(Reg::Ax, moved);
 }
 

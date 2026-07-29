@@ -124,3 +124,31 @@ is the first thing to re-examine.
 Order to work this in: `0x175F`'s stack behaviour first, then how `0x36F9C` calls
 it, then the missing help screen — which may be the same fault seen from the
 other end.
+
+### The dependency is not `0x175F`'s own correctness
+
+`move_to` takes two coordinates and the port was passing one; that is fixed. It
+changed no pixels, because the stale word already sitting where the callee looked
+happened to hold the right value — which is exactly why the fault survived so
+long.
+
+But removing the port still collapses the screen to 2502 pixels after the fix, so
+the dependency is not about this function being right. Measured three ways:
+
+| ports installed | `0x175F` | pixels |
+|---|---|---|
+| none | emulated | 52511 (correct) |
+| all 159 | ported | 53761 |
+| all 158 others | emulated | **2502** |
+
+The last row is the strange one: the *original* function, running among ported
+callers, is what breaks. So a caller is invoking it in a way the original cannot
+serve and the port happens to tolerate. `draw_map_square` (`0x36F9C`) is the
+candidate — it calls `0x175F` through `call_with` with the two words of a far
+pointer, which is what the original's own caller at `0x37088` pushes, so the
+argument list is not obviously wrong and the difference must be in how the call
+itself is made.
+
+This is the thread to pull, and it is more interesting than it looks: whatever it
+is affects every port that calls another through `call_with`, which is most of the
+recent ones.
