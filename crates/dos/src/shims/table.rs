@@ -1472,4 +1472,13 @@ pub const PORTED: &[PortedFunction] = &[
         returns: Returns::Regs(&[Reg::Ax, Reg::Bx, Reg::Cx, Reg::Dx]),
         pops: 0,
     },
+    PortedFunction {
+        name: "realign_buffer",
+        image_offset: 0x0_056F,
+        far: false,
+        instruction_cost: 30,
+        run: turbo_c::realign_buffer_abi,
+        returns: Returns::Word,
+        pops: 10,
+    },
 ];

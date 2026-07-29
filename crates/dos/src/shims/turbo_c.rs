@@ -483,3 +483,43 @@ pub fn move_to(m: &mut dyn Machine, x: u16, y: u16) {
     m.write16(m.image(PROGRAM_DATA + CURRENT_X), x);
     m.write16(m.image(PROGRAM_DATA + CURRENT_Y), y);
 }
+
+/// Original: MAJIK+0x0056F (0810:056F), entered by near call, and pops its own
+/// ten bytes of arguments.
+///
+/// Pull a running offset back to a paragraph boundary, moving whatever is past
+/// it down to the start.
+///
+/// The caller keeps its offset in a variable rather than passing it by value,
+/// because this rewrites it: the offset is advanced by `step`, then rounded
+/// down to a paragraph. Whatever the rounding discarded is how far into the
+/// paragraph the live bytes now sit, so `count` of them are copied down to
+/// offset zero and the next read starts on the boundary. When the sum already
+/// lands on one there is nothing discarded and nothing to copy.
+pub fn realign_buffer_abi(m: &mut dyn Machine) {
+    /// A paragraph, which is the granularity a segment can address.
+    const PARAGRAPH: u16 = 0x10;
+    const WITHIN_PARAGRAPH: u16 = PARAGRAPH - 1;
+    /// One megabyte, which is as far as an address reaches.
+    const ADDRESSABLE: u32 = 0xF_FFFF;
+
+    let count = m.arg16(0);
+    let offset_slot = m.ref_arg(1);
+    let step = m.arg16(3);
+    let segment = m.arg16(4);
+
+    let slot = m.bytes_of(offset_slot);
+    let held = m.read16(slot);
+    let running = held.wrapping_add(step);
+    let past_boundary = running & WITHIN_PARAGRAPH;
+    m.write16(slot, held.wrapping_sub(past_boundary));
+
+    let boundary = segment.wrapping_add(running / PARAGRAPH);
+    let base = (u32::from(boundary) << 4) & ADDRESSABLE;
+    for step in 0..u32::from(count) {
+        let byte = m.read8(base + u32::from(past_boundary) + step);
+        m.write8(base + step, byte);
+    }
+    // The caller reads a result it never uses; the original still sets it.
+    m.set_reg(Reg::Ax, 0);
+}
