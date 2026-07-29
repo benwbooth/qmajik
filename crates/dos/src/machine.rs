@@ -166,6 +166,12 @@ pub struct Machine {
     /// Whether ported functions run, and whether they are checked.
     pub port_mode: PortMode,
     pub port_log: PortLog,
+    /// If set, only these ports are installed; the rest run as the original.
+    ///
+    /// A port that breaks the game breaks it wherever the game happens to be,
+    /// which is rarely where the fault is. Being able to install one at a time
+    /// turns "something regressed" into "this function regressed it".
+    pub port_filter: Option<std::collections::BTreeSet<&'static str>>,
     /// Ported calls made, by function name.
     pub ported_calls: std::collections::BTreeMap<&'static str, usize>,
     /// Instructions the originals consumed, by function name, measured while
@@ -242,6 +248,7 @@ impl Machine {
             timer_frozen: false,
             port_mode: PortMode::default(),
             port_log: PortLog::default(),
+            port_filter: None,
             ported_calls: Default::default(),
             instruction_cost: Default::default(),
             divergences: Vec::new(),

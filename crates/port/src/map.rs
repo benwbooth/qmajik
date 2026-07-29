@@ -1,5 +1,7 @@
 //! The dungeon map.
 
+use crate::machine::{signed, Machine, Reg};
+
 /// Playable width of the map, from the bounds the original enforces.
 ///
 /// Coordinates are one-based: the original rejects zero as out of bounds
@@ -14,6 +16,12 @@ pub const MAP_HEIGHT: i16 = 48;
 /// which matters because callers do pass negatives when stepping off an edge.
 pub fn position_in_bounds(x: i16, y: i16) -> bool {
     (1..=MAP_WIDTH).contains(&x) && (1..=MAP_HEIGHT).contains(&y)
+}
+
+/// The original is entered by far call with both coordinates on the stack.
+pub fn position_in_bounds_abi(m: &mut dyn Machine) {
+    let inside = position_in_bounds(signed(m.arg16(0)), signed(m.arg16(1)));
+    m.set_reg(Reg::Ax, u16::from(inside));
 }
 
 #[cfg(test)]

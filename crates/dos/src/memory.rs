@@ -105,6 +105,20 @@ impl Memory {
         u16::from_le_bytes([self.ram[at as usize], self.ram[at as usize + 1]])
     }
 
+    /// One byte of RAM.
+    ///
+    /// This is plain memory, unlike the `Bus` read the CPU makes: that one
+    /// takes `&mut self` because reading display memory loads the adapter's
+    /// latches, which is a side effect a port has no business causing by
+    /// looking at a byte.
+    pub fn read8(&self, at: u32) -> u8 {
+        self.ram[at as usize]
+    }
+
+    pub fn write8(&mut self, at: u32, v: u8) {
+        self.store(at, v);
+    }
+
     /// Begin recording writes so they can be undone.
     pub fn begin_journal(&mut self) {
         self.journal = Some(Vec::new());

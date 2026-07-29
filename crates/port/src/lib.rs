@@ -2,31 +2,51 @@
 //!
 //! This crate depends on neither the interpreter nor the DOS layer, which is
 //! what stops segmented addressing reaching game logic: the types simply are
-//! not in scope. Functions here take and return ordinary Rust values, and the
-//! shim that adapts them to the original's register and stack conventions
-//! lives with the machine, not here.
+//! not in scope. Ports take and return ordinary Rust values; the shim that
+//! adapts them to the original's register and stack conventions lives with the
+//! machine, not here.
+//!
+//! Every port carries the address of the original it replaces. The address is
+//! the identity -- names are ours and can change, but the offset is a fact
+//! about the binary, and the machine checks the binary's hash before installing
+//! any of this.
 
+pub mod bgi;
+pub mod machine;
 pub mod map;
 pub mod turbo_c;
 
-/// Which ported function a hook refers to.
+pub use machine::{Flag, Machine, Reg};
+
+/// What the caller is entitled to read once the call returns.
 ///
-/// An enum rather than a function pointer because the adapting shim needs to
-/// know each function's signature, and that lives in the layer that
-/// understands registers.
+/// This is deliberately narrow. Turbo C's convention leaves AX, BX, CX, DX and
+/// the flags scratch, so a port that produces the right answer while leaving
+/// different rubbish in them is correct, and comparing them would report
+/// differences that are not defects. But narrowing is also exactly how a wrong
+/// port can look right, so what gets compared is declared per function and
+/// written down here rather than assumed.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
-pub enum PortId {
-    LongMultiply,
-    Random,
-    PositionInBounds,
+pub enum Returns {
+    /// A 16-bit value in AX.
+    Word,
+    /// A 32-bit value in DX:AX.
+    Long,
+    /// A truth in the carry flag.
+    Carry,
+    /// A truth in the zero flag.
+    Zero,
+    /// An ordering in carry and zero together, as `cmp` leaves them. Anything
+    /// a caller may follow with `ja`, `jb` or `jae` needs this rather than
+    /// [`Returns::Zero`].
+    Ordering,
+    /// Values in named registers, for helpers taking and returning registers
+    /// rather than following the C convention.
+    Regs(&'static [Reg]),
 }
 
 /// A ported function, tied to the original it replaces.
-///
-/// The address is the identity: names are ours and can change, but the offset
-/// is a fact about the binary, checked against its hash before any of this is
-/// installed.
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy)]
 pub struct PortedFunction {
     pub name: &'static str,
     /// Offset within the program's load image.
@@ -39,10 +59,21 @@ pub struct PortedFunction {
     /// The machine measures time in instructions, and the game seeds its
     /// random number generator from that clock, so a port that runs instantly
     /// does not merely finish sooner -- it changes which dungeon gets
-    /// generated. Charging the port what the original cost keeps the two
-    /// runs comparable.
+    /// generated. Charging the port what the original cost keeps the two runs
+    /// comparable.
     pub instruction_cost: u64,
-    pub id: PortId,
+    /// The port itself, reading and writing the machine directly because the
+    /// originals do not share one calling convention.
+    pub run: fn(&mut dyn Machine),
+    /// What the caller may rely on, and therefore what gets compared when the
+    /// port is checked against the original.
+    pub returns: Returns,
+}
+
+impl std::fmt::Debug for PortedFunction {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "{} @ MAJIK+{:#07X}", self.name, self.image_offset)
+    }
 }
 
 /// Every function that has been ported.
@@ -55,22 +86,65 @@ pub const PORTED: &[PortedFunction] = &[
         image_offset: 0x0_3F66,
         far: true,
         instruction_cost: 14,
-        id: PortId::LongMultiply,
+        run: turbo_c::long_multiply_abi,
+        returns: Returns::Long,
     },
     PortedFunction {
         name: "position_in_bounds",
         image_offset: 0x0_9854,
         far: true,
         instruction_cost: 17,
-        id: PortId::PositionInBounds,
+        run: map::position_in_bounds_abi,
+        returns: Returns::Word,
     },
     PortedFunction {
         name: "next_random",
         image_offset: 0x3_F00E,
+        far: true,
         // Includes the multiply helper it calls, which a ported rand no longer
         // reaches.
-        far: true,
         instruction_cost: 32,
-        id: PortId::Random,
+        run: turbo_c::next_random_abi,
+        returns: Returns::Word,
+    },
+    PortedFunction {
+        name: "compare_pointers",
+        image_offset: 0x0_3F45,
+        far: true,
+        instruction_cost: 17,
+        run: turbo_c::compare_pointers_abi,
+        returns: Returns::Ordering,
+    },
+    PortedFunction {
+        name: "text_baseline_offset",
+        image_offset: 0x0_395B,
+        far: false,
+        instruction_cost: 14,
+        run: bgi::text_baseline_offset_abi,
+        returns: Returns::Regs(&[Reg::Ax, Reg::Bx]),
+    },
+    PortedFunction {
+        name: "text_horizontal_offset",
+        image_offset: 0x0_3982,
+        far: false,
+        instruction_cost: 13,
+        run: bgi::text_horizontal_offset_abi,
+        returns: Returns::Regs(&[Reg::Ax, Reg::Bx]),
+    },
+    PortedFunction {
+        name: "clip_point_visible",
+        image_offset: 0x0_37AD,
+        far: false,
+        instruction_cost: 14,
+        run: bgi::clip_point_visible_abi,
+        returns: Returns::Carry,
+    },
+    PortedFunction {
+        name: "offset_by_viewport",
+        image_offset: 0x0_25AC,
+        far: false,
+        instruction_cost: 3,
+        run: bgi::offset_by_viewport_abi,
+        returns: Returns::Regs(&[Reg::Ax, Reg::Bx]),
     },
 ];

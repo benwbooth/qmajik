@@ -1,8 +1,15 @@
 //! Runtime-library routines Turbo C linked into the program.
 //!
+//! Several of these exist only because the original had to address memory in
+//! segments. Written against flat memory they collapse to almost nothing --
+//! see [`far_pointers_equal`] -- which is the clearest evidence that porting
+//! is not the same as transliterating.
+//!
 //! These are not game logic, but they run constantly and they are the simplest
 //! things in the binary, which makes them the right place to prove the
 //! porting mechanism before anything subtle depends on it.
+
+use crate::machine::{Flag, Machine, Reg};
 
 /// Original: MAJIK+0x03F66, entered by far call, 14,854 times from 5 sites in
 /// a short session.
@@ -14,6 +21,46 @@
 /// thing is a truncating 32-bit multiply.
 pub fn long_multiply(a: u32, b: u32) -> u32 {
     a.wrapping_mul(b)
+}
+
+/// The original takes one operand in DX:AX and the other in CX:BX.
+pub fn long_multiply_abi(m: &mut dyn Machine) {
+    let a = (u32::from(m.reg(Reg::Dx)) << 16) | u32::from(m.reg(Reg::Ax));
+    let b = (u32::from(m.reg(Reg::Cx)) << 16) | u32::from(m.reg(Reg::Bx));
+    let result = long_multiply(a, b);
+    m.set_reg(Reg::Ax, result as u16);
+    m.set_reg(Reg::Dx, (result >> 16) as u16);
+}
+
+/// Where the seed lives, as an offset into the load image.
+///
+/// The original reaches it through a segment the linker fixed up; naming it by
+/// its place in the file says the same thing without a segment.
+const RANDOM_SEED: u32 = 0x5_3400;
+
+/// Original: MAJIK+0x03F45 (0810:3F45), entered by far call, 907 times from
+/// 10 sites.
+///
+/// Compare two pointers, answering in carry and zero as `cmp` would.
+///
+/// This is the routine that most repays being ported rather than
+/// transliterated. The original cannot simply compare, because the same byte
+/// has many segment-and-offset spellings, so it normalises both -- carrying
+/// the top twelve bits of each offset into the segment and keeping the low
+/// four -- and compares in two halves, segment first. Against flat memory
+/// there is nothing to normalise and the whole routine is one comparison of
+/// two integers, which gives the same carry and zero because the kept nibble
+/// is always smaller than the weight of the segment step.
+///
+/// It answers in *both* flags, not just zero: of the fifteen call sites, eight
+/// follow it with `jne` and three with `je`, but four use `ja`, `jb` or `jae`,
+/// which read carry. A port that set only the zero flag left those four
+/// branching on a stale carry, and the program died in its own startup.
+pub fn compare_pointers_abi(m: &mut dyn Machine) {
+    let a = ((u32::from(m.reg(Reg::Dx)) << 4).wrapping_add(u32::from(m.reg(Reg::Ax)))) & 0xF_FFFF;
+    let b = ((u32::from(m.reg(Reg::Cx)) << 4).wrapping_add(u32::from(m.reg(Reg::Bx)))) & 0xF_FFFF;
+    m.set_flag(Flag::Carry, a < b);
+    m.set_flag(Flag::Zero, a == b);
 }
 
 /// The multiplier and increment of Borland's linear congruential generator,
@@ -35,6 +82,16 @@ pub fn next_random(seed: u32) -> (u32, u16) {
         .wrapping_mul(RANDOM_MULTIPLIER)
         .wrapping_add(RANDOM_INCREMENT);
     (seed, ((seed >> 16) & 0x7FFF) as u16)
+}
+
+pub fn next_random_abi(m: &mut dyn Machine) {
+    let at = m.image(RANDOM_SEED);
+    let seed = u32::from(m.read16(at)) | (u32::from(m.read16(at + 2)) << 16);
+    let (next, value) = next_random(seed);
+    m.write16(at, next as u16);
+    m.write16(at + 2, (next >> 16) as u16);
+    m.set_reg(Reg::Ax, value);
+    m.set_reg(Reg::Dx, (next >> 16) as u16);
 }
 
 #[cfg(test)]

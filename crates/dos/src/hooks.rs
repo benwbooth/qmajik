@@ -12,40 +12,14 @@
 //! the game actually does, not on inputs invented for a test.
 
 use crate::machine::{Machine, PSP_SEGMENT};
-use port::{PortId, PortedFunction};
+use port::{Flag, PortedFunction, Reg, Returns};
 
 /// The load image starts one paragraph block past the PSP.
 pub const IMAGE_SEGMENT: u16 = PSP_SEGMENT + 0x10;
 
-/// What the calling convention promises, and therefore what a port has to
-/// reproduce.
-///
-/// Turbo C returns in AX, or DX:AX when the value is 32 bits wide, and leaves
-/// SI, DI, BP and the segment registers as it found them. AX, BX, CX, DX and
-/// the flags are scratch: a caller that read them would be relying on
-/// something the convention does not offer. Comparing scratch registers would
-/// therefore report differences that are not defects -- but the choice is
-/// recorded here rather than buried, because it is exactly the sort of
-/// narrowing that lets a wrong port look correct.
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
-pub enum Returns {
-    /// 16-bit value in AX.
-    Word,
-    /// 32-bit value in DX:AX.
-    Long,
-}
-
+/// A hook: the port that stands in for the original at this address.
 pub struct Hook {
     pub function: PortedFunction,
-    pub returns: Returns,
-}
-
-fn returns_of(id: PortId) -> Returns {
-    match id {
-        PortId::LongMultiply => Returns::Long,
-        PortId::Random => Returns::Word,
-        PortId::PositionInBounds => Returns::Word,
-    }
 }
 
 /// Where a ported function's entry point sits once the program is loaded.
@@ -83,6 +57,112 @@ const STACK_SCRATCH_BYTES: u32 = 4096;
 const PRESERVED: [(&str, usize); 3] = [("si", 6), ("di", 7), ("bp", 5)];
 const PRESERVED_SEGMENTS: [(&str, usize); 3] = [("ds", 3), ("ss", 2), ("es", 0)];
 
+fn gpr_index(r: Reg) -> usize {
+    match r {
+        Reg::Ax => 0,
+        Reg::Cx => 1,
+        Reg::Dx => 2,
+        Reg::Bx => 3,
+        Reg::Bp => 5,
+        Reg::Si => 6,
+        Reg::Di => 7,
+    }
+}
+
+fn reg_name(r: Reg) -> &'static str {
+    match r {
+        Reg::Ax => "ax",
+        Reg::Cx => "cx",
+        Reg::Dx => "dx",
+        Reg::Bx => "bx",
+        Reg::Bp => "bp",
+        Reg::Si => "si",
+        Reg::Di => "di",
+    }
+}
+
+/// The machine as a port sees it: flat addresses, no segments.
+///
+/// This is the only place segment and offset are turned into a linear address
+/// for a port's benefit. Everything on the far side of this boundary works in
+/// whole numbers.
+struct PortView<'a> {
+    machine: &'a mut Machine,
+    /// Whether the original was entered by a far call, which decides where its
+    /// stack arguments start.
+    far: bool,
+}
+
+impl port::Machine for PortView<'_> {
+    fn reg(&self, r: Reg) -> u16 {
+        self.machine.cpu.gpr[gpr_index(r)]
+    }
+    fn set_reg(&mut self, r: Reg, value: u16) {
+        self.machine.cpu.gpr[gpr_index(r)] = value;
+    }
+    fn flag(&self, f: Flag) -> bool {
+        let bit = match f {
+            Flag::Carry => x86::CF,
+            Flag::Zero => x86::ZF,
+        };
+        self.machine.cpu.flags & bit != 0
+    }
+    fn set_flag(&mut self, f: Flag, value: bool) {
+        let bit = match f {
+            Flag::Carry => x86::CF,
+            Flag::Zero => x86::ZF,
+        };
+        if value {
+            self.machine.cpu.flags |= bit;
+        } else {
+            self.machine.cpu.flags &= !bit;
+        }
+    }
+
+    fn read8(&self, at: u32) -> u8 {
+        self.machine.mem.read8(at)
+    }
+    fn read16(&self, at: u32) -> u16 {
+        self.machine.mem.read16(at)
+    }
+    fn write8(&mut self, at: u32, value: u8) {
+        self.machine.mem.write8(at, value);
+    }
+    fn write16(&mut self, at: u32, value: u16) {
+        self.machine.mem.write16(at, value);
+    }
+
+    fn arg16(&self, index: u16) -> u16 {
+        // At the moment a hook fires the call has stacked only its return
+        // address, so the arguments begin just past it.
+        let stacked = if self.far { 4 } else { 2 };
+        let at = self.machine.cpu.gpr[4].wrapping_add(stacked + index * 2);
+        self.machine
+            .mem
+            .read16(x86::linear(self.machine.cpu.seg[2], at))
+    }
+
+    fn pointer_arg(&self, index: u16) -> Option<u32> {
+        let offset = self.arg16(index);
+        let segment = self.arg16(index + 1);
+        (offset != 0 || segment != 0).then(|| x86::linear(segment, offset))
+    }
+
+    fn read_pointer(&self, at: u32) -> Option<u32> {
+        let offset = self.machine.mem.read16(at);
+        let segment = self.machine.mem.read16(at + 2);
+        (offset != 0 || segment != 0).then(|| x86::linear(segment, offset))
+    }
+
+    fn image(&self, image_offset: u32) -> u32 {
+        x86::linear(IMAGE_SEGMENT, 0) + image_offset
+    }
+
+    fn data(&self) -> u32 {
+        x86::linear(self.machine.cpu.seg[3], 0)
+    }
+}
+
 impl Machine {
     /// Look up whichever port, if any, replaces the code at the current
     /// instruction pointer.
@@ -91,95 +171,62 @@ impl Machine {
         port::PORTED
             .iter()
             .find(|f| entry_linear(f) == at)
-            .map(|f| Hook {
-                function: *f,
-                returns: returns_of(f.id),
+            .filter(|f| match &self.port_filter {
+                Some(only) => only.contains(f.name),
+                None => true,
             })
+            .map(|f| Hook { function: *f })
     }
 
     /// Run the port in place of the original and return from the call.
     pub fn run_port(&mut self, hook: &Hook) {
-        match hook.function.id {
-            PortId::LongMultiply => {
-                let a = ((self.cpu.gpr[2] as u32) << 16) | self.cpu.gpr[0] as u32;
-                let b = ((self.cpu.gpr[1] as u32) << 16) | self.cpu.gpr[3] as u32;
-                let result = port::turbo_c::long_multiply(a, b);
-                self.cpu.gpr[0] = result as u16;
-                self.cpu.gpr[2] = (result >> 16) as u16;
-            }
-            PortId::PositionInBounds => {
-                let x = self.argument(0, hook.function.far) as i16;
-                let y = self.argument(1, hook.function.far) as i16;
-                self.cpu.gpr[0] = u16::from(port::map::position_in_bounds(x, y));
-            }
-            PortId::Random => {
-                // The original reaches its seed through a fixed data segment,
-                // which the linker relocated by the load address.
-                let seed_at = x86::linear(IMAGE_SEGMENT.wrapping_add(0x5340), 0);
-                let seed =
-                    self.mem.read16(seed_at) as u32 | ((self.mem.read16(seed_at + 2) as u32) << 16);
-                let (next, value) = port::turbo_c::next_random(seed);
-                self.mem.write16(seed_at, next as u16);
-                self.mem.write16(seed_at + 2, (next >> 16) as u16);
-                self.cpu.gpr[0] = value;
-                self.cpu.gpr[2] = (next >> 16) as u16;
-            }
-        }
-        self.return_from_call(hook.function.far);
+        let far = hook.function.far;
+        let mut view = PortView { machine: self, far };
+        (hook.function.run)(&mut view);
+        self.return_from_call(far);
     }
 
-    /// The call as it stands, for the log: name and arguments, in the terms
-    /// the original function itself uses.
+    /// One line describing the call, for the log.
     pub fn describe_call(&self, hook: &Hook) -> String {
-        let name = hook.function.name;
-        match hook.function.id {
-            PortId::LongMultiply => {
-                let a = ((self.cpu.gpr[2] as u32) << 16) | self.cpu.gpr[0] as u32;
-                let b = ((self.cpu.gpr[1] as u32) << 16) | self.cpu.gpr[3] as u32;
-                format!("{name}({a}, {b})")
-            }
-            PortId::PositionInBounds => {
-                let x = self.argument(0, hook.function.far) as i16;
-                let y = self.argument(1, hook.function.far) as i16;
-                format!("{name}(x={x}, y={y})")
-            }
-            PortId::Random => {
-                let seed_at = x86::linear(IMAGE_SEGMENT.wrapping_add(0x5340), 0);
-                let seed =
-                    self.mem.read16(seed_at) as u32 | ((self.mem.read16(seed_at + 2) as u32) << 16);
-                format!("{name}(seed={seed:08X})")
-            }
-        }
-    }
-
-    /// What the port returned, read back out of the registers the convention
-    /// puts it in.
-    pub fn describe_result(&self, hook: &Hook) -> String {
-        match hook.function.id {
-            PortId::LongMultiply => {
-                let result = ((self.cpu.gpr[2] as u32) << 16) | self.cpu.gpr[0] as u32;
-                format!("{result}")
-            }
-            PortId::PositionInBounds => {
-                if self.cpu.gpr[0] == 0 {
-                    "outside".into()
-                } else {
-                    "inside".into()
-                }
-            }
-            PortId::Random => format!("{}", self.cpu.gpr[0]),
-        }
-    }
-
-    /// A word argument, counted from the first.
-    ///
-    /// At the moment a hook fires the call has stacked only its return
-    /// address, so the arguments begin just past it -- two bytes for a near
-    /// call, four for a far one.
-    fn argument(&self, index: u16, far: bool) -> u16 {
+        let far = hook.function.far;
         let stacked = if far { 4 } else { 2 };
-        let at = self.cpu.gpr[4].wrapping_add(stacked + index * 2);
-        self.mem.read16(x86::linear(self.cpu.seg[2], at))
+        let arg = |index: u16| {
+            let at = self.cpu.gpr[4].wrapping_add(stacked + index * 2);
+            self.mem.read16(x86::linear(self.cpu.seg[2], at))
+        };
+        format!(
+            "{}(stack {:04X} {:04X}, ax={:04X} bx={:04X} cx={:04X} dx={:04X})",
+            hook.function.name,
+            arg(0),
+            arg(1),
+            self.cpu.gpr[0],
+            self.cpu.gpr[3],
+            self.cpu.gpr[1],
+            self.cpu.gpr[2],
+        )
+    }
+
+    /// What the port produced, in the terms its declaration says matter.
+    pub fn describe_result(&self, hook: &Hook) -> String {
+        match hook.function.returns {
+            Returns::Word => format!("{:04X}", self.cpu.gpr[0]),
+            Returns::Long => format!(
+                "{:08X}",
+                ((self.cpu.gpr[2] as u32) << 16) | self.cpu.gpr[0] as u32
+            ),
+            Returns::Carry => format!("carry {}", self.cpu.flags & x86::CF != 0),
+            Returns::Zero => format!("zero {}", self.cpu.flags & x86::ZF != 0),
+            Returns::Ordering => format!(
+                "carry {} zero {}",
+                self.cpu.flags & x86::CF != 0,
+                self.cpu.flags & x86::ZF != 0
+            ),
+            Returns::Regs(regs) => regs
+                .iter()
+                .map(|r| format!("{}={:04X}", reg_name(*r), self.cpu.gpr[gpr_index(*r)]))
+                .collect::<Vec<_>>()
+                .join(" "),
+        }
     }
 
     /// Pop the return address a call stacked, as the original's RET would.
@@ -268,8 +315,10 @@ impl Machine {
         let port_cpu = self.cpu.clone();
         let port_writes = self.mem.take_journal();
 
-        // Returned value.
-        match hook.returns {
+        // Whatever the function's declaration says the caller may rely on.
+        // Anything else is scratch by the convention, and comparing it would
+        // report differences that are not defects.
+        match hook.function.returns {
             Returns::Word => {
                 if original_cpu.gpr[0] != port_cpu.gpr[0] {
                     differences.push(format!(
@@ -283,6 +332,42 @@ impl Machine {
                 let ported = ((port_cpu.gpr[2] as u32) << 16) | port_cpu.gpr[0] as u32;
                 if original != ported {
                     differences.push(format!("dx:ax: original {original:08X}, port {ported:08X}"));
+                }
+            }
+            Returns::Carry => {
+                let original = original_cpu.flags & x86::CF != 0;
+                let ported = port_cpu.flags & x86::CF != 0;
+                if original != ported {
+                    differences.push(format!("carry: original {original}, port {ported}"));
+                }
+            }
+            Returns::Zero => {
+                let original = original_cpu.flags & x86::ZF != 0;
+                let ported = port_cpu.flags & x86::ZF != 0;
+                if original != ported {
+                    differences.push(format!("zero: original {original}, port {ported}"));
+                }
+            }
+            Returns::Ordering => {
+                for (name, bit) in [("carry", x86::CF), ("zero", x86::ZF)] {
+                    let original = original_cpu.flags & bit != 0;
+                    let ported = port_cpu.flags & bit != 0;
+                    if original != ported {
+                        differences.push(format!("{name}: original {original}, port {ported}"));
+                    }
+                }
+            }
+            Returns::Regs(regs) => {
+                for r in regs {
+                    let index = gpr_index(*r);
+                    if original_cpu.gpr[index] != port_cpu.gpr[index] {
+                        differences.push(format!(
+                            "{}: original {:04X}, port {:04X}",
+                            reg_name(*r),
+                            original_cpu.gpr[index],
+                            port_cpu.gpr[index]
+                        ));
+                    }
                 }
             }
         }
