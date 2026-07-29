@@ -97,10 +97,26 @@ mod tests {
     }
 }
 
-/// The largest value each clamp allows through. Both are one below a round
-/// number, so neither can reach the total it is a fraction of.
+/// The largest value each clamp allows through.
+///
+/// Four of these exist, differing only in the ceiling, and each is written out
+/// in full in the original. Two stop one below a round number -- ninety-nine
+/// and forty-nine -- so neither can reach the total it is a fraction of. The
+/// other two stop at particular sizes rather than near round ones.
 const LARGEST_PERCENTAGE: i16 = 99;
 const LARGEST_LEVEL_STEP: i16 = 49;
+const LARGEST_SMALL_INDEX: i16 = 0x22;
+const LARGEST_WIDE_INDEX: i16 = 0x4C;
+
+/// The shared body: nought at the bottom, the given ceiling at the top.
+///
+/// The comparisons are signed, so a negative becomes nought rather than a very
+/// large positive -- which is the only thing that makes these clamps and not
+/// masks.
+fn clamp_to(m: &mut dyn Machine, ceiling: i16) {
+    let clamped = signed(m.arg16(0)).clamp(0, ceiling);
+    m.set_reg(Reg::Ax, clamped as u16);
+}
 
 /// Original: MAJIK+0x20B97 (25F8:2D17), entered by far call, 4 times from 3
 /// sites.
@@ -115,8 +131,7 @@ pub fn clamp_percentage(value: i16) -> i16 {
 }
 
 pub fn clamp_percentage_abi(m: &mut dyn Machine) {
-    let clamped = clamp_percentage(signed(m.arg16(0)));
-    m.set_reg(Reg::Ax, clamped as u16);
+    clamp_to(m, LARGEST_PERCENTAGE);
 }
 
 #[cfg(test)]
@@ -143,8 +158,17 @@ mod clamp_tests {
 ///
 /// The same clamp against a different ceiling, one below fifty.
 pub fn clamp_to_fifty_abi(m: &mut dyn Machine) {
-    let clamped = signed(m.arg16(0)).clamp(0, LARGEST_LEVEL_STEP);
-    m.set_reg(Reg::Ax, clamped as u16);
+    clamp_to(m, LARGEST_LEVEL_STEP);
+}
+
+/// Original: MAJIK+0x056B0 (0C2D:14E0), entered by far call, from 4 sites.
+pub fn clamp_small_index_abi(m: &mut dyn Machine) {
+    clamp_to(m, LARGEST_SMALL_INDEX);
+}
+
+/// Original: MAJIK+0x056DD (0C2D:150D), entered by far call, from 3 sites.
+pub fn clamp_wide_index_abi(m: &mut dyn Machine) {
+    clamp_to(m, LARGEST_WIDE_INDEX);
 }
 
 /// Original: MAJIK+0x1170E (1758:228E), entered by far call, 4 times.

@@ -172,3 +172,41 @@ pub fn compare_bytes_abi(m: &mut dyn Machine) {
     };
     m.set_reg(Reg::Ax, difference as u16);
 }
+
+/// Original: MAJIK+0x00275 (0810:0275), entered by near call, from 4 sites.
+///
+/// Join two strings into a destination, answering where the terminator ended up.
+///
+/// Only the first source is checked for null; the second is copied whatever it
+/// is. That is not symmetry lost in translation -- the original tests one and
+/// not the other, so a caller may omit the first and may not omit the second.
+///
+/// The answer points *at* the terminator rather than past it, which is what
+/// lets a caller join a third string on by calling again with the result.
+pub fn join_strings_abi(m: &mut dyn Machine) {
+    let destination = m.ref_arg(4);
+    let mut written = 0u32;
+
+    let into = m.bytes_of(destination);
+    let first = m.ref_arg(2);
+    if !first.is_null() {
+        let from = m.bytes_of(first);
+        written += copy_through_terminator(m, from, into);
+    }
+    let second = m.bytes_of(m.ref_arg(0));
+    written += copy_through_terminator(m, second, into + written);
+
+    let end = m.ref_plus(destination, written as u16);
+    m.set_ref_result(end);
+}
+
+/// Copy a string including its terminator, answering the length without it --
+/// which is where the next string goes, overwriting the terminator just written.
+fn copy_through_terminator(m: &mut dyn Machine, from: u32, to: u32) -> u32 {
+    let len = length(m, from);
+    for i in 0..=len {
+        let byte = m.read8(from + i);
+        m.write8(to + i, byte);
+    }
+    len
+}
