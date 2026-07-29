@@ -663,14 +663,18 @@ const GIVE_UP: u32 = 0x0_7AFE;
 ///
 /// The reading of the algorithm below is probably right and is worth keeping.
 ///
-/// The likeliest cause, to start from rather than to believe: the port took the
-/// out-of-space branch, the allocation answered zero, and so it called
-/// [`GIVE_UP`] -- which is a function that reports running out of memory and
-/// almost certainly does not come back. That would explain the wrecked stack
-/// and the segment-zero answer together, and it means the first thing to check
-/// is not the arithmetic but whether `ALLOCATE` is really reached by a far call
-/// taking two words. If the allocation is failing in the port and succeeding in
-/// the original, everything after it is a consequence and not a second bug.
+/// Ruled out, so as not to be tried twice: the allocator at [`ALLOCATE`] *is* a
+/// far function and it *does* take a single long in two words -- it opens
+/// `push bp; mov bp, sp` and tests `[bp+6] | [bp+8]` for zero, which is exactly
+/// what this passes. The call into it is right, the out-of-space test is
+/// unsigned in both, and the two halves of the answer are stored the way the
+/// original stores them, offset then segment.
+///
+/// So the fault is somewhere this reading did not reach. What is left to suspect
+/// is the arena address itself -- image `0x4C590`, from `DS = 0x5469` -- which is
+/// the one number here that nothing else in the port corroborates. Reading those
+/// six bytes during a live run would settle it in a minute and was not possible
+/// in the session that wrote this.
 ///
 /// Original: MAJIK+0x1CFF3 (23CC:1433), entered by far call, from 5 sites.
 ///
