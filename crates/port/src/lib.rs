@@ -798,4 +798,13 @@ pub const PORTED: &[PortedFunction] = &[
         returns: Returns::Word,
         pops: 0,
     },
+    PortedFunction {
+        name: "read_key",
+        image_offset: 0x0_72E4,
+        far: true,
+        instruction_cost: 65,
+        run: dos::read_key_abi,
+        returns: Returns::Word,
+        pops: 0,
+    },
 ];

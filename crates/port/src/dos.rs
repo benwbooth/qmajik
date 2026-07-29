@@ -91,3 +91,32 @@ pub fn read_bios_key_abi(m: &mut dyn Machine) {
         _ => m.set_reg(Reg::Ax, 0),
     }
 }
+
+/// What an extended key's scan code is offset by, so it cannot be mistaken for
+/// a character.
+const EXTENDED_KEY_BASE: u16 = 0x100;
+
+/// Original: MAJIK+0x072E4 (0C2D:3114), entered by far call, 31 times from 16
+/// sites.
+///
+/// Wait for a keystroke and reduce it to one number.
+///
+/// The BIOS hands back a character and a scan code together. A key with a
+/// character is reported as that character; one without -- the arrows, the
+/// function keys -- is reported as its scan code raised past the character
+/// range, so a single number can carry either without ambiguity.
+///
+/// Like the read beneath it, this asks to be entered again rather than
+/// pretending a key arrived.
+pub fn read_key_abi(m: &mut dyn Machine) {
+    let Some(key) = m.take_key() else {
+        return;
+    };
+    let character = key & 0x00FF;
+    let decoded = if character != 0 {
+        character
+    } else {
+        (key >> 8).wrapping_add(EXTENDED_KEY_BASE)
+    };
+    m.set_reg(Reg::Ax, decoded);
+}
