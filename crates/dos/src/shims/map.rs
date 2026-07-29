@@ -768,3 +768,75 @@ fn has_property(m: &mut dyn Machine, record: Ref, property: u16) -> bool {
     );
     found != 0 || m.reg(Reg::Dx) != 0
 }
+
+/// Where a thing keeps the square it is standing on, as two bytes.
+const THING_ROW: u32 = 0xD;
+const THING_COLUMN: u32 = 0xE;
+/// How far a random square may fall. Rolled, so counted from one.
+const RANDOM_ROWS: u16 = 0x63;
+const RANDOM_COLUMNS: u16 = 0x31;
+/// The only terrain a thing may be dropped on.
+const OPEN_FLOOR: u16 = 2;
+/// Rolling a die, and hooking a thing into the square it landed on.
+const ROLL_DIE: u32 = 0x0_7A53;
+const LINK_INTO_SQUARE: u32 = 0x0_B27C;
+
+/// Original: MAJIK+0x0CD9D (1305:1E4D), entered by far call, from 17 sites.
+///
+/// Put a thing on the map, on a named square or on a random acceptable one.
+///
+/// A square is acceptable if it is on the map, its terrain is open floor, and
+/// nothing already lying there blocks. Rejection means rolling again rather than
+/// searching outward, so a crowded level takes more rolls and a full one would
+/// roll for ever -- the original has no bound on this either.
+///
+/// Naming a square skips every check. A caller that knows where it wants
+/// something gets it there whatever is in the way, which is how the level
+/// builder places what has to be somewhere particular.
+pub fn place_on_map_abi(m: &mut dyn Machine) {
+    let thing = m.ref_arg(2);
+    if thing.raw() == m.null_ref().raw() {
+        return m.set_reg(Reg::Ax, 0);
+    }
+    let asked_row = m.arg16(0);
+    let asked_column = m.arg16(1);
+
+    let (row, column) = if asked_row != 0 && asked_column != 0 {
+        (asked_row, asked_column)
+    } else {
+        loop {
+            let row = call_at(m, ROLL_DIE, &[RANDOM_ROWS]);
+            let column = call_at(m, ROLL_DIE, &[RANDOM_COLUMNS]);
+            if call_at(m, IN_BOUNDS, &[row, column]) == 0 {
+                continue;
+            }
+            if cell_field(m, row as i16, column as i16, CELL_TERRAIN) != OPEN_FLOOR {
+                continue;
+            }
+            // Walk what is lying there; anything that blocks rules the square out.
+            let mut blocked = false;
+            let mut lying = record_at(m, row as i16, column as i16, CELL_FLOOR, FLOOR_TABLE);
+            while lying.raw() != m.null_ref().raw() {
+                let held = m.read_ref(m.bytes_of(lying) + BLOCKER_OWNER);
+                if has_property(m, held, STOPS_SIGHT) {
+                    blocked = true;
+                }
+                lying = m.read_ref(m.bytes_of(lying));
+            }
+            if !blocked {
+                break (row, column);
+            }
+        }
+    };
+
+    let at = m.bytes_of(thing);
+    m.write8(at + THING_ROW, row as u8);
+    m.write8(at + THING_COLUMN, column as u8);
+    let raw = thing.raw();
+    call_at(
+        m,
+        LINK_INTO_SQUARE,
+        &[row, column, raw as u16, (raw >> 16) as u16],
+    );
+    m.set_reg(Reg::Ax, 0);
+}

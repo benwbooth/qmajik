@@ -1598,4 +1598,13 @@ pub const PORTED: &[PortedFunction] = &[
         returns: Returns::Long,
         pops: 0,
     },
+    PortedFunction {
+        name: "place_on_map",
+        image_offset: 0x0_CD9D,
+        far: true,
+        instruction_cost: 874,
+        run: map::place_on_map_abi,
+        returns: Returns::Word,
+        pops: 0,
+    },
 ];
