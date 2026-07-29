@@ -293,6 +293,20 @@ impl port::Machine for PortView<'_> {
         self.waiting = key.is_none();
         key
     }
+    fn call_through(&mut self, target: port::Ref, data: port::Ref) {
+        let (segment, offset) = split_ref(target);
+        let (data_segment, _) = split_ref(data);
+        // The caller's own data block is put back afterwards. The wrappers all
+        // save and restore it around the dispatch, and it is compared as
+        // callee-saved, so leaving the driver's in place would be wrong twice.
+        let restore = self.machine.cpu.seg[3];
+        self.machine.cpu.seg[3] = data_segment;
+        self.machine.call_far(segment, offset);
+        self.machine.cpu.seg[3] = restore;
+    }
+    fn block_at(&self, at: u32) -> port::Ref {
+        pack_ref(self.machine.mem.read16(at), 0)
+    }
     fn segment_arg_base(&self, index: u16) -> u32 {
         x86::linear(self.arg16(index), 0)
     }

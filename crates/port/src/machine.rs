@@ -203,6 +203,26 @@ pub trait Machine {
     /// original's blocking read amounts to from outside.
     fn take_key(&mut self) -> Option<u16>;
 
+    /// Call whatever a pointer names, and come back when it returns.
+    ///
+    /// The graphics driver is reached this way and almost nowhere else: a fixed
+    /// slot holds its entry point and everything goes through it. A port that
+    /// could not do this could not be written for any of the thirty-odd
+    /// functions that dispatch through that slot.
+    ///
+    /// What gets called may itself be ported or still emulated -- the port does
+    /// not know and does not need to, which is what lets the two halves of a
+    /// half-finished port call each other.
+    /// `data` is the block the callee will find its own state through; the
+    /// graphics driver keeps everything there and would read rubbish without it.
+    fn call_through(&mut self, target: Ref, data: Ref);
+
+    /// A reference to the start of the block whose number is stored at `at`.
+    ///
+    /// For the few places that keep a bare block number rather than a whole
+    /// pointer. What a block number *is* stays on the machine's side.
+    fn block_at(&self, at: u32) -> Ref;
+
     /// The linear base of the block a *stack argument* names as a segment.
     ///
     /// The companion of [`Machine::segment_base`], for the handful of routines

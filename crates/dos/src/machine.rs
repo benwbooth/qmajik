@@ -446,6 +446,37 @@ impl Machine {
         (self.ticks(), false)
     }
 
+    /// Run a far call to `segment:offset` and return when it comes back.
+    ///
+    /// Used by ports that dispatch through a pointer. The return is detected by
+    /// the stack settling rather than by watching for an address, because what
+    /// is called may return through any number of paths -- and the address
+    /// pushed is deliberately one that can never be executed, so a target that
+    /// somehow does not return stops the machine rather than running loose.
+    pub fn call_far(&mut self, segment: u16, offset: u16) {
+        const NEVER: u16 = 0xFFFF;
+        const BUDGET: u64 = 2_000_000;
+
+        let settled = self.cpu.gpr[x86_reg::SP];
+        let ss = self.cpu.seg[x86_seg::SS];
+        let sp = settled.wrapping_sub(4);
+        self.cpu.gpr[x86_reg::SP] = sp;
+        self.mem.write16(x86::linear(ss, sp), NEVER);
+        self.mem.write16(x86::linear(ss, sp.wrapping_add(2)), NEVER);
+
+        self.cpu.seg[x86_seg::CS] = segment;
+        self.cpu.ip = offset;
+
+        for _ in 0..BUDGET {
+            if self.cpu.gpr[x86_reg::SP] == settled {
+                return;
+            }
+            if self.step().is_some() {
+                return;
+            }
+        }
+    }
+
     /// The date, as year, month, day and day of the week.
     pub fn dos_date(&self) -> (u16, u8, u8, u8) {
         let c = &self.dos.clock;

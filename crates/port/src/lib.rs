@@ -13,6 +13,7 @@
 
 pub mod bgi;
 pub mod dos;
+pub mod driver;
 pub mod glyph;
 pub mod machine;
 pub mod map;
@@ -1139,6 +1140,15 @@ pub const PORTED: &[PortedFunction] = &[
         instruction_cost: 63,
         run: dos::find_environment_abi,
         returns: Returns::Long,
+        pops: 0,
+    },
+    PortedFunction {
+        name: "draw_point",
+        image_offset: 0x0_1D3B,
+        far: true,
+        instruction_cost: 42,
+        run: driver::draw_point_abi,
+        returns: Returns::Regs(&[]),
         pops: 0,
     },
 ];
