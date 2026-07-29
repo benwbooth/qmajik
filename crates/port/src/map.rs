@@ -76,3 +76,88 @@ pub fn mark_grid_entry_abi(m: &mut dyn Machine) {
     }
     m.set_reg(Reg::Ax, 0);
 }
+
+/// The per-direction step tables, as load-image offsets. Each holds one word
+/// per direction and is indexed by the direction number.
+const COLUMN_STEPS: u32 = 0x4_0580;
+const ROW_STEPS: u32 = 0x4_0594;
+
+/// The kind that always counts as a match, whatever the caller asked for.
+/// What it denotes is not established; only that it is privileged.
+const KIND_ALWAYS_MATCHES: u16 = 8;
+
+/// Directions, numbered as on a keypad.
+const DIAGONALS: [u16; 4] = [1, 3, 7, 9];
+const VERTICALS: [u16; 2] = [2, 8];
+const HORIZONTALS: [u16; 2] = [4, 6];
+
+/// Original: MAJIK+0x0C5B3 (1305:1663), entered by far call, 3,850 times.
+///
+/// Whether a cell of the given kind lies beside a step in the given direction.
+///
+/// The original is 461 instructions because the compiler unrolled it: the same
+/// probe appears twenty-four times with different offsets, and the direction
+/// test is a fall-through chain rather than a switch, so a diagonal runs its
+/// twelve probes and then falls into the tests for the other cases and fails
+/// them. Written out, it is two three-cell spans and a rule about which
+/// directions look at which.
+///
+/// Two details are rules rather than shape. The privileged kind matches
+/// whatever the caller asked for, so a caller looking for one kind can still be
+/// answered by another. And the steps are taken from the tables *doubled* --
+/// the original shifts each table entry left once before using it -- so the
+/// spans sit two cells out, not one.
+pub fn matching_cell_near_step_abi(m: &mut dyn Machine) {
+    let (row, column, direction, wanted) = (m.arg16(0), m.arg16(1), m.arg16(2), m.arg16(3));
+
+    let step = |m: &mut dyn Machine, table: u32| {
+        m.read16(m.image(table) + u32::from(direction) * 2)
+            .wrapping_mul(2)
+    };
+    let column_step = step(m, COLUMN_STEPS);
+    let row_step = step(m, ROW_STEPS);
+
+    // The span across the columns, and the span across the rows.
+    let across_rows = [
+        (row.wrapping_sub(1), column.wrapping_add(column_step)),
+        (row, column.wrapping_add(column_step)),
+        (row.wrapping_add(1), column.wrapping_add(column_step)),
+    ];
+    let across_columns = [
+        (row.wrapping_add(row_step), column.wrapping_sub(1)),
+        (row.wrapping_add(row_step), column),
+        (row.wrapping_add(row_step), column.wrapping_add(1)),
+    ];
+
+    let mut probes: Vec<(u16, u16)> = Vec::new();
+    if DIAGONALS.contains(&direction) {
+        probes.extend(across_rows);
+        probes.extend(across_columns);
+    } else if VERTICALS.contains(&direction) {
+        probes.extend(across_rows);
+    } else if HORIZONTALS.contains(&direction) {
+        probes.extend(across_columns);
+    }
+    // Any other direction probes nothing and is answered no, which is what the
+    // original's chain of failed comparisons amounts to.
+
+    let found = probes
+        .into_iter()
+        .any(|(r, c)| matches!(kind_at(m, r, c), Some(kind) if kind == wanted || kind == KIND_ALWAYS_MATCHES));
+    m.set_reg(Reg::Ax, u16::from(found));
+}
+
+/// The kind stored in a grid cell.
+fn kind_at(m: &mut dyn Machine, row: u16, column: u16) -> Option<u16> {
+    let grid = m.read_pointer(m.image(GRID_POINTER))?;
+    // The original multiplies into DX:AX and keeps only AX, so the addressing
+    // wraps rather than reaching past the grid. Reproduced, because every other
+    // part of the game agrees with it.
+    let offset = u32::from(row.wrapping_mul(ROW_STRIDE))
+        + u32::from(column.wrapping_mul(ENTRY_STRIDE as u16));
+    Some(m.read16(grid + offset + ENTRY_KIND))
+}
+
+/// The word within a grid entry holding its kind. The same word the marker
+/// writes.
+pub const ENTRY_KIND: u32 = 6;

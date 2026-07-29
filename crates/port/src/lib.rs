@@ -346,4 +346,13 @@ pub const PORTED: &[PortedFunction] = &[
         returns: Returns::Word,
         pops: 0,
     },
+    PortedFunction {
+        name: "matching_cell_near_step",
+        image_offset: 0x0_C5B3,
+        far: true,
+        instruction_cost: 90,
+        run: map::matching_cell_near_step_abi,
+        returns: Returns::Word,
+        pops: 0,
+    },
 ];
