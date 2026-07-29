@@ -24,18 +24,37 @@ pub const DOWN: u16 = 0x246A;
 pub const UP: u16 = 0x256B;
 pub const RIGHT: u16 = 0x266C;
 
-/// The pack, from the game's own command summary at image 0x4078A:
-/// "(i)nventory list". Not a guess.
+/// Commands, all taken from the summary rather than guessed at.
 pub const INVENTORY: u16 = 0x1769;
+pub const EQUIPMENT: u16 = 0x1265;
+pub const STATUS: u16 = 0x1F53;
+pub const WEIGHT: u16 = 0x1157;
+pub const EXAMINE: u16 = 0x2D78;
+pub const SEARCH: u16 = 0x1F73;
+pub const WAIT: u16 = 0x342E;
+pub const HELP: u16 = 0x353F;
+pub const PICKUP: u16 = 0x1970;
+
+/// The commands that only look, and so can be pressed in any order without
+/// changing the game underneath. Each is followed by an escape, since the ones
+/// that fill the screen wait to be dismissed and the ones that do not ignore it.
+pub const LOOKING: [u16; 14] = [
+    INVENTORY, ESCAPE, EQUIPMENT, ESCAPE, STATUS, ESCAPE, WEIGHT, ESCAPE, EXAMINE, ESCAPE, HELP,
+    ESCAPE, SEARCH, WAIT,
+];
+
+/// Commands that change something: picking up whatever is underfoot, and a few
+/// more steps afterwards so the turn that follows is exercised too.
+pub const DOING: [u16; 5] = [PICKUP, DOWN, RIGHT, UP, LEFT];
 
 /// Through the opening screens and into a game.
 pub const OPENING: [u16; 6] = [ENTER, ENTER, ENTER, 0x1F73, ENTER, ENTER];
 
 /// Play: walk a circuit rather than a straight line, so the turn logic sees
 /// each direction and the view window has to scroll both ways.
-pub const PLAY: [u16; 26] = [
+pub const PLAY: [u16; 24] = [
     LEFT, LEFT, DOWN, DOWN, RIGHT, RIGHT, UP, UP, DOWN, LEFT, UP, RIGHT, SPACE, DOWN, DOWN, DOWN,
-    RIGHT, RIGHT, RIGHT, UP, UP, LEFT, DOWN, SPACE, INVENTORY, ESCAPE,
+    RIGHT, RIGHT, RIGHT, UP, UP, LEFT, DOWN, SPACE,
 ];
 
 /// The whole session: boot, then the opening, then play.
@@ -43,6 +62,8 @@ pub fn session() -> impl Iterator<Item = Option<u16>> {
     std::iter::once(None)
         .chain(OPENING.map(Some))
         .chain(PLAY.map(Some))
+        .chain(LOOKING.map(Some))
+        .chain(DOING.map(Some))
 }
 
 /// Keys the game may offer that this script never presses, listed so the gap is

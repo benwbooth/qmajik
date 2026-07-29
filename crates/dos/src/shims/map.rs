@@ -586,10 +586,20 @@ const CREATURE_COLUMN: u32 = 0x2C;
 /// Whether a square is on the map at all.
 const IN_BOUNDS: u32 = 0x0_9854;
 
-/// THINLY CHECKED. The golden script calls this six times and those calls walk
-/// 64 of its 285 instructions, so roughly four fifths of what follows -- most of
-/// the chain walk and every terrain case -- is written from the disassembly and
-/// agreed with nothing. Widening the script is what would fix that.
+/// WITHDRAWN -- wrong, and not installed. See the table: it has no entry.
+///
+/// It over-blocks: the original answers that something is visible where this
+/// answers that it is not. Shipped at 22% coverage with a note saying most of
+/// the chain walk and every terrain case was agreed with nothing, and that is
+/// where the fault is -- widening the golden script to press the looking
+/// commands reached it immediately.
+///
+/// The blocker test, the chain walk and the terrain cases all read correctly
+/// against the disassembly on a second pass, so the fault is subtler than a
+/// misread branch. Somewhere it finds something blocking that the original does
+/// not: the candidates are which table `CELL_BLOCKER` indexes, whether the chain
+/// is entered from `CELL_FLOOR` or somewhere else, and whether a null record
+/// answers a property lookup the same way here as there.
 ///
 /// Original: MAJIK+0x052F8 (0C2D:1128), entered by far call, from 29 sites.
 ///
