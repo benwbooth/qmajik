@@ -36,6 +36,13 @@ const RECORD_STATE: u32 = 0x2D;
 /// The free list, and how many records are on it. Load-image offsets.
 const FREE_LIST: u32 = 0x5_1578;
 const FREE_COUNT: u32 = 0x5_13CE;
+/// The list reclaimed records are moved to, and its count.
+const RECLAIMED_LIST: u32 = 0x5_156E;
+const RECLAIMED_COUNT: u32 = 0x5_1588;
+/// The list whose records may point at a free one, holding it back.
+const HOLDERS: u32 = 0x4_06A1;
+/// Where a holder keeps the record it refers to.
+const HOLDER_TARGET: u32 = 0xE;
 /// The flag value marking a record as free. The original writes it as a bare
 /// number and compares against the same one.
 const FLAG_FREE: u16 = 0x80;
@@ -300,6 +307,81 @@ pub fn free_record_list_abi(m: &mut dyn Machine) {
 
         cursor = next;
         m.write_ref_arg(0, cursor);
+    }
+    m.set_reg(Reg::Ax, 0);
+}
+
+/// Unlink a record from the doubly-linked list whose head is at `head_at`.
+///
+/// The original special-cases the head because a record at the front has no
+/// predecessor to fix up, and takes the general path otherwise -- where it
+/// dereferences the backward link without checking it. A record wrongly in the
+/// middle of a list with no predecessor would therefore write to address zero,
+/// which the port reproduces rather than guarding.
+fn unlink(m: &mut dyn Machine, head_at: u32, record: Ref) {
+    let at = m.bytes_of(record);
+    let next = m.read_ref(at + RECORD_NEXT);
+
+    if m.read_ref(head_at) == record {
+        m.write_ref(head_at, next);
+        if let Some(next) = next.non_null() {
+            m.write_ref(m.bytes_of(next) + RECORD_PREVIOUS, m.null_ref());
+        }
+        return;
+    }
+
+    let previous = m.read_ref(at + RECORD_PREVIOUS);
+    if let Some(next) = next.non_null() {
+        m.write_ref(m.bytes_of(next) + RECORD_PREVIOUS, previous);
+    }
+    m.write_ref(m.bytes_of(previous) + RECORD_NEXT, next);
+}
+
+/// Push a record onto the front of the list whose head is at `head_at`.
+fn push_front(m: &mut dyn Machine, head_at: u32, record: Ref) {
+    let head = m.read_ref(head_at);
+    m.write_ref(m.bytes_of(record) + RECORD_NEXT, head);
+    if let Some(head) = head.non_null() {
+        m.write_ref(m.bytes_of(head) + RECORD_PREVIOUS, record);
+    }
+    m.write_ref(head_at, record);
+}
+
+/// Original: MAJIK+0x34233 (3B8F:0A43), entered by far call, 858 times from 2
+/// sites.
+///
+/// Move every free record that nothing still refers to onto the reclaimed list.
+///
+/// It sweeps the whole free list rather than stopping at the first record it
+/// can take, so one call reclaims all of them. A record is held back if any
+/// record on the holders list points at it -- and the search is by identity,
+/// comparing the stored pointer against the record's own address, so a holder
+/// pointing at a *copy* would not hold the original back.
+///
+/// The two counts move together with the lists, which is what makes them
+/// trustworthy as a measure of how many records are in play.
+pub fn reclaim_free_records_abi(m: &mut dyn Machine) {
+    let mut cursor = m.read_ref(m.image(FREE_LIST));
+
+    while let Some(record) = cursor.non_null() {
+        // Read the successor before unlinking, because unlinking overwrites it.
+        let next = m.read_ref(m.bytes_of(record) + RECORD_NEXT);
+
+        let held = walk(m, m.read_ref(m.image(HOLDERS)))
+            .any(|holder| m.read_ref(m.bytes_of(holder) + HOLDER_TARGET) == record);
+
+        if !held {
+            let free_at = m.image(FREE_LIST);
+            unlink(m, free_at, record);
+            let freed = m.read16(m.image(FREE_COUNT)).wrapping_sub(1);
+            m.write16(m.image(FREE_COUNT), freed);
+
+            let reclaimed_at = m.image(RECLAIMED_LIST);
+            push_front(m, reclaimed_at, record);
+            let reclaimed = m.read16(m.image(RECLAIMED_COUNT)).wrapping_add(1);
+            m.write16(m.image(RECLAIMED_COUNT), reclaimed);
+        }
+        cursor = next;
     }
     m.set_reg(Reg::Ax, 0);
 }
