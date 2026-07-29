@@ -627,3 +627,34 @@ pub fn set_position_kind_abi(m: &mut dyn Machine) {
     }
     m.set_reg(Reg::Ax, 0);
 }
+
+/// Kinds this reset treats specially. A position already marked keeps its mark;
+/// anything else becomes the plain kind.
+const KIND_MARKED: u16 = 2;
+const KIND_PLAIN: u16 = 6;
+
+/// Original: MAJIK+0x0B9B3 (1305:0A63), entered by far call, 1,631 times from
+/// 9 sites.
+///
+/// Empty a position and return it to its plain state, unless it is marked.
+///
+/// The mark survives: a position of the marked kind keeps it, and only its
+/// records are released. Everything else becomes plain. So the mark outlives
+/// whatever was standing on the square, which is what makes it a property of
+/// the map rather than of its occupant.
+pub fn reset_position_abi(m: &mut dyn Machine) {
+    let (row, column) = (m.arg16(0), m.arg16(1));
+
+    if let Some(entry) = entry_at(m, row, column) {
+        let occupied = owner_slot(m, entry).is_some_and(|slot| !m.read_ref(slot).is_null());
+        if occupied {
+            clear_position_records(m, row, column);
+        }
+        if let Some(entry) = entry_at(m, row, column) {
+            if m.read16(entry + crate::map::ENTRY_KIND) != KIND_MARKED {
+                m.write16(entry + crate::map::ENTRY_KIND, KIND_PLAIN);
+            }
+        }
+    }
+    m.set_reg(Reg::Ax, 0);
+}

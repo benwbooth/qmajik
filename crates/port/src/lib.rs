@@ -678,4 +678,13 @@ pub const PORTED: &[PortedFunction] = &[
         returns: Returns::Word,
         pops: 0,
     },
+    PortedFunction {
+        name: "reset_position",
+        image_offset: 0x0_B9B3,
+        far: true,
+        instruction_cost: 63,
+        run: records::reset_position_abi,
+        returns: Returns::Word,
+        pops: 0,
+    },
 ];
