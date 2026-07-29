@@ -384,3 +384,25 @@ pub fn current_table_entry_abi(m: &mut dyn Machine) {
     };
     m.set_ref_result(entry);
 }
+
+/// Two words of the runtime's state, read by their own accessors.
+const STATE_FIRST: u32 = 0x2BD;
+const STATE_SECOND: u32 = 0x2BF;
+
+/// Original: MAJIK+0x0120B (0810:120B), entered by far call, twice from 3
+/// sites.
+///
+/// Read one word of the runtime's state. It answers in AX alone -- the pair of
+/// these looks like it returns a pointer between them, and it does not: the
+/// two words are pushed as separate arguments by the one caller that uses both.
+pub fn read_state_first_abi(m: &mut dyn Machine) {
+    let value = m.read16(m.image(PROGRAM_DATA + STATE_FIRST));
+    m.set_reg(Reg::Ax, value);
+}
+
+/// Original: MAJIK+0x01216 (0810:1216), entered by far call, twice from 3
+/// sites.
+pub fn read_state_second_abi(m: &mut dyn Machine) {
+    let value = m.read16(m.image(PROGRAM_DATA + STATE_SECOND));
+    m.set_reg(Reg::Ax, value);
+}

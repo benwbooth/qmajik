@@ -158,6 +158,14 @@ pub trait Machine {
     /// A reference held in a register pair.
     fn ref_in(&self, segment: Reg, offset: Reg) -> Ref;
 
+    /// A reference so many bytes past another, keeping its spelling.
+    ///
+    /// Unlike [`Machine::ref_at`] this does not renormalise, so a pointer
+    /// derived from an argument comes back in the same terms the caller gave
+    /// it -- which is what the original's pointer arithmetic on the offset
+    /// alone amounts to.
+    fn ref_plus(&self, base: Ref, bytes: u16) -> Ref;
+
     /// A reference spelled the way the original spells it: so many bytes past
     /// the start of the block that begins at `block`, given as a load-image
     /// offset.

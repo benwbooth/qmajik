@@ -103,3 +103,19 @@ pub fn strings_differ_abi(m: &mut dyn Machine) {
     };
     m.set_reg(Reg::Ax, u16::from(differ));
 }
+
+/// Original: MAJIK+0x0025A (0810:025A), entered by near call.
+///
+/// A pointer to a string's terminator.
+///
+/// The original scans with `repne scasb`, which stops one past the byte it
+/// matched, and then steps back -- so the answer points *at* the zero and not
+/// past it. The pointer keeps the caller's own segment rather than being
+/// renormalised, because a caller that subtracts it from the pointer it passed
+/// in is expecting a length and would get nonsense otherwise.
+pub fn string_end_abi(m: &mut dyn Machine) {
+    let start = m.ref_arg(0);
+    let length = length(m, m.bytes_of(start));
+    let end = m.ref_plus(start, length as u16);
+    m.set_ref_result(end);
+}

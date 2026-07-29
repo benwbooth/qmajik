@@ -263,6 +263,10 @@ impl port::Machine for PortView<'_> {
         let linear = linear & 0xF_FFFF;
         pack_ref((linear >> 4) as u16, (linear & 0xF) as u16)
     }
+    fn ref_plus(&self, base: port::Ref, bytes: u16) -> port::Ref {
+        let (segment, offset) = split_ref(base);
+        pack_ref(segment, offset.wrapping_add(bytes))
+    }
     fn ref_within(&self, block: u32, offset: u16) -> port::Ref {
         // The block's image offset names a paragraph boundary; the segment that
         // starts there is what the original loads.
