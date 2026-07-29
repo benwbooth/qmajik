@@ -718,3 +718,63 @@ pub fn position_is_free_abi(m: &mut dyn Machine) {
 
     m.set_reg(Reg::Ax, u16::from(free));
 }
+
+/// Whether anything beneath the position, through either list system, carries
+/// the blocking kind.
+fn blocked_beneath(m: &dyn Machine, entry: u32) -> bool {
+    // The owner list: each record on it has its own contents to search.
+    if m.read16(entry + ENTRY_OWNER_LIST) != 0 {
+        if let Some(slot) = owner_slot(m, entry) {
+            let head = m.read_ref(slot);
+            if walk(m, head).any(|record| {
+                let contents = m.read_ref(m.bytes_of(record) + RECORD_CONTENTS);
+                find_by(m, contents, RECORD_KIND, KIND_BLOCKS_PLACEMENT).is_some()
+            }) {
+                return true;
+            }
+        }
+    }
+
+    // The other list system, searched directly rather than per record.
+    let list = m.read16(entry + ENTRY_LIST);
+    if list == 0 {
+        return false;
+    }
+    let Some(lists) = m.read_pointer(m.image(RECORD_LISTS)) else {
+        return false;
+    };
+    let head = m.read_ref(lists + u32::from(list.wrapping_mul(RECORD_LIST_STRIDE)));
+    if head.is_null() {
+        return false;
+    }
+    find_by(m, head, RECORD_KIND, KIND_BLOCKS_PLACEMENT).is_some()
+}
+
+/// Original: MAJIK+0x0CC06 (1305:1CB6), entered by far call, 1,104 times from
+/// 4 sites.
+///
+/// Whether a position is clear of anything that blocks.
+///
+/// The same question as [`position_is_free_abi`] asked of both list systems
+/// rather than one, and without the reserved-entry test. The two are not
+/// redundant: a reserved position is refused by that one and admitted by this,
+/// so the pair distinguishes "nothing is in the way" from "nothing is in the
+/// way and nobody has claimed it".
+pub fn position_has_no_blocker_abi(m: &mut dyn Machine) {
+    let (row, column) = (signed(m.arg16(0)), signed(m.arg16(1)));
+
+    let clear = (|| {
+        if !(1..=LAST_ROW).contains(&row) || !(1..=LAST_COLUMN).contains(&column) {
+            return false;
+        }
+        let Some(entry) = entry_at(m, row as u16, column as u16) else {
+            return false;
+        };
+        if KINDS_BLOCKING_PLACEMENT.contains(&m.read16(entry + crate::map::ENTRY_KIND)) {
+            return false;
+        }
+        !blocked_beneath(m, entry)
+    })();
+
+    m.set_reg(Reg::Ax, u16::from(clear));
+}

@@ -696,4 +696,13 @@ pub const PORTED: &[PortedFunction] = &[
         returns: Returns::Word,
         pops: 0,
     },
+    PortedFunction {
+        name: "position_has_no_blocker",
+        image_offset: 0x0_CC06,
+        far: true,
+        instruction_cost: 74,
+        run: records::position_has_no_blocker_abi,
+        returns: Returns::Word,
+        pops: 0,
+    },
 ];
