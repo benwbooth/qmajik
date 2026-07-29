@@ -57,8 +57,10 @@ mod tests {
     }
 }
 
-/// The largest value the clamp below allows through.
+/// The largest value each clamp allows through. Both are one below a round
+/// number, so neither can reach the total it is a fraction of.
 const LARGEST_PERCENTAGE: i16 = 99;
+const LARGEST_LEVEL_STEP: i16 = 49;
 
 /// Original: MAJIK+0x20B97 (25F8:2D17), entered by far call, 4 times from 3
 /// sites.
@@ -94,4 +96,13 @@ mod clamp_tests {
         assert_eq!(clamp_percentage(i16::MIN), 0);
         assert_eq!(clamp_percentage(0), 0);
     }
+}
+
+/// Original: MAJIK+0x20BC4 (25F8:2D44), entered by far call, 4 times from 5
+/// sites.
+///
+/// The same clamp against a different ceiling, one below fifty.
+pub fn clamp_to_fifty_abi(m: &mut dyn Machine) {
+    let clamped = signed(m.arg16(0)).clamp(0, LARGEST_LEVEL_STEP);
+    m.set_reg(Reg::Ax, clamped as u16);
 }

@@ -15,6 +15,28 @@ fn length(m: &dyn Machine, at: u32) -> u32 {
     n
 }
 
+/// Original: MAJIK+0x1D058 (23CC:1498), entered by far call, from 61 sites.
+///
+/// `strcpy`. Copies the source over the destination, terminator included.
+///
+/// Like [`concatenate_abi`] it takes no length and checks nothing, so the
+/// destination must already be large enough. Both arguments are left advanced
+/// to their terminators.
+pub fn copy_string_abi(m: &mut dyn Machine) {
+    if let (Some(destination), Some(source)) = (m.pointer_arg(0), m.pointer_arg(2)) {
+        let copied = length(m, source);
+        for i in 0..copied {
+            let byte = m.read8(source + i);
+            m.write8(destination + i, byte);
+        }
+        m.write8(destination + copied, 0);
+
+        m.advance_pointer_arg(0, copied);
+        m.advance_pointer_arg(2, copied);
+    }
+    m.set_reg(Reg::Ax, 0);
+}
+
 /// Original: MAJIK+0x1D08A (23CC:14CA), entered by far call, from 65 sites --
 /// the most called-from function in the program after the record search.
 ///

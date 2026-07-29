@@ -465,3 +465,21 @@ pub fn prepare_record_abi(m: &mut dyn Machine) {
     m.write_ref(at + RECORD_PREVIOUS, m.null_ref());
     m.set_reg(Reg::Ax, 0);
 }
+
+/// Original: MAJIK+0x06923 (0C2D:2753), entered by far call, 3 times.
+///
+/// Put a record on the front of the holders list -- the list the reclaimers
+/// consult before taking a record back.
+///
+/// A null record is declined rather than linked, which is the only one of these
+/// list functions that checks. So a record reaches the holders list only if it
+/// exists, while the others will happily link nothing.
+pub fn hold_record_abi(m: &mut dyn Machine) {
+    let record = m.ref_arg(0);
+    if let Some(record) = record.non_null() {
+        let holders = m.image(HOLDERS);
+        m.write_ref(m.bytes_of(record) + RECORD_PREVIOUS, m.null_ref());
+        push_front(m, holders, record);
+    }
+    m.set_reg(Reg::Ax, 0);
+}
