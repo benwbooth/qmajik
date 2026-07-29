@@ -506,4 +506,13 @@ pub const PORTED: &[PortedFunction] = &[
         returns: Returns::Word,
         pops: 0,
     },
+    PortedFunction {
+        name: "clear_bytes",
+        image_offset: 0x0_D5D1,
+        far: true,
+        instruction_cost: 255,
+        run: tables::clear_bytes_abi,
+        returns: Returns::Word,
+        pops: 0,
+    },
 ];

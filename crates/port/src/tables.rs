@@ -237,3 +237,22 @@ pub fn count_kind_entries_within_rank_abi(m: &mut dyn Machine) {
     };
     m.set_reg(Reg::Ax, counted);
 }
+
+/// Original: MAJIK+0x0D5D1 (1511:05C1), entered by far call, 31 times from 6
+/// sites.
+///
+/// Clear a run of bytes.
+///
+/// The count is signed and tested before the first write, so a count of zero or
+/// less clears nothing rather than wrapping into a very long run. The caller's
+/// pointer is left past the end of what was cleared.
+pub fn clear_bytes_abi(m: &mut dyn Machine) {
+    let count = signed(m.arg16(2));
+    if let Some(at) = m.pointer_arg(0) {
+        for i in 0..count.max(0) {
+            m.write8(at + i as u32, 0);
+        }
+    }
+    m.advance_pointer_arg(0, count.max(0) as u32);
+    m.set_reg(Reg::Ax, 0);
+}
