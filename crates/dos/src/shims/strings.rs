@@ -222,6 +222,22 @@ const DRAW_STRING_AT: u32 = 0x0_20D0;
 const DRAW_STRING: u32 = 0x0_217D;
 const MOVE_TO: u32 = 0x0_11C6;
 
+/// KNOWN WRONG, still installed -- removing it makes the screen worse, so the
+/// port set has come to depend on it. See analysis/bottlenecks.md.
+///
+/// `move_to` at `0x11C6` reads `[bp + 8]`, a *second* argument, and this passes
+/// one. The original does not pass two either: the call before it pushes three
+/// words and pops only two, leaving one on the stack on purpose, and that
+/// leftover *is* the second argument. The asymmetry that was dismissed here as
+/// not surviving the port is load-bearing -- it is how an argument gets from one
+/// call to the next without being pushed twice.
+///
+/// Fixing it means passing both words explicitly, which needs working out what
+/// the leftover actually holds: it is the third argument of the `0x217D` call,
+/// the pen's vertical position. Not changed here because this port is currently
+/// holding the text rendering up and a wrong change would be worse than a known
+/// one.
+///
 /// Original: MAJIK+0x0175F (0810:175F), entered by far call.
 ///
 /// Draw a string where the pen is, then move the pen past it, so that the next
