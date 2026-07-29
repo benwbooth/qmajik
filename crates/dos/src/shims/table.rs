@@ -1427,4 +1427,13 @@ pub const PORTED: &[PortedFunction] = &[
         returns: Returns::Regs(&[]),
         pops: 0,
     },
+    PortedFunction {
+        name: "draw_image_run",
+        image_offset: 0x0_774E,
+        far: true,
+        instruction_cost: 100,
+        run: video::draw_image_run_abi,
+        returns: Returns::Word,
+        pops: 0,
+    },
 ];

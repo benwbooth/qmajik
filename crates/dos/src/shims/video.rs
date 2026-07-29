@@ -455,7 +455,16 @@ pub fn draw_clipped_image_abi(m: &mut dyn Machine) {
     let (x, y) = (m.arg16(0), m.arg16(1));
     let header = m.ref_arg(2);
     let flags = m.arg16(4);
+    draw_clipped_image_at(m, x, y, header, flags);
+}
 
+pub fn draw_clipped_image_at(
+    m: &mut dyn Machine,
+    x: u16,
+    y: u16,
+    header: crate::shims::machine::Ref,
+    flags: u16,
+) {
     let at = m.bytes_of(header);
     let width = m.read16(at + IMAGE_WIDTH);
     let full_height = m.read16(at + IMAGE_HEIGHT);
@@ -587,4 +596,59 @@ pub fn install_palette_abi(m: &mut dyn Machine) {
     let stepped = m.ref_plus(buffer, 1);
     m.set_buffer(stepped);
     crate::shims::driver::dispatch_values(m, 0x1C, &[]);
+}
+
+/// The presentation state, as load-image offsets.
+const RUN_LIMIT: u32 = 0x5_22EB;
+const RUN_HEIGHT_SOURCE: u32 = 0x5_22E9;
+const RUN_COLUMN_STEP: u32 = 0x5_22CB;
+const RUN_SPACING: u32 = 0x5_22D3;
+/// The image drawn repeatedly, and the height the map is allowed.
+const RUN_IMAGE: u32 = 0x4_0670;
+const MAP_HEIGHT_LIMIT: u32 = 0x4_057E;
+
+/// The value the limit is stretched from, and to. Two bare numbers in the
+/// original, and the stretch happens only when they match exactly.
+const NARROW_LIMIT: u16 = 0x35;
+const WIDE_LIMIT: u16 = 0x3E;
+/// The offset added after halving, before scaling.
+const RUN_ROW_OFFSET: u16 = 5;
+
+/// Original: MAJIK+0x0774E (0F5E:026E), entered by far call, 9 times from 7
+/// sites.
+///
+/// Draw a run of the same image across the screen.
+///
+/// The run's length is stretched -- from one particular value to another -- but
+/// only when the map is *not* taller than the column asked for and the stored
+/// limit is exactly the narrow one. Two conditions and an equality rather than
+/// a range, so the stretch is a special case for one configuration and not a
+/// general rule.
+///
+/// The step between images is the same number that offsets the first one, so
+/// the run is evenly spaced from the left edge rather than centred.
+pub fn draw_image_run_abi(m: &mut dyn Machine) {
+    let (column, row) = (m.arg16(0), m.arg16(1));
+
+    let mut limit = m.read16(m.image(RUN_LIMIT));
+    if m.read16(m.image(MAP_HEIGHT_LIMIT)) as i16 <= column as i16 && limit == NARROW_LIMIT {
+        limit = WIDE_LIMIT;
+    }
+
+    let halved = (m.read16(m.image(RUN_HEIGHT_SOURCE)) as i16 / 2) as u16;
+    let y = halved.wrapping_add(RUN_ROW_OFFSET).wrapping_mul(row);
+    let spacing = m.read16(m.image(RUN_SPACING));
+    let start = m
+        .read16(m.image(RUN_COLUMN_STEP))
+        .wrapping_mul(column)
+        .wrapping_add(spacing);
+    let picture = m.read_ref(m.image(RUN_IMAGE));
+
+    let mut drawn: u16 = 0;
+    while (column.wrapping_mul(2).wrapping_add(drawn) as i16) < limit as i16 {
+        let x = start.wrapping_add(spacing.wrapping_mul(drawn));
+        draw_clipped_image_at(m, x, y, picture, 0);
+        drawn = drawn.wrapping_add(1);
+    }
+    m.set_reg(Reg::Ax, 0);
 }
