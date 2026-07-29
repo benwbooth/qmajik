@@ -13,11 +13,17 @@ try:
 except Exception:
     calls = {}
 
+# Anything whose callees are all ported is portable now, not just leaves: the
+# wavefront moves up the call graph as the layer below it lands.
 leaves = [f for f in cg["functions"]
-          if f["leaf"] and f["walked_cleanly"] and f["image_offset"] not in ported]
-leaves.sort(key=lambda f: (f["instructions"], -calls.get(f["image_offset"], 0)))
+          if f["walked_cleanly"] and f["image_offset"] not in ported
+          and all(c in ported for c in f["callees"])
+          and not f["indirect_sites"]]
+# Hottest first: dynamic weight is what removing the interpreter actually needs.
+leaves.sort(key=lambda f: -calls.get(f["image_offset"], 0) * f["instructions"])
 n = int(sys.argv[1]) if len(sys.argv) > 1 else 20
-print(f"{len(leaves)} unported clean leaves; {sum(f['instructions'] for f in leaves)} instructions")
+print(f"{len(leaves)} portable now (all callees ported); "
+      f"{sum(f['instructions'] for f in leaves)} instructions")
 print(" ".join(hex(f["image_offset"]) for f in leaves[:n]))
 for f in leaves[:n]:
     print(f"  {f['image_offset']:#07x}  {f['instructions']:>4} instrs  "

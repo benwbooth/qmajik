@@ -98,12 +98,23 @@ pub fn next_random(seed: u32) -> (u32, u16) {
     (seed, ((seed >> 16) & 0x7FFF) as u16)
 }
 
-pub fn next_random_abi(m: &mut dyn Machine) {
+/// Advance the stored seed and hand back the next value.
+///
+/// Anything that wants a random number goes through here, so that the seed is
+/// advanced exactly once per draw however the caller reached it. The game seeds
+/// itself from the clock and then depends on the sequence, so an extra or
+/// missing draw does not merely change a number -- it changes the dungeon.
+pub fn draw_random(m: &mut dyn Machine) -> (u32, u16) {
     let at = m.image(RANDOM_SEED);
     let seed = u32::from(m.read16(at)) | (u32::from(m.read16(at + 2)) << 16);
     let (next, value) = next_random(seed);
     m.write16(at, next as u16);
     m.write16(at + 2, (next >> 16) as u16);
+    (next, value)
+}
+
+pub fn next_random_abi(m: &mut dyn Machine) {
+    let (next, value) = draw_random(m);
     m.set_reg(Reg::Ax, value);
     m.set_reg(Reg::Dx, (next >> 16) as u16);
 }

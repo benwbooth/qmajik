@@ -52,6 +52,11 @@ fn main() {
     ];
 
     let mut checked: BTreeMap<&'static str, usize> = BTreeMap::new();
+    // What each original actually costs, measured. A port is charged this so
+    // the machine's clock stays honest, and the clock is not cosmetic: the game
+    // seeds its generator from it, so a port charged too little does not merely
+    // finish early, it changes what gets generated.
+    let mut measured: BTreeMap<&'static str, u64> = BTreeMap::new();
     let mut diverged: Vec<dos::hooks::Comparison> = Vec::new();
     let budget_per_step = 1_000_000u64;
 
@@ -65,6 +70,7 @@ fn main() {
             if let Some(hook) = machine.hook_here() {
                 let comparison = machine.shadow_call(&hook);
                 *checked.entry(comparison.name).or_default() += 1;
+                *measured.entry(comparison.name).or_default() += comparison.original_instructions;
                 if !comparison.agreed() && diverged.len() < 20 {
                     diverged.push(comparison);
                 }
@@ -81,8 +87,32 @@ fn main() {
     }
 
     println!("\ncalls checked, both ways, on real gameplay:");
+    println!(
+        "  {:<24} {:>8} {:>9} {:>9}",
+        "function", "calls", "declared", "measured"
+    );
+    let mut miscosted = Vec::new();
     for (name, count) in &checked {
-        println!("  {name:<16} {count}");
+        let declared = port::PORTED
+            .iter()
+            .find(|f| f.name == *name)
+            .map(|f| f.instruction_cost)
+            .unwrap_or(0);
+        let average = measured.get(name).copied().unwrap_or(0) / *count as u64;
+        let flag = if average.abs_diff(declared) * 5 > average.max(1) {
+            miscosted.push((*name, declared, average));
+            "  <-- declared cost is wrong"
+        } else {
+            ""
+        };
+        println!("  {name:<24} {count:>8} {declared:>9} {average:>9}{flag}");
+    }
+    if !miscosted.is_empty() {
+        println!(
+            "\n{} port(s) charge the clock the wrong amount. A port that replaces a call \
+             chain has to be charged for the whole chain, not just its own body.",
+            miscosted.len()
+        );
     }
 
     if diverged.is_empty() {

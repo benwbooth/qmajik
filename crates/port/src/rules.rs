@@ -1,0 +1,58 @@
+//! The game's own rules.
+
+use crate::machine::{signed, Machine, Reg};
+use crate::turbo_c::draw_random;
+
+/// Original: MAJIK+0x07A53 (0F5E:0573), entered by far call, called from 127
+/// sites -- more than anything else in the binary.
+///
+/// Roll a die with the given number of faces, numbered from one.
+///
+/// Two details matter more than the arithmetic. A roll of zero faces answers
+/// one *without drawing*, so a caller that asks for an impossible die does not
+/// disturb the sequence every other roll depends on. And the original widens
+/// both the draw and the face count to 32 bits before taking the remainder,
+/// which is why it reaches for the long-remainder helper rather than the
+/// hardware divide -- the widening is signed, so a negative face count gives a
+/// negative remainder and a roll at or below zero.
+pub fn roll_die(draw: i16, faces: i16) -> i16 {
+    if faces == 0 {
+        return 1;
+    }
+    (i32::from(draw) % i32::from(faces)) as i16 + 1
+}
+
+pub fn roll_die_abi(m: &mut dyn Machine) {
+    let faces = signed(m.arg16(0));
+    if faces == 0 {
+        // Deliberately before the draw: the original returns here without
+        // touching the generator.
+        m.set_reg(Reg::Ax, 1);
+        return;
+    }
+    let (_, drawn) = draw_random(m);
+    m.set_reg(Reg::Ax, roll_die(signed(drawn), faces) as u16);
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_roll_is_one_based_and_never_exceeds_its_faces() {
+        for draw in [0, 1, 2, 32_766, 32_767] {
+            let roll = roll_die(draw, 6);
+            assert!((1..=6).contains(&roll), "draw {draw} gave {roll}");
+        }
+    }
+
+    #[test]
+    fn zero_faces_answers_one() {
+        assert_eq!(roll_die(12_345, 0), 1);
+    }
+
+    #[test]
+    fn a_single_face_always_answers_one() {
+        assert_eq!(roll_die(31_337, 1), 1);
+    }
+}

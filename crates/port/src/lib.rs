@@ -15,6 +15,7 @@ pub mod bgi;
 pub mod machine;
 pub mod map;
 pub mod records;
+pub mod rules;
 pub mod speaker;
 pub mod turbo_c;
 pub mod video;
@@ -58,6 +59,11 @@ pub struct PortedFunction {
     /// returns and where any stack arguments sit.
     pub far: bool,
     /// Instructions the original consumes, measured by running it.
+    ///
+    /// Measured, not counted from the listing: a port that replaces a call
+    /// chain is charged for the whole chain, since the calls inside it no
+    /// longer happen. `--example shadow` reports declared against measured and
+    /// says which are wrong.
     ///
     /// The machine measures time in instructions, and the game seeds its
     /// random number generator from that clock, so a port that runs instantly
@@ -133,7 +139,7 @@ pub const PORTED: &[PortedFunction] = &[
         name: "text_baseline_offset",
         image_offset: 0x0_395B,
         far: false,
-        instruction_cost: 14,
+        instruction_cost: 6,
         run: bgi::text_baseline_offset_abi,
         returns: Returns::Regs(&[Reg::Ax, Reg::Bx]),
         pops: 0,
@@ -142,7 +148,7 @@ pub const PORTED: &[PortedFunction] = &[
         name: "text_horizontal_offset",
         image_offset: 0x0_3982,
         far: false,
-        instruction_cost: 13,
+        instruction_cost: 6,
         run: bgi::text_horizontal_offset_abi,
         returns: Returns::Regs(&[Reg::Ax, Reg::Bx]),
         pops: 0,
@@ -341,7 +347,7 @@ pub const PORTED: &[PortedFunction] = &[
         name: "difficulty_at_position",
         image_offset: 0x2_3760,
         far: true,
-        instruction_cost: 40,
+        instruction_cost: 53,
         run: records::difficulty_at_position_abi,
         returns: Returns::Word,
         pops: 0,
@@ -350,8 +356,17 @@ pub const PORTED: &[PortedFunction] = &[
         name: "matching_cell_near_step",
         image_offset: 0x0_C5B3,
         far: true,
-        instruction_cost: 90,
+        instruction_cost: 173,
         run: map::matching_cell_near_step_abi,
+        returns: Returns::Word,
+        pops: 0,
+    },
+    PortedFunction {
+        name: "roll_die",
+        image_offset: 0x0_7A53,
+        far: true,
+        instruction_cost: 82,
+        run: rules::roll_die_abi,
         returns: Returns::Word,
         pops: 0,
     },
