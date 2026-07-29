@@ -190,3 +190,30 @@ pub fn read_time_abi(m: &mut dyn Machine) {
     m.write16(at, (u16::from(hour) << 8) | u16::from(minute));
     m.write16(at + 2, (u16::from(second) << 8) | u16::from(hundredths));
 }
+
+/// The interrupts whose handlers are saved, and where each is put. All four are
+/// processor faults -- divide error, overflow, bounds, invalid opcode -- which
+/// is what makes this a save of the *fault* handlers and not of anything the
+/// program uses deliberately.
+const SAVED_FAULTS: [(u8, u32); 4] = [(0, 0x5B), (4, 0x5F), (5, 0x63), (6, 0x67)];
+
+/// Where this program's own divide-error handler sits, as a load-image offset.
+const DIVIDE_HANDLER: u16 = 0x11B;
+
+/// Original: MAJIK+0x00125 (0810:0125), entered by near call.
+///
+/// Save the fault handlers and take over the divide error.
+///
+/// All four are saved but only the divide error is replaced, so the other three
+/// are kept to be put back rather than because anything intends to change them.
+/// A divide by zero in this program therefore reaches its own handler while an
+/// overflow still reaches the operating system's.
+pub fn install_fault_handler_abi(m: &mut dyn Machine) {
+    let base = m.data();
+    for (vector, slot) in SAVED_FAULTS {
+        let handler = m.dos_vector(vector);
+        m.write_ref(base + slot, handler);
+    }
+    let own = m.ref_within(0, DIVIDE_HANDLER);
+    m.dos_set_vector(0, own);
+}

@@ -1033,4 +1033,13 @@ pub const PORTED: &[PortedFunction] = &[
         returns: Returns::Regs(&[]),
         pops: 0,
     },
+    PortedFunction {
+        name: "install_fault_handler",
+        image_offset: 0x0_0125,
+        far: false,
+        instruction_cost: 24,
+        run: dos::install_fault_handler_abi,
+        returns: Returns::Regs(&[]),
+        pops: 0,
+    },
 ];
