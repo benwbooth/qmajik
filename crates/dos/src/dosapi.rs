@@ -25,6 +25,7 @@ pub const ERR_FILE_NOT_FOUND: u16 = 0x02;
 pub const ERR_INVALID_HANDLE: u16 = 0x06;
 pub const ERR_INSUFFICIENT_MEMORY: u16 = 0x08;
 
+#[derive(Clone)]
 pub struct OpenFile {
     pub name: String,
     pub data: Vec<u8>,
@@ -45,6 +46,14 @@ impl Block {
     }
 }
 
+/// Cloneable so the shadow-differential check can rewind it.
+///
+/// Rolling back memory is not enough: closing a handle or allocating a block
+/// changes state that lives here rather than in RAM, so running the original
+/// and then the port over "the same" state would hand the port a machine the
+/// original had already altered. That is not hypothetical -- it made a ported
+/// close fail with "invalid handle" against an original that succeeded.
+#[derive(Clone)]
 pub struct Dos {
     /// Directory the game's data files are read from.
     pub root: PathBuf,
@@ -282,6 +291,7 @@ pub fn read_cstr(ram: &[u8], at: u32, limit: usize) -> String {
 /// The game seeds its random number generator from the time, so this value
 /// decides the entire shape of a run. It is fixed rather than read from the
 /// host precisely so that a recorded run replays identically.
+#[derive(Clone)]
 pub struct Clock {
     pub hour: u8,
     pub minute: u8,

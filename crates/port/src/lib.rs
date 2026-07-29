@@ -12,6 +12,7 @@
 //! any of this.
 
 pub mod bgi;
+pub mod dos;
 pub mod machine;
 pub mod map;
 pub mod records;
@@ -730,6 +731,24 @@ pub const PORTED: &[PortedFunction] = &[
         instruction_cost: 9,
         run: bgi::offset_second_by_viewport_abi,
         returns: Returns::Regs(&[Reg::Ax, Reg::Bx, Reg::Cx, Reg::Dx]),
+        pops: 0,
+    },
+    PortedFunction {
+        name: "write_standard_error",
+        image_offset: 0x0_01A2,
+        far: false,
+        instruction_cost: 4,
+        run: dos::write_standard_error_abi,
+        returns: Returns::Word,
+        pops: 0,
+    },
+    PortedFunction {
+        name: "close_data_file",
+        image_offset: 0x0_02B3,
+        far: false,
+        instruction_cost: 4,
+        run: dos::close_data_file_abi,
+        returns: Returns::Word,
         pops: 0,
     },
 ];

@@ -151,6 +151,18 @@ pub trait Machine {
     /// A reference held in a register pair.
     fn ref_in(&self, segment: Reg, offset: Reg) -> Ref;
 
+    /// Write `count` bytes starting at `from` to an open handle.
+    ///
+    /// Named for the operation rather than for the interrupt that performs it.
+    /// That matters beyond taste: when the interpreter goes, these become real
+    /// file and console writes, and a port that had said "interrupt 33,
+    /// function 64" would have to be rewritten where one that says "write" does
+    /// not. Handles one and two are the console.
+    fn dos_write(&mut self, handle: u16, from: u32, count: u16);
+
+    /// Close an open handle.
+    fn dos_close(&mut self, handle: u16);
+
     /// Read a hardware port. The speaker and the timer are reached this way and
     /// nowhere else, so a port that drives them has to be able to say so.
     fn port_in(&mut self, port: u16) -> u8;

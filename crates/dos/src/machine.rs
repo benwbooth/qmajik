@@ -342,6 +342,64 @@ impl Machine {
     ///
     /// Used when a ported function stands in for the original: no instructions
     /// were interpreted, but the same amount of emulated time passed.
+    /// Write bytes to a handle. Answers the count written, or an error code.
+    ///
+    /// Deliberately separate from *delivering* that answer. An interrupt
+    /// reports failure by setting the carry in the flags word the `INT`
+    /// instruction stacked; a ported function reaching the same operation has
+    /// no such frame, and writing to where one would be corrupts its caller's
+    /// stack -- which is exactly what happened the first time this was shared.
+    pub fn perform_write(&mut self, handle: u16, from: u32, count: u16) -> Result<u16, u16> {
+        let end = (from as usize + count as usize).min(self.mem.ram.len());
+        let bytes: Vec<u8> = self.mem.ram[from as usize..end].to_vec();
+
+        // Handles one and two are the console, which cannot fail.
+        if handle == 1 || handle == 2 {
+            self.dos.console.extend_from_slice(&bytes);
+            return Ok(bytes.len() as u16);
+        }
+        let file = self.dos.file_mut(handle)?;
+        let at = file.position;
+        if file.data.len() < at + bytes.len() {
+            file.data.resize(at + bytes.len(), 0);
+        }
+        file.data[at..at + bytes.len()].copy_from_slice(&bytes);
+        file.position += bytes.len();
+        Ok(bytes.len() as u16)
+    }
+
+    /// Deliver a DOS answer the way a *called function* does: carry in the
+    /// live flags, not in a stacked frame.
+    fn set_direct_result(&mut self, outcome: Result<u16, u16>) {
+        match outcome {
+            Ok(value) => {
+                self.cpu.flags &= !x86::CF;
+                self.set_ax(value);
+            }
+            Err(code) => {
+                self.cpu.flags |= x86::CF;
+                self.set_ax(code);
+            }
+        }
+    }
+
+    pub fn dos_write(&mut self, handle: u16, from: u32, count: u16) {
+        let outcome = self.perform_write(handle, from, count);
+        self.set_direct_result(outcome);
+    }
+
+    /// Close a handle. On success DOS leaves AX as it found it, so this does
+    /// too -- the caller sees whatever the request left there.
+    pub fn dos_close(&mut self, handle: u16) {
+        match self.dos.close(handle) {
+            Ok(()) => self.cpu.flags &= !x86::CF,
+            Err(code) => {
+                self.cpu.flags |= x86::CF;
+                self.set_ax(code);
+            }
+        }
+    }
+
     fn advance_clock(&mut self, instructions: u64) {
         for _ in 0..instructions {
             self.instructions += 1;
@@ -960,29 +1018,14 @@ impl Machine {
             // Write CX bytes from DS:DX. Handles 1 and 2 are the console.
             0x40 => {
                 let handle = self.cpu.gpr[x86_reg::BX];
-                let count = self.cpu.gpr[x86_reg::CX] as usize;
+                let count = self.cpu.gpr[x86_reg::CX];
                 let from = x86::linear(self.cpu.seg[x86_seg::DS], self.cpu.gpr[x86_reg::DX]);
-                let bytes: Vec<u8> = self.mem.ram
-                    [from as usize..(from as usize + count).min(self.mem.ram.len())]
-                    .to_vec();
-                if handle == 1 || handle == 2 {
-                    self.dos.console.extend_from_slice(&bytes);
-                    self.set_ax(bytes.len() as u16);
-                    self.set_result(Ok(()));
-                } else {
-                    match self.dos.file_mut(handle) {
-                        Ok(file) => {
-                            let at = file.position;
-                            if file.data.len() < at + bytes.len() {
-                                file.data.resize(at + bytes.len(), 0);
-                            }
-                            file.data[at..at + bytes.len()].copy_from_slice(&bytes);
-                            file.position += bytes.len();
-                            self.set_ax(bytes.len() as u16);
-                            self.set_result(Ok(()));
-                        }
-                        Err(code) => self.set_result(Err(code)),
+                match self.perform_write(handle, from, count) {
+                    Ok(written) => {
+                        self.set_ax(written);
+                        self.set_result(Ok(()));
                     }
+                    Err(code) => self.set_result(Err(code)),
                 }
             }
 

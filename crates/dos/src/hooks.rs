@@ -235,6 +235,13 @@ impl port::Machine for PortView<'_> {
         )
     }
 
+    fn dos_write(&mut self, handle: u16, from: u32, count: u16) {
+        self.machine.dos_write(handle, from, count);
+    }
+    fn dos_close(&mut self, handle: u16) {
+        self.machine.dos_close(handle);
+    }
+
     fn port_in(&mut self, port: u16) -> u8 {
         use x86::Bus;
         self.machine.mem.in8(port)
@@ -382,6 +389,11 @@ impl Machine {
         // the very function being checked.
         let was_running_original = self.running_original;
         self.running_original = true;
+        // Rewinding memory is not enough on its own: a call that closes a
+        // handle or allocates a block changes state that does not live in RAM,
+        // and the port would then run against a machine the original had
+        // already altered rather than against the same starting state.
+        let dos_before = self.dos.clone();
         let before = self.instructions;
         self.mem.begin_journal();
         let returned = self.run_original_to_return(hook.function.far, hook.function.pops, 200_000);
@@ -403,6 +415,7 @@ impl Machine {
 
         // Rewind and hand the same state to the port.
         self.mem.rollback(&original_writes);
+        self.dos = dos_before;
         self.cpu = entry_cpu;
         self.mem.begin_journal();
         self.run_port(hook);
