@@ -272,27 +272,30 @@ fn call_at(m: &mut dyn Machine, at: u32, arguments: &[u16]) -> u16 {
 /// hands it. The writer lives six bytes into this function's own code segment,
 /// which is what `push cs; push 6` names -- so it is addressed as an offset
 /// within the paragraph the function starts in, not as a load-image offset.
-const FORMATTER: u32 = 0x3_DFC1;
+///
+/// The formatter must be entered with its *true* segment split, not a
+/// normalised one. It dispatches on the format character through a table of
+/// offsets fixed at link time, and an indirect near jump takes such an offset
+/// within whatever CS is current -- rebase the segment and every entry lands
+/// thousands of bytes wide of the code it names. That is what produced "%s"
+/// copied literally: the dispatch jumped into the weeds and what it hit there
+/// happened to copy. Relative jumps and calls survive rebasing; jump tables do
+/// not, and a formatter is made of jump tables.
+const FORMATTER_BLOCK: u32 = 0x3_DF80;
+const FORMATTER_OFFSET: u16 = 0x41;
 const WRITER_BLOCK: u32 = 0x3_F4A0;
 const WRITER_OFFSET: u16 = 6;
 /// Where the varargs begin: past the destination and the format, both of which
 /// are far pointers.
 const FIRST_VARARG: u16 = 4;
 
-/// WITHDRAWN -- wrong, and not installed. See the table: it has no entry.
-///
-/// Two things here are wrong and the harness caught both. The formatter *does*
-/// remove the arguments -- the port's stack pointer ends sixteen bytes low, so
-/// [`Machine::call_leaving_arguments`] is the wrong call for it and the missing
-/// `add sp` must be accounted for some other way. And whatever is handed to it
-/// as a writer is not right: the original produced "vga" where this produced
-/// "%s", so the format string was copied out rather than formatted, and the
-/// port returned into nowhere.
-///
-/// It also stopped the session dead -- 267 compared calls against 25,500 --
-/// which is what a wrong printf does to a program. Left here because the decode
-/// of the argument list is sound and worth keeping; the two mistakes are in how
-/// it is called, not in what it passes.
+/// Withdrawn once, and both counts against it were artifacts of a harness
+/// fault since fixed. `call_far` then detected return by the stack pointer
+/// settling, which cut the formatter off mid-run -- that is where "%s" instead
+/// of "vga" came from, and where the sixteen-byte stack discrepancy came from.
+/// The original's own epilogue has no `mov sp, bp`, so the formatter *must*
+/// remove the eight words itself, and [`Machine::call_leaving_arguments`] is
+/// exactly right now that return is detected by address.
 ///
 /// Original: MAJIK+0x3F4E3 (475A:0043), entered by far call, from 40 sites.
 ///
@@ -323,7 +326,7 @@ pub fn format_into_string_abi(m: &mut dyn Machine) {
     let format_high = m.arg16(3);
     let writer = m.ref_within(WRITER_BLOCK, WRITER_OFFSET);
 
-    let target = m.ref_at(m.image(FORMATTER));
+    let target = m.ref_within(FORMATTER_BLOCK, FORMATTER_OFFSET);
     m.call_leaving_arguments(
         target,
         &[

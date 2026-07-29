@@ -1697,4 +1697,13 @@ pub const PORTED: &[PortedFunction] = &[
         returns: Returns::Word,
         pops: 0,
     },
+    PortedFunction {
+        name: "format_into_string",
+        image_offset: 0x3_F4E3,
+        far: true,
+        instruction_cost: 355,
+        run: strings::format_into_string_abi,
+        returns: Returns::Word,
+        pops: 0,
+    },
 ];
