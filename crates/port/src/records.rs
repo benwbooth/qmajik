@@ -565,23 +565,64 @@ const ENTRY_OWNER_LIST: u32 = 0;
 /// sub-lists -- and then *both* the table slot and the entry's index are
 /// cleared. Clearing only one of them would leave the other naming records that
 /// have gone back to the free list.
+/// Where a grid entry lives, as a linear address.
+fn entry_at(m: &dyn Machine, row: u16, column: u16) -> Option<u32> {
+    let grid = m.read_pointer(m.image(crate::map::GRID_POINTER))?;
+    Some(
+        grid + u32::from(row.wrapping_mul(crate::map::ROW_STRIDE))
+            + u32::from(column) * crate::map::ENTRY_STRIDE,
+    )
+}
+
+/// The slot in the owner table a grid entry names, if it names one.
+fn owner_slot(m: &dyn Machine, entry: u32) -> Option<u32> {
+    let list = m.read16(entry + ENTRY_OWNER_LIST);
+    let lists = m.read_pointer(m.image(OWNER_LISTS))?;
+    Some(lists + u32::from(list.wrapping_mul(OWNER_LIST_STRIDE)))
+}
+
+fn clear_position_records(m: &mut dyn Machine, row: u16, column: u16) {
+    let Some(entry) = entry_at(m, row, column) else {
+        return;
+    };
+    if m.read16(entry + ENTRY_OWNER_LIST) == 0 {
+        return;
+    }
+    if let Some(slot) = owner_slot(m, entry) {
+        let head = m.read_ref(slot);
+        release_from(m, &OWNER_RELEASE, head, None);
+        m.write_ref(slot, m.null_ref());
+    }
+    m.write16(entry + ENTRY_OWNER_LIST, 0);
+}
+
 pub fn clear_position_records_abi(m: &mut dyn Machine) {
     let (row, column) = (m.arg16(0), m.arg16(1));
+    clear_position_records(m, row, column);
+    m.set_reg(Reg::Ax, 0);
+}
 
-    if let Some(grid) = m.read_pointer(m.image(crate::map::GRID_POINTER)) {
-        let entry = grid
-            + u32::from(row.wrapping_mul(crate::map::ROW_STRIDE))
-            + u32::from(column) * crate::map::ENTRY_STRIDE;
+/// Original: MAJIK+0x0BA4E (1305:0AFE), entered by far call, 5,789 times from
+/// 12 sites -- the busiest thing left in the binary.
+///
+/// Change what occupies a grid position, releasing whatever was there.
+///
+/// The test for "was there anything" is on the *list* rather than on the
+/// entry's index: a position naming an empty list keeps its records cleared
+/// without being cleared again. That distinction matters because the clear also
+/// zeroes the index, so testing the index would make the two disagree about
+/// whether a position is occupied.
+pub fn set_position_kind_abi(m: &mut dyn Machine) {
+    let (row, column, kind) = (m.arg16(0), m.arg16(1), m.arg16(2));
 
-        let list = m.read16(entry + ENTRY_OWNER_LIST);
-        if list != 0 {
-            if let Some(lists) = m.read_pointer(m.image(OWNER_LISTS)) {
-                let slot = lists + u32::from(list.wrapping_mul(OWNER_LIST_STRIDE));
-                let head = m.read_ref(slot);
-                release_from(m, &OWNER_RELEASE, head, None);
-                m.write_ref(slot, m.null_ref());
-            }
-            m.write16(entry + ENTRY_OWNER_LIST, 0);
+    if let Some(entry) = entry_at(m, row, column) {
+        let occupied = owner_slot(m, entry).is_some_and(|slot| !m.read_ref(slot).is_null());
+        if occupied {
+            clear_position_records(m, row, column);
+        }
+        // Re-read: releasing the records may have moved what the entry says.
+        if let Some(entry) = entry_at(m, row, column) {
+            m.write16(entry + crate::map::ENTRY_KIND, kind);
         }
     }
     m.set_reg(Reg::Ax, 0);
