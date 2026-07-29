@@ -263,6 +263,11 @@ impl port::Machine for PortView<'_> {
         let linear = linear & 0xF_FFFF;
         pack_ref((linear >> 4) as u16, (linear & 0xF) as u16)
     }
+    fn ref_within(&self, block: u32, offset: u16) -> port::Ref {
+        // The block's image offset names a paragraph boundary; the segment that
+        // starts there is what the original loads.
+        pack_ref(IMAGE_SEGMENT.wrapping_add((block >> 4) as u16), offset)
+    }
     fn ref_in(&self, segment: Reg, offset: Reg) -> port::Ref {
         pack_ref(
             self.machine.cpu.gpr[gpr_index(segment)],

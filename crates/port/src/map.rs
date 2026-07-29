@@ -285,3 +285,38 @@ mod view_tests {
         assert!(!within_view(-1, 20, VIEW));
     }
 }
+
+/// The character grid the game draws into: where its pointer is kept, and its
+/// shape. Two bytes to a cell -- the character and its attributes.
+const SCREEN_POINTER: u32 = 0x4_06AB;
+const SCREEN_ROWS: u16 = 100;
+const SCREEN_COLUMNS: u16 = 50;
+const SCREEN_ROW_STRIDE: u16 = 100;
+const SCREEN_CELL_STRIDE: u16 = 2;
+/// What a cleared cell holds, and the attribute bit set on every one.
+const BLANK: u8 = b' ';
+const ATTRIBUTE_CLEARED: u8 = 1;
+
+/// Original: MAJIK+0x0565B (0C2D:148B), entered by far call, twice from 3
+/// sites.
+///
+/// Blank the character grid.
+///
+/// The attribute byte is *or*-ed rather than assigned, so whatever else it
+/// carried survives being blanked -- the cell is cleared of its character but
+/// not of everything the game knows about it.
+pub fn blank_screen_abi(m: &mut dyn Machine) {
+    if let Some(screen) = m.read_pointer(m.image(SCREEN_POINTER)) {
+        for row in 0..SCREEN_ROWS {
+            for column in 0..SCREEN_COLUMNS {
+                let at = screen
+                    + u32::from(row.wrapping_mul(SCREEN_ROW_STRIDE))
+                    + u32::from(column.wrapping_mul(SCREEN_CELL_STRIDE));
+                m.write8(at, BLANK);
+                let attributes = m.read8(at + 1);
+                m.write8(at + 1, attributes | ATTRIBUTE_CLEARED);
+            }
+        }
+    }
+    m.set_reg(Reg::Ax, 0);
+}

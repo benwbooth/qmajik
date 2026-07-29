@@ -353,3 +353,34 @@ pub fn number_to_string_abi(m: &mut dyn Machine) {
     m.write8(at, 0);
     m.set_ref_result(destination);
 }
+
+/// The word deciding whether the table below exists at all, the index into it,
+/// and where it starts within the program's data.
+const TABLE_STATE: u32 = 0x2C1;
+const TABLE_INDEX: u32 = 0x296;
+const TABLE_START: u16 = 0x309;
+const TABLE_STRIDE: u16 = 0x1A;
+/// The one state in which the table is there to point at.
+const STATE_READY: u16 = 3;
+
+/// Original: MAJIK+0x0123F (0810:123F), entered by far call, 5 times from 3
+/// sites.
+///
+/// A pointer to the current entry of the runtime's table, or null when there
+/// is none.
+///
+/// Null is returned for every state but one, so a caller that does not check
+/// will dereference nothing far more often than it will find something.
+pub fn current_table_entry_abi(m: &mut dyn Machine) {
+    let ready = m.read16(m.image(PROGRAM_DATA + TABLE_STATE)) == STATE_READY;
+    let entry = if ready {
+        let index = m.read16(m.image(PROGRAM_DATA + TABLE_INDEX));
+        m.ref_within(
+            PROGRAM_DATA,
+            index.wrapping_mul(TABLE_STRIDE).wrapping_add(TABLE_START),
+        )
+    } else {
+        m.null_ref()
+    };
+    m.set_ref_result(entry);
+}

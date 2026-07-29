@@ -158,6 +158,15 @@ pub trait Machine {
     /// A reference held in a register pair.
     fn ref_in(&self, segment: Reg, offset: Reg) -> Ref;
 
+    /// A reference spelled the way the original spells it: so many bytes past
+    /// the start of the block that begins at `block`, given as a load-image
+    /// offset.
+    ///
+    /// [`Machine::ref_at`] normalises, which names the same byte differently.
+    /// That is fine for a pointer nobody keeps, but a function returning one
+    /// its caller stores or compares has to hand back the same bytes.
+    fn ref_within(&self, block: u32, offset: u16) -> Ref;
+
     /// Whether a keystroke is waiting, as the console-status request reports it.
     fn key_waiting(&mut self) -> bool;
 

@@ -844,4 +844,22 @@ pub const PORTED: &[PortedFunction] = &[
         returns: Returns::Word,
         pops: 0,
     },
+    PortedFunction {
+        name: "current_table_entry",
+        image_offset: 0x0_123F,
+        far: true,
+        instruction_cost: 12,
+        run: turbo_c::current_table_entry_abi,
+        returns: Returns::Long,
+        pops: 0,
+    },
+    PortedFunction {
+        name: "blank_screen",
+        image_offset: 0x0_565B,
+        far: true,
+        instruction_cost: 105717,
+        run: map::blank_screen_abi,
+        returns: Returns::Word,
+        pops: 0,
+    },
 ];
