@@ -641,6 +641,7 @@ const DRAW_IMAGE: u32 = 0x16BC;
 const DRAW_GLYPH_LAYERS: u32 = 0x3_85C1;
 /// Writing text and moving the pen along.
 const DRAW_TEXT: u32 = 0x175F;
+const DRAW_TEXT_AT: u32 = 0x20D0;
 
 /// The glyphs that stand for rubble, and the box the walls are drawn with.
 const RUBBLE: [u8; 5] = [0xFA, 0xF2, 0xF3, 0xF4, 0xF5];
@@ -670,14 +671,47 @@ const TEXT_COLOUR: u32 = 0x5_22DD;
 /// position rather than being told it.
 pub fn draw_map_square_abi(m: &mut dyn Machine) {
     let colour = m.arg16(0);
+    let text = m.ref_arg(1);
     if colour == m.read16(m.image(TEXT_COLOUR)) {
         call_bgi(m, SET_COLOUR, &[colour]);
-        let text = m.ref_arg(1);
         call_bgi(m, DRAW_TEXT, &far_words(text));
         return m.set_reg(Reg::Ax, 0);
     }
+    // Asked in the original\'s order, because asking is a call.
+    let top = call_bgi(m, PEN_TOP, &[]);
+    let left = call_bgi(m, PEN_LEFT, &[]);
+    draw_square_at(m, left, top, text);
+    m.set_reg(Reg::Ax, 0);
+}
 
-    let glyph = m.read8(m.bytes_of(m.ref_arg(1)));
+/// Original: MAJIK+0x370A5 (3E35:0E25), entered by far call, from 8 sites.
+///
+/// Draw one square of the map at a given place.
+///
+/// The same square drawing as [`draw_map_square_abi`], told where to go instead
+/// of asking the pen, and writing its text without moving the pen afterwards --
+/// which is the whole difference between the two, and why both exist.
+pub fn draw_map_square_at_abi(m: &mut dyn Machine) {
+    let colour = m.arg16(0);
+    let left = m.arg16(1);
+    let top = m.arg16(2);
+    let text = m.ref_arg(3);
+    if colour == m.read16(m.image(TEXT_COLOUR)) {
+        call_bgi(m, SET_COLOUR, &[colour]);
+        let words = far_words(text);
+        call_bgi(m, DRAW_TEXT_AT, &[left, top, words[0], words[1]]);
+        return m.set_reg(Reg::Ax, 0);
+    }
+    draw_square_at(m, left, top, text);
+    m.set_reg(Reg::Ax, 0);
+}
+
+/// Rubble and walls come from stored images rather than being characters, and
+/// which rubble image is used depends on the glyph chosen for this level -- so
+/// every rubble square on a level matches and the next level differs. Anything
+/// else is drawn as a glyph in layers.
+fn draw_square_at(m: &mut dyn Machine, left: u16, top: u16, text: Ref) {
+    let glyph = m.read8(m.bytes_of(text));
     let stored = if RUBBLE.contains(&glyph) {
         let chosen = m.read16(m.image(CHOSEN_RUBBLE)).wrapping_sub(FIRST_INDEXED);
         let kind = if chosen <= INDEXED_KINDS {
@@ -691,10 +725,6 @@ pub fn draw_map_square_abi(m: &mut dyn Machine) {
     } else {
         None
     };
-
-    // Asked in the original's order, because asking is a call.
-    let top = call_bgi(m, PEN_TOP, &[]);
-    let left = call_bgi(m, PEN_LEFT, &[]);
     match stored {
         Some(image) => {
             let low = m.read16(image);
@@ -705,5 +735,4 @@ pub fn draw_map_square_abi(m: &mut dyn Machine) {
             call_bgi(m, DRAW_GLYPH_LAYERS, &[left, top, u16::from(glyph)]);
         }
     }
-    m.set_reg(Reg::Ax, 0);
 }
