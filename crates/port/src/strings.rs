@@ -119,3 +119,56 @@ pub fn string_end_abi(m: &mut dyn Machine) {
     let end = m.ref_plus(start, length as u16);
     m.set_ref_result(end);
 }
+
+/// Original: MAJIK+0x001F7 (0810:01F7), entered by near call, from 2 sites.
+///
+/// Copy a string and answer where it was put.
+///
+/// The arguments arrive source first, which is the opposite way round from the
+/// other copy in this program -- the two are not variants of each other and
+/// swapping them would silently copy the wrong way.
+pub fn copy_string_returning_end_abi(m: &mut dyn Machine) {
+    let destination = m.ref_arg(2);
+    if let (Some(from), Some(to)) = (m.pointer_arg(0), m.pointer_arg(2)) {
+        // The terminator is copied too, which is why this walks one past the
+        // length rather than up to it.
+        for i in 0..=length(m, from) {
+            let byte = m.read8(from + i);
+            m.write8(to + i, byte);
+        }
+    }
+    m.set_ref_result(destination);
+}
+
+/// Original: MAJIK+0x00216 (0810:0216), entered by near call.
+///
+/// Compare two blocks of bytes, answering the difference at the first byte
+/// that differs.
+///
+/// The answer is the *source* byte less the destination one, sign-extended, so
+/// it orders as well as distinguishes. Two details are worth keeping. The
+/// comparison stops after the differing pair, so the byte examined is the one
+/// that ended the run and not the one after it. And a count of zero examines
+/// the byte *before* each block -- the original reads back from where the scan
+/// left the pointers, and with nothing scanned that is one before the start.
+/// Answering zero instead would be tidier and would not be what it does.
+pub fn compare_bytes_abi(m: &mut dyn Machine) {
+    let count = u32::from(m.arg16(0));
+    let difference = match (m.pointer_arg(3), m.pointer_arg(1)) {
+        (Some(source), Some(destination)) => {
+            let mut examined = 0u32;
+            while examined < count {
+                let (a, b) = (m.read8(source + examined), m.read8(destination + examined));
+                examined += 1;
+                if a != b {
+                    break;
+                }
+            }
+            let at = examined.wrapping_sub(1);
+            i16::from(m.read8(source.wrapping_add(at)) as i8)
+                - i16::from(m.read8(destination.wrapping_add(at)) as i8)
+        }
+        _ => 0,
+    };
+    m.set_reg(Reg::Ax, difference as u16);
+}

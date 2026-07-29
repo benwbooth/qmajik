@@ -925,4 +925,22 @@ pub const PORTED: &[PortedFunction] = &[
         returns: Returns::Carry,
         pops: 0,
     },
+    PortedFunction {
+        name: "copy_string_returning_end",
+        image_offset: 0x0_01F7,
+        far: false,
+        instruction_cost: 26,
+        run: strings::copy_string_returning_end_abi,
+        returns: Returns::Long,
+        pops: 8,
+    },
+    PortedFunction {
+        name: "compare_bytes",
+        image_offset: 0x0_0216,
+        far: false,
+        instruction_cost: 18,
+        run: strings::compare_bytes_abi,
+        returns: Returns::Word,
+        pops: 10,
+    },
 ];
