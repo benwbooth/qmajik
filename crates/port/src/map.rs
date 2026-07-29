@@ -46,3 +46,33 @@ mod tests {
         assert!(!position_in_bounds(5, -1));
     }
 }
+
+/// Where the grid's base pointer is stored, as an offset into the load image.
+const GRID_POINTER: u32 = 0x4_0678;
+/// Bytes per grid row, and per entry, as the original's multiply and shifts
+/// spell them. Fifty entries to a row.
+const ROW_STRIDE: u16 = 400;
+const ENTRY_STRIDE: u32 = 8;
+/// The word within an entry that the marker below writes.
+const ENTRY_STATE: u32 = 6;
+
+/// Original: MAJIK+0x0B980 (1305:0A30), entered by far call, 2,006 times from
+/// 4 sites.
+///
+/// Mark one grid entry, writing the state the original writes as a bare
+/// constant. It returns zero regardless, so the callers that read the result
+/// are reading a value that never varies.
+pub fn mark_grid_entry_abi(m: &mut dyn Machine) {
+    const MARKED: u16 = 2;
+
+    let (row, column) = (m.arg16(0), m.arg16(1));
+    // The original multiplies into DX:AX and keeps only AX, so a row far enough
+    // down wraps rather than reaching past the grid. Reproduced deliberately:
+    // it is the addressing the rest of the game agrees with.
+    let offset = u32::from(row.wrapping_mul(ROW_STRIDE)) + u32::from(column) * ENTRY_STRIDE;
+
+    if let Some(grid) = m.read_pointer(m.image(GRID_POINTER)) {
+        m.write16(grid + offset + ENTRY_STATE, MARKED);
+    }
+    m.set_reg(Reg::Ax, 0);
+}

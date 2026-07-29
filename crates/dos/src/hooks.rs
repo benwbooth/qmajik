@@ -55,7 +55,18 @@ const STACK_SCRATCH_BYTES: u32 = 4096;
 
 /// Registers the convention requires a function to leave untouched.
 const PRESERVED: [(&str, usize); 3] = [("si", 6), ("di", 7), ("bp", 5)];
-const PRESERVED_SEGMENTS: [(&str, usize); 3] = [("ds", 3), ("ss", 2), ("es", 0)];
+/// Segment registers a function must leave as it found them.
+///
+/// ES is deliberately absent. Turbo C treats it as scratch -- it is the segment
+/// half of whatever far pointer the function last loaded, so `les` leaves it
+/// holding a value that depends on the data rather than on the caller. A port
+/// working in flat addresses has no such value to leave behind, and could only
+/// match by doing the segment arithmetic it exists to avoid.
+///
+/// This is a narrowing, and narrowings are how a wrong port passes, so it is
+/// the convention that justifies it rather than convenience: DS and SS are the
+/// ones a caller may rely on, and both are still compared.
+const PRESERVED_SEGMENTS: [(&str, usize); 2] = [("ds", 3), ("ss", 2)];
 
 fn gpr_index(r: Reg) -> usize {
     match r {
@@ -193,6 +204,7 @@ impl Machine {
         let mut view = PortView { machine: self, far };
         (hook.function.run)(&mut view);
         self.return_from_call(far);
+        self.cpu.gpr[4] = self.cpu.gpr[4].wrapping_add(hook.function.pops);
     }
 
     /// One line describing the call, for the log.
@@ -255,7 +267,7 @@ impl Machine {
     ///
     /// Returns false if it did not come back within the budget, which would
     /// mean the entry address is not the function we think it is.
-    fn run_original_to_return(&mut self, far: bool, budget: u64) -> bool {
+    fn run_original_to_return(&mut self, far: bool, pops: u16, budget: u64) -> bool {
         let ss = self.cpu.seg[2];
         let sp = self.cpu.gpr[4];
         let return_ip = self.mem.read16(x86::linear(ss, sp));
@@ -264,7 +276,10 @@ impl Machine {
         } else {
             self.cpu.seg[1]
         };
-        let settled_sp = sp.wrapping_add(if far { 4 } else { 2 });
+        // A function that removes its own arguments settles higher than one
+        // that leaves them to the caller, and watching for the wrong height
+        // means never seeing the return at all.
+        let settled_sp = sp.wrapping_add(if far { 4 } else { 2 }).wrapping_add(pops);
 
         for _ in 0..budget {
             if self.step().is_some() {
@@ -299,7 +314,7 @@ impl Machine {
         self.running_original = true;
         let before = self.instructions;
         self.mem.begin_journal();
-        let returned = self.run_original_to_return(hook.function.far, 200_000);
+        let returned = self.run_original_to_return(hook.function.far, hook.function.pops, 200_000);
         let original_instructions = self.instructions - before;
         self.running_original = was_running_original;
         let original_cpu = self.cpu.clone();

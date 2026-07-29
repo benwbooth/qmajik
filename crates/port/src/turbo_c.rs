@@ -188,3 +188,56 @@ pub fn pending_word_source_abi(m: &mut dyn Machine) {
     };
     m.set_reg(Reg::Ax, value);
 }
+
+/// Read a 32-bit argument, which arrives as two words with the low half first.
+fn long_arg(m: &dyn Machine, index: u16) -> u32 {
+    u32::from(m.arg16(index)) | (u32::from(m.arg16(index + 1)) << 16)
+}
+
+/// Return a 32-bit value the way the convention does, in DX:AX.
+fn set_long(m: &mut dyn Machine, value: u32) {
+    m.set_reg(Reg::Ax, value as u16);
+    m.set_reg(Reg::Dx, (value >> 16) as u16);
+}
+
+/// Original: MAJIK+0x0411D (0810:411D), entered by far call, 6,142 times.
+///
+/// Turbo C's signed 32-bit remainder. The hottest thing in the binary that is
+/// not the random number generator.
+///
+/// The original is a thirty-instruction shift-and-subtract loop: an 8086 can
+/// divide 32 bits by 16 but not 32 by 32, so it makes both operands positive,
+/// remembers what it did, divides one bit at a time through a double-width
+/// shift register, and then puts the sign back. All of that is a consequence of
+/// the register width, and none of it survives being written against a machine
+/// that can divide -- which is the whole argument for porting rather than
+/// transliterating.
+///
+/// The sign rule is the part that is not merely arithmetic: the remainder takes
+/// the sign of the *dividend*, never the divisor, which is what the original
+/// arranges by negating the result only when the dividend was negative. Rust's
+/// `%` truncates toward zero and so agrees.
+pub fn long_remainder_abi(m: &mut dyn Machine) {
+    let dividend = long_arg(m, 0) as i32;
+    let divisor = long_arg(m, 2) as i32;
+    // Dividing by zero traps on the hardware, and overflowing the one case that
+    // has no positive counterpart traps too. Neither has occurred in any run;
+    // leaving the result at zero is at least defined.
+    let remainder = if divisor == 0 {
+        0
+    } else {
+        dividend.wrapping_rem(divisor)
+    };
+    set_long(m, remainder as u32);
+}
+
+#[cfg(test)]
+mod remainder_tests {
+    #[test]
+    fn the_remainder_follows_the_dividend_not_the_divisor() {
+        // This is the rule the original spends four instructions preserving.
+        assert_eq!((-7i32).wrapping_rem(3), -1);
+        assert_eq!(7i32.wrapping_rem(-3), 1);
+        assert_eq!((-7i32).wrapping_rem(-3), -1);
+    }
+}

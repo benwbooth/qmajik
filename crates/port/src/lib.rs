@@ -70,6 +70,13 @@ pub struct PortedFunction {
     /// What the caller may rely on, and therefore what gets compared when the
     /// port is checked against the original.
     pub returns: Returns,
+    /// Bytes of arguments the original removes on its way out, as `ret n` does.
+    ///
+    /// Turbo C's own helpers clean up after themselves while ordinary C
+    /// functions leave it to the caller, so this is not a property of the
+    /// convention but of the individual function. Getting it wrong unbalances
+    /// the stack, which does not fail where the mistake is.
+    pub pops: u16,
 }
 
 impl std::fmt::Debug for PortedFunction {
@@ -90,6 +97,7 @@ pub const PORTED: &[PortedFunction] = &[
         instruction_cost: 14,
         run: turbo_c::long_multiply_abi,
         returns: Returns::Long,
+        pops: 0,
     },
     PortedFunction {
         name: "position_in_bounds",
@@ -98,6 +106,7 @@ pub const PORTED: &[PortedFunction] = &[
         instruction_cost: 17,
         run: map::position_in_bounds_abi,
         returns: Returns::Word,
+        pops: 0,
     },
     PortedFunction {
         name: "next_random",
@@ -108,6 +117,7 @@ pub const PORTED: &[PortedFunction] = &[
         instruction_cost: 32,
         run: turbo_c::next_random_abi,
         returns: Returns::Word,
+        pops: 0,
     },
     PortedFunction {
         name: "compare_pointers",
@@ -116,6 +126,7 @@ pub const PORTED: &[PortedFunction] = &[
         instruction_cost: 17,
         run: turbo_c::compare_pointers_abi,
         returns: Returns::Ordering,
+        pops: 0,
     },
     PortedFunction {
         name: "text_baseline_offset",
@@ -124,6 +135,7 @@ pub const PORTED: &[PortedFunction] = &[
         instruction_cost: 14,
         run: bgi::text_baseline_offset_abi,
         returns: Returns::Regs(&[Reg::Ax, Reg::Bx]),
+        pops: 0,
     },
     PortedFunction {
         name: "text_horizontal_offset",
@@ -132,6 +144,7 @@ pub const PORTED: &[PortedFunction] = &[
         instruction_cost: 13,
         run: bgi::text_horizontal_offset_abi,
         returns: Returns::Regs(&[Reg::Ax, Reg::Bx]),
+        pops: 0,
     },
     PortedFunction {
         name: "clip_point_visible",
@@ -140,6 +153,7 @@ pub const PORTED: &[PortedFunction] = &[
         instruction_cost: 14,
         run: bgi::clip_point_visible_abi,
         returns: Returns::Carry,
+        pops: 0,
     },
     PortedFunction {
         name: "offset_by_viewport",
@@ -148,6 +162,7 @@ pub const PORTED: &[PortedFunction] = &[
         instruction_cost: 3,
         run: bgi::offset_by_viewport_abi,
         returns: Returns::Regs(&[Reg::Ax, Reg::Bx]),
+        pops: 0,
     },
     PortedFunction {
         name: "driver_vector_noop",
@@ -156,6 +171,7 @@ pub const PORTED: &[PortedFunction] = &[
         instruction_cost: 1,
         run: bgi::driver_vector_noop_abi,
         returns: Returns::Regs(&[]),
+        pops: 0,
     },
     PortedFunction {
         name: "set_draw_colour",
@@ -164,6 +180,7 @@ pub const PORTED: &[PortedFunction] = &[
         instruction_cost: 2,
         run: bgi::set_draw_colour_abi,
         returns: Returns::Regs(&[]),
+        pops: 0,
     },
     PortedFunction {
         name: "set_fill_setting",
@@ -172,6 +189,7 @@ pub const PORTED: &[PortedFunction] = &[
         instruction_cost: 4,
         run: bgi::set_fill_setting_abi,
         returns: Returns::Regs(&[]),
+        pops: 0,
     },
     PortedFunction {
         name: "set_line_style",
@@ -180,6 +198,7 @@ pub const PORTED: &[PortedFunction] = &[
         instruction_cost: 4,
         run: bgi::set_line_style_abi,
         returns: Returns::Regs(&[]),
+        pops: 0,
     },
     PortedFunction {
         name: "set_clip_rectangle",
@@ -188,6 +207,7 @@ pub const PORTED: &[PortedFunction] = &[
         instruction_cost: 5,
         run: bgi::set_clip_rectangle_abi,
         returns: Returns::Regs(&[]),
+        pops: 0,
     },
     PortedFunction {
         name: "set_text_metrics",
@@ -196,6 +216,7 @@ pub const PORTED: &[PortedFunction] = &[
         instruction_cost: 3,
         run: bgi::set_text_metrics_abi,
         returns: Returns::Regs(&[]),
+        pops: 0,
     },
     PortedFunction {
         name: "advance_scaled_x",
@@ -204,6 +225,7 @@ pub const PORTED: &[PortedFunction] = &[
         instruction_cost: 5,
         run: bgi::advance_scaled_x_abi,
         returns: Returns::Regs(&[Reg::Ax, Reg::Dx]),
+        pops: 0,
     },
     PortedFunction {
         name: "advance_scaled_y",
@@ -212,6 +234,7 @@ pub const PORTED: &[PortedFunction] = &[
         instruction_cost: 5,
         run: bgi::advance_scaled_y_abi,
         returns: Returns::Regs(&[Reg::Ax, Reg::Dx]),
+        pops: 0,
     },
     PortedFunction {
         name: "clear_low_byte_and_carry",
@@ -220,6 +243,7 @@ pub const PORTED: &[PortedFunction] = &[
         instruction_cost: 2,
         run: video::clear_low_byte_and_carry_abi,
         returns: Returns::Ordering,
+        pops: 0,
     },
     PortedFunction {
         name: "swap_current_point",
@@ -228,6 +252,7 @@ pub const PORTED: &[PortedFunction] = &[
         instruction_cost: 7,
         run: bgi::swap_current_point_abi,
         returns: Returns::Regs(&[Reg::Ax]),
+        pops: 0,
     },
     PortedFunction {
         name: "classify_video_mode",
@@ -236,6 +261,7 @@ pub const PORTED: &[PortedFunction] = &[
         instruction_cost: 6,
         run: video::classify_video_mode_abi,
         returns: Returns::Ordering,
+        pops: 0,
     },
     PortedFunction {
         name: "stop_sound",
@@ -244,6 +270,7 @@ pub const PORTED: &[PortedFunction] = &[
         instruction_cost: 8,
         run: speaker::stop_sound_abi,
         returns: Returns::Regs(&[]),
+        pops: 0,
     },
     PortedFunction {
         name: "seed_random",
@@ -252,6 +279,7 @@ pub const PORTED: &[PortedFunction] = &[
         instruction_cost: 12,
         run: turbo_c::seed_random_abi,
         returns: Returns::Regs(&[]),
+        pops: 0,
     },
     PortedFunction {
         name: "take_pending_word",
@@ -260,6 +288,7 @@ pub const PORTED: &[PortedFunction] = &[
         instruction_cost: 10,
         run: turbo_c::take_pending_word_abi,
         returns: Returns::Word,
+        pops: 0,
     },
     PortedFunction {
         name: "pending_word_source",
@@ -268,6 +297,7 @@ pub const PORTED: &[PortedFunction] = &[
         instruction_cost: 9,
         run: turbo_c::pending_word_source_abi,
         returns: Returns::Word,
+        pops: 0,
     },
     PortedFunction {
         name: "lookup_text_size",
@@ -276,6 +306,7 @@ pub const PORTED: &[PortedFunction] = &[
         instruction_cost: 9,
         run: bgi::lookup_text_size_abi,
         returns: Returns::Regs(&[Reg::Bx, Reg::Cx]),
+        pops: 0,
     },
     PortedFunction {
         name: "scale_span_to_pixels",
@@ -284,5 +315,25 @@ pub const PORTED: &[PortedFunction] = &[
         instruction_cost: 12,
         run: bgi::scale_span_to_pixels_abi,
         returns: Returns::Regs(&[Reg::Ax]),
+        pops: 0,
+    },
+    PortedFunction {
+        name: "long_remainder",
+        image_offset: 0x0_411D,
+        far: true,
+        instruction_cost: 70,
+        run: turbo_c::long_remainder_abi,
+        returns: Returns::Long,
+        // Turbo C's helper removes both 32-bit arguments itself.
+        pops: 8,
+    },
+    PortedFunction {
+        name: "mark_grid_entry",
+        image_offset: 0x0_B980,
+        far: true,
+        instruction_cost: 22,
+        run: map::mark_grid_entry_abi,
+        returns: Returns::Word,
+        pops: 0,
     },
 ];
