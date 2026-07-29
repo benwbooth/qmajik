@@ -1833,4 +1833,13 @@ pub const PORTED: &[PortedFunction] = &[
         returns: Returns::Word,
         pops: 0,
     },
+    PortedFunction {
+        name: "mark_line_seen",
+        image_offset: 0x1_F95F,
+        far: false,
+        instruction_cost: 171,
+        run: map::mark_line_seen_abi,
+        returns: Returns::Word,
+        pops: 0,
+    },
 ];

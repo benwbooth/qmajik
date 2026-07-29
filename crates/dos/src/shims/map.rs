@@ -1269,3 +1269,97 @@ pub fn visit_sight_ring_abi(m: &mut dyn Machine) {
     }
     m.set_reg(Reg::Ax, 0);
 }
+
+/// The "seen" bit, in the second byte of a terrain square's pair.
+const SEEN_BIT: u8 = 2;
+
+/// Mark one square of the terrain table as seen.
+fn mark_seen(m: &mut dyn Machine, terrain: Ref, row: i16, column: i16) {
+    let offset = (row as u16)
+        .wrapping_mul(TERRAIN_ROW_BYTES)
+        .wrapping_add((column as u16).wrapping_mul(SQUARE_BYTES))
+        .wrapping_add(1);
+    let at = m.bytes_of(m.ref_plus(terrain, offset));
+    let flags = m.read8(at);
+    m.write8(at, flags | SEEN_BIT);
+}
+
+/// Original: MAJIK+0x1F95F (25F8:1ADF), entered by near call, from 2 sites,
+/// leaf.
+///
+/// Walk from a square toward a target, marking every square on the way seen,
+/// and stop early at terrain that blocks the view -- the blocking square is
+/// marked too, since a wall is seen even though nothing behind it is.
+///
+/// The walk is the same stepping as the two sight walks: diagonals step both
+/// axes, straight lines one, and anything else steps its longer axis and
+/// interpolates the other from the cross product. Without the through-walls
+/// flag terrain three and eight both stop the walk; with it only eight does.
+pub fn mark_line_seen_abi(m: &mut dyn Machine) {
+    let mut row = m.arg16(0) as i16;
+    let mut column = m.arg16(1) as i16;
+    let target_row = m.arg16(2) as i16;
+    let target_column = m.arg16(3) as i16;
+    let through_walls = m.arg16(4) != 0;
+
+    let terrain = m.read_ref(m.image(TERRAIN_TABLE));
+    mark_seen(m, terrain, row, column);
+
+    let across = target_row - row;
+    let down = target_column - column;
+    let step_row = if across > 0 { 1 } else { -1 };
+    let step_column = if down > 0 { 1 } else { -1 };
+    let mut shape = 0u16;
+    if across.abs() == down.abs() {
+        shape = DIAGONAL;
+    }
+    if down.abs() > across.abs() {
+        shape = MOSTLY_VERTICAL;
+    }
+    if across.abs() > down.abs() {
+        shape = MOSTLY_HORIZONTAL;
+    }
+    if across.abs() == 0 {
+        shape = VERTICAL;
+    }
+    if down.abs() == 0 {
+        shape = HORIZONTAL;
+    }
+    let cross = (across as u16)
+        .wrapping_mul(column as u16)
+        .wrapping_sub((down as u16).wrapping_mul(row as u16));
+
+    while row != target_row || column != target_column {
+        match shape {
+            DIAGONAL => {
+                row += step_row;
+                column += step_column;
+            }
+            VERTICAL => column += step_column,
+            HORIZONTAL => row += step_row,
+            MOSTLY_VERTICAL => {
+                column += step_column;
+                let known = (across as u16).wrapping_mul(column as u16);
+                let over = (down as u16).wrapping_mul(0xFFFF) as i16;
+                row = divide(cross.wrapping_sub(known) as i16, over);
+            }
+            MOSTLY_HORIZONTAL => {
+                row += step_row;
+                let known = (down as u16).wrapping_mul(row as u16);
+                column = divide(known.wrapping_add(cross) as i16, across);
+            }
+            _ => {}
+        }
+        mark_seen(m, terrain, row, column);
+        let kind = cell_field(m, row, column, CELL_TERRAIN);
+        let stopped = if through_walls {
+            kind == DOORWAY_TERRAIN
+        } else {
+            kind == OPEN_TERRAIN || kind == DOORWAY_TERRAIN
+        };
+        if stopped {
+            break;
+        }
+    }
+    m.set_reg(Reg::Ax, 0);
+}
