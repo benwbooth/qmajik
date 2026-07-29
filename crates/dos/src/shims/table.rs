@@ -1688,4 +1688,13 @@ pub const PORTED: &[PortedFunction] = &[
         returns: Returns::Word,
         pops: 0,
     },
+    PortedFunction {
+        name: "settle_onto_free_square",
+        image_offset: 0x0_FB23,
+        far: true,
+        instruction_cost: 5526,
+        run: map::settle_onto_free_square_abi,
+        returns: Returns::Word,
+        pops: 0,
+    },
 ];

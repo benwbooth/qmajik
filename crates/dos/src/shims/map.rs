@@ -1143,3 +1143,77 @@ pub fn scroll_view_after_step_abi(m: &mut dyn Machine) {
     }
     m.set_reg(Reg::Ax, u16::from(scrolled));
 }
+
+/// Whether a square will take what is being placed.
+const SQUARE_TAKES: u32 = 0x0_CABA;
+/// Showing a message, and the one shown on giving up: "fnc1", a debug marker
+/// the developers left in rather than a sentence for the player.
+const SHOW_MESSAGE: u32 = 0x0_77EB;
+const GIVING_UP_BLOCK: u32 = 0x4_5D50;
+const GIVING_UP_TEXT: u16 = 0x41E2;
+/// The search: start close, try a fistful of spots, then widen, up to a cap.
+const FIRST_REACH: i16 = 2;
+const WIDER_BY: i16 = 2;
+const REACH_CAP: i16 = 0x41;
+const TRIES_PER_REACH: i16 = 0x20;
+
+/// Original: MAJIK+0x0FB23 (1758:06A3), entered by far call, from 8 sites.
+///
+/// Move a position onto a square that will take it, searching nearby at
+/// random.
+///
+/// The position is given and answered through pointers. If the square already
+/// takes it, nothing moves. Otherwise random spots are tried within a reach
+/// that starts small and widens after a fistful of failures; on success the
+/// pointers are rewritten to the spot found. Giving up prints the developers'
+/// "fnc1" marker and zeroes both coordinates.
+///
+/// When the reach widens, the spot that just failed is tested once more before
+/// a new one is rolled -- that is in the original's loop shape, and it matters
+/// because the test is a call whose cost and order the comparison sees.
+pub fn settle_onto_free_square_abi(m: &mut dyn Machine) {
+    let row_slot = m.ref_arg(0);
+    let column_slot = m.ref_arg(2);
+    let row0 = m.read16(m.bytes_of(row_slot));
+    let column0 = m.read16(m.bytes_of(column_slot));
+
+    if call_at(m, SQUARE_TAKES, &[row0, column0]) != 0 {
+        return m.set_reg(Reg::Ax, 1);
+    }
+
+    let mut reach = FIRST_REACH;
+    let roll_spot = |m: &mut dyn Machine, reach: i16| {
+        let faces = (reach * 2 - 1) as u16;
+        let rolled = call_at(m, ROLL_DIE, &[faces]) as i16;
+        let row = reach - rolled + m.read16(m.bytes_of(row_slot)) as i16;
+        let rolled = call_at(m, ROLL_DIE, &[faces]) as i16;
+        let column = reach - rolled + m.read16(m.bytes_of(column_slot)) as i16;
+        (row, column)
+    };
+
+    let (mut row, mut column) = roll_spot(m, reach);
+    let mut tried = 0i16;
+    loop {
+        if call_at(m, SQUARE_TAKES, &[row as u16, column as u16]) != 0 {
+            m.write16(m.bytes_of(row_slot), row as u16);
+            m.write16(m.bytes_of(column_slot), column as u16);
+            return m.set_reg(Reg::Ax, 1);
+        }
+        if reach >= REACH_CAP {
+            let text = m.ref_within(GIVING_UP_BLOCK, GIVING_UP_TEXT).raw();
+            call_at(m, SHOW_MESSAGE, &[text as u16, (text >> 16) as u16]);
+            m.write16(m.bytes_of(row_slot), 0);
+            m.write16(m.bytes_of(column_slot), 0);
+            return m.set_reg(Reg::Ax, 0);
+        }
+        if tried >= TRIES_PER_REACH {
+            reach += WIDER_BY;
+            tried = 0;
+            continue;
+        }
+        let spot = roll_spot(m, reach);
+        row = spot.0;
+        column = spot.1;
+        tried += 1;
+    }
+}
