@@ -889,4 +889,22 @@ pub const PORTED: &[PortedFunction] = &[
         returns: Returns::Word,
         pops: 0,
     },
+    PortedFunction {
+        name: "bios_video_call",
+        image_offset: 0x0_4003,
+        far: true,
+        instruction_cost: 14,
+        run: video::bios_video_call_abi,
+        returns: Returns::Regs(&[Reg::Ax, Reg::Bx, Reg::Cx, Reg::Dx]),
+        pops: 0,
+    },
+    PortedFunction {
+        name: "display_is_old",
+        image_offset: 0x0_2333,
+        far: false,
+        instruction_cost: 13,
+        run: video::display_is_old_abi,
+        returns: Returns::Carry,
+        pops: 0,
+    },
 ];

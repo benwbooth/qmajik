@@ -626,6 +626,15 @@ impl Machine {
         Some(key)
     }
 
+    /// Serve a BIOS video request made by a port rather than by an interrupt.
+    ///
+    /// The handler answers in registers throughout, so unlike the DOS calls
+    /// there is no stacked flags word to get wrong -- which is why this one can
+    /// be shared as it stands.
+    pub fn bios_video_request(&mut self) -> Option<Stop> {
+        self.int10()
+    }
+
     fn int10(&mut self) -> Option<Stop> {
         if std::env::var_os("QMAJIK_TRACE_INT10").is_some() {
             eprintln!(

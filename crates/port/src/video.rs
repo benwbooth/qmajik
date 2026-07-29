@@ -55,3 +55,44 @@ mod tests {
         assert!(!classify_video_mode(19));
     }
 }
+
+/// Original: MAJIK+0x04003 (0810:4003), entered by far call, 5 times.
+///
+/// Turbo C's `int86` for the video interrupt: forwards whatever it was given.
+///
+/// It saves and restores BP around the call, which the BIOS is entitled to
+/// destroy. That is the only reason the function exists -- everything else it
+/// does is pass registers straight through.
+pub fn bios_video_call_abi(m: &mut dyn Machine) {
+    m.bios_video();
+}
+
+/// Original: MAJIK+0x02333 (0810:2333), entered by near call.
+///
+/// Whether the display is one of the older adapters, answered in carry.
+///
+/// It asks the BIOS for its configuration and carries only if *all three*
+/// answers are small: the memory size below twelve, the feature bits at most
+/// one, and the switch setting at most three. A newer adapter fails any one of
+/// them and the carry stays clear, so this is a test for "old", not a test for
+/// "known".
+pub fn display_is_old_abi(m: &mut dyn Machine) {
+    const REQUEST: u16 = 0x1200;
+    const RETURN_CONFIGURATION: u16 = 0x10;
+    const NEWEST_OLD_MEMORY: u8 = 0xC;
+    const NEWEST_OLD_FEATURES: u8 = 1;
+    const NEWEST_OLD_SWITCHES: u8 = 3;
+
+    m.set_reg(Reg::Ax, REQUEST);
+    m.set_reg(Reg::Bx, 0xFF00 | RETURN_CONFIGURATION);
+    m.set_reg(Reg::Cx, 0x000F);
+    m.bios_video();
+
+    let memory = m.reg(Reg::Cx) as u8;
+    let features = (m.reg(Reg::Bx) >> 8) as u8;
+    let switches = m.reg(Reg::Bx) as u8;
+    let old = (memory as i8) < NEWEST_OLD_MEMORY as i8
+        && (features as i8) <= NEWEST_OLD_FEATURES as i8
+        && (switches as i8) <= NEWEST_OLD_SWITCHES as i8;
+    m.set_flag(Flag::Carry, old);
+}

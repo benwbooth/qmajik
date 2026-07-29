@@ -175,6 +175,14 @@ pub trait Machine {
     /// its caller stores or compares has to hand back the same bytes.
     fn ref_within(&self, block: u32, offset: u16) -> Ref;
 
+    /// Make a BIOS video request, the registers standing in for the arguments.
+    ///
+    /// The one call the display adapter is reached through that is not a port
+    /// write. Left as a request number rather than named operations because the
+    /// program uses it as a passthrough -- one of its functions exists solely to
+    /// forward whatever it was handed -- so there is no operation to name.
+    fn bios_video(&mut self);
+
     /// Whether a keystroke is waiting, as the console-status request reports it.
     fn key_waiting(&mut self) -> bool;
 
