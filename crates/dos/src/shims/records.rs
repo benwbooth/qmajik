@@ -1015,11 +1015,15 @@ const SPARE_PREVIOUS: u32 = 4;
 /// WITHDRAWN -- not installed. Installing it hangs the run: `drift` and `shadow`
 /// both finish in minutes normally and neither produced anything in ten.
 ///
-/// A hang rather than a wrong answer means a loop that does not end, and the
-/// difference from the original is most likely around the refill. The original
-/// tests the list, refills once, tests again, and *falls through to fresh bytes*
-/// if it is still empty. Something in this arrangement instead keeps going round.
-/// That is where to look and it should be measured, not assumed.
+/// A hang rather than a wrong answer means a loop that does not end. Ruled out by
+/// measurement, so it is not tried again: the refill at `REFILL_POOL` does not
+/// call back into this function -- it has no callees at all -- so hooking this one
+/// creates no recursion through it.
+///
+/// What is left to note rather than to conclude: this and `take_from_block`
+/// (`0x1CFF3`, also withdrawn) are the two allocators, this one calls that one,
+/// and both broke the game while the per-call comparison reported them clean. Two
+/// failures with that much in common are more likely one cause than two.
 ///
 /// Original: MAJIK+0x337FB (3B8F:000B), entered by far call, from 7 sites.
 ///
