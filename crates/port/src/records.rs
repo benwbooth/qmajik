@@ -22,7 +22,7 @@ const RECORD_LIST_STRIDE: u16 = 4;
 
 /// Record layout. The next pointer is first, which is why walking the list is
 /// a plain dereference in the original.
-const RECORD_NEXT: u32 = 0;
+pub const RECORD_NEXT: u32 = 0;
 const RECORD_KIND: u32 = 8;
 const RECORD_MAGNITUDE: u32 = 0x12;
 /// A second identifier, searched by its own function.
@@ -100,6 +100,42 @@ fn walk(m: &dyn Machine, head: Ref) -> impl Iterator<Item = Ref> + '_ {
         cursor = m.read_ref(m.bytes_of(record) + RECORD_NEXT);
         Some(record)
     })
+}
+
+/// The record list a position carries, by which table it hangs off.
+pub fn position_record_list(m: &dyn Machine, row: u16, column: u16) -> Option<Ref> {
+    list_at(m, row, column, ENTRY_LIST, RECORD_LISTS)
+}
+
+/// The creature standing on a position.
+pub fn position_creature(m: &dyn Machine, row: u16, column: u16) -> Option<Ref> {
+    list_at(m, row, column, ENTRY_CREATURE, CREATURE_LISTS)
+}
+
+/// The objects lying on a position.
+pub fn position_object_list(m: &dyn Machine, row: u16, column: u16) -> Option<Ref> {
+    list_at(m, row, column, ENTRY_OWNER_LIST, OWNER_LISTS)
+}
+
+/// Which entry of a grid position names its creature, and where those lists are.
+const ENTRY_CREATURE: u32 = 2;
+const CREATURE_LISTS: u32 = 0x4_0ACE;
+
+fn list_at(m: &dyn Machine, row: u16, column: u16, field: u32, table: u32) -> Option<Ref> {
+    let entry = entry_at(m, row, column)?;
+    let which = m.read16(entry + field);
+    let lists = m.read_pointer(m.image(table))?;
+    m.read_ref(lists + u32::from(which.wrapping_mul(RECORD_LIST_STRIDE)))
+        .non_null()
+}
+
+/// The two searches, callable from a port rather than through the ABI.
+pub fn find_record_by_tag_from(m: &dyn Machine, head: Ref, wanted: u16) -> Option<Ref> {
+    find_by(m, head, RECORD_TAG, wanted)
+}
+
+pub fn find_record_by_kind_from(m: &dyn Machine, head: Ref, wanted: u16) -> Option<Ref> {
+    find_by(m, head, RECORD_KIND, wanted)
 }
 
 /// Find the first record in a list whose field at `field` equals `wanted`.

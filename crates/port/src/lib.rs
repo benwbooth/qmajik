@@ -13,6 +13,7 @@
 
 pub mod bgi;
 pub mod dos;
+pub mod glyph;
 pub mod machine;
 pub mod map;
 pub mod mapgen;
@@ -822,6 +823,15 @@ pub const PORTED: &[PortedFunction] = &[
         far: true,
         instruction_cost: 50,
         run: rules::band_of_five_abi,
+        returns: Returns::Word,
+        pops: 0,
+    },
+    PortedFunction {
+        name: "glyph_at",
+        image_offset: 0x0_DEFF,
+        far: true,
+        instruction_cost: 152,
+        run: glyph::glyph_at_abi,
         returns: Returns::Word,
         pops: 0,
     },
