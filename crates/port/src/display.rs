@@ -199,3 +199,55 @@ mod rectangle_tests {
         assert!(!rectangle_within(0, 639, 0, 600, 639, 479));
     }
 }
+
+/// A rectangle as the driver wants it: a corner and a size.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub struct Extent {
+    pub left: u16,
+    pub top: u16,
+    pub width: u16,
+    pub height: u16,
+}
+
+/// Turn two corners into a corner and a size, whichever way round they came.
+///
+/// The size is a difference and not a count, so a rectangle from ten to ten is
+/// nought wide rather than one wide -- the far edge is not included.
+pub fn normalise_rectangle(x1: u16, y1: u16, x2: u16, y2: u16) -> Extent {
+    let (left, right) = if x1 >= x2 { (x2, x1) } else { (x1, x2) };
+    let (top, bottom) = if y1 >= y2 { (y2, y1) } else { (y1, y2) };
+    Extent {
+        left,
+        top,
+        width: right.wrapping_sub(left),
+        height: bottom.wrapping_sub(top),
+    }
+}
+
+#[cfg(test)]
+mod extent_tests {
+    use super::*;
+
+    #[test]
+    fn corners_may_arrive_either_way_round() {
+        let a = normalise_rectangle(10, 20, 30, 40);
+        let b = normalise_rectangle(30, 40, 10, 20);
+        assert_eq!(a, b);
+        assert_eq!(
+            a,
+            Extent {
+                left: 10,
+                top: 20,
+                width: 20,
+                height: 20
+            }
+        );
+    }
+
+    #[test]
+    fn the_size_is_a_difference_not_a_count() {
+        let a = normalise_rectangle(10, 10, 10, 10);
+        assert_eq!(a.width, 0);
+        assert_eq!(a.height, 0);
+    }
+}

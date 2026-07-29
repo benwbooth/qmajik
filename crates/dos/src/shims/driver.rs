@@ -607,3 +607,32 @@ pub fn draw_string_at_abi(m: &mut dyn Machine) {
     m.set_buffer(text);
     dispatch_values(m, 0x26, &[(Reg::Cx, length)]);
 }
+
+/// Original: MAJIK+0x0220C (0810:220C), entered by far call, 26 times from 3
+/// sites.
+///
+/// Ask the driver about a rectangle, and tell the caller how big it was.
+///
+/// The corners are sorted rather than rejected, so a rectangle given the wrong
+/// way round is quietly turned around -- and the size written back is the
+/// *normalised* one, so a caller that passed its corners backwards is handed a
+/// positive size rather than told it made a mistake.
+pub fn measure_rectangle_abi(m: &mut dyn Machine) {
+    let extent = port::display::normalise_rectangle(m.arg16(0), m.arg16(1), m.arg16(2), m.arg16(3));
+    let into = m.ref_arg(4);
+    let at = m.bytes_of(into);
+    m.write16(at, extent.width);
+    m.write16(at + 2, extent.height);
+
+    m.set_buffer(into);
+    dispatch_values(
+        m,
+        0x34,
+        &[
+            (Reg::Cx, extent.left),
+            (Reg::Dx, extent.top),
+            (Reg::Si, extent.width),
+            (Reg::Di, extent.height),
+        ],
+    );
+}

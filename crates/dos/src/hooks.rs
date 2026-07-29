@@ -550,10 +550,14 @@ impl Machine {
         let before = self.instructions;
         self.mem.begin_journal();
         let mut executed = Vec::new();
+        // Generous, because it is only a cap: it costs nothing until a call
+        // runs long. Two hundred thousand was not, and a function averaging
+        // 184,912 instructions was reported as never returning -- the harness
+        // accusing the port of its own impatience, which is a habit it has.
         let ran = self.run_original_to_return(
             hook.function.far,
             hook.function.pops,
-            200_000,
+            4_000_000,
             &mut executed,
         );
         let original_instructions = self.instructions - before;

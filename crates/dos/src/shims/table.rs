@@ -1355,4 +1355,13 @@ pub const PORTED: &[PortedFunction] = &[
         returns: Returns::Regs(&[]),
         pops: 0,
     },
+    PortedFunction {
+        name: "measure_rectangle",
+        image_offset: 0x0_220C,
+        far: true,
+        instruction_cost: 186973,
+        run: driver::measure_rectangle_abi,
+        returns: Returns::Regs(&[]),
+        pops: 0,
+    },
 ];
