@@ -356,6 +356,15 @@ impl PortMachine for PortView<'_> {
         pack_ref(self.machine.cpu.seg[2], at)
     }
 
+    fn spend_milliseconds(&mut self, milliseconds: u16) {
+        /// A timer tick, to the nearest millisecond -- which is what the
+        /// original's own calibration uses rather than the exact 54.925.
+        const MILLISECONDS_PER_TICK: u64 = 55;
+        let per_tick = self.machine.instructions_per_tick;
+        let instructions = u64::from(milliseconds) * per_tick / MILLISECONDS_PER_TICK;
+        self.machine.advance_clock_for(instructions);
+    }
+
     fn scratch(&mut self, bytes: u16) -> Ref {
         // Far enough below the stack pointer that nothing the call itself
         // pushes can reach it, and inside the region the comparison treats as

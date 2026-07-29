@@ -261,6 +261,19 @@ pub trait Machine {
     /// stack pointer this is measured from.
     fn argument_address(&self, index: u16) -> Ref;
 
+    /// Let time pass, without spending it.
+    ///
+    /// A ported call is normally charged a fixed number of instructions, which
+    /// suits a function whose cost does not depend on its arguments. It does not
+    /// suit the ones whose entire product is elapsed time: the original spins,
+    /// and a port that returns immediately would make every wait the same
+    /// length. Such a port says how long it took instead.
+    ///
+    /// Counted in milliseconds because that is what the callers ask for, and
+    /// converted here -- how many instructions stand for a millisecond is the
+    /// machine's business and changes with the speed setting.
+    fn spend_milliseconds(&mut self, milliseconds: u16);
+
     /// Somewhere to build a temporary, valid until the port returns.
     ///
     /// The originals build these on their own stack, below the frame, where the
