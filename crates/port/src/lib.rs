@@ -769,4 +769,14 @@ pub const PORTED: &[PortedFunction] = &[
         returns: Returns::Regs(&[Reg::Si]),
         pops: 0,
     },
+    PortedFunction {
+        name: "number_to_string",
+        image_offset: 0x3_D8AC,
+        far: true,
+        instruction_cost: 73,
+        run: turbo_c::number_to_string_abi,
+        returns: Returns::Long,
+        // The helper removes all seven of its argument words itself.
+        pops: 14,
+    },
 ];

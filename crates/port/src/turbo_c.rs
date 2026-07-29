@@ -293,3 +293,63 @@ pub fn retreat_pointer_abi(m: &mut dyn Machine) {
     let distance = pointer_distance(m).wrapping_neg();
     move_pointer(m, distance);
 }
+
+/// The radices the conversion accepts. Outside this it writes an empty string
+/// rather than refusing, so a caller cannot tell a bad radix from an empty
+/// number.
+const SMALLEST_RADIX: u16 = 2;
+const LARGEST_RADIX: u16 = 36;
+
+/// Original: MAJIK+0x3D8AC (459A:000C), entered by far call, 9 times from 2
+/// sites.
+///
+/// Turbo C's `ltoa`: a 32-bit number written out in a given radix.
+///
+/// The letter for digits past nine is not fixed -- the caller passes the
+/// character to start from, so the same routine writes both lower and upper
+/// case. The sign is also the caller's choice: it is only written when the
+/// caller asks for a signed conversion *and* the value is negative, so the same
+/// routine covers `ltoa` and `ultoa`.
+///
+/// Zero produces "0" rather than nothing, because the original divides once
+/// before testing.
+pub fn number_to_string_abi(m: &mut dyn Machine) {
+    let letter_base = m.arg16(0) as u8;
+    let signed_conversion = m.arg16(1) & 0xFF != 0;
+    let radix = m.arg16(2);
+    let destination = m.ref_arg(3);
+    let value = u32::from(m.arg16(5)) | (u32::from(m.arg16(6)) << 16);
+
+    let mut at = m.bytes_of(destination);
+    if (SMALLEST_RADIX..=LARGEST_RADIX).contains(&radix) {
+        let mut remaining = value;
+        if signed_conversion && (value as i32) < 0 {
+            m.write8(at, b'-');
+            at += 1;
+            remaining = (value as i32).wrapping_neg() as u32;
+        }
+
+        // Digits come out least significant first, so they are collected and
+        // then written backwards -- which is what the original does with a
+        // scratch buffer on its own stack.
+        let mut digits = Vec::new();
+        loop {
+            digits.push((remaining % u32::from(radix)) as u8);
+            remaining /= u32::from(radix);
+            if remaining == 0 {
+                break;
+            }
+        }
+        for digit in digits.iter().rev() {
+            let character = if *digit < 10 {
+                b'0' + digit
+            } else {
+                letter_base + (digit - 10)
+            };
+            m.write8(at, character);
+            at += 1;
+        }
+    }
+    m.write8(at, 0);
+    m.set_ref_result(destination);
+}
