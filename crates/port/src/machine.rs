@@ -217,6 +217,12 @@ pub trait Machine {
     /// graphics driver keeps everything there and would read rubbish without it.
     fn call_through(&mut self, target: Ref, data: Ref);
 
+    /// Put a reference where the graphics driver expects a buffer.
+    ///
+    /// The driver takes one in a fixed register pair, which is the one place a
+    /// port has to hand over a whole pointer rather than an address.
+    fn set_buffer(&mut self, value: Ref);
+
     /// A reference to the start of the block whose number is stored at `at`.
     ///
     /// For the few places that keep a bare block number rather than a whole

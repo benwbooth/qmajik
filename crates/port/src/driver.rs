@@ -26,6 +26,9 @@ pub enum Load {
     Word(Reg),
     /// The low byte only, leaving the register's high half as it was.
     LowByte(Reg),
+    /// A pointer into the driver's buffer register pair, advanced by this many
+    /// bytes. One wrapper steps past a length byte at the front.
+    Buffer(u16),
 }
 
 /// Which registers a wrapper loads from its arguments before dispatching.
@@ -33,8 +36,31 @@ pub enum Load {
 pub struct Wrapper {
     /// The driver operation, as it arrives in SI.
     pub operation: u16,
-    /// What each successive word argument becomes, in order.
-    pub arguments: &'static [Load],
+    /// Which argument word becomes what. Given by index rather than in order,
+    /// because a pointer occupies two words and the wrappers do not load them
+    /// in the order they arrive.
+    pub arguments: &'static [(u16, Load)],
+    /// A register whose low byte is cleared before dispatch.
+    pub cleared: Option<Reg>,
+    /// A driver setting written from the low byte of AL before dispatch, and
+    /// one read back into the high byte of AX.
+    pub writes_setting: Option<u32>,
+    pub reads_setting: Option<u32>,
+    /// Where the answer comes from, when it is not whatever the driver left in
+    /// AX.
+    pub answers_with: Option<Reg>,
+}
+
+/// A wrapper that only dispatches.
+pub const fn plain(operation: u16) -> Wrapper {
+    Wrapper {
+        operation,
+        arguments: &[],
+        cleared: None,
+        writes_setting: None,
+        reads_setting: None,
+        answers_with: None,
+    }
 }
 
 /// Load the arguments into their registers and dispatch to the driver.
@@ -46,18 +72,44 @@ pub fn dispatch(m: &mut dyn Machine, wrapper: &Wrapper) {
     // driver is given in SI does not leak back to the caller.
     let (si, di) = (m.reg(Reg::Si), m.reg(Reg::Di));
 
-    for (index, load) in wrapper.arguments.iter().enumerate() {
-        let value = m.arg16(index as u16);
+    for (index, load) in wrapper.arguments {
         match load {
-            Load::Word(register) => m.set_reg(*register, value),
+            Load::Word(register) => {
+                let value = m.arg16(*index);
+                m.set_reg(*register, value);
+            }
             Load::LowByte(register) => {
+                let value = m.arg16(*index);
                 let whole = (m.reg(*register) & 0xFF00) | (value & 0x00FF);
                 m.set_reg(*register, whole);
             }
+            Load::Buffer(past) => {
+                let pointer = m.ref_arg(*index);
+                let moved = m.ref_plus(pointer, *past);
+                m.set_buffer(moved);
+            }
         }
+    }
+    if let Some(register) = wrapper.cleared {
+        let whole = m.reg(register) & 0xFF00;
+        m.set_reg(register, whole);
+    }
+    if let Some(offset) = wrapper.writes_setting {
+        let value = m.reg(Reg::Ax) as u8;
+        let at = m.bytes_of(data) + offset;
+        m.write8(at, value);
+    }
+    if let Some(offset) = wrapper.reads_setting {
+        let value = m.read8(m.bytes_of(data) + offset);
+        let whole = (m.reg(Reg::Ax) & 0x00FF) | (u16::from(value) << 8);
+        m.set_reg(Reg::Ax, whole);
     }
     m.set_reg(Reg::Si, wrapper.operation);
     m.call_through(target, data);
+    if let Some(register) = wrapper.answers_with {
+        let value = m.reg(register);
+        m.set_reg(Reg::Ax, value);
+    }
 
     m.set_reg(Reg::Si, si);
     m.set_reg(Reg::Di, di);
@@ -71,8 +123,8 @@ pub fn draw_point_abi(m: &mut dyn Machine) {
     dispatch(
         m,
         &Wrapper {
-            operation: 8,
-            arguments: &[Load::Word(Reg::Ax), Load::Word(Reg::Bx)],
+            arguments: &[(0, Load::Word(Reg::Ax)), (1, Load::Word(Reg::Bx))],
+            ..plain(8)
         },
     );
 }
@@ -86,12 +138,12 @@ pub fn draw_point_with_byte_abi(m: &mut dyn Machine) {
     dispatch(
         m,
         &Wrapper {
-            operation: 0x30,
             arguments: &[
-                Load::Word(Reg::Ax),
-                Load::Word(Reg::Bx),
-                Load::LowByte(Reg::Dx),
+                (0, Load::Word(Reg::Ax)),
+                (1, Load::Word(Reg::Bx)),
+                (2, Load::LowByte(Reg::Dx)),
             ],
+            ..plain(0x30)
         },
     );
 }
@@ -103,13 +155,88 @@ pub fn draw_line_abi(m: &mut dyn Machine) {
     dispatch(
         m,
         &Wrapper {
-            operation: 0x0C,
             arguments: &[
-                Load::Word(Reg::Ax),
-                Load::Word(Reg::Bx),
-                Load::Word(Reg::Cx),
-                Load::Word(Reg::Dx),
+                (0, Load::Word(Reg::Ax)),
+                (1, Load::Word(Reg::Bx)),
+                (2, Load::Word(Reg::Cx)),
+                (3, Load::Word(Reg::Dx)),
             ],
+            ..plain(0x0C)
+        },
+    );
+}
+
+/// Original: MAJIK+0x01D24 (0810:1D24), entered by far call, 6 times.
+///
+/// Operation four, taking nothing.
+pub fn driver_operation_four_abi(m: &mut dyn Machine) {
+    dispatch(m, &plain(4));
+}
+
+/// Original: MAJIK+0x01F23 (0810:1F23), entered by far call, 4 times from 2
+/// sites.
+///
+/// Operation fifty-eight with AL cleared, answering from CX rather than AX.
+/// Whatever the driver leaves in AX is discarded.
+pub fn read_driver_value_abi(m: &mut dyn Machine) {
+    dispatch(
+        m,
+        &Wrapper {
+            cleared: Some(Reg::Ax),
+            answers_with: Some(Reg::Cx),
+            ..plain(0x3A)
+        },
+    );
+}
+
+/// Original: MAJIK+0x02017 (0810:2017), entered by far call.
+///
+/// Operation twenty-eight with a buffer, stepped one byte past its start --
+/// the first byte is a length the driver is not shown.
+pub fn driver_write_buffer_abi(m: &mut dyn Machine) {
+    dispatch(
+        m,
+        &Wrapper {
+            arguments: &[(0, Load::Buffer(1))],
+            ..plain(0x1C)
+        },
+    );
+}
+
+/// Original: MAJIK+0x01F02 (0810:1F02), entered by far call, 69 times from 5
+/// sites.
+///
+/// Operation thirty, which both writes a driver setting and reads another back
+/// before dispatching. The written one comes from the caller; the read one is
+/// handed to the driver in the high half of the same register. So one call
+/// changes a setting and reports a different one.
+pub fn set_driver_setting_abi(m: &mut dyn Machine) {
+    dispatch(
+        m,
+        &Wrapper {
+            arguments: &[(0, Load::LowByte(Reg::Ax))],
+            writes_setting: Some(0x2B8),
+            reads_setting: Some(0x2B9),
+            ..plain(0x1E)
+        },
+    );
+}
+
+/// Original: MAJIK+0x02249 (0810:2249), entered by far call, 1,312 times --
+/// the busiest of all the wrappers.
+///
+/// Operation fifty-four: a rectangle in CX and DX, a buffer, and a byte.
+pub fn draw_buffer_abi(m: &mut dyn Machine) {
+    dispatch(
+        m,
+        &Wrapper {
+            arguments: &[
+                (0, Load::Word(Reg::Cx)),
+                (1, Load::Word(Reg::Dx)),
+                (2, Load::Buffer(0)),
+                (4, Load::LowByte(Reg::Ax)),
+            ],
+            ..plain(0x36)
         },
     );
 }

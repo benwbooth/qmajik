@@ -313,6 +313,11 @@ impl port::Machine for PortView<'_> {
         self.machine.call_far(segment, offset);
         self.machine.cpu.seg[3] = restore;
     }
+    fn set_buffer(&mut self, value: port::Ref) {
+        let (segment, offset) = split_ref(value);
+        self.machine.cpu.seg[0] = segment;
+        self.machine.cpu.gpr[3] = offset;
+    }
     fn block_at(&self, at: u32) -> port::Ref {
         pack_ref(self.machine.mem.read16(at), 0)
     }
