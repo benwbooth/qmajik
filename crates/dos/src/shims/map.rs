@@ -1217,3 +1217,55 @@ pub fn settle_onto_free_square_abi(m: &mut dyn Machine) {
         tried += 1;
     }
 }
+
+/// Clamping a sight-ring coordinate to the map, and visiting one ring square.
+/// The visitor is the largest function still emulated; this only drives it,
+/// and it enters it at its true segment split because a function that size
+/// dispatches through jump tables, which do not survive a rebased CS.
+const CLAMP_RING_ROW: u32 = 0x2_0B97;
+const CLAMP_RING_COLUMN: u32 = 0x2_0BC4;
+const VISITOR_BLOCK: u32 = 0x1_DE80;
+const VISITOR_OFFSET: u16 = 0x24D7;
+/// The ring sits this far out from the creature.
+const RING_REACH: i16 = 12;
+
+/// Original: MAJIK+0x20BF1 (25F8:2D71), entered by far call, from 18 sites.
+///
+/// Visit every square on the border of the sight box around a creature: the
+/// two vertical edges first, top to bottom, then the two horizontal ones, left
+/// to right -- corners twice, exactly as the original has them.
+///
+/// The edges are clamped to the map once, from where the creature stands on
+/// entry; but the creature's own position is read afresh before every visit,
+/// because the original reads it that way and a visitor is free to move things.
+pub fn visit_sight_ring_abi(m: &mut dyn Machine) {
+    let creature = m.ref_arg(0);
+    let at = m.bytes_of(creature);
+    let row = i16::from(m.read8(at + CREATURE_ROW));
+    let column = i16::from(m.read8(at + CREATURE_COLUMN));
+
+    let top = call_at(m, CLAMP_RING_ROW, &[(row - RING_REACH) as u16]) as i16;
+    let bottom = call_at(m, CLAMP_RING_ROW, &[(row + RING_REACH) as u16]) as i16;
+    let left = call_at(m, CLAMP_RING_COLUMN, &[(column - RING_REACH) as u16]) as i16;
+    let right = call_at(m, CLAMP_RING_COLUMN, &[(column + RING_REACH) as u16]) as i16;
+
+    let visit = |m: &mut dyn Machine, ring_row: i16, ring_column: i16| {
+        let row = u16::from(m.read8(at + CREATURE_ROW));
+        let column = u16::from(m.read8(at + CREATURE_COLUMN));
+        let target = m.ref_within(VISITOR_BLOCK, VISITOR_OFFSET);
+        m.call_with(target, &[row, column, ring_row as u16, ring_column as u16]);
+    };
+    let mut ring_row = top;
+    while ring_row <= bottom {
+        visit(m, ring_row, left);
+        visit(m, ring_row, right);
+        ring_row += 1;
+    }
+    let mut ring_column = left;
+    while ring_column <= right {
+        visit(m, top, ring_column);
+        visit(m, bottom, ring_column);
+        ring_column += 1;
+    }
+    m.set_reg(Reg::Ax, 0);
+}

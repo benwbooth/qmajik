@@ -1824,4 +1824,13 @@ pub const PORTED: &[PortedFunction] = &[
         returns: Returns::Word,
         pops: 0,
     },
+    PortedFunction {
+        name: "visit_sight_ring",
+        image_offset: 0x2_0BF1,
+        far: true,
+        instruction_cost: 171071,
+        run: map::visit_sight_ring_abi,
+        returns: Returns::Word,
+        pops: 0,
+    },
 ];
