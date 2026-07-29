@@ -322,9 +322,27 @@ pub fn insert_record_after_abi(m: &mut dyn Machine) {
 ///
 /// The original keeps its cursor in the caller's argument slot, so the argument
 /// is left null once the walk finishes.
-pub fn free_record_list_abi(m: &mut dyn Machine) {
+/// Where a list of records goes when it is released, and what marks a record as
+/// released. `nested` names a sub-list to release first, where there is one.
+struct Release {
+    flag: u32,
+    onto: u32,
+    count: u32,
+    nested: Option<u32>,
+}
+
+/// Release every record on a list, marking each and pushing it onto another.
+///
+/// The guard is checked once, against the first record only: if that one is
+/// already marked the function does nothing, but a list whose *later* records
+/// are already marked is released again regardless and the count rises for
+/// each. Whether that can happen is a property of the callers.
+///
+/// The original keeps its cursor in the caller's argument slot, so the argument
+/// is left null once the walk finishes.
+fn release_list(m: &mut dyn Machine, release: &Release) {
     let head = m.ref_arg(0);
-    if m.read16(m.bytes_of(head) + RECORD_FLAGS) == FLAG_FREE {
+    if m.read16(m.bytes_of(head) + release.flag) == FLAG_FREE {
         m.set_reg(Reg::Ax, 0);
         return;
     }
@@ -334,22 +352,77 @@ pub fn free_record_list_abi(m: &mut dyn Machine) {
         let at = m.bytes_of(record);
         let next = m.read_ref(at + RECORD_NEXT);
 
-        m.write16(at + RECORD_FLAGS, FLAG_FREE);
-        let free = m.read_ref(m.image(FREE_LIST));
-        m.write_ref(at + RECORD_NEXT, free);
-        if let Some(free) = free.non_null() {
-            m.write_ref(m.bytes_of(free) + RECORD_PREVIOUS, record);
+        // A record holding its own list releases that first, so the whole tree
+        // goes back and not just its root.
+        if let Some(nested) = release.nested {
+            let inner = m.read_ref(at + nested);
+            release_from(m, &SIMPLE_RELEASE, inner);
+            m.write_ref(at + nested, m.null_ref());
         }
-        m.write_ref(m.image(FREE_LIST), record);
+
+        m.write16(at + release.flag, FLAG_FREE);
+        let onto = m.image(release.onto);
+        push_front(m, onto, record);
         m.write_ref(at + RECORD_PREVIOUS, m.null_ref());
 
-        let counted = m.read16(m.image(FREE_COUNT)).wrapping_add(1);
-        m.write16(m.image(FREE_COUNT), counted);
+        let counted = m.read16(m.image(release.count)).wrapping_add(1);
+        m.write16(m.image(release.count), counted);
 
         cursor = next;
         m.write_ref_arg(0, cursor);
     }
     m.set_reg(Reg::Ax, 0);
+}
+
+/// The same walk starting from a reference rather than an argument, for the
+/// nested case where there is no argument slot to walk.
+fn release_from(m: &mut dyn Machine, release: &Release, head: Ref) {
+    if m.read16(m.bytes_of(head) + release.flag) == FLAG_FREE {
+        return;
+    }
+    let mut cursor = head;
+    while let Some(record) = cursor.non_null() {
+        let at = m.bytes_of(record);
+        let next = m.read_ref(at + RECORD_NEXT);
+
+        m.write16(at + release.flag, FLAG_FREE);
+        let onto = m.image(release.onto);
+        push_front(m, onto, record);
+        m.write_ref(at + RECORD_PREVIOUS, m.null_ref());
+
+        let counted = m.read16(m.image(release.count)).wrapping_add(1);
+        m.write16(m.image(release.count), counted);
+        cursor = next;
+    }
+}
+
+const SIMPLE_RELEASE: Release = Release {
+    flag: RECORD_FLAGS,
+    onto: FREE_LIST,
+    count: FREE_COUNT,
+    nested: None,
+};
+
+/// Original: MAJIK+0x33EAE (3B8F:06BE), entered by far call, 21 times from 10
+/// sites.
+///
+/// Release a list of the records that own sub-lists, freeing each sub-list on
+/// the way. The marker and the destination differ from the simple release, and
+/// the sub-list reference is cleared once released so nothing points at records
+/// that have gone back.
+const OWNER_RELEASE: Release = Release {
+    flag: 0x10,
+    onto: 0x5_157C,
+    count: 0x5_1562,
+    nested: Some(0x14),
+};
+
+pub fn free_record_list_abi(m: &mut dyn Machine) {
+    release_list(m, &SIMPLE_RELEASE);
+}
+
+pub fn free_owner_list_abi(m: &mut dyn Machine) {
+    release_list(m, &OWNER_RELEASE);
 }
 
 /// Unlink a record from the doubly-linked list whose head is at `head_at`.
