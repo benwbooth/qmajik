@@ -816,4 +816,13 @@ pub const PORTED: &[PortedFunction] = &[
         returns: Returns::Word,
         pops: 0,
     },
+    PortedFunction {
+        name: "band_of_five",
+        image_offset: 0x1_170E,
+        far: true,
+        instruction_cost: 50,
+        run: rules::band_of_five_abi,
+        returns: Returns::Word,
+        pops: 0,
+    },
 ];

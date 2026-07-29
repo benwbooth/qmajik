@@ -1,6 +1,14 @@
 //! The game's own rules.
 
 use crate::machine::{signed, Machine, Reg};
+
+/// Where the thing being measured hangs off its holder, and the two numbers
+/// that describe it.
+const HOLDER_MEASURED: u32 = 0x14;
+const MEASURED_MAXIMUM: u32 = 0xE;
+const MEASURED_CURRENT: u32 = 0x10;
+/// How many bands the range is cut into.
+const BANDS: i16 = 5;
 use crate::turbo_c::draw_random;
 
 /// Original: MAJIK+0x07A53 (0F5E:0573), entered by far call, called from 127
@@ -137,4 +145,67 @@ mod clamp_tests {
 pub fn clamp_to_fifty_abi(m: &mut dyn Machine) {
     let clamped = signed(m.arg16(0)).clamp(0, LARGEST_LEVEL_STEP);
     m.set_reg(Reg::Ax, clamped as u16);
+}
+
+/// Original: MAJIK+0x1170E (1758:228E), entered by far call, 4 times.
+///
+/// Which fifth of its maximum a value currently sits in, counted from the top.
+///
+/// The band width is the maximum divided by five and *truncated*, so the bands
+/// do not quite cover the range: with a maximum of 12 the width is 2 and the
+/// five bands reach only down to 2, leaving anything below that in no band at
+/// all. The original answers nought for that, which is the same answer as the
+/// topmost band -- so a full value and a nearly empty one are reported alike.
+/// That is the original's behaviour and not a rounding choice to be improved.
+///
+/// Both comparisons are inclusive, so a value exactly on a boundary belongs to
+/// the higher band.
+pub fn band_of_five(maximum: i16, current: i16) -> u16 {
+    let step = maximum / BANDS;
+    for band in 0..BANDS {
+        let upper = maximum.wrapping_sub(step.wrapping_mul(band));
+        let lower = maximum.wrapping_sub(step.wrapping_mul(band + 1));
+        if upper >= current && lower <= current {
+            return band as u16;
+        }
+    }
+    0
+}
+
+pub fn band_of_five_abi(m: &mut dyn Machine) {
+    let holder = m.ref_arg(0);
+    let measured = m.read_ref(m.bytes_of(holder) + HOLDER_MEASURED);
+    let at = m.bytes_of(measured);
+    let band = band_of_five(
+        signed(m.read16(at + MEASURED_MAXIMUM)),
+        signed(m.read16(at + MEASURED_CURRENT)),
+    );
+    m.set_reg(Reg::Ax, band);
+}
+
+#[cfg(test)]
+mod band_tests {
+    use super::*;
+
+    #[test]
+    fn a_full_value_is_the_top_band() {
+        assert_eq!(band_of_five(100, 100), 0);
+        assert_eq!(band_of_five(100, 81), 0);
+    }
+
+    #[test]
+    fn boundaries_belong_to_the_higher_band() {
+        assert_eq!(band_of_five(100, 80), 0);
+        assert_eq!(band_of_five(100, 79), 1);
+        assert_eq!(band_of_five(100, 60), 1);
+    }
+
+    #[test]
+    fn what_the_truncated_width_leaves_uncovered_reads_as_the_top() {
+        // Width 2, so the bands reach down to 2 and nothing below is in one.
+        // The original answers nought there, which is also the top band.
+        assert_eq!(band_of_five(12, 12), 0);
+        assert_eq!(band_of_five(12, 1), 0);
+        assert_eq!(band_of_five(12, 0), 0);
+    }
 }
