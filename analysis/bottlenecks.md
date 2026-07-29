@@ -350,3 +350,33 @@ Note this failure was invisible to the per-call comparison -- the function block
 so it is never compared -- and obvious in `drift`, which reported 2 keys against
 49. Now that `drift` settles to a turn boundary its numbers can be trusted, and it
 is the right check for anything input-shaped.
+
+## The four pieces of machinery the rest of the port needs
+
+Established by attempting ports and measuring, not by reading ahead. Each is small;
+together they gate most of what is left, and each was discovered the expensive way.
+
+1. **A near call from a port.** `Machine::call_with` pushes a four-byte return and
+   far-calls. A near callee returns with `ret`, popping only IP, so the sentinel
+   `CS:IP` never matches and `call_far` spins two million instructions before giving
+   up. The BGI internals are near functions, so any port calling one needs this.
+   `0x25A3` (9 instructions, 7,369 calls) is blocked on it alone.
+
+2. **A tail transfer.** `0x25A3` ends by *jumping* into `0x24F3`, whose `ret` then
+   returns to `0x25A3`'s caller. `0x1A0B` is the same shape reduced to three
+   instructions: `push es; push bx; retf`. A port must be able to say "continue
+   there, do not come back". Calling instead is *probably* equivalent when the
+   target ignores the stack, but that is an assumption and the harness cannot
+   currently express the faithful version.
+
+3. **A suspendable call.** A port that calls a blocking read cannot work: blocking
+   asks the machine to stop so the driver can deliver a key and resume, and
+   `call_far` sees the stop and returns garbage. Cost the `0x38D78` port, and
+   several input-handling functions remain.
+
+4. **A port that consumes its own time.** `Machine::spend_milliseconds` exists and
+   nothing uses it. `delay()` at `0x3EC82` needs it plus a way to reproduce its
+   self-calibration, which writes into its own code segment.
+
+Everything else on the leverage list is ordinary work. These four are not, and doing
+them first would turn several currently-unportable functions into ordinary ones.
