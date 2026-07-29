@@ -338,3 +338,55 @@ pub fn format_into_string_abi(m: &mut dyn Machine) {
         ],
     );
 }
+
+/// The table of names the player has given things: sixty-four bytes an entry,
+/// the name first and two words after it.
+const NAMES_BLOCK: u32 = 0x4_A140;
+const NAMES_TABLE: u16 = 0xB2;
+const NAME_STRIDE: u16 = 64;
+const NAME_FIRST_WORD: u32 = 0xEE;
+const NAME_SECOND_WORD: u32 = 0xF0;
+/// How many entries are in use, and a second count beside it.
+const NAMES_USED: u32 = 0xEC4;
+const NAMES_OTHER: u32 = 0xEC2;
+/// The text every name is reset to, in the same block.
+const NAME_DEFAULT: u16 = 0x13D9;
+/// Copying one string over another.
+const COPY_STRING: u32 = 0x1_D058;
+
+/// Original: MAJIK+0x12826 (1A8B:0076), entered by far call, from 8 sites.
+///
+/// Forget every name the player has given, and empty the table.
+///
+/// Each entry is cleared in full -- both its words zeroed and its name overwritten
+/// with the default text -- before the count is reset. Clearing the entries first
+/// and the count last matters: the loop reads the count as it goes, so resetting it
+/// early would leave the tail of the table holding old names for whatever fills it
+/// next.
+pub fn forget_all_names_abi(m: &mut dyn Machine) {
+    let mut entry = 0u16;
+    while entry < m.read16(m.image(NAMES_BLOCK) + NAMES_USED) {
+        let within = u32::from(entry.wrapping_mul(NAME_STRIDE));
+        let base = m.image(NAMES_BLOCK) + within;
+        m.write16(base + NAME_SECOND_WORD, 0);
+        m.write16(base + NAME_FIRST_WORD, 0);
+
+        let name = m.ref_within(NAMES_BLOCK, NAMES_TABLE.wrapping_add(within as u16));
+        let default = m.ref_within(NAMES_BLOCK, NAME_DEFAULT);
+        let (to, from) = (name.raw(), default.raw());
+        let target = m.ref_at(m.image(COPY_STRING));
+        m.call_with(
+            target,
+            &[
+                to as u16,
+                (to >> 16) as u16,
+                from as u16,
+                (from >> 16) as u16,
+            ],
+        );
+        entry += 1;
+    }
+    m.write16(m.image(NAMES_BLOCK) + NAMES_OTHER, 0);
+    m.write16(m.image(NAMES_BLOCK) + NAMES_USED, 0);
+    m.set_reg(Reg::Ax, 0);
+}
