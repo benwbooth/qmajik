@@ -153,29 +153,42 @@ fn main() {
         return;
     }
 
-    // Halve, keep whichever half still shows it. If neither half does on its own
-    // the fault needs a combination, and say so rather than reporting a name.
-    let mut suspects = all;
+    // Narrow by *removal*, never by installing a subset.
+    //
+    // Installing a subset is the obvious approach and it is wrong here: a partly
+    // ported game renders its opening menu blank, the scripted keys then land on
+    // whatever that leaves selected, and one of them quits. Such a run ends early
+    // with very few pixels lit, which this test reads as "help was drawn" -- so a
+    // subset that breaks the game looks innocent and the search goes the wrong
+    // way. Removing ports cannot do that, because what is removed falls back to
+    // the original.
+    let mut suspects = all.clone();
     while suspects.len() > 1 {
         let (left, right) = suspects.split_at(suspects.len() / 2);
-        let left_set: BTreeSet<&'static str> = left.iter().copied().collect();
-        let right_set: BTreeSet<&'static str> = right.iter().copied().collect();
         println!("  narrowing {} suspects", suspects.len());
-        if faulty(&left_set) {
+        // Keep everything except the right half: if the fault survives, it is in
+        // the left half, since that is all that is still ported of the two.
+        let without_right: BTreeSet<&'static str> =
+            all.iter().copied().filter(|n| !right.contains(n)).collect();
+        if faulty(&without_right) {
             suspects = left.to_vec();
-        } else if faulty(&right_set) {
-            suspects = right.to_vec();
-        } else {
-            println!(
-                "\nneither half reproduces it alone, so it takes a combination \
-                 of these {} and cannot be narrowed by halving:",
-                suspects.len()
-            );
-            for name in &suspects {
-                println!("  {name}");
-            }
-            return;
+            continue;
         }
+        let without_left: BTreeSet<&'static str> =
+            all.iter().copied().filter(|n| !left.contains(n)).collect();
+        if faulty(&without_left) {
+            suspects = right.to_vec();
+            continue;
+        }
+        println!(
+            "\nremoving either half clears it, so it takes ports from both and \
+             cannot be narrowed by halving. Remaining {}:",
+            suspects.len()
+        );
+        for name in &suspects {
+            println!("  {name}");
+        }
+        return;
     }
     println!("\nthe port that stops help being drawn: {}", suspects[0]);
 }

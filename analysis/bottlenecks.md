@@ -279,10 +279,17 @@ session still died -- so the fault was not in that call's writes.
 `culprit.rs` halves the port set and keeps whichever half still shows the fault,
 using "how many pixels are lit at the end" as the signal -- the help screen lights
 about 52,500 where the map lights about 53,800, so a bright run is one where help
-was never drawn. It narrowed 167 ports to one in seven steps: **`draw_buffer`**.
+was never drawn. It first narrowed 167 ports to `draw_buffer` -- **and that answer was wrong**,
+because the test itself was broken. It judged a run faulty when many pixels were
+lit. A partly ported game renders its opening menu blank, the scripted keys land
+on whatever that leaves selected, one of them quits, and the run then ends with
+*few* pixels lit -- which the test read as "help was drawn". So any subset that
+broke the game looked innocent and the search walked away from the fault. The tool
+now narrows by **removing** ports instead, which cannot break a run because what
+is removed falls back to the original.
 
-But removing `draw_buffer` does not fix it, so at least two ports cause this
-independently and the halving converged on an arbitrary one. Trivial ports do not
+Consistent with the answer having been wrong: removing `draw_buffer` does not fix
+anything. Trivial ports do not
 (`long_multiply`, `roll_die`, `compare_bytes` each alone leave help drawn), so it
 is not the hook mechanism as such.
 
