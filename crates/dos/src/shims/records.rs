@@ -827,3 +827,59 @@ pub fn push_onto_list_abi(m: &mut dyn Machine) {
     m.write_ref(slot_at, record);
     m.set_reg(Reg::Ax, 0);
 }
+
+/// Where the handler table sits, as a load-image offset, and how wide an entry
+/// is. Indexed by the handler number a record carries.
+const HANDLERS: u32 = 0x4_E121;
+const HANDLER_STRIDE: u32 = 4;
+/// A record's handler number, and where its own list hangs.
+const RECORD_HANDLER: u32 = 0xA;
+const HOLDER_EFFECTS: u32 = 8;
+
+/// Original: MAJIK+0x2DFF6 (33E6:2296), entered by far call, 214 times from 26
+/// sites.
+///
+/// Total up the effects of one kind, running each one that has a handler.
+///
+/// A record with a handler *replaces* the running total with whatever the
+/// handler answers, rather than adding to it -- so one handled effect discards
+/// everything totalled before it. A record without a handler adds its magnitude
+/// in the ordinary way. Which of those happens depends on a field, so the order
+/// records sit in decides the answer.
+///
+/// The handler is called with the holder, the record itself and the running
+/// total, and may be a ported function or still an emulated one -- the dispatch
+/// does not know which, which is what lets a half-finished port call itself.
+pub fn total_effects_abi(m: &mut dyn Machine) {
+    let holder = m.ref_arg(0);
+    let wanted = m.arg16(2);
+    let mut total = m.arg16(3);
+
+    let mut cursor = m.read_ref(m.bytes_of(holder) + HOLDER_EFFECTS);
+    while let Some(record) = cursor.non_null() {
+        let at = m.bytes_of(record);
+        if m.read16(at + RECORD_TAG) == wanted {
+            let handler = m.read16(at + RECORD_HANDLER);
+            if handler == 0 {
+                total = total.wrapping_add(m.read16(at + RECORD_MAGNITUDE));
+            } else {
+                let slot = m.image(HANDLERS) + u32::from(handler) * HANDLER_STRIDE;
+                let target = m.read_ref(slot);
+                let holder_raw = holder.raw();
+                let record_raw = record.raw();
+                total = m.call_with(
+                    target,
+                    &[
+                        holder_raw as u16,
+                        (holder_raw >> 16) as u16,
+                        record_raw as u16,
+                        (record_raw >> 16) as u16,
+                        total,
+                    ],
+                );
+            }
+        }
+        cursor = m.read_ref(at + RECORD_NEXT);
+    }
+    m.set_reg(Reg::Ax, total);
+}

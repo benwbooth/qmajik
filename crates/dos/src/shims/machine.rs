@@ -226,6 +226,14 @@ pub trait Machine {
     /// What the driver left in its buffer register pair.
     fn buffer(&self) -> Ref;
 
+    /// Call what a pointer names, handing it arguments, and answer what it
+    /// returns in AX.
+    ///
+    /// The arguments go on the stack in the order the convention wants and are
+    /// removed afterwards, so the port passes a list of values and never sees a
+    /// stack. What is called may be ported or still emulated.
+    fn call_with(&mut self, target: Ref, arguments: &[u16]) -> u16;
+
     /// Somewhere to build a temporary, valid until the port returns.
     ///
     /// The originals build these on their own stack, below the frame, where the
