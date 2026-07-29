@@ -11,6 +11,21 @@ use crate::turbo_c::draw_random;
 const REACH: i16 = 6;
 const MARGIN: i16 = 2;
 
+/// Where the sub-direction table lives, as a load-image offset: one word per
+/// direction, naming the direction a corridor actually steps in.
+const CORRIDOR_DIRECTIONS: u32 = 0x4_09F0;
+/// The per-direction steps, shared with the neighbour checks.
+const ROW_STEPS: u32 = 0x4_0594;
+const COLUMN_STEPS: u32 = 0x4_0580;
+/// The player's level, which every reset position is told.
+const LEVEL: u32 = 0x4_0690;
+
+/// A corridor with no direction picks one from a roll of eighteen halved, and
+/// with no length rolls each of the two from ten and adds ten.
+const DIRECTION_FACES: i16 = 0x12;
+const LENGTH_FACES: i16 = 10;
+const LENGTH_BASE: i16 = 10;
+
 /// The kind a carved room is filled with, and the kind that marks a position as
 /// already spoken for.
 const KIND_CARVED: u16 = 8;
@@ -96,4 +111,104 @@ fn roll(m: &mut dyn Machine, faces: i16) -> i16 {
     }
     let (_, drawn) = draw_random(m);
     roll_die(signed(drawn), faces)
+}
+
+/// Original: MAJIK+0x08BCA (0F5E:16EA), entered by far call, 11 times from 2
+/// sites.
+///
+/// Dig a corridor, and report whether it met anything already there.
+///
+/// Direction and length are both optional. A direction of zero is rolled --
+/// eighteen faces halved, so each of the nine comes up twice as often as a
+/// single roll of nine would allow for the halving -- and the chosen direction
+/// is written back into the caller's argument, so the caller learns which way
+/// the corridor went. A length of zero rolls
+/// *two* numbers, one for how far each segment reaches and one for how many
+/// segments there are, so an unspecified corridor varies in both.
+///
+/// The corridor walks in two nested steps. Each segment steps in the direction
+/// the sub-direction table gives, and the segment origins step in the direction
+/// asked for -- so a corridor bends, and the two tables are what decide how.
+///
+/// Meeting an already-spoken-for position sets the answer and leaves that
+/// position alone; everything else along the way is reset. So the report is
+/// "this corridor touched something", not "this corridor failed".
+pub fn dig_corridor_abi(m: &mut dyn Machine) {
+    let mut row = signed(m.arg16(0));
+    let mut column = signed(m.arg16(1));
+    let mut direction = signed(m.arg16(2));
+    let asked_length = signed(m.arg16(3));
+
+    if direction == 0 {
+        direction = roll(m, DIRECTION_FACES) / 2;
+        // Written back into the caller's slot, not merely used here: the
+        // caller is handed the direction that was chosen for it.
+        m.write_arg16(2, direction as u16);
+    }
+    let (reach, segments) = if asked_length != 0 {
+        (asked_length.wrapping_mul(2), asked_length)
+    } else {
+        (
+            roll(m, LENGTH_FACES).wrapping_add(LENGTH_BASE),
+            roll(m, LENGTH_FACES).wrapping_add(LENGTH_BASE),
+        )
+    };
+
+    let inner = signed(m.read16(m.image(CORRIDOR_DIRECTIONS) + direction as u32 * 2));
+    let mut met_something = clear_or_note(m, row, column);
+
+    let mut segment: i16 = 0;
+    loop {
+        let mut remaining = reach.wrapping_sub(segment.wrapping_mul(2));
+        let (mut r, mut c) = (
+            step(m, ROW_STEPS, inner).wrapping_add(row),
+            step(m, COLUMN_STEPS, inner).wrapping_add(column),
+        );
+        // The original jumps straight to the decrement, so the length is
+        // tested before the first position is touched rather than after. A
+        // segment with nothing left reaches nowhere at all.
+        loop {
+            remaining = remaining.wrapping_sub(2);
+            if remaining <= 0 {
+                break;
+            }
+            if clear_or_note(m, r, c) {
+                met_something = true;
+            }
+            r = step(m, ROW_STEPS, inner).wrapping_add(r);
+            c = step(m, COLUMN_STEPS, inner).wrapping_add(c);
+        }
+
+        row = step(m, ROW_STEPS, direction).wrapping_add(row);
+        column = step(m, COLUMN_STEPS, direction).wrapping_add(column);
+        if !position_in_bounds(row, column) {
+            break;
+        }
+        segment += 1;
+        if segment >= segments {
+            break;
+        }
+    }
+
+    m.set_reg(Reg::Ax, u16::from(met_something));
+}
+
+/// Reset a position unless it is already spoken for, answering whether it was.
+///
+/// An out-of-bounds position is neither: nothing is reset and nothing is
+/// reported, which is how a corridor runs off the edge without consequence.
+fn clear_or_note(m: &mut dyn Machine, row: i16, column: i16) -> bool {
+    if !position_in_bounds(row, column) {
+        return false;
+    }
+    if kind_of_position(m, row as u16, column as u16) == KIND_OCCUPIED {
+        return true;
+    }
+    reset_position(m, row as u16, column as u16);
+    false
+}
+
+/// One entry of a per-direction step table.
+fn step(m: &dyn Machine, table: u32, direction: i16) -> i16 {
+    signed(m.read16(m.image(table) + (direction as u16 as u32) * 2))
 }

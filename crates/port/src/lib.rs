@@ -835,4 +835,13 @@ pub const PORTED: &[PortedFunction] = &[
         returns: Returns::Word,
         pops: 0,
     },
+    PortedFunction {
+        name: "dig_corridor",
+        image_offset: 0x0_8BCA,
+        far: true,
+        instruction_cost: 3302,
+        run: mapgen::dig_corridor_abi,
+        returns: Returns::Word,
+        pops: 0,
+    },
 ];

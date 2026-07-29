@@ -118,6 +118,13 @@ pub trait Machine {
     /// A reference passed as an argument.
     fn ref_arg(&self, index: u16) -> Ref;
 
+    /// Replace a word argument in place.
+    ///
+    /// A function that fills in an argument it was given nought for is writing
+    /// to its caller's stack, and the caller can read it back. The corridor
+    /// digger does exactly this with the direction it rolls.
+    fn write_arg16(&mut self, index: u16, value: u16);
+
     /// Replace a reference argument in place.
     ///
     /// Some of the original's loops keep their cursor in the caller's argument
