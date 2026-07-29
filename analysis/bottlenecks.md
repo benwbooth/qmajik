@@ -329,3 +329,24 @@ Callees, all reached through the machine so their port status does not matter:
 Note the buffer is a local of 0x5A bytes and its address is passed to `0x1D058`,
 so a port needs [`Machine::scratch`] rather than [`Machine::argument_address`] --
 this one is the function's own workspace, not one of its arguments.
+
+## A category that cannot be ported yet: anything that blocks on input
+
+`0x38D78` (38 instructions, 8 callers) waits for a keystroke and echoes it. The
+port is correct as far as it goes and still breaks the game: the script got through
+two keys instead of forty-nine.
+
+The reason is structural. The port reaches the blocking read through `call_with`,
+which goes through `call_far`, which single-steps until the callee returns. A
+blocking read never returns -- it asks the machine to *stop*, so the driver can
+deliver a key and resume. `call_far` sees the stop, gives up, and returns whatever
+happened to be in AX.
+
+**`call_with` runs to completion and cannot suspend.** Every function that waits
+on input is therefore unportable until it can, and several remain. Settle that
+before attempting them, rather than discovering it once per function.
+
+Note this failure was invisible to the per-call comparison -- the function blocks,
+so it is never compared -- and obvious in `drift`, which reported 2 keys against
+49. Now that `drift` settles to a turn boundary its numbers can be trusted, and it
+is the right check for anything input-shaped.

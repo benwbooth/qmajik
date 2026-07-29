@@ -736,3 +736,56 @@ fn draw_square_at(m: &mut dyn Machine, left: u16, top: u16, text: Ref) {
         }
     }
 }
+
+/// Waiting for a keystroke, and where the one just typed is parked so it can be
+/// drawn as a string of one character.
+const AWAIT_KEY: u32 = 0x4_52E4;
+const ECHOED_BLOCK: u32 = 0x4_0570;
+const ECHOED_OFFSET: u16 = 0x60;
+/// Drawing a square, or in this case a character, at a given place.
+const DRAW_AT: u32 = 0x3_70A5;
+/// Escape, which is not echoed.
+const NOT_ECHOED: u16 = 0x1B;
+
+/// WITHDRAWN -- not installed, and not fixable without new machinery.
+///
+/// It calls [`AWAIT_KEY`], which blocks until a key arrives. A port reaches that
+/// through [`Machine::call_with`] and so through `call_far`, which single-steps
+/// until the callee returns -- but a blocking read does not return, it asks the
+/// machine to stop so the driver can deliver a key and resume. `call_far` sees
+/// that stop, gives up, and hands back whatever was in AX. The game then consumed
+/// two keys of the script instead of forty-nine.
+///
+/// **So a port cannot call a function that blocks.** That is a category, not a
+/// bug in this one: anything waiting on input is unportable until `call_with` can
+/// suspend and resume rather than run to completion. Worth settling before the
+/// remaining input-handling functions are attempted, since several of them will
+/// hit exactly this.
+///
+/// Original: MAJIK+0x38D78 (4084:0638), entered by far call, from 8 sites.
+///
+/// Wait for a keystroke and show it where the pen is, then answer what it was.
+///
+/// Escape is answered but not shown, so a caller offering a prompt gets a way out
+/// that leaves no mark on the screen.
+///
+/// The character is drawn by parking it in a fixed byte and passing the address of
+/// that byte as a string. Nothing writes a terminator: the byte after it is static
+/// data that is already zero, so the one character stands as a string of one for
+/// as long as nobody disturbs what follows.
+pub fn read_key_and_echo_abi(m: &mut dyn Machine) {
+    let top = call_bgi(m, PEN_TOP, &[]);
+    let left = call_bgi(m, PEN_LEFT, &[]);
+    let key = call_bgi(m, AWAIT_KEY, &[]);
+    if key == NOT_ECHOED {
+        return m.set_reg(Reg::Ax, key);
+    }
+
+    let slot = m.image(ECHOED_BLOCK) + u32::from(ECHOED_OFFSET);
+    m.write8(slot, key as u8);
+    let text = m.ref_within(ECHOED_BLOCK, ECHOED_OFFSET);
+    let words = far_words(text);
+    let colour = m.read16(m.image(TEXT_COLOUR));
+    call_bgi(m, DRAW_AT, &[colour, left, top, words[0], words[1]]);
+    m.set_reg(Reg::Ax, key);
+}
