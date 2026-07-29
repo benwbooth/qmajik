@@ -380,3 +380,38 @@ together they gate most of what is left, and each was discovered the expensive w
 
 Everything else on the leverage list is ordinary work. These four are not, and doing
 them first would turn several currently-unportable functions into ordinary ones.
+
+## State as of 2026-07-29, end of the Fable session
+
+178 of 322 reached ported; no divergences; drift 0.0% on keys, speaker, pixels
+and palette contents. This session added 18 net ports and retired two harness
+faults that had been mislabelled as port faults.
+
+Done from the old lists: the near call (`call_near_with`), `vsprintf`
+(`format_into_string`, verified on 73 calls -- its two failures were the old
+`call_far` and the jump-table/CS trap respectively), `creature_can_see` (fixed:
+the original tests arrival *before* stepping), the status panel (seven lines
+plus the refresher), the message-area printer decoded in full.
+
+### The one live landmine: 0x757E + 0x77EB are one unit
+
+The message scroller at 0x757E ends by falling off its last instruction into
+0x77EB, re-running the printer as a tail-merge. A ported printer that reaches
+the scroller through call_with recurses through its own hook until the host
+stack overflows -- found from a core dump, reproduced, both withdrawn. Port them
+as one unit: a Rust scroll that ends by doing what the fall-through does. The
+golden script never fills the message area, so nothing verifies that path yet;
+widening the script to force five messages in one turn should come first.
+
+### Known-wrong constant in withdrawn code
+
+The withdrawn read_key_and_echo (bgi.rs) has AWAIT_KEY = 0x4_52E4; the original
+lcall is 0xC2D:0x3114 = image 0x72E4. Fix when the blocking-call machinery
+exists and that port returns.
+
+### Still-blocked categories, unchanged
+
+Blocking-input calls (0x38D78 etc.) need a suspendable call_with; delay()
+(0x3EC82) needs its self-calibration story; 0x1A0B/0x2625/0x3E36 need tail
+transfer or register-shaped entry. The big ordinary targets are 0x20357 (783
+instructions, the largest reached function) and 0x0E7C6 (597, blocks 8).
