@@ -340,10 +340,8 @@ struct Release {
 ///
 /// The original keeps its cursor in the caller's argument slot, so the argument
 /// is left null once the walk finishes.
-fn release_list(m: &mut dyn Machine, release: &Release) {
-    let head = m.ref_arg(0);
+fn release_from(m: &mut dyn Machine, release: &Release, head: Ref, into_arg: Option<u16>) {
     if m.read16(m.bytes_of(head) + release.flag) == FLAG_FREE {
-        m.set_reg(Reg::Ax, 0);
         return;
     }
 
@@ -352,11 +350,12 @@ fn release_list(m: &mut dyn Machine, release: &Release) {
         let at = m.bytes_of(record);
         let next = m.read_ref(at + RECORD_NEXT);
 
-        // A record holding its own list releases that first, so the whole tree
-        // goes back and not just its root.
+        // A record owning its own list releases that first, so the whole tree
+        // goes back and not just its root, and the reference is cleared so
+        // nothing is left pointing at records that have returned.
         if let Some(nested) = release.nested {
             let inner = m.read_ref(at + nested);
-            release_from(m, &SIMPLE_RELEASE, inner);
+            release_from(m, &SIMPLE_RELEASE, inner, None);
             m.write_ref(at + nested, m.null_ref());
         }
 
@@ -369,31 +368,25 @@ fn release_list(m: &mut dyn Machine, release: &Release) {
         m.write16(m.image(release.count), counted);
 
         cursor = next;
-        m.write_ref_arg(0, cursor);
+        if let Some(index) = into_arg {
+            m.write_ref_arg(index, cursor);
+        }
     }
-    m.set_reg(Reg::Ax, 0);
 }
 
-/// The same walk starting from a reference rather than an argument, for the
-/// nested case where there is no argument slot to walk.
-fn release_from(m: &mut dyn Machine, release: &Release, head: Ref) {
-    if m.read16(m.bytes_of(head) + release.flag) == FLAG_FREE {
-        return;
-    }
-    let mut cursor = head;
-    while let Some(record) = cursor.non_null() {
-        let at = m.bytes_of(record);
-        let next = m.read_ref(at + RECORD_NEXT);
-
-        m.write16(at + release.flag, FLAG_FREE);
-        let onto = m.image(release.onto);
-        push_front(m, onto, record);
-        m.write_ref(at + RECORD_PREVIOUS, m.null_ref());
-
-        let counted = m.read16(m.image(release.count)).wrapping_add(1);
-        m.write16(m.image(release.count), counted);
-        cursor = next;
-    }
+/// Release every record on a list, marking each and pushing it onto another.
+///
+/// The guard is checked once, against the first record only: if that one is
+/// already marked the function does nothing, but a list whose *later* records
+/// are already marked is released again regardless and the count rises for
+/// each. Whether that can happen is a property of the callers.
+///
+/// The original keeps its cursor in the caller's argument slot, so the argument
+/// is left null once the walk finishes.
+fn release_list(m: &mut dyn Machine, release: &Release) {
+    let head = m.ref_arg(0);
+    release_from(m, release, head, Some(0));
+    m.set_reg(Reg::Ax, 0);
 }
 
 const SIMPLE_RELEASE: Release = Release {
@@ -553,6 +546,43 @@ pub fn hold_record_abi(m: &mut dyn Machine) {
         let holders = m.image(HOLDERS);
         m.write_ref(m.bytes_of(record) + RECORD_PREVIOUS, m.null_ref());
         push_front(m, holders, record);
+    }
+    m.set_reg(Reg::Ax, 0);
+}
+
+/// The other table of record lists, and the word in a grid entry that indexes
+/// it. Distinct from the one the difficulty calculation reads.
+const OWNER_LISTS: u32 = 0x4_0ACA;
+const OWNER_LIST_STRIDE: u16 = 4;
+const ENTRY_OWNER_LIST: u32 = 0;
+
+/// Original: MAJIK+0x0C382 (1305:1432), entered by far call, from 3 sites.
+///
+/// Empty a grid position of its records.
+///
+/// A position with no list is left alone; nothing is cleared and nothing is
+/// counted. Where there is one, the whole list is released -- with its
+/// sub-lists -- and then *both* the table slot and the entry's index are
+/// cleared. Clearing only one of them would leave the other naming records that
+/// have gone back to the free list.
+pub fn clear_position_records_abi(m: &mut dyn Machine) {
+    let (row, column) = (m.arg16(0), m.arg16(1));
+
+    if let Some(grid) = m.read_pointer(m.image(crate::map::GRID_POINTER)) {
+        let entry = grid
+            + u32::from(row.wrapping_mul(crate::map::ROW_STRIDE))
+            + u32::from(column) * crate::map::ENTRY_STRIDE;
+
+        let list = m.read16(entry + ENTRY_OWNER_LIST);
+        if list != 0 {
+            if let Some(lists) = m.read_pointer(m.image(OWNER_LISTS)) {
+                let slot = lists + u32::from(list.wrapping_mul(OWNER_LIST_STRIDE));
+                let head = m.read_ref(slot);
+                release_from(m, &OWNER_RELEASE, head, None);
+                m.write_ref(slot, m.null_ref());
+            }
+            m.write16(entry + ENTRY_OWNER_LIST, 0);
+        }
     }
     m.set_reg(Reg::Ax, 0);
 }
