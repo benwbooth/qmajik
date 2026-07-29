@@ -8,6 +8,7 @@ image offsets, matching the annotations ports carry.
     tools/disasm.py 0x9854 [0x411d ...]
 """
 import json
+import re
 import struct
 import sys
 
@@ -35,6 +36,11 @@ def load_image():
     return image
 
 
+JUMP_TABLE = re.compile(r"word ptr cs:\[[a-z]{2} \+ (0x[0-9a-f]+)\]")
+BOUND = re.compile(r"^(?:ax|bx|cx|dx), (0x[0-9a-f]+|\d+)$")
+BRANCH = re.compile(r"^(0x[0-9a-f]+)$")
+
+
 def main():
     image = load_image()
     graph = {f["image_offset"]: f for f in json.load(open("analysis/callgraph.json"))["functions"]}
@@ -50,12 +56,51 @@ def main():
         count = function["instructions"]
         print(f"\n=== {offset:#07x}  ({function['entry']}, {count} instructions, "
               f"{function['callers']} callers, leaf={function['leaf']}) ===")
-        at = offset
-        for instruction in md.disasm(bytes(image[offset:offset + count * 8 + 16]), entry):
-            print(f"  {at:05X}  {instruction.mnemonic:<7} {instruction.op_str}")
-            at += instruction.size
-            count -= 1
-            if count == 0:
+
+        # Segment-relative addresses are what the listing shows; this is what
+        # turns one into a load-image offset.
+        base = offset - entry
+        at, ip = offset, entry
+        # The last bound compared against before an indirect jump, which is how
+        # many entries its table has minus one.
+        bound = None
+        while count > 0:
+            stepped = False
+            for instruction in md.disasm(bytes(image[at:at + count * 8 + 16]), ip):
+                text = f"  {at:05X}  {instruction.mnemonic:<7} {instruction.op_str}"
+                # Resolve a branch to where it actually lands, so a listing can
+                # be read without doing the arithmetic by hand every time.
+                target = BRANCH.match(instruction.op_str)
+                if target and instruction.mnemonic[0] in "jl" and "," not in instruction.op_str:
+                    text += f"    -> {base + int(target.group(1), 0):05X}"
+                print(text)
+                if instruction.mnemonic == "cmp":
+                    held = BOUND.match(instruction.op_str)
+                    bound = int(held.group(1), 0) if held else bound
+                at += instruction.size
+                ip += instruction.size
+                count -= 1
+                stepped = True
+
+                # An indirect jump through a table: what follows is data, not
+                # code. Disassembling it produces convincing nonsense and
+                # everything after it is misaligned, which is the whole reason
+                # this is here.
+                table = JUMP_TABLE.search(instruction.op_str)
+                if table and bound is not None:
+                    start = base + int(table.group(1), 0)
+                    entries = bound + 1
+                    print(f"  {start:05X}  <jump table, {entries} entries>")
+                    for i in range(entries):
+                        word = int.from_bytes(image[start + 2 * i:start + 2 * i + 2], "little")
+                        print(f"           [{i:>2}] -> {base + word:05X}")
+                    # Carry on after it, wherever that lands.
+                    skip = (start + 2 * entries) - at
+                    at += skip
+                    ip += skip
+                    bound = None
+                    break
+            if not stepped:
                 break
 
 

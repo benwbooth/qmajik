@@ -167,3 +167,37 @@ fn resolved(m: &dyn Machine, found: crate::shims::machine::Ref) -> u16 {
         glyph
     }
 }
+
+/// The five glyphs a square of rubble can be drawn as. The first is not part of
+/// the run the other four form, which is why this is a table and not a sum.
+const RUBBLE_GLYPHS: [u8; 5] = [0xFA, 0xF2, 0xF3, 0xF4, 0xF5];
+/// Where the chosen glyph is left, as a byte for drawing and as a word beside
+/// it.
+const CHOSEN_GLYPH: u32 = 0x4_4BC2;
+const CHOSEN_GLYPH_WORD: u32 = 0x4_057A;
+/// The roll that picks between them.
+const PICK: u32 = 0x0_7A53;
+
+/// Original: MAJIK+0x0AEA5 (0F5E:39C5), entered by far call.
+///
+/// Pick one of five glyphs at random and record it as the one to draw.
+///
+/// A roll outside the five leaves both places untouched, so whatever was chosen
+/// last time stands. The original reaches the five through a jump table whose
+/// cases are identical but for the glyph, and the first glyph is not adjacent
+/// to the other four -- there is no arithmetic that would produce the set.
+pub fn choose_rubble_glyph_abi(m: &mut dyn Machine) {
+    let target = m.ref_at(m.image(PICK));
+    let rolled = m.call_with(target, &[RUBBLE_GLYPHS.len() as u16]);
+
+    if let Some(glyph) = rolled
+        .checked_sub(1)
+        .and_then(|which| RUBBLE_GLYPHS.get(usize::from(which)))
+    {
+        let byte = m.image(CHOSEN_GLYPH);
+        m.write8(byte, *glyph);
+        let word = m.image(CHOSEN_GLYPH_WORD);
+        m.write16(word, u16::from(*glyph));
+    }
+    m.set_reg(Reg::Ax, 0);
+}

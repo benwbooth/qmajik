@@ -1517,4 +1517,13 @@ pub const PORTED: &[PortedFunction] = &[
         returns: Returns::Word,
         pops: 0,
     },
+    PortedFunction {
+        name: "choose_rubble_glyph",
+        image_offset: 0x0_AEA5,
+        far: true,
+        instruction_cost: 115,
+        run: glyph::choose_rubble_glyph_abi,
+        returns: Returns::Word,
+        pops: 0,
+    },
 ];
