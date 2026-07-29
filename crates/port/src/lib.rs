@@ -970,4 +970,13 @@ pub const PORTED: &[PortedFunction] = &[
         returns: Returns::Word,
         pops: 8,
     },
+    PortedFunction {
+        name: "classify_adapter",
+        image_offset: 0x0_2351,
+        far: false,
+        instruction_cost: 29,
+        run: video::classify_adapter_abi,
+        returns: Returns::Regs(&[]),
+        pops: 0,
+    },
 ];

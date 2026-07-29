@@ -93,18 +93,19 @@ const ACCEPTED_DISPLAYS: [u8; 4] = [7, 8, 0x0B, 0x0C];
 /// The accepted displays are two singletons and a run of two -- the original
 /// tests them separately and this keeps them a list, because they are four
 /// particular adapters and not a range with a hole in it.
-pub fn display_is_supported_abi(m: &mut dyn Machine) {
+pub fn display_is_supported(m: &mut dyn Machine) -> bool {
     m.set_reg(Reg::Ax, DISPLAY_REQUEST);
     if !m.bios_video() {
-        m.set_flag(Flag::Carry, false);
-        return;
+        return false;
     }
     let understood = m.reg(Reg::Ax) as u8 == DISPLAY_UNDERSTOOD;
     let display = m.reg(Reg::Bx) as u8;
-    m.set_flag(
-        Flag::Carry,
-        understood && ACCEPTED_DISPLAYS.contains(&display),
-    );
+    understood && ACCEPTED_DISPLAYS.contains(&display)
+}
+
+pub fn display_is_supported_abi(m: &mut dyn Machine) {
+    let supported = display_is_supported(m);
+    m.set_flag(Flag::Carry, supported);
 }
 
 /// Original: MAJIK+0x02333 (0810:2333), entered by near call.
@@ -143,4 +144,55 @@ pub fn display_is_old_abi(m: &mut dyn Machine) {
         && (features as i8) <= NEWEST_OLD_FEATURES as i8
         && (switches as i8) <= NEWEST_OLD_SWITCHES as i8;
     m.set_flag(Flag::Carry, old);
+}
+
+/// Where the adapter's classification is recorded, as an offset within the
+/// data the caller has addressable.
+const ADAPTER_KIND: u32 = 0x6F8;
+
+/// The classifications, in the order the original assigns them. Each is written
+/// before the test that might replace it, so an early return leaves the last
+/// one written -- the value is a running best guess and not a conclusion.
+const KIND_DEFAULT: u8 = 4;
+const KIND_MONOCHROME: u8 = 5;
+const KIND_INTERMEDIATE: u8 = 3;
+const KIND_BEST: u8 = 9;
+
+/// The signature the best adapter's own ROM carries, at a fixed address.
+const ROM_SIGNATURE_AT: u32 = 0xC_0039;
+const ROM_SIGNATURE: [u16; 2] = [0x345A, 0x3934];
+
+/// Original: MAJIK+0x02351 (0810:2351), entered by near call.
+///
+/// Work out which display adapter this is, and record it.
+///
+/// The classification is written *before* each test that might replace it, so
+/// every early return leaves the last value written rather than a final answer.
+/// That makes the recorded kind a running best guess: a machine that fails the
+/// second test keeps the number the first test assigned, and nothing
+/// distinguishes that from a machine the second test approved.
+///
+/// The best adapter is recognised two ways -- either the BIOS says so, or its
+/// ROM carries a particular signature at a fixed address. The second exists
+/// because some of these adapters answered the BIOS question wrongly.
+pub fn classify_adapter_abi(m: &mut dyn Machine) {
+    let base = m.data();
+    m.write8(base + ADAPTER_KIND, KIND_DEFAULT);
+
+    if (m.reg(Reg::Bx) >> 8) as u8 == 1 {
+        m.write8(base + ADAPTER_KIND, KIND_MONOCHROME);
+        return;
+    }
+    if classify_video_mode(m.reg(Reg::Cx) as u8) || m.reg(Reg::Bx) as u8 == 0 {
+        return;
+    }
+    m.write8(base + ADAPTER_KIND, KIND_INTERMEDIATE);
+
+    let known_best = display_is_supported(m)
+        || (m.read16(ROM_SIGNATURE_AT) == ROM_SIGNATURE[0]
+            && m.read16(ROM_SIGNATURE_AT + 2) == ROM_SIGNATURE[1]);
+    if known_best {
+        let base = m.data();
+        m.write8(base + ADAPTER_KIND, KIND_BEST);
+    }
 }
