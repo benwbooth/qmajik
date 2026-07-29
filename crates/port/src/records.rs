@@ -827,3 +827,29 @@ pub fn position_has_no_blocker_abi(m: &mut dyn Machine) {
 
     m.set_reg(Reg::Ax, u16::from(clear));
 }
+
+/// Original: MAJIK+0x360D6 (3D09:1146), entered by far call, twice.
+///
+/// Put a record on the front of a list, the list named by a slot the caller
+/// passes rather than by a fixed address.
+///
+/// The same shape as the other pushes, and the only one that takes its list as
+/// an argument -- which is why it exists separately rather than being one of
+/// them with a different constant.
+///
+/// The new record's backward link is cleared before anything else, so a record
+/// that was in another list does not keep pointing into it.
+pub fn push_onto_list_abi(m: &mut dyn Machine) {
+    let slot = m.ref_arg(0);
+    let record = m.ref_arg(2);
+    let (slot_at, record_at) = (m.bytes_of(slot), m.bytes_of(record));
+
+    let head = m.read_ref(slot_at);
+    m.write_ref(record_at + RECORD_NEXT, head);
+    m.write_ref(record_at + RECORD_PREVIOUS, m.null_ref());
+    if let Some(head) = head.non_null() {
+        m.write_ref(m.bytes_of(head) + RECORD_PREVIOUS, record);
+    }
+    m.write_ref(slot_at, record);
+    m.set_reg(Reg::Ax, 0);
+}

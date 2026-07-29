@@ -1042,4 +1042,22 @@ pub const PORTED: &[PortedFunction] = &[
         returns: Returns::Regs(&[]),
         pops: 0,
     },
+    PortedFunction {
+        name: "play_warble",
+        image_offset: 0x3_7EB6,
+        far: true,
+        instruction_cost: 63930,
+        run: speaker::play_warble_abi,
+        returns: Returns::Word,
+        pops: 0,
+    },
+    PortedFunction {
+        name: "push_onto_list",
+        image_offset: 0x3_60D6,
+        far: true,
+        instruction_cost: 32,
+        run: records::push_onto_list_abi,
+        returns: Returns::Word,
+        pops: 0,
+    },
 ];
