@@ -287,27 +287,63 @@ fn convert(
     }
 }
 
-/// Original: MAJIK+0x096EA (0F5E:220A), entered by far call, from 3 sites.
+/// Read the whole grid out of the machine.
 ///
-/// Mark every plain position, over the whole grid including its border.
+/// The sweeps below are ordinary Rust over this, which is the shape every shim
+/// is meant to end up: marshal in, compute, marshal out. It costs a pass over
+/// five thousand cells either way, which is nothing against what the original
+/// spends walking the same grid an instruction at a time.
+fn read_grid(m: &dyn Machine) -> Option<port::map::Grid> {
+    let base = m.read_pointer(m.image(GRID_POINTER))?;
+    let mut cells = Vec::with_capacity(
+        usize::from(port::map::GRID_ROWS) * usize::from(port::map::GRID_COLUMNS),
+    );
+    for row in 0..port::map::GRID_ROWS {
+        for column in 0..port::map::GRID_COLUMNS {
+            let at = base + entry_offset(row, column);
+            cells.push(port::map::Cell {
+                objects: m.read16(at),
+                creature: m.read16(at + 2),
+                records: m.read16(at + 4),
+                kind: m.read16(at + ENTRY_KIND),
+            });
+        }
+    }
+    Some(port::map::Grid::new(cells))
+}
+
+/// Write back only the kinds, which is all the sweeps change.
+fn write_kinds(m: &mut dyn Machine, grid: &port::map::Grid) {
+    let Some(base) = m.read_pointer(m.image(GRID_POINTER)) else {
+        return;
+    };
+    for row in 0..port::map::GRID_ROWS {
+        for column in 0..port::map::GRID_COLUMNS {
+            let at = base + entry_offset(row, column);
+            m.write16(at + ENTRY_KIND, grid.at(row, column).kind);
+        }
+    }
+}
+
+fn entry_offset(row: u16, column: u16) -> u32 {
+    u32::from(row.wrapping_mul(ROW_STRIDE)) + u32::from(column) * ENTRY_STRIDE
+}
+
+/// Original: MAJIK+0x096EA (0F5E:220A), entered by far call, from 3 sites.
 pub fn mark_plain_positions_abi(m: &mut dyn Machine) {
-    convert(m, 0..GRID_ROWS, 0..GRID_COLUMNS, KIND_PLAIN, KIND_MARKED);
+    if let Some(mut grid) = read_grid(m) {
+        port::map::mark_plain_positions(&mut grid);
+        write_kinds(m, &grid);
+    }
     m.set_reg(Reg::Ax, 0);
 }
 
 /// Original: MAJIK+0x09757 (0F5E:2277), entered by far call.
-///
-/// Turn every wall into a doorway -- but only inside the border, which the
-/// bounds exclude at both ends. The border walls are what keep the map closed,
-/// so opening them would let everything out.
 pub fn open_inner_walls_abi(m: &mut dyn Machine) {
-    convert(
-        m,
-        1..GRID_ROWS - 1,
-        1..GRID_COLUMNS - 1,
-        KIND_WALL,
-        KIND_DOORWAY,
-    );
+    if let Some(mut grid) = read_grid(m) {
+        port::map::open_inner_walls(&mut grid);
+        write_kinds(m, &grid);
+    }
     m.set_reg(Reg::Ax, 0);
 }
 

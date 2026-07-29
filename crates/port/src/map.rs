@@ -73,3 +73,140 @@ mod tests {
         assert!(!within_view(-1, 20, VIEW));
     }
 }
+
+/// One position on the map.
+///
+/// The four numbers are what the original keeps for each: three indices naming
+/// the lists of things standing there, and what the ground itself is. They are
+/// separate lists rather than one because the game asks different questions of
+/// each -- what is lying here, what is standing here, what happened here.
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
+pub struct Cell {
+    /// The list of objects lying on this position.
+    pub objects: u16,
+    /// The creature standing on it.
+    pub creature: u16,
+    /// The records attached to it.
+    pub records: u16,
+    /// What the ground is.
+    pub kind: u16,
+}
+
+/// The map as the game holds it: every position, border included.
+///
+/// Marshalled in and out around a call rather than read through the machine, so
+/// what operates on it is ordinary Rust over ordinary data.
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub struct Grid {
+    cells: Vec<Cell>,
+}
+
+impl Grid {
+    pub fn new(cells: Vec<Cell>) -> Grid {
+        Grid { cells }
+    }
+
+    pub fn at(&self, row: u16, column: u16) -> Cell {
+        self.cells[usize::from(row) * usize::from(GRID_COLUMNS) + usize::from(column)]
+    }
+
+    pub fn set(&mut self, row: u16, column: u16, cell: Cell) {
+        self.cells[usize::from(row) * usize::from(GRID_COLUMNS) + usize::from(column)] = cell;
+    }
+
+    pub fn cells(&self) -> &[Cell] {
+        &self.cells
+    }
+}
+
+/// The kinds the map is made of.
+pub const KIND_MARKED: u16 = 2;
+pub const KIND_DOORWAY: u16 = 3;
+pub const KIND_PLAIN: u16 = 6;
+pub const KIND_WALL: u16 = 8;
+
+/// Change every position of one kind into another, over the given extent.
+///
+/// Only positions of exactly the old kind are touched, so a sweep changes what
+/// is *left* rather than everything, and running one twice does nothing the
+/// second time.
+pub fn convert_kinds(
+    grid: &mut Grid,
+    rows: std::ops::Range<u16>,
+    columns: std::ops::Range<u16>,
+    from: u16,
+    to: u16,
+) {
+    for row in rows {
+        for column in columns.clone() {
+            let mut cell = grid.at(row, column);
+            if cell.kind == from {
+                cell.kind = to;
+                grid.set(row, column, cell);
+            }
+        }
+    }
+}
+
+/// Mark every plain position, over the whole grid including its border.
+pub fn mark_plain_positions(grid: &mut Grid) {
+    convert_kinds(grid, 0..GRID_ROWS, 0..GRID_COLUMNS, KIND_PLAIN, KIND_MARKED);
+}
+
+/// Turn every wall into a doorway, but only inside the border.
+///
+/// The bounds exclude the first and last row and column because the border
+/// walls are what keep the map closed; opening them would let everything out.
+pub fn open_inner_walls(grid: &mut Grid) {
+    convert_kinds(
+        grid,
+        1..GRID_ROWS - 1,
+        1..GRID_COLUMNS - 1,
+        KIND_WALL,
+        KIND_DOORWAY,
+    );
+}
+
+#[cfg(test)]
+mod grid_tests {
+    use super::*;
+
+    fn grid_of(kind: u16) -> Grid {
+        Grid::new(vec![
+            Cell {
+                kind,
+                ..Cell::default()
+            };
+            usize::from(GRID_ROWS) * usize::from(GRID_COLUMNS)
+        ])
+    }
+
+    #[test]
+    fn a_sweep_changes_only_the_kind_it_seeks() {
+        let mut grid = grid_of(KIND_WALL);
+        mark_plain_positions(&mut grid);
+        assert!(grid.cells().iter().all(|c| c.kind == KIND_WALL));
+    }
+
+    #[test]
+    fn running_a_sweep_twice_does_nothing_the_second_time() {
+        let mut grid = grid_of(KIND_PLAIN);
+        mark_plain_positions(&mut grid);
+        let once = grid.clone();
+        mark_plain_positions(&mut grid);
+        assert_eq!(grid, once);
+    }
+
+    #[test]
+    fn the_border_walls_survive_being_opened() {
+        let mut grid = grid_of(KIND_WALL);
+        open_inner_walls(&mut grid);
+        // The border is what keeps the map closed.
+        assert_eq!(grid.at(0, 0).kind, KIND_WALL);
+        assert_eq!(grid.at(GRID_ROWS - 1, GRID_COLUMNS - 1).kind, KIND_WALL);
+        assert_eq!(grid.at(0, 25).kind, KIND_WALL);
+        // Everything inside is opened.
+        assert_eq!(grid.at(1, 1).kind, KIND_DOORWAY);
+        assert_eq!(grid.at(50, 25).kind, KIND_DOORWAY);
+    }
+}
