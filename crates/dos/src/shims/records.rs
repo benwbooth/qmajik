@@ -1419,3 +1419,41 @@ pub fn run_tag_through_holder_abi(m: &mut dyn Machine) {
     );
     m.set_reg(Reg::Ax, 0);
 }
+
+/// The event queue's head, and where an entry keeps its kind.
+const EVENT_QUEUE: u32 = 0x4_06A1;
+const EVENT_KIND: u32 = 0xC;
+/// Scheduling an entry, and the level that sets the periods.
+const SCHEDULE_EVENT: u32 = 0x0_68AE;
+const CURRENT_LEVEL: u32 = 0x4_0690;
+
+/// Original: MAJIK+0x3AC8B (42D8:000B), entered by far call.
+///
+/// Keep the timed events alive. If no event of kind 0x9B is queued, one is
+/// scheduled with a period of 0x2BC less three per dungeon level -- the deeper
+/// the game, the sooner it fires. Past level fifty an event of kind 0xAD is
+/// also scheduled, unconditionally and on a faster clock, 0x140 less three per
+/// level. The period is passed twice: once as the delay and once in the
+/// entry's own field, which is how the event reschedules itself.
+pub fn ensure_timed_events_abi(m: &mut dyn Machine) {
+    let mut cursor = m.read_ref(m.image(EVENT_QUEUE));
+    while cursor.raw() != m.null_ref().raw() {
+        if m.read16(m.bytes_of(cursor) + EVENT_KIND) == 0x9B {
+            return m.set_reg(Reg::Ax, 0);
+        }
+        cursor = m.read_ref(m.bytes_of(cursor));
+    }
+
+    let level = m.read16(m.image(CURRENT_LEVEL));
+    let shorter = level.wrapping_mul(3);
+    let period = 0x2BC_u16.wrapping_sub(shorter);
+    let target = m.ref_at(m.image(SCHEDULE_EVENT));
+    m.call_with(target, &[period, 0, 0, 0, 0, 0, 0, period, 0x9B, 0]);
+
+    if (level as i16) > 0x32 {
+        let period = 0x140_u16.wrapping_sub(shorter);
+        let target = m.ref_at(m.image(SCHEDULE_EVENT));
+        m.call_with(target, &[period, 0, 0, 0, 0, 0, 0, period, 0xAD, 0]);
+    }
+    m.set_reg(Reg::Ax, 0);
+}

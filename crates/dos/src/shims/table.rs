@@ -1815,4 +1815,13 @@ pub const PORTED: &[PortedFunction] = &[
         returns: Returns::Word,
         pops: 0,
     },
+    PortedFunction {
+        name: "ensure_timed_events",
+        image_offset: 0x3_AC8B,
+        far: true,
+        instruction_cost: 348,
+        run: records::ensure_timed_events_abi,
+        returns: Returns::Word,
+        pops: 0,
+    },
 ];
