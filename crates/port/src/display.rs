@@ -138,3 +138,30 @@ mod style_tests {
         assert!(!style_is_valid(0xFFFF));
     }
 }
+
+/// The highest fill pattern and the highest variant within one.
+pub const LAST_FILL: u16 = 4;
+pub const LAST_FILL_VARIANT: u16 = 3;
+
+/// Whether a fill and its variant are both ones the driver will take.
+///
+/// Both unsigned, and the two limits differ -- five patterns and four variants
+/// -- so a value valid as one is not necessarily valid as the other.
+pub fn fill_is_valid(fill: u16, variant: u16) -> bool {
+    fill <= LAST_FILL && variant <= LAST_FILL_VARIANT
+}
+
+#[cfg(test)]
+mod fill_tests {
+    use super::*;
+
+    #[test]
+    fn the_two_limits_are_not_the_same() {
+        assert!(fill_is_valid(4, 3));
+        assert!(!fill_is_valid(5, 3));
+        assert!(!fill_is_valid(4, 4));
+        // Four is a valid fill and an invalid variant.
+        assert!(fill_is_valid(4, 0));
+        assert!(!fill_is_valid(0, 4));
+    }
+}

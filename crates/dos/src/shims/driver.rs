@@ -480,17 +480,23 @@ pub fn draw_flagged_rectangle_abi(m: &mut dyn Machine) {
 /// own state as well as handing them over -- so the driver keeps them after the
 /// call and the next operation sees them without being told again.
 pub fn draw_recorded_abi(m: &mut dyn Machine) {
-    dispatch(
+    let values = (m.arg16(0), m.arg16(1), m.arg16(2));
+    draw_recorded(m, values.0, values.1, values.2);
+}
+
+pub fn draw_recorded(m: &mut dyn Machine, first: u16, second: u16, third: u16) {
+    let data = m.block_at(m.image(DRIVER_BLOCK));
+    let base = m.bytes_of(data);
+    m.write8(base + 0x2BB, first as u8);
+    m.write8(base + 0x6FA, third as u8);
+    dispatch_values(
         m,
-        &Wrapper {
-            arguments: &[
-                (0, Load::Word(Reg::Ax)),
-                (1, Load::Word(Reg::Bx)),
-                (2, Load::ZeroExtended(Reg::Cx)),
-            ],
-            stores: &[(0x2BB, Reg::Ax), (0x6FA, Reg::Cx)],
-            ..plain(0x22)
-        },
+        0x22,
+        &[
+            (Reg::Ax, first),
+            (Reg::Bx, second),
+            (Reg::Cx, third & 0x00FF),
+        ],
     );
 }
 

@@ -301,3 +301,32 @@ pub fn choose_style_abi(m: &mut dyn Machine) {
     m.write16(base + CHOSEN_STYLE_ARGUMENT, argument);
     crate::shims::driver::set_two_settings(m, requested, argument);
 }
+
+/// Where the chosen fill is recorded: the pattern, its argument and its variant.
+const CHOSEN_FILL: u32 = 0x2D1;
+const CHOSEN_FILL_ARGUMENT: u32 = 0x2D3;
+const CHOSEN_FILL_VARIANT: u32 = 0x2D5;
+
+/// Original: MAJIK+0x012FD (0810:12FD), entered by far call, twice.
+///
+/// Choose a fill pattern.
+///
+/// Refused the same way a style is: a note, and nothing else changed. The two
+/// limits differ -- five patterns and four variants -- so a number valid as one
+/// is not necessarily valid as the other, and the check has to be told which it
+/// is looking at.
+pub fn choose_fill_abi(m: &mut dyn Machine) {
+    let fill = m.arg16(0);
+    let argument = m.arg16(1);
+    let variant = m.arg16(2);
+    let base = m.image(crate::shims::turbo_c::PROGRAM_DATA);
+
+    if !port::display::fill_is_valid(fill, variant) {
+        m.write16(base + BAD_STYLE_NOTE, BAD_STYLE);
+        return;
+    }
+    m.write16(base + CHOSEN_FILL, fill);
+    m.write16(base + CHOSEN_FILL_ARGUMENT, argument);
+    m.write16(base + CHOSEN_FILL_VARIANT, variant);
+    crate::shims::driver::draw_recorded(m, fill, argument, variant);
+}
