@@ -56,3 +56,42 @@ mod tests {
         assert_eq!(roll_die(31_337, 1), 1);
     }
 }
+
+/// The largest value the clamp below allows through.
+const LARGEST_PERCENTAGE: i16 = 99;
+
+/// Original: MAJIK+0x20B97 (25F8:2D17), entered by far call, 4 times from 3
+/// sites.
+///
+/// Clamp a value into nought to ninety-nine.
+///
+/// The upper bound is ninety-nine rather than a hundred, so nothing that goes
+/// through here can ever reach certainty -- whatever it measures always leaves
+/// at least one chance in a hundred the other way.
+pub fn clamp_percentage(value: i16) -> i16 {
+    value.clamp(0, LARGEST_PERCENTAGE)
+}
+
+pub fn clamp_percentage_abi(m: &mut dyn Machine) {
+    let clamped = clamp_percentage(signed(m.arg16(0)));
+    m.set_reg(Reg::Ax, clamped as u16);
+}
+
+#[cfg(test)]
+mod clamp_tests {
+    use super::*;
+
+    #[test]
+    fn the_ceiling_is_ninety_nine_not_a_hundred() {
+        assert_eq!(clamp_percentage(100), 99);
+        assert_eq!(clamp_percentage(99), 99);
+        assert_eq!(clamp_percentage(32_767), 99);
+    }
+
+    #[test]
+    fn negatives_become_zero_rather_than_wrapping() {
+        assert_eq!(clamp_percentage(-1), 0);
+        assert_eq!(clamp_percentage(i16::MIN), 0);
+        assert_eq!(clamp_percentage(0), 0);
+    }
+}

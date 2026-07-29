@@ -588,4 +588,22 @@ pub const PORTED: &[PortedFunction] = &[
         returns: Returns::Word,
         pops: 0,
     },
+    PortedFunction {
+        name: "record_within_view",
+        image_offset: 0x0_5BB1,
+        far: true,
+        instruction_cost: 32,
+        run: map::record_within_view_abi,
+        returns: Returns::Word,
+        pops: 0,
+    },
+    PortedFunction {
+        name: "clamp_percentage",
+        image_offset: 0x2_0B97,
+        far: true,
+        instruction_cost: 24,
+        run: rules::clamp_percentage_abi,
+        returns: Returns::Word,
+        pops: 0,
+    },
 ];

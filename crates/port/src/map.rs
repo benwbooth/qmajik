@@ -215,13 +215,44 @@ pub struct ViewWindow {
     pub width: i16,
 }
 
-pub fn within_view_abi(m: &mut dyn Machine) {
-    let view = ViewWindow {
+/// Read the view window out of the game's own state.
+fn view_window(m: &dyn Machine) -> ViewWindow {
+    ViewWindow {
         row: signed(m.read16(m.image(VIEW_ROW))),
         column: signed(m.read16(m.image(VIEW_COLUMN))),
         height: signed(m.read16(m.image(VIEW_HEIGHT))),
         width: signed(m.read16(m.image(VIEW_WIDTH))),
-    };
+    }
+}
+
+/// Where a record keeps the position it occupies. Bytes, not words, so a
+/// coordinate here cannot be negative however the comparisons are spelled.
+const RECORD_ROW: u32 = 0x2B;
+const RECORD_COLUMN: u32 = 0x2C;
+
+/// Original: MAJIK+0x05BB1 (0C2D:19E1), entered by far call, 5 times from 9
+/// sites.
+///
+/// Whether the position a record occupies is on screen.
+///
+/// The same test as [`within_view`], against a position taken from the record
+/// rather than from the caller. The record holds its coordinates as single
+/// bytes, so they are always positive -- the signed comparisons the original
+/// uses cannot make one negative, and the lower bounds are the only thing that
+/// can reject a small coordinate.
+pub fn record_within_view_abi(m: &mut dyn Machine) {
+    let record = m.ref_arg(0);
+    let at = m.bytes_of(record);
+    let inside = within_view(
+        i16::from(m.read8(at + RECORD_ROW)),
+        i16::from(m.read8(at + RECORD_COLUMN)),
+        view_window(m),
+    );
+    m.set_reg(Reg::Ax, u16::from(inside));
+}
+
+pub fn within_view_abi(m: &mut dyn Machine) {
+    let view = view_window(m);
     let inside = within_view(signed(m.arg16(0)), signed(m.arg16(1)), view);
     m.set_reg(Reg::Ax, u16::from(inside));
 }
