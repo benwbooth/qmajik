@@ -1132,4 +1132,13 @@ pub const PORTED: &[PortedFunction] = &[
         returns: Returns::Word,
         pops: 14,
     },
+    PortedFunction {
+        name: "find_environment",
+        image_offset: 0x3_ED72,
+        far: true,
+        instruction_cost: 63,
+        run: dos::find_environment_abi,
+        returns: Returns::Long,
+        pops: 0,
+    },
 ];

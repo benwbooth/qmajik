@@ -341,3 +341,52 @@ pub fn open_with_or_without_directory_abi(m: &mut dyn Machine) {
     m.write16(note_at, without);
     m.set_reg(Reg::Ax, u16::from(without != 0));
 }
+
+/// Where the table of environment strings is kept, as a load-image offset, and
+/// how wide one entry is.
+const ENVIRONMENT: u32 = 0x3_FEA1;
+const ENVIRONMENT_STRIDE: u32 = 4;
+
+/// Original: MAJIK+0x3ED72 (46E7:0002), entered by far call.
+///
+/// `getenv`: find a named environment string and answer a pointer to its value.
+///
+/// Three separate things answer null and none is distinguished: no name given,
+/// an empty name, and no match. So a caller cannot tell "you asked for nothing"
+/// from "there is no such setting".
+///
+/// The match requires the name to be followed by an equals sign, so a setting
+/// whose name merely *starts* with what was asked for is passed over -- asking
+/// for PATH does not find PATHEXT. The answer points past the equals sign, at
+/// the value rather than at the whole string.
+pub fn find_environment_abi(m: &mut dyn Machine) {
+    let wanted = m.ref_arg(0);
+    let found = (|| {
+        if wanted.is_null() {
+            return None;
+        }
+        let name = m.read_string(m.bytes_of(wanted));
+        if name.is_empty() {
+            return None;
+        }
+        let mut cursor = m.read_pointer(m.image(ENVIRONMENT))?;
+        loop {
+            let entry = m.read_ref(cursor).non_null()?;
+            let at = m.bytes_of(entry);
+            // An empty string ends the table as surely as a null pointer does.
+            if m.read8(at) == 0 {
+                return None;
+            }
+            let text = m.read_string(at);
+            if text.len() > name.len()
+                && text.starts_with(&name)
+                && text.as_bytes()[name.len()] == b'='
+            {
+                return Some(m.ref_plus(entry, name.len() as u16 + 1));
+            }
+            cursor += ENVIRONMENT_STRIDE;
+        }
+    })();
+    let answer = found.unwrap_or_else(|| m.null_ref());
+    m.set_ref_result(answer);
+}
