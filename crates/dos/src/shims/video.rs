@@ -424,3 +424,60 @@ pub fn install_fill_pattern_abi(m: &mut dyn Machine) {
     }
     crate::shims::driver::draw_fixed_style(m, pattern, requested);
 }
+
+/// An image header: its width, then its height.
+const IMAGE_WIDTH: u32 = 0;
+const IMAGE_HEIGHT: u32 = 2;
+/// Where drawing is offset from, as offsets within the program's data.
+const ORIGIN_X: u32 = 0x2C7;
+const ORIGIN_Y: u32 = 0x2C9;
+
+/// Original: MAJIK+0x016BC (0810:16BC), entered by far call, 1,312 times from
+/// 22 sites.
+///
+/// Draw an image, shortened if it would run off the bottom.
+///
+/// The clipping is done by *editing the image's own header* -- the height is
+/// overwritten before the draw and put back after -- so an image drawn near the
+/// bottom is temporarily a different image. Anything that read the header
+/// during the draw would see the clipped height.
+///
+/// Only the height is clipped. Width is checked and the whole draw refused if
+/// it would overflow, so an image too wide is not drawn at all while one too
+/// tall is drawn short. That asymmetry is the behaviour, not an oversight to
+/// even out.
+///
+/// One of the four guards is dead: the original tests the clipped height with a
+/// `jb` immediately after an `or`, and `or` always clears carry, so that branch
+/// can never be taken. Reproduced by omission, and noted rather than silently
+/// left out.
+pub fn draw_clipped_image_abi(m: &mut dyn Machine) {
+    let (x, y) = (m.arg16(0), m.arg16(1));
+    let header = m.ref_arg(2);
+    let flags = m.arg16(4);
+
+    let at = m.bytes_of(header);
+    let width = m.read16(at + IMAGE_WIDTH);
+    let full_height = m.read16(at + IMAGE_HEIGHT);
+
+    let base = m.image(crate::shims::turbo_c::PROGRAM_DATA);
+    let limits = base + u32::from(m.read16(base + LIMITS_POINTER));
+    let (widest, tallest) = (
+        m.read16(limits + LIMIT_WIDEST),
+        m.read16(limits + LIMIT_TALLEST),
+    );
+    let (origin_x, origin_y) = (m.read16(base + ORIGIN_X), m.read16(base + ORIGIN_Y));
+
+    let placed_x = x.wrapping_add(origin_x);
+    let placed_y = y.wrapping_add(origin_y);
+    let room = tallest.wrapping_sub(placed_y);
+    let height = room.min(full_height);
+
+    if placed_x.wrapping_add(width) > widest || (placed_x as i16) < 0 || (placed_y as i16) < 0 {
+        return;
+    }
+
+    m.write16(at + IMAGE_HEIGHT, height);
+    crate::shims::driver::draw_buffer(m, x, y, header, flags);
+    m.write16(at + IMAGE_HEIGHT, full_height);
+}

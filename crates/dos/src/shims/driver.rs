@@ -317,18 +317,16 @@ pub fn set_driver_setting_abi(m: &mut dyn Machine) {
 ///
 /// Operation fifty-four: a rectangle in CX and DX, a buffer, and a byte.
 pub fn draw_buffer_abi(m: &mut dyn Machine) {
-    dispatch(
-        m,
-        &Wrapper {
-            arguments: &[
-                (0, Load::Word(Reg::Cx)),
-                (1, Load::Word(Reg::Dx)),
-                (2, Load::Buffer(0)),
-                (4, Load::LowByte(Reg::Ax)),
-            ],
-            ..plain(0x36)
-        },
-    );
+    let (x, y) = (m.arg16(0), m.arg16(1));
+    let buffer = m.ref_arg(2);
+    let flags = m.arg16(4);
+    draw_buffer(m, x, y, buffer, flags);
+}
+
+pub fn draw_buffer(m: &mut dyn Machine, x: u16, y: u16, buffer: Ref, flags: u16) {
+    m.set_buffer(buffer);
+    let low = (m.reg(Reg::Ax) & 0xFF00) | (flags & 0x00FF);
+    dispatch_values(m, 0x36, &[(Reg::Cx, x), (Reg::Dx, y), (Reg::Ax, low)]);
 }
 
 /// Original: MAJIK+0x01BED (0810:1BED), entered by far call, twice.
