@@ -151,6 +151,16 @@ pub trait Machine {
     /// A reference held in a register pair.
     fn ref_in(&self, segment: Reg, offset: Reg) -> Ref;
 
+    /// Whether a keystroke is waiting, as the console-status request reports it.
+    fn key_waiting(&mut self) -> bool;
+
+    /// The linear address a register names as a segment.
+    ///
+    /// For the few routines that take a bare segment rather than a whole
+    /// pointer. The shift stays on the machine's side, as it does everywhere
+    /// else.
+    fn segment_base(&self, r: Reg) -> u32;
+
     /// Write `count` bytes starting at `from` to an open handle.
     ///
     /// Named for the operation rather than for the interrupt that performs it.

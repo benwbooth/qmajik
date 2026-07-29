@@ -41,3 +41,16 @@ pub fn close_data_file_abi(m: &mut dyn Machine) {
 
 /// The request number the original loads into AH before the call.
 const CLOSE_REQUEST: u16 = 0x3E;
+
+/// Original: MAJIK+0x3EF16 (4701:0006), entered by far call.
+///
+/// Whether a keystroke is waiting.
+///
+/// The console-status request answers in a single byte -- all ones for yes,
+/// zero for no -- and the original then sign-extends it, so "yes" arrives at
+/// the caller as -1 rather than 1. A caller testing for equality with one would
+/// never see a key.
+pub fn key_waiting_abi(m: &mut dyn Machine) {
+    let waiting = m.key_waiting();
+    m.set_reg(Reg::Ax, if waiting { 0xFFFF } else { 0 });
+}

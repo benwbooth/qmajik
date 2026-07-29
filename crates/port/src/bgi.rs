@@ -73,6 +73,11 @@ const SCREEN_BOTTOM: u32 = 0x7F;
 const CURRENT_POSITION_X: u32 = 0x300;
 const CURRENT_POSITION_Y: u32 = 0x302;
 
+/// Where the driver remembers a block it was handed, once it recognises it.
+const RECOGNISED_BLOCK: u32 = 0x1588;
+/// The byte a recognised block starts with.
+const BLOCK_MARK: u8 = b'+';
+
 /// Horizontal justification, as the original's comparisons spell it.
 const CENTRED: u8 = 1;
 const RIGHT_JUSTIFIED: u8 = 2;
@@ -505,4 +510,20 @@ pub fn offset_second_by_viewport_abi(m: &mut dyn Machine) {
     );
     m.set_reg(Reg::Cx, moved.0);
     m.set_reg(Reg::Dx, moved.1);
+}
+
+/// Original: MAJIK+0x03AB2 (0A55:1662), entered by near call.
+///
+/// Remember a block of data if it carries the expected mark.
+///
+/// The block arrives as a bare segment in DX -- not a whole pointer -- and only
+/// its first byte is examined. An unmarked block is silently ignored rather
+/// than reported, so a caller cannot tell a rejected block from an accepted one.
+pub fn remember_marked_block_abi(m: &mut dyn Machine) {
+    let block = m.segment_base(Reg::Dx);
+    if m.read8(block) == BLOCK_MARK {
+        let (base, segment) = (m.data(), m.reg(Reg::Dx));
+        m.write16(base + RECOGNISED_BLOCK, segment);
+    }
+    m.set_reg(Reg::Si, 0);
 }

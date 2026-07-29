@@ -235,6 +235,13 @@ impl port::Machine for PortView<'_> {
         )
     }
 
+    fn key_waiting(&mut self) -> bool {
+        self.machine.peek_key().is_some()
+    }
+    fn segment_base(&self, r: Reg) -> u32 {
+        x86::linear(self.machine.cpu.gpr[gpr_index(r)], 0)
+    }
+
     fn dos_write(&mut self, handle: u16, from: u32, count: u16) {
         self.machine.dos_write(handle, from, count);
     }

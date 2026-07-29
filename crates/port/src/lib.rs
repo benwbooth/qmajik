@@ -751,4 +751,22 @@ pub const PORTED: &[PortedFunction] = &[
         returns: Returns::Word,
         pops: 0,
     },
+    PortedFunction {
+        name: "key_waiting",
+        image_offset: 0x3_EF16,
+        far: true,
+        instruction_cost: 8,
+        run: dos::key_waiting_abi,
+        returns: Returns::Word,
+        pops: 0,
+    },
+    PortedFunction {
+        name: "remember_marked_block",
+        image_offset: 0x0_3AB2,
+        far: false,
+        instruction_cost: 6,
+        run: bgi::remember_marked_block_abi,
+        returns: Returns::Regs(&[Reg::Si]),
+        pops: 0,
+    },
 ];
