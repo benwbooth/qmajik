@@ -79,6 +79,18 @@ fn main() {
         }
     }
 
+    // Written out so the porting tools can prioritise what actually runs.
+    let out = PathBuf::from(concat!(env!("CARGO_MANIFEST_DIR"), "/../../analysis"));
+    let mut json = String::from("{\n  \"reached\": [\n");
+    for (i, (offset, calls)) in entered.iter().enumerate() {
+        json.push_str(&format!(
+            "    {{\"image_offset\": {offset}, \"calls\": {calls}}}{}\n",
+            if i + 1 == entered.len() { "" } else { "," }
+        ));
+    }
+    json.push_str("  ]\n}\n");
+    std::fs::write(out.join("reached.json"), json).expect("write reached.json");
+
     let ported: BTreeSet<u32> = port::PORTED.iter().map(|f| f.image_offset).collect();
     let left: Vec<u32> = reached.difference(&ported).copied().collect();
     println!(
