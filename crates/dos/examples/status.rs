@@ -80,6 +80,12 @@ fn main() {
         100.0 * ported_instructions as f64 / total as f64
     );
 
+    println!(
+        "\nStatic discovery counts what exists. What has to be ported to remove\n\
+         the interpreter is what *runs* -- see `--example reached`, which walks\n\
+         the same session and reports it."
+    );
+
     let discovered = std::fs::read_to_string(concat!(
         env!("CARGO_MANIFEST_DIR"),
         "/../../analysis/callgraph.json"
