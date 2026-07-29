@@ -309,6 +309,9 @@ impl port::Machine for PortView<'_> {
     fn dos_read(&mut self, handle: u16, into: u32, want: u16) {
         self.machine.dos_read(handle, into, want);
     }
+    fn timer_ticks(&mut self) -> (u32, bool) {
+        self.machine.timer_ticks()
+    }
     fn dos_date(&mut self) -> (u16, u8, u8, u8) {
         self.machine.dos_date()
     }

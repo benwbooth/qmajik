@@ -1078,4 +1078,13 @@ pub const PORTED: &[PortedFunction] = &[
         returns: Returns::Word,
         pops: 10,
     },
+    PortedFunction {
+        name: "elapsed_ticks",
+        image_offset: 0x3_EC3A,
+        far: true,
+        instruction_cost: 24,
+        run: dos::elapsed_ticks_abi,
+        returns: Returns::Long,
+        pops: 0,
+    },
 ];

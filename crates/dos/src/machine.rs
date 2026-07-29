@@ -438,6 +438,14 @@ impl Machine {
         self.set_direct_result(outcome);
     }
 
+    /// The tick count and the midnight flag.
+    ///
+    /// The flag is always clear: the count is derived from instructions
+    /// retired, and no run has ever been long enough to wrap a day.
+    pub fn timer_ticks(&self) -> (u32, bool) {
+        (self.ticks(), false)
+    }
+
     /// The date, as year, month, day and day of the week.
     pub fn dos_date(&self) -> (u16, u8, u8, u8) {
         let c = &self.dos.clock;

@@ -233,6 +233,11 @@ pub trait Machine {
     /// not a failure; the count is what says so.
     fn dos_read(&mut self, handle: u16, into: u32, want: u16);
 
+    /// The timer tick count, and whether midnight has passed since it was last
+    /// asked. The BIOS clears that flag on being read, so only the first ask
+    /// after midnight sees it.
+    fn timer_ticks(&mut self) -> (u32, bool);
+
     /// The date, as year, month, day and day of the week.
     fn dos_date(&mut self) -> (u16, u8, u8, u8);
     /// The time, to hundredths.

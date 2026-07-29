@@ -217,3 +217,43 @@ pub fn install_fault_handler_abi(m: &mut dyn Machine) {
     let own = m.ref_within(0, DIVIDE_HANDLER);
     m.dos_set_vector(0, own);
 }
+
+/// Ticks in a day, as the original spells it across two words.
+const TICKS_IN_A_DAY: u32 = 0x0018_00B0;
+/// Where the midnight flag is accumulated, and where the base the elapsed time
+/// is measured from is kept. Load-image offsets.
+const MIDNIGHT_SEEN: u32 = 0x5_33FC;
+const ELAPSED_BASE: u32 = 0x3_FEB3;
+
+/// Original: MAJIK+0x3EC3A (46D3:000A), entered by far call, twice.
+///
+/// How long since the base the program recorded when it started.
+///
+/// The midnight flag is *added* to a running byte rather than tested, and that
+/// byte is then tested against nought -- so once midnight has passed the day is
+/// added on every later call, not only the one that saw the flag. That is what
+/// makes the elapsed time keep increasing across midnight instead of falling
+/// back, and it is why the flag has to be accumulated rather than acted on.
+///
+/// Only one day is ever added, so a run lasting two would report the second as
+/// though it were the first.
+pub fn elapsed_ticks_abi(m: &mut dyn Machine) {
+    let (ticks, past_midnight) = m.timer_ticks();
+
+    let seen_at = m.image(MIDNIGHT_SEEN);
+    let seen = m.read8(seen_at).wrapping_add(u8::from(past_midnight));
+    m.write8(seen_at, seen);
+
+    let now = if seen != 0 {
+        ticks.wrapping_add(TICKS_IN_A_DAY)
+    } else {
+        ticks
+    };
+
+    let base_at = m.image(ELAPSED_BASE);
+    let base = u32::from(m.read16(base_at)) | (u32::from(m.read16(base_at + 2)) << 16);
+    let elapsed = now.wrapping_sub(base);
+
+    m.set_reg(Reg::Ax, elapsed as u16);
+    m.set_reg(Reg::Dx, (elapsed >> 16) as u16);
+}
