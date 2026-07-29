@@ -17,9 +17,6 @@
 
 use std::path::PathBuf;
 
-const SCRIPT: [u16; 8] = [
-    0x1C0D, 0x1C0D, 0x1C0D, 0x1F73, 0x1C0D, 0x1C0D, 0x2368, 0x246A,
-];
 /// How far to run each phase, in charged instructions.
 const PHASE: u64 = 1_000_000;
 /// A gap wider than this is worth looking at rather than explaining away.
@@ -42,7 +39,7 @@ fn run(mode: dos::PortMode) -> Outcome {
     machine.port_mode = mode;
 
     let mut keys_consumed = 0;
-    for key in std::iter::once(None).chain(SCRIPT.map(Some)) {
+    for key in dos::golden::session() {
         if let Some(key) = key {
             machine.push_key(key);
             keys_consumed += 1;

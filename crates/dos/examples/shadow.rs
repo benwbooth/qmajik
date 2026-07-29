@@ -35,21 +35,7 @@ fn main() {
         );
     }
 
-    let script: [(&str, Option<u16>); 13] = [
-        ("boot", None),
-        ("title", Some(0x1C0D)),
-        ("title", Some(0x1C0D)),
-        ("menu", Some(0x1C0D)),
-        ("start", Some(0x1F73)),
-        ("play", Some(0x1C0D)),
-        ("play", Some(0x1C0D)),
-        ("move h", Some(0x2368)),
-        ("move j", Some(0x246A)),
-        ("move k", Some(0x256B)),
-        ("move l", Some(0x266C)),
-        ("move j", Some(0x246A)),
-        ("move h", Some(0x2368)),
-    ];
+    let script: Vec<Option<u16>> = dos::golden::session().collect();
 
     let mut checked: BTreeMap<&'static str, usize> = BTreeMap::new();
     // What each original actually costs, measured. A port is charged this so
@@ -60,7 +46,7 @@ fn main() {
     let mut diverged: Vec<dos::hooks::Comparison> = Vec::new();
     let budget_per_step = 1_000_000u64;
 
-    for (label, key) in script {
+    for (step, key) in script.into_iter().enumerate() {
         if let Some(key) = key {
             machine.push_key(key);
         }
@@ -82,8 +68,10 @@ fn main() {
             }
             used += 1;
         }
-        let total: usize = checked.values().sum();
-        println!("{label:>8}: {total} calls checked so far");
+        if step % 8 == 0 {
+            let total: usize = checked.values().sum();
+            println!("  step {step:>2}: {total} calls checked so far");
+        }
     }
 
     println!("\ncalls checked, both ways, on real gameplay:");

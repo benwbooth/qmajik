@@ -10,10 +10,6 @@
 
 use std::path::PathBuf;
 
-const SCRIPT: [u16; 8] = [
-    0x1C0D, 0x1C0D, 0x1C0D, 0x1F73, 0x1C0D, 0x1C0D, 0x2368, 0x246A,
-];
-
 fn run(only: Option<&'static str>) -> (u64, String) {
     let root = PathBuf::from(concat!(
         env!("CARGO_MANIFEST_DIR"),
@@ -26,7 +22,7 @@ fn run(only: Option<&'static str>) -> (u64, String) {
 
     let mut note = String::from("ran to the end of the script");
     let settle = 1_000_000;
-    for key in std::iter::once(None).chain(SCRIPT.map(Some)) {
+    for key in dos::golden::session() {
         if let Some(key) = key {
             machine.push_key(key);
         }

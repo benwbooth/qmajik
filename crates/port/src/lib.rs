@@ -566,7 +566,7 @@ pub const PORTED: &[PortedFunction] = &[
         name: "string_length",
         image_offset: 0x1_D0CA,
         far: true,
-        instruction_cost: 106,
+        instruction_cost: 168,
         run: strings::string_length_abi,
         returns: Returns::Word,
         pops: 0,

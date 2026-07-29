@@ -14,6 +14,7 @@
 
 pub mod mz;
 
+pub mod golden;
 pub use mz::{load, LoadedImage, MzError, MzHeader};
 
 pub mod dosapi;

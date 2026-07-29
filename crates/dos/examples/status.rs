@@ -14,9 +14,6 @@ use std::path::PathBuf;
 
 /// A scripted session: boot, through the menus, then move around, which is
 /// what exercises the turn logic.
-const SCRIPT: [u16; 12] = [
-    0x1C0D, 0x1C0D, 0x1C0D, 0x1F73, 0x1C0D, 0x1C0D, 0x2368, 0x246A, 0x256B, 0x266C, 0x246A, 0x2368,
-];
 
 fn main() {
     let root = PathBuf::from(concat!(
@@ -28,9 +25,10 @@ fn main() {
     machine.port_mode = dos::PortMode::Port;
 
     let settle = 1_000_000;
-    machine.run(settle);
-    for key in SCRIPT {
-        machine.push_key(key);
+    for key in dos::golden::session() {
+        if let Some(key) = key {
+            machine.push_key(key);
+        }
         machine.run(settle);
     }
 
