@@ -14,6 +14,7 @@
 pub mod bgi;
 pub mod machine;
 pub mod map;
+pub mod speaker;
 pub mod turbo_c;
 pub mod video;
 
@@ -219,5 +220,29 @@ pub const PORTED: &[PortedFunction] = &[
         instruction_cost: 2,
         run: video::clear_low_byte_and_carry_abi,
         returns: Returns::Ordering,
+    },
+    PortedFunction {
+        name: "swap_current_point",
+        image_offset: 0x0_3729,
+        far: false,
+        instruction_cost: 7,
+        run: bgi::swap_current_point_abi,
+        returns: Returns::Regs(&[Reg::Ax]),
+    },
+    PortedFunction {
+        name: "classify_video_mode",
+        image_offset: 0x0_2391,
+        far: false,
+        instruction_cost: 6,
+        run: video::classify_video_mode_abi,
+        returns: Returns::Ordering,
+    },
+    PortedFunction {
+        name: "stop_sound",
+        image_offset: 0x3_F498,
+        far: true,
+        instruction_cost: 8,
+        run: speaker::stop_sound_abi,
+        returns: Returns::Regs(&[]),
     },
 ];

@@ -64,6 +64,11 @@ pub trait Machine {
     /// Read a stored pointer, resolved to a linear address.
     fn read_pointer(&self, at: u32) -> Option<u32>;
 
+    /// Read a hardware port. The speaker and the timer are reached this way and
+    /// nowhere else, so a port that drives them has to be able to say so.
+    fn port_in(&mut self, port: u16) -> u8;
+    fn port_out(&mut self, port: u16, value: u8);
+
     /// Turn an offset within the program's load image into a linear address.
     ///
     /// Statically allocated data is named this way: by where it sits in the

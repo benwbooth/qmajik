@@ -46,6 +46,9 @@ const ASPECT_Y: u32 = 0x1152;
 /// The point the stepping helpers move.
 const CURRENT_X: u32 = 0x1154;
 const CURRENT_Y: u32 = 0x1156;
+/// A second point, exchanged with the first when a shape is drawn backwards.
+const OTHER_X: u32 = 0x1158;
+const OTHER_Y: u32 = 0x115A;
 
 /// Horizontal justification, as the original's comparisons spell it.
 const CENTRED: u8 = 1;
@@ -330,4 +333,21 @@ pub fn advance_scaled_x_abi(m: &mut dyn Machine) {
 /// session.
 pub fn advance_scaled_y_abi(m: &mut dyn Machine) {
     step_aspect(m, CURRENT_X, ASPECT_Y, ASPECT_X, CURRENT_Y);
+}
+
+/// Original: MAJIK+0x03729 (0A55:12D9), entered by near call, 7 instructions.
+///
+/// Exchange the current point with the saved one. The original does it with
+/// `xchg` through AX because an 8086 cannot swap two memory words directly;
+/// with names for the four words it is two swaps.
+pub fn swap_current_point_abi(m: &mut dyn Machine) {
+    let base = m.data();
+    for (a, b) in [(CURRENT_X, OTHER_X), (CURRENT_Y, OTHER_Y)] {
+        let (first, second) = (m.read16(base + a), m.read16(base + b));
+        m.write16(base + a, second);
+        m.write16(base + b, first);
+    }
+    // The original leaves the last value it moved through AX.
+    let last = m.read16(base + OTHER_Y);
+    m.set_reg(Reg::Ax, last);
 }

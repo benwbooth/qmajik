@@ -154,6 +154,15 @@ impl port::Machine for PortView<'_> {
         (offset != 0 || segment != 0).then(|| x86::linear(segment, offset))
     }
 
+    fn port_in(&mut self, port: u16) -> u8 {
+        use x86::Bus;
+        self.machine.mem.in8(port)
+    }
+    fn port_out(&mut self, port: u16, value: u8) {
+        use x86::Bus;
+        self.machine.mem.out8(port, value);
+    }
+
     fn image(&self, image_offset: u32) -> u32 {
         x86::linear(IMAGE_SEGMENT, 0) + image_offset
     }
