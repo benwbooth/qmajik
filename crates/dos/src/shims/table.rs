@@ -1661,4 +1661,13 @@ pub const PORTED: &[PortedFunction] = &[
         returns: Returns::Word,
         pops: 0,
     },
+    PortedFunction {
+        name: "scroll_view_after_step",
+        image_offset: 0x0_570A,
+        far: true,
+        instruction_cost: 101,
+        run: map::scroll_view_after_step_abi,
+        returns: Returns::Word,
+        pops: 0,
+    },
 ];

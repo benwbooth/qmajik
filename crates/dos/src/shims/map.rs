@@ -1022,3 +1022,129 @@ fn terrain_at(m: &mut dyn Machine, terrain: Ref, row: i16, column: i16) -> u8 {
     let at = m.ref_plus(terrain, offset);
     m.read8(m.bytes_of(at))
 }
+
+/// The extended codes of the eight movement keys, as the keypad sends them.
+/// Rows run across the screen, so the left/right keys move along map rows and
+/// the up/down keys along map columns; the diagonals belong to both axes.
+const KEY_HOME: u16 = 0x147;
+const KEY_UP: u16 = 0x148;
+const KEY_PGUP: u16 = 0x149;
+const KEY_LEFT: u16 = 0x14B;
+const KEY_RIGHT: u16 = 0x14D;
+const KEY_END: u16 = 0x14F;
+const KEY_DOWN: u16 = 0x150;
+const KEY_PGDN: u16 = 0x151;
+/// How the map measures, as counts rather than last indexes.
+const ROWS_ON_MAP: i16 = 0x64;
+const COLUMNS_ON_MAP: i16 = 0x32;
+/// Centring puts the creature this far from the view's corner.
+const CENTRE_ROWS: i16 = 12;
+const CENTRE_COLUMNS: i16 = 8;
+/// A scroll moves the view three margins at a time.
+const SCROLL_STEP: i16 = 3;
+/// What the scroller leans on, all already ported and reached through the
+/// machine regardless.
+const WITHIN_VIEW: u32 = 0x0_5BB1;
+const CLAMP_COLUMN: u32 = 0x0_56B0;
+const CLAMP_ROW: u32 = 0x0_56DD;
+const REDRAW_VIEW: u32 = 0x0_59E6;
+
+/// Original: MAJIK+0x0570A (0C2D:153A), entered by far call, from 12 sites.
+///
+/// Scroll the view to follow whoever stands on a square, and say whether it
+/// moved.
+///
+/// Off screen entirely, the view is re-centred on the creature and redrawn.
+/// On screen, each edge is tried in turn: standing within the margin of an
+/// edge *and* having pressed a key that moves toward it slides the view three
+/// margins that way, clamped to the map. An edge that ends up where the view
+/// already was falls through to try the next, so a diagonal step can scroll
+/// either axis -- whichever edge bites first wins, and only one ever scrolls.
+///
+/// The margins are measured from where the view was on entry, but each edge's
+/// slide starts from wherever the previous edges left it -- the original reads
+/// the globals fresh each time, and so does this.
+pub fn scroll_view_after_step_abi(m: &mut dyn Machine) {
+    let row = m.arg16(0) as i16;
+    let column = m.arg16(1) as i16;
+    let key = m.arg16(2);
+    let margin = m.arg16(3) as i16;
+
+    let creature = creature_at(m, row as u16, column as u16);
+    let raw = creature.raw();
+    let seen = call_at(m, WITHIN_VIEW, &[raw as u16, (raw >> 16) as u16]);
+
+    let scrolled = if seen == 0 {
+        let at = m.bytes_of(creature);
+        let top = i16::from(m.read8(at + CREATURE_ROW)) - CENTRE_ROWS;
+        m.write16(m.image(VIEW_TOP), top as u16);
+        let left = i16::from(m.read8(at + CREATURE_COLUMN)) - CENTRE_COLUMNS;
+        m.write16(m.image(VIEW_LEFT), left as u16);
+        let left = call_at(m, CLAMP_COLUMN, &[left as u16]);
+        m.write16(m.image(VIEW_LEFT), left);
+        let top = m.read16(m.image(VIEW_TOP));
+        let top = call_at(m, CLAMP_ROW, &[top]);
+        m.write16(m.image(VIEW_TOP), top);
+        true
+    } else {
+        let width = m.read16(m.image(VIEW_WIDTH)) as i16;
+        let height = m.read16(m.image(VIEW_HEIGHT)) as i16;
+        let entry_left = m.read16(m.image(VIEW_LEFT)) as i16;
+        let entry_top = m.read16(m.image(VIEW_TOP)) as i16;
+        let slide = margin.wrapping_mul(SCROLL_STEP);
+
+        let toward_high_column =
+            column >= entry_left + width - margin && matches!(key, KEY_DOWN | KEY_END | KEY_PGDN);
+        let toward_low_column =
+            column <= entry_left + margin && matches!(key, KEY_UP | KEY_HOME | KEY_PGUP);
+        let toward_high_row =
+            row >= entry_top + height - margin && matches!(key, KEY_PGUP | KEY_RIGHT | KEY_PGDN);
+        let toward_low_row =
+            row <= entry_top + margin && matches!(key, KEY_LEFT | KEY_HOME | KEY_END);
+
+        'moved: {
+            if toward_high_column {
+                let left = m.read16(m.image(VIEW_LEFT)) as i16 + width - slide;
+                let left = left.min(COLUMNS_ON_MAP - width / 2);
+                m.write16(m.image(VIEW_LEFT), left as u16);
+                if m.read16(m.image(SHOWN_LEFT)) != left as u16 {
+                    break 'moved true;
+                }
+            }
+            if toward_low_column {
+                let left = m.read16(m.image(VIEW_LEFT)) as i16 - width + slide;
+                m.write16(m.image(VIEW_LEFT), left as u16);
+                let left = call_at(m, CLAMP_COLUMN, &[left as u16]);
+                m.write16(m.image(VIEW_LEFT), left);
+                if m.read16(m.image(SHOWN_LEFT)) != left {
+                    break 'moved true;
+                }
+            }
+            if toward_high_row {
+                let top = m.read16(m.image(VIEW_TOP)) as i16 + height - slide;
+                let top = top.min(ROWS_ON_MAP - height / 2);
+                m.write16(m.image(VIEW_TOP), top as u16);
+                if m.read16(m.image(SHOWN_TOP)) != top as u16 {
+                    break 'moved true;
+                }
+            }
+            if toward_low_row {
+                let top = m.read16(m.image(VIEW_TOP)) as i16 - height + slide;
+                m.write16(m.image(VIEW_TOP), top as u16);
+                let top = call_at(m, CLAMP_ROW, &[top as u16]);
+                m.write16(m.image(VIEW_TOP), top);
+                if m.read16(m.image(SHOWN_TOP)) != top {
+                    break 'moved true;
+                }
+            }
+            false
+        }
+    };
+
+    if scrolled {
+        let top = m.read16(m.image(VIEW_TOP));
+        let left = m.read16(m.image(VIEW_LEFT));
+        call_at(m, REDRAW_VIEW, &[top, left, 0]);
+    }
+    m.set_reg(Reg::Ax, u16::from(scrolled));
+}
