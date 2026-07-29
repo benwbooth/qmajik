@@ -1395,3 +1395,27 @@ pub fn schedule_event_abi(m: &mut dyn Machine) {
     m.call_with(target, &[raw as u16, (raw >> 16) as u16]);
     m.set_reg(Reg::Ax, 0);
 }
+
+/// Original: MAJIK+0x074BE (0C2D:32EE), entered by far call, from 3 sites.
+///
+/// Run one tag's handlers over a holder's own effects list, with the holder as
+/// the handlers' argument. Whatever they answer is thrown away -- the callers
+/// only want the side effects.
+pub fn run_tag_through_holder_abi(m: &mut dyn Machine) {
+    let holder = m.ref_arg(0);
+    let tag = m.arg16(2);
+    let chain = m.read_ref(m.bytes_of(holder) + HOLDER_EFFECTS).raw();
+    let owner = holder.raw();
+    let target = m.ref_at(m.image(ANY_EFFECT_HANDLES));
+    m.call_with(
+        target,
+        &[
+            chain as u16,
+            (chain >> 16) as u16,
+            tag,
+            owner as u16,
+            (owner >> 16) as u16,
+        ],
+    );
+    m.set_reg(Reg::Ax, 0);
+}
