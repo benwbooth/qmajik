@@ -224,6 +224,23 @@ palette call, with arguments and the surrounding stack, in both configurations,
 and diff the two logs. The missing palette call is one specific call at one
 specific moment; find which one it is before theorising about why.
 
+### The palette was never wrong; the check was
+
+Printing the palette calls rather than counting them looked like it had found a
+long-hidden divergence: call 1 read `(4098, 3939)` emulated against `(4098, 3685)`
+ported. It had not. `4098` is `AX = 0x1002` -- INT 10h AH=10h AL=02, "set all
+palette registers", whose input is a seventeen-byte table at `ES:DX`. **`BX` is not
+an input to that call.** The recorder was storing `BX` for every palette call and
+so, for that one, comparing a scratch register.
+
+The recorder now stores what identifies each call: `BX` where `BX` is the input,
+and a rolling checksum of the seventeen-byte table where the table is. The two
+runs then agree exactly, and `drift` verifies palette *contents* for the first
+time -- something it never did when it was counting calls.
+
+So this is a harness fault fixed and a real gap closed, but no game bug found. The
+claim that a palette entry had been wrong all day was mine and it was wrong.
+
 ### The instrumentation found a divergence that was always there
 
 Printing the palette calls instead of counting them, in the healthy
@@ -237,20 +254,8 @@ configuration:
   4  emulated (4096, 0)       ported (4096, 0)
 ```
 
-**Call 1 has always been wrong**, in every "drift tracks" result reported today.
-`drift` compared how many palette calls each run made and both made five, so it
-said 0.0%. A wrong palette lights exactly the same pixels in the wrong colours,
-so the pixel count cannot see it either.
-
-`drift` now compares the palette call by call and fails on a difference. That
-means the current build no longer has a clean bill of health, which is the point:
-it did not deserve one.
-
-Whether call 1 matters is unknown. 3939 and 3685 differ by 254 and could be a
-value derived from the clock or the generator, in which case it is the same
-cost-averaging the other metrics tolerate -- or it could be a genuinely wrong
-colour. **Do not assume either.** Find what makes call `4098` and read what it
-passes.
+Superseded -- see the section above. Call 1's difference was `BX`, which that call
+does not read.
 
 The missing fifth call in the broken configuration is a separate matter: that run
 simply ends before the final palette reset.

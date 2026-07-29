@@ -871,8 +871,23 @@ impl Machine {
             // running on the adapter's power-on defaults instead gives it the
             // harsh primaries of a CGA rather than the colours it chose.
             0x10 => {
-                self.palette_calls
-                    .push((self.ax(), self.cpu.gpr[x86_reg::BX]));
+                // What identifies the call depends on which one it is. Setting a
+                // single register takes it in BX; setting the whole palette takes
+                // a table at ES:DX and leaves BX holding whatever it held, so
+                // recording BX there compares a scratch register and reports a
+                // difference that means nothing. The table is what decides the
+                // colours, so that is what is recorded for those.
+                const WHOLE_PALETTE: u8 = 0x02;
+                const PALETTE_BYTES: u16 = 17;
+                let identity = if self.al() == WHOLE_PALETTE {
+                    let at = x86::linear(self.cpu.seg[x86_seg::ES], self.cpu.gpr[x86_reg::DX]);
+                    (0..PALETTE_BYTES)
+                        .map(|i| u16::from(self.mem.read8(at + u32::from(i))))
+                        .fold(0u16, |sum, byte| sum.wrapping_mul(31).wrapping_add(byte))
+                } else {
+                    self.cpu.gpr[x86_reg::BX]
+                };
+                self.palette_calls.push((self.ax(), identity));
                 let bx = self.cpu.gpr[x86_reg::BX];
                 match self.al() {
                     // Set one palette register: BL selects it, BH is the value.
