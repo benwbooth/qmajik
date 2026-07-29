@@ -191,6 +191,15 @@ impl port::Machine for PortView<'_> {
     fn ref_arg(&self, index: u16) -> port::Ref {
         pack_ref(self.arg16(index + 1), self.arg16(index))
     }
+    fn write_ref_arg(&mut self, index: u16, value: port::Ref) {
+        let (segment, offset) = split_ref(value);
+        let stacked = if self.far { 4 } else { 2 };
+        let at = self.machine.cpu.gpr[4].wrapping_add(stacked + index * 2);
+        let slot = x86::linear(self.machine.cpu.seg[2], at);
+        self.machine.mem.write16(slot, offset);
+        self.machine.mem.write16(slot + 2, segment);
+    }
+
     fn advance_pointer_arg(&mut self, index: u16, bytes: u32) {
         // The original adds to the offset half and leaves the segment alone, so
         // a long enough walk wraps within the segment rather than moving on to

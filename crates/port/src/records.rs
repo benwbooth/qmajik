@@ -33,6 +33,13 @@ const RECORD_FLAGS: u32 = 0xC;
 /// A byte of state bits, three of which are mutually exclusive.
 const RECORD_STATE: u32 = 0x2D;
 
+/// The free list, and how many records are on it. Load-image offsets.
+const FREE_LIST: u32 = 0x5_1578;
+const FREE_COUNT: u32 = 0x5_13CE;
+/// The flag value marking a record as free. The original writes it as a bare
+/// number and compares against the same one.
+const FLAG_FREE: u16 = 0x80;
+
 /// Walk a record list from `head`, yielding each record in turn.
 ///
 /// The original open-codes this walk in every function that needs it, keeping
@@ -252,5 +259,47 @@ pub fn insert_record_after_abi(m: &mut dyn Machine) {
         m.write_ref(m.bytes_of(following) + RECORD_PREVIOUS, record);
     }
     m.write_ref(after_at + RECORD_NEXT, record);
+    m.set_reg(Reg::Ax, 0);
+}
+
+/// Original: MAJIK+0x33F57 (3B8F:0767), entered by far call, from 21 sites.
+///
+/// Return a whole list of records to the free list.
+///
+/// Each record is pushed on the front, so the free list ends up holding them in
+/// reverse. The guard is checked only once, against the first record: if that
+/// one is already free the function does nothing, but a list whose *later*
+/// records are already free is freed again regardless, and the count rises for
+/// each. Whether that can happen is a property of the callers, not of this.
+///
+/// The original keeps its cursor in the caller's argument slot, so the argument
+/// is left null once the walk finishes.
+pub fn free_record_list_abi(m: &mut dyn Machine) {
+    let head = m.ref_arg(0);
+    if m.read16(m.bytes_of(head) + RECORD_FLAGS) == FLAG_FREE {
+        m.set_reg(Reg::Ax, 0);
+        return;
+    }
+
+    let mut cursor = head;
+    while let Some(record) = cursor.non_null() {
+        let at = m.bytes_of(record);
+        let next = m.read_ref(at + RECORD_NEXT);
+
+        m.write16(at + RECORD_FLAGS, FLAG_FREE);
+        let free = m.read_ref(m.image(FREE_LIST));
+        m.write_ref(at + RECORD_NEXT, free);
+        if let Some(free) = free.non_null() {
+            m.write_ref(m.bytes_of(free) + RECORD_PREVIOUS, record);
+        }
+        m.write_ref(m.image(FREE_LIST), record);
+        m.write_ref(at + RECORD_PREVIOUS, m.null_ref());
+
+        let counted = m.read16(m.image(FREE_COUNT)).wrapping_add(1);
+        m.write16(m.image(FREE_COUNT), counted);
+
+        cursor = next;
+        m.write_ref_arg(0, cursor);
+    }
     m.set_reg(Reg::Ax, 0);
 }

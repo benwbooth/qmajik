@@ -497,4 +497,13 @@ pub const PORTED: &[PortedFunction] = &[
         returns: Returns::Word,
         pops: 0,
     },
+    PortedFunction {
+        name: "free_record_list",
+        image_offset: 0x3_3F57,
+        far: true,
+        instruction_cost: 120,
+        run: records::free_record_list_abi,
+        returns: Returns::Word,
+        pops: 0,
+    },
 ];

@@ -118,6 +118,13 @@ pub trait Machine {
     /// A reference passed as an argument.
     fn ref_arg(&self, index: u16) -> Ref;
 
+    /// Replace a reference argument in place.
+    ///
+    /// Some of the original's loops keep their cursor in the caller's argument
+    /// slot rather than a register, so the argument is left holding wherever
+    /// the walk finished.
+    fn write_ref_arg(&mut self, index: u16, value: Ref);
+
     /// Move a pointer argument along in place, by however many bytes a walk
     /// consumed.
     ///
