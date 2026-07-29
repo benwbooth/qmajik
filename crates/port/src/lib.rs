@@ -633,4 +633,22 @@ pub const PORTED: &[PortedFunction] = &[
         returns: Returns::Word,
         pops: 0,
     },
+    PortedFunction {
+        name: "roll_dice_pool",
+        image_offset: 0x0_5923,
+        far: true,
+        instruction_cost: 978,
+        run: rules::roll_dice_pool_abi,
+        returns: Returns::Word,
+        pops: 0,
+    },
+    PortedFunction {
+        name: "offset_two_by_viewport",
+        image_offset: 0x0_25BE,
+        far: false,
+        instruction_cost: 13,
+        run: bgi::offset_two_by_viewport_abi,
+        returns: Returns::Regs(&[Reg::Ax, Reg::Bx, Reg::Cx, Reg::Dx]),
+        pops: 0,
+    },
 ];

@@ -415,3 +415,24 @@ pub fn scale_span_to_pixels_abi(m: &mut dyn Machine) {
         m.set_reg(Reg::Ax, scaled as u16);
     }
 }
+
+/// Original: MAJIK+0x025BE (0A55:016E), entered by near call, 96 times.
+///
+/// Move two points from viewport to screen coordinates at once, the first in AX
+/// and BX and the second in CX and DX.
+///
+/// The original calls the single-point helper twice and exchanges the registers
+/// around it, because that helper only knows about AX and BX. Written out there
+/// is nothing to exchange.
+pub fn offset_two_by_viewport_abi(m: &mut dyn Machine) {
+    let base = m.data();
+    let (left, top) = (
+        m.read16(base + VIEWPORT_LEFT),
+        m.read16(base + VIEWPORT_TOP),
+    );
+    for (x, y) in [(Reg::Ax, Reg::Bx), (Reg::Cx, Reg::Dx)] {
+        let moved = (m.reg(x).wrapping_add(left), m.reg(y).wrapping_add(top));
+        m.set_reg(x, moved.0);
+        m.set_reg(y, moved.1);
+    }
+}

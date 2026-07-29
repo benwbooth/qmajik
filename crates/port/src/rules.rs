@@ -22,6 +22,38 @@ pub fn roll_die(draw: i16, faces: i16) -> i16 {
     (i32::from(draw) % i32::from(faces)) as i16 + 1
 }
 
+/// Original: MAJIK+0x05923 (0C2D:1753), entered by far call, 139 times from 12
+/// sites.
+///
+/// Roll a pool of dice and add a base: the game's whole notion of a random
+/// quantity, written the way a rulebook writes one.
+///
+/// A die of no faces returns the base *without rolling at all* -- not even
+/// once, and without disturbing the generator. That is a stronger statement
+/// than [`roll_die`]'s own guard, which still answers one per roll: here the
+/// loop is skipped entirely, so a pool of five no-faced dice adds nothing
+/// rather than five.
+///
+/// A count of zero or less also rolls nothing, because the count is signed and
+/// tested before the first roll.
+pub fn roll_dice_pool_abi(m: &mut dyn Machine) {
+    let base = signed(m.arg16(0));
+    let count = signed(m.arg16(1));
+    let faces = signed(m.arg16(2));
+
+    if faces == 0 {
+        m.set_reg(Reg::Ax, base as u16);
+        return;
+    }
+
+    let mut total = base;
+    for _ in 0..count.max(0) {
+        let (_, drawn) = draw_random(m);
+        total = total.wrapping_add(roll_die(signed(drawn), faces));
+    }
+    m.set_reg(Reg::Ax, total as u16);
+}
+
 pub fn roll_die_abi(m: &mut dyn Machine) {
     let faces = signed(m.arg16(0));
     if faces == 0 {
