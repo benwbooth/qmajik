@@ -561,3 +561,200 @@ fn divide(dividend: i16, divisor: i16) -> i16 {
     }
     (i32::from(dividend) / i32::from(divisor)) as i16
 }
+
+/// The cell fields the two sight walks read, and the tables they index.
+const CELL_BLOCKER: u32 = 4;
+const CELL_FLOOR: u32 = 0;
+const CELL_TERRAIN: u32 = 6;
+const BLOCKER_TABLE: u32 = 0x4_0AD2;
+const FLOOR_TABLE: u32 = 0x4_0ACA;
+/// Where a blocker keeps the thing it stands on, and its own next layer.
+const BLOCKER_OWNER: u32 = 0x14;
+
+/// The property that stops sight, and the one that lets it through anyway.
+const STOPS_SIGHT: u16 = 0x45C;
+const SEE_THROUGH: u16 = 0x55;
+/// The terrain that only blocks for those who cannot see through walls.
+const OPEN_TERRAIN: u16 = 3;
+const DOORWAY_TERRAIN: u16 = 8;
+
+/// Looking a property up on a record.
+const FIND_PROPERTY: u32 = 0x0_6818;
+/// Where the watcher keeps the square it stands on.
+const CREATURE_ROW: u32 = 0x2B;
+const CREATURE_COLUMN: u32 = 0x2C;
+/// Whether a square is on the map at all.
+const IN_BOUNDS: u32 = 0x0_9854;
+
+/// THINLY CHECKED. The golden script calls this six times and those calls walk
+/// 64 of its 285 instructions, so roughly four fifths of what follows -- most of
+/// the chain walk and every terrain case -- is written from the disassembly and
+/// agreed with nothing. Widening the script is what would fix that.
+///
+/// Original: MAJIK+0x052F8 (0C2D:1128), entered by far call, from 29 sites.
+///
+/// Whether a creature can see a given square: the same walk as
+/// [`creature_in_view_abi`], started from the creature's own square rather than
+/// one passed in, and answering yes or no rather than naming what was found.
+///
+/// What differs past the walk is what counts as blocking. This reads the
+/// blocker on each square rather than the creature, and a blocker stops sight
+/// only if it has the property for it *and* lacks the one that overrides it --
+/// a window has both. Failing that, open terrain with nothing standing on it
+/// stops nobody, and a doorway stops only those who cannot see through walls.
+///
+/// The last instructions are not in the disassembler's listing, which stops at
+/// 285: the ending is `xor ax, ax` for no and `mov ax, 1` for yes, with the
+/// loop test written twice. The second copy is the loop; the first is the
+/// arrival check, which is why a blocker on the target square is looked at
+/// rather than through.
+pub fn creature_can_see_abi(m: &mut dyn Machine) {
+    let watcher = m.ref_arg(0);
+    let target_row = m.arg16(2) as i16;
+    let target_column = m.arg16(3) as i16;
+
+    let at = m.bytes_of(watcher);
+    let mut row = i16::from(m.read8(at + CREATURE_ROW));
+    let mut column = i16::from(m.read8(at + CREATURE_COLUMN));
+
+    let no = |m: &mut dyn Machine| m.set_reg(Reg::Ax, 0);
+    if call_at(m, IN_BOUNDS, &[row as u16, column as u16]) == 0 {
+        return no(m);
+    }
+    if (target_row - row).abs() > SIGHT_LIMIT || (target_column - column).abs() > SIGHT_LIMIT {
+        return no(m);
+    }
+    if m.read8(at + OTHER_FLAGS) & CANNOT_SEE != 0 {
+        return no(m);
+    }
+    let stealth = call_at(m, STEALTH, &far_words(watcher)) as i16;
+    if (call_at(m, NOTICING_ROLL, &[target_row as u16, target_column as u16]) as i16)
+        < OUT_OF - stealth
+    {
+        return no(m);
+    }
+    let through_walls = m.read8(at + FLAGS) & SEES_THROUGH_WALLS != 0;
+
+    let across = target_row - row;
+    let down = target_column - column;
+    let step_row = if across > 0 { 1 } else { -1 };
+    let step_column = if down > 0 { 1 } else { -1 };
+    let mut shape = 0u16;
+    if across.abs() == down.abs() {
+        shape = DIAGONAL;
+    }
+    if down.abs() > across.abs() {
+        shape = MOSTLY_VERTICAL;
+    }
+    if across.abs() > down.abs() {
+        shape = MOSTLY_HORIZONTAL;
+    }
+    if across.abs() == 0 {
+        shape = VERTICAL;
+    }
+    if down.abs() == 0 {
+        shape = HORIZONTAL;
+    }
+    let cross = (across as u16)
+        .wrapping_mul(column as u16)
+        .wrapping_sub((down as u16).wrapping_mul(row as u16));
+
+    loop {
+        match shape {
+            DIAGONAL => {
+                row += step_row;
+                column += step_column;
+            }
+            VERTICAL => column += step_column,
+            HORIZONTAL => row += step_row,
+            MOSTLY_VERTICAL => {
+                column += step_column;
+                let known = (across as u16).wrapping_mul(column as u16);
+                let over = (down as u16).wrapping_mul(0xFFFF) as i16;
+                row = divide(cross.wrapping_sub(known) as i16, over);
+            }
+            MOSTLY_HORIZONTAL => {
+                row += step_row;
+                let known = (down as u16).wrapping_mul(row as u16);
+                column = divide(known.wrapping_add(cross) as i16, across);
+            }
+            _ => {}
+        }
+        let arrived = row == target_row && column == target_column;
+
+        // What stands on the square, and whether it stops sight. A blocker
+        // stops it outright unless the watcher sees through walls.
+        let blocker = record_at(m, row, column, CELL_BLOCKER, BLOCKER_TABLE);
+        if has_property(m, blocker, STOPS_SIGHT) && !through_walls {
+            return arrival(m, arrived);
+        }
+
+        // Otherwise walk the chain of things lying on the square. Each one is
+        // asked about the thing it holds rather than itself, and stops sight
+        // only if that holds the property *and* lacks the one overriding it --
+        // a window has both, so it is looked through.
+        let mut lying = record_at(m, row, column, CELL_FLOOR, FLOOR_TABLE);
+        while lying.raw() != m.null_ref().raw() {
+            let held = m.read_ref(m.bytes_of(lying) + BLOCKER_OWNER);
+            if has_property(m, held, STOPS_SIGHT)
+                && !has_property(m, held, SEE_THROUGH)
+                && !through_walls
+            {
+                return arrival(m, arrived);
+            }
+            lying = m.read_ref(m.bytes_of(lying));
+        }
+
+        // Nothing lying on it: the square itself decides. Open ground stops
+        // only those who cannot see through walls, and a doorway stops even
+        // those who can.
+        let terrain = cell_field(m, row, column, CELL_TERRAIN);
+        if terrain == OPEN_TERRAIN && !through_walls {
+            return arrival(m, arrived);
+        }
+        if terrain == DOORWAY_TERRAIN {
+            return arrival(m, arrived);
+        }
+
+        if arrived {
+            return m.set_reg(Reg::Ax, 1);
+        }
+    }
+}
+
+/// Something stops the line here. That is only a failure if the walk had
+/// further to go: whatever stands on the square being looked at is what is
+/// being looked at.
+fn arrival(m: &mut dyn Machine, arrived: bool) {
+    m.set_reg(Reg::Ax, u16::from(arrived));
+}
+
+/// The record a square's chosen field indexes into one of the tables.
+fn record_at(m: &mut dyn Machine, row: i16, column: i16, field: u32, table: u32) -> Ref {
+    let grid = m.read_ref(m.image(MAP_GRID));
+    let cell = m.bytes_of(grid)
+        + u32::from(row as u16) * u32::from(ROW_STRIDE)
+        + u32::from(column as u16) * CELL_BYTES;
+    let which = m.read16(cell + field);
+    let list = m.read_ref(m.image(table));
+    let slot = m.bytes_of(list) + u32::from(which) * CREATURE_SLOT_BYTES;
+    m.read_ref(slot)
+}
+
+fn cell_field(m: &mut dyn Machine, row: i16, column: i16, field: u32) -> u16 {
+    let grid = m.read_ref(m.image(MAP_GRID));
+    let cell = m.bytes_of(grid)
+        + u32::from(row as u16) * u32::from(ROW_STRIDE)
+        + u32::from(column as u16) * CELL_BYTES;
+    m.read16(cell + field)
+}
+
+fn has_property(m: &mut dyn Machine, record: Ref, property: u16) -> bool {
+    let raw = record.raw();
+    let found = call_at(
+        m,
+        FIND_PROPERTY,
+        &[raw as u16, (raw >> 16) as u16, property],
+    );
+    found != 0 || m.reg(Reg::Dx) != 0
+}

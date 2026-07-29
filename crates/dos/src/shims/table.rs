@@ -1499,4 +1499,13 @@ pub const PORTED: &[PortedFunction] = &[
         returns: Returns::Word,
         pops: 0,
     },
+    PortedFunction {
+        name: "creature_can_see",
+        image_offset: 0x0_52F8,
+        far: true,
+        instruction_cost: 60,
+        run: map::creature_can_see_abi,
+        returns: Returns::Word,
+        pops: 0,
+    },
 ];
