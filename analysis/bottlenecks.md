@@ -208,12 +208,18 @@ call, so the original `0x175F` takes a path its ported replacement does not when
 called from `draw_map_square` (`0x36F9C`). Something in how that call is made
 suits the port and not the original.
 
-One consequence of the `call_far` fix worth checking first: `call_with` still adds
-`arguments * 2` to the stack pointer after the call, which assumed `call_far` left
-it settled. It no longer does -- that was the point of the fix -- so for any callee
-that does not balance exactly, the two adjustments now compound. That is a
-plausible cause and, unlike the six guesses above, it is a consequence of a change
-made deliberately rather than a hypothesis about code nobody has read.
+Tried and ruled out: making `call_with` restore the stack pointer instead of
+adding to it. No change -- still 2502 pixels and four palette calls. It was also
+reverted on principle even though it is arguably more robust: restoring the stack
+pointer *masks* a callee that does not balance, where `add sp, N` reproduces what
+the original does and would expose one. Faithfulness is worth more here than
+robustness.
 
-Next: log every entry to `0x175F` with its arguments and the stack around it, in
-both configurations, and diff. Do not predict which difference matters.
+Seven hypotheses have now been tried and all seven were wrong, including two that
+were consequences of deliberate changes rather than guesses about unread code.
+Stop hypothesising.
+
+Next, and only this: log every entry to `0x175F` and to whatever makes the fifth
+palette call, with arguments and the surrounding stack, in both configurations,
+and diff the two logs. The missing palette call is one specific call at one
+specific moment; find which one it is before theorising about why.
