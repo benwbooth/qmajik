@@ -30,23 +30,25 @@ const RECORD_TAG: u32 = 0xE;
 /// The backward link, and a word of flags callers set as they attach a record.
 const RECORD_PREVIOUS: u32 = 4;
 const RECORD_FLAGS: u32 = 0xC;
+/// A byte of state bits, three of which are mutually exclusive.
+const RECORD_STATE: u32 = 0x2D;
 
 /// Walk a record list from `head`, yielding each record in turn.
 ///
 /// The original open-codes this walk in every function that needs it, keeping
 /// the cursor in two stack words because a far pointer does not fit in a
 /// register pair it can spare. Here the walk is written once.
-fn walk(m: &dyn Machine, head: Option<Ref>) -> impl Iterator<Item = Ref> + '_ {
+fn walk(m: &dyn Machine, head: Ref) -> impl Iterator<Item = Ref> + '_ {
     let mut cursor = head;
     std::iter::from_fn(move || {
-        let record = cursor?;
+        let record = cursor.non_null()?;
         cursor = m.read_ref(m.bytes_of(record) + RECORD_NEXT);
         Some(record)
     })
 }
 
 /// Find the first record in a list whose field at `field` equals `wanted`.
-fn find_by(m: &dyn Machine, head: Option<Ref>, field: u32, wanted: u16) -> Option<Ref> {
+fn find_by(m: &dyn Machine, head: Ref, field: u32, wanted: u16) -> Option<Ref> {
     walk(m, head).find(|record| m.read16(m.bytes_of(*record) + field) == wanted)
 }
 
@@ -58,7 +60,7 @@ pub fn find_record_by_kind_abi(m: &mut dyn Machine) {
     let head = m.ref_arg(0);
     let wanted = m.arg16(2);
     let found = find_by(m, head, RECORD_KIND, wanted);
-    m.set_ref_result(found);
+    m.set_ref_result(found.unwrap_or_else(|| m.null_ref()));
 }
 
 /// Original: MAJIK+0x06863 (0C2D:2693), entered by far call, 302 times from 10
@@ -71,7 +73,7 @@ pub fn find_record_by_tag_abi(m: &mut dyn Machine) {
     let head = m.ref_arg(0);
     let wanted = m.arg16(2);
     let found = find_by(m, head, RECORD_TAG, wanted);
-    m.set_ref_result(found);
+    m.set_ref_result(found.unwrap_or_else(|| m.null_ref()));
 }
 
 /// The kind this search is looking for. What it denotes has not been
@@ -175,27 +177,80 @@ pub fn append_record_abi(m: &mut dyn Machine) {
     let record = m.ref_arg(2);
     let flags = m.arg16(4);
 
-    if let Some(record) = record {
-        let at = m.bytes_of(record) + RECORD_FLAGS;
-        let already = m.read16(at);
-        m.write16(at, already | flags);
-    }
+    // The original sets the flags without checking, so a null record here
+    // writes to address zero exactly as it does.
+    let at = m.bytes_of(record) + RECORD_FLAGS;
+    let already = m.read16(at);
+    m.write16(at, already | flags);
 
-    if let Some(slot) = slot {
-        let head_at = m.bytes_of(slot);
-        match m.read_ref(head_at) {
-            // Nothing in the list yet: the record becomes the head, and gets no
-            // backward link because there is nothing behind it.
-            None => m.write_ref(head_at, record),
-            Some(head) => {
-                if let Some(tail) = walk(m, Some(head)).last() {
-                    if let Some(record) = record {
-                        m.write_ref(m.bytes_of(record) + RECORD_PREVIOUS, Some(tail));
-                    }
-                    m.write_ref(m.bytes_of(tail) + RECORD_NEXT, record);
-                }
+    let head_at = m.bytes_of(slot);
+    match m.read_ref(head_at).non_null() {
+        // Nothing in the list yet: the record becomes the head, and gets no
+        // backward link because there is nothing behind it.
+        None => m.write_ref(head_at, record),
+        Some(head) => {
+            if let Some(tail) = walk(m, head).last() {
+                m.write_ref(m.bytes_of(record) + RECORD_PREVIOUS, tail);
+                m.write_ref(m.bytes_of(tail) + RECORD_NEXT, record);
             }
         }
     }
+    m.set_reg(Reg::Ax, 0);
+}
+
+/// The three mutually exclusive state bits, and the modes that select them.
+///
+/// They are exclusive by construction rather than by declaration: each mode
+/// sets its own bit and clears the other two. Nothing stops a record having
+/// none of them, which is what a mode outside these three leaves.
+const STATE_BITS: [(u16, u8); 3] = [(1, 0b001), (2, 0b010), (4, 0b100)];
+
+/// Original: MAJIK+0x33709 (3761:41F9), entered by far call, from 34 sites.
+///
+/// Put a record into one of three states.
+///
+/// An unrecognised mode leaves the record completely alone -- the original
+/// jumps straight to the exit rather than falling into any of the clears -- so
+/// this cannot be used to clear the state, only to change it.
+///
+/// Always answers zero.
+pub fn set_record_state_abi(m: &mut dyn Machine) {
+    let record = m.ref_arg(0);
+    let mode = m.arg16(2);
+
+    if let Some((_, bit)) = STATE_BITS.iter().find(|(when, _)| *when == mode) {
+        let at = m.bytes_of(record) + RECORD_STATE;
+        let state = m.read8(at);
+        let others = STATE_BITS.iter().map(|(_, b)| b).fold(0, |a, b| a | b) & !bit;
+        m.write8(at, (state | bit) & !others);
+    }
+    m.set_reg(Reg::Ax, 0);
+}
+
+/// Original: MAJIK+0x21CFB (29C3:01CB), entered by far call, from 23 sites.
+///
+/// Link a record into a list directly after another one.
+///
+/// The list is doubly linked, so four links change -- but only three when the
+/// record goes on the end, because there is nothing after it whose backward
+/// link needs fixing. Always answers zero.
+pub fn insert_record_after_abi(m: &mut dyn Machine) {
+    let after = m.ref_arg(0);
+    let record = m.ref_arg(2);
+
+    // Neither pointer is checked. When the list position is null the original
+    // reads and writes address zero, and the port does the same rather than
+    // quietly declining to -- it is the original's behaviour, not a mistake to
+    // be corrected on its behalf.
+    let (after_at, record_at) = (m.bytes_of(after), m.bytes_of(record));
+    let following = m.read_ref(after_at + RECORD_NEXT);
+
+    m.write_ref(record_at + RECORD_PREVIOUS, after);
+    m.write_ref(record_at + RECORD_NEXT, following);
+    // Only the record after it is checked, because only that link is optional.
+    if let Some(following) = following.non_null() {
+        m.write_ref(m.bytes_of(following) + RECORD_PREVIOUS, record);
+    }
+    m.write_ref(after_at + RECORD_NEXT, record);
     m.set_reg(Reg::Ax, 0);
 }

@@ -262,11 +262,8 @@ mod remainder_tests {
 /// None of that is arithmetic about the data -- it is arithmetic about how a
 /// pointer is written down, which is the machine's business and not the port's.
 fn move_pointer(m: &mut dyn Machine, distance: i32) {
-    let moved = m
-        .ref_in(Reg::Dx, Reg::Ax)
-        .map(|base| m.bytes_of(base))
-        .map(|at| at.wrapping_add(distance as u32))
-        .and_then(|at| m.ref_at(at));
+    let base = m.ref_in(Reg::Dx, Reg::Ax);
+    let moved = m.ref_at(m.bytes_of(base).wrapping_add(distance as u32));
     m.set_ref_result(moved);
 }
 

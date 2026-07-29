@@ -67,6 +67,22 @@ impl Ref {
     pub fn raw(self) -> u32 {
         self.0
     }
+
+    /// Whether this is the null the original's `or`-and-test looks for.
+    pub fn is_null(self) -> bool {
+        self.0 == 0
+    }
+
+    /// The same reference as an `Option`, for the places the original checks.
+    ///
+    /// Deliberately not how references arrive. The original dereferences a null
+    /// pointer in at least one function -- writing four bytes to address zero
+    /// -- and an `Option` that arrives already `None` would quietly turn that
+    /// into doing nothing. Whether null is checked is a property of each
+    /// function, so each port says it.
+    pub fn non_null(self) -> Option<Ref> {
+        (!self.is_null()).then_some(self)
+    }
 }
 
 /// The machine, as a port sees it: registers, flags, and flat memory.
@@ -94,12 +110,13 @@ pub trait Machine {
     /// Read a stored pointer, resolved to a linear address.
     fn read_pointer(&self, at: u32) -> Option<u32>;
 
-    /// Read a stored reference. `None` where the original would find null.
-    fn read_ref(&self, at: u32) -> Option<Ref>;
+    /// Read a stored reference. May be null; the caller decides whether that
+    /// matters, because the original does not always check.
+    fn read_ref(&self, at: u32) -> Ref;
     /// Store a reference where the original would store a pointer.
-    fn write_ref(&mut self, at: u32, value: Option<Ref>);
+    fn write_ref(&mut self, at: u32, value: Ref);
     /// A reference passed as an argument.
-    fn ref_arg(&self, index: u16) -> Option<Ref>;
+    fn ref_arg(&self, index: u16) -> Ref;
 
     /// Move a pointer argument along in place, by however many bytes a walk
     /// consumed.
@@ -111,17 +128,21 @@ pub trait Machine {
     /// port says how far and not how.
     fn advance_pointer_arg(&mut self, index: u16, bytes: u32);
     /// Return a reference the way the convention returns a pointer.
-    fn set_ref_result(&mut self, value: Option<Ref>);
+    fn set_ref_result(&mut self, value: Ref);
     /// The linear address of the bytes a reference names, for reading fields.
     fn bytes_of(&self, value: Ref) -> u32;
+    /// The null reference, for a port that needs to store or return one.
+    fn null_ref(&self) -> Ref {
+        Ref(0)
+    }
     /// A reference to a given address, in whatever spelling the machine uses.
     ///
     /// The pair of [`Machine::bytes_of`] -- together they let a port do pointer
     /// arithmetic as plain addition on a number, without ever seeing how a
     /// pointer is written down.
-    fn ref_at(&self, linear: u32) -> Option<Ref>;
+    fn ref_at(&self, linear: u32) -> Ref;
     /// A reference held in a register pair.
-    fn ref_in(&self, segment: Reg, offset: Reg) -> Option<Ref>;
+    fn ref_in(&self, segment: Reg, offset: Reg) -> Ref;
 
     /// Read a hardware port. The speaker and the timer are reached this way and
     /// nowhere else, so a port that drives them has to be able to say so.

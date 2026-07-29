@@ -20,6 +20,17 @@ const PAIR_STRIDE: u32 = 2;
 
 /// The byte within a ranked entry holding its rank.
 const ENTRY_RANK: u32 = 0x12;
+
+/// A second family of tables: one descriptor per kind, each naming a table of
+/// entries and how many of them there are.
+const KIND_TABLES: u32 = 0x4_8E94;
+const KIND_TABLE_STRIDE: u32 = 12;
+/// Within a kind descriptor: the entries, then how many there are.
+const KIND_ENTRIES: u32 = 0;
+const KIND_COUNT: u32 = 4;
+/// Stride of those entries, and the byte within one holding its rank.
+const KIND_ENTRY_STRIDE: u32 = 0x32;
+const KIND_ENTRY_RANK: u32 = 0x15;
 /// Where an entry keeps the table hanging off it. There are two of them.
 const ENTRY_TABLE: u32 = 0x15;
 const ENTRY_GROUPED_TABLE: u32 = 0x19;
@@ -192,4 +203,37 @@ pub fn position_of_group_abi(m: &mut dyn Machine) {
     })()
     .unwrap_or(0);
     m.set_reg(Reg::Ax, position);
+}
+
+/// Original: MAJIK+0x0FA7F (1758:05FF), entered by far call, 32 times from 4
+/// sites.
+///
+/// Count the entries of a kind whose rank is within the limit.
+///
+/// The same shape as [`count_entries_within_rank`], but the bound comes from
+/// the kind's own descriptor rather than the caller, and it is re-read on every
+/// pass -- the original recomputes the descriptor address each time round the
+/// loop rather than holding it. That only matters if something could change it
+/// mid-walk, which nothing here does, so the port reads it once.
+pub fn count_kind_entries_within_rank_abi(m: &mut dyn Machine) {
+    let kind = u32::from(m.arg16(0));
+    let limit = signed(m.arg16(1));
+    let descriptor = m.image(KIND_TABLES) + kind.wrapping_mul(KIND_TABLE_STRIDE);
+
+    let counted = match m.read_pointer(descriptor + KIND_ENTRIES) {
+        None => 0,
+        Some(entries) => {
+            let most = signed(m.read16(descriptor + KIND_COUNT));
+            let mut counted: i16 = 0;
+            loop {
+                let at = entries + (counted as u32).wrapping_mul(KIND_ENTRY_STRIDE);
+                if i16::from(m.read8(at + KIND_ENTRY_RANK)) > limit || most <= counted {
+                    break;
+                }
+                counted += 1;
+            }
+            counted as u16
+        }
+    };
+    m.set_reg(Reg::Ax, counted);
 }

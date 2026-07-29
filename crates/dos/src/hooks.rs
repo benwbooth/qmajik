@@ -96,18 +96,13 @@ fn reg_name(r: Reg) -> &'static str {
 /// it is spelled. The two halves are kept exactly as the original wrote them,
 /// because a pointer that comes back normalised is not the same bytes -- and
 /// the original compares pointers for equality in places.
-fn pack_ref(segment: u16, offset: u16) -> Option<port::Ref> {
-    (segment != 0 || offset != 0)
-        .then(|| port::Ref::from_raw(u32::from(segment) << 16 | u32::from(offset)))
+fn pack_ref(segment: u16, offset: u16) -> port::Ref {
+    port::Ref::from_raw(u32::from(segment) << 16 | u32::from(offset))
 }
 
 fn split_ref(value: port::Ref) -> (u16, u16) {
     let raw = value.raw();
     ((raw >> 16) as u16, raw as u16)
-}
-
-fn unpack_ref(value: Option<port::Ref>) -> (u16, u16) {
-    value.map(split_ref).unwrap_or((0, 0))
 }
 
 /// The machine as a port sees it: flat addresses, no segments.
@@ -183,17 +178,17 @@ impl port::Machine for PortView<'_> {
         (offset != 0 || segment != 0).then(|| x86::linear(segment, offset))
     }
 
-    fn read_ref(&self, at: u32) -> Option<port::Ref> {
+    fn read_ref(&self, at: u32) -> port::Ref {
         let offset = self.machine.mem.read16(at);
         let segment = self.machine.mem.read16(at + 2);
         pack_ref(segment, offset)
     }
-    fn write_ref(&mut self, at: u32, value: Option<port::Ref>) {
-        let (segment, offset) = unpack_ref(value);
+    fn write_ref(&mut self, at: u32, value: port::Ref) {
+        let (segment, offset) = split_ref(value);
         self.machine.mem.write16(at, offset);
         self.machine.mem.write16(at + 2, segment);
     }
-    fn ref_arg(&self, index: u16) -> Option<port::Ref> {
+    fn ref_arg(&self, index: u16) -> port::Ref {
         pack_ref(self.arg16(index + 1), self.arg16(index))
     }
     fn advance_pointer_arg(&mut self, index: u16, bytes: u32) {
@@ -207,8 +202,8 @@ impl port::Machine for PortView<'_> {
         self.machine.mem.write16(slot, moved);
     }
 
-    fn set_ref_result(&mut self, value: Option<port::Ref>) {
-        let (segment, offset) = unpack_ref(value);
+    fn set_ref_result(&mut self, value: port::Ref) {
+        let (segment, offset) = split_ref(value);
         // The convention returns a far pointer in DX:AX.
         self.machine.cpu.gpr[2] = segment;
         self.machine.cpu.gpr[0] = offset;
@@ -218,13 +213,13 @@ impl port::Machine for PortView<'_> {
         x86::linear(segment, offset)
     }
 
-    fn ref_at(&self, linear: u32) -> Option<port::Ref> {
+    fn ref_at(&self, linear: u32) -> port::Ref {
         // Normalised the way the machine's own pointer arithmetic normalises:
         // as much as possible in the segment, the last four bits in the offset.
         let linear = linear & 0xF_FFFF;
         pack_ref((linear >> 4) as u16, (linear & 0xF) as u16)
     }
-    fn ref_in(&self, segment: Reg, offset: Reg) -> Option<port::Ref> {
+    fn ref_in(&self, segment: Reg, offset: Reg) -> port::Ref {
         pack_ref(
             self.machine.cpu.gpr[gpr_index(segment)],
             self.machine.cpu.gpr[gpr_index(offset)],
