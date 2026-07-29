@@ -493,10 +493,11 @@ pub fn move_to(m: &mut dyn Machine, x: u16, y: u16) {
 /// manages 244 compared calls, and without it 25,811. It breaks the graphics
 /// driver load, and the game never starts.
 ///
-/// The comparison misses it because the bytes it moves live in a heap segment
-/// the shadow snapshot does not cover, so a wrong copy leaves no delta to
-/// disagree about. Until the snapshot reaches that memory, a port of this
-/// cannot be checked, and an unchecked port of it looks exactly like this one.
+/// Why the comparison missed it is unknown. It was once explained here as the
+/// shadow snapshot not covering heap memory; that was wrong -- the comparison
+/// journals every write in the machine, wherever it lands. What is known is that
+/// the single compared call matched along all thirty of its instructions, so
+/// whatever went wrong was not in the writes of that call.
 ///
 /// Original: MAJIK+0x0056F (0810:056F), entered by near call, and pops its own
 /// ten bytes of arguments.

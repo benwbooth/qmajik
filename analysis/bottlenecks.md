@@ -259,3 +259,17 @@ does not read.
 
 The missing fifth call in the broken configuration is a separate matter: that run
 simply ends before the final palette reset.
+
+## Correction: the comparison does not miss heap writes
+
+Four ports were withdrawn on 2026-07-29 for breaking the game while comparing
+clean, and all four were explained by the shadow snapshot only covering the load
+image. **That explanation is false.** `shadow_call` journals writes rather than
+snapshotting a range: `Memory::store` is the single point RAM changes and records
+every write with its address, so the journal covers the whole megabyte.
+
+The claim was repeated many times before `memory.rs` was read. Whatever the four
+have in common, it is not unseen heap writes, and no replacement explanation
+should be adopted without measuring. A concrete starting point: `realign_buffer`
+was compared on exactly one call, matched along all thirty instructions, and the
+session still died -- so the fault was not in that call's writes.
