@@ -1788,4 +1788,22 @@ pub const PORTED: &[PortedFunction] = &[
         returns: Returns::Word,
         pops: 0,
     },
+    PortedFunction {
+        name: "link_new_effect",
+        image_offset: 0x0_66F1,
+        far: true,
+        instruction_cost: 126,
+        run: records::link_new_effect_abi,
+        returns: Returns::Long,
+        pops: 0,
+    },
+    PortedFunction {
+        name: "schedule_event",
+        image_offset: 0x0_68AE,
+        far: true,
+        instruction_cost: 134,
+        run: records::schedule_event_abi,
+        returns: Returns::Word,
+        pops: 0,
+    },
 ];

@@ -1314,3 +1314,84 @@ pub fn run_tag_through_items_abi(m: &mut dyn Machine) {
     }
     m.set_reg(Reg::Ax, answer);
 }
+
+/// Filling in a fresh effect record, reached through the machine.
+const INIT_EFFECT: u32 = 0x0_7AB3;
+
+/// Original: MAJIK+0x066F1 (0C2D:2521), entered by far call, from 25 sites.
+///
+/// Make a new effect, fill it in, and link it at the head of a holder's
+/// effects list. Answers the new record.
+///
+/// The five words after the holder go to the filler untouched -- what they mean
+/// is its business. The linking is the ordinary doubly-linked head insert: the
+/// new record's next is the old head, the old head's previous is the new
+/// record when there was one, and the holder points at the new record.
+pub fn link_new_effect_abi(m: &mut dyn Machine) {
+    let holder = m.ref_arg(0);
+
+    let target = m.ref_at(m.image(TAKE_RECORD));
+    m.call_with(target, &[]);
+    let fresh = m.ref_in(Reg::Dx, Reg::Ax);
+    let raw = fresh.raw();
+    let arguments = [
+        raw as u16,
+        (raw >> 16) as u16,
+        m.arg16(2),
+        m.arg16(3),
+        m.arg16(4),
+        m.arg16(5),
+        m.arg16(6),
+    ];
+    let target = m.ref_at(m.image(INIT_EFFECT));
+    m.call_with(target, &arguments);
+
+    let list = m.bytes_of(holder) + HOLDER_EFFECTS;
+    let head = m.read_ref(list);
+    let at = m.bytes_of(fresh);
+    m.write16(at, head.raw() as u16);
+    m.write16(at + 2, (head.raw() >> 16) as u16);
+    if head.raw() != m.null_ref().raw() {
+        let back = m.bytes_of(head) + RECORD_PREVIOUS;
+        m.write16(back, raw as u16);
+        m.write16(back + 2, (raw >> 16) as u16);
+    }
+    m.write16(list, raw as u16);
+    m.write16(list + 2, (raw >> 16) as u16);
+    m.set_ref_result(fresh);
+}
+
+/// The event queue: a fresh entry, the clock its delay counts from, and the
+/// routine that files it in time order.
+const NEW_EVENT: u32 = 0x0_6979;
+const ENQUEUE_EVENT: u32 = 0x0_6923;
+const GAME_CLOCK: u32 = 0x4_068E;
+
+/// Original: MAJIK+0x068AE (0C2D:26DE), entered by far call, from 21 sites.
+///
+/// Schedule an event: a fresh entry is stamped with the time it falls due --
+/// the game clock plus the caller's delay -- given its kind, three far-pointer
+/// payloads and two bare words, and filed into the queue.
+pub fn schedule_event_abi(m: &mut dyn Machine) {
+    let target = m.ref_at(m.image(NEW_EVENT));
+    m.call_with(target, &[]);
+    let event = m.ref_in(Reg::Dx, Reg::Ax);
+    let at = m.bytes_of(event);
+
+    let due = m.read16(m.image(GAME_CLOCK)).wrapping_add(m.arg16(7));
+    m.write16(at + 0x8, due);
+    m.write16(at + 0xA, m.arg16(0));
+    m.write16(at + 0xC, m.arg16(8));
+    m.write16(at + 0xE, m.arg16(5));
+    m.write16(at + 0x10, m.arg16(6));
+    m.write16(at + 0x12, m.arg16(3));
+    m.write16(at + 0x14, m.arg16(4));
+    m.write16(at + 0x16, m.arg16(1));
+    m.write16(at + 0x18, m.arg16(2));
+    m.write16(at + 0x1A, m.arg16(9));
+
+    let raw = event.raw();
+    let target = m.ref_at(m.image(ENQUEUE_EVENT));
+    m.call_with(target, &[raw as u16, (raw >> 16) as u16]);
+    m.set_reg(Reg::Ax, 0);
+}
