@@ -438,6 +438,31 @@ impl Machine {
         self.set_direct_result(outcome);
     }
 
+    /// The date, as year, month, day and day of the week.
+    pub fn dos_date(&self) -> (u16, u8, u8, u8) {
+        let c = &self.dos.clock;
+        // The weekday the emulated clock's date fell on.
+        (c.year, c.month, c.day, 6)
+    }
+
+    /// The time, to hundredths.
+    pub fn dos_time(&self) -> (u8, u8, u8, u8) {
+        let c = &self.dos.clock;
+        (c.hour, c.minute, c.second, c.hundredths)
+    }
+
+    /// An interrupt vector, as segment and offset.
+    pub fn dos_vector(&self, vector: u8) -> (u16, u16) {
+        let at = vector as u32 * 4;
+        (self.mem.read16(at + 2), self.mem.read16(at))
+    }
+
+    pub fn dos_set_vector(&mut self, vector: u8, segment: u16, offset: u16) {
+        let at = vector as u32 * 4;
+        self.mem.write16(at, offset);
+        self.mem.write16(at + 2, segment);
+    }
+
     pub fn dos_close(&mut self, handle: u16) {
         match self.dos.close(handle) {
             Ok(()) => self.cpu.flags &= !x86::CF,

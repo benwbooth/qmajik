@@ -306,6 +306,20 @@ impl port::Machine for PortView<'_> {
     fn dos_read(&mut self, handle: u16, into: u32, want: u16) {
         self.machine.dos_read(handle, into, want);
     }
+    fn dos_date(&mut self) -> (u16, u8, u8, u8) {
+        self.machine.dos_date()
+    }
+    fn dos_time(&mut self) -> (u8, u8, u8, u8) {
+        self.machine.dos_time()
+    }
+    fn dos_vector(&mut self, vector: u8) -> port::Ref {
+        let (segment, offset) = self.machine.dos_vector(vector);
+        pack_ref(segment, offset)
+    }
+    fn dos_set_vector(&mut self, vector: u8, handler: port::Ref) {
+        let (segment, offset) = split_ref(handler);
+        self.machine.dos_set_vector(vector, segment, offset);
+    }
     fn dos_close(&mut self, handle: u16) {
         self.machine.dos_close(handle);
     }

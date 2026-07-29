@@ -1015,4 +1015,22 @@ pub const PORTED: &[PortedFunction] = &[
         returns: Returns::Regs(&[]),
         pops: 0,
     },
+    PortedFunction {
+        name: "read_date",
+        image_offset: 0x3_ED38,
+        far: true,
+        instruction_cost: 14,
+        run: dos::read_date_abi,
+        returns: Returns::Regs(&[]),
+        pops: 0,
+    },
+    PortedFunction {
+        name: "read_time",
+        image_offset: 0x3_ED55,
+        far: true,
+        instruction_cost: 14,
+        run: dos::read_time_abi,
+        returns: Returns::Regs(&[]),
+        pops: 0,
+    },
 ];

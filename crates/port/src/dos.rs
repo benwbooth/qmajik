@@ -163,3 +163,30 @@ pub fn read_data_file_abi(m: &mut dyn Machine) {
         m.set_reg(Reg::Ax, 0);
     }
 }
+
+/// Original: MAJIK+0x3ED38 (46E3:0008), entered by far call.
+///
+/// Fill in the date: the year in the first word, the month and day packed into
+/// the second.
+///
+/// The day of the week the request also answers is discarded, so a caller
+/// wanting it has to ask again.
+pub fn read_date_abi(m: &mut dyn Machine) {
+    let (year, month, day, _weekday) = m.dos_date();
+    let into = m.ref_arg(0);
+    let at = m.bytes_of(into);
+    m.write16(at, year);
+    m.write16(at + 2, (u16::from(month) << 8) | u16::from(day));
+}
+
+/// Original: MAJIK+0x3ED55 (46E3:0025), entered by far call.
+///
+/// Fill in the time, packed two fields to a word: hours with minutes, seconds
+/// with hundredths.
+pub fn read_time_abi(m: &mut dyn Machine) {
+    let (hour, minute, second, hundredths) = m.dos_time();
+    let into = m.ref_arg(0);
+    let at = m.bytes_of(into);
+    m.write16(at, (u16::from(hour) << 8) | u16::from(minute));
+    m.write16(at + 2, (u16::from(second) << 8) | u16::from(hundredths));
+}

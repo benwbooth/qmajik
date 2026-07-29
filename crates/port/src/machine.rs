@@ -226,6 +226,15 @@ pub trait Machine {
     /// not a failure; the count is what says so.
     fn dos_read(&mut self, handle: u16, into: u32, want: u16);
 
+    /// The date, as year, month, day and day of the week.
+    fn dos_date(&mut self) -> (u16, u8, u8, u8);
+    /// The time, to hundredths.
+    fn dos_time(&mut self) -> (u8, u8, u8, u8);
+    /// The handler an interrupt vectors to.
+    fn dos_vector(&mut self, vector: u8) -> Ref;
+    /// Point an interrupt at a handler.
+    fn dos_set_vector(&mut self, vector: u8, handler: Ref);
+
     /// Close an open handle.
     fn dos_close(&mut self, handle: u16);
 
