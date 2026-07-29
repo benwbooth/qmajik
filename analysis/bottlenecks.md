@@ -273,3 +273,39 @@ have in common, it is not unseen heap writes, and no replacement explanation
 should be adopted without measuring. A concrete starting point: `realign_buffer`
 was compared on exactly one call, matched along all thirty instructions, and the
 session still died -- so the fault was not in that call's writes.
+
+## The help-screen fault, narrowed by bisection
+
+`culprit.rs` halves the port set and keeps whichever half still shows the fault,
+using "how many pixels are lit at the end" as the signal -- the help screen lights
+about 52,500 where the map lights about 53,800, so a bright run is one where help
+was never drawn. It narrowed 167 ports to one in seven steps: **`draw_buffer`**.
+
+But removing `draw_buffer` does not fix it, so at least two ports cause this
+independently and the halving converged on an arbitrary one. Trivial ports do not
+(`long_multiply`, `roll_die`, `compare_bytes` each alone leave help drawn), so it
+is not the hook mechanism as such.
+
+Testing the drawing ports one at a time is more revealing than the bisection was:
+
+| port alone | pixels | |
+|---|---|---|
+| `draw_buffer` | 53761 | help not drawn |
+| `draw_image_run` | 53136 | help not drawn |
+| `draw_glyph_layers` | 3785 | near-blank |
+| `draw_map_square` | 2236 | near-blank |
+| `draw_window_border` | 2236 | near-blank |
+| `set_draw_colour` | 52511 | correct |
+
+Two things fall out. Several drawing ports produce a near-blank screen *alone*
+while working in the full set -- the same 2502-pixel signature seen when
+`draw_string_and_advance` is removed, so that coupling is not special to it. And
+`draw_buffer` is the busiest wrapper in the program at 1,312 calls and **not one of
+them has ever been compared**, because it draws and the screen cannot be rewound
+between the two runs. Its registers and memory are unchecked by construction; the
+only evidence it ever had was that the screen looked right with everything else
+installed.
+
+That is the real gap: the ports that draw are the ports that matter most for
+accuracy and the ones the shadow comparison cannot touch. `culprit.rs` is the
+first tool here that can judge them, because it judges by what ends up on screen.

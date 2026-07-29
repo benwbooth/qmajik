@@ -1199,7 +1199,7 @@ pub const PORTED: &[PortedFunction] = &[
         far: true,
         instruction_cost: 42,
         run: driver::draw_buffer_abi,
-        returns: Returns::Regs(&[]),
+        returns: Returns::Regs(&[Reg::Ax, Reg::Bx, Reg::Cx, Reg::Dx]),
         pops: 0,
     },
     PortedFunction {
