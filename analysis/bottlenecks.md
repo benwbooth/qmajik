@@ -45,3 +45,32 @@ Both are small. Neither was validated here — recorded rather than guessed at,
 because a wrong `vsprintf` would corrupt every string the game prints and the
 shadow comparison cannot see a heap destination (see the `realign_buffer` note
 in `crates/dos/src/shims/turbo_c.rs`).
+
+## `0x3EC82` is `delay()`, and it is not like the others
+
+44 instructions, unblocks 6, and it cannot be ported the way everything else
+has been. It is a **calibrated busy-wait**: on first use it times a BIOS tick at
+`0040:006C`, works out how many iterations make a millisecond, stores that in
+its own code segment at image `0x3EC80`, and thereafter spins that many times
+per millisecond asked for. The spinning is the function. Its only product is
+elapsed time.
+
+Every port so far has been a value or an effect, and the harness gives a ported
+call a fixed `instruction_cost` to charge the virtual clock. That is wrong for
+this one: `delay(500)` and `delay(5)` must charge different amounts, and nothing
+on the trait lets a port say how much time it consumed.
+
+Two consequences:
+
+- **Before this can be ported**, a port needs a way to advance the clock by an
+  amount it computes. Otherwise every delay in the game becomes the same length
+  and the animations, sound effects and blinking tile all drift.
+- **For step 2** (removing the interpreter): this is where the game's timing
+  actually comes from. Right now it works because the interpreter executes the
+  spin at a known instructions-per-tick. With no interpreter there is nothing to
+  spin, and `delay()` has to become a real sleep against a real clock. That is a
+  deliberate change of mechanism, not a translation, and it should be decided
+  before the interpreter is removed rather than discovered afterwards.
+
+Its calibration helper at `0x3ECDD` is a separate entry and also unported, which
+is why `0x3EC82` never appeared on the frontier.
