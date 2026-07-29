@@ -330,3 +330,102 @@ fn call_at(m: &mut dyn Machine, at: u32, arguments: &[u16]) -> u16 {
     let target = m.ref_at(m.image(at));
     m.call_with(target, arguments)
 }
+
+/// How far the flash reaches, and how much of that the effect behind it covers.
+const FLASH_FACES: i16 = 5;
+const FLASH_EXTRA: i16 = 4;
+const INNER_INSET: i16 = 3;
+/// The glyph the flash is drawn with, and the strength the effect carries.
+const FLASH_GLYPH: u16 = 0;
+const EFFECT_STRENGTH: u16 = 8;
+const NO_SOURCE: u16 = 0;
+/// Applying the effect, and the generator the radii come from.
+const APPLY_EFFECT: u32 = 0x0_BA4E;
+const RANDOM: u32 = 0x3_F00E;
+
+/// Original: MAJIK+0x083A2 (0F5E:0EC2), entered by far call.
+///
+/// Blast a circle around a point, and say whether anything solid was inside it.
+///
+/// Two passes over two radii. The first draws every square within the rolled
+/// radius as flash, solid ground included -- unlike the star blast, this one
+/// draws over stone and only notes that it was there. The second rolls a
+/// smaller radius and applies the effect itself, so what is seen is always at
+/// least as wide as what is felt, and usually wider.
+///
+/// Both passes walk one quadrant and mirror it into four, which is what keeps
+/// the circle a circle: the same squared distance decides all four, so no
+/// rounding can make one side a square wider than another. A radius of three or
+/// less leaves nothing for the second pass to roll within, and it falls back to
+/// one rather than dividing by zero.
+///
+/// The two passes do not agree on their bounds: the first includes its radius
+/// and the second stops short of it. That is in the original and not a slip
+/// here -- the comparison would not hold if it were smoothed over.
+pub fn blast_circle_abi(m: &mut dyn Machine) {
+    let row = m.arg16(0) as i16;
+    let column = m.arg16(1) as i16;
+
+    let mut reach = roll_within(m, FLASH_FACES) + FLASH_EXTRA;
+    let mut hit_something = false;
+    for down in 0..=reach {
+        for across in 0..=reach {
+            if down * down + across * across > reach * reach {
+                continue;
+            }
+            for (r, c) in quadrants(row, column, down, across) {
+                if call_at(m, ON_THE_MAP, &[r as u16, c as u16]) == 0 {
+                    continue;
+                }
+                let grid = m.read_ref(m.image(GRID));
+                let cell = m.bytes_of(grid) + u32::from(r as u16) * 0x190 + u32::from(c as u16) * 8;
+                if m.read16(cell + TERRAIN) == SOLID_TERRAIN {
+                    hit_something = true;
+                }
+                call_at(m, DRAW_SQUARE, &[r as u16, c as u16, FLASH_GLYPH]);
+            }
+        }
+    }
+
+    reach = if reach - INNER_INSET > 0 {
+        roll_within(m, reach - INNER_INSET) + 1
+    } else {
+        1
+    };
+    for down in 0..reach {
+        for across in 0..reach {
+            if down * down + across * across > reach * reach {
+                continue;
+            }
+            for (r, c) in quadrants(row, column, down, across) {
+                if call_at(m, ON_THE_MAP, &[r as u16, c as u16]) == 0 {
+                    continue;
+                }
+                call_at(
+                    m,
+                    APPLY_EFFECT,
+                    &[r as u16, c as u16, EFFECT_STRENGTH, NO_SOURCE],
+                );
+            }
+        }
+    }
+    m.set_reg(Reg::Ax, u16::from(hit_something));
+}
+
+/// One offset mirrored into the four quarters, in the order the original takes
+/// them -- which matters, because each one draws.
+fn quadrants(row: i16, column: i16, down: i16, across: i16) -> [(i16, i16); 4] {
+    [
+        (row + down, column + across),
+        (row - down, column + across),
+        (row + down, column - across),
+        (row - down, column - across),
+    ]
+}
+
+/// A roll from the shared generator, folded into a range.
+fn roll_within(m: &mut dyn Machine, faces: i16) -> i16 {
+    let target = m.ref_at(m.image(RANDOM));
+    let drawn = m.call_with(target, &[]) as i16;
+    drawn % faces
+}
