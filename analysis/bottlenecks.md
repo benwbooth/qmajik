@@ -223,3 +223,34 @@ Next, and only this: log every entry to `0x175F` and to whatever makes the fifth
 palette call, with arguments and the surrounding stack, in both configurations,
 and diff the two logs. The missing palette call is one specific call at one
 specific moment; find which one it is before theorising about why.
+
+### The instrumentation found a divergence that was always there
+
+Printing the palette calls instead of counting them, in the healthy
+configuration:
+
+```
+  0  emulated (4096, 0)       ported (4096, 0)
+  1  emulated (4098, 3939)    ported (4098, 3685)   <--
+  2  emulated (4096, 0)       ported (4096, 0)
+  3  emulated (4096, 14592)   ported (4096, 14592)
+  4  emulated (4096, 0)       ported (4096, 0)
+```
+
+**Call 1 has always been wrong**, in every "drift tracks" result reported today.
+`drift` compared how many palette calls each run made and both made five, so it
+said 0.0%. A wrong palette lights exactly the same pixels in the wrong colours,
+so the pixel count cannot see it either.
+
+`drift` now compares the palette call by call and fails on a difference. That
+means the current build no longer has a clean bill of health, which is the point:
+it did not deserve one.
+
+Whether call 1 matters is unknown. 3939 and 3685 differ by 254 and could be a
+value derived from the clock or the generator, in which case it is the same
+cost-averaging the other metrics tolerate -- or it could be a genuinely wrong
+colour. **Do not assume either.** Find what makes call `4098` and read what it
+passes.
+
+The missing fifth call in the broken configuration is a separate matter: that run
+simply ends before the final palette reset.

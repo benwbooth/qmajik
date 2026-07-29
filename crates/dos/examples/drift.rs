@@ -31,6 +31,7 @@ struct Outcome {
     speaker_changes: usize,
     pixels_lit: usize,
     palette_calls: usize,
+    palette: Vec<(u16, u16)>,
 }
 
 fn run(mode: dos::PortMode) -> Outcome {
@@ -80,6 +81,7 @@ fn run(mode: dos::PortMode) -> Outcome {
             .filter(|p| **p != 0)
             .count(),
         palette_calls: machine.palette_calls.len(),
+        palette: machine.palette_calls.clone(),
     }
 }
 
@@ -130,7 +132,24 @@ fn main() {
         println!("{name:<20} {a:>12} {b:>12} {:>8.1}%{flag}", gap * 100.0);
     }
 
-    if worst > TOLERATED {
+    // The counts above can match while the calls themselves differ, and a wrong
+    // palette shows nothing in a pixel count -- the same pixels are lit, just in
+    // the wrong colours. So the palette is compared call by call rather than by
+    // how many there were.
+    let mut palette_differs = false;
+    if emulated.palette != ported.palette {
+        palette_differs = true;
+        println!("\nthe palette was set differently:");
+        let longest = emulated.palette.len().max(ported.palette.len());
+        for i in 0..longest {
+            let a = emulated.palette.get(i);
+            let b = ported.palette.get(i);
+            let flag = if a == b { "" } else { "  <--" };
+            println!("  {i:>3}  emulated {a:?}   ported {b:?}{flag}");
+        }
+    }
+
+    if worst > TOLERATED || palette_differs {
         println!(
             "\nthe ported run diverges from the emulated one by more than \
                   cost-averaging explains"
