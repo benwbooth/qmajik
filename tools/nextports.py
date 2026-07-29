@@ -6,7 +6,7 @@
 import json, re, sys
 
 ported = {int(m.replace("_",""),0) for m in
-          re.findall(r"image_offset: (0x[0-9A-Fa-f_]+)", open("crates/port/src/lib.rs").read())}
+          re.findall(r"image_offset: (0x[0-9A-Fa-f_]+)", open("crates/dos/src/shims/table.rs").read())}
 cg = json.load(open("analysis/callgraph.json"))
 # What the game actually runs. Only these need porting to remove the
 # interpreter; the rest of the binary is code this program links and never

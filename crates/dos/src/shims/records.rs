@@ -883,3 +883,71 @@ pub fn total_effects_abi(m: &mut dyn Machine) {
     }
     m.set_reg(Reg::Ax, total);
 }
+
+/// Where a holder keeps the kind it is an instance of, and the two traits a
+/// kind supplies as single bytes.
+const HOLDER_KIND: u32 = 0x14;
+const KIND_PACE: u32 = 0x19;
+const KIND_STEALTH: u32 = 0x1A;
+/// The effect kinds that modify each of those.
+const EFFECT_PACE: u16 = 0x418;
+const EFFECT_STEALTH: u16 = 0x410;
+/// The hero, as a pointer the game keeps in one place. Traits are floored
+/// differently for whoever this points at.
+const HERO: u32 = 0x4_06B3;
+/// Where the effect totaller sits. Ports reach it the way the original does --
+/// through the machine -- so it does not matter to the caller whether it is
+/// ported yet.
+const TOTAL_EFFECTS: u32 = 0x2_DFF6;
+
+/// Total the effects of one kind on top of a starting value.
+fn total_effects_of(m: &mut dyn Machine, holder: Ref, wanted: u16, from: u16) -> i16 {
+    let target = m.ref_at(m.image(TOTAL_EFFECTS));
+    let raw = holder.raw();
+    m.call_with(target, &[raw as u16, (raw >> 16) as u16, wanted, from]) as i16
+}
+
+/// Read one of the single-byte traits a holder inherits from its kind.
+fn kind_trait(m: &mut dyn Machine, holder: Ref, field: u32) -> u16 {
+    let kind = m.read_ref(m.bytes_of(holder) + HOLDER_KIND);
+    u16::from(m.read8(m.bytes_of(kind) + field))
+}
+
+/// Original: MAJIK+0x2DF97 (33E6:2237), entered by far call, from 41 sites.
+///
+/// How far something moves in a turn: its kind's pace, adjusted by whatever is
+/// affecting it, and never less than 1 -- or less than 2 for the hero, who is
+/// never slowed to a crawl the way anything else can be.
+///
+/// Read as pace because of that floor and because the callers are the movement
+/// paths; the arithmetic is certain, the name is the reading of it.
+pub fn pace_after_effects_abi(m: &mut dyn Machine) {
+    let holder = m.ref_arg(0);
+    let base = kind_trait(m, holder, KIND_PACE);
+    let paced = total_effects_of(m, holder, EFFECT_PACE, base);
+
+    let hero = m.read_ref(m.image(HERO));
+    let answer = if hero == holder && paced < 2 {
+        2
+    } else if paced > 0 {
+        paced
+    } else {
+        1
+    };
+    m.set_reg(Reg::Ax, answer as u16);
+}
+
+/// Original: MAJIK+0x34F95 (3D09:0005), entered by far call, from 3 sites.
+///
+/// How hard something is to notice: its kind's stealth, adjusted by whatever is
+/// affecting it, and floored nowhere -- unlike pace, this one may reach zero.
+///
+/// Read as stealth because its one measured caller takes `100 - answer` as the
+/// chance of a roll succeeding, and only after checking that the two are within
+/// twelve squares of each other on both axes.
+pub fn stealth_after_effects_abi(m: &mut dyn Machine) {
+    let holder = m.ref_arg(0);
+    let base = kind_trait(m, holder, KIND_STEALTH);
+    let hidden = total_effects_of(m, holder, EFFECT_STEALTH, base);
+    m.set_reg(Reg::Ax, hidden as u16);
+}

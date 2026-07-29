@@ -652,3 +652,23 @@ pub fn draw_image_run_abi(m: &mut dyn Machine) {
     }
     m.set_reg(Reg::Ax, 0);
 }
+
+/// Where the graphics driver parks BP across a BIOS call, in its own data.
+const DRIVER_SAVED_BP: u32 = 0x5_33F1;
+
+/// Original: MAJIK+0x4003 (0810:4003), entered by far call.
+///
+/// Ask the BIOS for video, from inside the graphics driver.
+///
+/// The driver saves BP in its own data rather than on the stack, because a BIOS
+/// that clobbers BP would otherwise take the frame with it. Everything else the
+/// convention calls scratch is left as the BIOS returned it -- that is the
+/// point of the wrapper, which passes a request through untouched.
+pub fn driver_bios_video_abi(m: &mut dyn Machine) {
+    let slot = m.image(DRIVER_SAVED_BP);
+    let saved = m.reg(Reg::Bp);
+    m.write16(slot, saved);
+    m.bios_video();
+    let restored = m.read16(slot);
+    m.set_reg(Reg::Bp, restored);
+}
