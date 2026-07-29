@@ -7,6 +7,23 @@
 
 use crate::machine::{signed, Machine, Reg};
 
+/// Where the collected list is written, as a load-image offset, and how wide
+/// one slot is: a reference and a word.
+const COLLECTED: u32 = 0x4_9314;
+const COLLECTED_STRIDE: u32 = 6;
+const COLLECTED_MARK: u32 = 4;
+/// How many will fit. The slot past the last is cleared as a terminator, so the
+/// table must hold one more than this.
+const MOST_COLLECTED: u16 = 20;
+
+/// Where the list to walk hangs off the thing handed in, and the two fields
+/// each record is judged by.
+const HOLDER_LIST: u32 = 8;
+const RECORD_STATUS: u32 = 8;
+const RECORD_QUALITIES: u32 = 0x10;
+/// A record is eligible only with this bit set.
+const STATUS_ELIGIBLE: u16 = 0x8000;
+
 /// Where the tables of records live, as a load-image offset, and the stride of
 /// the table that is indexed by a caller's number.
 const INDEXED_TABLES: u32 = 0x4_4C67;
@@ -255,4 +272,48 @@ pub fn clear_bytes_abi(m: &mut dyn Machine) {
     }
     m.advance_pointer_arg(0, count.max(0) as u32);
     m.set_reg(Reg::Ax, 0);
+}
+
+/// Original: MAJIK+0x11D39 (1758:28B9), entered by far call, 4 times.
+///
+/// Gather the eligible records into a numbered table, and answer how many.
+///
+/// Two tests, and they differ. The status is a single bit -- set or not. The
+/// qualities are a mask and the record must carry *all* of them: the original
+/// ands them together and compares against the request, so a record with some
+/// of the asked-for qualities is refused exactly like one with none.
+///
+/// At most twenty are taken. The slot after the last is cleared, so a reader
+/// can stop at the blank without being told the count -- and that blank is
+/// written even when the table is full, which is why it holds twenty-one.
+pub fn collect_eligible_records_abi(m: &mut dyn Machine) {
+    let holder = m.ref_arg(0);
+    let wanted = m.arg16(2);
+
+    let mut collected: u16 = 0;
+    let mut cursor = m.read_ref(m.bytes_of(holder) + HOLDER_LIST);
+
+    while let Some(record) = cursor.non_null() {
+        if collected >= MOST_COLLECTED {
+            break;
+        }
+        let at = m.bytes_of(record);
+        let eligible = m.read16(at + RECORD_STATUS) & STATUS_ELIGIBLE != 0
+            && m.read16(at + RECORD_QUALITIES) & wanted == wanted;
+
+        if eligible {
+            let slot = m.image(COLLECTED) + u32::from(collected) * COLLECTED_STRIDE;
+            m.write_ref(slot, record);
+            m.write16(slot + COLLECTED_MARK, 0);
+            collected += 1;
+        }
+        cursor = m.read_ref(at + 0);
+    }
+
+    // The blank that ends the table.
+    let slot = m.image(COLLECTED) + u32::from(collected) * COLLECTED_STRIDE;
+    m.write_ref(slot, m.null_ref());
+    m.write16(slot + COLLECTED_MARK, 0);
+
+    m.set_reg(Reg::Ax, collected);
 }

@@ -807,4 +807,13 @@ pub const PORTED: &[PortedFunction] = &[
         returns: Returns::Word,
         pops: 0,
     },
+    PortedFunction {
+        name: "collect_eligible_records",
+        image_offset: 0x1_1D39,
+        far: true,
+        instruction_cost: 231,
+        run: tables::collect_eligible_records_abi,
+        returns: Returns::Word,
+        pops: 0,
+    },
 ];
