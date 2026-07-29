@@ -4,7 +4,7 @@
 //! which is what lets them outlive the interpreter: when the emulated machine
 //! goes away a write is still a write.
 
-use crate::machine::{Flag, Machine, Reg};
+use crate::shims::machine::{Flag, Machine, Reg};
 
 /// Where the runtime keeps the handle it opened, as an offset within whatever
 /// data the caller had addressable. The original does not load a segment of its

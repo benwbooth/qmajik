@@ -10,8 +10,8 @@
 //! record kind is compared against a bare number, and nothing in the code says
 //! what that number stands for.
 
-use crate::machine::{signed, Machine, Ref, Reg};
-use crate::map::{ENTRY_STRIDE, GRID_POINTER, ROW_STRIDE};
+use crate::shims::machine::{signed, Machine, Ref, Reg};
+use crate::shims::map::{ENTRY_STRIDE, GRID_POINTER, ROW_STRIDE};
 
 /// The word in a grid entry naming which record list belongs to it.
 const ENTRY_LIST: u32 = 4;
@@ -193,18 +193,8 @@ pub fn difficulty_at_position_abi(m: &mut dyn Machine) {
     let mut total = contribution_at(m, row, column);
 
     let level = signed(m.read16(m.image(PLAYER_LEVEL)));
-    total = total.wrapping_add(base_difficulty(level));
+    total = total.wrapping_add(port::dice::base_difficulty(level));
     m.set_reg(Reg::Ax, total);
-}
-
-/// The base difficulty for a level, from the original's threshold ladder.
-pub fn base_difficulty(level: i16) -> u16 {
-    match level {
-        ..=6 => 100,
-        7..=11 => 75,
-        12..=16 => 50,
-        _ => 25,
-    }
 }
 
 /// What the records at a position add to its difficulty.
@@ -222,33 +212,6 @@ fn contribution_at(m: &dyn Machine, row: u16, column: u16) -> u16 {
     find_by(m, head, RECORD_KIND, KIND_CONTRIBUTES_TO_DIFFICULTY)
         .map(|record| m.read16(m.bytes_of(record) + RECORD_MAGNITUDE))
         .unwrap_or(0)
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn the_base_falls_as_the_level_rises() {
-        assert_eq!(base_difficulty(1), 100);
-        assert_eq!(base_difficulty(6), 100);
-        // The original tests with jge, so reaching the bound moves to the next
-        // band rather than staying in the current one.
-        assert_eq!(base_difficulty(7), 75);
-        assert_eq!(base_difficulty(11), 75);
-        assert_eq!(base_difficulty(12), 50);
-        assert_eq!(base_difficulty(16), 50);
-        assert_eq!(base_difficulty(17), 25);
-        assert_eq!(base_difficulty(99), 25);
-    }
-
-    #[test]
-    fn a_level_below_the_first_band_still_gets_its_base() {
-        // The comparisons are signed, so a level of zero is in the first band
-        // rather than wrapping into the last.
-        assert_eq!(base_difficulty(0), 100);
-        assert_eq!(base_difficulty(-1), 100);
-    }
 }
 
 /// Original: MAJIK+0x0EE1B (1511:1E0B), entered by far call, 344 times from 7
@@ -603,10 +566,10 @@ const ENTRY_OWNER_LIST: u32 = 0;
 /// have gone back to the free list.
 /// Where a grid entry lives, as a linear address.
 fn entry_at(m: &dyn Machine, row: u16, column: u16) -> Option<u32> {
-    let grid = m.read_pointer(m.image(crate::map::GRID_POINTER))?;
+    let grid = m.read_pointer(m.image(crate::shims::map::GRID_POINTER))?;
     Some(
-        grid + u32::from(row.wrapping_mul(crate::map::ROW_STRIDE))
-            + u32::from(column) * crate::map::ENTRY_STRIDE,
+        grid + u32::from(row.wrapping_mul(crate::shims::map::ROW_STRIDE))
+            + u32::from(column) * crate::shims::map::ENTRY_STRIDE,
     )
 }
 
@@ -661,14 +624,14 @@ pub fn set_position_kind_abi(m: &mut dyn Machine) {
 /// is, not what is standing on it.
 pub fn set_position_kind_directly(m: &mut dyn Machine, row: u16, column: u16, kind: u16) {
     if let Some(entry) = entry_at(m, row, column) {
-        m.write16(entry + crate::map::ENTRY_KIND, kind);
+        m.write16(entry + crate::shims::map::ENTRY_KIND, kind);
     }
 }
 
 /// The kind a grid position currently holds.
 pub fn kind_of_position(m: &dyn Machine, row: u16, column: u16) -> u16 {
     entry_at(m, row, column)
-        .map(|entry| m.read16(entry + crate::map::ENTRY_KIND))
+        .map(|entry| m.read16(entry + crate::shims::map::ENTRY_KIND))
         .unwrap_or(0)
 }
 
@@ -680,7 +643,7 @@ pub fn set_position_kind(m: &mut dyn Machine, row: u16, column: u16, kind: u16) 
         }
         // Re-read: releasing the records may have moved what the entry says.
         if let Some(entry) = entry_at(m, row, column) {
-            m.write16(entry + crate::map::ENTRY_KIND, kind);
+            m.write16(entry + crate::shims::map::ENTRY_KIND, kind);
         }
     }
 }
@@ -712,15 +675,15 @@ pub fn reset_position(m: &mut dyn Machine, row: u16, column: u16) {
             clear_position_records(m, row, column);
         }
         if let Some(entry) = entry_at(m, row, column) {
-            if m.read16(entry + crate::map::ENTRY_KIND) != KIND_MARKED {
-                m.write16(entry + crate::map::ENTRY_KIND, KIND_PLAIN);
+            if m.read16(entry + crate::shims::map::ENTRY_KIND) != KIND_MARKED {
+                m.write16(entry + crate::shims::map::ENTRY_KIND, KIND_PLAIN);
             }
         }
     }
 }
 
 /// The grid's own extent, as this check spells it. Note these are one larger
-/// than the bounds [`crate::map::position_in_bounds`] enforces: that one
+/// than the bounds [`crate::shims::map::position_in_bounds`] enforces: that one
 /// describes where the player may stand, this one where the array reaches.
 const LAST_ROW: i16 = 99;
 const LAST_COLUMN: i16 = 49;
@@ -757,7 +720,7 @@ pub fn position_is_free_abi(m: &mut dyn Machine) {
         let Some(entry) = entry_at(m, row as u16, column as u16) else {
             return false;
         };
-        if KINDS_BLOCKING_PLACEMENT.contains(&m.read16(entry + crate::map::ENTRY_KIND)) {
+        if KINDS_BLOCKING_PLACEMENT.contains(&m.read16(entry + crate::shims::map::ENTRY_KIND)) {
             return false;
         }
         if m.read16(entry + ENTRY_RESERVED) != 0 {
@@ -830,7 +793,7 @@ pub fn position_has_no_blocker_abi(m: &mut dyn Machine) {
         let Some(entry) = entry_at(m, row as u16, column as u16) else {
             return false;
         };
-        if KINDS_BLOCKING_PLACEMENT.contains(&m.read16(entry + crate::map::ENTRY_KIND)) {
+        if KINDS_BLOCKING_PLACEMENT.contains(&m.read16(entry + crate::shims::map::ENTRY_KIND)) {
             return false;
         }
         !blocked_beneath(m, entry)

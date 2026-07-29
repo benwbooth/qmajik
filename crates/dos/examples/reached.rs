@@ -91,7 +91,7 @@ fn main() {
     json.push_str("  ]\n}\n");
     std::fs::write(out.join("reached.json"), json).expect("write reached.json");
 
-    let ported: BTreeSet<u32> = port::PORTED.iter().map(|f| f.image_offset).collect();
+    let ported: BTreeSet<u32> = dos::PORTED.iter().map(|f| f.image_offset).collect();
     let left: Vec<u32> = reached.difference(&ported).copied().collect();
     println!(
         "\nported and reached: {} -- still to port: {}",

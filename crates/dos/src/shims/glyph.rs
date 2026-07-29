@@ -5,10 +5,9 @@
 //! ground itself. Everything above the ground can decline, which is why the
 //! ground is not a case but a fallthrough.
 
-use crate::machine::{Machine, Reg};
-use crate::records::{find_record_by_kind_from, find_record_by_tag_from, RECORD_NEXT};
-use crate::rules::roll_die;
-use crate::turbo_c::draw_random;
+use crate::shims::machine::{Machine, Reg};
+use crate::shims::records::{find_record_by_kind_from, find_record_by_tag_from, RECORD_NEXT};
+use crate::shims::turbo_c::draw_random;
 
 /// The player, as a load-image offset, and the flags that change what is seen.
 const PLAYER: u32 = 0x4_06B3;
@@ -74,7 +73,8 @@ pub fn glyph_at_abi(m: &mut dyn Machine) {
     let player = m.read_ref(m.image(PLAYER));
     if m.read8(m.bytes_of(player) + CREATURE_FLAGS) & FLAG_CONFUSED != 0 {
         let (_, drawn) = draw_random(m);
-        let glyph = roll_die(crate::machine::signed(drawn), CONFUSED_FACES) as u16;
+        let glyph =
+            port::dice::roll_die(crate::shims::machine::signed(drawn), CONFUSED_FACES) as u16;
         m.set_reg(Reg::Ax, glyph.wrapping_add(CONFUSED_BASE));
         return;
     }
@@ -92,7 +92,7 @@ pub fn glyph_at_abi(m: &mut dyn Machine) {
 
 /// The glyph a record lying on the position carries, if any.
 fn from_position(m: &mut dyn Machine, row: u16, column: u16) -> Option<u16> {
-    let head = crate::records::position_record_list(m, row, column)?;
+    let head = crate::shims::records::position_record_list(m, row, column)?;
     let found = find_record_by_tag_from(m, head, GLYPH_TAG)?;
     Some(resolved(m, found))
 }
@@ -104,7 +104,7 @@ fn from_position(m: &mut dyn Machine, row: u16, column: u16) -> Option<u16> {
 /// concealment glyph of zero means "not concealed after all" and the creature
 /// is skipped entirely.
 fn from_creature(m: &mut dyn Machine, row: u16, column: u16) -> Option<u16> {
-    let creature = crate::records::position_creature(m, row, column)?;
+    let creature = crate::shims::records::position_creature(m, row, column)?;
     let at = m.bytes_of(creature);
 
     let mut glyph = 0u16;
@@ -126,7 +126,7 @@ fn from_creature(m: &mut dyn Machine, row: u16, column: u16) -> Option<u16> {
 
 /// The glyph an object on the position carries.
 fn from_objects(m: &mut dyn Machine, row: u16, column: u16) -> Option<u16> {
-    let mut cursor = crate::records::position_object_list(m, row, column)?;
+    let mut cursor = crate::shims::records::position_object_list(m, row, column)?;
     while let Some(object) = cursor.non_null() {
         let at = m.bytes_of(object);
         let unseen = m.read16(at + RECORD_QUALITIES) & QUALITY_UNSEEN != 0;
@@ -152,14 +152,14 @@ fn from_objects(m: &mut dyn Machine, row: u16, column: u16) -> Option<u16> {
 
 /// The ground itself, indexed by the position's kind.
 fn from_ground(m: &mut dyn Machine, row: u16, column: u16) -> u16 {
-    let kind = crate::records::kind_of_position(m, row, column);
+    let kind = crate::shims::records::kind_of_position(m, row, column);
     let at = m.image(GROUND_GLYPHS) + u32::from(kind) * GROUND_STRIDE;
     u16::from(m.read8(at))
 }
 
 /// What a found record answers with: its own glyph, or the shared fallback when
 /// it carries the deferred marker.
-fn resolved(m: &dyn Machine, found: crate::machine::Ref) -> u16 {
+fn resolved(m: &dyn Machine, found: crate::shims::machine::Ref) -> u16 {
     let glyph = m.read16(m.bytes_of(found) + RECORD_GLYPH);
     if glyph == GLYPH_DEFERRED {
         u16::from(m.read8(m.image(DEFERRED_GLYPH)))

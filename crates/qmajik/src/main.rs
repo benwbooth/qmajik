@@ -78,7 +78,7 @@ fn main() {
     };
 
     println!("ported functions: {:?} mode", machine.port_mode);
-    for function in port::PORTED {
+    for function in dos::PORTED {
         println!(
             "  {} <- MAJIK+{:#07X}",
             function.name, function.image_offset

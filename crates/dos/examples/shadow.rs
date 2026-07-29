@@ -48,7 +48,7 @@ fn main() {
     let mut machine = dos::Machine::boot(&exe, root).expect("load MAJIK.EXE");
 
     println!("hooks installed:");
-    for function in port::PORTED {
+    for function in dos::PORTED {
         println!(
             "  {:<16} MAJIK+{:#07X} -> {:05X}  ({})",
             function.name,
@@ -148,7 +148,7 @@ fn main() {
     );
     let mut miscosted = Vec::new();
     for (name, count) in &checked {
-        let declared = port::PORTED
+        let declared = dos::PORTED
             .iter()
             .find(|f| f.name == *name)
             .map(|f| f.instruction_cost)
@@ -179,7 +179,7 @@ fn main() {
     let sizes = static_sizes();
     println!("\nhow much of each original the checked calls covered:");
     let mut thin = Vec::new();
-    for function in port::PORTED {
+    for function in dos::PORTED {
         let Some(seen) = covered.get(function.name) else {
             continue;
         };

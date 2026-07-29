@@ -12,7 +12,7 @@
 //! the game actually does, not on inputs invented for a test.
 
 use crate::machine::{Machine, PSP_SEGMENT};
-use port::{Flag, PortedFunction, Reg, Returns};
+use crate::shims::{Flag, Machine as PortMachine, PortedFunction, Ref, Reg, Returns};
 
 /// The load image starts one paragraph block past the PSP.
 pub const IMAGE_SEGMENT: u16 = PSP_SEGMENT + 0x10;
@@ -131,11 +131,11 @@ fn reg_name(r: Reg) -> &'static str {
 /// it is spelled. The two halves are kept exactly as the original wrote them,
 /// because a pointer that comes back normalised is not the same bytes -- and
 /// the original compares pointers for equality in places.
-fn pack_ref(segment: u16, offset: u16) -> port::Ref {
-    port::Ref::from_raw(u32::from(segment) << 16 | u32::from(offset))
+fn pack_ref(segment: u16, offset: u16) -> Ref {
+    Ref::from_raw(u32::from(segment) << 16 | u32::from(offset))
 }
 
-fn split_ref(value: port::Ref) -> (u16, u16) {
+fn split_ref(value: Ref) -> (u16, u16) {
     let raw = value.raw();
     ((raw >> 16) as u16, raw as u16)
 }
@@ -154,7 +154,7 @@ struct PortView<'a> {
     far: bool,
 }
 
-impl port::Machine for PortView<'_> {
+impl PortMachine for PortView<'_> {
     fn reg(&self, r: Reg) -> u16 {
         self.machine.cpu.gpr[gpr_index(r)]
     }
@@ -215,17 +215,17 @@ impl port::Machine for PortView<'_> {
         (offset != 0 || segment != 0).then(|| x86::linear(segment, offset))
     }
 
-    fn read_ref(&self, at: u32) -> port::Ref {
+    fn read_ref(&self, at: u32) -> Ref {
         let offset = self.machine.mem.read16(at);
         let segment = self.machine.mem.read16(at + 2);
         pack_ref(segment, offset)
     }
-    fn write_ref(&mut self, at: u32, value: port::Ref) {
+    fn write_ref(&mut self, at: u32, value: Ref) {
         let (segment, offset) = split_ref(value);
         self.machine.mem.write16(at, offset);
         self.machine.mem.write16(at + 2, segment);
     }
-    fn ref_arg(&self, index: u16) -> port::Ref {
+    fn ref_arg(&self, index: u16) -> Ref {
         pack_ref(self.arg16(index + 1), self.arg16(index))
     }
     fn write_arg16(&mut self, index: u16, value: u16) {
@@ -235,7 +235,7 @@ impl port::Machine for PortView<'_> {
         self.machine.mem.write16(slot, value);
     }
 
-    fn write_ref_arg(&mut self, index: u16, value: port::Ref) {
+    fn write_ref_arg(&mut self, index: u16, value: Ref) {
         let (segment, offset) = split_ref(value);
         let stacked = if self.far { 4 } else { 2 };
         let at = self.machine.cpu.gpr[4].wrapping_add(stacked + index * 2);
@@ -255,33 +255,33 @@ impl port::Machine for PortView<'_> {
         self.machine.mem.write16(slot, moved);
     }
 
-    fn set_ref_result(&mut self, value: port::Ref) {
+    fn set_ref_result(&mut self, value: Ref) {
         let (segment, offset) = split_ref(value);
         // The convention returns a far pointer in DX:AX.
         self.machine.cpu.gpr[2] = segment;
         self.machine.cpu.gpr[0] = offset;
     }
-    fn bytes_of(&self, value: port::Ref) -> u32 {
+    fn bytes_of(&self, value: Ref) -> u32 {
         let (segment, offset) = split_ref(value);
         x86::linear(segment, offset)
     }
 
-    fn ref_at(&self, linear: u32) -> port::Ref {
+    fn ref_at(&self, linear: u32) -> Ref {
         // Normalised the way the machine's own pointer arithmetic normalises:
         // as much as possible in the segment, the last four bits in the offset.
         let linear = linear & 0xF_FFFF;
         pack_ref((linear >> 4) as u16, (linear & 0xF) as u16)
     }
-    fn ref_plus(&self, base: port::Ref, bytes: u16) -> port::Ref {
+    fn ref_plus(&self, base: Ref, bytes: u16) -> Ref {
         let (segment, offset) = split_ref(base);
         pack_ref(segment, offset.wrapping_add(bytes))
     }
-    fn ref_within(&self, block: u32, offset: u16) -> port::Ref {
+    fn ref_within(&self, block: u32, offset: u16) -> Ref {
         // The block's image offset names a paragraph boundary; the segment that
         // starts there is what the original loads.
         pack_ref(IMAGE_SEGMENT.wrapping_add((block >> 4) as u16), offset)
     }
-    fn ref_in(&self, segment: Reg, offset: Reg) -> port::Ref {
+    fn ref_in(&self, segment: Reg, offset: Reg) -> Ref {
         pack_ref(
             self.machine.cpu.gpr[gpr_index(segment)],
             self.machine.cpu.gpr[gpr_index(offset)],
@@ -302,7 +302,7 @@ impl port::Machine for PortView<'_> {
         self.waiting = key.is_none();
         key
     }
-    fn call_through(&mut self, target: port::Ref, data: port::Ref) {
+    fn call_through(&mut self, target: Ref, data: Ref) {
         let (segment, offset) = split_ref(target);
         let (data_segment, _) = split_ref(data);
         // The caller's own data block is put back afterwards. The wrappers all
@@ -313,15 +313,15 @@ impl port::Machine for PortView<'_> {
         self.machine.call_far(segment, offset);
         self.machine.cpu.seg[3] = restore;
     }
-    fn set_buffer(&mut self, value: port::Ref) {
+    fn set_buffer(&mut self, value: Ref) {
         let (segment, offset) = split_ref(value);
         self.machine.cpu.seg[0] = segment;
         self.machine.cpu.gpr[3] = offset;
     }
-    fn buffer(&self) -> port::Ref {
+    fn buffer(&self) -> Ref {
         pack_ref(self.machine.cpu.seg[0], self.machine.cpu.gpr[3])
     }
-    fn block_at(&self, at: u32) -> port::Ref {
+    fn block_at(&self, at: u32) -> Ref {
         pack_ref(self.machine.mem.read16(at), 0)
     }
     fn segment_arg_base(&self, index: u16) -> u32 {
@@ -358,11 +358,11 @@ impl port::Machine for PortView<'_> {
     fn dos_time(&mut self) -> (u8, u8, u8, u8) {
         self.machine.dos_time()
     }
-    fn dos_vector(&mut self, vector: u8) -> port::Ref {
+    fn dos_vector(&mut self, vector: u8) -> Ref {
         let (segment, offset) = self.machine.dos_vector(vector);
         pack_ref(segment, offset)
     }
-    fn dos_set_vector(&mut self, vector: u8, handler: port::Ref) {
+    fn dos_set_vector(&mut self, vector: u8, handler: Ref) {
         let (segment, offset) = split_ref(handler);
         self.machine.dos_set_vector(vector, segment, offset);
     }
@@ -393,7 +393,7 @@ impl Machine {
     /// instruction pointer.
     pub fn hook_here(&self) -> Option<Hook> {
         let at = x86::linear(self.cpu.seg[1], self.cpu.ip);
-        port::PORTED
+        crate::shims::PORTED
             .iter()
             .find(|f| entry_linear(f) == at)
             .filter(|f| match &self.port_filter {

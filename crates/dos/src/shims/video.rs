@@ -1,6 +1,6 @@
 //! Video-mode detection in the program's own startup.
 
-use crate::machine::{Flag, Machine, Reg};
+use crate::shims::machine::{Flag, Machine, Reg};
 
 /// Original: MAJIK+0x023C1 (0810:23C1), entered by near call, 2 instructions.
 ///
@@ -27,33 +27,13 @@ pub fn clear_low_byte_and_carry_abi(m: &mut dyn Machine) {
 /// it means following the complement as well as the compares. Carry ends up set
 /// for a mode below two or in the range six to seven, which is the set of modes
 /// the caller treats differently.
-pub fn classify_video_mode(mode: u8) -> bool {
-    mode < 2 || (6..8).contains(&mode)
-}
 
 pub fn classify_video_mode_abi(m: &mut dyn Machine) {
     let mode = m.reg(Reg::Cx) as u8;
-    m.set_flag(Flag::Carry, classify_video_mode(mode));
+    m.set_flag(Flag::Carry, port::display::classify_video_mode(mode));
     // The last comparison the original reaches is against eight, and only the
     // branch that gets there leaves a meaningful zero flag.
     m.set_flag(Flag::Zero, mode == 8);
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn carry_marks_modes_below_two_and_six_to_seven() {
-        assert!(classify_video_mode(0));
-        assert!(classify_video_mode(1));
-        assert!(!classify_video_mode(2));
-        assert!(!classify_video_mode(5));
-        assert!(classify_video_mode(6));
-        assert!(classify_video_mode(7));
-        assert!(!classify_video_mode(8));
-        assert!(!classify_video_mode(19));
-    }
 }
 
 /// Original: MAJIK+0x04003 (0810:4003).
@@ -183,7 +163,7 @@ pub fn classify_adapter_abi(m: &mut dyn Machine) {
         m.write8(base + ADAPTER_KIND, KIND_MONOCHROME);
         return;
     }
-    if classify_video_mode(m.reg(Reg::Cx) as u8) || m.reg(Reg::Bx) as u8 == 0 {
+    if port::display::classify_video_mode(m.reg(Reg::Cx) as u8) || m.reg(Reg::Bx) as u8 == 0 {
         return;
     }
     m.write8(base + ADAPTER_KIND, KIND_INTERMEDIATE);

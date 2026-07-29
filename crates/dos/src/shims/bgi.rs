@@ -9,7 +9,7 @@
 //! fixed offsets. The offsets are named here from what the code does with
 //! them; where a name is a guess rather than a deduction, it says so.
 
-use crate::machine::{signed, Flag, Machine, Reg};
+use crate::shims::machine::{signed, Flag, Machine, Reg};
 
 /// Viewport origin, added to a coordinate to place it on the screen.
 const VIEWPORT_LEFT: u32 = 0x84;
@@ -95,48 +95,17 @@ pub fn offset_by_viewport_abi(m: &mut dyn Machine) {
     m.set_reg(Reg::Bx, y);
 }
 
-/// Original: MAJIK+0x037AD (0A55:135D), entered by near call, 14 instructions,
-/// 335 times from 2 sites.
-///
-/// Whether a point is inside the clipping rectangle, answered in carry.
-///
-/// The original mixes signed and unsigned comparisons, and the mixture is not
-/// an accident to be tidied away: the two upper bounds are tested with `ja`
-/// and the two lower bounds with `jl`. A coordinate above the right edge is
-/// therefore rejected as a large unsigned number, while a negative coordinate
-/// is rejected as a small signed one -- so a point at x = -1 is outside by the
-/// left test, not accidentally inside by the right one.
-pub fn clip_point_visible(x: u16, y: u16, clip: ClipRectangle, clipping_off: bool) -> bool {
-    if clipping_off {
-        return true;
-    }
-    if x > clip.right || y > clip.bottom {
-        return false;
-    }
-    if signed(x) < signed(clip.left) || signed(y) < signed(clip.top) {
-        return false;
-    }
-    true
-}
-
 /// The clipping rectangle, as the two comparisons need it.
-#[derive(Clone, Copy, Debug)]
-pub struct ClipRectangle {
-    pub left: u16,
-    pub top: u16,
-    pub right: u16,
-    pub bottom: u16,
-}
 
 pub fn clip_point_visible_abi(m: &mut dyn Machine) {
     let base = m.data();
-    let clip = ClipRectangle {
+    let clip = port::display::ClipRectangle {
         left: m.read16(base + CLIP_LEFT),
         top: m.read16(base + CLIP_TOP),
         right: m.read16(base + CLIP_RIGHT),
         bottom: m.read16(base + CLIP_BOTTOM),
     };
-    let visible = clip_point_visible(
+    let visible = port::display::clip_point_visible(
         m.reg(Reg::Ax),
         m.reg(Reg::Bx),
         clip,
@@ -207,41 +176,6 @@ pub fn text_horizontal_offset_abi(m: &mut dyn Machine) {
     };
     m.set_reg(Reg::Ax, shift);
     m.set_reg(Reg::Bx, m.reg(Reg::Bx).wrapping_sub(shift));
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    const CLIP: ClipRectangle = ClipRectangle {
-        left: 0,
-        top: 0,
-        right: 639,
-        bottom: 479,
-    };
-
-    #[test]
-    fn points_inside_the_rectangle_are_visible() {
-        assert!(clip_point_visible(0, 0, CLIP, false));
-        assert!(clip_point_visible(639, 479, CLIP, false));
-        assert!(!clip_point_visible(640, 0, CLIP, false));
-        assert!(!clip_point_visible(0, 480, CLIP, false));
-    }
-
-    #[test]
-    fn negative_coordinates_fail_the_signed_lower_bound() {
-        // The upper bounds are unsigned, so 0xFFFF passes `x > right` only
-        // because it does not -- it is caught by the signed lower bound
-        // instead. Getting this backwards would let points off the left edge
-        // draw at the far right.
-        assert!(!clip_point_visible(0xFFFF, 10, CLIP, false));
-        assert!(!clip_point_visible(10, 0xFFFF, CLIP, false));
-    }
-
-    #[test]
-    fn clipping_disabled_admits_everything() {
-        assert!(clip_point_visible(0xFFFF, 0xFFFF, CLIP, true));
-    }
 }
 
 /// Original: MAJIK+0x024F7 (0A55:00A7), entered by near call, 1 instruction,

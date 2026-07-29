@@ -8,7 +8,7 @@
 //!
 //! That is why they are a table here rather than thirty functions.
 
-use crate::machine::{Machine, Reg};
+use crate::shims::machine::{Machine, Reg};
 
 /// Where the driver's data block number is kept, as a load-image offset, and
 /// where the dispatch pointer sits within that block.

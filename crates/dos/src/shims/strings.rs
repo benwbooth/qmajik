@@ -4,7 +4,7 @@
 //! register, so every one leaves its arguments advanced to wherever it stopped.
 //! That is visible to the caller, so the ports reproduce it.
 
-use crate::machine::{Machine, Reg};
+use crate::shims::machine::{Machine, Reg};
 
 /// How many bytes until the terminator.
 fn length(m: &dyn Machine, at: u32) -> u32 {

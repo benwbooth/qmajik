@@ -42,7 +42,7 @@ fn main() {
         "  {:<20} {:>12} {:>14}",
         "function", "calls", "instructions"
     );
-    for function in port::PORTED {
+    for function in dos::PORTED {
         let calls = machine
             .ported_calls
             .get(function.name)
@@ -95,8 +95,8 @@ fn main() {
     if let Some(discovered) = discovered {
         println!(
             "static coverage:  {} of {discovered} discovered functions ported ({:.2}%)",
-            port::PORTED.len(),
-            100.0 * port::PORTED.len() as f64 / discovered as f64
+            dos::PORTED.len(),
+            100.0 * dos::PORTED.len() as f64 / discovered as f64
         );
     }
 }

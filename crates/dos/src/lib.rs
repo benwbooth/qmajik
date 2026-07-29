@@ -15,6 +15,7 @@
 pub mod mz;
 
 pub mod golden;
+pub mod shims;
 pub use mz::{load, LoadedImage, MzError, MzHeader};
 
 pub mod dosapi;
@@ -25,3 +26,4 @@ pub mod rom_font;
 
 pub use machine::{Machine, PortLog, PortMode, Stop, INSTRUCTIONS_PER_TICK};
 pub use memory::Memory;
+pub use shims::{PortedFunction, Returns, PORTED};

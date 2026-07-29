@@ -9,7 +9,7 @@
 //! things in the binary, which makes them the right place to prove the
 //! porting mechanism before anything subtle depends on it.
 
-use crate::machine::{Flag, Machine, Reg};
+use crate::shims::machine::{Flag, Machine, Reg};
 
 /// Original: MAJIK+0x03F66, entered by far call, 14,854 times from 5 sites in
 /// a short session.
@@ -19,15 +19,12 @@ use crate::machine::{Flag, Machine, Reg};
 /// because an 8086 has no wider multiply: the two cross terms only contribute
 /// to the upper half, so their own upper halves are discarded and the whole
 /// thing is a truncating 32-bit multiply.
-pub fn long_multiply(a: u32, b: u32) -> u32 {
-    a.wrapping_mul(b)
-}
 
 /// The original takes one operand in DX:AX and the other in CX:BX.
 pub fn long_multiply_abi(m: &mut dyn Machine) {
     let a = (u32::from(m.reg(Reg::Dx)) << 16) | u32::from(m.reg(Reg::Ax));
     let b = (u32::from(m.reg(Reg::Cx)) << 16) | u32::from(m.reg(Reg::Bx));
-    let result = long_multiply(a, b);
+    let result = port::runtime::long_multiply(a, b);
     m.set_reg(Reg::Ax, result as u16);
     m.set_reg(Reg::Dx, (result >> 16) as u16);
 }
@@ -91,12 +88,6 @@ const RANDOM_INCREMENT: u32 = 1;
 ///
 /// Returns the new seed alongside the value, so the caller decides where the
 /// seed lives rather than this function reaching for it.
-pub fn next_random(seed: u32) -> (u32, u16) {
-    let seed = seed
-        .wrapping_mul(RANDOM_MULTIPLIER)
-        .wrapping_add(RANDOM_INCREMENT);
-    (seed, ((seed >> 16) & 0x7FFF) as u16)
-}
 
 /// Advance the stored seed and hand back the next value.
 ///
@@ -107,7 +98,7 @@ pub fn next_random(seed: u32) -> (u32, u16) {
 pub fn draw_random(m: &mut dyn Machine) -> (u32, u16) {
     let at = m.image(RANDOM_SEED);
     let seed = u32::from(m.read16(at)) | (u32::from(m.read16(at + 2)) << 16);
-    let (next, value) = next_random(seed);
+    let (next, value) = port::runtime::next_random(seed);
     m.write16(at, next as u16);
     m.write16(at + 2, (next >> 16) as u16);
     (next, value)
@@ -117,45 +108,6 @@ pub fn next_random_abi(m: &mut dyn Machine) {
     let (next, value) = draw_random(m);
     m.set_reg(Reg::Ax, value);
     m.set_reg(Reg::Dx, (next >> 16) as u16);
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn multiply_truncates_to_32_bits() {
-        assert_eq!(long_multiply(0x0001_0000, 0x0001_0000), 0);
-        assert_eq!(long_multiply(0xFFFF_FFFF, 2), 0xFFFF_FFFE);
-        // The full product is 0x69_B3A2_0000, so everything above 32 bits is
-        // dropped -- which is the behaviour the original's discarded partial
-        // products give.
-        assert_eq!(long_multiply(0x0000_4E35, 0x015A_0000), 0xB3A2_0000);
-    }
-
-    #[test]
-    fn random_stays_inside_the_documented_range() {
-        let mut seed = 1u32;
-        for _ in 0..10_000 {
-            let (next, value) = next_random(seed);
-            assert!(value <= 32_767);
-            seed = next;
-        }
-    }
-
-    #[test]
-    fn random_matches_the_published_borland_sequence() {
-        // Seeding with 1 is the documented default, and these are the first
-        // values Borland's generator produces from it.
-        let mut seed = 1u32;
-        let mut got = Vec::new();
-        for _ in 0..5 {
-            let (next, value) = next_random(seed);
-            seed = next;
-            got.push(value);
-        }
-        assert_eq!(got, vec![346, 130, 10982, 1090, 11656]);
-    }
 }
 
 /// Original: MAJIK+0x3EFF6 (470F:0006), entered by far call, 12 instructions.
@@ -234,23 +186,8 @@ pub fn long_remainder_abi(m: &mut dyn Machine) {
     // Dividing by zero traps on the hardware, and overflowing the one case that
     // has no positive counterpart traps too. Neither has occurred in any run;
     // leaving the result at zero is at least defined.
-    let remainder = if divisor == 0 {
-        0
-    } else {
-        dividend.wrapping_rem(divisor)
-    };
+    let remainder = port::runtime::long_remainder(dividend, divisor);
     set_long(m, remainder as u32);
-}
-
-#[cfg(test)]
-mod remainder_tests {
-    #[test]
-    fn the_remainder_follows_the_dividend_not_the_divisor() {
-        // This is the rule the original spends four instructions preserving.
-        assert_eq!((-7i32).wrapping_rem(3), -1);
-        assert_eq!(7i32.wrapping_rem(-3), 1);
-        assert_eq!((-7i32).wrapping_rem(-3), -1);
-    }
 }
 
 /// Move a pointer by a signed distance, as the two helpers below both do.

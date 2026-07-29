@@ -5,7 +5,7 @@
 //! pointer along by adding to its offset half; here the walk is an index, which
 //! is the same arithmetic without the pointer.
 
-use crate::machine::{signed, Machine, Reg};
+use crate::shims::machine::{signed, Machine, Reg};
 
 /// Where the collected list is written, as a load-image offset, and how wide
 /// one slot is: a reference and a word.

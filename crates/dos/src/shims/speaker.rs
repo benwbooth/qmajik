@@ -5,7 +5,7 @@
 //! keyboard controller's port B gate its output. There is no other way to make
 //! a sound on this machine, so these ports are the whole interface.
 
-use crate::machine::{Machine, Reg};
+use crate::shims::machine::{Machine, Reg};
 
 /// Timer channel two's data port, and the command port that configures it.
 const TIMER_CHANNEL_2: u16 = 0x42;
@@ -99,7 +99,7 @@ pub fn play_warble_abi(m: &mut dyn Machine) {
         if tick == 0 || length / tick <= step {
             break;
         }
-        let (_, drawn) = crate::turbo_c::draw_random(m);
+        let (_, drawn) = crate::shims::turbo_c::draw_random(m);
         let pitch = (drawn % spread.max(1))
             .wrapping_add(base)
             .wrapping_sub(spread >> 1);

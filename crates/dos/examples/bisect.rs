@@ -45,7 +45,7 @@ fn main() {
     let (baseline, note) = run(Some("nothing is named this"));
     println!("fully emulated: {baseline} instructions -- {note}\n");
 
-    for function in port::PORTED {
+    for function in dos::PORTED {
         let (instructions, note) = run(Some(function.name));
         let ratio = instructions as f64 / baseline as f64;
         let verdict = if ratio > 0.9 { "ok" } else { "SHORT" };

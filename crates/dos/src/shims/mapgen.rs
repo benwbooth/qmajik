@@ -1,10 +1,8 @@
 //! Carving the dungeon.
 
-use crate::machine::{signed, Machine, Reg};
-use crate::map::position_in_bounds;
-use crate::records::{kind_of_position, reset_position, set_position_kind};
-use crate::rules::roll_die;
-use crate::turbo_c::draw_random;
+use crate::shims::machine::{signed, Machine, Reg};
+use crate::shims::records::{kind_of_position, reset_position, set_position_kind};
+use crate::shims::turbo_c::draw_random;
 
 /// How far a room may reach beyond its centre before shrinking, and the fixed
 /// margin added to it. The original spells both as bare numbers.
@@ -57,7 +55,7 @@ pub fn carve_room_abi(m: &mut dyn Machine) {
     let mut found_occupied = false;
     for r in top..=bottom {
         for c in left..=right {
-            if !position_in_bounds(r, c) {
+            if !port::map::position_in_bounds(r, c) {
                 continue;
             }
             // Every in-bounds position is reset. The kind decides only whether
@@ -89,7 +87,7 @@ pub fn carve_room_abi(m: &mut dyn Machine) {
 
     for r in top..=bottom {
         for c in left..=right {
-            if position_in_bounds(r, c) {
+            if port::map::position_in_bounds(r, c) {
                 set_position_kind(m, r as u16, c as u16, KIND_CARVED);
             }
         }
@@ -110,7 +108,7 @@ fn roll(m: &mut dyn Machine, faces: i16) -> i16 {
         return 1;
     }
     let (_, drawn) = draw_random(m);
-    roll_die(signed(drawn), faces)
+    port::dice::roll_die(signed(drawn), faces)
 }
 
 /// Original: MAJIK+0x08BCA (0F5E:16EA), entered by far call, 11 times from 2
@@ -181,7 +179,7 @@ pub fn dig_corridor_abi(m: &mut dyn Machine) {
 
         row = step(m, ROW_STEPS, direction).wrapping_add(row);
         column = step(m, COLUMN_STEPS, direction).wrapping_add(column);
-        if !position_in_bounds(row, column) {
+        if !port::map::position_in_bounds(row, column) {
             break;
         }
         segment += 1;
@@ -198,7 +196,7 @@ pub fn dig_corridor_abi(m: &mut dyn Machine) {
 /// An out-of-bounds position is neither: nothing is reset and nothing is
 /// reported, which is how a corridor runs off the edge without consequence.
 fn clear_or_note(m: &mut dyn Machine, row: i16, column: i16) -> bool {
-    if !position_in_bounds(row, column) {
+    if !port::map::position_in_bounds(row, column) {
         return false;
     }
     if kind_of_position(m, row as u16, column as u16) == KIND_OCCUPIED {

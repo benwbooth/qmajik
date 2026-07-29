@@ -92,8 +92,8 @@ fn every_ported_function_is_reachable_in_the_loaded_image() {
     let exe = std::fs::read(root.join("MAJIK.EXE")).expect("read MAJIK.EXE");
     let loaded = dos::load(&exe, dos::hooks::IMAGE_SEGMENT).expect("load");
 
-    assert!(!port::PORTED.is_empty(), "nothing is ported");
-    for function in port::PORTED {
+    assert!(!dos::PORTED.is_empty(), "nothing is ported");
+    for function in dos::PORTED {
         assert!(
             (function.image_offset as usize) < loaded.image.len(),
             "{} points outside the load image at {:#07X}",
