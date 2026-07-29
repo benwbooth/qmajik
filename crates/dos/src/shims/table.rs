@@ -1779,4 +1779,13 @@ pub const PORTED: &[PortedFunction] = &[
         returns: Returns::Word,
         pops: 0,
     },
+    PortedFunction {
+        name: "run_tag_through_items",
+        image_offset: 0x0_73F3,
+        far: true,
+        instruction_cost: 238,
+        run: records::run_tag_through_items_abi,
+        returns: Returns::Word,
+        pops: 0,
+    },
 ];

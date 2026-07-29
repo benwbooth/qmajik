@@ -1258,3 +1258,59 @@ pub fn any_effect_handles_abi(m: &mut dyn Machine) {
     }
     m.set_reg(Reg::Ax, 0);
 }
+
+/// An item's own flags word and where its effects chain hangs.
+const ITEM_FLAGS: u32 = 0x10;
+const ITEM_EFFECTS: u32 = 0x14;
+/// The descriptor flag that stops a tag propagating past the first item.
+const EFFECTS_STOP_HERE: u16 = 0x8000;
+/// The chain dispatcher this leans on.
+const ANY_EFFECT_HANDLES: u32 = 0x0_7321;
+
+/// Original: MAJIK+0x073F3 (0C2D:3223), entered by far call, from 12 sites.
+///
+/// Run one tag's handlers over an item and along its linked successors, and
+/// answer what the *last* dispatch answered -- the results are not gathered,
+/// each overwrites the one before.
+///
+/// Each item contributes the chain hanging off it, dispatched with the item
+/// itself as the handlers' argument. The walk carries on only while the item's
+/// flags have bit one set and are not exactly 0x80, and not at all past the
+/// first item when its descriptor says effects stop here -- a gate read once,
+/// from the first item, whatever the walk moves on to.
+pub fn run_tag_through_items_abi(m: &mut dyn Machine) {
+    let mut item = m.ref_arg(0);
+    let tag = m.arg16(2);
+    if item.raw() == m.null_ref().raw() {
+        return m.set_reg(Reg::Ax, 0);
+    }
+    let descriptor = item_descriptor(m, item);
+    let stops_here = m.read16(m.bytes_of(descriptor) + DESCRIPTOR_FLAGS) & EFFECTS_STOP_HERE != 0;
+
+    let mut answer;
+    loop {
+        let at = m.bytes_of(item);
+        let chain = m.read_ref(at + ITEM_EFFECTS).raw();
+        let owner = item.raw();
+        let target = m.ref_at(m.image(ANY_EFFECT_HANDLES));
+        answer = m.call_with(
+            target,
+            &[
+                chain as u16,
+                (chain >> 16) as u16,
+                tag,
+                owner as u16,
+                (owner >> 16) as u16,
+            ],
+        );
+        let flags = m.read16(at + ITEM_FLAGS);
+        if flags == NEVER_ENTERED || stops_here || flags & SKIPPED_IN_SCAN == 0 {
+            break;
+        }
+        item = m.read_ref(at);
+        if item.raw() == m.null_ref().raw() {
+            break;
+        }
+    }
+    m.set_reg(Reg::Ax, answer);
+}
