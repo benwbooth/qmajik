@@ -2259,6 +2259,36 @@ pub const PORTED: &[PortedFunction] = &[
         pops: 0,
     },
     PortedFunction {
+        name: "spawn_level_creatures",
+        image_offset: 0x0_FD1E,
+        far: true,
+        // Multi-path; every path declares its exact price with set_cost.
+        instruction_cost: 1000,
+        run: records::spawn_level_creatures_abi,
+        returns: Returns::Word,
+        pops: 0,
+    },
+    PortedFunction {
+        name: "wipe_view_columns",
+        image_offset: 0x1_293A,
+        far: true,
+        // Multi-path; every path declares its exact price with set_cost.
+        instruction_cost: 23,
+        run: map::wipe_view_columns_abi,
+        returns: Returns::Word,
+        pops: 0,
+    },
+    PortedFunction {
+        name: "repaint_view",
+        image_offset: 0x1_2A74,
+        far: true,
+        // Multi-path; every path declares its exact price with set_cost.
+        instruction_cost: 80,
+        run: map::repaint_view_abi,
+        returns: Returns::Word,
+        pops: 0,
+    },
+    PortedFunction {
         name: "set_up_graphics",
         image_offset: 0x3_625B,
         far: true,
@@ -2267,6 +2297,16 @@ pub const PORTED: &[PortedFunction] = &[
         // spin-loop share between the two tick reads as it goes.
         instruction_cost: 750_468,
         run: video::set_up_graphics_abi,
+        returns: Returns::Word,
+        pops: 0,
+    },
+    PortedFunction {
+        name: "spawn_level_items",
+        image_offset: 0x0_E3BE,
+        far: true,
+        // Multi-path; every path declares its exact price with set_cost.
+        instruction_cost: 1000,
+        run: records::spawn_level_items_abi,
         returns: Returns::Word,
         pops: 0,
     },

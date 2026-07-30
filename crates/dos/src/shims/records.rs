@@ -1680,6 +1680,668 @@ fn grant(m: &mut dyn Machine, creature: Ref, table: u16, bit: u16, level: u16) {
     );
 }
 
+/// How many creatures stock a fresh level: twice the level plus eight,
+/// capped at thirty -- at twenty when the map builder marked the level (the
+/// word at 48AF:0046, which mapgen zeroes at MAJIK+0x09E8A and sets at
+/// MAJIK+0x0A68D on a d40 under four past level ten).
+const STOCK_BASE: i16 = 8;
+const STOCK_MOST: i16 = 0x1E;
+const STOCK_MOST_MARKED: i16 = 0x14;
+const MARKED_LEVEL: u32 = 0x4_0A36;
+/// A one-kind level's opening roll refuses these two of the twenty-two.
+const KIND_REFUSED_FIRST: i16 = 1;
+const KIND_REFUSED_SECOND: i16 = 0x11;
+/// A fresh spawn wakes on a d20 under eleven and sleeps otherwise; a band
+/// follower wakes only under seven. The modes are set_record_state's first
+/// two: hunting and asleep (map.rs reads the same pair off the flags byte).
+const WAKE_ROLL_FACES: u16 = 0x14;
+const WAKES_UNDER: i16 = 0xB;
+const FOLLOWER_WAKES_UNDER: i16 = 7;
+const MODE_HUNTING: u16 = 1;
+const MODE_ASLEEP: u16 = 2;
+/// Bands appear past level thirty: a spawn whose own level beats half the
+/// excess leads up to ten followers, and a follower's level is shaved by a
+/// quarter (plus one) on a d10 under five -- the shave sticking for the rest
+/// of the band.
+const BANDS_PAST: i16 = 0x1E;
+const BAND_MOST: i16 = 0xA;
+const FOLLOWER_SHAVE_FACES: u16 = 0xA;
+const FOLLOWER_SHAVED_UNDER: i16 = 5;
+const FOLLOWER_SHAVE: i16 = 4;
+/// Stored moves start a d10 plus one past the clock.
+const STORED_MOVES_FACES: u16 = 0xA;
+/// The factory rolls what a negative argument leaves open.
+const LEFT_TO_ROLL: u16 = 0xFFFF;
+/// What the spawner calls that is ported -- the factory above, the state
+/// setter, the placer and the settler in map.rs -- and what is still
+/// emulated, each at its true segment split: the leader marker (1758:0539)
+/// that hangs a leadership record on a creature, and the hoard dropper
+/// (1511:172C) that scatters treasure at the leader's square.
+const MAKE_CREATURES_AT: u32 = 0x1_009D;
+const SET_MODE_AT: u32 = 0x3_3709;
+const PLACE_CREATURE_AT: u32 = 0x0_CEC3;
+const SETTLE_AT: u32 = 0x0_FB23;
+const MARK_LEADER_BLOCK: u32 = 0x0_F480;
+const MARK_LEADER_OFFSET: u16 = 0x0539;
+const DROP_HOARD_BLOCK: u32 = 0x0_D010;
+const DROP_HOARD_OFFSET: u16 = 0x172C;
+
+/// Original: MAJIK+0x0FD1E (1758:089E), entered by far call, from 1 site.
+///
+/// Stock a fresh level with creatures.
+///
+/// Twice the level plus eight spawn, at most thirty (twenty on a marked
+/// level). The caller asks for a one-kind level -- the kind rolled once up
+/// front, refusing two -- or a mixed one, rolling per spawn; nothing else is
+/// ever passed, and any other flag would have the original read a kind it
+/// never wrote. Each spawn rolls a variant within a third of the level plus
+/// one, wakes on a d20 under eleven, and lands on a random free square. A
+/// make that answers nothing retries the slot.
+///
+/// Past level thirty a spawn whose level beats half the excess leads a band:
+/// it is woken, marked, and followed by up to ten more of its kind at its
+/// level, each settling onto a square by the leader -- and the last follower
+/// drops a hoard there, a third of the leader's level plus one pieces. A
+/// follower's failed make abandons the band and retries the slot.
+///
+/// Every creature made -- with whatever copies its template chained to it --
+/// is pushed onto the head of the alive list, its stored moves seeded a d10
+/// plus one past the clock.
+pub fn spawn_level_creatures_abi(m: &mut dyn Machine) {
+    let level = signed(m.arg16(0));
+    let one_kind = m.arg16(1);
+
+    // The instruction ledger, kept to the listing's regions and declared
+    // once at the end: a nested ported call consumes any earlier price.
+    // Twenty-five instructions reach the stock clamp.
+    let mut cost: u64 = 25;
+    let mut stock = level.wrapping_mul(2).wrapping_add(STOCK_BASE);
+    if stock > STOCK_MOST {
+        cost += 3;
+        stock = STOCK_MOST;
+    } else {
+        cost += 2;
+    }
+    cost += 4;
+    if m.read16(m.image(MARKED_LEVEL)) != 0 {
+        if stock > STOCK_MOST_MARKED {
+            cost += 5;
+            stock = STOCK_MOST_MARKED;
+        } else {
+            cost += 4;
+        }
+    }
+
+    cost += 4;
+    let mut kind: i16 = 0;
+    if one_kind == 1 {
+        loop {
+            kind = signed(call_at(m, ROLL_DIE_AT, &[KINDS_ROLLED])) - 1;
+            // A refused first kind bails at the first test; the second and
+            // an accepted kind both run through both.
+            if kind == KIND_REFUSED_FIRST {
+                cost += 8;
+            } else if kind == KIND_REFUSED_SECOND {
+                cost += 10;
+            } else {
+                cost += 10;
+                break;
+            }
+        }
+    }
+    cost += 2;
+
+    // The two coordinate words the settler and the placer read and write
+    // through pointers, as the original keeps them in its frame.
+    let row_slot = m.scratch(4);
+    let column_slot = m.ref_plus(row_slot, 2);
+
+    let mut leader = m.null_ref();
+    let mut band_level: i16 = 0;
+    let mut following: i16 = 0;
+
+    let mut spawned: i16 = 0;
+    while spawned < stock {
+        // The loop test, coming back around.
+        cost += 4;
+
+        let creature;
+        if following == 0 {
+            // An ordinary spawn: coordinates zeroed, the kind rolled here on
+            // a mixed level, a variant rolled within a third of the level
+            // plus one.
+            cost += 9;
+            m.write16(m.bytes_of(row_slot), 0);
+            m.write16(m.bytes_of(column_slot), 0);
+            if one_kind == 0 {
+                cost += 6;
+                kind = signed(call_at(m, ROLL_DIE_AT, &[KINDS_ROLLED])) - 1;
+            }
+            cost += 14;
+            let rank = level / LEVEL_PER_PLAYER + 1;
+            let offered = call_at(m, COUNT_KIND_ENTRIES_AT, &[kind as u16, rank as u16]);
+            let variant = if offered != 0 {
+                cost += 6;
+                signed(call_at(m, ROLL_DIE_AT, &[offered])) - 1
+            } else {
+                cost += 1;
+                -1
+            };
+            cost += 16;
+            let factory = m.ref_at(m.image(MAKE_CREATURES_AT));
+            m.call_with(
+                factory,
+                &[kind as u16, variant as u16, LEFT_TO_ROLL, rank as u16],
+            );
+            creature = m.ref_in(Reg::Dx, Reg::Ax);
+            if creature.is_null() {
+                cost += 4;
+                continue;
+            }
+            let c = creature.raw();
+
+            cost += 6;
+            if signed(call_at(m, ROLL_DIE_AT, &[WAKE_ROLL_FACES])) < WAKES_UNDER {
+                cost += 7;
+                call_at(m, SET_MODE_AT, &[c as u16, (c >> 16) as u16, MODE_HUNTING]);
+            } else {
+                cost += 6;
+                call_at(m, SET_MODE_AT, &[c as u16, (c >> 16) as u16, MODE_ASLEEP]);
+            }
+
+            cost += 2;
+            if level <= BANDS_PAST {
+                cost += 1;
+            } else {
+                // Two instructions re-test a band already running -- it never
+                // is on this path -- then twelve weigh the spawn against half
+                // the excess.
+                cost += 2 + 12;
+                let own = i16::from(m.read8(m.bytes_of(creature) + CREATURE_LEVEL));
+                if own <= (level - BANDS_PAST) / 2 {
+                    cost += 1;
+                } else {
+                    cost += 9;
+                    let mut band =
+                        signed(call_at(m, ROLL_DIE_AT, &[(level - BANDS_PAST) as u16])) + 1;
+                    if band > BAND_MOST {
+                        cost += 2;
+                        band = BAND_MOST;
+                    } else {
+                        cost += 1;
+                    }
+                    cost += 20;
+                    following = band;
+                    band_level = own;
+                    leader = creature;
+                    call_at(m, SET_MODE_AT, &[c as u16, (c >> 16) as u16, MODE_HUNTING]);
+                    let mark = m.ref_within(MARK_LEADER_BLOCK, MARK_LEADER_OFFSET);
+                    m.call_with(mark, &[c as u16, (c >> 16) as u16]);
+                }
+            }
+        } else {
+            // A follower: the band's kind at the band's level, the level
+            // sometimes shaved. The variant is the within-rank count less
+            // one, taken without a roll -- unlike the ordinary spawn's.
+            cost += 3 + 6;
+            if signed(call_at(m, ROLL_DIE_AT, &[FOLLOWER_SHAVE_FACES])) < FOLLOWER_SHAVED_UNDER {
+                cost += 8;
+                band_level = band_level - band_level / FOLLOWER_SHAVE + 1;
+            }
+            cost += 21;
+            let offered = call_at(m, COUNT_KIND_ENTRIES_AT, &[kind as u16, band_level as u16]);
+            let variant = offered.wrapping_sub(1);
+            let factory = m.ref_at(m.image(MAKE_CREATURES_AT));
+            m.call_with(
+                factory,
+                &[kind as u16, variant, LEFT_TO_ROLL, band_level as u16],
+            );
+            creature = m.ref_in(Reg::Dx, Reg::Ax);
+            if creature.is_null() {
+                // Five instructions abandon the band, one uncounts the slot.
+                cost += 5 + 1;
+                following = 0;
+                leader = m.null_ref();
+                continue;
+            }
+            let c = creature.raw();
+
+            cost += 6;
+            if signed(call_at(m, ROLL_DIE_AT, &[WAKE_ROLL_FACES])) < FOLLOWER_WAKES_UNDER {
+                cost += 7;
+                call_at(m, SET_MODE_AT, &[c as u16, (c >> 16) as u16, MODE_HUNTING]);
+            } else {
+                cost += 6;
+                call_at(m, SET_MODE_AT, &[c as u16, (c >> 16) as u16, MODE_ASLEEP]);
+            }
+
+            cost += 3;
+            following -= 1;
+            if following == 0 {
+                cost += 20;
+                let lat = m.bytes_of(leader);
+                let hoard_level = i16::from(m.read8(lat + CREATURE_LEVEL));
+                let pieces = hoard_level / LEVEL_PER_PLAYER + 1;
+                let row = u16::from(m.read8(lat + STANDS_ROW));
+                let column = u16::from(m.read8(lat + STANDS_COLUMN));
+                let drop = m.ref_within(DROP_HOARD_BLOCK, DROP_HOARD_OFFSET);
+                m.call_with(drop, &[hoard_level as u16, pieces as u16, row, column]);
+            }
+
+            // Settle onto a square by the leader, the leader's spot read
+            // afresh after any hoard.
+            cost += 17;
+            let lat = m.bytes_of(leader);
+            m.write16(m.bytes_of(row_slot), u16::from(m.read8(lat + STANDS_ROW)));
+            m.write16(
+                m.bytes_of(column_slot),
+                u16::from(m.read8(lat + STANDS_COLUMN)),
+            );
+            let settle = m.ref_at(m.image(SETTLE_AT));
+            let (r, o) = (row_slot.raw(), column_slot.raw());
+            m.call_with(
+                settle,
+                &[r as u16, (r >> 16) as u16, o as u16, (o >> 16) as u16],
+            );
+        }
+
+        // The shared tail: stored moves seeded past the clock, onto the map,
+        // and the whole chain pushed onto the alive list's head.
+        cost += 25;
+        let seeded = call_at(m, ROLL_DIE_AT, &[STORED_MOVES_FACES])
+            .wrapping_add(m.read16(m.image(GAME_CLOCK)))
+            .wrapping_add(1);
+        m.write16(m.bytes_of(creature) + STORED_MOVES, seeded);
+        let c = creature.raw();
+        let row = m.read16(m.bytes_of(row_slot));
+        let column = m.read16(m.bytes_of(column_slot));
+        call_at(
+            m,
+            PLACE_CREATURE_AT,
+            &[row, column, c as u16, (c >> 16) as u16],
+        );
+
+        // Four instructions test the chain's first link, eight more per
+        // record walked past.
+        cost += 4;
+        let mut tail = creature;
+        loop {
+            let next = m.read_ref(m.bytes_of(tail) + RECORD_NEXT);
+            if next.is_null() {
+                break;
+            }
+            cost += 8;
+            tail = next;
+        }
+        cost += 12;
+        let head = m.read_ref(m.image(CREATURES_ALIVE));
+        m.write_ref(m.bytes_of(tail) + RECORD_NEXT, head);
+        if !head.is_null() {
+            cost += 6;
+            m.write_ref(m.bytes_of(head) + RECORD_PREVIOUS, tail);
+        }
+        cost += 7;
+        m.write_ref(m.image(CREATURES_ALIVE), creature);
+
+        spawned += 1;
+    }
+
+    // The exhausted test, and the exit.
+    cost += 3 + 7;
+    m.set_cost(cost);
+    m.set_reg(Reg::Ax, 0);
+}
+
+/// How many items stock a fresh level: eight per level plus ten asked for,
+/// but never more than forty-one made -- the counter itself is capped.
+const ITEM_SPAWNS_PER_LEVEL: i16 = 8;
+const ITEM_SPAWNS_BASE: i16 = 10;
+const ITEM_SPAWN_CAP: i16 = 0x28;
+/// The class pick: a d100 against a split that rises with the dungeon level.
+/// Under it, a second d100 sends three of four to class one and the rest to
+/// a d100 between classes two and three; over it, a d6 plus two -- with
+/// three folded to one, so three is only ever reached the first way.
+const PERCENT_FACES: u16 = 0x64;
+const SPLIT_RISES_AT: [(i16, i16); 3] = [(5, 0xF), (0xF, 0x1E), (0x1E, 0x32)];
+const SPLIT_DEEPEST: i16 = 0x4B;
+const RARE_OVER: i16 = 0x4B;
+const RARE_LOW_UNDER: i16 = 0x33;
+const CLASS_COMMON: u16 = 1;
+const CLASS_RARE_LOW: u16 = 2;
+const CLASS_RARE_HIGH: u16 = 3;
+const CLASS_DIE_FACES: u16 = 6;
+const CLASS_DIE_SHIFT: u16 = 2;
+const CLASS_FOLDED: u16 = 3;
+/// The class whose items never join a pile.
+const CLASS_NEVER_PILED: u16 = 8;
+/// Two rare early-dungeon overrides, each three in fifty below level six:
+/// the first sends class four's kind thirteen, the second -- only rolled
+/// when the first missed -- class one's kind eighteen.
+const EARLY_UNDER_LEVEL: i16 = 6;
+const EARLY_FACES: u16 = 0x32;
+const EARLY_UNDER: i16 = 3;
+const EARLY_FIRST_CLASS: u16 = 4;
+const EARLY_FIRST_KIND: u16 = 0xD;
+const EARLY_SECOND_CLASS: u16 = 1;
+const EARLY_SECOND_KIND: u16 = 0x12;
+/// The made item's level: a d8, plus three fifths of the dungeon level,
+/// less four.
+const ITEM_LEVEL_FACES: u16 = 8;
+const ITEM_LEVEL_NUMERATOR: u16 = 3;
+const ITEM_LEVEL_DIVISOR: i16 = 5;
+const ITEM_LEVEL_LESS: i16 = 4;
+/// A lone item is guarded on a d100 under the dungeon level: an effect
+/// record of this kind and tag goes at the head of its effect list, its
+/// magnitude the common guard on a d20 under eleven and the rare one
+/// otherwise.
+const GUARD_KIND: u16 = 0x55;
+const GUARD_TAG: u16 = 0x413;
+const GUARD_SPLIT_UNDER: i16 = 0xB;
+const GUARD_COMMON: u16 = 0xFA;
+const GUARD_RARE: u16 = 0xDB;
+/// The descriptor-flag bit that lets a variant anchor a pile, the item flag
+/// stamped on every later arrival folded into one, the pile's size (a d4
+/// plus a fifth of the asked level, less one), and where an item keeps the
+/// square it lies on (the placer's THING_ROW/THING_COLUMN, 0x0CD9D).
+const ANCHORS_A_PILE: u16 = 0x8000;
+const ITEM_IN_PILE: u16 = 0x10;
+const PILE_FACES: u16 = 4;
+const PILE_PER_LEVELS: i16 = 5;
+const ITEM_ROW: u32 = 0xD;
+const ITEM_COLUMN: u32 = 0xE;
+/// What the item spawner calls; all of it is ported, and all of it is
+/// reached through the machine like everything else.
+const MANUFACTURE_ITEM_AT: u32 = 0x0_E7C6;
+const COUNT_TABLE_ENTRIES_AT: u32 = 0x0_E2AB;
+const PLACE_ON_MAP_AT: u32 = 0x0_CD9D;
+const MAKE_RECORD_AT: u32 = 0x2_1C29;
+const INSERT_RECORD_AFTER_AT: u32 = 0x2_1CFB;
+
+/// Original: MAJIK+0x0E3BE (1511:13AE), entered by far call, from 1 site.
+///
+/// Stock a fresh level with items.
+///
+/// Eight per level plus ten are asked for, at most forty-one made. Each spawn
+/// picks a class from the split above, rolls a kind within it (the two early
+/// overrides sometimes intervene), and has the factory make it at a d8 plus
+/// three fifths of the level, less four. A factory refusal retries the slot.
+///
+/// A lone item may be guarded, and is placed on a random acceptable square;
+/// if its variant anchors a pile, the next several spawns -- a d4 plus a
+/// fifth of the level, less one -- are considered for it. An arrival joins
+/// the pile only when its appearance byte is below the anchor's, its own
+/// variant does not anchor piles, and its class is not eight: it is spliced
+/// into the anchor's list right after it, takes the anchor's square, and is
+/// never separately placed. Anything else is placed alone -- without the
+/// guard roll, which only lone spawns outside a pile make.
+pub fn spawn_level_items_abi(m: &mut dyn Machine) {
+    let asked = signed(m.arg16(0));
+
+    // The ledger, declared once at the end. Fifteen instructions reach the
+    // split ladder; each rung of the ladder prices its own tests and jump.
+    let mut cost: u64 = 15;
+    let level = signed(m.read16(m.image(PLAYER_LEVEL)));
+    let (split, rung) = if level < SPLIT_RISES_AT[0].0 {
+        (SPLIT_RISES_AT[0].1, 2)
+    } else if level < SPLIT_RISES_AT[1].0 {
+        (SPLIT_RISES_AT[1].1, 6)
+    } else if level < SPLIT_RISES_AT[2].0 {
+        (SPLIT_RISES_AT[2].1, 10)
+    } else {
+        (SPLIT_DEEPEST, 9)
+    };
+    cost += rung;
+
+    // Two instructions start the loop; the test costs eight around and seven
+    // out, and the exit itself seven.
+    cost += 2;
+    let mut anchor = m.null_ref();
+    let mut room_in_pile: i16 = 0;
+    let mut spawned: i16 = 0;
+    loop {
+        let wanted = asked
+            .wrapping_mul(ITEM_SPAWNS_PER_LEVEL)
+            .wrapping_add(ITEM_SPAWNS_BASE);
+        if wanted <= spawned {
+            cost += 7;
+            break;
+        }
+        cost += 8;
+
+        // The hard cap on the counter, jump included when it fires.
+        cost += 2;
+        if spawned > ITEM_SPAWN_CAP {
+            cost += 1;
+            break;
+        }
+
+        // The class pick.
+        cost += 6;
+        let mut class;
+        if signed(call_at(m, ROLL_DIE_AT, &[PERCENT_FACES])) < split {
+            cost += 6;
+            if signed(call_at(m, ROLL_DIE_AT, &[PERCENT_FACES])) < RARE_OVER {
+                cost += 2;
+                class = CLASS_COMMON;
+            } else {
+                cost += 6 + 2;
+                class = if signed(call_at(m, ROLL_DIE_AT, &[PERCENT_FACES])) < RARE_LOW_UNDER {
+                    CLASS_RARE_LOW
+                } else {
+                    CLASS_RARE_HIGH
+                };
+            }
+        } else {
+            cost += 9;
+            let die = call_at(m, ROLL_DIE_AT, &[CLASS_DIE_FACES]).wrapping_add(CLASS_DIE_SHIFT);
+            if die == CLASS_FOLDED {
+                cost += 2;
+                class = CLASS_COMMON;
+            } else {
+                cost += 1;
+                class = die;
+            }
+        }
+
+        // A kind within the class.
+        cost += 9;
+        let offered = call_at(m, COUNT_TABLE_ENTRIES_AT, &[class]);
+        let mut kind = call_at(m, ROLL_DIE_AT, &[offered]).wrapping_sub(1);
+
+        // The early overrides, the second only rolled when the first missed.
+        let mut overridden = false;
+        cost += 4;
+        if level < EARLY_UNDER_LEVEL {
+            cost += 6;
+            if signed(call_at(m, ROLL_DIE_AT, &[EARLY_FACES])) < EARLY_UNDER {
+                cost += 3;
+                class = EARLY_FIRST_CLASS;
+                kind = EARLY_FIRST_KIND;
+                overridden = true;
+            }
+        }
+        if !overridden {
+            cost += 4;
+            if level < EARLY_UNDER_LEVEL {
+                cost += 6;
+                if signed(call_at(m, ROLL_DIE_AT, &[EARLY_FACES])) < EARLY_UNDER {
+                    cost += 2;
+                    class = EARLY_SECOND_CLASS;
+                    kind = EARLY_SECOND_KIND;
+                }
+            }
+        }
+
+        // The factory, at a level derived with sixteen-bit arithmetic: the
+        // product wraps before the signed division, as `mul` then `idiv` has
+        // it. A refusal uncounts the slot and tries again.
+        cost += 28;
+        let die = call_at(m, ROLL_DIE_AT, &[ITEM_LEVEL_FACES]);
+        let grown = asked.wrapping_mul(ITEM_LEVEL_NUMERATOR as i16) / ITEM_LEVEL_DIVISOR;
+        let item_level = signed(die)
+            .wrapping_add(grown)
+            .wrapping_sub(ITEM_LEVEL_LESS);
+        call_at(
+            m,
+            MANUFACTURE_ITEM_AT,
+            &[
+                class,
+                kind,
+                ROLLED_WHEN_MINUS_ONE,
+                item_level as u16,
+                ROLLED_WHEN_MINUS_ONE,
+                ROLLED_WHEN_MINUS_ONE,
+            ],
+        );
+        let item = m.ref_in(Reg::Dx, Reg::Ax);
+        if item.is_null() {
+            cost += 3;
+            continue;
+        }
+        let at = m.bytes_of(item);
+
+        cost += 3;
+        if !anchor.is_null() {
+            // A pile is open: fetch the arrival's variant descriptor through
+            // its own class, kind and variant bytes, as the original does.
+            cost += 37;
+            let table = m.read_ref(
+                m.image(CLASS_TABLES)
+                    + u32::from(u16::from(m.read8(at + ITEM_CLASS)).wrapping_mul(4)),
+            );
+            let kind_entry = m.bytes_of(m.ref_plus(
+                table,
+                u16::from(m.read8(at + ITEM_KIND)).wrapping_mul(KIND_ENTRY_BYTES),
+            ));
+            let variants = m.read_ref(kind_entry + KIND_VARIANTS);
+            let descriptor = m.bytes_of(m.ref_plus(
+                variants,
+                u16::from(m.read8(at + ITEM_VARIANT)).wrapping_mul(VARIANT_BYTES),
+            ));
+
+            let joins =
+                if m.read8(at + ITEM_APPEARANCE) >= m.read8(m.bytes_of(anchor) + ITEM_APPEARANCE) {
+                    cost += 1;
+                    false
+                } else {
+                    cost += 3;
+                    if m.read16(descriptor + DESCRIPTOR_FLAGS) & ANCHORS_A_PILE != 0 {
+                        cost += 1;
+                        false
+                    } else {
+                        cost += 2;
+                        if class == CLASS_NEVER_PILED {
+                            cost += 1;
+                            false
+                        } else {
+                            true
+                        }
+                    }
+                };
+
+            if joins {
+                // Splice the arrival in right after the anchor, on the
+                // anchor's own square.
+                cost += 23;
+                room_in_pile -= 1;
+                let anchor_at = m.bytes_of(anchor);
+                m.write8(at + ITEM_ROW, m.read8(anchor_at + ITEM_ROW));
+                m.write8(at + ITEM_COLUMN, m.read8(anchor_at + ITEM_COLUMN));
+                m.write_ref(at + RECORD_PREVIOUS, anchor);
+                let following = m.read_ref(anchor_at + RECORD_NEXT);
+                m.write_ref(at + RECORD_NEXT, following);
+                m.write16(at + ITEM_FLAGS, m.read16(at + ITEM_FLAGS) | ITEM_IN_PILE);
+                if !following.is_null() {
+                    cost += 6;
+                    m.write_ref(m.bytes_of(following) + RECORD_PREVIOUS, item);
+                }
+                cost += 7;
+                m.write_ref(anchor_at + RECORD_NEXT, item);
+                if room_in_pile != 0 {
+                    cost += 1 + 4;
+                } else {
+                    cost += 3;
+                    anchor = m.null_ref();
+                }
+                cost += 1;
+                spawned += 1;
+                continue;
+            }
+            // Refused: placed alone below, without the guard roll.
+        } else {
+            // No pile open: a lone spawn may be guarded.
+            cost += 1 + 8;
+            if signed(call_at(m, ROLL_DIE_AT, &[PERCENT_FACES])) < level {
+                cost += 6;
+                let split_roll = signed(call_at(m, ROLL_DIE_AT, &[D20]));
+                let magnitude = if split_roll < GUARD_SPLIT_UNDER {
+                    cost += 2;
+                    GUARD_COMMON
+                } else {
+                    cost += 1;
+                    GUARD_RARE
+                };
+                cost += 20;
+                call_at(m, MAKE_RECORD_AT, &[GUARD_KIND, 0, magnitude, GUARD_TAG, 0]);
+                let guard = m.ref_in(Reg::Dx, Reg::Ax);
+                let g = guard.raw();
+                let head = m.read_ref(at + ITEM_EFFECTS).raw();
+                call_at(
+                    m,
+                    INSERT_RECORD_AFTER_AT,
+                    &[head as u16, (head >> 16) as u16, g as u16, (g >> 16) as u16],
+                );
+            }
+        }
+
+        // Place the item on a rolled acceptable square.
+        cost += 7;
+        let raw = item.raw();
+        call_at(m, PLACE_ON_MAP_AT, &[0, 0, raw as u16, (raw >> 16) as u16]);
+
+        cost += 3;
+        if !anchor.is_null() {
+            cost += 1;
+        } else {
+            // May this one anchor a pile? Its descriptor is fetched afresh.
+            cost += 34;
+            let table = m.read_ref(
+                m.image(CLASS_TABLES)
+                    + u32::from(u16::from(m.read8(at + ITEM_CLASS)).wrapping_mul(4)),
+            );
+            let kind_entry = m.bytes_of(m.ref_plus(
+                table,
+                u16::from(m.read8(at + ITEM_KIND)).wrapping_mul(KIND_ENTRY_BYTES),
+            ));
+            let variants = m.read_ref(kind_entry + KIND_VARIANTS);
+            let descriptor = m.bytes_of(m.ref_plus(
+                variants,
+                u16::from(m.read8(at + ITEM_VARIANT)).wrapping_mul(VARIANT_BYTES),
+            ));
+            if m.read16(descriptor + DESCRIPTOR_FLAGS) & ANCHORS_A_PILE != 0 {
+                cost += 15;
+                let die = call_at(m, ROLL_DIE_AT, &[PILE_FACES]);
+                let room = signed(die)
+                    .wrapping_add(asked / PILE_PER_LEVELS)
+                    .wrapping_sub(1);
+                room_in_pile = room;
+                if room != 0 {
+                    cost += 3;
+                    anchor = item;
+                }
+            }
+        }
+
+        cost += 1;
+        spawned += 1;
+    }
+
+    // The exit.
+    cost += 7;
+    m.set_cost(cost);
+    m.set_reg(Reg::Ax, 0);
+}
+
 /// The allocator every record comes from, which answers a far pointer.
 const TAKE_RECORD: u32 = 0x3_37FB;
 /// The field this constructor fills that nothing else has needed yet.

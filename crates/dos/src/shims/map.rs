@@ -1735,6 +1735,184 @@ fn terrain_at(m: &mut dyn Machine, terrain: Ref, row: i16, column: i16) -> u8 {
     m.read8(m.bytes_of(at))
 }
 
+/// The two still-emulated graphics-library choosers the repaint leans on,
+/// both in the 0810 block (image base nought) and entered at their true
+/// segment splits -- the text-style chooser reads data through CS
+/// (`mov ds, cs:[0x1C2]`), which a rebased CS would send elsewhere. The mode
+/// chooser checks the asked mode (its refusal note is -10, the library's
+/// invalid-mode), resets the text machinery and the size limits to their
+/// defaults; the style chooser is the library's own text-style setter,
+/// asked here for the default font, direction and size.
+const GRAPHICS_BLOCK: u32 = 0x0_0000;
+const SET_GRAPH_MODE: u16 = 0x0F28;
+const SET_TEXT_STYLE: u16 = 0x17EC;
+/// The modes the two repaint functions ask for under the no-view style.
+const REPAINT_MODE: u16 = 0;
+const WIPE_MODE: u16 = 4;
+/// The default text style: font, direction and size all nought.
+const DEFAULT_TEXT_STYLE: u16 = 0;
+/// The placement the no-view repaint chooses before framing the view.
+const PLACEMENT_FIRST: u16 = 0;
+const PLACEMENT_SECOND: u16 = 2;
+/// The unit rectangle drawn before the view frame, and the frame's own
+/// corners, kept by the presentation context.
+const UNIT_CORNER: u16 = 1;
+const VIEW_FRAME_LEFT: u32 = 0x5_1A68;
+const VIEW_FRAME_TOP: u32 = 0x5_1A6A;
+const VIEW_FRAME_RIGHT: u32 = 0x5_1A6C;
+const VIEW_FRAME_BOTTOM: u32 = 0x5_1A6E;
+/// The rest of what the no-view repaint redraws, and whose panel it fills.
+const CHOOSE_PLACEMENT: u32 = 0x0_17AB;
+const DRAW_RECTANGLE: u32 = 0x0_19B0;
+const PANEL_PLACE: u32 = 0x3_8799;
+const REFRESH_PANEL_OF: u32 = 0x3_874A;
+const SHOWN_HERO: u32 = 0x4_06B3;
+
+/// Original: MAJIK+0x1293A (1A8B:018A), entered by far call, from 3 sites.
+///
+/// Wipe the first so-many columns of the view -- the band a closing list
+/// window covered -- by stamping the blank square image over every row of
+/// each. Under the no-view style there are no squares to stamp: the graphics
+/// mode is chosen afresh and the window border redrawn instead.
+pub fn wipe_view_columns_abi(m: &mut dyn Machine) {
+    // Eleven instructions reach the style test; the ledger is declared once
+    // at the end, since a nested ported call consumes any earlier price.
+    let mut cost: u64 = 11;
+
+    if m.read16(m.image(VIEW_STYLE)) == STYLE_WITHOUT_VIEW {
+        cost += 6;
+        let target = m.ref_within(GRAPHICS_BLOCK, SET_GRAPH_MODE);
+        m.call_with(target, &[WIPE_MODE]);
+        call_at(m, DRAW_BORDER, &[]);
+    } else {
+        // Two instructions enter the column loop; each column admitted costs
+        // four to test, two to enter its row loop and one to count, each row
+        // two to test and twenty to wipe, the last row test two, and the
+        // refusing column test four.
+        cost += 2;
+        let columns = signed(m.arg16(0));
+        for column in 1..=columns.max(0) {
+            cost += 4 + 2;
+            for row in 0..VIEW_ROWS {
+                cost += 2 + 20;
+                let x = row
+                    .wrapping_add(1)
+                    .wrapping_mul(m.read16(m.image(STEP_ACROSS)));
+                let y = (column as u16).wrapping_mul(m.read16(m.image(STEP_DOWN)));
+                let blank = m.read_ref(m.image(WIPE_IMAGE)).raw();
+                call_at(m, WIPE_DRAW, &[x, y, blank as u16, (blank >> 16) as u16, 0]);
+            }
+            cost += 2 + 1;
+        }
+        cost += 4;
+    }
+
+    // The shared exit.
+    cost += 6;
+    m.set_cost(cost);
+    m.set_reg(Reg::Ax, 0);
+}
+
+/// Original: MAJIK+0x12A74 (1A8B:02C4), entered by far call, from 3 sites.
+///
+/// Repaint the whole view from the view buffer, square by square: every
+/// square is wiped, and any holding more than a blank has its glyph drawn
+/// back in the colour the buffer's high byte keeps -- read arithmetically,
+/// as the original's `sar` reads it.
+///
+/// Under the no-view style the buffer holds nothing: the mode and text
+/// placement are chosen afresh, the view is framed (a unit rectangle first,
+/// then the frame the presentation context keeps), the panel is placed and
+/// the hero's panel refilled, and the view is redrawn in full through the
+/// scroll redraw with its force flag up.
+pub fn repaint_view_abi(m: &mut dyn Machine) {
+    // Eleven instructions reach the style test.
+    let mut cost: u64 = 11;
+
+    if m.read16(m.image(VIEW_STYLE)) == STYLE_WITHOUT_VIEW {
+        cost += 63;
+        let target = m.ref_within(GRAPHICS_BLOCK, SET_GRAPH_MODE);
+        m.call_with(target, &[REPAINT_MODE]);
+        call_at(m, CHOOSE_PLACEMENT, &[PLACEMENT_FIRST, PLACEMENT_SECOND]);
+        call_at(
+            m,
+            DRAW_RECTANGLE,
+            &[UNIT_CORNER, UNIT_CORNER, UNIT_CORNER, UNIT_CORNER],
+        );
+        let style = m.ref_within(GRAPHICS_BLOCK, SET_TEXT_STYLE);
+        m.call_with(
+            style,
+            &[DEFAULT_TEXT_STYLE, DEFAULT_TEXT_STYLE, DEFAULT_TEXT_STYLE],
+        );
+        let frame = [
+            m.read16(m.image(VIEW_FRAME_LEFT)),
+            m.read16(m.image(VIEW_FRAME_RIGHT)),
+            m.read16(m.image(VIEW_FRAME_TOP)),
+            m.read16(m.image(VIEW_FRAME_BOTTOM)),
+        ];
+        call_at(m, DRAW_RECTANGLE, &frame);
+        let style = m.ref_within(GRAPHICS_BLOCK, SET_TEXT_STYLE);
+        m.call_with(
+            style,
+            &[DEFAULT_TEXT_STYLE, DEFAULT_TEXT_STYLE, DEFAULT_TEXT_STYLE],
+        );
+        call_at(m, PANEL_PLACE, &[]);
+        let hero = m.read_ref(m.image(SHOWN_HERO)).raw();
+        call_at(m, REFRESH_PANEL_OF, &[hero as u16, (hero >> 16) as u16]);
+        let top = m.read16(m.image(VIEW_TOP));
+        let left = m.read16(m.image(VIEW_LEFT));
+        call_at(m, REDRAW_VIEW, &[top, left, 1]);
+    } else {
+        // One more instruction hops here, two enter the column loop; each
+        // column costs three to test, two to enter its row loop and one to
+        // count; each row three to test, then thirty-five for a blank square
+        // or sixty-seven for a drawn one; the last row test two, and the
+        // refusing column test two.
+        cost += 1 + 2;
+        let columns = signed(m.arg16(0));
+        for column in 0..columns.max(0) {
+            cost += 3 + 2;
+            for row in 0..VIEW_ROWS {
+                cost += 3;
+                let x = row
+                    .wrapping_add(1)
+                    .wrapping_mul(m.read16(m.image(STEP_ACROSS)));
+                let y = (column as u16)
+                    .wrapping_add(1)
+                    .wrapping_mul(m.read16(m.image(STEP_DOWN)));
+                let blank = m.read_ref(m.image(WIPE_IMAGE)).raw();
+                call_at(m, WIPE_DRAW, &[x, y, blank as u16, (blank >> 16) as u16, 0]);
+
+                let square = m.image(VIEW_BUFFER)
+                    + u32::from(row.wrapping_mul(VIEW_ROW_BYTES))
+                    + u32::from((column as u16).wrapping_mul(SQUARE_BYTES));
+                let glyph = m.read8(square);
+                m.write8(m.image(GLYPH_BLOCK) + u32::from(GLYPH_OFFSET), glyph);
+                if u16::from(glyph) == OFF_MAP {
+                    cost += 35;
+                    continue;
+                }
+                cost += 67;
+                call_at(m, MOVE_PEN, &[x, y]);
+                let colour = (signed(m.read16(square)) >> 8) as u16;
+                let text = m.ref_within(GLYPH_BLOCK, GLYPH_OFFSET).raw();
+                call_at(
+                    m,
+                    DRAW_ONE_GLYPH,
+                    &[colour, text as u16, (text >> 16) as u16],
+                );
+            }
+            cost += 2 + 1;
+        }
+        cost += 2;
+    }
+
+    // The shared exit.
+    cost += 6;
+    m.set_cost(cost);
+    m.set_reg(Reg::Ax, 0);
+}
+
 /// A creature's equipment: a far pointer to an array of slot pointers, of
 /// which only the first two follow their holder from square to square here.
 const HOLDER_SLOTS: u32 = 0x1C;
