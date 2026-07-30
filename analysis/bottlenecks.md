@@ -587,8 +587,14 @@ allocating, its per-call answers identical and instant. Since every per-call
 effect matches, the remaining difference is TIME: take_record's declared cost
 (61) was never measured -- the fresh path really costs ~85 plus its nested
 calls -- and the self-rescheduling timed events run on that clock, so a skewed
-clock changes when they fire and how much the game spawns. HYPOTHESIS, not yet
-proven: set the declared cost from a measured fresh-path run and retest. The
+clock changes when they fire and how much the game spawns. The simple form of the
+clock hypothesis is DISPROVEN: declared cost 85 (the original's own list-path
+cost, with nested hooks matching naturally) still leaves the session looping.
+Whatever diverges is subtler -- possibly a flag or register the callers read
+that the comparison does not check (the realign_buffer lesson), since three of
+the seven callers are ports but four run emulated and read whatever the
+original leaves. Next: diff the FULL exit state (all registers, all flags)
+between original and port on one boot-path call. The
 probe technique (session under Emulate, flip to Port for direct calls, count
 the arena) is in examples/delayprobe.rs.
 

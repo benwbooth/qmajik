@@ -8,7 +8,7 @@ fn main() {
     ));
     let exe = std::fs::read(root.join("MAJIK.EXE")).expect("read");
     let mut machine = dos::Machine::boot(&exe, root).expect("boot");
-    machine.port_mode = dos::PortMode::Emulate;
+    machine.port_mode = dos::PortMode::Port;
     for (step, key) in dos::golden::session().enumerate() {
         if let Some(key) = key {
             machine.push_key(key);
