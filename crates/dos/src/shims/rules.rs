@@ -142,3 +142,59 @@ pub fn centred_roll_abi(m: &mut dyn Machine) {
         port::dice::centred_roll(base, spread, drawn) as u16,
     );
 }
+
+/// WITHDRAWN without writing the port -- measured first, and the measurements
+/// rule it out under the current harness. `--example probe5e06` reproduces
+/// every number below.
+///
+/// Original: MAJIK+0x5E06 (0C2D:1C36), entered by far call from the one site
+/// at MAJIK+0x49D4 -- the record-turn loop, on the branch it takes only for
+/// the player. It is the player's whole turn at the keyboard: a pace check
+/// with a y/n prompt, a status redraw, then a loop that blinks the cursor
+/// over the player (MAJIK+0x5F34..0x6059 -- two counted delay loops of
+/// 0x59A4:[0x10] and 0x59A4:[0x12] iterations, both 2000 in the golden
+/// session), polls key availability (read_bios_key(1) at MAJIK+0x605E),
+/// reads the key (read_key at MAJIK+0x606B), and dispatches it through a
+/// 54-entry switch until a command consumes the turn. The switch's keys live
+/// at 0C2D:1EB9 and its targets at 0C2D:1F25; the table disasm.py prints for
+/// this function is wrong -- it resolves `jmp cs:[bx+0x6c]` as though BX
+/// were zero and takes the entry count from an unrelated compare, so the
+/// listing past MAJIK+0x6085 is another region entirely. The real cases run
+/// MAJIK+0x6161..0x6666.
+///
+/// Measured over the golden session, ports installed, seed pinned -- the
+/// lockstep reference machine's exact configuration:
+///
+/// - 3 entries; the first activation lives from key step 9 to key step 44,
+///   reads 15 keys at its own read site, and runs 41 blink cycles.
+/// - Self weight 992,160 instructions, of which 988,387 -- 99.6% -- are the
+///   blink-and-poll loop. The weight this function was chosen for *is* the
+///   between-key spin, not game logic; its heavy callees (visit_sight_ring,
+///   redraw_moved_view, scroll_view_after_step, record_within_view, the
+///   panel family, read_key itself) are already ported.
+/// - On nine key steps the driver's 1,000,000-instruction budget ran out
+///   inside this function's own body, mid-spin; on three of those the flow
+///   was ten blink cycles, budget expiry, and the key -- pushed only when
+///   `run` returned -- read on the next step. The instruction count at which
+///   the key is seen is therefore a function of the harness's budget
+///   boundary, which no port can observe: a port that spun inside `run_port`
+///   would deadlock the driver (the next key is pushed only between runs),
+///   and one that blocked with `take_key` would stop at a different count
+///   than the reference's budget-fill. Zero-drift lockstep is unreachable by
+///   construction, not by effort.
+/// - On twenty-two further key steps the machine sat blocked in read_key
+///   called from an *emulated handler this function had dispatched into*
+///   (image +0x17B7E swallows the movement keys for twenty steps straight;
+///   the help screen blocks in read_key_and_echo from +0x5D8C). A port
+///   reaching such a handler through `call_with` is abandoned mid-callee the
+///   moment it blocks -- `call_far` returns early on WaitingForKey with the
+///   callee still on the machine's stack -- and the port cannot block in its
+///   own body either: re-entry runs the whole function again, rolling the
+///   entry pace die and re-running the pace bookkeeping a second time.
+///
+/// This is the input pump, and it is the pump analogue of trap 5's tone
+/// sequencers: a function that waits for keys mid-body, or dispatches into
+/// ones that do, stays emulated until a port can suspend and resume. Nothing
+/// smaller inside it is separately hookable -- the spin is inline code, not a
+/// callee.
+pub const PLAYER_TURN: u32 = 0x0_5E06;
