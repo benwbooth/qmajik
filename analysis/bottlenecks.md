@@ -554,3 +554,18 @@ entry at image 0x41156 + idx*10 -- word flags (bit 0x8000 = magnitude is the
 LEVEL and the entry names a variant in the master table), dice at +2/+4, value
 at +6. The application loop runs 0xEC2B-0xED0D per property, then advances at
 0xED1C. Remaining: lines 460-560 to the retf.
+
+### Factory final chunk (0xEC82-0xEE14): properties applied, curses inverted
+
+Each chosen property makes a record -- make_record(index, magnitude, 0,0,0)
+where the magnitude is property dice d(+2)+(+4), or variant->[0xB] when flag
+0x8000, or the LEVEL -- and hangs it on the item's contents chain at +0x14 via
+0x1511:0x1E0B (image 0xEE1B, append_record, PORTED), chained flag = (entry+8
+!= 0); a chained entry continues at index entry+8. The walk then advances to
+the next word of the variant's property list until a zero ends it. The build
+loop resumes at 0xE896 for continuation records.
+
+The tail: a cursed item (flags 0x200) holding property 0x80 negates its 0x9B
+magnitude; a blessed one (0x100) holding 0x80 negates 0x99 and 0x9A. Returns
+the item in DX:AX. THE DECODE IS COMPLETE -- every helper is ported and
+verified; what remains is the transcription of the body into Rust.
