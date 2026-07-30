@@ -32,7 +32,7 @@ table annotated).
 - 2× 0x3E35:E55 → 0x370A5 draw_map_square_at (ported)
 - 2× 0x29C3:1C30 → 0x23760 noticing roll
 - 1× 0x3D09:5 stealth, 1× 0x1305:1CB6 → 0xCABA square-takes?,
-  1× 0x1511:EEF → image 0xDFFF (unknown)
+  1× 0x1511:EEF → image 0xDEFF — PORTED (glyph_at; the 0xDFFF in earlier notes was an arithmetic slip)
 
 NOTE the self-recursion (4 near calls to 0x24D7): a port must call back through
 the machine at the true split so the hook re-fires onto the port; bounded by
@@ -40,13 +40,13 @@ the game's own logic.
 
 ## Next steps
 
-1. Decode 0x20071 (254 instrs, draws a record's variant glyph at a square --
-   head read: record->[8]&0x7FFF ×0x21 indexes the variant table, byte+4 is
-   kept) and 0xDFFF (0x1511:EEF, size unknown).
-2. Walk visitor.lst (scratchpad, or regenerate) in ~150-line chunks.
-3. Port with all callees through the machine at TRUE SPLITS where emulated
-   (the visitor itself has a jump table; so may 0x20071); verify against the
-   576 observed calls.
+EVERY callee is now ported: mark_line_seen, adjust_square_property,
+within_view, apply_ring_effect (0x20071), glyph_at (0xDEFF), the two ring
+clamps still emulated (0x20B97/0x20BC4 -- small, no tables), plus stealth,
+noticing_roll, draw_map_square_at, draw_clipped_image. Only the visitor itself
+remains: walk its listing in ~150-line chunks and port, calling itself back
+through the machine at its true split (25F8:24D7) for the 4 recursion sites.
+Verify against the 576 observed calls.
 
 ## 0x20071 (25F8:21F1) partial decode, 254 instrs, 1 jump table
 
