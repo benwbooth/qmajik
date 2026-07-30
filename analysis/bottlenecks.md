@@ -577,7 +577,11 @@ original -- the same three record addresses 7CD3:07A8/07BC/07D0 -- at 108
 instructions a call against the original's 85. The port's logic and its
 constants are right. The session-level hang must therefore be an interaction:
 with take_record hooked the session either loops in game logic or slows by
-orders of magnitude somewhere. A full unbounded drift run is measuring which.
+orders of magnitude somewhere. An unbounded drift run was started to measure
+which but was killed before completing; the question is OPEN. Its callers are
+0x66F1/0xE18A/0x21C29 (ported) and 0x6767/0xF8AB/0xF9B9/0x16536 (emulated).
+Next probe: run drift with a progress print per session key, so the slow or
+looping key is named even if the run never finishes.
 
 Also observed at the title screen: the emulated warble drives the hooked
 next_random and start_sound at ~26k calls/second -- the intro music is playing
