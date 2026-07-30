@@ -952,6 +952,734 @@ pub fn stealth_after_effects_abi(m: &mut dyn Machine) {
     m.set_reg(Reg::Ax, hidden as u16);
 }
 
+/// Bit of the creature flags byte (offset 0x2D) marking the creature whose
+/// moves the turn loop banks rather than deciding for it: the decision-maker
+/// at MAJIK+0x1182F declines any creature carrying it before doing anything
+/// else.
+const MOVES_BANKED: u8 = 2;
+/// Where a creature keeps what it has fixed on, as a far pointer; empty means
+/// it has yet to notice anything.
+const CREATURE_QUARRY: u32 = 0x10;
+/// The turn credit a banked creature accumulates instead of acting.
+const STORED_MOVES: u32 = 0x24;
+/// MAJIK+0x04C8B, at its true segment split: sizes up the distance to the hero
+/// and decides whether this creature fixes on them. Run whenever the creature
+/// has no quarry, and unconditionally for a banked one.
+const SENSE_HERO_BLOCK: u32 = 0x0_41D0;
+const SENSE_HERO_OFFSET: u16 = 0x0ABB;
+/// MAJIK+0x1182F (1758:23AF), the creature's own decision-making. It contains
+/// a jump table, so it must be entered at its true segment split -- a rebased
+/// CS would send the switch into the weeds.
+const DECIDE_BLOCK: u32 = 0x0_F480;
+const DECIDE_OFFSET: u16 = 0x23AF;
+/// Where the pace query sits, reached through the machine like every callee.
+const PACE_AFTER_EFFECTS: u32 = 0x2_DF97;
+
+/// Original: MAJIK+0x055F9 (0C2D:1429), entered by far call, from 1 site.
+///
+/// One creature's turn, as the turn loop hands them out.
+///
+/// A creature whose moves are banked does not act here: the hero-distance
+/// check still runs, its pace for the turn is added to its stored moves, and
+/// the answer is nought. Anything else decides for itself -- after the same
+/// hero-distance check if it has no quarry yet -- and its decision is the
+/// answer.
+pub fn creature_turn_abi(m: &mut dyn Machine) {
+    let creature = m.ref_arg(0);
+    let at = m.bytes_of(creature);
+    let raw = creature.raw();
+    let arguments = [raw as u16, (raw >> 16) as u16];
+
+    if m.read8(at + CREATURE_FLAGS) & MOVES_BANKED != 0 {
+        let sense = m.ref_within(SENSE_HERO_BLOCK, SENSE_HERO_OFFSET);
+        m.call_with(sense, &arguments);
+        let target = m.ref_at(m.image(PACE_AFTER_EFFECTS));
+        let pace = m.call_with(target, &arguments);
+        let banked = m.read16(at + STORED_MOVES).wrapping_add(pace);
+        m.write16(at + STORED_MOVES, banked);
+        // Nine instructions to the branch, fifteen through both calls and the
+        // banking, four out. Declared after the calls: a nested ported call
+        // consumes any price declared before it.
+        m.set_cost(9 + 15 + 4);
+        return m.set_reg(Reg::Ax, 0);
+    }
+
+    // The same nine in, four to test the quarry, seven through the decision
+    // and out -- plus the six around the sense call when it happens.
+    let mut cost: u64 = 9 + 4 + 7 + 4;
+    if m.read_ref(at + CREATURE_QUARRY).is_null() {
+        let sense = m.ref_within(SENSE_HERO_BLOCK, SENSE_HERO_OFFSET);
+        m.call_with(sense, &arguments);
+        cost += 6;
+    }
+    let decide = m.ref_within(DECIDE_BLOCK, DECIDE_OFFSET);
+    let answer = m.call_with(decide, &arguments);
+    m.set_cost(cost);
+    m.set_reg(Reg::Ax, answer);
+}
+
+/// The bestiary: the creature factory's own data block (segment 4DE5). At
+/// `KIND_POINTERS` sit twelve-byte entries, one per creature kind, each
+/// opening with a far pointer to that kind's variant templates, fifty bytes
+/// apiece; the eight `GRANT_TABLES` follow, sixteen six-byte entries each,
+/// one table per flag word of a template.
+const BESTIARY_BLOCK: u32 = 0x4_5D50;
+const KIND_POINTERS: u16 = 0x3144;
+const KIND_POINTER_STRIDE: u16 = 0xC;
+const TEMPLATE_STRIDE: u16 = 0x32;
+const GRANT_TABLES: [u16; 8] = [
+    0x3252, 0x32B2, 0x3312, 0x3372, 0x33D2, 0x3432, 0x3492, 0x34F2,
+];
+const GRANT_ENTRY_STRIDE: u16 = 6;
+const GRANT_BITS: u16 = 16;
+
+/// A template's fields, as the factory reads them. The trailing word carries
+/// three things at once: its top nibble is the creature's rank, bits ten and
+/// eleven how many extra copies spawn together, and its low six bits are the
+/// eighth grant-flag word. The traits word likewise doubles: bit 0 scales
+/// stats with level, bit 2 grants equipment, and its bits eleven up (bar
+/// twelve) are the seventh grant-flag word.
+const TPL_NUMBERS: u32 = 0x4;
+const TPL_HIT_COUNT: u32 = 0x8;
+const TPL_HIT_FACES: u32 = 0xA;
+const TPL_HIT_BASE: u32 = 0xC;
+const TPL_EXPERIENCE: u32 = 0xE;
+const TPL_GLYPH: u32 = 0x12;
+const TPL_ARMOUR: u32 = 0x13;
+const TPL_SHIELD: u32 = 0x14;
+const TPL_LEVEL: u32 = 0x15;
+const TPL_PACE: u32 = 0x16;
+const TPL_STAT_FIRST: u32 = 0x17;
+const TPL_STAT_SECOND: u32 = 0x19;
+const TPL_STAT_THIRD: u32 = 0x1B;
+const TPL_STAT_FOURTH: u32 = 0x18;
+const TPL_STAT_FIFTH: u32 = 0x1A;
+const TPL_STAT_SIXTH: u32 = 0x1C;
+const TPL_STAT_SEVENTH: u32 = 0x1D;
+const TPL_STAT_EIGHTH: u32 = 0x1E;
+const TPL_STEALTH_BASE: u32 = 0x20;
+const TPL_STAT_NINTH: u32 = 0x1F;
+const TPL_MODES: u32 = 0x21;
+const TPL_GRANTS: u32 = 0x22;
+const TPL_TRAITS: u32 = 0x2E;
+const TPL_FLAGS: u32 = 0x30;
+const TRAIT_LEVELLED: u16 = 1;
+const TRAIT_EQUIPPED: u16 = 4;
+const FLAG_EXTRAS_MASK: u16 = 0xC00;
+const FLAG_EXTRAS_SHIFT: u16 = 10;
+const FLAG_RANK_MASK: u16 = 0xF000;
+const FLAG_RANK_SHIFT: u16 = 12;
+/// The mode bit cleared off every fresh creature, and the state bits levels
+/// and grant loops may set.
+const MODE_CLEARED: u8 = 0x04;
+const STATE_AT_SIXTEEN: u8 = 0x40;
+const STATE_GRANT_HIGH: u8 = 0x20;
+const STATE_GRANT_LOW: u8 = 0x08;
+
+/// The fresh creature's fields the factory fills.
+const CREATURE_KIND_INDEX: u32 = 0x27;
+const CREATURE_VARIANT: u32 = 0x26;
+const CREATURE_GLYPH: u32 = 0x2E;
+const CREATURE_RANK: u32 = 0x2F;
+const CREATURE_LEVEL: u32 = 0x28;
+const CREATURE_ARMOUR: u32 = 0x29;
+const CREATURE_SHIELD: u32 = 0x2A;
+const CREATURE_MODES2: u32 = 0x30;
+/// And its kind record's, the fifty-odd bytes hanging at `HOLDER_KIND`.
+const KIND_HITS: u32 = 0xE;
+const KIND_HITS_MOST: u32 = 0x10;
+const KIND_EXPERIENCE: u32 = 0x14;
+const KIND_PACE_NOW: u32 = 0x18;
+const KIND_MORALE: u32 = 0x12;
+const KIND_MORALE_MOST: u32 = 0x13;
+/// The six working stats sit at 6..=0xB and are copied down to 0..=5; three
+/// more sit past them, and one before.
+const KIND_STAT_BASE: u32 = 6;
+const KIND_STAT_COPY: u32 = 0;
+const KIND_STATS: u32 = 6;
+const KIND_STAT_SEVENTH: u32 = 0xC;
+const KIND_STAT_EIGHTH: u32 = 0xD;
+const KIND_STAT_NINTH: u32 = 0x1B;
+
+/// Level bounds and derivations.
+const LEVEL_MOST: i16 = 0x1E;
+const KINDS_ROLLED: u16 = 0x16;
+const LEVEL_PER_PLAYER: i16 = 3;
+const LEVEL_TENTH: i16 = 10;
+const LEVEL_FIFTH: i16 = 5;
+const HIT_QUARTER: i16 = 4;
+const LEVEL_ROLL_FACES: u16 = 4;
+const LEVEL_ROLL_FACES_B: u16 = 5;
+/// The wandering rank rolls, and the two ranks that roll instead of copying.
+const RANK_WANDERS: u8 = 0xA;
+const RANK_ROLLED: u8 = 9;
+const WANDER_FACES: u16 = 3;
+const WANDER_SPLIT_FACES: u16 = 0xA;
+const WANDER_SPLIT_AT: i16 = 6;
+const WANDER_HIGH_RANK: u8 = 6;
+/// The numbered-effect kind hung on a fresh creature, and the three
+/// level-threshold effects with their thresholds.
+const NUMBERED_EFFECT: u16 = 0x1C;
+const EFFECT_PAST_TEN: u16 = 0x50;
+const EFFECT_PAST_TWENTY: u16 = 0x41;
+const EFFECT_PAST_TWENTYFIVE: u16 = 9;
+const PAST_TEN: u8 = 0xA;
+const PAST_SIXTEEN: u8 = 0x10;
+const PAST_TWENTY: u8 = 0x14;
+const PAST_TWENTYFIVE: u8 = 0x19;
+/// Experience grows by this per level for the levelled kinds.
+const EXPERIENCE_PER_LEVEL: u16 = 0xFA;
+/// The player-level bands that decide a levelled hero-kind's pace.
+const PACE_BAND_COPIED: i16 = 0x14;
+const PACE_BAND_MIDDLE: i16 = 0x32;
+const PACE_BAND_HIGH: i16 = 0x46;
+const PACE_MIDDLE_FACES: u16 = 3;
+const PACE_MIDDLE_EXTRA: u8 = 3;
+const PACE_HIGH_FACES: u16 = 2;
+const PACE_HIGH_EXTRA: u8 = 2;
+/// The morale pool: four-sided dice, one per level, on a base of four.
+const MORALE_BASE: u16 = 4;
+const MORALE_FACES: u16 = 4;
+/// Grant loop seven starts at bit eleven and skips bit twelve; loop eight
+/// stops after bit five. Two grant bits set state instead of granting.
+const GRANTS7_FIRST_BIT: u16 = 0xB;
+const GRANTS7_SKIPPED_BIT: u16 = 0xC;
+const GRANTS8_BITS: u16 = 6;
+const GRANT3_HIGH_BIT: u16 = 3;
+const GRANT3_LOW_BIT: u16 = 4;
+const GRANT4_STATE_BIT: u16 = 0xC;
+
+/// What the factory calls that is still emulated, each at its true split:
+/// the shell maker that answers a blank creature with its kind record hung
+/// on, the equipment-array maker, the outfitter that fills it, and the
+/// granter run once per set flag bit.
+const MAKE_SHELL_BLOCK: u32 = 0x3_37F0;
+const MAKE_SHELL_OFFSET: u16 = 0x00D1;
+const MAKE_SLOTS_BLOCK: u32 = 0x3_37F0;
+const MAKE_SLOTS_OFFSET: u16 = 0x0424;
+const OUTFIT_BLOCK: u32 = 0x0_F480;
+const OUTFIT_OFFSET: u16 = 0x2962;
+const GRANT_BLOCK: u32 = 0x0_F480;
+const GRANT_OFFSET: u16 = 0x042B;
+/// And what it calls that is ported, reached through the machine like
+/// everything else.
+const ROLL_DIE_AT: u32 = 0x0_7A53;
+const ROLL_POOL_AT: u32 = 0x0_5923;
+const COUNT_KIND_ENTRIES_AT: u32 = 0x0_FA7F;
+const COUNT_NUMBERED_AT: u32 = 0x0_FAD1;
+const LINK_EFFECT_AT: u32 = 0x0_66F1;
+
+/// Original: MAJIK+0x1009D (1758:0C1D), entered by far call, from 10 sites.
+///
+/// The creature factory: make a creature -- or a band of them, when the
+/// template asks for extra copies -- and answer the first one made.
+///
+/// Every negative argument is filled in by rolling and written back to the
+/// caller's slot: the level from the player's (a third of it plus one,
+/// capped at thirty), the kind from a d22, the variant from however many the
+/// kind offers at that level -- and none offered returns nothing at all. The
+/// chosen effect number rolls once and is reused by every extra copy.
+///
+/// Each copy gets a blank shell from the shell maker, is chained to the
+/// first, and is filled from the template: rank (two ranks roll theirs),
+/// hit dice, armour, pace, stats -- scaled by level for the levelled kinds,
+/// copied straight otherwise -- morale, equipment when the traits ask, and
+/// one granted effect per set bit across the eight grant-flag words.
+pub fn make_creatures_abi(m: &mut dyn Machine) {
+    // The cost ledger. Ten instructions reach the level test.
+    let mut cost: u64 = 10;
+
+    // A level below one derives from the player's; either way it is capped.
+    let mut level = signed(m.arg16(3));
+    if level < 1 {
+        cost += 8;
+        level = signed(m.read16(m.image(PLAYER_LEVEL))) / LEVEL_PER_PLAYER + 1;
+    } else {
+        cost += 1;
+    }
+    m.write_arg16(3, level as u16);
+    cost += 3;
+    if level > LEVEL_MOST {
+        cost += 2;
+        level = LEVEL_MOST;
+    } else {
+        cost += 1;
+    }
+    m.write_arg16(3, level as u16);
+
+    // A negative kind rolls one of the twenty-two.
+    cost += 3;
+    let mut kind = signed(m.arg16(0));
+    if kind < 0 {
+        cost += 6;
+        kind = call_at(m, ROLL_DIE_AT, &[KINDS_ROLLED]) as i16 - 1;
+        m.write_arg16(0, kind as u16);
+    }
+
+    // The kind's template array, and a variant within it -- rolled from the
+    // count within rank when the caller left it negative, with none at all
+    // answering nothing.
+    cost += 9;
+    let templates = m.read_ref(
+        m.image(BESTIARY_BLOCK)
+            + u32::from(KIND_POINTERS.wrapping_add((kind as u16).wrapping_mul(KIND_POINTER_STRIDE))),
+    );
+    let mut variant = signed(m.arg16(1));
+    if variant < 0 {
+        cost += 9;
+        let offered = call_at(m, COUNT_KIND_ENTRIES_AT, &[kind as u16, level as u16]);
+        if offered == 0 {
+            cost += 3 + 6;
+            m.set_cost(cost);
+            return m.set_ref_result(m.null_ref());
+        }
+        cost += 6;
+        variant = call_at(m, ROLL_DIE_AT, &[offered]) as i16 - 1;
+        m.write_arg16(1, variant as u16);
+    }
+
+    // Twenty instructions fetch the template, zero the chain heads, read how
+    // many extra copies spawn, and hop to the loop test.
+    cost += 20;
+    let template = m.ref_plus(templates, (variant as u16).wrapping_mul(TEMPLATE_STRIDE));
+    let tat = m.bytes_of(template);
+    let tpl_flags = m.read16(tat + TPL_FLAGS);
+    let mut extras = signed((tpl_flags & FLAG_EXTRAS_MASK) >> FLAG_EXTRAS_SHIFT);
+    let mut first = m.null_ref();
+
+    loop {
+        // The loop test: two instructions out, three around again.
+        if extras < 0 {
+            cost += 2 + 2 + 6;
+            break;
+        }
+        cost += 3;
+        extras -= 1;
+
+        // A blank shell, chained to the first -- the first zeroes its own
+        // links and holder words, a later copy is threaded in right after
+        // the first, its forward neighbour's back-link written without a
+        // null test exactly as the original writes it.
+        cost += 6;
+        let shell = m.ref_within(MAKE_SHELL_BLOCK, MAKE_SHELL_OFFSET);
+        m.call_with(shell, &[]);
+        let fresh = m.ref_in(Reg::Dx, Reg::Ax);
+        let fat = m.bytes_of(fresh);
+        if first.is_null() {
+            cost += 10;
+            first = fresh;
+            m.write16(fat + RECORD_TAG, 0);
+            m.write16(fat + RECORD_FLAGS, 0);
+            m.write_ref(fat + RECORD_NEXT, m.null_ref());
+            m.write_ref(fat + RECORD_PREVIOUS, m.null_ref());
+        } else {
+            cost += 19;
+            let neighbour = m.read_ref(m.bytes_of(first));
+            m.write_ref(fat, neighbour);
+            m.write_ref(fat + RECORD_PREVIOUS, first);
+            m.write_ref(m.bytes_of(neighbour) + RECORD_PREVIOUS, fresh);
+            m.write_ref(m.bytes_of(first), fresh);
+        }
+
+        // Twenty-five instructions copy the plain fields and reach the rank
+        // test.
+        cost += 25;
+        let modes = m.read8(tat + TPL_MODES) & !MODE_CLEARED;
+        m.write8(fat + CREATURE_MODES2, modes);
+        m.write_ref(fat + HOLDER_EFFECTS, m.null_ref());
+        m.write8(fat + CREATURE_KIND_INDEX, kind as u8);
+        m.write8(fat + CREATURE_VARIANT, variant as u8);
+        m.write_ref(fat + CREATURE_QUARRY, m.null_ref());
+        m.write8(fat + CREATURE_GLYPH, m.read8(tat + TPL_GLYPH));
+
+        let rank = ((tpl_flags & FLAG_RANK_MASK) >> FLAG_RANK_SHIFT) as u8;
+        if rank == RANK_WANDERS {
+            // The first roll is kept only in a dead slot; the second decides
+            // between the two wandering ranks. Twelve instructions to the
+            // split, three either side of it.
+            cost += 12 + 3;
+            call_at(m, ROLL_DIE_AT, &[WANDER_FACES]);
+            let split = call_at(m, ROLL_DIE_AT, &[WANDER_SPLIT_FACES]);
+            let wander = if signed(split) < WANDER_SPLIT_AT {
+                0
+            } else {
+                WANDER_HIGH_RANK
+            };
+            m.write8(fat + CREATURE_RANK, wander);
+        } else if rank == RANK_ROLLED {
+            cost += 2 + 7;
+            let rolled = call_at(m, ROLL_DIE_AT, &[u16::from(RANK_ROLLED)]);
+            m.write8(fat + CREATURE_RANK, (rolled as u8).wrapping_add(0xFF));
+        } else {
+            cost += 2 + 4;
+            m.write8(fat + CREATURE_RANK, rank);
+        }
+
+        // A template with an effect list hangs a numbered effect on the
+        // creature, its number rolled once from what the level offers.
+        cost += 4;
+        let f = fresh.raw();
+        if !m.read_ref(tat + TPL_NUMBERS).is_null() {
+            cost += 2;
+            let mut number = signed(m.arg16(2));
+            if number < 0 {
+                cost += 9;
+                let t = template.raw();
+                let offered = call_at(
+                    m,
+                    COUNT_NUMBERED_AT,
+                    &[t as u16, (t >> 16) as u16, level as u16],
+                );
+                if offered == 0 {
+                    cost += 3;
+                    number = 0;
+                } else {
+                    cost += 5;
+                    number = call_at(m, ROLL_DIE_AT, &[offered]) as i16 - 1;
+                }
+                m.write_arg16(2, number as u16);
+            }
+            cost += 11;
+            call_at(
+                m,
+                LINK_EFFECT_AT,
+                &[
+                    f as u16,
+                    (f >> 16) as u16,
+                    NUMBERED_EFFECT,
+                    0,
+                    number as u16,
+                    0,
+                    0,
+                ],
+            );
+        }
+
+        // The stats, by whether this kind levels.
+        cost += 4;
+        let traits = m.read16(tat + TPL_TRAITS);
+        let kat = m.bytes_of(m.read_ref(fat + HOLDER_KIND));
+        if traits & TRAIT_LEVELLED != 0 {
+            // The creature's own level: rolled around the asked one for the
+            // ordinary kinds, exactly it for kind nought; capped either way.
+            cost += 3;
+            let mut own = if kind as u8 != 0 {
+                cost += 9;
+                (call_at(m, ROLL_DIE_AT, &[LEVEL_ROLL_FACES]) as u8)
+                    .wrapping_add(level as u8)
+                    .wrapping_add(0xFF)
+            } else {
+                cost += 3;
+                level as u8
+            };
+            cost += 3 + 2;
+            if own > LEVEL_MOST as u8 {
+                own = LEVEL_MOST as u8;
+            }
+            cost += 2;
+            m.write8(fat + CREATURE_LEVEL, own);
+
+            // Armour and shield: the template's, plus a quarter of itself
+            // per ten levels -- the original's exact idiv-and-mul shape.
+            cost += 21 + 21;
+            let tenth = signed(u16::from(own)) / LEVEL_TENTH;
+            for (from, into) in [(TPL_ARMOUR, CREATURE_ARMOUR), (TPL_SHIELD, CREATURE_SHIELD)] {
+                let base = u16::from(m.read8(tat + from));
+                let grown = base.wrapping_mul(tenth as u16);
+                let quarter = (i32::from(grown as i16) / i32::from(HIT_QUARTER)) as i16;
+                m.write8(fat + into, (quarter as u8).wrapping_add(m.read8(tat + from)));
+            }
+
+            // Hits: the pool, with one extra die per ten levels.
+            cost += 18;
+            let dice = m.read16(tat + TPL_HIT_COUNT).wrapping_add(tenth as u16);
+            let base = m.read16(tat + TPL_HIT_BASE);
+            let faces = m.read16(tat + TPL_HIT_FACES);
+            let hits = call_at(m, ROLL_POOL_AT, &[base, dice, faces]);
+            cost += 19;
+            m.write16(kat + KIND_HITS, hits);
+            m.write16(kat + KIND_HITS_MOST, m.read16(kat + KIND_HITS));
+            let experience = m.read_ref(tat + TPL_EXPERIENCE).raw();
+            m.write16(kat + KIND_EXPERIENCE, experience as u16);
+            m.write16(kat + KIND_EXPERIENCE + 2, (experience >> 16) as u16);
+
+            if kind as u8 != 0 {
+                // Pace falls by one per ten levels, floored at one.
+                cost += 16;
+                let paced = signed(u16::from(m.read8(tat + TPL_PACE))) - tenth;
+                cost += if paced < 1 { 2 } else { 1 };
+                let pace = if paced < 1 { 1 } else { paced as u8 };
+                cost += 4;
+                m.write8(kat + KIND_PACE, pace);
+            } else {
+                // Kind nought is the hero's own: experience grows with
+                // level, thresholds add effects and state, and pace comes
+                // from the player's level band.
+                cost += 27;
+                let grown = experience.wrapping_add(
+                    i32::from(u16::from(own).wrapping_mul(EXPERIENCE_PER_LEVEL) as i16) as u32,
+                );
+                m.write16(kat + KIND_EXPERIENCE, grown as u16);
+                m.write16(kat + KIND_EXPERIENCE + 2, (grown >> 16) as u16);
+
+                if own > PAST_TEN {
+                    cost += 14;
+                    call_at(
+                        m,
+                        LINK_EFFECT_AT,
+                        &[
+                            f as u16,
+                            (f >> 16) as u16,
+                            EFFECT_PAST_TEN,
+                            0,
+                            u16::from(own),
+                            0,
+                            0,
+                        ],
+                    );
+                }
+                cost += 3;
+                if own > PAST_SIXTEEN {
+                    cost += 1;
+                    let state = m.read8(fat + RECORD_STATE);
+                    m.write8(fat + RECORD_STATE, state | STATE_AT_SIXTEEN);
+                }
+                cost += 3;
+                if own > PAST_TWENTY {
+                    cost += 14;
+                    call_at(
+                        m,
+                        LINK_EFFECT_AT,
+                        &[
+                            f as u16,
+                            (f >> 16) as u16,
+                            EFFECT_PAST_TWENTY,
+                            0,
+                            u16::from(own),
+                            0,
+                            0,
+                        ],
+                    );
+                }
+                cost += 3;
+                if own > PAST_TWENTYFIVE {
+                    cost += 14;
+                    call_at(
+                        m,
+                        LINK_EFFECT_AT,
+                        &[
+                            f as u16,
+                            (f >> 16) as u16,
+                            EFFECT_PAST_TWENTYFIVE,
+                            0,
+                            u16::from(own),
+                            0,
+                            0,
+                        ],
+                    );
+                }
+
+                cost += 4;
+                let player = signed(m.read16(m.image(PLAYER_LEVEL)));
+                let pace = if player < PACE_BAND_COPIED {
+                    cost += 6;
+                    m.read8(tat + TPL_PACE)
+                } else {
+                    cost += 4;
+                    if player < PACE_BAND_MIDDLE {
+                        cost += 9;
+                        (call_at(m, ROLL_DIE_AT, &[PACE_MIDDLE_FACES]) as u8)
+                            .wrapping_add(PACE_MIDDLE_EXTRA)
+                    } else {
+                        cost += 4;
+                        if player < PACE_BAND_HIGH {
+                            cost += 9;
+                            (call_at(m, ROLL_DIE_AT, &[PACE_HIGH_FACES]) as u8)
+                                .wrapping_add(PACE_HIGH_EXTRA)
+                        } else {
+                            cost += 7;
+                            call_at(m, ROLL_DIE_AT, &[PACE_HIGH_FACES]) as u8
+                        }
+                    }
+                };
+                m.write8(kat + KIND_PACE, pace);
+            }
+
+            // Pace now starts full; stealth and the nine stats follow, six
+            // of them growing by a fifth of the level, three by all of it.
+            cost += 6 + 6 + 5 + 90 + 6 + 15 + 1;
+            m.write8(kat + KIND_PACE_NOW, m.read8(kat + KIND_PACE));
+            m.write8(
+                kat + KIND_STEALTH,
+                m.read8(tat + TPL_STEALTH_BASE).wrapping_add(own),
+            );
+            m.write8(kat + KIND_STAT_NINTH, m.read8(tat + TPL_STAT_NINTH));
+            let fifth = (signed(u16::from(own)) / LEVEL_FIFTH) as u8;
+            for (from, into) in [
+                (TPL_STAT_FIRST, KIND_STAT_BASE),
+                (TPL_STAT_SECOND, KIND_STAT_BASE + 1),
+                (TPL_STAT_THIRD, KIND_STAT_BASE + 2),
+                (TPL_STAT_FOURTH, KIND_STAT_BASE + 3),
+                (TPL_STAT_FIFTH, KIND_STAT_BASE + 4),
+                (TPL_STAT_SIXTH, KIND_STAT_BASE + 5),
+            ] {
+                m.write8(kat + into, m.read8(tat + from).wrapping_add(fifth));
+            }
+            m.write8(
+                kat + KIND_STAT_SEVENTH,
+                m.read8(tat + TPL_STAT_SEVENTH).wrapping_add(own),
+            );
+            m.write8(
+                kat + KIND_STAT_EIGHTH,
+                m.read8(tat + TPL_STAT_EIGHTH).wrapping_add(fifth),
+            );
+        } else {
+            // The unlevelled kinds: one roll widens the template's level,
+            // everything else copies straight across. A fixed one hundred
+            // and six instructions, the level clamp costing two either way.
+            cost += 1 + 106;
+            let mut own = (call_at(m, ROLL_DIE_AT, &[LEVEL_ROLL_FACES_B]) as u8)
+                .wrapping_add(m.read8(tat + TPL_LEVEL))
+                .wrapping_add(0xFF);
+            if own > LEVEL_MOST as u8 {
+                own = LEVEL_MOST as u8;
+            }
+            m.write8(fat + CREATURE_LEVEL, own);
+            m.write8(fat + CREATURE_ARMOUR, m.read8(tat + TPL_ARMOUR));
+            m.write8(fat + CREATURE_SHIELD, m.read8(tat + TPL_SHIELD));
+            let base = m.read16(tat + TPL_HIT_BASE);
+            let dice = m.read16(tat + TPL_HIT_COUNT);
+            let faces = m.read16(tat + TPL_HIT_FACES);
+            let hits = call_at(m, ROLL_POOL_AT, &[base, dice, faces]);
+            m.write16(kat + KIND_HITS, hits);
+            m.write16(kat + KIND_HITS_MOST, m.read16(kat + KIND_HITS));
+            let experience = m.read_ref(tat + TPL_EXPERIENCE).raw();
+            m.write16(kat + KIND_EXPERIENCE, experience as u16);
+            m.write16(kat + KIND_EXPERIENCE + 2, (experience >> 16) as u16);
+            m.write8(kat + KIND_PACE, m.read8(tat + TPL_PACE));
+            m.write8(kat + KIND_PACE_NOW, m.read8(kat + KIND_PACE));
+            m.write8(kat + KIND_STEALTH, m.read8(tat + TPL_STEALTH_BASE));
+            m.write8(kat + KIND_STAT_NINTH, m.read8(tat + TPL_STAT_NINTH));
+            for (from, into) in [
+                (TPL_STAT_FIRST, KIND_STAT_BASE),
+                (TPL_STAT_SECOND, KIND_STAT_BASE + 1),
+                (TPL_STAT_THIRD, KIND_STAT_BASE + 2),
+                (TPL_STAT_FOURTH, KIND_STAT_BASE + 3),
+                (TPL_STAT_FIFTH, KIND_STAT_BASE + 4),
+                (TPL_STAT_SIXTH, KIND_STAT_BASE + 5),
+                (TPL_STAT_SEVENTH, KIND_STAT_SEVENTH),
+                (TPL_STAT_EIGHTH, KIND_STAT_EIGHTH),
+            ] {
+                m.write8(kat + into, m.read8(tat + from));
+            }
+        }
+
+        // The six working stats copy down to the front of the kind record,
+        // and morale rolls one four-sided die per asked level on a base of
+        // four -- the asked level, not the creature's own.
+        cost += 36 + 15;
+        for stat in 0..KIND_STATS {
+            m.write8(kat + KIND_STAT_COPY + stat, m.read8(kat + KIND_STAT_BASE + stat));
+        }
+        let asked = m.arg16(3);
+        let morale = call_at(m, ROLL_POOL_AT, &[MORALE_BASE, asked, MORALE_FACES]);
+        m.write8(kat + KIND_MORALE, morale as u8);
+        m.write8(kat + KIND_MORALE_MOST, m.read8(kat + KIND_MORALE));
+
+        // Equipment, when the traits ask: an empty slot array is made and
+        // the outfitter fills it.
+        cost += 3;
+        if traits & TRAIT_EQUIPPED != 0 {
+            cost += 9;
+            let slots = m.ref_within(MAKE_SLOTS_BLOCK, MAKE_SLOTS_OFFSET);
+            m.call_with(slots, &[]);
+            let made = m.ref_in(Reg::Dx, Reg::Ax);
+            m.write_ref(fat + HOLDER_SLOTS, made);
+            let outfit = m.ref_within(OUTFIT_BLOCK, OUTFIT_OFFSET);
+            m.call_with(outfit, &[f as u16, (f >> 16) as u16, m.arg16(3)]);
+        }
+
+        // The eight grant loops: sixteen bits a word, one granted effect per
+        // set bit, at the creature's own level. Loop three's bits three and
+        // four and loop four's bit twelve set state instead; loop seven
+        // starts at bit eleven and skips twelve; loop eight stops after
+        // five. The ledger prices every tested bit and every taken branch.
+        let own_level = u16::from(m.read8(fat + CREATURE_LEVEL));
+        for (table, grants) in GRANT_TABLES.iter().enumerate() {
+            let word = m.read16(tat + TPL_GRANTS + (table as u32) * 2);
+            let (first_bit, last_bit) = match table {
+                6 => (GRANTS7_FIRST_BIT, GRANT_BITS),
+                7 => (0, GRANTS8_BITS),
+                _ => (0, GRANT_BITS),
+            };
+            cost += 5;
+            for bit in first_bit..last_bit {
+                cost += 4;
+                if table == 6 {
+                    cost += 2;
+                    if bit == GRANTS7_SKIPPED_BIT {
+                        continue;
+                    }
+                }
+                cost += 3;
+                if word & (1 << bit) == 0 {
+                    continue;
+                }
+                match (table, bit) {
+                    (2, GRANT3_HIGH_BIT) => {
+                        cost += 5;
+                        let state = m.read8(fat + RECORD_STATE);
+                        m.write8(fat + RECORD_STATE, state | STATE_AT_SIXTEEN);
+                    }
+                    (2, GRANT3_LOW_BIT) => {
+                        cost += 7;
+                        let state = m.read8(fat + RECORD_STATE);
+                        m.write8(fat + RECORD_STATE, state | STATE_GRANT_HIGH);
+                    }
+                    (3, GRANT4_STATE_BIT) => {
+                        cost += 4;
+                        let state = m.read8(fat + RECORD_STATE);
+                        m.write8(fat + RECORD_STATE, state | STATE_GRANT_LOW);
+                    }
+                    (2, _) => {
+                        cost += 4 + 17;
+                        grant(m, fresh, *grants, bit, own_level);
+                    }
+                    (3, _) => {
+                        cost += 2 + 17 + 1;
+                        grant(m, fresh, *grants, bit, own_level);
+                    }
+                    _ => {
+                        cost += 17;
+                        grant(m, fresh, *grants, bit, own_level);
+                    }
+                }
+            }
+        }
+        cost += 1;
+    }
+
+    m.set_cost(cost);
+    m.set_ref_result(first);
+}
+
+/// One granted effect: the emulated granter, handed the creature, the
+/// six-byte grant entry -- spelled in the bestiary's own segment, as the
+/// original spells it -- and a level.
+fn grant(m: &mut dyn Machine, creature: Ref, table: u16, bit: u16, level: u16) {
+    let entry = m.ref_within(
+        BESTIARY_BLOCK,
+        table.wrapping_add(bit.wrapping_mul(GRANT_ENTRY_STRIDE)),
+    );
+    let e = entry.raw();
+    let c = creature.raw();
+    let target = m.ref_within(GRANT_BLOCK, GRANT_OFFSET);
+    m.call_with(
+        target,
+        &[c as u16, (c >> 16) as u16, e as u16, (e >> 16) as u16, level],
+    );
+}
+
 /// The allocator every record comes from, which answers a far pointer.
 const TAKE_RECORD: u32 = 0x3_37FB;
 /// The field this constructor fills that nothing else has needed yet.

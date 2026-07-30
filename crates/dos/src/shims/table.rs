@@ -388,6 +388,56 @@ pub const PORTED: &[PortedFunction] = &[
         pops: 0,
     },
     PortedFunction {
+        name: "make_creatures",
+        image_offset: 0x1_009D,
+        far: true,
+        // Multi-path; every path declares its exact price with set_cost.
+        instruction_cost: 700,
+        run: records::make_creatures_abi,
+        returns: Returns::Long,
+        pops: 0,
+    },
+    PortedFunction {
+        name: "unplace_creature",
+        image_offset: 0x0_BFCB,
+        far: true,
+        // Multi-path; every path declares its exact price with set_cost.
+        instruction_cost: 160,
+        run: map::unplace_creature_abi,
+        returns: Returns::Word,
+        pops: 0,
+    },
+    PortedFunction {
+        name: "attach_to_square",
+        image_offset: 0x0_B0EE,
+        far: true,
+        // Multi-path; every path declares its exact price with set_cost.
+        instruction_cost: 82,
+        run: map::attach_to_square_abi,
+        returns: Returns::Word,
+        pops: 0,
+    },
+    PortedFunction {
+        name: "place_creature",
+        image_offset: 0x0_CEC3,
+        far: true,
+        // Multi-path; every path declares its exact price with set_cost.
+        instruction_cost: 41,
+        run: map::place_creature_abi,
+        returns: Returns::Word,
+        pops: 0,
+    },
+    PortedFunction {
+        name: "creature_turn",
+        image_offset: 0x0_55F9,
+        far: true,
+        // Multi-path; every path declares its exact price with set_cost.
+        instruction_cost: 28,
+        run: records::creature_turn_abi,
+        returns: Returns::Word,
+        pops: 0,
+    },
+    PortedFunction {
         name: "within_view",
         image_offset: 0x0_5C03,
         far: true,

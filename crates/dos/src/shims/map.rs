@@ -1233,6 +1233,220 @@ pub fn place_on_map_abi(m: &mut dyn Machine) {
     m.set_reg(Reg::Ax, 0);
 }
 
+/// Standing a creature onto a square: allocates its slot in the creature
+/// table, writes where it stands, and lets its effects know. Emulated, and
+/// entered at its true segment split (1305:0528) as every code reference is.
+const STAND_ONTO_SQUARE_BLOCK: u32 = 0x0_AF50;
+const STAND_ONTO_SQUARE_OFFSET: u16 = 0x0528;
+
+/// Original: MAJIK+0x0CEC3 (1305:1F73), entered by far call, from 15 sites.
+///
+/// Put a creature on the map: on the named square when no creature already
+/// stands there, otherwise on a random acceptable one.
+///
+/// The creature-placing sibling of [`place_on_map_abi`], differing where it
+/// matters (the two were ported from their own listings): naming a square
+/// does *not* skip the occupancy test -- two creatures never share a square,
+/// so a taken square falls back to rolling -- and a rolled square must be
+/// free of creatures as well as of anything carrying the blocking property.
+/// The property is the same one that stops sight: what cannot be seen past
+/// cannot be stood on either.
+pub fn place_creature_abi(m: &mut dyn Machine) {
+    let asked_row = m.arg16(0);
+    let asked_column = m.arg16(1);
+    let creature = m.ref_arg(2);
+    let raw = creature.raw();
+
+    // Exact instruction price, counted from the listing per path: ten to
+    // refuse a nought row, twelve a nought column, twenty-six a taken square
+    // -- each falling to the rolling loop -- and forty-one for the whole
+    // named-square path, call and exit included.
+    let mut cost: u64;
+    let mut named = None;
+    if asked_row == 0 {
+        cost = 10;
+    } else if asked_column == 0 {
+        cost = 12;
+    } else if cell_field(m, asked_row as i16, asked_column as i16, CELL_CREATURE) != 0 {
+        cost = 26;
+    } else {
+        cost = 41;
+        named = Some((asked_row, asked_column));
+    }
+
+    let (row, column) = match named {
+        Some(square) => square,
+        None => loop {
+            // Seventeen instructions roll and bounds-test a square; fifteen
+            // more read its terrain, fourteen more its occupant, twenty-three
+            // more fetch what lies on it -- each test's failure rolling again.
+            cost += 17;
+            let row = call_at(m, ROLL_DIE, &[RANDOM_ROWS]);
+            let column = call_at(m, ROLL_DIE, &[RANDOM_COLUMNS]);
+            if call_at(m, IN_BOUNDS, &[row, column]) == 0 {
+                continue;
+            }
+            cost += 15;
+            if cell_field(m, row as i16, column as i16, CELL_TERRAIN) != OPEN_FLOOR {
+                continue;
+            }
+            cost += 14;
+            if cell_field(m, row as i16, column as i16, CELL_CREATURE) != 0 {
+                continue;
+            }
+            cost += 23;
+
+            // Walk everything lying there; the walk runs to the end even
+            // after a blocker is found, as the original's does. One
+            // instruction hops into the loop, each test costs three, each
+            // record thirteen, and each blocking one a further one.
+            let mut blocked = false;
+            let head = record_at(m, row as i16, column as i16, CELL_FLOOR, FLOOR_TABLE);
+            if head.raw() != m.null_ref().raw() {
+                cost += 1 + 3;
+                let mut lying = head;
+                while lying.raw() != m.null_ref().raw() {
+                    cost += 13 + 3;
+                    let held = m.read_ref(m.bytes_of(lying) + BLOCKER_OWNER);
+                    if has_property(m, held, STOPS_SIGHT) {
+                        blocked = true;
+                        cost += 1;
+                    }
+                    lying = m.read_ref(m.bytes_of(lying));
+                }
+            }
+            // Two instructions judge the walk; a blocked square costs one
+            // more to reroll, an accepted one seven to call and seven out.
+            cost += 2;
+            if blocked {
+                cost += 1;
+                continue;
+            }
+            cost += 7 + 7;
+            break (row, column);
+        },
+    };
+
+    let stand = m.ref_within(STAND_ONTO_SQUARE_BLOCK, STAND_ONTO_SQUARE_OFFSET);
+    m.call_with(stand, &[row, column, raw as u16, (raw >> 16) as u16]);
+    m.set_cost(cost);
+    m.set_reg(Reg::Ax, 0);
+}
+
+/// The blocker-list table is probed from slot one to here for a free entry,
+/// and an attach gives up from one below that -- so its last two slots are
+/// unreachable by design.
+const LAST_BLOCKER_SLOT: u16 = 0x3E7;
+const BLOCKER_SLOTS_FULL: u16 = 0x3E6;
+/// A list slot is a far pointer, four bytes.
+const LIST_SLOT_BYTES: u32 = 4;
+/// A record's back-link sits after its forward one.
+const PREVIOUS_LINK: u32 = 4;
+/// "noMa", the message reported when the table is full, kept as a far pointer
+/// the original pushes as stored -- and the reporter it is handed to, at its
+/// true segment split.
+const NO_MORE_ATTACH_SLOTS: u32 = 0x4_0A12;
+const GIVE_UP_BLOCK: u32 = 0x0_74E0;
+const GIVE_UP_OFFSET: u16 = 0x061E;
+
+/// Original: MAJIK+0x0B0EE (1305:019E), entered by far call, from 11 sites.
+///
+/// Hook a chain of records into a square's blocker list, and mark the square
+/// changed.
+///
+/// A square with no list is given the first free slot in the table, probed
+/// from slot one, and the slot points at the chain; a full table is reported
+/// and nothing is attached. A square that already has one gets the chain put
+/// in front: the slot takes the new chain, the chain is walked to its tail,
+/// the tail's forward link takes the old head and the old head's back-link
+/// the tail. The walk keeps its cursor in the caller's argument slot, and the
+/// old head's back-link is written without a null test -- both exactly as the
+/// original has them.
+pub fn attach_to_square_abi(m: &mut dyn Machine) {
+    let row = m.arg16(0);
+    let column = m.arg16(1);
+    let attached = m.ref_arg(2);
+
+    // Twenty-three instructions reach the square's slot word and branch on it.
+    let mut cost: u64 = 23;
+    let grid = m.read_ref(m.image(MAP_GRID));
+    let offset = row
+        .wrapping_mul(ROW_STRIDE)
+        .wrapping_add(column.wrapping_mul(CELL_BYTES as u16));
+    let cell = m.bytes_of(m.ref_plus(grid, offset));
+    let table = m.bytes_of(m.read_ref(m.image(BLOCKER_TABLE)));
+
+    if m.read16(cell + CELL_BLOCKER) == 0 {
+        // Two instructions enter the probe loop, each probe costs eight, each
+        // taken slot three more to step past -- two instead to fall out at
+        // the last -- and two judge where the probing stopped.
+        cost += 2;
+        let mut slot = 1u16;
+        loop {
+            cost += 8;
+            if m.read_ref(table + u32::from(slot) * LIST_SLOT_BYTES).is_null() {
+                break;
+            }
+            if slot < LAST_BLOCKER_SLOT {
+                cost += 3;
+                slot += 1;
+            } else {
+                cost += 2;
+                break;
+            }
+        }
+        cost += 2;
+        if slot < BLOCKER_SLOTS_FULL {
+            // Twenty-nine put the slot on the square and the chain in the
+            // slot, the last of them the jump to the shared exit.
+            cost += 29;
+            m.write16(cell + CELL_BLOCKER, slot);
+            m.write_ref(table + u32::from(slot) * LIST_SLOT_BYTES, attached);
+        } else {
+            // Eight report the full table, jump included.
+            cost += 8;
+            let message = m.read_ref(m.image(NO_MORE_ATTACH_SLOTS)).raw();
+            let report = m.ref_within(GIVE_UP_BLOCK, GIVE_UP_OFFSET);
+            m.call_with(report, &[message as u16, (message >> 16) as u16]);
+        }
+    } else {
+        // Forty-seven instructions (the hop across the empty-slot arm and the
+        // twice-computed addressing) read the old head and point the slot at
+        // the new chain; the walk to the chain's tail costs four a test and
+        // four a step, and nine relink tail and old head.
+        cost += 47;
+        let which = m.read16(cell + CELL_BLOCKER);
+        let slot = table + u32::from(which) * LIST_SLOT_BYTES;
+        let old_head = m.read_ref(slot);
+        m.write_ref(slot, attached);
+
+        let mut tail = attached;
+        cost += 4;
+        while !m.read_ref(m.bytes_of(tail)).is_null() {
+            tail = m.read_ref(m.bytes_of(tail));
+            m.write_ref_arg(2, tail);
+            cost += 4 + 4;
+        }
+        cost += 9;
+        m.write_ref(m.bytes_of(tail), old_head);
+        m.write_ref(m.bytes_of(old_head) + PREVIOUS_LINK, tail);
+    }
+
+    // The shared exit: eighteen instructions mark the square changed and
+    // return nought.
+    cost += 18;
+    let terrain = m.read_ref(m.image(TERRAIN_TABLE));
+    let changed = row
+        .wrapping_mul(TERRAIN_ROW_BYTES)
+        .wrapping_add(column.wrapping_mul(SQUARE_BYTES))
+        .wrapping_add(1);
+    let at = m.bytes_of(m.ref_plus(terrain, changed));
+    let flags = m.read8(at);
+    m.write8(at, flags | CHANGED_BIT);
+    m.set_cost(cost);
+    m.set_reg(Reg::Ax, 0);
+}
+
 /// The corner of the map the view is showing.
 const VIEW_TOP: u32 = 0x4_0684;
 const VIEW_LEFT: u32 = 0x4_0686;
@@ -1413,6 +1627,210 @@ fn terrain_at(m: &mut dyn Machine, terrain: Ref, row: i16, column: i16) -> u8 {
         .wrapping_add((column as u16).wrapping_mul(SQUARE_BYTES));
     let at = m.ref_plus(terrain, offset);
     m.read8(m.bytes_of(at))
+}
+
+/// A creature's equipment: a far pointer to an array of slot pointers, of
+/// which only the first two follow their holder from square to square here.
+const HOLDER_SLOTS: u32 = 0x1C;
+const SLOT_BYTES: u32 = 4;
+/// The tag run through a creature and its held things as it leaves a square
+/// -- the counterpart of the 0x3F0 its arrival runs -- and the two runners.
+const LEAVING_TAG: u16 = 0x3EE;
+const RUN_TAG_HOLDER: u32 = 0x0_74BE;
+const RUN_TAG_ITEMS: u32 = 0x0_73F3;
+/// What the square redraw leans on beyond the wipe-and-glyph helpers above
+/// and the sight check and glyph lookup named further down (`CAN_SEE`,
+/// `GLYPH_AT`).
+const SQUARE_WITHIN_VIEW: u32 = 0x0_5C03;
+/// Zero until the dungeon view is on screen; nothing is redrawn before then.
+const MAP_SHOWING: u32 = 0x4_05DC;
+/// "lmmx", reported when the square's creature slot does not hold the
+/// creature being lifted. The original spells the pointer DS:0x24.
+const NOT_THE_OCCUPANT_BLOCK: u32 = 0x4_0AC0;
+const NOT_THE_OCCUPANT: u16 = 0x24;
+
+/// Original: MAJIK+0x0BFCB (1305:107B), entered by far call, from 10 sites.
+///
+/// Take a creature off its square, telling everything that cares and
+/// redrawing the square it left.
+///
+/// The leaving tag runs through the creature and through its first two
+/// equipment slots -- each held thing also takes the creature's square as its
+/// own, the second only when it is not the same thing as the first. The
+/// square's creature slot must hold this creature; anything else is reported
+/// ("lmmx") and nothing is changed. Otherwise slot and cell are emptied and
+/// the creature's square zeroed -- kept for the hero, whose square the redraw
+/// below still needs, and zeroed again after it.
+///
+/// The redraw happens only once the map is showing, and only if the hero
+/// could see the square and it sits within the view: the square's glyph is
+/// re-fetched, the square wiped, and the glyph drawn in its colour, exactly
+/// as the scroller's redraw does it.
+pub fn unplace_creature_abi(m: &mut dyn Machine) {
+    let creature = m.ref_arg(0);
+    let at = m.bytes_of(creature);
+    let raw = creature.raw();
+    let row = u16::from(m.read8(at + CREATURE_ROW));
+    let column = u16::from(m.read8(at + CREATURE_COLUMN));
+
+    // Forty-two instructions save the square, mark it changed, run the tag
+    // through the creature and test its equipment pointer.
+    let mut cost: u64 = 42;
+    let terrain = m.read_ref(m.image(TERRAIN_TABLE));
+    let square = row
+        .wrapping_mul(TERRAIN_ROW_BYTES)
+        .wrapping_add(column.wrapping_mul(SQUARE_BYTES));
+    let marked = m.bytes_of(m.ref_plus(terrain, square)) + 1;
+    let held = m.read8(marked);
+    m.write8(marked, held | CHANGED_BIT);
+    call_at(m, RUN_TAG_HOLDER, &[raw as u16, (raw >> 16) as u16, LEAVING_TAG]);
+
+    let slots = m.read_ref(at + HOLDER_SLOTS);
+    if slots.raw() == m.null_ref().raw() {
+        cost += 1;
+    } else {
+        // Four instructions test the first slot, eighteen move its item and
+        // run the tag through it; five test the second, eight compare it with
+        // the first (two more when the segments already match), and the same
+        // eighteen when it is a different thing.
+        cost += 4;
+        let first = m.read_ref(m.bytes_of(slots));
+        if first.raw() != m.null_ref().raw() {
+            cost += 18;
+            let fat = m.bytes_of(first);
+            m.write8(fat + THING_ROW, row as u8);
+            m.write8(fat + THING_COLUMN, column as u8);
+            let f = first.raw();
+            call_at(m, RUN_TAG_ITEMS, &[f as u16, (f >> 16) as u16, LEAVING_TAG]);
+        }
+        cost += 5;
+        let second = m.read_ref(m.bytes_of(slots) + SLOT_BYTES);
+        if second.raw() != m.null_ref().raw() {
+            cost += 8;
+            let again = m.read_ref(m.bytes_of(slots)).raw();
+            let mut different = true;
+            if second.raw() >> 16 == again >> 16 {
+                cost += 2;
+                different = second.raw() != again;
+            }
+            if different {
+                cost += 18;
+                let sat = m.bytes_of(second);
+                m.write8(sat + THING_ROW, row as u8);
+                m.write8(sat + THING_COLUMN, column as u8);
+                let s = second.raw();
+                call_at(m, RUN_TAG_ITEMS, &[s as u16, (s >> 16) as u16, LEAVING_TAG]);
+            }
+        }
+    }
+
+    // Thirty-two instructions fetch the square's occupant and compare its
+    // segment half, two more its offset; a stranger costs one to hop to the
+    // report, six to make it, and six out.
+    cost += 32;
+    let grid = m.read_ref(m.image(MAP_GRID));
+    let offset = row
+        .wrapping_mul(ROW_STRIDE)
+        .wrapping_add(column.wrapping_mul(CELL_BYTES as u16));
+    let cell = m.bytes_of(m.ref_plus(grid, offset));
+    let which = m.read16(cell + CELL_CREATURE);
+    let table = m.read_ref(m.image(CREATURE_TABLE));
+    let slot = m.bytes_of(table) + u32::from(which) * CREATURE_SLOT_BYTES;
+    let occupant = m.read_ref(slot).raw();
+
+    let mut stranger = occupant >> 16 != raw >> 16;
+    if !stranger {
+        cost += 2;
+        stranger = occupant as u16 != raw as u16;
+    }
+    if stranger {
+        cost += 1 + 6 + 6;
+        let message = m.ref_within(NOT_THE_OCCUPANT_BLOCK, NOT_THE_OCCUPANT).raw();
+        let report = m.ref_within(GIVE_UP_BLOCK, GIVE_UP_OFFSET);
+        m.call_with(report, &[message as u16, (message >> 16) as u16]);
+        m.set_cost(cost);
+        return m.set_reg(Reg::Ax, 0);
+    }
+
+    // Fifty-five instructions empty the slot, the cell and the creature's own
+    // square, and test whether the map is showing yet.
+    cost += 55;
+    m.write_ref(slot, m.null_ref());
+    m.write16(cell + CELL_CREATURE, 0);
+    m.write8(at + CREATURE_ROW, 0);
+    m.write8(at + CREATURE_COLUMN, 0);
+
+    if m.read16(m.image(MAP_SHOWING)) == 0 {
+        cost += 1 + 6;
+        m.set_cost(cost);
+        return m.set_reg(Reg::Ax, 0);
+    }
+
+    // Six instructions fetch the hero and compare segments, two more offsets,
+    // five restore the hero's own square for the redraw below.
+    cost += 6;
+    let hero = m.read_ref(m.image(HERO_POINTER)).raw();
+    if hero >> 16 == raw >> 16 {
+        cost += 2;
+        if hero == raw {
+            cost += 5;
+            m.write8(at + CREATURE_ROW, row as u8);
+            m.write8(at + CREATURE_COLUMN, column as u8);
+        }
+    }
+
+    // Ten instructions ask whether the hero could see the square (one more to
+    // skip when not), seven whether it is within the view, and ninety-four
+    // wipe it and draw its glyph again.
+    cost += 10;
+    let sees = call_at(m, CAN_SEE, &[hero as u16, (hero >> 16) as u16, row, column]);
+    if sees == 0 {
+        cost += 1;
+    } else {
+        cost += 7;
+        if call_at(m, SQUARE_WITHIN_VIEW, &[row, column]) == 0 {
+            cost += 1;
+        } else {
+            cost += 94;
+            let glyph = call_at(m, GLYPH_AT, &[row, column]);
+            let shown = m.bytes_of(m.ref_plus(terrain, square));
+            m.write8(shown, glyph as u8);
+
+            let x = row
+                .wrapping_sub(m.read16(m.image(VIEW_TOP)))
+                .wrapping_add(1)
+                .wrapping_mul(m.read16(m.image(STEP_ACROSS)));
+            let y = column
+                .wrapping_sub(m.read16(m.image(VIEW_LEFT)))
+                .wrapping_add(1)
+                .wrapping_mul(m.read16(m.image(STEP_DOWN)));
+            let blank = m.read_ref(m.image(WIPE_IMAGE)).raw();
+            call_at(m, WIPE_DRAW, &[x, y, blank as u16, (blank >> 16) as u16, 0]);
+            call_at(m, MOVE_PEN, &[x, y]);
+            m.write8(m.image(GLYPH_BLOCK) + u32::from(GLYPH_OFFSET), glyph as u8);
+            let text = m.ref_within(GLYPH_BLOCK, GLYPH_OFFSET).raw();
+            let colour = ((glyph as i16) >> 8) as u16;
+            call_at(m, DRAW_ONE_GLYPH, &[colour, text as u16, (text >> 16) as u16]);
+
+            let held = m.read8(marked);
+            m.write8(marked, held & !CHANGED_BIT);
+        }
+    }
+
+    // The tail compares the hero once more -- six instructions, two more on
+    // matching segments, four to zero the hero's square again -- and six out.
+    cost += 6;
+    if hero >> 16 == raw >> 16 {
+        cost += 2;
+        if hero == raw {
+            cost += 4;
+            m.write8(at + CREATURE_ROW, 0);
+            m.write8(at + CREATURE_COLUMN, 0);
+        }
+    }
+    cost += 6;
+    m.set_cost(cost);
+    m.set_reg(Reg::Ax, 0);
 }
 
 /// The extended codes of the eight movement keys, as the keypad sends them.
@@ -1762,8 +2180,10 @@ pub fn mark_line_seen_abi(m: &mut dyn Machine) {
 }
 
 /// A square's property records: finding one, making one, and hooking it on or
-/// off the square. The finder and the two hooks are still emulated; none has a
-/// jump table, so the normalised entry is safe for them.
+/// off the square. The attach hook is ported ([`attach_to_square_abi`]) and
+/// reached through the machine like everything else; the finder, the maker and
+/// the detach hook are still emulated, and none has a jump table, so the
+/// normalised entry is safe for them.
 const FIND_SQUARE_PROPERTY: u32 = 0x0_6818;
 const MAKE_PROPERTY_RECORD: u32 = 0x2_1C29;
 const ATTACH_TO_SQUARE: u32 = 0x0_B0EE;
