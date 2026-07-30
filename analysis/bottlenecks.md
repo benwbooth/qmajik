@@ -436,3 +436,22 @@ recursion mechanism entirely. Both hooks installed together.
 Also remaining: suspendable call_with for 0x38D78-class functions; delay();
 the two tail fragments 0x1A0B/0x2625 and the register-shaped 0x3E36 (C startup
 argv scanner, 2 calls at boot, low value); then the ~150 behind the blockers.
+
+## Frontier state at the end of the Fable window (2026-07-29)
+
+189 of the reached set ported; 135 remain; accuracy exact on every measure and
+the printer harness green. Top blockers, freshly computed:
+
+| function | blocks | instrs | callers | note |
+|---|---|---|---|---|
+| 0x0E7C6 | 8 | 597 | 16 | undecoded |
+| 0x3C5BD | 7 | 105 | 8 | malloc; take_from_block's callee |
+| 0x017EC | 6 | 180 | 7 | BGI font/driver file loader |
+| 0x3EC82 | 6 | 44 | 6 | delay() — needs the clock story |
+| 0x06BF2 | 6 | 240 | 34 | effect-expiry walker; head decoded: hero-only 0x49 records clear variant flag bits (table 0x4CA50 +9/+0x17); NEXT TARGET |
+| 0x1CFF3 | 5 | 43 | 5 | take_from_block — interaction fault, bisect first |
+| 0x37499 | 5 | 1038 | 60 | the biggest remaining; likely overshoot-inflated like the visitor was |
+
+Small frontier items also open: 0x1A64/0x1CFF/0x1F97 (driver wrappers with
+register conventions, one caller each), 0x3DFF6, 0x2450/0x262F/0x26B9.
+Jump-entry category: 0x5AB (written, uninstalled), 0x1A0B, 0x2625, 0x3E36.
