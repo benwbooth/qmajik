@@ -2000,4 +2000,43 @@ pub const PORTED: &[PortedFunction] = &[
         returns: Returns::Long,
         pops: 0,
     },
+    PortedFunction {
+        name: "heap_allocate",
+        image_offset: 0x3_C5BD,
+        far: true,
+        instruction_cost: 43,
+        run: turbo_c::heap_allocate_abi,
+        returns: Returns::Long,
+        pops: 0,
+    },
+    PortedFunction {
+        name: "heap_grow",
+        image_offset: 0x3_C4DB,
+        // Entered by a near call behind a pushed CS, which stacks the same
+        // four bytes a far call does and returns far.
+        far: true,
+        instruction_cost: 38,
+        run: turbo_c::heap_grow_abi,
+        returns: Returns::Long,
+        pops: 0,
+    },
+    PortedFunction {
+        name: "resize_program_block",
+        image_offset: 0x3_C6D3,
+        far: false,
+        instruction_cost: 57,
+        run: turbo_c::resize_program_block_abi,
+        returns: Returns::Word,
+        // The original returns with `ret 4`, removing its own argument.
+        pops: 4,
+    },
+    PortedFunction {
+        name: "move_break",
+        image_offset: 0x3_C801,
+        far: true,
+        instruction_cost: 107,
+        run: turbo_c::move_break_abi,
+        returns: Returns::Long,
+        pops: 0,
+    },
 ];

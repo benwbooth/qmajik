@@ -505,11 +505,19 @@ impl Machine {
         self.cpu.gpr[x86_reg::SP] = sp;
         self.mem.write16(x86::linear(ss, sp), NEVER);
 
+        // Where the machine stood, put back once the callee returns. The
+        // return is detected by the sentinel arriving in the instruction
+        // pointer, and leaving the sentinel there poisons whoever looks next
+        // -- see call_far for the shape that bit.
+        let (held_cs, held_ip) = (self.cpu.seg[x86_seg::CS], self.cpu.ip);
+
         self.cpu.seg[x86_seg::CS] = segment;
         self.cpu.ip = offset;
 
         for _ in 0..BUDGET {
             if self.cpu.ip == NEVER {
+                self.cpu.seg[x86_seg::CS] = held_cs;
+                self.cpu.ip = held_ip;
                 return;
             }
             if self.step().is_some() {
@@ -543,11 +551,22 @@ impl Machine {
         self.mem.write16(x86::linear(ss, sp), NEVER);
         self.mem.write16(x86::linear(ss, sp.wrapping_add(2)), NEVER);
 
+        // Where the machine stood, put back once the callee returns. The
+        // return is detected by the callee's RETF popping the sentinel into
+        // CS and IP, and until this restored them the sentinel *stayed* there.
+        // A port entered by far call never noticed -- returning from it pops a
+        // real CS over the poison -- but a port entered by near call keeps its
+        // caller's CS, and the first one that reached a callee this way came
+        // back to FFFF:xxxx and marched off into unmapped memory.
+        let (held_cs, held_ip) = (self.cpu.seg[x86_seg::CS], self.cpu.ip);
+
         self.cpu.seg[x86_seg::CS] = segment;
         self.cpu.ip = offset;
 
         for _ in 0..BUDGET {
             if self.cpu.seg[x86_seg::CS] == NEVER && self.cpu.ip == NEVER {
+                self.cpu.seg[x86_seg::CS] = held_cs;
+                self.cpu.ip = held_ip;
                 return;
             }
             if self.step().is_some() {

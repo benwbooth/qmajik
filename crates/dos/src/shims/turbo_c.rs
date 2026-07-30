@@ -9,7 +9,7 @@
 //! things in the binary, which makes them the right place to prove the
 //! porting mechanism before anything subtle depends on it.
 
-use crate::shims::machine::{Flag, Machine, Reg};
+use crate::shims::machine::{signed, Flag, Machine, Ref, Reg};
 
 /// Original: MAJIK+0x03F66, entered by far call, 14,854 times from 5 sites in
 /// a short session.
@@ -1042,4 +1042,441 @@ pub fn read_folding_newlines_abi(m: &mut dyn Machine) {
         // been answered, so the whole read runs again.
         cost += RETRY;
     }
+}
+
+// --- The C heap ------------------------------------------------------------
+//
+// Four routines that are one machine: `malloc` walks a free list and, when
+// nothing on it fits, grows the heap at its top; growing takes bytes from the
+// break; and the break can only move as far as the program's own DOS memory
+// block reaches, so moving it resizes that block. Everything below was ported
+// from its own listing -- the heap's starter at MAJIK+0x3C550 looks like a
+// twin of the grower at 0x3C4DB and is not (it sets both ends of the block
+// list and no back-link), so it stays emulated and un-consolidated.
+
+/// The heap's bookkeeping, reached through a data segment the linker fixed up
+/// (DS = 0x5B17 at load), as an offset into the load image.
+const HEAP_DATA: u32 = 0x5_3070;
+/// The first block ever made -- null until the heap exists at all, which is
+/// what tells the allocator to start the heap rather than grow it.
+const HEAP_FIRST_BLOCK: u32 = HEAP_DATA + 0x0E;
+/// The block at the top of the heap, which a fresh extension chains behind.
+const HEAP_TOP_BLOCK: u32 = HEAP_DATA + 0x12;
+/// The head of the circular free list, null while nothing has been freed.
+const HEAP_FIRST_FREE: u32 = HEAP_DATA + 0x16;
+
+/// A heap block: a four-byte length whose lowest bit means "in use", the
+/// block behind it, and -- only while free -- the next free block. The
+/// caller's bytes start past the eight-byte header.
+const BLOCK_LENGTH: u32 = 0;
+const BLOCK_BEHIND: u32 = 4;
+const BLOCK_NEXT_FREE: u32 = 0xC;
+const BLOCK_HEADER: u16 = 8;
+const BLOCK_IN_USE: u32 = 1;
+
+/// What the allocator adds before rounding a request down to a paragraph
+/// multiple: the eight-byte header plus fifteen, so the result is the
+/// smallest paragraph multiple holding header and request both.
+const REQUEST_ROUNDING: u32 = 0x17;
+const PARAGRAPH_MULTIPLE: u32 = 0xFFFF_FFF0;
+/// A free block this much longer than the request is split rather than taken
+/// whole: enough for the requested block and a leftover worth keeping.
+const WORTH_SPLITTING: u32 = 0x30;
+
+/// The heap's own routines, entered at their true segment splits (CS = 0x4449
+/// at load): unhooking a free block from the list, splitting one, growing the
+/// heap, and starting it.
+const HEAP_CODE_BLOCK: u32 = 0x3_C390;
+const UNHOOK_FREE_OFFSET: u16 = 0x25;
+const SPLIT_FREE_OFFSET: u16 = 0x94;
+const HEAP_GROW_OFFSET: u16 = 0x14B;
+const HEAP_START_OFFSET: u16 = 0x1C0;
+/// Moving the break lives in its own segment (CS = 0x447D at load), and the
+/// DOS resize request in another (CS = 0x449B).
+const BREAK_CODE_BLOCK: u32 = 0x3_C6D0;
+const MOVE_BREAK_OFFSET: u16 = 0x131;
+const RESIZE_CODE_BLOCK: u32 = 0x3_C8B0;
+const DOS_RESIZE_OFFSET: u16 = 0x3;
+/// The runtime's pointer helpers live in the load segment itself (0x810).
+const RUNTIME_BLOCK: u32 = 0;
+const COMPARE_POINTERS_OFFSET: u16 = 0x3F45;
+const ADVANCE_POINTER_OFFSET: u16 = 0x3EEA;
+
+/// Both halves of a failed answer, which is how the break routines say no.
+const BREAK_FAILED: u16 = 0xFFFF;
+
+/// Compare two pointers the way the originals do: through the runtime's
+/// comparison routine, so the call is charged exactly what the original's
+/// call is charged whichever implementation answers it. The pair returned is
+/// (below, equal), which is what the flags say afterwards.
+fn pointers_compared(m: &mut dyn Machine, left: Ref, right: Ref) -> (bool, bool) {
+    let (left, right) = (left.raw(), right.raw());
+    m.set_reg(Reg::Dx, (left >> 16) as u16);
+    m.set_reg(Reg::Ax, left as u16);
+    m.set_reg(Reg::Cx, (right >> 16) as u16);
+    m.set_reg(Reg::Bx, right as u16);
+    let target = m.ref_within(RUNTIME_BLOCK, COMPARE_POINTERS_OFFSET);
+    m.call_with(target, &[]);
+    (m.flag(Flag::Carry), m.flag(Flag::Zero))
+}
+
+/// Read and write the four-byte lengths the heap keeps, low half first.
+fn read_length(m: &dyn Machine, at: u32) -> u32 {
+    u32::from(m.read16(at)) | (u32::from(m.read16(at + 2)) << 16)
+}
+
+fn write_length(m: &mut dyn Machine, at: u32, value: u32) {
+    m.write16(at, value as u16);
+    m.write16(at + 2, (value >> 16) as u16);
+}
+
+/// The tail the allocator shares between "nothing is free" and "nothing
+/// fits": grow the heap at its top and answer whatever that answers.
+fn grown_at_the_top(m: &mut dyn Machine, size: [u16; 2], cost: u64) {
+    let target = m.ref_within(HEAP_CODE_BLOCK, HEAP_GROW_OFFSET);
+    m.call_with(target, &[size[0], size[1]]);
+    let answer = m.ref_in(Reg::Dx, Reg::Ax);
+    m.set_ref_result(answer);
+    // Seven instructions around the call, four for the shared return.
+    m.set_cost(cost + 11);
+}
+
+/// Original: MAJIK+0x3C5BD (4449:022D), entered by far call, from 8 sites,
+/// a couple of hundred times a session.
+///
+/// `malloc`. Nothing asked for answers null. Otherwise the request is rounded
+/// up to a paragraph multiple with its header and the free list is walked
+/// once around: a block big enough to leave a worthwhile leftover is split, a
+/// block merely big enough is unhooked and marked in use, and a full circle
+/// back to the head -- or no free list at all -- grows the heap at its top
+/// instead. The very first request ever starts the heap rather than growing
+/// it.
+///
+/// The rounded size is written back into the argument slots, because that is
+/// where the original keeps it and the caller's stack is live memory.
+pub fn heap_allocate_abi(m: &mut dyn Machine) {
+    // The exact instruction price of the path taken, counted from the
+    // listing: nine instructions reach the nothing-asked test, and each
+    // branch below adds its own. Declared per path because the walk makes
+    // the total depend on what the free list holds.
+    let mut cost: u64 = 9;
+    let requested = long_arg(m, 0);
+    if requested == 0 {
+        m.set_ref_result(m.null_ref());
+        // The null answer and the shared return: three and four.
+        m.set_cost(cost + 7);
+        return;
+    }
+
+    let rounded = requested.wrapping_add(REQUEST_ROUNDING) & PARAGRAPH_MULTIPLE;
+    m.write_arg16(0, rounded as u16);
+    m.write_arg16(1, (rounded >> 16) as u16);
+    let size = [rounded as u16, (rounded >> 16) as u16];
+
+    // Fourteen more round the size, store it, and compare the first block.
+    cost += 14;
+    let first = m.read_ref(m.image(HEAP_FIRST_BLOCK));
+    let null = m.null_ref();
+    let (_, no_heap_yet) = pointers_compared(m, first, null);
+    if no_heap_yet {
+        let target = m.ref_within(HEAP_CODE_BLOCK, HEAP_START_OFFSET);
+        m.call_with(target, &size);
+        m.set_ref_result(m.ref_in(Reg::Dx, Reg::Ax));
+        // Seven around the call, four for the shared return.
+        m.set_cost(cost + 11);
+        return;
+    }
+
+    // Eight more read the free list's head and test it.
+    cost += 8;
+    let head = m.read_ref(m.image(HEAP_FIRST_FREE));
+    let (_, nothing_free) = pointers_compared(m, head, null);
+    if nothing_free {
+        // One more jumps to the growing path.
+        return grown_at_the_top(m, size, cost + 1);
+    }
+
+    let mut current = head;
+    loop {
+        let at = m.bytes_of(current);
+        let length = read_length(m, at + BLOCK_LENGTH);
+
+        // Splittable? The original compares in halves, and the halves cost
+        // differently: nine instructions when the high half already says no,
+        // ten when it already says yes, twelve when the low half decides.
+        let padded = rounded.wrapping_add(WORTH_SPLITTING);
+        let split = match ((length >> 16) as u16).cmp(&((padded >> 16) as u16)) {
+            std::cmp::Ordering::Less => {
+                cost += 9;
+                false
+            }
+            std::cmp::Ordering::Greater => {
+                cost += 10;
+                true
+            }
+            std::cmp::Ordering::Equal => {
+                cost += 12;
+                (length as u16) >= (padded as u16)
+            }
+        };
+        if split {
+            let target = m.ref_within(HEAP_CODE_BLOCK, SPLIT_FREE_OFFSET);
+            let raw = current.raw();
+            m.call_with(target, &[raw as u16, (raw >> 16) as u16, size[0], size[1]]);
+            m.set_ref_result(m.ref_in(Reg::Dx, Reg::Ax));
+            // Eight around the call, four for the shared return.
+            m.set_cost(cost + 12);
+            return;
+        }
+
+        // Merely big enough? Same shape: five, six, or eight instructions.
+        let fits = match ((length >> 16) as u16).cmp(&((rounded >> 16) as u16)) {
+            std::cmp::Ordering::Less => {
+                cost += 5;
+                false
+            }
+            std::cmp::Ordering::Greater => {
+                cost += 6;
+                true
+            }
+            std::cmp::Ordering::Equal => {
+                cost += 8;
+                (length as u16) >= (rounded as u16)
+            }
+        };
+        if fits {
+            let target = m.ref_within(HEAP_CODE_BLOCK, UNHOOK_FREE_OFFSET);
+            let raw = current.raw();
+            m.call_with(target, &[raw as u16, (raw >> 16) as u16]);
+            // Marked in use after the unhooking, in the original's order.
+            let at = m.bytes_of(current);
+            let length = read_length(m, at + BLOCK_LENGTH);
+            write_length(m, at + BLOCK_LENGTH, length.wrapping_add(BLOCK_IN_USE));
+            m.set_ref_result(m.ref_plus(current, BLOCK_HEADER));
+            // Six around the call, seven to mark and answer, four to return.
+            m.set_cost(cost + 17);
+            return;
+        }
+
+        // Step to the next free block; a full circle means nothing fits.
+        let next = m.read_ref(m.bytes_of(current) + BLOCK_NEXT_FREE);
+        let head = m.read_ref(m.image(HEAP_FIRST_FREE));
+        let (_, wrapped) = pointers_compared(m, next, head);
+        current = next;
+        if wrapped {
+            // Ten stepped and compared before taking the growing path.
+            return grown_at_the_top(m, size, cost + 10);
+        }
+        // Eleven when the walk goes round again.
+        cost += 11;
+    }
+}
+
+/// Original: MAJIK+0x3C4DB (4449:014B), entered by a near call behind a
+/// pushed CS, 43 instructions, one caller (the allocator).
+///
+/// Grow the heap: take `size` more bytes from the break and make them the new
+/// topmost block -- length marked in use, chained behind the block that held
+/// the top before it. Answers the bytes past the header, or null when the
+/// break cannot move that far.
+///
+/// Not the same routine as the heap's starter at MAJIK+0x3C550, though the
+/// two open identically: the starter sets both ends of the block list and no
+/// back-link. Each is its own function; the starter stays emulated.
+pub fn heap_grow_abi(m: &mut dyn Machine) {
+    let size = long_arg(m, 0);
+    let target = m.ref_within(BREAK_CODE_BLOCK, MOVE_BREAK_OFFSET);
+    let low = m.call_with(target, &[size as u16, (size >> 16) as u16]);
+    let high = m.reg(Reg::Dx);
+    if high == BREAK_FAILED && low == BREAK_FAILED {
+        m.set_ref_result(m.null_ref());
+        // Seventeen instructions through both halves of the failure test,
+        // three for the null answer, four for the shared return.
+        m.set_cost(24);
+        return;
+    }
+
+    let block = m.ref_in(Reg::Dx, Reg::Ax);
+    let at = m.bytes_of(block);
+    let behind = m.read_ref(m.image(HEAP_TOP_BLOCK));
+    m.write_ref(at + BLOCK_BEHIND, behind);
+    write_length(m, at + BLOCK_LENGTH, size.wrapping_add(BLOCK_IN_USE));
+    m.write_ref(m.image(HEAP_TOP_BLOCK), block);
+    m.set_ref_result(m.ref_plus(block, BLOCK_HEADER));
+    // Fifteen instructions to the first failure test -- seventeen when its
+    // high half matched and the low half had to decide -- then nineteen to
+    // chain the block and four to return.
+    m.set_cost(if high == BREAK_FAILED { 40 } else { 38 });
+}
+
+/// The break's bookkeeping (DS = 0x5B18 at load) keeps one word: the DOS
+/// block's size in kilobyte steps, which is the granularity resizing works
+/// at.
+const BREAK_DATA: u32 = 0x5_3080;
+const HEAP_KILOBYTE_STEPS: u32 = BREAK_DATA + 0x0A;
+/// Kept within the program's own data: the segment DOS gave the program, and
+/// the three pointers fencing the heap -- its bottom, the current break, and
+/// the ceiling the break may not pass.
+const PROGRAM_BLOCK_SEGMENT: u32 = 0x7B;
+const HEAP_BOTTOM: u32 = 0x87;
+const BREAK_LEVEL: u32 = 0x8B;
+const HEAP_CEILING: u32 = 0x8F;
+/// A kilobyte step is sixty-four paragraphs.
+const KILOBYTE_PARAGRAPHS: u16 = 0x40;
+const KILOBYTE_SHIFT: u32 = 6;
+/// How DOS's resize wrapper says it worked; anything else is the most
+/// paragraphs the block could reach.
+const DOS_RESIZE_WORKED: u16 = 0xFFFF;
+/// The break may not move by more than a megabyte, which is as far as an
+/// address reaches -- checked against the distance's high word.
+const MEGABYTE_HIGH_WORD: i16 = 0x10;
+
+/// Original: MAJIK+0x3C6D3 (447D:0003), entered by near call, from 2 sites,
+/// and pops its own four bytes of arguments.
+///
+/// Resize the program's DOS memory block to reach a new break, in kilobyte
+/// steps. A break already within the current size just gets recorded. A
+/// request past the ceiling is quietly clamped to it. When DOS refuses even
+/// that, the most it offered becomes the new ceiling and the answer is
+/// nought; otherwise the step count and the break are recorded and the
+/// answer is one.
+///
+/// The core is shared with [`move_break_abi`], whose original reaches this
+/// routine by a near call it removes its own arguments from -- a shape
+/// [`Machine::call_with`] cannot make -- so the port calls the core directly
+/// and charges the same price the hook would have.
+pub fn resize_program_block_abi(m: &mut dyn Machine) {
+    let new_break = m.ref_arg(0);
+    let (answer, cost) = resize_program_block(m, new_break);
+    m.set_reg(Reg::Ax, answer);
+    m.set_cost(cost);
+}
+
+/// The resize itself, answering (what goes in AX, the exact instruction price
+/// of the path taken).
+fn resize_program_block(m: &mut dyn Machine, new_break: Ref) -> (u16, u64) {
+    let break_segment = (new_break.raw() >> 16) as u16;
+    let base = m.read16(m.image(PROGRAM_DATA + PROGRAM_BLOCK_SEGMENT));
+    // The break arrives normalised, its offset within a paragraph, so one
+    // paragraph past its segment covers the offset too.
+    let wanted = break_segment.wrapping_add(1).wrapping_sub(base);
+    let steps = wanted.wrapping_add(KILOBYTE_PARAGRAPHS - 1) >> KILOBYTE_SHIFT;
+
+    // Nineteen instructions reach the already-that-size test.
+    if steps == m.read16(m.image(HEAP_KILOBYTE_STEPS)) {
+        m.write_ref(m.image(PROGRAM_DATA + BREAK_LEVEL), new_break);
+        // Eight record the break and answer, five return.
+        return (1, 32);
+    }
+
+    // Eleven more turn the steps back into paragraphs and test the ceiling.
+    let mut cost: u64 = 19 + 11;
+    let mut paragraphs = steps.wrapping_shl(KILOBYTE_SHIFT);
+    let ceiling_segment = m.read16(m.image(PROGRAM_DATA + HEAP_CEILING) + 2);
+    if base.wrapping_add(paragraphs) > ceiling_segment {
+        paragraphs = ceiling_segment.wrapping_sub(base);
+        // Four instructions clamp the request to the ceiling.
+        cost += 4;
+    }
+
+    let target = m.ref_within(RESIZE_CODE_BLOCK, DOS_RESIZE_OFFSET);
+    let answer = m.call_with(target, &[base, paragraphs]);
+    // Ten instructions around the DOS request and its result test.
+    cost += 10;
+    if answer == DOS_RESIZE_WORKED {
+        m.write16(m.image(HEAP_KILOBYTE_STEPS), paragraphs >> KILOBYTE_SHIFT);
+        m.write_ref(m.image(PROGRAM_DATA + BREAK_LEVEL), new_break);
+        // Twelve record size and break and answer one, five return.
+        (1, cost + 17)
+    } else {
+        // DOS answered with the most paragraphs it can give, which becomes
+        // the ceiling -- spelled segment:0000, as the original spells it.
+        let most = base.wrapping_add(answer);
+        let at = m.image(PROGRAM_DATA + HEAP_CEILING);
+        m.write16(at, 0);
+        m.write16(at + 2, most);
+        // Thirteen record the ceiling and answer nought, five return.
+        (0, cost + 18)
+    }
+}
+
+/// What the break routines leave in both halves when they cannot.
+fn break_refused(m: &mut dyn Machine) {
+    m.set_reg(Reg::Dx, BREAK_FAILED);
+    m.set_reg(Reg::Ax, BREAK_FAILED);
+}
+
+/// Original: MAJIK+0x3C801 (447D:0131), entered by far call, from 2 sites
+/// (the heap's grower and its starter).
+///
+/// `sbrk`. Move the break by a signed distance and answer where it was. The
+/// distance may not exceed a megabyte; the moved break may not fall below the
+/// heap's bottom nor rise above its ceiling; and the program's DOS block has
+/// to stretch to reach it. Any of those failing answers all-ones in both
+/// halves, and the break stays put unless the resize succeeded.
+pub fn move_break_abi(m: &mut dyn Machine) {
+    let low = m.arg16(0);
+    let high = m.arg16(1);
+
+    // The megabyte guard's price depends on which half decides: eight
+    // instructions when the high word settles it, eleven when the low word
+    // has to; refusal costs sixteen or eighteen the same way.
+    let prefix: u64 = if signed(high) < MEGABYTE_HIGH_WORD {
+        8
+    } else if signed(high) > MEGABYTE_HIGH_WORD {
+        break_refused(m);
+        m.set_cost(16);
+        return;
+    } else if low == 0 {
+        11
+    } else {
+        break_refused(m);
+        m.set_cost(18);
+        return;
+    };
+
+    // Where the break would land, moved by the runtime's own pointer walk so
+    // the answer keeps the runtime's spelling.
+    let held = m.read_ref(m.image(PROGRAM_DATA + BREAK_LEVEL));
+    let raw = held.raw();
+    m.set_reg(Reg::Dx, (raw >> 16) as u16);
+    m.set_reg(Reg::Ax, raw as u16);
+    m.set_reg(Reg::Cx, high);
+    m.set_reg(Reg::Bx, low);
+    let advance = m.ref_within(RUNTIME_BLOCK, ADVANCE_POINTER_OFFSET);
+    m.call_with(advance, &[]);
+    let moved = m.ref_in(Reg::Dx, Reg::Ax);
+
+    // Seventeen instructions reach the bottom fence.
+    let bottom = m.read_ref(m.image(PROGRAM_DATA + HEAP_BOTTOM));
+    let (below, equal) = pointers_compared(m, bottom, moved);
+    if !below && !equal {
+        break_refused(m);
+        // Three refuse, four return.
+        m.set_cost(prefix + 24);
+        return;
+    }
+
+    // Eight more reach the ceiling fence.
+    let ceiling = m.read_ref(m.image(PROGRAM_DATA + HEAP_CEILING));
+    let (below, _) = pointers_compared(m, ceiling, moved);
+    if below {
+        break_refused(m);
+        m.set_cost(prefix + 32);
+        return;
+    }
+
+    // The old break is the answer, read before the resize records the new
+    // one. Ten more instructions reach the resize's result test, and seven
+    // finish either way -- so the whole agreeing path is forty-two plus the
+    // resize itself, charged exactly what its own hook charges.
+    let held = m.read_ref(m.image(PROGRAM_DATA + BREAK_LEVEL));
+    let (worked, resize_cost) = resize_program_block(m, moved);
+    if worked == 0 {
+        break_refused(m);
+        m.set_cost(prefix + 42 + resize_cost);
+        return;
+    }
+    m.set_ref_result(held);
+    m.set_cost(prefix + 42 + resize_cost);
 }
