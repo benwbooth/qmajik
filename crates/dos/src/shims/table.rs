@@ -1923,4 +1923,13 @@ pub const PORTED: &[PortedFunction] = &[
         returns: Returns::Word,
         pops: 0,
     },
+    PortedFunction {
+        name: "take_from_block",
+        image_offset: 0x1_CFF3,
+        far: true,
+        instruction_cost: 26,
+        run: turbo_c::take_from_block_abi,
+        returns: Returns::Long,
+        pops: 0,
+    },
 ];

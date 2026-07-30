@@ -659,9 +659,13 @@ const BLOCK_BYTES: u16 = 0x1000;
 /// Where the message about running out of memory lives, within the same
 /// segment the block pointer does.
 const NO_MEMORY_MESSAGE: u16 = 0x303;
-/// Asking the heap for a block, and giving up.
-const ALLOCATE: u32 = 0x3_C5BD;
-const GIVE_UP: u32 = 0x0_7AFE;
+/// Asking the heap for a block, and giving up -- both entered at their true
+/// segment splits, because the heap code reaches its innards through stored
+/// offsets that assume the linker's own segment.
+const ALLOCATE_BLOCK_SEG: u32 = 0x3_C390;
+const ALLOCATE_OFFSET: u16 = 0x22D;
+const GIVE_UP_BLOCK: u32 = 0x0_74E0;
+const GIVE_UP_OFFSET: u16 = 0x61E;
 
 /// WITHDRAWN a third time -- not installed. Alone it runs the whole script
 /// cleanly, so its arithmetic is right; with the full set installed the session
@@ -716,7 +720,7 @@ pub fn take_from_block_abi(m: &mut dyn Machine) {
     let arena = m.image(BLOCK_ARENA);
 
     if wanted > m.read16(arena + BLOCK_LEFT) {
-        let target = m.ref_at(m.image(ALLOCATE));
+        let target = m.ref_within(ALLOCATE_BLOCK_SEG, ALLOCATE_OFFSET);
         let low = m.call_with(target, &[BLOCK_BYTES, 0]);
         let high = m.reg(Reg::Dx);
         m.write16(arena + BLOCK_NEXT, low);
@@ -724,7 +728,7 @@ pub fn take_from_block_abi(m: &mut dyn Machine) {
         if low | high == 0 {
             let message = m.ref_within(BLOCK_ARENA, NO_MEMORY_MESSAGE);
             let raw = message.raw();
-            let target = m.ref_at(m.image(GIVE_UP));
+            let target = m.ref_within(GIVE_UP_BLOCK, GIVE_UP_OFFSET);
             m.call_with(target, &[raw as u16, (raw >> 16) as u16]);
         }
         m.write16(arena + BLOCK_LEFT, BLOCK_BYTES);

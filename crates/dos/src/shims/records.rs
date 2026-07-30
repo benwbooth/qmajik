@@ -1002,10 +1002,15 @@ const RECORDS_EVER_MADE: u32 = 0x5_13D0;
 /// The message about running out, as an offset in the same segment the list is.
 const POOL_EXHAUSTED: u16 = 0x1DE;
 const POOL_SEGMENT: u32 = 0x5_13B0;
-/// Refilling the free list, taking fresh bytes, and giving up.
-const REFILL_POOL: u32 = 0x3_4233;
-const TAKE_BYTES: u32 = 0x1_CFF3;
-const GIVE_UP: u32 = 0x0_7AFE;
+/// Refilling the free list, taking fresh bytes, and giving up -- each entered
+/// at its true segment split; the refill and the giver-up live in segments
+/// whose innards assume the linker's own bases.
+const REFILL_BLOCK: u32 = 0x3_37F0;
+const REFILL_OFFSET: u16 = 0xA43;
+const TAKE_BYTES_BLOCK: u32 = 0x1_BBC0;
+const TAKE_BYTES_OFFSET: u16 = 0x1433;
+const GIVE_UP_BLOCK2: u32 = 0x0_74E0;
+const GIVE_UP_OFFSET2: u16 = 0x61E;
 /// A record is twenty bytes, and every one of its ten words is cleared.
 const SPARE_BYTES: u16 = 0x14;
 /// Its two links: what comes next, and what came before.
@@ -1015,10 +1020,12 @@ const SPARE_PREVIOUS: u32 = 4;
 /// WITHDRAWN -- not installed. Installing it hangs the run: `drift` and `shadow`
 /// both finish in minutes normally and neither produced anything in ten.
 ///
-/// A hang rather than a wrong answer means a loop that does not end. Ruled out by
-/// measurement, so it is not tried again: the refill at `REFILL_POOL` does not
-/// call back into this function -- it has no callees at all -- so hooking this one
-/// creates no recursion through it.
+/// A hang rather than a wrong answer means a loop that does not end. Ruled out
+/// by measurement so far: the refill has no callees (no recursion through the
+/// hook), and entering all three callees at their true segment splits changes
+/// nothing -- the hang is not the rebased-CS trap that felled take_from_block.
+/// The next probe should drive this function directly, delayprobe-style, and
+/// watch where the instruction counter goes.
 ///
 /// What is left to note rather than to conclude: this and `take_from_block`
 /// (`0x1CFF3`, also withdrawn) are the two allocators, this one calls that one,
@@ -1041,7 +1048,7 @@ const SPARE_PREVIOUS: u32 = 4;
 pub fn take_record_abi(m: &mut dyn Machine) {
     let list = m.image(SPARE_RECORDS);
     if m.read_ref(list).raw() == m.null_ref().raw() {
-        let target = m.ref_at(m.image(REFILL_POOL));
+        let target = m.ref_within(REFILL_BLOCK, REFILL_OFFSET);
         m.call_with(target, &[]);
     }
 
@@ -1058,13 +1065,13 @@ pub fn take_record_abi(m: &mut dyn Machine) {
         let left = m.read16(m.image(SPARE_RECORD_COUNT)).wrapping_sub(1);
         m.write16(m.image(SPARE_RECORD_COUNT), left);
     } else {
-        let target = m.ref_at(m.image(TAKE_BYTES));
+        let target = m.ref_within(TAKE_BYTES_BLOCK, TAKE_BYTES_OFFSET);
         let low = m.call_with(target, &[SPARE_BYTES]);
         let high = m.reg(Reg::Dx);
         if low | high == 0 {
             let message = m.ref_within(POOL_SEGMENT, POOL_EXHAUSTED);
             let raw = message.raw();
-            let target = m.ref_at(m.image(GIVE_UP));
+            let target = m.ref_within(GIVE_UP_BLOCK2, GIVE_UP_OFFSET2);
             m.call_with(target, &[raw as u16, (raw >> 16) as u16]);
         } else {
             let made = m.read16(m.image(RECORDS_EVER_MADE)).wrapping_add(1);
