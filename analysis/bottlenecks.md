@@ -415,3 +415,24 @@ Blocking-input calls (0x38D78 etc.) need a suspendable call_with; delay()
 (0x3EC82) needs its self-calibration story; 0x1A0B/0x2625/0x3E36 need tail
 transfer or register-shaped entry. The big ordinary targets are 0x20357 (783
 instructions, the largest reached function) and 0x0E7C6 (597, blocks 8).
+
+## Plan for the scroller/printer pair (written 2026-07-29, end of session)
+
+The pair 0x757E+0x77EB is the biggest unlock left (154 call sites) and its
+scroll path is the proven landmine. Verify it WITHOUT hunting for a five-
+message turn: write a harness example (like shadow.rs) that boots the golden
+session to in-game, then calls 0x77EB directly through call_far at its true
+split with a test string, six times -- first against the original (hook
+filtered off), journal the writes and pixels; roll back; then with the ported
+pair installed; compare. That exercises print, wrap, and the scroll exactly,
+deterministically, with no key bindings needed.
+
+Port shape: scroll_messages_abi(0x757E) does the pixel scroll and dec, then
+ENDS by running the printer body on the arguments of the OUTER printer frame
+(the original falls off its end into 0x77EB); show_message_abi calls the shared
+Rust scroll function directly rather than through call_with, which removes the
+recursion mechanism entirely. Both hooks installed together.
+
+Also remaining: suspendable call_with for 0x38D78-class functions; delay();
+the two tail fragments 0x1A0B/0x2625 and the register-shaped 0x3E36 (C startup
+argv scanner, 2 calls at boot, low value); then the ~150 behind the blockers.
