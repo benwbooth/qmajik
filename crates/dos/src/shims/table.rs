@@ -1923,13 +1923,4 @@ pub const PORTED: &[PortedFunction] = &[
         returns: Returns::Word,
         pops: 0,
     },
-    PortedFunction {
-        name: "take_record",
-        image_offset: 0x3_37FB,
-        far: true,
-        instruction_cost: 61,
-        run: records::take_record_abi,
-        returns: Returns::Long,
-        pops: 0,
-    },
 ];
