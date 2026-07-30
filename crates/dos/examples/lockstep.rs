@@ -1,7 +1,10 @@
 //! The strictest per-function gate: two machines run the whole golden
 //! session key by key -- one with every port except the one under test, one
 //! with every port -- and must agree on the record-keeping counters, the RNG
-//! state, and the *exact instruction count* at every key.
+//! state, and the *exact instruction count* at every key. Each key is pushed,
+//! and each comparison made, when the machine next asks for input -- or at
+//! one large fixed budget where the game polls instead of asking -- so both
+//! machines are at the same moment in the game when either happens.
 //!
 //! Zero instruction drift is the point. A port charged any constant other
 //! than the exact price of the path it took shifts the clock, a timer read
@@ -62,7 +65,23 @@ fn main() {
             if let Some(key) = key {
                 machine.push_key(key);
             }
-            match machine.run(1_000_000) {
+            // Run to the machine's next request for input, or to one large
+            // fixed budget where it polls instead of asking, so the
+            // following key arrives -- and the comparison happens -- at the
+            // same moment in the game on both machines. The old budget of a
+            // million per key sat *inside* the heaviest ported call: charged
+            // in one indivisible step, it overran the mark where the
+            // emulated original was interruptible, so the two machines
+            // stopped, and received their next key, at different moments --
+            // and the title screen polls for its key while animating, which
+            // turned that offset into different random draws. One budget per
+            // step keeps the stop at the same absolute count on both sides
+            // when the game never asks, and a machine that reaches the ask
+            // stops there; either boundary is the same moment in the game
+            // for two machines whose accounting agrees, which is the very
+            // thing being verified. The turn-boundary lesson from the drift
+            // harness, in other words.
+            match machine.run(64_000_000) {
                 dos::Stop::Budget | dos::Stop::WaitingForKey => {}
                 stop => panic!("{stop}"),
             }

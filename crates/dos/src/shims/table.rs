@@ -2258,4 +2258,16 @@ pub const PORTED: &[PortedFunction] = &[
         returns: Returns::Word,
         pops: 0,
     },
+    PortedFunction {
+        name: "set_up_graphics",
+        image_offset: 0x3_625B,
+        far: true,
+        // The nominal figure is the whole VGA path; the port always declares
+        // the exact price of the path it took with set_cost, spending the
+        // spin-loop share between the two tick reads as it goes.
+        instruction_cost: 750_468,
+        run: video::set_up_graphics_abi,
+        returns: Returns::Word,
+        pops: 0,
+    },
 ];

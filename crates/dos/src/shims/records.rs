@@ -2281,6 +2281,11 @@ const ANY_EFFECT_HANDLES: u32 = 0x0_7321;
 /// flags have bit one set and are not exactly 0x80, and not at all past the
 /// first item when its descriptor says effects stop here -- a gate read once,
 /// from the first item, whatever the walk moves on to.
+///
+/// The original keeps its item cursor in its own argument slots and writes
+/// every advance back there, the final null included -- caller-visible stack,
+/// like the dispatcher below it. A walk that never advances writes nothing,
+/// which is why this went unseen until a session reached a chain of two.
 pub fn run_tag_through_items_abi(m: &mut dyn Machine) {
     // The exact instruction price of each stretch, counted from the listing:
     // eleven to the null test, thirty-eight more through the stop-flag lookup

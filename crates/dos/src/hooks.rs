@@ -380,6 +380,10 @@ impl PortMachine for PortView<'_> {
         self.machine.advance_clock_for(instructions);
     }
 
+    fn spend_instructions(&mut self, instructions: u64) {
+        self.machine.advance_clock_for(instructions);
+    }
+
     fn call_near_with(&mut self, target: Ref, arguments: &[u16]) -> u16 {
         for value in arguments.iter().rev() {
             let sp = self.machine.cpu.gpr[4].wrapping_sub(2);

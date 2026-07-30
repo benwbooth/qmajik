@@ -285,6 +285,17 @@ pub trait Machine {
     /// machine's business and changes with the speed setting.
     fn spend_milliseconds(&mut self, milliseconds: u16);
 
+    /// Charge instructions now, in the middle of the call, rather than at its
+    /// return.
+    ///
+    /// [`Machine::set_cost`] charges when the call returns, which is right for
+    /// everything except a function that reads the clock partway through its
+    /// own work: the original's timer reads see the instructions spent before
+    /// them, so a port has to spend those at the same point or a tick lands on
+    /// the wrong side of the read. Whatever is spent here must be left out of
+    /// the final `set_cost`, or it is charged twice.
+    fn spend_instructions(&mut self, _instructions: u64) {}
+
     /// Call something entered by near call, handing it arguments.
     ///
     /// The graphics driver's internals return with `ret` rather than `retf`, so
