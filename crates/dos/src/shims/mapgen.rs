@@ -1,6 +1,7 @@
 //! Carving the dungeon.
 
 use crate::shims::machine::{signed, Machine, Reg};
+use crate::shims::map;
 use crate::shims::records::{
     kind_of_position, position_object_list, reset_position, set_position_kind,
     set_position_kind_directly,
@@ -1048,4 +1049,311 @@ fn place_door(m: &mut dyn Machine) -> u64 {
         call_at(m, PLACE_ON_MAP, &[row, column, low, high]);
     }
     cost
+}
+
+/// One field of a grid square, addressed exactly as the original addresses it:
+/// the row times the row stride plus the column times the entry stride, folded
+/// to sixteen bits before it meets the grid pointer -- a distant row wraps
+/// rather than reaching past the grid.
+fn square_field(m: &dyn Machine, row: i16, column: i16, field: u32) -> u16 {
+    let grid = m.read_ref(m.image(GRID));
+    let offset = (row as u16)
+        .wrapping_mul(map::ROW_STRIDE)
+        .wrapping_add((column as u16).wrapping_mul(map::ENTRY_STRIDE as u16));
+    m.read16(m.bytes_of(m.ref_plus(grid, offset)) + field)
+}
+
+/// The enclosure: how far its wall reaches from the centre, and how much of
+/// the inside is given back. The original spells them as the bare pairs plus
+/// and minus five and plus and minus four.
+const ENCLOSURE_REACH: i16 = 5;
+const ENCLOSURE_INSIDE: i16 = 4;
+/// The kind the wall is written as -- the same three the placement checks and
+/// the sight walk treat as solid -- while carved squares (KIND_CARVED above)
+/// are left alone by both passes.
+const KIND_WALLED: u16 = 3;
+/// The level the enclosure gets its entrance on.
+const ENTRANCE_LEVEL: u16 = 1;
+/// Rewriting a square's kind and resetting one to plain: the ported records
+/// functions, the same two entries the blasts above reach as APPLY_EFFECT and
+/// DRAW_SQUARE -- each caller names what it uses them for.
+const SET_SQUARE_KIND: u32 = 0x0_BA4E;
+const RESET_SQUARE: u32 = 0x0_B9B3;
+/// The entrance placer, still emulated, called at its true seg:off split
+/// (1511:000D). It knocks a walled square back to plain and stands a kind-9,
+/// variant-4 thing there -- the way in -- unless the square is carved or one
+/// already stands.
+const PLACE_ENTRANCE_SEGMENT: u32 = 0x0_D010;
+const PLACE_ENTRANCE: u16 = 0x000D;
+
+/// Original: MAJIK+0x099E4 (0F5E:2504), entered by far call.
+///
+/// Wall an eleven-by-eleven enclosure around a point, restoring the nine-by-
+/// nine inside to plain ground.
+///
+/// Two passes, both skipping whatever is off the map or carved. The first
+/// writes the walled kind over the whole outer box -- releasing each square's
+/// records as it goes -- and the second resets the inner box to plain, so the
+/// wall that remains is the one-square ring between them.
+///
+/// On the first dungeon level only, an entrance is placed in the middle of a
+/// side wall: at column plus five when the third argument is nought, at
+/// column minus five otherwise. The placer is still emulated; it re-checks
+/// the map, knocks the wall square back to plain, and stands the entrance
+/// thing there.
+pub fn wall_enclosure_abi(m: &mut dyn Machine) {
+    let row = signed(m.arg16(0));
+    let column = signed(m.arg16(1));
+    let entrance_flag = m.arg16(2);
+
+    // The exact instruction price of the path taken, counted from the
+    // listing: ten instructions in, three stepping from the first box to the
+    // second, and the passes and the tail price themselves.
+    let mut cost: u64 = 10;
+    cost += enclosure_pass(m, row, column, ENCLOSURE_REACH, true);
+    cost += 3;
+    cost += enclosure_pass(m, row, column, ENCLOSURE_INSIDE, false);
+
+    // Four instructions test the level; on the entrance level two more choose
+    // the side, and the entrance call is ten one way and nine the other --
+    // the first ends with a jump to the shared exit, the second falls into
+    // it.
+    cost += 4;
+    let level = m.read16(m.image(DUNGEON_LEVEL));
+    if level == ENTRANCE_LEVEL {
+        cost += 2;
+        let (side, price) = if entrance_flag == 0 {
+            (ENCLOSURE_REACH, 10)
+        } else {
+            (-ENCLOSURE_REACH, 9)
+        };
+        cost += price;
+        let target = m.ref_within(PLACE_ENTRANCE_SEGMENT, PLACE_ENTRANCE);
+        m.call_with(
+            target,
+            &[row as u16, column.wrapping_add(side) as u16, level],
+        );
+    }
+    cost += 6;
+    m.set_cost(cost);
+    m.set_reg(Reg::Ax, 0);
+}
+
+/// One pass over the box around the centre: every square on the map that is
+/// not carved is rewritten -- walled on the way out, plain on the way in.
+///
+/// Answers the exact instruction price of the pass, counted from the listing:
+/// four per loop test (each recomputes its bound), three to start a row's
+/// columns and one to step the row, and per square nine off the map,
+/// twenty-three carved, and the write path's own thirty-one or twenty-nine.
+fn enclosure_pass(m: &mut dyn Machine, row: i16, column: i16, reach: i16, walling: bool) -> u64 {
+    let mut cost = 0u64;
+    let mut r = row.wrapping_sub(reach);
+    loop {
+        cost += 4;
+        if row.wrapping_add(reach) < r {
+            break;
+        }
+        cost += 3;
+        let mut c = column.wrapping_sub(reach);
+        loop {
+            cost += 4;
+            if column.wrapping_add(reach) < c {
+                break;
+            }
+            if call_at(m, ON_THE_MAP, &[r as u16, c as u16]) == 0 {
+                cost += 9;
+            } else if square_field(m, r, c, TERRAIN) == KIND_CARVED {
+                cost += 23;
+            } else if walling {
+                call_at(m, SET_SQUARE_KIND, &[r as u16, c as u16, KIND_WALLED, 0]);
+                cost += 31;
+            } else {
+                call_at(m, RESET_SQUARE, &[r as u16, c as u16, 0]);
+                cost += 29;
+            }
+            c = c.wrapping_add(1);
+        }
+        cost += 1;
+        r = r.wrapping_add(1);
+    }
+    cost
+}
+
+/// The darkener's proportions: levels per extra region, marks per region, and
+/// the dice a region's base square is found with -- plus the margin the
+/// original adds with two increments.
+const LEVELS_PER_REGION: i16 = 0x14;
+const MARKS_PER_REGION: u16 = 3;
+const BASE_ROW_FACES: u16 = 0x60;
+const BASE_COLUMN_FACES: u16 = 0x2E;
+const BASE_MARGIN: i16 = 2;
+// KIND_PLAIN, the six a square must be to take a mark, is shared with the
+// vein walker's dead guards above.
+/// A room's light record: its kind, where its magnitude lives, and how much
+/// darkness one mark sinks it per ten dungeon levels.
+const LIGHT_KIND: u16 = 0x25;
+const LIGHT_MAGNITUDE: u32 = 0x12;
+const DARKNESS_PER_MARK: u16 = 0x78;
+const LEVELS_PER_DARKNESS: i16 = 0xA;
+/// The per-square room slot: the square's word four, four bytes a slot in the
+/// registry whose pointer sits at 0x4_0AD2 -- the table the sight walk in
+/// map.rs reads under another name.
+const SQUARE_ROOM: u32 = 4;
+const ROOM_SLOTS: u32 = 0x4_0AD2;
+const ROOM_SLOT_BYTES: u16 = 4;
+/// Finding a record of a kind on a chain, and making one: both ported.
+const FIND_BY_KIND: u32 = 0x0_6818;
+const MAKE_RECORD: u32 = 0x2_1C29;
+/// Heading a square's room chain with a fresh record: still emulated, called
+/// at its true split (1305:019E).
+const ATTACH_SEGMENT: u32 = 0x0_AF50;
+const ATTACH: u16 = 0x019E;
+
+/// Original: MAJIK+0x09C9F (0F5E:27BF), entered by far call. Its one caller
+/// only enters it past dungeon level twenty.
+///
+/// Darken the dungeon's rooms, in regions that multiply with depth.
+///
+/// One region per twenty levels of depth, plus one. Each region picks a plain
+/// square by rolling the whole map until one comes up, then scatters three
+/// marks per region around it, each mark on its own plain, on-map square
+/// within the region's band of the base. A mark finds the square's room
+/// record chain through the square's slot word, looks for the room's light
+/// record, makes and attaches an empty one when there is none, and sinks its
+/// magnitude by a hundred and twenty per ten levels of depth -- two marks on
+/// one room darken it twice.
+///
+/// Every search loop here looks at row nought, column nought before its first
+/// roll -- the original jumps straight to the test with freshly zeroed
+/// counters -- and that look reads the grid for real, so the port takes it
+/// too.
+pub fn darken_rooms_abi(m: &mut dyn Machine) {
+    // The exact instruction price of the path taken, counted from the
+    // listing: ten instructions in, seven out, and each loop's own prices
+    // below.
+    let mut cost: u64 = 10;
+
+    let mut region: i16 = 0;
+    loop {
+        // The region test recomputes its bound each time: nine instructions
+        // leaving, ten going round again.
+        if regions(m) <= region {
+            cost += 9;
+            break;
+        }
+        cost += 10;
+
+        // Find a plain square to base the region on: fourteen instructions a
+        // look, sixteen more for each roll after a miss.
+        cost += 3;
+        let (mut base_row, mut base_column) = (0i16, 0i16);
+        loop {
+            cost += 14;
+            if square_field(m, base_row, base_column, TERRAIN) == KIND_PLAIN {
+                break;
+            }
+            cost += 16;
+            base_row = signed(call_at(m, ROLL, &[BASE_ROW_FACES])).wrapping_add(BASE_MARGIN);
+            base_column = signed(call_at(m, ROLL, &[BASE_COLUMN_FACES])).wrapping_add(BASE_MARGIN);
+        }
+
+        cost += 2;
+        let mut mark: i16 = 0;
+        loop {
+            // The mark test: eleven instructions leaving, twelve going round.
+            let marks = signed((regions(m) as u16).wrapping_mul(MARKS_PER_REGION));
+            if marks <= mark {
+                cost += 11;
+                break;
+            }
+            cost += 12;
+
+            // Scatter the mark near the base: each miss is fifteen
+            // instructions on the kind or twenty-three on the map test, a
+            // fresh pair of offsets is forty-seven, and the hit is
+            // twenty-two. The offsets straddle the base by the region band:
+            // band plus one minus a roll of twice that.
+            cost += 3;
+            let (mut row, mut column) = (0i16, 0i16);
+            loop {
+                if square_field(m, row, column, TERRAIN) != KIND_PLAIN {
+                    cost += 15;
+                } else if call_at(m, ON_THE_MAP, &[row as u16, column as u16]) != 0 {
+                    cost += 22;
+                    break;
+                } else {
+                    cost += 23;
+                }
+                cost += 47;
+                let band = regions(m).wrapping_sub(1);
+                let faces = (regions(m) as u16) << 1;
+                let rolled = signed(call_at(m, ROLL, &[faces]));
+                row = band
+                    .wrapping_add(base_row)
+                    .wrapping_add(1)
+                    .wrapping_sub(rolled);
+                let rolled = signed(call_at(m, ROLL, &[faces]));
+                column = band
+                    .wrapping_add(base_column)
+                    .wrapping_add(1)
+                    .wrapping_sub(rolled);
+            }
+
+            // The room's light record: found on the square's chain, or made
+            // and attached. Twenty-nine instructions to the found test,
+            // seventeen more to make and attach.
+            let slot = square_field(m, row, column, SQUARE_ROOM);
+            let table = m.read_ref(m.image(ROOM_SLOTS));
+            let head =
+                m.read_ref(m.bytes_of(m.ref_plus(table, slot.wrapping_mul(ROOM_SLOT_BYTES))));
+            let raw = head.raw();
+            call_at(
+                m,
+                FIND_BY_KIND,
+                &[raw as u16, (raw >> 16) as u16, LIGHT_KIND],
+            );
+            let mut light = m.ref_in(Reg::Dx, Reg::Ax);
+            cost += 29;
+            if light.raw() == m.null_ref().raw() {
+                call_at(m, MAKE_RECORD, &[LIGHT_KIND, 0, 0, 0, 0]);
+                light = m.ref_in(Reg::Dx, Reg::Ax);
+                let fresh = light.raw();
+                let attach = m.ref_within(ATTACH_SEGMENT, ATTACH);
+                m.call_with(
+                    attach,
+                    &[row as u16, column as u16, fresh as u16, (fresh >> 16) as u16],
+                );
+                cost += 17;
+            }
+
+            // Eleven instructions sink the magnitude. There is no null check:
+            // the original subtracts through whatever the find or the make
+            // handed back, and so does the port.
+            let sink =
+                (level_over(m, LEVELS_PER_DARKNESS) as u16).wrapping_mul(DARKNESS_PER_MARK);
+            let at = m.bytes_of(light) + LIGHT_MAGNITUDE;
+            m.write16(at, m.read16(at).wrapping_sub(sink));
+            cost += 11;
+            mark = mark.wrapping_add(1);
+        }
+        cost += 1;
+        region = region.wrapping_add(1);
+    }
+    cost += 7;
+    m.set_cost(cost);
+    m.set_reg(Reg::Ax, 0);
+}
+
+/// How many regions the level darkens: the dungeon level over twenty, plus
+/// one. Recomputed wherever the original recomputes it.
+fn regions(m: &dyn Machine) -> i16 {
+    level_over(m, LEVELS_PER_REGION).wrapping_add(1)
+}
+
+/// The dungeon level over a divisor, divided as `cwd` then `idiv` divides:
+/// signed, truncating towards nought.
+fn level_over(m: &dyn Machine, divisor: i16) -> i16 {
+    let level = i32::from(signed(m.read16(m.image(DUNGEON_LEVEL))));
+    (level / i32::from(divisor)) as i16
 }

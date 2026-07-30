@@ -2301,12 +2301,34 @@ pub const PORTED: &[PortedFunction] = &[
         pops: 0,
     },
     PortedFunction {
+        name: "wall_enclosure",
+        image_offset: 0x0_99E4,
+        far: true,
+        // The whole-chain average shadow measured; the port itself declares
+        // the exact price of each path with set_cost.
+        instruction_cost: 22490,
+        run: mapgen::wall_enclosure_abi,
+        returns: Returns::Word,
+        pops: 0,
+    },
+    PortedFunction {
         name: "spawn_level_items",
         image_offset: 0x0_E3BE,
         far: true,
         // Multi-path; every path declares its exact price with set_cost.
         instruction_cost: 1000,
         run: records::spawn_level_items_abi,
+        returns: Returns::Word,
+        pops: 0,
+    },
+    PortedFunction {
+        name: "darken_rooms",
+        image_offset: 0x0_9C9F,
+        far: true,
+        // The whole-chain cost shadow measured for its one call; the port
+        // itself declares the exact price of each path with set_cost.
+        instruction_cost: 55903,
+        run: mapgen::darken_rooms_abi,
         returns: Returns::Word,
         pops: 0,
     },
