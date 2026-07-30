@@ -2282,13 +2282,32 @@ const ANY_EFFECT_HANDLES: u32 = 0x0_7321;
 /// first item when its descriptor says effects stop here -- a gate read once,
 /// from the first item, whatever the walk moves on to.
 pub fn run_tag_through_items_abi(m: &mut dyn Machine) {
+    // The exact instruction price of each stretch, counted from the listing:
+    // eleven to the null test, thirty-eight more through the stop-flag lookup
+    // and into the loop test, ten per call made, the checks and the advance
+    // priced as taken, and the shared exit. The walker beneath charges
+    // itself.
+    const TO_NULL_TEST: u64 = 11;
+    const NULL_EXIT: u64 = 2 + 6;
+    const HEAD: u64 = 35 + 3 + 3;
+    const STOP_FLAG_SET: u64 = 2;
+    const CALL_BLOCK: u64 = 10;
+    const FIRST_CHECK: u64 = 3;
+    const LATER_CHECK: u64 = 2;
+    const ADVANCE: u64 = 3;
+    const LOOP_TEST: u64 = 3;
+    const EXIT: u64 = 7;
+
     let mut item = m.ref_arg(0);
     let tag = m.arg16(2);
+    let mut cost = TO_NULL_TEST;
     if item.raw() == m.null_ref().raw() {
+        m.set_cost(cost + NULL_EXIT);
         return m.set_reg(Reg::Ax, 0);
     }
     let descriptor = item_descriptor(m, item);
     let stops_here = m.read16(m.bytes_of(descriptor) + DESCRIPTOR_FLAGS) & EFFECTS_STOP_HERE != 0;
+    cost += HEAD + if stops_here { STOP_FLAG_SET } else { 0 };
 
     let mut answer;
     loop {
@@ -2296,6 +2315,7 @@ pub fn run_tag_through_items_abi(m: &mut dyn Machine) {
         let chain = m.read_ref(at + ITEM_EFFECTS).raw();
         let owner = item.raw();
         let target = m.ref_at(m.image(ANY_EFFECT_HANDLES));
+        cost += CALL_BLOCK;
         answer = m.call_with(
             target,
             &[
@@ -2307,14 +2327,32 @@ pub fn run_tag_through_items_abi(m: &mut dyn Machine) {
             ],
         );
         let flags = m.read16(at + ITEM_FLAGS);
-        if flags == NEVER_ENTERED || stops_here || flags & SKIPPED_IN_SCAN == 0 {
+        cost += FIRST_CHECK;
+        if flags == NEVER_ENTERED {
+            break;
+        }
+        cost += LATER_CHECK;
+        if stops_here {
+            break;
+        }
+        cost += LATER_CHECK;
+        if flags & SKIPPED_IN_SCAN == 0 {
             break;
         }
         item = m.read_ref(at);
+        // The walk's cursor lives in the caller's own argument slot: the
+        // original stores every advance there, including the null that ends
+        // the walk, and callers may read where it stopped. Leaving the slot
+        // behind passed clean for weeks because the golden dungeon never
+        // grows an item chain that advances -- the seed sweep found dungeons
+        // that do.
+        m.write_ref_arg(0, item);
+        cost += ADVANCE + LOOP_TEST;
         if item.raw() == m.null_ref().raw() {
             break;
         }
     }
+    m.set_cost(cost + EXIT);
     m.set_reg(Reg::Ax, answer);
 }
 

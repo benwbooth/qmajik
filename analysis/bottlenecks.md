@@ -498,7 +498,28 @@ before porting; cases 5/16/17 push a computed register (read the lines);
 is in tools/jukebox_parse.py -- extend it per pattern rather than hand-copying
 the thousand numbers.
 
-## KNOWN REAL BUG: run_tag_through_items chain misses a handler write (2026-07-30)
+## Tag-chain ledger (2026-07-30, all measured)
+
+FIXED: run_tag_through_items dropped its walk cursor -- the original stores
+every advance (and the terminating null) in the caller's argument slot. Found
+by seed-sweeping verify sessions (seeds 5555/6666/7777 reproduced it; all
+clean after the fix). Exact per-path costs added at the same time.
+
+STILL FAILING LOCKSTEP, pre-existing, measured tonight:
+- any_effect_handles: counters identical, pure cost drift ~14/call over 377
+  calls -- constant cost on a data-dependent walk; needs per-path set_cost.
+- run_tag_through_holder: same class.
+- run_tag_through_items: state diverges at keys 42-43 (RNG first, then game
+  clock) with zero drift, unchanged by exact costs. Hypothesis with evidence:
+  a dispatched handler BLOCKS on a keystroke inside the port's call_with, the
+  port is abandoned and re-run whole on the next key, re-drawing randoms the
+  emulated original (which resumes mid-handler) draws once. Trap 4 at one
+  remove: a port is only re-runnable if nothing beneath it can block. If
+  confirmed, items/holder must stay emulated until ports can suspend, like
+  the input pump. Shadow and drift pass either way -- shadow leaves blocked
+  calls uncompared, which is exactly the hole.
+
+## OLD NOTE (superseded by the ledger above): run_tag_through_items chain misses a handler write (2026-07-30)
 
 Found by the strengthened verify gate the night the never_returns category
 landed. With furnish_world_tables hooked, the verify session's clock phase
