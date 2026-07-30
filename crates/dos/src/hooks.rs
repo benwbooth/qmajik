@@ -611,7 +611,17 @@ impl Machine {
         // for real -- the session continues on its result -- and the call is
         // reported as uncomparable rather than compared.
         if crate::shims::NEVER_RETURNS.contains(&hook.function.image_offset) {
+            self.last_port_cost = None;
             self.run_port(hook);
+            // Charge the clock exactly as Port mode would, or the verify
+            // run's timeline drifts from the played one by this call's whole
+            // cost and every comparison afterwards happens in a different
+            // dungeon.
+            let cost = self
+                .last_port_cost
+                .take()
+                .unwrap_or(hook.function.instruction_cost);
+            self.advance_clock_for(cost);
             return Comparison {
                 name: hook.function.name,
                 executed: Vec::new(),
@@ -619,7 +629,7 @@ impl Machine {
                 drew: false,
                 blocked: false,
                 never_returns: true,
-                original_instructions: hook.function.instruction_cost,
+                original_instructions: cost,
             };
         }
 

@@ -498,6 +498,23 @@ before porting; cases 5/16/17 push a computed register (read the lines);
 is in tools/jukebox_parse.py -- extend it per pattern rather than hand-copying
 the thousand numbers.
 
+## KNOWN REAL BUG: run_tag_through_items chain misses a handler write (2026-07-30)
+
+Found by the strengthened verify gate the night the never_returns category
+landed. With furnish_world_tables hooked, the verify session's clock phase
+shifts a tick and the game builds a DIFFERENT dungeon; in that dungeon the
+shadow comparison catches run_tag_through_items (0x73F3): the original's
+chain writes a word 0x0102 to an effect record (5C49C in that run) that the
+ported chain leaves alone -- a handler-dispatch path through
+run_tag_through_holder (0x7321, `lcall es:[bx+0x16d1]` through the HANDLERS
+table) that the golden dungeon never exercises. 100%-verified on the golden
+session, wrong on at least one other dungeon. furnish_world_tables' own port
+is CLEAN (furnishprobe: full-memory compare of the never-returning stretch,
+zero data differences) but is left uninstalled until this is fixed, so the
+shadow gate stays meaningful. To reproduce: reinstall furnish's table entry,
+run shadow. To fix: dump the divergent call's Comparison.executed offsets,
+find the branch the original takes, align the port's walk/dispatch.
+
 ## 0x0E7C6 is the item factory (decode started)
 
 Args: (class, kind-or-minus-one, variant?, level clamped 1..0x1E). Class table
