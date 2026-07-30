@@ -849,3 +849,28 @@ pub fn highest_colour_abi(m: &mut dyn Machine) {
     let colours = m.reg(Reg::Cx);
     m.set_reg(Reg::Ax, colours.wrapping_sub(1));
 }
+
+/// The helper that remembers the pre-graphics video state, entered by near
+/// call inside the wrapper segment, and the slot the output pointer goes in.
+const REMEMBER_VIDEO_STATE: u16 = 0x1A0E;
+const OUTPUT_POINTER: u32 = 0x6FB;
+
+/// NOT INSTALLED. The first palette write of the session came out with BH=0x0E
+/// where the original sends zero, so the driver's mode entry reads registers
+/// this port does not reproduce -- the remember-video-state helper at 0x1A0E
+/// is a state machine over the marker at driver-data 0x6FF, set by 0x1A64's
+/// first entry point and skipped by its second, and the whole wrapper family
+/// needs that state machine decoded together before any of it is ported. The
+/// palette-content check caught it on the first run.
+pub fn enter_graphics_abi(m: &mut dyn Machine) {
+    let target = m.ref_within(0x0_0000, REMEMBER_VIDEO_STATE);
+    m.call_near_with(target, &[]);
+
+    let data = m.block_at(m.image(DRIVER_BLOCK));
+    let slot = m.bytes_of(data) + OUTPUT_POINTER;
+    let buffer = m.ref_arg(0).raw();
+    m.write16(slot, buffer as u16);
+    m.write16(slot + 2, (buffer >> 16) as u16);
+
+    dispatch_values(m, 2, &[]);
+}
