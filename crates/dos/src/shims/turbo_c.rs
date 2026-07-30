@@ -742,3 +742,89 @@ pub fn take_from_block_abi(m: &mut dyn Machine) {
     m.write16(arena + BLOCK_LEFT, left);
     m.set_ref_result(given);
 }
+
+/// Where `delay` keeps its calibrated loops-per-millisecond: the first word
+/// of its own code segment (46D8:0000).
+const DELAY_LOOPS: u32 = 0x3_EC80;
+/// Its segment base, and the calibration routine at 46D8:005D that spins to a
+/// timer-tick edge and stores the loop rate.
+const DELAY_BLOCK: u32 = 0x3_EC80;
+const CALIBRATE_OFFSET: u16 = 0x5D;
+/// The BIOS tick count low word, read directly from the BIOS data area.
+const BDA_TICK_COUNT: u32 = 0x46C;
+/// What delay charges per elapsed tick: 0x37 milliseconds, not the exact
+/// 54.925 -- the original's own approximation.
+const DELAY_MS_PER_TICK: u16 = 0x37;
+/// The spin: twelve instructions to the calibrated test, four more to enter
+/// the loop, nine out through the return, and each millisecond costs the
+/// two-instruction loop harness twice plus three per calibrated inner loop.
+const DELAY_ENTRY: u64 = 12;
+const DELAY_SPIN_TEST: u64 = 4;
+const DELAY_EXIT: u64 = 9;
+const DELAY_PER_MS_HARNESS: u64 = 4;
+const DELAY_PER_LOOP: u64 = 3;
+/// The measurement block: from the tick read through the branch after the
+/// multiply, then two more when the spin is still owed milliseconds.
+const DELAY_MEASURE: u64 = 10;
+const DELAY_MEASURE_RESUME: u64 = 2;
+
+/// WITHDRAWN -- not installed. The port is 16% of remaining emulated
+/// execution and the arithmetic below is right, but delay is reentrant with
+/// the game's own timer handler and the measurement proved it: the INT8
+/// vector plays title music and calls delay(55) DURING delay(1)'s first-call
+/// calibration. The nested call, charged instantly by this port, consumes a
+/// tick's worth of clock in one step, so the calibration's loop-counting
+/// window measures a different loops-per-millisecond than the emulated
+/// reference (which real-spins inside the handler), and every later charge
+/// diverges from there -- lockstep broke by millions of instructions while
+/// both runs were "correct" on their own terms. A future port must take the
+/// calibration and the tick handler as one unit, or pin cs:[0] to the
+/// reference's measured value; neither is worth the night it would cost.
+///
+/// Original: MAJIK+0x3EC82 (46D8:0002), entered by far call, from 6 sites.
+///
+/// `delay(milliseconds)`: measure loops-per-tick once, then spin
+/// loops-per-millisecond times per millisecond owed, charged exactly.
+pub fn delay_abi(m: &mut dyn Machine) {
+    let wait = m.arg16(0);
+    let mut cost = DELAY_ENTRY + DELAY_EXIT;
+    let mut loops = m.read16(m.image(DELAY_LOOPS));
+    let mut owed = wait;
+
+    if loops == 0 {
+        let before = m.read16(BDA_TICK_COUNT);
+        m.call_near_with(m.ref_within(DELAY_BLOCK, CALIBRATE_OFFSET), &[]);
+        let delta = m.read16(BDA_TICK_COUNT).wrapping_sub(before);
+        let consumed = DELAY_MS_PER_TICK.wrapping_mul(delta);
+        let product = u32::from(DELAY_MS_PER_TICK) * u32::from(delta);
+        loops = m.read16(m.image(DELAY_LOOPS));
+        cost += DELAY_MEASURE;
+        m.set_reg(Reg::Dx, (product >> 16) as u16);
+        if wait <= consumed {
+            // The measurement alone covered the request.
+            m.set_reg(Reg::Ax, loops);
+            m.set_reg(Reg::Bx, delta);
+            m.set_flag(Flag::Carry, wait < consumed);
+            m.set_flag(Flag::Zero, wait == consumed);
+            m.set_cost(cost);
+            return;
+        }
+        owed = wait.wrapping_sub(consumed);
+        cost += DELAY_MEASURE_RESUME;
+    }
+
+    cost += DELAY_SPIN_TEST;
+    if owed > 0 {
+        cost += u64::from(owed) * (DELAY_PER_MS_HARNESS + DELAY_PER_LOOP * u64::from(loops));
+        // The spin polls a byte that never changes, so it ends on an equal
+        // comparison; an empty request ends on the loop-rate test instead.
+        m.set_flag(Flag::Zero, true);
+    } else {
+        m.set_flag(Flag::Zero, loops == 0);
+    }
+    m.set_flag(Flag::Carry, false);
+    m.set_reg(Reg::Ax, loops);
+    m.set_buffer(crate::shims::machine::Ref::from_raw(0));
+    m.set_reg(Reg::Cx, 0);
+    m.set_cost(cost);
+}
