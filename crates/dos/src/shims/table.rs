@@ -1851,4 +1851,13 @@ pub const PORTED: &[PortedFunction] = &[
         returns: Returns::Word,
         pops: 0,
     },
+    PortedFunction {
+        name: "apply_ring_effect",
+        image_offset: 0x2_0071,
+        far: true,
+        instruction_cost: 254,
+        run: map::apply_ring_effect_abi,
+        returns: Returns::Word,
+        pops: 0,
+    },
 ];

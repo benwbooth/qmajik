@@ -1439,3 +1439,127 @@ pub fn adjust_square_property_abi(m: &mut dyn Machine) {
     m.write8(at, flags | CHANGED_BIT);
     m.set_reg(Reg::Ax, 0);
 }
+
+/// The master variant table the ring effects index by a record's kind word,
+/// thirty-three bytes an entry: the glyph it shows, and three handler indexes
+/// -- one run when a creature stands on the square, one when something lies
+/// there, one always.
+const RING_VARIANTS: u32 = 0x4_CA50;
+const RING_VARIANT_BYTES: u16 = 0x21;
+const RING_GLYPH: u32 = 4;
+const RING_ON_CREATURE: u32 = 0x11;
+const RING_ON_LYING: u32 = 0xF;
+const RING_ALWAYS: u32 = 0x13;
+/// The handler table the indexes select from -- the same one total_effects
+/// dispatches through.
+const RING_HANDLERS: u32 = 0x4_E121;
+/// What a ring glyph is drawn in, and who has to see the square first.
+const RING_COLOUR: u32 = 0x5_22D9;
+const HERO_POINTER: u32 = 0x4_06B3;
+const CAN_SEE: u32 = 0x0_52F8;
+
+/// Original: MAJIK+0x20071 (25F8:21F1), entered from the sight visitor, from
+/// 4 sites.
+///
+/// Apply a ring effect to one square: draw its glyph if the hero can see the
+/// square, remember the glyph as the square's character, then run the
+/// variant's handlers -- creature-touched, thing-touched, and always -- each
+/// overwriting the answer of the one before.
+///
+/// A square not marked seen gets nothing, and the seen bit is cleared on the
+/// way out either way. The answer returned when no handler ran is the
+/// *uninitialised local* of the original -- whatever sits at that stack slot --
+/// and the port reads the same slot rather than inventing a value, because the
+/// comparison sees AX.
+pub fn apply_ring_effect_abi(m: &mut dyn Machine) {
+    let row = m.arg16(0);
+    let column = m.arg16(1);
+    let record = m.ref_arg(2);
+
+    // The original's [bp-2], two bytes below its saved BP.
+    let slot = m.ref_plus(m.argument_address(0), 0xFFF8);
+    let slot = m.bytes_of(slot);
+    let mut answer = m.read16(slot);
+
+    let kind = m.read16(m.bytes_of(record) + 8) & 0x7FFF;
+    let variant = m.image(RING_VARIANTS) + u32::from(kind.wrapping_mul(RING_VARIANT_BYTES));
+    let glyph = m.read8(variant + RING_GLYPH);
+
+    let terrain = m.read_ref(m.image(TERRAIN_TABLE));
+    let flags_offset = row
+        .wrapping_mul(TERRAIN_ROW_BYTES)
+        .wrapping_add(column.wrapping_mul(SQUARE_BYTES))
+        .wrapping_add(1);
+    let flags_at = m.bytes_of(m.ref_plus(terrain, flags_offset));
+    if m.read8(flags_at) & SEEN_BIT == 0 {
+        return m.set_reg(Reg::Ax, answer);
+    }
+
+    let hero = m.read_ref(m.image(HERO_POINTER)).raw();
+    if glyph != 0
+        && call_at(m, WITHIN_VIEW, &[row, column]) != 0
+        && call_at(m, CAN_SEE, &[hero as u16, (hero >> 16) as u16, row, column]) != 0
+    {
+        let x = row
+            .wrapping_sub(m.read16(m.image(VIEW_TOP)))
+            .wrapping_add(1)
+            .wrapping_mul(m.read16(m.image(STEP_ACROSS)));
+        let y = column
+            .wrapping_sub(m.read16(m.image(VIEW_LEFT)))
+            .wrapping_add(1)
+            .wrapping_mul(m.read16(m.image(STEP_DOWN)));
+        call_at(m, MOVE_PEN, &[x, y]);
+
+        m.write8(m.image(GLYPH_BLOCK) + u32::from(GLYPH_OFFSET), glyph);
+        let text = m.ref_within(GLYPH_BLOCK, GLYPH_OFFSET).raw();
+        let colour = m.read16(m.image(RING_COLOUR));
+        call_at(
+            m,
+            DRAW_ONE_GLYPH,
+            &[colour, text as u16, (text >> 16) as u16],
+        );
+
+        let char_at = m.bytes_of(m.ref_plus(terrain, flags_offset.wrapping_sub(1)));
+        m.write8(char_at, glyph);
+        let flags = m.read8(flags_at);
+        m.write8(flags_at, flags | CHANGED_BIT);
+    }
+
+    let rec = record.raw();
+    let dispatch = |m: &mut dyn Machine, index: u16, first: u32, second: u32| {
+        let target = m.read_ref(m.image(RING_HANDLERS) + u32::from(index) * 4);
+        m.call_with(
+            target,
+            &[
+                first as u16,
+                (first >> 16) as u32 as u16,
+                second as u16,
+                (second >> 16) as u32 as u16,
+            ],
+        )
+    };
+
+    let on_creature = m.read16(variant + RING_ON_CREATURE);
+    if on_creature != 0 {
+        let creature = creature_at(m, row, column);
+        if creature.raw() != m.null_ref().raw() {
+            answer = dispatch(m, on_creature, creature.raw(), rec);
+        }
+    }
+    let on_lying = m.read16(variant + RING_ON_LYING);
+    if on_lying != 0 {
+        let lying = record_at(m, row as i16, column as i16, CELL_FLOOR, FLOOR_TABLE);
+        if lying.raw() != m.null_ref().raw() {
+            answer = dispatch(m, on_lying, lying.raw(), rec);
+        }
+    }
+    let always = m.read16(variant + RING_ALWAYS);
+    if always != 0 {
+        let target = m.read_ref(m.image(RING_HANDLERS) + u32::from(always) * 4);
+        answer = m.call_with(target, &[rec as u16, (rec >> 16) as u16, row, column]);
+    }
+
+    let flags = m.read8(flags_at);
+    m.write8(flags_at, flags & !SEEN_BIT);
+    m.set_reg(Reg::Ax, answer);
+}
