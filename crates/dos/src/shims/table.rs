@@ -1953,4 +1953,27 @@ pub const PORTED: &[PortedFunction] = &[
         returns: Returns::Long,
         pops: 0,
     },
+    PortedFunction {
+        name: "read_handle",
+        image_offset: 0x3_D626,
+        far: true,
+        // The plain path; the port declares the exact price of whichever
+        // path it takes.
+        instruction_cost: 17,
+        run: turbo_c::read_handle_abi,
+        returns: Returns::Word,
+        pops: 0,
+    },
+    PortedFunction {
+        name: "read_folding_newlines",
+        image_offset: 0x3_D548,
+        far: true,
+        // The binary pass-through with the read beneath it, as one call
+        // measures; the port declares the exact price of whichever path it
+        // takes, and the read beneath charges itself.
+        instruction_cost: 60,
+        run: turbo_c::read_folding_newlines_abi,
+        returns: Returns::Word,
+        pops: 0,
+    },
 ];

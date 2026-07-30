@@ -828,3 +828,218 @@ pub fn delay_abi(m: &mut dyn Machine) {
     m.set_reg(Reg::Cx, 0);
     m.set_cost(cost);
 }
+
+/// The runtime's per-handle flag words. The originals reach them as
+/// `0x5B41:[handle*2 + 0xE]`; rebased, that segment starts at image 0x5_3310
+/// and the array 0xE past it. The handle is scaled in a 16-bit register, so
+/// the offset wraps as the register would.
+const HANDLE_FLAGS_SEGMENT: u32 = 0x5_3310;
+const HANDLE_FLAGS_START: u16 = 0xE;
+/// The handle was opened in binary mode, so bytes pass through untranslated.
+/// The same bit `O_BINARY` sets at open.
+const BINARY_MODE: u16 = 0x8000;
+/// A Ctrl-Z has been read on this handle: it is at its logical end, and every
+/// read answers nothing until a seek clears the bit -- the seek itself does
+/// the clearing, at MAJIK+0x3D885.
+const SEEN_CTRL_Z: u16 = 0x0200;
+/// The two characters text mode treats specially: the logical end of the
+/// file, and the half of a line ending that is dropped.
+const CTRL_Z: u8 = 0x1A;
+const CARRIAGE_RETURN: u8 = 0x0D;
+
+/// The flag word for one handle.
+fn handle_flags_at(m: &dyn Machine, handle: u16) -> u32 {
+    m.image(HANDLE_FLAGS_SEGMENT)
+        + u32::from(handle.wrapping_mul(2).wrapping_add(HANDLE_FLAGS_START))
+}
+
+/// The error funnel at 443C:0006 (MAJIK+0x3C2C6): records the failed
+/// request's code for `errno` and answers all-ones. It removes its own
+/// argument, so a caller pushes and does not clean up.
+const IO_ERROR_BLOCK: u32 = 0x3_C2C0;
+const IO_ERROR_OFFSET: u16 = 0x0006;
+
+/// Original: MAJIK+0x3D626 (4572:0006), entered by far call, 20 instructions,
+/// from 3 sites.
+///
+/// `_read`: pass a read request straight to the operating system.
+///
+/// No translation and no bookkeeping -- the handle, the buffer and the count
+/// go to the system exactly as given, and the answer is however many bytes
+/// arrived. A short read is the end of the file, not an error; only a refused
+/// request -- a bad handle, mostly -- takes the error path, which records the
+/// code for `errno` and answers all-ones.
+pub fn read_handle_abi(m: &mut dyn Machine) {
+    // The exact instruction price of each path, counted from the listing:
+    // thirteen from entry through the branch after the request, then four to
+    // return plainly or six around the error funnel -- whose own instructions
+    // retire as it runs.
+    const TO_BRANCH: u64 = 13;
+    const PLAIN_EXIT: u64 = 4;
+    const ERROR_EXIT: u64 = 6;
+
+    let handle = m.arg16(0);
+    // Not checked for null: the original hands the system whatever pointer it
+    // was given.
+    let into = m.pointer_arg(1).unwrap_or(0);
+    let count = m.arg16(3);
+
+    m.dos_read(handle, into, count);
+    if m.flag(Flag::Carry) {
+        let code = m.reg(Reg::Ax);
+        let target = m.ref_within(IO_ERROR_BLOCK, IO_ERROR_OFFSET);
+        let answer = m.call_leaving_arguments(target, &[code]);
+        m.set_reg(Reg::Ax, answer);
+        m.set_cost(TO_BRANCH + ERROR_EXIT);
+    } else {
+        m.set_cost(TO_BRANCH + PLAIN_EXIT);
+    }
+}
+
+/// The read beneath the translating one, and the seek it pushes back with:
+/// `_read` at 4572:0006 and `lseek` at 4597:0002, each entered at its true
+/// segment split.
+const READ_HANDLE_BLOCK: u32 = 0x3_D620;
+const READ_HANDLE_OFFSET: u16 = 0x0006;
+const LSEEK_BLOCK: u32 = 0x3_D870;
+const LSEEK_OFFSET: u16 = 0x0002;
+/// The push-back is measured from the *end* of the file, not from where the
+/// read stopped: text mode assumes a Ctrl-Z is the last thing in the file, so
+/// the two come to the same place.
+const FROM_END: u16 = 2;
+
+/// Original: MAJIK+0x3D548 (4564:0008), entered by far call, 97 instructions,
+/// from 4 sites.
+///
+/// `read`: read from a handle, folding line endings on a text-mode handle.
+///
+/// A binary handle passes straight through. A text handle has its buffer
+/// squeezed in place: every carriage return is dropped, so the pair becomes a
+/// bare newline, and a Ctrl-Z is the logical end of the file -- everything
+/// from it on is pushed back with a seek and the handle is flagged so later
+/// reads answer nothing. Two edges fall out of the squeezing. A read whose
+/// last byte is a carriage return has to fetch one more byte for the dropped
+/// return's partner -- fetched into dead stack and stored *whether or not the
+/// fetch produced anything*, so a file that ends mid-pair hands the caller a
+/// byte from nowhere. And a buffer that was nothing but carriage returns has
+/// answered none of what was asked, so the whole read runs again.
+pub fn read_folding_newlines_abi(m: &mut dyn Machine) {
+    // The exact instruction price of each stretch of the listing, counted
+    // per path because this runs hundreds of times a session. Everything
+    // reached through a call charges itself.
+    const TO_COUNT_CHECK: u64 = 12; // entry through the first branch
+    const RETURN_ZERO: u64 = 2; // xor and jump
+    const FLAG_CHECK: u64 = 6; // load and test the handle's flags
+    const CALL_READ: u64 = 11; // pushes, the call, and testing its answer
+    const RETURN_COUNT: u64 = 2; // reload the answer and jump
+    const BINARY_CHECK: u64 = 6; // load and test the flags again
+    const SCAN_SETUP: u64 = 5; // cursors in, direction cleared
+    const KEPT_CHAR: u64 = 7; // load, two compares, store, loop
+    const DROPPED_CR: u64 = 6; // load, two compares, loop
+    const SCAN_EXIT: u64 = 1; // the jump out when the count runs out
+    const TRAILING_CR: u64 = 15; // the one-byte fetch for the dropped pair
+    const INTO_CTRL_Z: u64 = 3; // load, compare, jump
+    const PUSH_BACK: u64 = 16; // the seek call and the flag it leaves
+    const AFTER_SCAN: u64 = 2; // was anything kept
+    const RETRY: u64 = 1; // the jump back for an all-returns buffer
+    const KEPT_EXIT: u64 = 1; // the jump to the counting exit
+    const COUNT_KEPT: u64 = 3; // kept bytes into the answer, and out
+    const EXIT: u64 = 6; // restore and return
+
+    let handle = m.arg16(0);
+    let buffer = m.ref_arg(1);
+    let count = m.arg16(3);
+    let flags_at = handle_flags_at(m, handle);
+
+    let mut cost = TO_COUNT_CHECK;
+    // A count of nought or of all-ones is answered with nothing read, as is a
+    // handle already past its Ctrl-Z.
+    if count.wrapping_add(1) < 2 {
+        m.set_reg(Reg::Ax, 0);
+        return m.set_cost(cost + RETURN_ZERO + EXIT);
+    }
+    cost += FLAG_CHECK;
+    if m.read16(flags_at) & SEEN_CTRL_Z != 0 {
+        m.set_reg(Reg::Ax, 0);
+        return m.set_cost(cost + RETURN_ZERO + EXIT);
+    }
+
+    let raw = buffer.raw();
+    let read_target = m.ref_within(READ_HANDLE_BLOCK, READ_HANDLE_OFFSET);
+    loop {
+        cost += CALL_READ;
+        let n = m.call_with(read_target, &[handle, raw as u16, (raw >> 16) as u16, count]);
+        // Nothing, or a failure: answered as it stands, untranslated.
+        if n.wrapping_add(1) < 2 {
+            m.set_reg(Reg::Ax, n);
+            return m.set_cost(cost + RETURN_COUNT + EXIT);
+        }
+        cost += BINARY_CHECK;
+        if m.read16(flags_at) & BINARY_MODE != 0 {
+            m.set_reg(Reg::Ax, n);
+            return m.set_cost(cost + RETURN_COUNT + EXIT);
+        }
+
+        // Squeeze the buffer in place. The cursors are sixteen-bit offsets
+        // within one segment in the original, so they step as such here.
+        cost += SCAN_SETUP;
+        let mut kept: u16 = 0;
+        let mut index: u16 = 0;
+        while index < n {
+            let byte = m.read8(m.bytes_of(m.ref_plus(buffer, index)));
+            // What the original's countdown holds while looking at this byte.
+            let remaining = n - index;
+            index = index.wrapping_add(1);
+
+            if byte == CTRL_Z {
+                cost += INTO_CTRL_Z + PUSH_BACK;
+                // Push back the Ctrl-Z and everything after it, flag the
+                // handle, and answer what was kept. The seek clears the flag
+                // itself, so the order -- seek, then flag -- matters.
+                let back = remaining.wrapping_neg();
+                let target = m.ref_within(LSEEK_BLOCK, LSEEK_OFFSET);
+                m.call_with(target, &[handle, back, 0xFFFF, FROM_END]);
+                let flags = m.read16(flags_at);
+                m.write16(flags_at, flags | SEEN_CTRL_Z);
+                m.set_reg(Reg::Ax, kept);
+                return m.set_cost(cost + COUNT_KEPT + EXIT);
+            }
+            if byte == CARRIAGE_RETURN {
+                cost += DROPPED_CR;
+                if index == n {
+                    // The dropped return was the last byte, so its partner
+                    // has not arrived yet: fetch one byte and keep it. The
+                    // fetch's answer is not checked -- a file ending on the
+                    // return stores whatever the dead byte held, exactly as
+                    // the original stores its uninitialised stack byte.
+                    cost += TRAILING_CR;
+                    let partner = m.scratch(1);
+                    let praw = partner.raw();
+                    m.call_with(
+                        read_target,
+                        &[handle, praw as u16, (praw >> 16) as u16, 1],
+                    );
+                    let fetched = m.read8(m.bytes_of(partner));
+                    m.write8(m.bytes_of(m.ref_plus(buffer, kept)), fetched);
+                    kept = kept.wrapping_add(1);
+                }
+                continue;
+            }
+            cost += KEPT_CHAR;
+            m.write8(m.bytes_of(m.ref_plus(buffer, kept)), byte);
+            kept = kept.wrapping_add(1);
+            if index == n {
+                cost += SCAN_EXIT;
+            }
+        }
+
+        cost += AFTER_SCAN;
+        if kept != 0 {
+            m.set_reg(Reg::Ax, kept);
+            return m.set_cost(cost + KEPT_EXIT + COUNT_KEPT + EXIT);
+        }
+        // Everything was carriage returns: none of what was asked for has
+        // been answered, so the whole read runs again.
+        cost += RETRY;
+    }
+}
