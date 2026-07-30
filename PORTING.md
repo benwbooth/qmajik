@@ -102,3 +102,31 @@ original spelled them; `bytes_of(ref)` linear address; `ref_at` (data only),
 offset add; `null_ref`; `set_ref_result` DX:AX; `set_buffer` ES:BX;
 `call_with(target, &args)` far call, `call_near_with` near; `take_key`;
 `set_cost`. Ports see flat addresses only — no segment arithmetic in ports.
+
+## Interactive ports: functions that wait, and functions that spin
+
+The input-pump family (player turn 0x5E06, phase turn loop 0x4747, target
+picker 0x1C04E) acts, waits for keys, and acts again — sometimes many keys
+per call, with drawing between them. Three primitives make these portable:
+
+- **`m.state()`** — words this hook keeps between waiting re-entries, empty
+  on a call's first entry. Write what you have already done before waiting;
+  read it back when the next key re-enters you; clear it when the call's
+  work completes. Re-entry then *resumes* instead of repeating — no side
+  effect runs twice, no die re-rolls.
+- **Waiting with charge** — `m.set_cost(n)` before returning from a waiting
+  entry charges the wait itself (a blink drawn, a poll made), keeping the
+  clock moving the way the original's idle spin did. A wait with no
+  `set_cost` stays free, as every existing blocking port assumes.
+- **Boot-time delay calibration** — `delay` is ported and its loop rate is
+  fixed at boot, so spin arithmetic is deterministic everywhere.
+
+The verification standard for these: the original's own between-key spin
+count depends on real-time key arrival — it varies run to run on real
+hardware and with harness budget boundaries here, so instruction-exact
+lockstep is category-inapplicable *while waiting*. What must still hold
+exactly: the state trajectory at key-consumption boundaries (drift's
+standard, plus the lockstep counters), and zero drift across every stretch
+that does not span a wait. Tone-sequence functions (warble/sweep/trill,
+jukebox) stay emulated regardless: their tone changes must land on separate
+machine steps for the host to hear them, and a port is one step.
