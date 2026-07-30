@@ -472,3 +472,17 @@ So the jukebox ports mechanically: 21 sequences of start_sound/stop_sound/
 delay through the machine, verified case by case against the speaker-write
 stream (drift counts speaker writes; the golden session plays effects). Cached
 listing: scratchpad/big.lst; regenerate with tools/disasm.py 0x37499.
+
+### Jukebox porting notes
+
+Every case is straight-line sequences of three primitives:
+- `lcall 0x3E35:0x1C66` = 0x37EB6 = play_warble(start, end, step) -- PORTED
+- `lcall 0x46D8:2` = 0x3EC82 = delay(ms) -- run the original via call_at
+- `lcall 0x470F:0x1E` = 0x3F00E = the raw random word (used as rand%N+M)
+plus small si-loops in a few cases. The listing is regular enough that a tiny
+parser over the disasm output can транscribe the 21 cases into Rust calls
+mechanically -- safer than hand-copying a thousand frequency/duration numbers.
+Verification: drift's speaker-write count covers the golden session's effects
+(start_sound 177 / stop_sound ~6.4k in a 25s game run); case-by-case, a
+harness like printer.rs can call effect N directly and compare port-write
+streams.
