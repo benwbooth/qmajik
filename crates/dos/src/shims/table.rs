@@ -1842,4 +1842,13 @@ pub const PORTED: &[PortedFunction] = &[
         returns: Returns::Word,
         pops: 0,
     },
+    PortedFunction {
+        name: "adjust_square_property",
+        image_offset: 0x2_1379,
+        far: true,
+        instruction_cost: 95,
+        run: map::adjust_square_property_abi,
+        returns: Returns::Word,
+        pops: 0,
+    },
 ];

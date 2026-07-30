@@ -1363,3 +1363,79 @@ pub fn mark_line_seen_abi(m: &mut dyn Machine) {
     }
     m.set_reg(Reg::Ax, 0);
 }
+
+/// A square's property records: finding one, making one, and hooking it on or
+/// off the square. The finder and the two hooks are still emulated; none has a
+/// jump table, so the normalised entry is safe for them.
+const FIND_SQUARE_PROPERTY: u32 = 0x0_6818;
+const MAKE_PROPERTY_RECORD: u32 = 0x2_1C29;
+const ATTACH_TO_SQUARE: u32 = 0x0_B0EE;
+const REMOVE_FROM_SQUARE: u32 = 0x0_AF54;
+/// The changed bit, beside the seen bit in the square's second byte.
+const CHANGED_BIT: u8 = 1;
+
+/// Original: MAJIK+0x21379 (25F8:34F9), entered by far call from the sight
+/// visitor.
+///
+/// Adjust a property on a square's blocker by an amount, and mark the square
+/// changed.
+///
+/// The property record is found on the blocker, or made and attached to the
+/// square when it is missing -- made empty, so the adjustment below is what
+/// gives it a magnitude. The amount is the product of the caller's two words,
+/// added to the record's magnitude; a magnitude brought exactly to zero takes
+/// the record off the square again. Off the map, nothing happens at all.
+pub fn adjust_square_property_abi(m: &mut dyn Machine) {
+    let row = m.arg16(0);
+    let column = m.arg16(1);
+    let property = m.arg16(2);
+
+    if call_at(m, IN_BOUNDS, &[row, column]) == 0 {
+        return m.set_reg(Reg::Ax, 0);
+    }
+
+    let blocker = record_at(m, row as i16, column as i16, CELL_BLOCKER, BLOCKER_TABLE);
+    let raw = blocker.raw();
+    call_at(
+        m,
+        FIND_SQUARE_PROPERTY,
+        &[raw as u16, (raw >> 16) as u16, property],
+    );
+    let mut record = m.ref_in(Reg::Dx, Reg::Ax);
+
+    if record.raw() == m.null_ref().raw() {
+        call_at(m, MAKE_PROPERTY_RECORD, &[property, 0, 0, 0, 0]);
+        record = m.ref_in(Reg::Dx, Reg::Ax);
+        let fresh = record.raw();
+        call_at(
+            m,
+            ATTACH_TO_SQUARE,
+            &[row, column, fresh as u16, (fresh >> 16) as u16],
+        );
+    }
+
+    if record.raw() != m.null_ref().raw() {
+        let amount = m.arg16(3).wrapping_mul(m.arg16(4));
+        let at = m.bytes_of(record) + 0x12;
+        let magnitude = m.read16(at).wrapping_add(amount);
+        m.write16(at, magnitude);
+        if magnitude == 0 {
+            let gone = record.raw();
+            call_at(
+                m,
+                REMOVE_FROM_SQUARE,
+                &[row, column, gone as u16, (gone >> 16) as u16],
+            );
+        }
+    }
+
+    let terrain = m.read_ref(m.image(TERRAIN_TABLE));
+    let offset = row
+        .wrapping_mul(TERRAIN_ROW_BYTES)
+        .wrapping_add(column.wrapping_mul(SQUARE_BYTES))
+        .wrapping_add(1);
+    let at = m.bytes_of(m.ref_plus(terrain, offset));
+    let flags = m.read8(at);
+    m.write8(at, flags | CHANGED_BIT);
+    m.set_reg(Reg::Ax, 0);
+}
