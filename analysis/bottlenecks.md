@@ -580,8 +580,17 @@ with take_record hooked the session either loops in game logic or slows by
 orders of magnitude somewhere. An unbounded drift run was started to measure
 which but was killed before completing; the question is OPEN. Its callers are
 0x66F1/0xE18A/0x21C29 (ported) and 0x6767/0xF8AB/0xF9B9/0x16536 (emulated).
-Next probe: run drift with a progress print per session key, so the slow or
-looping key is named even if the run never finishes.
+MEASURED (2026-07-29, delayprobe): the port is NOT wedged -- the game itself
+loops. The original session makes 852 records ending with the byte arena at
+0x7A8; the ported session passed 0x97A within forty seconds and kept
+allocating, its per-call answers identical and instant. Since every per-call
+effect matches, the remaining difference is TIME: take_record's declared cost
+(61) was never measured -- the fresh path really costs ~85 plus its nested
+calls -- and the self-rescheduling timed events run on that clock, so a skewed
+clock changes when they fire and how much the game spawns. HYPOTHESIS, not yet
+proven: set the declared cost from a measured fresh-path run and retest. The
+probe technique (session under Emulate, flip to Port for direct calls, count
+the arena) is in examples/delayprobe.rs.
 
 Also observed at the title screen: the emulated warble drives the hooked
 next_random and start_sound at ~26k calls/second -- the intro music is playing

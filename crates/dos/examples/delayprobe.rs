@@ -9,15 +9,26 @@ fn main() {
     let exe = std::fs::read(root.join("MAJIK.EXE")).expect("read");
     let mut machine = dos::Machine::boot(&exe, root).expect("boot");
     machine.port_mode = dos::PortMode::Emulate;
-    for key in dos::golden::session() {
+    for (step, key) in dos::golden::session().enumerate() {
         if let Some(key) = key {
             machine.push_key(key);
         }
+        let before = std::time::Instant::now();
         match machine.run(1_000_000) {
             dos::Stop::Budget | dos::Stop::WaitingForKey => {}
             stop => panic!("{stop}"),
         }
+        let took = before.elapsed();
+        if took.as_millis() > 400 {
+            eprintln!("key {step}: {}ms", took.as_millis());
+        }
     }
+    eprintln!("session completed");
+    eprintln!(
+        "records ever made: {}, arena offset: {:04X}",
+        machine.mem.read16(0x5_13D0 + 0x8100),
+        machine.mem.read16(0x4_C590 + 0x8100),
+    );
     machine.port_mode = dos::PortMode::Port;
     // take_record, driven directly: three calls, watching the cost of each.
     for round in 0..3 {
