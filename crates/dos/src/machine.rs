@@ -520,9 +520,21 @@ impl Machine {
                 self.cpu.ip = held_ip;
                 return;
             }
-            if self.step().is_some() {
+            if let Some(stop) = self.step() {
+                if std::env::var_os("QMAJIK_CALL_DEBUG").is_some() {
+                    eprintln!(
+                        "call_near({segment:04X}:{offset:04X}) stopped early: {stop} at {}",
+                        self.location()
+                    );
+                }
                 return;
             }
+        }
+        if std::env::var_os("QMAJIK_CALL_DEBUG").is_some() {
+            eprintln!(
+                "call_near({segment:04X}:{offset:04X}) exhausted its budget at {}",
+                self.location()
+            );
         }
     }
 
@@ -569,9 +581,21 @@ impl Machine {
                 self.cpu.ip = held_ip;
                 return;
             }
-            if self.step().is_some() {
+            if let Some(stop) = self.step() {
+                if std::env::var_os("QMAJIK_CALL_DEBUG").is_some() {
+                    eprintln!(
+                        "call_far({segment:04X}:{offset:04X}) stopped early: {stop} at {}",
+                        self.location()
+                    );
+                }
                 return;
             }
+        }
+        if std::env::var_os("QMAJIK_CALL_DEBUG").is_some() {
+            eprintln!(
+                "call_far({segment:04X}:{offset:04X}) exhausted its budget at {}",
+                self.location()
+            );
         }
     }
 

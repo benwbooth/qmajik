@@ -41,6 +41,7 @@ JUMP_FLAGS = {
 PROVIDES = {
     "Word": set(), "Long": set(), "Regs": set(),
     "Carry": {"carry"}, "Zero": {"zero"}, "Ordering": {"carry", "zero"},
+    "CarryAndRegs": {"carry"},
 }
 
 

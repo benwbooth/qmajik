@@ -486,6 +486,7 @@ impl Machine {
     /// is how a port that needs to wait for input says so.
     pub fn run_port(&mut self, hook: &Hook) -> bool {
         let far = hook.function.far;
+        let entry_cs = self.cpu.seg[1];
         let mut view = PortView {
             machine: self,
             far,
@@ -494,6 +495,14 @@ impl Machine {
         (hook.function.run)(&mut view);
         let waiting = view.waiting;
         if !waiting {
+            if !far {
+                // A near return cannot change CS, but a port that made a far
+                // call through the machine has the sentinel segment sitting
+                // there -- call_far ends with CS:IP at the never-executed
+                // address its detection watches for. A far return pops CS off
+                // the stack anyway; a near one has to put the entry value back.
+                self.cpu.seg[1] = entry_cs;
+            }
             self.return_from_call(far);
             self.cpu.gpr[4] = self.cpu.gpr[4].wrapping_add(hook.function.pops);
         }
@@ -540,6 +549,12 @@ impl Machine {
                 .map(|r| format!("{}={:04X}", reg_name(*r), self.cpu.gpr[gpr_index(*r)]))
                 .collect::<Vec<_>>()
                 .join(" "),
+            Returns::CarryAndRegs(regs) => {
+                let carried = format!("carry {}", self.cpu.flags & x86::CF != 0);
+                regs.iter()
+                    .map(|r| format!("{}={:04X}", reg_name(*r), self.cpu.gpr[gpr_index(*r)]))
+                    .fold(carried, |line, reg| format!("{line} {reg}"))
+            }
         }
     }
 
@@ -725,6 +740,24 @@ impl Machine {
                 }
             }
             Returns::Regs(regs) => {
+                for r in regs {
+                    let index = gpr_index(*r);
+                    if original_cpu.gpr[index] != port_cpu.gpr[index] {
+                        differences.push(format!(
+                            "{}: original {:04X}, port {:04X}",
+                            reg_name(*r),
+                            original_cpu.gpr[index],
+                            port_cpu.gpr[index]
+                        ));
+                    }
+                }
+            }
+            Returns::CarryAndRegs(regs) => {
+                let original = original_cpu.flags & x86::CF != 0;
+                let ported = port_cpu.flags & x86::CF != 0;
+                if original != ported {
+                    differences.push(format!("carry: original {original}, port {ported}"));
+                }
                 for r in regs {
                     let index = gpr_index(*r);
                     if original_cpu.gpr[index] != port_cpu.gpr[index] {

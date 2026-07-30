@@ -42,6 +42,12 @@ pub enum Returns {
     /// Values in named registers, for helpers taking and returning registers
     /// rather than following the C convention.
     Regs(&'static [Reg]),
+    /// A truth in the carry flag alongside values in named registers. The
+    /// graphics kernel's line clipper answers this way: carry says whether
+    /// anything survived the clip, and the registers carry the surviving
+    /// endpoints. Declaring only one half would let a port that got the other
+    /// half wrong pass clean.
+    CarryAndRegs(&'static [Reg]),
 }
 
 /// A ported function, tied to the original it replaces.
@@ -2142,6 +2148,24 @@ pub const PORTED: &[PortedFunction] = &[
         instruction_cost: 79,
         run: records::attach_effect_from_template_abi,
         returns: Returns::Word,
+        pops: 0,
+    },
+    PortedFunction {
+        name: "clip_line",
+        image_offset: 0x0_35AC,
+        far: false,
+        instruction_cost: 36,
+        run: bgi::clip_line_abi,
+        returns: Returns::CarryAndRegs(&[Reg::Ax, Reg::Bx, Reg::Cx, Reg::Dx]),
+        pops: 0,
+    },
+    PortedFunction {
+        name: "draw_clipped_line",
+        image_offset: 0x0_28A5,
+        far: false,
+        instruction_cost: 100,
+        run: bgi::draw_clipped_line_abi,
+        returns: Returns::Regs(&[Reg::Ax, Reg::Bx, Reg::Cx, Reg::Dx]),
         pops: 0,
     },
 ];

@@ -797,13 +797,17 @@ pub fn read_key_and_echo_abi(m: &mut dyn Machine) {
     m.set_reg(Reg::Ax, key);
 }
 
-/// The graphics driver's own segment, as a load-image block, and the three of its
-/// internals this reaches. They are entered by near call, so they are addressed
-/// as offsets within that block rather than as load-image offsets.
+/// The graphics driver's own segment, as a load-image block, and the internals
+/// this reaches. They are entered by near call, so they are addressed as
+/// offsets within that block rather than as load-image offsets.
 const DRIVER_CODE: u32 = 0x2450;
 const OFFSET_BY_VIEWPORT: u16 = 0x15C;
 const POINT_IS_VISIBLE: u16 = 0x135D;
 const PUT_POINT: u16 = 0x00A3;
+/// The line clipper at MAJIK+0x035AC, and the cutting loop at MAJIK+0x03603
+/// it hands a line that straddles the clip rectangle.
+const CLIP_LINE: u16 = 0x115C;
+const CLIP_LOOP: u16 = 0x11B3;
 
 /// Original: MAJIK+0x025A3 (0A55:0153), entered by near call, 7,369 times.
 ///
@@ -829,3 +833,257 @@ pub fn plot_point_clipped_abi(m: &mut dyn Machine) {
         step(m, PUT_POINT);
     }
 }
+
+/// What the line clipper left behind, at driver data 0x83: set going in,
+/// cleared when nothing of the line survived. (The cutting loop writes a 2 of
+/// its own once it has moved an endpoint; this code only ever tests for
+/// nothing.)
+const CLIP_STATE: u32 = 0x83;
+const LINE_INTACT: u8 = 1;
+const NOTHING_LEFT: u8 = 0;
+/// What a rejected line's endpoints are replaced with, all four registers.
+const REJECTED: u16 = 0xFFFF;
+
+/// Original: MAJIK+0x035AC (0A55:115C), entered by near call, from 4 sites
+/// (the line body at MAJIK+0x028A5 and three siblings at MAJIK+0x03760 and
+/// MAJIK+0x03D87).
+///
+/// Clip the line from AX,BX to CX,DX against the clipping rectangle.
+///
+/// Answers in the carry flag -- set when something is left to draw -- with the
+/// surviving endpoints back in the same registers. A line whose endpoints both
+/// lie inside already comes back untouched, and turning clipping off accepts
+/// everything without looking. Anything else goes through the driver's own
+/// state words and its cutting loop, and comes back either moved onto the
+/// rectangle's edge or rejected -- rejection answering all-ones in all four
+/// registers, which is what the callers see, so it is part of the interface.
+///
+/// The cutting loop stays emulated and is reached by call. It is not a port
+/// candidate by itself: its overflow exit *jumps into the middle of this
+/// function's rejection tail* and borrows this function's `ret`, a shape a
+/// hook at an entry point cannot express. Called from here, that borrowed
+/// tail still runs as original code and returns to this port cleanly.
+pub fn clip_line_abi(m: &mut dyn Machine) {
+    let base = m.data();
+    m.write8(base + CLIP_STATE, LINE_INTACT);
+    // The costs are the exact instruction prices of the original's paths,
+    // counted from the listing fragment by fragment; every call this port
+    // replaces is one instruction, and what the call reaches charges itself.
+    // Setting the state, testing the clipping switch, and the branch: 3.
+    let mut cost: u64 = 3;
+    if m.read8(base + CLIPPING_OFF) != 0 {
+        // Clipping is off: the branch lands on the shared `stc; ret`.
+        m.set_flag(Flag::Carry, true);
+        m.set_cost(cost + 2);
+        return;
+    }
+
+    let ends = (m.reg(Reg::Ax), m.reg(Reg::Bx), m.reg(Reg::Cx), m.reg(Reg::Dx));
+    let (x1, y1, x2, y2) = ends;
+    let inside = |m: &mut dyn Machine| {
+        let target = m.ref_within(DRIVER_CODE, POINT_IS_VISIBLE);
+        m.call_near_with(target, &[]);
+        m.flag(Flag::Carry)
+    };
+    // The first endpoint's test: the call and the branch on its answer.
+    cost += 2;
+    if inside(m) {
+        // The original exchanges the pairs so the second endpoint sits where
+        // the test looks, and exchanges them back afterwards: four exchanges
+        // around a call, then the branch.
+        m.set_reg(Reg::Ax, x2);
+        m.set_reg(Reg::Bx, y2);
+        m.set_reg(Reg::Cx, x1);
+        m.set_reg(Reg::Dx, y1);
+        let second = inside(m);
+        m.set_reg(Reg::Ax, x1);
+        m.set_reg(Reg::Bx, y1);
+        m.set_reg(Reg::Cx, x2);
+        m.set_reg(Reg::Dx, y2);
+        cost += 6;
+        if second {
+            // Both endpoints inside: nothing to cut. The carry the second
+            // test set is the answer.
+            m.set_flag(Flag::Carry, true);
+            m.set_cost(cost + 1);
+            return;
+        }
+    }
+
+    // The endpoints go to the cutting loop through the driver's state words.
+    m.write16(base + CURRENT_X, x1);
+    m.write16(base + CURRENT_Y, y1);
+    m.write16(base + OTHER_X, x2);
+    m.write16(base + OTHER_Y, y2);
+    let target = m.ref_within(DRIVER_CODE, CLIP_LOOP);
+    m.call_near_with(target, &[]);
+    // The four stores, the call, and testing what the loop left: 7.
+    cost += 7;
+    if m.read8(base + CLIP_STATE) == NOTHING_LEFT {
+        // Nothing survived: all four registers answer all-ones, and the state
+        // byte is written clear again on the way out, as the original does.
+        for r in [Reg::Ax, Reg::Bx, Reg::Cx, Reg::Dx] {
+            m.set_reg(r, REJECTED);
+        }
+        m.write8(base + CLIP_STATE, NOTHING_LEFT);
+        m.set_flag(Flag::Carry, false);
+        m.set_cost(cost + 7);
+        return;
+    }
+    // Reload wherever the loop moved the endpoints to.
+    m.set_reg(Reg::Ax, m.read16(base + CURRENT_X));
+    m.set_reg(Reg::Bx, m.read16(base + CURRENT_Y));
+    m.set_reg(Reg::Cx, m.read16(base + OTHER_X));
+    m.set_reg(Reg::Dx, m.read16(base + OTHER_Y));
+    m.set_flag(Flag::Carry, true);
+    m.set_cost(cost + 6);
+}
+
+/// Where the driver keeps the far pointer to the loaded device driver. Every
+/// vector chains its drawing through this slot with an operation number in SI,
+/// entered with the driver's own data still addressable -- no segment switch,
+/// unlike the program's wrappers, which have to load it first.
+const DEVICE_ENTRY: u32 = 0x70;
+/// The device operation that draws a line from AX,BX to CX,DX.
+const DEVICE_LINE: u16 = 0x0C;
+/// The thickness at which a line becomes three parallel lines.
+const THICK_LINE: u8 = 3;
+/// How far each flanking line of a thick one sits from the centre one.
+const THICK_SPREAD: u32 = 0xB00;
+
+/// Original: MAJIK+0x028A5 (0A55:0455), entered by near call, from 3 sites
+/// (the line and line-to vectors, and the fill body at MAJIK+0x02804).
+///
+/// Clip a line and hand what survives to the device, honouring the thickness.
+///
+/// A thin line -- thickness below three -- is one clip and one device
+/// operation, or nothing at all when the clip rejects it. A thick one is the
+/// same line three times: once through the middle, then once either side,
+/// the pair offset across whichever axis the line runs shallow on, by the
+/// spread the style installed. Each of the three is clipped separately, so a
+/// thick line leaving the window loses its flanks one at a time.
+///
+/// The original keeps the caller's registers by pushing them around each
+/// flanking draw, so the registers this returns are the *offset* coordinates
+/// of the last flank, not the caller's own -- and SI is the device operation
+/// number when the last line was drawn, or the line's vertical span when it
+/// was clipped away, because nothing restores it. Both are visible to the
+/// assembly callers and reproduced deliberately.
+pub fn draw_clipped_line_abi(m: &mut dyn Machine) {
+    let base = m.data();
+    // Testing the thickness and the branch: what every path pays first.
+    let mut cost: u64 = 2;
+    if m.read8(base + LINE_THICKNESS) < THICK_LINE {
+        thin_line(m, &mut cost);
+        m.set_cost(cost);
+        return;
+    }
+
+    // The centre line, the caller's registers kept around it; reached by call.
+    cost += 1;
+    line_keeping_registers(m, &mut cost);
+
+    // How far the line runs on each axis, as the original computes it: a
+    // sixteen-bit subtraction negated when it came out negative. The vertical
+    // span lands in SI and nothing below restores it, so it is put there.
+    let spans = |m: &mut dyn Machine, from: Reg, to: Reg, cost: &mut u64| {
+        let difference = m.reg(from).wrapping_sub(m.reg(to));
+        // The move, the subtraction, the sign test, and the negation if taken.
+        *cost += if signed(difference) < 0 { 4 } else { 3 };
+        if signed(difference) < 0 {
+            difference.wrapping_neg()
+        } else {
+            difference
+        }
+    };
+    let across = spans(m, Reg::Ax, Reg::Cx, &mut cost);
+    let down = spans(m, Reg::Bx, Reg::Dx, &mut cost);
+    m.set_reg(Reg::Si, down);
+
+    let spread = m.read16(base + THICK_SPREAD);
+    m.set_reg(Reg::Di, spread);
+    // Comparing the spans, fetching the spread, and the branch: 3.
+    cost += 3;
+
+    // The flanking pair sits across whichever axis the line is shallow on: a
+    // mostly-horizontal line thickens vertically, and vice versa.
+    let shallow = across >= down;
+    let flanked = if shallow {
+        [Reg::Bx, Reg::Dx]
+    } else {
+        [Reg::Ax, Reg::Cx]
+    };
+    for r in flanked {
+        let moved = m.reg(r).wrapping_sub(spread);
+        m.set_reg(r, moved);
+    }
+    // The two subtractions and the call to the register-keeping draw.
+    cost += 3;
+    line_keeping_registers(m, &mut cost);
+
+    let doubled = spread.wrapping_mul(2);
+    m.set_reg(Reg::Di, doubled);
+    for r in flanked {
+        let moved = m.reg(r).wrapping_add(doubled);
+        m.set_reg(r, moved);
+    }
+    // Doubling the spread and the two additions; the steep path then jumps to
+    // the shared tail where the shallow one falls into it.
+    cost += if shallow { 3 } else { 4 };
+    line_keeping_registers_tail(m, &mut cost);
+    m.set_cost(cost);
+}
+
+/// The block at 0A55:045C, inside the original: clip, and hand whatever
+/// survives to the device as one line.
+fn thin_line(m: &mut dyn Machine, cost: &mut u64) {
+    // The call to the clipper and the branch on its carry.
+    *cost += 2;
+    let target = m.ref_within(DRIVER_CODE, CLIP_LINE);
+    m.call_near_with(target, &[]);
+    if !m.flag(Flag::Carry) {
+        // Nothing left to draw: straight to the return.
+        *cost += 1;
+        return;
+    }
+    // Loading the operation, the far call through the slot, and the return.
+    *cost += 3;
+    m.set_reg(Reg::Si, DEVICE_LINE);
+    let device = m.read_ref(m.data() + DEVICE_ENTRY);
+    m.call_with(device, &[]);
+}
+
+/// The block at 0A55:04A0, inside the original: one clipped line with AX, BX,
+/// CX, DX and DI pushed around it -- SI deliberately not among them.
+fn line_keeping_registers_tail(m: &mut dyn Machine, cost: &mut u64) {
+    let kept = [Reg::Ax, Reg::Bx, Reg::Cx, Reg::Dx, Reg::Di].map(|r| (r, m.reg(r)));
+    // The five pushes and the call to the thin-line block.
+    *cost += 6;
+    thin_line(m, cost);
+    // The five pops and the return.
+    *cost += 6;
+    for (r, value) in kept {
+        m.set_reg(r, value);
+    }
+}
+
+/// The same block reached by a call rather than fallen into.
+fn line_keeping_registers(m: &mut dyn Machine, cost: &mut u64) {
+    line_keeping_registers_tail(m, cost);
+}
+
+// WITHDRAWN before writing -- MAJIK+0x025B5 (0A55:0165), the driver's line
+// vector (operation 0x0C in its table at 0A55:0013), is not hookable. Its body
+// is three instructions -- transform both endpoints, call the line body above,
+// jump to the shared epilogue at 0A55:00A3 -- and that epilogue is the
+// problem: `pop si; pop si; pop ds; retf` discards the dispatcher's near
+// return address and returns FAR to the program, deliberately skipping the
+// dispatcher's chain into the device (the line body has already driven the
+// device itself). A hook always simulates a near return to the dispatcher,
+// which would run that chain and draw a second, garbage line; expressing the
+// real exit needs the hook to pop the dispatcher's frame and restore DS, which
+// the port machine cannot say. Same category as the register-driver at
+// MAJIK+0x005AB: reachable only when a hook can express an exit that is not a
+// return to its own caller. Everything the vector does apart from those three
+// instructions is ported: the transform at MAJIK+0x025BE and the line body at
+// MAJIK+0x028A5 both carry hooks of their own.
