@@ -94,6 +94,16 @@ impl std::fmt::Debug for PortedFunction {
 /// srand's entry, named so `Machine::step` can pin the seed there.
 pub const SEED_RANDOM_IMAGE: u32 = 0x3_EFF6;
 
+/// Hooks whose originals never return, so the per-call comparison cannot exist
+/// even in principle: the method is to run the original to its return, rewind,
+/// and run the port over the same state -- and there is no return to run to.
+/// `main`'s opening stretch is the one such hook: the original polls the
+/// keyboard at the title rather than blocking, then turns forever, and the
+/// port hands control back into `main`'s own body instead of returning. The
+/// shadow harness reports these separately rather than accusing them; the
+/// lockstep and drift gates carry their verification.
+pub const NEVER_RETURNS: &[u32] = &[0x0_41E1];
+
 pub const PORTED: &[PortedFunction] = &[
     PortedFunction {
         name: "long_multiply",
@@ -2038,5 +2048,23 @@ pub const PORTED: &[PortedFunction] = &[
         run: turbo_c::move_break_abi,
         returns: Returns::Long,
         pops: 0,
+    },
+    PortedFunction {
+        name: "furnish_world_tables",
+        // Not a call target: the opening stretch of `main` (MAJIK+0x041D3),
+        // hooked just past the prologue so the original has already loaded its
+        // own data segment -- a port cannot. `main` never returns, so instead
+        // of a caller this port hands control to MAJIK+0x0443B, the rest of
+        // `main`, by rewriting the two words the return pops.
+        image_offset: 0x0_41E1,
+        far: true,
+        instruction_cost: 358_842,
+        run: map::furnish_world_tables_abi,
+        returns: Returns::Word,
+        // Minus four: the "return address" popped is the resume address the
+        // port wrote over the stack top, and backing the pointer up again
+        // leaves SP exactly where the original's body runs -- the prologue's
+        // frame stays live for the rest of the session.
+        pops: (-4i16) as u16,
     },
 ];

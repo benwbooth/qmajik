@@ -1,6 +1,6 @@
 //! The dungeon map.
 
-use crate::shims::machine::{signed, Machine, Ref, Reg};
+use crate::shims::machine::{signed, Flag, Machine, Ref, Reg};
 
 /// Playable width of the map, from the bounds the original enforces.
 ///
@@ -1843,4 +1843,229 @@ pub fn keep_sight_line_current_abi(m: &mut dyn Machine) {
         }
     }
     m.set_reg(Reg::Ax, 0);
+}
+
+/// Where `main`'s code block begins in the image. Its segment 0C2D is the
+/// paragraph at MAJIK+0x041D0, and every 0C2D:offset below is spelled from it.
+const MAIN_BLOCK: u32 = 0x0_41D0;
+/// Where the port hands `main` back to the machine: 0C2D:026B = MAJIK+0x0443B,
+/// the first instruction after the furnishing.
+const MAIN_RESUME: u16 = 0x026B;
+/// The out-of-memory handler `main` names when an allocation answers null:
+/// 0C2D:0546 = MAJIK+0x04716. It announces the failure and exits the program;
+/// it does not return.
+const OUT_OF_MEMORY: u16 = 0x0546;
+/// The runtime's allocator, 4449:022D = MAJIK+0x3C5BD: takes a byte count as a
+/// long, answers a far pointer in DX:AX, null when the heap is spent.
+const ALLOCATOR_BLOCK: u32 = 0x3_C390;
+const ALLOCATOR: u16 = 0x022D;
+/// `clear_bytes`, 1511:05C1 = MAJIK+0x0D5D1 -- ported, and reached the same
+/// way whether it is or not.
+const CLEAR_BYTES_BLOCK: u32 = 0x0_D010;
+const CLEAR_BYTES: u16 = 0x05C1;
+
+/// What `main` allocates, sized as it pushes them at MAJIK+0x041E3, 0x0428C,
+/// 0x042ED, 0x04343 and 0x04398: the grid (a hundred rows of fifty eight-byte
+/// entries), the character screen (a hundred rows of fifty two-byte cells),
+/// and the three record-list tables, four bytes -- one far pointer -- to a
+/// list head.
+const GRID_BYTES: u16 = 0x9C40;
+const SCREEN_BYTES: u16 = 0x2710;
+const FLOOR_LIST_SLOTS: u16 = 0x12C;
+const CREATURE_LIST_SLOTS: u16 = 0x41;
+const BLOCKER_LIST_SLOTS: u16 = 0x3E8;
+const FAR_POINTER_BYTES: u16 = 4;
+/// The per-kind name slots at 48BE:423A = MAJIK+0x44D1A, indexed by the kind a
+/// record carries at +0x12 (MAJIK+0x0F50C copies names in through them). Kinds
+/// nine through thirty-nine each get a forty-byte block, allocated untested --
+/// the original does not null-check these.
+const KIND_NAME_SLOTS: u32 = 0x4_4D1A;
+const NAME_BYTES: u16 = 0x28;
+const FIRST_NAMED_KIND: u16 = 9;
+const KINDS: u16 = 0x28;
+/// The furnishing assigns the screen's attribute byte to nought, where
+/// [`blank_screen_abi`] *or*s [`ATTRIBUTE_CLEARED`] in. Two near-identical
+/// loops, one load-bearing difference; do not consolidate them.
+const NO_ATTRIBUTES: u8 = 0;
+/// A far return address is two words.
+const RETURN_ADDRESS_BYTES: u32 = 4;
+
+/// The exact instruction price of each stretch of the replaced region, counted
+/// from the listing: each allocation's argument push, call, store and null
+/// test; each clearing loop's entry, checks and body times its fixed trip
+/// count; and the name-slot loop whole. They sum to 358,842, which is also
+/// what the emulated run measures from MAJIK+0x041E1 to MAJIK+0x0443B.
+const GRID_ALLOC_COST: u64 = 11;
+const GRID_CLEAR_COST: u64 = 235_804;
+const SCREEN_ALLOC_COST: u64 = 11;
+const SCREEN_CLEAR_COST: u64 = 105_704;
+const LIST_ALLOC_COST: u64 = 16;
+const FLOOR_CLEAR_COST: u64 = 3_604;
+const CREATURE_CLEAR_COST: u64 = 784;
+const BLOCKER_CLEAR_COST: u64 = 12_004;
+const NAME_SLOTS_COST: u64 = 872;
+/// The one extra instruction a failing allocation executes: the far call into
+/// the handler that never comes back.
+const OUT_OF_MEMORY_CALL_COST: u64 = 1;
+
+/// One allocation, the way the original makes them: the byte count passed as a
+/// long whose high word is nought, and the answer stored home before anything
+/// tests it -- a failing allocation still writes its null.
+fn allocate_table(m: &mut dyn Machine, bytes: u16, home: u32) -> Ref {
+    const NO_HIGH_WORD: u16 = 0;
+    m.call_with(
+        m.ref_within(ALLOCATOR_BLOCK, ALLOCATOR),
+        &[bytes, NO_HIGH_WORD],
+    );
+    let table = m.ref_in(Reg::Dx, Reg::Ax);
+    m.write_ref(home, table);
+    table
+}
+
+/// A first-five allocation came back null: charge the path walked so far plus
+/// the call, and enter the handler, which exits the program. Nothing after
+/// this is reachable, so the caller returns without touching anything else.
+fn out_of_memory(m: &mut dyn Machine, cost_so_far: u64) {
+    m.set_cost(cost_so_far + OUT_OF_MEMORY_CALL_COST);
+    m.call_with(m.ref_within(MAIN_BLOCK, OUT_OF_MEMORY), &[]);
+}
+
+/// Original: MAJIK+0x041E1 (0C2D:0011), the furnishing that opens `main`
+/// (entry MAJIK+0x041D3, 0C2D:0003), reached once per session by fall-through
+/// from `main`'s own prologue.
+///
+/// `main` furnishes every world table -- the map grid, the character screen,
+/// the three record-list tables, the per-kind name slots -- then seeds the
+/// generator from the clock, opens the first level, and turns forever: an
+/// unconditional jump closes its turn loop, and the only way out of the
+/// program is `exit` inside a callee. A port cannot stand in for a function
+/// that never returns -- the turn processors block for keystrokes, which
+/// `call_with` cannot survive -- so this port replaces only the furnishing,
+/// which is where the weight sits (358,842 instructions, in fixed-count
+/// clearing loops), and hands the rest of `main` back to the machine.
+///
+/// Two placements are deliberate:
+///
+/// - The hook sits *after* the prologue, not at `main`'s entry. A port cannot
+///   load a data segment, and everything from the furnishing on needs the
+///   game's own addressable; letting the eight prologue instructions run
+///   emulated is what makes it so (the runtime startup enters `main` with the
+///   startup data segment still loaded -- measured, 47F3 against the game's
+///   4867).
+/// - Instead of returning to a caller, the port writes the resume address
+///   over the two words at the top of the stack and lets the ordinary return
+///   pop them. Those words held the prologue's saved DS and DI, which only
+///   the epilogue would ever pop again -- and the epilogue sits after the
+///   turn loop's unconditional jump, unreachable. The table entry's `pops` of
+///   minus four then puts the stack pointer back exactly where the original's
+///   body runs, so every frame the game builds for the rest of the session
+///   sits at the original's own addresses.
+///
+/// The resumed code inherits the machine as the original leaves it at
+/// MAJIK+0x0443B: BP, DS and SS untouched since the prologue; SI and DI on
+/// the bounds the furnishing counted to; the flags on the last comparison's
+/// result (the kind counter reached its bound: zero set, carry clear); AX
+/// nought from the final `clear_bytes`. The rest is scratch by convention,
+/// and the resumed code writes each register before reading it.
+pub fn furnish_world_tables_abi(m: &mut dyn Machine) {
+    // Hand-back first, so it cannot be forgotten along any path: the ordinary
+    // return will pop whatever these two words hold as the return address.
+    let stack_top = m.bytes_of(m.argument_address(0)) - RETURN_ADDRESS_BYTES;
+    m.write_ref(stack_top, m.ref_within(MAIN_BLOCK, MAIN_RESUME));
+
+    let mut cost = 0u64;
+
+    // The map grid, every entry's four fields written to nought, creature
+    // word first as the original orders it. Offsets are the original's own
+    // sixteen-bit row multiply and entry shift.
+    cost += GRID_ALLOC_COST;
+    let grid_home = m.image(GRID_POINTER);
+    let grid = allocate_table(m, GRID_BYTES, grid_home);
+    if grid.is_null() {
+        out_of_memory(m, cost);
+        return;
+    }
+    for row in 0..GRID_ROWS {
+        for column in 0..GRID_COLUMNS {
+            let entry = m.bytes_of(m.ref_plus(
+                grid,
+                row.wrapping_mul(ROW_STRIDE)
+                    .wrapping_add(column.wrapping_mul(ENTRY_STRIDE as u16)),
+            ));
+            m.write16(entry + CELL_CREATURE, 0);
+            m.write16(entry + CELL_FLOOR, 0);
+            m.write16(entry + CELL_BLOCKER, 0);
+            m.write16(entry + CELL_TERRAIN, 0);
+        }
+    }
+    cost += GRID_CLEAR_COST;
+
+    // The character screen, blanked to spaces with *no* attributes -- see
+    // [`NO_ATTRIBUTES`] before reaching for [`blank_screen_abi`].
+    cost += SCREEN_ALLOC_COST;
+    let screen_home = m.image(SCREEN_POINTER);
+    let screen = allocate_table(m, SCREEN_BYTES, screen_home);
+    if screen.is_null() {
+        out_of_memory(m, cost);
+        return;
+    }
+    for row in 0..SCREEN_ROWS {
+        for column in 0..SCREEN_COLUMNS {
+            let cell = m.bytes_of(m.ref_plus(
+                screen,
+                row.wrapping_mul(SCREEN_ROW_STRIDE)
+                    .wrapping_add(column.wrapping_mul(SCREEN_CELL_STRIDE)),
+            ));
+            m.write8(cell, BLANK);
+            m.write8(cell + 1, NO_ATTRIBUTES);
+        }
+    }
+    cost += SCREEN_CLEAR_COST;
+
+    // The three record-list tables, every head nulled.
+    for (slots, home, clear_cost) in [
+        (FLOOR_LIST_SLOTS, FLOOR_TABLE, FLOOR_CLEAR_COST),
+        (CREATURE_LIST_SLOTS, CREATURE_TABLE, CREATURE_CLEAR_COST),
+        (BLOCKER_LIST_SLOTS, BLOCKER_TABLE, BLOCKER_CLEAR_COST),
+    ] {
+        cost += LIST_ALLOC_COST;
+        let table_home = m.image(home);
+        let table = allocate_table(m, slots * FAR_POINTER_BYTES, table_home);
+        if table.is_null() {
+            out_of_memory(m, cost);
+            return;
+        }
+        for slot in 0..slots {
+            let head = m.bytes_of(m.ref_plus(table, slot.wrapping_mul(FAR_POINTER_BYTES)));
+            m.write_ref(head, m.null_ref());
+        }
+        cost += clear_cost;
+    }
+
+    // The name slots: a forty-byte block per nameable kind, kept in the
+    // per-kind table and cleared through `clear_bytes`, which is handed the
+    // pointer exactly as stored -- pushed back off the slot, offset word then
+    // segment word, the way the original re-reads what it just wrote.
+    for kind in FIRST_NAMED_KIND..KINDS {
+        let slot = m.image(KIND_NAME_SLOTS) + u32::from(kind) * u32::from(FAR_POINTER_BYTES);
+        allocate_table(m, NAME_BYTES, slot);
+        let offset = m.read16(slot);
+        let segment = m.read16(slot + 2);
+        m.call_with(
+            m.ref_within(CLEAR_BYTES_BLOCK, CLEAR_BYTES),
+            &[offset, segment, NAME_BYTES],
+        );
+    }
+    cost += NAME_SLOTS_COST;
+
+    // What the original's loops leave in the callee-saved registers and the
+    // flags at the resume point, measured against the emulated run: the kind
+    // counter's bound in SI, the column bound the screen clear ended on in
+    // DI, and the final comparison's equality in the flags.
+    m.set_reg(Reg::Si, KINDS);
+    m.set_reg(Reg::Di, SCREEN_COLUMNS);
+    m.set_flag(Flag::Zero, true);
+    m.set_flag(Flag::Carry, false);
+
+    m.set_cost(cost);
 }

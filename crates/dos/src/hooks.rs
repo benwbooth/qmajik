@@ -67,6 +67,12 @@ pub struct Comparison {
     /// would be the harness accusing the port of its own limitation, so it is
     /// counted separately and left uncompared.
     pub blocked: bool,
+    /// Set when the original is declared never to return at all, so no dry
+    /// run was attempted. Blocking is at least an event the dry run reaches;
+    /// a function that polls and then loops forever offers nothing to wait
+    /// for, and running it to a budget and calling that a divergence would be
+    /// the same false accusation. Counted separately, like the others.
+    pub never_returns: bool,
     /// Instructions the original consumed. A port runs instantly, and the
     /// machine measures time in instructions, so this is what it has to be
     /// charged to keep the game's clock honest.
@@ -600,6 +606,23 @@ impl Machine {
     /// The machine is left as the port left it, so a run can continue
     /// afterwards with the ported implementation in charge.
     pub fn shadow_call(&mut self, hook: &Hook) -> Comparison {
+        // A hook whose original never returns has nothing to dry-run: there is
+        // no return to run it to, and no budget makes one exist. The port runs
+        // for real -- the session continues on its result -- and the call is
+        // reported as uncomparable rather than compared.
+        if crate::shims::NEVER_RETURNS.contains(&hook.function.image_offset) {
+            self.run_port(hook);
+            return Comparison {
+                name: hook.function.name,
+                executed: Vec::new(),
+                differences: Vec::new(),
+                drew: false,
+                blocked: false,
+                never_returns: true,
+                original_instructions: hook.function.instruction_cost,
+            };
+        }
+
         let mut differences = Vec::new();
         let entry_cpu = self.cpu.clone();
 
@@ -775,6 +798,7 @@ impl Machine {
             executed,
             drew,
             blocked: matches!(ran, Ran::Blocked),
+            never_returns: false,
             original_instructions,
         }
     }

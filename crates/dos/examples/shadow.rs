@@ -79,6 +79,10 @@ fn main() {
     // be compared. These are the least-verified ports in the whole set and
     // saying how many there are is the only honest thing available.
     let mut drew: BTreeMap<&'static str, usize> = BTreeMap::new();
+    // Calls whose original never returns, so there was no dry run at all: no
+    // return exists to run it to. Counted like the others rather than hidden;
+    // lockstep and drift are what verify these.
+    let mut never_returned: BTreeMap<&'static str, usize> = BTreeMap::new();
     // Every call is compared until a function has been seen this often. The
     // input poll is entered millions of times a session and checking it that
     // many times adds nothing over checking it a few thousand, but the cap is
@@ -110,6 +114,10 @@ fn main() {
                     continue;
                 }
                 let comparison = machine.shadow_call(&hook);
+                if comparison.never_returns {
+                    *never_returned.entry(comparison.name).or_default() += 1;
+                    continue;
+                }
                 if comparison.blocked {
                     *blocked.entry(comparison.name).or_default() += 1;
                     continue;
@@ -187,7 +195,9 @@ fn main() {
             // harness exists to make visible, and the easiest to mistake for
             // success. Say which way it escaped, because the four ways differ
             // enormously in how worrying they are.
-            let why = if blocked.contains_key(function.name) {
+            let why = if never_returned.contains_key(function.name) {
+                "never returns, so there is no return to run the original to"
+            } else if blocked.contains_key(function.name) {
                 "waits for input, so it cannot be run twice"
             } else if drew.contains_key(function.name) {
                 "draws, so the screen cannot be rewound between runs"
@@ -270,6 +280,17 @@ fn main() {
                   waiting for a keystroke that had not been typed:"
         );
         for (name, count) in &blocked {
+            println!("  {name:<24} {count}");
+        }
+    }
+
+    if !never_returned.is_empty() {
+        println!(
+            "\ncalls that could not be compared, because the original never\n\
+                  returns -- there is no return to run it to. Lockstep and the\n\
+                  drift run are what verify these:"
+        );
+        for (name, count) in &never_returned {
             println!("  {name:<24} {count}");
         }
     }
