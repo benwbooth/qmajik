@@ -1896,4 +1896,13 @@ pub const PORTED: &[PortedFunction] = &[
         returns: Returns::Word,
         pops: 0,
     },
+    PortedFunction {
+        name: "expire_effect",
+        image_offset: 0x0_6BF2,
+        far: true,
+        instruction_cost: 125,
+        run: records::expire_effect_abi,
+        returns: Returns::Word,
+        pops: 0,
+    },
 ];

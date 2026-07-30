@@ -1457,3 +1457,171 @@ pub fn ensure_timed_events_abi(m: &mut dyn Machine) {
     }
     m.set_reg(Reg::Ax, 0);
 }
+
+/// The master variant table the hero's timed effects index, and the fields the
+/// expiry reads: a flags word, the mask cleared off the hero, and the text of
+/// what the effect made them ("stronger", say).
+const EXPIRY_VARIANTS: u32 = 0x4_CA50;
+const EXPIRY_VARIANT_BYTES: u16 = 0x21;
+const EXPIRY_FLAGS: u32 = 9;
+const EXPIRY_CLEAR_MASK: u32 = 0x17;
+const EXPIRY_GONE_TEXT: u32 = 0x1B;
+const CLEARS_2D: u16 = 0x4000;
+const CLEARS_30: u16 = 0x8000;
+const REDRAWS_CREATURES: u16 = 0x200;
+const EXTRA_HERO_WORK: u16 = 0x400;
+/// The record kind carrying a timed hero effect.
+const HERO_EFFECT: u16 = 0x49;
+/// "you are no longer as " and the scratch it is assembled in.
+const NO_LONGER_BLOCK: u32 = 0x4_0570;
+const NO_LONGER: u16 = 0x465;
+const EXPIRY_TEXT_BLOCK: u32 = 0x4_F0F0;
+const EXPIRY_TEXT: u16 = 6;
+/// What the expiry leans on.
+const COPY_TO: u32 = 0x1_D058;
+const APPEND_TO: u32 = 0x1_D08A;
+const SHOW: u32 = 0x0_77EB;
+const CREATURES_ALIVE: u32 = 0x4_06AF;
+const TERRAIN: u32 = 0x4_06AB;
+const EXTRA_HERO_HELPER: u32 = 0x0_6BB4;
+const FREE_RECORD: u32 = 0x3_3F57;
+const REFRESH_PANEL: u32 = 0x3_874A;
+/// The creature bytes the masks clear, and where a creature stands.
+const CREATURE_FLAGS: u32 = 0x2D;
+const CREATURE_MODES: u32 = 0x30;
+const STANDS_ROW: u32 = 0x2B;
+const STANDS_COLUMN: u32 = 0x2C;
+
+/// Original: MAJIK+0x06BF2 (0C2D:2A22), entered by far call, from 34 sites.
+///
+/// Expire a timed effect on a creature.
+///
+/// For the hero, each record in the effect's run -- the records chained after
+/// it whose flags carry the skip bit -- takes its variant's marks off: the
+/// mask comes off the flag bytes the variant names, "you are no longer as ..."
+/// is assembled and shown when the variant has a word for it, every living
+/// creature's square is marked changed when the effect touched how things
+/// look, and one variant flag asks for extra hero work. Then the first record
+/// alone is unlinked from the doubly-linked chain, given back to the pool, and
+/// the hero's panel is refreshed.
+///
+/// The walk keeps its cursor in the argument slots, as the original does, so
+/// the caller's frame shows where it stopped.
+pub fn expire_effect_abi(m: &mut dyn Machine) {
+    let creature = m.ref_arg(0);
+    let cat = m.bytes_of(creature);
+    let first = m.ref_arg(2);
+    if m.read8(cat + CREATURE_FLAGS) & 0x80 != 0
+        || first.raw() == m.null_ref().raw()
+        || m.read16(m.bytes_of(first) + RECORD_FLAGS) == NEVER_ENTERED
+    {
+        return m.set_reg(Reg::Ax, 1);
+    }
+
+    let hero = m.read_ref(m.image(HERO)).raw();
+    let mut cursor = first;
+    loop {
+        let at = m.bytes_of(cursor);
+        if creature.raw() == hero && m.read16(at + RECORD_KIND) == HERO_EFFECT {
+            let variant = m.image(EXPIRY_VARIANTS)
+                + u32::from(m.read16(at + 0x12).wrapping_mul(EXPIRY_VARIANT_BYTES));
+            let flags = m.read16(variant + EXPIRY_FLAGS);
+            if flags & CLEARS_2D != 0 {
+                let mask = !m.read8(variant + EXPIRY_CLEAR_MASK);
+                let held = m.read8(cat + CREATURE_FLAGS);
+                m.write8(cat + CREATURE_FLAGS, held & mask);
+            }
+            if flags & CLEARS_30 != 0 {
+                let mask = !m.read8(variant + EXPIRY_CLEAR_MASK);
+                let held = m.read8(cat + CREATURE_MODES);
+                m.write8(cat + CREATURE_MODES, held & mask);
+            }
+            let words = m.read_ref(variant + EXPIRY_GONE_TEXT);
+            if words.raw() != m.null_ref().raw() {
+                let text = m.ref_within(EXPIRY_TEXT_BLOCK, EXPIRY_TEXT);
+                let prefix = m.ref_within(NO_LONGER_BLOCK, NO_LONGER);
+                let (t, p) = (text.raw(), prefix.raw());
+                call_at(
+                    m,
+                    COPY_TO,
+                    &[t as u16, (t >> 16) as u16, p as u16, (p >> 16) as u16],
+                );
+                let w = words.raw();
+                call_at(
+                    m,
+                    APPEND_TO,
+                    &[t as u16, (t >> 16) as u16, w as u16, (w >> 16) as u16],
+                );
+                let t = text.raw();
+                call_at(m, SHOW, &[t as u16, (t >> 16) as u16]);
+            }
+            if flags & REDRAWS_CREATURES != 0 {
+                let terrain = m.read_ref(m.image(TERRAIN));
+                let mut alive = m.read_ref(m.image(CREATURES_ALIVE));
+                while alive.raw() != m.null_ref().raw() {
+                    let stands = m.bytes_of(alive);
+                    let offset = u16::from(m.read8(stands + STANDS_ROW))
+                        .wrapping_mul(0x64)
+                        .wrapping_add(u16::from(m.read8(stands + STANDS_COLUMN)).wrapping_mul(2))
+                        .wrapping_add(1);
+                    let square = m.bytes_of(m.ref_plus(terrain, offset));
+                    let held = m.read8(square);
+                    m.write8(square, held | 1);
+                    alive = m.read_ref(stands);
+                }
+            }
+            if flags & EXTRA_HERO_WORK != 0 {
+                call_at(m, EXTRA_HERO_HELPER, &[]);
+            }
+        }
+
+        if m.read16(at + RECORD_FLAGS) & SKIPPED_IN_SCAN == 0 {
+            break;
+        }
+        let next = m.read_ref(at);
+        let raw = next.raw();
+        m.write_arg16(2, raw as u16);
+        m.write_arg16(3, (raw >> 16) as u16);
+        if raw == m.null_ref().raw() {
+            break;
+        }
+        cursor = next;
+    }
+
+    // Unlink the first record alone, hand it back, and freshen the panel.
+    let fat = m.bytes_of(first);
+    let previous = m.read_ref(fat + RECORD_PREVIOUS);
+    let next = m.read_ref(fat);
+    if previous.raw() != m.null_ref().raw() {
+        let at = m.bytes_of(previous);
+        m.write16(at, next.raw() as u16);
+        m.write16(at + 2, (next.raw() >> 16) as u16);
+    }
+    if next.raw() != m.null_ref().raw() {
+        let at = m.bytes_of(next) + RECORD_PREVIOUS;
+        m.write16(at, previous.raw() as u16);
+        m.write16(at + 2, (previous.raw() >> 16) as u16);
+    }
+    let list = cat + HOLDER_EFFECTS;
+    if m.read_ref(list).raw() == first.raw() {
+        m.write16(list, next.raw() as u16);
+        m.write16(list + 2, (next.raw() >> 16) as u16);
+    }
+    m.write16(fat, 0);
+    m.write16(fat + 2, 0);
+    m.write16(fat + RECORD_PREVIOUS, 0);
+    m.write16(fat + RECORD_PREVIOUS + 2, 0);
+    let gone = first.raw();
+    call_at(m, FREE_RECORD, &[gone as u16, (gone >> 16) as u16]);
+
+    if creature.raw() == hero {
+        let c = creature.raw();
+        call_at(m, REFRESH_PANEL, &[c as u16, (c >> 16) as u16]);
+    }
+    m.set_reg(Reg::Ax, 0);
+}
+
+fn call_at(m: &mut dyn Machine, at: u32, arguments: &[u16]) -> u16 {
+    let target = m.ref_at(m.image(at));
+    m.call_with(target, arguments)
+}
