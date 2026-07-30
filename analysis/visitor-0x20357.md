@@ -131,3 +131,22 @@ Path A (0x205AF, changed and NOT hidden):
 - 0x20654 converge: when [bp-0xa]==0 (square visible and not yet handled):
   re-read char; 0x20 or 0xDB → 0x206FF; !within_view → 0x206FF; else erase the
   remembered char to 0x20 and wipe the square's pixels → chunk 5 at 0x206E2.
+
+## Chunk 5 (0x206E2-0x20829) — the big correction
+
+The visitor is a RAY WALKER, not a per-square handler. si/di are WALK CURSORS
+starting at the hero (args 0/1) and stepping toward the ring square (args 2/3)
+with the standard shape/jump-table stepping (table at cs:0x293B, image
+0x207BB; same five shapes as the other walks; signed across/down copied over
+the absolutes at 0x2079A before entry; loop entered at the test, 0x20B7C).
+
+Everything in chunks 2-4 -- the remembered-character redraw -- happens PER WALK
+STEP, not once. And the noticing roll repeats after every step at the stepped
+(si,di): [bp-0xa] = noticing_roll(si,di) > [bp-2] (=100-hero stealth) and not
+[bp-6] (hero cannot-see flag). The head's roll seeds the hero's own square.
+
+Still to read: lines 470-1595 -- the rest of the loop body (where within_view
+x4, draw_clipped_image x4, apply_ring_effect (0x21F1) x4, mark_line_seen x8,
+the ring clamps, and the FOUR SELF-RECURSIONS live) and the loop tail/blocking
+test at 0x20B7C on. The recursion sites suggest the ray SPLITS (spreading
+sight around corners?): expect calls 0x24D7(new_row, new_col, ring...?).
