@@ -69,3 +69,21 @@ Args: row, col, record far ptr, (more at [bp+0xe]+).
   es:[bx+0x16D1] (same table as total_effects).
 
 Listing cached at scratchpad/glyph254.lst (regenerate with tools/disasm.py).
+
+### 0x20071 continued (lines 110-200 of the listing)
+
+After the visible-draw path the square's changed bit (1) is set too. Then, with
+variant = image 0x4CA50 + (record->[8]&0x7FFF)*0x21:
+
+- If variant->[0x11] word != 0: creature = *(creature_table[cell[row][col]+2]);
+  if non-null, dispatch handler_table[variant->[0x11]] with (creature, record)
+  through es:[bx+0x16D1]; keep the answer at [bp-2].
+- If variant->[0xF] word != 0: lying = *(floor_table[cell+0]); if non-null,
+  dispatch handler_table[variant->[0xF]] with (lying?, record) -- args pattern
+  matches the creature case; answer at [bp-4]?; verify when porting.
+
+So the "glyph drawer" is really "apply a ring effect to a square": draw it when
+seen, then run the variant's creature-touched and thing-touched handlers.
+Remaining to read: lines 200-254 (the 202A8..20309 region and the tail at
+20309), the jump table's location, and the calls to stealth/noticing/0xDFFF/
+draw_map_square_at/draw_clipped_image not yet seen in context.
