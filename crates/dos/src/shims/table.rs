@@ -1905,4 +1905,13 @@ pub const PORTED: &[PortedFunction] = &[
         returns: Returns::Long,
         pops: 0,
     },
+    PortedFunction {
+        name: "attach_item_effect",
+        image_offset: 0x0_E18A,
+        far: true,
+        instruction_cost: 133,
+        run: records::attach_item_effect_abi,
+        returns: Returns::Long,
+        pops: 0,
+    },
 ];

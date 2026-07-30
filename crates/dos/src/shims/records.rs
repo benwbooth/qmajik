@@ -1632,3 +1632,43 @@ fn call_at(m: &mut dyn Machine, at: u32, arguments: &[u16]) -> u16 {
     let target = m.ref_at(m.image(at));
     m.call_with(target, arguments)
 }
+
+/// Original: MAJIK+0x0E18A (1511:117A), entered by far call, from 12 sites.
+///
+/// Make a fresh effect and hang it at the head of an item's effect chain,
+/// answering the new record.
+///
+/// Five bare words fill the record -- kind, a strength word, magnitude, tag,
+/// handler -- its run flag is cleared, and the head insert is the ordinary
+/// doubly-linked one on the chain at the item's effects slot.
+pub fn attach_item_effect_abi(m: &mut dyn Machine) {
+    let item = m.ref_arg(0);
+
+    let target = m.ref_at(m.image(TAKE_RECORD));
+    m.call_with(target, &[]);
+    let fresh = m.ref_in(Reg::Dx, Reg::Ax);
+    let at = m.bytes_of(fresh);
+
+    m.write16(at + 0x8, m.arg16(2));
+    m.write16(at + 0x12, m.arg16(4));
+    m.write16(at + 0xE, m.arg16(5));
+    m.write16(at + 0xA, m.arg16(6));
+    m.write16(at + 0x10, m.arg16(3));
+    m.write16(at + 0xC, 0);
+
+    let list = m.bytes_of(item) + ITEM_EFFECTS;
+    let head = m.read_ref(list);
+    m.write16(at, head.raw() as u16);
+    m.write16(at + 2, (head.raw() >> 16) as u16);
+    m.write16(at + RECORD_PREVIOUS, 0);
+    m.write16(at + RECORD_PREVIOUS + 2, 0);
+    let raw = fresh.raw();
+    if head.raw() != m.null_ref().raw() {
+        let back = m.bytes_of(head) + RECORD_PREVIOUS;
+        m.write16(back, raw as u16);
+        m.write16(back + 2, (raw >> 16) as u16);
+    }
+    m.write16(list, raw as u16);
+    m.write16(list + 2, (raw >> 16) as u16);
+    m.set_ref_result(fresh);
+}
