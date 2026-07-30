@@ -1878,4 +1878,13 @@ pub const PORTED: &[PortedFunction] = &[
         returns: Returns::Word,
         pops: 10,
     },
+    PortedFunction {
+        name: "read_key_and_echo",
+        image_offset: 0x3_8D78,
+        far: true,
+        instruction_cost: 38,
+        run: bgi::read_key_and_echo_abi,
+        returns: Returns::Word,
+        pops: 0,
+    },
 ];
