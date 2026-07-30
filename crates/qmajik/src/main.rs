@@ -68,12 +68,22 @@ fn main() {
     };
     // Seeing the ports run is the whole point of the hybrid: a port that is
     // present but never reached looks exactly like one that works.
+    let mut split = false;
     let tally = match std::env::var("QMAJIK_LOG_PORTS").as_deref() {
         Ok("calls") => {
             machine.port_log = dos::PortLog::Calls;
             false
         }
         Ok("tally") => true,
+        // Log both sides: ported calls through the port logger, and every
+        // emulated call the interpreter still makes, tagged as it happens,
+        // with a ported-against-emulated table when the window closes.
+        Ok("split") => {
+            machine.port_log = dos::PortLog::Calls;
+            machine.cpu.log_calls = true;
+            split = true;
+            false
+        }
         _ => false,
     };
 
@@ -123,6 +133,14 @@ fn main() {
         .ok()
         .and_then(|v| v.parse::<u64>().ok())
         .map(|s| Instant::now() + Duration::from_secs(s));
+
+    // The emulated side of the split log: how often each still-emulated
+    // function was entered, and a few live sightings each so the stream shows
+    // what is running without flooding.
+    let image_base = u32::from(dos::hooks::IMAGE_SEGMENT) << 4;
+    let ported_offsets: std::collections::BTreeSet<u32> =
+        dos::PORTED.iter().map(|f| f.image_offset).collect();
+    let mut emulated_calls: std::collections::BTreeMap<u32, u64> = Default::default();
 
     let mut rgb = vec![0u8; MAX_WIDTH * MAX_HEIGHT * 3];
     let mut shown = (0usize, 0usize);
@@ -223,12 +241,88 @@ fn main() {
             }
         }
 
+        if split {
+            for event in machine.cpu.calls.drain(..) {
+                let linear = (u32::from(event.target.0) << 4) + u32::from(event.target.1);
+                if linear < image_base {
+                    continue;
+                }
+                let offset = linear - image_base;
+                if offset >= IMAGE_END || ported_offsets.contains(&offset) {
+                    continue;
+                }
+                let seen = emulated_calls.entry(offset).or_default();
+                *seen += 1;
+                if *seen <= 3 {
+                    println!("emu   MAJIK+{offset:#07X}  {}", emulated_name(offset));
+                }
+            }
+        }
+
         if let Some(remaining) = frame_time.checked_sub(started.elapsed()) {
             std::thread::sleep(remaining);
         }
     }
 
     report_ported_calls(&machine);
+    if split {
+        report_split(&machine, &emulated_calls);
+    }
+}
+
+/// Where the load image ends; calls past it are not the program's functions.
+const IMAGE_END: u32 = 0x5_340B;
+
+/// Names for the emulated functions a player is most likely to see stream by,
+/// so the log reads as the game rather than as addresses. Everything else
+/// shows its offset, which tools/disasm.py takes directly.
+fn emulated_name(offset: u32) -> &'static str {
+    match offset {
+        0x3_EC82 => "delay",
+        0x3_ECDD => "delay calibration",
+        0x0_5E06 => "player turn (the input pump)",
+        0x0_4747 => "phase turn loop",
+        0x1_C04E => "target picker",
+        0x3_7EB6 => "warble effect",
+        0x3_7EF8 => "sweep effect",
+        0x3_7F2E => "trill effect",
+        0x3_7499 => "jukebox",
+        0x0_2450 => "graphics driver dispatch",
+        _ => "",
+    }
+}
+
+fn report_split(
+    machine: &dos::Machine,
+    emulated_calls: &std::collections::BTreeMap<u32, u64>,
+) {
+    let ported_total: u64 = machine.ported_calls.values().map(|c| *c as u64).sum();
+    let emulated_total: u64 = emulated_calls.values().sum();
+    let all = ported_total + emulated_total;
+    if all == 0 {
+        return;
+    }
+    println!("\nthe split, over this play session:");
+    println!(
+        "  answered by Rust ports:  {ported_total} calls ({:.1}%)",
+        ported_total as f64 * 100.0 / all as f64
+    );
+    println!(
+        "  still emulated:          {emulated_total} calls ({:.1}%)",
+        emulated_total as f64 * 100.0 / all as f64
+    );
+    let mut ranked: Vec<(u64, u32)> = emulated_calls.iter().map(|(o, c)| (*c, *o)).collect();
+    ranked.sort_unstable_by(|a, b| b.cmp(a));
+    println!("  the emulated side, most-called first:");
+    for (count, offset) in ranked.iter().take(20) {
+        println!(
+            "    MAJIK+{offset:#07X}  {count:8} calls  {}",
+            emulated_name(*offset)
+        );
+    }
+    if ranked.len() > 20 {
+        println!("    ... and {} more, each called less", ranked.len() - 20);
+    }
 }
 
 fn report_ported_calls(machine: &dos::Machine) {
