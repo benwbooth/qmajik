@@ -13,6 +13,10 @@
 use std::path::PathBuf;
 
 const IMAGE: u32 = 0x8100;
+/// How many rounds of walking the lagging machine forward are attempted
+/// before the boundary is compared as it stands. One suffices when the two
+/// runs are identical; the bound only stops a diverged pair looping.
+const CATCH_UP_ROUNDS: u32 = 32;
 const RECORDS_EVER_MADE: u32 = 0x5_13D0;
 const SPARE_RECORD_COUNT: u32 = 0x5_1588;
 const GAME_CLOCK: u32 = 0x4_068E;
@@ -59,6 +63,31 @@ fn main() {
                 machine.push_key(key);
             }
             match machine.run(1_000_000) {
+                dos::Stop::Budget | dos::Stop::WaitingForKey => {}
+                stop => panic!("{stop}"),
+            }
+        }
+        // A ported call is atomic: the whole of it runs inside one step. A
+        // call bigger than the slice therefore carries the candidate past the
+        // boundary where the reference, still emulating the same function, can
+        // pause inside it -- and comparing there would sample two different
+        // moments of one identical run, inventing differences the way any
+        // fixed budget samples a turn-based game mid-turn. So whichever
+        // machine stopped short is walked forward to the leader's exact
+        // instruction count first. Every point the candidate can stop at, the
+        // reference can stop at too, so a healthy pair converges exactly; a
+        // pair that cannot converge, or that converges to different states,
+        // fails the comparison below with the same evidence as ever.
+        for _ in 0..CATCH_UP_ROUNDS {
+            let target = reference.instructions.max(candidate.instructions);
+            let behind = if reference.instructions < target {
+                &mut reference
+            } else if candidate.instructions < target {
+                &mut candidate
+            } else {
+                break;
+            };
+            match behind.run(target - behind.instructions) {
                 dos::Stop::Budget | dos::Stop::WaitingForKey => {}
                 stop => panic!("{stop}"),
             }

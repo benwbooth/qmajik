@@ -556,3 +556,281 @@ pub fn blast_close_circle_abi(m: &mut dyn Machine) {
     }
     m.set_reg(Reg::Ax, u16::from(hit_something));
 }
+
+/// The vein walker's frame: it starts at the grid's centre and, unless told
+/// how many, marks fifty squares per dungeon level plus a hundred.
+const VEIN_START_ROW: u16 = 0x32;
+const VEIN_START_COLUMN: u16 = 0x19;
+const MARKS_PER_LEVEL: u16 = 0x32;
+const MARKS_LEAST: u16 = 0x64;
+/// Seventeen blocked steps -- in total, not in a row: nothing resets the count
+/// short of the drop itself -- pick the walker up and drop it somewhere else.
+const BLOCKED_STEPS_BORNE: i16 = 0x10;
+/// Where it can be dropped: two in from the top and left, over spans that stop
+/// two short of the far edges of the hundred-row, fifty-column grid.
+const DROP_ROW_FACES: i16 = 0x60;
+const DROP_COLUMN_FACES: i16 = 0x2E;
+const DROP_MARGIN: u16 = 2;
+/// The three vein styles, by the number the map generator passes: rook-wise
+/// steps only, bishop-wise only, or any of the eight ways.
+const VEIN_CARDINAL: i16 = 1;
+const VEIN_DIAGONAL: i16 = 2;
+const VEIN_ANY_WAY: i16 = 3;
+/// The direction rolls behind those styles. Four faces doubled make the even
+/// directions; doubled and raised by one they make the odd, rerolled when the
+/// middle comes up -- which shuts direction nine out of the bishop style
+/// entirely, since four faces doubled reach only one, three, five and seven.
+const CARDINAL_FACES: i16 = 4;
+const DIAGONAL_FACES: i16 = 4;
+const ANY_WAY_FACES: i16 = 9;
+/// A find is buried under a marked square on a roll of one: out of a hundred
+/// below dungeon level ten, two hundred below twenty, and six thousand from
+/// twenty on -- the deeper the level, the rarer the find.
+const SHALLOWEST_LEVELS: i16 = 0xA;
+const MIDDLING_LEVELS: i16 = 0x14;
+const SHALLOW_RARITY: u16 = 0x64;
+const MIDDLING_RARITY: u16 = 0xC8;
+const DEEP_RARITY: u16 = 0x1770;
+const FIND_LANDS: i16 = 2;
+/// After every marked square one draw of ten re-aims the vein when it lands
+/// at two or below: three chances in ten.
+const RE_AIM_FACES: i16 = 0xA;
+const RE_AIM_BELOW: i16 = 2;
+/// The step checker and the square marker, both already ported; and the find
+/// placer, still emulated, entered at its true 1511:000D split.
+const CELL_NEAR_STEP: u32 = 0x0_C5B3;
+const MARK_SQUARE: u32 = 0x0_B980;
+const BURY_BLOCK: u32 = 0x0_D010;
+const BURY_OFFSET: u16 = 0x000D;
+/// A slot in the floor table is four bytes, as everywhere.
+const SLOT_BYTES: u16 = 4;
+/// The kind the walker's two dead guards test: a plain square would not be
+/// buried into. Neither guard can fire -- one reads a square the drop just
+/// required to be marked, the other a square the marker just marked -- but
+/// both are read and both are priced, so both are kept.
+const KIND_PLAIN: u16 = 6;
+
+/// Original: MAJIK+0x09073 (0F5E:1B93), entered by far call, once per map
+/// from the generator's style switch, always with the count left to default.
+///
+/// Trace a vein: a self-avoiding walk from the grid's centre that marks one
+/// square per step until it has marked its count.
+///
+/// Each step is probed before it is taken -- would it land beside a square
+/// already marked, two table-steps out, as [`matching_cell_near_step`] asks it?
+/// A blocked step marks nothing: the walker re-rolls its direction in the
+/// caller's style and the step still counts toward the total, so a boxed-in
+/// walker spends its budget standing still. Every seventeenth blocked step
+/// picks it up and drops it on a random square that is already marked and has
+/// no record lying on it -- back onto its own vein -- and, when the count was
+/// left to default, buries a find under the landing square.
+///
+/// A taken step marks the square, rolls once against the level's rarity to
+/// bury a find under it, and then one draw in ten re-aims the walk. Every
+/// draw here is taken in listing order, the re-roll loops included, because
+/// the dungeon is the draw sequence.
+///
+/// [`matching_cell_near_step`]: crate::shims::map::matching_cell_near_step_abi
+pub fn trace_veins_abi(m: &mut dyn Machine) {
+    let style = signed(m.arg16(0));
+    let asked = m.arg16(1);
+
+    // The instruction prices below are counts from the listing at 0x9073,
+    // block by block: every push, call and cleanup around a replaced call is
+    // counted, the callees' bodies are not -- the machine retires those (or
+    // charges the callee's own declaration) when they run. Ten instructions
+    // reach the first branch.
+    let mut cost: u64 = 10;
+    let marks = if asked != 0 {
+        cost += 3;
+        asked
+    } else {
+        cost += 7;
+        m.read16(m.image(DUNGEON_LEVEL))
+            .wrapping_mul(MARKS_PER_LEVEL)
+            .wrapping_add(MARKS_LEAST)
+    };
+
+    let mut row = VEIN_START_ROW;
+    let mut column = VEIN_START_COLUMN;
+    cost += 4;
+    // A style outside the three assigns no direction at all, and the walk
+    // uses whatever the caller left in SI. No caller does; kept because the
+    // original would walk with it.
+    let entered_with = m.reg(Reg::Si);
+    let mut direction = roll_vein_direction(m, style, entered_with, &mut cost);
+    cost += 2;
+
+    let mut steps: u16 = 0;
+    let mut blocked_steps: i16 = 0;
+    let mut done = false;
+    loop {
+        if done {
+            // The loop test read true, and the epilogue through the return.
+            cost += 9;
+            break;
+        }
+        cost += 3;
+
+        let ahead_row = row.wrapping_add(step(m, ROW_STEPS, direction as i16) as u16);
+        let ahead_column = column.wrapping_add(step(m, COLUMN_STEPS, direction as i16) as u16);
+        let blocked =
+            call_at(m, CELL_NEAR_STEP, &[ahead_row, ahead_column, direction, KIND_OCCUPIED]) == 1;
+        if blocked {
+            cost += 21;
+            direction = roll_vein_direction(m, style, direction, &mut cost);
+            blocked_steps += 1;
+            // The count, its test, and either the escape jump or the reset.
+            cost += 4;
+            if blocked_steps > BLOCKED_STEPS_BORNE {
+                blocked_steps = 0;
+                loop {
+                    row = (roll_within(m, DROP_ROW_FACES) as u16).wrapping_add(DROP_MARGIN);
+                    column = (roll_within(m, DROP_COLUMN_FACES) as u16).wrapping_add(DROP_MARGIN);
+                    if square_kind(m, row, column) != KIND_OCCUPIED {
+                        cost += 28;
+                        continue;
+                    }
+                    cost += 50;
+                    if !floor_is_claimed(m, row, column) {
+                        break;
+                    }
+                }
+                cost += 2;
+                if asked != 0 {
+                    cost += 1;
+                } else {
+                    cost += 14;
+                    if square_kind(m, row, column) == KIND_PLAIN {
+                        cost += 1;
+                    } else {
+                        cost += 8;
+                        bury_find(m, row, column);
+                    }
+                }
+            }
+        } else {
+            cost += 22;
+            // The original re-reads the same table entries the probe used.
+            row = ahead_row;
+            column = ahead_column;
+            let level = m.read16(m.image(DUNGEON_LEVEL));
+            call_at(m, MARK_SQUARE, &[row, column, level]);
+            cost += 25;
+            let rarity = if signed(level) < SHALLOWEST_LEVELS {
+                cost += 2;
+                SHALLOW_RARITY
+            } else if signed(m.read16(m.image(DUNGEON_LEVEL))) < MIDDLING_LEVELS {
+                cost += 4 + 2;
+                MIDDLING_RARITY
+            } else {
+                cost += 4 + 1;
+                DEEP_RARITY
+            };
+
+            let landed = {
+                let target = m.ref_at(m.image(ROLL));
+                signed(m.call_with(target, &[rarity]))
+            };
+            cost += 6;
+            if landed < FIND_LANDS {
+                cost += 14;
+                if square_kind(m, row, column) != KIND_PLAIN {
+                    cost += 7;
+                    bury_find(m, row, column);
+                }
+            }
+
+            cost += 6;
+            if roll_within(m, RE_AIM_FACES) <= RE_AIM_BELOW {
+                direction = roll_vein_direction(m, style, direction, &mut cost);
+            }
+        }
+
+        steps = steps.wrapping_add(1);
+        cost += 4;
+        if steps == marks {
+            done = true;
+            cost += 1;
+        }
+    }
+
+    m.set_reg(Reg::Ax, 0);
+    m.set_cost(cost);
+}
+
+/// One direction roll in the asked style, charging the exact instructions of
+/// the original's dispatch chain, the chosen case, and its re-roll loop. A
+/// style outside the three rolls nothing and keeps the direction it was given.
+fn roll_vein_direction(m: &mut dyn Machine, style: i16, current: u16, cost: &mut u64) -> u16 {
+    match style {
+        VEIN_CARDINAL => {
+            // Three instructions of dispatch and nine of case.
+            *cost += 3 + 9;
+            (roll_within(m, CARDINAL_FACES) as u16)
+                .wrapping_mul(2)
+                .wrapping_add(2)
+        }
+        VEIN_DIAGONAL => {
+            // Five of dispatch, one to leave the loop, ten per roll.
+            *cost += 5 + 1;
+            loop {
+                *cost += 10;
+                let rolled = (roll_within(m, DIAGONAL_FACES) as u16)
+                    .wrapping_mul(2)
+                    .wrapping_add(1);
+                if rolled != NO_DIRECTION {
+                    break rolled;
+                }
+            }
+        }
+        VEIN_ANY_WAY => {
+            // Seven of dispatch, nine per roll; the loop falls straight out.
+            *cost += 7;
+            loop {
+                *cost += 9;
+                let rolled = (roll_within(m, ANY_WAY_FACES) as u16).wrapping_add(1);
+                if rolled != NO_DIRECTION {
+                    break rolled;
+                }
+            }
+        }
+        _ => {
+            // The dispatch chain runs to its end and rolls nothing.
+            *cost += 8;
+            current
+        }
+    }
+}
+
+/// The kind stored in a square, addressed as the original addresses it: the
+/// row and column products wrap at sixteen bits before reaching the grid.
+fn square_kind(m: &mut dyn Machine, row: u16, column: u16) -> u16 {
+    let grid = m.read_ref(m.image(GRID));
+    let offset = row
+        .wrapping_mul(crate::shims::map::ROW_STRIDE)
+        .wrapping_add(column.wrapping_mul(crate::shims::map::ENTRY_STRIDE as u16));
+    m.read16(m.bytes_of(m.ref_plus(grid, offset)) + TERRAIN)
+}
+
+/// Whether any record lies on a square's floor: its floor word indexes the
+/// floor table, and a slot with either half set is claimed.
+fn floor_is_claimed(m: &mut dyn Machine, row: u16, column: u16) -> bool {
+    let grid = m.read_ref(m.image(GRID));
+    let offset = row
+        .wrapping_mul(crate::shims::map::ROW_STRIDE)
+        .wrapping_add(column.wrapping_mul(crate::shims::map::ENTRY_STRIDE as u16));
+    let which = m.read16(m.bytes_of(m.ref_plus(grid, offset)) + crate::shims::map::CELL_FLOOR);
+    let table = m.read_ref(m.image(crate::shims::map::FLOOR_TABLE));
+    let slot = m.bytes_of(m.ref_plus(table, which.wrapping_mul(SLOT_BYTES)));
+    m.read16(slot) != 0 || m.read16(slot + 2) != 0
+}
+
+/// Bury a find under a square. The placer builds a record and lays it there,
+/// rarer on deeper levels by its own rolls; it is still emulated, so it is
+/// entered at its true segment split and retires its own instructions.
+fn bury_find(m: &mut dyn Machine, row: u16, column: u16) {
+    let level = m.read16(m.image(DUNGEON_LEVEL));
+    let target = m.ref_within(BURY_BLOCK, BURY_OFFSET);
+    m.call_with(target, &[row, column, level]);
+}

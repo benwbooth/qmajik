@@ -2049,4 +2049,16 @@ pub const PORTED: &[PortedFunction] = &[
         returns: Returns::Long,
         pops: 0,
     },
+    PortedFunction {
+        name: "trace_veins",
+        image_offset: 0x0_9073,
+        far: true,
+        // Every path's length depends on the draws, so the exact price of the
+        // path taken is declared by set_cost inside; this constant never
+        // applies.
+        instruction_cost: 0,
+        run: mapgen::trace_veins_abi,
+        returns: Returns::Word,
+        pops: 0,
+    },
 ];

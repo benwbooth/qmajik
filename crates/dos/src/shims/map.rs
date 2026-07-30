@@ -661,11 +661,12 @@ fn divide(dividend: i16, divisor: i16) -> i16 {
 }
 
 /// The cell fields the two sight walks read, and the tables they index.
+/// The floor word and its table are shared with the vein walker in mapgen.
 const CELL_BLOCKER: u32 = 4;
-const CELL_FLOOR: u32 = 0;
+pub const CELL_FLOOR: u32 = 0;
 const CELL_TERRAIN: u32 = 6;
 const BLOCKER_TABLE: u32 = 0x4_0AD2;
-const FLOOR_TABLE: u32 = 0x4_0ACA;
+pub const FLOOR_TABLE: u32 = 0x4_0ACA;
 /// Where a blocker keeps the thing it stands on, and its own next layer.
 const BLOCKER_OWNER: u32 = 0x14;
 
