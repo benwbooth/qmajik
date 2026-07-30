@@ -663,12 +663,13 @@ const NO_MEMORY_MESSAGE: u16 = 0x303;
 const ALLOCATE: u32 = 0x3_C5BD;
 const GIVE_UP: u32 = 0x0_7AFE;
 
-/// WITHDRAWN a second time -- not installed. On the fixed harness it runs the
-/// whole script cleanly *alone*, so the original stack-destruction was the old
-/// call_far fault; but with the full set installed the session reaches a turn
-/// with five messages, the message scroller fires, and the show_message
-/// tail-merge recursion brings the host down. Until that pair is ported as a
-/// unit, this stays out too -- it is the trigger, not the fault.
+/// WITHDRAWN a third time -- not installed. Alone it runs the whole script
+/// cleanly, so its arithmetic is right; with the full set installed the session
+/// still dies early even after the scroller recursion it once triggered was
+/// removed, so it interacts badly with some other port and the pair-recursion
+/// story was incomplete. The next attempt should bisect the partner with
+/// culprit's exclusion mode and then instrument the interaction, not reason
+/// about it.
 ///
 /// The first withdrawal said it destroys the stack. The port came back with SP at 0xF256 against the
 /// original's 0x0F80, SS at 0x002B against 0x5B55, and returned into nowhere;
