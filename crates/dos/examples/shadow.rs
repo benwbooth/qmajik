@@ -304,6 +304,15 @@ fn main() {
             for difference in &comparison.differences {
                 println!("      {difference}");
             }
+            let mut path: Vec<u32> = comparison.executed.clone();
+            path.dedup();
+            println!(
+                "      original's path: {}",
+                path.iter()
+                    .map(|at| format!("{at:X}"))
+                    .collect::<Vec<_>>()
+                    .join(" ")
+            );
         }
         std::process::exit(1);
     }
