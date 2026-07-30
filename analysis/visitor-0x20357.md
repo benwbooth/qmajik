@@ -47,3 +47,25 @@ the game's own logic.
 3. Port with all callees through the machine at TRUE SPLITS where emulated
    (the visitor itself has a jump table; so may 0x20071); verify against the
    576 observed calls.
+
+## 0x20071 (25F8:21F1) partial decode, 254 instrs, 1 jump table
+
+Draw a record's glyph at a square when it can be seen, and remember it.
+Args: row, col, record far ptr, (more at [bp+0xe]+).
+
+- glyph = byte at image 0x4CA50 + (record->[8] & 0x7FFF)*0x21 + 4 — a FIXED
+  variant table at DS 0x54B5:0004, entry stride 0x21, glyph at +4.
+- If terrain byte+1 lacks the seen bit (2) → jump 0x20309 (tail, undecoded).
+- If glyph==0, or !within_view(row,col), or !creature_can_see(hero,row,col)
+  (0x52F8, ported ✓, args hero/row/col) → 0x2019B (undecoded alternate path —
+  probably draw the remembered terrain char instead).
+- Else: move_to((row-VIEW_TOP+1)*STEP_ACROSS, (col-VIEW_LEFT+1)*STEP_DOWN);
+  park glyph at 0x4867:[0x60]; draw_map_square(colour = 0x59A4:[0x999] — image
+  0x522D9, the creature colour, NOT the text colour); then write the glyph into
+  the TERRAIN table byte+0 for the square — the remembered character.
+- Still to read: 0x2019B path, 0x20309 tail, the jump table, and its calls to
+  stealth, noticing_roll, 0xDFFF (0x1511:EEF), draw_map_square_at, 4× within_view,
+  4× draw_clipped_image, and 4× dispatches through the handler table
+  es:[bx+0x16D1] (same table as total_effects).
+
+Listing cached at scratchpad/glyph254.lst (regenerate with tools/disasm.py).
