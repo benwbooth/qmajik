@@ -528,3 +528,17 @@ enchantment table at variant+0x15: entry chosen by [bp+0xe], each entry (idx*16
 + 0xA in DS 0x48BE = image 0x40AE0+...) rolls its own dice and attaches its
 effect via cs:0x117A with kind 4. Helpers still to decode: 0xD18A (attach),
 0xE259, 0xE22D, 0xE2AB (counters), 0x5923 (dice). Continue from listing line 240.
+
+### Factory chunk 4 (0xEA5A-0xEB62): the magic rolls
+
+Enchantment continues per variant flag word (+0x1F) and its pair (+0x1D):
+- 0x800: attach effect kind 0xA with magnitude roll_dice(0, flags&0xFF, 4).
+- 0x400 CLEAR: item flags |= 8.
+- classes 4..6 jump to 0xED28 (skip the magic block entirely).
+- +0x1F & 0x200: d20 < 14 -> item flags |= 0x200, attach effect kind 0x9B
+  magnitude (level>=3 ? d(level/4) : 0), tag 0x40A; then d20 >= 11 -> 0xED3D.
+- +0x1D & 0x400: d20 < 14 -> flags |= 0x100, magnitude (level>=3 ? d3 : 0)...
+  (continues at 0xEB62; read from listing line 340).
+
+The shape so far is uniform: flag test, dice, attach_item_effect (ported).
+Remaining reading: lines 340-560 to the retf, then port the whole body.
