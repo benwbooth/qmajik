@@ -381,6 +381,7 @@ pub const PORTED: &[PortedFunction] = &[
         name: "matching_cell_near_step",
         image_offset: 0x0_C5B3,
         far: true,
+        // Multi-path; every path declares its exact price with set_cost.
         instruction_cost: 173,
         run: map::matching_cell_near_step_abi,
         returns: Returns::Word,
@@ -855,6 +856,7 @@ pub const PORTED: &[PortedFunction] = &[
         name: "carve_room",
         image_offset: 0x0_869B,
         far: true,
+        // Multi-path; every path declares its exact price with set_cost.
         instruction_cost: 10485,
         run: mapgen::carve_room_abi,
         returns: Returns::Word,

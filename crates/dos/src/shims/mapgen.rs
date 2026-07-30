@@ -31,6 +31,59 @@ const LENGTH_BASE: i16 = 10;
 const KIND_CARVED: u16 = 8;
 const KIND_OCCUPIED: u16 = 2;
 
+// -- exact instruction prices for carve_room, counted from the listing at
+// 0x869B. Its callees are all ported, so each call site is priced as the
+// counted instructions around the call plus the callee's declared charge,
+// looked up from the hook table so the two cannot drift apart. --
+
+/// The prologue, the four spread draws (eight instructions each around their
+/// rand call), and clearing the occupied flag.
+const CARVE_ENTRY: u64 = 41;
+/// The spread draws and the shrink rolls: four of each.
+const CARVE_DRAWS: u64 = 4;
+const CARVE_SHRINKS: u64 = 4;
+/// Seeding a pass's row counter and jumping to its test.
+const PASS_ENTER: u64 = 2;
+/// One loop test, row or column: the compare and its branch. It runs once per
+/// iteration taken and once more to fail.
+const LOOP_TEST: u64 = 2;
+/// Starting a row: seeding the column counter and jumping to its test.
+const ROW_START: u64 = 2;
+/// Stepping the row or column counter.
+const ROW_STEP: u64 = 1;
+const CELL_STEP: u64 = 1;
+/// Calling the bounds check on a cell: two pushes, the call, two pops, and
+/// the test and branch on its answer.
+const BOUNDS_CALL: u64 = 7;
+/// The first pass reads an in-bounds cell's kind inline, notes an occupied
+/// one with one more instruction, and resets it with six around the call.
+const CLEAR_PROBE: u64 = 14;
+const OCCUPIED_NOTE: u64 = 1;
+const CLEAR_CALL: u64 = 6;
+/// The four shrink rolls: each edge's arithmetic around its near call,
+/// including the push cs that turns it into a far one.
+const SHRINK_ROLLS: u64 = 39;
+/// The second pass fills an in-bounds cell with eight instructions around
+/// the call.
+const FILL_CALL: u64 = 8;
+/// Reading the answer and the epilogue.
+const CARVE_EXIT: u64 = 7;
+
+/// The charge the hook table declares for a ported callee.
+///
+/// In lockstep the reference machine runs this function emulated with every
+/// callee ported, so each call it makes is billed the callee's declaration by
+/// the hook. A call made from Rust bypasses the hook, so the port must bill
+/// itself the same amount by hand; the call instruction itself is part of the
+/// counted price of each call site.
+fn declared_charge(image_offset: u32) -> u64 {
+    crate::shims::PORTED
+        .iter()
+        .find(|f| f.image_offset == image_offset)
+        .expect("carve_room's pricing needs its callee in the ported table")
+        .instruction_cost
+}
+
 /// Original: MAJIK+0x0869B (0F5E:11BB), entered by far call, 3 times.
 ///
 /// Carve a room around a point, and report whether anything was already there.
@@ -45,8 +98,17 @@ const KIND_OCCUPIED: u16 = 2;
 ///
 /// So the area *cleared* is always at least as large as the area *carved*: a
 /// position can be emptied by this and then left outside the finished room.
+///
+/// The cost is declared per path because the extents are drawn, not fixed: the
+/// counted price of every test, step and call site is accumulated as the
+/// passes run, and each call adds what the hook table declares for its callee.
 pub fn carve_room_abi(m: &mut dyn Machine) {
     let (row, column) = (signed(m.arg16(0)), signed(m.arg16(1)));
+
+    let bounds_charge = declared_charge(ON_THE_MAP);
+    let clear_charge = declared_charge(DRAW_SQUARE);
+    let fill_charge = declared_charge(APPLY_EFFECT);
+    let mut cost: u64 = CARVE_ENTRY + CARVE_DRAWS * declared_charge(RANDOM);
 
     // Four draws, in the original's order: bottom, top, right, left.
     let mut bottom = spread(m).wrapping_add(row).wrapping_add(MARGIN);
@@ -55,17 +117,22 @@ pub fn carve_room_abi(m: &mut dyn Machine) {
     let mut left = column.wrapping_sub(MARGIN).wrapping_sub(spread(m));
 
     let mut found_occupied = false;
+    cost += PASS_ENTER + LOOP_TEST;
     for r in top..=bottom {
+        cost += LOOP_TEST + ROW_START + ROW_STEP + LOOP_TEST;
         for c in left..=right {
+            cost += LOOP_TEST + CELL_STEP + BOUNDS_CALL + bounds_charge;
             if !port::map::position_in_bounds(r, c) {
                 continue;
             }
+            cost += CLEAR_PROBE + CLEAR_CALL + clear_charge;
             // Every in-bounds position is reset. The kind decides only whether
             // the caller is told something was there -- reading the original as
             // "reset the occupied ones" leaves the rest of the widest extent
             // untouched, which is not what it does.
             if kind_of_position(m, r as u16, c as u16) == KIND_OCCUPIED {
                 found_occupied = true;
+                cost += OCCUPIED_NOTE;
             }
             reset_position(m, r as u16, c as u16);
         }
@@ -73,7 +140,10 @@ pub fn carve_room_abi(m: &mut dyn Machine) {
 
     // Shrink each edge by its own roll, again in the original's order. Each
     // roll is over the distance from the centre, so a wider edge shrinks by
-    // more on average than a narrow one.
+    // more on average than a narrow one. The rolls can never see nought faces
+    // here -- every extent is at least the margin -- so each one reaches the
+    // roller and is billed its declared charge.
+    cost += SHRINK_ROLLS + CARVE_SHRINKS * declared_charge(ROLL);
     bottom = bottom
         .wrapping_sub(roll(m, bottom.wrapping_sub(row)))
         .wrapping_sub(1);
@@ -87,14 +157,20 @@ pub fn carve_room_abi(m: &mut dyn Machine) {
         .wrapping_sub(roll(m, column.wrapping_sub(left)))
         .wrapping_add(1);
 
+    cost += PASS_ENTER + LOOP_TEST;
     for r in top..=bottom {
+        cost += LOOP_TEST + ROW_START + ROW_STEP + LOOP_TEST;
         for c in left..=right {
+            cost += LOOP_TEST + CELL_STEP + BOUNDS_CALL + bounds_charge;
             if port::map::position_in_bounds(r, c) {
+                cost += FILL_CALL + fill_charge;
                 set_position_kind(m, r as u16, c as u16, KIND_CARVED);
             }
         }
     }
 
+    cost += CARVE_EXIT;
+    m.set_cost(cost);
     m.set_reg(Reg::Ax, u16::from(found_occupied));
 }
 
@@ -677,8 +753,11 @@ pub fn trace_veins_abi(m: &mut dyn Machine) {
 
         let ahead_row = row.wrapping_add(step(m, ROW_STEPS, direction as i16) as u16);
         let ahead_column = column.wrapping_add(step(m, COLUMN_STEPS, direction as i16) as u16);
-        let blocked =
-            call_at(m, CELL_NEAR_STEP, &[ahead_row, ahead_column, direction, KIND_OCCUPIED]) == 1;
+        let blocked = call_at(
+            m,
+            CELL_NEAR_STEP,
+            &[ahead_row, ahead_column, direction, KIND_OCCUPIED],
+        ) == 1;
         if blocked {
             cost += 21;
             direction = roll_vein_direction(m, style, direction, &mut cost);

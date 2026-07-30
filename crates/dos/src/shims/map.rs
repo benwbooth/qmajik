@@ -60,10 +60,59 @@ const ROW_STEPS: u32 = 0x4_0594;
 /// What it denotes is not established; only that it is privileged.
 const KIND_ALWAYS_MATCHES: u16 = 8;
 
-/// Directions, numbered as on a keypad.
-const DIAGONALS: [u16; 4] = [1, 3, 7, 9];
-const VERTICALS: [u16; 2] = [2, 8];
-const HORIZONTALS: [u16; 2] = [4, 6];
+/// Directions, numbered as on a keypad, in the order the fall-through chains
+/// test them -- the order is load-bearing for the instruction price: each
+/// entry passed costs its compare and taken jump.
+const DIAGONAL_TESTS: [u16; 4] = [9, 7, 3, 1];
+const VERTICAL_TESTS: [u16; 2] = [8, 2];
+const HORIZONTAL_TESTS: [u16; 2] = [6, 4];
+
+// -- exact instruction prices, counted from the listing at 0xC5B3 --
+
+/// The prologue and the two doubled table-step loads, before any test.
+const STEP_LOADS: u64 = 24;
+/// One passed chain entry: its compare and the jump taken to the probes.
+const CHAIN_STEP: u64 = 2;
+/// Falling off a chain unmatched: its compares, its failed jumps, and the
+/// escaping jmp. The diagonal chain has four entries, the others two.
+const DIAGONALS_MISSED: u64 = 9;
+const VERTICALS_MISSED: u64 = 5;
+const HORIZONTALS_MISSED: u64 = 5;
+/// One unrolled probe block: address arithmetic, the kind read, the compare
+/// and its branch. The middle cell of a span needs no inc/dec and is one
+/// cheaper; comparing against the privileged kind folds the load into the
+/// compare and is one cheaper again.
+const PROBES_FOR_ASKED: [u64; 3] = [17, 16, 17];
+const PROBES_FOR_PRIVILEGED: [u64; 3] = [16, 15, 16];
+/// A matching probe jumps to the answer through a trampoline, one more
+/// instruction -- except the last three horizontal blocks, whose compare
+/// branches there directly.
+const MATCH_JUMP: u64 = 1;
+const MATCH_FALLS_IN: u64 = 0;
+/// The shared epilogue is seven instructions; the found answer adds its mov
+/// and jmp on the way there.
+const EXIT_FOUND: u64 = 8;
+const EXIT_EMPTY: u64 = 7;
+
+/// Walk one unrolled triple of probes as the original does: every block runs
+/// until one matches, and the first cell holding the target pays its jump to
+/// the answer and stops the walk.
+fn probe_span(
+    kinds: &[Option<u16>; 3],
+    target: u16,
+    prices: &[u64; 3],
+    match_jump: u64,
+    cost: &mut u64,
+) -> bool {
+    for (kind, price) in kinds.iter().zip(prices) {
+        *cost += price;
+        if *kind == Some(target) {
+            *cost += match_jump;
+            return true;
+        }
+    }
+    false
+}
 
 /// Original: MAJIK+0x0C5B3 (1305:1663), entered by far call, 3,850 times.
 ///
@@ -81,6 +130,12 @@ const HORIZONTALS: [u16; 2] = [4, 6];
 /// answered by another. And the steps are taken from the tables *doubled* --
 /// the original shifts each table entry left once before using it -- so the
 /// spans sit two cells out, not one.
+///
+/// The cost is declared per path because no constant is right for a chain of
+/// fall-throughs: the probes walk the original's own order -- a span against
+/// the asked kind, the same span against the privileged one -- and each block
+/// pays its counted price until one matches; a walk that matches nothing then
+/// pays for failing the remaining direction chains on its way out.
 pub fn matching_cell_near_step_abi(m: &mut dyn Machine) {
     let (row, column, direction, wanted) = (m.arg16(0), m.arg16(1), m.arg16(2), m.arg16(3));
 
@@ -102,22 +157,67 @@ pub fn matching_cell_near_step_abi(m: &mut dyn Machine) {
         (row.wrapping_add(row_step), column),
         (row.wrapping_add(row_step), column.wrapping_add(1)),
     ];
+    let kinds = |m: &mut dyn Machine, span: [(u16, u16); 3]| span.map(|(r, c)| kind_at(m, r, c));
 
-    let mut probes: Vec<(u16, u16)> = Vec::new();
-    if DIAGONALS.contains(&direction) {
-        probes.extend(across_rows);
-        probes.extend(across_columns);
-    } else if VERTICALS.contains(&direction) {
-        probes.extend(across_rows);
-    } else if HORIZONTALS.contains(&direction) {
-        probes.extend(across_columns);
+    let mut cost = STEP_LOADS;
+    let found;
+    if let Some(passed) = DIAGONAL_TESTS.iter().position(|d| *d == direction) {
+        cost += CHAIN_STEP * (passed as u64 + 1);
+        let rows = kinds(m, across_rows);
+        let columns = kinds(m, across_columns);
+        found = probe_span(&rows, wanted, &PROBES_FOR_ASKED, MATCH_JUMP, &mut cost)
+            || probe_span(
+                &rows,
+                KIND_ALWAYS_MATCHES,
+                &PROBES_FOR_PRIVILEGED,
+                MATCH_JUMP,
+                &mut cost,
+            )
+            || probe_span(&columns, wanted, &PROBES_FOR_ASKED, MATCH_JUMP, &mut cost)
+            || probe_span(
+                &columns,
+                KIND_ALWAYS_MATCHES,
+                &PROBES_FOR_PRIVILEGED,
+                MATCH_JUMP,
+                &mut cost,
+            );
+        if !found {
+            cost += VERTICALS_MISSED + HORIZONTALS_MISSED;
+        }
+    } else if let Some(passed) = VERTICAL_TESTS.iter().position(|d| *d == direction) {
+        cost += DIAGONALS_MISSED + CHAIN_STEP * (passed as u64 + 1);
+        let rows = kinds(m, across_rows);
+        found = probe_span(&rows, wanted, &PROBES_FOR_ASKED, MATCH_JUMP, &mut cost)
+            || probe_span(
+                &rows,
+                KIND_ALWAYS_MATCHES,
+                &PROBES_FOR_PRIVILEGED,
+                MATCH_JUMP,
+                &mut cost,
+            );
+        if !found {
+            cost += HORIZONTALS_MISSED;
+        }
+    } else if let Some(passed) = HORIZONTAL_TESTS.iter().position(|d| *d == direction) {
+        cost += DIAGONALS_MISSED + VERTICALS_MISSED + CHAIN_STEP * (passed as u64 + 1);
+        let columns = kinds(m, across_columns);
+        found = probe_span(&columns, wanted, &PROBES_FOR_ASKED, MATCH_JUMP, &mut cost)
+            || probe_span(
+                &columns,
+                KIND_ALWAYS_MATCHES,
+                &PROBES_FOR_PRIVILEGED,
+                MATCH_FALLS_IN,
+                &mut cost,
+            );
+    } else {
+        // Any other direction probes nothing and is answered no, which is what
+        // the original's chain of failed comparisons amounts to.
+        cost += DIAGONALS_MISSED + VERTICALS_MISSED + HORIZONTALS_MISSED;
+        found = false;
     }
-    // Any other direction probes nothing and is answered no, which is what the
-    // original's chain of failed comparisons amounts to.
 
-    let found = probes
-        .into_iter()
-        .any(|(r, c)| matches!(kind_at(m, r, c), Some(kind) if kind == wanted || kind == KIND_ALWAYS_MATCHES));
+    cost += if found { EXIT_FOUND } else { EXIT_EMPTY };
+    m.set_cost(cost);
     m.set_reg(Reg::Ax, u16::from(found));
 }
 
@@ -388,7 +488,11 @@ pub fn raze_the_map_abi(m: &mut dyn Machine) {
     let mut releases: u64 = 0;
     for row in 0..GRID_ROWS {
         for column in 0..GRID_COLUMNS {
-            call_at(m, SET_POSITION_KIND, &[row, column, KIND_UNCARVED, NO_LEVEL]);
+            call_at(
+                m,
+                SET_POSITION_KIND,
+                &[row, column, KIND_UNCARVED, NO_LEVEL],
+            );
 
             if !record_at(m, row as i16, column as i16, CELL_FLOOR, FLOOR_TABLE).is_null() {
                 call_at(m, CLEAR_POSITION_RECORDS, &[row, column]);
@@ -964,8 +1068,8 @@ fn notice_the_hero(m: &mut dyn Machine) -> (u64, u16) {
     // wrap under `mul` and the comparison is signed.
     cost += 33;
     let reach = (i16::from(m.read8(cat + CREATURE_SENSE)) / 2 + 10) as u16;
-    let d_row = u16::from(m.read8(hat + CREATURE_ROW))
-        .wrapping_sub(u16::from(m.read8(cat + CREATURE_ROW)));
+    let d_row =
+        u16::from(m.read8(hat + CREATURE_ROW)).wrapping_sub(u16::from(m.read8(cat + CREATURE_ROW)));
     let d_column = u16::from(m.read8(hat + CREATURE_COLUMN))
         .wrapping_sub(u16::from(m.read8(cat + CREATURE_COLUMN)));
     let squares = d_row
@@ -1384,7 +1488,9 @@ pub fn attach_to_square_abi(m: &mut dyn Machine) {
         let mut slot = 1u16;
         loop {
             cost += 8;
-            if m.read_ref(table + u32::from(slot) * LIST_SLOT_BYTES).is_null() {
+            if m.read_ref(table + u32::from(slot) * LIST_SLOT_BYTES)
+                .is_null()
+            {
                 break;
             }
             if slot < LAST_BLOCKER_SLOT {
@@ -1683,7 +1789,11 @@ pub fn unplace_creature_abi(m: &mut dyn Machine) {
     let marked = m.bytes_of(m.ref_plus(terrain, square)) + 1;
     let held = m.read8(marked);
     m.write8(marked, held | CHANGED_BIT);
-    call_at(m, RUN_TAG_HOLDER, &[raw as u16, (raw >> 16) as u16, LEAVING_TAG]);
+    call_at(
+        m,
+        RUN_TAG_HOLDER,
+        &[raw as u16, (raw >> 16) as u16, LEAVING_TAG],
+    );
 
     let slots = m.read_ref(at + HOLDER_SLOTS);
     if slots.raw() == m.null_ref().raw() {
@@ -1810,7 +1920,11 @@ pub fn unplace_creature_abi(m: &mut dyn Machine) {
             m.write8(m.image(GLYPH_BLOCK) + u32::from(GLYPH_OFFSET), glyph as u8);
             let text = m.ref_within(GLYPH_BLOCK, GLYPH_OFFSET).raw();
             let colour = ((glyph as i16) >> 8) as u16;
-            call_at(m, DRAW_ONE_GLYPH, &[colour, text as u16, (text >> 16) as u16]);
+            call_at(
+                m,
+                DRAW_ONE_GLYPH,
+                &[colour, text as u16, (text >> 16) as u16],
+            );
 
             let held = m.read8(marked);
             m.write8(marked, held & !CHANGED_BIT);
@@ -2705,11 +2819,13 @@ pub fn furnish_world_tables_abi(m: &mut dyn Machine) {
     }
     for row in 0..GRID_ROWS {
         for column in 0..GRID_COLUMNS {
-            let entry = m.bytes_of(m.ref_plus(
-                grid,
-                row.wrapping_mul(ROW_STRIDE)
-                    .wrapping_add(column.wrapping_mul(ENTRY_STRIDE as u16)),
-            ));
+            let entry = m.bytes_of(
+                m.ref_plus(
+                    grid,
+                    row.wrapping_mul(ROW_STRIDE)
+                        .wrapping_add(column.wrapping_mul(ENTRY_STRIDE as u16)),
+                ),
+            );
             m.write16(entry + CELL_CREATURE, 0);
             m.write16(entry + CELL_FLOOR, 0);
             m.write16(entry + CELL_BLOCKER, 0);
@@ -2729,11 +2845,13 @@ pub fn furnish_world_tables_abi(m: &mut dyn Machine) {
     }
     for row in 0..SCREEN_ROWS {
         for column in 0..SCREEN_COLUMNS {
-            let cell = m.bytes_of(m.ref_plus(
-                screen,
-                row.wrapping_mul(SCREEN_ROW_STRIDE)
-                    .wrapping_add(column.wrapping_mul(SCREEN_CELL_STRIDE)),
-            ));
+            let cell = m.bytes_of(
+                m.ref_plus(
+                    screen,
+                    row.wrapping_mul(SCREEN_ROW_STRIDE)
+                        .wrapping_add(column.wrapping_mul(SCREEN_CELL_STRIDE)),
+                ),
+            );
             m.write8(cell, BLANK);
             m.write8(cell + 1, NO_ATTRIBUTES);
         }
