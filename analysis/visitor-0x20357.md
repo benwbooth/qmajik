@@ -122,3 +122,12 @@ Path A (0x205AF, changed and NOT hidden):
 - !within_view(si,di) → 0x2062B (undecoded);
 - terrain char == 0xDB (the wall/box glyph) → 0x2060D (undecoded);
 - else wipe with [0x110/0x112]... (chunk 4 continues at 0x205D0).
+
+## Chunk 4 (0x205D0-0x206E2)
+
+- Path A finishes: wipe, clear CHANGED (0x2060D), then 0x2062B: if the
+  remembered char isn't 0xDB it is erased to 0x20; then [bp-0xa] := 1 -- the
+  hidden flag is REUSED as "this square is done being drawn".
+- 0x20654 converge: when [bp-0xa]==0 (square visible and not yet handled):
+  re-read char; 0x20 or 0xDB → 0x206FF; !within_view → 0x206FF; else erase the
+  remembered char to 0x20 and wipe the square's pixels → chunk 5 at 0x206E2.
