@@ -498,18 +498,11 @@ const SPACE: u8 = 0x20;
 /// The wrap buffer's size, from the original's stack frame.
 const WRAP_BYTES: u16 = 0x5A;
 
-/// WITHDRAWN -- not installed, and it must stay out until 0x757E is ported
-/// with it. The message scroller at 0x757E does not return: it ends by falling
-/// off its own last instruction into 0x77EB, re-running the printer as a
-/// tail-merge. Calling it through call_with therefore re-fires this hook from
-/// inside itself with the sentinel frame as its arguments, and the host
-/// overflows its stack -- found from a core dump whose repeating frames were
-/// exactly show_message, print_line, call_with. The pair is one unit in the
-/// original and has to be ported as one unit or not at all.
-///
-/// The golden script never fills the message area, so every check passed while
-/// the scroll path was a landmine. The trigger in the wild was take_from_block
-/// changing the session enough to reach a five-message turn.
+/// Ported together with its scroller, because they are one unit in the
+/// original: the scroller ends by falling off its last instruction into this
+/// function, so a port that reaches it through call_with recurses through its
+/// own hook until the host dies. Here the scroll is a Rust function print_line
+/// calls directly, and the fall-through has nothing to fall into.
 ///
 /// Original: MAJIK+0x077EB (0F5E:030B), entered by far call, from 154 sites --
 /// more than anything else unported had.
@@ -527,6 +520,24 @@ const WRAP_BYTES: u16 = 0x5A;
 /// the original leaves it.
 pub fn show_message_abi(m: &mut dyn Machine) {
     let text = m.ref_arg(0);
+
+    // A scroll in the prompting mode waits for a key, and a port that waits is
+    // re-entered whole -- so the wait must be met before anything is mutated.
+    // Checking here covers a prompt dismissed with one key; a prompt fed
+    // several wrong keys on an emptying buffer could still catch a wrapped
+    // message mid-cut, which is noted rather than hidden.
+    let full_at = if m.read16(m.image(SCROLL_EARLY)) != 0 {
+        EARLY_AT_LINE
+    } else {
+        FULL_AT_LINE
+    };
+    if m.read16(m.image(SCROLL_EARLY)) != 0
+        && m.read16(m.image(MESSAGE_LINE)) == full_at
+        && !m.key_waiting()
+    {
+        m.take_key();
+        return;
+    }
 
     // Standing in for the original's stack buffer; nothing reads it after the
     // return, so where it lives does not matter, only what is printed from it.
@@ -548,30 +559,135 @@ pub fn show_message_abi(m: &mut dyn Machine) {
         }
     }
 
-    print_line(m, text);
+    if !print_line(m, text) {
+        return;
+    }
     let printed = measure(m, text) as i16;
     let capped = if limit > printed { printed } else { limit - 1 };
     m.write16(m.image(LAST_WIDTH), capped as u16);
 
     if m.read8(m.bytes_of(tail)) != 0 {
-        print_line(m, tail);
+        if !print_line(m, tail) {
+            return;
+        }
         let tail_width = measure(m, tail);
         m.write16(m.image(LAST_WIDTH), tail_width);
     }
     m.set_reg(Reg::Ax, 0);
 }
 
+/// The scroller's pieces: the more-prompt and the key that dismisses it, the
+/// helper that clears the area after it, the saved-region pair that slides the
+/// pixels up one line, the images the slide and the wipe draw with, and the
+/// width of the message region in squares.
+const MORE_PROMPT_BLOCK: u32 = 0x4_09F0;
+const MORE_PROMPT: u16 = 0x97;
+const SPACEBAR: u16 = 0x20;
+const CLEAR_AFTER_PROMPT_BLOCK: u32 = 0x0_74E0;
+const CLEAR_AFTER_PROMPT: u16 = 7;
+const GRAB_REGION: u32 = 0x0_220C;
+const PUT_REGION: u32 = 0x0_16BC;
+const REGION_BUFFER: u32 = 0x4_0674;
+const WIPE_TILE: u32 = 0x4_0670;
+const REGION_SQUARES: u32 = 0x5_22CD;
+const STEP_ACROSS: u32 = 0x5_22CB;
+const DOUBLED_STYLE: u32 = 0x5_22B1;
+const STYLE_DOUBLES_WIDTH: u16 = 2;
+
+/// Scroll the message area, answering false when it needs a key it has not
+/// got -- in which case nothing has been touched and the whole printer re-runs.
+///
+/// With the prompting mode set, "<spacebar for more>" is drawn at the fourth
+/// line and keys are taken until a space arrives; then a helper clears the
+/// area. Without it, the region below the first line slides up one line -- a
+/// grab and a put of the pixels -- the line count goes down one, and the last
+/// line is wiped a tile at a time, one more tile than the last width covers,
+/// doubled in the style that doubles text.
+fn scroll_messages(m: &mut dyn Machine) -> bool {
+    let below = m
+        .read16(m.image(VIEW_COLUMNS))
+        .wrapping_add(1)
+        .wrapping_mul(m.read16(m.image(STEP_DOWN)));
+    let spacing = (m.read16(m.image(CHAR_HEIGHT)) as i16 / 2 + 5) as u16;
+
+    if m.read16(m.image(SCROLL_EARLY)) != 0 {
+        loop {
+            let x = m.read16(m.image(MESSAGE_X));
+            let y = below.wrapping_add(spacing.wrapping_mul(4));
+            call_at(m, MOVE_TO, &[x, y]);
+            let prompt = m.ref_within(MORE_PROMPT_BLOCK, MORE_PROMPT).raw();
+            let colour = m.read16(m.image(MESSAGE_COLOUR));
+            call_at(
+                m,
+                DRAW_TEXT,
+                &[colour, prompt as u16, (prompt >> 16) as u16],
+            );
+            let Some(raw) = m.take_key() else {
+                return false;
+            };
+            let ascii = raw & 0xFF;
+            let key = if ascii == 0 {
+                (raw >> 8) + 0x100
+            } else {
+                ascii
+            };
+            if key == SPACEBAR {
+                break;
+            }
+        }
+        let target = m.ref_within(CLEAR_AFTER_PROMPT_BLOCK, CLEAR_AFTER_PROMPT);
+        m.call_with(target, &[]);
+        return true;
+    }
+
+    let line = m.read16(m.image(MESSAGE_LINE));
+    m.write16(m.image(MESSAGE_LINE), line.wrapping_sub(1));
+
+    let buffer = m.read_ref(m.image(REGION_BUFFER)).raw();
+    let char_height = m.read16(m.image(CHAR_HEIGHT)) as i16;
+    let top = below.wrapping_add((char_height / 2) as u16).wrapping_add(5);
+    let bottom = below.wrapping_add(spacing.wrapping_mul(5)).wrapping_sub(2);
+    let width = m
+        .read16(m.image(STEP_ACROSS))
+        .wrapping_mul(m.read16(m.image(REGION_SQUARES)));
+    call_at(
+        m,
+        GRAB_REGION,
+        &[0, top, width, bottom, buffer as u16, (buffer >> 16) as u16],
+    );
+    call_at(
+        m,
+        PUT_REGION,
+        &[0, below, buffer as u16, (buffer >> 16) as u16, 0],
+    );
+
+    let mut tiles = m.read16(m.image(LAST_WIDTH));
+    if m.read16(m.image(DOUBLED_STYLE)) == STYLE_DOUBLES_WIDTH {
+        tiles = tiles.wrapping_mul(2);
+    }
+    let wipe = m.read_ref(m.image(WIPE_TILE)).raw();
+    let step = m.read16(m.image(MESSAGE_X));
+    let y = below.wrapping_add(spacing.wrapping_mul(4));
+    let mut tile = 0u16;
+    while (tiles.wrapping_add(3) as i16) > tile as i16 {
+        let x = step.wrapping_mul(tile.wrapping_add(1));
+        call_at(m, PUT_REGION, &[x, y, wipe as u16, (wipe >> 16) as u16, 0]);
+        tile += 1;
+    }
+    true
+}
+
 /// Print one line at the next message position, scrolling the area first if it
-/// is full, and count the line as used.
-fn print_line(m: &mut dyn Machine, text: Ref) {
+/// is full, and count the line as used. Answers false when the scroll is
+/// waiting on a key.
+fn print_line(m: &mut dyn Machine, text: Ref) -> bool {
     let full_at = if m.read16(m.image(SCROLL_EARLY)) != 0 {
         EARLY_AT_LINE
     } else {
         FULL_AT_LINE
     };
-    if m.read16(m.image(MESSAGE_LINE)) == full_at {
-        let target = m.ref_at(m.image(SCROLL_MESSAGES));
-        m.call_with(target, &[]);
+    if m.read16(m.image(MESSAGE_LINE)) == full_at && !scroll_messages(m) {
+        return false;
     }
 
     let below_view = m
@@ -588,6 +704,7 @@ fn print_line(m: &mut dyn Machine, text: Ref) {
     let t = text.raw();
     call_at(m, DRAW_TEXT, &[colour, t as u16, (t >> 16) as u16]);
     m.write16(m.image(MESSAGE_LINE), line.wrapping_add(1));
+    true
 }
 
 /// How wide a string draws, in pixels.
