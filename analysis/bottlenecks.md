@@ -497,3 +497,11 @@ before porting; cases 5/16/17 push a computed register (read the lines);
 18/20 start `xor dx,dx` (a long value for something). A transcription parser
 is in tools/jukebox_parse.py -- extend it per pattern rather than hand-copying
 the thousand numbers.
+
+## 0x0E7C6 is the item factory (decode started)
+
+Args: (class, kind-or-minus-one, variant?, level clamped 1..0x1E). Class table
+0x44C67, kind entries eleven bytes, variants through the pointer at +5. A kind
+of -1 rolls one: cs:0x129B (image 0xE2AB, count of kinds in the class?) then
+roll_die, minus one. Sixteen callers; heavy RNG ordering, which will make the
+shadow comparison decisive. Listing cached at scratchpad/factory.lst.
