@@ -455,3 +455,20 @@ the printer harness green. Top blockers, freshly computed:
 Small frontier items also open: 0x1A64/0x1CFF/0x1F97 (driver wrappers with
 register conventions, one caller each), 0x3DFF6, 0x2450/0x262F/0x26B9.
 Jump-entry category: 0x5AB (written, uninstalled), 0x1A0B, 0x2625, 0x3E36.
+
+## 0x37499 is the sound jukebox, and delay() needs no new machinery
+
+The 1038-instruction, 60-caller blocker is a 21-case switch on the effect
+number (0..0x14), gated on the sound flag at 0x59A4:[0x18]; each case is a tone
+sequence. Real extent runs to the retf at 0x37EB5.
+
+The delay() question dissolves: a port calling the ORIGINAL delay through the
+machine works today -- call_far single-steps the spin, each step advances the
+instruction clock, so time passes at exactly the emulated rate, and a 100ms
+delay is ~190k instructions, inside the 2M budget. The spend_milliseconds
+primitive is only needed on the day the interpreter goes.
+
+So the jukebox ports mechanically: 21 sequences of start_sound/stop_sound/
+delay through the machine, verified case by case against the speaker-write
+stream (drift counts speaker writes; the golden session plays effects). Cached
+listing: scratchpad/big.lst; regenerate with tools/disasm.py 0x37499.
