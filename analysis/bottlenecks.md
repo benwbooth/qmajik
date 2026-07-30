@@ -515,3 +515,16 @@ item being built (flags |= 1 marks continuation records -- the same bit the walk
 skip), and filled: [8]=level, [0xB]=variant byte+0x14, [0xC]=variant byte+0x13,
 [0xF]=variant index, [0x13]=class, [0x12]=kind -- corroborating every field offset
 the item walkers use. Loop control at 0xED32; continue from listing line 140.
+
+### Factory chunk 3 (0xE94D-0xEA5A)
+
+Per built record: if variant flags(+0x1F) & 0x200, roll the variant's dice
+(0xC2D:0x1753 = image 0x5923, args from variant +4/+6/+8?) and attach an armour
+effect: cs:0x117A (image 0xD18A) with (record, 0x40A, 0x40A, roll, 0) --
+seven words. A negative arg4 ([bp+0xe]) rolls an enchantment slot: cs:0x1249
+(image 0xE259) counts, roll_die, minus one, doubled. Quality byte at record
++0xA: from class/10+2 when class byte set, else 10; plus roll(level). Then the
+enchantment table at variant+0x15: entry chosen by [bp+0xe], each entry (idx*16
++ 0xA in DS 0x48BE = image 0x40AE0+...) rolls its own dice and attaches its
+effect via cs:0x117A with kind 4. Helpers still to decode: 0xD18A (attach),
+0xE259, 0xE22D, 0xE2AB (counters), 0x5923 (dice). Continue from listing line 240.
