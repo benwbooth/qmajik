@@ -142,13 +142,3 @@ pub fn centred_roll_abi(m: &mut dyn Machine) {
         port::dice::centred_roll(base, spread, drawn) as u16,
     );
 }
-
-    let mut total = 0u16;
-    let mut thrown = 0i16;
-    while thrown < count {
-        let target = m.ref_at(m.image(ONE_DIE));
-        total = total.wrapping_add(m.call_with(target, &[faces]));
-        thrown += 1;
-    }
-    m.set_reg(Reg::Ax, bonus.wrapping_add(total));
-}
