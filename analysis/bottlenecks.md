@@ -542,3 +542,15 @@ Enchantment continues per variant flag word (+0x1F) and its pair (+0x1D):
 
 The shape so far is uniform: flag test, dice, attach_item_effect (ported).
 Remaining reading: lines 340-560 to the retf, then port the whole body.
+
+### Factory chunk 5 (0xEB62-0xEC82): bonuses and the property list
+
+To-hit and damage: effect 0x99 tag 0x408 with magnitude d?(+level/3)*2, effect
+0x9A tag 0x409 with (level>=3 ? d(level/3) : 0). Another d20 >= 11 -> 0xED3D.
+A negative arg5 ([bp+0x10]) rolls a property slot: cs:0x12D3 (image 0xE2E3)
+counts, roll_die, then cs:0x134D (image 0xE35D) maps the roll to a property
+index. Properties come from the list at variant+0x19: each index is a ten-byte
+entry at image 0x41156 + idx*10 -- word flags (bit 0x8000 = magnitude is the
+LEVEL and the entry names a variant in the master table), dice at +2/+4, value
+at +6. The application loop runs 0xEC2B-0xED0D per property, then advances at
+0xED1C. Remaining: lines 460-560 to the retf.
