@@ -158,6 +158,8 @@ struct PortView<'a> {
     /// Whether the original was entered by a far call, which decides where its
     /// stack arguments start.
     far: bool,
+    /// Which hook is running, so its scratch words can be found.
+    image_offset: u32,
     /// Set when the port asked to leave through the graphics dispatcher's
     /// frame rather than by returning.
     frame_exit: bool,
@@ -330,6 +332,9 @@ impl PortMachine for PortView<'_> {
     fn set_cost(&mut self, instructions: u64) {
         self.machine.last_port_cost = Some(instructions);
     }
+    fn state(&mut self) -> &mut Vec<u16> {
+        self.machine.port_scratch.entry(self.image_offset).or_default()
+    }
     fn exit_driver_frame(&mut self) {
         self.frame_exit = true;
     }
@@ -498,6 +503,7 @@ impl Machine {
         let far = hook.function.far;
         let entry_cs = self.cpu.seg[1];
         let mut view = PortView {
+            image_offset: hook.function.image_offset,
             machine: self,
             far,
             waiting: false,

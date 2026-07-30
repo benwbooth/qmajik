@@ -223,6 +223,15 @@ pub trait Machine {
     /// port has to hand over a whole pointer rather than an address.
     fn set_buffer(&mut self, value: Ref);
 
+    /// The words this port keeps between waiting re-entries.
+    ///
+    /// Empty on a call's first entry. A port that acts and then waits writes
+    /// what it has already done here before waiting, reads it back when the
+    /// next key re-enters it, and clears it when the call's work completes --
+    /// so re-entry resumes instead of repeating. Purely the port's own; the
+    /// machine never interprets it.
+    fn state(&mut self) -> &mut Vec<u16>;
+
     /// Charge this call exactly this many instructions instead of the
     /// function's declared constant.
     ///

@@ -25,6 +25,12 @@ pub const PSP_SEGMENT: u16 = 0x0800;
 const ENV_SEGMENT: u16 = 0x0700;
 
 const BDA_SEGMENT: u16 = 0x0040;
+/// Where Turbo C's `delay` lives once the program is loaded: its true segment
+/// (46D8 at link time, relocated by the image base) and entry offset. Boot
+/// calls it once with one millisecond so its self-calibration runs before any
+/// port can distort the measurement.
+const DELAY_SEGMENT: u16 = PSP_SEGMENT + 0x10 + 0x3EC8;
+const DELAY_OFFSET: u16 = 0x0002;
 
 /// Instructions between timer ticks on the machine being imitated.
 ///
@@ -195,6 +201,15 @@ pub struct Machine {
     /// The exact instruction price the port just declared for the path it
     /// took, when it declared one. Consumed by the step that ran it.
     pub last_port_cost: Option<u64>,
+    /// Per-hook scratch a port keeps between waiting re-entries.
+    ///
+    /// An interactive port -- one that consumes several keys, or acts and
+    /// then waits -- is re-entered from the top on every key, and without
+    /// somewhere to stand it would repeat its side effects and re-roll its
+    /// dice. This is that somewhere: words the port itself writes, keyed by
+    /// the hook's image offset, empty on first entry and cleared by the port
+    /// when its work completes.
+    pub port_scratch: std::collections::BTreeMap<u32, Vec<u16>>,
     /// Force every `srand` call to seed with this value.
     ///
     /// The game seeds itself from the clock, and the clock is the instruction
@@ -245,7 +260,7 @@ impl Machine {
             CONVENTIONAL_TOP_SEGMENT,
         );
 
-        Ok(Machine {
+        let mut machine = Machine {
             cpu,
             mem,
             dos,
@@ -266,8 +281,28 @@ impl Machine {
             divergences: Vec::new(),
             running_original: false,
             last_port_cost: None,
+            port_scratch: Default::default(),
             pinned_seed: None,
-        })
+        };
+
+        // Calibrate delay() before anything else runs. Its first call measures
+        // loops-per-tick, and mid-game that measurement is contended -- work
+        // interleaves with the spin, and a ported nested call that charges its
+        // time in one step distorts the count the pure-emulated machine gets.
+        // Measured at boot, with nothing else running, every machine computes
+        // the same figure, so the game's own first call takes the calibrated
+        // path everywhere and the measurement stops being a moving part. The
+        // work happens at a different moment than the original's; the value
+        // is deterministic where the original's varied with the machine.
+        let sp = machine.cpu.gpr[x86_reg::SP].wrapping_sub(2);
+        machine.cpu.gpr[x86_reg::SP] = sp;
+        machine
+            .mem
+            .write16(x86::linear(machine.cpu.seg[x86_seg::SS], sp), 1);
+        machine.call_far(DELAY_SEGMENT, DELAY_OFFSET);
+        machine.cpu.gpr[x86_reg::SP] = machine.cpu.gpr[x86_reg::SP].wrapping_add(2);
+
+        Ok(machine)
     }
 
     /// Where execution currently is, for error messages.
@@ -340,8 +375,14 @@ impl Machine {
                         self.last_port_cost = None;
                         if self.run_port(&hook) {
                             // The port wants a keystroke it has not got. Leave
-                            // the call unmade so it is entered again.
-                            self.last_port_cost = None;
+                            // the call unmade so it is entered again. A port
+                            // may still declare a price for the wait itself --
+                            // a blink drawn, a poll made -- which keeps the
+                            // clock moving the way the original's idle spin
+                            // did; one that declared nothing waits for free,
+                            // as every blocking port always has.
+                            let waited = self.last_port_cost.take().unwrap_or(0);
+                            self.advance_clock(waited);
                             return Some(Stop::WaitingForKey);
                         }
                         // Charge the port what the original would have cost,

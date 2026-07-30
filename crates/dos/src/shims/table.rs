@@ -2332,4 +2332,15 @@ pub const PORTED: &[PortedFunction] = &[
         returns: Returns::Word,
         pops: 0,
     },
+    PortedFunction {
+        name: "delay",
+        image_offset: 0x3_EC82,
+        far: true,
+        // The empty calibrated wait; the port declares the exact price of
+        // whichever path it takes.
+        instruction_cost: 25,
+        run: turbo_c::delay_abi,
+        returns: Returns::Regs(&[]),
+        pops: 0,
+    },
 ];

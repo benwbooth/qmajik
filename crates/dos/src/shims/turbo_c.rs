@@ -768,23 +768,17 @@ const DELAY_PER_LOOP: u64 = 3;
 const DELAY_MEASURE: u64 = 10;
 const DELAY_MEASURE_RESUME: u64 = 2;
 
-/// WITHDRAWN -- not installed. The port is 16% of remaining emulated
-/// execution and the arithmetic below is right, but delay is reentrant with
-/// the game's own timer handler and the measurement proved it: the INT8
-/// vector plays title music and calls delay(55) DURING delay(1)'s first-call
-/// calibration. The nested call, charged instantly by this port, consumes a
-/// tick's worth of clock in one step, so the calibration's loop-counting
-/// window measures a different loops-per-millisecond than the emulated
-/// reference (which real-spins inside the handler), and every later charge
-/// diverges from there -- lockstep broke by millions of instructions while
-/// both runs were "correct" on their own terms. A future port must take the
-/// calibration and the tick handler as one unit, or pin cs:[0] to the
-/// reference's measured value; neither is worth the night it would cost.
-///
 /// Original: MAJIK+0x3EC82 (46D8:0002), entered by far call, from 6 sites.
 ///
-/// `delay(milliseconds)`: measure loops-per-tick once, then spin
-/// loops-per-millisecond times per millisecond owed, charged exactly.
+/// `delay(milliseconds)`: spin loops-per-millisecond times per millisecond
+/// owed, charged exactly instead of spun. The measurement that once sank
+/// this port -- mid-game code interleaving with the first call's
+/// calibration, so a charged nested call distorted the loop count the
+/// emulated reference measured -- is gone structurally: boot now runs the
+/// calibration before anything else can, every machine computes the same
+/// loops-per-millisecond, and the game's own calls all take the calibrated
+/// path. The uncalibrated branch below is kept faithful for completeness
+/// but no reachable call takes it.
 pub fn delay_abi(m: &mut dyn Machine) {
     let wait = m.arg16(0);
     let mut cost = DELAY_ENTRY + DELAY_EXIT;
@@ -824,7 +818,11 @@ pub fn delay_abi(m: &mut dyn Machine) {
     }
     m.set_flag(Flag::Carry, false);
     m.set_reg(Reg::Ax, loops);
-    m.set_buffer(crate::shims::machine::Ref::from_raw(0));
+    // ES and DS are pushed at entry and popped on the way out -- preserved,
+    // never scratch. Only BX and CX leave holding the spin's residue. Setting
+    // ES here once zeroed the PSP pointer the C startup reads through ES,
+    // which killed the whole program at boot.
+    m.set_reg(Reg::Bx, 0);
     m.set_reg(Reg::Cx, 0);
     m.set_cost(cost);
 }
