@@ -106,3 +106,19 @@ draw_map_square_at/draw_clipped_image not yet seen in context.
 Overall shape so far: the visitor decides, square by square on the ring,
 whether what is remembered/shown needs redrawing as things move in and out of
 the hero's sight, then applies ring effects. Continue from line 150.
+
+## Chunk 3 (0x204E6-0x205D0)
+
+Hidden-square redraw paths completed:
+- glyph != 0x20, char != glyph: wipe with [0x110/0x112], then
+  draw_map_square_at(colour=0, x, y, parked glyph at 0x4867:0x60); then
+  0x2056D: terrain char = glyph; 0x2058E: clear CHANGED; → 0x20654.
+- glyph == 0x20 (0x20520): just wipe → 0x20654.
+- (char == glyph came straight to 0x2058E: clear CHANGED only.)
+Coordinates throughout: x=(si-VIEW_TOP+1)*STEP_ACROSS,
+y=(di-VIEW_LEFT+1)*STEP_DOWN.
+
+Path A (0x205AF, changed and NOT hidden):
+- !within_view(si,di) → 0x2062B (undecoded);
+- terrain char == 0xDB (the wall/box glyph) → 0x2060D (undecoded);
+- else wipe with [0x110/0x112]... (chunk 4 continues at 0x205D0).
