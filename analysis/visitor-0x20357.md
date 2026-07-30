@@ -23,10 +23,10 @@ table annotated).
 ## Callees (counts)
 
 - 8× 0x810:16BC draw_clipped_image (image 0x16BC)
-- 8× near 0x1ADF → image 0x1F95F (unknown, decode)
-- 6× 0xC2D:1A33 → image 0x5C03 (ported? check table)
+- 8× near 0x1ADF → image 0x1F95F — PORTED (mark_line_seen, the FOV ray marker)
+- 6× 0xC2D:1A33 → image 0x5C03 — PORTED (within_view)
 - 6× near 0x2D44 / 6× near 0x2D17 → the ring clamps 0x20BC4 / 0x20B97
-- 4× 0x25F8:34F9 → image 0x21379 (unknown)
+- 4× 0x25F8:34F9 → image 0x21379 — PORTED (adjust_square_property)
 - 4× near 0x24D7 → ITSELF (0x20357 recurses!)
 - 4× near 0x21F1 → image 0x20071 (unknown)
 - 2× 0x3E35:E55 → 0x370A5 draw_map_square_at (ported)
@@ -40,6 +40,10 @@ the game's own logic.
 
 ## Next steps
 
-1. Decode 0x1F95F, 0x21379, 0x20071, 0xDFFF (the four unknown callees).
-2. Walk the listing in ~150-line chunks, mapping locals.
-3. Port with all callees through the machine; verify against 576 calls.
+1. Decode 0x20071 (254 instrs, draws a record's variant glyph at a square --
+   head read: record->[8]&0x7FFF ×0x21 indexes the variant table, byte+4 is
+   kept) and 0xDFFF (0x1511:EEF, size unknown).
+2. Walk visitor.lst (scratchpad, or regenerate) in ~150-line chunks.
+3. Port with all callees through the machine at TRUE SPLITS where emulated
+   (the visitor itself has a jump table; so may 0x20071); verify against the
+   576 observed calls.
