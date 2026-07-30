@@ -1,7 +1,10 @@
 //! Carving the dungeon.
 
 use crate::shims::machine::{signed, Machine, Reg};
-use crate::shims::records::{kind_of_position, reset_position, set_position_kind};
+use crate::shims::records::{
+    kind_of_position, position_object_list, reset_position, set_position_kind,
+    set_position_kind_directly,
+};
 use crate::shims::turbo_c::draw_random;
 
 /// How far a room may reach beyond its centre before shrinking, and the fixed
@@ -833,4 +836,137 @@ fn bury_find(m: &mut dyn Machine, row: u16, column: u16) {
     let level = m.read16(m.image(DUNGEON_LEVEL));
     let target = m.ref_within(BURY_BLOCK, BURY_OFFSET);
     m.call_with(target, &[row, column, level]);
+}
+
+/// Doors are class nine, kind four in the descriptor tables, and a record
+/// names its class and kind in these two bytes.
+const DOOR_CLASS: u16 = 9;
+const DOOR_KIND: u16 = 4;
+const RECORD_CLASS: u32 = 0x13;
+const RECORD_KIND: u32 = 0x12;
+/// The square kinds the placer contends with: a wall refuses a door outright,
+/// and a doorway square becomes plain floor as the door record takes over.
+/// KIND_PLAIN is shared with the vein walker's dead guards above.
+const KIND_WALL: u16 = 8;
+const KIND_DOORWAY: u16 = 3;
+/// Deep in the dungeon doors thin out: past level forty a roll of twenty must
+/// come up sixteen or better. In the shallows the maker's last word is forced
+/// instead: below level six, fifteen of twenty give the common choice.
+const DEEP: i16 = 0x28;
+const TWENTY: u16 = 0x14;
+const DEEP_KEEPS: i16 = 0x10;
+const SHALLOW: i16 = 6;
+const COMMON_SHARE: i16 = 0xF;
+/// The maker's sixth word: minus one lets it choose for itself, and the
+/// shallows force one of two fixed choices.
+const MAKER_CHOOSES: u16 = 0xFFFF;
+const COMMON_CHOICE: u16 = 0;
+const RARE_CHOICE: u16 = 2;
+/// The maker that builds a record of a class and kind (MAJIK+0x0E7C6, still
+/// emulated), entered at its true segment split, and the ported placer that
+/// sets the result down.
+const MAKER_BLOCK: u32 = 0x0_D010;
+const MAKER_OFFSET: u16 = 0x17B6;
+const PLACE_ON_MAP: u32 = 0x0_CD9D;
+/// The shared exit: clear AX, restore the saved registers, and return.
+const DOOR_EXIT: u64 = 7;
+
+/// Original: MAJIK+0x0D01D (1511:000D), entered by far call, from 8 sites --
+/// all of them dungeon builders.
+///
+/// Put a door on a square, maybe.
+///
+/// The square must be on the map and not a wall; a doorway square is first
+/// broken open to plain floor, written directly with nothing released. Past
+/// level forty most doors are skipped, four of twenty surviving the roll. A
+/// door already lying on the square -- found by walking the square's own
+/// records -- ends it there, after the floor was already rewritten and the
+/// depth roll already drawn. Otherwise the maker builds one, forced to the
+/// common of two choices in the shallows, and whatever it answers is placed
+/// on the map. Always answers zero.
+pub fn place_door_abi(m: &mut dyn Machine) {
+    let cost = place_door(m);
+    m.set_cost(cost + DOOR_EXIT);
+    m.set_reg(Reg::Ax, 0);
+}
+
+/// The body, answering the exact instruction price of the path it took --
+/// counted from the listing, each early return one longer for its jump to the
+/// shared exit.
+fn place_door(m: &mut dyn Machine) -> u64 {
+    let row = m.arg16(0);
+    let column = m.arg16(1);
+    let level = signed(m.arg16(2));
+
+    // Entry through the bounds check.
+    let mut cost: u64 = 17;
+    if call_at(m, ON_THE_MAP, &[row, column]) == 0 {
+        return cost + 1;
+    }
+    cost += 14;
+    if kind_of_position(m, row, column) == KIND_WALL {
+        return cost + 1;
+    }
+    cost += 14;
+    if kind_of_position(m, row, column) == KIND_DOORWAY {
+        set_position_kind_directly(m, row, column, KIND_PLAIN);
+        cost += 13;
+    }
+    cost += 2;
+    if level > DEEP {
+        cost += 6;
+        if signed(call_at(m, ROLL, &[TWENTY])) < DEEP_KEEPS {
+            return cost + 1;
+        }
+    }
+
+    // Walk the square's own records: a door already lying here wins.
+    cost += 23;
+    let mut cursor = position_object_list(m, row, column);
+    loop {
+        cost += 3;
+        let Some(record) = cursor else { break };
+        let at = m.bytes_of(record);
+        if u16::from(m.read8(at + RECORD_CLASS)) == DOOR_CLASS {
+            if u16::from(m.read8(at + RECORD_KIND)) == DOOR_KIND {
+                return cost + 6;
+            }
+            cost += 9;
+        } else {
+            cost += 7;
+        }
+        cursor = m.read_ref(at).non_null();
+    }
+
+    cost += 2;
+    let chosen = if level < SHALLOW {
+        cost += 6 + 15;
+        if signed(call_at(m, ROLL, &[TWENTY])) < COMMON_SHARE {
+            COMMON_CHOICE
+        } else {
+            RARE_CHOICE
+        }
+    } else {
+        cost += 13;
+        MAKER_CHOOSES
+    };
+    let target = m.ref_within(MAKER_BLOCK, MAKER_OFFSET);
+    let low = m.call_with(
+        target,
+        &[
+            DOOR_CLASS,
+            DOOR_KIND,
+            MAKER_CHOOSES,
+            level as u16,
+            MAKER_CHOOSES,
+            chosen,
+        ],
+    );
+    let high = m.reg(Reg::Dx);
+    cost += 3;
+    if low | high != 0 {
+        cost += 6;
+        call_at(m, PLACE_ON_MAP, &[row, column, low, high]);
+    }
+    cost
 }

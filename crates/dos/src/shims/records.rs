@@ -2622,3 +2622,89 @@ pub fn manufacture_item_abi(m: &mut dyn Machine) {
     m.set_ref_result(item);
     m.set_cost(cost);
 }
+
+/// A template effect's kind word: the top bit says the low fifteen bits index
+/// the master variant table (the one the expiry reads at `EXPIRY_VARIANTS`),
+/// whose entry then supplies the effect's defaults -- a strength word and a
+/// handler word.
+const KIND_INDEXES_VARIANTS: u16 = 0x8000;
+const VARIANT_STRENGTH: u32 = 0xB;
+const VARIANT_HANDLER: u32 = 0xD;
+/// The three words of a template: kind, a handler that wins when non-zero, and
+/// the tag. Callers keep tables of these, six bytes apart.
+const TEMPLATE_KIND: u32 = 0;
+const TEMPLATE_HANDLER: u32 = 2;
+const TEMPLATE_TAG: u32 = 4;
+
+/// Original: MAJIK+0x0F8AB (1758:042B), entered by far call, from 4 sites.
+///
+/// Make an effect from a three-word template and hang it at the head of a
+/// holder's effect chain, with the magnitude passed separately. The callers
+/// walk species tables of such templates, so this runs hundreds of times as
+/// creatures are made.
+///
+/// The template's handler word wins when it is non-zero. Otherwise a kind
+/// with its top bit set brings its variant's own handler, and a plain kind
+/// leaves the handler as the allocator cleared it. The strength is the
+/// variant's for a top-bit kind and explicitly zero for a plain one, and the
+/// head insert is the ordinary doubly-linked one. Always answers zero.
+pub fn attach_effect_from_template_abi(m: &mut dyn Machine) {
+    // The exact instruction price of the path taken, counted from the
+    // listing: twenty-two from entry through the first branch, and each
+    // branch's own below.
+    let mut cost: u64 = 22;
+    let holder = m.ref_arg(0);
+    let template = m.ref_arg(2);
+    let magnitude = m.arg16(4);
+
+    let target = m.ref_at(m.image(TAKE_RECORD));
+    m.call_with(target, &[]);
+    let fresh = m.ref_in(Reg::Dx, Reg::Ax);
+    let at = m.bytes_of(fresh);
+    let given = m.bytes_of(template);
+
+    let kind = m.read16(given + TEMPLATE_KIND);
+    m.write16(at + RECORD_KIND, kind);
+    m.write16(at + RECORD_MAGNITUDE, magnitude);
+    m.write16(at + RECORD_TAG, m.read16(given + TEMPLATE_TAG));
+
+    // The variant the kind names, the offset folded in sixteen bits as the
+    // original's multiply is.
+    let variant = m.image(EXPIRY_VARIANTS)
+        + u32::from((kind & !KIND_INDEXES_VARIANTS).wrapping_mul(EXPIRY_VARIANT_BYTES));
+    let handler = m.read16(given + TEMPLATE_HANDLER);
+    if handler != 0 {
+        m.write16(at + RECORD_HANDLER, handler);
+        cost += 4;
+    } else if kind & KIND_INDEXES_VARIANTS != 0 {
+        m.write16(at + RECORD_HANDLER, m.read16(variant + VARIANT_HANDLER));
+        cost += 3 + 10;
+    } else {
+        cost += 3;
+    }
+    if kind & KIND_INDEXES_VARIANTS != 0 {
+        m.write16(at + RECORD_STRENGTH, m.read16(variant + VARIANT_STRENGTH));
+        cost += 3 + 11;
+    } else {
+        m.write16(at + RECORD_STRENGTH, 0);
+        cost += 3 + 2;
+    }
+    m.write16(at + RECORD_FLAGS, 0);
+
+    // The doubly-linked head insert on the holder's chain, and the exit.
+    let list = m.bytes_of(holder) + HOLDER_EFFECTS;
+    let head = m.read_ref(list);
+    m.write_ref(at, head);
+    m.write16(at + RECORD_PREVIOUS, 0);
+    m.write16(at + RECORD_PREVIOUS + 2, 0);
+    cost += 14;
+    if head.raw() != m.null_ref().raw() {
+        m.write_ref(m.bytes_of(head) + RECORD_PREVIOUS, fresh);
+        cost += 6;
+    }
+    m.write_ref(list, fresh);
+    cost += 10;
+
+    m.set_cost(cost);
+    m.set_reg(Reg::Ax, 0);
+}

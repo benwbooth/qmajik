@@ -1988,6 +1988,17 @@ pub const PORTED: &[PortedFunction] = &[
         pops: 0,
     },
     PortedFunction {
+        name: "creature_notices_hero",
+        image_offset: 0x0_4C8B,
+        far: true,
+        // Every call declares the exact price of its path; this is the
+        // out-of-earshot early exit most calls take.
+        instruction_cost: 52,
+        run: map::creature_notices_hero_abi,
+        returns: Returns::Word,
+        pops: 0,
+    },
+    PortedFunction {
         name: "read_folding_newlines",
         image_offset: 0x3_D548,
         far: true,
@@ -1996,6 +2007,17 @@ pub const PORTED: &[PortedFunction] = &[
         // takes, and the read beneath charges itself.
         instruction_cost: 60,
         run: turbo_c::read_folding_newlines_abi,
+        returns: Returns::Word,
+        pops: 0,
+    },
+    PortedFunction {
+        name: "place_door",
+        image_offset: 0x0_D01D,
+        far: true,
+        // Exact per-path prices declared per call; this is a typical full
+        // run through the maker.
+        instruction_cost: 116,
+        run: mapgen::place_door_abi,
         returns: Returns::Word,
         pops: 0,
     },
@@ -2058,6 +2080,17 @@ pub const PORTED: &[PortedFunction] = &[
         // applies.
         instruction_cost: 0,
         run: mapgen::trace_veins_abi,
+        returns: Returns::Word,
+        pops: 0,
+    },
+    PortedFunction {
+        name: "attach_effect_from_template",
+        image_offset: 0x0_F8AB,
+        far: true,
+        // Exact per-path prices declared per call; this is the table-driven
+        // path onto a non-empty chain.
+        instruction_cost: 79,
+        run: records::attach_effect_from_template_abi,
         returns: Returns::Word,
         pops: 0,
     },

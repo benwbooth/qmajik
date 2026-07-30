@@ -864,6 +864,303 @@ fn has_property(m: &mut dyn Machine, record: Ref, property: u16) -> bool {
     found != 0 || m.reg(Reg::Dx) != 0
 }
 
+/// The creature bytes the noticing reads: the sense whose half-plus-ten is
+/// its hearing radius, the temperament byte the chase ladder switches on, and
+/// the far pointer to its quarry. The meanings are inferences from this one
+/// function; the offsets are facts.
+const CREATURE_SENSE: u32 = 0x28;
+const TEMPERAMENT: u32 = 0x2F;
+const QUARRY: u32 = 0x10;
+/// Bits of the two flag bytes: a sleeper on FLAGS, a quarry no longer there
+/// on FLAGS, and on OTHER_FLAGS a creature that never notices anything and a
+/// hero whose steps make no sound.
+const ASLEEP: u8 = 0x02;
+const NO_LONGER_THERE: u8 = 0x80;
+const NEVER_NOTICES: u8 = 0x01;
+const TREADS_SOFTLY: u8 = 0x10;
+/// The record kind that muffles footsteps on a square -- "it cannot hear your
+/// feet" is shown when one lies under either party.
+const KIND_MUFFLING: u16 = 0x98;
+/// The first of set_record_state's three modes: awake and hunting.
+const STATE_HUNTING: u16 = 1;
+/// The rolls: waking on noise is two of forty and needs the noise within a
+/// hundred squares squared; a temperament-two chase is fifteen of twenty.
+const WAKE_FACES: u16 = 0x28;
+const WAKES_UNDER: i16 = 2;
+const CLOSE_ENOUGH_TO_HEAR: i16 = 0x64;
+const NEXT_TO: i16 = 9;
+const CHASE_FACES: u16 = 0x14;
+const CHASES_FROM: i16 = 5;
+/// The temperaments, in the order the ladder tests them: four that always
+/// hunt, the timid one that hunts only a hero grown past five, the wary one
+/// that hunts only a hero still under three, and the fickle one that rolls.
+const ALWAYS_HUNTS: [u8; 4] = [7, 8, 4, 5];
+const TIMID: u8 = 0;
+const PROVOKED_PAST: u8 = 5;
+const WARY: u8 = 6;
+const EMBOLDENED_UNDER: u8 = 3;
+const FICKLE: u8 = 2;
+/// What the noticing leans on: the sight walk above, the state setter, the
+/// message strings in the data segment, the scratch line they are assembled
+/// in, and the string helpers that do it.
+const CREATURE_IN_VIEW: u32 = 0x0_5071;
+const SET_STATE: u32 = 0x3_3709;
+const MESSAGE_BLOCK: u32 = 0x4_0570;
+const CANNOT_HEAR_YOUR_FEET: u16 = 0x17F;
+const FOOTSTEPS_AWOKE: u16 = 0x198;
+const THE_WORD: u16 = 0x1B9;
+const SEES_YOU: u16 = 0x1BE;
+const SCRATCH_TEXT_BLOCK: u32 = 0x4_F0F0;
+const SCRATCH_TEXT: u16 = 6;
+const COPY_TO: u32 = 0x1_D058;
+const APPEND_TO: u32 = 0x1_D08A;
+/// The name builder (MAJIK+0x0F4DF, still emulated) spells out a creature's
+/// display name. It switches through jump tables, so it is entered at its
+/// true segment split.
+const NAME_OF_BLOCK: u32 = 0x0_F480;
+const NAME_OF_OFFSET: u16 = 0x5F;
+/// The two exits: clear AX and return, or set it to one first -- the yes path
+/// is one instruction longer for its jump over the clear.
+const NOTICE_NO: u64 = 7;
+const NOTICE_YES: u64 = 8;
+
+/// Original: MAJIK+0x04C8B (0C2D:0ABB), entered by far call, from 3 sites.
+///
+/// A creature reacts to the hero: hearing, waking, spotting, giving chase.
+/// Answers one when it locks on and zero otherwise.
+///
+/// Nothing happens beyond hearing range -- half the sense byte plus ten,
+/// squared against the squared distance. Within it, a sleeper close enough
+/// may be woken by footsteps, two chances in forty, unless a muffling record
+/// lies on the hero's square or the hero treads softly; a creature whose
+/// quarry is still there stays hunting; and a sleeper right next to the hero
+/// wakes outright on the same conditions, telling the player -- or, when
+/// muffled, only "it cannot hear your feet", and only if the hero can see it.
+/// A creature still asleep after all that does nothing. Awake, its
+/// temperament decides whether it hunts; the hunt needs it to actually see
+/// the hero, who becomes its quarry, and a hero looking back is told who has
+/// noticed.
+pub fn creature_notices_hero_abi(m: &mut dyn Machine) {
+    let (cost, noticed) = notice_the_hero(m);
+    m.set_cost(cost);
+    m.set_reg(Reg::Ax, noticed);
+}
+
+/// The body, answering the exact instruction price of the path taken --
+/// counted from the listing -- and what goes in AX.
+fn notice_the_hero(m: &mut dyn Machine) -> (u64, u16) {
+    let creature = m.ref_arg(0);
+    let cat = m.bytes_of(creature);
+    let hero = m.read_ref(m.image(HERO_POINTER));
+    let hat = m.bytes_of(hero);
+
+    // Entry through the first branch.
+    let mut cost: u64 = 11;
+    if m.read8(cat + OTHER_FLAGS) & NEVER_NOTICES != 0 {
+        return (cost + 1 + NOTICE_NO, 0);
+    }
+
+    // Hearing range, all of it in the original's sixteen bits: the squares
+    // wrap under `mul` and the comparison is signed.
+    cost += 33;
+    let reach = (i16::from(m.read8(cat + CREATURE_SENSE)) / 2 + 10) as u16;
+    let d_row = u16::from(m.read8(hat + CREATURE_ROW))
+        .wrapping_sub(u16::from(m.read8(cat + CREATURE_ROW)));
+    let d_column = u16::from(m.read8(hat + CREATURE_COLUMN))
+        .wrapping_sub(u16::from(m.read8(cat + CREATURE_COLUMN)));
+    let squares = d_row
+        .wrapping_mul(d_row)
+        .wrapping_add(d_column.wrapping_mul(d_column));
+    if signed(reach.wrapping_mul(reach)) <= signed(squares) {
+        return (cost + 1 + NOTICE_NO, 0);
+    }
+
+    // A sleeper may be woken by footsteps: two of forty, close enough, and
+    // neither muffled nor crept past.
+    cost += 6;
+    if signed(call_at(m, ROLL_DIE, &[WAKE_FACES])) >= WAKES_UNDER {
+        cost += 1;
+    } else {
+        cost += 2;
+        if signed(squares) > CLOSE_ENOUGH_TO_HEAR {
+            cost += 1;
+        } else {
+            cost += 3;
+            if m.read8(cat + FLAGS) & ASLEEP != 0 {
+                cost += 33;
+                if !footsteps_muffled(m, hat) {
+                    cost += 3;
+                    if m.read8(hat + OTHER_FLAGS) & TREADS_SOFTLY == 0 {
+                        cost += 6;
+                        set_creature_state(m, creature, STATE_HUNTING);
+                    }
+                }
+            }
+        }
+    }
+
+    // A creature whose quarry is still there stays hunting.
+    cost += 4;
+    let quarry = m.read_ref(cat + QUARRY);
+    if quarry.raw() != m.null_ref().raw() {
+        cost += 3;
+        if m.read8(m.bytes_of(quarry) + FLAGS) & NO_LONGER_THERE == 0 {
+            cost += 6;
+            set_creature_state(m, creature, STATE_HUNTING);
+        }
+    }
+
+    // A sleeper right next to the hero wakes outright, on the same terms.
+    cost += 2;
+    if signed(squares) > NEXT_TO {
+        cost += 1;
+    } else {
+        cost += 3;
+        if m.read8(cat + FLAGS) & ASLEEP == 0 {
+            cost += 1;
+        } else {
+            cost += 33;
+            let muffled = footsteps_muffled(m, hat) || {
+                cost += 33;
+                footsteps_muffled(m, cat)
+            };
+            if muffled {
+                // Only a hero who can see the creature is told why it slept
+                // through.
+                cost += 18;
+                let (low, high) = view_between(m, hat, cat);
+                if low | high == 0 {
+                    return (cost + 1 + NOTICE_NO, 0);
+                }
+                tell(m, CANNOT_HEAR_YOUR_FEET);
+                return (cost + 7 + NOTICE_NO, 0);
+            }
+            cost += 18;
+            let (low, high) = view_between(m, cat, hat);
+            if low | high != 0 {
+                cost += 3;
+                if m.read8(hat + OTHER_FLAGS) & TREADS_SOFTLY == 0 {
+                    cost += 12;
+                    tell(m, FOOTSTEPS_AWOKE);
+                    set_creature_state(m, creature, STATE_HUNTING);
+                }
+            }
+        }
+    }
+
+    // Still asleep: nothing more happens. Awake, the temperament ladder.
+    cost += 3;
+    if m.read8(cat + FLAGS) & ASLEEP != 0 {
+        return (cost + 1 + NOTICE_NO, 0);
+    }
+    let temper = m.read8(cat + TEMPERAMENT);
+    if let Some(position) = ALWAYS_HUNTS.iter().position(|t| *t == temper) {
+        cost += 2 * (position as u64 + 1);
+    } else {
+        cost += 10;
+        let mut hunts = false;
+        if temper == TIMID {
+            cost += 3;
+            hunts = m.read8(hat + TEMPERAMENT) > PROVOKED_PAST;
+        }
+        if !hunts {
+            cost += 3;
+            if temper == WARY {
+                cost += 3;
+                hunts = m.read8(hat + TEMPERAMENT) < EMBOLDENED_UNDER;
+            }
+            if !hunts {
+                cost += 3;
+                if temper == FICKLE {
+                    cost += 6;
+                    if signed(call_at(m, ROLL_DIE, &[CHASE_FACES])) < CHASES_FROM {
+                        return (cost + 1 + NOTICE_NO, 0);
+                    }
+                } else {
+                    cost += 2;
+                    return (cost + 1 + NOTICE_NO, 0);
+                }
+            }
+        }
+    }
+
+    // The hunt needs the creature to actually see the hero, who becomes its
+    // quarry -- stored exactly as the sight walk spelled it.
+    cost += 22;
+    let (low, high) = view_between(m, cat, hat);
+    if low | high == 0 {
+        return (cost + 1 + NOTICE_NO, 0);
+    }
+    cost += 21;
+    m.write16(cat + QUARRY, low);
+    m.write16(cat + QUARRY + 2, high);
+
+    // A hero looking back is told who has noticed: "the <name> sees you."
+    let (back_low, back_high) = view_between(m, hat, cat);
+    if back_low | back_high == 0 {
+        return (cost + NOTICE_YES, 1);
+    }
+    cost += 38;
+    let line = m.ref_within(SCRATCH_TEXT_BLOCK, SCRATCH_TEXT);
+    let the = m.ref_within(MESSAGE_BLOCK, THE_WORD);
+    let (l, t) = (line.raw(), the.raw());
+    call_at(
+        m,
+        COPY_TO,
+        &[l as u16, (l >> 16) as u16, t as u16, (t >> 16) as u16],
+    );
+    let name_target = m.ref_within(NAME_OF_BLOCK, NAME_OF_OFFSET);
+    let name_low = m.call_with(name_target, &far_words(creature));
+    let name_high = m.reg(Reg::Dx);
+    call_at(
+        m,
+        APPEND_TO,
+        &[l as u16, (l >> 16) as u16, name_low, name_high],
+    );
+    let sees = m.ref_within(MESSAGE_BLOCK, SEES_YOU).raw();
+    call_at(
+        m,
+        APPEND_TO,
+        &[l as u16, (l >> 16) as u16, sees as u16, (sees >> 16) as u16],
+    );
+    call_at(m, SHOW_MESSAGE, &[l as u16, (l >> 16) as u16]);
+    (cost + NOTICE_YES, 1)
+}
+
+/// Whether a muffling record lies on the square of whoever's bytes sit at
+/// `at` -- the same cell-to-list walk the sight blockers use.
+fn footsteps_muffled(m: &mut dyn Machine, at: u32) -> bool {
+    let row = i16::from(m.read8(at + CREATURE_ROW));
+    let column = i16::from(m.read8(at + CREATURE_COLUMN));
+    let standing = record_at(m, row, column, CELL_BLOCKER, BLOCKER_TABLE);
+    has_property(m, standing, KIND_MUFFLING)
+}
+
+/// The sight walk between two creatures' squares, from the first's to the
+/// second's, answering both halves of what it found.
+fn view_between(m: &mut dyn Machine, from: u32, to: u32) -> (u16, u16) {
+    let arguments = [
+        u16::from(m.read8(from + CREATURE_ROW)),
+        u16::from(m.read8(from + CREATURE_COLUMN)),
+        u16::from(m.read8(to + CREATURE_ROW)),
+        u16::from(m.read8(to + CREATURE_COLUMN)),
+    ];
+    let low = call_at(m, CREATURE_IN_VIEW, &arguments);
+    (low, m.reg(Reg::Dx))
+}
+
+/// Put a creature into one of the three states.
+fn set_creature_state(m: &mut dyn Machine, creature: Ref, state: u16) {
+    let words = far_words(creature);
+    call_at(m, SET_STATE, &[words[0], words[1], state]);
+}
+
+/// Show one of the fixed messages in the data segment.
+fn tell(m: &mut dyn Machine, offset: u16) {
+    let text = m.ref_within(MESSAGE_BLOCK, offset).raw();
+    call_at(m, SHOW_MESSAGE, &[text as u16, (text >> 16) as u16]);
+}
+
 /// Where a thing keeps the square it is standing on, as two bytes.
 const THING_ROW: u32 = 0xD;
 const THING_COLUMN: u32 = 0xE;
