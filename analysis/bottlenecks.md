@@ -505,3 +505,13 @@ Args: (class, kind-or-minus-one, variant?, level clamped 1..0x1E). Class table
 of -1 rolls one: cs:0x129B (image 0xE2AB, count of kinds in the class?) then
 roll_die, minus one. Sixteen callers; heavy RNG ordering, which will make the
 shadow comparison decisive. Listing cached at scratchpad/factory.lst.
+
+### Factory chunk 2 (0xE838-0xE94A)
+
+A variant of -1 rolls one: cs:0x121D(variants, level, kind_flags at kind+9) counts
+the eligible variants, roll_die, minus one. Then the build loop starting at the
+allocator 0x3B8F:0x342 (image 0x33B32): each new record is doubly-linked onto the
+item being built (flags |= 1 marks continuation records -- the same bit the walkers
+skip), and filled: [8]=level, [0xB]=variant byte+0x14, [0xC]=variant byte+0x13,
+[0xF]=variant index, [0x13]=class, [0x12]=kind -- corroborating every field offset
+the item walkers use. Loop control at 0xED32; continue from listing line 140.
