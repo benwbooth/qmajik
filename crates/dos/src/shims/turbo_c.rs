@@ -484,20 +484,13 @@ pub fn move_to(m: &mut dyn Machine, x: u16, y: u16) {
     m.write16(m.image(PROGRAM_DATA + CURRENT_Y), y);
 }
 
-/// WITHDRAWN -- written, checked, and not installed. See the table: this has no
-/// entry, deliberately.
-///
-/// Installing it passes every check going. The one call in the session compared
-/// clean along all thirty instructions, and the run reported no divergences at
-/// all. It also stopped the session dead: with this hooked the whole golden run
-/// manages 244 compared calls, and without it 25,811. It breaks the graphics
-/// driver load, and the game never starts.
-///
-/// Why the comparison missed it is unknown. It was once explained here as the
-/// shadow snapshot not covering heap memory; that was wrong -- the comparison
-/// journals every write in the machine, wherever it lands. What is known is that
-/// the single compared call matched along all thirty of its instructions, so
-/// whatever went wrong was not in the writes of that call.
+/// Withdrawn twice before the fault was found, and the fault names a blind
+/// spot worth knowing: the comparison treats ES, BX, CX and DX as scratch,
+/// because compiled callers do -- but this helper's caller is the driver
+/// loader, which is assembly and reads them after the return. The original
+/// leaves ES on the buffer, BX on the pointer, DX on the boundary segment and
+/// CX counted to nothing, and until the port did the same the loader read a
+/// buffer segment that was never set and the game died before the title.
 ///
 /// Original: MAJIK+0x0056F (0810:056F), entered by near call, and pops its own
 /// ten bytes of arguments.
@@ -528,14 +521,31 @@ pub fn realign_buffer_abi(m: &mut dyn Machine) {
     let running = held.wrapping_add(step);
     let past_boundary = running & WITHIN_PARAGRAPH;
     m.write16(slot, held.wrapping_sub(past_boundary));
-
     let boundary = segment.wrapping_add(running / PARAGRAPH);
-    let base = (u32::from(boundary) << 4) & ADDRESSABLE;
-    for step in 0..u32::from(count) {
-        let byte = m.read8(base + u32::from(past_boundary) + step);
-        m.write8(base + step, byte);
+
+    if past_boundary != 0 {
+        let base = (u32::from(boundary) << 4) & ADDRESSABLE;
+        for byte in 0..u32::from(count) {
+            let moved = m.read8(base + u32::from(past_boundary) + byte);
+            m.write8(base + byte, moved);
+        }
     }
-    // The caller reads a result it never uses; the original still sets it.
+
+    // The caller is the driver loader, which is assembly rather than compiled
+    // code, so nothing says it treats the scratch registers as scratch. Leave
+    // every one exactly as the original leaves it: BX and ES from the pointer
+    // argument, DX the boundary segment, ES moved onto the boundary -- and CX
+    // counted down to nothing -- only when the copy ran.
+    let pointer = offset_slot.raw();
+    if past_boundary != 0 {
+        m.set_buffer(m.ref_at(((u32::from(boundary) << 4) & ADDRESSABLE) | 0));
+        m.set_reg(Reg::Bx, pointer as u16);
+        m.set_reg(Reg::Cx, 0);
+    } else {
+        m.set_buffer(offset_slot);
+        m.set_reg(Reg::Bx, pointer as u16);
+    }
+    m.set_reg(Reg::Dx, boundary);
     m.set_reg(Reg::Ax, 0);
 }
 

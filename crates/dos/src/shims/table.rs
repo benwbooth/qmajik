@@ -1869,4 +1869,13 @@ pub const PORTED: &[PortedFunction] = &[
         returns: Returns::Word,
         pops: 0,
     },
+    PortedFunction {
+        name: "realign_buffer",
+        image_offset: 0x0_056F,
+        far: false,
+        instruction_cost: 30,
+        run: turbo_c::realign_buffer_abi,
+        returns: Returns::Word,
+        pops: 10,
+    },
 ];
