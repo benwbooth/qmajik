@@ -120,13 +120,11 @@ fn hold(m: &mut dyn Machine, milliseconds: u16) {
     m.call_with(target, &[milliseconds]);
 }
 
-/// NOT INSTALLED, with its trill sibling: installing them multiplies the
-/// session's speaker writes by seventy thousand while the trill's own
-/// arguments stay sane and bounded -- trill(9000, 9500, 10, 35) and three
-/// smaller -- so the amplification is in how the hook interacts with the
-/// emulated delay underneath, not in these loops. The instrumented facts are
-/// in the withdrawal commit; the next attempt should count what the delay
-/// does under call_far rather than reason about it.
+/// Withdrawn once for an amplification that was never theirs: the driver's run
+/// budget counted a hooked call as one step where the original spent hundreds
+/// of thousands, so the title's music loop replayed its effect a million times
+/// between keys. The budget now counts instructions retired and the pair is
+/// exact -- in isolation and in session.
 ///
 /// Original: MAJIK+0x37EF8 (3E35:1CA8), entered by far call.
 ///

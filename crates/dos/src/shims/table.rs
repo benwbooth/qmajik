@@ -1905,4 +1905,22 @@ pub const PORTED: &[PortedFunction] = &[
         returns: Returns::Word,
         pops: 0,
     },
+    PortedFunction {
+        name: "play_sweep",
+        image_offset: 0x3_7EF8,
+        far: true,
+        instruction_cost: 60478,
+        run: speaker::play_sweep_abi,
+        returns: Returns::Word,
+        pops: 0,
+    },
+    PortedFunction {
+        name: "play_trill",
+        image_offset: 0x3_7F2E,
+        far: true,
+        instruction_cost: 238098,
+        run: speaker::play_trill_abi,
+        returns: Returns::Word,
+        pops: 0,
+    },
 ];

@@ -263,7 +263,15 @@ impl Machine {
 
     /// Run until the machine stops for some reason.
     pub fn run(&mut self, budget: u64) -> Stop {
-        for _ in 0..budget {
+        // Budgeted on instructions retired, not on steps taken. A step that
+        // fires a hook retires everything the port does -- nested calls, spins,
+        // the charged cost -- and counting it as one step let the driver run a
+        // ported call thousands of times in the space the original filled once.
+        // The title music was the proof: a busy-loop playing an effect per
+        // iteration replayed it a million times between keys, because each
+        // ported effect cost the budget a single step.
+        let until = self.instructions.saturating_add(budget);
+        while self.instructions < until {
             if let Some(stop) = self.step() {
                 return stop;
             }
