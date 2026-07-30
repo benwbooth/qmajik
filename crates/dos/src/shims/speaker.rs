@@ -109,3 +109,61 @@ pub fn play_warble_abi(m: &mut dyn Machine) {
     stop_sound(m);
     m.set_reg(Reg::Ax, 0);
 }
+
+/// The busy-wait the tone lengths come from, still emulated: calling it runs
+/// the original spin under the interpreter, which advances the clock at
+/// exactly the emulated rate.
+const DELAY: u32 = 0x3_EC82;
+
+fn hold(m: &mut dyn Machine, milliseconds: u16) {
+    let target = m.ref_at(m.image(DELAY));
+    m.call_with(target, &[milliseconds]);
+}
+
+/// NOT INSTALLED, with its trill sibling: installing them multiplies the
+/// session's speaker writes by seventy thousand while the trill's own
+/// arguments stay sane and bounded -- trill(9000, 9500, 10, 35) and three
+/// smaller -- so the amplification is in how the hook interacts with the
+/// emulated delay underneath, not in these loops. The instrumented facts are
+/// in the withdrawal commit; the next attempt should count what the delay
+/// does under call_far rather than reason about it.
+///
+/// Original: MAJIK+0x37EF8 (3E35:1CA8), entered by far call.
+///
+/// Sweep the speaker from one pitch toward another, holding each step, and
+/// fall silent at the end. The limit is exclusive and the comparison signed,
+/// so a step past the limit ends the sweep exactly as the original's does.
+pub fn play_sweep_abi(m: &mut dyn Machine) {
+    let mut pitch = m.arg16(0) as i16;
+    let limit = m.arg16(1) as i16;
+    let held = m.arg16(2);
+    let step = m.arg16(3) as i16;
+    while pitch < limit {
+        start_sound(m, u32::from(pitch as u16));
+        hold(m, held);
+        pitch = pitch.wrapping_add(step);
+    }
+    stop_sound(m);
+    m.set_reg(Reg::Ax, 0);
+}
+
+/// Original: MAJIK+0x37F2E (3E35:1CDE), entered by far call.
+///
+/// Alternate between two pitches so many times, holding each, then fall
+/// silent.
+pub fn play_trill_abi(m: &mut dyn Machine) {
+    let first = m.arg16(0);
+    let second = m.arg16(1);
+    let held = m.arg16(2);
+    let times = m.arg16(3) as i16;
+    let mut turn = 0i16;
+    while turn < times {
+        start_sound(m, u32::from(first));
+        hold(m, held);
+        start_sound(m, u32::from(second));
+        hold(m, held);
+        turn += 1;
+    }
+    stop_sound(m);
+    m.set_reg(Reg::Ax, 0);
+}
