@@ -500,6 +500,13 @@ impl Machine {
         const NEVER: u16 = 0xFFFF;
         const BUDGET: u64 = 2_000_000;
 
+        // Where the machine stood before the call, put back once the callee
+        // has returned. The sentinel the return is detected by is not a place,
+        // and leaving it in CS or IP hands the caller's next instruction to
+        // nowhere -- which is invisible when a far hook's own return pops both
+        // off the stack, and fatal the first time a near-hooked port dispatches
+        // through here and its emulated caller runs on with CS still 0xFFFF.
+
         let ss = self.cpu.seg[x86_seg::SS];
         let sp = self.cpu.gpr[x86_reg::SP].wrapping_sub(2);
         self.cpu.gpr[x86_reg::SP] = sp;
@@ -556,6 +563,9 @@ impl Machine {
     pub fn call_far(&mut self, segment: u16, offset: u16) {
         const NEVER: u16 = 0xFFFF;
         const BUDGET: u64 = 2_000_000;
+
+        // Put back once the callee has returned, as call_near does: the
+        // sentinel is a detection value, not a place the machine can stand.
 
         let ss = self.cpu.seg[x86_seg::SS];
         let sp = self.cpu.gpr[x86_reg::SP].wrapping_sub(4);

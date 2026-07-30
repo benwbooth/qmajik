@@ -23,13 +23,25 @@ const CLIP_BOTTOM: u32 = 0x8E;
 /// Non-zero disables clipping, so everything counts as visible.
 const CLIPPING_OFF: u32 = 0x92;
 
-/// Text settings, read by the two baseline helpers.
+/// Text settings: the writing direction, the justification along each axis,
+/// the character cell width, the font height, and how many characters the
+/// string being drawn has -- stored by the text vector's body (0A55:1393)
+/// and read back by the justification helpers.
+///
+/// Which byte is which axis is settled by who reads them: the mover at
+/// 0A55:14A8 hands its first helper the X coordinate and that helper reads
+/// 0x1382, and hands its second the Y coordinate and that one reads 0x1383.
 const TEXT_DIRECTION: u32 = 0x1381;
-const TEXT_VERTICAL_JUSTIFY: u32 = 0x1382;
-const TEXT_HORIZONTAL_JUSTIFY: u32 = 0x1383;
+const TEXT_JUSTIFY_X: u32 = 0x1382;
+const TEXT_JUSTIFY_Y: u32 = 0x1383;
 const CHARACTER_SIZE: u32 = 0x1384;
 const LINE_HEIGHT: u32 = 0x1386;
-const CHARACTER_HEIGHT: u32 = 0x138C;
+const TEXT_LENGTH: u32 = 0x138C;
+/// Non-zero when the stroked-font renderer will place the text itself, so
+/// the mover leaves that axis alone. Written as one word over both bytes:
+/// cleared at 0A55:13F9, set at 0A55:1423, alongside the stroked-font flag.
+const JUSTIFY_X_HANDLED: u32 = 0x138A;
+const JUSTIFY_Y_HANDLED: u32 = 0x138B;
 
 /// Current drawing colour.
 const DRAW_COLOUR: u32 = 0x9A;
@@ -78,9 +90,11 @@ const RECOGNISED_BLOCK: u32 = 0x1588;
 /// The byte a recognised block starts with.
 const BLOCK_MARK: u8 = b'+';
 
-/// Horizontal justification, as the original's comparisons spell it.
+/// Justification, as the original's comparisons spell it: nought is left
+/// along X and bottom along Y, one is centred on either axis, two is right
+/// along X and top along Y.
 const CENTRED: u8 = 1;
-const RIGHT_JUSTIFIED: u8 = 2;
+const TOP_JUSTIFIED: u8 = 2;
 
 /// Original: MAJIK+0x025AC (0A55:015C), entered by near call, 3 instructions,
 /// 872 times from 4 sites.
@@ -117,30 +131,37 @@ pub fn clip_point_visible_abi(m: &mut dyn Machine) {
 /// Original: MAJIK+0x0395B (0A55:150B), entered by near call, 14 instructions,
 /// 28 times from 1 site.
 ///
-/// Shift a text baseline vertically for the current justification, by
-/// subtracting from BX.
+/// Shift the text start back along X for the horizontal justification, by
+/// subtracting from BX -- which holds the X coordinate when the mover at
+/// 0A55:14A8 calls this.
 ///
-/// The height it works from depends on the writing direction: horizontal text
-/// uses the line height directly, vertical text uses the character height
-/// times the character size. Centred text then takes half that, less one.
-pub fn text_baseline_offset_abi(m: &mut dyn Machine) {
+/// The width it shifts by depends on the writing direction: horizontal text
+/// uses the string's own width -- its length times the character cell -- and
+/// vertical text the font height, which is the column's width on screen.
+/// Left-justified horizontal text starts where it was asked to; centred text
+/// moves back half the width less one, right-justified text the whole width.
+/// Vertical text skips the left-justified early exit, so it always moves.
+///
+/// (Previously named `text_baseline_offset`, with the axes read backwards;
+/// the text vector's body settles which coordinate this is handed.)
+pub fn justify_text_x_abi(m: &mut dyn Machine) {
     let base = m.data();
-    let mut height = m.read16(base + LINE_HEIGHT);
-    let vertical_justify = m.read8(base + TEXT_VERTICAL_JUSTIFY);
+    let mut width = m.read16(base + LINE_HEIGHT);
+    let justify = m.read8(base + TEXT_JUSTIFY_X);
 
     if m.read8(base + TEXT_DIRECTION) != 1 {
-        // Bottom-justified horizontal text sits on the baseline already.
-        if vertical_justify == 0 {
-            m.set_reg(Reg::Ax, height);
+        // Left-justified horizontal text starts where it was asked to.
+        if justify == 0 {
+            m.set_reg(Reg::Ax, width);
             return;
         }
-        height = u16::from(m.read8(base + CHARACTER_HEIGHT))
+        width = u16::from(m.read8(base + TEXT_LENGTH))
             .wrapping_mul(m.read16(base + CHARACTER_SIZE));
     }
-    let shift = if vertical_justify == 1 {
-        (height >> 1).wrapping_sub(1)
+    let shift = if justify == CENTRED {
+        (width >> 1).wrapping_sub(1)
     } else {
-        height
+        width
     };
     m.set_reg(Reg::Ax, shift);
     m.set_reg(Reg::Bx, m.reg(Reg::Bx).wrapping_sub(shift));
@@ -149,30 +170,34 @@ pub fn text_baseline_offset_abi(m: &mut dyn Machine) {
 /// Original: MAJIK+0x03982 (0A55:1532), entered by near call, 13 instructions,
 /// 28 times from 1 site.
 ///
-/// The same shift for horizontal justification.
+/// The same shift along Y, for the vertical justification -- the mover hands
+/// this one the Y coordinate in BX.
 ///
-/// The width comes from the writing direction exactly as the baseline helper's
-/// height does, but the justification is then applied whichever direction the
-/// text runs -- the two tests are sequential in the original, not nested. Only
-/// right-justified text is left alone, because the caller has already placed
-/// it; centred text moves back half the width and left-justified text all of
-/// it.
-pub fn text_horizontal_offset_abi(m: &mut dyn Machine) {
+/// The height comes from the writing direction the mirror of the X helper's
+/// width: horizontal text uses the font height, vertical text the string's
+/// length times the character cell. The justification is then applied
+/// whichever direction the text runs -- the two tests are sequential in the
+/// original, not nested. Only top-justified text is left alone, because the
+/// given Y is already its top; centred text moves up half the height and
+/// bottom-justified text all of it.
+///
+/// (Previously named `text_horizontal_offset`, with the axes read backwards.)
+pub fn justify_text_y_abi(m: &mut dyn Machine) {
     let base = m.data();
-    let mut width = m.read16(base + LINE_HEIGHT);
+    let mut height = m.read16(base + LINE_HEIGHT);
     if m.read8(base + TEXT_DIRECTION) == 1 {
-        width = u16::from(m.read8(base + CHARACTER_HEIGHT))
+        height = u16::from(m.read8(base + TEXT_LENGTH))
             .wrapping_mul(m.read16(base + CHARACTER_SIZE));
     }
 
-    if m.read8(base + TEXT_HORIZONTAL_JUSTIFY) == RIGHT_JUSTIFIED {
-        m.set_reg(Reg::Ax, width);
+    if m.read8(base + TEXT_JUSTIFY_Y) == TOP_JUSTIFIED {
+        m.set_reg(Reg::Ax, height);
         return;
     }
-    let shift = if m.read8(base + TEXT_HORIZONTAL_JUSTIFY) == CENTRED {
-        width >> 1
+    let shift = if m.read8(base + TEXT_JUSTIFY_Y) == CENTRED {
+        height >> 1
     } else {
-        width
+        height
     };
     m.set_reg(Reg::Ax, shift);
     m.set_reg(Reg::Bx, m.reg(Reg::Bx).wrapping_sub(shift));
@@ -798,40 +823,252 @@ pub fn read_key_and_echo_abi(m: &mut dyn Machine) {
 }
 
 /// The graphics driver's own segment, as a load-image block, and the internals
-/// this reaches. They are entered by near call, so they are addressed as
+/// this file reaches. They are entered by near call, so they are addressed as
 /// offsets within that block rather than as load-image offsets.
 const DRIVER_CODE: u32 = 0x2450;
 const OFFSET_BY_VIEWPORT: u16 = 0x15C;
 const POINT_IS_VISIBLE: u16 = 0x135D;
-const PUT_POINT: u16 = 0x00A3;
 /// The line clipper at MAJIK+0x035AC, and the cutting loop at MAJIK+0x03603
 /// it hands a line that straddles the clip rectangle.
 const CLIP_LINE: u16 = 0x115C;
 const CLIP_LOOP: u16 = 0x11B3;
+/// The text machinery: the text vector's body, the mover that justifies the
+/// start, the sender, the two per-axis justification helpers, and the stroked
+/// renderer's drawing and measuring entries.
+const DRAW_TEXT_BODY: u16 = 0x138D;
+const MOVE_TO_TEXT_ORIGIN: u16 = 0x14A8;
+const SEND_TEXT: u16 = 0x14DA;
+const JUSTIFY_TEXT_X: u16 = 0x150B;
+const JUSTIFY_TEXT_Y: u16 = 0x1532;
+const STROKED_TEXT: u16 = 0x1849;
+const MEASURE_STROKED_TEXT: u16 = 0x1693;
 
-/// Original: MAJIK+0x025A3 (0A55:0153), entered by near call, 7,369 times.
+/// The far pointer to the device driver the dispatcher chains to, written at
+/// install (0A55:01EE), kept in the driver's own data. The text internals
+/// call it directly with `lcall [0x70]`, and the operations they send.
+const CHAINED_DRIVER: u32 = 0x70;
+const MOVE_TO_OPERATION: u16 = 8;
+const DRAW_TEXT_OPERATION: u16 = 0x26;
+
+/// Non-zero when a stroked font is loaded (set at 0A55:141A, cleared at
+/// 0A55:13F4), which routes text through the software renderer.
+const STROKED_FONT: u32 = 0x99;
+/// The display kind the driver was installed for: nought for graphics. The
+/// text path sends strings to the device driver whenever it is non-zero.
+const DISPLAY_KIND: u32 = 0x7C;
+/// Written from AL at install (0A55:01F6). Its wider meaning is not
+/// established, but every recorded session installs it non-zero, and the
+/// measuring vector answers by itself only when it is set.
+const INSTALL_MODE: u32 = 0x6F;
+
+/// Send one operation to the device driver the dispatcher chains to, exactly
+/// as the driver's own internals do with `lcall [0x70]`: the operation in SI,
+/// DS already the driver's own segment, and every register left however the
+/// device driver leaves it.
+fn dispatch_chained(m: &mut dyn Machine, operation: u16) {
+    let target = m.read_ref(m.data() + CHAINED_DRIVER);
+    let own_data = m.ref_within(DRIVER_CODE, 0);
+    m.set_reg(Reg::Si, operation);
+    m.call_through(target, own_data);
+}
+
+/// Original: MAJIK+0x025A3 (0A55:0153), the point vector, entered by near
+/// call from the dispatcher, 7,369 times.
 ///
-/// Move a point into the viewport and plot it if it is still visible.
+/// Move a point into the viewport, and let the device driver see it only if
+/// it is still visible. The visibility test answers carry *set* for visible.
+/// A visible point is answered by returning, which the dispatcher follows by
+/// chaining the operation to the device driver -- the plot itself happens
+/// there. A clipped point leaves through the dispatcher's frame instead, so
+/// the driver is never shown it.
 ///
-/// The original does not call the plotting step -- it *jumps* to it, so that step's
-/// own `ret` returns to whoever called this. Here it is called and then returned
-/// from, which reaches the same registers and memory by a different route. That
-/// holds only while the plotting step ignores the stack it was entered on, and the
-/// 7,369 calls this gets are what makes the claim worth anything.
-///
-/// The visibility test answers in the carry flag, and answers *set* for visible --
-/// so the plot happens when carry is clear, which reads backwards until you know
-/// the test says "clipped" rather than "keep".
+/// This port's first shape near-called the shared exit (0A55:00A3) as if it
+/// were a plotting step. No recorded session takes the clipped branch, so
+/// every gate stayed green -- but taken, that call would have unwound the
+/// dispatcher's frame from the middle of a port and run garbage. Naming the
+/// exit for what it is came with the text vectors, and this now leaves the
+/// way the original does.
 pub fn plot_point_clipped_abi(m: &mut dyn Machine) {
+    /// Entry to the visible return, and to the clipped exit's `retf`.
+    const VISIBLE: u64 = 4;
+    const CLIPPED: u64 = 8;
+
     let step = |m: &mut dyn Machine, offset: u16| {
         let target = m.ref_within(DRIVER_CODE, offset);
         m.call_near_with(target, &[]);
     };
     step(m, OFFSET_BY_VIEWPORT);
     step(m, POINT_IS_VISIBLE);
-    if !m.flag(Flag::Carry) {
-        step(m, PUT_POINT);
+    if m.flag(Flag::Carry) {
+        m.set_cost(VISIBLE);
+    } else {
+        m.set_cost(CLIPPED);
+        m.exit_driver_frame();
     }
+}
+
+/// Original: MAJIK+0x025FB (0A55:01AB), the text vector, entered by near call
+/// from the dispatcher, 6 instructions.
+///
+/// Draw the string, then leave through the dispatcher's frame: the body has
+/// already sent the device driver everything it should see, and returning
+/// would hand the whole operation to it a second time.
+pub fn draw_text_vector_abi(m: &mut dyn Machine) {
+    /// The call, the jump to the shared exit, and the exit's own four.
+    const COST: u64 = 6;
+    let body = m.ref_within(DRIVER_CODE, DRAW_TEXT_BODY);
+    m.call_near_with(body, &[]);
+    m.set_cost(COST);
+    m.exit_driver_frame();
+}
+
+/// Original: MAJIK+0x02601 (0A55:01B1), the text-measuring vector, entered by
+/// near call from the dispatcher, 5 to 13 instructions by path.
+///
+/// Answer how big a string of CX characters would draw. With a stroked font
+/// loaded the software renderer is asked. Otherwise, when the install flag is
+/// set, the answer is the default font's arithmetic: the width -- length times
+/// character cell -- in BX and AX, with the `mul`'s high word left in DX as
+/// the original leaves it, and the font height in CX. Either answer leaves
+/// through the dispatcher's frame. With neither flag set the vector returns
+/// instead, which hands the operation to the device driver.
+pub fn measure_text_vector_abi(m: &mut dyn Machine) {
+    /// Entry to each path's last instruction.
+    const ASK_RENDERER: u64 = 8;
+    const ANSWER_LOCALLY: u64 = 13;
+    const HAND_ON: u64 = 5;
+
+    let base = m.data();
+    if m.read8(base + STROKED_FONT) != 0 {
+        let measure = m.ref_within(DRIVER_CODE, MEASURE_STROKED_TEXT);
+        m.call_near_with(measure, &[]);
+        m.set_cost(ASK_RENDERER);
+        return m.exit_driver_frame();
+    }
+    if m.read8(base + INSTALL_MODE) != 0 {
+        let width = u32::from(m.reg(Reg::Cx)) * u32::from(m.read16(base + CHARACTER_SIZE));
+        m.set_reg(Reg::Ax, width as u16);
+        // The original's `mul` leaves the product's high word here.
+        m.set_reg(Reg::Dx, (width >> 16) as u16);
+        m.set_reg(Reg::Bx, width as u16);
+        let height = m.read16(base + LINE_HEIGHT);
+        m.set_reg(Reg::Cx, height);
+        m.set_cost(ANSWER_LOCALLY);
+        return m.exit_driver_frame();
+    }
+    m.set_cost(HAND_ON);
+}
+
+/// Original: MAJIK+0x037DD (0A55:138D), the text vector's body, entered by
+/// near call, 3 or 10 instructions.
+///
+/// Draw a string at the current position: remember how long it is, move the
+/// device driver to where it should start, and send it. The string arrives in
+/// the driver's buffer pair with its length in CL, and is put back for the
+/// sender after the mover has been over the registers -- the original saves
+/// and restores the pair around that call.
+///
+/// An empty string does nothing at all, not even store its length.
+pub fn draw_text_at_position_abi(m: &mut dyn Machine) {
+    /// Entry to the empty-string return, and the whole body.
+    const EMPTY: u64 = 3;
+    const FULL: u64 = 10;
+
+    let length = m.reg(Reg::Cx) & 0x00FF;
+    m.set_reg(Reg::Cx, length);
+    if length == 0 {
+        return m.set_cost(EMPTY);
+    }
+    let base = m.data();
+    m.write8(base + TEXT_LENGTH, length as u8);
+
+    let text = m.buffer();
+    let mover = m.ref_within(DRIVER_CODE, MOVE_TO_TEXT_ORIGIN);
+    m.call_near_with(mover, &[]);
+    m.set_buffer(text);
+    let sender = m.ref_within(DRIVER_CODE, SEND_TEXT);
+    m.call_near_with(sender, &[]);
+    m.set_cost(FULL);
+}
+
+/// Original: MAJIK+0x038F8 (0A55:14A8), entered by near call, 17 to 19
+/// instructions by path.
+///
+/// Move the device driver to where the text will start: shift each axis of
+/// the current position for the justification in force -- unless the
+/// stroked-font renderer has claimed that axis -- store the shifted point
+/// back, and send the driver there.
+pub fn move_to_text_origin_abi(m: &mut dyn Machine) {
+    /// Entry to exit with neither shift taken; each taken shift is one more
+    /// `call`.
+    const STRAIGHT_THROUGH: u64 = 17;
+    let base = m.data();
+    let mut cost = STRAIGHT_THROUGH;
+
+    // The helpers take their coordinate in BX and shift it in place.
+    let x = m.read16(base + CURRENT_POSITION_X);
+    let y = m.read16(base + CURRENT_POSITION_Y);
+    m.set_reg(Reg::Bx, x);
+    if m.read8(base + JUSTIFY_X_HANDLED) == 0 {
+        let shift = m.ref_within(DRIVER_CODE, JUSTIFY_TEXT_X);
+        m.call_near_with(shift, &[]);
+        cost += 1;
+    }
+    let x = m.reg(Reg::Bx);
+    m.set_reg(Reg::Bx, y);
+    if m.read8(base + JUSTIFY_Y_HANDLED) == 0 {
+        let shift = m.ref_within(DRIVER_CODE, JUSTIFY_TEXT_Y);
+        m.call_near_with(shift, &[]);
+        cost += 1;
+    }
+    let y = m.reg(Reg::Bx);
+
+    m.write16(base + CURRENT_POSITION_X, x);
+    m.write16(base + CURRENT_POSITION_Y, y);
+    m.set_reg(Reg::Ax, x);
+    m.set_reg(Reg::Bx, y);
+    dispatch_chained(m, MOVE_TO_OPERATION);
+    m.set_cost(cost);
+}
+
+/// Original: MAJIK+0x0392A (0A55:14DA), entered by near call, 6 to 15
+/// instructions by path.
+///
+/// Send the string to whatever draws text. For the default font it goes to
+/// the device driver, its length in CX and both justifications in one word in
+/// AX -- unless justification moved the start off the left edge, in which
+/// case it goes nowhere: the driver is not shown a negative start. A stroked
+/// font goes to the software renderer instead, except when the display kind
+/// says the driver draws all text. The original *jumps* into that renderer,
+/// whose own return ends the call; calling it reaches the same registers and
+/// memory.
+pub fn send_text_to_driver_abi(m: &mut dyn Machine) {
+    let base = m.data();
+    let mut cost = 2; // the handled test and its branch
+    if m.read8(base + JUSTIFY_X_HANDLED) == 0 {
+        let x = m.read16(base + CURRENT_POSITION_X);
+        m.set_reg(Reg::Ax, x);
+        cost += 3; // the load, the sign test and its branch
+        if signed(x) < 0 {
+            return m.set_cost(cost + 1); // the return
+        }
+    }
+    let length = u16::from(m.read8(base + TEXT_LENGTH));
+    m.set_reg(Reg::Cx, length);
+    // The Y justification rides in the high byte of the same word.
+    let justification = m.read16(base + TEXT_JUSTIFY_X);
+    m.set_reg(Reg::Ax, justification);
+    cost += 5; // two loads, the widening, the display test and its branch
+    if m.read8(base + DISPLAY_KIND) == 0 {
+        cost += 2; // the stroked test and its branch
+        if m.read8(base + STROKED_FONT) != 0 {
+            let renderer = m.ref_within(DRIVER_CODE, STROKED_TEXT);
+            m.call_near_with(renderer, &[]);
+            return m.set_cost(cost + 1); // the jump
+        }
+    }
+    dispatch_chained(m, DRAW_TEXT_OPERATION);
+    m.set_cost(cost + 3); // the operation load, the dispatch and the return
 }
 
 /// What the line clipper left behind, at driver data 0x83: set going in,

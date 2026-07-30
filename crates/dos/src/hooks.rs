@@ -158,6 +158,9 @@ struct PortView<'a> {
     /// Whether the original was entered by a far call, which decides where its
     /// stack arguments start.
     far: bool,
+    /// Set when the port asked to leave through the graphics dispatcher's
+    /// frame rather than by returning.
+    frame_exit: bool,
 }
 
 impl PortMachine for PortView<'_> {
@@ -327,6 +330,9 @@ impl PortMachine for PortView<'_> {
     fn set_cost(&mut self, instructions: u64) {
         self.machine.last_port_cost = Some(instructions);
     }
+    fn exit_driver_frame(&mut self) {
+        self.frame_exit = true;
+    }
     fn buffer(&self) -> Ref {
         pack_ref(self.machine.cpu.seg[0], self.machine.cpu.gpr[3])
     }
@@ -491,20 +497,27 @@ impl Machine {
             machine: self,
             far,
             waiting: false,
+            frame_exit: false,
         };
         (hook.function.run)(&mut view);
         let waiting = view.waiting;
+        let frame_exit = view.frame_exit;
         if !waiting {
-            if !far {
-                // A near return cannot change CS, but a port that made a far
-                // call through the machine has the sentinel segment sitting
-                // there -- call_far ends with CS:IP at the never-executed
-                // address its detection watches for. A far return pops CS off
-                // the stack anyway; a near one has to put the entry value back.
-                self.cpu.seg[1] = entry_cs;
+            if frame_exit {
+                self.return_through_driver_frame();
+            } else {
+                if !far {
+                    // A near return cannot change CS, but a port that made a
+                    // far call through the machine has the sentinel segment
+                    // sitting there -- call_far ends with CS:IP at the
+                    // never-executed address its detection watches for. A far
+                    // return pops CS off the stack anyway; a near one has to
+                    // put the entry value back.
+                    self.cpu.seg[1] = entry_cs;
+                }
+                self.return_from_call(far);
+                self.cpu.gpr[4] = self.cpu.gpr[4].wrapping_add(hook.function.pops);
             }
-            self.return_from_call(far);
-            self.cpu.gpr[4] = self.cpu.gpr[4].wrapping_add(hook.function.pops);
         }
         waiting
     }
@@ -558,6 +571,23 @@ impl Machine {
         }
     }
 
+    /// Unwind the graphics dispatcher's frame as the driver's shared exit
+    /// (0A55:00A3) does: discard the near return address, restore SI and DS,
+    /// and return far to whoever called the dispatcher.
+    ///
+    /// The original spells the discard as a `pop si` immediately overwritten
+    /// by the next one, so SI ends up holding what the dispatcher saved --
+    /// which is the operation number the far caller loaded.
+    fn return_through_driver_frame(&mut self) {
+        let ss = self.cpu.seg[2];
+        let sp = self.cpu.gpr[4];
+        self.cpu.gpr[6] = self.mem.read16(x86::linear(ss, sp.wrapping_add(2)));
+        self.cpu.seg[3] = self.mem.read16(x86::linear(ss, sp.wrapping_add(4)));
+        self.cpu.ip = self.mem.read16(x86::linear(ss, sp.wrapping_add(6)));
+        self.cpu.seg[1] = self.mem.read16(x86::linear(ss, sp.wrapping_add(8)));
+        self.cpu.gpr[4] = sp.wrapping_add(10);
+    }
+
     /// Pop the return address a call stacked, as the original's RET would.
     fn return_from_call(&mut self, far: bool) {
         let ss = self.cpu.seg[2];
@@ -579,6 +609,7 @@ impl Machine {
         &mut self,
         far: bool,
         pops: u16,
+        frame_exit: bool,
         budget: u64,
         executed: &mut Vec<u32>,
     ) -> Ran {
@@ -594,6 +625,18 @@ impl Machine {
         // that leaves them to the caller, and watching for the wrong height
         // means never seeing the return at all.
         let settled_sp = sp.wrapping_add(if far { 4 } else { 2 }).wrapping_add(pops);
+        // A driver vector may leave through the dispatcher's frame instead of
+        // returning to it: past the near return address and the dispatcher's
+        // saved SI and DS sits the far return it unwinds to. Watched as a
+        // second exit, because which way such a vector leaves depends on the
+        // data it finds.
+        let frame_return = frame_exit.then(|| {
+            (
+                self.mem.read16(x86::linear(ss, sp.wrapping_add(6))),
+                self.mem.read16(x86::linear(ss, sp.wrapping_add(8))),
+                sp.wrapping_add(10),
+            )
+        });
 
         let image = x86::linear(IMAGE_SEGMENT, 0);
         for _ in 0..budget {
@@ -611,6 +654,11 @@ impl Machine {
                 && self.cpu.gpr[4] == settled_sp
             {
                 return Ran::Returned;
+            }
+            if let Some((ip, cs, settled)) = frame_return {
+                if self.cpu.ip == ip && self.cpu.seg[1] == cs && self.cpu.gpr[4] == settled {
+                    return Ran::Returned;
+                }
             }
         }
         Ran::Overran
@@ -675,6 +723,7 @@ impl Machine {
         let ran = self.run_original_to_return(
             hook.function.far,
             hook.function.pops,
+            crate::shims::DRIVER_FRAME_EXITS.contains(&hook.function.image_offset),
             4_000_000,
             &mut executed,
         );

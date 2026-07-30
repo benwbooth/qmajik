@@ -293,6 +293,25 @@ pub trait Machine {
     /// order and come off afterwards.
     fn call_near_with(&mut self, target: Ref, arguments: &[u16]) -> u16;
 
+    /// Leave through the graphics dispatcher's frame instead of this call's
+    /// own return address.
+    ///
+    /// The dispatcher at the head of the driver's code block reaches every
+    /// operation vector by near call, with the caller's SI and DS saved
+    /// beneath the return address and the far return beneath those. A vector
+    /// that returns is handing the operation on -- the dispatcher's tail
+    /// forwards it to the chained device driver -- while one that has finished
+    /// the operation leaves through the shared exit (0A55:00A3), which
+    /// discards the near return address, restores SI and DS, and returns far
+    /// to the wrapper that called the dispatcher. A port says the same thing
+    /// by calling this before returning, and the machine performs that
+    /// unwinding in place of the ordinary return.
+    ///
+    /// Only meaningful for a function listed in `DRIVER_FRAME_EXITS`: the
+    /// shadow check has to know to watch for the far exit as well as the
+    /// near return, and the list is what tells it.
+    fn exit_driver_frame(&mut self);
+
     /// Somewhere to build a temporary, valid until the port returns.
     ///
     /// The originals build these on their own stack, below the frame, where the

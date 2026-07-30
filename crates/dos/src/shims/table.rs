@@ -110,6 +110,17 @@ pub const SEED_RANDOM_IMAGE: u32 = 0x3_EFF6;
 /// lockstep and drift gates carry their verification.
 pub const NEVER_RETURNS: &[u32] = &[0x0_41E1];
 
+/// The driver vectors that may leave through the dispatcher's frame -- the
+/// shared exit at 0A55:00A3 -- instead of returning to it.
+///
+/// The dispatcher reaches every vector by near call and forwards the
+/// operation to the chained device driver when the vector returns; a vector
+/// that has finished the operation exits far instead, and which way it
+/// leaves can depend on the data it finds. A port on this list says which
+/// way each call left with `exit_driver_frame`, and the shadow check watches
+/// both exits rather than waiting forever for a return that never comes.
+pub const DRIVER_FRAME_EXITS: &[u32] = &[0x0_25A3, 0x0_25FB, 0x0_2601];
+
 pub const PORTED: &[PortedFunction] = &[
     PortedFunction {
         name: "long_multiply",
@@ -150,20 +161,20 @@ pub const PORTED: &[PortedFunction] = &[
         pops: 0,
     },
     PortedFunction {
-        name: "text_baseline_offset",
+        name: "justify_text_x",
         image_offset: 0x0_395B,
         far: false,
         instruction_cost: 6,
-        run: bgi::text_baseline_offset_abi,
+        run: bgi::justify_text_x_abi,
         returns: Returns::Regs(&[Reg::Ax, Reg::Bx]),
         pops: 0,
     },
     PortedFunction {
-        name: "text_horizontal_offset",
+        name: "justify_text_y",
         image_offset: 0x0_3982,
         far: false,
         instruction_cost: 6,
-        run: bgi::text_horizontal_offset_abi,
+        run: bgi::justify_text_y_abi,
         returns: Returns::Regs(&[Reg::Ax, Reg::Bx]),
         pops: 0,
     },
@@ -2166,6 +2177,54 @@ pub const PORTED: &[PortedFunction] = &[
         instruction_cost: 100,
         run: bgi::draw_clipped_line_abi,
         returns: Returns::Regs(&[Reg::Ax, Reg::Bx, Reg::Cx, Reg::Dx]),
+        pops: 0,
+    },
+    PortedFunction {
+        name: "draw_text_vector",
+        image_offset: 0x0_25FB,
+        far: false,
+        instruction_cost: 6,
+        run: bgi::draw_text_vector_abi,
+        returns: Returns::Regs(&[]),
+        pops: 0,
+    },
+    PortedFunction {
+        name: "measure_text_vector",
+        image_offset: 0x0_2601,
+        far: false,
+        // The local-answer path; the others declare their own with set_cost.
+        instruction_cost: 13,
+        run: bgi::measure_text_vector_abi,
+        returns: Returns::Regs(&[Reg::Ax, Reg::Bx, Reg::Cx, Reg::Dx]),
+        pops: 0,
+    },
+    PortedFunction {
+        name: "draw_text_at_position",
+        image_offset: 0x0_37DD,
+        far: false,
+        instruction_cost: 10,
+        run: bgi::draw_text_at_position_abi,
+        returns: Returns::Regs(&[Reg::Cx]),
+        pops: 0,
+    },
+    PortedFunction {
+        name: "move_to_text_origin",
+        image_offset: 0x0_38F8,
+        far: false,
+        // With both justification shifts taken; set_cost declares each path.
+        instruction_cost: 19,
+        run: bgi::move_to_text_origin_abi,
+        returns: Returns::Regs(&[Reg::Ax, Reg::Bx]),
+        pops: 0,
+    },
+    PortedFunction {
+        name: "send_text_to_driver",
+        image_offset: 0x0_392A,
+        far: false,
+        // The default-font dispatch path; set_cost declares each path.
+        instruction_cost: 15,
+        run: bgi::send_text_to_driver_abi,
+        returns: Returns::Regs(&[Reg::Ax, Reg::Cx]),
         pops: 0,
     },
 ];
