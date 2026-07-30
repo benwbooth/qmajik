@@ -2247,4 +2247,15 @@ pub const PORTED: &[PortedFunction] = &[
         // frame stays live for the rest of the session.
         pops: (-4i16) as u16,
     },
+    PortedFunction {
+        name: "load_glyph_pictures",
+        image_offset: 0x3_83D6,
+        far: true,
+        // Data-dependent over the file's contents; every path declares its
+        // exact price with set_cost.
+        instruction_cost: 54,
+        run: glyph::load_glyph_pictures_abi,
+        returns: Returns::Word,
+        pops: 0,
+    },
 ];

@@ -198,3 +198,80 @@ pub fn centred_roll_abi(m: &mut dyn Machine) {
 /// smaller inside it is separately hookable -- the spin is inline code, not a
 /// callee.
 pub const PLAYER_TURN: u32 = 0x0_5E06;
+
+/// WITHDRAWN without writing the port -- measured first, and the measurements
+/// put it in [`PLAYER_TURN`]'s class one frame up. `--example probe4747`
+/// reproduces every number below.
+///
+/// Original: MAJIK+0x4747 (0C2D:0577), entered by far call from 2 sites, 358
+/// instructions. The phase turn loop: it walks the record list at 4867:013F
+/// and, for every record whose phase word (+0x24) equals the argument, rolls
+/// two d10s for hit-point and second-stat regeneration (clamped to the
+/// maxima, with a panel redraw when the record is the player's), runs the
+/// record's tag-0x3FE effects and then its tag-0x414 effects through the
+/// handler table at 54B5:16D1, lets the record act -- [`PLAYER_TURN`] for the
+/// player, the creature turn at MAJIK+0x55F9 for anything else, or the
+/// quarry handler when state bit 4 is set -- redraws the hit-point line when
+/// the player's total moved, and banks pace back into the phase word. After
+/// every processed record the walk restarts from the list head, because
+/// processing can unlink records.
+///
+/// Measured over the golden session, ports installed, seed pinned -- the
+/// lockstep reference machine's exact configuration:
+///
+/// - 19 entries, processing 257 records over 275 head restarts and 5,257
+///   plain advances; self weight 97,119 instructions.
+/// - 191 dispatches through the 54B5:16D1 handler table, 106 creature turns,
+///   and 3 calls into [`PLAYER_TURN`] -- every entry of the input pump in the
+///   session happens *inside this function's own body*.
+/// - The machine blocked for a keystroke 26 times while this function was on
+///   the stack, across 2 of the 19 entries, and the driver's per-step
+///   instruction budget ran out inside it on 16 steps.
+///
+/// A port reaching the pump through `call_with` is abandoned the moment the
+/// pump blocks -- `call_far` returns early on WaitingForKey with the callee
+/// still on the machine's stack -- and a port cannot block in its own body
+/// either: re-entry runs the whole loop again, re-rolling every regeneration
+/// die before the key is even looked at. Zero-drift lockstep is unreachable
+/// by construction for the entries that contain the player's turn, which are
+/// also the entries the function exists for. It stays emulated until a port
+/// can suspend and resume.
+pub const PHASE_TURN_LOOP: u32 = 0x0_4747;
+
+/// WITHDRAWN without writing the port -- measured first, and the measurements
+/// put it in [`PLAYER_TURN`]'s class. `--example probe1c04e` reproduces every
+/// number below.
+///
+/// Original: MAJIK+0x1C04E (23CC:048E), entered by far call from 5 sites,
+/// 4,444 walked instructions. The target picker: it answers the record's own
+/// square through its two out-parameters, prompts "arrows to pick, Enter to
+/// select or <esc>" (5469:0088), and then blinks a cursor over the picked
+/// square -- draw, counted delay loops over 59A4:[0010] and 59A4:[0012],
+/// redraw -- while polling `read_bios_key(1)` at +0x1C23B until a key is
+/// waiting, reads it at +0x1C248 and dispatches it through the key table at
+/// 23CC:06BF (arrows move the pick, Enter and escape leave). The chosen
+/// action's cases run on through two more of its own read_key prompts
+/// (+0x1D81B, a y/n; +0x1DD43, an i/a/escape) and seven dispatches into the
+/// 54B5:16D1 handler table, so one call can consume several keys with
+/// drawing between them.
+///
+/// Measured over the golden session, ports installed, seed pinned -- the
+/// lockstep reference machine's exact configuration:
+///
+/// - 3 entries, 3 returns; each read one key (the dismissing escape) at the
+///   pick dispatcher; the two inner prompts went unexercised.
+/// - The machine never blocked for a key inside it -- the read is guarded by
+///   the poll -- but on 3 steps, one per entry, the driver's per-step
+///   instruction budget ran out mid-spin inside the blink loop, and the key
+///   was seen only on the following step.
+///
+/// The spin is the pump problem without the block: how many blink cycles run
+/// -- and so where the clock stands when the key is finally read -- is set by
+/// when the driver pushes the next key, which a port cannot observe from
+/// inside one call. A port that returned and was re-entered would redraw the
+/// prompt and re-run the pace of the whole entry sequence, and one that
+/// charged a constant would put the clock wherever the constant said rather
+/// than at the budget boundary the original stops on. Zero-drift lockstep is
+/// unreachable by construction; it stays emulated until a port can suspend
+/// and resume.
+pub const TARGET_PICKER: u32 = 0x1_C04E;

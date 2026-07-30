@@ -301,3 +301,250 @@ pub fn draw_glyph_layers_abi(m: &mut dyn Machine) {
     }
     m.set_reg(Reg::Ax, 0);
 }
+
+/// Loading the glyph table: the file it comes from and the routines that read
+/// it, each by load-image offset (with its true seg:off split where the callee
+/// is still emulated).
+///
+/// The name is assembled in a static buffer (571F:0006): a `"%s"` format over
+/// a prefix the display setup filled in earlier, then the literal `"pic"`.
+const NAME_BUFFER: u32 = 0x4_F0F6;
+/// `"%s"` (59A4:0A11).
+const NAME_FORMAT: u32 = 0x5_2351;
+/// The display prefix (59A4:0134), written before this runs.
+const NAME_PREFIX: u32 = 0x5_1A74;
+/// `"pic"` (59A4:0D34).
+const NAME_SUFFIX: u32 = 0x5_2674;
+/// `" is unavailable"` (59A4:0D38), appended to the name when it will not open.
+const UNAVAILABLE: u32 = 0x5_2678;
+/// `"no memory - see p. 37 of Guide."` (59A4:0D48).
+const NO_MEMORY: u32 = 0x5_2688;
+/// How many kinds the file holds a row of layers for.
+const SHAPE_KINDS: u16 = 0x46;
+
+/// `sprintf` (475A:0043) and `strcat` (23CC:14CA), both ported.
+const FORMAT_INTO_STRING: u32 = 0x3_F4E3;
+const CONCATENATE: u32 = 0x1_D08A;
+/// `read` (4564:0008) and `malloc` (4449:022D), both ported.
+const READ: u32 = 0x3_D548;
+const HEAP_ALLOCATE: u32 = 0x3_C5BD;
+/// `open` at 44CD:0050 and `close` at 4555:0003, still emulated, so each is
+/// entered at its true segment split.
+const OPEN_BLOCK: u32 = 0x3_CBD0;
+const OPEN_OFFSET: u16 = 0x0050;
+const CLOSE_BLOCK: u32 = 0x3_D450;
+const CLOSE_OFFSET: u16 = 0x0003;
+/// `open`'s arguments, as Turbo C spells them: O_RDWR|O_CREAT|O_BINARY, and
+/// S_IREAD|S_IWRITE.
+const OPEN_READ_WRITE_BINARY: u16 = 0x8104;
+const OPEN_PERMISSIONS: u16 = 0x0180;
+/// The handle `open` answers when it fails.
+const OPEN_FAILED: u16 = 0xFFFF;
+
+/// The failure path's helpers: the graphics reset at 0810:17EC, text at a
+/// position (ported, 0810:20D0), a keystroke (ported, 0C2D:3114), the two
+/// shutdown calls at 0810:0FF9 and 0810:0FCB, console output at 45DC:0007,
+/// and `exit` at 4440:0016.
+const RESET_TEXT_SETTINGS_BLOCK: u32 = 0x0_0000;
+const RESET_TEXT_SETTINGS_OFFSET: u16 = 0x17EC;
+const DRAW_TEXT_AT: u32 = 0x0_20D0;
+const READ_KEY: u32 = 0x0_72E4;
+const SHUTDOWN_BLOCK: u32 = 0x0_0000;
+const SHUTDOWN_FIRST_OFFSET: u16 = 0x0FF9;
+const SHUTDOWN_SECOND_OFFSET: u16 = 0x0FCB;
+const CONSOLE_WRITE_BLOCK: u32 = 0x3_DCC0;
+const CONSOLE_WRITE_OFFSET: u16 = 0x0007;
+const EXIT_BLOCK: u32 = 0x3_C300;
+const EXIT_OFFSET: u16 = 0x0016;
+
+/// A pointer as the two words an argument list carries it in.
+fn far_words(pointer: crate::shims::machine::Ref) -> [u16; 2] {
+    let raw = pointer.raw();
+    [raw as u16, (raw >> 16) as u16]
+}
+
+/// Read one word of the file into a slot of the scratch frame.
+fn read_word(m: &mut dyn Machine, handle: u16, into: crate::shims::machine::Ref) -> u16 {
+    let target = m.ref_at(m.image(READ));
+    let words = far_words(into);
+    m.call_with(target, &[handle, words[0], words[1], 2])
+}
+
+/// Original: MAJIK+0x383D6 (3E35:2186), entered by far call, 210 instructions,
+/// from 1 site.
+///
+/// Load the glyph layer table from the "pic" file.
+///
+/// The file is a row of up to seventy kinds, each up to three layers: a size
+/// word, then -- unless the size is nought -- a width, a height, and that many
+/// bytes of bitmap into a fresh allocation. With the detail setting off only
+/// the first layer of each kind is in the file, and reading nothing where a
+/// size should be ends the whole load mid-table, leaving the rest as it was.
+///
+/// A missing file appends " is unavailable" to the name, shows it, waits for a
+/// key and exits; an allocation that fails prints the manual reference and
+/// exits. Neither path returns.
+pub fn load_glyph_pictures_abi(m: &mut dyn Machine) {
+    let name = m.ref_at(m.image(NAME_BUFFER));
+    let name_words = far_words(name);
+
+    let target = m.ref_at(m.image(FORMAT_INTO_STRING));
+    let format = far_words(m.ref_at(m.image(NAME_FORMAT)));
+    let prefix = far_words(m.ref_at(m.image(NAME_PREFIX)));
+    m.call_with(
+        target,
+        &[
+            name_words[0],
+            name_words[1],
+            format[0],
+            format[1],
+            prefix[0],
+            prefix[1],
+        ],
+    );
+
+    let target = m.ref_at(m.image(CONCATENATE));
+    let suffix = far_words(m.ref_at(m.image(NAME_SUFFIX)));
+    m.call_with(
+        target,
+        &[name_words[0], name_words[1], suffix[0], suffix[1]],
+    );
+
+    let target = m.ref_within(OPEN_BLOCK, OPEN_OFFSET);
+    let handle = m.call_with(
+        target,
+        &[
+            name_words[0],
+            name_words[1],
+            OPEN_READ_WRITE_BINARY,
+            OPEN_PERMISSIONS,
+        ],
+    );
+    // Forty-two instructions from entry through the test on the handle.
+    let mut cost: u64 = 42;
+
+    if handle == OPEN_FAILED {
+        let target = m.ref_within(RESET_TEXT_SETTINGS_BLOCK, RESET_TEXT_SETTINGS_OFFSET);
+        m.call_with(target, &[0, 0, 0]);
+        let target = m.ref_at(m.image(CONCATENATE));
+        let complaint = far_words(m.ref_at(m.image(UNAVAILABLE)));
+        m.call_with(
+            target,
+            &[name_words[0], name_words[1], complaint[0], complaint[1]],
+        );
+        let target = m.ref_at(m.image(DRAW_TEXT_AT));
+        m.call_with(target, &[1, 1, name_words[0], name_words[1]]);
+        let target = m.ref_at(m.image(READ_KEY));
+        m.call_with(target, &[]);
+        let target = m.ref_within(SHUTDOWN_BLOCK, SHUTDOWN_FIRST_OFFSET);
+        m.call_with(target, &[]);
+        let target = m.ref_within(SHUTDOWN_BLOCK, SHUTDOWN_SECOND_OFFSET);
+        m.call_with(target, &[]);
+        // Thirty instructions through this path to `exit`, which never
+        // returns; the price is declared for form's sake.
+        m.set_cost(cost + 30);
+        let target = m.ref_within(EXIT_BLOCK, EXIT_OFFSET);
+        m.call_with(target, &[0]);
+        return;
+    }
+    // Clearing the kind counter and jumping to its test.
+    cost += 2;
+
+    // The three words of each entry land in the original's stack frame; the
+    // scratch stands in for it, and like the frame it keeps stale bytes
+    // between reads.
+    let frame = m.scratch(6);
+    let size_slot = frame;
+    let width_slot = m.ref_plus(frame, 2);
+    let height_slot = m.ref_plus(frame, 4);
+
+    let mut finished = false;
+    let mut kind: u16 = 0;
+    'kinds: while !finished {
+        // The kind test: two instructions when the table is full, five
+        // through to the layer test when another kind remains.
+        if kind >= SHAPE_KINDS {
+            cost += 2;
+            break;
+        }
+        cost += 5;
+        let mut layer: u16 = 0;
+        loop {
+            // The layer test: three instructions into the body, or two and
+            // the kind step when the layers are done.
+            if layer >= LAYERS {
+                cost += 3;
+                kind += 1;
+                continue 'kinds;
+            }
+            cost += 3;
+
+            let entry = m.image(LAYER_TABLE)
+                + u32::from(kind) * KIND_BYTES
+                + u32::from(layer) * LAYER_BYTES;
+
+            // Ten instructions through the size read and its test; reading
+            // nothing is the end of the file and one jump reaches the close.
+            let got = read_word(m, handle, size_slot);
+            cost += 10;
+            if got == 0 {
+                cost += 1;
+                finished = true;
+                break;
+            }
+            // Fourteen through storing the size and testing it; a bare jump
+            // when nought, the full read otherwise.
+            let size = m.read16(m.bytes_of(size_slot));
+            m.write16(entry, size);
+            cost += 14;
+            if size == 0 {
+                cost += 1;
+            } else {
+                read_word(m, handle, width_slot);
+                let width = m.read16(m.bytes_of(width_slot));
+                m.write16(entry + LAYER_WIDTH, width);
+                read_word(m, handle, height_slot);
+                let height = m.read16(m.bytes_of(height_slot));
+                m.write16(entry + LAYER_HEIGHT, height);
+
+                let target = m.ref_at(m.image(HEAP_ALLOCATE));
+                let low = m.call_with(target, &[size, 0]);
+                let high = m.reg(Reg::Dx);
+                let bits = m.ref_in(Reg::Dx, Reg::Ax);
+                m.write_ref(entry + LAYER_BITS, bits);
+                if low | high == 0 {
+                    let target = m.ref_within(CONSOLE_WRITE_BLOCK, CONSOLE_WRITE_OFFSET);
+                    let message = far_words(m.ref_at(m.image(NO_MEMORY)));
+                    m.call_with(target, &[message[0], message[1]]);
+                    // Nine instructions from the failed test to `exit`.
+                    m.set_cost(cost + 63 + 9);
+                    let target = m.ref_within(EXIT_BLOCK, EXIT_OFFSET);
+                    m.call_with(target, &[1]);
+                    return;
+                }
+                let bits_words = far_words(bits);
+                let target = m.ref_at(m.image(READ));
+                m.call_with(target, &[handle, bits_words[0], bits_words[1], size]);
+                // Sixty-three instructions through the two reads, the
+                // allocation and its test, fourteen more through the bitmap
+                // read.
+                cost += 63 + 14;
+            }
+            // The layer step: three instructions either way, to the next
+            // layer or -- with the detail setting off -- the next kind.
+            cost += 3;
+            if m.read16(m.image(DETAIL)) == 0 {
+                kind += 1;
+                continue 'kinds;
+            }
+            layer += 1;
+        }
+    }
+
+    // The close and the shared exit: ten instructions.
+    let target = m.ref_within(CLOSE_BLOCK, CLOSE_OFFSET);
+    m.call_with(target, &[handle]);
+    cost += 10;
+    m.set_cost(cost);
+    m.set_reg(Reg::Ax, 0);
+}
