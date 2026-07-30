@@ -729,3 +729,110 @@ pub fn text_metrics_abi(m: &mut dyn Machine) {
         ],
     );
 }
+
+/// The runtime's driver registry, in the data block at DS 0x47F3: a mode word,
+/// the graphics errno, how many drivers the table holds, and the table itself
+/// -- twenty-six bytes an entry, the name first, the loaded address at +0xD.
+const REGISTRY_BLOCK: u32 = 0x3_FE30;
+const REGISTRY_MODE: u32 = 0x2C1;
+const GRAPHICS_ERRNO: u32 = 0x2AE;
+const DRIVER_COUNT: u32 = 0x2FE;
+const DRIVER_NAMES: u32 = 0x309;
+const DRIVER_POINTERS: u32 = 0x316;
+const DRIVER_ENTRY_BYTES: u16 = 0x1A;
+/// A driver file opens with "pk", carries its version at +0x86/+0x88, and its
+/// name eleven bytes into the header block at +0x80.
+const DRIVER_MAGIC: u16 = 0x6B70;
+const HEADER_BLOCK: u16 = 0x80;
+const NAME_IN_HEADER: u16 = 0xB;
+/// The errors, as the library numbers them.
+const NOT_A_DRIVER: u16 = 0xFFFC;
+const WRONG_VERSION: u16 = 0xFFEE;
+const NOT_KNOWN: u16 = 0xFFF5;
+/// Comparing names, and pulling the code down to a paragraph.
+const COMPARE_BYTES: u16 = 0x216;
+const REALIGN: u16 = 0x56F;
+const NAME_BYTES: u16 = 8;
+
+/// NOT INSTALLED: entered by a jump, not a call. The comparison proved the
+/// logic right -- every instruction matched -- and the return wrong: at hook
+/// entry the stack top is not a return address, so the hook's return
+/// simulation pops garbage. The original is reached by a tail transfer from
+/// whatever loads the file, and its retf uses a frame built further up. Same
+/// category as the 0x1A0B and 0x2625 fragments: hookable only when the hook
+/// can express "entered by jump".
+///
+/// Original: MAJIK+0x005AB (0810:05AB), entered by tail transfer.
+///
+/// Register a loaded graphics driver: check it is one, check its version, find
+/// which table slot its name belongs to, pull its code down to a paragraph
+/// boundary, and remember where it landed. Answers the slot, or an error that
+/// is also left in the graphics errno.
+///
+/// The remembered address is the DX:AX the realigner returns -- which is why
+/// that helper's exit registers were load-bearing: the segment it leaves in DX
+/// is the paragraph the driver now starts at.
+pub fn register_driver_abi(m: &mut dyn Machine) {
+    let header = m.ref_arg(0);
+    let block = m.ref_plus(header, HEADER_BLOCK);
+
+    let fail = |m: &mut dyn Machine, error: u16| {
+        m.write16(m.image(REGISTRY_BLOCK) + GRAPHICS_ERRNO, error);
+        m.set_reg(Reg::Ax, error);
+    };
+
+    if m.read16(m.image(REGISTRY_BLOCK) + REGISTRY_MODE) != 3 {
+        if m.read16(m.bytes_of(header)) != DRIVER_MAGIC {
+            return fail(m, NOT_A_DRIVER);
+        }
+        let at = m.bytes_of(block);
+        if m.read8(at + 6) < 2 || m.read8(at + 8) > 1 {
+            return fail(m, WRONG_VERSION);
+        }
+
+        let count = m.read16(m.image(REGISTRY_BLOCK) + DRIVER_COUNT) as i16;
+        let mut slot = 0i16;
+        while slot < count {
+            let entry = u32::from((slot as u16).wrapping_mul(DRIVER_ENTRY_BYTES));
+            let table_name = m
+                .ref_within(REGISTRY_BLOCK, DRIVER_NAMES as u16 + entry as u16)
+                .raw();
+            let header_name = m.ref_plus(block, NAME_IN_HEADER).raw();
+            let target = m.ref_within(0x0_0000, COMPARE_BYTES);
+            let differ = m.call_near_with(
+                target,
+                &[
+                    NAME_BYTES,
+                    table_name as u16,
+                    (table_name >> 16) as u16,
+                    header_name as u16,
+                    (header_name >> 16) as u16,
+                ],
+            );
+            if differ == 0 {
+                let code_bytes = m.read16(m.bytes_of(block) + 4);
+                let slot_ptr = block.raw();
+                let file = header.raw();
+                let target = m.ref_within(0x0_0000, REALIGN);
+                let low = m.call_near_with(
+                    target,
+                    &[
+                        code_bytes,
+                        slot_ptr as u16,
+                        (slot_ptr >> 16) as u16,
+                        file as u16,
+                        (file >> 16) as u16,
+                    ],
+                );
+                let high = m.reg(Reg::Dx);
+                let landed = m.image(REGISTRY_BLOCK) + DRIVER_POINTERS + entry;
+                m.write16(landed, low);
+                m.write16(landed + 2, high);
+                m.write16(m.image(REGISTRY_BLOCK) + GRAPHICS_ERRNO, 0);
+                return m.set_reg(Reg::Ax, slot as u16);
+            }
+            slot += 1;
+        }
+    }
+    fail(m, NOT_KNOWN)
+}
