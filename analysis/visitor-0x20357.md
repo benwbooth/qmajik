@@ -87,3 +87,22 @@ seen, then run the variant's creature-touched and thing-touched handlers.
 Remaining to read: lines 200-254 (the 202A8..20309 region and the tail at
 20309), the jump table's location, and the calls to stealth/noticing/0xDFFF/
 draw_map_square_at/draw_clipped_image not yet seen in context.
+
+## Visitor body, chunk 2 (lines 60-150; image 0x203F8-0x204E6)
+
+- [bp-0x10] = terrain char at (si,di); si/di = the ring square (args 2/3).
+- If [bp-0xa] ("square fails the hero's noticing roll", set in the head) AND
+  char == 0x20: set the square's CHANGED bit.
+- Test CHANGED bit: clear → jump 0x20654 (skip all drawing for this square).
+- CHANGED and not hidden ([bp-0xa]==0) → 0x205AF (path A, undecoded).
+- CHANGED and hidden: glyph = glyph_at(si,di) → [bp-8];
+  - !within_view(si,di) → 0x2056D (undecoded);
+  - glyph == 0x20 → 0x20520 (undecoded);
+  - park glyph at 0x4867:[0x60]; if terrain_char == glyph → 0x2058E;
+  - else draw_clipped_image(x=(si-VIEW_TOP+1)*STEP_ACROSS,
+    y=(di-VIEW_LEFT+1)*STEP_DOWN, wipe image [0x110/0x112], 0) then continues
+    at 0x204DB parking/drawing the glyph (chunk 3).
+
+Overall shape so far: the visitor decides, square by square on the ring,
+whether what is remembered/shown needs redrawing as things move in and out of
+the hero's sight, then applies ring effects. Continue from line 150.
