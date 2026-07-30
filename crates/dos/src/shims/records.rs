@@ -1109,6 +1109,255 @@ pub fn take_record_abi(m: &mut dyn Machine) {
     m.set_ref_result(record);
 }
 
+/// The owner-record pool: records handed back through the third sweep, how
+/// many are on that list, and how many owner records have ever been made.
+/// The list and its count are the third sweep's destination pair -- this
+/// allocator is who that sweep refills.
+const SPARE_OWNERS: u32 = 0x5_1572;
+const SPARE_OWNER_COUNT: u32 = 0x5_158A;
+const OWNER_RECORDS_EVER_MADE: u32 = 0x5_1564;
+/// The message about running out of these, in the pool's own segment.
+const OWNER_POOL_EXHAUSTED: u16 = 0x1FB;
+/// The third sweep, entered at its true offset within the refill block.
+const REFILL_THIRD_OFFSET: u16 = 0x917;
+/// An owner record is twenty-four bytes, every one of them cleared -- the
+/// original mixes word and byte stores but leaves no byte untouched.
+const OWNER_BYTES: u16 = 0x18;
+
+/// Original: MAJIK+0x33B32 (3B8F:0342), entered by far call, from 2 sites.
+///
+/// Take an owner record -- the kind that lies on a grid position and owns the
+/// sub-list at its 0x14 -- from its pool, or make a new one.
+///
+/// The same shape as [`take_record_abi`] with every load-bearing constant its
+/// own: this pool's records are the ones [`free_owner_list_abi`] releases and
+/// the third sweep reclaims, twenty-four bytes rather than twenty, with their
+/// own counts and their own running-out message. Ported from its own listing
+/// rather than by analogy, per the sibling trap.
+///
+/// Running out is not fatal here either: the fact is reported and the clear
+/// proceeds against the record it did not get, exactly as the original's does.
+pub fn take_owner_record_abi(m: &mut dyn Machine) {
+    // The exact instruction price of each path, counted from the listing:
+    // nine instructions to the first branch, twenty-five from the merge point
+    // through the return (three loads, sixteen clearing stores, six to exit),
+    // and each path's own between.
+    let mut cost: u64 = 9 + 25;
+    let list = m.image(SPARE_OWNERS);
+    if m.read_ref(list).raw() == m.null_ref().raw() {
+        let target = m.ref_within(REFILL_BLOCK, REFILL_THIRD_OFFSET);
+        m.call_with(target, &[]);
+        cost += 4;
+    }
+
+    let taken = m.read_ref(list);
+    let record = if taken.raw() != m.null_ref().raw() {
+        cost += 11;
+        // Unhook it, and cut the back-link of whatever is now first.
+        let next = m.read_ref(m.bytes_of(taken) + SPARE_NEXT);
+        m.write_ref(list, next);
+        if next.raw() != m.null_ref().raw() {
+            let at = m.bytes_of(next);
+            m.write16(at + SPARE_PREVIOUS, 0);
+            m.write16(at + SPARE_PREVIOUS + 2, 0);
+            cost += 2;
+        }
+        let left = m.read16(m.image(SPARE_OWNER_COUNT)).wrapping_sub(1);
+        m.write16(m.image(SPARE_OWNER_COUNT), left);
+        // The original's last flag-setter on this path is that decrement.
+        m.set_flag(Flag::Zero, left == 0);
+        m.set_flag(Flag::Carry, false);
+        taken
+    } else {
+        cost += 8;
+        let target = m.ref_within(TAKE_BYTES_BLOCK, TAKE_BYTES_OFFSET);
+        let low = m.call_with(target, &[OWNER_BYTES]);
+        let high = m.reg(Reg::Dx);
+        if low | high == 0 {
+            let message = m.ref_within(POOL_SEGMENT, OWNER_POOL_EXHAUSTED);
+            let raw = message.raw();
+            let target = m.ref_within(GIVE_UP_BLOCK2, GIVE_UP_OFFSET2);
+            m.call_with(target, &[raw as u16, (raw >> 16) as u16]);
+            cost += 7;
+        } else {
+            let made = m.read16(m.image(OWNER_RECORDS_EVER_MADE)).wrapping_add(1);
+            m.write16(m.image(OWNER_RECORDS_EVER_MADE), made);
+            // The original's last flag-setter here is that increment.
+            m.set_flag(Flag::Zero, made == 0);
+            cost += 1;
+        }
+        m.set_flag(Flag::Carry, false);
+        // The caller-side `pop cx` that removes the size argument.
+        m.set_reg(Reg::Cx, OWNER_BYTES);
+        m.set_reg(Reg::Ax, low);
+        m.set_reg(Reg::Dx, high);
+        m.ref_in(Reg::Dx, Reg::Ax)
+    };
+    m.set_cost(cost);
+
+    // Whichever way it was obtained, every byte of it is cleared -- through
+    // ES:BX in the original, which its callers are free to read afterwards.
+    let at = m.bytes_of(record);
+    for word in 0..OWNER_BYTES / 2 {
+        m.write16(at + u32::from(word) * 2, 0);
+    }
+    m.set_buffer(record);
+    m.set_ref_result(record);
+}
+
+/// The creature-record pool: records handed back through the second sweep,
+/// how many are on that list, and how many creature records have ever been
+/// made. The list and its count are the second sweep's destination pair.
+const SPARE_CREATURES: u32 = 0x5_1580;
+const SPARE_CREATURE_COUNT: u32 = 0x5_158C;
+const CREATURE_RECORDS_EVER_MADE: u32 = 0x5_1568;
+/// The two running-out messages, in the pool's own segment: one for the
+/// record, one for the stats block hung off it.
+const CREATURE_POOL_EXHAUSTED: u16 = 0x1E9;
+const STATS_POOL_EXHAUSTED: u16 = 0x1F2;
+/// The second sweep, entered at its true offset within the refill block.
+const REFILL_SECOND_OFFSET: u16 = 0x7EB;
+/// A creature record is forty-nine bytes, and carries at its 0x14 a far
+/// pointer to its own twenty-eight-byte block -- read as the creature's stats
+/// because the trait reads (pace at 0x19, stealth at 0x1A) land inside it.
+const CREATURE_BYTES: u16 = 0x31;
+const STATS_BYTES: u16 = 0x1C;
+const CREATURE_STATS: u32 = 0x14;
+/// The fields cleared on a taken creature record, exactly as the original
+/// lists them. What is *not* here is load-bearing: the stats pointer at
+/// 0x14/0x16 survives, so a reused record keeps its stats block, and the
+/// bytes at 0x27 and 0x2A are never touched, so a reused record keeps
+/// whatever its previous owner left in them.
+const CREATURE_CLEARED_WORDS: [u32; 17] = [
+    0x2, 0x0, 0x6, 0x4, 0xA, 0x8, 0x24, 0xE, 0xC, 0x12, 0x10, 0x1A, 0x18, 0x1E, 0x1C, 0x22, 0x20,
+];
+const CREATURE_CLEARED_BYTES: [u32; 9] = [0x26, 0x28, 0x29, 0x2E, 0x2B, 0x2C, 0x2D, 0x2F, 0x30];
+
+/// Original: MAJIK+0x338C1 (3B8F:00D1), entered by far call.
+///
+/// Take a creature record from its pool, or make a new one along with the
+/// stats block it carries.
+///
+/// The third sibling of [`take_record_abi`], again ported from its own
+/// listing: this one draws on the second sweep's pool, and a fresh record
+/// costs *two* allocations -- forty-nine bytes for the record and twenty-eight
+/// for the stats block hung at its 0x14 -- each with its own running-out
+/// message. A reused record keeps the stats block it already has, which is
+/// why the clear leaves the pointer alone.
+///
+/// Both the record and its stats block are cleared on every path, the record
+/// selectively (two bytes and the stats pointer survive) and the stats block
+/// entirely. The original leaves ES:BX pointing at the *stats block*, not the
+/// record -- its last access walks through the pointer -- so that is what the
+/// buffer pair carries out.
+///
+/// Running out is reported and carried on from, as the pool's siblings do.
+/// The original would then clear through an uninitialised stack local; the
+/// port stands the null record in for that garbage, which matters only on a
+/// path the game has never taken.
+pub fn take_creature_record_abi(m: &mut dyn Machine) {
+    // The exact instruction price of each path, counted from the listing:
+    // nine instructions to the first branch, one hundred and two from the
+    // merge point through the return (one load, twenty-six record stores,
+    // sixty-nine stats-block instructions, six to exit), and each path's own
+    // between.
+    let mut cost: u64 = 9 + 102;
+    let list = m.image(SPARE_CREATURES);
+    if m.read_ref(list).raw() == m.null_ref().raw() {
+        let target = m.ref_within(REFILL_BLOCK, REFILL_SECOND_OFFSET);
+        m.call_with(target, &[]);
+        cost += 4;
+    }
+
+    let taken = m.read_ref(list);
+    let record = if taken.raw() != m.null_ref().raw() {
+        cost += 14;
+        // Unhook it, and cut the back-link of whatever is now first.
+        let next = m.read_ref(m.bytes_of(taken) + SPARE_NEXT);
+        m.write_ref(list, next);
+        if next.raw() != m.null_ref().raw() {
+            let at = m.bytes_of(next);
+            m.write16(at + SPARE_PREVIOUS, 0);
+            m.write16(at + SPARE_PREVIOUS + 2, 0);
+            cost += 2;
+        }
+        let left = m.read16(m.image(SPARE_CREATURE_COUNT)).wrapping_sub(1);
+        m.write16(m.image(SPARE_CREATURE_COUNT), left);
+        // The original's last flag-setter on this path is that decrement.
+        m.set_flag(Flag::Zero, left == 0);
+        m.set_flag(Flag::Carry, false);
+        taken
+    } else {
+        cost += 8;
+        let target = m.ref_within(TAKE_BYTES_BLOCK, TAKE_BYTES_OFFSET);
+        let low = m.call_with(target, &[CREATURE_BYTES]);
+        let high = m.reg(Reg::Dx);
+        // The caller-side `pop cx` that removes the size argument. On the
+        // fresh path a second allocation follows and overwrites this.
+        m.set_reg(Reg::Cx, CREATURE_BYTES);
+        if low | high == 0 {
+            let message = m.ref_within(POOL_SEGMENT, CREATURE_POOL_EXHAUSTED);
+            let raw = message.raw();
+            let target = m.ref_within(GIVE_UP_BLOCK2, GIVE_UP_OFFSET2);
+            m.call_with(target, &[raw as u16, (raw >> 16) as u16]);
+            cost += 7;
+        } else {
+            cost += 8;
+            let target = m.ref_within(TAKE_BYTES_BLOCK, TAKE_BYTES_OFFSET);
+            let stats_low = m.call_with(target, &[STATS_BYTES]);
+            let stats_high = m.reg(Reg::Dx);
+            m.set_reg(Reg::Cx, STATS_BYTES);
+            if stats_low | stats_high == 0 {
+                let message = m.ref_within(POOL_SEGMENT, STATS_POOL_EXHAUSTED);
+                let raw = message.raw();
+                let target = m.ref_within(GIVE_UP_BLOCK2, GIVE_UP_OFFSET2);
+                m.call_with(target, &[raw as u16, (raw >> 16) as u16]);
+                cost += 6;
+            }
+            // Hang the stats block -- or the null it did not get -- on the
+            // record, and count the record made. Both halves are written
+            // exactly as the allocator answered them; the record reference is
+            // rebuilt the same way, through the register pair.
+            m.set_reg(Reg::Ax, low);
+            m.set_reg(Reg::Dx, high);
+            let fresh = m.ref_in(Reg::Dx, Reg::Ax);
+            let at = m.bytes_of(fresh);
+            m.write16(at + CREATURE_STATS, stats_low);
+            m.write16(at + CREATURE_STATS + 2, stats_high);
+            let made = m
+                .read16(m.image(CREATURE_RECORDS_EVER_MADE))
+                .wrapping_add(1);
+            m.write16(m.image(CREATURE_RECORDS_EVER_MADE), made);
+            // The original's last flag-setter here is that increment.
+            m.set_flag(Flag::Zero, made == 0);
+            cost += 8;
+        }
+        m.set_flag(Flag::Carry, false);
+        m.set_reg(Reg::Ax, low);
+        m.set_reg(Reg::Dx, high);
+        m.ref_in(Reg::Dx, Reg::Ax)
+    };
+    m.set_cost(cost);
+
+    // The record's own fields, in the original's order; then the stats block
+    // through the pointer the clear preserved, every byte of it. The original
+    // finishes with ES:BX on the stats block, which is what callers may read.
+    let at = m.bytes_of(record);
+    for field in CREATURE_CLEARED_WORDS {
+        m.write16(at + field, 0);
+    }
+    for field in CREATURE_CLEARED_BYTES {
+        m.write8(at + field, 0);
+    }
+    let stats = m.read_ref(at + CREATURE_STATS);
+    let stats_at = m.bytes_of(stats);
+    for word in 0..STATS_BYTES / 2 {
+        m.write16(stats_at + u32::from(word) * 2, 0);
+    }
+    m.set_buffer(stats);
+    m.set_ref_result(record);
+}
+
 /// Where a holder keeps its equipment: a far pointer to an array of sixteen
 /// slot pointers, null where a slot is empty.
 const HOLDER_SLOTS: u32 = 0x1C;

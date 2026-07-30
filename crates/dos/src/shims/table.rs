@@ -1935,4 +1935,22 @@ pub const PORTED: &[PortedFunction] = &[
         returns: Returns::Long,
         pops: 0,
     },
+    PortedFunction {
+        name: "take_owner_record",
+        image_offset: 0x3_3B32,
+        far: true,
+        instruction_cost: 93,
+        run: records::take_owner_record_abi,
+        returns: Returns::Long,
+        pops: 0,
+    },
+    PortedFunction {
+        name: "take_creature_record",
+        image_offset: 0x3_38C1,
+        far: true,
+        instruction_cost: 233,
+        run: records::take_creature_record_abi,
+        returns: Returns::Long,
+        pops: 0,
+    },
 ];
