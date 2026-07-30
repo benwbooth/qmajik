@@ -150,3 +150,17 @@ x4, draw_clipped_image x4, apply_ring_effect (0x21F1) x4, mark_line_seen x8,
 the ring clamps, and the FOUR SELF-RECURSIONS live) and the loop tail/blocking
 test at 0x20B7C on. The recursion sites suggest the ray SPLITS (spreading
 sight around corners?): expect calls 0x24D7(new_row, new_col, ring...?).
+
+## Chunk 6 (0x20829-0x20980)
+
+The loop body REPEATS the redraw block of chunks 2-4 verbatim for the stepped
+square -- the source clearly had one block used twice (hero's own square before
+the loop, each stepped square inside it), and porting can share one Rust
+function for both. Confirmed identical sequence: per-square notice roll into
+[bp-0xa], blank+hidden marks CHANGED, changed-test → skip, hidden path via
+glyph_at/within_view/wipe/draw_map_square_at(colour 0)/remember/clear-changed.
+
+Still to read: lines 600-1595 (~500 instructions): the visible path of the
+in-loop block, the terrain blocking test, the apply_ring_effect (0x21F1) call
+sites, the mark_line_seen sites, the ring clamps, the four self-recursions,
+and the loop tail at 0x20B7C. Continue with the same grep elision.
