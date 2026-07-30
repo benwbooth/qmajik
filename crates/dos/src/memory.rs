@@ -102,7 +102,13 @@ impl Memory {
     }
 
     pub fn read16(&self, at: u32) -> u16 {
-        u16::from_le_bytes([self.ram[at as usize], self.ram[at as usize + 1]])
+        // Reads wrap at the megabyte as writes already do: the machine being
+        // imitated has twenty address lines, and arithmetic past the top comes
+        // back in at the bottom rather than faulting. A shim that computes a
+        // wild address reads what the hardware would have read.
+        let at = (at as usize) & (MEM_SIZE - 1);
+        let next = (at + 1) & (MEM_SIZE - 1);
+        u16::from_le_bytes([self.ram[at], self.ram[next]])
     }
 
     /// One byte of RAM.
@@ -112,7 +118,7 @@ impl Memory {
     /// latches, which is a side effect a port has no business causing by
     /// looking at a byte.
     pub fn read8(&self, at: u32) -> u8 {
-        self.ram[at as usize]
+        self.ram[(at as usize) & (MEM_SIZE - 1)]
     }
 
     pub fn write8(&mut self, at: u32, v: u8) {

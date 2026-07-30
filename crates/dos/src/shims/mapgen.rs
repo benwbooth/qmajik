@@ -315,7 +315,10 @@ pub fn blast_around_abi(m: &mut dyn Machine) {
 /// Draw a square as blasted unless it is solid, and say whether it was.
 fn burn(m: &mut dyn Machine, row: i16, column: i16) -> bool {
     let grid = m.read_ref(m.image(GRID));
-    let cell = m.bytes_of(grid) + u32::from(row as u16) * 0x190 + u32::from(column as u16) * 8;
+    let offset = (row as u16)
+        .wrapping_mul(0x190)
+        .wrapping_add((column as u16).wrapping_mul(8));
+    let cell = m.bytes_of(m.ref_plus(grid, offset));
     if m.read16(cell + TERRAIN) == SOLID_TERRAIN {
         return true;
     }
@@ -381,7 +384,10 @@ pub fn blast_circle_abi(m: &mut dyn Machine) {
                     continue;
                 }
                 let grid = m.read_ref(m.image(GRID));
-                let cell = m.bytes_of(grid) + u32::from(r as u16) * 0x190 + u32::from(c as u16) * 8;
+                let offset = (r as u16)
+                    .wrapping_mul(0x190)
+                    .wrapping_add((c as u16).wrapping_mul(8));
+                let cell = m.bytes_of(m.ref_plus(grid, offset));
                 if m.read16(cell + TERRAIN) == SOLID_TERRAIN {
                     hit_something = true;
                 }
@@ -481,7 +487,10 @@ pub fn blast_wide_circle_abi(m: &mut dyn Machine) {
                     continue;
                 }
                 let grid = m.read_ref(m.image(GRID));
-                let cell = m.bytes_of(grid) + u32::from(r as u16) * 0x190 + u32::from(c as u16) * 8;
+                let offset = (r as u16)
+                    .wrapping_mul(0x190)
+                    .wrapping_add((c as u16).wrapping_mul(8));
+                let cell = m.bytes_of(m.ref_plus(grid, offset));
                 if m.read16(cell + TERRAIN) == SOLID_TERRAIN {
                     hit_something = true;
                 }
@@ -534,7 +543,10 @@ pub fn blast_close_circle_abi(m: &mut dyn Machine) {
                     continue;
                 }
                 let grid = m.read_ref(m.image(GRID));
-                let cell = m.bytes_of(grid) + u32::from(r as u16) * 0x190 + u32::from(c as u16) * 8;
+                let offset = (r as u16)
+                    .wrapping_mul(0x190)
+                    .wrapping_add((c as u16).wrapping_mul(8));
+                let cell = m.bytes_of(m.ref_plus(grid, offset));
                 if m.read16(cell + TERRAIN) == SOLID_TERRAIN {
                     hit_something = true;
                 }

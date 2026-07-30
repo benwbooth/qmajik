@@ -120,11 +120,13 @@ fn hold(m: &mut dyn Machine, milliseconds: u16) {
     m.call_with(target, &[milliseconds]);
 }
 
-/// Withdrawn once for an amplification that was never theirs: the driver's run
-/// budget counted a hooked call as one step where the original spent hundreds
-/// of thousands, so the title's music loop replayed its effect a million times
-/// between keys. The budget now counts instructions retired and the pair is
-/// exact -- in isolation and in session.
+/// NOT INSTALLED, with its trill and warble siblings, for a reason only a
+/// human with speakers could find: a ported tone sequence plays out inside a
+/// single machine step, so the host samples the speaker once at the end and
+/// hears only the final note. Every headless measure calls these exact -- the
+/// port writes match to the byte -- and the intro music is silent. They stay
+/// emulated, spreading their tones across driver slices as the original does,
+/// until the host consumes a timestamped tone stream instead of sampling.
 ///
 /// Original: MAJIK+0x37EF8 (3E35:1CA8), entered by far call.
 ///

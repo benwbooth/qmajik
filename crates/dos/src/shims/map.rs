@@ -409,8 +409,13 @@ const MOSTLY_HORIZONTAL: u16 = 0x10;
 /// Read whichever creature stands on a square, which may be none.
 fn creature_at(m: &mut dyn Machine, row: u16, column: u16) -> Ref {
     let grid = m.read_ref(m.image(MAP_GRID));
-    let cell =
-        m.bytes_of(grid) + u32::from(row) * u32::from(ROW_STRIDE) + u32::from(column) * CELL_BYTES;
+    // The offset arithmetic is the original's: a sixteen-bit multiply whose
+    // low half joins the pointer's offset, so a wild row folds back into the
+    // segment instead of walking out of it.
+    let offset = row
+        .wrapping_mul(ROW_STRIDE)
+        .wrapping_add(column.wrapping_mul(CELL_BYTES as u16));
+    let cell = m.bytes_of(m.ref_plus(grid, offset));
     let which = m.read16(cell + CELL_CREATURE);
     let table = m.read_ref(m.image(CREATURE_TABLE));
     let slot = m.bytes_of(table) + u32::from(which) * CREATURE_SLOT_BYTES;
@@ -737,9 +742,10 @@ fn arrival(m: &mut dyn Machine, arrived: bool) {
 /// The record a square's chosen field indexes into one of the tables.
 fn record_at(m: &mut dyn Machine, row: i16, column: i16, field: u32, table: u32) -> Ref {
     let grid = m.read_ref(m.image(MAP_GRID));
-    let cell = m.bytes_of(grid)
-        + u32::from(row as u16) * u32::from(ROW_STRIDE)
-        + u32::from(column as u16) * CELL_BYTES;
+    let offset = (row as u16)
+        .wrapping_mul(ROW_STRIDE)
+        .wrapping_add((column as u16).wrapping_mul(CELL_BYTES as u16));
+    let cell = m.bytes_of(m.ref_plus(grid, offset));
     let which = m.read16(cell + field);
     let list = m.read_ref(m.image(table));
     let slot = m.bytes_of(list) + u32::from(which) * CREATURE_SLOT_BYTES;
@@ -748,10 +754,10 @@ fn record_at(m: &mut dyn Machine, row: i16, column: i16, field: u32, table: u32)
 
 fn cell_field(m: &mut dyn Machine, row: i16, column: i16, field: u32) -> u16 {
     let grid = m.read_ref(m.image(MAP_GRID));
-    let cell = m.bytes_of(grid)
-        + u32::from(row as u16) * u32::from(ROW_STRIDE)
-        + u32::from(column as u16) * CELL_BYTES;
-    m.read16(cell + field)
+    let offset = (row as u16)
+        .wrapping_mul(ROW_STRIDE)
+        .wrapping_add((column as u16).wrapping_mul(CELL_BYTES as u16));
+    m.read16(m.bytes_of(m.ref_plus(grid, offset)) + field)
 }
 
 fn has_property(m: &mut dyn Machine, record: Ref, property: u16) -> bool {
