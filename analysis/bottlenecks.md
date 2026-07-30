@@ -570,6 +570,24 @@ magnitude; a blessed one (0x100) holding 0x80 negates 0x99 and 0x9A. Returns
 the item in DX:AX. THE DECODE IS COMPLETE -- every helper is ported and
 verified; what remains is the transcription of the body into Rust.
 
+### Factory decode corrections (2026-07-30, found during the port — trust these over the chunks above)
+
+The port (`manufacture_item`, gates all green, 1499/1499 blocks) found six
+places the chunks above disagree with the listing:
+1. **The build loop runs at most once** — the loop pointer [bp-0x2A/-0x2C] is
+   zeroed at 0xED28 before the only backward jump is reachable, so the
+   continuation-record linking at 0xE8B4 is dead code. (This is the loop the
+   discarded first transcription got wrong.)
+2. The attach helper cs:0x117A is image **0xE18A** (attach_item_effect), not 0xD18A.
+3. **Property records roll no dice**: entry words +2/+4 pass RAW as
+   make_record's handler/tag; magnitude is entry+6 or the clamped LEVEL under
+   flag 0x8000; strength is master-variant +0xB under 0x8000, else 0.
+4. The d20 continuation tests are **d20 < 11 stops** (jumps 0xED3D); >= 11 continues.
+5. Quality byte comes from the **descriptor's** +0x13 byte (also copied to
+   record+0xC), not the class argument; else 10; then += roll_die(level).
+6. Armour attach argument order is (record.far, kind=0x40A, strength=0,
+   magnitude=roll, tag=0x40A, handler=0).
+
 ### take_record probe results (delayprobe, 2026-07-29)
 
 Driven directly after an emulated session, the port answers IDENTICALLY to the

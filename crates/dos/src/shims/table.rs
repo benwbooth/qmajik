@@ -1989,4 +1989,15 @@ pub const PORTED: &[PortedFunction] = &[
         returns: Returns::Word,
         pops: 0,
     },
+    PortedFunction {
+        name: "manufacture_item",
+        image_offset: 0x0_E7C6,
+        far: true,
+        // The shortest complete build; every call declares the exact price
+        // of its own path through set_cost.
+        instruction_cost: 144,
+        run: records::manufacture_item_abi,
+        returns: Returns::Long,
+        pops: 0,
+    },
 ];

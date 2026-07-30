@@ -1940,3 +1940,685 @@ pub fn attach_item_effect_abi(m: &mut dyn Machine) {
     m.write16(list + 2, (raw >> 16) as u16);
     m.set_ref_result(fresh);
 }
+
+/// Everything the item factory calls, spelled as the original spells it: the
+/// block each callee's segment starts at, and the offset the call names.
+/// The factory's own segment (1511) holds the near helpers it reaches with
+/// `push cs; call`, which gives them a far frame without a far call.
+const FACTORY_BLOCK: u32 = 0x0_D010;
+/// `call 0x117A` -> MAJIK+0x0E18A, attach_item_effect.
+const ATTACH_EFFECT: u16 = 0x117A;
+/// `call 0x129B` -> MAJIK+0x0E2AB, count_table_entries.
+const COUNT_KINDS: u16 = 0x129B;
+/// `call 0x121D` -> MAJIK+0x0E22D, count_entries_within_rank.
+const COUNT_RANKED_VARIANTS: u16 = 0x121D;
+/// `call 0x1249` -> MAJIK+0x0E259, count_paired_entries.
+const COUNT_ENCHANTMENTS: u16 = 0x1249;
+/// `call 0x12D3` -> MAJIK+0x0E2E3, count_groups_within_rank.
+const COUNT_PROPERTY_GROUPS: u16 = 0x12D3;
+/// `call 0x134D` -> MAJIK+0x0E35D, position_of_group.
+const PROPERTY_GROUP_POSITION: u16 = 0x134D;
+/// `lcall 0x1511, 0x1E0B` -> MAJIK+0x0EE1B, append_record.
+const APPEND_RECORD: u16 = 0x1E0B;
+/// Segment 0C2D, holding the dice pool and the kind search.
+const DICE_BLOCK: u32 = 0x0_41D0;
+/// `lcall 0xC2D, 0x1753` -> MAJIK+0x05923, roll_dice_pool.
+const ROLL_DICE_POOL: u16 = 0x1753;
+/// `lcall 0xC2D, 0x2648` -> MAJIK+0x06818, find_record_by_kind.
+const FIND_BY_KIND: u16 = 0x2648;
+/// `lcall 0xF5E, 0x573` -> MAJIK+0x07A53, roll_die. The segment is the one
+/// [`GIVE_UP_BLOCK2`] names.
+const ROLL_DIE: u16 = 0x573;
+/// `lcall 0x3B8F, 0x342` -> MAJIK+0x33B32, the record-list allocator, in the
+/// segment [`REFILL_BLOCK`] names.
+const LIST_ALLOCATOR: u16 = 0x342;
+/// `lcall 0x29C3, 0xF9` -> MAJIK+0x21C29, make_record.
+const MAKE_RECORD_BLOCK: u32 = 0x2_1B30;
+const MAKE_RECORD: u16 = 0xF9;
+
+/// The factory's data segment (`mov ax, 0x48BE`), as an image offset. The
+/// class tables at [`CLASS_TABLES`] sit 0x4187 into it.
+const FACTORY_DATA: u32 = 0x4_0AE0;
+/// A kind entry's word of rank flags, nine bytes in (the factory reads it at
+/// 0x0E847 and hands it to the variant counter).
+const KIND_RANK_FLAGS: u32 = 9;
+
+/// The fields of a variant descriptor the factory reads, past the two words
+/// already named ([`DESCRIPTOR_CATEGORIES`], [`DESCRIPTOR_FLAGS`]): the three
+/// dice words an armoured variant rolls (base, count, faces as roll_dice_pool
+/// takes them), the two bytes every fresh item copies, and the two lists.
+const DESCRIPTOR_ARMOUR_COUNT: u32 = 4;
+const DESCRIPTOR_ARMOUR_FACES: u32 = 6;
+const DESCRIPTOR_ARMOUR_BASE: u32 = 8;
+/// The byte the quality derives from -- zero means the plain default -- and
+/// its neighbour, copied beside it into the item.
+const DESCRIPTOR_GRADE: u32 = 0x13;
+const DESCRIPTOR_APPEARANCE: u32 = 0x14;
+/// Far pointer to the variant's enchantment slots (words), or null.
+const DESCRIPTOR_ENCHANTMENTS: u32 = 0x15;
+/// Far pointer to the variant's property slots (words); a zero word ends them.
+const DESCRIPTOR_PROPERTIES: u32 = 0x19;
+
+/// Item record fields the factory fills: the clamped level, the quality byte,
+/// and the two descriptor bytes stored beside it.
+const ITEM_LEVEL: u32 = 8;
+const ITEM_QUALITY: u32 = 0xA;
+const ITEM_APPEARANCE: u32 = 0xB;
+const ITEM_GRADE: u32 = 0xC;
+
+/// Descriptor flag bits (the word at +0x1F): armour dice present -- the same
+/// bit later admits the curse roll -- quantity dice present, and the bit
+/// whose *absence* sets item flag eight.
+const HAS_ARMOUR_DICE: u16 = 0x200;
+const HAS_QUANTITY_DICE: u16 = 0x800;
+const WITHHOLDS_FLAG_EIGHT: u16 = 0x400;
+/// The bit of the paired word (+0x1D) that admits the blessing roll.
+const MAY_BE_BLESSED: u16 = 0x400;
+/// Item flag bits the factory sets. What eight means has not been read from
+/// a consumer; cursed and blessed are the readings the inversion tail gives
+/// 0x200 and 0x100.
+const ITEM_FLAG_EIGHT: u16 = 8;
+const ITEM_CURSED: u16 = 0x200;
+const ITEM_BLESSED: u16 = 0x100;
+
+/// The effect kinds the factory attaches, and the tags it files them under.
+const EFFECT_ARMOUR: u16 = 0x40A;
+const TAG_ARMOUR: u16 = 0x40A;
+const EFFECT_ENCHANTMENT: u16 = 4;
+const EFFECT_QUANTITY: u16 = 0xA;
+const EFFECT_POWER: u16 = 0x9B;
+const EFFECT_TO_HIT: u16 = 0x99;
+const EFFECT_DAMAGE: u16 = 0x9A;
+const TAG_TO_HIT: u16 = 0x408;
+const TAG_DAMAGE: u16 = 0x409;
+/// The contents kind whose presence makes the inversion tail fire.
+const KIND_INVERSION_MARK: u16 = 0x80;
+
+/// An enchantment entry: sixteen bytes each, [`ENCHANTMENTS_START`] into the
+/// factory's data segment (image 0x40AEA), indexed by the word a variant's
+/// slot names. A magnitude word, then dice in the pool's base/count/faces.
+const ENCHANTMENTS_START: u16 = 0xA;
+const ENCHANTMENT_BYTES: u16 = 16;
+const ENCHANTMENT_MAGNITUDE: u32 = 0;
+const ENCHANTMENT_COUNT: u32 = 8;
+const ENCHANTMENT_FACES: u32 = 0xA;
+const ENCHANTMENT_BASE: u32 = 0xC;
+
+/// A property entry: ten bytes each, [`PROPERTIES_START`] into the factory's
+/// data segment (image 0x41156), indexed by a slot word. The first word is
+/// the record kind, its top bit meaning the magnitude is the item's LEVEL and
+/// the low bits name a master-table variant; the next two words land in the
+/// record's handler and tag fields; then a plain magnitude, then the index of
+/// a chained entry, zero for none.
+const PROPERTIES_START: u16 = 0x676;
+const PROPERTY_BYTES: u16 = 10;
+const PROPERTY_INTO_HANDLER: u32 = 2;
+const PROPERTY_INTO_TAG: u32 = 4;
+const PROPERTY_MAGNITUDE: u32 = 6;
+const PROPERTY_CHAIN: u32 = 8;
+const PROPERTY_NAMES_VARIANT: u16 = 0x8000;
+/// The word a named master-table variant (at [`EXPIRY_VARIANTS`], 0x21 bytes
+/// each) lends the property record's strength field.
+const MASTER_STRENGTH: u16 = 0xB;
+
+/// The factory's own numbers: the level bounds, the level thresholds and
+/// divisors of the magic rolls, the d20 and its two cut-offs, the quality
+/// arithmetic, and the class band that skips the magic block entirely.
+const LEVEL_FLOOR: i16 = 1;
+const LEVEL_CEILING: i16 = 0x1E;
+const ROLLED_WHEN_MINUS_ONE: u16 = 0xFFFF;
+const MAGIC_NEEDS_LEVEL: i16 = 3;
+const POWER_LEVEL_DIVISOR: i16 = 4;
+const BONUS_LEVEL_DIVISOR: i16 = 3;
+const D20: u16 = 0x14;
+const ALIGNS_UNDER: i16 = 0xE;
+const STOPS_UNDER: i16 = 0xB;
+const GRADE_PER_QUALITY: u16 = 10;
+const QUALITY_ABOVE_GRADE: u8 = 2;
+const DEFAULT_QUALITY: u8 = 0xA;
+const QUANTITY_FACES: u16 = 4;
+const FIRST_MAGICLESS_CLASS: i16 = 4;
+const LAST_MAGICLESS_CLASS: i16 = 6;
+
+/// Call one of the factory's helpers at its true segment split.
+fn call_split(m: &mut dyn Machine, block: u32, offset: u16, arguments: &[u16]) -> u16 {
+    let target = m.ref_within(block, offset);
+    m.call_with(target, arguments)
+}
+
+/// Attach one factory effect: strength and handler are nought in all six of
+/// the factory's attach sites, so only what varies is passed.
+fn attach_factory_effect(m: &mut dyn Machine, item: Ref, kind: u16, magnitude: u16, tag: u16) {
+    let raw = item.raw();
+    call_split(
+        m,
+        FACTORY_BLOCK,
+        ATTACH_EFFECT,
+        &[raw as u16, (raw >> 16) as u16, kind, 0, magnitude, tag, 0],
+    );
+}
+
+/// Flip a found record's magnitude, as the original's `mul 0xFFFF` does.
+fn negate_magnitude(m: &mut dyn Machine, record: Ref) {
+    let at = m.bytes_of(record) + RECORD_MAGNITUDE;
+    let value = m.read16(at);
+    m.write16(at, value.wrapping_neg());
+}
+
+/// Find the contents record of one kind under an item, through the machine.
+fn find_contents_by_kind(m: &mut dyn Machine, item_at: u32, kind: u16) -> Ref {
+    let contents = m.read_ref(item_at + RECORD_CONTENTS).raw();
+    call_split(
+        m,
+        DICE_BLOCK,
+        FIND_BY_KIND,
+        &[contents as u16, (contents >> 16) as u16, kind],
+    );
+    m.ref_in(Reg::Dx, Reg::Ax)
+}
+
+/// A property entry's linear address. The offset arithmetic is sixteen-bit,
+/// as `mov bx, 0x676; add bx, ax` makes it.
+fn property_entry(m: &dyn Machine, index: u16) -> u32 {
+    let offset = PROPERTIES_START.wrapping_add(index.wrapping_mul(PROPERTY_BYTES));
+    m.image(FACTORY_DATA) + u32::from(offset)
+}
+
+/// Original: MAJIK+0x0E7C6 (1511:17B6), entered by far call, 597 instructions,
+/// 16 callers.
+///
+/// The item factory. Given a class, a kind (or minus one to roll one), a
+/// variant (or a negative to roll one) and a level clamped into 1..=0x1E, it
+/// allocates a record, stamps it with what it is, rolls and attaches its
+/// effects -- armour, an enchantment when the variant has a table of them,
+/// quantity, and for the magic-capable classes a possible curse or blessing
+/// with to-hit and damage bonuses -- then builds the chosen property list
+/// into the item's contents chain. A cursed item holding the inversion mark
+/// gets its power magnitude negated; a blessed one its to-hit and damage.
+/// Answers the item in DX:AX, or null when the kind has no variant in rank.
+///
+/// The rolled kind, variant, enchantment slot and property slot are written
+/// back into the caller's argument slots, as the original leaves them.
+///
+/// Despite the backward jump at 0x0ED3A, the build loop's body runs at most
+/// once: its control pointer is zeroed at 0x0ED28 before the only path back,
+/// so the continuation-record linking at 0x0E8B4 is unreachable. It is
+/// transcribed anyway, faithfully to the listing. (The decode notes read this
+/// as a loop over continuation records; the listing says otherwise.)
+///
+/// Every path charges its exact instruction price: the constants below are
+/// the listing's basic-block lengths, accumulated in the order the blocks
+/// run. RNG order is load-bearing and is exactly the listing's, including the
+/// discarded rolls.
+pub fn manufacture_item_abi(m: &mut dyn Machine) {
+    // MAJIK+0x0E7C6..0x0E7DA: the frame, and the level ceiling test.
+    let mut cost: u64 = 11;
+
+    let class = m.arg16(0);
+    let mut kind = m.arg16(1);
+    let mut variant = m.arg16(2);
+
+    let mut level = signed(m.arg16(3));
+    if level > LEVEL_CEILING {
+        cost += 2;
+        level = LEVEL_CEILING;
+    } else {
+        cost += 1;
+    }
+    cost += 3;
+    if level < LEVEL_FLOOR {
+        cost += 2;
+        level = LEVEL_FLOOR;
+    } else {
+        cost += 1;
+    }
+    cost += 1;
+    let level_word = level as u16;
+
+    // 0x0E7F3: the class's kind table.
+    cost += 8;
+    let kinds = m.read_ref(m.image(CLASS_TABLES) + u32::from(class.wrapping_mul(4)));
+
+    // 0x0E80A: a kind of minus one exactly rolls one.
+    if kind == ROLLED_WHEN_MINUS_ONE {
+        cost += 9;
+        let choices = call_split(m, FACTORY_BLOCK, COUNT_KINDS, &[class]);
+        let rolled = call_split(m, GIVE_UP_BLOCK2, ROLL_DIE, &[choices]);
+        kind = rolled.wrapping_sub(1);
+        m.write_arg16(1, kind);
+    }
+
+    // 0x0E81D: the kind's variants, through the eleven-byte kind entry.
+    cost += 10;
+    let kind_entry = m.bytes_of(m.ref_plus(kinds, kind.wrapping_mul(KIND_ENTRY_BYTES)));
+    let variants = m.read_ref(kind_entry + KIND_VARIANTS);
+
+    // 0x0E834: a negative variant rolls one of those in rank for the level.
+    if signed(variant) < 0 {
+        cost += 17;
+        let rank_flags = m.read16(kind_entry + KIND_RANK_FLAGS);
+        let v = variants.raw();
+        let eligible = call_split(
+            m,
+            FACTORY_BLOCK,
+            COUNT_RANKED_VARIANTS,
+            &[v as u16, (v >> 16) as u16, level_word, rank_flags],
+        );
+        if signed(eligible) < 1 {
+            // 0x0E864: nothing eligible answers null, through the epilogue.
+            cost += 3 + 6;
+            m.set_ref_result(m.null_ref());
+            m.set_cost(cost);
+            return;
+        }
+        cost += 5;
+        let rolled = call_split(m, GIVE_UP_BLOCK2, ROLL_DIE, &[eligible]);
+        variant = rolled.wrapping_sub(1);
+        m.write_arg16(2, variant);
+    }
+
+    // 0x0E876: the variant's descriptor, 0x21 bytes to an entry.
+    cost += 10;
+    let descriptor = m.ref_plus(variants, variant.wrapping_mul(VARIANT_BYTES));
+
+    let mut item = m.null_ref();
+    let mut record = m.null_ref();
+
+    if descriptor.is_null() {
+        // 0x0ED32 with both halves nought: straight to the tail -- where the
+        // original then reads an uninitialised stack slot as the record. It
+        // can only happen when a kind names no variants, which no measured
+        // session has done; null stands in for the garbage.
+        cost += 3;
+    } else {
+        cost += 4;
+        // 0x0E896: the body of the build loop, run exactly once (see above).
+        let direct_exit = 'body: {
+            cost += 6;
+            call_split(m, REFILL_BLOCK, LIST_ALLOCATOR, &[]);
+            record = m.ref_in(Reg::Dx, Reg::Ax);
+
+            if item.is_null() {
+                cost += 4;
+                item = record;
+            } else {
+                // 0x0E8B4: link a continuation record onto the chain.
+                // Unreachable (the head was nulled seven instructions ago and
+                // the body cannot run twice); kept as the listing has it.
+                cost += 16;
+                let iat = m.bytes_of(item);
+                m.write16(iat + ITEM_FLAGS, m.read16(iat + ITEM_FLAGS) | SKIPPED_IN_SCAN);
+                let rat = m.bytes_of(record);
+                m.write_ref(rat + RECORD_PREVIOUS, item);
+                let following = m.read_ref(iat + RECORD_NEXT);
+                m.write_ref(rat + RECORD_NEXT, following);
+                if !following.is_null() {
+                    cost += 7;
+                    m.write16(rat + ITEM_FLAGS, m.read16(rat + ITEM_FLAGS) | SKIPPED_IN_SCAN);
+                    m.write_ref(m.bytes_of(following) + RECORD_PREVIOUS, record);
+                }
+                cost += 5;
+                m.write_ref(iat + RECORD_NEXT, record);
+            }
+
+            // 0x0E912: stamp the record with what it is.
+            cost += 16;
+            let rat = m.bytes_of(record);
+            let dat = m.bytes_of(descriptor);
+            m.write16(rat + ITEM_LEVEL, level_word);
+            m.write8(rat + ITEM_APPEARANCE, m.read8(dat + DESCRIPTOR_APPEARANCE));
+            m.write8(rat + ITEM_GRADE, m.read8(dat + DESCRIPTOR_GRADE));
+            m.write8(rat + ITEM_VARIANT, variant as u8);
+            m.write8(rat + ITEM_CLASS, class as u8);
+            m.write8(rat + ITEM_KIND, kind as u8);
+
+            // 0x0E94A: an armoured variant rolls its dice.
+            cost += 3;
+            if m.read16(dat + DESCRIPTOR_FLAGS) & HAS_ARMOUR_DICE != 0 {
+                cost += 20;
+                let dice = [
+                    m.read16(dat + DESCRIPTOR_ARMOUR_BASE),
+                    m.read16(dat + DESCRIPTOR_ARMOUR_COUNT),
+                    m.read16(dat + DESCRIPTOR_ARMOUR_FACES),
+                ];
+                let rolled = call_split(m, DICE_BLOCK, ROLL_DICE_POOL, &dice);
+                attach_factory_effect(m, record, EFFECT_ARMOUR, rolled, TAG_ARMOUR);
+            }
+
+            // 0x0E98A: a negative fifth argument rolls an enchantment slot,
+            // doubled because the slots are word pairs.
+            cost += 2;
+            let mut enchant_slot = m.arg16(4);
+            if signed(enchant_slot) < 0 {
+                cost += 9;
+                let d = descriptor.raw();
+                let pairs = call_split(
+                    m,
+                    FACTORY_BLOCK,
+                    COUNT_ENCHANTMENTS,
+                    &[d as u16, (d >> 16) as u16, level_word],
+                );
+                enchant_slot = if pairs != 0 {
+                    cost += 6;
+                    let rolled = call_split(m, GIVE_UP_BLOCK2, ROLL_DIE, &[pairs]);
+                    rolled.wrapping_sub(1).wrapping_mul(2)
+                } else {
+                    cost += 1;
+                    0
+                };
+                cost += 1;
+                m.write_arg16(4, enchant_slot);
+            }
+
+            // 0x0E9B5: the quality byte, from the grade or the default, plus
+            // a roll of the stamped level.
+            cost += 3;
+            let grade = m.read8(dat + DESCRIPTOR_GRADE);
+            if grade != 0 {
+                cost += 9;
+                let quality = (u16::from(grade) / GRADE_PER_QUALITY) as u8;
+                m.write8(rat + ITEM_QUALITY, quality.wrapping_add(QUALITY_ABOVE_GRADE));
+            } else {
+                cost += 2;
+                m.write8(rat + ITEM_QUALITY, DEFAULT_QUALITY);
+            }
+            cost += 6;
+            let stamped = m.read16(rat + ITEM_LEVEL);
+            let rolled = call_split(m, GIVE_UP_BLOCK2, ROLL_DIE, &[stamped]);
+            m.write8(
+                rat + ITEM_QUALITY,
+                m.read8(rat + ITEM_QUALITY).wrapping_add(rolled as u8),
+            );
+
+            // 0x0E9F2: the enchantment named by the chosen slot.
+            cost += 4;
+            let enchantments = m.read_ref(dat + DESCRIPTOR_ENCHANTMENTS);
+            if !enchantments.is_null() {
+                cost += 36;
+                let slot = m.bytes_of(m.ref_plus(enchantments, enchant_slot.wrapping_mul(2)));
+                let index = m.read16(slot);
+                let offset =
+                    ENCHANTMENTS_START.wrapping_add(index.wrapping_mul(ENCHANTMENT_BYTES));
+                let entry = m.image(FACTORY_DATA) + u32::from(offset);
+                let dice = [
+                    m.read16(entry + ENCHANTMENT_BASE),
+                    m.read16(entry + ENCHANTMENT_COUNT),
+                    m.read16(entry + ENCHANTMENT_FACES),
+                ];
+                let rolled = call_split(m, DICE_BLOCK, ROLL_DICE_POOL, &dice);
+                m.write8(
+                    rat + ITEM_QUALITY,
+                    m.read8(rat + ITEM_QUALITY).wrapping_add(rolled as u8),
+                );
+                let magnitude = m.read16(entry + ENCHANTMENT_MAGNITUDE);
+                attach_factory_effect(m, record, EFFECT_ENCHANTMENT, magnitude, 0);
+            }
+
+            // 0x0EA60: quantity dice, the count being the flag word's low byte.
+            cost += 3;
+            if m.read16(dat + DESCRIPTOR_FLAGS) & HAS_QUANTITY_DICE != 0 {
+                cost += 22;
+                let count = m.read16(dat + DESCRIPTOR_FLAGS) & 0xFF;
+                let rolled =
+                    call_split(m, DICE_BLOCK, ROLL_DICE_POOL, &[0, count, QUANTITY_FACES]);
+                attach_factory_effect(m, record, EFFECT_QUANTITY, rolled, 0);
+            }
+
+            // 0x0EA9E: flag eight goes on unless the descriptor withholds it.
+            cost += 3;
+            if m.read16(dat + DESCRIPTOR_FLAGS) & WITHHOLDS_FLAG_EIGHT == 0 {
+                cost += 2;
+                m.write16(rat + ITEM_FLAGS, m.read16(rat + ITEM_FLAGS) | ITEM_FLAG_EIGHT);
+            }
+
+            // 0x0EAB2: classes four to six skip the whole magic block.
+            let sclass = signed(class);
+            if sclass < FIRST_MAGICLESS_CLASS {
+                cost += 2;
+            } else if sclass > LAST_MAGICLESS_CLASS {
+                cost += 4;
+            } else {
+                cost += 5;
+                break 'body false;
+            }
+
+            // 0x0EAC1: the curse roll, behind the same bit as the armour dice.
+            cost += 3;
+            if m.read16(dat + DESCRIPTOR_FLAGS) & HAS_ARMOUR_DICE != 0 {
+                cost += 6;
+                let d20 = call_split(m, GIVE_UP_BLOCK2, ROLL_DIE, &[D20]);
+                if signed(d20) < ALIGNS_UNDER {
+                    cost += 4;
+                    m.write16(rat + ITEM_FLAGS, m.read16(rat + ITEM_FLAGS) | ITEM_CURSED);
+                    let magnitude = if level < MAGIC_NEEDS_LEVEL {
+                        cost += 2;
+                        0
+                    } else {
+                        cost += 8;
+                        call_split(
+                            m,
+                            GIVE_UP_BLOCK2,
+                            ROLL_DIE,
+                            &[(level / POWER_LEVEL_DIVISOR) as u16],
+                        )
+                    };
+                    cost += 14;
+                    attach_factory_effect(m, record, EFFECT_POWER, magnitude, TAG_ARMOUR);
+                    cost += 6;
+                    let d20 = call_split(m, GIVE_UP_BLOCK2, ROLL_DIE, &[D20]);
+                    if signed(d20) < STOPS_UNDER {
+                        cost += 1;
+                        break 'body true;
+                    }
+                }
+            }
+
+            // 0x0EB2C: the blessing roll, behind the paired flag word.
+            cost += 3;
+            if m.read16(dat + DESCRIPTOR_CATEGORIES) & MAY_BE_BLESSED == 0 {
+                cost += 1;
+            } else {
+                cost += 6;
+                let d20 = call_split(m, GIVE_UP_BLOCK2, ROLL_DIE, &[D20]);
+                if signed(d20) >= ALIGNS_UNDER {
+                    cost += 1;
+                } else {
+                    cost += 4;
+                    m.write16(rat + ITEM_FLAGS, m.read16(rat + ITEM_FLAGS) | ITEM_BLESSED);
+                    let magnitude = if level < MAGIC_NEEDS_LEVEL {
+                        cost += 2;
+                        0
+                    } else {
+                        cost += 11;
+                        let rolled = call_split(
+                            m,
+                            GIVE_UP_BLOCK2,
+                            ROLL_DIE,
+                            &[BONUS_LEVEL_DIVISOR as u16],
+                        );
+                        rolled
+                            .wrapping_add((level / BONUS_LEVEL_DIVISOR) as u16)
+                            .wrapping_mul(2)
+                    };
+                    cost += 14;
+                    attach_factory_effect(m, record, EFFECT_TO_HIT, magnitude, TAG_TO_HIT);
+                    cost += 2;
+                    let magnitude = if level < MAGIC_NEEDS_LEVEL {
+                        cost += 2;
+                        0
+                    } else {
+                        cost += 8;
+                        call_split(
+                            m,
+                            GIVE_UP_BLOCK2,
+                            ROLL_DIE,
+                            &[(level / BONUS_LEVEL_DIVISOR) as u16],
+                        )
+                    };
+                    cost += 14;
+                    attach_factory_effect(m, record, EFFECT_DAMAGE, magnitude, TAG_DAMAGE);
+                    cost += 6;
+                    let d20 = call_split(m, GIVE_UP_BLOCK2, ROLL_DIE, &[D20]);
+                    if signed(d20) < STOPS_UNDER {
+                        cost += 1;
+                        break 'body true;
+                    }
+                }
+            }
+
+            // 0x0EBDA: a negative sixth argument rolls a property slot.
+            cost += 2;
+            let mut property_slot = m.arg16(5);
+            if signed(property_slot) < 0 {
+                cost += 9;
+                let d = descriptor.raw();
+                let groups = call_split(
+                    m,
+                    FACTORY_BLOCK,
+                    COUNT_PROPERTY_GROUPS,
+                    &[d as u16, (d >> 16) as u16, level_word],
+                );
+                if groups == 0 {
+                    cost += 1;
+                    break 'body true;
+                }
+                cost += 11;
+                let rolled = call_split(m, GIVE_UP_BLOCK2, ROLL_DIE, &[groups]);
+                property_slot = call_split(
+                    m,
+                    FACTORY_BLOCK,
+                    PROPERTY_GROUP_POSITION,
+                    &[d as u16, (d >> 16) as u16, rolled],
+                );
+                m.write_arg16(5, property_slot);
+            }
+
+            // 0x0EC11: walk the property slots from the chosen one, making a
+            // record for each entry -- and each entry chained after it -- and
+            // hanging them on the item's contents.
+            cost += 9;
+            let properties = m.read_ref(dat + DESCRIPTOR_PROPERTIES);
+            let mut cursor = m.ref_plus(properties, property_slot.wrapping_mul(2));
+            loop {
+                let index = m.read16(m.bytes_of(cursor));
+                if index == 0 {
+                    cost += 3;
+                    break;
+                }
+                // The walk test and jump, the entry lookup, its liveness test.
+                cost += 4 + 11 + 4;
+                let mut entry = property_entry(m, index);
+                loop {
+                    cost += 8;
+                    let word = m.read16(entry);
+                    let names_variant = word & PROPERTY_NAMES_VARIANT != 0;
+                    let into_handler = m.read16(entry + PROPERTY_INTO_HANDLER);
+                    let into_tag = m.read16(entry + PROPERTY_INTO_TAG);
+                    cost += 2;
+                    let magnitude = if names_variant {
+                        level_word
+                    } else {
+                        m.read16(entry + PROPERTY_MAGNITUDE)
+                    };
+                    cost += 3;
+                    let strength = if names_variant {
+                        cost += 10;
+                        let master = (word & !PROPERTY_NAMES_VARIANT)
+                            .wrapping_mul(EXPIRY_VARIANT_BYTES)
+                            .wrapping_add(MASTER_STRENGTH);
+                        m.read16(m.image(EXPIRY_VARIANTS) + u32::from(master))
+                    } else {
+                        cost += 1;
+                        0
+                    };
+                    cost += 7;
+                    call_split(
+                        m,
+                        MAKE_RECORD_BLOCK,
+                        MAKE_RECORD,
+                        &[word, strength, magnitude, into_tag, into_handler],
+                    );
+                    let fresh = m.ref_in(Reg::Dx, Reg::Ax).raw();
+
+                    cost += 3;
+                    let chain = m.read16(entry + PROPERTY_CHAIN);
+                    let slot = m.ref_plus(record, RECORD_CONTENTS as u16).raw();
+                    let chained = u16::from(chain != 0);
+                    let arguments = [
+                        slot as u16,
+                        (slot >> 16) as u16,
+                        fresh as u16,
+                        (fresh >> 16) as u16,
+                        chained,
+                    ];
+                    if chain != 0 {
+                        cost += 22 + 4;
+                        call_split(m, FACTORY_BLOCK, APPEND_RECORD, &arguments);
+                        entry = property_entry(m, chain);
+                    } else {
+                        cost += 13 + 3;
+                        call_split(m, FACTORY_BLOCK, APPEND_RECORD, &arguments);
+                        break;
+                    }
+                }
+                cost += 1;
+                cursor = m.ref_plus(cursor, 2);
+            }
+            break 'body false;
+        };
+
+        if !direct_exit {
+            // 0x0ED28: the spent control pointer is zeroed, and the loop test
+            // sees it.
+            cost += 2 + 3;
+        }
+    }
+
+    // 0x0ED3D: the inversion tail, reading the last record built.
+    cost += 3;
+    let rat = m.bytes_of(record);
+    let flags = m.read16(rat + ITEM_FLAGS);
+    if flags & ITEM_CURSED != 0 {
+        cost += 8;
+        let mark = find_contents_by_kind(m, rat, KIND_INVERSION_MARK);
+        if mark.is_null() {
+            cost += 1;
+        } else {
+            cost += 10;
+            let power = find_contents_by_kind(m, rat, EFFECT_POWER);
+            cost += 3;
+            if !power.is_null() {
+                cost += 5;
+                negate_magnitude(m, power);
+            }
+        }
+    } else {
+        cost += 3;
+        if flags & ITEM_BLESSED == 0 {
+            cost += 1;
+        } else {
+            cost += 8;
+            let mark = find_contents_by_kind(m, rat, KIND_INVERSION_MARK);
+            if !mark.is_null() {
+                cost += 11;
+                let to_hit = find_contents_by_kind(m, rat, EFFECT_TO_HIT);
+                if !to_hit.is_null() {
+                    cost += 5;
+                    negate_magnitude(m, to_hit);
+                }
+                cost += 9;
+                let damage = find_contents_by_kind(m, rat, EFFECT_DAMAGE);
+                cost += 3;
+                if !damage.is_null() {
+                    cost += 5;
+                    negate_magnitude(m, damage);
+                }
+            }
+        }
+    }
+
+    // 0x0EE0E: the item into DX:AX, and the epilogue.
+    cost += 2 + 6;
+    m.set_ref_result(item);
+    m.set_cost(cost);
+}
