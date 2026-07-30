@@ -18,21 +18,16 @@ fn main() {
             stop => panic!("{stop}"),
         }
     }
-    // The trill with the session's own biggest arguments, driven directly.
-    let before_i = machine.instructions;
-    let before_w = machine.mem.port_writes.len();
-    let ss = machine.cpu.seg[2];
-    let settled = machine.cpu.gpr[4];
-    for value in [35u16, 10, 9500, 9000] {
-        machine.cpu.gpr[4] = machine.cpu.gpr[4].wrapping_sub(2);
-        let at = (u32::from(ss) << 4) + u32::from(machine.cpu.gpr[4]);
-        machine.mem.write16(at, value);
+    machine.port_mode = dos::PortMode::Port;
+    // take_record, driven directly: three calls, watching the cost of each.
+    for round in 0..3 {
+        let before_i = machine.instructions;
+        machine.call_far(0x3B8F, 0x000B);
+        println!(
+            "take_record #{round}: {} instructions, DX:AX={:04X}:{:04X}",
+            machine.instructions - before_i,
+            machine.cpu.gpr[2],
+            machine.cpu.gpr[0],
+        );
     }
-    machine.call_far(0x3E35, 0x1CDE);
-    machine.cpu.gpr[4] = settled;
-    println!(
-        "trill(9000,9500,10,35): {} instructions, {} port writes",
-        machine.instructions - before_i,
-        machine.mem.port_writes.len() - before_w
-    );
 }

@@ -569,3 +569,16 @@ The tail: a cursed item (flags 0x200) holding property 0x80 negates its 0x9B
 magnitude; a blessed one (0x100) holding 0x80 negates 0x99 and 0x9A. Returns
 the item in DX:AX. THE DECODE IS COMPLETE -- every helper is ported and
 verified; what remains is the transcription of the body into Rust.
+
+### take_record probe results (delayprobe, 2026-07-29)
+
+Driven directly after an emulated session, the port answers IDENTICALLY to the
+original -- the same three record addresses 7CD3:07A8/07BC/07D0 -- at 108
+instructions a call against the original's 85. The port's logic and its
+constants are right. The session-level hang must therefore be an interaction:
+with take_record hooked the session either loops in game logic or slows by
+orders of magnitude somewhere. A full unbounded drift run is measuring which.
+
+Also observed at the title screen: the emulated warble drives the hooked
+next_random and start_sound at ~26k calls/second -- the intro music is playing
+tones through the ports, confirming the tone-sequence withdrawal restored it.
