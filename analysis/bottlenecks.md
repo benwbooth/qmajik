@@ -486,3 +486,14 @@ Verification: drift's speaker-write count covers the golden session's effects
 (start_sound 177 / stop_sound ~6.4k in a 25s game run); case-by-case, a
 harness like printer.rs can call effect N directly and compare port-write
 streams.
+
+### Jukebox case map (parser survey)
+
+Cases 0 and 10 are pure warble/delay straight lines. The rest need eyes: most
+carry si-loops around warble calls; cases 7/13 call 0x3E35:0x1CDE (image
+0x37F2E) and case 8 calls 0x3E35:0x1CA8 (0x37EF8) -- two sibling tone
+functions next to play_warble, likely rising/falling single sweeps, decode
+before porting; cases 5/16/17 push a computed register (read the lines);
+18/20 start `xor dx,dx` (a long value for something). A transcription parser
+is in tools/jukebox_parse.py -- extend it per pattern rather than hand-copying
+the thousand numbers.
