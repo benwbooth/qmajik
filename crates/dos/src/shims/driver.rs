@@ -836,3 +836,16 @@ pub fn register_driver_abi(m: &mut dyn Machine) {
     }
     fail(m, NOT_KNOWN)
 }
+
+/// Original: MAJIK+0x01F97 (0810:1F97), entered by far call.
+///
+/// Ask the driver how many colours the mode offers, and answer one less --
+/// the highest usable index. The request sets only the low byte of AX, so the
+/// high byte goes to the driver as whatever the caller left there, exactly as
+/// the original leaves it.
+pub fn highest_colour_abi(m: &mut dyn Machine) {
+    let ax = (m.reg(Reg::Ax) & 0xFF00) | 1;
+    dispatch_values(m, 0, &[(Reg::Ax, ax)]);
+    let colours = m.reg(Reg::Cx);
+    m.set_reg(Reg::Ax, colours.wrapping_sub(1));
+}

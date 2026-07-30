@@ -1914,4 +1914,13 @@ pub const PORTED: &[PortedFunction] = &[
         returns: Returns::Long,
         pops: 0,
     },
+    PortedFunction {
+        name: "highest_colour",
+        image_offset: 0x0_1F97,
+        far: true,
+        instruction_cost: 40,
+        run: driver::highest_colour_abi,
+        returns: Returns::Word,
+        pops: 0,
+    },
 ];
