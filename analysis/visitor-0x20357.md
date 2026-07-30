@@ -164,3 +164,16 @@ Still to read: lines 600-1595 (~500 instructions): the visible path of the
 in-loop block, the terrain blocking test, the apply_ring_effect (0x21F1) call
 sites, the mark_line_seen sites, the ring clamps, the four self-recursions,
 and the loop tail at 0x20B7C. Continue with the same grep elision.
+
+## COMPLETE (chunk 8, 0x20B24-0x20B96): the function ends at 0x20B96
+
+The 783-instruction figure was callgraph overshoot: the retf is at 0x20B96
+(~520 real instructions), and the "self-recursions"/0x21F1 calls in the survey
+belong to the following functions (the two ring clamps and visit_sight_ring's
+original). Loop tail: unless the hero sees through walls, blocks_sight(si,di)
+(0xCC06) == 0 ends the ray; remaining recomputed from ring - cursor; both
+exits return 0. Full structure: prologue square-pass on the hero's own square,
+then walk toward the ring square doing a per-step noticing roll and the same
+square-pass, stopping at sight-blocking squares. Ported as one shared
+square-pass function used by prologue and loop, exactly as the binary shares
+the code by duplication.

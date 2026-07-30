@@ -1860,4 +1860,13 @@ pub const PORTED: &[PortedFunction] = &[
         returns: Returns::Word,
         pops: 0,
     },
+    PortedFunction {
+        name: "keep_sight_line_current",
+        image_offset: 0x2_0357,
+        far: true,
+        instruction_cost: 520,
+        run: map::keep_sight_line_current_abi,
+        returns: Returns::Word,
+        pops: 0,
+    },
 ];

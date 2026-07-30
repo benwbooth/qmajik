@@ -1563,3 +1563,185 @@ pub fn apply_ring_effect_abi(m: &mut dyn Machine) {
     m.write8(flags_at, flags & !SEEN_BIT);
     m.set_reg(Reg::Ax, answer);
 }
+
+/// The wall glyph, which is remembered rather than erased, and the pieces the
+/// square pass leans on.
+const WALL_CHAR: u8 = 0xDB;
+const BLANK_CHAR: u8 = 0x20;
+const GLYPH_AT: u32 = 0x0_DEFF;
+const DRAW_AT: u32 = 0x3_70A5;
+const NOTICING: u32 = 0x2_3760;
+const HERO_STEALTH: u32 = 0x3_4F95;
+const SIGHT_BLOCKED_AT: u32 = 0x0_CC06;
+
+/// One square of the sight walk: keep what is remembered about it in step with
+/// what the hero can currently tell.
+///
+/// A square the hero fails to notice ("hidden") keeps a remembered character:
+/// missing one, it is fetched, drawn in colour zero and remembered; matching,
+/// only the changed bit clears; out of view, remembered without drawing; a
+/// blank fetch just wipes the pixels and leaves the changed bit for later. A
+/// square the hero *does* notice is un-remembered instead -- wiped and blanked
+/// unless it is the wall character, which stays -- and out of view it keeps its
+/// changed bit so the scroll can deal with it. An unchanged noticed square
+/// with a stale character is blanked too. Answers whether the square is now
+/// dealt with.
+fn keep_square_current(m: &mut dyn Machine, row: u16, column: u16, hidden: bool) -> bool {
+    let terrain = m.read_ref(m.image(TERRAIN_TABLE));
+    let pair = row
+        .wrapping_mul(TERRAIN_ROW_BYTES)
+        .wrapping_add(column.wrapping_mul(SQUARE_BYTES));
+    let char_at = m.bytes_of(m.ref_plus(terrain, pair));
+    let flags_at = m.bytes_of(m.ref_plus(terrain, pair.wrapping_add(1)));
+
+    let x = row
+        .wrapping_sub(m.read16(m.image(VIEW_TOP)))
+        .wrapping_add(1)
+        .wrapping_mul(m.read16(m.image(STEP_ACROSS)));
+    let y = column
+        .wrapping_sub(m.read16(m.image(VIEW_LEFT)))
+        .wrapping_add(1)
+        .wrapping_mul(m.read16(m.image(STEP_DOWN)));
+    let wipe = |m: &mut dyn Machine| {
+        let image = m.read_ref(m.image(WIPE_IMAGE)).raw();
+        call_at(m, WIPE_DRAW, &[x, y, image as u16, (image >> 16) as u16, 0]);
+    };
+
+    let known = m.read8(char_at);
+    if hidden && known == BLANK_CHAR {
+        let flags = m.read8(flags_at);
+        m.write8(flags_at, flags | CHANGED_BIT);
+    }
+
+    let mut handled = hidden;
+    if m.read8(flags_at) & CHANGED_BIT != 0 {
+        if hidden {
+            let glyph = call_at(m, GLYPH_AT, &[row, column]) as u8;
+            if call_at(m, WITHIN_VIEW, &[row, column]) == 0 {
+                m.write8(char_at, glyph);
+                let flags = m.read8(flags_at);
+                m.write8(flags_at, flags & !CHANGED_BIT);
+            } else if glyph == BLANK_CHAR {
+                wipe(m);
+            } else {
+                // Parked before the comparison: the original writes the byte
+                // even when nothing gets drawn, and the journal sees it.
+                m.write8(m.image(GLYPH_BLOCK) + u32::from(GLYPH_OFFSET), glyph);
+                if known != glyph {
+                    wipe(m);
+                    let text = m.ref_within(GLYPH_BLOCK, GLYPH_OFFSET).raw();
+                    call_at(m, DRAW_AT, &[0, x, y, text as u16, (text >> 16) as u16]);
+                    m.write8(char_at, glyph);
+                }
+                let flags = m.read8(flags_at);
+                m.write8(flags_at, flags & !CHANGED_BIT);
+            }
+        } else {
+            if call_at(m, WITHIN_VIEW, &[row, column]) != 0 {
+                if m.read8(char_at) != WALL_CHAR {
+                    wipe(m);
+                }
+                let flags = m.read8(flags_at);
+                m.write8(flags_at, flags & !CHANGED_BIT);
+            }
+            if m.read8(char_at) != WALL_CHAR {
+                m.write8(char_at, BLANK_CHAR);
+            }
+            handled = true;
+        }
+    }
+
+    if !handled {
+        let stale = m.read8(char_at);
+        if stale != BLANK_CHAR && stale != WALL_CHAR && call_at(m, WITHIN_VIEW, &[row, column]) != 0
+        {
+            m.write8(char_at, BLANK_CHAR);
+            wipe(m);
+        }
+    }
+    handled
+}
+
+/// Original: MAJIK+0x20357 (25F8:24D7), entered by far call from the ring
+/// sweep, 576 times a session.
+///
+/// Walk from the hero to a ring square, keeping every square on the way
+/// current: rolled against the hero's perception square by square, redrawn or
+/// un-remembered accordingly, and stopped where something blocks sight --
+/// unless the hero sees through walls.
+pub fn keep_sight_line_current_abi(m: &mut dyn Machine) {
+    let mut row = m.arg16(0) as i16;
+    let mut column = m.arg16(1) as i16;
+    let ring_row = m.arg16(2) as i16;
+    let ring_column = m.arg16(3) as i16;
+
+    let hero = m.read_ref(m.image(HERO_POINTER));
+    let at = m.bytes_of(hero);
+    let through_walls = m.read8(at + FLAGS) & SEES_THROUGH_WALLS != 0;
+    let blind = m.read8(at + OTHER_FLAGS) & CANNOT_SEE != 0;
+    let raw = hero.raw();
+    let to_notice =
+        100i16.wrapping_sub(call_at(m, HERO_STEALTH, &[raw as u16, (raw >> 16) as u16]) as i16);
+
+    let roll_hidden = |m: &mut dyn Machine, row: i16, column: i16| {
+        let rolled = call_at(m, NOTICING, &[row as u16, column as u16]) as i16;
+        rolled > to_notice && !blind
+    };
+
+    let hidden = roll_hidden(m, row, column);
+    keep_square_current(m, row as u16, column as u16, hidden);
+
+    let across = ring_row - row;
+    let down = ring_column - column;
+    let step_row = if across > 0 { 1 } else { -1 };
+    let step_column = if down > 0 { 1 } else { -1 };
+    let mut shape = 0u16;
+    if across.abs() == down.abs() {
+        shape = DIAGONAL;
+    }
+    if down.abs() > across.abs() {
+        shape = MOSTLY_VERTICAL;
+    }
+    if across.abs() > down.abs() {
+        shape = MOSTLY_HORIZONTAL;
+    }
+    if across.abs() == 0 {
+        shape = VERTICAL;
+    }
+    if down.abs() == 0 {
+        shape = HORIZONTAL;
+    }
+    let cross = (across as u16)
+        .wrapping_mul(column as u16)
+        .wrapping_sub((down as u16).wrapping_mul(row as u16));
+
+    while row != ring_row || column != ring_column {
+        match shape {
+            DIAGONAL => {
+                row += step_row;
+                column += step_column;
+            }
+            VERTICAL => column += step_column,
+            HORIZONTAL => row += step_row,
+            MOSTLY_VERTICAL => {
+                column += step_column;
+                let over = (down as u16).wrapping_mul(0xFFFF) as i16;
+                let axis = (across as u16).wrapping_mul(column as u16);
+                row = divide(cross.wrapping_sub(axis) as i16, over);
+            }
+            MOSTLY_HORIZONTAL => {
+                row += step_row;
+                let axis = (down as u16).wrapping_mul(row as u16);
+                column = divide(axis.wrapping_add(cross) as i16, across);
+            }
+            _ => {}
+        }
+        let hidden = roll_hidden(m, row, column);
+        keep_square_current(m, row as u16, column as u16, hidden);
+
+        if !through_walls && call_at(m, SIGHT_BLOCKED_AT, &[row as u16, column as u16]) == 0 {
+            break;
+        }
+    }
+    m.set_reg(Reg::Ax, 0);
+}
