@@ -45,7 +45,7 @@ PROVIDES = {
 
 
 def ports():
-    text = open("crates/port/src/lib.rs").read()
+    text = open("crates/dos/src/shims/table.rs").read()
     for block in re.findall(r"PortedFunction \{(.*?)\n    \}", text, re.S):
         name = re.search(r'name: "([^"]+)"', block)
         offset = re.search(r"image_offset: (0x[0-9A-Fa-f_]+)", block)
