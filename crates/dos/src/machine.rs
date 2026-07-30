@@ -192,6 +192,18 @@ pub struct Machine {
     /// measurement and show up as the two disagreeing about the BIOS tick
     /// counter. Freezing it puts both runs at the same instant.
     pub timer_frozen: bool,
+    /// The exact instruction price the port just declared for the path it
+    /// took, when it declared one. Consumed by the step that ran it.
+    pub last_port_cost: Option<u64>,
+    /// Force every `srand` call to seed with this value.
+    ///
+    /// The game seeds itself from the clock, and the clock is the instruction
+    /// counter -- so two machines whose ported calls are charged slightly
+    /// different costs read the tick on different sides of a boundary and draw
+    /// different dungeons, burying a port's real behaviour under an avalanche
+    /// of honestly-diverged randomness. Verification harnesses pin both
+    /// machines to the same seed; play leaves this unset.
+    pub pinned_seed: Option<u16>,
 }
 
 impl Machine {
@@ -253,6 +265,8 @@ impl Machine {
             instruction_cost: Default::default(),
             divergences: Vec::new(),
             running_original: false,
+            last_port_cost: None,
+            pinned_seed: None,
         })
     }
 
@@ -289,6 +303,19 @@ impl Machine {
             return self.service(vector);
         }
 
+        // A pinned seed is imposed by rewriting srand's stacked argument at
+        // its entry, before either implementation reads it -- the one place
+        // the fix applies identically whether the function then runs emulated
+        // or ported.
+        if let Some(pin) = self.pinned_seed {
+            let entry =
+                x86::linear(crate::hooks::IMAGE_SEGMENT, 0) + crate::shims::SEED_RANDOM_IMAGE;
+            if x86::linear(self.cpu.seg[1], self.cpu.ip) == entry {
+                let argument = x86::linear(self.cpu.seg[2], self.cpu.gpr[4]) + 4;
+                self.mem.write16(argument, pin);
+            }
+        }
+
         // A ported function replaces the original from its entry point. This
         // has to happen in the machine's own step, not in whatever tool
         // happens to be driving it, or the ports exist without ever running.
@@ -310,15 +337,22 @@ impl Machine {
                         }
                     }
                     _ => {
+                        self.last_port_cost = None;
                         if self.run_port(&hook) {
                             // The port wants a keystroke it has not got. Leave
                             // the call unmade so it is entered again.
+                            self.last_port_cost = None;
                             return Some(Stop::WaitingForKey);
                         }
                         // Charge the port what the original would have cost,
                         // or the machine's clock runs fast and the game seeds
-                        // itself differently.
-                        self.advance_clock(hook.function.instruction_cost);
+                        // itself differently. A port that declared the exact
+                        // price of the path it took is charged that instead.
+                        let cost = self
+                            .last_port_cost
+                            .take()
+                            .unwrap_or(hook.function.instruction_cost);
+                        self.advance_clock(cost);
                     }
                 }
                 if let Some(call) = describing {

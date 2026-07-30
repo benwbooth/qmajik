@@ -318,6 +318,9 @@ impl PortMachine for PortView<'_> {
         self.machine.cpu.seg[0] = segment;
         self.machine.cpu.gpr[3] = offset;
     }
+    fn set_cost(&mut self, instructions: u64) {
+        self.machine.last_port_cost = Some(instructions);
+    }
     fn buffer(&self) -> Ref {
         pack_ref(self.machine.cpu.seg[0], self.machine.cpu.gpr[3])
     }

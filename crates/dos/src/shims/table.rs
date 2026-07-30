@@ -91,6 +91,9 @@ impl std::fmt::Debug for PortedFunction {
 ///
 /// A hook cannot exist without an entry here, so a ported function cannot end
 /// up unreachable -- which is exactly what happened to the previous attempt.
+/// srand's entry, named so `Machine::step` can pin the seed there.
+pub const SEED_RANDOM_IMAGE: u32 = 0x3_EFF6;
+
 pub const PORTED: &[PortedFunction] = &[
     PortedFunction {
         name: "long_multiply",
@@ -276,7 +279,7 @@ pub const PORTED: &[PortedFunction] = &[
     },
     PortedFunction {
         name: "seed_random",
-        image_offset: 0x3_EFF6,
+        image_offset: SEED_RANDOM_IMAGE,
         far: true,
         instruction_cost: 12,
         run: turbo_c::seed_random_abi,
@@ -1921,6 +1924,15 @@ pub const PORTED: &[PortedFunction] = &[
         instruction_cost: 40,
         run: driver::highest_colour_abi,
         returns: Returns::Word,
+        pops: 0,
+    },
+    PortedFunction {
+        name: "take_record",
+        image_offset: 0x3_37FB,
+        far: true,
+        instruction_cost: 85,
+        run: records::take_record_abi,
+        returns: Returns::Long,
         pops: 0,
     },
 ];

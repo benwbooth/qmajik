@@ -27,4 +27,4 @@ pub mod turbo_c;
 pub mod video;
 
 pub use machine::{Flag, Machine, Ref, Reg};
-pub use table::{PortedFunction, Returns, PORTED};
+pub use table::{PortedFunction, Returns, PORTED, SEED_RANDOM_IMAGE};

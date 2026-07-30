@@ -10,7 +10,7 @@
 //! record kind is compared against a bare number, and nothing in the code says
 //! what that number stands for.
 
-use crate::shims::machine::{signed, Machine, Ref, Reg};
+use crate::shims::machine::{signed, Flag, Machine, Ref, Reg};
 use crate::shims::map::{ENTRY_STRIDE, GRID_POINTER, ROW_STRIDE};
 
 /// The word in a grid entry naming which record list belongs to it.
@@ -1017,22 +1017,17 @@ const SPARE_BYTES: u16 = 0x14;
 const SPARE_NEXT: u32 = 0;
 const SPARE_PREVIOUS: u32 = 4;
 
-/// WITHDRAWN -- not installed. Installing it hangs the run: `drift` and `shadow`
-/// both finish in minutes normally and neither produced anything in ten.
-///
-/// A hang rather than a wrong answer means a loop that does not end. Ruled out
-/// by measurement so far: the refill has no callees (no recursion through the
-/// hook), and entering all three callees at their true segment splits changes
-/// nothing -- the hang is not the rebased-CS trap that felled take_from_block.
-/// The next probe should drive this function directly, delayprobe-style, and
-/// watch where the instruction counter goes.
-///
-/// What is left to note rather than to conclude: this and `take_from_block`
-/// (`0x1CFF3`, also withdrawn) are the two allocators, this one calls that one,
-/// and both broke the game while the per-call comparison reported them clean. Two
-/// failures with that much in common are more likely one cause than two.
-///
 /// Original: MAJIK+0x337FB (3B8F:000B), entered by far call, from 7 sites.
+///
+/// The port that taught the harness two lessons. It verified clean per call
+/// and still derailed the session twice over: the free-list path forgot to
+/// make the taken record the result (every isolated probe had happened to
+/// exercise the fresh path), and charging a constant cost for a function
+/// whose paths differ in length drifted the clock ~48 instructions per call
+/// -- enough that a timer read inside map generation landed on the other
+/// side of a tick and the game seeded itself a different dungeon. Hence the
+/// exact per-path prices below, and the exit registers: ES:BX carry the
+/// record and CX the popped size argument, which emulated callers may read.
 ///
 /// Take a record from the pool, or make a new one.
 ///
@@ -1046,14 +1041,22 @@ const SPARE_PREVIOUS: u32 = 4;
 /// original's behaviour and not an oversight in this port: the game has never run
 /// out, so the path has never mattered.
 pub fn take_record_abi(m: &mut dyn Machine) {
+    // The exact instruction price of each path, counted from the listing:
+    // nine instructions to the first branch, nineteen from the merge point
+    // through the return, and each path's own between. Charged exactly
+    // because this runs hundreds of times during map generation, where any
+    // constant's error accumulates into clock drift the game can observe.
+    let mut cost: u64 = 9 + 19;
     let list = m.image(SPARE_RECORDS);
     if m.read_ref(list).raw() == m.null_ref().raw() {
         let target = m.ref_within(REFILL_BLOCK, REFILL_OFFSET);
         m.call_with(target, &[]);
+        cost += 4;
     }
 
     let taken = m.read_ref(list);
-    if taken.raw() != m.null_ref().raw() {
+    let record = if taken.raw() != m.null_ref().raw() {
+        cost += 11;
         // Unhook it, and cut the back-link of whatever is now first.
         let next = m.read_ref(m.bytes_of(taken) + SPARE_NEXT);
         m.write_ref(list, next);
@@ -1061,10 +1064,16 @@ pub fn take_record_abi(m: &mut dyn Machine) {
             let at = m.bytes_of(next);
             m.write16(at + SPARE_PREVIOUS, 0);
             m.write16(at + SPARE_PREVIOUS + 2, 0);
+            cost += 2;
         }
         let left = m.read16(m.image(SPARE_RECORD_COUNT)).wrapping_sub(1);
         m.write16(m.image(SPARE_RECORD_COUNT), left);
+        // The original's last flag-setter on this path is that decrement.
+        m.set_flag(Flag::Zero, left == 0);
+        m.set_flag(Flag::Carry, false);
+        taken
     } else {
+        cost += 8;
         let target = m.ref_within(TAKE_BYTES_BLOCK, TAKE_BYTES_OFFSET);
         let low = m.call_with(target, &[SPARE_BYTES]);
         let high = m.reg(Reg::Dx);
@@ -1073,20 +1082,30 @@ pub fn take_record_abi(m: &mut dyn Machine) {
             let raw = message.raw();
             let target = m.ref_within(GIVE_UP_BLOCK2, GIVE_UP_OFFSET2);
             m.call_with(target, &[raw as u16, (raw >> 16) as u16]);
+            cost += 7;
         } else {
             let made = m.read16(m.image(RECORDS_EVER_MADE)).wrapping_add(1);
             m.write16(m.image(RECORDS_EVER_MADE), made);
+            // The original's last flag-setter here is that increment.
+            m.set_flag(Flag::Zero, made == 0);
+            cost += 1;
         }
+        m.set_flag(Flag::Carry, false);
+        // The caller-side `pop cx` that removes the size argument.
+        m.set_reg(Reg::Cx, SPARE_BYTES);
         m.set_reg(Reg::Ax, low);
         m.set_reg(Reg::Dx, high);
-    }
+        m.ref_in(Reg::Dx, Reg::Ax)
+    };
+    m.set_cost(cost);
 
-    // Whichever way it was obtained, every word of it is cleared.
-    let record = m.ref_in(Reg::Dx, Reg::Ax);
+    // Whichever way it was obtained, every word of it is cleared -- through
+    // ES:BX in the original, which its callers are free to read afterwards.
     let at = m.bytes_of(record);
     for word in 0..SPARE_BYTES / 2 {
         m.write16(at + u32::from(word) * 2, 0);
     }
+    m.set_buffer(record);
     m.set_ref_result(record);
 }
 

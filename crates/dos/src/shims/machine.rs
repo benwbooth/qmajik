@@ -223,6 +223,17 @@ pub trait Machine {
     /// port has to hand over a whole pointer rather than an address.
     fn set_buffer(&mut self, value: Ref);
 
+    /// Charge this call exactly this many instructions instead of the
+    /// function's declared constant.
+    ///
+    /// The clock is the instruction counter, so a function whose paths differ
+    /// in length cannot be charged one constant without the clock drifting
+    /// from the original's -- and the game reads that clock. A port that knows
+    /// which path it took declares the exact price of that path: the
+    /// function's own instructions only, since everything reached through
+    /// `call_with` retires its instructions as it runs.
+    fn set_cost(&mut self, _instructions: u64) {}
+
     /// What the driver left in its buffer register pair.
     fn buffer(&self) -> Ref;
 

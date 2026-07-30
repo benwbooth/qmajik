@@ -1,5 +1,26 @@
-//! What does one emulated delay(10) cost when a port drives it via call_far?
+//! Where does the session with take_record ported first leave the rails?
+//! Two machines run the golden session key by key -- one with every port
+//! but take_record, one with every port -- and the record-keeping counters
+//! are compared after each key.
 use std::path::PathBuf;
+
+const IMAGE: u32 = 0x8100;
+const RECORDS_EVER_MADE: u32 = 0x5_13D0;
+const SPARE_COUNT_A: u32 = 0x5_13CE;
+const SPARE_COUNT_B: u32 = 0x5_1588;
+const GAME_CLOCK: u32 = 0x4_068E;
+const RANDOM_SEED: u32 = 0x5_3400;
+
+fn counters(machine: &dos::Machine) -> [u32; 5] {
+    [
+        machine.mem.read16(RECORDS_EVER_MADE + IMAGE) as u32,
+        machine.mem.read16(SPARE_COUNT_A + IMAGE) as u32,
+        machine.mem.read16(SPARE_COUNT_B + IMAGE) as u32,
+        machine.mem.read16(GAME_CLOCK + IMAGE) as u32,
+        machine.mem.read16(RANDOM_SEED + IMAGE) as u32
+            | (machine.mem.read16(RANDOM_SEED + IMAGE + 2) as u32) << 16,
+    ]
+}
 
 fn main() {
     let root = PathBuf::from(concat!(
@@ -7,38 +28,41 @@ fn main() {
         "/../../original/game/qmajik"
     ));
     let exe = std::fs::read(root.join("MAJIK.EXE")).expect("read");
-    let mut machine = dos::Machine::boot(&exe, root).expect("boot");
-    machine.port_mode = dos::PortMode::Port;
-    for (step, key) in dos::golden::session().enumerate() {
-        if let Some(key) = key {
-            machine.push_key(key);
-        }
-        let before = std::time::Instant::now();
-        match machine.run(1_000_000) {
-            dos::Stop::Budget | dos::Stop::WaitingForKey => {}
-            stop => panic!("{stop}"),
-        }
-        let took = before.elapsed();
-        if took.as_millis() > 400 {
-            eprintln!("key {step}: {}ms", took.as_millis());
-        }
+    let mut reference = dos::Machine::boot(&exe, root.clone()).expect("boot");
+    let mut candidate = dos::Machine::boot(&exe, root).expect("boot");
+    for machine in [&mut reference, &mut candidate] {
+        machine.port_mode = dos::PortMode::Port;
+        machine.pinned_seed = Some(0x4D51);
     }
-    eprintln!("session completed");
-    eprintln!(
-        "records ever made: {}, arena offset: {:04X}",
-        machine.mem.read16(0x5_13D0 + 0x8100),
-        machine.mem.read16(0x4_C590 + 0x8100),
+    reference.port_filter = Some(
+        dos::PORTED
+            .iter()
+            .map(|f| f.name)
+            .filter(|n| *n != "take_record")
+            .collect(),
     );
-    machine.port_mode = dos::PortMode::Port;
-    // take_record, driven directly: three calls, watching the cost of each.
-    for round in 0..3 {
-        let before_i = machine.instructions;
-        machine.call_far(0x3B8F, 0x000B);
+    for (step, key) in dos::golden::session().enumerate() {
+        for machine in [&mut reference, &mut candidate] {
+            if let Some(key) = key {
+                machine.push_key(key);
+            }
+            match machine.run(1_000_000) {
+                dos::Stop::Budget | dos::Stop::WaitingForKey => {}
+                stop => panic!("{stop}"),
+            }
+        }
+        let (a, b) = (counters(&reference), counters(&candidate));
         println!(
-            "take_record #{round}: {} instructions, DX:AX={:04X}:{:04X}",
-            machine.instructions - before_i,
-            machine.cpu.gpr[2],
-            machine.cpu.gpr[0],
+            "key {step}: made {:04X}/{:04X} seed {:08X}/{:08X} instr {}/{} ticks {}/{}",
+            a[0], b[0], a[4], b[4],
+            reference.instructions, candidate.instructions,
+            reference.instructions / reference.instructions_per_tick,
+            candidate.instructions / candidate.instructions_per_tick,
         );
+        if a != b {
+            println!("counters diverge: {a:04X?} vs {b:04X?}");
+            return;
+        }
     }
+    println!("sessions agree throughout: {:04X?}", counters(&reference));
 }
