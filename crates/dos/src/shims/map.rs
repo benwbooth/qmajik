@@ -329,6 +329,99 @@ fn entry_offset(row: u16, column: u16) -> u32 {
     u32::from(row.wrapping_mul(ROW_STRIDE)) + u32::from(column) * ENTRY_STRIDE
 }
 
+/// What the whole-map teardown leans on. The kind writer and the record
+/// clearer are already ported and reached through the machine like any other
+/// callee. The two per-cell teardowns and the final reclaimer are still
+/// emulated; none of the three has a jump table, but each is entered at the
+/// true segment split its `lcall` spells (1305:1592, 1305:14FF, 3B8F:0B6F)
+/// rather than a normalised one.
+const SET_POSITION_KIND: u32 = 0x0_BA4E;
+const CLEAR_POSITION_RECORDS: u32 = 0x0_C382;
+/// The block the two teardowns live in -- segment 1305 of the image -- and
+/// their entries: releasing a position's blocker, and taking down whatever
+/// creature stands there.
+const POSITION_BLOCK: u32 = 0x0_AF50;
+const RELEASE_BLOCKER: u16 = 0x1592;
+const TAKE_DOWN_CREATURE: u16 = 0x14FF;
+/// The record pool's block -- segment 3B8F -- and the reclaimer that sweeps
+/// every freed record back into it.
+const POOL_BLOCK: u32 = 0x3_37F0;
+const RECLAIM_EVERYTHING: u16 = 0x0B6F;
+
+/// The kind every position is filled back with -- the unbroken ground the
+/// builder then carves a level out of -- and the nought passed where other
+/// callers of the kind writer pass the dungeon level. Both are bare numbers
+/// at MAJIK+0x095C0.
+const KIND_UNCARVED: u16 = 3;
+const NO_LEVEL: u16 = 0;
+
+/// The exact instruction prices of MAJIK+0x095AB, counted from the listing.
+/// Entry and exit are seven each, the closing `lcall` and `retf` included.
+/// Loop control is the `xor`+`jmp` into each loop, a two-instruction bound
+/// test run once more than the body, and a back-jump and an increment per
+/// iteration: 2 + 101*2 + 100 + 100 outer, 2 + 51*2 + 50 + 50 per row. The
+/// fixed cell price is the kind call with its four pushes and `add sp` (8),
+/// the first slot probe (22), and the two shorter probes (22 each); every
+/// release taken adds its two pushes, the call, and two `pop cx`.
+const RAZE_ENTRY_AND_EXIT: u64 = 14;
+const RAZE_OUTER_CONTROL: u64 = 404;
+const RAZE_ROW_CONTROL: u64 = 204;
+const RAZE_CELL: u64 = 74;
+const RAZE_RELEASE: u64 = 5;
+
+/// Original: MAJIK+0x095AB (0F5E:20CB), entered by far call, once a session.
+///
+/// Raze the whole map -- border rows included -- before the builder carves a
+/// level. Every position is set back to uncarved ground, which releases the
+/// records standing on it, and is then swept for what the kind change leaves
+/// behind: a floor list whose table slot is still non-null, its blocker, and
+/// its creature, each through its own teardown. One reclaim pass at the end
+/// puts everything freed back in the record pool.
+///
+/// The floor probe re-reads the position's list index *after* the kind change
+/// has already emptied an occupied position -- and zeroed its index with it,
+/// so on those positions the probe reads slot nought of the table rather than
+/// the position's own list. Reproduced rather than smoothed over: the order
+/// records are released in is the order the pool hands them back out, and the
+/// builder draws from that pool.
+pub fn raze_the_map_abi(m: &mut dyn Machine) {
+    let mut releases: u64 = 0;
+    for row in 0..GRID_ROWS {
+        for column in 0..GRID_COLUMNS {
+            call_at(m, SET_POSITION_KIND, &[row, column, KIND_UNCARVED, NO_LEVEL]);
+
+            if !record_at(m, row as i16, column as i16, CELL_FLOOR, FLOOR_TABLE).is_null() {
+                call_at(m, CLEAR_POSITION_RECORDS, &[row, column]);
+                releases += 1;
+            }
+            if !record_at(m, row as i16, column as i16, CELL_BLOCKER, BLOCKER_TABLE).is_null() {
+                let target = m.ref_within(POSITION_BLOCK, RELEASE_BLOCKER);
+                m.call_with(target, &[row, column]);
+                releases += 1;
+            }
+            if !record_at(m, row as i16, column as i16, CELL_CREATURE, CREATURE_TABLE).is_null() {
+                let target = m.ref_within(POSITION_BLOCK, TAKE_DOWN_CREATURE);
+                m.call_with(target, &[row, column]);
+                releases += 1;
+            }
+        }
+    }
+    let target = m.ref_within(POOL_BLOCK, RECLAIM_EVERYTHING);
+    m.call_with(target, &[]);
+
+    // The exact price of the path taken: the fixed sweep plus five
+    // instructions for every release that fired. Everything reached through
+    // `call_with` charges itself.
+    m.set_cost(
+        RAZE_ENTRY_AND_EXIT
+            + RAZE_OUTER_CONTROL
+            + u64::from(GRID_ROWS) * RAZE_ROW_CONTROL
+            + u64::from(GRID_ROWS) * u64::from(GRID_COLUMNS) * RAZE_CELL
+            + releases * RAZE_RELEASE,
+    );
+    m.set_reg(Reg::Ax, 0);
+}
+
 /// Original: MAJIK+0x096EA (0F5E:220A), entered by far call, from 3 sites.
 pub fn mark_plain_positions_abi(m: &mut dyn Machine) {
     if let Some(mut grid) = read_grid(m) {

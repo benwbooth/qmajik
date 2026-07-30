@@ -1063,6 +1063,19 @@ pub const PORTED: &[PortedFunction] = &[
         pops: 0,
     },
     PortedFunction {
+        name: "raze_the_map",
+        image_offset: 0x0_95AB,
+        far: true,
+        // The fixed floor of the sweep -- its own instructions only, since
+        // every callee is reached through `call_with` and charges itself. The
+        // port charges the exact price of its path with `set_cost`, releases
+        // included, so this constant is the fallback that never fires.
+        instruction_cost: 390_818,
+        run: map::raze_the_map_abi,
+        returns: Returns::Word,
+        pops: 0,
+    },
+    PortedFunction {
         name: "mark_plain_positions",
         image_offset: 0x0_96EA,
         far: true,
