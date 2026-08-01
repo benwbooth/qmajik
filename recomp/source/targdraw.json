@@ -1,0 +1,32 @@
+{
+  "assembly_rewrites": [],
+  "compiler_flags": [
+    "-mh",
+    "-O",
+    "-Z"
+  ],
+  "executable": "../../original/game/qmajik/MAJIK.EXE",
+  "functions": [
+    {
+      "expected_fixups": [
+        {
+          "executable_value_le": 20464,
+          "meaning": "module data-segment base",
+          "mz_relocation": true,
+          "public_offset": 5
+        },
+        {
+          "executable_value_le": 565379625,
+          "meaning": "linker-selected reference to _blink_map_position",
+          "mz_relocation": true,
+          "public_offset": 74,
+          "target_name": "_blink_map_position"
+        }
+      ],
+      "image_offset": 179190,
+      "public": "_blink_visible_target"
+    }
+  ],
+  "schema": 1,
+  "source": "targdraw.c"
+}

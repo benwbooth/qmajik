@@ -1,0 +1,32 @@
+{
+  "assembly_rewrites": [],
+  "compiler_flags": [
+    "-mh",
+    "-O",
+    "-Z"
+  ],
+  "executable": "../../original/game/qmajik/MAJIK.EXE",
+  "functions": [
+    {
+      "expected_fixups": [
+        {
+          "executable_value_le": 18964,
+          "meaning": "module data-segment base",
+          "mz_relocation": true,
+          "public_offset": 8
+        },
+        {
+          "executable_value_le": 69019208,
+          "meaning": "linker-selected reference to _find_record",
+          "mz_relocation": true,
+          "public_offset": 152,
+          "target_name": "_find_record"
+        }
+      ],
+      "image_offset": 90039,
+      "public": "_records_are_different"
+    }
+  ],
+  "schema": 1,
+  "source": "receq.c"
+}

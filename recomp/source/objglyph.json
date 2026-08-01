@@ -1,0 +1,396 @@
+{
+  "assembly_rewrites": [],
+  "compiler_flags": [
+    "-mh",
+    "-O",
+    "-Z"
+  ],
+  "executable": "../../original/game/qmajik/MAJIK.EXE",
+  "functions": [
+    {
+      "expected_fixups": [
+        {
+          "executable_value_le": 20644,
+          "meaning": "module data-segment base",
+          "mz_relocation": true,
+          "public_offset": 10
+        },
+        {
+          "executable_value_le": 16471,
+          "meaning": "linker-selected reference to _glyph_shared",
+          "mz_relocation": true,
+          "public_offset": 28,
+          "target_name": "_glyph_shared"
+        },
+        {
+          "executable_value_le": 264,
+          "meaning": "linker-selected reference to _glyph_shared",
+          "mz_relocation": false,
+          "public_offset": 35,
+          "target_name": "_glyph_shared"
+        },
+        {
+          "executable_value_le": 16556,
+          "meaning": "linker-selected reference to _glyph_object_groups",
+          "mz_relocation": true,
+          "public_offset": 57,
+          "target_name": "_glyph_object_groups"
+        },
+        {
+          "executable_value_le": 10,
+          "meaning": "linker-selected reference to _glyph_object_groups",
+          "mz_relocation": false,
+          "public_offset": 64,
+          "target_name": "_glyph_object_groups"
+        },
+        {
+          "executable_value_le": 16558,
+          "meaning": "linker-selected reference to _glyph_variant_groups",
+          "mz_relocation": true,
+          "public_offset": 96,
+          "target_name": "_glyph_variant_groups"
+        },
+        {
+          "executable_value_le": 16777,
+          "meaning": "linker-selected reference to _glyph_variant_groups",
+          "mz_relocation": false,
+          "public_offset": 103,
+          "target_name": "_glyph_variant_groups"
+        },
+        {
+          "executable_value_le": 16775,
+          "meaning": "linker-selected reference to _glyph_variant_groups",
+          "mz_relocation": false,
+          "public_offset": 108,
+          "target_name": "_glyph_variant_groups"
+        },
+        {
+          "executable_value_le": 16632,
+          "meaning": "linker-selected reference to _excluded_glyph_one",
+          "mz_relocation": false,
+          "public_offset": 133,
+          "target_name": "_excluded_glyph_one"
+        },
+        {
+          "executable_value_le": 16558,
+          "meaning": "linker-selected reference to _excluded_glyph_one",
+          "mz_relocation": true,
+          "public_offset": 136,
+          "target_name": "_excluded_glyph_one"
+        },
+        {
+          "executable_value_le": 16558,
+          "meaning": "linker-selected reference to _glyph_variant_groups",
+          "mz_relocation": true,
+          "public_offset": 165,
+          "target_name": "_glyph_variant_groups"
+        },
+        {
+          "executable_value_le": 16777,
+          "meaning": "linker-selected reference to _glyph_variant_groups",
+          "mz_relocation": false,
+          "public_offset": 172,
+          "target_name": "_glyph_variant_groups"
+        },
+        {
+          "executable_value_le": 16775,
+          "meaning": "linker-selected reference to _glyph_variant_groups",
+          "mz_relocation": false,
+          "public_offset": 177,
+          "target_name": "_glyph_variant_groups"
+        },
+        {
+          "executable_value_le": 16643,
+          "meaning": "linker-selected reference to _excluded_glyph_two",
+          "mz_relocation": false,
+          "public_offset": 202,
+          "target_name": "_excluded_glyph_two"
+        },
+        {
+          "executable_value_le": 16558,
+          "meaning": "linker-selected reference to _excluded_glyph_two",
+          "mz_relocation": true,
+          "public_offset": 205,
+          "target_name": "_excluded_glyph_two"
+        },
+        {
+          "executable_value_le": 16558,
+          "meaning": "linker-selected reference to _glyph_variant_groups",
+          "mz_relocation": true,
+          "public_offset": 234,
+          "target_name": "_glyph_variant_groups"
+        },
+        {
+          "executable_value_le": 16777,
+          "meaning": "linker-selected reference to _glyph_variant_groups",
+          "mz_relocation": false,
+          "public_offset": 241,
+          "target_name": "_glyph_variant_groups"
+        },
+        {
+          "executable_value_le": 16775,
+          "meaning": "linker-selected reference to _glyph_variant_groups",
+          "mz_relocation": false,
+          "public_offset": 246,
+          "target_name": "_glyph_variant_groups"
+        },
+        {
+          "executable_value_le": 16654,
+          "meaning": "linker-selected reference to _excluded_glyph_three",
+          "mz_relocation": false,
+          "public_offset": 271,
+          "target_name": "_excluded_glyph_three"
+        },
+        {
+          "executable_value_le": 16558,
+          "meaning": "linker-selected reference to _excluded_glyph_three",
+          "mz_relocation": true,
+          "public_offset": 274,
+          "target_name": "_excluded_glyph_three"
+        },
+        {
+          "executable_value_le": 16558,
+          "meaning": "linker-selected reference to _glyph_variant_groups",
+          "mz_relocation": true,
+          "public_offset": 303,
+          "target_name": "_glyph_variant_groups"
+        },
+        {
+          "executable_value_le": 16777,
+          "meaning": "linker-selected reference to _glyph_variant_groups",
+          "mz_relocation": false,
+          "public_offset": 310,
+          "target_name": "_glyph_variant_groups"
+        },
+        {
+          "executable_value_le": 16775,
+          "meaning": "linker-selected reference to _glyph_variant_groups",
+          "mz_relocation": false,
+          "public_offset": 315,
+          "target_name": "_glyph_variant_groups"
+        },
+        {
+          "executable_value_le": 16753,
+          "meaning": "linker-selected reference to _excluded_glyph_four",
+          "mz_relocation": false,
+          "public_offset": 340,
+          "target_name": "_excluded_glyph_four"
+        },
+        {
+          "executable_value_le": 16558,
+          "meaning": "linker-selected reference to _excluded_glyph_four",
+          "mz_relocation": true,
+          "public_offset": 343,
+          "target_name": "_excluded_glyph_four"
+        },
+        {
+          "executable_value_le": 16558,
+          "meaning": "linker-selected reference to _glyph_variant_groups",
+          "mz_relocation": true,
+          "public_offset": 402,
+          "target_name": "_glyph_variant_groups"
+        },
+        {
+          "executable_value_le": 16775,
+          "meaning": "linker-selected reference to _glyph_variant_groups",
+          "mz_relocation": false,
+          "public_offset": 409,
+          "target_name": "_glyph_variant_groups"
+        },
+        {
+          "executable_value_le": 16471,
+          "meaning": "linker-selected reference to _glyph_shared",
+          "mz_relocation": true,
+          "public_offset": 443,
+          "target_name": "_glyph_shared"
+        },
+        {
+          "executable_value_le": 315,
+          "meaning": "linker-selected reference to _glyph_shared",
+          "mz_relocation": false,
+          "public_offset": 450,
+          "target_name": "_glyph_shared"
+        },
+        {
+          "executable_value_le": 16471,
+          "meaning": "linker-selected reference to _glyph_shared",
+          "mz_relocation": true,
+          "public_offset": 472,
+          "target_name": "_glyph_shared"
+        },
+        {
+          "executable_value_le": 315,
+          "meaning": "linker-selected reference to _glyph_shared",
+          "mz_relocation": false,
+          "public_offset": 479,
+          "target_name": "_glyph_shared"
+        },
+        {
+          "executable_value_le": 69016115,
+          "meaning": "linker-selected reference to _glyph_position_is_visible",
+          "mz_relocation": true,
+          "public_offset": 497,
+          "target_name": "_glyph_position_is_visible"
+        },
+        {
+          "executable_value_le": 16471,
+          "meaning": "linker-selected reference to _glyph_shared",
+          "mz_relocation": true,
+          "public_offset": 518,
+          "target_name": "_glyph_shared"
+        },
+        {
+          "executable_value_le": 315,
+          "meaning": "linker-selected reference to _glyph_shared",
+          "mz_relocation": false,
+          "public_offset": 525,
+          "target_name": "_glyph_shared"
+        },
+        {
+          "executable_value_le": 16471,
+          "meaning": "linker-selected reference to _glyph_shared",
+          "mz_relocation": true,
+          "public_offset": 539,
+          "target_name": "_glyph_shared"
+        },
+        {
+          "executable_value_le": 96,
+          "meaning": "linker-selected reference to _glyph_shared",
+          "mz_relocation": false,
+          "public_offset": 545,
+          "target_name": "_glyph_shared"
+        },
+        {
+          "executable_value_le": 16471,
+          "meaning": "linker-selected reference to _glyph_shared",
+          "mz_relocation": true,
+          "public_offset": 550,
+          "target_name": "_glyph_shared"
+        },
+        {
+          "executable_value_le": 96,
+          "meaning": "linker-selected reference to _glyph_shared",
+          "mz_relocation": false,
+          "public_offset": 557,
+          "target_name": "_glyph_shared"
+        },
+        {
+          "executable_value_le": 565379625,
+          "meaning": "linker-selected reference to _prepare_glyph_output",
+          "mz_relocation": true,
+          "public_offset": 560,
+          "target_name": "_prepare_glyph_output"
+        },
+        {
+          "executable_value_le": 16471,
+          "meaning": "linker-selected reference to _glyph_shared",
+          "mz_relocation": true,
+          "public_offset": 568,
+          "target_name": "_glyph_shared"
+        },
+        {
+          "executable_value_le": 96,
+          "meaning": "linker-selected reference to _glyph_shared",
+          "mz_relocation": false,
+          "public_offset": 572,
+          "target_name": "_glyph_shared"
+        },
+        {
+          "executable_value_le": 16471,
+          "meaning": "linker-selected reference to _glyph_shared",
+          "mz_relocation": true,
+          "public_offset": 576,
+          "target_name": "_glyph_shared"
+        },
+        {
+          "executable_value_le": 278,
+          "meaning": "linker-selected reference to _glyph_shared",
+          "mz_relocation": false,
+          "public_offset": 585,
+          "target_name": "_glyph_shared"
+        },
+        {
+          "executable_value_le": 20884,
+          "meaning": "linker-selected reference to _glyph_screen",
+          "mz_relocation": true,
+          "public_offset": 589,
+          "target_name": "_glyph_screen"
+        },
+        {
+          "executable_value_le": 2467,
+          "meaning": "linker-selected reference to _glyph_screen",
+          "mz_relocation": false,
+          "public_offset": 596,
+          "target_name": "_glyph_screen"
+        },
+        {
+          "executable_value_le": 16471,
+          "meaning": "linker-selected reference to _glyph_shared",
+          "mz_relocation": true,
+          "public_offset": 600,
+          "target_name": "_glyph_shared"
+        },
+        {
+          "executable_value_le": 276,
+          "meaning": "linker-selected reference to _glyph_shared",
+          "mz_relocation": false,
+          "public_offset": 609,
+          "target_name": "_glyph_shared"
+        },
+        {
+          "executable_value_le": 20884,
+          "meaning": "linker-selected reference to _glyph_screen",
+          "mz_relocation": true,
+          "public_offset": 613,
+          "target_name": "_glyph_screen"
+        },
+        {
+          "executable_value_le": 2443,
+          "meaning": "linker-selected reference to _glyph_screen",
+          "mz_relocation": false,
+          "public_offset": 620,
+          "target_name": "_glyph_screen"
+        },
+        {
+          "executable_value_le": 20884,
+          "meaning": "linker-selected reference to _glyph_screen",
+          "mz_relocation": true,
+          "public_offset": 624,
+          "target_name": "_glyph_screen"
+        },
+        {
+          "executable_value_le": 2457,
+          "meaning": "linker-selected reference to _glyph_screen",
+          "mz_relocation": false,
+          "public_offset": 631,
+          "target_name": "_glyph_screen"
+        },
+        {
+          "executable_value_le": 908398165,
+          "meaning": "linker-selected reference to _draw_glyph_output",
+          "mz_relocation": true,
+          "public_offset": 634,
+          "target_name": "_draw_glyph_output"
+        },
+        {
+          "executable_value_le": 16471,
+          "meaning": "linker-selected reference to _glyph_shared",
+          "mz_relocation": true,
+          "public_offset": 651,
+          "target_name": "_glyph_shared"
+        },
+        {
+          "executable_value_le": 315,
+          "meaning": "linker-selected reference to _glyph_shared",
+          "mz_relocation": false,
+          "public_offset": 658,
+          "target_name": "_glyph_shared"
+        }
+      ],
+      "image_offset": 191680,
+      "public": "_refresh_object_glyph"
+    }
+  ],
+  "schema": 1,
+  "source": "objglyph.c"
+}

@@ -1,0 +1,46 @@
+{
+  "assembly_rewrites": [],
+  "compiler_flags": [
+    "-mh",
+    "-O",
+    "-Z"
+  ],
+  "executable": "../../original/game/qmajik/MAJIK.EXE",
+  "functions": [
+    {
+      "expected_fixups": [
+        {
+          "executable_value_le": 20845,
+          "meaning": "module data-segment base",
+          "mz_relocation": true,
+          "public_offset": 10
+        },
+        {
+          "executable_value_le": 218175414,
+          "meaning": "linker-selected reference to _create_change_item",
+          "mz_relocation": true,
+          "public_offset": 63,
+          "target_name": "_create_change_item"
+        },
+        {
+          "executable_value_le": 69019208,
+          "meaning": "linker-selected reference to _find_record_by_key_8",
+          "mz_relocation": true,
+          "public_offset": 92,
+          "target_name": "_find_record_by_key_8"
+        },
+        {
+          "executable_value_le": 310065461,
+          "meaning": "linker-selected reference to _insert_inventory_chain",
+          "mz_relocation": true,
+          "public_offset": 129,
+          "target_name": "_insert_inventory_chain"
+        }
+      ],
+      "image_offset": 219717,
+      "public": "_give_parley_change"
+    }
+  ],
+  "schema": 1,
+  "source": "givechng.c"
+}

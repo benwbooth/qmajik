@@ -1,0 +1,39 @@
+{
+  "assembly_rewrites": [],
+  "compiler_flags": [
+    "-mh",
+    "-O",
+    "-Z"
+  ],
+  "executable": "../../original/game/qmajik/MAJIK.EXE",
+  "functions": [
+    {
+      "expected_fixups": [
+        {
+          "executable_value_le": 20644,
+          "meaning": "module data-segment base",
+          "mz_relocation": true,
+          "public_offset": 8
+        },
+        {
+          "executable_value_le": 218173818,
+          "meaning": "linker-selected reference to _create_actor_effect",
+          "mz_relocation": true,
+          "public_offset": 51,
+          "target_name": "_create_actor_effect"
+        },
+        {
+          "executable_value_le": 69019358,
+          "meaning": "linker-selected reference to _queue_actor_effect",
+          "mz_relocation": true,
+          "public_offset": 94,
+          "target_name": "_queue_actor_effect"
+        }
+      ],
+      "image_offset": 183785,
+      "public": "_apply_kind_80_action"
+    }
+  ],
+  "schema": 1,
+  "source": "act80.c"
+}

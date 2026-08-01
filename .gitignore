@@ -4,3 +4,13 @@
 /testdata/
 __pycache__/
 .claude/
+
+# Archival DOS compiler media and installed toolchains are fetched locally for
+# round-trip experiments. Keep the provenance manifest/scripts, never the
+# third-party binaries.
+/recomp/toolchains/
+/recomp/**/*.OBJ
+/recomp/**/*.ASM
+/recomp/**/*.TXT
+/recomp/**/*.MAP
+/recomp/build/

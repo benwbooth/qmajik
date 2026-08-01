@@ -1,0 +1,302 @@
+{
+  "assembly_rewrites": [],
+  "compiler_flags": [
+    "-mh",
+    "-O",
+    "-Z"
+  ],
+  "executable": "../../original/game/qmajik/MAJIK.EXE",
+  "functions": [
+    {
+      "expected_fixups": [
+        {
+          "executable_value_le": 20644,
+          "meaning": "module data-segment base",
+          "mz_relocation": true,
+          "public_offset": 5
+        },
+        {
+          "executable_value_le": 908399177,
+          "meaning": "linker-selected reference to _select_collision_mode",
+          "mz_relocation": true,
+          "public_offset": 14,
+          "target_name": "_select_collision_mode"
+        },
+        {
+          "executable_value_le": 69022446,
+          "meaning": "linker-selected reference to _apply_collision_effect",
+          "mz_relocation": true,
+          "public_offset": 30,
+          "target_name": "_apply_collision_effect"
+        },
+        {
+          "executable_value_le": 69022446,
+          "meaning": "linker-selected reference to _apply_collision_effect",
+          "mz_relocation": true,
+          "public_offset": 48,
+          "target_name": "_apply_collision_effect"
+        },
+        {
+          "executable_value_le": 16471,
+          "meaning": "linker-selected reference to _collision_shared",
+          "mz_relocation": true,
+          "public_offset": 56,
+          "target_name": "_collision_shared"
+        },
+        {
+          "executable_value_le": 325,
+          "meaning": "linker-selected reference to _collision_shared",
+          "mz_relocation": false,
+          "public_offset": 63,
+          "target_name": "_collision_shared"
+        },
+        {
+          "executable_value_le": 323,
+          "meaning": "linker-selected reference to _collision_shared",
+          "mz_relocation": false,
+          "public_offset": 67,
+          "target_name": "_collision_shared"
+        },
+        {
+          "executable_value_le": 629,
+          "meaning": "linker-selected intra-module data offset",
+          "mz_relocation": false,
+          "public_offset": 81
+        },
+        {
+          "executable_value_le": 122553099,
+          "meaning": "linker-selected reference to _display_collision_message",
+          "mz_relocation": true,
+          "public_offset": 85,
+          "target_name": "_display_collision_message"
+        },
+        {
+          "executable_value_le": 793854457,
+          "meaning": "linker-selected reference to _interrupt_collision_spell",
+          "mz_relocation": true,
+          "public_offset": 110,
+          "target_name": "_interrupt_collision_spell"
+        },
+        {
+          "executable_value_le": 653,
+          "meaning": "linker-selected intra-module data offset",
+          "mz_relocation": false,
+          "public_offset": 119
+        },
+        {
+          "executable_value_le": 122553099,
+          "meaning": "linker-selected reference to _display_collision_message",
+          "mz_relocation": true,
+          "public_offset": 123,
+          "target_name": "_display_collision_message"
+        },
+        {
+          "executable_value_le": 16471,
+          "meaning": "linker-selected reference to _collision_shared",
+          "mz_relocation": true,
+          "public_offset": 130,
+          "target_name": "_collision_shared"
+        },
+        {
+          "executable_value_le": 325,
+          "meaning": "linker-selected reference to _collision_shared",
+          "mz_relocation": false,
+          "public_offset": 137,
+          "target_name": "_collision_shared"
+        },
+        {
+          "executable_value_le": 323,
+          "meaning": "linker-selected reference to _collision_shared",
+          "mz_relocation": false,
+          "public_offset": 141,
+          "target_name": "_collision_shared"
+        },
+        {
+          "executable_value_le": 682,
+          "meaning": "linker-selected intra-module data offset",
+          "mz_relocation": false,
+          "public_offset": 155
+        },
+        {
+          "executable_value_le": 122553099,
+          "meaning": "linker-selected reference to _display_collision_message",
+          "mz_relocation": true,
+          "public_offset": 159,
+          "target_name": "_display_collision_message"
+        },
+        {
+          "executable_value_le": 16471,
+          "meaning": "linker-selected reference to _collision_shared",
+          "mz_relocation": true,
+          "public_offset": 221,
+          "target_name": "_collision_shared"
+        },
+        {
+          "executable_value_le": 325,
+          "meaning": "linker-selected reference to _collision_shared",
+          "mz_relocation": false,
+          "public_offset": 228,
+          "target_name": "_collision_shared"
+        },
+        {
+          "executable_value_le": 323,
+          "meaning": "linker-selected reference to _collision_shared",
+          "mz_relocation": false,
+          "public_offset": 232,
+          "target_name": "_collision_shared"
+        },
+        {
+          "executable_value_le": 16471,
+          "meaning": "linker-selected reference to _collision_shared",
+          "mz_relocation": true,
+          "public_offset": 244,
+          "target_name": "_collision_shared"
+        },
+        {
+          "executable_value_le": 325,
+          "meaning": "linker-selected reference to _collision_shared",
+          "mz_relocation": false,
+          "public_offset": 251,
+          "target_name": "_collision_shared"
+        },
+        {
+          "executable_value_le": 323,
+          "meaning": "linker-selected reference to _collision_shared",
+          "mz_relocation": false,
+          "public_offset": 255,
+          "target_name": "_collision_shared"
+        },
+        {
+          "executable_value_le": 16471,
+          "meaning": "linker-selected reference to _collision_shared",
+          "mz_relocation": true,
+          "public_offset": 287,
+          "target_name": "_collision_shared"
+        },
+        {
+          "executable_value_le": 325,
+          "meaning": "linker-selected reference to _collision_shared",
+          "mz_relocation": false,
+          "public_offset": 294,
+          "target_name": "_collision_shared"
+        },
+        {
+          "executable_value_le": 323,
+          "meaning": "linker-selected reference to _collision_shared",
+          "mz_relocation": false,
+          "public_offset": 298,
+          "target_name": "_collision_shared"
+        },
+        {
+          "executable_value_le": 69019208,
+          "meaning": "linker-selected reference to _find_collision_record",
+          "mz_relocation": true,
+          "public_offset": 329,
+          "target_name": "_find_collision_record"
+        },
+        {
+          "executable_value_le": 122553715,
+          "meaning": "linker-selected reference to _random_below",
+          "mz_relocation": true,
+          "public_offset": 348,
+          "target_name": "_random_below"
+        },
+        {
+          "executable_value_le": 122553715,
+          "meaning": "linker-selected reference to _random_below",
+          "mz_relocation": true,
+          "public_offset": 381,
+          "target_name": "_random_below"
+        },
+        {
+          "executable_value_le": 256383563,
+          "meaning": "linker-selected reference to _defeat_collision_actor",
+          "mz_relocation": true,
+          "public_offset": 418,
+          "target_name": "_defeat_collision_actor"
+        },
+        {
+          "executable_value_le": 122553715,
+          "meaning": "linker-selected reference to _random_below",
+          "mz_relocation": true,
+          "public_offset": 429,
+          "target_name": "_random_below"
+        },
+        {
+          "executable_value_le": 122553715,
+          "meaning": "linker-selected reference to _random_below",
+          "mz_relocation": true,
+          "public_offset": 460,
+          "target_name": "_random_below"
+        },
+        {
+          "executable_value_le": 256383563,
+          "meaning": "linker-selected reference to _defeat_collision_actor",
+          "mz_relocation": true,
+          "public_offset": 497,
+          "target_name": "_defeat_collision_actor"
+        },
+        {
+          "executable_value_le": 16471,
+          "meaning": "linker-selected reference to _collision_shared",
+          "mz_relocation": true,
+          "public_offset": 504,
+          "target_name": "_collision_shared"
+        },
+        {
+          "executable_value_le": 325,
+          "meaning": "linker-selected reference to _collision_shared",
+          "mz_relocation": false,
+          "public_offset": 511,
+          "target_name": "_collision_shared"
+        },
+        {
+          "executable_value_le": 323,
+          "meaning": "linker-selected reference to _collision_shared",
+          "mz_relocation": false,
+          "public_offset": 515,
+          "target_name": "_collision_shared"
+        },
+        {
+          "executable_value_le": 947126595,
+          "meaning": "linker-selected reference to _refresh_collision_actor",
+          "mz_relocation": true,
+          "public_offset": 534,
+          "target_name": "_refresh_collision_actor"
+        },
+        {
+          "executable_value_le": 16471,
+          "meaning": "linker-selected reference to _collision_shared",
+          "mz_relocation": true,
+          "public_offset": 541,
+          "target_name": "_collision_shared"
+        },
+        {
+          "executable_value_le": 325,
+          "meaning": "linker-selected reference to _collision_shared",
+          "mz_relocation": false,
+          "public_offset": 548,
+          "target_name": "_collision_shared"
+        },
+        {
+          "executable_value_le": 323,
+          "meaning": "linker-selected reference to _collision_shared",
+          "mz_relocation": false,
+          "public_offset": 552,
+          "target_name": "_collision_shared"
+        },
+        {
+          "executable_value_le": 947126595,
+          "meaning": "linker-selected reference to _refresh_collision_actor",
+          "mz_relocation": true,
+          "public_offset": 571,
+          "target_name": "_refresh_collision_actor"
+        }
+      ],
+      "image_offset": 189446,
+      "public": "_resolve_actor_collision"
+    }
+  ],
+  "schema": 1,
+  "source": "actorcol.c"
+}

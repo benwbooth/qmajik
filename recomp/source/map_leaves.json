@@ -1,0 +1,72 @@
+{
+  "schema": 1,
+  "source": "mapleaf.c",
+  "executable": "../../original/game/qmajik/MAJIK.EXE",
+  "compiler_flags": ["-mh", "-O", "-Z", "-k"],
+  "assembly_rewrites": [],
+  "functions": [
+    {
+      "public": "_clear_terrain_grid",
+      "image_offset": 22107,
+      "expected_fixups": [
+        {"public_offset": 7, "executable_value_le": null, "mz_relocation": true, "meaning": "game data-segment base"},
+        {"public_offset": 28, "executable_value_le": 315, "mz_relocation": false, "meaning": "near storage for the terrain-grid far pointer"},
+        {"public_offset": 51, "executable_value_le": 315, "mz_relocation": false, "meaning": "near storage for the terrain-grid far pointer on the flag update"}
+      ]
+    },
+    {
+      "public": "_mark_terrain_grid",
+      "image_offset": 27572,
+      "expected_fixups": [
+        {"public_offset": 7, "executable_value_le": null, "mz_relocation": true, "meaning": "game data-segment base"},
+        {"public_offset": 28, "executable_value_le": 315, "mz_relocation": false, "meaning": "near storage for the terrain-grid far pointer"}
+      ]
+    },
+    {
+      "public": "_normalize_map_state_six",
+      "image_offset": 38634,
+      "expected_fixups": [
+        {"public_offset": 7, "executable_value_le": null, "mz_relocation": true, "meaning": "game data-segment base"},
+        {"public_offset": 27, "executable_value_le": 16471, "mz_relocation": true, "target_name": "_map_grid", "meaning": "map-grid pointer variable segment"},
+        {"public_offset": 34, "executable_value_le": 264, "mz_relocation": false, "target_name": "_map_grid", "meaning": "map-grid pointer variable offset"},
+        {"public_offset": 63, "executable_value_le": 16471, "mz_relocation": true, "target_name": "_map_grid", "meaning": "map-grid pointer variable segment for assignment"},
+        {"public_offset": 70, "executable_value_le": 264, "mz_relocation": false, "target_name": "_map_grid", "meaning": "map-grid pointer variable offset for assignment"}
+      ]
+    },
+    {
+      "public": "_normalize_inner_map_state_eight",
+      "image_offset": 38743,
+      "expected_fixups": [
+        {"public_offset": 7, "executable_value_le": null, "mz_relocation": true, "meaning": "game data-segment base"},
+        {"public_offset": 29, "executable_value_le": 16471, "mz_relocation": true, "target_name": "_map_grid", "meaning": "map-grid pointer variable segment"},
+        {"public_offset": 36, "executable_value_le": 264, "mz_relocation": false, "target_name": "_map_grid", "meaning": "map-grid pointer variable offset"},
+        {"public_offset": 65, "executable_value_le": 16471, "mz_relocation": true, "target_name": "_map_grid", "meaning": "map-grid pointer variable segment for assignment"},
+        {"public_offset": 72, "executable_value_le": 264, "mz_relocation": false, "target_name": "_map_grid", "meaning": "map-grid pointer variable offset for assignment"}
+      ]
+    },
+    {
+      "public": "_map_neighborhood_is_three",
+      "image_offset": 190028,
+      "expected_fixups": [
+        {"public_offset": 7, "executable_value_le": null, "mz_relocation": true, "meaning": "game data-segment base"},
+        {"public_offset": 32, "executable_value_le": 16471, "mz_relocation": true, "target_name": "_map_grid", "meaning": "map-grid pointer variable segment"},
+        {"public_offset": 39, "executable_value_le": 264, "mz_relocation": false, "target_name": "_map_grid", "meaning": "map-grid pointer variable offset"}
+      ]
+    },
+    {
+      "public": "_map_has_opposite_open_neighbors",
+      "image_offset": 32302,
+      "expected_fixups": [
+        {"public_offset": 7, "executable_value_le": null, "mz_relocation": true, "meaning": "game data-segment base"},
+        {"public_offset": 23, "executable_value_le": 16471, "mz_relocation": true, "target_name": "_map_grid", "meaning": "map-grid pointer segment for south cell"},
+        {"public_offset": 30, "executable_value_le": 264, "mz_relocation": false, "target_name": "_map_grid", "meaning": "map-grid pointer offset for south cell"},
+        {"public_offset": 70, "executable_value_le": 16471, "mz_relocation": true, "target_name": "_map_grid", "meaning": "map-grid pointer segment for north cell"},
+        {"public_offset": 77, "executable_value_le": 264, "mz_relocation": false, "target_name": "_map_grid", "meaning": "map-grid pointer offset for north cell"},
+        {"public_offset": 116, "executable_value_le": 16471, "mz_relocation": true, "target_name": "_map_grid", "meaning": "map-grid pointer segment for east cell"},
+        {"public_offset": 123, "executable_value_le": 264, "mz_relocation": false, "target_name": "_map_grid", "meaning": "map-grid pointer offset for east cell"},
+        {"public_offset": 163, "executable_value_le": 16471, "mz_relocation": true, "target_name": "_map_grid", "meaning": "map-grid pointer segment for west cell"},
+        {"public_offset": 170, "executable_value_le": 264, "mz_relocation": false, "target_name": "_map_grid", "meaning": "map-grid pointer offset for west cell"}
+      ]
+    }
+  ]
+}

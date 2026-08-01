@@ -1,0 +1,114 @@
+{
+  "assembly_rewrites": [],
+  "compiler_flags": [
+    "-mh",
+    "-O",
+    "-Z"
+  ],
+  "executable": "../../original/game/qmajik/MAJIK.EXE",
+  "functions": [
+    {
+      "expected_fixups": [
+        {
+          "executable_value_le": 19621,
+          "meaning": "module data-segment base",
+          "mz_relocation": true,
+          "public_offset": 7
+        },
+        {
+          "executable_value_le": 123669,
+          "meaning": "linker-selected reference to _cell_is_open",
+          "mz_relocation": false,
+          "public_offset": 22,
+          "target_name": "_cell_is_open"
+        },
+        {
+          "executable_value_le": 16471,
+          "meaning": "linker-selected reference to _direction_columns",
+          "mz_relocation": true,
+          "public_offset": 35,
+          "target_name": "_direction_columns"
+        },
+        {
+          "executable_value_le": 16,
+          "meaning": "linker-selected reference to _direction_columns",
+          "mz_relocation": false,
+          "public_offset": 42,
+          "target_name": "_direction_columns"
+        },
+        {
+          "executable_value_le": 16471,
+          "meaning": "linker-selected reference to _direction_rows",
+          "mz_relocation": true,
+          "public_offset": 53,
+          "target_name": "_direction_rows"
+        },
+        {
+          "executable_value_le": 36,
+          "meaning": "linker-selected reference to _direction_rows",
+          "mz_relocation": false,
+          "public_offset": 60,
+          "target_name": "_direction_rows"
+        },
+        {
+          "executable_value_le": 123669,
+          "meaning": "linker-selected reference to _cell_is_open",
+          "mz_relocation": false,
+          "public_offset": 66,
+          "target_name": "_cell_is_open"
+        },
+        {
+          "executable_value_le": 6605,
+          "meaning": "linker-selected intra-module data offset",
+          "mz_relocation": false,
+          "public_offset": 80
+        },
+        {
+          "executable_value_le": 16471,
+          "meaning": "linker-selected reference to _direction_columns",
+          "mz_relocation": true,
+          "public_offset": 85,
+          "target_name": "_direction_columns"
+        },
+        {
+          "executable_value_le": 16,
+          "meaning": "linker-selected reference to _direction_columns",
+          "mz_relocation": false,
+          "public_offset": 92,
+          "target_name": "_direction_columns"
+        },
+        {
+          "executable_value_le": 6605,
+          "meaning": "linker-selected intra-module data offset",
+          "mz_relocation": false,
+          "public_offset": 104
+        },
+        {
+          "executable_value_le": 16471,
+          "meaning": "linker-selected reference to _direction_rows",
+          "mz_relocation": true,
+          "public_offset": 109,
+          "target_name": "_direction_rows"
+        },
+        {
+          "executable_value_le": 36,
+          "meaning": "linker-selected reference to _direction_rows",
+          "mz_relocation": false,
+          "public_offset": 116,
+          "target_name": "_direction_rows"
+        },
+        {
+          "executable_value_le": 123669,
+          "meaning": "linker-selected reference to _cell_is_open",
+          "mz_relocation": false,
+          "public_offset": 122,
+          "target_name": "_cell_is_open"
+        }
+      ],
+      "image_offset": 123986,
+      "public": "_has_two_open_directions"
+    }
+  ],
+  "schema": 1,
+  "source": "openadj.c"
+}

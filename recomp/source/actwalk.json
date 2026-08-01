@@ -1,0 +1,77 @@
+{
+  "assembly_rewrites": [],
+  "compiler_flags": [
+    "-mh",
+    "-O",
+    "-Z"
+  ],
+  "executable": "../../original/game/qmajik/MAJIK.EXE",
+  "functions": [
+    {
+      "expected_fixups": [
+        {
+          "executable_value_le": 16471,
+          "meaning": "module data-segment base",
+          "mz_relocation": true,
+          "public_offset": 8
+        },
+        {
+          "executable_value_le": 19621,
+          "meaning": "linker-selected reference to _action_node_handlers",
+          "mz_relocation": true,
+          "public_offset": 135,
+          "target_name": "_action_node_handlers"
+        },
+        {
+          "executable_value_le": 5841,
+          "meaning": "linker-selected reference to _action_node_handlers",
+          "mz_relocation": false,
+          "public_offset": 142,
+          "target_name": "_action_node_handlers"
+        }
+      ],
+      "image_offset": 29473,
+      "public": "_visit_action_nodes"
+    },
+    {
+      "expected_fixups": [
+        {
+          "executable_value_le": 16471,
+          "meaning": "module data-segment base",
+          "mz_relocation": true,
+          "public_offset": 10
+        },
+        {
+          "executable_value_le": 16558,
+          "meaning": "linker-selected reference to _action_kinds",
+          "mz_relocation": true,
+          "public_offset": 45,
+          "target_name": "_action_kinds"
+        },
+        {
+          "executable_value_le": 16775,
+          "meaning": "linker-selected reference to _action_kinds",
+          "mz_relocation": false,
+          "public_offset": 52,
+          "target_name": "_action_kinds"
+        }
+      ],
+      "image_offset": 29683,
+      "public": "_visit_chained_owner_actions"
+    },
+    {
+      "expected_fixups": [
+        {
+          "executable_value_le": 16471,
+          "meaning": "module data-segment base",
+          "mz_relocation": true,
+          "public_offset": 5
+        }
+      ],
+      "image_offset": 29886,
+      "public": "_visit_owner_actions"
+    }
+  ],
+  "schema": 1,
+  "source": "actwalk.c"
+}

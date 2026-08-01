@@ -1,0 +1,231 @@
+{
+  "assembly_rewrites": [],
+  "compiler_flags": [
+    "-mh",
+    "-O",
+    "-Z"
+  ],
+  "executable": "../../original/game/qmajik/MAJIK.EXE",
+  "functions": [
+    {
+      "expected_fixups": [
+        {
+          "executable_value_le": 20644,
+          "meaning": "module data-segment base",
+          "mz_relocation": true,
+          "public_offset": 10
+        },
+        {
+          "executable_value_le": 16471,
+          "meaning": "linker-selected reference to _age_shared",
+          "mz_relocation": true,
+          "public_offset": 15,
+          "target_name": "_age_shared"
+        },
+        {
+          "executable_value_le": 325,
+          "meaning": "linker-selected reference to _age_shared",
+          "mz_relocation": false,
+          "public_offset": 22,
+          "target_name": "_age_shared"
+        },
+        {
+          "executable_value_le": 323,
+          "meaning": "linker-selected reference to _age_shared",
+          "mz_relocation": false,
+          "public_offset": 26,
+          "target_name": "_age_shared"
+        },
+        {
+          "executable_value_le": 705,
+          "meaning": "linker-selected intra-module data offset",
+          "mz_relocation": false,
+          "public_offset": 40
+        },
+        {
+          "executable_value_le": 122553099,
+          "meaning": "linker-selected reference to _show_age_message",
+          "mz_relocation": true,
+          "public_offset": 44,
+          "target_name": "_show_age_message"
+        },
+        {
+          "executable_value_le": 184924,
+          "meaning": "linker-selected reference to _age_resistance",
+          "mz_relocation": false,
+          "public_offset": 67,
+          "target_name": "_age_resistance"
+        },
+        {
+          "executable_value_le": 16471,
+          "meaning": "linker-selected reference to _age_shared",
+          "mz_relocation": true,
+          "public_offset": 78,
+          "target_name": "_age_shared"
+        },
+        {
+          "executable_value_le": 325,
+          "meaning": "linker-selected reference to _age_shared",
+          "mz_relocation": false,
+          "public_offset": 85,
+          "target_name": "_age_shared"
+        },
+        {
+          "executable_value_le": 323,
+          "meaning": "linker-selected reference to _age_shared",
+          "mz_relocation": false,
+          "public_offset": 89,
+          "target_name": "_age_shared"
+        },
+        {
+          "executable_value_le": 793854457,
+          "meaning": "linker-selected reference to _initialize_age_actor",
+          "mz_relocation": true,
+          "public_offset": 184,
+          "target_name": "_initialize_age_actor"
+        },
+        {
+          "executable_value_le": 653,
+          "meaning": "linker-selected intra-module data offset",
+          "mz_relocation": false,
+          "public_offset": 193
+        },
+        {
+          "executable_value_le": 122553099,
+          "meaning": "linker-selected reference to _show_age_message",
+          "mz_relocation": true,
+          "public_offset": 197,
+          "target_name": "_show_age_message"
+        },
+        {
+          "executable_value_le": 256383563,
+          "meaning": "linker-selected reference to _kill_age_actor",
+          "mz_relocation": true,
+          "public_offset": 224,
+          "target_name": "_kill_age_actor"
+        },
+        {
+          "executable_value_le": 69018913,
+          "meaning": "linker-selected reference to _create_age_effect",
+          "mz_relocation": true,
+          "public_offset": 397,
+          "target_name": "_create_age_effect"
+        },
+        {
+          "executable_value_le": 19621,
+          "meaning": "linker-selected reference to _age_origin_column",
+          "mz_relocation": true,
+          "public_offset": 455,
+          "target_name": "_age_origin_column"
+        },
+        {
+          "executable_value_le": 6627,
+          "meaning": "linker-selected reference to _age_origin_column",
+          "mz_relocation": false,
+          "public_offset": 462,
+          "target_name": "_age_origin_column"
+        },
+        {
+          "executable_value_le": 19621,
+          "meaning": "linker-selected reference to _age_origin_row",
+          "mz_relocation": true,
+          "public_offset": 475,
+          "target_name": "_age_origin_row"
+        },
+        {
+          "executable_value_le": 6625,
+          "meaning": "linker-selected reference to _age_origin_row",
+          "mz_relocation": false,
+          "public_offset": 482,
+          "target_name": "_age_origin_row"
+        },
+        {
+          "executable_value_le": 69011837,
+          "meaning": "linker-selected reference to _age_direction",
+          "mz_relocation": true,
+          "public_offset": 486,
+          "target_name": "_age_direction"
+        },
+        {
+          "executable_value_le": 186596,
+          "meaning": "linker-selected reference to _choose_age_displacement",
+          "mz_relocation": false,
+          "public_offset": 534,
+          "target_name": "_choose_age_displacement"
+        },
+        {
+          "executable_value_le": 565379321,
+          "meaning": "linker-selected reference to _create_age_position_record",
+          "mz_relocation": true,
+          "public_offset": 564,
+          "target_name": "_create_age_position_record"
+        },
+        {
+          "executable_value_le": 565379531,
+          "meaning": "linker-selected reference to _link_age_position_record",
+          "mz_relocation": true,
+          "public_offset": 586,
+          "target_name": "_link_age_position_record"
+        },
+        {
+          "executable_value_le": 16471,
+          "meaning": "linker-selected reference to _age_shared",
+          "mz_relocation": true,
+          "public_offset": 615,
+          "target_name": "_age_shared"
+        },
+        {
+          "executable_value_le": 325,
+          "meaning": "linker-selected reference to _age_shared",
+          "mz_relocation": false,
+          "public_offset": 622,
+          "target_name": "_age_shared"
+        },
+        {
+          "executable_value_le": 323,
+          "meaning": "linker-selected reference to _age_shared",
+          "mz_relocation": false,
+          "public_offset": 626,
+          "target_name": "_age_shared"
+        },
+        {
+          "executable_value_le": 729,
+          "meaning": "linker-selected intra-module data offset",
+          "mz_relocation": false,
+          "public_offset": 664
+        },
+        {
+          "executable_value_le": 122553099,
+          "meaning": "linker-selected reference to _show_age_message",
+          "mz_relocation": true,
+          "public_offset": 668,
+          "target_name": "_show_age_message"
+        },
+        {
+          "executable_value_le": 772,
+          "meaning": "linker-selected intra-module data offset",
+          "mz_relocation": false,
+          "public_offset": 678
+        },
+        {
+          "executable_value_le": 122553099,
+          "meaning": "linker-selected reference to _show_age_message",
+          "mz_relocation": true,
+          "public_offset": 682,
+          "target_name": "_show_age_message"
+        },
+        {
+          "executable_value_le": 793851009,
+          "meaning": "linker-selected reference to _finish_age_effect",
+          "mz_relocation": true,
+          "public_offset": 701,
+          "target_name": "_finish_age_effect"
+        }
+      ],
+      "image_offset": 192410,
+      "public": "_apply_age_displacement"
+    }
+  ],
+  "schema": 1,
+  "source": "agefx.c"
+}

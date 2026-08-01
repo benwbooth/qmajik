@@ -1,0 +1,94 @@
+{
+  "assembly_rewrites": [],
+  "compiler_flags": [
+    "-mh",
+    "-O",
+    "-Z"
+  ],
+  "executable": "../../original/game/qmajik/MAJIK.EXE",
+  "functions": [
+    {
+      "expected_fixups": [
+        {
+          "executable_value_le": 20239,
+          "meaning": "module data-segment base",
+          "mz_relocation": true,
+          "public_offset": 6
+        },
+        {
+          "executable_value_le": 122553715,
+          "meaning": "linker-selected reference to _random_below",
+          "mz_relocation": true,
+          "public_offset": 15,
+          "target_name": "_random_below"
+        },
+        {
+          "executable_value_le": 16471,
+          "meaning": "linker-selected reference to _shared_position",
+          "mz_relocation": true,
+          "public_offset": 26,
+          "target_name": "_shared_position"
+        },
+        {
+          "executable_value_le": 325,
+          "meaning": "linker-selected reference to _shared_position",
+          "mz_relocation": false,
+          "public_offset": 33,
+          "target_name": "_shared_position"
+        },
+        {
+          "executable_value_le": 323,
+          "meaning": "linker-selected reference to _shared_position",
+          "mz_relocation": false,
+          "public_offset": 37,
+          "target_name": "_shared_position"
+        },
+        {
+          "executable_value_le": 868,
+          "meaning": "linker-selected intra-module data offset",
+          "mz_relocation": false,
+          "public_offset": 51
+        },
+        {
+          "executable_value_le": 122553099,
+          "meaning": "linker-selected reference to _display_message",
+          "mz_relocation": true,
+          "public_offset": 55,
+          "target_name": "_display_message"
+        },
+        {
+          "executable_value_le": 793854457,
+          "meaning": "linker-selected reference to _clear_charm_source",
+          "mz_relocation": true,
+          "public_offset": 72,
+          "target_name": "_clear_charm_source"
+        },
+        {
+          "executable_value_le": 122553715,
+          "meaning": "linker-selected reference to _random_below",
+          "mz_relocation": true,
+          "public_offset": 84,
+          "target_name": "_random_below"
+        },
+        {
+          "executable_value_le": 310053888,
+          "meaning": "linker-selected reference to _move_position",
+          "mz_relocation": true,
+          "public_offset": 106,
+          "target_name": "_move_position"
+        },
+        {
+          "executable_value_le": 675545096,
+          "meaning": "linker-selected reference to _update_position",
+          "mz_relocation": true,
+          "public_offset": 120,
+          "target_name": "_update_position"
+        }
+      ],
+      "image_offset": 143535,
+      "public": "_possibly_escape_charm"
+    }
+  ],
+  "schema": 1,
+  "source": "charm.c"
+}

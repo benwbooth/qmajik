@@ -1,0 +1,340 @@
+{
+  "assembly_rewrites": [],
+  "compiler_flags": [
+    "-mh",
+    "-O",
+    "-Z"
+  ],
+  "executable": "../../original/game/qmajik/MAJIK.EXE",
+  "functions": [
+    {
+      "expected_fixups": [
+        {
+          "public_offset": 9,
+          "executable_value_le": 20697,
+          "mz_relocation": true,
+          "meaning": "module data-segment base"
+        },
+        {
+          "public_offset": 14,
+          "executable_value_le": 1056899102,
+          "mz_relocation": true,
+          "target_name": "_combat_random",
+          "meaning": "linker-selected reference to _combat_random"
+        },
+        {
+          "public_offset": 57,
+          "executable_value_le": 735453846,
+          "mz_relocation": true,
+          "target_name": "_calculate_combat_resistance",
+          "meaning": "linker-selected reference to _calculate_combat_resistance"
+        },
+        {
+          "public_offset": 71,
+          "executable_value_le": 395,
+          "mz_relocation": false,
+          "meaning": "linker-selected intra-module data offset"
+        },
+        {
+          "public_offset": 75,
+          "executable_value_le": 122553099,
+          "mz_relocation": true,
+          "target_name": "_display_combat_message",
+          "meaning": "linker-selected reference to _display_combat_message"
+        },
+        {
+          "public_offset": 99,
+          "executable_value_le": 16471,
+          "mz_relocation": true,
+          "target_name": "_combat_map",
+          "meaning": "linker-selected reference to _combat_map"
+        },
+        {
+          "public_offset": 106,
+          "executable_value_le": 264,
+          "mz_relocation": false,
+          "target_name": "_combat_map",
+          "meaning": "linker-selected reference to _combat_map"
+        },
+        {
+          "public_offset": 139,
+          "executable_value_le": 16556,
+          "mz_relocation": true,
+          "target_name": "_combat_definitions",
+          "meaning": "linker-selected reference to _combat_definitions"
+        },
+        {
+          "public_offset": 146,
+          "executable_value_le": 10,
+          "mz_relocation": false,
+          "target_name": "_combat_definitions",
+          "meaning": "linker-selected reference to _combat_definitions"
+        },
+        {
+          "public_offset": 168,
+          "executable_value_le": 908399177,
+          "mz_relocation": true,
+          "target_name": "_select_combat_mode",
+          "meaning": "linker-selected reference to _select_combat_mode"
+        },
+        {
+          "public_offset": 175,
+          "executable_value_le": 416,
+          "mz_relocation": false,
+          "meaning": "linker-selected intra-module data offset"
+        },
+        {
+          "public_offset": 179,
+          "executable_value_le": 122553099,
+          "mz_relocation": true,
+          "target_name": "_display_combat_message",
+          "meaning": "linker-selected reference to _display_combat_message"
+        },
+        {
+          "public_offset": 249,
+          "executable_value_le": 69019358,
+          "mz_relocation": true,
+          "target_name": "_create_combat_status",
+          "meaning": "linker-selected reference to _create_combat_status"
+        },
+        {
+          "public_offset": 268,
+          "executable_value_le": 437,
+          "mz_relocation": false,
+          "meaning": "linker-selected intra-module data offset"
+        },
+        {
+          "public_offset": 272,
+          "executable_value_le": 122553099,
+          "mz_relocation": true,
+          "target_name": "_display_combat_message",
+          "meaning": "linker-selected reference to _display_combat_message"
+        },
+        {
+          "public_offset": 310,
+          "executable_value_le": 256383563,
+          "mz_relocation": true,
+          "target_name": "_kill_combat_actor",
+          "meaning": "linker-selected reference to _kill_combat_actor"
+        },
+        {
+          "public_offset": 329,
+          "executable_value_le": 467,
+          "mz_relocation": false,
+          "meaning": "linker-selected intra-module data offset"
+        },
+        {
+          "public_offset": 333,
+          "executable_value_le": 122553099,
+          "mz_relocation": true,
+          "target_name": "_display_combat_message",
+          "meaning": "linker-selected reference to _display_combat_message"
+        },
+        {
+          "public_offset": 350,
+          "executable_value_le": 565379321,
+          "mz_relocation": true,
+          "target_name": "_create_combat_record",
+          "meaning": "linker-selected reference to _create_combat_record"
+        },
+        {
+          "public_offset": 371,
+          "executable_value_le": 195637,
+          "mz_relocation": false,
+          "target_name": "_apply_combat_record",
+          "meaning": "linker-selected reference to _apply_combat_record"
+        },
+        {
+          "public_offset": 385,
+          "executable_value_le": 863962983,
+          "mz_relocation": true,
+          "target_name": "_release_combat_record",
+          "meaning": "linker-selected reference to _release_combat_record"
+        },
+        {
+          "public_offset": 398,
+          "executable_value_le": 483,
+          "mz_relocation": false,
+          "meaning": "linker-selected intra-module data offset"
+        },
+        {
+          "public_offset": 402,
+          "executable_value_le": 122553099,
+          "mz_relocation": true,
+          "target_name": "_display_combat_message",
+          "meaning": "linker-selected reference to _display_combat_message"
+        },
+        {
+          "public_offset": 421,
+          "executable_value_le": 565389960,
+          "mz_relocation": true,
+          "target_name": "_apply_combat_followup",
+          "meaning": "linker-selected reference to _apply_combat_followup"
+        },
+        {
+          "public_offset": 435,
+          "executable_value_le": 509,
+          "mz_relocation": false,
+          "meaning": "linker-selected intra-module data offset"
+        },
+        {
+          "public_offset": 439,
+          "executable_value_le": 122553099,
+          "mz_relocation": true,
+          "target_name": "_display_combat_message",
+          "meaning": "linker-selected reference to _display_combat_message"
+        },
+        {
+          "public_offset": 477,
+          "executable_value_le": 256383563,
+          "mz_relocation": true,
+          "target_name": "_kill_combat_actor",
+          "meaning": "linker-selected reference to _kill_combat_actor"
+        },
+        {
+          "public_offset": 496,
+          "executable_value_le": 539,
+          "mz_relocation": false,
+          "meaning": "linker-selected intra-module data offset"
+        },
+        {
+          "public_offset": 500,
+          "executable_value_le": 122553099,
+          "mz_relocation": true,
+          "target_name": "_display_combat_message",
+          "meaning": "linker-selected reference to _display_combat_message"
+        },
+        {
+          "public_offset": 585,
+          "executable_value_le": 122553715,
+          "mz_relocation": true,
+          "target_name": "_random_below",
+          "meaning": "linker-selected reference to _random_below"
+        },
+        {
+          "public_offset": 593,
+          "executable_value_le": 256379933,
+          "mz_relocation": true,
+          "target_name": "_create_combat_actor",
+          "meaning": "linker-selected reference to _create_combat_actor"
+        },
+        {
+          "public_offset": 615,
+          "executable_value_le": 16471,
+          "mz_relocation": true,
+          "target_name": "_current_actor",
+          "meaning": "linker-selected reference to _current_actor"
+        },
+        {
+          "public_offset": 622,
+          "executable_value_le": 325,
+          "mz_relocation": false,
+          "target_name": "_current_actor",
+          "meaning": "linker-selected reference to _current_actor"
+        },
+        {
+          "public_offset": 626,
+          "executable_value_le": 323,
+          "mz_relocation": false,
+          "target_name": "_current_actor",
+          "meaning": "linker-selected reference to _current_actor"
+        },
+        {
+          "public_offset": 648,
+          "executable_value_le": 793854457,
+          "mz_relocation": true,
+          "target_name": "_repair_combat_display",
+          "meaning": "linker-selected reference to _repair_combat_display"
+        },
+        {
+          "public_offset": 656,
+          "executable_value_le": 16471,
+          "mz_relocation": true,
+          "target_name": "_combat_turn",
+          "meaning": "linker-selected reference to _combat_turn"
+        },
+        {
+          "public_offset": 662,
+          "executable_value_le": 286,
+          "mz_relocation": false,
+          "target_name": "_combat_turn",
+          "meaning": "linker-selected reference to _combat_turn"
+        },
+        {
+          "public_offset": 685,
+          "executable_value_le": 256378531,
+          "mz_relocation": true,
+          "target_name": "_choose_combat_position",
+          "meaning": "linker-selected reference to _choose_combat_position"
+        },
+        {
+          "public_offset": 711,
+          "executable_value_le": 183836531,
+          "mz_relocation": true,
+          "target_name": "_place_combat_actor",
+          "meaning": "linker-selected reference to _place_combat_actor"
+        },
+        {
+          "public_offset": 754,
+          "executable_value_le": 16471,
+          "mz_relocation": true,
+          "target_name": "_combat_actor_head",
+          "meaning": "linker-selected reference to _combat_actor_head"
+        },
+        {
+          "public_offset": 761,
+          "executable_value_le": 321,
+          "mz_relocation": false,
+          "target_name": "_combat_actor_head",
+          "meaning": "linker-selected reference to _combat_actor_head"
+        },
+        {
+          "public_offset": 765,
+          "executable_value_le": 319,
+          "mz_relocation": false,
+          "target_name": "_combat_actor_head",
+          "meaning": "linker-selected reference to _combat_actor_head"
+        },
+        {
+          "public_offset": 778,
+          "executable_value_le": 16471,
+          "mz_relocation": true,
+          "target_name": "_combat_actor_head",
+          "meaning": "linker-selected reference to _combat_actor_head"
+        },
+        {
+          "public_offset": 784,
+          "executable_value_le": 319,
+          "mz_relocation": false,
+          "target_name": "_combat_actor_head",
+          "meaning": "linker-selected reference to _combat_actor_head"
+        },
+        {
+          "public_offset": 816,
+          "executable_value_le": 16471,
+          "mz_relocation": true,
+          "target_name": "_combat_actor_head",
+          "meaning": "linker-selected reference to _combat_actor_head"
+        },
+        {
+          "public_offset": 823,
+          "executable_value_le": 321,
+          "mz_relocation": false,
+          "target_name": "_combat_actor_head",
+          "meaning": "linker-selected reference to _combat_actor_head"
+        },
+        {
+          "public_offset": 827,
+          "executable_value_le": 319,
+          "mz_relocation": false,
+          "target_name": "_combat_actor_head",
+          "meaning": "linker-selected reference to _combat_actor_head"
+        }
+      ],
+      "image_offset": 199848,
+      "public": "_apply_escalating_combat_effect"
+    }
+  ],
+  "schema": 1,
+  "source": "combatfx.c"
+}

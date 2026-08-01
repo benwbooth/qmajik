@@ -1,0 +1,31 @@
+{
+  "schema": 1,
+  "source": "effects.c",
+  "executable": "../../original/game/qmajik/MAJIK.EXE",
+  "compiler_flags": ["-mh", "-O", "-Z"],
+  "assembly_rewrites": [],
+  "functions": [
+    {
+      "public": "_add_scaled_charge",
+      "image_offset": 205251,
+      "expected_fixups": [
+        {"public_offset": 5, "executable_value_le": 20697, "mz_relocation": true, "meaning": "game data-segment base"},
+        {"public_offset": 106, "executable_value_le": 16471, "mz_relocation": true, "target_name": "_active_record", "meaning": "active-record segment"},
+        {"public_offset": 113, "executable_value_le": 325, "mz_relocation": false, "target_name": "_active_record", "meaning": "active-record segment-word offset"},
+        {"public_offset": 117, "executable_value_le": 323, "mz_relocation": false, "target_name": "_active_record", "meaning": "active-record offset-word offset"},
+        {"public_offset": 131, "executable_value_le": 1074, "mz_relocation": false, "meaning": "module-local charge message offset"},
+        {"public_offset": 135, "executable_value_le": 122553099, "mz_relocation": true, "target_name": "_show_text", "meaning": "far text-output call"}
+      ]
+    },
+    {
+      "public": "_consume_eligible_effect",
+      "image_offset": 208249,
+      "expected_fixups": [
+        {"public_offset": 8, "executable_value_le": 20697, "mz_relocation": true, "meaning": "game data-segment base"},
+        {"public_offset": 64, "executable_value_le": 69020901, "mz_relocation": true, "target_name": "_apply_effect_node", "meaning": "far effect-application call"},
+        {"public_offset": 73, "executable_value_le": 1167, "mz_relocation": false, "meaning": "module-local effect message offset"},
+        {"public_offset": 77, "executable_value_le": 122553099, "mz_relocation": true, "target_name": "_show_text", "meaning": "far text-output call"}
+      ]
+    }
+  ]
+}

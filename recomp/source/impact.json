@@ -1,0 +1,449 @@
+{
+  "assembly_rewrites": [],
+  "compiler_flags": [
+    "-mh",
+    "-O",
+    "-Z"
+  ],
+  "executable": "../../original/game/qmajik/MAJIK.EXE",
+  "functions": [
+    {
+      "expected_fixups": [
+        {
+          "public_offset": 10,
+          "executable_value_le": 20644,
+          "mz_relocation": true,
+          "meaning": "module data-segment base"
+        },
+        {
+          "public_offset": 55,
+          "executable_value_le": 184924,
+          "mz_relocation": false,
+          "target_name": "_calculate_impact_mitigation",
+          "meaning": "linker-selected reference to _calculate_impact_mitigation"
+        },
+        {
+          "public_offset": 66,
+          "executable_value_le": 16471,
+          "mz_relocation": true,
+          "target_name": "_current_actor",
+          "meaning": "linker-selected reference to _current_actor"
+        },
+        {
+          "public_offset": 73,
+          "executable_value_le": 325,
+          "mz_relocation": false,
+          "target_name": "_current_actor",
+          "meaning": "linker-selected reference to _current_actor"
+        },
+        {
+          "public_offset": 77,
+          "executable_value_le": 323,
+          "mz_relocation": false,
+          "target_name": "_current_actor",
+          "meaning": "linker-selected reference to _current_actor"
+        },
+        {
+          "public_offset": 155,
+          "executable_value_le": 436,
+          "mz_relocation": false,
+          "meaning": "linker-selected intra-module data offset"
+        },
+        {
+          "public_offset": 159,
+          "executable_value_le": 20239,
+          "mz_relocation": true,
+          "target_name": "_impact_message_buffer",
+          "meaning": "linker-selected reference to _impact_message_buffer"
+        },
+        {
+          "public_offset": 163,
+          "executable_value_le": 6,
+          "mz_relocation": false,
+          "target_name": "_impact_message_buffer",
+          "meaning": "linker-selected reference to _impact_message_buffer"
+        },
+        {
+          "public_offset": 167,
+          "executable_value_le": 465310872,
+          "mz_relocation": true,
+          "target_name": "_copy_impact_text",
+          "meaning": "linker-selected reference to _copy_impact_text"
+        },
+        {
+          "public_offset": 175,
+          "executable_value_le": 16471,
+          "mz_relocation": true,
+          "target_name": "_current_actor",
+          "meaning": "linker-selected reference to _current_actor"
+        },
+        {
+          "public_offset": 182,
+          "executable_value_le": 325,
+          "mz_relocation": false,
+          "target_name": "_current_actor",
+          "meaning": "linker-selected reference to _current_actor"
+        },
+        {
+          "public_offset": 186,
+          "executable_value_le": 323,
+          "mz_relocation": false,
+          "target_name": "_current_actor",
+          "meaning": "linker-selected reference to _current_actor"
+        },
+        {
+          "public_offset": 203,
+          "executable_value_le": 908399177,
+          "mz_relocation": true,
+          "target_name": "_select_impact_mode",
+          "meaning": "linker-selected reference to _select_impact_mode"
+        },
+        {
+          "public_offset": 210,
+          "executable_value_le": 455,
+          "mz_relocation": false,
+          "meaning": "linker-selected intra-module data offset"
+        },
+        {
+          "public_offset": 214,
+          "executable_value_le": 122553099,
+          "mz_relocation": true,
+          "target_name": "_display_impact_message",
+          "meaning": "linker-selected reference to _display_impact_message"
+        },
+        {
+          "public_offset": 222,
+          "executable_value_le": 465,
+          "mz_relocation": false,
+          "meaning": "linker-selected intra-module data offset"
+        },
+        {
+          "public_offset": 226,
+          "executable_value_le": 20239,
+          "mz_relocation": true,
+          "target_name": "_impact_message_buffer",
+          "meaning": "linker-selected reference to _impact_message_buffer"
+        },
+        {
+          "public_offset": 230,
+          "executable_value_le": 6,
+          "mz_relocation": false,
+          "target_name": "_impact_message_buffer",
+          "meaning": "linker-selected reference to _impact_message_buffer"
+        },
+        {
+          "public_offset": 234,
+          "executable_value_le": 465310922,
+          "mz_relocation": true,
+          "target_name": "_append_impact_text",
+          "meaning": "linker-selected reference to _append_impact_text"
+        },
+        {
+          "public_offset": 245,
+          "executable_value_le": 141,
+          "mz_relocation": false,
+          "meaning": "linker-selected intra-module data offset"
+        },
+        {
+          "public_offset": 249,
+          "executable_value_le": 20239,
+          "mz_relocation": true,
+          "target_name": "_impact_message_buffer",
+          "meaning": "linker-selected reference to _impact_message_buffer"
+        },
+        {
+          "public_offset": 253,
+          "executable_value_le": 6,
+          "mz_relocation": false,
+          "target_name": "_impact_message_buffer",
+          "meaning": "linker-selected reference to _impact_message_buffer"
+        },
+        {
+          "public_offset": 257,
+          "executable_value_le": 465310922,
+          "mz_relocation": true,
+          "target_name": "_append_impact_text",
+          "meaning": "linker-selected reference to _append_impact_text"
+        },
+        {
+          "public_offset": 271,
+          "executable_value_le": 256376927,
+          "mz_relocation": true,
+          "target_name": "_describe_impact_actor",
+          "meaning": "linker-selected reference to _describe_impact_actor"
+        },
+        {
+          "public_offset": 280,
+          "executable_value_le": 20239,
+          "mz_relocation": true,
+          "target_name": "_impact_message_buffer",
+          "meaning": "linker-selected reference to _impact_message_buffer"
+        },
+        {
+          "public_offset": 284,
+          "executable_value_le": 6,
+          "mz_relocation": false,
+          "target_name": "_impact_message_buffer",
+          "meaning": "linker-selected reference to _impact_message_buffer"
+        },
+        {
+          "public_offset": 288,
+          "executable_value_le": 465310922,
+          "mz_relocation": true,
+          "target_name": "_append_impact_text",
+          "meaning": "linker-selected reference to _append_impact_text"
+        },
+        {
+          "public_offset": 297,
+          "executable_value_le": 471,
+          "mz_relocation": false,
+          "meaning": "linker-selected intra-module data offset"
+        },
+        {
+          "public_offset": 301,
+          "executable_value_le": 20239,
+          "mz_relocation": true,
+          "target_name": "_impact_message_buffer",
+          "meaning": "linker-selected reference to _impact_message_buffer"
+        },
+        {
+          "public_offset": 305,
+          "executable_value_le": 6,
+          "mz_relocation": false,
+          "target_name": "_impact_message_buffer",
+          "meaning": "linker-selected reference to _impact_message_buffer"
+        },
+        {
+          "public_offset": 309,
+          "executable_value_le": 465310922,
+          "mz_relocation": true,
+          "target_name": "_append_impact_text",
+          "meaning": "linker-selected reference to _append_impact_text"
+        },
+        {
+          "public_offset": 321,
+          "executable_value_le": 122553715,
+          "mz_relocation": true,
+          "target_name": "_random_below",
+          "meaning": "linker-selected reference to _random_below"
+        },
+        {
+          "public_offset": 347,
+          "executable_value_le": 122553715,
+          "mz_relocation": true,
+          "target_name": "_random_below",
+          "meaning": "linker-selected reference to _random_below"
+        },
+        {
+          "public_offset": 361,
+          "executable_value_le": 8,
+          "mz_relocation": false,
+          "meaning": "linker-selected intra-module data offset"
+        },
+        {
+          "public_offset": 365,
+          "executable_value_le": 6,
+          "mz_relocation": false,
+          "meaning": "linker-selected intra-module data offset"
+        },
+        {
+          "public_offset": 368,
+          "executable_value_le": 20239,
+          "mz_relocation": true,
+          "target_name": "_impact_message_buffer",
+          "meaning": "linker-selected reference to _impact_message_buffer"
+        },
+        {
+          "public_offset": 372,
+          "executable_value_le": 6,
+          "mz_relocation": false,
+          "target_name": "_impact_message_buffer",
+          "meaning": "linker-selected reference to _impact_message_buffer"
+        },
+        {
+          "public_offset": 376,
+          "executable_value_le": 465310922,
+          "mz_relocation": true,
+          "target_name": "_append_impact_text",
+          "meaning": "linker-selected reference to _append_impact_text"
+        },
+        {
+          "public_offset": 401,
+          "executable_value_le": 16471,
+          "mz_relocation": true,
+          "target_name": "_current_actor",
+          "meaning": "linker-selected reference to _current_actor"
+        },
+        {
+          "public_offset": 408,
+          "executable_value_le": 323,
+          "mz_relocation": false,
+          "target_name": "_current_actor",
+          "meaning": "linker-selected reference to _current_actor"
+        },
+        {
+          "public_offset": 418,
+          "executable_value_le": 16471,
+          "mz_relocation": true,
+          "target_name": "_current_actor",
+          "meaning": "linker-selected reference to _current_actor"
+        },
+        {
+          "public_offset": 425,
+          "executable_value_le": 323,
+          "mz_relocation": false,
+          "target_name": "_current_actor",
+          "meaning": "linker-selected reference to _current_actor"
+        },
+        {
+          "public_offset": 435,
+          "executable_value_le": 69013153,
+          "mz_relocation": true,
+          "target_name": "_impact_tracking_distance",
+          "meaning": "linker-selected reference to _impact_tracking_distance"
+        },
+        {
+          "public_offset": 447,
+          "executable_value_le": 20239,
+          "mz_relocation": true,
+          "target_name": "_impact_message_buffer",
+          "meaning": "linker-selected reference to _impact_message_buffer"
+        },
+        {
+          "public_offset": 451,
+          "executable_value_le": 6,
+          "mz_relocation": false,
+          "target_name": "_impact_message_buffer",
+          "meaning": "linker-selected reference to _impact_message_buffer"
+        },
+        {
+          "public_offset": 455,
+          "executable_value_le": 122553099,
+          "mz_relocation": true,
+          "target_name": "_display_impact_message",
+          "meaning": "linker-selected reference to _display_impact_message"
+        },
+        {
+          "public_offset": 465,
+          "executable_value_le": 475,
+          "mz_relocation": false,
+          "meaning": "linker-selected intra-module data offset"
+        },
+        {
+          "public_offset": 469,
+          "executable_value_le": 122553099,
+          "mz_relocation": true,
+          "target_name": "_display_impact_message",
+          "meaning": "linker-selected reference to _display_impact_message"
+        },
+        {
+          "public_offset": 496,
+          "executable_value_le": 256383563,
+          "mz_relocation": true,
+          "target_name": "_kill_impact_actor",
+          "meaning": "linker-selected reference to _kill_impact_actor"
+        },
+        {
+          "public_offset": 669,
+          "executable_value_le": 69018913,
+          "mz_relocation": true,
+          "target_name": "_create_impact_record",
+          "meaning": "linker-selected reference to _create_impact_record"
+        },
+        {
+          "public_offset": 722,
+          "executable_value_le": 122553715,
+          "mz_relocation": true,
+          "target_name": "_random_below",
+          "meaning": "linker-selected reference to _random_below"
+        },
+        {
+          "public_offset": 775,
+          "executable_value_le": 735452036,
+          "mz_relocation": true,
+          "target_name": "_choose_impact_destination",
+          "meaning": "linker-selected reference to _choose_impact_destination"
+        },
+        {
+          "public_offset": 805,
+          "executable_value_le": 565379321,
+          "mz_relocation": true,
+          "target_name": "_create_impact_secondary",
+          "meaning": "linker-selected reference to _create_impact_secondary"
+        },
+        {
+          "public_offset": 827,
+          "executable_value_le": 565379531,
+          "mz_relocation": true,
+          "target_name": "_attach_impact_secondary",
+          "meaning": "linker-selected reference to _attach_impact_secondary"
+        },
+        {
+          "public_offset": 866,
+          "executable_value_le": 793851009,
+          "mz_relocation": true,
+          "target_name": "_apply_impact_record",
+          "meaning": "linker-selected reference to _apply_impact_record"
+        },
+        {
+          "public_offset": 874,
+          "executable_value_le": 16471,
+          "mz_relocation": true,
+          "target_name": "_current_actor",
+          "meaning": "linker-selected reference to _current_actor"
+        },
+        {
+          "public_offset": 881,
+          "executable_value_le": 325,
+          "mz_relocation": false,
+          "target_name": "_current_actor",
+          "meaning": "linker-selected reference to _current_actor"
+        },
+        {
+          "public_offset": 885,
+          "executable_value_le": 323,
+          "mz_relocation": false,
+          "target_name": "_current_actor",
+          "meaning": "linker-selected reference to _current_actor"
+        },
+        {
+          "public_offset": 916,
+          "executable_value_le": 793854457,
+          "mz_relocation": true,
+          "target_name": "_repair_impact_display",
+          "meaning": "linker-selected reference to _repair_impact_display"
+        },
+        {
+          "public_offset": 950,
+          "executable_value_le": 513,
+          "mz_relocation": false,
+          "meaning": "linker-selected intra-module data offset"
+        },
+        {
+          "public_offset": 954,
+          "executable_value_le": 122553099,
+          "mz_relocation": true,
+          "target_name": "_display_impact_message",
+          "meaning": "linker-selected reference to _display_impact_message"
+        },
+        {
+          "public_offset": 964,
+          "executable_value_le": 545,
+          "mz_relocation": false,
+          "meaning": "linker-selected intra-module data offset"
+        },
+        {
+          "public_offset": 968,
+          "executable_value_le": 122553099,
+          "mz_relocation": true,
+          "target_name": "_display_impact_message",
+          "meaning": "linker-selected reference to _display_impact_message"
+        }
+      ],
+      "image_offset": 185192,
+      "public": "_apply_actor_impact"
+    }
+  ],
+  "schema": 1,
+  "source": "impact.c"
+}

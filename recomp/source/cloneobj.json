@@ -1,0 +1,39 @@
+{
+  "assembly_rewrites": [],
+  "compiler_flags": [
+    "-mh",
+    "-O",
+    "-Z"
+  ],
+  "executable": "../../original/game/qmajik/MAJIK.EXE",
+  "functions": [
+    {
+      "expected_fixups": [
+        {
+          "executable_value_le": 18964,
+          "meaning": "module data-segment base",
+          "mz_relocation": true,
+          "public_offset": 8
+        },
+        {
+          "executable_value_le": 863961922,
+          "meaning": "linker-selected reference to _allocate_object_record",
+          "mz_relocation": true,
+          "public_offset": 13,
+          "target_name": "_allocate_object_record"
+        },
+        {
+          "executable_value_le": 863961099,
+          "meaning": "linker-selected reference to _allocate_detail_record",
+          "mz_relocation": true,
+          "public_offset": 208,
+          "target_name": "_allocate_detail_record"
+        }
+      ],
+      "image_offset": 91446,
+      "public": "_clone_object_record"
+    }
+  ],
+  "schema": 1,
+  "source": "cloneobj.c"
+}

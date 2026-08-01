@@ -1,0 +1,240 @@
+{
+  "assembly_rewrites": [],
+  "compiler_flags": [
+    "-mh",
+    "-O",
+    "-Z"
+  ],
+  "executable": "../../original/game/qmajik/MAJIK.EXE",
+  "functions": [
+    {
+      "expected_fixups": [
+        {
+          "executable_value_le": 20239,
+          "meaning": "module data-segment base",
+          "mz_relocation": true,
+          "public_offset": 9
+        },
+        {
+          "executable_value_le": 559,
+          "meaning": "linker-selected intra-module data offset",
+          "mz_relocation": false,
+          "public_offset": 39
+        },
+        {
+          "executable_value_le": 141705,
+          "meaning": "linker-selected reference to _handle_spoken_command",
+          "mz_relocation": false,
+          "public_offset": 48,
+          "target_name": "_handle_spoken_command"
+        },
+        {
+          "executable_value_le": 585,
+          "meaning": "linker-selected intra-module data offset",
+          "mz_relocation": false,
+          "public_offset": 65
+        },
+        {
+          "executable_value_le": 141705,
+          "meaning": "linker-selected reference to _handle_spoken_command",
+          "mz_relocation": false,
+          "public_offset": 74,
+          "target_name": "_handle_spoken_command"
+        },
+        {
+          "executable_value_le": 615,
+          "meaning": "linker-selected intra-module data offset",
+          "mz_relocation": false,
+          "public_offset": 91
+        },
+        {
+          "executable_value_le": 141705,
+          "meaning": "linker-selected reference to _handle_spoken_command",
+          "mz_relocation": false,
+          "public_offset": 100,
+          "target_name": "_handle_spoken_command"
+        },
+        {
+          "executable_value_le": 642,
+          "meaning": "linker-selected intra-module data offset",
+          "mz_relocation": false,
+          "public_offset": 127
+        },
+        {
+          "executable_value_le": 122553099,
+          "meaning": "linker-selected reference to _display_spell_message",
+          "mz_relocation": true,
+          "public_offset": 131,
+          "target_name": "_display_spell_message"
+        },
+        {
+          "executable_value_le": 793854457,
+          "meaning": "linker-selected reference to _initialize_spell_actor",
+          "mz_relocation": true,
+          "public_offset": 148,
+          "target_name": "_initialize_spell_actor"
+        },
+        {
+          "executable_value_le": 735453751,
+          "meaning": "linker-selected reference to _spell_actor_cost",
+          "mz_relocation": true,
+          "public_offset": 162,
+          "target_name": "_spell_actor_cost"
+        },
+        {
+          "executable_value_le": 69018913,
+          "meaning": "linker-selected reference to _create_owned_spell",
+          "mz_relocation": true,
+          "public_offset": 209,
+          "target_name": "_create_owned_spell"
+        },
+        {
+          "executable_value_le": 19621,
+          "meaning": "linker-selected reference to _spell_definitions",
+          "mz_relocation": true,
+          "public_offset": 247,
+          "target_name": "_spell_definitions"
+        },
+        {
+          "executable_value_le": 25,
+          "meaning": "linker-selected reference to _spell_definitions",
+          "mz_relocation": false,
+          "public_offset": 255,
+          "target_name": "_spell_definitions"
+        },
+        {
+          "executable_value_le": 69019358,
+          "meaning": "linker-selected reference to _schedule_spell",
+          "mz_relocation": true,
+          "public_offset": 279,
+          "target_name": "_schedule_spell"
+        },
+        {
+          "executable_value_le": 16471,
+          "meaning": "linker-selected reference to _shared_spell_state",
+          "mz_relocation": true,
+          "public_offset": 287,
+          "target_name": "_shared_spell_state"
+        },
+        {
+          "executable_value_le": 325,
+          "meaning": "linker-selected reference to _shared_spell_state",
+          "mz_relocation": false,
+          "public_offset": 294,
+          "target_name": "_shared_spell_state"
+        },
+        {
+          "executable_value_le": 323,
+          "meaning": "linker-selected reference to _shared_spell_state",
+          "mz_relocation": false,
+          "public_offset": 298,
+          "target_name": "_shared_spell_state"
+        },
+        {
+          "executable_value_le": 19621,
+          "meaning": "linker-selected reference to _spell_definitions",
+          "mz_relocation": true,
+          "public_offset": 320,
+          "target_name": "_spell_definitions"
+        },
+        {
+          "executable_value_le": 29,
+          "meaning": "linker-selected reference to _spell_definitions",
+          "mz_relocation": false,
+          "public_offset": 327,
+          "target_name": "_spell_definitions"
+        },
+        {
+          "executable_value_le": 27,
+          "meaning": "linker-selected reference to _spell_definitions",
+          "mz_relocation": false,
+          "public_offset": 332,
+          "target_name": "_spell_definitions"
+        },
+        {
+          "executable_value_le": 671,
+          "meaning": "linker-selected intra-module data offset",
+          "mz_relocation": false,
+          "public_offset": 336
+        },
+        {
+          "executable_value_le": 6,
+          "meaning": "linker-selected intra-module data offset",
+          "mz_relocation": false,
+          "public_offset": 341
+        },
+        {
+          "executable_value_le": 1061814339,
+          "meaning": "linker-selected reference to _format_spell_message",
+          "mz_relocation": true,
+          "public_offset": 345,
+          "target_name": "_format_spell_message"
+        },
+        {
+          "executable_value_le": 19621,
+          "meaning": "linker-selected reference to _spell_definitions",
+          "mz_relocation": true,
+          "public_offset": 364,
+          "target_name": "_spell_definitions"
+        },
+        {
+          "executable_value_le": 29,
+          "meaning": "linker-selected reference to _spell_definitions",
+          "mz_relocation": false,
+          "public_offset": 371,
+          "target_name": "_spell_definitions"
+        },
+        {
+          "executable_value_le": 27,
+          "meaning": "linker-selected reference to _spell_definitions",
+          "mz_relocation": false,
+          "public_offset": 376,
+          "target_name": "_spell_definitions"
+        },
+        {
+          "executable_value_le": 256376927,
+          "meaning": "linker-selected reference to _spell_actor_name",
+          "mz_relocation": true,
+          "public_offset": 385,
+          "target_name": "_spell_actor_name"
+        },
+        {
+          "executable_value_le": 683,
+          "meaning": "linker-selected intra-module data offset",
+          "mz_relocation": false,
+          "public_offset": 395
+        },
+        {
+          "executable_value_le": 6,
+          "meaning": "linker-selected intra-module data offset",
+          "mz_relocation": false,
+          "public_offset": 400
+        },
+        {
+          "executable_value_le": 1061814339,
+          "meaning": "linker-selected reference to _format_spell_message",
+          "mz_relocation": true,
+          "public_offset": 404,
+          "target_name": "_format_spell_message"
+        },
+        {
+          "executable_value_le": 6,
+          "meaning": "linker-selected intra-module data offset",
+          "mz_relocation": false,
+          "public_offset": 413
+        },
+        {
+          "executable_value_le": 122553099,
+          "meaning": "linker-selected reference to _display_spell_message",
+          "mz_relocation": true,
+          "public_offset": 417,
+          "target_name": "_display_spell_message"
+        }
+      ],
+      "image_offset": 142243,
+      "public": "_apply_definition_spell"
+    }
+  ],
+  "schema": 1,
+  "source": "spellfx.c"
+}

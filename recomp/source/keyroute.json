@@ -1,0 +1,26 @@
+{
+  "schema": 1,
+  "source": "keyroute.c",
+  "executable": "../../original/game/qmajik/MAJIK.EXE",
+  "compiler_flags": ["-mh", "-O", "-Z"],
+  "assembly_rewrites": [],
+  "functions": [
+    {
+      "public": "_read_and_route_key",
+      "image_offset": 232824,
+      "expected_fixups": [
+        {"public_offset": 10, "executable_value_le": 21098, "mz_relocation": true, "meaning": "game data-segment base"},
+        {"public_offset": 15, "executable_value_le": 4630, "mz_relocation": true, "target_name": "_read_cursor_row", "meaning": "far cursor-row call"},
+        {"public_offset": 22, "executable_value_le": 4619, "mz_relocation": true, "target_name": "_read_cursor_column", "meaning": "far cursor-column call"},
+        {"public_offset": 29, "executable_value_le": 69021972, "mz_relocation": true, "target_name": "_read_routed_key", "meaning": "far key-reader call"},
+        {"public_offset": 45, "executable_value_le": 16471, "mz_relocation": true, "target_name": "_last_key", "meaning": "last-key storage segment"},
+        {"public_offset": 51, "executable_value_le": 96, "mz_relocation": false, "target_name": "_last_key", "meaning": "last-key storage offset"},
+        {"public_offset": 54, "executable_value_le": 16471, "mz_relocation": true, "target_name": "_last_key", "meaning": "last-key pointer segment"},
+        {"public_offset": 58, "executable_value_le": 96, "mz_relocation": false, "target_name": "_last_key", "meaning": "last-key pointer offset"},
+        {"public_offset": 64, "executable_value_le": 20884, "mz_relocation": true, "target_name": "_input_context", "meaning": "input-context segment"},
+        {"public_offset": 71, "executable_value_le": 2461, "mz_relocation": false, "target_name": "_input_context", "meaning": "input-context offset"},
+        {"public_offset": 74, "executable_value_le": 908398165, "mz_relocation": true, "target_name": "_route_key", "meaning": "far routed-key handler call"}
+      ]
+    }
+  ]
+}

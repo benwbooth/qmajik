@@ -1,0 +1,454 @@
+{
+  "assembly_rewrites": [],
+  "compiler_flags": [
+    "-mh",
+    "-O",
+    "-Z",
+    "-k"
+  ],
+  "executable": "../../original/game/qmajik/MAJIK.EXE",
+  "functions": [
+    {
+      "expected_fixups": [
+        {
+          "executable_value_le": 21098,
+          "meaning": "module data-segment base",
+          "mz_relocation": true,
+          "public_offset": 5
+        },
+        {
+          "executable_value_le": 908401953,
+          "meaning": "linker-selected reference to _begin_panel_draw",
+          "mz_relocation": true,
+          "public_offset": 10,
+          "target_name": "_begin_panel_draw"
+        },
+        {
+          "executable_value_le": 4253,
+          "meaning": "linker-selected reference to _reset_graphics_state",
+          "mz_relocation": true,
+          "public_offset": 15,
+          "target_name": "_reset_graphics_state"
+        },
+        {
+          "executable_value_le": 908398413,
+          "meaning": "linker-selected reference to _prepare_panel_text",
+          "mz_relocation": true,
+          "public_offset": 20,
+          "target_name": "_prepare_panel_text"
+        },
+        {
+          "executable_value_le": 20884,
+          "meaning": "linker-selected reference to _panel_line_height",
+          "mz_relocation": true,
+          "public_offset": 25,
+          "target_name": "_panel_line_height"
+        },
+        {
+          "executable_value_le": 2473,
+          "meaning": "linker-selected reference to _panel_line_height",
+          "mz_relocation": false,
+          "public_offset": 32,
+          "target_name": "_panel_line_height"
+        },
+        {
+          "executable_value_le": 20884,
+          "meaning": "linker-selected reference to _panel_origin_x",
+          "mz_relocation": true,
+          "public_offset": 35,
+          "target_name": "_panel_origin_x"
+        },
+        {
+          "executable_value_le": 2451,
+          "meaning": "linker-selected reference to _panel_origin_x",
+          "mz_relocation": false,
+          "public_offset": 42,
+          "target_name": "_panel_origin_x"
+        },
+        {
+          "executable_value_le": 4550,
+          "meaning": "linker-selected reference to _position_graphics_cursor",
+          "mz_relocation": true,
+          "public_offset": 45,
+          "target_name": "_position_graphics_cursor"
+        },
+        {
+          "executable_value_le": 896,
+          "meaning": "linker-selected intra-module data offset",
+          "mz_relocation": false,
+          "public_offset": 53
+        },
+        {
+          "executable_value_le": 20884,
+          "meaning": "linker-selected reference to _panel_text_color",
+          "mz_relocation": true,
+          "public_offset": 57,
+          "target_name": "_panel_text_color"
+        },
+        {
+          "executable_value_le": 2461,
+          "meaning": "linker-selected reference to _panel_text_color",
+          "mz_relocation": false,
+          "public_offset": 64,
+          "target_name": "_panel_text_color"
+        },
+        {
+          "executable_value_le": 908397900,
+          "meaning": "linker-selected reference to _draw_panel_text",
+          "mz_relocation": true,
+          "public_offset": 67,
+          "target_name": "_draw_panel_text"
+        },
+        {
+          "executable_value_le": 20884,
+          "meaning": "linker-selected reference to _panel_line_height",
+          "mz_relocation": true,
+          "public_offset": 75,
+          "target_name": "_panel_line_height"
+        },
+        {
+          "executable_value_le": 2473,
+          "meaning": "linker-selected reference to _panel_line_height",
+          "mz_relocation": false,
+          "public_offset": 81,
+          "target_name": "_panel_line_height"
+        },
+        {
+          "executable_value_le": 20884,
+          "meaning": "linker-selected reference to _panel_origin_x",
+          "mz_relocation": true,
+          "public_offset": 90,
+          "target_name": "_panel_origin_x"
+        },
+        {
+          "executable_value_le": 2451,
+          "meaning": "linker-selected reference to _panel_origin_x",
+          "mz_relocation": false,
+          "public_offset": 97,
+          "target_name": "_panel_origin_x"
+        },
+        {
+          "executable_value_le": 4550,
+          "meaning": "linker-selected reference to _position_graphics_cursor",
+          "mz_relocation": true,
+          "public_offset": 100,
+          "target_name": "_position_graphics_cursor"
+        },
+        {
+          "executable_value_le": 916,
+          "meaning": "linker-selected intra-module data offset",
+          "mz_relocation": false,
+          "public_offset": 108
+        },
+        {
+          "executable_value_le": 20884,
+          "meaning": "linker-selected reference to _panel_text_color",
+          "mz_relocation": true,
+          "public_offset": 112,
+          "target_name": "_panel_text_color"
+        },
+        {
+          "executable_value_le": 2461,
+          "meaning": "linker-selected reference to _panel_text_color",
+          "mz_relocation": false,
+          "public_offset": 119,
+          "target_name": "_panel_text_color"
+        },
+        {
+          "executable_value_le": 908397900,
+          "meaning": "linker-selected reference to _draw_panel_text",
+          "mz_relocation": true,
+          "public_offset": 122,
+          "target_name": "_draw_panel_text"
+        },
+        {
+          "executable_value_le": 20884,
+          "meaning": "linker-selected reference to _panel_line_height",
+          "mz_relocation": true,
+          "public_offset": 130,
+          "target_name": "_panel_line_height"
+        },
+        {
+          "executable_value_le": 2473,
+          "meaning": "linker-selected reference to _panel_line_height",
+          "mz_relocation": false,
+          "public_offset": 136,
+          "target_name": "_panel_line_height"
+        },
+        {
+          "executable_value_le": 20884,
+          "meaning": "linker-selected reference to _panel_origin_x",
+          "mz_relocation": true,
+          "public_offset": 144,
+          "target_name": "_panel_origin_x"
+        },
+        {
+          "executable_value_le": 2451,
+          "meaning": "linker-selected reference to _panel_origin_x",
+          "mz_relocation": false,
+          "public_offset": 151,
+          "target_name": "_panel_origin_x"
+        },
+        {
+          "executable_value_le": 4550,
+          "meaning": "linker-selected reference to _position_graphics_cursor",
+          "mz_relocation": true,
+          "public_offset": 154,
+          "target_name": "_position_graphics_cursor"
+        },
+        {
+          "executable_value_le": 947,
+          "meaning": "linker-selected intra-module data offset",
+          "mz_relocation": false,
+          "public_offset": 162
+        },
+        {
+          "executable_value_le": 20884,
+          "meaning": "linker-selected reference to _panel_text_color",
+          "mz_relocation": true,
+          "public_offset": 166,
+          "target_name": "_panel_text_color"
+        },
+        {
+          "executable_value_le": 2461,
+          "meaning": "linker-selected reference to _panel_text_color",
+          "mz_relocation": false,
+          "public_offset": 173,
+          "target_name": "_panel_text_color"
+        },
+        {
+          "executable_value_le": 908397900,
+          "meaning": "linker-selected reference to _draw_panel_text",
+          "mz_relocation": true,
+          "public_offset": 176,
+          "target_name": "_draw_panel_text"
+        },
+        {
+          "executable_value_le": 20884,
+          "meaning": "linker-selected reference to _panel_line_height",
+          "mz_relocation": true,
+          "public_offset": 184,
+          "target_name": "_panel_line_height"
+        },
+        {
+          "executable_value_le": 2473,
+          "meaning": "linker-selected reference to _panel_line_height",
+          "mz_relocation": false,
+          "public_offset": 190,
+          "target_name": "_panel_line_height"
+        },
+        {
+          "executable_value_le": 20884,
+          "meaning": "linker-selected reference to _panel_origin_x",
+          "mz_relocation": true,
+          "public_offset": 199,
+          "target_name": "_panel_origin_x"
+        },
+        {
+          "executable_value_le": 2451,
+          "meaning": "linker-selected reference to _panel_origin_x",
+          "mz_relocation": false,
+          "public_offset": 206,
+          "target_name": "_panel_origin_x"
+        },
+        {
+          "executable_value_le": 4550,
+          "meaning": "linker-selected reference to _position_graphics_cursor",
+          "mz_relocation": true,
+          "public_offset": 209,
+          "target_name": "_position_graphics_cursor"
+        },
+        {
+          "executable_value_le": 961,
+          "meaning": "linker-selected intra-module data offset",
+          "mz_relocation": false,
+          "public_offset": 217
+        },
+        {
+          "executable_value_le": 20884,
+          "meaning": "linker-selected reference to _panel_text_color",
+          "mz_relocation": true,
+          "public_offset": 221,
+          "target_name": "_panel_text_color"
+        },
+        {
+          "executable_value_le": 2461,
+          "meaning": "linker-selected reference to _panel_text_color",
+          "mz_relocation": false,
+          "public_offset": 228,
+          "target_name": "_panel_text_color"
+        },
+        {
+          "executable_value_le": 908397900,
+          "meaning": "linker-selected reference to _draw_panel_text",
+          "mz_relocation": true,
+          "public_offset": 231,
+          "target_name": "_draw_panel_text"
+        },
+        {
+          "executable_value_le": 20884,
+          "meaning": "linker-selected reference to _panel_line_height",
+          "mz_relocation": true,
+          "public_offset": 239,
+          "target_name": "_panel_line_height"
+        },
+        {
+          "executable_value_le": 2473,
+          "meaning": "linker-selected reference to _panel_line_height",
+          "mz_relocation": false,
+          "public_offset": 245,
+          "target_name": "_panel_line_height"
+        },
+        {
+          "executable_value_le": 20884,
+          "meaning": "linker-selected reference to _panel_origin_x",
+          "mz_relocation": true,
+          "public_offset": 254,
+          "target_name": "_panel_origin_x"
+        },
+        {
+          "executable_value_le": 2451,
+          "meaning": "linker-selected reference to _panel_origin_x",
+          "mz_relocation": false,
+          "public_offset": 261,
+          "target_name": "_panel_origin_x"
+        },
+        {
+          "executable_value_le": 4550,
+          "meaning": "linker-selected reference to _position_graphics_cursor",
+          "mz_relocation": true,
+          "public_offset": 264,
+          "target_name": "_position_graphics_cursor"
+        },
+        {
+          "executable_value_le": 998,
+          "meaning": "linker-selected intra-module data offset",
+          "mz_relocation": false,
+          "public_offset": 272
+        },
+        {
+          "executable_value_le": 20884,
+          "meaning": "linker-selected reference to _panel_text_color",
+          "mz_relocation": true,
+          "public_offset": 276,
+          "target_name": "_panel_text_color"
+        },
+        {
+          "executable_value_le": 2461,
+          "meaning": "linker-selected reference to _panel_text_color",
+          "mz_relocation": false,
+          "public_offset": 283,
+          "target_name": "_panel_text_color"
+        },
+        {
+          "executable_value_le": 908397900,
+          "meaning": "linker-selected reference to _draw_panel_text",
+          "mz_relocation": true,
+          "public_offset": 286,
+          "target_name": "_draw_panel_text"
+        },
+        {
+          "executable_value_le": 20884,
+          "meaning": "linker-selected reference to _panel_line_height",
+          "mz_relocation": true,
+          "public_offset": 294,
+          "target_name": "_panel_line_height"
+        },
+        {
+          "executable_value_le": 2473,
+          "meaning": "linker-selected reference to _panel_line_height",
+          "mz_relocation": false,
+          "public_offset": 300,
+          "target_name": "_panel_line_height"
+        },
+        {
+          "executable_value_le": 20884,
+          "meaning": "linker-selected reference to _panel_origin_x",
+          "mz_relocation": true,
+          "public_offset": 309,
+          "target_name": "_panel_origin_x"
+        },
+        {
+          "executable_value_le": 2451,
+          "meaning": "linker-selected reference to _panel_origin_x",
+          "mz_relocation": false,
+          "public_offset": 316,
+          "target_name": "_panel_origin_x"
+        },
+        {
+          "executable_value_le": 4550,
+          "meaning": "linker-selected reference to _position_graphics_cursor",
+          "mz_relocation": true,
+          "public_offset": 319,
+          "target_name": "_position_graphics_cursor"
+        },
+        {
+          "executable_value_le": 1032,
+          "meaning": "linker-selected intra-module data offset",
+          "mz_relocation": false,
+          "public_offset": 327
+        },
+        {
+          "executable_value_le": 20884,
+          "meaning": "linker-selected reference to _panel_text_color",
+          "mz_relocation": true,
+          "public_offset": 331,
+          "target_name": "_panel_text_color"
+        },
+        {
+          "executable_value_le": 2461,
+          "meaning": "linker-selected reference to _panel_text_color",
+          "mz_relocation": false,
+          "public_offset": 338,
+          "target_name": "_panel_text_color"
+        },
+        {
+          "executable_value_le": 908397900,
+          "meaning": "linker-selected reference to _draw_panel_text",
+          "mz_relocation": true,
+          "public_offset": 341,
+          "target_name": "_draw_panel_text"
+        },
+        {
+          "executable_value_le": 69021972,
+          "meaning": "linker-selected reference to _read_panel_key",
+          "mz_relocation": true,
+          "public_offset": 349,
+          "target_name": "_read_panel_key"
+        },
+        {
+          "executable_value_le": 4253,
+          "meaning": "linker-selected reference to _reset_graphics_state",
+          "mz_relocation": true,
+          "public_offset": 354,
+          "target_name": "_reset_graphics_state"
+        },
+        {
+          "executable_value_le": 4089,
+          "meaning": "linker-selected reference to _finish_panel_text",
+          "mz_relocation": true,
+          "public_offset": 359,
+          "target_name": "_finish_panel_text"
+        },
+        {
+          "executable_value_le": 4043,
+          "meaning": "linker-selected reference to _finish_panel_draw",
+          "mz_relocation": true,
+          "public_offset": 364,
+          "target_name": "_finish_panel_draw"
+        },
+        {
+          "executable_value_le": 1009778710,
+          "meaning": "linker-selected reference to _select_panel_mode",
+          "mz_relocation": true,
+          "public_offset": 373,
+          "target_name": "_select_panel_mode"
+        }
+      ],
+      "image_offset": 237811,
+      "public": "_draw_six_line_panel"
+    }
+  ],
+  "schema": 1,
+  "source": "sixpanel.c"
+}

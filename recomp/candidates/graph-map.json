@@ -1,0 +1,132 @@
+{
+  "schema": 1,
+  "source": "graph.c",
+  "target_library": "../toolchains/tc201/TC/LIB/GRAPHICS.LIB",
+  "target_module": "GRAPH",
+  "module_image_offset": 6667,
+  "target_module_code_bytes": 2587,
+  "target_archive_executable_publics_exact": "49/49",
+  "source_publics_recovered": "49/49",
+  "compiler_flags": ["-O", "-Z", "-ml"],
+  "turbo_c_recompile": {
+    "2.01": {
+      "object_bytes": 6240,
+      "sha256": "249430e4604f066d831e674b756aaecc291c22ee63320c1961045e5c651918a0"
+    },
+    "2.00": {
+      "object_bytes": 6239,
+      "sha256": "2a64400cf67f104bdf8da5656760afaa2bc62daa1b3ac54c0bd13f1dbb4f0668"
+    },
+    "identical": false,
+    "warnings": 0
+  },
+  "runtime_oracle": "partial: 29 generated original-versus-Rust cases cover 27/49 public entry points",
+  "native_rust_entrypoints": "49/49",
+  "runtime_oracle_evidence": {
+    "test": "crates/dos/tests/graph_public_oracle.rs",
+    "generated_cases": 29,
+    "direct_entrypoints": 27,
+    "device_oracle": "synthetic far driver and mode-callback recorders plus deterministic emulator BIOS/port state",
+    "compared": [
+      "driver command and AX/BX/CX/DX/ES register protocol",
+      "preserved registers and return control flow",
+      "driver and callback memory writes",
+      "returned words, far pointers, copied structures, and stored driver state",
+      "alternate-stack SS:SP, saved frame words, and linked far return address",
+      "VGA autodetection outputs and exact instruction costs for detected, explicit, and negative-driver paths"
+    ],
+    "entrypoints": [
+      "_postdevice",
+      "__installdevice",
+      "__reinstalldevice",
+      "__gr_setgraphmode",
+      "__gr_restorecrtmode",
+      "_setvisualpage",
+      "_setactivepage",
+      "_setwritemode",
+      "__gr_imagesize",
+      "__autodetect",
+      "__gr_detectgraph",
+      "__initdevice",
+      "__gr_lineto",
+      "_drawpoly",
+      "_fillpoly",
+      "_bar",
+      "_bar3d",
+      "_ellipse",
+      "_fillellipse",
+      "_sector",
+      "_getarccoords",
+      "__gr_getmodename",
+      "_setrgbpalette",
+      "__gr_setpalette",
+      "_floodfill",
+      "__gr_textheight",
+      "_getpixel"
+    ]
+  },
+  "known_abi_gaps": [
+    {
+      "publics": ["_floodfill"],
+      "reason": "the Turbo C source still delegates command 44 through the typed driver boundary rather than spelling the SS:SP transfer; the native Rust entry is exact on a generated alternate-stack path"
+    }
+  ],
+  "known_runtime_path_gaps": [
+    {
+      "publics": ["__autodetect", "__gr_detectgraph"],
+      "reason": "the emulator VGA path and explicit positive/negative driver paths are exact; EGA monochrome, Hercules, PC3270, colour-memory fallback, and failed-probe branches remain unexecuted"
+    }
+  ],
+  "driver_boundary": "_bgi_driver_call and _bgi_mode_call",
+  "functions": [
+    {"public": "_postdevice", "module_offset": 66, "image_offset": 6733, "semantic_c": "recovered", "compiler_bytes": "mismatch"},
+    {"public": "__installdevice", "module_offset": 89, "image_offset": 6756, "semantic_c": "recovered", "compiler_bytes": "mismatch"},
+    {"public": "__reinstalldevice", "module_offset": 94, "image_offset": 6761, "semantic_c": "recovered", "compiler_bytes": "mismatch"},
+    {"public": "__gr_setviewport", "module_offset": 162, "image_offset": 6829, "semantic_c": "recovered", "compiler_bytes": "mismatch"},
+    {"public": "__gr_setgraphmode", "module_offset": 206, "image_offset": 6873, "semantic_c": "recovered", "compiler_bytes": "mismatch"},
+    {"public": "__gr_restorecrtmode", "module_offset": 260, "image_offset": 6927, "semantic_c": "recovered", "compiler_bytes": "mismatch"},
+    {"public": "_setvisualpage", "module_offset": 323, "image_offset": 6990, "semantic_c": "recovered", "compiler_bytes": "mismatch"},
+    {"public": "_setactivepage", "module_offset": 358, "image_offset": 7025, "semantic_c": "recovered", "compiler_bytes": "mismatch"},
+    {"public": "_setwritemode", "module_offset": 396, "image_offset": 7063, "semantic_c": "recovered", "compiler_bytes": "mismatch"},
+    {"public": "__gr_setfillpattern", "module_offset": 431, "image_offset": 7098, "semantic_c": "recovered", "compiler_bytes": "mismatch"},
+    {"public": "__gr_settextjustify", "module_offset": 482, "image_offset": 7149, "semantic_c": "recovered", "compiler_bytes": "mismatch"},
+    {"public": "__gr_imagesize", "module_offset": 511, "image_offset": 7178, "semantic_c": "recovered", "compiler_bytes": "mismatch"},
+    {"public": "__autodetect", "module_offset": 592, "image_offset": 7259, "semantic_c": "recovered", "compiler_bytes": "mismatch"},
+    {"public": "__gr_detectgraph", "module_offset": 695, "image_offset": 7362, "semantic_c": "recovered", "compiler_bytes": "mismatch"},
+    {"public": "__initdevice", "module_offset": 756, "image_offset": 7423, "semantic_c": "recovered", "compiler_bytes": "mismatch"},
+    {"public": "__gr_cleardevice", "module_offset": 793, "image_offset": 7460, "semantic_c": "recovered", "compiler_bytes": "mismatch"},
+    {"public": "__gr_moveto", "module_offset": 816, "image_offset": 7483, "semantic_c": "recovered", "compiler_bytes": "mismatch"},
+    {"public": "__gr_lineto", "module_offset": 845, "image_offset": 7512, "semantic_c": "recovered", "compiler_bytes": "mismatch"},
+    {"public": "_line", "module_offset": 874, "image_offset": 7541, "semantic_c": "recovered", "compiler_bytes": "mismatch"},
+    {"public": "_drawpoly", "module_offset": 909, "image_offset": 7576, "semantic_c": "recovered", "compiler_bytes": "mismatch"},
+    {"public": "_fillpoly", "module_offset": 941, "image_offset": 7608, "semantic_c": "recovered", "compiler_bytes": "mismatch"},
+    {"public": "_bar", "module_offset": 973, "image_offset": 7640, "semantic_c": "recovered", "compiler_bytes": "mismatch"},
+    {"public": "_bar3d", "module_offset": 1008, "image_offset": 7675, "semantic_c": "recovered", "compiler_bytes": "mismatch"},
+    {"public": "_ellipse", "module_offset": 1073, "image_offset": 7740, "semantic_c": "recovered", "compiler_bytes": "mismatch"},
+    {"public": "_fillellipse", "module_offset": 1121, "image_offset": 7788, "semantic_c": "recovered", "compiler_bytes": "mismatch"},
+    {"public": "_sector", "module_offset": 1182, "image_offset": 7849, "semantic_c": "recovered", "compiler_bytes": "mismatch"},
+    {"public": "_getarccoords", "module_offset": 1230, "image_offset": 7897, "semantic_c": "recovered", "compiler_bytes": "mismatch"},
+    {"public": "_setcolor", "module_offset": 1271, "image_offset": 7938, "semantic_c": "recovered", "compiler_bytes": "mismatch"},
+    {"public": "_getmaxcolor", "module_offset": 1304, "image_offset": 7971, "semantic_c": "recovered", "compiler_bytes": "mismatch"},
+    {"public": "_getpalettesize", "module_offset": 1331, "image_offset": 7998, "semantic_c": "recovered", "compiler_bytes": "mismatch"},
+    {"public": "_getdefaultpalette", "module_offset": 1358, "image_offset": 8025, "semantic_c": "recovered", "compiler_bytes": "mismatch"},
+    {"public": "__gr_getmodename", "module_offset": 1387, "image_offset": 8054, "semantic_c": "recovered", "compiler_bytes": "mismatch"},
+    {"public": "_getmaxmode", "module_offset": 1420, "image_offset": 8087, "semantic_c": "recovered", "compiler_bytes": "mismatch"},
+    {"public": "__gr_setbkcolor", "module_offset": 1448, "image_offset": 8115, "semantic_c": "recovered", "compiler_bytes": "mismatch"},
+    {"public": "_setrgbpalette", "module_offset": 1479, "image_offset": 8146, "semantic_c": "recovered", "compiler_bytes": "mismatch"},
+    {"public": "__gr_setpalette", "module_offset": 1517, "image_offset": 8184, "semantic_c": "recovered", "compiler_bytes": "mismatch"},
+    {"public": "__gr_setallpalette", "module_offset": 1548, "image_offset": 8215, "semantic_c": "recovered", "compiler_bytes": "mismatch"},
+    {"public": "__gr_setlinestyle", "module_offset": 1575, "image_offset": 8242, "semantic_c": "recovered", "compiler_bytes": "mismatch"},
+    {"public": "_floodfill", "module_offset": 1616, "image_offset": 8283, "semantic_c": "recovered", "compiler_bytes": "mismatch"},
+    {"public": "__gr_setfillstyle", "module_offset": 1685, "image_offset": 8352, "semantic_c": "recovered", "compiler_bytes": "mismatch"},
+    {"public": "_outtextxy", "module_offset": 1733, "image_offset": 8400, "semantic_c": "recovered", "compiler_bytes": "mismatch"},
+    {"public": "__gr_settextstyle", "module_offset": 1787, "image_offset": 8454, "semantic_c": "recovered", "compiler_bytes": "mismatch"},
+    {"public": "__gr_setusercharsize", "module_offset": 1868, "image_offset": 8535, "semantic_c": "recovered", "compiler_bytes": "mismatch"},
+    {"public": "_textwidth", "module_offset": 1906, "image_offset": 8573, "semantic_c": "recovered", "compiler_bytes": "mismatch"},
+    {"public": "__gr_textheight", "module_offset": 1951, "image_offset": 8618, "semantic_c": "recovered", "compiler_bytes": "mismatch"},
+    {"public": "_getpixel", "module_offset": 1984, "image_offset": 8651, "semantic_c": "recovered", "compiler_bytes": "mismatch"},
+    {"public": "_putpixel", "module_offset": 2017, "image_offset": 8684, "semantic_c": "recovered", "compiler_bytes": "mismatch"},
+    {"public": "_getimage", "module_offset": 2049, "image_offset": 8716, "semantic_c": "recovered", "compiler_bytes": "mismatch"},
+    {"public": "__gr_putimage", "module_offset": 2110, "image_offset": 8777, "semantic_c": "recovered", "compiler_bytes": "mismatch"}
+  ]
+}

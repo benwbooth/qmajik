@@ -1,0 +1,345 @@
+{
+  "assembly_rewrites": [],
+  "compiler_flags": [
+    "-mh",
+    "-O",
+    "-Z"
+  ],
+  "executable": "../../original/game/qmajik/MAJIK.EXE",
+  "functions": [
+    {
+      "expected_fixups": [
+        {
+          "executable_value_le": 16471,
+          "meaning": "module data-segment base",
+          "mz_relocation": true,
+          "public_offset": 10
+        },
+        {
+          "executable_value_le": 264,
+          "meaning": "linker-selected intra-module data offset",
+          "mz_relocation": false,
+          "public_offset": 30
+        },
+        {
+          "executable_value_le": 16556,
+          "meaning": "linker-selected reference to _viewport_definition_groups",
+          "mz_relocation": true,
+          "public_offset": 54,
+          "target_name": "_viewport_definition_groups"
+        },
+        {
+          "executable_value_le": 14,
+          "meaning": "linker-selected reference to _viewport_definition_groups",
+          "mz_relocation": false,
+          "public_offset": 61,
+          "target_name": "_viewport_definition_groups"
+        },
+        {
+          "executable_value_le": 69016033,
+          "meaning": "linker-selected reference to _viewport_definition_is_remote",
+          "mz_relocation": true,
+          "public_offset": 79,
+          "target_name": "_viewport_definition_is_remote"
+        },
+        {
+          "executable_value_le": 276,
+          "meaning": "linker-selected intra-module data offset",
+          "mz_relocation": false,
+          "public_offset": 102
+        },
+        {
+          "executable_value_le": 278,
+          "meaning": "linker-selected intra-module data offset",
+          "mz_relocation": false,
+          "public_offset": 114
+        },
+        {
+          "executable_value_le": 22192,
+          "meaning": "linker-selected reference to _clamp_viewport_column",
+          "mz_relocation": false,
+          "public_offset": 117,
+          "target_name": "_clamp_viewport_column"
+        },
+        {
+          "executable_value_le": 278,
+          "meaning": "linker-selected intra-module data offset",
+          "mz_relocation": false,
+          "public_offset": 123
+        },
+        {
+          "executable_value_le": 276,
+          "meaning": "linker-selected intra-module data offset",
+          "mz_relocation": false,
+          "public_offset": 127
+        },
+        {
+          "executable_value_le": 22237,
+          "meaning": "linker-selected reference to _clamp_viewport_row",
+          "mz_relocation": false,
+          "public_offset": 129,
+          "target_name": "_clamp_viewport_row"
+        },
+        {
+          "executable_value_le": 276,
+          "meaning": "linker-selected intra-module data offset",
+          "mz_relocation": false,
+          "public_offset": 135
+        },
+        {
+          "executable_value_le": 278,
+          "meaning": "linker-selected intra-module data offset",
+          "mz_relocation": false,
+          "public_offset": 141
+        },
+        {
+          "executable_value_le": 278,
+          "meaning": "linker-selected intra-module data offset",
+          "mz_relocation": false,
+          "public_offset": 149
+        },
+        {
+          "executable_value_le": 12,
+          "meaning": "linker-selected intra-module data offset",
+          "mz_relocation": false,
+          "public_offset": 153
+        },
+        {
+          "executable_value_le": 276,
+          "meaning": "linker-selected intra-module data offset",
+          "mz_relocation": false,
+          "public_offset": 161
+        },
+        {
+          "executable_value_le": 14,
+          "meaning": "linker-selected intra-module data offset",
+          "mz_relocation": false,
+          "public_offset": 165
+        },
+        {
+          "executable_value_le": 276,
+          "meaning": "linker-selected intra-module data offset",
+          "mz_relocation": false,
+          "public_offset": 173
+        },
+        {
+          "executable_value_le": 278,
+          "meaning": "linker-selected intra-module data offset",
+          "mz_relocation": false,
+          "public_offset": 215
+        },
+        {
+          "executable_value_le": 12,
+          "meaning": "linker-selected intra-module data offset",
+          "mz_relocation": false,
+          "public_offset": 219
+        },
+        {
+          "executable_value_le": 278,
+          "meaning": "linker-selected intra-module data offset",
+          "mz_relocation": false,
+          "public_offset": 225
+        },
+        {
+          "executable_value_le": 12,
+          "meaning": "linker-selected intra-module data offset",
+          "mz_relocation": false,
+          "public_offset": 228
+        },
+        {
+          "executable_value_le": 278,
+          "meaning": "linker-selected intra-module data offset",
+          "mz_relocation": false,
+          "public_offset": 243
+        },
+        {
+          "executable_value_le": 12,
+          "meaning": "linker-selected intra-module data offset",
+          "mz_relocation": false,
+          "public_offset": 248
+        },
+        {
+          "executable_value_le": 278,
+          "meaning": "linker-selected intra-module data offset",
+          "mz_relocation": false,
+          "public_offset": 262
+        },
+        {
+          "executable_value_le": 278,
+          "meaning": "linker-selected intra-module data offset",
+          "mz_relocation": false,
+          "public_offset": 266
+        },
+        {
+          "executable_value_le": 299,
+          "meaning": "linker-selected intra-module data offset",
+          "mz_relocation": false,
+          "public_offset": 269
+        },
+        {
+          "executable_value_le": 278,
+          "meaning": "linker-selected intra-module data offset",
+          "mz_relocation": false,
+          "public_offset": 313
+        },
+        {
+          "executable_value_le": 12,
+          "meaning": "linker-selected intra-module data offset",
+          "mz_relocation": false,
+          "public_offset": 317
+        },
+        {
+          "executable_value_le": 278,
+          "meaning": "linker-selected intra-module data offset",
+          "mz_relocation": false,
+          "public_offset": 322
+        },
+        {
+          "executable_value_le": 22192,
+          "meaning": "linker-selected reference to _clamp_viewport_column",
+          "mz_relocation": false,
+          "public_offset": 325,
+          "target_name": "_clamp_viewport_column"
+        },
+        {
+          "executable_value_le": 278,
+          "meaning": "linker-selected intra-module data offset",
+          "mz_relocation": false,
+          "public_offset": 331
+        },
+        {
+          "executable_value_le": 299,
+          "meaning": "linker-selected intra-module data offset",
+          "mz_relocation": false,
+          "public_offset": 334
+        },
+        {
+          "executable_value_le": 278,
+          "meaning": "linker-selected intra-module data offset",
+          "mz_relocation": false,
+          "public_offset": 338
+        },
+        {
+          "executable_value_le": 276,
+          "meaning": "linker-selected intra-module data offset",
+          "mz_relocation": false,
+          "public_offset": 380
+        },
+        {
+          "executable_value_le": 14,
+          "meaning": "linker-selected intra-module data offset",
+          "mz_relocation": false,
+          "public_offset": 384
+        },
+        {
+          "executable_value_le": 276,
+          "meaning": "linker-selected intra-module data offset",
+          "mz_relocation": false,
+          "public_offset": 390
+        },
+        {
+          "executable_value_le": 14,
+          "meaning": "linker-selected intra-module data offset",
+          "mz_relocation": false,
+          "public_offset": 393
+        },
+        {
+          "executable_value_le": 276,
+          "meaning": "linker-selected intra-module data offset",
+          "mz_relocation": false,
+          "public_offset": 408
+        },
+        {
+          "executable_value_le": 14,
+          "meaning": "linker-selected intra-module data offset",
+          "mz_relocation": false,
+          "public_offset": 413
+        },
+        {
+          "executable_value_le": 276,
+          "meaning": "linker-selected intra-module data offset",
+          "mz_relocation": false,
+          "public_offset": 427
+        },
+        {
+          "executable_value_le": 276,
+          "meaning": "linker-selected intra-module data offset",
+          "mz_relocation": false,
+          "public_offset": 431
+        },
+        {
+          "executable_value_le": 297,
+          "meaning": "linker-selected intra-module data offset",
+          "mz_relocation": false,
+          "public_offset": 434
+        },
+        {
+          "executable_value_le": 276,
+          "meaning": "linker-selected intra-module data offset",
+          "mz_relocation": false,
+          "public_offset": 475
+        },
+        {
+          "executable_value_le": 14,
+          "meaning": "linker-selected intra-module data offset",
+          "mz_relocation": false,
+          "public_offset": 479
+        },
+        {
+          "executable_value_le": 276,
+          "meaning": "linker-selected intra-module data offset",
+          "mz_relocation": false,
+          "public_offset": 484
+        },
+        {
+          "executable_value_le": 22237,
+          "meaning": "linker-selected reference to _clamp_viewport_row",
+          "mz_relocation": false,
+          "public_offset": 487,
+          "target_name": "_clamp_viewport_row"
+        },
+        {
+          "executable_value_le": 276,
+          "meaning": "linker-selected intra-module data offset",
+          "mz_relocation": false,
+          "public_offset": 493
+        },
+        {
+          "executable_value_le": 297,
+          "meaning": "linker-selected intra-module data offset",
+          "mz_relocation": false,
+          "public_offset": 496
+        },
+        {
+          "executable_value_le": 276,
+          "meaning": "linker-selected intra-module data offset",
+          "mz_relocation": false,
+          "public_offset": 500
+        },
+        {
+          "executable_value_le": 278,
+          "meaning": "linker-selected intra-module data offset",
+          "mz_relocation": false,
+          "public_offset": 509
+        },
+        {
+          "executable_value_le": 276,
+          "meaning": "linker-selected intra-module data offset",
+          "mz_relocation": false,
+          "public_offset": 513
+        },
+        {
+          "executable_value_le": 69015574,
+          "meaning": "linker-selected reference to _redraw_viewport",
+          "mz_relocation": true,
+          "public_offset": 516,
+          "target_name": "_redraw_viewport"
+        }
+      ],
+      "image_offset": 22282,
+      "public": "_adjust_scrolling_view"
+    }
+  ],
+  "schema": 1,
+  "source": "viewpan.c"
+}

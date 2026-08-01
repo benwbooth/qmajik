@@ -1,0 +1,20 @@
+{
+  "schema": 1,
+  "source": "position.c",
+  "executable": "../../original/game/qmajik/MAJIK.EXE",
+  "compiler_flags": ["-mh", "-O", "-Z"],
+  "assembly_rewrites": [],
+  "functions": [
+    {
+      "public": "_resolve_record_position",
+      "image_offset": 81754,
+      "expected_fixups": [
+        {"public_offset": 5, "executable_value_le": 18964, "mz_relocation": true, "meaning": "game data-segment base"},
+        {"public_offset": 10, "executable_value_le": 16471, "mz_relocation": true, "target_name": "_active_record", "meaning": "active-record segment"},
+        {"public_offset": 17, "executable_value_le": 325, "mz_relocation": false, "target_name": "_active_record", "meaning": "active-record segment-word offset"},
+        {"public_offset": 21, "executable_value_le": 323, "mz_relocation": false, "target_name": "_active_record", "meaning": "active-record offset-word offset"},
+        {"public_offset": 72, "executable_value_le": 465306766, "mz_relocation": true, "target_name": "_resolve_special_position", "meaning": "far special-position resolver call"}
+      ]
+    }
+  ]
+}

@@ -1,0 +1,27 @@
+{
+  "schema": 1,
+  "source": "gapvalue.c",
+  "executable": "../../original/game/qmajik/MAJIK.EXE",
+  "compiler_flags": ["-mh", "-O", "-Z"],
+  "assembly_rewrites": [],
+  "functions": [
+    {
+      "public": "_calculate_unnamed_effect_value",
+      "image_offset": 219294,
+      "expected_fixups": [
+        {"public_offset": 9, "executable_value_le": 20845, "mz_relocation": true, "meaning": "module data-segment base"},
+        {"public_offset": 29, "executable_value_le": 16558, "mz_relocation": true, "target_name": "_value_definition_groups", "meaning": "definition-group table segment for entry lookup"},
+        {"public_offset": 36, "executable_value_le": 16775, "mz_relocation": false, "target_name": "_value_definition_groups", "meaning": "definition-group table offset for entry lookup"},
+        {"public_offset": 115, "executable_value_le": 16558, "mz_relocation": true, "target_name": "_value_definition_groups", "meaning": "definition-group table segment for special-table test"},
+        {"public_offset": 122, "executable_value_le": 16775, "mz_relocation": false, "target_name": "_value_definition_groups", "meaning": "definition-group table offset for special-table test"},
+        {"public_offset": 153, "executable_value_le": 13189, "mz_relocation": false, "target_name": "_special_unnamed_value_entries", "meaning": "special entry-table offset"},
+        {"public_offset": 156, "executable_value_le": 16558, "mz_relocation": true, "target_name": "_special_unnamed_value_entries", "meaning": "special entry-table segment"},
+        {"public_offset": 182, "executable_value_le": 69019208, "mz_relocation": true, "target_name": "_find_record_by_key_8", "meaning": "amount-record lookup"},
+        {"public_offset": 217, "executable_value_le": 16230, "mz_relocation": true, "target_name": "LXMUL@", "meaning": "special amount long multiplication"},
+        {"public_offset": 358, "executable_value_le": 735453846, "mz_relocation": true, "target_name": "_total_actor_effect", "meaning": "actor-effect aggregation"},
+        {"public_offset": 394, "executable_value_le": 16230, "mz_relocation": true, "target_name": "LXMUL@", "meaning": "adjustment long multiplication"},
+        {"public_offset": 401, "executable_value_le": 16664, "mz_relocation": true, "target_name": "LUMOD@", "meaning": "unsigned long remainder"}
+      ]
+    }
+  ]
+}

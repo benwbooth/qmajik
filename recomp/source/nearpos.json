@@ -1,0 +1,88 @@
+{
+  "assembly_rewrites": [],
+  "compiler_flags": [
+    "-mh",
+    "-O",
+    "-Z"
+  ],
+  "executable": "../../original/game/qmajik/MAJIK.EXE",
+  "functions": [
+    {
+      "expected_fixups": [
+        {
+          "executable_value_le": 20845,
+          "meaning": "module data-segment base",
+          "mz_relocation": true,
+          "public_offset": 10
+        },
+        {
+          "executable_value_le": 183835498,
+          "meaning": "linker-selected reference to _position_accepts_record",
+          "mz_relocation": true,
+          "public_offset": 59,
+          "target_name": "_position_accepts_record"
+        },
+        {
+          "executable_value_le": 183836531,
+          "meaning": "linker-selected reference to _place_record_at",
+          "mz_relocation": true,
+          "public_offset": 85,
+          "target_name": "_place_record_at"
+        },
+        {
+          "executable_value_le": 183835498,
+          "meaning": "linker-selected reference to _position_accepts_record",
+          "mz_relocation": true,
+          "public_offset": 105,
+          "target_name": "_position_accepts_record"
+        },
+        {
+          "executable_value_le": 183836531,
+          "meaning": "linker-selected reference to _place_record_at",
+          "mz_relocation": true,
+          "public_offset": 131,
+          "target_name": "_place_record_at"
+        },
+        {
+          "executable_value_le": 183835498,
+          "meaning": "linker-selected reference to _position_accepts_record",
+          "mz_relocation": true,
+          "public_offset": 172,
+          "target_name": "_position_accepts_record"
+        },
+        {
+          "executable_value_le": 183836531,
+          "meaning": "linker-selected reference to _place_record_at",
+          "mz_relocation": true,
+          "public_offset": 197,
+          "target_name": "_place_record_at"
+        },
+        {
+          "executable_value_le": 183835498,
+          "meaning": "linker-selected reference to _position_accepts_record",
+          "mz_relocation": true,
+          "public_offset": 215,
+          "target_name": "_position_accepts_record"
+        },
+        {
+          "executable_value_le": 183836531,
+          "meaning": "linker-selected reference to _place_record_at",
+          "mz_relocation": true,
+          "public_offset": 240,
+          "target_name": "_place_record_at"
+        },
+        {
+          "executable_value_le": 183836531,
+          "meaning": "linker-selected reference to _place_record_at",
+          "mz_relocation": true,
+          "public_offset": 282,
+          "target_name": "_place_record_at"
+        }
+      ],
+      "image_offset": 218569,
+      "public": "_find_and_place_near_actor"
+    }
+  ],
+  "schema": 1,
+  "source": "nearpos.c"
+}

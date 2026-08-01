@@ -1,0 +1,381 @@
+{
+  "assembly_rewrites": [],
+  "compiler_flags": [
+    "-mh",
+    "-O",
+    "-Z"
+  ],
+  "executable": "../../original/game/qmajik/MAJIK.EXE",
+  "functions": [
+    {
+      "expected_fixups": [
+        {
+          "executable_value_le": 20353,
+          "meaning": "module data-segment base",
+          "mz_relocation": true,
+          "public_offset": 10
+        },
+        {
+          "executable_value_le": 16471,
+          "meaning": "linker-selected reference to _teleport_shared",
+          "mz_relocation": true,
+          "public_offset": 34,
+          "target_name": "_teleport_shared"
+        },
+        {
+          "executable_value_le": 309,
+          "meaning": "linker-selected reference to _teleport_shared",
+          "mz_relocation": false,
+          "public_offset": 41,
+          "target_name": "_teleport_shared"
+        },
+        {
+          "executable_value_le": 16471,
+          "meaning": "linker-selected reference to _teleport_shared",
+          "mz_relocation": true,
+          "public_offset": 57,
+          "target_name": "_teleport_shared"
+        },
+        {
+          "executable_value_le": 309,
+          "meaning": "linker-selected reference to _teleport_shared",
+          "mz_relocation": false,
+          "public_offset": 64,
+          "target_name": "_teleport_shared"
+        },
+        {
+          "executable_value_le": 908399177,
+          "meaning": "linker-selected reference to _select_teleport_mode",
+          "mz_relocation": true,
+          "public_offset": 89,
+          "target_name": "_select_teleport_mode"
+        },
+        {
+          "executable_value_le": 183832699,
+          "meaning": "linker-selected reference to _remove_teleport_actor",
+          "mz_relocation": true,
+          "public_offset": 101,
+          "target_name": "_remove_teleport_actor"
+        },
+        {
+          "executable_value_le": 16471,
+          "meaning": "linker-selected reference to _teleport_shared",
+          "mz_relocation": true,
+          "public_offset": 108,
+          "target_name": "_teleport_shared"
+        },
+        {
+          "executable_value_le": 325,
+          "meaning": "linker-selected reference to _teleport_shared",
+          "mz_relocation": false,
+          "public_offset": 115,
+          "target_name": "_teleport_shared"
+        },
+        {
+          "executable_value_le": 323,
+          "meaning": "linker-selected reference to _teleport_shared",
+          "mz_relocation": false,
+          "public_offset": 119,
+          "target_name": "_teleport_shared"
+        },
+        {
+          "executable_value_le": 16471,
+          "meaning": "linker-selected reference to _teleport_shared",
+          "mz_relocation": true,
+          "public_offset": 138,
+          "target_name": "_teleport_shared"
+        },
+        {
+          "executable_value_le": 278,
+          "meaning": "linker-selected reference to _teleport_shared",
+          "mz_relocation": false,
+          "public_offset": 147,
+          "target_name": "_teleport_shared"
+        },
+        {
+          "executable_value_le": 20884,
+          "meaning": "linker-selected reference to _teleport_screen",
+          "mz_relocation": true,
+          "public_offset": 151,
+          "target_name": "_teleport_screen"
+        },
+        {
+          "executable_value_le": 2467,
+          "meaning": "linker-selected reference to _teleport_screen",
+          "mz_relocation": false,
+          "public_offset": 158,
+          "target_name": "_teleport_screen"
+        },
+        {
+          "executable_value_le": 16471,
+          "meaning": "linker-selected reference to _teleport_shared",
+          "mz_relocation": true,
+          "public_offset": 162,
+          "target_name": "_teleport_shared"
+        },
+        {
+          "executable_value_le": 276,
+          "meaning": "linker-selected reference to _teleport_shared",
+          "mz_relocation": false,
+          "public_offset": 171,
+          "target_name": "_teleport_shared"
+        },
+        {
+          "executable_value_le": 20884,
+          "meaning": "linker-selected reference to _teleport_screen",
+          "mz_relocation": true,
+          "public_offset": 175,
+          "target_name": "_teleport_screen"
+        },
+        {
+          "executable_value_le": 2443,
+          "meaning": "linker-selected reference to _teleport_screen",
+          "mz_relocation": false,
+          "public_offset": 182,
+          "target_name": "_teleport_screen"
+        },
+        {
+          "executable_value_le": 4550,
+          "meaning": "linker-selected reference to _move_teleport_cursor",
+          "mz_relocation": true,
+          "public_offset": 186,
+          "target_name": "_move_teleport_cursor"
+        },
+        {
+          "executable_value_le": 218173167,
+          "meaning": "linker-selected reference to _teleport_display_code",
+          "mz_relocation": true,
+          "public_offset": 195,
+          "target_name": "_teleport_display_code"
+        },
+        {
+          "executable_value_le": 16471,
+          "meaning": "linker-selected reference to _teleport_shared",
+          "mz_relocation": true,
+          "public_offset": 210,
+          "target_name": "_teleport_shared"
+        },
+        {
+          "executable_value_le": 96,
+          "meaning": "linker-selected reference to _teleport_shared",
+          "mz_relocation": false,
+          "public_offset": 216,
+          "target_name": "_teleport_shared"
+        },
+        {
+          "executable_value_le": 16471,
+          "meaning": "linker-selected reference to _teleport_shared",
+          "mz_relocation": true,
+          "public_offset": 219,
+          "target_name": "_teleport_shared"
+        },
+        {
+          "executable_value_le": 96,
+          "meaning": "linker-selected reference to _teleport_shared",
+          "mz_relocation": false,
+          "public_offset": 223,
+          "target_name": "_teleport_shared"
+        },
+        {
+          "executable_value_le": 908397900,
+          "meaning": "linker-selected reference to _draw_teleport_glyph",
+          "mz_relocation": true,
+          "public_offset": 230,
+          "target_name": "_draw_teleport_glyph"
+        },
+        {
+          "executable_value_le": 966,
+          "meaning": "linker-selected intra-module data offset",
+          "mz_relocation": false,
+          "public_offset": 239
+        },
+        {
+          "executable_value_le": 122553099,
+          "meaning": "linker-selected reference to _display_teleport_message",
+          "mz_relocation": true,
+          "public_offset": 243,
+          "target_name": "_display_teleport_message"
+        },
+        {
+          "executable_value_le": 16471,
+          "meaning": "linker-selected reference to _teleport_shared",
+          "mz_relocation": true,
+          "public_offset": 263,
+          "target_name": "_teleport_shared"
+        },
+        {
+          "executable_value_le": 315,
+          "meaning": "linker-selected reference to _teleport_shared",
+          "mz_relocation": false,
+          "public_offset": 270,
+          "target_name": "_teleport_shared"
+        },
+        {
+          "executable_value_le": 16471,
+          "meaning": "linker-selected reference to _teleport_shared",
+          "mz_relocation": true,
+          "public_offset": 292,
+          "target_name": "_teleport_shared"
+        },
+        {
+          "executable_value_le": 315,
+          "meaning": "linker-selected reference to _teleport_shared",
+          "mz_relocation": false,
+          "public_offset": 299,
+          "target_name": "_teleport_shared"
+        },
+        {
+          "executable_value_le": 16471,
+          "meaning": "linker-selected reference to _teleport_shared",
+          "mz_relocation": true,
+          "public_offset": 341,
+          "target_name": "_teleport_shared"
+        },
+        {
+          "executable_value_le": 309,
+          "meaning": "linker-selected reference to _teleport_shared",
+          "mz_relocation": false,
+          "public_offset": 348,
+          "target_name": "_teleport_shared"
+        },
+        {
+          "executable_value_le": 16471,
+          "meaning": "linker-selected reference to _teleport_shared",
+          "mz_relocation": true,
+          "public_offset": 363,
+          "target_name": "_teleport_shared"
+        },
+        {
+          "executable_value_le": 309,
+          "meaning": "linker-selected reference to _teleport_shared",
+          "mz_relocation": false,
+          "public_offset": 370,
+          "target_name": "_teleport_shared"
+        },
+        {
+          "executable_value_le": 256378531,
+          "meaning": "linker-selected reference to _adjust_teleport_position",
+          "mz_relocation": true,
+          "public_offset": 395,
+          "target_name": "_adjust_teleport_position"
+        },
+        {
+          "executable_value_le": 183836531,
+          "meaning": "linker-selected reference to _place_teleport_actor",
+          "mz_relocation": true,
+          "public_offset": 421,
+          "target_name": "_place_teleport_actor"
+        },
+        {
+          "executable_value_le": 16471,
+          "meaning": "linker-selected reference to _teleport_shared",
+          "mz_relocation": true,
+          "public_offset": 429,
+          "target_name": "_teleport_shared"
+        },
+        {
+          "executable_value_le": 325,
+          "meaning": "linker-selected reference to _teleport_shared",
+          "mz_relocation": false,
+          "public_offset": 436,
+          "target_name": "_teleport_shared"
+        },
+        {
+          "executable_value_le": 323,
+          "meaning": "linker-selected reference to _teleport_shared",
+          "mz_relocation": false,
+          "public_offset": 440,
+          "target_name": "_teleport_shared"
+        },
+        {
+          "executable_value_le": 16471,
+          "meaning": "linker-selected reference to _teleport_shared",
+          "mz_relocation": true,
+          "public_offset": 453,
+          "target_name": "_teleport_shared"
+        },
+        {
+          "executable_value_le": 325,
+          "meaning": "linker-selected reference to _teleport_shared",
+          "mz_relocation": false,
+          "public_offset": 460,
+          "target_name": "_teleport_shared"
+        },
+        {
+          "executable_value_le": 323,
+          "meaning": "linker-selected reference to _teleport_shared",
+          "mz_relocation": false,
+          "public_offset": 465,
+          "target_name": "_teleport_shared"
+        },
+        {
+          "executable_value_le": 69016033,
+          "meaning": "linker-selected reference to _teleport_actor_is_remote",
+          "mz_relocation": true,
+          "public_offset": 468,
+          "target_name": "_teleport_actor_is_remote"
+        },
+        {
+          "executable_value_le": 16471,
+          "meaning": "linker-selected reference to _teleport_shared",
+          "mz_relocation": true,
+          "public_offset": 479,
+          "target_name": "_teleport_shared"
+        },
+        {
+          "executable_value_le": 323,
+          "meaning": "linker-selected reference to _teleport_shared",
+          "mz_relocation": false,
+          "public_offset": 486,
+          "target_name": "_teleport_shared"
+        },
+        {
+          "executable_value_le": 16471,
+          "meaning": "linker-selected reference to _teleport_shared",
+          "mz_relocation": true,
+          "public_offset": 503,
+          "target_name": "_teleport_shared"
+        },
+        {
+          "executable_value_le": 323,
+          "meaning": "linker-selected reference to _teleport_shared",
+          "mz_relocation": false,
+          "public_offset": 510,
+          "target_name": "_teleport_shared"
+        },
+        {
+          "executable_value_le": 16471,
+          "meaning": "linker-selected reference to _teleport_shared",
+          "mz_relocation": true,
+          "public_offset": 520,
+          "target_name": "_teleport_shared"
+        },
+        {
+          "executable_value_le": 323,
+          "meaning": "linker-selected reference to _teleport_shared",
+          "mz_relocation": false,
+          "public_offset": 527,
+          "target_name": "_teleport_shared"
+        },
+        {
+          "executable_value_le": 69014842,
+          "meaning": "linker-selected reference to _adjust_teleport_view",
+          "mz_relocation": true,
+          "public_offset": 537,
+          "target_name": "_adjust_teleport_view"
+        },
+        {
+          "executable_value_le": 501755249,
+          "meaning": "linker-selected reference to _finish_teleport",
+          "mz_relocation": true,
+          "public_offset": 551,
+          "target_name": "_finish_teleport"
+        }
+      ],
+      "image_offset": 158712,
+      "public": "_teleport_actor"
+    }
+  ],
+  "schema": 1,
+  "source": "teleport.c"
+}

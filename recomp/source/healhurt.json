@@ -1,0 +1,106 @@
+{
+  "assembly_rewrites": [],
+  "compiler_flags": [
+    "-mh",
+    "-O",
+    "-Z"
+  ],
+  "executable": "../../original/game/qmajik/MAJIK.EXE",
+  "functions": [
+    {
+      "expected_fixups": [
+        {
+          "executable_value_le": 20239,
+          "meaning": "module data-segment base",
+          "mz_relocation": true,
+          "public_offset": 5
+        },
+        {
+          "executable_value_le": 86,
+          "meaning": "linker-selected intra-module data offset",
+          "mz_relocation": false,
+          "public_offset": 42
+        },
+        {
+          "executable_value_le": 122553099,
+          "meaning": "linker-selected reference to _display_message",
+          "mz_relocation": true,
+          "public_offset": 46,
+          "target_name": "_display_message"
+        },
+        {
+          "executable_value_le": 69015379,
+          "meaning": "linker-selected reference to _calculate_damage_roll",
+          "mz_relocation": true,
+          "public_offset": 76,
+          "target_name": "_calculate_damage_roll"
+        },
+        {
+          "executable_value_le": 256383563,
+          "meaning": "linker-selected reference to _handle_actor_death",
+          "mz_relocation": true,
+          "public_offset": 118,
+          "target_name": "_handle_actor_death"
+        },
+        {
+          "executable_value_le": 16471,
+          "meaning": "linker-selected reference to _shared_actor_state",
+          "mz_relocation": true,
+          "public_offset": 222,
+          "target_name": "_shared_actor_state"
+        },
+        {
+          "executable_value_le": 325,
+          "meaning": "linker-selected reference to _shared_actor_state",
+          "mz_relocation": false,
+          "public_offset": 229,
+          "target_name": "_shared_actor_state"
+        },
+        {
+          "executable_value_le": 323,
+          "meaning": "linker-selected reference to _shared_actor_state",
+          "mz_relocation": false,
+          "public_offset": 233,
+          "target_name": "_shared_actor_state"
+        },
+        {
+          "executable_value_le": 115,
+          "meaning": "linker-selected intra-module data offset",
+          "mz_relocation": false,
+          "public_offset": 247
+        },
+        {
+          "executable_value_le": 122553099,
+          "meaning": "linker-selected reference to _display_message",
+          "mz_relocation": true,
+          "public_offset": 251,
+          "target_name": "_display_message"
+        },
+        {
+          "executable_value_le": 947126595,
+          "meaning": "linker-selected reference to _draw_hit_points",
+          "mz_relocation": true,
+          "public_offset": 264,
+          "target_name": "_draw_hit_points"
+        },
+        {
+          "executable_value_le": 131,
+          "meaning": "linker-selected intra-module data offset",
+          "mz_relocation": false,
+          "public_offset": 274
+        },
+        {
+          "executable_value_le": 122553099,
+          "meaning": "linker-selected reference to _display_message",
+          "mz_relocation": true,
+          "public_offset": 278,
+          "target_name": "_display_message"
+        }
+      ],
+      "image_offset": 139073,
+      "public": "_apply_healing_or_pain"
+    }
+  ],
+  "schema": 1,
+  "source": "healhurt.c"
+}

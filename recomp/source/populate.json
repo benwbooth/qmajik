@@ -1,0 +1,256 @@
+{
+  "assembly_rewrites": [],
+  "compiler_flags": [
+    "-mh",
+    "-O",
+    "-Z"
+  ],
+  "executable": "../../original/game/qmajik/MAJIK.EXE",
+  "functions": [
+    {
+      "expected_fixups": [
+        {
+          "public_offset": 10,
+          "executable_value_le": 17877,
+          "mz_relocation": true,
+          "meaning": "module data-segment base"
+        },
+        {
+          "public_offset": 70,
+          "executable_value_le": 16543,
+          "mz_relocation": true,
+          "target_name": "_reduced_population",
+          "meaning": "linker-selected reference to _reduced_population"
+        },
+        {
+          "public_offset": 77,
+          "executable_value_le": 70,
+          "mz_relocation": false,
+          "target_name": "_reduced_population",
+          "meaning": "linker-selected reference to _reduced_population"
+        },
+        {
+          "public_offset": 120,
+          "executable_value_le": 122553715,
+          "mz_relocation": true,
+          "target_name": "_random_below",
+          "meaning": "linker-selected reference to _random_below"
+        },
+        {
+          "public_offset": 178,
+          "executable_value_le": 122553715,
+          "mz_relocation": true,
+          "target_name": "_random_below",
+          "meaning": "linker-selected reference to _random_below"
+        },
+        {
+          "public_offset": 201,
+          "executable_value_le": 64127,
+          "mz_relocation": false,
+          "target_name": "_count_level_items",
+          "meaning": "linker-selected reference to _count_level_items"
+        },
+        {
+          "public_offset": 215,
+          "executable_value_le": 122553715,
+          "mz_relocation": true,
+          "target_name": "_random_below",
+          "meaning": "linker-selected reference to _random_below"
+        },
+        {
+          "public_offset": 248,
+          "executable_value_le": 256379933,
+          "mz_relocation": true,
+          "target_name": "_create_population_actor",
+          "meaning": "linker-selected reference to _create_population_actor"
+        },
+        {
+          "public_offset": 273,
+          "executable_value_le": 122553715,
+          "mz_relocation": true,
+          "target_name": "_random_below",
+          "meaning": "linker-selected reference to _random_below"
+        },
+        {
+          "public_offset": 294,
+          "executable_value_le": 793854457,
+          "mz_relocation": true,
+          "target_name": "_select_population_mode",
+          "meaning": "linker-selected reference to _select_population_mode"
+        },
+        {
+          "public_offset": 314,
+          "executable_value_le": 793854457,
+          "mz_relocation": true,
+          "target_name": "_select_population_mode",
+          "meaning": "linker-selected reference to _select_population_mode"
+        },
+        {
+          "public_offset": 375,
+          "executable_value_le": 122553715,
+          "mz_relocation": true,
+          "target_name": "_random_below",
+          "meaning": "linker-selected reference to _random_below"
+        },
+        {
+          "public_offset": 424,
+          "executable_value_le": 793854457,
+          "mz_relocation": true,
+          "target_name": "_select_population_mode",
+          "meaning": "linker-selected reference to _select_population_mode"
+        },
+        {
+          "public_offset": 437,
+          "executable_value_le": 63929,
+          "mz_relocation": false,
+          "target_name": "_add_population_default",
+          "meaning": "linker-selected reference to _add_population_default"
+        },
+        {
+          "public_offset": 451,
+          "executable_value_le": 122553715,
+          "mz_relocation": true,
+          "target_name": "_random_below",
+          "meaning": "linker-selected reference to _random_below"
+        },
+        {
+          "public_offset": 485,
+          "executable_value_le": 64127,
+          "mz_relocation": false,
+          "target_name": "_count_level_items",
+          "meaning": "linker-selected reference to _count_level_items"
+        },
+        {
+          "public_offset": 510,
+          "executable_value_le": 256379933,
+          "mz_relocation": true,
+          "target_name": "_create_population_actor",
+          "meaning": "linker-selected reference to _create_population_actor"
+        },
+        {
+          "public_offset": 546,
+          "executable_value_le": 122553715,
+          "mz_relocation": true,
+          "target_name": "_random_below",
+          "meaning": "linker-selected reference to _random_below"
+        },
+        {
+          "public_offset": 567,
+          "executable_value_le": 793854457,
+          "mz_relocation": true,
+          "target_name": "_select_population_mode",
+          "meaning": "linker-selected reference to _select_population_mode"
+        },
+        {
+          "public_offset": 587,
+          "executable_value_le": 793854457,
+          "mz_relocation": true,
+          "target_name": "_select_population_mode",
+          "meaning": "linker-selected reference to _select_population_mode"
+        },
+        {
+          "public_offset": 641,
+          "executable_value_le": 218175276,
+          "mz_relocation": true,
+          "target_name": "_create_random_records",
+          "meaning": "linker-selected reference to _create_random_records"
+        },
+        {
+          "public_offset": 688,
+          "executable_value_le": 64291,
+          "mz_relocation": false,
+          "target_name": "_find_open_position",
+          "meaning": "linker-selected reference to _find_open_position"
+        },
+        {
+          "public_offset": 714,
+          "executable_value_le": 122553715,
+          "mz_relocation": true,
+          "target_name": "_random_below",
+          "meaning": "linker-selected reference to _random_below"
+        },
+        {
+          "public_offset": 720,
+          "executable_value_le": 16471,
+          "mz_relocation": true,
+          "target_name": "_population_clock",
+          "meaning": "linker-selected reference to _population_clock"
+        },
+        {
+          "public_offset": 727,
+          "executable_value_le": 286,
+          "mz_relocation": false,
+          "target_name": "_population_clock",
+          "meaning": "linker-selected reference to _population_clock"
+        },
+        {
+          "public_offset": 754,
+          "executable_value_le": 183836531,
+          "mz_relocation": true,
+          "target_name": "_place_population_actor",
+          "meaning": "linker-selected reference to _place_population_actor"
+        },
+        {
+          "public_offset": 797,
+          "executable_value_le": 16471,
+          "mz_relocation": true,
+          "target_name": "_population_head",
+          "meaning": "linker-selected reference to _population_head"
+        },
+        {
+          "public_offset": 804,
+          "executable_value_le": 321,
+          "mz_relocation": false,
+          "target_name": "_population_head",
+          "meaning": "linker-selected reference to _population_head"
+        },
+        {
+          "public_offset": 808,
+          "executable_value_le": 319,
+          "mz_relocation": false,
+          "target_name": "_population_head",
+          "meaning": "linker-selected reference to _population_head"
+        },
+        {
+          "public_offset": 821,
+          "executable_value_le": 16471,
+          "mz_relocation": true,
+          "target_name": "_population_head",
+          "meaning": "linker-selected reference to _population_head"
+        },
+        {
+          "public_offset": 827,
+          "executable_value_le": 319,
+          "mz_relocation": false,
+          "target_name": "_population_head",
+          "meaning": "linker-selected reference to _population_head"
+        },
+        {
+          "public_offset": 859,
+          "executable_value_le": 16471,
+          "mz_relocation": true,
+          "target_name": "_population_head",
+          "meaning": "linker-selected reference to _population_head"
+        },
+        {
+          "public_offset": 866,
+          "executable_value_le": 321,
+          "mz_relocation": false,
+          "target_name": "_population_head",
+          "meaning": "linker-selected reference to _population_head"
+        },
+        {
+          "public_offset": 870,
+          "executable_value_le": 319,
+          "mz_relocation": false,
+          "target_name": "_population_head",
+          "meaning": "linker-selected reference to _population_head"
+        }
+      ],
+      "image_offset": 64798,
+      "public": "_populate_level_actors"
+    }
+  ],
+  "schema": 1,
+  "source": "populate.c"
+}

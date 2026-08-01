@@ -1,0 +1,39 @@
+/*
+ * MECHANICAL GHIDRA DRAFT - NOT YET TURBO C SOURCE.
+ * Ghidra function: FUN_141d_2521 at 141d:2521
+ * Census entries: 0C2D:2521
+ */
+
+
+void __cdecl16far
+FUN_141d_2521(undefined4 param_1,undefined2 param_2,undefined2 param_3,undefined2 param_4,
+             undefined2 param_5,undefined2 param_6)
+
+{
+  int *piVar1;
+  undefined2 in_DX;
+  int iVar2;
+  int iVar3;
+  undefined2 uVar4;
+  undefined2 uVar5;
+  undefined4 local_6;
+  
+  piVar1 = (int *)FUN_437f_000b(0x4fe3);
+  local_6 = (int *)CONCAT22(in_DX,piVar1);
+  FUN_174e_05d3(piVar1,in_DX,param_2,param_3,param_4,param_5,param_6);
+  uVar4 = (undefined2)((ulong)param_1 >> 0x10);
+  iVar2 = (int)param_1;
+  iVar3 = *(int *)(iVar2 + 8);
+  piVar1[1] = *(int *)(iVar2 + 10);
+  *local_6 = iVar3;
+  if (*local_6 != 0 || piVar1[1] != 0) {
+    uVar5 = (undefined2)((ulong)*(undefined4 *)local_6 >> 0x10);
+    iVar3 = (int)*(undefined4 *)local_6;
+    *(undefined2 *)(iVar3 + 6) = in_DX;
+    *(undefined2 *)(iVar3 + 4) = piVar1;
+  }
+  *(undefined2 *)(iVar2 + 10) = in_DX;
+  *(undefined2 *)(iVar2 + 8) = piVar1;
+  return;
+}
+

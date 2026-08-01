@@ -1,0 +1,300 @@
+{
+  "assembly_rewrites": [],
+  "compiler_flags": [
+    "-mh",
+    "-O",
+    "-Z"
+  ],
+  "executable": "../../original/game/qmajik/MAJIK.EXE",
+  "functions": [
+    {
+      "expected_fixups": [
+        {
+          "executable_value_le": 16471,
+          "meaning": "module data-segment base",
+          "mz_relocation": true,
+          "public_offset": 10
+        },
+        {
+          "executable_value_le": 311,
+          "meaning": "linker-selected intra-module data offset",
+          "mz_relocation": false,
+          "public_offset": 41
+        },
+        {
+          "executable_value_le": 309,
+          "meaning": "linker-selected intra-module data offset",
+          "mz_relocation": false,
+          "public_offset": 45
+        },
+        {
+          "executable_value_le": 122553715,
+          "meaning": "linker-selected reference to _random_below",
+          "mz_relocation": true,
+          "public_offset": 52,
+          "target_name": "_random_below"
+        },
+        {
+          "executable_value_le": 325,
+          "meaning": "linker-selected intra-module data offset",
+          "mz_relocation": false,
+          "public_offset": 163
+        },
+        {
+          "executable_value_le": 323,
+          "meaning": "linker-selected intra-module data offset",
+          "mz_relocation": false,
+          "public_offset": 169
+        },
+        {
+          "executable_value_le": 947126595,
+          "meaning": "linker-selected reference to _draw_hit_points",
+          "mz_relocation": true,
+          "public_offset": 180,
+          "target_name": "_draw_hit_points"
+        },
+        {
+          "executable_value_le": 122553715,
+          "meaning": "linker-selected reference to _random_below",
+          "mz_relocation": true,
+          "public_offset": 191,
+          "target_name": "_random_below"
+        },
+        {
+          "executable_value_le": 325,
+          "meaning": "linker-selected intra-module data offset",
+          "mz_relocation": false,
+          "public_offset": 303
+        },
+        {
+          "executable_value_le": 323,
+          "meaning": "linker-selected intra-module data offset",
+          "mz_relocation": false,
+          "public_offset": 309
+        },
+        {
+          "executable_value_le": 947127272,
+          "meaning": "linker-selected reference to _draw_mana",
+          "mz_relocation": true,
+          "public_offset": 320,
+          "target_name": "_draw_mana"
+        },
+        {
+          "executable_value_le": 323,
+          "meaning": "linker-selected intra-module data offset",
+          "mz_relocation": false,
+          "public_offset": 328
+        },
+        {
+          "executable_value_le": 69019283,
+          "meaning": "linker-selected reference to _find_record_by_key_14",
+          "mz_relocation": true,
+          "public_offset": 354,
+          "target_name": "_find_record_by_key_14"
+        },
+        {
+          "executable_value_le": 19621,
+          "meaning": "linker-selected reference to _phase_handlers",
+          "mz_relocation": true,
+          "public_offset": 446,
+          "target_name": "_phase_handlers"
+        },
+        {
+          "executable_value_le": 5841,
+          "meaning": "linker-selected reference to _phase_handlers",
+          "mz_relocation": false,
+          "public_offset": 453,
+          "target_name": "_phase_handlers"
+        },
+        {
+          "executable_value_le": 69020194,
+          "meaning": "linker-selected reference to _remove_actor_effect_chain",
+          "mz_relocation": true,
+          "public_offset": 492,
+          "target_name": "_remove_actor_effect_chain"
+        },
+        {
+          "executable_value_le": 69019283,
+          "meaning": "linker-selected reference to _find_record_by_key_14",
+          "mz_relocation": true,
+          "public_offset": 510,
+          "target_name": "_find_record_by_key_14"
+        },
+        {
+          "executable_value_le": 69019283,
+          "meaning": "linker-selected reference to _find_record_by_key_14",
+          "mz_relocation": true,
+          "public_offset": 553,
+          "target_name": "_find_record_by_key_14"
+        },
+        {
+          "executable_value_le": 19621,
+          "meaning": "linker-selected reference to _phase_handlers",
+          "mz_relocation": true,
+          "public_offset": 613,
+          "target_name": "_phase_handlers"
+        },
+        {
+          "executable_value_le": 5841,
+          "meaning": "linker-selected reference to _phase_handlers",
+          "mz_relocation": false,
+          "public_offset": 620,
+          "target_name": "_phase_handlers"
+        },
+        {
+          "executable_value_le": 325,
+          "meaning": "linker-selected intra-module data offset",
+          "mz_relocation": false,
+          "public_offset": 637
+        },
+        {
+          "executable_value_le": 323,
+          "meaning": "linker-selected intra-module data offset",
+          "mz_relocation": false,
+          "public_offset": 643
+        },
+        {
+          "executable_value_le": 69016630,
+          "meaning": "linker-selected reference to _run_player_turn",
+          "mz_relocation": true,
+          "public_offset": 654,
+          "target_name": "_run_player_turn"
+        },
+        {
+          "executable_value_le": 323,
+          "meaning": "linker-selected intra-module data offset",
+          "mz_relocation": false,
+          "public_offset": 665
+        },
+        {
+          "executable_value_le": 325,
+          "meaning": "linker-selected intra-module data offset",
+          "mz_relocation": false,
+          "public_offset": 684
+        },
+        {
+          "executable_value_le": 323,
+          "meaning": "linker-selected intra-module data offset",
+          "mz_relocation": false,
+          "public_offset": 688
+        },
+        {
+          "executable_value_le": 947126595,
+          "meaning": "linker-selected reference to _draw_hit_points",
+          "mz_relocation": true,
+          "public_offset": 691,
+          "target_name": "_draw_hit_points"
+        },
+        {
+          "executable_value_le": 323,
+          "meaning": "linker-selected intra-module data offset",
+          "mz_relocation": false,
+          "public_offset": 699
+        },
+        {
+          "executable_value_le": 69014569,
+          "meaning": "linker-selected reference to _prepare_actor_state",
+          "mz_relocation": true,
+          "public_offset": 719,
+          "target_name": "_prepare_actor_state"
+        },
+        {
+          "executable_value_le": 19621,
+          "meaning": "linker-selected reference to _phase_handlers",
+          "mz_relocation": true,
+          "public_offset": 770,
+          "target_name": "_phase_handlers"
+        },
+        {
+          "executable_value_le": 5841,
+          "meaning": "linker-selected reference to _phase_handlers",
+          "mz_relocation": false,
+          "public_offset": 777,
+          "target_name": "_phase_handlers"
+        },
+        {
+          "executable_value_le": 19621,
+          "meaning": "linker-selected reference to _phase_handlers",
+          "mz_relocation": true,
+          "public_offset": 826,
+          "target_name": "_phase_handlers"
+        },
+        {
+          "executable_value_le": 5841,
+          "meaning": "linker-selected reference to _phase_handlers",
+          "mz_relocation": false,
+          "public_offset": 833,
+          "target_name": "_phase_handlers"
+        },
+        {
+          "executable_value_le": 69019283,
+          "meaning": "linker-selected reference to _find_record_by_key_14",
+          "mz_relocation": true,
+          "public_offset": 857,
+          "target_name": "_find_record_by_key_14"
+        },
+        {
+          "executable_value_le": 323,
+          "meaning": "linker-selected intra-module data offset",
+          "mz_relocation": false,
+          "public_offset": 880
+        },
+        {
+          "executable_value_le": 325,
+          "meaning": "linker-selected intra-module data offset",
+          "mz_relocation": false,
+          "public_offset": 896
+        },
+        {
+          "executable_value_le": 323,
+          "meaning": "linker-selected intra-module data offset",
+          "mz_relocation": false,
+          "public_offset": 900
+        },
+        {
+          "executable_value_le": 947126595,
+          "meaning": "linker-selected reference to _draw_hit_points",
+          "mz_relocation": true,
+          "public_offset": 903,
+          "target_name": "_draw_hit_points"
+        },
+        {
+          "executable_value_le": 323,
+          "meaning": "linker-selected intra-module data offset",
+          "mz_relocation": false,
+          "public_offset": 911
+        },
+        {
+          "executable_value_le": 365,
+          "meaning": "linker-selected intra-module data offset",
+          "mz_relocation": false,
+          "public_offset": 956
+        },
+        {
+          "executable_value_le": 122553099,
+          "meaning": "linker-selected reference to _write_message_line",
+          "mz_relocation": true,
+          "public_offset": 960,
+          "target_name": "_write_message_line"
+        },
+        {
+          "executable_value_le": 735453751,
+          "meaning": "linker-selected reference to _actor_minimum_value",
+          "mz_relocation": true,
+          "public_offset": 973,
+          "target_name": "_actor_minimum_value"
+        },
+        {
+          "executable_value_le": 319,
+          "meaning": "linker-selected intra-module data offset",
+          "mz_relocation": false,
+          "public_offset": 988
+        }
+      ],
+      "image_offset": 18247,
+      "public": "_run_phase_turns"
+    }
+  ],
+  "schema": 1,
+  "source": "phasetur.c"
+}

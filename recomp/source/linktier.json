@@ -1,0 +1,39 @@
+{
+  "assembly_rewrites": [],
+  "compiler_flags": [
+    "-mh",
+    "-O",
+    "-Z"
+  ],
+  "executable": "../../original/game/qmajik/MAJIK.EXE",
+  "functions": [
+    {
+      "expected_fixups": [
+        {
+          "executable_value_le": 20845,
+          "meaning": "module data-segment base",
+          "mz_relocation": true,
+          "public_offset": 10
+        },
+        {
+          "executable_value_le": 735453846,
+          "meaning": "linker-selected reference to _actor_rank_value",
+          "mz_relocation": true,
+          "public_offset": 39,
+          "target_name": "_actor_rank_value"
+        },
+        {
+          "executable_value_le": 735453846,
+          "meaning": "linker-selected reference to _actor_rank_value",
+          "mz_relocation": true,
+          "public_offset": 264,
+          "target_name": "_actor_rank_value"
+        }
+      ],
+      "image_offset": 218234,
+      "public": "_compute_actor_link_tier"
+    }
+  ],
+  "schema": 1,
+  "source": "linktier.c"
+}

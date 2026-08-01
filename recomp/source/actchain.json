@@ -1,0 +1,46 @@
+{
+  "assembly_rewrites": [],
+  "compiler_flags": [
+    "-mh",
+    "-O",
+    "-Z"
+  ],
+  "executable": "../../original/game/qmajik/MAJIK.EXE",
+  "functions": [
+    {
+      "expected_fixups": [
+        {
+          "executable_value_le": 16471,
+          "meaning": "module data-segment base",
+          "mz_relocation": true,
+          "public_offset": 9
+        },
+        {
+          "executable_value_le": 19621,
+          "meaning": "linker-selected reference to _action_callbacks",
+          "mz_relocation": true,
+          "public_offset": 117,
+          "target_name": "_action_callbacks"
+        },
+        {
+          "executable_value_le": 5841,
+          "meaning": "linker-selected reference to _action_callbacks",
+          "mz_relocation": false,
+          "public_offset": 124,
+          "target_name": "_action_callbacks"
+        },
+        {
+          "executable_value_le": 28341,
+          "meaning": "linker-selected reference to _finish_action_chain",
+          "mz_relocation": false,
+          "public_offset": 165,
+          "target_name": "_finish_action_chain"
+        }
+      ],
+      "image_offset": 28602,
+      "public": "_dispatch_action_chain"
+    }
+  ],
+  "schema": 1,
+  "source": "actchain.c"
+}

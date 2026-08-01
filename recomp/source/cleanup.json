@@ -1,0 +1,18 @@
+{
+  "schema": 1,
+  "source": "cleanup.c",
+  "executable": "../../original/game/qmajik/MAJIK.EXE",
+  "compiler_flags": ["-mh", "-O", "-Z"],
+  "assembly_rewrites": [],
+  "functions": [
+    {
+      "public": "_unlink_and_recycle_record",
+      "image_offset": 75707,
+      "expected_fixups": [
+        {"public_offset": 5, "executable_value_le": 18964, "mz_relocation": true, "meaning": "game data-segment base"},
+        {"public_offset": 83, "executable_value_le": 863962983, "mz_relocation": true, "target_name": "_release_payload", "meaning": "far payload-release call"},
+        {"public_offset": 96, "executable_value_le": 863962814, "mz_relocation": true, "target_name": "_recycle_cleanup_chain", "meaning": "far chain-recycle call"}
+      ]
+    }
+  ]
+}

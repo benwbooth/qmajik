@@ -1,0 +1,433 @@
+{
+  "assembly_rewrites": [],
+  "compiler_flags": [
+    "-mh",
+    "-O",
+    "-Z",
+    "-k"
+  ],
+  "executable": "../../original/game/qmajik/MAJIK.EXE",
+  "functions": [
+    {
+      "expected_fixups": [
+        {
+          "executable_value_le": 20239,
+          "meaning": "module data-segment base",
+          "mz_relocation": true,
+          "public_offset": 5
+        },
+        {
+          "executable_value_le": 16471,
+          "meaning": "linker-selected reference to _shared_regeneration_state",
+          "mz_relocation": true,
+          "public_offset": 10,
+          "target_name": "_shared_regeneration_state"
+        },
+        {
+          "executable_value_le": 311,
+          "meaning": "linker-selected reference to _shared_regeneration_state",
+          "mz_relocation": false,
+          "public_offset": 17,
+          "target_name": "_shared_regeneration_state"
+        },
+        {
+          "executable_value_le": 309,
+          "meaning": "linker-selected reference to _shared_regeneration_state",
+          "mz_relocation": false,
+          "public_offset": 21,
+          "target_name": "_shared_regeneration_state"
+        },
+        {
+          "executable_value_le": 16471,
+          "meaning": "linker-selected reference to _shared_regeneration_state",
+          "mz_relocation": true,
+          "public_offset": 24,
+          "target_name": "_shared_regeneration_state"
+        },
+        {
+          "executable_value_le": 325,
+          "meaning": "linker-selected reference to _shared_regeneration_state",
+          "mz_relocation": false,
+          "public_offset": 31,
+          "target_name": "_shared_regeneration_state"
+        },
+        {
+          "executable_value_le": 323,
+          "meaning": "linker-selected reference to _shared_regeneration_state",
+          "mz_relocation": false,
+          "public_offset": 38,
+          "target_name": "_shared_regeneration_state"
+        },
+        {
+          "executable_value_le": 16471,
+          "meaning": "linker-selected reference to _shared_regeneration_state",
+          "mz_relocation": true,
+          "public_offset": 46,
+          "target_name": "_shared_regeneration_state"
+        },
+        {
+          "executable_value_le": 309,
+          "meaning": "linker-selected reference to _shared_regeneration_state",
+          "mz_relocation": false,
+          "public_offset": 53,
+          "target_name": "_shared_regeneration_state"
+        },
+        {
+          "executable_value_le": 16471,
+          "meaning": "linker-selected reference to _shared_regeneration_state",
+          "mz_relocation": true,
+          "public_offset": 63,
+          "target_name": "_shared_regeneration_state"
+        },
+        {
+          "executable_value_le": 309,
+          "meaning": "linker-selected reference to _shared_regeneration_state",
+          "mz_relocation": false,
+          "public_offset": 70,
+          "target_name": "_shared_regeneration_state"
+        },
+        {
+          "executable_value_le": 16471,
+          "meaning": "linker-selected reference to _shared_regeneration_state",
+          "mz_relocation": true,
+          "public_offset": 80,
+          "target_name": "_shared_regeneration_state"
+        },
+        {
+          "executable_value_le": 323,
+          "meaning": "linker-selected reference to _shared_regeneration_state",
+          "mz_relocation": false,
+          "public_offset": 87,
+          "target_name": "_shared_regeneration_state"
+        },
+        {
+          "executable_value_le": 16471,
+          "meaning": "linker-selected reference to _shared_regeneration_state",
+          "mz_relocation": true,
+          "public_offset": 97,
+          "target_name": "_shared_regeneration_state"
+        },
+        {
+          "executable_value_le": 323,
+          "meaning": "linker-selected reference to _shared_regeneration_state",
+          "mz_relocation": false,
+          "public_offset": 104,
+          "target_name": "_shared_regeneration_state"
+        },
+        {
+          "executable_value_le": 69013153,
+          "meaning": "linker-selected reference to _regeneration_position_difference",
+          "mz_relocation": true,
+          "public_offset": 114,
+          "target_name": "_regeneration_position_difference"
+        },
+        {
+          "executable_value_le": 16471,
+          "meaning": "linker-selected reference to _shared_regeneration_state",
+          "mz_relocation": true,
+          "public_offset": 129,
+          "target_name": "_shared_regeneration_state"
+        },
+        {
+          "executable_value_le": 309,
+          "meaning": "linker-selected reference to _shared_regeneration_state",
+          "mz_relocation": false,
+          "public_offset": 136,
+          "target_name": "_shared_regeneration_state"
+        },
+        {
+          "executable_value_le": 16471,
+          "meaning": "linker-selected reference to _shared_regeneration_state",
+          "mz_relocation": true,
+          "public_offset": 147,
+          "target_name": "_shared_regeneration_state"
+        },
+        {
+          "executable_value_le": 309,
+          "meaning": "linker-selected reference to _shared_regeneration_state",
+          "mz_relocation": false,
+          "public_offset": 154,
+          "target_name": "_shared_regeneration_state"
+        },
+        {
+          "executable_value_le": 122553715,
+          "meaning": "linker-selected reference to _random_regeneration_below",
+          "mz_relocation": true,
+          "public_offset": 171,
+          "target_name": "_random_regeneration_below"
+        },
+        {
+          "executable_value_le": 16471,
+          "meaning": "linker-selected reference to _shared_regeneration_state",
+          "mz_relocation": true,
+          "public_offset": 182,
+          "target_name": "_shared_regeneration_state"
+        },
+        {
+          "executable_value_le": 311,
+          "meaning": "linker-selected reference to _shared_regeneration_state",
+          "mz_relocation": false,
+          "public_offset": 189,
+          "target_name": "_shared_regeneration_state"
+        },
+        {
+          "executable_value_le": 309,
+          "meaning": "linker-selected reference to _shared_regeneration_state",
+          "mz_relocation": false,
+          "public_offset": 194,
+          "target_name": "_shared_regeneration_state"
+        },
+        {
+          "executable_value_le": 256376927,
+          "meaning": "linker-selected reference to _regeneration_actor_name",
+          "mz_relocation": true,
+          "public_offset": 197,
+          "target_name": "_regeneration_actor_name"
+        },
+        {
+          "executable_value_le": 950,
+          "meaning": "linker-selected intra-module data offset",
+          "mz_relocation": false,
+          "public_offset": 207
+        },
+        {
+          "executable_value_le": 6,
+          "meaning": "linker-selected intra-module data offset",
+          "mz_relocation": false,
+          "public_offset": 212
+        },
+        {
+          "executable_value_le": 1061814339,
+          "meaning": "linker-selected reference to _format_regeneration_message",
+          "mz_relocation": true,
+          "public_offset": 216,
+          "target_name": "_format_regeneration_message"
+        },
+        {
+          "executable_value_le": 958,
+          "meaning": "linker-selected intra-module data offset",
+          "mz_relocation": false,
+          "public_offset": 225
+        },
+        {
+          "executable_value_le": 6,
+          "meaning": "linker-selected intra-module data offset",
+          "mz_relocation": false,
+          "public_offset": 230
+        },
+        {
+          "executable_value_le": 465310922,
+          "meaning": "linker-selected reference to _append_regeneration_message",
+          "mz_relocation": true,
+          "public_offset": 234,
+          "target_name": "_append_regeneration_message"
+        },
+        {
+          "executable_value_le": 6,
+          "meaning": "linker-selected intra-module data offset",
+          "mz_relocation": false,
+          "public_offset": 243
+        },
+        {
+          "executable_value_le": 122553099,
+          "meaning": "linker-selected reference to _display_regeneration_message",
+          "mz_relocation": true,
+          "public_offset": 247,
+          "target_name": "_display_regeneration_message"
+        },
+        {
+          "executable_value_le": 16471,
+          "meaning": "linker-selected reference to _shared_regeneration_state",
+          "mz_relocation": true,
+          "public_offset": 254,
+          "target_name": "_shared_regeneration_state"
+        },
+        {
+          "executable_value_le": 311,
+          "meaning": "linker-selected reference to _shared_regeneration_state",
+          "mz_relocation": false,
+          "public_offset": 261,
+          "target_name": "_shared_regeneration_state"
+        },
+        {
+          "executable_value_le": 309,
+          "meaning": "linker-selected reference to _shared_regeneration_state",
+          "mz_relocation": false,
+          "public_offset": 265,
+          "target_name": "_shared_regeneration_state"
+        },
+        {
+          "executable_value_le": 16471,
+          "meaning": "linker-selected reference to _shared_regeneration_state",
+          "mz_relocation": true,
+          "public_offset": 268,
+          "target_name": "_shared_regeneration_state"
+        },
+        {
+          "executable_value_le": 325,
+          "meaning": "linker-selected reference to _shared_regeneration_state",
+          "mz_relocation": false,
+          "public_offset": 275,
+          "target_name": "_shared_regeneration_state"
+        },
+        {
+          "executable_value_le": 323,
+          "meaning": "linker-selected reference to _shared_regeneration_state",
+          "mz_relocation": false,
+          "public_offset": 282,
+          "target_name": "_shared_regeneration_state"
+        },
+        {
+          "executable_value_le": 16471,
+          "meaning": "linker-selected reference to _shared_regeneration_state",
+          "mz_relocation": true,
+          "public_offset": 287,
+          "target_name": "_shared_regeneration_state"
+        },
+        {
+          "executable_value_le": 309,
+          "meaning": "linker-selected reference to _shared_regeneration_state",
+          "mz_relocation": false,
+          "public_offset": 294,
+          "target_name": "_shared_regeneration_state"
+        },
+        {
+          "executable_value_le": 16471,
+          "meaning": "linker-selected reference to _shared_regeneration_state",
+          "mz_relocation": true,
+          "public_offset": 305,
+          "target_name": "_shared_regeneration_state"
+        },
+        {
+          "executable_value_le": 309,
+          "meaning": "linker-selected reference to _shared_regeneration_state",
+          "mz_relocation": false,
+          "public_offset": 312,
+          "target_name": "_shared_regeneration_state"
+        },
+        {
+          "executable_value_le": 122553715,
+          "meaning": "linker-selected reference to _random_regeneration_below",
+          "mz_relocation": true,
+          "public_offset": 329,
+          "target_name": "_random_regeneration_below"
+        },
+        {
+          "executable_value_le": 971,
+          "meaning": "linker-selected intra-module data offset",
+          "mz_relocation": false,
+          "public_offset": 341
+        },
+        {
+          "executable_value_le": 122553099,
+          "meaning": "linker-selected reference to _display_regeneration_message",
+          "mz_relocation": true,
+          "public_offset": 345,
+          "target_name": "_display_regeneration_message"
+        },
+        {
+          "executable_value_le": 16471,
+          "meaning": "linker-selected reference to _shared_regeneration_state",
+          "mz_relocation": true,
+          "public_offset": 352,
+          "target_name": "_shared_regeneration_state"
+        },
+        {
+          "executable_value_le": 309,
+          "meaning": "linker-selected reference to _shared_regeneration_state",
+          "mz_relocation": false,
+          "public_offset": 359,
+          "target_name": "_shared_regeneration_state"
+        },
+        {
+          "executable_value_le": 16471,
+          "meaning": "linker-selected reference to _shared_regeneration_state",
+          "mz_relocation": true,
+          "public_offset": 375,
+          "target_name": "_shared_regeneration_state"
+        },
+        {
+          "executable_value_le": 309,
+          "meaning": "linker-selected reference to _shared_regeneration_state",
+          "mz_relocation": false,
+          "public_offset": 382,
+          "target_name": "_shared_regeneration_state"
+        },
+        {
+          "executable_value_le": 16471,
+          "meaning": "linker-selected reference to _shared_regeneration_state",
+          "mz_relocation": true,
+          "public_offset": 393,
+          "target_name": "_shared_regeneration_state"
+        },
+        {
+          "executable_value_le": 309,
+          "meaning": "linker-selected reference to _shared_regeneration_state",
+          "mz_relocation": false,
+          "public_offset": 400,
+          "target_name": "_shared_regeneration_state"
+        },
+        {
+          "executable_value_le": 16471,
+          "meaning": "linker-selected reference to _shared_regeneration_state",
+          "mz_relocation": true,
+          "public_offset": 411,
+          "target_name": "_shared_regeneration_state"
+        },
+        {
+          "executable_value_le": 309,
+          "meaning": "linker-selected reference to _shared_regeneration_state",
+          "mz_relocation": false,
+          "public_offset": 418,
+          "target_name": "_shared_regeneration_state"
+        },
+        {
+          "executable_value_le": 16471,
+          "meaning": "linker-selected reference to _shared_regeneration_state",
+          "mz_relocation": true,
+          "public_offset": 431,
+          "target_name": "_shared_regeneration_state"
+        },
+        {
+          "executable_value_le": 309,
+          "meaning": "linker-selected reference to _shared_regeneration_state",
+          "mz_relocation": false,
+          "public_offset": 438,
+          "target_name": "_shared_regeneration_state"
+        },
+        {
+          "executable_value_le": 16471,
+          "meaning": "linker-selected reference to _shared_regeneration_state",
+          "mz_relocation": true,
+          "public_offset": 451,
+          "target_name": "_shared_regeneration_state"
+        },
+        {
+          "executable_value_le": 309,
+          "meaning": "linker-selected reference to _shared_regeneration_state",
+          "mz_relocation": false,
+          "public_offset": 458,
+          "target_name": "_shared_regeneration_state"
+        },
+        {
+          "executable_value_le": 16471,
+          "meaning": "linker-selected reference to _shared_regeneration_state",
+          "mz_relocation": true,
+          "public_offset": 469,
+          "target_name": "_shared_regeneration_state"
+        },
+        {
+          "executable_value_le": 309,
+          "meaning": "linker-selected reference to _shared_regeneration_state",
+          "mz_relocation": false,
+          "public_offset": 476,
+          "target_name": "_shared_regeneration_state"
+        }
+      ],
+      "image_offset": 143945,
+      "public": "_regenerate_focus_actor"
+    }
+  ],
+  "schema": 1,
+  "source": "regen.c"
+}

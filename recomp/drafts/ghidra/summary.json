@@ -1,0 +1,12 @@
+{
+  "scope": "mechanical Ghidra drafts; not compiling or verified Turbo C",
+  "census_entries": 451,
+  "unique_functions": 448,
+  "draft_files": 445,
+  "statuses": {
+    "function_entry": 441,
+    "inside_function": 4,
+    "decompile_failed": 3,
+    "created_function": 3
+  }
+}

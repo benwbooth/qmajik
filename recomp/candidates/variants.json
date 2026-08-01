@@ -1,0 +1,38 @@
+{
+  "schema": 1,
+  "object": "VARIANTS.OBJ",
+  "target_library": "../toolchains/tc201/TC/LIB/GRAPHICS.LIB",
+  "target_module": "GRAPHC",
+  "targets": [
+    {
+      "name": "copy_far_string",
+      "offset": 51,
+      "bytes": 31,
+      "publics": ["COPY0", "COPY1", "COPY2", "COPY3", "COPY4"]
+    },
+    {
+      "name": "compare_far_bytes",
+      "offset": 82,
+      "bytes": 33,
+      "publics": ["COMPARE0", "COMPARE1"]
+    },
+    {
+      "name": "uppercase_far_string",
+      "offset": 115,
+      "bytes": 35,
+      "publics": ["UPPER0", "UPPER1", "UPPER2", "UPPER3"]
+    },
+    {
+      "name": "find_far_string_end",
+      "offset": 150,
+      "bytes": 27,
+      "publics": ["END0", "END1"]
+    },
+    {
+      "name": "__move",
+      "offset": 376,
+      "bytes": 27,
+      "publics": ["_move0", "_move1"]
+    }
+  ]
+}

@@ -1,0 +1,18 @@
+{
+  "schema": 1,
+  "source": "ovr.c",
+  "executable": "../../original/game/qmajik/MAJIK.EXE",
+  "compiler_flags": [
+    "-O",
+    "-Z",
+    "-ml"
+  ],
+  "assembly_rewrites": [],
+  "functions": [
+    {
+      "public": "_driver_vector_noop",
+      "image_offset": 9463,
+      "expected_fixups": []
+    }
+  ]
+}

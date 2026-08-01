@@ -1,0 +1,26 @@
+{
+  "schema": 1,
+  "source": "pool.c",
+  "executable": "../../original/game/qmajik/MAJIK.EXE",
+  "compiler_flags": ["-mh", "-O", "-Z"],
+  "assembly_rewrites": [],
+  "functions": [
+    {
+      "public": "_allocate_from_pool",
+      "image_offset": 118771,
+      "expected_fixups": [
+        {"public_offset": 9, "executable_value_le": 19545, "mz_relocation": true, "meaning": "game data-segment base"},
+        {"public_offset": 25, "executable_value_le": 4, "mz_relocation": false, "meaning": "pool remaining-byte count offset"},
+        {"public_offset": 37, "executable_value_le": 1010369069, "mz_relocation": true, "target_name": "_allocate_block", "meaning": "far block-allocation call"},
+        {"public_offset": 45, "executable_value_le": 2, "mz_relocation": false, "meaning": "pool pointer segment-word offset"},
+        {"public_offset": 48, "executable_value_le": 0, "mz_relocation": false, "meaning": "pool pointer offset-word offset"},
+        {"public_offset": 56, "executable_value_le": 771, "mz_relocation": false, "meaning": "module-local allocation-failure message offset"},
+        {"public_offset": 60, "executable_value_le": 122553886, "mz_relocation": true, "target_name": "_fatal_text", "meaning": "far fatal-text call"},
+        {"public_offset": 68, "executable_value_le": 4, "mz_relocation": false, "meaning": "pool remaining-byte reset offset"},
+        {"public_offset": 74, "executable_value_le": 0, "mz_relocation": false, "meaning": "pool pointer load offset"},
+        {"public_offset": 84, "executable_value_le": 0, "mz_relocation": false, "meaning": "pool pointer advance offset"},
+        {"public_offset": 88, "executable_value_le": 4, "mz_relocation": false, "meaning": "pool remaining-byte decrement offset"}
+      ]
+    }
+  ]
+}

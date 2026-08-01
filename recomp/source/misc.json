@@ -1,0 +1,60 @@
+{
+  "schema": 1,
+  "source": "misc.c",
+  "executable": "../../original/game/qmajik/MAJIK.EXE",
+  "compiler_flags": ["-mh", "-O", "-Z"],
+  "assembly_rewrites": [],
+  "functions": [
+    {
+      "public": "_record_is_in_view",
+      "image_offset": 23473,
+      "expected_fixups": [
+        {"public_offset": 5, "executable_value_le": null, "mz_relocation": true, "meaning": "game data-segment base"},
+        {"public_offset": 20, "executable_value_le": 276, "mz_relocation": false, "meaning": "view row"},
+        {"public_offset": 32, "executable_value_le": 276, "mz_relocation": false, "meaning": "view row"},
+        {"public_offset": 36, "executable_value_le": 14, "mz_relocation": false, "meaning": "view height"},
+        {"public_offset": 50, "executable_value_le": 278, "mz_relocation": false, "meaning": "view column"},
+        {"public_offset": 62, "executable_value_le": 278, "mz_relocation": false, "meaning": "view column"},
+        {"public_offset": 66, "executable_value_le": 12, "mz_relocation": false, "meaning": "view width"}
+      ]
+    },
+    {
+      "public": "_position_is_in_view",
+      "image_offset": 23555,
+      "expected_fixups": [
+        {"public_offset": 5, "executable_value_le": null, "mz_relocation": true, "meaning": "game data-segment base"},
+        {"public_offset": 14, "executable_value_le": 276, "mz_relocation": false, "meaning": "view row"},
+        {"public_offset": 19, "executable_value_le": 276, "mz_relocation": false, "meaning": "view row"},
+        {"public_offset": 23, "executable_value_le": 14, "mz_relocation": false, "meaning": "view height"},
+        {"public_offset": 35, "executable_value_le": 278, "mz_relocation": false, "meaning": "view column"},
+        {"public_offset": 40, "executable_value_le": 278, "mz_relocation": false, "meaning": "view column"},
+        {"public_offset": 44, "executable_value_le": 12, "mz_relocation": false, "meaning": "view width"}
+      ]
+    },
+    {
+      "public": "_count_threshold_records",
+      "image_offset": 57901,
+      "expected_fixups": [
+        {"public_offset": 6, "executable_value_le": null, "mz_relocation": true, "meaning": "game data-segment base"}
+      ]
+    },
+    {
+      "public": "_select_record_mode",
+      "image_offset": 210697,
+      "expected_fixups": [
+        {"public_offset": 5, "executable_value_le": null, "mz_relocation": true, "meaning": "game data-segment base"}
+      ]
+    },
+    {
+      "public": "_offset_position",
+      "image_offset": 186596,
+      "expected_fixups": [
+        {"public_offset": 5, "executable_value_le": null, "mz_relocation": true, "meaning": "game data-segment base"},
+        {"public_offset": 15, "executable_value_le": 16471, "mz_relocation": true, "target_name": "_direction_rows", "meaning": "direction-row table segment"},
+        {"public_offset": 22, "executable_value_le": 36, "mz_relocation": false, "target_name": "_direction_rows", "meaning": "direction-row table offset"},
+        {"public_offset": 42, "executable_value_le": 16471, "mz_relocation": true, "target_name": "_direction_columns", "meaning": "direction-column table segment"},
+        {"public_offset": 49, "executable_value_le": 16, "mz_relocation": false, "target_name": "_direction_columns", "meaning": "direction-column table offset"}
+      ]
+    }
+  ]
+}

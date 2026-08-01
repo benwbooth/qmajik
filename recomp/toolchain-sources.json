@@ -1,0 +1,44 @@
+{
+  "downloaded_at": "2026-07-30",
+  "assemblers": [
+    {
+      "label": "Turbo Assembler 1.0",
+      "archive_page": "https://winworldpc.com/product/turbo-assembler/1x",
+      "download_url": "https://winworldpc.com/download/8d90bbb6-1d29-11e9-9b71-fa163e9022f0/from/c39ac2af-c381-c2bf-1b25-11c3a4e284a2",
+      "archive_filename": "turbo-assembler-1.0-winworld.7z",
+      "archive_bytes": 878927,
+      "archive_sha256": "811eee31c9cc0032439d3549bbcb3f47061271ea078d9e50317768dc5f87fc83",
+      "disk_image_filename": "disk04.img",
+      "executable_filename": "TASM.EXE",
+      "executable_sha256": "754b70821e4bac4997f398e3bdcee0f046a42cc3dad89cfbe0138f67d5b6142b"
+    }
+  ],
+  "candidates": [
+    {
+      "label": "Turbo C 2.00",
+      "archive_page": "https://archive.org/details/borland-turbo-c-v2.0",
+      "download_url": "https://archive.org/download/borland-turbo-c-v2.0/Borland%20-%20Turbo%20C%20v2.0%20%5B5.25-360K%20Floppy%5D.zip",
+      "archive_filename": "turbo-c-2.0-5.25.zip",
+      "archive_bytes": 1058083,
+      "archive_sha1": "40aeaf38b358def483320117f6a25217f4e8b7e0",
+      "archive_sha256": "316d51adb2b40cace67bd8c349580e712af2aa84ed578ccd07b36a7ac2aee3bd",
+      "tcc_sha256": "24535a9a628b70f1daf3e2382c6911046f671baad02e890be5e7e62dbaad6c1e",
+      "tlink_sha256": "997fcac6089fa88f3d868bdaf8bd65bd44c5aa83885a1d61e73f77808bd4f8f7",
+      "large_library_sha256": "8acad0642a2d9d38f50115a8138203522b9d81e2336a1ff00ad7f5c3da26e2b8",
+      "graphics_library_sha256": "fe01dd704b55b5d45f9ab8e6542466c3e779f39ddd292c1e4cc623fceebcb7ee"
+    },
+    {
+      "label": "Turbo C 2.01",
+      "archive_page": "https://archive.org/details/msdos_borland_turbo_c_2.01",
+      "download_url": "https://archive.org/download/msdos_borland_turbo_c_2.01/BorlandTurboC201-megapack.zip",
+      "archive_filename": "turbo-c-2.01-megapack.zip",
+      "archive_bytes": 11492590,
+      "archive_sha1": "8bd7d1710f315baec4fea70ef27c7c713ab939d2",
+      "archive_sha256": "27d2e96f5c57835a3df0d86c134e36cff34d21a19b61db20a8f042fe1a5a6529",
+      "tcc_sha256": "19650666dcaa03e3f68efd9beeb57821ba4ed4d84c88a52b0e989bbfc97e07ba",
+      "tlink_sha256": "821a862e71bdfea977a2fddbe58d1127047eecbfe8d1b6eb82830cd8f493c140",
+      "large_library_sha256": "539464863d36c2bc4b1a75dbe033607798e2ca8b5c46bf91442b8ad156464432",
+      "graphics_library_sha256": "b14cffcf86e7a417998b3ffdc31043a40dac5f4b25f7abd6ff9c7da7e512b746"
+    }
+  ]
+}

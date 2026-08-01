@@ -1,0 +1,16 @@
+{
+  "schema": 1,
+  "source": "gapunlk.c",
+  "executable": "../../original/game/qmajik/MAJIK.EXE",
+  "compiler_flags": ["-mh", "-O", "-Z"],
+  "assembly_rewrites": [],
+  "functions": [
+    {
+      "public": "_unlink_unnamed_chain",
+      "image_offset": 88528,
+      "expected_fixups": [
+        {"public_offset": 8, "executable_value_le": 18964, "mz_relocation": true, "meaning": "module data-segment base"}
+      ]
+    }
+  ]
+}

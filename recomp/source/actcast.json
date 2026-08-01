@@ -1,0 +1,631 @@
+{
+  "assembly_rewrites": [],
+  "compiler_flags": [
+    "-mh",
+    "-O",
+    "-Z"
+  ],
+  "executable": "../../original/game/qmajik/MAJIK.EXE",
+  "functions": [
+    {
+      "expected_fixups": [
+        {
+          "executable_value_le": 20697,
+          "meaning": "module data-segment base",
+          "mz_relocation": true,
+          "public_offset": 10
+        },
+        {
+          "executable_value_le": 921,
+          "meaning": "linker-selected intra-module data offset",
+          "mz_relocation": false,
+          "public_offset": 36
+        },
+        {
+          "executable_value_le": 122553099,
+          "meaning": "linker-selected reference to _display_cast_message",
+          "mz_relocation": true,
+          "public_offset": 40,
+          "target_name": "_display_cast_message"
+        },
+        {
+          "executable_value_le": 69019208,
+          "meaning": "linker-selected reference to _find_cast_record",
+          "mz_relocation": true,
+          "public_offset": 75,
+          "target_name": "_find_cast_record"
+        },
+        {
+          "executable_value_le": 122553715,
+          "meaning": "linker-selected reference to _random_cast_value",
+          "mz_relocation": true,
+          "public_offset": 91,
+          "target_name": "_random_cast_value"
+        },
+        {
+          "executable_value_le": 310053888,
+          "meaning": "linker-selected reference to _perform_random_cast_action",
+          "mz_relocation": true,
+          "public_offset": 113,
+          "target_name": "_perform_random_cast_action"
+        },
+        {
+          "executable_value_le": 69019208,
+          "meaning": "linker-selected reference to _find_cast_record",
+          "mz_relocation": true,
+          "public_offset": 158,
+          "target_name": "_find_cast_record"
+        },
+        {
+          "executable_value_le": 69020194,
+          "meaning": "linker-selected reference to _remove_cast_record",
+          "mz_relocation": true,
+          "public_offset": 186,
+          "target_name": "_remove_cast_record"
+        },
+        {
+          "executable_value_le": 227,
+          "meaning": "linker-selected intra-module data offset",
+          "mz_relocation": false,
+          "public_offset": 230
+        },
+        {
+          "executable_value_le": 20239,
+          "meaning": "linker-selected reference to _cast_message_buffer",
+          "mz_relocation": true,
+          "public_offset": 234,
+          "target_name": "_cast_message_buffer"
+        },
+        {
+          "executable_value_le": 6,
+          "meaning": "linker-selected reference to _cast_message_buffer",
+          "mz_relocation": false,
+          "public_offset": 238,
+          "target_name": "_cast_message_buffer"
+        },
+        {
+          "executable_value_le": 465310872,
+          "meaning": "linker-selected reference to _copy_cast_message",
+          "mz_relocation": true,
+          "public_offset": 242,
+          "target_name": "_copy_cast_message"
+        },
+        {
+          "executable_value_le": 256376927,
+          "meaning": "linker-selected reference to _describe_cast_actor",
+          "mz_relocation": true,
+          "public_offset": 256,
+          "target_name": "_describe_cast_actor"
+        },
+        {
+          "executable_value_le": 20239,
+          "meaning": "linker-selected reference to _cast_message_buffer",
+          "mz_relocation": true,
+          "public_offset": 265,
+          "target_name": "_cast_message_buffer"
+        },
+        {
+          "executable_value_le": 6,
+          "meaning": "linker-selected reference to _cast_message_buffer",
+          "mz_relocation": false,
+          "public_offset": 269,
+          "target_name": "_cast_message_buffer"
+        },
+        {
+          "executable_value_le": 465310922,
+          "meaning": "linker-selected reference to _append_cast_message",
+          "mz_relocation": true,
+          "public_offset": 273,
+          "target_name": "_append_cast_message"
+        },
+        {
+          "executable_value_le": 230,
+          "meaning": "linker-selected intra-module data offset",
+          "mz_relocation": false,
+          "public_offset": 282
+        },
+        {
+          "executable_value_le": 20239,
+          "meaning": "linker-selected reference to _cast_message_buffer",
+          "mz_relocation": true,
+          "public_offset": 286,
+          "target_name": "_cast_message_buffer"
+        },
+        {
+          "executable_value_le": 6,
+          "meaning": "linker-selected reference to _cast_message_buffer",
+          "mz_relocation": false,
+          "public_offset": 290,
+          "target_name": "_cast_message_buffer"
+        },
+        {
+          "executable_value_le": 465310922,
+          "meaning": "linker-selected reference to _append_cast_message",
+          "mz_relocation": true,
+          "public_offset": 294,
+          "target_name": "_append_cast_message"
+        },
+        {
+          "executable_value_le": 925,
+          "meaning": "linker-selected intra-module data offset",
+          "mz_relocation": false,
+          "public_offset": 305
+        },
+        {
+          "executable_value_le": 20239,
+          "meaning": "linker-selected reference to _cast_message_buffer",
+          "mz_relocation": true,
+          "public_offset": 309,
+          "target_name": "_cast_message_buffer"
+        },
+        {
+          "executable_value_le": 6,
+          "meaning": "linker-selected reference to _cast_message_buffer",
+          "mz_relocation": false,
+          "public_offset": 313,
+          "target_name": "_cast_message_buffer"
+        },
+        {
+          "executable_value_le": 465310872,
+          "meaning": "linker-selected reference to _copy_cast_message",
+          "mz_relocation": true,
+          "public_offset": 317,
+          "target_name": "_copy_cast_message"
+        },
+        {
+          "executable_value_le": 888733917,
+          "meaning": "linker-selected reference to _resolve_cast_attack",
+          "mz_relocation": true,
+          "public_offset": 350,
+          "target_name": "_resolve_cast_attack"
+        },
+        {
+          "executable_value_le": 908399177,
+          "meaning": "linker-selected reference to _set_cast_message_delay",
+          "mz_relocation": true,
+          "public_offset": 369,
+          "target_name": "_set_cast_message_delay"
+        },
+        {
+          "executable_value_le": 793854457,
+          "meaning": "linker-selected reference to _set_cast_actor_state",
+          "mz_relocation": true,
+          "public_offset": 402,
+          "target_name": "_set_cast_actor_state"
+        },
+        {
+          "executable_value_le": 16471,
+          "meaning": "linker-selected reference to _cast_shared",
+          "mz_relocation": true,
+          "public_offset": 410,
+          "target_name": "_cast_shared"
+        },
+        {
+          "executable_value_le": 286,
+          "meaning": "linker-selected reference to _cast_shared",
+          "mz_relocation": false,
+          "public_offset": 416,
+          "target_name": "_cast_shared"
+        },
+        {
+          "executable_value_le": 19621,
+          "meaning": "linker-selected reference to _cast_definitions",
+          "mz_relocation": true,
+          "public_offset": 449,
+          "target_name": "_cast_definitions"
+        },
+        {
+          "executable_value_le": 7,
+          "meaning": "linker-selected reference to _cast_definitions",
+          "mz_relocation": false,
+          "public_offset": 456,
+          "target_name": "_cast_definitions"
+        },
+        {
+          "executable_value_le": 5,
+          "meaning": "linker-selected reference to _cast_definitions",
+          "mz_relocation": false,
+          "public_offset": 461,
+          "target_name": "_cast_definitions"
+        },
+        {
+          "executable_value_le": 20239,
+          "meaning": "linker-selected reference to _cast_message_buffer",
+          "mz_relocation": true,
+          "public_offset": 464,
+          "target_name": "_cast_message_buffer"
+        },
+        {
+          "executable_value_le": 6,
+          "meaning": "linker-selected reference to _cast_message_buffer",
+          "mz_relocation": false,
+          "public_offset": 468,
+          "target_name": "_cast_message_buffer"
+        },
+        {
+          "executable_value_le": 465310922,
+          "meaning": "linker-selected reference to _append_cast_message",
+          "mz_relocation": true,
+          "public_offset": 472,
+          "target_name": "_append_cast_message"
+        },
+        {
+          "executable_value_le": 206,
+          "meaning": "linker-selected intra-module data offset",
+          "mz_relocation": false,
+          "public_offset": 481
+        },
+        {
+          "executable_value_le": 20239,
+          "meaning": "linker-selected reference to _cast_message_buffer",
+          "mz_relocation": true,
+          "public_offset": 485,
+          "target_name": "_cast_message_buffer"
+        },
+        {
+          "executable_value_le": 6,
+          "meaning": "linker-selected reference to _cast_message_buffer",
+          "mz_relocation": false,
+          "public_offset": 489,
+          "target_name": "_cast_message_buffer"
+        },
+        {
+          "executable_value_le": 465310922,
+          "meaning": "linker-selected reference to _append_cast_message",
+          "mz_relocation": true,
+          "public_offset": 493,
+          "target_name": "_append_cast_message"
+        },
+        {
+          "executable_value_le": 735453846,
+          "meaning": "linker-selected reference to _calculate_cast_value",
+          "mz_relocation": true,
+          "public_offset": 525,
+          "target_name": "_calculate_cast_value"
+        },
+        {
+          "executable_value_le": 929,
+          "meaning": "linker-selected intra-module data offset",
+          "mz_relocation": false,
+          "public_offset": 538
+        },
+        {
+          "executable_value_le": 20239,
+          "meaning": "linker-selected reference to _cast_message_buffer",
+          "mz_relocation": true,
+          "public_offset": 542,
+          "target_name": "_cast_message_buffer"
+        },
+        {
+          "executable_value_le": 6,
+          "meaning": "linker-selected reference to _cast_message_buffer",
+          "mz_relocation": false,
+          "public_offset": 546,
+          "target_name": "_cast_message_buffer"
+        },
+        {
+          "executable_value_le": 465310922,
+          "meaning": "linker-selected reference to _append_cast_message",
+          "mz_relocation": true,
+          "public_offset": 550,
+          "target_name": "_append_cast_message"
+        },
+        {
+          "executable_value_le": 19621,
+          "meaning": "linker-selected reference to _cast_definitions",
+          "mz_relocation": true,
+          "public_offset": 575,
+          "target_name": "_cast_definitions"
+        },
+        {
+          "executable_value_le": 7,
+          "meaning": "linker-selected reference to _cast_definitions",
+          "mz_relocation": false,
+          "public_offset": 582,
+          "target_name": "_cast_definitions"
+        },
+        {
+          "executable_value_le": 5,
+          "meaning": "linker-selected reference to _cast_definitions",
+          "mz_relocation": false,
+          "public_offset": 587,
+          "target_name": "_cast_definitions"
+        },
+        {
+          "executable_value_le": 20239,
+          "meaning": "linker-selected reference to _cast_message_buffer",
+          "mz_relocation": true,
+          "public_offset": 590,
+          "target_name": "_cast_message_buffer"
+        },
+        {
+          "executable_value_le": 6,
+          "meaning": "linker-selected reference to _cast_message_buffer",
+          "mz_relocation": false,
+          "public_offset": 594,
+          "target_name": "_cast_message_buffer"
+        },
+        {
+          "executable_value_le": 465310922,
+          "meaning": "linker-selected reference to _append_cast_message",
+          "mz_relocation": true,
+          "public_offset": 598,
+          "target_name": "_append_cast_message"
+        },
+        {
+          "executable_value_le": 16471,
+          "meaning": "linker-selected reference to _cast_shared",
+          "mz_relocation": true,
+          "public_offset": 606,
+          "target_name": "_cast_shared"
+        },
+        {
+          "executable_value_le": 325,
+          "meaning": "linker-selected reference to _cast_shared",
+          "mz_relocation": false,
+          "public_offset": 613,
+          "target_name": "_cast_shared"
+        },
+        {
+          "executable_value_le": 323,
+          "meaning": "linker-selected reference to _cast_shared",
+          "mz_relocation": false,
+          "public_offset": 617,
+          "target_name": "_cast_shared"
+        },
+        {
+          "executable_value_le": 215,
+          "meaning": "linker-selected intra-module data offset",
+          "mz_relocation": false,
+          "public_offset": 631
+        },
+        {
+          "executable_value_le": 20239,
+          "meaning": "linker-selected reference to _cast_message_buffer",
+          "mz_relocation": true,
+          "public_offset": 635,
+          "target_name": "_cast_message_buffer"
+        },
+        {
+          "executable_value_le": 6,
+          "meaning": "linker-selected reference to _cast_message_buffer",
+          "mz_relocation": false,
+          "public_offset": 639,
+          "target_name": "_cast_message_buffer"
+        },
+        {
+          "executable_value_le": 465310922,
+          "meaning": "linker-selected reference to _append_cast_message",
+          "mz_relocation": true,
+          "public_offset": 643,
+          "target_name": "_append_cast_message"
+        },
+        {
+          "executable_value_le": 226,
+          "meaning": "linker-selected intra-module data offset",
+          "mz_relocation": false,
+          "public_offset": 654
+        },
+        {
+          "executable_value_le": 20239,
+          "meaning": "linker-selected reference to _cast_message_buffer",
+          "mz_relocation": true,
+          "public_offset": 658,
+          "target_name": "_cast_message_buffer"
+        },
+        {
+          "executable_value_le": 6,
+          "meaning": "linker-selected reference to _cast_message_buffer",
+          "mz_relocation": false,
+          "public_offset": 662,
+          "target_name": "_cast_message_buffer"
+        },
+        {
+          "executable_value_le": 465310922,
+          "meaning": "linker-selected reference to _append_cast_message",
+          "mz_relocation": true,
+          "public_offset": 666,
+          "target_name": "_append_cast_message"
+        },
+        {
+          "executable_value_le": 256376927,
+          "meaning": "linker-selected reference to _describe_cast_actor",
+          "mz_relocation": true,
+          "public_offset": 680,
+          "target_name": "_describe_cast_actor"
+        },
+        {
+          "executable_value_le": 20239,
+          "meaning": "linker-selected reference to _cast_message_buffer",
+          "mz_relocation": true,
+          "public_offset": 689,
+          "target_name": "_cast_message_buffer"
+        },
+        {
+          "executable_value_le": 6,
+          "meaning": "linker-selected reference to _cast_message_buffer",
+          "mz_relocation": false,
+          "public_offset": 693,
+          "target_name": "_cast_message_buffer"
+        },
+        {
+          "executable_value_le": 465310922,
+          "meaning": "linker-selected reference to _append_cast_message",
+          "mz_relocation": true,
+          "public_offset": 697,
+          "target_name": "_append_cast_message"
+        },
+        {
+          "executable_value_le": 16471,
+          "meaning": "linker-selected reference to _cast_shared",
+          "mz_relocation": true,
+          "public_offset": 722,
+          "target_name": "_cast_shared"
+        },
+        {
+          "executable_value_le": 323,
+          "meaning": "linker-selected reference to _cast_shared",
+          "mz_relocation": false,
+          "public_offset": 729,
+          "target_name": "_cast_shared"
+        },
+        {
+          "executable_value_le": 16471,
+          "meaning": "linker-selected reference to _cast_shared",
+          "mz_relocation": true,
+          "public_offset": 739,
+          "target_name": "_cast_shared"
+        },
+        {
+          "executable_value_le": 323,
+          "meaning": "linker-selected reference to _cast_shared",
+          "mz_relocation": false,
+          "public_offset": 746,
+          "target_name": "_cast_shared"
+        },
+        {
+          "executable_value_le": 69013153,
+          "meaning": "linker-selected reference to _cast_position_visible",
+          "mz_relocation": true,
+          "public_offset": 756,
+          "target_name": "_cast_position_visible"
+        },
+        {
+          "executable_value_le": 20239,
+          "meaning": "linker-selected reference to _cast_message_buffer",
+          "mz_relocation": true,
+          "public_offset": 768,
+          "target_name": "_cast_message_buffer"
+        },
+        {
+          "executable_value_le": 6,
+          "meaning": "linker-selected reference to _cast_message_buffer",
+          "mz_relocation": false,
+          "public_offset": 772,
+          "target_name": "_cast_message_buffer"
+        },
+        {
+          "executable_value_le": 122553099,
+          "meaning": "linker-selected reference to _display_cast_message",
+          "mz_relocation": true,
+          "public_offset": 776,
+          "target_name": "_display_cast_message"
+        },
+        {
+          "executable_value_le": 388055450,
+          "meaning": "linker-selected reference to _adjust_cast_damage",
+          "mz_relocation": true,
+          "public_offset": 797,
+          "target_name": "_adjust_cast_damage"
+        },
+        {
+          "executable_value_le": 735450364,
+          "meaning": "linker-selected reference to _calculate_cast_property",
+          "mz_relocation": true,
+          "public_offset": 817,
+          "target_name": "_calculate_cast_property"
+        },
+        {
+          "executable_value_le": 16471,
+          "meaning": "linker-selected reference to _cast_shared",
+          "mz_relocation": true,
+          "public_offset": 828,
+          "target_name": "_cast_shared"
+        },
+        {
+          "executable_value_le": 325,
+          "meaning": "linker-selected reference to _cast_shared",
+          "mz_relocation": false,
+          "public_offset": 835,
+          "target_name": "_cast_shared"
+        },
+        {
+          "executable_value_le": 323,
+          "meaning": "linker-selected reference to _cast_shared",
+          "mz_relocation": false,
+          "public_offset": 839,
+          "target_name": "_cast_shared"
+        },
+        {
+          "executable_value_le": 735453846,
+          "meaning": "linker-selected reference to _calculate_cast_value",
+          "mz_relocation": true,
+          "public_offset": 917,
+          "target_name": "_calculate_cast_value"
+        },
+        {
+          "executable_value_le": 16471,
+          "meaning": "linker-selected reference to _cast_shared",
+          "mz_relocation": true,
+          "public_offset": 1031,
+          "target_name": "_cast_shared"
+        },
+        {
+          "executable_value_le": 325,
+          "meaning": "linker-selected reference to _cast_shared",
+          "mz_relocation": false,
+          "public_offset": 1038,
+          "target_name": "_cast_shared"
+        },
+        {
+          "executable_value_le": 323,
+          "meaning": "linker-selected reference to _cast_shared",
+          "mz_relocation": false,
+          "public_offset": 1042,
+          "target_name": "_cast_shared"
+        },
+        {
+          "executable_value_le": 939,
+          "meaning": "linker-selected intra-module data offset",
+          "mz_relocation": false,
+          "public_offset": 1061
+        },
+        {
+          "executable_value_le": 122553099,
+          "meaning": "linker-selected reference to _display_cast_message",
+          "mz_relocation": true,
+          "public_offset": 1065,
+          "target_name": "_display_cast_message"
+        },
+        {
+          "executable_value_le": 888734954,
+          "meaning": "linker-selected reference to _count_cast_hits",
+          "mz_relocation": true,
+          "public_offset": 1078,
+          "target_name": "_count_cast_hits"
+        },
+        {
+          "executable_value_le": 968,
+          "meaning": "linker-selected intra-module data offset",
+          "mz_relocation": false,
+          "public_offset": 1092
+        },
+        {
+          "executable_value_le": 122553099,
+          "meaning": "linker-selected reference to _display_cast_message",
+          "mz_relocation": true,
+          "public_offset": 1096,
+          "target_name": "_display_cast_message"
+        },
+        {
+          "executable_value_le": 735453751,
+          "meaning": "linker-selected reference to _calculate_cast_cost",
+          "mz_relocation": true,
+          "public_offset": 1109,
+          "target_name": "_calculate_cast_cost"
+        },
+        {
+          "executable_value_le": 256383563,
+          "meaning": "linker-selected reference to _destroy_cast_actor",
+          "mz_relocation": true,
+          "public_offset": 1148,
+          "target_name": "_destroy_cast_actor"
+        }
+      ],
+      "image_offset": 203276,
+      "public": "_resolve_actor_cast"
+    }
+  ],
+  "schema": 1,
+  "source": "actcast.c"
+}

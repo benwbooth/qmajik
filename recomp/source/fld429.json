@@ -1,0 +1,193 @@
+{
+  "assembly_rewrites": [],
+  "compiler_flags": [
+    "-mh",
+    "-O",
+    "-Z"
+  ],
+  "executable": "../../original/game/qmajik/MAJIK.EXE",
+  "functions": [
+    {
+      "expected_fixups": [
+        {
+          "executable_value_le": 20644,
+          "meaning": "module data-segment base",
+          "mz_relocation": true,
+          "public_offset": 10
+        },
+        {
+          "executable_value_le": 122561396,
+          "meaning": "linker-selected reference to _field429_position_is_valid",
+          "mz_relocation": true,
+          "public_offset": 22,
+          "target_name": "_field429_position_is_valid"
+        },
+        {
+          "executable_value_le": 16471,
+          "meaning": "linker-selected reference to _shared_field429_state",
+          "mz_relocation": true,
+          "public_offset": 54,
+          "target_name": "_shared_field429_state"
+        },
+        {
+          "executable_value_le": 264,
+          "meaning": "linker-selected reference to _shared_field429_state",
+          "mz_relocation": false,
+          "public_offset": 61,
+          "target_name": "_shared_field429_state"
+        },
+        {
+          "executable_value_le": 19621,
+          "meaning": "linker-selected reference to _field429_initial_value",
+          "mz_relocation": true,
+          "public_offset": 115,
+          "target_name": "_field429_initial_value"
+        },
+        {
+          "executable_value_le": 35156,
+          "meaning": "linker-selected reference to _field429_initial_value",
+          "mz_relocation": false,
+          "public_offset": 122,
+          "target_name": "_field429_initial_value"
+        },
+        {
+          "executable_value_le": 565379321,
+          "meaning": "linker-selected reference to _create_field429_record",
+          "mz_relocation": true,
+          "public_offset": 129,
+          "target_name": "_create_field429_record"
+        },
+        {
+          "executable_value_le": 565379321,
+          "meaning": "linker-selected reference to _create_field429_record",
+          "mz_relocation": true,
+          "public_offset": 173,
+          "target_name": "_create_field429_record"
+        },
+        {
+          "executable_value_le": 565379531,
+          "meaning": "linker-selected reference to _link_field429_record",
+          "mz_relocation": true,
+          "public_offset": 195,
+          "target_name": "_link_field429_record"
+        },
+        {
+          "executable_value_le": 565379321,
+          "meaning": "linker-selected reference to _create_field429_record",
+          "mz_relocation": true,
+          "public_offset": 230,
+          "target_name": "_create_field429_record"
+        },
+        {
+          "executable_value_le": 565379531,
+          "meaning": "linker-selected reference to _link_field429_record",
+          "mz_relocation": true,
+          "public_offset": 252,
+          "target_name": "_link_field429_record"
+        },
+        {
+          "executable_value_le": 19621,
+          "meaning": "linker-selected reference to _field429_definitions",
+          "mz_relocation": true,
+          "public_offset": 269,
+          "target_name": "_field429_definitions"
+        },
+        {
+          "executable_value_le": 21,
+          "meaning": "linker-selected reference to _field429_definitions",
+          "mz_relocation": false,
+          "public_offset": 276,
+          "target_name": "_field429_definitions"
+        },
+        {
+          "executable_value_le": 19621,
+          "meaning": "linker-selected reference to _field429_definitions",
+          "mz_relocation": true,
+          "public_offset": 291,
+          "target_name": "_field429_definitions"
+        },
+        {
+          "executable_value_le": 17,
+          "meaning": "linker-selected reference to _field429_definitions",
+          "mz_relocation": false,
+          "public_offset": 298,
+          "target_name": "_field429_definitions"
+        },
+        {
+          "executable_value_le": 19621,
+          "meaning": "linker-selected reference to _field429_definitions",
+          "mz_relocation": true,
+          "public_offset": 321,
+          "target_name": "_field429_definitions"
+        },
+        {
+          "executable_value_le": 11,
+          "meaning": "linker-selected reference to _field429_definitions",
+          "mz_relocation": false,
+          "public_offset": 328,
+          "target_name": "_field429_definitions"
+        },
+        {
+          "executable_value_le": 19621,
+          "meaning": "linker-selected reference to _field429_definitions",
+          "mz_relocation": true,
+          "public_offset": 340,
+          "target_name": "_field429_definitions"
+        },
+        {
+          "executable_value_le": 21,
+          "meaning": "linker-selected reference to _field429_definitions",
+          "mz_relocation": false,
+          "public_offset": 347,
+          "target_name": "_field429_definitions"
+        },
+        {
+          "executable_value_le": 565379321,
+          "meaning": "linker-selected reference to _create_field429_record",
+          "mz_relocation": true,
+          "public_offset": 350,
+          "target_name": "_create_field429_record"
+        },
+        {
+          "executable_value_le": 565379531,
+          "meaning": "linker-selected reference to _link_field429_record",
+          "mz_relocation": true,
+          "public_offset": 381,
+          "target_name": "_link_field429_record"
+        },
+        {
+          "executable_value_le": 183828894,
+          "meaning": "linker-selected reference to _place_field429_record",
+          "mz_relocation": true,
+          "public_offset": 408,
+          "target_name": "_place_field429_record"
+        },
+        {
+          "executable_value_le": 16471,
+          "meaning": "linker-selected reference to _shared_field429_state",
+          "mz_relocation": true,
+          "public_offset": 423,
+          "target_name": "_shared_field429_state"
+        },
+        {
+          "executable_value_le": 315,
+          "meaning": "linker-selected reference to _shared_field429_state",
+          "mz_relocation": false,
+          "public_offset": 430,
+          "target_name": "_shared_field429_state"
+        },
+        {
+          "executable_value_le": 69019358,
+          "meaning": "linker-selected reference to _schedule_field429_event",
+          "mz_relocation": true,
+          "public_offset": 474,
+          "target_name": "_schedule_field429_event"
+        }
+      ],
+      "image_offset": 187821,
+      "public": "_generate_field429"
+    }
+  ],
+  "schema": 1,
+  "source": "fld429.c"
+}

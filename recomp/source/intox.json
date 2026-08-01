@@ -1,0 +1,316 @@
+{
+  "assembly_rewrites": [],
+  "compiler_flags": [
+    "-mh",
+    "-O",
+    "-Z"
+  ],
+  "executable": "../../original/game/qmajik/MAJIK.EXE",
+  "functions": [
+    {
+      "expected_fixups": [
+        {
+          "executable_value_le": 20239,
+          "meaning": "module data-segment base",
+          "mz_relocation": true,
+          "public_offset": 5
+        },
+        {
+          "executable_value_le": 122553715,
+          "meaning": "linker-selected reference to _random_below",
+          "mz_relocation": true,
+          "public_offset": 14,
+          "target_name": "_random_below"
+        },
+        {
+          "executable_value_le": 16471,
+          "meaning": "linker-selected reference to _shared_intoxication_state",
+          "mz_relocation": true,
+          "public_offset": 28,
+          "target_name": "_shared_intoxication_state"
+        },
+        {
+          "executable_value_le": 325,
+          "meaning": "linker-selected reference to _shared_intoxication_state",
+          "mz_relocation": false,
+          "public_offset": 35,
+          "target_name": "_shared_intoxication_state"
+        },
+        {
+          "executable_value_le": 323,
+          "meaning": "linker-selected reference to _shared_intoxication_state",
+          "mz_relocation": false,
+          "public_offset": 39,
+          "target_name": "_shared_intoxication_state"
+        },
+        {
+          "executable_value_le": 180,
+          "meaning": "linker-selected intra-module data offset",
+          "mz_relocation": false,
+          "public_offset": 53
+        },
+        {
+          "executable_value_le": 122553099,
+          "meaning": "linker-selected reference to _display_message",
+          "mz_relocation": true,
+          "public_offset": 57,
+          "target_name": "_display_message"
+        },
+        {
+          "executable_value_le": 16471,
+          "meaning": "linker-selected reference to _shared_intoxication_state",
+          "mz_relocation": true,
+          "public_offset": 83,
+          "target_name": "_shared_intoxication_state"
+        },
+        {
+          "executable_value_le": 325,
+          "meaning": "linker-selected reference to _shared_intoxication_state",
+          "mz_relocation": false,
+          "public_offset": 90,
+          "target_name": "_shared_intoxication_state"
+        },
+        {
+          "executable_value_le": 323,
+          "meaning": "linker-selected reference to _shared_intoxication_state",
+          "mz_relocation": false,
+          "public_offset": 95,
+          "target_name": "_shared_intoxication_state"
+        },
+        {
+          "executable_value_le": 69013800,
+          "meaning": "linker-selected reference to _actor_is_visible_from",
+          "mz_relocation": true,
+          "public_offset": 98,
+          "target_name": "_actor_is_visible_from"
+        },
+        {
+          "executable_value_le": 163,
+          "meaning": "linker-selected intra-module data offset",
+          "mz_relocation": false,
+          "public_offset": 111
+        },
+        {
+          "executable_value_le": 6,
+          "meaning": "linker-selected intra-module data offset",
+          "mz_relocation": false,
+          "public_offset": 116
+        },
+        {
+          "executable_value_le": 465310872,
+          "meaning": "linker-selected reference to _start_actor_message",
+          "mz_relocation": true,
+          "public_offset": 120,
+          "target_name": "_start_actor_message"
+        },
+        {
+          "executable_value_le": 256376927,
+          "meaning": "linker-selected reference to _actor_name",
+          "mz_relocation": true,
+          "public_offset": 134,
+          "target_name": "_actor_name"
+        },
+        {
+          "executable_value_le": 6,
+          "meaning": "linker-selected intra-module data offset",
+          "mz_relocation": false,
+          "public_offset": 144
+        },
+        {
+          "executable_value_le": 465310922,
+          "meaning": "linker-selected reference to _append_actor_message",
+          "mz_relocation": true,
+          "public_offset": 148,
+          "target_name": "_append_actor_message"
+        },
+        {
+          "executable_value_le": 199,
+          "meaning": "linker-selected intra-module data offset",
+          "mz_relocation": false,
+          "public_offset": 157
+        },
+        {
+          "executable_value_le": 6,
+          "meaning": "linker-selected intra-module data offset",
+          "mz_relocation": false,
+          "public_offset": 162
+        },
+        {
+          "executable_value_le": 465310922,
+          "meaning": "linker-selected reference to _append_actor_message",
+          "mz_relocation": true,
+          "public_offset": 166,
+          "target_name": "_append_actor_message"
+        },
+        {
+          "executable_value_le": 6,
+          "meaning": "linker-selected intra-module data offset",
+          "mz_relocation": false,
+          "public_offset": 175
+        },
+        {
+          "executable_value_le": 122553099,
+          "meaning": "linker-selected reference to _display_message",
+          "mz_relocation": true,
+          "public_offset": 179,
+          "target_name": "_display_message"
+        },
+        {
+          "executable_value_le": 122553715,
+          "meaning": "linker-selected reference to _random_below",
+          "mz_relocation": true,
+          "public_offset": 190,
+          "target_name": "_random_below"
+        },
+        {
+          "executable_value_le": 16471,
+          "meaning": "linker-selected reference to _shared_intoxication_state",
+          "mz_relocation": true,
+          "public_offset": 201,
+          "target_name": "_shared_intoxication_state"
+        },
+        {
+          "executable_value_le": 325,
+          "meaning": "linker-selected reference to _shared_intoxication_state",
+          "mz_relocation": false,
+          "public_offset": 208,
+          "target_name": "_shared_intoxication_state"
+        },
+        {
+          "executable_value_le": 323,
+          "meaning": "linker-selected reference to _shared_intoxication_state",
+          "mz_relocation": false,
+          "public_offset": 212,
+          "target_name": "_shared_intoxication_state"
+        },
+        {
+          "executable_value_le": 214,
+          "meaning": "linker-selected intra-module data offset",
+          "mz_relocation": false,
+          "public_offset": 226
+        },
+        {
+          "executable_value_le": 122553099,
+          "meaning": "linker-selected reference to _display_message",
+          "mz_relocation": true,
+          "public_offset": 230,
+          "target_name": "_display_message"
+        },
+        {
+          "executable_value_le": 122553715,
+          "meaning": "linker-selected reference to _random_below",
+          "mz_relocation": true,
+          "public_offset": 252,
+          "target_name": "_random_below"
+        },
+        {
+          "executable_value_le": 16471,
+          "meaning": "linker-selected reference to _shared_intoxication_state",
+          "mz_relocation": true,
+          "public_offset": 263,
+          "target_name": "_shared_intoxication_state"
+        },
+        {
+          "executable_value_le": 325,
+          "meaning": "linker-selected reference to _shared_intoxication_state",
+          "mz_relocation": false,
+          "public_offset": 270,
+          "target_name": "_shared_intoxication_state"
+        },
+        {
+          "executable_value_le": 323,
+          "meaning": "linker-selected reference to _shared_intoxication_state",
+          "mz_relocation": false,
+          "public_offset": 274,
+          "target_name": "_shared_intoxication_state"
+        },
+        {
+          "executable_value_le": 229,
+          "meaning": "linker-selected intra-module data offset",
+          "mz_relocation": false,
+          "public_offset": 288
+        },
+        {
+          "executable_value_le": 122553099,
+          "meaning": "linker-selected reference to _display_message",
+          "mz_relocation": true,
+          "public_offset": 292,
+          "target_name": "_display_message"
+        },
+        {
+          "executable_value_le": 122553715,
+          "meaning": "linker-selected reference to _random_below",
+          "mz_relocation": true,
+          "public_offset": 314,
+          "target_name": "_random_below"
+        },
+        {
+          "executable_value_le": 16471,
+          "meaning": "linker-selected reference to _shared_intoxication_state",
+          "mz_relocation": true,
+          "public_offset": 325,
+          "target_name": "_shared_intoxication_state"
+        },
+        {
+          "executable_value_le": 325,
+          "meaning": "linker-selected reference to _shared_intoxication_state",
+          "mz_relocation": false,
+          "public_offset": 332,
+          "target_name": "_shared_intoxication_state"
+        },
+        {
+          "executable_value_le": 323,
+          "meaning": "linker-selected reference to _shared_intoxication_state",
+          "mz_relocation": false,
+          "public_offset": 336,
+          "target_name": "_shared_intoxication_state"
+        },
+        {
+          "executable_value_le": 244,
+          "meaning": "linker-selected intra-module data offset",
+          "mz_relocation": false,
+          "public_offset": 350
+        },
+        {
+          "executable_value_le": 122553099,
+          "meaning": "linker-selected reference to _display_message",
+          "mz_relocation": true,
+          "public_offset": 354,
+          "target_name": "_display_message"
+        },
+        {
+          "executable_value_le": 16471,
+          "meaning": "linker-selected reference to _shared_intoxication_state",
+          "mz_relocation": true,
+          "public_offset": 372,
+          "target_name": "_shared_intoxication_state"
+        },
+        {
+          "executable_value_le": 325,
+          "meaning": "linker-selected reference to _shared_intoxication_state",
+          "mz_relocation": false,
+          "public_offset": 379,
+          "target_name": "_shared_intoxication_state"
+        },
+        {
+          "executable_value_le": 323,
+          "meaning": "linker-selected reference to _shared_intoxication_state",
+          "mz_relocation": false,
+          "public_offset": 383,
+          "target_name": "_shared_intoxication_state"
+        },
+        {
+          "executable_value_le": 947126282,
+          "meaning": "linker-selected reference to _refresh_actor_display",
+          "mz_relocation": true,
+          "public_offset": 402,
+          "target_name": "_refresh_actor_display"
+        }
+      ],
+      "image_offset": 140115,
+      "public": "_apply_random_intoxication"
+    }
+  ],
+  "schema": 1,
+  "source": "intox.c"
+}

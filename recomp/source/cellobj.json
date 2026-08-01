@@ -1,0 +1,80 @@
+{
+  "assembly_rewrites": [],
+  "compiler_flags": [
+    "-mh",
+    "-O",
+    "-Z"
+  ],
+  "executable": "../../original/game/qmajik/MAJIK.EXE",
+  "functions": [
+    {
+      "expected_fixups": [
+        {
+          "executable_value_le": 16556,
+          "meaning": "module data-segment base",
+          "mz_relocation": true,
+          "public_offset": 8
+        },
+        {
+          "executable_value_le": 16471,
+          "meaning": "linker-selected reference to _shared_map_state",
+          "mz_relocation": true,
+          "public_offset": 21,
+          "target_name": "_shared_map_state"
+        },
+        {
+          "executable_value_le": 264,
+          "meaning": "linker-selected reference to _shared_map_state",
+          "mz_relocation": false,
+          "public_offset": 28,
+          "target_name": "_shared_map_state"
+        },
+        {
+          "executable_value_le": 16471,
+          "meaning": "linker-selected reference to _shared_map_state",
+          "mz_relocation": true,
+          "public_offset": 59,
+          "target_name": "_shared_map_state"
+        },
+        {
+          "executable_value_le": 264,
+          "meaning": "linker-selected reference to _shared_map_state",
+          "mz_relocation": false,
+          "public_offset": 66,
+          "target_name": "_shared_map_state"
+        },
+        {
+          "executable_value_le": 14,
+          "meaning": "linker-selected intra-module data offset",
+          "mz_relocation": false,
+          "public_offset": 91
+        },
+        {
+          "executable_value_le": 49099,
+          "meaning": "linker-selected reference to _prepare_cell_object",
+          "mz_relocation": false,
+          "public_offset": 108,
+          "target_name": "_prepare_cell_object"
+        },
+        {
+          "executable_value_le": 310063498,
+          "meaning": "linker-selected reference to _update_cell_object",
+          "mz_relocation": true,
+          "public_offset": 121,
+          "target_name": "_update_cell_object"
+        },
+        {
+          "executable_value_le": 863962453,
+          "meaning": "linker-selected reference to _finish_cell_object",
+          "mz_relocation": true,
+          "public_offset": 134,
+          "target_name": "_finish_cell_object"
+        }
+      ],
+      "image_offset": 50255,
+      "public": "_update_cell_object_at"
+    }
+  ],
+  "schema": 1,
+  "source": "cellobj.c"
+}

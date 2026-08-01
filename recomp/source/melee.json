@@ -1,0 +1,968 @@
+{
+  "assembly_rewrites": [],
+  "compiler_flags": [
+    "-mh",
+    "-O",
+    "-Z"
+  ],
+  "executable": "../../original/game/qmajik/MAJIK.EXE",
+  "functions": [
+    {
+      "expected_fixups": [
+        {
+          "executable_value_le": 20795,
+          "meaning": "module data-segment base",
+          "mz_relocation": true,
+          "public_offset": 10
+        },
+        {
+          "executable_value_le": 735453846,
+          "meaning": "linker-selected reference to _melee_attribute_sum",
+          "mz_relocation": true,
+          "public_offset": 51,
+          "target_name": "_melee_attribute_sum"
+        },
+        {
+          "executable_value_le": 735453846,
+          "meaning": "linker-selected reference to _melee_attribute_sum",
+          "mz_relocation": true,
+          "public_offset": 109,
+          "target_name": "_melee_attribute_sum"
+        },
+        {
+          "executable_value_le": 735453846,
+          "meaning": "linker-selected reference to _melee_attribute_sum",
+          "mz_relocation": true,
+          "public_offset": 132,
+          "target_name": "_melee_attribute_sum"
+        },
+        {
+          "executable_value_le": 16471,
+          "meaning": "linker-selected reference to _melee_shared",
+          "mz_relocation": true,
+          "public_offset": 142,
+          "target_name": "_melee_shared"
+        },
+        {
+          "executable_value_le": 325,
+          "meaning": "linker-selected reference to _melee_shared",
+          "mz_relocation": false,
+          "public_offset": 149,
+          "target_name": "_melee_shared"
+        },
+        {
+          "executable_value_le": 323,
+          "meaning": "linker-selected reference to _melee_shared",
+          "mz_relocation": false,
+          "public_offset": 153,
+          "target_name": "_melee_shared"
+        },
+        {
+          "executable_value_le": 69019208,
+          "meaning": "linker-selected reference to _find_melee_primary",
+          "mz_relocation": true,
+          "public_offset": 254,
+          "target_name": "_find_melee_primary"
+        },
+        {
+          "executable_value_le": 908399177,
+          "meaning": "linker-selected reference to _play_melee_sound",
+          "mz_relocation": true,
+          "public_offset": 273,
+          "target_name": "_play_melee_sound"
+        },
+        {
+          "executable_value_le": 16471,
+          "meaning": "linker-selected reference to _melee_shared",
+          "mz_relocation": true,
+          "public_offset": 279,
+          "target_name": "_melee_shared"
+        },
+        {
+          "executable_value_le": 325,
+          "meaning": "linker-selected reference to _melee_shared",
+          "mz_relocation": false,
+          "public_offset": 286,
+          "target_name": "_melee_shared"
+        },
+        {
+          "executable_value_le": 323,
+          "meaning": "linker-selected reference to _melee_shared",
+          "mz_relocation": false,
+          "public_offset": 290,
+          "target_name": "_melee_shared"
+        },
+        {
+          "executable_value_le": 632,
+          "meaning": "linker-selected intra-module data offset",
+          "mz_relocation": false,
+          "public_offset": 304
+        },
+        {
+          "executable_value_le": 122553099,
+          "meaning": "linker-selected reference to _display_melee_message",
+          "mz_relocation": true,
+          "public_offset": 308,
+          "target_name": "_display_melee_message"
+        },
+        {
+          "executable_value_le": 16471,
+          "meaning": "linker-selected reference to _melee_shared",
+          "mz_relocation": true,
+          "public_offset": 402,
+          "target_name": "_melee_shared"
+        },
+        {
+          "executable_value_le": 325,
+          "meaning": "linker-selected reference to _melee_shared",
+          "mz_relocation": false,
+          "public_offset": 409,
+          "target_name": "_melee_shared"
+        },
+        {
+          "executable_value_le": 323,
+          "meaning": "linker-selected reference to _melee_shared",
+          "mz_relocation": false,
+          "public_offset": 413,
+          "target_name": "_melee_shared"
+        },
+        {
+          "executable_value_le": 663,
+          "meaning": "linker-selected intra-module data offset",
+          "mz_relocation": false,
+          "public_offset": 427
+        },
+        {
+          "executable_value_le": 122553099,
+          "meaning": "linker-selected reference to _display_melee_message",
+          "mz_relocation": true,
+          "public_offset": 431,
+          "target_name": "_display_melee_message"
+        },
+        {
+          "executable_value_le": 735445003,
+          "meaning": "linker-selected reference to _remove_melee_weapon",
+          "mz_relocation": true,
+          "public_offset": 458,
+          "target_name": "_remove_melee_weapon"
+        },
+        {
+          "executable_value_le": 16558,
+          "meaning": "linker-selected reference to _melee_definition_groups",
+          "mz_relocation": true,
+          "public_offset": 481,
+          "target_name": "_melee_definition_groups"
+        },
+        {
+          "executable_value_le": 16775,
+          "meaning": "linker-selected reference to _melee_definition_groups",
+          "mz_relocation": false,
+          "public_offset": 488,
+          "target_name": "_melee_definition_groups"
+        },
+        {
+          "executable_value_le": 69015379,
+          "meaning": "linker-selected reference to _roll_melee_dice",
+          "mz_relocation": true,
+          "public_offset": 566,
+          "target_name": "_roll_melee_dice"
+        },
+        {
+          "executable_value_le": 69022033,
+          "meaning": "linker-selected reference to _dispatch_melee_chain",
+          "mz_relocation": true,
+          "public_offset": 602,
+          "target_name": "_dispatch_melee_chain"
+        },
+        {
+          "executable_value_le": 218178326,
+          "meaning": "linker-selected reference to _melee_material_bonus",
+          "mz_relocation": true,
+          "public_offset": 634,
+          "target_name": "_melee_material_bonus"
+        },
+        {
+          "executable_value_le": 69019208,
+          "meaning": "linker-selected reference to _find_melee_primary",
+          "mz_relocation": true,
+          "public_offset": 822,
+          "target_name": "_find_melee_primary"
+        },
+        {
+          "executable_value_le": 908399177,
+          "meaning": "linker-selected reference to _play_melee_sound",
+          "mz_relocation": true,
+          "public_offset": 841,
+          "target_name": "_play_melee_sound"
+        },
+        {
+          "executable_value_le": 16471,
+          "meaning": "linker-selected reference to _melee_shared",
+          "mz_relocation": true,
+          "public_offset": 847,
+          "target_name": "_melee_shared"
+        },
+        {
+          "executable_value_le": 325,
+          "meaning": "linker-selected reference to _melee_shared",
+          "mz_relocation": false,
+          "public_offset": 854,
+          "target_name": "_melee_shared"
+        },
+        {
+          "executable_value_le": 323,
+          "meaning": "linker-selected reference to _melee_shared",
+          "mz_relocation": false,
+          "public_offset": 858,
+          "target_name": "_melee_shared"
+        },
+        {
+          "executable_value_le": 632,
+          "meaning": "linker-selected intra-module data offset",
+          "mz_relocation": false,
+          "public_offset": 872
+        },
+        {
+          "executable_value_le": 122553099,
+          "meaning": "linker-selected reference to _display_melee_message",
+          "mz_relocation": true,
+          "public_offset": 876,
+          "target_name": "_display_melee_message"
+        },
+        {
+          "executable_value_le": 16471,
+          "meaning": "linker-selected reference to _melee_shared",
+          "mz_relocation": true,
+          "public_offset": 916,
+          "target_name": "_melee_shared"
+        },
+        {
+          "executable_value_le": 325,
+          "meaning": "linker-selected reference to _melee_shared",
+          "mz_relocation": false,
+          "public_offset": 923,
+          "target_name": "_melee_shared"
+        },
+        {
+          "executable_value_le": 323,
+          "meaning": "linker-selected reference to _melee_shared",
+          "mz_relocation": false,
+          "public_offset": 927,
+          "target_name": "_melee_shared"
+        },
+        {
+          "executable_value_le": 663,
+          "meaning": "linker-selected intra-module data offset",
+          "mz_relocation": false,
+          "public_offset": 941
+        },
+        {
+          "executable_value_le": 122553099,
+          "meaning": "linker-selected reference to _display_melee_message",
+          "mz_relocation": true,
+          "public_offset": 945,
+          "target_name": "_display_melee_message"
+        },
+        {
+          "executable_value_le": 735445003,
+          "meaning": "linker-selected reference to _remove_melee_weapon",
+          "mz_relocation": true,
+          "public_offset": 972,
+          "target_name": "_remove_melee_weapon"
+        },
+        {
+          "executable_value_le": 16558,
+          "meaning": "linker-selected reference to _melee_definition_groups",
+          "mz_relocation": true,
+          "public_offset": 995,
+          "target_name": "_melee_definition_groups"
+        },
+        {
+          "executable_value_le": 16775,
+          "meaning": "linker-selected reference to _melee_definition_groups",
+          "mz_relocation": false,
+          "public_offset": 1002,
+          "target_name": "_melee_definition_groups"
+        },
+        {
+          "executable_value_le": 888733917,
+          "meaning": "linker-selected reference to _resolve_offhand_attack",
+          "mz_relocation": true,
+          "public_offset": 1089,
+          "target_name": "_resolve_offhand_attack"
+        },
+        {
+          "executable_value_le": 908399177,
+          "meaning": "linker-selected reference to _play_melee_sound",
+          "mz_relocation": true,
+          "public_offset": 1105,
+          "target_name": "_play_melee_sound"
+        },
+        {
+          "executable_value_le": 69015379,
+          "meaning": "linker-selected reference to _roll_melee_dice",
+          "mz_relocation": true,
+          "public_offset": 1126,
+          "target_name": "_roll_melee_dice"
+        },
+        {
+          "executable_value_le": 69022033,
+          "meaning": "linker-selected reference to _dispatch_melee_chain",
+          "mz_relocation": true,
+          "public_offset": 1157,
+          "target_name": "_dispatch_melee_chain"
+        },
+        {
+          "executable_value_le": 218178326,
+          "meaning": "linker-selected reference to _melee_material_bonus",
+          "mz_relocation": true,
+          "public_offset": 1189,
+          "target_name": "_melee_material_bonus"
+        },
+        {
+          "executable_value_le": 69019283,
+          "meaning": "linker-selected reference to _find_melee_secondary",
+          "mz_relocation": true,
+          "public_offset": 1227,
+          "target_name": "_find_melee_secondary"
+        },
+        {
+          "executable_value_le": 19621,
+          "meaning": "linker-selected reference to _melee_damage_actions",
+          "mz_relocation": true,
+          "public_offset": 1266,
+          "target_name": "_melee_damage_actions"
+        },
+        {
+          "executable_value_le": 5841,
+          "meaning": "linker-selected reference to _melee_damage_actions",
+          "mz_relocation": false,
+          "public_offset": 1273,
+          "target_name": "_melee_damage_actions"
+        },
+        {
+          "executable_value_le": 388055450,
+          "meaning": "linker-selected reference to _wear_melee_armour",
+          "mz_relocation": true,
+          "public_offset": 1286,
+          "target_name": "_wear_melee_armour"
+        },
+        {
+          "executable_value_le": 735453846,
+          "meaning": "linker-selected reference to _melee_attribute_sum",
+          "mz_relocation": true,
+          "public_offset": 1320,
+          "target_name": "_melee_attribute_sum"
+        },
+        {
+          "executable_value_le": 16471,
+          "meaning": "linker-selected reference to _melee_shared",
+          "mz_relocation": true,
+          "public_offset": 1397,
+          "target_name": "_melee_shared"
+        },
+        {
+          "executable_value_le": 325,
+          "meaning": "linker-selected reference to _melee_shared",
+          "mz_relocation": false,
+          "public_offset": 1404,
+          "target_name": "_melee_shared"
+        },
+        {
+          "executable_value_le": 323,
+          "meaning": "linker-selected reference to _melee_shared",
+          "mz_relocation": false,
+          "public_offset": 1408,
+          "target_name": "_melee_shared"
+        },
+        {
+          "executable_value_le": 684,
+          "meaning": "linker-selected intra-module data offset",
+          "mz_relocation": false,
+          "public_offset": 1423
+        },
+        {
+          "executable_value_le": 20239,
+          "meaning": "linker-selected reference to _melee_message_buffer",
+          "mz_relocation": true,
+          "public_offset": 1427,
+          "target_name": "_melee_message_buffer"
+        },
+        {
+          "executable_value_le": 6,
+          "meaning": "linker-selected reference to _melee_message_buffer",
+          "mz_relocation": false,
+          "public_offset": 1431,
+          "target_name": "_melee_message_buffer"
+        },
+        {
+          "executable_value_le": 1061814339,
+          "meaning": "linker-selected reference to _format_melee_message",
+          "mz_relocation": true,
+          "public_offset": 1435,
+          "target_name": "_format_melee_message"
+        },
+        {
+          "executable_value_le": 20239,
+          "meaning": "linker-selected reference to _melee_message_buffer",
+          "mz_relocation": true,
+          "public_offset": 1443,
+          "target_name": "_melee_message_buffer"
+        },
+        {
+          "executable_value_le": 6,
+          "meaning": "linker-selected reference to _melee_message_buffer",
+          "mz_relocation": false,
+          "public_offset": 1447,
+          "target_name": "_melee_message_buffer"
+        },
+        {
+          "executable_value_le": 122553099,
+          "meaning": "linker-selected reference to _display_melee_message",
+          "mz_relocation": true,
+          "public_offset": 1451,
+          "target_name": "_display_melee_message"
+        },
+        {
+          "executable_value_le": 16471,
+          "meaning": "linker-selected reference to _melee_shared",
+          "mz_relocation": true,
+          "public_offset": 1504,
+          "target_name": "_melee_shared"
+        },
+        {
+          "executable_value_le": 325,
+          "meaning": "linker-selected reference to _melee_shared",
+          "mz_relocation": false,
+          "public_offset": 1511,
+          "target_name": "_melee_shared"
+        },
+        {
+          "executable_value_le": 323,
+          "meaning": "linker-selected reference to _melee_shared",
+          "mz_relocation": false,
+          "public_offset": 1515,
+          "target_name": "_melee_shared"
+        },
+        {
+          "executable_value_le": 716,
+          "meaning": "linker-selected intra-module data offset",
+          "mz_relocation": false,
+          "public_offset": 1532
+        },
+        {
+          "executable_value_le": 20239,
+          "meaning": "linker-selected reference to _melee_message_buffer",
+          "mz_relocation": true,
+          "public_offset": 1536,
+          "target_name": "_melee_message_buffer"
+        },
+        {
+          "executable_value_le": 6,
+          "meaning": "linker-selected reference to _melee_message_buffer",
+          "mz_relocation": false,
+          "public_offset": 1540,
+          "target_name": "_melee_message_buffer"
+        },
+        {
+          "executable_value_le": 465310872,
+          "meaning": "linker-selected reference to _copy_melee_message",
+          "mz_relocation": true,
+          "public_offset": 1544,
+          "target_name": "_copy_melee_message"
+        },
+        {
+          "executable_value_le": 16471,
+          "meaning": "linker-selected reference to _melee_shared",
+          "mz_relocation": true,
+          "public_offset": 1569,
+          "target_name": "_melee_shared"
+        },
+        {
+          "executable_value_le": 323,
+          "meaning": "linker-selected reference to _melee_shared",
+          "mz_relocation": false,
+          "public_offset": 1576,
+          "target_name": "_melee_shared"
+        },
+        {
+          "executable_value_le": 16471,
+          "meaning": "linker-selected reference to _melee_shared",
+          "mz_relocation": true,
+          "public_offset": 1586,
+          "target_name": "_melee_shared"
+        },
+        {
+          "executable_value_le": 323,
+          "meaning": "linker-selected reference to _melee_shared",
+          "mz_relocation": false,
+          "public_offset": 1593,
+          "target_name": "_melee_shared"
+        },
+        {
+          "executable_value_le": 69013153,
+          "meaning": "linker-selected reference to _melee_line_of_sight",
+          "mz_relocation": true,
+          "public_offset": 1603,
+          "target_name": "_melee_line_of_sight"
+        },
+        {
+          "executable_value_le": 256376927,
+          "meaning": "linker-selected reference to _describe_melee_actor",
+          "mz_relocation": true,
+          "public_offset": 1621,
+          "target_name": "_describe_melee_actor"
+        },
+        {
+          "executable_value_le": 20239,
+          "meaning": "linker-selected reference to _melee_message_buffer",
+          "mz_relocation": true,
+          "public_offset": 1630,
+          "target_name": "_melee_message_buffer"
+        },
+        {
+          "executable_value_le": 6,
+          "meaning": "linker-selected reference to _melee_message_buffer",
+          "mz_relocation": false,
+          "public_offset": 1634,
+          "target_name": "_melee_message_buffer"
+        },
+        {
+          "executable_value_le": 465310922,
+          "meaning": "linker-selected reference to _append_melee_message",
+          "mz_relocation": true,
+          "public_offset": 1638,
+          "target_name": "_append_melee_message"
+        },
+        {
+          "executable_value_le": 721,
+          "meaning": "linker-selected intra-module data offset",
+          "mz_relocation": false,
+          "public_offset": 1649
+        },
+        {
+          "executable_value_le": 20239,
+          "meaning": "linker-selected reference to _melee_message_buffer",
+          "mz_relocation": true,
+          "public_offset": 1653,
+          "target_name": "_melee_message_buffer"
+        },
+        {
+          "executable_value_le": 6,
+          "meaning": "linker-selected reference to _melee_message_buffer",
+          "mz_relocation": false,
+          "public_offset": 1657,
+          "target_name": "_melee_message_buffer"
+        },
+        {
+          "executable_value_le": 465310922,
+          "meaning": "linker-selected reference to _append_melee_message",
+          "mz_relocation": true,
+          "public_offset": 1661,
+          "target_name": "_append_melee_message"
+        },
+        {
+          "executable_value_le": 729,
+          "meaning": "linker-selected intra-module data offset",
+          "mz_relocation": false,
+          "public_offset": 1670
+        },
+        {
+          "executable_value_le": 20239,
+          "meaning": "linker-selected reference to _melee_message_buffer",
+          "mz_relocation": true,
+          "public_offset": 1674,
+          "target_name": "_melee_message_buffer"
+        },
+        {
+          "executable_value_le": 6,
+          "meaning": "linker-selected reference to _melee_message_buffer",
+          "mz_relocation": false,
+          "public_offset": 1678,
+          "target_name": "_melee_message_buffer"
+        },
+        {
+          "executable_value_le": 465310922,
+          "meaning": "linker-selected reference to _append_melee_message",
+          "mz_relocation": true,
+          "public_offset": 1682,
+          "target_name": "_append_melee_message"
+        },
+        {
+          "executable_value_le": 733,
+          "meaning": "linker-selected intra-module data offset",
+          "mz_relocation": false,
+          "public_offset": 1693
+        },
+        {
+          "executable_value_le": 20239,
+          "meaning": "linker-selected reference to _melee_message_buffer",
+          "mz_relocation": true,
+          "public_offset": 1697,
+          "target_name": "_melee_message_buffer"
+        },
+        {
+          "executable_value_le": 6,
+          "meaning": "linker-selected reference to _melee_message_buffer",
+          "mz_relocation": false,
+          "public_offset": 1701,
+          "target_name": "_melee_message_buffer"
+        },
+        {
+          "executable_value_le": 465310872,
+          "meaning": "linker-selected reference to _copy_melee_message",
+          "mz_relocation": true,
+          "public_offset": 1705,
+          "target_name": "_copy_melee_message"
+        },
+        {
+          "executable_value_le": 8,
+          "meaning": "linker-selected intra-module data offset",
+          "mz_relocation": false,
+          "public_offset": 1727
+        },
+        {
+          "executable_value_le": 6,
+          "meaning": "linker-selected intra-module data offset",
+          "mz_relocation": false,
+          "public_offset": 1731
+        },
+        {
+          "executable_value_le": 20239,
+          "meaning": "linker-selected reference to _melee_message_buffer",
+          "mz_relocation": true,
+          "public_offset": 1734,
+          "target_name": "_melee_message_buffer"
+        },
+        {
+          "executable_value_le": 6,
+          "meaning": "linker-selected reference to _melee_message_buffer",
+          "mz_relocation": false,
+          "public_offset": 1738,
+          "target_name": "_melee_message_buffer"
+        },
+        {
+          "executable_value_le": 465310922,
+          "meaning": "linker-selected reference to _append_melee_message",
+          "mz_relocation": true,
+          "public_offset": 1742,
+          "target_name": "_append_melee_message"
+        },
+        {
+          "executable_value_le": 28,
+          "meaning": "linker-selected intra-module data offset",
+          "mz_relocation": false,
+          "public_offset": 1753
+        },
+        {
+          "executable_value_le": 26,
+          "meaning": "linker-selected intra-module data offset",
+          "mz_relocation": false,
+          "public_offset": 1757
+        },
+        {
+          "executable_value_le": 20239,
+          "meaning": "linker-selected reference to _melee_message_buffer",
+          "mz_relocation": true,
+          "public_offset": 1760,
+          "target_name": "_melee_message_buffer"
+        },
+        {
+          "executable_value_le": 6,
+          "meaning": "linker-selected reference to _melee_message_buffer",
+          "mz_relocation": false,
+          "public_offset": 1764,
+          "target_name": "_melee_message_buffer"
+        },
+        {
+          "executable_value_le": 465310922,
+          "meaning": "linker-selected reference to _append_melee_message",
+          "mz_relocation": true,
+          "public_offset": 1768,
+          "target_name": "_append_melee_message"
+        },
+        {
+          "executable_value_le": 16471,
+          "meaning": "linker-selected reference to _melee_shared",
+          "mz_relocation": true,
+          "public_offset": 1776,
+          "target_name": "_melee_shared"
+        },
+        {
+          "executable_value_le": 325,
+          "meaning": "linker-selected reference to _melee_shared",
+          "mz_relocation": false,
+          "public_offset": 1783,
+          "target_name": "_melee_shared"
+        },
+        {
+          "executable_value_le": 323,
+          "meaning": "linker-selected reference to _melee_shared",
+          "mz_relocation": false,
+          "public_offset": 1787,
+          "target_name": "_melee_shared"
+        },
+        {
+          "executable_value_le": 16471,
+          "meaning": "linker-selected reference to _melee_shared",
+          "mz_relocation": true,
+          "public_offset": 1817,
+          "target_name": "_melee_shared"
+        },
+        {
+          "executable_value_le": 323,
+          "meaning": "linker-selected reference to _melee_shared",
+          "mz_relocation": false,
+          "public_offset": 1824,
+          "target_name": "_melee_shared"
+        },
+        {
+          "executable_value_le": 16471,
+          "meaning": "linker-selected reference to _melee_shared",
+          "mz_relocation": true,
+          "public_offset": 1834,
+          "target_name": "_melee_shared"
+        },
+        {
+          "executable_value_le": 323,
+          "meaning": "linker-selected reference to _melee_shared",
+          "mz_relocation": false,
+          "public_offset": 1841,
+          "target_name": "_melee_shared"
+        },
+        {
+          "executable_value_le": 69013153,
+          "meaning": "linker-selected reference to _melee_line_of_sight",
+          "mz_relocation": true,
+          "public_offset": 1851,
+          "target_name": "_melee_line_of_sight"
+        },
+        {
+          "executable_value_le": 20239,
+          "meaning": "linker-selected reference to _melee_message_buffer",
+          "mz_relocation": true,
+          "public_offset": 1863,
+          "target_name": "_melee_message_buffer"
+        },
+        {
+          "executable_value_le": 6,
+          "meaning": "linker-selected reference to _melee_message_buffer",
+          "mz_relocation": false,
+          "public_offset": 1867,
+          "target_name": "_melee_message_buffer"
+        },
+        {
+          "executable_value_le": 122553099,
+          "meaning": "linker-selected reference to _display_melee_message",
+          "mz_relocation": true,
+          "public_offset": 1871,
+          "target_name": "_display_melee_message"
+        },
+        {
+          "executable_value_le": 16471,
+          "meaning": "linker-selected reference to _melee_shared",
+          "mz_relocation": true,
+          "public_offset": 1878,
+          "target_name": "_melee_shared"
+        },
+        {
+          "executable_value_le": 325,
+          "meaning": "linker-selected reference to _melee_shared",
+          "mz_relocation": false,
+          "public_offset": 1885,
+          "target_name": "_melee_shared"
+        },
+        {
+          "executable_value_le": 323,
+          "meaning": "linker-selected reference to _melee_shared",
+          "mz_relocation": false,
+          "public_offset": 1889,
+          "target_name": "_melee_shared"
+        },
+        {
+          "executable_value_le": 501743705,
+          "meaning": "linker-selected reference to _melee_hit_reaction",
+          "mz_relocation": true,
+          "public_offset": 1908,
+          "target_name": "_melee_hit_reaction"
+        },
+        {
+          "executable_value_le": 122553715,
+          "meaning": "linker-selected reference to _random_melee_value",
+          "mz_relocation": true,
+          "public_offset": 1934,
+          "target_name": "_random_melee_value"
+        },
+        {
+          "executable_value_le": 741,
+          "meaning": "linker-selected intra-module data offset",
+          "mz_relocation": false,
+          "public_offset": 1946
+        },
+        {
+          "executable_value_le": 122553099,
+          "meaning": "linker-selected reference to _display_melee_message",
+          "mz_relocation": true,
+          "public_offset": 1950,
+          "target_name": "_display_melee_message"
+        },
+        {
+          "executable_value_le": 501744124,
+          "meaning": "linker-selected reference to _melee_area_burst",
+          "mz_relocation": true,
+          "public_offset": 1963,
+          "target_name": "_melee_area_burst"
+        },
+        {
+          "executable_value_le": 256383563,
+          "meaning": "linker-selected reference to _destroy_melee_actor",
+          "mz_relocation": true,
+          "public_offset": 1990,
+          "target_name": "_destroy_melee_actor"
+        },
+        {
+          "executable_value_le": 69019208,
+          "meaning": "linker-selected reference to _find_melee_primary",
+          "mz_relocation": true,
+          "public_offset": 2022,
+          "target_name": "_find_melee_primary"
+        },
+        {
+          "executable_value_le": 69020194,
+          "meaning": "linker-selected reference to _expire_melee_effect",
+          "mz_relocation": true,
+          "public_offset": 2050,
+          "target_name": "_expire_melee_effect"
+        },
+        {
+          "executable_value_le": 16471,
+          "meaning": "linker-selected reference to _melee_shared",
+          "mz_relocation": true,
+          "public_offset": 2058,
+          "target_name": "_melee_shared"
+        },
+        {
+          "executable_value_le": 325,
+          "meaning": "linker-selected reference to _melee_shared",
+          "mz_relocation": false,
+          "public_offset": 2065,
+          "target_name": "_melee_shared"
+        },
+        {
+          "executable_value_le": 323,
+          "meaning": "linker-selected reference to _melee_shared",
+          "mz_relocation": false,
+          "public_offset": 2069,
+          "target_name": "_melee_shared"
+        },
+        {
+          "executable_value_le": 16471,
+          "meaning": "linker-selected reference to _melee_shared",
+          "mz_relocation": true,
+          "public_offset": 2122,
+          "target_name": "_melee_shared"
+        },
+        {
+          "executable_value_le": 323,
+          "meaning": "linker-selected reference to _melee_shared",
+          "mz_relocation": false,
+          "public_offset": 2129,
+          "target_name": "_melee_shared"
+        },
+        {
+          "executable_value_le": 16471,
+          "meaning": "linker-selected reference to _melee_shared",
+          "mz_relocation": true,
+          "public_offset": 2139,
+          "target_name": "_melee_shared"
+        },
+        {
+          "executable_value_le": 323,
+          "meaning": "linker-selected reference to _melee_shared",
+          "mz_relocation": false,
+          "public_offset": 2146,
+          "target_name": "_melee_shared"
+        },
+        {
+          "executable_value_le": 69013153,
+          "meaning": "linker-selected reference to _melee_line_of_sight",
+          "mz_relocation": true,
+          "public_offset": 2156,
+          "target_name": "_melee_line_of_sight"
+        },
+        {
+          "executable_value_le": 765,
+          "meaning": "linker-selected intra-module data offset",
+          "mz_relocation": false,
+          "public_offset": 2179
+        },
+        {
+          "executable_value_le": 122553099,
+          "meaning": "linker-selected reference to _display_melee_message",
+          "mz_relocation": true,
+          "public_offset": 2183,
+          "target_name": "_display_melee_message"
+        },
+        {
+          "executable_value_le": 16471,
+          "meaning": "linker-selected reference to _melee_shared",
+          "mz_relocation": true,
+          "public_offset": 2221,
+          "target_name": "_melee_shared"
+        },
+        {
+          "executable_value_le": 323,
+          "meaning": "linker-selected reference to _melee_shared",
+          "mz_relocation": false,
+          "public_offset": 2228,
+          "target_name": "_melee_shared"
+        },
+        {
+          "executable_value_le": 16471,
+          "meaning": "linker-selected reference to _melee_shared",
+          "mz_relocation": true,
+          "public_offset": 2238,
+          "target_name": "_melee_shared"
+        },
+        {
+          "executable_value_le": 323,
+          "meaning": "linker-selected reference to _melee_shared",
+          "mz_relocation": false,
+          "public_offset": 2245,
+          "target_name": "_melee_shared"
+        },
+        {
+          "executable_value_le": 69013153,
+          "meaning": "linker-selected reference to _melee_line_of_sight",
+          "mz_relocation": true,
+          "public_offset": 2255,
+          "target_name": "_melee_line_of_sight"
+        },
+        {
+          "executable_value_le": 795,
+          "meaning": "linker-selected intra-module data offset",
+          "mz_relocation": false,
+          "public_offset": 2268
+        },
+        {
+          "executable_value_le": 122553099,
+          "meaning": "linker-selected reference to _display_melee_message",
+          "mz_relocation": true,
+          "public_offset": 2272,
+          "target_name": "_display_melee_message"
+        },
+        {
+          "executable_value_le": 793854457,
+          "meaning": "linker-selected reference to _set_melee_actor_state",
+          "mz_relocation": true,
+          "public_offset": 2289,
+          "target_name": "_set_melee_actor_state"
+        }
+      ],
+      "image_offset": 214675,
+      "public": "_melee_apply_hit_damage"
+    }
+  ],
+  "schema": 1,
+  "source": "melee.c"
+}

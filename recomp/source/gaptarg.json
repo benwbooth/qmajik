@@ -1,0 +1,26 @@
+{
+  "schema": 1,
+  "source": "gaptarg.c",
+  "executable": "../../original/game/qmajik/MAJIK.EXE",
+  "compiler_flags": ["-mh", "-O", "-Z"],
+  "assembly_rewrites": [],
+  "functions": [
+    {
+      "public": "_dispatch_unnamed_encoded_target",
+      "image_offset": 91868,
+      "expected_fixups": [
+        {"public_offset": 8, "executable_value_le": 18964, "mz_relocation": true, "meaning": "module data-segment base"},
+        {"public_offset": 28, "executable_value_le": 16471, "mz_relocation": true, "target_name": "_target_map_cells", "meaning": "target-map segment"},
+        {"public_offset": 35, "executable_value_le": 264, "mz_relocation": false, "target_name": "_target_map_cells", "meaning": "target-map offset"},
+        {"public_offset": 74, "executable_value_le": 16556, "mz_relocation": true, "target_name": "_target_actor_table", "meaning": "target-actor table segment"},
+        {"public_offset": 81, "executable_value_le": 14, "mz_relocation": false, "target_name": "_target_actor_table", "meaning": "target-actor table offset"},
+        {"public_offset": 113, "executable_value_le": 388054226, "mz_relocation": true, "target_name": "_resolve_item_impact", "meaning": "far item-impact call"},
+        {"public_offset": 138, "executable_value_le": 16471, "mz_relocation": true, "target_name": "_target_map_cells", "meaning": "target-map segment"},
+        {"public_offset": 145, "executable_value_le": 264, "mz_relocation": false, "target_name": "_target_map_cells", "meaning": "target-map offset"},
+        {"public_offset": 183, "executable_value_le": 16556, "mz_relocation": true, "target_name": "_target_object_table", "meaning": "target-object table segment"},
+        {"public_offset": 190, "executable_value_le": 10, "mz_relocation": false, "target_name": "_target_object_table", "meaning": "target-object table offset"},
+        {"public_offset": 222, "executable_value_le": 388055377, "mz_relocation": true, "target_name": "_apply_mode_four_action", "meaning": "far mode-four action call"}
+      ]
+    }
+  ]
+}

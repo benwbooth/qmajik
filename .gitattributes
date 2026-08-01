@@ -1,0 +1,6 @@
+/recomp/source/*.c text eol=crlf
+/recomp/source/*.h text eol=crlf
+/recomp/recovered/data/*.C text eol=crlf
+/recomp/probes/*.c text eol=crlf
+/recomp/candidates/*.c text eol=crlf
+/recomp/drafts/** -whitespace

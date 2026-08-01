@@ -1,0 +1,29 @@
+{
+  "schema": 1,
+  "source": "gapdec.c",
+  "executable": "../../original/game/qmajik/MAJIK.EXE",
+  "compiler_flags": ["-mh", "-O", "-Z"],
+  "assembly_rewrites": [],
+  "functions": [
+    {
+      "public": "_halve_unnamed_object_amount",
+      "image_offset": 183958,
+      "expected_fixups": [
+        {"public_offset": 5, "executable_value_le": 20644, "mz_relocation": true, "meaning": "module data-segment base"},
+        {"public_offset": 71, "executable_value_le": 69020901, "mz_relocation": true, "target_name": "_detach_and_free_object_run", "meaning": "exhausted object-run cleanup"}
+      ]
+    },
+    {
+      "public": "_halve_unnamed_actor_amount",
+      "image_offset": 184046,
+      "expected_fixups": [
+        {"public_offset": 8, "executable_value_le": 20644, "mz_relocation": true, "meaning": "module data-segment base"},
+        {"public_offset": 73, "executable_value_le": 69020194, "mz_relocation": true, "target_name": "_remove_actor_effect_chain", "meaning": "exhausted actor-effect cleanup"},
+        {"public_offset": 89, "executable_value_le": 16471, "mz_relocation": true, "target_name": "_link_head", "meaning": "related-link head segment"},
+        {"public_offset": 93, "executable_value_le": 305, "mz_relocation": false, "target_name": "_link_head", "meaning": "related-link head offset"},
+        {"public_offset": 97, "executable_value_le": 69019756, "mz_relocation": true, "target_name": "_unlink_wide_link", "meaning": "related-link unlink helper"},
+        {"public_offset": 111, "executable_value_le": 863964412, "mz_relocation": true, "target_name": "_find_and_unlink_unnamed_node", "meaning": "related-link lookup"}
+      ]
+    }
+  ]
+}

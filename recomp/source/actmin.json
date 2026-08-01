@@ -1,0 +1,53 @@
+{
+  "assembly_rewrites": [],
+  "compiler_flags": [
+    "-mh",
+    "-O",
+    "-Z"
+  ],
+  "executable": "../../original/game/qmajik/MAJIK.EXE",
+  "functions": [
+    {
+      "expected_fixups": [
+        {
+          "executable_value_le": 20644,
+          "meaning": "module data-segment base",
+          "mz_relocation": true,
+          "public_offset": 6
+        },
+        {
+          "executable_value_le": 735453846,
+          "meaning": "linker-selected reference to _evaluate_target",
+          "mz_relocation": true,
+          "public_offset": 37,
+          "target_name": "_evaluate_target"
+        },
+        {
+          "executable_value_le": 16471,
+          "meaning": "linker-selected reference to _current_actor_record",
+          "mz_relocation": true,
+          "public_offset": 47,
+          "target_name": "_current_actor_record"
+        },
+        {
+          "executable_value_le": 325,
+          "meaning": "linker-selected reference to _current_actor_record",
+          "mz_relocation": false,
+          "public_offset": 54,
+          "target_name": "_current_actor_record"
+        },
+        {
+          "executable_value_le": 323,
+          "meaning": "linker-selected reference to _current_actor_record",
+          "mz_relocation": false,
+          "public_offset": 58,
+          "target_name": "_current_actor_record"
+        }
+      ],
+      "image_offset": 188311,
+      "public": "_actor_minimum_value"
+    }
+  ],
+  "schema": 1,
+  "source": "actmin.c"
+}

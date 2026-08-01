@@ -1,0 +1,30 @@
+{
+  "schema": 1,
+  "source": "spawn.c",
+  "executable": "../../original/game/qmajik/MAJIK.EXE",
+  "compiler_flags": ["-mh", "-O", "-Z"],
+  "assembly_rewrites": [],
+  "functions": [
+    {
+      "public": "_create_level_effects",
+      "image_offset": 240779,
+      "expected_fixups": [
+        {"public_offset": 8, "executable_value_le": null, "mz_relocation": true, "meaning": "game data-segment base"},
+        {"public_offset": 13, "executable_value_le": 16471, "mz_relocation": true, "target_name": "_effect_head", "meaning": "effect-list head segment"},
+        {"public_offset": 20, "executable_value_le": 305, "mz_relocation": false, "target_name": "_effect_head", "meaning": "effect-list head offset"},
+        {"public_offset": 69, "executable_value_le": 16471, "mz_relocation": true, "target_name": "_current_level", "meaning": "level segment for first effect position"},
+        {"public_offset": 75, "executable_value_le": 288, "mz_relocation": false, "target_name": "_current_level", "meaning": "level offset for first effect position"},
+        {"public_offset": 97, "executable_value_le": 16471, "mz_relocation": true, "target_name": "_current_level", "meaning": "level segment for repeated first position"},
+        {"public_offset": 103, "executable_value_le": 288, "mz_relocation": false, "target_name": "_current_level", "meaning": "level offset for repeated first position"},
+        {"public_offset": 117, "executable_value_le": 69019358, "mz_relocation": true, "target_name": "_create_effect_record", "meaning": "first far effect-creation call"},
+        {"public_offset": 125, "executable_value_le": 16471, "mz_relocation": true, "target_name": "_current_level", "meaning": "level segment for threshold"},
+        {"public_offset": 132, "executable_value_le": 288, "mz_relocation": false, "target_name": "_current_level", "meaning": "level offset for threshold"},
+        {"public_offset": 145, "executable_value_le": 16471, "mz_relocation": true, "target_name": "_current_level", "meaning": "level segment for second effect position"},
+        {"public_offset": 151, "executable_value_le": 288, "mz_relocation": false, "target_name": "_current_level", "meaning": "level offset for second effect position"},
+        {"public_offset": 173, "executable_value_le": 16471, "mz_relocation": true, "target_name": "_current_level", "meaning": "level segment for repeated second position"},
+        {"public_offset": 179, "executable_value_le": 288, "mz_relocation": false, "target_name": "_current_level", "meaning": "level offset for repeated second position"},
+        {"public_offset": 193, "executable_value_le": 69019358, "mz_relocation": true, "target_name": "_create_effect_record", "meaning": "second far effect-creation call"}
+      ]
+    }
+  ]
+}

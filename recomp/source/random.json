@@ -1,0 +1,51 @@
+{
+  "schema": 1,
+  "source": "random.c",
+  "executable": "../../original/game/qmajik/MAJIK.EXE",
+  "compiler_flags": [
+    "-mh",
+    "-O",
+    "-Z"
+  ],
+  "assembly_rewrites": [],
+  "functions": [
+    {
+      "public": "_random_below",
+      "image_offset": 31315,
+      "expected_fixups": [
+        {
+          "public_offset": 8,
+          "executable_value_le": null,
+          "mz_relocation": true,
+          "meaning": "game data-segment base loaded by the huge-model prologue"
+        },
+        {
+          "public_offset": 24,
+          "executable_value_le": 1056899102,
+          "mz_relocation": true,
+          "target_name": "_random_word",
+          "meaning": "far call to the raw random-word generator"
+        },
+        {
+          "public_offset": 48,
+          "executable_value_le": 16669,
+          "mz_relocation": true,
+          "target_name": "LMOD@",
+          "meaning": "Turbo C signed-long remainder helper"
+        }
+      ]
+    },
+    {
+      "public": "_random_centered",
+      "image_offset": 31373,
+      "expected_fixups": [
+        {
+          "public_offset": 5,
+          "executable_value_le": null,
+          "mz_relocation": true,
+          "meaning": "game data-segment base loaded by the huge-model prologue"
+        }
+      ]
+    }
+  ]
+}

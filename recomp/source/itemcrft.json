@@ -1,0 +1,585 @@
+{
+  "assembly_rewrites": [],
+  "compiler_flags": [
+    "-mh",
+    "-O",
+    "-Z"
+  ],
+  "executable": "../../original/game/qmajik/MAJIK.EXE",
+  "functions": [
+    {
+      "expected_fixups": [
+        {
+          "executable_value_le": 20697,
+          "meaning": "module data-segment base",
+          "mz_relocation": true,
+          "public_offset": 10
+        },
+        {
+          "executable_value_le": 122552327,
+          "meaning": "linker-selected reference to _reset_craft_menu",
+          "mz_relocation": true,
+          "public_offset": 41,
+          "target_name": "_reset_craft_menu"
+        },
+        {
+          "executable_value_le": 310050934,
+          "meaning": "linker-selected reference to _prepare_item_transfer",
+          "mz_relocation": true,
+          "public_offset": 46,
+          "target_name": "_prepare_item_transfer"
+        },
+        {
+          "executable_value_le": 16558,
+          "meaning": "linker-selected reference to _craft_definition_groups",
+          "mz_relocation": true,
+          "public_offset": 86,
+          "target_name": "_craft_definition_groups"
+        },
+        {
+          "executable_value_le": 16775,
+          "meaning": "linker-selected reference to _craft_definition_groups",
+          "mz_relocation": false,
+          "public_offset": 93,
+          "target_name": "_craft_definition_groups"
+        },
+        {
+          "executable_value_le": 12826,
+          "meaning": "linker-selected reference to _craft_tool_marker",
+          "mz_relocation": false,
+          "public_offset": 124,
+          "target_name": "_craft_tool_marker"
+        },
+        {
+          "executable_value_le": 16558,
+          "meaning": "linker-selected reference to _craft_tool_marker",
+          "mz_relocation": true,
+          "public_offset": 127,
+          "target_name": "_craft_tool_marker"
+        },
+        {
+          "executable_value_le": 310051019,
+          "meaning": "linker-selected reference to _prepare_transfer_item",
+          "mz_relocation": true,
+          "public_offset": 148,
+          "target_name": "_prepare_transfer_item"
+        },
+        {
+          "executable_value_le": 16558,
+          "meaning": "linker-selected reference to _craft_definition_groups",
+          "mz_relocation": true,
+          "public_offset": 201,
+          "target_name": "_craft_definition_groups"
+        },
+        {
+          "executable_value_le": 16775,
+          "meaning": "linker-selected reference to _craft_definition_groups",
+          "mz_relocation": false,
+          "public_offset": 208,
+          "target_name": "_craft_definition_groups"
+        },
+        {
+          "executable_value_le": 12826,
+          "meaning": "linker-selected reference to _craft_tool_marker",
+          "mz_relocation": false,
+          "public_offset": 239,
+          "target_name": "_craft_tool_marker"
+        },
+        {
+          "executable_value_le": 16558,
+          "meaning": "linker-selected reference to _craft_tool_marker",
+          "mz_relocation": true,
+          "public_offset": 242,
+          "target_name": "_craft_tool_marker"
+        },
+        {
+          "executable_value_le": 310051019,
+          "meaning": "linker-selected reference to _prepare_transfer_item",
+          "mz_relocation": true,
+          "public_offset": 263,
+          "target_name": "_prepare_transfer_item"
+        },
+        {
+          "executable_value_le": 18964,
+          "meaning": "linker-selected reference to _craft_menu_count",
+          "mz_relocation": true,
+          "public_offset": 280,
+          "target_name": "_craft_menu_count"
+        },
+        {
+          "executable_value_le": 3780,
+          "meaning": "linker-selected reference to _craft_menu_count",
+          "mz_relocation": false,
+          "public_offset": 287,
+          "target_name": "_craft_menu_count"
+        },
+        {
+          "executable_value_le": 694,
+          "meaning": "linker-selected intra-module data offset",
+          "mz_relocation": false,
+          "public_offset": 294
+        },
+        {
+          "executable_value_le": 122553099,
+          "meaning": "linker-selected reference to _craft_diagnostic",
+          "mz_relocation": true,
+          "public_offset": 298,
+          "target_name": "_craft_diagnostic"
+        },
+        {
+          "executable_value_le": 18964,
+          "meaning": "linker-selected reference to _craft_menu_count",
+          "mz_relocation": true,
+          "public_offset": 308,
+          "target_name": "_craft_menu_count"
+        },
+        {
+          "executable_value_le": 3780,
+          "meaning": "linker-selected reference to _craft_menu_count",
+          "mz_relocation": false,
+          "public_offset": 315,
+          "target_name": "_craft_menu_count"
+        },
+        {
+          "executable_value_le": 710,
+          "meaning": "linker-selected intra-module data offset",
+          "mz_relocation": false,
+          "public_offset": 326
+        },
+        {
+          "executable_value_le": 310051923,
+          "meaning": "linker-selected reference to _select_menu_list_record",
+          "mz_relocation": true,
+          "public_offset": 330,
+          "target_name": "_select_menu_list_record"
+        },
+        {
+          "executable_value_le": 722,
+          "meaning": "linker-selected intra-module data offset",
+          "mz_relocation": false,
+          "public_offset": 353
+        },
+        {
+          "executable_value_le": 122553099,
+          "meaning": "linker-selected reference to _craft_diagnostic",
+          "mz_relocation": true,
+          "public_offset": 357,
+          "target_name": "_craft_diagnostic"
+        },
+        {
+          "executable_value_le": 730,
+          "meaning": "linker-selected intra-module data offset",
+          "mz_relocation": false,
+          "public_offset": 379
+        },
+        {
+          "executable_value_le": 122553099,
+          "meaning": "linker-selected reference to _craft_diagnostic",
+          "mz_relocation": true,
+          "public_offset": 383,
+          "target_name": "_craft_diagnostic"
+        },
+        {
+          "executable_value_le": 310050934,
+          "meaning": "linker-selected reference to _prepare_item_transfer",
+          "mz_relocation": true,
+          "public_offset": 415,
+          "target_name": "_prepare_item_transfer"
+        },
+        {
+          "executable_value_le": 388038669,
+          "meaning": "linker-selected reference to _get_craft_actor",
+          "mz_relocation": true,
+          "public_offset": 426,
+          "target_name": "_get_craft_actor"
+        },
+        {
+          "executable_value_le": 18964,
+          "meaning": "linker-selected reference to _craft_menu_count",
+          "mz_relocation": true,
+          "public_offset": 439,
+          "target_name": "_craft_menu_count"
+        },
+        {
+          "executable_value_le": 3780,
+          "meaning": "linker-selected reference to _craft_menu_count",
+          "mz_relocation": false,
+          "public_offset": 446,
+          "target_name": "_craft_menu_count"
+        },
+        {
+          "executable_value_le": 760,
+          "meaning": "linker-selected intra-module data offset",
+          "mz_relocation": false,
+          "public_offset": 453
+        },
+        {
+          "executable_value_le": 122553099,
+          "meaning": "linker-selected reference to _craft_diagnostic",
+          "mz_relocation": true,
+          "public_offset": 457,
+          "target_name": "_craft_diagnostic"
+        },
+        {
+          "executable_value_le": 18964,
+          "meaning": "linker-selected reference to _craft_menu_count",
+          "mz_relocation": true,
+          "public_offset": 467,
+          "target_name": "_craft_menu_count"
+        },
+        {
+          "executable_value_le": 3780,
+          "meaning": "linker-selected reference to _craft_menu_count",
+          "mz_relocation": false,
+          "public_offset": 474,
+          "target_name": "_craft_menu_count"
+        },
+        {
+          "executable_value_le": 781,
+          "meaning": "linker-selected intra-module data offset",
+          "mz_relocation": false,
+          "public_offset": 484
+        },
+        {
+          "executable_value_le": 310051923,
+          "meaning": "linker-selected reference to _select_craft_actor",
+          "mz_relocation": true,
+          "public_offset": 488,
+          "target_name": "_select_craft_actor"
+        },
+        {
+          "executable_value_le": 310050934,
+          "meaning": "linker-selected reference to _prepare_item_transfer",
+          "mz_relocation": true,
+          "public_offset": 510,
+          "target_name": "_prepare_item_transfer"
+        },
+        {
+          "executable_value_le": 388038873,
+          "meaning": "linker-selected reference to _get_craft_owner",
+          "mz_relocation": true,
+          "public_offset": 521,
+          "target_name": "_get_craft_owner"
+        },
+        {
+          "executable_value_le": 18964,
+          "meaning": "linker-selected reference to _craft_menu_count",
+          "mz_relocation": true,
+          "public_offset": 534,
+          "target_name": "_craft_menu_count"
+        },
+        {
+          "executable_value_le": 3780,
+          "meaning": "linker-selected reference to _craft_menu_count",
+          "mz_relocation": false,
+          "public_offset": 541,
+          "target_name": "_craft_menu_count"
+        },
+        {
+          "executable_value_le": 798,
+          "meaning": "linker-selected intra-module data offset",
+          "mz_relocation": false,
+          "public_offset": 548
+        },
+        {
+          "executable_value_le": 122553099,
+          "meaning": "linker-selected reference to _craft_diagnostic",
+          "mz_relocation": true,
+          "public_offset": 552,
+          "target_name": "_craft_diagnostic"
+        },
+        {
+          "executable_value_le": 18964,
+          "meaning": "linker-selected reference to _craft_menu_count",
+          "mz_relocation": true,
+          "public_offset": 561,
+          "target_name": "_craft_menu_count"
+        },
+        {
+          "executable_value_le": 3780,
+          "meaning": "linker-selected reference to _craft_menu_count",
+          "mz_relocation": false,
+          "public_offset": 568,
+          "target_name": "_craft_menu_count"
+        },
+        {
+          "executable_value_le": 821,
+          "meaning": "linker-selected intra-module data offset",
+          "mz_relocation": false,
+          "public_offset": 578
+        },
+        {
+          "executable_value_le": 310051923,
+          "meaning": "linker-selected reference to _select_craft_actor",
+          "mz_relocation": true,
+          "public_offset": 582,
+          "target_name": "_select_craft_actor"
+        },
+        {
+          "executable_value_le": 793,
+          "meaning": "linker-selected intra-module data offset",
+          "mz_relocation": false,
+          "public_offset": 605
+        },
+        {
+          "executable_value_le": 122553099,
+          "meaning": "linker-selected reference to _craft_diagnostic",
+          "mz_relocation": true,
+          "public_offset": 609,
+          "target_name": "_craft_diagnostic"
+        },
+        {
+          "executable_value_le": 793846743,
+          "meaning": "linker-selected reference to _finish_craft_tool",
+          "mz_relocation": true,
+          "public_offset": 626,
+          "target_name": "_finish_craft_tool"
+        },
+        {
+          "executable_value_le": 310050934,
+          "meaning": "linker-selected reference to _prepare_item_transfer",
+          "mz_relocation": true,
+          "public_offset": 639,
+          "target_name": "_prepare_item_transfer"
+        },
+        {
+          "executable_value_le": 6,
+          "meaning": "linker-selected intra-module data offset",
+          "mz_relocation": false,
+          "public_offset": 681
+        },
+        {
+          "executable_value_le": 310051019,
+          "meaning": "linker-selected reference to _prepare_transfer_item",
+          "mz_relocation": true,
+          "public_offset": 697,
+          "target_name": "_prepare_transfer_item"
+        },
+        {
+          "executable_value_le": 833,
+          "meaning": "linker-selected intra-module data offset",
+          "mz_relocation": false,
+          "public_offset": 751
+        },
+        {
+          "executable_value_le": 310052975,
+          "meaning": "linker-selected reference to _select_actor_from_menu",
+          "mz_relocation": true,
+          "public_offset": 755,
+          "target_name": "_select_actor_from_menu"
+        },
+        {
+          "executable_value_le": 793,
+          "meaning": "linker-selected intra-module data offset",
+          "mz_relocation": false,
+          "public_offset": 774
+        },
+        {
+          "executable_value_le": 122553099,
+          "meaning": "linker-selected reference to _craft_diagnostic",
+          "mz_relocation": true,
+          "public_offset": 778,
+          "target_name": "_craft_diagnostic"
+        },
+        {
+          "executable_value_le": 122553715,
+          "meaning": "linker-selected reference to _craft_random",
+          "mz_relocation": true,
+          "public_offset": 798,
+          "target_name": "_craft_random"
+        },
+        {
+          "executable_value_le": 863962814,
+          "meaning": "linker-selected reference to _destroy_craft_item",
+          "mz_relocation": true,
+          "public_offset": 906,
+          "target_name": "_destroy_craft_item"
+        },
+        {
+          "executable_value_le": 908399177,
+          "meaning": "linker-selected reference to _refresh_craft_status",
+          "mz_relocation": true,
+          "public_offset": 917,
+          "target_name": "_refresh_craft_status"
+        },
+        {
+          "executable_value_le": 846,
+          "meaning": "linker-selected intra-module data offset",
+          "mz_relocation": false,
+          "public_offset": 924
+        },
+        {
+          "executable_value_le": 122553099,
+          "meaning": "linker-selected reference to _craft_diagnostic",
+          "mz_relocation": true,
+          "public_offset": 928,
+          "target_name": "_craft_diagnostic"
+        },
+        {
+          "executable_value_le": 6,
+          "meaning": "linker-selected intra-module data offset",
+          "mz_relocation": false,
+          "public_offset": 969
+        },
+        {
+          "executable_value_le": 565379321,
+          "meaning": "linker-selected reference to _create_craft_attachment",
+          "mz_relocation": true,
+          "public_offset": 1005,
+          "target_name": "_create_craft_attachment"
+        },
+        {
+          "executable_value_le": 218177035,
+          "meaning": "linker-selected reference to _insert_craft_attachment",
+          "mz_relocation": true,
+          "public_offset": 1038,
+          "target_name": "_insert_craft_attachment"
+        },
+        {
+          "executable_value_le": 565379321,
+          "meaning": "linker-selected reference to _create_craft_attachment",
+          "mz_relocation": true,
+          "public_offset": 1066,
+          "target_name": "_create_craft_attachment"
+        },
+        {
+          "executable_value_le": 19621,
+          "meaning": "linker-selected reference to _craft_item_definitions",
+          "mz_relocation": true,
+          "public_offset": 1099,
+          "target_name": "_craft_item_definitions"
+        },
+        {
+          "executable_value_le": 13,
+          "meaning": "linker-selected reference to _craft_item_definitions",
+          "mz_relocation": false,
+          "public_offset": 1106,
+          "target_name": "_craft_item_definitions"
+        },
+        {
+          "executable_value_le": 565379321,
+          "meaning": "linker-selected reference to _create_craft_attachment",
+          "mz_relocation": true,
+          "public_offset": 1125,
+          "target_name": "_create_craft_attachment"
+        },
+        {
+          "executable_value_le": 218177035,
+          "meaning": "linker-selected reference to _insert_craft_attachment",
+          "mz_relocation": true,
+          "public_offset": 1159,
+          "target_name": "_insert_craft_attachment"
+        },
+        {
+          "executable_value_le": 881,
+          "meaning": "linker-selected intra-module data offset",
+          "mz_relocation": false,
+          "public_offset": 1177
+        },
+        {
+          "executable_value_le": 20239,
+          "meaning": "linker-selected intra-module data offset",
+          "mz_relocation": true,
+          "public_offset": 1181
+        },
+        {
+          "executable_value_le": 465310872,
+          "meaning": "linker-selected reference to _begin_craft_message",
+          "mz_relocation": true,
+          "public_offset": 1189,
+          "target_name": "_begin_craft_message"
+        },
+        {
+          "executable_value_le": 19621,
+          "meaning": "linker-selected reference to _craft_item_definitions",
+          "mz_relocation": true,
+          "public_offset": 1214,
+          "target_name": "_craft_item_definitions"
+        },
+        {
+          "executable_value_le": 7,
+          "meaning": "linker-selected reference to _craft_item_definitions",
+          "mz_relocation": false,
+          "public_offset": 1221,
+          "target_name": "_craft_item_definitions"
+        },
+        {
+          "executable_value_le": 5,
+          "meaning": "linker-selected reference to _craft_item_definitions",
+          "mz_relocation": false,
+          "public_offset": 1226,
+          "target_name": "_craft_item_definitions"
+        },
+        {
+          "executable_value_le": 20239,
+          "meaning": "linker-selected intra-module data offset",
+          "mz_relocation": true,
+          "public_offset": 1229
+        },
+        {
+          "executable_value_le": 465310922,
+          "meaning": "linker-selected reference to _append_craft_message",
+          "mz_relocation": true,
+          "public_offset": 1237,
+          "target_name": "_append_craft_message"
+        },
+        {
+          "executable_value_le": 888,
+          "meaning": "linker-selected intra-module data offset",
+          "mz_relocation": false,
+          "public_offset": 1246
+        },
+        {
+          "executable_value_le": 20239,
+          "meaning": "linker-selected intra-module data offset",
+          "mz_relocation": true,
+          "public_offset": 1250
+        },
+        {
+          "executable_value_le": 465310922,
+          "meaning": "linker-selected reference to _append_craft_message",
+          "mz_relocation": true,
+          "public_offset": 1258,
+          "target_name": "_append_craft_message"
+        },
+        {
+          "executable_value_le": 20239,
+          "meaning": "linker-selected intra-module data offset",
+          "mz_relocation": true,
+          "public_offset": 1266
+        },
+        {
+          "executable_value_le": 122553099,
+          "meaning": "linker-selected reference to _craft_diagnostic",
+          "mz_relocation": true,
+          "public_offset": 1274,
+          "target_name": "_craft_diagnostic"
+        },
+        {
+          "executable_value_le": 896,
+          "meaning": "linker-selected intra-module data offset",
+          "mz_relocation": false,
+          "public_offset": 1284
+        },
+        {
+          "executable_value_le": 122553099,
+          "meaning": "linker-selected reference to _craft_diagnostic",
+          "mz_relocation": true,
+          "public_offset": 1288,
+          "target_name": "_craft_diagnostic"
+        },
+        {
+          "executable_value_le": 793846743,
+          "meaning": "linker-selected reference to _finish_craft_tool",
+          "mz_relocation": true,
+          "public_offset": 1314,
+          "target_name": "_finish_craft_tool"
+        }
+      ],
+      "image_offset": 201652,
+      "public": "_craft_item_attachment"
+    }
+  ],
+  "schema": 1,
+  "source": "itemcrft.c"
+}

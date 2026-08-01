@@ -1,0 +1,55 @@
+{
+  "schema": 1,
+  "source": "screen.c",
+  "executable": "../../original/game/qmajik/MAJIK.EXE",
+  "compiler_flags": ["-mh", "-O", "-Z", "-k"],
+  "assembly_rewrites": [],
+  "functions": [
+    {
+      "public": "_clear_screen_entries",
+      "image_offset": 75814,
+      "expected_fixups": [
+        {"public_offset": 6, "executable_value_le": 18964, "mz_relocation": true, "meaning": "game data-segment base"},
+        {"public_offset": 22, "executable_value_le": 240, "mz_relocation": false, "meaning": "entry long-state high-word offset"},
+        {"public_offset": 28, "executable_value_le": 238, "mz_relocation": false, "meaning": "entry long-state low-word offset"},
+        {"public_offset": 34, "executable_value_le": 5081, "mz_relocation": false, "meaning": "module-local empty text offset"},
+        {"public_offset": 44, "executable_value_le": 178, "mz_relocation": false, "meaning": "screen-entry table offset"},
+        {"public_offset": 53, "executable_value_le": 465310872, "mz_relocation": true, "target_name": "_copy_text", "meaning": "far text-copy call"},
+        {"public_offset": 63, "executable_value_le": 3780, "mz_relocation": false, "meaning": "screen-entry count loop offset"},
+        {"public_offset": 69, "executable_value_le": 3778, "mz_relocation": false, "meaning": "screen-table state reset offset"},
+        {"public_offset": 75, "executable_value_le": 3780, "mz_relocation": false, "meaning": "screen-entry count reset offset"}
+      ]
+    },
+    {
+      "public": "_clear_screen_rows",
+      "image_offset": 76090,
+      "expected_fixups": [
+        {"public_offset": 7, "executable_value_le": 18964, "mz_relocation": true, "meaning": "game data-segment base"},
+        {"public_offset": 12, "executable_value_le": 20884, "mz_relocation": true, "target_name": "_display_mode", "meaning": "display-mode segment"},
+        {"public_offset": 19, "executable_value_le": 2417, "mz_relocation": false, "target_name": "_display_mode", "meaning": "display-mode offset"},
+        {"public_offset": 29, "executable_value_le": 3880, "mz_relocation": true, "target_name": "_select_screen_page", "meaning": "far page-selection call"},
+        {"public_offset": 35, "executable_value_le": 908398413, "mz_relocation": true, "target_name": "_finish_screen_page", "meaning": "far page-finish call"},
+        {"public_offset": 54, "executable_value_le": 16471, "mz_relocation": true, "target_name": "_screen_image", "meaning": "screen-image pointer segment base"},
+        {"public_offset": 61, "executable_value_le": 274, "mz_relocation": false, "target_name": "_screen_image", "meaning": "screen-image segment-word offset"},
+        {"public_offset": 66, "executable_value_le": 272, "mz_relocation": false, "target_name": "_screen_image", "meaning": "screen-image offset-word offset"},
+        {"public_offset": 69, "executable_value_le": 20884, "mz_relocation": true, "target_name": "_cell_height", "meaning": "cell-height segment"},
+        {"public_offset": 75, "executable_value_le": 2467, "mz_relocation": false, "target_name": "_cell_height", "meaning": "cell-height offset"},
+        {"public_offset": 84, "executable_value_le": 20884, "mz_relocation": true, "target_name": "_cell_width", "meaning": "cell-width segment"},
+        {"public_offset": 91, "executable_value_le": 2443, "mz_relocation": false, "target_name": "_cell_width", "meaning": "cell-width offset"},
+        {"public_offset": 95, "executable_value_le": 5820, "mz_relocation": true, "target_name": "_draw_screen_image", "meaning": "far screen-image draw call"}
+      ]
+    },
+    {
+      "public": "_process_all_stages",
+      "image_offset": 231242,
+      "expected_fixups": [
+        {"public_offset": 5, "executable_value_le": 21098, "mz_relocation": true, "meaning": "game data-segment base"},
+        {"public_offset": 16, "executable_value_le": 947126595, "mz_relocation": true, "target_name": "_process_stage_one", "meaning": "first far stage call"},
+        {"public_offset": 29, "executable_value_le": 947126756, "mz_relocation": true, "target_name": "_process_stage_two", "meaning": "second far stage call"},
+        {"public_offset": 42, "executable_value_le": 947126924, "mz_relocation": true, "target_name": "_process_stage_three", "meaning": "third far stage call"},
+        {"public_offset": 55, "executable_value_le": 947127086, "mz_relocation": true, "target_name": "_process_stage_four", "meaning": "fourth far stage call"},
+        {"public_offset": 68, "executable_value_le": 947127272, "mz_relocation": true, "target_name": "_process_stage_five", "meaning": "fifth far stage call"}
+      ]
+    }
+  ]
+}

@@ -1,0 +1,35 @@
+{
+  "schema": 1,
+  "source": "gapkey.c",
+  "executable": "../../original/game/qmajik/MAJIK.EXE",
+  "compiler_flags": ["-mh", "-O", "-Z"],
+  "assembly_rewrites": [],
+  "functions": [
+    {
+      "public": "_wait_for_unnamed_continue",
+      "image_offset": 22873,
+      "expected_fixups": [
+        {"public_offset": 8, "executable_value_le": 16471, "mz_relocation": true, "meaning": "module data-segment base"},
+        {"public_offset": 13, "executable_value_le": 21272, "mz_relocation": true, "target_name": "__streams", "meaning": "stdin segment for first flush"},
+        {"public_offset": 17, "executable_value_le": 14, "mz_relocation": false, "target_name": "__streams", "meaning": "stdin offset for first flush"},
+        {"public_offset": 21, "executable_value_le": 1035796488, "mz_relocation": true, "target_name": "_fflush", "meaning": "first stdin flush"},
+        {"public_offset": 33, "executable_value_le": 4550, "mz_relocation": true, "target_name": "_moveto", "meaning": "graphics cursor placement"},
+        {"public_offset": 41, "executable_value_le": 457, "mz_relocation": false, "meaning": "continue-prompt string offset"},
+        {"public_offset": 45, "executable_value_le": 20884, "mz_relocation": true, "target_name": "_graphics_text_color", "meaning": "graphics text-color segment"},
+        {"public_offset": 52, "executable_value_le": 2461, "mz_relocation": false, "target_name": "_graphics_text_color", "meaning": "graphics text-color offset"},
+        {"public_offset": 55, "executable_value_le": 908397900, "mz_relocation": true, "target_name": "_draw_game_text", "meaning": "continue-prompt renderer"},
+        {"public_offset": 63, "executable_value_le": 21272, "mz_relocation": true, "target_name": "__streams", "meaning": "stdin segment for getc level"},
+        {"public_offset": 70, "executable_value_le": 14, "mz_relocation": false, "target_name": "__streams", "meaning": "stdin level offset"},
+        {"public_offset": 75, "executable_value_le": 21272, "mz_relocation": true, "target_name": "__streams", "meaning": "stdin segment for getc cursor"},
+        {"public_offset": 82, "executable_value_le": 26, "mz_relocation": false, "target_name": "__streams", "meaning": "stdin cursor increment offset"},
+        {"public_offset": 87, "executable_value_le": 26, "mz_relocation": false, "target_name": "__streams", "meaning": "stdin cursor load offset"},
+        {"public_offset": 96, "executable_value_le": 21272, "mz_relocation": true, "target_name": "__streams", "meaning": "stdin segment for slow getc"},
+        {"public_offset": 100, "executable_value_le": 14, "mz_relocation": false, "target_name": "__streams", "meaning": "stdin offset for slow getc"},
+        {"public_offset": 104, "executable_value_le": 1022689516, "mz_relocation": true, "target_name": "__fgetc", "meaning": "slow getc helper"},
+        {"public_offset": 114, "executable_value_le": 21272, "mz_relocation": true, "target_name": "__streams", "meaning": "stdin segment for final flush"},
+        {"public_offset": 118, "executable_value_le": 14, "mz_relocation": false, "target_name": "__streams", "meaning": "stdin offset for final flush"},
+        {"public_offset": 122, "executable_value_le": 1035796488, "mz_relocation": true, "target_name": "_fflush", "meaning": "final stdin flush"}
+      ]
+    }
+  ]
+}

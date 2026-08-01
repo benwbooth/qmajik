@@ -1,0 +1,80 @@
+{
+  "assembly_rewrites": [],
+  "compiler_flags": [
+    "-mh",
+    "-O",
+    "-Z"
+  ],
+  "executable": "../../original/game/qmajik/MAJIK.EXE",
+  "functions": [
+    {
+      "expected_fixups": [
+        {
+          "executable_value_le": 20644,
+          "meaning": "module data-segment base",
+          "mz_relocation": true,
+          "public_offset": 10
+        },
+        {
+          "executable_value_le": 122553715,
+          "meaning": "linker-selected reference to _random_below",
+          "mz_relocation": true,
+          "public_offset": 33,
+          "target_name": "_random_below"
+        },
+        {
+          "executable_value_le": 69019208,
+          "meaning": "linker-selected reference to _find_record",
+          "mz_relocation": true,
+          "public_offset": 85,
+          "target_name": "_find_record"
+        },
+        {
+          "executable_value_le": 393,
+          "meaning": "linker-selected intra-module data offset",
+          "mz_relocation": false,
+          "public_offset": 104
+        },
+        {
+          "executable_value_le": 122553099,
+          "meaning": "linker-selected reference to _display_message",
+          "mz_relocation": true,
+          "public_offset": 108,
+          "target_name": "_display_message"
+        },
+        {
+          "executable_value_le": 183831416,
+          "meaning": "linker-selected reference to _detach_position_record",
+          "mz_relocation": true,
+          "public_offset": 152,
+          "target_name": "_detach_position_record"
+        },
+        {
+          "executable_value_le": 863962983,
+          "meaning": "linker-selected reference to _release_chain_record",
+          "mz_relocation": true,
+          "public_offset": 166,
+          "target_name": "_release_chain_record"
+        },
+        {
+          "executable_value_le": 16471,
+          "meaning": "linker-selected reference to _display_state_record",
+          "mz_relocation": true,
+          "public_offset": 180,
+          "target_name": "_display_state_record"
+        },
+        {
+          "executable_value_le": 315,
+          "meaning": "linker-selected reference to _display_state_record",
+          "mz_relocation": false,
+          "public_offset": 187,
+          "target_name": "_display_state_record"
+        }
+      ],
+      "image_offset": 184185,
+      "public": "_decay_position_record"
+    }
+  ],
+  "schema": 1,
+  "source": "decay.c"
+}

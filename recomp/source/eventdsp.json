@@ -1,0 +1,270 @@
+{
+  "assembly_rewrites": [],
+  "compiler_flags": [
+    "-mh",
+    "-O",
+    "-Z"
+  ],
+  "executable": "../../original/game/qmajik/MAJIK.EXE",
+  "functions": [
+    {
+      "expected_fixups": [
+        {
+          "executable_value_le": 16471,
+          "meaning": "module data-segment base",
+          "mz_relocation": true,
+          "public_offset": 9
+        },
+        {
+          "executable_value_le": 305,
+          "meaning": "linker-selected intra-module data offset",
+          "mz_relocation": false,
+          "public_offset": 15
+        },
+        {
+          "executable_value_le": 1147,
+          "meaning": "linker-selected intra-module data offset",
+          "mz_relocation": false,
+          "public_offset": 62
+        },
+        {
+          "executable_value_le": 122553886,
+          "meaning": "linker-selected reference to _show_event_error",
+          "mz_relocation": true,
+          "public_offset": 66,
+          "target_name": "_show_event_error"
+        },
+        {
+          "executable_value_le": 27489,
+          "meaning": "linker-selected reference to _classify_event_callback",
+          "mz_relocation": false,
+          "public_offset": 78,
+          "target_name": "_classify_event_callback"
+        },
+        {
+          "executable_value_le": 12044,
+          "meaning": "linker-selected intra-module data offset",
+          "mz_relocation": false,
+          "public_offset": 92
+        },
+        {
+          "executable_value_le": 12084,
+          "meaning": "linker-selected intra-module data offset",
+          "mz_relocation": false,
+          "public_offset": 130
+        },
+        {
+          "executable_value_le": 12110,
+          "meaning": "linker-selected intra-module data offset",
+          "mz_relocation": false,
+          "public_offset": 132
+        },
+        {
+          "executable_value_le": 12146,
+          "meaning": "linker-selected intra-module data offset",
+          "mz_relocation": false,
+          "public_offset": 134
+        },
+        {
+          "executable_value_le": 12218,
+          "meaning": "linker-selected intra-module data offset",
+          "mz_relocation": false,
+          "public_offset": 136
+        },
+        {
+          "executable_value_le": 12182,
+          "meaning": "linker-selected intra-module data offset",
+          "mz_relocation": false,
+          "public_offset": 138
+        },
+        {
+          "executable_value_le": 12263,
+          "meaning": "linker-selected intra-module data offset",
+          "mz_relocation": false,
+          "public_offset": 140
+        },
+        {
+          "executable_value_le": 12308,
+          "meaning": "linker-selected intra-module data offset",
+          "mz_relocation": false,
+          "public_offset": 142
+        },
+        {
+          "executable_value_le": 12353,
+          "meaning": "linker-selected intra-module data offset",
+          "mz_relocation": false,
+          "public_offset": 144
+        },
+        {
+          "executable_value_le": 12405,
+          "meaning": "linker-selected intra-module data offset",
+          "mz_relocation": false,
+          "public_offset": 146
+        },
+        {
+          "executable_value_le": 12445,
+          "meaning": "linker-selected intra-module data offset",
+          "mz_relocation": false,
+          "public_offset": 148
+        },
+        {
+          "executable_value_le": 19621,
+          "meaning": "linker-selected reference to _event_callbacks",
+          "mz_relocation": true,
+          "public_offset": 162,
+          "target_name": "_event_callbacks"
+        },
+        {
+          "executable_value_le": 5841,
+          "meaning": "linker-selected reference to _event_callbacks",
+          "mz_relocation": false,
+          "public_offset": 169,
+          "target_name": "_event_callbacks"
+        },
+        {
+          "executable_value_le": 19621,
+          "meaning": "linker-selected reference to _event_callbacks",
+          "mz_relocation": true,
+          "public_offset": 196,
+          "target_name": "_event_callbacks"
+        },
+        {
+          "executable_value_le": 5841,
+          "meaning": "linker-selected reference to _event_callbacks",
+          "mz_relocation": false,
+          "public_offset": 203,
+          "target_name": "_event_callbacks"
+        },
+        {
+          "executable_value_le": 19621,
+          "meaning": "linker-selected reference to _event_callbacks",
+          "mz_relocation": true,
+          "public_offset": 232,
+          "target_name": "_event_callbacks"
+        },
+        {
+          "executable_value_le": 5841,
+          "meaning": "linker-selected reference to _event_callbacks",
+          "mz_relocation": false,
+          "public_offset": 239,
+          "target_name": "_event_callbacks"
+        },
+        {
+          "executable_value_le": 19621,
+          "meaning": "linker-selected reference to _event_callbacks",
+          "mz_relocation": true,
+          "public_offset": 268,
+          "target_name": "_event_callbacks"
+        },
+        {
+          "executable_value_le": 5841,
+          "meaning": "linker-selected reference to _event_callbacks",
+          "mz_relocation": false,
+          "public_offset": 275,
+          "target_name": "_event_callbacks"
+        },
+        {
+          "executable_value_le": 19621,
+          "meaning": "linker-selected reference to _event_callbacks",
+          "mz_relocation": true,
+          "public_offset": 312,
+          "target_name": "_event_callbacks"
+        },
+        {
+          "executable_value_le": 5841,
+          "meaning": "linker-selected reference to _event_callbacks",
+          "mz_relocation": false,
+          "public_offset": 319,
+          "target_name": "_event_callbacks"
+        },
+        {
+          "executable_value_le": 19621,
+          "meaning": "linker-selected reference to _event_callbacks",
+          "mz_relocation": true,
+          "public_offset": 357,
+          "target_name": "_event_callbacks"
+        },
+        {
+          "executable_value_le": 5841,
+          "meaning": "linker-selected reference to _event_callbacks",
+          "mz_relocation": false,
+          "public_offset": 364,
+          "target_name": "_event_callbacks"
+        },
+        {
+          "executable_value_le": 19621,
+          "meaning": "linker-selected reference to _event_callbacks",
+          "mz_relocation": true,
+          "public_offset": 402,
+          "target_name": "_event_callbacks"
+        },
+        {
+          "executable_value_le": 5841,
+          "meaning": "linker-selected reference to _event_callbacks",
+          "mz_relocation": false,
+          "public_offset": 409,
+          "target_name": "_event_callbacks"
+        },
+        {
+          "executable_value_le": 19621,
+          "meaning": "linker-selected reference to _event_callbacks",
+          "mz_relocation": true,
+          "public_offset": 455,
+          "target_name": "_event_callbacks"
+        },
+        {
+          "executable_value_le": 5841,
+          "meaning": "linker-selected reference to _event_callbacks",
+          "mz_relocation": false,
+          "public_offset": 462,
+          "target_name": "_event_callbacks"
+        },
+        {
+          "executable_value_le": 19621,
+          "meaning": "linker-selected reference to _event_callbacks",
+          "mz_relocation": true,
+          "public_offset": 495,
+          "target_name": "_event_callbacks"
+        },
+        {
+          "executable_value_le": 5841,
+          "meaning": "linker-selected reference to _event_callbacks",
+          "mz_relocation": false,
+          "public_offset": 502,
+          "target_name": "_event_callbacks"
+        },
+        {
+          "executable_value_le": 19621,
+          "meaning": "linker-selected reference to _event_callbacks",
+          "mz_relocation": true,
+          "public_offset": 543,
+          "target_name": "_event_callbacks"
+        },
+        {
+          "executable_value_le": 5841,
+          "meaning": "linker-selected reference to _event_callbacks",
+          "mz_relocation": false,
+          "public_offset": 550,
+          "target_name": "_event_callbacks"
+        },
+        {
+          "executable_value_le": 305,
+          "meaning": "linker-selected intra-module data offset",
+          "mz_relocation": false,
+          "public_offset": 592
+        },
+        {
+          "executable_value_le": 27196,
+          "meaning": "linker-selected reference to _unlink_deferred_event",
+          "mz_relocation": false,
+          "public_offset": 595,
+          "target_name": "_unlink_deferred_event"
+        }
+      ],
+      "image_offset": 28782,
+      "public": "_dispatch_deferred_events"
+    }
+  ],
+  "schema": 1,
+  "source": "eventdsp.c"
+}

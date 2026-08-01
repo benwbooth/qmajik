@@ -25,10 +25,12 @@
           default = pkgs.mkShell {
             packages = with pkgs; [
               binutils
+              curl
               dosbox-staging
               ghidra
               imagemagick
               nasm
+              mtools
               # capstone drives the static call-graph tool; unicorn is kept as
               # an independent oracle to differential-test the interpreter
               # against.
@@ -36,11 +38,13 @@
                 ps.capstone
                 ps.unicorn
               ]))
+              p7zip
               radare2
               rustc
               cargo
               clippy
               rustfmt
+              unzip
               xdotool
               # Native libs for the built-in graphics (SDL2) and sound (rodio ->
               # cpal -> ALSA) so `cargo build`/`cargo run` produce the playable game.

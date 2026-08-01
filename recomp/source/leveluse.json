@@ -1,0 +1,114 @@
+{
+  "assembly_rewrites": [],
+  "compiler_flags": [
+    "-mh",
+    "-O",
+    "-Z"
+  ],
+  "executable": "../../original/game/qmajik/MAJIK.EXE",
+  "functions": [
+    {
+      "expected_fixups": [
+        {
+          "executable_value_le": 20697,
+          "meaning": "module data-segment base",
+          "mz_relocation": true,
+          "public_offset": 5
+        },
+        {
+          "executable_value_le": 208,
+          "meaning": "linker-selected intra-module data offset",
+          "mz_relocation": false,
+          "public_offset": 36
+        },
+        {
+          "executable_value_le": 20239,
+          "meaning": "linker-selected reference to _message_buffer",
+          "mz_relocation": true,
+          "public_offset": 40,
+          "target_name": "_message_buffer"
+        },
+        {
+          "executable_value_le": 6,
+          "meaning": "linker-selected reference to _message_buffer",
+          "mz_relocation": false,
+          "public_offset": 44,
+          "target_name": "_message_buffer"
+        },
+        {
+          "executable_value_le": 465310872,
+          "meaning": "linker-selected reference to _far_string_copy",
+          "mz_relocation": true,
+          "public_offset": 48,
+          "target_name": "_far_string_copy"
+        },
+        {
+          "executable_value_le": 218170853,
+          "meaning": "linker-selected reference to _describe_item",
+          "mz_relocation": true,
+          "public_offset": 62,
+          "target_name": "_describe_item"
+        },
+        {
+          "executable_value_le": 20239,
+          "meaning": "linker-selected reference to _message_buffer",
+          "mz_relocation": true,
+          "public_offset": 71,
+          "target_name": "_message_buffer"
+        },
+        {
+          "executable_value_le": 6,
+          "meaning": "linker-selected reference to _message_buffer",
+          "mz_relocation": false,
+          "public_offset": 75,
+          "target_name": "_message_buffer"
+        },
+        {
+          "executable_value_le": 465310922,
+          "meaning": "linker-selected reference to _far_string_append",
+          "mz_relocation": true,
+          "public_offset": 79,
+          "target_name": "_far_string_append"
+        },
+        {
+          "executable_value_le": 20239,
+          "meaning": "linker-selected reference to _message_buffer",
+          "mz_relocation": true,
+          "public_offset": 87,
+          "target_name": "_message_buffer"
+        },
+        {
+          "executable_value_le": 6,
+          "meaning": "linker-selected reference to _message_buffer",
+          "mz_relocation": false,
+          "public_offset": 91,
+          "target_name": "_message_buffer"
+        },
+        {
+          "executable_value_le": 122553099,
+          "meaning": "linker-selected reference to _display_message",
+          "mz_relocation": true,
+          "public_offset": 95,
+          "target_name": "_display_message"
+        },
+        {
+          "executable_value_le": 341,
+          "meaning": "linker-selected intra-module data offset",
+          "mz_relocation": false,
+          "public_offset": 105
+        },
+        {
+          "executable_value_le": 122553099,
+          "meaning": "linker-selected reference to _display_message",
+          "mz_relocation": true,
+          "public_offset": 109,
+          "target_name": "_display_message"
+        }
+      ],
+      "image_offset": 199416,
+      "public": "_activate_level_item"
+    }
+  ],
+  "schema": 1,
+  "source": "leveluse.c"
+}

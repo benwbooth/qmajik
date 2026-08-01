@@ -1,0 +1,82 @@
+{
+  "schema": 1,
+  "source": "wrappers.c",
+  "executable": "../../original/game/qmajik/MAJIK.EXE",
+  "compiler_flags": ["-mh", "-O", "-Z"],
+  "assembly_rewrites": [],
+  "functions": [
+    {
+      "public": "_apply_record_delta",
+      "image_offset": 168597,
+      "expected_fixups": [
+        {"public_offset": 5, "executable_value_le": null, "mz_relocation": true, "meaning": "game data-segment base"},
+        {"public_offset": 52, "executable_value_le": 69011837, "mz_relocation": true, "target_name": "_apply_relative_position", "meaning": "far call applying the recovered row and column delta"}
+      ]
+    },
+    {
+      "public": "_evaluate_record_target",
+      "image_offset": 216981,
+      "expected_fixups": [
+        {"public_offset": 6, "executable_value_le": null, "mz_relocation": true, "meaning": "game data-segment base"},
+        {"public_offset": 37, "executable_value_le": 735453846, "mz_relocation": true, "target_name": "_evaluate_target", "meaning": "far call evaluating the recovered target kind"}
+      ]
+    },
+    {
+      "public": "_create_record_effect",
+      "image_offset": 148331,
+      "expected_fixups": [
+        {"public_offset": 5, "executable_value_le": null, "mz_relocation": true, "meaning": "game data-segment base"},
+        {"public_offset": 38, "executable_value_le": 218173818, "mz_relocation": true, "target_name": "_create_effect", "meaning": "far call creating the record-derived effect"}
+      ]
+    },
+    {
+      "public": "_apply_current_record_one",
+      "image_offset": 151911,
+      "expected_fixups": [
+        {"public_offset": 5, "executable_value_le": null, "mz_relocation": true, "meaning": "game data-segment base"},
+        {"public_offset": 16, "executable_value_le": 16471, "mz_relocation": true, "target_name": "_current_record", "meaning": "current-record pointer variable segment"},
+        {"public_offset": 23, "executable_value_le": 311, "mz_relocation": false, "target_name": "_current_record", "meaning": "current-record segment word"},
+        {"public_offset": 28, "executable_value_le": 309, "mz_relocation": false, "target_name": "_current_record", "meaning": "current-record offset word"},
+        {"public_offset": 31, "executable_value_le": 501746545, "mz_relocation": true, "target_name": "_apply_to_current_record", "meaning": "far call applying values to the current record"}
+      ]
+    },
+    {
+      "public": "_apply_current_record_two",
+      "image_offset": 153594,
+      "expected_fixups": [
+        {"public_offset": 5, "executable_value_le": null, "mz_relocation": true, "meaning": "game data-segment base"},
+        {"public_offset": 16, "executable_value_le": 16471, "mz_relocation": true, "target_name": "_current_record", "meaning": "current-record pointer variable segment"},
+        {"public_offset": 23, "executable_value_le": 311, "mz_relocation": false, "target_name": "_current_record", "meaning": "current-record segment word"},
+        {"public_offset": 28, "executable_value_le": 309, "mz_relocation": false, "target_name": "_current_record", "meaning": "current-record offset word"},
+        {"public_offset": 31, "executable_value_le": 501746545, "mz_relocation": true, "target_name": "_apply_to_current_record", "meaning": "far call applying values to the current record"}
+      ]
+    },
+    {
+      "public": "_apply_current_record_zero",
+      "image_offset": 199537,
+      "expected_fixups": [
+        {"public_offset": 5, "executable_value_le": null, "mz_relocation": true, "meaning": "game data-segment base"},
+        {"public_offset": 16, "executable_value_le": 16471, "mz_relocation": true, "target_name": "_current_record", "meaning": "current-record pointer variable segment"},
+        {"public_offset": 23, "executable_value_le": 311, "mz_relocation": false, "target_name": "_current_record", "meaning": "current-record segment word"},
+        {"public_offset": 28, "executable_value_le": 309, "mz_relocation": false, "target_name": "_current_record", "meaning": "current-record offset word"},
+        {"public_offset": 31, "executable_value_le": 501746545, "mz_relocation": true, "target_name": "_apply_to_current_record", "meaning": "far call applying values to the current record"}
+      ]
+    },
+    {
+      "public": "_apply_guarded_effect",
+      "image_offset": 183893,
+      "expected_fixups": [
+        {"public_offset": 5, "executable_value_le": null, "mz_relocation": true, "meaning": "game data-segment base"},
+        {"public_offset": 53, "executable_value_le": 69018913, "mz_relocation": true, "target_name": "_add_guarded_effect", "meaning": "far call adding the recovered guarded effect"}
+      ]
+    },
+    {
+      "public": "_create_word_record",
+      "image_offset": 138281,
+      "expected_fixups": [
+        {"public_offset": 8, "executable_value_le": null, "mz_relocation": true, "meaning": "game data-segment base"},
+        {"public_offset": 13, "executable_value_le": 863961099, "mz_relocation": true, "target_name": "_allocate_word_record", "meaning": "far call allocating the recovered word record"}
+      ]
+    }
+  ]
+}

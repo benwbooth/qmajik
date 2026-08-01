@@ -1,0 +1,62 @@
+{
+  "schema": 1,
+  "source": "farwrap.c",
+  "executable": "../../original/game/qmajik/MAJIK.EXE",
+  "compiler_flags": ["-mh", "-O", "-Z", "-k"],
+  "assembly_rewrites": [],
+  "functions": [
+    {
+      "public": "_reset_and_select_mode_one",
+      "image_offset": 18198,
+      "expected_fixups": [
+        {"public_offset": 5, "executable_value_le": null, "mz_relocation": true, "meaning": "game data-segment base"},
+        {"public_offset": 10, "executable_value_le": 4253, "mz_relocation": true, "target_name": "_reset_runtime_one", "meaning": "first runtime reset call"},
+        {"public_offset": 15, "executable_value_le": 4089, "mz_relocation": true, "target_name": "_reset_runtime_two", "meaning": "second runtime reset call"},
+        {"public_offset": 20, "executable_value_le": 4043, "mz_relocation": true, "target_name": "_reset_runtime_three", "meaning": "third runtime reset call"},
+        {"public_offset": 26, "executable_value_le": 355, "mz_relocation": false, "meaning": "text offset"},
+        {"public_offset": 30, "executable_value_le": 1036779527, "mz_relocation": true, "target_name": "_printf", "meaning": "far printf call"},
+        {"public_offset": 41, "executable_value_le": 1009778710, "mz_relocation": true, "target_name": "_exit", "meaning": "far exit call"}
+      ]
+    },
+    {
+      "public": "_select_mode_six_and_show_text",
+      "image_offset": 158675,
+      "expected_fixups": [
+        {"public_offset": 5, "executable_value_le": null, "mz_relocation": true, "meaning": "game data-segment base"},
+        {"public_offset": 14, "executable_value_le": 908399177, "mz_relocation": true, "target_name": "_play_sound_effect", "meaning": "far sound-effect call"},
+        {"public_offset": 21, "executable_value_le": 929, "mz_relocation": false, "meaning": "text offset"},
+        {"public_offset": 25, "executable_value_le": 122553099, "mz_relocation": true, "target_name": "_write_message_line", "meaning": "far message-output call"}
+      ]
+    },
+    {
+      "public": "_apply_current_action_pair",
+      "image_offset": 162021,
+      "expected_fixups": [
+        {"public_offset": 5, "executable_value_le": null, "mz_relocation": true, "meaning": "game data-segment base"},
+        {"public_offset": 16, "executable_value_le": 16471, "mz_relocation": true, "target_name": "_current_action_record", "meaning": "current-record pointer segment"},
+        {"public_offset": 23, "executable_value_le": 311, "mz_relocation": false, "target_name": "_current_action_record", "meaning": "current-record segment word"},
+        {"public_offset": 28, "executable_value_le": 309, "mz_relocation": false, "target_name": "_current_action_record", "meaning": "current-record offset word"},
+        {"public_offset": 31, "executable_value_le": 625747025, "mz_relocation": true, "target_name": "_apply_current_action", "meaning": "far current-action call"}
+      ]
+    },
+    {
+      "public": "_apply_two_operations",
+      "image_offset": 145949,
+      "expected_fixups": [
+        {"public_offset": 5, "executable_value_le": null, "mz_relocation": true, "meaning": "game data-segment base"},
+        {"public_offset": 22, "executable_value_le": 565387043, "mz_relocation": true, "target_name": "_apply_first_operation", "meaning": "first far operation call"},
+        {"public_offset": 42, "executable_value_le": 69020901, "mz_relocation": true, "target_name": "_apply_second_operation", "meaning": "second far operation call"}
+      ]
+    },
+    {
+      "public": "_accumulate_record_value",
+      "image_offset": 199801,
+      "expected_fixups": [
+        {"public_offset": 5, "executable_value_le": null, "mz_relocation": true, "meaning": "game data-segment base"},
+        {"public_offset": 11, "executable_value_le": 364, "mz_relocation": false, "meaning": "text offset"},
+        {"public_offset": 15, "executable_value_le": 122553099, "mz_relocation": true, "target_name": "_write_message_line", "meaning": "far message-output call"},
+        {"public_offset": 28, "executable_value_le": 735453751, "mz_relocation": true, "target_name": "_calculate_record_value", "meaning": "far record-value call"}
+      ]
+    }
+  ]
+}

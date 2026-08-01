@@ -1,0 +1,46 @@
+{
+  "assembly_rewrites": [],
+  "compiler_flags": [
+    "-mh",
+    "-O",
+    "-Z"
+  ],
+  "executable": "../../original/game/qmajik/MAJIK.EXE",
+  "functions": [
+    {
+      "expected_fixups": [
+        {
+          "executable_value_le": 20644,
+          "meaning": "module data-segment base",
+          "mz_relocation": true,
+          "public_offset": 8
+        },
+        {
+          "executable_value_le": 69020901,
+          "meaning": "linker-selected reference to _detach_target_record",
+          "mz_relocation": true,
+          "public_offset": 64,
+          "target_name": "_detach_target_record"
+        },
+        {
+          "executable_value_le": 122553715,
+          "meaning": "linker-selected reference to _random_below",
+          "mz_relocation": true,
+          "public_offset": 88,
+          "target_name": "_random_below"
+        },
+        {
+          "executable_value_le": 179563,
+          "meaning": "linker-selected reference to _handle_negative_source_value",
+          "mz_relocation": false,
+          "public_offset": 128,
+          "target_name": "_handle_negative_source_value"
+        }
+      ],
+      "image_offset": 180517,
+      "public": "_halve_target_record"
+    }
+  ],
+  "schema": 1,
+  "source": "halve.c"
+}

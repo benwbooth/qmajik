@@ -1,0 +1,70 @@
+{
+  "schema": 1,
+  "source": "gridcalc.c",
+  "executable": "../../original/game/qmajik/MAJIK.EXE",
+  "compiler_flags": ["-mh", "-O", "-Z"],
+  "assembly_rewrites": [],
+  "functions": [
+    {
+      "public": "_count_adjacent_kind_two",
+      "image_offset": 123498,
+      "expected_fixups": [
+        {"public_offset": 10, "executable_value_le": null, "mz_relocation": true, "meaning": "game data-segment base"},
+        {"public_offset": 23, "executable_value_le": 16471, "mz_relocation": true, "target_name": "_grid_cells", "meaning": "grid pointer segment for center cell"},
+        {"public_offset": 30, "executable_value_le": 264, "mz_relocation": false, "target_name": "_grid_cells", "meaning": "grid pointer offset for center cell"},
+        {"public_offset": 71, "executable_value_le": 16471, "mz_relocation": true, "target_name": "_direction_rows", "meaning": "direction-row table segment"},
+        {"public_offset": 78, "executable_value_le": 36, "mz_relocation": false, "target_name": "_direction_rows", "meaning": "direction-row table offset"},
+        {"public_offset": 89, "executable_value_le": 16471, "mz_relocation": true, "target_name": "_grid_cells", "meaning": "grid pointer segment for adjacent cell"},
+        {"public_offset": 96, "executable_value_le": 264, "mz_relocation": false, "target_name": "_grid_cells", "meaning": "grid pointer offset for adjacent cell"},
+        {"public_offset": 107, "executable_value_le": 16471, "mz_relocation": true, "target_name": "_direction_columns", "meaning": "direction-column table segment"},
+        {"public_offset": 114, "executable_value_le": 16, "mz_relocation": false, "target_name": "_direction_columns", "meaning": "direction-column table offset"},
+        {"public_offset": 144, "executable_value_le": 16471, "mz_relocation": true, "target_name": "_direction_links", "meaning": "direction-link table segment"},
+        {"public_offset": 151, "executable_value_le": 56, "mz_relocation": false, "target_name": "_direction_links", "meaning": "direction-link table offset"}
+      ]
+    },
+    {
+      "public": "_calculate_cell_value",
+      "image_offset": 145248,
+      "expected_fixups": [
+        {"public_offset": 9, "executable_value_le": null, "mz_relocation": true, "meaning": "game data-segment base"},
+        {"public_offset": 22, "executable_value_le": 16471, "mz_relocation": true, "target_name": "_grid_cells", "meaning": "grid pointer variable segment"},
+        {"public_offset": 29, "executable_value_le": 264, "mz_relocation": false, "target_name": "_grid_cells", "meaning": "grid pointer offset"},
+        {"public_offset": 53, "executable_value_le": 16556, "mz_relocation": true, "target_name": "_item_groups", "meaning": "item-group table segment"},
+        {"public_offset": 60, "executable_value_le": 18, "mz_relocation": false, "target_name": "_item_groups", "meaning": "item-group table offset"},
+        {"public_offset": 116, "executable_value_le": 16471, "mz_relocation": true, "target_name": "_current_level", "meaning": "level variable segment for first threshold"},
+        {"public_offset": 123, "executable_value_le": 288, "mz_relocation": false, "target_name": "_current_level", "meaning": "level variable offset for first threshold"},
+        {"public_offset": 134, "executable_value_le": 16471, "mz_relocation": true, "target_name": "_current_level", "meaning": "level variable segment for second threshold"},
+        {"public_offset": 141, "executable_value_le": 288, "mz_relocation": false, "target_name": "_current_level", "meaning": "level variable offset for second threshold"},
+        {"public_offset": 152, "executable_value_le": 16471, "mz_relocation": true, "target_name": "_current_level", "meaning": "level variable segment for third threshold"},
+        {"public_offset": 159, "executable_value_le": 288, "mz_relocation": false, "target_name": "_current_level", "meaning": "level variable offset for third threshold"}
+      ]
+    },
+    {
+      "public": "_has_four_kind_transitions",
+      "image_offset": 123669,
+      "expected_fixups": [
+        {"public_offset": 10, "executable_value_le": null, "mz_relocation": true, "meaning": "game data-segment base"},
+        {"public_offset": 23, "executable_value_le": 16471, "mz_relocation": true, "target_name": "_grid_cells", "meaning": "center-grid pointer segment"},
+        {"public_offset": 30, "executable_value_le": 264, "mz_relocation": false, "target_name": "_grid_cells", "meaning": "center-grid pointer offset"},
+        {"public_offset": 71, "executable_value_le": 16471, "mz_relocation": true, "target_name": "_direction_rows", "meaning": "first direction-row segment"},
+        {"public_offset": 78, "executable_value_le": 36, "mz_relocation": false, "target_name": "_direction_rows", "meaning": "first direction-row offset"},
+        {"public_offset": 89, "executable_value_le": 16471, "mz_relocation": true, "target_name": "_grid_cells", "meaning": "first adjacent-grid segment"},
+        {"public_offset": 96, "executable_value_le": 264, "mz_relocation": false, "target_name": "_grid_cells", "meaning": "first adjacent-grid offset"},
+        {"public_offset": 107, "executable_value_le": 16471, "mz_relocation": true, "target_name": "_direction_columns", "meaning": "first direction-column segment"},
+        {"public_offset": 114, "executable_value_le": 16, "mz_relocation": false, "target_name": "_direction_columns", "meaning": "first direction-column offset"},
+        {"public_offset": 143, "executable_value_le": 16471, "mz_relocation": true, "target_name": "_direction_links", "meaning": "next-direction segment for row"},
+        {"public_offset": 150, "executable_value_le": 56, "mz_relocation": false, "target_name": "_direction_links", "meaning": "next-direction offset for row"},
+        {"public_offset": 155, "executable_value_le": 16471, "mz_relocation": true, "target_name": "_direction_rows", "meaning": "second direction-row segment"},
+        {"public_offset": 162, "executable_value_le": 36, "mz_relocation": false, "target_name": "_direction_rows", "meaning": "second direction-row offset"},
+        {"public_offset": 173, "executable_value_le": 16471, "mz_relocation": true, "target_name": "_grid_cells", "meaning": "second adjacent-grid segment"},
+        {"public_offset": 180, "executable_value_le": 264, "mz_relocation": false, "target_name": "_grid_cells", "meaning": "second adjacent-grid offset"},
+        {"public_offset": 193, "executable_value_le": 16471, "mz_relocation": true, "target_name": "_direction_links", "meaning": "next-direction segment for column"},
+        {"public_offset": 200, "executable_value_le": 56, "mz_relocation": false, "target_name": "_direction_links", "meaning": "next-direction offset for column"},
+        {"public_offset": 205, "executable_value_le": 16471, "mz_relocation": true, "target_name": "_direction_columns", "meaning": "second direction-column segment"},
+        {"public_offset": 212, "executable_value_le": 16, "mz_relocation": false, "target_name": "_direction_columns", "meaning": "second direction-column offset"},
+        {"public_offset": 277, "executable_value_le": 16471, "mz_relocation": true, "target_name": "_direction_links", "meaning": "loop direction-link segment"},
+        {"public_offset": 284, "executable_value_le": 56, "mz_relocation": false, "target_name": "_direction_links", "meaning": "loop direction-link offset"}
+      ]
+    }
+  ]
+}

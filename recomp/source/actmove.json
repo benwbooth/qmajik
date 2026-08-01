@@ -1,0 +1,450 @@
+{
+  "assembly_rewrites": [],
+  "compiler_flags": [
+    "-mh",
+    "-O",
+    "-Z"
+  ],
+  "executable": "../../original/game/qmajik/MAJIK.EXE",
+  "functions": [
+    {
+      "expected_fixups": [
+        {
+          "executable_value_le": 20353,
+          "meaning": "module data-segment base",
+          "mz_relocation": true,
+          "public_offset": 7
+        },
+        {
+          "executable_value_le": 69019208,
+          "meaning": "linker-selected reference to _find_ai_record",
+          "mz_relocation": true,
+          "public_offset": 27,
+          "target_name": "_find_ai_record"
+        },
+        {
+          "executable_value_le": 675546817,
+          "meaning": "linker-selected reference to _object_wander_random_direction",
+          "mz_relocation": true,
+          "public_offset": 51,
+          "target_name": "_object_wander_random_direction"
+        },
+        {
+          "executable_value_le": 154340,
+          "meaning": "linker-selected reference to _npc_seek_or_despawn",
+          "mz_relocation": false,
+          "public_offset": 173,
+          "target_name": "_npc_seek_or_despawn"
+        },
+        {
+          "executable_value_le": 69011837,
+          "meaning": "linker-selected reference to _direction_from_delta",
+          "mz_relocation": true,
+          "public_offset": 324,
+          "target_name": "_direction_from_delta"
+        },
+        {
+          "executable_value_le": 675548382,
+          "meaning": "linker-selected reference to _move_ai_actor",
+          "mz_relocation": true,
+          "public_offset": 338,
+          "target_name": "_move_ai_actor"
+        },
+        {
+          "executable_value_le": 675545096,
+          "meaning": "linker-selected reference to _update_idle_ai_actor",
+          "mz_relocation": true,
+          "public_offset": 386,
+          "target_name": "_update_idle_ai_actor"
+        }
+      ],
+      "image_offset": 155622,
+      "public": "_npc_seek_wander_tick"
+    },
+    {
+      "expected_fixups": [
+        {
+          "executable_value_le": 18964,
+          "meaning": "module data-segment base",
+          "mz_relocation": true,
+          "public_offset": 10
+        },
+        {
+          "executable_value_le": 183835498,
+          "meaning": "linker-selected reference to _movement_cell_open",
+          "mz_relocation": true,
+          "public_offset": 50,
+          "target_name": "_movement_cell_open"
+        },
+        {
+          "executable_value_le": 16471,
+          "meaning": "linker-selected reference to _movement_shared",
+          "mz_relocation": true,
+          "public_offset": 67,
+          "target_name": "_movement_shared"
+        },
+        {
+          "executable_value_le": 325,
+          "meaning": "linker-selected reference to _movement_shared",
+          "mz_relocation": false,
+          "public_offset": 74,
+          "target_name": "_movement_shared"
+        },
+        {
+          "executable_value_le": 323,
+          "meaning": "linker-selected reference to _movement_shared",
+          "mz_relocation": false,
+          "public_offset": 78,
+          "target_name": "_movement_shared"
+        },
+        {
+          "executable_value_le": 122553715,
+          "meaning": "linker-selected reference to _movement_random",
+          "mz_relocation": true,
+          "public_offset": 155,
+          "target_name": "_movement_random"
+        },
+        {
+          "executable_value_le": 16471,
+          "meaning": "linker-selected reference to _movement_shared",
+          "mz_relocation": true,
+          "public_offset": 174,
+          "target_name": "_movement_shared"
+        },
+        {
+          "executable_value_le": 16,
+          "meaning": "linker-selected reference to _movement_shared",
+          "mz_relocation": false,
+          "public_offset": 181,
+          "target_name": "_movement_shared"
+        },
+        {
+          "executable_value_le": 16471,
+          "meaning": "linker-selected reference to _movement_shared",
+          "mz_relocation": true,
+          "public_offset": 193,
+          "target_name": "_movement_shared"
+        },
+        {
+          "executable_value_le": 36,
+          "meaning": "linker-selected reference to _movement_shared",
+          "mz_relocation": false,
+          "public_offset": 200,
+          "target_name": "_movement_shared"
+        },
+        {
+          "executable_value_le": 183835830,
+          "meaning": "linker-selected reference to _movement_position_blocked",
+          "mz_relocation": true,
+          "public_offset": 209,
+          "target_name": "_movement_position_blocked"
+        },
+        {
+          "executable_value_le": 16471,
+          "meaning": "linker-selected reference to _movement_shared",
+          "mz_relocation": true,
+          "public_offset": 230,
+          "target_name": "_movement_shared"
+        },
+        {
+          "executable_value_le": 264,
+          "meaning": "linker-selected reference to _movement_shared",
+          "mz_relocation": false,
+          "public_offset": 237,
+          "target_name": "_movement_shared"
+        },
+        {
+          "executable_value_le": 69019208,
+          "meaning": "linker-selected reference to _find_movement_record",
+          "mz_relocation": true,
+          "public_offset": 274,
+          "target_name": "_find_movement_record"
+        },
+        {
+          "executable_value_le": 16471,
+          "meaning": "linker-selected reference to _movement_shared",
+          "mz_relocation": true,
+          "public_offset": 295,
+          "target_name": "_movement_shared"
+        },
+        {
+          "executable_value_le": 325,
+          "meaning": "linker-selected reference to _movement_shared",
+          "mz_relocation": false,
+          "public_offset": 302,
+          "target_name": "_movement_shared"
+        },
+        {
+          "executable_value_le": 323,
+          "meaning": "linker-selected reference to _movement_shared",
+          "mz_relocation": false,
+          "public_offset": 306,
+          "target_name": "_movement_shared"
+        },
+        {
+          "executable_value_le": 122553715,
+          "meaning": "linker-selected reference to _movement_random",
+          "mz_relocation": true,
+          "public_offset": 328,
+          "target_name": "_movement_random"
+        },
+        {
+          "executable_value_le": 16471,
+          "meaning": "linker-selected reference to _movement_shared",
+          "mz_relocation": true,
+          "public_offset": 356,
+          "target_name": "_movement_shared"
+        },
+        {
+          "executable_value_le": 323,
+          "meaning": "linker-selected reference to _movement_shared",
+          "mz_relocation": false,
+          "public_offset": 363,
+          "target_name": "_movement_shared"
+        },
+        {
+          "executable_value_le": 16471,
+          "meaning": "linker-selected reference to _movement_shared",
+          "mz_relocation": true,
+          "public_offset": 373,
+          "target_name": "_movement_shared"
+        },
+        {
+          "executable_value_le": 323,
+          "meaning": "linker-selected reference to _movement_shared",
+          "mz_relocation": false,
+          "public_offset": 380,
+          "target_name": "_movement_shared"
+        },
+        {
+          "executable_value_le": 69013153,
+          "meaning": "linker-selected reference to _movement_actors_adjacent",
+          "mz_relocation": true,
+          "public_offset": 390,
+          "target_name": "_movement_actors_adjacent"
+        },
+        {
+          "executable_value_le": 908399177,
+          "meaning": "linker-selected reference to _select_movement_mode",
+          "mz_relocation": true,
+          "public_offset": 406,
+          "target_name": "_select_movement_mode"
+        },
+        {
+          "executable_value_le": 183832699,
+          "meaning": "linker-selected reference to _remove_moving_actor",
+          "mz_relocation": true,
+          "public_offset": 418,
+          "target_name": "_remove_moving_actor"
+        },
+        {
+          "executable_value_le": 183829800,
+          "meaning": "linker-selected reference to _place_moving_actor",
+          "mz_relocation": true,
+          "public_offset": 437,
+          "target_name": "_place_moving_actor"
+        },
+        {
+          "executable_value_le": 735453751,
+          "meaning": "linker-selected reference to _calculate_movement_cost",
+          "mz_relocation": true,
+          "public_offset": 451,
+          "target_name": "_calculate_movement_cost"
+        },
+        {
+          "executable_value_le": 16471,
+          "meaning": "linker-selected reference to _movement_shared",
+          "mz_relocation": true,
+          "public_offset": 465,
+          "target_name": "_movement_shared"
+        },
+        {
+          "executable_value_le": 325,
+          "meaning": "linker-selected reference to _movement_shared",
+          "mz_relocation": false,
+          "public_offset": 472,
+          "target_name": "_movement_shared"
+        },
+        {
+          "executable_value_le": 323,
+          "meaning": "linker-selected reference to _movement_shared",
+          "mz_relocation": false,
+          "public_offset": 476,
+          "target_name": "_movement_shared"
+        },
+        {
+          "executable_value_le": 16471,
+          "meaning": "linker-selected reference to _movement_shared",
+          "mz_relocation": true,
+          "public_offset": 501,
+          "target_name": "_movement_shared"
+        },
+        {
+          "executable_value_le": 264,
+          "meaning": "linker-selected reference to _movement_shared",
+          "mz_relocation": false,
+          "public_offset": 508,
+          "target_name": "_movement_shared"
+        },
+        {
+          "executable_value_le": 16556,
+          "meaning": "linker-selected reference to _movement_actor_groups",
+          "mz_relocation": true,
+          "public_offset": 530,
+          "target_name": "_movement_actor_groups"
+        },
+        {
+          "executable_value_le": 10,
+          "meaning": "linker-selected reference to _movement_actor_groups",
+          "mz_relocation": false,
+          "public_offset": 537,
+          "target_name": "_movement_actor_groups"
+        },
+        {
+          "executable_value_le": 218169782,
+          "meaning": "linker-selected reference to _affect_movement_group",
+          "mz_relocation": true,
+          "public_offset": 575,
+          "target_name": "_affect_movement_group"
+        },
+        {
+          "executable_value_le": 183835498,
+          "meaning": "linker-selected reference to _movement_cell_open",
+          "mz_relocation": true,
+          "public_offset": 600,
+          "target_name": "_movement_cell_open"
+        },
+        {
+          "executable_value_le": 183832699,
+          "meaning": "linker-selected reference to _remove_moving_actor",
+          "mz_relocation": true,
+          "public_offset": 623,
+          "target_name": "_remove_moving_actor"
+        },
+        {
+          "executable_value_le": 183829800,
+          "meaning": "linker-selected reference to _place_moving_actor",
+          "mz_relocation": true,
+          "public_offset": 638,
+          "target_name": "_place_moving_actor"
+        },
+        {
+          "executable_value_le": 122553715,
+          "meaning": "linker-selected reference to _movement_random",
+          "mz_relocation": true,
+          "public_offset": 650,
+          "target_name": "_movement_random"
+        },
+        {
+          "executable_value_le": 16471,
+          "meaning": "linker-selected reference to _movement_shared",
+          "mz_relocation": true,
+          "public_offset": 678,
+          "target_name": "_movement_shared"
+        },
+        {
+          "executable_value_le": 323,
+          "meaning": "linker-selected reference to _movement_shared",
+          "mz_relocation": false,
+          "public_offset": 685,
+          "target_name": "_movement_shared"
+        },
+        {
+          "executable_value_le": 16471,
+          "meaning": "linker-selected reference to _movement_shared",
+          "mz_relocation": true,
+          "public_offset": 695,
+          "target_name": "_movement_shared"
+        },
+        {
+          "executable_value_le": 323,
+          "meaning": "linker-selected reference to _movement_shared",
+          "mz_relocation": false,
+          "public_offset": 702,
+          "target_name": "_movement_shared"
+        },
+        {
+          "executable_value_le": 69013153,
+          "meaning": "linker-selected reference to _movement_actors_adjacent",
+          "mz_relocation": true,
+          "public_offset": 712,
+          "target_name": "_movement_actors_adjacent"
+        },
+        {
+          "executable_value_le": 908399177,
+          "meaning": "linker-selected reference to _select_movement_mode",
+          "mz_relocation": true,
+          "public_offset": 728,
+          "target_name": "_select_movement_mode"
+        },
+        {
+          "executable_value_le": 16471,
+          "meaning": "linker-selected reference to _movement_shared",
+          "mz_relocation": true,
+          "public_offset": 734,
+          "target_name": "_movement_shared"
+        },
+        {
+          "executable_value_le": 325,
+          "meaning": "linker-selected reference to _movement_shared",
+          "mz_relocation": false,
+          "public_offset": 741,
+          "target_name": "_movement_shared"
+        },
+        {
+          "executable_value_le": 323,
+          "meaning": "linker-selected reference to _movement_shared",
+          "mz_relocation": false,
+          "public_offset": 745,
+          "target_name": "_movement_shared"
+        },
+        {
+          "executable_value_le": 16471,
+          "meaning": "linker-selected reference to _movement_shared",
+          "mz_relocation": true,
+          "public_offset": 765,
+          "target_name": "_movement_shared"
+        },
+        {
+          "executable_value_le": 264,
+          "meaning": "linker-selected reference to _movement_shared",
+          "mz_relocation": false,
+          "public_offset": 772,
+          "target_name": "_movement_shared"
+        },
+        {
+          "executable_value_le": 16556,
+          "meaning": "linker-selected reference to _movement_actor_groups",
+          "mz_relocation": true,
+          "public_offset": 794,
+          "target_name": "_movement_actor_groups"
+        },
+        {
+          "executable_value_le": 10,
+          "meaning": "linker-selected reference to _movement_actor_groups",
+          "mz_relocation": false,
+          "public_offset": 801,
+          "target_name": "_movement_actor_groups"
+        },
+        {
+          "executable_value_le": 218169782,
+          "meaning": "linker-selected reference to _affect_movement_group",
+          "mz_relocation": true,
+          "public_offset": 836,
+          "target_name": "_affect_movement_group"
+        },
+        {
+          "executable_value_le": 735453751,
+          "meaning": "linker-selected reference to _calculate_movement_cost",
+          "mz_relocation": true,
+          "public_offset": 850,
+          "target_name": "_calculate_movement_cost"
+        }
+      ],
+      "image_offset": 80881,
+      "public": "_move_actor_direction"
+    }
+  ],
+  "schema": 1,
+  "source": "actmove.c"
+}

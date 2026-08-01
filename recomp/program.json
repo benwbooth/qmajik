@@ -1,0 +1,3629 @@
+{
+  "schema": 1,
+  "executable": "original/game/qmajik/MAJIK.EXE",
+  "callgraph": "analysis/callgraph.json",
+  "code_image_end": 261680,
+  "source_compile_flags": [
+    "-mh",
+    "-O",
+    "-Z"
+  ],
+  "libraries": [
+    "recomp/toolchains/tc201/TC/LIB/CH.LIB",
+    "recomp/toolchains/tc201/TC/LIB/MATHH.LIB",
+    "recomp/toolchains/tc201/TC/LIB/GRAPHICS.LIB",
+    "recomp/toolchains/tc201/TC/LIB/EMU.LIB",
+    "recomp/toolchains/tc201/TC/LIB/FP87.LIB"
+  ],
+  "objects": [
+    "recomp/toolchains/tc201/TC/LIB/C0H.OBJ"
+  ],
+  "module_base_overrides": [
+    {
+      "input": "recomp/toolchains/tc201/TC/LIB/CH.LIB",
+      "module": "GEXIT",
+      "image_base": 16639
+    },
+    {
+      "input": "recomp/toolchains/tc201/TC/LIB/CH.LIB",
+      "module": "GFREEMEM",
+      "image_base": 256854
+    },
+    {
+      "input": "recomp/toolchains/tc201/TC/LIB/CH.LIB",
+      "module": "GGETMEM",
+      "image_base": 256879
+    }
+  ],
+  "required_entrypoints": [
+    {"entry":"0DD4:0000","image_offset":23616,"name":"_help_screen","evidence":"verified _player_input_loop call target"},
+    {"entry":"0DEC:0008","image_offset":24008,"name":"_prepare_direction","evidence":"verified _player_input_loop call target"},
+    {"entry":"1758:2130","image_offset":71088,"name":"_remove_parley_actor","evidence":"verified _parley_spell_endowment direct-call target missed by the original callgraph"},
+    {"entry":"1511:120F","image_offset":57887,"name":"_unused_actor_generation_helper","evidence":"verified ordinary-C public in the recovered partyall translation unit"},
+    {"entry":"0C2D:260D","image_offset":26589,"name":"_find_unnamed_kind","evidence":"recovered standalone linked-list kind lookup in an opaque code gap"},
+    {"entry":"0F5E:31C0","image_offset":42656,"name":"_initialize_unnamed_rectangle","evidence":"recovered standalone rectangular cell initialization pass in an opaque code gap"},
+    {"entry":"1305:1AF5","image_offset":51781,"name":"_clear_unnamed_far_tables","evidence":"recovered standalone far-table clearing pass in an opaque code gap"},
+    {"entry":"23CC:1B18","image_offset":120536,"name":"_count_unnamed_nodes","evidence":"recovered standalone far linked-list counter in an opaque code gap"},
+    {"entry":"29C3:016A","image_offset":138394,"name":"_insert_unnamed_node","evidence":"recovered standalone doubly-linked insertion helper in an opaque code gap"},
+    {"entry":"1A8B:3220","image_offset":88528,"name":"_unlink_unnamed_chain","evidence":"recovered chained-node unlink helper in an opaque code gap"},
+    {"entry":"0C2D:0A11","image_offset":19425,"name":"_choose_unnamed_direction","evidence":"recovered randomized direction selector in an opaque code gap"},
+    {"entry":"35D5:000A","image_offset":220506,"name":"_find_unnamed_command","evidence":"recovered command-character lookup in an opaque code gap"},
+    {"entry":"361C:0002","image_offset":221634,"name":"_pad_unnamed_text","evidence":"recovered fixed-width text padding in an opaque code gap"},
+    {"entry":"361C:003C","image_offset":221692,"name":"_allocate_unnamed_buffer","evidence":"recovered far graphics-buffer allocation in an opaque code gap"},
+    {"entry":"344E:000C","image_offset":214252,"name":"_find_and_unlink_unnamed_node","evidence":"recovered keyed-list lookup and removal in an opaque code gap"},
+    {"entry":"1178:0002","image_offset":71554,"name":"_choose_unnamed_value_band","evidence":"recovered five-band value selector in an opaque code gap"},
+    {"entry":"345E:0002","image_offset":214498,"name":"_remove_special_unnamed_wide_link","evidence":"recovered wide-link filtering pass in an opaque code gap"},
+    {"entry":"2DAD:000B","image_offset":187099,"name":"_splice_first_unnamed_chain","evidence":"recovered first chain-splicing helper in an opaque code gap"},
+    {"entry":"2DAD:0088","image_offset":187224,"name":"_splice_second_unnamed_chain","evidence":"recovered second chain-splicing helper in an opaque code gap"},
+    {"entry":"2CE9:0006","image_offset":183958,"name":"_halve_unnamed_object_amount","evidence":"recovered object amount halving and cleanup in an opaque code gap"},
+    {"entry":"2CE9:005E","image_offset":184046,"name":"_halve_unnamed_actor_amount","evidence":"recovered actor amount halving and cleanup in an opaque code gap"},
+    {"entry":"3589:000E","image_offset":219294,"name":"_calculate_unnamed_effect_value","evidence":"recovered definition and actor-effect value calculation in an opaque code gap"},
+    {"entry":"1643:0006","image_offset":91190,"name":"_select_unnamed_pack_object","evidence":"recovered filtered pack-selection menu in an opaque code gap"},
+    {"entry":"166D:000C","image_offset":91868,"name":"_dispatch_unnamed_encoded_target","evidence":"recovered encoded map-target dispatch in an opaque code gap"},
+    {"entry":"0595:0009","image_offset":22873,"name":"_wait_for_unnamed_continue","evidence":"recovered continue-prompt key wait in an opaque code gap"},
+    {"entry":"0F5E:2763","image_offset":40003,"name":"_populate_ten_unnamed_actors","evidence":"recovered ten-actor population pass in an opaque code gap"},
+    {"entry":"1A8B:1853","image_offset":81923,"name":"_action_t","evidence":"verified _player_input_loop call target"},
+    {"entry":"1A8B:1FC3","image_offset":83827,"name":"_sub_1a8b_1fc3","evidence":"Ghidra direct-call target referenced by recovered drafts; absent from original callgraph"},
+    {"entry":"1A8B:21C4","image_offset":84340,"name":"_action_z","evidence":"verified _player_input_loop call target"},
+    {"entry":"1A8B:2316","image_offset":84678,"name":"_action_r_upper","evidence":"verified _player_input_loop call target"},
+    {"entry":"1A8B:25E3","image_offset":85395,"name":"_sub_1a8b_25e3","evidence":"Ghidra direct-call target referenced by recovered drafts; absent from original callgraph"},
+    {"entry":"1A8B:26B5","image_offset":85605,"name":"_sub_1a8b_26b5","evidence":"Ghidra direct-call target referenced by recovered drafts; absent from original callgraph"},
+    {"entry":"1A8B:278F","image_offset":85823,"name":"_action_w","evidence":"verified _player_input_loop call target"},
+    {"entry":"1A8B:2DC9","image_offset":87417,"name":"_action_t_upper","evidence":"verified _player_input_loop call target"},
+    {"entry":"1A8B:3524","image_offset":89300,"name":"_action_i","evidence":"verified _player_input_loop call target"},
+    {"entry":"1A8B:35D5","image_offset":89477,"name":"_action_p_upper","evidence":"verified _player_input_loop call target"},
+    {"entry":"1A8B:417D","image_offset":92461,"name":"_action_d","evidence":"verified _player_input_loop call target"},
+    {"entry":"1A8B:4A0B","image_offset":94651,"name":"_action_e","evidence":"verified _player_input_loop call target"},
+    {"entry":"1F31:0158","image_offset":95080,"name":"_action_c","evidence":"verified _player_input_loop call target"},
+    {"entry":"1F31:09F6","image_offset":97286,"name":"_action_o","evidence":"verified _player_input_loop call target"},
+    {"entry":"1F31:0D18","image_offset":98088,"name":"_action_s","evidence":"verified _player_input_loop call target"},
+    {"entry":"1F31:15A7","image_offset":100279,"name":"_action_e_upper","evidence":"verified _player_input_loop call target"},
+    {"entry":"1F31:1847","image_offset":100951,"name":"_action_b","evidence":"verified _player_input_loop call target"},
+    {"entry":"1F31:1DFA","image_offset":102410,"name":"_action_k","evidence":"verified _player_input_loop call target"},
+    {"entry":"1F31:2294","image_offset":103588,"name":"_action_x","evidence":"verified _player_input_loop call target"},
+    {"entry":"1F31:2C79","image_offset":106121,"name":"_action_d_upper","evidence":"verified _player_input_loop call target"},
+    {"entry":"1F31:2F58","image_offset":106856,"name":"_action_j","evidence":"verified _player_input_loop call target"},
+    {"entry":"1F31:3261","image_offset":107633,"name":"_action_p","evidence":"verified _player_input_loop call target"},
+    {"entry":"1F31:4399","image_offset":112041,"name":"_action_n","evidence":"verified _player_input_loop call target"},
+    {"entry":"1F31:4416","image_offset":112166,"name":"_sub_1f31_4416","evidence":"Ghidra direct-call target referenced by recovered drafts; absent from original callgraph"},
+    {"entry":"1F31:4692","image_offset":112802,"name":"_sub_1f31_4692","evidence":"Ghidra direct-call target referenced by recovered drafts; absent from original callgraph"},
+    {"entry":"23CC:000E","image_offset":113614,"name":"_sub_23cc_000e","evidence":"Ghidra direct-call target referenced by recursively recovered drafts; absent from original callgraph"},
+    {"entry":"23CC:1566","image_offset":119078,"name":"_action_w_upper","evidence":"verified _player_input_loop call target"},
+    {"entry":"23CC:1B4F","image_offset":120591,"name":"_action_q","evidence":"verified _player_input_loop call target"},
+    {"entry":"23CC:1EC3","image_offset":121475,"name":"_sub_23cc_1ec3","evidence":"Ghidra direct-call target referenced by recovered drafts; absent from original callgraph"},
+    {"entry":"23CC:212A","image_offset":122090,"name":"_action_i_upper","evidence":"verified _player_input_loop call target"},
+    {"entry":"25F8:165F","image_offset":128223,"name":"_sub_25f8_165f","evidence":"Ghidra direct-call target referenced by recovered drafts; absent from original callgraph"},
+    {"entry":"25F8:1777","image_offset":128503,"name":"_sub_25f8_1777","evidence":"Ghidra direct-call target referenced by recovered drafts; absent from original callgraph"},
+    {"entry":"25F8:1A2B","image_offset":129195,"name":"_sub_25f8_1a2b","evidence":"Ghidra direct-call target referenced by recovered drafts; absent from original callgraph"},
+    {"entry":"25F8:1BBB","image_offset":129595,"name":"_sub_25f8_1bbb","evidence":"Ghidra direct-call target referenced by recovered drafts; absent from original callgraph"},
+    {"entry":"25F8:1BFF","image_offset":129663,"name":"_sub_25f8_1bff","evidence":"Ghidra direct-call target referenced by recovered drafts; absent from original callgraph"},
+    {"entry":"25F8:1C2D","image_offset":129709,"name":"_sub_25f8_1c2d","evidence":"Ghidra direct-call target referenced by recursively recovered drafts; absent from original callgraph"},
+    {"entry":"2D5C:0CB6","image_offset":156022,"name":"_action_y_upper","evidence":"verified _player_input_loop call target"},
+    {"entry":"2D5C:16CC","image_offset":158604,"name":"_sub_2d5c_16cc","evidence":"Ghidra direct-call target referenced by recovered drafts; absent from original callgraph"},
+    {"entry":"3054:0E92","image_offset":168658,"name":"_action_h","evidence":"verified _player_input_loop call target"},
+    {"entry":"3054:21F6","image_offset":173622,"name":"_parley_spell_endowment","evidence":"verified second public in the recovered action_h Turbo C translation unit"},
+    {"entry":"3054:2F57","image_offset":177047,"name":"_action_w_for_actor","evidence":"verified _action_y_upper direct-call target missed by the original callgraph"},
+    {"entry":"3054:2FE4","image_offset":177188,"name":"_action_t_for_actor","evidence":"verified direct-call target in the recovered action module gap"},
+    {"entry":"3054:3099","image_offset":177369,"name":"_wear_selected_item","evidence":"verified direct-call target in the recovered action module gap"},
+    {"entry":"3054:3402","image_offset":178242,"name":"_detach_selected_item","evidence":"verified direct-call target in the recovered action module gap"},
+    {"entry":"3054:34F3","image_offset":178483,"name":"_takeoff_selected_item","evidence":"verified direct-call target in the recovered action module gap"},
+    {"entry":"3054:37B6","image_offset":179190,"name":"_sub_3054_37b6","evidence":"Ghidra direct-call target referenced by recovered drafts; absent from original callgraph"},
+    {"entry":"33E6:084A","image_offset":181674,"name":"_sub_33e6_084a","evidence":"Ghidra direct-call target referenced by recovered drafts; absent from original callgraph"},
+    {"entry":"3761:044F","image_offset":194911,"name":"_sub_3761_044f","evidence":"Ghidra direct-call target referenced by recovered drafts; absent from original callgraph"},
+    {"entry":"3761:0483","image_offset":194963,"name":"_sub_3761_0483","evidence":"Ghidra direct-call target referenced by recovered drafts; absent from original callgraph"},
+    {"entry":"3D09:0AB5","image_offset":219717,"name":"_give_parley_change","evidence":"verified _action_h direct-call target missed by the original callgraph"},
+    {"entry":"3D09:0E13","image_offset":220579,"name":"_sub_3d09_0e13","evidence":"Ghidra direct-call target referenced by recovered drafts; absent from original callgraph"},
+    {"entry":"3E35:0ABC","image_offset":224524,"name":"_action_o_upper","evidence":"verified _player_input_loop call target"},
+    {"entry":"4084:08F9","image_offset":233529,"name":"_sub_4084_08f9","evidence":"Ghidra direct-call target referenced by recovered drafts; absent from original callgraph"},
+    {"entry":"4084:14FF","image_offset":236607,"name":"_action_s_upper","evidence":"verified _player_input_loop call target"},
+    {"entry":"4084:1B30","image_offset":238192,"name":"_action_g","evidence":"verified _player_input_loop call target"},
+    {"entry":"42D8:0979","image_offset":243193,"name":"_action_c_upper","evidence":"verified _player_input_loop call target"}
+  ],
+  "source_units": [
+    {
+      "module": "GAME_UNNAMED_PACK_SELECTION",
+      "source": "recomp/source/gappack.c",
+      "role": "byte_exact_game_source_turbo_c_2_01",
+      "image_offsets": [91190],
+      "verification_manifest": "recomp/source/gappack.json"
+    },
+    {
+      "module": "GAME_UNNAMED_ENCODED_TARGET",
+      "source": "recomp/source/gaptarg.c",
+      "role": "byte_exact_game_source_turbo_c_2_01",
+      "image_offsets": [91868],
+      "verification_manifest": "recomp/source/gaptarg.json"
+    },
+    {
+      "module": "GAME_UNNAMED_EFFECT_VALUE",
+      "source": "recomp/source/gapvalue.c",
+      "role": "byte_exact_game_source_turbo_c_2_01",
+      "image_offsets": [219294],
+      "verification_manifest": "recomp/source/gapvalue.json"
+    },
+    {
+      "module": "GAME_UNNAMED_AMOUNT_HALVING",
+      "source": "recomp/source/gapdec.c",
+      "role": "byte_exact_game_source_turbo_c_2_01",
+      "image_offsets": [183958, 184046],
+      "verification_manifest": "recomp/source/gapdec.json"
+    },
+    {
+      "module": "GAME_UNNAMED_CHAIN_SPLICING",
+      "source": "recomp/source/gapjoin.c",
+      "role": "byte_exact_game_source_turbo_c_2_01",
+      "image_offsets": [187099, 187224],
+      "verification_manifest": "recomp/source/gapjoin.json"
+    },
+    {
+      "module": "GAME_UNNAMED_WIDE_LINK_FILTER",
+      "source": "recomp/source/gapwide.c",
+      "role": "byte_exact_game_source_turbo_c_2_01",
+      "image_offsets": [214498],
+      "verification_manifest": "recomp/source/gapwide.json"
+    },
+    {
+      "module": "GAME_UNNAMED_VALUE_BAND_SELECTOR",
+      "source": "recomp/source/gapband.c",
+      "role": "byte_exact_game_source_turbo_c_2_01",
+      "image_offsets": [71554],
+      "verification_manifest": "recomp/source/gapband.json"
+    },
+    {
+      "module": "GAME_UNNAMED_KEYED_LIST_REMOVAL",
+      "source": "recomp/source/gaplink.c",
+      "role": "byte_exact_game_source_turbo_c_2_01",
+      "image_offsets": [214252],
+      "verification_manifest": "recomp/source/gaplink.json"
+    },
+    {
+      "module": "GAME_UNNAMED_TEXT_AND_BUFFER",
+      "source": "recomp/source/gapbuf.c",
+      "role": "byte_exact_game_source_turbo_c_2_01",
+      "image_offsets": [221634, 221692],
+      "verification_manifest": "recomp/source/gapbuf.json"
+    },
+    {
+      "module": "GAME_UNNAMED_COMMAND_LOOKUP",
+      "source": "recomp/source/gapcmd.c",
+      "role": "byte_exact_game_source_turbo_c_2_01",
+      "image_offsets": [220506],
+      "verification_manifest": "recomp/source/gapcmd.json"
+    },
+    {
+      "module": "GAME_UNNAMED_CONTINUE_PROMPT",
+      "source": "recomp/source/gapkey.c",
+      "role": "byte_exact_game_source_turbo_c_2_01",
+      "image_offsets": [22873],
+      "verification_manifest": "recomp/source/gapkey.json"
+    },
+    {
+      "module": "GAME_UNNAMED_TEN_ACTOR_POPULATION",
+      "source": "recomp/source/gapten.c",
+      "role": "byte_exact_game_source_turbo_c_2_01",
+      "image_offsets": [40003],
+      "verification_manifest": "recomp/source/gapten.json"
+    },
+    {
+      "module": "GAME_UNNAMED_DIRECTION_SELECTOR",
+      "source": "recomp/source/gapdir.c",
+      "role": "byte_exact_game_source_turbo_c_2_01",
+      "image_offsets": [19425],
+      "verification_manifest": "recomp/source/gapdir.json"
+    },
+    {
+      "module": "GAME_UNNAMED_CHAIN_UNLINK",
+      "source": "recomp/source/gapunlk.c",
+      "role": "byte_exact_game_source_turbo_c_2_01",
+      "image_offsets": [88528],
+      "verification_manifest": "recomp/source/gapunlk.json"
+    },
+    {
+      "module": "GAME_UNNAMED_NODE_INSERT",
+      "source": "recomp/source/gapins.c",
+      "role": "byte_exact_game_source_turbo_c_2_01",
+      "image_offsets": [138394],
+      "verification_manifest": "recomp/source/gapins.json"
+    },
+    {
+      "module": "GAME_UNNAMED_NODE_COUNT",
+      "source": "recomp/source/gapcount.c",
+      "role": "byte_exact_game_source_turbo_c_2_01",
+      "image_offsets": [120536],
+      "verification_manifest": "recomp/source/gapcount.json"
+    },
+    {
+      "module": "GAME_UNNAMED_FAR_TABLE_CLEAR",
+      "source": "recomp/source/gapzero.c",
+      "role": "byte_exact_game_source_turbo_c_2_01",
+      "compiler_flags": ["-mh", "-O", "-Z", "-k"],
+      "image_offsets": [51781],
+      "verification_manifest": "recomp/source/gapzero.json"
+    },
+    {
+      "module": "GAME_UNNAMED_RECTANGLE_INITIALIZATION",
+      "source": "recomp/source/gapgrid.c",
+      "role": "byte_exact_game_source_turbo_c_2_01",
+      "compiler_flags": ["-mh", "-O", "-Z", "-k"],
+      "image_offsets": [42656],
+      "verification_manifest": "recomp/source/gapgrid.json"
+    },
+    {
+      "module": "GAME_UNNAMED_KIND_LOOKUP",
+      "source": "recomp/source/gapfind.c",
+      "role": "byte_exact_game_source_turbo_c_2_01",
+      "image_offsets": [26589],
+      "verification_manifest": "recomp/source/gapfind.json"
+    },
+    {
+      "module": "GAME_TYPE_DEFINITION_DATA",
+      "source": "recomp/source/typedata.c",
+      "role": "recovered_game_data_turbo_c_2_01",
+      "link_object": true,
+      "verification_manifest": "recomp/source/typedata.json"
+    },
+    {
+      "module": "GAME_KEYBOARD_ACTION_THROW_ITEM",
+      "source": "recomp/source/actiont.c",
+      "role": "byte_exact_game_source_turbo_c_2_01",
+      "image_offsets": [81923],
+      "verification_manifest": "recomp/source/actiont.json"
+    },
+    {
+      "module": "GAME_KEYBOARD_ACTION_WEAR_EQUIPMENT",
+      "source": "recomp/source/actionw.c",
+      "role": "byte_exact_game_source_turbo_c_2_01",
+      "image_offsets": [85823],
+      "verification_manifest": "recomp/source/actionw.json"
+    },
+    {
+      "module": "GAME_KEYBOARD_ACTION_DROP_ITEM",
+      "source": "recomp/source/actiond.c",
+      "role": "byte_exact_game_source_turbo_c_2_01",
+      "image_offsets": [92461],
+      "verification_manifest": "recomp/source/actiond.json"
+    },
+    {
+      "module": "GAME_KEYBOARD_ACTION_CAST_SPELL",
+      "source": "recomp/source/actionc.c",
+      "role": "byte_exact_game_source_turbo_c_2_01",
+      "image_offsets": [95080],
+      "verification_manifest": "recomp/source/actionc.json"
+    },
+    {
+      "module": "GAME_KEYBOARD_ACTION_BASH",
+      "source": "recomp/source/actionb.c",
+      "role": "byte_exact_game_source_turbo_c_2_01",
+      "image_offsets": [100951],
+      "verification_manifest": "recomp/source/actionb.json"
+    },
+    {
+      "module": "GAME_KEYBOARD_ACTION_KICK",
+      "source": "recomp/source/actionk.c",
+      "role": "byte_exact_game_source_turbo_c_2_01",
+      "image_offsets": [102410],
+      "verification_manifest": "recomp/source/actionk.json"
+    },
+    {
+      "module": "GAME_KEYBOARD_ACTION_EXAMINE",
+      "source": "recomp/source/actionx.c",
+      "role": "byte_exact_game_source_turbo_c_2_01",
+      "image_offsets": [103588],
+      "verification_manifest": "recomp/source/actionx.json"
+    },
+    {
+      "module": "GAME_KEYBOARD_ACTION_PICK_UP",
+      "source": "recomp/source/actionp.c",
+      "role": "byte_exact_game_source_turbo_c_2_01",
+      "image_offsets": [107633],
+      "verification_manifest": "recomp/source/actionp.json"
+    },
+    {
+      "module": "GAME_KEYBOARD_ACTION_PRAY_AND_SACRIFICE",
+      "source": "recomp/source/actioncu.c",
+      "role": "byte_exact_game_source_turbo_c_2_01",
+      "image_offsets": [243193],
+      "verification_manifest": "recomp/source/actioncu.json"
+    },
+    {
+      "module": "GAME_KEYBOARD_ACTION_COMMAND_TAMED_MONSTER",
+      "source": "recomp/source/actionyu.c",
+      "role": "byte_exact_game_source_turbo_c_2_01",
+      "image_offsets": [156022],
+      "verification_manifest": "recomp/source/actionyu.json"
+    },
+    {
+      "module": "GAME_KEYBOARD_ACTION_GET_FROM_PACK",
+      "source": "recomp/source/actiong.c",
+      "role": "byte_exact_game_source_turbo_c_2_01",
+      "image_offsets": [238192],
+      "verification_manifest": "recomp/source/actiong.json"
+    },
+    {
+      "module": "GAME_KEYBOARD_ACTION_PARLEY",
+      "source": "recomp/source/actionh.c",
+      "role": "byte_exact_game_source_turbo_c_2_01",
+      "image_offsets": [168658, 173622],
+      "verification_manifest": "recomp/source/actionh.json"
+    },
+    {
+      "module": "GAME_ACTOR_RELATIONSHIP_REMOVAL",
+      "source": "recomp/source/actrmv.c",
+      "role": "byte_exact_game_source_turbo_c_2_01",
+      "image_offsets": [71088],
+      "verification_manifest": "recomp/source/actrmv.json"
+    },
+    {
+      "module": "GAME_PARLEY_COIN_CHANGE",
+      "source": "recomp/source/givechng.c",
+      "role": "byte_exact_game_source_turbo_c_2_01",
+      "image_offsets": [219717],
+      "verification_manifest": "recomp/source/givechng.json"
+    },
+    {
+      "module": "GAME_ACTION_WEAR_AND_TAKE_OFF",
+      "source": "recomp/source/actslave.c",
+      "role": "byte_exact_game_source_turbo_c_2_01",
+      "image_offsets": [177047, 177188, 177369, 178242, 178483],
+      "verification_manifest": "recomp/source/actslave.json"
+    },
+    {
+      "module": "GAME_KEYBOARD_ACTION_TAKE_OFF_EQUIPMENT",
+      "source": "recomp/source/actiontu.c",
+      "role": "byte_exact_game_source_turbo_c_2_01",
+      "image_offsets": [87417],
+      "verification_manifest": "recomp/source/actiontu.json"
+    },
+    {
+      "module": "GAME_KEYBOARD_ACTION_OPERATE_ADJACENT_OBJECT",
+      "source": "recomp/source/actiono.c",
+      "role": "byte_exact_game_source_turbo_c_2_01",
+      "image_offsets": [97286],
+      "verification_manifest": "recomp/source/actiono.json"
+    },
+    {
+      "module": "GAME_KEYBOARD_ACTION_JUMP",
+      "source": "recomp/source/actionj.c",
+      "role": "byte_exact_game_source_turbo_c_2_01",
+      "image_offsets": [106856],
+      "verification_manifest": "recomp/source/actionj.json"
+    },
+    {
+      "module": "GAME_KEYBOARD_ACTION_DISARM_TRAP",
+      "source": "recomp/source/actiondu.c",
+      "role": "byte_exact_game_source_turbo_c_2_01",
+      "image_offsets": [106121],
+      "verification_manifest": "recomp/source/actiondu.json"
+    },
+    {
+      "module": "GAME_KEYBOARD_ACTION_NAMING_HELPERS",
+      "source": "recomp/source/nameacts.c",
+      "role": "byte_exact_game_source_turbo_c_2_01",
+      "image_offsets": [
+        112166,
+        112802
+      ],
+      "verification_manifest": "recomp/source/nameacts.json"
+    },
+    {
+      "module": "GAME_KEYBOARD_ACTION_QUAFF",
+      "source": "recomp/source/actionq.c",
+      "role": "byte_exact_game_source_turbo_c_2_01",
+      "image_offsets": [
+        120591
+      ],
+      "verification_manifest": "recomp/source/actionq.json"
+    },
+    {
+      "module": "GAME_KEYBOARD_ACTION_OPTIONS",
+      "source": "recomp/source/actionou.c",
+      "role": "byte_exact_game_source_turbo_c_2_01",
+      "image_offsets": [
+        224524
+      ],
+      "verification_manifest": "recomp/source/actionou.json"
+    },
+    {
+      "module": "GAME_KEYBOARD_ACTION_READ",
+      "source": "recomp/source/actionru.c",
+      "role": "byte_exact_game_source_turbo_c_2_01",
+      "image_offsets": [
+        84678
+      ],
+      "verification_manifest": "recomp/source/actionru.json"
+    },
+    {
+      "module": "GAME_KEYBOARD_ACTION_EAT",
+      "source": "recomp/source/actioneu.c",
+      "role": "byte_exact_game_source_turbo_c_2_01",
+      "image_offsets": [
+        100279
+      ],
+      "verification_manifest": "recomp/source/actioneu.json"
+    },
+    {
+      "module": "GAME_ACTOR_OBJECT_EXCHANGE",
+      "source": "recomp/source/exchange.c",
+      "role": "byte_exact_game_source_turbo_c_2_01",
+      "image_offsets": [
+        220579
+      ],
+      "verification_manifest": "recomp/source/exchange.json"
+    },
+    {
+      "module": "GAME_APPLICABLE_OBJECT_SELECTOR",
+      "source": "recomp/source/objsel.c",
+      "role": "byte_exact_game_source_turbo_c_2_01",
+      "image_offsets": [
+        113614
+      ],
+      "verification_manifest": "recomp/source/objsel.json"
+    },
+    {
+      "module": "GAME_KEYBOARD_ACTION_PACK",
+      "source": "recomp/source/actionpu.c",
+      "role": "byte_exact_game_source_turbo_c_2_01",
+      "image_offsets": [
+        89477
+      ],
+      "verification_manifest": "recomp/source/actionpu.json"
+    },
+    {
+      "module": "GAME_KEYBOARD_ACTION_MONSTER_STATUS",
+      "source": "recomp/source/actionsu.c",
+      "role": "byte_exact_game_source_turbo_c_2_01",
+      "image_offsets": [
+        236607
+      ],
+      "verification_manifest": "recomp/source/actionsu.json"
+    },
+    {
+      "module": "GAME_INNATE_INVOCATION",
+      "source": "recomp/source/invoke.c",
+      "role": "byte_exact_game_source_turbo_c_2_01",
+      "image_offsets": [
+        121475
+      ],
+      "verification_manifest": "recomp/source/invoke.json"
+    },
+    {
+      "module": "GAME_KEYBOARD_ACTION_INVOKE",
+      "source": "recomp/source/actioniu.c",
+      "role": "byte_exact_game_source_turbo_c_2_01",
+      "image_offsets": [
+        122090
+      ],
+      "verification_manifest": "recomp/source/actioniu.json"
+    },
+    {
+      "module": "GAME_KEYBOARD_ACTION_SEARCH",
+      "source": "recomp/source/actions.c",
+      "role": "byte_exact_game_source_turbo_c_2_01",
+      "image_offsets": [
+        98088
+      ],
+      "verification_manifest": "recomp/source/actions.json"
+    },
+    {
+      "module": "GAME_KEYBOARD_ACTION_APPRAISE_ACTOR",
+      "source": "recomp/source/actionwu.c",
+      "role": "byte_exact_game_source_turbo_c_2_01",
+      "image_offsets": [
+        119078
+      ],
+      "verification_manifest": "recomp/source/actionwu.json"
+    },
+    {
+      "module": "GAME_EQUIPMENT_SLOT_SELECTORS",
+      "source": "recomp/source/handslot.c",
+      "role": "byte_exact_game_source_turbo_c_2_01",
+      "image_offsets": [
+        85395,
+        85605
+      ],
+      "verification_manifest": "recomp/source/handslot.json"
+    },
+    {
+      "module": "GAME_IN_HAND_ITEM_SELECTOR",
+      "source": "recomp/source/handpick.c",
+      "role": "byte_exact_game_source_turbo_c_2_01",
+      "image_offsets": [
+        83827
+      ],
+      "verification_manifest": "recomp/source/handpick.json"
+    },
+    {
+      "module": "GAME_KEYBOARD_ACTION_ZAP_ITEM",
+      "source": "recomp/source/actz.c",
+      "role": "byte_exact_game_source_turbo_c_2_01",
+      "image_offsets": [84340],
+      "verification_manifest": "recomp/source/actz.json"
+    },
+    {
+      "module": "GAME_VISIBLE_TARGET_MAP_BLINK",
+      "source": "recomp/source/targdraw.c",
+      "role": "byte_exact_game_source_turbo_c_2_01",
+      "image_offsets": [179190],
+      "verification_manifest": "recomp/source/targdraw.json"
+    },
+    {
+      "module": "GAME_CURRENT_ACTOR_VIEW_REDRAW",
+      "source": "recomp/source/curdraw.c",
+      "role": "byte_exact_game_source_turbo_c_2_01",
+      "image_offsets": [158604],
+      "verification_manifest": "recomp/source/curdraw.json"
+    },
+    {
+      "module": "GAME_KEYBOARD_ACTION_PACK_LIST",
+      "source": "recomp/source/acti.c",
+      "role": "byte_exact_game_source_turbo_c_2_01",
+      "image_offsets": [89300],
+      "verification_manifest": "recomp/source/acti.json"
+    },
+    {
+      "module": "GAME_KEYBOARD_ACTION_NAME_TARGET",
+      "source": "recomp/source/actn.c",
+      "role": "byte_exact_game_source_turbo_c_2_01",
+      "image_offsets": [112041],
+      "verification_manifest": "recomp/source/actn.json"
+    },
+    {
+      "module": "GAME_KEYBOARD_ACTION_EQUIPMENT",
+      "source": "recomp/source/acte.c",
+      "role": "byte_exact_game_source_turbo_c_2_01",
+      "image_offsets": [94651],
+      "verification_manifest": "recomp/source/acte.json"
+    },
+    {
+      "module": "GAME_KEYBOARD_HELP_SCREEN",
+      "source": "recomp/source/help.c",
+      "role": "byte_exact_game_source_turbo_c_2_01",
+      "image_offsets": [23616],
+      "verification_manifest": "recomp/source/help.json"
+    },
+    {
+      "module": "GAME_INPUT_DIRECTION_PREPARATION",
+      "source": "recomp/source/dirhelp.c",
+      "role": "byte_exact_game_source_turbo_c_2_01",
+      "image_offsets": [24008],
+      "verification_manifest": "recomp/source/dirhelp.json"
+    },
+    {
+      "module": "GRAPHC",
+      "source": "recomp/candidates/bgi.c",
+      "role": "recovered_borland_library_source"
+    },
+    {
+      "module": "GRAPH",
+      "source": "recomp/candidates/graph.c",
+      "role": "recovered_borland_library_source"
+    },
+    {
+      "module": "BGIOVR",
+      "source": "recomp/candidates/ovr.c",
+      "role": "recovered_borland_library_source"
+    },
+    {
+      "module": "GAME_SIGHT",
+      "source": "recomp/source/sight.c",
+      "role": "byte_exact_game_source_turbo_c_2_01",
+      "image_offsets": [
+        131927
+      ],
+      "verification_manifest": "recomp/source/sight.json"
+    },
+    {
+      "module": "GAME_LEAVES",
+      "source": "recomp/source/leaves.c",
+      "role": "byte_exact_game_source_turbo_c_2_01",
+      "image_offsets": [
+        22192,
+        22237,
+        22819,
+        27489,
+        38996,
+        47488,
+        54737,
+        57039,
+        118872,
+        118922,
+        118986,
+        119019,
+        134039,
+        134084,
+        138372,
+        144436,
+        210787,
+        229112,
+        229166
+      ],
+      "verification_manifest": "recomp/source/leaves.json"
+    },
+    {
+      "module": "GAME_INPUT",
+      "source": "recomp/source/input.c",
+      "role": "byte_exact_game_source_turbo_c_2_01",
+      "image_offsets": [
+        29412
+      ],
+      "verification_manifest": "recomp/source/input.json"
+    },
+    {
+      "module": "GAME_ACTION_WALK",
+      "source": "recomp/source/actwalk.c",
+      "role": "byte_exact_game_source_turbo_c_2_01",
+      "image_offsets": [
+        29473,
+        29683,
+        29886
+      ],
+      "verification_manifest": "recomp/source/actwalk.json"
+    },
+    {
+      "module": "GAME_MAP_LEAVES",
+      "source": "recomp/source/mapleaf.c",
+      "role": "byte_exact_game_source_turbo_c_2_01",
+      "compiler_flags": [
+        "-mh",
+        "-O",
+        "-Z",
+        "-k"
+      ],
+      "image_offsets": [
+        22107,
+        27572,
+        32302,
+        38634,
+        38743,
+        190028
+      ],
+      "verification_manifest": "recomp/source/map_leaves.json"
+    },
+    {
+      "module": "GAME_LIST_LEAVES",
+      "source": "recomp/source/listleaf.c",
+      "role": "byte_exact_game_source_turbo_c_2_01",
+      "image_offsets": [
+        26648,
+        26723
+      ],
+      "verification_manifest": "recomp/source/list_leaves.json"
+    },
+    {
+      "module": "GAME_MISC_LEAVES",
+      "source": "recomp/source/misc.c",
+      "role": "byte_exact_game_source_turbo_c_2_01",
+      "image_offsets": [
+        23473,
+        23555,
+        57901,
+        186596,
+        210697
+      ],
+      "verification_manifest": "recomp/source/misc.json"
+    },
+    {
+      "module": "GAME_TABLE_LEAVES",
+      "source": "recomp/source/tables.c",
+      "role": "byte_exact_game_source_turbo_c_2_01",
+      "image_offsets": [
+        58027,
+        64127,
+        64209,
+        122503
+      ],
+      "verification_manifest": "recomp/source/tables.json"
+    },
+    {
+      "module": "GAME_LINK_LEAVES",
+      "source": "recomp/source/links.c",
+      "role": "byte_exact_game_source_turbo_c_2_01",
+      "image_offsets": [
+        26915,
+        27196,
+        27360
+      ],
+      "verification_manifest": "recomp/source/links.json"
+    },
+    {
+      "module": "GAME_MORE_LINKS",
+      "source": "recomp/source/linkmore.c",
+      "role": "byte_exact_game_source_turbo_c_2_01",
+      "image_offsets": [
+        60955,
+        88378,
+        88689,
+        138491,
+        212823,
+        214356,
+        221398,
+        221492
+      ],
+      "verification_manifest": "recomp/source/linkmore.json"
+    },
+    {
+      "module": "GAME_WRAPPERS",
+      "source": "recomp/source/wrappers.c",
+      "role": "byte_exact_listed_functions_turbo_c_2_01",
+      "image_offsets": [
+        138281,
+        148331,
+        151911,
+        153594,
+        168597,
+        183893,
+        199537,
+        216981
+      ],
+      "verification_manifest": "recomp/source/wrappers.json"
+    },
+    {
+      "module": "GAME_FAR_WRAPPERS",
+      "source": "recomp/source/farwrap.c",
+      "role": "byte_exact_game_source_turbo_c_2_01",
+      "compiler_flags": [
+        "-mh",
+        "-O",
+        "-Z",
+        "-k"
+      ],
+      "image_offsets": [
+        18198,
+        145949,
+        158675,
+        162021,
+        199801
+      ],
+      "verification_manifest": "recomp/source/farwrap.json"
+    },
+    {
+      "module": "GAME_GRID_CALCULATIONS",
+      "source": "recomp/source/gridcalc.c",
+      "role": "byte_exact_game_source_turbo_c_2_01",
+      "image_offsets": [
+        123498,
+        123669,
+        145248
+      ],
+      "verification_manifest": "recomp/source/gridcalc.json"
+    },
+    {
+      "module": "GAME_VIEWPORT_COPY",
+      "source": "recomp/source/viewport.c",
+      "role": "byte_exact_game_source_turbo_c_2_01",
+      "image_offsets": [
+        76214
+      ],
+      "verification_manifest": "recomp/source/viewport.json"
+    },
+    {
+      "module": "GAME_RECORD_DISPATCH",
+      "source": "recomp/source/dispatch.c",
+      "role": "byte_exact_game_source_turbo_c_2_01",
+      "image_offsets": [
+        131859
+      ],
+      "verification_manifest": "recomp/source/dispatch.json"
+    },
+    {
+      "module": "GAME_LEVEL_EFFECTS",
+      "source": "recomp/source/spawn.c",
+      "role": "byte_exact_game_source_turbo_c_2_01",
+      "image_offsets": [
+        240779
+      ],
+      "verification_manifest": "recomp/source/spawn.json"
+    },
+    {
+      "module": "GAME_CELL_LIST_UNLINK",
+      "source": "recomp/source/listgrid.c",
+      "role": "byte_exact_game_source_turbo_c_2_01",
+      "image_offsets": [
+        47816
+      ],
+      "verification_manifest": "recomp/source/listgrid.json"
+    },
+    {
+      "module": "GAME_DIRECTION",
+      "source": "recomp/source/direct.c",
+      "role": "byte_exact_game_source_turbo_c_2_01",
+      "image_offsets": [
+        19277
+      ],
+      "verification_manifest": "recomp/source/direct.json"
+    },
+    {
+      "module": "GAME_MORE_PURE",
+      "source": "recomp/source/puremore.c",
+      "role": "byte_exact_game_source_turbo_c_2_01",
+      "image_offsets": [
+        57945,
+        58083,
+        58205,
+        71438,
+        73017,
+        167108
+      ],
+      "verification_manifest": "recomp/source/puremore.json"
+    },
+    {
+      "module": "GAME_GRID_INITIALIZATION",
+      "source": "recomp/source/gridinit.c",
+      "role": "byte_exact_game_source_turbo_c_2_01",
+      "compiler_flags": [
+        "-mh",
+        "-O",
+        "-Z",
+        "-k"
+      ],
+      "image_offsets": [
+        38583,
+        38854
+      ],
+      "verification_manifest": "recomp/source/gridinit.json"
+    },
+    {
+      "module": "GAME_RANDOM_NOISE",
+      "source": "recomp/source/noise.c",
+      "role": "byte_exact_game_source_turbo_c_2_01",
+      "image_offsets": [
+        229046
+      ],
+      "verification_manifest": "recomp/source/noise.json"
+    },
+    {
+      "module": "GAME_MORE_ACTIONS",
+      "source": "recomp/source/moreact.c",
+      "role": "byte_exact_game_source_turbo_c_2_01",
+      "compiler_flags": [
+        "-mh",
+        "-O",
+        "-Z",
+        "-k"
+      ],
+      "image_offsets": [
+        111457,
+        147402,
+        147482,
+        153525,
+        166657,
+        200685
+      ],
+      "verification_manifest": "recomp/source/moreact.json"
+    },
+    {
+      "module": "GAME_KEYED_LISTS",
+      "source": "recomp/source/keylist.c",
+      "role": "byte_exact_game_source_turbo_c_2_01",
+      "image_offsets": [
+        214044,
+        214148
+      ],
+      "verification_manifest": "recomp/source/keylist.json"
+    },
+    {
+      "module": "GAME_RELATED_NODE_COLLECTION",
+      "source": "recomp/source/collect.c",
+      "role": "byte_exact_game_source_turbo_c_2_01",
+      "compiler_flags": [
+        "-mh",
+        "-O",
+        "-Z",
+        "-k"
+      ],
+      "image_offsets": [
+        219894
+      ],
+      "verification_manifest": "recomp/source/collect.json"
+    },
+    {
+      "module": "GAME_UNREFERENCED_LIST_SWEEPS",
+      "source": "recomp/source/sweeps.c",
+      "role": "byte_exact_game_source_turbo_c_2_01",
+      "image_offsets": [
+        212955,
+        213255,
+        213555,
+        213855
+      ],
+      "verification_manifest": "recomp/source/sweeps.json"
+    },
+    {
+      "module": "GAME_POOL_ALLOCATOR",
+      "source": "recomp/source/pool.c",
+      "role": "byte_exact_game_source_turbo_c_2_01",
+      "image_offsets": [
+        118771
+      ],
+      "verification_manifest": "recomp/source/pool.json"
+    },
+    {
+      "module": "GAME_RECORD_EFFECTS",
+      "source": "recomp/source/effects.c",
+      "role": "byte_exact_game_source_turbo_c_2_01",
+      "image_offsets": [
+        205251,
+        208249
+      ],
+      "verification_manifest": "recomp/source/effects.json"
+    },
+    {
+      "module": "GAME_RECORD_POSITION",
+      "source": "recomp/source/position.c",
+      "role": "byte_exact_game_source_turbo_c_2_01",
+      "image_offsets": [
+        81754
+      ],
+      "verification_manifest": "recomp/source/position.json"
+    },
+    {
+      "module": "GAME_SCREEN_INITIALIZATION",
+      "source": "recomp/source/screen.c",
+      "role": "byte_exact_game_source_turbo_c_2_01",
+      "compiler_flags": [
+        "-mh",
+        "-O",
+        "-Z",
+        "-k"
+      ],
+      "image_offsets": [
+        75814,
+        76090,
+        231242
+      ],
+      "verification_manifest": "recomp/source/screen.json"
+    },
+    {
+      "module": "GAME_RECORD_CLEANUP",
+      "source": "recomp/source/cleanup.c",
+      "role": "byte_exact_game_source_turbo_c_2_01",
+      "image_offsets": [
+        75707
+      ],
+      "verification_manifest": "recomp/source/cleanup.json"
+    },
+    {
+      "module": "GAME_RELATED_RECORDS",
+      "source": "recomp/source/related.c",
+      "role": "byte_exact_game_source_turbo_c_2_01",
+      "image_offsets": [
+        75621
+      ],
+      "verification_manifest": "recomp/source/related.json"
+    },
+    {
+      "module": "GAME_RECORD_CREATION",
+      "source": "recomp/source/listnew.c",
+      "role": "byte_exact_game_source_turbo_c_2_01",
+      "image_offsets": [
+        26353,
+        26471,
+        57738
+      ],
+      "verification_manifest": "recomp/source/listnew.json"
+    },
+    {
+      "module": "GAME_EVENT_RECORDS",
+      "source": "recomp/source/eventnew.c",
+      "role": "byte_exact_game_source_turbo_c_2_01",
+      "image_offsets": [
+        26798,
+        27001
+      ],
+      "verification_manifest": "recomp/source/eventnew.json"
+    },
+    {
+      "module": "GAME_MAP_CELL_OBJECTS",
+      "source": "recomp/source/mapcell.c",
+      "role": "byte_exact_game_source_turbo_c_2_01",
+      "image_offsets": [
+        47539,
+        47694,
+        50050,
+        50402
+      ],
+      "verification_manifest": "recomp/source/mapcell.json"
+    },
+    {
+      "module": "GAME_POINTER_RELEASE",
+      "source": "recomp/source/release.c",
+      "role": "byte_exact_game_source_turbo_c_2_01",
+      "image_offsets": [
+        211988,
+        212538,
+        212654
+      ],
+      "verification_manifest": "recomp/source/release.json"
+    },
+    {
+      "module": "GAME_COMMON_NODE_ALLOCATOR",
+      "source": "recomp/source/nalloc.c",
+      "role": "byte_exact_game_source_turbo_c_2_01",
+      "image_offsets": [
+        210939
+      ],
+      "verification_manifest": "recomp/source/nalloc.json"
+    },
+    {
+      "module": "GAME_24_BYTE_RECORD_ALLOCATOR",
+      "source": "recomp/source/alloc24.c",
+      "role": "byte_exact_game_source_turbo_c_2_01",
+      "image_offsets": [
+        211762
+      ],
+      "verification_manifest": "recomp/source/alloc24.json"
+    },
+    {
+      "module": "GAME_LARGE_RECORD_ALLOCATOR",
+      "source": "recomp/source/bigalloc.c",
+      "role": "byte_exact_game_source_turbo_c_2_01",
+      "image_offsets": [
+        211137
+      ],
+      "verification_manifest": "recomp/source/bigalloc.json"
+    },
+    {
+      "module": "GAME_LARGE_RECORD_RELEASE",
+      "source": "recomp/source/lrelease.c",
+      "role": "byte_exact_game_source_turbo_c_2_01",
+      "image_offsets": [
+        212293
+      ],
+      "verification_manifest": "recomp/source/lrelease.json"
+    },
+    {
+      "module": "GAME_LINE_PATH_MARKING",
+      "source": "recomp/source/pathmark.c",
+      "role": "byte_exact_game_source_turbo_c_2_01",
+      "image_offsets": [
+        129375,
+        129595,
+        129663,
+        129709
+      ],
+      "verification_manifest": "recomp/source/trace.json"
+    },
+    {
+      "module": "GAME_CELL_NODE_INSERTION",
+      "source": "recomp/source/celladd.c",
+      "role": "byte_exact_game_source_turbo_c_2_01",
+      "image_offsets": [
+        45294,
+        45642,
+        45692
+      ],
+      "verification_manifest": "recomp/source/celladd.json"
+    },
+    {
+      "module": "GAME_MESSAGE_UTILITIES",
+      "source": "recomp/source/msgutil.c",
+      "role": "byte_exact_game_source_turbo_c_2_01",
+      "compiler_flags": [
+        "-mh",
+        "-O",
+        "-Z",
+        "-k"
+      ],
+      "image_offsets": [
+        29927,
+        30078,
+        30542,
+        30699,
+        31175,
+        31213,
+        31251,
+        31279,
+        31315,
+        31373,
+        31411,
+        31486
+      ],
+      "verification_manifest": "recomp/source/msgutil.json"
+    },
+    {
+      "module": "GAME_FOG_WARNING",
+      "source": "recomp/source/fogwarn.c",
+      "role": "byte_exact_game_source_turbo_c_2_01",
+      "image_offsets": [
+        210821
+      ],
+      "verification_manifest": "recomp/source/fogwarn.json"
+    },
+    {
+      "module": "GAME_BLINDNESS_STATUS",
+      "source": "recomp/source/blind.c",
+      "role": "byte_exact_game_source_turbo_c_2_01",
+      "image_offsets": [
+        162789
+      ],
+      "verification_manifest": "recomp/source/blind.json"
+    },
+    {
+      "module": "GAME_FLIGHT_STATUS",
+      "source": "recomp/source/flight.c",
+      "role": "byte_exact_game_source_turbo_c_2_01",
+      "image_offsets": [
+        179276,
+        179412
+      ],
+      "verification_manifest": "recomp/source/flight.json"
+    },
+    {
+      "module": "GAME_CORPSE_NAME_FORMATTING",
+      "source": "recomp/source/corpse.c",
+      "role": "byte_exact_game_source_turbo_c_2_01",
+      "image_offsets": [
+        63552,
+        63659,
+        63929
+      ],
+      "verification_manifest": "recomp/source/corpse.json"
+    },
+    {
+      "module": "GAME_OPEN_POSITION_SEARCH",
+      "source": "recomp/source/findspot.c",
+      "role": "byte_exact_game_source_turbo_c_2_01",
+      "image_offsets": [
+        64291
+      ],
+      "verification_manifest": "recomp/source/findspot.json"
+    },
+    {
+      "module": "GAME_SPIRIT_REMOVAL",
+      "source": "recomp/source/spirit.c",
+      "role": "byte_exact_game_source_turbo_c_2_01",
+      "image_offsets": [
+        143848
+      ],
+      "verification_manifest": "recomp/source/spirit.json"
+    },
+    {
+      "module": "GAME_KIND_80_ACTION",
+      "source": "recomp/source/act80.c",
+      "role": "byte_exact_game_source_turbo_c_2_01",
+      "image_offsets": [
+        183785
+      ],
+      "verification_manifest": "recomp/source/act80.json"
+    },
+    {
+      "module": "GAME_FLAGGED_NODE_SELECTION",
+      "source": "recomp/source/nodepick.c",
+      "role": "byte_exact_game_source_turbo_c_2_01",
+      "image_offsets": [
+        94953
+      ],
+      "verification_manifest": "recomp/source/nodepick.json"
+    },
+    {
+      "module": "GAME_LINGERING_STATUS_MESSAGE",
+      "source": "recomp/source/flinch.c",
+      "role": "byte_exact_game_source_turbo_c_2_01",
+      "image_offsets": [
+        142114
+      ],
+      "verification_manifest": "recomp/source/flinch.json"
+    },
+    {
+      "module": "GAME_LEVEL_ITEM_ACTIVATION",
+      "source": "recomp/source/leveluse.c",
+      "role": "byte_exact_game_source_turbo_c_2_01",
+      "image_offsets": [
+        199416
+      ],
+      "verification_manifest": "recomp/source/leveluse.json"
+    },
+    {
+      "module": "GAME_CHARM_ESCAPE",
+      "source": "recomp/source/charm.c",
+      "role": "byte_exact_game_source_turbo_c_2_01",
+      "image_offsets": [
+        143535
+      ],
+      "verification_manifest": "recomp/source/charm.json"
+    },
+    {
+      "module": "GAME_STATIONARY_MOVEMENT",
+      "source": "recomp/source/wander.c",
+      "role": "byte_exact_game_source_turbo_c_2_01",
+      "image_offsets": [
+        143672
+      ],
+      "verification_manifest": "recomp/source/wander.json"
+    },
+    {
+      "module": "GAME_STATUS_AND_RUMOR_UI",
+      "source": "recomp/source/statusui.c",
+      "role": "byte_exact_game_source_turbo_c_2_01",
+      "image_offsets": [
+        231555,
+        231716,
+        231884,
+        232046,
+        232232,
+        232399,
+        232562,
+        232824,
+        232915,
+        233235,
+        233361,
+        233450
+      ],
+      "verification_manifest": "recomp/source/statusui.json"
+    },
+    {
+      "module": "GAME_POSITION_DAMAGE",
+      "source": "recomp/source/hazard.c",
+      "role": "byte_exact_game_source_turbo_c_2_01",
+      "image_offsets": [
+        189269
+      ],
+      "verification_manifest": "recomp/source/hazard.json"
+    },
+    {
+      "module": "GAME_TIME_DATE_REPORT",
+      "source": "recomp/source/clock.c",
+      "role": "byte_exact_game_source_turbo_c_2_01",
+      "image_offsets": [
+        246307
+      ],
+      "verification_manifest": "recomp/source/clock.json"
+    },
+    {
+      "module": "GAME_TEXT_LIST_ENTRY",
+      "source": "recomp/source/listtext.c",
+      "role": "byte_exact_game_source_turbo_c_2_01",
+      "image_offsets": [
+        75899
+      ],
+      "verification_manifest": "recomp/source/listtext.json"
+    },
+    {
+      "module": "GAME_WALL_CELL_MARKING",
+      "source": "recomp/source/cellmark.c",
+      "role": "byte_exact_game_source_turbo_c_2_01",
+      "image_offsets": [
+        205049
+      ],
+      "verification_manifest": "recomp/source/cellmark.json"
+    },
+    {
+      "module": "GAME_FEAR_REDUCTION",
+      "source": "recomp/source/fear.c",
+      "role": "byte_exact_game_source_turbo_c_2_01",
+      "image_offsets": [
+        150209,
+        150365,
+        150616
+      ],
+      "verification_manifest": "recomp/source/fear.json"
+    },
+    {
+      "module": "GAME_CURSE_REMOVAL",
+      "source": "recomp/source/uncurse.c",
+      "role": "byte_exact_game_source_turbo_c_2_01",
+      "image_offsets": [
+        153145
+      ],
+      "verification_manifest": "recomp/source/uncurse.json"
+    },
+    {
+      "module": "GAME_SPECIAL_ITEM_SELECTION",
+      "source": "recomp/source/special.c",
+      "role": "byte_exact_game_source_turbo_c_2_01",
+      "image_offsets": [
+        94749
+      ],
+      "verification_manifest": "recomp/source/special.json"
+    },
+    {
+      "module": "GAME_FOOD_EFFECT_CLEANUP",
+      "source": "recomp/source/foodfx.c",
+      "role": "byte_exact_game_source_turbo_c_2_01",
+      "image_offsets": [
+        117441
+      ],
+      "verification_manifest": "recomp/source/foodfx.json"
+    },
+    {
+      "module": "GAME_SENSITIVITY_EFFECT",
+      "source": "recomp/source/sensitiv.c",
+      "role": "byte_exact_game_source_turbo_c_2_01",
+      "image_offsets": [
+        145750
+      ],
+      "verification_manifest": "recomp/source/sensitiv.json"
+    },
+    {
+      "module": "GAME_CHAIN_RECORD_REMOVAL",
+      "source": "recomp/source/unlink.c",
+      "role": "byte_exact_game_source_turbo_c_2_01",
+      "image_offsets": [
+        28341
+      ],
+      "verification_manifest": "recomp/source/unlink.json"
+    },
+    {
+      "module": "GAME_CURSE_EFFECT_CONSTRUCTION",
+      "source": "recomp/source/cursefx.c",
+      "role": "byte_exact_game_source_turbo_c_2_01",
+      "image_offsets": [
+        153318
+      ],
+      "verification_manifest": "recomp/source/cursefx.json"
+    },
+    {
+      "module": "GAME_POSITION_RECORD_DECAY",
+      "source": "recomp/source/decay.c",
+      "role": "byte_exact_game_source_turbo_c_2_01",
+      "image_offsets": [
+        184185
+      ],
+      "verification_manifest": "recomp/source/decay.json"
+    },
+    {
+      "module": "GAME_TIMED_EFFECT_UPDATE",
+      "source": "recomp/source/effecttm.c",
+      "role": "byte_exact_game_source_turbo_c_2_01",
+      "image_offsets": [
+        196865
+      ],
+      "verification_manifest": "recomp/source/effecttm.json"
+    },
+    {
+      "module": "GAME_DUNGEON_LEVEL_HEADING",
+      "source": "recomp/source/dlevel.c",
+      "role": "byte_exact_game_source_turbo_c_2_01",
+      "image_offsets": [
+        231321
+      ],
+      "verification_manifest": "recomp/source/dlevel.json"
+    },
+    {
+      "module": "GAME_CONDITIONAL_ACTOR_DAMAGE",
+      "source": "recomp/source/burnfx.c",
+      "role": "byte_exact_game_source_turbo_c_2_01",
+      "image_offsets": [
+        162545
+      ],
+      "verification_manifest": "recomp/source/burnfx.json"
+    },
+    {
+      "module": "GAME_EFFECT_RESISTANCE_CHECK",
+      "source": "recomp/source/resist.c",
+      "role": "byte_exact_game_source_turbo_c_2_01",
+      "image_offsets": [
+        138043
+      ],
+      "verification_manifest": "recomp/source/resist.json"
+    },
+    {
+      "module": "GAME_LINKED_EFFECT_DISPATCH",
+      "source": "recomp/source/dispatch.c",
+      "role": "byte_exact_game_source_turbo_c_2_01",
+      "image_offsets": [
+        217033
+      ],
+      "verification_manifest": "recomp/source/dispatch.json"
+    },
+    {
+      "module": "GAME_RANDOM_RECORD_RELOCATION",
+      "source": "recomp/source/relocate.c",
+      "role": "byte_exact_game_source_turbo_c_2_01",
+      "image_offsets": [
+        151955
+      ],
+      "verification_manifest": "recomp/source/relocate.json"
+    },
+    {
+      "module": "GAME_INVENTORY_NODE_UNLINK",
+      "source": "recomp/source/itemdrop.c",
+      "role": "byte_exact_game_source_turbo_c_2_01",
+      "image_offsets": [
+        193812
+      ],
+      "verification_manifest": "recomp/source/itemdrop.json"
+    },
+    {
+      "module": "GAME_ACTOR_EFFECT_AMOUNT_TOTAL",
+      "source": "recomp/source/countamt.c",
+      "role": "byte_exact_game_source_turbo_c_2_01",
+      "image_offsets": [
+        184924
+      ],
+      "verification_manifest": "recomp/source/countamt.json"
+    },
+    {
+      "module": "GAME_MUTATING_EFFECT_WALK",
+      "source": "recomp/source/effwalk.c",
+      "role": "byte_exact_game_source_turbo_c_2_01",
+      "image_offsets": [
+        202983
+      ],
+      "verification_manifest": "recomp/source/effwalk.json"
+    },
+    {
+      "module": "GAME_FOUR_RECORD_ORIGIN_SPAWN",
+      "source": "recomp/source/spawn4.c",
+      "role": "byte_exact_game_source_turbo_c_2_01",
+      "image_offsets": [
+        42713
+      ],
+      "verification_manifest": "recomp/source/spawn4.json"
+    },
+    {
+      "module": "GAME_BOUND_ACTOR_RELEASE",
+      "source": "recomp/source/freeact.c",
+      "role": "byte_exact_game_source_turbo_c_2_01",
+      "image_offsets": [
+        154340
+      ],
+      "verification_manifest": "recomp/source/freeact.json"
+    },
+    {
+      "module": "GAME_RECORD_EFFECT_EQUALITY",
+      "source": "recomp/source/receq.c",
+      "role": "byte_exact_game_source_turbo_c_2_01",
+      "image_offsets": [
+        90039
+      ],
+      "verification_manifest": "recomp/source/receq.json"
+    },
+    {
+      "module": "GAME_ACTOR_HEALING_OR_PAIN",
+      "source": "recomp/source/healhurt.c",
+      "role": "byte_exact_game_source_turbo_c_2_01",
+      "image_offsets": [
+        139073
+      ],
+      "verification_manifest": "recomp/source/healhurt.json"
+    },
+    {
+      "module": "GAME_GLOBAL_SLEEP_TRANSITIONS",
+      "source": "recomp/source/sleeps.c",
+      "role": "byte_exact_game_source_turbo_c_2_01",
+      "image_offsets": [
+        245797,
+        246062
+      ],
+      "verification_manifest": "recomp/source/sleeps.json"
+    },
+    {
+      "module": "GAME_SCALED_EFFECT_WRAPPERS",
+      "source": "recomp/source/scaled.c",
+      "role": "byte_exact_game_source_turbo_c_2_01",
+      "image_offsets": [
+        139363,
+        139555
+      ],
+      "verification_manifest": "recomp/source/scaled.json"
+    },
+    {
+      "module": "GAME_POSITION_EFFECT_WRAPPERS",
+      "source": "recomp/source/poswrap.c",
+      "role": "byte_exact_game_source_turbo_c_2_01",
+      "image_offsets": [
+        136286,
+        136366,
+        136411,
+        136492
+      ],
+      "verification_manifest": "recomp/source/poswrap.json"
+    },
+    {
+      "module": "GAME_ACTOR_MINIMUM_VALUE",
+      "source": "recomp/source/actmin.c",
+      "role": "byte_exact_game_source_turbo_c_2_01",
+      "image_offsets": [
+        188311
+      ],
+      "verification_manifest": "recomp/source/actmin.json"
+    },
+    {
+      "module": "GAME_ACTOR_STATE_PREPARATION",
+      "source": "recomp/source/actprep.c",
+      "role": "byte_exact_game_source_turbo_c_2_01",
+      "image_offsets": [
+        22009
+      ],
+      "verification_manifest": "recomp/source/actprep.json"
+    },
+    {
+      "module": "GAME_ACTOR_ATTACHMENT_CREATION",
+      "source": "recomp/source/actatt.c",
+      "role": "byte_exact_game_source_turbo_c_2_01",
+      "image_offsets": [
+        197998
+      ],
+      "verification_manifest": "recomp/source/actatt.json"
+    },
+    {
+      "module": "GAME_POSITIONED_TEMPORARY_RECORD",
+      "source": "recomp/source/spawnpos.c",
+      "role": "byte_exact_game_source_turbo_c_2_01",
+      "image_offsets": [
+        123004
+      ],
+      "verification_manifest": "recomp/source/spawnpos.json"
+    },
+    {
+      "module": "GAME_FOCUSED_ACTOR_UPDATE",
+      "source": "recomp/source/focusup.c",
+      "role": "byte_exact_game_source_turbo_c_2_01",
+      "image_offsets": [
+        75464
+      ],
+      "verification_manifest": "recomp/source/focusup.json"
+    },
+    {
+      "module": "GAME_RANDOM_RECORD_PLACEMENT",
+      "source": "recomp/source/randrec.c",
+      "role": "superseded_by_byte_exact_partyall_module",
+      "verification_manifest": "recomp/source/randrec.json"
+    },
+    {
+      "module": "GAME_MODAL_WAIT_LOOP",
+      "source": "recomp/source/waitui.c",
+      "role": "byte_exact_game_source_turbo_c_2_01",
+      "compiler_flags": [
+        "-mh",
+        "-O",
+        "-Z",
+        "-k"
+      ],
+      "image_offsets": [
+        226047
+      ],
+      "verification_manifest": "recomp/source/waitui.json"
+    },
+    {
+      "module": "GAME_CONDITIONAL_ACTOR_LINK",
+      "source": "recomp/source/actlink.c",
+      "role": "byte_exact_game_source_turbo_c_2_01",
+      "image_offsets": [
+        165381
+      ],
+      "verification_manifest": "recomp/source/actlink.json"
+    },
+    {
+      "module": "GAME_ITEM_POISONING",
+      "source": "recomp/source/poison.c",
+      "role": "byte_exact_game_source_turbo_c_2_01",
+      "image_offsets": [
+        150068
+      ],
+      "verification_manifest": "recomp/source/poison.json"
+    },
+    {
+      "module": "GAME_RECORD_HALVING",
+      "source": "recomp/source/halve.c",
+      "role": "byte_exact_game_source_turbo_c_2_01",
+      "image_offsets": [
+        180517
+      ],
+      "verification_manifest": "recomp/source/halve.json"
+    },
+    {
+      "module": "GAME_POSITIONED_RECORD_CHAIN",
+      "source": "recomp/source/poschain.c",
+      "role": "byte_exact_game_source_turbo_c_2_01",
+      "image_offsets": [
+        129842
+      ],
+      "verification_manifest": "recomp/source/poschain.json"
+    },
+    {
+      "module": "GAME_POISON_EFFECT_CONSTRUCTION",
+      "source": "recomp/source/poisonfx.c",
+      "role": "byte_exact_game_source_turbo_c_2_01",
+      "image_offsets": [
+        148646,
+        148778,
+        148920,
+        149164,
+        149426,
+        149849,
+        150033
+      ],
+      "verification_manifest": "recomp/source/poisonfx.json"
+    },
+    {
+      "module": "GAME_CELL_INDEXED_OBJECT_UPDATE",
+      "source": "recomp/source/cellobj.c",
+      "role": "byte_exact_game_source_turbo_c_2_01",
+      "image_offsets": [
+        50255
+      ],
+      "verification_manifest": "recomp/source/cellobj.json"
+    },
+    {
+      "module": "GAME_RANDOM_MAP_PATHS",
+      "source": "recomp/source/maprect.c",
+      "role": "byte_exact_game_source_turbo_c_2_01",
+      "image_offsets": [
+        44396
+      ],
+      "verification_manifest": "recomp/source/maprect.json"
+    },
+    {
+      "module": "GAME_LEVEL_MAP_SELECTOR",
+      "source": "recomp/source/mapsetup.c",
+      "role": "byte_exact_game_source_turbo_c_2_01",
+      "image_offsets": [
+        44515
+      ],
+      "verification_manifest": "recomp/source/mapsetup.json"
+    },
+    {
+      "module": "GAME_RANDOM_MAP_CODE",
+      "source": "recomp/source/mapcode.c",
+      "role": "byte_exact_game_source_turbo_c_2_01",
+      "image_offsets": [
+        44709
+      ],
+      "verification_manifest": "recomp/source/mapcode.json"
+    },
+    {
+      "module": "GAME_TYPE_GATED_EFFECT",
+      "source": "recomp/source/typegate.c",
+      "role": "byte_exact_game_source_turbo_c_2_01",
+      "image_offsets": [
+        154179
+      ],
+      "verification_manifest": "recomp/source/typematch.json"
+    },
+    {
+      "module": "GAME_ACTOR_FLEEING_GATE",
+      "source": "recomp/source/fleechk.c",
+      "role": "byte_exact_game_source_turbo_c_2_01",
+      "image_offsets": [
+        143356
+      ],
+      "verification_manifest": "recomp/source/fleechk.json"
+    },
+    {
+      "module": "GAME_LEVEL_INITIALIZATION",
+      "source": "recomp/source/levelini.c",
+      "role": "byte_exact_game_source_turbo_c_2_01",
+      "image_offsets": [
+        18007
+      ],
+      "verification_manifest": "recomp/source/levelini.json"
+    },
+    {
+      "module": "GAME_CONDITIONAL_ACTION_CHAIN",
+      "source": "recomp/source/actchain.c",
+      "role": "byte_exact_game_source_turbo_c_2_01",
+      "image_offsets": [
+        28602
+      ],
+      "verification_manifest": "recomp/source/actchain.json"
+    },
+    {
+      "module": "GAME_SOURCE_LIST_REBUILD",
+      "source": "recomp/source/srclists.c",
+      "role": "byte_exact_game_source_turbo_c_2_01",
+      "image_offsets": [
+        220071,
+        220242
+      ],
+      "verification_manifest": "recomp/source/srclists.json"
+    },
+    {
+      "module": "GAME_OPEN_DIRECTION_PREDICATE",
+      "source": "recomp/source/openadj.c",
+      "role": "byte_exact_game_source_turbo_c_2_01",
+      "image_offsets": [
+        123986
+      ],
+      "verification_manifest": "recomp/source/openadj.json"
+    },
+    {
+      "module": "GAME_ACTOR_EFFECT_CHAIN",
+      "source": "recomp/source/acteff.c",
+      "role": "byte_exact_game_source_turbo_c_2_01",
+      "image_offsets": [
+        137865
+      ],
+      "verification_manifest": "recomp/source/acteff.json"
+    },
+    {
+      "module": "GAME_SURROUNDING_MAP_FEATURES",
+      "source": "recomp/source/mapfeat.c",
+      "role": "byte_exact_game_source_turbo_c_2_01",
+      "image_offsets": [
+        35614
+      ],
+      "verification_manifest": "recomp/source/mapfeat.json"
+    },
+    {
+      "module": "GAME_FOCUSED_RANDOM_ACTIONS",
+      "source": "recomp/source/focusact.c",
+      "role": "byte_exact_game_source_turbo_c_2_01",
+      "image_offsets": [
+        74287,
+        74532
+      ],
+      "verification_manifest": "recomp/source/focusact.json"
+    },
+    {
+      "module": "GAME_CELL_AMOUNT_UPDATES",
+      "source": "recomp/source/cellamt.c",
+      "role": "byte_exact_game_source_turbo_c_2_01",
+      "image_offsets": [
+        146657,
+        146852
+      ],
+      "verification_manifest": "recomp/source/cellamt.json"
+    },
+    {
+      "module": "GAME_MAP_ENTITY_CREATION",
+      "source": "recomp/source/entities.c",
+      "role": "byte_exact_game_source_turbo_c_2_01",
+      "image_offsets": [
+        73788,
+        74059
+      ],
+      "verification_manifest": "recomp/source/entities.json"
+    },
+    {
+      "module": "GAME_ACTOR_CELL_OBJECT_SCAN",
+      "source": "recomp/source/cellscan.c",
+      "role": "byte_exact_game_source_turbo_c_2_01",
+      "image_offsets": [
+        199580
+      ],
+      "verification_manifest": "recomp/source/cellscan.json"
+    },
+    {
+      "module": "GAME_TEXT_SYMBOL_DRAWING",
+      "source": "recomp/source/drawtext.c",
+      "role": "byte_exact_game_source_turbo_c_2_01",
+      "image_offsets": [
+        225180,
+        225445
+      ],
+      "verification_manifest": "recomp/source/drawtext.json"
+    },
+    {
+      "module": "GAME_ACTOR_FLINCH_DISPLACEMENT",
+      "source": "recomp/source/flnchawy.c",
+      "role": "byte_exact_game_source_turbo_c_2_01",
+      "image_offsets": [
+        144494
+      ],
+      "verification_manifest": "recomp/source/flnchawy.json"
+    },
+    {
+      "module": "GAME_CELL_RECORD_AMOUNT_UPDATE",
+      "source": "recomp/source/cellupd.c",
+      "role": "byte_exact_game_source_turbo_c_2_01",
+      "image_offsets": [
+        136057
+      ],
+      "verification_manifest": "recomp/source/cellupd.json"
+    },
+    {
+      "module": "GAME_VISIBLE_EFFECT_MESSAGE",
+      "source": "recomp/source/effmsg.c",
+      "role": "byte_exact_game_source_turbo_c_2_01",
+      "image_offsets": [
+        146403
+      ],
+      "verification_manifest": "recomp/source/effmsg.json"
+    },
+    {
+      "module": "GAME_NAMED_TABLE_SELECTION",
+      "source": "recomp/source/namesel.c",
+      "role": "byte_exact_game_source_turbo_c_2_01",
+      "image_offsets": [
+        161543
+      ],
+      "verification_manifest": "recomp/source/namesel.json"
+    },
+    {
+      "module": "GAME_ITEM_VITALITY_DRAIN",
+      "source": "recomp/source/itemdrn.c",
+      "role": "byte_exact_game_source_turbo_c_2_01",
+      "image_offsets": [
+        161769
+      ],
+      "verification_manifest": "recomp/source/itemdrn.json"
+    },
+    {
+      "module": "GAME_RANGE_GATED_EFFECT",
+      "source": "recomp/source/rangefx.c",
+      "role": "byte_exact_game_source_turbo_c_2_01",
+      "image_offsets": [
+        183527
+      ],
+      "verification_manifest": "recomp/source/rangefx.json"
+    },
+    {
+      "module": "GAME_POSITIONED_ACTOR_DRAIN",
+      "source": "recomp/source/objdrain.c",
+      "role": "byte_exact_game_source_turbo_c_2_01",
+      "image_offsets": [
+        148381
+      ],
+      "verification_manifest": "recomp/source/objdrain.json"
+    },
+    {
+      "module": "GAME_TRIGGERED_CELL_TRANSITION",
+      "source": "recomp/source/celltrig.c",
+      "role": "byte_exact_game_source_turbo_c_2_01",
+      "image_offsets": [
+        204783
+      ],
+      "verification_manifest": "recomp/source/celltrig.json"
+    },
+    {
+      "module": "GAME_GRAPHICS_TEXT_LAYOUT",
+      "source": "recomp/source/textinit.c",
+      "role": "byte_exact_game_source_turbo_c_2_01",
+      "image_offsets": [
+        229560,
+        229233
+      ],
+      "verification_manifest": "recomp/source/textinit.json"
+    },
+    {
+      "module": "GAME_HELD_ITEM_DISPATCH",
+      "source": "recomp/source/useitem.c",
+      "role": "byte_exact_game_source_turbo_c_2_01",
+      "image_offsets": [
+        96628
+      ],
+      "verification_manifest": "recomp/source/useitem.json"
+    },
+    {
+      "module": "GAME_ACTOR_VIEW_EDGES",
+      "source": "recomp/source/viewedge.c",
+      "role": "byte_exact_game_source_turbo_c_2_01",
+      "image_offsets": [
+        134129
+      ],
+      "verification_manifest": "recomp/source/viewedge.json"
+    },
+    {
+      "module": "GAME_MAP_OBJECT_PLACEMENT",
+      "source": "recomp/source/placeobj.c",
+      "role": "byte_exact_game_source_turbo_c_2_01",
+      "image_offsets": [
+        52637
+      ],
+      "verification_manifest": "recomp/source/placeobj.json"
+    },
+    {
+      "module": "GAME_MAP_OBJECT_CLEANUP_PASS",
+      "source": "recomp/source/gridfree.c",
+      "role": "byte_exact_game_source_turbo_c_2_01",
+      "image_offsets": [
+        38315
+      ],
+      "verification_manifest": "recomp/source/gridfree.json"
+    },
+    {
+      "module": "GAME_CELL_PATH_AND_PAYLOAD_PLACEMENT",
+      "source": "recomp/source/cellpath.c",
+      "role": "byte_exact_game_source_turbo_c_2_01",
+      "image_offsets": [
+        51898,
+        52230,
+        52931
+      ],
+      "verification_manifest": "recomp/source/cellpath.json"
+    },
+    {
+      "module": "GAME_RECTANGULAR_MAP_FEATURES",
+      "source": "recomp/source/mapshape.c",
+      "role": "byte_exact_game_source_turbo_c_2_01",
+      "image_offsets": [
+        42909,
+        43321,
+        43328,
+        43733
+      ],
+      "verification_manifest": "recomp/source/mapshape.json"
+    },
+    {
+      "module": "GAME_SMALL_MAP_FEATURE_SCATTER",
+      "source": "recomp/source/mapscat.c",
+      "role": "byte_exact_game_source_turbo_c_2_01",
+      "image_offsets": [
+        44120
+      ],
+      "verification_manifest": "recomp/source/mapscat.json"
+    },
+    {
+      "module": "GAME_TOTAL_ACTOR_EFFECT",
+      "source": "recomp/source/efftotal.c",
+      "role": "byte_exact_game_source_turbo_c_2_01",
+      "image_offsets": [
+        188406
+      ],
+      "verification_manifest": "recomp/source/efftotal.json"
+    },
+    {
+      "module": "GAME_LAYERED_VIEWPORT_BORDER",
+      "source": "recomp/source/drawbox.c",
+      "role": "byte_exact_game_source_turbo_c_2_01",
+      "image_offsets": [
+        225693
+      ],
+      "verification_manifest": "recomp/source/drawbox.json"
+    },
+    {
+      "module": "GAME_ACTOR_RECORD_REMOVAL",
+      "source": "recomp/source/actorout.c",
+      "role": "byte_exact_game_source_turbo_c_2_01",
+      "image_offsets": [
+        179563
+      ],
+      "verification_manifest": "recomp/source/actorout.json"
+    },
+    {
+      "module": "GAME_THIRTEEN_LINK_CHAIN_CHECK",
+      "source": "recomp/source/chain13.c",
+      "role": "superseded_by_byte_exact_partyall_module",
+      "verification_manifest": "recomp/source/chain13.json"
+    },
+    {
+      "module": "GAME_RANDOM_NEARBY_OBJECT_SEARCH",
+      "source": "recomp/source/findobj.c",
+      "role": "byte_exact_game_source_turbo_c_2_01",
+      "image_offsets": [
+        64530
+      ],
+      "verification_manifest": "recomp/source/findobj.json"
+    },
+    {
+      "module": "GAME_RANK_GATED_FOCUS_LINK",
+      "source": "recomp/source/ranklink.c",
+      "role": "byte_exact_game_source_turbo_c_2_01",
+      "image_offsets": [
+        145428
+      ],
+      "verification_manifest": "recomp/source/ranklink.json"
+    },
+    {
+      "module": "GAME_ACTOR_RESOURCE_RESTORATION",
+      "source": "recomp/source/restore.c",
+      "role": "byte_exact_game_source_turbo_c_2_01",
+      "image_offsets": [
+        140528
+      ],
+      "verification_manifest": "recomp/source/restore.json"
+    },
+    {
+      "module": "GAME_RANDOM_SINGLE_RECORD_SPAWN",
+      "source": "recomp/source/spawnone.c",
+      "role": "byte_exact_game_source_turbo_c_2_01",
+      "image_offsets": [
+        210414
+      ],
+      "verification_manifest": "recomp/source/spawnone.json"
+    },
+    {
+      "module": "GAME_DIRECTIONAL_FEAR_ACTION",
+      "source": "recomp/source/scareact.c",
+      "role": "byte_exact_game_source_turbo_c_2_01",
+      "image_offsets": [
+        143049
+      ],
+      "verification_manifest": "recomp/source/scareact.json"
+    },
+    {
+      "module": "GAME_LINKED_OBJECT_CLONE",
+      "source": "recomp/source/cloneobj.c",
+      "role": "byte_exact_game_source_turbo_c_2_01",
+      "image_offsets": [
+        91446
+      ],
+      "verification_manifest": "recomp/source/cloneobj.json"
+    },
+    {
+      "module": "GAME_PROBABILISTIC_ACTOR_DAMAGE",
+      "source": "recomp/source/actordmg.c",
+      "role": "byte_exact_game_source_turbo_c_2_01",
+      "image_offsets": [
+        180664
+      ],
+      "verification_manifest": "recomp/source/actordmg.json"
+    },
+    {
+      "module": "GAME_NEARBY_RECORD_PLACEMENT",
+      "source": "recomp/source/nearpos.c",
+      "role": "byte_exact_game_source_turbo_c_2_01",
+      "image_offsets": [
+        218569
+      ],
+      "verification_manifest": "recomp/source/nearpos.json"
+    },
+    {
+      "module": "GAME_TWO_PASS_MAP_AREA_TRANSFORM",
+      "source": "recomp/source/maparea.c",
+      "role": "byte_exact_game_source_turbo_c_2_01",
+      "image_offsets": [
+        39396
+      ],
+      "verification_manifest": "recomp/source/maparea.json"
+    },
+    {
+      "module": "GAME_CURRENT_ACTOR_LINKED_TARGET",
+      "source": "recomp/source/actlink.c",
+      "role": "byte_exact_game_source_turbo_c_2_01",
+      "image_offsets": [
+        116395
+      ],
+      "verification_manifest": "recomp/source/actlink.json"
+    },
+    {
+      "module": "GAME_ACTOR_LINK_TIER",
+      "source": "recomp/source/linktier.c",
+      "role": "byte_exact_game_source_turbo_c_2_01",
+      "image_offsets": [
+        218234
+      ],
+      "verification_manifest": "recomp/source/linktier.json"
+    },
+    {
+      "module": "GAME_REACTION_RESOURCE_LOAD",
+      "source": "recomp/source/reactld.c",
+      "role": "byte_exact_game_source_turbo_c_2_01",
+      "image_offsets": [
+        224228
+      ],
+      "verification_manifest": "recomp/source/reactld.json"
+    },
+    {
+      "module": "GAME_TOTAL_ACTOR_INVENTORY_VALUE",
+      "source": "recomp/source/invtotal.c",
+      "role": "byte_exact_game_source_turbo_c_2_01",
+      "image_offsets": [
+        92104
+      ],
+      "verification_manifest": "recomp/source/invtotal.json"
+    },
+    {
+      "module": "GAME_ACTOR_RESOURCE_DRAIN",
+      "source": "recomp/source/actdrain.c",
+      "role": "byte_exact_game_source_turbo_c_2_01",
+      "image_offsets": [
+        180978
+      ],
+      "verification_manifest": "recomp/source/actdrain.json"
+    },
+    {
+      "module": "GAME_ACTOR_LINKED_EFFECTS",
+      "source": "recomp/source/linkfx.c",
+      "role": "byte_exact_game_source_turbo_c_2_01",
+      "image_offsets": [
+        147951
+      ],
+      "verification_manifest": "recomp/source/linkfx.json"
+    },
+    {
+      "module": "GAME_MAP_DISPLAY_CELL_UPDATE",
+      "source": "recomp/source/tileupd.c",
+      "role": "byte_exact_game_source_turbo_c_2_01",
+      "image_offsets": [
+        190525
+      ],
+      "verification_manifest": "recomp/source/tileupd.json"
+    },
+    {
+      "module": "GAME_RANDOM_LINKED_RECORD_POPULATION",
+      "source": "recomp/source/poprec.c",
+      "role": "byte_exact_game_source_turbo_c_2_01",
+      "image_offsets": [
+        39693
+      ],
+      "verification_manifest": "recomp/source/poprec.json"
+    },
+    {
+      "module": "GAME_ACTOR_BOOST",
+      "source": "recomp/source/actboost.c",
+      "role": "byte_exact_game_source_turbo_c_2_01",
+      "image_offsets": [
+        204440
+      ],
+      "verification_manifest": "recomp/source/actboost.json"
+    },
+    {
+      "module": "GAME_SIX_LINE_PANEL",
+      "source": "recomp/source/sixpanel.c",
+      "role": "byte_exact_game_source_turbo_c_2_01",
+      "image_offsets": [
+        237811
+      ],
+      "verification_manifest": "recomp/source/sixpanel.json"
+    },
+    {
+      "module": "GAME_FOCUS_ACTOR_GLYPH_TRANSITIONS",
+      "source": "recomp/source/focusg.c",
+      "role": "byte_exact_game_source_turbo_c_2_01",
+      "image_offsets": [
+        159279,
+        159650,
+        160021
+      ],
+      "verification_manifest": "recomp/source/focusg.json"
+    },
+    {
+      "module": "GAME_RANDOM_MAP_RECTANGLE_CARVE",
+      "source": "recomp/source/mapcarve.c",
+      "role": "byte_exact_game_source_turbo_c_2_01",
+      "image_offsets": [
+        32516
+      ],
+      "verification_manifest": "recomp/source/mapcarve.json"
+    },
+    {
+      "module": "GAME_CELL_SILENCE_EFFECT",
+      "source": "recomp/source/silence.c",
+      "role": "byte_exact_game_source_turbo_c_2_01",
+      "image_offsets": [
+        147060
+      ],
+      "verification_manifest": "recomp/source/silence.json"
+    },
+    {
+      "module": "GAME_ACTOR_MOVEMENT_UPDATE",
+      "source": "recomp/source/actmove.c",
+      "role": "byte_exact_game_source_turbo_c_2_01",
+      "image_offsets": [
+        155622
+      ],
+      "verification_manifest": "recomp/source/actmove.json"
+    },
+    {
+      "module": "GAME_ACTOR_DIRECTION_FALLBACKS",
+      "source": "recomp/source/dirtry.c",
+      "role": "byte_exact_game_source_turbo_c_2_01",
+      "image_offsets": [
+        168222
+      ],
+      "verification_manifest": "recomp/source/dirtry.json"
+    },
+    {
+      "module": "GAME_CALENDAR_CLOCK_CASCADE",
+      "source": "recomp/source/clock.c",
+      "role": "byte_exact_game_source_turbo_c_2_01",
+      "image_offsets": [
+        244866
+      ],
+      "verification_manifest": "recomp/source/clock.json"
+    },
+    {
+      "module": "GAME_ACTOR_NAVIGATION_SELECTION",
+      "source": "recomp/source/navigate.c",
+      "role": "byte_exact_game_source_turbo_c_2_01",
+      "image_offsets": [
+        166724
+      ],
+      "verification_manifest": "recomp/source/navigate.json"
+    },
+    {
+      "module": "GAME_TITLE_INFORMATION_SCREEN",
+      "source": "recomp/source/title.c",
+      "role": "byte_exact_game_source_turbo_c_2_01",
+      "image_offsets": [
+        226115
+      ],
+      "verification_manifest": "recomp/source/title.json"
+    },
+    {
+      "module": "GAME_ACTOR_REVIVAL_UPDATE",
+      "source": "recomp/source/revive.c",
+      "role": "byte_exact_game_source_turbo_c_2_01",
+      "image_offsets": [
+        186723
+      ],
+      "verification_manifest": "recomp/source/revive.json"
+    },
+    {
+      "module": "GAME_ACTOR_DIRECTED_WALK_UPDATE",
+      "source": "recomp/source/dirwalk.c",
+      "role": "byte_exact_game_source_turbo_c_2_01",
+      "image_offsets": [
+        123108
+      ],
+      "verification_manifest": "recomp/source/dirwalk.json"
+    },
+    {
+      "module": "GAME_ACTOR_FLEEING_UPDATE",
+      "source": "recomp/source/flee.c",
+      "role": "byte_exact_game_source_turbo_c_2_01",
+      "image_offsets": [
+        142675
+      ],
+      "verification_manifest": "recomp/source/flee.json"
+    },
+    {
+      "module": "GAME_ACTOR_SMOKE_DAMAGE_UPDATE",
+      "source": "recomp/source/smoke.c",
+      "role": "byte_exact_game_source_turbo_c_2_01",
+      "image_offsets": [
+        181317,
+        181674
+      ],
+      "verification_manifest": "recomp/source/smoke.json"
+    },
+    {
+      "module": "GAME_ACTOR_EFFECT_95_PURGE",
+      "source": "recomp/source/purgefx.c",
+      "role": "byte_exact_game_source_turbo_c_2_01",
+      "image_offsets": [
+        70668
+      ],
+      "verification_manifest": "recomp/source/purgefx.json"
+    },
+    {
+      "module": "GAME_ACTOR_TOUCH_SETUP",
+      "source": "recomp/source/touch.c",
+      "role": "byte_exact_game_source_turbo_c_2_01",
+      "image_offsets": [
+        127923,
+        128223
+      ],
+      "verification_manifest": "recomp/source/touch.json"
+    },
+    {
+      "module": "GAME_ACTOR_TOUCH_EFFECT_CONSTRUCTION",
+      "source": "recomp/source/touchfx.c",
+      "role": "byte_exact_game_source_turbo_c_2_01",
+      "image_offsets": [
+        152777
+      ],
+      "verification_manifest": "recomp/source/touchfx.json"
+    },
+    {
+      "module": "GAME_CELL_LINK_REMOVAL",
+      "source": "recomp/source/cellrm.c",
+      "role": "byte_exact_game_source_turbo_c_2_01",
+      "image_offsets": [
+        44884
+      ],
+      "verification_manifest": "recomp/source/cellrm.json"
+    },
+    {
+      "module": "GAME_RANDOM_MAP_AREA_CLEAR",
+      "source": "recomp/source/clearea.c",
+      "role": "byte_exact_game_source_turbo_c_2_01",
+      "image_offsets": [
+        34459
+      ],
+      "verification_manifest": "recomp/source/clearea.json"
+    },
+    {
+      "module": "GAME_ACTOR_WANDERING_UPDATE",
+      "source": "recomp/source/wander.c",
+      "role": "byte_exact_game_source_turbo_c_2_01",
+      "image_offsets": [
+        119459
+      ],
+      "verification_manifest": "recomp/source/wander.json"
+    },
+    {
+      "module": "GAME_ACTOR_REST_UPDATE",
+      "source": "recomp/source/rest.c",
+      "role": "byte_exact_game_source_turbo_c_2_01",
+      "image_offsets": [
+        164936
+      ],
+      "verification_manifest": "recomp/source/rest.json"
+    },
+    {
+      "module": "GAME_SCREEN_GRID_REDRAW",
+      "source": "recomp/source/redraw.c",
+      "role": "byte_exact_game_source_turbo_c_2_01",
+      "image_offsets": [
+        76404
+      ],
+      "verification_manifest": "recomp/source/redraw.json"
+    },
+    {
+      "module": "GAME_MATERIAL_REACTION",
+      "source": "recomp/source/reaction.c",
+      "role": "byte_exact_game_source_turbo_c_2_01",
+      "image_offsets": [
+        62246
+      ],
+      "verification_manifest": "recomp/source/reaction.json"
+    },
+    {
+      "module": "GAME_INVENTORY_DRAW",
+      "source": "recomp/source/invdraw.c",
+      "role": "byte_exact_game_source_turbo_c_2_01",
+      "image_offsets": [
+        94282
+      ],
+      "verification_manifest": "recomp/source/invdraw.json"
+    },
+    {
+      "module": "GAME_NOXIOUS_GAS",
+      "source": "recomp/source/gas.c",
+      "role": "byte_exact_game_source_turbo_c_2_01",
+      "image_offsets": [
+        183142
+      ],
+      "verification_manifest": "recomp/source/gas.json"
+    },
+    {
+      "module": "GAME_PACKED_GLYPH_DRAW",
+      "source": "recomp/source/glyph.c",
+      "role": "byte_exact_game_source_turbo_c_2_01",
+      "image_offsets": [
+        230849
+      ],
+      "verification_manifest": "recomp/source/glyph.json"
+    },
+    {
+      "module": "GAME_NEARBY_RESULT_GATHER",
+      "source": "recomp/source/gather.c",
+      "role": "byte_exact_game_source_turbo_c_2_01",
+      "image_offsets": [
+        218868
+      ],
+      "verification_manifest": "recomp/source/gather.json"
+    },
+    {
+      "module": "GAME_SEVEN_RECORD_SPAWN",
+      "source": "recomp/source/spawn7.c",
+      "role": "byte_exact_game_source_turbo_c_2_01",
+      "image_offsets": [
+        39039
+      ],
+      "verification_manifest": "recomp/source/spawn7.json"
+    },
+    {
+      "module": "GAME_RANDOM_INTOXICATION",
+      "source": "recomp/source/intox.c",
+      "role": "byte_exact_game_source_turbo_c_2_01",
+      "image_offsets": [
+        140115
+      ],
+      "verification_manifest": "recomp/source/intox.json"
+    },
+    {
+      "module": "GAME_EFFECT_408_APPLICATION",
+      "source": "recomp/source/efx408.c",
+      "role": "byte_exact_game_source_turbo_c_2_01",
+      "image_offsets": [
+        139747
+      ],
+      "verification_manifest": "recomp/source/efx408.json"
+    },
+    {
+      "module": "GAME_VISIBLE_ACTOR_REACTION",
+      "source": "recomp/source/reactrnd.c",
+      "role": "byte_exact_game_source_turbo_c_2_01",
+      "image_offsets": [
+        122585
+      ],
+      "verification_manifest": "recomp/source/reactrnd.json"
+    },
+    {
+      "module": "GAME_DEFINITION_PROTECTION_EFFECT",
+      "source": "recomp/source/protect.c",
+      "role": "byte_exact_game_source_turbo_c_2_01",
+      "image_offsets": [
+        147562
+      ],
+      "verification_manifest": "recomp/source/protect.json"
+    },
+    {
+      "module": "GAME_DEFINITION_LIGHT_EFFECT",
+      "source": "recomp/source/lightfx.c",
+      "role": "byte_exact_game_source_turbo_c_2_01",
+      "image_offsets": [
+        146003
+      ],
+      "verification_manifest": "recomp/source/lightfx.json"
+    },
+    {
+      "module": "GAME_EMPTY_CELL_ITEM_CREATION",
+      "source": "recomp/source/cellmake.c",
+      "role": "byte_exact_game_source_turbo_c_2_01",
+      "image_offsets": [
+        201226
+      ],
+      "verification_manifest": "recomp/source/cellmake.json"
+    },
+    {
+      "module": "GAME_ACTOR_CURSE_APPLICATION",
+      "source": "recomp/source/curseapp.c",
+      "role": "byte_exact_game_source_turbo_c_2_01",
+      "image_offsets": [
+        140849
+      ],
+      "verification_manifest": "recomp/source/curseapp.json"
+    },
+    {
+      "module": "GAME_DEFINITION_RECORD_SPLITTING",
+      "source": "recomp/source/splitrec.c",
+      "role": "byte_exact_game_source_turbo_c_2_01",
+      "image_offsets": [
+        198988
+      ],
+      "verification_manifest": "recomp/source/splitrec.json"
+    },
+    {
+      "module": "GAME_RANDOM_ACTOR_ARRIVAL",
+      "source": "recomp/source/spawnact.c",
+      "role": "byte_exact_game_source_turbo_c_2_01",
+      "image_offsets": [
+        162065
+      ],
+      "verification_manifest": "recomp/source/spawnact.json"
+    },
+    {
+      "module": "GAME_TERRAIN_CELL_POPULATION",
+      "source": "recomp/source/terrfill.c",
+      "role": "byte_exact_game_source_turbo_c_2_01",
+      "image_offsets": [
+        53277
+      ],
+      "verification_manifest": "recomp/source/terrfill.json"
+    },
+    {
+      "module": "GAME_FOCUS_ACTOR_REGENERATION",
+      "source": "recomp/source/regen.c",
+      "role": "byte_exact_game_source_turbo_c_2_01",
+      "compiler_flags": [
+        "-mh",
+        "-O",
+        "-Z",
+        "-k"
+      ],
+      "image_offsets": [
+        143945
+      ],
+      "verification_manifest": "recomp/source/regen.json"
+    },
+    {
+      "module": "GAME_DEFINITION_SPELL_EFFECT",
+      "source": "recomp/source/spellfx.c",
+      "role": "byte_exact_game_source_turbo_c_2_01",
+      "image_offsets": [
+        142243
+      ],
+      "verification_manifest": "recomp/source/spellfx.json"
+    },
+    {
+      "module": "GAME_CONTINUING_PARALYZATION",
+      "source": "recomp/source/paralyze.c",
+      "role": "byte_exact_game_source_turbo_c_2_01",
+      "image_offsets": [
+        141228
+      ],
+      "verification_manifest": "recomp/source/paralyze.json"
+    },
+    {
+      "module": "GAME_ACTOR_PRAYER_AND_DEITY_FAVOR",
+      "source": "recomp/source/deity.c",
+      "role": "byte_exact_game_source_turbo_c_2_01",
+      "image_offsets": [
+        244393
+      ],
+      "verification_manifest": "recomp/source/deity.json"
+    },
+    {
+      "module": "GAME_ACTOR_RESISTANCE_FEEDBACK",
+      "source": "recomp/source/resmsg.c",
+      "role": "byte_exact_game_source_turbo_c_2_01",
+      "image_offsets": [
+        141705
+      ],
+      "verification_manifest": "recomp/source/resmsg.json"
+    },
+    {
+      "module": "GAME_MAP_POSITION_BLINK",
+      "source": "recomp/source/blink.c",
+      "role": "byte_exact_game_source_turbo_c_2_01",
+      "image_offsets": [
+        138585
+      ],
+      "verification_manifest": "recomp/source/blink.json"
+    },
+    {
+      "module": "GAME_EFFECT_0406_CREATION",
+      "source": "recomp/source/efx406.c",
+      "role": "byte_exact_game_source_turbo_c_2_01",
+      "image_offsets": [
+        188851
+      ],
+      "verification_manifest": "recomp/source/efx406.json"
+    },
+    {
+      "module": "GAME_DEFINITION_DRIVEN_MAP_FIELD",
+      "source": "recomp/source/fieldgen.c",
+      "role": "byte_exact_game_source_turbo_c_2_01",
+      "image_offsets": [
+        187349
+      ],
+      "verification_manifest": "recomp/source/fieldgen.json"
+    },
+    {
+      "module": "GAME_MAP_HAZARD_NEUTRALIZATION",
+      "source": "recomp/source/hazclear.c",
+      "role": "byte_exact_game_source_turbo_c_2_01",
+      "image_offsets": [
+        198505
+      ],
+      "verification_manifest": "recomp/source/hazclear.json"
+    },
+    {
+      "module": "GAME_FIELD_0429_GENERATION",
+      "source": "recomp/source/fld429.c",
+      "role": "byte_exact_game_source_turbo_c_2_01",
+      "image_offsets": [
+        187821
+      ],
+      "verification_manifest": "recomp/source/fld429.json"
+    },
+    {
+      "module": "GAME_WEB_TRAP_ACTOR_INTERACTION",
+      "source": "recomp/source/webtrap.c",
+      "role": "byte_exact_game_source_turbo_c_2_01",
+      "image_offsets": [
+        200756
+      ],
+      "verification_manifest": "recomp/source/webtrap.json"
+    },
+    {
+      "module": "GAME_RANDOM_ACTOR_TRANSFORMATION",
+      "source": "recomp/source/transfrm.c",
+      "role": "byte_exact_game_source_turbo_c_2_01",
+      "image_offsets": [
+        245265
+      ],
+      "verification_manifest": "recomp/source/transfrm.json"
+    },
+    {
+      "module": "GAME_HIDDEN_HAZARD_REVEAL",
+      "source": "recomp/source/hazrevl.c",
+      "role": "byte_exact_game_source_turbo_c_2_01",
+      "image_offsets": [
+        198094
+      ],
+      "verification_manifest": "recomp/source/hazrevl.json"
+    },
+    {
+      "module": "GAME_COLLISION_SCALED_ACTOR_EFFECT",
+      "source": "recomp/source/collide.c",
+      "role": "byte_exact_game_source_turbo_c_2_01",
+      "image_offsets": [
+        186175
+      ],
+      "verification_manifest": "recomp/source/collide.json"
+    },
+    {
+      "module": "GAME_EMPTY_MAP_GLYPH_RECONSTRUCTION",
+      "source": "recomp/source/mapchar.c",
+      "role": "byte_exact_game_source_turbo_c_2_01",
+      "image_offsets": [
+        190115
+      ],
+      "verification_manifest": "recomp/source/mapchar.json"
+    },
+    {
+      "module": "GAME_INVENTORY_ITEM_DROP",
+      "source": "recomp/source/dropitem.c",
+      "role": "byte_exact_game_source_turbo_c_2_01",
+      "image_offsets": [
+        209421
+      ],
+      "verification_manifest": "recomp/source/dropitem.json"
+    },
+    {
+      "module": "GAME_INTRUSIVE_ACTOR_NODE_UNLINK",
+      "source": "recomp/source/unlink.c",
+      "role": "byte_exact_game_source_turbo_c_2_01",
+      "image_offsets": [
+        88791
+      ],
+      "verification_manifest": "recomp/source/unlink.json"
+    },
+    {
+      "module": "GAME_SCROLLING_MAP_VIEWPORT_REDRAW",
+      "source": "recomp/source/viewdraw.c",
+      "role": "byte_exact_game_source_turbo_c_2_01",
+      "image_offsets": [
+        23014
+      ],
+      "verification_manifest": "recomp/source/viewdraw.json"
+    },
+    {
+      "module": "GAME_CHARGED_WAND_FLARE_AND_EXPLOSION",
+      "source": "recomp/source/wandfx.c",
+      "role": "byte_exact_game_source_turbo_c_2_01",
+      "image_offsets": [
+        205397
+      ],
+      "verification_manifest": "recomp/source/wandfx.json"
+    },
+    {
+      "module": "GAME_GRAPHICS_BACKING_BUFFER_SETUP",
+      "source": "recomp/source/graphbuf.c",
+      "role": "byte_exact_game_source_turbo_c_2_01",
+      "compiler_flags": [
+        "-mh",
+        "-O",
+        "-Z",
+        "-k"
+      ],
+      "image_offsets": [
+        229882
+      ],
+      "verification_manifest": "recomp/source/graphbuf.json"
+    },
+    {
+      "module": "GAME_RANDOM_EXPANDING_MAP_PATHS",
+      "source": "recomp/source/mapwalk.c",
+      "role": "byte_exact_game_source_turbo_c_2_01",
+      "image_offsets": [
+        37808
+      ],
+      "verification_manifest": "recomp/source/mapwalk.json"
+    },
+    {
+      "module": "GAME_DECAYING_RECORD_MOVEMENT",
+      "source": "recomp/source/drift.c",
+      "role": "byte_exact_game_source_turbo_c_2_01",
+      "image_offsets": [
+        184401
+      ],
+      "verification_manifest": "recomp/source/drift.json"
+    },
+    {
+      "module": "GAME_ACTOR_SELECTED_ACTION_EXECUTION",
+      "source": "recomp/source/actexec.c",
+      "role": "byte_exact_game_source_turbo_c_2_01",
+      "image_offsets": [
+        136536
+      ],
+      "verification_manifest": "recomp/source/actexec.json"
+    },
+    {
+      "module": "GAME_DEFERRED_EVENT_CALLBACK_DISPATCH",
+      "source": "recomp/source/eventdsp.c",
+      "role": "byte_exact_game_source_turbo_c_2_01",
+      "image_offsets": [
+        28782
+      ],
+      "verification_manifest": "recomp/source/eventdsp.json"
+    },
+    {
+      "module": "GAME_DIRECTION_SENSITIVE_VIEW_SCROLL",
+      "source": "recomp/source/viewpan.c",
+      "role": "byte_exact_game_source_turbo_c_2_01",
+      "image_offsets": [
+        22282
+      ],
+      "verification_manifest": "recomp/source/viewpan.json"
+    },
+    {
+      "module": "GAME_DIRECTIONAL_MAP_WEDGE_PAINT",
+      "source": "recomp/source/wedge.c",
+      "role": "byte_exact_game_source_turbo_c_2_01",
+      "image_offsets": [
+        35786
+      ],
+      "verification_manifest": "recomp/source/wedge.json"
+    },
+    {
+      "module": "GAME_LEVEL_SCALED_TRAP_GENERATION",
+      "source": "recomp/source/trapgen.c",
+      "role": "byte_exact_game_source_turbo_c_2_01",
+      "image_offsets": [
+        40095
+      ],
+      "verification_manifest": "recomp/source/trapgen.json"
+    },
+    {
+      "module": "GAME_EQUIPPED_SHIELD_DAMAGE_INTERCEPTION",
+      "source": "recomp/source/shield.c",
+      "role": "byte_exact_game_source_turbo_c_2_01",
+      "image_offsets": [
+        111530
+      ],
+      "verification_manifest": "recomp/source/shield.json"
+    },
+    {
+      "module": "GAME_ITEM_DEFINITION_CALLBACK_EXECUTION",
+      "source": "recomp/source/itemexec.c",
+      "role": "byte_exact_game_source_turbo_c_2_01",
+      "image_offsets": [
+        130636
+      ],
+      "verification_manifest": "recomp/source/itemexec.json"
+    },
+    {
+      "module": "GAME_PACKED_PICTURE_RECORD_LOADING",
+      "source": "recomp/source/picload.c",
+      "role": "byte_exact_game_source_turbo_c_2_01",
+      "image_offsets": [
+        230358
+      ],
+      "verification_manifest": "recomp/source/picload.json"
+    },
+    {
+      "module": "GAME_ACTOR_COLLISION_RESOLUTION",
+      "source": "recomp/source/actorcol.c",
+      "role": "byte_exact_game_source_turbo_c_2_01",
+      "image_offsets": [
+        189446
+      ],
+      "verification_manifest": "recomp/source/actorcol.json"
+    },
+    {
+      "module": "GAME_POTION_EFFECT_ADJUSTMENT",
+      "source": "recomp/source/potion.c",
+      "role": "byte_exact_game_source_turbo_c_2_01",
+      "image_offsets": [
+        209879
+      ],
+      "verification_manifest": "recomp/source/potion.json"
+    },
+    {
+      "module": "GAME_MAP_FIELD_CREATION_AND_FIRE_REPLACEMENT",
+      "source": "recomp/source/fieldnew.c",
+      "role": "byte_exact_game_source_turbo_c_2_01",
+      "image_offsets": [
+        144717
+      ],
+      "verification_manifest": "recomp/source/fieldnew.json"
+    },
+    {
+      "module": "GAME_ACTOR_TELEPORT_AND_DISPLAY_REPAIR",
+      "source": "recomp/source/teleport.c",
+      "role": "byte_exact_game_source_turbo_c_2_01",
+      "image_offsets": [
+        158712
+      ],
+      "verification_manifest": "recomp/source/teleport.json"
+    },
+    {
+      "module": "GAME_MONSTER_TAMING_AND_STANDOFF_SCHEDULE",
+      "source": "recomp/source/tame.c",
+      "role": "byte_exact_game_source_turbo_c_2_01",
+      "image_offsets": [
+        153638
+      ],
+      "verification_manifest": "recomp/source/tame.json"
+    },
+    {
+      "module": "GAME_TWO_POTION_MIXING",
+      "source": "recomp/source/mixpot.c",
+      "role": "byte_exact_game_source_turbo_c_2_01",
+      "image_offsets": [
+        162925
+      ],
+      "verification_manifest": "recomp/source/mixpot.json"
+    },
+    {
+      "module": "GAME_CREATURE_EQUIPMENT_AND_INNATE_EFFECTS",
+      "source": "recomp/source/creafx.c",
+      "role": "byte_exact_game_source_turbo_c_2_01",
+      "image_offsets": [
+        73186
+      ],
+      "verification_manifest": "recomp/source/creafx.json"
+    },
+    {
+      "module": "GAME_IMPACT_DAMAGE_AND_VISIBLE_CELL_FLASH",
+      "source": "recomp/source/hitflash.c",
+      "role": "byte_exact_game_source_turbo_c_2_01",
+      "image_offsets": [
+        179881
+      ],
+      "verification_manifest": "recomp/source/hitflash.json"
+    },
+    {
+      "module": "GAME_RANDOM_ACTOR_PHASE_RELOCATION",
+      "source": "recomp/source/phase.c",
+      "role": "byte_exact_game_source_turbo_c_2_01",
+      "image_offsets": [
+        152163
+      ],
+      "verification_manifest": "recomp/source/phase.json"
+    },
+    {
+      "module": "GAME_ACTOR_EFFECT_CHAIN_REMOVAL_AND_STATE_REPAIR",
+      "source": "recomp/source/remchain.c",
+      "role": "byte_exact_game_source_turbo_c_2_01",
+      "image_offsets": [
+        27634
+      ],
+      "verification_manifest": "recomp/source/remchain.json"
+    },
+    {
+      "module": "GAME_MAP_CELL_DISPLAY_GLYPH_SELECTION",
+      "source": "recomp/source/mapglyph.c",
+      "role": "byte_exact_game_source_turbo_c_2_01",
+      "image_offsets": [
+        57087
+      ],
+      "verification_manifest": "recomp/source/mapglyph.json"
+    },
+    {
+      "module": "GAME_ACTOR_THEFT_RESOLUTION",
+      "source": "recomp/source/steal.c",
+      "role": "byte_exact_game_source_turbo_c_2_01",
+      "image_offsets": [
+        175589
+      ],
+      "verification_manifest": "recomp/source/steal.json"
+    },
+    {
+      "module": "GAME_ACTOR_TO_ACTOR_LINE_OF_SIGHT_SELECTION",
+      "source": "recomp/source/actorsee.c",
+      "role": "byte_exact_game_source_turbo_c_2_01",
+      "image_offsets": [
+        20593
+      ],
+      "verification_manifest": "recomp/source/actorsee.json"
+    },
+    {
+      "module": "GAME_OBJECT_SELECTION_AND_MOVEMENT_COMMAND",
+      "source": "recomp/source/objmove.c",
+      "role": "byte_exact_game_source_turbo_c_2_01",
+      "image_offsets": [
+        193127
+      ],
+      "verification_manifest": "recomp/source/objmove.json"
+    },
+    {
+      "module": "GAME_SPECIAL_MAP_OBJECT_ACTIVATION",
+      "source": "recomp/source/specialo.c",
+      "role": "byte_exact_game_source_turbo_c_2_01",
+      "image_offsets": [
+        163564
+      ],
+      "verification_manifest": "recomp/source/specialo.json"
+    },
+    {
+      "module": "GAME_POSITIONED_RECORD_CALLBACK_EXECUTION",
+      "source": "recomp/source/posexec.c",
+      "role": "byte_exact_game_source_turbo_c_2_01",
+      "image_offsets": [
+        129976,
+        131185
+      ],
+      "verification_manifest": "recomp/source/posexec.json"
+    },
+    {
+      "module": "GAME_LINKED_ACTOR_MOVEMENT_FALLBACK",
+      "source": "recomp/source/linkmove.c",
+      "role": "byte_exact_game_source_turbo_c_2_01",
+      "image_offsets": [
+        119856
+      ],
+      "verification_manifest": "recomp/source/linkmove.json"
+    },
+    {
+      "module": "GAME_BOUNDED_VISIBLE_COORDINATE_LINE_WALK",
+      "source": "recomp/source/linewalk.c",
+      "role": "byte_exact_game_source_turbo_c_2_01",
+      "image_offsets": [
+        137077
+      ],
+      "verification_manifest": "recomp/source/linewalk.json"
+    },
+    {
+      "module": "GAME_FOOD_CONSUMPTION_AND_HUNGER_UPDATE",
+      "source": "recomp/source/feed.c",
+      "role": "byte_exact_game_source_turbo_c_2_01",
+      "image_offsets": [
+        116789
+      ],
+      "verification_manifest": "recomp/source/feed.json"
+    },
+    {
+      "module": "GAME_RANDOMIZED_TERRAIN_CELL_SCATTER",
+      "source": "recomp/source/cellscat.c",
+      "role": "byte_exact_game_source_turbo_c_2_01",
+      "image_offsets": [
+        36325
+      ],
+      "verification_manifest": "recomp/source/cellscat.json"
+    },
+    {
+      "module": "GAME_CLOSE_OBJECT_AND_SPECIAL_EFFECT_CHAIN",
+      "source": "recomp/source/closeobj.c",
+      "role": "byte_exact_game_source_turbo_c_2_01",
+      "image_offsets": [
+        99622
+      ],
+      "verification_manifest": "recomp/source/closeobj.json"
+    },
+    {
+      "module": "GAME_PAGINATED_KEYED_OBJECT_MENU",
+      "source": "recomp/source/menupick.c",
+      "role": "byte_exact_game_source_turbo_c_2_01",
+      "image_offsets": [
+        114056
+      ],
+      "verification_manifest": "recomp/source/menupick.json"
+    },
+    {
+      "module": "GAME_ACTOR_POPULATION_AND_PLACEMENT",
+      "source": "recomp/source/spawnact.c",
+      "role": "byte_exact_game_source_turbo_c_2_01",
+      "image_offsets": [
+        74747
+      ],
+      "verification_manifest": "recomp/source/spawnact.json"
+    },
+    {
+      "module": "GAME_PLAYER_MAP_TARGETING_ACTION",
+      "source": "recomp/source/maptrgt.c",
+      "role": "byte_exact_game_source_turbo_c_2_01",
+      "image_offsets": [
+        164214
+      ],
+      "verification_manifest": "recomp/source/maptrgt.json"
+    },
+    {
+      "module": "GAME_WEAPON_IMPACT_AND_EQUIPMENT_DAMAGE",
+      "source": "recomp/source/weapon.c",
+      "role": "byte_exact_game_source_turbo_c_2_01",
+      "image_offsets": [
+        182460
+      ],
+      "verification_manifest": "recomp/source/weapon.json"
+    },
+    {
+      "module": "GAME_DAMAGE_AND_AGE_SCALED_DISPLACEMENT",
+      "source": "recomp/source/agefx.c",
+      "role": "byte_exact_game_source_turbo_c_2_01",
+      "image_offsets": [
+        192410
+      ],
+      "verification_manifest": "recomp/source/agefx.json"
+    },
+    {
+      "module": "GAME_OBSTACLE_AWARE_COORDINATE_PATH_CHECK",
+      "source": "recomp/source/pathchk.c",
+      "role": "byte_exact_game_source_turbo_c_2_01",
+      "image_offsets": [
+        21240
+      ],
+      "verification_manifest": "recomp/source/pathchk.json"
+    },
+    {
+      "module": "GAME_DEFINITION_DISPATCHED_ACTOR_ACTION_APPLICATION",
+      "source": "recomp/source/actapply.c",
+      "role": "byte_exact_game_source_turbo_c_2_01",
+      "image_offsets": [
+        127145
+      ],
+      "verification_manifest": "recomp/source/actapply.json"
+    },
+    {
+      "module": "GAME_ACTOR_FOLLOWING_AND_TARGET_LINK_REPAIR",
+      "source": "recomp/source/follow.c",
+      "role": "byte_exact_game_source_turbo_c_2_01",
+      "image_offsets": [
+        176249
+      ],
+      "verification_manifest": "recomp/source/follow.json"
+    },
+    {
+      "module": "GAME_RANDOMIZED_TERRAIN_PATH_GENERATION",
+      "source": "recomp/source/pathgen.c",
+      "role": "byte_exact_game_source_turbo_c_2_01",
+      "image_offsets": [
+        31556
+      ],
+      "verification_manifest": "recomp/source/pathgen.json"
+    },
+    {
+      "module": "GAME_OBJECT_DRIVEN_MAP_GLYPH_REFRESH",
+      "source": "recomp/source/objglyph.c",
+      "role": "byte_exact_game_source_turbo_c_2_01",
+      "image_offsets": [
+        191680
+      ],
+      "verification_manifest": "recomp/source/objglyph.json"
+    },
+    {
+      "module": "GAME_BOUNDED_RADIAL_ACTION_APPLICATION",
+      "source": "recomp/source/areafx.c",
+      "role": "byte_exact_game_source_turbo_c_2_01",
+      "image_offsets": [
+        134382
+      ],
+      "verification_manifest": "recomp/source/areafx.json"
+    },
+    {
+      "module": "GAME_INVENTORY_CHAIN_INSERTION_AND_MERGE",
+      "source": "recomp/source/invadd.c",
+      "role": "byte_exact_game_source_turbo_c_2_01",
+      "image_offsets": [
+        90341
+      ],
+      "verification_manifest": "recomp/source/invadd.json"
+    },
+    {
+      "module": "GAME_TWO_PASS_RADIAL_TERRAIN_UPDATE",
+      "source": "recomp/source/radial.c",
+      "role": "byte_exact_game_source_turbo_c_2_01",
+      "image_offsets": [
+        33698
+      ],
+      "verification_manifest": "recomp/source/radial.json"
+    },
+    {
+      "module": "GAME_TARGETED_ACTOR_INTERACTION_AND_FOLLOWUP",
+      "source": "recomp/source/interact.c",
+      "role": "byte_exact_game_source_turbo_c_2_01",
+      "image_offsets": [
+        181680
+      ],
+      "verification_manifest": "recomp/source/interact.json"
+    },
+    {
+      "module": "GAME_ACTOR_ADVANCEMENT_AND_RANDOMIZED_STAT_GROWTH",
+      "source": "recomp/source/advance.c",
+      "role": "byte_exact_game_source_turbo_c_2_01",
+      "image_offsets": [
+        68516
+      ],
+      "verification_manifest": "recomp/source/advance.json"
+    },
+    {
+      "module": "GAME_ELLIPTICAL_TERRAIN_CLEARING_AND_SPARSE_MARKING",
+      "source": "recomp/source/ellipse.c",
+      "role": "byte_exact_game_source_turbo_c_2_01",
+      "image_offsets": [
+        34793
+      ],
+      "verification_manifest": "recomp/source/ellipse.json"
+    },
+    {
+      "module": "GAME_OBJECT_CELL_GLYPH_SELECTION_AND_REDRAW",
+      "source": "recomp/source/objcell.c",
+      "role": "byte_exact_game_source_turbo_c_2_01",
+      "image_offsets": [
+        190852
+      ],
+      "verification_manifest": "recomp/source/objcell.json"
+    },
+    {
+      "module": "GAME_RANDOM_DIRECTIONAL_TERRAIN_WALK",
+      "source": "recomp/source/mapwalk.c",
+      "role": "byte_exact_game_source_turbo_c_2_01",
+      "image_offsets": [
+        36979
+      ],
+      "verification_manifest": "recomp/source/mapwalk.json"
+    },
+    {
+      "module": "GAME_VARIABLE_RADIUS_TERRAIN_CLEARING_AND_MARKING",
+      "source": "recomp/source/circle.c",
+      "role": "byte_exact_game_source_turbo_c_2_01",
+      "image_offsets": [
+        32867
+      ],
+      "verification_manifest": "recomp/source/circle.json"
+    },
+    {
+      "module": "GAME_SPLASH_SCREEN_ARTWORK_DISPATCH",
+      "source": "recomp/source/splash.c",
+      "role": "byte_exact_game_source_turbo_c_2_01",
+      "image_offsets": [
+        223396
+      ],
+      "verification_manifest": "recomp/source/splash.json"
+    },
+    {
+      "module": "GAME_DEFINITION_DRIVEN_ACTOR_EFFECT_APPLICATION",
+      "source": "recomp/source/effapply.c",
+      "role": "byte_exact_game_source_turbo_c_2_01",
+      "image_offsets": [
+        197095
+      ],
+      "verification_manifest": "recomp/source/effapply.json"
+    },
+    {
+      "module": "GAME_DIRECTIONAL_ACTOR_MOVEMENT_AND_COLLISION",
+      "source": "recomp/source/actmove.c",
+      "role": "byte_exact_game_source_turbo_c_2_01",
+      "image_offsets": [
+        80881
+      ],
+      "verification_manifest": "recomp/source/actmove.json"
+    },
+    {
+      "module": "GAME_ACTOR_GENERATION_POPULATION_AND_LAYERED_PARTY",
+      "source": "recomp/source/partyall.c",
+      "role": "byte_exact_game_source_turbo_c_2_01",
+      "image_offsets": [
+        57887,
+        58302,
+        59196,
+        59334,
+        61079,
+        61359
+      ],
+      "verification_manifest": "recomp/source/partyall.json"
+    },
+    {
+      "module": "GAME_RELATED_OWNER_DESCRIPTION",
+      "source": "recomp/source/actdesc.c",
+      "role": "byte_exact_game_source_turbo_c_2_01",
+      "image_offsets": [
+        62598,
+        62687
+      ],
+      "verification_manifest": "recomp/source/actdesc.json"
+    },
+    {
+      "module": "GAME_ACTOR_RELOCATION_AND_DISPLAY_REPAIR",
+      "source": "recomp/source/relocate.c",
+      "role": "byte_exact_game_source_turbo_c_2_01",
+      "image_offsets": [
+        151036
+      ],
+      "verification_manifest": "recomp/source/relocate.json"
+    },
+    {
+      "module": "GAME_DEFINITION_SCALED_MAP_EFFECT_SPREADING",
+      "source": "recomp/source/efsprd.c",
+      "role": "byte_exact_game_source_turbo_c_2_01",
+      "image_offsets": [
+        135151
+      ],
+      "verification_manifest": "recomp/source/efsprd.json"
+    },
+    {
+      "module": "GAME_ESCALATING_ACTOR_WOUND_HANDLING",
+      "source": "recomp/source/wound.c",
+      "role": "byte_exact_game_source_turbo_c_2_01",
+      "image_offsets": [
+        174631
+      ],
+      "verification_manifest": "recomp/source/wound.json"
+    },
+    {
+      "module": "GAME_ACTOR_TRACKING_STATUS_PROPAGATION",
+      "source": "recomp/source/track.c",
+      "role": "byte_exact_game_source_turbo_c_2_01",
+      "image_offsets": [
+        167247
+      ],
+      "verification_manifest": "recomp/source/track.json"
+    },
+    {
+      "module": "GAME_ACTOR_IMPACT_DAMAGE_AND_DISPLACEMENT",
+      "source": "recomp/source/impact.c",
+      "role": "byte_exact_game_source_turbo_c_2_01",
+      "image_offsets": [
+        185192
+      ],
+      "verification_manifest": "recomp/source/impact.json"
+    },
+    {
+      "module": "GAME_NEW_GAME_ACTOR_AND_STARTING_INVENTORY_SETUP",
+      "source": "recomp/source/newgame.c",
+      "role": "byte_exact_game_source_turbo_c_2_01",
+      "image_offsets": [
+        237016
+      ],
+      "verification_manifest": "recomp/source/newgame.json"
+    },
+    {
+      "module": "GAME_ESCALATING_COMBAT_EFFECT_AND_REINFORCEMENT",
+      "source": "recomp/source/combatfx.c",
+      "role": "byte_exact_game_source_turbo_c_2_01",
+      "image_offsets": [
+        199848
+      ],
+      "verification_manifest": "recomp/source/combatfx.json"
+    },
+    {
+      "module": "GAME_ACTOR_TO_ACTOR_ATTACK_RESOLUTION",
+      "source": "recomp/source/attack.c",
+      "role": "byte_exact_game_source_turbo_c_2_01",
+      "image_offsets": [
+        217197
+      ],
+      "verification_manifest": "recomp/source/attack.json"
+    },
+    {
+      "module": "GAME_DEFINITION_DRIVEN_ACTOR_EFFECT_DISPATCH",
+      "source": "recomp/source/applydef.c",
+      "role": "byte_exact_game_source_turbo_c_2_01",
+      "image_offsets": [
+        195637
+      ],
+      "verification_manifest": "recomp/source/applydef.json"
+    },
+    {
+      "module": "GAME_ACTOR_DIRECTION_SELECTION_AND_KEYPAD_INPUT",
+      "source": "recomp/source/dirpick.c",
+      "role": "byte_exact_game_source_turbo_c_2_01",
+      "image_offsets": [
+        96936
+      ],
+      "verification_manifest": "recomp/source/dirpick.json"
+    },
+    {
+      "module": "GAME_RANDOM_LEVEL_ACTOR_POPULATION",
+      "source": "recomp/source/populate.c",
+      "role": "byte_exact_game_source_turbo_c_2_01",
+      "image_offsets": [
+        64798
+      ],
+      "verification_manifest": "recomp/source/populate.json"
+    },
+    {
+      "module": "GAME_KEYED_ACTOR_SELECTION_MENU",
+      "source": "recomp/source/selmenu.c",
+      "role": "byte_exact_game_source_turbo_c_2_01",
+      "image_offsets": [
+        77855
+      ],
+      "verification_manifest": "recomp/source/selmenu.json"
+    },
+    {
+      "module": "GAME_MAP_CELL_OBJECT_CHAIN_DETACHMENT",
+      "source": "recomp/source/objdet.c",
+      "role": "byte_exact_game_source_turbo_c_2_01",
+      "image_offsets": [
+        48161
+      ],
+      "verification_manifest": "recomp/source/objdet.json"
+    },
+    {
+      "module": "GAME_MAP_CELL_ACTOR_DETACHMENT_AND_REDRAW",
+      "source": "recomp/source/actdet.c",
+      "role": "byte_exact_game_source_turbo_c_2_01",
+      "image_offsets": [
+        49099
+      ],
+      "verification_manifest": "recomp/source/actdet.json"
+    },
+    {
+      "module": "GAME_TARGETED_ACTOR_PURSUIT_AND_RETREAT",
+      "source": "recomp/source/aichase.c",
+      "role": "byte_exact_game_source_turbo_c_2_01",
+      "image_offsets": [
+        154645
+      ],
+      "verification_manifest": "recomp/source/aichase.json"
+    },
+    {
+      "module": "GAME_ACTOR_AWARENESS_AND_TARGET_SELECTION",
+      "source": "recomp/source/notice.c",
+      "role": "byte_exact_game_source_turbo_c_2_01",
+      "image_offsets": [
+        19595
+      ],
+      "verification_manifest": "recomp/source/notice.json"
+    },
+    {
+      "module": "GAME_GRID_LINE_ACTOR_MOVEMENT_AND_COLLISION",
+      "source": "recomp/source/linemove.c",
+      "role": "byte_exact_game_source_turbo_c_2_01",
+      "image_offsets": [
+        207249
+      ],
+      "verification_manifest": "recomp/source/linemove.json"
+    },
+    {
+      "module": "GAME_PHASE_TURN_AND_EFFECT_DISPATCH",
+      "source": "recomp/source/phasetur.c",
+      "role": "byte_exact_game_source_turbo_c_2_01",
+      "image_offsets": [
+        18247
+      ],
+      "verification_manifest": "recomp/source/phaseturn.json"
+    },
+    {
+      "module": "GAME_PAGED_RECORD_SELECTION_LIST",
+      "source": "recomp/source/menulist.c",
+      "role": "byte_exact_game_source_turbo_c_2_01",
+      "image_offsets": [
+        76803
+      ],
+      "verification_manifest": "recomp/source/menulist.json"
+    },
+    {
+      "module": "GAME_YELLOW_FUNGUS_STATUS_PROGRESSION",
+      "source": "recomp/source/fungus.c",
+      "role": "byte_exact_game_source_turbo_c_2_01",
+      "image_offsets": [
+        117671
+      ],
+      "verification_manifest": "recomp/source/fungus.json"
+    },
+    {
+      "module": "GAME_SPARKLING_FOUNTAIN_INTERACTION",
+      "source": "recomp/source/fountain.c",
+      "role": "byte_exact_game_source_turbo_c_2_01",
+      "image_offsets": [
+        98481
+      ],
+      "verification_manifest": "recomp/source/fountain.json"
+    },
+    {
+      "module": "GAME_DIRECTIONAL_ADJACENT_CELL_TEST",
+      "source": "recomp/source/adjacent.c",
+      "role": "byte_exact_game_source_turbo_c_2_01",
+      "image_offsets": [
+        50611
+      ],
+      "verification_manifest": "recomp/source/adjacent.json"
+    },
+    {
+      "module": "GAME_MENU_DRIVEN_ITEM_TRANSFER",
+      "source": "recomp/source/itemxfer.c",
+      "role": "byte_exact_game_source_turbo_c_2_01",
+      "image_offsets": [
+        208362
+      ],
+      "verification_manifest": "recomp/source/itemxfer.json"
+    },
+    {
+      "module": "GAME_MENU_DRIVEN_ITEM_CRAFTING_AND_ATTACHMENT",
+      "source": "recomp/source/itemcrft.c",
+      "role": "byte_exact_game_source_turbo_c_2_01",
+      "image_offsets": [
+        201652
+      ],
+      "verification_manifest": "recomp/source/itemcrft.json"
+    },
+    {
+      "module": "GAME_ACTOR_DIRECTIONAL_JUMP_ACTION",
+      "source": "recomp/source/jump.c",
+      "role": "byte_exact_game_source_turbo_c_2_01",
+      "image_offsets": [
+        165512
+      ],
+      "verification_manifest": "recomp/source/jump.json"
+    },
+    {
+      "module": "GAME_CURRENT_CELL_OBJECT_INSPECTION",
+      "source": "recomp/source/celllook.c",
+      "role": "byte_exact_game_source_turbo_c_2_01",
+      "image_offsets": [
+        53702
+      ],
+      "verification_manifest": "recomp/source/celllook.json"
+    },
+    {
+      "module": "GAME_MAP_CELL_ACTOR_INSERTION_AND_DISPLAY",
+      "source": "recomp/source/actoradd.c",
+      "role": "byte_exact_game_source_turbo_c_2_01",
+      "image_offsets": [
+        46200
+      ],
+      "verification_manifest": "recomp/source/actoradd.json"
+    },
+    {
+      "module": "GAME_DIRECTIONAL_TERRAIN_PATH_SELECTION",
+      "source": "recomp/source/dirpath.c",
+      "role": "byte_exact_game_source_turbo_c_2_01",
+      "image_offsets": [
+        124137
+      ],
+      "verification_manifest": "recomp/source/dirpath.json"
+    },
+    {
+      "module": "GAME_DEFINITION_FILTERED_ITEM_NOTIFICATION",
+      "source": "recomp/source/itemnote.c",
+      "role": "byte_exact_game_source_turbo_c_2_01",
+      "image_offsets": [
+        82931
+      ],
+      "verification_manifest": "recomp/source/itemnote.json"
+    },
+    {
+      "module": "GAME_STORAGE_AND_SUBSYSTEM_INITIALIZATION",
+      "source": "recomp/source/gameinit.c",
+      "role": "byte_exact_game_source_turbo_c_2_01",
+      "image_offsets": [
+        16851
+      ],
+      "verification_manifest": "recomp/source/gameinit.json"
+    },
+    {
+      "module": "GAME_ACTOR_DEATH_REMOVAL_AND_REFERENCE_CLEANUP",
+      "source": "recomp/source/actdeath.c",
+      "role": "byte_exact_game_source_turbo_c_2_01",
+      "image_offsets": [
+        69323
+      ],
+      "verification_manifest": "recomp/source/actdeath.json"
+    },
+    {
+      "module": "GAME_ACTOR_ITEM_THROWING_AND_INVENTORY_DETACHMENT",
+      "source": "recomp/source/throwitm.c",
+      "role": "byte_exact_game_source_turbo_c_2_01",
+      "image_offsets": [
+        109075
+      ],
+      "verification_manifest": "recomp/source/throwitm.json"
+    },
+    {
+      "module": "GAME_THROWN_ITEM_IMPACT_DAMAGE_AND_BREAKAGE",
+      "source": "recomp/source/itemhit.c",
+      "role": "byte_exact_game_source_turbo_c_2_01",
+      "image_offsets": [
+        110306
+      ],
+      "verification_manifest": "recomp/source/itemhit.json"
+    },
+    {
+      "module": "GAME_DEFINITION_DRIVEN_STRIKE_DAMAGE_AND_ACTOR_CLEANUP",
+      "source": "recomp/source/strikdmg.c",
+      "role": "byte_exact_game_source_turbo_c_2_01",
+      "image_offsets": [
+        194076,
+        194911,
+        194963
+      ],
+      "verification_manifest": "recomp/source/strikdmg.json"
+    },
+    {
+      "module": "GAME_ACTOR_TO_ACTOR_EFFECT_CASTING_AND_DAMAGE_RESOLUTION",
+      "source": "recomp/source/actcast.c",
+      "role": "byte_exact_game_source_turbo_c_2_01",
+      "image_offsets": [
+        203276
+      ],
+      "verification_manifest": "recomp/source/actcast.json"
+    },
+    {
+      "module": "GAME_EXPERIENCE_LEVEL_DRAIN_AND_PLAYER_STAT_LOSS",
+      "source": "recomp/source/levdrain.c",
+      "role": "byte_exact_game_source_turbo_c_2_01",
+      "image_offsets": [
+        160392
+      ],
+      "verification_manifest": "recomp/source/levdrain.json"
+    },
+    {
+      "module": "GAME_GRID_LINE_EFFECT_TRACING_AND_CALLBACK_DISPATCH",
+      "source": "recomp/source/tracefx.c",
+      "role": "byte_exact_game_source_turbo_c_2_01",
+      "image_offsets": [
+        128305,
+        128503,
+        129195
+      ],
+      "verification_manifest": "recomp/source/tracefx.json"
+    },
+    {
+      "module": "GAME_GRAPHICS_DRIVER_RESOURCE_INITIALIZATION",
+      "source": "recomp/source/gfxinit.c",
+      "role": "byte_exact_game_source_turbo_c_2_01",
+      "image_offsets": [
+        221787
+      ],
+      "verification_manifest": "recomp/source/gfxinit.json"
+    },
+    {
+      "module": "GAME_TIMED_WORLD_EVENTS_AND_ACTOR_REPLENISHMENT",
+      "source": "recomp/source/evtick.c",
+      "role": "byte_exact_game_source_turbo_c_2_01",
+      "image_offsets": [
+        240986
+      ],
+      "verification_manifest": "recomp/source/eventtick.json"
+    },
+    {
+      "module": "GAME_ITEM_TARGET_SELECTION_AND_ACTION_DISPATCH",
+      "source": "recomp/source/useitem.c",
+      "role": "byte_exact_game_source_turbo_c_2_01",
+      "image_offsets": [
+        125425
+      ],
+      "verification_manifest": "recomp/source/useitem.json"
+    },
+    {
+      "module": "GAME_PLAYER_KEYBOARD_INPUT_AND_ACTION_DISPATCH",
+      "source": "recomp/source/inploop.c",
+      "role": "byte_exact_game_source_turbo_c_2_01",
+      "image_offsets": [
+        24070
+      ],
+      "verification_manifest": "recomp/source/inploop.json"
+    },
+    {
+      "module": "GAME_LARGE_DUNGEON_LAYOUT_GENERATION",
+      "source": "recomp/source/mapgen.c",
+      "role": "byte_exact_game_source_turbo_c_2_01",
+      "image_offsets": [
+        40567
+      ],
+      "verification_manifest": "recomp/source/mapgen.json"
+    },
+    {
+      "module": "GAME_ITEM_DISPLAY_NAME_COMPOSITION",
+      "source": "recomp/source/itemname.c",
+      "role": "byte_exact_game_source_turbo_c_2_01",
+      "image_offsets": [
+        54773
+      ],
+      "verification_manifest": "recomp/source/itemname.json"
+    },
+    {
+      "module": "GAME_CLASS_OBJECT_ALLOCATION_AND_TEMPLATE_STATISTICS",
+      "source": "recomp/source/classobj.c",
+      "role": "byte_exact_game_source_turbo_c_2_01",
+      "image_offsets": [
+        65693
+      ],
+      "verification_manifest": "recomp/source/classobj.json"
+    },
+    {
+      "module": "GAME_PC_SPEAKER_SOUND_EFFECT_DISPATCH",
+      "source": "recomp/source/sound.c",
+      "role": "byte_exact_game_source_turbo_c_2_01",
+      "image_offsets": [
+        226457
+      ],
+      "verification_manifest": "recomp/source/sound.json"
+    },
+    {
+      "module": "GAME_INTERACTIVE_MAP_TARGET_CURSOR",
+      "source": "recomp/source/targpick.c",
+      "role": "byte_exact_game_source_turbo_c_2_01",
+      "image_offsets": [
+        114766
+      ],
+      "verification_manifest": "recomp/source/targetpick.json"
+    },
+    {
+      "module": "GAME_MONSTER_PER_TURN_AI_ACTION_SELECTION",
+      "source": "recomp/source/objai.c",
+      "role": "byte_exact_game_source_turbo_c_2_01",
+      "image_offsets": [
+        71727
+      ],
+      "verification_manifest": "recomp/source/objai.json"
+    },
+    {
+      "module": "GAME_PROJECTILE_FLIGHT_ANIMATION_AND_IMPACT",
+      "source": "recomp/source/projfly.c",
+      "role": "byte_exact_game_source_turbo_c_2_01",
+      "image_offsets": [
+        205895
+      ],
+      "verification_manifest": "recomp/source/projfly.json"
+    },
+    {
+      "module": "GAME_OBJECT_STEP_COLLISION_AND_TERRAIN_HANDLING",
+      "source": "recomp/source/step.c",
+      "role": "byte_exact_game_source_turbo_c_2_01",
+      "image_offsets": [
+        78768
+      ],
+      "verification_manifest": "recomp/source/step.json"
+    },
+    {
+      "module": "GAME_MELEE_HIT_DAMAGE_WEAPONS_AND_REACTIONS",
+      "source": "recomp/source/melee.c",
+      "role": "byte_exact_game_source_turbo_c_2_01",
+      "image_offsets": [
+        214675
+      ],
+      "verification_manifest": "recomp/source/melee.json"
+    },
+    {
+      "module": "GAME_MONSTER_STATUS_SCREEN_AND_CONDITION_LIST",
+      "source": "recomp/source/status.c",
+      "role": "byte_exact_game_source_turbo_c_2_01",
+      "image_offsets": [
+        233529,
+        236232
+      ],
+      "verification_manifest": "recomp/source/status.json"
+    }
+  ]
+}

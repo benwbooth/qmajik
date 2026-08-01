@@ -1,0 +1,179 @@
+{
+  "assembly_rewrites": [],
+  "compiler_flags": [
+    "-mh",
+    "-O",
+    "-Z"
+  ],
+  "executable": "../../original/game/qmajik/MAJIK.EXE",
+  "functions": [
+    {
+      "expected_fixups": [
+        {
+          "executable_value_le": 20239,
+          "meaning": "module data-segment base",
+          "mz_relocation": true,
+          "public_offset": 8
+        },
+        {
+          "executable_value_le": 69018913,
+          "meaning": "linker-selected reference to _create_owned_curseapp",
+          "mz_relocation": true,
+          "public_offset": 53,
+          "target_name": "_create_owned_curseapp"
+        },
+        {
+          "executable_value_le": 69019358,
+          "meaning": "linker-selected reference to _schedule_curseapp",
+          "mz_relocation": true,
+          "public_offset": 116,
+          "target_name": "_schedule_curseapp"
+        },
+        {
+          "executable_value_le": 138281,
+          "meaning": "linker-selected reference to _create_curseapp_record",
+          "mz_relocation": false,
+          "public_offset": 150,
+          "target_name": "_create_curseapp_record"
+        },
+        {
+          "executable_value_le": 138491,
+          "meaning": "linker-selected reference to _link_curseapp_records",
+          "mz_relocation": false,
+          "public_offset": 180,
+          "target_name": "_link_curseapp_records"
+        },
+        {
+          "executable_value_le": 138281,
+          "meaning": "linker-selected reference to _create_curseapp_record",
+          "mz_relocation": false,
+          "public_offset": 202,
+          "target_name": "_create_curseapp_record"
+        },
+        {
+          "executable_value_le": 138491,
+          "meaning": "linker-selected reference to _link_curseapp_records",
+          "mz_relocation": false,
+          "public_offset": 223,
+          "target_name": "_link_curseapp_records"
+        },
+        {
+          "executable_value_le": 138585,
+          "meaning": "linker-selected reference to _mark_curseapp_position",
+          "mz_relocation": false,
+          "public_offset": 250,
+          "target_name": "_mark_curseapp_position"
+        },
+        {
+          "executable_value_le": 16471,
+          "meaning": "linker-selected reference to _shared_curseapp_state",
+          "mz_relocation": true,
+          "public_offset": 258,
+          "target_name": "_shared_curseapp_state"
+        },
+        {
+          "executable_value_le": 325,
+          "meaning": "linker-selected reference to _shared_curseapp_state",
+          "mz_relocation": false,
+          "public_offset": 265,
+          "target_name": "_shared_curseapp_state"
+        },
+        {
+          "executable_value_le": 323,
+          "meaning": "linker-selected reference to _shared_curseapp_state",
+          "mz_relocation": false,
+          "public_offset": 269,
+          "target_name": "_shared_curseapp_state"
+        },
+        {
+          "executable_value_le": 311,
+          "meaning": "linker-selected intra-module data offset",
+          "mz_relocation": false,
+          "public_offset": 283
+        },
+        {
+          "executable_value_le": 122553099,
+          "meaning": "linker-selected reference to _display_curseapp_message",
+          "mz_relocation": true,
+          "public_offset": 287,
+          "target_name": "_display_curseapp_message"
+        },
+        {
+          "executable_value_le": 163,
+          "meaning": "linker-selected intra-module data offset",
+          "mz_relocation": false,
+          "public_offset": 297
+        },
+        {
+          "executable_value_le": 6,
+          "meaning": "linker-selected intra-module data offset",
+          "mz_relocation": false,
+          "public_offset": 302
+        },
+        {
+          "executable_value_le": 465310872,
+          "meaning": "linker-selected reference to _start_curseapp_message",
+          "mz_relocation": true,
+          "public_offset": 306,
+          "target_name": "_start_curseapp_message"
+        },
+        {
+          "executable_value_le": 256376927,
+          "meaning": "linker-selected reference to _curseapp_actor_name",
+          "mz_relocation": true,
+          "public_offset": 320,
+          "target_name": "_curseapp_actor_name"
+        },
+        {
+          "executable_value_le": 6,
+          "meaning": "linker-selected intra-module data offset",
+          "mz_relocation": false,
+          "public_offset": 330
+        },
+        {
+          "executable_value_le": 465310922,
+          "meaning": "linker-selected reference to _append_curseapp_message",
+          "mz_relocation": true,
+          "public_offset": 334,
+          "target_name": "_append_curseapp_message"
+        },
+        {
+          "executable_value_le": 326,
+          "meaning": "linker-selected intra-module data offset",
+          "mz_relocation": false,
+          "public_offset": 343
+        },
+        {
+          "executable_value_le": 6,
+          "meaning": "linker-selected intra-module data offset",
+          "mz_relocation": false,
+          "public_offset": 348
+        },
+        {
+          "executable_value_le": 465310922,
+          "meaning": "linker-selected reference to _append_curseapp_message",
+          "mz_relocation": true,
+          "public_offset": 352,
+          "target_name": "_append_curseapp_message"
+        },
+        {
+          "executable_value_le": 6,
+          "meaning": "linker-selected intra-module data offset",
+          "mz_relocation": false,
+          "public_offset": 361
+        },
+        {
+          "executable_value_le": 122553099,
+          "meaning": "linker-selected reference to _display_curseapp_message",
+          "mz_relocation": true,
+          "public_offset": 365,
+          "target_name": "_display_curseapp_message"
+        }
+      ],
+      "image_offset": 140849,
+      "public": "_apply_actor_curse"
+    }
+  ],
+  "schema": 1,
+  "source": "curseapp.c"
+}

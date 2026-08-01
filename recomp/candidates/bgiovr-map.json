@@ -1,0 +1,274 @@
+{
+  "schema": 1,
+  "source": "ovr.c",
+  "target_library": "../toolchains/tc201/TC/LIB/GRAPHICS.LIB",
+  "target_module": "BGIOVR",
+  "compiler_flags": ["-O", "-Z", "-ml"],
+  "turbo_c_recompile": {
+    "2.01": {
+      "object_bytes": 11906,
+      "sha256": "a61c3377c44eb176a72a7f78722147c7ef57627a3c3a840fe51535c5e1fb00c6"
+    },
+    "2.00": {
+      "object_bytes": 11909,
+      "sha256": "3c58f4dbca3e6f70704a1265408e9b1a8d6396ed7377299cfb4e5d1385fbf59c"
+    },
+    "identical": false
+  },
+  "external_assembly_backend": {
+    "flag": "-B",
+    "status": "rejected for the current source",
+    "reason": "Turbo C emits malformed OVR.ASM after the recovery grew past its reliable external-assembly path; the direct object backend compiles without warnings",
+    "assembly_rewrites": 0
+  },
+  "module_image_offset": 9264,
+  "module_bytes": 6512,
+  "archive_executable_exact": true,
+  "dispatch_entries": 46,
+  "unique_dispatch_targets": 23,
+  "semantic_helpers_recovered": 42,
+  "dispatcher_recovered": true,
+  "dispatcher_model": "dispatch_recovered_overlay_command",
+  "dispatcher_commands_semantically_connected": "46/46",
+  "dispatcher_targets_semantically_connected": "23/23",
+  "dispatcher_runtime_oracle": "bounded: all 23/23 target entry points have generated original-versus-Rust cases",
+  "dispatcher_switch_runtime_oracle": "not executed as C; native target-entry cases cover 23/23 distinct targets",
+  "unrecovered_dispatch_commands": [],
+  "partially_recovered_dispatch_routes": [],
+  "newly_recovered_dispatch_commands": [
+    {
+      "command": 38,
+      "name": "draw_text",
+      "routes": "empty, negative-start, default-font, device-owned font, stroked outline, and filled stroked glyphs",
+      "runtime_oracle": "exact on generated default, outline, and filled compositions"
+    },
+    {
+      "command": 0,
+      "name": "install_or_query_mode",
+      "routes": "non-zero query and zero-valued install, device patching, descriptor import, and screen scaling",
+      "runtime_oracle": "exact on generated query and installation paths"
+    },
+    {
+      "command": 2,
+      "name": "initialize_or_set_mode",
+      "routes": "polygon storage, capacity, and driver error-buffer import followed by device delivery",
+      "runtime_oracle": "exact on a generated mode descriptor"
+    },
+    {
+      "command": 14,
+      "name": "polygon",
+      "routes": "initialization, point mode, outline, direct and outlined fill, bulk outline/fill, contour markers, and overflow",
+      "runtime_oracle": "exact on eight generated controller and vector paths"
+    },
+    {
+      "command": 36,
+      "name": "set_text_style",
+      "routes": "device-owned, default local, stroked header load, size lookup, and independent user scaling",
+      "runtime_oracle": "exact on four generated vector and helper paths"
+    }
+  ],
+  "dispatcher_handler_runtime_evidence": {
+    "status": "exact behavior on tested paths",
+    "generated_cases": 44,
+    "target_count": 23,
+    "targets": [
+      "driver_vector_noop",
+      "driver_vector_noop_alias",
+      "reserved_complete",
+      "set_viewport",
+      "move_to",
+      "line_to",
+      "line",
+      "bar_3d_or_get_pixel",
+      "bar",
+      "ellipse_operation_20",
+      "put_pixel",
+      "get_or_put_image",
+      "draw_text",
+      "measure_text",
+      "set_text_justify",
+      "flood_fill",
+      "install_or_query_mode",
+      "initialize_or_set_mode",
+      "polygon",
+      "set_draw_and_fill_colour",
+      "set_fill_style",
+      "set_line_style",
+      "set_text_style"
+    ],
+    "device_oracle": "synthetic far-call recorder; no display writes",
+    "exact_instruction_paths": 23,
+    "callback_path_instruction_composition": "pending",
+    "compared": [
+      "declared return registers and flags",
+      "preserved registers",
+      "private and callback memory writes",
+      "near-return versus dispatcher-frame exit"
+    ]
+  },
+  "runtime_oracle": "partial",
+  "helpers_with_generated_runtime_oracle": "42/42",
+  "runtime_oracle_evidence": {
+    "small_helpers": {
+      "status": "exact on tested paths",
+      "generated_cases": 56,
+      "helper_count": 37,
+      "helpers": [
+        "driver_vector_noop",
+        "set_draw_colour",
+        "set_fill_setting",
+        "set_line_style",
+        "set_clip_rectangle",
+        "reset_clip_to_screen",
+        "offset_by_viewport",
+        "offset_two_by_viewport",
+        "offset_second_by_viewport",
+        "set_current_position",
+        "point_is_visible",
+        "prepare_visible_point",
+        "set_viewport",
+        "set_text_justification",
+        "set_text_metrics",
+        "advance_scaled_x",
+        "advance_scaled_y",
+        "swap_current_point",
+        "lookup_text_size",
+        "scale_span_to_pixels",
+        "decode_stroke_coordinate",
+        "read_scaled_stroke_point",
+        "scale_stroke_x",
+        "scale_stroke_y",
+        "align_stroked_text_x",
+        "align_stroked_text_y",
+        "advance_stroked_character",
+        "draw_stroked_segment",
+        "remember_marked_block",
+        "justify_text_x",
+        "justify_text_y",
+        "move_to_text_origin",
+        "measure_stroked_text",
+        "install_overlay",
+        "initialize_overlay_mode",
+        "polygon_controller",
+        "set_local_text_style"
+      ],
+      "compared": [
+        "declared return registers and flags",
+        "preserved registers",
+        "private memory writes",
+        "return control flow",
+        "retired instruction count"
+      ]
+    },
+    "clip_line": {
+      "status": "exact on tested paths",
+      "generated_cases": 12,
+      "gameplay_regression": "pass; no direct helper call was isolated in the golden session",
+      "compared": [
+        "carry and endpoint registers",
+        "preserved registers",
+        "private memory writes",
+        "return control flow",
+        "retired instruction count"
+      ]
+    },
+    "clip_rectangle": {
+      "status": "exact on tested paths",
+      "generated_cases": 6,
+      "gameplay_regression": "pass; no direct helper call was isolated in the golden session",
+      "compared": [
+        "carry and endpoint registers",
+        "preserved registers",
+        "private memory writes",
+        "return control flow",
+        "retired instruction count"
+      ]
+    },
+    "draw_clipped_line": {
+      "status": "exact behavior on tested thin, thick, and independently clipped flank paths",
+      "generated_cases": 5,
+      "callback_instruction_composition": "excluded because native nested hooks charge helper-local instructions while the original interpreter reports aggregate instructions",
+      "compared": [
+        "endpoint and scratch registers",
+        "preserved registers",
+        "private and callback memory writes",
+        "device call count and final operation",
+        "return control flow"
+      ]
+    },
+    "stroked_text": {
+      "status": "exact behavior on generated outline and filled paths",
+      "generated_cases": 6,
+      "helpers": [
+        "draw_stroked_glyph",
+        "render_stroked_text"
+      ],
+      "compared": [
+        "declared return registers and flags",
+        "preserved registers",
+        "private and callback memory writes",
+        "near-return versus dispatcher-frame exit"
+      ]
+    }
+  },
+  "helpers": [
+    {"source": "driver_vector_noop", "code_offset": 167, "image_offset": 9463, "semantic_c": "recovered", "compiler_bytes": "exact"},
+    {"source": "set_draw_colour", "code_offset": 692, "image_offset": 9988, "semantic_c": "recovered", "compiler_bytes": "mismatch"},
+    {"source": "set_fill_setting", "code_offset": 707, "image_offset": 10003, "semantic_c": "recovered", "compiler_bytes": "mismatch"},
+    {"source": "set_line_style", "code_offset": 756, "image_offset": 10052, "semantic_c": "recovered", "compiler_bytes": "mismatch"},
+    {"source": "set_clip_rectangle", "code_offset": 253, "image_offset": 9549, "semantic_c": "recovered", "compiler_bytes": "mismatch"},
+    {"source": "reset_clip_to_screen", "code_offset": 241, "image_offset": 9537, "semantic_c": "recovered", "compiler_bytes": "mismatch"},
+    {"source": "offset_by_viewport", "code_offset": 348, "image_offset": 9644, "semantic_c": "recovered", "compiler_bytes": "mismatch"},
+    {"source": "offset_two_by_viewport", "code_offset": 366, "image_offset": 9662, "semantic_c": "recovered", "compiler_bytes": "mismatch"},
+    {"source": "offset_second_by_viewport", "code_offset": 369, "image_offset": 9665, "semantic_c": "recovered", "compiler_bytes": "mismatch"},
+    {"source": "set_current_position", "code_offset": 269, "image_offset": 9565, "semantic_c": "recovered", "compiler_bytes": "mismatch"},
+    {"source": "point_is_visible", "code_offset": 4957, "image_offset": 14253, "semantic_c": "recovered", "compiler_bytes": "mismatch"},
+    {"source": "prepare_visible_point", "code_offset": 339, "image_offset": 9635, "semantic_c": "recovered", "compiler_bytes": "mismatch"},
+    {"source": "clip_line", "code_offset": 4444, "image_offset": 13740, "semantic_c": "recovered", "compiler_bytes": "mismatch", "runtime_oracle": "exact on 12 generated paths"},
+    {"source": "clip_rectangle", "code_offset": 4880, "image_offset": 14176, "semantic_c": "recovered", "compiler_bytes": "mismatch", "runtime_oracle": "exact on 6 generated paths"},
+    {"source": "draw_clipped_line", "code_offset": 1109, "image_offset": 10405, "semantic_c": "recovered", "compiler_bytes": "mismatch", "runtime_oracle": "exact behavior on 5 generated thin, thick, rejected, and flank-clipped paths"},
+    {"source": "measure_stroked_text", "code_offset": 5779, "image_offset": 15075, "semantic_c": "recovered", "compiler_bytes": "mismatch", "runtime_oracle": "exact on 1 generated path"},
+    {"source": "set_viewport", "code_offset": 176, "image_offset": 9472, "semantic_c": "recovered", "compiler_bytes": "mismatch"},
+    {"source": "set_text_justification", "code_offset": 469, "image_offset": 9765, "semantic_c": "recovered", "compiler_bytes": "mismatch"},
+    {"source": "set_text_metrics", "code_offset": 5082, "image_offset": 14378, "semantic_c": "recovered", "compiler_bytes": "mismatch"},
+    {"source": "advance_scaled_x", "code_offset": 4846, "image_offset": 14142, "semantic_c": "recovered", "compiler_bytes": "mismatch"},
+    {"source": "advance_scaled_y", "code_offset": 4863, "image_offset": 14159, "semantic_c": "recovered", "compiler_bytes": "mismatch"},
+    {"source": "swap_current_point", "code_offset": 4825, "image_offset": 14121, "semantic_c": "recovered", "compiler_bytes": "mismatch"},
+    {"source": "lookup_text_size", "code_offset": 5263, "image_offset": 14559, "semantic_c": "recovered", "compiler_bytes": "mismatch"},
+    {"source": "scale_span_to_pixels", "code_offset": 5745, "image_offset": 15041, "semantic_c": "recovered", "compiler_bytes": "mismatch"},
+    {"source": "remember_marked_block", "code_offset": 5730, "image_offset": 15026, "semantic_c": "recovered", "compiler_bytes": "mismatch"},
+    {"source": "justify_text_x", "code_offset": 5387, "image_offset": 14683, "semantic_c": "recovered", "compiler_bytes": "mismatch"},
+    {"source": "justify_text_y", "code_offset": 5426, "image_offset": 14722, "semantic_c": "recovered", "compiler_bytes": "mismatch"},
+    {"source": "move_to_text_origin", "code_offset": 5288, "image_offset": 14584, "semantic_c": "recovered", "compiler_bytes": "mismatch", "runtime_oracle": "exact on 1 generated device-callback path"},
+    {"source": "decode_stroke_coordinate", "code_offset": 6150, "image_offset": 15446, "semantic_c": "recovered", "compiler_bytes": "mismatch", "runtime_oracle": "exact on 2 generated paths"},
+    {"source": "scale_stroke_x", "code_offset": 6171, "image_offset": 15467, "semantic_c": "recovered", "compiler_bytes": "mismatch", "runtime_oracle": "exact on 1 generated path"},
+    {"source": "scale_stroke_y", "code_offset": 6194, "image_offset": 15490, "semantic_c": "recovered", "compiler_bytes": "mismatch", "runtime_oracle": "exact on 1 generated path"},
+    {"source": "align_stroked_text_x", "code_offset": 6306, "image_offset": 15602, "semantic_c": "recovered", "compiler_bytes": "mismatch", "runtime_oracle": "exact on 2 generated paths"},
+    {"source": "align_stroked_text_y", "code_offset": 6357, "image_offset": 15653, "semantic_c": "recovered", "compiler_bytes": "mismatch", "runtime_oracle": "exact on 1 generated path"},
+    {"source": "advance_stroked_character", "code_offset": 6403, "image_offset": 15699, "semantic_c": "recovered", "compiler_bytes": "mismatch", "runtime_oracle": "exact on 1 generated path"},
+    {"source": "read_scaled_stroke_point", "code_offset": 6129, "image_offset": 15425, "semantic_c": "recovered", "compiler_bytes": "mismatch", "runtime_oracle": "exact on 1 generated composed path"},
+    {"source": "draw_stroked_segment", "code_offset": 6414, "image_offset": 15710, "semantic_c": "recovered", "compiler_bytes": "mismatch", "runtime_oracle": "exact on 1 generated device-callback path; callback instruction composition pending"},
+    {"source": "draw_stroked_glyph", "code_offset": 5862, "image_offset": 15158, "semantic_c": "recovered", "compiler_bytes": "mismatch", "runtime_oracle": "exact on unknown, outline, and filled generated glyph programs"},
+    {"source": "render_stroked_text", "code_offset": 6217, "image_offset": 15513, "semantic_c": "recovered", "compiler_bytes": "mismatch", "runtime_oracle": "exact directly and through outline and filled command-38 compositions"},
+    {"source": "install_overlay", "code_offset": 479, "image_offset": 9775, "semantic_c": "recovered", "compiler_bytes": "mismatch", "runtime_oracle": "exact on generated query and install paths"},
+    {"source": "initialize_overlay_mode", "code_offset": 617, "image_offset": 9913, "semantic_c": "recovered", "compiler_bytes": "mismatch", "runtime_oracle": "exact on a generated descriptor and device callback"},
+    {"source": "polygon_controller", "code_offset": 1213, "image_offset": 10509, "semantic_c": "recovered", "compiler_bytes": "mismatch", "runtime_oracle": "exact on eight generated controller and vector paths"},
+    {"source": "set_local_text_style", "code_offset": 5047, "image_offset": 14343, "semantic_c": "recovered", "compiler_bytes": "mismatch", "runtime_oracle": "exact on default, stroked, user-scale, and device-owned paths"}
+  ],
+  "composed_helpers": [
+    {
+      "source": "draw_text_at_position",
+      "code_offset": 5005,
+      "image_offset": 14301,
+      "semantic_c": "all routes recovered",
+      "runtime_oracle": "exact on empty, default-font, stroked-outline, and filled generated paths"
+    },
+    {
+      "source": "send_text_to_driver",
+      "code_offset": 5338,
+      "image_offset": 14634,
+      "semantic_c": "negative-start, device, outline, and filled routes recovered",
+      "runtime_oracle": "exact on direct and composed generated paths"
+    }
+  ]
+}

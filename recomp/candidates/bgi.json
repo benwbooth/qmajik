@@ -1,0 +1,2694 @@
+{
+  "schema": 1,
+  "source": "bgi.c",
+  "executable": "../../original/game/qmajik/MAJIK.EXE",
+  "compiler_flags": [
+    "-O",
+    "-Z",
+    "-ml",
+    "-B"
+  ],
+  "assembly_rewrites": [],
+  "functions": [
+    {
+      "public": "FORMAT_GRAPHICS_ERROR_NUMBER",
+      "image_offset": 452,
+      "expected_fixups": [
+        {"public_offset": 9, "executable_value_le": 1034, "mz_relocation": false, "meaning": "numeric graphics-error conversion buffer end"},
+        {"public_offset": 13, "executable_value_le": 1034, "mz_relocation": false, "meaning": "numeric graphics-error conversion terminator"},
+        {"public_offset": 241, "executable_value_le": 1035, "mz_relocation": false, "meaning": "DOS graphics-file handle used by close"},
+        {"public_offset": 271, "executable_value_le": 1035, "mz_relocation": false, "meaning": "DOS graphics-file handle stored after open"},
+        {"public_offset": 324, "executable_value_le": 1035, "mz_relocation": false, "meaning": "DOS graphics-file handle used by seek"},
+        {"public_offset": 341, "executable_value_le": 1035, "mz_relocation": false, "meaning": "DOS graphics-file handle used by read"},
+        {"public_offset": 365, "executable_value_le": 686, "mz_relocation": false, "meaning": "graphics error word set after DOS file failure"}
+      ]
+    },
+    {
+      "public": "___move",
+      "image_offset": 828,
+      "expected_fixups": []
+    },
+    {
+      "public": "_grapherrormsg",
+      "image_offset": 855,
+      "expected_fixups": [
+        {"public_offset": 8, "executable_value_le": null, "mz_relocation": true, "meaning": "module data-segment base; DOS loader relocates this word"},
+        {"public_offset": 43, "executable_value_le": 900, "mz_relocation": false, "meaning": "switch target for graphics error -18"},
+        {"public_offset": 45, "executable_value_le": 1131, "mz_relocation": false, "meaning": "switch target for graphics error -17"},
+        {"public_offset": 47, "executable_value_le": 1121, "mz_relocation": false, "meaning": "switch target for graphics error -16"},
+        {"public_offset": 49, "executable_value_le": 1111, "mz_relocation": false, "meaning": "default switch target for graphics error -15"},
+        {"public_offset": 51, "executable_value_le": 1141, "mz_relocation": false, "meaning": "switch target for graphics error -14"},
+        {"public_offset": 53, "executable_value_le": 1101, "mz_relocation": false, "meaning": "switch target for graphics error -13"},
+        {"public_offset": 55, "executable_value_le": 1083, "mz_relocation": false, "meaning": "switch target for graphics error -12"},
+        {"public_offset": 57, "executable_value_le": 1073, "mz_relocation": false, "meaning": "switch target for graphics error -11"},
+        {"public_offset": 59, "executable_value_le": 1063, "mz_relocation": false, "meaning": "switch target for graphics error -10"},
+        {"public_offset": 61, "executable_value_le": 1053, "mz_relocation": false, "meaning": "switch target for graphics error -9"},
+        {"public_offset": 63, "executable_value_le": 1043, "mz_relocation": false, "meaning": "switch target for graphics error -8"},
+        {"public_offset": 65, "executable_value_le": 1033, "mz_relocation": false, "meaning": "switch target for graphics error -7"},
+        {"public_offset": 67, "executable_value_le": 1022, "mz_relocation": false, "meaning": "switch target for graphics error -6"},
+        {"public_offset": 69, "executable_value_le": 1011, "mz_relocation": false, "meaning": "switch target for graphics error -5"},
+        {"public_offset": 71, "executable_value_le": 1000, "mz_relocation": false, "meaning": "switch target for graphics error -4"},
+        {"public_offset": 73, "executable_value_le": 981, "mz_relocation": false, "meaning": "switch target for graphics error -3"},
+        {"public_offset": 75, "executable_value_le": 971, "mz_relocation": false, "meaning": "switch target for graphics error -2"},
+        {"public_offset": 77, "executable_value_le": 960, "mz_relocation": false, "meaning": "switch target for graphics error -1"},
+        {"public_offset": 79, "executable_value_le": 949, "mz_relocation": false, "meaning": "switch target for no graphics error"},
+        {"public_offset": 81, "executable_value_le": 938, "mz_relocation": false, "meaning": "switch jump-table base"},
+        {"public_offset": 89, "executable_value_le": 1185, "mz_relocation": false, "meaning": "no-error text"},
+        {"public_offset": 100, "executable_value_le": 1194, "mz_relocation": false, "meaning": "graphics-not-installed text"},
+        {"public_offset": 111, "executable_value_le": 1223, "mz_relocation": false, "meaning": "graphics-hardware-not-detected text"},
+        {"public_offset": 122, "executable_value_le": 1254, "mz_relocation": false, "meaning": "driver-file-not-found text"},
+        {"public_offset": 132, "executable_value_le": 1285, "mz_relocation": false, "meaning": "invalid-driver-file text"},
+        {"public_offset": 140, "executable_value_le": 163, "mz_relocation": false, "meaning": "current driver file name"},
+        {"public_offset": 151, "executable_value_le": 1314, "mz_relocation": false, "meaning": "driver allocation failure text"},
+        {"public_offset": 162, "executable_value_le": 1347, "mz_relocation": false, "meaning": "scan-fill allocation failure text"},
+        {"public_offset": 173, "executable_value_le": 1374, "mz_relocation": false, "meaning": "flood-fill allocation failure text"},
+        {"public_offset": 184, "executable_value_le": 1402, "mz_relocation": false, "meaning": "font-file-not-found text"},
+        {"public_offset": 194, "executable_value_le": 1424, "mz_relocation": false, "meaning": "font allocation failure text"},
+        {"public_offset": 204, "executable_value_le": 1455, "mz_relocation": false, "meaning": "invalid-graphics-mode text"},
+        {"public_offset": 214, "executable_value_le": 1497, "mz_relocation": false, "meaning": "generic graphics-error text"},
+        {"public_offset": 224, "executable_value_le": 1512, "mz_relocation": false, "meaning": "graphics-I/O-error text"},
+        {"public_offset": 234, "executable_value_le": 1531, "mz_relocation": false, "meaning": "invalid-font-file text"},
+        {"public_offset": 242, "executable_value_le": 154, "mz_relocation": false, "meaning": "current font file name"},
+        {"public_offset": 252, "executable_value_le": 1551, "mz_relocation": false, "meaning": "invalid-font-number text"},
+        {"public_offset": 262, "executable_value_le": 1571, "mz_relocation": false, "meaning": "invalid-printer-initialize text"},
+        {"public_offset": 272, "executable_value_le": 1598, "mz_relocation": false, "meaning": "printer-module-not-linked text"},
+        {"public_offset": 282, "executable_value_le": 1624, "mz_relocation": false, "meaning": "invalid-file-version text"},
+        {"public_offset": 292, "executable_value_le": 1652, "mz_relocation": false, "meaning": "numeric graphics-error prefix"},
+        {"public_offset": 320, "executable_value_le": 1037, "mz_relocation": false, "meaning": "grapherrormsg result buffer"},
+        {"public_offset": 342, "executable_value_le": 1669, "mz_relocation": false, "meaning": "closing-parenthesis text"},
+        {"public_offset": 349, "executable_value_le": 1037, "mz_relocation": false, "meaning": "completed grapherrormsg result buffer"},
+        {"public_offset": 357, "executable_value_le": 1037, "mz_relocation": false, "meaning": "grapherrormsg copy destination"}
+      ]
+    },
+    {
+      "public": "_graphresult",
+      "image_offset": 1229,
+      "expected_fixups": [
+        {"public_offset": 3, "executable_value_le": null, "mz_relocation": true, "meaning": "module data-segment base; DOS loader relocates this word"},
+        {"public_offset": 9, "executable_value_le": 686, "mz_relocation": false, "meaning": "graphics error result word"},
+        {"public_offset": 13, "executable_value_le": 686, "mz_relocation": false, "meaning": "graphics error word cleared after reading"}
+      ]
+    },
+    {
+      "public": "__GraphNotInstalled",
+      "image_offset": 1251,
+      "expected_fixups": [
+        {
+          "public_offset": 2,
+          "executable_value_le": 705,
+          "mz_relocation": false,
+          "meaning": "graphics registry mode word at module data offset 0x02C1"
+        },
+        {
+          "public_offset": 9,
+          "executable_value_le": 1671,
+          "mz_relocation": false,
+          "meaning": "not-in-graphics-mode message at module data offset 0x0687"
+        },
+        {
+          "public_offset": 19,
+          "executable_value_le": 1710,
+          "mz_relocation": false,
+          "meaning": "graphics-not-initialized message at module data offset 0x06AE"
+        },
+        {
+          "public_offset": 30,
+          "executable_value_le": 16639,
+          "mz_relocation": true,
+          "target_name": "__graphexit",
+          "meaning": "far call to the BGI fatal-exit routine"
+        },
+        {
+          "public_offset": 43,
+          "executable_value_le": 1052114959,
+          "mz_relocation": true,
+          "target_name": "__graphgetmem",
+          "meaning": "far call to the user-replaceable graphics allocator"
+        },
+        {
+          "public_offset": 118,
+          "executable_value_le": 1052049414,
+          "mz_relocation": true,
+          "target_name": "__graphfreemem",
+          "meaning": "far call to the user-replaceable graphics deallocator"
+        }
+      ]
+    },
+    {
+      "public": "_graphdefaults",
+      "image_offset": 2617,
+      "expected_fixups": [
+        {
+          "public_offset": 10,
+          "executable_value_le": null,
+          "mz_relocation": true,
+          "meaning": "module data-segment base; DOS loader relocates this word"
+        },
+        {
+          "public_offset": 16,
+          "executable_value_le": 705,
+          "mz_relocation": false,
+          "meaning": "graphics registry mode word at module data offset 0x02C1"
+        },
+        {
+          "public_offset": 31,
+          "executable_value_le": 658,
+          "mz_relocation": false,
+          "meaning": "active driver pointer at module data offset 0x0292"
+        },
+        {
+          "public_offset": 44,
+          "executable_value_le": 4277,
+          "mz_relocation": true,
+          "meaning": "far call to setviewport at image offset 0x10B5"
+        },
+        {
+          "public_offset": 52,
+          "executable_value_le": 8025,
+          "mz_relocation": true,
+          "target_name": "_getdefaultpalette",
+          "meaning": "far call to getdefaultpalette at image offset 0x1F59"
+        },
+        {
+          "public_offset": 71,
+          "executable_value_le": 739,
+          "mz_relocation": false,
+          "meaning": "current palette destination at module data offset 0x02E3"
+        },
+        {
+          "public_offset": 85,
+          "executable_value_le": 739,
+          "mz_relocation": false,
+          "meaning": "current palette argument at module data offset 0x02E3"
+        },
+        {
+          "public_offset": 89,
+          "executable_value_le": 5510,
+          "mz_relocation": true,
+          "meaning": "far call to setallpalette at image offset 0x1586"
+        },
+        {
+          "public_offset": 96,
+          "executable_value_le": 7998,
+          "mz_relocation": true,
+          "target_name": "_getpalettesize",
+          "meaning": "far call to getpalettesize at image offset 0x1F3E"
+        },
+        {
+          "public_offset": 109,
+          "executable_value_le": 5426,
+          "mz_relocation": true,
+          "meaning": "far call to setbkcolor at image offset 0x1532"
+        },
+        {
+          "public_offset": 116,
+          "executable_value_le": 698,
+          "mz_relocation": false,
+          "meaning": "current drawing color byte at module data offset 0x02BA"
+        },
+        {
+          "public_offset": 120,
+          "executable_value_le": 7971,
+          "mz_relocation": true,
+          "target_name": "_getmaxcolor",
+          "meaning": "far call to getmaxcolor at image offset 0x1F23"
+        },
+        {
+          "public_offset": 126,
+          "executable_value_le": 7938,
+          "mz_relocation": true,
+          "target_name": "_setcolor",
+          "meaning": "far call to setcolor at image offset 0x1F02"
+        },
+        {
+          "public_offset": 132,
+          "executable_value_le": 7971,
+          "mz_relocation": true,
+          "target_name": "_getmaxcolor",
+          "meaning": "far call to getmaxcolor for the default fill color"
+        },
+        {
+          "public_offset": 139,
+          "executable_value_le": 1137,
+          "mz_relocation": false,
+          "meaning": "default solid-fill pattern at module data offset 0x0471"
+        },
+        {
+          "public_offset": 143,
+          "executable_value_le": 5122,
+          "mz_relocation": true,
+          "meaning": "far call to setfillpattern at image offset 0x1402"
+        },
+        {
+          "public_offset": 151,
+          "executable_value_le": 7971,
+          "mz_relocation": true,
+          "target_name": "_getmaxcolor",
+          "meaning": "far call to getmaxcolor for the default fill style"
+        },
+        {
+          "public_offset": 161,
+          "executable_value_le": 5041,
+          "mz_relocation": true,
+          "meaning": "far call to setfillstyle at image offset 0x13B1"
+        },
+        {
+          "public_offset": 176,
+          "executable_value_le": 4861,
+          "mz_relocation": true,
+          "meaning": "far call to setlinestyle at image offset 0x12FD"
+        },
+        {
+          "public_offset": 192,
+          "executable_value_le": 6124,
+          "mz_relocation": true,
+          "meaning": "far call to settextstyle at image offset 0x17EC"
+        },
+        {
+          "public_offset": 207,
+          "executable_value_le": 6059,
+          "mz_relocation": true,
+          "meaning": "far call to settextjustify at image offset 0x17AB"
+        },
+        {
+          "public_offset": 217,
+          "executable_value_le": 7063,
+          "mz_relocation": true,
+          "target_name": "_setwritemode",
+          "meaning": "far call to setwritemode at image offset 0x1B97"
+        },
+        {
+          "public_offset": 227,
+          "executable_value_le": 4550,
+          "mz_relocation": true,
+          "meaning": "far call to moveto at image offset 0x11C6"
+        }
+      ]
+    },
+    {
+      "public": "_initgraph",
+      "image_offset": 2857,
+      "expected_fixups": [
+        {"public_offset": 10, "executable_value_le": null, "mz_relocation": true, "meaning": "module data-segment base; DOS loader relocates this word"},
+        {"public_offset": 20, "executable_value_le": 16355, "mz_relocation": true, "target_name": "__BGI_ovr", "meaning": "segment of the Borland overlay pointer"},
+        {"public_offset": 27, "executable_value_le": 150, "mz_relocation": false, "target_name": "__BGI_ovr", "meaning": "segment word within the Borland overlay pointer"},
+        {"public_offset": 30, "executable_value_le": 16355, "mz_relocation": true, "target_name": "__BGI_ovr", "meaning": "segment of the Borland overlay pointer for its offset load"},
+        {"public_offset": 36, "executable_value_le": 148, "mz_relocation": false, "target_name": "__BGI_ovr", "meaning": "offset word within the Borland overlay pointer"},
+        {"public_offset": 51, "executable_value_le": 563, "mz_relocation": false, "meaning": "normalized driver-state segment destination"},
+        {"public_offset": 54, "executable_value_le": 561, "mz_relocation": false, "meaning": "normalized driver-state offset destination"},
+        {"public_offset": 78, "executable_value_le": 786, "mz_relocation": false, "meaning": "installed-driver detection pointer offset"},
+        {"public_offset": 82, "executable_value_le": 788, "mz_relocation": false, "meaning": "installed-driver detection pointer segment"},
+        {"public_offset": 98, "executable_value_le": 786, "mz_relocation": false, "meaning": "installed-driver detection call target"},
+        {"public_offset": 111, "executable_value_le": 662, "mz_relocation": false, "meaning": "selected graphics-driver index"},
+        {"public_offset": 141, "executable_value_le": 766, "mz_relocation": false, "meaning": "installed-driver count"},
+        {"public_offset": 168, "executable_value_le": 662, "mz_relocation": false, "meaning": "selected graphics-driver argument"},
+        {"public_offset": 172, "executable_value_le": 7259, "mz_relocation": true, "target_name": "__autodetect", "meaning": "far call to the built-in graphics autodetector"},
+        {"public_offset": 190, "executable_value_le": 686, "mz_relocation": false, "meaning": "graphics error word for failed autodetection"},
+        {"public_offset": 209, "executable_value_le": 664, "mz_relocation": false, "meaning": "selected graphics mode"},
+        {"public_offset": 221, "executable_value_le": 176, "mz_relocation": false, "meaning": "normalized graphics-driver path buffer"},
+        {"public_offset": 228, "executable_value_le": 176, "mz_relocation": false, "meaning": "graphics-driver path destination"},
+        {"public_offset": 242, "executable_value_le": 176, "mz_relocation": false, "meaning": "graphics-driver path emptiness check"},
+        {"public_offset": 249, "executable_value_le": 176, "mz_relocation": false, "meaning": "graphics-driver path scan argument"},
+        {"public_offset": 313, "executable_value_le": 662, "mz_relocation": false, "meaning": "selected graphics-driver override"},
+        {"public_offset": 317, "executable_value_le": 662, "mz_relocation": false, "meaning": "selected graphics-driver load argument"},
+        {"public_offset": 321, "executable_value_le": 176, "mz_relocation": false, "meaning": "graphics-driver path load argument"},
+        {"public_offset": 332, "executable_value_le": 686, "mz_relocation": false, "meaning": "graphics error returned after a driver-load failure"},
+        {"public_offset": 349, "executable_value_le": 588, "mz_relocation": false, "meaning": "driver workspace clear destination"},
+        {"public_offset": 353, "executable_value_le": 694, "mz_relocation": false, "meaning": "loaded graphics-driver image segment"},
+        {"public_offset": 370, "executable_value_le": 257, "mz_relocation": false, "meaning": "graphics buffer size"},
+        {"public_offset": 374, "executable_value_le": 600, "mz_relocation": false, "meaning": "driver workspace graphics-buffer pointer"},
+        {"public_offset": 389, "executable_value_le": 686, "mz_relocation": false, "meaning": "out-of-memory graphics error"},
+        {"public_offset": 403, "executable_value_le": 674, "mz_relocation": false, "meaning": "loaded driver allocation size"},
+        {"public_offset": 407, "executable_value_le": 670, "mz_relocation": false, "meaning": "loaded driver allocation pointer"},
+        {"public_offset": 421, "executable_value_le": 589, "mz_relocation": false, "meaning": "driver workspace status byte"},
+        {"public_offset": 426, "executable_value_le": 610, "mz_relocation": false, "meaning": "driver workspace secondary status byte"},
+        {"public_offset": 431, "executable_value_le": 600, "mz_relocation": false, "meaning": "driver workspace graphics-buffer pointer source"},
+        {"public_offset": 435, "executable_value_le": 678, "mz_relocation": false, "meaning": "active graphics-buffer pointer segment"},
+        {"public_offset": 439, "executable_value_le": 676, "mz_relocation": false, "meaning": "active graphics-buffer pointer offset"},
+        {"public_offset": 443, "executable_value_le": 628, "mz_relocation": false, "meaning": "driver workspace secondary buffer segment"},
+        {"public_offset": 447, "executable_value_le": 626, "mz_relocation": false, "meaning": "driver workspace secondary buffer offset"},
+        {"public_offset": 450, "executable_value_le": 257, "mz_relocation": false, "meaning": "graphics buffer size source"},
+        {"public_offset": 453, "executable_value_le": 604, "mz_relocation": false, "meaning": "driver workspace primary buffer size"},
+        {"public_offset": 456, "executable_value_le": 630, "mz_relocation": false, "meaning": "driver workspace secondary buffer size"},
+        {"public_offset": 460, "executable_value_le": 616, "mz_relocation": false, "meaning": "driver workspace error pointer segment"},
+        {"public_offset": 464, "executable_value_le": 614, "mz_relocation": false, "meaning": "driver workspace error pointer offset"},
+        {"public_offset": 466, "executable_value_le": 686, "mz_relocation": false, "meaning": "graphics error word address"},
+        {"public_offset": 470, "executable_value_le": 657, "mz_relocation": false, "meaning": "graphics-active status byte"},
+        {"public_offset": 477, "executable_value_le": 588, "mz_relocation": false, "meaning": "driver workspace reinstall argument"},
+        {"public_offset": 481, "executable_value_le": 6761, "mz_relocation": true, "target_name": "__reinstalldevice", "meaning": "far call to reinstall the BGI device table"},
+        {"public_offset": 491, "executable_value_le": 588, "mz_relocation": false, "meaning": "driver workspace install argument"},
+        {"public_offset": 495, "executable_value_le": 6756, "mz_relocation": true, "target_name": "__installdevice", "meaning": "far call to install the BGI device table"},
+        {"public_offset": 507, "executable_value_le": 694, "mz_relocation": false, "meaning": "loaded driver-state source segment"},
+        {"public_offset": 510, "executable_value_le": 692, "mz_relocation": false, "meaning": "loaded driver-state source offset"},
+        {"public_offset": 516, "executable_value_le": 569, "mz_relocation": false, "meaning": "driver-state storage destination"},
+        {"public_offset": 527, "executable_value_le": 588, "mz_relocation": false, "meaning": "driver workspace initialization argument"},
+        {"public_offset": 531, "executable_value_le": 7423, "mz_relocation": true, "target_name": "__initdevice", "meaning": "far call to initialize the selected BGI device"},
+        {"public_offset": 539, "executable_value_le": 569, "mz_relocation": false, "meaning": "driver-state error byte"},
+        {"public_offset": 545, "executable_value_le": 569, "mz_relocation": false, "meaning": "driver-state error result"},
+        {"public_offset": 550, "executable_value_le": 686, "mz_relocation": false, "meaning": "graphics error word updated by device initialization"},
+        {"public_offset": 559, "executable_value_le": 660, "mz_relocation": false, "meaning": "active driver-workspace pointer"},
+        {"public_offset": 561, "executable_value_le": 588, "mz_relocation": false, "meaning": "driver workspace address"},
+        {"public_offset": 565, "executable_value_le": 658, "mz_relocation": false, "meaning": "active driver-state pointer"},
+        {"public_offset": 567, "executable_value_le": 569, "mz_relocation": false, "meaning": "driver-state storage address"},
+        {"public_offset": 570, "executable_value_le": 8087, "mz_relocation": true, "target_name": "_getmaxmode", "meaning": "far call to query the installed driver's maximum mode"},
+        {"public_offset": 575, "executable_value_le": 684, "mz_relocation": false, "meaning": "maximum graphics mode"},
+        {"public_offset": 578, "executable_value_le": 583, "mz_relocation": false, "meaning": "driver-state X aspect"},
+        {"public_offset": 581, "executable_value_le": 680, "mz_relocation": false, "meaning": "current X aspect"},
+        {"public_offset": 585, "executable_value_le": 682, "mz_relocation": false, "meaning": "current Y aspect"},
+        {"public_offset": 592, "executable_value_le": 657, "mz_relocation": false, "meaning": "graphics-active status"},
+        {"public_offset": 597, "executable_value_le": 705, "mz_relocation": false, "meaning": "graphics registry mode"},
+        {"public_offset": 605, "executable_value_le": 686, "mz_relocation": false, "meaning": "graphics error cleared after successful initialization"}
+      ]
+    },
+    {
+      "public": "_setgraphmode",
+      "image_offset": 3880,
+      "expected_fixups": [
+        {"public_offset": 6, "executable_value_le": null, "mz_relocation": true, "meaning": "module data-segment base; DOS loader relocates this word"},
+        {"public_offset": 15, "executable_value_le": 705, "mz_relocation": false, "meaning": "graphics registry mode"},
+        {"public_offset": 22, "executable_value_le": 684, "mz_relocation": false, "meaning": "maximum graphics mode"},
+        {"public_offset": 28, "executable_value_le": 686, "mz_relocation": false, "meaning": "invalid-mode graphics error"},
+        {"public_offset": 35, "executable_value_le": 666, "mz_relocation": false, "meaning": "active driver-image pointer offset"},
+        {"public_offset": 39, "executable_value_le": 668, "mz_relocation": false, "meaning": "active driver-image pointer segment"},
+        {"public_offset": 45, "executable_value_le": 666, "mz_relocation": false, "meaning": "active driver-image source"},
+        {"public_offset": 49, "executable_value_le": 563, "mz_relocation": false, "meaning": "saved driver-image pointer segment"},
+        {"public_offset": 53, "executable_value_le": 561, "mz_relocation": false, "meaning": "saved driver-image pointer offset"},
+        {"public_offset": 57, "executable_value_le": 668, "mz_relocation": false, "meaning": "active driver-image segment cleared"},
+        {"public_offset": 63, "executable_value_le": 666, "mz_relocation": false, "meaning": "active driver-image offset cleared"},
+        {"public_offset": 69, "executable_value_le": 664, "mz_relocation": false, "meaning": "selected graphics mode"},
+        {"public_offset": 73, "executable_value_le": 6873, "mz_relocation": true, "target_name": "__gr_setgraphmode", "meaning": "far call to the BGI set-mode dispatcher"},
+        {"public_offset": 84, "executable_value_le": 694, "mz_relocation": false, "meaning": "driver-state source segment"},
+        {"public_offset": 87, "executable_value_le": 692, "mz_relocation": false, "meaning": "driver-state source offset"},
+        {"public_offset": 93, "executable_value_le": 569, "mz_relocation": false, "meaning": "driver-state storage destination"},
+        {"public_offset": 104, "executable_value_le": 658, "mz_relocation": false, "meaning": "active driver-state pointer"},
+        {"public_offset": 106, "executable_value_le": 569, "mz_relocation": false, "meaning": "driver-state storage address"},
+        {"public_offset": 110, "executable_value_le": 660, "mz_relocation": false, "meaning": "active driver-workspace pointer"},
+        {"public_offset": 112, "executable_value_le": 588, "mz_relocation": false, "meaning": "driver workspace address"},
+        {"public_offset": 115, "executable_value_le": 583, "mz_relocation": false, "meaning": "driver-state X aspect"},
+        {"public_offset": 118, "executable_value_le": 680, "mz_relocation": false, "meaning": "current X aspect"},
+        {"public_offset": 122, "executable_value_le": 682, "mz_relocation": false, "meaning": "current Y aspect"}
+      ]
+    },
+    {
+      "public": "_settextstyle",
+      "image_offset": 6124,
+      "expected_fixups": [
+        {"public_offset": 10, "executable_value_le": null, "mz_relocation": true, "meaning": "module data-segment base; DOS loader relocates this word"},
+        {"public_offset": 19, "executable_value_le": 658, "mz_relocation": false, "meaning": "active driver-state pointer"},
+        {"public_offset": 43, "executable_value_le": 259, "mz_relocation": false, "meaning": "selected font registry entry"},
+        {"public_offset": 49, "executable_value_le": 686, "mz_relocation": false, "meaning": "graphics error word"},
+        {"public_offset": 58, "executable_value_le": 756, "mz_relocation": false, "meaning": "loaded font index"},
+        {"public_offset": 77, "executable_value_le": 261, "mz_relocation": false, "meaning": "selected font allocation pointer"},
+        {"public_offset": 81, "executable_value_le": 709, "mz_relocation": false, "meaning": "selected font allocation size"},
+        {"public_offset": 89, "executable_value_le": 709, "mz_relocation": false, "meaning": "selected font allocation size clear"},
+        {"public_offset": 101, "executable_value_le": 269, "mz_relocation": false, "meaning": "selected font image pointer"},
+        {"public_offset": 107, "executable_value_le": 709, "mz_relocation": false, "meaning": "selected font allocation size reset"},
+        {"public_offset": 116, "executable_value_le": 261, "mz_relocation": false, "meaning": "selected font allocation release pointer"},
+        {"public_offset": 129, "executable_value_le": 60618, "mz_relocation": false, "target_name": "_release_graphics_memory", "meaning": "near call to release a replaced font allocation"},
+        {"public_offset": 174, "executable_value_le": 154, "mz_relocation": false, "meaning": "font file-name buffer"},
+        {"public_offset": 186, "executable_value_le": 1776, "mz_relocation": false, "meaning": "CHR file extension"},
+        {"public_offset": 194, "executable_value_le": 176, "mz_relocation": false, "meaning": "font search path"},
+        {"public_offset": 199, "executable_value_le": 154, "mz_relocation": false, "meaning": "font file-name argument"},
+        {"public_offset": 220, "executable_value_le": 686, "mz_relocation": false, "meaning": "font-open graphics error"},
+        {"public_offset": 230, "executable_value_le": 686, "mz_relocation": false, "meaning": "font-load graphics error"},
+        {"public_offset": 250, "executable_value_le": 60447, "mz_relocation": false, "target_name": "_allocate_graphics_memory", "meaning": "near call to allocate a font image"},
+        {"public_offset": 264, "executable_value_le": 686, "mz_relocation": false, "meaning": "font allocation graphics error"},
+        {"public_offset": 320, "executable_value_le": 60427, "mz_relocation": false, "target_name": "_release_graphics_memory", "meaning": "near call to release an invalid font image"},
+        {"public_offset": 359, "executable_value_le": 60388, "mz_relocation": false, "target_name": "_release_graphics_memory", "meaning": "near call to release a rejected font allocation"},
+        {"public_offset": 388, "executable_value_le": 709, "mz_relocation": false, "meaning": "selected font allocation size"},
+        {"public_offset": 395, "executable_value_le": 690, "mz_relocation": false, "meaning": "current text font"},
+        {"public_offset": 399, "executable_value_le": 688, "mz_relocation": false, "meaning": "active font pointer"},
+        {"public_offset": 405, "executable_value_le": 686, "mz_relocation": false, "meaning": "graphics error cleared after font selection"},
+        {"public_offset": 418, "executable_value_le": 756, "mz_relocation": false, "meaning": "current text font number"},
+        {"public_offset": 424, "executable_value_le": 758, "mz_relocation": false, "meaning": "current text direction"},
+        {"public_offset": 430, "executable_value_le": 760, "mz_relocation": false, "meaning": "current text character size"},
+        {"public_offset": 438, "executable_value_le": 8454, "mz_relocation": true, "target_name": "__gr_settextstyle", "meaning": "far call to the BGI set-text-style dispatcher"}
+      ]
+    },
+    {
+      "public": "_registerfarbgidriver",
+      "image_offset": 1451,
+      "expected_fixups": [
+        {
+          "public_offset": 9,
+          "executable_value_le": null,
+          "mz_relocation": true,
+          "meaning": "module data-segment base; DOS loader relocates this word"
+        },
+        {
+          "public_offset": 28,
+          "executable_value_le": 705,
+          "mz_relocation": false,
+          "meaning": "driver-registry mode word at module data offset 0x02C1"
+        },
+        {
+          "public_offset": 50,
+          "executable_value_le": 686,
+          "mz_relocation": false,
+          "meaning": "BGI error word for an invalid driver image"
+        },
+        {
+          "public_offset": 76,
+          "executable_value_le": 686,
+          "mz_relocation": false,
+          "meaning": "BGI error word for an unsupported driver format"
+        },
+        {
+          "public_offset": 104,
+          "executable_value_le": 777,
+          "mz_relocation": false,
+          "meaning": "driver registry file-name field at module data offset 0x0309"
+        },
+        {
+          "public_offset": 138,
+          "executable_value_le": 65336,
+          "mz_relocation": false,
+          "target_name": "INITIALIZE_GRAPHICS_DRIVER",
+          "meaning": "near Pascal call displacement to the private driver-image initializer"
+        },
+        {
+          "public_offset": 155,
+          "executable_value_le": 792,
+          "mz_relocation": false,
+          "meaning": "registered driver allocation segment field at module data offset 0x0318"
+        },
+        {
+          "public_offset": 159,
+          "executable_value_le": 790,
+          "mz_relocation": false,
+          "meaning": "registered driver allocation offset field at module data offset 0x0316"
+        },
+        {
+          "public_offset": 163,
+          "executable_value_le": 686,
+          "mz_relocation": false,
+          "meaning": "BGI error word cleared after successful registration"
+        },
+        {
+          "public_offset": 174,
+          "executable_value_le": 766,
+          "mz_relocation": false,
+          "meaning": "installed-driver count at module data offset 0x02FE"
+        },
+        {
+          "public_offset": 182,
+          "executable_value_le": 686,
+          "mz_relocation": false,
+          "meaning": "BGI error word for an exhausted driver registry"
+        }
+      ]
+    },
+    {
+      "public": "_registerfarbgifont",
+      "image_offset": 1641,
+      "expected_fixups": [
+        {
+          "public_offset": 10,
+          "executable_value_le": null,
+          "mz_relocation": true,
+          "meaning": "module data-segment base; DOS loader relocates this word"
+        },
+        {
+          "public_offset": 62,
+          "executable_value_le": 686,
+          "mz_relocation": false,
+          "meaning": "BGI error word for an invalid stroked-font image"
+        },
+        {
+          "public_offset": 81,
+          "executable_value_le": 271,
+          "mz_relocation": false,
+          "meaning": "first font registry name field at module data offset 0x010F"
+        },
+        {
+          "public_offset": 130,
+          "executable_value_le": 261,
+          "mz_relocation": false,
+          "meaning": "selected font registry entry at module data offset 0x0105"
+        },
+        {
+          "public_offset": 143,
+          "executable_value_le": 65087,
+          "mz_relocation": false,
+          "target_name": "_release_graphics_memory",
+          "meaning": "near call displacement to the private graphics-memory release helper"
+        },
+        {
+          "public_offset": 180,
+          "executable_value_le": 65104,
+          "mz_relocation": false,
+          "target_name": "INITIALIZE_STROKED_FONT",
+          "meaning": "near Pascal call displacement to the private stroked-font initializer"
+        },
+        {
+          "public_offset": 221,
+          "executable_value_le": 686,
+          "mz_relocation": false,
+          "meaning": "BGI error word for an exhausted font registry"
+        }
+      ]
+    },
+    {
+      "public": "_setgraphbufsize",
+      "image_offset": 1871,
+      "expected_fixups": [
+        {
+          "public_offset": 6,
+          "executable_value_le": null,
+          "mz_relocation": true,
+          "meaning": "module data-segment base; DOS loader relocates this word"
+        },
+        {
+          "public_offset": 12,
+          "executable_value_le": 257,
+          "mz_relocation": false,
+          "meaning": "graphics work-buffer size at module data offset 0x0101"
+        },
+        {
+          "public_offset": 16,
+          "executable_value_le": 705,
+          "mz_relocation": false,
+          "meaning": "driver-registry mode word at module data offset 0x02C1"
+        },
+        {
+          "public_offset": 30,
+          "executable_value_le": 686,
+          "mz_relocation": false,
+          "meaning": "BGI error word at module data offset 0x02AE"
+        },
+        {
+          "public_offset": 40,
+          "executable_value_le": 257,
+          "mz_relocation": false,
+          "meaning": "updated graphics work-buffer size at module data offset 0x0101"
+        }
+      ]
+    },
+    {
+      "public": "_getmoderange",
+      "image_offset": 1919,
+      "expected_fixups": [
+        {
+          "public_offset": 5,
+          "executable_value_le": null,
+          "mz_relocation": true,
+          "meaning": "module data-segment base; DOS loader relocates this word"
+        },
+        {
+          "public_offset": 33,
+          "executable_value_le": 1954,
+          "mz_relocation": false,
+          "meaning": "switch table base in the module code segment"
+        },
+        {
+          "public_offset": 35,
+          "executable_value_le": 2046,
+          "mz_relocation": false,
+          "meaning": "switch destination for current-driver mode range"
+        },
+        {
+          "public_offset": 37,
+          "executable_value_le": 2059,
+          "mz_relocation": false,
+          "meaning": "switch destination for an invalid driver"
+        },
+        {
+          "public_offset": 39,
+          "executable_value_le": 1978,
+          "mz_relocation": false,
+          "meaning": "switch destination for a highest mode of four"
+        },
+        {
+          "public_offset": 41,
+          "executable_value_le": 1988,
+          "mz_relocation": false,
+          "meaning": "switch destination for a highest mode of five"
+        },
+        {
+          "public_offset": 43,
+          "executable_value_le": 2036,
+          "mz_relocation": false,
+          "meaning": "switch destination for a highest mode of one"
+        },
+        {
+          "public_offset": 45,
+          "executable_value_le": 2036,
+          "mz_relocation": false,
+          "meaning": "shared switch destination for a highest mode of one"
+        },
+        {
+          "public_offset": 47,
+          "executable_value_le": 2008,
+          "mz_relocation": false,
+          "meaning": "switch destination for the mode-three-only driver"
+        },
+        {
+          "public_offset": 49,
+          "executable_value_le": 2036,
+          "mz_relocation": false,
+          "meaning": "shared switch destination for a highest mode of one"
+        },
+        {
+          "public_offset": 51,
+          "executable_value_le": 2026,
+          "mz_relocation": false,
+          "meaning": "switch destination for a highest mode of zero"
+        },
+        {
+          "public_offset": 53,
+          "executable_value_le": 1988,
+          "mz_relocation": false,
+          "meaning": "shared switch destination for a highest mode of five"
+        },
+        {
+          "public_offset": 55,
+          "executable_value_le": 1998,
+          "mz_relocation": false,
+          "meaning": "switch destination for a highest mode of two"
+        },
+        {
+          "public_offset": 57,
+          "executable_value_le": 2026,
+          "mz_relocation": false,
+          "meaning": "shared switch destination for a highest mode of zero"
+        },
+        {
+          "public_offset": 128,
+          "executable_value_le": 8087,
+          "mz_relocation": true,
+          "target_name": "_getmaxmode",
+          "meaning": "far call to getmaxmode for the current graphics driver"
+        }
+      ]
+    },
+    {
+      "public": "_detectgraph",
+      "image_offset": 2078,
+      "expected_fixups": [
+        {
+          "public_offset": 5,
+          "executable_value_le": null,
+          "mz_relocation": true,
+          "meaning": "loader-relocated segment word in the detectgraph/private-helper block"
+        },
+        {
+          "public_offset": 22,
+          "executable_value_le": 7362,
+          "mz_relocation": true,
+          "target_name": "__gr_detectgraph",
+          "meaning": "linker target __gr_detectgraph in the detectgraph/private-helper block"
+        },
+        {
+          "public_offset": 45,
+          "executable_value_le": 686,
+          "mz_relocation": false,
+          "meaning": "linker-selected module field at detectgraph public offset 0x2D"
+        },
+        {
+          "public_offset": 52,
+          "executable_value_le": 567,
+          "mz_relocation": false,
+          "meaning": "linker-selected module field at detectgraph public offset 0x34"
+        },
+        {
+          "public_offset": 54,
+          "executable_value_le": null,
+          "mz_relocation": true,
+          "target_name": "_default_driver_image",
+          "meaning": "linker target _default_driver_image in the detectgraph/private-helper block"
+        },
+        {
+          "public_offset": 58,
+          "executable_value_le": 565,
+          "mz_relocation": false,
+          "meaning": "linker-selected module field at detectgraph public offset 0x3A"
+        },
+        {
+          "public_offset": 60,
+          "executable_value_le": 1251,
+          "mz_relocation": false,
+          "target_name": "_default_driver_image",
+          "meaning": "linker target _default_driver_image in the detectgraph/private-helper block"
+        },
+        {
+          "public_offset": 64,
+          "executable_value_le": 563,
+          "mz_relocation": false,
+          "meaning": "linker-selected module field at detectgraph public offset 0x40"
+        },
+        {
+          "public_offset": 66,
+          "executable_value_le": null,
+          "mz_relocation": true,
+          "target_name": "_default_driver_image",
+          "meaning": "linker target _default_driver_image in the detectgraph/private-helper block"
+        },
+        {
+          "public_offset": 70,
+          "executable_value_le": 561,
+          "mz_relocation": false,
+          "meaning": "linker-selected module field at detectgraph public offset 0x46"
+        },
+        {
+          "public_offset": 72,
+          "executable_value_le": 1251,
+          "mz_relocation": false,
+          "target_name": "_default_driver_image",
+          "meaning": "linker target _default_driver_image in the detectgraph/private-helper block"
+        },
+        {
+          "public_offset": 76,
+          "executable_value_le": 660,
+          "mz_relocation": false,
+          "meaning": "linker-selected module field at detectgraph public offset 0x4C"
+        },
+        {
+          "public_offset": 78,
+          "executable_value_le": 588,
+          "mz_relocation": false,
+          "meaning": "linker-selected module field at detectgraph public offset 0x4E"
+        },
+        {
+          "public_offset": 82,
+          "executable_value_le": 668,
+          "mz_relocation": false,
+          "meaning": "linker-selected module field at detectgraph public offset 0x52"
+        },
+        {
+          "public_offset": 88,
+          "executable_value_le": 666,
+          "mz_relocation": false,
+          "meaning": "linker-selected module field at detectgraph public offset 0x58"
+        },
+        {
+          "public_offset": 94,
+          "executable_value_le": 690,
+          "mz_relocation": false,
+          "meaning": "linker-selected module field at detectgraph public offset 0x5E"
+        },
+        {
+          "public_offset": 100,
+          "executable_value_le": 688,
+          "mz_relocation": false,
+          "meaning": "linker-selected module field at detectgraph public offset 0x64"
+        },
+        {
+          "public_offset": 106,
+          "executable_value_le": 672,
+          "mz_relocation": false,
+          "meaning": "linker-selected module field at detectgraph public offset 0x6A"
+        },
+        {
+          "public_offset": 112,
+          "executable_value_le": 670,
+          "mz_relocation": false,
+          "meaning": "linker-selected module field at detectgraph public offset 0x70"
+        },
+        {
+          "public_offset": 118,
+          "executable_value_le": 678,
+          "mz_relocation": false,
+          "meaning": "linker-selected module field at detectgraph public offset 0x76"
+        },
+        {
+          "public_offset": 124,
+          "executable_value_le": 676,
+          "mz_relocation": false,
+          "meaning": "linker-selected module field at detectgraph public offset 0x7C"
+        },
+        {
+          "public_offset": 130,
+          "executable_value_le": 660,
+          "mz_relocation": false,
+          "meaning": "linker-selected module field at detectgraph public offset 0x82"
+        },
+        {
+          "public_offset": 170,
+          "executable_value_le": 682,
+          "mz_relocation": false,
+          "meaning": "linker-selected module field at detectgraph public offset 0xAA"
+        },
+        {
+          "public_offset": 173,
+          "executable_value_le": 680,
+          "mz_relocation": false,
+          "meaning": "linker-selected module field at detectgraph public offset 0xAD"
+        },
+        {
+          "public_offset": 177,
+          "executable_value_le": 709,
+          "mz_relocation": false,
+          "meaning": "linker-selected module field at detectgraph public offset 0xB1"
+        },
+        {
+          "public_offset": 183,
+          "executable_value_le": 705,
+          "mz_relocation": false,
+          "meaning": "linker-selected module field at detectgraph public offset 0xB7"
+        },
+        {
+          "public_offset": 240,
+          "executable_value_le": 686,
+          "mz_relocation": false,
+          "meaning": "linker-selected module field at detectgraph public offset 0xF0"
+        },
+        {
+          "public_offset": 282,
+          "executable_value_le": 686,
+          "mz_relocation": false,
+          "meaning": "linker-selected module field at detectgraph public offset 0x11A"
+        },
+        {
+          "public_offset": 310,
+          "executable_value_le": 163,
+          "mz_relocation": false,
+          "meaning": "linker-selected module field at detectgraph public offset 0x136"
+        },
+        {
+          "public_offset": 322,
+          "executable_value_le": 768,
+          "mz_relocation": false,
+          "meaning": "linker-selected module field at detectgraph public offset 0x142"
+        },
+        {
+          "public_offset": 327,
+          "executable_value_le": 1771,
+          "mz_relocation": false,
+          "meaning": "linker-selected module field at detectgraph public offset 0x147"
+        },
+        {
+          "public_offset": 344,
+          "executable_value_le": 792,
+          "mz_relocation": false,
+          "meaning": "linker-selected module field at detectgraph public offset 0x158"
+        },
+        {
+          "public_offset": 348,
+          "executable_value_le": 790,
+          "mz_relocation": false,
+          "meaning": "linker-selected module field at detectgraph public offset 0x15C"
+        },
+        {
+          "public_offset": 352,
+          "executable_value_le": 567,
+          "mz_relocation": false,
+          "meaning": "linker-selected module field at detectgraph public offset 0x160"
+        },
+        {
+          "public_offset": 355,
+          "executable_value_le": 565,
+          "mz_relocation": false,
+          "meaning": "linker-selected module field at detectgraph public offset 0x163"
+        },
+        {
+          "public_offset": 363,
+          "executable_value_le": 672,
+          "mz_relocation": false,
+          "meaning": "linker-selected module field at detectgraph public offset 0x16B"
+        },
+        {
+          "public_offset": 369,
+          "executable_value_le": 670,
+          "mz_relocation": false,
+          "meaning": "linker-selected module field at detectgraph public offset 0x171"
+        },
+        {
+          "public_offset": 375,
+          "executable_value_le": 674,
+          "mz_relocation": false,
+          "meaning": "linker-selected module field at detectgraph public offset 0x177"
+        },
+        {
+          "public_offset": 390,
+          "executable_value_le": 163,
+          "mz_relocation": false,
+          "meaning": "linker-selected module field at detectgraph public offset 0x186"
+        },
+        {
+          "public_offset": 395,
+          "executable_value_le": 674,
+          "mz_relocation": false,
+          "meaning": "linker-selected module field at detectgraph public offset 0x18B"
+        },
+        {
+          "public_offset": 411,
+          "executable_value_le": 674,
+          "mz_relocation": false,
+          "meaning": "linker-selected module field at detectgraph public offset 0x19B"
+        },
+        {
+          "public_offset": 415,
+          "executable_value_le": 670,
+          "mz_relocation": false,
+          "meaning": "linker-selected module field at detectgraph public offset 0x19F"
+        },
+        {
+          "public_offset": 419,
+          "executable_value_le": 64324,
+          "mz_relocation": false,
+          "target_name": "_allocate_graphics_memory",
+          "meaning": "linker target _allocate_graphics_memory in the detectgraph/private-helper block"
+        },
+        {
+          "public_offset": 433,
+          "executable_value_le": 686,
+          "mz_relocation": false,
+          "meaning": "linker-selected module field at detectgraph public offset 0x1B1"
+        },
+        {
+          "public_offset": 444,
+          "executable_value_le": 674,
+          "mz_relocation": false,
+          "meaning": "linker-selected module field at detectgraph public offset 0x1BC"
+        },
+        {
+          "public_offset": 448,
+          "executable_value_le": 672,
+          "mz_relocation": false,
+          "meaning": "linker-selected module field at detectgraph public offset 0x1C0"
+        },
+        {
+          "public_offset": 452,
+          "executable_value_le": 670,
+          "mz_relocation": false,
+          "meaning": "linker-selected module field at detectgraph public offset 0x1C4"
+        },
+        {
+          "public_offset": 463,
+          "executable_value_le": 672,
+          "mz_relocation": false,
+          "meaning": "linker-selected module field at detectgraph public offset 0x1CF"
+        },
+        {
+          "public_offset": 467,
+          "executable_value_le": 670,
+          "mz_relocation": false,
+          "meaning": "linker-selected module field at detectgraph public offset 0x1D3"
+        },
+        {
+          "public_offset": 484,
+          "executable_value_le": 686,
+          "mz_relocation": false,
+          "meaning": "linker-selected module field at detectgraph public offset 0x1E4"
+        },
+        {
+          "public_offset": 490,
+          "executable_value_le": 674,
+          "mz_relocation": false,
+          "meaning": "linker-selected module field at detectgraph public offset 0x1EA"
+        },
+        {
+          "public_offset": 494,
+          "executable_value_le": 670,
+          "mz_relocation": false,
+          "meaning": "linker-selected module field at detectgraph public offset 0x1EE"
+        },
+        {
+          "public_offset": 498,
+          "executable_value_le": 64295,
+          "mz_relocation": false,
+          "target_name": "_release_graphics_memory",
+          "meaning": "linker target _release_graphics_memory in the detectgraph/private-helper block"
+        },
+        {
+          "public_offset": 518,
+          "executable_value_le": 790,
+          "mz_relocation": false,
+          "meaning": "linker-selected module field at detectgraph public offset 0x206"
+        },
+        {
+          "public_offset": 522,
+          "executable_value_le": 567,
+          "mz_relocation": false,
+          "meaning": "linker-selected module field at detectgraph public offset 0x20A"
+        },
+        {
+          "public_offset": 526,
+          "executable_value_le": 565,
+          "mz_relocation": false,
+          "meaning": "linker-selected module field at detectgraph public offset 0x20E"
+        }
+      ]
+    },
+    {
+      "public": "_installuserdriver",
+      "image_offset": 3473,
+      "expected_fixups": [
+        {
+          "public_offset": 9,
+          "executable_value_le": null,
+          "mz_relocation": true,
+          "meaning": "module data-segment base; DOS loader relocates this word"
+        },
+        {
+          "public_offset": 85,
+          "executable_value_le": 768,
+          "mz_relocation": false,
+          "meaning": "driver registry name array at module data offset 0x0300"
+        },
+        {
+          "public_offset": 120,
+          "executable_value_le": 788,
+          "mz_relocation": false,
+          "meaning": "installed-driver callback segment field at module data offset 0x0314"
+        },
+        {
+          "public_offset": 124,
+          "executable_value_le": 786,
+          "mz_relocation": false,
+          "meaning": "installed-driver callback offset field at module data offset 0x0312"
+        },
+        {
+          "public_offset": 134,
+          "executable_value_le": 766,
+          "mz_relocation": false,
+          "meaning": "installed-driver count at module data offset 0x02FE"
+        },
+        {
+          "public_offset": 140,
+          "executable_value_le": 766,
+          "mz_relocation": false,
+          "meaning": "installed-driver count used for the ten-entry limit"
+        },
+        {
+          "public_offset": 149,
+          "executable_value_le": 686,
+          "mz_relocation": false,
+          "meaning": "BGI error word at module data offset 0x02AE"
+        },
+        {
+          "public_offset": 155,
+          "executable_value_le": 766,
+          "mz_relocation": false,
+          "meaning": "installed-driver index for the new registry record"
+        },
+        {
+          "public_offset": 163,
+          "executable_value_le": 768,
+          "mz_relocation": false,
+          "meaning": "new driver registry name field at module data offset 0x0300"
+        },
+        {
+          "public_offset": 177,
+          "executable_value_le": 766,
+          "mz_relocation": false,
+          "meaning": "installed-driver index for the new file-name field"
+        },
+        {
+          "public_offset": 185,
+          "executable_value_le": 777,
+          "mz_relocation": false,
+          "meaning": "new driver registry file-name field at module data offset 0x0309"
+        },
+        {
+          "public_offset": 206,
+          "executable_value_le": 766,
+          "mz_relocation": false,
+          "meaning": "installed-driver index for the new callback field"
+        },
+        {
+          "public_offset": 219,
+          "executable_value_le": 788,
+          "mz_relocation": false,
+          "meaning": "new installed-driver callback segment field"
+        },
+        {
+          "public_offset": 223,
+          "executable_value_le": 786,
+          "mz_relocation": false,
+          "meaning": "new installed-driver callback offset field"
+        },
+        {
+          "public_offset": 226,
+          "executable_value_le": 766,
+          "mz_relocation": false,
+          "meaning": "installed-driver count returned before increment"
+        },
+        {
+          "public_offset": 230,
+          "executable_value_le": 766,
+          "mz_relocation": false,
+          "meaning": "installed-driver count increment"
+        }
+      ]
+    },
+    {
+      "public": "_installuserfont",
+      "image_offset": 3711,
+      "expected_fixups": [
+        {
+          "public_offset": 9,
+          "executable_value_le": null,
+          "mz_relocation": true,
+          "meaning": "module data-segment base; DOS loader relocates this word"
+        },
+        {
+          "public_offset": 85,
+          "executable_value_le": 271,
+          "mz_relocation": false,
+          "meaning": "font registry name field at module data offset 0x010F"
+        },
+        {
+          "public_offset": 107,
+          "executable_value_le": 259,
+          "mz_relocation": false,
+          "meaning": "installed-font count at module data offset 0x0103"
+        },
+        {
+          "public_offset": 113,
+          "executable_value_le": 259,
+          "mz_relocation": false,
+          "meaning": "installed-font count used for the twenty-entry limit"
+        },
+        {
+          "public_offset": 122,
+          "executable_value_le": 686,
+          "mz_relocation": false,
+          "meaning": "BGI error word at module data offset 0x02AE"
+        },
+        {
+          "public_offset": 137,
+          "executable_value_le": 259,
+          "mz_relocation": false,
+          "meaning": "installed-font index for the new registry record"
+        },
+        {
+          "public_offset": 150,
+          "executable_value_le": 273,
+          "mz_relocation": false,
+          "meaning": "new font registry name high word at module data offset 0x0111"
+        },
+        {
+          "public_offset": 154,
+          "executable_value_le": 271,
+          "mz_relocation": false,
+          "meaning": "new font registry name low word at module data offset 0x010F"
+        },
+        {
+          "public_offset": 158,
+          "executable_value_le": 259,
+          "mz_relocation": false,
+          "meaning": "installed-font count increment"
+        },
+        {
+          "public_offset": 161,
+          "executable_value_le": 259,
+          "mz_relocation": false,
+          "meaning": "updated installed-font count returned to the caller"
+        }
+      ]
+    },
+    {
+      "public": "_getgraphmode",
+      "image_offset": 4014,
+      "expected_fixups": [
+        {
+          "public_offset": 2,
+          "executable_value_le": null,
+          "mz_relocation": true,
+          "meaning": "module data-segment base; DOS loader relocates this word"
+        },
+        {
+          "public_offset": 8,
+          "executable_value_le": 657,
+          "mz_relocation": false,
+          "meaning": "graphics-active flag at module data offset 0x0291"
+        },
+        {
+          "public_offset": 15,
+          "executable_value_le": 686,
+          "mz_relocation": false,
+          "meaning": "BGI error word at module data offset 0x02AE"
+        },
+        {
+          "public_offset": 25,
+          "executable_value_le": 664,
+          "mz_relocation": false,
+          "meaning": "current graphics mode at module data offset 0x0298"
+        }
+      ]
+    },
+    {
+      "public": "_restorecrtmode",
+      "image_offset": 4043,
+      "expected_fixups": [
+        {
+          "public_offset": 2,
+          "executable_value_le": null,
+          "mz_relocation": true,
+          "meaning": "module data-segment base; DOS loader relocates this word"
+        },
+        {
+          "public_offset": 7,
+          "executable_value_le": 6927,
+          "mz_relocation": true,
+          "target_name": "__gr_restorecrtmode",
+          "meaning": "far call to the BGI driver CRT-mode restore dispatcher at image offset 0x1B0F"
+        },
+        {
+          "public_offset": 12,
+          "executable_value_le": 666,
+          "mz_relocation": false,
+          "meaning": "active driver-image pointer offset at module data offset 0x029A"
+        },
+        {
+          "public_offset": 16,
+          "executable_value_le": 668,
+          "mz_relocation": false,
+          "meaning": "active driver-image pointer segment at module data offset 0x029C"
+        },
+        {
+          "public_offset": 22,
+          "executable_value_le": 561,
+          "mz_relocation": false,
+          "meaning": "saved driver-image far pointer at module data offset 0x0231"
+        },
+        {
+          "public_offset": 26,
+          "executable_value_le": 668,
+          "mz_relocation": false,
+          "meaning": "active driver-image pointer segment at module data offset 0x029C"
+        },
+        {
+          "public_offset": 30,
+          "executable_value_le": 666,
+          "mz_relocation": false,
+          "meaning": "active driver-image pointer offset at module data offset 0x029A"
+        },
+        {
+          "public_offset": 34,
+          "executable_value_le": 563,
+          "mz_relocation": false,
+          "meaning": "saved driver-image pointer segment at module data offset 0x0233"
+        },
+        {
+          "public_offset": 36,
+          "executable_value_le": null,
+          "mz_relocation": true,
+          "target_name": "_default_driver_image",
+          "meaning": "loader-relocated segment of the default driver-image storage"
+        },
+        {
+          "public_offset": 40,
+          "executable_value_le": 561,
+          "mz_relocation": false,
+          "meaning": "saved driver-image pointer offset at module data offset 0x0231"
+        },
+        {
+          "public_offset": 42,
+          "executable_value_le": 1251,
+          "mz_relocation": false,
+          "target_name": "_default_driver_image",
+          "meaning": "offset of the default driver-image storage at module data offset 0x04E3"
+        }
+      ]
+    },
+    {
+      "public": "_closegraph",
+      "image_offset": 4089,
+      "expected_fixups": [
+        {
+          "public_offset": 4,
+          "executable_value_le": null,
+          "mz_relocation": true,
+          "meaning": "module data-segment base; DOS loader relocates this word"
+        },
+        {
+          "public_offset": 10,
+          "executable_value_le": 657,
+          "mz_relocation": false,
+          "meaning": "graphics-active flag at module data offset 0x0291"
+        },
+        {
+          "public_offset": 17,
+          "executable_value_le": 686,
+          "mz_relocation": false,
+          "meaning": "BGI error word at module data offset 0x02AE"
+        },
+        {
+          "public_offset": 26,
+          "executable_value_le": 657,
+          "mz_relocation": false,
+          "meaning": "graphics-active flag cleared at module data offset 0x0291"
+        },
+        {
+          "public_offset": 35,
+          "executable_value_le": 257,
+          "mz_relocation": false,
+          "meaning": "graphics work-buffer allocation size at module data offset 0x0101"
+        },
+        {
+          "public_offset": 39,
+          "executable_value_le": 676,
+          "mz_relocation": false,
+          "meaning": "graphics work-buffer pointer at module data offset 0x02A4"
+        },
+        {
+          "public_offset": 43,
+          "executable_value_le": 62739,
+          "mz_relocation": false,
+          "target_name": "_release_graphics_memory",
+          "meaning": "near call displacement to the private graphics-memory release helper"
+        },
+        {
+          "public_offset": 49,
+          "executable_value_le": 670,
+          "mz_relocation": false,
+          "meaning": "loaded driver allocation pointer offset at module data offset 0x029E"
+        },
+        {
+          "public_offset": 53,
+          "executable_value_le": 672,
+          "mz_relocation": false,
+          "meaning": "loaded driver allocation pointer segment at module data offset 0x02A0"
+        },
+        {
+          "public_offset": 59,
+          "executable_value_le": 674,
+          "mz_relocation": false,
+          "meaning": "loaded driver allocation size at module data offset 0x02A2"
+        },
+        {
+          "public_offset": 63,
+          "executable_value_le": 670,
+          "mz_relocation": false,
+          "meaning": "address of loaded driver allocation pointer at module data offset 0x029E"
+        },
+        {
+          "public_offset": 67,
+          "executable_value_le": 62715,
+          "mz_relocation": false,
+          "target_name": "_release_graphics_memory",
+          "meaning": "near call displacement to the private graphics-memory release helper"
+        },
+        {
+          "public_offset": 73,
+          "executable_value_le": 662,
+          "mz_relocation": false,
+          "meaning": "current driver index at module data offset 0x0296"
+        },
+        {
+          "public_offset": 84,
+          "executable_value_le": 792,
+          "mz_relocation": false,
+          "meaning": "registered driver allocation segment field at module data offset 0x0318"
+        },
+        {
+          "public_offset": 90,
+          "executable_value_le": 790,
+          "mz_relocation": false,
+          "meaning": "registered driver allocation offset field at module data offset 0x0316"
+        },
+        {
+          "public_offset": 100,
+          "executable_value_le": 261,
+          "mz_relocation": false,
+          "meaning": "first registered font entry at module data offset 0x0105"
+        },
+        {
+          "public_offset": 122,
+          "executable_value_le": 62660,
+          "mz_relocation": false,
+          "target_name": "_release_graphics_memory",
+          "meaning": "near call displacement to the private graphics-memory release helper"
+        }
+      ]
+    },
+    {
+      "public": "_cleardevice",
+      "image_offset": 4253,
+      "expected_fixups": [
+        {
+          "public_offset": 2,
+          "executable_value_le": null,
+          "mz_relocation": true,
+          "meaning": "module data-segment base; DOS loader relocates this word"
+        },
+        {
+          "public_offset": 7,
+          "executable_value_le": 7460,
+          "mz_relocation": true,
+          "target_name": "__gr_cleardevice",
+          "meaning": "far call to the BGI driver clear-device dispatcher at image offset 0x1D24"
+        },
+        {
+          "public_offset": 16,
+          "executable_value_le": 4550,
+          "mz_relocation": true,
+          "meaning": "same-module far call to moveto at image offset 0x11C6"
+        }
+      ]
+    },
+    {
+      "public": "_setviewport",
+      "image_offset": 4277,
+      "expected_fixups": [
+        {
+          "public_offset": 7,
+          "executable_value_le": null,
+          "mz_relocation": true,
+          "meaning": "module data-segment base; DOS loader relocates this word"
+        },
+        {
+          "public_offset": 27,
+          "executable_value_le": 658,
+          "mz_relocation": false,
+          "meaning": "active BGI driver-state pointer at module data offset 0x0292"
+        },
+        {
+          "public_offset": 61,
+          "executable_value_le": 686,
+          "mz_relocation": false,
+          "meaning": "BGI error word at module data offset 0x02AE"
+        },
+        {
+          "public_offset": 69,
+          "executable_value_le": 711,
+          "mz_relocation": false,
+          "meaning": "viewport left coordinate at module data offset 0x02C7"
+        },
+        {
+          "public_offset": 73,
+          "executable_value_le": 713,
+          "mz_relocation": false,
+          "meaning": "viewport top coordinate at module data offset 0x02C9"
+        },
+        {
+          "public_offset": 79,
+          "executable_value_le": 715,
+          "mz_relocation": false,
+          "meaning": "viewport right coordinate at module data offset 0x02CB"
+        },
+        {
+          "public_offset": 85,
+          "executable_value_le": 717,
+          "mz_relocation": false,
+          "meaning": "viewport bottom coordinate at module data offset 0x02CD"
+        },
+        {
+          "public_offset": 91,
+          "executable_value_le": 719,
+          "mz_relocation": false,
+          "meaning": "viewport clipping flag at module data offset 0x02CF"
+        },
+        {
+          "public_offset": 103,
+          "executable_value_le": 6829,
+          "mz_relocation": true,
+          "target_name": "__gr_setviewport",
+          "meaning": "far call to the BGI driver viewport dispatcher at image offset 0x1AAD"
+        },
+        {
+          "public_offset": 115,
+          "executable_value_le": 4550,
+          "mz_relocation": true,
+          "meaning": "same-module far call to moveto at image offset 0x11C6"
+        }
+      ]
+    },
+    {
+      "public": "_getviewsettings",
+      "image_offset": 4403,
+      "expected_fixups": [
+        {
+          "public_offset": 5,
+          "executable_value_le": null,
+          "mz_relocation": true,
+          "meaning": "module data-segment base; DOS loader relocates this word"
+        },
+        {
+          "public_offset": 15,
+          "executable_value_le": 711,
+          "mz_relocation": false,
+          "meaning": "current ten-byte viewport structure at module data offset 0x02C7"
+        },
+        {
+          "public_offset": 23,
+          "executable_value_le": 16823,
+          "mz_relocation": true,
+          "target_name": "SCOPY@",
+          "meaning": "far call to Turbo C structure-copy helper"
+        }
+      ]
+    },
+    {
+      "public": "_clearviewport",
+      "image_offset": 4433,
+      "expected_fixups": [
+        {
+          "public_offset": 8,
+          "executable_value_le": null,
+          "mz_relocation": true,
+          "meaning": "module data-segment base; DOS loader relocates this word"
+        },
+        {
+          "public_offset": 14,
+          "executable_value_le": 729,
+          "mz_relocation": false,
+          "meaning": "current fill color at module data offset 0x02D9"
+        },
+        {
+          "public_offset": 17,
+          "executable_value_le": 727,
+          "mz_relocation": false,
+          "meaning": "current fill pattern at module data offset 0x02D7"
+        },
+        {
+          "public_offset": 30,
+          "executable_value_le": 5041,
+          "mz_relocation": true,
+          "meaning": "same-module far call to setfillstyle at image offset 0x13B1"
+        },
+        {
+          "public_offset": 37,
+          "executable_value_le": 717,
+          "mz_relocation": false,
+          "meaning": "viewport bottom coordinate at module data offset 0x02CD"
+        },
+        {
+          "public_offset": 41,
+          "executable_value_le": 713,
+          "mz_relocation": false,
+          "meaning": "viewport top coordinate at module data offset 0x02C9"
+        },
+        {
+          "public_offset": 45,
+          "executable_value_le": 715,
+          "mz_relocation": false,
+          "meaning": "viewport right coordinate at module data offset 0x02CB"
+        },
+        {
+          "public_offset": 49,
+          "executable_value_le": 711,
+          "mz_relocation": false,
+          "meaning": "viewport left coordinate at module data offset 0x02C7"
+        },
+        {
+          "public_offset": 57,
+          "executable_value_le": 7640,
+          "mz_relocation": true,
+          "target_name": "_bar",
+          "meaning": "far call to bar at image offset 0x1DD8"
+        },
+        {
+          "public_offset": 75,
+          "executable_value_le": 731,
+          "mz_relocation": false,
+          "meaning": "eight-byte user fill pattern at module data offset 0x02DB"
+        },
+        {
+          "public_offset": 79,
+          "executable_value_le": 5122,
+          "mz_relocation": true,
+          "meaning": "same-module far call to setfillpattern at image offset 0x1402"
+        },
+        {
+          "public_offset": 95,
+          "executable_value_le": 5041,
+          "mz_relocation": true,
+          "meaning": "same-module far call to setfillstyle at image offset 0x13B1"
+        },
+        {
+          "public_offset": 106,
+          "executable_value_le": 4550,
+          "mz_relocation": true,
+          "meaning": "same-module far call to moveto at image offset 0x11C6"
+        }
+      ]
+    },
+    {
+      "public": "_moveto",
+      "image_offset": 4550,
+      "expected_fixups": [
+        {
+          "public_offset": 5,
+          "executable_value_le": null,
+          "mz_relocation": true,
+          "meaning": "module data-segment base; DOS loader relocates this word"
+        },
+        {
+          "public_offset": 16,
+          "executable_value_le": 7483,
+          "mz_relocation": true,
+          "target_name": "_driver_move_to",
+          "meaning": "far call to the BGI driver move dispatcher at 0810:1D3B; the segment word is loader-relocated"
+        },
+        {
+          "public_offset": 26,
+          "executable_value_le": 701,
+          "mz_relocation": false,
+          "meaning": "current X word at module data offset 0x02BD"
+        },
+        {
+          "public_offset": 32,
+          "executable_value_le": 703,
+          "mz_relocation": false,
+          "meaning": "current Y word at module data offset 0x02BF"
+        }
+      ]
+    },
+    {
+      "public": "_moverel",
+      "image_offset": 4587,
+      "expected_fixups": [
+        {
+          "public_offset": 5,
+          "executable_value_le": null,
+          "mz_relocation": true,
+          "meaning": "module data-segment base; DOS loader relocates this word"
+        },
+        {
+          "public_offset": 10,
+          "executable_value_le": 703,
+          "mz_relocation": false,
+          "meaning": "current Y word at module data offset 0x02BF"
+        },
+        {
+          "public_offset": 17,
+          "executable_value_le": 701,
+          "mz_relocation": false,
+          "meaning": "current X word at module data offset 0x02BD"
+        }
+      ]
+    },
+    {
+      "public": "_getx",
+      "image_offset": 4619,
+      "expected_fixups": [
+        {
+          "public_offset": 2,
+          "executable_value_le": null,
+          "mz_relocation": true,
+          "meaning": "module data-segment base; DOS loader relocates this word"
+        },
+        {
+          "public_offset": 7,
+          "executable_value_le": 701,
+          "mz_relocation": false,
+          "meaning": "current X word at module data offset 0x02BD"
+        }
+      ]
+    },
+    {
+      "public": "_gety",
+      "image_offset": 4630,
+      "expected_fixups": [
+        {
+          "public_offset": 2,
+          "executable_value_le": null,
+          "mz_relocation": true,
+          "meaning": "module data-segment base; DOS loader relocates this word"
+        },
+        {
+          "public_offset": 7,
+          "executable_value_le": 703,
+          "mz_relocation": false,
+          "meaning": "current Y word at module data offset 0x02BF"
+        }
+      ]
+    },
+    {
+      "public": "_getmaxx",
+      "image_offset": 4641,
+      "expected_fixups": [
+        {
+          "public_offset": 2,
+          "executable_value_le": null,
+          "mz_relocation": true,
+          "meaning": "module data-segment base; DOS loader relocates this word"
+        },
+        {
+          "public_offset": 8,
+          "executable_value_le": 658,
+          "mz_relocation": false,
+          "meaning": "near pointer to the active BGI driver state at module data offset 0x0292"
+        }
+      ]
+    },
+    {
+      "public": "_getmaxy",
+      "image_offset": 4656,
+      "expected_fixups": [
+        {
+          "public_offset": 2,
+          "executable_value_le": null,
+          "mz_relocation": true,
+          "meaning": "module data-segment base; DOS loader relocates this word"
+        },
+        {
+          "public_offset": 8,
+          "executable_value_le": 658,
+          "mz_relocation": false,
+          "meaning": "near pointer to the active BGI driver state at module data offset 0x0292"
+        }
+      ]
+    },
+    {
+      "public": "_getdrivername",
+      "image_offset": 4671,
+      "expected_fixups": [
+        {
+          "public_offset": 2,
+          "executable_value_le": null,
+          "mz_relocation": true,
+          "meaning": "module data-segment base; DOS loader relocates this word"
+        },
+        {
+          "public_offset": 8,
+          "executable_value_le": 705,
+          "mz_relocation": false,
+          "meaning": "BGI driver-registry mode word at module data offset 0x02C1"
+        },
+        {
+          "public_offset": 20,
+          "executable_value_le": 662,
+          "mz_relocation": false,
+          "meaning": "current BGI driver index at module data offset 0x0296"
+        },
+        {
+          "public_offset": 28,
+          "executable_value_le": 777,
+          "mz_relocation": false,
+          "meaning": "first of ten 26-byte BGI driver records at module data offset 0x0309"
+        }
+      ]
+    },
+    {
+      "public": "_getmodename",
+      "image_offset": 4705,
+      "expected_fixups": [
+        {
+          "public_offset": 5,
+          "executable_value_le": null,
+          "mz_relocation": true,
+          "meaning": "module data-segment base; DOS loader relocates this word"
+        },
+        {
+          "public_offset": 11,
+          "executable_value_le": 1145,
+          "mz_relocation": false,
+          "meaning": "static mode-name buffer at module data offset 0x0479"
+        },
+        {
+          "public_offset": 18,
+          "executable_value_le": 8054,
+          "mz_relocation": true,
+          "target_name": "_driver_get_mode_name",
+          "meaning": "far call to the internal mode-name lookup at 0810:1F76; the segment word is loader-relocated"
+        },
+        {
+          "public_offset": 29,
+          "executable_value_le": 1145,
+          "mz_relocation": false,
+          "meaning": "static mode-name buffer returned at module data offset 0x0479"
+        }
+      ]
+    },
+    {
+      "public": "_lineto",
+      "image_offset": 4741,
+      "expected_fixups": [
+        {
+          "public_offset": 5,
+          "executable_value_le": null,
+          "mz_relocation": true,
+          "meaning": "module data-segment base; DOS loader relocates this word"
+        },
+        {
+          "public_offset": 16,
+          "executable_value_le": 7512,
+          "mz_relocation": true,
+          "target_name": "_driver_line_to",
+          "meaning": "far call to the BGI line dispatcher at 0810:1D58; the segment word is loader-relocated"
+        }
+      ]
+    },
+    {
+      "public": "_linerel",
+      "image_offset": 4778,
+      "expected_fixups": [
+        {
+          "public_offset": 5,
+          "executable_value_le": null,
+          "mz_relocation": true,
+          "meaning": "module data-segment base; DOS loader relocates this word"
+        },
+        {
+          "public_offset": 10,
+          "executable_value_le": 703,
+          "mz_relocation": false,
+          "meaning": "current Y word at module data offset 0x02BF"
+        },
+        {
+          "public_offset": 17,
+          "executable_value_le": 701,
+          "mz_relocation": false,
+          "meaning": "current X word at module data offset 0x02BD"
+        },
+        {
+          "public_offset": 24,
+          "executable_value_le": 7512,
+          "mz_relocation": true,
+          "target_name": "_driver_line_to",
+          "meaning": "far call to the BGI line dispatcher at 0810:1D58; the segment word is loader-relocated"
+        },
+        {
+          "public_offset": 31,
+          "executable_value_le": 703,
+          "mz_relocation": false,
+          "meaning": "current Y word at module data offset 0x02BF"
+        },
+        {
+          "public_offset": 38,
+          "executable_value_le": 701,
+          "mz_relocation": false,
+          "meaning": "current X word at module data offset 0x02BD"
+        }
+      ]
+    },
+    {
+      "public": "_getlinesettings",
+      "image_offset": 4831,
+      "expected_fixups": [
+        {
+          "public_offset": 5,
+          "executable_value_le": null,
+          "mz_relocation": true,
+          "meaning": "module data-segment base; DOS loader relocates this word"
+        },
+        {
+          "public_offset": 15,
+          "executable_value_le": 721,
+          "mz_relocation": false,
+          "meaning": "current six-byte line settings at module data offset 0x02D1"
+        },
+        {
+          "public_offset": 23,
+          "executable_value_le": 16823,
+          "mz_relocation": true,
+          "target_name": "SCOPY@",
+          "meaning": "far call to Turbo C structure-copy helper at 0810:41B7; the segment word is loader-relocated"
+        }
+      ]
+    },
+    {
+      "public": "_setlinestyle",
+      "image_offset": 4861,
+      "expected_fixups": [
+        {
+          "public_offset": 7,
+          "executable_value_le": null,
+          "mz_relocation": true,
+          "meaning": "module data-segment base; DOS loader relocates this word"
+        },
+        {
+          "public_offset": 29,
+          "executable_value_le": 686,
+          "mz_relocation": false,
+          "meaning": "BGI error word at module data offset 0x02AE"
+        },
+        {
+          "public_offset": 37,
+          "executable_value_le": 721,
+          "mz_relocation": false,
+          "meaning": "current line style at module data offset 0x02D1"
+        },
+        {
+          "public_offset": 43,
+          "executable_value_le": 723,
+          "mz_relocation": false,
+          "meaning": "current user line pattern at module data offset 0x02D3"
+        },
+        {
+          "public_offset": 47,
+          "executable_value_le": 725,
+          "mz_relocation": false,
+          "meaning": "current line thickness at module data offset 0x02D5"
+        },
+        {
+          "public_offset": 53,
+          "executable_value_le": 8242,
+          "mz_relocation": true,
+          "target_name": "_driver_set_line_style",
+          "meaning": "far call to internal line-style dispatcher at 0810:2032; the segment word is loader-relocated"
+        }
+      ]
+    },
+    {
+      "public": "_rectangle",
+      "image_offset": 4926,
+      "expected_fixups": [
+        {
+          "public_offset": 7,
+          "executable_value_le": null,
+          "mz_relocation": true,
+          "meaning": "module data-segment base; DOS loader relocates this word"
+        },
+        {
+          "public_offset": 24,
+          "executable_value_le": 7541,
+          "mz_relocation": true,
+          "target_name": "_driver_draw_line",
+          "meaning": "first far call to internal line primitive at 0810:1D75"
+        },
+        {
+          "public_offset": 42,
+          "executable_value_le": 7541,
+          "mz_relocation": true,
+          "target_name": "_driver_draw_line",
+          "meaning": "second far call to internal line primitive at 0810:1D75"
+        },
+        {
+          "public_offset": 60,
+          "executable_value_le": 7541,
+          "mz_relocation": true,
+          "target_name": "_driver_draw_line",
+          "meaning": "third far call to internal line primitive at 0810:1D75"
+        },
+        {
+          "public_offset": 74,
+          "executable_value_le": 7541,
+          "mz_relocation": true,
+          "target_name": "_driver_draw_line",
+          "meaning": "fourth far call to internal line primitive at 0810:1D75"
+        }
+      ]
+    },
+    {
+      "public": "_getfillsettings",
+      "image_offset": 5012,
+      "expected_fixups": [
+        {
+          "public_offset": 5,
+          "executable_value_le": null,
+          "mz_relocation": true,
+          "meaning": "module data-segment base; DOS loader relocates this word"
+        },
+        {
+          "public_offset": 11,
+          "executable_value_le": 729,
+          "mz_relocation": false,
+          "meaning": "current fill color at module data offset 0x02D9"
+        },
+        {
+          "public_offset": 14,
+          "executable_value_le": 727,
+          "mz_relocation": false,
+          "meaning": "current fill pattern at module data offset 0x02D7"
+        }
+      ]
+    },
+    {
+      "public": "_setfillstyle",
+      "image_offset": 5041,
+      "expected_fixups": [
+        {
+          "public_offset": 6,
+          "executable_value_le": null,
+          "mz_relocation": true,
+          "meaning": "module data-segment base; DOS loader relocates this word"
+        },
+        {
+          "public_offset": 20,
+          "executable_value_le": 686,
+          "mz_relocation": false,
+          "meaning": "BGI error word at module data offset 0x02AE"
+        },
+        {
+          "public_offset": 28,
+          "executable_value_le": 727,
+          "mz_relocation": false,
+          "meaning": "current fill pattern at module data offset 0x02D7"
+        },
+        {
+          "public_offset": 34,
+          "executable_value_le": 729,
+          "mz_relocation": false,
+          "meaning": "current fill color at module data offset 0x02D9"
+        },
+        {
+          "public_offset": 39,
+          "executable_value_le": 8352,
+          "mz_relocation": true,
+          "target_name": "_driver_set_fill_style",
+          "meaning": "far call to internal fill-style dispatcher at 0810:20A0; the segment word is loader-relocated"
+        }
+      ]
+    },
+    {
+      "public": "_getfillpattern",
+      "image_offset": 5090,
+      "expected_fixups": [
+        {
+          "public_offset": 7,
+          "executable_value_le": null,
+          "mz_relocation": true,
+          "meaning": "module data-segment base; DOS loader relocates this word"
+        },
+        {
+          "public_offset": 14,
+          "executable_value_le": 731,
+          "mz_relocation": false,
+          "meaning": "stored eight-byte user fill pattern at module data offset 0x02DB"
+        }
+      ]
+    },
+    {
+      "public": "_setfillpattern",
+      "image_offset": 5122,
+      "expected_fixups": [
+        {
+          "public_offset": 7,
+          "executable_value_le": null,
+          "mz_relocation": true,
+          "meaning": "module data-segment base; DOS loader relocates this word"
+        },
+        {
+          "public_offset": 12,
+          "executable_value_le": 7971,
+          "mz_relocation": true,
+          "target_name": "_getmaxcolor",
+          "meaning": "far call to getmaxcolor at image offset 0x1F23"
+        },
+        {
+          "public_offset": 23,
+          "executable_value_le": 686,
+          "mz_relocation": false,
+          "meaning": "BGI error word at module data offset 0x02AE"
+        },
+        {
+          "public_offset": 31,
+          "executable_value_le": 727,
+          "mz_relocation": false,
+          "meaning": "current fill pattern at module data offset 0x02D7"
+        },
+        {
+          "public_offset": 39,
+          "executable_value_le": 729,
+          "mz_relocation": false,
+          "meaning": "current fill color at module data offset 0x02D9"
+        },
+        {
+          "public_offset": 51,
+          "executable_value_le": 731,
+          "mz_relocation": false,
+          "meaning": "stored eight-byte user fill pattern at module data offset 0x02DB"
+        },
+        {
+          "public_offset": 73,
+          "executable_value_le": 7098,
+          "mz_relocation": true,
+          "target_name": "__gr_setfillpattern",
+          "meaning": "far call to the BGI driver fill-pattern dispatcher at image offset 0x1BBA"
+        },
+        {
+          "public_offset": 89,
+          "executable_value_le": 682,
+          "mz_relocation": false,
+          "meaning": "Y aspect-ratio word at module data offset 0x02AA"
+        },
+        {
+          "public_offset": 102,
+          "executable_value_le": 680,
+          "mz_relocation": false,
+          "meaning": "X aspect-ratio word at module data offset 0x02A8"
+        },
+        {
+          "public_offset": 108,
+          "executable_value_le": 16230,
+          "mz_relocation": true,
+          "target_name": "LXMUL@",
+          "meaning": "far call to Turbo C signed long multiplication helper"
+        },
+        {
+          "public_offset": 115,
+          "executable_value_le": 16660,
+          "mz_relocation": true,
+          "target_name": "LDIV@",
+          "meaning": "far call to Turbo C signed long division helper"
+        }
+      ]
+    },
+    {
+      "public": "_arc",
+      "image_offset": 5245,
+      "expected_fixups": [
+        {
+          "public_offset": 5,
+          "executable_value_le": null,
+          "mz_relocation": true,
+          "meaning": "module data-segment base; DOS loader relocates this word"
+        },
+        {
+          "public_offset": 32,
+          "executable_value_le": 7740,
+          "mz_relocation": true,
+          "target_name": "_ellipse",
+          "meaning": "far call to ellipse at image offset 0x1E3C"
+        }
+      ]
+    },
+    {
+      "public": "_circle",
+      "image_offset": 5287,
+      "expected_fixups": [
+        {
+          "public_offset": 5,
+          "executable_value_le": null,
+          "mz_relocation": true,
+          "meaning": "module data-segment base; DOS loader relocates this word"
+        },
+        {
+          "public_offset": 33,
+          "executable_value_le": 7740,
+          "mz_relocation": true,
+          "target_name": "_ellipse",
+          "meaning": "far call to ellipse at image offset 0x1E3C"
+        }
+      ]
+    },
+    {
+      "public": "_getaspectratio",
+      "image_offset": 5330,
+      "expected_fixups": [
+        {
+          "public_offset": 5,
+          "executable_value_le": null,
+          "mz_relocation": true,
+          "meaning": "module data-segment base; DOS loader relocates this word"
+        },
+        {
+          "public_offset": 10,
+          "executable_value_le": 680,
+          "mz_relocation": false,
+          "meaning": "X aspect-ratio word at module data offset 0x02A8"
+        },
+        {
+          "public_offset": 19,
+          "executable_value_le": 682,
+          "mz_relocation": false,
+          "meaning": "Y aspect-ratio word at module data offset 0x02AA"
+        }
+      ]
+    },
+    {
+      "public": "_setaspectratio",
+      "image_offset": 5360,
+      "expected_fixups": [
+        {
+          "public_offset": 5,
+          "executable_value_le": null,
+          "mz_relocation": true,
+          "meaning": "module data-segment base; DOS loader relocates this word"
+        },
+        {
+          "public_offset": 13,
+          "executable_value_le": 680,
+          "mz_relocation": false,
+          "meaning": "X aspect-ratio word at module data offset 0x02A8"
+        },
+        {
+          "public_offset": 19,
+          "executable_value_le": 682,
+          "mz_relocation": false,
+          "meaning": "Y aspect-ratio word at module data offset 0x02AA"
+        }
+      ]
+    },
+    {
+      "public": "_pieslice",
+      "image_offset": 5384,
+      "expected_fixups": [
+        {
+          "public_offset": 5,
+          "executable_value_le": null,
+          "mz_relocation": true,
+          "meaning": "module data-segment base; DOS loader relocates this word"
+        },
+        {
+          "public_offset": 32,
+          "executable_value_le": 7849,
+          "mz_relocation": true,
+          "target_name": "_sector",
+          "meaning": "far call to sector at image offset 0x1EA9"
+        }
+      ]
+    },
+    {
+      "public": "_setbkcolor",
+      "image_offset": 5426,
+      "expected_fixups": [
+        {
+          "public_offset": 5,
+          "executable_value_le": null,
+          "mz_relocation": true,
+          "meaning": "module data-segment base; DOS loader relocates this word"
+        },
+        {
+          "public_offset": 19,
+          "executable_value_le": 698,
+          "mz_relocation": false,
+          "meaning": "current background-color byte at module data offset 0x02BA"
+        },
+        {
+          "public_offset": 29,
+          "executable_value_le": 740,
+          "mz_relocation": false,
+          "meaning": "logical-to-driver palette map at module data offset 0x02E4"
+        },
+        {
+          "public_offset": 39,
+          "executable_value_le": 740,
+          "mz_relocation": false,
+          "meaning": "logical-to-driver palette map indexed by the requested color"
+        },
+        {
+          "public_offset": 42,
+          "executable_value_le": 740,
+          "mz_relocation": false,
+          "meaning": "logical background entry in the palette map"
+        },
+        {
+          "public_offset": 45,
+          "executable_value_le": 740,
+          "mz_relocation": false,
+          "meaning": "translated background value passed to the driver"
+        },
+        {
+          "public_offset": 50,
+          "executable_value_le": 8115,
+          "mz_relocation": true,
+          "target_name": "__gr_setbkcolor",
+          "meaning": "far call to the BGI driver background-color dispatcher at image offset 0x1FB3"
+        }
+      ]
+    },
+    {
+      "public": "_getcolor",
+      "image_offset": 5484,
+      "expected_fixups": [
+        {
+          "public_offset": 2,
+          "executable_value_le": null,
+          "mz_relocation": true,
+          "meaning": "module data-segment base; DOS loader relocates this word"
+        },
+        {
+          "public_offset": 7,
+          "executable_value_le": 696,
+          "mz_relocation": false,
+          "meaning": "current drawing-color byte at module data offset 0x02B8"
+        }
+      ]
+    },
+    {
+      "public": "_getbkcolor",
+      "image_offset": 5497,
+      "expected_fixups": [
+        {
+          "public_offset": 2,
+          "executable_value_le": null,
+          "mz_relocation": true,
+          "meaning": "module data-segment base; DOS loader relocates this word"
+        },
+        {
+          "public_offset": 7,
+          "executable_value_le": 698,
+          "mz_relocation": false,
+          "meaning": "current background-color byte at module data offset 0x02BA"
+        }
+      ]
+    },
+    {
+      "public": "_setallpalette",
+      "image_offset": 5510,
+      "expected_fixups": [
+        {
+          "public_offset": 10,
+          "executable_value_le": null,
+          "mz_relocation": true,
+          "meaning": "module data-segment base; DOS loader relocates this word"
+        },
+        {
+          "public_offset": 25,
+          "executable_value_le": 705,
+          "mz_relocation": false,
+          "meaning": "BGI driver-registry mode word at module data offset 0x02C1"
+        },
+        {
+          "public_offset": 93,
+          "executable_value_le": 740,
+          "mz_relocation": false,
+          "meaning": "current palette color array at module data offset 0x02E4"
+        },
+        {
+          "public_offset": 118,
+          "executable_value_le": 698,
+          "mz_relocation": false,
+          "meaning": "current background-color byte at module data offset 0x02BA"
+        },
+        {
+          "public_offset": 126,
+          "executable_value_le": 739,
+          "mz_relocation": false,
+          "meaning": "current 17-byte palette structure at module data offset 0x02E3"
+        },
+        {
+          "public_offset": 140,
+          "executable_value_le": 707,
+          "mz_relocation": false,
+          "meaning": "driver palette trailer at module data offset 0x02C3"
+        },
+        {
+          "public_offset": 151,
+          "executable_value_le": 8215,
+          "mz_relocation": true,
+          "target_name": "__gr_setallpalette",
+          "meaning": "far call to the BGI driver all-palette dispatcher at image offset 0x2017"
+        }
+      ]
+    },
+    {
+      "public": "_setpalette",
+      "image_offset": 5674,
+      "expected_fixups": [
+        {
+          "public_offset": 6,
+          "executable_value_le": null,
+          "mz_relocation": true,
+          "meaning": "module data-segment base; DOS loader relocates this word"
+        },
+        {
+          "public_offset": 15,
+          "executable_value_le": 705,
+          "mz_relocation": false,
+          "meaning": "BGI driver-registry mode word at module data offset 0x02C1"
+        },
+        {
+          "public_offset": 21,
+          "executable_value_le": 739,
+          "mz_relocation": false,
+          "meaning": "current palette size at module data offset 0x02E3"
+        },
+        {
+          "public_offset": 41,
+          "executable_value_le": 740,
+          "mz_relocation": false,
+          "meaning": "current palette color array at module data offset 0x02E4"
+        },
+        {
+          "public_offset": 49,
+          "executable_value_le": 698,
+          "mz_relocation": false,
+          "meaning": "current background-color byte at module data offset 0x02BA"
+        },
+        {
+          "public_offset": 57,
+          "executable_value_le": 8184,
+          "mz_relocation": true,
+          "target_name": "__gr_setpalette",
+          "meaning": "far call to the BGI driver palette dispatcher at image offset 0x1FF8"
+        }
+      ]
+    },
+    {
+      "public": "_getpalette",
+      "image_offset": 5741,
+      "expected_fixups": [
+        {
+          "public_offset": 5,
+          "executable_value_le": null,
+          "mz_relocation": true,
+          "meaning": "module data-segment base; DOS loader relocates this word"
+        },
+        {
+          "public_offset": 15,
+          "executable_value_le": 739,
+          "mz_relocation": false,
+          "meaning": "current 17-byte palette structure at module data offset 0x02E3"
+        },
+        {
+          "public_offset": 23,
+          "executable_value_le": 16823,
+          "mz_relocation": true,
+          "target_name": "SCOPY@",
+          "meaning": "far call to Turbo C structure-copy helper"
+        }
+      ]
+    },
+    {
+      "public": "_imagesize",
+      "image_offset": 5771,
+      "expected_fixups": [
+        {
+          "public_offset": 6,
+          "executable_value_le": null,
+          "mz_relocation": true,
+          "meaning": "module data-segment base; DOS loader relocates this word"
+        },
+        {
+          "public_offset": 23,
+          "executable_value_le": 7178,
+          "mz_relocation": true,
+          "target_name": "__gr_imagesize",
+          "meaning": "far call to the BGI driver image-size dispatcher at image offset 0x1C0A"
+        },
+        {
+          "public_offset": 39,
+          "executable_value_le": 686,
+          "mz_relocation": false,
+          "meaning": "BGI error word at module data offset 0x02AE"
+        }
+      ]
+    },
+    {
+      "public": "_putimage",
+      "image_offset": 5820,
+      "expected_fixups": [
+        {
+          "public_offset": 9,
+          "executable_value_le": null,
+          "mz_relocation": true,
+          "meaning": "module data-segment base; DOS loader relocates this word"
+        },
+        {
+          "public_offset": 30,
+          "executable_value_le": 658,
+          "mz_relocation": false,
+          "meaning": "active BGI driver-state pointer at module data offset 0x0292"
+        },
+        {
+          "public_offset": 40,
+          "executable_value_le": 713,
+          "mz_relocation": false,
+          "meaning": "drawing-window Y origin at module data offset 0x02C9"
+        },
+        {
+          "public_offset": 55,
+          "executable_value_le": 711,
+          "mz_relocation": false,
+          "meaning": "drawing-window X origin at module data offset 0x02C7"
+        },
+        {
+          "public_offset": 62,
+          "executable_value_le": 658,
+          "mz_relocation": false,
+          "meaning": "active BGI driver-state pointer at module data offset 0x0292"
+        },
+        {
+          "public_offset": 74,
+          "executable_value_le": 711,
+          "mz_relocation": false,
+          "meaning": "drawing-window X origin at module data offset 0x02C7"
+        },
+        {
+          "public_offset": 87,
+          "executable_value_le": 713,
+          "mz_relocation": false,
+          "meaning": "drawing-window Y origin at module data offset 0x02C9"
+        },
+        {
+          "public_offset": 112,
+          "executable_value_le": 8777,
+          "mz_relocation": true,
+          "target_name": "__gr_putimage",
+          "meaning": "far call to the BGI driver image dispatcher at image offset 0x2249"
+        }
+      ]
+    },
+    {
+      "public": "_gettextsettings",
+      "image_offset": 5953,
+      "expected_fixups": [
+        {
+          "public_offset": 5,
+          "executable_value_le": null,
+          "mz_relocation": true,
+          "meaning": "module data-segment base; DOS loader relocates this word"
+        },
+        {
+          "public_offset": 15,
+          "executable_value_le": 756,
+          "mz_relocation": false,
+          "meaning": "current ten-byte text settings structure at module data offset 0x02F4"
+        },
+        {
+          "public_offset": 23,
+          "executable_value_le": 16823,
+          "mz_relocation": true,
+          "target_name": "SCOPY@",
+          "meaning": "far call to Turbo C structure-copy helper"
+        }
+      ]
+    },
+    {
+      "public": "_outtext",
+      "image_offset": 5983,
+      "expected_fixups": [
+        {
+          "public_offset": 5,
+          "executable_value_le": null,
+          "mz_relocation": true,
+          "meaning": "module data-segment base; DOS loader relocates this word"
+        },
+        {
+          "public_offset": 17,
+          "executable_value_le": 703,
+          "mz_relocation": false,
+          "meaning": "current Y word at module data offset 0x02BF"
+        },
+        {
+          "public_offset": 21,
+          "executable_value_le": 701,
+          "mz_relocation": false,
+          "meaning": "current X word at module data offset 0x02BD"
+        },
+        {
+          "public_offset": 24,
+          "executable_value_le": 8400,
+          "mz_relocation": true,
+          "target_name": "_outtextxy",
+          "meaning": "far call to outtextxy at image offset 0x20D0"
+        },
+        {
+          "public_offset": 33,
+          "executable_value_le": 762,
+          "mz_relocation": false,
+          "meaning": "horizontal text justification at module data offset 0x02FA"
+        },
+        {
+          "public_offset": 40,
+          "executable_value_le": 758,
+          "mz_relocation": false,
+          "meaning": "text direction at module data offset 0x02F6"
+        },
+        {
+          "public_offset": 47,
+          "executable_value_le": 703,
+          "mz_relocation": false,
+          "meaning": "current Y word at module data offset 0x02BF"
+        },
+        {
+          "public_offset": 56,
+          "executable_value_le": 8573,
+          "mz_relocation": true,
+          "target_name": "_textwidth",
+          "meaning": "far call to textwidth at image offset 0x217D"
+        },
+        {
+          "public_offset": 64,
+          "executable_value_le": 701,
+          "mz_relocation": false,
+          "meaning": "current X word at module data offset 0x02BD"
+        }
+      ]
+    },
+    {
+      "public": "_settextjustify",
+      "image_offset": 6059,
+      "expected_fixups": [
+        {
+          "public_offset": 7,
+          "executable_value_le": null,
+          "mz_relocation": true,
+          "meaning": "module data-segment base; DOS loader relocates this word"
+        },
+        {
+          "public_offset": 37,
+          "executable_value_le": 686,
+          "mz_relocation": false,
+          "meaning": "BGI error word at module data offset 0x02AE"
+        },
+        {
+          "public_offset": 45,
+          "executable_value_le": 762,
+          "mz_relocation": false,
+          "meaning": "horizontal text justification at module data offset 0x02FA"
+        },
+        {
+          "public_offset": 49,
+          "executable_value_le": 764,
+          "mz_relocation": false,
+          "meaning": "vertical text justification at module data offset 0x02FC"
+        },
+        {
+          "public_offset": 54,
+          "executable_value_le": 7149,
+          "mz_relocation": true,
+          "target_name": "__gr_settextjustify",
+          "meaning": "far call to the BGI driver text-justification dispatcher at image offset 0x1BED"
+        }
+      ]
+    },
+    {
+      "public": "_setusercharsize",
+      "image_offset": 6576,
+      "expected_fixups": [
+        {
+          "public_offset": 5,
+          "executable_value_le": null,
+          "mz_relocation": true,
+          "meaning": "module data-segment base; DOS loader relocates this word"
+        },
+        {
+          "public_offset": 11,
+          "executable_value_le": 658,
+          "mz_relocation": false,
+          "meaning": "active BGI driver-state pointer at module data offset 0x0292"
+        },
+        {
+          "public_offset": 58,
+          "executable_value_le": 8535,
+          "mz_relocation": true,
+          "target_name": "__gr_setusercharsize",
+          "meaning": "far call to the BGI driver user-character-size dispatcher at image offset 0x2157"
+        },
+        {
+          "public_offset": 67,
+          "executable_value_le": 760,
+          "mz_relocation": false,
+          "meaning": "text character-size word at module data offset 0x02F8"
+        }
+      ]
+    },
+    {
+      "public": "_textheight",
+      "image_offset": 6650,
+      "expected_fixups": [
+        {
+          "public_offset": 5,
+          "executable_value_le": null,
+          "mz_relocation": true,
+          "meaning": "module data-segment base; DOS loader relocates this word"
+        },
+        {
+          "public_offset": 10,
+          "executable_value_le": 8618,
+          "mz_relocation": true,
+          "target_name": "__gr_textheight",
+          "meaning": "far call to the BGI driver text-height dispatcher at image offset 0x21AA"
+        }
+      ]
+    }
+  ]
+}

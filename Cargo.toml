@@ -1,6 +1,14 @@
 [workspace]
 resolver = "2"
-members = ["crates/x86", "crates/video", "crates/dos", "crates/port", "crates/host", "crates/qmajik"]
+members = [
+    "crates/x86",
+    "crates/video",
+    "crates/dos",
+    "crates/port",
+    "crates/host",
+    "crates/qmajik",
+    "crates/recomp",
+]
 
 [workspace.package]
 edition = "2021"

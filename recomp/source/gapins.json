@@ -1,0 +1,16 @@
+{
+  "schema": 1,
+  "source": "gapins.c",
+  "executable": "../../original/game/qmajik/MAJIK.EXE",
+  "compiler_flags": ["-mh", "-O", "-Z"],
+  "assembly_rewrites": [],
+  "functions": [
+    {
+      "public": "_insert_unnamed_node",
+      "image_offset": 138394,
+      "expected_fixups": [
+        {"public_offset": 5, "executable_value_le": 20239, "mz_relocation": true, "meaning": "module data-segment base"}
+      ]
+    }
+  ]
+}
