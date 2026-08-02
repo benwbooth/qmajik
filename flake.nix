@@ -6,7 +6,7 @@
   };
 
   outputs =
-    { nixpkgs, ... }:
+    inputs@{ nixpkgs, ... }:
     let
       systems = [ "x86_64-linux" ];
       forAllSystems =
@@ -23,6 +23,12 @@
         { pkgs }:
         {
           default = pkgs.mkShell {
+            FLAKE_INPUTS = builtins.concatStringsSep ":" (
+              map (input: input.outPath) (
+                builtins.attrValues (builtins.removeAttrs inputs [ "self" ])
+              )
+            );
+
             packages = with pkgs; [
               binutils
               curl
